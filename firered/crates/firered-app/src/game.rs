@@ -3191,6 +3191,19 @@ pub(crate) enum ScriptOverlay {
     /// `DoInGameTradeScene` (`src/trade_scene.c:2774-2790`): the trade
     /// animation, then the party swap the scene ends with.
     Trade { id: u16, slot: usize, frame: u16 },
+    /// `ChangePokemonNickname` / `ChangeBoxPokemonNickname`
+    /// (`src/field_specials.c:1626-1666`): the naming screen for one mon (M577).
+    Naming { target: NameTarget, entry: Option<NameEntry> },
+}
+
+/// Whose nickname the naming screen is editing (M577).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NameTarget {
+    /// `ChangePokemonNickname`: `gPlayerParty[VAR_0x8004]`.
+    Party(usize),
+    /// `ChangeBoxPokemonNickname`: the boxed mon at
+    /// `(VAR_MON_BOX_ID, VAR_MON_BOX_POS)`.
+    Boxed(usize, usize),
 }
 
 /// The red-arrow cursor sprite (`red_arrow.png`) with its top-left at (x, y).
@@ -5645,6 +5658,9 @@ pub struct FireRedGame {
     frame_buttons: Vec<GbButton>,
     /// The script's `multichoice` menu while it is up (M575).
     pub multichoice: Option<ScriptMultichoice>,
+    /// `showmonpic SPECIES, x, y`'s pic box (M577): the mon's 64x64 front pic
+    /// over an 8x8-tile window at (x, y), until `hidemonpic`.
+    pub field_mon_pic: Option<(String, i32, i32)>,
     /// `gBattleOutcome` (M576): what the last battle ended as. `GetBattleOutcome`
     /// reads it back for the scripts' `B_OUTCOME_*` switches
     /// (`src/field_specials.c:153`).
@@ -5799,6 +5815,9 @@ pub struct FireRedGame {
     /// Story flag to set when the scripted wild battle in flight is WON
     /// (Pokemon Tower ghost Marowak -> "marowak_calmed").
     pub story_battle: Option<&'static str>,
+    /// `StartLegendaryBattle` set this before the encounter: the wild battle
+    /// takes the legendary BGM (`GetBattleBGM` keyed on the species, M577).
+    legendary_battle: bool,
     /// Active battle (started from pending_encounter), if any.
     pub battle: Option<Battle>,
     /// Open start menu (Enter/Start toggles).
@@ -5968,6 +5987,7 @@ impl FireRedGame {
             frame_button_pressed: false,
             frame_buttons: Vec::new(),
             multichoice: None,
+            field_mon_pic: None,
             battle_outcome: 0,
             script_overlay: None,
             trade_mon: None,
@@ -6062,6 +6082,7 @@ impl FireRedGame {
             fade_color: (0.0, 0.0, 0.0),
             encounter_intro: None,
             sight_anim: None,
+            legendary_battle: false,
             pending_encounter: None,
             scripted_wild: None,
             pending_roamer: false,
@@ -8305,6 +8326,31 @@ impl FireRedGame {
                 }
                 true
             }
+            ScriptOverlay::Naming { target, mut entry } => {
+                let current = self.name_target_nickname(target).unwrap_or_default();
+                let mut e = entry
+                    .take()
+                    .unwrap_or_else(|| NameEntry::new_nickname(&current));
+                if e.update(input).is_some() {
+                    let typed = e.name().trim().to_string();
+                    // The screen was called with the current name in the
+                    // buffer; an empty confirm keeps it (`DoNamingScreen`'s
+                    // default when nothing was typed).
+                    let final_name = if typed.is_empty() { current.clone() } else { typed };
+                    // `gStringVar3` = the old name, `gStringVar2` = the
+                    // buffer the callback writes back with.
+                    self.script_strings[2] = current;
+                    self.script_strings[1] = final_name.clone();
+                    self.set_name_target_nickname(target, final_name);
+                    self.script_overlay = None;
+                } else {
+                    self.script_overlay = Some(ScriptOverlay::Naming {
+                        target,
+                        entry: Some(e),
+                    });
+                }
+                true
+            }
             ScriptOverlay::Trade { id, slot, mut frame } => {
                 frame += 1;
                 // `CB2_InGameTrade`'s own length is the trade animation; the
@@ -9687,6 +9733,10 @@ impl FireRedGame {
                 "goto_if_unset" | "call_if_unset" => !game.has_flag(a),
                 "goto_if_ge" | "call_if_ge" => game.var_value(a) >= game.token_value(b),
                 "goto_if_le" | "call_if_le" => game.var_value(a) <= game.token_value(b),
+                // `goto_if_lt` / `goto_if_gt` (asm/macros/event.inc:1669-1687,
+                // the `trycompare` family's operators 0 and 2) — M577.
+                "goto_if_lt" | "call_if_lt" => game.var_value(a) < game.token_value(b),
+                "goto_if_gt" | "call_if_gt" => game.var_value(a) > game.token_value(b),
                 // FireRed has no Quest Log: the macro's guard is always false
                 // (src/quest_log.c is GBA-Sapphire only), so it never jumps.
                 "goto_if_questlog" => false,
@@ -10099,7 +10149,92 @@ impl FireRedGame {
                 "DoSeagallopFerryScene" => {
                     self.script_overlay = Some(ScriptOverlay::Ferry { frame: 0 });
                 }
-                // `src/fame_checker.c:1232-1246`: the page's pick state
+                // ── M577: the second special batch ──
+                // `src/field_specials.c:1651-1665`: the naming screen for the
+                // party mon in `VAR_0x8004` (the buffer starts on its current
+                // nickname).
+                "ChangePokemonNickname" => {
+                    let slot = self.vars.get("VAR_0x8004") as usize;
+                    if slot < self.party.len() {
+                        self.script_overlay = Some(ScriptOverlay::Naming {
+                            target: NameTarget::Party(slot),
+                            entry: None,
+                        });
+                    }
+                }
+                // `src/field_specials.c:1626-1649`: the same screen for the
+                // boxed mon at `(VAR_MON_BOX_ID, VAR_MON_BOX_POS)`.
+                "ChangeBoxPokemonNickname" => {
+                    let box_id = self.vars.get("VAR_MON_BOX_ID") as usize;
+                    let pos = self.vars.get("VAR_MON_BOX_POS") as usize;
+                    let exists = self
+                        .pc_boxes
+                        .get(box_id)
+                        .map(|b| pos < b.mons.len())
+                        .unwrap_or(false);
+                    if exists {
+                        self.script_overlay = Some(ScriptOverlay::Naming {
+                            target: NameTarget::Boxed(box_id, pos),
+                            entry: None,
+                        });
+                    }
+                }
+                // `DrawWholeMapView` (`src/field_camera.c:93-97`): refill the
+                // camera's BG buffers from the map grid — the ROM needs it
+                // after a `setmetatile` so the changed blocks show. The port
+                // draws the whole visible grid from the metatile data every
+                // frame, so the effect is already there and this is a no-op
+                // (the same reason a `setmetatile` needs no redraw here).
+                "DrawWholeMapView" => {}
+                // `Script_IsFanClubMemberFanOfPlayer` (trainer_fan_club.c:
+                // 213-221): the member's bit in the fan-club flags.
+                                // `Script_BufferFanClubTrainerName` (trainer_fan_club.c:
+                // 240-270): the fan's own name into `STR_VAR_1`. The ROM
+                // reads the link-battle records first; the port has no link
+                // play, so that buffer is always empty and the NPC names win
+                // — the rival for most members, LT. SURGE and KOGA for the two
+                // the records name (`BufferFanClubTrainerName`, :272-310).
+                "Script_BufferFanClubTrainerName" => {
+                    const FANCLUB_MEMBER5: u16 = 4;
+                    const FANCLUB_MEMBER7: u16 = 6;
+                    let name = match self.vars.get("VAR_0x8004") {
+                        FANCLUB_MEMBER5 => "LT. SURGE".to_string(),
+                        FANCLUB_MEMBER7 => "KOGA".to_string(),
+                        _ => self.rival_name.clone(),
+                    };
+                    self.script_strings[0] = name;
+                }
+                // `ShouldShowBoxWasFullMessage` (field_specials.c:1985-1995):
+                // TRUE only once — and only when the mon did not land in the
+                // box the player is looking at.
+                                // `GetPCBoxToSendMon` (field_specials.c:1980-1983): the box
+                // `SendMonToPC` last put a mon in (`sPCBoxToSendMon`, kept in
+                // `VAR_PC_BOX_TO_SEND_MON` here).
+                                // `StartLegendaryBattle` (src/battle_setup.c:349-373): the
+                // scripted wild battle with the legendary flags — the mon
+                // comes from `setwildbattle`, the transition and the battle
+                // BGM are keyed on the species.
+                "StartLegendaryBattle" => {
+                    let Some((species, level)) = self.scripted_wild.clone() else {
+                        return ScriptFlow::Done;
+                    };
+                    self.pending_encounter = Some((species, level));
+                    self.legendary_battle = true;
+                    run.wait = ScriptWait::Battle(String::new());
+                    return ScriptFlow::Wait;
+                }
+                // `GetPokedexCount` (src/prof_pc.c:23-35): seen into
+                // `VAR_0x8005`, caught into `VAR_0x8006`, and the return value
+                // is the national-dex answer. `VAR_0x8004` picks the Kanto
+                // (1-151) or the national (1-386) count.
+                                // `CountPartyNonEggMons` (src/pokemon_storage_system_menu.c:
+                // 141-153).
+                                // `DoesPlayerPartyContainSpecies` (src/field_specials.c:
+                // 1767-1777): `VAR_0x8004` is a species id; eggs count too.
+                                // `CalculatePlayerPartyCount` (src/pokemon.c:3743-3752).
+                                // `IsNationalPokedexEnabled` (src/event_data.c:107-115): the
+                // "upgraded" magic pair plus the flag.
+                                // `src/fame_checker.c:1232-1246`: the page's pick state
                 // (silhouette / coloured). The port has no Fame Checker
                 // *screen*; the state is recorded for its own sake and the
                 // notes say so.
@@ -10130,9 +10265,6 @@ impl FireRedGame {
                             self.rematch_ready.iter().any(|r| Self::base_trainer_id(r) == base);
                         let fought = self.rematch_wins.iter().any(|(b, _)| *b == base);
                         u16::from(table.is_rematchable(&base) && (ready || fought))
-                    }
-                    "Script_GetNumFansOfPlayerInTrainerFanClub" => {
-                        firered_data::fan_club::num_fans(self.fan_counter()) as u16
                     }
                     name => match self.value_special(name) {
                         Some(v) => v,
@@ -10169,6 +10301,128 @@ impl FireRedGame {
             "checkitemspace" => {
                 // The port's bag has no capacity model: there is always room.
                 self.vars.set("VAR_RESULT", 1);
+            }
+            // ── M577: the command long tail ──
+            "givemon" => self.run_givemon(&stmt.args),
+            "getpartysize" => {
+                // `ScrCmd_getpartysize` (src/scrcmd.c:877-881).
+                self.vars.set("VAR_RESULT", self.party.len() as u16);
+            }
+            "additem" => {
+                // `ScrCmd_additem` (:463-471): `AddBagItem`, which is what the
+                // port's bag already models.
+                let item = self.item_token(arg(0));
+                // The macro's `quantity` defaults to 1 when the script omits
+                // it (asm/macros/event.inc:522-534).
+                let qty: u16 = if arg(1).is_empty() { 1 } else { self.token_value(arg(1)).max(1) };
+                let added = self.bag.add(&item, qty);
+                self.vars.set("VAR_RESULT", u16::from(added));
+            }
+            "removeitem" => {
+                // `ScrCmd_removeitem` (:473-481) → `RemoveBagItem`
+                // (src/item.c:264-300): one stack must hold the whole amount.
+                let item = self.item_token(arg(0));
+                let qty: u16 = if arg(1).is_empty() { 1 } else { self.token_value(arg(1)) };
+                let removed = self.bag.count(&item) >= qty && qty > 0 && {
+                    for _ in 0..qty {
+                        self.bag.take(&item);
+                    }
+                    true
+                };
+                self.vars.set("VAR_RESULT", u16::from(removed));
+            }
+            "setmonmove" => {
+                // `ScrCmd_setmonmove` (:1767-1774) → `ScriptSetMonMoveSlot`
+                // (src/script_pokemon_util.c:148-160).
+                let party_index = self.token_value(arg(0)) as usize;
+                let slot = self.token_value(arg(1)) as usize;
+                let mv = self.move_token(arg(2));
+                let idx = if party_index >= self.party.len() {
+                    self.party.len().saturating_sub(1)
+                } else {
+                    party_index
+                };
+                if let Some(m) = self.party.get_mut(idx) {
+                    if slot < 4 {
+                        let pp = self.pokedex.move_(&mv).map(|d| d.pp).unwrap_or(0);
+                        while m.moves.len() <= slot {
+                            m.moves.push((String::new(), 0));
+                        }
+                        m.moves[slot] = (mv.clone(), pp);
+                        if !m.known_moves.iter().any(|k| *k == mv) {
+                            m.known_moves.push(mv);
+                        }
+                    }
+                }
+            }
+            "setmetatile" => {
+                // `ScrCmd_setmetatile` (:2103-2115): the id replaces the
+                // block's metatile field, the elevation survives
+                // (`MapGridSetMetatileIdAt`, src/fieldmap.c:401-409), and
+                // `isImpassable` sets both collision bits.
+                let x = self.token_value(arg(0)) as i32;
+                let y = self.token_value(arg(1)) as i32;
+                let id = self.token_value(arg(2)) & 0x3FF;
+                let impassable = self.token_value(arg(3)) != 0;
+                let old = self.map.block_at(x, y);
+                let block = id | (old & 0xF000) | if impassable { 0xC00 } else { 0 };
+                self.map.set_block(x, y, block);
+            }
+            "checkcoins" => {
+                // `ScrCmd_checkcoins` (:2197-2202): the purse lands in the
+                // named var.
+                let coins = self.coins.min(u16::MAX as u32) as u16;
+                self.vars.set(arg(0), coins);
+            }
+            "addcoins" => {
+                // `ScrCmd_addcoins` (:2204-2213) → `AddCoins` (src/coins.c:
+                // 21-39). Note the answer is inverted: FALSE means it worked.
+                let n = self.token_value(arg(0)) as u32;
+                let worked = if self.coins >= 9999 {
+                    false
+                } else {
+                    self.coins = (self.coins + n).min(9999);
+                    true
+                };
+                self.vars.set("VAR_RESULT", u16::from(!worked));
+            }
+            "removecoins" => {
+                // `ScrCmd_removecoins` (:2215-2224) → `RemoveCoins`
+                // (src/coins.c:41-49), same inverted answer.
+                let n = self.token_value(arg(0)) as u32;
+                let worked = self.coins >= n;
+                if worked {
+                    self.coins -= n;
+                }
+                self.vars.set("VAR_RESULT", u16::from(!worked));
+            }
+            "showmonpic" => {
+                // `ScrCmd_showmonpic` (:1520-1529) → `ScriptMenu_ShowPokemonPic`
+                // (src/script_menu.c:1065-1080): an 8x8-tile window at (x, y)
+                // with the mon's 64x64 pic over it, plus the cry.
+                let species = self.species_token(arg(0));
+                let x = self.token_value(arg(1)) as i32;
+                let y = self.token_value(arg(2)) as i32;
+                self.field_mon_pic = Some((species.clone(), x, y));
+                self.sfx.cry(&species, firered_data::cries::CryMode::Normal, 0);
+            }
+            "hidemonpic" => {
+                // `ScrCmd_hidemonpic` (:1531-1542): the pic box closes (the
+                // ROM waits out its own fade; the port drops it at once).
+                self.field_mon_pic = None;
+            }
+            "getplayerxy" => {
+                // `ScrCmd_getplayerxy` (asm/macros/event.inc:509-512): the
+                // player's zero-indexed tile into the two named vars.
+                let (x, y) = self.actor.tile();
+                self.vars.set(arg(0), x as u16);
+                self.vars.set(arg(1), y as u16);
+            }
+            "fadedefaultbgm" => {
+                // `ScrCmd_fadedefaultbgm` (src/scrcmd.c:939-945):
+                // `Overworld_ChangeMusicToDefault` — the map's own song comes
+                // back (the port's bus swaps straight to the loop).
+                self.play_map_music();
             }
             "random" => {
                 // `random lower, upper`: the result lands in `VAR_RESULT`
@@ -10298,6 +10552,110 @@ impl FireRedGame {
 
     /// A macro argument as a number: decimal, or the `TRUE`/`FALSE` tokens the
     /// scripts compare against.
+    /// An `ITEM_*` token (or a var / number holding the item's id) as the
+    /// bag's own key (M577).
+    fn item_token(&self, token: &str) -> String {
+        if let Some(name) = token.strip_prefix("ITEM_") {
+            return name.to_string();
+        }
+        let id = self.token_value(token) as usize;
+        firered_data::ItemDb::shared()
+            .iter()
+            .nth(id)
+            .map(|d| d.name.clone())
+            .unwrap_or_default()
+    }
+
+    /// A `MOVE_*` token (or a var / number holding the move's id) as the
+    /// move's own name.
+    fn move_token(&self, token: &str) -> String {
+        if let Some(name) = token.strip_prefix("MOVE_") {
+            return name.to_string();
+        }
+        let id = self.token_value(token) as u32;
+        self.pokedex.move_by_id(id).map(|m| m.name.clone()).unwrap_or_default()
+    }
+
+    /// A `SPECIES_*` token (or a var / number holding the species' id) as the
+    /// species' own name.
+    fn species_token(&self, token: &str) -> String {
+        if let Some(name) = token.strip_prefix("SPECIES_") {
+            return name.to_string();
+        }
+        let id = self.token_value(token) as usize;
+        self.pokedex.species_names().get(id).cloned().unwrap_or_default()
+    }
+
+    /// Restart the map's own song (`Overworld_ChangeMusicToDefault`,
+    /// `src/overworld.c` — what `fadedefaultbgm` asks for, M577).
+    fn play_map_music(&mut self) {
+        let name = firered_data::maps::GameMap::music(self.map.name());
+        if let Some(id) = firered_data::sfx::id_of(name) {
+            self.sfx.bgm(id);
+        }
+    }
+
+    /// `ScrCmd_givemon` → `ScriptGiveMon` (`src/script_pokemon_util.c:48-73`):
+    /// build the mon with the player's OT, hand it to the party
+    /// (`GiveMonToPlayer`, src/pokemon.c:3686-3706) or, the party being full,
+    /// to the PC box (`SendMonToPC`, :3708-3741); the answer is
+    /// `MON_GIVEN_TO_PARTY`(0) / `MON_GIVEN_TO_PC`(1) / `MON_CANT_GIVE`(2),
+    /// and a given mon is registered as seen + caught.
+    fn run_givemon(&mut self, args: &[&str]) {
+        let species = self.species_token(args.first().copied().unwrap_or(""));
+        if species.is_empty() || species == "NONE" {
+            self.vars.set("VAR_RESULT", 2);
+            return;
+        }
+        let level: u8 = args.get(1).and_then(|a| a.parse().ok()).unwrap_or(5);
+        let item = args.get(2).map(|a| self.item_token(a)).unwrap_or_default();
+        let growth = firered_data::Growth::load();
+        let moves = growth.moves_at_level(&species, level);
+        let mut mon = firered_data::Mon::new(&self.pokedex, &species, level, &moves);
+        self.stamp_mon_origin(&mut mon);
+        if item != "NONE" && !item.is_empty() {
+            mon.held_item = Some(item);
+        }
+        let result = if self.party.len() < 6 {
+            self.party.push(mon);
+            0
+        } else {
+            match self.pc_store_mon(mon) {
+                Some((box_id, pos)) => {
+                    self.vars.set("VAR_PC_BOX_TO_SEND_MON", box_id as u16);
+                    self.vars.set("VAR_MON_BOX_ID", box_id as u16);
+                    self.vars.set("VAR_MON_BOX_POS", pos as u16);
+                    1
+                }
+                None => 2,
+            }
+        };
+        if result != 2 {
+            self.dex_catch(&species);
+        }
+        self.vars.set("VAR_RESULT", result);
+    }
+
+    /// `SendMonToPC` (`src/pokemon.c:3708-3741`): the first open slot from the
+    /// current box onwards, wrapping; `None` when every box is full
+    /// (`IN_BOX_COUNT` = 30 slots a box). Also keeps the ROM's
+    /// `FLAG_SHOWN_BOX_WAS_FULL_MESSAGE` rule (`:3727-3732`).
+    fn pc_store_mon(&mut self, mon: firered_data::Mon) -> Option<(usize, usize)> {
+        let current = self.pc_box_cursor.min(self.pc_boxes.len().saturating_sub(1));
+        for step in 0..self.pc_boxes.len() {
+            let box_id = (current + step) % self.pc_boxes.len();
+            if self.pc_boxes[box_id].mons.len() < firered_data::save::PC_BOX_CAPACITY {
+                let pos = self.pc_boxes[box_id].mons.len();
+                self.pc_boxes[box_id].mons.push(mon);
+                if current != box_id {
+                    self.clear_flag("FLAG_SHOWN_BOX_WAS_FULL_MESSAGE");
+                }
+                return Some((box_id, pos));
+            }
+        }
+        None
+    }
+
     fn token_value(&self, token: &str) -> u16 {
         match token {
             // The decomp's constants the scripts compare against
@@ -10313,6 +10671,23 @@ impl FireRedGame {
             // `checkpartymove` writes either a party slot or `PARTY_SIZE`, and
             // the scripts compare against both (`data/scripts/field_moves.inc:8`).
             "PARTY_SIZE" => 6,
+            // `FANCLUB_MEMBER1..8` (include/constants/trainer_fan_club.h:4-11)
+            // and the member count the fan club scripts compare against (M577).
+            "FANCLUB_MEMBER1" => 0,
+            "FANCLUB_MEMBER2" => 1,
+            "FANCLUB_MEMBER3" => 2,
+            "FANCLUB_MEMBER4" => 3,
+            "FANCLUB_MEMBER5" => 4,
+            "FANCLUB_MEMBER6" => 5,
+            "FANCLUB_MEMBER7" => 6,
+            "FANCLUB_MEMBER8" => 7,
+            "NUM_TRAINER_FAN_CLUB_MEMBERS" => 8,
+            // `setvar VAR_TEMP_1, SPECIES_MAGIKARP` and friends: a species
+            // constant is its table id everywhere a var holds one (M577).
+            _ if token.starts_with("SPECIES_") => self
+                .pokedex
+                .national_no(token.trim_start_matches("SPECIES_"))
+                .unwrap_or(0),
             "DIR_SOUTH" => 1,
             "DIR_NORTH" => 2,
             "DIR_WEST" => 3,
@@ -12641,6 +13016,82 @@ impl FireRedGame {
                 self.vars.get("VAR_0x8004"),
                 self.vars.get("VAR_0x8006"),
             ) as u16,
+            // `GetPokedexCount` (src/prof_pc.c:23-35): seen into `VAR_0x8005`,
+            // caught into `VAR_0x8006`; the return value is the national-dex
+            // answer. `VAR_0x8004` picks Kanto (1-151) or national (1-386).
+            "GetPokedexCount" => {
+                let national = self.vars.get("VAR_0x8004") != 0;
+                let limit = if national { 386 } else { 151 };
+                let count = |list: &Vec<String>| {
+                    list.iter()
+                        .filter(|s| {
+                            self.pokedex
+                                .national_no(s)
+                                .map(|no| (1..=limit).contains(&no))
+                                .unwrap_or(false)
+                        })
+                        .count() as u16
+                };
+                let seen = count(&self.dex_seen);
+                let caught = count(&self.dex_caught);
+                self.vars.set("VAR_0x8005", seen);
+                self.vars.set("VAR_0x8006", caught);
+                u16::from(
+                    self.vars.get("VAR_NATIONAL_DEX") == 0x6258
+                        && self.has_flag("FLAG_SYS_NATIONAL_DEX"),
+                )
+            }
+            // `CountPartyNonEggMons` (src/pokemon_storage_system_menu.c:141-153).
+            "CountPartyNonEggMons" => self.party.iter().filter(|m| !m.is_egg).count() as u16,
+            // `DoesPlayerPartyContainSpecies` (src/field_specials.c:1767-1777):
+            // `VAR_0x8004` is a species id; eggs count too.
+            "DoesPlayerPartyContainSpecies" => {
+                let want = self.vars.get("VAR_0x8004");
+                u16::from(self.party.iter().any(|m| {
+                    self.pokedex.national_no(&m.species).map(|no| no == want).unwrap_or(false)
+                }))
+            }
+            // `CalculatePlayerPartyCount` (src/pokemon.c:3743-3752).
+            "CalculatePlayerPartyCount" => self.party.len() as u16,
+            // `IsNationalPokedexEnabled` (src/event_data.c:107-115): the
+            // "upgraded" magic pair plus the flag.
+            "IsNationalPokedexEnabled" => u16::from(
+                self.vars.get("VAR_NATIONAL_DEX") == 0x6258
+                    && self.has_flag("FLAG_SYS_NATIONAL_DEX"),
+            ),
+            // `Script_IsFanClubMemberFanOfPlayer` (trainer_fan_club.c:213-221):
+            // the member's bit in the fan-club flags.
+            "Script_IsFanClubMemberFanOfPlayer" => {
+                let member = self.vars.get("VAR_0x8004") as usize;
+                let counter = self.vars.get(firered_data::fan_club::FAN_COUNTER_VAR);
+                u16::from(
+                    member < firered_data::fan_club::NUM_MEMBERS
+                        && firered_data::fan_club::is_fan(counter, member),
+                )
+            }
+            // `Script_GetNumFansOfPlayerInTrainerFanClub` (trainer_fan_club.c:
+            // 175-187): how many member bits are set.
+            "Script_GetNumFansOfPlayerInTrainerFanClub" => {
+                let counter = self.vars.get(firered_data::fan_club::FAN_COUNTER_VAR);
+                firered_data::fan_club::num_fans(counter) as u16
+            }
+            // `ShouldShowBoxWasFullMessage` (field_specials.c:1985-1995): TRUE
+            // only once — and only when the mon did not land in the box the
+            // player is looking at.
+            "ShouldShowBoxWasFullMessage" => {
+                let current = self.pc_box_cursor as u16;
+                let target = self.vars.get("VAR_PC_BOX_TO_SEND_MON");
+                let shown = self.has_flag("FLAG_SHOWN_BOX_WAS_FULL_MESSAGE");
+                let show = !shown && current != target;
+                if show {
+                    self.set_flag("FLAG_SHOWN_BOX_WAS_FULL_MESSAGE");
+                }
+                u16::from(show)
+            }
+            // `GetPCBoxToSendMon` (field_specials.c:1980-1983): the box
+            // `SendMonToPC` last put a mon in (`sPCBoxToSendMon`, kept in
+            // `VAR_PC_BOX_TO_SEND_MON` here).
+            "GetPCBoxToSendMon" => self.vars.get("VAR_PC_BOX_TO_SEND_MON"),
             // `src/seagallop.c:496-504`: the Vermilion pier's own test.
             "IsPlayerLeftOfVermilionSailor" => {
                 let (x, _) = self.actor.tile();
@@ -12674,14 +13125,44 @@ impl FireRedGame {
     }
 
     /// What the running script's overlay is, for tests (and the debug dump):
-    /// "party", "seagallop", "ferry" or "trade".
+    /// "party", "seagallop", "ferry", "trade" or "naming".
     pub fn script_overlay_kind(&self) -> Option<&'static str> {
         match &self.script_overlay {
             Some(ScriptOverlay::PartyPick) => Some("party"),
             Some(ScriptOverlay::Seagallop { .. }) => Some("seagallop"),
             Some(ScriptOverlay::Ferry { .. }) => Some("ferry"),
             Some(ScriptOverlay::Trade { .. }) => Some("trade"),
+            Some(ScriptOverlay::Naming { .. }) => Some("naming"),
             None => None,
+        }
+    }
+
+    /// The nickname the naming screen was opened on (M577).
+    fn name_target_nickname(&self, target: NameTarget) -> Option<String> {
+        match target {
+            NameTarget::Party(slot) => self.party.get(slot).map(|m| m.display_name().to_string()),
+            NameTarget::Boxed(box_id, pos) => self
+                .pc_boxes
+                .get(box_id)
+                .and_then(|b| b.mons.get(pos))
+                .map(|m| m.display_name().to_string()),
+        }
+    }
+
+    /// `SetMonData(MON_DATA_NICKNAME, gStringVar2)` / `SetBoxMonNickAt`
+    /// (`src/field_specials.c:1626-1666`).
+    fn set_name_target_nickname(&mut self, target: NameTarget, name: String) {
+        match target {
+            NameTarget::Party(slot) => {
+                if let Some(m) = self.party.get_mut(slot) {
+                    m.nickname = name;
+                }
+            }
+            NameTarget::Boxed(box_id, pos) => {
+                if let Some(m) = self.pc_boxes.get_mut(box_id).and_then(|b| b.mons.get_mut(pos)) {
+                    m.nickname = name;
+                }
+            }
         }
     }
 
@@ -15494,8 +15975,22 @@ impl FireRedGame {
     /// Called by the intro-blink completion frame (M270).
     fn start_wild_battle(&mut self, species: &str, level: u8) {
         // `PlayBattleBGM` → `GetBattleBGM`'s wild branch: MUS_VS_WILD
-        // (src/pokemon.c:5850-5883, `PlayBattleBGM` 5880-5887).
-        self.sfx.bgm(firered_data::sfx::MUS_VS_WILD);
+        // (src/pokemon.c:5850-5883, `PlayBattleBGM` 5880-5887) — a
+        // `StartLegendaryBattle` (M577) swaps in the species' own theme
+        // instead (src/battle_setup.c:349-373).
+        let legendary = std::mem::take(&mut self.legendary_battle);
+        self.sfx.bgm(if legendary {
+            match species {
+                "MEWTWO" => firered_data::sfx::MUS_VS_MEWTWO,
+                "DEOXYS" => firered_data::sfx::MUS_VS_DEOXYS,
+                "MOLTRES" | "ARTICUNO" | "ZAPDOS" | "HO_OH" | "LUGIA" => {
+                    firered_data::sfx::MUS_VS_LEGEND
+                }
+                _ => firered_data::sfx::MUS_RS_VS_TRAINER,
+            }
+        } else {
+            firered_data::sfx::MUS_VS_WILD
+        });
         self.fade_level = 0.0;
         self.dex_see(species);
         let seed = self.rng.next(0xFFFF_FFFF);
@@ -22714,6 +23209,21 @@ mod tests {
         // The names the executor handles inline (the rest must answer through
         // `value_special`).
         const INLINE: &[&str] = &[
+            "ShouldTryRematchBattle",
+            "ChangePokemonNickname",
+            "ChangeBoxPokemonNickname",
+            "DrawWholeMapView",
+            "Script_IsFanClubMemberFanOfPlayer",
+            "Script_BufferFanClubTrainerName",
+            "ShouldShowBoxWasFullMessage",
+            "GetPCBoxToSendMon",
+            "StartLegendaryBattle",
+            "IsNationalPokedexEnabled",
+            "GetPokedexCount",
+            "CountPartyNonEggMons",
+            "DoesPlayerPartyContainsSpecies",
+            "DoesPlayerPartyContainSpecies",
+            "CalculatePlayerPartyCount",
             "Script_FacePlayer",
             "Script_ClearHeldMovement",
             "QuestLog_CutRecording",
@@ -22749,6 +23259,522 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// M577：`GetPokedexCount` + `goto_if_lt` 两档（Route 10 的助手：图鉴抓够
+    /// 20 种才给不变之石）。
+    #[test]
+    fn the_dex_count_and_goto_if_lt_route_the_aides_gift() {
+        let drive = |g: &mut FireRedGame| {
+            g.script_run = Some(ScriptRun {
+                label: "Route10_PokemonCenter_1F_EventScript_Aide".to_string(),
+                owner: None,
+                frames: vec![("Route10_PokemonCenter_1F_EventScript_Aide".to_string(), 0)],
+                last_trainer: None,
+                wait: ScriptWait::None,
+                delay: 0,
+            });
+        };
+        // Nothing caught: `goto_if_lt VAR_0x8006, 20` takes the "not enough"
+        // branch.
+        let mut g = game_on("Route10_PokemonCenter_1F", 5, 6);
+        drive(&mut g);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        for _ in 0..30 {
+            if g.dialogue.is_some() {
+                break;
+            }
+            idle_frames(&mut g, 2);
+        }
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        eprintln!("DBG aide: dialogue={:?} run={:?} vars 0x8004={} 0x8006={} vr={}",
+            g.dialogue.as_ref().map(|d| d.text()), g.script_run.as_ref().map(|r| format!("{:?}", r.wait)),
+            g.vars.get("VAR_0x8004"), g.vars.get("VAR_0x8006"), g.vars.get("VAR_RESULT"));
+        assert!(text.contains("Uh-oh"), "the shortfall line: {text}");
+        assert_eq!(g.bag.count("EVERSTONE"), 0, "no gift yet");
+        // 20 kinds caught: the branch falls through to the gift.
+        let mut g = game_on("Route10_PokemonCenter_1F", 5, 6);
+        for name in firered_data::Pokedex::load().species_names().iter().skip(1).take(20) {
+            g.dex_caught.push(name.clone());
+        }
+        drive(&mut g);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        for _ in 0..40 {
+            if g.bag.count("EVERSTONE") > 0 {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
+        assert_eq!(g.bag.count("EVERSTONE"), 1, "the gift lands in the bag");
+        // The script's own flag goes up right after the hand-over.
+        for _ in 0..20 {
+            if g.has_flag("FLAG_GOT_EVERSTONE_FROM_OAKS_AIDE") {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(g.has_flag("FLAG_GOT_EVERSTONE_FROM_OAKS_AIDE"));
+    }
+
+    /// M577：`givemon` 两档 + PC 箱子族 —— Eevee 球（屋顶）。队伍有空位时进
+    /// 队伍；满员时进 PC 箱并写 `VAR_PC_BOX_TO_SEND_MON`。
+    #[test]
+    fn givemon_fills_the_party_then_overflows_into_the_box() {
+        const BALL: &str = "CeladonCity_Condominiums_RoofRoom_EventScript_EeveeBall";
+        let drive = |g: &mut FireRedGame| {
+            g.script_run = Some(ScriptRun {
+                label: BALL.to_string(),
+                owner: None,
+                frames: vec![(BALL.to_string(), 0)],
+                last_trainer: None,
+                wait: ScriptWait::None,
+                delay: 0,
+            });
+        };
+        // Party has room: the Eevee joins it.
+        let mut g = game_on("CeladonCity_Condominiums_RoofRoom", 5, 6);
+        let before = g.party.len();
+        drive(&mut g);
+        for _ in 0..40 {
+            if g.party.len() > before {
+                break;
+            }
+            idle_frames(&mut g, 2);
+        }
+        assert_eq!(g.party.len(), before + 1, "the Eevee joined the party");
+        assert_eq!(g.party.last().unwrap().species, "EEVEE");
+        assert_eq!(g.party.last().unwrap().level, 25, "`givemon SPECIES_EEVEE, 25`");
+        assert!(g.dex_caught.iter().any(|s| s == "EEVEE"), "dex registered");
+        // Party full: it lands in the PC box instead, and the box vars follow.
+        let mut g = game_on("CeladonCity_Condominiums_RoofRoom", 5, 6);
+        let dex = firered_data::Pokedex::load();
+        while g.party.len() < 6 {
+            g.party.push(firered_data::Mon::new(&dex, "RATTATA", 3, &["TACKLE"]));
+        }
+        let party_before = g.party.len();
+        drive(&mut g);
+        for _ in 0..60 {
+            if g.pc_boxes.iter().any(|b| b.mons.iter().any(|m| m.species == "EEVEE")) {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
+        assert_eq!(g.party.len(), party_before, "the party stays at six");
+        assert_eq!(g.vars.get("VAR_RESULT"), 1, "MON_GIVEN_TO_PC");
+        assert_eq!(g.vars.get("VAR_PC_BOX_TO_SEND_MON"), 0);
+        assert_eq!(g.vars.get("VAR_MON_BOX_ID"), 0);
+        assert_eq!(g.vars.get("VAR_MON_BOX_POS"), 0);
+        let boxed = g.pc_boxes[0].mons.iter().find(|m| m.species == "EEVEE").expect("boxed");
+        assert_eq!(boxed.level, 25);
+    }
+
+    /// M577：箱子昵称 —— 满员路径的 `ChangeBoxPokemonNickname`：命名屏改完写回
+    /// PC 箱（脚本自己走 `EventScript_NameReceivedBoxMon`）。
+    #[test]
+    fn the_box_nickname_screen_renames_the_boxed_mon() {
+        const BALL: &str = "CeladonCity_Condominiums_RoofRoom_EventScript_EeveeBall";
+        let mut g = game_on("CeladonCity_Condominiums_RoofRoom", 5, 6);
+        let dex = firered_data::Pokedex::load();
+        while g.party.len() < 6 {
+            g.party.push(firered_data::Mon::new(&dex, "RATTATA", 3, &["TACKLE"]));
+        }
+        g.script_run = Some(ScriptRun {
+            label: BALL.to_string(),
+            owner: None,
+            frames: vec![(BALL.to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        // The Eevee lands in the box, then "Give it a nickname?" YES opens the
+        // naming screen.
+        for _ in 0..80 {
+            if g.script_overlay_kind() == Some("naming") {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
+        assert_eq!(g.script_overlay_kind(), Some("naming"), "the box keyboard is up");
+        // Type an H (the letters page's row 1, column 0): down to the button
+        // row, DEL the pre-filled name, back up, tap it, then END.
+        for _ in 0..4 {
+            press(&mut g, GbButton::Down);
+        }
+        press(&mut g, GbButton::Right); // DEL
+        for _ in 0..5 {
+            press(&mut g, GbButton::A); // wipe "EEVEE"
+        }
+        for _ in 0..3 {
+            press(&mut g, GbButton::Up);
+        }
+        press(&mut g, GbButton::A); // 'H'
+        for _ in 0..3 {
+            press(&mut g, GbButton::Down);
+        }
+        press(&mut g, GbButton::Right); // END
+        press(&mut g, GbButton::A); // confirm
+        idle_frames(&mut g, 4);
+        let boxed = g
+            .pc_boxes
+            .iter()
+            .flat_map(|b| b.mons.iter())
+            .find(|m| m.species == "EEVEE")
+            .expect("the boxed Eevee");
+        assert_eq!(boxed.nickname, "H", "the boxed mon is renamed");
+        assert_eq!(boxed.display_name(), "H");
+        assert!(g.script_overlay_kind().is_none(), "the keyboard closed");
+    }
+
+    /// M577：`additem` / `removeitem` —— Route 1 的试用品（加）与富士老人的金牙
+    /// （减）：数量与 `VAR_RESULT` 都对。
+    #[test]
+    fn additem_and_removeitem_move_the_bag_and_report() {
+        // Route 1's mart clerk hands out a POTION (`additem ITEM_POTION`).
+        let mut g = game_on("Route1", 5, 6);
+        let potions_before = g.bag.count("POTION");
+        g.script_run = Some(ScriptRun {
+            label: "Route1_EventScript_MartClerk".to_string(),
+            owner: None,
+            frames: vec![("Route1_EventScript_MartClerk".to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        for _ in 0..40 {
+            if g.bag.count("POTION") > potions_before {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
+        assert_eq!(
+            g.bag.count("POTION"),
+            potions_before + 1,
+            "the sample lands in the bag"
+        );
+        for _ in 0..20 {
+            if g.has_flag("FLAG_GOT_POTION_ON_ROUTE_1") {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(g.has_flag("FLAG_GOT_POTION_ON_ROUTE_1"));
+        // The Warden takes the GOLD TEETH (`removeitem ITEM_GOLD_TEETH`) and
+        // hands over HM04. He only offers once the Safari Zone's own flag is
+        // up (the teeth were picked up there).
+        let mut g = game_on("FuchsiaCity_WardensHouse", 5, 6);
+        g.bag.add("GOLD_TEETH", 1);
+        g.set_flag("FLAG_HIDE_SAFARI_ZONE_WEST_GOLD_TEETH");
+        g.script_run = Some(ScriptRun {
+            label: "FuchsiaCity_WardensHouse_EventScript_Warden".to_string(),
+            owner: None,
+            frames: vec![("FuchsiaCity_WardensHouse_EventScript_Warden".to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        for _ in 0..80 {
+            if g.bag.count("GOLD_TEETH") == 0 {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
+        assert_eq!(g.bag.count("GOLD_TEETH"), 0, "the teeth are handed over");
+        assert!(g.has_flag("FLAG_GOT_HM04"), "and HM04 comes back");
+    }
+
+    /// M577：`setmetatile` + `DrawWholeMapView` —— 联盟四天王的门（脚本自己
+    /// `setmetatile 6, 1, …, 1` + `special DrawWholeMapView`）。
+    #[test]
+    fn setmetatile_rewrites_the_block_and_draw_whole_map_view_is_a_no_op() {
+        let mut g = game_on("PokemonLeague_AgathasRoom", 6, 8);
+        // The door tiles start closed (blocked).
+        assert!(g.map.is_blocked(6, 1), "the door starts shut");
+        g.script_run = Some(ScriptRun {
+            label: "PokemonLeague_AgathasRoom_EventScript_Agatha".to_string(),
+            owner: None,
+            frames: vec![("PokemonLeague_AgathasRoom_EventScript_DefeatedAgatha".to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        for _ in 0..60 {
+            if !g.map.is_blocked(6, 1) {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
+        // `setmetatile 6, 1, 654, 1` (impassable) then `6, 2, 662, 0`: the
+        // door's own tiles land, the elevation fields survive, and the run
+        // walks past the `special DrawWholeMapView` no-op.
+        assert_eq!(g.map.block_at(6, 2) & 0x3FF, 662, "the lower tile changed");
+        assert!(!g.map.is_blocked(6, 2), "`662, 0` is walkable");
+        assert_eq!(g.map.block_at(6, 1) & 0xC00, 0xC00, "`654, 1` keeps collision");
+        assert!(g.has_flag("FLAG_DEFEATED_AGATHA"));
+    }
+
+    /// M577：`showmonpic` / `hidemonpic` —— 道场里那两只的展示框。
+    #[test]
+    fn showmonpic_shows_a_pic_box_and_hidemonpic_takes_it_away() {
+        let mut g = game_on("SaffronCity_Dojo", 5, 6);
+        g.script_run = Some(ScriptRun {
+            label: "SaffronCity_Dojo_EventScript_HitmonleeBall".to_string(),
+            owner: None,
+            frames: vec![("SaffronCity_Dojo_EventScript_HitmonleeBall".to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        for _ in 0..30 {
+            if g.field_mon_pic.is_some() {
+                break;
+            }
+            idle_frames(&mut g, 2);
+        }
+        assert_eq!(
+            g.field_mon_pic.clone(),
+            Some(("HITMONLEE".to_string(), 10, 3)),
+            "the pic box is up at the script's own (x, y)"
+        );
+        // Answer NO: `hidemonpic` closes the box.
+        until_choice(&mut g);
+        press(&mut g, GbButton::Down); // NO
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 4);
+        assert!(g.field_mon_pic.is_none(), "the box is gone");
+    }
+
+    /// M577：粉丝俱乐部三连 —— 读端口已有的粉丝旗标与数据（Beauty 是
+    /// FANCLUB_MEMBER7，名字缓冲是 KOGA）。
+    #[test]
+    fn the_fan_club_members_read_the_ports_fan_flags() {
+        const BEAUTY: &str = "SaffronCity_PokemonTrainerFanClub_EventScript_Beauty";
+        let run = |g: &mut FireRedGame| {
+            g.script_run = Some(ScriptRun {
+                label: BEAUTY.to_string(),
+                owner: None,
+                frames: vec![(BEAUTY.to_string(), 0)],
+                last_trainer: None,
+                wait: ScriptWait::None,
+                delay: 0,
+            });
+        };
+        // Member 7 (index 6) is a fan: the "only fan" branch, and the buffered
+        // name is the one the ROM's record table names (KOGA).
+        let mut g = game_on("SaffronCity_PokemonTrainerFanClub", 5, 6);
+        let mut counter = 0u16;
+        firered_data::fan_club::set_fan(&mut counter, 6);
+        g.vars.set(firered_data::fan_club::FAN_COUNTER_VAR, counter);
+        run(&mut g);
+        idle_frames(&mut g, 6);
+        assert_eq!(g.script_strings[0], "KOGA", "the buffered fan name");
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(
+            text.contains("only fan") || text.contains("Sigh"),
+            "the member-is-a-fan branch: {text}"
+        );
+        // She is not a fan: the other branch (and the count the script asks
+        // for comes from the port's own fan flags).
+        let mut g = game_on("SaffronCity_PokemonTrainerFanClub", 5, 6);
+        let mut counter = 0u16;
+        firered_data::fan_club::set_fan(&mut counter, 0);
+        g.vars.set(firered_data::fan_club::FAN_COUNTER_VAR, counter);
+        run(&mut g);
+        idle_frames(&mut g, 6);
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(
+            text.contains("Master") || text.contains("cant") || text.contains("can't"),
+            "the not-a-fan branch: {text}"
+        );
+    }
+
+    /// M577：`StartLegendaryBattle` —— 超梦那条脚本真的开战，而且用的是传说战
+    /// 的 BGM。
+    #[test]
+    fn start_legendary_battle_really_starts_the_battle() {
+        let mut g = game_on("CeruleanCave_B1F", 5, 6);
+        g.sfx.clear();
+        g.script_run = Some(ScriptRun {
+            label: "CeruleanCave_B1F_EventScript_Mewtwo".to_string(),
+            owner: None,
+            frames: vec![("CeruleanCave_B1F_EventScript_Mewtwo".to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        for _ in 0..400 {
+            if g.battle.is_some() {
+                break;
+            }
+            // The scene ends on `waitbuttonpress`, so every frame taps A.
+            press(&mut g, GbButton::A);
+        }
+        assert!(g.battle.is_some(), "the legendary battle opened");
+        let b = g.battle.as_ref().unwrap();
+        assert_eq!(b.enemy.species, "MEWTWO");
+        assert_eq!(b.enemy.level, 70, "`setwildbattle SPECIES_MEWTWO, 70`");
+        assert!(
+            g.sfx.recent().iter().any(|e| e.id == firered_data::sfx::MUS_VS_MEWTWO),
+            "MEWTWO's own battle theme"
+        );
+    }
+
+    /// M577：`getplayerxy` —— 三岛的机车党过场按玩家 x 决定转头方向
+    /// （`getplayerxy VAR_0x8004, VAR_0x8005` + `goto_if_ge … 9`）。
+    #[test]
+    fn getplayerxy_steers_the_biker_scene() {
+        // Standing right of x 8: `PlayerFaceAntiBiker` turns the player up.
+        let mut g = game_on("ThreeIsland", 10, 24);
+        g.script_run = Some(ScriptRun {
+            label: "ThreeIsland_EventScript_AntiBiker2".to_string(),
+            owner: None,
+            frames: vec![("ThreeIsland_EventScript_PlayerFaceAntiBiker".to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        idle_frames(&mut g, 6);
+        assert_eq!(g.vars.get("VAR_0x8004"), 10, "the player's own x");
+        assert_eq!(g.vars.get("VAR_0x8005"), 24);
+        assert_eq!(g.actor.facing(), Direction::Left, "x >= 9 → face left");
+        // …and from the left of the line, the other way.
+        let mut g = game_on("ThreeIsland", 6, 24);
+        g.script_run = Some(ScriptRun {
+            label: "ThreeIsland_EventScript_AntiBiker2".to_string(),
+            owner: None,
+            frames: vec![("ThreeIsland_EventScript_PlayerFaceAntiBiker".to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        idle_frames(&mut g, 6);
+        assert_eq!(g.actor.facing(), Direction::Up, "x < 9 → the other branch");
+    }
+
+    /// M577：代币命令 —— 游戏城那个人：`checkcoins` 读钱包、`addcoins` 的
+    /// **反向**答复，以及 9990 上限的守卫分支。
+    #[test]
+    fn the_coin_commands_guard_and_change_the_purse() {
+        const FISHER: &str = "CeladonCity_GameCorner_EventScript_Fisher";
+        let run = |g: &mut FireRedGame| {
+            g.script_run = Some(ScriptRun {
+                label: FISHER.to_string(),
+                owner: None,
+                frames: vec![(FISHER.to_string(), 0)],
+                last_trainer: None,
+                wait: ScriptWait::None,
+                delay: 0,
+            });
+        };
+        // Walking up with 100 coins and a Coin Case: the man gives 10.
+        let mut g = game_on("CeladonCity_GameCorner", 5, 6);
+        g.set_flag("FLAG_GOT_COIN_CASE");
+        g.coins = 100;
+        run(&mut g);
+        for _ in 0..60 {
+            if g.coins > 100 {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
+        assert_eq!(g.coins, 110, "`addcoins 10`");
+        assert_eq!(g.vars.get("VAR_TEMP_1"), 100, "`checkcoins` read the purse");
+        for i in 0..40 {
+            if g.has_flag("FLAG_GOT_10_COINS_FROM_GAMBLER") {
+                break;
+            }
+            press(&mut g, GbButton::A);
+            if i < 45 {
+                eprintln!("DBG coins f{i}: overlay={:?} menu={} slots={} dialogue={:?} frames={:?} wait={:?}",
+                    g.script_overlay_kind(), g.menu.is_some(), g.slots.is_some(),
+                    g.dialogue.as_ref().map(|d| d.text()),
+                    g.script_run.as_ref().map(|r| r.frames.clone()),
+                    g.script_run.as_ref().map(|r| (format!("{:?}", r.wait), r.delay)));
+            }
+        }
+        assert!(g.has_flag("FLAG_GOT_10_COINS_FROM_GAMBLER"));
+        // At 9990 coins the guard branch fires instead: nothing is added.
+        let mut g = game_on("CeladonCity_GameCorner", 5, 6);
+        g.set_flag("FLAG_GOT_COIN_CASE");
+        g.coins = 9990;
+        run(&mut g);
+        let mut seen = String::new();
+        for _ in 0..60 {
+            if let Some(d) = &g.dialogue {
+                if seen != d.text() {
+                    seen = d.text().to_string();
+                }
+            }
+            if seen.contains("don't need") {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(
+            seen.contains("don't need"),
+            "the full-purse guard line: {seen}"
+        );
+        assert_eq!(g.coins, 9990, "no coins added");
+    }
+
+    /// M577：`IsNationalPokedexEnabled` —— 魔数对 + 旗帜三件套，被联盟门口的
+    /// 守卫脚本读走。
+    #[test]
+    fn is_national_pokedex_enabled_reads_the_magic_pair() {
+        const GUARD: &str = "IndigoPlateau_PokemonCenter_1F_EventScript_DoorGuard";
+        let run = |g: &mut FireRedGame| {
+            g.script_run = Some(ScriptRun {
+                label: GUARD.to_string(),
+                owner: None,
+                frames: vec![(GUARD.to_string(), 0)],
+                last_trainer: None,
+                wait: ScriptWait::None,
+                delay: 0,
+            });
+        };
+        // Without the magic pair the guard's plain line shows.
+        let mut g = game_on("IndigoPlateau_PokemonCenter_1F", 5, 6);
+        run(&mut g);
+        idle_frames(&mut g, 6);
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("ELITE FOUR"), "the default line: {text}");
+        assert_eq!(g.vars.get("VAR_RESULT"), 0, "off by default");
+        // With both halves in place the script turns to the Sevii check.
+        let mut g = game_on("IndigoPlateau_PokemonCenter_1F", 5, 6);
+        g.set_flag("FLAG_SYS_NATIONAL_DEX");
+        g.vars.set("VAR_NATIONAL_DEX", 0x6258);
+        run(&mut g);
+        idle_frames(&mut g, 6);
+        assert_eq!(g.vars.get("VAR_RESULT"), 1, "national dex on");
     }
 
     /// South loop: Vermilion -> Route11 -> Route12 -> Lavender Town (and back).
@@ -30070,16 +31096,13 @@ mod tests {
 
     /// M565：不支持的命令 → **整条**回退，不是半执行。例子跟着支持面走：最早是
     /// 胖男人（`famechecker`，M566 起编译成宏那三条），中间是护士（`multichoice`，
-    /// M575 起支持），现在是 `givemon` 一家——执行器不碰它们，端口照旧走自己的
-    /// 处理器（这里没有处理器，所以就只是不接管）。
+    /// M575 起支持），再是御三家的球（`givemon`，M577 起支持），现在是富士老人
+    /// ——他的脚本用 `warp`（`warp` 命令各版本语义不同，尚未实现）。
     #[test]
     fn an_unsupported_command_falls_back_whole() {
-        let mut g = game_on("PalletTown_ProfessorOaksLab", 6, 4);
+        let mut g = game_on("PokemonTower_7F", 10, 8);
         assert!(
-            !g.start_object_script(
-                "PalletTown_ProfessorOaksLab_EventScript_BulbasaurBall",
-                None
-            ),
+            !g.start_object_script("PokemonTower_7F_EventScript_MrFuji", None),
             "the executor declines a script it cannot run whole"
         );
         assert!(g.script_run.is_none(), "nothing half-ran");
@@ -40889,6 +41912,21 @@ impl GameLoop for FireRedGame {
             mc.draw(fb);
         }
 
+        // `showmonpic`'s pic box (M577): an 8x8-tile window at (x, y) with
+        // the mon's own front pic over it (`ScriptMenu_ShowPokemonPic`,
+        // src/script_menu.c:1065-1080), under the dialogue.
+        if let Some((species, x, y)) = &self.field_mon_pic {
+            let (px, py) = (x * 8, y * 8);
+            let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
+            let border = Rgba::rgb(0x40, 0x40, 0x40);
+            crate::battle::draw_panel(fb, px, py, 80, 80, panel, border);
+            if let Some(art) =
+                firered_data::icons::IconDb::shared().front_for(species, 0)
+            {
+                blit_hatch_mon(fb, art, px + 40, py + 40, 256);
+            }
+        }
+
         // A `special`'s own screen (M576): the destination list sits over the
         // field like the multichoice windows, while the crossing and the
         // trade scene own the whole screen (both are new main callbacks in
@@ -40900,6 +41938,11 @@ impl GameLoop for FireRedGame {
             Some(ScriptOverlay::Ferry { frame }) => self.draw_seagallop_scene(fb, *frame),
             Some(ScriptOverlay::Trade { id, slot, frame }) => {
                 self.draw_trade_scene(fb, *id, *slot, *frame);
+            }
+            Some(ScriptOverlay::Naming { entry, .. }) => {
+                if let Some(e) = entry {
+                    e.draw(fb);
+                }
             }
             _ => {}
         }
