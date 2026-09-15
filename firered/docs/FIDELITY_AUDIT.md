@@ -316,21 +316,37 @@ Pursuit 等原作 quirk；**双打敌方会用道具**——`AI_TrySwitchOrUseIt
   **护士交互以脚本为权威**（跑不动才回退手写治疗）。**runnable 1080 → 1104**、
   命令 85 → **86**；44 条带 `multichoice` 的脚本里 21 条转由执行器接管
   （20 条护士脚本全在内），剩 23 条卡在别的族。见 `docs/regression-m575/notes.md`。
+- **M576 的 `special` 白名单第一批**：执行器认的 special 名字 9 → **24**。
+  ✅ 真做：`ChoosePartyMon` / `ChooseMonForMoveTutor`（端口既有队伍页 +
+  `TryTutorSelectedMon` 的三档：学不会/已会停在菜单、有空位直接教、四招走"换哪一招"
+  页；教招表 `sTutorMoves` + `sTutorLearnsets` 387 物种位图）、`GetBattleOutcome`
+  （新增 `gBattleOutcome`，捕获 7 / 胜 1 / 负 2 / 逃 4）、交换四连
+  （`sInGameTrades` 9 条 + `Get/ Create/Do` 三个 special + 交易场景 + 换队）、
+  渡船五连（目的地列表、行→`SEAGALLOP_*`、HI-SPEED 号、`x < 24`、
+  `sSeag` 的坞口 warp 与海面/渡轮/尾迹动画）、`UpdatePickStateFromSpecialVar8005`
+  （**只记录条目**——端口没有 Fame Checker 屏幕，状态进 `fame_pick_state` 可读回）。
+  ⚪ no-op（有依据）：`DisableMsgBoxWalkaway`（`src/script.c:245-248` 只是立标志，
+  端口的对话框不会把玩家带走）。
+  **runnable 1104 → 1150**、可引台词 1056 → **1190**；非 runnable 146 → **100**，
+  只差 special 名字的脚本 76 → **30**。两处按原作勘误：`specialvar VAR, X` 真的写
+  `VAR`（原先写死 `VAR_RESULT`）；`gSpecialVars`（0x8000+）不再随换图清零
+  （`GetVarPointer` 给的是独立 EWRAM 数组）。见 `docs/regression-m576/notes.md`。
 - **仍未支持**（挡路最多的几族，对应脚本仍走手写）：`goto_if_lt`（13 条脚本）、
   `givemon`（10）、`getpartysize`（9）、`removeitem`（9）、`additem`（8）、
   `setmetatile`（8）、`checkcoins`（7）、`hidemonpic`/`showmonpic`（各 6）、
-  `checkitem`（5）、`msgreceiveditem`（5）、`warp`（5）；渡船那 10 条卡在
-  `DrawSeagallopDestinationMenu`/`GetSelectedSeagallopDestination`/
-  `DoSeagallopFerryScene`/`GetSeagallopNumber`/`IsPlayerLeftOfVermilionSailor`
-  五个 special 上；
-  `special`/`specialvar` 只认 9 个名字（其余名字让整条脚本停下，不半执行）——这是
-  **最大的一族**（128 个未实现名字、**76 条脚本只差它**）；
+  `checkitem`（5）；
+  `special`/`specialvar` 还缺 **114 个名字**（**30 条脚本只差它**），最大的是
+  训练家粉丝俱乐部三连（`Script_GetNumFansOfPlayerInTrainerFanClub` /
+  `Script_BufferFanClubTrainerName` / `Script_IsFanClubMemberFanOfPlayer`，
+  各 8 条）、`ChangePokemonNickname`(11) / `ChangeBoxPokemonNickname`(7) /
+  `GetPCBoxToSendMon`(7) / `ShouldShowBoxWasFullMessage`(7) 的箱子/昵称族、
+  `DrawWholeMapView`(8)、`StartLegendaryBattle`(6)；
   `case` 只收 ≥2 参的形态（1 参的 `case 2:` 仍让脚本停在 runnable 之外）；
-  `setwildbattle` 的第三参（持有物）被忽略、`GetBattleOutcome` 没实现（所以
-  `dowildbattle` 之后那条脚本干净结束，不走 `B_OUTCOME_*` 分支）；Fame Checker 屏
-  自己的 pick-state（`UpdatePickStateFromSpecialVar8005` 的剪影/彩色图标）没建模；
-  隐藏的"杂志架"对象（`FLAG_HIDE_POSTGAME_GOSSIPERS` 那批，`graphics_id 0`）在
-  端口没生成，它们的 `famechecker` 脚本跑不到。
+  `setwildbattle` 的第三参（持有物）被忽略；渡船/交易的场景只做到"内容对"——
+  原作渡船的窗（WIN0）遮罩与靠岸过场、交易的两怪仿射交叉与精灵球来往没建模；
+  `CreateInGameTradePokemon` 不建 MAIL、也没有选美词条；Fame Checker 屏幕本身
+  仍未建模（只有状态记录）；隐藏的"杂志架"对象（`FLAG_HIDE_POSTGAME_GOSSIPERS`
+  那批，`graphics_id 0`）在端口没生成，它们的 `famechecker` 脚本跑不到。
 - 原作靠 `src/script.c` 字节码解释器驱动 24850 行 `data/maps/*/scripts.inc`；
   本仓库**没有完整 VM**（`scr_cmd`/ScriptContext 零命中），上面这条是它的线性替代。
 - **以下是 M565 之前记的根因，保留作背景；过时的数字已就地更新**：

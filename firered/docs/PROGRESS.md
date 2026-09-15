@@ -3,14 +3,30 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M575：脚本 `multichoice` 与 Pokémon Center 护士族）**：
-511 个里程碑小节、575 轮迭代；本机测试 **1269** 全绿（app 1004 + data 265；开
-`--features audio` 时 app 1014），另有三个电池：内容回归 **21/21**、playthrough
-m01–m05、visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共
-40 帧、最差 26px = 0.07%），校准 3/3，外加
+**当前状态（M576：`special` 白名单第一批——队伍选择 / 战斗结果 / 交换 / 渡船 / Fame Checker）**：
+512 个里程碑小节、576 轮迭代；本机测试 **1280** 全绿（app 1010 + data 270；开
+`--features audio` 时 app **1021**），另有
+三个电池：内容回归 **21/21**、playthrough m01–m05、visual oracle **十九**场景全部
+**0px**（`summary_flip` 除外：两个方向共 40 帧、最差 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（192 行台词 0 diff、两层校验、注入故障校准 3/3）
-与`scripts/verify_script_coverage.py`（覆盖数字 **1104 runnable / 86 命令**、
-0 problems、注错校准 3/3）。
+与`scripts/verify_script_coverage.py`（覆盖数字 **1150 runnable / 86 命令 / 24 个
+special 名字**、0 problems、注错校准 3/3）。
+
+最近一轮（M576）把挡路榜点名的 **15 个 `special` 名字**补进执行器：
+**runnable 1104 → 1150**、认的 special 名字 9 → **24**、可引台词 1056 → **1190**、
+非 runnable 146 → **100**（只差 special 的从 76 条降到 30 条）。队伍选择族
+（`ChoosePartyMon` / `ChooseMonForMoveTutor`，走端口既有队伍页 + 原作
+`TryTutorSelectedMon` 的三档）、`GetBattleOutcome`（新增 `gBattleOutcome`，
+单打/双打收尾都写：捕获 7 / 胜 1 / 负 2 / 逃 4）、交换族四名（`sInGameTrades`
+9 条 + 交易场景 + 换队）、渡船族五名（目的地列表 + 行→`SEAGALLOP_*` 映射 +
+HI-SPEED 号 + `sSeag` 的坞口 warp + 海面/渡轮/尾迹的航行动画）、Fame Checker
+的 `UpdatePickStateFromSpecialVar8005`（**只记录条目**，端口没有那屏 UI）。
+`DisableMsgBoxWalkaway` 按 no-op 实现（端口的对话框不会把人带走，
+`src/script.c:245-248`）。顺带两处按原作勘误：`specialvar VAR, X` 现在真的写
+`VAR`（原先写死 `VAR_RESULT`，渡船读 `VAR_0x8006` 会拿到 0）；
+`gSpecialVars`（0x8000+）不再随换图清零（`GetVarPointer` 给的是独立 EWRAM 数组，
+`ClearTempFieldEventData` 只抹 `TEMP_VARS_START` 段）。详见
+`docs/regression-m576/notes.md`。
 
 最近一轮（M575）把脚本 `multichoice` 做真、把卡在它后面的 Pokémon Center 护士族
 放出来：**runnable 1080 → 1104**、支持命令 85 → **86**、runnable 能引到的台词
@@ -14409,3 +14425,57 @@ M574 之后非 runnable 的对象脚本剩 **178** 条，`multichoice`（44 条�
   一条线把 `multichoice` 的剩余 23 条再收一半），或先补 `additem`/`removeitem`/
   `getpartysize`/`goto_if_lt` 这四族（26 条脚本，命令实现短）；也可以转去啃
   `special`/`specialvar` 的实现清单（128 个名字、76 条脚本只差它）。
+
+
+## 里程碑（第五百七十六轮：`special` 白名单第一批）
+
+M575 之后非 runnable 的对象脚本剩 **146** 条，其中 **76 条只差 `special` 名字**
+（执行器只认 9 个）。这轮把挡路榜点名的 **15 个名字**补上。
+
+- **队伍选择族**：`ChoosePartyMon`（选中写 `VAR_0x8004` = 槽位、B 写 `PARTY_SIZE`）、
+  `ChooseMonForMoveTutor`（照 `TryTutorSelectedMon` 三档：学不会/已会停在菜单、
+  有空位直接教、四招走"换哪一招"页；教招表 `sTutorMoves` + `sTutorLearnsets`
+  387 物种位图进 `assets/tutor_learnsets.json`）。
+- **`GetBattleOutcome`**：新增 `battle_outcome`（`gBattleOutcome`），单打与双打
+  收尾都写（捕获 7 / 胜 1 / 负 2 / 逃 4），`token_value` 认全部 10 个 `B_OUTCOME_*`。
+- **交换族四名**：`sInGameTrades` 9 条（`assets/ingame_trades.json`）+
+  `GetInGameTradeSpeciesInfo`/`GetTradeSpecies`/`CreateInGameTradePokemon`/
+  `DoInGameTradeScene`（场景 + 换队，昵称/OT/个体值/等级照表）。
+- **渡船族五名**：目的地列表（11 格宽、16px 行距、跳过所在港口、OTHER/EXIT）、
+  行→`SEAGALLOP_*` 的整张映射、HI-SPEED 号、`x < 24` 的码头判定、
+  `DoSeagallopFerryScene`（海面 6px/帧、渡轮 3px/帧、尾迹、140 帧后 `sSeag` 的
+  坞口 warp）；素材 `assets/seagallop/`。
+- **Fame Checker 记录**：`UpdatePickStateFromSpecialVar8005` 照原作两道闸记
+  `fame_pick_state`（**只记录条目**——端口没有那屏 UI）。
+- **`DisableMsgBoxWalkaway` 按 no-op**：依据 `src/script.c:245-248`（只是立标志，
+  端口的对话框不会把玩家带走）。
+- **两处按原作勘误**：① `specialvar VAR, X` 真的写 `VAR`（原先写死 `VAR_RESULT`，
+  渡船读 `VAR_0x8006` 会拿到 0）；② `gSpecialVars`（0x8000+）不再随换图清零
+  （`GetVarPointer` 给的是独立 EWRAM 数组，`ClearTempFieldEventData` 只抹
+  `TEMP_VARS_START` 段）。
+- **数字**：runnable 1104 → **1150**、认的 special 名字 9 → **24**、可引台词
+  1056 → **1190**、非 runnable 146 → **100**（只差 special 的 76 → **30**）。
+- **测试**：app 1004 → **1010**、data 265 → **270**（+6：队伍选择、教招端到端、
+  交换端到端、渡船端到端、`GetBattleOutcome` 三档、no-op 依据 + 白名单漂移防线）。
+  改写既有断言 1 条：`gym_leaders_explain_the_badge_after_the_tm`——馆主脚本现在
+  runnable，战后首次对话照原作**给 TM**。
+- **电池**：三电池全跑（先 `rm -rf`），报告归档 `docs/regression-m576/`（含
+  `battery.log`）：content **21/21**、playthrough m01–m05、visual oracle 十九场景
+  （18×0px + `summary_flip` 26px）、校准 3/3。
+
+- [x] **1280 测试全绿**（app 1010 + data 270），三电池：内容回归 21/21、
+      playthrough m01–m05、visual oracle 19 场景（18×0px + summary_flip 26px 带排除）、
+      校准 3/3。证据 `docs/regression-m576/`。
+- [ ] 未做：**粉丝俱乐部三连**（`Script_GetNumFansOfPlayerInTrainerFanClub`(已有) /
+      `Script_BufferFanClubTrainerName` / `Script_IsFanClubMemberFanOfPlayer`，
+      各 8 条且**只差它**；端口已有粉丝数据与手写流程）、箱子/昵称族
+      （`ChangePokemonNickname` 11 / `ChangeBoxPokemonNickname` 7 /
+      `GetPCBoxToSendMon` 7 / `ShouldShowBoxWasFullMessage` 7）、
+      `DrawWholeMapView`(8)、`StartLegendaryBattle`(6)；命令长尾
+      `goto_if_lt`(13)/`givemon`(10)/`getpartysize`(9)/`removeitem`(9)/`additem`(8)/
+      `setmetatile`(8)/`checkcoins`(7)；渡船的场景只做到"内容对"（窗遮罩/靠岸过场
+      没建模）、交易没建模两怪仿射交叉与精灵球来往、`CreateInGameTradePokemon`
+      不建 MAIL；Fame Checker 只有状态记录没有屏幕；`special` 名字还缺 114 个。
+- [] 下一刀：**粉丝俱乐部三连 + 箱子/昵称族**（一条线把"只差 special"的 30 条收掉
+      大半），或先补命令长尾里便宜的四族（`additem`/`removeitem`/`getpartysize`/
+      `goto_if_lt`）；渡船的窗遮罩与靠岸过场可以单独一刀。
