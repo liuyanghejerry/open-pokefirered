@@ -29,6 +29,10 @@ const SCREEN_W: i32 = GBA_SCREEN_WIDTH as i32;
 const SCREEN_H: i32 = GBA_SCREEN_HEIGHT as i32;
 const MT: i32 = METATILE as i32; // 16
 const TILE_I: i32 = 8;
+/// The border the field's view coordinates add around a map
+/// (`include/fieldmap.h:21`, `MAP_OFFSET_W = MAP_OFFSET * 2 + 1`): the south
+/// edge obstacle rule compares templates in map-local coordinates against it.
+const MAP_OFFSET: i32 = 7;
 const HALF_W: f32 = GBA_SCREEN_WIDTH as f32 / 2.0;
 const HALF_H: f32 = GBA_SCREEN_HEIGHT as f32 / 2.0;
 
@@ -448,9 +452,14 @@ struct Npc {
     /// The facing the map spawned it with (decomp `MOVEMENT_TYPE_FACE_*`), for
     /// `face_original_direction` / `Common_Movement_FaceOriginalDirection`.
     home_facing: Direction,
-    /// `set_invisible` / `set_visible` (a cutscene-only switch; the port's
-    /// object visibility otherwise rides the `hidden:` story flags).
+    /// `set_invisible` / `set_visible` (a cutscene-only switch; whether the
+    /// object is on the field at all is the map template's `flag` — M567).
     hidden: bool,
+    /// The object template's own `flag` (`FLAG_HIDE_*` / `FLAG_TEMP_1x`):
+    /// `removeobject` and the HM field moves set it, which is what keeps the
+    /// object gone (`RemoveObjectEventByLocalIdAndMap`,
+    /// src/event_object_movement.c:1518-1526).
+    object_flag: Option<String>,
     /// Decomp dialogue for A-button interaction (first msgbox of its script).
     text: Option<String>,
     /// Movement type (MOVEMENT_TYPE_*): wander/look/axis/fixed.
@@ -5329,7 +5338,6 @@ pub struct FireRedGame {
     /// Object scripts of ground items already collected (persisted by save).
     pub picked_items: Vec<String>,
     /// Cut trees felled ("map:x:y" keys, persisted by save).
-    pub cut_trees: Vec<String>,
     /// Money (₽) — starts at 3,000 in a new game.
     pub money: u32,
     /// Safari Zone visit state (paid entry + remaining steps).
@@ -5355,8 +5363,16 @@ pub struct FireRedGame {
     /// Pokédex: seen / caught species ids.
     pub dex_seen: Vec<String>,
     pub dex_caught: Vec<String>,
-    /// One-time story flags ("master_ball", "lapras_given", ...).
+    /// One-time story flags ("master_ball", "lapras_given", ...). This is the
+    /// port's *own* state table; every decomp `FLAG_*` name resolves through
+    /// [`FireRedGame::flags`] first (M567).
     pub story_flags: Vec<String>,
+    /// `gSaveBlock1Ptr->flags` (M567): the numeric flag store behind every
+    /// `FLAG_*` name, including the object-visibility flags the map data
+    /// carries. `story_flags` entries that spell a `FLAG_*` name (and the old
+    /// `hidden:FLAG_*` markers) are folded in as the same state — see
+    /// `has_flag`.
+    pub flags: firered_data::flags::FlagSet,
     /// The `VAR_*` store (`setvar` / `compare` / `goto_if_eq` state — see
     /// `firered-data/src/vars.rs`): save-block vars (the whole
     /// `VAR_MAP_SCENE_*` family) persist across maps and saves, the temp block
@@ -5406,7 +5422,6 @@ pub struct FireRedGame {
     /// Pushed Strength boulders (persisted; spawn-time overrides).
     pub boulder_moves: Vec<firered_data::BoulderMove>,
     /// Rock-Smashed rocks ("map:x:y" keys, persisted).
-    pub smashed_rocks: Vec<String>,
     /// Vermilion Gym trash-can puzzle: the (SWITCH1_ID, SWITCH2_ID) can
     /// indices for the current visit (decomp SetVermilionTrashCans,
     /// field_specials.c:552). These live in VAR_TEMP_0/1, so they are
@@ -5713,7 +5728,35 @@ impl FireRedGame {
         camera.smooth_factor = 0.0; // locked to the player, like the GBA camera
 
         // Sprites + NPCs from the map's object events.
-        let (sprites, npcs) = Self::spawn_npcs(map_name, &events, &[], &[], &[], &[], &[], &[], 0);
+        //
+        // The reference's new game runs `EventScript_ResetAllMapFlags`
+        // (`data/event_scripts.s:1012-1062`, `src/new_game.c:149`): 49
+        // `FLAG_HIDE_*` up front, each cleared by the scene that brings its
+        // object in (`addobject`). The port's hand-written scenes place their
+        // objects directly instead of replaying that step, so only the subset
+        // whose objects nothing in the port re-places starts hidden — the whole
+        // 49 sit in `assets/flags.json` for the round that teaches each scene
+        // its `addobject` (see `NEW_GAME_HIDDEN`).
+        let mut flags = firered_data::flags::FlagSet::new();
+        for flag in Self::NEW_GAME_HIDDEN {
+            flags.set(flag);
+        }
+        let state = SpawnState {
+            defeated: &[],
+            picked: &[],
+            flags: &flags,
+            story_flags: &[],
+            boulders: &[],
+            hof_clears: 0,
+            entry: spawn,
+            from_connection: false,
+            map_size: (mw, mh),
+            outdoor: Self::map_type_is_outdoor(GameMap::map_type(map_name)),
+        };
+        let (sprites, npcs, parked) = Self::spawn_npcs(map_name, &events, &state);
+        for flag in parked {
+            flags.set(&flag);
+        }
 
         let mut game = Self {
             pending_learns: Vec::new(),
@@ -5745,7 +5788,6 @@ impl FireRedGame {
             bag: firered_data::Bag::default(), // ClearBag — no items at NEW GAME
             defeated_trainers: Vec::new(),
             picked_items: Vec::new(),
-            cut_trees: Vec::new(),
             money: 3000,
             safari_active: false,
             safari_steps: 0,
@@ -5761,6 +5803,7 @@ impl FireRedGame {
             dex_seen: Vec::new(),
             dex_caught: Vec::new(),
             story_flags: Vec::new(),
+            flags,
             vars: firered_data::vars::VarStore::new(),
             repel_steps: 0,
             running_shoes: false,
@@ -5775,7 +5818,6 @@ impl FireRedGame {
             spin_push: false,
             dynamic_warp_origin: None,
             boulder_moves: Vec::new(),
-            smashed_rocks: Vec::new(),
             // Placeholder pair: the gym rolls its own on entry
             // (SetVermilionTrashCans never runs outside the gym).
             vermilion_switches: (1, 2),
@@ -5896,24 +5938,19 @@ impl FireRedGame {
     /// player's bedroom).
     pub fn start_intro(&mut self) {
         // New-game setup runs EventScript_ResetAllMapFlags (event_scripts.s:1013):
-        // the story's initial hide flags. OAK waits in his lab until the
-        // PalletTown interception clears this one.
-        if !self
-            .story_flags
-            .iter()
-            .any(|f| f == "hidden:FLAG_HIDE_OAK_IN_PALLET_TOWN")
-        {
-            self.story_flags
-                .push("hidden:FLAG_HIDE_OAK_IN_PALLET_TOWN".into());
+        // the story's initial hide flags, which `new()` already put into the
+        // flag store — mirror them into the readable list too, so the debug
+        // dump shows them.
+        for flag in Self::NEW_GAME_HIDDEN {
+            if !self.story_flags.iter().any(|f| f == flag) {
+                self.story_flags.push((*flag).to_string());
+            }
         }
         // The four fan-club members the Hall of Fame puts on the map start
         // set (data/event_scripts.s:1033-1036) and
         // `Script_UpdateTrainerFanClubGameClear` clears them.
         for flag in Self::FAN_CLUB_HIDE_FLAGS {
-            let hidden = format!("hidden:{flag}");
-            if !self.story_flags.iter().any(|f| *f == hidden) {
-                self.story_flags.push(hidden);
-            }
+            self.set_flag(flag);
         }
         self.intro = Some(IntroScene::new());
     }
@@ -6618,7 +6655,11 @@ impl FireRedGame {
             bag: self.bag.clone(),
             defeated_trainers: self.defeated_trainers.clone(),
             picked_items: self.picked_items.clone(),
-            cut_trees: self.cut_trees.clone(),
+            // The cut-tree / smashed-rock lists are legacy: obstacles are the
+            // template's own `FLAG_TEMP_1x` now, and the temp block never
+            // reaches the save.
+            cut_trees: Vec::new(),
+            smashed_rocks: Vec::new(),
             money: self.money,
             safari_active: self.safari_active,
             safari_steps: self.safari_steps,
@@ -6633,6 +6674,7 @@ impl FireRedGame {
             dex_seen: self.dex_seen.clone(),
             dex_caught: self.dex_caught.clone(),
             story_flags: self.story_flags.clone(),
+            flags: self.flags.saved_names(),
             vars: self.vars.saved_pairs(),
             repel_steps: self.repel_steps,
             running_shoes: self.running_shoes,
@@ -6649,7 +6691,6 @@ impl FireRedGame {
             pc_mons: Vec::new(),
             pc_boxes: self.pc_boxes.clone(),
             pc_items: self.pc_items.clone(),
-            smashed_rocks: self.smashed_rocks.clone(),
             roamer: self.roamer.clone(),
             vs_seeker_steps: self.vs_seeker_steps,
             rematch_wins: self.rematch_wins.clone(),
@@ -6663,7 +6704,6 @@ impl FireRedGame {
         // Restore persistent flags first: NPC spawn filtering uses them.
         self.defeated_trainers = s.defeated_trainers.clone();
         self.picked_items = s.picked_items.clone();
-        self.cut_trees = s.cut_trees.clone();
         self.safari_active = s.safari_active;
         self.safari_steps = s.safari_steps;
         self.coins = s.coins;
@@ -6677,6 +6717,7 @@ impl FireRedGame {
         self.dex_seen = s.dex_seen.clone();
         self.dex_caught = s.dex_caught.clone();
         self.story_flags = s.story_flags.clone();
+        self.flags = firered_data::flags::FlagSet::from_names(&s.flags);
         self.vars = firered_data::vars::VarStore::from_saved_pairs(&s.vars);
         self.repel_steps = s.repel_steps;
         self.running_shoes = s.running_shoes;
@@ -6707,7 +6748,6 @@ impl FireRedGame {
         };
         self.pc_box_cursor = 0;
         self.pc_items = s.pc_items.clone();
-        self.smashed_rocks = s.smashed_rocks.clone();
         self.roamer = s.roamer.clone();
         self.vs_seeker_steps = s.vs_seeker_steps;
         self.rematch_wins = s.rematch_wins.clone();
@@ -6803,8 +6843,14 @@ impl FireRedGame {
             self.notice = Some("You can't cut this tree without a mon that knows CUT!".into());
             return;
         }
-        let key = format!("{}:{}:{}", self.map.name(), self.npcs[i].tile().0, self.npcs[i].tile().1);
-        self.cut_trees.push(key);
+        // `EventScript_CutTree` ends in `removeobject`: the tree's own
+        // `FLAG_TEMP_1x` (the map data carries it) goes up, and the temp block
+        // is wiped on the next map load — which is why the ROM's trees grow
+        // back when you leave.
+        let flag = self.npcs[i].object_flag.clone();
+        if let Some(flag) = flag {
+            self.set_flag(&flag);
+        }
         self.npcs.remove(i);
         self.notice = Some("The tree was cut down!".into());
     }
@@ -8905,9 +8951,8 @@ impl FireRedGame {
             CutsceneStep::Remove(AIDE.into()),
         ]);
         self.running_shoes = true;
-        self.story_flags
-            .push("FLAG_HIDE_PEWTER_CITY_RUNNING_SHOES_GUY".into());
-        self.story_flags.push("FLAG_SYS_B_DASH".into());
+        self.set_flag("FLAG_HIDE_PEWTER_CITY_RUNNING_SHOES_GUY");
+        self.set_flag("FLAG_SYS_B_DASH");
         self.vars.set("VAR_MAP_SCENE_PEWTER_CITY", 2);
         self.start_cutscene(steps);
         true
@@ -9137,12 +9182,8 @@ impl FireRedGame {
                 let v = self.var_value(arg(1));
                 self.vars.set(arg(0), v);
             }
-            "setflag" => {
-                if !self.has_flag(arg(0)) {
-                    self.story_flags.push(arg(0).to_string());
-                }
-            }
-            "clearflag" => self.story_flags.retain(|f| f != arg(0)),
+            "setflag" => self.set_flag(arg(0)),
+            "clearflag" => self.clear_flag(arg(0)),
             "checkflag" => {
                 let v = if self.has_flag(arg(0)) { 1 } else { 0 };
                 self.vars.set("VAR_RESULT", v);
@@ -9153,6 +9194,12 @@ impl FireRedGame {
                 // which is the pair the scripts compare against next.
                 self.vars.set("VAR_RESULT", u16::from(self.player_female));
             }
+            // `addobject` / `removeobject` (M567): the object-visibility pair
+            // the ROM's scenes are built out of. Removing also sets the
+            // object's own flag, which is why `removeobject` is a permanent
+            // goodbye and not just a scene beat.
+            "addobject" => self.add_object(arg(0)),
+            "removeobject" => self.remove_object(arg(0)),
             "applymovement" => {
                 let who = self.script_object_arg(arg(0), run.owner);
                 let label = arg(1).to_string();
@@ -9461,17 +9508,32 @@ impl FireRedGame {
         }
     }
 
-    /// Whether a decomp `FLAG_*` is set in this port. The port keeps its own
-    /// names for the same state, so three shapes are recognised (documented in
-    /// the notes):
+    /// Whether a decomp `FLAG_*` is set. Since M567 the numeric layer
+    /// ([`FireRedGame::flags`], the port's `gSaveBlock1Ptr->flags`) is what
+    /// answers for every name the header carries; the port's older spellings of
+    /// the *same* state are folded in rather than kept as a second system:
     ///
-    /// * the flag verbatim (`hidden:FLAG_*`, and the ones the port stores as
-    ///   written — `FLAG_SYS_B_DASH`, …);
+    /// * the name verbatim in `story_flags` (`FLAG_SYS_B_DASH`, …) — set: that
+    ///   is how the port wrote flags before the numeric layer existed, and
+    ///   [`FireRedGame::set_flag`] still mirrors the name there for the debug
+    ///   dump and for the hand-written code that greps `story_flags`;
+    /// * the old `hidden:FLAG_*` marker — the same flag; the marker existed
+    ///   only because `spawn_npcs` had no store to ask;
     /// * `FLAG_DEFEATED_<TRAINER>` → `defeated_trainers` (`LEADER_BROCK`, …);
     /// * `FLAG_<X>` → the port's lowercase flag `<x>` (`FLAG_GOT_BICYCLE` →
     ///   `got_bicycle`), which is how most of the story state is spelled here.
     fn has_flag(&self, flag: &str) -> bool {
+        if let Some(inner) = flag.strip_prefix("hidden:") {
+            return self.has_flag(inner);
+        }
         if self.story_flags.iter().any(|f| f == flag) {
+            return true;
+        }
+        if self.story_flags.iter().any(|f| *f == format!("hidden:{flag}")) {
+            // The old marker spelling: it *means* "this flag is set".
+            return true;
+        }
+        if self.flags.get(flag) == Some(true) {
             return true;
         }
         if let Some(tid) = flag.strip_prefix("FLAG_DEFEATED_") {
@@ -9490,6 +9552,45 @@ impl FireRedGame {
             }
         }
         false
+    }
+
+    /// `FlagSet` (`src/event_data.c:216-224`): the numeric layer when the flag
+    /// header knows the name, plus the name verbatim in `story_flags` — one
+    /// state with a readable mirror, not two flags. A legacy `hidden:` marker
+    /// for the same flag is dropped (it *is* that flag, spelled the old way).
+    fn set_flag(&mut self, flag: &str) {
+        self.flags.set(flag);
+        self.story_flags.retain(|f| f != &format!("hidden:{flag}"));
+        if !self.story_flags.iter().any(|f| f == flag) {
+            self.story_flags.push(flag.to_string());
+        }
+    }
+
+    /// `FlagClear` (`src/event_data.c:226-234`): both views of the same flag.
+    fn clear_flag(&mut self, flag: &str) {
+        self.flags.clear(flag);
+        let marker = format!("hidden:{flag}");
+        self.story_flags.retain(|f| f != flag && *f != marker);
+    }
+
+    /// `ClearTempFieldEventData`'s flag half (`src/event_data.c:49-56`): the
+    /// temp block plus the five `FLAG_SYS_*` it clears with them — and the
+    /// `story_flags` mirrors of those same bits, so a wiped flag does not read
+    /// as set through the mirror.
+    fn clear_temp_flags(&mut self) {
+        self.flags.clear_temp();
+        let table = firered_data::flags::Flags::shared();
+        let (start, end) = table.temp_range();
+        let cleared: Vec<&str> = table.cleared_with_temp().to_vec();
+        self.story_flags.retain(|f| {
+            if cleared.contains(&f.as_str()) {
+                return false;
+            }
+            match table.num(f) {
+                Some(n) => n < start || n > end,
+                None => true,
+            }
+        });
     }
 
     /// The object an `applymovement`'s handle names: the player, a localId, a
@@ -9758,7 +9859,7 @@ impl FireRedGame {
         // OnTransition/OnWarp read to put the player back on the bike.
         if script == "EventScript_SetEnteringCyclingRoad" {
             self.vars.set("VAR_MAP_SCENE_ROUTE16", 1);
-            self.story_flags.push("FLAG_SYS_ON_CYCLING_ROAD".into());
+            self.set_flag("FLAG_SYS_ON_CYCLING_ROAD");
             return true;
         }
         if script == "EventScript_SetExitingCyclingRoad" {
@@ -10110,7 +10211,7 @@ impl FireRedGame {
         // out loud — the game's first "press START" lesson.
         if script == "PalletTown_EventScript_SignLadyTrigger" {
             self.vars.set("VAR_MAP_SCENE_PALLET_TOWN_SIGN_LADY", 1);
-            self.story_flags.push("FLAG_PALLET_LADY_NOT_BLOCKING_SIGN".into());
+            self.set_flag("FLAG_PALLET_LADY_NOT_BLOCKING_SIGN");
             // She turns to the player and the player turns to her, then she
             // reads the sign out loud (`PalletTown_EventScript_SignLadyTrigger`
             // scripts.inc:419-424 + `…_SignLadyShowSign`, `:428-442`).
@@ -10401,6 +10502,44 @@ impl FireRedGame {
             .position(|n| n.script == handle || n.local_id.as_deref() == Some(handle))
     }
 
+    /// `ScrCmd_addobject` (src/scrcmd.c:1056-1062): `TrySpawnObjectEvent` — the
+    /// object comes out at its template tile **regardless of its flag** (the
+    /// command never looks at one). The port builds every template that a
+    /// script can bring in at map load (hidden), so this is the reveal half.
+    fn add_object(&mut self, handle: &str) {
+        if let Some(i) = self.scene_object(handle) {
+            self.npcs[i].hidden = false;
+        }
+    }
+
+    /// `ScrCmd_removeobject` → `RemoveObjectEventByLocalIdAndMap`
+    /// (src/event_object_movement.c:1518-1526): off the field **and its own
+    /// object flag up** — the flag is the half that survives a map reload.
+    fn remove_object(&mut self, handle: &str) {
+        if let Some(i) = self.scene_object(handle) {
+            let flag = self.npcs[i].object_flag.clone();
+            self.npcs.remove(i);
+            if let Some(flag) = flag {
+                self.set_flag(&flag);
+            }
+        }
+    }
+
+    /// Raise the object flag of the template whose script is `label` on this
+    /// map — what the ROM's scenes do with a bare `setflag` when the object is
+    /// a plain map template (a legendary, a story NPC).
+    fn hide_object_with_script(&mut self, label: &str) {
+        let flag = self
+            .events
+            .objects
+            .iter()
+            .find(|o| o.script == label)
+            .and_then(|o| o.flag.clone());
+        if let Some(flag) = flag {
+            self.set_flag(&flag);
+        }
+    }
+
     /// The cutscene clock: the next step runs once the field is quiet again
     /// (no movement in flight, no box up) — `waitmovement` + `closemessage`.
     fn tick_cutscene(&mut self) {
@@ -10502,10 +10641,16 @@ impl FireRedGame {
                 self.pending_choice = Some(action);
                 self.dialogue = Some(Dialogue::with_choice(&text, &["YES", "NO"]));
             }
-            CutsceneStep::Remove(handle) => self
-                .npcs
-                .retain(|n| n.script != handle && n.local_id.as_deref() != Some(&handle)),
-            CutsceneStep::Flag(flag) => self.story_flags.push(flag),
+            CutsceneStep::Remove(handle) => self.remove_object(&handle),
+            CutsceneStep::Flag(flag) => {
+                if let Some(name) = flag.strip_prefix("hidden:") {
+                    // The old "hide this object" spelling: the marker *is* the
+                    // flag, so it goes to the flag layer now.
+                    self.set_flag(name);
+                } else {
+                    self.set_flag(&flag);
+                }
+            }
             CutsceneStep::SetVar(name, value) => self.vars.set(name, value),
         }
         if !cs.steps.is_empty() {
@@ -10551,9 +10696,11 @@ impl FireRedGame {
             firered_data::fan_club::LOSE_FAN_TIMER_VAR,
             self.play_hours(),
         );
+        // The four late members' own object flags are *cleared* here
+        // (trainer_fan_club.c:66-69) — the map data then puts them on the
+        // street without any spawn-side special case.
         for flag in Self::FAN_CLUB_HIDE_FLAGS {
-            let hidden = format!("hidden:{flag}");
-            self.story_flags.retain(|f| *f != hidden);
+            self.clear_flag(flag);
         }
         self.vars
             .set("VAR_MAP_SCENE_SAFFRON_CITY_POKEMON_TRAINER_FAN_CLUB", 1);
@@ -11611,7 +11758,7 @@ impl FireRedGame {
         // FLAG_HIDE_ROUTE_12/16_SNORLAX (the beast leaves) plus the
         // FLAG_WOKE_UP_* marker its scripts branch on (Route 11's binoculars
         // read FLAG_WOKE_UP_ROUTE_12_SNORLAX, Route11_EastEntrance_2F/scripts.inc:9).
-        self.story_flags.push(format!("hidden:FLAG_HIDE_{}_SNORLAX", match map.as_str() {
+        self.set_flag(&format!("FLAG_HIDE_{}_SNORLAX", match map.as_str() {
             "Route12" => "ROUTE_12",
             _ => "ROUTE_16",
         }));
@@ -11648,6 +11795,11 @@ impl FireRedGame {
         self.story_flags.retain(|f| f != "bill_in_teleporter");
         self.story_flags.push("helped_bill".into());
         self.story_flags.push("nugget_bridge_rocket_gone".into());
+        // `BillGiveSSTicket` in the reference: the Cell Separation System run
+        // swaps BILL's two shapes and clears the Nugget Bridge rocket out.
+        self.clear_flag("FLAG_HIDE_BILL_HUMAN_SEA_COTTAGE");
+        self.set_flag("FLAG_HIDE_BILL_CLEFAIRY");
+        self.set_flag("FLAG_HIDE_NUGGET_BRIDGE_ROCKET");
         let text = "Initiated the TELEPORTER's Cell\nSeparation System!\\pBILL: Yeehah!\nThanks, bud! I owe you one!\\pSo, did you come to see my\nPOKéMON collection?\\pYou didn't?\nThat's a bummer.\\pI've got to thank you…\nOh, here, maybe this'll do.\\p{P} received an S.S. TICKET\nfrom BILL.\\pBILL: That cruise ship S.S. ANNE is in\nVERMILION CITY.\\pI hear there are lots of TRAINERS\non board, too.\\pThey invited me to their party, but\nI can't stand fancy do's.\\pWhy don't you go instead of me?\nGo on and have a good time.";
         self.dialogue = Some(Dialogue::new(&text.replace("{P}", &self.player_name)));
         self.bag.add("SS_TICKET", 1);
@@ -13243,6 +13395,44 @@ impl FireRedGame {
         "FLAG_HIDE_SAFFRON_FAN_CLUB_BEAUTY",
     ];
 
+    /// The "not yet" flags a fresh save starts with: the subset of the
+    /// reference's `EventScript_ResetAllMapFlags` list
+    /// (`assets/flags.json`'s `new_game_set`) whose objects the port's own
+    /// scenes do not place — they count on the map spawning them only once
+    /// their story did. Every other flag of the 49 belongs to an object the
+    /// port brings in by hand, so setting it here would hide that object from
+    /// a scene that expects it (Oak in his lab, the museum guide, …).
+    const NEW_GAME_HIDDEN: &'static [&'static str] = &[
+        // OAK waits in his lab until the PalletTown interception clears this
+        // one (the port's own scene clears it: `start_intro`'s sibling paths).
+        "FLAG_HIDE_OAK_IN_PALLET_TOWN",
+        // The POKéMON-shaped BILL greets you first; the human one appears once
+        // the Cell Separation System has run (`BillGiveSSTicket`).
+        "FLAG_HIDE_BILL_HUMAN_SEA_COTTAGE",
+        // Lostelle: in Berry Forest before the rescue, home afterwards.
+        "FLAG_HIDE_TWO_ISLAND_GAME_CORNER_LOSTELLE",
+        // Saffron: the civilians come back only after 11F's Giovanni falls.
+        "FLAG_HIDE_SAFFRON_CIVILIANS",
+        // Vermilion's Oak AIDE shows up once LT. SURGE has fallen
+        // (VermilionCity_Gym/scripts.inc:225 `clearflag`).
+        "FLAG_HIDE_VERMILION_CITY_OAKS_AIDE",
+        // The four fan-club members the Hall of Fame puts on the map.
+        "FLAG_HIDE_SAFFRON_FAN_CLUB_BLACK_BELT",
+        "FLAG_HIDE_SAFFRON_FAN_CLUB_ROCKER",
+        "FLAG_HIDE_SAFFRON_FAN_CLUB_WOMAN",
+        "FLAG_HIDE_SAFFRON_FAN_CLUB_BEAUTY",
+        // Lorelei's doll collection: `UpdateLoreleiDollCollection` clears one
+        // per Hall-of-Fame milestone (`update_lorelei_dolls`).
+        "FLAG_HIDE_LORELEI_HOUSE_MEOWTH_DOLL",
+        "FLAG_HIDE_LORELEI_HOUSE_CHANSEY_DOLL",
+        "FLAG_HIDE_LORELEIS_HOUSE_NIDORAN_F_DOLL",
+        "FLAG_HIDE_LORELEI_HOUSE_JIGGLYPUFF_DOLL",
+        "FLAG_HIDE_LORELEIS_HOUSE_NIDORAN_M_DOLL",
+        "FLAG_HIDE_LORELEI_HOUSE_FEAROW_DOLL",
+        "FLAG_HIDE_LORELEIS_HOUSE_PIDGEOT_DOLL",
+        "FLAG_HIDE_LORELEIS_HOUSE_LAPRAS_DOLL",
+    ];
+
     /// The three Game Corner gamblers: (script, coins handed over, the
     /// decomp's `FLAG_GOT_*_COINS_FROM_GAMBLER`). Each one pays once
     /// (`CeladonCity_GameCorner/scripts.inc`: Fisher 4-26, Scientist 45-67,
@@ -13333,6 +13523,18 @@ impl FireRedGame {
         ("NavelRock_Summit", 9, 6, "HO_OH", 70, "hooh_fought"),
     ];
 
+    /// `UpdateLoreleiDollCollection` (`src/field_specials.c`): the doll flags
+    /// the reference *clears* per Hall-of-Fame clear count. Called before every
+    /// spawn so the data rule sees the right side of the eight flags.
+    fn update_lorelei_dolls(&mut self) {
+        let clears = self.hall_of_fame.len();
+        for (flag, min_clears) in Self::LORELEI_DOLLS {
+            if clears >= *min_clears {
+                self.clear_flag(flag);
+            }
+        }
+    }
+
     /// Move tutors (FRLG move_tutors.inc): script fragment -> taught move.
     /// Bounded to the free tutors; the Two Island mushroom tutor is skipped.
     const TUTORS: &[(&str, &str)] = &[
@@ -13359,91 +13561,128 @@ impl FireRedGame {
         ("VermilionCity_House2_EventScript_Elyssa", "SPEAROW", "FARFETCHD", "STICK"),
     ];
 
+    /// What the object-visibility rule reads at spawn time (M567). Borrowed
+    /// from the game rather than copied, so `spawn_npcs` stays a free function
+    /// the new-game path can call before the struct exists.
+    fn spawn_state<'a>(&'a self, entry: (i32, i32), from_connection: bool) -> SpawnState<'a> {
+        SpawnState {
+            defeated: &self.defeated_trainers,
+            picked: &self.picked_items,
+            flags: &self.flags,
+            story_flags: &self.story_flags,
+            boulders: &self.boulder_moves,
+            hof_clears: self.hall_of_fame.len(),
+            entry,
+            from_connection,
+            map_size: (self.map.map_width() as i32, self.map.map_height() as i32),
+            outdoor: Self::map_type_is_outdoor(GameMap::map_type(self.map.name())),
+        }
+    }
+
     /// Build sprite cache + NPC list from map object events. Objects whose
-    /// trainer was defeated or whose item was already picked up are skipped.
+    /// trainer was defeated or whose item was already picked up are skipped,
+    /// and since M567 so is every object whose own `flag` is set — the
+    /// decomp's rule, which replaced the per-scene table this used to be.
+    ///
+    /// Returns the sprites, the NPCs, and the flags the obstacle rule set
+    /// (the caller writes them, so the object stays hidden even after the
+    /// player walks away from the edge).
     fn spawn_npcs(
         map_name: &str,
         events: &MapEvents,
-        defeated: &[String],
-        picked: &[String],
-        cut_trees: &[String],
-        story_flags: &[String],
-        boulders: &[firered_data::BoulderMove],
-        smashed_rocks: &[String],
-        hof_clears: usize,
-    ) -> (Vec<(String, SpriteSheet)>, Vec<Npc>) {
+        state: &SpawnState<'_>,
+    ) -> (Vec<(String, SpriteSheet)>, Vec<Npc>, Vec<String>) {
+        let SpawnState {
+            defeated,
+            picked,
+            flags,
+            story_flags,
+            boulders,
+            hof_clears,
+            entry,
+            from_connection,
+            map_size,
+            outdoor,
+        } = *state;
         let mut sprites: Vec<(String, SpriteSheet)> = Vec::new();
         let mut npcs = Vec::new();
+        let mut parked_flags: Vec<String> = Vec::new();
+        // `TemplateIsObstacleAndVisibleFromConnectingMap`
+        // (src/event_object_movement.c:1428-1466): an obstacle standing on the
+        // edge the player just walked in through does not grow into the
+        // doorway — the reference parks its own `FLAG_TEMP_11`-`FLAG_TEMP_1F`
+        // on it for the visit.
+        let edge_obstacle = |o: &firered_data::events::ObjectEvent| -> bool {
+            let sprite = o.sprite_name();
+            if !outdoor
+                || !from_connection
+                || (sprite != "cut_tree" && sprite != "rock_smash_rock")
+            {
+                return false;
+            }
+            // `SetHideObstacleFlag` only parks flags in the obstacle half of
+            // the temp block.
+            let num = flags.num(o.flag.as_deref().unwrap_or("")).unwrap_or(0);
+            let (_, temp_end) = firered_data::flags::Flags::shared().temp_range();
+            if num < 0x11 || num > temp_end {
+                return false;
+            }
+            // The entry condition is written in view coordinates in the
+            // reference (`pos.x == 0` is the west edge, i.e. the player's
+            // map-local x is 0 here); the template side is map-local, which is
+            // what `o.x`/`o.y` already are. `width`/`height` are the view sizes
+            // minus the border (`VMap.Xsize - MAP_OFFSET_W - 1`, fieldmap.c:108).
+            let (w, h) = map_size;
+            let (px, py) = entry;
+            (px == 0 && o.x <= MAP_OFFSET + 1)
+                || (px == w - 1 && o.x >= w - MAP_OFFSET - 1)
+                || (py == 0 && o.y <= MAP_OFFSET - 1)
+                || (py == h - 1 && o.y >= h - MAP_OFFSET)
+        };
         for o in &events.objects {
             let story = Self::STORY_TRAINERS
                 .iter()
                 .find(|t| t.0 == map_name && t.1 == o.x && t.2 == o.y);
-            if let Some(t) = story {
-                if defeated.contains(&t.3.to_string()) {
-                    continue; // story trainer left after the battle
+            // The scripts bring these in with `addobject`
+            // (`TrySpawnObjectEvent`, src/event_object_movement.c:1653-1662 —
+            // it never looks at the flag), so the template is built here and
+            // stays off the field until the command runs.
+            let addobject_only = matches!(
+                o.local_id.as_deref(),
+                Some("LOCALID_DOTTED_HOLE_THIEF")
+                    | Some("LOCALID_CREDITS_RIVAL")
+                    | Some("LOCALID_CREDITS_PROF_OAK")
+            );
+            // The decomp's visibility test (TrySpawnObjectEvents,
+            // src/event_object_movement.c:1792-1813): out of view or flagged
+            // out means no object. `story_flags` still carries the marker
+            // spelling of a set flag from older saves.
+            if !addobject_only {
+                if let Some(flag) = &o.flag {
+                    let hidden_flag = format!("hidden:{flag}");
+                    if flags.get(flag) == Some(true)
+                        || story_flags.iter().any(|f| *f == hidden_flag)
+                    {
+                        continue;
+                    }
                 }
-            }
-            // One-time scripted legendaries: gone after the fight.
-            if Self::STORY_WILD_BATTLES.iter().any(|(s, _, _, flag)| {
-                *s == o.script && story_flags.iter().any(|f| f == flag)
-            }) || Self::STORY_WILD_BATTLES_TILE.iter().any(|(m, x, y, _, _, flag)| {
-                *m == map_name && *x == o.x && *y == o.y && story_flags.iter().any(|f| f == flag)
-            }) {
-                continue;
-            }
-            // DottedHole SapphireRoom scene state: the gem is gone once the
-            // thief stole it, and the thief himself is off the field until
-            // the scene drops him in (`addobject`, scripts.inc:14 — the
-            // spawned-`hidden` half lives at the `hidden:` field below).
-            // Birth Island's triangle shatters after Deoxys.
-            let gem_stolen = o.script
-                == "SixIsland_DottedHole_SapphireRoom_EventScript_Sapphire"
-                && story_flags.iter().any(|f| f == "sapphire_stolen");
-            let triangle_broken = o.script == "BirthIsland_Exterior_EventScript_Triangle"
-                && story_flags.iter().any(|f| f == "deoxys_fought");
-            if gem_stolen || triangle_broken {
-                continue;
-            }
-            // Lostelle (FRLG RESCUED_LOSTELLE): in Berry Forest before the
-            // rescue; home at the Joyful Game Corner afterwards.
-            let rescued = story_flags.iter().any(|f| f == "lostelle_rescued");
-            if (o.script == "ThreeIsland_BerryForest_EventScript_Lostelle" && rescued)
-                || (o.script == "TwoIsland_JoyfulGameCorner_EventScript_Lostelle"
-                    && !rescued)
-            {
-                continue;
-            }
-            // Three Island: the whole bike gang leaves town once beaten
-            // (FRLG VAR_MAP_SCENE_THREE_ISLAND = 4).
-            if story_flags.iter().any(|f| f == "bikers_gone")
-                && o.script.starts_with("ThreeIsland_EventScript_Biker")
-            {
-                continue;
+                if edge_obstacle(o) {
+                    if let Some(flag) = &o.flag {
+                        parked_flags.push(flag.clone());
+                    }
+                    continue;
+                }
             }
             if let Some(tid) = &o.trainer_id {
                 if defeated.contains(tid) {
                     continue;
                 }
             }
-            // Oak's-lab rival leaves after any starter-variant defeat.
-            if o.script == "PalletTown_ProfessorOaksLab_EventScript_Rival"
-                && defeated
-                    .iter()
-                    .any(|t| t.starts_with("RIVAL_OAKS_LAB_"))
-            {
-                continue;
-            }
             // One-time pickups (item balls AND script-keyed gems like the
-            // RubyPath RUBY): a recorded picked script never respawns.
+            // RubyPath RUBY): a recorded picked script never respawns. The
+            // balls carry their own `FLAG_HIDE_*` flag in the data too, so a
+            // script that sets it (or a save that did) wins here as well.
             if picked.contains(&o.script) {
-                continue;
-            }
-            // Pewter running-shoes aide: gone once the shoes were given.
-            if o.script == "PewterCity_EventScript_RunningShoesAide"
-                && story_flags
-                    .iter()
-                    .any(|f| f == "FLAG_HIDE_PEWTER_CITY_RUNNING_SHOES_GUY")
-            {
                 continue;
             }
             // Story-gated item balls: hidden until the related battle is won.
@@ -13454,85 +13693,16 @@ impl FireRedGame {
             {
                 continue;
             }
-            if o.sprite_name() == "cut_tree" {
-                let key = format!("{}:{}:{}", map_name, o.x, o.y);
-                if cut_trees.contains(&key) {
-                    continue;
-                }
-            }
-            if o.sprite_name() == "rock_smash_rock" {
-                let key = format!("{}:{}:{}", map_name, o.x, o.y);
-                if smashed_rocks.contains(&key) {
-                    continue;
-                }
-            }
-            // An object whose FLAG_HIDE_* marker is set is off the map: the
-            // decomp's object visibility test is `flag == 0 || !FlagGet(flag)`
-            // (spawn_npcs has no per-flag state, so the marker entry stands
-            // for "this flag is set").
-            if let Some(flag) = &o.flag {
-                let hidden = format!("hidden:{flag}");
-                if story_flags.iter().any(|f| f == &hidden) {
-                    continue;
-                }
-            }
-            // Lorelei's doll collection shows dolls per Hall-of-Fame clear
-            // count (FRLG UpdateLoreleiDollCollection: 25..200).
-            if let Some(flag) = &o.flag {
-                if let Some((_, min_clears)) =
-                    Self::LORELEI_DOLLS.iter().find(|(f, _)| f == flag)
-                {
-                    if hof_clears < *min_clears {
-                        continue;
-                    }
-                }
-                // Saffron rockets leave and civilians return after the 11F
-                // Giovanni defeat (decomp FLAG_HIDE_SAFFRON_ROCKETS set /
-                // FLAG_HIDE_SAFFRON_CIVILIANS clear).
-                let rockets_gone = story_flags.iter().any(|f| f == Self::SAFFRON_ROCKETS_GONE);
-                if flag == "FLAG_HIDE_SAFFRON_ROCKETS" && rockets_gone {
-                    continue;
-                }
-                if flag == "FLAG_HIDE_SAFFRON_CIVILIANS" && !rockets_gone {
-                    continue;
-                }
-                // The Nugget Bridge rocket clears out once BILL hands over
-                // the S.S. TICKET (FLAG_HIDE_NUGGET_BRIDGE_ROCKET is set by
-                // BillGiveSSTicket in the decomp).
-                if flag == "FLAG_HIDE_NUGGET_BRIDGE_ROCKET"
-                    && story_flags.iter().any(|f| f == "nugget_bridge_rocket_gone")
-                {
-                    continue;
-                }
-                // Bill's Sea Cottage (Route25_SeaCottage): the POKéMON-shaped
-                // BILL greets you first; the human BILL appears once the Cell
-                // Separation System has run (FLAG_HIDE_BILL_HUMAN_SEA_COTTAGE
-                // is set until then).
-                // The fan club's four late members (Rocker / Woman / Beauty
-                // / BlackBelt) ride the ordinary `hidden:` convention: their
-                // flags start hidden and `fan_club_game_clear` drops the
-                // entries (trainer_fan_club.c:66-69).
-                if flag == "FLAG_HIDE_BILL_HUMAN_SEA_COTTAGE" {
-                    let helped = story_flags.iter().any(|f| f == "helped_bill");
-                    if !helped {
-                        continue;
-                    }
-                }
-                if flag == "FLAG_HIDE_BILL_CLEFAIRY" {
-                    let helped = story_flags.iter().any(|f| f == "helped_bill");
-                    if helped {
-                        continue;
-                    }
-                }
-                // Vermilion's Oak AIDE only shows up once LT. SURGE has
-                // fallen (VermilionCity_Gym/scripts.inc:225
-                // `clearflag FLAG_HIDE_VERMILION_CITY_OAKS_AIDE`).
-                if flag == "FLAG_HIDE_VERMILION_CITY_OAKS_AIDE"
-                    && !defeated.iter().any(|d| d == "LEADER_LT_SURGE")
-                {
-                    continue;
-                }
-            }
+            // Cut trees and rock-smash rocks carry `FLAG_TEMP_1x` in the map
+            // data, so the flag rule above already covers them — and because
+            // the temp block is wiped on every map load, they grow back when
+            // the player leaves, exactly like the ROM.
+            // Every remaining "is this object out?" case — the Saffron
+            // rockets, Bill's two shapes, the Nugget Bridge rocket, the
+            // Vermilion aide, Lorelei's dolls, the fan club's late members —
+            // is a `FLAG_HIDE_*` the data already carries and the port now
+            // sets/clears where the ROM does (see `set_flag` call sites and
+            // `update_lorelei_dolls`). One rule, no per-scene branches.
             let mut name = o.sprite_name();
             // Trainer Tower floor trainers (M324): variable-resolved
             // graphics — the class is chosen by the challenge. Spawn the
@@ -13600,12 +13770,8 @@ impl FireRedGame {
                 // thief is spawned by the sapphire scene (`addobject
                 // LOCALID_DOTTED_HOLE_THIEF`, SixIsland_DottedHole_SapphireRoom
                 // /scripts.inc:14) and not before.
-                hidden: matches!(
-                    o.local_id.as_deref(),
-                    Some("LOCALID_DOTTED_HOLE_THIEF")
-                        | Some("LOCALID_CREDITS_RIVAL")
-                        | Some("LOCALID_CREDITS_PROF_OAK")
-                ),
+                hidden: addobject_only,
+                object_flag: o.flag.clone(),
                 local_id: o.local_id.clone(),
                 text: o.text.clone(),
                 tower_opponent: None,
@@ -13640,8 +13806,9 @@ impl FireRedGame {
                 walk_parity: false,
                 script_step: false,
                 jump_z: 0,
-            });        }
-        (sprites, npcs)
+            });
+        }
+        (sprites, npcs, parked_flags)
     }
 
     /// Switch to `map_name`, placing the player on `(tx, ty)` (keeping facing).
@@ -13703,8 +13870,12 @@ impl FireRedGame {
         }
         // Every map loader wipes the temp block (`ClearTempFieldEventData`,
         // src/event_data.c:49-56, called from src/overworld.c:762 and :797);
-        // the save-block vars are untouched.
+        // the save-block vars are untouched. That is the var block *and* the
+        // temp flags (cut trees / smashed rocks live there, which is why the
+        // ROM grows them back when the map reloads) plus the five `FLAG_SYS_*`
+        // the reference clears with them.
         self.vars.clear_temp();
+        self.clear_temp_flags();
         // `SeafoamIslands_B3F_EventScript_EnterByFalling` washes the player into
         // B4F and sets VAR_MAP_SCENE_SEAFOAM_ISLANDS_B4F = 1; B4F's OnFrame
         // rides the current out and clears it (`SeafoamIslands_B4F/scripts.inc:
@@ -13780,17 +13951,18 @@ impl FireRedGame {
         self.actor.place(tx, ty, facing);
 
         // Respawn NPCs for the new map.
-        let (sprites, npcs) = Self::spawn_npcs(
-            self.map.name(),
-            &self.events,
-            &self.defeated_trainers,
-            &self.picked_items,
-            &self.cut_trees,
-            &self.story_flags,
-            &self.boulder_moves,
-            &self.smashed_rocks,
-            self.hall_of_fame.len(),
-        );
+        // The doll collection follows the Hall-of-Fame count
+        // (`UpdateLoreleiDollCollection`), so it is re-derived before the
+        // visibility rule reads those flags.
+        self.update_lorelei_dolls();
+        let from_connection = self.roamer_via_connection;
+        let (sprites, npcs, parked) = {
+            let state = self.spawn_state((tx, ty), from_connection);
+            Self::spawn_npcs(self.map.name(), &self.events, &state)
+        };
+        for flag in parked {
+            self.set_flag(&flag);
+        }
         self.sprites = sprites;
         self.npcs = npcs;
         // `setobjectxyperm LOCALID_PALLET_SIGN_LADY, 12, 2` — with her trigger
@@ -20183,7 +20355,10 @@ mod tests {
         }
     }
 
-    /// Cut tree: blocked without CUT, falls with it, persists on save/load.
+    /// Cut tree: blocked without CUT, falls with it — and grows back on the
+    /// next map load, because the tree's own `FLAG_TEMP_1x` is what the cut
+    /// sets (`EventScript_CutTree` → `removeobject`) and every map loader wipes
+    /// the temp block (`ClearTempFieldEventData`, M567).
     #[test]
     fn cut_tree_falls_with_cut() {
         let mut g = game_on("CeruleanCity", 26, 33);
@@ -20196,20 +20371,193 @@ mod tests {
         g.party[0].moves.push(("CUT".to_string(), 10));
         press(&mut g, GbButton::A);
         assert!(g.notice.as_deref().unwrap_or("").contains("cut down"));
-        assert!(g.cut_trees.iter().any(|k| k.starts_with("CeruleanCity:26:32")));
+        assert_eq!(
+            g.flags.get("FLAG_TEMP_13"),
+            Some(true),
+            "the tree's own flag is up"
+        );
         // Tree gone: walk through.
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.actor.tile(), (26, 32), "path open after cutting");
-        // Save/load keeps the tree cut.
-        let save = g.to_save();
-        assert!(save.cut_trees.iter().any(|k| k.contains("26:32")));
-        let mut g2 = FireRedGame::new("CeruleanCity").unwrap();
-        g2.load_save(&save); // places at the saved tile (26,32)
-        assert_eq!(g2.actor.tile(), (26, 32));
+        // Out and back in: the temp block is wiped, so the tree is back — the
+        // ROM's own behaviour for HM obstacles.
+        g.enter_map("CeruleanCity", 26, 33);
+        assert_eq!(g.flags.get("FLAG_TEMP_13"), Some(false));
         assert!(
-            !g2.npcs.iter().any(|n| n.is_cut_tree && n.tile() == (26, 32)),
-            "cut tree stays cut after load"
+            g.npcs.iter().any(|n| n.is_cut_tree && n.tile() == (26, 32)),
+            "the tree grew back with the map"
         );
+    }
+
+    /// M567：对象在场与否由它自己的 `flag` 决定（原作 `TrySpawnObjectEvents`，
+    /// src/event_object_movement.c:1792-1813）——把旗标置起来，那只就不在图上了；
+    /// 清掉它（或换图重来）就回来。
+    #[test]
+    fn an_object_with_its_flag_up_is_off_the_map() {
+        let mut g = game_on("CeruleanCave_B1F", 34, 3);
+        assert!(
+            g.npcs.iter().any(|n| n.script == "CeruleanCave_B1F_EventScript_Mewtwo"),
+            "MEWTWO stands there with `FLAG_HIDE_MEWTWO` down"
+        );
+        g.set_flag("FLAG_HIDE_MEWTWO");
+        g.enter_map("CeruleanCave_B1F", 34, 3);
+        assert!(
+            !g.npcs.iter().any(|n| n.script == "CeruleanCave_B1F_EventScript_Mewtwo"),
+            "the flag keeps it off the map"
+        );
+        // The flag rides the save: a reload keeps it away too.
+        let save = g.to_save();
+        let mut g2 = FireRedGame::new("CeruleanCave_B1F").unwrap();
+        g2.load_save(&save);
+        assert!(
+            !g2.npcs.iter().any(|n| n.script == "CeruleanCave_B1F_EventScript_Mewtwo"),
+            "the saved flag keeps it away"
+        );
+        // `clearflag` (what a scene would do) puts it back.
+        g2.clear_flag("FLAG_HIDE_MEWTWO");
+        g2.enter_map("CeruleanCave_B1F", 34, 3);
+        assert!(g2.npcs.iter().any(|n| n.script == "CeruleanCave_B1F_EventScript_Mewtwo"));
+    }
+
+    /// M567：TEMP 旗标随每次换图清零（`ClearTempFieldEventData`，
+    /// src/event_data.c:49-56），因此 HM 障碍会重新长出来，而存档里的旗标不受影响。
+    #[test]
+    fn temp_flags_clear_with_every_map_load() {
+        let mut g = game_on("CeruleanCity", 26, 33);
+        g.set_flag("FLAG_TEMP_13"); // the cut tree at (26,32)
+        g.set_flag("FLAG_SYS_SPECIAL_WILD_BATTLE"); // cleared with the temp block
+        g.set_flag("FLAG_HIDE_MEWTWO"); // save-block: stays
+        g.enter_map("CeruleanCity", 26, 33);
+        assert_eq!(g.flags.get("FLAG_TEMP_13"), Some(false), "temp flag wiped");
+        assert_eq!(
+            g.flags.get("FLAG_SYS_SPECIAL_WILD_BATTLE"),
+            Some(false),
+            "the five system flags go with it"
+        );
+        assert_eq!(g.flags.get("FLAG_HIDE_MEWTWO"), Some(true), "save-block flag stays");
+        assert!(
+            g.npcs.iter().any(|n| n.is_cut_tree && n.tile() == (26, 32)),
+            "the tree is back"
+        );
+    }
+
+    /// M567：南缘障碍特例（`TemplateIsObstacleAndVisibleFromConnectingMap` +
+    /// `SetHideObstacleFlag`，src/event_object_movement.c:1428-1471）——从地图
+    /// **南缘**走进来（连接路）时，贴着那一条边的障碍不生成，并把它自己的
+    /// `FLAG_TEMP_1x` 立起来；传送/传送门进来（或从别的边）照旧生成。
+    #[test]
+    fn an_obstacle_on_the_edge_you_walk_in_through_does_not_spawn() {
+        let spawned = |entry: (i32, i32), from_connection: bool| {
+            let g = game_on("CeladonCity", entry.0, entry.1);
+            let state = SpawnState {
+                defeated: &[],
+                picked: &[],
+                flags: &firered_data::flags::FlagSet::new(),
+                story_flags: &[],
+                boulders: &[],
+                hof_clears: 0,
+                entry,
+                from_connection,
+                map_size: (48, 40),
+                outdoor: true,
+            };
+            let (_, npcs, parked) = FireRedGame::spawn_npcs("CeladonCity", &g.events, &state);
+            let tree = npcs
+                .iter()
+                .any(|n| n.is_cut_tree && n.tile() == (40, 35));
+            (tree, parked)
+        };
+        // The tree at (40,35) sits in the south band (height 40).
+        let (tree, parked) = spawned((20, 39), false);
+        assert!(tree, "a warp entry leaves the obstacle alone");
+        assert!(parked.is_empty(), "nothing parked");
+        let (tree, parked) = spawned((20, 10), true);
+        assert!(tree, "an entry from another edge leaves it alone");
+        let (tree, parked) = spawned((20, 39), true);
+        assert!(!tree, "walking in from the south parks the south-edge obstacle");
+        assert_eq!(parked, vec!["FLAG_TEMP_13".to_string()], "its own flag went up");
+    }
+
+    /// M567：`addobject` 不看旗标（`TrySpawnObjectEvent`，
+    /// src/event_object_movement.c:1653-1662）——脚本里的宝物小偷就是这样上场的，
+    /// 哪怕他的 `FLAG_HIDE_DOTTED_HOLE_SCIENTIST` 已经置起来。
+    #[test]
+    fn addobject_forces_an_object_out_despite_its_flag() {
+        let mut g = game_on("SixIsland_DottedHole_SapphireRoom", 3, 3);
+        g.set_flag("FLAG_HIDE_DOTTED_HOLE_SCIENTIST");
+        let thief = |g: &FireRedGame| {
+            g.npcs
+                .iter()
+                .any(|n| n.local_id.as_deref() == Some("LOCALID_DOTTED_HOLE_THIEF"))
+        };
+        assert!(thief(&g), "the template is built (waiting off the field)");
+        assert!(
+            g.npcs
+                .iter()
+                .find(|n| n.local_id.as_deref() == Some("LOCALID_DOTTED_HOLE_THIEF"))
+                .is_some_and(|n| n.hidden),
+            "and it is not on the field yet"
+        );
+        g.add_object("LOCALID_DOTTED_HOLE_THIEF");
+        assert!(
+            g.npcs
+                .iter()
+                .find(|n| n.local_id.as_deref() == Some("LOCALID_DOTTED_HOLE_THIEF"))
+                .is_some_and(|n| !n.hidden),
+            "`addobject` brings it out with its flag still up"
+        );
+        assert_eq!(g.flags.get("FLAG_HIDE_DOTTED_HOLE_SCIENTIST"), Some(true));
+    }
+
+    /// M567：`removeobject` 既把人拿走，也把他的对象旗标立起来
+    /// （`RemoveObjectEventByLocalIdAndMap`，src/event_object_movement.c:1518-
+    /// 1526）——所以是一次"永别"，换图也不会回来；格子同时空出来。
+    #[test]
+    fn removeobject_takes_the_object_and_its_tile_out() {
+        let mut g = game_on("MtMoon_B2F", 13, 9);
+        let tile = (13, 11);
+        assert!(g.npcs.iter().any(|n| n.tile() == tile), "MIGUEL stands there");
+        g.remove_object("LOCALID_MIGUEL");
+        assert!(!g.npcs.iter().any(|n| n.tile() == tile), "he is gone");
+        assert_eq!(g.flags.get("FLAG_HIDE_MIGUEL"), None, "his template carries no flag");
+        // A template *with* a flag leaves it behind.
+        let mut g = game_on("CeruleanCave_B1F", 34, 3);
+        g.remove_object("CeruleanCave_B1F_EventScript_Mewtwo");
+        assert_eq!(g.flags.get("FLAG_HIDE_MEWTWO"), Some(true));
+        // The tile is walkable now that nothing stands on it.
+        let mut g = game_on("MtMoon_B2F", 13, 12);
+        assert!(g.npcs.iter().any(|n| n.tile() == tile));
+        step(&mut g, GbButton::Up, STEP);
+        assert_eq!(g.actor.tile(), (13, 12), "an occupied NPC tile blocks");
+        g.remove_object("LOCALID_MIGUEL");
+        step(&mut g, GbButton::Up, STEP);
+        assert_eq!(g.actor.tile(), (13, 11), "and the tile is free once he is gone");
+    }
+
+    /// M567：`setflag` / `clearflag` 走数值旗标层，同时把名字写进 `story_flags`
+    /// 这份可读镜像；反过来，旧存档里的 `hidden:FLAG_*` 标记也读作"该旗标已置
+    /// 位"——同一份状态，两种写法，不是两套系统。
+    #[test]
+    fn flags_round_trip_between_the_layers() {
+        let mut g = game_on("PalletTown", 8, 9);
+        g.set_flag("FLAG_HIDE_MEWTWO");
+        assert_eq!(g.flags.get("FLAG_HIDE_MEWTWO"), Some(true));
+        assert!(g.story_flags.iter().any(|f| f == "FLAG_HIDE_MEWTWO"), "mirrored");
+        assert!(g.has_flag("FLAG_HIDE_MEWTWO"));
+        g.clear_flag("FLAG_HIDE_MEWTWO");
+        assert_eq!(g.flags.get("FLAG_HIDE_MEWTWO"), Some(false));
+        assert!(!g.story_flags.iter().any(|f| f == "FLAG_HIDE_MEWTWO"), "mirror gone");
+        assert!(!g.has_flag("FLAG_HIDE_MEWTWO"));
+        // An old save's marker spelling counts as the same flag.
+        g.story_flags.push("hidden:FLAG_HIDE_MEWTWO".into());
+        assert!(g.has_flag("FLAG_HIDE_MEWTWO"), "legacy marker reads as set");
+        // …and a `setflag` for the same name folds the marker away.
+        g.set_flag("FLAG_HIDE_MEWTWO");
+        assert!(
+            !g.story_flags.iter().any(|f| f == "hidden:FLAG_HIDE_MEWTWO"),
+            "one spelling of one state"
+        );
+        assert!(g.has_flag("hidden:FLAG_HIDE_MEWTWO"), "the prefix still resolves");
     }
 
     /// South loop: Vermilion -> Route11 -> Route12 -> Lavender Town (and back).
@@ -20613,6 +20961,7 @@ mod tests {
             defeated_trainers: vec![],
             picked_items: vec![],
             cut_trees: vec![],
+            smashed_rocks: vec![],
             money: 3000,
             player_name: "RED".into(),
             rival_name: "BLUE".into(),
@@ -20628,6 +20977,7 @@ mod tests {
             dex_seen: Vec::new(),
             dex_caught: Vec::new(),
             story_flags: vec![],
+            flags: vec![],
             repel_steps: 0,
             running_shoes: true,
             text_speed: 1,
@@ -20637,7 +20987,6 @@ mod tests {
             pc_mons: vec![],
             pc_boxes: Vec::new(),
             pc_items: firered_data::Bag::default(),
-            smashed_rocks: vec![],
             roamer: None,
         });
         step(&mut g, GbButton::Down, STEP);
@@ -20911,8 +21260,11 @@ mod tests {
         // At least one civilian is missing before the flag (hidden set).
         // And the rockets are present.
         assert!(before_rockets > 0, "rockets before");
-        g.story_flags.push("saffron_rockets_gone".into());
-        // Re-enter the map to spawn per the new flag.
+        // What the 11F Giovanni win writes (the reference's own
+        // `setflag`/`clearflag` pair).
+        g.set_flag("FLAG_HIDE_SAFFRON_ROCKETS");
+        g.clear_flag("FLAG_HIDE_SAFFRON_CIVILIANS");
+        // Re-enter the map to spawn per the new flags.
         let saved = g.to_save();
         let mut g2 = FireRedGame::new("SaffronCity").unwrap();
         g2.load_save(&saved);
@@ -23299,10 +23651,9 @@ mod tests {
         until_choice(&mut g);
         assert!(g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice()));
         press(&mut g, GbButton::A); // YES
-        assert!(
-            g.story_flags
-                .iter()
-                .any(|f| f == "hidden:FLAG_HIDE_ROUTE_12_SNORLAX"),
+        assert_eq!(
+            g.flags.get("FLAG_HIDE_ROUTE_12_SNORLAX"),
+            Some(true),
             "the beast is marked off the map"
         );
         for _ in 0..40 {
@@ -23357,10 +23708,9 @@ mod tests {
         press(&mut g, GbButton::A);
         until_choice(&mut g);
         press(&mut g, GbButton::A); // YES
-        assert!(
-            g.story_flags
-                .iter()
-                .any(|f| f == "hidden:FLAG_HIDE_ROUTE_16_SNORLAX"),
+        assert_eq!(
+            g.flags.get("FLAG_HIDE_ROUTE_16_SNORLAX"),
+            Some(true),
             "Route 16 sets its own hide flag"
         );
         g.enter_map("Route16", 31, 14);
@@ -23457,7 +23807,9 @@ mod tests {
             "hint shown: {:?}",
             g.notice
         );
-        // Teach ROCK SMASH to the lead: the rock breaks and stays broken.
+        // Teach ROCK SMASH to the lead: the rock breaks, and the flag its own
+        // map template carries (`FLAG_TEMP_1x`) is what keeps it gone
+        // (`EventScript_RockSmash` → `removeobject`, M567).
         g.party[0].moves.push(("ROCK_SMASH".to_string(), 15));
         press(&mut g, GbButton::A);
         assert!(
@@ -23466,16 +23818,21 @@ mod tests {
                 .any(|n| n.sprite_name == "rock_smash_rock" && n.tile() == (37, 1)),
             "that rock smashed"
         );
-        assert!(g.smashed_rocks.iter().any(|k| k.starts_with("CeruleanCave_B1F")));
+        assert_eq!(
+            g.flags.get("FLAG_TEMP_12"),
+            Some(true),
+            "the rock's own flag (CeruleanCave_B1F's map.json) went up"
+        );
+        // Leaving the map wipes the temp block, so the rocks are back — the
+        // ROM rebuilds HM obstacles every visit.
         let restored = SaveState::from_json(&g.to_save().to_json()).unwrap();
-        assert!(restored.smashed_rocks.len() == 1);
         let mut g2 = FireRedGame::new("CeruleanCave_B1F").unwrap();
         g2.load_save(&restored);
         assert!(
-            !g2.npcs
+            g2.npcs
                 .iter()
                 .any(|n| n.sprite_name == "rock_smash_rock" && n.tile() == (37, 1)),
-            "rock still gone on reload"
+            "rocks grow back with the map"
         );
     }
 
@@ -25450,7 +25807,7 @@ mod tests {
         assert!(g.dialogue.is_some());
         // Re-entering Berry Forest: Lostelle's forest spot is empty.
         let mut g2 = game_on("ThreeIsland_BerryForest", 4, 9);
-        g2.story_flags.push("lostelle_rescued".into());
+        g2.set_flag("FLAG_HIDE_LOSTELLE_IN_BERRY_FOREST");
         let save = g2.to_save();
         let mut g3 = FireRedGame::new("ThreeIsland_BerryForest").unwrap();
         g3.load_save(&save);
@@ -27156,6 +27513,8 @@ mod tests {
             "no AIDE before the badge"
         );
         g.defeated_trainers.push("LEADER_LT_SURGE".into());
+        // The gym script's own `clearflag` (the win path does this).
+        g.clear_flag("FLAG_HIDE_VERMILION_CITY_OAKS_AIDE");
         let map = g.map.name().to_string();
         g.enter_map(&map, 25, 8);
         assert!(
@@ -30218,10 +30577,11 @@ mod tests {
                 .any(|n| n.script == "PewterCity_EventScript_MuseumGuide"),
             "he goes back inside"
         );
-        assert!(g
-            .story_flags
-            .iter()
-            .any(|f| f == "hidden:FLAG_HIDE_PEWTER_MUSEUM_GUIDE"));
+        assert_eq!(
+            g.flags.get("FLAG_HIDE_PEWTER_MUSEUM_GUIDE"),
+            Some(true),
+            "the guide's own object flag is up"
+        );
 
         // The scientist hits the OLD AMBER over once and hides the display.
         let mut g = game_on("PewterCity_Museum_1F", 21, 4);
@@ -34272,27 +34632,46 @@ impl GameLoop for FireRedGame {
                         });
                     }
                     if done {
+                        // The object's own `FLAG_HIDE_*` goes up (the data
+                        // carries it), so the map's visibility rule keeps it
+                        // away without a spawn-side table.
                         let scriptless =
                             Self::STORY_WILD_BATTLES_TILE.iter().find(|(_, _, _, _, _, f)| *f == flag);
                         if let Some((m, x, y, _, _, _)) = scriptless {
+                            // The scriptless ones are keyed by tile: the NPC
+                            // the port spawned for it carries the flag.
+                            let flag = self
+                                .npcs
+                                .iter()
+                                .find(|n| self.map.name() == *m && n.tile() == (*x, *y))
+                                .and_then(|n| n.object_flag.clone());
                             self.npcs.retain(|n| !(self.map.name() == *m && n.tile() == (*x, *y)));
+                            if let Some(flag) = flag {
+                                self.set_flag(&flag);
+                            }
                         } else if let Some((s, _, _, _)) =
                             Self::STORY_WILD_BATTLES.iter().find(|(_, _, _, f)| *f == flag)
                         {
-                            self.npcs.retain(|n| n.script != *s);
+                            self.remove_object(s);
+                            self.hide_object_with_script(s);
                         }
                         // Birth Island: the triangle is gone once DEOXYS is
                         // dealt with (win or capture both count — FRLG
                         // MonFlewAway/caught removeobject).
                         if flag == "deoxys_fought" {
-                            self.npcs.retain(
-                                |n| n.script != "BirthIsland_Exterior_EventScript_Triangle",
-                            );
+                            self.remove_object("BirthIsland_Exterior_EventScript_Triangle");
+                            self.hide_object_with_script("BirthIsland_Exterior_EventScript_Triangle");
                         }
                         // Berry Forest rescue resolved: the IAPAPA BERRY
                         // thanks and the scene warps straight home to the
-                        // Joyful Game Corner (FRLG BerryForest warp 6,6).
+                        // Joyful Game Corner (FRLG BerryForest warp 6,6) —
+                        // where Lostelle's own two flags move her home
+                        // (`setflag FLAG_HIDE_LOSTELLE_IN_BERRY_FOREST` +
+                        // `clearflag FLAG_HIDE_TWO_ISLAND_GAME_CORNER_LOSTELLE`).
                         if flag == "lostelle_rescued" {
+                            self.hide_object_with_script("ThreeIsland_BerryForest_EventScript_Lostelle");
+                            self.set_flag("FLAG_HIDE_LOSTELLE_IN_BERRY_FOREST");
+                            self.clear_flag("FLAG_HIDE_TWO_ISLAND_GAME_CORNER_LOSTELLE");
                             self.bag.add("IAPAPA_BERRY", 1);
                             self.enter_map("TwoIsland_JoyfulGameCorner", 6, 6);
                             self.notice = Some(
@@ -34348,6 +34727,13 @@ impl GameLoop for FireRedGame {
                         && !self.story_flags.iter().any(|f| f == "bikers_gone")
                     {
                         self.story_flags.push("bikers_gone".into());
+                        // The gang's own object flags (`FLAG_HIDE_THREE_ISLAND_
+                        // BIKERS`): the data rule takes them off the street.
+                        self.set_flag("FLAG_HIDE_THREE_ISLAND_BIKERS");
+                        // The lone biker who hangs around the port is hidden by
+                        // his own flag too (`FLAG_HIDE_THREE_ISLAND_LONE_BIKER`
+                        // is one of the reference's new-game flags).
+                        self.set_flag("FLAG_HIDE_THREE_ISLAND_LONE_BIKER");
                         self.notice =
                             Some("The bike gang sped off Three Island!".into());
                     }
@@ -34454,6 +34840,13 @@ impl GameLoop for FireRedGame {
                         self.enter_map("IndigoPlateau_Exterior", 11, 6);
                         self.start_credits_scene();
                     }
+                    // LT. SURGE's fall brings Vermilion's Oak AIDE out: the
+                    // gym script's own `clearflag FLAG_HIDE_VERMILION_CITY_
+                    // OAKS_AIDE` (VermilionCity_Gym/scripts.inc:225), so the
+                    // map data decides from here.
+                    if tid == "LEADER_LT_SURGE" {
+                        self.clear_flag("FLAG_HIDE_VERMILION_CITY_OAKS_AIDE");
+                    }
                     // Gym leaders award their TM on the first win (decomp
                     // giveitem via FLAG_GOT_TM*; Giovanni gives nothing).
                     if let Some((tm, who, lead, no_room)) = Self::LEADER_TMS
@@ -34514,26 +34907,30 @@ impl GameLoop for FireRedGame {
                         got_sapphire = true;
                     }
                     // Silph Co 11F Giovanni beaten: the Saffron rockets flee
-                    // and the civilians come back (decomp setflag/clearflag).
+                    // and the civilians come back. The reference's script does
+                    // exactly this pair (`setflag FLAG_HIDE_SAFFRON_ROCKETS` /
+                    // `clearflag FLAG_HIDE_SAFFRON_CIVILIANS`), so the data
+                    // rule alone puts the right people on the street.
                     if tid == "BOSS_GIOVANNI_2"
                         && !self.story_flags.iter().any(|f| f == Self::SAFFRON_ROCKETS_GONE)
                     {
                         self.story_flags.push(Self::SAFFRON_ROCKETS_GONE.to_string());
                         self.vars.set("VAR_MAP_SCENE_SILPH_CO_11F", 1);
+                        self.set_flag("FLAG_HIDE_SAFFRON_ROCKETS");
+                        // The 11F Giovanni himself carries `FLAG_HIDE_SILPH_
+                        // ROCKETS` (the map template's own flag).
+                        self.set_flag("FLAG_HIDE_SILPH_ROCKETS");
+                        self.clear_flag("FLAG_HIDE_SAFFRON_CIVILIANS");
                         self.notice = Some("The Saffron City rockets scattered!".into());
                         // Respawn on the spot so the change is visible without
                         // leaving and re-entering the map.
-                        let (sprites, npcs) = Self::spawn_npcs(
-                            self.map.name(),
-                            &self.events,
-                            &self.defeated_trainers,
-                            &self.picked_items,
-                            &self.cut_trees,
-                            &self.story_flags,
-                            &self.boulder_moves,
-                            &self.smashed_rocks,
-                            self.hall_of_fame.len(),
-                        );
+                        let (sprites, npcs, parked) = {
+                            let state = self.spawn_state(self.actor.tile(), false);
+                            Self::spawn_npcs(self.map.name(), &self.events, &state)
+                        };
+                        for flag in parked {
+                            self.set_flag(&flag);
+                        }
                         self.sprites = sprites;
                         self.npcs = npcs;
                     }
@@ -35604,13 +36001,12 @@ impl GameLoop for FireRedGame {
                         .iter()
                         .any(|m| m.moves.iter().any(|(n, _)| n == "ROCK_SMASH"))
                     {
-                        let key = format!(
-                            "{}:{}:{}",
-                            self.map.name(),
-                            self.npcs[i].tile().0,
-                            self.npcs[i].tile().1
-                        );
-                        self.smashed_rocks.push(key);
+                        // The rock's own `FLAG_TEMP_1x`, exactly like the cut
+                        // tree above (`EventScript_RockSmash` → `removeobject`).
+                        let flag = self.npcs[i].object_flag.clone();
+                        if let Some(flag) = flag {
+                            self.set_flag(&flag);
+                        }
                         self.npcs.remove(i);
                         self.notice = Some("Smash! The rock broke apart!".into());
                         // Smashing can turn up a wild POKéMON
@@ -35643,7 +36039,7 @@ impl GameLoop for FireRedGame {
                     }
                     if self.bag.count("HM01") == 0 {
                         self.bag.add("HM01", 1);
-                        self.story_flags.push("FLAG_GOT_HM01".into());
+                        self.set_flag("FLAG_GOT_HM01");
                         // `setvar VAR_MAP_SCENE_VERMILION_CITY, 1`: the ship is
                         // boarded, which is what the harbour NPCs read.
                         self.vars.set("VAR_MAP_SCENE_VERMILION_CITY", 1);
@@ -35988,8 +36384,15 @@ impl GameLoop for FireRedGame {
                     } else {
                         self.story_flags.push("sapphire_stolen".into());
                         self.story_flags.push("learned_warehouse_password".into());
+                        // The gem's own `FLAG_HIDE_SAPPHIRE` — the ROM's scene
+                        // `removeobject`s it and that command raises exactly
+                        // this flag (`RemoveObjectEventByLocalIdAndMap`).
                         self.picked_items.push(self.npcs[i].script.clone());
+                        let flag = self.npcs[i].object_flag.clone();
                         self.npcs.remove(i);
+                        if let Some(flag) = flag {
+                            self.set_flag(&flag);
+                        }
                         self.thief_drops_in();
                         self.dialogue =
                             Some(Dialogue::new("{P} found a SAPPHIRE!"));
@@ -38336,6 +38739,22 @@ fn door_anim_frame(warp: Option<&WarpAnim>) -> Option<(i32, i32, usize)> {
         2 if quarter < 3 => Some((w.door.0, w.door.1, 2 - quarter)),
         _ => None,
     }
+}
+
+/// The state the object-spawn rule reads (M567): the port's own bookkeeping
+/// plus the flag layer, the entry tile and whether the player walked in over a
+/// map connection (the south-edge obstacle rule).
+struct SpawnState<'a> {
+    defeated: &'a [String],
+    picked: &'a [String],
+    flags: &'a firered_data::flags::FlagSet,
+    story_flags: &'a [String],
+    boulders: &'a [firered_data::BoulderMove],
+    hof_clears: usize,
+    entry: (i32, i32),
+    from_connection: bool,
+    map_size: (i32, i32),
+    outdoor: bool,
 }
 
 /// What the script tick should do after a statement.

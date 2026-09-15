@@ -60,6 +60,7 @@ SUPPORTED = frozenset(
     waitstate fadeout fadescreen
     random
     checkplayergender copyobjectxytoperm setwildbattle dowildbattle
+    addobject removeobject
     """.split()
 )
 

@@ -2,7 +2,7 @@
  "compiled": 1250,
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1043,
+ "runnable": 1049,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "runnable": true,
@@ -32838,7 +32838,7 @@
    }
   },
   "MtEmber_RubyPath_B5F_EventScript_Ruby": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "MtEmber_RubyPath_B5F_EventScript_Ruby": [
      [
@@ -33474,7 +33474,7 @@
    }
   },
   "MtMoon_B2F_EventScript_DomeFossil": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "MtMoon_B2F_EventScript_DomeFossil": [
      [
@@ -33720,7 +33720,7 @@
    }
   },
   "MtMoon_B2F_EventScript_HelixFossil": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "MtMoon_B2F_EventScript_DontTakeFossil": [
      [
@@ -46318,7 +46318,7 @@
    }
   },
   "PewterCity_Museum_1F_EventScript_OldAmberScientist": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PewterCity_Museum_1F_EventScript_AlreadyGotOldAmber": [
      [
@@ -51917,7 +51917,7 @@
    }
   },
   "RocketHideout_B4F_EventScript_LiftKey": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_BagIsFull": [
      [
@@ -51988,7 +51988,7 @@
    }
   },
   "RocketHideout_B4F_EventScript_SilphScope": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_BagIsFull": [
      [
@@ -105796,6 +105796,7 @@
  },
  "source": "pret/pokefirered data/maps/*/scripts.inc + data/scripts/*.inc",
  "supported": [
+  "addobject",
   "addvar",
   "applymovement",
   "call",
@@ -105842,6 +105843,7 @@
   "random",
   "release",
   "releaseall",
+  "removeobject",
   "return",
   "setflag",
   "setorcopyvar",
