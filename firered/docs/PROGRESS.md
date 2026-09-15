@@ -3,12 +3,26 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M559：剧情长尾 —— 明确不做的三类 + 一批常见点位的条件台词）**：
-495 个里程碑小节、559 轮迭代；本机测试 **1147** 全绿（app 907 + data 240；开
-`--features audio` 时 app 917），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M560：`applymovement` 走位执行器）**：
+496 个里程碑小节、560 轮迭代；本机测试 **1152** 全绿（app 909 + data 243；开
+`--features audio` 时 app 919），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（192 行台词 0 diff、注入故障校准 3/3）。
+
+最近一轮（M560）补上 M559 notes 点名的**结构性缺口**——`applymovement` 走位
+执行器。测量：`asm/macros/movement.inc` 的 172 条宏、`src/event_object_movement.c`
+的步进表（**正常走 16 帧/格**、快 8、很快 6、最快 2；`delay_N` = N 帧；`emote_*`
+只挂气泡不占帧；`waitmovement` 等"最后一次 applymovement 的对象"）。实现：
+`scripts/extract_movements.py` 把 `data/scripts/movement.inc` 与各图 `scripts.inc`
+的走位（含图内 `.macro` 展开）抽成 `assets/movements.json`（17 条共享 + 74 条各图），
+`firered-data::movement` 出指令表与逐帧数，`firered-app` 的 **MovementTask**
+逐帧插值（可并行多个 = 原作连着的 `applymovement` + `waitmovement 0`）、**Cutscene**
+步骤队列（Move/Say/Se/Bgm/Remove/Flag/SetVar）按"没有走位在飞、没有对话框"的
+规则取下一步，走位期间输入全锁。解锁三场真过场：**皮特市道馆向导带路**
+（`PewterCity/scripts.inc:12-36` + `walk_to_gym` 宏）、**博物馆讲解员带路**
+（`:63-100`）、**粉丝俱乐部欢迎**（`SaffronCity_PokemonTrainerFanClub/scripts.inc:
+9-32`，含 `emote_exclamation_mark` 与接近走位）。
 
 最近一轮（M559）回到剧情长尾：**先把三块"看着能做、其实是联机依赖"的东西测出
 依据并明确记为不做**——①树果粉末的 12 项兑换表（粉末的唯一写入者是粉碎小游戏
@@ -13269,3 +13283,44 @@ M530–M534 把枯叶/黄金/体型/背包那几簇做掉后，剩下的是长�
 - [] 下一刀：继续剧情长尾——**走位系统**（把 `applymovement` 的常用动作接进来，
   一次能解锁讲解员带路/粉丝欢迎/多个 NPC 的招呼场景），或**树果新闻**，或按
   `/tmp/m559_scan.py` 的候选再挑一批高分点位（优先城镇中心的 NPC）。
+
+## 里程碑（第五百六十轮：`applymovement` 走位执行器）
+
+M559 的 notes 把"没有多步走位执行器"记成结构性缺口：原作几乎每一场过场都是
+`applymovement OBJ, Movement_*` + `waitmovement`，端口一处都播不了。这轮补上。
+
+- **测量**：指令来自 `asm/macros/movement.inc`（172 条 `create_movement_action`，
+  opcode 表在 include/constants/event_object_movement.h:88+）；每帧步进来自
+  `src/event_object_movement.c:8866-8931` 的 `sSpeed*StepFuncs`/`sStepTimes`——
+  **正常走 16 帧/格、快 8、很快 6、最快 2**，`NpcTakeStep`（:8933-8946）数够就
+  落位；`delay_N` = N 帧（`Common_Movement_Delay48` 是三个 `delay_16`）；
+  `emote_*` 只是挂气泡（不占帧，脚本自己补 delay）；`waitmovement`（asm/macros/
+  event.inc:616-628）等"最后一次 `applymovement` 的对象"。
+- **数据**：`scripts/extract_movements.py` → `assets/movements.json`（共享
+  `Common_Movement_*` **17 条** + 各图 `*_Movement_*` **74 条**，图内 `.macro`
+  就地展开；未支持的指令族整条丢弃）。`firered-data::movement` 出 `Instruction`/
+  `Speed`/`MovementSet` 与逐帧数。
+- **执行**：`MovementTask`（逐帧插值 NPC 的 px/py、落位时更新 home；玩家一侧给
+  `player_script_dir` 让 actor 用它自己的步进动画）可并行多个；`Cutscene`
+  步骤队列（Move / Say / Se / Bgm / Remove / Flag / SetVar）按"没有走位在飞、
+  没有对话框"取下一步；走位期间输入全锁（`lock`/`lockall` 的等价物）。
+- **解锁三场过场**：皮特市道馆向导带路（`PewterCity/scripts.inc:12-36`，含
+  `walk_to_gym` 宏展开成 63 条）、博物馆讲解员带路（`:63-100`，四朝向走位取南向）、
+  粉丝俱乐部欢迎（`SaffronCity_PokemonTrainerFanClub/scripts.inc:9-32`：
+  原地转向 → SE_PIN → 感叹号 → Delay48 → 问句 → 接近走位 → 玩家转向 → 长台词）。
+- **测试**：data 240 → **243**（速表、宏名解析、抽表内容），app 907 → **909**
+  （16 帧一格 + 落点/朝向、走位期间输入锁死与玩家脚本走位），另有
+  博物馆带路与粉丝欢迎两场端到端断言（落点、`removeobject`、旗标、场景变量）。
+
+- [x] **1152 测试全绿**（app 909 + data 243；开 `--features audio` 时 app 919）
+      + 三电池：内容回归 13/13、playthrough m01–m05、visual oracle 十九场景
+      （18×0px + summary_flip 26px 带排除）、校准 3/3。证据 `docs/regression-m560/`。
+- [ ] 未做：**气泡不画**（`emote_*` 只记 48 帧计时，没有 "!"/"?" 的贴图渲染）；
+  **NPC 没有踏步帧动画**（走位是插值滑行；玩家走的是 actor 的原生动画）；
+  `waitmovement <具体对象>` 近似成"等所有在飞的走位"；`jump_*`/`slide_*`/
+  `player_run_*` 解析了但没专门实现（退化成立即一格）；acro/wheelie、水流、
+  affine、glide 等指令族抽表时就丢弃；`set_invisible` 只切 NPC 自身而不动存档
+  可见性。
+- [] 下一刀：继续剧情长尾——把**剩下的走位场景**接上（`/tmp/m559_scan.py` 的候选
+  里还有讲解员以外的招呼/推开/列队场景），或做**气泡与 NPC 踏步帧**让过场看得
+  更像原作，或回到 M559 记的**树果新闻人**。
