@@ -11,7 +11,7 @@ use std::time::Instant;
 use crate::battle::Battle;
 use firered_data::{
     resolve_connection, EncounterRng, EncounterTables, GameMap, GameText, LayerType, LatinFont,
-    MapEvents, MapRegistry, Mon, Pokedex, SaveState, SpriteSheet, TileEntry, WarpEvent,
+    MapEvents, MapRegistry, Mon, Page, Pokedex, SaveState, SpriteSheet, TileEntry, WarpEvent,
     GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH, METATILE, PLAYER_FRAME_H, PLAYER_FRAME_W,
 };
 use crate::double_battle::DoubleBattle;
@@ -4289,9 +4289,12 @@ enum ChoiceAction {
 }
 
 /// Typewriter dialogue: pages of lines from a [`GameText`], one char shown per
-/// tick, A/button advances (finish page, then next page).
+/// tick, A/button advances (finish page, then next page). A page may carry the
+/// decomp's `\l` (`CHAR_PROMPT_SCROLL`, 0xFA): the printer parks on the down
+/// arrow, then scrolls the window's contents up one line before printing on
+/// (src/text.c:800-801, 872-899 — docs/regression-m550).
 struct Dialogue {
-    pages: Vec<Vec<String>>,
+    pages: Vec<Page>,
     page: usize,
     /// Total chars revealed on the current page (across its lines).
     revealed: usize,
@@ -4299,6 +4302,13 @@ struct Dialogue {
     page_len: usize,
     /// Frames since the last revealed character (text-speed accumulator).
     frame_acc: u32,
+    /// How many of this page's `\l` scrolls have run — also the page line now
+    /// sitting in the box's first row.
+    scrolls_done: usize,
+    /// Pixels a running scroll has already lifted the content by.
+    scroll_px: i32,
+    /// A `\l` scroll animation is in flight (RENDER_STATE_SCROLL).
+    scroll_running: bool,
     /// MSGBOX_YESNO choices for the last page (decomp gText_YesNo "YES\nNO"
     /// in the 6x4-tile window at tilemap (21,9)). None = plain message box.
     choice: Option<Vec<String>>,
@@ -4306,11 +4316,28 @@ struct Dialogue {
     cursor: usize,
 }
 
+/// One text line's worth of pixels — the `\l` scroll's distance. The decomp
+/// moves `maxLetterHeight + lineSpacing` = 14 px (FONT_NORMAL,
+/// src/new_menu_helpers.c:82-88); this port's dialogue box draws its glyph
+/// cells 16 px apart, so its scroll moves a whole rendered line.
+const SCROLL_LINE_PX: i32 = 16;
+
 impl Dialogue {
     fn new(text: &str) -> Self {
         let pages = GameText::new(text).pages();
-        let page_len = pages.first().map(|p| p.iter().map(|l| l.len()).sum()).unwrap_or(0);
-        Self { pages, page: 0, revealed: 0, page_len, frame_acc: 0, choice: None, cursor: 0 }
+        let page_len = pages.first().map(|p| p.char_len()).unwrap_or(0);
+        Self {
+            pages,
+            page: 0,
+            revealed: 0,
+            page_len,
+            frame_acc: 0,
+            scrolls_done: 0,
+            scroll_px: 0,
+            scroll_running: false,
+            choice: None,
+            cursor: 0,
+        }
     }
 
     /// A YES/NO question (decomp `msgbox …, MSGBOX_YESNO`): the last page
@@ -4340,7 +4367,7 @@ impl Dialogue {
         self.pages.iter().flatten().cloned().collect::<Vec<_>>().join(" ")
     }
 
-    fn current(&self) -> &[String] {
+    fn current(&self) -> &Page {
         &self.pages[self.page]
     }
 
@@ -4348,10 +4375,54 @@ impl Dialogue {
         self.revealed >= self.page_len
     }
 
+    /// The `\l` the printer is parked on (its line is fully printed, the
+    /// scroll has not run): the down arrow shows and the next press scrolls.
+    fn scroll_wait(&self) -> Option<usize> {
+        self.pages[self.page].scroll_pending(self.scrolls_done, self.revealed)
+    }
+
+    /// The page line sitting in the box's first row right now.
+    fn top_line(&self) -> usize {
+        self.pages[self.page].top_line(self.scrolls_done)
+    }
+
+    /// Whether the printer is waiting for a button press — a fully printed
+    /// page *or* a parked `\l`. Both draw the down arrow
+    /// (`TextPrinterWait` / `TextPrinterWaitWithDownArrow`, src/text.c:550-581);
+    /// during the scroll itself the arrow is already gone (`TextPrinterClear
+    /// DownArrow`, :875) and input is ignored.
+    fn waiting_press(&self) -> bool {
+        !self.scroll_running && (self.finished_page() || self.scroll_wait().is_some())
+    }
+
+    /// One frame of a running `\l` scroll — RENDER_STATE_SCROLL moves the
+    /// window `sWindowVerticalScrollSpeeds[textSpeed]` = 1/2/4 px per frame
+    /// (src/text.c:36-40, 885-894) *every* frame, input or not, until the
+    /// line's height is covered. Returns true while it is still moving.
+    fn tick_scroll(&mut self, speed: i32) -> bool {
+        if !self.scroll_running {
+            return false;
+        }
+        self.scroll_px += speed.max(1);
+        if self.scroll_px >= SCROLL_LINE_PX {
+            self.scroll_px = 0;
+            self.scroll_running = false;
+            self.scrolls_done += 1;
+            return false;
+        }
+        true
+    }
+
     /// Advance the typewriter one frame. `frames_per_char` is the decomp's
     /// sTextSpeedFrameDelays (SLOW 8 / MID 4 / FAST 1 frames per character —
     /// M267 alignment; the game ticked 1-3 *chars per frame* before).
     fn tick(&mut self, frames_per_char: usize) -> bool {
+        if self.scroll_running || self.scroll_wait().is_some() {
+            // RENDER_STATE_SCROLL(_START): the printer is not on a glyph —
+            // the scroll runs, or the printer waits for the player's press
+            // (src/text.c:872-899).
+            return false;
+        }
         if !self.finished_page() {
             self.frame_acc += 1;
             let per = frames_per_char.max(1) as u32;
@@ -4365,17 +4436,42 @@ impl Dialogue {
         }
     }
 
-    /// A press: finish the page or move to the next. Returns false when closed.
+    /// A press: starts a parked `\l` scroll, prints the rest of the current
+    /// segment (up to the next `\l`), or turns the page. Returns false when
+    /// the box closes.
     fn advance(&mut self) -> bool {
+        if self.scroll_running {
+            // The running scroll owns the printer and reads no input
+            // (src/text.c:881-899): the press does nothing at all.
+            return true;
+        }
+        if self.scroll_wait().is_some() {
+            // `TextPrinterWaitWithDownArrow` returned true: the arrow is
+            // dropped and the window scrolls one line (src/text.c:873-879).
+            self.scroll_running = true;
+            self.scroll_px = 0;
+            return true;
+        }
         if !self.finished_page() {
-            self.revealed = self.page_len;
+            // A press prints the rest of this segment at once
+            // (`canABSpeedUpPrint`); the next `\l` still waits for its own
+            // press, exactly like the ROM's `RENDER_STATE_SCROLL_START`.
+            let page = &self.pages[self.page];
+            self.revealed = page
+                .scrolls
+                .get(self.scrolls_done)
+                .map(|k| page.chars_before(k + 1))
+                .unwrap_or(self.page_len);
             return true;
         }
         if self.page + 1 < self.pages.len() {
             self.page += 1;
             self.revealed = 0;
-            self.page_len = self.pages[self.page].iter().map(|l| l.len()).sum();
+            self.page_len = self.pages[self.page].char_len();
             self.frame_acc = 0;
+            self.scrolls_done = 0;
+            self.scroll_px = 0;
+            self.scroll_running = false;
             true
         } else {
             false
@@ -13276,16 +13372,24 @@ impl FireRedGame {
             }
         }
 
-        // Text: two lines, 8px x-offsets, revealed char by char.
-        let mut budget = d.revealed;
-        for (li, line) in d.current().iter().take(2).enumerate() {
+        // Text: the window's two rows, 8px x-offsets, revealed char by char.
+        // A `\l` scrolls the page's earlier lines up out of the box
+        // (scrolls_done picks the row that is in the first one now), and the
+        // running scroll rides the content up with it — src/text.c:872-899,
+        // where `ScrollWindow` moves the window's own pixels and the box's
+        // border is not part of it, so anything lifted past the interior is
+        // clipped rather than drawn over the frame.
+        let page = d.current();
+        let top = d.top_line();
+        for row in 0..2usize {
+            let Some(line) = page.lines.get(top + row) else { continue };
+            let shown = d
+                .revealed
+                .saturating_sub(page.chars_before(top + row))
+                .min(line.chars().count());
             let mut pen_x = 8i32;
-            let pen_y = box_y + 6 + li as i32 * 16;
-            for ch in line.chars() {
-                if budget == 0 {
-                    break;
-                }
-                budget -= 1;
+            let pen_y = box_y + 6 + row as i32 * 16 - d.scroll_px;
+            for ch in line.chars().take(shown) {
                 let Some(code) = LatinFont::code_char(ch) else {
                     pen_x += 8;
                     continue;
@@ -13301,20 +13405,18 @@ impl FireRedGame {
                         let g = firered_data::font::INK_SHADES[shade as usize];
                         let c = Rgba::rgb(g, g, g);
                         let (px, py) = (pen_x + gx as i32, pen_y + gy as i32);
-                        if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                        if (0..SCREEN_W).contains(&px) && (box_y + 1..SCREEN_H - 1).contains(&py) {
                             fb.set_pixel(px as u32, py as u32, c);
                         }
                     }
                 }
                 pen_x += LatinFont::width(code) as i32 + 1;
             }
-            if budget == 0 {
-                break;
-            }
         }
 
-        // Blinking continue arrow while a page is fully revealed.
-        if d.finished_page() {
+        // Blinking continue arrow while the printer waits for a press — a
+        // finished page or a `\l` parked on its line.
+        if d.waiting_press() {
             let ax = SCREEN_W - 14;
             let ay = SCREEN_H - 10;
             for i in 0..5 {
@@ -16496,9 +16598,12 @@ mod tests {
     }
 
     /// Page a message box shut (long multi-page scenes need more than a
-    /// couple of presses).
+    /// couple of presses). One press both finishes the typing page and turns
+    /// it, but a `\l` scroll costs one press to start and then burns its own
+    /// frames 2 px at a time with the pad ignored (src/text.c:881-899), so the
+    /// bound has to clear the scrolls too.
     fn close_dialogue(g: &mut FireRedGame) {
-        for _ in 0..40 {
+        for _ in 0..200 {
             if g.dialogue.is_none() {
                 return;
             }
@@ -16512,7 +16617,7 @@ mod tests {
     /// Tap A until the box moves on: one tap finishes the typewriter, the next
     /// advances the page or closes the box.
     fn advance_box(g: &mut FireRedGame, was: &str) {
-        for _ in 0..8 {
+        for _ in 0..24 {
             match g.dialogue.as_ref() {
                 None => return,
                 Some(d) if d.text() != was => return,
@@ -16551,10 +16656,181 @@ mod tests {
         panic!("the greeting never handed over to the list");
     }
 
+    /// The dialogue box's own pixels, interior only, as `(r, g, b)` rows —
+    /// two dialogues that paint the same two lines produce the same block.
+    fn box_pixels(g: &FireRedGame, d: &Dialogue) -> Vec<[u8; 3]> {
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(
+                SCREEN_W as u32,
+                SCREEN_H as u32,
+            ),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw_dialogue(&mut fb, d);
+        let box_y = SCREEN_H - 2 * 16 - 12;
+        let mut out = Vec::new();
+        for y in box_y + 1..SCREEN_H - 1 {
+            for x in 1..SCREEN_W - 1 {
+                let i = (y as usize * SCREEN_W as usize + x as usize) * 4;
+                out.push([fb.data[i], fb.data[i + 1], fb.data[i + 2]]);
+            }
+        }
+        out
+    }
+
+    /// A fully revealed dialogue over `text`, as a box to compare against.
+    fn revealed_box(text: &str) -> Dialogue {
+        let mut d = Dialogue::new(text);
+        d.revealed = d.page_len;
+        d
+    }
+
+    /// M550: the decomp's `\l` is `CHAR_PROMPT_SCROLL` (0xFA, "waits for
+    /// button press and scrolls dialog"): the printer parks on the down arrow,
+    /// the next press starts a *window* scroll of one line
+    /// (RENDER_STATE_SCROLL_START → RENDER_STATE_SCROLL, src/text.c:872-899),
+    /// and only then does the rest of the text print — in the box's second
+    /// row, with the line the `\l` ended lifted into the first.
+    #[test]
+    fn the_l_scroll_waits_for_a_press_then_moves_one_line() {
+        let mut d = Dialogue::new(
+            "CELADON CITY POKéMON GYM\\nLEADER: ERIKA\\lThe Nature-Loving Princess!",
+        );
+        // The typewriter runs up to the `\l` and stops there.
+        for _ in 0..200 {
+            d.tick(1);
+        }
+        assert_eq!(d.scroll_wait(), Some(1), "parked on the `\\l`");
+        assert!(d.waiting_press(), "the down arrow is up while parked");
+        assert!(!d.finished_page(), "the last line is still unprinted");
+        assert_eq!(d.top_line(), 0, "nothing has scrolled yet");
+        assert_eq!(d.revealed, 37, "up to the end of ERIKA's line");
+        // Ticks do nothing more: only a press moves the printer on.
+        d.tick(1);
+        d.tick(1);
+        assert_eq!(d.revealed, 37);
+
+        // The press starts the scroll: 16 px at 2 px a frame (MID speed,
+        // sWindowVerticalScrollSpeeds, src/text.c:36-40).
+        assert!(d.advance(), "the box stays open");
+        assert!(d.scroll_running);
+        assert!(!d.waiting_press(), "the arrow is dropped while it moves");
+        assert!(d.advance(), "a press during the scroll is swallowed");
+        for _ in 0..7 {
+            d.tick_scroll(2);
+        }
+        assert!(d.scroll_running, "14 of 16 px is not a whole line");
+        d.tick_scroll(2);
+        assert!(!d.scroll_running);
+        assert_eq!(d.scrolls_done, 1);
+        assert_eq!(d.top_line(), 1, "ERIKA's line is in the first row now");
+
+        // The rest prints, and the page is only finished after it.
+        for _ in 0..200 {
+            d.tick(1);
+        }
+        assert!(d.finished_page());
+        assert_eq!(d.revealed, d.page_len);
+        assert!(d.waiting_press(), "a finished page still waits for a press");
+        assert!(!d.advance(), "and that press closes the box");
+    }
+
+    /// The same scroll seen on a real sign: the Celadon Gym plaque the data
+    /// spells `CELADON CITY POKéMON GYM\nLEADER: ERIKA\lThe Nature-Loving
+    /// Princess!` — after the scroll the box paints exactly what a box holding
+    /// those last two lines would paint, and nothing is drawn over the frame.
+    #[test]
+    fn the_signs_l_scroll_paints_the_scrolled_box() {
+        let mut g = game_on("CeladonCity", 16, 32); // the gym sign at (16,31)
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert!(g.dialogue.is_some(), "the plaque opens a box");
+        // One press prints the first segment up to the `\l`.
+        press(&mut g, GbButton::A);
+        {
+            let d = g.dialogue.as_ref().unwrap();
+            assert_eq!(d.scroll_wait(), Some(1), "parked on the `\\l`");
+            assert_eq!(d.top_line(), 0);
+        }
+        let before = box_pixels(&g, g.dialogue.as_ref().unwrap());
+        let wanted_before = box_pixels(
+            &g,
+            &revealed_box("CELADON CITY POKéMON GYM\\nLEADER: ERIKA"),
+        );
+        assert_eq!(before, wanted_before, "the pre-scroll box is those two lines");
+
+        // The press starts the scroll; the harness's taps are the frames it
+        // runs on (they are swallowed while it moves): one to start it and
+        // eight for 16 px at 2 px a frame.
+        for _ in 0..12 {
+            if g.dialogue.as_ref().is_some_and(|d| d.scrolls_done == 1) {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        {
+            let d = g.dialogue.as_ref().unwrap();
+            assert_eq!(d.scrolls_done, 1, "the line scrolled");
+            assert!(!d.scroll_running);
+            assert_eq!(d.top_line(), 1);
+        }
+        // Print the rest and compare the box: ERIKA over the princess line.
+        for _ in 0..200 {
+            if g.dialogue.as_ref().is_some_and(|d| d.finished_page()) {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        let after = box_pixels(&g, g.dialogue.as_ref().unwrap());
+        let wanted_after = box_pixels(
+            &g,
+            &revealed_box("LEADER: ERIKA\\nThe Nature-Loving Princess!"),
+        );
+        assert_eq!(after, wanted_after, "the scrolled box is those two lines");
+    }
+
+    /// A running `\l` scroll rides the content up through the box — and the
+    /// line leaving it is clipped at the frame: the decomp scrolls the
+    /// *window's* own pixels (`ScrollWindow`, src/window.c:400-430) and the
+    /// box's border is not part of the window, so nothing is ever painted
+    /// over the map.
+    #[test]
+    fn the_running_scroll_never_paints_over_the_frame() {
+        let mut d = Dialogue::new(
+            "CELADON CITY POKéMON GYM\\nLEADER: ERIKA\\lThe Nature-Loving Princess!",
+        );
+        for _ in 0..200 {
+            d.tick(1);
+        }
+        assert!(d.advance(), "the press starts the scroll");
+        d.tick_scroll(8); // half a line up
+        assert_eq!(d.scroll_px, 8);
+
+        let g = game_on("CeladonCity", 16, 32);
+        let sentinel = Rgba::rgb(1, 2, 3);
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(
+                SCREEN_W as u32,
+                SCREEN_H as u32,
+            ),
+            sentinel,
+        );
+        g.draw_dialogue(&mut fb, &d);
+        let box_y = SCREEN_H - 2 * 16 - 12;
+        let over = (0..box_y as usize)
+            .flat_map(|y| (0..SCREEN_W as usize).map(move |x| (x, y)))
+            .filter(|(x, y)| {
+                let i = (y * SCREEN_W as usize + x) * 4;
+                fb.data[i] != 1 || fb.data[i + 1] != 2 || fb.data[i + 2] != 3
+            })
+            .count();
+        assert_eq!(over, 0, "the lifted line stays inside the box");
+    }
+
     /// Tap A until the box is gone (the port's Dialogue needs one tap to
     /// finish the reveal and one to close).
     fn close_box(g: &mut FireRedGame) {
-        for _ in 0..8 {
+        for _ in 0..24 {
             if g.dialogue.is_none() {
                 return;
             }
@@ -16566,8 +16842,9 @@ mod tests {
     fn until_choice(g: &mut FireRedGame) {
         // Each A both finishes the typing page and turns to the next, so the
         // bound has to clear the longest ask in the game (Oak's aides run to
-        // ten pages before their YES/NO row).
-        for _ in 0..48 {
+        // ten pages before their YES/NO row) — and every `\l` on the way
+        // spends a press to start plus its own scroll frames.
+        for _ in 0..200 {
             if g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice()) {
                 return;
             }
@@ -27554,13 +27831,9 @@ mod tests {
         let mut g = game_on("PewterCity", 11, 17); // face the gym sign (11,16)
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
-        // Fully dismiss the sign dialogue (multi-line/\l text may paginate).
-        for _ in 0..6 {
-            if g.dialogue.is_none() {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
+        // Fully dismiss the sign dialogue (multi-line/`\l` text paginates:
+        // each scroll waits for a press and then animates a line).
+        close_dialogue(&mut g);
         assert!(
             g.story_flags.iter().any(|f| f == "fame_BROCK_0"),
             "gym sign records BROCK page 0"
@@ -30038,6 +30311,12 @@ impl GameLoop for FireRedGame {
 
         // Dialogue takes over input while open: typewriter + A to advance.
         if self.dialogue.is_some() {
+            // A `\l` scroll runs every frame, input or not
+            // (`RENDER_STATE_SCROLL` never reads the pad, src/text.c:881-899).
+            let scroll_speed = match self.text_speed { 0 => 1, 1 => 2, _ => 4 };
+            if let Some(d) = self.dialogue.as_mut() {
+                d.tick_scroll(scroll_speed);
+            }
             // A live YES/NO row takes the directions and A/B instead of
             // page-advance (decomp Menu_ProcessInputNoWrapAround): Up/Down
             // (and Left/Right) move the cursor, A picks it, B is NO.
@@ -30072,13 +30351,18 @@ impl GameLoop for FireRedGame {
                     self.resolve_choice(pick);
                 }
             } else if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+                // A running `\l` scroll owns the printer and reads no input
+                // (src/text.c:881-899): presses are swallowed without a SE.
+                let scrolling = self.dialogue.as_ref().is_some_and(|d| d.scroll_running);
                 // `TextPrinterWaitWithDownArrow` / `TextPrinterWait`: the page
-                // turn (and the box's own close) is a SE_SELECT (src/text.c:563,
-                // 581).
-                self.sfx.play(firered_data::sfx::SE_SELECT);
-                let mut keep = false;
-                if let Some(d) = self.dialogue.as_mut() {
-                    keep = d.advance();
+                // turn, the `\l` scroll (and the box's own close) is a
+                // SE_SELECT (src/text.c:563, 581).
+                let mut keep = true;
+                if !scrolling {
+                    self.sfx.play(firered_data::sfx::SE_SELECT);
+                    if let Some(d) = self.dialogue.as_mut() {
+                        keep = d.advance();
+                    }
                 }
                 if !keep {
                     self.dialogue = None;

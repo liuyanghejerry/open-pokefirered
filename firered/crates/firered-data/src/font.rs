@@ -163,9 +163,74 @@ impl SmallFont {
 }
 
 /// A page of dialogue: raw text with the decomp's inline escapes
-/// (`\n` line break, `\p` paragraph/page break, `$` end).
+/// (`\n` line break, `\p` paragraph/page break, `\l` scroll, `$` end).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameText(pub String);
+
+/// One printed page: the lines the box draws, plus where the decomp's `\l`
+/// (`CHAR_PROMPT_SCROLL`, 0xFA — "waits for button press and scrolls dialog")
+/// scrolls the window up by one line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Page {
+    /// The page's lines in print order — `\n` and `\l` each start one.
+    pub lines: Vec<String>,
+    /// Indices of the lines whose trailing `\l` scrolls the window:
+    /// `RENDER_STATE_SCROLL_START` (src/text.c:872-880) parks on the down
+    /// arrow until a button press, then moves the window's contents up
+    /// `maxLetterHeight + lineSpacing` while leaving `currentY` alone — so
+    /// line `k` lands in the window's first row and printing continues in the
+    /// second (`\l` is always the last thing on its line in the decomp).
+    pub scrolls: Vec<usize>,
+}
+
+impl Page {
+    /// Glyphs printed on the page — the reveal counter's span (the printer
+    /// counts characters, so a two-byte `é` is one frame, not two).
+    pub fn char_len(&self) -> usize {
+        self.lines.iter().map(|l| l.chars().count()).sum()
+    }
+
+    /// Glyphs printed on the lines before `line`.
+    pub fn chars_before(&self, line: usize) -> usize {
+        self.lines.iter().take(line).map(|l| l.chars().count()).sum()
+    }
+
+    /// The line sitting in the window's first row once `scrolls_done` scrolls
+    /// have run (0 = the page's first line, nothing scrolled yet).
+    pub fn top_line(&self, scrolls_done: usize) -> usize {
+        scrolls_done
+            .checked_sub(1)
+            .and_then(|i| self.scrolls.get(i))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// The `\l` the printer is parked on: scroll `scrolls_done` has not run
+    /// yet and the reveal has reached the end of its line.
+    pub fn scroll_pending(&self, scrolls_done: usize, revealed: usize) -> Option<usize> {
+        let k = *self.scrolls.get(scrolls_done)?;
+        (revealed >= self.chars_before(k + 1)).then_some(k)
+    }
+}
+
+/// A page is its line list for every reader that only wants the text (the
+/// intro scene's sub-page walk, the tests, the debug dump).
+impl std::ops::Deref for Page {
+    type Target = Vec<String>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.lines
+    }
+}
+
+impl<'a> IntoIterator for &'a Page {
+    type Item = &'a String;
+    type IntoIter = std::slice::Iter<'a, String>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.lines.iter()
+    }
+}
 
 impl GameText {
     pub fn new(s: &str) -> Self {
@@ -187,18 +252,26 @@ impl GameText {
     }
 
     /// Split into pages: `\p` breaks pages, `\n` breaks lines within a page,
-    /// `$` (and the end of text) terminates.
-    pub fn pages(&self) -> Vec<Vec<String>> {
+    /// `\l` ends a line *and* marks a window scroll after it, `$` (and the end
+    /// of text) terminates.
+    pub fn pages(&self) -> Vec<Page> {
         let mut pages = Vec::new();
         let mut lines: Vec<String> = vec![String::new()];
+        let mut scrolls: Vec<usize> = Vec::new();
         let mut chars = self.0.chars().peekable();
         while let Some(c) = chars.next() {
             match c {
                 '\\' => match chars.next() {
                     Some('n') => lines.push(String::new()),
                     Some('p') => {
-                        pages.push(std::mem::take(&mut lines));
+                        pages.push(Page { lines: std::mem::take(&mut lines), scrolls: std::mem::take(&mut scrolls) });
                         lines = vec![String::new()];
+                    }
+                    Some('l') => {
+                        // The window scrolls *after* this line, so the line
+                        // index is the one just closed.
+                        scrolls.push(lines.len() - 1);
+                        lines.push(String::new());
                     }
                     Some(other) => {
                         lines.last_mut().unwrap().push('\\');
@@ -210,7 +283,7 @@ impl GameText {
                 _ => lines.last_mut().unwrap().push(c),
             }
         }
-        pages.push(lines);
+        pages.push(Page { lines, scrolls });
         pages
     }
 }
@@ -407,8 +480,59 @@ mod tests {
         let t = GameText::new("Hello\\nWorld\\pBye$ignored");
         let pages = t.pages();
         assert_eq!(pages.len(), 2);
-        assert_eq!(pages[0], vec!["Hello", "World"]);
-        assert_eq!(pages[1], vec!["Bye"]);
+        assert_eq!(pages[0].lines, vec!["Hello", "World"]);
+        assert_eq!(pages[1].lines, vec!["Bye"]);
+        assert!(pages.iter().all(|p| p.scrolls.is_empty()), "no `\\l`, no scroll");
+    }
+
+    /// M550: `\l` (`CHAR_PROMPT_SCROLL`) ends its line and marks a window
+    /// scroll — the text after it prints in the window's *second* row with
+    /// that line lifted into the first (src/text.c:872-880). The port's whole
+    /// corpus uses it in exactly two shapes: `…\n…\l…` (74 pages) and a
+    /// two-scroll league sign (2 pages).
+    #[test]
+    fn game_text_l_scrolls_instead_of_printing() {
+        // The Celadon Gym sign, decoder-exact.
+        let t = GameText::new("CELADON CITY POKéMON GYM\\nLEADER: ERIKA\\lThe Nature-Loving Princess!$");
+        let pages = t.pages();
+        assert_eq!(pages.len(), 1);
+        assert_eq!(
+            pages[0].lines,
+            vec!["CELADON CITY POKéMON GYM", "LEADER: ERIKA", "The Nature-Loving Princess!"]
+        );
+        assert_eq!(pages[0].scrolls, vec![1], "the scroll follows line 1");
+        assert!(
+            !pages[0].lines.iter().any(|l| l.contains('\\')),
+            "no stray backslash reaches the box"
+        );
+
+        let page = &pages[0];
+        assert_eq!(page.char_len(), 24 + 13 + 27);
+        assert_eq!(page.chars_before(0), 0);
+        assert_eq!(page.chars_before(1), 24);
+        assert_eq!(page.chars_before(2), 37);
+
+        // The window's first row before any scroll is line 0 …
+        assert_eq!(page.top_line(0), 0);
+        // … and line 1 after ERIKA's line has scrolled up.
+        assert_eq!(page.top_line(1), 1);
+
+        // The printer parks once line 1 is fully printed: that is when the
+        // down arrow shows and the next press scrolls.
+        assert_eq!(page.scroll_pending(0, 36), None, "line 1 not finished yet");
+        assert_eq!(page.scroll_pending(0, 37), Some(1), "parked on the `\\l`");
+        assert_eq!(page.scroll_pending(1, 37), None, "the scroll already ran");
+
+        // The two-scroll league sign (the only other shape in the data):
+        // three lines and two scrolls, one line apart.
+        let t = GameText::new(
+            "Finally!\\nThe ultimate TRAINERS of the\\lPOKéMON LEAGUE are ready to\\ltake on all comers!$",
+        );
+        let page = &t.pages()[0];
+        assert_eq!(page.scrolls, vec![1, 2]);
+        assert_eq!(page.top_line(1), 1);
+        assert_eq!(page.top_line(2), 2);
+        assert_eq!(page.scroll_pending(1, page.chars_before(3)), Some(2));
     }
 
     #[test]
