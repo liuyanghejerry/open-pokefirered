@@ -346,6 +346,22 @@ pub fn action_window_rect(rows: usize) -> (i32, i32, i32, i32) {
 /// bg 2, tiles (1, 17), 16 x 2) as (left, top, width, height) in pixels.
 pub const DO_WHAT_WINDOW: (i32, i32, i32, i32) = (8, 136, 128, 16);
 
+/// The move chooser's own window (`sMoveSelectWindowTemplate`, src/data/
+/// party_menu.h:497: bg 2, tiles (18, 11), 11 x 8) as (left, top, width,
+/// height) in pixels. `ShowMoveSelectWindow` (party_menu.c:4548-4571) prints
+/// the mon's four move names in it, sixteen pixels a row, and the cursor
+/// walks the non-empty ones.
+pub const MOVE_SELECT_WINDOW: (i32, i32, i32, i32) = (18 * 8, 11 * 8, 11 * 8, 8 * 8);
+
+/// The message that window comes with (`PARTY_MSG_RESTORE_WHICH_MOVE` →
+/// `gText_RestoreWhichMove`, src/strings.c:319; its window is
+/// `sWhichMoveMsgWindowTemplate` at (1, 17) 15x2).
+pub const RESTORE_WHICH_MOVE: &str = "Restore which move?";
+
+/// `PARTY_MSG_BOOST_PP_WHICH_MOVE` (`ItemUseCB_PPUp`, party_menu.c:4718-4724)
+/// — the PP UP / PP MAX prompt.
+pub const BOOST_PP_WHICH_MOVE: &str = "Boost which move's PP?";
+
 /// The CANCEL button's own ball (`CreatePokeballButtonSprite(198, 148)`).
 pub const CANCEL_BALL: (i32, i32) = (198, 148);
 

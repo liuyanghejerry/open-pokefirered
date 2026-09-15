@@ -19156,9 +19156,12 @@ mod tests {
         let reduced = g.battle.as_ref().unwrap().player.moves[0].1;
         assert!(reduced < 35, "SCRATCH PP drained: {}", reduced);
         // Use ETHER: only that move recovers. The item's USE opens the party
-        // screen and then the "Restore which move?" window; the A presses
-        // below confirm the move the cursor opens on.
+        // screen (`EnterPartyFromItemMenuInBattle`), A takes the mon and opens
+        // the "Restore which move?" window (`ItemUseCB_TryRestorePP`), and A
+        // there restores the move the cursor opens on.
         battle_bag_use(&mut g, "ETHER");
+        press(&mut g, GbButton::A); // the lead -> the move window
+        press(&mut g, GbButton::A); // the move -> restore
         let mut in_menu2 = false;
         for _ in 0..240 {
             if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {

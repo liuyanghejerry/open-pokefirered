@@ -1095,6 +1095,13 @@ pub struct Battle {
     /// the ROM runs the same bag menu here as in the field
     /// (`CB2_BagMenuFromBattle`, item_menu.c:350-353).
     pub bag_state: BattleBag,
+    /// The PP item's party screen (`EnterPartyFromItemMenuInBattle`,
+    /// party_menu.c:5883-5900): (item, party cursor, frames up). Set while
+    /// its move chooser is on top too.
+    item_party: Option<(String, usize, u32)>,
+    /// The move chooser's own state: (item, party index, move cursor)
+    /// (`ShowMoveSelectWindow` on the party screen, party_menu.c:4548-4571).
+    item_move: Option<(String, usize, usize)>,
     /// Cursor in the switch list.
     switch_cursor: usize,
     /// The party screen's CANCEL-side cursor memory: the row the cursor came
@@ -1292,6 +1299,8 @@ impl Battle {
             last_eff: 10,
             bag: firered_data::Bag::starter(),
             bag_state: BattleBag::new(),
+            item_party: None,
+            item_move: None,
             switch_cursor: 0,
             switch_last_slot: 0,
             switch_msg: None,
@@ -2355,6 +2364,9 @@ impl Battle {
                 }
             }
             BattlePhase::BagMenu => {
+                if self.item_screen_input(pokedex, input) {
+                    return;
+                }
                 // The bag page's own walk (pockets, rows, the A menu) — the
                 // same one the field bag runs; in battle its A menu offers
                 // USE alone (item_menu.c:1344-1358).
@@ -2382,6 +2394,98 @@ impl Battle {
                 } else {
                     self.phase = BattlePhase::Resolving { t: t + 1 };
                 }
+            }
+        }
+    }
+
+    /// The PP item's own screens while the bag phase is up: the party screen
+    /// it opened (`EnterPartyFromItemMenuInBattle`, party_menu.c:5883-5900)
+    /// and the move chooser riding on it (`ShowMoveSelectWindow`,
+    /// :4548-4571). Returns true when they owned the frame.
+    fn item_screen_input(&mut self, pokedex: &Pokedex, input: &InputState) -> bool {
+        if let Some((item, idx, cursor)) = self.item_move.clone() {
+            let len = self.party.get(idx).map(|m| m.moves.len()).unwrap_or(0);
+            if input.is_just_pressed(GbButton::Up) && cursor > 0 {
+                self.item_move = Some((item.clone(), idx, cursor - 1));
+            }
+            if input.is_just_pressed(GbButton::Down) && cursor + 1 < len {
+                self.item_move = Some((item.clone(), idx, cursor + 1));
+            }
+            if input.is_just_pressed(GbButton::B) {
+                // `ReturnToUseOnWhichMon` (party_menu.c:4628-4634).
+                self.item_move = None;
+            }
+            if input.is_just_pressed(GbButton::A) {
+                self.apply_pp_item(pokedex, &item, idx, cursor);
+            }
+            return true;
+        }
+        if let Some((item, cursor, age)) = self.item_party.clone() {
+            let len = self.party.len().min(6);
+            if input.is_just_pressed(GbButton::Up) && cursor > 0 {
+                self.item_party = Some((item.clone(), cursor - 1, age));
+            }
+            if input.is_just_pressed(GbButton::Down) && cursor + 1 < len {
+                self.item_party = Some((item.clone(), cursor + 1, age));
+            }
+            if input.is_just_pressed(GbButton::B) {
+                // Back to the bag (`CB2_BagMenuFromBattle`).
+                self.item_party = None;
+            }
+            if input.is_just_pressed(GbButton::A) {
+                // The mon's move chooser (`ItemUseCB_TryRestorePP`,
+                // party_menu.c:4591-4616).
+                self.item_move = Some((item, cursor, 0));
+            }
+            return true;
+        }
+        false
+    }
+
+    /// The move chooser's A press: apply the PP item to that move
+    /// (`SetSelectedMoveForPPItem` → `ItemUseCB_RestorePP`, party_menu.c:
+    /// 4618-4656). A refusal keeps the item and the window
+    /// (`gText_WontHaveEffect`); a use spends the turn like every other
+    /// battle item.
+    fn apply_pp_item(&mut self, pokedex: &Pokedex, item: &str, idx: usize, slot: usize) {
+        // Slot 0 is the mon in battle: its live copy (`self.player`) is what
+        // the battle reads, and the party holds its own untouched clone; a
+        // benched mon has only the party copy.
+        let outcome = if idx == 0 {
+            crate::bag_use::finish_move_choice(item, &mut self.player, slot, pokedex)
+        } else {
+            let Some(mon) = self.party.get_mut(idx) else {
+                return;
+            };
+            crate::bag_use::finish_move_choice(item, mon, slot, pokedex)
+        };
+        match outcome {
+            crate::bag_use::ItemApplyOutcome::Used { message, consume, .. } => {
+                if consume && !self.bag.take(item) {
+                    return;
+                }
+                if idx == 0 {
+                    // Keep the party row (the bench copy) in step for the
+                    // in-battle screens that read it.
+                    self.party[0].moves = self.player.moves.clone();
+                    self.party[0].pp_ups = self.player.pp_ups.clone();
+                }
+                self.message = vec![
+                    format!("{} used\n{}!", self.player.display_name(), item),
+                    message,
+                ];
+                self.item_party = None;
+                self.item_move = None;
+                self.pp_choice = None;
+                self.item_turn_to_enemy();
+            }
+            // The window stays up with the refusal (`gText_WontHaveEffect` in
+            // the party menu's own band).
+            crate::bag_use::ItemApplyOutcome::NoEffect { .. } => {
+                self.item_move = Some((item.to_string(), idx, slot));
+            }
+            _ => {
+                self.item_move = Some((item.to_string(), idx, slot));
             }
         }
     }
@@ -8574,12 +8678,12 @@ impl Battle {
                 self.message = lines;
             }
             crate::bag_use::ItemApplyOutcome::OpenMoveChoice { item } => {
-                // FRLG opens the move-selection menu in battle too
-                // (FieldUseFunc_Ether's monMoveIndex). Reuse MoveSelect;
-                // B cancels without consuming.
-                self.pp_choice = Some(item);
-                self.move_cursor = 0;
-                self.phase = BattlePhase::MoveSelect;
+                // The PP items open the party menu and then the move chooser
+                // (`BattleUseFunc_Ether` → `ItemUseCB_TryRestorePP`,
+                // party_menu.c:4591-4616): the mon first, then "Restore which
+                // move?". B backs out of either without consuming.
+                self.item_party = Some((item, 0, 0));
+                self.item_move = None;
             }
             crate::bag_use::ItemApplyOutcome::NeedsMoveReplace { .. }
             | crate::bag_use::ItemApplyOutcome::EvolutionPending { .. } => {
@@ -9091,6 +9195,46 @@ impl Battle {
         // (`CB2_BagMenuFromBattle` → `GoToBagMenu`, item_menu.c:350-353): the
         // battle comes back on the way out (`SetCB2ToReshowScreenAfterMenu2`).
         if matches!(self.phase, BattlePhase::BagMenu) {
+            // The PP items' party screen and move chooser ride on top of it
+            // (the ROM's bag hands over to the party menu,
+            // `EnterPartyFromItemMenuInBattle`, party_menu.c:5883-5900).
+            if let Some((_, cursor, age)) = self.item_party.clone() {
+                let party: Vec<&firered_data::pokedex::Mon> = self.party.iter().take(6).collect();
+                let moves: Vec<&str> = self
+                    .item_move
+                    .as_ref()
+                    .and_then(|(_, idx, _)| party.get(*idx))
+                    .map(|m| m.moves.iter().map(|(n, _)| n.as_str()).collect())
+                    .unwrap_or_default();
+                let msg = if let Some((item, _, _)) = &self.item_move {
+                    if crate::bag_use::pp_up_kind(item).is_some() {
+                        firered_data::party_menu::BOOST_PP_WHICH_MOVE.to_string()
+                    } else {
+                        firered_data::party_menu::RESTORE_WHICH_MOVE.to_string()
+                    }
+                } else {
+                    firered_data::party_menu::USE_ON_WHICH_MON.to_string()
+                };
+                crate::party_menu::draw(
+                    fb,
+                    firered_data::party_menu::Layout::Single,
+                    &crate::party_menu::PartyScreen {
+                        party: &party,
+                        age,
+                        slot_id: if cursor == 6 { None } else { Some(cursor) },
+                        on_field: &[0],
+                        message: &msg,
+                        action_menu: None,
+                        move_window: self.item_move.as_ref().map(|(_, _, mv)| {
+                            crate::party_menu::MoveWindow {
+                                moves: &moves,
+                                cursor: *mv,
+                            }
+                        }),
+                    },
+                );
+                return;
+            }
             draw_battle_bag(fb, &self.bag, &self.bag_state);
             return;
         }
@@ -9119,6 +9263,7 @@ impl Battle {
                     on_field: &[0],
                     message: &msg,
                     action_menu: None,
+                    move_window: None,
                 },
             );
             return;
@@ -13456,6 +13601,7 @@ impl StartMenu {
                         age: self.age,
                         message: prompt,
                         action_menu: None,
+                    move_window: None,
                     },
                 );
                 // The grab interaction's hint rides the window's second line.
@@ -13661,6 +13807,7 @@ impl StartMenu {
                             &labels,
                             self.sub_cursor,
                         )),
+                        move_window: None,
                     },
                 );
             }
@@ -13685,6 +13832,7 @@ impl StartMenu {
                             rect: Some(MAIL_WINDOW),
                             message: Some(MAIL_MSG),
                         }),
+                        move_window: None,
                     },
                 );
             }
@@ -21216,14 +21364,27 @@ mod tests {
         let mut b = Battle::new(&d, party, "RATTATA", 5, 2);
         b.player.moves[1].1 = b.player.moves[1].1.saturating_sub(5);
         b.bag.add("ETHER", 1);
+        settle_intro(&mut b, &d, &c);
+        // The bag phase is where the bag's USE hands over to the item's own
+        // screens.
+        b.phase = BattlePhase::BagMenu;
         b.use_item("ETHER");
-        assert!(matches!(b.phase, BattlePhase::MoveSelect), "the chooser opens");
-        b.move_cursor = 1;
-        let mut input = InputState::new();
-        input.begin_frame();
-        input.press(GbButton::A);
-        let chart2 = TypeChart::load();
-        b.update(&d, &chart2, &input);
+        // The item's own screens: the party menu takes the mon first
+        // (`EnterPartyFromItemMenuInBattle`, party_menu.c:5883-5900) and the
+        // move window then asks which move (`ItemUseCB_TryRestorePP`,
+        // :4591-4616).
+        let tap = |b: &mut Battle, btn: GbButton| {
+            let mut input = InputState::new();
+            input.begin_frame();
+            input.press(btn);
+            let chart2 = TypeChart::load();
+            b.update(&d, &chart2, &input);
+        };
+        assert!(b.item_party.is_some(), "the party screen opens");
+        tap(&mut b, GbButton::A); // the mon -> "Restore which move?"
+        assert!(b.item_move.is_some(), "the move window opens");
+        tap(&mut b, GbButton::Down); // onto GROWL
+        tap(&mut b, GbButton::A); // restore it
         assert_eq!(b.bag.count("ETHER"), 0, "consumed after the pick");
         assert!(
             b.player.moves[1].1 > 0,
