@@ -146,3 +146,12 @@ PC 箱子族、传说战、地图重画）。这轮两族都做，`DrawWholeMapV
 `IsWirelessAdapterConnected` 各 3）；`special` 名字还缺 **100 个**；
 粉丝俱乐部/PC 箱子的**界面**仍未建模（只有状态与数据）；渡船/交易场景的
 简化同 M576 记的。
+
+## 主代理复跑（推送前）
+
+三份报告由主代理在**推送前 HEAD `be88340`** 上重跑并覆盖（`engine_commit` 现即该
+提交）：content **21/21**、playthrough **m01–m05**、visual **19 场景**（18×0px +
+`summary_flip` 26px）+ **校准 3/3**；另跑 `cargo test -p firered-app` **1022 通过 /
+0 失败**、`-p firered-data` **270 通过**、`verify_script_coverage.py`
+**1190 runnable / 101 命令 / 0 problems + 注错 3/3**、`verify_story_text.py`
+**192 行两相位 0 diff**。
