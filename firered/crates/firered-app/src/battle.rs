@@ -467,7 +467,7 @@ fn tray_ball(hp: u16, status: Option<&firered_data::StatusCondition>) -> TrayBal
 
 /// The six tray balls for a party (Cmd_drawpartystatussummary fills the
 /// HpAndStatus array the tray reads).
-fn tray_balls(party: &[firered_data::Mon]) -> Vec<TrayBall> {
+pub(crate) fn tray_balls(party: &[firered_data::Mon]) -> Vec<TrayBall> {
     (0..6)
         .map(|i| match party.get(i) {
             Some(m) => tray_ball(m.hp, m.status.as_ref()),
@@ -583,7 +583,7 @@ pub(crate) fn sendout_emergence(t: u32, release: u32) -> Option<(f32, i32)> {
 pub(crate) const SEND_OUT_PINK: (u8, u8, u8) = (255, 181, 247);
 
 impl PartyTray {
-    fn new(player: Vec<TrayBall>, enemy: Vec<TrayBall>) -> Self {
+    pub(crate) fn new(player: Vec<TrayBall>, enemy: Vec<TrayBall>) -> Self {
         Self { t: 0, hide_at: [None, None], player, enemy }
     }
 
@@ -10071,7 +10071,7 @@ pub(crate) fn blit_rgba(fb: &mut FrameBuffer, pixels: &[u8], w: i32, h: i32, x: 
 /// the tray art, then its six balls. Runs before the healthbox blits — the
 /// ROM's OAM sort keeps the boxes (subpriority 1) in front of the balls (9)
 /// and the tray (10).
-fn draw_party_tray(fb: &mut FrameBuffer, tray: &PartyTray, is_opponent: bool) {
+pub(crate) fn draw_party_tray(fb: &mut FrameBuffer, tray: &PartyTray, is_opponent: bool) {
     let side = usize::from(is_opponent);
     let alpha = tray.alpha(side);
     if alpha <= 0.0 {
