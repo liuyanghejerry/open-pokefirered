@@ -283,10 +283,18 @@ Pursuit 等原作 quirk；**双打敌方会用道具**——`AI_TrySwitchOrUseIt
   `switch`/`case`（77）、`multichoice`（40）。
 - 原作靠 `src/script.c` 字节码解释器驱动 24850 行 `data/maps/*/scripts.inc`；
   本仓库**没有完整 VM**（`scr_cmd`/ScriptContext 零命中），上面这条是它的线性替代。
-- 228 个 `coord_events` 只被解析成一堆 `serde_json::Value`（`firered-data/src/events.rs:152`，全库唯一出现处），**零消费**。
-- 资产转换器只保留每对象的 4 件事：首条 `msgbox`、`trainerbattle_single` id、`finditem`/`giveitem`、`pokemart` 标签（`tools/firered-asset-converter/convert.py:484-632`）；`setflag`/`checkflag`/`applymovement`/`setmetatile`/`special` 全丢。
-- 结果：剧情靠 `game.rs:16335-18650` 的 2315 行手写 `if` 链，**67 个脚本标签** vs 资产里 **1611 个**；**25 个 `FLAG_*`** vs 原作 320 个 `FLAG_HIDE_*` 隐藏旗标；**12 处 `set_block`** vs 原作 533 处 `setmetatile`。
-- 可见后果：引擎没有对象显隐系统，476 个对象（29%）无任何交互（97 碎岩、58 推石、55 砍树、57 电缆俱乐部职员、20 护士…）。
+- **以下是 M565 之前记的根因，保留作背景；过时的数字已就地更新**：
+  - `coord_events` 原先是裸 `serde_json::Value`、**零消费**（M519 起已是有类型的
+    `CoordEvent` + 按 `var_value` 武装的触发器派发，`firered-data/src/events.rs`）。
+  - 资产转换器只保留每对象的 4 件事（首条 `msgbox`、`trainerbattle_single` id、
+    `finditem`/`giveitem`、`pokemart` 标签，`tools/firered-asset-converter/convert.py:484-632`）
+    ——**M565 起另有 `assets/scripts/objects.json` 的完整语句表**，执行器读它。
+  - 剧情原先全靠 `game.rs` 的 2315 行手写 `if` 链、**67 个脚本标签** vs 资产里 1611 个
+    ——**M565 起 754 条对象脚本由执行器接管**，手写链退为回退路径。
+  - 旗标现为 **97 个 `FLAG_*`**（原作 320 个，多为 `FLAG_HIDE_*`）；`set_block`
+    **14 处**（原作 `setmetatile` 533 处，两个数字都随每轮生长）。
+  - 无对象显隐系统 → 曾记"476 个对象（29%）无任何交互"：M560/M565 起逐步接管，
+    剩下的多是**碎岩/推石/砍树**这类秘传技字段效果与 `trainerbattle_rematch`。
 
 ### 3.6 其它可玩性断路（已逐个确认）
 

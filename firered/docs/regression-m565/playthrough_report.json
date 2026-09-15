@@ -29,7 +29,7 @@
     },
     {
       "id": "m02",
-      "wall_seconds": 1.9,
+      "wall_seconds": 1.8,
       "snapshot": {
         "map": "PalletTown_ProfessorOaksLab",
         "x": 5,
@@ -216,7 +216,7 @@
       }
     }
   ],
-  "engine_commit": "c117a72c743efff4cc5a615fcfc452c080b4c730",
+  "engine_commit": "a49547fdc13c179c5f55860c341d6a363b824ed0",
   "status": "pass",
   "error": null,
   "wall_seconds": 11.4
