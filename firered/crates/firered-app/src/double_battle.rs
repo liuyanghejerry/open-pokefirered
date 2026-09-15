@@ -11254,6 +11254,107 @@ mod tests535 {
         );
     }
 
+    /// The four battlers stand on `sBattlerCoords[IS_DOUBLE_BATTLE]`
+    /// (battle_anim_mons.c:39-44): player left (32,80), opponent left (200,40),
+    /// player right (90,88), opponent right (152,32) — each a 64x64 canvas
+    /// centred there, the ROM's `GetBattlerSpriteFinal_X/Y` shifting it by the
+    /// species' `MonCoords` (`battle_bg::*_pic_origin_doubles`).
+    #[test]
+    fn the_four_battlers_stand_on_the_doubles_anchors() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(13);
+        at_menu(&mut b);
+        // The pictures only wear their own colours once their emergence and
+        // the materialise blend are through: the player's *right* mon is the
+        // last one there (its release waits RELEASE2_DELAY = 25 frames).
+        let done = |t: Option<u32>| t.is_none_or(|t| t >= 126);
+        let mut guard = 0;
+        while !(done(b.sendout[0]) && done(b.sendout[1])) && guard < 400 {
+            b.update_ui(&d, &c, &InputState::new());
+            guard += 1;
+        }
+        assert!(done(b.sendout[0]) && done(b.sendout[1]), "the send-out finished");
+        let fb = frame(&b);
+        let icons = firered_data::icons::IconDb::shared();
+        // (foe?, right slot?, the side's own index, the healthbox slot)
+        let cases = [
+            (false, false, 0usize, 0usize),
+            (true, false, 0usize, 1usize),
+            (false, true, 1usize, 2usize),
+            (true, true, 1usize, 3usize),
+        ];
+        for (is_foe, right, idx, box_slot) in cases {
+            let battler = if is_foe { &b.enemy[idx] } else { &b.player[idx] };
+            let species = battler.mon.species.as_str();
+            let (ox, oy) = if is_foe {
+                firered_data::battle_bg::enemy_pic_origin_doubles(species, right)
+            } else {
+                firered_data::battle_bg::player_pic_origin_doubles(species, right)
+            };
+            let anchor = if is_foe {
+                if right {
+                    firered_data::battle_bg::OPPONENT_RIGHT_CENTER_DOUBLES
+                } else {
+                    firered_data::battle_bg::OPPONENT_LEFT_CENTER_DOUBLES
+                }
+            } else if right {
+                firered_data::battle_bg::PLAYER_RIGHT_CENTER_DOUBLES
+            } else {
+                firered_data::battle_bg::PLAYER_LEFT_CENTER_DOUBLES
+            };
+            assert_eq!(
+                anchor,
+                [(32, 80), (200, 40), (90, 88), (152, 32)][box_slot],
+                "{species}: sBattlerCoords' doubles slot {box_slot}"
+            );
+            let art = if is_foe {
+                icons.front_for(species, battler.mon.personality)
+            } else {
+                icons.back_for(species, battler.mon.personality)
+            }
+            .unwrap_or_else(|| panic!("{species} art"));
+            // How many of the art's own opaque pixels the frame reproduces at
+            // the anchor — and at a 24 px off one, where the canvas' art
+            // cannot be.
+            let hits = |dx: i32, dy: i32| {
+                let mut n = 0;
+                for y in 0..64i32 {
+                    for x in 0..64i32 {
+                        let i = ((y * 64 + x) as usize) * 4;
+                        if art[i + 3] == 0 {
+                            continue;
+                        }
+                        let c = Rgba::new(art[i], art[i + 1], art[i + 2], 255);
+                        if px(&fb, ox + dx + x, oy + dy + y) == c {
+                            n += 1;
+                        }
+                    }
+                }
+                n
+            };
+            assert!(
+                ox >= 0 && oy >= 0 && ox + 63 < SCREEN_W && oy + 63 < SCREEN_H,
+                "{species}: the anchor ({ox}, {oy}) keeps the 64x64 canvas on screen"
+            );
+            // The control: the same probe 24 px off, aimed inwards so the
+            // 64x64 canvas stays on the screen.
+            let off = if ox + 24 + 63 < SCREEN_W { 24 } else { -24 };
+            let here = hits(0, 0);
+            let shifted = hits(off, 8);
+            assert!(
+                here > 500,
+                "{species}'s picture is at its doubles anchor ({here} px)"
+            );
+            assert!(
+                here > shifted * 4,
+                "{species} is anchored, not drifting ({here} against {shifted} at +24/+8)"
+            );
+            let _ = &d;
+            let _ = &c;
+        }
+    }
+
     /// Both sides put a tray up at battle start (`CreatePartyStatusSummarySprites`,
     /// battle_interface.c:1080-1189): the player's bar sprite at (232,96) with
     /// its six 8x8 balls at (160 + 10*i, 92), the foe's mirrored bar at (8,40)
