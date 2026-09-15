@@ -164,3 +164,13 @@ M578 口径 1207/1250），P3 从"结构性大工程"变成"逐族补命令"。
 - `ttower_*`（训练家塔函数表 + 楼层 NPC 摆放）整块没做。
 - §5 里我**没能证**的行只有训练家塔那一行（已写明理由）；其余各行的证据都是
   M578 这棵树上可复跑的测试或回归场景。
+
+## 主代理复跑（推送前）
+
+三份报告由主代理在**推送前 HEAD `b00dba6`** 上重跑并覆盖（`engine_commit` 现即该
+提交）：content **21/21**、playthrough **m01–m05**、visual **19 场景**（18×0px +
+`summary_flip` 26px）+ **校准 3/3**；另跑 `cargo test -p firered-app` **1029 通过 /
+0 失败**、`-p firered-data` **270 通过**、`verify_script_coverage.py`
+**1207 runnable / 122 命令 / 0 problems + 注错 3/3**、`verify_story_text.py`
+**192 行两相位 0 diff**；并单独复跑了 §5 复核新增的
+`the_sevii_ferries_reach_six_and_seven_island`（通过，七岛渡轮那条 ❌→✅ 有真证据）。
