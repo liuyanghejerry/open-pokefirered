@@ -129,6 +129,14 @@ pub struct DoubleBattler {
     /// The type of the last move that landed on this battler (feeds
     /// CONVERSION_2, decomp gLastHitByType).
     pub last_hit_type: Option<u8>,
+    /// The last move that landed on this battler (decomp `gLastLandedMoves`,
+    /// battle_script_commands.c:4261-4281) and the battler that threw it
+    /// (`gLastHitBy`, :4265) — the pair the foe's switch triggers read back
+    /// (`FindMonThatAbsorbsOpponentsMove` :91-111,
+    /// `FindMonWithFlagsAndSuperEffective` :245-290). `None` until something
+    /// lands.
+    pub last_hit_move: Option<String>,
+    pub last_hit_by: Option<(Side, usize)>,
     /// PROTECT/DETECT shield up for this turn (gProtectStructs.protected,
     /// battle_script_commands.c:6235; cleared by TurnValuesCleanUp(TRUE),
     /// battle_main.c:3632-3633). It covers this battler only — the ally and
@@ -246,6 +254,8 @@ impl DoubleBattler {
             magic_coat: false,
             transformed: false,
             last_hit_type: None,
+            last_hit_move: None,
+            last_hit_by: None,
             protected: false,
             endured: false,
             protect_uses: 0,
@@ -1211,6 +1221,270 @@ impl DoubleBattle {
         }
     }
 
+    /// `AI_TrySwitchOrUseItem`'s switch half (battle_ai_switch_items.c:358-394):
+    /// `ShouldSwitch` coming back TRUE turns into
+    /// `BtlController_EmitTwoReturnValues(1, B_ACTION_SWITCH, 0)`, which this
+    /// engine frames as an action carrying the chosen bench row in `target`.
+    fn enemy_switch_action(&self, slot: usize, bench_index: usize) -> Action {
+        Action {
+            side: Side::Enemy,
+            slot,
+            move_name: String::new(),
+            target: bench_index,
+            // A switch carries a bench row; the side is unused.
+            target_side: Side::Enemy,
+            is_switch: true,
+            is_item: false,
+            item: None,
+        }
+    }
+
+    /// The rows that can be brought in at all (:330-343): alive, and not the
+    /// row the partner already picked for this turn (`i == *(gBattleStruct->
+    /// monToSwitchIntoId + battlerIn2)` :337-338) — the port's bench is
+    /// exactly the party minus the two mons on the field.
+    fn switch_candidates(&self, reserved: Option<usize>) -> Vec<usize> {
+        (0..self.enemy_bench.len())
+            .filter(|&i| self.enemy_bench[i].hp > 0 && Some(i) != reserved)
+            .collect()
+    }
+
+    /// `ShouldSwitch` (battle_ai_switch_items.c:302-356) for the foe in
+    /// `slot`: the trap/root gate, the "anything left to send in" count, the
+    /// four triggering chains in the script's order, then the vetoes. `reserved`
+    /// is the bench row the partner claimed this turn. Returns the bench row
+    /// to bring in.
+    fn enemy_should_switch(
+        &mut self,
+        dex: &Pokedex,
+        chart: &TypeChart,
+        slot: usize,
+        reserved: Option<usize>,
+    ) -> Option<usize> {
+        // :308-312 — wrapped (STATUS2_WRAPPED, the port's `bound`),
+        // escape-prevented (STATUS2_ESCAPE_PREVENTION, `trapped`), rooted
+        // (STATUS3_ROOTED), or pinned by a SHADOW_TAG / ARENA_TRAP on the
+        // other side. MAGNET_PULL's steel check (:313-315) is skipped, as in
+        // the single engine: this port has no such field effect. The doubles
+        // twist is only which battlers the abilities are looked for on — the
+        // whole other side, not one foe.
+        if self.enemy[slot].bound > 0
+            || self.enemy[slot].trapped
+            || self.enemy[slot].rooted
+            || self.player.iter().any(|b| {
+                matches!(
+                    b.mon.ability.as_deref(),
+                    Some("SHADOW_TAG") | Some("ARENA_TRAP")
+                )
+            })
+        {
+            return None;
+        }
+        let cands = self.switch_candidates(reserved);
+        if cands.is_empty() {
+            return None; // :342-343
+        }
+        // ShouldSwitchIfPerishSong (:17-30): the countdown's last turn.
+        if self.enemy[slot].perish == 1 {
+            return self.pick_switch_in(dex, chart, &cands);
+        }
+        // ShouldSwitchIfWonderGuard (:32-80) answers FALSE outright in a
+        // double battle (:39-40), so the chain skips it here.
+        // FindMonThatAbsorbsOpponentsMove (:82-144).
+        if let Some(i) = self.ai_absorb_pick(dex, chart, slot, &cands) {
+            return Some(i);
+        }
+        // ShouldSwitchIfNaturalCure (:146-174).
+        if let Some(i) = self.ai_natural_cure_pick(dex, chart, slot, &cands) {
+            return Some(i);
+        }
+        // :349-351 — a super-effective move in hand (either foe counts) or a
+        // raised stat line keeps the mon in.
+        if self.ai_has_se_move(dex, chart, slot, false)
+            || crate::battle::stats_raised(&self.enemy[slot].stages)
+        {
+            return None;
+        }
+        // FindMonWithFlagsAndSuperEffective (:236-300): a bench mon the move
+        // that last landed on this battler can't hurt, that can hit back.
+        if let Some(i) = self.ai_flags_pick(dex, chart, slot, &cands, 0, 2) {
+            return Some(i);
+        }
+        self.ai_flags_pick(dex, chart, slot, &cands, 5, 3)
+    }
+
+    /// `GetMostSuitableMonToSwitchInto` (battle_ai_switch_items.c:428-544) for
+    /// the double branch: `opposingBattler = Random() & BIT_FLANK` picks the
+    /// player's left or right battler, flipping to its partner when that one
+    /// is absent (:440-450), and the shared scan then weighs the candidates
+    /// against it.
+    fn pick_switch_in(
+        &mut self,
+        dex: &Pokedex,
+        chart: &TypeChart,
+        cands: &[usize],
+    ) -> Option<usize> {
+        let mut foe_slot = self.rng.next(2) as usize;
+        if !self.player[foe_slot].alive() {
+            foe_slot = 1 - foe_slot;
+        }
+        let mons: Vec<Mon> = cands.iter().map(|&i| self.enemy_bench[i].clone()).collect();
+        let pick = crate::battle::best_switch_in(
+            dex,
+            chart,
+            &mons,
+            &self.player[foe_slot].mon,
+            &self.player[foe_slot].stages,
+        )?;
+        Some(cands[pick])
+    }
+
+    /// `HasSuperEffectiveMoveAgainstOpponents` (:176-221) for the active
+    /// mon: doubles walks both player battlers and skips the absent ones, the
+    /// left one measured with `noRng || Random() % 10`, the right one the
+    /// same.
+    fn ai_has_se_move(
+        &mut self,
+        dex: &Pokedex,
+        chart: &TypeChart,
+        slot: usize,
+        no_rng: bool,
+    ) -> bool {
+        let moves = self.enemy[slot].mon.moves.clone();
+        let foes: Vec<Mon> = self
+            .player
+            .iter()
+            .filter(|b| b.alive())
+            .map(|b| b.mon.clone())
+            .collect();
+        for foe in &foes {
+            for (name, pp) in &moves {
+                if *pp == 0 {
+                    continue;
+                }
+                let Some(mv) = dex.move_(name) else { continue };
+                if matches!(chart.effectiveness(dex, mv.type_id, foe), 20 | 40)
+                    && (no_rng || self.rng.next(10) != 0)
+                {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    /// `FindMonThatAbsorbsOpponentsMove` (:82-144): Fire/Water/Electric last
+    /// landed on this battler and a bench mon's ability eats that type.
+    fn ai_absorb_pick(
+        &mut self,
+        dex: &Pokedex,
+        chart: &TypeChart,
+        slot: usize,
+        cands: &[usize],
+    ) -> Option<usize> {
+        // :88-89 — with a super-effective move in hand this is a 1-in-3 shot.
+        if self.ai_has_se_move(dex, chart, slot, true) && self.rng.next(3) != 0 {
+            return None;
+        }
+        // :89-93 — nothing landed yet, or the last thing that landed had no
+        // power to absorb.
+        let mv = dex.move_(self.enemy[slot].last_hit_move.as_deref()?)?;
+        if mv.power == 0 {
+            return None;
+        }
+        let ability = match mv.move_type.as_str() {
+            "TYPE_FIRE" => "FLASH_FIRE",
+            "TYPE_WATER" => "WATER_ABSORB",
+            "TYPE_ELECTRIC" => "VOLT_ABSORB",
+            _ => return None,
+        };
+        if self.enemy[slot].mon.ability.as_deref() == Some(ability) {
+            return None; // :115-116
+        }
+        for &i in cands {
+            if self.enemy_bench[i].ability.as_deref() == Some(ability) && self.rng.next(2) == 1 {
+                return Some(i);
+            }
+        }
+        None
+    }
+
+    /// `ShouldSwitchIfNaturalCure` (:146-174).
+    fn ai_natural_cure_pick(
+        &mut self,
+        dex: &Pokedex,
+        chart: &TypeChart,
+        slot: usize,
+        cands: &[usize],
+    ) -> Option<usize> {
+        if !matches!(self.enemy[slot].status, StatusCondition::Sleep(_))
+            || self.enemy[slot].mon.ability.as_deref() != Some("NATURAL_CURE")
+            || self.enemy[slot].mon.hp < self.enemy[slot].mon.max_hp / 2
+        {
+            return None;
+        }
+        // :152-163 — the "nothing worth staying for" draws, on the last move
+        // that landed on this battler.
+        let power = self.enemy[slot]
+            .last_hit_move
+            .clone()
+            .and_then(|n| dex.move_(&n).map(|m| m.power));
+        if power.is_none() && self.rng.next(2) == 1 {
+            return self.pick_switch_in(dex, chart, cands);
+        }
+        if power.unwrap_or(0) == 0 && self.rng.next(2) == 1 {
+            return self.pick_switch_in(dex, chart, cands);
+        }
+        if let Some(i) = self.ai_flags_pick(dex, chart, slot, cands, 0, 1) {
+            return Some(i);
+        }
+        if let Some(i) = self.ai_flags_pick(dex, chart, slot, cands, 5, 1) {
+            return Some(i);
+        }
+        if self.rng.next(2) == 1 {
+            return self.pick_switch_in(dex, chart, cands);
+        }
+        None
+    }
+
+    /// `FindMonWithFlagsAndSuperEffective` (:236-300): a bench mon the move
+    /// that last landed on this battler can't hurt (`flags` = 0 for "doesn't
+    /// affect", 5 for "not very effective") and that hits back super
+    /// effectively — one `Random() % modulo` per super-effective move. The
+    /// return blow is measured against the battler that threw that move
+    /// (:283, `battlerIn1 = gLastHitBy[gActiveBattler]`), not the whole side.
+    fn ai_flags_pick(
+        &mut self,
+        dex: &Pokedex,
+        chart: &TypeChart,
+        slot: usize,
+        cands: &[usize],
+        flags: u16,
+        modulo: u32,
+    ) -> Option<usize> {
+        let mv = dex.move_(self.enemy[slot].last_hit_move.as_deref()?)?;
+        if mv.power == 0 {
+            return None; // :245-248
+        }
+        let (side, who) = self.enemy[slot].last_hit_by.clone()?;
+        let foe = self.battler(side, who).mon.clone();
+        let type_id = mv.type_id;
+        for &i in cands {
+            if chart.effectiveness(dex, type_id, &self.enemy_bench[i]) != flags {
+                continue;
+            }
+            let moves = self.enemy_bench[i].moves.clone();
+            for (n, _) in &moves {
+                let Some(m) = dex.move_(n) else { continue };
+                let se = matches!(chart.effectiveness(dex, m.type_id, &foe), 20 | 40);
+                if se && self.rng.next(modulo) == 0 {
+                    return Some(i);
+                }
+            }
+        }
+        None
+    }
+
     /// Manual replacement (PKMN menu): swapping in a bench member
     /// consumes this slot's turn and happens at its turn-order position.
     pub fn choose_switch(
@@ -1575,22 +1849,29 @@ impl DoubleBattle {
     fn resolve_turn(&mut self, dex: &Pokedex, chart: &TypeChart) {
         // AI_TrySwitchOrUseItem runs first at action selection for each of
         // the foe's battlers (battle_ai_switch_items.c:358-400): a battler
-        // that drinks something spends the turn on `B_ACTION_USE_ITEM`.
-        let enemy0 = match self.pick_enemy_item(0) {
-            Some((index, kind, flags)) => {
-                let name = self.trainer_items.name(index).unwrap_or_default().to_string();
-                self.trainer_items.spend(index);
-                self.item_action(0, name, kind, flags)
-            }
-            None => self.enemy_action(dex, chart, 0),
+        // that changes out spends the turn on `B_ACTION_SWITCH`, one that
+        // drinks something on `B_ACTION_USE_ITEM`, and only a battler that
+        // does neither picks a move. The left battler decides first, and the
+        // row it claims is closed to its partner for the turn (:337-338).
+        let mut reserved: Option<usize> = None;
+        let enemy0 = if let Some(bench) = self.enemy_should_switch(dex, chart, 0, None) {
+            reserved = Some(bench);
+            self.enemy_switch_action(0, bench)
+        } else if let Some((index, kind, flags)) = self.pick_enemy_item(0) {
+            let name = self.trainer_items.name(index).unwrap_or_default().to_string();
+            self.trainer_items.spend(index);
+            self.item_action(0, name, kind, flags)
+        } else {
+            self.enemy_action(dex, chart, 0)
         };
-        let enemy1 = match self.pick_enemy_item(1) {
-            Some((index, kind, flags)) => {
-                let name = self.trainer_items.name(index).unwrap_or_default().to_string();
-                self.trainer_items.spend(index);
-                self.item_action(1, name, kind, flags)
-            }
-            None => self.enemy_action(dex, chart, 1),
+        let enemy1 = if let Some(bench) = self.enemy_should_switch(dex, chart, 1, reserved) {
+            self.enemy_switch_action(1, bench)
+        } else if let Some((index, kind, flags)) = self.pick_enemy_item(1) {
+            let name = self.trainer_items.name(index).unwrap_or_default().to_string();
+            self.trainer_items.spend(index);
+            self.item_action(1, name, kind, flags)
+        } else {
+            self.enemy_action(dex, chart, 1)
         };
         let p0 = self.pending[0].take().expect("slot 0 action");
         let p1 = self.pending[1].take().expect("slot 1 action");
@@ -1739,6 +2020,35 @@ impl DoubleBattle {
                     self.spikes_bill(Side::Player, action.slot);
                     self.entry_intimidate(Side::Player, action.slot);
                     self.show_switch_tray(Side::Player);
+                } else if action.side == Side::Enemy && !self.enemy[action.slot].fainted {
+                    // The foe's own B_ACTION_SWITCH (AI_TrySwitchOrUseItem,
+                    // battle_ai_switch_items.c:358-394) runs the same
+                    // HandleAction_Switch. The outgoing mon trades rows with
+                    // the chosen bench entry: the ROM's party order never
+                    // moves, so the partner's own pick stays valid when both
+                    // foes change out on the same turn.
+                    let slot = action.slot;
+                    let old = self.enemy[slot].mon.display_name().to_string();
+                    let idx = action.target;
+                    let outgoing = std::mem::replace(
+                        &mut self.enemy[slot].mon,
+                        self.enemy_bench[idx].clone(),
+                    );
+                    self.enemy_bench[idx] = outgoing;
+                    let mon = self.enemy[slot].mon.clone();
+                    let name = mon.display_name().to_string();
+                    self.enemy[slot] = DoubleBattler::new(mon);
+                    // sText_Trainer1WithdrewPkmn / sText_Trainer1SentOutPkmn
+                    // (battle_message.c:410/391 — STRINGID_RETURNMON and
+                    // STRINGID_SWITCHINMON's opponent-side rows).
+                    self.messages
+                        .push(format!("{} withdrew {old}!", self.trainer_name));
+                    self.messages
+                        .push(format!("{} sent out {name}!", self.trainer_name));
+                    self.spikes_bill(Side::Enemy, slot);
+                    self.entry_abilities(Side::Enemy, slot);
+                    self.entry_intimidate(Side::Enemy, slot);
+                    self.show_switch_tray(Side::Enemy);
                 }
                 continue;
             }
@@ -4759,6 +5069,10 @@ impl DoubleBattle {
             let d = self.battler_mut(foe_side, target_slot);
             d.mon.hp = d.mon.hp.saturating_sub(dmg as u16);
             d.last_hit_type = Some(mv.type_id);
+            // MOVEEND_MOVEKEYS (:4261-4281): the target remembers what just
+            // landed on it and who threw it.
+            d.last_hit_move = Some(mv.name.clone());
+            d.last_hit_by = Some((action.side, action.slot));
             if class_phys {
                 d.took_phys = d.took_phys.saturating_add(dmg as u16);
             } else {
@@ -14298,5 +14612,342 @@ mod tests557 {
             h0 < b.player[0].mon.max_hp || h1 < b.player[1].mon.max_hp,
             "the partner's own action still landed ({h0}/{h1})"
         );
+    }
+}
+
+#[cfg(test)]
+mod tests558 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn mon(species: &str, level: u8, moves: &[&str]) -> Mon {
+        let mut m = Mon::new(&dex(), species, level, moves);
+        m.speed = 50;
+        m.max_hp = 200;
+        m.hp = 200;
+        m
+    }
+
+    /// A doubles board with a caller-chosen pair up front and the foe roster
+    /// behind it (the first two rows are the actives, the rest the bench).
+    fn board(player: [&str; 2], foes: Vec<Mon>, seed: u32) -> DoubleBattle {
+        let d = dex();
+        let c = chart();
+        let players: Vec<Mon> = player
+            .iter()
+            .map(|s| mon(s, 20, &["BUBBLE", "TACKLE", "GROWL"]))
+            .collect();
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &players,
+            "COOLTRAINER_GEORGE",
+            "COOLTRAINER GEORGE",
+            20,
+            foes,
+            seed,
+        );
+        settle_intro(&mut b, &d, &c);
+        b
+    }
+
+    fn said(b: &DoubleBattle, needle: &str) -> bool {
+        b.messages.iter().any(|m| m.contains(needle))
+    }
+
+    /// `ShouldSwitchIfPerishSong` (battle_ai_switch_items.c:17-30) reaches
+    /// `GetMostSuitableMonToSwitchInto` (:428-544): the doomed battler changes
+    /// out and the mon that steps in is the one the typing scan likes best
+    /// (:475-489) *and* that answers super effectively (:491-504) — not the
+    /// first bench row.
+    #[test]
+    fn a_doomed_foe_switches_into_the_type_preferred_mon() {
+        let d = dex();
+        let c = chart();
+        // The player's side is GRASS/POISON, so each candidate is measured by
+        // how hard those types bite it: GRASS does 20 to PSYDUCK's WATER but
+        // only 10 then 5 to PIDGEY's NORMAL/FLYING. Both can answer back super
+        // effectively (CONFUSION on the POISON half, GUST on the GRASS half),
+        // so the typing is the only thing separating them.
+        let mut b = board(
+            ["BULBASAUR", "BULBASAUR"],
+            vec![
+                mon("MEOWTH", 20, &["TACKLE"]),
+                mon("RATTATA", 20, &["TACKLE"]),
+                mon("PIDGEY", 20, &["GUST"]),
+                mon("PSYDUCK", 20, &["CONFUSION"]),
+            ],
+            558,
+        );
+        b.enemy[0].perish = 1;
+        b.choose_action(&d, &c, 0, "GROWL", 0);
+        b.choose_action(&d, &c, 1, "GROWL", 0);
+        assert!(
+            said(&b, "withdrew MEOWTH!"),
+            "the trainer recalls the mon on its last perish turn ({:?})",
+            b.messages
+        );
+        assert!(
+            said(&b, "sent out PSYDUCK!"),
+            "…and sends in the one the type scan prefers ({:?})",
+            b.messages
+        );
+        assert_eq!(b.enemy[0].mon.species, "PSYDUCK");
+        assert!(
+            b.enemy_bench.iter().any(|m| m.species == "MEOWTH"),
+            "the outgoing mon stays in the roster"
+        );
+    }
+
+    /// `FindMonWithFlagsAndSuperEffective` (:236-300) off the move that last
+    /// landed on the battler (`gLastLandedMoves`, set by the strike at
+    /// battle_script_commands.c:4261-4281): BUBBLE does 10 to the normal-typed
+    /// foe, but the bench mon shrugs it off at 5 and hits the thrower back.
+    #[test]
+    fn a_countered_foe_switches_into_its_resist() {
+        let d = dex();
+        let c = chart();
+        let mut b = board(
+            ["SQUIRTLE", "SQUIRTLE"],
+            vec![
+                mon("MEOWTH", 20, &["TACKLE"]),
+                mon("RATTATA", 20, &["GROWL"]),
+                mon("ODDISH", 20, &["RAZOR_LEAF", "VINE_WHIP", "ABSORB"]),
+            ],
+            558,
+        );
+        b.choose_action(&d, &c, 0, "BUBBLE", 0);
+        b.choose_action(&d, &c, 1, "BUBBLE", 0);
+        assert_eq!(b.enemy[0].last_hit_move.as_deref(), Some("BUBBLE"));
+        assert!(
+            matches!(b.enemy[0].last_hit_by, Some((Side::Player, _))),
+            "the thrower is remembered ({:?})",
+            b.enemy[0].last_hit_by
+        );
+        // Page the first turn out so the menu comes back for the second.
+        while matches!(b.phase, DPhase::Resolve) {
+            b.page();
+        }
+        b.choose_action(&d, &c, 0, "GROWL", 0);
+        b.choose_action(&d, &c, 1, "GROWL", 0);
+        assert!(
+            said(&b, "withdrew MEOWTH!"),
+            "the foe that shrugs the move off changes out ({:?})",
+            b.messages
+        );
+        assert_eq!(b.enemy[0].mon.species, "ODDISH");
+    }
+
+    /// `AI_TrySwitchOrUseItem` (:358-394) spends the battler's whole turn on
+    /// the change (`B_ACTION_SWITCH`): the outgoing mon never strikes and the
+    /// fresh one has no action of its own this turn.
+    #[test]
+    fn the_switching_foe_spends_its_turn() {
+        let d = dex();
+        let c = chart();
+        let mut b = board(
+            ["SQUIRTLE", "SQUIRTLE"],
+            vec![
+                mon("MEOWTH", 20, &["TACKLE"]),
+                mon("RATTATA", 20, &["GROWL"]),
+                mon("PIDGEY", 20, &["TACKLE"]),
+            ],
+            558,
+        );
+        b.enemy[0].perish = 1;
+        b.choose_action(&d, &c, 0, "GROWL", 0);
+        b.choose_action(&d, &c, 1, "GROWL", 0);
+        assert!(said(&b, "withdrew MEOWTH!"), "{:?}", b.messages);
+        assert!(said(&b, "sent out PIDGEY!"), "{:?}", b.messages);
+        assert!(
+            !said(&b, "MEOWTH used") && !said(&b, "PIDGEY used"),
+            "neither the mon that left nor the one that came in attacked ({:?})",
+            b.messages
+        );
+        assert_eq!(
+            b.player[0].mon.hp, b.player[0].mon.max_hp,
+            "the only other foe had GROWL, so nothing landed"
+        );
+        assert_eq!(b.player[1].mon.hp, b.player[1].mon.max_hp);
+    }
+
+    /// The partner is a battler of its own — it keeps its action while its
+    /// ally changes out (:358-400 runs per battler).
+    #[test]
+    fn the_partner_still_acts_while_its_ally_switches() {
+        let d = dex();
+        let c = chart();
+        let mut b = board(
+            ["SQUIRTLE", "SQUIRTLE"],
+            vec![
+                mon("MEOWTH", 20, &["TACKLE"]),
+                mon("RATTATA", 20, &["TACKLE"]),
+                mon("PIDGEY", 20, &["TACKLE"]),
+            ],
+            558,
+        );
+        b.enemy[0].perish = 1;
+        b.choose_action(&d, &c, 0, "GROWL", 0);
+        b.choose_action(&d, &c, 1, "GROWL", 0);
+        assert!(said(&b, "withdrew MEOWTH!"), "{:?}", b.messages);
+        assert!(
+            said(&b, "RATTATA used TACKLE!"),
+            "the partner's own move still went off ({:?})",
+            b.messages
+        );
+        let (h0, h1) = (b.player[0].mon.hp, b.player[1].mon.hp);
+        assert!(
+            h0 < b.player[0].mon.max_hp || h1 < b.player[1].mon.max_hp,
+            "…and it landed ({h0}/{h1})"
+        );
+    }
+
+    /// Nothing to send in means no switch (:342-343), however doomed the mon
+    /// is.
+    #[test]
+    fn a_foe_with_an_empty_bench_stays() {
+        let d = dex();
+        let c = chart();
+        let mut b = board(
+            ["SQUIRTLE", "SQUIRTLE"],
+            vec![mon("MEOWTH", 20, &["TACKLE"]), mon("RATTATA", 20, &["TACKLE"])],
+            558,
+        );
+        b.enemy[0].perish = 1;
+        b.choose_action(&d, &c, 0, "GROWL", 0);
+        b.choose_action(&d, &c, 1, "GROWL", 0);
+        assert!(!said(&b, "withdrew"), "{:?}", b.messages);
+        assert_eq!(b.enemy[0].mon.species, "MEOWTH");
+    }
+
+    /// The gates at battle_ai_switch_items.c:308-312 hold in doubles too:
+    /// a rooted battler can't leave, and neither can one pinned by the *other
+    /// side's* SHADOW_TAG — the same board without either gate does switch,
+    /// which is what makes the two negatives mean something.
+    #[test]
+    fn the_roots_and_the_trappers_hold_a_foe_in() {
+        let d = dex();
+        let c = chart();
+        let foes = || {
+            vec![
+                mon("MEOWTH", 20, &["TACKLE"]),
+                mon("RATTATA", 20, &["TACKLE"]),
+                mon("PIDGEY", 20, &["TACKLE"]),
+            ]
+        };
+        let mut b = board(["SQUIRTLE", "SQUIRTLE"], foes(), 558);
+        b.enemy[0].perish = 1;
+        b.enemy[0].rooted = true;
+        b.choose_action(&d, &c, 0, "GROWL", 0);
+        b.choose_action(&d, &c, 1, "GROWL", 0);
+        assert!(!said(&b, "withdrew"), "STATUS3_ROOTED ({:?})", b.messages);
+
+        let mut b = board(["SQUIRTLE", "SQUIRTLE"], foes(), 558);
+        b.enemy[0].perish = 1;
+        b.player[0].mon.ability = Some("SHADOW_TAG".to_string());
+        b.choose_action(&d, &c, 0, "GROWL", 0);
+        b.choose_action(&d, &c, 1, "GROWL", 0);
+        assert!(
+            !said(&b, "withdrew"),
+            "the ally's SHADOW_TAG pins the whole side ({:?})",
+            b.messages
+        );
+
+        let mut b = board(["SQUIRTLE", "SQUIRTLE"], foes(), 558);
+        b.enemy[0].perish = 1;
+        b.choose_action(&d, &c, 0, "GROWL", 0);
+        b.choose_action(&d, &c, 1, "GROWL", 0);
+        assert!(said(&b, "withdrew MEOWTH!"), "{:?}", b.messages);
+    }
+
+    /// Both battlers may want out on the same turn, and the doubles rule
+    /// (:337-338) keeps them from claiming the same party row — the two
+    /// actives end up swapped and the two rows they left hold the old pair.
+    #[test]
+    fn two_switching_foes_never_claim_the_same_row() {
+        let d = dex();
+        let c = chart();
+        let mut b = board(
+            ["SQUIRTLE", "SQUIRTLE"],
+            vec![
+                mon("MEOWTH", 20, &["TACKLE"]),
+                mon("RATTATA", 20, &["TACKLE"]),
+                mon("PIDGEY", 20, &["TACKLE"]),
+                mon("ODDISH", 20, &["TACKLE"]),
+            ],
+            558,
+        );
+        b.enemy[0].perish = 1;
+        b.enemy[1].perish = 1;
+        b.choose_action(&d, &c, 0, "GROWL", 0);
+        b.choose_action(&d, &c, 1, "GROWL", 0);
+        let mut in_play = [
+            b.enemy[0].mon.species.clone(),
+            b.enemy[1].mon.species.clone(),
+        ];
+        in_play.sort();
+        assert_eq!(in_play, ["ODDISH", "PIDGEY"], "{:?}", b.messages);
+        let mut benched: Vec<String> = b.enemy_bench.iter().map(|m| m.species.clone()).collect();
+        benched.sort();
+        assert_eq!(benched, ["MEOWTH", "RATTATA"]);
+    }
+
+    /// The order inside `AI_TrySwitchOrUseItem` (:364-399): the change comes
+    /// first, and only a battler that stays drinks — the tray is untouched.
+    #[test]
+    fn the_switch_comes_before_the_item_tray() {
+        let d = dex();
+        let c = chart();
+        let mut b = board(
+            ["SQUIRTLE", "SQUIRTLE"],
+            vec![
+                mon("MEOWTH", 20, &["TACKLE"]),
+                mon("RATTATA", 20, &["TACKLE"]),
+                mon("PIDGEY", 20, &["TACKLE"]),
+            ],
+            558,
+        );
+        b.trainer_items = crate::battle::TrainerItems::from_names(&["HYPER_POTION"]);
+        // Well inside AI_ITEM_HEAL_HP's own trigger, so the tray *would* fire
+        // if the switch did not come first.
+        b.enemy[0].mon.hp = 40;
+        b.enemy[0].perish = 1;
+        b.choose_action(&d, &c, 0, "GROWL", 0);
+        b.choose_action(&d, &c, 1, "GROWL", 0);
+        assert!(said(&b, "withdrew MEOWTH!"), "{:?}", b.messages);
+        assert!(
+            !said(&b, "HYPER POTION"),
+            "the potion waits for a turn without a switch ({:?})",
+            b.messages
+        );
+        assert_eq!(b.trainer_items.len(), 1, "the slot is kept");
+    }
+
+    /// And with nothing to react to — a healthy battler, no landed move, no
+    /// perish countdown — the same board never changes out.
+    #[test]
+    fn a_healthy_foe_keeps_its_mon() {
+        let d = dex();
+        let c = chart();
+        let mut b = board(
+            ["SQUIRTLE", "SQUIRTLE"],
+            vec![
+                mon("MEOWTH", 20, &["TACKLE"]),
+                mon("RATTATA", 20, &["TACKLE"]),
+                mon("PIDGEY", 20, &["TACKLE"]),
+            ],
+            558,
+        );
+        b.choose_action(&d, &c, 0, "GROWL", 0);
+        b.choose_action(&d, &c, 1, "GROWL", 0);
+        assert!(!said(&b, "withdrew"), "{:?}", b.messages);
+        assert_eq!(b.enemy[0].mon.species, "MEOWTH");
+        assert_eq!(b.enemy[1].mon.species, "RATTATA");
     }
 }
