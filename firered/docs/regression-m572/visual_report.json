@@ -20,13 +20,13 @@
     "summary_flip",
     "double_battle"
   ],
-  "started": "2026-09-16 03:17:50",
+  "started": "2026-09-16 03:22:47",
   "setup": {
     "stability_diff_pixels": 0,
     "log_tail": [
-      "f=33051 save /tmp/m572-vo/states/double.ss1",
+      "f=33051 save /tmp/m572v-vo/states/double.ss1",
       "f=33081 wait 30",
-      "f=33082 shot /tmp/m572-vo/shots/setup_double_stability.png"
+      "f=33082 shot /tmp/m572v-vo/shots/setup_double_stability.png"
     ]
   },
   "comparisons": {
@@ -541,5 +541,5 @@
     }
   },
   "calibration_ok": true,
-  "wall_seconds": 97.6
+  "wall_seconds": 109.4
 }
