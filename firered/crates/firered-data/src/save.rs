@@ -82,9 +82,6 @@ pub struct SaveState {
     /// Bicycle received (decomp FLAG_GOT_BICYCLE; B toggles riding).
     #[serde(default)]
     pub got_bike: bool,
-    /// Felled cut trees ("map:x:y" keys).
-    #[serde(default)]
-    pub cut_trees: Vec<String>,
     /// Safari Zone visit in progress (paid, steps remaining).
     #[serde(default)]
     pub safari_active: bool,
@@ -110,6 +107,12 @@ pub struct SaveState {
     /// One-time story flags ("master_ball", "lapras_given", ...).
     #[serde(default)]
     pub story_flags: Vec<String>,
+    /// The decomp flag layer (`gSaveBlock1Ptr->flags`, M567): the `FLAG_*`
+    /// names that are set, sorted. Stored as names rather than numbers so a
+    /// save survives a flag-table reshuffle; the temp block never gets here
+    /// (every map load clears it, `ClearTempFieldEventData`).
+    #[serde(default)]
+    pub flags: Vec<String>,
     /// Script variables (`gSaveBlock1Ptr->vars`, `src/event_data.c:201`): the
     /// save-block half only — the `VAR_TEMP_*` block and the `gSpecialVars`
     /// scratch are deliberate non-save state (see `crate::vars`).
@@ -142,9 +145,14 @@ pub struct SaveState {
     /// Pushed Strength boulders: original tile -> new position.
     #[serde(default)]
     pub boulder_moves: Vec<BoulderMove>,
-    /// Rock-Smashed rocks ("map:x:y" keys, like cut_trees).
+    /// Legacy: cut trees / smashed rocks used to be listed here by tile key.
+    /// Since M567 they are the map template's own `FLAG_TEMP_1x`, which every
+    /// map load clears — the ROM's own rule — so these two are read only to
+    /// keep old saves loading.
     #[serde(default)]
     pub smashed_rocks: Vec<String>,
+    #[serde(default)]
+    pub cut_trees: Vec<String>,
     /// Pokémon Center PC: boxed monsters and deposited items. `pc_mons`
     /// is the legacy flat box — kept as a migration input (old saves box
     /// 0); new saves store everything in `pc_boxes`.
@@ -264,7 +272,6 @@ mod tests {
             rival_name: "BLUE".into(),
             trainer_id: 0x1234_5678,
             got_bike: false,
-            cut_trees: vec!["Route25:30:3".into()],
             safari_active: false,
             safari_steps: 0,
             coins: 200,
@@ -274,6 +281,9 @@ mod tests {
             dex_seen: Vec::new(),
             dex_caught: Vec::new(),
             story_flags: vec!["master_ball".into()],
+            flags: vec!["FLAG_HIDE_MEWTWO".into()],
+            cut_trees: vec![],
+            smashed_rocks: vec![],
             repel_steps: 0,
             running_shoes: false,
             flash_active: true,
@@ -294,7 +304,6 @@ mod tests {
                 mons: vec![Mon::new(&d, "RATTATA", 9, &["TACKLE"])],
             }],
             pc_items: Bag::default(),
-            smashed_rocks: vec![],
             last_heal: Some(("PalletTown_PlayersHouse_1F".into(), 4, 6)),
             total_steps: 77,
             play_frames: 0,
@@ -328,7 +337,6 @@ mod tests {
         assert_eq!(back.defeated_trainers, vec!["BUG_CATCHER_SAMMY"]);
         assert_eq!(back.picked_items.len(), 1);
         assert_eq!(back.money, 3000);
-        assert_eq!(back.cut_trees, vec!["Route25:30:3"]);
     }
 
     /// Shiny flag round-trips with the party, and old saves without the
