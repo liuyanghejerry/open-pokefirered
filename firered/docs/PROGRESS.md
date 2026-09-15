@@ -3,12 +3,24 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M563：玩家跳台阶 ledge hop）**：
-499 个里程碑小节、563 轮迭代；本机测试 **1170** 全绿（app 922 + data 248；开
-`--features audio` 时 app 932），另有三个电池：内容回归 **14/14**、playthrough
+**当前状态（M564：联盟门口的冠军离场过场 / 终局链跑通）**：
+500 个里程碑小节、564 轮迭代；本机测试 **1176** 全绿（app 928 + data 248；开
+`--features audio` 时 app 938），另有三个电池：内容回归 **15/15**、playthrough
 m01–m05、visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共
 40 帧、最差 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（192 行台词 0 diff、注入故障校准 3/3）。
+
+最近一轮（M564）把审计里"**终局链未做端到端跑通验证**"那一句划掉：冠军战收尾不再
+直接滚字幕，改成原作 `SetWarpsToRollCredits`（`src/hall_of_fame.c:699-707`）——场景
+变量置 1、关掉地图名 banner、换图不改音乐、warp 到联盟门口 (11,6)，然后按
+`IndigoPlateau_Exterior/scripts.inc:24-84` 跑完整场：门开合（新增不带 warp 的
+`SceneDoor` + `opendoor`/`closedoor`/`waitdooranim`）、镜头锁
+（`camera_locked` = `SpawnCameraObject`/`RemoveCameraObject`）、对手与大木
+`addobject` 出场再走掉、玩家被推离门口、目送、转身、`player_run_down` ×6 跑下高原
+——最后才 `special DoCredits` 起现成的 `CreditsScreen`。顺带把皮特市 Oak 助手的
+跑鞋场景从"一句话弹窗"做成真过场（`SE_PIN` + 真的 60 帧 `!` 气泡 + `Delay48` +
+四选一靠近/离场走位 + `removeobject`），修掉一个真 bug（脚本走位此前会查碰撞，
+原作 `MovementAction_*` 是强制走位）并让隐藏对象不再占格。
 
 最近一轮（M563）做掉 `docs/FIDELITY_AUDIT.md` §3.4 点名的"下一块的入口"：0x38–0x3B
 四个台阶 behavior（全国 **1042** 格 / 37 图）此前是硬墙。按原作补上判定与玩家跳
@@ -13504,3 +13516,54 @@ M560 抽表时把 `jump_*`/`slide_*`/`player_run_*` 记成"未支持"，`disable
   字幕，把 M562 的 `player_run_*` 用上），或继续剧情长尾——皮特市 Oak 助手的招呼
   场景（`PewterCity/scripts.inc:660-720`，先冒感叹号再走过来），或 M559 记的
   **树果新闻人**；碰撞层还剩下的入口是**骑行 acro** 与 **NPC 走位的层间限制**。
+
+## 里程碑（第五百六十四轮：联盟门口的冠军离场过场 / 终局链跑通）
+
+审计里"**终局链本身尚未做端到端跑通验证**"这一句，这轮划掉。原作在名人堂之后不是
+直接滚字幕：`SetWarpsToRollCredits`（`src/hall_of_fame.c:699-707`）把场景变量置 1、
+关掉地图名 banner、锁住"换图不改音乐"、把玩家 warp 到联盟门口 (11,6)，然后在
+`IndigoPlateau_Exterior/scripts.inc:24-84` 跑一段约 1500 帧的过场，**最后**才
+`special DoCredits`。端口原来在冠军战结束就起字幕，现在按这条链走完。
+
+- **过场基座**（新增）：不带 warp 的门外动画 `SceneDoor`（`opendoor`/`closedoor`/
+  `waitdooranim`，`src/scrcmd.c:2119-2160` + `field_door.c` 的四拍各 4 帧，绘制复用
+  既有的 `draw_door_anim`）、镜头锁 `camera_locked`（`center_camera` 早退）、以及
+  `CutsceneStep` 的 `Delay(n)` / `Door{x,y,open}` / `CameraLock(bool)` / `Add(handle)`
+  / `Credits` / `Fanfare(&str)`。
+- **终局**：33 步照抄脚本顺序与帧数（`delay 105` → 开门 → 镜头锁 → 对手出场/被推
+  开 → 关门 → 目送对手 → `delay 100` → 开门/Oak 出场/关门/`delay 160` → 大木走
+  → 玩家右转下两格 → `delay 155` → 面向联盟 → `delay 90` → 转身 → 6×`player_run_down`
+  → 解锁镜头/变量归零/两人 `removeobject` → `DoCredits`）。两位走者在 map.json 里
+  就在门口，端口按 `addobject` 语义 spawn 成隐藏对象。
+- **顺带两个真修**：①脚本走位（`applymovement LOCALID_PLAYER`）此前走 actor 的
+  走路、**会查碰撞**——原作 `MovementAction_*` 是强制走位不查地图
+  （`src/event_object_movement.c:5309-5323`），终局正是靠这条把玩家推到门边的墙上；
+  现在用 `ScriptedMove`（不挡）。②`Collide::is_blocked` 不再把隐藏对象当障碍。
+- **跑鞋助手**（`PewterCity/scripts.inc:661-778`）：三个触发格 `setvar VAR_TEMP_1,
+  1/2/3` + 他自己的脚本 = 0，现在按脚本走完——`WalkInPlaceFasterDown` → `SE_PIN` →
+  60 帧 `!` 气泡 → `Delay48` → 第一句话 → 四选一靠近（`…_AideApproachPlayer0-3`）→
+  交鞋（`playfanfare MUS_OBTAIN_KEY_ITEM`，端口没有这首时退回 `MUS_OBTAIN_ITEM`）→
+  四选一离场 → `delay 30` → 妈妈的留言 → `removeobject`，旗标/变量照旧。
+- **抽表**：`IndigoPlateau_Exterior` 进 MAPS（12 条 `Movement_*`，各图 84 → **96**）。
+- **测试**：app 922 → **928**（终局端到端：冠军战 → warp → 过场 → 滚字幕；过场节拍
+  与镜头锁；`player_run_down` ×6 真的跑；助手气泡/靠近/时序两条改写）。另发现
+  `champion_rolls_credits` 原来**没挂 `#[test]`**（死代码），这次接上并改成新流程。
+- **电池**：`content_regression.py` 新增 `credits-cutscene`（三只满级怪 → 冠军房 →
+  Blue 视线开战 → `battle_loop` → 等 `screen=credits` → 断言落在 (11,14) →
+  `skip_credits` 回地面）→ **15/15**；playthrough m01–m05、visual oracle 十九场景与
+  校准 3/3 照旧。证据 `docs/regression-m564/notes.md`。
+
+- [x] **1176 测试全绿**（app 928 + data 248；开 `--features audio` 时 app 938）
+      + 三电池：内容回归 **15/15**、playthrough m01–m05、visual oracle 十九场景
+      （18×0px + summary_flip 26px 带排除）、校准 3/3。证据 `docs/regression-m564/`。
+- [ ] 未做：**MUS_CREDITS 不在资产里**（`assets/bgm/index.json` 的 `skipped`：
+  249 s 循环装不下）——过场期间场上音乐保持名人堂那首（"换图不改音乐"的语义本身
+  照做）；**OnFrame 不是按脚本 tick**（端口在 `enter_map` 后直接起过场，等价于第一
+  帧命中）；门动画只覆盖 1x2 门（既有 `draw_door_anim` 的规则）；
+  `DisableMsgBoxWalkaway`/`signmsg` 在端口是 no-op；oracle 没补"过场帧"场景
+  （ROM 侧没有对应 savestate，notes §4 说明）；没加 `pewter-aide-shoes` 电池场景
+  （协议没有 `set_var`，真实路径要先翻完道馆向导那场，成本不划算，证据留在 app 测试）。
+- [] 下一刀：**把 OnFrame/OnTransition 帧表机制补上**（现在都是"端口自己在合适的地方
+  调场景"，补上后可去掉一批手写触发），或继续剧情长尾——皮特市以外的**若干 `!`+靠近
+  场景**（M564 的阿助手模式可以直接套），或 M559 记的**树果新闻人**；
+  碰撞/表现层还剩下的入口是**骑行 acro** 与**过场音乐**。
