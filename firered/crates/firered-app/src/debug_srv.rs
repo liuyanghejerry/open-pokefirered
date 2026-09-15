@@ -285,7 +285,7 @@ impl FireRedGame {
                 if qty == 0 {
                     return DebugResponse::err("qty must be positive".to_string());
                 }
-                self.bag.add(&item, qty);
+                self.bag.add(&item, qty as u16);
                 DebugResponse::ok_with_data(json!({ "bag": self.bag.slots }))
             }
             DebugCommand::Game(GameDebugCommand::WaitUntil { condition, max_frames }) => {
