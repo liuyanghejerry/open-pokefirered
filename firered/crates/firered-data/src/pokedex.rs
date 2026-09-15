@@ -126,6 +126,7 @@ pub struct MoveData {
 
 /// MOVE_TARGET_* bit flags (battle.h:59-66).
 pub const TARGET_SELECTED: u8 = 0;
+pub const TARGET_USER_OR_SELECTED: u8 = 1 << 1;
 pub const TARGET_RANDOM: u8 = 1 << 2;
 pub const TARGET_BOTH: u8 = 1 << 3;
 pub const TARGET_USER: u8 = 1 << 4;
