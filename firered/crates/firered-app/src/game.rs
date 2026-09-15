@@ -5456,6 +5456,20 @@ impl FireRedGame {
             obj.insert("dtext".into(), json!(full));
             obj.insert("dpage".into(), json!(d.page));
             obj.insert("dready".into(), json!(d.finished_page()));
+            // The `\l` window scroll (M550): how many scrolls have run on this
+            // page, how far the running one has lifted the window, whether it
+            // is parked on the down arrow (`wait` = the line whose `\l` it
+            // is), and which page line sits in the box's first row.
+            obj.insert(
+                "dscroll".into(),
+                json!({
+                    "done": d.scrolls_done,
+                    "px": d.scroll_px,
+                    "running": d.scroll_running,
+                    "wait": d.scroll_wait(),
+                    "top": d.top_line(),
+                }),
+            );
             // MSGBOX_YESNO prompt state (the Cinnabar quiz doors): the option
             // row and which entry the cursor is on.
             if let Some(choice) = &d.choice {

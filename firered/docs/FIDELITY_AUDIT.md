@@ -322,6 +322,22 @@ M379/M380 之后战斗视觉的已知缺口：
   下划线/花括号只出现在 `{STR_VAR_1}` 这类占位符里），已钉成集合不让它们悄悄
   回归。证据帧与 790 处撇号的对话语料网见 `regression-m549/notes.md`。
 
+- ✅ **`\l` 的窗口上滚 + 命名键盘的符号页（M550）**：`\l` 是 `CHAR_PROMPT_SCROLL`
+  （`0xFA`，`include/characters.h:177` 的原注释 "waits for button press and
+  scrolls dialog"），此前被当字面量打印（`\` 无字形画 8px 空档 + 一个 `l`）。
+  现在照 `src/text.c` 的状态机接上：停靠 ↓ 等 A/B 的**新按下**（`RENDER_STATE_
+  SCROLL_START`:872-880，`scrollDistance = maxLetterHeight + lineSpacing`、
+  `currentX` 回左边、`currentY` 不动）→ 每帧 `ScrollWindow` 上移
+  `sWindowVerticalScrollSpeeds[textSpeed]` = 1/2/4 px（:36-40）直到走满一行。
+  被顶出窗口的那行是**裁剪**而不是画到框外（`window.c:400-430` 只搬窗口自己的
+  像素，框线不在窗口里）。数据层 `GameText::pages()` 改返回 `Vec<Page>`
+  （`lines` + `scrolls`，字符计数），UI 层 `Dialogue` 加
+  `scrolls_done`/`scroll_px`/`scroll_running` 与 `tick_scroll`（每帧跑、不看
+  输入，原作这一状态不读手柄）；语料只有两种形状（74 页一个 `\l` 落第 1 行后、
+  2 页两个），都被通用式覆盖。同轮把命名键盘的 SYMBOLS 页按 `sKeyboardChars`
+  补齐成原作那 24 个键（`!?♂♀/-` 与 `…“”‘'`，列数按 `sPageColumnCounts`
+  6 列），取键从字节索引改成字符索引。见 `regression-m550/notes.md`。
+
 3. ✅ **战斗精灵锚点已按原作修（M381 24dc7cf）**：原作按精灵中心定位（单打敌左 `(176,40)`、我左 `(72,80)`，`battle_anim_mons.c sBattlerCoords`）并按物种 `MonCoords.y_offset` 微调；M381 visual oracle 实测本场景**敌正面图与我方背面图均 0 diffs**（§4.4），即锚点已无像素级偏差。✅ **战斗场景整帧收敛（M392）**：`battle_oaks_lab_rival` **0.0%（0px）**——240×160 与 ROM 逐像素相同（背景 / 双方精灵 / 血条框全部字段 / 消息框 / 行动菜单窗框与光标）。⏳ 训练家立绘的入场定格仍与真机差 31.2%（`docs/regression-m381/visual_oracle/intro_frame/`：入场动画时间线未做 + 本项目 intro 相位已提前画出精灵/HP 框）；
 4. `gym` 与 `leader` 两张背景的**可见屏幕完全相同**——它们的调色板差异只落在入场动画用的 bank 上（`verify_battle_art` 与 `battle_bg::tests` 都按此断言）；
 5. ✅ **双打战斗界面已接（M428/M429 场地与框美术 + M535 布局与球条）**：四个 battler 的坐标取 `battle_anim_mons.c sBattlerCoords[IS_DOUBLE_BATTLE]`（玩家左 (32,80)、对手左 (200,40)、玩家右 (90,88)、对手右 (152,32)）；血条框用 doubles 专用美术（`healthbox_doubles_{player,opponent}.png`，各 128×32 = 原作的
