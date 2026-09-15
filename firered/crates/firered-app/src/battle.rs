@@ -1539,9 +1539,12 @@ pub struct Battle {
     /// Must recharge next turn (HYPER_BEAM class; consumed on skip).
     player_recharging: bool,
     enemy_recharging: bool,
-    /// Trap turns remaining (WRAP/BIND...; 0 = free).
+    /// Trap turns remaining (WRAP/BIND...; 0 = free) and the move holding each
+    /// side (the ROM's `wrappedMove`, read back by STRINGID_PKMNFREEDFROM).
     player_trapped: u8,
     enemy_trapped: u8,
+    player_wrap_move: Option<String>,
+    enemy_wrap_move: Option<String>,
     /// Infatuation turns remaining (ATTRACT; 50% chance to skip a turn).
     player_love: u8,
     enemy_love: u8,
@@ -2010,6 +2013,8 @@ impl Battle {
             enemy_recharging: false,
             player_trapped: 0,
             enemy_trapped: 0,
+            player_wrap_move: None,
+            enemy_wrap_move: None,
             player_love: 0,
             enemy_love: 0,
             rollout_count: 0,
@@ -3522,6 +3527,7 @@ impl Battle {
         // keeps stages/seeded/trapped on the successor).
         if !keep_buffs {
             self.player_trapped = 0;
+            self.player_wrap_move = None;
             self.player_seeded = false;
         }
         self.player_cursed = false;
@@ -9163,11 +9169,16 @@ impl Battle {
                                 }
                             }
                             MoveEffect::TrapHit { chance } if e > 0 && secondary_fires(b, attacker_is_player, chance, 1) => {
-                                let trapped = if attacker_is_player { &mut b.enemy_trapped } else { &mut b.player_trapped };
+                                let (trapped, wrap_move) = if attacker_is_player {
+                                    (&mut b.enemy_trapped, &mut b.enemy_wrap_move)
+                                } else {
+                                    (&mut b.player_trapped, &mut b.player_wrap_move)
+                                };
                                 if *trapped == 0 {
                                     // FRLG: (Random() & 3) + 3 → 3-6 turns
                                     // (battle_script_commands.c:2490).
                                     *trapped = 3 + b.rng.next(4) as u8;
+                                    *wrap_move = Some(mv_name.clone());
                                     riders.push(Step::ShowText("The target was trapped!".into()));
                                 }
                             }
@@ -9224,11 +9235,13 @@ impl Battle {
                                 // MOVE_EFFECT_RAPIDSPIN).
                                 if attacker_is_player {
                                     b.player_trapped = 0;
+                                    b.player_wrap_move = None;
                                     b.player_seeded = false;
                                     b.player_reflect = 0;
                                     b.player_light_screen = 0;
                                 } else {
                                     b.enemy_trapped = 0;
+                                    b.enemy_wrap_move = None;
                                     b.enemy_seeded = false;
                                     b.enemy_reflect = 0;
                                     b.enemy_light_screen = 0;
@@ -10426,7 +10439,9 @@ if !matches!(status, StatusCondition::None) && self.rng.next(3) == 0 {
         }
     }
 
-    /// ENDTURN_WRAP — the trapping moves bite (battle_util.c:860-880).
+    /// ENDTURN_WRAP (battle_util.c:869-900): the bind's counter drops first; a
+    /// bind that still has turns left bites for 1/16, and the tick that empties
+    /// it is the one that announces the escape (STRINGID_PKMNFREEDFROM).
     fn ent_wrap(&mut self, is_player: bool, steps: &mut Vec<Step>) {
 let trapped = if is_player { self.player_trapped } else { self.enemy_trapped };
 if trapped == 0 {
@@ -10437,15 +10452,22 @@ let (hp, max_hp) = if is_player {
 } else {
     (self.enemy.hp, self.enemy.max_hp)
 };
-if hp > 0 {
+if hp == 0 {
+    return;
+}
+let left = trapped - 1;
+if is_player {
+    self.player_trapped = left;
+} else {
+    self.enemy_trapped = left;
+}
+if left > 0 {
     let dmg = (max_hp / 16).max(1);
     let new_hp = hp.saturating_sub(dmg);
     if is_player {
         self.player.hp = new_hp;
-        self.player_trapped = trapped - 1;
     } else {
         self.enemy.hp = new_hp;
-        self.enemy_trapped = trapped - 1;
     }
     steps.push(Step::SeedDrain { is_player, damage: dmg });
     if new_hp == 0 {
@@ -10456,6 +10478,22 @@ if hp > 0 {
             BattleOutcome::Won
         }));
     }
+} else {
+    let held_by = if is_player {
+        self.player_wrap_move.take()
+    } else {
+        self.enemy_wrap_move.take()
+    };
+    let name = if is_player {
+        self.player.display_name().to_string()
+    } else {
+        self.enemy.display_name().to_string()
+    };
+    // STRINGID_PKMNFREEDFROM = "{X} was freed from {MOVE}!"
+    steps.push(Step::ShowText(format!(
+        "{name} was freed from {}!",
+        held_by.unwrap_or_else(|| "the bind".to_string())
+    )));
 }
     }
 
@@ -25540,6 +25578,91 @@ mod tests581 {
         assert!(
             disagreed > 0,
             "the end-turn coin is drawn again, not copied from the strike order"
+        );
+    }
+
+    /// ENDTURN_WRAP (battle_util.c:869-900): the turn counter drops before the
+    /// bite, so a bind with n turns left bites n-1 times and the emptying tick
+    /// is the one that announces the escape.
+    #[test]
+    fn wrap_bites_then_announces_the_escape() {
+        let d = dex();
+        let c = chart();
+        let mut b = test_battle(32);
+        b.player_trapped = 2;
+        b.player_wrap_move = Some("WRAP".into());
+        let steps = b.plan_turn(&d, &c, "SLASH");
+        assert_eq!(b.player_trapped, 1, "one turn left");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::SeedDrain { is_player: true, .. })),
+            "the bind bites while it has turns left"
+        );
+        assert!(
+            !steps.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("freed from"))),
+            "not free yet"
+        );
+        let steps = b.plan_turn(&d, &c, "SLASH");
+        assert_eq!(b.player_trapped, 0, "bind over");
+        assert!(
+            !steps.iter().any(|s| matches!(s, Step::SeedDrain { is_player: true, .. })),
+            "the emptying tick does not bite"
+        );
+        // STRINGID_PKMNFREEDFROM = "{X} was freed from {MOVE}!"
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "CHARMELEON was freed from WRAP!")),
+            "the escape is announced"
+        );
+    }
+
+    /// The chain's tail, in the ROM's order (battle_util.c:722-741):
+    /// WRAP → UPROAR → THRASH → DISABLE → ENCORE → LOCK_ON → CHARGE → TAUNT →
+    /// YAWN. The three silent slots between ENCORE and YAWN cannot print, but
+    /// the announcing ones must still bracket them.
+    #[test]
+    fn wrap_uproar_and_thrash_keep_their_chain_order() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["UPROAR", "SLASH"])];
+        let mut b = Battle::new(&d, party, "PIDGEOT", 28, 33);
+        b.player.hp = 400;
+        b.player.max_hp = 400;
+        b.enemy.hp = 400;
+        b.enemy.max_hp = 400;
+        b.player.speed = 999;
+        b.player_trapped = 3;
+        b.player_wrap_move = Some("WRAP".into());
+        b.player_uproar = 2;
+        b.player_rampage = 1;
+        b.player_encore = Some(("UPROAR".into(), 1));
+        let steps = b.plan_turn(&d, &c, "SLASH");
+        let wrap = steps
+            .iter()
+            .position(|s| matches!(s, Step::SeedDrain { is_player: true, .. }))
+            .expect("the bind bites");
+        let uproar = at(&steps, "is making an UPROAR!");
+        let thrash = at(&steps, "became confused due to fatigue!");
+        let encore = at(&steps, "ENCORE ended!");
+        assert!(wrap < uproar, "WRAP at {wrap} should beat UPROAR at {uproar}");
+        assert!(uproar < thrash, "UPROAR at {uproar} should beat THRASH at {thrash}");
+        assert!(thrash < encore, "THRASH at {thrash} should beat ENCORE at {encore}");
+    }
+
+    /// YAWN is the chain's last slot before ITEMS2, so an expiring ENCORE
+    /// announces first and the sleep lands after it.
+    #[test]
+    fn yawn_is_the_last_announcing_slot() {
+        let d = dex();
+        let c = chart();
+        let mut b = test_battle(34);
+        b.player_encore = Some(("SLASH".into(), 1));
+        b.player_yawn = 1;
+        let steps = b.plan_turn(&d, &c, "SLASH");
+        let encore = at(&steps, "ENCORE ended!");
+        let yawn = at(&steps, "It fell asleep!");
+        assert!(encore < yawn, "ENCORE at {encore} should beat YAWN at {yawn}");
+        assert!(
+            matches!(b.player_status, StatusCondition::Sleep(_)),
+            "the sleep lands"
         );
     }
 }
