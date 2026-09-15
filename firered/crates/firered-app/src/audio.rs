@@ -889,6 +889,47 @@ mod tests {
             m.next_frame();
         }
         assert_eq!(out.bgm_duck(), 1.0, "restored once the cry finished");
+
+        // …and the duck is really applied to the mix: the same song, one
+        // mixer ducked, the other not — every sample of the first frame comes
+        // out at 85/256.
+        let fresh = || AudioOut {
+            mixer: Arc::new(Mutex::new(Mixer::default())),
+            device_rate: firered_data::cries::cry("BULBASAUR").unwrap().rate,
+            status: "silent: test".into(),
+            _stream: None,
+        };
+        let (plain, ducked) = (fresh(), fresh());
+        assert!(plain.play_music_id(firered_data::sfx::MUS_PALLET));
+        assert!(ducked.play_music_id(firered_data::sfx::MUS_PALLET));
+        {
+            // Held so the automatic restore (no cry voice is playing here)
+            // does not undo it before the comparison.
+            let mut m = ducked.mixer.lock().unwrap();
+            m.bgm_duck = 85.0 / 256.0;
+            m.duck_hold = u32::MAX;
+        }
+        // Frame by frame until the left channel is in an unclipped stretch
+        // (the loud ones saturate at ±1 and hide the ratio — this song's right
+        // channel sits at the ceiling for most of its loop), then the ducked
+        // mixer's left channel must be exactly 85/256 of the plain one, and
+        // its right channel no louder.
+        let mut checked = None;
+        let mut plain_m = plain.mixer.lock().unwrap();
+        let mut ducked_m = ducked.mixer.lock().unwrap();
+        for _ in 0..400_000 {
+            let (pl, pr) = plain_m.next_frame();
+            let (dl, dr) = ducked_m.next_frame();
+            if pl.abs() > 1e-3 && pl.abs() < 0.9 && dl.abs() < 0.9 {
+                checked = Some(((pl, pr), (dl, dr)));
+                break;
+            }
+        }
+        drop(plain_m);
+        drop(ducked_m);
+        let ((pl, pr), (dl, dr)) = checked.expect("an unclipped frame to compare");
+        assert!((dl - pl * 85.0 / 256.0).abs() < 1e-6, "{dl} vs {pl}");
+        assert!(dr.abs() <= pr.abs() + 1e-6, "{dr} vs {pr}");
     }
 
     /// `FadeOutBGM(4)` / `FadeInBGM(4)`: the volume moves a quarter step
