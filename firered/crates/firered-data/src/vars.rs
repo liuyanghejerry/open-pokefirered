@@ -41,7 +41,14 @@ pub const SPECIAL_VARS_START: u16 = 0x8000;
 /// on every map load. That is the `VAR_TEMP_*` family and the `VAR_0x8xxx`
 /// special vars; everything else is save-block state.
 pub fn is_temp(name: &str) -> bool {
-    name.starts_with("VAR_TEMP_") || name.starts_with("VAR_0x8") || name.starts_with("VAR_FACING")
+    name.starts_with("VAR_TEMP_")
+        || name.starts_with("VAR_0x8")
+        || name.starts_with("VAR_FACING")
+        // The temp *flag* block shares the loader's wipe
+        // (`ClearTempFieldEventData` memsets `flags + TEMP_FLAGS_START/8` right
+        // next to the temp vars, src/event_data.c:49-56), so `FLAG_TEMP_*`
+        // entries are kept here and cleared with them.
+        || name.starts_with("FLAG_TEMP_")
 }
 
 /// The `VAR_*` store: save-block vars plus the temp block the map loader wipes.
@@ -122,12 +129,15 @@ mod tests {
         v.set("VAR_MAP_SCENE_ROUTE16", 1);
         v.set("VAR_0x8008", 4); // special var (gSpecialVars)
         v.set("VAR_FACING", 2);
+        v.set("FLAG_TEMP_2", 1);
         assert_eq!(v.get("VAR_TEMP_1"), 7);
+        assert_eq!(v.get("FLAG_TEMP_2"), 1, "temp flags live here too");
         assert_eq!(v.get("VAR_MAP_SCENE_ROUTE16"), 1);
         v.clear_temp();
         assert_eq!(v.get("VAR_TEMP_1"), 0, "TEMP_VARS_START block is wiped");
         assert_eq!(v.get("VAR_0x8008"), 0, "gSpecialVars scratch is wiped");
         assert_eq!(v.get("VAR_FACING"), 0, "VAR_FACING is a special var");
+        assert_eq!(v.get("FLAG_TEMP_2"), 0, "temp flags share the wipe");
         assert_eq!(v.get("VAR_MAP_SCENE_ROUTE16"), 1, "map scene var persists");
     }
 
