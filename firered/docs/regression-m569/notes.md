@@ -113,6 +113,10 @@ items1→seed 链内顺序、许愿先于链、沙暴扣血按行动顺序逐只
 
 ### 三电池（`/tmp/m569-*`，输出目录先 `rm -rf`）
 
+三份报告归档在 `docs/regression-m569/{content,playthrough,visual}_report.json`
+（主代理在推送前提交 `7660433` 上复跑一遍后落盘，`engine_commit` 即该提交；
+首跑时只在 `/tmp` 跑过、没进仓库，这轮补上）。
+
 - `python3 scripts/content_regression.py --output /tmp/m569-content`：**21/21 pass**
 - `python3 scripts/playthrough_frlg.py --output /tmp/m569-play`：**m01–m05 全 pass**
   （m03/m05 各有一次 whiteout 重试后通过）
