@@ -6826,14 +6826,21 @@ impl FireRedGame {
         Ok(())
     }
 
-    /// Pick up the ground item at NPC `i`: add to bag, hide the object for
-    /// this run, and record it so save/load keeps it gone.
+    /// Pick up the ground item at NPC `i` (`finditem`, asm/macros/event.inc:
+    /// 1793-1799): the item goes to the bag and **the object's own flag goes
+    /// up** — the macro's comment says exactly that ("sets the flag of the
+    /// last-talked to object"), and `Std_FindItem` does it through
+    /// `FlagSet(GetObjectEventFlagIdByObjectEventId(...))`. From there the map
+    /// data decides whether the ball is there, so nothing has to remember the
+    /// label.
     fn pick_up_item(&mut self, i: usize, item: &str) {
-        let script = self.npcs[i].script.clone();
         self.bag.add(item, 1);
         self.notice = Some(format!("Got {}!", item.replace('_', " ")));
-        self.picked_items.push(script);
+        let flag = self.npcs[i].object_flag.clone();
         self.npcs.remove(i);
+        if let Some(flag) = flag {
+            self.set_flag(&flag);
+        }
     }
 
     /// Fell the cut tree at NPC `i`: requires a party mon knowing CUT; the
@@ -6906,20 +6913,28 @@ impl FireRedGame {
     /// Use bag slot `index` on the lead mon (overworld BAG page). Returns the
     /// feedback message; the item is consumed only when it has an effect.
     /// Re-roll the picked renewable hidden items (SampleRenewableItemFlags):
-    /// a flag comes back when ANY of its tier rolls passes (10/30/60%).
+    /// a flag comes back when ANY of its tier rolls passes (10/30/60%). The
+    /// collected state *is* the bg spot's own `FLAG_HIDDEN_ITEM_*` (M568), so
+    /// the roll clears that flag.
     fn sample_renewable_items(&mut self) {
-        let flags: Vec<String> = self
-            .picked_items
-            .iter()
-            .filter(|f| {
-                firered_data::renewable_chances(f)
-                    .iter()
-                    .any(|&pct| self.rng.next(100) < pct as u32)
-            })
-            .cloned()
-            .collect();
-        for f in flags {
-            self.picked_items.retain(|s| *s != f);
+        let mut back: Vec<String> = Vec::new();
+        for spot in &self.events.bg_events {
+            if spot.kind != "hidden_item" {
+                continue;
+            }
+            let Some(flag) = &spot.flag else { continue };
+            if self.flags.get(flag) != Some(true) {
+                continue;
+            }
+            if firered_data::renewable_chances(flag)
+                .iter()
+                .any(|&pct| self.rng.next(100) < pct as u32)
+            {
+                back.push(flag.clone());
+            }
+        }
+        for flag in back {
+            self.clear_flag(&flag);
         }
     }
 
@@ -6933,7 +6948,7 @@ impl FireRedGame {
             b.kind == "hidden_item" && (b.x, b.y) == (x, y)
         })?;
         let flag = spot.flag.clone()?;
-        if self.picked_items.iter().any(|s| *s == flag) {
+        if self.has_flag(&flag) {
             return None;
         }
         Some((flag, spot.item.clone().unwrap_or_default(), spot.quantity.max(1)))
@@ -7408,7 +7423,7 @@ impl FireRedGame {
                     continue;
                 }
                 let Some(flag) = &b.flag else { continue };
-                if self.picked_items.iter().any(|s| s == flag) {
+                if self.has_flag(flag) {
                     continue;
                 }
                 let dist = (b.x - px).abs().max(b.y - py).max(1) as u32;
@@ -8685,12 +8700,24 @@ impl FireRedGame {
         };
         self.bag.add(item, 1);
         // The decomp sets the taken fossil's flag plus GOT_FOSSIL_FROM_MT_MOON;
-        // the picked list is what keeps both off the map on re-entry.
+        // both fossils' own `FLAG_HIDE_*` go up here, so the map data keeps them
+        // away on re-entry (M568).
         self.story_flags.push("got_fossil_from_mt_moon".into());
         self.story_flags.push(format!("FLAG_GOT_{item}"));
-        self.picked_items.push(taken.to_string());
-        self.picked_items.push(miguels.to_string());
+        let flags: Vec<String> = [taken, miguels]
+            .iter()
+            .filter_map(|label| {
+                self.events
+                    .objects
+                    .iter()
+                    .find(|o| o.script == **label)
+                    .and_then(|o| o.flag.clone())
+            })
+            .collect();
         self.npcs.retain(|n| n.script != taken && n.script != miguels);
+        for flag in flags {
+            self.set_flag(&flag);
+        }
         self.dialogue = Some(Dialogue::new(&format!(
             "{obtained}\\pMIGUEL: All right.\nThen this fossil is mine!",
         )));
@@ -13688,10 +13715,9 @@ impl FireRedGame {
                     continue;
                 }
             }
-            // One-time pickups (item balls AND script-keyed gems like the
-            // RubyPath RUBY): a recorded picked script never respawns. The
-            // balls carry their own `FLAG_HIDE_*` flag in the data too, so a
-            // script that sets it (or a save that did) wins here as well.
+            // Legacy: saves written before M568 kept one-time pickups as a
+            // list of scripts. Pickups raise the object's own `FLAG_HIDE_*`
+            // now (`Std_FindItem`), so the list is only read, never written.
             if picked.contains(&o.script) {
                 continue;
             }
@@ -18342,7 +18368,11 @@ mod tests {
         assert!(!g.npcs.iter().any(|n| n.item == Some("PARALYZE_HEAL".into())));
         // Save + reload: still gone, bag stays.
         let save = g.to_save();
-        assert!(save.picked_items.iter().any(|s| s.contains("ItemParalyzeHeal")));
+        assert_eq!(
+            g.flags.get("FLAG_HIDE_MT_MOON_1F_PARALYZE_HEAL"),
+            Some(true),
+            "the ball's own flag rides the save"
+        );
         let mut g2 = FireRedGame::new("MtMoon_1F").unwrap();
         g2.load_save(&save);
         assert_eq!(g2.bag.count("PARALYZE_HEAL"), 2);
@@ -18816,7 +18846,11 @@ mod tests {
         let mut g2 = game_on("Route24", 11, 5);
         press(&mut g2, GbButton::Up);
         press(&mut g2, GbButton::A);
-        assert!(g2.picked_items.iter().any(|s| s.contains("TM45")));
+        assert_eq!(
+            g2.flags.get("FLAG_HIDE_ROUTE24_TM45"),
+            Some(true),
+            "the ball's own flag rides the save"
+        );
         // Route24 right edge -> Route25 (offset 0, seam rows 3..11).
         let mut g3 = game_on("Route24", 23, 5);
         step(&mut g3, GbButton::Right, STEP);
@@ -28993,11 +29027,10 @@ mod tests {
         press(&mut g, GbButton::Down); // face the (10,19) spot
         press(&mut g, GbButton::A);
         assert!(g.bag.count("SUPER_POTION") == 1, "super potion found");
-        assert!(
-            g.picked_items
-                .iter()
-                .any(|s| s == "FLAG_HIDDEN_ITEM_ROUTE10_SUPER_POTION"),
-            "flag recorded"
+        assert_eq!(
+            g.flags.get("FLAG_HIDDEN_ITEM_ROUTE10_SUPER_POTION"),
+            Some(true),
+            "the spot's own flag is the collected state (M568)"
         );
         // A second press finds nothing (the flag is spent).
         press(&mut g, GbButton::A);
@@ -29006,10 +29039,10 @@ mod tests {
         let save = g.to_save();
         let mut g2 = FireRedGame::new("Route10").unwrap();
         g2.load_save(&save);
-        assert!(
-            g2.picked_items
-                .iter()
-                .any(|s| s == "FLAG_HIDDEN_ITEM_ROUTE10_SUPER_POTION")
+        assert_eq!(
+            g2.flags.get("FLAG_HIDDEN_ITEM_ROUTE10_SUPER_POTION"),
+            Some(true),
+            "the flag rides the save"
         );
     }
 
@@ -29022,10 +29055,10 @@ mod tests {
         let mut stayed_gone = false;
         for seed in 0..200u32 {
             let mut g = game_on("Route20", 23, 5);
-            g.picked_items.push(flag.into());
+            g.set_flag(flag);
             g.rng = firered_data::EncounterRng::new(seed);
             g.sample_renewable_items();
-            if g.picked_items.iter().any(|s| s == flag) {
+            if g.flags.get(flag) == Some(true) {
                 stayed_gone = true;
             } else {
                 respawned = true;
@@ -36389,7 +36422,6 @@ impl GameLoop for FireRedGame {
                         // The gem's own `FLAG_HIDE_SAPPHIRE` — the ROM's scene
                         // `removeobject`s it and that command raises exactly
                         // this flag (`RemoveObjectEventByLocalIdAndMap`).
-                        self.picked_items.push(self.npcs[i].script.clone());
                         let flag = self.npcs[i].object_flag.clone();
                         self.npcs.remove(i);
                         if let Some(flag) = flag {
@@ -37785,7 +37817,10 @@ impl GameLoop for FireRedGame {
                     .map(|n| n.to_string())
                     .unwrap_or(item);
                 self.bag.add(&name, qty as u16);
-                self.picked_items.push(flag);
+                // The spot's own `FLAG_HIDDEN_ITEM_*` is the collected state
+                // (`Std_FindItem` sets the object's flag; hidden spots carry
+                // theirs in the data).
+                self.set_flag(&flag);
                 self.notice = Some(format!("{} found {}!", self.player_name, name));
                 return;
             }
