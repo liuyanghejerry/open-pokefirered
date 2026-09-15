@@ -3,14 +3,24 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M539：双打剩余 253px 的右立绘——ROM 侧已排除，端口侧未定位）**：
-471 个里程碑小节、539 轮迭代；本机测试 1057 全绿（app 828 + data 229；开
-`--features audio` 时 app 836），另有三个电池：内容回归 13/13、playthrough m01–m05、
-visual oracle **十九**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、最差
-26px = 0.07% + `double_battle` **253px = 0.66%**，校准 3/3），外加
+**当前状态（M540：双打 oracle 十九场景全部 0px）**：
+471 个里程碑小节、540 轮迭代；本机测试 1058 全绿（app 829 + data 229；开
+`--features audio` 时 app 837），另有三个电池：内容回归 13/13、playthrough m01–m05、
+visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
+26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
 
-最近一轮（M539）只做测量：对 `double_battle` 剩下的 253px（全部在玩家**右侧**
+最近一轮（M540）把 `double_battle` 的最后 253px 收到 **0px**：根因是「伙伴位少了
+ROM 的 `y2 = 0` 抬升」——原作 `DoBounceEffect` 的 `y2 = Sin(index,1)+1`，没有 bounce
+跑时 `y2` 钉在 0，即比美术标定位（`y2 = 1`）高一像素；单打的 `bounce_off` 早就实现
+了这条（`None -> -1`），双打只把它给了「正在被指挥」的那一格，伙伴那格写死 0，于是
+恒低 1px（被指挥的那只被该帧的 bounce −1 恰好抵消，所以一直 0px）。定位靠 M539 的
+OAM 证据 + 本轮进程内打印每只的绘制输入（art 指针/长度/scale/rise/blend 全同、
+仅有 bare 原点 (0,59)/(58,67)）⇒ 一行修（玩家立绘 else 分支 0 → −1），配
+`tests540` 的撤销即红单测（按美术不透明掩码比较两只立绘）。血条框**不吃**这条抬升
+（它们的美术在 y2=0 时量的）。详见 `docs/regression-m540/notes.md`。
+
+上一轮（M539）的账（历史）：只做测量：对 `double_battle` 剩下的 253px（全部在玩家**右侧**
 立绘，坐标 x 67..114 / y 77..112）逐条验证假设，**没有改代码**——① 用 mGBA 在
 `double.ss1` 的同一帧 dump OAM 证明 ROM 的两只玩家立绘都是 rot/scale OBJ 但矩阵是
 **单位矩阵、无 hflip/vflip**（只有调色板槽 0/2 与位置差 (58,8) 不同）⇒「右槽用了
@@ -11811,3 +11821,53 @@ M538 收尾时 `double_battle` = **253px = 0.6589%**（差 61px 过 0.5% 门限�
   帧、把两只玩家立绘的像素块互比（现在黑盒测出 126px，进程内可直接打印两块并二分
   `draw_field` 的每个 per-slot 输入）；顺带查那条「渲染 ≠ 素材 RGBA（994/996）」
   的着色路径（两只都经过它，出错的是右侧那只）。
+
+## 里程碑（第五百四十轮：双打 oracle 归零——伙伴位少了 ROM 的 y2=0 抬升）
+
+M539 收尾时 `double_battle` = **253px = 0.6589%**（差 61px 过门限），差值全部在玩家
+**右侧**立绘（x 67..114 / y 77..112）。本轮按 M539 的线索先测量再改，一步归零。
+
+**怎么找到的**：在 `draw_field` 的玩家循环里加一段临时 debug（写文件，跑完即回退），
+打印每只的实际绘制输入：
+
+```
+player slot=0 art=0x…91a len=16384 ox=0  oy=58/59 scale=1 rise=0 blend=16
+player slot=1 art=0x…91a len=16384 ox=58 oy=67    scale=1 rise=0 blend=16
+```
+
+两只的 **art 指针、长度、scale、rise、blend 完全相同**（⇒ M538 排掉的缩放/送出/混合
+再次被证伪；也顺手否掉了「alpha 混合」假设——`battle_backs.bin` 的 alpha 是**二值**
+的 0/255，且血条框常盖住立绘，M539 那条「渲染 ≠ 素材」的线索是采样点被 UI 遮住的
+假象）。bare 原点 (0,59)/(58,67) 的差 (58,8) 与 ROM 的 OAM 一致。
+
+**根因**：原作 `DoBounceEffect`（`battle_main.c:2091`）的 `y2 = Sin(index, 1) + 1`，
+**没有 bounce 跑时 `y2` 被钉在 0**——比美术的标定位（`y2 = 1`）**高一像素**；单打的
+`bounce_off` 早就实现了这条（`None -> -1`，`battle.rs` 的注释里写着「With no bounce
+running the ROM pins y2 = 0, i.e. one pixel up」）。双打的绘制只把该偏移给了**正在
+被指挥**的那一格（`bouncing_slot()`），伙伴那格写死 `0`：
+
+- 被指挥的左只：bare 59 + 该帧 bounce(−1) = 58 ✓（= ROM 的 58 ⇒ 一直 0px）；
+- 伙伴的右只：bare 67 + 0 = 67 ✗（ROM 是 66 ⇒ 恒低 1px ⇒ 那 253px）。
+
+**修**：`draw_field` 玩家立绘的 else 分支 `0 → -1`（一行）。血条框**不吃**这条抬升
+（它们的美术就是在 `y2 = 0` 时量的，M535 的坐标表）；rampage 计数那处保持原值。
+单测 `tests540::the_partner_mon_carries_the_roms_y2_zero_lift` 按**美术的不透明掩码**
+比较两只立绘（避开地形渐变、跳过被敌方血条框盖的 3 行；`bounce_t = None` 时两者都应
+带抬升）——去掉 `-1` 即 FAILED（已验撤销即红）。
+
+**oracle**：19 场景，**`double_battle` 0px = 0.0%（pass，过 0.5% 门限）**，其余 18 个
+原样（十七个 0px + `summary_flip` 26px = 0.0677%；单打的 `battle_intro` /
+`battle_oaks_lab_rival` / `battle_moves` / `battle_sendout` 仍 **0px**），校准三态
+0/0/64px 全 ok。**电池**：`cargo test` **829 / 229**（`--features audio` 837）全绿、
+内容回归 13/13、playthrough m01–m05。
+
+- [x] **1058 测试全绿**（app 829 + data 229；`--features audio` 837）；内容回归
+      13/13、playthrough m01–m05。
+- [x] `double_battle` **253px → 0px**（过 0.5% 门限），配撤销即红单测。
+- [x] 十九个 oracle 场景**全部 0px**（除 `summary_flip` 的 26px，M465 记的 EXP 条相位）。
+- [ ] 未做：`summary_flip` 的 26px（EXP 条滑入时右半比端盖晚一帧，M465 记）；双打
+      菜单 **BAG** 槽仍无落点（M537 记，单打的背包流程可复用）；双打的换人球条
+      （对手 y=16）与目标选择四格循环（含搭档）也仍未接。
+- [] 下一刀：把 `summary_flip` 的 26px 收掉（EXP 条的相位对齐，回归 m465 有逐帧
+  依据），或给双打接 BAG（复用单打 `BattlePhase::BagMenu` 的流程）——两件都能让
+  「除相位类场景外全部 0px」变成「全部 0px」。
