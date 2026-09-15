@@ -301,6 +301,13 @@ pub fn choose_mon_message(alive_or_egg: usize, send_out: bool) -> &'static str {
     }
 }
 
+/// The item's target prompt (`PARTY_MSG_USE_ON_WHICH_MON`, party_menu.c:4232)
+/// — `gText_UseOnWhichPokemon`, src/strings.c:312. The in-battle bag prints
+/// it over the doubles layout whenever a `ITEM_TYPE_PARTY_MENU` row is used
+/// (`BattleUseFunc_Medicine` → `ItemUse_SwitchToPartyMenuInBattle` →
+/// `EnterPartyFromItemMenuInBattle`, item_use.c:788-800, party_menu.c:5868).
+pub const USE_ON_WHICH_MON: &str = "Use on which POKéMON?";
+
 /// The action window's message (`gText_DoWhatWithPokemon`, src/strings.c:314:
 /// "Do what with this {PKMN}?"). The ROM prints the charmap's PK+MN ligature
 /// (charmap.txt:51) as one glyph; this port spells {PKMN} out like its other

@@ -9792,6 +9792,17 @@ impl FireRedGame {
     /// victory/loss bookkeeping (defeat record, exp per fainted foe with
     /// the two actives as participants, prize money or whiteout).
     fn finish_double(&mut self, db: DoubleBattle) {
+        // The whole party first — bag items reach the bench too (a potion on
+        // a benched mon, a REVIVE), and each member's row already holds the
+        // battle's own bookkeeping for those — then the two actives over the
+        // top from their live battlers.
+        for (i, mon) in db.player_party.iter().enumerate() {
+            if i >= self.party.len() {
+                break;
+            }
+            self.party[i].hp = mon.hp;
+            self.party[i].status = mon.status.clone();
+        }
         for slot in 0..2 {
             let idx = db.slot_party_index[slot];
             self.party[idx].hp = db.player[slot].mon.hp;
@@ -9804,6 +9815,9 @@ impl FireRedGame {
                 Some(db.player[slot].status.clone())
             };
         }
+        // Item consumption is visible to the outer state (the single battle
+        // does the same on its way out).
+        self.bag = db.bag.clone();
         let won = matches!(db.outcome, Some(crate::battle::BattleOutcome::Won));
         // Tower DOUBLE floors route into the tower settlement.
         if let Some(tid) = &db.trainer_id {
@@ -9917,6 +9931,7 @@ impl FireRedGame {
             db.badges = self.badge_boosts();
             // Trainer Tower rides BATTLE_TERRAIN_LINK (battle_bg.c:26).
             db.terrain = firered_data::BattleTerrain::Link.id();
+            db.bag = self.bag.clone();
             self.double_battle = Some(db);
             return;
         }
@@ -10043,6 +10058,7 @@ impl FireRedGame {
             );
             db.badges = self.badge_boosts();
             db.terrain = self.battle_terrain(Some(trainer_class.as_str())).id();
+            db.bag = self.bag.clone();
             self.double_battle = Some(db);
             return;
         }
@@ -28889,6 +28905,12 @@ impl GameLoop for FireRedGame {
             if !db.update_ui(dex, chart, input) {
                 let db = self.double_battle.take().unwrap();
                 self.finish_double(db);
+            }
+            // Item use in the doubles bag is visible to the outer state right
+            // away, as in a single battle.
+            let bag = self.double_battle.as_ref().map(|db| db.bag.clone());
+            if let Some(bag) = bag {
+                self.bag = bag;
             }
             return;
         }

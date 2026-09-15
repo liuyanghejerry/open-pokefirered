@@ -310,6 +310,11 @@ struct Action {
     /// follows `side.other()`.
     target_side: Side,
     is_switch: bool,
+    /// A bag item instead of a move (`B_ACTION_USE_ITEM`): it holds the
+    /// battler's turn-order slot and does nothing when that comes round —
+    /// the effect already ran in the bag (`BattleScript_PlayerUseItem` is
+    /// `moveendcase 15; end`, battle_scripts_2.s:130-132).
+    is_item: bool,
 }
 
 impl Action {
@@ -407,6 +412,27 @@ pub struct DoubleBattle {
     /// Frames the party screen has been up (the selected icon's 12-frame
     /// bounce).
     pub bench_t: u32,
+    /// The battle's bag snapshot (the single battle's `Battle::bag`), synced
+    /// back by the game layer when the session closes. BAG in the action menu
+    /// opens it (`PlayerHandleChooseItem` → `CB2_BagMenuFromBattle`,
+    /// battle_controller_player.c:2456-2461).
+    pub bag: firered_data::Bag,
+    /// The bag list is up (the action menu's slot 1).
+    pub bag_picking: bool,
+    pub bag_cursor: usize,
+    /// The bag's own line: item results and refusals, shown until the next
+    /// input (the port has no item context menu, so A on a row *is* USE).
+    pub bag_msg: Option<String>,
+    /// An item waiting for its party target (`ITEM_TYPE_PARTY_MENU` opens the
+    /// party screen, `GetPartyLayoutFromBattleType` → PARTY_LAYOUT_DOUBLE;
+    /// party_menu.c:4460 / 5823-5830). The name is the item being aimed.
+    pub item_picking: Option<String>,
+    /// Frames the item's party screen has been up.
+    pub item_t: u32,
+    /// The item used during this selection, if any: closing the bag commits
+    /// the turn as `B_ACTION_USE_ITEM` (battle_main.c:3295-3306; the item's
+    /// own effect already ran while the menu was open).
+    used_item: Option<String>,
     /// Each active player slot's move info for the move-list window: max PP
     /// and type name per move, captured like the single battle's
     /// `player_move_info` (`Mon` only carries the current PP). Refreshed
@@ -528,6 +554,13 @@ impl DoubleBattle {
             bench_picking: false,
             bench_msg: None,
             bench_t: 0,
+            bag: firered_data::Bag::starter(),
+            bag_picking: false,
+            bag_cursor: 0,
+            bag_msg: None,
+            item_picking: None,
+            item_t: 0,
+            used_item: None,
             move_info: [Vec::new(), Vec::new()],
             terrain: firered_data::battle::TERRAIN_GRASS,
             badges: firered_data::BadgeBoosts::default(),
@@ -811,13 +844,19 @@ impl DoubleBattle {
             target,
             target_side,
             is_switch: false,
+            is_item: false,
         });
+        self.after_action(dex, chart, slot);
+    }
+
+    /// The action is in: back to the menu chrome and on to the next battler
+    /// (or the turn). Each battler's menu opens with its own bounce —
+    /// `HandleInputChooseAction` runs once per active.
+    fn after_action(&mut self, dex: &Pokedex, chart: &TypeChart, slot: usize) {
         self.action_list = true;
         self.cursor = 0;
         self.picking_target = false;
         self.pending_move = None;
-        // The next battler's menu brings its own bounce (HandleInputChooseAction
-        // runs for each active in turn).
         self.bounce_t = Some(0);
         self.phase = if slot == 0 {
             DPhase::Choose { slot: 1 }
@@ -825,6 +864,24 @@ impl DoubleBattle {
             self.resolve_turn(dex, chart);
             DPhase::Resolve
         };
+    }
+
+    /// The bag closed with an item used: the battler's action is the item
+    /// (`B_ACTION_USE_ITEM`), which spends its turn and runs the item's own
+    /// script at its turn-order slot — `BattleScript_PlayerUseItem` is
+    /// `moveendcase 15; end`, i.e. nothing at all: the effect already landed
+    /// while the bag was open (battle_scripts_2.s:130-132).
+    fn commit_item_action(&mut self, dex: &Pokedex, chart: &TypeChart, slot: usize, item: &str) {
+        self.pending[slot] = Some(Action {
+            side: Side::Player,
+            slot,
+            move_name: item.to_string(),
+            target: slot,
+            target_side: Side::Player,
+            is_switch: false,
+            is_item: true,
+        });
+        self.after_action(dex, chart, slot);
     }
 
     /// Advance one page of resolution messages; false when the phase
@@ -945,6 +1002,7 @@ impl DoubleBattle {
             target,
             target_side: Side::Enemy.other(),
             is_switch: false,
+            is_item: false,
         }
     }
 
@@ -981,17 +1039,255 @@ impl DoubleBattle {
             // A switch carries the party index; the side is unused.
             target_side: Side::Player,
             is_switch: true,
+            is_item: false,
         });
         self.bench_picking = false;
-        self.action_list = true;
-        self.cursor = 0;
-        self.bounce_t = Some(0);
-        self.phase = if slot == 0 {
-            DPhase::Choose { slot: 1 }
-        } else {
-            self.resolve_turn(dex, chart);
-            DPhase::Resolve
+        self.after_action(dex, chart, slot);
+    }
+
+    /// The stat's display name for the X-item line (`gStatNamesTable`).
+    fn stat_label(kind: firered_data::battle::StatKind) -> &'static str {
+        use firered_data::battle::StatKind;
+        match kind {
+            StatKind::Attack => "ATTACK",
+            StatKind::Defense => "DEFENSE",
+            StatKind::Speed => "SPEED",
+            StatKind::SpAtk => "SP. ATK",
+            StatKind::SpDef => "SP. DEF",
+            StatKind::Accuracy => "ACCURACY",
+            StatKind::Evasion => "EVASION",
+        }
+    }
+
+    /// The bag's A press on a row: route the item the way `HandleAction_Use
+    /// Item` and the bag's own use functions do (battle_main.c:4150-4224,
+    /// item_use.c:737-830).
+    ///
+    /// * Balls are thrown at the foes (only wild battles get that far —
+    ///   a trainer battle answers with `BattleScript_TrainerBallBlock`,
+    ///   battle_scripts_2.s:116-122);
+    /// * `BattleUseFunc_StatBooster` items (X ATTACK … GUARD SPEC, DIRE HIT)
+    ///   land on the battler *being commanded* — the ROM reads
+    ///   `gPlayerParty[gBattlerPartyIndexes[gBattlerInMenuId]]`, i.e. whoever
+    ///   the menu belongs to (item_use.c:755-764) — with no party screen;
+    /// * `ITEM_TYPE_PARTY_MENU` rows (potions, status cures, REVIVE, ethers:
+    ///   `BattleUseFunc_Medicine`, item_use.c:802-806) open the party screen,
+    ///   which a double battle lays out `PARTY_LAYOUT_DOUBLE`
+    ///   (`GetPartyLayoutFromBattleType`, party_menu.c:5823-5830): either
+    ///   active — the partner included — or a bench member, "Use on which
+    ///   POKéMON?" (PARTY_MSG_USE_ON_WHICH_MON, party_menu.c:4232);
+    /// * everything else has no battle use at all — the ROM's battle bag only
+    ///   offers USE for rows whose `ItemId_GetBattleUsage` is non-zero
+    ///   (item_menu.c:1344-1358), which this port's flat list reports as
+    ///   "It won't have any effect.".
+    fn use_battle_item(&mut self, dex: &Pokedex, slot: usize, name: &str) {
+        let item_db = firered_data::ItemDb::load();
+        let Some(item) = item_db.get(name).cloned() else {
+            return;
         };
+        // The ROM's own lines name the battler that took it
+        // (`gPotentialItemEffectBattler = gBattlerInMenuId`, pokemon.c:4986).
+        let who = self.player[slot].mon.display_name().to_string();
+        // Balls: a trainer battle blocks the throw and the ball stays in the
+        // bag (the single engine's rule — see its
+        // `trainer_battle_blocks_balls_without_consuming`; the ROM removes it
+        // in the *bag* flow, BattleUseFunc_PokeBallEtc, item_use.c:737-747).
+        if item_db.is_ball(name) {
+            self.bag_msg = Some("The TRAINER blocked\nthe BALL!".to_string());
+            return;
+        }
+        if name == "POKE_DOLL" || name == "FLUFFY_TAIL" {
+            // BattleUseFunc_PokeDoll: PrintNotTheTimeToUseThat in a trainer
+            // battle (item_use.c:821-831).
+            self.bag_msg = Some("It won't have any\neffect.".to_string());
+            return;
+        }
+        // ---- The battler being commanded takes the item (no target pick):
+        // X stat items, DIRE HIT and GUARD SPEC ----
+        let x_boost = match name {
+            "X_ATTACK" => Some(firered_data::battle::StatKind::Attack),
+            "X_DEFENSE" => Some(firered_data::battle::StatKind::Defense),
+            "X_SPEED" => Some(firered_data::battle::StatKind::Speed),
+            "X_SPECIAL" => Some(firered_data::battle::StatKind::SpAtk),
+            "X_ACCURACY" => Some(firered_data::battle::StatKind::Accuracy),
+            _ => None,
+        };
+        if let Some(stat) = x_boost {
+            if !self.player[slot].stages.modify(stat, 1) {
+                // The stat is already at +6: the item is kept.
+                self.bag_msg = Some("It won't have any\neffect.".to_string());
+                return;
+            }
+            if !self.bag.take(name) {
+                return;
+            }
+            // `BufferStatRoseMessage` (pokemon.c:4957-4963):
+            // "{mon}'s {STAT}\nrose!" — `gText_DefendersStatRose`.
+            self.finish_item_use(slot, name, &format!("{}'s {}\nrose!", who, Self::stat_label(stat)));
+            return;
+        }
+        if name == "DIRE_HIT" {
+            if self.player[slot].focus_energy {
+                self.bag_msg = Some("It won't have any\neffect.".to_string());
+                return;
+            }
+            if !self.bag.take(name) {
+                return;
+            }
+            // STATUS2_FOCUS_ENERGY, the same flag FOCUS_ENERGY raises;
+            // gBattleText_GetPumped (battle_message.c:153).
+            self.player[slot].focus_energy = true;
+            self.finish_item_use(slot, name, &format!("{who} is getting\npumped!"));
+            return;
+        }
+        if name == "GUARD_SPEC" {
+            if self.mist[side_index(Side::Player)] > 0 {
+                self.bag_msg = Some("It won't have any\neffect.".to_string());
+                return;
+            }
+            if !self.bag.take(name) {
+                return;
+            }
+            // ITEM3_GUARD_SPEC rides MIST for the team's whole side;
+            // gBattleText_MistShroud (battle_message.c:151).
+            self.mist[side_index(Side::Player)] = 5;
+            self.finish_item_use(slot, name, &format!("{who} became\nshrouded in MIST!"));
+            return;
+        }
+        if name == "POKE_FLUTE" {
+            // VARIOUS_CHECK_POKEFLUTE (battle_script_commands.c:6157-6200):
+            // every battler on the field without SOUNDPROOF wakes up, and the
+            // player's whole party loses its sleep too.
+            if !self.bag.take(name) {
+                return;
+            }
+            let woke = self.play_poke_flute();
+            self.finish_item_use(slot, name, &woke);
+            return;
+        }
+        // ---- Everything else that can be used in battle wants a party
+        // target (medicine / ether / revive / PP-up rows). ----
+        if crate::bag_use::classify_bag_use(&item) == crate::bag_use::BagUseKind::OnPokemon {
+            self.item_picking = Some(name.to_string());
+            self.item_t = 0;
+            self.cursor = 0;
+            self.bench_msg = None;
+            return;
+        }
+        self.bag_msg = Some("It won't have any\neffect.".to_string());
+    }
+
+    /// A battle-use item landed: the bag window carries the item's own line
+    /// (the ROM has no "used it" line in battle — `DisplayItemMessageInBag`
+    /// prints the effect message alone, item_use.c:775) and the use is
+    /// remembered so closing the bag commits the battler's turn.
+    fn finish_item_use(&mut self, _slot: usize, name: &str, line: &str) {
+        self.bag_msg = Some(line.to_string());
+        self.used_item = Some(name.to_string());
+    }
+
+    /// POKE FLUTE's own sweep (VARIOUS_CHECK_POKEFLUTE): sleep and NIGHTMARE
+    /// are lifted from every non-SOUNDPROOF battler on the field and from the
+    /// player's party; the returned line is the ROM's own
+    /// (STRINGID_POKEFLUTE / STRINGID_POKEFLUTECATCHY).
+    fn play_poke_flute(&mut self) -> String {
+        let mut woke = false;
+        for side in [Side::Player, Side::Enemy] {
+            for slot in 0..2 {
+                let soundproof = self.battler(side, slot).mon.ability.as_deref()
+                    == Some("SOUNDPROOF");
+                if soundproof {
+                    continue;
+                }
+                let b = self.battler_mut(side, slot);
+                if !matches!(b.status, StatusCondition::None) {
+                    woke = true;
+                }
+                b.status = StatusCondition::None;
+                b.nightmare = false;
+            }
+        }
+        for mon in self.player_party.iter_mut() {
+            if !matches!(mon.status, Some(StatusCondition::None) | None) {
+                woke = true;
+            }
+            mon.status = Some(StatusCondition::None);
+        }
+        if woke {
+            "The POKéMON hearing the FLUTE awoke!".to_string()
+        } else {
+            "Now, that's a catchy tune!".to_string()
+        }
+    }
+
+    /// The item's party screen picked a member: apply it there
+    /// (`ItemUseCB_Medicine`'s own target, party_menu.c:4436-4460 — the
+    /// effect runs on the *party* copy, which is also what the live battler
+    /// mirrors when the member is on the field).
+    fn give_item_to_party(&mut self, dex: &Pokedex, name: &str, idx: usize) {
+        let growth = firered_data::Growth::load();
+        let Some(mon) = self.player_party.get_mut(idx) else {
+            return;
+        };
+        let before_hp = mon.hp;
+        let outcome = crate::bag_use::apply_item_to_pokemon(name, mon, &growth, dex);
+        match outcome {
+            crate::bag_use::ItemApplyOutcome::Used { message, consume, .. } => {
+                if consume && !self.bag.take(name) {
+                    return;
+                }
+                let after_hp = self.player_party[idx].hp;
+                let nick = self.player_party[idx].display_name().to_string();
+                // An on-field member: the battle-side battler is the live
+                // copy (its HP/status are what the bars show), the party row
+                // is what the battle writes back.
+                if let Some(active) = (0..2).find(|&s| self.slot_party_index[s] == idx) {
+                    let (hp, status) = {
+                        let m = &self.player_party[idx];
+                        (
+                            m.hp,
+                            m.status.clone().unwrap_or(StatusCondition::None),
+                        )
+                    };
+                    let b = &mut self.player[active];
+                    b.mon.hp = hp;
+                    b.mon.status = Some(status.clone());
+                    b.status = status;
+                }
+                // The party screen's own line: a healed HP bar names the mon
+                // and the amount (`gText_PkmnHPRestoredByVar2`,
+                // party_menu.c:4517-4525); everything else keeps the shared
+                // effect layer's text.
+                let line = if after_hp != before_hp {
+                    let healed = after_hp.saturating_sub(before_hp);
+                    format!("{nick}'s HP was restored\nby {healed} point(s).")
+                } else {
+                    message.clone()
+                };
+                self.bag_msg = Some(line);
+                self.used_item = Some(name.to_string());
+                self.item_picking = None;
+                self.cursor = 0;
+                self.bench_msg = None;
+            }
+            crate::bag_use::ItemApplyOutcome::NoEffect { message } => {
+                // gText_WontHaveEffect — the item stays in the bag and the
+                // party screen is still up (party_menu.c:4470-4490).
+                let lines: Vec<String> = message.split('\n').map(|l| l.to_string()).collect();
+                self.bench_msg = Some(lines.join("\n"));
+            }
+            crate::bag_use::ItemApplyOutcome::OpenMoveChoice { item } => {
+                // Ether family: the ROM opens a move picker on the party
+                // screen. The battle-side flow is the single engine's
+                // (`Battle::use_item` → MoveSelect); the doubles screen
+                // doesn't carry one yet, so the item is left in the bag.
+                let _ = item;
+                self.bench_msg = Some("It won't have any\neffect.".to_string());
+            }
+            _ => {
+                self.bench_msg = Some("It won't have any\neffect.".to_string());
+            }
+        }
     }
 
     // ── turn resolution ──────────────────────────────────────────────────
@@ -1104,11 +1400,25 @@ impl DoubleBattle {
                 continue;
             }
 
+            if action.is_item {
+                // HandleAction_UseItem ran the item's script when the bag
+                // handed it over; at its turn-order slot the action does
+                // nothing but spend the turn (BattleScript_PlayerUseItem:
+                // `moveendcase 15; end`, battle_scripts_2.s:130-132) — the
+                // effect itself already landed in the bag.
+                continue;
+            }
+
             if action.is_switch {
                 // HandleAction_Switch: the replacement happens at this
                 // slot's turn-order position.
                 if action.side == Side::Player && !self.player[action.slot].fainted {
-                    let old = self.player[action.slot].mon.display_name().to_string();
+                    // The outgoing mon goes back to its party row as it
+                    // stands (HP, status and all) — `player_party` is what
+                    // the session writes back.
+                    let old_slot = action.slot;
+                    self.store_battler(old_slot);
+                    let old = self.player[old_slot].mon.display_name().to_string();
                     let idx = action.target;
                     let mon = self.player_party[idx].clone();
                     let name = mon.display_name().to_string();
@@ -1384,6 +1694,7 @@ impl DoubleBattle {
                     // The snatcher aims the stolen move at whoever used it.
                     target_side: action.side,
                     is_switch: false,
+                    is_item: false,
                 };
                 // Rebound channel: straight to the move effect (no gates, no
                 // PP, no last_move — gLastMoves stays the snatcher's own).
@@ -1412,6 +1723,7 @@ impl DoubleBattle {
                     // The coater bounces the move back at its user.
                     target_side: action.side,
                     is_switch: false,
+                    is_item: false,
                 };
                 self.execute_action_inner(dex, chart, &bounced, true);
                 return;
@@ -1498,6 +1810,7 @@ impl DoubleBattle {
                 target: action.target,
                 target_side: action.target_side,
                 is_switch: false,
+                is_item: false,
             };
             return self.execute_action_inner(dex, chart, &called_action, rebound);
         }
@@ -2280,6 +2593,7 @@ impl DoubleBattle {
                 target: action.target,
                 target_side: action.target_side,
                 is_switch: false,
+                is_item: false,
             };
             self.execute_action_inner(dex, chart, &echoed, true);
             return;
@@ -4342,6 +4656,21 @@ impl DoubleBattle {
         true
     }
 
+    /// Copy the live battler's row back into its party slot: the session's
+    /// `player_party` is what it writes back to the save, and the live
+    /// `DoubleBattler` is the only copy that sees damage, status and items.
+    /// Called whenever a mon leaves the field (switch-out, faint).
+    fn store_battler(&mut self, slot: usize) {
+        let idx = self.slot_party_index[slot];
+        if idx >= self.player_party.len() {
+            return;
+        }
+        let b = &self.player[slot];
+        let mon = &mut self.player_party[idx];
+        mon.hp = b.mon.hp;
+        mon.status = Some(b.status.clone());
+    }
+
     /// After each action: mark fainted actives, pull replacements from the
     /// benches, and end the battle when a side is exhausted.
     fn faint_pass(&mut self) {
@@ -4380,6 +4709,10 @@ impl DoubleBattle {
                 continue;
             }
             self.player[slot].fainted = true;
+            // The downed mon's party row takes the battle's own state (0 HP):
+            // the session writes `player_party` back, so a stale row would
+            // resurrect it at the battle's end.
+            self.store_battler(slot);
             let bench = (2..self.player_party.len())
                 .find(|&i| self.player_party[i].hp > 0);
             if let Some(i) = bench {
@@ -5626,6 +5959,59 @@ impl DoubleBattle {
                     }
                     return true;
                 }
+                if let Some(item) = self.item_picking.clone() {
+                    // The item's party screen: same walk as the switch
+                    // picker (PARTY_LAYOUT_DOUBLE), but A hands the item to
+                    // the chosen member and B returns to the bag.
+                    self.item_t = self.item_t.saturating_add(1);
+                    self.bench_cursor_move(input);
+                    if a {
+                        if self.cursor == BENCH_CANCEL {
+                            self.item_picking = None;
+                            self.cursor = 0;
+                            self.bench_msg = None;
+                        } else if let Some(&idx) = self.bench_order().get(self.cursor) {
+                            self.give_item_to_party(dex, &item, idx);
+                        }
+                    }
+                    if b {
+                        self.item_picking = None;
+                        self.cursor = 0;
+                        self.bench_msg = None;
+                    }
+                    return true;
+                }
+                if self.bag_picking {
+                    let slots = self.bag.slots.len();
+                    if input.is_just_pressed(GbButton::Up) && self.bag_cursor > 0 {
+                        self.bag_cursor -= 1;
+                        self.bag_msg = None;
+                    }
+                    if input.is_just_pressed(GbButton::Down)
+                        && self.bag_cursor + 1 < slots
+                    {
+                        self.bag_cursor += 1;
+                        self.bag_msg = None;
+                    }
+                    if a && slots > 0 {
+                        let (name, _) = self.bag.slots[self.bag_cursor].clone();
+                        self.use_battle_item(dex, slot, &name);
+                    }
+                    if b {
+                        // Closing the bag: an item used inside it already
+                        // spent this battler's action (the ROM commits
+                        // B_ACTION_USE_ITEM when the bag hands its item id
+                        // back, battle_main.c:3290-3306); an untouched bag
+                        // just returns to the action menu.
+                        self.bag_picking = false;
+                        self.bag_cursor = 0;
+                        self.bag_msg = None;
+                        if let Some(item) = self.used_item.take() {
+                            self.commit_item_action(dex, chart, slot, &item);
+                        }
+                    }
+                    return true;
+                }
                 if self.bench_picking {
                     self.bench_t = self.bench_t.saturating_add(1);
                     // The party screen's cursor (UpdatePartySelectionDouble
@@ -5689,9 +6075,16 @@ impl DoubleBattle {
                                 self.action_list = false;
                                 self.cursor = 0;
                             }
-                            // BAG: the doubles engine has no bag of its own yet
-                            // — the cursor reaches the slot, the press is inert.
-                            1 => {}
+                            // BAG: `PlayerHandleChooseItem` hands the action
+                            // off to the bag menu (battle_controller_player.c:
+                            // 2456-2461) — the battle screen stays behind and
+                            // the bag list takes the input.
+                            1 => {
+                                self.bag_picking = true;
+                                self.bag_cursor = 0;
+                                self.bag_msg = None;
+                                self.used_item = None;
+                            }
                             2 => {
                                 self.bench_picking = true;
                                 self.bench_t = 0;
@@ -6252,23 +6645,34 @@ impl DoubleBattle {
     }
 
     pub fn draw(&self, fb: &mut FrameBuffer) {
-        // The bench picker is the battle's party screen: it replaces the whole
-        // battle screen (`CB2_ShowPartyMenuForItemUse`-style swap; a double
-        // battle uses PARTY_LAYOUT_DOUBLE).
-        if self.bench_picking {
+        // The bench picker and the bag item's target picker are the battle's
+        // party screen: they replace the whole battle screen
+        // (`CB2_ShowPartyMenuForItemUse`-style swap; a double battle uses
+        // PARTY_LAYOUT_DOUBLE).
+        if self.bench_picking || self.item_picking.is_some() {
             let order = self.bench_order();
             let party: Vec<&firered_data::pokedex::Mon> =
                 order.iter().filter_map(|&i| self.player_party.get(i)).collect();
             let usable = party.iter().filter(|m| m.hp > 0).count();
             let msg = self.bench_msg.clone().unwrap_or_else(|| {
-                firered_data::party_menu::choose_mon_message(usable, false).to_string()
+                if self.item_picking.is_some() {
+                    // PARTY_MSG_USE_ON_WHICH_MON (party_menu.c:4232 /
+                    // strings.c:312).
+                    firered_data::party_menu::USE_ON_WHICH_MON.to_string()
+                } else {
+                    firered_data::party_menu::choose_mon_message(usable, false).to_string()
+                }
             });
             crate::party_menu::draw(
                 fb,
                 firered_data::party_menu::Layout::Double,
                 &crate::party_menu::PartyScreen {
                     party: &party,
-                    age: self.bench_t,
+                    age: if self.item_picking.is_some() {
+                        self.item_t
+                    } else {
+                        self.bench_t
+                    },
                     slot_id: if self.cursor == BENCH_CANCEL {
                         None
                     } else {
@@ -6317,6 +6721,25 @@ impl DoubleBattle {
             };
             crate::battle::draw_text_shadow_ls(fb, 10, 122, head, msg_ink, msg_shadow, 0);
             crate::battle::draw_text_shadow_ls(fb, 10, 138, tail, msg_ink, msg_shadow, 0);
+        }
+        // The bag list rides over the battle screen the way the single
+        // battle's `BagMenu` does (same panel, same rows) — the battle itself
+        // stays visible behind it. Its colours are the healthbox palette's,
+        // as in the single engine (cream fill, dark-green border, dark ink).
+        if self.bag_picking {
+            let colour = |i: usize| {
+                let c = firered_data::battle_bg::healthbox_color(i);
+                Rgba::new(c[0], c[1], c[2], 255)
+            };
+            crate::battle::draw_bag_list(
+                fb,
+                &self.bag,
+                self.bag_cursor,
+                colour(firered_data::battle_bg::HEALTHBOX_FILL),
+                colour(firered_data::battle_bg::HEALTHBOX_BORDER),
+                colour(firered_data::battle_bg::HEALTHBOX_INK),
+            );
+            return;
         }
         match self.phase {
             DPhase::Choose { slot } if self.entry_done() => {
@@ -6491,7 +6914,9 @@ mod tests320 {
         let mut reserve = strong("PIKACHU", &["THUNDER_SHOCK"], 50);
         reserve.hp = 80;
         b.player_party.push(reserve);
-        b.player_party[0].hp = 1; // lead is nearly out; swap it away
+        // The lead is nearly out (the *live* battler — the party row is what
+        // the switch copies back into, M545) and steps aside.
+        b.player[0].mon.hp = 1;
         b.choose_switch(&d, &c, 0, 2); // slot 0's turn consumed
         b.choose_action(&d, &c, 1, "TACKLE", 0);
         // Both enemies faster than nothing — the switch is slot 0's turn:
@@ -6500,7 +6925,10 @@ mod tests320 {
         assert_eq!(b.slot_party_index[0], 2);
         assert!(b.messages.iter().any(|m| m.contains("Come back, CHARMANDER")));
         assert!(b.messages.iter().any(|m| m.contains("Go, PIKACHU!")));
-        assert_eq!(b.player_party[0].hp, 1, "the old lead kept its HP");
+        assert_eq!(
+            b.player_party[0].hp, 1,
+            "the outgoing lead's party row took the live HP (M545's sync)"
+        );
         // M435: the move list's PP/type cache followed the switch (the
         // refresh resolve_turn runs), so FIGHT shows PIKACHU's own move.
         let shock = d.move_("THUNDER_SHOCK").unwrap();
@@ -7957,6 +8385,7 @@ mod tests328 {
             target: 0,
             target_side: Side::Player,
             is_switch: false,
+            is_item: false,
         };
         for _ in 0..40 {
             b.enemy[0].confusion = 2;
@@ -12612,5 +13041,378 @@ mod tests544 {
             moved > 100,
             "the partner's own box rides the swing ({moved} px differ)"
         );
+    }
+}
+
+#[cfg(test)]
+mod tests545 {
+    use super::*;
+    use dotzuki_engine::render_config::RenderConfig;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn mon(species: &str, level: u8, moves: &[&str]) -> Mon {
+        let mut m = Mon::new(&dex(), species, level, moves);
+        m.speed = 50;
+        m.max_hp = 200;
+        m.hp = 200;
+        m
+    }
+
+    /// Slot 0's action menu over a board with a bench mon, and a bag holding
+    /// the items the tests reach for.
+    fn at_menu() -> DoubleBattle {
+        let d = dex();
+        let c = TypeChart::load();
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &[
+                mon("CHARMANDER", 6, &["SCRATCH", "GROWL"]),
+                mon("SQUIRTLE", 6, &["TACKLE", "TAIL_WHIP"]),
+                mon("PIKACHU", 6, &["THUNDER_SHOCK"]),
+            ],
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                mon("NIDORAN_M", 24, &["TACKLE"]),
+                mon("NIDORAN_F", 24, &["TACKLE"]),
+            ],
+            7,
+        );
+        settle_intro(&mut b, &d, &c);
+        for _ in 0..400 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        assert!(matches!(b.phase, DPhase::Choose { slot: 0 }), "the menu is up");
+        b.bag = firered_data::Bag::default();
+        b.bag.add("POTION", 3);
+        b.bag.add("X_ATTACK", 2);
+        b.bag.add("POKE_BALL", 5);
+        b.bag.add("REVIVE", 1);
+        b
+    }
+
+    fn tap(b: &mut DoubleBattle, btn: GbButton) {
+        let d = dex();
+        let c = chart();
+        let mut i = InputState::new();
+        i.begin_frame();
+        i.press(btn);
+        b.update_ui(&d, &c, &i);
+    }
+
+    /// The action menu's BAG slot: RIGHT steps onto it (`HandleInputChoose
+    /// Action`'s cursor walk, battle_controller_player.c:246-300) and A hands
+    /// over to the bag list, exactly as `PlayerHandleChooseItem` does
+    /// (battle_controller_player.c:2456-2461).
+    #[test]
+    fn the_bag_slot_opens_the_item_list() {
+        let d = dex();
+        let c = chart();
+        let mut b = at_menu();
+        tap(&mut b, GbButton::Right);
+        assert_eq!(b.cursor, 1, "the cursor sits on BAG");
+        tap(&mut b, GbButton::A);
+        assert!(b.bag_picking, "the bag list took over");
+        assert_eq!(b.bag_cursor, 0, "on the first row");
+        assert_eq!(
+            b.bag.slots[0].0, "POTION",
+            "the rows are the bag's own items"
+        );
+        // B leaves without using anything: the action menu is back and the
+        // battler still has to choose.
+        tap(&mut b, GbButton::B);
+        assert!(!b.bag_picking);
+        assert!(b.action_list, "back at FIGHT/BAG/POKéMON/RUN");
+        assert!(matches!(b.phase, DPhase::Choose { slot: 0 }));
+        assert!(b.pending[0].is_none(), "nothing was committed");
+    }
+
+    /// M545's core: a potion aimed at the *partner* heals the partner — the
+    /// item's party screen is the doubles layout, so either active is a
+    /// target (GetPartyLayoutFromBattleType → PARTY_LAYOUT_DOUBLE,
+    /// party_menu.c:5823-5830).
+    #[test]
+    fn a_potion_heals_the_partner_off_the_item_screen() {
+        let d = dex();
+        let c = chart();
+        let mut b = at_menu();
+        b.player[1].mon.hp = 40;
+        b.player_party[1].hp = 40;
+        tap(&mut b, GbButton::Right);
+        tap(&mut b, GbButton::A);
+        tap(&mut b, GbButton::A); // POTION wants a party target
+        assert_eq!(b.item_picking.as_deref(), Some("POTION"));
+        // Down once: slot 0 is the first row (the actives lead the order),
+        // the partner is the second.
+        tap(&mut b, GbButton::Down);
+        assert_eq!(b.cursor, 1, "the partner's own row");
+        tap(&mut b, GbButton::A);
+        assert!(b.item_picking.is_none(), "the item screen closed");
+        assert_eq!(b.player[1].mon.hp, 60, "SQUIRTLE took the potion");
+        assert_eq!(b.player_party[1].hp, 60, "and its party row too");
+        assert_eq!(b.player[0].mon.hp, 200, "the user is untouched");
+        assert_eq!(b.bag.count("POTION"), 2, "one potion spent");
+        assert!(
+            b.bag_msg.as_deref().unwrap().contains("HP was restored"),
+            "the ROM's own line: {:?}",
+            b.bag_msg
+        );
+        assert!(b.bag_picking, "and the bag is back up");
+    }
+
+    /// The turn belongs to the item: leaving the bag commits
+    /// `B_ACTION_USE_ITEM` for this battler (battle_main.c:3295-3306), the
+    /// partner's menu opens, and the turn resolves with the item action
+    /// spending its slot without a second effect
+    /// (`BattleScript_PlayerUseItem` is `moveendcase 15; end`).
+    #[test]
+    fn an_item_spends_the_battlers_turn() {
+        let d = dex();
+        let c = chart();
+        let mut b = at_menu();
+        b.player[1].mon.hp = 40;
+        b.player_party[1].hp = 40;
+        tap(&mut b, GbButton::Right);
+        tap(&mut b, GbButton::A);
+        tap(&mut b, GbButton::A);
+        tap(&mut b, GbButton::Down);
+        tap(&mut b, GbButton::A);
+        tap(&mut b, GbButton::B); // close the bag
+        assert!(!b.bag_picking);
+        let queued = b.pending[0].as_ref().expect("slot 0's action");
+        assert!(queued.is_item, "the action is the item");
+        assert_eq!(queued.move_name, "POTION");
+        assert!(matches!(b.phase, DPhase::Choose { slot: 1 }), "slot 1 is up");
+        assert_eq!(b.player[1].mon.hp, 60, "one potion's worth");
+        // Slot 1 attacks; the turn resolves — the item action spends its
+        // slot silently, so no second dose lands and nothing prints for it.
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert!(matches!(b.phase, DPhase::Resolve));
+        assert!(
+            !b.messages
+                .iter()
+                .any(|m| m.contains("POTION") || m.contains("restored")),
+            "the item prints nothing at its turn-order slot: {:?}",
+            b.messages
+        );
+    }
+
+    /// The party screen's own walk reaches the bench: a potion can top up a
+    /// benched mon, and that heal is what the session writes back.
+    #[test]
+    fn a_potion_can_heal_a_bench_mon() {
+        let d = dex();
+        let c = chart();
+        let mut b = at_menu();
+        b.player_party[2].hp = 30;
+        tap(&mut b, GbButton::Right);
+        tap(&mut b, GbButton::A);
+        tap(&mut b, GbButton::A);
+        tap(&mut b, GbButton::Down);
+        tap(&mut b, GbButton::Down);
+        assert_eq!(b.cursor, 2, "the bench row");
+        tap(&mut b, GbButton::A);
+        assert_eq!(b.player_party[2].hp, 50, "PIKACHU took the potion");
+        assert_eq!(b.bag.count("POTION"), 2);
+        // The battle's own two actives are untouched.
+        assert_eq!(b.player[0].mon.hp, 200);
+        assert_eq!(b.player[1].mon.hp, 200);
+        tap(&mut b, GbButton::B);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert_eq!(b.player_party[2].hp, 50, "still healed after the turn");
+    }
+
+    /// REVIVE from the item screen brings a fainted mon back — the doubles
+    /// layout greys nothing out, and the effect table decides (party_menu.c:
+    /// 4470-4490's `gText_WontHaveEffect` for the rest).
+    #[test]
+    fn a_revive_wakes_a_fainted_mon() {
+        let mut b = at_menu();
+        b.player[1].mon.hp = 0;
+        b.player[1].fainted = true;
+        b.player_party[1].hp = 0;
+        tap(&mut b, GbButton::Right);
+        tap(&mut b, GbButton::A);
+        // POTION is row 0, REVIVE sits after the others; walk to it.
+        let revive_row = b
+            .bag
+            .slots
+            .iter()
+            .position(|(n, _)| n == "REVIVE")
+            .expect("REVIVE is in the bag");
+        for _ in 0..revive_row {
+            tap(&mut b, GbButton::Down);
+        }
+        tap(&mut b, GbButton::A);
+        assert_eq!(b.item_picking.as_deref(), Some("REVIVE"));
+        tap(&mut b, GbButton::Down); // the fainted partner's row
+        assert_eq!(b.cursor, 1);
+        tap(&mut b, GbButton::A);
+        assert_eq!(b.player[1].mon.hp, 100, "half of its 200 max");
+        assert_eq!(b.player_party[1].hp, 100, "and the party row");
+        assert_eq!(b.bag.count("REVIVE"), 0, "spent");
+    }
+
+    /// X items land on the *commanded* battler, not on a chosen one:
+    /// `BattleUseFunc_StatBooster` reads
+    /// `gPlayerParty[gBattlerPartyIndexes[gBattlerInMenuId]]` (item_use.c:757),
+    /// i.e. whichever battler the menu belongs to.
+    #[test]
+    fn an_x_item_goes_to_the_acting_battler() {
+        let d = dex();
+        let c = chart();
+        let mut b = at_menu();
+        tap(&mut b, GbButton::Right);
+        tap(&mut b, GbButton::A);
+        let row = b
+            .bag
+            .slots
+            .iter()
+            .position(|(n, _)| n == "X_ATTACK")
+            .expect("X_ATTACK is in the bag");
+        for _ in 0..row {
+            tap(&mut b, GbButton::Down);
+        }
+        tap(&mut b, GbButton::A);
+        assert!(
+            b.item_picking.is_none(),
+            "no party screen: the stat booster has no target pick"
+        );
+        assert_eq!(b.player[0].stages.attack, 1, "CHARMANDER's ATTACK rose");
+        assert_eq!(b.player[1].stages.attack, 0, "the partner's did not");
+        assert_eq!(b.bag.count("X_ATTACK"), 1, "one spent");
+        assert!(
+            b.bag_msg.as_deref().unwrap().contains("ATTACK"),
+            "{:?}",
+            b.bag_msg
+        );
+        // The item still spends the turn once the bag closes.
+        tap(&mut b, GbButton::B);
+        assert!(b.pending[0].as_ref().unwrap().is_item);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert!(matches!(b.phase, DPhase::Resolve));
+        assert_eq!(b.player[0].stages.attack, 1, "the boost holds");
+    }
+
+    /// A ball in a trainer battle: the throw is blocked
+    /// (`BattleScript_TrainerBallBlock`, battle_scripts_2.s:116-122), the
+    /// ball stays in the bag and no turn is spent — the same rule the single
+    /// engine already keeps.
+    #[test]
+    fn a_ball_is_blocked_in_a_trainer_battle() {
+        let d = dex();
+        let c = chart();
+        let mut b = at_menu();
+        tap(&mut b, GbButton::Right);
+        tap(&mut b, GbButton::A);
+        let row = b
+            .bag
+            .slots
+            .iter()
+            .position(|(n, _)| n == "POKE_BALL")
+            .expect("POKE_BALL is in the bag");
+        for _ in 0..row {
+            tap(&mut b, GbButton::Down);
+        }
+        tap(&mut b, GbButton::A);
+        assert!(
+            b.bag_msg.as_deref().unwrap().contains("blocked"),
+            "{:?}",
+            b.bag_msg
+        );
+        assert_eq!(b.bag.count("POKE_BALL"), 5, "the ball stays");
+        assert!(!b.pending.iter().any(|p| p.is_some()), "no action queued");
+        tap(&mut b, GbButton::B);
+        assert!(
+            matches!(b.phase, DPhase::Choose { slot: 0 }),
+            "still this battler's menu"
+        );
+        let _ = (d, c);
+    }
+
+    /// An item with no battle use is refused with `gText_WontHaveEffect` and
+    /// nothing is consumed — the ROM only offers USE for rows whose
+    /// `ItemId_GetBattleUsage` is set (item_menu.c:1344-1358).
+    #[test]
+    fn an_unusable_item_is_refused() {
+        let mut b = at_menu();
+        b.bag.add("TOWN_MAP", 1);
+        tap(&mut b, GbButton::Right);
+        tap(&mut b, GbButton::A);
+        let row = b
+            .bag
+            .slots
+            .iter()
+            .position(|(n, _)| n == "TOWN_MAP")
+            .expect("TOWN_MAP is in the bag");
+        for _ in 0..row {
+            tap(&mut b, GbButton::Down);
+        }
+        tap(&mut b, GbButton::A);
+        assert_eq!(b.bag_msg.as_deref(), Some("It won't have any\neffect."));
+        assert_eq!(b.bag.count("TOWN_MAP"), 1, "nothing was spent");
+    }
+
+    /// The screens themselves: the bag list draws over the battle screen,
+    /// and the item's target screen is the doubles party layout carrying
+    /// "Use on which POKéMON?" (PARTY_MSG_USE_ON_WHICH_MON).
+    #[test]
+    fn the_bag_and_item_screens_draw() {
+        let d = dex();
+        let c = chart();
+        let frame = |b: &DoubleBattle| {
+            let mut fb = FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::BLACK,
+            );
+            b.draw(&mut fb);
+            fb
+        };
+        let mut b = at_menu();
+        let battle = frame(&b);
+        tap(&mut b, GbButton::Right);
+        tap(&mut b, GbButton::A);
+        let bag = frame(&b);
+        // The list's own panel sits at (8,16)-(124,116) in the single
+        // battle's bag; the battle behind it is unchanged outside the panel.
+        let ink = firered_data::battle_bg::healthbox_color(firered_data::battle_bg::HEALTHBOX_FILL);
+        let panel_px = (16..100)
+            .flat_map(|y| (8..124).map(move |x| (x, y)))
+            .filter(|(x, y)| {
+                bag.get_pixel(*x as u32, *y as u32) == Some(Rgba::new(ink[0], ink[1], ink[2], 255))
+            })
+            .count();
+        assert!(panel_px > 5000, "the bag panel is drawn ({panel_px} px)");
+        let outside = (0..240)
+            .flat_map(|x| (0..16).map(move |y| (x, y)))
+            .filter(|(x, y)| {
+                battle.get_pixel(*x as u32, *y as u32) != bag.get_pixel(*x as u32, *y as u32)
+            })
+            .count();
+        assert_eq!(outside, 0, "the battle screen still shows around it");
+        // A: the item's party screen takes the whole screen (it is a screen
+        // swap, as in the ROM).
+        tap(&mut b, GbButton::A);
+        assert_eq!(b.item_picking.as_deref(), Some("POTION"));
+        let screen = frame(&b);
+        let same_as_battle = (0..SCREEN_W)
+            .flat_map(|x| (0..SCREEN_H).map(move |y| (x, y)))
+            .filter(|(x, y)| {
+                battle.get_pixel(*x as u32, *y as u32) == screen.get_pixel(*x as u32, *y as u32)
+            })
+            .count();
+        assert!(
+            same_as_battle < (SCREEN_W * SCREEN_H) as usize / 2,
+            "the party screen replaced the battle screen ({same_as_battle} px match)"
+        );
+        let _ = (d, c);
     }
 }

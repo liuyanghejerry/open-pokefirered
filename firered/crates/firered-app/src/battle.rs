@@ -9997,22 +9997,10 @@ impl Battle {
             );
         }
 
-        // Bag list (left panel): every slot with a scrolling window —
-        // the decomp list scrolls instead of hiding entries past four.
+        // Bag list (left panel); the double battle draws the same list with
+        // its own frame colours.
         if matches!(self.phase, BattlePhase::BagMenu) {
-            draw_panel(fb, 8, 16, 116, 100, panel, border);
-            let slots = self.bag.slots.len();
-            let window_start = self.bag_cursor.saturating_sub(3).min(slots.saturating_sub(1));
-            for (row, i) in (window_start..slots).take(4).enumerate() {
-                let (name, count) = &self.bag.slots[i];
-                let y = 24 + row as i32 * 20;
-                draw_text(fb, 20, y, name, ink);
-                draw_text(fb, 90, y, &format!("x{}", count), ink);
-                if i == self.bag_cursor {
-                    draw_cursor(fb, 10, y);
-                }
-            }
-            draw_text(fb, 20, 100, "B:back", Rgba::rgb(0x80, 0x80, 0x80));
+            draw_bag_list(fb, &self.bag, self.bag_cursor, panel, border, ink);
         }
 
         // The intro's fade to the dark stage (docs/regression-m420): one step
@@ -10252,6 +10240,33 @@ pub(crate) fn draw_scroll_arrow(fb: &mut FrameBuffer, x: i32, y: i32, anim: usiz
 /// The callers place it on the ROM's own window — (168,72) for the field's
 /// `DisplayYesNoMenuDefaultYes`, (168,64) for the learn-move screen's own
 /// `sMoveRelearnerYesNoMenuTemplate` at (21,8).
+/// The bag's item list over the battle screen (the port's placeholder for the
+/// ROM's scrolling item window): four rows around `cursor`, with the `▶`
+/// cursor and the "B:back" hint. Shared by the single battle's `BagMenu`
+/// phase and the double battle's BAG action, so both screens read alike.
+pub(crate) fn draw_bag_list(
+    fb: &mut FrameBuffer,
+    bag: &firered_data::Bag,
+    cursor: usize,
+    panel: Rgba,
+    border: Rgba,
+    ink: Rgba,
+) {
+    draw_panel(fb, 8, 16, 116, 100, panel, border);
+    let slots = bag.slots.len();
+    let window_start = cursor.saturating_sub(3).min(slots.saturating_sub(1));
+    for (row, i) in (window_start..slots).take(4).enumerate() {
+        let (name, count) = &bag.slots[i];
+        let y = 24 + row as i32 * 20;
+        draw_text(fb, 20, y, name, ink);
+        draw_text(fb, 90, y, &format!("x{}", count), ink);
+        if i == cursor {
+            draw_cursor(fb, 10, y);
+        }
+    }
+    draw_text(fb, 20, 100, "B:back", Rgba::rgb(0x80, 0x80, 0x80));
+}
+
 pub(crate) fn draw_yes_no_at(
     fb: &mut FrameBuffer,
     x: i32,
