@@ -148,7 +148,15 @@ x ∉ [-16, 256]、y ∉ [-16, 128] 出屏即销毁）移植：
 
 ## 9. 电池与证据
 
-见 `battery.log`；三份原始 JSON 同目录。
+三电池全跑（每次先 `rm -rf` 输出目录）：
+
+| 电池 | 结果 |
+|---|---|
+| `content_regression.py` | **21/21 pass**（第一次跑后 12 个场景 `ConnectionRefusedError`
+  ——debug server 掉线，同一二进制原样重跑 21/21，是环境抖动不是回归） |
+| `playthrough_frlg.py` | **m01–m05 全 pass** |
+| `visual_oracle.py` | **19 场景全 pass**：18 个 **0px** + `summary_flip` **26px（0.0677%）**，
+  校准 **3/3**（ROM 自比对 0px、端口自比对 0px、注入 64px 被抓） |
 
 | 产物 | 内容 |
 |---|---|
