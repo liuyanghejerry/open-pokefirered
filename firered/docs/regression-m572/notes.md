@@ -181,3 +181,11 @@ x ∉ [-16, 256]、y ∉ [-16, 128] 出屏即销毁）移植：
 - **`AnimTask_HardwarePaletteFade`（48）**：硬件淡变的步进/收尾（`UpdateBlendRegisters`）
   与现有软件淡变单例不同，仍需要单独一个单例模型。
 - 双打档的 `sBattlerCoords[TRUE]`（四个槽）没有建模：招式动画只在单打里跑。
+
+## 主代理复跑（推送前）
+
+三份报告由主代理在**推送前 HEAD `ba903df`** 上重跑并覆盖（`engine_commit` 现即该
+提交）：content **21/21**、playthrough **m01–m05**、visual **19 场景**（18×0px +
+`summary_flip` 26px）+ **校准 3/3**；另跑 `move_animation_differential.py --selftest`
+**三层 PASS**、`cargo test -p firered-app` **994 通过 / 0 失败**、`-p firered-data`
+**261 通过**。
