@@ -1029,6 +1029,10 @@ pub struct Battle {
     /// Flinched this turn: the strike is skipped.
     player_flinched: bool,
     enemy_flinched: bool,
+    /// The foe spent its action on an item or a switch (`B_ACTION_USE_ITEM` /
+    /// `B_ACTION_SWITCH`): it has no move action this turn at all — not even
+    /// the "flinched!" line the flinch path prints.
+    enemy_action_spent: bool,
     /// Must recharge next turn (HYPER_BEAM class; consumed on skip).
     player_recharging: bool,
     enemy_recharging: bool,
@@ -1476,6 +1480,7 @@ impl Battle {
             enemy_endure: false,
             player_flinched: false,
             enemy_flinched: false,
+            enemy_action_spent: false,
             player_recharging: false,
             enemy_recharging: false,
             player_trapped: 0,
@@ -4575,6 +4580,24 @@ impl Battle {
         steps
     }
 
+    /// The per-turn battle flags (`gProtectStructs` / `gBattleScripting`):
+    /// cleared once at the top of the turn, before either side acts.
+    fn clear_turn_flags(&mut self) {
+        self.player_hurt_this_turn = false;
+        self.enemy_hurt_this_turn = false;
+        self.player_magic_coat = false;
+        self.enemy_magic_coat = false;
+        self.player_snatch = false;
+        self.enemy_snatch = false;
+        self.player_protect = false;
+        self.enemy_protect = false;
+        self.player_endure = false;
+        self.enemy_endure = false;
+        self.player_flinched = false;
+        self.enemy_flinched = false;
+        self.enemy_action_spent = false;
+    }
+
     /// `AI_TrySwitchOrUseItem` (battle_ai_switch_items.c:358-400): a trainer
     /// mon may spend the turn switching instead of attacking. `ShouldSwitch`
     /// (:302-356) decides, `GetMostSuitableMonToSwitchInto` (:428-544) picks
@@ -4848,15 +4871,21 @@ impl Battle {
     }
 
     pub fn plan_turn(&mut self, pokedex: &Pokedex, chart: &TypeChart, player_move: &str) -> Vec<Step> {
+        // The turn-scoped flags clear first (the ROM's turn start), BEFORE the
+        // foe picks its action: a foe that spends the turn on an item or a
+        // switch marks itself with the flinch below, and that mark has to
+        // survive the rest of this function.
+        self.clear_turn_flags();
         // Item use consumes the enemy's whole turn (B_ACTION_USE_ITEM): the
         // bottle message is prepended and the enemy's strike is suppressed
         // this turn via the standard flinch flag.
         let switch_step = self.try_enemy_switch(pokedex, chart);
         let item_steps = self.try_enemy_item();
         if !item_steps.is_empty() || switch_step.is_some() {
-            // B_ACTION_USE_ITEM / B_ACTION_SWITCH: the foe skips its attack
-            // this turn.
-            self.enemy_flinched = true;
+            // B_ACTION_USE_ITEM / B_ACTION_SWITCH: the foe has no move action
+            // this turn (the strike call below is skipped, without the flinch
+            // line the flag would print).
+            self.enemy_action_spent = true;
         }
         let mut enemy_move = self.pick_enemy_move(pokedex, chart);
         // A pending SWITCH consumes the turn: the foe's PURSUIT (if chosen)
@@ -4961,19 +4990,6 @@ impl Battle {
         }
 
         // Protect phase — Gen3's +4 priority lets the shield fire first.
-        // (Shields are per-turn: clear last turn's flags first.)
-        self.player_hurt_this_turn = false;
-        self.enemy_hurt_this_turn = false;
-        self.player_magic_coat = false;
-        self.enemy_magic_coat = false;
-        self.player_snatch = false;
-        self.enemy_snatch = false;
-        self.player_protect = false;
-        self.enemy_protect = false;
-        self.player_endure = false;
-        self.enemy_endure = false;
-        self.player_flinched = false;
-        self.enemy_flinched = false;
         {
             // setprotectlike (battle_script_commands.c:6220): the protect
             // family fails for the turn's last battler, and its success rate
@@ -8220,9 +8236,13 @@ impl Battle {
 
         if player_first {
             strike_inner(self, pokedex, chart, &mut steps, true, player_move_effective.clone(), false);
-            strike_inner(self, pokedex, chart, &mut steps, false, enemy_move, false);
+            if !self.enemy_action_spent {
+                strike_inner(self, pokedex, chart, &mut steps, false, enemy_move.clone(), false);
+            }
         } else {
-            strike_inner(self, pokedex, chart, &mut steps, false, enemy_move, false);
+            if !self.enemy_action_spent {
+                strike_inner(self, pokedex, chart, &mut steps, false, enemy_move.clone(), false);
+            }
             strike_inner(self, pokedex, chart, &mut steps, true, player_move_effective.clone(), false);
         }
         // Semi-invulnerable phase advance: 0 -> 1 (release next turn),
@@ -17170,6 +17190,298 @@ mod tests {
             picked,
             std::collections::BTreeSet::from(["SQUIRTLE".to_string()]),
             "only the water counter qualifies"
+        );
+    }
+
+    /// M548: the enemy item AI follows `ShouldUseItem`
+    /// (battle_ai_switch_items.c:562-674). The heal types fire on the ROM's
+    /// own thresholds — below a quarter HP, or when the wound is larger than
+    /// what the item restores (:594-601) — and the effect is applied through
+    /// the same table the player's bag uses.
+    #[test]
+    fn ai_item_heal_thresholds_follow_should_use_item() {
+        let d = dex();
+        let c = chart();
+        // The player only GROWLs, so the foe's HP moves purely through the
+        // item it drinks.
+        let mk = |hp: u16, items: &[&str]| {
+            let party = vec![Mon::new(&d, "CHARMANDER", 30, &["GROWL"])];
+            let mut b = Battle::new_trainer(
+                &d,
+                party,
+                vec![Mon::new(&d, "RATTATA", 28, &["TACKLE"])],
+                "TESTER".into(),
+                5,
+            );
+            b.trainer_items = TrainerItems::from_names(items);
+            b.enemy.max_hp = 400;
+            b.enemy.hp = hp;
+            b
+        };
+        // Below a quarter (100/400): the potion fires.
+        let mut b = mk(30, &["HYPER_POTION"]);
+        let steps = b.plan_turn(&d, &c, "GROWL");
+        let pages: Vec<(String, String)> = steps
+            .iter()
+            .filter_map(|s| match s {
+                Step::ShowTextPage(a, b2) => Some((a.clone(), b2.clone())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            pages,
+            vec![
+                ("TESTER".to_string(), "used HYPER POTION!".to_string()),
+                ("RATTATA's HYPER POTION".to_string(), "restored health!".to_string()),
+            ],
+            "the ROM's page: {{trainer}} / used {{item}}!, then {{mon}}'s {{item}} / restored health!"
+        );
+        assert_eq!(b.enemy.hp, 230, "200 from the ROM's own param table");
+        assert_eq!(b.trainer_items.len(), 0, "spent");
+        // The wound-bigger-than-the-potion arm (:599): 250 missing > 200.
+        let mut b = mk(150, &["HYPER_POTION"]);
+        let steps = b.plan_turn(&d, &c, "GROWL");
+        assert!(steps.iter().any(|s| matches!(s, Step::ShowTextPage(_, t) if t.contains("HYPER POTION"))));
+        assert_eq!(b.enemy.hp, 350, "healed by 200");
+        // A small wound above the quarter line stays untouched: 50 missing is
+        // not worth a potion.
+        let mut b = mk(350, &["HYPER_POTION"]);
+        let steps = b.plan_turn(&d, &c, "GROWL");
+        assert!(
+            !steps.iter().any(|s| matches!(s, Step::ShowTextPage(_, t) if t.contains("HYPER POTION"))),
+            "no potion on a small wound"
+        );
+        assert_eq!(b.trainer_items.len(), 1, "kept");
+        // FULL_RESTORE is its own class (checked before ITEM4_HEAL_HP, :548-549)
+        // and also clears the status flags.
+        let mut b = mk(50, &["FULL_RESTORE"]);
+        b.enemy_status = StatusCondition::Burn;
+        b.enemy.status = Some(StatusCondition::Burn);
+        let steps = b.plan_turn(&d, &c, "GROWL");
+        assert!(steps.iter().any(|s| matches!(s, Step::ShowTextPage(_, t) if t.contains("FULL RESTORE"))));
+        assert_eq!(b.enemy.hp, 400, "full restore");
+        assert!(matches!(b.enemy_status, StatusCondition::None), "and it cures");
+    }
+
+    /// AI_ITEM_CURE_CONDITION (:602-631) and the message table
+    /// (battle_main.c:4178-4193 over gTrainerItemCuredStatusStringIds):
+    /// the flags carry the matched statuses and the lowest set bit names the
+    /// one the page reports.
+    #[test]
+    fn ai_item_cure_messages_pick_the_lowest_bit() {
+        let d = dex();
+        let c = chart();
+        let mk = |status: StatusCondition, items: &[&str]| {
+            let party = vec![Mon::new(&d, "CHARMANDER", 30, &["SCRATCH"])];
+            let mut b = Battle::new_trainer(
+                &d,
+                party,
+                vec![Mon::new(&d, "RATTATA", 28, &["TACKLE"])],
+                "TESTER".into(),
+                5,
+            );
+            b.trainer_items = TrainerItems::from_names(items);
+            b.enemy_status = status;
+            b
+        };
+        let page = |b: &mut Battle| -> Option<(String, String)> {
+            b.plan_turn(&d, &c, "SCRATCH").iter().find_map(|s| match s {
+                Step::ShowTextPage(a, b2) if b2.contains("cured") || b2.contains("woke") || b2.contains("snapped") || b2.contains("defrosted") || b2.contains("healed its") => {
+                    Some((a.clone(), b2.clone()))
+                }
+                _ => None,
+            })
+        };
+        let (line, suffix) = page(&mut mk(StatusCondition::Poison, &["FULL_HEAL"])).expect("cured");
+        assert_eq!(line, "RATTATA's FULL HEAL");
+        assert_eq!(suffix, "cured poison!", "bit 4 = poison");
+        let (_, suffix) = page(&mut mk(StatusCondition::Sleep(2), &["FULL_HEAL"])).expect("cured");
+        assert_eq!(suffix, "woke it from its sleep!", "bit 5 = sleep");
+        let (_, suffix) = page(&mut mk(StatusCondition::Confusion(2), &["FULL_HEAL"])).expect("cured");
+        assert_eq!(suffix, "snapped it out of confusion!", "confusion alone is index 0");
+        let (_, suffix) = page(&mut mk(StatusCondition::Paralysis, &["FULL_HEAL"])).expect("cured");
+        assert_eq!(suffix, "cured paralysis!");
+        let (_, suffix) = page(&mut mk(StatusCondition::Freeze, &["FULL_HEAL"])).expect("cured");
+        assert_eq!(suffix, "defrosted it!");
+        let (_, suffix) = page(&mut mk(StatusCondition::Burn, &["FULL_HEAL"])).expect("cured");
+        assert_eq!(suffix, "healed its burn!");
+        // A single-status item only fires on the status its ITEM3 bit covers
+        // — and never when the mon has nothing to cure.
+        let mut b = mk(StatusCondition::Poison, &["ANTIDOTE"]);
+        assert!(page(&mut b).is_some(), "ANTIDOTE cures poison");
+        let mut b = mk(StatusCondition::Burn, &["ANTIDOTE"]);
+        assert!(page(&mut b).is_none(), "ANTIDOTE does not touch a burn");
+        assert_eq!(b.trainer_items.len(), 1, "and it stays in the tray");
+        let mut b = mk(StatusCondition::None, &["FULL_HEAL"]);
+        assert!(page(&mut b).is_none(), "nothing to cure");
+    }
+
+    /// The budget rule (battle_ai_switch_items.c:578): a later slot is only
+    /// considered while the party is small — `validMons > (itemsNo - i) + 1`
+    /// skips it.
+    #[test]
+    fn ai_item_budget_rule_skips_later_slots() {
+        let d = dex();
+        let c = chart();
+        let mk = |bench: usize| {
+            let party = vec![Mon::new(&d, "CHARMANDER", 30, &["SCRATCH"])];
+            let mut mons = vec![Mon::new(&d, "RATTATA", 28, &["TACKLE"])];
+            for _ in 0..bench {
+                mons.push(Mon::new(&d, "PIDGEY", 20, &["GUST"]));
+            }
+            let mut b = Battle::new_trainer(&d, party, mons, "TESTER".into(), 5);
+            // Slot 0 is a no-op for this board (a full-HP cure item), slot 1
+            // is the potion that would fire.
+            b.trainer_items = TrainerItems::from_names(&["ANTIDOTE", "HYPER_POTION"]);
+            b.enemy.max_hp = 400;
+            b.enemy.hp = 30;
+            b
+        };
+        // One living mon: `1 > (2-1)+1` is false, so slot 1 is reached.
+        let mut b = mk(0);
+        let steps = b.plan_turn(&d, &c, "SCRATCH");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::ShowTextPage(_, t) if t.contains("HYPER POTION"))),
+            "the second slot fires with a one-mon party"
+        );
+        // Five living mons (the active + four benched): `5 > 2` skips it.
+        let mut b = mk(4);
+        let steps = b.plan_turn(&d, &c, "SCRATCH");
+        assert!(
+            !steps.iter().any(|s| matches!(s, Step::ShowTextPage(_, t) if t.contains("HYPER POTION"))),
+            "…and is skipped once the party is big"
+        );
+        assert_eq!(b.trainer_items.no(), 2, "itemsNo is the battle-start count");
+    }
+
+    /// `AI_ITEM_NOT_RECOGNIZABLE` aborts the whole scan
+    /// (battle_ai_switch_items.c:655-656): an item the AI has no case for
+    /// hides every slot behind it.
+    #[test]
+    fn ai_item_unknown_item_aborts_the_scan() {
+        let d = dex();
+        let c = chart();
+        let mk = |items: &[&str]| {
+            let party = vec![Mon::new(&d, "CHARMANDER", 30, &["SCRATCH"])];
+            let mut b = Battle::new_trainer(
+                &d,
+                party,
+                vec![Mon::new(&d, "RATTATA", 28, &["TACKLE"])],
+                "TESTER".into(),
+                5,
+            );
+            b.trainer_items = TrainerItems::from_names(items);
+            b.enemy.max_hp = 400;
+            b.enemy.hp = 30; // the potion's own trigger is satisfied
+            b
+        };
+        let used = |b: &mut Battle| {
+            b.plan_turn(&d, &c, "SCRATCH")
+                .iter()
+                .any(|s| matches!(s, Step::ShowTextPage(_, t) if t.contains("HYPER POTION")))
+        };
+        assert!(used(&mut mk(&["HYPER_POTION"])), "control: the potion fires");
+        // ETHER carries ITEM4_HEAL_PP only — no AI case at all.
+        let mut b = mk(&["ETHER", "HYPER_POTION"]);
+        assert!(!used(&mut b), "the unknown slot aborts the scan");
+        assert_eq!(b.trainer_items.len(), 2, "nothing was spent");
+        // REVIVE is ITEM4_REVIVE | ITEM4_HEAL_HP, so it is classed as HEAL_HP
+        // and does not abort — it simply never fires (the shared table has
+        // nothing to do for a living mon).
+        let mut b = mk(&["REVIVE", "HYPER_POTION"]);
+        assert!(!used(&mut b), "REVIVE is a heal-class no-op here");
+    }
+
+    /// AI_ITEM_X_STAT and AI_ITEM_GUARD_SPEC (:632-654) only on the user's
+    /// first turn, with the pages from `gStatUpStringIds` /
+    /// `gMistUsedStringIds`.
+    #[test]
+    fn ai_item_x_stat_and_guard_spec_only_on_the_first_turn() {
+        let d = dex();
+        let c = chart();
+        // The player only SPLASHes: the foe's stat stages are then the item's
+        // own doing (GROWL would lower Attack over it).
+        let mk = |items: &[&str], turn: u32| {
+            let party = vec![Mon::new(&d, "CHARMANDER", 30, &["SPLASH"])];
+            let mut b = Battle::new_trainer(
+                &d,
+                party,
+                vec![Mon::new(&d, "RATTATA", 28, &["TACKLE"])],
+                "TESTER".into(),
+                5,
+            );
+            b.trainer_items = TrainerItems::from_names(items);
+            b.battle_turn = turn;
+            b
+        };
+        // GROWL keeps the player's half of the turn away from the foe's HP.
+        let pages = |b: &mut Battle| -> Vec<(String, String)> {
+            b.plan_turn(&d, &c, "SPLASH")
+                .iter()
+                .filter_map(|s| match s {
+                    Step::ShowTextPage(a, b2) => Some((a.clone(), b2.clone())),
+                    _ => None,
+                })
+                .collect()
+        };
+        let mut b = mk(&["X_ATTACK"], 1);
+        assert_eq!(
+            pages(&mut b),
+            vec![
+                ("TESTER".to_string(), "used X ATTACK!".to_string()),
+                ("Using X ATTACK, the ATTACK".to_string(), "of RATTATA rose!".to_string()),
+            ]
+        );
+        assert_eq!(b.enemy_stages.attack, 1, "the stage rose");
+        // Turn 2: `gDisableStructs.isFirstTurn` is gone.
+        let mut b = mk(&["X_ATTACK"], 2);
+        assert!(pages(&mut b).is_empty(), "no X item after the first turn");
+        // DIRE_HIT goes down the same class but prints "to hustle!".
+        let mut b = mk(&["DIRE_HIT"], 1);
+        let p = pages(&mut b);
+        assert_eq!(p[1], ("RATTATA used".to_string(), "DIRE HIT to hustle!".to_string()));
+        assert!(b.enemy_focus, "focus energy");
+        // GUARD_SPEC rides MIST, needs an empty mist timer, first turn only.
+        let mut b = mk(&["GUARD_SPEC"], 1);
+        let p = pages(&mut b);
+        assert_eq!(p[1], ("RATTATA became".to_string(), "shrouded in MIST!".to_string()));
+        assert!(b.enemy_mist >= 4, "MIST was set to 5 and the turn ticked one off");
+        let mut b = mk(&["GUARD_SPEC"], 1);
+        b.enemy_mist = 3;
+        assert!(pages(&mut b).is_empty(), "MIST already up");
+    }
+
+    /// A spent slot never repeats, and the item spends the foe's turn
+    /// (`B_ACTION_USE_ITEM`): no enemy strike comes out of that turn.
+    #[test]
+    fn ai_item_spends_the_turn_and_the_slot() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 30, &["GROWL"])];
+        let mut b = Battle::new_trainer(
+            &d,
+            party,
+            vec![Mon::new(&d, "RATTATA", 28, &["TACKLE"])],
+            "TESTER".into(),
+            5,
+        );
+        b.trainer_items = TrainerItems::from_names(&["POTION", "POTION"]);
+        b.enemy.max_hp = 400;
+        b.enemy.hp = 30;
+        let steps = b.plan_turn(&d, &c, "GROWL");
+        assert!(
+            !steps.iter().any(|s| matches!(s, Step::Attack { attacker_is_player: false, .. })),
+            "the item is the foe's action for the turn"
+        );
+        assert_eq!(b.trainer_items.len(), 1, "one potion spent");
+        assert_eq!(b.enemy.hp, 50, "30 + 20");
+        // The second turn spends the second one; the third has nothing left.
+        b.enemy.hp = 20;
+        b.trainer_items.spend(1);
+        let steps = b.plan_turn(&d, &c, "GROWL");
+        assert!(
+            !steps.iter().any(|s| matches!(s, Step::ShowTextPage(_, t) if t.contains("POTION"))),
+            "the tray is empty"
         );
     }
 
