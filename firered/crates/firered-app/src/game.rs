@@ -478,6 +478,9 @@ struct Npc {
     /// object wears the step frames while its task walks it. Kept apart from
     /// [`Npc::walking_to`] so the wander AI does not drive the same tile.
     script_step: bool,
+    /// The decomp's `localId` (`LOCALID_DOTTED_HOLE_THIEF`) — a second handle
+    /// for scenes that name an object no script label matches.
+    local_id: Option<String>,
     /// How far up the screen a jump has the sprite (`sprite->y2`,
     /// `sJumpY_*`); 0 on the ground.
     jump_z: i32,
@@ -4485,11 +4488,9 @@ impl MovementTask {
                         ));
                     }
                     None => {
-                        // The player's own tile crossing is the actor's walk,
-                        // which is why an in-place jump must not ask for one.
-                        if !matches!(distance, firered_data::movement::JumpDistance::InPlace) {
-                            game.player_script_dir = Some(facing(dir));
-                        }
+                        // The player's own tile crossing is the actor's walk —
+                        // but a jump crosses ledges, so the task moves them
+                        // itself (`ShiftObjectEventCoords`).
                         let (dx, dy) = match dir {
                             Dir::Down => (0, 1),
                             Dir::Up => (0, -1),
@@ -4567,7 +4568,21 @@ impl MovementTask {
                                     }
                                 }
                             }
-                            None => game.player_jump_z = z,
+                            None => {
+                                game.player_jump_z = z;
+                                // A jump crosses ledges, so the *task* moves
+                                // the player (`ShiftObjectEventCoords` +
+                                // the sprite's own movement,
+                                // src/event_object_movement.c:5748-5775) —
+                                // the actor's walk would refuse the tile.
+                                let (ax, ay) = (game.actor.px(), game.actor.py());
+                                game.actor.nudge(px - ax, py - ay);
+                                if let Some(t) = turn {
+                                    if elapsed == total / 2 {
+                                        game.actor.set_facing(t);
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -4593,13 +4608,21 @@ impl MovementTask {
             };
             // Land the walk that just finished.
             if let Some((_, _, tx, ty, ..)) = self.lerp.take() {
-                if let Some(i) = self.target {
-                    if let Some(n) = game.npcs.get_mut(i) {
-                        n.px = tx;
-                        n.py = ty;
-                        n.home = ((tx / MT as f32) as i32, (ty / MT as f32) as i32);
-                        n.script_step = false; // back to the still frame
-                        n.jump_z = 0; // and back on the ground
+                match self.target {
+                    Some(i) => {
+                        if let Some(n) = game.npcs.get_mut(i) {
+                            n.px = tx;
+                            n.py = ty;
+                            n.home = ((tx / MT as f32) as i32, (ty / MT as f32) as i32);
+                            n.script_step = false; // back to the still frame
+                            n.jump_z = 0; // and back on the ground
+                        }
+                    }
+                    None => {
+                        // A jumped player lands on the tile the arc reached.
+                        let d = game.actor.facing();
+                        game.actor
+                            .place((tx / MT as f32) as i32, (ty / MT as f32) as i32, d);
                     }
                 }
             }
@@ -4635,6 +4658,10 @@ pub(crate) enum CutsceneStep {
     /// *that* object's walk is over. `None` is the macro's `0`
     /// (`LOCALID_NONE`: the last object an `applymovement` moved).
     Wait(Option<String>),
+    /// `msgbox … MSGBOX_YESNO` behind a walk: the box opens only once the
+    /// movement before it is over (the museum turns the player to its counter
+    /// first, `PewterCity_Museum_1F/scripts.inc:34-56`).
+    Ask(String, ChoiceAction),
     /// `msgbox …` — blocks until the box is closed.
     Say(&'static str),
     /// `playse`.
@@ -4727,6 +4754,9 @@ enum ChoiceAction {
     /// The Pewter Museum ticket counter
     /// (`PewterCity_Museum_1F_EventScript_EntranceTrigger`).
     MuseumTicket,
+    /// Two Island's starter tutor asks to confer his ultimate move
+    /// (`CapeBrinkTutor_EventScript_ChooseMon`, move_tutors.inc:421-447).
+    CapeBrinkTutor,
     /// The Safari Zone counter's "play for ¥500?"
     /// (`FuchsiaCity_SafariZone_Entrance_EventScript_AskEnterSafariZone`).
     SafariEntry,
@@ -5382,6 +5412,9 @@ pub struct FireRedGame {
     /// The player's forced step direction while a cutscene walk runs (the
     /// actor's own step animation; cleared on arrival).
     pub player_script_dir: Option<Direction>,
+    /// The move the Cape Brink tutor's offer is about (`ChoiceAction::
+    /// CapeBrinkTutor` answers it).
+    pub pending_cape_brink: Option<String>,
     /// A scripted `player_run_*` is in flight: the actor runs instead of
     /// walking (`StartRunningAnim`, src/event_object_movement.c:5333-5337).
     pub player_script_run: bool,
@@ -5691,6 +5724,7 @@ impl FireRedGame {
             movements: Vec::new(),
             cutscene: None,
             player_script_dir: None,
+            pending_cape_brink: None,
             player_script_run: false,
             player_jump_z: 0,
             npc_emote: None,
@@ -8216,6 +8250,7 @@ impl FireRedGame {
             Some(ChoiceAction::MtMoonFossil(dome)) => self.mtmoon_fossil_answer(dome, yes),
             Some(ChoiceAction::OaksAide(idx)) => self.oaks_aide_answer(idx, yes),
             Some(ChoiceAction::MuseumTicket) => self.museum_ticket_answer(yes),
+            Some(ChoiceAction::CapeBrinkTutor) => self.cape_brink_answer(yes),
             Some(ChoiceAction::SafariEntry) => self.safari_entry_answer(yes),
             Some(ChoiceAction::FanClubChairman) => self.fan_club_chairman_answer(yes),
             Some(ChoiceAction::MuseumGuide) => {
@@ -8560,15 +8595,53 @@ impl FireRedGame {
         )));
     }
 
-    /// The Pewter Museum ticket counter (`PewterCity_Museum_1F/scripts.inc:
-    /// 58-90`): ¥50 a child, `checkmoney` decides whether the door opens. A
-    /// refusal (or an empty wallet) walks the player back out.
-    fn museum_ticket_ask(&mut self) {
-        self.pending_choice = Some(ChoiceAction::MuseumTicket);
-        self.dialogue = Some(Dialogue::with_choice(
-            "Yes, yes.\nIt's ¥50 for a child's ticket.\\pWould you like to come in?",
-            &["YES", "NO"],
+    /// [`ChoiceAction::CapeBrinkTutor`]: YES confers the move the offer was
+    /// made for (`CapeBrinkTutor_EventScript_TaughtMove`, move_tutors.inc:
+    /// 443-447), NO is `Text_YouRejectIt` (`:29-31`).
+    fn cape_brink_answer(&mut self, yes: bool) {
+        let Some(mv) = self.pending_cape_brink.take() else {
+            return;
+        };
+        if !yes {
+            self.dialogue =
+                Some(Dialogue::new("Gaah! You reject it?\nNo, I won't be dissuaded!"));
+            return;
+        }
+        if self.party.is_empty() {
+            return;
+        }
+        let pp = self.pokedex.move_(&mv).map(|m| m.pp).unwrap_or(5);
+        let lead = &mut self.party[0];
+        if lead.moves.len() >= 4 {
+            let old_name = lead.moves.remove(0).0;
+            if !lead.known_moves.iter().any(|k| k == &old_name) {
+                lead.known_moves.push(old_name);
+            }
+        }
+        lead.moves.push((mv.clone(), pp));
+        self.notice = Some(format!("The TUTOR taught your lead POKéMON {}!", mv));
+        self.dialogue = Some(Dialogue::new(
+            "Gasp, gasp, gasp…\\pI didn't think I could teach that\\nmove while I still lived…",
         ));
+    }
+
+    /// The Pewter Museum ticket counter (`PewterCity_Museum_1F/scripts.inc:
+    /// 34-90`): the player turns to the counter, ¥50 a child, and `checkmoney`
+    /// decides whether the door opens. A refusal (or an empty wallet) walks the
+    /// player back out — see [`Self::museum_ticket_answer`].
+    fn museum_ticket_ask(&mut self) {
+        self.start_cutscene(vec![
+            CutsceneStep::Move {
+                who: None,
+                label: "Common_Movement_WalkInPlaceFasterRight",
+                wait: true,
+            },
+            CutsceneStep::Ask(
+                "Yes, yes.\nIt's ¥50 for a child's ticket.\\pWould you like to come in?"
+                    .to_string(),
+                ChoiceAction::MuseumTicket,
+            ),
+        ]);
     }
 
     /// The ticket answer: money short of ¥50 is the decomp's
@@ -8667,6 +8740,55 @@ impl FireRedGame {
         self.npcs
             .retain(|n| n.script != "PewterCity_EventScript_RunningShoesAide");
         true
+    }
+
+    /// The sapphire thief's drop-in and exit
+    /// (`SixIsland_DottedHole_SapphireRoom/scripts.inc:13-53`): he is off the
+    /// field until the scene puts him above the pit, slides nine tiles down
+    /// (`…_Movement_ThiefFallIn`, `:198-212`), says his piece, and walks out
+    /// with the gem. The two messages are the decomp's own.
+    fn thief_drops_in(&mut self) {
+        const THIEF: &str = "LOCALID_DOTTED_HOLE_THIEF";
+        let Some(t) = self.scene_object(THIEF) else {
+            return;
+        };
+        // `setobjectxyperm LOCALID_DOTTED_HOLE_THIEF, 5, 0`: the slide starts
+        // at the very top of the shaft.
+        self.npcs[t].hidden = false;
+        self.npcs[t].px = 5.0 * MT as f32;
+        self.npcs[t].py = 0.0;
+        self.npcs[t].home = (5, 0);
+        self.npcs[t].facing = Direction::Down;
+        // The exit label follows the player's facing (VAR_FACING): the thief
+        // stands above, below or beside the pedestal.
+        let exit = match self.actor.facing() {
+            Direction::Up => "SixIsland_DottedHole_SapphireRoom_Movement_ThiefExitNorth",
+            Direction::Down => "SixIsland_DottedHole_SapphireRoom_Movement_ThiefExitSouth",
+            _ => "SixIsland_DottedHole_SapphireRoom_Movement_ThiefExitEastWest",
+        };
+        self.start_cutscene(vec![
+            CutsceneStep::Se("SE_FALL"),
+            CutsceneStep::Move {
+                who: Some(THIEF.into()),
+                label: "SixIsland_DottedHole_SapphireRoom_Movement_ThiefFallIn",
+                wait: true,
+            },
+            CutsceneStep::Se("SE_M_STRENGTH"),
+            CutsceneStep::Say(
+                "Fufu… Fufufufu…\\nI guessed right.\\pI was right in tailing you!",
+            ),
+            CutsceneStep::Say(
+                "I knew that there was a SAPPHIRE\\nhere, so it belongs to me!\\pI'll sell it to TEAM ROCKET for\\nserious money.\\p…D-don't glare at me like that!\\pIf you want it back, why don't you\\ngo get it after I sell it?\\pI'll even tell you one of the\\npasswords to TEAM ROCKET's\\lWAREHOUSE.\\pThe WAREHOUSE password I know is\\n“Yes, nah, CHANSEY.”\\pI'm done.\\nDon't think badly of me!",
+            ),
+            CutsceneStep::Move {
+                who: None,
+                label: "SixIsland_DottedHole_SapphireRoom_Movement_PlayerWatchThiefExit",
+                wait: true,
+            },
+            CutsceneStep::Move { who: Some(THIEF.into()), label: exit, wait: true },
+            CutsceneStep::Se("SE_EXIT"),
+            CutsceneStep::Remove(THIEF.into()),
+        ]);
     }
 
     fn safari_entry_answer(&mut self, yes: bool) {
@@ -8792,9 +8914,24 @@ impl FireRedGame {
                 self.vars.set("VAR_MAP_SCENE_VIRIDIAN_CITY_GYM_DOOR", 1);
                 return false; // the warp's own gate takes over
             }
-            self.dialogue =
-                Some(Dialogue::new("VIRIDIAN GYM's doors are locked..."));
-            self.push_player_back(Direction::Up);
+            // The doorstep scene (`ViridianCity_EventScript_GymDoorLocked`,
+            // ViridianCity/scripts.inc:43-53): the player faces the doors,
+            // reads the sign, and hops back down the ledge (`jump_2_down` —
+            // two tiles in 32 frames, `DoJumpSpriteMovement`,
+            // src/event_object_movement.c:9089-9121).
+            self.start_cutscene(vec![
+                CutsceneStep::Move {
+                    who: None,
+                    label: "Common_Movement_WalkInPlaceFasterUp",
+                    wait: true,
+                },
+                CutsceneStep::Say("VIRIDIAN GYM's doors are locked..."),
+                CutsceneStep::Move {
+                    who: None,
+                    label: "ViridianCity_Movement_JumpDownLedge",
+                    wait: true,
+                },
+            ]);
             return true;
         }
         if script.starts_with("ViridianCity_EventScript_TutorialTrigger") {
@@ -9326,12 +9463,21 @@ impl FireRedGame {
         };
         let target = match who {
             None => None,
-            Some(script) => match self.npcs.iter().position(|n| n.script == script) {
+            Some(handle) => match self.scene_object(handle) {
                 Some(i) => Some(i),
                 None => return,
             },
         };
         self.movements.push(MovementTask::new(target, seq));
+    }
+
+    /// The object a scene names: the decomp's `applymovement` takes a localId
+    /// (`LOCALID_DOTTED_HOLE_THIEF`), the port's hand-written scenes mostly a
+    /// script label — both are handles on the same `Npc`.
+    fn scene_object(&self, handle: &str) -> Option<usize> {
+        self.npcs
+            .iter()
+            .position(|n| n.script == handle || n.local_id.as_deref() == Some(handle))
     }
 
     /// The cutscene clock: the next step runs once the field is quiet again
@@ -9384,7 +9530,7 @@ impl FireRedGame {
                 // `waitmovement <object>`: hold the queue on that object's
                 // task; `None` is the last one an `applymovement` started.
                 let target = match who {
-                    Some(script) => self.npcs.iter().position(|n| n.script == script),
+                    Some(handle) => self.scene_object(&handle),
                     None => self.movements.last().and_then(|t| t.target),
                 };
                 if let Some(target) = target {
@@ -9397,7 +9543,13 @@ impl FireRedGame {
                     }
                 }
             }
-            CutsceneStep::Remove(script) => self.npcs.retain(|n| n.script != script),
+            CutsceneStep::Ask(text, action) => {
+                self.pending_choice = Some(action);
+                self.dialogue = Some(Dialogue::with_choice(&text, &["YES", "NO"]));
+            }
+            CutsceneStep::Remove(handle) => self
+                .npcs
+                .retain(|n| n.script != handle && n.local_id.as_deref() != Some(&handle)),
             CutsceneStep::Flag(flag) => self.story_flags.push(flag),
             CutsceneStep::SetVar(name, value) => self.vars.set(name, value),
         }
@@ -12285,15 +12437,16 @@ impl FireRedGame {
                 continue;
             }
             // DottedHole SapphireRoom scene state: the gem is gone once the
-            // thief stole it; the thief is told by the scene dialogue and
-            // never spawns; Birth Island's triangle shatters after Deoxys.
+            // thief stole it, and the thief himself is off the field until
+            // the scene drops him in (`addobject`, scripts.inc:14 — the
+            // spawned-`hidden` half lives at the `hidden:` field below).
+            // Birth Island's triangle shatters after Deoxys.
             let gem_stolen = o.script
                 == "SixIsland_DottedHole_SapphireRoom_EventScript_Sapphire"
                 && story_flags.iter().any(|f| f == "sapphire_stolen");
-            let scene_thief = o.local_id.as_deref() == Some("LOCALID_DOTTED_HOLE_THIEF");
             let triangle_broken = o.script == "BirthIsland_Exterior_EventScript_Triangle"
                 && story_flags.iter().any(|f| f == "deoxys_fought");
-            if gem_stolen || scene_thief || triangle_broken {
+            if gem_stolen || triangle_broken {
                 continue;
             }
             // Lostelle (FRLG RESCUED_LOSTELLE): in Berry Forest before the
@@ -12488,7 +12641,12 @@ impl FireRedGame {
                 py: bpy,
                 facing: if let Some(t) = story { t.4 } else { start_facing },
                 home_facing: if let Some(t) = story { t.4 } else { start_facing },
-                hidden: false,
+                // `addobject`-only objects wait off the field: the DottedHole
+                // thief is spawned by the sapphire scene (`addobject
+                // LOCALID_DOTTED_HOLE_THIEF`, SixIsland_DottedHole_SapphireRoom
+                // /scripts.inc:14) and not before.
+                hidden: o.local_id.as_deref() == Some("LOCALID_DOTTED_HOLE_THIEF"),
+                local_id: o.local_id.clone(),
                 text: o.text.clone(),
                 tower_opponent: None,
                 movement,
@@ -12522,8 +12680,7 @@ impl FireRedGame {
                 walk_parity: false,
                 script_step: false,
                 jump_z: 0,
-            });
-        }
+            });        }
         (sprites, npcs)
     }
 
@@ -14709,14 +14866,15 @@ mod tests {
         }
     }
 
-    /// Idle out the trainer sight ritual (M273: exclam 32 + 16/tile walk)
-    /// until the battle starts. Zero frames when no ritual is running.
+    /// Idle out the trainer sight ritual (M562: 60-frame exclamation — the
+    /// icon's own 4/4/52 animation — then 16 frames per tile walked) until the
+    /// battle starts. Zero frames when no ritual is running.
     fn pump_sight(g: &mut FireRedGame) {
         if g.sight_anim.is_none() {
             return;
         }
         let mut input = InputState::new();
-        for _ in 0..120 {
+        for _ in 0..240 {
             input.begin_frame();
             g.update(&input);
             if g.sight_anim.is_none() {
@@ -16896,8 +17054,36 @@ mod tests {
         // The trainer watches his ray even from afar: player at ray edge (24,10).
         let mut g2 = game_on("Route3", 24, 10);
         g2.update(&InputState::new());
+        // The ritual's "!" is the emote icon itself (M562):
+        // `FieldEffectStart(FLDEFF_EXCLAMATION_MARK_ICON)`,
+        // src/trainer_see.c:298-299.
+        assert!(
+            matches!(
+                g2.npc_emote,
+                Some((_, firered_data::emotes::Emote::Exclamation, _))
+            ),
+            "the ritual raises the exclamation bubble"
+        );
         pump_sight(&mut g2); // the ritual runs before the battle exists
         assert!(g2.battle.is_some(), "standing on the ray edge must be seen");
+    }
+
+    /// M562：博物馆的三个门口先让玩家转向柜台
+    /// （`Common_Movement_WalkInPlaceFasterRight`，PewterCity_Museum_1F/
+    /// scripts.inc:34-56），转完才开 ¥50 的 YES/NO 框。
+    #[test]
+    fn the_museum_counter_turns_the_player_before_the_ask() {
+        let mut g = game_on("PewterCity_Museum_1F", 13, 6);
+        g.run_coord_script("PewterCity_Museum_1F_EventScript_EntranceTriggerMid");
+        idle_frames(&mut g, 1); // the walk-in-place step is begun
+        assert_eq!(g.vars.get("VAR_TEMP_1"), 1, "the middle doorway's own row");
+        assert!(g.movements.iter().any(|t| t.waited), "the turn is waited on");
+        assert!(g.dialogue.is_none(), "the box waits for the turn");
+        idle_frames(&mut g, 8);
+        assert_eq!(g.actor.facing(), Direction::Right, "turned to the counter");
+        until_choice(&mut g);
+        let ask = g.dialogue.as_ref().unwrap().text();
+        assert!(ask.contains("¥50"), "{ask}");
     }
 
     /// The sight-approach walk plays the decomp walk anim (same tables for
@@ -20361,11 +20547,19 @@ mod tests {
         // tile back down (scripts.inc:193-199).
         idle_frames(&mut g, 20);
         assert_eq!(g.actor.tile(), (22, 12), "walked back off the row");
-        // Gym doorstep: locked without badges.
+        // Gym doorstep: locked without badges. The scene turns the player to
+        // the doors, says its line, then hops two tiles back down the ledge
+        // (`ViridianCity_Movement_JumpDownLedge` = `jump_2_down`).
         g.teleport(36, 10);
         step(&mut g, GbButton::Down, STEP); // onto (36,11)
+        until_dialogue(&mut g, 60);
         let d = g.dialogue.as_ref().expect("gym locked");
         assert!(d.text().contains("doors are locked"), "{}", d.text());
+        assert_eq!(g.actor.facing(), Direction::Up, "facing the doors");
+        close_dialogue(&mut g);
+        idle_frames(&mut g, 36); // the two-tile hop down
+        assert_eq!(g.actor.tile(), (36, 13), "back down the ledge");
+        assert_eq!(g.player_jump_z, 0, "and back on the ground");
         // With the seven badges the doorstep stays quiet.
         let mut g2 = game_on("ViridianCity", 36, 10);
         for l in ["LEADER_BROCK","LEADER_MISTY","LEADER_LT_SURGE","LEADER_ERIKA",
@@ -23752,10 +23946,24 @@ mod tests {
         );
         press(&mut g, GbButton::Up);
         assert_eq!(g.map.name(), "SixIsland_DottedHole_1F", "hole entered");
-        // SapphireRoom: the pickup is interrupted by the thief.
+        // SapphireRoom: the pickup springs the thief's scene (scripts.inc:4-55).
         let mut g2 = game_on("SixIsland_DottedHole_SapphireRoom", 7, 8);
-        assert!(!g2.npcs.iter().any(|n| n.tile() == (5, 9)),
-            "thief never spawns");
+        let thief_tile = |g: &FireRedGame| {
+            g.npcs
+                .iter()
+                .find(|n| n.local_id.as_deref() == Some("LOCALID_DOTTED_HOLE_THIEF"))
+                .map(|n| n.tile())
+        };
+        // He is spawned off the field (`addobject` on the scene's own line)
+        // — not standing in the pit.
+        assert_eq!(thief_tile(&g2), Some((5, 9)));
+        assert!(
+            g2.npcs
+                .iter()
+                .all(|n| n.local_id.as_deref() != Some("LOCALID_DOTTED_HOLE_THIEF")
+                    || n.hidden),
+            "the thief is hidden until the scene drops him in"
+        );
         press(&mut g2, GbButton::Up); // face the sapphire (7,7)
         press(&mut g2, GbButton::A);
         assert!(g2.story_flags.iter().any(|f| f == "sapphire_stolen"));
@@ -23773,6 +23981,23 @@ mod tests {
                     == "SixIsland_DottedHole_SapphireRoom_EventScript_Sapphire"),
             "gem object removed"
         );
+        // `setobjectxyperm …, 5, 0` + `addobject`: he appears at the top of
+        // the shaft and slides nine tiles down (`slide_down` ×9 at
+        // MOVE_SPEED_FASTEST = 2 frames a tile, held by `disable_anim`).
+        assert_eq!(thief_tile(&g2), Some((5, 0)), "he drops from the roof");
+        close_dialogue(&mut g2); // "found a SAPPHIRE!"
+        idle_frames(&mut g2, 30);
+        assert_eq!(thief_tile(&g2), Some((5, 9)), "nine tiles down the shaft");
+        until_dialogue(&mut g2, 300);
+        let taunt = g2.dialogue.as_ref().unwrap().text();
+        assert!(taunt.contains("I was right in tailing you!"), "{taunt}");
+        close_dialogue(&mut g2);
+        until_dialogue(&mut g2, 300);
+        let line = g2.dialogue.as_ref().unwrap().text();
+        assert!(line.contains("Yes, nah, CHANSEY"), "{line}");
+        close_dialogue(&mut g2);
+        idle_frames(&mut g2, 200); // the watch turn + his exit walk
+        assert_eq!(thief_tile(&g2), None, "he leaves with the gem");
         // The warehouse door opens for good once the password is known.
         let mut g3 = game_on("FiveIsland_Meadow", 12, 22);
         press(&mut g3, GbButton::Up);
@@ -24054,11 +24279,29 @@ mod tests {
             .expect("friendship gate")
             .text()
             .contains("trust"));
-        // Bonded: BLAST_BURN taught, once.
+        // Bonded: he hops on the spot facing the player and makes his offer
+        // (M562: `Movement_JumpInPlaceUp` — we face him from the south —
+        // then the YES/NO box; move_tutors.inc:406-425).
         g.dialogue = None;
         g.party[0].friendship = 200;
         press(&mut g, GbButton::A);
+        assert!(g.cutscene.is_some(), "the hop + ask are queued");
+        idle_frames(&mut g, 2); // the hop begins the frame after it is started
+        let tutor = g
+            .npcs
+            .iter()
+            .position(|n| n.script.ends_with("EventScript_StarterTutor"))
+            .expect("the tutor");
+        assert!(g.npcs[tutor].jump_z < 0, "he hops on the spot");
+        assert!(!g.npcs[tutor].script_step, "a jump is in the air, not a step");
+        assert_eq!(g.npcs[tutor].facing, Direction::Down, "facing the player");
+        until_choice(&mut g);
+        let ask = g.dialogue.as_ref().unwrap().text();
+        assert!(ask.contains("CHARIZARD") && ask.contains("BLAST BURN"), "{ask}");
+        press(&mut g, GbButton::A); // YES
         assert!(g.party[0].moves.iter().any(|(n, _)| n == "BLAST_BURN"));
+        let taught = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(taught.contains("I didn't think I could teach"), "{taught}");
         g.dialogue = None;
         press(&mut g, GbButton::A);
         assert_eq!(
@@ -24070,6 +24313,18 @@ mod tests {
             1,
             "taught once"
         );
+        // …and a NO leaves the move out (`Text_YouRejectIt`).
+        let mut g3 = game_on("TwoIsland_CapeBrink_House", 4, 5);
+        g3.party[0] = firered_data::Mon::new(&g3.pokedex, "CHARIZARD", 50, &["FLAMETHROWER"]);
+        g3.party[0].friendship = 200;
+        press(&mut g3, GbButton::Up);
+        press(&mut g3, GbButton::A);
+        until_choice(&mut g3);
+        press(&mut g3, GbButton::Down);
+        press(&mut g3, GbButton::A); // NO
+        assert!(!g3.party[0].moves.iter().any(|(n, _)| n == "BLAST_BURN"));
+        let no = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(no.contains("You reject it"), "{no}");
     }
 
     /// Ticket routes (期4): Celio hands out MYSTIC/AURORA TICKET once the
@@ -33850,10 +34105,12 @@ impl GameLoop for FireRedGame {
                     self.pick_up_item(i, "RUBY");
                     return;
                 }
-                // DottedHole SapphireRoom: the pickup triggers the thief
-                // scene (FRLG SapphireRoom): a scientist drops in, steals
-                // the gem and blurts the warehouse password on his way out
-                // (FLAG_LEARNED_YES_NAH_CHANSEY -> the Five Island door).
+                // DottedHole SapphireRoom: the pickup springs the thief's
+                // scene (SixIsland_DottedHole_SapphireRoom/scripts.inc:4-55).
+                // He drops in from above the pit (`setobjectxyperm …, 5, 0`
+                // + `addobject` + `…_Movement_ThiefFallIn`, `:13-17` — a
+                // `slide_down` ×9 held by `disable_anim`), taunts, and leaves
+                // the way he came (`…_ThiefExit*`, `:47-53`).
                 if self.npcs[i].script
                     == "SixIsland_DottedHole_SapphireRoom_EventScript_Sapphire"
                 {
@@ -33866,9 +34123,9 @@ impl GameLoop for FireRedGame {
                         self.story_flags.push("learned_warehouse_password".into());
                         self.picked_items.push(self.npcs[i].script.clone());
                         self.npcs.remove(i);
-                        self.dialogue = Some(Dialogue::new(
-                            "Took the SAPPHIRE!\\p...A trapdoor snapped open!\\pA SCIENTIST snatched the SAPPHIRE and fled!\\p\"The guys at the WAREHOUSE will pay me for this.\\nThe password's YES NAH CHANSEY. ...whoops!\"",
-                        ));
+                        self.thief_drops_in();
+                        self.dialogue =
+                            Some(Dialogue::new("{P} found a SAPPHIRE!"));
                     }
                     return;
                 }
@@ -34448,16 +34705,31 @@ impl GameLoop for FireRedGame {
                             Some(format!("The lead POKéMON already knows {}!", mv));
                         return;
                     }
-                    let pp = self.pokedex.move_(mv).map(|m| m.pp).unwrap_or(5);
-                    if lead.moves.len() >= 4 {
-                        let old_name = lead.moves.remove(0).0;
-                        if !lead.known_moves.iter().any(|k| k == &old_name) {
-                            lead.known_moves.push(old_name);
-                        }
-                    }
-                    lead.moves.push((mv.to_string(), pp));
-                    self.notice =
-                        Some(format!("The TUTOR taught your lead POKéMON {}!", mv));
+                    // He hops on the spot facing the player, then asks
+                    // (`CapeBrinkTutor_EventScript_ChooseMon` → the four
+                    // `…_JumpInPlace*` calls, move_tutors.inc:406-411 +
+                    // `Movement_JumpInPlace*`, `:510-523`), and confers the
+                    // move on YES (`:421-447`). The player's facing picks which
+                    // jump (VAR_FACING in the decomp).
+                    let tutor = self.npcs[i].script.clone();
+                    let jump = match self.actor.facing() {
+                        Direction::Up => "Movement_JumpInPlaceDown",
+                        Direction::Down => "Movement_JumpInPlaceUp",
+                        Direction::Left => "Movement_JumpInPlaceRight",
+                        Direction::Right => "Movement_JumpInPlaceLeft",
+                    };
+                    let species = self.party[0].species.clone();
+                    let pretty = mv.replace('_', " ");
+                    self.pending_cape_brink = Some(mv.to_string());
+                    self.start_cutscene(vec![
+                        CutsceneStep::Move { who: Some(tutor), label: jump, wait: true },
+                        CutsceneStep::Ask(
+                            format!(
+                                "Oh! This is the one!\nThis is the POKéMON!\\pThis {species} is worthy of\nlearning my ultimate move!\\pWill you allow it?\\pWill you allow your {species} to\nlearn my {pretty}?"
+                            ),
+                            ChoiceAction::CapeBrinkTutor,
+                        ),
+                    ]);
                     return;
                 }
                 // Move tutors (Counter machine, museum Seismic Toss, etc.):
@@ -35650,6 +35922,15 @@ impl GameLoop for FireRedGame {
                 n.walk_parity = false;
             }
             self.sight_anim = Some(SightAnim { npc, tid, phase: 0, frame: 0, remaining });
+            // The ritual's "!" is the exclamation field effect
+            // (`FieldEffectStart(FLDEFF_EXCLAMATION_MARK_ICON)`,
+            // src/trainer_see.c:298-299): the same 60-frame bubble an
+            // `emote_exclamation_mark` raises.
+            self.npc_emote = Some((
+                Some(npc),
+                firered_data::emotes::Emote::Exclamation,
+                0,
+            ));
             return;
         }
 
@@ -35909,18 +36190,9 @@ impl GameLoop for FireRedGame {
         }
 
         // Trainer sight: the exclamation hangs over the trainer while the
-        // ritual runs (trainer_see.c FLDEFF_EXCLAMATION_MARK_ICON — the same
-        // icon the emote bubbles use, with the sight ritual's own 32-frame
-        // approximation; see the notes).
-        if let Some(sa) = &self.sight_anim {
-            if let Some(n) = self.npcs.get(sa.npc) {
-                let sx = (n.px as i32 - cam_x).max(0);
-                let sy = (n.py as i32 - cam_y).max(0) - 14;
-                if sy >= 0 {
-                    crate::battle::draw_text(fb, sx + 4, sy, "!", Rgba::rgb(0xF8, 0xF8, 0xF8));
-                }
-            }
-        }
+        // ritual runs — it is the same `npc_emote` bubble the movement
+        // actions raise (`FieldEffectStart(FLDEFF_EXCLAMATION_MARK_ICON)`,
+        // src/trainer_see.c:298-299), drawn further down this function.
 
         // An emote bubble (`MovementAction_Emote*` → `FLDEFF_*_ICON`): the
         // ROM's own 16x16 icon over the object, following its 4/4/52
@@ -36148,10 +36420,13 @@ struct SightAnim {
     remaining: u32, // tiles left to walk
 }
 
-/// Exclamation display frames: the icon physics (sData3 = -5 with unit
-/// gravity) bounces for exactly 11 frames; the remaining hold is the
-/// sprite-anim dwell (graphics-dependent — approximated, documented).
-const SIGHT_EXCL_FRAMES: u32 = 32;
+/// The sight ritual's "!" is the ROM's own emote icon
+/// (`FieldEffectStart(FLDEFF_EXCLAMATION_MARK_ICON)`, src/trainer_see.c:298-299)
+/// and `TrainerSeeFunc_WaitExclMark` (`:307-310`) holds until the *field
+/// effect* is gone — the 4/4/52 animation's full 60 frames
+/// (`firered_data::emotes::Emote::LIFETIME`), not M273's old 32-frame stand-in.
+/// Phase 0 shows `self.npc_emote`, which runs that clock.
+const SIGHT_EXCL_FRAMES: u32 = firered_data::emotes::Emote::LIFETIME;
 
 /// One line of Latin-font text at (x, y) — the glyph loop the dialogue box
 /// shares with its YES/NO prompt.
