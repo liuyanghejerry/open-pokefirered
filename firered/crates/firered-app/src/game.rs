@@ -11426,6 +11426,22 @@ impl FireRedGame {
          "VIRIDIAN POKéMON GYM\nLEADER: GIOVANNI\\pWINNING TRAINERS:\n{RIVAL}, {PLAYER}"),
     ];
 
+    /// The club's far table, per member
+    /// (`SaffronCity_PokemonTrainerFanClub/scripts.inc:96-152`): every
+    /// `…_MoveMember<N>ToFarTable` is a `setobjectxyperm` + a movement type.
+    /// A member who is **not** the player's fan sits here instead of the
+    /// near table.
+    const FAN_CLUB_FAR_TABLE: [(i32, i32, Direction); firered_data::fan_club::NUM_MEMBERS] = [
+        (5, 2, Direction::Up),    // 1 BATTLE GIRL
+        (7, 4, Direction::Left),  // 2 YOUNGSTER
+        (2, 2, Direction::Up),    // 3 GENTLEMAN
+        (3, 4, Direction::Right), // 4 LITTLE GIRL
+        (4, 6, Direction::Up),    // 5 ROCKER
+        (10, 3, Direction::Up),   // 6 WOMAN
+        (7, 5, Direction::Left),  // 7 BEAUTY
+        (9, 6, Direction::Left),  // 8 BLACK BELT
+    ];
+
     /// The four fan-club members the Hall of Fame puts on the map
     /// (`FlagClear(FLAG_HIDE_SAFFRON_FAN_CLUB_*)`,
     /// trainer_fan_club.c:66-69). They start hidden, so `spawn_npcs` keeps
@@ -11991,6 +12007,25 @@ impl FireRedGame {
         // OnFrame fires the first-fans scene while the club's scene var still
         // reads 1 — `MeetFirstFans` ends by setting it to 2.
         if map_name == "SaffronCity_PokemonTrainerFanClub" {
+            // `setobjectxyperm` per member: a non-fan sits at the far table
+            // (the first-fans scene's own `SetMemberPosForFirstMeeting` moves
+            // members 4-8 the same way, and `UpdateFanMemberPositions` does it
+            // for every non-fan once the club is live).
+            let counter_now = self.fan_counter();
+            for (member, (x, y, facing)) in Self::FAN_CLUB_FAR_TABLE.iter().enumerate() {
+                let script = firered_data::fan_club::MEMBERS[member].script;
+                let far = !firered_data::fan_club::is_fan(counter_now, member)
+                    && self.fan_club_scene() >= 1;
+                if let Some(n) = self.npcs.iter_mut().find(|n| n.script == script) {
+                    if far {
+                        n.px = (x * MT) as f32;
+                        n.py = (y * MT) as f32;
+                        n.home = (*x, *y);
+                        n.facing = *facing;
+                        n.movement = NpcMovement::Fixed;
+                    }
+                }
+            }
             let mut counter = self.fan_counter();
             let lose_timer = self
                 .vars
@@ -27314,6 +27349,38 @@ mod tests {
         let rated = g.dialogue.as_ref().unwrap().text();
         assert!(rated.contains("May I see your first POKéMON?"), "{rated}");
         assert!(rated.contains("warming up"), "friendship 73: {rated}");
+    }
+
+    /// M559：粉丝俱乐部成员的换桌（`…_UpdateFanMemberPositions` 的
+    /// `setobjectxyperm`，`SaffronCity_PokemonTrainerFanClub/scripts.inc:
+    /// 76-152`）：不是粉丝的人坐远桌。
+    #[test]
+    fn fan_club_members_move_to_the_far_table() {
+        let mut g = game_on("SaffronCity_PokemonTrainerFanClub", 7, 14);
+        g.fan_club_game_clear(); // members 1-3 are fans, the club is on the map
+        g.enter_map("SaffronCity_PokemonTrainerFanClub", 7, 14);
+        let tile = |g: &FireRedGame, name: &str| {
+            g.npcs
+                .iter()
+                .find(|n| n.script.contains(name))
+                .map(|n| n.tile())
+        };
+        assert_eq!(tile(&g, "CrushGirl"), Some((7, 13)), "a fan stays put");
+        assert_eq!(tile(&g, "Youngster"), Some((3, 13)));
+        assert_eq!(tile(&g, "Gentleman"), Some((3, 12)));
+        // Not fans: the five late members sit at the far table.
+        assert_eq!(tile(&g, "LittleGirl"), Some((3, 4)));
+        assert_eq!(tile(&g, "Rocker"), Some((4, 6)));
+        assert_eq!(tile(&g, "Woman"), Some((10, 3)));
+        assert_eq!(tile(&g, "Beauty"), Some((7, 5)));
+        assert_eq!(tile(&g, "BlackBelt"), Some((9, 6)));
+
+        // Losing the first three fans moves them over too.
+        g.set_fan_counter(0);
+        g.enter_map("SaffronCity_PokemonTrainerFanClub", 7, 14);
+        assert_eq!(tile(&g, "CrushGirl"), Some((5, 2)));
+        assert_eq!(tile(&g, "Youngster"), Some((7, 4)));
+        assert_eq!(tile(&g, "Gentleman"), Some((2, 2)));
     }
 
     /// A wallet short of the price gets `…_Text_NotEnoughMoney` and the can
