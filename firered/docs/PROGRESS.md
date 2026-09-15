@@ -3,14 +3,36 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M534：背包容量模型，分支台词表 158 → 178 行）**：
-469 个里程碑小节、534 轮迭代；本机测试 1044 全绿（app 816 + data 228；开
-`--features audio` 时 app 824），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M535：双打战斗画面——四框槽位勘误 + 双方队伍球条）**：
+470 个里程碑小节、535 轮迭代；本机测试 1050 全绿（app 822 + data 228；开
+`--features audio` 时 app 830），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
 最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（178 行台词
 0 diff、注入故障校准 3/3）。
 
-最近一轮（M534）把 M531–M533 notes 里反复出现的**背包容量**补上：五只口袋按原作
+最近一轮（M535）把双打的**战斗画面**按原作量齐并补上缺口。M428/M429 已经把双打
+场地和两片 doubles 血条框美术接上，这轮逐条量坐标时发现**玩家侧两个框的内容整体
+错位 8px**：原作 `UpdateNickInHealthbox` 给玩家框贴昵称是主精灵 tile 2（美术 x16）、
+给敌人框是 tile 1（x8，battle_interface.c:1536/1546），等级域同样是玩家 x72..95
+（tile `0x420>>5 = 33`）对敌人 x64..87（0x400，:773-785），异常徽章 (16,16) 对
+(8,16)（tile 0x12/0x11，:1605-1617），血条精灵挂在 `box.x + 16` 对 `box.x + 8`
+（`SpriteCB_HealthBar` :641-654）——`HP` 标签与 48px 条因此落在美术 x32/x48 对
+x24/x40；端口此前给两片美术共用单打对手框的槽位，玩家侧五个字段全错 8px。
+**新接**两侧各一条**六颗球的队伍球条**（`CreatePartyStatusSummarySprites`
+:1080-1249：玩家条 (232,96)、球 (160+10i, 92)、计时 `10+7i`、从 +120px 加速滑入；
+敌人镜像条 (8,40)、球 (30+10(5−s), 36)、从 −120px 进来，各自抛出时按
+`Task_HidePartyStatusSummary` 的 32 帧淡出）。框里的异常徽章改读**在战**状态
+（原作读队伍记录，:1607；端口的对战状态在 `DoubleBattler.status`，战后由
+`finish_double` 写回队伍），进场就带异常的宝可梦仍显示。四个立绘锚点
+（`sBattlerCoords[IS_DOUBLE_BATTLE]` battle_anim_mons.c:39-44）与四框中心
+（`InitBattlerHealthboxCoords` 双打档 battle_interface.c:737-753）逐条落表进
+`docs/regression-m535/notes.md`。**测试** app 816 → **822**（`tests535` 六条，全部
+渲染真帧后按像素断言：四框中心/尺寸、玩家侧 8px 内缩、昵称/等级/徽章槽位、双方
+12 颗球各自到位、四立绘锚点、球条按队伍计数；撤销实现即 FAIL，已逐条验过）。证据
+帧七张（开场球条 → 球条淡出 → 稳态四框四立绘 → 招式表 → 目标眨眼前后 → 右移目标，
+`/tmp/m535_shots.py` 驱动 Route 12 的 Young Couple 双打）。
+
+上一轮（M534）把 M531–M533 notes 里反复出现的**背包容量**补上：五只口袋按原作
 的槽位数（**ITEMS 42 / KEY ITEMS 30 / POKé BALLS 13 / TM CASE 58 / BERRY POUCH
 43**，include/constants/global.h:36-40；PC 道具箱 30，:35）与每格 **999** 上限
 （src/item.c:184/218/396）判定，`Bag::add` 照 `AddBagItem`（src/item.c:201-263）
@@ -11501,3 +11523,51 @@ M531–M533 的 notes 里反复挂着"背包容量类台词走不到（端口没
   的失败分支），或把 `Bag` 换成定长槽位以对齐槽位顺序，或回到 M532 的**粉末兑换表**
   （要一个 12 行滚动列表），或把 `Cond` 扩到 `switch`/`goto_if_lt` 再扫一遍
   `text_fallback`。
+
+## 里程碑（第五百三十五轮：双打战斗画面——四框槽位勘误 + 双方队伍球条）
+
+M428/M429 已经把双打的场地与两片 doubles 血条框美术接上（`double_battle.rs` 的
+`draw_field`），但从来没有照 decomp 把坐标逐条量过。这轮量齐并修掉两处不符。
+
+- **布局表（全部带行号，进 `docs/regression-m535/notes.md`）**：
+  - 四个框中心 = `InitBattlerHealthboxCoords` 的双打档——玩家左 (159,75)、
+    对手左 (44,19)、玩家右 (171,100)、对手右 (32,44)（**src/battle_interface.c:737-753**）；
+    每个框是**两个 64×32 精灵**（`:572-596`，右半停在 `box.x + 64`，`:659-668`），
+    美术 128×32。
+  - 框内元素：昵称 / 等级域 / `HP` 标签 / 48px 血条 / 24×8 异常徽章，**玩家侧比
+    对手侧整体内缩 8px**（`:1536`/`:1546`、`:773-785`、`:641-654`、`:1605-1617`）；
+    双打**没有** EXP 条（`:1799`）。
+  - 两支队伍球条：玩家 (232,96) 球 (160+10i, 92)、对手 (8,40) 球 (30+10(5−s), 36)，
+    计时 `10+7i` / `(6−i)*7+10`，起步 ±120px（`:1080-1249`），淡出
+    `Task_HidePartyStatusSummary`（`:1251-1305`）；**双打的差别只在换人**时对手
+    托盘 y=16（`:1103-1113`）。
+  - 四个立绘锚点 = `sBattlerCoords[IS_DOUBLE_BATTLE]`（**battle_anim_mons.c:39-44**）。
+  - 目标选择的原作语义（`HandleInputChooseTarget` battle_controller_player.c:319-470、
+    `sTargetIdentities` :171、眨眼 battle_main.c:2020-2034、框摆动 `DoBounceEffect`
+    :2091-2130）——本轮只核对，未改行为。
+- **勘误（修 bug）**：玩家侧两个框的昵称/等级/徽章/`HP` 标签/血条此前画在单打
+  对手框的槽位（8/64/8/24/40），照 ROM 应为 **16/72/16/32/48**。
+- **新接**：两侧队伍球条（各六颗，随各自抛出淡出、淡完从盘上撤下）；异常徽章改读
+  **在战**状态（回落到队伍记录，进场即带异常仍显示）。
+- **测试** app 816 → **822**：`tests535` 六条，全部渲染真帧后按像素断言——四框
+  中心/尺寸/顺序、玩家侧 8px 内缩（条色探针，含"旧槽位不得有条"）、昵称/等级/徽章
+  的槽位（首像素 x）、两侧 12 颗球各自到位（带"抽掉球条"对照盘）、四立绘锚点
+  （命中 >500px 且偏移 24px 处掉 4 倍以上）、球条按队伍全 6 格取。**撤销实现即
+  FAIL**：还原玩家侧槽位 → 两条红；去掉球条 blit → 一条红（均已实测）。
+- **证据** `docs/regression-m535/`：`notes.md` + 七张帧（开场球条 / 球条淡出 /
+  稳态四框四立绘 / 招式表 / 目标眨眼亮→灭 / 右移目标），由 `/tmp/m535_shots.py`
+  驱动 Route 12 的 Young Couple 双打（warp → 给两只 → 面向 Gia 按 A）。
+
+- [x] **1050 测试全绿**（app 822 + data 228；开 `--features audio` 时 app 830）
+      + 三电池：内容回归 13/13、playthrough m01–m05、visual oracle 十八场景
+      全 pass、校准 3/3。证据 `docs/regression-m535/`。
+- [ ] 未做：**双打没有 oracle 场景**（四框/球条的绝对像素校验仍只有单打那张），
+  目标选择的**四格循环**（`sTargetIdentities` 含己方搭档，`MOVE_TARGET_SELECTED`
+  在双打可打自己人；端口的 `choose_action(target)` 只认对手槽位）与
+  `DoBounceEffect(…, BOUNCE_HEALTHBOX, 15, 1)` 的**框摆动**未做（眨眼已做）；
+  `hpNumbersNoBars`（START 切血条↔数字 `:864-926`/`:992-1080`）未做；**换人时的
+  球条**（对手托盘 y=16）未接；双打框里的性别符号/Unown 后缀没接；血条框的
+  EXP 条在双打本来就没有（已确认，不是缺口）。
+- [] 下一刀：给 visual oracle 加**双打场景**（ROM 侧新增 savestate + 输入脚本，
+  把 Route 12 双打开场驱到位，再逐像素比四框与球条）——这是把这轮"照行号量"的分
+  变成"逐像素证明"的唯一途径；顺带把目标选择的四格循环与框摆动补上。
