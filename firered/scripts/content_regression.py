@@ -1041,6 +1041,58 @@ def game_corner_coin_counter(s):
     s.observe("coin counter")
 
 
+@case("pewter-fatman-famechecker-page")
+def pewter_fatman_famechecker_page(s):
+    """The executor runs the Fat Man's script (M566): `famechecker
+    FAMECHECKER_BROCK, 2` compiles to the macro's own `setvar`s plus
+    `special SetFlavorTextFlagFromSpecialVars`, so his line comes from
+    data/maps/PewterCity/scripts.inc and the page is recorded while the
+    script runs."""
+    g = s.g
+    g.cmd(cmd="warp", map="PewterCity", x=21, y=29)  # the fat man at (21,28)
+    g.step(20)
+    g.wait("control_ready", 300)
+    g.face("up")
+    g.d.press("a")
+    g.step(4)
+    st = g.st()
+    require(st.get("script") == "PewterCity_EventScript_FatMan",
+            f"the executor did not take the script: {st.get('script')}")
+    text = g.interact()
+    require("BROCK" in text, f"the script's own line changed: {text!r}")
+    require("fame_BROCK_2" in st["flags"],
+            f"the fame page is not recorded: {st['flags']}")
+    s.observe("fat man's own line")
+    g.cmd(cmd="skip_dialogue")
+    g.step(30)
+    require(g.st().get("script") is None, "the script did not finish")
+
+
+@case("mt-moon-famechecker-page")
+def mt_moon_famechecker_page(s):
+    """A `famechecker` talker nobody has a hand-written line for runs through
+    the executor since M566 (data/scripts/fame_checker.inc:46-52): the macro's
+    own `setvar`s plus `special SetFlavorTextFlagFromSpecialVars` show the
+    speaker's line and record the page the port's Fame Checker screen reads.
+    Only the executor can grant it — the hand-written channel keys on labels
+    it carries a row for, and this one has none."""
+    g = s.g
+    g.cmd(cmd="warp", map="MtMoon_1F", x=42, y=8)  # the balding man at (42,7)
+    g.step(20)
+    g.wait("control_ready", 300)
+    g.face("up")
+    g.d.press("a")
+    g.step(4)
+    st = g.st()
+    require(st.get("script") == "MtMoon_1F_EventScript_BaldingMan",
+            f"the executor did not take the script: {st.get('script')}")
+    text = g.interact()
+    require("BROCK" in text, f"the speaker's own line changed: {text!r}")
+    require("fame_BROCK_4" in st["flags"],
+            f"the fame page is not recorded: {st['flags']}")
+    s.observe("fame checker page")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--only", help="comma-separated case IDs")
