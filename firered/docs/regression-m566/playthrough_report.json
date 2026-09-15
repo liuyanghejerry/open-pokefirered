@@ -29,7 +29,7 @@
     },
     {
       "id": "m02",
-      "wall_seconds": 1.9,
+      "wall_seconds": 2.2,
       "snapshot": {
         "map": "PalletTown_ProfessorOaksLab",
         "x": 5,
@@ -74,7 +74,7 @@
     },
     {
       "id": "m03",
-      "wall_seconds": 8.2,
+      "wall_seconds": 8.8,
       "snapshot": {
         "map": "ViridianCity",
         "x": 24,
@@ -119,7 +119,7 @@
     },
     {
       "id": "m04",
-      "wall_seconds": 8.8,
+      "wall_seconds": 9.5,
       "snapshot": {
         "map": "ViridianCity_Mart",
         "x": 4,
@@ -167,7 +167,7 @@
     },
     {
       "id": "m05",
-      "wall_seconds": 12.0,
+      "wall_seconds": 13.0,
       "snapshot": {
         "map": "PalletTown_ProfessorOaksLab",
         "x": 6,
@@ -216,8 +216,8 @@
       }
     }
   ],
-  "engine_commit": "555af08a3ebf3232830a1e3f08bf61c3a5f0058b",
+  "engine_commit": "72d717daae939d0f2b718b68d384b44823154b84",
   "status": "pass",
   "error": null,
-  "wall_seconds": 12.0
+  "wall_seconds": 13.0
 }
