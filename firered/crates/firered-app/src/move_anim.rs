@@ -59,6 +59,10 @@ use firered_data::move_anims::{AnimCmd, MoveAnimsDb};
 pub const ANIM_ATTACKER: i32 = 0;
 pub const ANIM_TARGET: i32 = 1;
 const ARG_RET_ID: usize = 7;
+/// `DOUBLE_CRY_ROAR` / `DOUBLE_CRY_GROWL` (include/constants/sound.h:34-35):
+/// `SoundTask_PlayDoubleCry`'s second argument picks the mode pair.
+const DOUBLE_CRY_ROAR: i32 = 2;
+const DOUBLE_CRY_GROWL: i32 = 255;
 const SOUND_PAN_ATTACKER: i32 = -64;
 const SOUND_PAN_TARGET: i32 = 63;
 
@@ -77,6 +81,25 @@ pub struct SfxEvent {
     pub song: i32,
     pub pan: i32,
 }
+
+/// A cry the animation asked for (M554): the move scripts' `SoundTask_*`
+/// (`createvisualtask SoundTask_PlayCryHighPitch` / `…PlayDoubleCry` /
+/// `…PlayCryWithEcho` in data/battle_anim_scripts.s, implemented by
+/// src/battle_anim_sound_tasks.c:126-300). The animation knows the *side*
+/// (`ANIM_ATTACKER` / `ANIM_TARGET`), the battle resolves the species.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CryCue {
+    pub frame: u32,
+    pub mode: firered_data::cries::CryMode,
+    /// The task's own first argument: `ANIM_ATTACKER` (0) or `ANIM_TARGET`
+    /// (1).
+    pub side: i32,
+}
+
+/// How long the double-cry / echo tasks wait before their second call: the
+/// ROM polls `IsCryPlaying` (src/battle_anim_sound_tasks.c:201-300), the port
+/// uses a typical cry's length (0.75 s) as the stand-in.
+const CRY_HOLD_FRAMES: u32 = 45;
 
 /// Visual choreography events the renderer consumes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -470,6 +493,12 @@ pub struct MoveAnim<'a> {
 
     pub frame: u32,
     pub sfx_log: Vec<SfxEvent>,
+    /// Cries the animation produced this tick (M554) — the battle drains it
+    /// the same way it drains `sfx_log`.
+    pub cry_log: Vec<CryCue>,
+    /// Cues scheduled for a later frame (the double-cry / echo tasks' second
+    /// call).
+    pending_cries: Vec<(u32, CryCue)>,
     pub fx_log: Vec<FxEvent>,
     /// The blend registers' EVA while a `setalpha` is in force (None after
     /// `blendoff`): the animation layer mixes with the frame at eva/16
@@ -516,6 +545,8 @@ impl<'a> MoveAnim<'a> {
             bg_fade: None,
             frame: 0,
             sfx_log: Vec::new(),
+            cry_log: Vec::new(),
+            pending_cries: Vec::new(),
             fx_log: Vec::new(),
             blend_eva: None,
             hidden: [false, false],
@@ -533,6 +564,12 @@ impl<'a> MoveAnim<'a> {
     /// Whether the enemy side is the animation's attacker (single battles).
     pub fn enemy_is_attacker(&self) -> bool {
         !self.attacker_is_player
+    }
+
+    /// Whether ANIM_ATTACKER (as opposed to ANIM_TARGET) is the player's side —
+    /// what a `cry_log` cue's `side` resolves against.
+    pub fn attacker_is_player(&self) -> bool {
+        self.attacker_is_player
     }
 
     /// Current ShakeMon offsets: (enemy_dx, enemy_dy, player_dx, player_dy)
@@ -628,6 +665,19 @@ impl<'a> MoveAnim<'a> {
             return false;
         }
         self.frame += 1;
+
+        // Cries the double-cry / echo tasks scheduled for a later frame.
+        let frame = self.frame;
+        let mut due = Vec::new();
+        self.pending_cries.retain(|(at, cue)| {
+            if *at <= frame {
+                due.push(*cue);
+                false
+            } else {
+                true
+            }
+        });
+        self.cry_log.extend(due);
 
         // Task/sprite callbacks run before the script callback this frame;
         // the palette-fade singleton ticks once per frame.
@@ -1214,6 +1264,80 @@ impl<'a> MoveAnim<'a> {
         let name = cmd.args()[0].sym().unwrap_or("").to_string();
         let argv: Vec<i32> = cmd.args()[2..].iter().map(|o| o.num()).collect();
         let arg = |i: usize| argv.get(i).copied().unwrap_or(0);
+        // ── the animations' own cries (M554, src/battle_anim_sound_tasks.c) ──
+        let cry = |this: &mut Self, mode: firered_data::cries::CryMode, side: i32| {
+            let cue = CryCue { frame: this.frame, mode, side };
+            this.cry_log.push(cue);
+        };
+        if name == "SoundTask_PlayCryHighPitch" {
+            // `SongTask_PlayCryHighPitch` for the move's target battler
+            // (src/battle_anim_sound_tasks.c:126-156; the high-pitched mode
+            // is Howl's).
+            cry(self, firered_data::cries::CryMode::HighPitch, arg(0));
+            let task = (TaskMachine::Fixed { total: 1, age: 0 }, 1);
+            self.visual_tasks.push(LiveTask { machine: task.0, lifetime: task.1 });
+            self.pc += 1;
+            return;
+        }
+        if name == "SoundTask_PlayDoubleCry" {
+            // `SoundTask_PlayDoubleCry`: mode 1 now, mode 2 once the first
+            // cry is done (Roar / Growl, src/battle_anim_sound_tasks.c:158-230).
+            let growl = arg(1) == DOUBLE_CRY_GROWL; // 255 = growl, 2 = roar
+            let side = arg(0);
+            cry(
+                self,
+                if growl { firered_data::cries::CryMode::Growl1 } else { firered_data::cries::CryMode::Roar1 },
+                side,
+            );
+            let second = CryCue {
+                frame: self.frame + CRY_HOLD_FRAMES,
+                mode: if growl { firered_data::cries::CryMode::Growl2 } else { firered_data::cries::CryMode::Roar2 },
+                side,
+            };
+            self.pending_cries.push((second.frame, second));
+            let task = (
+                TaskMachine::Fixed { total: CRY_HOLD_FRAMES, age: 0 },
+                CRY_HOLD_FRAMES,
+            );
+            self.visual_tasks.push(LiveTask { machine: task.0, lifetime: task.1 });
+            self.pc += 1;
+            return;
+        }
+        if name == "SoundTask_PlayCryWithEcho" {
+            // `SoundTask_PlayCryWithEcho` (Hyper Voice): the reversed-sample
+            // echo, then its tail once the first cry is done
+            // (src/battle_anim_sound_tasks.c:240-300).
+            cry(self, firered_data::cries::CryMode::EchoStart, 0);
+            let second = CryCue {
+                frame: self.frame + CRY_HOLD_FRAMES,
+                mode: firered_data::cries::CryMode::EchoEnd,
+                side: 0,
+            };
+            self.pending_cries.push((second.frame, second));
+            let task = (
+                TaskMachine::Fixed { total: CRY_HOLD_FRAMES, age: 0 },
+                CRY_HOLD_FRAMES,
+            );
+            self.visual_tasks.push(LiveTask { machine: task.0, lifetime: task.1 });
+            self.pc += 1;
+            return;
+        }
+        if name == "SoundTask_WaitForCry" {
+            // `SoundTask_WaitForCry`: two frames of slack, then it destroys
+            // itself once `IsCryPlaying()` goes false
+            // (src/battle_anim_sound_tasks.c:228-233), so the script's
+            // `waitforvisualfinish` waits the cry out. The port's anim layer
+            // cannot poll the cry player, so it stands in with a fixed wait —
+            // and with no wait at all when this animation asked for no cry
+            // (`IsCryPlaying` is then false by construction).
+            let spilled = !self.cry_log.is_empty() || !self.pending_cries.is_empty();
+            let total = if spilled { CRY_HOLD_FRAMES } else { 2 };
+            let task = (TaskMachine::Fixed { total, age: 0 }, total);
+            self.visual_tasks.push(LiveTask { machine: task.0, lifetime: task.1 });
+            self.pc += 1;
+            return;
+        }
+
         let task = if name.starts_with("AnimTask_ShakeMon")
             || name == "AnimTask_HorizontalShake"
             || name == "AnimTask_ShakeMonInPlace"
@@ -1793,5 +1917,87 @@ mod tests {
             "the fall-through must reach Done, not Wrong (ran {} frames)",
             a.frame
         );
+    }
+
+    /// M554: the move animations' own cries (`SoundTask_PlayCry*`,
+    /// src/battle_anim_sound_tasks.c:126-300) land in `cry_log` with the side
+    /// the script named.
+    #[test]
+    fn cry_tasks_log_their_side_and_mode() {
+        use firered_data::cries::CryMode;
+        // Howl's script: `createvisualtask SoundTask_PlayCryHighPitch, 2, 0`
+        // (data/battle_anim_scripts.s:5066-5070) — one high-pitched cry for
+        // ANIM_ATTACKER (0).
+        let d = db(r#"{"E":[["createvisualtask","SoundTask_PlayCryHighPitch",2,0],
+                     ["createvisualtask","SoundTask_WaitForCry",5],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        run(&mut a, 300);
+        assert_eq!(a.cry_log.len(), 1);
+        assert_eq!(a.cry_log[0].mode, CryMode::HighPitch);
+        assert_eq!(a.cry_log[0].side, 0);
+        assert!(a.attacker_is_player());
+
+        // Roar / Growl: `SoundTask_PlayDoubleCry, 2, side, ROAR|GROWL` plays
+        // one mode now and the other once the cry is through
+        // (src/battle_anim_sound_tasks.c:158-230) — the second is CRY_HOLD_FRAMES
+        // behind the first.
+        let d = db(r#"{"E":[["createvisualtask","SoundTask_PlayDoubleCry",2,1,2],
+                     ["createvisualtask","SoundTask_WaitForCry",5],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", false, true, 0).unwrap();
+        run(&mut a, 300);
+        let modes: Vec<CryMode> = a.cry_log.iter().map(|c| c.mode).collect();
+        assert_eq!(modes, vec![CryMode::Roar1, CryMode::Roar2]);
+        assert_eq!(a.cry_log[1].frame - a.cry_log[0].frame, CRY_HOLD_FRAMES);
+        assert!(a.cry_log.iter().all(|c| c.side == 1), "ANIM_TARGET's cry");
+        assert!(!a.attacker_is_player(), "the foe swung this one");
+
+        let d = db(r#"{"E":[["createvisualtask","SoundTask_PlayDoubleCry",2,0,255],
+                     ["createvisualtask","SoundTask_WaitForCry",5],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        run(&mut a, 300);
+        let modes: Vec<CryMode> = a.cry_log.iter().map(|c| c.mode).collect();
+        assert_eq!(modes, vec![CryMode::Growl1, CryMode::Growl2]);
+
+        // Hyper Voice: the reversed echo, then its tail
+        // (src/battle_anim_sound_tasks.c:240-300).
+        let d = db(r#"{"E":[["createvisualtask","SoundTask_PlayCryWithEcho",2],
+                     ["createvisualtask","SoundTask_WaitForCry",5],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        run(&mut a, 300);
+        let modes: Vec<CryMode> = a.cry_log.iter().map(|c| c.mode).collect();
+        assert_eq!(modes, vec![CryMode::EchoStart, CryMode::EchoEnd]);
+        assert_eq!(a.cry_log[1].frame - a.cry_log[0].frame, CRY_HOLD_FRAMES);
+    }
+
+    /// The four real moves that carry these tasks do emit through them: the
+    /// interpreter runs the shipped scripts, so this is what pins the port's
+    /// dispatch to the actual labels.
+    #[test]
+    fn the_sound_moves_emit_their_cries() {
+        use firered_data::cries::CryMode;
+        let db = MoveAnimsDb::shared();
+        let want: [(&str, Vec<CryMode>); 4] = [
+            ("HOWL", vec![CryMode::HighPitch]),
+            ("ROAR", vec![CryMode::Roar1, CryMode::Roar2]),
+            ("GROWL", vec![CryMode::Growl1, CryMode::Growl2]),
+            ("HYPER_VOICE", vec![CryMode::EchoStart, CryMode::EchoEnd, CryMode::EchoStart, CryMode::EchoEnd]),
+        ];
+        for (name, modes) in want {
+            let mut a = MoveAnim::new(db, name, true, false, 0)
+                .unwrap_or_else(|| panic!("{name} has an animation script"));
+            let mut guard = 0;
+            while !a.is_done() && guard < 2000 {
+                a.tick();
+                guard += 1;
+            }
+            let got: Vec<CryMode> = a.cry_log.iter().map(|c| c.mode).collect();
+            assert_eq!(got, modes, "{name}");
+            assert!(
+                !a.cry_log.is_empty(),
+                "{name}: the cry tasks must not be skipped"
+            );
+            // Every cue's `side` names a battler the single-battle layout has.
+            assert!(a.cry_log.iter().all(|c| c.side == 0 || c.side == 1), "{name}");
+        }
     }
 }

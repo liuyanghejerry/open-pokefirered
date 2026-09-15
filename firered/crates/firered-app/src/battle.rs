@@ -2146,6 +2146,9 @@ impl Battle {
             // keeps the animation-relative frames the differential harness
             // pins) go to the game's bus with this update's frame.
             let before = self.move_anim.as_ref().unwrap().sfx_log.len();
+            // Its own cries too (`SoundTask_PlayCry*`; `cry_log` holds the
+            // side the script named, the battle resolves the species).
+            let before_cries = self.move_anim.as_ref().unwrap().cry_log.len();
             let done = !self.move_anim.as_mut().unwrap().tick();
             let fresh: Vec<(u16, i8)> = self
                 .move_anim
@@ -2163,6 +2166,40 @@ impl Battle {
                     pan,
                     crate::sfx::SfxSource::MoveAnim,
                 ));
+            }
+            // `BattleAnimAdjustPanning` maps the anim's own panning constants:
+            // the attacker's side is SOUND_PAN_ATTACKER, the target's
+            // SOUND_PAN_TARGET (include/constants/battle_anim.h:317-318).
+            let (fresh_cries, attacker_is_player) = match &self.move_anim {
+                Some(a) => (
+                    a.cry_log[before_cries..]
+                        .iter()
+                        .map(|c| (c.mode, c.side))
+                        .collect::<Vec<_>>(),
+                    a.attacker_is_player(),
+                ),
+                None => (Vec::new(), true),
+            };
+            for (mode, side) in fresh_cries {
+                // `ANIM_ATK_PARTNER` / `ANIM_DEF_PARTNER` have no partner in a
+                // single battle, so they fall in with the attacker / target
+                // side (the port's anim layer is single-sided).
+                let on_attacker = side == 0 || side == 2;
+                let is_player = if on_attacker { attacker_is_player } else { !attacker_is_player };
+                let species = if is_player {
+                    self.player.species.clone()
+                } else {
+                    self.enemy.species.clone()
+                };
+                self.queue_cry(
+                    &species,
+                    mode,
+                    if is_player {
+                        crate::sfx::SOUND_PAN_ATTACKER
+                    } else {
+                        crate::sfx::SOUND_PAN_TARGET
+                    },
+                );
             }
             if done {
                 self.move_anim = None;
@@ -22244,6 +22281,7 @@ mod tests {
         assert!(reqs.iter().any(|r| r.pan.is_none()), "…and the plain PlaySEs");
         assert!(b.take_sfx_requests().is_empty(), "the drain takes them all");
     }
+
 }
 
 /// 12px four-point star burst for the hit-splat sprites (gBasicHitSplat*

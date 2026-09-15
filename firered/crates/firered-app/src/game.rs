@@ -14608,6 +14608,63 @@ mod tests {
         }
     }
 
+    /// M554: the doubles send-out gives each released mon its cry
+    /// (`Task_PlayCryWhenReleasedFromBall`'s doubles branch: `PlayCry_ReleaseDouble`
+    /// with `CRY_MODE_DOUBLES`, then the mon's own cry once that one is
+    /// through — src/pokeball.c:706-770).
+    #[test]
+    fn doubles_sendout_plays_each_released_mons_cry() {
+        let mut g = game_on("Route12", 19, 65);
+        g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]));
+        press(&mut g, GbButton::Up); // face Gia (19,64)
+        press(&mut g, GbButton::A);
+        assert!(g.double_battle.is_some(), "the couple's battle opens");
+        g.sfx.clear();
+        for _ in 0..4 {
+            press(&mut g, GbButton::A); // the send-out's pages
+        }
+        let doubles: Vec<(String, i8)> = g
+            .sfx
+            .recent()
+            .iter()
+            .filter(|e| e.cry_mode == Some("doubles"))
+            .map(|e| (e.name.to_string(), e.pan))
+            .collect();
+        assert_eq!(
+            doubles.len(),
+            4,
+            "both pairs cry as they are released: {:?}",
+            g.sfx.recent().iter().map(|e| (e.name, e.cry_mode)).collect::<Vec<_>>()
+        );
+        // The player's pair pans −25, the foes' +25 (the singles send-out's
+        // own signs).
+        assert_eq!(doubles[0].1, -25);
+        assert_eq!(doubles[1].1, -25);
+        assert_eq!(doubles[2].1, 25);
+        assert_eq!(doubles[3].1, 25);
+        assert_eq!(doubles[0].0, "CHARMANDER");
+
+        // The second cry waits out the doubles cry (`Task_PlayCryWhenReleasedFromBall`
+        // state 32), so it lands on a later frame.
+        let before = g.sfx.frame();
+        pump_frames(&mut g, 70);
+        let second: Vec<(String, &str)> = g
+            .sfx
+            .recent()
+            .iter()
+            .filter(|e| e.frame > before && e.cry_mode == Some("normal"))
+            .map(|e| (e.name.to_string(), e.cry_mode.unwrap_or("")))
+            .collect();
+        assert_eq!(
+            second.len(),
+            4,
+            "each released mon's own cry follows: {:?}",
+            g.sfx.recent().iter().map(|e| (e.name, e.cry_mode)).collect::<Vec<_>>()
+        );
+        assert!(second.iter().all(|(n, _)| n == "CHARMANDER" || n == "RATTATA"
+            || n == "NIDORAN_M" || n == "NIDORAN_F"));
+    }
+
     #[test]
     fn battle_run_option_can_escape() {
         // Player's CHARMANDER (speed 11) outruns a Lv2 PIDGEY (speed 7), so
@@ -29823,6 +29880,73 @@ mod tests {
         assert_eq!(cue.volume, 110, "se_m_scratch's own -V110");
     }
 
+    /// M554: the move animations' own cries (`SoundTask_PlayCry*`,
+    /// src/battle_anim_sound_tasks.c:126-300) reach the bus with the
+    /// battler's species and the animation's own panning. Howl's is a single
+    /// high-pitched cry; Growl's `SoundTask_PlayDoubleCry` is two — and the
+    /// second only lands once the first has run its length, so seeing both
+    /// proves the delayed cue fires.
+    #[test]
+    fn the_move_anims_own_cries_reach_the_bus() {
+        let cry_of = |g: &FireRedGame, mode: &str| -> Vec<(String, i8)> {
+            g.sfx
+                .recent()
+                .iter()
+                .filter(|e| e.cry_mode == Some(mode))
+                .map(|e| (e.name.to_string(), e.pan))
+                .collect()
+        };
+        let mut g = game_on("Route1", 10, 6);
+        g.party[0].moves[0] = ("HOWL".into(), 25);
+        g.pending_encounter = Some(("RATTATA".to_string(), 5));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        g.sfx.clear();
+        choose_move(&mut g, 0);
+        pump_frames(&mut g, 120);
+        let high = cry_of(&g, "high-pitch");
+        assert_eq!(high.len(), 1, "Howl's one cry: {:?}", g.sfx.recent().len());
+        assert_eq!(high[0], ("CHARMANDER".to_string(), crate::sfx::SOUND_PAN_ATTACKER));
+
+        let mut g = game_on("Route1", 10, 6);
+        g.party[0].moves[0] = ("GROWL".into(), 25);
+        g.pending_encounter = Some(("RATTATA".to_string(), 5));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        g.sfx.clear();
+        choose_move(&mut g, 0);
+        pump_frames(&mut g, 120);
+        let first = cry_of(&g, "growl-1");
+        let second = cry_of(&g, "growl-2");
+        assert_eq!(
+            (first.len(), second.len()),
+            (1, 1),
+            "the double cry's two halves: {:?}",
+            g.sfx.recent().iter().map(|e| e.cry_mode).collect::<Vec<_>>()
+        );
+        assert_eq!(first[0], ("CHARMANDER".to_string(), crate::sfx::SOUND_PAN_ATTACKER));
+        assert_eq!(second[0], first[0]);
+        // The second half waits out the first cry (CRY_HOLD_FRAMES).
+        let ev = |mode: &str| {
+            g.sfx
+                .recent()
+                .iter()
+                .find(|e| e.cry_mode == Some(mode))
+                .unwrap()
+                .frame
+        };
+        assert!(
+            ev("growl-2") - ev("growl-1") >= 45,
+            "growl-1 at {}, growl-2 at {}",
+            ev("growl-1"),
+            ev("growl-2")
+        );
+    }
+
     #[test]
     fn entering_a_map_requests_its_music() {
         // `Overworld_PlaySpecialMapMusic` → `PlayNewMapMusic` →
@@ -30106,6 +30230,13 @@ impl GameLoop for FireRedGame {
             if !db.update_ui(dex, chart, input) {
                 let db = self.double_battle.take().unwrap();
                 self.finish_double(db);
+            }
+            // The doubles session's own sound requests (M554: the send-out
+            // cries) go to the bus with this frame, like the singles battle's.
+            if let Some(db) = self.double_battle.as_mut() {
+                for req in db.take_sfx_requests() {
+                    self.sfx.request(req);
+                }
             }
             // Item use in the doubles bag is visible to the outer state right
             // away, as in a single battle.
