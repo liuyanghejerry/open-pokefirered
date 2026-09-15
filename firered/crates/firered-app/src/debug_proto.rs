@@ -555,11 +555,14 @@ tap B
             })
             .collect();
         assert!(!sight.is_empty(), "sight ritual fires");
-        // 31 records carry the exclamation (the 32nd advance flips to the
-        // walk phase in the same frame), then 4 tiles at 16 frames/tile.
+        // 59 records carry the exclamation: `TrainerSeeFunc_WaitExclMark`
+        // (src/trainer_see.c:307-310) holds until the icon's own 4/4/52
+        // animation is gone, i.e. 60 frames (M562 made the ritual wear the
+        // real emote bubble), and the 60th advance flips to the walk phase in
+        // the same frame. Then 4 tiles at 16 frames/tile.
         let exclam = sight.iter().filter(|(_, p, _)| *p == 0).count() as u64;
         let walk = sight.iter().filter(|(_, p, _)| *p == 1).count() as u64;
-        assert_eq!(exclam, 31, "exclamation records");
+        assert_eq!(exclam, 59, "exclamation records");
         assert_eq!(walk, 65, "walk frames: 4 tiles x 16 + arrival frame");
         let first = sight[0].0;
         let battle = recs
