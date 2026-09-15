@@ -3,14 +3,28 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M544：双打目标扩到己方 + 四格循环已接，BAG 未做）**：
-472 个里程碑小节、544 轮迭代；本机测试 1065 全绿（app 836 + data 229；开
-`--features audio` 时 app 844），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M545：双打 BAG 已接——道具相位 + 目标规则 + 回合归属）**：
+473 个里程碑小节、545 轮迭代；本机测试 1074 全绿（app 845 + data 229；开
+`--features audio` 时 app 853），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
 
-最近一轮（M544）把双打的**目标**从"对手槽位 0/1"扩到**四只**：原作控制器交回给引擎的
+最近一轮（M545）把双打行动菜单的 **BAG** 接通：`B_ACTION_USE_ITEM` →
+`PlayerHandleChooseItem` → `CB2_BagMenuFromBattle`（`battle_controller_player.c:2456-2461`），
+端口把单打的背包列表抽成共用的 `draw_bag_list`，道具目标照原作分三档——球（训练家战
+`BattleScript_TrainerBallBlock` 挡下）、X 系/DIRE HIT/GUARD SPEC **落在正在被指挥的那只**
+（`item_use.c:757` 读 `gBattlerPartyIndexes[gBattlerInMenuId]`，不开队伍界面）、
+`ITEM_TYPE_PARTY_MENU` 的药系开**双打队伍界面**（`GetPartyLayoutFromBattleType`，
+`party_menu.c:5823-5830`，提示 "Use on which POKéMON?"）——搭档与后备都能选，原作对搭档
+无额外限制；药效整条复用单打的 `crate::bag_use::apply_item_to_pokemon`。**回合归属**：
+用道具不立刻交棒，关背包时才落 `B_ACTION_USE_ITEM`（`battle_main.c:3295-3306`），轮到它
+什么都不做只吃回合（`BattleScript_PlayerUseItem` = `moveendcase 15; end`）。顺带修掉
+live battler 与 `player_party` 行不同步的旧账。`tests545` 九条，两条撤销即红已验证。
+**仍未做**：PP 类道具的"选哪一招"菜单、敌方 AI 用道具、背包界面本身（仍是与单打共用的
+占位列表）。
+
+上一轮（M544）的账（历史）：把双打的**目标**从"对手槽位 0/1"扩到**四只**：原作控制器交回给引擎的
 本来就是四只里的一只（`gMultiUsePlayerCursor`，`battle_controller_player.c:339-346`），
 `gBattlerTarget` 之后被整条效果链读——端口给 `Action` 加 `target_side`（`target` 仍是
 槽位，归哪一侧由它定）、`pick_target` 改返回 `(Side, usize)`、**30 处**效果与伤害分支
@@ -12120,3 +12134,70 @@ M437 的两条旧用例与 `game.rs` 的导航用例按新环改了期望（Righ
 - [] 下一刀：把 BAG 槽接进双打——单打背包流程搬进双打引擎，且在双打里道具要能指向
       四只里任意一只（原作 `HandleInputChooseItem` 后同样走目标选择器），顺带把
       "给搭档用道具"接进 M544 刚铺好的 `Action.target_side`。
+
+## 里程碑（第五百四十五轮：双打 BAG——道具相位、目标规则、回合归属）
+
+**1. 原作流程（逐条行号见 `docs/regression-m545/notes.md`）**。行动菜单 BAG →
+`B_ACTION_USE_ITEM` → `BtlController_EmitChooseItem`（`battle_main.c:3192`）→
+`PlayerHandleChooseItem`（`battle_controller_player.c:2456-2461`）→
+`CB2_BagMenuFromBattle()`（`item_menu.c:350-353`，`ITEMMENULOCATION_BATTLE`）。
+战斗里的背包只对 `ItemId_GetBattleUsage != 0` 的行给 USE（`item_menu.c:1344-1358`）。
+道具目标按 `battleUseFunc` 分档，**双打与单打的差别只有"谁当目标"**：
+
+- 球：`Cmd_handleballthrow` 在训练家战走 `BattleScript_TrainerBallBlock`
+  （`battle_scripts_2.s:116-122`）；
+- `BattleUseFunc_StatBooster`（X ATTACK/X DEFENSE/X SPEED/X SPECIAL/X ACCURACY/
+  DIRE HIT/GUARD SPEC）：**就作用在正在开菜单的那只**——`item_use.c:755-764` 读
+  `gPlayerParty[gBattlerPartyIndexes[gBattlerInMenuId]]`，**不开队伍界面**；效果行由
+  `Battle_PrintStatBoosterEffectMessage`（`pokemon.c:4965-5010`）给
+  （`gText_DefendersStatRose` / `gBattleText_GetPumped` / `gBattleText_MistShroud`）；
+- `ITEM_TYPE_PARTY_MENU`（药/状态药/复活/PP 类）：`BattleUseFunc_Medicine` →
+  `ItemUse_SwitchToPartyMenuInBattle` → `EnterPartyFromItemMenuInBattle`
+  （`item_use.c:788-800`、`party_menu.c:5877-5900`），双打走
+  `GetPartyLayoutFromBattleType()` 的 `PARTY_LAYOUT_DOUBLE`（`party_menu.c:5823-5830`），
+  提示 `PARTY_MSG_USE_ON_WHICH_MON`（"Use on which POKéMON?"，`strings.c:312`）——
+  **搭档与后备都是合法目标，原作没有任何额外限制**；
+- **回合归属**：用道具不立刻交棒（背包留着，可继续用），关背包时 `CompleteWhenChoseItem`
+  把 id 交回（`battle_controller_player.c:1336-1343`），战斗侧记成这一只的
+  `B_ACTION_USE_ITEM`（`battle_main.c:3295-3306`；id 为 0 则退回行动菜单）；轮到它时
+  执行 `BattleScript_PlayerUseItem` = `moveendcase 15; end`（`battle_scripts_2.s:130-132`）
+  ——**只吃掉这一个回合，效果早在背包里落地了**。
+
+**2. 端口（`double_battle.rs` + `battle.rs` + `game.rs`）**。新增 `bag` 快照与三个子相位
+（`bag_picking` / `item_picking` / `used_item`），背包列表抽成两边共用的
+`draw_bag_list`，道具选人直接复用双打队伍界面（`crate::party_menu::draw(…, Layout::Double,
+…)` + `bench_cursor_move`），药效整条走单打的 `crate::bag_use::apply_item_to_pokemon`。
+`Action` 增 `is_item`，轮到它时什么都不做（原作的 `moveendcase 15; end`）。调试服务器
+补 `dbattle` 块（相位/HP），截图脚本与资料都靠它对齐。
+
+**3. 顺带修的旧账**：`player_party` 是开场克隆，此前只有 `finish_double` 写回两只在场者
+——受过伤又换下去的 mon 结束时会"白回满"，板凳被道具治了也写不回去。现在换人/倒下时
+`store_battler` 把 live 状态回写、`update_ui` 每帧镜像在场两只、`finish_double` 写回
+**整份** `player_party`（在场两只仍以 live 覆盖）。
+
+**4. 测试（`tests545` 九条）**：BAG 开合、给搭档喂药、给板凳喂药、复活、X 道具落在被
+指挥的那只、球被挡下不消耗、无战斗用途的道具被拒、道具吃掉回合且不重复生效、两块界面
+都画得出来。**撤销即红**已验证两条：去掉在场者同步 ⇒ 3 条 FAILED；关背包不落
+`B_ACTION_USE_ITEM` ⇒ 3 条 FAILED。
+
+**5. 验证**：`cargo test` **1074**（app 845 + data 229；基线 1065 + 新增 9）、
+`--features audio`、内容回归 13/13、playthrough m01–m05、视觉 oracle 十九场景
+（十八个 0px + `summary_flip` 带排除 26px，`SCENE_EXCLUDE` 未动）、校准 3/3。
+截图见 `docs/regression-m545/{1-bag-open,2-item-target,3-item-used,4-turn-spent}.png`。
+
+- [x] **1074 测试全绿**（app 845 + data 229；`--features audio` 853）；内容回归
+      13/13、playthrough m01–m05、oracle 十九场景原样、校准 3/3。
+- [x] 双打 BAG：背包相位（复用单打列表绘制）、X 系落在被指挥的那只、药系开双打队伍
+      界面（搭档/后备都能选）、关背包才落 `B_ACTION_USE_ITEM`（只吃回合不做别的）。
+- [x] 九条 `tests545`，两条撤销即红（已验）；`docs/regression-m545/` 的 notes 与四张
+      证据帧。
+- [x] 顺带修掉 live battler 与 `player_party` 行不同步（换人/倒下回写、每帧镜像、
+      `finish_double` 写回整份队伍）。
+- [ ] 未做：**PP 类道具的"选哪一招"菜单**（原作 `monMoveIndex`，双打这一侧只到队伍
+      界面，PP 类回 "It won't have any effect."）；**敌方 AI 用道具**（原作
+      `battle_main.c:4173-4224` 的 `AI_ITEM_*` 分支未接）；**背包界面本身**仍是占位
+      （两段文字列表，与单打同一块面板）；`summary_flip` 的 26px 仍按 M542 的结论挂着。
+- [] 下一刀：把 PP 类道具的选招式菜单接进双打（队伍界面之后再开一层招式窗口，走
+      `BattlePhase::MoveSelect` 那套 PP 选择器），并把敌方 AI 的道具使用
+      （`AI_ITEM_FULL_RESTORE`/`HEAL_HP`/`CURE_CONDITION`/`X_STAT`/`GUARD_SPEC`）
+      接到双打引擎的回合流程里。
