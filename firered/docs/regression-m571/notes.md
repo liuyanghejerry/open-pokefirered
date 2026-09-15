@@ -211,3 +211,11 @@ top50（48/50 有量到）：**中位差 +16 → +13**，平均 +18.6 → +16.9�
 | `real_machine_compare.txt` | 14 招 + top50 的真机对照（前 / 后 / 判定） |
 | `move_anim_selftest.txt` | `move_animation_differential.py --selftest` 三层输出 |
 | `content_report.json` / `playthrough_report.json` / `visual_report.json` / `battery.log` | 三电池 |
+
+## 主代理复跑（推送前）
+
+三份报告由主代理在**推送前 HEAD `db36a54`** 上重跑并覆盖（`engine_commit` 现即该
+提交）：content **21/21**、playthrough **m01–m05**、visual **19 场景**（18×0px +
+`summary_flip` 26px）+ **校准 3/3**；另跑
+`scripts/move_animation_differential.py --selftest`（356 招 + 30 抽样）**三层全 PASS**、
+`cargo test -p firered-app` **984 通过 / 0 失败**、`-p firered-data` **261 通过**。
