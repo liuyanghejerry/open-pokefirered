@@ -381,6 +381,15 @@ pub struct DoubleBattle {
     /// "come on!" line (the ROM throws each active's ball together —
     /// PlayerHandleIntroTrainerBallThrow's double branch).
     pub sendout: [Option<u32>; 2],
+    /// Sound requests the session made since the last drain (M554): the
+    /// send-out cries, which the game feeds to its `SfxBus` the same way it
+    /// drains `Battle::pending_sfx`.
+    pending_sfx: Vec<crate::sfx::SfxRequest>,
+    /// The released pair's *second* cry per side: `Task_PlayCryWhenReleasedFromBall`
+    /// plays the doubles cry, waits for it, then plays the mon's own cry
+    /// (`CRY_MODE_NORMAL` / `CRY_MODE_WEAK`, src/pokeball.c:733-770). Holds
+    /// the `sendout` frame the second cry is due on.
+    pending_second_cry: [Option<u32>; 2],
     /// The battle-start party tray (battle_interface.c
     /// `CreatePartyStatusSummarySprites`): one tray per side, six balls each —
     /// the ROM's double branch differs from a single battle only in where it
@@ -542,6 +551,8 @@ impl DoubleBattle {
             intro_last: None,
             menu_msg: None,
             sendout: [None, None],
+            pending_sfx: Vec::new(),
+            pending_second_cry: [None, None],
             party_tray: Some(party_tray),
             phase: DPhase::Intro,
             messages,
@@ -908,6 +919,59 @@ impl DoubleBattle {
                 DPhase::Done => "done",
             }
         }
+    }
+
+    /// `Task_PlayCryWhenReleasedFromBall`'s doubles half
+    /// (src/pokeball.c:706-770 with `PlayCry_ReleaseDouble`,
+    /// src/sound.c:349-361): each released mon cries in its doubles mode
+    /// (`CRY_MODE_DOUBLES` for a healthy one, `CRY_MODE_WEAK_DOUBLES`
+    /// otherwise — `ShouldPlayNormalMonCry`, src/battle_gfx_sfx_util.c:
+    /// 1045-1061). Side 0 is the player's pair (pan −25), side 1 the foes'
+    /// (+25), the same signs the singles send-out uses. The pair's *second*
+    /// cry (the mon's own mode, once the first is through) is scheduled for
+    /// [`SECOND_CRY_FRAMES`] send-out frames later.
+    fn queue_sendout_cries(&mut self, side: usize) {
+        let (pair, pan) = if side == 0 {
+            (&self.player, -25i8)
+        } else {
+            (&self.enemy, 25i8)
+        };
+        for battler in pair.iter() {
+            let mode = match should_play_normal(&battler) {
+                true => firered_data::cries::CryMode::Doubles,
+                false => firered_data::cries::CryMode::WeakDoubles,
+            };
+            let id = cry_id(&battler.mon.species);
+            self.pending_sfx
+                .push(crate::sfx::SfxRequest::cry(id, mode, pan));
+        }
+        self.pending_second_cry[side] = Some(SECOND_CRY_FRAMES);
+    }
+
+    /// The released pair's own cry, once the doubles cry has finished
+    /// (`Task_PlayCryWhenReleasedFromBall` state 32: `CRY_MODE_NORMAL` /
+    /// `CRY_MODE_WEAK`, src/pokeball.c:745-770).
+    fn queue_second_cries(&mut self, side: usize) {
+        let (pair, pan) = if side == 0 {
+            (&self.player, -25i8)
+        } else {
+            (&self.enemy, 25i8)
+        };
+        for battler in pair.iter() {
+            let mode = match should_play_normal(&battler) {
+                true => firered_data::cries::CryMode::Normal,
+                false => firered_data::cries::CryMode::Weak,
+            };
+            let id = cry_id(&battler.mon.species);
+            self.pending_sfx
+                .push(crate::sfx::SfxRequest::cry(id, mode, pan));
+        }
+    }
+
+    /// The sound requests made since the last call (M554) — the game drains
+    /// them into its bus.
+    pub fn take_sfx_requests(&mut self) -> Vec<crate::sfx::SfxRequest> {
+        std::mem::take(&mut self.pending_sfx)
     }
 
     /// Advance one page of resolution messages; false when the phase
@@ -5795,6 +5859,30 @@ pub(crate) const BOX_ENTRY_FRAMES: u32 = 43;
 /// has no typewriter, so the page is a flat hold — an A press skips it).
 pub(crate) const INTRO_PAGE_FRAMES: u32 = 60;
 
+/// When a released mon's second cry lands, in frames after its throw: the
+/// ROM's `Task_PlayCryWhenReleasedFromBall` waits 6 frames, then for the
+/// doubles cry to finish, then 3 more (src/pokeball.c:733-745) — a cry's
+/// length in this port is [`crate::move_anim`]'s 45-frame stand-in.
+const SECOND_CRY_FRAMES: u32 = 54;
+
+/// `ShouldPlayNormalMonCry` (src/battle_gfx_sfx_util.c:1045-1061): a mon
+/// with no status and better than the yellow band gets its own cry.
+fn should_play_normal(b: &DoubleBattler) -> bool {
+    firered_data::cries::should_play_normal(
+        b.mon.hp,
+        b.mon.max_hp,
+        !matches!(b.status, StatusCondition::None),
+    )
+}
+
+/// `PlayCry_ReleaseDouble`'s species argument: the cry-table id, with the
+/// bus's out-of-table stand-in for a species the table cannot name.
+fn cry_id(species: &str) -> u16 {
+    firered_data::cries::cry(species)
+        .map(|c| c.cry_id)
+        .unwrap_or(crate::sfx::NO_CRY)
+}
+
 /// The party screen's cursor slot for the CANCEL button (`SLOT_CANCEL`,
 /// party_menu.c:87 — the slots above it are the party).
 const BENCH_CANCEL: usize = 6;
@@ -5994,6 +6082,16 @@ impl DoubleBattle {
                 *t = Some(v.saturating_add(1));
             }
         }
+        // The released pair's second cry, once its throw is that old
+        // (`Task_PlayCryWhenReleasedFromBall`'s wait-then-cry state).
+        for side in 0..2 {
+            if let Some(due) = self.pending_second_cry[side] {
+                if self.sendout[side].is_some_and(|f| f >= due) {
+                    self.pending_second_cry[side] = None;
+                    self.queue_second_cries(side);
+                }
+            }
+        }
         // The tray's own clock, then each side's fade once its throw starts
         // (PlayerHandleIntroTrainerBallThrow / OpponentHandleIntroTrainerBallThrow
         // both run `hidepartystatussummary` for the side that is throwing).
@@ -6022,8 +6120,10 @@ impl DoubleBattle {
                     // 2 the foes' first line (theirs).
                     if self.intro_page == 1 {
                         self.sendout[0] = Some(0);
+                        self.queue_sendout_cries(0);
                     } else if self.intro_page == 2 {
                         self.sendout[1] = Some(0);
+                        self.queue_sendout_cries(1);
                     }
                     if self.intro_page >= self.intro_pages {
                         // The send-out's own lines leave the queue (the last

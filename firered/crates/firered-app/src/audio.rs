@@ -124,11 +124,25 @@ impl Voice {
 
 /// The voice list the audio callback mixes. Locked for the length of one
 /// play/push or one callback, never across a blocking call.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Mixer {
     voices: Vec<Voice>,
     /// Frames mixed since the device opened (the debug server's counter).
     frames: u64,
+    /// The BGM's own volume multiplier while a cry plays: `PlayCry_Normal` /
+    /// `PlayCry_ByMode` hand `m4aMPlayVolumeControl(&gMPlayInfo_BGM,
+    /// TRACKS_ALL, 85)` (85 of 256 ≈ a third) and restore it to 256 when the
+    /// cry ends (`Task_DuckBGMForPokemonCry`, src/sound.c:311-345, 547-562).
+    bgm_duck: f32,
+    /// The ROM's `gPokemonCryBGMDuckingCounter`: two frames pass before the
+    /// restore is allowed to check the cry again.
+    duck_hold: u32,
+}
+
+impl Default for Mixer {
+    fn default() -> Self {
+        Mixer { voices: Vec::new(), frames: 0, bgm_duck: 1.0, duck_hold: 0 }
+    }
 }
 
 impl Mixer {
@@ -229,6 +243,9 @@ impl Mixer {
                 self.voices.remove(pos);
             }
         }
+        // The cry ducks the BGM (`PlayCry_Normal`'s volume control call).
+        self.bgm_duck = BGM_DUCK;
+        self.duck_hold = 2;
         let frames_per_game_frame = device_rate as f32 / 60.0;
         let hold = (params.length as f32 * frames_per_game_frame).round() as u32;
         // `xRELE` is a *rate*: the note's volume falls by `release/256` a
@@ -276,12 +293,20 @@ impl Mixer {
     pub fn next_frame(&mut self) -> (f32, f32) {
         let mut l = 0.0;
         let mut r = 0.0;
+        let duck = self.bgm_duck;
+        let mut cries = 0usize;
         self.voices.retain_mut(|v| {
             v.tick_fade();
+            if v.player == CRY_PLAYER {
+                cries += 1;
+            }
             // The cry's own length/release (frames of output): after `hold`
             // the voice fades over `release` and then ends (the ROM's tie +
             // xRELE, src/m4a_tables.c:259-287).
             let mut g = v.fade_gain();
+            if v.player == BGM_PLAYER {
+                g *= duck;
+            }
             if v.hold > 0 || v.release > 0 {
                 v.age += 1;
                 if v.age > v.hold {
@@ -317,7 +342,23 @@ impl Mixer {
             !v.faded_out()
         });
         self.frames += 1;
+        // `Task_DuckBGMForPokemonCry`: two frames, then restore once the cry
+        // is no longer playing.
+        if self.bgm_duck < 1.0 {
+            if self.duck_hold > 0 {
+                self.duck_hold -= 1;
+            } else if cries == 0 {
+                self.bgm_duck = 1.0;
+            }
+        }
         (l.clamp(-1.0, 1.0), r.clamp(-1.0, 1.0))
+    }
+
+    /// The BGM's current duck multiplier (1.0 = untouched); the tests and the
+    /// debug surface read it.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn bgm_duck(&self) -> f32 {
+        self.bgm_duck
     }
 
     /// Voices still sounding (the tests' observable).
@@ -347,6 +388,10 @@ const CRY_PLAYER: u8 = 4;
 
 /// `MAX_POKEMON_CRIES` (`include/gba/m4a_internal.h:377`): two cry voices.
 const MAX_CRY_VOICES: usize = 2;
+
+/// `m4aMPlayVolumeControl(&gMPlayInfo_BGM, TRACKS_ALL, 85)` while a cry plays
+/// (src/sound.c:319-345): 85 of the 256 scale.
+const BGM_DUCK: f32 = 85.0 / 256.0;
 
 /// `volume`/`pan` → per-channel gains: linear panning, the song's `VOL`
 /// scale times the module's master.
@@ -582,6 +627,12 @@ impl AudioOut {
         self.mixer.lock().unwrap_or_else(|e| e.into_inner()).active()
     }
 
+    /// The BGM's duck multiplier while a cry plays (tests/debug).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn bgm_duck(&self) -> f32 {
+        self.mixer.lock().unwrap_or_else(|e| e.into_inner()).bgm_duck()
+    }
+
     /// Whether a BGM loop is playing (tests/debug).
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn music_playing(&self) -> bool {
@@ -794,6 +845,50 @@ mod tests {
         let (l, _) = m.next_frame();
         let last = cry.wav[cry.wav.len() - 1] as f32 - 128.0;
         assert!(l.signum() == last.signum(), "reversed sample: {l} vs {last}");
+    }
+
+    /// M554: a cry ducks the BGM to 85/256 (`PlayCry_Normal`'s
+    /// `m4aMPlayVolumeControl(&gMPlayInfo_BGM, TRACKS_ALL, 85)`) and
+    /// `Task_DuckBGMForPokemonCry` restores it once the cry is done.
+    #[test]
+    fn a_cry_ducks_the_bgm_and_restores_it() {
+        use firered_data::cries::CryMode;
+        let out = AudioOut {
+            mixer: Arc::new(Mutex::new(Mixer::default())),
+            device_rate: firered_data::cries::cry("BULBASAUR").unwrap().rate,
+            status: "silent: test".into(),
+            _stream: None,
+        };
+        assert_eq!(out.bgm_duck(), 1.0, "nothing playing: no duck");
+        assert!(out.play_music_id(firered_data::sfx::MUS_PALLET));
+        assert_eq!(out.bgm_duck(), 1.0, "music alone does not duck itself");
+
+        let cry = firered_data::cries::cry("BULBASAUR").unwrap();
+        assert!(out.play_cry_id(cry.cry_id, CryMode::Normal, 0));
+        assert!(
+            (out.bgm_duck() - 85.0 / 256.0).abs() < 1e-6,
+            "ducked to {}",
+            out.bgm_duck()
+        );
+
+        // The duck holds while the cry sounds and comes back after it ends.
+        {
+            let mut m = out.mixer.lock().unwrap();
+            for _ in 0..10 {
+                m.next_frame();
+            }
+        }
+        assert!(out.bgm_duck() < 0.5, "still ducked mid-cry");
+        let mut m = out.mixer.lock().unwrap();
+        while m.active() > 1 {
+            m.next_frame();
+        }
+        drop(m);
+        for _ in 0..4 {
+            let mut m = out.mixer.lock().unwrap();
+            m.next_frame();
+        }
+        assert_eq!(out.bgm_duck(), 1.0, "restored once the cry finished");
     }
 
     /// `FadeOutBGM(4)` / `FadeInBGM(4)`: the volume moves a quarter step
