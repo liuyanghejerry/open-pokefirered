@@ -10110,7 +10110,7 @@ impl FireRedGame {
             .battle_terrain(db.get(trainer_id).map(|t| t.class.as_str()))
             .id();
         b.trainer_pic = db.get(trainer_id).and_then(|t| t.pic.clone());
-        b.trainer_items = trainer_items;
+        b.trainer_items = crate::battle::TrainerItems::from_list(&trainer_items);
         b.bag = self.bag.clone();
         b.anim_on = self.battle_anim;
         self.battle = Some(b);
@@ -27590,8 +27590,9 @@ mod tests {
         ));
     }
 
-    /// AI item use (ShouldUseItem): a trainer drinks a potion when its
-    /// active mon falls below 1/4 HP, consuming its turn; FULL_HEAL cures.
+    /// Enemy item use (battle_ai_switch_items.c ShouldUseItem): a trainer
+    /// drinks its HYPER_POTION below a quarter HP, spending the turn, and a
+    /// FULL_HEAL on a status — the full rule set lives in `battle::tests`.
     #[test]
     fn trainer_ai_uses_items() {
         let d = Pokedex::load();
@@ -27604,28 +27605,33 @@ mod tests {
             "TESTER".into(),
             5,
         );
-        b.trainer_items = vec!["HYPER_POTION".into(), "FULL_HEAL".into()];
-        // Below 1/4 HP: the potion fires and heals (120 for HYPER_POTION).
-        b.enemy.max_hp = 160;
+        b.trainer_items = crate::battle::TrainerItems::from_names(&["HYPER_POTION", "FULL_HEAL"]);
+        // Below 1/4 HP: the potion fires and heals 200 (the ROM's param).
+        b.enemy.max_hp = 400;
         b.enemy.hp = 30;
         let steps = b.plan_turn(&d, &c, "SCRATCH");
         assert!(
-            steps.iter().any(|s| matches!(s, crate::battle::Step::ShowText(t) if t.contains("HYPER_POTION"))),
+            // The ROM's display spelling ("HYPER POTION"), not the constant.
+            steps.iter().any(|s| matches!(s, crate::battle::Step::ShowTextPage(_, t) if t.contains("HYPER POTION"))),
             "potion message expected"
         );
         assert_eq!(b.trainer_items.len(), 1, "potion consumed");
-        assert!(b.enemy.hp > 120, "healed well past the 1/4 trigger ({} after scratch)", b.enemy.hp);
-        // FULL_HEAL: statused mon gets cured.
+        assert!(b.enemy.hp > 200, "healed well past the 1/4 trigger ({})", b.enemy.hp);
+        // FULL_HEAL: statused mon gets cured. (It sits in slot 1, which the
+        // budget rule only lets the AI reach while the party is small: this
+        // battle has one enemy mon, so `validMons(1) > (2-1)+1` is false.)
         b.enemy.hp = 100;
-        b.enemy_status = firered_data::StatusCondition::Poison;
+        b.debug_set_enemy_status(firered_data::StatusCondition::Poison);
+        b.enemy.status = Some(firered_data::StatusCondition::Poison);
         let steps = b.plan_turn(&d, &c, "SCRATCH");
         assert!(
-            steps.iter().any(|s| matches!(s, crate::battle::Step::ShowText(t) if t.contains("FULL_HEAL"))),
+            steps.iter().any(|s| matches!(s, crate::battle::Step::ShowTextPage(_, t) if t.contains("cured poison"))),
             "full heal message expected"
         );
         assert!(matches!(b.enemy_status, firered_data::StatusCondition::None));
         assert!(b.trainer_items.is_empty());
     }
+
 
     /// The switch AI (battle_ai_switch_items.c:302-356): once the player has
     /// shown a move the bench mon shrugs off, the countered foe swaps its

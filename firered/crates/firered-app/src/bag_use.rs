@@ -123,13 +123,14 @@ pub enum ItemApplyOutcome {
     },
 }
 
-/// HP heal amounts (ITEM4_HEAL_HP arg, field 6): the Gen III potion
-/// ladder. HYPER_POTION is 120 in Gen III (Gen IV raised it to 200).
+/// HP heal amounts (ITEM4_HEAL_HP arg, field 6) — the ROM's own table
+/// (`src/data/pokemon/item_effects.h`: Potion 20, Super Potion 50, Hyper
+/// Potion 200, Max Potion/FULL_RESTORE `ITEM6_HEAL_HP_FULL`).
 pub(crate) fn hp_heal(name: &str) -> Option<HealSpec> {
     match name {
         "POTION" => Some(HealSpec::Fixed(20)),
         "SUPER_POTION" => Some(HealSpec::Fixed(50)),
-        "HYPER_POTION" => Some(HealSpec::Fixed(120)),
+        "HYPER_POTION" => Some(HealSpec::Fixed(200)),
         "MAX_POTION" => Some(HealSpec::Full),
         "FRESH_WATER" => Some(HealSpec::Fixed(50)),
         "SODA_POP" => Some(HealSpec::Fixed(60)),
@@ -139,6 +140,37 @@ pub(crate) fn hp_heal(name: &str) -> Option<HealSpec> {
         "ORAN_BERRY" => Some(HealSpec::Fixed(10)),
         "SITRUS_BERRY" => Some(HealSpec::Fixed(30)),
         _ => None,
+    }
+}
+
+/// The stat an X item raises — `ITEM0_X_ATTACK` / `ITEM1_X_DEFEND` /
+/// `ITEM1_X_SPEED` / `ITEM2_X_SPATK` / `ITEM2_X_ACCURACY` (item_effects.h).
+/// One table for every caller: the bag's battle path, the doubles battle and
+/// the enemy AI (`GetAI_ItemType`'s ITEM0/1/2 arm).
+pub(crate) fn x_stat_kind(name: &str) -> Option<firered_data::battle::StatKind> {
+    use firered_data::battle::StatKind;
+    match name {
+        "X_ATTACK" => Some(StatKind::Attack),
+        "X_DEFENSE" => Some(StatKind::Defense),
+        "X_SPEED" => Some(StatKind::Speed),
+        "X_SPECIAL" => Some(StatKind::SpAtk),
+        "X_ACCURACY" => Some(StatKind::Accuracy),
+        _ => None,
+    }
+}
+
+/// `gStatNamesTable`'s spelling of a stat, which the X-item messages print
+/// ("SP. ATK", not "SP.ATK").
+pub(crate) fn x_stat_label(kind: firered_data::battle::StatKind) -> &'static str {
+    use firered_data::battle::StatKind;
+    match kind {
+        StatKind::Attack => "ATTACK",
+        StatKind::Defense => "DEFENSE",
+        StatKind::Speed => "SPEED",
+        StatKind::SpAtk => "SP. ATK",
+        StatKind::SpDef => "SP. DEF",
+        StatKind::Accuracy => "ACCURACY",
+        StatKind::Evasion => "EVASION",
     }
 }
 
@@ -738,15 +770,18 @@ mod tests {
         );
     }
 
+    /// The ROM's Hyper Potion param is 200 (`sItemEffect_HyperPotion`,
+    /// src/data/pokemon/item_effects.h:37-40) — M548 corrected the port's
+    /// hand-written 120 while wiring the enemy AI to this same table.
     #[test]
-    fn hyper_potion_heals_120_in_gen_three() {
+    fn hyper_potion_heals_200_like_the_rom() {
         let mut m = mon("SNORLAX", 50);
         m.hp -= 200;
         let growth = Growth::load();
         let dex = Pokedex::load();
         match apply_item_to_pokemon("HYPER_POTION", &mut m, &growth, &dex) {
             ItemApplyOutcome::Used { message, .. } => {
-                assert!(message.contains("120"), "{message}");
+                assert!(message.contains("200"), "{message}");
             }
             other => panic!("expected Used, got {other:?}"),
         }
