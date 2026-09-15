@@ -6,12 +6,25 @@
 -- to observe the game. The visual oracle treats the real ROM as a rendering
 -- oracle only; state alignment is by savestate.
 --
--- One command does write (setup drives only): `bag_item <itemId> <qty>`
+-- Three commands write (setup drives only): `bag_item <itemId> <qty>`
 -- puts an item in the BAG's ITEMS pocket, so a scene can open something the
 -- ROM's own new game never hands out (the MAIL scene — the ROM has no mail
 -- in Pallet Town). It is the ROM-side twin of the debug server's
 -- `give_item`, it writes one pocket slot, and every scene still starts from
 -- a savestate that already carries the fixture.
+--
+-- `party_copy` duplicates party slot 0 into slot 1 (the DOUBLE BATTLE scene's
+-- fixture: `trainerbattle_double` refuses a one-mon party, and Pallet Town
+-- hands out exactly one starter). A raw 0x64-byte copy is a valid mon —
+-- encrypted substructs and checksum included — and the party count is
+-- re-derived by CalculatePlayerPartyCount() from the array itself.
+--
+-- `stamp_warp <button> <frames> <group> <num> <x> <y>` holds a button for N
+-- frames while writing a warp record into `sWarpDestination` every frame, so
+-- the door warp the ROM is walking into carries the record *we* name instead
+-- of the map's own. That is how the DOUBLE BATTLE scene reaches Route 12
+-- without a hundred hours of driving: Pallet Town's house door is one tile
+-- from the outdoor savestate, and the warp it fires is rewritten in flight.
 --
 -- HOW TO RUN (headless, see tools/mgba/headless.c):
 --   /tmp/mgba-headless <rom.gba> tools/mgba/visual.lua   (cwd = tools/mgba)
@@ -93,6 +106,58 @@ local function key_of(lineno, name)
     "visual.lua script line %d: unknown button %s", lineno, tostring(name)))
 end
 
+-- The live party's slot 0 address: `gPlayerParty` is a plain EWRAM static in
+-- field_player_avatar.c (EWRAM_DATA struct Pokemon gPlayerParty[PARTY_SIZE]),
+-- NOT the save block's copy — that one is only written when the game saves
+-- (its playerPartyCount still reads 0 after a battle). 0x02024284 is where
+-- the ROM's slot 0 sits; the level byte at +0x54 was verified in M536 by
+-- writing it and watching the party page print the new level.
+local PARTY_SLOT0 = 0x02024284
+-- sWarpDestination (overworld.c:97, EWRAM_DATA struct WarpData). Found by
+-- scanning EWRAM for the record the last warp left behind (Pallet Town, warp
+-- 0) and confirmed by writing Route 12's record into it and watching the
+-- door warp land at (19,65) — the field's own ApplyCurrentWarp() copies this
+-- struct into gSaveBlock1Ptr->location.
+local WARP_DESTINATION = 0x02031DBC
+
+local function party_copy()
+  local lv = read8(PARTY_SLOT0 + 0x54)
+  local hp = read16(PARTY_SLOT0 + 0x56)
+  local maxhp = read16(PARTY_SLOT0 + 0x58)
+  if lv < 1 or lv > 100 or hp < 1 or maxhp < hp then
+    error(string.format(
+      "party_copy: slot 0 does not look like a mon (lv=%d hp=%d/%d)", lv, hp, maxhp))
+  end
+  for i = 0, 0x64 - 1 do
+    emu:write8(PARTY_SLOT0 + 0x64 + i, read8(PARTY_SLOT0 + i))
+  end
+  emit(string.format("party_copy: slot0 lv=%d hp=%d/%d pid=%08X -> slot1",
+                     lv, hp, maxhp, read32(PARTY_SLOT0)))
+end
+
+local function stamp_warp(lineno, kname, frames, group, num, x, y)
+  local k = key_of(lineno, kname)
+  local n = tonumber(frames) or error("stamp_warp: frame count required")
+  local g = tonumber(group) or error("stamp_warp: group required")
+  local m = tonumber(num) or error("stamp_warp: num required")
+  local wx = tonumber(x) or error("stamp_warp: x required")
+  local wy = tonumber(y) or error("stamp_warp: y required")
+  local before = string.format("%d/%d", read8(WARP_DESTINATION + 2), read8(WARP_DESTINATION))
+  emu:addKey(k)
+  for _ = 1, n do
+    emu:runFrame()
+    emu:write8(WARP_DESTINATION, g)
+    emu:write8(WARP_DESTINATION + 1, m)
+    emu:write8(WARP_DESTINATION + 2, 0xFF)   -- warpId -1: use the x/y below
+    emu:write8(WARP_DESTINATION + 3, 0)
+    emu:write16(WARP_DESTINATION + 4, wx)
+    emu:write16(WARP_DESTINATION + 6, wy)
+  end
+  emu:clearKey(k)
+  emit(string.format("stamp_warp %s x%d %d/%d->%d/%d at (%d,%d) prior warpId %s",
+                     kname, n, g, m, wx, wy, wx, wy, before))
+end
+
 local f = assert(io.open(script_path, "r"))
 local lineno = 0
 for line in f:lines() do
@@ -137,6 +202,10 @@ for line in f:lines() do
       emit(trimmed)
     elseif cmd == "bag_item" then
       bag_item(a, b)
+    elseif cmd == "party_copy" then
+      party_copy()
+    elseif cmd == "stamp_warp" then
+      stamp_warp(lineno, a, b, parts[4], parts[5], parts[6], parts[7])
     else
       error(string.format("visual.lua script line %d: unknown command %s", lineno, tostring(cmd)))
     end
