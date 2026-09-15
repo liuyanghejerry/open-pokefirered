@@ -203,6 +203,9 @@ pub struct DoubleBattler {
     /// switch-out clear does (`&= ~(STATUS1_PSN_ANY | STATUS1_TOXIC_COUNTER)`,
     /// battle_util.c:2736/2879).
     pub toxic: u8,
+    /// SKETCH's permanent move change (`copymovepermanently`): the game layer
+    /// writes this slot over the party row on the way out.
+    pub sketched: Option<(usize, String, u8)>,
     /// TRUANT's odd/even counter (`gDisableStructs.truantCounter`,
     /// battle_script_commands.c:5002-5005 sets it on switch-in and
     /// battle_util.c:1868-1870 toggles it each turn): 1 = this turn is spent
@@ -275,6 +278,7 @@ impl DoubleBattler {
             stockpile: 0,
             always_hit: false,
             toxic: 0,
+            sketched: None,
             truant_slack: false,
             yawn: 0,
             flash_fire: false,
@@ -2210,6 +2214,13 @@ impl DoubleBattle {
                     Some(left) => {
                         b.status = StatusCondition::Sleep(left);
                         self.messages.push(format!("{name} is fast asleep!"));
+                        // SNORE and SLEEP_TALK are the two moves a sleeper may
+                        // still use (battle_util.c:1290-1296, and the
+                        // `IgnoresWhileAsleep` script at :3181-3185) — the
+                        // turn is not lost for them.
+                        if action.move_name == "SNORE" || action.move_name == "SLEEP_TALK" {
+                            return false;
+                        }
                         true
                     }
                     None => {
@@ -3459,6 +3470,219 @@ impl DoubleBattle {
             b.last_consumed = None;
             self.messages
                 .push(format!("{actor_name} found one {eaten}!"));
+            return;
+        }
+
+        // METRONOME (Cmd_metronome, battle_script_commands.c:7519-7548): roll
+        // a move id, re-roll past MOVES_COUNT and past the full forbidden
+        // table, then hand the move to the normal pipeline.
+        if let MoveEffect::Metronome = move_effect(mv) {
+            loop {
+                let id = self.rng.next(0x200) + 1;
+                if id >= dex.moves_count() {
+                    continue;
+                }
+                let Some(candidate) = dex.move_by_id(id) else {
+                    continue;
+                };
+                if firered_data::battle::metronome_forbidden(&candidate.name) {
+                    continue;
+                }
+                let called = candidate.name.clone();
+                self.messages.push(format!("{actor_name} used {called}!"));
+                let echoed = Action {
+                    side: action.side,
+                    slot: action.slot,
+                    move_name: called,
+                    target: action.target,
+                    target_side: action.target_side,
+                    is_switch: false,
+                    is_item: false,
+                    item: None,
+                };
+                self.execute_action_inner(dex, chart, &echoed, true);
+                return;
+            }
+        }
+
+        // MIMIC / SKETCH (Cmd_mimicattackcopy, battle_script_commands.c:
+        // 7478-7516): copy the target's last move into this slot — the MIMIC
+        // segment of the forbidden table and a TRANSFORM user both block it,
+        // and the copied PP is min(the move's PP, 5).
+        if let MoveEffect::Mimic = move_effect(mv) {
+            let Some(target) = self.pick_target(action, mv) else {
+                self.messages.push("But it failed!".into());
+                return;
+            };
+            let (t_side, t_slot) = target;
+            let (last, transformed) = {
+                let t = self.battler(t_side, t_slot);
+                let me = self.battler(action.side, action.slot);
+                (t.last_move.clone(), me.transformed)
+            };
+            let copy = last.filter(|name| {
+                !firered_data::battle::mimic_forbidden(name) && !transformed
+            });
+            let is_sketch = mv.effect == "EFFECT_SKETCH";
+            let Some(copy) = copy else {
+                self.messages.push("But it failed!".into());
+                return;
+            };
+            let pp = dex.move_(&copy).map(|m| m.pp.min(5)).unwrap_or(5);
+            let slot = self
+                .battler(action.side, action.slot)
+                .mon
+                .moves
+                .iter()
+                .position(|(n, _)| *n == action.move_name);
+            let knows = self
+                .battler(action.side, action.slot)
+                .mon
+                .moves
+                .iter()
+                .any(|(n, _)| *n == copy);
+            if knows || slot.is_none() {
+                self.messages.push("But it failed!".into());
+                return;
+            }
+            let slot = slot.unwrap();
+            {
+                let b = self.battler_mut(action.side, action.slot);
+                b.mon.moves[slot] = (copy.clone(), pp);
+                if is_sketch {
+                    // SKETCH is the permanent one (copymovepermanently): the
+                    // game layer writes this slot back over the party row.
+                    b.sketched = Some((slot, copy.clone(), pp));
+                }
+            }
+            self.messages
+                .push(format!("{actor_name} learned {copy}!"));
+            return;
+        }
+
+        // SLEEP_TALK (Cmd_trychoosesleeptalkmove, battle_script_commands.c:
+        // 7866-7902): while asleep, call a random one of the user's own moves
+        // — skipping the IsInvalidForSleepTalkOrAssist set, FOCUS_PUNCH,
+        // UPROAR and the two-turn moves, but *not* the spent ones (the ROM's
+        // mask is `~MOVE_LIMITATION_PP`). The pick is `Random() & 3` re-rolled
+        // onto a usable slot.
+        if let MoveEffect::SleepTalk = move_effect(mv) {
+            let asleep = matches!(
+                self.battler(action.side, action.slot).status,
+                StatusCondition::Sleep(_)
+            );
+            if !asleep {
+                self.messages.push("But it failed!".into());
+                return;
+            }
+            let own: Vec<(String, u8)> = self
+                .battler(action.side, action.slot)
+                .mon
+                .moves
+                .clone();
+            let usable: Vec<usize> = (0..own.len())
+                .filter(|&i| {
+                    let (n, _) = &own[i];
+                    !firered_data::battle::invalid_for_sleep_talk_or_assist(n)
+                        && n != "FOCUS_PUNCH"
+                        && n != "UPROAR"
+                        && !dex
+                            .move_(n)
+                            .map(|m| firered_data::battle::is_two_turn_move(&m.effect))
+                            .unwrap_or(false)
+                })
+                .collect();
+            if usable.is_empty() {
+                self.messages.push("But it failed!".into());
+                return;
+            }
+            let mut slot = (self.rng.next(4) & 3) as usize;
+            while !usable.contains(&slot) {
+                slot = (self.rng.next(4) & 3) as usize;
+            }
+            let called = own[slot].0.clone();
+            self.messages.push(format!("{actor_name} used {called}!"));
+            let echoed = Action {
+                side: action.side,
+                slot: action.slot,
+                move_name: called,
+                target: action.target,
+                target_side: action.target_side,
+                is_switch: false,
+                is_item: false,
+                item: None,
+            };
+            self.execute_action_inner(dex, chart, &echoed, true);
+            return;
+        }
+
+        // ASSIST (Cmd_assistattackselect, battle_script_commands.c:9091-9140):
+        // collect every moveset the *party* holds — the acting battler's own
+        // row excluded, eggs and empty slots excluded, each move through
+        // IsInvalidForSleepTalkOrAssist and then the whole forbidden table —
+        // and call one of them. The pick is the ROM's shift scale,
+        // `validMoves[((Random() & 0xFF) * n) >> 8]`, not a modulo.
+        if let MoveEffect::Assist = move_effect(mv) {
+            let mut pool: Vec<String> = Vec::new();
+            let mut consider = |moves: &[(String, u8)], skip: bool| {
+                if skip {
+                    return;
+                }
+                for (n, _) in moves {
+                    if firered_data::battle::invalid_for_sleep_talk_or_assist(n) {
+                        continue;
+                    }
+                    if firered_data::battle::metronome_forbidden(n) {
+                        continue;
+                    }
+                    pool.push(n.clone());
+                }
+            };
+            match action.side {
+                Side::Player => {
+                    // The live movesets of the two actives (the battle copy is
+                    // the ROM's `gPlayerParty` while they are out), then the
+                    // bench rows that are not on the field.
+                    for slot in 0..2 {
+                        let moves = self.battler(Side::Player, slot).mon.moves.clone();
+                        consider(&moves, slot == action.slot);
+                    }
+                    for (i, mon) in self.player_party.iter().enumerate() {
+                        if self.slot_party_index.contains(&i) || i >= self.player_party.len() {
+                            continue;
+                        }
+                        consider(&mon.moves, false);
+                    }
+                }
+                Side::Enemy => {
+                    for slot in 0..2 {
+                        let b = self.battler(Side::Enemy, slot);
+                        consider(&b.mon.moves, slot == action.slot);
+                    }
+                    for mon in self.enemy_bench.iter() {
+                        consider(&mon.moves, false);
+                    }
+                }
+            }
+            if pool.is_empty() {
+                self.messages.push("But it failed!".into());
+                return;
+            }
+            let n = pool.len() as u32;
+            let idx = ((self.rng.next(0x100) * n) >> 8) as usize;
+            let called = pool[idx.min(pool.len() - 1)].clone();
+            self.messages.push(format!("{actor_name} used {called}!"));
+            let echoed = Action {
+                side: action.side,
+                slot: action.slot,
+                move_name: called,
+                target: action.target,
+                target_side: action.target_side,
+                is_switch: false,
+                is_item: false,
+                item: None,
+            };
+            self.execute_action_inner(dex, chart, &echoed, true);
             return;
         }
 
@@ -15235,5 +15459,181 @@ mod tests569 {
             .filter(|m| m.contains("buffeted by the sandstorm"))
             .collect();
         assert!(chips.len() >= 3, "three of the four are sandstorm-weak: {chips:?}");
+    }
+}
+
+/// M570 — the "call another move" family in the doubles engine:
+/// METRONOME / MIMIC / SKETCH / SLEEP_TALK / ASSIST. Each one hands the called
+/// move back to the normal pipeline (`execute_action_inner`), so the effects
+/// ride the same branches every other move does.
+#[cfg(test)]
+mod tests570 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 400;
+        m.hp = 400;
+        m
+    }
+
+    fn session(seed: u32, p0_moves: &[&str], foe_moves: &[&str]) -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("SMEARGLE", p0_moves, 200),
+            strong("SQUIRTLE", &["SPLASH"], 90),
+        ];
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![strong("MEOWTH", foe_moves, 10), strong("RATTATA", foe_moves, 20)],
+            seed,
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
+    }
+
+    /// METRONOME calls a legal move: across seeds the line it prints never
+    /// names one of the 18 forbidden entries.
+    #[test]
+    fn metronome_calls_a_legal_move() {
+        let d = dex();
+        let c = chart();
+        let mut calls = 0;
+        for seed in 0..24u32 {
+            let mut b = session(seed * 7 + 1, &["METRONOME"], &["SPLASH"]);
+            b.choose_action(&d, &c, 0, "METRONOME", 0);
+            b.choose_action(&d, &c, 1, "SPLASH", 0);
+            for m in &b.messages {
+                // The line naming METRONOME itself is the move's own attack
+                // string; every *other* "used X!" is what the roll called.
+                if !m.contains("SMEARGLE used") || m.contains("used METRONOME!") {
+                    continue;
+                }
+                for forbidden in firered_data::battle::METRONOME_FORBIDDEN {
+                    assert!(
+                        !m.contains(&format!("used {forbidden}!")),
+                        "METRONOME called {forbidden}: {m}"
+                    );
+                }
+                calls += 1;
+            }
+        }
+        assert!(calls > 0, "the roll produced called moves");
+    }
+
+    /// MIMIC copies the target's last move into this slot with `min(pp, 5)`,
+    /// and fails when the target has not moved.
+    #[test]
+    fn mimic_copies_the_targets_last_move() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(1, &["MIMIC"], &["SURF"]);
+        b.enemy[0].last_move = Some("SURF".to_string());
+        b.choose_action(&d, &c, 0, "MIMIC", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        let slot = b.player[0]
+            .mon
+            .moves
+            .iter()
+            .find(|(n, _)| n == "SURF")
+            .map(|(_, pp)| *pp);
+        assert_eq!(slot, Some(5), "copied at the capped PP: {:?}", b.messages);
+        // Nothing to copy: the move fails.
+        let mut b = session(1, &["MIMIC"], &["SPLASH"]);
+        b.choose_action(&d, &c, 0, "MIMIC", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(
+            b.messages.iter().any(|m| m.contains("But it failed!")),
+            "no last move: {:?}",
+            b.messages
+        );
+    }
+
+    /// SKETCH copies too, and records the slot so the game layer can write it
+    /// back over the party row (`copymovepermanently`).
+    #[test]
+    fn sketch_records_its_permanent_slot() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(2, &["SKETCH"], &["EMBER"]);
+        b.enemy[0].last_move = Some("EMBER".to_string());
+        b.choose_action(&d, &c, 0, "SKETCH", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(
+            b.player[0].sketched,
+            Some((0, "EMBER".to_string(), 5)),
+            "the slot is recorded for the write-back: {:?}",
+            b.messages
+        );
+    }
+
+    /// SLEEP_TALK only works asleep and calls one of the user's own usable
+    /// moves.
+    #[test]
+    fn sleep_talk_calls_an_own_move() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(3, &["SLEEP_TALK", "TACKLE"], &["SPLASH"]);
+        b.player[0].status = StatusCondition::Sleep(4);
+        b.choose_action(&d, &c, 0, "SLEEP_TALK", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(
+            b.messages.iter().any(|m| m.contains("used TACKLE!")),
+            "the sleeper called TACKLE: {:?}",
+            b.messages
+        );
+        // Awake: it fails.
+        let mut awake = session(4, &["SLEEP_TALK", "TACKLE"], &["SPLASH"]);
+        awake.choose_action(&d, &c, 0, "SLEEP_TALK", 0);
+        awake.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(
+            awake.messages.iter().any(|m| m.contains("But it failed!")),
+            "awake users fail: {:?}",
+            awake.messages
+        );
+    }
+
+    /// ASSIST pulls a move off the *partner's* moveset — the acting mon's own
+    /// row is skipped, so a board whose partner only holds forbidden moves
+    /// fails outright.
+    #[test]
+    fn assist_pulls_from_the_partner_and_skips_the_user() {
+        let d = dex();
+        let c = chart();
+        // The partner's moves are all barred: nothing to call.
+        let mut barred = session(5, &["ASSIST"], &["SPLASH"]);
+        barred.player[1].mon.moves =
+            vec![("METRONOME".to_string(), 10), ("SKETCH".to_string(), 1)];
+        barred.choose_action(&d, &c, 0, "ASSIST", 0);
+        barred.choose_action(&d, &c, 1, "METRONOME", 0);
+        assert!(
+            barred.messages.iter().any(|m| m.contains("But it failed!")),
+            "only barred moves on the partner: {:?}",
+            barred.messages
+        );
+        // A legal partner move is fair game (the user's own row is skipped).
+        let mut ok = session(6, &["ASSIST"], &["SPLASH"]);
+        ok.player[1].mon.moves = vec![("TACKLE".to_string(), 35)];
+        ok.choose_action(&d, &c, 0, "ASSIST", 0);
+        ok.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert!(
+            ok.messages.iter().any(|m| m.contains("used TACKLE!")),
+            "the partner's TACKLE was called: {:?}",
+            ok.messages
+        );
     }
 }

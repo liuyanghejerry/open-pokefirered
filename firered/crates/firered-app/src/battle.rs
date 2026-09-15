@@ -1384,6 +1384,9 @@ pub struct Battle {
     pub enemy: Mon,
     /// Remaining trainer mons after the current enemy (trainer battles).
     pub(crate) enemy_queue: Vec<Mon>,
+    /// SKETCH's permanent slot change (`copymovepermanently`): `finish` writes
+    /// it over the party row of the mon that sketched.
+    pub sketched: Option<(usize, String, u8)>,
     /// Whether this is a trainer battle (no capture, no run).
     is_trainer: bool,
     /// Original trainer id / name for the victory banner.
@@ -1903,6 +1906,7 @@ impl Battle {
         let mut b = Self {
             party: party.into_iter().collect::<Vec<_>>(),
             enemy_queue: Vec::new(),
+            sketched: None,
             is_trainer: false,
             trainer_name: String::new(),
             trainer_id: None,
@@ -6474,6 +6478,62 @@ impl Battle {
                         break;
                     }
                 }
+                if mv_name == "ASSIST" {
+                    // Cmd_assistattackselect (battle_script_commands.c:
+                    // 9091-9140): every move the *party* holds is a candidate —
+                    // the acting mon's own row is skipped, along with empty and
+                    // egg slots, and each move runs through
+                    // IsInvalidForSleepTalkOrAssist and the whole forbidden
+                    // table. The pick is the ROM's shift scale,
+                    // `validMoves[((Random() & 0xFF) * n) >> 8]` — not a modulo.
+                    let mut pool: Vec<String> = Vec::new();
+                    let own_index = if attacker_is_player {
+                        Some(0usize)
+                    } else {
+                        None
+                    };
+                    if attacker_is_player {
+                        for (i, mon) in b.party.iter().enumerate() {
+                            if Some(i) == own_index || mon.is_egg {
+                                continue;
+                            }
+                            for (n, _) in &mon.moves {
+                                if firered_data::battle::invalid_for_sleep_talk_or_assist(n)
+                                    || firered_data::battle::metronome_forbidden(n)
+                                {
+                                    continue;
+                                }
+                                pool.push(n.clone());
+                            }
+                        }
+                    } else {
+                        for mon in b.enemy_queue.iter() {
+                            if mon.is_egg {
+                                continue;
+                            }
+                            for (n, _) in &mon.moves {
+                                if firered_data::battle::invalid_for_sleep_talk_or_assist(n)
+                                    || firered_data::battle::metronome_forbidden(n)
+                                {
+                                    continue;
+                                }
+                                pool.push(n.clone());
+                            }
+                        }
+                    }
+                    if pool.is_empty() {
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                        steps.push(Step::ShowText("But it failed!".into()));
+                        return;
+                    }
+                    let n = pool.len() as u32;
+                    let idx = ((b.rng.next(0x100) * n) >> 8) as usize;
+                    let pick = pool[idx.min(pool.len() - 1)].clone();
+                    let Some(called) = pokedex.move_(&pick).cloned() else {
+                        return;
+                    };
+                    mv = called;
+                }
                 // NATURE_POWER: becomes the terrain's attack (decomp
                 // sNaturePowerMoves + Cmd_callterrainattack); PP and the
                 // volatile gates stay on NATURE_POWER itself.
@@ -7565,18 +7625,11 @@ impl Battle {
                 if let Some(slot) = own.iter_mut().position(|(n, _)| *n == mv_name) {
                     own[slot] = (copy.clone(), pp);
                     steps.push(Step::ShowText("learned the move!".into()));
-                    if mv_name == "SKETCH" {
+                    if mv_name == "SKETCH" && attacker_is_player {
                         // SKETCH is the permanent one (`copymovepermanently`
-                        // writes MON_DATA_MOVE1 + pos): the party row is what
-                        // `finish` hands back, so the slot is rewritten there
-                        // as well — a MIMIC copy stays in the battle only.
-                        if attacker_is_player {
-                            if let Some(row) = b.party.first_mut() {
-                                if slot < row.moves.len() {
-                                    row.moves[slot] = (copy.clone(), pp);
-                                }
-                            }
-                        }
+                        // writes MON_DATA_MOVE1 + pos), while a MIMIC copy dies
+                        // with the battle — `finish` applies this one slot.
+                        b.sketched = Some((slot, copy.clone(), pp));
                         steps.push(Step::ShowText("SKETCH was learned permanently!".into()));
                     }
                 } else {
@@ -10949,6 +11002,7 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         // The active slot follows the battle copy; then push every battle
         // slot back to ITS OWN game slot (switches permute the battle copy —
         // origin[battle slot] holds the game slot each mon came from).
+        let sketch = self.sketched.clone();
         if let Some(first) = self.party.first_mut() {
             first.hp = self.player.hp;
             first.status = Some(self.player_status);
@@ -10974,6 +11028,17 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                     dst.status = src.status;
                     sync_battle_pp(dst, &src.moves);
                     dst.held_item = src.held_item.clone();
+                    // SKETCH is the one move change that outlives the battle
+                    // (`copymovepermanently` writes MON_DATA_MOVE1 + pos on the
+                    // party record); it belongs to the mon that used it, which
+                    // is battle slot 0 in a singles battle.
+                    if s == 0 {
+                        if let Some((slot, name, pp)) = sketch.clone() {
+                            if slot < dst.moves.len() {
+                                dst.moves[slot] = (name, pp);
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -24769,5 +24834,176 @@ mod tests569errata {
 
     fn dex_mon(species: &str, level: u8) -> Mon {
         Mon::new(&dex(), species, level, &[])
+    }
+}
+
+/// M570 — the "call another move" family: METRONOME, MIMIC, SKETCH,
+/// SLEEP_TALK and ASSIST, all on the shared forbidden tables
+/// (`sMovesForbiddenToCopy`, src/battle_script_commands.c:707-729).
+#[cfg(test)]
+mod tests570 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    /// METRONOME's roll lands on a legal move every time (Cmd_metronome,
+    /// battle_script_commands.c:7519-7548): over many turns the called move is
+    /// never one of the 18 forbidden names.
+    #[test]
+    fn metronome_never_calls_a_forbidden_move() {
+        let d = dex();
+        let c = chart();
+        let mut seen = 0;
+        for seed in 0..24u32 {
+            let party = vec![Mon::new(&d, "CLEFABLE", 40, &["METRONOME"])];
+            let mut b = Battle::new(&d, party, "RATTATA", 30, seed);
+            b.enemy.hp = 500;
+            b.enemy.max_hp = 500;
+            let steps = b.plan_turn(&d, &c, "METRONOME");
+            let called = steps.iter().find_map(|s| match s {
+                Step::ShowText(t) if t.contains("METRONOME turned into") => Some(t.clone()),
+                _ => None,
+            });
+            let _ = called;
+            // The called move shows up as the move that actually played: read
+            // the labels the engine printed instead.
+            for s in &steps {
+                if let Step::ShowText(t) = s {
+                    for forbidden in firered_data::battle::METRONOME_FORBIDDEN {
+                        assert!(
+                            !t.contains(&format!("used {forbidden}!")),
+                            "METRONOME called {forbidden}: {t}"
+                        );
+                    }
+                }
+            }
+            seen += 1;
+        }
+        assert!(seen > 0);
+    }
+
+    /// MIMIC copies the target's *last used move* with `min(its PP, 5)` and
+    /// fails when the target has not moved yet (Cmd_mimicattackcopy,
+    /// battle_script_commands.c:7478-7516).
+    #[test]
+    fn mimic_copies_last_move_with_capped_pp() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["MIMIC", "TACKLE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy.moves = vec![("SURF".into(), 15)];
+        b.enemy_last_move = Some("SURF".into()); // SURF's own PP is 15
+        b.plan_turn(&d, &c, "MIMIC");
+        assert_eq!(b.player.moves[0], ("SURF".into(), 5), "capped at 5");
+        // No last move: the copy fails outright.
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["MIMIC", "TACKLE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_last_move = None;
+        let steps = b.plan_turn(&d, &c, "MIMIC");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("But it failed"))),
+            "nothing to copy"
+        );
+        assert_eq!(b.player.moves[0].0, "MIMIC", "the slot is untouched");
+    }
+
+    /// SKETCH is the permanent one: after the battle the party row really
+    /// carries the sketched move (`copymovepermanently`, and `finish` is what
+    /// hands the battle copy back).
+    #[test]
+    fn sketch_writes_the_move_back_to_the_party() {
+        let d = dex();
+        let c = chart();
+        let mut party = vec![Mon::new(&d, "SMEARGLE", 30, &["SKETCH", "TACKLE"])];
+        let mut b = Battle::new(&d, party.clone(), "PIDGEY", 22, 9);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy.moves = vec![("EMBER".into(), 25)];
+        b.enemy_last_move = Some("EMBER".into());
+        b.plan_turn(&d, &c, "SKETCH");
+        let mut bag = firered_data::Bag::default();
+        b.finish(&mut party, &mut bag);
+        assert_eq!(
+            party[0].moves[0].0, "EMBER",
+            "the party keeps the sketched move"
+        );
+        assert_eq!(party[0].moves[0].1, 5, "…with the capped PP");
+    }
+
+    /// SLEEP_TALK calls one of the user's own moves — never itself, ASSIST,
+    /// MIRROR_MOVE, METRONOME, FOCUS_PUNCH, UPROAR or a two-turn move — and
+    /// fails when every slot is unusable (Cmd_trychoosesleeptalkmove,
+    /// battle_script_commands.c:7866-7902).
+    #[test]
+    fn sleep_talk_picks_from_the_usable_slots() {
+        let d = dex();
+        let c = chart();
+        // Only unusable slots: the call fails.
+        let party = vec![Mon::new(&d, "SNORLAX", 40, &["SLEEP_TALK", "METRONOME", "ASSIST", "MIRROR_MOVE"])];
+        let mut b = Battle::new(&d, party, "RATTATA", 20, 3);
+        b.player_status = StatusCondition::Sleep(4);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        let steps = b.plan_turn(&d, &c, "SLEEP_TALK");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("But it failed"))),
+            "no usable slot"
+        );
+        // With TACKLE in the list the call goes through.
+        let party = vec![Mon::new(&d, "SNORLAX", 40, &["SLEEP_TALK", "TACKLE", "METRONOME", "ASSIST"])];
+        let mut b = Battle::new(&d, party, "RATTATA", 20, 3);
+        b.player_status = StatusCondition::Sleep(4);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        let steps = b.plan_turn(&d, &c, "SLEEP_TALK");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::Attack { move_name, .. } if move_name == "TACKLE")),
+            "the sleeper used TACKLE"
+        );
+    }
+
+    /// ASSIST draws from the *party*, skips the acting mon's own row, and
+    /// fails when nothing is left (Cmd_assistattackselect,
+    /// battle_script_commands.c:9091-9140).
+    #[test]
+    fn assist_pulls_from_the_party_and_skips_the_user() {
+        let d = dex();
+        let c = chart();
+        // The user's own row is the only one with a legal move: ASSIST fails.
+        let party = vec![
+            Mon::new(&d, "CLEFABLE", 40, &["ASSIST", "SURF"]),
+            Mon::new(&d, "RATTATA", 20, &["METRONOME", "SKETCH"]),
+        ];
+        let mut b = Battle::new(&d, party, "PIDGEY", 20, 4);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        let steps = b.plan_turn(&d, &c, "ASSIST");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("But it failed"))),
+            "the party holds nothing legal ({} steps)", steps.len()
+        );
+        // A legal move on the bench row is fair game.
+        let party = vec![
+            Mon::new(&d, "CLEFABLE", 40, &["ASSIST", "SURF"]),
+            Mon::new(&d, "RATTATA", 20, &["TACKLE", "METRONOME"]),
+        ];
+        let mut b = Battle::new(&d, party, "PIDGEY", 20, 4);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        let steps = b.plan_turn(&d, &c, "ASSIST");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::Attack { move_name, .. } if move_name == "TACKLE")),
+            "the bench TACKLE was called ({} steps)", steps.len()
+        );
     }
 }
