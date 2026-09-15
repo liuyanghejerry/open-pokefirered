@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M535：双打战斗画面——四框槽位勘误 + 双方队伍球条）**：
-470 个里程碑小节、535 轮迭代；本机测试 1050 全绿（app 822 + data 228；开
+**当前状态（M536：双打进 oracle——ROM 侧前置卡住，如实记录）**：
+471 个里程碑小节、536 轮迭代；本机测试 1050 全绿（app 822 + data 228；开
 `--features audio` 时 app 830），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
 最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（178 行台词
@@ -11571,3 +11571,43 @@ M428/M429 已经把双打的场地与两片 doubles 血条框美术接上（`dou
 - [] 下一刀：给 visual oracle 加**双打场景**（ROM 侧新增 savestate + 输入脚本，
   把 Route 12 双打开场驱到位，再逐像素比四框与球条）——这是把这轮"照行号量"的分
   变成"逐像素证明"的唯一途径；顺带把目标选择的四格循环与框摆动补上。
+
+## 里程碑（第五百三十六轮：双打进 oracle——ROM 侧前置卡住）
+
+目标是把 M535 的双打画面做成第 19 个 oracle 场景。Rust 侧本来就通（M535 的驱动：
+warp Route 12 (19,65) → 两只 → 面向 Young Couple Gia 按 A → `trainerbattle_double`），
+**卡点在 ROM 侧**：双打训练家最靠前的就是 Route 12 的 Young Couple，而 mGBA 输入
+脚本从 Pallet Town 打不到那儿，必须让游戏自己传送，逐个试过：
+
+- **直改存档 + SAVE + CONTINUE（走得最远）**：把存档块的 `location`/WarpData/`pos`
+  改成 Route 12 + (19,65)（`pos` 是**格**不是像素——按像素写会黑屏）、`mapLayoutId`
+  改 `LAYOUT_ROUTE12`、队伍补第二只，再游戏内 SAVE。存档本身成功（`rom.sav`
+  56539/131072 非 0xFF），标题处 CONTINUE 出现，载入画面亲口念出
+  `"saved the game at this location: ROUTE 12."`（`location` 生效），**但载入最后
+  一步黑屏**（等 4000+ 帧不变）：存档里其余逐地图状态（objectEvents / tileset /
+  对象模板）还是实验室的，地图装载走不通；同一流程**不改 location** 时 CONTINUE
+  正常回实验室，所以是"跨地图改存档"本身的问题。
+- **毒发白屏传送**：队伍改成 1 HP + 中毒 + `lastHealLocation` = Route 12，靠
+  场地毒发→全灭→白屏（ROM 自己的传送路径）——走位 40 格没触发（毒发每 4 格一跳，
+  需要全队倒下，轮次内没等到；`status` 字段写法也可能不对）。
+- **队伍/存档块的定位**（可复用的方法，本轮验证）：中局 savestate 里 trace.lua 的
+  指针槽不可用，改按内容定位队伍首只（未加密尾巴：等级 / `0xFF` 邮件字节 /
+  hp=maxHP 连续，位于 `SB1 + 0x38 + 0x54`）；**正确性有直接证据**——把该处等级改成
+  50，队伍页立刻显示 Lv50（`party-poke-verified.png`）；`location` 的字节对是
+  区域内唯一的 `(4,3)`（实验室），在存档块 `+0x04`。
+
+- [x] **1050 测试全绿**（app 822 + data 228）；内容回归 13/13、playthrough m01–m05；
+      本轮未改引擎代码，改动只在 `docs/regression-m536/`（探针脚本 + 证据）。
+- [x] 探针脚本与证据落盘 `docs/regression-m536/`（`probe_save.lua` 存档+CONTINUE 全链、
+      `probe_warp_poke.lua` 多块覆盖写法、`probe_whiteout.lua` 毒发白屏、
+      `party-poke-verified.png`、`blocked-load-black.png`）。
+- [ ] 未做：**第 19 个场景没注册**（oracle 仍 18 场景）——ROM 侧拿不到双打开场帧。
+      下一步：改 `location` 时把 `objectEvents`（`SB1 + 0x6A0`）一并重建/清零、
+      或把毒发白屏走足轮次、或把 `gMapHeader`（EWRAM 里的地图头副本）整块换成
+      Route 12 的、或干脆从 `pallet_outdoor.ss1` 铺长驱动（Cut/Flash 路线）走到
+      Route 12；其它双打（Route 8 的 Twins Eli & Anne、Route 14 的 Twins Kiri &
+      Jan 等）都在游戏更后面，换哪一场都要先解决"传送"这一步。
+- [] 下一刀：按上一条里的任一路线把 ROM 侧送到 Route 12（推荐先试 `objectEvents`
+  重建），拿到"四框 + 两侧球条 + 行动菜单"的帧后照 M507/M509 的做法注册第 19 个
+  场景 `double_battle`；顺带把 M535 §4 记的双打缺口（目标选择四格循环、框摆动、
+  START 的血条↔数字、换人球条、性别符号）继续补。
