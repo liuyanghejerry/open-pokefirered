@@ -3,14 +3,26 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M548：敌方 AI 使用道具 —— AI 线的最后一块）**：
-476 个里程碑小节、548 轮迭代；本机测试 1090 全绿（app 861 + data 229；开
+**当前状态（M549：修掉缺失的撇号 `'` 字形 —— 跨屏字体缺口）**：
+477 个里程碑小节、549 轮迭代；本机测试 1094 全绿（app 861 + data 233；开
 `--features audio` 时 app 869），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
 
-最近一轮（M548）把 **AI 线的最后一块 —— 敌方用道具** 接上原作：4 槽托盘 +
+最近一轮（M549）修掉**跨屏的字体缺口：ASCII 撇号 `'` 一直没有字形**。根因不在
+字模、也不在宽度表，而在抽取器的 charmap 解析：`charmap.txt` 把撇号写成转义形式
+`'\'' = B4`（同一个码就是弯引号 `’`），`convert.py` 剥完引号后键长 2、被"单字符
+键"判定丢掉；同一段代码里的 `'=' = 35`（键本身就是分隔符）一起丢。读取器改成
+"先把引号键整个取下（含转义）再读码"后，`charmap.json`/`font_gen.rs` 多出
+`'`→**0xB4**、`=`→**0x35**（字形一直在原位：正体宽 3 / 小字体宽 5）。顺带修掉
+对话盒把 `char` 截成 `u8` 的四处字形查找：`é` 空白 517 处（`POKéMON` 显示成
+`POK MON`，360 个文本受影响）、`…` 被画成和号 `&` 335 处、`“”` 空白 18 处。
+ASCII 里真无字形的只剩原作 charmap 本来就没有的 14 个，已钉成集合；新增
+`every_dialogue_character_has_a_glyph` 拿整条对话语料（>1000 条）当网。详见
+`docs/regression-m549/notes.md`。
+
+上一轮（M548）把 **AI 线的最后一块 —— 敌方用道具** 接上原作：4 槽托盘 +
 `itemsNo`（`BattleAI_HandleItemUseBeforeAISetup`）、`ShouldUseItem` 的全套判据
 （1/4 血线 / "伤口大于药量" / ITEM3 位比对 / isFirstTurn / **队伍还大就不动靠后的
 槽**的预算规则 / `AI_ITEM_NOT_RECOGNIZABLE` 中止扫描）、`GetAI_ItemType` 的五类
@@ -20,7 +32,7 @@ visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方
 战斗内异常只活在镜像里导致道具表误判"无异常"）。详见
 `docs/regression-m548/notes.md`。
 
-上一轮（M547）补上**战斗结束把 PP 写回队伍**这条正确性缺口。原作里战斗读写的
+上上轮（M547）补上**战斗结束把 PP 写回队伍**这条正确性缺口。原作里战斗读写的
 **就是**队伍记录：`Cmd_ppreduce`（`battle_script_commands.c:1147-1162`）扣完立刻
 `BtlController_EmitSetMonData`，控制器落到
 `SetMonData(&gPlayerParty[monId], MON_DATA_PP1 + slot, …)`
@@ -12413,3 +12425,71 @@ M513 的临时实现（名字表 + 自己算的药量 + 一条消息）。这一
       （`STARYU's`）按老问题不显示（字体字表缺 `'` 字形，与本轮无关）。
 - [] 下一刀：把道具相位接进**双打**敌方 AI（与 M545 玩家侧对称），或回去补
       `AI_CheckViability` 余下的 52 个入口，或推进剧情脚本覆盖率 / 音频曲目。
+
+## 里程碑（第五百四十九轮：修掉缺失的撇号 `'` 字形）
+
+好几个里程碑的 notes 都记过"新页的撇号仍不显示"（M548 的未做里就写着
+`STARYU's`）。这一轮从 `charmap.txt` 一路查到渲染端，结论是**字形一直在，是
+映射丢了**——不是字模缺、也不是宽度表缺。
+
+- **测量**：原作 `charmap.txt` 第 87 行 `'\'' = B4`（第 82 行 `'’' = B4` 是同一个
+  码：ASCII 撇号画的就是弯引号字形），第 47 行 `'=' = 35`。端口
+  `assets/font/latin_normal.bin` / `latin_small.bin` 的 0xB4 格**本来就有笔画**
+  （字格顶部 0..4 行的一撇；正体宽 3、小字体宽 5，宽度取自 `text.c` 的
+  `sFontNormalLatinGlyphWidths` / `sFontSmallLatinGlyphWidths`），0x35 同样有
+  （宽 8）。而 `font_gen.rs` 里生成的是 `b'\'' => None`、`b'=' => None`：渲染端
+  走"未映射字符"分支，只推进 8px 画个空白格——所以每个带撇号的屏都缺那一撇。
+- **根因（抽取器）**：`convert.py` 的 charmap 解析先按 `=` 切行、再剥引号——
+  `'\''` 剥完是 `\'`（键长 2，过不了"单字符键"那关）；`'='` 的键本身就是分隔符，
+  `split("=", 1)` 在引号**内部**切开。两个条目就这样消失，`charmap.json` 里没有
+  `'`，生成的表自然也没有。修法：先把引号键整个取下（含转义）再读码，只还原
+  `\'`/`\"`/`\\` 三种能拼出键的转义（`\n`/`\p`/`\l` 保持两字符，照旧被丢掉）。
+  重新抽取只跑 `extract_font` + `write_font_gen`，其余资产逐字节未动：只有
+  `charmap.json` 与 `font_gen.rs` 各多两条（`'`→180、`=`→53）。
+- **ASCII 标点普查**：有字形的 16 个（`! $ % & ' ( ) + , - . / : ; < = > ?`）；
+  原作 charmap 里**本来就没有**的 14 个（`" # * @ [ \ ] ^ _ ` { | } ~`——原作
+  双引号写弯引号 `“”`，下划线/花括号只出现在 `{STR_VAR_1}` 这类占位符里，
+  `GameText::new` 就剥掉了）。后者不是端口漏抽，已钉成集合防回归。
+- **同类一并修（对话盒的 `char as u8`）**：对话盒四处字形查找写的是
+  `LatinFont::code(ch as u8)`，把 `char` 截成 `u8`——ASCII 侥幸没事，charmap 里的
+  非 ASCII 字形全被切坏：`é`→空白 517 处（`POKéMON` 显示成 `POK MON`，360 个
+  文本受影响）、`…`→**画出和号 `&`** 335 处、`“”`→空白 18 处。四处
+  （`clip_to_window_line` / `line_px` / `draw_dialogue` / `draw_latin_text`）改回
+  `code_char`，其余所有路径本来就用它。**visual oracle 十九场景不受影响**（那
+  十九屏没有开着的对话盒），也就是说端口此前在这些屏上本来就与真机不同。
+- **测试**：data 新增 4 条——①`'`/`=` 的码（两套字体 × `code`/`code_char`）；
+  ②字形非空（只数 shade 1/2 的笔画，shade 3 是美术白底）+ 宽度与原作宽度表一致
+  （正体 3 / 小字体 5 / `=` 8），并钉住"撇号在字顶、逗号在基线"；③未映射 ASCII
+  集合恰好等于原作缺口；④`every_dialogue_character_has_a_glyph` 拿**整条对话
+  语料**（全部地图 NPC/告示 text + `story_text` 分支行，>1000 条）逐个字符查字形。
+  **撤销即红已验证**：把 `font_gen.rs` 回退到 M548，④ 报
+  `no glyph for {'\'': 790}`（地图 645 + 分支行 145，正是这次要修的规模），①②同时
+  变红。
+- **证据帧**（`docs/regression-m549/shots.py` 一趟驱动三屏；`before/` 用修前二进制
+  跑同一脚本同一帧）：`1-battle.png`（小字体 `STARYU's SUPER POTION / restored
+  health!`，修前 `STARYU s`）、`2-nes.png`（正体 `…Okay! / It's time to go!`，
+  修前 `&Okay! / It s time to go!`）、`3-lab.png`（`OAK POKéMON RESEARCH LAB`，
+  修前 `OAK POK MON RESEARCH LAB`）；`compare.py` 生成并排图
+  `side-by-side.png`（文字区差值各 512 / 645 / 596px）。
+- **回归**：app **861 全绿**、data **233 全绿**（基线 229 + 4）、`--features audio`
+  **869 全绿**；内容回归 **13/13**；playthrough **m01–m05 全过**；visual oracle
+  **十九场景全部 pass**（十八个 0px + `summary_flip` 26px = 0.0677%，与本轮前完全
+  一致）、校准 3/3。
+
+- [x] **1094 测试全绿**（app 861 + data 233；开 `--features audio` 时 app 869 全绿）；
+      内容回归 13/13、playthrough m01–m05、visual oracle 十九场景 pass + 校准 3/3。
+      证据 `docs/regression-m549/`（notes + 三张现场帧 + `before/` 修前帧 + 并排图 +
+      `shots.py`/`compare.py`）。
+- [ ] 未做：**命名键盘的 SYMBOLS 页还是裁过的子集**——原作 `sKeyboardChars` 的符号
+      页两行是 `!?♂♀/-` 与 `…“”‘'`，端口 `KB_PAGES` 因为当年这些码取不到字形而
+      留成 `!? -/` 与 `. ,`；现在字形齐了（`'` 是本轮修的），但键盘的数据模型按
+      **字节**索引（`game.rs:2144` 的 `as_bytes()[self.col]`）装不下多字节字符，
+      要先把它换成 `char` 网格（选择、落键与 `KB_PAGE_*` 的既有测试一起动）。
+      对话盒的 `\l`（"scroll up window"，地图文本里 71 处）仍按 `pages()` 的字面量
+      打印（`\` 无字形 ⇒ 8px 空档 + 一个 `l`），原作是窗口上滚一行。`FONT_MALE`/
+      `FONT_FEMALE`（`FC 06 04/05`）两套整段字体仍未实现。其余既有缺口照旧：
+      `AI_CheckViability` 余下的 52 个入口、双打敌方用道具、血条框的
+      `hpNumbersNoBars`。
+- [] 下一刀：把 `KB_PAGES` 改成 `char` 网格以恢复原作的符号页（字形已齐，纯数据
+      模型改动，配三条撤销即红），或回去补 `\l` 的窗口上滚，或推进剧情脚本覆盖率 /
+      音频曲目。
