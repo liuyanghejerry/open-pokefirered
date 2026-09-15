@@ -44,6 +44,7 @@ pub mod roamer;
 pub mod rom_maps;
 pub mod save;
 pub mod sfx;
+pub mod size_record;
 pub mod silph_doors;
 pub mod story_text;
 pub mod summary;
