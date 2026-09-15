@@ -3,13 +3,25 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M569：回合末结算按原作两张表 + 三个小勘误）**：
-505 个里程碑小节、569 轮迭代；本机测试 **1220** 全绿（app 960 + data 260；开
-`--features audio` 时 app 970），另有三个电池：内容回归 **21/21**、playthrough
+**当前状态（M570：「调用另一招」五招 + 状态招空转归零）**：
+506 个里程碑小节、570 轮迭代；本机测试 **1231** 全绿（app 970 + data 261；开
+`--features audio` 时 app 980），另有三个电池：内容回归 **21/21**、playthrough
 m01–m05、visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共
 40 帧、最差 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（192 行台词 0 diff、两层校验、注入故障校准 3/3）
 与 `scripts/verify_script_coverage.py`（覆盖数字 0 problems、注错校准 3/3）。
+
+最近一轮（M570）把 §3.2 点名的最后一族空转招式收干净：**禁表进 `firered-data`**
+（`sMovesForbiddenToCopy`，`battle_script_commands.c:707-729`，**含两个哨兵的分段**——
+MIMIC/SKETCH 只扫到第一段，METRONOME/ASSIST 扫到整张表）、**单打四招换用共用表**
+（METRONOME 改成原作的 `(Random() & 0x1FF) + 1` 重掷循环、MIMIC/SKETCH 改复制**目标
+上一招**且 PP = `min(招式 PP, 5)`、SLEEP_TALK 用原作的不可用槽集与 `Random() & 3`）、
+**双打补齐五招**（MIMIC / METRONOME / SKETCH / SLEEP_TALK / ASSIST，抽到的招式交回
+`execute_action_inner` 的正常管线）、**单打补 ASSIST**（候选来自队伍、跳过自己那一只、
+按原作的**移位缩放** `((Random() & 0xFF) * n) >> 8` 抽取）。SKETCH 是唯一写回队伍的
+（`copymovepermanently`：单打 `finish`、双打 `game.rs` 各一条写回路径），MIMIC 只活在
+战斗里；顺带补上双打的 SNORE / SLEEP_TALK 睡眠豁免。**双打状态招空转 5/138 → 0/138**
+（训练家招式槽 0/580 保持）。详见 `docs/regression-m570/notes.md`。
 
 最近一轮（M569）把 `FIDELITY_AUDIT` §3.1 点名的**回合末结算顺序**整条对齐：原作有
 固定的 field/battler 两段表（`battle_util.c:451-463` 与 `:722-741`），本仓库此前是
@@ -13948,3 +13960,60 @@ M567 把在场做成旗标驱动（605 个对象、320 个旗标），这轮把�
 - [] 下一刀：把链里缺的四段实体补齐（UPROAR 的连锁打断睡眠、THRASH 的暴走与混乱、
   LOCK_ON / CHARGE 的回合计时），或给双打补 WRAP 类每回合掉血 + ITEMS2 的第二批道具
   （光粉/气势头带那批），或掉头推进剧情脚本覆盖率 / 音频曲目 / 战斗画面剩下的部分。
+
+## 里程碑（第五百七十轮：「调用另一招」五招 + 状态招空转归零）
+
+`FIDELITY_AUDIT` §3.2 只剩最后一族空转：MIMIC / METRONOME / SKETCH / SLEEP_TALK /
+ASSIST（双打量表上是 5/138）。本轮把它收干净，并把单打那份**手抄的禁表**换成
+`firered-data` 里的共用表。逐条 decomp 行号与 11 个测试见 `docs/regression-m570/notes.md`。
+
+- **① 禁表进 `firered-data`**（提交 `2feb263`）：`sMovesForbiddenToCopy`
+  （`battle_script_commands.c:707-729`）照抄，**保留两个哨兵的分段语义**——
+  `MIMIC_FORBIDDEN`（METRONOME / STRUGGLE / SKETCH / MIMIC，`MIMIC_FORBIDDEN_END`
+  = 0xFFFE）只挡 MIMIC/SKETCH，`METRONOME_FORBIDDEN`（18 条，`METRONOME_FORBIDDEN_END`
+  == `ASSIST_FORBIDDEN_END` = 0xFFFF）挡 METRONOME/ASSIST；另加
+  `invalid_for_sleep_talk_or_assist`（`:7834-7844`）与 `is_two_turn_move`（SLEEP_TALK
+  的额外过滤）。**单打换表**：METRONOME 改成原作的重掷循环
+  （`(Random() & 0x1FF) + 1`、`>= MOVES_COUNT` 重掷、命中禁表再重掷；原来是"合法集
+  里均匀抽"，分布等价但 RNG 消耗与抽取序列不同——**选原作写法**，便于与 ROM 逐次对齐）、
+  MIMIC/SKETCH 改复制**目标上一招**（`gLastMoves[target]`）并 **PP = min(招式 PP, 5)**
+  （M547 记的"端口留 10"老账就此划掉）、SLEEP_TALK 换成原作的不可用槽集
+  （`IsInvalidForSleepTalkOrAssist` / FOCUS_PUNCH / UPROAR / 蓄力招，**PP 不查**——
+  原作的掩码是 `~MOVE_LIMITATION_PP`）与 `Random() & 3` 重掷。
+- **② 双打补齐五招**（提交 `1530bc2`）：**METRONOME**（同一条重掷循环）、
+  **MIMIC / SKETCH**（`Cmd_mimicattackcopy` `:7478-7516` 的门与 PP 上限；
+  SKETCH 把 `(槽, 招, PP)` 记进 `DoubleBattler.sketched`，由 `game.rs` 收尾写回队伍，
+  MIMIC 只活在战斗里）、**SLEEP_TALK**（睡着才可用；顺带补上 **SNORE / SLEEP_TALK 的
+  睡眠豁免**，`battle_util.c:1290-1296` / `:3181-3185`——双打此前把整回合吞掉）、
+  **ASSIST**（`Cmd_assistattackselect` `:9091-9140`：候选来自队伍、跳过行动者自己那一只
+  / 蛋 / 空位，每招先过 invalid 集再过整张禁表，抽法是原作的**移位缩放**
+  `validMoves[((Random() & 0xFF) * n) >> 8]`）。五招都把抽到的招式交回
+  `execute_action_inner` 的正常管线，没有复制第二份伤害链。
+- **③ 单打补 ASSIST**（同一提交）：玩家侧遍历 `self.party`（跳过自己的行与蛋），
+  敌方侧遍历 `enemy_queue`，同样的移位缩放抽法。
+- **④ 数字**：**双打状态招空转 5/138 → 0/138**（训练家招式槽 0/580 保持 0）；
+  M547 的 MIMIC PP 老账划掉（现在是 `min(pp, 5)`）。
+- **⑤ 测试**：data 1 条（禁表两段与 invalid 集）、单打 5 条（METRONOME 不越禁表、
+  MIMIC 的 PP 与失败分支、**SKETCH 战后写回队伍**、SLEEP_TALK 的可用槽、ASSIST 跳过
+  自己那行）、双打 5 条（同五招的端到端）＝ **11 条**。**改写的旧断言 2 条**：
+  两处 MIMIC 测试原先让"招式表尾巴"当被复制招，按原作改成设置 `enemy_last_move`
+  （`Cmd_mimicattackcopy` 复制的是 `gLastMoves[target]`）——不是放宽，是钉住正确来源。
+- **回归**：app **970 全绿**（基线 960 + 10）、data **261 全绿**（+1）、
+  `--features audio` 之下 app **980 全绿**；三电池：内容回归 **21/21**、
+  playthrough **m01–m05 全 pass**、visual oracle **19 场景全 pass**（18 个 0px、
+  `summary_flip` 仍 26px）+ 校准 3/3，**报告归档在 `docs/regression-m570/`**
+  （`battery.log` + 三份 JSON）。
+
+- [x] **1231 测试全绿**（app 970 + data 261；开 `--features audio` 时 app 980），
+      内容回归 21/21、playthrough m01–m05、visual oracle 十九场景 0px + 校准 3/3。
+      证据 `docs/regression-m570/notes.md`（禁表两段 + 五招逐条 decomp 行号 + 11 个
+      测试 + 电池报告归档 `docs/regression-m570/`）。
+- [ ] 未做：**SLEEP_TALK 的 0-PP 槽**按原作**可用**（掩码 `~MOVE_LIMITATION_PP`），
+      但端口没有"招式被限制"的对应位（挑拨/定身/鼓掌/特性都各自判），所以这套
+      限制掩码只落了 invalid 集那一半；**SKETCH 的 PP 上限**在端口按 `min(pp,5)`
+      实现（原作 `copymovepermanently` 的 PP 另走 `SetMonData`，值同）；METRONOME /
+      ASSIST 的"抽到之后按 GetMoveTarget 重定目标"在端口用原动作的目标（MOVE_TARGET
+      的既有语义已覆盖）；双打 ASSIST 的候选里**后备只读队伍行**（原作读 `gPlayerParty`
+      整份，端口两份记录在换人时同步）。
+- [] 下一刀：把状态招剩下的边角（限制掩码的完整版、双打后备与队伍行的单源化）收掉，
+  或掉头推进 AI 的道具/CV 余项、剧情脚本覆盖率、音频曲目。
