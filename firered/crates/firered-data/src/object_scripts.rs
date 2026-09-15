@@ -3,6 +3,8 @@
 //!
 //! Each entry is one object event's script: the statements of its label plus
 //! every label reachable through `call` / `goto` / `goto_if_*` / `call_if_*`.
+//! A block that runs off its end carries the next label's statements along —
+//! the assembler lays them out back to back, so that is where execution goes.
 //! A script is **runnable** only when every command in that closure is in the
 //! port's supported set — a half-executed scene is worse than the hand-written
 //! line the port shows today, so anything else falls back wholesale.
@@ -153,7 +155,8 @@ mod tests {
     }
 
     /// A plain talker compiles to its statements, `runnable`; the Fat Man's
-    /// `famechecker` call keeps his script out (unsupported command).
+    /// `famechecker FAMECHECKER_BROCK, 2` is the macro's own three statements
+    /// since M566, so his script is in too.
     #[test]
     fn a_plain_talker_is_runnable() {
         let s = get("CeladonCity_Condominiums_3F_EventScript_GraphicArtist")
@@ -165,22 +168,96 @@ mod tests {
         assert_eq!(stmts[0].args[0], "CeladonCity_Condominiums_3F_Text_ImTheGraphicArtist");
         assert_eq!(stmts.last().unwrap().cmd, "end");
         let fat = get("PewterCity_EventScript_FatMan").expect("the fat man");
-        assert!(!fat.runnable, "famechecker is not supported");
+        assert!(fat.runnable, "famechecker is compiled since M566");
+        let stmts = fat
+            .stmts
+            .get("PewterCity_EventScript_FatMan")
+            .expect("own label");
+        assert_eq!(stmts[0].cmd, "lock");
+        assert_eq!(stmts[1].cmd, "faceplayer");
+        // The macro's two `setvar`s (the constants resolved) and its special.
+        assert_eq!(stmts[2].cmd, "setvar");
+        assert_eq!(stmts[2].args, ["VAR_0x8004", "2"], "FAMECHECKER_BROCK");
+        assert_eq!(stmts[3].args, ["VAR_0x8005", "2"]);
+        assert_eq!(stmts[4].cmd, "special");
+        assert_eq!(stmts[4].args[0], "SetFlavorTextFlagFromSpecialVars");
     }
 
-    /// M566：`call`/`goto` 指向**表外**标签的脚本不许接管——运行时遇到表外目标
-    /// 会整体停下（不许静默跳过 = 半执行），所以抽取阶段就判它不可跑。
+    /// M566：`call`/`goto` 指向**表外**标签时运行时整体停下（不许静默跳过 =
+    /// 半执行），所以抽取阶段就把它判成不可跑——反过来，凡是进了 `runnable` 集的
+    /// 脚本，它每一个控制流目标都必须在表里，这条断言就是那个承诺。
     #[test]
-    fn scripts_with_out_of_table_targets_are_not_runnable() {
-        for label in [
-            "TrainerTower_EventScript_SinglesTrainer",
-            "TrainerTower_EventScript_KnockoutTrainer",
-            "TrainerTower_EventScript_Owner",
-            "MysteryEventClub_EventScript_Woman",
-        ] {
-            let s = get(label).unwrap_or_else(|| panic!("{label} is in the table"));
-            assert!(!s.runnable, "{label} calls a label the table does not carry");
+    fn no_runnable_script_jumps_outside_the_table() {
+        let mut targets = 0;
+        for label in runnable_labels() {
+            let s = get(label).unwrap();
+            for stmts in s.stmts.values() {
+                for st in stmts {
+                    let target = match st.cmd {
+                        "call" | "goto" => st.args.first().copied(),
+                        c if c.starts_with("goto_if_") || c.starts_with("call_if_") => {
+                            st.args.last().copied()
+                        }
+                        _ => None,
+                    };
+                    if let Some(t) = target {
+                        targets += 1;
+                        // The runtime resolves a jump inside the run's own
+                        // frame map (`script.stmts`), so that is where every
+                        // target has to be.
+                        assert!(
+                            s.stmts.contains_key(t),
+                            "{label} jumps to {t}, which the script does not carry"
+                        );
+                    }
+                }
+            }
         }
+        assert!(targets > 0, "runnable scripts do jump around");
+    }
+
+    /// 落穿：标签并不结束一段脚本——汇编把下一个字节紧接在上一段后面，所以一段
+    /// 跑完末尾就继续执行下一个标签。`TrainerTower_Lobby/scripts.inc:111-115` 的
+    /// `…ThanksForCompeting` 用 `msgbox` 结尾，后面紧跟 `…ReceptionistEnd` 的
+    /// `release; end`：抽取阶段把尾巴抄了进来，端口不会停在两段之间（否则
+    /// `release` 永远跑不到）。`switch`/`case`（:1765-1772）则展开成
+    /// `copyvar` + `goto_if_eq` 的跳表。
+    #[test]
+    fn a_block_that_falls_through_carries_the_next_blocks_tail() {
+        let s = get("TrainerTower_Lobby_EventScript_Receptionist").expect("the receptionist");
+        let tail = s
+            .stmts
+            .get("TrainerTower_Lobby_EventScript_ThanksForCompeting")
+            .expect("the branch");
+        assert_eq!(tail[0].cmd, "msgbox");
+        let cmds: Vec<&str> = tail.iter().map(|s| s.cmd).collect();
+        assert_eq!(
+            &cmds[cmds.len() - 2..],
+            ["release", "end"],
+            "the next label's statements ride along"
+        );
+
+        let triangle = get("BirthIsland_Exterior_EventScript_Triangle").expect("the triangle");
+        let stmts = triangle
+            .stmts
+            .get("BirthIsland_Exterior_EventScript_Triangle")
+            .expect("own label");
+        assert!(
+            stmts.iter().any(|s| s.cmd == "copyvar" && s.args[0] == "VAR_0x8000"),
+            "`switch VAR_RESULT` -> copyvar VAR_0x8000, VAR_RESULT"
+        );
+        assert!(
+            stmts
+                .iter()
+                .any(|s| s.cmd == "goto_if_eq"
+                    && s.args[0] == "VAR_0x8000"
+                    && s.args[2] == "BirthIsland_Exterior_EventScript_Deoxys"),
+            "`case 2, …` -> goto_if_eq VAR_0x8000, 2, …"
+        );
+        assert!(
+            !stmts.iter().any(|s| s.cmd.starts_with("case") || s.cmd.ends_with(':')),
+            "no macro call and no bare label survives as a command"
+        );
     }
 
     /// An unsupported command anywhere in the closure takes the whole script

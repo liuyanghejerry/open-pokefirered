@@ -14,6 +14,13 @@ calls (`msgbox`, `applymovement`, `goto_if_set`, …). This pass
     supported set — a half-executed scene is worse than the hand-written line
     the port already shows, so anything else falls back wholesale.
 
+  * expands the macros the *global* header defines but the map files only call
+    (`switch`, `case`, `famechecker` — see `GLOBAL_MACROS` and `famechecker`),
+  * copies the tail of the next label into a block that runs off its end: the
+    assembler puts the two back to back, so stopping at the label line would be
+    a half-executed scene of exactly the kind the `runnable` flag exists to
+    prevent.
+
 The supported set is the port's runtime surface (see `RUN_*` in
 `crates/firered-data/src/object_scripts.rs`); `goto_if_questlog` is in it as a
 **never-taken** branch: this is the FireRed ROM, which has no Quest Log, so the
@@ -52,6 +59,7 @@ SUPPORTED = frozenset(
     trainerbattle_rematch trainerbattle_rematch_double
     waitstate fadeout fadescreen
     random
+    checkplayergender copyobjectxytoperm setwildbattle dowildbattle
     """.split()
 )
 
@@ -82,6 +90,56 @@ def split_args(rest: str):
     return [a.strip() for a in MACRO_ARG_SPLIT.split(rest) if a.strip()]
 
 
+# Macros the *global* header defines, which the map files call but do not
+# spell out (`asm/macros/event.inc`). They are expanded here so the runtime only
+# ever sees real commands:
+#
+#   * `switch VAR`     -> `copyvar VAR_0x8000, VAR`   (:1765-1767)
+#   * `case COND, DEST`-> `compare VAR_0x8000, COND` + the `goto_if_eq DEST`
+#     the macro emits (:1769-1772); the port's `goto_if_eq` takes the three
+#     tokens the map files use, so the compare is folded in.
+GLOBAL_MACROS = {
+    "switch": lambda a: [["copyvar", ["VAR_0x8000", a[0]]]],
+    "case": lambda a: [["goto_if_eq", ["VAR_0x8000", a[0], a[1]]]] if len(a) >= 2 else [],
+}
+
+
+def fame_constants(decomp: Path):
+    """`FAMECHECKER_BROCK` -> 2 (`include/constants/fame_checker.h`)."""
+    out = {}
+    path = decomp / "include" / "constants" / "fame_checker.h"
+    if not path.exists():
+        return out
+    for line in path.read_text(encoding="utf-8", errors="replace").split("\n"):
+        m = re.match(r"\s*#define\s+((?:FAMECHECKER|FCPICKSTATE)_\w+)\s+(\d+)\s*$", line)
+        if m:
+            out[m.group(1)] = m.group(2)
+    return out
+
+
+def famechecker(args, consts):
+    """`famechecker PERSON, INDEX[, FUNCTION]` (:1824-1829) as its three
+    statements: the macro's two `setvar`s into VAR_0x8004/VAR_0x8005 and the
+    `special` they feed (the function defaults to the flavor-text one). The
+    constants the person and the pick state are written with (`FAMECHECKER_*`)
+    are resolved here — the runtime's vars are numbers."""
+    if len(args) < 2 or args[0] not in consts:
+        return None
+    return [
+        ["setvar", ["VAR_0x8004", consts[args[0]]]],
+        ["setvar", ["VAR_0x8005", consts.get(args[1], args[1])]],
+        ["special", [args[2] if len(args) > 2 else "SetFlavorTextFlagFromSpecialVars"]],
+    ]
+
+
+def expand_global(name, args, consts={}):
+    """A global macro's statements, or None when it is not one."""
+    if name == "famechecker":
+        return famechecker(args, consts)
+    f = GLOBAL_MACROS.get(name)
+    return f(args) if f else None
+
+
 def macros(path: Path):
     out = {}
     lines = path.read_text(encoding="utf-8", errors="replace").split("\n")
@@ -100,19 +158,55 @@ def macros(path: Path):
     return out
 
 
-def statements(path: Path):
-    """`Label::` -> [[cmd, [args]], …], map-local macros inlined."""
-    out = {}
+# `Label::` and the older `Label:` spelling both start a label (the `data/scripts`
+# files use the single colon, the maps the double one).
+LABEL = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*):{1,2}\s*(?:@.*)?$")
+
+# A block that ends with one of these never runs into the next label.
+TERMINATORS = frozenset(("end", "return", "goto", "gotopostbattlescript", "step_end"))
+
+
+def statements(path: Path, consts: dict = {}):
+    """`Label::` / `Label:` -> [[cmd, [args]], …], map-local macros inlined.
+
+    Two things the plain line-by-line reading gets wrong, and both of them turn
+    into a half-executed scene (see the caller's `runnable` flag):
+
+      * a label does not end a script — the assembler puts the next byte right
+        after the last one, so a block that runs off its end keeps going at the
+        next label. The tail is copied in here, terminator-checked;
+      * the map files' own `.macro` bodies are movement data, not statements of
+        whatever label happens to precede them.
+    """
+    blocks: dict[str, list] = {}
+    order: list[str] = []
+    code: set = set()
+    data: set = set()
     local = macros(path)
     lines = path.read_text(encoding="utf-8", errors="replace").split("\n")
     cur = None
+    in_macro = False
     for line in lines:
         s = line.strip()
-        if not s or s.startswith("@") or s.startswith("."):
+        if not s or s.startswith("@"):
             continue
-        if line[:1].strip() and s.endswith("::"):
-            cur = s[:-2]
-            out[cur] = []
+        if re.match(r"\.macro\b", s):
+            in_macro = True
+            continue
+        if s.startswith("."):
+            if re.match(r"\.endm\b", s):
+                in_macro = False
+            elif cur is not None and not in_macro:
+                data.add(cur)
+            continue
+        if in_macro:
+            continue
+        m = LABEL.match(s) if line[:1].strip() else None
+        if m:
+            cur = m.group(1)
+            if cur not in blocks:
+                order.append(cur)
+            blocks[cur] = []
             continue
         if cur is None:
             continue
@@ -122,16 +216,52 @@ def statements(path: Path):
             s = s.split(" @", 1)[0].rstrip()
             if not s:
                 continue
+        code.add(cur)
         if s in local:
             for sub in local[s]:
                 parts = sub.split(None, 1)
-                out[cur].append([parts[0], split_args(parts[1] if len(parts) > 1 else "")])
+                sub_args = split_args(parts[1] if len(parts) > 1 else "")
+                expanded = expand_global(parts[0], sub_args, consts)
+                if expanded:
+                    blocks[cur].extend(expanded)
+                else:
+                    blocks[cur].append([parts[0], sub_args])
             continue
         parts = s.split(None, 1)
         if not parts:
             continue
-        out[cur].append([parts[0], split_args(parts[1] if len(parts) > 1 else "")])
-    return out
+        args = split_args(parts[1] if len(parts) > 1 else "")
+        expanded = expand_global(parts[0], args, consts)
+        if expanded:
+            blocks[cur].extend(expanded)
+            continue
+        blocks[cur].append([parts[0], args])
+
+    fall_into: dict[str, str] = {}
+    for i, label in enumerate(order[:-1]):
+        body = blocks[label]
+        if body and body[-1][0] in TERMINATORS:
+            continue
+        if label not in code and label in data:
+            continue  # a text/movement table, not a script that runs on
+        fall_into[label] = order[i + 1]
+
+    out: dict[str, list] = {}
+    for label in order:
+        if label in out:
+            continue
+        chain = []
+        seen: set = set()
+        walk: "str | None" = label
+        while walk is not None and walk not in out and walk not in seen:
+            seen.add(walk)
+            chain.append(walk)
+            walk = fall_into.get(walk)
+        tail = out[walk] if walk in out else []
+        for link in reversed(chain):
+            tail = list(blocks[link]) + tail
+            out[link] = tail
+    return {label: out[label] for label in order}
 
 
 def control_targets(cmd: str, args):
@@ -149,16 +279,17 @@ def main():
 
     # Every script label of every map and shared file, last one wins (the
     # decomp has no duplicates across these files).
+    consts = fame_constants(decomp)
     scripts: dict[str, list] = {}
     for path in sorted((decomp / "data" / "maps").glob("*/scripts.inc")):
-        scripts.update(statements(path))
+        scripts.update(statements(path, consts))
     for path in sorted((decomp / "data" / "scripts").glob("*.inc")):
-        scripts.update(statements(path))
+        scripts.update(statements(path, consts))
     # `data/event_scripts.s` holds the shared fragments the maps `call`
     # (`EventScript_ReleaseEnd`, the message-box helpers, …).
     shared = decomp / "data" / "event_scripts.s"
     if shared.exists():
-        scripts.update(statements(shared))
+        scripts.update(statements(shared, consts))
 
     # Object event scripts (the decomp's own map.json).
     objects = []
