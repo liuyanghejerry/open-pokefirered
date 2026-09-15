@@ -3,12 +3,24 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M556：音频补满 —— BGM 90 首 / SE 223 条 / 循环残血提示音）**：
-492 个里程碑小节、556 轮迭代；本机测试 **1127** 全绿（app 887 + data 240；开
-`--features audio` 时 app 897），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M557：AI 线收尾 —— CV 全部入口 + 双打敌方道具）**：
+493 个里程碑小节、557 轮迭代；本机测试 **1133** 全绿（app 893 + data 240；开
+`--features audio` 时 app 903），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
+
+最近一轮（M557）把 AI 线的最后两条尾巴收掉：**①CV 入口 38 → 89 全部补完**
+（`data/battle_ai_scripts.s:653-776` 分派表里 89 个 `AI_CV_*` 现在逐个有实现；
+训练家非伤害招槽里有 CV 入口的 512 个**全覆盖**，覆盖率 87.5% → 88.3%，其余 68 槽
+原作本就没有入口），保留了原作的几处 quirk（Facade 读对方异常、
+SemiInvulnerable 的天气类型表写反、Pursuit/KnockOff/Imprison 的第一回合门）。
+**②双打敌方会用道具**：`AI_TrySwitchOrUseItem` 的道具半场接进
+`double_battle.rs`——每个在场 battler 各判一次，判定用与单打**同一个**
+`should_use_item`（共享 `AiItemContext`），效果走**同一张** `bag_use` 表
+（`apply_ai_medicine`），页面共用 `ai_item_effect_page`；`Action` 新增
+`item: Option<(String, u8)>`，效果与消息在该 battler 的出手顺位上落地
+（`HandleAction_UseItem`）。详见 `docs/regression-m557/notes.md`。
 
 最近一轮（M556）把曲库与音效库推到底并补上"循环 SE"的语义：
 ①**BGM 55 → 90 首**（整个表只差 `mus_credits`——249 s 的循环在 2000 Hz 阶梯底
@@ -13064,3 +13076,62 @@ M555 结束时曲库 55/92、音效 76/255，"会循环的 SE"还没有语义。
 - [] 下一刀：给音频收尾（`mus_credits` 换更省的编码，或补 `SE_LEDGE`/`SE_BIKE_HOP`
       需要的台阶机制），或转回非音频缺口（AI 的 52 个 CV 入口 / 双打敌方用道具 /
       剩余 32 条 SE 背后的系统：竞赛、卡片、气球）。
+
+## 里程碑（第五百五十七轮：AI 线收尾 —— CV 全部入口 + 双打敌方道具）
+
+M514/M517/M518 在差距清单里留了两条：`AI_CheckViability` 还有 52 个 `AI_CV_*`
+入口没做、双打敌方不会用道具。这一轮都收掉，AI 线到此没有已知的结构性缺口。
+
+- **CV 入口 38 → 89（全部）**：`data/battle_ai_scripts.s:653-776` 的分派表一共
+  引用 89 个不同的 `AI_CV_*` 入口，现在逐个有实现（逐条标了脚本行号）：
+  命中/闪避（AlwaysHit/Foresight）、能力等级（PsychUp/BatonPass/Haze/Roar/Curse/
+  DragonDance/Superpower/Overheat）、条件与状态（Protect 含 `get_protect_count` 与
+  LOCK_ON 穿透、Endure、DestinyBond、Flail/Reversal 的 33/20/8 分档、Refresh、
+  Recycle、BellyDrum、Imprison、Snatch 四段、MagicCoat、KnockOff、FakeOut、
+  SleepTalk、Encore 含 62 条白名单、LockOn、Conversion、Bide）、天气与场地
+  （RainDance 的 SWIFT_SWIM/RAIN_DISH 两支、SunnyDay、Hail、MudSport、WaterSport）、
+  攻击类（ChargeUpMove、SemiInvulnerable、Counter 与 MirrorCoat 共用一个 reflect
+  助手、Eruption、Endeavor、Revenge、BrickBreak、VitalThrow、FocusPunch、
+  SmellingSalt、Facade、SpeedDownFromChance、Pursuit、MirrorMove）、道具/特性
+  （Thief、Trick、ChangeSelfAbility）。
+  **实测覆盖**：580 个非伤害招槽里，原作有 CV 入口的 512 个**全部**有实现
+  （87.5% → 88.3%，其余 68 槽原作就没有 CV 入口）。
+- **保留的原作 quirk**（注释都点明）：Facade(:2405) 读的是对方的异常、
+  SemiInvulnerable(:2329) 的冰雹/沙暴类型表写反、Pursuit(:2141) 与
+  KnockOff(:2608)/Imprison(:2651) 的 +1 只在**不是**自己第一回合时才可能发生。
+  道具类入口需要的 `holdEffect` 在本端口没有数据列，于是列了一张只覆盖这三个
+  脚本会读到的值的 `AiHoldEffect` 表（源：`src/data/pokemon/item_effects.h` 与
+  `include/constants/hold_effects.h`）。
+- **双打敌方用道具**（`double_battle.rs`）：原作的 `AI_TrySwitchOrUseItem`
+  （`battle_ai_switch_items.c:358-400`）是**每个在场 battler 各跑一次**的行动选择
+  相位（`battle_controller_opponent.c:1339-1343`）。本端口把判定抽成与引擎无关的
+  `should_use_item` + `AiItemContext`（单打/双打各喂自己的状态），托盘在
+  `new_trainer` 里按 `BattleAI_HandleItemUseBeforeAISetup`（`battle_ai_script_commands.c:262-286`）
+  从 roster 的 `.items` 建；效果药系/异常走共享的 `apply_ai_medicine`
+  （= `bag_use::apply_item_to_pokemon` = 原作 `PokemonUseItemEffects`），
+  X 道具/DIRE_HIT/GUARD_SPEC 改同一组字段语义；消息共用 `ai_item_effect_page`
+  （原作 `data/battle_scripts_2.s:134-169` 的两行页，双打按单行页推两页）。
+  **回合归属照原作**：`Action` 新增 `item: Option<(String, u8)>`（道具名 +
+  决策时记下的 `AI_itemFlags`），效果与页面在该 battler 的出手顺位上落地
+  （`HandleAction_UseItem`, `battle_main.c:4150-4227`）；玩家的道具仍是
+  "背包里已生效、行动只占顺位"。
+- **测试**：CV 两条（`ai_cv_family_two_fixed_scores` 钉 40 余条确定性分支的具体
+  分数；`ai_cv_family_two_seeded` 扫种子断言 26 条 RNG 分支的分数集合）+ 双打四条
+  （残血喝药 / 健康不喝·中毒喝解药 / 预算规则与空托盘 / 伙伴照常出手）。
+  **撤销即红**已验证：把 Bide/Protect/Trick/Encore/Snatch/SleepTalk 与新加的
+  双打判定逐条关掉后重跑，5 条测试失败（两条 CV + 三条双打）。
+- **回归**：app **893 全绿**（基线 887 + 6）、data **240 全绿**、
+  `--features audio` **903 全绿**；内容回归 **13/13**；playthrough **m01–m05 全过**；
+  visual oracle **十九场景 pass**、校准 3/3、排除区未动（`summary_flip` 仍 26px）。
+
+- [x] **1133 测试全绿**（app 893 + data 240；开 `--features audio` 时 app 903 全绿）；
+      内容回归 13/13、playthrough m01–m05、visual oracle 十九场景 pass + 校准 3/3。
+      证据 `docs/regression-m557/notes.md`（CV 清单与行号 + 双打道具流程 + 测试映射）。
+- [ ] 未做：**双打敌方的换人**（`ShouldSwitch` 的双打分支与
+      `GetMostSuitableMonToSwitchInto` 的双打对手选择仍未接，双打的 `enemy_action`
+      从不产生 `is_switch`）；玩家的道具相位与敌方的 `AI_itemType` 复位没有存状态
+      （行为等价，调试视图看不到）；`AI_ITEM_X_STAT`/`GUARD_SPECS` 在火红没有训练家
+      携带（双打同样只能靠构造战斗覆盖）；CV 那 68 个无入口的槽位原作就没有；
+      双打 AI 的目标选择/伤害启发式仍是本端口自己的一套（M515 只对齐了掷币）。
+- [] 下一刀：双打 AI 的换人相位（与 M557 的道具相位对称），或按
+      FIDELITY_AUDIT 的下一大块推进（剧情脚本覆盖率 / 音频曲目 / 双打招式语义）。
