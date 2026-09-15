@@ -113,10 +113,10 @@ MANDER 30 / SQUIRTLE 28）→ 面向 Young Couple Gia (19,64) 按 A
 | `double-1-tray` | 开场第一页：**两侧球条**同时滑入（上：对手 (8,40)，下：玩家 (232,96)），消息框 "YOUNG COUPLE GIA & JES want to battle!" |
 | `double-2-sendout` | "Go! CHARMANDER SQUIRTLE!"：对手托盘六颗到位，玩家球在飞行中，两侧托盘随各自抛出开始淡出 |
 | `double-3-boxes` | 稳态盘面：**四个血条框**（NIDORAN M Lv24 / NIDORAN F Lv24 / CHARMANDER Lv30 / SQUIRTLE Lv28，各带名字、等级、`HP` 与 48px 条）、四个立绘 (32,80)/(200,40)/(90,88)/(152,32)、行动窗 "What will CHARMANDER do?" |
-| `double-5-target-lit` | 招式表（EMBER/METAL CLAW/SMOKESCREEN/SCARY FACE）+ 两只对手都在 |
-| `double-6-target-dark` | 同一状态 8 帧后：**左侧目标立绘被眨掉**（`SpriteCB_BlinkVisible`） |
-| `double-7-target-right` | 右移到另一只目标（该帧它在亮相位） |
-| `double-4-move-list` | 招式表压住玩家第二个框（OBJ 优先级 1 在窗口之上，同原作） |
+| `double-5-target-lit` | 按 A 进目标选择后的亮相位：**画面与招式表帧逐字节相同**（6ccd46f6…）——目标选择不开窗口，只有被选精灵在眨（同原作） |
+| `double-6-target-dark` | 再过 8 帧：**左侧目标（NIDORAN M）整只消失**（`SpriteCB_ShowAsMoveTarget` → `SpriteCB_BlinkVisible` 每 8 帧取反） |
+| `double-7-target-right` | 右移一格 + 8 帧：**换成右侧目标消失、左侧复原**（游标走到了另一只） |
+| `double-4-move-list` | 招式表（EMBER / METAL CLAW / SMOKESCREEN / SCARY FACE）+ PP/TYPE 窗；玩家第二个框 (171,100) 的下沿正好压在招式表的上沿（OBJ 优先级 1 高于 BG0 窗口，同原作） |
 
 ## 4. 剩余差距
 
@@ -141,9 +141,12 @@ MANDER 30 / SQUIRTLE 28）→ 面向 Young Couple Gia (19,64) 按 A
 | 电池 | 结果 |
 |---|---|
 | `cargo test -p firered-app` / `-p firered-data` | **822 / 228**（M535 前 816 / 228，+6 = tests535 六条） |
-| `python3 scripts/content_regression.py` | 13/13 |
-| `python3 scripts/playthrough_frlg.py` | m01–m05 pass |
-| `python3 scripts/visual_oracle.py` | 18 场景（十七场景 0px + `summary_flip` 40 帧最差 26px = 0.07%），校准 3/3 |
+| `python3 scripts/content_regression.py --output /tmp/m535-content` | **13/13**（含 `route14-twins-double-battle`） |
+| `python3 scripts/playthrough_frlg.py --output /tmp/m535-play` | **m01–m05 pass** |
+| `python3 scripts/visual_oracle.py --output /tmp/m535-vo` | **18 场景全 pass**：十七场景 0px，`summary_flip` 两方向 40 帧最差 **26px = 0.0677%**；校准三态 0/0/64px 全 ok（**没有漂移**） |
+
+三份报告与 `shots.py` 一并留在本目录（`content_report.json`、
+`playthrough_report.json`、`visual_report.json`）。
 
 测试（`double_battle::tests535`，全部渲染真帧后按像素断言）：
 
