@@ -3,12 +3,26 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M564：联盟门口的冠军离场过场 / 终局链跑通）**：
-500 个里程碑小节、564 轮迭代；本机测试 **1176** 全绿（app 928 + data 248；开
-`--features audio` 时 app 938），另有三个电池：内容回归 **15/15**、playthrough
+**当前状态（M565：批量文本通道 + 线性对象脚本执行器）**：
+501 个里程碑小节、565 轮迭代；本机测试 **1186** 全绿（app 931 + data 255；开
+`--features audio` 时 app 941），另有三个电池：内容回归 **17/17**、playthrough
 m01–m05、visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共
 40 帧、最差 26px = 0.07%），校准 3/3，外加
-`scripts/verify_story_text.py`（192 行台词 0 diff、注入故障校准 3/3）。
+`scripts/verify_story_text.py`（192 行台词 0 diff、两层校验、注入故障校准 3/3）
+与 `scripts/verify_script_coverage.py`（覆盖数字 0 problems、注错校准 3/3）。
+
+最近一轮（M565）打 `§3.5` 的头号缺口——"没有脚本解释器"。开出两条通道：
+**①批量文本**：`scripts/extract_texts.py` 把 356 个 text.inc / scripts.inc 里的
+**5801** 个 `Label::`（可打印 **4401**、盲文 39）逐字节抽成
+`assets/text/lines.json`，`firered-data::text_lines` 供 `get/line`；手写 192 行表
+仍是"哪一句"的权威，并由 `verify_story_text.py` 的第二相位钉住与语料 0 diff。
+**②线性脚本执行器**：`scripts/extract_object_scripts.py` 把 decomp 的对象脚本
+编译成语句表（`assets/scripts/objects.json`：1250 个带脚本对象 → 编译 1246、
+**754 runnable**、支持 61 个命令），`ScriptRun` 运行时按栈执行 `call/goto/
+goto_if_*/msgbox(含 YES/NO)/applymovement/trainerbattle_*/setvar/setflag/playse
+族/special` 等；**闭包里有任何不支持的命令就整条回退**到手写那句（不半执行），
+`goto_if_questlog` 恒不跳（火红无 Quest Log）。接管点在 NPC/告示牌分支的手写链
+之后、单句回退之前——`say_branch_line` 与专门处理器照旧优先，既有行为不变。
 
 最近一轮（M564）把审计里"**终局链未做端到端跑通验证**"那一句划掉：冠军战收尾不再
 直接滚字幕，改成原作 `SetWarpsToRollCredits`（`src/hall_of_fame.c:699-707`）——场景
@@ -13567,3 +13581,55 @@ M560 抽表时把 `jump_*`/`slide_*`/`player_run_*` 记成"未支持"，`disable
   调场景"，补上后可去掉一批手写触发），或继续剧情长尾——皮特市以外的**若干 `!`+靠近
   场景**（M564 的阿助手模式可以直接套），或 M559 记的**树果新闻人**；
   碰撞/表现层还剩下的入口是**骑行 acro** 与**过场音乐**。
+
+## 里程碑（第五百六十五轮：批量文本通道 + 线性对象脚本执行器）
+
+`§3.5` 记的头号结构缺口是"没有脚本解释器：67 个手写标签 vs 资产里 1611 个"。
+这轮不再靠手写补，而是开出两条通道：全部台词，和能整条跑完的对象脚本。
+
+- **文本通道**：`scripts/extract_texts.py` → `assets/text/lines.json`。扫
+  `data/maps/*/text.inc`（290）+ `data/text/*.inc`（27）+ `data/scripts/*.inc`
+  （39，少数脚本自带台词）共 356 个文件，把 `Label::` 的 `.string` 片段逐字节拼
+  起来存：`\n`/`\l`/`\p` 控制码、`{PLAYER}`/`{STR_VAL_n}` 占位符、`$` 终止符
+  都在（标签 **5801**，可打印 **4401**）；39 条 `.braille` 单独一张表；
+  `help_system.inc` 那条 `.if REVISION < 1` 取 `.else`（本端口是 rev1）。
+  `firered-data::text_lines` 出 `get/line/braille/len`。手写 192 行表照旧生效，
+  `verify_story_text.py` 加第二相位逐字节比对（0 diff）。
+- **脚本执行器**：`scripts/extract_object_scripts.py` → `assets/scripts/
+  objects.json`（1250 个带脚本对象 → 编译 1246 → **754 runnable**，支持 **61**
+  个命令）。每条对象脚本连 `call/goto/goto_if_*/call_if_*` 的可达闭包一起编译，
+  **闭包里任一命令不在支持集就整条 `runnable=false`**。`firered-data::
+  object_scripts` 加载；`game.rs` 的 `ScriptRun`（`(label, 语句号)` 栈 + 等待
+  状态）在运行时执行，ROM 一帧一条命令、端口一帧最多 4 条、起始帧跑到第一个等待。
+- **接管点**：NPC 与告示牌分支里，手写链之后、单句回退之前——`say_branch_line`
+  与专门处理器照旧优先（既有行为不变），只有 `runnable` 的脚本才接管；运行期间
+  A 不再开新交互、玩家不能走。
+- **旗标映射**（三种写法）：旗标原样、`FLAG_DEFEATED_X` → `defeated_trainers`
+  （`LEADER_X`/`ELITE_FOUR_X`/`CHAMPION_X`）、`FLAG_X` → 端口的小写旗标 `x`。
+- **数字**（`scripts/verify_script_coverage.py`，0 problems、注错校准 3/3）：
+  对象脚本 1250 / 编译 1246 / **runnable 754**；语料可打印台词 **4401**；
+  runnable 脚本引用到 **688** 条台词，其中 **19** 条脚本已被手写行为覆盖。
+- **测试**：app 928 → **931**（`call` 到共享脚本、`trainerbattle_single` 打完继续、
+  不支持命令整条回退），data 248 → **255**（文本通道 3 条 + 脚本表 4 条）；
+  另有若干旧测试按更贴原作的时序/分支改写（道馆向导的 YES/NO 要先答、Cerulean
+  向导本来没有选项框、常磐市女士的分支看 `VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN`）。
+- **电池**：`content_regression.py` 新增 `pewter-nidoran-call`（执行器接管小男孩的
+  脚本、`call` 的第二句也出来）与 `bike-shop-flag-branch`（`set_flag got_bicycle`
+  后走 `goto_if_set FLAG_GOT_BICYCLE` 的分支）→ **17/17**；playthrough m01–m05、
+  visual oracle 十九场景与校准 3/3 照旧。证据 `docs/regression-m565/notes.md`。
+
+- [x] **1186 测试全绿**（app 931 + data 255；开 `--features audio` 时 app 941）
+      + 三电池：内容回归 **17/17**、playthrough m01–m05、visual oracle 十九场景
+      （18×0px + summary_flip 26px 带排除）、校准 3/3。证据 `docs/regression-m565/`。
+- [ ] 未做：**挡路最多的几族照旧回退**——`trainerbattle_rematch`(208 条脚本)、
+  秘传技字段效果 `setfieldeffectargument`/`checkpartymove`/`dofieldeffect`(~200)、
+  `bufferpartymonnick`(147)、`famechecker`(80)、`switch`/`case`(77)、
+  `multichoice`(40)；`special` 只认端口实现过的三个；`waitse`/`waitfanfare`/
+  `waitmoncry` 用固定 24 帧近似、`fadeout/fadescreen/waitstate` 是 no-op；
+  `random` 用端口自己的 RNG；`flag` 映射是启发式（没建模的旗标一律读未置位，
+  少数分支会比原作少走一步）；`checkflag` 写 `VAR_RESULT`（没有独立比较寄存器）；
+  文本通道的**按键提示/系统菜单字符串**（`src/**/*.c` 里的）仍没进语料。
+- [] 下一刀：**把 `bufferpartymonnick`/`buffermovename` 族接上**（147+146 条脚本，
+  端口已经有昵称/招式名，成本主要在参数 token 的解析），或做 **`switch`/`case`**
+  与 `multichoice` 让菜单型脚本也能接管；也可以转去 **`famechecker`**（80 条，
+  端口已有 FameChecker 数据）或继续剧情长尾（树果新闻人、更多 `!`+靠近场景）。
