@@ -6456,6 +6456,25 @@ impl FireRedGame {
         use serde_json::json;
         let mut v = self.debug_state();
         let obj = v.as_object_mut().expect("debug_state is an object");
+        // The Trainer Tower run (M579): the mode, the floor the player is on,
+        // the floors cleared, the clock and the owner flags — what a content
+        // case checks the tower by.
+        obj.insert(
+            "tower".to_string(),
+            match &self.tower {
+                Some(tw) => json!({
+                    "mode": tw.mode,
+                    "floor": tw.floor,
+                    "floors_cleared": tw.floors_cleared,
+                    "clock_frames": tw.clock_frames,
+                    "spoke_to_owner": tw.spoke_to_owner,
+                    "received_prize": tw.received_prize,
+                    "checked_final_time": tw.checked_final_time,
+                    "has_lost": tw.has_lost,
+                }),
+                None => serde_json::Value::Null,
+            },
+        );
         // Every PlaySE since boot: `[{frame, id, name}, …]`, newest last
         // (M510). The window is capped, so `sfx_total` is what counts them all.
         obj.insert("sfx".into(), self.sfx.json());
