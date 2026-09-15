@@ -5,6 +5,7 @@
 //! `src/text.c`). Glyph bytes are 2bpp: 0 = background, 1..3 = ink shades.
 
 use crate::font_gen::{ascii_to_code, GLYPHS, WIDTHS};
+use crate::text_codes::{self, Control, ParsedControl};
 
 /// Glyph cell size in pixels (height includes ascender+descender space).
 pub const GLYPH_W: usize = 16;
@@ -174,6 +175,10 @@ pub struct GameText(pub String);
 pub struct Page {
     /// The page's lines in print order — `\n` and `\l` each start one.
     pub lines: Vec<String>,
+    /// The control codes the printer ran into (`EXT_CTRL_CODE_*`), keyed by the
+    /// number of glyphs already printed — the printer applies them in step with
+    /// the typewriter reveal (src/text.c:638-800).
+    pub events: Vec<(usize, Control)>,
     /// Indices of the lines whose trailing `\l` scrolls the window:
     /// `RENDER_STATE_SCROLL_START` (src/text.c:872-880) parks on the down
     /// arrow until a button press, then moves the window's contents up
@@ -233,38 +238,41 @@ impl<'a> IntoIterator for &'a Page {
 }
 
 impl GameText {
+    /// The text as the converter handed it over: `{TOKEN}` placeholders and
+    /// control codes both, to be sorted out by [`Self::pages`].
     pub fn new(s: &str) -> Self {
-        // Strip {TOKEN} placeholders ({PLAYER}/{RIVAL}) — we have no save data.
-        let mut out = String::with_capacity(s.len());
-        let mut chars = s.chars().peekable();
-        while let Some(c) = chars.next() {
-            if c == '{' {
-                for c2 in chars.by_ref() {
-                    if c2 == '}' {
-                        break;
-                    }
-                }
-            } else {
-                out.push(c);
-            }
-        }
-        Self(out)
+        Self(s.to_string())
     }
 
     /// Split into pages: `\p` breaks pages, `\n` breaks lines within a page,
     /// `\l` ends a line *and* marks a window scroll after it, `$` (and the end
     /// of text) terminates.
+    ///
+    /// `{NAME}` tokens are expanded through the charmap's named table and read
+    /// back the way the ROM reads its byte stream (`src/text.c:638-800`): a
+    /// control code carries its own arguments, and a code that is still short
+    /// of them takes the value the text spells as the *next* token
+    /// (`{PLAY_BGM}{MUS_OBTAIN_BADGE}`). Everything else in braces is a value
+    /// placeholder this port has no save data for (`{STR_VAR_1}`, `{PLAYER}`)
+    /// and is dropped.
     pub fn pages(&self) -> Vec<Page> {
         let mut pages = Vec::new();
         let mut lines: Vec<String> = vec![String::new()];
         let mut scrolls: Vec<usize> = Vec::new();
+        let mut events: Vec<(usize, Control)> = Vec::new();
+        // A code waiting for an argument the text spells as its own token.
+        let mut pending: Option<(usize, ParsedControl)> = None;
         let mut chars = self.0.chars().peekable();
         while let Some(c) = chars.next() {
             match c {
                 '\\' => match chars.next() {
                     Some('n') => lines.push(String::new()),
                     Some('p') => {
-                        pages.push(Page { lines: std::mem::take(&mut lines), scrolls: std::mem::take(&mut scrolls) });
+                        pages.push(Page {
+                            lines: std::mem::take(&mut lines),
+                            scrolls: std::mem::take(&mut scrolls),
+                            events: std::mem::take(&mut events),
+                        });
                         lines = vec![String::new()];
                     }
                     Some('l') => {
@@ -280,10 +288,58 @@ impl GameText {
                     None => lines.last_mut().unwrap().push('\\'),
                 },
                 '$' => break,
+                '{' => {
+                    let mut inner = String::new();
+                    for c2 in chars.by_ref() {
+                        if c2 == '}' {
+                            break;
+                        }
+                        inner.push(c2);
+                    }
+                    let printed: usize = lines.iter().map(|l| l.chars().count()).sum();
+                    match text_codes::parse_token(&inner) {
+                        Some(parsed) => {
+                            // A code the text left short of arguments is
+                            // waiting for the next token; anything else closes
+                            // the one before it.
+                            if let Some((at, done)) = pending.take() {
+                                if let Some(control) = done.control() {
+                                    events.push((at, control));
+                                }
+                            }
+                            if let Some(control) = parsed.control() {
+                                events.push((printed, control));
+                            } else {
+                                pending = Some((printed, parsed));
+                            }
+                        }
+                        // A bare value: the argument of the code before it, or
+                        // a placeholder with nowhere to go.
+                        None => {
+                            let value = inner
+                                .split_whitespace()
+                                .next()
+                                .and_then(text_codes::name_bytes);
+                            if let (Some((at, mut wait)), Some(value)) = (pending.take(), value) {
+                                wait.push_bytes(value);
+                                if let Some(control) = wait.control() {
+                                    events.push((at, control));
+                                } else {
+                                    pending = Some((at, wait));
+                                }
+                            }
+                        }
+                    }
+                }
                 _ => lines.last_mut().unwrap().push(c),
             }
         }
-        pages.push(Page { lines, scrolls });
+        if let Some((at, done)) = pending.take() {
+            if let Some(control) = done.control() {
+                events.push((at, control));
+            }
+        }
+        pages.push(Page { lines, scrolls, events });
         pages
     }
 }
@@ -537,8 +593,133 @@ mod tests {
 
     #[test]
     fn game_text_strips_placeholders() {
+        // The `{TOKEN}`s this port has no save data for are dropped while the
+        // page is built; the text itself carries them through (M551).
         let t = GameText::new("Hi, {PLAYER}!\\nBye, {RIVAL}.");
-        assert_eq!(t.0, "Hi, !\\nBye, .");
+        assert_eq!(t.0, "Hi, {PLAYER}!\\nBye, {RIVAL}.");
+        assert_eq!(t.pages()[0].lines, vec!["Hi, !", "Bye, ."]);
+        assert!(t.pages()[0].events.is_empty(), "placeholders are not codes");
+    }
+
+    /// M551: a `{NAME}` token is read the way the ROM reads its byte stream
+    /// (`src/text.c:638-800`) — the charmap's named entry carries the code and
+    /// often its argument (`FONT_MALE` = `FC 06 04`), the words in the braces
+    /// are further arguments, and a value can ride its own token.
+    #[test]
+    fn game_text_decodes_the_control_codes() {
+        use crate::text_codes::Control;
+        let t = GameText::new(
+            "A{COLOR RED}B{HIGHLIGHT WHITE}{SHADOW LIGHT_GRAY}C{COLOR_HIGHLIGHT_SHADOW BLUE WHITE LIGHT_BLUE}\
+{FONT_MALE}D{RESET_FONT}E{FILL_WINDOW}{PAUSE 0xFE}F{PAUSE_UNTIL_PRESS}{WAIT_SE}{PLAY_SE}{SE_SELECT}\
+{SHIFT_RIGHT 0x10}{SHIFT_DOWN 8}{CLEAR 4}{SKIP 0x20}{CLEAR_TO 0x45}{MIN_LETTER_SPACING 1}\
+{PLAY_BGM}{MUS_OBTAIN_BADGE}{PAUSE_MUSIC}{RESUME_MUSIC}{JPN}{ENG}{PALETTE 3}{ESCAPE 0x0C}",
+        );
+        let page = &t.pages()[0];
+        let codes: Vec<Control> = page.events.iter().map(|(_, c)| *c).collect();
+        assert_eq!(
+            codes,
+            vec![
+                Control::Color(4),
+                Control::Highlight(1),
+                Control::Shadow(3),
+                Control::ColorHighlightShadow(8, 1, 9),
+                Control::Font(4),
+                Control::ResetFont,
+                Control::FillWindow,
+                Control::Pause(0xFE),
+                Control::PauseUntilPress,
+                Control::WaitSe,
+                Control::PlaySe(crate::sfx::SE_SELECT),
+                Control::ShiftRight(0x10),
+                Control::ShiftDown(8),
+                Control::Clear(4),
+                Control::Skip(0x20),
+                Control::ClearTo(0x45),
+                Control::MinLetterSpacing(1),
+                Control::PlayBgm(crate::sfx::id_of("MUS_OBTAIN_BADGE").unwrap()),
+                Control::PauseMusic,
+                Control::ResumeMusic,
+                Control::Jpn,
+                Control::Eng,
+                Control::Palette(3),
+                Control::Escape(0x0C),
+            ],
+            "every code in the text, once, in print order"
+        );
+        // The event's key is the glyph count printed before it, which is what
+        // the typewriter reveal steps through.
+        let at = |c: Control| page.events.iter().find(|(_, e)| *e == c).map(|(i, _)| *i);
+        assert_eq!(at(Control::Color(4)), Some(1), "after `A`");
+        assert_eq!(at(Control::Shadow(3)), Some(2), "no glyph between the two");
+        assert_eq!(at(Control::ColorHighlightShadow(8, 1, 9)), Some(3), "after `C`");
+        assert_eq!(at(Control::Font(4)), Some(3), "FONT_MALE is code + argument");
+        assert_eq!(at(Control::FillWindow), Some(5), "after `E`");
+        assert_eq!(
+            at(Control::PlaySe(crate::sfx::SE_SELECT)),
+            Some(6),
+            "the `{{PLAY_SE}}{{SE_SELECT}}` pair lands after `F`"
+        );
+        assert!(page.lines[0].starts_with("ABCDEF"), "the glyphs survive: {:?}", page.lines);
+        assert!(!page.lines.iter().any(|l| l.contains('{')), "no token is printed");
+    }
+
+    /// The Pewter Gym badge text is the port's densest real user of the codes —
+    /// `{FONT_NORMAL}{PLAYER} received the BOULDERBADGE\nfrom BROCK!`
+    /// `{PAUSE_MUSIC}{PLAY_BGM}{MUS_OBTAIN_BADGE}{PAUSE 0xFE}{PAUSE 0x56}{RESUME_MUSIC}`
+    /// then `{FONT_MALE}` (`data/maps/PewterCity_Gym/text.inc:21-33`).
+    #[test]
+    fn the_badge_text_decodes_into_its_fanfare() {
+        use crate::text_codes::Control;
+        let text = "I took you for granted, and so\\nI lost.\\pAs proof of your victory, I confer\\n                    on you this…the official POKéMON\\lLEAGUE BOULDERBADGE.\\p{FONT_NORMAL}{PLAYER} received                     the BOULDERBADGE\\nfrom BROCK!{PAUSE_MUSIC}{PLAY_BGM}{MUS_OBTAIN_BADGE}{PAUSE 0xFE}\
+                    {PAUSE 0x56}{RESUME_MUSIC}\\p{FONT_MALE}Just having the BOULDERBADGE makes\\nyour POKéMON                     more powerful.";
+        let pages = GameText::new(text).pages();
+        assert_eq!(pages.len(), 4, "the text's three \\p breaks");
+        assert!(pages[0].events.is_empty(), "the story page is plain text");
+        let codes: Vec<Control> = pages[2].events.iter().map(|(_, c)| *c).collect();
+        assert_eq!(
+            codes,
+            vec![
+                Control::Font(2),
+                Control::PauseMusic,
+                Control::PlayBgm(crate::sfx::id_of("MUS_OBTAIN_BADGE").unwrap()),
+                Control::Pause(0xFE),
+                Control::Pause(0x56),
+                Control::ResumeMusic,
+            ],
+            "the badge fanfare, in order"
+        );
+        assert_eq!(pages[3].events, vec![(0, Control::Font(4))], "FONT_MALE leads");
+        assert_eq!(pages[2].lines[1], "from BROCK!", "the placeholder is gone");
+    }
+
+    /// The survey the notes print: every `EXT_CTRL_CODE_*` the decomp defines,
+    /// in code order, each with the arguments it consumes.
+    #[test]
+    fn the_control_code_table_covers_the_decomp() {
+        use crate::text_codes::{arg_count, Status, CODE_TABLE};
+        let bytes: Vec<u8> = CODE_TABLE.iter().map(|c| c.byte).collect();
+        assert_eq!(bytes, (0x01..=0x18).collect::<Vec<u8>>(), "0x01..0x18, no gaps");
+        assert_eq!(CODE_TABLE.len(), 24);
+        for info in CODE_TABLE {
+            assert!(
+                !info.rom.is_empty() && !info.args.is_empty(),
+                "{} documents its arguments and its ROM behaviour",
+                info.name
+            );
+            assert_eq!(
+                crate::text_codes::name_bytes(info.name).is_some(),
+                true,
+                "{} is a charmap name",
+                info.name
+            );
+        }
+        assert_eq!(arg_count(0x04), 3, "COLOR_HIGHLIGHT_SHADOW");
+        assert_eq!(arg_count(0x0B), 2, "PLAY_BGM's song id");
+        assert_eq!(arg_count(0x0F), 0, "FILL_WINDOW takes none");
+        let count = |want: Status| CODE_TABLE.iter().filter(|c| c.status == want).count();
+        assert_eq!(count(Status::Done), 10, "the codes the box runs");
+        assert_eq!(count(Status::Partial), 12, "read and carried, box does not act");
+        assert_eq!(count(Status::Na), 2, "JPN/ENG: the port has one width set");
     }
 }
 
