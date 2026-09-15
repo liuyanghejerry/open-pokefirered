@@ -2035,6 +2035,16 @@ const KB_PAGES: [&[&str; 4]; 3] = [
 /// `sPageColumnCounts` (naming_screen.c:396-403): the letter pages are eight
 /// columns wide, the symbols page six.
 const KB_PAGE_COLS: [usize; 3] = [8, 8, 6];
+/// `sPageColumnXPos` (naming_screen.c:405-409): where each column's key sits in
+/// the keyboard window. The letters group three-and-five (the two 32px gaps the
+/// ROM's key art leaves), the symbols are six evenly spaced keys — the port
+/// draws at these same offsets from its own 12px margin, with the same 16px
+/// glyph cells the ROM's font uses.
+const KB_PAGE_X: [[i32; 8]; 3] = [
+    [0, 12, 24, 56, 68, 80, 92, 123], // letters upper
+    [0, 12, 24, 56, 68, 80, 92, 123], // letters lower
+    [0, 22, 44, 66, 88, 110, 0, 0],   // symbols
+];
 /// Bottom button row (decomp KEY_ROLE_PAGE / BACKSPACE / OK).
 const BUTTONS: [&str; 3] = ["PAGE", "DEL", "END"];
 /// Page indices in decomp KBPAGE_* order (upper -> lower -> symbols cycle).
@@ -2184,7 +2194,7 @@ impl NameEntry {
         crate::battle::draw_text(fb, 12, 28, shown, ink);
         for (r, row) in KB_PAGES[self.page].iter().enumerate() {
             for (c, ch) in row.chars().enumerate() {
-                let x = 12 + c as i32 * 24;
+                let x = 12 + KB_PAGE_X[self.page][c];
                 let y = 56 + r as i32 * 16;
                 if r == self.row && c == self.col {
                     crate::battle::draw_cursor(fb, x - 6, y);
@@ -27298,6 +27308,54 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// M551: the keys sit where the ROM's own column table puts them
+    /// (`sPageColumnXPos`, naming_screen.c:405-409) — the letters group
+    /// three-and-five, the symbols are evenly spaced.
+    #[test]
+    fn the_naming_keyboard_columns_follow_the_roms_table() {
+        assert_eq!(KB_PAGE_X[KB_PAGE_UPPER], [0, 12, 24, 56, 68, 80, 92, 123]);
+        assert_eq!(KB_PAGE_X[KB_PAGE_LOWER], [0, 12, 24, 56, 68, 80, 92, 123]);
+        assert_eq!(KB_PAGE_X[KB_PAGE_SYMBOLS][..6], [0, 22, 44, 66, 88, 110]);
+        // Every key of every page lands inside the 240px screen.
+        for (page, rows) in KB_PAGES.iter().enumerate() {
+            for row in rows.iter() {
+                for (c, _) in row.chars().enumerate() {
+                    let x = 12 + KB_PAGE_X[page][c];
+                    assert!(
+                        (12..SCREEN_W - 12).contains(&x),
+                        "page {page} column {c} sits at {x}"
+                    );
+                }
+            }
+        }
+        // And the drawing really uses them: the symbols page's two leftmost
+        // keys are 22px apart, not the 24 the grid used to hard-code.
+        let mut e = NameEntry::new(false);
+        e.page = KB_PAGE_SYMBOLS;
+        let mut g = game_on("PalletTown", 8, 9);
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(
+                SCREEN_W as u32,
+                SCREEN_H as u32,
+            ),
+            Rgba::rgb(0, 0, 0),
+        );
+        e.draw(&mut fb);
+        let _ = &mut g;
+        let band = 56..56 + 16;
+        let inked = |x: i32| {
+            band.clone().any(|y| {
+                let i = (y as usize * SCREEN_W as usize + x as usize) * 4;
+                fb.data[i..i + 3] != [248, 248, 248]
+            })
+        };
+        // Row 0 holds `01234`: the first key's cell starts at x = 12, the
+        // second at 34 (22px of table, not the 24px grid the port used).
+        assert!((12..22).any(inked), "the `0` key sits at 12");
+        assert!((34..44).any(inked), "the `1` key sits at 12 + 22");
+        assert!(!(30..34).any(inked), "and the 22px gut between them is empty");
     }
 
     /// The SYMBOLS page types its own glyphs: page to it, walk to the
