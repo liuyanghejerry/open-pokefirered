@@ -51,6 +51,7 @@ pub mod size_record;
 pub mod silph_doors;
 /// The decomp's `FLAG_*` table and the flag store (M567).
 pub mod flags;
+pub mod heal_locations;
 /// The decomp's `GAME_STAT_*` counters (M574).
 pub mod game_stats;
 /// The decomp's `multichoice` lists (M575).
