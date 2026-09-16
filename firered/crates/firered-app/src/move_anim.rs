@@ -261,6 +261,89 @@ struct BgFade {
     in_done: u32,
 }
 
+/// The hardware fade (`gPaletteFade` with `mode == HARDWARE_FADE`,
+/// palette.c BeginHardwarePaletteFade/UpdateHardwarePaletteFade/
+/// UpdateBlendRegisters): BLDCNT/BLDY rather than a palette blend, so its
+/// stepping is its own — `y` walks one unit every `delay`+1 frames and the
+/// frame *after* the one that overshoots the target is what clears
+/// `active` (UpdateBlendRegisters runs from TransferPlttBuffer in VBlank,
+/// ahead of the frame's UpdatePaletteFade).
+#[derive(Debug, Clone, Copy)]
+struct HwFade {
+    delay: i32,
+    delay_counter: i32,
+    y: i32,
+    target: i32,
+    /// y walks down to the target (y0 >= targetY).
+    y_dec: bool,
+    /// The overshoot happened; the next blend-register pass ends the fade.
+    finishing: bool,
+    active: bool,
+}
+
+impl HwFade {
+    /// BeginHardwarePaletteFade (palette.c:684-699); the `blendCnt` and
+    /// `shouldResetBlendRegisters` operands only touch BLDCNT/BLDY.
+    fn begin(delay: i32, y: i32, target: i32) -> HwFade {
+        HwFade {
+            delay,
+            delay_counter: delay,
+            y,
+            target,
+            y_dec: y >= target,
+            finishing: false,
+            active: true,
+        }
+    }
+
+    /// One frame: TransferPlttBuffer's UpdateBlendRegisters (VBlank, ahead
+    /// of the callback), then UpdatePaletteFade's
+    /// UpdateHardwarePaletteFade.
+    fn tick(&mut self) {
+        if self.finishing {
+            self.finishing = false;
+            self.y = 0;
+            self.active = false;
+        }
+        if !self.active {
+            return;
+        }
+        if self.delay_counter < self.delay {
+            self.delay_counter += 1;
+            return;
+        }
+        self.delay_counter = 0;
+        if !self.y_dec {
+            self.y += 1;
+            if self.y > self.target {
+                self.finishing = true;
+                self.y -= 1;
+            }
+        } else {
+            let old = self.y;
+            self.y -= 1;
+            if old - 1 < self.target {
+                self.finishing = true;
+                self.y += 1;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+impl HwFade {
+    /// Updates until the fade reports inactive — the update count the task's
+    /// lifetime is built on (it destroys on the frame after).
+    fn run_out(&mut self) -> u32 {
+        let mut frames = 0;
+        while self.active {
+            self.tick();
+            frames += 1;
+        }
+        frames
+    }
+}
+
 /// M572 anchor model — one battler sprite (`gBattlerSpriteIds[...]`).
 /// `x`/`y` are `sBattlerCoords[FALSE]`'s centre for the side's position;
 /// `x2`/`y2` are the sprite's own offsets, which `TranslateSpriteLinearById`
@@ -321,6 +404,9 @@ impl BattlerAnchor {
 /// into (decomp tasks call `CreateSprite` mid-life).
 struct AnimCtx<'a> {
     fade: &'a mut Option<PaletteFade>,
+    /// The hardware fade singleton (a second slot: no animation drives both
+    /// at once, and the decomp's `mode` field would be the only difference).
+    hw_fade: &'a mut Option<HwFade>,
     battlers: &'a mut [BattlerAnchor; 2],
     spawned: &'a mut Vec<AnimSprite>,
     /// Sprites a task is waiting on (the decomp's per-task counters):
@@ -759,6 +845,10 @@ enum TaskMachine {
         attacker_is_player: bool,
         squash: Squash,
     },
+    /// AnimTask_HardwarePaletteFade: the init arms the hardware fade
+    /// singleton, and the task destroys itself on the first step that finds
+    /// it idle (battle_anim_utility_funcs.c:213-227).
+    HardwareFade,
     /// AnimTask_VoltTackleBolt (battle_anim_electric.c:985-1056): fires a
     /// pair of bolts a frame along the attacker→target axis until the head
     /// crosses the target, then waits for the live bolts to die.
@@ -881,6 +971,10 @@ impl TaskMachine {
                 *age += 1;
                 *age < *total
             }
+            TaskMachine::HardwareFade => ctx
+                .hw_fade
+                .as_ref()
+                .is_some_and(|f| f.active),
             TaskMachine::SlideOffScreen { side, speed } => {
                 let anchor = ctx.anchor_mut(*side);
                 anchor.x2 += *speed;
@@ -976,6 +1070,8 @@ pub struct MoveAnim<'a> {
     cur_tag: i32,
     /// The gPaletteFade singleton; software blends bind to it.
     palette_fade: Option<PaletteFade>,
+    /// `gPaletteFade` with mode HARDWARE_FADE (AnimTask_HardwarePaletteFade).
+    pub hw_fade: Option<HwFade>,
     /// Task_FadeToBg state (fadetobg/restorebg; polled by waitbgfade*).
     bg_fade: Option<BgFade>,
 
@@ -1050,6 +1146,7 @@ impl<'a> MoveAnim<'a> {
             target_is_player,
             cur_tag: 0,
             palette_fade: None,
+            hw_fade: None,
             bg_fade: None,
             frame: 0,
             sfx_log: Vec::new(),
@@ -1248,6 +1345,10 @@ impl<'a> MoveAnim<'a> {
         if let Some(f) = &mut self.palette_fade {
             f.update();
         }
+        // The hardware fade advances on its own schedule (see HwFade::tick).
+        if let Some(f) = &mut self.hw_fade {
+            f.tick();
+        }
         // Sprite callbacks: DestroyAnimSprite frees the visual-task count.
         // They run before the tasks (AnimateSprites before RunTasks) and both
         // may touch the fade singleton, the battler anchors and the sprite
@@ -1256,12 +1357,14 @@ impl<'a> MoveAnim<'a> {
         let attacker_slot = if self.attacker_is_player { 0 } else { 1 };
         let target_slot = if self.target_is_player { 0 } else { 1 };
         let mut fade = self.palette_fade.take();
+        let mut hw_fade = self.hw_fade;
         let mut battlers = self.battlers;
         let mut spawned: Vec<AnimSprite> = Vec::new();
         let mut awaited = self.awaited;
         {
             let mut ctx = AnimCtx {
                 fade: &mut fade,
+                hw_fade: &mut hw_fade,
                 battlers: &mut battlers,
                 spawned: &mut spawned,
                 awaited: &mut awaited,
@@ -1300,6 +1403,7 @@ impl<'a> MoveAnim<'a> {
             self.fx_log.extend(shake_events);
         }
         self.palette_fade = fade;
+        self.hw_fade = hw_fade;
         self.battlers = battlers;
         self.awaited = awaited;
         // Sprites a task created this frame first step next frame.
@@ -2103,6 +2207,13 @@ impl<'a> MoveAnim<'a> {
             // AnimTask_MoveSeismicTossBg: data[0] counts to 120 before the
             // task toggles the bg mode back and dies.
             (TaskMachine::Fixed { total: 121, age: 0 }, 121)
+        } else if name == "AnimTask_HardwarePaletteFade" {
+            // BeginHardwarePaletteFade(args[0..5]) — only delay/y/targetY
+            // matter for the task's own lifetime.
+            if self.hw_fade.is_none_or(|f| !f.active) {
+                self.hw_fade = Some(HwFade::begin(arg(1), arg(2), arg(3)));
+            }
+            (TaskMachine::HardwareFade, 0)
         } else if name == "AnimTask_SlideOffScreen" {
             // battle_anim_mon_movement.c:626-672.  args[0] names the battler
             // (ANIM_ATK_PARTNER / ANIM_DEF_PARTNER need a visible partner —
@@ -3175,4 +3286,32 @@ mod tests {
             assert_eq!(got, frames, "{spawn}");
         }
     }
+    /// M582 hardware fade: BeginHardwarePaletteFade's y walks one unit every
+    /// delay+1 frames (the first unit immediately), the frame that overshoots
+    /// the target arms the finish and the *next* frame's blend-register pass
+    /// clears `active` (palette.c:684-760).
+    #[test]
+    fn hardware_fade_steps_one_unit_every_delay_plus_one_frames() {
+        let mut up = HwFade::begin(3, 0, 10);
+        assert_eq!(up.run_out(), 42, "11 steps of 4 frames, the first immediate");
+        let mut down = HwFade::begin(3, 10, 0);
+        assert_eq!(down.run_out(), 42, "the down ramp is symmetric");
+        let mut fast = HwFade::begin(0, 0, 16);
+        assert_eq!(fast.run_out(), 18, "delay 0 walks a unit a frame");
+        assert!(!fast.active, "and the fade ends inactive");
+    }
+
+    /// The task that arms the singleton destroys itself on the first step
+    /// that finds it idle, so it outlives the fade by a frame.
+    #[test]
+    fn hardware_fade_task_holds_until_the_fade_ends() {
+        for (operands, frames) in [("248,3,0,10,0", 43), ("248,3,10,0,1", 43), ("248,0,0,16,0", 19)]
+        {
+            let got = spawn_end_frame(&format!(
+                r#"["createvisualtask","AnimTask_HardwarePaletteFade",2,{operands}]"#
+            ));
+            assert_eq!(got, frames, "{operands}");
+        }
+    }
+
 }

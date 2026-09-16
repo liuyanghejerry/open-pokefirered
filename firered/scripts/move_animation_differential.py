@@ -111,6 +111,45 @@ class PaletteFade:
                 self.y = max(self.y - self.delta_y, self.target)
 
 
+class HwFade:
+    """gPaletteFade with mode HARDWARE_FADE (palette.c
+    BeginHardwarePaletteFade / UpdateHardwarePaletteFade /
+    UpdateBlendRegisters): y walks one unit every delay+1 frames and the
+    frame after the overshoot clears active."""
+
+    def __init__(self, delay, y, target):
+        self.delay = delay
+        self.delay_counter = delay
+        self.y = y
+        self.target = target
+        self.y_dec = y >= target
+        self.finishing = False
+        self.active = True
+
+    def tick(self):
+        if self.finishing:
+            self.finishing = False
+            self.y = 0
+            self.active = False
+        if not self.active:
+            return
+        if self.delay_counter < self.delay:
+            self.delay_counter += 1
+            return
+        self.delay_counter = 0
+        if not self.y_dec:
+            self.y += 1
+            if self.y > self.target:
+                self.finishing = True
+                self.y -= 1
+        else:
+            old = self.y
+            self.y -= 1
+            if old - 1 < self.target:
+                self.finishing = True
+                self.y += 1
+
+
 # ── M572 anchor model (mirror of move_anim.rs BattlerAnchor / AnimCtx) ──
 # sBattlerCoords[FALSE]'s centres, indexed [player, enemy]; x2/y2 are the
 # sprite's own offsets, which the mon-move callbacks and several tasks move.
@@ -318,6 +357,9 @@ def task_step(m, env):
             return False
         m[1], m[2], m[3], m[4], m[7] = state, sign, gate, x3, x6
         return True
+    if k == "hwfade":
+        f = env["hw_fade"][0]
+        return f is not None and f.active
     if k == "eruption":
         # [kind, state, t1, t2, t3, squash]
         state, t1, t2, t3, squash = m[1], m[2], m[3], m[4], m[5]
@@ -514,6 +556,12 @@ def task_machine(env, name, argv):
             return (None, 0)
         speed = -arg(1) if env["target_is_player"] else arg(1)
         return (["slide", arg(0), speed], 0)
+    if name == "AnimTask_HardwarePaletteFade":
+        # BeginHardwarePaletteFade(args[0..5]); only delay/y/targetY drive
+        # the task's own lifetime.
+        if env["hw_fade"][0] is None or not env["hw_fade"][0].active:
+            env["hw_fade"][0] = HwFade(arg(1), arg(2), arg(3))
+        return (["hwfade"], 0)
     if name == "AnimTask_VoltTackleBolt":
         # battle_anim_electric.c:985-1010 (case 0) then the pair-a-frame loop.
         sign0 = 1 if env["attacker_is_player"] else -1
@@ -682,6 +730,7 @@ class PyInterpreter:
             "atk": 0 if attacker_is_player else 1,
             "tgt": 1 if attacker_is_player else 0,
             "rocks_alive": [0],
+            "hw_fade": [None],
         }
 
         def jump(name):
@@ -697,6 +746,8 @@ class PyInterpreter:
             nonlocal sprites, visual_tasks, sound_tasks, sfx
             if fade[0] is not None:
                 fade[0].update()
+            if env["hw_fade"][0] is not None:
+                env["hw_fade"][0].tick()
             sprites = [s for s in sprites if sprite_step(s[0], env)]
             keep = []
             for t in visual_tasks:
