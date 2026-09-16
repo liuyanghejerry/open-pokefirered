@@ -17855,6 +17855,10 @@ impl FireRedGame {
     /// Build the wild (or safari) battle screen from a fired encounter.
     /// Called by the intro-blink completion frame (M270).
     fn start_wild_battle(&mut self, species: &str, level: u8) {
+        // A battle restarts the field-poison clock (`ClearPoisonStepCounter`,
+        // src/battle_setup.c:206): the next poisoned step after the battle is
+        // five steps away, not one.
+        self.vars.set("VAR_POISON_STEP_COUNTER", 0);
         // `PlayBattleBGM` → `GetBattleBGM`'s wild branch: MUS_VS_WILD
         // (src/pokemon.c:5850-5883, `PlayBattleBGM` 5880-5887) — a
         // `StartLegendaryBattle` (M577) swaps in the species' own theme
@@ -18748,15 +18752,23 @@ impl FireRedGame {
             self.sample_renewable_items();
         }
 
-        // Field poison (DoPoisonFieldEffect): each poisoned mon loses 1 HP
-        // per step; the last faint triggers the whiteout chain.
+        // Field poison (`UpdatePoisonStepCounter` -> `DoPoisonFieldEffect`,
+        // src/field_control_avatar.c:709-732): `VAR_POISON_STEP_COUNTER`
+        // walks 0..4 and only the wrap costs the point, so a poisoned mon
+        // loses 1 HP every **fifth** step, not every step. The counter is
+        // cleared when a battle starts (battle_setup.c:206) — see
+        // `start_wild_encounter`.
         let mut poison_fainted = false;
         let mut poisoned = false;
-        for m in &mut self.party {
-            if m.hp > 0 && m.status == Some(firered_data::StatusCondition::Poison) {
-                m.hp -= 1;
-                poisoned = true;
-                poison_fainted |= m.hp == 0;
+        let poison_step = (self.vars.get("VAR_POISON_STEP_COUNTER") + 1) % 5;
+        self.vars.set("VAR_POISON_STEP_COUNTER", poison_step);
+        if poison_step == 0 {
+            for m in &mut self.party {
+                if m.hp > 0 && m.status == Some(firered_data::StatusCondition::Poison) {
+                    m.hp -= 1;
+                    poisoned = true;
+                    poison_fainted |= m.hp == 0;
+                }
             }
         }
         if poisoned {
@@ -35634,8 +35646,10 @@ mod tests {
         assert!(msg2.contains("silent"), "{msg2}");
     }
 
-    /// Field poison: 1 HP per step; the wipe whites out to the last heal
-    /// point with the badge-tier money loss (DoWhiteOut).
+    /// Field poison: 1 HP per *five* steps (`VAR_POISON_STEP_COUNTER`,
+    /// field_control_avatar.c:709-732 — the counter wraps 0..4 and only the
+    /// wrap hurts); the wipe whites out to the last heal point with the
+    /// badge-tier money loss (DoWhiteOut).
     #[test]
     fn field_poison_and_whiteout_chain() {
         let mut g = game_on("Route4", 12, 6);
@@ -35647,13 +35661,17 @@ mod tests {
         press(&mut g, GbButton::Up); // face the counter/nurse
         assert!(g.last_heal.is_some(), "nurse heal records the respawn point");
         let heal_point = g.last_heal.clone().unwrap();
-        // Poison the lone party mon at 2 HP and take two steps inside the
-        // center (right, then back left).
+        // Poison the lone party mon at 2 HP and walk. The clock bites only
+        // when the step counter wraps 4 -> 0, so with it pre-loaded at 3 one
+        // step is free and the second is the point.
         g.party[0].status = Some(firered_data::StatusCondition::Poison);
         g.party[0].hp = 2;
-        let before = g.sfx.frame();
+        g.vars.set("VAR_POISON_STEP_COUNTER", 3);
         step(&mut g, GbButton::Right, STEP);
-        assert_eq!(g.party[0].hp, 1, "1 HP lost per step");
+        assert_eq!(g.party[0].hp, 2, "a step short of the wrap is free");
+        let before = g.sfx.frame();
+        step(&mut g, GbButton::Left, STEP);
+        assert_eq!(g.party[0].hp, 1, "the wrap costs the point");
         // `FldEffPoison_Start` plays its cue on the step that hurts
         // (src/fldeff_poison.c:33-37), and M555 rendered it.
         let cue = g
@@ -35668,8 +35686,11 @@ mod tests {
                 )
             });
         assert!(firered_data::sfx::se_for(cue.id).is_some(), "it has a sample");
-        // The next step faints the mon — the whole party wipes: whiteout.
-        step(&mut g, GbButton::Left, STEP);
+        // Five steps later the next point faints the mon — the whole party
+        // wipes: whiteout.
+        for _ in 0..5 {
+            step(&mut g, GbButton::Left, STEP);
+        }
         assert_eq!(g.map.name(), heal_point.0, "warped to the heal point");
         assert_eq!(g.party[0].hp, g.party[0].max_hp, "party healed");
         assert!(g.money < start_money, "whiteout costs money");
