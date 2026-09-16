@@ -200,6 +200,15 @@ class Game:
             if not b:
                 raise AssertionError(f"no battle to pick {action} in")
             if b.get("phase") != "menu":
+                if b.get("phase") == "bag":
+                    # The bag is a page of its own and A drives *it* (it would
+                    # drink the row under the cursor): B is the way back to the
+                    # action menu (`BattleBagAction::Close`). Without this, a
+                    # bag left open by a failed ball or a refused item parks
+                    # every later A press inside it (M591's JIGGLYPUFF catch).
+                    self.d.press("b")
+                    self.step(6)
+                    continue
                 self.tap("a")            # intro pages / a resolving turn
                 continue
             cur = b.get("cursor", 0)
