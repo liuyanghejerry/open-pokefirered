@@ -6,3 +6,6 @@ firered/target/
 firered/tools/compare/out/
 firered/tools/.venv/
 .DS_Store
+
+# Local audit scratch (frame dumps) — never commit these.
+firered/docs/audits/item-animation-capture/
