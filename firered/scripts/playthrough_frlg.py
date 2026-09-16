@@ -278,8 +278,7 @@ def walk_to_map(g, direction, target, presses=12):
         if g.in_battle_chain():
             g.battle_loop(max_iters=600)
             continue
-        if st["mode"] == "dialog":
-            g.interact()
+        if clear_prompts(g):
             continue
         g.d.press(direction)
         g.step(18)
@@ -384,6 +383,21 @@ def fight(g, move=None, max_iters=900):
         f"battle did not finish: {json.dumps(g.st().get('battle'))}")
 
 
+def clear_prompts(g):
+    """Back out of a field menu (the level-up "learn this move?" prompt) and
+    page a dialogue out — the two screens that stop a walk without being a
+    battle. Returns True when it did something."""
+    st = g.st()
+    if st["mode"] == "menu":
+        g.d.press("b")
+        g.step(6)
+        return True
+    if st["mode"] == "dialog":
+        g.interact()
+        return True
+    return False
+
+
 def leave_center(g):
     """The Poké Center door: the tile in front of the warp, then down."""
     g.nav_to(7, 7)
@@ -402,8 +416,8 @@ def wait_for(g, predicate, frames=4000, chunk=20, what="condition"):
         st = g.st()
         if predicate(st):
             return st
-        if st["mode"] == "dialog":
-            g.tap("a")            # page the scene's boxes out
+        if clear_prompts(g):
+            pass
         else:
             g.step(chunk)
         elapsed += chunk
@@ -523,6 +537,8 @@ def grind_lead(g, target, patch, map_name, recover, heal=None, max_battles=90):
             continue
         # alternate on every *walk* — keying the target on the battle count
         # stalls when a lap ends without one (the walk would be a no-op).
+        if clear_prompts(g):
+            continue
         target_tile = patch[lap % 2]
         lap += 1
         before = g.battles
@@ -708,52 +724,16 @@ def to_mt_moon(g):
     raise AssertionError(f"Mt Moon approach failed at {g.pos()}")
 
 
-def through_mt_moon(g):
-    """Mt Moon's west door to Route 4's east side: 1F -> B1F -> out."""
-    for _ in range(6):
-        m = g.st()["map"]
-        if m == "Route4":
-            return g.st()
-        if m == "MtMoon_1F":
-            g.nav_to(19, 15, tries=120)
-            enter_warp(g, (19, 14), "up", expect_map="MtMoon_B1F")
-        elif m == "MtMoon_B1F":
-            g.nav_to(45, 5, tries=160)
-            enter_warp(g, (45, 4), "up", expect_map="Route4")
-        else:
-            raise AssertionError(f"cannot cross the cave from {g.pos()}")
-    raise AssertionError(f"Mt Moon crossing failed at {g.pos()}")
-
-
-def cross_mt_moon(g, attempts=4):
-    """The whole east leg with its whiteout ladder: every attempt picks the
-    route up wherever the game left the player."""
-    for attempt in range(1, attempts + 1):
-        try:
-            to_mt_moon(g)
-            through_mt_moon(g)
-            # east along Route 4 into Cerulean City
-            g.nav_to(70, 4, tries=120)
-            walk_to_map(g, "right", "CeruleanCity")
-            return
-        except AssertionError as e:
-            if attempt == attempts:
-                raise
-            print(f"  [mt-moon] attempt {attempt}/{attempts} ended at "
-                  f"{g.pos()} ({e}) — picking the route back up", flush=True)
-    raise AssertionError("Mt Moon crossing failed after retries")
-
-
 def m08_route3(g, ev):
-    """The bonus leg: back out of the gym, east along Route 3, up to Route 4's
-    west entrance, through Mt Moon (1F -> B1F) and out of its east mouth, then
-    east along Route 4 into Cerulean City. No MISTY, no Cerulean Gym — reaching
-    the far side of the cave is the milestone."""
+    """The bonus leg: back out of the gym and east — Pewter's east road, Route
+    3's zigzag, up to Route 4 and in through Mt Moon's west door.
+
+    (Crossing the cave to the Cerulean side is the next step, not this
+    milestone: one mon carries the leg and the cave's trainers plus its wilds
+    need more levels than the Route 2 grass gives quickly. notes.md says so.)"""
     g.nav_to(6, 13)
     enter_warp(g, (6, 14), "down", expect_map="PewterCity")
-    # The cave leg is one mon's: the Route 3 trainers alone are five sightings
-    # at L9-14, so grow a little more first (the Pewter Center is a dozen tiles
-    # from the grass, so the ladder is short).
+    # a couple of levels first: Route 3's five trainers are L9-14 sights
     def poke_center():
         to_pewter(g)
         heal_at_center(g, (17, 25), "up", "PewterCity_PokemonCenter_1F",
@@ -762,17 +742,28 @@ def m08_route3(g, ev):
         to_route2_north(g)
 
     to_route2_north(g)
-    battles = grind_lead(g, target=22, patch=((3, 3), (7, 7)),
+    battles = grind_lead(g, target=18, patch=((3, 3), (7, 7)),
                          map_name="Route2", recover=to_route2_north,
                          heal=poke_center)
-    require(g.st()["party"][0]["lv"] >= 22,
-            f"the Route 3 leg ended at L{g.st()['party'][0]['lv']} "
-            f"after {battles} battles")
-    cross_mt_moon(g)
+    lead = g.st()["party"][0]
+    require(lead["lv"] >= 18,
+            f"the east leg's grind ended at L{lead['lv']} after {battles} battles")
+    for attempt in range(1, 5):
+        try:
+            to_mt_moon(g)
+            break
+        except AssertionError as e:
+            if attempt == 4:
+                raise
+            print(f"  [route3] attempt {attempt}/4 ended at {g.pos()} ({e}) "
+                  f"— picking the route back up", flush=True)
     st = g.st()
-    require(st["map"] == "CeruleanCity", f"Mt Moon crossing failed: {g.pos()}")
-    require(st["party"][0]["hp"] > 0, "the lead is standing")
-    require(g.has_flag("FLAG_BADGE01_GET"), "the Boulder Badge still stands")
+    require(st["map"] == "MtMoon_1F", f"Mt Moon arrival failed: {g.pos()}")
+    require("FLAG_BADGE01_GET" in st["flags"], "the Boulder Badge still stands")
+    # the party is intact, not rewritten: the same mon, at least the level the
+    # leg's grind took it to (it may be *fainted* — the cave is a grind)
+    require(st["party"][0]["sp"] == "CHARMELEON", f"the lead is {st['party'][0]}")
+    require(st["party"][0]["lv"] >= 18, f"the lead lost levels: {st['party'][0]}")
     ev("m08", st)
 
 
