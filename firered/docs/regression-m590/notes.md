@@ -96,3 +96,12 @@ debug state 侧（M590 前两刀已提交）：`battle.cursor` / `move_cursor` /
   （只有 `'l'` 标记），换一条腿要再量。
 - **抓怪只抓一只**：m08 抓到的 PIDGEY L6 在洞里只是"领队倒下后多撑一回合"的
   替身，并没有练起来；真的要它出力得另练。
+
+## 主代理复跑（推送前）
+
+`cargo test -p firered-app` **1078 通过 / 0 失败**、`-p firered-data` **271 通过**；
+content **23/23**；playthrough **9/9 里程碑**（m01–m09，终点 `CeruleanCity (0,20)`，
+**132 场战斗、10 次白屏**、wall 170.4s，洞内还会买/用驱虫喷雾）；visual **21 场景**
+严格跑（`--strict`：`strict exit=1`，仅 `battle_move_anim` 0.5807% 与
+`battle_move_anim_growl` 0.9661% 两条 needs_review）+ 校准 3/3；覆盖审计：对象
+1217/1250、地图脚本表 175/209、触发器 463/491（命令 135、special 57 不变）。
