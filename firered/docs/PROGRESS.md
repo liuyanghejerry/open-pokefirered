@@ -3,14 +3,24 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M582：招式动画残留头部——硬件淡变 / 沙带 / 24 帧档批量）**：
-518 个里程碑小节、582 轮迭代；本机测试 **1324** 全绿（app 1054 + data 270），另有
+**当前状态（M583：招式动画的像素级 oracle 场景）**：
+519 个里程碑小节、583 轮迭代；本机测试 **1325** 全绿（app 1055 + data 270），另有
 三个电池：内容回归 **23/23**、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、
 最差 26px = 0.07%），校准 3/3，外加 `scripts/verify_story_text.py`（192 行台词 0 diff、
 两层校验、注入故障校准 3/3）与 `scripts/verify_script_coverage.py`（对象脚本
 **1215/1250 runnable / 127 命令 / 53 个 special 名字**、0 problems、注错校准 3/3；
 另一张 **coord/bg 触发器表 458/491**）。
+
+最近一轮（M583）给"招式动画"补上**像素级 oracle**：第 20 个场景
+**`battle_move_anim`** 让真机与端口停在**同一招式动画的同一帧**（SCRATCH 第 12 帧）
+上比像素 —— ROM 侧的动画起点用 `gAnimScriptActive` 在 dev 期量出（按下后 115 帧起、
+29 帧长），端口侧按脚本自己的帧号落帧（调试状态新增 `battle.anim`）。**首测
+654px（1.70%）→ 终版 263px（0.68%）**，逐块查因修掉四类：伤害落点（提前写进
+状态的回合伤害改成"动画结束才上血条"）、命中反馈节拍、抖动归属（`ShakeMon` 只动
+battler 精灵）、动画精灵的锚点与图片偏移（含 M572 记下的物种分量缺口）。
+其余 19 个场景不受影响（18×0px + `summary_flip` 26px），校准 3/3。详见
+`docs/regression-m583/notes.md`。
 
 最近一轮（M582）把 M572 记下的两块硬骨头收掉：**硬件淡变单例**
 （`BeginHardwarePaletteFade` 一族——`delayCounter` 初始化为 delay 所以首个单位
@@ -14857,3 +14867,64 @@ M572 的 notes 把"下一刀"写成两块硬骨头（硬件淡变、`gFlyingSand
 - [] 下一刀：把 `gJumpKick` 与 `gSlideMonToOffsetAndBack` 这两条"精灵链"收掉
       （都是坐标模型能覆盖的范围），再回头啃 24 帧档里依赖对战状态的几个
       （rollout 计数、招式威力、地形）；或者掉头推进 v1.1 的其它战线。
+
+## 里程碑（第五百八十三轮：招式动画的像素级 oracle 场景）
+
+`FIDELITY_AUDIT` §4.4 的边界里只剩一句没被推翻："招式动画仍未与真机比过像素"
+（`move_animation_differential.py` 只比帧数与 SFX 序列，项目自己标过"自洽≠保真"）。
+本轮把它推翻。
+
+- **① 场景与锚点**（提交 `8b887ff`）：新增第 20 个 oracle 场景
+  **`battle_move_anim`**。ROM 侧从 `battle_oaks_lab_rival` savestate 走
+  `battle_moves` 那条链（`hold A 4 / wait 90` 开招式表），再 `hold A 4` 选中
+  Lv5 CHARMANDER 唯一的那招 SCRATCH；动画起点是 **dev 期探针量出来的** ——
+  `gAnimScriptActive`（EWRAM `0x02037EE1`，M366 量 14 招用的同一字节）在按下后
+  **115 帧**置 1、跑 **29 帧**（与 `anim_len_14moves.txt` 的 `len=29` 对上），
+  于是 `wait 110 + N` 把截图钉在动画第 N 帧（本场景 N = 12）。端口侧同一段驱动，
+  锚点用**脚本自己的帧号**：battle 的调试状态新增 `battle.anim = {label, frame}`
+  （外加 `speeds` / `player_first` 两个回合序量），场景按 `Move_SCRATCH` 的
+  `frame >= 12` 落帧。**首测 654px（1.70%）**，bbox [13,16,222,147]。
+- **② 按分块查因并修**（提交 `d37443f`）：四类成因，前三类各修一处——
+  ① **伤害落点**（约 400px）：端口在规划回合时就把双方伤害写进状态，动画一开演
+  血条就是回合末值；真机是**攻击动画结束**后才掉血。修法只动显示不动状态
+  （`Battle::hp_show`：打击记下打击前数值、动画结束该侧归位并按 `hp_anim` 从旧值
+  滚到新值），动画归属用"这条动画的攻击者"反推受害者。② **命中反馈的节拍**：
+  受害者血条的 2px 抖动与属性色偏同样等动画结束（`pending_hit` 先 arm、
+  动画结束再起，被下一次打击抢跑时立刻补发）。③ **抖动的归属**：`hit_anim`
+  原本同时加在血条与精灵上，而 `ShakeMon`/Lunge 只动 battler 精灵 —— 拆成
+  `*_hit_*`（血条）与 `*_shake_*`（精灵）。④ **精灵锚点与图片偏移**：动画精灵的
+  锚点原先是取景工具的合成锚点 `(200,44)`/`(64,118)`，改用锚点模型的
+  `BATTLER_COORD_X_2`/`Y_PIC_OFFSET`；`gScratchSpriteTemplate` 按
+  `AnimSpriteOnMonPos` 的 args[2] 选边；并补上 **M572 记下的图片偏移物种分量**
+  （`GetBattlerYDelta`，`MoveAnim` 增 `species`，锚点模型增
+  `pic_offset_y_of`/`pic_offset_y_side`）。**终版 263px（0.68%）**，
+  残余主要是斩击精灵自己的帧/朝向与消息框收尾箭头，**没有**新增排除带。
+- **③ 测试、电池与文档**（提交见下）：新增
+  `strike_damage_and_jitter_wait_for_the_animation`（撤销即红）；
+  `battle_hit_animation_plays_and_decays` 的对手改成能扛住一击（一击必杀会让战斗
+  在动画走完前结束，延迟的反馈没机会播 —— 场景不再成立，断言原样保留）；
+  `assets/golden/sight.jsonl` 按新字段重生成（仓库既定的重基线流程）。
+- **回归**：app **1055 全绿**（基线 1054 + 1）、data **270 全绿**；差分自测
+  **三层 PASS**（356 招 frames + SFX 逐条相同）；`--move-anim-lifetime-audit`
+  逐招帧数与 M582 **完全相同**（380 个兜底名字、17 个 `model_share > 0.5`）；
+  三电池全跑（`rm -rf` 输出目录）：内容回归 **23/23**、playthrough
+  **m01–m05 全 pass**、visual oracle **20 场景**——19 个与 M582 相同
+  （18×0px + `summary_flip` 26px）、新增 `battle_move_anim` **263px**，
+  校准 **3/3**，报告归档在 `docs/regression-m583/`。
+
+- [x] **1325 测试全绿**（app 1055 + data 270），内容回归 23/23、playthrough
+      m01–m05、visual oracle 20 场景（19 个 0px + `summary_flip` 26px +
+      `battle_move_anim` 263px）、校准 3/3，差分 `--selftest` 三层 PASS。
+      证据 `docs/regression-m583/notes.md`（场景锚点怎么量、四类成因的分块数字、
+      为什么残余不排除、帧证据在 `frames/`）。
+- [ ] 未做：**斩击精灵的帧/朝向对齐**（同一条 32×32 美术取了另一帧，是残余的
+      主要来源）；**`AnimSpriteOnMonPos` 的 `respectMonPicOffsets` 全量核对**
+      （本轮只钉了 args[2] 选边与物种图片偏移，args[3] 的 `var` 还没接）；
+      **血条滚动的逐帧相位**（场景只取一帧，`MoveHPBar` 的 1/32 步长滚动过程
+      没逐帧比过）；**更多招式**（本轮只覆盖 SCRATCH 一招，EMBER 的火焰精灵 /
+      SOLAR_BEAM 的 BG 淡变 / DIG 的两回合都要各自重量动画起点偏移）；
+      伤害结算之后的帧与招式动画的其余帧仍未对照。
+- [] 下一刀：把 SCRATCH 的斩击帧号对齐（按 `sScratchAnimTable` 与 `sp.age`），
+      再把 `battle_move_anim` 做成**逐帧序列场景**（照 `summary_flip` 的做法，
+      一次比动画的 29 帧），然后按 `anim_len_14moves.txt` 的清单往下加第二、
+      第三招（各招的动画起点偏移要分别量）。
