@@ -62,7 +62,7 @@
 
 ### 1.4 为什么测试没发现
 
-相关测试直接 `teleport()` 越过谜题再开战：`game.rs:8694`（Surge）、`game.rs:9286`（Blaine）。**单元测试全绿与「能否通关」是两件事**——通关基线 `playthrough_frlg.py` 现在覆盖 **m01–m08**（新游戏 → 常磐 → 2 号路/常磐森林 → 尼比市 → **尼比道馆（灰色徽章）** → 3 号路/月见山 1F，2026-09 的 M588），但**仍然不触终局**：月见山到华蓝那段、以及此后的徽章链都不在这条基线里。
+相关测试直接 `teleport()` 越过谜题再开战：`game.rs:8694`（Surge）、`game.rs:9286`（Blaine）。**单元测试全绿与「能否通关」是两件事**——通关基线 `playthrough_frlg.py` 覆盖 **m01–m08**（新游戏 → 常磐 → 2 号路/常磐森林 → 尼比市 → **尼比道馆（灰色徽章）** → 3 号路/月见山 1F；M588 立的，M589 仍止步在 m08），但**仍然不触终局**：月见山到华蓝那段（M589 把它的门与化石单独验过，见第五节与 `docs/regression-m589/notes.md`）、以及此后的徽章链都不在这条基线里。
 
 ### 1.5 修复路径
 
@@ -744,7 +744,7 @@ M379/M380 之后战斗视觉的已知缺口：
 |---|---|---|
 | 真新镇：开场→命名→大木拦截→选御三家→对手战→妈妈治疗→包裹→图鉴 | ✅ | 通关基线 m01–m05 实测通过（`playthrough_frlg.py`） |
 | 常磐 / 常磐森林 / 2 号路 / 尼比（Brock） | ✅ **（M588 连续跑通）** | TM39 已修（M519）；**常磐→2 号路→常磐森林→尼比→道馆打 Brock 拿灰色徽章**现在是 `playthrough_frlg.py` 的 **m06/m07**（自然流程、白屏重试内，含道馆向导带路与 `set_gym_trainers`）；另有回归场景 `pewter-nidoran-call` 与 `game::tests::a_won_trainer_battle_resumes_at_the_macros_event_script` |
-| 月见山 | ✅（入口）/ ⚠️（穿洞那程不在基线） | 化石二选一已修（M519）；（`content_regression` 的月见山化石路径 + `game.rs` 化石二选一测试）。M588 的 **m08** 走到 3 号路 → 4 号路 → 月见山 1F 为止；B1F 到华蓝侧那程仍是下一刀（见 §1.4） |
+| 月见山 | ✅（入口与化石）/ ⚠️（出洞那程不在连续基线） | 化石二选一已修（M519）；（`content_regression` 的月见山化石路径 + `game.rs` 化石二选一测试）。M588 的 **m08** 走到月见山 1F；M589 把三层的门与 B2F 的化石单独验过（门表在 `playthrough_frlg.py` 的三个 helper 注释里、化石见 `docs/regression-m589/notes.md` 第二节），但"进洞→化石→出洞→华蓝"这条连续腿还没接进里程碑（同注第三节） |
 | 华蓝（Misty / 对手伏击 / 被抢民宅→TM28 / 自行车店） | ✅ | （`game::tests::cerulean_grunt_returns_tm28`、回归场景 `bike-shop-flag-branch`） |
 | 24-25 号路 / 金钩桥 | ✅ | （`playthrough_frlg` 的西线 + gold bridge 测试） |
 | **海边小屋 Bill** | ✅ **（M578 复核改判）** | 空房间是 M373 之前的事：`game::tests::bill_hands_over_the_ss_ticket` 走完"宝可梦形态的 BILL → 同意 → 开细胞分离装置 → 人类 BILL 出现 → 拿到 S.S. TICKET"；`Route25_SeaCottage` 的 script 也在 runnable 集里 |
