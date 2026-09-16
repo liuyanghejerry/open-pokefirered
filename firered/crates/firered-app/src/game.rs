@@ -6596,6 +6596,31 @@ impl FireRedGame {
         }
         if let Some(b) = &self.battle {
             v["battle"] = json!({
+                // Where the battle's own cursors sit (M590): a driver that
+                // wants to throw a ball or use a potion has to *walk* these
+                // menus, not mash A. `bag` rides along while the bag is up.
+                "cursor": b.debug_action_cursor(),
+                "move_cursor": b.debug_move_cursor_dbg(),
+                "switch_cursor": b.debug_switch_cursor_dbg(),
+                "bag": (b.debug_phase() == "bag").then(|| {
+                    let rows: Vec<&str> = b
+                        .bag_state
+                        .rows(&self.bag, firered_data::ItemDb::shared())
+                        .iter()
+                        .map(|(n, _)| n.as_str())
+                        .collect();
+                    let menu = b.bag_state.menu.as_ref().map(|(rows, cur)| json!({
+                        "rows": rows, "cursor": cur,
+                    }));
+                    json!({
+                        "pocket": b.bag_state.pocket,
+                        "pocket_name": crate::battle::StartMenu::POCKETS
+                            .get(b.bag_state.pocket).copied().unwrap_or("?"),
+                        "cursor": b.bag_state.cursor,
+                        "rows": rows,
+                        "menu": menu,
+                    })
+                }),
                 "foe": b.enemy.species, "foe_lv": b.enemy.level,
                 // Turn order inputs (M583): the two effective speeds.
                 "speeds": [b.debug_eff_speed(true), b.debug_eff_speed(false)],

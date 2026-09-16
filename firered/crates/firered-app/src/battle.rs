@@ -2406,6 +2406,25 @@ impl Battle {
         self.move_cursor
     }
 
+    /// Debug-server: the action menu's cursor (0 FIGHT, 1 BAG, 2 POKéMON,
+    /// 3 RUN), the move list's cursor and the party screen's slot — the three
+    /// positions a driver needs to *navigate* a battle instead of mashing A
+    /// (M590). `bag_state` (pub) carries the bag page's own pocket/cursor.
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn debug_action_cursor(&self) -> usize {
+        self.cursor
+    }
+
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn debug_move_cursor_dbg(&self) -> usize {
+        self.move_cursor
+    }
+
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn debug_switch_cursor_dbg(&self) -> usize {
+        self.switch_cursor
+    }
+
     /// Test helper: drop every enemy (active + every queue refill) to `hp`
     /// and guarantee the mash-A flow acts first with a deep HP pool — the
     /// whiteout chain now punishes losses, so flow tests must really win.
