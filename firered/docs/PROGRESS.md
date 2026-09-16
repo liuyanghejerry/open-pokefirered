@@ -3,36 +3,51 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M591：第二枚徽章没拿到——被华蓝市那张地图挡死；连续回归仍到 m09）**：
-527 个里程碑小节、591 轮迭代；本机测试 **1352** 全绿（app 1081 + data 271），另有
-三个电池：内容回归 **23/23**、**playthrough m01–m09**（新游戏 → 常磐 → 2 号路/常磐
-森林 → 尼比市 → **尼比道馆（灰色徽章 + TM39）** → 3 号路 → 月见山（化石）→
-4 号路 → **华蓝市**；9/9、wall 144.3s、途中 120 场战斗、7 次白屏；**m10 试了又撤**、
-m11/m12 未做，见 `docs/regression-m591/notes.md`）、
+**当前状态（M592：第二枚徽章到手（Cascade Badge）——连续回归到 m10，11/11）**：
+528 个里程碑小节、592 轮迭代；本机测试 **1356** 全绿（app 1085 + data 271），另有
+三个电池：内容回归 **23/23**、**playthrough m01–m09 + m11 + m10 = 11/11**（新游戏
+→ 常磐 → 2 号路/常磐森林 → 尼比市 → **尼比道馆（灰色徽章 + TM39）** → 3 号路 →
+月见山（化石）→ 4 号路 → **华蓝市** → **对手伏击** → **华蓝道馆：Misty 拿下第二枚
+徽章 + TM03**；wall 502.7s、途中 **553** 场战斗、**10** 次白屏，见
+`docs/regression-m592/notes.md`）、
 visual oracle **二十一**场景——**18 个 0px**，另有 `summary_flip` 26px（历史遗留）、
 `battle_move_anim` **223px**、`battle_move_anim_growl` **371px**（两者 needs_review），
 校准 3/3，外加 `scripts/verify_story_text.py`（192 行 0 diff）与
-`scripts/verify_script_coverage.py`（对象 **1217/1250 runnable / 135 命令 / 57 个
-special 名字**；**地图脚本 163 张图 / 209 标签 / 175 可跑**；触发器 **463/491**；
+`scripts/verify_script_coverage.py`（对象 **1217/1250 runnable / 135 命令**；
+**地图脚本 163 张图 / 209 标签 / 175 可跑**；触发器 **463/491**；
 0 problems、注错校准 3/3）。
 
-最近一轮（M591）想把连续回归推到 **m10 = 华蓝道馆（Misty / 蓝色徽章）**：m10 的
-代码写完、在真局里跑过，**最后整块撤掉**（不留死代码）——华蓝市的每一条练级/抓怪
-路线都被地图挡住，实测记录在 `docs/regression-m591/notes.md` §二：**5 号路的草**
-在砍树 `(26,32)` 后面（旁边还站着 Slowbro + Lass，唯一的替代缺口 (39,40) 与城市主体
-之间只有一条**往下跳**的台阶）；**24/25 号路的草**在必经的**对手伏击** (22..24,6)
-后面（唯一看起来能绕的 (26..28) 列在北端是一排南向台阶）；**月见山**从华蓝回不去
-（Route 4 的台阶全是单向）；**伏击本身**三次实测都打不过（PIDGEOTTO 的 KEEN_EYE
-让 SMOKESCREEN 失效、SQUIRTLE L18 的 WATER GUN 对火系 ×2，而钱包只剩 ¥1,792）。
-做成的是**两个引擎修复 + 两条回归**：打输的训练家战**不再往下跑她的战后脚本**
+最近一轮（M592）把连续回归推到了 **m10 = 华蓝道馆（Misty）并拿下第二枚徽章**——
+顺路吃掉它是门的 **m11 = 华蓝市的对手伏击**：一趟 `status: pass`，**m01–m09 + m11 +
+m10 = 11/11**、wall **502.7s**、**553** 场战斗、**10** 次白屏；Misty 第一次尝试
+就被打下来（ODDISH L16 的 ABSORB 吸着打）。配方（`docs/regression-m592/notes.md`）：
+伏击前回 **Route 4 的东口袋**练级（Cerulean 西缘 (0,20) 两次左 → (107,10)，草地
+x 74..84 / rows 11..16；**不挂驱虫喷雾**）——把 CHARMELEON 顶到 L26、抓一只 RATTATA
+L8 练到 L22（进化成 RATICATE，按槽位跟踪），伏击里一到 SQUIRTLE 就换它
+（QUICK_ATTACK 对水 1×）；m10 则是 Route 24 草丛抓 **ODDISH**（ABSORB 是第一招）、
+用 `party_lead` 顶到队首在 24 号路换练到 L16（19 场）、扫掉桥上的训练家
+（¥288 → ¥2,000 + NUGGET）、进馆走西侧车道到 `(8,7)`（**视线战锁朝向**：走到位与
+转身说话要分两轮）再朝上挑 Misty（STARYU L18 + STARMIE L21）。断言
+`FLAG_BADGE02_GET` / `FLAG_DEFEATED_MISTY` / `FLAG_GOT_TM03_FROM_MISTY` / TM03×1 /
+徽章总数 2。**华蓝道馆没有机关**：原作地图里只有两个雕像 (6,17)/(10,17) 与四个
+NPC——Gym Guy (7,16)、Luis (10,12) 朝左、Diana (4,7) 朝右视线 4（罩住 (8,7)）、
+Misty (8,6)，`coord_events` 是空的。
+本轮**没有新引擎 bug**，三处修的都是 harness（`switch_in` + `party_lead` 的
+"SWITCH 行按招式算" + 道馆循环的三轮形状）。
+
+上一轮（M591）想把连续回归推到 **m10 = 华蓝道馆（Misty / 蓝色徽章）**：m10 的
+代码写完、在真局里跑过，**最后整块撤掉**（不留死代码）——当时判定"华蓝市的每一条
+练级/抓怪路线都被地图挡住"（实测记录在 `docs/regression-m591/notes.md` §二），
+**这个判定已被 M592 推翻**：真正的障碍是玩家自己的**驱虫喷雾**（Route 4 的野怪
+L6-10 对 L22+ 的领队全被 `IsWildLevelAllowedByRepel` 挡掉，"240+ 步零遭遇"就是
+它；M591 §五 已更正，`route4_grass_rolls_encounters` 钉住）。做成的是**两个引擎
+修复 + 两条回归**：打输的训练家战**不再往下跑她的战后脚本**
 （原来输给 Misty 也会拿到 TM03 与 `FLAG_GOT_TM03_FROM_MISTY`；照
 `CB2_EndTrainerBattle` 的 whiteout 语义修，只留早期对手 `RIVAL_BATTLE_HEAL_AFTER`
 与 Trainer Tower 两处例外）；**野生怪带自己的招式表**（`CreateMon` +
 `GiveMonInitialMoveset` 的尾四条，原来一律占位 TACKLE——抓来的 ODDISH 只会 TACKLE，
 而 Misty 正需要它的 ABSORB）；战斗内换人页的 A 语义与 harness 的"包页要用 B 收起"
-各一条回归。顺带**新发现一个端口缺口**（留给下一刀）：Route 4 的 c5 口袋草地
-（网格是 `g`、遭遇表也在）来回 240+ 步一次野怪都不出，而同一构建里 Route 3 的草
-正常——它是华蓝一方唯一可达的练级草丛。
+各一条回归。
 
 最近一轮（M590）把 M589 留下的"单只 CHARMELEON 撑不住月见山"换了个解法：**给
 harness 补上玩家自己的动作**，让这条腿靠它自己成立。新原语（`scripts/frlg.py`，
@@ -15443,3 +15458,52 @@ m12（5 号路 → 6 号路 → 枯叶市）。**三个都没做成**：m10 的�
       用第二只把 **m11 的对手伏击**打过去——这张地图上它本来就是 m10 的必经门槛；
       过了它，Route 24 的 ODDISH（ABSORB）才是 **m10 = Misty** 的答案。
       然后才是 **m12**（先解决砍树/CUT）。
+
+## 里程碑（第五百九十二轮：第二枚徽章到手——m11 对手伏击 + m10 华蓝道馆）
+
+目标是 **m10 = 华蓝道馆（Misty / 第二枚徽章）**，而它门口的 **m11 = 华蓝市的对手
+伏击**先落地。一趟 `status: pass`：**m01–m09 + m11 + m10 = 11/11**、wall **502.7s**
+（归档的电池复跑 504.1s）、**553** 场战斗、**10** 次白屏（`/tmp/m592-g2`，提交
+`e9adc75`）；Misty **第一次尝试就被打下来**（ODDISH L16 的 ABSORB 吸着打）。
+
+- **M591 的诊断被推翻**（本轮最重要的一条）：所谓"华蓝地图挡死、Route 4 口袋草
+  240+ 步零遭遇"其实是**玩家自己的驱虫喷雾**——Route 4 的野怪 L6-10，对 L22+ 的
+  领队全被 `IsWildLevelAllowedByRepel` 挡掉（M591 §五 已更正，
+  `route4_grass_rolls_encounters` 钉住）。练级点是通的，缺的是**策略**：
+  练级/抓怪时别挂喷雾。
+- **m11 = 对手伏击**（`CeruleanCity/events.json` (22..24,6)，
+  `VAR_MAP_SCENE_CERULEAN_CITY_RIVAL == 0`）：先回 Route 4 东口袋
+  （(0,20) 两次左 → (107,10)）把 CHARMELEON 练到 **L26**，再抓一只 **RATTATA L8**
+  练到 **L22**（进化 RATICATE，按槽位跟踪）；开打后领队 EMBER 打
+  PIDGEOTTO/ABRA/RATTATA，一见 **SQUIRTLE L18** 就换 RATICATE
+  （QUICK_ATTACK 对水 1×）——**第一次就过**，钱 0 → 288，拿到 FAME_CHECKER。
+- **m10 = 华蓝道馆**：Route 24 草丛抓 **ODDISH**（L12，ABSORB 是第一招）→
+  `party_lead` 顶到队首（场地队伍菜单的 SWITCH 行按**招式里的场地技**算，它的
+  SWEET_SCENT 把行顶到第 2 行）→ 24 号路换练到 **L16**（19 场）→ 桥上训练家扫一遍
+  （¥288 → ¥2,000，NUGGET 入包）→ 进馆（门 (31,21)，站 (31,22) 朝上）走西侧车道
+  到 **(8,7)**（视线战锁朝向，走到位与转身说话分两轮）→ 朝上按 A 挑 **Misty**
+  （STARYU L18 + STARMIE L21，带 SUPER_POTION）。断言：`FLAG_BADGE02_GET`、
+  `FLAG_DEFEATED_MISTY`、`FLAG_GOT_TM03_FROM_MISTY`、TM03×1、徽章总数 2
+  （顺手当 M591"输给馆主也会拿 TM03"那条修复的赢面回归）。**馆内没有机关**
+  （两个雕像 + Gym Guy (7,16)、Luis (10,12) 朝左、Diana (4,7) 朝右视线 4、
+  Misty (8,6)，`coord_events` 为空）。
+- **本轮没有新引擎 bug**：三处都在 harness——`switch_in`（换人页会拒绝空血槽）、
+  `party_lead` 的 SWITCH 行按招式里的场地技算（`1883365`）、道馆循环的
+  "走位 / 转身 / 说话"三轮形状 + `catch_partner` 的 `run_from_others`（`e9adc75`）。
+- **电池**（报告在 `docs/regression-m592/`）：content **23/23**；visual oracle
+  **21 场景 / 18×0px**（+26/223/371px）、校准 3/3；**playthrough 11/11 pass**；
+  语料检查 0 problems、注错校准 3/3。
+
+- [x] **1356 测试全绿**（app 1085 + data 271），三电池：内容回归 23/23、
+      **playthrough m01–m09 + m11 + m10（11/11、504.1s、553 场战斗、10 次白屏）**、
+      visual oracle 21 场景（18×0px + 26/223/371px）、校准 3/3。证据
+      `docs/regression-m592/`。
+- [ ] 未做：**m12 与之后的徽章按用户拍板不做**（徽章链停在第二枚：单次全流程已
+      500+ 秒，练级/换练/白屏重试都是慢变量）；南边 (26,32) 的砍树（CUT）仍是障碍；
+      战斗内用药**没有选怪页**（原作先开选怪页，端口直接作用在场上一只，
+      `use_item_in_battle` 只收 `slot=0`）；Route 4 的跳台是写死的一处（BFS 不建模
+      跳台，只有 `'l'` 标记）；M587/M590 的其余近似清单照旧。
+- [] 下一刀：**回到不依赖慢 harness 的工作**——脚本覆盖长尾（对象脚本 1217/1250、
+  触发器 463/491 的剩余）、动画残留（`battle_move_anim` 223px、
+  `battle_move_anim_growl` 371px）、音频、单打双打共用结算；徽章链**停在第二枚**，
+  不再往上推。

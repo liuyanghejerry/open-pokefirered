@@ -1,0 +1,169 @@
+++ dirname scripts/battery_m590.sh
++ cd scripts/..
++ OUT=/tmp/m592
++ mkdir -p /tmp/m592
++ echo '== M590 batteries =='
+== M590 batteries ==
++ echo '-- content_regression.py'
+-- content_regression.py
++ rm -rf /tmp/m592/content
++ python3 scripts/content_regression.py --output /tmp/m592/content
+== pallet-npc-dialogue-parity attempt 1
+{"id": "pallet-npc-dialogue-parity", "attempt": 1, "status": "pass", "wall_seconds": 0.459}
+== viridian-city-sign-parity attempt 1
+{"id": "viridian-city-sign-parity", "attempt": 1, "status": "pass", "wall_seconds": 0.327}
+== viridian-itemball-potion-once-reload attempt 1
+{"id": "viridian-itemball-potion-once-reload", "attempt": 1, "status": "pass", "wall_seconds": 0.571}
+== route2-itemball-ether-stack-merge-reload attempt 1
+{"id": "route2-itemball-ether-stack-merge-reload", "attempt": 1, "status": "pass", "wall_seconds": 0.544}
+== mart-buy-potion-and-insufficient-funds attempt 1
+{"id": "mart-buy-potion-and-insufficient-funds", "attempt": 1, "status": "pass", "wall_seconds": 0.401}
+== league-endgame-ladder attempt 1
+    (7 badges -> gym door -> Giovanni -> Route22 gate -> E4 ladder -> HOF)
+{"id": "league-endgame-ladder", "attempt": 1, "status": "pass", "wall_seconds": 4.713}
+== warden-hm04-gold-teeth-chain attempt 1
+    (gibberish question -> GOLD TEETH -> HM04 received)
+{"id": "warden-hm04-gold-teeth-chain", "attempt": 1, "status": "pass", "wall_seconds": 0.385}
+== cinnabar-gym-quiz-door attempt 1
+    (quiz prompt captured; door 1 opened, 17 steps in)
+{"id": "cinnabar-gym-quiz-door", "attempt": 1, "status": "pass", "wall_seconds": 0.759}
+== vermilion-gym-trash-can-puzzle attempt 1
+    (solved after 12 can presses; first lock at press 5, 12 messages)
+{"id": "vermilion-gym-trash-can-puzzle", "attempt": 1, "status": "pass", "wall_seconds": 2.209}
+== trainer-tower-single-floor attempt 1
+{"id": "trainer-tower-single-floor", "attempt": 1, "status": "pass", "wall_seconds": 1.171}
+== mt-ember-braille-slab attempt 1
+{"id": "mt-ember-braille-slab", "attempt": 1, "status": "pass", "wall_seconds": 0.345}
+== pewter-nidoran-call attempt 1
+{"id": "pewter-nidoran-call", "attempt": 1, "status": "pass", "wall_seconds": 0.354}
+== bike-shop-flag-branch attempt 1
+{"id": "bike-shop-flag-branch", "attempt": 1, "status": "pass", "wall_seconds": 0.349}
+== credits-cutscene attempt 1
+{"id": "credits-cutscene", "attempt": 1, "status": "pass", "wall_seconds": 0.991}
+== route1-ledge-hop attempt 1
+{"id": "route1-ledge-hop", "attempt": 1, "status": "pass", "wall_seconds": 0.302}
+== route1-clerk-sample-potion attempt 1
+{"id": "route1-clerk-sample-potion", "attempt": 1, "status": "pass", "wall_seconds": 1.007}
+== route14-twins-double-battle attempt 1
+{"id": "route14-twins-double-battle", "attempt": 1, "status": "pass", "wall_seconds": 0.748}
+== game-corner-prize-counters attempt 1
+{"id": "game-corner-prize-counters", "attempt": 1, "status": "pass", "wall_seconds": 0.768}
+== game-corner-coin-counter attempt 1
+{"id": "game-corner-coin-counter", "attempt": 1, "status": "pass", "wall_seconds": 0.672}
+== pewter-fatman-famechecker-page attempt 1
+{"id": "pewter-fatman-famechecker-page", "attempt": 1, "status": "pass", "wall_seconds": 0.357}
+== mt-moon-famechecker-page attempt 1
+{"id": "mt-moon-famechecker-page", "attempt": 1, "status": "pass", "wall_seconds": 0.322}
+== flag-driven-object-visibility attempt 1
+{"id": "flag-driven-object-visibility", "attempt": 1, "status": "pass", "wall_seconds": 0.293}
+== cut-tree-grows-back-with-the-map attempt 1
+{"id": "cut-tree-grows-back-with-the-map", "attempt": 1, "status": "pass", "wall_seconds": 0.328}
+Report: /tmp/m592/content/report.json
++ echo '-- visual_oracle.py'
+-- visual_oracle.py
++ rm -rf /tmp/m592/vo
++ python3 scripts/visual_oracle.py --output /tmp/m592/vo
+[setup] driving the ROM new-game intro + the Oak-lab chain (one-time, ~90s)...
+[setup] done, stability diff 0px
+[compare] bedroom: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] house_1f: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] pallet_outdoor: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_intro: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_oaks_lab_rival: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_moves: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_sendout: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_move_anim: 0.5807% (223px) offset=[0, 0] bbox=[161, 39, 191, 64] -> needs_review
+[compare] battle_move_anim_growl: 0.9661% (371px) offset=[0, 0] bbox=[85, 33, 107, 112] -> needs_review
+[compare] menu_start: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] bag_open: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] mail_read: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] mail_read_text: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] field_party: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] field_party_menu: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_info: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_skills: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_moves: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_moves_info: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_flip: 0.0677% (26px) offset=[0, 0] bbox=[60, 32, 184, 160] -> pass
+[compare] double_battle: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[calibration] running...
+Report: /tmp/m592/vo/report.json
++ echo 'Report: /tmp/m592/vo/report.json'
+Report: /tmp/m592/vo/report.json
++ echo '-- playthrough_frlg.py'
+-- playthrough_frlg.py
++ rm -rf /tmp/m592/pt
++ python3 scripts/playthrough_frlg.py --output /tmp/m592/pt
+[ok] m01 at PalletTown_PlayersHouse_2F (6,6) t=0.4s
+[ok] m02 at PalletTown_ProfessorOaksLab (5,5) t=1.9s
+  [cross] whiteout 1/4 — retrying
+  [cross] whiteout 2/4 — retrying
+[ok] m03 at ViridianCity (24,39) t=9.3s
+[ok] m04 at ViridianCity_Mart (4,7) t=9.9s
+  [cross] whiteout 1/4 — retrying
+[ok] m05 at PalletTown_ProfessorOaksLab (6,4) t=11.7s
+  [cross] whiteout 1/4 — retrying
+  [forest] attempt 1/5 ended at ('ViridianCity_PokemonCenter_1F', 7, 4) (whiteout: the party fainted, back at ('ViridianCity_PokemonCenter_1F', 7, 4)) — replanning
+  [forest] attempt 2/5 ended at ('ViridianCity_PokemonCenter_1F', 1, 4) (whiteout: the party fainted, back at ('ViridianCity_PokemonCenter_1F', 7, 4)) — replanning
+  [forest] attempt 3/5 ended at ('ViridianCity_PokemonCenter_1F', 7, 4) (whiteout: the party fainted, back at ('ViridianCity_PokemonCenter_1F', 7, 4)) — replanning
+[ok] m06 at PewterCity (16,20) t=41.1s
+[ok] m07 at PewterCity_Gym (6,6) t=71.0s
+  [route3] partner JIGGLYPUFF L3, potions 6 in the bag
+[ok] m08 at MtMoon_1F (18,37) t=93.0s
+  [moon] repel up at ('MtMoon_1F', 18, 37)
+  [moon] repel up at ('MtMoon_B2F', 25, 21)
+[ok] m09 at CeruleanCity (0,20) t=138.0s
+  [pocket] whiteout: the party fainted, back at ('CeruleanCity_PokemonCenter_1F', 7, 4)
+  [rival] CHARMELEON L26 after 18 battles (party [('CHARMELEON', 26, 45), ('JIGGLYPUFF', 3, 20)])
+  [rival] caught RATTATA L8 (['TACKLE', 'TAIL_WHIP', 'QUICK_ATTACK'])
+  [pocket] whiteout: the party fainted, back at ('CeruleanCity_PokemonCenter_1F', 7, 4)
+  [pocket] whiteout: the party fainted, back at ('CeruleanCity_PokemonCenter_1F', 7, 4)
+  [rival] RATICATE L22 ready (17 battles, party [('RATICATE', 22, 21), ('CHARMELEON', 30, 76), ('JIGGLYPUFF', 3, 20)], bag ['POKE_BALLx2', 'TEACHY_TVx1', 'TM_CASEx1', 'TM39x1', 'REPELx2', 'DOME_FOSSILx1', 'POTIONx4'])
+  [rival] PIDGEOTTO L17 (our 76/76)
+  [rival] won on attempt 1: money 0 -> 288
+[ok] m11 at CeruleanCity (23,6) t=366.9s
+  [gym] caught ODDISH L12 (['ABSORB', 'SWEET_SCENT'])
+  [gym] ODDISH L16 ready (19 battles, party [('ODDISH', 16, 41), ('CHARMELEON', 33, 82), ('RATICATE', 22, 59), ('JIGGLYPUFF', 3, 20)], bag ['POKE_BALLx1', 'TEACHY_TVx1', 'TM_CASEx1', 'TM39x1', 'REPELx2', 'DOME_FOSSILx1', 'POTIONx2', 'FAME_CHECKERx1', 'NUGGETx1'])
+  [gym] LEADER MISTY: STARYU L18 (our 26/48)
+  [gym] the badge on attempt 1
+[ok] m10 at CeruleanCity_Gym (8,7) t=504.1s
+{"status": "pass", "error": null, "reached": ["m01", "m02", "m03", "m04", "m05", "m06", "m07", "m08", "m09", "m11", "m10"], "milestones_total": 11, "battles": 553, "whiteouts": 10, "wall_seconds": 504.1}
++ echo '-- verify_script_coverage.py'
+-- verify_script_coverage.py
++ python3 scripts/verify_script_coverage.py
+object scripts: 1250 seen, 1250 compiled, 1217 runnable (135 supported commands)
+map scripts: 163 maps with a table, 209 compiled, 175 runnable (on_frame=58, on_load=55, on_resume=47, on_return_to_field=2, on_transition=130, on_warp_into_map=33)
+trigger scripts: 491 seen, 491 compiled, 463 runnable; Trainer Tower 6/8
+text labels in the corpus: 4445
+runnable scripts reach 1456 text labels; 100 of the runnable scripts are already answered by hand in game.rs
+scripts declined for out-of-table call/goto targets: 0 (0 targets)
+story_text rows reproducible from the corpus: 192 (0 problems)
++ echo '-- verify_script_coverage.py --calibrate'
+-- verify_script_coverage.py --calibrate
++ python3 scripts/verify_script_coverage.py --calibrate
+calibration: 3/3 injected faults detected
++ echo '-- verify_story_text.py'
+-- verify_story_text.py
++ python3 scripts/verify_story_text.py
+story_text rows checked: 192, diffs: 0
+corpus rows checked: 192, diffs: 0
++ echo '-- extract --check'
+-- extract --check
++ python3 scripts/extract_object_scripts.py --check
+object scripts are up to date
++ python3 scripts/extract_heal_locations.py --check
+heal locations are up to date
++ echo '-- verify_pokemon_data.py'
+-- verify_pokemon_data.py
++ python3 scripts/verify_pokemon_data.py
++ tail -2
+
+RESULT: 0 diffs — pokemon data matches the decompilation
++ echo '-- verify_trainers_data.py'
+-- verify_trainers_data.py
++ python3 scripts/verify_trainers_data.py
++ tail -2
+
+RESULT: 0 diffs — roster matches the decompilation
++ echo '== done =='
+== done ==
