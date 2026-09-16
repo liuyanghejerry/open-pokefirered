@@ -3278,6 +3278,18 @@ impl ScriptMultichoice {
         self.menu.cursor
     }
 
+    /// Debug-server: the window's row count and cursor — what a harness needs
+    /// to answer the menu (`debug_server_state`'s `mchoice`, M588).
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn row_count(&self) -> usize {
+        self.menu.rows.len()
+    }
+
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn row_cursor(&self) -> usize {
+        self.menu.cursor
+    }
+
     /// One frame of input: `None` while the window stays up, `Some(answer)`
     /// once it closes — the row index, or `SCR_MENU_CANCEL` when B backed out.
     pub(crate) fn update(&mut self, pressed: &[GbButton]) -> Option<u16> {
@@ -6015,6 +6027,14 @@ pub struct FireRedGame {
     /// `StartOldManTutorialBattle` set this: the encounter is the catching
     /// lesson's own battle (`BATTLE_TYPE_OLD_MAN_TUTORIAL`, M587).
     pub tutorial_battle: bool,
+    /// `sTrainerABattleScriptRetAddr` (src/battle_setup.c:82): the event
+    /// script a `trainerbattle_single`/`_double`/`_no_intro` macro carried, and
+    /// the label a *won* CONTINUE_SCRIPT battle resumes at (M588).
+    battle_end_script: Option<String>,
+    /// The same script for a battle a trainer's *sight line* started: there is
+    /// no run to resume, so the block is started fresh once the battle is won
+    /// (`(root, entry, owner)`, M588).
+    sight_battle_end: Option<(String, String, Option<usize>)>,
     /// The Pokémon League rooms' lighting task (M587) — see
     /// [`LeagueLighting`].
     pub league_lighting: Option<LeagueLighting>,
@@ -6317,6 +6337,8 @@ impl FireRedGame {
             pending_cerulean_grunt: false,
             story_battle: None,
             tutorial_battle: false,
+            battle_end_script: None,
+            sight_battle_end: None,
             league_lighting: None,
             battle: None,
             menu: None,
@@ -6684,6 +6706,17 @@ impl FireRedGame {
         );
         // Every PlaySE since boot: `[{frame, id, name}, …]`, newest last
         // (M510). The window is capped, so `sfx_total` is what counts them all.
+        // The script's `multichoice` window (M575) — a screen that owns input
+        // but sits outside the `mode` chain above (the script tick keeps it up
+        // while the field is otherwise idle), so a harness driving a business
+        // that answers one (the Poké Center nurses' YES/NO) has to be able to
+        // see it: rows + cursor, the two things answering needs (M588).
+        if let Some(mc) = &self.multichoice {
+            obj.insert(
+                "mchoice".into(),
+                json!({ "rows": mc.row_count(), "cursor": mc.row_cursor() }),
+            );
+        }
         obj.insert("sfx".into(), self.sfx.json());
         obj.insert("sfx_total".into(), json!(self.sfx.total()));
         if let Some(d) = &self.dialogue {
@@ -7453,6 +7486,41 @@ impl FireRedGame {
             }
         }
         tid.to_string()
+    }
+
+    /// The event script a `trainerbattle_*` macro carried — the ROM's
+    /// `sTrainerABattleScriptRetAddr`. `trainerbattle_single`'s fourth argument,
+    /// `trainerbattle_double`'s fifth (`asm/macros/event.inc:739-758`); the
+    /// no-intro macro has none, and the macros' default `FALSE` means "no
+    /// script" (`gotobeatenscript` then falls back to the after-battle
+    /// address, i.e. the statement below).
+    fn trainer_event_script(cmd: &str, args: &[&str]) -> Option<String> {
+        let idx = if cmd == "trainerbattle_double" { 4 } else { 3 };
+        let name = *args.get(idx)?;
+        if name.is_empty() || name == "FALSE" || name == "TRUE" {
+            return None;
+        }
+        Some(name.to_string())
+    }
+
+    /// The event script inside an object's own compiled script: its
+    /// `trainerbattle_*` statement's fourth (or fifth) argument, looked up the
+    /// way the ROM's sight path reads it (`ConfigureAndSetUpOneTrainerBattle`
+    /// takes `objectEvent->trainerScript`). `None` when the object's script has
+    /// no such statement (or carries no event script).
+    fn object_event_script(script_label: &str) -> Option<String> {
+        let rec = firered_data::object_scripts::get(script_label)
+            .or_else(|| firered_data::object_scripts::get_trigger(script_label))?;
+        for body in rec.stmts.values() {
+            for stmt in body {
+                if stmt.cmd.starts_with("trainerbattle_") {
+                    if let Some(label) = Self::trainer_event_script(stmt.cmd, &stmt.args) {
+                        return Some(label);
+                    }
+                }
+            }
+        }
+        None
     }
 
     /// HasAllKantoMons (pokedex.c:110): every Kanto entry caught except
@@ -10248,6 +10316,35 @@ impl FireRedGame {
                     return;
                 }
                 let _ = tid;
+                // A **won** trainer battle whose macro carried an event script
+                // resumes *there*, not at the next statement:
+                // `EventScript_DoTrainerBattle` ends with
+                // `specialvar VAR_RESULT, GetTrainerBattleMode` +
+                // `goto_if_eq … TRAINER_BATTLE_CONTINUE_SCRIPT*,
+                // EventScript_EndTrainerBattleContinueScript`, which is
+                // `gotobeatenscript` (data/scripts/trainer_battle.inc:117-127)
+                // → `BattleSetup_GetTrainerPostBattleScript()` →
+                // `sTrainerABattleScriptRetAddr`, the macro's own label. That
+                // is where every gym leader sets the badge flag (M588).
+                let end = self.battle_end_script.take();
+                if self.battle_outcome == 1 {
+                    if let Some(label) = end {
+                        // the run's own root, the way `step_script` resolves it
+                        let root = firered_data::object_scripts::get(&run.label)
+                            .or_else(|| {
+                                firered_data::object_scripts::get_trigger(&run.label)
+                            });
+                        if root.map(|s| s.stmts.contains_key(label.as_str()))
+                            == Some(true)
+                        {
+                            // the same shape as `goto`: move this frame's
+                            // cursor and let the statement loop below run it
+                            if let Some(f) = run.frames.last_mut() {
+                                *f = (label, 0);
+                            }
+                        }
+                    }
+                }
                 run.wait = ScriptWait::None;
             }
             ScriptWait::Cue => {
@@ -10512,6 +10609,20 @@ impl FireRedGame {
             "checkflag" => {
                 let v = if self.has_flag(arg(0)) { 1 } else { 0 };
                 self.vars.set("VAR_RESULT", v);
+            }
+            // `ScrCmd_settrainerflag` (src/scrcmd.c:1919-1925) →
+            // `SetTrainerFlag(TRAINER_FLAGS_START + trainer)` — the trainer's
+            // own "was fought" flag, which is the port's `defeated_trainers`
+            // list (the same state `has_flag("FLAG_DEFEATED_*")` reads). The
+            // gyms' own `set_gym_trainers` chain
+            // (`data/scripts/set_gym_trainers.inc`) is what sets the leader's
+            // followers the moment the badge lands (M588).
+            "settrainerflag" => {
+                let tid = arg(0).trim_start_matches("TRAINER_").to_string();
+                if !self.defeated_trainers.contains(&tid) {
+                    self.defeated_trainers.push(tid);
+                    self.blocked_gates.clear();
+                }
             }
             "checkplayergender" => {
                 // `ScrCmd_checkplayergender`: VAR_RESULT = the save's
@@ -11619,6 +11730,11 @@ impl FireRedGame {
                     self.dialogue = Some(Dialogue::with_names(text, &p, &r));
                 }
                 self.start_trainer_battle(&tid);
+                // `sTrainerABattleScriptRetAddr` (src/battle_setup.c:125):
+                // `InitTrainerBattleVariables` resets it on every trainerbattle
+                // (:717-722), so a plain macro's battle clears it.
+                self.battle_end_script =
+                    Self::trainer_event_script(stmt.cmd, &stmt.args);
                 run.last_trainer = Some(Self::base_trainer_id(&tid));
                 run.wait = ScriptWait::Battle(tid);
                 return ScriptFlow::Wait;
@@ -14217,6 +14333,16 @@ impl FireRedGame {
         Some(match name {
             // `src/field_specials.c:153-156`: `gBattleOutcome`.
             "GetBattleOutcome" => self.battle_outcome as u16,
+            // `GetPlayerFacingDirection` (src/field_player_avatar.c:1082-1085):
+            // the player object's own facing, as `DIR_*` (down 1, up 2, left 3,
+            // right 4, include/constants/global.h). The Rocket Warehouse admin
+            // turns the player around on it (M588).
+            "GetPlayerFacingDirection" => match self.actor.facing() {
+                Direction::Down => 1,
+                Direction::Up => 2,
+                Direction::Left => 3,
+                Direction::Right => 4,
+            },
             // `src/trade_scene.c:2434-2441`: the asked-for species comes back
             // as the return value, the two names land in the string buffers
             // (`GetInGameTradeSpeciesInfo`).
@@ -16913,23 +17039,28 @@ impl FireRedGame {
     /// one per gym).
     /// Each gym's own `checkitemspace ITEM_TM<N>` failure label
     /// (`…_EventScript_NoRoomForTM<N>`) rides along as the fifth column.
-    const LEADER_TMS: &[(&str, &str, &str, &str, &str)] = &[
+    /// `(leader, TM, leader name, line, no-room label, the ROM's own flag)`.
+    /// The flag is the `goto_if_unset` the leader's script gates its handout
+    /// with (`FLAG_GOT_TM39_FROM_BROCK`, PewterCity_Gym/scripts.inc:7) — the
+    /// hand-written copy below stands down once the executor has run that
+    /// script itself (M588).
+    const LEADER_TMS: &[(&str, &str, &str, &str, &str, &str)] = &[
         ("LEADER_BROCK", "TM39", "BROCK", "Wait!\nTake this with you.\\p",
-         "PewterCity_Gym_EventScript_NoRoomForTM39"),
+         "PewterCity_Gym_EventScript_NoRoomForTM39", "FLAG_GOT_TM39_FROM_BROCK"),
         ("LEADER_MISTY", "TM03", "MISTY", "",
-         "CeruleanCity_Gym_EventScript_NoRoomForTM03"),
+         "CeruleanCity_Gym_EventScript_NoRoomForTM03", "FLAG_GOT_TM03_FROM_MISTY"),
         ("LEADER_LT_SURGE", "TM34", "LT. SURGE", "",
-         "VermilionCity_Gym_EventScript_NoRoomForTM34"),
+         "VermilionCity_Gym_EventScript_NoRoomForTM34", "FLAG_GOT_TM34_FROM_SURGE"),
         ("LEADER_ERIKA", "TM19", "ERIKA", "",
-         "CeladonCity_Gym_EventScript_NoRoomForTM19"),
+         "CeladonCity_Gym_EventScript_NoRoomForTM19", "FLAG_GOT_TM19_FROM_ERIKA"),
         ("LEADER_KOGA", "TM06", "KOGA", "",
-         "FuchsiaCity_Gym_EventScript_NoRoomForTM06"),
+         "FuchsiaCity_Gym_EventScript_NoRoomForTM06", "FLAG_GOT_TM06_FROM_KOGA"),
         ("LEADER_SABRINA", "TM04", "SABRINA", "",
-         "SaffronCity_Gym_EventScript_NoRoomForTM04"),
+         "SaffronCity_Gym_EventScript_NoRoomForTM04", "FLAG_GOT_TM04_FROM_SABRINA"),
         ("LEADER_BLAINE", "TM38", "BLAINE", "",
-         "CinnabarIsland_Gym_EventScript_NoRoomForTM38"),
+         "CinnabarIsland_Gym_EventScript_NoRoomForTM38", "FLAG_GOT_TM38_FROM_BLAINE"),
         ("LEADER_GIOVANNI", "TM26", "GIOVANNI", "",
-         "ViridianCity_Gym_EventScript_NoRoomForTM26"),
+         "ViridianCity_Gym_EventScript_NoRoomForTM26", "FLAG_GOT_TM26_FROM_GIOVANNI"),
     ];
 
     /// Lorelei's four-island doll collection: flag -> required Hall-of-Fame
@@ -17949,6 +18080,19 @@ impl FireRedGame {
                     };
                 }
                 let tid = sa.tid.clone();
+                // A sight battle has no script run to resume, but the ROM read
+                // this trainer's battle out of the *object's own script*
+                // (`ConfigureAndSetUpOneTrainerBattle`, src/battle_setup.c:832-
+                // 839), event script and all — the Tower's 7F grunts are the
+                // case (`PokemonTower_7F_EventScript_DefeatedGrunt*`). Park it
+                // for the battle's end (M588).
+                let root = self
+                    .npcs
+                    .get(sa.npc)
+                    .map(|n| n.script.clone())
+                    .unwrap_or_default();
+                self.sight_battle_end =
+                    Self::object_event_script(&root).map(|e| (root.clone(), e, Some(sa.npc)));
                 self.start_trainer_battle(&tid);
                 return true;
             }
@@ -22015,12 +22159,25 @@ mod tests {
         }
         assert!(g.battle.is_none(), "Misty battle must finish");
         assert!(g.defeated_trainers.iter().any(|t| t == "LEADER_MISTY"));
-        // Misty awards TM03 (decomp FLAG_GOT_TM03 in the gym script) and the
-        // hand-over box holds the floor until it is read out.
-        assert!(g.bag.count("TM03") == 1, "TM03 awarded");
-        assert!(g.story_flags.iter().any(|f| f == "TM03"), "tm flag set");
-        assert!(g.dialogue.as_ref().is_some_and(|d| d.text().contains("received TM03")));
-        g.dialogue = None;
+        // M588: `CeruleanCity_Gym_EventScript_MistyDefeated` sets the badge and
+        // hands TM03 over through the script's own boxes — and the intro box
+        // the `trainerbattle_single` opened is still on the screen behind the
+        // battle, so the script waits for it first. Page everything out the
+        // way a player would before reading the flags.
+        for _ in 0..40 {
+            if g.dialogue.is_none() && g.script_run.is_none() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 4);
+            }
+        }
+        assert!(g.script_run.is_none(), "Misty's scene ran to its end");
+        assert!(g.has_flag("FLAG_BADGE02_GET"), "the Cascade Badge");
+        assert!(g.has_flag("FLAG_GOT_TM03_FROM_MISTY"), "the TM03 flag");
+        assert_eq!(g.bag.count("TM03"), 1, "TM03 awarded exactly once");
         // Exit: stand on the south-arrow mat (8,18) and hold Down.
         g.teleport(8, 18);
         step(&mut g, GbButton::Down, STEP);
@@ -26673,13 +26830,35 @@ mod tests {
         assert!(g.battle.is_none(), "Blaine battle must finish");
         assert!(g.defeated_trainers.iter().any(|t| t == "LEADER_BLAINE"));
         dismiss_learn_prompt(&mut g);
+        // M588: his own event script runs after the battle now
+        // (`CinnabarIsland_Gym_EventScript_DefeatedBlaine` → badge + `GiveTM38`),
+        // so page its boxes out before walking away.
+        for _ in 0..40 {
+            if g.dialogue.is_none() && g.script_run.is_none() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 4);
+            }
+        }
+        assert!(g.has_flag("FLAG_BADGE07_GET"), "the Volcano Badge");
+        assert!(g.has_flag("FLAG_GOT_TM38_FROM_BLAINE"), "the TM38 flag");
+        assert_eq!(g.bag.count("TM38"), 1, "TM38 handed over exactly once");
         // Out of the gym: south mats at (24..26,23) — step down onto (25,23).
         g.teleport(25, 22);
         step(&mut g, GbButton::Down, STEP);
         assert_eq!(g.map.name(), "CinnabarIsland");
-        g.teleport(8, 10);
-        press(&mut g, GbButton::Up);
-        assert_eq!(g.map.name(), "CinnabarIsland_PokemonLab_Entrance");
+        // M588: the defeat block also arms Cinnabar's Bill scene
+        // (`setvar VAR_MAP_SCENE_CINNABAR_ISLAND, 1` +
+        // `clearflag FLAG_HIDE_CINNABAR_BILL`, CinnabarIsland_Gym/scripts.inc:
+        // 56-65), and the island's own `OnFrame` row (VAR_MAP_SCENE_CINNABAR_
+        // ISLAND == 1) takes the field over the moment the player is back on
+        // it — the old "walk into the POKéMON LAB" tail is that scene's now.
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_CINNABAR_ISLAND"), 1);
+        assert!(g.has_flag("FLAG_BADGE07_GET"), "the Volcano Badge");
+        assert!(!g.has_flag("FLAG_HIDE_CINNABAR_BILL"), "BILL is on the island");
     }
 
     /// Route 22 rival battle + Viridian Gym Giovanni fight.
@@ -33591,14 +33770,34 @@ mod tests {
         );
         win_current_battle(&mut g);
         assert!(g.defeated_trainers.iter().any(|t| t == "LEADER_BROCK"));
+        // M588: the hand-over is the leader's own script now — his
+        // `trainerbattle_single`'s event script (`DefeatedBrock`) runs
+        // `GiveTM39`, whose two boxes are TakeThisWithYou →
+        // ReceivedTM39FromBrock. Page them out and keep the text.
+        let mut seen = String::new();
+        for _ in 0..12 {
+            if let Some(d) = &g.dialogue {
+                seen.push_str(&d.text());
+                seen.push('\n');
+            }
+            if g.dialogue.is_none() && g.script_run.is_none() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                // one box at a time: `close_box`'s presses go into the box,
+                // so the script advances instead of the player re-talking.
+                close_box(&mut g);
+            } else {
+                idle_frames(&mut g, 4);
+            }
+        }
         assert_eq!(g.bag.count("TM39"), 1, "Brock hands over TM39");
         assert_eq!(g.bag.count("TM01"), 0, "and not TM01");
-        assert!(g.story_flags.iter().any(|f| f == "TM39"), "tm flag set");
-        // The hand-over is a pair of message boxes (TakeThisWithYou →
-        // ReceivedTM39FromBrock), not a floating notice.
-        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("Take this with you."), "{text}");
-        assert!(text.contains("RED received TM39\nfrom BROCK."), "{text}");
+        assert!(g.has_flag("FLAG_GOT_TM39_FROM_BROCK"), "the ROM's own flag");
+        // "Wait! Take this with you." opens the moment the battle ends, so the
+        // win-loop's own A taps can already have read it; the received line is
+        // the one that has to be there.
+        assert!(seen.contains("RED received TM39 from BROCK."), "{seen}");
     }
 
     /// Mt. Moon's fossils are a one-of-two choice, not two ground pickups
@@ -40744,6 +40943,53 @@ mod tests {
         assert!(g.sfx.started_on(dropped.frame) == vec!["SE_BAG_CURSOR"]);
     }
 
+    // ── M588: the road to Pewter ───────────────────────────────────────
+
+    /// M588：`trainerbattle_*` 的事件脚本。宏的第四个参数是"赢下这场之后脚本
+    /// 去哪"（ROM 的 `gotobeatenscript` → `sTrainerABattleScriptRetAddr`，
+    /// src/battle_setup.c:82/:125；`EventScript_EndTrainerBattleContinueScript`，
+    /// data/scripts/trainer_battle.inc:117-127）。道馆主的徽章就在那块里立起来
+    /// ——以前执行器当它不存在（赢了之后接着往下跑），于是 `FLAG_BADGE01_GET`
+    /// 永远没人立，`set_gym_trainers` 也没人跑。
+    #[test]
+    fn a_won_trainer_battle_resumes_at_the_macros_event_script() {
+        let mut g = game_on("PewterCity_Gym", 6, 7);
+        g.script_run = Some(ScriptRun {
+            label: "PewterCity_Gym_EventScript_Brock".to_string(),
+            owner: None,
+            frames: vec![("PewterCity_Gym_EventScript_Brock".to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        idle_frames(&mut g, 6);
+        assert!(g.battle.is_some(), "BROCK's battle started");
+        assert_eq!(
+            g.battle.as_ref().unwrap().trainer_id.as_deref(),
+            Some("LEADER_BROCK")
+        );
+        win_current_battle(&mut g);
+        for _ in 0..40 {
+            if g.has_flag("FLAG_BADGE01_GET") {
+                break;
+            }
+            if g.dialogue.is_some() {
+                close_box(&mut g);
+            }
+            idle_frames(&mut g, 4);
+        }
+        assert!(g.has_flag("FLAG_BADGE01_GET"), "the badge flag");
+        assert!(g.has_flag("FLAG_DEFEATED_BROCK"), "FLAG_DEFEATED_BROCK");
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_PEWTER_CITY"), 1);
+        // `set_gym_trainers 1` rides the same block: CAMPER LIAM is marked
+        // fought (`data/scripts/set_gym_trainers.inc:13-15`).
+        assert!(
+            g.defeated_trainers.iter().any(|t| t == "CAMPER_LIAM"),
+            "the gym's own trainer flag: {:?}",
+            g.defeated_trainers
+        );
+    }
+
     // ── M587: the map-entry batch ──────────────────────────────────────
     //
     // These commands all run from the scripts a map runs *as it loads*
@@ -41443,6 +41689,14 @@ impl GameLoop for FireRedGame {
                 // the field callback's own resume, which is what the static
                 // legendaries' `call_if_set FLAG_SYS_SPECIAL_WILD_BATTLE,
                 // …TryRemove…` rows ride on) (M586).
+                // A sight battle's event script (the Tower grunts' own
+                // `DefeatedGrunt*` blocks): no run was waiting on the battle,
+                // so a win starts the block here (M588).
+                if let Some((root, entry, owner)) = self.sight_battle_end.take() {
+                    if self.battle_outcome == 1 && self.script_run.is_none() {
+                        self.start_script_at(&root, &entry, owner);
+                    }
+                }
                 let back_map = self.map.name().to_string();
                 self.run_map_script_now(&back_map, "on_resume");
                 self.run_map_script_now(&back_map, "on_return_to_field");
@@ -41785,12 +42039,25 @@ impl GameLoop for FireRedGame {
                     }
                     // Gym leaders award their TM on the first win (decomp
                     // giveitem via FLAG_GOT_TM*; Giovanni gives nothing).
-                    if let Some((tm, who, lead, no_room)) = Self::LEADER_TMS
+                    if let Some((tm, who, lead, no_room, rom_flag)) = Self::LEADER_TMS
                         .iter()
                         .find(|(l, ..)| *l == tid)
-                        .map(|(_, tm, who, lead, no_room)| (*tm, *who, *lead, *no_room))
+                        .map(|(_, tm, who, lead, no_room, flag)| {
+                            (*tm, *who, *lead, *no_room, *flag)
+                        })
                     {
-                        if !self.story_flags.iter().any(|f| f == tm)
+                        // The leader's own script gives the TM itself now that
+                        // the executor runs its event block, so this
+                        // hand-written copy stands down when that script is
+                        // about to run (`battle_end_script`/`sight_battle_end`
+                        // are still parked — the block runs later this frame)
+                        // and on the ROM's flag, which covers the rematches
+                        // and already-handed TMs (M588 — otherwise the player
+                        // got two TMs).
+                        let script_handles_tm =
+                            self.battle_end_script.is_some() || self.sight_battle_end.is_some();
+                        if !script_handles_tm && !self.has_flag(rom_flag)
+                            && !self.story_flags.iter().any(|f| f == tm)
                             && self.give_item_or(tm, 1, no_room)
                         {
                             self.story_flags.push(tm.to_string());
@@ -42931,6 +43198,18 @@ impl GameLoop for FireRedGame {
                         || self.npcs[i].script.ends_with("EventScript_Grunt")
                         && self.map.name() == "CeruleanCity";
                     if battles && !self.defeated_trainers.contains(&tid) {
+                        // M588: when the object's own script carries a
+                        // `trainerbattle_*` **with an event script** (the gym
+                        // leaders' badge blocks), the script is the authority —
+                        // the shortcut below cannot see that block. Every other
+                        // trainer keeps this hand-written path (their scenes
+                        // have their own port-side bookkeeping).
+                        let label = self.npcs[i].script.clone();
+                        if Self::object_event_script(&label).is_some()
+                            && self.start_object_script(&label, Some(i))
+                        {
+                            return;
+                        }
                         self.start_trainer_battle(&tid);
                         return;
                     }

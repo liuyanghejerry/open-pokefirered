@@ -89,6 +89,7 @@ SUPPORTED = frozenset(
     getbraillestringwidth
     setdynamicwarp
     trainerbattle_earlyrival
+    settrainerflag
     setworldmapflag
     setrespawn
     setobjectmovementtype
@@ -160,6 +161,7 @@ SPECIALS = frozenset(
     StartOldManTutorialBattle
     DoPokemonLeagueLightingEffect
     EnterColosseumPlayerSpot
+    GetPlayerFacingDirection
     """.split()
 )
 
@@ -307,6 +309,15 @@ def expand_global(name, args, consts={}):
         return famechecker(args, consts)
     if name in TT_FUNCS:
         return ttower_macro(name, args)
+    if name == "set_gym_trainers":
+        # `set_gym_trainers N` = `setvar VAR_0x8008, N` +
+        # `call EventScript_SetGymTrainers` (:1831-1834), whose `switch` marks
+        # the gym's own trainers as fought — the leader's defeat block calls it
+        # so the gym's trainer flags land with the badge (M588).
+        return [
+            ["setvar", ["VAR_0x8008", args[0]]],
+            ["call", ["EventScript_SetGymTrainers"]],
+        ]
     if name == "braillemessage_wait":
         # `setvar VAR_0x8006, 0` + the braille box + the width into
         # VAR_0x8004 + the cursor-wait helper (asm/macros/event.inc:1845-1848).
@@ -518,6 +529,15 @@ def control_targets(cmd: str, args):
     # statements have to be in the same compiled table (M586).
     if cmd == "map_script_2":
         return args[2:]
+    # The `trainerbattle_*` macros' event script (asm/macros/event.inc:739-758):
+    # a *won* battle resumes there (`gotobeatenscript`,
+    # data/scripts/trainer_battle.inc:117-127), so its block has to be in the
+    # closure too — that is where the gym leaders set their badge flag (M588).
+    if cmd in ("trainerbattle_single", "trainerbattle_double",
+               "trainerbattle_no_intro"):
+        idx = 4 if cmd == "trainerbattle_double" else 3
+        if len(args) > idx and args[idx] not in ("FALSE", "TRUE", ""):
+            return args[idx : idx + 1]
     return []
 
 

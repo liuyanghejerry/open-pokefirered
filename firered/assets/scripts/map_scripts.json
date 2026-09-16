@@ -654,7 +654,7 @@
   }
  },
  "maps_seen": 163,
- "runnable": 174,
+ "runnable": 175,
  "scripts": {
   "BirthIsland_Exterior_OnResume": {
    "runnable": true,
@@ -3857,7 +3857,7 @@
    }
   },
   "FiveIsland_LostCave_Room10_OnFrame": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FiveIsland_LostCave_Room10_EventScript_FindSelphyScene": [
      [
