@@ -3,14 +3,31 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M583：招式动画的像素级 oracle 场景）**：
-519 个里程碑小节、583 轮迭代；本机测试 **1325** 全绿（app 1055 + data 270），另有
+**当前状态（M584：招式动画的第二招 oracle 场景）**：
+520 个里程碑小节、584 轮迭代；本机测试 **1327** 全绿（app 1057 + data 270），另有
 三个电池：内容回归 **23/23**、playthrough m01–m05、
-visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、
-最差 26px = 0.07%），校准 3/3，外加 `scripts/verify_story_text.py`（192 行台词 0 diff、
+visual oracle **二十一**场景——**18 个 0px**，另有 `summary_flip` 26px（历史遗留，
+0.07%）、`battle_move_anim` **223px（0.58%）**、新增 `battle_move_anim_growl`
+**371px（0.97%）**，校准 3/3，外加 `scripts/verify_story_text.py`（192 行台词 0 diff、
 两层校验、注入故障校准 3/3）与 `scripts/verify_script_coverage.py`（对象脚本
 **1215/1250 runnable / 127 命令 / 53 个 special 名字**、0 problems、注错校准 3/3；
 另一张 **coord/bg 触发器表 458/491**）。
+
+最近一轮（M584）把 M583 的招式动画残留继续往下收，并让这套 oracle 覆盖**第二招**：
+`battle_move_anim` 先按 bbox 分块定位（敌方精灵区 223 / 消息框 40 / 血条 0），
+消息框那 40px 是真机的 `X used MOVE!` 在动画期间**不显示等待光标**（与 M420 记的
+送球帧同一条战斗脚本规则），`message_waits_for_a()` 补上 `move_anim` 一条 →
+**263px → 223px（0.5807%）**；残余全部落在斩击精灵的 32×32 矩形 `(161,39)-(191,64)`
+里——美术、调色板、BLDALPHA 混合逐像素核对一致、端口画第 2 帧（探针 `age=8` @
+锚点帧 12，±1 帧只会更差），要把"真机画哪一帧"钉死得 dev 期再读 sprite 表的
+`animCmdIndex`/`animFrameCounter`。新增第 **21** 个场景 `battle_move_anim_growl`
+（GROWL 是状态招：叫声 + `RoarEffect` + `ShakeMon`，机制与 SCRATCH 完全不同；
+真机动画起点同法量为"按下后 107 帧"，两端停在第 20 帧），**首测 371px（0.9661%）**，
+bbox 落在玩家精灵列——根因是叫声任务时长（端口 95 帧 vs 真机 64 帧），不是渲染。
+取 GROWL 顺手给端口招式表补上 **LEFT/RIGHT**（真机是两列网格，
+`HandleMoveSelectInput`，`battle_controller_player.c:1738`）。其余 20 个场景不受
+影响（18×0px + `summary_flip` 26px + `battle_move_anim` 223px），校准 3/3。详见
+`docs/regression-m584/notes.md`。
 
 最近一轮（M583）给"招式动画"补上**像素级 oracle**：第 20 个场景
 **`battle_move_anim`** 让真机与端口停在**同一招式动画的同一帧**（SCRATCH 第 12 帧）
@@ -14928,3 +14945,66 @@ M572 的 notes 把"下一刀"写成两块硬骨头（硬件淡变、`gFlyingSand
       再把 `battle_move_anim` 做成**逐帧序列场景**（照 `summary_flip` 的做法，
       一次比动画的 29 帧），然后按 `anim_len_14moves.txt` 的清单往下加第二、
       第三招（各招的动画起点偏移要分别量）。
+
+## 里程碑（第五百八十四轮：招式动画残留的分块定位 + 第二招 oracle 场景）
+
+M583 收工时 `battle_move_anim` 还剩 263px、且只覆盖 SCRATCH 一招。本轮先按
+bbox 把 263px 分块定位再逐块修，再照 M583 的做法加**第二招 GROWL**，
+证明"同动画同帧比像素"这套机制不是给一招专门配的。
+
+- **① 分块定位与消息框光标（263 → 223px）**：263px 的 bbox 拆开 =
+  敌方精灵区 `(144,16)-(232,88)` **223px** + 消息框红箭头 `(64,141)-(73,146)`
+  **40px** + 血条 **0px**（M583 的伤害落点修复后已干净）。消息框那 40px 的规则是
+  "真机的 `X used MOVE!` 在招式动画播放期间不显示 ❯"（与 M420 记的送球帧同一条
+  战斗脚本规则），端口 `message_waits_for_a()` 在送球例外之后补
+  `move_anim.is_some() → false` → **263 → 223px**；送球/行动菜单/招式表/双打
+  四个既有场景复测仍 0px。单测 `the_move_anim_holds_the_waiting_cursor_off`
+  （撤销即红）。
+- **② 223px 的查因与"为什么这轮修不动"**：残余全落进斩击精灵的 32×32 矩形
+  `(161,39)-(191,64)`，四类逐条排掉——**美术与调色板逐帧一致**
+  （`assets/move_anim_gfx.bin` 的 `ANIM_TAG_SCRATCH` 5 帧渲染 vs
+  `graphics/battle_anims/sprites/scratch.png`；注意 tile 数据是 64 字节/块的
+  索引图，不是 4bpp 打包）；**端口画的是第 2 帧**（探针实测锚点帧 12 时
+  `age = 8`，帧表 4 tick/帧），试 f3 反而更差（270px）；**两端都在做 BLDALPHA
+  混合**；**不是位置**（M583 已把锚点从取景工具的合成锚点改成 battler 坐标）。
+  想用"真机招式表帧 vs 动画帧"的掩码差分取精灵足迹失败——背景 spotlight 环
+  在动，两张真机帧里 62% 像素都变。要把"真机画哪一帧"钉死，得 dev 期读真机
+  sprite 表的 `animCmdIndex`/`animFrameCounter`。
+- **③ 第二招场景 `battle_move_anim_growl`（第 21 个场景）**：GROWL 是状态招
+  （无伤害，走 `SoundTask_PlayDoubleCry` + `RoarEffect` 六条噪声线 +
+  `ShakeMon`），与 SCRATCH 的打击路径完全不同。真机侧照 M583 的探针法量动画
+  窗口——按下后 **107 帧**起、跑 **64 帧**（SCRATCH 是 115 起 / 29 帧），场景取
+  动画第 **20** 帧。取招顺手给端口招式表补上 **LEFT/RIGHT**：真机招式表是两列
+  网格（`HandleMoveSelectInput`，`battle_controller_player.c:1738`，行内与行尾
+  环绕），端口原来只认 UP/DOWN，取第二个条目 GROWL 必须按 RIGHT；单测
+  `move_select_takes_left_and_right_along_the_grid`（撤销即红）。harness 把
+  "进战斗到行动菜单"抽成 `rust_enter_rival_battle()`，第二招的捕获跑在**自己的
+  Game 实例**上——否则它会接着第一招那一回合打（玩家 HP 16/20 vs 真机满血）。
+  **首测 371px（0.9661%）**，bbox `(85,33)-(107,112)` 落在玩家精灵列：端口在
+  同一动画帧上已画出 `RoarEffect` 的橙色谱线而真机还没到——根因是**叫声任务
+  时长**（端口 95 帧 vs 真机 64 帧），与 M571 记的"SE 收尾等待未建模"同族。
+- **④ 测试、审计与电池**：app **1055 → 1057**、data **270 全绿**；
+  `--move-anim-lifetime-audit` 逐招帧数与 M583 **完全相同**（380 个兜底名字、
+  17 个 `model_share > 0.5`）；14 招精测逐条 delta 不变；差分自测 **三层 PASS**。
+  三电池全跑（`rm -rf` 输出目录）：内容回归 **23/23**、playthrough
+  **m01–m05 全 pass**、visual oracle **21 场景**（18×0px + `summary_flip` 26px +
+  `battle_move_anim` 223px + `battle_move_anim_growl` 371px），校准 3/3，
+  报告归档在 `docs/regression-m584/`。
+
+- [x] **1327 测试全绿**（app 1057 + data 270），内容回归 23/23、playthrough
+      m01–m05、visual oracle 21 场景（18 个 0px + `summary_flip` 26px +
+      `battle_move_anim` 223px + `battle_move_anim_growl` 371px）、校准 3/3，
+      差分 `--selftest` 三层 PASS，逐招帧数审计与 M583 逐条相同。
+      证据 `docs/regression-m584/notes.md`（分块表、光标规则、"223px 为什么
+      修不动"的四条证据、第二招的探针数字与 harness 改法、帧证据在 `frames/`）。
+- [ ] 未做：**斩击精灵的帧/朝向对齐**（223px；要读真机 sprite 表的
+      `animCmdIndex`/`animFrameCounter` 才能定死真机画的是哪一帧）；
+      **GROWL 的叫声任务时长**（371px 的主因，`SoundTask_PlayDoubleCry` 的
+      CRY_HOLD 45 帧比真机叫声窗口长，需按 `IsCryPlaying` 或重采样建模）；
+      **`AnimSpriteOnMonPos` 的 args[3] `respectMonPicOffsets`**（M583 记的，
+      本轮仍未接）；**血条滚动的逐帧相位**（场景仍是单帧）；**第三招**
+      （EMBER 的多精灵 + 调色板要先做"给 Lv5 御三家配招"的 setup 夹具，
+      DIG 的两回合同理）。
+- [] 下一刀：把 `battle_move_anim` 做成**逐帧序列场景**（照 `summary_flip`，
+  一次比 GROWL 的 64 帧 / SCRATCH 的 29 帧），顺路钉掉叫声时长与血条滚动相位
+  这类"逐帧才看得见"的缺口；再按 `anim_len_14moves.txt` 的清单加第三招。

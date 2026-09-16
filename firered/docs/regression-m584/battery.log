@@ -1,0 +1,85 @@
+M584 三电池报告（2026-09-16，输出目录先 rm -rf）
+
+命令：
+  rm -rf /tmp/m584-content /tmp/m584-play /tmp/m584-vo
+  python3 scripts/content_regression.py --output /tmp/m584-content
+  python3 scripts/playthrough_frlg.py   --output /tmp/m584-play
+  python3 scripts/visual_oracle.py      --output /tmp/m584-vo
+
+engine = 未提交的工作树（HEAD 7dd5cf6 + 本轮改动）。三电池跑完后只动过
+`battle.rs` 里两个 `#[cfg(test)]` 辅助的注释位置、`visual_oracle.py` 的两处
+注释/括号排版与 `docs/**` —— 没有可执行差异（release 二进制与测试二进制内容
+不变）。
+
+=== 1. 内容回归 content_regression.py ===
+  engine_commit 7dd5cf6  23 场景，pass 23，wall 17.573s
+    pass pallet-npc-dialogue-parity
+    pass viridian-city-sign-parity
+    pass viridian-itemball-potion-once-reload
+    pass route2-itemball-ether-stack-merge-reload
+    pass mart-buy-potion-and-insufficient-funds
+    pass league-endgame-ladder
+    pass warden-hm04-gold-teeth-chain
+    pass cinnabar-gym-quiz-door
+    pass vermilion-gym-trash-can-puzzle
+    pass trainer-tower-single-floor
+    pass mt-ember-braille-slab
+    pass pewter-nidoran-call
+    pass bike-shop-flag-branch
+    pass credits-cutscene
+    pass route1-ledge-hop
+    pass route1-clerk-sample-potion
+    pass route14-twins-double-battle
+    pass game-corner-prize-counters
+    pass game-corner-coin-counter
+    pass pewter-fatman-famechecker-page
+    pass mt-moon-famechecker-page
+    pass flag-driven-object-visibility
+    pass cut-tree-grows-back-with-the-map
+
+=== 2. playthrough_frlg.py ===
+  status pass  m01–m05 全 ok（t=0.4/1.8/7.8/8.4/11.4s）
+    m01 PalletTown_PlayersHouse_2F (6,6)
+    m02 PalletTown_ProfessorOaksLab (5,5)
+    m03 ViridianCity (24,39)
+    m04 ViridianCity_Mart (4,7)
+    m05 PalletTown_ProfessorOaksLab (6,4)
+
+=== 3. visual_oracle.py（21 场景）===
+  21 场景，calibration_ok True，wall 113.8s
+    pass bedroom                   0px (0.0000%) offset=[0, 0] bbox=None
+    pass house_1f                  0px (0.0000%) offset=[0, 0] bbox=None
+    pass pallet_outdoor            0px (0.0000%) offset=[0, 0] bbox=None  排除带 [[32, 96, 112, 160]] 内 0px
+    pass battle_intro              0px (0.0000%) offset=[0, 0] bbox=None
+    pass battle_oaks_lab_rival     0px (0.0000%) offset=[0, 0] bbox=None
+    pass battle_moves              0px (0.0000%) offset=[0, 0] bbox=None
+    pass battle_sendout            0px (0.0000%) offset=[0, 0] bbox=None
+    needs_review battle_move_anim  223px (0.5807%) offset=[0, 0] bbox=[161, 39, 191, 64]
+    needs_review battle_move_anim_growl 371px (0.9661%) offset=[0, 0] bbox=[85, 33, 107, 112]
+    pass menu_start                0px (0.0000%) offset=[0, 0] bbox=None
+    pass bag_open                  0px (0.0000%) offset=[0, 0] bbox=None
+    pass mail_read                 0px (0.0000%) offset=[0, 0] bbox=None
+    pass mail_read_text            0px (0.0000%) offset=[0, 0] bbox=None
+    pass field_party               0px (0.0000%) offset=[0, 0] bbox=None
+    pass field_party_menu          0px (0.0000%) offset=[0, 0] bbox=None
+    pass summary_info              0px (0.0000%) offset=[0, 0] bbox=None
+    pass summary_skills            0px (0.0000%) offset=[0, 0] bbox=None
+    pass summary_moves             0px (0.0000%) offset=[0, 0] bbox=None
+    pass summary_moves_info        0px (0.0000%) offset=[0, 0] bbox=None
+    pass summary_flip              26px (0.0677%) offset=[0, 0] bbox=[60, 32, 184, 160]  排除带 [[150, 126, 240, 138]] 内 0px
+    pass double_battle             0px (0.0000%) offset=[0, 0] bbox=None
+  校准 rom_self_zero=0px ours_self_zero=0px injection_detected=64px bbox=[100, 70, 108, 78]
+
+结论：内容回归 23/23 PASS；playthrough m01–m05 全 pass；
+      visual oracle 21 场景——18 个 **0px**，另三个为历史遗留的 `summary_flip`
+      26px 与两个招式帧：`battle_move_anim` **223px（0.5807%，M583 是 263px）**、
+      新增的第 21 个场景 `battle_move_anim_growl` **371px（0.9661%，首测）**；
+      校准 3/3。
+
+配套审计（同目录）：
+  lifetime_audit.json       --move-anim-lifetime-audit：逐招帧数与 M583 逐条相同
+                            （380 个兜底名字、17 个 `model_share > 0.5`）
+  move_anim_selftest.txt    move_animation_differential.py --selftest：三层 PASS
+  frames/                   两个招式场景的 ROM / OURS / DIFF 三联图
+  content_report.json / playthrough_report.json / visual_report.json
+                            三份原始输出
