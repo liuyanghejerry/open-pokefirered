@@ -504,6 +504,20 @@ enum SpriteMachine {
     /// AnimVoltTackleBolt (battle_anim_electric.c:1078-1086): the bolt lives
     /// thirteen callbacks and then frees its slot in the task's live count.
     VoltBolt { left: u32 },
+    /// AnimFlyingSandCrescent (battle_anim_rock.c:484-523): the crescent
+    /// crosses the screen at args[1]/256 px a frame (dropping args[2]/256)
+    /// and dies at x + x2 outside [-32, DISPLAY_WIDTH + 32].
+    FlyingSand {
+        x: i32,
+        x2: i32,
+        frac_x: i32,
+        frac_y: i32,
+        vx: i32,
+        vy: i32,
+        /// data[5]: the sprite flies right (dies off x = 272) or, for an
+        /// enemy attacker's flipped copy, left (dies off x = -32).
+        leftward: bool,
+    },
 }
 
 impl SpriteMachine {
@@ -581,6 +595,28 @@ impl SpriteMachine {
                     *ctx.awaited -= 1;
                 }
                 alive
+            }
+            SpriteMachine::FlyingSand {
+                x,
+                x2,
+                frac_x,
+                frac_y,
+                vx,
+                vy,
+                leftward,
+            } => {
+                *frac_x += *vx;
+                *frac_y += *vy;
+                *x2 += *frac_x >> 8;
+                *frac_x &= 0xFF;
+                *frac_y &= 0xFF;
+                let px = *x + *x2;
+                // Only the far edge is tested, per the flight's direction.
+                if *leftward {
+                    px >= -32
+                } else {
+                    px <= DISPLAY_WIDTH + 32
+                }
             }
             SpriteMachine::VoltBolt { left } => {
                 if *left > 0 {
@@ -1929,6 +1965,21 @@ impl<'a> MoveAnim<'a> {
                     vel: arg(1),
                     vertical: true,
                     target_side: side,
+                }
+            }
+            // AnimFlyingSandCrescent: x = -64 (or 304 flying left for an
+            // enemy attacker with args[3]) and args[1]/256 px a frame.
+            "gFlyingSandCrescentSpriteTemplate" => {
+                let leftward = arg(3) != 0 && !self.attacker_is_player;
+                let vx = if leftward { -arg(1) } else { arg(1) };
+                SpriteMachine::FlyingSand {
+                    x: if leftward { 304 } else { -64 },
+                    x2: 0,
+                    frac_x: 0,
+                    frac_y: 0,
+                    vx,
+                    vy: arg(2),
+                    leftward,
                 }
             }
             // AnimVoltTackleBolt: spawned by AnimTask_VoltTackleBolt, not by
@@ -3314,4 +3365,20 @@ mod tests {
         }
     }
 
+    /// M582 / AnimFlyingSandCrescent (battle_anim_rock.c:484-523): the
+    /// crescent starts at x = -64 and crosses at args[1]/256 px a frame,
+    /// dying once x + x2 passes 272 — the near edge is never tested.
+    #[test]
+    fn flying_sand_crescent_crosses_the_screen() {
+        // 2304/256 = 9px a frame: (272 + 64) / 9 = 38 frames.
+        let nine = spawn_end_frame(
+            r#"["createsprite","gFlyingSandCrescentSpriteTemplate",0,40,10,2304,96,1]"#,
+        );
+        assert_eq!(nine, 39);
+        // 2816/256 = 11px a frame: 31 frames.
+        let eleven = spawn_end_frame(
+            r#"["createsprite","gFlyingSandCrescentSpriteTemplate",0,40,0,2816,96,0]"#,
+        );
+        assert_eq!(eleven, 32);
+    }
 }

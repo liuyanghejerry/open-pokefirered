@@ -280,6 +280,16 @@ def sprite_step(m, env):
         if not alive:
             env["rocks_alive"][0] -= 1
         return alive
+    if k == "sand":
+        # [kind, x, x2, frac_x, frac_y, vx, vy, leftward]
+        m[3] += m[5]
+        m[4] += m[6]
+        m[2] += m[3] >> 8
+        m[3] &= 0xFF
+        m[4] &= 0xFF
+        px = m[1] + m[2]
+        # only the far edge is tested, per the flight's direction
+        return px >= -32 if m[7] else px <= DISPLAY_WIDTH + 32
     if k == "voltbolt":
         if m[1] > 0:
             m[1] -= 1
@@ -487,6 +497,10 @@ def sprite_machine(env, template, argv):
              pic_offset_y(env, 1, env["target_is_player"]))
         vx, vy = wavy_note_velocity(t[0] - f[0], t[1] - f[1], 40)
         return ["note", f[0] << 4, f[1] << 4, vx, vy]
+    if template == "gFlyingSandCrescentSpriteTemplate":
+        leftward = arg(3) != 0 and not env["attacker_is_player"]
+        return ["sand", 304 if leftward else -64, 0, 0, 0,
+                -arg(1) if leftward else arg(1), arg(2), leftward]
     if template == "gVoltTackleBoltSpriteTemplate":
         # spawned by AnimTask_VoltTackleBolt, not by a script
         return ["fixed", 13, 0]
