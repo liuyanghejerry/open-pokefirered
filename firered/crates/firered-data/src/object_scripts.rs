@@ -20,6 +20,7 @@ use std::sync::OnceLock;
 
 const SCRIPTS_JSON: &str = include_str!("../../../assets/scripts/objects.json");
 const TRIGGERS_JSON: &str = include_str!("../../../assets/scripts/triggers.json");
+const MAP_SCRIPTS_JSON: &str = include_str!("../../../assets/scripts/map_scripts.json");
 
 /// One asm-macro call: the command and its argument tokens, as written.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -117,6 +118,128 @@ pub fn is_runnable(label: &str) -> bool {
     get(label).map(|s| s.runnable).unwrap_or(false)
 }
 
+/// The map-script table (M586): every map's `<Map>_MapScripts::` block
+/// (`assets/scripts/map_scripts.json`). The labels are compiled with the same
+/// rules as the object/trigger scripts and live in the *same* runtime table
+/// (`trigger_tables`), so `start_script` resolves them too — what differs is
+/// only *when* they run (`MapHeaderRunScriptType` at a map load,
+/// `TryRunOnFrameMapScript` per frame, src/script.c:400-450).
+fn map_script_tables() -> &'static MapScripts {
+    static TABLES: OnceLock<MapScripts> = OnceLock::new();
+    TABLES.get_or_init(|| {
+        #[derive(serde::Deserialize)]
+        struct RawStmt(Vec<serde_json::Value>);
+        #[derive(serde::Deserialize)]
+        struct RawScript {
+            runnable: bool,
+            stmts: HashMap<String, Vec<RawStmt>>,
+        }
+        #[derive(serde::Deserialize)]
+        struct Raw {
+            maps: HashMap<String, HashMap<String, String>>,
+            compiled: usize,
+            runnable: usize,
+            scripts: HashMap<String, RawScript>,
+        }
+        let raw: Raw = serde_json::from_str(MAP_SCRIPTS_JSON).expect("map scripts parse");
+        let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
+        let scripts = raw
+            .scripts
+            .into_iter()
+            .map(|(label, rs)| {
+                let stmts = rs
+                    .stmts
+                    .into_iter()
+                    .map(|(k, list)| {
+                        let stmts = list
+                            .into_iter()
+                            .map(|RawStmt(parts)| {
+                                let cmd = parts[0].as_str().unwrap_or_default().to_string();
+                                let args = parts
+                                    .get(1)
+                                    .and_then(|v| v.as_array())
+                                    .map(|list| {
+                                        list.iter()
+                                            .map(|v| {
+                                                leak(v.as_str().unwrap_or_default().to_string())
+                                            })
+                                            .collect()
+                                    })
+                                    .unwrap_or_default();
+                                Stmt { cmd: leak(cmd), args }
+                            })
+                            .collect();
+                        (leak(k), stmts)
+                    })
+                    .collect();
+                (leak(label), Script { runnable: rs.runnable, stmts })
+            })
+            .collect();
+        let maps = raw
+            .maps
+            .into_iter()
+            .map(|(map, tags)| {
+                let tags = tags
+                    .into_iter()
+                    .map(|(tag, label)| (leak(tag), leak(label)))
+                    .collect();
+                (leak(map), tags)
+            })
+            .collect();
+        MapScripts { maps, scripts, compiled: raw.compiled, runnable: raw.runnable }
+    })
+}
+
+/// One map's script table: tag -> label, plus the compiled scripts.
+struct MapScripts {
+    maps: HashMap<&'static str, HashMap<&'static str, &'static str>>,
+    scripts: HashMap<&'static str, Script>,
+    compiled: usize,
+    runnable: usize,
+}
+
+/// The label a map's script table carries for `tag` (`on_load`,
+/// `on_transition`, `on_resume`, `on_frame`, `on_warp_into_map`,
+/// `on_return_to_field`, `on_dive_warp`) — `MapHeaderGetScriptTable`
+/// (src/script.c:381-398).
+pub fn map_script_label(map: &str, tag: &str) -> Option<&'static str> {
+    map_script_tables().maps.get(map)?.get(tag).copied()
+}
+
+/// Whether that label's whole closure is supported (`runnable`) — the port
+/// only takes a map script over when nothing in it would half-run.
+pub fn is_map_script_runnable(map: &str, tag: &str) -> bool {
+    map_script_label(map, tag)
+        .and_then(|label| map_script_tables().scripts.get(label))
+        .map(|s| s.runnable)
+        .unwrap_or(false)
+}
+
+/// `(maps with a script table, compiled labels, runnable labels)`.
+pub fn map_script_stats() -> (usize, usize, usize) {
+    let t = map_script_tables();
+    (t.maps.len(), t.compiled, t.runnable)
+}
+
+/// The table rows a `*_OnFrame` / `*_OnWarpIntoMap` label carries:
+/// `(var, value, dest)` triples, in file order (`MapHeaderCheckScriptTable`,
+/// src/script.c:407-432 — the comparison is `value(var1) == value(var2)`,
+/// where an id that is not a var reads as itself).
+pub fn map_script_table(label: &str) -> Vec<(&'static str, &'static str, &'static str)> {
+    let Some(script) = map_script_tables().scripts.get(label) else {
+        return Vec::new();
+    };
+    let mut rows = Vec::new();
+    for stmts in script.stmts.values() {
+        for st in stmts {
+            if st.cmd == "map_script_2" && st.args.len() >= 3 {
+                rows.push((st.args[0], st.args[1], st.args[2]));
+            }
+        }
+    }
+    rows
+}
+
 /// The second table (M579): the coord-event / bg-event scripts
 /// (`assets/scripts/triggers.json`). A coord event runs by the label its own
 /// map data carries (`GetCoordEventScriptAtPosition`,
@@ -183,14 +306,23 @@ fn trigger_tables() -> &'static Tables {
     })
 }
 
-/// The compiled script behind a coord event's (or a sign's) label.
+/// The compiled script behind a coord event's (or a sign's) label — or a
+/// map-script label (M586): the map scripts are compiled the same way and are
+/// run by the same executor, only their *moment* differs.
 pub fn get_trigger(label: &str) -> Option<&'static Script> {
-    trigger_tables().scripts.get(label)
+    trigger_tables().scripts.get(label).or_else(|| map_script_tables().scripts.get(label))
 }
 
 /// Whether the executor may take this trigger's script over.
 pub fn is_trigger_runnable(label: &str) -> bool {
     get_trigger(label).map(|s| s.runnable).unwrap_or(false)
+}
+
+/// Whether a map's script table label runs whole — `is_trigger_runnable` for a
+/// label the map-script table carries (the port declines it otherwise and the
+/// hand-written path stays, M586).
+pub fn is_map_label_runnable(label: &str) -> bool {
+    map_script_tables().scripts.get(label).map(|s| s.runnable).unwrap_or(false)
 }
 
 /// `(trigger scripts seen, compiled, runnable)`.

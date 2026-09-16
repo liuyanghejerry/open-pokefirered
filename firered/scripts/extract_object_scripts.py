@@ -38,6 +38,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "scripts"
 INDEX = OUT / "objects.json"
 TRIGGERS = OUT / "triggers.json"
+MAP_SCRIPTS = OUT / "map_scripts.json"
 DEFAULT_DECOMP = "/Users/liuyanghe02/develop/pokefirered"
 
 # The commands the runtime implements. Anything else makes a script fall back.
@@ -497,7 +498,16 @@ def control_targets(cmd: str, args):
     if cmd in ("call", "goto"):
         return args[:1]
     if cmd.startswith(("goto_if_", "call_if_")):
-        return args[-1:]
+        # The destination is the last argument — and the assembler splits
+        # macro arguments on whitespace as well as commas, so a line that
+        # writes `call_if_not_defeated TRAINER_X Dest` without the comma
+        # (RocketHideout_B1F/scripts.inc:7) still ends with the label.
+        return args[-1].split()[-1:]
+    # `map_script_2 VAR, VALUE, DEST` (asm/macros/map.inc:18-22) is a *table
+    # row*: the runtime runs DEST when the two values match, so the target's
+    # statements have to be in the same compiled table (M586).
+    if cmd == "map_script_2":
+        return args[2:]
     return []
 
 
@@ -565,6 +575,8 @@ def main():
             ok = not missing
             for r in reach:
                 for cmd, cargs in scripts[r]:
+                    if cmd == "map_script_2":
+                        continue  # a table row: data the runtime reads (M586)
                     if cmd not in SUPPORTED:
                         ok = False
                         break
@@ -578,6 +590,36 @@ def main():
             if ok:
                 runnable += 1
         return kept, runnable
+
+    # M586: every map's own `<Map>_MapScripts::` block
+    # (`map_script TAG, LABEL` rows, `.byte 0` terminator; table tags instead
+    # point at a label whose body is `map_script_2 VAR, VALUE, DEST` rows —
+    # asm/macros/map.inc:10-22). The labels are compiled with the same rules
+    # as the object/trigger scripts and share their runtime table.
+    map_tags: dict[str, dict[str, str]] = {}
+    tag_names = {
+        "MAP_SCRIPT_ON_LOAD": "on_load",
+        "MAP_SCRIPT_ON_FRAME_TABLE": "on_frame",
+        "MAP_SCRIPT_ON_TRANSITION": "on_transition",
+        "MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE": "on_warp_into_map",
+        "MAP_SCRIPT_ON_RESUME": "on_resume",
+        "MAP_SCRIPT_ON_DIVE_WARP": "on_dive_warp",
+        "MAP_SCRIPT_ON_RETURN_TO_FIELD": "on_return_to_field",
+    }
+    for path in sorted((decomp / "data" / "maps").glob("*/scripts.inc")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        m = re.search(r"^(\w+)_MapScripts::(.*?)^\s*\.byte 0", text, re.S | re.M)
+        if not m:
+            continue
+        entries: dict[str, str] = {}
+        for line in m.group(2).split("\n"):
+            mt = re.match(r"\s*map_script\s+(MAP_SCRIPT_\w+),\s*(\w+)", line)
+            if mt:
+                entries[tag_names.get(mt.group(1), mt.group(1))] = mt.group(2)
+        if entries:
+            map_tags[path.parent.name] = entries
+    map_script_labels = sorted({label for tags in map_tags.values() for label in tags.values()})
+    map_table, map_runnable = compile_labels(map_script_labels)
 
     kept, runnable = compile_labels(objects)
 
@@ -614,6 +656,15 @@ def main():
         "scripts": trigger_table,
     }
     trigger_text = json.dumps(trigger_data, indent=1, ensure_ascii=False, sort_keys=True)
+    map_data = {
+        "source": "pret/pokefirered data/maps/*/scripts.inc <Map>_MapScripts blocks",
+        "maps": map_tags,
+        "maps_seen": len(map_tags),
+        "compiled": len(map_table),
+        "runnable": map_runnable,
+        "scripts": map_table,
+    }
+    map_text = json.dumps(map_data, indent=1, ensure_ascii=False, sort_keys=True)
     if "--check" in sys.argv:
         have = INDEX.read_text(encoding="utf-8") if INDEX.exists() else ""
         if have.strip() != text.strip():
@@ -623,11 +674,16 @@ def main():
         if have_t.strip() != trigger_text.strip():
             print("trigger scripts are stale — re-run without --check")
             return 1
+        have_m = MAP_SCRIPTS.read_text(encoding="utf-8") if MAP_SCRIPTS.exists() else ""
+        if have_m.strip() != map_text.strip():
+            print("map scripts are stale — re-run without --check")
+            return 1
         print("object scripts are up to date")
         return 0
     OUT.mkdir(parents=True, exist_ok=True)
     INDEX.write_text(text + "\n", encoding="utf-8")
     TRIGGERS.write_text(trigger_text + "\n", encoding="utf-8")
+    MAP_SCRIPTS.write_text(map_text + "\n", encoding="utf-8")
     print(
         "wrote %s: %d object scripts, %d runnable (%d compiled labels, "
         "%d scripts declined for out-of-table call/goto targets)"
@@ -642,6 +698,20 @@ def main():
     print(
         "wrote %s: %d trigger scripts, %d runnable (%d compiled labels)"
         % (TRIGGERS.name, len(set(triggers)), trigger_runnable, len(trigger_table))
+    )
+    per_tag: dict[str, int] = {}
+    for tags in map_tags.values():
+        for tag in tags:
+            per_tag[tag] = per_tag.get(tag, 0) + 1
+    print(
+        "wrote %s: %d maps with a script table, %d labels, %d runnable (%s)"
+        % (
+            MAP_SCRIPTS.name,
+            len(map_tags),
+            len(map_table),
+            map_runnable,
+            ", ".join("%s=%d" % (k, v) for k, v in sorted(per_tag.items())),
+        )
     )
     return 0
 
