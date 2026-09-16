@@ -393,7 +393,7 @@ RUST_COND = {
     "PalletTown_EventScript_SignLady": 'Cond::VarEq("VAR_MAP_SCENE_PALLET_TOWN_SIGN_LADY", 2)',
     "ViridianCity_Mart_EventScript_Clerk": 'Cond::FlagSet("parcel_delivered")',
     "CeladonCity_Condominiums_1F_EventScript_TeaWoman": 'Cond::FlagSet("got_tea")',
-    "MtMoon_B2F_EventScript_Miguel": 'Cond::FlagSet("got_fossil_from_mt_moon")',
+    "MtMoon_B2F_EventScript_Miguel": 'Cond::FlagSet("FLAG_GOT_FOSSIL_FROM_MT_MOON")',
     "SilphCo_7F_EventScript_WorkerM2": 'Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1)',
     "SilphCo_8F_EventScript_WorkerM": 'Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1)',
     "SilphCo_9F_EventScript_HealWoman": 'Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1)',
