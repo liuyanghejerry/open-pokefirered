@@ -104,6 +104,9 @@ class Game:
             shutil.rmtree(self.run_dir, ignore_errors=True)
             raise
         self.frame0 = time.monotonic()
+        # Battles actually fought through this session (M588: the playthrough
+        # report carries the count).
+        self.battles = 0
         self.traced = trace.open("w") if trace else None
         if self.traced is not None:
             raw = self.d.cmd
@@ -195,13 +198,17 @@ class Game:
         """Play through an active battle by mashing A: FIGHT is the default
         cursor and the first move the default pick, exactly like the
         reference's shift-less flow. Returns when control returns."""
+        fought = False
         for _ in range(max_iters):
             s = self.st()
             if s["mode"] in ("battle", "dbattle"):
+                fought = True
                 self.tap("a")
             elif s["mode"] in ("encounter", "sight"):
                 self.wait("battle", 600)
             else:
+                if fought:
+                    self.battles += 1
                 self.wait("control_ready", 600)
                 return self.st()
         raise AssertionError("battle did not finish in budget")
