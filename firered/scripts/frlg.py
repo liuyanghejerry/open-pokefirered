@@ -110,11 +110,18 @@ class Game:
         self.traced = trace.open("w") if trace else None
         if self.traced is not None:
             raw = self.d.cmd
+            # Polling reads are the bulk of a long session's traffic (a grind
+            # loop asks for the state thousands of times): the trace keeps the
+            # *commands* — the presses, warps and waits that drove the run —
+            # and drops the polls, or the evidence file runs to gigabytes.
+            polls = {"get_state", "get_map", "get_npcs"}
 
             def traced_cmd(**kw):
                 r = raw(**kw)
-                self.traced.write(json.dumps({"request": kw, "response": r}) + "\n")
-                self.traced.flush()
+                if kw.get("cmd") not in polls:
+                    self.traced.write(
+                        json.dumps({"request": kw, "response": r}) + "\n")
+                    self.traced.flush()
                 return r
             self.d.cmd = traced_cmd
         self._grids = {}
@@ -230,6 +237,12 @@ class Game:
             # The boxes' contents are the unit tests' business, not the walk's.
             if s["mode"] == "dialog":
                 self.interact()
+                continue
+            if s["mode"] == "menu":
+                # A menu on the field (the level-up "learn this move?" prompt
+                # is one): a player backs out with B and walks on.
+                self.d.press("b")
+                self.step(6)
                 continue
             require(s["mode"] == "overworld",
                     f"nav stuck in mode {s['mode']} at {s['map']} ({s['x']},{s['y']})")
