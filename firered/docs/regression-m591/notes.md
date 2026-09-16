@@ -110,3 +110,17 @@ content **23/23**；playthrough **9/9 里程碑**（m01–m09，120 场战斗、
 wall 145.3s——比 M590 那轮更省）；visual **21 场景**严格跑（`--strict`：
 `strict exit=1`，仅 `battle_move_anim` 0.5807% 与 `battle_move_anim_growl` 0.9661%
 两条 needs_review）+ 校准 3/3。
+
+## 五、主代理复核：Route 4 草丛**不是**端口缺口（更正 §二 末段）
+
+§二 末段记的"Route 4 西侧口袋来回 240+ 步一次野怪都没出，疑似遭遇滚动没接上"——
+**这条不成立**，是主代理复核后确认的误诊：
+
+- 新增回归测试 `route4_grass_rolls_encounters`（`game.rs`）：在 Route 4 (78,13) 的
+  草地上带 L22 领队来回走，**120 步内就 roll 出了野怪**（种子化、可复跑）。
+- 那趟"240+ 步零遭遇"的观测与 **REPEL 生效**完全一致：Route 4 的野生等级是
+  6-10，领队 L22 时 `IsWildLevelAllowedByRepel` 会把它们**全部挡掉**
+  （`src/wild_encounter.c`），端口的行为与原作一致；`[moon] repel up` 那行日志
+  说明同一局的洞里确实用了驱虫喷雾。
+- 结论：**"唯一练级点"其实是通的**，m10 的前置不是引擎修复，而是**策略**——
+  在 Route 4 的草里练级/抓怪时别用驱虫喷雾。
