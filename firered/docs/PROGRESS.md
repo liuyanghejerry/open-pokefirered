@@ -3,15 +3,32 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M587：地图脚本清障——按依赖表顶部逐条收）**：
-523 个里程碑小节、587 轮迭代；本机测试 **1345** 全绿（app 1074 + data 271），另有
-三个电池：内容回归 **23/23**、playthrough m01–m05、
+**当前状态（M588：连续新游戏回归往前推——m06 森林/尼比、m07 道馆徽章、m08 三号路）**：
+524 个里程碑小节、588 轮迭代；本机测试 **1347** 全绿（app 1076 + data 271），另有
+三个电池：内容回归 **23/23**、**playthrough m01–m08**（新游戏 → 常磐 → 2 号路/常磐
+森林 → 尼比市 → **尼比道馆（灰色徽章 + TM39）** → 3 号路 → 月见山 1F；8/8、
+wall 101s、途中 113 场战斗）、
 visual oracle **二十一**场景——**18 个 0px**，另有 `summary_flip` 26px（历史遗留）、
 `battle_move_anim` **223px**、`battle_move_anim_growl` **371px**（两者 needs_review），
 校准 3/3，外加 `scripts/verify_story_text.py`（192 行 0 diff）与
-`scripts/verify_script_coverage.py`（对象 **1217/1250 runnable / 134 命令 / 56 个
-special 名字**；**地图脚本 163 张图 / 209 标签 / 174 可跑**；触发器 **463/491**；
+`scripts/verify_script_coverage.py`（对象 **1217/1250 runnable / 135 命令 / 57 个
+special 名字**；**地图脚本 163 张图 / 209 标签 / 175 可跑**；触发器 **463/491**；
 0 problems、注错校准 3/3）。
+
+最近一轮（M588）照审阅者的"连续新游戏回归仍只到领取图鉴"，把
+`scripts/playthrough_frlg.py` 续到 **m08**：新增 **m06**（常磐市 → 2 号路 →
+**常磐森林** → 尼比市，含道馆向导的带路场面）、**m07**（尼比道馆练到 CHARMELEON
+L16、中列直上、**打赢 BROCK 拿灰色徽章 + TM39**）、**m08**（回程 → 3 号路 →
+4 号路 → 月见山 1F）。一趟 `status: pass`：8/8、wall **101.3s**、**113** 场战斗。
+途中**挖出并修掉一个真 bug**：`trainerbattle_*` 宏的事件脚本被整块丢掉（参数只认
+前两个、talk 路径的手写捷径又先抢跑），所以**道馆主的徽章永远没人立**——修好后
+BROCK 的徽章、地图变量、`set_gym_trainers` 都从脚本自己那块来（sight 触发的战斗
+也照 `ConfigureAndSetUpOneTrainerBattle` 接上，Pokémon Tower 7F 的 grunt 是这种），
+抽取器把事件脚本参数收进闭包（**以前这块根本不在资产里**，覆盖统计因此虚高），
+`set_gym_trainers` 抽成宏展开 + 执行器补 `settrainerflag`。顺带补两个 harness
+缺口：debug state 现在带脚本 `multichoice` 的 rows/cursor。测试 +1（app **1075**）
+＋ **既有 5 条按原作改写**；命令 134 → **135**、地图脚本 174 → **175**、
+special 56 → **57**。详见 `docs/regression-m588/notes.md`。
 
 最近一轮（M587）按 M586 那张**阻塞依赖表**（`scripts/blocking_dependencies.py` 的
 "独挡"列）从顶部清障：命令补了 `setworldmapflag` / `setrespawn` /
@@ -15207,3 +15224,64 @@ M586 交付时留了张**阻塞依赖表**（`scripts/blocking_dependencies.py` 
       + `hideobjectat`**（这四个的独挡加起来 8，是新表里最便宜的几刀；`ListMenu` /
       `Field_AskSaveTheGame` 是更大的菜单族，放后面），再按 `MAP_SCRIPTS_HAND_WRITTEN`
       的清单逐张拆手写场面。
+
+## 里程碑（第五百八十八轮：连续新游戏回归往前推——m06–m08 + 徽章 bug）
+
+审阅者点名"连续新游戏回归仍只到领取图鉴"，并说覆盖面应优先补"正常成长的八徽章
+连续流程"。这一轮把通关基线 `scripts/playthrough_frlg.py` 从 m05 续到 **m08**，
+一路上被道馆徽章卡住，挖出并修掉一个真 bug。
+
+- **三个新里程碑**（都走真入口：走路、进图、真按键，不 teleport）：
+  - **m06_forest**：常磐市 → 2 号路 → **常磐森林迷宫** → 尼比市。出发前在常磐
+    宝可梦中心回血（它的 `setrespawn`（M587）就是白屏落点，重试梯子因此落在
+    路线旁而不是家里），2 号路南段先练到 L10，森林 155 格 BFS 走完，出北口到
+    尼比。断言地图、`FLAG_WORLD_MAP_PEWTER_CITY`、道馆向导带路场面跑完。
+  - **m07_boulder**：尼比道馆 —— 中心回血 → 2 号路北段练到 **CHARMELEON L16**
+    （L13 学 `METAL_CLAW`、L16 进化，游戏自己的对策）→ **绕开馆内小弟 CAMPER
+    LIAM**（sight 线只看西侧列）沿中列直上 → 打赢 **BROCK**，拿**灰色徽章** +
+    TM39。断言：`defeated_trainers` 有 `LEADER_BROCK`、`FLAG_BADGE01_GET`、
+    `FLAG_DEFEATED_BROCK`、`VAR_MAP_SCENE_PEWTER_CITY`、TM39 只有一份、队伍没被
+    改写。打 leader 用 `fight(move="METAL_CLAW")`（每回合把光标走回那一招）。
+  - **m08_route3**：回程 → **3 号路**之字形（北口 x 68..75）→ 4 号路 →
+    **月见山 1F**。洞里那程（B1F → 华蓝侧）留作下一刀，notes 写了原因。
+  - 一趟 `status: pass`：**8/8** 里程碑、wall **101.3s**、途中 **113** 场战斗；
+    报告新增 `battles` / `milestones_reached` / `milestones_total`，失败信息带
+    **里程碑 + 地图 + 坐标**。
+- **挖出的真 bug：`trainerbattle_*` 的事件脚本被整块丢掉**（m07 暴露）——赢了
+  BROCK 之后 `FLAG_BADGE01_GET` 永远不立。原作里赢下 CONTINUE_SCRIPT 类战斗，
+  脚本要跳到宏自带的 event script（`gotobeatenscript` →
+  `sTrainerABattleScriptRetAddr`，data/scripts/trainer_battle.inc:117-127），
+  道馆主的徽章/地图变量/`set_gym_trainers` 全在那块；端口旧行为是"接着跑下一条
+  语句"，而且道馆主是 `TRAINER_TYPE_NONE`、talk 路径的手写捷径先抢跑，脚本根本
+  没跑。修：`battle_end_script` + `ScriptWait::Battle` 赢时跳块（sight 触发的
+  战斗改在收尾时 `start_script_at` 那块）、talk 路径在"脚本带事件脚本"时脚本优先、
+  抽取器把事件脚本参数收进闭包（**以前这块不在资产里**，覆盖统计虚高）、
+  `set_gym_trainers` 抽成宏展开 + 执行器补 `settrainerflag`、
+  `GetPlayerFacingDirection` 进白名单。手写 TM 兜底改看原作旗标并给脚本让位
+  （否则一次胜利发两份 TM）。
+- **harness 缺口**：debug state 补 `mchoice`（脚本 `multichoice` 的 rows/cursor）
+  ——护士链以前在"mode 还是 overworld、菜单其实还开着"里空转；走位循环补
+  `menu`（升级学招提示屏，按 B）与对话的自愈；trace 只记命令不记轮询（5 分钟的
+  run 从 **2.7GB** 降到约 100MB）。
+- **数字**：对象 **1217/1250** 可跑（五岛仓库那条曾掉出，补
+  `GetPlayerFacingDirection` 后回来）、地图脚本 174 → **175**、触发器 463/491、
+  命令 134 → **135**、special 56 → **57**。测试 **1076**（app，+2）＋ data 271
+  ＝ **1347**；既有 5 条按原作改写（Misty / Blaine / `brock_awards_tm39` 等）。
+- **电池**：三电池全跑（先 `rm -rf`），报告归档 `docs/regression-m588/`（含
+  `battery.log`）：content **23/23**、**playthrough m01–m08**、visual oracle 21
+  场景（18×0px + `summary_flip` 26px + 两个 needs_review）、校准 3/3。
+
+- [x] **1347 测试全绿**（app 1076 + data 271），三电池：内容回归 23/23、
+      **playthrough m01–m08**（8/8、101s、113 场战斗）、visual oracle 21 场景
+      （18×0px + summary_flip 26px + 两个 needs_review）、校准 3/3。
+      证据 `docs/regression-m588/`。
+- [ ] 未做：**m08 的后半**（月见山 B1F → 华蓝侧，要补"洞里练级 + 从 Pewter 走
+      回来"的梯子，或让 harness 带第二只宝可梦）；**剩下七枚徽章没有连续基线**
+      （Misty 起仍只有单元测试）；带事件脚本的其它 trainer（Cinnabar 答题训练家、
+      Tower 7F 的 grunt、Saffron Dojo 的 Koichi）走的是新路径但只有 Brock 一条
+      端到端；sight 版（Tower grunt）只做了实现没配用例；M587 留下的近似清单
+      （天气/照明只做状态、`FLAG_DONT_TRANSITION_MUSIC` 没做）照旧。
+- [] 下一刀：**把 m08 补完到华蓝市**（月见山 B1F → Route 4 东口 → 华蓝，加一条
+      "洞里白屏回 Pewter"的梯子），然后把 m09 定成 **华蓝道馆（Misty，蓝色徽章）**
+      ——两枚徽章的连续流程就位后，再照同一套路往枯叶/玉虹推；顺带把那三个
+      "带事件脚本的 trainer"各补一条端到端用例。
