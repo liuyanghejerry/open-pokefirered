@@ -17,6 +17,7 @@ Milestones:
   m08_route3      Route 3 -> Mt Moon's west door (potions + a second mon)
   m09_cerulean    across Mt Moon: DOME FOSSIL -> Route 4 -> Cerulean City
   m11_rival       Route 4 pocket grind + the Cerulean rival ambush
+  m10_cascade     Route 24 catch + grind, Cerulean Gym: MISTY, the Cascade Badge
 
 Exit 0 only when every milestone is reached. Wild battles are fought with
 real A taps; a whiteout consumes a retry and the run replans from the map
@@ -46,6 +47,7 @@ MILESTONES = [
     ("m08_route3", "Route 3 into Mt Moon's first room (potions + a partner)"),
     ("m09_cerulean", "Mt Moon crossed: DOME FOSSIL, Route 4, Cerulean City"),
     ("m11_rival", "Cerulean rival ambush: the FAME CHECKER, Route 24 opened"),
+    ("m10_cascade", "Cerulean Gym: MISTY beaten, the Cascade Badge + TM03"),
 ]
 
 
@@ -1258,6 +1260,56 @@ def pocket_to_cerulean(g, tries=8):
     return g.st()
 
 
+def train_by_switch(g, slot, target, patch, map_name, recover=None, heal=None,
+                    max_battles=90, item="POTION"):
+    """Level party[`slot`] by switch-training: on every wild encounter the
+    lead fights first and the trainee is handed the fight (`switch_in`) — the
+    exp goes to everyone who took part, and a trainee that faints just leaves
+    the lead to finish. (The field party menu's SWITCH row shifts with a mon's
+    field moves, so this is also the reliable way to make a caught mon the
+    one that fights.)"""
+    battles, lap = 0, 0
+    while g.st()["party"][slot]["lv"] < target and battles < max_battles:
+        try:
+            st = g.st()
+            if st["mode"] == "dialog":
+                g.interact()
+                continue
+            if clear_prompts(g):
+                continue
+            if g.in_battle_chain(st):
+                b = g.battle_state()
+                if not b:
+                    g.wait("battle", 600, must=False)
+                    continue
+                if not b.get("trainer"):
+                    if (g.st()["party"][slot]["hp"] > 0
+                            and b.get("phase") == "menu"):
+                        try:
+                            g.switch_in(slot)
+                        except AssertionError as e:
+                            print(f"  [train] {e}", flush=True)
+                    battles += 1
+                g.battle_loop(max_iters=600, item=item)
+                continue
+            if heal is not None and any(m["hp"] * 2 <= m["max"] for m in st["party"]):
+                heal()
+                continue
+            if st["map"] != map_name:
+                if recover is None:
+                    raise AssertionError(f"cannot get back to {map_name} from {g.pos()}")
+                recover(g)
+                continue
+            g.nav_to(*patch[lap % 2], tries=30, avoid_grass=False, fight=False)
+            lap += 1
+        except Whiteout as e:
+            if recover is None and heal is None:
+                raise
+            print(f"  [train] {e}", flush=True)
+            (heal or recover)(g)
+    return battles
+
+
 def m11_rival(g, ev):
     """The Cerulean rival ambush (`CeruleanCity/events.json`: the coord
     triggers at (22..24, 6) while `VAR_MAP_SCENE_CERULEAN_CITY_RIVAL == 0`).
@@ -1400,6 +1452,198 @@ def m11_rival(g, ev):
     ev("m11", st)
 
 
+def cerulean_to_route24(g, tries=8):
+    """Cerulean's north edge onto Route 24 (the Nugget Bridge road). The
+    connection is `up: offset 12` (CeruleanCity/events.json), so (x, 0) lands
+    on Route 24's (x + 12, 39) — the walkable north tiles are 22..24, i.e. the
+    road at (10..12, 39). The ambush at (22..24, 6) is behind us by m11."""
+    for _ in range(tries):
+        try:
+            m = g.st()["map"]
+            if m == "Route24":
+                return g.st()
+            if m == "CeruleanCity_PokemonCenter_1F":
+                leave_center(g)
+            elif m == "CeruleanCity":
+                g.nav_to(23, 1, tries=240)
+                for _ in range(3):
+                    if g.st()["map"] != "CeruleanCity":
+                        break
+                    g.face("up")
+                    g.d.press("up")
+                    g.step(24)
+                    g.wait("control_ready", 600, must=False)
+            else:
+                raise AssertionError(f"cannot reach Route 24 from {g.pos()}")
+        except Whiteout as e:
+            print(f"  [route24] {e}", flush=True)
+    require(g.st()["map"] == "Route24", f"Route 24 never came: {g.pos()}")
+    return g.st()
+
+
+def route24_to_cerulean(g, tries=8):
+    """Back down the same edge: Route 24's south corridor onto Cerulean."""
+    for _ in range(tries):
+        try:
+            m = g.st()["map"]
+            if m == "CeruleanCity":
+                return g.st()
+            if m == "Route24":
+                g.nav_to(11, 38, tries=300)
+                for _ in range(4):
+                    if g.st()["map"] != "Route24":
+                        break
+                    g.face("down")
+                    g.d.press("down")
+                    g.step(24)
+                    g.wait("control_ready", 600, must=False)
+            else:
+                raise AssertionError(f"cannot reach Cerulean from {g.pos()}")
+        except Whiteout as e:
+            print(f"  [route24] {e}", flush=True)
+    require(g.st()["map"] == "CeruleanCity", f"Cerulean never came: {g.pos()}")
+    return g.st()
+
+
+def gym_enter(g, tries=8):
+    """Cerulean Gym's door ((31,21): stand on (31,22) and go up). The gym is
+    a straight room — the pool is scenery, the only furniture is the two
+    statues and Picnicker Diana's aisle at (4,7) facing right (sight 4);
+    there is no switch or moving-bridge puzzle in the decomp's map."""
+    for _ in range(tries):
+        m = g.st()["map"]
+        if m == "CeruleanCity_Gym":
+            return g.st()
+        if m == "CeruleanCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "CeruleanCity":
+            g.nav_to(31, 22, tries=240)
+            g.face("up")
+            g.d.press("up")
+            g.step(20)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise AssertionError(f"cannot reach the gym from {g.pos()}")
+    raise AssertionError(f"gym approach failed at {g.pos()}")
+
+
+def m10_cascade(g, ev):
+    """The Cascade Badge: Misty's Cerulean Gym.
+
+    The party's fire lead cannot fight water, and m11 has just opened the one
+    reachable grass north of the city, so the leg plays the way a player does:
+    catch an ODDISH on Route 24's grass, make it the lead and level it to
+    L18 (ABSORB is grass — 2× on water and it drains; a caught mon keeps it as
+    the first move because the level-up teaches are declined), then take the
+    room: Diana's GOLDEEN (sight across the aisle), Luis's HORSEA + SHELLDER,
+    then Misty's STARYU L18 + STARMIE L21 (with her SUPER_POTION)."""
+    patch = ((3, 20), (4, 30))
+
+    def back_to_route24(_g=None):
+        cerulean_to_route24(g)
+
+    def top_up(_g=None):
+        route24_to_cerulean(g)
+        cerulean_center(g)
+        cerulean_to_route24(g)
+
+    cerulean_center(g)
+    cerulean_mart(g, potions=4, balls=2)
+    cerulean_to_route24(g)
+    oddish = catch_partner(g, patch=patch, map_name="Route24", species="ODDISH",
+                           run_from_others=True, balls=4, heal=top_up,
+                           route_back=back_to_route24, tries=90)
+    print(f"  [gym] caught {oddish['sp']} L{oddish['lv']} ({oddish['moves']})",
+          flush=True)
+    # The answer fights by switch (`party_lead` cannot move it: SWEET_SCENT is
+    # a field move, which shifts the party menu's SWITCH row).
+    slot = len(g.st()["party"]) - 1
+    battles = train_by_switch(g, slot, 18, patch, "Route24",
+                              recover=back_to_route24, heal=top_up,
+                              max_battles=120, item="POTION")
+    lead = g.st()["party"][slot]
+    require(lead["sp"] == "ODDISH" and lead["lv"] >= 18,
+            f"the gym answer ended at {lead['sp']} L{lead['lv']} after "
+            f"{battles} battles")
+    require("ABSORB" in lead["moves"], f"ABSORB is gone: {lead['moves']}")
+    print(f"  [gym] {lead['sp']} L{lead['lv']} ready ({battles} battles, "
+          f"party {[(m['sp'], m['lv'], m['hp']) for m in g.st()['party']]}, "
+          f"bag {g.st()['bag']})", flush=True)
+    route24_to_cerulean(g)
+
+    attempts = 4
+    for attempt in range(1, attempts + 1):
+        try:
+            cerulean_center(g)
+            oslot = next(i for i, m in enumerate(g.st()["party"])
+                         if m["sp"] == "ODDISH")
+            gym_enter(g)
+            swapped = False
+            for _ in range(8):
+                st = g.st()
+                if "FLAG_BADGE02_GET" in st["flags"]:
+                    break
+                if g.in_battle_chain(st):
+                    b = g.battle_state()
+                    if not b:
+                        g.wait("battle", 600, must=False)
+                        continue
+                    print(f"  [gym] {b.get('trainer')}: {b.get('foe')} "
+                          f"L{b.get('foe_lv')} (our {b.get('hp')}/{b.get('max')})",
+                          flush=True)
+                    # the water answer takes the fight: switch it in on the
+                    # first turn (it resists the water, so the free hit is
+                    # cheap) and then Absorb
+                    if (not swapped and b.get("phase") == "menu"
+                            and g.st()["party"][oslot]["hp"] > 0):
+                        try:
+                            g.switch_in(oslot)
+                            swapped = True
+                        except AssertionError as e:
+                            print(f"  [gym] switch: {e}", flush=True)
+                    fight(g, moves=["ABSORB"], item="POTION", floor=0.6,
+                          max_iters=6000)
+                    continue
+                if st["mode"] == "dialog":
+                    g.interact()
+                    continue
+                if clear_prompts(g):
+                    continue
+                # the aisle (Diana's sight), then Misty's row
+                if g.st()["y"] >= 16:
+                    g.nav_to(8, 15, tries=120)
+                elif g.st()["y"] >= 9:
+                    g.nav_to(8, 9, tries=120)
+                else:
+                    g.nav_to(8, 7, tries=120)
+                    g.face("up")
+                    g.d.press("a")
+                    g.step(10)
+            st = g.st()
+            if "FLAG_BADGE02_GET" in st["flags"]:
+                print(f"  [gym] the badge on attempt {attempt}", flush=True)
+                break
+            if attempt == attempts:
+                raise AssertionError(f"the badge never came: {g.pos()} flags "
+                                     f"{[f for f in st['flags'] if 'BADGE' in f]}")
+            print(f"  [gym] attempt {attempt}/{attempts} ended at {g.pos()} — "
+                  f"back to the Center", flush=True)
+        except Whiteout as e:
+            if attempt == attempts:
+                raise
+            print(f"  [gym] attempt {attempt}/{attempts}: {e}", flush=True)
+    st = g.st()
+    require("FLAG_BADGE02_GET" in st["flags"], "FLAG_BADGE02_GET (Cascade Badge)")
+    require("FLAG_DEFEATED_MISTY" in st["flags"], "FLAG_DEFEATED_MISTY")
+    require("FLAG_GOT_TM03_FROM_MISTY" in st["flags"], "the TM03 hand-over")
+    require(g.bag_count("TM03") == 1, f"TM03 in the bag: {st['bag']}")
+    require("FLAG_BADGE01_GET" in st["flags"], "the Boulder Badge still stands")
+    require(sum(1 for f in st["flags"] if f.startswith("FLAG_BADGE0")
+                and f.endswith("_GET")) == 2,
+            f"two badges: {[f for f in st['flags'] if 'BADGE' in f]}")
+    ev("m10", st)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--output", type=Path,
@@ -1440,7 +1684,8 @@ def main():
              "m07_boulder": m07_boulder,
              "m08_route3": m08_route3,
              "m09_cerulean": m09_cerulean,
-             "m11_rival": m11_rival}[mid](g, ev)
+             "m11_rival": m11_rival,
+             "m10_cascade": m10_cascade}[mid](g, ev)
             failed_at = None
     except Exception as e:
         status = "fail"
