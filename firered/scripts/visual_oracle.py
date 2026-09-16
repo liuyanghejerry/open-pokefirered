@@ -69,7 +69,12 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle"]
+# The move-animation scene's anchor: the running script's own frame (see
+# rom_move_anim_scene_lines). Frame 12 of SCRATCH is mid-lunge on the ROM —
+# the slash sprite and the attacker's displacement are both up.
+MOVE_ANIM_FRAME = 12
+MOVE_ANIM_LABEL = "Move_SCRATCH"
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
@@ -429,6 +434,28 @@ def rom_battle_scene_lines(state, png, png_stability):
     ]
 
 
+def rom_move_anim_scene_lines(state, png, anim_frame):
+    """A *move animation frame* (M583): the move-list drive plus the A that
+    picks SCRATCH, then a wait that lands on the animation's own frame
+    `anim_frame`.
+
+    The ROM starts the battle-anim script (`gAnimScriptActive`, EWRAM
+    `0x02037EE1`) 115 frames after the move-select press begins — measured
+    once with a dev-time probe on this very state (docs/regression-m583) —
+    and runs SCRATCH's script for 29 frames. `shot` advances one frame before
+    it screenshots, so `wait 110 + N` puts the shot on the animation's frame
+    N. The action menu stays on screen while the attack animation plays on
+    the ROM (the FIGHT window is dismissed by the message task that follows
+    it); our own frame is the same animation frame, whatever its own UI is
+    doing — that difference is part of what the scene measures."""
+    lines = rom_moves_scene_lines(state, png, png)  # the drive; shots dropped
+    return lines[:-4] + [
+        "hold A 4",                  # pick the first move (SCRATCH)
+        f"wait {110 + anim_frame}",
+        "shot " + str(png),
+    ]
+
+
 def rom_battle_intro_scene_lines(state, png, png_stability):
     """The battle's opening frame: same walk as the action-menu scene, but the
     taps stop while the greeting is on screen.
@@ -730,6 +757,10 @@ def rom_scene(work, shots, scene, mgba):
         run_rom_script(work, rom_battle_intro_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
+    elif scene == "battle_move_anim":
+        run_rom_script(work, rom_move_anim_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", png,
+            MOVE_ANIM_FRAME), f"rom_{scene}", mgba)
     elif scene == "battle_sendout":
         run_rom_script(work, rom_sendout_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
@@ -1199,7 +1230,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.step(30)
 
         if ("battle_oaks_lab_rival" in scenes or "battle_moves" in scenes
-                or "battle_sendout" in scenes):
+                or "battle_sendout" in scenes or "battle_move_anim" in scenes):
             # Same logical state as the ROM's savestate, built from the
             # documented setup injection (warp + give_pokemon + the flag the
             # real Oak-lab chain would have set), then real inputs: talk to
@@ -1282,7 +1313,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 png = shots / "ours_battle_oaks_lab_rival.png"
                 g.cmd(cmd="capture_frame", path=str(png))
                 pngs["battle_oaks_lab_rival"] = png
-            if "battle_moves" in scenes:
+            if "battle_moves" in scenes or "battle_move_anim" in scenes:
                 # One step further: A on FIGHT opens the move list (the ROM
                 # drive is the same with one extra A). The 90 frames match the
                 # ROM's own wait — the HP/EXP bars animate for a while after
@@ -1294,9 +1325,30 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 # the box (up, one pixel above its rest) and 39 on the mon
                 # (rest), exactly the ROM's phases (docs/regression-m418).
                 g.step(81)
-                png = shots / "ours_battle_moves.png"
+                if "battle_moves" in scenes:
+                    png = shots / "ours_battle_moves.png"
+                    g.cmd(cmd="capture_frame", path=str(png))
+                    pngs["battle_moves"] = png
+            if "battle_move_anim" in scenes:
+                # One more A picks the first move (SCRATCH) and the battle
+                # starts resolving. The anchor is the running script's *own*
+                # frame — the port reports it in its battle state — so the
+                # capture is the same animation frame the ROM's shot lands on
+                # (MOVE_ANIM_FRAME), not a frame count from the press.
+                g.tap("a")
+                for _ in range(600):
+                    st = g.st()
+                    anim = (st.get("battle") or {}).get("anim")
+                    if (anim and anim["label"] == MOVE_ANIM_LABEL
+                            and anim["frame"] >= MOVE_ANIM_FRAME):
+                        break
+                    g.step(1)
+                else:
+                    raise AssertionError("battle_move_anim: never reached "
+                                         f"{MOVE_ANIM_LABEL} frame {MOVE_ANIM_FRAME}")
+                png = shots / "ours_battle_move_anim.png"
                 g.cmd(cmd="capture_frame", path=str(png))
-                pngs["battle_moves"] = png
+                pngs["battle_move_anim"] = png
     finally:
         g.close()
     return pngs
