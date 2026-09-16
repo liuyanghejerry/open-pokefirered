@@ -2328,6 +2328,51 @@ impl ScreenShake {
 /// (`Task_ElevatorShake`'s `data[1] % 3`).
 const ELEVATOR_SHAKE_DURATION: [u32; 9] = [8, 16, 24, 32, 38, 46, 53, 56, 57];
 
+/// `sEliteFourLightingTimers` (src/field_specials.c:2102-2113) and
+/// `sChampionRoomLightingTimers` (:2115-2125): how many frames each lighting
+/// step of the room's own palette cycle lasts. The two rooms' step counts
+/// are `data[2]` in `DoPokemonLeagueLightingEffect` (11 and 8), the tables'
+/// own lengths.
+const ELITE_FOUR_LIGHTING_TIMERS: [u8; 11] = [40, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12];
+const CHAMPION_ROOM_LIGHTING_TIMERS: [u8; 8] = [20, 8, 8, 8, 8, 8, 8, 8];
+
+/// The Pokémon League rooms' lighting task (`DoPokemonLeagueLightingEffect`,
+/// src/field_specials.c:2133-2158 with `Task_RunPokemonLeagueLightingEffect`,
+/// :2160-2185 and `Task_CancelPokemonLeagueLightingEffect`, :2187-2203).
+///
+/// The ROM's task loads one of `sEliteFourLightingPalettes` /
+/// `sChampionRoomLightingPalettes` into BG palette slot 7 every time a step's
+/// timer runs out. This port draws no BG palette slots, so what it keeps is
+/// the task's *state*: which room's table is in play, the step it is on and
+/// the frames left on that step. `Cancelling` is
+/// `Task_CancelPokemonLeagueLightingEffect`, the branch `FLAG_TEMP_3` takes —
+/// it waits for the room's own `FLAG_TEMP_4` before it puts the final
+/// palette back and ends.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LeagueLighting {
+    /// `data[0]` frames left, `data[1]` the step. `champion_room` picks the
+    /// timer table the step indexes.
+    Running { champion_room: bool, timer: u8, step: u8 },
+    /// The cancel branch, parked until the room's `FLAG_TEMP_4` is set.
+    Cancelling { champion_room: bool },
+}
+
+/// Which of the two lighting tables a room reads — `DoPokemonLeagueLightingEffect`
+/// compares the save's location against `MAP_POKEMON_LEAGUE_CHAMPIONS_ROOM`
+/// (src/field_specials.c:2138-2148, :2172-2178).
+fn league_room_is_champion_room(map: &str) -> bool {
+    map == "PokemonLeague_ChampionsRoom"
+}
+
+/// `ELITE_FOUR_LIGHTING_TIMERS` or `CHAMPION_ROOM_LIGHTING_TIMERS` for a room.
+fn league_timers(champion_room: bool) -> &'static [u8] {
+    if champion_room {
+        &CHAMPION_ROOM_LIGHTING_TIMERS
+    } else {
+        &ELITE_FOUR_LIGHTING_TIMERS
+    }
+}
+
 /// `sFloorNamePointers` (src/field_specials.c:737-754): the names the
 /// elevator's current-floor window prints, by `VAR_ELEVATOR_FLOOR`.
 const ELEVATOR_FLOOR_NAMES: [&str; 16] = [
@@ -5967,6 +6012,12 @@ pub struct FireRedGame {
     /// `StartLegendaryBattle` set this before the encounter: the wild battle
     /// takes the legendary BGM (`GetBattleBGM` keyed on the species, M577).
     legendary_battle: bool,
+    /// `StartOldManTutorialBattle` set this: the encounter is the catching
+    /// lesson's own battle (`BATTLE_TYPE_OLD_MAN_TUTORIAL`, M587).
+    pub tutorial_battle: bool,
+    /// The Pokémon League rooms' lighting task (M587) — see
+    /// [`LeagueLighting`].
+    pub league_lighting: Option<LeagueLighting>,
     /// Active battle (started from pending_encounter), if any.
     pub battle: Option<Battle>,
     /// Open start menu (Enter/Start toggles).
@@ -6265,6 +6316,8 @@ impl FireRedGame {
             pending_cerulean_rival: None,
             pending_cerulean_grunt: false,
             story_battle: None,
+            tutorial_battle: false,
+            league_lighting: None,
             battle: None,
             menu: None,
             sfx: crate::sfx::SfxBus::new(),
@@ -9960,6 +10013,79 @@ impl FireRedGame {
         self.object_template_writes.push((map, local, write));
     }
 
+    /// `DoPokemonLeagueLightingEffect` (src/field_specials.c:2133-2158): arm
+    /// the room's lighting task — unless `FLAG_TEMP_3` is up, in which case
+    /// the ROM takes the cancel branch instead (the room is being left; the
+    /// final palette goes back once the room's own `FLAG_TEMP_4` says the
+    /// fade is over).
+    fn start_league_lighting(&mut self) {
+        let champion_room = league_room_is_champion_room(self.map.name());
+        if self.flags.get("FLAG_TEMP_3") == Some(true) {
+            self.league_lighting = Some(LeagueLighting::Cancelling { champion_room });
+            return;
+        }
+        let timer = league_timers(champion_room)[0];
+        self.league_lighting = Some(LeagueLighting::Running {
+            champion_room,
+            timer,
+            step: 0,
+        });
+    }
+
+    /// One frame of the lighting task. `Task_RunPokemonLeagueLightingEffect`
+    /// only spends its timer while the field is calm —
+    /// `!gPaletteFade.active && FlagGet(FLAG_TEMP_2) != FALSE &&
+    /// FlagGet(FLAG_TEMP_5) != TRUE && gGlobalFieldTintMode !=
+    /// QL_TINT_BACKUP_GRAYSCALE` (:2161-2165); the port's two flags are the
+    /// room's own door/entry pair, and it has no palette fade or global tint
+    /// to read (`FLAG_TEMP_2` is the "room entered" flag, `FLAG_TEMP_5` the
+    /// door-transition one). The cancel branch waits for `FLAG_TEMP_4`
+    /// (:2189-2191), then the task ends.
+    fn tick_league_lighting(&mut self) {
+        let Some(state) = self.league_lighting.take() else {
+            return;
+        };
+        match state {
+            LeagueLighting::Running {
+                champion_room,
+                timer,
+                step,
+            } => {
+                let calm = self.flags.get("FLAG_TEMP_2") == Some(true)
+                    && self.flags.get("FLAG_TEMP_5") != Some(true);
+                if !calm {
+                    self.league_lighting = Some(LeagueLighting::Running {
+                        champion_room,
+                        timer,
+                        step,
+                    });
+                    return;
+                }
+                let timer = timer - 1;
+                if timer > 0 {
+                    self.league_lighting = Some(LeagueLighting::Running {
+                        champion_room,
+                        timer,
+                        step,
+                    });
+                    return;
+                }
+                let timers = league_timers(champion_room);
+                let step = (step as usize + 1) % timers.len();
+                self.league_lighting = Some(LeagueLighting::Running {
+                    champion_room,
+                    timer: timers[step],
+                    step: step as u8,
+                });
+            }
+            LeagueLighting::Cancelling { champion_room } => {
+                if self.flags.get("FLAG_TEMP_4") != Some(true) {
+                    self.league_lighting = Some(LeagueLighting::Cancelling { champion_room });
+                }
+            }
+        }
+    }
+
     /// A map script that runs *immediately* (`MapHeaderRunScriptType` →
     /// `RunScriptImmediately`, src/script.c:375-405): no player press, no
     /// field lock of its own — the statements are data juggling
@@ -10907,6 +11033,42 @@ impl FireRedGame {
                 "UpdatePickStateFromSpecialVar8005" => {
                     self.update_fame_pick_state();
                 }
+                // ── M587: the fourth special batch ──
+                // `StartOldManTutorialBattle` (src/battle_setup.c:301-308):
+                // `CreateMaleMon(&gEnemyParty[0], SPECIES_WEEDLE, 5)` plus
+                // `gBattleTypeFlags = BATTLE_TYPE_OLD_MAN_TUTORIAL` and a
+                // slice transition. The port's wild-battle path builds the
+                // male mon; the type flag is recorded (its own cosmetics —
+                // the old man throwing the ball, the OAK OLD MAN controller,
+                // the catch rules it lifts — are a gap the notes name), and
+                // the `waitstate` after the special picks the script back up
+                // when the battle resolves.
+                "StartOldManTutorialBattle" => {
+                    self.pending_encounter = Some(("WEEDLE".to_string(), 5));
+                    self.tutorial_battle = true;
+                    run.wait = ScriptWait::Battle(String::new());
+                    return ScriptFlow::Wait;
+                }
+                // `DoPokemonLeagueLightingEffect` (src/field_specials.c:
+                // 2133-2158): the five Elite Four rooms and the champion's
+                // room call it from `OnResume`, and the task walks that
+                // room's own palette cycle. The port has no BG palette slot
+                // to load (`LoadPalette(…, BG_PLT_ID(7), …)` /
+                // `ApplyGlobalTintToPaletteSlot`), so it keeps the task's
+                // *state* — which room's tables, which step, how many frames
+                // left — and that is a named approximation.
+                "DoPokemonLeagueLightingEffect" => {
+                    self.start_league_lighting();
+                }
+                // `EnterColosseumPlayerSpot` (src/cable_club.c:964-972): seats
+                // the player on the Colosseum's own spot and hands the frame
+                // to the cable-club battle setup (`CreateTask_EnterCableClubSeat`
+                // → `Task_StartWiredCableClubBattle`, which stops the script
+                // context). This port has no link play at all — no cable or
+                // wireless transport to seat a partner from — so, like
+                // `CloseLink` (M578), there is nothing for it to open: the
+                // scripts that call it run on and the world is untouched.
+                "EnterColosseumPlayerSpot" => {}
                 // The names that only answer a value (M576): `special X`
                 // runs them too, the value is just thrown away.
                 name => {
@@ -40654,6 +40816,9 @@ impl GameLoop for FireRedGame {
                 self.camera_shake = Some(shake);
             }
         }
+        // The Pokémon League lighting task (M587) steps every frame it is
+        // armed, like `Task_RunPokemonLeagueLightingEffect`.
+        self.tick_league_lighting();
         // Tower run clock: every frame of play advances the timer, except
         // while the run is parked at the owner (`GetOwnerState` disables the
         // VBlank counter, `TrainerTowerResumeTimer` only re-arms it while
@@ -40840,6 +41005,9 @@ impl GameLoop for FireRedGame {
             if b.is_over() {
                 // Battle over: apply results, grant exp, return to overworld.
                 let mut b = self.battle.take().unwrap();
+                // `gBattleTypeFlags` goes with the battle it described — the
+                // old man's lesson is over with it (M587).
+                self.tutorial_battle = false;
                 let defeated = b.trainer_id.clone();
                 let trainer_name = b.trainer_name.clone();
                 let trainer_last_level = b.trainer_last_level;
