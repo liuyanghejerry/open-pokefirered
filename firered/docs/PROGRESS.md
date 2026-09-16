@@ -7,7 +7,7 @@
 525 个里程碑小节、589 轮迭代；本机测试 **1347** 全绿（app 1076 + data 271），另有
 三个电池：内容回归 **23/23**、**playthrough m01–m08**（新游戏 → 常磐 → 2 号路/常磐
 森林 → 尼比市 → **尼比道馆（灰色徽章 + TM39）** → 3 号路 → 月见山 1F；8/8、
-wall 102s、途中 113 场战斗；**m09 未接**，见下）、
+wall 115s、途中 127 场战斗、11 次白屏；**m09 未接**，见下）、
 visual oracle **二十一**场景——**18 个 0px**，另有 `summary_flip` 26px（历史遗留）、
 `battle_move_anim` **223px**、`battle_move_anim_growl` **371px**（两者 needs_review），
 校准 3/3，外加 `scripts/verify_story_text.py`（192 行 0 diff）与
@@ -22,10 +22,17 @@ B1F↔B2F 四个口、B1F `(45,4)` 与 1F `(18,37)` 开向 Route 4），确认�
 `FLAG_GOT_FOSSIL_FROM_MT_MOON`）与出洞那条链（化石房 → `(5,10)` → B1F 东岛 →
 `(45,4)` → Route 4）。harness 补了两处自愈：`nav_to`/`clear_prompts` 认
 `mode == "warp"`（门/楼梯动画占帧时不再判 stuck）、Route 4 自己的宝可梦中心接进
-`to_mt_moon`（洞里白屏落在洞口旁）。**但 m09 没能接进 `MILESTONES`**：直线腿没问题，
-白屏梯子在"洞里打输 → 从 Route 4 中心走回洞口 → 再下洞"这条重来路线上还会掉
-（`enter_warp` 的 `expect_map` 在白屏发生在半路时误判），函数留在文件里、注册那行
-没加，免得电池红——细节与两条备选修法写在 `docs/regression-m589/notes.md` §三。
+`to_mt_moon`（洞里白屏落在洞口旁）。**但 m09 没接进 `MILESTONES`**。第二轮按 notes 里更干净的那条修法把**白屏做成了
+harness 的一等状态**：端口 `FireRedGame::whiteouts` 计数进 debug state、`Game` 读它、
+`nav_to` 走位途中发现计数上涨就抛 `Whiteout`（`AssertionError` 子类，既有梯子照旧
+接住，只为说清"这次地图变了是队伍全灭被送回回血点"），`heal_at_center` 拆出
+`nurse_heal`（白屏正好把人丢进中心是常态），练级回血阈值 1/2 → 2/3。梯子因此能一轮轮
+重来（`[moon] attempt N … (whiteout: the party fainted, back at …)`），**但单只
+CHARMELEON 撑不住这条腿**：1F 练级 + 洞里七个训练家 + 野怪把血线压得太低（实测累计
+199 场战斗 / 18 次白屏），5 次重试走不完最后两三跳。于是 **m09 的函数与进洞前练级
+（`75400a0`）一起撤掉**（不留未接线的死代码），只留白屏这套基础设施；门表、化石走法
+与三条出路（抓草/电要"扔球"原语、练到 L28+、调试命令补队友——后者与自然流程相悖故
+不做）写在 `docs/regression-m589/notes.md`。
 这一轮没发现新的引擎 bug；测试仍是 app 1076 + data 271。依赖表刷新到
 `docs/regression-m589/dependencies.md`（被拒地图脚本 35 → **34**）。
 
