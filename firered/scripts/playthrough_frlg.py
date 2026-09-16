@@ -1621,16 +1621,22 @@ def m10_cascade(g, ev):
                     continue
                 if clear_prompts(g):
                     continue
-                # the aisle (Diana's sight), then Misty's row
-                if g.st()["y"] >= 16:
-                    g.nav_to(8, 15, tries=120)
-                elif g.st()["y"] >= 9:
-                    g.nav_to(8, 9, tries=120)
-                else:
-                    g.nav_to(8, 7, tries=120)
+                # The room is a pool with a walkway: the aisle runs up the
+                # west lane to Diana's row and then to Misty at (8,6). BFS
+                # finds it; her sight fires on the way in and a sight battle
+                # locks the facing, so the walk and the talk are separate
+                # turns (turning while the lock is on fails).
+                if (g.st()["x"], g.st()["y"]) != (8, 7):
+                    g.nav_to(8, 7, tries=200)
+                    continue
+                try:
                     g.face("up")
-                    g.d.press("a")
-                    g.step(10)
+                except AssertionError:
+                    # the sight battle is still resolving: the next turn
+                    # picks it up at the top of the loop
+                    continue
+                g.d.press("a")
+                g.step(10)
             st = g.st()
             if "FLAG_BADGE02_GET" in st["flags"]:
                 print(f"  [gym] the badge on attempt {attempt}", flush=True)
