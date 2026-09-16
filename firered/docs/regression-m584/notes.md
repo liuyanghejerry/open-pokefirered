@@ -123,3 +123,11 @@ M583 的 `battle_move_anim` 从 **263px 收到 223px**（残留全部落进斩�
 - **第三招**：SCRATCH（斩击+伤害）、GROWL（状态+叫声）之后，下一个值得挑的是
   多精灵+调色板类（EMBER）或两回合类（DIG）——EMBER 需要给 Lv5 的御三家配招，
   得先做一个给精灵加招的 setup 夹具。
+
+## 主代理复跑（推送前）
+
+三份报告由主代理在**推送前 HEAD `be17ba1`** 上重跑并覆盖（`engine_commit` 现即该
+提交）：content **23/23**、playthrough **m01–m05**、visual **21 场景**（18×0px +
+`battle_move_anim` **223px**、新场景 `battle_move_anim_growl` **371px**、
+`summary_flip` 26px）+ **校准 3/3**；另跑 `cargo test -p firered-app` **1057 通过 /
+0 失败**、`-p firered-data` **270 通过**。
