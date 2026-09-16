@@ -62,7 +62,7 @@
 
 ### 1.4 为什么测试没发现
 
-相关测试直接 `teleport()` 越过谜题再开战：`game.rs:8694`（Surge）、`game.rs:9286`（Blaine）。**单元测试全绿与「能否通关」是两件事**——通关基线 `playthrough_frlg.py` 覆盖 **m01–m09**（新游戏 → 常磐 → 2 号路/常磐森林 → 尼比市 → **尼比道馆（灰色徽章）** → 3 号路 → **月见山（B2F 化石）** → 4 号路 → **华蓝市**；M588 立到 m08，M590 把 m09 接上并跑通，见 `docs/regression-m590/notes.md`），但**仍然不触终局**：第二枚徽章（Misty）起的徽章链都不在这条基线里。
+相关测试直接 `teleport()` 越过谜题再开战：`game.rs:8694`（Surge）、`game.rs:9286`（Blaine）。**单元测试全绿与「能否通关」是两件事**——通关基线 `playthrough_frlg.py` 覆盖 **m01–m09**（新游戏 → 常磐 → 2 号路/常磐森林 → 尼比市 → **尼比道馆（灰色徽章）** → 3 号路 → **月见山（B2F 化石）** → 4 号路 → **华蓝市**；M588 立到 m08，M590 把 m09 接上并跑通，见 `docs/regression-m590/notes.md`），但**仍然不触终局**：第二枚徽章（Misty）起的徽章链都不在这条基线里。M591 试过把 m10（华蓝道馆）接上去，实测被华蓝市那张地图挡死（伏击/砍树/单向台阶封住了每一条练级与抓怪路线），实现**整块撤掉**、基线仍停在 m09——实测记录见 `docs/regression-m591/notes.md`。
 
 ### 1.5 修复路径
 
@@ -744,8 +744,8 @@ M379/M380 之后战斗视觉的已知缺口：
 |---|---|---|
 | 真新镇：开场→命名→大木拦截→选御三家→对手战→妈妈治疗→包裹→图鉴 | ✅ | 通关基线 m01–m05 实测通过（`playthrough_frlg.py`） |
 | 常磐 / 常磐森林 / 2 号路 / 尼比（Brock） | ✅ **（M588 连续跑通）** | TM39 已修（M519）；**常磐→2 号路→常磐森林→尼比→道馆打 Brock 拿灰色徽章**现在是 `playthrough_frlg.py` 的 **m06/m07**（自然流程、白屏重试内，含道馆向导带路与 `set_gym_trainers`）；另有回归场景 `pewter-nidoran-call` 与 `game::tests::a_won_trainer_battle_resumes_at_the_macros_event_script` |
+| 华蓝（Misty / 对手伏击 / 被抢民宅→TM28 / 自行车店） | ⚠️（连续基线的下一站，M591 未过） | 单元测试在（`cerulean_gym_misty_battle`、`cerulean_grunt_returns_tm28`、`bike-shop-flag-branch`），但"进城→道馆"这条腿连不上：24/25 号路的草在必经的对手伏击后面、5 号路在砍树后面、月见山回不去，而火系领队打不过伏击里的 SQUIRTLE L18（M591 实测，见 `docs/regression-m591/notes.md`） |
 | 月见山 | ✅（整条腿，m09） | 化石二选一已修（M519）；（`content_regression` 的月见山化石路径 + `game.rs` 化石二选一测试）。M588 的 **m08** 走到月见山 1F；M590 把"进洞→化石→出洞→跳台→华蓝"接成 **m09** 并跑通（门表 `docs/regression-m589/notes.md` 第一节、本轮配方与四个引擎修订见 `docs/regression-m590/notes.md`）|
-| 华蓝（Misty / 对手伏击 / 被抢民宅→TM28 / 自行车店） | ✅ | （`game::tests::cerulean_grunt_returns_tm28`、回归场景 `bike-shop-flag-branch`） |
 | 24-25 号路 / 金钩桥 | ✅ | （`game::tests::route24_25_chain` / `route24_rocket_nugget_and_flute`；**连续基线止步华蓝市**，这段不在 `playthrough_frlg.py` 里，M590 如实记在 `docs/regression-m590/notes.md` §五） |
 | **海边小屋 Bill** | ✅ **（M578 复核改判）** | 空房间是 M373 之前的事：`game::tests::bill_hands_over_the_ss_ticket` 走完"宝可梦形态的 BILL → 同意 → 开细胞分离装置 → 人类 BILL 出现 → 拿到 S.S. TICKET"；`Route25_SeaCottage` 的 script 也在 runnable 集里 |
 | S.S. Anne / CUT | ✅ **（M578 复核改判）** | "船票闸口是死代码"不成立：`game::tests::vermilion_ticket_check` 证明无票被挡+推回、有票放行；`game::tests::ssanne_captain_teaches_cut` 走完上船→走廊→对手→船长→HM01→学 CUT |
