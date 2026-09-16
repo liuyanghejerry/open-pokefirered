@@ -5823,6 +5823,14 @@ pub struct FireRedGame {
     /// reads it back for the scripts' `B_OUTCOME_*` switches
     /// (`src/field_specials.c:153`).
     pub battle_outcome: u8,
+    /// A *lost* battle that still lets the event script which was waiting on
+    /// it continue: `CB2_EndTrainerBattle`'s two non-whiteout branches — the
+    /// early rival's `RIVAL_BATTLE_HEAL_AFTER` and the Trainer Tower's lost
+    /// scene (its own script warps the player out). Everywhere else a loss
+    /// whites out and the waiting script is gone, so `ScriptWait::Battle`
+    /// must not run its next statement (M591: losing to Misty still handed
+    /// over TM03 through her `goto_if_unset FLAG_GOT_TM03_FROM_MISTY` tail).
+    battle_loss_keeps_script: bool,
     /// The overlay a `special` opened for the running script (M576): the
     /// script's `waitstate` holds until it closes (`ScriptContext_Stop` +
     /// the overlay's exit callback calling `ScriptContext_Enable`).
@@ -6222,6 +6230,7 @@ impl FireRedGame {
             money_box: None,
             coins_box: None,
             battle_outcome: 0,
+            battle_loss_keeps_script: false,
             script_overlay: None,
             trade_mon: None,
             tower_board: false,
@@ -10379,6 +10388,17 @@ impl FireRedGame {
                 // `sTrainerABattleScriptRetAddr`, the macro's own label. That
                 // is where every gym leader sets the badge flag (M588).
                 let end = self.battle_end_script.take();
+                if self.battle_outcome == 2 && !self.battle_loss_keeps_script {
+                    // A lost trainer battle whites out (`CB2_EndTrainerBattle`:
+                    // `IsPlayerDefeated` -> `CB2_WhiteOut`): the player wakes
+                    // at a heal point and the script that was waiting on the
+                    // battle never runs its next statement. The two exceptions
+                    // set `battle_loss_keeps_script`.
+                    self.battle_loss_keeps_script = false;
+                    self.script_run = None;
+                    return;
+                }
+                self.battle_loss_keeps_script = false;
                 if self.battle_outcome == 1 {
                     if let Some(label) = end {
                         // the run's own root, the way `step_script` resolves it
@@ -15403,6 +15423,11 @@ impl FireRedGame {
                     // back on their feet; the script's own
                     // `…_WarpToLobbyLost` heals and warps when it is running.
                     self.whiteout();
+                } else {
+                    // The tower's lost scene is a script, not a whiteout
+                    // (`CB2_EndTrainerBattle`'s non-defeat branch): the run
+                    // must go on inside it.
+                    self.battle_loss_keeps_script = true;
                 }
                 return;
             }
@@ -22246,6 +22271,46 @@ mod tests {
         g.teleport(8, 18);
         step(&mut g, GbButton::Down, STEP);
         assert_eq!(g.map.name(), "CeruleanCity");
+    }
+
+    /// A *lost* gym-leader battle must not run her post-battle script: a
+    /// defeat whites the player out (`CB2_EndTrainerBattle` ->
+    /// `CB2_WhiteOut`), so the run waiting on the battle never reaches
+    /// `goto_if_unset FLAG_GOT_TM03_FROM_MISTY, …_GiveTM03`. Before M591 it
+    /// did: a lost Misty fight still handed over TM03 and set its flag, and
+    /// every other leader's tail (badge-adjacent items, rival gifts) was
+    /// exposed the same way.
+    #[test]
+    fn a_lost_leader_battle_does_not_hand_over_the_tm() {
+        let mut g = game_on("CeruleanCity_Gym", 8, 7);
+        // Diana watches the aisle: her sight must not swallow the challenge.
+        g.defeated_trainers.push("PICNICKER_DIANA".into());
+        assert!(g.party[0].level < 18, "the starter cannot beat Misty");
+        press(&mut g, GbButton::Up); // face Misty at (8,6)
+        press(&mut g, GbButton::A);
+        assert!(g.battle.is_some(), "Misty's challenge starts");
+        assert_eq!(
+            g.battle.as_ref().unwrap().trainer_id.as_deref(),
+            Some("LEADER_MISTY")
+        );
+        run_battle_to_completion(&mut g);
+        // The script's wait is processed on the frame after the battle ends.
+        idle_frames(&mut g, 4);
+        // The loss whites the player out (the party cannot win this one).
+        assert!(!g.has_flag("FLAG_BADGE02_GET"), "no badge on a loss");
+        assert!(
+            !g.has_flag("FLAG_GOT_TM03_FROM_MISTY"),
+            "the handout's own flag stays unset"
+        );
+        assert_eq!(g.bag.count("TM03"), 0, "no TM on a loss");
+        assert!(
+            g.script_run.is_none(),
+            "the script waiting on the lost battle is gone"
+        );
+        assert!(
+            !g.defeated_trainers.iter().any(|t| t == "LEADER_MISTY"),
+            "a loss does not mark her beaten"
+        );
     }
 
     /// Pokémon Center: door in, nurse heals through the counter, door out.
@@ -41832,7 +41897,10 @@ impl GameLoop for FireRedGame {
                     if lost {
                         if flags & 1 != 0 {
                             // RIVAL_BATTLE_HEAL_AFTER (include/constants/
-                            // battle.h:72).
+                            // battle.h:72). The script goes on (`CB2_ReturnToField
+                            // ContinueScriptPlayMapMusic`), so the battle wait
+                            // must not tear it down.
+                            self.battle_loss_keeps_script = true;
                             self.heal_party();
                         } else {
                             self.whiteout();
