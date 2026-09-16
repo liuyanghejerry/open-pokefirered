@@ -9986,8 +9986,14 @@ impl FireRedGame {
                 "goto_if_not_defeated" | "call_if_not_defeated" => {
                     !game.has_flag(&format!("FLAG_DEFEATED_{}", a.trim_start_matches("TRAINER_")))
                 }
-                // FireRed has no Quest Log: the macro's guard is always false
-                // (src/quest_log.c is GBA-Sapphire only), so it never jumps.
+                // `goto_if_questlog DEST` (asm/macros/event.inc:1837-1842) is
+                // `special GetQuestLogState` + `compare VAR_RESULT, 2` +
+                // `goto_if_eq` — it jumps only while a Quest Log *playback* is
+                // running (`QL_PLAYBACK_STATE_RUNNING`, the `gQuestLogState`
+                // src/quest_log.c:291-294 hands back). This port records and
+                // replays no Quest Log, so that state is never 2 and the
+                // branch never jumps — which is exactly what normal play does
+                // in the ROM too (the guard only fires during a playback).
                 "goto_if_questlog" => false,
                 _ => false,
             }

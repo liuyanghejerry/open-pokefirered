@@ -764,15 +764,19 @@ def pewter_nidoran_call(s):
     g.step(4)
     require(g.st().get("script") == "PewterCity_House1_EventScript_LittleBoy",
             f"the executor did not take the script: {g.st().get('script')}")
-    first = g.interact()
-    require("NIDORAN" in first, f"first line changed: {first!r}")
+    # Read the box that is *already* up, then page it out: with the executor's
+    # own frame semantics (M585: a script runs until it waits) the `call`'s box
+    # can open in the very frame the first one closes, so `interact`'s own
+    # "one box" reading is not what pins the two lines — the state is.
+    opening = " ".join(g.st().get("dtext") or [])
+    require("NIDORAN, sit!" in opening, f"the opening box changed: {opening!r}")
     s.observe("first box")
-    # The `call`'s own line follows ("…NIDORAN: Nidoran…" style): one more box.
-    second = g.interact()
-    require(second and second != first, f"the called label's line is missing: {second!r}")
+    called = g.interact()
+    require("Bowbow!" in called, f"the called label's line is missing: {called!r}")
     s.observe("called label's line")
-    # Close that box: the script's remaining `waitmoncry` (a 24-frame cue),
-    # `call EventScript_RestorePrevTextColor`, `release` and `end` then run out.
+    # Close that box: the script's remaining `waitmoncry` (the cry's own
+    # length, M585), `call EventScript_RestorePrevTextColor`, `release` and
+    # `end` then run out.
     g.cmd(cmd="skip_dialogue")
     g.step(60)
     require(g.st().get("script") is None, "the script did not finish")

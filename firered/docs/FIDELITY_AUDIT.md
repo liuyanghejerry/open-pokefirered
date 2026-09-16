@@ -385,6 +385,16 @@ Pursuit 等原作 quirk；**双打敌方会用道具**——`AI_TrySwitchOrUseIt
   `special`/`specialvar` 还缺 **97 个名字**（**只差 special 的脚本 28 条**）。
 - 原作靠 `src/script.c` 字节码解释器驱动 24850 行 `data/maps/*/scripts.inc`；
   本仓库**没有完整 VM**（`scr_cmd`/ScriptContext 零命中），上面这条是它的线性替代。
+- **M585 的两处执行器语义按原作改对**（审阅者逐条核对发现的偏差）：
+  ① **帧语义**——原作 `ScriptContext_RunScript`（src/script.c:82）一帧内连续
+  `RunScriptCommand`，直到某条指令要求等待；端口此前每帧最多 4 条（起始帧 32），
+  等于给所有过场偷偷加了节拍。现在一帧跑到该等的地方才停，只留 `SCRIPT_SANITY_CMDS`
+  = 256 条/帧的**端口自保**（防畸形语句表把一帧卡死，原作没有这个上限）。场景节奏
+  从此一律由 `delay`/`waitmovement`/`msgbox`/`waitse` 这类显式等待决定。
+  ② **声音等待**——`waitse`/`waitfanfare`/`waitmoncry` 等的是声音**本身的长度**
+  （`IsSEPlaying` src/sound.c:612-619 / `IsFanfareTaskInactive` src/scrcmd.c:909-918 /
+  `IsCryFinished` :2097-2101），端口此前一律按固定 24 帧。现在按资产自带的时长
+  （SE 与 fanfare 走 m4a 序列帧数、叫声走渲染秒数 × 60），不依赖 `audio` feature。
 - **以下是 M565 之前记的根因，保留作背景；过时的数字已就地更新**：
   - `coord_events` 原先是裸 `serde_json::Value`、**零消费**（M519 起已是有类型的
     `CoordEvent` + 按 `var_value` 武装的触发器派发，`firered-data/src/events.rs`）。

@@ -9,8 +9,11 @@
 //! port's supported set — a half-executed scene is worse than the hand-written
 //! line the port shows today, so anything else falls back wholesale.
 //!
-//! `goto_if_questlog` counts as supported but is **never taken**: it guards the
-//! Quest Log, which the GBA games (and so this ROM) do not have.
+//! `goto_if_questlog` counts as supported but is **never taken**: the macro
+//! (asm/macros/event.inc:1837-1842) jumps only while a Quest Log playback is
+//! running (`special GetQuestLogState` + `compare VAR_RESULT, 2`), and this
+//! port records no Quest Log, so that state is never reached — the same
+//! answer normal play gives in the ROM.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
