@@ -434,11 +434,19 @@ def clear_prompts(g):
 
 
 def leave_center(g):
-    """The Poké Center door: the tile in front of the warp, then down."""
-    g.nav_to(7, 7)
-    g.d.press("down")
-    g.step(20)
-    g.wait("control_ready", 600)
+    """The Poké Center door: the tiles in front of the warp sit at y=7, the
+    warp itself at y=8 (every Center shares the layout). A whiteout can drop
+    us here with the nurse's heal line still up, and those presses go to the
+    box — so clear it and retry until the map actually changes."""
+    for _ in range(4):
+        clear_prompts(g)
+        g.nav_to(7, 7)
+        g.d.press("down")
+        g.step(20)
+        g.wait("control_ready", 600, must=False)
+        if not g.st()["map"].endswith("_PokemonCenter_1F"):
+            return
+    raise AssertionError(f"still inside the Center: {g.pos()}")
 
 
 def wait_for(g, predicate, frames=4000, chunk=20, what="condition"):
@@ -1555,14 +1563,18 @@ def m10_cascade(g, ev):
                            route_back=back_to_route24, tries=90)
     print(f"  [gym] caught {oddish['sp']} L{oddish['lv']} ({oddish['moves']})",
           flush=True)
-    # The answer fights by switch (`party_lead` cannot move it: SWEET_SCENT is
-    # a field move, which shifts the party menu's SWITCH row).
+    # The answer leads for its own full exp share: `party_lead` computes the
+    # party menu's SWITCH row from the mon's field moves (SWEET_SCENT counts),
+    # so a caught ODDISH can be moved up after all.
     slot = len(g.st()["party"]) - 1
-    battles = train_by_switch(g, slot, 18, patch, "Route24",
-                              recover=back_to_route24, heal=top_up,
-                              max_battles=120, item="POTION")
-    lead = g.st()["party"][slot]
-    require(lead["sp"] == "ODDISH" and lead["lv"] >= 18,
+    g.party_lead(slot)
+    require(g.st()["party"][0]["sp"] == "ODDISH",
+            f"the Oddish did not take the lead: {g.st()['party'][0]}")
+    battles = grind_lead(g, target=16, patch=patch, map_name="Route24",
+                         recover=back_to_route24, heal=top_up, max_battles=45,
+                         item="POTION", avoid_grass=False)
+    lead = g.st()["party"][0]
+    require(lead["sp"] == "ODDISH" and lead["lv"] >= 16,
             f"the gym answer ended at {lead['sp']} L{lead['lv']} after "
             f"{battles} battles")
     require("ABSORB" in lead["moves"], f"ABSORB is gone: {lead['moves']}")

@@ -558,7 +558,7 @@ fn main() {
         };
         let mut game = game;
         game.debug_save_path = cli.save.as_ref().map(std::path::PathBuf::from);
-        if let Err(e) = debug_srv::run_headless_debug(game, port) {
+        if let Err(e) = firered_app::debug_srv::run_headless_debug(game, port) {
             eprintln!("debug server error: {e}");
             std::process::exit(1);
         }
