@@ -6485,6 +6485,9 @@ impl FireRedGame {
         if let Some(b) = &self.battle {
             v["battle"] = json!({
                 "foe": b.enemy.species, "foe_lv": b.enemy.level,
+                // Turn order inputs (M583): the two effective speeds.
+                "speeds": [b.debug_eff_speed(true), b.debug_eff_speed(false)],
+                "player_first": b.debug_player_first(),
                 "foe_hp": b.enemy.hp, "foe_max": b.enemy.max_hp,
                 "phase": b.debug_phase(),
                 "hp": b.player.hp, "max": b.player.max_hp,
@@ -6496,6 +6499,13 @@ impl FireRedGame {
                 // greeting is paged, then the frame count of its timeline.
                 "sendout": b.sendout_t,
                 "foe_sendout": b.foe_sendout_t,
+                // The running battle-anim script (M583): its label and how
+                // many frames it has run, so an oracle scene can shoot the
+                // same animation frame on both sides.
+                "anim": b.move_anim.as_ref().map(|a| json!({
+                    "label": a.script_label(),
+                    "frame": a.frame,
+                })),
             });
         }
         if let Some(d) = &self.double_battle {
@@ -34552,11 +34562,15 @@ mod tests {
         g.update(&input);
         pump_encounter(&mut g);
         if let Some(b) = g.battle.as_mut() {
-            b.enemy.hp = 1;
-            b.debug_weaken_enemies(1);
+            // A foe that survives the strike: the hit feedback lands with the
+            // damage — after the move's own animation (M583) — so the battle
+            // has to still be running when it does.  A one-hit KO ends the
+            // battle first and the deferred shake never gets to play.
+            b.enemy.hp = 200;
+            b.enemy.max_hp = 200;
         }
         choose_move(&mut g, 0);
-        // Resolving begins: the attack step sets the enemy shake.
+        // Resolving begins: the attack step arms the enemy shake.
         let mut seen_anim = false;
         for _ in 0..40 {
             input.begin_frame();
@@ -34584,6 +34598,60 @@ mod tests {
             assert!(b.hit_anim.is_none(), "animation decays after a few frames");
             b.debug_weaken_enemies(1);
         }
+    }
+
+    /// M583: a strike's damage reaches the *healthboxes* when its animation
+    /// ends — the port applies the damage up front, so the boxes hold the
+    /// pre-strike value while the move plays (that is what the ROM frame
+    /// shows), and the hit jitter rides the same beat.
+    #[test]
+    fn strike_damage_and_jitter_wait_for_the_animation() {
+        let mut g = game_on("Route1", 10, 6);
+        g.pending_encounter = Some(("PIDGEY".to_string(), 2));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        let before = g.battle.as_ref().unwrap().enemy.hp;
+        choose_move(&mut g, 0);
+        let mut lagged = 0;
+        let mut caught_up = 0;
+        let mut jitter_seen = false;
+        for _ in 0..200 {
+            input.begin_frame();
+            g.update(&input);
+            let Some(b) = g.battle.as_ref() else { break };
+            if b.enemy.hp < before {
+                // Only the *player's* strike is being tracked: while its
+                // animation plays the enemy's box shows the old number and no
+                // jitter has started; after it ends the box catches up.
+                let player_strike = b
+                    .move_anim
+                    .as_ref()
+                    .map(|a| !a.enemy_is_attacker());
+                if player_strike == Some(true) {
+                    assert_eq!(
+                        b.hp_show[1],
+                        Some(before),
+                        "the box holds the pre-strike HP while the move plays"
+                    );
+                    assert!(
+                        b.hit_anim.is_none(),
+                        "the victim's jitter waits for the animation"
+                    );
+                    lagged += 1;
+                } else {
+                    assert_eq!(b.hp_show[1], None, "and catches up at the end");
+                    caught_up += 1;
+                    if b.hit_anim.is_some() {
+                        jitter_seen = true;
+                    }
+                }
+            }
+        }
+        assert!(lagged > 5, "several frames of lag (got {lagged})");
+        assert!(caught_up > 5, "and then the catch-up (got {caught_up})");
+        assert!(jitter_seen, "the jitter plays after the animation");
     }
 
     /// Icefall Cave maze (Four Island) + Lorelei's house talk.
