@@ -567,23 +567,27 @@ M379/M380 之后战斗视觉的已知缺口：
 - `monbg`/`clearmonbg` 的图层语义未做：本端口的绘制顺序（背景 → 宝可梦 → 特效精灵）
   与"monbg 把 battler 放到 BG 层、特效 OBJ 在其上"一致，剩余的差别只在
   battler 与 BG 层的滚动耦合（跟背景一起晃的招式）。
-- 时长（**M572 重述**）：**19/356 招（5.3%）的动画时长 >50% 由兜底的默认生命期决定**。
+- 时长（**M582 重述**）：**17/356 招（4.8%）的动画时长 >50% 由兜底的默认生命期决定**。
   口径 = `firered-app --move-anim-lifetime-audit`（M571 新增）：`model_share =
-  (frames − 把全部兜底生命期置 0 后的帧数) / frames`；仍走兜底路径的名字 **393 个**
-  （其中**真的占帧数**的 **164 个**）、合计覆盖 **3088 帧**，全体招式的默认帧占比 **8.65%**，
-  184/356 招已完全由确定模型决定。
-  两轮的收口：M571 按"覆盖帧数"排序移植头部 22 个模板（覆盖帧 4930 → 3645、
-  `model_share > 0.5` 的招式 34 → 20、走兜底路径的名字 442 → 404）；
-  **M572 补上三个框架级缺口**——锚点坐标模型（`sBattlerCoords` + 回调上下文）、
-  squash 挤压框架（`SetSpriteSquashParams`/`RunSpriteSquash`）、任务中途创建精灵的
-  子弹通道（含存活计数）——并收掉 11 个头部名字（覆盖帧 3645 → 3088、
-  `model_share > 0.5` 20 → 19、真占帧数的名字 175 → 164）。
+  (frames − 把全部兜底生命期置 0 后的帧数) / frames`；仍走兜底路径的名字 **380 个**
+  （其中**真的占帧数**的 **152 个**）、合计覆盖 **2652 帧**，全体招式的默认帧占比 **7.40%**，
+  198/356 招已完全由确定模型决定。
+  三轮的收口：M571 按"覆盖帧数"排序移植头部 22 个模板（4930 → 3645、`model_share
+  > 0.5` 34 → 20、走兜底路径 442 → 404）；**M572 补上三个框架级缺口**——锚点坐标模型
+  （`sBattlerCoords` + 回调上下文）、squash 挤压框架、任务中途创建精灵的子弹通道
+  （含存活计数）——收掉 11 个头部名字（3645 → 3088、20 → 19、真占帧数 175 → 164）；
+  **M582 补最后两块硬骨头**——硬件淡变单例（`BeginHardwarePaletteFade` 一族）与
+  `gFlyingSandCrescent` 的斜飞沙带——再批量啃掉 6 个精灵模板 + 5 个视觉任务
+  （3088 → 2652、19 → 17、真占帧数 164 → 152）。
   动画时长本身也吃到了：**GRASS_WHISTLE 从计划 114 修到 163（ROM 220，delta
-  +106 → +57）**、SING 99 → 148、ROAR 113 → 137、HARDEN delta +70 → +3；
-  14 招精测两轮都零退步、top50 中位差 +16 → +13 → +13。
+  +106 → +57）**、SING 99 → 148、ROAR 113 → 137、HARDEN delta +70 → +3、
+  ENCORE +34 / FLATTER +34（硬件淡变）、SANDSTORM/HEAT_WAVE +9（沙带）；
+  14 招精测三轮都零退步、top50 中位差 +16 → +13 → +13 → +13
+  （M582 有一处如实变差：TICKLE 的 delta +53 → +57，因为水泡的真实寿命 21 帧
+  比 25 帧兜底短，见 `regression-m582/notes.md` §5）。
   排序方法、覆盖曲线、移植清单与残留清单见 `docs/regression-m571/notes.md`、
-  `docs/regression-m572/notes.md` 与各自的 `template_ranking.txt`、
-  `lifetime_audit.json`、`model_sensitivity.json`。
+  `docs/regression-m572/notes.md`、`docs/regression-m582/notes.md` 与各自的
+  `template_ranking.txt`、`lifetime_audit.json`、`model_sensitivity.json`。
   ⚠️ 旧记的 **227/356（64%）** 出自 `docs/audits/2026-09-12/.../model_sensitivity.json`
   的 M366 前旧口径（生成脚本已不在仓库、该文件自身行数与 meta 也不自洽），
   **与现在的数字不可直接比较**。

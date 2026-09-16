@@ -3,14 +3,26 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M581：回合末表补完）**：
-517 个里程碑小节、581 轮迭代；本机测试 **1320** 全绿（app 1050 + data 270），另有
+**当前状态（M582：招式动画残留头部——硬件淡变 / 沙带 / 24 帧档批量）**：
+518 个里程碑小节、582 轮迭代；本机测试 **1324** 全绿（app 1054 + data 270），另有
 三个电池：内容回归 **23/23**、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、
 最差 26px = 0.07%），校准 3/3，外加 `scripts/verify_story_text.py`（192 行台词 0 diff、
 两层校验、注入故障校准 3/3）与 `scripts/verify_script_coverage.py`（对象脚本
 **1215/1250 runnable / 127 命令 / 53 个 special 名字**、0 problems、注错校准 3/3；
 另一张 **coord/bg 触发器表 458/491**）。
+
+最近一轮（M582）把 M572 记下的两块硬骨头收掉：**硬件淡变单例**
+（`BeginHardwarePaletteFade` 一族——`delayCounter` 初始化为 delay 所以首个单位
+立刻落地、过冲只置收尾标志、下一帧 VBlank 的 `UpdateBlendRegisters` 才清
+`active`）与 **`gFlyingSandCrescentSpriteTemplate`**（绝对 x = -64 起飞的 8.8
+定点斜飞沙带，**只测远端屏界**）；再按 `template_ranking.txt` 的残留排序批量啃掉
+6 个精灵模板 + 5 个视觉任务（horn hit / web thread / eye sparkle / water bubble /
+rock fragment / large flame scatter + stretch-and-disappear / defense-curl deform /
+slack-off squish / shake-and-sink / fade-from-invisible）。兜底覆盖帧
+**3088 → 2652（−14.1%）**、`model_share > 0.5` 的招式 **19 → 17**、默认帧占比
+**8.65% → 7.40%**、完全确定招式 **184 → 198**；14 招精测逐条不变、top50 中位差仍
+**+13**。详见 `docs/regression-m582/notes.md`。
 
 最近一轮（M581）把 M569 留下的**回合末空段全部补完**（单打与双打同一套表）：
 **UPROAR / THRASH** 有了实体（锁长 `2 + Random()%4`、锁定期照打伤害、失去回合直接
@@ -14785,3 +14797,63 @@ M569 把两套引擎都改成原作那两张表驱动之后，逐只链里还留
       电梯选层、Silph 的 11 层列表、记录板的 `ShowBattleRecords` 都是它，触发器与对象
       两侧同时收 8–10 条），或先把 White Herb / Mental Herb 这一小族道具补进
       `ITEMEFFECT_NORMAL` 与 `ITEMEFFECT_MOVE_END`。
+
+## 里程碑（第五百八十二轮：招式动画残留头部——硬件淡变 / 沙带 / 24 帧档批量）
+
+M572 的 notes 把"下一刀"写成两块硬骨头（硬件淡变、`gFlyingSandCrescent`）
+加"按覆盖帧数批量啃 24 帧档"。本轮三件都做。
+
+- **① 硬件淡变单例**（提交 `74d732e`）：`BeginHardwarePaletteFade` 一族
+  （palette.c:684-760）与软件淡变不是一回事——`delayCounter` 初始化成 `delay`
+  所以**第一次更新就走 1 个单位**、之后每 delay+1 帧走 1 个；越过 targetY 的
+  那一帧只置收尾标志，**下一帧** VBlank 里的 `UpdateBlendRegisters`
+  （`TransferPlttBuffer` 调用，排在当帧 `UpdatePaletteFade` 之前）才清 `active`。
+  端口 `HwFade::tick()` 一帧做这两件事，`AnimTask_HardwarePaletteFade`
+  装成 `TaskMachine::HardwareFade`（bind 单例，单例 idle 就销毁自己，所以比
+  淡变多活一帧）。ENCORE 182 → 216、FLATTER 105 → 139。
+- **② `gFlyingSandCrescentSpriteTemplate`**（提交 `d80be7a`）：
+  `AnimFlyingSandCrescent`（battle_anim_rock.c:484-523）——绝对 x = -64
+  （敌方攻击者且 args[3] 非 0 时翻到 304 向左飞）、每帧 `data[3] += args[1]`、
+  `x2 += data[3] >> 8`、低 8 位回掩的 8.8 定点斜飞，**只测远端屏界**。
+  SANDSTORM 119 → 128、HEAT_WAVE 121 → 130。
+- **③ 24/25 帧档批量**（提交 `8542982`）：按 M572 末的覆盖帧排序收掉 6 个精灵
+  模板（horn hit 52 / web thread 44 / eye sparkle 39 / water bubble 29 /
+  rock fragment 28 / large flame scatter 25）与 5 个视觉任务
+  （stretch-and-disappear、defense-curl deform、slack-off squish、
+  shake-and-sink、fade-from-invisible）。其中 **web thread 有个坑**：
+  `args[2]` 不是帧数——`InitAnimLinearTranslationWithSpeed` 把它当 duration 算出
+  每帧速度 `(|dx| << 8)/args[2]` 写回 `data[0]`（`sTransl_Speed` 与
+  `sTransl_Duration` 共用这一格），`AnimTranslateLinear` 倒数的正是这个速度。
+- **数字**：兜底覆盖帧 **3088 → 2652（−14.1%）**、走兜底路径的名字 **393 → 380**
+  （真占帧数的 **164 → 152**）、`model_share > 0.5` **19 → 17**、默认帧占比
+  **8.65% → 7.40%**、完全确定招式 **184 → 198**。
+- **真机对照**：14 招精测**逐条不变**；top50 中位差 **+13 → +13**、平均
+  +16.0 → +15.6、±10 内 **14 → 15**。**一处如实变差**：TICKLE 151 → 147
+  （delta +53 → +57）——水泡的真实寿命 21 帧比 25 帧兜底短，兜底常数此前在替
+  未建模的时长背书（与 M571 的 GRASS_WHISTLE 同类，notes §5 记账）。
+- **回归**：app **1054 全绿**（基线 1050 + 4）、data **270 全绿**；差分自测
+  **三层全 PASS**（356 招 frames + SFX 逐条相同）；三电池全跑（`rm -rf` 输出目录）：
+  内容回归 **23/23**、playthrough **m01–m05 全 pass**、visual oracle
+  **19 场景全 pass**（18 个 0px + `summary_flip` 26px）+ 校准 3/3，
+  **报告归档在 `docs/regression-m582/`**（`battery.log` + 三份 JSON）。
+
+- [x] **1324 测试全绿**（app 1054 + data 270），内容回归 23/23、playthrough
+      m01–m05、visual oracle 十九场景 0px + 校准 3/3，差分 `--selftest` 三层 PASS。
+      证据 `docs/regression-m582/notes.md`（两块硬骨头的 decomp 行号与顺序细节、
+      11 个名字的移植依据、"web thread 的 args[2] 不是帧数"的坑、真机对照与
+      TICKLE 的如实记账、电池报告归档）。
+- [ ] 未做：**`gJumpKickSpriteTemplate`（44）**——`AnimJumpKick →
+      AnimSlideHandOrFootToTarget → AnimTravelDiagonally` 是一条定位+对角飞+销毁
+      的链，要连 `AnimTravelDiagonally` 一起读；**`gLinearStingerSpriteTemplate`
+      （43）**——`AnimTranslateStinger` 有多重镜像/角度分支；
+      **`gSlideMonToOffsetAndBackSpriteTemplate`（32）**——精灵把锚点 x2/y2
+      存下来平移再放回，需要新的步进机；**`gEndureEnergySpriteTemplate`（40）**
+      做了也没收益（真实寿命 24+1 恰好等于 25 帧兜底）；
+      其余约 110 个 24 帧档（AcidArmor / RolePlaySilhouette / MonToSubstitute /
+      CreateSurfWave / AirCutterProjectile / WaterSpoutRain / Rollout / Flash /
+      TormentAttacker / GlareEyeDots / FrozenIceCube / ShakeBattleTerrain 等）
+      都要连它们的精灵或对战状态量一起做，名单与覆盖帧见
+      `docs/regression-m582/template_ranking.txt`。
+- [] 下一刀：把 `gJumpKick` 与 `gSlideMonToOffsetAndBack` 这两条"精灵链"收掉
+      （都是坐标模型能覆盖的范围），再回头啃 24 帧档里依赖对战状态的几个
+      （rollout 计数、招式威力、地形）；或者掉头推进 v1.1 的其它战线。
