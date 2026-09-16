@@ -6263,6 +6263,14 @@ impl FireRedGame {
         };
         game.center_camera();
         game.camera.update(0.0);
+        // A fresh game boots *on* the map, the way a warp lands there: the
+        // map's own OnLoad / OnResume / warp-into-map scripts run (M586) —
+        // `InitMapFromSavedGame` (src/fieldmap.c:97-101) runs the OnLoad one
+        // for a loaded save, and everything else follows the field callback.
+        let initial = game.map.name().to_string();
+        game.run_map_script_now(&initial, "on_load");
+        game.run_map_script_now(&initial, "on_resume");
+        game.run_map_warp_into_table(&initial);
         Ok(game)
     }
 
@@ -9791,6 +9799,166 @@ impl FireRedGame {
         true
     }
 
+    /// Start a run at one *entry label* inside a compiled root (M586): a map
+    /// script's `ON_FRAME_TABLE` rows name blocks of the table label's own
+    /// closure (`map_script_2 VAR, VALUE, DEST`), and the executor resolves
+    /// sub-labels inside the root's statement map.
+    fn start_script_at(&mut self, root: &str, entry: &str, owner: Option<usize>) -> bool {
+        if self.script_run.is_some() {
+            return false;
+        }
+        let Some(script) = firered_data::object_scripts::get(root)
+            .or_else(|| firered_data::object_scripts::get_trigger(root))
+        else {
+            return false;
+        };
+        if !script.stmts.contains_key(entry) {
+            return false;
+        }
+        self.script_run = Some(ScriptRun {
+            label: root.to_string(),
+            owner,
+            frames: vec![(entry.to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        self.tick_script_run_budget(SCRIPT_SANITY_CMDS);
+        true
+    }
+
+    /// Maps whose own script table still loses to the hand-written scene
+    /// (M586). The rows are the ROM's, and the data is compiled and runnable —
+    /// what is missing is the *port side*: these scenes are reconstructions
+    /// the data cannot replace yet (each entry says why), so the hand-written
+    /// path stays the authority for them until that round.
+    const MAP_SCRIPTS_HAND_WRITTEN: &'static [(&'static str, &'static str)] = &[
+        (
+            "ViridianCity_Mart",
+            "the OAK'S PARCEL scene is a hand-written reconstruction with its own dialogue",
+        ),
+        (
+            "FourIsland",
+            "the rival-on-the-dock scene is hand-written; its script needs the rival walk-on port",
+        ),
+        (
+            "FourIsland_IcefallCave_Back",
+            "the Lorelei/icefall chain is hand-written (setrespawn/maplayoutindex)",
+        ),
+        (
+            "SaffronCity_PokemonTrainerFanClub",
+            "the first-fans scene is hand-written (fan counters, per-member poses)",
+        ),
+        (
+            "PokemonLeague_LoreleisRoom",
+            "the league rooms' banners are hand-written",
+        ),
+        ("PokemonLeague_BrunosRoom", "同上"),
+        ("PokemonLeague_AgathasRoom", "同上"),
+        ("PokemonLeague_LancesRoom", "同上"),
+        (
+            "TrainerTower_Lobby",
+            "the tower lobby's own OnLoad/OnFrame ride the tower's port-side state machine",
+        ),
+        ("TrainerTower", "the tower floors' OnResume rides the same state machine"),
+    ];
+
+    /// Whether `map`'s `tag` script may run from data (see
+    /// [`Self::MAP_SCRIPTS_HAND_WRITTEN`]).
+    fn map_script_wired(map: &str, tag: &str) -> bool {
+        // The tower's own scripts are shared by a whole family of maps
+        // (`TrainerTower_OnResume` / `_OnFrame` live in the floors' data), so
+        // an entry also covers every map whose name starts with it.
+        !Self::MAP_SCRIPTS_HAND_WRITTEN.iter().any(|(m, _)| {
+            (map == *m || map.starts_with(&format!("{m}_")))
+                && matches!(
+                    tag,
+                    "on_frame"
+                        | "on_load"
+                        | "on_transition"
+                        | "on_resume"
+                        | "on_return_to_field"
+                        | "on_warp_into_map"
+                )
+        })
+    }
+
+    /// A map script that runs *immediately* (`MapHeaderRunScriptType` →
+    /// `RunScriptImmediately`, src/script.c:375-405): no player press, no
+    /// field lock of its own — the statements are data juggling
+    /// (`setvar`/`call`/`setobjectxyperm`…), and the port runs them through
+    /// the same executor as everything else. Returns true when the script was
+    /// taken over (the caller's hand-written path then stands down).
+    fn run_map_script_now(&mut self, map: &str, tag: &str) -> bool {
+        if !Self::map_script_wired(map, tag) {
+            return false;
+        }
+        let Some(label) = firered_data::object_scripts::map_script_label(map, tag) else {
+            return false;
+        };
+        if !firered_data::object_scripts::is_map_label_runnable(label) {
+            return false;
+        }
+        let label = label.to_string();
+        self.start_script(&label, None)
+    }
+
+    /// `TryRunOnWarpIntoMapScript` (src/script.c:479-490 →
+    /// `MapHeaderCheckScriptTable(MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE)`): the
+    /// same variable comparison as the frame table, run once when the objects
+    /// have just been spawned.
+    fn run_map_warp_into_table(&mut self, map: &str) -> bool {
+        if self.script_run.is_some() || !Self::map_script_wired(map, "on_warp_into_map") {
+            return false;
+        }
+        let Some(label) = firered_data::object_scripts::map_script_label(map, "on_warp_into_map")
+        else {
+            return false;
+        };
+        if !firered_data::object_scripts::is_map_label_runnable(label) {
+            return false;
+        }
+        for (var, value, dest) in firered_data::object_scripts::map_script_table(label) {
+            if self.var_value(var) == self.token_value(value) {
+                let dest = dest.to_string();
+                let root = label.to_string();
+                return self.start_script_at(&root, &dest, None);
+            }
+        }
+        false
+    }
+
+    /// `TryRunOnFrameMapScript` (src/script.c:463-475), called every frame
+    /// from the field (`src/field_control_avatar.c:212`): walk the map's
+    /// `ON_FRAME_TABLE` rows — `MapHeaderCheckScriptTable`, :407-432 — and
+    /// start the first whose two values match (`VarGet(var1) == VarGet(var2)`,
+    /// where a value that is not a var reads as itself). The script then owns
+    /// the field until it ends, exactly like the ROM's
+    /// `ScriptContext_SetupScript`.
+    fn try_run_on_frame_map_script(&mut self) -> bool {
+        if self.script_run.is_some() {
+            return false;
+        }
+        let map = self.map.name().to_string();
+        if !Self::map_script_wired(&map, "on_frame") {
+            return false;
+        }
+        let Some(label) = firered_data::object_scripts::map_script_label(&map, "on_frame") else {
+            return false;
+        };
+        if !firered_data::object_scripts::is_map_label_runnable(label) {
+            return false;
+        }
+        for (var, value, dest) in firered_data::object_scripts::map_script_table(label) {
+            if self.var_value(var) == self.token_value(value) {
+                let dest = dest.to_string();
+                let root = label.to_string();
+                return self.start_script_at(&root, &dest, None);
+            }
+        }
+        false
+    }
+
     /// One frame of the running object script: it runs until the script waits
     /// (`ScriptContext_RunScript`'s own loop) or the sanity cap is reached.
     fn tick_script_run(&mut self) {
@@ -9884,8 +10052,16 @@ impl FireRedGame {
             }
             ScriptWait::Door => {
                 // `IsDoorAnimationStopped` (src/field_door.c): the animation
-                // runs its 16 frames, then the script moves on.
-                if self.scene_door.is_some() {
+                // runs its 16 frames, then the script moves on. A door the
+                // script left open (`hold`, M578) keeps its last frame on
+                // screen but its *animation* is over — the wait has to look at
+                // the frame count, not at the task (M586: One Island's OnFrame
+                // scene opens, waits, and opens the next door).
+                if self
+                    .scene_door
+                    .as_ref()
+                    .is_some_and(|d| d.frame < SCENE_DOOR_FRAMES)
+                {
                     self.script_run = Some(run);
                     return;
                 }
@@ -14291,6 +14467,12 @@ impl FireRedGame {
         self.story_flags.retain(|f| f != "bill_in_teleporter");
         self.story_flags.push("helped_bill".into());
         self.story_flags.push("nugget_bridge_rocket_gone".into());
+        // The map's own scripts read the ROM's flags (M586): its OnTransition
+        // re-shows the POKéMON-shaped BILL while `FLAG_HELPED_BILL_IN_SEA_
+        // COTTAGE` is down, and swaps his pose once `FLAG_GOT_SS_TICKET` is up
+        // (Route25_SeaCottage/scripts.inc:14-17).
+        self.set_flag("FLAG_HELPED_BILL_IN_SEA_COTTAGE");
+        self.set_flag("FLAG_GOT_SS_TICKET");
         // `BillGiveSSTicket` in the reference: the Cell Separation System run
         // swaps BILL's two shapes and clears the Nugget Bridge rocket out.
         self.clear_flag("FLAG_HIDE_BILL_HUMAN_SEA_COTTAGE");
@@ -16756,6 +16938,12 @@ impl FireRedGame {
         // the reference clears with them.
         self.vars.clear_temp();
         self.clear_temp_flags();
+        // `RunOnTransitionMapScript` (src/overworld.c:770/:807 →
+        // src/script.c:400-405): the map's OnTransition runs **before** the
+        // objects are spawned (its `setobjectxyperm` / `setobjectmovementtype`
+        // decide where they stand), and after the temp block is cleared, the
+        // way the ROM's loader orders it (M586).
+        let data_transition = self.run_map_script_now(map_name, "on_transition");
         // `SeafoamIslands_B3F_EventScript_EnterByFalling` washes the player into
         // B4F and sets VAR_MAP_SCENE_SEAFOAM_ISLANDS_B4F = 1; B4F's OnFrame
         // rides the current out and clears it (`SeafoamIslands_B4F/scripts.inc:
@@ -16805,7 +16993,11 @@ impl FireRedGame {
         // hide the electric locks while they are unsolved; OnLoad paints the
         // beams from this visit's progress.
         if map_name == "VermilionCity_Gym" {
-            if !self.vermilion_solved() {
+            // The gym's own `OnTransition` runs from data now and ends by
+            // calling `special SetVermilionTrashCans` + `copyvar VAR_TEMP_0/1`
+            // (M586) — so the hand-written roll only stands in when that
+            // script did not run.
+            if !data_transition && !self.vermilion_solved() {
                 self.vermilion_switches = roll_vermilion_switches(&mut self.rng);
             }
             // `InitTrashCans` (data/maps/VermilionCity_Gym/scripts.inc:36-42)
@@ -16878,6 +17070,17 @@ impl FireRedGame {
             }
         }
         self.apply_tower_floor_npcs();
+        // `RunOnLoadMapScript` (src/fieldmap.c:93/:100) and
+        // `RunOnResumeMapScript` (src/overworld.c:783/:2122/:2447): both run
+        // after the map and its objects are up; the warp-into-map table sits
+        // right next to the spawn (`TryRunOnWarpIntoMapScript`,
+        // src/overworld.c:2131/:2148) (M586).
+        if !self.run_map_script_now(map_name, "on_load") {
+            // The hand-written OnLoad equivalents stay the fallback; the map
+            // script runs when the whole closure is supported.
+        }
+        self.run_map_script_now(map_name, "on_resume");
+        self.run_map_warp_into_table(map_name);
         self.dialogue = None;
         // The fan club's own map scripts
         // (`SaffronCity_PokemonTrainerFanClub/scripts.inc:1-84`):
@@ -23381,29 +23584,233 @@ mod tests {
     /// 清掉它（或换图重来）就回来。
     #[test]
     fn an_object_with_its_flag_up_is_off_the_map() {
+        // M586：Cerulean Cave's `OnTransition` is data now
+        // (`call_if_unset FLAG_FOUGHT_MEWTWO, …_ShowMewtwo` → `clearflag
+        // FLAG_HIDE_MEWTWO`, CeruleanCave_B1F/scripts.inc:5-8), so the shape
+        // the ROM gives is: the cave re-shows MEWTWO while the fight hasn't
+        // happened — the *fought* flag is what ends him.
         let mut g = game_on("CeruleanCave_B1F", 34, 3);
-        assert!(
-            on_field(&g).any(|n| n.script == "CeruleanCave_B1F_EventScript_Mewtwo"),
-            "MEWTWO stands there with `FLAG_HIDE_MEWTWO` down"
-        );
+        let mewtwo = |g: &FireRedGame| {
+            on_field(g).any(|n| n.script == "CeruleanCave_B1F_EventScript_Mewtwo")
+        };
+        assert!(mewtwo(&g), "MEWTWO stands there on a fresh save");
+        // The hide flag alone is undone by the map's own OnTransition.
         g.set_flag("FLAG_HIDE_MEWTWO");
         g.enter_map("CeruleanCave_B1F", 34, 3);
         assert!(
-            !on_field(&g).any(|n| n.script == "CeruleanCave_B1F_EventScript_Mewtwo"),
-            "the flag keeps it off the map"
+            mewtwo(&g),
+            "OnTransition re-shows him until he has been fought"
         );
-        // The flag rides the save: a reload keeps it away too.
+        // Beaten: the battle's aftermath leaves both flags up (the port's own
+        // story-battle path does), and the map then leaves them alone.
+        g.set_flag("FLAG_HIDE_MEWTWO");
+        g.set_flag("FLAG_FOUGHT_MEWTWO");
+        g.enter_map("CeruleanCave_B1F", 34, 3);
+        assert!(!mewtwo(&g), "the fought flag keeps it off the map");
+        // The flags ride the save: a reload keeps him away too.
         let save = g.to_save();
         let mut g2 = FireRedGame::new("CeruleanCave_B1F").unwrap();
         g2.load_save(&save);
-        assert!(
-            !on_field(&g2).any(|n| n.script == "CeruleanCave_B1F_EventScript_Mewtwo"),
-            "the saved flag keeps it away"
-        );
-        // `clearflag` (what a scene would do) puts it back.
-        g2.clear_flag("FLAG_HIDE_MEWTWO");
+        assert!(!mewtwo(&g2), "the saved flag keeps it away");
+        // `clearflag` (what a fresh save has) puts him back.
+        g2.clear_flag("FLAG_FOUGHT_MEWTWO");
         g2.enter_map("CeruleanCave_B1F", 34, 3);
-        assert!(on_field(&g2).any(|n| n.script == "CeruleanCave_B1F_EventScript_Mewtwo"));
+        assert!(mewtwo(&g2));
+    }
+
+    /// M586：地图自己的脚本表（`<Map>_MapScripts::`）接进执行层——五个"立刻跑"
+    /// 的 tag 在对应时刻跑（ON_LOAD 进图、ON_TRANSITION 进图且在对象出生之前、
+    /// ON_RESUME 回野外），全部走同一张脚本表打交道。
+    #[test]
+    fn map_script_tags_run_at_their_own_moments() {
+        use firered_data::object_scripts as os;
+        // The tables are data: tag -> label, and the label's closure is the
+        // same compiled form the object/trigger scripts use.
+        assert_eq!(
+            os::map_script_label("SilphCo_2F", "on_load"),
+            Some("SilphCo_2F_OnLoad")
+        );
+        assert_eq!(
+            os::map_script_label("VermilionCity", "on_frame"),
+            Some("VermilionCity_OnFrame")
+        );
+        assert!(os::is_map_script_runnable("SilphCo_2F", "on_load"));
+        assert!(os::is_map_script_runnable("VictoryRoad_1F", "on_load"));
+        let (maps, compiled, runnable) = os::map_script_stats();
+        assert!(maps > 150, "maps with a script table: {maps}");
+        assert!(compiled >= maps, "compiled labels: {compiled}");
+        assert!(runnable < compiled, "not every map script runs: {runnable}");
+
+        // ON_LOAD (SeafoamIslands_B4F): `setvar NUM_BOULDERS_PRESENT, 0` +
+        // one call per boulder still there (its two `call_if_unset` rows) —
+        // `NUM_BOULDERS_PRESENT` is the map's own `.equ` for VAR_TEMP_2, so
+        // the temp var the script leaves behind is the proof it ran.
+        let mut g = game_on("SeafoamIslands_B4F", 5, 12);
+        // Both boulders start hidden (the new-game flag set) — so the script
+        // counts zero; clearing one flag and re-entering makes it count one,
+        // which is the script's own `call_if_unset` per boulder.
+        assert_eq!(g.vars.get("VAR_TEMP_2"), 2, "both boulders stand");
+        g.set_flag("FLAG_HIDE_SEAFOAM_B4F_BOULDER_1");
+        g.enter_map("SeafoamIslands_B4F", 5, 12);
+        assert_eq!(g.vars.get("VAR_TEMP_2"), 1, "the data re-counts");
+        g.set_flag("FLAG_HIDE_SEAFOAM_B4F_BOULDER_2");
+        g.enter_map("SeafoamIslands_B4F", 5, 12);
+        assert_eq!(g.vars.get("VAR_TEMP_2"), 0, "none standing");
+
+        // ON_TRANSITION (MtMoon_B2F): the fossils show while the choice is
+        // still open — and it runs *before* the spawn, which is why the
+        // cleared flags take effect on the objects this very load.
+        let fossils = |g: &FireRedGame| {
+            on_field(g).any(|n| n.script.contains("Fossil"))
+        };
+        let mut g = game_on("MtMoon_B2F", 30, 30);
+        assert!(fossils(&g), "both fossils stand on a fresh save");
+        // Taking one hides both (what the port's own scene does): the map's
+        // OnTransition leaves them hidden while `FLAG_GOT_FOSSIL_FROM_MT_MOON`
+        // is up …
+        g.set_flag("FLAG_HIDE_DOME_FOSSIL");
+        g.set_flag("FLAG_HIDE_HELIX_FOSSIL");
+        g.set_flag("FLAG_GOT_FOSSIL_FROM_MT_MOON");
+        g.enter_map("MtMoon_B2F", 30, 30);
+        assert!(!fossils(&g), "taken: the OnTransition leaves them hidden");
+        // … and shows them again the moment that flag is down (its own
+        // `clearflag FLAG_HIDE_DOME_FOSSIL` / `…_HELIX_FOSSIL`).
+        g.clear_flag("FLAG_GOT_FOSSIL_FROM_MT_MOON");
+        g.enter_map("MtMoon_B2F", 30, 30);
+        assert!(fossils(&g), "the map's own OnTransition shows them again");
+    }
+
+    /// M586：`ON_FRAME_TABLE`——每帧查一次变量比较表
+    /// （`MapHeaderCheckScriptTable`，src/script.c:407-432），命中就跑、跑完
+    /// 才把野外交回来；没命中（值不等/表尾）就不动。
+    #[test]
+    fn on_frame_table_rows_fire_on_the_var_match() {
+        // One Island's own row: `VAR_MAP_SCENE_ONE_ISLAND_HARBOR == 2` is
+        // "Bill just stepped off the ferry" — the scene walks the pair to the
+        // Pokémon Center, warps in, and leaves the var at 3
+        // (`OneIsland_EventScript_EnterOneIslandFirstTime`).
+        let mut g = game_on("OneIsland", 12, 12);
+        idle_frames(&mut g, 4);
+        assert!(
+            g.script_run.is_none(),
+            "no row matches while the scene var reads 0"
+        );
+        g.vars.set("VAR_MAP_SCENE_ONE_ISLAND_HARBOR", 2);
+        idle_frames(&mut g, 1);
+        assert_eq!(
+            g.script_run
+                .as_ref()
+                .and_then(|r| r.frames.first())
+                .map(|(l, _)| l.as_str()),
+            Some("OneIsland_EventScript_EnterOneIslandFirstTime"),
+            "the matching row took over (the run's entry is the row's target)"
+        );
+        // The script owns the field while it runs — the player does not answer
+        // to input, and the row does not fire a second time.
+        let start = g.actor.tile();
+        for _ in 0..6 {
+            press(&mut g, GbButton::Right);
+        }
+        assert_eq!(g.actor.tile(), start, "the scene owns the player");
+        assert_eq!(
+            g.script_run.as_ref().map(|r| r.label.as_str()),
+            Some("OneIsland_OnFrame"),
+            "still the same run (the table label is the root)"
+        );
+        // Page it out: the scene ends by warping into the Center with the var
+        // at 3, and the row stops matching.
+        for _ in 0..900 {
+            if g.script_run.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(g.script_run.is_none(), "the scene finished");
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_ONE_ISLAND_HARBOR"), 3, "the var moved on");
+        assert_eq!(
+            g.map.name(),
+            "OneIsland_PokemonCenter_1F",
+            "the scene's own `warp` ran"
+        );
+        idle_frames(&mut g, 4);
+        assert!(g.script_run.is_none(), "no second run");
+    }
+
+    /// M586：两张真图的行为完全由数据驱动（手写的那两段已删掉）——
+    /// Silph Co 的 9 张图（`OnLoad` 关/开门）与胜利之路的 3 张图
+    /// （`OnLoad` 立/撤岩石路障）。
+    #[test]
+    fn silph_doors_and_victory_road_barriers_are_data_driven() {
+        use firered_data::object_scripts as os;
+        // SilphCo_2F's own OnLoad: `call_if_unset FLAG_SILPH_2F_DOOR_1, …`.
+        let mut g = game_on("SilphCo_2F", 5, 10);
+        assert!(g.map.is_blocked(5, 8), "the door stands closed");
+        g.set_flag("FLAG_SILPH_2F_DOOR_1");
+        g.enter_map("SilphCo_2F", 5, 10);
+        assert!(!g.map.is_blocked(5, 8), "the map script opened it");
+        let silph = [
+            "SilphCo_2F", "SilphCo_3F", "SilphCo_4F", "SilphCo_5F", "SilphCo_6F",
+            "SilphCo_7F", "SilphCo_8F", "SilphCo_9F", "SilphCo_10F", "SilphCo_11F",
+        ];
+        let with_onload = silph
+            .iter()
+            .filter(|m| os::is_map_script_runnable(m, "on_load"))
+            .count();
+        assert_eq!(with_onload, 10, "every Silph floor runs its own OnLoad");
+        // VictoryRoad_1F: `call_if_ne VAR_MAP_SCENE_VICTORY_ROAD_1F, 100, …
+        // SetRockBarrier`.
+        let mut g = game_on("VictoryRoad_1F", 20, 16);
+        assert!(g.map.is_blocked(12, 14), "the barrier is up");
+        g.vars.set("VAR_MAP_SCENE_VICTORY_ROAD_1F", 100);
+        g.enter_map("VictoryRoad_1F", 20, 16);
+        assert!(
+            !g.map.is_blocked(12, 14) && !g.map.is_blocked(12, 15),
+            "pressed: the OnLoad leaves the way open"
+        );
+    }
+
+    /// M586：`ON_RESUME` 的时刻是"回到野外"——`RunOnResumeMapScript` 由野外的
+    /// resume 调用（src/overworld.c:2122/:2447；端口在战斗收尾后叫它），传说
+    /// 宝可梦的静态个体就是这么被脚本撤掉的。
+    #[test]
+    fn on_resume_removes_the_caught_static_legendary() {
+        let mut g = game_on("CeruleanCave_B1F", 34, 4);
+        let mewtwo = |g: &FireRedGame| {
+            on_field(g).any(|n| n.script == "CeruleanCave_B1F_EventScript_Mewtwo")
+        };
+        assert!(mewtwo(&g), "MEWTWO stands there");
+        // `CeruleanCave_B1F_OnResume`: `call_if_set FLAG_SYS_SPECIAL_WILD_BATTLE,
+        // …_TryRemoveMewtwo`, and that label only removes him when the battle
+        // ended in a *catch* (`specialvar VAR_RESULT, GetBattleOutcome` /
+        // `goto_if_ne VAR_RESULT, B_OUTCOME_CAUGHT, EventScript_Return`).
+        g.set_flag("FLAG_SYS_SPECIAL_WILD_BATTLE");
+        // The label's own `specialvar VAR_RESULT, GetBattleOutcome` reads the
+        // *battle's* outcome, not a var written by hand — and its
+        // `removeobject VAR_LAST_TALKED` removes the object the interaction
+        // came from, which is the owner the run carries (the ROM keeps the
+        // same id in VAR_LAST_TALKED).
+        g.battle_outcome = 7; // B_OUTCOME_CAUGHT
+        let idx = g
+            .npcs
+            .iter()
+            .position(|n| n.script == "CeruleanCave_B1F_EventScript_Mewtwo")
+            .expect("the static MEWTWO");
+        assert!(
+            g.start_script("CeruleanCave_B1F_OnResume", Some(idx)),
+            "the map's own OnResume runs"
+        );
+        assert!(!mewtwo(&g), "the caught MEWTWO is gone");
+        // A win (not a catch) leaves him: the script's own guard.
+        let mut g = game_on("CeruleanCave_B1F", 34, 4);
+        g.set_flag("FLAG_SYS_SPECIAL_WILD_BATTLE");
+        g.battle_outcome = 1; // B_OUTCOME_WON
+        let idx = g
+            .npcs
+            .iter()
+            .position(|n| n.script == "CeruleanCave_B1F_EventScript_Mewtwo")
+            .expect("the static MEWTWO");
+        g.start_script("CeruleanCave_B1F_OnResume", Some(idx));
+        assert!(mewtwo(&g), "only a catch removes him");
     }
 
     /// M567：TEMP 旗标随每次换图清零（`ClearTempFieldEventData`，
@@ -39970,6 +40377,13 @@ impl GameLoop for FireRedGame {
         }
         self.tick_cutscene();
         self.tick_script_run();
+        // `TryRunOnFrameMapScript` (src/script.c:463-475), called from the
+        // field every frame (`src/field_control_avatar.c:212`, before the
+        // player's own input is read): a matching `ON_FRAME_TABLE` row takes
+        // the script over and the field waits for it to end (M586).
+        if self.script_run.is_none() {
+            self.try_run_on_frame_map_script();
+        }
         // A scene's own door (`opendoor`/`closedoor`, no warp): 16 frames.
         if let Some(mut d) = self.scene_door.take() {
             d.frame += 1;
@@ -40280,6 +40694,14 @@ impl GameLoop for FireRedGame {
                     }
                     return;
                 }
+                // Back to the field: `RunOnResumeMapScript` +
+                // `RunOnReturnToFieldMapScript` (src/overworld.c:2122/:2154 —
+                // the field callback's own resume, which is what the static
+                // legendaries' `call_if_set FLAG_SYS_SPECIAL_WILD_BATTLE,
+                // …TryRemove…` rows ride on) (M586).
+                let back_map = self.map.name().to_string();
+                self.run_map_script_now(&back_map, "on_resume");
+                self.run_map_script_now(&back_map, "on_return_to_field");
                 // A lost battle whites out: money loss + warp to the last
                 // heal point (DoWhiteOut). No exp / story progress. A lost
                 // *tower* battle is the script's own scene instead
@@ -40359,6 +40781,14 @@ impl GameLoop for FireRedGame {
                     };
                     if done && !self.story_flags.iter().any(|f| f == flag) {
                         self.story_flags.push(flag.to_string());
+                        // The ROM's own flag rides along (M586): Cerulean
+                        // Cave's OnTransition re-shows MEWTWO while
+                        // `FLAG_FOUGHT_MEWTWO` is down (CeruleanCave_B1F/
+                        // scripts.inc:5-8), and the port's story marker is the
+                        // same state under its own spelling.
+                        if flag == "mewtwo_fought" {
+                            self.set_flag("FLAG_FOUGHT_MEWTWO");
+                        }
                         self.notice = Some(if flag == "mewtwo_fought" {
                             "Mewtwo disintegrated before your eyes...".into()
                         } else {
@@ -44855,17 +45285,10 @@ fn roll_vermilion_switches(rng: &mut EncounterRng) -> (u8, u8) {
 /// Apply Silph Co door tile edits for `map`: locked tiles write the barrier
 /// blocks on entry unless the door's own flag is set (decomp OnLoad
 /// `call_if_unset EventScript_Close*`, gated by FLAG_HIDE_SILPH_CO_5F_CARD_KEY).
-fn apply_silph_doors(map: &mut firered_data::GameMap, story_flags: &[String]) {
-    for door in firered_data::silph_doors::doors() {
-        if door.map != map.name() {
-            continue;
-        }
-        let locked = !story_flags.iter().any(|f| f == &door.flag);
-        for t in if locked { &door.close } else { &door.open } {
-            map.set_block(t.x, t.y, door.block(t, locked));
-        }
-    }
-}
+// The Silph Co doors used to be painted here from `silph_doors.json`; since
+// M586 the maps' own `OnLoad` scripts do it (`call_if_unset
+// FLAG_SILPH_*_DOOR_*, EventScript_Close*Door*` → `setmetatile`,
+// SilphCo_2F/scripts.inc:5-8) with the same flags and the same metatiles.
 
 /// Map-load tile edits (the decomp's MAP_SCRIPT_ON_LOAD setmetatile family),
 /// applied identically on fresh construction and every `enter_map`: the
@@ -44876,7 +45299,6 @@ fn apply_map_onload(
     story_flags: &[String],
     vars: &firered_data::vars::VarStore,
 ) {
-    apply_silph_doors(map, story_flags);
     // Dunsparce Tunnel (FRLG OnTransition setmaplayoutindex): with the
     // National Dex enabled the tunnel loads the DUG_OUT layout — the east
     // room (prospector at 23,2 and the Port shortcut warp) opens up.
@@ -44906,17 +45328,10 @@ fn apply_map_onload(
             }
         }
     }
-    // Victory Road rock barriers: the one-way Floor_Ledge passage stays
-    // walled until its floor switch has been pressed.
-    let name = map.name();
-    for s in FireRedGame::VR_SWITCHES.iter().filter(|s| s.0 == name) {
-        // `call_if_ne VAR_MAP_SCENE_VICTORY_ROAD_*, 100, …SetRockBarrier`.
-        if vars.get(s.3) != 100 {
-            for &(bx, by, closed, _) in s.4 {
-                map.set_block(bx, by, closed);
-            }
-        }
-    }
+    // The Victory Road rock barriers used to be walled here; since M586 the
+    // maps' own `OnLoad` scripts do it (`call_if_ne
+    // VAR_MAP_SCENE_VICTORY_ROAD_*, 100, …SetRockBarrier` → `setmetatile`,
+    // VictoryRoad_1F/scripts.inc:5-13) on the same vars.
     // Seafoam currents stopped: the channel swaps to the calm-water layout.
     if map.name() == "SeafoamIslands_B3F"
         && story_flags
