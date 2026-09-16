@@ -34633,6 +34633,39 @@ mod tests {
         assert!(saw_cursor, "and the cursor comes back for later messages");
     }
 
+    /// M584: the move list is the ROM's two-column grid — LEFT/RIGHT step
+    /// along it (`HandleMoveSelectInput`, battle_controller_player.c:1738) —
+    /// which is how a second move is reachable at all (the GROWL oracle
+    /// scene picks the list's second entry with a RIGHT).
+    #[test]
+    fn move_select_takes_left_and_right_along_the_grid() {
+        let mut g = game_on("Route1", 10, 6);
+        g.pending_encounter = Some(("PIDGEY".to_string(), 2));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        march_to_menu(&mut g);
+        // FIGHT opens the list with the cursor on the first slot.
+        input.begin_frame();
+        input.press(GbButton::A);
+        g.update(&input);
+        input.release(GbButton::A);
+        let cursor = |g: &FireRedGame| g.battle.as_ref().map(|b| b.debug_move_cursor());
+        assert_eq!(cursor(&g), Some(0), "FIGHT opens the move list");
+        // The starter knows two moves: RIGHT steps onto the second.
+        input.begin_frame();
+        input.press(GbButton::Right);
+        g.update(&input);
+        input.release(GbButton::Right);
+        assert_eq!(cursor(&g), Some(1), "RIGHT steps along the row");
+        input.begin_frame();
+        input.press(GbButton::Left);
+        g.update(&input);
+        input.release(GbButton::Left);
+        assert_eq!(cursor(&g), Some(0), "and LEFT comes back");
+    }
+
     /// M583: a strike's damage reaches the *healthboxes* when its animation
     /// ends — the port applies the damage up front, so the boxes hold the
     /// pre-strike value while the move plays (that is what the ROM frame
