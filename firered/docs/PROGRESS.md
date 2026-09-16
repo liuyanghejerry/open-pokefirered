@@ -3,33 +3,28 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M585：执行器语义照原作——帧语义 + 声音等待）**：
-521 个里程碑小节、585 轮迭代；本机测试 **1329** 全绿（app 1059 + data 270），另有
+**当前状态（M586：地图脚本表接进执行层）**：
+522 个里程碑小节、586 轮迭代；本机测试 **1336** 全绿（app 1066 + data 270），另有
 三个电池：内容回归 **23/23**、playthrough m01–m05、
-visual oracle **二十一**场景——**18 个 0px**，另有 `summary_flip` 26px（历史遗留，
-0.07%）、`battle_move_anim` **223px（0.58%）**、新增 `battle_move_anim_growl`
-**371px（0.97%）**，校准 3/3，外加 `scripts/verify_story_text.py`（192 行台词 0 diff、
-两层校验、注入故障校准 3/3）与 `scripts/verify_script_coverage.py`（对象脚本
-**1215/1250 runnable / 127 命令 / 53 个 special 名字**、0 problems、注错校准 3/3；
-另一张 **coord/bg 触发器表 458/491**）。
+visual oracle **二十一**场景——**18 个 0px**，另有 `summary_flip` 26px（历史遗留）、
+`battle_move_anim` **223px**、`battle_move_anim_growl` **371px**（两者 needs_review），
+校准 3/3，外加 `scripts/verify_story_text.py`（192 行 0 diff）与
+`scripts/verify_script_coverage.py`（对象 **1215/1250 runnable / 127 命令 / 53 个
+special 名字**；**地图脚本 163 张图 / 209 标签 / 79 可跑**；触发器 **458/491**；
+0 problems、注错校准 3/3）。
 
-最近一轮（M585）把一位审阅者逐条核对后查实的**两条执行器语义偏差**改对（抽取器与
-资产一字未动，覆盖数字因此不变）：① **帧语义**——原作 `ScriptContext_RunScript`
-（src/script.c:82）一帧内连续执行到某条指令要求等待，端口此前每帧最多 4 条（起始帧
-32），等于给所有过场偷偷加了节拍；现在一帧跑到该等的地方才停，只留
-`SCRIPT_SANITY_CMDS = 256` 的**端口自保**（防畸形语句表卡死，原作没有这个上限）。
-② **声音等待**——`waitse`/`waitfanfare`/`waitmoncry` 等的是声音**本身的长度**
-（`IsSEPlaying` src/sound.c:612-619 / `IsFanfareTaskInactive` src/scrcmd.c:909-918 /
-`IsCryFinished` :2097-2101），端口此前一律等固定 24 帧；现在按资产自带的时长
-（SE 与 fanfare 走 m4a 序列帧数、叫声走渲染秒数 × 60），与 `audio` feature 无关。
-同轮两处注释勘误：`goto_if_questlog` 的真理由（端口不录制/回放 Quest Log ⇒ 那个
-回放状态永远不是 2；原作宏见 asm/macros/event.inc:1837-1842 与
-src/quest_log.c:291-294）与 HIDDEN_POWER 的陈旧注释（实现 M569 起按个体值，
-`Cmd_hiddenpowercalc`）。测试 +2（app 1057 → **1059**），既有断言**只红 1 条并按原作
-改写**（`waitbuttonpress_holds_the_script_until_a_press`：那条脚本的 `waitfanfare`
-现在等音乐本身，旧断言依赖 24 帧近似的固定节拍），另 1 条是**实现 bug**（叫声的
-`frames` 是采样数，误当 60fps 帧用 ⇒ `waitmoncry` 等了 12180 帧）按资产秒数修正，
-断言未动。详见 `docs/regression-m585/notes.md`。
+最近一轮（M586）照审阅者的结构性意见，把**每张图自己的 `<Map>_MapScripts::` 表**
+接进同一执行层：新增 `assets/scripts/map_scripts.json`（163 张图 / 209 标签 / 79 可跑），
+五个"立刻跑"的 tag（ON_LOAD / ON_TRANSITION / ON_RESUME / ON_RETURN_TO_FIELD /
+ON_WARP_INTO_MAP）在对应时刻跑（`RunScriptImmediately` 语义：不等按键），
+`ON_FRAME_TABLE` **每帧**查变量比较表（`VarGet(var1) == VarGet(var2)`，命中由脚本
+接管、跑完才回野外）。**79 个 map/tag 对**由数据驱动；手接的两块已删（Silph Co 的
+门 10 张图、胜利之路的路障 3 张图），另有 37 个可跑的对仍走手写场面（理由逐条写在
+`MAP_SCRIPTS_HAND_WRITTEN`）。顺带：抽取器修掉一个少逗号的宏调用（表外目标归 0）、
+端口两处旗标拼写对齐（Bill / Mewtwo），以及 `waitdooranim` 一个被这轮暴露的旧账
+（等门动画的 16 帧，而不是等门任务结束）。测试 +4（app 1062 → **1066**），既有断言
+**改写 1 条**（Mewtwo 的旗标语义按原作：`FLAG_FOUGHT_MEWTWO` 才是"他不在了"）。
+详见 `docs/regression-m586/notes.md`。
 
 最近一轮（M583）给"招式动画"补上**像素级 oracle**：第 20 个场景
 **`battle_move_anim`** 让真机与端口停在**同一招式动画的同一帧**（SCRATCH 第 12 帧）
@@ -15075,3 +15070,50 @@ bbox 把 263px 分块定位再逐块修，再照 M583 的做法加**第二招 GR
 - [] 下一刀：把 `battle_move_anim` 做成**逐帧序列场景**（照 `summary_flip`，
       一次比 GROWL 的 64 帧 / SCRATCH 的 29 帧），顺路钉掉叫声时长与血条滚动相位
       这类"逐帧才看得见"的缺口；再按 `anim_len_14moves.txt` 的清单加第三招。
+
+## 里程碑（第五百八十六轮：地图脚本表接进执行层）
+
+审阅者的结构性意见（"把 `OnFrame`、地图切换触发…逐步接入同一执行层"）——这轮把
+**每张图自己的 `<Map>_MapScripts::` 表**抽成资产、按原作的时刻跑，并拆掉两处手写。
+
+- **抽取**：`assets/scripts/map_scripts.json`——**163 张图 / 209 标签 / 79 可跑**
+  （各 tag：ON_TRANSITION 130、ON_FRAME_TABLE 58、ON_LOAD 55、ON_RESUME 47、
+  ON_WARP_INTO_MAP 33、ON_RETURN_TO_FIELD 2 张图）。表标签的 `map_script_2
+  VAR, VALUE, DEST` 行是数据：DEST 进闭包（`control_targets` 新增一条）、
+  `map_script_2` 本身不做命令判定。顺手修掉抽取器一个少逗号的宏调用
+  （`call_if_not_defeated TRAINER_X Dest`），**表外目标归 0**。
+- **运行时**：三个入口（`run_map_script_now` / `run_map_warp_into_table` /
+  `try_run_on_frame_map_script`）+ `start_script_at(root, DEST)`（行目标是表标签闭包
+  里的块）。时刻照原作：ON_TRANSITION 在**临时变量清零后、NPC 出生前**，
+  ON_LOAD/ON_RESUME 在对象出生后，WARP_INTO_MAP 紧跟出生，`ON_FRAME_TABLE` 每帧在
+  脚本 tick 后、读输入前查，ON_RESUME/ON_RETURN_TO_FIELD 另在**战斗收尾回野外**时
+  各一次（传说宝可梦的 `TryRemove…` 就挂在这儿）。"立刻跑"= 不等按键。
+- **拆手写**：Silph Co 的门（`apply_silph_doors` 整函数 + 调用，10 张图的 OnLoad）与
+  胜利之路的路障（3 张图的 OnLoad）已由数据接管——**79 个 map/tag 对**跑数据；
+  **37 个可跑的对**仍走手写场面，`MAP_SCRIPTS_HAND_WRITTEN` 逐条写理由
+  （维里迪安商店包裹戏、四岛对手戏、冰瀑链、粉丝俱乐部首批场面、四间联盟房、塔的
+  状态机）。另对齐两处旗标拼写（Bill 的 `FLAG_HELPED_BILL_IN_SEA_COTTAGE`/
+  `FLAG_GOT_SS_TICKET`、Mewtwo 的 `FLAG_FOUGHT_MEWTWO`），并把 `waitdooranim` 从
+  "等门任务"改成"等门动画的 16 帧"（M578 的 `hold` 让它卡死过）。
+- **测试 +4**（app 1062 → **1066**）：各 tag 的时刻（含 ON_LOAD 的计数变量、ON_TRANSITION
+  的化石旗标、ON_RESUME 的捕获才移除）、`ON_FRAME_TABLE` 的命中/不命中/跑完才回、
+  两张真图的数据驱动（Silph 门 / 胜利之路路障）。**既有断言改写 1 条**
+  （`an_object_with_its_flag_up_is_off_the_map`：原作里 `FLAG_FOUGHT_MEWTWO` 才是
+  "他不在了"，`FLAG_HIDE_MEWTWO` 会被 OnTransition 重新点亮）。
+- **电池**：三电池全跑（先 `rm -rf`），报告归档 `docs/regression-m586/`（含
+  `battery.log`）：content **23/23**、playthrough m01–m05、visual oracle 21 场景
+  （18×0px + `summary_flip` 26px + 两个招式动画场景维持 needs_review）、校准 3/3。
+
+- [x] **1336 测试全绿**（app 1066 + data 270），三电池：内容回归 23/23、
+      playthrough m01–m05、visual oracle 21 场景（18×0px + summary_flip 26px +
+      两个 needs_review）、校准 3/3。证据 `docs/regression-m586/`。
+- [ ] 未做：37 个"可跑但对保留手写"的 map/tag 对（理由在
+      `MAP_SCRIPTS_HAND_WRITTEN`）——它们的脚本还会挡在端口缺的命令/系统上
+      （`setworldmapflag` 51、`setrespawn` 21、`setobjectmovementtype` 16、
+      `turnobject` 13、`setweather`/`doweather` 14、`savebgm` 5、
+      `DoPokemonLeagueLightingEffect` 5…）；`ON_DIVE_WARP` 原作未用（0 张图）；
+      `ON_WARP_INTO_MAP_TABLE` 33 张图里能跑的还没接（这一轮只接了 ON_LOAD/
+      ON_TRANSITION/ON_RESUME/ON_FRAME/ON_RETURN_TO_FIELD 的含义位置）。
+- [] 下一刀：**把"地形/演出"那批命令补上**（`setworldmapflag` + `setrespawn` +
+      `setobjectmovementtype` + `turnobject` 一条线能把最挡路的一批地图脚本解锁，
+      再按 `MAP_SCRIPTS_HAND_WRITTEN` 的清单逐张拆手写场面）。
