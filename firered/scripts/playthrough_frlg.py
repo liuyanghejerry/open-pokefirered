@@ -40,7 +40,7 @@ MILESTONES = [
     ("m05_dex", "parcel delivered: POKéDEX + five POKé BALLs"),
     ("m06_forest", "Viridian's north gate, Route 2, Viridian Forest, Pewter"),
     ("m07_boulder", "Pewter Gym: BROCK beaten, the Boulder Badge + TM39"),
-    ("m08_route3", "Route 3 and Mt Moon through to Route 4 (Cerulean side)"),
+    ("m08_route3", "Route 3 into Mt Moon's first room"),
 ]
 
 
@@ -395,6 +395,9 @@ def clear_prompts(g):
     if st["mode"] == "dialog":
         g.interact()
         return True
+    if st["mode"] == "warp":
+        g.step(10)              # a door/stairs animation owns the frames
+        return True
     return False
 
 
@@ -719,6 +722,8 @@ def to_mt_moon(g):
             # offset 60 from Route 4's x 8) at the x 68..75 corridor
             g.nav_to(70, 2, tries=160)
             walk_to_map(g, "up", "Route4")
+        if g.st()["map"] == "Route4_PokemonCenter_1F":
+            leave_center(g)
         if g.st()["map"] == "Route4":
             enter_warp(g, (19, 5), "up", expect_map="MtMoon_1F")
     raise AssertionError(f"Mt Moon approach failed at {g.pos()}")
@@ -765,6 +770,143 @@ def m08_route3(g, ev):
     require(st["party"][0]["sp"] == "CHARMELEON", f"the lead is {st['party'][0]}")
     require(st["party"][0]["lv"] >= 18, f"the lead lost levels: {st['party'][0]}")
     ev("m08", st)
+
+
+def exit_mt_moon(g):
+    """Out of Mt Moon's east mouth from the fossil room: the room's own west
+    stair (`(5,10)`) lands on B1F's east island, whose `(45,4)` door opens on
+    Route 4. (The cave's doors, measured on the live walkability grid:
+    1F (5,6)/(19,14)/(31,16) <-> B1F (3,3)/(25,4)/(43,21);
+    B1F (22,18)<->B2F (25,21), (39,4)<->(5,10), (17,5)<->(31,11),
+    (26,36)<->(17,31); B1F (45,4) and 1F (18,37) both open on Route 4.)"""
+    for _ in range(8):
+        m = g.st()["map"]
+        if m == "Route4":
+            return g.st()
+        if m == "MtMoon_B2F":
+            g.nav_to(6, 11, tries=220)
+            g.face("up")
+            g.d.press("up")
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+        elif m == "MtMoon_B1F":
+            g.nav_to(45, 5, tries=200)
+            enter_warp(g, (45, 4), "up", expect_map="Route4")
+        elif m == "MtMoon_1F":
+            # 1F's west door is a two-way warp *tile* at (18,37) with the map
+            # edge right below it: step onto it from the side.
+            g.nav_to(19, 37, tries=200)
+            g.face("left")
+            g.d.press("left")
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+            require(g.st()["map"] == "Route4",
+                    f"the west door did not open: {g.pos()}")
+        else:
+            raise AssertionError(f"cannot get out of the cave from {g.pos()}")
+    raise AssertionError(f"cave exit failed at {g.pos()}")
+
+
+def to_b2f_fossil(g):
+    """Into B2F's fossil room: 1F (5,6) -> B1F's west island (3,3) -> its
+    (22,18) stair -> B2F (25,21) -> the room."""
+    for _ in range(8):
+        m = g.st()["map"]
+        if m == "MtMoon_B2F":
+            return g.st()
+        if m == "MtMoon_1F":
+            g.nav_to(5, 7, tries=220)
+            enter_warp(g, (5, 6), "up", expect_map="MtMoon_B1F")
+        elif m == "MtMoon_B1F":
+            g.nav_to(21, 18, tries=220)
+            g.face("right")
+            g.d.press("right")
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise AssertionError(f"cannot reach the fossil room from {g.pos()}")
+    raise AssertionError(f"fossil-room approach failed at {g.pos()}")
+
+
+def enter_mt_moon(g):
+    """Back into the cave from the Pewter side after a whiteout."""
+    for _ in range(8):
+        m = g.st()["map"]
+        if m in ("MtMoon_1F", "MtMoon_B1F", "MtMoon_B2F"):
+            return g.st()
+        if m in ("PewterCity", "PewterCity_PokemonCenter_1F", "Route2", "Route3",
+                 "Route4"):
+            to_mt_moon(g)
+            return g.st()
+        raise AssertionError(f"cannot reach Mt Moon from {g.pos()}")
+    raise AssertionError(f"Mt Moon approach failed at {g.pos()}")
+
+
+def m09_cerulean(g, ev):
+    """Mt Moon: the fossil choice in B2F, then out the east mouth to Route 4
+    and east into Cerulean City.
+
+    Every step is state-driven (each hop is skipped when it is already done),
+    so the whiteout ladder can restart the leg from wherever the game left
+    the player: `to_mt_moon` walks the Pewter side back in, and the doors are
+    the ones measured above."""
+    cave = ("MtMoon_1F", "MtMoon_B1F", "MtMoon_B2F")
+
+    def has_fossil(st=None):
+        st = st or g.st()
+        return any(b.startswith("DOME_FOSSIL") for b in st["bag"])
+
+    # Arm the respawn beside the cave first: Route 4's own Center sets the
+    # whiteout point (M587), so a loss inside costs a handful of tiles. When
+    # the leg starts inside the cave (m08 leaves the player at its west door)
+    # walk back out for it.
+    if g.st()["map"] in cave:
+        exit_mt_moon(g)
+    if g.st()["map"] in ("Route4", "Route4_PokemonCenter_1F"):
+        heal_at_center(g, (12, 5), "up", "Route4_PokemonCenter_1F",
+                       stand=(7, 4))
+
+    attempts = 5
+    for attempt in range(1, attempts + 1):
+        try:
+            if g.st()["map"] not in cave:
+                to_mt_moon(g)
+            if g.st()["map"] == "MtMoon_1F":
+                enter_warp(g, (5, 6), "up", expect_map="MtMoon_B1F")
+            if g.st()["map"] == "MtMoon_B1F" and not has_fossil():
+                enter_warp(g, (22, 18), "right", expect_map="MtMoon_B2F")
+            if g.st()["map"] == "MtMoon_B2F" and not has_fossil():
+                g.nav_to(13, 8, tries=240)
+                g.face("up")
+                g.d.press("a")
+                g.step(8)
+                for _ in range(40):
+                    if has_fossil():
+                        break
+                    if g.st()["mode"] == "dialog":
+                        g.tap("a")
+                    else:
+                        g.step(6)
+                require(has_fossil(), "the DOME FOSSIL was not handed over")
+            if g.st()["map"] == "MtMoon_B2F":
+                enter_warp(g, (5, 10), "up", expect_map="MtMoon_B1F")
+            if g.st()["map"] == "MtMoon_B1F":
+                enter_warp(g, (45, 4), "up", expect_map="Route4")
+            g.nav_to(70, 4, tries=200)
+            walk_to_map(g, "right", "CeruleanCity")
+            break
+        except AssertionError as e:
+            if attempt == attempts:
+                raise
+            print(f"  [moon] attempt {attempt}/{attempts} ended at "
+                  f"{g.pos()} ({e}) — replanning", flush=True)
+    st = g.st()
+    require(st["map"] == "CeruleanCity", f"Cerulean arrival failed: {g.pos()}")
+    require(has_fossil(st), f"no fossil in the bag: {st['bag']}")
+    require("FLAG_GOT_DOME_FOSSIL" in st["flags"], "FLAG_GOT_DOME_FOSSIL")
+    require("FLAG_GOT_FOSSIL_FROM_MT_MOON" in st["flags"],
+            "FLAG_GOT_FOSSIL_FROM_MT_MOON")
+    ev("m09", st)
 
 
 def main():

@@ -244,6 +244,10 @@ class Game:
                 self.d.press("b")
                 self.step(6)
                 continue
+            if s["mode"] == "warp":
+                # a door/stairs animation owns the frames: let it finish
+                self.step(10)
+                continue
             require(s["mode"] == "overworld",
                     f"nav stuck in mode {s['mode']} at {s['map']} ({s['x']},{s['y']})")
             cur = (s["x"], s["y"])
