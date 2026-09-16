@@ -293,16 +293,21 @@ class Game:
                 self.step(6)
                 continue
             if state == "other":          # the mon's action list
-                # Rows: SUMMARY, SWITCH, ITEM, CANCEL — SWITCH is the second
-                # one *for a mon with no field moves*. A mon whose moves
-                # include a field move (SWEET_SCENT counts, even on an
-                # ODDISH) shifts it down, so those are moved around in battle
-                # (`switch_in`) rather than here.
+                # Rows: SUMMARY, the mon's *field moves* in slot order,
+                # SWITCH, ITEM, CANCEL (`SetPartyMonFieldSelectionActions`;
+                # the twelve are firered-data's FIELD_MOVES — SWEET_SCENT
+                # counts, and a caught ODDISH carries one). The row is
+                # computed from the mon's own moves, so SWITCH is where it
+                # should be instead of a fixed "second row".
+                mon = next((m for m in st["party"] if m["sp"] == want), None)
+                fields = sum(1 for m in (mon or {}).get("moves", [])
+                             if m in FIELD_MOVES)
                 for _ in range(8):
                     self.d.press("up")
                     self.step(2)
-                self.d.press("down")
-                self.step(2)
+                for _ in range(1 + fields):
+                    self.d.press("down")
+                    self.step(2)
                 self.tap("a")
                 self.step(6)
                 grabbed = True            # the mon is held for the move
@@ -857,6 +862,12 @@ class Game:
 
 
 POCKETS = ["ITEMS", "POKE_BALLS", "TM_CASE", "BERRY_POUCH", "KEY_ITEMS"]
+
+# The field moves the party menu lists between SUMMARY and SWITCH
+# (`SetPartyMonFieldSelectionActions`; firered-data/src/party_menu.rs:322).
+FIELD_MOVES = ["FLASH", "CUT", "FLY", "STRENGTH", "SURF", "ROCK_SMASH",
+               "WATERFALL", "TELEPORT", "DIG", "MILK_DRINK", "SOFT_BOILED",
+               "SWEET_SCENT"]
 
 
 def item_price(item):
