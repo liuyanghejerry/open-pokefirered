@@ -163,7 +163,7 @@
     },
     {
       "id": "m03",
-      "wall_seconds": 8.1,
+      "wall_seconds": 7.9,
       "snapshot": {
         "map": "ViridianCity",
         "x": 24,
@@ -254,7 +254,7 @@
     },
     {
       "id": "m04",
-      "wall_seconds": 8.8,
+      "wall_seconds": 8.4,
       "snapshot": {
         "map": "ViridianCity_Mart",
         "x": 4,
@@ -348,7 +348,7 @@
     },
     {
       "id": "m05",
-      "wall_seconds": 11.9,
+      "wall_seconds": 11.5,
       "snapshot": {
         "map": "PalletTown_ProfessorOaksLab",
         "x": 6,
@@ -444,7 +444,7 @@
     },
     {
       "id": "m06",
-      "wall_seconds": 49.3,
+      "wall_seconds": 49.4,
       "snapshot": {
         "map": "PewterCity",
         "x": 16,
@@ -548,7 +548,7 @@
     },
     {
       "id": "m07",
-      "wall_seconds": 83.2,
+      "wall_seconds": 83.1,
       "snapshot": {
         "map": "PewterCity_Gym",
         "x": 6,
@@ -657,7 +657,7 @@
     },
     {
       "id": "m08",
-      "wall_seconds": 101.0,
+      "wall_seconds": 100.8,
       "snapshot": {
         "map": "MtMoon_1F",
         "x": 18,
@@ -768,10 +768,10 @@
       }
     }
   ],
-  "engine_commit": "9413d9cea245466ace8d6b0adbbc056c6e204f04",
+  "engine_commit": "e66be978612cf236435bae8313e3703532372978",
   "status": "pass",
   "error": null,
-  "wall_seconds": 101.0,
+  "wall_seconds": 100.8,
   "battles": 113,
   "milestones_reached": 8,
   "milestones_total": 8
