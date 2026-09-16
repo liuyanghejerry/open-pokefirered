@@ -3,11 +3,11 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M589：月见山的门与化石——连续回归仍停在 m08）**：
-525 个里程碑小节、589 轮迭代；本机测试 **1347** 全绿（app 1076 + data 271），另有
-三个电池：内容回归 **23/23**、**playthrough m01–m08**（新游戏 → 常磐 → 2 号路/常磐
-森林 → 尼比市 → **尼比道馆（灰色徽章 + TM39）** → 3 号路 → 月见山 1F；8/8、
-wall 115s、途中 127 场战斗、11 次白屏；**m09 未接**，见下）、
+**当前状态（M590：harness 补玩家的战斗动作——月见山打通，连续回归到 m09）**：
+526 个里程碑小节、590 轮迭代；本机测试 **1349** 全绿（app 1078 + data 271），另有
+三个电池：内容回归 **23/23**、**playthrough m01–m09**（新游戏 → 常磐 → 2 号路/常磐
+森林 → 尼比市 → **尼比道馆（灰色徽章 + TM39）** → 3 号路 → 月见山（化石）→
+4 号路 → **华蓝市**；9/9、wall 169.6s、途中 132 场战斗、10 次白屏；m10 未做）、
 visual oracle **二十一**场景——**18 个 0px**，另有 `summary_flip` 26px（历史遗留）、
 `battle_move_anim` **223px**、`battle_move_anim_growl` **371px**（两者 needs_review），
 校准 3/3，外加 `scripts/verify_story_text.py`（192 行 0 diff）与
@@ -15,26 +15,24 @@ visual oracle **二十一**场景——**18 个 0px**，另有 `summary_flip` 26
 special 名字**；**地图脚本 163 张图 / 209 标签 / 175 可跑**；触发器 **463/491**；
 0 problems、注错校准 3/3）。
 
-最近一轮（M589）把月见山三层的**门**一扇一扇量了出来（`exit_mt_moon` /
-`to_b2f_fossil` / `enter_mt_moon` 的注释就是那张表：1F↔B1F 三个口、
-B1F↔B2F 四个口、B1F `(45,4)` 与 1F `(18,37)` 开向 Route 4），确认了**化石二选一**
-（B2F `(13,7)`/`(14,7)`，站在 `(13,8)` 朝上按 A → `DOME_FOSSIL` +
-`FLAG_GOT_FOSSIL_FROM_MT_MOON`）与出洞那条链（化石房 → `(5,10)` → B1F 东岛 →
-`(45,4)` → Route 4）。harness 补了两处自愈：`nav_to`/`clear_prompts` 认
-`mode == "warp"`（门/楼梯动画占帧时不再判 stuck）、Route 4 自己的宝可梦中心接进
-`to_mt_moon`（洞里白屏落在洞口旁）。**但 m09 没接进 `MILESTONES`**。第二轮按 notes 里更干净的那条修法把**白屏做成了
-harness 的一等状态**：端口 `FireRedGame::whiteouts` 计数进 debug state、`Game` 读它、
-`nav_to` 走位途中发现计数上涨就抛 `Whiteout`（`AssertionError` 子类，既有梯子照旧
-接住，只为说清"这次地图变了是队伍全灭被送回回血点"），`heal_at_center` 拆出
-`nurse_heal`（白屏正好把人丢进中心是常态），练级回血阈值 1/2 → 2/3。梯子因此能一轮轮
-重来（`[moon] attempt N … (whiteout: the party fainted, back at …)`），**但单只
-CHARMELEON 撑不住这条腿**：1F 练级 + 洞里七个训练家 + 野怪把血线压得太低（实测累计
-199 场战斗 / 18 次白屏），5 次重试走不完最后两三跳。于是 **m09 的函数与进洞前练级
-（`75400a0`）一起撤掉**（不留未接线的死代码），只留白屏这套基础设施；门表、化石走法
-与三条出路（抓草/电要"扔球"原语、练到 L28+、调试命令补队友——后者与自然流程相悖故
-不做）写在 `docs/regression-m589/notes.md`。
-这一轮没发现新的引擎 bug；测试仍是 app 1076 + data 271。依赖表刷新到
-`docs/regression-m589/dependencies.md`（被拒地图脚本 35 → **34**）。
+最近一轮（M590）把 M589 留下的"单只 CHARMELEON 撑不住月见山"换了个解法：**给
+harness 补上玩家自己的动作**，让这条腿靠它自己成立。新原语（`scripts/frlg.py`，
+都有断言）：`battle_action`（按 debug state 的 `battle.cursor` 走 FIGHT/BAG/
+POKéMON/RUN）、`bag_use`、`catch_mon`（先扔球再削弱，按 `dex` 抓到数断）、
+`use_item_in_battle`（判据是道具自己的"restored by N"行）、`field_use_item`
+（START→BAG→道具→USE→选怪，野外 REPEL/解毒）、`shop_buy`、`battle_loop`（每场
+伤药预算 + PP 空了换下一格）、`nav_to(fight=False)`。进洞前的准备全是玩家动作：
+Pewter 商店隔着柜台买 **8 瓶伤药 + 4 个 REPEL**、Route 3 草丛**真扔球**抓一只替补
+（PIDGEY L6），没有任何 `give_*`；**m09 接进 `MILESTONES`**：1F→B1F→B2F 化石房
+（`DOME_FOSSIL`）→B1F 东岛→出 Route 4→**跳台**（站 `(76,9)` 朝下跳两格）→华蓝市。
+顺带修掉四个引擎偏差（都配了单测）：A 键**隔着柜台说话**（原作
+`field_control_avatar.c:432-444` 的 `MB_COUNTER` 规则——PewterCity_Mart 的店员
+原来够不着，商店开不了）、野外**中毒每 5 步**才掉 1 点（
+`UpdatePoisonStepCounter` 的 0..4 计数器；端口原来每步 1 点，等于 5 倍伤害）、
+走位网格把**跳台**标成 `'l'`（原来并进 `'#'`，Route 4 的下坡 BFS 走不通）、化石
+旗标改用原作的 `FLAG_GOT_FOSSIL_FROM_MT_MOON`。一趟 `status: pass`：**9/9、wall
+169.6s、132 场战斗、10 次白屏**。细节与没做的部分见
+`docs/regression-m590/notes.md`。
 
 最近一轮（M588）照审阅者的"连续新游戏回归仍只到领取图鉴"，把
 `scripts/playthrough_frlg.py` 续到 **m08**：新增 **m06**（常磐市 → 2 号路 →
@@ -15339,3 +15337,45 @@ M586 交付时留了张**阻塞依赖表**（`scripts/blocking_dependencies.py` 
       或先做一条"扔球"原语去 24/25 号路抓草/电——端口 M545/M546 的背包流程在）；
       再往后是 **m11 = 华蓝市对手伏击**（进城西侧 (22..24,6) 的 coord 触发，自然
       顺序上其实先于道馆）。
+
+## 里程碑（第五百九十轮：harness 补玩家的战斗动作——月见山打通，m01–m09 一把过）
+
+M589 的结论是"单只 CHARMELEON 撑不住月见山"（199 场战斗 / 18 次白屏）。这一轮
+不调阈值，而是把**玩家会做的动作**补进 harness，让这条腿靠它自己成立。**成了**：
+
+- **harness 新原语**（`scripts/frlg.py`，每个都有断言）：`battle_action`
+  （按 `battle.cursor` 走 FIGHT/BAG/POKéMON/RUN）、`bag_use`（换口袋→行走→USE）、
+  `catch_mon`（先扔球再削弱，按 `dex` 的 caught 数断定）、`use_item_in_battle`
+  （判据是道具自己的"restored by N"行——道具占一回合，同一段里对手就还手了，
+  HP 读数可能反而更低）、`field_use_item`（START→BAG→道具→USE→选怪，野外
+  REPEL/解毒用它）、`shop_buy`（拨数量→…Okay?→买→收据）、`battle_loop`
+  （每场伤药预算 + PP 空了换下一格）、`nav_to(fight=False)`（把遭遇战交还给调用者）。
+- **进洞前的准备都是玩家动作**：Pewter 商店隔着柜台买 8 瓶伤药 + 4 个 REPEL、
+  Route 3 草丛真扔球抓一只替补（实测 PIDGEY L6），没有任何 `give_*`。
+- **m09 接上**：1F→B1F→B2F 化石房（`DOME_FOSSIL`）→B1F 东岛→出 Route 4→
+  **跳台**（站 `(76,9)` 朝下，跳两格到 `(76,11)`）→华蓝市；六次白屏梯子。
+- **四个引擎偏差修掉**（都有单测）：A 键隔着**柜台**说话（原作
+  field_control_avatar.c:432-444 的 `MB_COUNTER` 规则——PewterCity_Mart 的店员
+  原来够不着，商店开不了）；野外**中毒每 5 步**才掉 1 点（
+  `UpdatePoisonStepCounter` 的 0..4 计数器，端口原来每步 1 点，等于 5 倍伤害）；
+  走位网格把**跳台**标成 `'l'`（原来并进 `'#'`，Route 4 的下坡 BFS 走不通）；
+  化石旗标改用原作的 `FLAG_GOT_FOSSIL_FROM_MT_MOON`。
+- **电池**（报告在 `docs/regression-m590/`）：content **23/23**；visual oracle
+  **21 场景 / 18×0px**（+26/223/371px 两个 needs_review + 一个历史遗留）、校准 3/3；
+  **playthrough m01–m09 pass**（9/9、wall **169.6s**、**132** 场战斗、**10** 次
+  白屏）；语料检查照旧 0 problems、注错校准 3/3。
+
+- [x] **1349 测试全绿**（app 1078 + data 271），三电池：内容回归 23/23、
+      **playthrough m01–m09**（9/9、169.6s、132 场战斗、10 次白屏）、visual oracle
+      21 场景（18×0px + 26/223/371px）、校准 3/3。证据 `docs/regression-m590/`。
+- [ ] 未做：**m10（Misty / 蓝色徽章）没做**——华蓝道馆的门与馆内 sight 线只在
+      `game.rs` 的 `cerulean_gym_misty_battle` 里；战斗内用药仍是"直接作用在场上一只"
+      （原作先开选怪页，端口没做，`use_item_in_battle` 因此只收 `slot=0`）；
+      Route 4 的跳台是写死的一处（BFS 不建模跳台，只有 `'l'` 标记）；抓到的替补
+      （PIDGEY L6）没练过，只是"领队倒下后多撑一回合"；M587 的近似清单照旧。
+- [] 下一刀：**m10 = 华蓝道馆**——进城后先走馆内（Picnicker Diana (4,7) 的 sight
+      线、Misty (8,6)），Misty 的 STARYU L18 + STARMIE L21 对单火系是硬仗，
+      要先练级（Route 24/25 的草/电野怪或 Route 4 回头草），并且**把伤药从
+      Pewter 补足**（`shop_buy` 有了，缺的是"哪家店卖什么"的表进 harness）；
+      之后是 **m11 = 华蓝市对手伏击**（进城西侧 `(22..24,6)` 的 coord 触发，
+      自然顺序上先于道馆）。
