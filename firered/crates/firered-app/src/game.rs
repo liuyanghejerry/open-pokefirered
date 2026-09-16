@@ -5835,6 +5835,23 @@ pub struct FireRedGame {
     /// `DrawElevatorCurrentFloorWindow` (M580): the elevator's "now on N F"
     /// window, up until `CloseElevatorCurrentFloorWindow`.
     pub elevator_floor_window: Option<u16>,
+    /// `savebgm`'s slot (`gSaveBlock1Ptr->savedMusic`, M587): the song the
+    /// field comes back to — `Overworld_PlaySpecialMapMusic` plays it when a
+    /// battle or a scene hands the field back (that is what the ferry scenes
+    /// save it for). Cleared on every map load, the way
+    /// `Overworld_ClearSavedMusic` does.
+    pub saved_bgm: Option<u16>,
+    /// `setweather`'s saved value (`gSaveBlock1Ptr->weather`, M587) and the
+    /// weather the field is running now (`doweather`'s `DoCurrentWeather`
+    /// writes both through `SetSavedWeather`/the map header's default).
+    pub saved_weather: Option<u8>,
+    /// `WEATHER_*` (include/constants/weather.h:4-21) the field is under.
+    pub field_weather: u8,
+    /// `setobjectmovementtype` / `setobjectxyperm`'s writes (M587):
+    /// (map, local_id, write) for the *current* map load — the spawn right
+    /// after the map's `OnTransition` reads them, and the next load clears
+    /// them (see [`ObjectTemplateWrite`]).
+    pub object_template_writes: Vec<(String, String, ObjectTemplateWrite)>,
     /// A `trainerbattle_earlyrival` still to settle (M580): the trainer and
     /// the macro's flags word. `CB2_EndTrainerBattle` (src/battle_setup.c:
     /// 906-940) gives those battles their own aftermath — the answer is a
@@ -6062,6 +6079,7 @@ impl FireRedGame {
             from_connection: false,
             map_size: (mw, mh),
             outdoor: Self::map_type_is_outdoor(GameMap::map_type(map_name)),
+            template_writes: &[],
         };
         let (sprites, npcs, parked) = Self::spawn_npcs(map_name, &events, &state);
         for flag in parked {
@@ -6131,6 +6149,10 @@ impl FireRedGame {
             dynamic_warp_dest: None,
             camera_shake: None,
             elevator_floor_window: None,
+            saved_bgm: None,
+            saved_weather: None,
+            field_weather: 0,
+            object_template_writes: Vec::new(),
             early_rival_battle: None,
             #[cfg(test)]
             stub_stmt: None,
@@ -9883,6 +9905,61 @@ impl FireRedGame {
         })
     }
 
+    /// Where a `setrespawn HEAL_LOCATION_*` wakes the player up: the heal
+    /// table's centre map with the ROM's own tile for it
+    /// (`SetWhiteoutRespawnWarpAndHealerNpc`, src/heal_location.c:80-120 —
+    /// the default is (7, 4); the player's house, Indigo Plateau, One Island's
+    /// centre and the Trainer Tower lobby each have their own).
+    fn heal_location_spawn(&self, token: &str) -> Option<(String, i32, i32)> {
+        let id = token.trim_start_matches("HEAL_LOCATION_");
+        let table = firered_data::heal_locations::table();
+        let entry = table.get(id)?;
+        let center = entry.center.clone()?;
+        let (x, y) = match center.as_str() {
+            "PalletTown_PlayersHouse_1F" => (8, 5),
+            "IndigoPlateau_PokemonCenter_1F" => (13, 12),
+            "OneIsland_PokemonCenter_1F" => (5, 4),
+            "TrainerTower_Lobby" => (4, 11),
+            _ => (7, 4),
+        };
+        Some((center, x, y))
+    }
+
+    /// The localId a template-writing command names. `VAR_LAST_TALKED` is the
+    /// object the script was started from — the only handle that cannot be
+    /// read off the token itself.
+    fn template_target(&self, token: &str, owner: Option<usize>) -> Option<String> {
+        if token == "VAR_LAST_TALKED" || token.is_empty() {
+            return owner
+                .and_then(|i| self.npcs.get(i))
+                .and_then(|n| n.local_id.clone());
+        }
+        Some(token.to_string())
+    }
+
+    /// `SetObjEventTemplateCoords` / `SetObjEventTemplateMovementType`
+    /// (src/overworld.c:438-478): both scan the template list for the localId
+    /// and write it. The port's template list is the map it just loaded
+    /// (`self.events` — the loader puts the map's own data in place before the
+    /// map's `OnTransition` runs, our own order too), and the spawn right after
+    /// the script spends the write. A localId the map does not have is a write
+    /// into nothing, like the ROM's scan that finds no row.
+    fn record_template_write(&mut self, local_id: &str, write: ObjectTemplateWrite) {
+        if !self
+            .events
+            .objects
+            .iter()
+            .any(|o| o.local_id.as_deref() == Some(local_id))
+        {
+            return;
+        }
+        let map = self.map.name().to_string();
+        let local = local_id.to_string();
+        self.object_template_writes
+            .retain(|(m, l, w)| !(m == &map && l == &local && std::mem::discriminant(w) == std::mem::discriminant(&write)));
+        self.object_template_writes.push((map, local, write));
+    }
+
     /// A map script that runs *immediately* (`MapHeaderRunScriptType` →
     /// `RunScriptImmediately`, src/script.c:375-405): no player press, no
     /// field lock of its own — the statements are data juggling
@@ -11021,8 +11098,11 @@ impl FireRedGame {
             }
             "fadedefaultbgm" => {
                 // `ScrCmd_fadedefaultbgm` (src/scrcmd.c:939-945):
-                // `Overworld_ChangeMusicToDefault` — the map's own song comes
-                // back (the port's bus swaps straight to the loop).
+                // `Overworld_ChangeMusicToDefault` (src/overworld.c:1089-1094)
+                // — back to the *map's* own song (`GetCurrLocationDefaultMusic`
+                // reads the location's header, not the save's music slot). The
+                // saved slot is what a battle or a scene returns the field to,
+                // see `play_special_map_music` (M587).
                 self.play_map_music();
             }
             // ── M578: the third batch ──
@@ -11160,11 +11240,95 @@ impl FireRedGame {
             }
             "setobjectxyperm" => {
                 // `ScrCmd_setobjectxyperm` (:1084-1093) →
-                // `SetObjEventTemplateCoords`: the object's template coords
-                // (the port keeps them as the NPC's `home`).
+                // `SetObjEventTemplateCoords`: the object's template coords.
+                // The spawn that follows this load's `OnTransition` reads the
+                // new tile (M587); a live object takes it as its wander home.
                 let (x, y) = (self.token_value(arg(1)) as i32, self.token_value(arg(2)) as i32);
                 if let ScriptObject::Npc(i) = self.script_object_arg(arg(0), run.owner) {
                     self.npcs[i].home = (x, y);
+                }
+                if let Some(local) = self.template_target(arg(0), run.owner) {
+                    self.record_template_write(&local, ObjectTemplateWrite::Position(x, y));
+                }
+            }
+            // `ScrCmd_setweather` (src/scrcmd.c:685-691) → `SetSavedWeather`:
+            // the weather the map's own header asked for gives way to this
+            // one. `doweather` (:699-703) then starts it
+            // (`DoCurrentWeather`). The port models the state and the
+            // per-frame *current weather* faithfully; the ROM's particle and
+            // palette layers are not drawn yet (the battle weather's art is
+            // separate) — the scripts' own reads are unaffected (M587).
+            "setweather" => {
+                self.saved_weather = Some(self.token_value(arg(0)) as u8);
+            }
+            "doweather" => {
+                // `DoCurrentWeather` starts the saved weather; with none saved
+                // it falls back to the map header's own — which the port's map
+                // asset does not carry yet, so the fallback is `WEATHER_NONE`
+                // (documented in the notes).
+                self.field_weather = self.saved_weather.unwrap_or(0);
+            }
+            // `ScrCmd_turnobject` (src/scrcmd.c:1153-1160) →
+            // `ObjectEventTurnByLocalIdAndMap`: the object faces `DIR_*`.
+            "turnobject" => {
+                let d = match self.token_value(arg(1)) {
+                    1 => Direction::Down,
+                    2 => Direction::Up,
+                    3 => Direction::Left,
+                    4 => Direction::Right,
+                    _ => Direction::Down,
+                };
+                match self.script_object_arg(arg(0), run.owner) {
+                    ScriptObject::Npc(i) => self.npcs[i].facing = d,
+                    // `LOCALID_PLAYER` is `gPlayerAvatar`'s own object event;
+                    // the harbor and Resort Gorgeous `OnWarp`s turn the player
+                    // this way.
+                    ScriptObject::Player => self.actor.set_facing(d),
+                    _ => {}
+                }
+            }
+            // `ScrCmd_setobjectmovementtype` (:1162-1169) →
+            // `SetObjEventTemplateMovementType`: the object's movement type.
+            // The write lands on the *template*, so the spawn that follows this
+            // load's `OnTransition` reads the new type and pose — which is how
+            // the map is laid out for the visit (M587; a live object changes
+            // on the spot as well).
+            "setobjectmovementtype" => {
+                let want = arg(1).to_string();
+                if let ScriptObject::Npc(i) = self.script_object_arg(arg(0), run.owner) {
+                    let (movement, facing) = NpcMovement::parse(&want);
+                    self.npcs[i].movement = movement;
+                    if facing != Direction::Down || want.contains("FACE_") {
+                        self.npcs[i].facing = facing;
+                    }
+                }
+                if let Some(local) = self.template_target(arg(0), run.owner) {
+                    self.record_template_write(&local, ObjectTemplateWrite::Movement(want));
+                }
+            }
+            // `ScrCmd_savebgm` (:933-937) → `Overworld_SetSavedMusic`
+            // (src/overworld.c:1048-1051): the song the *field* comes back to
+            // (`play_special_map_music`), which is what the ferry scenes save.
+            // A map load clears it (`Overworld_ClearSavedMusic`, :1053-1056,
+            // called from the loaders at :769/:806) (M587).
+            "savebgm" => {
+                self.saved_bgm = firered_data::sfx::id_of(arg(0));
+            }
+            // `ScrCmd_setworldmapflag` (src/scrcmd.c:597-603): the region map
+            // marks the map as entered (`MapPreview_SetFlag`). The port's
+            // region map *is* the flag table (`FLAG_WORLD_MAP_*` are in
+            // `assets/flags.json`), so the flag is the whole state (M587).
+            "setworldmapflag" => self.set_flag(arg(0)),
+            // `ScrCmd_setrespawn` (:2074-2080) → `SetLastHealLocationWarp`
+            // (src/overworld.c:632-637): the id picks a row of the ROM's heal
+            // table (`src/data/heal_locations.h`, `assets/heal_locations.json`)
+            // and the port's whiteout point becomes that row's *centre* — a
+            // whiteout warps into the Pokémon Center, not onto the town tile
+            // (`SetWhiteoutRespawnWarpAndHealerNpc`, src/heal_location.c:80-120,
+            // including its four per-centre tiles) (M587).
+            "setrespawn" => {
+                if let Some((map, x, y)) = self.heal_location_spawn(arg(0)) {
+                    self.last_heal = Some((map, x, y));
                 }
             }
             // M580: the braille box (`ScrCmd_braillemessage`, src/scrcmd.c:
@@ -11412,6 +11576,22 @@ impl FireRedGame {
         }
     }
 
+    /// `Overworld_PlaySpecialMapMusic` (src/overworld.c:1014-1046): the song
+    /// the *field* comes back to — the `savebgm` slot when one is set, else
+    /// the map's own song. Every battle's end hands the field back through
+    /// `CB2_ReturnToFieldContinueScriptPlayMapMusic`, which is where the ROM
+    /// calls this (src/battle_setup.c:422/:444/:922), and the ferry scenes
+    /// save a song (`savebgm MUS_FOLLOW_ME`) exactly so it keeps playing
+    /// across the walk (M587).
+    fn play_special_map_music(&mut self) {
+        match self.saved_bgm {
+            Some(id) => {
+                self.sfx.bgm(id);
+            }
+            None => self.play_map_music(),
+        }
+    }
+
     /// `ScrCmd_givemon` → `ScriptGiveMon` (`src/script_pokemon_util.c:48-73`):
     /// build the mon with the player's OT, hand it to the party
     /// (`GiveMonToPlayer`, src/pokemon.c:3686-3706) or, the party being full,
@@ -11541,6 +11721,21 @@ impl FireRedGame {
             // `GetMonsStateToDoubles` answers with (`ttower_checkdoubles`).
             "PLAYER_HAS_TWO_USABLE_MONS" => 0,
             "PLAYER_HAS_ONE_USABLE_MON" => 2,
+            // `WEATHER_*` (include/constants/weather.h:4-21): `setweather`'s
+            // own codes (M587).
+            "WEATHER_NONE" => 0,
+            "WEATHER_SUNNY_CLOUDS" => 1,
+            "WEATHER_SUNNY" => 2,
+            "WEATHER_RAIN" => 3,
+            "WEATHER_SNOW" => 4,
+            "WEATHER_RAIN_THUNDERSTORM" => 5,
+            "WEATHER_FOG_HORIZONTAL" => 6,
+            "WEATHER_VOLCANIC_ASH" => 7,
+            "WEATHER_SANDSTORM" => 8,
+            "WEATHER_FOG_DIAGONAL" => 9,
+            "WEATHER_UNDERWATER" => 10,
+            "WEATHER_SHADE" => 11,
+            "WEATHER_DROUGHT" => 12,
             // `RIVAL_BATTLE_HEAL_AFTER` / `_TUTORIAL`
             // (include/constants/battle.h:72-73): the `trainerbattle_earlyrival`
             // flags word (M580).
@@ -16656,6 +16851,7 @@ impl FireRedGame {
             from_connection,
             map_size: (self.map.map_width() as i32, self.map.map_height() as i32),
             outdoor: Self::map_type_is_outdoor(GameMap::map_type(self.map.name())),
+            template_writes: &self.object_template_writes,
         }
     }
 
@@ -16679,6 +16875,7 @@ impl FireRedGame {
             story_flags,
             boulders,
             hof_clears,
+            template_writes,
             entry,
             from_connection,
             map_size,
@@ -16785,7 +16982,22 @@ impl FireRedGame {
                     continue; // variable-resolved gfx — NPC hidden
                 }
             }
-            let (movement, start_facing) = NpcMovement::parse(&o.movement_type);
+            // `setobjectmovementtype` wrote this object's template during the
+            // map's `OnTransition`: the spawn reads the rewritten row, not the
+            // header's (M587).
+            let movement_type = template_writes
+                .iter()
+                .find(|(m, l, w)| {
+                    m.as_str() == map_name
+                        && Some(l.as_str()) == o.local_id.as_deref()
+                        && matches!(w, ObjectTemplateWrite::Movement(_))
+                })
+                .and_then(|(_, _, w)| match w {
+                    ObjectTemplateWrite::Movement(t) => Some(t.as_str()),
+                    _ => None,
+                })
+                .unwrap_or(o.movement_type.as_str());
+            let (movement, start_facing) = NpcMovement::parse(movement_type);
             let is_nurse = name == "nurse";
             // A clerk usually uses the `clerk` sprite; the Trainer Tower
             // MartClerk and a few receptionist-graphic shops reuse
@@ -16824,6 +17036,21 @@ impl FireRedGame {
                 } else {
                     (o.x, o.y)
                 };
+            // This load's `setobjectxyperm` writes beat the header's own tile
+            // — the template the spawn reads was rewritten by the map's
+            // `OnTransition` first (M587).
+            let (ox, oy) = template_writes
+                .iter()
+                .find(|(m, l, w)| {
+                    m.as_str() == map_name
+                        && Some(l.as_str()) == o.local_id.as_deref()
+                        && matches!(w, ObjectTemplateWrite::Position(..))
+                })
+                .and_then(|(_, _, w)| match w {
+                    ObjectTemplateWrite::Position(x, y) => Some((*x, *y)),
+                    _ => None,
+                })
+                .unwrap_or((ox, oy));
             let (bpx, bpy, bhx, bhy) = match pushed {
                 Some(b) => ((b.nx * MT) as f32, (b.ny * MT) as f32, b.nx, b.ny),
                 None => ((ox * MT) as f32, (oy * MT) as f32, ox, oy),
@@ -16867,7 +17094,7 @@ impl FireRedGame {
                 is_daycare_man,
                 home: (bhx, bhy),
                 range: (o.movement_range_x as i32, o.movement_range_y as i32),
-                route: NpcMovement::route_from(&o.movement_type),
+                route: NpcMovement::route_from(movement_type),
                 route_idx: 0,
                 walking_to: None,
                 cooldown: (o.x * 7 + o.y * 13) as u32 % 24 + 4,
@@ -16938,6 +17165,23 @@ impl FireRedGame {
         // the reference clears with them.
         self.vars.clear_temp();
         self.clear_temp_flags();
+        // `Overworld_ClearSavedMusic` (src/overworld.c:770): the `savebgm`
+        // slot does not survive a map load (M587).
+        self.saved_bgm = None;
+        // The object templates are the map's own copy again
+        // (`LoadObjEventTemplatesFromHeader`, src/overworld.c:405-436, runs on
+        // every load), so last visit's `setobjectxyperm` /
+        // `setobjectmovementtype` writes are gone (M587).
+        self.object_template_writes.clear();
+        self.current_push = None;
+        // The loader puts the **new** map and its object list in place before
+        // the map's own `OnTransition` runs (`LoadCurrentMapData` /
+        // `LoadObjEventTemplatesFromHeader` → `RunOnTransitionMapScript`,
+        // src/overworld.c:757-772); the script's `setobjectxyperm` /
+        // `setobjectmovementtype` need that order to find their templates
+        // (M587).
+        self.events = MapEvents::parse(map.events_json()).expect("embedded events parse");
+        self.map = map;
         // `RunOnTransitionMapScript` (src/overworld.c:770/:807 →
         // src/script.c:400-405): the map's OnTransition runs **before** the
         // objects are spawned (its `setobjectxyperm` / `setobjectmovementtype`
@@ -16984,9 +17228,6 @@ impl FireRedGame {
         {
             self.vars.set("VAR_TEMP_2", 1);
         }
-        self.current_push = None;
-        self.events = MapEvents::parse(map.events_json()).expect("embedded events parse");
-        self.map = map;
         // Tileset animations restart with the map (InitTilesetAnim_*).
         self.tileset_anim_counters = (0, 0);
         // Vermilion Gym: OnTransition (InitTrashCans) re-rolls which two cans
@@ -23854,6 +24095,7 @@ mod tests {
                 from_connection,
                 map_size: (48, 40),
                 outdoor: true,
+                template_writes: &[],
             };
             let (_, npcs, parked) = FireRedGame::spawn_npcs("CeladonCity", &g.events, &state);
             let tree = npcs
@@ -40702,6 +40944,13 @@ impl GameLoop for FireRedGame {
                 let back_map = self.map.name().to_string();
                 self.run_map_script_now(&back_map, "on_resume");
                 self.run_map_script_now(&back_map, "on_return_to_field");
+                // The field's music comes back with it: every battle's end
+                // hands the frame to `CB2_ReturnToFieldContinueScriptPlayMap
+                // Music` (src/battle_setup.c:422/:444/:922), whose first act is
+                // `Overworld_PlaySpecialMapMusic` (:1014-1046) — the `savebgm`
+                // slot when the field was left with one, else the map's own
+                // song (M587).
+                self.play_special_map_music();
                 // A lost battle whites out: money loss + warp to the last
                 // heal point (DoWhiteOut). No exp / story progress. A lost
                 // *tower* battle is the script's own scene instead
@@ -45042,6 +45291,28 @@ struct SpawnState<'a> {
     from_connection: bool,
     map_size: (i32, i32),
     outdoor: bool,
+    /// This load's object-template writes (`setobjectmovementtype` /
+    /// `setobjectxyperm`, M587).
+    template_writes: &'a [(String, String, ObjectTemplateWrite)],
+}
+
+/// The two script commands that write an object's *template*
+/// (`SetObjEventTemplateCoords` / `SetObjEventTemplateMovementType`,
+/// src/overworld.c:438-478).
+///
+/// The ROM's templates are the save block's copy of the map header's object
+/// list: `LoadObjEventTemplatesFromHeader` (:405-436) copies them in at the
+/// start of every map load, the map's `OnTransition` gets to rewrite them, and
+/// `InitMap`'s spawn then reads them. They are not kept past that load — the
+/// next one copies the header's rows in again — so the port clears the
+/// recorded writes with the rest of the per-load state and lets the spawn of
+/// that same load spend them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ObjectTemplateWrite {
+    /// `SetObjEventTemplateCoords`: where the object spawns.
+    Position(i32, i32),
+    /// `SetObjEventTemplateMovementType`: the movement type name.
+    Movement(String),
 }
 
 /// What the script tick should do after a statement.
