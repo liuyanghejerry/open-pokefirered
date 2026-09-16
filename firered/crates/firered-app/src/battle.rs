@@ -2400,6 +2400,12 @@ impl Battle {
         self.message_waits_for_a()
     }
 
+    /// Test helper: which move the FIGHT list has its cursor on.
+    #[cfg(test)]
+    pub fn debug_move_cursor(&self) -> usize {
+        self.move_cursor
+    }
+
     /// Test helper: drop every enemy (active + every queue refill) to `hp`
     /// and guarantee the mash-A flow acts first with a deep HP pool — the
     /// whiteout chain now punishes losses, so flow tests must really win.
@@ -3022,6 +3028,23 @@ impl Battle {
                 }
                 if input.is_just_pressed(GbButton::Down) && self.move_cursor + 1 < slots {
                     self.move_cursor += 1;
+                }
+                // The list is the ROM's two-column grid
+                // (HandleMoveSelectInput, battle_controller_player.c:1738):
+                // LEFT/RIGHT step along the row, wrapping onto the next one.
+                if input.is_just_pressed(GbButton::Right) {
+                    if self.move_cursor + 1 < slots {
+                        self.move_cursor += 1;
+                    } else if slots > 0 {
+                        self.move_cursor = 0;
+                    }
+                }
+                if input.is_just_pressed(GbButton::Left) {
+                    if self.move_cursor > 0 {
+                        self.move_cursor -= 1;
+                    } else if slots > 0 {
+                        self.move_cursor = slots - 1;
+                    }
                 }
                 if input.is_just_pressed(GbButton::B) {
                     if self.pp_choice.take().is_some() {
