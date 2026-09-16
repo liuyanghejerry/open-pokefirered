@@ -1458,6 +1458,10 @@ def main():
                          f"-I/opt/homebrew/include -L/opt/homebrew/lib -lmgba)")
     ap.add_argument("--setup-only", action="store_true",
                     help="only (re)build the ROM savestates, no comparison")
+    ap.add_argument("--strict", action="store_true",
+                    help="exit non-zero when any scene's verdict is not `pass` "
+                         "(the default only checks calibration, so a "
+                         "`needs_review` scene still exits 0)")
     args = ap.parse_args()
 
     mgba = args.mgba
@@ -1575,6 +1579,12 @@ def main():
                 load(rom_pngs[s]), load(again))["diff_pixels"]
         composite(rom_pngs[s], ours_pngs[s], shots / f"cmp_{s}.png", st)
         st["verdict"] = "pass" if st["diff_pct"] <= 0.5 and st["best_offset"] == [0, 0] else "needs_review"
+        # Record the raw difference next to the one the scene's exclusion band
+        # produced: a scene whose band hides most of the delta must not read as
+        # a clean sheet (review feedback, 2026-09-16).
+        raw = diff_stats(load(rom_pngs[s]), load(ours_pngs[s]))
+        st["diff_pixels_no_exclude"] = raw["diff_pixels"]
+        st["diff_pct_no_exclude"] = raw["diff_pct"]
         report["comparisons"][s] = st
         print(f"[compare] {s}: {st['diff_pct']}% "
               f"({st['diff_pixels']}px) offset={st['best_offset']} "
@@ -1585,9 +1595,21 @@ def main():
                                       ours_pngs["bedroom"], mgba)
     report["calibration_ok"] = all(v.get("ok") for v in report["calibration"].values())
     report["wall_seconds"] = round(time.monotonic() - started, 1)
+    review = [s for s, st in report["comparisons"].items()
+              if st["verdict"] != "pass"]
+    report["strict"] = args.strict
+    report["needs_review"] = review
+    report["strict_ok"] = not review
     (output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
     print(f"Report: {output / 'report.json'}")
-    return 0 if report["calibration_ok"] else 1
+    if not report["calibration_ok"]:
+        return 1
+    if args.strict and review:
+        print(f"[strict] {len(review)} scene(s) need review: "
+              + ", ".join(f"{s} ({report['comparisons'][s]['diff_pct']}%)"
+                          for s in review), flush=True)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

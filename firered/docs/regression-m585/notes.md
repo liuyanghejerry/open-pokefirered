@@ -118,3 +118,22 @@
 
 归档文件：`battery.log`、`content_report.json`、`playthrough_report.json`、
 `visual_report.json`、本 `notes.md`。
+
+## 主代理响应审阅：oracle 严格验收模式（本轮同批）
+
+审阅者指出"视觉工具即使输出 `needs_review`，只要校准通过仍返回成功退出码"。已修
+（`scripts/visual_oracle.py`）：
+
+- 新增 `--strict`：**任一场景 verdict 不是 `pass` 就以非零码退出**（默认行为不变，
+  只查校准）。全量严格跑一次：`strict exit=1`、`needs_review` =
+  `['battle_move_anim', 'battle_move_anim_growl']`（223px / 371px，都没有排除带），
+  其余 19 场景 pass。报告归档 `visual_report_strict.json`。
+- 每条比较新增 `diff_pixels_no_exclude` / `diff_pct_no_exclude`（**原始差异**），与
+  既有的"去带后门禁值 `diff_pixels`"、"排除带挡掉的量 `excluded_diff_pixels`"、
+  相位帧 `phase_frame` 并列——三类数字分开记，谁也盖不住谁。
+
+**顺带核了一条审阅数据**：审阅者称"去掉翻页场景的排除区域后，最差帧实际是 380px"。
+本轮实测（HEAD，40 帧全放）：`summary_flip` 的**原始**最差帧是 **26px（frame 9）**，
+排除带当前**一个像素都没挡**（`excluded_diff_pixels: 0`）；帧 10/11 各 1px，其余 0。
+380px 那个数字来自更早的版本（M541 notes 记的 f11），此后已被修掉——这条意见的
+**结论已过期**，但"分开记账 + 严格退出码"两条要求本轮照做。

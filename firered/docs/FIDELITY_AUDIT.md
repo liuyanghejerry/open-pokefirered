@@ -668,7 +668,8 @@ M379/M380 之后战斗视觉的已知缺口：
 ### 4.4 视觉 oracle 的真实覆盖
 
 - 工具是真的：`scripts/visual_oracle.py` + `tools/mgba/headless.c` + `visual.lua`，用 libmgba 无头跑**真 ROM** 取帧，5bit 量化精确比对 + ±8px 平移搜索，零内存读取，含自校准（ROM 自比 0 / Rust 自比 0 / 注入 8×8 精确检出 64px）。
-- 成绩是真的：`docs/regression-m358/report.json` —— bedroom **0.00%（0px）**、house_1f **0.00%（0px）**，偏移 [0,0]；标题静态带 0px（`docs/regression-m359/title-report.json`）。
+- **记账口径（M585 起，响应审阅）**：① 新增 `--strict`——**任一场景 verdict 不是 `pass` 就非零退出**（默认只查校准，所以 `needs_review` 也会退 0，这一点曾被审阅者点出）；② 每条比较同时记 **原始差异**（`diff_pixels_no_exclude`）、**去带后的门禁值**（`diff_pixels`）、**被排除带挡掉的量**（`excluded_diff_pixels`）与**相位帧**（`phase_frame`），谁也盖不住谁。全量严格跑一次：19 场景 pass、`battle_move_anim` 223px 与 `battle_move_anim_growl` 371px `needs_review`（两者都没有排除带，223/223 与 371/371 都是原始值）。
+- 成绩是真的：`docs/regression-m358/report.json` —— bedroom **0.00%（0px）**、house_1f **0.00%（0px）**，偏移 [0,0]；标题静态带 0px（`docs/regression-m359/title-report.json`）。**`summary_flip` 的原始最差帧（2026-09-16 实测）是 frame 9 的 26px**、排除带当前一个像素都没挡（另有 f10/f11 各 1px、f29-f31 2/16/16px）——M541 时代记的 380px 已被后续修复消掉。
 - **M377 扩展**：新增 **`pallet_outdoor`（室外场景）**——对照过程中修掉两个真 bug（Oak 在镇上的显隐、地图横幅相位）；覆盖现为 **2 室内 + 1 室外 + 1 标题帧**。
 - **M378**：**图块动画（tileset anims）按 `src/tileset_anims.c` 复刻**（general 三组 + 其余 5 个 tileset 全量入库；字段/周期/相位/帧数逐项对表），oracle 增加**相位对齐**机制（Rust 侧连拍一个动画周期，比对挑相位）——`pallet_outdoor` 由"排除花坛带"变为 **门禁 0px（含花坛，选定相位 8）**，即花坛动画与真机逐帧一致。
 - **M381 战斗屏（P2#13「1 场战斗」）**：新增场景 **`battle_oaks_lab_rival`**（大木研究所对手战，双方同停在行动菜单）——**31.888%（12245px）**，偏移 [0,0]，bbox [8,14,240,160]，ROM 同 state 复拍稳定 0。同一帧里**背景（室内战斗背景含脚下平台）与两只战斗精灵 0 diffs**（敌正面图 (144,20)-(208,60)、我背面图 (36,52)-(100,108) 逐像素一致），差额 100% 落在 UI chrome：行动菜单框 98%、我方 HP 框 69%、敌方 HP 框 42%、消息框 19%。证据 `docs/regression-m381/visual_oracle/`。
