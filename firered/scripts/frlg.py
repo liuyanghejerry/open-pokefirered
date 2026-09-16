@@ -293,10 +293,15 @@ class Game:
                 self.step(6)
                 continue
             if state == "other":          # the mon's action list
+                # Rows: SUMMARY, SWITCH, ITEM, CANCEL — SWITCH is the second
+                # one *for a mon with no field moves*. A mon whose moves
+                # include a field move (SWEET_SCENT counts, even on an
+                # ODDISH) shifts it down, so those are moved around in battle
+                # (`switch_in`) rather than here.
                 for _ in range(8):
                     self.d.press("up")
                     self.step(2)
-                self.d.press("down")      # SWITCH is the second row
+                self.d.press("down")
                 self.step(2)
                 self.tap("a")
                 self.step(6)
