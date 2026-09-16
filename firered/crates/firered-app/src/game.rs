@@ -9787,17 +9787,18 @@ impl FireRedGame {
         });
         // The first commands run in this same frame: the talk press shows the
         // opening box right away, the way the port's other talkers do.
-        self.tick_script_run_budget(SCRIPT_START_CMDS);
+        self.tick_script_run_budget(SCRIPT_SANITY_CMDS);
         true
     }
 
-    /// One frame of the running object script.
+    /// One frame of the running object script: it runs until the script waits
+    /// (`ScriptContext_RunScript`'s own loop) or the sanity cap is reached.
     fn tick_script_run(&mut self) {
-        self.tick_script_run_budget(SCRIPT_CMDS_PER_FRAME);
+        self.tick_script_run_budget(SCRIPT_SANITY_CMDS);
     }
 
-    /// Run up to `budget` commands this frame (the start frame runs until the
-    /// first wait, so a talk press shows its box immediately).
+    /// Run statements until the script wants to wait (or `budget` is spent —
+    /// the port's safety valve, see [`SCRIPT_SANITY_CMDS`]).
     fn tick_script_run_budget(&mut self, budget: usize) {
         let Some(mut run) = self.script_run.take() else {
             return;
@@ -23680,6 +23681,131 @@ mod tests {
         assert_eq!(g.vars.get("VAR_TEMP_1"), 1, "the guard sets the badge tier");
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("BOULDERBADGE"), "the buffered name is on screen: {text}");
+    }
+
+    /// M585：执行器的帧语义照原作——`ScriptContext_RunScript`（src/script.c:82）
+    /// 一帧内**连续执行** `RunScriptCommand`，直到某条指令报告"要等"才停；
+    /// 端口以前每帧最多 4 条（`SCRIPT_CMDS_PER_FRAME`），会把纯瞬间命令的链条
+    /// 摊成好几帧。这里拿硬币柜台的一条真脚本量：答完列表后 copyvar×2 +
+    /// 四条 `goto_if_eq` + 整个 `Buy50Coins` 体 + `BoughtCoins` 的三条瞬间命令
+    /// （共 18 条）**在同一帧**跑完，收据框当帧就立起来。
+    #[test]
+    fn a_script_runs_until_it_waits_not_a_few_commands_a_frame() {
+        const CLERK: &str = "CeladonCity_GameCorner_EventScript_CoinsClerk";
+        let mut g = game_on("CeladonCity_GameCorner", 6, 3);
+        g.bag.add("COIN_CASE", 1);
+        // The script's own gate is the flag the Celadon Restaurant sets.
+        g.set_flag("FLAG_GOT_COIN_CASE");
+        g.money = 10000;
+        assert!(g.start_object_script(CLERK, None));
+        // The whole head — `showmoneybox`/`showcoinsbox`/`message` — runs in
+        // the start frame and stops on the box.
+        assert!(g.dialogue.is_some(), "the greeting box is up in the start frame");
+        close_box(&mut g);
+        idle_frames(&mut g, 4);
+        assert!(g.multichoice.is_some(), "the clerk's own list owns the field");
+        // One press answers row 0 (50 coins for ¥1,000) and the same frame
+        // carries the script through to the receipt box.
+        press(&mut g, GbButton::A);
+        assert_eq!(g.coins, 200 + 50, "the coins moved in that same frame");
+        assert_eq!(g.money, 10000 - 1000, "and the money did too");
+        assert!(
+            g.dialogue
+                .as_ref()
+                .is_some_and(|d| d.text().contains("Here are your COINS")),
+            "the receipt box is up in the same frame: {:?}",
+            g.dialogue.as_ref().map(|d| d.text().to_string())
+        );
+        assert!(g.multichoice.is_none(), "the list is gone");
+    }
+
+    /// M585：声音等待等的是**声音本身的长度**，不是固定帧数——`waitse` 是
+    /// `IsSEPlaying`（src/scrcmd.c:889-901），`waitfanfare` 是
+    /// `IsFanfareTaskInactive`（:909-918），`waitmoncry` 是 `IsCryFinished`
+    /// （:2097-2101）。SE 的长度来自资产的渲染秒数（60fps），叫声来自
+    /// `assets/cries/index.json` 的秒数。
+    #[test]
+    fn sound_waits_last_the_sounds_own_length() {
+        // SE_LEDGE's own length: the M4A sequence's frame count is what the
+        // player stays busy for — the clock `IsSEPlaying` reads — and the
+        // rendered WAV agrees with it to within its release tail (0.217 s =
+        // 13 frames against the sequence's 11).
+        let se = firered_data::sfx::se_for(firered_data::sfx::SE_LEDGE)
+            .expect("SE_LEDGE is rendered");
+        let se_frames = firered_data::sfx::lookup(firered_data::sfx::SE_LEDGE)
+            .expect("SE_LEDGE is in the song table")
+            .frames;
+        assert_eq!(se_frames, 11, "the sequence's own length");
+        assert!(
+            (se.seconds * 60.0 - se_frames as f32).abs() < 3.0,
+            "the render is the same cue: {} s vs {} frames",
+            se.seconds,
+            se_frames
+        );
+        let mut g = game_on("Route1", 10, 6);
+        // A one-statement run that plays the cue then waits for it, the way
+        // every script does: the stub mechanic is the port's test-only door
+        // into "the script reaches this statement now".
+        g.sfx.play(firered_data::sfx::SE_LEDGE);
+        let started = g.sfx.frame();
+        assert_eq!(
+            g.sfx.se_busy_until(),
+            Some(started + se_frames),
+            "the bus holds the SE for its own length"
+        );
+        let mut run = ScriptRun {
+            label: "Route22_NorthEntrance_EventScript_BoulderBadgeGuard".to_string(),
+            owner: None,
+            frames: vec![(
+                "Route22_NorthEntrance_EventScript_BoulderBadgeGuard".to_string(),
+                0,
+            )],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        };
+        g.stub_stmt = Some(firered_data::object_scripts::Stmt {
+            cmd: "waitse",
+            args: vec![],
+        });
+        assert!(
+            matches!(g.step_script(&mut run), ScriptFlow::Wait),
+            "the stub is the statement that ran"
+        );
+        assert_eq!(
+            run.delay, se_frames,
+            "`waitse` holds the run for the SE's own length"
+        );
+        // And the cry's own clock: PIDGEY's rendered cry is X frames long.
+        let cry = firered_data::cries::cry("PIDGEY").expect("PIDGEY has a cry");
+        let cry_frames = (cry.seconds() * 60.0).round() as u32;
+        g.sfx.cry("PIDGEY", firered_data::cries::CryMode::Normal, 0);
+        let started = g.sfx.frame();
+        assert_eq!(
+            g.sfx.cry_busy_until(),
+            Some(started + cry_frames),
+            "`waitmoncry` waits the cry out"
+        );
+        let mut run = ScriptRun {
+            label: "Route22_NorthEntrance_EventScript_BoulderBadgeGuard".to_string(),
+            owner: None,
+            frames: vec![(
+                "Route22_NorthEntrance_EventScript_BoulderBadgeGuard".to_string(),
+                0,
+            )],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        };
+        g.stub_stmt = Some(firered_data::object_scripts::Stmt {
+            cmd: "waitmoncry",
+            args: vec![],
+        });
+        assert!(
+            matches!(g.step_script(&mut run), ScriptFlow::Wait),
+            "held for the cry"
+        );
+        assert_eq!(run.delay, cry_frames, "the cry's own length");
     }
 
     /// M574：`waitbuttonpress` 的等待语义——按键之前脚本不动，按下之后继续
@@ -44527,18 +44653,19 @@ enum ScriptWait {
     Shake,
 }
 
-/// How many commands one frame may run before yielding (the ROM runs one per
-/// frame; a few keeps instant commands — `setvar` chains — from crawling while
-/// still being frame-paced).
-const SCRIPT_CMDS_PER_FRAME: usize = 4;
-
-/// The setup commands a fresh script runs before its first wait (a talk press
-/// shows the opening box right away instead of a handful of frames later).
-const SCRIPT_START_CMDS: usize = 32;
-
-/// A `waitse`/`waitfanfare` holds this many frames (the jingles' own length is
-/// not modelled; see the notes).
-const SCRIPT_CUE_FRAMES: u32 = 24;
+/// How many statements one frame may run before the port gives the frame back.
+///
+/// **This is a port-only safety valve, not a rule of the game**: the ROM's
+/// `ScriptContext_RunScript` (src/script.c:82) keeps calling `RunScriptCommand`
+/// until a command reports that it wants to wait, however many `setvar` /
+/// `setflag` / `goto_if_*` that takes — so the *pacing* of every scene comes
+/// from its explicit waits (`delay`, `waitmovement`, `msgbox`, `waitse`…), not
+/// from a per-frame quota. The port had a quota of 4 until M585, which made
+/// instant chains crawl and quietly frame-paced every scene; it now runs until
+/// the script waits and only stops at this cap, which exists so a malformed
+/// statement table cannot lock a frame up forever (a script this long would be
+/// a bug in the extractor, and the run simply continues next frame).
+const SCRIPT_SANITY_CMDS: usize = 256;
 
 /// The in-game trade scene's length and the frame its second caption starts
 /// (M576): the port's own timing, pinned to the ROM's caption order — "…will
