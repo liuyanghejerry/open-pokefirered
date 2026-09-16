@@ -1,148 +1,148 @@
 {
   "oracle_commit": "5fda11b",
   "oracle_repository": "pret/pokefirered (local reference checkout /Users/liuyanghe02/develop/pokefirered)",
-  "engine_commit": "d108738a7be58237678f661d00bb03f66b2073fe",
+  "engine_commit": "bfcd728affc22c94d8b60d17fc5ae1fa313c8fe2",
   "calibration": false,
   "setup": "fresh headless overworld, documented debug setup (warp/give_item/set_money), real-input navigation and interaction",
-  "wall_seconds": 18.913,
+  "wall_seconds": 18.017,
   "results": [
     {
       "id": "pallet-npc-dialogue-parity",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.438
+      "wall_seconds": 0.443
     },
     {
       "id": "viridian-city-sign-parity",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.339
+      "wall_seconds": 0.298
     },
     {
       "id": "viridian-itemball-potion-once-reload",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.585
+      "wall_seconds": 0.528
     },
     {
       "id": "route2-itemball-ether-stack-merge-reload",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.543
+      "wall_seconds": 0.514
     },
     {
       "id": "mart-buy-potion-and-insufficient-funds",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.404
+      "wall_seconds": 0.391
     },
     {
       "id": "league-endgame-ladder",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 4.858
+      "wall_seconds": 4.519
     },
     {
       "id": "warden-hm04-gold-teeth-chain",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.377
+      "wall_seconds": 0.37
     },
     {
       "id": "cinnabar-gym-quiz-door",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.776
+      "wall_seconds": 0.742
     },
     {
       "id": "vermilion-gym-trash-can-puzzle",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 2.219
+      "wall_seconds": 2.196
     },
     {
       "id": "trainer-tower-single-floor",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 1.205
+      "wall_seconds": 1.132
     },
     {
       "id": "mt-ember-braille-slab",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.367
+      "wall_seconds": 0.319
     },
     {
       "id": "pewter-nidoran-call",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.376
+      "wall_seconds": 0.334
     },
     {
       "id": "bike-shop-flag-branch",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.352
+      "wall_seconds": 0.332
     },
     {
       "id": "credits-cutscene",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 1.028
+      "wall_seconds": 0.945
     },
     {
       "id": "route1-ledge-hop",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.305
+      "wall_seconds": 0.294
     },
     {
       "id": "route1-clerk-sample-potion",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 1.01
+      "wall_seconds": 0.99
     },
     {
       "id": "route14-twins-double-battle",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.755
+      "wall_seconds": 0.758
     },
     {
       "id": "game-corner-prize-counters",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.75
+      "wall_seconds": 0.769
     },
     {
       "id": "game-corner-coin-counter",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.719
+      "wall_seconds": 0.694
     },
     {
       "id": "pewter-fatman-famechecker-page",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.37
+      "wall_seconds": 0.364
     },
     {
       "id": "mt-moon-famechecker-page",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.358
+      "wall_seconds": 0.342
     },
     {
       "id": "flag-driven-object-visibility",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.302
+      "wall_seconds": 0.316
     },
     {
       "id": "cut-tree-grows-back-with-the-map",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.366
+      "wall_seconds": 0.353
     }
   ]
 }
