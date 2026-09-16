@@ -25321,6 +25321,11 @@ mod tests {
             "InitElevatorFloorSelectMenuPos",
             "AnimateElevator",
             "BrailleCursorToggle",
+            // M587: the tutorial battle, the League's lighting task and the
+            // Colosseum spot's no-op.
+            "StartOldManTutorialBattle",
+            "DoPokemonLeagueLightingEffect",
+            "EnterColosseumPlayerSpot",
         ];
         let mut g = game_on("PalletTown", 5, 6);
         for label in firered_data::object_scripts::runnable_labels() {
@@ -40737,6 +40742,335 @@ mod tests {
             "the dropped request is logged too"
         );
         assert!(g.sfx.started_on(dropped.frame) == vec!["SE_BAG_CURSOR"]);
+    }
+
+    // ── M587: the map-entry batch ──────────────────────────────────────
+    //
+    // These commands all run from the scripts a map runs *as it loads*
+    // (`OnTransition` / `OnResume` / `OnLoad`, and the warp-into-map table),
+    // so the tests enter the map and look at the state the entry left behind
+    // — not at the command on its own.
+
+    /// `setworldmapflag` (`ScrCmd_setworldmapflag`, src/scrcmd.c:597-603 →
+    /// `MapPreview_SetFlag`): a map's `OnTransition` marks itself on the region
+    /// map. The write lands *after* the temp block the same load just wiped
+    /// (a world-map flag is a save-block flag), and walking back in is a
+    /// second, idempotent write.
+    #[test]
+    fn entering_a_map_marks_it_on_the_region_map() {
+        let mut g = game_on("CeladonCity", 20, 20);
+        assert_ne!(g.flags.get("FLAG_WORLD_MAP_CELADON_CITY"), Some(true));
+        g.enter_map("CeladonCity", 20, 20);
+        assert_eq!(
+            g.flags.get("FLAG_WORLD_MAP_CELADON_CITY"),
+            Some(true),
+            "CeladonCity_OnTransition's setworldmapflag"
+        );
+        g.enter_map("CeladonCity", 20, 21);
+        assert_eq!(g.flags.get("FLAG_WORLD_MAP_CELADON_CITY"), Some(true));
+        assert_eq!(g.map.name(), "CeladonCity");
+    }
+
+    /// `setrespawn` (`:2074-2080` → `SetLastHealLocationWarp`) end to end:
+    /// the Pokémon Center's own `OnTransition` arms it, and the next whiteout
+    /// wakes the player up at the tile `SetWhiteoutRespawnWarpAndHealerNpc`
+    /// gives that centre (src/heal_location.c:80-120 — (7, 4) unless the map
+    /// is one of the four with its own).
+    #[test]
+    fn the_center_you_last_walked_into_is_where_a_whiteout_wakes_you() {
+        let mut g = game_on("CeladonCity", 20, 20);
+        g.enter_map("CeladonCity_PokemonCenter_1F", 4, 8);
+        assert_eq!(
+            g.last_heal,
+            Some(("CeladonCity_PokemonCenter_1F".to_string(), 7, 4)),
+            "the centre's OnTransition wrote the respawn point"
+        );
+        g.money = 3000;
+        g.whiteout();
+        assert_eq!(g.map.name(), "CeladonCity_PokemonCenter_1F");
+        assert_eq!(g.actor.tile(), (7, 4), "the ROM's tile for the centre");
+        assert!(g.money < 3000, "the whiteout cost money");
+        assert!(g.party.iter().all(|m| m.hp > 0), "the party was healed");
+
+        // The four centres with a tile of their own: Indigo Plateau's is
+        // (13, 12) (`sWhiteoutRespawnHealCenterMapIdxs`).
+        let mut g = game_on("IndigoPlateau_PokemonCenter_1F", 12, 6);
+        g.enter_map("IndigoPlateau_PokemonCenter_1F", 12, 6);
+        assert_eq!(
+            g.last_heal,
+            Some(("IndigoPlateau_PokemonCenter_1F".to_string(), 13, 12))
+        );
+    }
+
+    /// `setobjectxyperm` + `setobjectmovementtype` write the object's
+    /// *template*, and the spawn that follows the map's `OnTransition` reads
+    /// the rewritten row — Cinnabar Island's ferry branch
+    /// (`VAR_MAP_SCENE_CINNABAR_ISLAND_2 == 1`) is one `OnTransition` that
+    /// moves BILL to the dock and turns him west, and `savebgm` rides along.
+    /// The template copy is re-loaded from the map header on every load
+    /// (`LoadObjEventTemplatesFromHeader`, src/overworld.c:405-436), so the
+    /// map's own script is what re-applies it — the next visit with the
+    /// variable reading 0 is back to the header's row.
+    #[test]
+    fn a_map_script_pins_an_object_and_saves_the_bgm() {
+        let mut g = game_on("CinnabarIsland", 20, 7);
+        g.vars.set("VAR_MAP_SCENE_CINNABAR_ISLAND_2", 1);
+        g.enter_map("CinnabarIsland", 20, 7);
+        let bill = |g: &FireRedGame| {
+            g.npcs
+                .iter()
+                .find(|n| n.local_id.as_deref() == Some("LOCALID_CINNABAR_BILL"))
+                .map(|n| (n.tile(), n.facing, n.movement))
+                .expect("BILL is on Cinnabar Island")
+        };
+        assert_eq!(
+            bill(&g),
+            ((15, 12), Direction::Left, NpcMovement::Fixed),
+            "`setobjectxyperm` + `setobjectmovementtype … MOVEMENT_TYPE_FACE_LEFT`"
+        );
+        assert_eq!(
+            g.saved_bgm,
+            firered_data::sfx::id_of("MUS_FOLLOW_ME"),
+            "`savebgm MUS_FOLLOW_ME`"
+        );
+
+        // The ferry's own trick: the field comes back to the saved song
+        // (`Overworld_PlaySpecialMapMusic`), which is how MUS_FOLLOW_ME
+        // survives the walk out of the Pokémon Center.
+        g.sfx.clear();
+        g.play_special_map_music();
+        assert_eq!(
+            g.sfx.recent().back().map(|e| e.name),
+            Some("MUS_FOLLOW_ME"),
+            "the saved song is the one the field comes back to"
+        );
+
+        // Wandering off and back with the variable cleared: the header's own
+        // row stands again, and the saved song went with the map load.
+        g.vars.set("VAR_MAP_SCENE_CINNABAR_ISLAND_2", 0);
+        g.enter_map("CeladonCity", 20, 20);
+        g.enter_map("CinnabarIsland", 20, 7);
+        assert_eq!(
+            bill(&g),
+            ((20, 7), Direction::Right, NpcMovement::Fixed),
+            "the header's own row"
+        );
+        assert_eq!(g.saved_bgm, None, "`Overworld_ClearSavedMusic` on the load");
+    }
+
+    /// `turnobject` (`:1153-1160` → `ObjectEventTurnByLocalIdAndMap`) on
+    /// `LOCALID_PLAYER`: Resort Gorgeous' warp table turns the player north
+    /// while `VAR_MAP_SCENE_FIVE_ISLAND_RESORT_GORGEOUS` reads 1.
+    #[test]
+    fn a_warp_script_can_turn_the_player() {
+        let mut g = game_on("FiveIsland_ResortGorgeous", 30, 20);
+        g.vars.set("VAR_MAP_SCENE_FIVE_ISLAND_RESORT_GORGEOUS", 1);
+        g.enter_map("FiveIsland_ResortGorgeous", 30, 20);
+        assert_eq!(g.actor.facing(), Direction::Up, "`turnobject … DIR_NORTH`");
+        let mut g = game_on("FiveIsland_ResortGorgeous", 30, 20);
+        g.vars.set("VAR_MAP_SCENE_FIVE_ISLAND_RESORT_GORGEOUS", 0);
+        g.enter_map("FiveIsland_ResortGorgeous", 30, 20);
+        assert_eq!(g.actor.facing(), Direction::Down, "the table's other branch");
+    }
+
+    /// `setweather` (`:685-691` → `SetSavedWeather`) and `doweather`
+    /// (`:699-703` → `DoCurrentWeather`): each Tanoby chamber darkens itself
+    /// on the way in (`EventScript_TryDarkenRuins`, WEATHER_SHADE = 11) until
+    /// `FLAG_SYS_UNLOCKED_TANOBY_RUINS` is up.
+    #[test]
+    fn a_chamber_script_sets_the_weather_it_asks_for() {
+        let mut g = game_on("SevenIsland_TanobyRuins_LiptooChamber", 10, 10);
+        assert_eq!(g.field_weather, 0, "the map header's own weather");
+        g.enter_map("SevenIsland_TanobyRuins_LiptooChamber", 10, 10);
+        assert_eq!(g.saved_weather, Some(11), "`setweather WEATHER_SHADE`");
+        assert_eq!(g.field_weather, 11, "`doweather` started it");
+        let mut g = game_on("SevenIsland_TanobyRuins_LiptooChamber", 10, 10);
+        g.set_flag("FLAG_SYS_UNLOCKED_TANOBY_RUINS");
+        g.enter_map("SevenIsland_TanobyRuins_LiptooChamber", 10, 10);
+        assert_eq!(g.saved_weather, None, "the unlocked branch leaves it alone");
+        assert_eq!(g.field_weather, 0);
+    }
+
+    /// `special DoPokemonLeagueLightingEffect` (src/field_specials.c:
+    /// 2133-2158) from the champion's room `OnResume`: the room arms the
+    /// task with *its* timer table, the task steps the palette index every
+    /// timer frames — and stands still while the room's own entry flag
+    /// (`FLAG_TEMP_2`) is down, exactly the ROM's guard. The Elite Four
+    /// rooms' own `OnResume` label takes their table; the cancel branch
+    /// (`FLAG_TEMP_3`) ends once the room's `FLAG_TEMP_4` says so.
+    #[test]
+    fn the_league_rooms_arm_their_lighting_task() {
+        let mut g = game_on("PokemonLeague_ChampionsRoom", 12, 5);
+        g.enter_map("PokemonLeague_ChampionsRoom", 12, 5);
+        assert_eq!(
+            g.league_lighting,
+            Some(LeagueLighting::Running {
+                champion_room: true,
+                timer: 20,
+                step: 0
+            }),
+            "the champion's room's first step lasts 20 frames"
+        );
+        // The flag ``Task_RunPokemonLeagueLightingEffect`` waits on: without
+        // it the timer does not spend itself.
+        idle_frames(&mut g, 25);
+        assert_eq!(
+            g.league_lighting,
+            Some(LeagueLighting::Running {
+                champion_room: true,
+                timer: 20,
+                step: 0
+            }),
+            "FLAG_TEMP_2 down: the task stands still"
+        );
+        g.set_flag("FLAG_TEMP_2");
+        idle_frames(&mut g, 20);
+        assert_eq!(
+            g.league_lighting,
+            Some(LeagueLighting::Running {
+                champion_room: true,
+                timer: 8,
+                step: 1
+            }),
+            "the champion's room cycles every 8 frames"
+        );
+        idle_frames(&mut g, 56);
+        assert_eq!(
+            g.league_lighting,
+            Some(LeagueLighting::Running {
+                champion_room: true,
+                timer: 20,
+                step: 0
+            }),
+            "7 steps later the cycle is back at the start"
+        );
+
+        // The Elite Four rooms' table (40 frames, then 12 apiece): their own
+        // `OnResume` label, which the hand-written banner path still owns.
+        let mut g = game_on("PokemonLeague_LoreleisRoom", 12, 5);
+        g.script_run = Some(ScriptRun {
+            label: "PokemonLeague_LoreleisRoom_OnResume".to_string(),
+            owner: None,
+            frames: vec![("PokemonLeague_LoreleisRoom_OnResume".to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        idle_frames(&mut g, 6);
+        assert!(g.script_run.is_none(), "the OnResume ran to its end");
+        assert_eq!(
+            g.league_lighting,
+            Some(LeagueLighting::Running {
+                champion_room: false,
+                timer: 40,
+                step: 0
+            })
+        );
+
+        // FLAG_TEMP_3 (the room's battle is under way) takes the cancel
+        // branch; the task ends when FLAG_TEMP_4 (the door) is up.
+        let mut g = game_on("PokemonLeague_ChampionsRoom", 12, 5);
+        g.set_flag("FLAG_TEMP_3");
+        assert!(g.run_map_script_now("PokemonLeague_ChampionsRoom", "on_resume"));
+        assert_eq!(
+            g.league_lighting,
+            Some(LeagueLighting::Cancelling { champion_room: true })
+        );
+        idle_frames(&mut g, 2);
+        assert_eq!(
+            g.league_lighting,
+            Some(LeagueLighting::Cancelling { champion_room: true }),
+            "still waiting for FLAG_TEMP_4"
+        );
+        g.set_flag("FLAG_TEMP_4");
+        idle_frames(&mut g, 2);
+        assert!(g.league_lighting.is_none(), "the cancel task ended");
+    }
+
+    /// `special StartOldManTutorialBattle` (src/battle_setup.c:301-308): the
+    /// lesson is a WEEDLE L5 wild battle (`CreateMaleMon(&gEnemyParty[0],
+    /// SPECIES_WEEDLE, 5)`), and the script's `waitstate` picks the rest of
+    /// the scene back up when it is over — the reward and the map-scene
+    /// variable land only then. The run is the map's own trigger
+    /// (`ViridianCity_EventScript_TutorialTriggerLeft` — the old man walks
+    /// over, the two face each other, then the battle).
+    #[test]
+    fn the_old_man_starts_his_tutorial_battle() {
+        let mut g = game_on("ViridianCity", 20, 12);
+        g.script_run = Some(ScriptRun {
+            label: "ViridianCity_EventScript_TutorialTriggerLeft".to_string(),
+            owner: None,
+            frames: vec![("ViridianCity_EventScript_TutorialTriggerLeft".to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        for _ in 0..240 {
+            if g.battle.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        let b = g.battle.as_ref().expect("the tutorial battle opened");
+        assert_eq!(b.enemy.species, "WEEDLE");
+        assert_eq!(b.enemy.level, 5);
+        assert!(g.tutorial_battle, "BATTLE_TYPE_OLD_MAN_TUTORIAL");
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN"), 0);
+
+        // The battle over: the script runs on to the teachy TV.
+        run_battle_to_completion(&mut g);
+        assert!(!g.tutorial_battle, "the type flag goes with the battle");
+        for _ in 0..60 {
+            if g.script_run.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(g.script_run.is_none(), "the script ran to its end");
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN"), 2);
+        assert!(g.bag.count("TEACHY_TV") >= 1, "the lesson's own reward");
+    }
+
+    /// `special EnterColosseumPlayerSpot` (src/cable_club.c:964-972): the
+    /// spot's script hands the frame to the cable-club battle setup, which
+    /// this port has no link to run. Like `CloseLink`, the special is a
+    /// no-op: the script still runs to its `end` and nothing moves.
+    #[test]
+    fn the_colosseum_spot_special_is_a_no_op() {
+        let mut g = game_on("BattleColosseum_2P", 8, 8);
+        let before = (
+            g.map.name().to_string(),
+            g.actor.tile(),
+            g.party.len(),
+            g.money,
+            g.npcs.len(),
+        );
+        g.vars.set("VAR_0x8005", 9);
+        g.script_run = Some(ScriptRun {
+            label: "BattleColosseum_2P_EventScript_PlayerSpot0".to_string(),
+            owner: None,
+            frames: vec![(
+                "BattleColosseum_2P_EventScript_PlayerSpot0".to_string(),
+                0,
+            )],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        idle_frames(&mut g, 8);
+        assert!(g.script_run.is_none(), "the script ran to its end");
+        assert_eq!(g.vars.get("VAR_0x8005"), 0, "the spot's own `setvar`");
+        assert_eq!(
+            (
+                g.map.name().to_string(),
+                g.actor.tile(),
+                g.party.len(),
+                g.money,
+                g.npcs.len(),
+            ),
+            before,
+            "nothing about the world moved"
+        );
     }
 }
 
