@@ -102,3 +102,11 @@ SQUIRTLE L18 是它的天敌（EMBER 0.75× 有效、它的 WATER GUN ×2 + STAB
   m10 的水系答案。
 - **m12（5 号路 → 6 号路 → 枯叶市）**依然在 Cerulean 南缘的**砍树 (26,32)** 后面：
   那一刀要先解决 CUT（或确认原作在这张图上还有别的南口）。
+
+## 主代理复跑（推送前）
+
+`cargo test -p firered-app` **1081 通过 / 0 失败**、`-p firered-data` **271 通过**；
+content **23/23**；playthrough **9/9 里程碑**（m01–m09，120 场战斗、7 次白屏、
+wall 145.3s——比 M590 那轮更省）；visual **21 场景**严格跑（`--strict`：
+`strict exit=1`，仅 `battle_move_anim` 0.5807% 与 `battle_move_anim_growl` 0.9661%
+两条 needs_review）+ 校准 3/3。
