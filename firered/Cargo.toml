@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/firered-data",
     "crates/firered-app",
+    "crates/firered-web",
     "tools/map_probe",
 ]
 

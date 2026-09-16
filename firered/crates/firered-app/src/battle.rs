@@ -25070,7 +25070,7 @@ mod tests {
 /// Draw an AnimSprite's real sheet graphics (decomp anim variant 0, frame
 /// picked by age, hFlip/vFlip per frame).  Returns false when the template
 /// has no sheet so the caller can fall back to the mote.
-pub(crate) fn draw_anim_sprite(
+pub fn draw_anim_sprite(
     fb: &mut FrameBuffer,
     gfx: &firered_data::move_anim_gfx::MoveAnimGfx,
     sp: &crate::move_anim::AnimSprite,

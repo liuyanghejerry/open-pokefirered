@@ -6,7 +6,10 @@
 //! (the `DrawMetatile` bottom/middle/top BG split, collapsed into three
 //! framebuffer passes — see [`LayerType`]).
 
-use std::time::Instant;
+// `web_time` re-exports std's Instant on native and wraps
+// `performance.now()` on wasm32, where std's time is unimplemented — the
+// frame-delta clock below runs in both builds through this one type.
+use web_time::Instant;
 
 use crate::battle::Battle;
 use firered_data::text_codes::Control;
@@ -23,6 +26,7 @@ use dotzuki_engine::overworld::player_movement::direction_delta;
 use dotzuki_engine::overworld::types::Direction;
 use dotzuki_engine::render::{FrameBuffer, Rgba};
 use dotzuki_renderer::input::{GbButton, InputState};
+#[cfg(not(target_arch = "wasm32"))]
 use dotzuki_renderer::window::GameLoop;
 
 const SCREEN_W: i32 = GBA_SCREEN_WIDTH as i32;
@@ -41627,10 +41631,11 @@ mod tests {
     }
 }
 
-impl GameLoop for FireRedGame {
-    type Fb = FrameBuffer;
-
-    fn update(&mut self, input: &InputState) {
+impl FireRedGame {
+    /// Advance one GB frame: overworld movement, cutscenes, battles, menus —
+    /// then read `input` again inside the engine (`update` processes input
+    /// before returning, per the GameLoop contract).
+    pub fn update(&mut self, input: &InputState) {
         let now = Instant::now();
         let dt = now.duration_since(self.last_frame);
         self.last_frame = now;
@@ -42652,8 +42657,7 @@ impl GameLoop for FireRedGame {
                     if let Some(a) = action {
                         match a {
                             crate::battle::MenuAction::Save => {
-                                let path = std::path::Path::new("save.json");
-                                let r = self.save_to_file(path);
+                                let r = crate::storage::write_save(&self.to_save().to_json());
                                 let saved = r.is_ok();
                                 self.notice = Some(match r {
                                     Ok(()) => "Saved!".into(),
@@ -42669,16 +42673,18 @@ impl GameLoop for FireRedGame {
                                 });
                             }
                             crate::battle::MenuAction::Load => {
-                                let path = std::path::Path::new("save.json");
-                                match std::fs::read_to_string(path) {
-                                    Ok(raw) => match SaveState::from_json(&raw) {
+                                match crate::storage::read_save() {
+                                    Some(Ok(raw)) => match SaveState::from_json(&raw) {
                                         Ok(state) => self.load_save(&state),
                                         Err(e) => {
                                             self.notice = Some(format!("Load failed: {}", e));
                                         }
                                     },
-                                    Err(e) => {
-                                        self.notice = Some(format!("No save: {}", e));
+                                    Some(Err(e)) => {
+                                        self.notice = Some(format!("Load failed: {}", e));
+                                    }
+                                    None => {
+                                        self.notice = Some("No save".to_string());
                                     }
                                 }
                             }
@@ -45793,7 +45799,8 @@ impl GameLoop for FireRedGame {
         self.camera.update(dt.as_secs_f32().max(0.0));
     }
 
-    fn draw(&mut self, fb: &mut FrameBuffer) {
+    /// Draw the current screen into the framebuffer.
+    pub fn draw(&mut self, fb: &mut FrameBuffer) {
         // Egg-hatch cutscene replaces the world screen.
         if let Some(sc) = &self.egg_hatch {
             self.draw_egg_hatch(fb, sc);
@@ -46249,6 +46256,22 @@ impl GameLoop for FireRedGame {
                 px[2] = ((px[2] as u32 * keep + tb * toward) / 256) as u8;
             }
         }
+    }
+}
+
+// Native-only: dotzuki_renderer::window does not exist on wasm32 — the web
+// crate forwards its own dotzuki_web::GameLoop to the inherent pub
+// update/draw above.
+#[cfg(not(target_arch = "wasm32"))]
+impl GameLoop for FireRedGame {
+    type Fb = FrameBuffer;
+
+    fn update(&mut self, input: &InputState) {
+        FireRedGame::update(self, input)
+    }
+
+    fn draw(&mut self, fb: &mut FrameBuffer) {
+        FireRedGame::draw(self, fb)
     }
 }
 
