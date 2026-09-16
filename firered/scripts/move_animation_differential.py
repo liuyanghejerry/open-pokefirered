@@ -497,6 +497,21 @@ def sprite_machine(env, template, argv):
              pic_offset_y(env, 1, env["target_is_player"]))
         vx, vy = wavy_note_velocity(t[0] - f[0], t[1] - f[1], 40)
         return ["note", f[0] << 4, f[1] << 4, vx, vy]
+    if template == "gWebThreadSpriteTemplate":
+        # AnimTranslateLinearWithSpeed: the countdown is |dx| << 8 / args[2].
+        a, t = anchor(env, 0), anchor(env, 1)
+        init_x = a["x"] - arg(0) if a["x"] > t["x"] else a["x"] + arg(0)
+        return ["count", (abs(t["x"] - init_x) << 8) // max(arg(2), 1)]
+    if template == "gEyeSparkleSpriteTemplate":
+        return ["fixed", 21, 0]
+    if template == "gWaterBubbleSpriteTemplate":
+        return ["fixed", 21, 0]
+    if template == "gRockFragmentSpriteTemplate":
+        return ["count", arg(4)]
+    if template == "gLargeFlameScatterSpriteTemplate":
+        return ["fixed", max(arg(2), 0), 0]
+    if template == "gHornHitSpriteTemplate":
+        return ["fixed", min(max(arg(2), 2), 0x7F), 0]
     if template == "gFlyingSandCrescentSpriteTemplate":
         leftward = arg(3) != 0 and not env["attacker_is_player"]
         return ["sand", 304 if leftward else -64, 0, 0, 0,
@@ -570,6 +585,18 @@ def task_machine(env, name, argv):
             return (None, 0)
         speed = -arg(1) if env["target_is_player"] else arg(1)
         return (["slide", arg(0), speed], 0)
+    if name == "AnimTask_AttackerStretchAndDisappear":
+        return (["fixed", 9, 0], 9)
+    if name == "AnimTask_DefenseCurlDeformMon":
+        return (["fixed", 18, 0], 18)
+    if name == "AnimTask_SlackOffSquish":
+        return (["fixed", 57, 0], 57)
+    if name == "AnimTask_ShakeAndSinkMon":
+        total = max(arg(4), 1) - 1
+        return (["fixed", total, 0], total)
+    if name == "AnimTask_AttackerFadeFromInvisible":
+        total = 16 * (max(arg(0), 0) + 1)
+        return (["fixed", total, 0], total)
     if name == "AnimTask_HardwarePaletteFade":
         # BeginHardwarePaletteFade(args[0..5]); only delay/y/targetY drive
         # the task's own lifetime.

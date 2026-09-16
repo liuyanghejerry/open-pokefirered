@@ -1967,6 +1967,43 @@ impl<'a> MoveAnim<'a> {
                     target_side: side,
                 }
             }
+            // AnimTranslateWebThread (battle_anim_bug.c:255-281): the thread
+            // creeps from the attacker's anchor (args[0]/args[1] offset) to
+            // the target's centre.  args[2] is the "duration" operand that
+            // InitAnimLinearTranslationWithSpeed turns into a per-frame speed
+            // (|dx| << 8) / args[2] in data[0] — and AnimTranslateLinear
+            // counts *that* down, so the sprite lives speed+1 calls.
+            "gWebThreadSpriteTemplate" => {
+                let a = *self.anchor(ANIM_ATTACKER);
+                let t = *self.anchor(ANIM_TARGET);
+                let init_x = if a.coord_x() > t.coord_x() {
+                    a.coord_x() - arg(0)
+                } else {
+                    a.coord_x() + arg(0)
+                };
+                let duration = arg(2).max(1);
+                SpriteMachine::Countdown {
+                    left: ((t.coord_x() - init_x).abs() << 8) / duration,
+                }
+            }
+            // AnimEyeSparkle_Step (battle_anim_effects_2.c:1027-1031): dies
+            // when the 4+4+4+4+4-frame sEyeSparkleAnimCmds ends.
+            "gEyeSparkleSpriteTemplate" => SpriteMachine::Fixed { total: 21, age: 0 },
+            // AnimBubbleEffect_Step (battle_anim_poison.c:...): dies when the
+            // sAffineAnim_Bubble ramp (0 + 20 frames) ends.
+            "gWaterBubbleSpriteTemplate" => SpriteMachine::Fixed { total: 21, age: 0 },
+            // AnimRockFragment (battle_anim_rock.c:...): data[0] = args[4]
+            // then TranslateSpriteLinearFixedPoint's stored destroy.
+            "gRockFragmentSpriteTemplate" => SpriteMachine::Countdown { left: arg(4) },
+            // AnimLargeFlame_Step (battle_anim_fire.c:...): data[0] counts to
+            // args[2] and the sprite dies on that call.
+            "gLargeFlameScatterSpriteTemplate" => SpriteMachine::Fixed { total: arg(2).max(0) as u32, age: 0 },
+            // AnimHornHit_Step (battle_anim_effects_1.c:...): data[1] counts
+            // args[2] (clamped to [2, 0x7F]) down and dies at 0.
+            "gHornHitSpriteTemplate" => SpriteMachine::Fixed {
+                total: arg(2).clamp(2, 0x7F) as u32,
+                age: 0,
+            },
             // AnimFlyingSandCrescent: x = -64 (or 304 flying left for an
             // enemy attacker with args[3]) and args[1]/256 px a frame.
             "gFlyingSandCrescentSpriteTemplate" => {
@@ -2328,6 +2365,28 @@ impl<'a> MoveAnim<'a> {
                 },
                 0,
             )
+        } else if name == "AnimTask_AttackerStretchAndDisappear" {
+            // PrepareAffineAnimInTaskData + RunAffineAnimFromTaskData:
+            // sStretchAttackerAffineAnimCmds is 8 frames (+1 for the step
+            // that observes the end).
+            (TaskMachine::Fixed { total: 9, age: 0 }, 9)
+        } else if name == "AnimTask_DefenseCurlDeformMon" {
+            // The init's case 0 prepares (one call), then the 16-frame
+            // DefenseCurlDeformMonAffineAnimCmds runs out.
+            (TaskMachine::Fixed { total: 18, age: 0 }, 18)
+        } else if name == "AnimTask_SlackOffSquish" {
+            // sSlackOffSquishAffineAnimCmds: 56 frames + the end step.
+            (TaskMachine::Fixed { total: 57, age: 0 }, 57)
+        } else if name == "AnimTask_ShakeAndSinkMon" {
+            // The init runs one step itself, and the step destroys the task
+            // when data[4] (args[4]) hits 0, so it lives args[4] - 1 frames.
+            let total = arg(4).max(1) as u32 - 1;
+            (TaskMachine::Fixed { total, age: 0 }, total)
+        } else if name == "AnimTask_AttackerFadeFromInvisible" {
+            // Sixteen BLDALPHA steps, one every args[0]+1 calls
+            // (battle_anim_dark.c:...): 16 * (args[0] + 1) frames.
+            let total = 16 * (arg(0).max(0) as u32 + 1);
+            (TaskMachine::Fixed { total, age: 0 }, total)
         } else if name == "AnimTask_EruptionLaunchRocks" {
             // src/battle_anim_fire.c:754-875: squash chain + the seven rocks
             // the task then waits out (its own tActiveSprites counter).
@@ -3380,5 +3439,41 @@ mod tests {
             r#"["createsprite","gFlyingSandCrescentSpriteTemplate",0,40,0,2816,96,0]"#,
         );
         assert_eq!(eleven, 32);
+    }
+    /// M582's batch: the residual head of the M572 ranking.  Each row spawns
+    /// the template/task alone and waits it out, so the number is the ported
+    /// lifetime plus the spawn frame.
+    #[test]
+    fn m582_batch_holds_its_ported_lifetimes() {
+        for (spawn, frames) in [
+            // AnimTranslateWebThread: |dx| << 8 / args[2] = 42 frames for the
+            // 104px gap and args[2] = 512.
+            (r#"["createsprite","gWebThreadSpriteTemplate",1,2,20,0,512,20,1]"#, 44),
+            // AnimEyeSparkle_Step: the 20-frame table + the end step.
+            (r#"["createsprite","gEyeSparkleSpriteTemplate",1,2,0,0]"#, 22),
+            // AnimBubbleEffect_Step: sAffineAnim_Bubble's 0 + 20 frames.
+            (r#"["createsprite","gWaterBubbleSpriteTemplate",1,2,0,0,0]"#, 22),
+            // AnimRockFragment: data[0] = args[4] then the linear countdown.
+            (r#"["createsprite","gRockFragmentSpriteTemplate",1,2,0,0,0,0,12,0]"#, 14),
+            // AnimLargeFlame_Step: destroyed on the args[2]th call.
+            (r#"["createsprite","gLargeFlameScatterSpriteTemplate",1,2,0,0,20,0,0,0]"#, 21),
+            // AnimHornHit_Step: data[1] counts args[2] down.
+            (r#"["createsprite","gHornHitSpriteTemplate",1,2,0,0,10]"#, 11),
+            // sStretchAttackerAffineAnimCmds: 8 frames + the end step.
+            (r#"["createvisualtask","AnimTask_AttackerStretchAndDisappear",2]"#, 10),
+            // DefenseCurlDeformMonAffineAnimCmds: 16 frames, one prep call first.
+            (r#"["createvisualtask","AnimTask_DefenseCurlDeformMon",5]"#, 19),
+            // sSlackOffSquishAffineAnimCmds: 56 frames + the end step.
+            (r#"["createvisualtask","AnimTask_SlackOffSquish",2,0]"#, 58),
+            // AnimTask_ShakeAndSinkMon runs its first step in the init and
+            // dies on the args[4]th.
+            (r#"["createvisualtask","AnimTask_ShakeAndSinkMon",5,0,2,0,96,30]"#, 30),
+            // AnimTask_AttackerFadeFromInvisible: 16 blend steps of a0+1 calls.
+            (r#"["createvisualtask","AnimTask_AttackerFadeFromInvisible",5,1]"#, 33),
+            (r#"["createvisualtask","AnimTask_AttackerFadeFromInvisible",5,3]"#, 65),
+        ] {
+            let got = spawn_end_frame(spawn);
+            assert_eq!(got, frames, "{spawn}");
+        }
     }
 }
