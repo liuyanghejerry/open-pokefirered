@@ -89,6 +89,13 @@ SUPPORTED = frozenset(
     getbraillestringwidth
     setdynamicwarp
     trainerbattle_earlyrival
+    setworldmapflag
+    setrespawn
+    setobjectmovementtype
+    turnobject
+    savebgm
+    setweather
+    doweather
     """.split()
 )
 
@@ -150,6 +157,9 @@ SPECIALS = frozenset(
     InitElevatorFloorSelectMenuPos
     AnimateElevator
     BrailleCursorToggle
+    StartOldManTutorialBattle
+    DoPokemonLeagueLightingEffect
+    EnterColosseumPlayerSpot
     """.split()
 )
 

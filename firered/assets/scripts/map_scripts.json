@@ -654,7 +654,7 @@
   }
  },
  "maps_seen": 163,
- "runnable": 79,
+ "runnable": 174,
  "scripts": {
   "BirthIsland_Exterior_OnResume": {
    "runnable": true,
@@ -725,7 +725,7 @@
    }
   },
   "BirthIsland_Exterior_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "BirthIsland_Exterior_EventScript_HideDeoxysAndPuzzle": [
      [
@@ -1804,7 +1804,7 @@
    }
   },
   "CableClub_OnWarp": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CableClub_OnWarp": [
      [
@@ -1982,7 +1982,7 @@
    }
   },
   "CeladonCity_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_OnTransition": [
      [
@@ -1999,7 +1999,7 @@
    }
   },
   "CeladonCity_PokemonCenter_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_PokemonCenter_1F_OnTransition": [
      [
@@ -2016,7 +2016,7 @@
    }
   },
   "CeruleanCave_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeruleanCave_1F_OnTransition": [
      [
@@ -2114,7 +2114,7 @@
    }
   },
   "CeruleanCity_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeruleanCity_EventScript_BlockExits": [
      [
@@ -2168,7 +2168,7 @@
    }
   },
   "CeruleanCity_PokemonCenter_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeruleanCity_PokemonCenter_1F_OnTransition": [
      [
@@ -2737,7 +2737,7 @@
    }
   },
   "CinnabarIsland_OnFrame": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CinnabarIsland_EventScript_AgreeSailToOneIsland": [
      [
@@ -3575,7 +3575,7 @@
    }
   },
   "CinnabarIsland_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CinnabarIsland_EventScript_CheckUnlockGym": [
      [
@@ -3774,7 +3774,7 @@
    }
   },
   "CinnabarIsland_PokemonCenter_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CinnabarIsland_PokemonCenter_1F_OnTransition": [
      [
@@ -3823,7 +3823,7 @@
    }
   },
   "DiglettsCave_B1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "DiglettsCave_B1F_OnTransition": [
      [
@@ -3840,7 +3840,7 @@
    }
   },
   "FiveIsland_LostCave_Entrance_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FiveIsland_LostCave_Entrance_OnTransition": [
      [
@@ -4186,7 +4186,7 @@
    }
   },
   "FiveIsland_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FiveIsland_OnTransition": [
      [
@@ -4203,7 +4203,7 @@
    }
   },
   "FiveIsland_PokemonCenter_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FiveIsland_PokemonCenter_1F_OnTransition": [
      [
@@ -4427,7 +4427,7 @@
    }
   },
   "FiveIsland_ResortGorgeous_OnWarp": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FiveIsland_ResortGorgeous_EventScript_TurnPlayerNorth": [
      [
@@ -4508,7 +4508,7 @@
    }
   },
   "FiveIsland_RocketWarehouse_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FiveIsland_RocketWarehouse_OnTransition": [
      [
@@ -4713,7 +4713,7 @@
    }
   },
   "FourIsland_IcefallCave_Entrance_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FourIsland_IcefallCave_Entrance_OnTransition": [
      [
@@ -5048,7 +5048,7 @@
    }
   },
   "FourIsland_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FourIsland_EventScript_EndSetDayCareManPos": [
      [
@@ -5118,7 +5118,7 @@
    }
   },
   "FourIsland_PokemonCenter_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FourIsland_PokemonCenter_1F_OnTransition": [
      [
@@ -5135,7 +5135,7 @@
    }
   },
   "FuchsiaCity_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FuchsiaCity_EventScript_SetKabutoGfx": [
      [
@@ -5192,7 +5192,7 @@
    }
   },
   "FuchsiaCity_PokemonCenter_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FuchsiaCity_PokemonCenter_1F_OnTransition": [
      [
@@ -6101,7 +6101,7 @@
    }
   },
   "IndigoPlateau_Exterior_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "IndigoPlateau_Exterior_EventScript_PlayCreditsMusic": [
      [
@@ -6139,7 +6139,7 @@
    }
   },
   "IndigoPlateau_PokemonCenter_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_Return": [
      [
@@ -6198,7 +6198,7 @@
    }
   },
   "LavenderTown_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "LavenderTown_OnTransition": [
      [
@@ -6228,7 +6228,7 @@
    }
   },
   "LavenderTown_PokemonCenter_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "LavenderTown_PokemonCenter_1F_OnTransition": [
      [
@@ -6279,7 +6279,7 @@
    }
   },
   "MtEmber_Exterior_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "MtEmber_Exterior_EventScript_RocketsFaceDown": [
      [
@@ -6405,7 +6405,7 @@
    }
   },
   "MtMoon_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "MtMoon_1F_OnTransition": [
      [
@@ -6571,7 +6571,7 @@
    }
   },
   "NavelRock_Exterior_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "NavelRock_Exterior_OnTransition": [
      [
@@ -6839,7 +6839,7 @@
    }
   },
   "OneIsland_Harbor_OnWarp": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "OneIsland_Harbor_EventScript_TurnPlayerNorth": [
      [
@@ -7151,7 +7151,7 @@
    }
   },
   "OneIsland_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "OneIsland_OnTransition": [
      [
@@ -8172,7 +8172,7 @@
    }
   },
   "OneIsland_PokemonCenter_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "OneIsland_PokemonCenter_1F_EventScript_SetBillCelioFirstMeetingPos": [
      [
@@ -8298,7 +8298,7 @@
    }
   },
   "PalletTown_OnFrame": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PalletTown_EventScript_EndOakRatingScene": [
      [
@@ -8843,7 +8843,7 @@
    }
   },
   "PalletTown_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_Return": [
      [
@@ -8986,7 +8986,7 @@
    }
   },
   "PalletTown_PlayersHouse_2F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PalletTown_PlayersHouse_2F_EventScript_SetRespawn": [
      [
@@ -9017,7 +9017,7 @@
    }
   },
   "PalletTown_PlayersHouse_2F_OnWarp": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PalletTown_PlayersHouse_2F_FirstWarpIn": [
      [
@@ -10171,7 +10171,7 @@
    }
   },
   "PalletTown_ProfessorOaksLab_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PalletTown_ProfessorOaksLab_EventScript_ReadyOakForNationalDexScene": [
      [
@@ -10292,7 +10292,7 @@
    }
   },
   "PalletTown_ProfessorOaksLab_OnWarp": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PalletTown_ProfessorOaksLab_EventScript_ReadyPlayerForStarterScene": [
      [
@@ -10392,7 +10392,7 @@
    }
   },
   "PewterCity_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PewterCity_OnTransition": [
      [
@@ -10416,7 +10416,7 @@
    }
   },
   "PewterCity_PokemonCenter_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PewterCity_PokemonCenter_1F_OnTransition": [
      [
@@ -10737,7 +10737,7 @@
    }
   },
   "PokemonLeague_AgathasRoom_OnResume": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PokemonLeague_AgathasRoom_OnResume": [
      [
@@ -10773,7 +10773,7 @@
    }
   },
   "PokemonLeague_AgathasRoom_OnWarp": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PokemonLeague_AgathasRoom_EventScript_TurnPlayerNorth": [
      [
@@ -11116,7 +11116,7 @@
    }
   },
   "PokemonLeague_BrunosRoom_OnResume": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PokemonLeague_BrunosRoom_OnResume": [
      [
@@ -11152,7 +11152,7 @@
    }
   },
   "PokemonLeague_BrunosRoom_OnWarp": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PokemonLeague_BrunosRoom_EventScript_TurnPlayerNorth": [
      [
@@ -12009,7 +12009,7 @@
    }
   },
   "PokemonLeague_ChampionsRoom_OnResume": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PokemonLeague_ChampionsRoom_EventScript_CheckStopTriggerBulbasaur": [
      [
@@ -12142,7 +12142,7 @@
    }
   },
   "PokemonLeague_ChampionsRoom_OnWarp": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PokemonLeague_ChampionsRoom_EventScript_TurnPlayerNorth": [
      [
@@ -12653,7 +12653,7 @@
    }
   },
   "PokemonLeague_HallOfFame_OnWarp": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PokemonLeague_HallOfFame_EventScript_TurnPlayerNorth": [
      [
@@ -13059,7 +13059,7 @@
    }
   },
   "PokemonLeague_LancesRoom_OnResume": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PokemonLeague_EventScript_DoLightingEffect": [
      [
@@ -13095,7 +13095,7 @@
    }
   },
   "PokemonLeague_LancesRoom_OnWarp": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PokemonLeague_LancesRoom_EventScript_TurnPlayerNorth": [
      [
@@ -13438,7 +13438,7 @@
    }
   },
   "PokemonLeague_LoreleisRoom_OnResume": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PokemonLeague_EventScript_DoLightingEffect": [
      [
@@ -13474,7 +13474,7 @@
    }
   },
   "PokemonLeague_LoreleisRoom_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PokemonLeague_LoreleisRoom_OnTransition": [
      [
@@ -13491,7 +13491,7 @@
    }
   },
   "PokemonLeague_LoreleisRoom_OnWarp": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PokemonLeague_LoreleisRoom_EventScript_TurnPlayerNorth": [
      [
@@ -13779,7 +13779,7 @@
    }
   },
   "PokemonMansion_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PokemonMansion_1F_OnTransition": [
      [
@@ -14345,7 +14345,7 @@
    }
   },
   "PokemonTower_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PokemonTower_1F_OnTransition": [
      [
@@ -14413,7 +14413,7 @@
    }
   },
   "PowerPlant_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PowerPlant_EventScript_ShowElectrode1": [
      [
@@ -14487,7 +14487,7 @@
    }
   },
   "RockTunnel_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "RockTunnel_1F_OnTransition": [
      [
@@ -14581,7 +14581,7 @@
    }
   },
   "RocketHideout_B1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "RocketHideout_B1F_OnTransition": [
      [
@@ -14711,7 +14711,7 @@
    }
   },
   "Route10_PokemonCenter_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route10_PokemonCenter_1F_OnTransition": [
      [
@@ -15233,7 +15233,7 @@
    }
   },
   "Route4_PokemonCenter_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route4_PokemonCenter_1F_OnTransition": [
      [
@@ -15515,7 +15515,7 @@
    }
   },
   "SSAnne_Exterior_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SSAnne_Exterior_OnTransition": [
      [
@@ -15532,7 +15532,7 @@
    }
   },
   "SafariZone_Center_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SafariZone_Center_OnTransition": [
      [
@@ -15549,7 +15549,7 @@
    }
   },
   "SaffronCity_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SaffronCity_EventScript_MoveDoorGuardGrunt": [
      [
@@ -15587,7 +15587,7 @@
    }
   },
   "SaffronCity_PokemonCenter_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SaffronCity_PokemonCenter_1F_OnTransition": [
      [
@@ -16264,7 +16264,7 @@
    }
   },
   "SeafoamIslands_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SeafoamIslands_1F_OnTransition": [
      [
@@ -17898,7 +17898,7 @@
    }
   },
   "SevenIsland_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_OnTransition": [
      [
@@ -17915,7 +17915,7 @@
    }
   },
   "SevenIsland_PokemonCenter_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_PokemonCenter_1F_OnTransition": [
      [
@@ -17932,7 +17932,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_TanobyKey_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_TanobyKey_EventScript_MoveBouldersToSolvedPos": [
      [
@@ -18074,7 +18074,7 @@
    }
   },
   "SevenIsland_TanobyRuins_DilfordChamber_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_Return": [
      [
@@ -18120,7 +18120,7 @@
    }
   },
   "SevenIsland_TanobyRuins_LiptooChamber_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_Return": [
      [
@@ -18166,7 +18166,7 @@
    }
   },
   "SevenIsland_TanobyRuins_MoneanChamber_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_Return": [
      [
@@ -18218,7 +18218,7 @@
    }
   },
   "SevenIsland_TanobyRuins_RixyChamber_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_Return": [
      [
@@ -18264,7 +18264,7 @@
    }
   },
   "SevenIsland_TanobyRuins_ScufibChamber_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_Return": [
      [
@@ -18310,7 +18310,7 @@
    }
   },
   "SevenIsland_TanobyRuins_ViapoisChamber_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_Return": [
      [
@@ -18356,7 +18356,7 @@
    }
   },
   "SevenIsland_TanobyRuins_WeepthChamber_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_Return": [
      [
@@ -18558,7 +18558,7 @@
    }
   },
   "SilphCo_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SilphCo_1F_OnTransition": [
      [
@@ -19449,7 +19449,7 @@
    }
   },
   "SilphCo_7F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SilphCo_7F_EventScript_SetObjRocketsGone": [
      [
@@ -19820,7 +19820,7 @@
    }
   },
   "SixIsland_AlteringCave_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_AlteringCave_OnTransition": [
      [
@@ -19837,7 +19837,7 @@
    }
   },
   "SixIsland_DottedHole_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_DottedHole_1F_OnTransition": [
      [
@@ -19854,7 +19854,7 @@
    }
   },
   "SixIsland_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_OnTransition": [
      [
@@ -20256,7 +20256,7 @@
    }
   },
   "SixIsland_PokemonCenter_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_PokemonCenter_1F_EventScript_ShowRival": [
      [
@@ -20431,7 +20431,7 @@
    }
   },
   "ThreeIsland_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "ThreeIsland_EventScript_HideAntiBikers": [
      [
@@ -20495,7 +20495,7 @@
    }
   },
   "ThreeIsland_PokemonCenter_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "ThreeIsland_PokemonCenter_1F_OnTransition": [
      [
@@ -21051,7 +21051,7 @@
    }
   },
   "TrainerTower_Lobby_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "TrainerTower_Lobby_OnTransition": [
      [
@@ -22896,7 +22896,7 @@
    }
   },
   "TrainerTower_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "TrainerTower_EventScript_HideOwner": [
      [
@@ -23834,7 +23834,7 @@
    }
   },
   "TwoIsland_JoyfulGameCorner_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "TwoIsland_JoyfulGameCorner_EventScript_SetLostelleReturnedPos": [
      [
@@ -23887,7 +23887,7 @@
    }
   },
   "TwoIsland_JoyfulGameCorner_OnWarp": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CheckTurnAttendant": [
      [
@@ -23961,7 +23961,7 @@
    }
   },
   "TwoIsland_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "TwoIsland_EventScript_SetShopExpanded1": [
      [
@@ -24190,7 +24190,7 @@
    }
   },
   "TwoIsland_PokemonCenter_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "TwoIsland_PokemonCenter_1F_OnTransition": [
      [
@@ -24207,7 +24207,7 @@
    }
   },
   "UndergroundPath_EastWestTunnel_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "UndergroundPath_EastWestTunnel_OnTransition": [
      [
@@ -24224,7 +24224,7 @@
    }
   },
   "UndergroundPath_NorthSouthTunnel_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "UndergroundPath_NorthSouthTunnel_OnTransition": [
      [
@@ -24719,7 +24719,7 @@
    }
   },
   "VermilionCity_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "VermilionCity_EventScript_HideOaksAide": [
      [
@@ -24755,7 +24755,7 @@
    }
   },
   "VermilionCity_PokemonCenter_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "VermilionCity_PokemonCenter_1F_OnTransition": [
      [
@@ -24815,7 +24815,7 @@
    }
   },
   "VictoryRoad_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "VictoryRoad_1F_OnTransition": [
      [
@@ -25189,7 +25189,7 @@
    }
   },
   "ViridianCity_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_Return": [
      [
@@ -25368,7 +25368,7 @@
    }
   },
   "ViridianCity_PokemonCenter_1F_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "ViridianCity_PokemonCenter_1F_OnTransition": [
      [
@@ -25385,7 +25385,7 @@
    }
   },
   "ViridianForest_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "ViridianForest_OnTransition": [
      [

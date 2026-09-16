@@ -1,9 +1,9 @@
 {
  "compiled": 491,
- "runnable": 458,
+ "runnable": 463,
  "scripts": {
   "BattleColosseum_2P_EventScript_PlayerSpot0": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "BattleColosseum_2P_EventScript_PlayerSpot0": [
      [
@@ -37,7 +37,7 @@
    }
   },
   "BattleColosseum_2P_EventScript_PlayerSpot1": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "BattleColosseum_2P_EventScript_PlayerSpot1": [
      [
@@ -14971,7 +14971,7 @@
    }
   },
   "MtEmber_Exterior_EventScript_RocketPasswordScene": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "MtEmber_Exterior_EventScript_RocketPasswordScene": [
      [
@@ -101738,7 +101738,7 @@
    }
   },
   "ViridianCity_EventScript_TutorialTriggerLeft": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -101876,7 +101876,7 @@
    }
   },
   "ViridianCity_EventScript_TutorialTriggerRight": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [

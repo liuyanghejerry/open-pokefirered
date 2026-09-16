@@ -2,7 +2,7 @@
  "compiled": 1250,
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1215,
+ "runnable": 1217,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "runnable": true,
@@ -13113,7 +13113,7 @@
    }
   },
   "CinnabarIsland_PokemonCenter_1F_EventScript_Bill": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CinnabarIsland_PokemonCenter_1F_EventScript_Bill": [
      [
@@ -104253,7 +104253,7 @@
    }
   },
   "ViridianCity_EventScript_TutorialOldMan": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -106017,6 +106017,7 @@
   "delay",
   "delayvar",
   "dofieldeffect",
+  "doweather",
   "dowildbattle",
   "end",
   "faceplayer",
@@ -106070,15 +106071,20 @@
   "removemoney",
   "removeobject",
   "return",
+  "savebgm",
   "setdynamicwarp",
   "setfieldeffectargument",
   "setflag",
   "setmetatile",
   "setmonmove",
+  "setobjectmovementtype",
   "setobjectxyperm",
   "setorcopyvar",
+  "setrespawn",
   "setvar",
+  "setweather",
   "setwildbattle",
+  "setworldmapflag",
   "showcoinsbox",
   "showmoneybox",
   "showmonpic",
@@ -106093,6 +106099,7 @@
   "trainerbattle_rematch",
   "trainerbattle_rematch_double",
   "trainerbattle_single",
+  "turnobject",
   "updatecoinsbox",
   "updatemoneybox",
   "waitbuttonpress",

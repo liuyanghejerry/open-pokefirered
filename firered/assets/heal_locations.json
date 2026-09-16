@@ -1,0 +1,125 @@
+{
+ "locations": {
+  "CELADON_CITY": {
+   "center": "CeladonCity_PokemonCenter_1F",
+   "map": "CeladonCity",
+   "x": 48,
+   "y": 12
+  },
+  "CERULEAN_CITY": {
+   "center": "CeruleanCity_PokemonCenter_1F",
+   "map": "CeruleanCity",
+   "x": 22,
+   "y": 20
+  },
+  "CINNABAR_ISLAND": {
+   "center": "CinnabarIsland_PokemonCenter_1F",
+   "map": "CinnabarIsland",
+   "x": 14,
+   "y": 12
+  },
+  "FIVE_ISLAND": {
+   "center": "FiveIsland_PokemonCenter_1F",
+   "map": "FiveIsland",
+   "x": 18,
+   "y": 7
+  },
+  "FOUR_ISLAND": {
+   "center": "FourIsland_PokemonCenter_1F",
+   "map": "FourIsland",
+   "x": 18,
+   "y": 21
+  },
+  "FUCHSIA_CITY": {
+   "center": "FuchsiaCity_PokemonCenter_1F",
+   "map": "FuchsiaCity",
+   "x": 25,
+   "y": 32
+  },
+  "INDIGO_PLATEAU": {
+   "center": "IndigoPlateau_PokemonCenter_1F",
+   "map": "IndigoPlateau_Exterior",
+   "x": 11,
+   "y": 7
+  },
+  "LAVENDER_TOWN": {
+   "center": "LavenderTown_PokemonCenter_1F",
+   "map": "LavenderTown",
+   "x": 6,
+   "y": 6
+  },
+  "ONE_ISLAND": {
+   "center": "OneIsland_PokemonCenter_1F",
+   "map": "OneIsland",
+   "x": 14,
+   "y": 6
+  },
+  "PALLET_TOWN": {
+   "center": "PalletTown_PlayersHouse_1F",
+   "map": "PalletTown",
+   "x": 6,
+   "y": 8
+  },
+  "PEWTER_CITY": {
+   "center": "PewterCity_PokemonCenter_1F",
+   "map": "PewterCity",
+   "x": 17,
+   "y": 26
+  },
+  "ROUTE10": {
+   "center": "Route10_PokemonCenter_1F",
+   "map": "Route10",
+   "x": 13,
+   "y": 21
+  },
+  "ROUTE4": {
+   "center": "Route4_PokemonCenter_1F",
+   "map": "Route4",
+   "x": 12,
+   "y": 6
+  },
+  "SAFFRON_CITY": {
+   "center": "SaffronCity_PokemonCenter_1F",
+   "map": "SaffronCity",
+   "x": 24,
+   "y": 39
+  },
+  "SEVEN_ISLAND": {
+   "center": "SevenIsland_PokemonCenter_1F",
+   "map": "SevenIsland",
+   "x": 12,
+   "y": 4
+  },
+  "SIX_ISLAND": {
+   "center": "SixIsland_PokemonCenter_1F",
+   "map": "SixIsland",
+   "x": 11,
+   "y": 12
+  },
+  "THREE_ISLAND": {
+   "center": "ThreeIsland_PokemonCenter_1F",
+   "map": "ThreeIsland",
+   "x": 14,
+   "y": 28
+  },
+  "TWO_ISLAND": {
+   "center": "TwoIsland_PokemonCenter_1F",
+   "map": "TwoIsland",
+   "x": 21,
+   "y": 8
+  },
+  "VERMILION_CITY": {
+   "center": "VermilionCity_PokemonCenter_1F",
+   "map": "VermilionCity",
+   "x": 15,
+   "y": 7
+  },
+  "VIRIDIAN_CITY": {
+   "center": "ViridianCity_PokemonCenter_1F",
+   "map": "ViridianCity",
+   "x": 26,
+   "y": 27
+  }
+ },
+ "source": "pret/pokefirered src/data/heal_locations.h"
+}
