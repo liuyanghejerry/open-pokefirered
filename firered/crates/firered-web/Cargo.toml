@@ -1,0 +1,39 @@
+[package]
+name = "firered-web"
+version.workspace = true
+edition.workspace = true
+description = "FireRed web (wasm32) build — dotzuki-web game shell over the shared firered-app game"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# Trim logging at release (warn+), mirroring pokered-web's `optimize`.
+optimize = ["log/release_max_level_warn"]
+default = ["optimize"]
+
+[dependencies]
+firered-app = { path = "../firered-app" }
+firered-data = { path = "../firered-data" }
+dotzuki-engine = { workspace = true }
+dotzuki-renderer = { workspace = true }
+# Generic pixels+winit game shell (browser canvas via WebGL / native fallback
+# window, GB-frame pacing) — the web counterpart to the native
+# `dotzuki_app::run` loop. Pinned to the same 0.5.5 family as the rest of the
+# dotzuki stack; the workspace [patch] redirects its dotzuki-engine to the
+# vendored third_party copy like everywhere else.
+dotzuki-web = { version = "0.5.5", features = ["game-shell"] }
+log = "0.4"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+console_error_panic_hook = "0.1"
+console_log = "1"
+getrandom = { version = "0.2", features = ["js"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+# Same pin rationale as firered-app: keep the tree on wasm-bindgen 0.2.114.
+web-sys = { version = "=0.3.91", features = ["Window", "Document", "Element"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+env_logger = "0.11"
+pollster = "0.3"

@@ -18,7 +18,6 @@ use crate::game::FireRedGame;
 use dotzuki_engine::render::{FrameBuffer, Rgba};
 use dotzuki_engine::render_config::RenderConfig;
 use dotzuki_renderer::input::{GbButton, InputState};
-use dotzuki_renderer::window::GameLoop;
 use firered_data::{EncounterRng, GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH};
 use serde_json::{json, Value};
 
