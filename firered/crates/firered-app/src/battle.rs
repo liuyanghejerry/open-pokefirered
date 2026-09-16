@@ -18010,6 +18010,45 @@ mod tests {
         assert_eq!(b.debug_switch_cursor(), 3, "right returns to the last row");
     }
 
+    /// The switch screen's A sends the picked mon in: POKéMON -> Down -> A
+    /// must leave the screen and the picked mon must come out. The screen is
+    /// drawn and navigated by the harness too (M591 added the regression
+    /// while checking the mid-battle switch): a stall here parks the cursor
+    /// on a row while every A press does nothing.
+    #[test]
+    fn switch_menu_a_sends_the_picked_mon_in() {
+        let d = dex();
+        let c = chart();
+        let party = vec![
+            Mon::new(&d, "CHARMELEON", 30, &["SLASH"]),
+            Mon::new(&d, "ODDISH", 18, &["ABSORB"]),
+        ];
+        let mut b = Battle::new(&d, party, "RATTATA", 5, 3);
+        b.enemy.max_hp = 400;
+        b.enemy.hp = 400;
+        b.phase = BattlePhase::SwitchMenu;
+        let tap = |b: &mut Battle, btn: GbButton| {
+            let mut i = InputState::new();
+            i.begin_frame();
+            i.press(btn);
+            b.update(&d, &c, &i);
+        };
+        tap(&mut b, GbButton::Down);
+        assert_eq!(b.debug_switch_cursor(), 1, "the ODDISH's row");
+        tap(&mut b, GbButton::A);
+        assert_ne!(b.debug_phase(), "switch", "A leaves the switch screen");
+        // Pump the turn out: the switch lands and the Oddish is out.
+        let mut idle = InputState::new();
+        for _ in 0..80 {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+            if b.player.species == "ODDISH" {
+                break;
+            }
+        }
+        assert_eq!(b.player.species, "ODDISH", "the picked mon is out");
+    }
+
     /// Conditional ball bonuses reproduce Cmd_handleballthrow's ball
     /// switch (NET/NEST/REPEAT/TIMER; DIVE stays ×1 — no underwater maps).
     #[test]
