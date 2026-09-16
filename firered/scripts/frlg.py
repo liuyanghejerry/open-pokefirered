@@ -181,6 +181,183 @@ class Game:
     def mode(self):
         return self.st()["mode"]
 
+    # ── battle menus (M590) ─────────────────────────────────────────
+    #
+    # `battle_loop` mashes A, which is FIGHT + the first move and nothing
+    # else. A player also opens the bag (throw a ball, use a potion) and the
+    # party screen (switch); these walk those menus with the cursor state the
+    # debug protocol now carries (`battle.cursor` / `battle.bag`).
+
+    def battle_state(self):
+        return self.st().get("battle") or {}
+
+    def battle_action(self, action, tries=90):
+        """Walk the action menu to FIGHT / BAG / POKEMON / RUN and press A.
+        The port's menu is a linear list (0 FIGHT, 1 BAG, 2 POKéMON, 3 RUN)."""
+        idx = {"FIGHT": 0, "BAG": 1, "POKEMON": 2, "RUN": 3}[action]
+        for _ in range(tries):
+            b = self.battle_state()
+            if not b:
+                raise AssertionError(f"no battle to pick {action} in")
+            if b.get("phase") != "menu":
+                self.tap("a")            # intro pages / a resolving turn
+                continue
+            cur = b.get("cursor", 0)
+            if cur == idx:
+                self.tap("a")
+                return
+            self.d.press("down" if idx > cur else "up")
+            self.step(4)
+        raise AssertionError(f"the battle menu never reached {action}")
+
+    def bag_use(self, item, tries=140):
+        """The battle bag is open: switch to the item's pocket tab, walk the
+        cursor onto its row and pick USE (its only A-menu row in battle)."""
+        target = pocket_of(item)
+        for _ in range(tries):
+            b = self.battle_state()
+            bag = b.get("bag")
+            if not bag:
+                raise AssertionError("the battle bag is not open")
+            if bag["pocket"] != target:
+                self.d.press("right")
+                self.step(4)
+                continue
+            rows = bag["rows"]
+            if item not in rows:
+                raise AssertionError(
+                    f"{item} is not in {bag['pocket_name']}: {rows}")
+            row = rows.index(item)
+            if bag["cursor"] != row:
+                self.d.press("down" if row > bag["cursor"] else "up")
+                self.step(4)
+                continue
+            menu = bag.get("menu")
+            if menu is None:
+                self.tap("a")            # open the USE menu
+                continue
+            if menu["rows"][menu["cursor"]] != "USE":
+                self.d.press("down")
+                self.step(4)
+                continue
+            self.tap("a")                # USE
+            return
+        raise AssertionError(f"never used {item} from the battle bag")
+
+    def catch_mon(self, ball="POKE_BALL", tries=700, balls=6, weaken=True):
+        """Throw `ball` at the wild foe until it lands: BAG -> ball -> USE,
+        letting each throw resolve. A wild mon at full HP shrugs a ball off,
+        so (like a player) soften it first — `weaken` spends FIGHT rounds
+        until the foe is under a third. Returns "caught", "broke" (all the
+        balls spent) or "ended" (the battle finished some other way)."""
+        caught0 = self.st()["dex"][1]
+        for _ in range(balls):
+            if not self.battle_state():
+                return "ended"
+            if weaken:
+                for _ in range(8):
+                    b = self.battle_state()
+                    if not b or b.get("foe_hp", 1) * 3 <= b.get("foe_max", 1):
+                        break
+                    self.tap("a")
+                    self.step(24)
+                if self.st()["dex"][1] > caught0:
+                    break
+            self.battle_action("BAG")
+            self.bag_use(ball)
+            for _ in range(tries):
+                st = self.st()
+                b = st.get("battle") or {}
+                if st["dex"][1] > caught0:
+                    # a wild catch ends the battle: let the field come back
+                    self.wait("control_ready", 900, must=False)
+                    return "caught"
+                if not b:
+                    return "ended"
+                if b.get("phase") == "menu":
+                    break                 # it broke free: try the next ball
+                self.tap("a")
+        return "caught" if self.st()["dex"][1] > caught0 else "broke"
+
+    def use_item_in_battle(self, item="POTION", slot=0, tries=200):
+        """Use a bag item in battle and page its message out: BAG -> item ->
+        USE. The port's battle items land on the *active* mon (the ROM's
+        use-on-which-mon chooser is not modelled there — battle.rs's
+        in-battle medicine path), so `slot` must be 0; the assertion is the
+        battle's own HP (the game-level party row only syncs at battle end).
+        Returns the HP gained."""
+        require(slot == 0, "battle items here always land on the active mon")
+        b0 = self.battle_state()
+        require(b0, f"no battle to use {item} in")
+        hp0, n0 = b0["hp"], self.bag_count(item)
+        self.battle_action("BAG")
+        self.bag_use(item)
+        for _ in range(tries):
+            b = self.battle_state()
+            if not b or b.get("phase") == "menu":
+                break                     # the turn went through
+            if b.get("bag") and "won't have any" in b.get("msg", ""):
+                raise AssertionError(f"{item} refused: {b['msg']}")
+            self.tap("a")                 # "used POTION!" pages
+        b1 = self.battle_state() or b0
+        require(self.bag_count(item) < n0, f"{item} was not consumed")
+        require(b1["hp"] > hp0,
+                f"{item} gained nothing: {hp0} -> {b1['hp']} ({b1.get('msg')})")
+        return b1["hp"] - hp0
+
+    def bag_count(self, item):
+        """How many of `item` the bag holds (the state rows read "ITEMxN")."""
+        for row in self.st()["bag"]:
+            name, _, n = row.rpartition("x")
+            if name == item:
+                return int(n)
+        return 0
+
+    def shop_buy(self, item, qty=1, tries=200):
+        """Buy from the open mart list: walk onto `item`'s row, A (how
+        many), walk the amount to `qty`, A (the "…Okay?" row), A (buy, the
+        clerk prints the receipt) and A past it. A refusal (not enough
+        money) raises. Returns the number the bag gained."""
+        have0, money0 = self.bag_count(item), self.st()["money"]
+        for _ in range(tries):
+            shop = self.st().get("shop") or {}
+            prompt = shop.get("prompt")
+            if shop.get("await_ack"):
+                self.tap("a")             # the receipt
+                continue
+            if self.bag_count(item) - have0 >= qty:
+                break                     # the purchase went through
+            if prompt is not None:
+                if prompt["confirm"]:
+                    self.tap("a")         # YES (the first row) buys it
+                    continue
+                if prompt["qty"] == qty:
+                    self.tap("a")         # lock the amount: "…Okay?"
+                    continue
+                # UP steps the amount up, DOWN down; both wrap (1 - 1 is the
+                # ceiling, max + 1 is 1: `adjust_quantity`).
+                self.d.press("up" if prompt["qty"] < qty else "down")
+                self.step(4)
+                continue
+            stock = shop.get("stock")
+            if stock is None:
+                raise AssertionError("no shop is open")
+            if "enough" in shop.get("message", ""):
+                raise AssertionError(f"the clerk refused: {shop['message']!r}")
+            if item not in stock:
+                raise AssertionError(f"{item} is not sold here: {stock}")
+            row = stock.index(item)
+            if shop["cursor"] != row:
+                self.d.press("down" if row > shop["cursor"] else "up")
+                self.step(4)
+                continue
+            self.tap("a")                 # open the how-many dialogue
+        gained = self.bag_count(item) - have0
+        require(gained == qty,
+                f"bought {gained}x{item}, wanted {qty} (money {money0} -> "
+                f"{self.st()['money']})")
+        return gained
+
     # ── navigation ──────────────────────────────────────────────────
     def grid(self, map_name=None):
         data = self.cmd(cmd="get_map")
@@ -227,15 +404,25 @@ class Game:
         s = s or self.st()
         return s["mode"] in ("battle", "dbattle", "encounter", "sight")
 
-    def battle_loop(self, max_iters=200):
+    def battle_loop(self, max_iters=200, item=None, floor=0.4):
         """Play through an active battle by mashing A: FIGHT is the default
         cursor and the first move the default pick, exactly like the
-        reference's shift-less flow. Returns when control returns."""
+        reference's shift-less flow. With `item` (a potion name) the loop
+        also plays the player's own habit: when the active mon drops under
+        `floor` of its bar and the bag still holds the item, that turn goes
+        to the bag instead. Returns when control returns."""
         fought = False
         for _ in range(max_iters):
             s = self.st()
             if s["mode"] in ("battle", "dbattle"):
                 fought = True
+                b = s.get("battle") or {}
+                if (item is not None and b.get("phase") == "menu"
+                        and b.get("hp", 0) > 0
+                        and b["hp"] * 100 < b.get("max", 1) * 100 * floor
+                        and self.bag_count(item) > 0):
+                    self.use_item_in_battle(item)
+                    continue
                 self.tap("a")
             elif s["mode"] in ("encounter", "sight"):
                 self.wait("battle", 600)
@@ -246,11 +433,12 @@ class Game:
                 return self.st()
         raise AssertionError("battle did not finish in budget")
 
-    def nav_to(self, x, y, tries=40, avoid_grass=True):
+    def nav_to(self, x, y, tries=40, avoid_grass=True, item=None):
         """Closed-loop BFS walk: re-plan after every segment so drift,
         wild battles and NPC shuffles self-correct. Battles on the way
         are fought (battle_loop) and the walk resumes. NPC-occupied tiles
-        and tiles that refused a step are blocked in planning."""
+        and tiles that refused a step are blocked in planning. `item` is
+        handed to `battle_loop`: potions on the march, as a player would."""
         learned_blocks = set()
         drop_npcs = False
         mark = self.whiteouts
@@ -261,7 +449,7 @@ class Game:
                 # to the last heal point, so this hop is over (M589)
                 raise Whiteout(self.last_whiteout)
             if self.in_battle_chain(s):
-                self.battle_loop()
+                self.battle_loop(item=item)
                 continue
             # A coord event can stop the walk with a box (the badge gates, the
             # lab's own south row): page it out like a player and re-plan.
@@ -383,6 +571,19 @@ class Game:
             self.proc.kill()
         self.log.flush()
         self.log.close()
+
+
+POCKETS = ["ITEMS", "POKE_BALLS", "TM_CASE", "BERRY_POUCH", "KEY_ITEMS"]
+
+
+def pocket_of(item):
+    """The bag pocket tab an item lives in (`assets/items.json`'s own `pocket`,
+    in `StartMenu::POCKETS` order)."""
+    db = json.loads((ROOT / "assets" / "items.json").read_text())
+    for entry in db:
+        if entry.get("name") == item:
+            return POCKETS.index(entry.get("pocket", "ITEMS"))
+    raise AssertionError(f"unknown item {item}")
 
 
 def boot_fresh(**kw):
