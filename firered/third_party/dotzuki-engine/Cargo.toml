@@ -12,7 +12,7 @@
 [package]
 edition = "2021"
 name = "dotzuki-engine"
-version = "0.5.5"
+version = "0.8.2"
 build = false
 autolib = false
 autobins = false
@@ -27,6 +27,7 @@ repository = "https://github.com/liuyanghejerry/dotzuki"
 
 [features]
 default = []
+image = ["dep:image"]
 
 [lib]
 name = "dotzuki_engine"
@@ -36,17 +37,33 @@ path = "src/lib.rs"
 name = "hello_dotzuki"
 path = "examples/hello_dotzuki.rs"
 
+[dependencies.hashbrown]
+version = "0.15"
+features = ["serde"]
+default-features = false
+
 [dependencies.image]
 version = "0.25"
 features = ["png"]
+optional = true
 default-features = false
+
+[dependencies.libm]
+version = "0.2"
 
 [dependencies.serde]
 version = "1"
-features = ["derive"]
+features = [
+    "derive",
+    "alloc",
+]
+default-features = false
 
 [dependencies.serde_json]
 version = "1"
+features = ["alloc"]
+default-features = false
 
 [dependencies.thiserror]
 version = "2"
+default-features = false

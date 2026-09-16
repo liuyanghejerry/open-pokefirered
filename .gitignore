@@ -9,3 +9,6 @@ firered/tools/.venv/
 
 # Local audit scratch (frame dumps) — never commit these.
 firered/docs/audits/item-animation-capture/
+firered/third_party/dotzuki-engine/.cargo-ok
+firered/third_party/dotzuki-engine/.cargo_vcs_info.json
+firered/third_party/dotzuki-engine/Cargo.lock

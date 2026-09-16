@@ -12,9 +12,9 @@ version = "0.1.0"
 edition = "2021"
 
 [workspace.dependencies]
-dotzuki-engine = "0.5.5"
-dotzuki-renderer = "0.5.5"
-dotzuki-app = "0.5.5"
+dotzuki-engine = "0.8.2"
+dotzuki-renderer = "0.8.2"
+dotzuki-app = "0.8.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

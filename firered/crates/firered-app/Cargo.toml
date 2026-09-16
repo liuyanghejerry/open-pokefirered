@@ -15,7 +15,10 @@ audio = ["dep:cpal"]
 
 [dependencies]
 firered-data = { path = "../firered-data" }
-dotzuki-engine = { workspace = true }
+# `image`: dotzuki-engine 0.8.2 gated `FrameBuffer::save_png` (the screenshot
+# and oracle-fixture writer) behind this feature; host-only, and the web shell
+# does not use it.
+dotzuki-engine = { workspace = true, features = ["image"] }
 dotzuki-renderer = { workspace = true }
 dotzuki-app = { workspace = true }
 log = "0.4"
