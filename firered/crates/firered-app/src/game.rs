@@ -42,6 +42,10 @@ const MB_WEST_ARROW_WARP: u16 = 0x63;
 const MB_NORTH_ARROW_WARP: u16 = 0x64;
 const MB_SOUTH_ARROW_WARP: u16 = 0x65;
 const MB_WARP_DOOR: u16 = 0x69;
+/// Shop counter: impassable, but A talks across it
+/// (constants/metatile_behaviors.h:91; the counter rule lives in
+/// `GetInteractedObjectEventScript`, src/field_control_avatar.c:432-444).
+const MB_COUNTER: u16 = 0x80;
 const MB_DEEP_WATER: u16 = 0x12;
 const MB_CAVE_DOOR: u16 = 0x60;
 const MB_ICE: u16 = 0x23;
@@ -22361,6 +22365,24 @@ mod tests {
         assert!(g.shop.is_none(), "B closes the shop");
     }
 
+    /// The clerk stands *behind a counter* in the PewterCity_Mart layout:
+    /// (2,3) with the counter on (2,4). Before the counter rule the aisle at
+    /// (2,5) had nothing to talk to and the shop never opened; now the A
+    /// press looks across the counter (field_control_avatar.c:432-444).
+    #[test]
+    fn mart_clerk_talks_across_the_counter() {
+        let mut g = game_on("PewterCity_Mart", 2, 5);
+        press(&mut g, GbButton::Up); // against the counter, facing it
+        press(&mut g, GbButton::A);
+        let shop = g.shop.as_ref().expect("the clerk answers across the counter");
+        assert_eq!(
+            shop.debug_stock(),
+            ["POKE_BALL", "POTION", "ANTIDOTE", "PARALYZE_HEAL", "AWAKENING",
+             "BURN_HEAL", "ESCAPE_ROPE", "REPEL"],
+            "PewterCity_Mart_Items",
+        );
+    }
+
     /// Mart SELL mode: L/R toggles BUY/SELL; selling pays half price and
     /// key items / price-0 items (HMs) never appear in the sell list.
     #[test]
@@ -43138,6 +43160,20 @@ impl GameLoop for FireRedGame {
                 }
             let (tx, ty) = self.actor.tile();
             let (fx, fy) = (tx + dx, ty + dy);
+            // Talking across a counter (`GetInteractedObjectEventScript`,
+            // src/field_control_avatar.c:432-444): with no object event on the
+            // facing tile and that tile a MB_COUNTER, the object the A press
+            // is for stands one further along the same line. The mart clerks
+            // stand behind one in most marts — PewterCity_Mart's is at (2,3)
+            // behind the counter at (2,4), so without this rule its shop never
+            // opened.
+            let (fx, fy) = if self.map.behavior_at(fx, fy) == MB_COUNTER
+                && !self.npcs.iter().any(|n| !n.hidden && n.tile() == (fx, fy))
+            {
+                (fx + dx, fy + dy)
+            } else {
+                (fx, fy)
+            };
             // Off-field objects do not answer: a flag is up and no scene has
             // run `addobject` for them yet (`TrySpawnObjectEvents` never built
             // the sprite in the reference either).
