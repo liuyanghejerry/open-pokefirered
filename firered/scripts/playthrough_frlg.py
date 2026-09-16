@@ -866,6 +866,25 @@ def m09_cerulean(g, ev):
         heal_at_center(g, (12, 5), "up", "Route4_PokemonCenter_1F",
                        stand=(7, 4))
 
+    # Levels first: 1F's own long grass is a few tiles in from the west door,
+    # and Route 4's Center (just healed above) is the respawn, so each lap is
+    # short. The cave's seven trainers and its wilds wear a L18 starter down.
+    def cave_center():
+        exit_mt_moon(g)
+        heal_at_center(g, (12, 5), "up", "Route4_PokemonCenter_1F",
+                       stand=(7, 4))
+        to_mt_moon(g)
+
+    grind_lead(g, target=24, patch=((11, 20), (15, 20)), map_name="MtMoon_1F",
+               recover=to_mt_moon,
+               heal=lambda: (exit_mt_moon(g),
+                             heal_at_center(g, (12, 5), "up",
+                                            "Route4_PokemonCenter_1F",
+                                            stand=(7, 4)),
+                             to_mt_moon(g)))
+    require(g.st()["party"][0]["lv"] >= 24,
+            f"the cave grind ended at L{g.st()['party'][0]['lv']}")
+
     attempts = 5
     for attempt in range(1, attempts + 1):
         try:
