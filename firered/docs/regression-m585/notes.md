@@ -137,3 +137,38 @@
 排除带当前**一个像素都没挡**（`excluded_diff_pixels: 0`）；帧 10/11 各 1px，其余 0。
 380px 那个数字来自更早的版本（M541 notes 记的 f11），此后已被修掉——这条意见的
 **结论已过期**，但"分开记账 + 严格退出码"两条要求本轮照做。
+
+## 审阅意见逐条核实（主代理，2026-09-16）
+
+审阅者给了四条具体意见。对着**当前 HEAD** 逐条核过，结论如下（**已过期的两条也
+留证据**，免得下一轮再查一遍）：
+
+| 审阅意见 | 核实结果 |
+|---|---|
+| ① "标为 `runnable` 却缺调用目标（例：希鲁夫 9F 疗伤女士的 `EventScript_OutOfCenterPartyHeal` 没进表）" | **已过期**（M566 修过）。该标签现在**在表里**（作为可达帧，`stmts` 里 6 条语句完整），`SilphCo_9F_EventScript_HealWoman` 标 runnable 是**正确**的；抽取器当前 `out_of_table_calls = 0`。 |
+| ② "每帧最多 4 条 / 声音固定等 24 帧" | **成立**，本轮已改（见上一节）：帧语义照 `ScriptContext_RunScript` 跑到该等的地方，声音等待等实际长度。 |
+| ③ "`goto_if_questlog` 的注释说火红没有 Quest Log" | **半成立**：行为（不跳）与原作一致，但**理由写错了**，本轮改成"端口不录制/回放 Quest Log"。 |
+| ④ "双打回合末先扣中毒再回剩饭、0 血也能被回" | **已过期**。M569 起两张表把 `ITEMS1`（剩饭）排在 `POISON` 之前，且 `ent_leftovers` 有 `hp >= maxHp` 守卫、`ent_battler_chain` 开头有 `alive()` 守卫——审阅者描述的那个场景（5 HP 中毒 + 剩饭 → 0 再回 10）在当前代码里**发生不了**。 |
+| ⑤ "HIDDEN_POWER 仍固定 60" | **已过期**（M569 改成按个体值，测试 `hidden_power_uses_the_attackers_ivs` 在案）；只剩一处**注释漂移**，本轮修掉。 |
+| ⑥ "oracle 输出 `needs_review` 仍退 0；原始/去带/相位三类数字要分开记" | **成立**，本轮已加 `--strict` 与 `diff_pixels_no_exclude`/`diff_pct_no_exclude`（见上一节）。 |
+| ⑦ "去掉翻页场景排除带后最差帧是 380px" | **已过期**：当前实测原始最差帧是 `summary_flip` frame 9 的 **26px**，排除带一个像素都没挡；380px 是 M541 时代的数字。 |
+
+**顺着 ④ 追究，反而挖出两个真 bug（本轮已修）**：原作
+`HandleWishPerishSongOnTurnEnd`（`src/battle_util.c:1087-1092`）用
+`gAbsentBattlerFlags` 跳过倒下的参战者，而端口的 `ent_perish`（单打与双打）
+**没有这道守卫**——已经倒下的宝可梦还会继续倒数，归零时再喊一次
+"fainted from the PERISH SONG!"（单打还会多吐一次 `Faint` + `AutoSwitchBackup`，
+即**二次换人**）。两条撤销即红测试：
+`double_battle::tests569::a_fainted_mon_does_not_tick_its_perish_counter`、
+`battle::tests569errata::a_mon_that_is_already_down_does_not_faint_again`。
+（同一轮里我一度给双打链加了重复的 `hp == 0` 守卫，核出 `ent_battler_chain` 本来
+就有 `alive()` 守卫后撤掉，只留下测试；该测试撤掉链级守卫即红，已实测。）
+
+## 主代理复跑（推送前，含本轮的反向核查修复）
+
+- `cargo test -p firered-app` **1062 通过 / 0 失败**、`-p firered-data` **270 通过**。
+- 三电池在**含本轮全部改动**的树上重跑：content **23/23**、playthrough **m01–m05**、
+  visual **21 场景**（18×0px + `battle_move_anim` 223px + `battle_move_anim_growl`
+  371px + `summary_flip` 26px）+ 校准 3/3（`visual_report.json` 是 `--strict` 那次
+  的原始报告，`strict_ok: false` 即上表两条 needs_review）。
+- 覆盖数不变：对象脚本 1215/1250、127 命令 / 53 special 名字、触发器 458/491。

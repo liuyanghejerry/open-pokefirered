@@ -6402,6 +6402,13 @@ impl DoubleBattle {
     /// HandleWishPerishSongOnTurnEnd (battle_util.c:1063-1140): the PERISH
     /// fuse burns down, and walking out means a knockout.
     fn ent_perish(&mut self, side: Side, slot: usize) {
+        // `HandleWishPerishSongOnTurnEnd` skips a battler whose absent flag is
+        // set (src/battle_util.c:1087-1092, both passes) — a mon that is
+        // already down must not tick its doom counter and print a second
+        // faint (review feedback traced the class, 2026-09-16).
+        if self.battler(side, slot).mon.hp == 0 {
+            return;
+        }
         let b = self.battler_mut(side, slot);
         if b.perish == 0 {
             return;
@@ -15875,6 +15882,48 @@ mod tests569 {
             "the leftovers line shows: {:?}",
             rev.messages
         );
+    }
+
+    /// A battler the sandstorm already took down this turn is skipped for the
+    /// *whole* end-turn chain (`gAbsentBattlerFlags`, src/battle_util.c:
+    /// 748-751) — its LEFTOVERS must not bring it back (review feedback,
+    /// 2026-09-16: "满血上限 160、当前 5 HP 的中毒携带剩饭者会从 0 回复到 10").
+    #[test]
+    fn a_battler_down_at_its_turn_gets_no_leftovers() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(21);
+        b.weather = 3; // sandstorm
+        b.weather_turns = 5;
+        b.player[0].mon.held_item = Some("LEFTOVERS".to_string());
+        b.player[0].mon.hp = 5; // the chip (max 400 / 16 = 25) takes it out
+        b.choose_action(&d, &c, 0, "SPLASH", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(b.player[0].mon.hp, 0, "the sandstorm took it down");
+        assert!(
+            !b.messages.iter().any(|m| m.contains("LEFTOVERS")),
+            "a fainted mon ate its leftovers: {:?}",
+            b.messages
+        );
+    }
+
+    /// The doom counter of a mon that is already down does not tick: the ROM's
+    /// `HandleWishPerishSongOnTurnEnd` skips absent battlers
+    /// (src/battle_util.c:1087-1092), so a mon the turn's damage took out must
+    /// not print a second faint (review feedback, 2026-09-16).
+    #[test]
+    fn a_fainted_mon_does_not_tick_its_perish_counter() {
+        let d = dex();
+        let mut b = session(21);
+        b.player[0].perish = 1;
+        b.player[0].mon.hp = 0; // already down when the end-turn pass runs
+        b.residual(&d);
+        assert!(
+            !b.messages.iter().any(|m| m.contains("PERISH")),
+            "a fainted mon ticked its doom counter: {:?}",
+            b.messages
+        );
+        assert_eq!(b.player[0].perish, 1, "its counter is left alone");
     }
 
     /// Inside one battler's chain LEFTOVERS (ITEMS1) precedes the seed and the
