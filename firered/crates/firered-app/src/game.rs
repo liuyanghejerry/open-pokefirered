@@ -10050,9 +10050,24 @@ impl FireRedGame {
                     return ScriptFlow::Wait;
                 }
             }
+            // The cue waits hold the script until the *sound* is over, not
+            // for a fixed number of frames (M585): `waitse` is `IsSEPlaying`
+            // (src/scrcmd.c:889-901), `waitfanfare` `IsFanfareTaskInactive`
+            // (:909-918), `waitmoncry` `IsCryFinished` (:2097-2101). The bus
+            // knows each cue's rendered length, so the wait is that length
+            // measured from the frame the cue started.
             "waitse" | "waitfanfare" | "waitmoncry" => {
-                run.delay = SCRIPT_CUE_FRAMES;
-                return ScriptFlow::Wait;
+                let ends = match stmt.cmd {
+                    "waitse" => self.sfx.se_busy_until(),
+                    "waitfanfare" => self.sfx.fanfare_busy_until(),
+                    _ => self.sfx.cry_busy_until(),
+                };
+                if let Some(end) = ends {
+                    run.delay = end.saturating_sub(self.sfx.frame());
+                    if run.delay > 0 {
+                        return ScriptFlow::Wait;
+                    }
+                }
             }
             "end" => return ScriptFlow::Done,
             "return" => {
@@ -23816,13 +23831,18 @@ mod tests {
         let mut g = game_on("Route22_NorthEntrance", 4, 9);
         g.set_flag("FLAG_BADGE01_GET");
         assert!(g.start_object_script(GUARD, None));
-        // The script pages through its messages and then waits for a press.
+        // The script pages through its messages (`message` + `waitmessage`),
+        // plays its fanfare (`playfanfare MUS_LEVEL_UP` + `waitfanfare`, whose
+        // wait is the fanfare's *own* length since M585, src/scrcmd.c:909-918)
+        // and then parks on `waitbuttonpress`. Pressing A drives it there; from
+        // then on it is the button edge that decides.
         let mut frames = 0;
-        while g.dialogue.is_some() && frames < 600 {
+        while frames < 900
+            && g.script_run.as_ref().map(|r| r.wait != ScriptWait::Button).unwrap_or(false)
+        {
             press(&mut g, GbButton::A);
             frames += 1;
         }
-        idle_frames(&mut g, 30);
         let run = g.script_run.as_ref().expect("the run is held");
         assert_eq!(
             run.wait,
