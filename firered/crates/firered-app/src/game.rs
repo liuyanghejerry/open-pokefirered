@@ -17920,6 +17920,31 @@ impl FireRedGame {
         } else {
             Battle::new_with_ivs(&self.pokedex, self.party.clone(), species, level, seed, ivs)
         };
+        // A wild mon's moveset is its species' own: `CreateMon` +
+        // `GiveMonInitialMoveset` (src/pokemon.c) run the level-up learnset
+        // and the last four entries are what it knows. The battle builder's
+        // placeholder TACKLE is for the unit tests' hand-made battles; an
+        // encounter must carry the real thing (M591: the gym answer is a
+        // caught ODDISH's ABSORB — a Tackle-only Oddish is useless, and the
+        // ball copies whatever the battle's mon knew).
+        let growth = firered_data::Growth::load();
+        let learned = growth.moves_at_level(species, level);
+        let tail: Vec<String> = learned
+            .iter()
+            .rev()
+            .take(4)
+            .rev()
+            .map(|m| (*m).to_string())
+            .collect();
+        if !tail.is_empty() {
+            b.enemy.moves = tail
+                .iter()
+                .map(|m| {
+                    let pp = self.pokedex.move_(m).map(|mv| mv.pp).unwrap_or(5);
+                    (m.clone(), pp)
+                })
+                .collect();
+        }
         // GenerateWildMon (wild_encounter.c:231): UNOWN skips the nature
         // targeting — its word is rejection-rolled against the Tanoby
         // chamber's letter pool (GenerateUnownPersonalityByLetter).
@@ -22310,6 +22335,38 @@ mod tests {
         assert!(
             !g.defeated_trainers.iter().any(|t| t == "LEADER_MISTY"),
             "a loss does not mark her beaten"
+        );
+    }
+
+    /// A wild encounter carries the species' own moveset — the last four
+    /// level-up moves for its level (`CreateMon` + `GiveMonInitialMoveset`,
+    /// src/pokemon.c) — not the battle builder's placeholder TACKLE. The
+    /// ball copies the battle's mon, so this is also what a catch keeps
+    /// (M591: the Cerulean Gym answer is a caught ODDISH's ABSORB; a
+    /// Tackle-only Oddish could never have taken Misty down).
+    #[test]
+    fn a_wild_mon_carries_its_level_up_moves() {
+        let mut g = game_on("Route5", 24, 5);
+        g.pending_encounter = Some(("ODDISH".to_string(), 13));
+        pump_encounter(&mut g);
+        let b = g.battle.as_ref().expect("the encounter built a battle");
+        let names: Vec<&str> = b.enemy.moves.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(names, ["ABSORB", "SWEET_SCENT"], "ODDISH L13's own moves");
+        assert_eq!(
+            b.enemy.moves[0].1,
+            firered_data::Pokedex::load().move_("ABSORB").map(|m| m.pp).unwrap_or(0),
+            "and their real PP"
+        );
+        // Four slots once the learnset fills them (SLEEP_POWDER at L18).
+        g.battle = None;
+        g.pending_encounter = Some(("ODDISH".to_string(), 18));
+        pump_encounter(&mut g);
+        let b = g.battle.as_ref().unwrap();
+        let names: Vec<&str> = b.enemy.moves.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(
+            names,
+            ["SWEET_SCENT", "POISON_POWDER", "STUN_SPORE", "SLEEP_POWDER"],
+            "the tail of the learnset (ABSORB is pushed out at L18)"
         );
     }
 
