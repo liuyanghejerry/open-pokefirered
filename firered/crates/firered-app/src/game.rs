@@ -34600,6 +34600,39 @@ mod tests {
         }
     }
 
+    /// M584: the waiting cursor (the red press-me arrow) holds off while a
+    /// strike's own animation plays — the ROM's "X used MOVE!" box carries
+    /// none (its frames belong to the battle script, like the send-out's),
+    /// which is what the `battle_move_anim` frame showed.
+    #[test]
+    fn the_move_anim_holds_the_waiting_cursor_off() {
+        let mut g = game_on("Route1", 10, 6);
+        g.pending_encounter = Some(("PIDGEY".to_string(), 2));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        choose_move(&mut g, 0);
+        let mut saw_anim = false;
+        let mut saw_cursor = false;
+        for _ in 0..200 {
+            input.begin_frame();
+            g.update(&input);
+            let Some(b) = g.battle.as_ref() else { break };
+            if b.move_anim.is_some() {
+                assert!(
+                    !b.debug_message_waits_for_a(),
+                    "no press cursor while the move animation plays"
+                );
+                saw_anim = true;
+            } else if b.debug_message_waits_for_a() {
+                saw_cursor = true;
+            }
+        }
+        assert!(saw_anim, "the strike's animation ran");
+        assert!(saw_cursor, "and the cursor comes back for later messages");
+    }
+
     /// M583: a strike's damage reaches the *healthboxes* when its animation
     /// ends — the port applies the damage up front, so the boxes hold the
     /// pre-strike value while the move plays (that is what the ROM frame

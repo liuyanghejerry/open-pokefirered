@@ -2394,6 +2394,12 @@ impl Battle {
         self.switch_msg.as_deref()
     }
 
+    /// Test helper: whether the message box is waiting for a press.
+    #[cfg(test)]
+    pub fn debug_message_waits_for_a(&self) -> bool {
+        self.message_waits_for_a()
+    }
+
     /// Test helper: drop every enemy (active + every queue refill) to `hp`
     /// and guarantee the mash-A flow acts first with a deep HP pool — the
     /// whiteout chain now punishes losses, so flow tests must really win.
@@ -11563,6 +11569,13 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         // trainer throws and the mon materialises (docs/regression-m420's
         // frames).
         if self.sendout_pending || self.sendout_t.is_some_and(|t| t < SEND_OUT_LEN) {
+            return false;
+        }
+        // A strike's own frames likewise belong to the battle script: the
+        // ROM's "X used MOVE!" box carries no cursor while the move's
+        // animation plays (M583's battle_move_anim frame), it shows up with
+        // whatever message waits for a press afterwards.
+        if self.move_anim.is_some() {
             return false;
         }
         self.message_up()
