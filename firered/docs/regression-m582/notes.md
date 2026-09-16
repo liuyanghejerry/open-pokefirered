@@ -140,3 +140,11 @@ FAILED；把沙带的判定写成两端都测 → FAILED；把批量表里任一
 | `AnimTask_AirCutterProjectile` / `AnimTask_WaterSpoutRain` / `AnimTask_Rollout` / `AnimTask_TormentAttacker` / `AnimTask_GlareEyeDots` / `AnimTask_Flash` | 各 24 | 多相步进机（发射/循环/闪烁），逐个读源码 |
 | `AnimTask_GetRolloutCounter` / `AnimTask_IsPowerOver99` / `AnimTask_FlashAnimTagWithColor` / `AnimTask_SetCamouflageBlend` / `AnimTask_ShakeBattleTerrain` | 各 24 | 依赖对战状态量（rollout 计数、招式威力、地形）或写入调色板，端口现在按中立默认走 |
 | 其余约 110 个名字 | ≤24 | 同上，`template_ranking.txt` 有完整名单 |
+
+## 主代理复跑（推送前）
+
+三份报告由主代理在**推送前 HEAD `e87565e`** 上重跑并覆盖（`engine_commit` 现即该
+提交）：content **23/23**、playthrough **m01–m05**、visual **19 场景**（18×0px +
+`summary_flip` 26px）+ **校准 3/3**；另跑 `cargo test -p firered-app` **1054 通过 /
+0 失败**、`-p firered-data` **270 通过**、`move_animation_differential.py --selftest`
+**三层 PASS**（356 招帧数与 SFX 与 Python 镜像逐条一致）。
