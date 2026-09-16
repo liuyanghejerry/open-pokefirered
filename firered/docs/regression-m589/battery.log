@@ -6,55 +6,55 @@
 + rm -rf /tmp/m589-content
 + python3 scripts/content_regression.py --output /tmp/m589-content
 == pallet-npc-dialogue-parity attempt 1
-{"id": "pallet-npc-dialogue-parity", "attempt": 1, "status": "pass", "wall_seconds": 0.439}
+{"id": "pallet-npc-dialogue-parity", "attempt": 1, "status": "pass", "wall_seconds": 0.458}
 == viridian-city-sign-parity attempt 1
-{"id": "viridian-city-sign-parity", "attempt": 1, "status": "pass", "wall_seconds": 0.318}
+{"id": "viridian-city-sign-parity", "attempt": 1, "status": "pass", "wall_seconds": 0.299}
 == viridian-itemball-potion-once-reload attempt 1
-{"id": "viridian-itemball-potion-once-reload", "attempt": 1, "status": "pass", "wall_seconds": 0.585}
+{"id": "viridian-itemball-potion-once-reload", "attempt": 1, "status": "pass", "wall_seconds": 0.593}
 == route2-itemball-ether-stack-merge-reload attempt 1
-{"id": "route2-itemball-ether-stack-merge-reload", "attempt": 1, "status": "pass", "wall_seconds": 0.538}
+{"id": "route2-itemball-ether-stack-merge-reload", "attempt": 1, "status": "pass", "wall_seconds": 0.546}
 == mart-buy-potion-and-insufficient-funds attempt 1
-{"id": "mart-buy-potion-and-insufficient-funds", "attempt": 1, "status": "pass", "wall_seconds": 0.4}
+{"id": "mart-buy-potion-and-insufficient-funds", "attempt": 1, "status": "pass", "wall_seconds": 0.417}
 == league-endgame-ladder attempt 1
     (7 badges -> gym door -> Giovanni -> Route22 gate -> E4 ladder -> HOF)
-{"id": "league-endgame-ladder", "attempt": 1, "status": "pass", "wall_seconds": 4.839}
+{"id": "league-endgame-ladder", "attempt": 1, "status": "pass", "wall_seconds": 4.704}
 == warden-hm04-gold-teeth-chain attempt 1
     (gibberish question -> GOLD TEETH -> HM04 received)
-{"id": "warden-hm04-gold-teeth-chain", "attempt": 1, "status": "pass", "wall_seconds": 0.376}
+{"id": "warden-hm04-gold-teeth-chain", "attempt": 1, "status": "pass", "wall_seconds": 0.373}
 == cinnabar-gym-quiz-door attempt 1
     (quiz prompt captured; door 1 opened, 17 steps in)
-{"id": "cinnabar-gym-quiz-door", "attempt": 1, "status": "pass", "wall_seconds": 0.801}
+{"id": "cinnabar-gym-quiz-door", "attempt": 1, "status": "pass", "wall_seconds": 0.764}
 == vermilion-gym-trash-can-puzzle attempt 1
     (solved after 12 can presses; first lock at press 5, 12 messages)
-{"id": "vermilion-gym-trash-can-puzzle", "attempt": 1, "status": "pass", "wall_seconds": 2.236}
+{"id": "vermilion-gym-trash-can-puzzle", "attempt": 1, "status": "pass", "wall_seconds": 2.251}
 == trainer-tower-single-floor attempt 1
-{"id": "trainer-tower-single-floor", "attempt": 1, "status": "pass", "wall_seconds": 1.225}
+{"id": "trainer-tower-single-floor", "attempt": 1, "status": "pass", "wall_seconds": 1.243}
 == mt-ember-braille-slab attempt 1
-{"id": "mt-ember-braille-slab", "attempt": 1, "status": "pass", "wall_seconds": 0.356}
+{"id": "mt-ember-braille-slab", "attempt": 1, "status": "pass", "wall_seconds": 0.359}
 == pewter-nidoran-call attempt 1
-{"id": "pewter-nidoran-call", "attempt": 1, "status": "pass", "wall_seconds": 0.357}
+{"id": "pewter-nidoran-call", "attempt": 1, "status": "pass", "wall_seconds": 0.345}
 == bike-shop-flag-branch attempt 1
-{"id": "bike-shop-flag-branch", "attempt": 1, "status": "pass", "wall_seconds": 0.363}
+{"id": "bike-shop-flag-branch", "attempt": 1, "status": "pass", "wall_seconds": 0.355}
 == credits-cutscene attempt 1
-{"id": "credits-cutscene", "attempt": 1, "status": "pass", "wall_seconds": 1.07}
+{"id": "credits-cutscene", "attempt": 1, "status": "pass", "wall_seconds": 1.046}
 == route1-ledge-hop attempt 1
-{"id": "route1-ledge-hop", "attempt": 1, "status": "pass", "wall_seconds": 0.304}
+{"id": "route1-ledge-hop", "attempt": 1, "status": "pass", "wall_seconds": 0.3}
 == route1-clerk-sample-potion attempt 1
-{"id": "route1-clerk-sample-potion", "attempt": 1, "status": "pass", "wall_seconds": 1.012}
+{"id": "route1-clerk-sample-potion", "attempt": 1, "status": "pass", "wall_seconds": 1.022}
 == route14-twins-double-battle attempt 1
-{"id": "route14-twins-double-battle", "attempt": 1, "status": "pass", "wall_seconds": 0.76}
+{"id": "route14-twins-double-battle", "attempt": 1, "status": "pass", "wall_seconds": 0.781}
 == game-corner-prize-counters attempt 1
-{"id": "game-corner-prize-counters", "attempt": 1, "status": "pass", "wall_seconds": 0.741}
+{"id": "game-corner-prize-counters", "attempt": 1, "status": "pass", "wall_seconds": 0.764}
 == game-corner-coin-counter attempt 1
-{"id": "game-corner-coin-counter", "attempt": 1, "status": "pass", "wall_seconds": 0.668}
+{"id": "game-corner-coin-counter", "attempt": 1, "status": "pass", "wall_seconds": 0.716}
 == pewter-fatman-famechecker-page attempt 1
-{"id": "pewter-fatman-famechecker-page", "attempt": 1, "status": "pass", "wall_seconds": 0.348}
+{"id": "pewter-fatman-famechecker-page", "attempt": 1, "status": "pass", "wall_seconds": 0.379}
 == mt-moon-famechecker-page attempt 1
-{"id": "mt-moon-famechecker-page", "attempt": 1, "status": "pass", "wall_seconds": 0.306}
+{"id": "mt-moon-famechecker-page", "attempt": 1, "status": "pass", "wall_seconds": 0.368}
 == flag-driven-object-visibility attempt 1
-{"id": "flag-driven-object-visibility", "attempt": 1, "status": "pass", "wall_seconds": 0.278}
+{"id": "flag-driven-object-visibility", "attempt": 1, "status": "pass", "wall_seconds": 0.33}
 == cut-tree-grows-back-with-the-map attempt 1
-{"id": "cut-tree-grows-back-with-the-map", "attempt": 1, "status": "pass", "wall_seconds": 0.325}
+{"id": "cut-tree-grows-back-with-the-map", "attempt": 1, "status": "pass", "wall_seconds": 0.353}
 Report: /tmp/m589-content/report.json
 + echo '-- playthrough_frlg.py'
 -- playthrough_frlg.py
@@ -64,20 +64,20 @@ Report: /tmp/m589-content/report.json
 [ok] m02 at PalletTown_ProfessorOaksLab (5,5) t=1.9s
   [cross] whiteout 1/4 — retrying
   [cross] whiteout 2/4 — retrying
-[ok] m03 at ViridianCity (24,39) t=7.9s
-[ok] m04 at ViridianCity_Mart (4,7) t=8.5s
+[ok] m03 at ViridianCity (24,39) t=8.1s
+[ok] m04 at ViridianCity_Mart (4,7) t=8.7s
   [cross] whiteout 1/4 — retrying
-[ok] m05 at PalletTown_ProfessorOaksLab (6,4) t=11.7s
-  [forest] attempt 1/5 ended at ('ViridianCity_PokemonCenter_1F', 5, 4) (no path (5, 4) -> (5, 10)) — replanning
-  [forest] attempt 2/5 ended at ('ViridianCity_PokemonCenter_1F', 7, 4) (no path (7, 4) -> (5, 10)) — replanning
-  [forest] attempt 3/5 ended at ('ViridianCity_PokemonCenter_1F', 7, 4) (no path (7, 4) -> (5, 10)) — replanning
-[ok] m06 at PewterCity (16,20) t=49.5s
-[ok] m07 at PewterCity_Gym (6,6) t=83.7s
-  [route3] attempt 1/4 ended at ('PewterCity_PokemonCenter_1F', 14, 4) (no path (14, 4) -> (70, 2)) — picking the route back up
-  [route3] attempt 2/4 ended at ('PewterCity_PokemonCenter_1F', 7, 4) (no path (7, 4) -> (70, 2)) — picking the route back up
-  [route3] attempt 3/4 ended at ('Route3', 33, 6) (condition 'control_ready' not reached in 600 frames) — picking the route back up
-[ok] m08 at MtMoon_1F (18,37) t=101.5s
-{"status": "pass", "error": null, "reached": ["m01", "m02", "m03", "m04", "m05", "m06", "m07", "m08"], "milestones_total": 8, "battles": 113, "wall_seconds": 101.5}
+[ok] m05 at PalletTown_ProfessorOaksLab (6,4) t=11.9s
+  [forest] attempt 1/5 ended at ('ViridianCity_PokemonCenter_1F', 5, 4) (whiteout: the party fainted, back at ('ViridianCity_PokemonCenter_1F', 7, 4)) — replanning
+  [forest] attempt 2/5 ended at ('ViridianCity_PokemonCenter_1F', 7, 4) (whiteout: the party fainted, back at ('ViridianCity_PokemonCenter_1F', 7, 4)) — replanning
+  [forest] attempt 3/5 ended at ('ViridianCity_PokemonCenter_1F', 7, 4) (whiteout: the party fainted, back at ('ViridianCity_PokemonCenter_1F', 7, 4)) — replanning
+[ok] m06 at PewterCity (16,20) t=49.8s
+  [gym] BROCK stood firm on attempt 1 — two more levels and back in
+[ok] m07 at PewterCity_Gym (6,6) t=106.4s
+  [route3] attempt 1/4 ended at ('PewterCity_PokemonCenter_1F', 14, 4) (whiteout: the party fainted, back at ('PewterCity_PokemonCenter_1F', 7, 4)) — picking the route back up
+  [route3] attempt 2/4 ended at ('Route3', 25, 5) (condition 'control_ready' not reached in 600 frames) — picking the route back up
+[ok] m08 at MtMoon_1F (18,37) t=115.3s
+{"status": "pass", "error": null, "reached": ["m01", "m02", "m03", "m04", "m05", "m06", "m07", "m08"], "milestones_total": 8, "battles": 127, "whiteouts": 11, "wall_seconds": 115.3}
 + echo '-- visual_oracle.py'
 -- visual_oracle.py
 + rm -rf /tmp/m589-vo

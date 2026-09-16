@@ -163,7 +163,7 @@
     },
     {
       "id": "m03",
-      "wall_seconds": 7.9,
+      "wall_seconds": 8.1,
       "snapshot": {
         "map": "ViridianCity",
         "x": 24,
@@ -254,7 +254,7 @@
     },
     {
       "id": "m04",
-      "wall_seconds": 8.5,
+      "wall_seconds": 8.7,
       "snapshot": {
         "map": "ViridianCity_Mart",
         "x": 4,
@@ -348,7 +348,7 @@
     },
     {
       "id": "m05",
-      "wall_seconds": 11.7,
+      "wall_seconds": 11.9,
       "snapshot": {
         "map": "PalletTown_ProfessorOaksLab",
         "x": 6,
@@ -444,7 +444,7 @@
     },
     {
       "id": "m06",
-      "wall_seconds": 49.5,
+      "wall_seconds": 49.8,
       "snapshot": {
         "map": "PewterCity",
         "x": 16,
@@ -548,18 +548,18 @@
     },
     {
       "id": "m07",
-      "wall_seconds": 83.6,
+      "wall_seconds": 106.4,
       "snapshot": {
         "map": "PewterCity_Gym",
         "x": 6,
         "y": 6,
-        "money": 4200,
+        "money": 4072,
         "party": [
           {
-            "hp": 20,
+            "hp": 4,
             "id": 5,
-            "lv": 17,
-            "max": 47,
+            "lv": 18,
+            "max": 49,
             "moves": [
               "SCRATCH",
               "GROWL",
@@ -647,7 +647,7 @@
           "POKE_BALLx5",
           "TEACHY_TVx1",
           "TM_CASEx1",
-          "TM39x1"
+          "TM39x2"
         ],
         "dex": [
           11,
@@ -657,12 +657,12 @@
     },
     {
       "id": "m08",
-      "wall_seconds": 101.5,
+      "wall_seconds": 115.3,
       "snapshot": {
         "map": "MtMoon_1F",
         "x": 18,
         "y": 37,
-        "money": 4368,
+        "money": 4528,
         "party": [
           {
             "hp": 0,
@@ -759,7 +759,7 @@
           "POKE_BALLx5",
           "TEACHY_TVx1",
           "TM_CASEx1",
-          "TM39x1"
+          "TM39x2"
         ],
         "dex": [
           13,
@@ -768,11 +768,12 @@
       }
     }
   ],
-  "engine_commit": "5300f6922785a38cd22ee4b444602eb1c476ee1d",
+  "engine_commit": "3e477a604eaa2bd87ac5f6ae04bdc9af8d0d08e5",
   "status": "pass",
   "error": null,
-  "wall_seconds": 101.5,
-  "battles": 113,
+  "wall_seconds": 115.3,
+  "battles": 127,
+  "whiteouts": 11,
   "milestones_reached": 8,
   "milestones_total": 8
 }

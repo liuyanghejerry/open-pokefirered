@@ -68,6 +68,17 @@ def require(condition, message):
         raise AssertionError(message)
 
 
+class Whiteout(AssertionError):
+    """The party fainted mid-walk: `DoWhiteOut` warped the player to the last
+    heal point. It subclasses `AssertionError` so every existing retry ladder
+    catches it as a failed hop — the type just says *why* the map changed
+    (M589)."""
+
+    def __init__(self, where):
+        super().__init__(f"whiteout: the party fainted, back at {where}")
+        self.where = where
+
+
 class Game:
     """One headless firered-app process driven over the debug server."""
 
@@ -107,6 +118,10 @@ class Game:
         # Battles actually fought through this session (M588: the playthrough
         # report carries the count).
         self.battles = 0
+        # Whiteouts this session, read from the game's own counter (M589):
+        # the one signal that says "that jump was a fainted party".
+        self.whiteouts = 0
+        self.last_whiteout = None
         self.traced = trace.open("w") if trace else None
         if self.traced is not None:
             raw = self.d.cmd
@@ -133,7 +148,18 @@ class Game:
         return r.get("data")
 
     def st(self):
-        return self.cmd(cmd="get_state")
+        s = self.cmd(cmd="get_state")
+        count = s.get("whiteouts")
+        if isinstance(count, int) and count > self.whiteouts:
+            self.whiteouts = count
+            self.last_whiteout = (s["map"], s["x"], s["y"])
+        return s
+
+    def whiteout_since(self, mark):
+        """Whether a whiteout happened after `mark` (a `Game.whiteouts`
+        reading): the walks check it so a faint mid-hop is not mistaken for a
+        wrong turn."""
+        return self.whiteouts > mark
 
     def wait(self, condition, max_frames=600, must=True):
         r = self.cmd(cmd="wait_until", condition=condition, max_frames=max_frames)
@@ -227,8 +253,13 @@ class Game:
         and tiles that refused a step are blocked in planning."""
         learned_blocks = set()
         drop_npcs = False
+        mark = self.whiteouts
         for _ in range(tries):
             s = self.st()
+            if self.whiteouts > mark:
+                # the party fainted while walking: the game moved the player
+                # to the last heal point, so this hop is over (M589)
+                raise Whiteout(self.last_whiteout)
             if self.in_battle_chain(s):
                 self.battle_loop()
                 continue
