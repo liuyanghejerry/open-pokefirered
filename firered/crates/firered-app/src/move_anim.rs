@@ -372,6 +372,22 @@ impl BattlerAnchor {
         self.x
     }
 
+    /// `GetBattlerYDelta` — the mon's own picture offset, `front_y` for the
+    /// enemy's front picture and `back_y` for the player's back one
+    /// (battle_anim_mons.c:150-185).  An unknown species is a zero offset,
+    /// which is what the port's placeholder mons carry.
+    fn pic_y_delta(&self, species: &str, is_player: bool) -> i32 {
+        if species.is_empty() {
+            return 0;
+        }
+        let (c, elevation) = firered_data::battle_bg::mon_coords(species);
+        if is_player {
+            c.back_y as i32
+        } else {
+            c.front_y as i32 - elevation as i32
+        }
+    }
+
     /// `BATTLER_COORD_Y`.
     pub fn coord_y(&self) -> i32 {
         self.y
@@ -379,17 +395,24 @@ impl BattlerAnchor {
 
     /// `BATTLER_COORD_Y_PIC_OFFSET` — `GetBattlerSpriteFinal_Y(battler,
     /// species, TRUE)`: the centre plus the picture offset, +8 for the
-    /// player's back pic and clamped to 104.  The party species' own
-    /// y_offset and the elevation are not modelled (no target callback's
-    /// lifetime depends on them — see the M572 notes).
-    pub fn pic_offset_y(&self, is_player: bool) -> i32 {
-        let y = self.y + if is_player { 8 } else { 0 };
+    /// player's back pic and clamped to 104.  M583 wired the picture offset:
+    /// it needs the mon's species (`front_y`/`back_y` and the enemy's
+    /// elevation), which the caller passes in.
+    pub fn pic_offset_y_of(&self, species: &str, is_player: bool) -> i32 {
+        let y = self.y
+            + self.pic_y_delta(species, is_player)
+            + if is_player { 8 } else { 0 };
         y.min(MON_PIC_BOTTOM_CAP)
     }
 
     /// `BATTLER_COORD_Y_PIC_OFFSET_DEFAULT` (`a3` FALSE: no +8, no clamp).
-    pub fn pic_offset_y_default(&self) -> i32 {
-        self.y
+    pub fn pic_offset_y_default_of(&self, species: &str, is_player: bool) -> i32 {
+        self.y + self.pic_y_delta(species, is_player)
+    }
+
+    /// The same two without a species (an unknown mon: zero offset).
+    pub fn pic_offset_y(&self, is_player: bool) -> i32 {
+        self.pic_offset_y_of("", is_player)
     }
 
     /// `gSprites[..].y + y2 + centerToCornerVecY` — the picture's top edge
@@ -1108,6 +1131,10 @@ pub struct MoveAnim<'a> {
     palette_fade: Option<PaletteFade>,
     /// `gPaletteFade` with mode HARDWARE_FADE (AnimTask_HardwarePaletteFade).
     pub hw_fade: Option<HwFade>,
+    /// The two battlers' species, [player, enemy] — what the anchor model's
+    /// picture offsets need (`GetBattlerSpriteFinal_Y`'s `GetBattlerYDelta`).
+    /// Empty until the battle tells us (M583).
+    pub species: [String; 2],
     /// Task_FadeToBg state (fadetobg/restorebg; polled by waitbgfade*).
     bg_fade: Option<BgFade>,
 
@@ -1183,6 +1210,7 @@ impl<'a> MoveAnim<'a> {
             cur_tag: 0,
             palette_fade: None,
             hw_fade: None,
+            species: [String::new(), String::new()],
             bg_fade: None,
             frame: 0,
             sfx_log: Vec::new(),
@@ -1300,6 +1328,33 @@ impl<'a> MoveAnim<'a> {
             self.battlers[0].x2,
             self.battlers[0].y2,
         )
+    }
+
+    /// The running script's label (the move's own, e.g. `Move_SCRATCH`).
+    pub fn script_label(&self) -> &str {
+        &self.entry_name
+    }
+
+    /// `BATTLER_COORD_Y_PIC_OFFSET` for a script side, with the party
+    /// species' own picture offset (the anim callbacks' `respectMonPicOffsets`
+    /// path).
+    pub fn pic_offset_y_side(&self, side: i32) -> i32 {
+        let a = self.anchor(side);
+        if side == ANIM_TARGET {
+            a.pic_offset_y_of(&self.species[1 - self.attacker_slot()], !self.attacker_is_player)
+        } else {
+            a.pic_offset_y_of(&self.species[self.attacker_slot()], self.attacker_is_player)
+        }
+    }
+
+    /// 0 while the script's attacker is the player, 1 otherwise (the index
+    /// into `species` for the two script sides).
+    fn attacker_slot(&self) -> usize {
+        if self.attacker_is_player {
+            0
+        } else {
+            1
+        }
     }
 
     /// The script-side anchor (ANIM_ATTACKER / ANIM_TARGET) of a battler.
@@ -1848,6 +1903,9 @@ impl<'a> MoveAnim<'a> {
         // AnimHitSplatBasic & friends: args[2] selects the anchor (0 =
         // attacker, else target); args[3] picks the affine variant.
         let anchor_override = match kind {
+            // AnimSpriteOnMonPos (the hit splats, gScratchSpriteTemplate …)
+            // picks its mon from args[2]: 0 = the attacker, anything else the
+            // target (battle_anim_mons.c:1409-1430).
             SpriteKind::HitSplat => match argv.get(2).copied() {
                 Some(0) => Some(ANIM_ATTACKER),
                 Some(n) if n != 0 => Some(ANIM_TARGET),
@@ -2517,7 +2575,9 @@ impl<'a> MoveAnim<'a> {
 }
 
 fn sprite_kind(template: &str) -> SpriteKind {
-    if template.contains("HitSplat") || template.contains("Splat") {
+    if template.contains("HitSplat") || template.contains("Splat")
+        || template == "gScratchSpriteTemplate"
+    {
         SpriteKind::HitSplat
     } else if template.contains("Lunge")
         || template.contains("Dip")
