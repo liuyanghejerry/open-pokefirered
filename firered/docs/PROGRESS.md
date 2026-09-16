@@ -3,17 +3,31 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M588：连续新游戏回归往前推——m06 森林/尼比、m07 道馆徽章、m08 三号路）**：
-524 个里程碑小节、588 轮迭代；本机测试 **1347** 全绿（app 1076 + data 271），另有
+**当前状态（M589：月见山的门与化石——连续回归仍停在 m08）**：
+525 个里程碑小节、589 轮迭代；本机测试 **1347** 全绿（app 1076 + data 271），另有
 三个电池：内容回归 **23/23**、**playthrough m01–m08**（新游戏 → 常磐 → 2 号路/常磐
 森林 → 尼比市 → **尼比道馆（灰色徽章 + TM39）** → 3 号路 → 月见山 1F；8/8、
-wall 101s、途中 113 场战斗）、
+wall 102s、途中 113 场战斗；**m09 未接**，见下）、
 visual oracle **二十一**场景——**18 个 0px**，另有 `summary_flip` 26px（历史遗留）、
 `battle_move_anim` **223px**、`battle_move_anim_growl` **371px**（两者 needs_review），
 校准 3/3，外加 `scripts/verify_story_text.py`（192 行 0 diff）与
 `scripts/verify_script_coverage.py`（对象 **1217/1250 runnable / 135 命令 / 57 个
 special 名字**；**地图脚本 163 张图 / 209 标签 / 175 可跑**；触发器 **463/491**；
 0 problems、注错校准 3/3）。
+
+最近一轮（M589）把月见山三层的**门**一扇一扇量了出来（`exit_mt_moon` /
+`to_b2f_fossil` / `enter_mt_moon` 的注释就是那张表：1F↔B1F 三个口、
+B1F↔B2F 四个口、B1F `(45,4)` 与 1F `(18,37)` 开向 Route 4），确认了**化石二选一**
+（B2F `(13,7)`/`(14,7)`，站在 `(13,8)` 朝上按 A → `DOME_FOSSIL` +
+`FLAG_GOT_FOSSIL_FROM_MT_MOON`）与出洞那条链（化石房 → `(5,10)` → B1F 东岛 →
+`(45,4)` → Route 4）。harness 补了两处自愈：`nav_to`/`clear_prompts` 认
+`mode == "warp"`（门/楼梯动画占帧时不再判 stuck）、Route 4 自己的宝可梦中心接进
+`to_mt_moon`（洞里白屏落在洞口旁）。**但 m09 没能接进 `MILESTONES`**：直线腿没问题，
+白屏梯子在"洞里打输 → 从 Route 4 中心走回洞口 → 再下洞"这条重来路线上还会掉
+（`enter_warp` 的 `expect_map` 在白屏发生在半路时误判），函数留在文件里、注册那行
+没加，免得电池红——细节与两条备选修法写在 `docs/regression-m589/notes.md` §三。
+这一轮没发现新的引擎 bug；测试仍是 app 1076 + data 271。依赖表刷新到
+`docs/regression-m589/dependencies.md`（被拒地图脚本 35 → **34**）。
 
 最近一轮（M588）照审阅者的"连续新游戏回归仍只到领取图鉴"，把
 `scripts/playthrough_frlg.py` 续到 **m08**：新增 **m06**（常磐市 → 2 号路 →
@@ -15271,17 +15285,50 @@ M586 交付时留了张**阻塞依赖表**（`scripts/blocking_dependencies.py` 
   `battery.log`）：content **23/23**、**playthrough m01–m08**、visual oracle 21
   场景（18×0px + `summary_flip` 26px + 两个 needs_review）、校准 3/3。
 
+## 里程碑（第五百八十九轮：月见山的门与化石——m09 没接上）
+
+目标是 **m09 = 月见山 1F → B1F →（化石二选一）→ 4 号路 → 华蓝市**，再往华蓝道馆
+（Misty）推。做了三件事：
+
+- **月见山三层的门表**（拿端口实时可达性逐门 hop 量出来的，不是猜的）：1F
+  `(5,6)/(19,14)/(31,16)` ↔ B1F `(3,3)/(25,4)/(43,21)`；B1F `(22,18)`↔B2F
+  `(25,21)`、`(39,4)`↔`(5,10)`、`(17,5)`↔`(31,11)`、`(26,36)`↔`(17,31)`；
+  B1F `(45,4)` 与 1F `(18,37)` 开向 Route 4（前者到 `(32,5)`、后者到 `(19,5)`）。
+  洞内是**四条互不相通的小岛**，所以"从化石房随便找楼梯"会走死胡同：出洞唯一的
+  链是 化石房 → `(5,10)` → B1F 东岛 → `(45,4)` → Route 4。
+- **化石二选一验过**：B2F `(13,7)`/`(14,7)`，站在 `(13,8)` 朝上按 A → YES/NO
+  （默认 YES）→ `DOME_FOSSIL` 进包 + `FLAG_GOT_DOME_FOSSIL` +
+  `FLAG_GOT_FOSSIL_FROM_MT_MOON`（单点探针实测）。
+- **harness 两处自愈**：`nav_to`/`clear_prompts` 认 `mode == "warp"`（门/楼梯动画
+  占着帧时不再判 "nav stuck"）；Route 4 自己的宝可梦中心接进 `to_mt_moon`，
+  洞里白屏的落点因此挪到洞口旁边。
+- **m09 没接进 `MILESTONES`**（函数在 `playthrough_frlg.py` 里，注册那行没加）：
+  直线腿没问题，卡在**白屏梯子**——洞里打输后"从 Route 4 中心走回洞口、再下洞"
+  的重来路线上，`enter_warp` 的 `expect_map` 会在白屏恰好发生在半路时误判，
+  5 次重试走不完整条腿。两条备选修法（给 `Game` 加"白屏"一等状态；或先在 1F
+  草丛垫到 L24 再一口气走完）写在 `docs/regression-m589/notes.md` §三。
+- **没碰引擎**：这一轮没发现新 bug；化石/门/Route 4 的行为都对。
+- **电池**：三电池全跑（先 `rm -rf`），报告归档 `docs/regression-m589/`：
+  content **23/23**、**playthrough m01–m08**（8/8、wall 102.2s、113 场战斗）、
+  visual oracle 21 场景（18×0px + `summary_flip` 26px + 两个 needs_review）、
+  校准 3/3。依赖表刷新到 `docs/regression-m589/dependencies.md`：被拒地图脚本
+  35 → **34**，`map_script_2` 挡住 17。
+
 - [x] **1347 测试全绿**（app 1076 + data 271），三电池：内容回归 23/23、
-      **playthrough m01–m08**（8/8、101s、113 场战斗）、visual oracle 21 场景
+      **playthrough m01–m08**（8/8、102s、113 场战斗）、visual oracle 21 场景
       （18×0px + summary_flip 26px + 两个 needs_review）、校准 3/3。
-      证据 `docs/regression-m588/`。
-- [ ] 未做：**m08 的后半**（月见山 B1F → 华蓝侧，要补"洞里练级 + 从 Pewter 走
-      回来"的梯子，或让 harness 带第二只宝可梦）；**剩下七枚徽章没有连续基线**
-      （Misty 起仍只有单元测试）；带事件脚本的其它 trainer（Cinnabar 答题训练家、
-      Tower 7F 的 grunt、Saffron Dojo 的 Koichi）走的是新路径但只有 Brock 一条
-      端到端；sight 版（Tower grunt）只做了实现没配用例；M587 留下的近似清单
-      （天气/照明只做状态、`FLAG_DONT_TRANSITION_MUSIC` 没做）照旧。
-- [] 下一刀：**把 m08 补完到华蓝市**（月见山 B1F → Route 4 东口 → 华蓝，加一条
-      "洞里白屏回 Pewter"的梯子），然后把 m09 定成 **华蓝道馆（Misty，蓝色徽章）**
-      ——两枚徽章的连续流程就位后，再照同一套路往枯叶/玉虹推；顺带把那三个
-      "带事件脚本的 trainer"各补一条端到端用例。
+      证据 `docs/regression-m589/`。
+- [ ] 未做：**m09（月见山 → 华蓝市）没接进里程碑**——直线腿与化石都验过，白屏
+      梯子还差一步（见上）；**第二枚徽章（Misty）起都没有连续基线**（华蓝道馆只有
+      单元测试 `cerulean_gym_misty_battle`）；带事件脚本的其它 trainer（Cinnabar
+      答题训练家、Tower 7F 的 grunt、Saffron Dojo 的 Koichi）只有 Brock 一条端到端，
+      sight 版（Tower grunt）只做了实现没配用例；M587 留下的近似清单（天气/照明
+      只做状态、`FLAG_DONT_TRANSITION_MUSIC` 没做）照旧。
+- [] 下一刀：**把 m09 接上**——给 `Game` 加"白屏"一等状态（`whiteouts` 计数 +
+      `nav_to` 认 `mode == "warp"` 后继续），让梯子不靠断言失败发现白屏；或者先在
+      1F 草丛垫到 L24 一口气走完。紧接着 **m10 = 华蓝道馆（Misty / 蓝色徽章）**：
+      馆内 Picnicker Diana / Swimmer Luis 的 sight 线照 `cerulean_gym_misty_battle`
+      的走法，Misty 的 STARYU L18 + STARMIE L21 对单只火系是硬仗（练到 L28+，
+      或先做一条"扔球"原语去 24/25 号路抓草/电——端口 M545/M546 的背包流程在）；
+      再往后是 **m11 = 华蓝市对手伏击**（进城西侧 (22..24,6) 的 coord 触发，自然
+      顺序上其实先于道馆）。
