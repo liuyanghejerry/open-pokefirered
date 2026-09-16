@@ -6100,8 +6100,10 @@ pub struct FireRedGame {
     #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
     pub(crate) debug_pressing: bool,
     /// Where the debug server's `save` command writes (None = save errors).
+    /// `pub` because the bin (a separate crate since the lib/bin split) sets
+    /// it from `--save`.
     #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
-    pub(crate) debug_save_path: Option<std::path::PathBuf>,
+    pub debug_save_path: Option<std::path::PathBuf>,
 }
 
 impl FireRedGame {
