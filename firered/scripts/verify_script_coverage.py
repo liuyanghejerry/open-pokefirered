@@ -26,6 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "assets" / "scripts" / "objects.json"
 TRIGGERS = ROOT / "assets" / "scripts" / "triggers.json"
+MAPS = ROOT / "assets" / "scripts" / "map_scripts.json"
 TEXTS = ROOT / "assets" / "text" / "lines.json"
 GAME = ROOT / "crates" / "firered-app" / "src" / "game.rs"
 TABLE = ROOT / "crates" / "firered-data" / "src" / "story_text.rs"
@@ -164,6 +165,23 @@ def main():
             numbers["compiled"],
             numbers["runnable"],
             numbers["supported_commands"],
+        )
+    )
+    # M586: the third table — every map's own `<Map>_MapScripts::` block
+    # (`assets/scripts/map_scripts.json`), compiled with the same rules and run
+    # by the same executor at the ROM's own moments.
+    maps = json.loads(MAPS.read_text())
+    per_tag: dict[str, int] = {}
+    for tags in maps["maps"].values():
+        for tag in tags:
+            per_tag[tag] = per_tag.get(tag, 0) + 1
+    print(
+        "map scripts: %d maps with a table, %d compiled, %d runnable (%s)"
+        % (
+            maps["maps_seen"],
+            maps["compiled"],
+            maps["runnable"],
+            ", ".join("%s=%d" % (k, v) for k, v in sorted(per_tag.items())),
         )
     )
     # M579: the second table — the coord-event / bg-event (sign) scripts the
