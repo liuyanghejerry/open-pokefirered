@@ -140,3 +140,12 @@
   道馆的答题训练家、Pokémon Tower 7F 的 grunt、Saffron Dojo 的 Koichi）走的
   是新路径但还没有连续测试覆盖；sight 那条（Tower grunt）只做了实现，没配
   端到端用例。
+
+## 主代理复跑（推送前）
+
+`cargo test -p firered-app` **1076 通过 / 0 失败**、`-p firered-data` **271 通过**；
+content **23/23**；playthrough **8/8 里程碑**（m01–m08，**113 场战斗**、wall 100.8s，
+途中 route3 一次重试后自愈）；visual **21 场景**严格跑（`--strict`：`strict exit=1`，
+仅 `battle_move_anim` 0.5807% 与 `battle_move_anim_growl` 0.9661% 两条 needs_review）
++ 校准 3/3；覆盖审计：对象 **1217**/1250、地图脚本表 **175**/209、触发器 **463**/491、
+命令 **135**、special 名字 **57**。
