@@ -1432,6 +1432,19 @@ pub struct Battle {
     /// HP bar scroll: side, currently-shown HP, target HP. The original
     /// scrolls the bar a pixel at a time (battle_interface.c MoveHPBar).
     pub hp_anim: Option<(bool, i32, u16)>,
+    /// M583: the HP the healthboxes show while a strike's own animation is in
+    /// flight — `Some(v)` draws `v` instead of the live HP.  The decomp lands
+    /// a strike's damage when its animation ends (the healthbox scrolls from
+    /// there, `healthbarupdate`), so the port holds the pre-strike value on
+    /// screen and catches up at the same beat.  [player, enemy].
+    pub hp_show: [Option<u16>; 2],
+    /// The side whose strike animation is running (it catches up when the
+    /// animation ends).  true = the enemy is the one about to be updated.
+    strike_show_side: Option<bool>,
+    /// M583: a scripted strike's hit feedback (the victim's jitter + the
+    /// effectiveness tint) is armed when the step applies and starts when the
+    /// strike's animation ends — the same beat the damage lands on.
+    pending_hit: Option<(u32, bool)>,
     /// Battle-side move chooser for Ether/PP-Up (FRLG opens the move
     /// selection menu in battle too): the bag item awaiting a slot pick.
     pp_choice: Option<String>,
@@ -1951,6 +1964,9 @@ impl Battle {
             ball_anim: None,
             pending_ball: None,
             hp_anim: None,
+            hp_show: [None, None],
+            strike_show_side: None,
+            pending_hit: None,
             player_move_info,
             pp_choice: None,
             sfx_log: Vec::new(),
@@ -2286,6 +2302,16 @@ impl Battle {
             BattlePhase::SwitchMenu => "switch",
             BattlePhase::Resolving { .. } => "resolving",
         }
+    }
+
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub fn debug_eff_speed(&self, is_player: bool) -> u16 {
+        self.eff_speed(is_player)
+    }
+
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub fn debug_player_first(&self) -> bool {
+        self.last_player_first
     }
 
     /// Debug-server: the battle phase label ("menu"/"moves"/"bag"/...).
@@ -2789,7 +2815,25 @@ impl Battle {
                 );
             }
             if done {
+                // This animation belonged to the strike whose *victim* now
+                // catches up (the other side's strike may still be waiting).
+                let victim_enemy = self
+                    .move_anim
+                    .as_ref()
+                    .map(|a| !a.enemy_is_attacker())
+                    .unwrap_or(self.strike_show_side.unwrap_or(false));
                 self.move_anim = None;
+                self.strike_show_side = None;
+                let i = usize::from(victim_enemy);
+                if let Some(old) = self.hp_show[i].take() {
+                    let real = if victim_enemy { self.enemy.hp } else { self.player.hp };
+                    if old != real {
+                        self.hp_anim = Some((victim_enemy, old as i32, real));
+                    }
+                }
+                if let Some(hit) = self.pending_hit.take() {
+                    self.hit_anim = Some(hit);
+                }
             }
         }
         match &self.phase {
@@ -3294,10 +3338,24 @@ impl Battle {
                 // hit/miss; a scripted move suppresses the generic dash
                 // (its lunge / ShakeMon tasks carry that role).
                 let scripted = self.start_move_anim(move_name, *attacker_is_player);
+                // M583: the *victim's* healthbox catches up when this
+                // animation ends (the decomp's healthbarupdate beat).
+                self.strike_show_side = Some(!*attacker_is_player);
                 // Hit shake: the victim side shivers; the attacker dashes in.
                 if !*missed && *eff_x10 != 0 {
-                    self.hit_anim = Some((10, !*attacker_is_player));
-                    if !scripted {
+                    // A strike that was still waiting for its animation when
+                    // the next one starts (input can skip steps faster than
+                    // the animation runs) lands its feedback now.
+                    if let Some(prev) = self.pending_hit.take() {
+                        self.hit_anim = Some(prev);
+                    }
+                    // A scripted move's hit feedback waits for its animation
+                    // to end (M583): the ROM jitters the victim's healthbox
+                    // when the damage lands, not while the move plays.
+                    if scripted {
+                        self.pending_hit = Some((10, !*attacker_is_player));
+                    } else {
+                        self.hit_anim = Some((10, !*attacker_is_player));
                         self.dash_anim = Some((12, *attacker_is_player));
                     }
                     self.last_eff = *eff_x10;
@@ -3323,6 +3381,7 @@ impl Battle {
                     ));
                 } else {
                     self.hit_anim = None;
+                    self.pending_hit = None;
                     if !scripted {
                         self.dash_anim = None;
                     }
@@ -9377,6 +9436,7 @@ impl Battle {
                         } else {
                             damage
                         };
+                        b.hp_show[1].get_or_insert(b.enemy.hp);
                         b.enemy.hp = b.enemy.hp.saturating_sub(dmg_eff);
                     }
                     if is_physical(&mv) {
@@ -9534,6 +9594,7 @@ impl Battle {
                         } else {
                             damage
                         };
+                        b.hp_show[0].get_or_insert(b.player.hp);
                         b.player.hp = b.player.hp.saturating_sub(dmg_eff);
                     }
                     if is_physical(&mv) {
@@ -11051,7 +11112,12 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         let db = firered_data::move_anims::MoveAnimsDb::shared();
         match crate::move_anim::MoveAnim::new(db, move_name, attacker_is_player, !attacker_is_player, 0)
         {
-            Some(anim) => {
+            Some(mut anim) => {
+                // The anchor model's picture offsets need the species (M583).
+                anim.species = [
+                    self.player.species.clone(),
+                    self.enemy.species.clone(),
+                ];
                 self.move_anim = Some(anim);
                 true
             }
@@ -11729,21 +11795,26 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             }
             _ => (0, 0),
         };
-        // Hit shake: the victim panel jitters (2px alternating).
-        let (mut enemy_shake_x, mut player_shake_x, mut enemy_shake_y, mut player_shake_y) =
-            match self.hit_anim {
-                Some((t, enemy_victim)) if t > 0 => {
-                    let off = if t % 2 == 0 { 2 } else { -2 };
-                    if enemy_victim {
-                        (off, 0, 0, 0)
-                    } else {
-                        (0, off, 0, 0)
-                    }
+        // Hit shake: the victim's *healthbox* jitters (2px alternating) —
+        // the decomp's damage beat, which a scripted strike arms and its
+        // animation's end starts (M583).
+        let (enemy_hit_x, player_hit_x, enemy_hit_y, player_hit_y) = match self.hit_anim {
+            Some((t, enemy_victim)) if t > 0 => {
+                let off = if t % 2 == 0 { 2 } else { -2 };
+                if enemy_victim {
+                    (off, 0, 0, 0)
+                } else {
+                    (0, off, 0, 0)
                 }
-                _ => (0, 0, 0, 0),
-            };
+            }
+            _ => (0, 0, 0, 0),
+        };
         // Move-script ShakeMon tasks add their own amp (move_anim.rs);
-        // Lunge/Dip sprites displace the attacking/anchor mon itself.
+        // Lunge/Dip sprites displace the attacking/anchor mon itself.  Both
+        // move the *battler sprite* (decomp `gSprites[gBattlerSpriteIds[..]]
+        // .x2/y2`) — the healthbox only rides the hit shake above.
+        let (mut enemy_shake_x, mut player_shake_x, mut enemy_shake_y, mut player_shake_y) =
+            (enemy_hit_x, player_hit_x, enemy_hit_y, player_hit_y);
         if let Some(ma) = &self.move_anim {
             let (edx, edy, pdx, pdy) = ma.mon_shake();
             enemy_shake_x += edx;
@@ -12118,7 +12189,25 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                 let side = sp.anchor_override.unwrap_or(sp.side);
                 let anchor_player =
                     (side as i32 == crate::move_anim::ANIM_TARGET) != attacker_is_player;
-                let (cx, cy) = if anchor_player { (64, 118) } else { (200, 44) };
+                // The sprite's own x/y are offsets from its *anchor mon's*
+                // centre (decomp InitSpritePosToAnimTarget's BATTLER_COORD_X_2
+                // / Y_PIC_OFFSET), not from the capture tool's synthetic
+                // anchors — M583 found them 24px/4px off the real ones.
+                let (cx, cy) = if anchor_player {
+                    let side = if attacker_is_player {
+                        crate::move_anim::ANIM_ATTACKER
+                    } else {
+                        crate::move_anim::ANIM_TARGET
+                    };
+                    (ma.anchor(side).coord_x(), ma.pic_offset_y_side(side))
+                } else {
+                    let side = if attacker_is_player {
+                        crate::move_anim::ANIM_TARGET
+                    } else {
+                        crate::move_anim::ANIM_ATTACKER
+                    };
+                    (ma.anchor(side).coord_x(), ma.pic_offset_y_side(side))
+                };
                 let x = cx
                     + sp.x as i32
                     + if anchor_player { player_shake_x } else { enemy_shake_x };
@@ -12215,8 +12304,8 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             firered_data::battle_bg::healthbox_opponent(),
             firered_data::battle_bg::HEALTHBOX_W as i32,
             firered_data::battle_bg::HEALTHBOX_OPPONENT_H as i32,
-            OPPONENT_BOX.0 + enemy_dx + enemy_shake_x + enemy_dash_x,
-            OPPONENT_BOX.1,
+            OPPONENT_BOX.0 + enemy_dx + enemy_hit_x + enemy_dash_x,
+            OPPONENT_BOX.1 + enemy_hit_y,
         );
         let foe_label = firered_data::unown::display_suffix(
             &self.enemy.species,
@@ -12247,6 +12336,7 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             .hp_anim
             .filter(|(e, _, _)| *e)
             .map(|(_, s, _)| s as u16)
+            .or(self.hp_show[1])
             .unwrap_or(self.enemy.hp);
         // HP bar: the 48-px strip starts at x 52; the ROM frame puts its top
         // at y 30 (= the box sprite's y). The "HP" label is the bar sprite's
@@ -12263,8 +12353,8 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             // sprites at the player's healthbox centre (158, 88), art top-left
             // (126, 56)). It carries the same entry slide and menu bounce as
             // the other boxes.
-            let dx = player_dx + player_shake_x + player_dash_x;
-            let dy = self.bounce_off(false) + player_shake_y;
+            let dx = player_dx + player_hit_x + player_dash_x;
+            let dy = self.bounce_off(false) + player_hit_y;
             blit_rgba(fb, firered_data::battle_bg::healthbox_safari(), 128, 64, 126 + dx, 56 + dy);
             // The ROM's two runtime texts: UpdateSafariBallsTextOnHealthbox
             // pastes the 8-tile run at tile 2 (+0x800 for its tail) and
@@ -12283,8 +12373,8 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                 firered_data::battle_bg::healthbox_player(),
                 firered_data::battle_bg::HEALTHBOX_W as i32,
                 firered_data::battle_bg::HEALTHBOX_PLAYER_H as i32,
-                PLAYER_BOX.0 + player_dx + player_shake_x + player_dash_x,
-                player_box_y + player_shake_y,
+                PLAYER_BOX.0 + player_dx + player_hit_x + player_dash_x,
+                player_box_y + player_hit_y,
             );
             // Every field inside the box follows the art (the ROM moves the
             // whole box, text included, when the FIGHT list opens).
@@ -12309,6 +12399,7 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                 .hp_anim
                 .filter(|(e, _, _)| !*e)
                 .map(|(_, s, _)| s as u16)
+                .or(self.hp_show[0])
                 .unwrap_or(self.player.hp);
             // Bar strip: the ROM frame puts its top at y 89; the "HP" label
             // sits 16 px to the left.
@@ -12320,7 +12411,14 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             // (window x 0), then pastes them at different tile offsets — so the
             // two sit 20 px apart rather than being one string: the ROM frame
             // puts the fields at x 186 and 206, ink rows 97..104.
-            draw_text_small(fb, 186 + player_dx, 94 + dy, &format!("{:>3}/", self.player.hp), ink, ink_shadow);
+            draw_text_small(
+                fb,
+                186 + player_dx,
+                94 + dy,
+                &format!("{:>3}/", player_shown),
+                ink,
+                ink_shadow,
+            );
             draw_text_small(
                 fb,
                 206 + player_dx,
