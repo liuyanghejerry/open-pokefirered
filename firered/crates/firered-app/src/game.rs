@@ -6027,6 +6027,12 @@ pub struct FireRedGame {
     /// `StartOldManTutorialBattle` set this: the encounter is the catching
     /// lesson's own battle (`BATTLE_TYPE_OLD_MAN_TUTORIAL`, M587).
     pub tutorial_battle: bool,
+    /// How many times the party has whited out (`DoWhiteOut`, :7560-7587).
+    /// The ROM's player never needs the number, but a harness that drives the
+    /// game without seeing the screen does: a loss mid-walk teleports the
+    /// player to the last heal point, which otherwise looks exactly like a
+    /// wrong turn (M589).
+    pub whiteouts: u32,
     /// `sTrainerABattleScriptRetAddr` (src/battle_setup.c:82): the event
     /// script a `trainerbattle_single`/`_double`/`_no_intro` macro carried, and
     /// the label a *won* CONTINUE_SCRIPT battle resumes at (M588).
@@ -6337,6 +6343,7 @@ impl FireRedGame {
             pending_cerulean_grunt: false,
             story_battle: None,
             tutorial_battle: false,
+            whiteouts: 0,
             battle_end_script: None,
             sight_battle_end: None,
             league_lighting: None,
@@ -6717,6 +6724,9 @@ impl FireRedGame {
                 json!({ "rows": mc.row_count(), "cursor": mc.row_cursor() }),
             );
         }
+        // The whiteout count (see `FireRedGame::whiteouts`): the one signal
+        // that tells a driver "that jump was a fainted party, not a warp".
+        obj.insert("whiteouts".into(), serde_json::json!(self.whiteouts));
         obj.insert("sfx".into(), self.sfx.json());
         obj.insert("sfx_total".into(), json!(self.sfx.total()));
         if let Some(d) = &self.dialogue {
@@ -7579,6 +7589,7 @@ impl FireRedGame {
             .last_heal
             .clone()
             .unwrap_or_else(|| ("PalletTown_PlayersHouse_1F".into(), 4, 6));
+        self.whiteouts += 1;
         self.enter_map(&map, x, y);
         self.notice = Some(if loss > 0 {
             format!("You whited out!\nDropped ¥{} while scurrying back...", loss)
@@ -41089,6 +41100,7 @@ mod tests {
         );
         g.money = 3000;
         g.whiteout();
+        assert_eq!(g.whiteouts, 1, "the whiteout is counted (M589)");
         assert_eq!(g.map.name(), "CeladonCity_PokemonCenter_1F");
         assert_eq!(g.actor.tile(), (7, 4), "the ROM's tile for the centre");
         assert!(g.money < 3000, "the whiteout cost money");
