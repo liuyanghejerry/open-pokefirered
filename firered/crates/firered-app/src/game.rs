@@ -19860,6 +19860,98 @@ mod tests {
         }
     }
 
+    /// M592 探针：地图边缘之外的动态 tile 动吗？
+    ///
+    /// 站在 Route 19 的左缘，屏幕左侧几列画的是**邻居图 Route 20** 的 tile
+    /// （`tile_source` 走连接），右侧是 Route 19 自己的水。相隔一个水动画周期
+    /// 渲染两帧：自家那片必须变（对照），邻居那片**也应该变**——原作里两边是
+    /// 同一套已载入的 tileset，动画只会写到 tileset 的 tile 数据上。
+    #[test]
+    fn tiles_beyond_the_map_edge_animate_too() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("Route19", 2, 20);
+        let mut input = InputState::new();
+        let shot = |g: &mut FireRedGame| {
+            let mut fb = FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::rgb(0, 0, 0),
+            );
+            g.draw(&mut fb);
+            fb
+        };
+        let a = shot(&mut g);
+        for _ in 0..20 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        let b = shot(&mut g);
+        let band = |fb: &FrameBuffer, x0: i32, x1: i32| -> Vec<[u8; 4]> {
+            let mut v = Vec::new();
+            for y in 0..SCREEN_H {
+                for x in x0..x1 {
+                    let i = (y as usize * SCREEN_W as usize + x as usize) * 4;
+                    v.push([fb.data[i], fb.data[i + 1], fb.data[i + 2], fb.data[i + 3]]);
+                }
+            }
+            v
+        };
+        let (own_a, own_b) = (band(&a, 96, 160), band(&b, 96, 160));
+        let (nb_a, nb_b) = (band(&a, 0, 64), band(&b, 0, 64));
+        let changed = |x: &[[u8; 4]], y: &[[u8; 4]]| x.iter().zip(y).filter(|(p, q)| p != q).count();
+        let own = changed(&own_a, &own_b);
+        let nb = changed(&nb_a, &nb_b);
+        assert!(own > 0, "the control band (own water) is static");
+        assert!(
+            nb > 0,
+            "the band beyond the edge (Route 20's water across the connection) is static: own changed {own}px"
+        );
+    }
+
+    /// M592 探针（border 版）：**没有连接**的那一侧画的是地图自己的 border
+    /// 块（`block_at` 环绕）。Route 19 是 24 宽、连接只有 up/left，所以在右缘
+    /// (22,20) 时屏幕右侧那一带就是 border。它同样应当是动态水。
+    #[test]
+    fn border_band_beyond_the_edge_animates_too() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("Route19", 22, 20);
+        let mut input = InputState::new();
+        let shot = |g: &mut FireRedGame| {
+            let mut fb = FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::rgb(0, 0, 0),
+            );
+            g.draw(&mut fb);
+            fb
+        };
+        let a = shot(&mut g);
+        for _ in 0..20 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        let b = shot(&mut g);
+        let band = |fb: &FrameBuffer, x0: i32, x1: i32| -> Vec<[u8; 4]> {
+            let mut v = Vec::new();
+            for y in 0..SCREEN_H {
+                for x in x0..x1 {
+                    let i = (y as usize * SCREEN_W as usize + x as usize) * 4;
+                    v.push([fb.data[i], fb.data[i + 1], fb.data[i + 2], fb.data[i + 3]]);
+                }
+            }
+            v
+        };
+        let changed = |x: &[[u8; 4]], y: &[[u8; 4]]| x.iter().zip(y).filter(|(p, q)| p != q).count();
+        // Control: the middle of the screen is Route 19's own water.
+        let own = changed(&band(&a, 96, 160), &band(&b, 96, 160));
+        // The border band on the right edge. Camera = px + 8 - 120, so with the
+        // player at (22,20) the map ends at screen x = 24*16 - 240 = 144.
+        let border = changed(&band(&a, 152, SCREEN_W), &band(&b, 152, SCREEN_W));
+        assert!(own > 0, "the control band (own water) is static");
+        assert!(
+            border > 0,
+            "the border band past the map edge is static: own changed {own}px"
+        );
+    }
+
     fn step(g: &mut FireRedGame, dir: GbButton, frames: u32) {
         let mut input = InputState::new();
         input.press(dir);
