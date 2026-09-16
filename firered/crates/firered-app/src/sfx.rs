@@ -59,6 +59,10 @@ pub const RECENT_CAP: usize = 64;
 /// The `gMPlayTable` players: 0 BGM, 1 SE1, 2 SE2, 3 SE3.
 pub const NUM_PLAYERS: usize = 4;
 
+/// A cry with no rendered entry (`cry_of_id` misses): the bus still holds the
+/// player for this long (`waitmoncry` then has something to wait on, M585).
+const DEFAULT_CRY_FRAMES: u32 = 60;
+
 /// `SOUND_PAN_ATTACKER` (include/constants/battle_anim.h:317): the attacking
 /// side sits on the left.
 pub const SOUND_PAN_ATTACKER: i8 = -64;
@@ -227,6 +231,11 @@ struct PlayerSlot {
     current: Option<(u16, u8)>,
     /// Frame the song ends at (`current` is stale after it).
     free_at: u32,
+    /// What took the player (M585): the scripts' `waitse` family waits for a
+    /// *kind* of sound — `IsSEPlaying` is the SE players alone, the fanfare
+    /// task is its own (`src/sound.c:612-619`, `src/scrcmd.c:889-918`), and
+    /// the port's fanfare takes the song's own player.
+    source: Option<SfxSource>,
 }
 
 /// The game's sound-event log: a frame counter, the four players' busy
@@ -240,6 +249,8 @@ pub struct SfxBus {
     /// `gDisableMusic` (src/sound.c:66): `PlayBGM` asks for `mus_dummy`
     /// instead of the song while set.
     music_disabled: bool,
+    /// Frame the last cry finishes at (`IsCryFinished`'s own clock, M585).
+    cry_free_at: u32,
     /// `{PAUSE_MUSIC}` stopped the BGM player (`m4aMPlayStop`): the song is
     /// still loaded, just silent (`{RESUME_MUSIC}` continues it).
     music_paused: bool,
@@ -274,6 +285,40 @@ impl SfxBus {
     /// everything a screen does during that call shares the frame number.
     pub fn frame_tick(&mut self) {
         self.frame = self.frame.wrapping_add(1);
+    }
+
+    /// `IsSEPlaying` (src/sound.c:612-619): an SE is still on one of the SE
+    /// players. Returns the frame it frees at — what `waitse` waits out
+    /// (M585). The fanfare is *not* an SE here, the way `IsFanfareTaskInactive`
+    /// is its own predicate.
+    pub fn se_busy_until(&self) -> Option<u32> {
+        self.busy_until(|src| {
+            matches!(
+                src,
+                SfxSource::PlaySe | SfxSource::PannedSe | SfxSource::LoopSe
+            )
+        })
+    }
+
+    /// `IsFanfareTaskInactive` (src/scrcmd.c:909-918): the fanfare player.
+    pub fn fanfare_busy_until(&self) -> Option<u32> {
+        self.busy_until(|src| matches!(src, SfxSource::PlayFanfare))
+    }
+
+    /// `IsCryFinished` (src/scrcmd.c:2097-2101): the cry's own length
+    /// (`assets/cries/index.json`'s frames).
+    pub fn cry_busy_until(&self) -> Option<u32> {
+        (self.cry_free_at > self.frame).then_some(self.cry_free_at)
+    }
+
+    /// The latest `free_at` among the players whose last request matches
+    /// `want` — `None` when none of them is still busy.
+    fn busy_until(&self, want: impl Fn(SfxSource) -> bool) -> Option<u32> {
+        self.players
+            .iter()
+            .filter(|slot| slot.free_at > self.frame && slot.source.is_some_and(&want))
+            .map(|slot| slot.free_at)
+            .max()
     }
 
     /// `PlaySE(id)`: record the request against the current frame.
@@ -506,6 +551,7 @@ impl SfxBus {
             let slot = &mut self.players[player];
             slot.current = Some((req.id, priority));
             slot.free_at = self.frame.saturating_add(hold);
+            slot.source = Some(req.source);
             // The output backend (M512/M528) hears exactly what the gate let
             // through, with the song's own `VOL` scale and the request's pan.
             // Ids without a rendered WAV stay silent; `PlayBGM` requests
@@ -567,6 +613,13 @@ impl SfxBus {
             started: true,
             cry_mode: Some(mode.name()),
         };
+        // `IsCryFinished` (src/scrcmd.c:2097-2101) reads the cry's own length:
+        // the rendered cry's *seconds* (the asset's `frames` is its sample
+        // count, not a 60 fps clock) at the GBA's 60 fps (M585).
+        let cry_frames = firered_data::cries::cry_of_id(req.id)
+            .map(|c| (c.seconds() * 60.0).round() as u32)
+            .unwrap_or(DEFAULT_CRY_FRAMES);
+        self.cry_free_at = self.frame.saturating_add(cry_frames);
         self.total = self.total.wrapping_add(1);
         self.recent.push_back(event);
         while self.recent.len() > RECENT_CAP {
