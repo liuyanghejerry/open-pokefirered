@@ -129,3 +129,11 @@ objectEventTemplates`），而模板的寿命是**一次进图**：
 - 冷却塔（`WeepthChamber` 等六间石板房）的 `map_script_2` 表本身仍被 `map_script_2`
   之外的东西挡着的那些（见新依赖表顶部：`map_script_2` 18 / `ChooseHalfPartyForBattle`
   5 / `call_if_lt` 4 / `setmaplayoutindex` 4……）。
+
+## 主代理复跑（推送前）
+
+`cargo test -p firered-app` **1074 通过 / 0 失败**、`-p firered-data` **271 通过**；
+content **23/23**、playthrough **m01–m05**、visual **21 场景** 严格跑（`--strict`：
+`strict exit=1`，仅 `battle_move_anim` 0.5807% 与 `battle_move_anim_growl` 0.9661%
+两条 needs_review）+ 校准 3/3；覆盖审计：对象 **1217**/1250、地图脚本表 **174**/209
+（163 图）、触发器 **463**/491、命令 **134**、special 名字 **56**。
