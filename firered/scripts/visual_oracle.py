@@ -69,12 +69,21 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle"]
 # The move-animation scene's anchor: the running script's own frame (see
 # rom_move_anim_scene_lines). Frame 12 of SCRATCH is mid-lunge on the ROM —
 # the slash sprite and the attacker's displacement are both up.
 MOVE_ANIM_FRAME = 12
 MOVE_ANIM_LABEL = "Move_SCRATCH"
+# M584's second move: GROWL is the list's second entry — the two-column grid
+# takes a RIGHT — and its own animation starts 107 frames after the press
+# begins (measured with the same dev probe; SCRATCH's is 115). GROWL is a
+# status move: a cry and the ShakeMon pair instead of a slash and a damage
+# beat, so the scene covers a different mechanism.
+MOVE_ANIM2_SCENE = "battle_move_anim_growl"
+MOVE_ANIM2_LABEL = "Move_GROWL"
+MOVE_ANIM2_FRAME = 20
+MOVE_ANIM2_PRESS_OFFSET = 102
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
@@ -434,6 +443,21 @@ def rom_battle_scene_lines(state, png, png_stability):
     ]
 
 
+def rom_move_anim_growl_scene_lines(state, png, anim_frame):
+    """The move-list drive plus a RIGHT (the list's second entry, GROWL) and
+    the A that picks it, then the wait that lands on the animation's own
+    frame `anim_frame` (its start is 107 frames after the press begins,
+    measured on this state — see rom_move_anim_scene_lines)."""
+    lines = rom_moves_scene_lines(state, png, png)[:-4]
+    return lines + [
+        "hold RIGHT 4",
+        "wait 20",
+        "hold A 4",
+        f"wait {MOVE_ANIM2_PRESS_OFFSET + anim_frame}",
+        "shot " + str(png),
+    ]
+
+
 def rom_move_anim_scene_lines(state, png, anim_frame):
     """A *move animation frame* (M583): the move-list drive plus the A that
     picks SCRATCH, then a wait that lands on the animation's own frame
@@ -761,6 +785,10 @@ def rom_scene(work, shots, scene, mgba):
         run_rom_script(work, rom_move_anim_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
             MOVE_ANIM_FRAME), f"rom_{scene}", mgba)
+    elif scene == "battle_move_anim_growl":
+        run_rom_script(work, rom_move_anim_growl_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", png,
+            MOVE_ANIM2_FRAME), f"rom_{scene}", mgba)
     elif scene == "battle_sendout":
         run_rom_script(work, rom_sendout_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
@@ -791,6 +819,88 @@ def rom_scene(work, shots, scene, mgba):
 
 
 # ── Rust side ───────────────────────────────────────────────────────────
+
+def rust_enter_rival_battle(g, shots, pngs, capture_sendout):
+    """Drive a *fresh* battle to the rival's action menu (M583/M584): the
+    documented setup injection (warp + give_pokemon + the flag the real
+    Oak-lab chain would have set) then real inputs — talk to the rival and
+    page the intro down to the menu.  Each move-animation scene gets its own
+    battle so both start from the savestate's state (full HP); running them
+    as consecutive turns of one battle would compare different HP bars."""
+    # The savestate's starter is a Lv5 CHARMANDER with 20 max HP and a
+    # male gender — both rolled at gift time (ScriptGiveMon leaves the
+    # IVs at 0 but rolls the personality, so HP/IV and gender are RNG
+    # on the ROM side). Feeding IVs pins our side's observable state to
+    # the same values (HP IV >= 24 → 20 HP; the derived personality's
+    # low byte >= Charmander's 31 gender ratio → male) so the frame
+    # diff measures rendering, not the two RNG rolls. If the ROM setup
+    # script ever changes, these freeze with it.
+    #
+    # The savestate's rival was named "AAAAAAA" (seven A's) when the
+    # harness recorded it, and the greeting prints that name rather than
+    # the roster row's own (battle_message.c:2074: the rival classes
+    # expand PLACEHOLDER_ID_RIVAL), so ours has to carry it too.
+    g.cmd(cmd="set_name", who="rival", value="AAAAAAA")
+    g.cmd(cmd="warp", map="PalletTown_ProfessorOaksLab", x=5, y=5)
+    g.cmd(
+        cmd="give_pokemon",
+        species="CHARMANDER",
+        level=5,
+        ivs=[31, 31, 31, 31, 31, 31],
+    )
+    g.cmd(cmd="set_flag", name="starter_chosen", value=True)
+    g.face("up")
+    g.d.press("a")
+    g.wait("battle", 300)
+    # Indoor terrain (battle_bg.c: gym/lab interiors share the
+    # indoor background) — pinned so a terrain regression is loud.
+    require(g.st()["battle"]["terrain"] == BATTLE_TERRAIN_INDOOR,
+            f"rust battle terrain {g.st()['battle']['terrain']}")
+    g.step(30)
+    g.tap("a")               # skip the intro's lead-in
+    g.step(10)
+    g.tap("a")               # fast-forward the typed greeting
+    g.step(10)
+    g.tap("a")               # page the greeting into the FOE's throw
+    # The send-out (docs/regression-m420/421) runs twice: "RIVAL
+    # AAAAAAA sent out SQUIRTLE!" types out and the rival throws, then
+    # "Go! CHARMANDER!" types out and the player throws. Each line is
+    # four frames a character plus the script's SEND_OUT_LEAD beat,
+    # then its 147-frame timeline — presses are ignored throughout, so
+    # the drive walks both out (a tap spends 13 frames).
+    # That tap pages the greeting into the FOE's line ("RIVAL
+    # AAAAAAA sent out SQUIRTLE!" — thirty-one characters at four
+    # frames each) plus the script's SEND_OUT_LEAD beat, then the foe's
+    # throw's 147 frames; the next tap puts "Go! CHARMANDER!" up (fifteen
+    # characters plus the same beat, then our throw).
+    g.step(130)
+    g.step(147)
+    g.tap("a")               # foe done -> "Go! CHARMANDER!"
+    if capture_sendout:
+        # t=110 of the throw: the mon coloured, the boxes in, the fade
+        # still to come (docs/regression-m420's clean window).
+        g.step(66 + 110)
+        png = shots / "ours_battle_sendout.png"
+        g.cmd(cmd="capture_frame", path=str(png))
+        pngs["battle_sendout"] = png
+        g.step(147 - 110)    # walk the rest of the timeline out
+    else:
+        g.step(66 + 147)
+    g.tap("a")               # send-out -> menu (the ROM's settled frame)
+    # The battle-start party tray fades out when the intro clears
+    # (32 frames, battle_interface.c Task_HidePartyStatusSummary) and
+    # the player's side starts bouncing (DoBounceEffect from the action
+    # menu's input handler: the healthbox and mon ride a 256/7-frame
+    # sine, indices 128 and 192, +7 a frame). The ROM's action-menu
+    # frame carries index 88 (the box at its y2 = 1 rest place, the mon
+    # at y2 = 0 one pixel up); our tap's bounce starts on its first
+    # frame, so stepping 12 + 55 = 67 frames lands index 85 — the same
+    # two phases (docs/regression-m418).
+    g.step(55)
+    st = g.st()
+    require(st["battle"]["phase"] == "menu",
+            f"rust battle not on the menu: {st['battle']['phase']}")
+
 
 def rust_scenes(work, shots, scenes, save_name="ours.json"):
     """Construct the same logical states through the debug server with
@@ -1230,85 +1340,11 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.step(30)
 
         if ("battle_oaks_lab_rival" in scenes or "battle_moves" in scenes
-                or "battle_sendout" in scenes or "battle_move_anim" in scenes):
-            # Same logical state as the ROM's savestate, built from the
-            # documented setup injection (warp + give_pokemon + the flag the
-            # real Oak-lab chain would have set), then real inputs: talk to
-            # the rival and page the intro down to the action menu.
-            #
-            # The savestate's starter is a Lv5 CHARMANDER with 20 max HP and a
-            # male gender — both rolled at gift time (ScriptGiveMon leaves the
-            # IVs at 0 but rolls the personality, so HP/IV and gender are RNG
-            # on the ROM side). Feeding IVs pins our side's observable state to
-            # the same values (HP IV >= 24 → 20 HP; the derived personality's
-            # low byte >= Charmander's 31 gender ratio → male) so the frame
-            # diff measures rendering, not the two RNG rolls. If the ROM setup
-            # script ever changes, these freeze with it.
-            #
-            # The savestate's rival was named "AAAAAAA" (seven A's) when the
-            # harness recorded it, and the greeting prints that name rather than
-            # the roster row's own (battle_message.c:2074: the rival classes
-            # expand PLACEHOLDER_ID_RIVAL), so ours has to carry it too.
-            g.cmd(cmd="set_name", who="rival", value="AAAAAAA")
-            g.cmd(cmd="warp", map="PalletTown_ProfessorOaksLab", x=5, y=5)
-            g.cmd(
-                cmd="give_pokemon",
-                species="CHARMANDER",
-                level=5,
-                ivs=[31, 31, 31, 31, 31, 31],
-            )
-            g.cmd(cmd="set_flag", name="starter_chosen", value=True)
-            g.face("up")
-            g.d.press("a")
-            g.wait("battle", 300)
-            # Indoor terrain (battle_bg.c: gym/lab interiors share the
-            # indoor background) — pinned so a terrain regression is loud.
-            require(g.st()["battle"]["terrain"] == BATTLE_TERRAIN_INDOOR,
-                    f"rust battle terrain {g.st()['battle']['terrain']}")
-            g.step(30)
-            g.tap("a")               # skip the intro's lead-in
-            g.step(10)
-            g.tap("a")               # fast-forward the typed greeting
-            g.step(10)
-            g.tap("a")               # page the greeting into the FOE's throw
-            # The send-out (docs/regression-m420/421) runs twice: "RIVAL
-            # AAAAAAA sent out SQUIRTLE!" types out and the rival throws, then
-            # "Go! CHARMANDER!" types out and the player throws. Each line is
-            # four frames a character plus the script's SEND_OUT_LEAD beat,
-            # then its 147-frame timeline — presses are ignored throughout, so
-            # the drive walks both out (a tap spends 13 frames).
-            # That tap pages the greeting into the FOE's line ("RIVAL
-            # AAAAAAA sent out SQUIRTLE!" — thirty-one characters at four
-            # frames each) plus the script's SEND_OUT_LEAD beat, then the foe's
-            # throw's 147 frames; the next tap puts "Go! CHARMANDER!" up (fifteen
-            # characters plus the same beat, then our throw).
-            g.step(130)
-            g.step(147)
-            g.tap("a")               # foe done -> "Go! CHARMANDER!"
-            if "battle_sendout" in scenes:
-                # t=110 of the throw: the mon coloured, the boxes in, the fade
-                # still to come (docs/regression-m420's clean window).
-                g.step(66 + 110)
-                png = shots / "ours_battle_sendout.png"
-                g.cmd(cmd="capture_frame", path=str(png))
-                pngs["battle_sendout"] = png
-                g.step(147 - 110)    # walk the rest of the timeline out
-            else:
-                g.step(66 + 147)
-            g.tap("a")               # send-out -> menu (the ROM's settled frame)
-            # The battle-start party tray fades out when the intro clears
-            # (32 frames, battle_interface.c Task_HidePartyStatusSummary) and
-            # the player's side starts bouncing (DoBounceEffect from the action
-            # menu's input handler: the healthbox and mon ride a 256/7-frame
-            # sine, indices 128 and 192, +7 a frame). The ROM's action-menu
-            # frame carries index 88 (the box at its y2 = 1 rest place, the mon
-            # at y2 = 0 one pixel up); our tap's bounce starts on its first
-            # frame, so stepping 12 + 55 = 67 frames lands index 85 — the same
-            # two phases (docs/regression-m418).
-            g.step(55)
-            st = g.st()
-            require(st["battle"]["phase"] == "menu",
-                    f"rust battle not on the menu: {st['battle']['phase']}")
+                or "battle_sendout" in scenes or "battle_move_anim" in scenes
+                or "battle_move_anim_growl" in scenes):
+            # A fresh battle up to the action menu (the injection + the
+            # walk-in; see rust_enter_rival_battle).
+            rust_enter_rival_battle(g, shots, pngs, "battle_sendout" in scenes)
             if "battle_oaks_lab_rival" in scenes:
                 png = shots / "ours_battle_oaks_lab_rival.png"
                 g.cmd(cmd="capture_frame", path=str(png))
@@ -1329,28 +1365,56 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                     png = shots / "ours_battle_moves.png"
                     g.cmd(cmd="capture_frame", path=str(png))
                     pngs["battle_moves"] = png
-            if "battle_move_anim" in scenes:
-                # One more A picks the first move (SCRATCH) and the battle
-                # starts resolving. The anchor is the running script's *own*
-                # frame — the port reports it in its battle state — so the
-                # capture is the same animation frame the ROM's shot lands on
-                # (MOVE_ANIM_FRAME), not a frame count from the press.
-                g.tap("a")
-                for _ in range(600):
-                    st = g.st()
-                    anim = (st.get("battle") or {}).get("anim")
-                    if (anim and anim["label"] == MOVE_ANIM_LABEL
-                            and anim["frame"] >= MOVE_ANIM_FRAME):
-                        break
-                    g.step(1)
-                else:
-                    raise AssertionError("battle_move_anim: never reached "
-                                         f"{MOVE_ANIM_LABEL} frame {MOVE_ANIM_FRAME}")
-                png = shots / "ours_battle_move_anim.png"
-                g.cmd(cmd="capture_frame", path=str(png))
-                pngs["battle_move_anim"] = png
+                if "battle_move_anim" in scenes:
+                    # One more A picks the first move (SCRATCH) and the battle
+                    # starts resolving. The anchor is the running script's
+                    # *own* frame — the port reports it in its battle state —
+                    # so the capture is the same animation frame the ROM's
+                    # shot lands on (MOVE_ANIM_FRAME).
+                    g.tap("a")
+                    for _ in range(600):
+                        st = g.st()
+                        anim = (st.get("battle") or {}).get("anim")
+                        if (anim and anim["label"] == MOVE_ANIM_LABEL
+                                and anim["frame"] >= MOVE_ANIM_FRAME):
+                            break
+                        g.step(1)
+                    else:
+                        raise AssertionError(
+                            "battle_move_anim: never reached "
+                            f"{MOVE_ANIM_LABEL} frame {MOVE_ANIM_FRAME}")
+                    png = shots / "ours_battle_move_anim.png"
+                    g.cmd(cmd="capture_frame", path=str(png))
+                    pngs["battle_move_anim"] = png
     finally:
         g.close()
+    if "battle_move_anim_growl" in scenes:
+        # Its own fresh battle: the ROM scene loads the savestate (the action
+        # menu at full HP), so the port must start the same turn rather than
+        # a later one with its HP already down.
+        g2 = Game()
+        try:
+            rust_enter_rival_battle(g2, shots, pngs, False)
+            g2.tap("a")          # FIGHT
+            g2.step(81)          # the ROM's own 94-frame list gap
+            g2.tap("right")      # the list's second entry (GROWL)
+            g2.tap("a")
+            for _ in range(600):
+                st = g2.st()
+                anim = (st.get("battle") or {}).get("anim")
+                if (anim and anim["label"] == MOVE_ANIM2_LABEL
+                        and anim["frame"] >= MOVE_ANIM2_FRAME):
+                    break
+                g2.step(1)
+            else:
+                raise AssertionError(
+                    "battle_move_anim_growl: never reached "
+                    f"{MOVE_ANIM2_LABEL} frame {MOVE_ANIM2_FRAME}")
+            png = shots / "ours_battle_move_anim_growl.png"
+            g2.cmd(cmd="capture_frame", path=str(png))
+            pngs["battle_move_anim_growl"] = png
+        finally:
+            g2.close()
     return pngs
 
 
