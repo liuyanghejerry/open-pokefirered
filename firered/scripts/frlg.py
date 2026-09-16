@@ -246,16 +246,31 @@ class Game:
 
     def catch_mon(self, ball="POKE_BALL", tries=700, balls=6, weaken=True):
         """Throw `ball` at the wild foe until it lands: BAG -> ball -> USE,
-        letting each throw resolve. A wild mon at full HP shrugs a ball off,
-        so (like a player) soften it first — `weaken` spends FIGHT rounds
-        until the foe is under a third. Returns "caught", "broke" (all the
-        balls spent) or "ended" (the battle finished some other way)."""
+        letting each throw resolve. Returns "caught", "broke" (the balls ran
+        out) or "ended" (the encounter finished some other way — the round
+        killed it, or the foe ran). The first throw goes at the foe as it
+        stands: at these levels one FIGHT round ends the encounter outright,
+        so softening first would throw the chance away. Only a foe that
+        shrugs a ball off gets softened (`weaken`), and only while it is
+        still above a third of its bar."""
         caught0 = self.st()["dex"][1]
-        for _ in range(balls):
+        for throw in range(balls):
             if not self.battle_state():
-                return "ended"
-            if weaken:
-                for _ in range(8):
+                if not self.in_battle_chain():
+                    # the encounter is over for another reason
+                    return "ended"
+                # the walk stopped on the sight/encounter, not the battle: the
+                # intro is still rolling, so let it finish first
+                self.wait("battle", 600, must=False)
+                b = self.battle_state()
+                if not b:
+                    return "ended"
+                if b.get("trainer"):
+                    # a trainer sight is not a catch: that battle is fought
+                    raise AssertionError(
+                        f"catch_mon on a trainer battle: {b['trainer']}")
+            if weaken and throw > 0:
+                for _ in range(6):
                     b = self.battle_state()
                     if not b or b.get("foe_hp", 1) * 3 <= b.get("foe_max", 1):
                         break
@@ -263,6 +278,8 @@ class Game:
                     self.step(24)
                 if self.st()["dex"][1] > caught0:
                     break
+                if not self.battle_state():
+                    return "ended"     # the round finished it off
             self.battle_action("BAG")
             self.bag_use(ball)
             for _ in range(tries):
@@ -283,27 +300,48 @@ class Game:
         """Use a bag item in battle and page its message out: BAG -> item ->
         USE. The port's battle items land on the *active* mon (the ROM's
         use-on-which-mon chooser is not modelled there — battle.rs's
-        in-battle medicine path), so `slot` must be 0; the assertion is the
-        battle's own HP (the game-level party row only syncs at battle end).
-        Returns the HP gained."""
+        in-battle medicine path), so `slot` must be 0. The assertion is the
+        item's own effect line ("…was restored by N point(s)"): the item
+        spends the turn, so the foe strikes inside the same resolving step
+        and the battle's HP reading can be *lower* than before even though
+        the drink landed (M590's PIDGEY: 11 -> "restored by 11" -> 10).
+        Returns the points the line reports."""
         require(slot == 0, "battle items here always land on the active mon")
         b0 = self.battle_state()
         require(b0, f"no battle to use {item} in")
-        hp0, n0 = b0["hp"], self.bag_count(item)
+        n0 = self.bag_count(item)
+        heal = 0
         self.battle_action("BAG")
         self.bag_use(item)
         for _ in range(tries):
             b = self.battle_state()
             if not b or b.get("phase") == "menu":
                 break                     # the turn went through
-            if b.get("bag") and "won't have any" in b.get("msg", ""):
-                raise AssertionError(f"{item} refused: {b['msg']}")
+            msg = b.get("msg", "")
+            # the line wraps in the port's own text ("…was restored\nby 20
+            # point(s)"), so match on the flattened string
+            flat = " ".join(msg.split())
+            if "restored by" in flat:
+                tail = flat.split("restored by", 1)[1].split()
+                heal = max(heal, int(tail[0]) if tail and tail[0].isdigit() else 1)
+            if b.get("bag") and "won't have any" in msg:
+                raise AssertionError(f"{item} refused: {msg}")
             self.tap("a")                 # "used POTION!" pages
-        b1 = self.battle_state() or b0
+        # The action menu keeps its cursor where the bag left it (the ROM's
+        # own behaviour: `BAG` stays highlighted), so a mash-A loop after a
+        # potion would open the bag again and drink another one forever
+        # (M590's Mt Moon stall: PIDGEY spent all three potions in a row).
+        # The player's up-press puts it back on FIGHT.
+        for _ in range(8):
+            b = self.battle_state()
+            if not b or b.get("phase") != "menu" or not b.get("cursor"):
+                break
+            self.d.press("up")
+            self.step(4)
         require(self.bag_count(item) < n0, f"{item} was not consumed")
-        require(b1["hp"] > hp0,
-                f"{item} gained nothing: {hp0} -> {b1['hp']} ({b1.get('msg')})")
-        return b1["hp"] - hp0
+        require(heal > 0,
+                f"{item} gained nothing: {(self.battle_state() or b0).get('msg')}")
+        return heal
 
     def bag_count(self, item):
         """How many of `item` the bag holds (the state rows read "ITEMxN")."""
@@ -358,6 +396,87 @@ class Game:
                 f"{self.st()['money']})")
         return gained
 
+    def field_use_item(self, item, slot=0, tries=200):
+        """Use a bag item from the *field*: START -> BAG (row 2 of the start
+        menu) -> the item's pocket -> its row -> A (the pocket's USE row) ->
+        the party chooser when the item wants one. This is the REPEL /
+        ANTIDOTE flow a player uses on the road; the assertion is the item
+        count, which must fall (the field bag page's cursor is not in the
+        debug state, so the row is walked blind: UP pins the list, then one
+        DOWN per row). Returns 1 (the item spent)."""
+        require(not self.in_battle_chain(), "field item use during a battle?")
+        pocket = pocket_of(item)
+        n0 = self.bag_count(item)
+        for _ in range(tries):
+            st = self.st()
+            menu = st.get("menu") or {}
+            state = menu.get("state")
+            if state is None:
+                if st["mode"] == "overworld":
+                    self.tap("start")
+                    self.step(8)
+                    continue
+                if st["mode"] == "dialog":
+                    self.interact()
+                    continue
+                raise AssertionError(
+                    f"the start menu never opened: mode {st['mode']} at {self.pos()}")
+            if state == "root":
+                for _ in range(2):        # POKéDEX, POKéMON, BAG…
+                    self.d.press("down")
+                    self.step(4)
+                self.tap("a")
+                self.step(6)
+                continue
+            if state == "bag":
+                if menu.get("pocket", 0) != pocket:
+                    self.d.press("right")
+                    self.step(6)
+                    continue
+                rows = [row.rpartition("x")[0] for row in st["bag"]
+                        if pocket_of(row.rpartition("x")[0]) == pocket]
+                require(item in rows, f"{item} is not in the bag page: {rows}")
+                row = rows.index(item)
+                for _ in range(8):        # pin the cursor to the top row
+                    self.d.press("up")
+                    self.step(2)
+                for _ in range(row):
+                    self.d.press("down")
+                    self.step(2)
+                self.tap("a")             # open the pocket's context menu
+                self.step(6)
+                self.tap("a")             # its first row: USE
+                self.step(8)
+                continue
+            if state == "party":
+                for _ in range(8):        # the party page: pin to the lead
+                    self.d.press("up")
+                    self.step(2)
+                for _ in range(slot):
+                    self.d.press("down")
+                    self.step(2)
+                self.tap("a")
+                self.step(10)
+                continue
+            # any other page (the summary, a toss chain): back out
+            self.d.press("b")
+            self.step(6)
+        require(self.bag_count(item) < n0,
+                f"{item} was not used: bag {self.st()['bag']}")
+        # back to the field: B closes whatever page is left
+        for _ in range(12):
+            st = self.st()
+            if st["mode"] == "overworld":
+                break
+            if st["mode"] == "dialog":
+                self.interact()
+                continue
+            self.d.press("b")
+            self.step(6)
+        require(self.st()["mode"] == "overworld",
+                f"the bag page did not close: {self.st()['mode']}")
+        return n0 - self.bag_count(item)
+
     # ── navigation ──────────────────────────────────────────────────
     def grid(self, map_name=None):
         data = self.cmd(cmd="get_map")
@@ -404,24 +523,44 @@ class Game:
         s = s or self.st()
         return s["mode"] in ("battle", "dbattle", "encounter", "sight")
 
-    def battle_loop(self, max_iters=200, item=None, floor=0.4):
+    def battle_loop(self, max_iters=200, item=None, floor=0.55, potions=2):
         """Play through an active battle by mashing A: FIGHT is the default
         cursor and the first move the default pick, exactly like the
         reference's shift-less flow. With `item` (a potion name) the loop
         also plays the player's own habit: when the active mon drops under
-        `floor` of its bar and the bag still holds the item, that turn goes
-        to the bag instead. Returns when control returns."""
+        `floor` of its bar, the bag still holds the item and this battle has
+        not spent `potions` of them yet, that turn goes to the bag instead —
+        the budget is what keeps a *doomed* matchup (a partner Pidgey
+        against a Geodude, M590) from feeding the foe forever. Returns when
+        control returns."""
         fought = False
+        used = 0
         for _ in range(max_iters):
             s = self.st()
             if s["mode"] in ("battle", "dbattle"):
                 fought = True
                 b = s.get("battle") or {}
-                if (item is not None and b.get("phase") == "menu"
+                if (item is not None and used < potions
+                        and b.get("phase") == "menu"
                         and b.get("hp", 0) > 0
                         and b["hp"] * 100 < b.get("max", 1) * 100 * floor
                         and self.bag_count(item) > 0):
                     self.use_item_in_battle(item)
+                    used += 1
+                    continue
+                if b.get("phase") == "menu" and b.get("cursor"):
+                    # the cursor sits on BAG (an earlier item): A would drink
+                    # instead of fight, so put it back on FIGHT first
+                    self.d.press("up")
+                    self.step(4)
+                    continue
+                if "No PP left" in b.get("msg", ""):
+                    # the picked move is dry (the port keeps the refusal up
+                    # until another slot is chosen, and STRUGGLEs when every
+                    # slot is): walk to the next slot and take it
+                    self.d.press("down")
+                    self.step(6)
+                    self.tap("a")
                     continue
                 self.tap("a")
             elif s["mode"] in ("encounter", "sight"):
@@ -429,16 +568,35 @@ class Game:
             else:
                 if fought:
                     self.battles += 1
-                self.wait("control_ready", 600)
-                return self.st()
+                # The field can come back with a page on top of it: a level-up
+                # "learn this move?" summary rides the field menu (mode
+                # "menu"), a scene's box rides "dialog" (M590: CHARMELEON's
+                # L20 SCARY_FACE stopped the walk until this was handled).
+                for _ in range(40):
+                    s = self.st()
+                    if s["mode"] == "overworld":
+                        return s
+                    if s["mode"] == "menu":
+                        self.d.press("b")     # B backs the page out
+                        self.step(6)
+                    elif s["mode"] == "dialog":
+                        self.interact()
+                    elif self.in_battle_chain(s):
+                        self.wait("battle", 600)
+                    else:
+                        self.wait("control_ready", 600, must=False)
+                raise AssertionError(
+                    f"control never came back after the battle: {self.st()['mode']}")
         raise AssertionError("battle did not finish in budget")
 
-    def nav_to(self, x, y, tries=40, avoid_grass=True, item=None):
+    def nav_to(self, x, y, tries=40, avoid_grass=True, item=None, fight=True):
         """Closed-loop BFS walk: re-plan after every segment so drift,
         wild battles and NPC shuffles self-correct. Battles on the way
         are fought (battle_loop) and the walk resumes. NPC-occupied tiles
         and tiles that refused a step are blocked in planning. `item` is
-        handed to `battle_loop`: potions on the march, as a player would."""
+        handed to `battle_loop`: potions on the march, as a player would.
+        `fight=False` returns the battle state instead — the caller wants the
+        encounter itself (the catch errand throws a ball at it)."""
         learned_blocks = set()
         drop_npcs = False
         mark = self.whiteouts
@@ -449,7 +607,9 @@ class Game:
                 # to the last heal point, so this hop is over (M589)
                 raise Whiteout(self.last_whiteout)
             if self.in_battle_chain(s):
-                self.battle_loop(item=item)
+                if not fight:
+                    return s
+                self.battle_loop(item=item, max_iters=600)
                 continue
             # A coord event can stop the walk with a box (the badge gates, the
             # lab's own south row): page it out like a player and re-plan.
@@ -510,7 +670,10 @@ class Game:
                 self.d.press(direction)
                 self.step(18)
                 if self.in_battle_chain():
-                    self.battle_loop()
+                    if not fight:
+                        # the caller wanted this encounter (the catch errand)
+                        return self.st()
+                    self.battle_loop(item=item, max_iters=600)
             after = (self.st()["x"], self.st()["y"])
             if after == before:
                 # the next tile refused the step (hidden NPC, edge case):
