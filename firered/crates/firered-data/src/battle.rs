@@ -437,7 +437,9 @@ pub enum MoveEffect {
     MultiDrop { a: StatKind, b: StatKind },
     /// PAY_DAY: a plain hit that scatters coins (money is not tracked).
     PayDay,
-    /// HIDDEN_POWER: fixed 60 power in this engine (IV derivation omitted).
+    /// HIDDEN_POWER: the IV-derived move — power 30..70 from the user's own
+    /// IVs (`CalculateBasePower`, src/pokemon.c) and type from those same IVs;
+    /// see `Battle`'s own handling.
     HiddenPower,
     /// WEATHER_BALL: 100 power on a changed weather, else 50.
     WeatherBall,

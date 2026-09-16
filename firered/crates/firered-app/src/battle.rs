@@ -21834,7 +21834,9 @@ mod tests {
     }
 
     /// TICKLE (target Attack & Defense -1), PAY_DAY (coins text on a hit)
-    /// and HIDDEN_POWER (fixed 60 power; IV derivation not modelled).
+    /// and HIDDEN_POWER (power 30..70 from the user's IVs, `CalculateBasePower`
+    /// / `HIDDEN_POWER` in src/pokemon.c — modelled since M569, pinned by
+    /// `hidden_power_uses_the_attackers_ivs`).
     #[test]
     fn tickle_payday_hiddenpower() {
         let d = dex();
@@ -21856,7 +21858,9 @@ mod tests {
         let steps = b.plan_turn(&d, &c, "PAY_DAY");
         assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "Coins scattered!")), "coins text");
         assert!(b.enemy.hp < 500, "pay day hurts");
-        // HIDDEN_POWER: in the 60-power range (a full hit on the enemy).
+        // HIDDEN_POWER: power 30..70 off this mon's own IVs (`CalculateBasePower`),
+        // landing as a normal hit; the IV maths has its own test
+        // (`hidden_power_uses_the_attackers_ivs`).
         let party = vec![Mon::new(&d, "SNORLAX", 30, &["HIDDEN_POWER"])];
         let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
         b.enemy.hp = 500;

@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M584：招式动画的第二招 oracle 场景）**：
-520 个里程碑小节、584 轮迭代；本机测试 **1327** 全绿（app 1057 + data 270），另有
+**当前状态（M585：执行器语义照原作——帧语义 + 声音等待）**：
+521 个里程碑小节、585 轮迭代；本机测试 **1329** 全绿（app 1059 + data 270），另有
 三个电池：内容回归 **23/23**、playthrough m01–m05、
 visual oracle **二十一**场景——**18 个 0px**，另有 `summary_flip` 26px（历史遗留，
 0.07%）、`battle_move_anim` **223px（0.58%）**、新增 `battle_move_anim_growl`
@@ -13,21 +13,23 @@ visual oracle **二十一**场景——**18 个 0px**，另有 `summary_flip` 26
 **1215/1250 runnable / 127 命令 / 53 个 special 名字**、0 problems、注错校准 3/3；
 另一张 **coord/bg 触发器表 458/491**）。
 
-最近一轮（M584）把 M583 的招式动画残留继续往下收，并让这套 oracle 覆盖**第二招**：
-`battle_move_anim` 先按 bbox 分块定位（敌方精灵区 223 / 消息框 40 / 血条 0），
-消息框那 40px 是真机的 `X used MOVE!` 在动画期间**不显示等待光标**（与 M420 记的
-送球帧同一条战斗脚本规则），`message_waits_for_a()` 补上 `move_anim` 一条 →
-**263px → 223px（0.5807%）**；残余全部落在斩击精灵的 32×32 矩形 `(161,39)-(191,64)`
-里——美术、调色板、BLDALPHA 混合逐像素核对一致、端口画第 2 帧（探针 `age=8` @
-锚点帧 12，±1 帧只会更差），要把"真机画哪一帧"钉死得 dev 期再读 sprite 表的
-`animCmdIndex`/`animFrameCounter`。新增第 **21** 个场景 `battle_move_anim_growl`
-（GROWL 是状态招：叫声 + `RoarEffect` + `ShakeMon`，机制与 SCRATCH 完全不同；
-真机动画起点同法量为"按下后 107 帧"，两端停在第 20 帧），**首测 371px（0.9661%）**，
-bbox 落在玩家精灵列——根因是叫声任务时长（端口 95 帧 vs 真机 64 帧），不是渲染。
-取 GROWL 顺手给端口招式表补上 **LEFT/RIGHT**（真机是两列网格，
-`HandleMoveSelectInput`，`battle_controller_player.c:1738`）。其余 20 个场景不受
-影响（18×0px + `summary_flip` 26px + `battle_move_anim` 223px），校准 3/3。详见
-`docs/regression-m584/notes.md`。
+最近一轮（M585）把一位审阅者逐条核对后查实的**两条执行器语义偏差**改对（抽取器与
+资产一字未动，覆盖数字因此不变）：① **帧语义**——原作 `ScriptContext_RunScript`
+（src/script.c:82）一帧内连续执行到某条指令要求等待，端口此前每帧最多 4 条（起始帧
+32），等于给所有过场偷偷加了节拍；现在一帧跑到该等的地方才停，只留
+`SCRIPT_SANITY_CMDS = 256` 的**端口自保**（防畸形语句表卡死，原作没有这个上限）。
+② **声音等待**——`waitse`/`waitfanfare`/`waitmoncry` 等的是声音**本身的长度**
+（`IsSEPlaying` src/sound.c:612-619 / `IsFanfareTaskInactive` src/scrcmd.c:909-918 /
+`IsCryFinished` :2097-2101），端口此前一律等固定 24 帧；现在按资产自带的时长
+（SE 与 fanfare 走 m4a 序列帧数、叫声走渲染秒数 × 60），与 `audio` feature 无关。
+同轮两处注释勘误：`goto_if_questlog` 的真理由（端口不录制/回放 Quest Log ⇒ 那个
+回放状态永远不是 2；原作宏见 asm/macros/event.inc:1837-1842 与
+src/quest_log.c:291-294）与 HIDDEN_POWER 的陈旧注释（实现 M569 起按个体值，
+`Cmd_hiddenpowercalc`）。测试 +2（app 1057 → **1059**），既有断言**只红 1 条并按原作
+改写**（`waitbuttonpress_holds_the_script_until_a_press`：那条脚本的 `waitfanfare`
+现在等音乐本身，旧断言依赖 24 帧近似的固定节拍），另 1 条是**实现 bug**（叫声的
+`frames` 是采样数，误当 60fps 帧用 ⇒ `waitmoncry` 等了 12180 帧）按资产秒数修正，
+断言未动。详见 `docs/regression-m585/notes.md`。
 
 最近一轮（M583）给"招式动画"补上**像素级 oracle**：第 20 个场景
 **`battle_move_anim`** 让真机与端口停在**同一招式动画的同一帧**（SCRATCH 第 12 帧）
@@ -15008,3 +15010,68 @@ bbox 把 263px 分块定位再逐块修，再照 M583 的做法加**第二招 GR
 - [] 下一刀：把 `battle_move_anim` 做成**逐帧序列场景**（照 `summary_flip`，
   一次比 GROWL 的 64 帧 / SCRATCH 的 29 帧），顺路钉掉叫声时长与血条滚动相位
   这类"逐帧才看得见"的缺口；再按 `anim_len_14moves.txt` 的清单加第三招。
+
+## 里程碑（第五百八十五轮：执行器语义照原作——帧语义 + 声音等待）
+
+一位审阅者逐条核对实现，查实**两条执行器语义偏差**，这轮改掉；另有两处注释漂移
+顺手修正。抽取器与资产一字未动，覆盖数字因此不变（对象 1215/1250、127 命令、
+53 个 special 名字、可引台词 1443、触发器 458/491）。
+
+- **帧语义**：原作 `ScriptContext_RunScript`（src/script.c:82）一帧内连续调用
+  `RunScriptCommand`，直到某条指令要求等待；端口此前每帧最多 4 条
+  （`SCRIPT_CMDS_PER_FRAME`，起始帧 32），等于给所有过场偷偷加了节拍。现在一帧
+  跑到该等的地方才停，只留 `SCRIPT_SANITY_CMDS = 256` 的**端口自保**（防一条畸形
+  语句表把一帧卡死；原作没有这个上限），并写清场景节奏一律由 `delay`/
+  `waitmovement`/`msgbox`/`waitse` 这类显式等待决定。
+- **声音等待**：`waitse`/`waitfanfare`/`waitmoncry` 等的是声音**本身的长度**
+  （`IsSEPlaying` src/sound.c:612-619 / `IsFanfareTaskInactive` src/scrcmd.c:909-918 /
+  `IsCryFinished` :2097-2101），端口此前一律等固定 24 帧。现在 sfx 总线给每个播放槽
+  记来源（`PlayerSlot::source`）并给出三个谓词（`se_busy_until`/
+  `fanfare_busy_until`/`cry_busy_until`），等待按资产自带的时长算——SE 与 fanfare
+  走 m4a 序列帧数（播放器忙的时长，正是 `IsSEPlaying` 读的那把钟）、叫声走
+  `assets/cries/index.json` 的渲染秒数 × 60；没有音在响时不等（与原文一致），
+  全都不依赖 `audio` feature。
+- **两处注释勘误**：① `goto_if_questlog`——原作宏（asm/macros/event.inc:1837-1842）
+  是 `special GetQuestLogState` + `compare VAR_RESULT, 2`，只在**回放** Quest Log 时
+  跳（`QL_PLAYBACK_STATE_RUNNING`，src/quest_log.c:291-294）；端口不录制/回放，
+  所以状态永远不是 2 —— 正常游玩不跳与原作一致，注释按这个真理由重写（game.rs 与
+  `firered-data/object_scripts.rs` 两处）。② HIDDEN_POWER 的测试文档还写着
+  "fixed 60 power; IV derivation not modelled"，实现早在 M569 按个体值
+  （`Cmd_hiddenpowercalc`），app 与 data 两侧注释都改对。
+- **被打红并按原作改写的既有断言（逐条）**：
+  1. `get_battle_outcome_reports_the_three_answers`——**实现 bug**：
+     `assets/cries/index.json` 的 `frames` 是采样数（Bulbasaur 8184），被误当
+     60fps 帧用，`waitmoncry` 等了 12180 帧；按 `seconds() × 60` 取整修正，**断言
+     未动**。
+  2. `waitbuttonpress_holds_the_script_until_a_press`——**按原作改写**：该脚本
+     （`Route23_EventScript_RecognizeBoulderBadge`）是 `playfanfare MUS_LEVEL_UP` +
+     `waitfanfare` + `waitbuttonpress`，扇子等待现在等音乐本身的长度，旧的"关框后
+     30 帧必停在按钮等待"是 24 帧近似下的巧合；改成"泵到按钮等待（带上限）→ 空闲
+     60 帧不前进 → 按一下才前进"，仍断言按键边沿语义，没有放宽。
+  3. 内容回归 `pewter-nidoran-call`——**harness 口径按新语义改写**：脚本
+     `msgbox` → `call` → `msgbox` 的两框现在能在同一帧交接，`interact()` 的
+     "一次一框"读法不再钉得住两行；改成先读屏上这一框的 `dtext`、再 page 出下一框
+     的文本，两行各自断言（没有放宽）。
+  其余既有断言一条未动（含全部过场与电池场景的节奏断言）——说明端口没有别处依赖
+  那两个近似。
+- **测试 +2**（app 1057 → **1059**）：`a_script_runs_until_it_waits_not_a_few_
+  commands_a_frame`（硬币柜台脚本答完列表后 18 条瞬间命令同帧跑完、收据框当帧立起）
+  与 `sound_waits_last_the_sounds_own_length`（`SE_LEDGE` 的 `waitse` = 它自己的
+  序列长度 11 帧，并比对渲染 0.217 s ≈ 13 帧；`PIDGEY` 的 `waitmoncry` = 渲染秒数
+  × 60 取整）。
+- **电池**：三电池全跑（先 `rm -rf`），报告归档 `docs/regression-m585/`（含
+  `battery.log`）：content **23/23**、playthrough m01–m05、visual oracle 二十一场景
+  （18×0px + `summary_flip` 26px + 两个招式动画场景维持 needs_review）、校准 3/3。
+
+- [x] **1329 测试全绿**（app 1059 + data 270），三电池：内容回归 23/23、
+      playthrough m01–m05、visual oracle 21 场景（18×0px + summary_flip 26px +
+      battle_move_anim 223px + battle_move_anim_growl 371px）、校准 3/3。
+      证据 `docs/regression-m585/`。
+- [ ] 未做：招式动画那两个 needs_review 场景（斩击精灵的帧/朝向 223px、GROWL 的
+      叫声任务时长 371px）仍是 M583/M584 的老账；血条滚动的逐帧相位、第三招；
+      叫声没有渲染条目时 `waitmoncry` 退 60 帧（`DEFAULT_CRY_FRAMES`，清单在
+      notes）；SE 的等待取 m4a 序列长度（与渲染秒数差 1-2 帧的 release 尾巴，
+      notes 写清）。
+- [] 下一刀：把 `battle_move_anim` 做成**逐帧序列场景**（照 `summary_flip`，
+      一次比 GROWL 的 64 帧 / SCRATCH 的 29 帧），顺路钉掉叫声时长与血条滚动相位
+      这类"逐帧才看得见"的缺口；再按 `anim_len_14moves.txt` 的清单加第三招。
