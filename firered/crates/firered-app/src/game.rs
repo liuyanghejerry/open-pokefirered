@@ -7005,10 +7005,14 @@ impl FireRedGame {
             let mut row = String::with_capacity(w as usize);
             for x in 0..w {
                 let b = self.map.behavior_at(x, y);
-                let ch = if self.map.is_blocked(x, y) {
-                    '#'
-                } else if (0x30..=0x33).contains(&b) {
+                // Ledges come first: they are `is_blocked` (you cannot *walk*
+                // onto one), so a driver that only saw `#` could not tell a
+                // hop from a wall — Route 4's descent to Cerulean is one
+                // (M590).
+                let ch = if ledge_jump_direction(b).is_some() {
                     'l'
+                } else if self.map.is_blocked(x, y) {
+                    '#'
                 } else if is_standing_warp(b) || b == MB_WARP_DOOR || b == MB_CAVE_DOOR {
                     'w'
                 } else if matches!(b, 0x62..=0x65) {
@@ -9671,7 +9675,7 @@ impl FireRedGame {
         // The decomp sets the taken fossil's flag plus GOT_FOSSIL_FROM_MT_MOON;
         // both fossils' own `FLAG_HIDE_*` go up here, so the map data keeps them
         // away on re-entry (M568).
-        self.story_flags.push("got_fossil_from_mt_moon".into());
+        self.story_flags.push("FLAG_GOT_FOSSIL_FROM_MT_MOON".into());
         self.story_flags.push(format!("FLAG_GOT_{item}"));
         let flags: Vec<String> = [taken, miguels]
             .iter()
@@ -13187,7 +13191,7 @@ impl FireRedGame {
         if self.vars.get("VAR_MAP_SCENE_MT_MOON_B2F") != 0 {
             return false;
         }
-        if self.story_flags.iter().any(|f| f == "got_fossil_from_mt_moon") {
+        if self.story_flags.iter().any(|f| f == "FLAG_GOT_FOSSIL_FROM_MT_MOON") {
             return false;
         }
         self.vars.set("VAR_MAP_SCENE_MT_MOON_B2F", 1);
@@ -33898,7 +33902,7 @@ mod tests {
         );
         assert!(!on_field(&g).any(|n| n.script.contains("EventScript_DomeFossil")));
         assert!(g.story_flags.iter().any(|f| f == "FLAG_GOT_DOME_FOSSIL"));
-        assert!(g.story_flags.iter().any(|f| f == "got_fossil_from_mt_moon"));
+        assert!(g.story_flags.iter().any(|f| f == "FLAG_GOT_FOSSIL_FROM_MT_MOON"));
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("Then this fossil is mine!"), "{text}");
         // Both stay gone on re-entry (picked_items, the decomp's
@@ -35701,6 +35705,27 @@ mod tests {
         let mut g3 = FireRedGame::new("Route4").unwrap();
         g3.load_save(&save);
         assert_eq!(g3.last_heal, Some(heal_point));
+    }
+
+    /// The walkability grid gives ledges their own char instead of folding
+    /// them into `#`: a ledge is `is_blocked` (nothing can walk onto it), so
+    /// a driver could not tell a hop from a wall. Route 4's descent from the
+    /// Mt Moon door down to the Cerulean road is a hop, and M590's harness
+    /// has to plan it.
+    #[test]
+    fn the_grid_shows_ledges_as_their_own_char() {
+        let g = game_on("Route4", 19, 6);
+        let snap = g.debug_map_snapshot();
+        let rows: Vec<&str> = snap["grid"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r.as_str().unwrap())
+            .collect();
+        assert!(
+            rows.iter().any(|r| r.contains('l')),
+            "Route 4's ledges must show as 'l': {rows:?}"
+        );
     }
 
     /// Day-Care: deposit the last mon, steps become EXP on pickup
