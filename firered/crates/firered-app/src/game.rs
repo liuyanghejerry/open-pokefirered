@@ -40324,6 +40324,30 @@ mod tests {
     /// the OT word is the player's trainer id, and the shiny flag is the
     /// live GET_SHINY_VALUE verdict.
     #[test]
+    /// Route 4's west-pocket grass rolls encounters like any other patch.
+    /// M591's notes claimed this pocket "never rolls"; a main-agent rerun
+    /// showed the observation came from an active REPEL — Route 4's levels
+    /// 6-10 all sit below a L22 lead, and `IsWildLevelAllowedByRepel` blocks
+    /// exactly those (src/wild_encounter.c). This keeps the patch honest.
+    #[test]
+    fn route4_grass_rolls_encounters() {
+        let mut g = game_on("Route4", 78, 13);
+        g.party = vec![Mon::new(&firered_data::Pokedex::load(), "CHARMANDER", 22, &["EMBER"])];
+        let mut hops = 0;
+        for i in 0..120 {
+            if g.battle.is_some() || g.pending_encounter.is_some() {
+                break;
+            }
+            let d = if i % 2 == 0 { GbButton::Right } else { GbButton::Left };
+            step(&mut g, d, STEP);
+            hops += 1;
+        }
+        assert!(
+            g.battle.is_some() || g.pending_encounter.is_some(),
+            "no encounter in {hops} hops across Route 4 grass at (78,13)"
+        );
+    }
+
     fn wild_mon_rolls_true_personality() {
         let mut g = game_on("Route1", 10, 6);
         g.pending_encounter = Some(("PIDGEY".to_string(), 2));
