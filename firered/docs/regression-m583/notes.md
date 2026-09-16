@@ -133,3 +133,10 @@ M582 完全相同（走兜底路径的名字仍 380、`model_share > 0.5` 仍 17
   BG 淡变、DIG 是两回合），每个都要重新量动画起点偏移。
 - **SE 收尾等待**仍不在模型里（`end` 之后的 `IsSEPlaying` ≤90 帧），场景的
   锚点在动画中段，暂时不受影响。
+
+## 主代理复跑（推送前）
+
+三份报告由主代理在**推送前 HEAD `48695d5`** 上重跑并覆盖（`engine_commit` 现即该
+提交）：content **23/23**、playthrough **m01–m05**、visual **20 场景**（18×0px +
+新场景 `battle_move_anim` **263px**、`summary_flip` 26px）+ **校准 3/3**；另跑
+`cargo test -p firered-app` **1055 通过 / 0 失败**、`-p firered-data` **270 通过**。
