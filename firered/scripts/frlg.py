@@ -219,6 +219,112 @@ class Game:
             self.step(4)
         raise AssertionError(f"the battle menu never reached {action}")
 
+    def switch_in(self, slot, tries=120):
+        """POKéMON -> party slot `slot` -> A: send that mon in. A switch
+        spends the turn (the foe strikes the newcomer once) — what a player
+        pays to bring the right body into the matchup (M592's rival ambush:
+        the fire lead steps aside for the EKANS against SQUIRTLE).
+
+        A fainted slot is refused by the screen itself
+        (`TrySwitchInPokemon`'s own "has no energy" line), which would leave
+        the cursor parked on it while every A press does nothing — so the
+        check is up front."""
+        require(slot > 0, "slot 0 is already in battle")
+        party = self.st()["party"]
+        require(slot < len(party) and party[slot]["hp"] > 0,
+                f"slot {slot} has no energy left to battle")
+        self.battle_action("POKEMON")
+        for _ in range(tries):
+            b = self.battle_state()
+            if not b:
+                raise AssertionError(f"no battle to switch in slot {slot}")
+            if b.get("phase") != "switch":
+                self.tap("a")            # intro pages / a resolving turn
+                continue
+            cur = b.get("switch_cursor", 0)
+            if cur == slot:
+                self.tap("a")
+                for _ in range(tries):
+                    b = self.battle_state()
+                    if not b or b.get("phase") == "menu":
+                        return
+                    self.tap("a")
+                raise AssertionError("the switch never resolved")
+            # DOWN walks 0 -> 1 -> … -> CANCEL -> 0 (`switch_cursor`).
+            self.d.press("down")
+            self.step(4)
+        raise AssertionError(f"the party screen never reached slot {slot}")
+
+    def party_lead(self, slot, tries=120):
+        """Make party[`slot`] the lead: START -> POKéMON -> that row -> A ->
+        SWITCH -> back to the top row -> A. The field party menu's own states
+        drive it (`menu.state`: "root" -> "party" -> "other" is the mon's
+        action list) and the result is checked on the party list itself, so a
+        miss is an assertion, not a silent no-op.
+
+        A mon that joins the party after the starter (a catch) sits at the
+        back; leading with it is how the exp and the matchup go to it."""
+        require(slot > 0, "slot 0 is already the lead")
+        party = self.st()["party"]
+        require(slot < len(party), f"no party slot {slot}")
+        want = party[slot]["sp"]
+        grabbed = False
+        for _ in range(tries):
+            st = self.st()
+            menu = st.get("menu") or {}
+            state = menu.get("state")
+            if state is None:
+                if st["mode"] == "overworld":
+                    self.tap("start")
+                    self.step(8)
+                    continue
+                if st["mode"] == "dialog":
+                    self.interact()
+                    continue
+                raise AssertionError(
+                    f"the start menu never opened: mode {st['mode']} at {self.pos()}")
+            if state == "root":
+                for _ in range(8):        # pin the cursor, then POKéMON (row 1)
+                    self.d.press("up")
+                    self.step(2)
+                self.d.press("down")
+                self.step(2)
+                self.tap("a")
+                self.step(6)
+                continue
+            if state == "other":          # the mon's action list
+                for _ in range(8):
+                    self.d.press("up")
+                    self.step(2)
+                self.d.press("down")      # SWITCH is the second row
+                self.step(2)
+                self.tap("a")
+                self.step(6)
+                grabbed = True            # the mon is held for the move
+                continue
+            if state == "party":
+                cur = next((i for i, m in enumerate(st["party"]) if m["sp"] == want), None)
+                if cur == 0:
+                    for _ in range(8):    # done: back out to the field
+                        if self.st()["mode"] == "overworld":
+                            return self.st()
+                        self.d.press("b")
+                        self.step(6)
+                    raise AssertionError("the party page did not close")
+                for _ in range(8):        # pin, then walk to the row we want
+                    self.d.press("up")
+                    self.step(2)
+                for _ in range(0 if grabbed else slot):
+                    self.d.press("down")
+                    self.step(2)
+                self.tap("a")
+                self.step(6)
+                continue
+            # a page we did not ask for (the summary): back out
+            self.d.press("b")
+            self.step(6)
+        raise AssertionError(f"{want} never became the lead: {self.st()['party']}")
+
     def bag_use(self, item, tries=140):
         """The battle bag is open: switch to the item's pocket tab, walk the
         cursor onto its row and pick USE (its only A-menu row in battle)."""
@@ -746,6 +852,16 @@ class Game:
 
 
 POCKETS = ["ITEMS", "POKE_BALLS", "TM_CASE", "BERRY_POUCH", "KEY_ITEMS"]
+
+
+def item_price(item):
+    """The item's shop price (`assets/items.json`): what a buy trip can
+    afford, without hard-coding a number per item."""
+    db = json.loads((ROOT / "assets" / "items.json").read_text())
+    for entry in db:
+        if entry.get("name") == item:
+            return int(entry.get("price", 0))
+    raise AssertionError(f"unknown item {item}")
 
 
 def pocket_of(item):
