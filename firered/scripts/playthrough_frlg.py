@@ -16,6 +16,7 @@ Milestones:
   m07_boulder     Pewter Gym -> BROCK -> the Boulder Badge (+ his TM39)
   m08_route3      Route 3 -> Mt Moon's west door (potions + a second mon)
   m09_cerulean    across Mt Moon: DOME FOSSIL -> Route 4 -> Cerulean City
+  m11_rival       Route 4 pocket grind + the Cerulean rival ambush
 
 Exit 0 only when every milestone is reached. Wild battles are fought with
 real A taps; a whiteout consumes a retry and the run replans from the map
@@ -30,7 +31,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from frlg import Game, Whiteout, m01_boot, require
+from frlg import Game, Whiteout, item_price, m01_boot, require
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -44,6 +45,7 @@ MILESTONES = [
     ("m07_boulder", "Pewter Gym: BROCK beaten, the Boulder Badge + TM39"),
     ("m08_route3", "Route 3 into Mt Moon's first room (potions + a partner)"),
     ("m09_cerulean", "Mt Moon crossed: DOME FOSSIL, Route 4, Cerulean City"),
+    ("m11_rival", "Cerulean rival ambush: the FAME CHECKER, Route 24 opened"),
 ]
 
 
@@ -280,7 +282,7 @@ def walk_to_map(g, direction, target, presses=12):
         if st["map"] == target:
             return st
         if g.in_battle_chain():
-            g.battle_loop(max_iters=600)
+            g.battle_loop(max_iters=600, item=item)
             continue
         if clear_prompts(g):
             continue
@@ -349,13 +351,15 @@ def heal_at_center(g, warp_tile, direction, center_map, stand=(7, 4), nurse_dir=
     nurse_heal(g, center_map, stand, nurse_dir)
 
 
-def fight(g, move=None, max_iters=900, item=None, floor=0.45):
+def fight(g, move=None, max_iters=900, item=None, floor=0.45, moves=None):
     """Play a battle out by mashing A, but when `move` is named walk the move
     cursor onto it every turn — a player picks their answer to the foe's type
     (`battle_loop`'s first-move default would keep SCRATCHing a Rock type).
+    `moves` is a *script* of picks (one per turn, the last one repeating).
     With `item` the turn goes to the bag instead whenever the active mon is
     under `floor` of its bar and the item is still in the bag.
     Post-battle text boxes are paged out the same way."""
+    turn = 0
     for _ in range(max_iters):
         st = g.st()
         mode = st["mode"]
@@ -368,10 +372,15 @@ def fight(g, move=None, max_iters=900, item=None, floor=0.45):
                     and g.bag_count(item) > 0):
                 g.use_item_in_battle(item)
                 continue
+            pick = move
+            if moves is not None:
+                pick = moves[min(turn, len(moves) - 1)]
+                if b.get("phase") == "menu":
+                    turn += 1
             idx = None
-            if move is not None and b.get("phase") == "moves":
+            if pick is not None and b.get("phase") == "moves":
                 idx = next((i for i, m in enumerate(st["party"][0]["moves"])
-                            if m == move), None)
+                            if m == pick), None)
             if idx is None:
                 g.tap("a")
             else:
@@ -545,18 +554,24 @@ def to_pewter(g, tries=8):
     raise AssertionError(f"replan to Pewter failed at {g.pos()}")
 
 
-def grind_lead(g, target, patch, map_name, recover, heal=None, max_battles=90):
+def grind_lead(g, target, patch, map_name, recover, heal=None, max_battles=90,
+               item=None, avoid_grass=True):
     """Walk `patch`'s grass until the lead reaches `target` (or the battle
     budget runs out). `recover` puts the player back on `map_name` after a
-    whiteout, `heal` (optional) refills the lead when it drops under half."""
+    whiteout, `heal` (optional) refills the lead when it drops under half.
+    `item` is the potion the battles themselves spend (`battle_loop`'s own
+    habit); `avoid_grass=False` walks *through* the patch (needed when the
+    target tile is grass)."""
     battles = 0
     lap = 0
     while g.st()["party"][0]["lv"] < target and battles < max_battles:
         if g.st()["map"] != map_name:
             recover(g)
             continue
-        lead = g.st()["party"][0]
-        if heal is not None and lead["hp"] * 3 <= lead["max"] * 2:
+        st = g.st()
+        lead = st["party"][0]
+        hurt = any(m["hp"] * 2 <= m["max"] for m in st["party"])
+        if heal is not None and (lead["hp"] * 3 <= lead["max"] * 2 or hurt):
             # top up at two thirds: a wild battle can take half a bar, and the
             # walk back to a Center is longer than the heal is expensive
             heal()
@@ -569,7 +584,7 @@ def grind_lead(g, target, patch, map_name, recover, heal=None, max_battles=90):
         lap += 1
         before = g.battles
         try:
-            g.nav_to(*target_tile, tries=30)
+            g.nav_to(*target_tile, tries=30, avoid_grass=avoid_grass)
         except AssertionError:
             # a whiteout mid-walk: the party fainted in the grass and the
             # game dropped us at the heal point, so run `recover` and carry on
@@ -838,20 +853,26 @@ def _buy_potions(g, qty, repels=0):
     require(g.st()["map"] == "PewterCity", f"the mart exit: {g.pos()}")
 
 
-def catch_partner(g, patch=((34, 12), (44, 12)), tries=40, balls=4, heal=None):
-    """Route 3's grass, walked until something jumps out — then a ball
-    instead of a fight (the spare body the cave leg wants). Trainer sights on
-    the way are fought out as usual. `heal` (a callback that walks the player
-    to a Center and back) is spent when the lead drops under two thirds and
-    after a whiteout, the same budget `grind_lead` runs on. Returns the new
-    party row."""
+def catch_partner(g, patch=((34, 12), (44, 12)), tries=40, balls=4, heal=None,
+                  species=None, map_name="Route3", route_back=None,
+                  run_from_others=False):
+    """Walk `patch`'s grass until something jumps out — then a ball instead of
+    a fight (the spare body the cave leg wants, or the named `species`). With
+    `species` set and `run_from_others`, anything else is Run from (the party
+    has one seat for the mon being looked for). Trainer sights on the way are
+    fought out as usual. `heal` (a callback that walks the player to a Center
+    and back) is spent when the lead drops under two thirds and after a
+    whiteout, the same budget `grind_lead` runs on. Returns the party row."""
     caught0 = g.st()["dex"][1]
     lap = 0
     for _ in range(tries):
         try:
             st = g.st()
-            if len(st["party"]) >= 2:
-                return st["party"][1]
+            have = next((m for m in st["party"]
+                         if (m["sp"] == species if species
+                             else m is not st["party"][0])), None)
+            if have is not None:
+                return have
             if st["mode"] == "dialog":
                 g.interact()
                 continue
@@ -865,15 +886,26 @@ def catch_partner(g, patch=((34, 12), (44, 12)), tries=40, balls=4, heal=None):
                     g.wait("battle", 600, must=False)
                     b = g.battle_state()
                 if not b or b.get("trainer"):
-                    g.battle_loop(max_iters=900)     # a Route 3 sight
+                    g.battle_loop(max_iters=900)     # a sight on the way
+                elif species is not None and b.get("foe") != species:
+                    if not run_from_others:
+                        g.battle_loop(max_iters=900)
+                    else:
+                        # the wrong mon: Run (a failed escape just costs the
+                        # turn — the loop comes back for another try)
+                        g.battle_action("RUN")
+                        g.wait("control_ready", 600, must=False)
                 else:
                     g.catch_mon(balls=balls)
                 continue
             if heal is not None and st["party"][0]["hp"] * 3 <= st["party"][0]["max"] * 2:
                 heal()
                 continue
-            if st["map"] != "Route3":
-                pewter_to_route3(g)
+            if st["map"] != map_name:
+                if route_back is None:
+                    raise AssertionError(
+                        f"cannot get back to {map_name} from {g.pos()}")
+                route_back(g)
                 continue
             target = patch[lap % 2]
             lap += 1
@@ -888,8 +920,8 @@ def catch_partner(g, patch=((34, 12), (44, 12)), tries=40, balls=4, heal=None):
             print(f"  [catch] {e} — topping up", flush=True)
             heal()
     raise AssertionError(
-        f"Route 3's grass showed no catchable mon in {tries} laps "
-        f"(dex caught {caught0} -> {g.st()['dex'][1]})")
+        f"{map_name}'s grass showed no {species or 'catchable mon'} in "
+        f"{tries} laps (dex caught {caught0} -> {g.st()['dex'][1]})")
 
 
 def m08_route3(g, ev):
@@ -939,7 +971,7 @@ def m08_route3(g, ev):
     # Route 3's grass. Wild battles pay no prize money, so the trainers
     # already fought are what the purse holds.
     buy_potions(g, 8, repels=4)
-    partner = catch_partner(g, heal=top_up)
+    partner = catch_partner(g, heal=top_up, route_back=pewter_to_route3)
     print(f"  [route3] partner {partner['sp']} L{partner['lv']}, "
           f"potions {g.bag_count('POTION')} in the bag", flush=True)
     for attempt in range(1, 5):
@@ -1082,6 +1114,292 @@ def m09_cerulean(g, ev):
     ev("m09", st)
 
 
+def cerulean_center(g):
+    """Cerulean's own Poké Center door ((22,19), stand (22,20)): the nurse
+    heals and re-arms the whiteout point, which is what keeps a loss on the
+    pocket runs beside the city instead of across the cave (m09 left Route
+    4's Center armed)."""
+    if g.st()["map"] == "CeruleanCity_PokemonCenter_1F":
+        nurse_heal(g, "CeruleanCity_PokemonCenter_1F", (7, 4))
+    else:
+        if g.st()["map"] == "Route3":
+            g.nav_to(1, 10, tries=240)
+            walk_to_map(g, "left", "PewterCity")
+        to_cerulean(g)
+        heal_at_center(g, (22, 19), "up", "CeruleanCity_PokemonCenter_1F",
+                       stand=(7, 4))
+    leave_center(g)
+
+
+def cerulean_mart(g, potions=4, balls=2):
+    """The Cerulean mart (door (29,28)): potions and a couple of balls over
+    the counter. Its clerk stands behind the counter at (2,3) like Pewter's,
+    so the aisle tile is (2,5) and M590's MB_COUNTER rule answers."""
+    to_cerulean(g)
+    g.nav_to(29, 29, tries=160)
+    g.face("up")
+    g.d.press("up")
+    g.step(20)
+    g.wait("control_ready", 600, must=False)
+    require(g.st()["map"] == "CeruleanCity_Mart", f"the mart door: {g.pos()}")
+    g.nav_to(2, 5, tries=40)
+    g.face("up")
+    g.d.press("a")
+    g.step(8)
+    g.wait("shop_open", 600)
+    money = g.st()["money"]
+    n = min(potions, money // item_price("POTION"))
+    if n:
+        g.shop_buy("POTION", n)
+        money -= n * item_price("POTION")
+    n = min(balls, money // item_price("POKE_BALL"))
+    if n:
+        g.shop_buy("POKE_BALL", n)
+    for _ in range(6):
+        if g.st()["mode"] == "overworld":
+            break
+        if g.st()["mode"] == "dialog":
+            g.interact()
+        else:
+            g.d.press("b")
+            g.step(6)
+    require(g.st()["mode"] == "overworld", f"still in the shop: {g.st()['mode']}")
+    g.nav_to(4, 6, tries=40)
+    g.face("down")
+    g.d.press("down")
+    g.step(20)
+    g.wait("control_ready", 600, must=False)
+    require(g.st()["map"] == "CeruleanCity", f"the mart exit: {g.pos()}")
+
+
+def to_cerulean(g, tries=8):
+    """Back to Cerulean City from the Center, the gym or the pocket's edge."""
+    for _ in range(tries):
+        m = g.st()["map"]
+        if m == "CeruleanCity":
+            return g.st()
+        if m == "CeruleanCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "Route4":
+            g.nav_to(106, 10, tries=300)
+            for _ in range(3):
+                if g.st()["map"] != "Route4":
+                    break
+                g.face("right")
+                g.d.press("right")
+                g.step(24)
+                g.wait("control_ready", 600, must=False)
+        else:
+            raise AssertionError(f"cannot reach Cerulean from {g.pos()}")
+    require(g.st()["map"] == "CeruleanCity", f"Cerulean never came: {g.pos()}")
+    return g.st()
+
+
+def cerulean_to_pocket(g, tries=8):
+    """From Cerulean City to Route 4's east pocket — the only grass the city
+    can still reach: the west edge is `left: offset 10` ((0, y) <-> Route 4
+    (107, y - 10)), and (0,20) lands on (107,10), whose component runs to the
+    grass at x 74..84 / rows 11..16.
+
+    (The city's other grass routes are walls: Route 5 is behind the cut tree
+    at (26,32), Route 24 behind the rival ambush at (22..24,6), and Mt Moon
+    behind Route 4's one-way ledges. No REPEL on the way: the pocket's wilds
+    are L6-12 and the item would block every one of them.)"""
+    for _ in range(tries):
+        try:
+            m = g.st()["map"]
+            if m == "Route4":
+                g.nav_to(76, 12, tries=300)
+                return g.st()
+            if m == "CeruleanCity_PokemonCenter_1F":
+                leave_center(g)
+            elif m == "CeruleanCity":
+                g.nav_to(1, 20, tries=240)
+                for _ in range(3):
+                    if g.st()["map"] != "CeruleanCity":
+                        break
+                    g.face("left")
+                    g.d.press("left")
+                    g.step(24)
+                    g.wait("control_ready", 600, must=False)
+            else:
+                raise AssertionError(f"cannot reach Route 4's pocket from {g.pos()}")
+        except Whiteout as e:
+            # a loss on the road hands the player to the Center: the loop
+            # starts the errand over from there
+            print(f"  [pocket] {e}", flush=True)
+    require(g.st()["map"] == "Route4", f"the pocket never came: {g.pos()}")
+    return g.st()
+
+
+def pocket_to_cerulean(g, tries=8):
+    """Back over the same edge (the pocket only connects to the city)."""
+    for _ in range(tries):
+        try:
+            m = g.st()["map"]
+            if m == "CeruleanCity":
+                return g.st()
+            if m == "Route4":
+                g.nav_to(106, 10, tries=300)
+                for _ in range(3):
+                    if g.st()["map"] != "Route4":
+                        break
+                    g.face("right")
+                    g.d.press("right")
+                    g.step(24)
+                    g.wait("control_ready", 600, must=False)
+            elif m == "CeruleanCity_PokemonCenter_1F":
+                leave_center(g)
+            else:
+                raise AssertionError(f"cannot reach Cerulean from {g.pos()}")
+        except Whiteout as e:
+            print(f"  [pocket] {e}", flush=True)
+    require(g.st()["map"] == "CeruleanCity", f"Cerulean never came: {g.pos()}")
+    return g.st()
+
+
+def m11_rival(g, ev):
+    """The Cerulean rival ambush (`CeruleanCity/events.json`: the coord
+    triggers at (22..24, 6) while `VAR_MAP_SCENE_CERULEAN_CITY_RIVAL == 0`).
+
+    It is the gate to the second badge: Route 24's grass — and the ODDISH m10
+    wants for Misty — sits behind it, and the city has no other reachable
+    grass. The rival's team is PIDGEOTTO L17 (KEEN_EYE: SMOKESCREEN does
+    nothing, and it SAND_ATTACKs), ABRA L16 (TELEPORT only — a free win),
+    RATTATA L15 and SQUIRTLE L18, whose WATER GUN is ×2 on our fire lead.
+
+    So the leg first does what a player does: it goes back to Route 4's east
+    pocket and raises a second mon on its grass — an EKANS (BITE, 60 power,
+    neutral on water) — then hands the SQUIRTLE to it and switches the
+    CHARMELEON back in for the rest."""
+    patch = ((76, 12), (80, 14))
+
+    def back_to_pocket(_g=None):
+        cerulean_to_pocket(g)
+
+    def top_up(_g=None):
+        pocket_to_cerulean(g)
+        heal_at_center(g, (22, 19), "up", "CeruleanCity_PokemonCenter_1F",
+                       stand=(7, 4))
+        leave_center(g)
+        cerulean_to_pocket(g)
+
+    # Arm Cerulean's Center before the errand: m09 left Route 4's armed, and
+    # Route 4's Center sits on the other side of the cave (the pocket only
+    # connects to the city), so a loss there would strand the leg.
+    cerulean_center(g)
+    cerulean_mart(g, potions=4, balls=2)
+
+    # 1. the fire lead first: it is the safe grinder on this grass (L22 vs
+    # L6-12), the net under the trainee, and the ambush's PIDGEOTTO answer.
+    if g.st()["party"][0]["sp"] != "CHARMELEON":
+        slot = [m["sp"] for m in g.st()["party"]].index("CHARMELEON")
+        g.party_lead(slot)
+    battles = grind_lead(g, target=26, patch=patch, map_name="Route4",
+                         recover=back_to_pocket, heal=top_up, max_battles=120,
+                         item="POTION", avoid_grass=False)
+    print(f"  [rival] CHARMELEON L{g.st()['party'][0]['lv']} after "
+          f"{battles} battles (party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in g.st()['party']]})", flush=True)
+
+    # 2. the second mon: caught here (a catch needs the errand's own walk),
+    # then raised with the Charmeleon as the net — a wipe is what the ladder
+    # catches, but a fainted trainee just means the lead finishes the fight.
+    trainee = catch_partner(g, patch=patch, map_name="Route4", species="RATTATA",
+                            run_from_others=True, balls=4, heal=top_up,
+                            route_back=back_to_pocket, tries=90)
+    print(f"  [rival] caught {trainee['sp']} L{trainee['lv']} "
+          f"({trainee['moves']})", flush=True)
+    # the catch is the last party row, and it may *evolve* on the way up
+    # (RATTATA -> RATICATE at L20), so the slot is what is tracked, not the
+    # species name.
+    slot = len(g.st()["party"]) - 1
+    g.party_lead(slot)
+    require(g.st()["party"][0]["lv"] == trainee["lv"] or
+            g.st()["party"][0]["sp"] in ("RATTATA", "RATICATE"),
+            f"the trainee did not take the lead: {g.st()['party'][0]}")
+    battles = grind_lead(g, target=22, patch=patch, map_name="Route4",
+                         recover=back_to_pocket, heal=top_up, max_battles=120,
+                         item="POTION", avoid_grass=False)
+    lead = g.st()["party"][0]
+    require(lead["sp"] in ("RATTATA", "RATICATE") and lead["lv"] >= 22,
+            f"the second mon ended at {lead['sp']} L{lead['lv']} after "
+            f"{battles} battles")
+    print(f"  [rival] {lead['sp']} L{lead['lv']} ready ({battles} battles, "
+          f"party {[(m['sp'], m['lv'], m['hp']) for m in g.st()['party']]}, "
+          f"bag {g.st()['bag']})", flush=True)
+
+    attempts = 4
+    for attempt in range(1, attempts + 1):
+        try:
+            pocket_to_cerulean(g)
+            heal_at_center(g, (22, 19), "up", "CeruleanCity_PokemonCenter_1F",
+                           stand=(7, 4))
+            leave_center(g)
+            if g.st()["party"][0]["sp"] != "CHARMELEON":
+                s2 = [m["sp"] for m in g.st()["party"]].index("CHARMELEON")
+                g.party_lead(s2)
+            money0 = g.st()["money"]
+            swapped = False
+            g.nav_to(23, 7, tries=120)
+            g.face("up")
+            g.d.press("up")
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+            for _ in range(6):
+                st = g.st()
+                if "cerulean_rival_done" in st["flags"]:
+                    break
+                if g.in_battle_chain(st):
+                    b = g.battle_state()
+                    if not b:
+                        g.wait("battle", 600, must=False)
+                        continue
+                    print(f"  [rival] {b.get('foe')} L{b.get('foe_lv')} "
+                          f"(our {b.get('hp')}/{b.get('max')})", flush=True)
+                    # SQUIRTLE is the fire lead's counter: hand it to the
+                    # trainee (QUICK_ATTACK, neutral on water) and keep the
+                    # lead's EMBER for the birds and the rat.
+                    if b.get("foe") == "SQUIRTLE" and not swapped:
+                        # the trainee's own row (it may be a RATICATE by now)
+                        tslot = len(g.st()["party"]) - 1
+                        if g.st()["party"][tslot]["hp"] == 0:
+                            tslot = None
+                        if tslot is not None and b.get("phase") == "menu":
+                            try:
+                                g.switch_in(tslot)
+                                swapped = True
+                            except AssertionError as e:
+                                print(f"  [rival] switch: {e}", flush=True)
+                    fight(g, moves=["QUICK_ATTACK" if swapped else "EMBER"],
+                          item="POTION", floor=0.6, max_iters=6000)
+                    continue
+                if st["mode"] == "dialog":
+                    g.interact()
+                    continue
+                break
+            st = g.st()
+            if "cerulean_rival_done" in st["flags"]:
+                print(f"  [rival] won on attempt {attempt}: money "
+                      f"{money0} -> {st['money']}", flush=True)
+                break
+            if attempt == attempts:
+                raise AssertionError(f"the ambush never fell: {g.pos()} "
+                                     f"bag {st['bag']}")
+            print(f"  [rival] attempt {attempt}/{attempts} ended at {g.pos()} "
+                  f"— back to the Center", flush=True)
+        except Whiteout as e:
+            if attempt == attempts:
+                raise
+            print(f"  [rival] attempt {attempt}/{attempts}: {e}", flush=True)
+    st = g.st()
+    require("cerulean_rival_done" in st["flags"], "the rival was not beaten")
+    require(g.bag_count("FAME_CHECKER") == 1, f"the FAME CHECKER: {st['bag']}")
+    require(st["money"] > money0, f"the prize did not land: {st['money']}")
+    require(st["map"] == "CeruleanCity", f"off the ambush tile: {g.pos()}")
+    ev("m11", st)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--output", type=Path,
@@ -1121,7 +1439,8 @@ def main():
              "m06_forest": m06_forest,
              "m07_boulder": m07_boulder,
              "m08_route3": m08_route3,
-             "m09_cerulean": m09_cerulean}[mid](g, ev)
+             "m09_cerulean": m09_cerulean,
+             "m11_rival": m11_rival}[mid](g, ev)
             failed_at = None
     except Exception as e:
         status = "fail"
