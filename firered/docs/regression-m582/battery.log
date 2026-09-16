@@ -1,0 +1,62 @@
+M582 三电池报告（2026-09-16，输出目录先 rm -rf）
+
+命令：
+  rm -rf /tmp/m582-content /tmp/m582-play /tmp/m582-vo
+  python3 scripts/content_regression.py --output /tmp/m582-content
+  python3 scripts/playthrough_frlg.py   --output /tmp/m582-play
+  python3 scripts/visual_oracle.py      --output /tmp/m582-vo
+
+=== 1. 内容回归 content_regression.py ===
+  engine_commit 8542982  23 场景，pass 23，calibration False，wall 27.651s
+    pass pallet-npc-dialogue-parity  (10.678s)
+    pass viridian-city-sign-parity  (0.295s)
+    pass viridian-itemball-potion-once-reload  (0.509s)
+    pass route2-itemball-ether-stack-merge-reload  (0.497s)
+    pass mart-buy-potion-and-insufficient-funds  (0.393s)
+    pass league-endgame-ladder  (4.367s)
+    pass warden-hm04-gold-teeth-chain  (0.358s)
+    pass cinnabar-gym-quiz-door  (0.731s)
+    pass vermilion-gym-trash-can-puzzle  (2.163s)
+    pass trainer-tower-single-floor  (1.142s)
+    pass mt-ember-braille-slab  (0.322s)
+    pass pewter-nidoran-call  (0.338s)
+    pass bike-shop-flag-branch  (0.321s)
+    pass credits-cutscene  (0.933s)
+    pass route1-ledge-hop  (0.293s)
+    pass route1-clerk-sample-potion  (0.974s)
+    pass route14-twins-double-battle  (0.701s)
+    pass game-corner-prize-counters  (0.74s)
+    pass game-corner-coin-counter  (0.645s)
+    pass pewter-fatman-famechecker-page  (0.33s)
+    pass mt-moon-famechecker-page  (0.309s)
+    pass flag-driven-object-visibility  (0.277s)
+    pass cut-tree-grows-back-with-the-map  (0.313s)
+
+=== 2. playthrough_frlg.py ===
+  status pass  reached None  error None
+
+=== 3. visual_oracle.py ===
+  19 场景，calibration_ok True，wall 97.8s
+    pass bedroom                   0px (0.0000%) offset=[0, 0] bbox=None
+    pass house_1f                  0px (0.0000%) offset=[0, 0] bbox=None
+    pass pallet_outdoor            0px (0.0000%) offset=[0, 0] bbox=None  排除带 [[32, 96, 112, 160]] 内 0px
+    pass battle_intro              0px (0.0000%) offset=[0, 0] bbox=None
+    pass battle_oaks_lab_rival     0px (0.0000%) offset=[0, 0] bbox=None
+    pass battle_moves              0px (0.0000%) offset=[0, 0] bbox=None
+    pass battle_sendout            0px (0.0000%) offset=[0, 0] bbox=None
+    pass menu_start                0px (0.0000%) offset=[0, 0] bbox=None
+    pass bag_open                  0px (0.0000%) offset=[0, 0] bbox=None
+    pass mail_read                 0px (0.0000%) offset=[0, 0] bbox=None
+    pass mail_read_text            0px (0.0000%) offset=[0, 0] bbox=None
+    pass field_party               0px (0.0000%) offset=[0, 0] bbox=None
+    pass field_party_menu          0px (0.0000%) offset=[0, 0] bbox=None
+    pass summary_info              0px (0.0000%) offset=[0, 0] bbox=None
+    pass summary_skills            0px (0.0000%) offset=[0, 0] bbox=None
+    pass summary_moves             0px (0.0000%) offset=[0, 0] bbox=None
+    pass summary_moves_info        0px (0.0000%) offset=[0, 0] bbox=None
+    pass summary_flip             26px (0.0677%) offset=[0, 0] bbox=[60, 32, 184, 160]  排除带 [[150, 126, 240, 138]] 内 0px
+    pass double_battle             0px (0.0000%) offset=[0, 0] bbox=None
+  校准 rom_self_zero=0px ours_self_zero=0px injection_detected=64px bbox=[100, 70, 108, 78]
+
+结论：内容回归 23/23 PASS；playthrough m01–m05 全 pass；
+      visual oracle 19 场景（18 个 0px + summary_flip 26px = 0.0677%）+ 校准 3/3。
