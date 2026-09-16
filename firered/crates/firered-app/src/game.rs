@@ -7495,7 +7495,17 @@ impl FireRedGame {
     /// script" (`gotobeatenscript` then falls back to the after-battle
     /// address, i.e. the statement below).
     fn trainer_event_script(cmd: &str, args: &[&str]) -> Option<String> {
-        let idx = if cmd == "trainerbattle_double" { 4 } else { 3 };
+        // Only the three forms that *have* the argument: the rematch and
+        // early-rival macros end in a text label or a flags word instead
+        // (`trainerbattle_rematch_double TRAINER, intro, lose, not_enough`),
+        // and reading one of those as an event script would send the script
+        // into a text block (M588).
+        let idx = match cmd {
+            "trainerbattle_single" => 3,
+            "trainerbattle_double" => 4,
+            "trainerbattle_no_intro" => return None,
+            _ => return None,
+        };
         let name = *args.get(idx)?;
         if name.is_empty() || name == "FALSE" || name == "TRUE" {
             return None;
@@ -7513,10 +7523,8 @@ impl FireRedGame {
             .or_else(|| firered_data::object_scripts::get_trigger(script_label))?;
         for body in rec.stmts.values() {
             for stmt in body {
-                if stmt.cmd.starts_with("trainerbattle_") {
-                    if let Some(label) = Self::trainer_event_script(stmt.cmd, &stmt.args) {
-                        return Some(label);
-                    }
+                if let Some(label) = Self::trainer_event_script(stmt.cmd, &stmt.args) {
+                    return Some(label);
                 }
             }
         }
@@ -40987,6 +40995,54 @@ mod tests {
             g.defeated_trainers.iter().any(|t| t == "CAMPER_LIAM"),
             "the gym's own trainer flag: {:?}",
             g.defeated_trainers
+        );
+    }
+
+    /// M588：只有 `trainerbattle_single` / `_double` **有**事件脚本这个参数。
+    /// rematch 族末尾是"人数不够"的文本标签、earlyrival 末尾是旗标字，把它们
+    /// 当成事件脚本会让脚本跳进一段文本（Route 12 那对年轻情侣的
+    /// `trainerbattle_rematch_double` 正是这种——视觉 oracle 的 double_battle
+    /// 场景一眼照出来）。
+    #[test]
+    fn only_the_forms_that_carry_an_event_script_report_one() {
+        let args = ["TRAINER_X", "Intro", "Lose", "EventScript", "NO_MUSIC"];
+        assert_eq!(
+            FireRedGame::trainer_event_script("trainerbattle_single", &args),
+            Some("EventScript".to_string())
+        );
+        assert_eq!(
+            FireRedGame::trainer_event_script("trainerbattle_double", &args),
+            Some("NO_MUSIC".to_string()),
+            "the double form's fifth argument is the script"
+        );
+        assert_eq!(
+            FireRedGame::trainer_event_script("trainerbattle_no_intro", &args),
+            None
+        );
+        assert_eq!(
+            FireRedGame::trainer_event_script("trainerbattle_rematch_double", &args),
+            None,
+            "the rematch form's fourth argument is a text label"
+        );
+        assert_eq!(
+            FireRedGame::trainer_event_script("trainerbattle_earlyrival", &args),
+            None
+        );
+        assert_eq!(
+            FireRedGame::trainer_event_script("trainerbattle_single", &["T1", "I", "L"]),
+            None,
+            "the macro's default `FALSE` means no script"
+        );
+        assert_eq!(
+            FireRedGame::trainer_event_script("trainerbattle_single", &["T1", "I", "L", "FALSE"]),
+            None
+        );
+        // …and the object-side lookup agrees: Route 12's couple has no event
+        // script even though the record carries a rematch block.
+        assert_eq!(FireRedGame::object_event_script("Route12_EventScript_Gia"), None);
+        assert_eq!(
+            FireRedGame::object_event_script("PewterCity_Gym_EventScript_Brock"),
+            Some("PewterCity_Gym_EventScript_DefeatedBrock".to_string())
         );
     }
 
