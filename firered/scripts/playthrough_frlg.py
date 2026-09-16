@@ -14,7 +14,8 @@ Milestones:
   m05_dex         deliver to Oak -> POKéDEX + five POKé BALLs
   m06_forest      north gate -> Route 2 -> Viridian Forest -> Pewter City
   m07_boulder     Pewter Gym -> BROCK -> the Boulder Badge (+ his TM39)
-  m08_route3      Route 3 -> Mt Moon -> Route 4 -> Cerulean City (no MISTY)
+  m08_route3      Route 3 -> Mt Moon's west door (potions + a second mon)
+  m09_cerulean    across Mt Moon: DOME FOSSIL -> Route 4 -> Cerulean City
 
 Exit 0 only when every milestone is reached. Wild battles are fought with
 real A taps; a whiteout consumes a retry and the run replans from the map
@@ -22,13 +23,14 @@ the game dropped the player on (experience is kept, so each attempt
 continues stronger).
 """
 import argparse
+import traceback
 import json
 import subprocess
 import tempfile
 import time
 from pathlib import Path
 
-from frlg import Game, m01_boot, require
+from frlg import Game, Whiteout, m01_boot, require
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -40,15 +42,17 @@ MILESTONES = [
     ("m05_dex", "parcel delivered: POKéDEX + five POKé BALLs"),
     ("m06_forest", "Viridian's north gate, Route 2, Viridian Forest, Pewter"),
     ("m07_boulder", "Pewter Gym: BROCK beaten, the Boulder Badge + TM39"),
-    ("m08_route3", "Route 3 into Mt Moon's first room"),
+    ("m08_route3", "Route 3 into Mt Moon's first room (potions + a partner)"),
+    ("m09_cerulean", "Mt Moon crossed: DOME FOSSIL, Route 4, Cerulean City"),
 ]
 
 
-def enter_warp(g, tile, direction, expect_map=None, steps=20):
-    """nav_to the tile in front of `tile`, step onto it, wait for control."""
+def enter_warp(g, tile, direction, expect_map=None, steps=20, item=None):
+    """nav_to the tile in front of `tile`, step onto it, wait for control.
+    `item` rides through to `nav_to` for the walk's own battles."""
     x, y = tile
     dx, dy = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}[direction]
-    g.nav_to(x - dx, y - dy)
+    g.nav_to(x - dx, y - dy, item=item)
     g.face(direction)
     g.d.press(direction)
     g.step(steps)
@@ -345,10 +349,12 @@ def heal_at_center(g, warp_tile, direction, center_map, stand=(7, 4), nurse_dir=
     nurse_heal(g, center_map, stand, nurse_dir)
 
 
-def fight(g, move=None, max_iters=900):
+def fight(g, move=None, max_iters=900, item=None, floor=0.45):
     """Play a battle out by mashing A, but when `move` is named walk the move
     cursor onto it every turn — a player picks their answer to the foe's type
     (`battle_loop`'s first-move default would keep SCRATCHing a Rock type).
+    With `item` the turn goes to the bag instead whenever the active mon is
+    under `floor` of its bar and the item is still in the bag.
     Post-battle text boxes are paged out the same way."""
     for _ in range(max_iters):
         st = g.st()
@@ -356,6 +362,12 @@ def fight(g, move=None, max_iters=900):
         if mode in ("battle", "dbattle"):
             b = st.get("battle") or {}
             msg = b.get("msg", "")
+            if (item is not None and b.get("phase") == "menu"
+                    and b.get("hp", 0) > 0
+                    and b["hp"] * 100 < b.get("max", 1) * 100 * floor
+                    and g.bag_count(item) > 0):
+                g.use_item_in_battle(item)
+                continue
             idx = None
             if move is not None and b.get("phase") == "moves":
                 idx = next((i for i, m in enumerate(st["party"][0]["moves"])
@@ -374,6 +386,10 @@ def fight(g, move=None, max_iters=900):
                 g.d.press("a")
                 g.step(10)
             if "No PP left" in msg:
+                # the picked move is dry: the port keeps the refusal up until
+                # another slot is chosen, so walk one slot down and take it
+                g.d.press("down")
+                g.step(4)
                 g.tap("a")
         elif mode in ("encounter", "sight"):
             g.wait("battle", 600)
@@ -699,14 +715,15 @@ def recover_pewter(g):
     raise AssertionError(f"Pewter recovery failed at {g.pos()}")
 
 
-def to_mt_moon(g):
-    """Into Mt Moon's first room from anywhere on the east leg: Pewter (or its
-    Center after a whiteout), or already on Route 3 / Route 4."""
+def pewter_to_route3(g):
+    """Pewter's east road onto Route 3 (the running-shoes aide's own trigger
+    row hands the shoes over on the way) — the shared first hop of both the
+    cave approach and the Route 3 catch."""
     for _ in range(6):
-        m = g.st()["map"]
-        if m == "MtMoon_1F":
+        if g.st()["map"] == "Route3":
             return g.st()
-        if m in ("PewterCity", "PewterCity_PokemonCenter_1F", "Route2"):
+        if g.st()["map"] in ("PewterCity", "PewterCity_PokemonCenter_1F",
+                             "Route2"):
             recover_pewter(g)
             if g.st()["party"][0]["hp"] * 2 <= g.st()["party"][0]["max"]:
                 heal_at_center(g, (17, 25), "up",
@@ -724,10 +741,41 @@ def to_mt_moon(g):
                                                 for n in g.d.npcs()),
                          frames=6000, what="the running-shoes aide's scene")
             walk_to_map(g, "right", "Route3")
+        else:
+            raise AssertionError(f"cannot reach Route 3 from {g.pos()}")
+    raise AssertionError(f"Pewter -> Route 3 failed at {g.pos()}")
+
+
+def route3_to_pewter(g):
+    """The other way over the same edge: Route 3's west corridor (rows 9-11)
+    walks back onto Pewter's east road. The catch errand's heal stop needs it
+    — `to_pewter` alone only knows Pewter's own side of the leg."""
+    for _ in range(6):
+        m = g.st()["map"]
+        if m in ("PewterCity", "PewterCity_PokemonCenter_1F", "Route2"):
+            return recover_pewter(g)
+        if m == "Route3":
+            g.nav_to(1, 10, tries=200)
+            walk_to_map(g, "left", "PewterCity")
+        else:
+            raise AssertionError(f"cannot reach Pewter from {g.pos()}")
+    raise AssertionError(f"Route 3 -> Pewter failed at {g.pos()}")
+
+
+def to_mt_moon(g, item=None):
+    """Into Mt Moon's first room from anywhere on the east leg: Pewter (or its
+    Center after a whiteout), or already on Route 3 / Route 4. `item` is the
+    potion `nav_to` spends when the lead drops low on the march."""
+    for _ in range(6):
+        m = g.st()["map"]
+        if m == "MtMoon_1F":
+            return g.st()
+        if m in ("PewterCity", "PewterCity_PokemonCenter_1F", "Route2"):
+            pewter_to_route3(g)
         if g.st()["map"] == "Route3":
             # Route 3's zigzag: out its north edge (the Route 4 connection,
             # offset 60 from Route 4's x 8) at the x 68..75 corridor
-            g.nav_to(70, 2, tries=160)
+            g.nav_to(70, 2, tries=160, item=item)
             walk_to_map(g, "up", "Route4")
         if g.st()["map"] == "Route4_PokemonCenter_1F":
             leave_center(g)
@@ -736,13 +784,122 @@ def to_mt_moon(g):
     raise AssertionError(f"Mt Moon approach failed at {g.pos()}")
 
 
-def m08_route3(g, ev):
-    """The bonus leg: back out of the gym and east — Pewter's east road, Route
-    3's zigzag, up to Route 4 and in through Mt Moon's west door.
+def buy_potions(g, qty=3, repels=0, attempts=4):
+    """The Pewter mart on (28,18): in through the door, up to the clerk's
+    counter, `qty` potions and `repels` repels over the counter (the leg's own
+    trainer prizes pay for them), and back out through the mat. The walk rides
+    a whiteout ladder: a loss on the way just means the game dropped the
+    player at a Center and the whole errand starts over."""
+    for attempt in range(1, attempts + 1):
+        try:
+            _buy_potions(g, qty, repels)
+            return
+        except Whiteout as e:
+            if attempt == attempts:
+                raise
+            print(f"  [mart] attempt {attempt}/{attempts}: {e} — "
+                  f"back on the road from {g.pos()}", flush=True)
 
-    (Crossing the cave to the Cerulean side is the next step, not this
-    milestone: one mon carries the leg and the cave's trainers plus its wilds
-    need more levels than the Route 2 grass gives quickly. notes.md says so.)"""
+
+def _buy_potions(g, qty, repels=0):
+    to_pewter(g)
+    g.nav_to(28, 19, tries=80)   # the sidewalk under the mart's door
+    g.face("up")
+    g.d.press("up")
+    g.step(20)
+    g.wait("control_ready", 600, must=False)
+    require(g.st()["map"] == "PewterCity_Mart", f"the mart door: {g.pos()}")
+    # the clerk is behind the counter at (2,4): the aisle tile below it
+    g.nav_to(2, 5, tries=40)
+    g.face("up")
+    g.d.press("a")
+    g.step(8)
+    g.wait("shop_open", 600)
+    g.shop_buy("POTION", qty)
+    g.shop_buy("REPEL", repels)
+    for _ in range(6):
+        if g.st()["mode"] == "overworld":
+            break
+        if g.st()["mode"] == "dialog":
+            g.interact()
+        else:
+            g.d.press("b")
+            g.step(6)
+    require(g.st()["mode"] == "overworld", f"still in the shop: {g.st()['mode']}")
+    require(g.bag_count("POTION") >= qty,
+            f"the potions did not reach the bag: {g.st()['bag']}")
+    require(g.bag_count("REPEL") >= repels,
+            f"the repels did not reach the bag: {g.st()['bag']}")
+    g.nav_to(4, 6, tries=40)
+    g.face("down")
+    g.d.press("down")
+    g.step(20)
+    g.wait("control_ready", 600, must=False)
+    require(g.st()["map"] == "PewterCity", f"the mart exit: {g.pos()}")
+
+
+def catch_partner(g, patch=((34, 12), (44, 12)), tries=40, balls=4, heal=None):
+    """Route 3's grass, walked until something jumps out — then a ball
+    instead of a fight (the spare body the cave leg wants). Trainer sights on
+    the way are fought out as usual. `heal` (a callback that walks the player
+    to a Center and back) is spent when the lead drops under two thirds and
+    after a whiteout, the same budget `grind_lead` runs on. Returns the new
+    party row."""
+    caught0 = g.st()["dex"][1]
+    lap = 0
+    for _ in range(tries):
+        try:
+            st = g.st()
+            if len(st["party"]) >= 2:
+                return st["party"][1]
+            if st["mode"] == "dialog":
+                g.interact()
+                continue
+            if clear_prompts(g):
+                continue
+            if g.in_battle_chain(st):
+                b = g.battle_state()
+                if not b:
+                    # the sight/encounter intro is still rolling: only once
+                    # the battle itself exists can it be told apart
+                    g.wait("battle", 600, must=False)
+                    b = g.battle_state()
+                if not b or b.get("trainer"):
+                    g.battle_loop(max_iters=900)     # a Route 3 sight
+                else:
+                    g.catch_mon(balls=balls)
+                continue
+            if heal is not None and st["party"][0]["hp"] * 3 <= st["party"][0]["max"] * 2:
+                heal()
+                continue
+            if st["map"] != "Route3":
+                pewter_to_route3(g)
+                continue
+            target = patch[lap % 2]
+            lap += 1
+            # walk into the grass but stop at the encounter: this errand
+            # throws a ball at it, it does not fight it away
+            g.nav_to(*target, tries=30, avoid_grass=False, fight=False)
+        except Whiteout as e:
+            # the grass ate the party: the game dropped the player at a
+            # Center with a live team, so the errand just starts over
+            if heal is None:
+                raise
+            print(f"  [catch] {e} — topping up", flush=True)
+            heal()
+    raise AssertionError(
+        f"Route 3's grass showed no catchable mon in {tries} laps "
+        f"(dex caught {caught0} -> {g.st()['dex'][1]})")
+
+
+def m08_route3(g, ev):
+    """The bonus leg: back out of the gym and east — the Route 2 grind, then
+    the two things a player does before a cave (the Pewter mart's potions and
+    a second mon caught in Route 3's grass), Route 3's zigzag, up to Route 4
+    and in through Mt Moon's west door.
+
+    (Crossing the cave is m09's job: one mon alone wore out in there —
+    docs/regression-m589/notes.md has the 199-battle, 18-whiteout ledger.)"""
     g.nav_to(6, 13)
     enter_warp(g, (6, 14), "down", expect_map="PewterCity")
     # a couple of levels first: Route 3's five trainers are L9-14 sights
@@ -753,6 +910,24 @@ def m08_route3(g, ev):
         leave_center(g)
         to_route2_north(g)
 
+    def top_up(attempts=3):
+        """The Pewter Center, from wherever the walk (or a whiteout) left the
+        player — the catch errand's own heal stop."""
+        for attempt in range(1, attempts + 1):
+            try:
+                if g.st()["map"] == "PewterCity_PokemonCenter_1F":
+                    nurse_heal(g, "PewterCity_PokemonCenter_1F", (7, 4))
+                else:
+                    route3_to_pewter(g)
+                    heal_at_center(g, (17, 25), "up",
+                                   "PewterCity_PokemonCenter_1F", stand=(7, 4))
+                leave_center(g)
+                return
+            except Whiteout as e:
+                if attempt == attempts:
+                    raise
+                print(f"  [heal] attempt {attempt}/{attempts}: {e}", flush=True)
+
     to_route2_north(g)
     battles = grind_lead(g, target=18, patch=((3, 3), (7, 7)),
                          map_name="Route2", recover=to_route2_north,
@@ -760,6 +935,13 @@ def m08_route3(g, ev):
     lead = g.st()["party"][0]
     require(lead["lv"] >= 18,
             f"the east leg's grind ended at L{lead['lv']} after {battles} battles")
+    # the cave kit: potions over the Pewter counter and a second mon from
+    # Route 3's grass. Wild battles pay no prize money, so the trainers
+    # already fought are what the purse holds.
+    buy_potions(g, 8, repels=4)
+    partner = catch_partner(g, heal=top_up)
+    print(f"  [route3] partner {partner['sp']} L{partner['lv']}, "
+          f"potions {g.bag_count('POTION')} in the bag", flush=True)
     for attempt in range(1, 5):
         try:
             to_mt_moon(g)
@@ -776,7 +958,128 @@ def m08_route3(g, ev):
     # leg's grind took it to (it may be *fainted* — the cave is a grind)
     require(st["party"][0]["sp"] == "CHARMELEON", f"the lead is {st['party'][0]}")
     require(st["party"][0]["lv"] >= 18, f"the lead lost levels: {st['party'][0]}")
+    require(len(st["party"]) >= 2, f"no partner was caught: {st['party']}")
+    require(g.bag_count("POTION") >= 1, f"the potions are gone: {st['bag']}")
     ev("m08", st)
+
+
+def mt_moon_exit_west(g, item="POTION"):
+    """Out of the cave by the door the leg came in through: 1F's (18,37) is
+    a two-way warp *tile* on the map's south edge, so it is stepped on from
+    the side (`notes.md` §1)."""
+    for _ in range(8):
+        m = g.st()["map"]
+        if m == "Route4":
+            return g.st()
+        if m in ("MtMoon_1F", "MtMoon_B1F"):
+            g.nav_to(19, 37, tries=240, item=item)
+            g.face("left")
+            g.d.press("left")
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+        elif m == "MtMoon_B2F":
+            enter_warp(g, (5, 10), "up", expect_map="MtMoon_B1F", item=item)
+        else:
+            raise AssertionError(f"cannot walk out of the cave from {g.pos()}")
+    raise AssertionError(f"the west door did not open: {g.pos()}")
+
+
+def m09_cerulean(g, ev):
+    """Across Mt Moon: down to B2F's fossil room for the DOME FOSSIL, then
+    out the east mouth onto Route 4 and east into Cerulean City.
+
+    The doors are the ones measured for M589 (docs/regression-m589/notes.md
+    §1): 1F (5,6) -> B1F (3,3); B1F (22,18) -> B2F (25,21); B2F (5,10) back
+    up to B1F; B1F (45,4) out onto Route 4. Every hop is skipped when it is
+    already behind the walk and the whole leg rides a whiteout ladder, so a
+    loss restarts it from whichever Center the game dropped the player on
+    (`to_mt_moon` covers Pewter's, Route 2 and Route 4). The kit m08 bought
+    rides along: `nav_to(item=…)` spends a potion whenever the lead drops
+    under half, a REPEL covers the two long stretches (the cave's wilds are
+    all under the lead's level, so the 100 steps are quiet), and the caught
+    partner is the body the port sends in when the lead faints."""
+    cave = ("MtMoon_1F", "MtMoon_B1F", "MtMoon_B2F")
+
+    def has_fossil(st=None):
+        st = st or g.st()
+        return any(b.startswith("DOME_FOSSIL") for b in st["bag"])
+
+    def repel():
+        if g.bag_count("REPEL") > 0 and not g.in_battle_chain():
+            print(f"  [moon] repel up at {g.pos()}", flush=True)
+            g.field_use_item("REPEL")
+
+    # Arm the respawn beside the cave first (M587): Route 4's own Center is
+    # then the heal point a loss inside hands the player, a handful of tiles
+    # from the door. m08 leaves the player just inside the west door, so the
+    # leg starts by walking back out for it.
+    if g.st()["map"] in cave:
+        mt_moon_exit_west(g)
+    if g.st()["map"] in ("Route4", "Route4_PokemonCenter_1F"):
+        heal_at_center(g, (12, 5), "up", "Route4_PokemonCenter_1F", stand=(7, 4))
+
+    attempts = 6
+    for attempt in range(1, attempts + 1):
+        try:
+            if g.st()["map"] not in cave:
+                to_mt_moon(g, item="POTION")
+            if g.st()["map"] == "MtMoon_1F":
+                repel()
+                enter_warp(g, (5, 6), "up", expect_map="MtMoon_B1F", item="POTION")
+            if g.st()["map"] == "MtMoon_B1F" and not has_fossil():
+                enter_warp(g, (22, 18), "right", expect_map="MtMoon_B2F",
+                           item="POTION")
+            if g.st()["map"] == "MtMoon_B2F" and not has_fossil():
+                repel()
+                g.nav_to(13, 8, tries=240, item="POTION")
+                g.face("up")
+                g.d.press("a")
+                g.step(8)
+                for _ in range(40):
+                    if has_fossil():
+                        break
+                    if g.st()["mode"] == "dialog":
+                        g.tap("a")       # YES is the default row
+                    else:
+                        g.step(6)
+                require(has_fossil(), "the DOME FOSSIL was not handed over")
+            if g.st()["map"] == "MtMoon_B2F":
+                enter_warp(g, (5, 10), "up", expect_map="MtMoon_B1F",
+                           item="POTION")
+            if g.st()["map"] == "MtMoon_B1F":
+                enter_warp(g, (45, 4), "up", expect_map="Route4", item="POTION")
+            if g.st()["map"] == "Route4":
+                # Route 4 is drawn in hop-connected pieces (`debug_map_snapshot`
+                # marks the ledges 'l' since M590): the cave door's road is one
+                # component, and the Cerulean edge is reached from it by
+                # hopping the ledge at (76,10) — stand at (76,9) and press
+                # down, the jump carries two tiles.
+                g.nav_to(76, 9, tries=200, item="POTION")
+                g.face("down")
+                g.d.press("down")
+                g.step(36)
+                g.wait("control_ready", 600, must=False)
+                require(g.pos()[2] >= 11, f"the ledge hop did not land: {g.pos()}")
+                g.nav_to(106, 10, tries=200, item="POTION")
+                walk_to_map(g, "right", "CeruleanCity")
+            break
+        except Whiteout as e:
+            if attempt == attempts:
+                raise
+            print(f"  [moon] attempt {attempt}/{attempts}: whiteout at {e} — "
+                  f"back in from {g.pos()}", flush=True)
+        except AssertionError as e:
+            if attempt == attempts:
+                raise
+            print(f"  [moon] attempt {attempt}/{attempts} ended at {g.pos()} "
+                  f"({e}) — replanning", flush=True)
+    st = g.st()
+    require(st["map"] == "CeruleanCity", f"Cerulean arrival failed: {g.pos()}")
+    require(has_fossil(st), f"no fossil in the bag: {st['bag']}")
+    require("FLAG_GOT_DOME_FOSSIL" in st["flags"], "FLAG_GOT_DOME_FOSSIL")
+    require("FLAG_GOT_FOSSIL_FROM_MT_MOON" in st["flags"],
+            "FLAG_GOT_FOSSIL_FROM_MT_MOON")
+    ev("m09", st)
 
 
 def main():
@@ -817,7 +1120,8 @@ def main():
              "m05_dex": m05_dex,
              "m06_forest": m06_forest,
              "m07_boulder": m07_boulder,
-             "m08_route3": m08_route3}[mid](g, ev)
+             "m08_route3": m08_route3,
+             "m09_cerulean": m09_cerulean}[mid](g, ev)
             failed_at = None
     except Exception as e:
         status = "fail"
@@ -830,6 +1134,9 @@ def main():
         except Exception:
             where = "?"
         error = f"{failed_at or '?'}: {type(e).__name__}: {e} — at {where}"
+        # the report keeps the Python stack too: the message alone does not
+        # say *which* walk raised (a whiteout can surface far from its cause)
+        progress["traceback"] = traceback.format_exc()
     finally:
         g.close()
     progress["status"] = status
