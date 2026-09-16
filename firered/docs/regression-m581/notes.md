@@ -168,3 +168,12 @@ battler 链（battle_util.c:722-741，逐只跑完整条）
 - 单打把"混乱"存进 `player_status`（`StatusCondition::Confusion`），所以同一回合里
   THRASH 的疲劳混乱会让随后的 YAWN 不生效（`ent_yawn` 只在状态为 None 时入睡）——
   这是端口既有的状态模型，不是本轮引入的，测试因此把两条拆开断言。
+
+## 主代理复跑（推送前）
+
+三份报告由主代理在**推送前 HEAD `6d32e0c`** 上重跑并覆盖（`engine_commit` 现即该
+提交）：content **23/23**、playthrough **m01–m05**、visual **19 场景**（18×0px +
+`summary_flip` 26px）+ **校准 3/3**；另跑 `cargo test -p firered-app` **1050 通过 /
+0 失败**、`-p firered-data` **270 通过**；并抽验 notes 里"TAUNT 到期原作没有文案"
+一条——`data/battle_scripts_1.s` 只有 `STRINGID_PKMNFELLFORTAUNT` /
+`STRINGID_PKMNCANTUSEMOVETAUNT`，确无到期播报，该说法成立。
