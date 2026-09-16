@@ -3,15 +3,31 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M586：地图脚本表接进执行层）**：
-522 个里程碑小节、586 轮迭代；本机测试 **1336** 全绿（app 1066 + data 270），另有
+**当前状态（M587：地图脚本清障——按依赖表顶部逐条收）**：
+523 个里程碑小节、587 轮迭代；本机测试 **1345** 全绿（app 1074 + data 271），另有
 三个电池：内容回归 **23/23**、playthrough m01–m05、
 visual oracle **二十一**场景——**18 个 0px**，另有 `summary_flip` 26px（历史遗留）、
 `battle_move_anim` **223px**、`battle_move_anim_growl` **371px**（两者 needs_review），
 校准 3/3，外加 `scripts/verify_story_text.py`（192 行 0 diff）与
-`scripts/verify_script_coverage.py`（对象 **1215/1250 runnable / 127 命令 / 53 个
-special 名字**；**地图脚本 163 张图 / 209 标签 / 79 可跑**；触发器 **458/491**；
+`scripts/verify_script_coverage.py`（对象 **1217/1250 runnable / 134 命令 / 56 个
+special 名字**；**地图脚本 163 张图 / 209 标签 / 174 可跑**；触发器 **463/491**；
 0 problems、注错校准 3/3）。
+
+最近一轮（M587）按 M586 那张**阻塞依赖表**（`scripts/blocking_dependencies.py` 的
+"独挡"列）从顶部清障：命令补了 `setworldmapflag` / `setrespawn` /
+`setobjectmovementtype` / `setobjectxyperm` / `turnobject` / `setweather` /
+`doweather` / `savebgm`（连 `fadedefaultbgm` 一起摆对——地图自己的曲子 vs 存档里
+那条、后者由回野外时的 `Overworld_PlaySpecialMapMusic` 消费），`special` 补了
+`StartOldManTutorialBattle`（WEEDLE L5 教学战）、`DoPokemonLeagueLightingEffect`
+（照明任务的状态机；调色板未画）、`EnterColosseumPlayerSpot`（**no-op**：端口无联机，
+依据写在实现处）。**地图脚本 79 → 174 可跑**（被拒 130 → 35）、对象 1215 → **1217**、
+触发器 458 → **463**；被拒三张表 35/33/130 → **33/28/35**。
+顺带修掉一个旧账：`setobjectmovementtype` / `setobjectxyperm` 写的是**模板**
+（进图装载、`OnTransition` 改写、出生读取、下次进图回到地图头），旧实现只写活着
+NPC 的 `home`（而 `OnTransition` 时那还是上一张图的列表）⇒ 出生点其实没生效过。
+测试 +9（app **1074** / data **271**），既有 1336 条一条没红。刷新后的依赖表在
+`docs/regression-m587/dependencies.md`（M586 那份留作基线）。详见
+`docs/regression-m587/notes.md`。
 
 最近一轮（M586）照审阅者的结构性意见，把**每张图自己的 `<Map>_MapScripts::` 表**
 接进同一执行层：新增 `assets/scripts/map_scripts.json`（163 张图 / 209 标签 / 79 可跑），
@@ -15117,3 +15133,77 @@ bbox 把 263px 分块定位再逐块修，再照 M583 的做法加**第二招 GR
 - [] 下一刀：**把"地形/演出"那批命令补上**（`setworldmapflag` + `setrespawn` +
       `setobjectmovementtype` + `turnobject` 一条线能把最挡路的一批地图脚本解锁，
       再按 `MAP_SCRIPTS_HAND_WRITTEN` 的清单逐张拆手写场面）。
+
+## 里程碑（第五百八十七轮：地图脚本清障——按依赖表顶部逐条收）
+
+M586 交付时留了张**阻塞依赖表**（`scripts/blocking_dependencies.py` → 从资产现算
+"每条被拒脚本卡在谁手上"，`独挡` = 只差它一条就能跑的脚本数）。这一轮就按那张表的
+顶部清障：先做独挡高的，再做顺手的，每做完一项复跑一次看独挡下降。
+
+- **七个命令**（各自的锚点与近似见 `docs/regression-m587/notes.md`）：
+  - `setworldmapflag`（src/scrcmd.c:597-603 → `MapPreview_SetFlag`）——端口的区域
+    地图**就是**旗标层，所以置旗标即可。基线挡住 **51 / 独挡 40**。
+  - `setrespawn`（:2074-2080 → `SetLastHealLocationWarp`）——新资产
+    `assets/heal_locations.json`（`scripts/extract_heal_locations.py` 抽 20 条）+ 端口
+    `firered-data::heal_locations`；落点照 `SetWhiteoutRespawnWarpAndHealerNpc`
+    （src/heal_location.c:80-120）：默认 (7,4)，玩家的家 (8,5)、Indigo Plateau (13,12)、
+    一之岛中心 (5,4)、训练家塔大堂 (4,11) 各有自己的。基线 21 / 17。
+  - `setobjectmovementtype`（:1162-1169）+ `setobjectxyperm`（:1084-1093）——写的是
+    **模板**。顺带修掉旧账：模板的寿命是**一次进图**
+    （`LoadObjEventTemplatesFromHeader` 每次进图重拷地图头的行 → `OnTransition` 改它
+    → `InitMap()` 出生读它，src/overworld.c:405-436/:757-772），旧实现只改活着 NPC 的
+    `home`，而 `OnTransition` 跑时 `self.npcs` 还是上一张图的列表 ⇒ 出生点没生效过。
+    现在 `object_template_writes`（进图清、出生读，localId 按刚装载的对象表查），
+    `enter_map` 的顺序也摆正（新图与新对象表在 `OnTransition` 之前就位）。
+  - `turnobject`（:1153-1160）——NPC 朝向，含 `LOCALID_PLAYER`（港口 / 五岛别墅的
+    OnWarp 这么用）。
+  - `setweather`（:685-691）/ `doweather`（:699-703）——**只做状态**
+    （`saved_weather` / `field_weather`，粒子与调色板层未画，notes 里写明）。
+  - `savebgm`（:933-937）——记 `saved_bgm`；`fadedefaultbgm` 一并改对：原作
+    `Overworld_ChangeMusicToDefault` 放的是**地图自己的**曲子（:1089-1094），存档里
+    那条的消费者是 `Overworld_PlaySpecialMapMusic`（:1014-1046）——也就是每个战斗
+    收尾时的 `CB2_ReturnToFieldContinueScriptPlayMapMusic`（src/battle_setup.c:422/
+    :444/:922），端口在"战斗收尾回野外"那块照它接上 `play_special_map_music`。
+- **三个 `special`**：
+  - `StartOldManTutorialBattle`（src/battle_setup.c:301-308）——WEEDLE **L5** 野生战
+    （`pending_encounter` + `ScriptWait::Battle`，脚本的 `waitstate` 打完接着跑），
+    类型旗标记在 `tutorial_battle`（随战斗结束清）。老头代投球的
+    `battle_controller_oak_old_man` 与切片转场未做。基线挡住 3 / 独挡 3。
+  - `DoPokemonLeagueLightingEffect`（src/field_specials.c:2133-2158 + 两个 task）——
+    三间房 `OnResume` 调它。端口把**任务状态**照原样存（哪张表 / 第几步 / 剩几帧，
+    两张表与步数照原作常量：四天王房 `{40,12×10}`、冠军房 `{20,8×7}`），每帧步进，
+    条件也照抄（`FLAG_TEMP_2` 立着、`FLAG_TEMP_5` 不立时走表；`FLAG_TEMP_3` 立着走
+    `Task_Cancel…` 那支、等 `FLAG_TEMP_4`）。**调色板未画**（端口没有 BG 调色板槽）。
+  - `EnterColosseumPlayerSpot`（src/cable_club.c:964-972）——**no-op**：原作把帧交给
+    联机对战设置，端口没有线缆/无线链路可等，与 M578 的 `CloseLink` 同一条理由，
+    脚本继续跑、世界不动。
+- **数字**：三张表的被拒数 对象 35→**33**、触发器 33→**28**、地图脚本 130→**35**；
+  runnable 1215→**1217** / 458→**463** / **79→174**；命令 127→**134**、`special`
+  53→**56**。刷新后的依赖表 `docs/regression-m587/dependencies.md`，基线
+  `docs/regression-m586/dependencies.md` 原样保留。
+- **测试 +9**（app 1066 → **1074**，data 270 → **271**）：口径都是"进图 → 状态就位"
+  而不是单测命令——区域地图旗标（幂等）、**白屏醒来在新中心**（含 Indigo 的专属落点）、
+  Cinnabar 渡轮支的 `setobjectxyperm`+`setobjectmovementtype`+`savebgm`（含"回野外放
+  回来"和"下次进图回到地图头"）、别墅 OnWarp 把玩家拨向北、石板房的天气（解锁支不
+  动天气）、联盟照明（冠军房/四天王房两张表、`FLAG_TEMP_2` 门、取消支）、老头教学战
+  端到端（打完拿 TEACHY TV）、对战场 no-op（世界一个数值没变）、heal 表资产。既有
+  1336 条一条没红。
+- **电池**：三电池全跑（先 `rm -rf`），报告归档 `docs/regression-m587/`（含
+  `battery.log`）：content **23/23**、playthrough m01–m05、visual oracle 21 场景
+  （18×0px + `summary_flip` 26px + 两个 needs_review）、校准 3/3。
+
+- [x] **1345 测试全绿**（app 1074 + data 271），三电池：内容回归 23/23、
+      playthrough m01–m05、visual oracle 21 场景（18×0px + summary_flip 26px +
+      两个 needs_review）、校准 3/3。证据 `docs/regression-m587/`。
+- [ ] 未做：刷新后依赖表的顶部——`map_script_2`（挡住 18，独挡 0；它是表行不是
+      命令，见 notes）、`special:ChooseHalfPartyForBattle`（5 / 独挡 4）、
+      `special:Field_AskSaveTheGame`（4 / 0）、`call_if_lt`（4 / 1）、
+      `setmaplayoutindex`（4 / 独挡 3）、`seteventmon`（3 / 1）、`special:ListMenu`
+      （3 / 1）、`hideobjectat`（3 / 0）……；59 个"可跑但对保留手写"的 map/tag 对
+      （`MAP_SCRIPTS_HAND_WRITTEN` 的清单）；近似清单：天气只做状态、联盟照明只做
+      状态、教学战没有 `oak_old_man` 控制器、`FLAG_DONT_TRANSITION_MUSIC` 的换图
+      音乐逻辑没有（见 `docs/regression-m587/notes.md` §五）。
+- [] 下一刀：**`special:ChooseHalfPartyForBattle` + `call_if_lt` + `setmaplayoutindex`
+      + `hideobjectat`**（这四个的独挡加起来 8，是新表里最便宜的几刀；`ListMenu` /
+      `Field_AskSaveTheGame` 是更大的菜单族，放后面），再按 `MAP_SCRIPTS_HAND_WRITTEN`
+      的清单逐张拆手写场面。
