@@ -10173,6 +10173,14 @@ if rooted {
 
     /// HandleWishPerishSongOnTurnEnd (battle_util.c:1063-1140) — the PERISH song runs out.
     fn ent_perish(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+        // `HandleWishPerishSongOnTurnEnd` skips absent battlers
+        // (src/battle_util.c:1087-1092, both passes): a mon that is already
+        // down keeps its counter and prints no second faint
+        // (review feedback, 2026-09-16).
+        let hp = if is_player { self.player.hp } else { self.enemy.hp };
+        if hp == 0 {
+            return;
+        }
 let t = if is_player { &mut self.player_perish } else { &mut self.enemy_perish };
 if *t > 0 {
     *t -= 1;
@@ -10817,6 +10825,14 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         }
         // ── DoBattlerEndTurnEffects: the whole chain, one battler at a time ──
         for is_player in order {
+            // The ROM skips a battler whose absent flag is set
+            // (src/battle_util.c:748-751): a mon the sandstorm just took down
+            // in the field pass must not eat LEFTOVERS back up
+            // (review feedback, 2026-09-16).
+            let hp = if is_player { self.player.hp } else { self.enemy.hp };
+            if hp == 0 {
+                continue;
+            }
             self.ent_ingrain(is_player, steps); // ENDTURN_INGRAIN
             self.ent_rain_dish(is_player, steps); // ENDTURN_ABILITIES
             self.ent_speed_boost(is_player, steps); // ENDTURN_ABILITIES
@@ -25231,6 +25247,30 @@ mod tests569errata {
 
     fn chart() -> TypeChart {
         TypeChart::load()
+    }
+
+    /// The perish pass skips a mon that is already down (the ROM's
+    /// `HandleWishPerishSongOnTurnEnd` checks `gAbsentBattlerFlags`,
+    /// src/battle_util.c:1087-1092): without the guard the port emits a *second*
+    /// faint — and a second switch-in — for a mon the poison tick already took
+    /// out (review feedback, 2026-09-16).
+    #[test]
+    fn a_mon_that_is_already_down_does_not_faint_again() {
+        let d = dex();
+        let party = vec![
+            Mon::new(&d, "SNORLAX", 30, &["TACKLE"]),
+            Mon::new(&d, "RATTATA", 5, &["TACKLE"]),
+        ];
+        let mut b = Battle::new(&d, party, "PIDGEY", 5, 7);
+        b.player.hp = 0; // the chain's poison tick already took it down
+        b.player_perish = 1;
+        let mut steps = Vec::new();
+        b.endturn_tables(&d, &mut steps);
+        let faints = steps
+            .iter()
+            .filter(|s| matches!(s, Step::Faint { .. }))
+            .count();
+        assert_eq!(faints, 0, "a second faint came out");
     }
 
     /// HIDDEN_POWER is the IV-derived move it is in the ROM — the damage it
