@@ -2,7 +2,7 @@
   "milestones": [
     {
       "id": "m01",
-      "wall_seconds": 0.3,
+      "wall_seconds": 0.4,
       "snapshot": {
         "map": "PalletTown_PlayersHouse_2F",
         "x": 6,
@@ -73,7 +73,7 @@
     },
     {
       "id": "m02",
-      "wall_seconds": 1.8,
+      "wall_seconds": 2.0,
       "snapshot": {
         "map": "PalletTown_ProfessorOaksLab",
         "x": 5,
@@ -161,7 +161,7 @@
     },
     {
       "id": "m03",
-      "wall_seconds": 7.8,
+      "wall_seconds": 7.9,
       "snapshot": {
         "map": "ViridianCity",
         "x": 24,
@@ -249,7 +249,7 @@
     },
     {
       "id": "m04",
-      "wall_seconds": 8.4,
+      "wall_seconds": 8.5,
       "snapshot": {
         "map": "ViridianCity_Mart",
         "x": 4,
@@ -340,7 +340,7 @@
     },
     {
       "id": "m05",
-      "wall_seconds": 11.4,
+      "wall_seconds": 11.5,
       "snapshot": {
         "map": "PalletTown_ProfessorOaksLab",
         "x": 6,
@@ -432,8 +432,8 @@
       }
     }
   ],
-  "engine_commit": "0d64861951d4d28a54dbc56617c4876ed1554c0d",
+  "engine_commit": "9d157c141e5f6a80d5c0c5b5a40d2de6077259b2",
   "status": "pass",
   "error": null,
-  "wall_seconds": 11.4
+  "wall_seconds": 11.5
 }

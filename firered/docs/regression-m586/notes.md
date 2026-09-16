@@ -147,3 +147,20 @@ CeruleanCave_B1F `OnTransition` 在**没打过**时会 `clearflag FLAG_HIDE_MEWT
 
 归档：`battery.log`、`content_report.json`、`playthrough_report.json`、
 `visual_report.json`、本 `notes.md`。
+
+## 主代理：依赖表 + 推送前复跑
+
+- **新增 `scripts/blocking_dependencies.py`**（审阅者要的"按修一次能改善多少内容排期"的
+  输入）：从**实际发布的资产**现算每个缺口挡住多少条脚本、其中多少条**只差它一条**
+  （独挡），并列出动画兜底模板与音频表。报告 `dependencies.md`（同目录）。
+  当前头部：`setworldmapflag` 挡 51/**独挡 40**、`map_script_2` 挡 32、
+  `setrespawn` 挡 21/**独挡 17**、`setobjectmovementtype` 挡 17、`turnobject` 挡 13、
+  天气两条各 8、`savebgm` 6；special 侧 `DoPokemonLeagueLightingEffect` **独挡 5**、
+  `StartOldManTutorialBattle` **独挡 3**。
+- **主代理复跑（推送前）**：`cargo test -p firered-app` **1066 通过 / 0 失败**、
+  `-p firered-data` **270 通过**；content **23/23**、playthrough **m01–m05**、
+  visual **21 场景**（`--strict`：`strict exit=1`，仅
+  `battle_move_anim` 0.5807% 与 `battle_move_anim_growl` 0.9661% 两条 needs_review）
+  + 校准 3/3；覆盖审计：对象 1215/1250、地图脚本表 163 图 209 标签 79 可跑
+  （on_transition 130 / on_frame 58 / on_load 55 / on_resume 47 / on_warp 33 /
+  on_return_to_field 2）、触发器 458/491。
