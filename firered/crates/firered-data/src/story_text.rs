@@ -1235,7 +1235,7 @@ pub static BRANCHES: &[Branch] = &[
     },
     Branch {
         script: "MtMoon_B2F_EventScript_Miguel",
-        cond: Cond::FlagSet("got_fossil_from_mt_moon"),
+        cond: Cond::FlagSet("FLAG_GOT_FOSSIL_FROM_MT_MOON"),
         label: "MtMoon_B2F_Text_LabOnCinnabarRegeneratesFossils",
         text: "Far away, on CINNABAR ISLAND,\\nthere's a POKéMON LAB.\\pThey do research on regenerating\\nfossils.$",
     },
