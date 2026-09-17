@@ -7634,6 +7634,12 @@ pub struct FireRedGame {
     /// abort a script on a command it does not model, and that abort path
     /// clears the lock so a half-run script cannot freeze the game for good.
     pub script_lock: bool,
+    /// `LockObjectEvent` (src/scrcmd.c:1207-1237): `lock` freezes the object
+    /// the script is talking to, `lockall` everyone. The AI half of
+    /// [`Self::tick_npcs`] skips them — their scripted `applymovement` still
+    /// runs, since that is the script's own driving (M657).
+    pub script_lock_owner: Option<usize>,
+    pub script_lock_all: bool,
     /// A cutscene's remaining steps (M560): the hand-written scenes are the
     /// ROM's `msgbox` / `applymovement` / `waitmovement` / `removeobject`
     /// chains, so they run off this little queue.
@@ -8180,6 +8186,8 @@ impl FireRedGame {
             vending: None,
             movements: Vec::new(),
             script_lock: false,
+            script_lock_owner: None,
+            script_lock_all: false,
             cutscene: None,
             player_script_dir: None,
             pending_cape_brink: None,
@@ -8388,6 +8396,7 @@ impl FireRedGame {
             // guessing frame counts.
             "script": self.script_run.is_some(),
             "locked": self.script_lock,
+            "locked_all": self.script_lock_all,
             "mode": mode,
             "money": self.money,
             "coins": self.coins,
@@ -12397,6 +12406,8 @@ impl FireRedGame {
                     // command it does not model, and the field must not stay
                     // frozen for good.
                     self.script_lock = false;
+                    self.script_lock_owner = None;
+                    self.script_lock_all = false;
                     return;
                 }
             }
@@ -12486,8 +12497,22 @@ impl FireRedGame {
             // (src/scrcmd.c:1207-1237) → `LockPlayerFieldControls`
             // (src/overworld.c:648-660): the field's held-direction gate reads
             // this flag, not "a script is running" (M656).
-            "lock" | "lockall" => self.script_lock = true,
-            "release" | "releaseall" => self.script_lock = false,
+            "lock" => {
+                self.script_lock = true;
+                self.script_lock_owner = run.owner;
+            }
+            "lockall" => {
+                self.script_lock = true;
+                self.script_lock_all = true;
+            }
+            "release" => {
+                self.script_lock = false;
+                self.script_lock_owner = None;
+            }
+            "releaseall" => {
+                self.script_lock = false;
+                self.script_lock_all = false;
+            }
             "faceplayer" => {
                 if let Some(i) = run.owner {
                     let (px, py) = self.actor.tile();
@@ -21323,6 +21348,15 @@ impl FireRedGame {
 
     fn tick_npcs(&mut self) {
         let (ptx, pty) = self.actor.tile();
+        // `lock`/`lockall` freeze the objects they name (`LockObjectEvent`):
+        // the AI below skips them, their scripted walks above do not.
+        let (lock_all, lock_owner) = (self.script_lock_all, self.script_lock_owner);
+        // The wander AI's clock: a counter that always moves (the ROM rolls a
+        // random direction — the port keeps it deterministic, but a direction
+        // drawn from the *cooldown* alone deadlocks, because a refused step
+        // leaves the cooldown at zero and the same blocked direction is picked
+        // forever).
+        let clock = (self.play_frames / 8) as u32;
         let mut moves: Vec<(usize, f32, f32, Direction)> = Vec::new();
         let occupied: Vec<(i32, i32)> = self
             .npcs
@@ -21367,7 +21401,10 @@ impl FireRedGame {
                     continue;
                 }
             }
-            // Stationary: count down, then decide to move.
+            // Stationary: a locked object does not decide anything.
+            if lock_all || lock_owner == Some(i) {
+                continue;
+            }
             if npc.cooldown > 0 {
                 npc.cooldown -= 1;
                 continue;
@@ -21376,7 +21413,7 @@ impl FireRedGame {
                 // Directed moves choose a random direction (deterministic from
                 // home coords + a frame counter so tests are stable).
                 NpcMovement::WanderAround => {
-                    let k = (npc.cooldown + i as u32 * 37) % 4;
+                    let k = (clock + npc.cooldown + i as u32 * 37) % 4;
                     [Direction::Down, Direction::Up, Direction::Left, Direction::Right][k as usize]
                 }
                 NpcMovement::WanderVertical if (i as u32 + 1) % 2 == 0 => Direction::Up,
@@ -22199,6 +22236,57 @@ mod tests {
         assert_eq!([visible(6), visible(7), visible(8), visible(9)], [41, 81, 121, 160]);
         assert_eq!(visible(5), 0, "the palette-swap frame is black");
         assert_eq!(visible(0), 2, "the beam is the row-80 pair");
+    }
+
+    /// `lock`/`lockall` freeze objects too (`LockObjectEvent`): a wandering
+    /// NPC's AI pauses (its scripted `applymovement` would not), which is the
+    /// other half M656 left open.
+    #[test]
+    fn locked_objects_stop_wandering() {
+        let mut g = game_on("ViridianCity_PokemonCenter_1F", 7, 4);
+        let wanderer = g
+            .npcs
+            .iter()
+            .position(|n| n.movement == NpcMovement::WanderAround)
+            .expect("the lobby's wandering youngster");
+        let tile = |g: &FireRedGame| g.npcs[wanderer].tile();
+        let mut input = InputState::new();
+        // Free run: it moves within its range — twice, so the walk we then
+        // freeze is a fresh one (the AI's own pace is a few hundred frames).
+        let start = tile(&g);
+        let mut moves = 0;
+        for _ in 0..1200 {
+            input.begin_frame();
+            g.update(&input);
+            if tile(&g) != start {
+                moves += 1;
+                if moves >= 2 {
+                    break;
+                }
+            }
+        }
+        assert!(moves >= 2, "the wanderer walks when nothing holds it ({moves})");
+        // `lockall` freezes it where it stands.
+        g.script_lock_all = true;
+        let held = tile(&g);
+        for _ in 0..300 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert_eq!(tile(&g), held, "a locked object stays put");
+        // …and releasing lets it walk again.
+        g.script_lock_all = false;
+        let after = tile(&g);
+        let mut again = false;
+        for _ in 0..600 {
+            input.begin_frame();
+            g.update(&input);
+            if tile(&g) != after {
+                again = true;
+                break;
+            }
+        }
+        assert!(again, "and walks once the script releases");
     }
 
     /// Only a script that *asked* for it freezes the player
@@ -34382,6 +34470,47 @@ mod tests {
         let pass: u32 = PokeHeal::MONITOR_STEPS.iter().map(|(_, len)| *len).sum();
         assert_eq!(pass, PokeHeal::MONITOR_LOOP);
         assert_eq!(PokeHeal::MONITOR_LOOP * PokeHeal::MONITOR_LOOPS, 128);
+    }
+
+    /// The heal's ball layout for a full party (M652 measured it on the ROM):
+    /// one 8x8 ball every 25 frames, each at (89, 32) + `sPokeballCoordOffsets`,
+    /// drawn in placement order so the later ones sit on top — the third ball
+    /// covers the first's lower rows. Six balls use the table's six offsets.
+    #[test]
+    fn the_center_heal_lays_out_six_balls() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
+        for name in ["PIDGEY", "RATTATA", "CATERPIE", "WEEDLE", "SPEAROW"] {
+            g.party.push(firered_data::Mon::new(&g.pokedex, name, 5, &["TACKLE"]));
+        }
+        assert_eq!(g.party.len(), 6, "a full party");
+        assert!(g.run_field_effect("FLDEFF_POKECENTER_HEAL"), "the effect runs");
+        let mut input = InputState::new();
+        // The sixth ball lands at t = 125 (the effect's own frame 125); its
+        // flash runs t = 158..277 from there, so sample after it, while the
+        // balls are still up (they free at 307).
+        while g.poke_heal.is_some_and(|h| h.frame < 285) {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert_eq!(g.poke_heal.unwrap().placed, 6, "one ball per member");
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let px = |x: u32, y: u32| fb.get_pixel(x, y).map(|c| (c.r, c.g, c.b));
+        // Each ball's own art puts its shade-5 pixels on its top-left + (3, 1)
+        // and + (4, 1) — the ROM's own reading (docs/regression-m652).
+        for (i, (ox, oy)) in PokeHeal::BALL_OFFSETS.iter().enumerate() {
+            let (x, y) = (89 + ox, 32 + oy);
+            assert_eq!(
+                px((x + 3) as u32, (y + 1) as u32),
+                Some((156, 24, 24)),
+                "ball {} at ({x}, {y})",
+                i + 1
+            );
+        }
     }
 
     /// Where the heal's two sprites land (M649): `FldEff_PokecenterHeal`
