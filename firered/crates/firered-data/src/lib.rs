@@ -78,6 +78,7 @@ pub mod object_scripts;
 pub mod story_text;
 /// The decomp's whole text corpus (M565).
 pub mod text_lines;
+pub mod dex_categories_gen;
 pub mod field_effects_gen;
 pub mod pokedex_gen;
 pub mod summary;

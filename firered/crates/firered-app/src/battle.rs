@@ -13290,6 +13290,94 @@ impl BattleBag {
     }
 }
 
+/// `LIST_HEADER` / `LIST_CANCEL` (include/list_menu.h:8-9): the two item ids
+/// the mode-select list uses for its non-selectable headings and its
+/// CLOSE POKéDEX row.
+pub(crate) const LIST_HEADER: i32 = -3;
+pub(crate) const LIST_CANCEL: i32 = -2;
+
+/// The mode-select list, in the ROM's order (`sListMenuItems_KantoDexModeSelect`,
+/// src/pokedex_screen.c:320-340) with each row's *item id*: the id is what
+/// picks the row's icon (`sTopMenuSelectionIconGfxPtrs` is indexed by it) and
+/// what decides whether a habitat row is still greyed out — `DEX_CATEGORY_*`
+/// are 0..8, the ordering modes are 9..13, and
+/// `ItemPrintFunc_DexModeSelect` greys only the categories nobody has been
+/// registered in yet.
+pub(crate) const DEX_TOC_ROWS: [(&str, i32); 19] = [
+    ("POKéMON LIST", LIST_HEADER),
+    ("NUMERICAL MODE", 9),
+    ("POKéMON HABITATS", LIST_HEADER),
+    ("Grassland POKéMON", 0),
+    ("Forest POKéMON", 1),
+    ("Water's-edge POKéMON", 2),
+    ("Sea POKéMON", 3),
+    ("Cave POKéMON", 4),
+    ("Mountain POKéMON", 5),
+    ("Rough-terrain POKéMON", 6),
+    ("Urban POKéMON", 7),
+    ("Rare POKéMON", 8),
+    ("SEARCH", LIST_HEADER),
+    ("A TO Z MODE", 10),
+    ("TYPE MODE", 11),
+    ("LIGHTEST MODE", 12),
+    ("SMALLEST MODE", 13),
+    ("OTHER", LIST_HEADER),
+    ("CLOSE POKéDEX", LIST_CANCEL),
+];
+
+/// How many rows the list window shows at once (`maxShowed = 9`,
+/// `sWindowTemplate_ModeSelect` is 20x16 tiles and the font's line is 14 px).
+pub(crate) const DEX_TOC_ROWS_SHOWN: usize = 9;
+
+/// The icon `sTopMenuSelectionIconGfxPtrs[itemId]` shows, by name (the table's
+/// own order: the nine habitats, then the ordering modes, then the cancel
+/// row).
+fn dex_toc_icon(item_id: i32) -> Option<&'static str> {
+    Some(match item_id {
+        0 => "grassland",
+        1 => "forest",
+        2 => "waters_edge",
+        3 => "sea",
+        4 => "cave",
+        5 => "mountain",
+        6 => "rough_terrain",
+        7 => "urban",
+        8 => "rare",
+        9 => "numerical",
+        10 => "abc",
+        11 => "type",
+        12 => "lightest",
+        13 => "smallest",
+        LIST_CANCEL => "cancel",
+        _ => return None,
+    })
+}
+
+/// The selection window's picture (`sWindowTemplate_SelectionIcon` is at tile
+/// (21, 11) — screen (168, 88), 64x48). Palette index 0 is not drawn: the
+/// ROM's frame shows the page's own 4x4 background lattice through every one
+/// of the art's 671 index-0 pixels (docs/regression-m659).
+fn draw_dex_selection_icon(fb: &mut FrameBuffer, name: &str, x: i32, y: i32) {
+    let Some((bytes, pal)) = firered_data::pokedex::mode_icon(name) else {
+        return;
+    };
+    for gy in 0..48usize {
+        for gx in 0..64usize {
+            let b = bytes[gy * 32 + gx / 2];
+            let v = if gx % 2 == 0 { b >> 4 } else { b & 0xF };
+            if v == 0 {
+                continue;
+            }
+            let c = pal[v as usize];
+            fb.set_pixel(
+                (x + gx as i32) as u32,
+                (y + gy as i32) as u32,
+                Rgba::rgb(c[0], c[1], c[2]),
+            );
+        }
+    }
+}
+
 /// The Pokédex's table of contents chrome: four solid-tile backgrounds
 /// (`FillBgTilemapBufferRect`, src/pokedex_screen.c:928-933 — BG3 all tile 1,
 /// BG2/BG1 tile 0, BG0's rows 0-1 and 18-19 tile 3 with rows 2-17 tile 0). The
@@ -13297,7 +13385,7 @@ impl BattleBag {
 /// off the ROM's own frame — matching every cell of it against
 /// (tile, palette, flips) reproduces the screen exactly (docs/regression-m658):
 /// the bands are strip tile 3, the blank fill is strip tile 14.
-pub(crate) fn draw_pokedex_toc(fb: &mut FrameBuffer) {
+pub(crate) fn draw_pokedex_toc_bg(fb: &mut FrameBuffer) {
     let tiles = firered_data::pokedex_gen::DEX_TILES;
     // `DEX_PALETTE` is the flat 16-palette table (256 colours); palette 0 is
     // what the backgrounds' tiles are drawn with (the frame's own cells match
@@ -13323,6 +13411,173 @@ pub(crate) fn draw_pokedex_toc(fb: &mut FrameBuffer) {
                     );
                 }
             }
+        }
+    }
+}
+
+/// The table of contents' own text, read off the ROM's frame glyph by glyph
+/// (docs/regression-m659). Every string here prints with `letterSpacing` 0 —
+/// matching each character against the ROM's own `latin_normal` sheet lands
+/// on the frame's pixels exactly, and one pixel per glyph wider (the
+/// `lettersSpacing = 1` the list template asks for) does not:
+///
+/// - the list window (`sWindowTemplate_ModeSelect`, tile (1,2)) puts row `i`'s
+///   cell top at 18 + 14i (`upText_Y = 2`, `maxLetterHeight = 14`); headings
+///   print at `header_X = 0` (screen x 8), items at `item_X = 12` (x 20) and
+///   the ▶ cursor at `cursor_X = 4` (x 12);
+/// - the headings are their own strings' colours — `{COLOR DYNAMIC_COLOR_6}` /
+///   `{SHADOW DYNAMIC_COLOR_5}` are palette 0's 15/14, the orange/red pair —
+///   and the items take `ItemPrintFunc_DexModeSelect`'s override: palette 1/3
+///   (black on tan) once the habitat has a registered species, the dynamic
+///   10/11 pair (both near-white) before that;
+/// - the counts window (`sWindowTemplate_DexCounts`, tile (21,2)) prints
+///   "Seen:"/"Owned:" at (168, 25)/(168, 53) and their three-character
+///   right-aligned numbers at x 200, cell tops 37/65, ink 15 on shadow 14;
+/// - the header band's `gText_PokedexTableOfContents` is centred (x 39) on
+///   the band, and the bottom band's `gText_PickOK` — `{DPAD_UPDOWN}PICK
+///   {A_BUTTON}OK` — is right-aligned at x 236. Both bands are window 0/1 with
+///   palette 15: white on the dark-grey slot 2.
+pub(crate) fn draw_pokedex_toc(
+    fb: &mut FrameBuffer,
+    cursor: usize,
+    seen: &[String],
+    caught: &[String],
+    frame: u32,
+) {
+    draw_pokedex_toc_bg(fb);
+    let pal = &firered_data::pokedex_gen::DEX_PALETTE;
+    let c = |slot: usize| {
+        let p = pal[slot];
+        Rgba::rgb(p[0], p[1], p[2])
+    };
+    // Window 0/1 carry palette 15: slot 1 is white, slot 2 the dark grey.
+    let band_ink = c(15 * 16 + 1);
+    let band_shadow = c(15 * 16 + 2);
+
+    let first = if cursor >= DEX_TOC_ROWS_SHOWN {
+        cursor + 1 - DEX_TOC_ROWS_SHOWN
+    } else {
+        0
+    };
+    for (i, (label, item_id)) in DEX_TOC_ROWS
+        .iter()
+        .enumerate()
+        .skip(first)
+        .take(DEX_TOC_ROWS_SHOWN)
+    {
+        let y = 18 + 14 * (i - first) as i32;
+        let (ink, shadow, x) = if *item_id == LIST_HEADER {
+            // header_X = 0: the headings sit 12 px left of the items.
+            (c(15), c(14), 8)
+        } else {
+            // `ItemPrintFunc_DexModeSelect`: everything that is not one of the
+            // nine habitats (`itemId >= DEX_CATEGORY_COUNT`) prints in the
+            // list's own colours — only a habitat with no registered species
+            // is greyed.
+            let unlocked = *item_id >= 9
+                || (*item_id >= 0
+                    && firered_data::dex_categories_gen::is_unlocked(
+                        *item_id as usize,
+                        |sp| seen.iter().any(|s| s == sp),
+                    ));
+            if unlocked {
+                (c(1), c(3), 20)
+            } else {
+                (c(10), c(11), 20)
+            }
+        };
+        if i == cursor {
+            // `cursorKind 0` prints `gText_SelectorArrow2` ("▶") in the
+            // cursor's own palette (cursorPal 1, cursorShadowPal 3).
+            draw_text_shadow_ls(fb, 12, y, "▶", c(1), c(3), 0);
+        }
+        draw_text_shadow_ls(fb, x, y, label, ink, shadow, 0);
+    }
+
+    // The counts window: the *Kanto* seen/owned counts (this is the Kanto
+    // dex's own table of contents).
+    draw_text_shadow_ls(fb, 168, 25, "Seen:", c(1), c(3), 0);
+    draw_text_shadow_ls(fb, 200, 37, &format!("{:>3}", seen.len()), c(15), c(14), 0);
+    draw_text_shadow_ls(fb, 168, 53, "Owned:", c(1), c(3), 0);
+    draw_text_shadow_ls(fb, 200, 65, &format!("{:>3}", caught.len()), c(15), c(14), 0);
+
+    // The header band's centred line.
+    let title = "POKéDEX   TABLE OF CONTENTS";
+    let tw: i32 = title
+        .chars()
+        .map(|ch| {
+            firered_data::LatinFont::code_char(ch)
+                .map(|code| firered_data::LatinFont::width(code) as i32)
+                .unwrap_or(6)
+        })
+        .sum();
+    draw_text_shadow_ls(fb, (SCREEN_W as i32 - tw) / 2, 2, title, band_ink, band_shadow, 0);
+
+    // The bottom band's control line, right-aligned at x 236 (`gText_PickOK`
+    // is `{DPAD_UPDOWN}PICK {A_BUTTON}OK`): each piece advances by the small
+    // font's own width table, icons included.
+    let small_width = |s: &str| -> i32 {
+        s.chars()
+            .map(|ch| {
+                firered_data::SmallFont::code_char(ch)
+                    .map(|code| firered_data::SmallFont::width(code) as i32)
+                    .unwrap_or(5)
+            })
+            .sum()
+    };
+    let band_pal = &firered_data::pokedex_gen::DEX_PALETTE[15 * 16..16 * 16];
+    let (pick, gap, ok) = ("PICK", " ", "OK");
+    let controls_w = 8 + small_width(pick) + small_width(gap) + 8 + small_width(ok);
+    let mut pen = 236 - controls_w;
+    draw_keypad_icon(fb, 10, pen, 146, band_pal);
+    pen += 8;
+    draw_text_small(fb, pen, 146, pick, band_ink, band_shadow);
+    pen += small_width(pick) + small_width(gap);
+    draw_keypad_icon(fb, 0, pen, 146, band_pal);
+    pen += 8;
+    draw_text_small(fb, pen, 146, ok, band_ink, band_shadow);
+
+    // The list's scroll arrows (`AddScrollIndicatorArrowPair` with
+    // `sScrollArrowsTemplate_KantoDex`: the up arrow at (200,19) and the down
+    // one at (200,141), both 16x16 sprites whose centre those coordinates are
+    // — and both hidden at their end of the list, thresholds 0 and 10).
+    if first > 0 {
+        draw_scroll_arrow(fb, 192, 11, 2, frame, 1);
+    }
+    if first < 10 {
+        draw_scroll_arrow(fb, 192, 133, 3, frame, -1);
+    }
+
+    // The selection window's picture for the row the cursor is on
+    // (`MoveCursorFunc_DexModeSelect`).
+    if let Some((_, item_id)) = DEX_TOC_ROWS.get(cursor) {
+        if let Some(name) = dex_toc_icon(*item_id) {
+            draw_dex_selection_icon(fb, name, 168, 88);
+        }
+    }
+}
+
+/// One keypad icon (`DrawKeypadIcon`), the way the text printer blits it: the
+/// glyph tile's own pixels, palette index 0 left alone and every other index
+/// taken through the window's palette the way the hardware would — the sheet
+/// uses more than the two text colours (the D-pad's centre pixel is slot 4 of
+/// the band palette, a red).
+fn draw_keypad_icon(fb: &mut FrameBuffer, id: usize, x: i32, y: i32, pal: &[[u8; 3]]) {
+    let (_, w, h) = firered_data::font::KEYPAD_ICON_SIZES[id];
+    for gy in 0..h as usize {
+        for gx in 0..w as usize {
+            let Some(v) = firered_data::font::keypad_icon_pixel(id, gx, gy) else {
+                continue;
+            };
+            if v == 0 {
+                continue;
+            }
+            let p = pal[v as usize & 0xF];
+            fb.set_pixel(
+                (x + gx as i32) as u32,
+                (y + gy as i32) as u32,
+                Rgba::rgb(p[0], p[1], p[2]),
+            );
         }
     }
 }
@@ -14964,6 +15219,14 @@ pub struct StartMenu {
     /// (the port's list until the numerical mode itself is built,
     /// docs/regression-m658).
     pub(crate) dex_list: bool,
+    /// Frames since the table of contents was built: the scroll indicator
+    /// pair's own clock (`AddScrollIndicatorArrowPair` at
+    /// `DexScreen_InitGfxForTopMenu`, src/pokedex_screen.c:1029-1036, drives
+    /// `SpriteCallback_ScrollIndicatorArrow`'s `tSinePos` — the arrow bobs ±2
+    /// px over 32 frames). It restarts every time the page is entered, since
+    /// the pair is removed and re-added each time (`Task_PokedexScreen` case
+    /// 1/2).
+    pub(crate) dex_age: u32,
     /// Frames since the root list opened (decomp DoDrawStartMenu draws
     /// progressively: nothing f0-1, window f2, items 2/frame from f4,
     /// cursor at f8; input is dead until the draw finishes).
@@ -15152,6 +15415,7 @@ impl StartMenu {
             fade_closing: false,
             menu_entry: None,
             dex_list: false,
+            dex_age: 0,
             age: 0,
         }
     }
@@ -15183,6 +15447,9 @@ impl StartMenu {
         sfx: &mut crate::sfx::SfxBus,
     ) -> bool {
         self.frame = self.frame.wrapping_add(1);
+        if self.state == MenuState::Dex && !self.dex_list && self.menu_entry.is_none() {
+            self.dex_age = self.dex_age.wrapping_add(1);
+        }
         // Progressive open (DoDrawStartMenu, one state per frame): the
         // hardware task only takes input after the list finishes drawing.
         if matches!(self.state, MenuState::Root) {
@@ -15216,6 +15483,14 @@ impl StartMenu {
                         let (start_y, delay) = page.fade_in();
                         self.fade = crate::game::PaletteFade::begin_with_delay(start_y, 0, delay);
                         self.state = page.state();
+                        if page == EntryPage::Pokedex {
+                            // `ListMenuInit(..., modeSelectCursorPos, ...)` lands
+                            // on the first *item*: row 0 is the POKéMON LIST
+                            // heading, so the ▶ starts on NUMERICAL MODE
+                            // (docs/regression-m659).
+                            self.cursor = 1;
+                            self.dex_age = 0;
+                        }
                         Some(MenuEntry::FadeIn(page))
                     } else {
                         Some(MenuEntry::Load(page, n + 1))
@@ -15382,16 +15657,53 @@ impl StartMenu {
             MenuState::Dex => {
                 // The table of contents is the dex's entry (M658); only its
                 // NUMERICAL MODE row has a page behind it in the port so far,
-                // so A outside it does nothing (§ the notes' leftovers).
+                // so A elsewhere does nothing (§ the notes' leftovers).
                 if !self.dex_list {
-                    if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
-                        self.cursor -= 1;
+                    // The list's own navigation: Up/Down walk the items and
+                    // skip the headings (`ListMenu` never lands on a
+                    // LIST_HEADER row), and CLOSE POKéDEX is LIST_CANCEL.
+                    let step = |cursor: usize, back: bool| -> usize {
+                        let mut i = cursor;
+                        loop {
+                            if back {
+                                if i == 0 {
+                                    return cursor;
+                                }
+                                i -= 1;
+                            } else {
+                                if i + 1 >= DEX_TOC_ROWS.len() {
+                                    return cursor;
+                                }
+                                i += 1;
+                            }
+                            if DEX_TOC_ROWS[i].1 != LIST_HEADER {
+                                return i;
+                            }
+                        }
+                    };
+                    if input.is_just_pressed(GbButton::Up) {
+                        let next = step(self.cursor, true);
+                        if next != self.cursor {
+                            self.cursor = next;
+                        }
                     }
-                    if crate::game::joy_rept(GbButton::Down) && self.cursor + 1 < 9 {
-                        self.cursor += 1;
+                    if crate::game::joy_rept(GbButton::Down) {
+                        let next = step(self.cursor, false);
+                        if next != self.cursor {
+                            self.cursor = next;
+                        }
                     }
-                    if input.is_just_pressed(GbButton::A) && self.cursor == 1 {
+                    let item_id = DEX_TOC_ROWS
+                        .get(self.cursor)
+                        .map(|(_, id)| *id)
+                        .unwrap_or(LIST_HEADER);
+                    if input.is_just_pressed(GbButton::A) && item_id == 9 {
+                        // DEX_MODE(NUMERICAL_KANTO) is the one row with a page.
                         self.dex_list = true;
+                        self.cursor = 0;
+                    }
+                    if input.is_just_pressed(GbButton::A) && item_id == LIST_CANCEL {
+                        self.state = MenuState::Root;
                         self.cursor = 0;
                     }
                     if input.is_just_pressed(GbButton::B) || input.is_just_pressed(GbButton::Start) {
@@ -16427,44 +16739,8 @@ impl StartMenu {
             }
             MenuState::Dex => {
                 // The table of contents (`Pokedex_InitScreen`'s backgrounds
-                // plus the list windows, src/pokedex_screen.c:290-318; the
-                // labels are `src/strings.c`'s).
-                draw_pokedex_toc(fb);
-                let heading = Rgba::rgb(0xE0, 0x50, 0x38);
-                let rows: [(&str, bool); 9] = [
-                    ("POKéMON LIST", true),
-                    ("NUMERICAL MODE", false),
-                    ("POKéMON HABITATS", true),
-                    ("Grassland POKéMON", false),
-                    ("Forest POKéMON", false),
-                    ("Waters-edge POKéMON", false),
-                    ("Sea POKéMON", false),
-                    ("Cave POKéMON", false),
-                    ("Mountain POKéMON", false),
-                ];
-                for (i, (label, is_heading)) in rows.iter().enumerate() {
-                    // The ListMenu's own row pitch, read off the ROM's frame
-                    // (docs/regression-m658): 14 px from y = 21.
-                    let y = 21 + i as i32 * 14;
-                    if self.cursor == i {
-                        draw_cursor(fb, 10, y + 3);
-                    }
-                    let row_ink = if *is_heading { heading } else { ink };
-                    draw_text(fb, 14, y, label, row_ink);
-                }
-                // The header band's own line (`gText_PokedexTableOfContents`
-                // is "POKéDEX   TABLE OF CONTENTS", printed centred,
-                // src/pokedex_screen.c:1162 + src/strings.c:55).
-                draw_text(fb, 40, 2, "POKéDEX   TABLE OF CONTENTS", ink);
-                // The counts window sits at tile (21, 2) — its numbers are
-                // right-aligned 52 px in (`DexScreen_PrintNum3RightAlign(...,
-                // 52, ...)`), i.e. at x = 168 + 52 - 24.
-                draw_text(fb, 176, 28, "Seen:", ink);
-                draw_text(fb, 196, 28, &format!("{:>3}", dex_seen.len()), ink);
-                draw_text(fb, 176, 56, "Owned:", ink);
-                draw_text(fb, 196, 56, &format!("{:>3}", dex_caught.len()), ink);
-                draw_text(fb, 186, 146, "#PICK", ink);
-                draw_text(fb, 214, 146, "#OK", ink);
+                // plus the list windows, src/pokedex_screen.c:290-340).
+                draw_pokedex_toc(fb, self.cursor, dex_seen, dex_caught, self.dex_age);
             }
             MenuState::DexDetail => {
                 for py in 0..SCREEN_H {

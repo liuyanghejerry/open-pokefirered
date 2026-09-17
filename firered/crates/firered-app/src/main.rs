@@ -67,6 +67,11 @@ struct Cli {
     #[arg(long)]
     card: bool,
 
+    /// With --screenshot: open the POKéDEX's table of contents (the dex is
+    /// granted first — a fresh save has none, and the row is gated on it).
+    #[arg(long)]
+    dex: bool,
+
     /// With --screenshot: force a battle (Lv2 PIDGEY) and show the action menu.
     #[arg(long)]
     battle: bool,
@@ -678,6 +683,7 @@ fn main() {
             cli.shop,
             cli.bagmenu,
             cli.card,
+            cli.dex,
             cli.battle,
             cli.moves,
             cli.bag,
@@ -739,6 +745,7 @@ fn screenshot(
     shop: bool,
     bagmenu: bool,
     card: bool,
+    dex: bool,
     battle: bool,
     moves: bool,
     bag: bool,
@@ -876,6 +883,61 @@ fn screenshot(
         input.release(GbButton::A);
         input.begin_frame();
         game.update(&input);
+    }
+
+    if dex {
+        // Start menu -> POKéDEX (the first row). The row is gated on the
+        // flag (`got_pokedex`), so grant it before opening; then idle long
+        // enough for the screen's own entry animation to settle.
+        if !game.story_flags.iter().any(|f| f == "got_pokedex") {
+            game.story_flags.push("got_pokedex".into());
+        }
+        // The reference capture's own fixture (`tools/mgba/dex_probe.lua`):
+        // national dex 1, 2, 3, 10, 13, 16, 19, 21, 29 and 32 seen *and*
+        // caught — every one of them a grassland or forest species, which is
+        // what leaves the other seven habitats greyed out on the frame.
+        const PROBE_SPECIES: [&str; 10] = [
+            "BULBASAUR",
+            "IVYSAUR",
+            "VENUSAUR",
+            "CATERPIE",
+            "WEEDLE",
+            "PIDGEY",
+            "RATTATA",
+            "SPEAROW",
+            "NIDORAN_F",
+            "NIDORAN_M",
+        ];
+        for sp in PROBE_SPECIES {
+            if !game.dex_seen.iter().any(|s| s == sp) {
+                game.dex_seen.push(sp.to_string());
+            }
+            if !game.dex_caught.iter().any(|s| s == sp) {
+                game.dex_caught.push(sp.to_string());
+            }
+        }
+        input.release(GbButton::Up);
+        input.release(GbButton::Down);
+        input.release(GbButton::Left);
+        input.release(GbButton::Right);
+        input.begin_frame();
+        input.press(GbButton::Start);
+        game.update(&input);
+        input.release(GbButton::Start);
+        // The START menu's own entry (fade-out, black hold, fade-in) ignores
+        // input while it runs, so let it finish before the A press.
+        for _ in 0..120 {
+            input.begin_frame();
+            game.update(&input);
+        }
+        input.begin_frame();
+        input.press(GbButton::A);
+        game.update(&input);
+        input.release(GbButton::A);
+        for _ in 0..240 {
+            input.begin_frame();
+            game.update(&input);
+        }
     }
 
     if battle {
