@@ -29,6 +29,8 @@ pub mod growth;
 pub mod hatch;
 pub mod hidden_items;
 pub mod intro_gen;
+/// The naming screen's backdrops (M617).
+pub mod naming_gen;
 pub mod items;
 pub mod learn_move;
 pub mod mail;
