@@ -3376,7 +3376,7 @@ impl NameEntry {
                 let cx = KB_PAGE_X[self.page].get(i).copied().unwrap_or(0);
                 // Measured against the ROM's own frame: the ink lands eleven
                 // pixels into the cell (the port's glyphs put it at pen + 1).
-                crate::battle::draw_text_shadow_ls(fb, 24 + cx + 10, y, glyph, col, shadow, 0);
+                crate::battle::draw_text_shadow_ls(fb, 24 + cx + 11, y, glyph, col, shadow, 0);
             }
         }
         // The key cursor (`SpriteCB_Cursor`'s flashing box, 16x8 frames from
@@ -3413,7 +3413,10 @@ impl NameEntry {
         // ROM's frame (ink rows 34..41 with its shadow on 42..43, from x 73).
         let dark = text_window_ink();
         let light = text_window_shadow();
-        crate::battle::draw_text_shadow_ls(fb, 72, 33, &self.title, dark, light, 0);
+        // The font's own left bearing puts the ink one pixel into the cell:
+        // the ROM's "Y" starts at x 73 with the pen at 72 (measured glyph by
+        // glyph against its frame).
+        crate::battle::draw_text_shadow_ls(fb, 73, 33, &self.title, dark, light, 0);
         // The entry line's marker and the empty slots are *sprites*
         // (`sSpriteTemplate_InputArrow` / `_Underscore`, PALTAG_PAGE_SWAP_
         // OTHERS): the arrow at (88, 52) and the slots from x 105, eight apart —
