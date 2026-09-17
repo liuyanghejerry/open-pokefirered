@@ -865,7 +865,9 @@ fn screenshot(
     }
 
     if card {
-        // Start menu -> PLAYER (TRAINER CARD) page: Down x3, A.
+        // Start menu -> PLAYER (TRAINER CARD) page: Down x3, A. The menu's
+        // own entry (fade-out, black hold, fade-in) ignores input while it
+        // runs, so let it finish before the cursor walks.
         input.release(GbButton::Up);
         input.release(GbButton::Down);
         input.release(GbButton::Left);
@@ -874,24 +876,28 @@ fn screenshot(
         input.press(GbButton::Start);
         game.update(&input);
         input.release(GbButton::Start);
-        input.begin_frame();
-        input.press(GbButton::Down);
-        game.update(&input);
-        input.release(GbButton::Down);
-        input.begin_frame();
-        input.press(GbButton::Down);
-        game.update(&input);
-        input.release(GbButton::Down);
-        input.begin_frame();
-        input.press(GbButton::Down);
-        game.update(&input);
-        input.release(GbButton::Down);
+        for _ in 0..90 {
+            input.begin_frame();
+            game.update(&input);
+        }
+        for _ in 0..3 {
+            input.begin_frame();
+            input.press(GbButton::Down);
+            game.update(&input);
+            input.release(GbButton::Down);
+            for _ in 0..10 {
+                input.begin_frame();
+                game.update(&input);
+            }
+        }
         input.begin_frame();
         input.press(GbButton::A);
         game.update(&input);
         input.release(GbButton::A);
-        input.begin_frame();
-        game.update(&input);
+        for _ in 0..120 {
+            input.begin_frame();
+            game.update(&input);
+        }
     }
 
     if dex {

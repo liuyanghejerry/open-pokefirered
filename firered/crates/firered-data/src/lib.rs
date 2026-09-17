@@ -81,6 +81,7 @@ pub mod text_lines;
 pub mod dex_categories_gen;
 pub mod field_effects_gen;
 pub mod pokedex_gen;
+pub mod trainer_card_gen;
 pub mod summary;
 pub mod tileset_anims;
 pub mod vars;

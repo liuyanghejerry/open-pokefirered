@@ -13582,6 +13582,164 @@ fn draw_keypad_icon(fb: &mut FrameBuffer, id: usize, x: i32, y: i32, pal: &[[u8;
     }
 }
 
+/// The TRAINER CARD's front (src/trainer_card.c). The card is three BG
+/// layers under one window: BG2 carries the screen background and BG0 the
+/// card body — both drawn from `gKantoTrainerCard_Gfx` with the star-count
+/// palette in banks 0..2 (`sKantoTrainerCardPals`, `:1490`) — and BG1's
+/// window 1 (tile (1,1), 27x18, palette 15) carries the text, printed at the
+/// source's own coordinates (`sTrainerCardFrontNameXPositions[FRLG]` = 20/29,
+/// the id at 142/10, MONEY at 20/56, POKéDEX at 20/72 and TIME at 20/88, all
+/// window-relative). The badge window on BG3 is left clear while no badge is
+/// won, exactly as `SetTrainerCardBgsAndPals` leaves it.
+pub(crate) fn draw_trainer_card(
+    fb: &mut FrameBuffer,
+    name: &str,
+    trainer_id: u32,
+    money: u32,
+    play_hours: u16,
+    play_minutes: u16,
+    caught: usize,
+    has_dex: bool,
+    female: bool,
+    stars: usize,
+    defeated: &[String],
+) {
+    use firered_data::trainer_card_gen as card;
+    // The card's 48 colours (three banks) + the female background override of
+    // bank 1.
+    let pal_variant = stars.min(4);
+    let mut pal = [[0u8; 3]; 48];
+    for (i, slot) in pal.iter_mut().enumerate() {
+        *slot = card::CARD_PALETTES[pal_variant * 48 + i];
+    }
+    if female {
+        for i in 0..16 {
+            pal[16 + i] = card::CARD_PALETTES[5 * 48 + 16 + i];
+        }
+    }
+    // One 8x8 cell of a 4bpp tile through the card's palette.
+    let blit = |fb: &mut FrameBuffer, tilemap: &[u8], tx: usize, ty: usize| {
+        let o = (ty * 30 + tx) * 2;
+        if o + 1 >= tilemap.len() {
+            return;
+        }
+        let e = u16::from_le_bytes([tilemap[o], tilemap[o + 1]]);
+        let idx = (e & 0x3FF) as usize;
+        let pal_num = ((e >> 12) & 0xF) as usize;
+        let t = &card::CARD_TILES[idx * 32..(idx + 1) * 32];
+        for row in 0..8usize {
+            for col in 0..8usize {
+                let b = t[row * 4 + col / 2];
+                let v = if col % 2 == 0 { b >> 4 } else { b & 0xF };
+                if v == 0 {
+                    continue; // index 0 is the layer's transparent slot
+                }
+                let c = pal[pal_num * 16 + v as usize];
+                let (px, py) = (
+                    (tx * 8 + col) as u32,
+                    (ty * 8 + row) as u32,
+                );
+                if px < SCREEN_W as u32 && py < SCREEN_H as u32 {
+                    fb.set_pixel(px, py, Rgba::rgb(c[0], c[1], c[2]));
+                }
+            }
+        }
+    };
+    for ty in 0..20usize {
+        for tx in 0..30usize {
+            blit(fb, card::CARD_BG, tx, ty);
+        }
+    }
+    for ty in 0..20usize {
+        for tx in 0..30usize {
+            blit(fb, card::CARD_FRONT, tx, ty);
+        }
+    }
+
+    // The text window (window 1 at tile (1,1) = screen (8,8)) with the
+    // standard window palette: ink slot 2, shadow slot 3.
+    let ink = Rgba::rgb(0x58, 0x58, 0x58);
+    let shadow = Rgba::rgb(0xD8, 0xD8, 0xD8);
+    let win = |x: i32, y: i32| (8 + x, 8 + y);
+    let (nx, ny) = win(20, 29);
+    draw_text_shadow_ls(fb, nx, ny, &format!("NAME: {name}"), ink, shadow, 0);
+    let (ix, iy) = win(142, 10);
+    draw_text_shadow_ls(fb, ix, iy, &format!("IDNo.{:05}", trainer_id % 100_000), ink, shadow, 0);
+    // MONEY / POKéDEX / TIME: the label at x 20, the value right-aligned to
+    // the window's 6-px grid (`-122 - 6 * len` in a u8, src/trainer_card.c:
+    // 1247/1268), the null slot after the Pokédex count.
+    let money = format!("¥{}", money);
+    let (mx, my) = win(20, 56);
+    draw_text_shadow_ls(fb, mx, my, "MONEY", ink, shadow, 0);
+    let (vx, _) = win((-122 - 6 * money.chars().count() as i32) & 0xFF, 56);
+    draw_text_shadow_ls(fb, vx, my, &money, ink, shadow, 0);
+    if has_dex {
+        let (px, py) = win(20, 72);
+        draw_text_shadow_ls(fb, px, py, "POKéDEX", ink, shadow, 0);
+        let count = format!("{}", caught);
+        let (cx, _) = win((-120 - 6 * count.chars().count() as i32) & 0xFF, 72);
+        draw_text_shadow_ls(fb, cx, py, &count, ink, shadow, 0);
+        let (zx, _) = win(138, 72);
+        draw_text_shadow_ls(fb, zx, py, "-----", ink, shadow, 0);
+    }
+    let (tx, ty) = win(20, 88);
+    draw_text_shadow_ls(fb, tx, ty, "TIME", ink, shadow, 0);
+    let (hx, _) = win(101, 88);
+    draw_text_shadow_ls(fb, hx, ty, &format!("{:>3}", play_hours.min(999)), ink, shadow, 0);
+    let (colon_x, _) = win(119, 88);
+    draw_text_shadow_ls(fb, colon_x, ty, ":", ink, shadow, 0);
+    let (min_x, _) = win(124, 88);
+    draw_text_shadow_ls(fb, min_x, ty, &format!("{:02}", play_minutes.min(59)), ink, shadow, 0);
+
+    // The badges ride BG3 (char base 192): one 1x1 cell per badge, drawn at
+    // (15 + i, sStarYOffsets[FRLG]) over the card's own empty boxes
+    // (`DrawStarsAndBadgesOnCard`, src/trainer_card.c:1552).
+    const BADGE_ORDER: [&str; 8] = [
+        "BROCK",
+        "MISTY",
+        "LT_SURGE",
+        "ERIKA",
+        "KOGA",
+        "SABRINA",
+        "BLAINE",
+        "GIOVANNI",
+    ];
+    let badge_pal: Vec<[u8; 3]> = (0..16)
+        .map(|i| {
+            let o = i * 3;
+            [
+                card::CARD_BADGES_PAL[o],
+                card::CARD_BADGES_PAL[o + 1],
+                card::CARD_BADGES_PAL[o + 2],
+            ]
+        })
+        .collect();
+    for (i, _) in BADGE_ORDER.iter().enumerate() {
+        let won = defeated.iter().any(|d| d == BADGE_ORDER[i]) || defeated.iter().any(|d| d.ends_with(BADGE_ORDER[i]));
+        if !won {
+            continue;
+        }
+        // Badge tile i of `badges.bin` at the card's badge slot
+        // (`sBadgeXOffset`, tiles (16 + i, 16)).
+        let tx = 16 + i;
+        let ty = 16;
+        for row in 0..8usize {
+            for col in 0..8usize {
+                let b = card::CARD_BADGES[(i * 32) + row * 4 + col / 2];
+                let v = if col % 2 == 0 { b >> 4 } else { b & 0xF };
+                if v == 0 {
+                    continue;
+                }
+                let c = badge_pal[v as usize];
+                let (px, py) = ((tx * 8 + col) as u32, (ty * 8 + row) as u32);
+                if px < SCREEN_W as u32 && py < SCREEN_H as u32 {
+                    fb.set_pixel(px, py, Rgba::rgb(c[0], c[1], c[2]));
+                }
+            }
+        }
+    }
+}
+
 pub(crate) fn draw_yes_no_at(
     fb: &mut FrameBuffer,
     x: i32,
@@ -16539,6 +16697,10 @@ impl StartMenu {
         footprints: &firered_data::Footprints,
         icons: &firered_data::IconDb,
         player_name: &str,
+        trainer_id: u32,
+        play_hours: u16,
+        play_minutes: u16,
+        player_female: bool,
         defeated: &[String],
         current_section: Option<&firered_data::region_map::MapSection>,
         fame_met_flags: &[String],
@@ -16661,49 +16823,33 @@ impl StartMenu {
                 crate::game::apply_black_fade(fb, self.fade.y());
             }
             MenuState::Player => {
-                // TRAINER CARD (decomp STARTMENU_PLAYER): badge roster in
-                // FRLG badge order, money, and the national dex count.
-                for py in 0..SCREEN_H {
-                    for px in 0..SCREEN_W {
-                        fb.set_pixel(px as u32, py as u32, panel);
-                    }
-                }
-                let nm = if player_name.is_empty() { "RED" } else { player_name };
-                draw_text(fb, 12, 8, &format!("TRAINER CARD  {}", nm), ink);
-                const BADGE_ORDER: [(&str, &str); 8] = [
-                    ("BROCK", "BOULDER"),
-                    ("MISTY", "CASCADE"),
-                    ("LT_SURGE", "THUNDER"),
-                    ("ERIKA", "RAINBOW"),
-                    ("KOGA", "SOUL"),
-                    ("SABRINA", "MARSH"),
-                    ("BLAINE", "VOLCANO"),
-                    ("GIOVANNI", "EARTH"),
-                ];
-                let mut lines: Vec<String> = Vec::new();
-                for (tid, badge) in BADGE_ORDER {
-                    let won = defeated
-                        .iter()
-                        .any(|d| d.ends_with(tid) || d == tid);
-                    lines.push(format!(
-                        "{} {:<8}",
-                        if won { "*" } else { "-" },
-                        badge
-                    ));
-                }
-                let col_width = 10;
-                for row in 0..4 {
-                    let l = lines[row].clone();
-                    let r = lines[row + 4].clone();
-                    draw_text(fb, 16, 32 + row as i32 * 18, &l, ink);
-                    draw_text(fb, 16 + col_width * 9, 32 + row as i32 * 18, &r, ink);
-                }
-                draw_text(fb, 16, 108, &format!("¥{}  ", money), ink);
-                let mut dexed: std::collections::HashSet<&str> = std::collections::HashSet::new();
-                dexed.extend(dex_seen.iter().map(String::as_str));
-                dexed.extend(dex_caught.iter().map(String::as_str));
-                draw_text(fb, 16, 128, &format!("POKéDEX: {} seen", dexed.len()), ink);
-                draw_text(fb, 16, 146, "B: back", ink);
+                // TRAINER CARD (decomp STARTMENU_PLAYER): the ROM's own card
+                // front — BG2's background, BG0's card body, the text window
+                // and the badge window (M661).
+                let badges_won = ["BROCK", "MISTY", "LT_SURGE", "ERIKA", "KOGA", "SABRINA",
+                    "BLAINE", "GIOVANNI"]
+                    .iter()
+                    .filter(|t| defeated.iter().any(|d| d == *t || d.ends_with(*t)))
+                    .count();
+                let name = if player_name.is_empty() { "RED" } else { player_name };
+                draw_trainer_card(
+                    fb,
+                    name,
+                    trainer_id,
+                    money,
+                    play_hours,
+                    play_minutes,
+                    dex_caught.len(),
+                    fame_met_flags.iter().any(|f| f == "got_pokedex"),
+                    player_female,
+                    // `GetTrainerStarCount` counts the Hall of Fame debut, the
+                    // Hoenn dex, the Battle Tower streak and the paintings —
+                    // none of which the port has, so the card keeps the 0-star
+                    // palette (the frame's own state).
+                    0,
+                    defeated,
+                );
+                let _ = badges_won;
             }
             MenuState::Option => {
                 self.draw_option_screen(fb, self.fade.y());
