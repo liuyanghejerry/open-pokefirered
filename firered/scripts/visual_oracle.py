@@ -1587,9 +1587,10 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["option_menu"] = png
         if "option_menu_fade" in scenes:
-            # Same walk, stopped on the fade's y = 8 frame: the press frame
-            # draws y = 16 and every later frame steps y by two, so five steps
-            # land on y = 8 (docs/regression-m640).
+            # Same walk, stopped on the fade's y = 8 frame: the entry draws
+            # y = 16 and `UpdateNormalPaletteFade`'s BG/OBJ alternation steps
+            # it every *other* frame, so seven frames land on y = 8
+            # (docs/regression-m642).
             if not booted:
                 m01_boot(g)
                 booted = True
@@ -1605,7 +1606,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 g.d.press("down")
                 g.step(6)
             g.d.press("a")
-            g.step(5)
+            g.step(9)
             png = shots / "ours_option_menu_fade.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["option_menu_fade"] = png

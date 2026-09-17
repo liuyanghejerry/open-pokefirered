@@ -34,8 +34,8 @@ M640 的 `PaletteFade` 这轮补上原作的 delay 语义并接到背包屏：
   (90,90,74) → (123,123,99) → (156,156,123) → (189,189,148) → (222,222,173) →
   (255,255,206)，步长 33 = **y 每帧减 2**（deltaY 2 ✓）；
   端口同参数同读数（多出 y = 14/12 两帧，见下）。
-- 单测 `fade_delays_carry_speed_and_pauses`：负 delay 的 0→4→8→12→16（+收尾帧）、
-  正 delay 的"每步空等两帧"（16, 14, 14, 14, 12, …）与收尾帧。
+- 单测 `fade_delays_carry_speed_and_pauses`：负 delay 与正 delay 的步进（M642 按
+  BG/OBJ 交替修正后为 [0,4,4,8,8,12,12,16,16,16] 与 delay 2 的前 8 项）。
 - `cargo test -p firered-app` 1116 通过（+1）。
 - oracle 全电池 33 场景：**30 pass + 3 个既有 needs_review**（223 / 371 / 228 px，
   与上一轮逐像素相同）——`bag_open` 的静态帧不受淡变影响；playthrough **11/11**。
