@@ -7182,6 +7182,10 @@ pub struct FireRedGame {
     last_se_frames: u32,
     /// OPTION battle animation on/off.
     pub battle_anim: bool,
+    /// OPTION window frame type (0 = TYPE 1 … 9 = TYPE 10) — the save block's
+    /// `optionsWindowFrameType`, mirrored into the window drawers'
+    /// `USER_FRAME_TYPE` global (crate::battle::set_user_frame_type).
+    pub frame_type: u8,
     /// Last direction while sliding on MB_ICE (kept as forced input until
     /// the player leaves the ice; decomp ForcedMovement_Slip).
     sliding_dir: Option<Direction>,
@@ -7770,6 +7774,7 @@ impl FireRedGame {
             start_menu_opened: false,
             flash_active: false,
             text_speed: 1,
+            frame_type: 0,
             speaker_color: firered_data::SpeakerColor::Neutral,
             msg_signpost: false,
             last_se_frames: 0,
@@ -8754,6 +8759,7 @@ impl FireRedGame {
             flash_active: self.flash_active,
             text_speed: self.text_speed,
             battle_anim: self.battle_anim,
+            frame_type: self.frame_type,
             dynamic_warp_origin: self.dynamic_warp_origin.clone(),
             boulder_moves: self.boulder_moves.clone(),
             player_name: self.player_name.clone(),
@@ -8804,6 +8810,8 @@ impl FireRedGame {
         self.flash_active = s.flash_active;
         self.text_speed = s.text_speed;
         self.battle_anim = s.battle_anim;
+        self.frame_type = s.frame_type;
+        crate::battle::set_user_frame_type(self.frame_type);
         self.dynamic_warp_origin = s.dynamic_warp_origin.clone();
         self.boulder_moves = s.boulder_moves.clone();
         self.player_name = s.player_name.clone();
@@ -29525,6 +29533,7 @@ mod tests {
         g.load_save(&SaveState {
             ledges_hopped: 0,
             start_menu_opened: false,
+            frame_type: 0,
             vars: Vec::new(),
             player_female: false,
             vs_seeker_steps: 0,
@@ -41204,6 +41213,63 @@ mod tests {
         );
     }
 
+    /// The OPTION screen's FRAME row is the save block's
+    /// `optionsWindowFrameType`: moving it re-draws every user window with
+    /// that design's own tiles and palette the moment the row moves
+    /// (`GetUserWindowGraphics` + `LoadBgTiles`, src/option_menu.c:379), and
+    /// the value rides the save like the other options.
+    #[test]
+    fn option_frame_row_switches_the_user_window_art() {
+        let mut g = game_on("Route1", 12, 6);
+        press(&mut g, GbButton::Start);
+        menu_cursor_to(&mut g, "OPTION");
+        press(&mut g, GbButton::A);
+        // Row 5 = FRAME; LEFT from TYPE 1 wraps to TYPE 10 (index 9).
+        for _ in 0..5 {
+            press(&mut g, GbButton::Down);
+        }
+        press(&mut g, GbButton::Left);
+        assert_eq!(g.frame_type, 9);
+        assert_eq!(
+            crate::battle::user_frame_type(),
+            9,
+            "the drawers' own global moves with the row"
+        );
+        assert_eq!(
+            g.menu.as_ref().map(|m| m.option_frame_label()),
+            Some("TYPE10".to_string())
+        );
+        let save = g.to_save();
+        crate::battle::set_user_frame_type(0);
+        let mut g2 = FireRedGame::new("Route1").unwrap();
+        g2.load_save(&save);
+        assert_eq!(g2.frame_type, 9);
+        assert_eq!(crate::battle::user_frame_type(), 9, "a load redraws too");
+        crate::battle::set_user_frame_type(0);
+    }
+
+    /// The ten designs really are different art: type 1's rings against type
+    /// 10's own palette (the pink set) differ at the frame's own pixels.
+    #[test]
+    fn user_window_frame_types_draw_different_art() {
+        use dotzuki_engine::render::{FrameBuffer, Rgba};
+        let cfg = dotzuki_engine::render_config::RenderConfig::new(240, 160);
+        let mut fb = FrameBuffer::new(cfg, Rgba::rgb(0, 0, 0));
+        crate::battle::set_user_frame_type(0);
+        crate::battle::draw_user_window(&mut fb, 16, 16, 32, 16);
+        let one = fb.get_pixel(9, 20);
+        crate::battle::set_user_frame_type(9);
+        crate::battle::draw_user_window(&mut fb, 16, 16, 32, 16);
+        let ten = fb.get_pixel(9, 20);
+        crate::battle::set_user_frame_type(0);
+        assert_ne!(one, ten, "the frame art follows the setting");
+        assert_eq!(
+            ten.map(|c| (c.r, c.g, c.b)),
+            Some((231, 206, 239)),
+            "type 10's own ring colour"
+        );
+    }
+
     /// Party page draws the 32×32 menu icon top-right (non-blank pixels in
     /// the (150,8)..(182,40) window).
     #[test]
@@ -45353,6 +45419,14 @@ impl FireRedGame {
                 // OPTION page values are owned by the menu while it's open.
                 self.text_speed = menu.text_speed;
                 self.battle_anim = menu.battle_anim;
+                if self.frame_type != menu.frame_type {
+                    // The frame type moves every user window at once
+                    // (`LoadBgTiles`/`LoadPalette` on selection,
+                    // src/option_menu.c:379), so it goes to the drawers'
+                    // global as soon as the row moves.
+                    self.frame_type = menu.frame_type;
+                    crate::battle::set_user_frame_type(self.frame_type);
+                }
                 if !keep {
                     // `CloseStartMenu` (src/start_menu.c:1003-1006).
                     self.sfx.play(firered_data::sfx::SE_SELECT);
