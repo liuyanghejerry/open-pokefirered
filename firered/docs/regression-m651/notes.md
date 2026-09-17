@@ -58,6 +58,8 @@ START → 光标下移一格到 BAG → A，逐帧截图 + 整份 PLTT）把这�
 - `cargo test -p firered-app`：**1123 通过、5 ignored**（基线 1122 + 本轮新单测）。
 - visual oracle 子集（`bedroom,menu_start,bag_open,field_party`，`--strict`）：
   四个场景全部 `0.0% (0px) -> pass`，`bag_open` 与 `field_party` 仍 0 px。
+  顺带把同样走这条背包进场的 `mail_read` / `mail_read_text`（它的驱动器在 A 之后
+  等 60 帧，本轮进场 49 帧）也跑了一遍：同样 `0.0% -> pass`。
 - 真机探针文件：`tools/mgba/bag_probe.lua`；数据在 `/tmp/refprobe/bag_pltt.txt`、
   `bp_*.png`（截图）、`bag_menu.png`（确认光标确实停在 BAG 行）。
 
