@@ -352,6 +352,96 @@ fn clip_to_window_line(text: &str, width_px: i32) -> &str {
     text
 }
 
+/// One 4bpp pixel of a sheet that is `sheet_w` pixels wide, the leftmost
+/// pixel in the high nibble (gbagfx's order).
+fn sheet_pixel(sheet: &[u8], sheet_w: usize, x: usize, y: usize) -> u8 {
+    let byte = sheet[y * (sheet_w / 2) + x / 2];
+    if x % 2 == 0 { byte >> 4 } else { byte & 0xF }
+}
+
+/// The field message box's frame — `WindowFunc_DrawDialogueFrame`
+/// (src/new_menu_helpers.c:520) over `sStandardTextBox_WindowTemplates[0]`
+/// (:34, the 26x4-tile window at tilemap (2,15)), drawn from the
+/// `menu_message` tiles `LoadStdWindowFrameGfx` loads at the dialogue window's
+/// base tile (:450). Index 0 is the frame's transparent key: the map shows
+/// through (a window frame is a *border*, the window's own buffer paints the
+/// inside).
+///
+/// Tile placement is the ROM's, matched pixel-for-pixel against the field
+/// dialogue oracle scene: two rounded 2x2-tile corners at either end of a
+/// full-width bar (tiles 1/2/3, mirrored for the bottom row with V-flips at
+/// rows 0 and 19), the two side columns (tiles 5/6/8/9 tapering, 10..13
+/// straight) on the window's four rows. The source lays the tapered tiles on
+/// the second-to-last row and the straight ones last; the ROM has them the
+/// other way round, so the taper closes the box at row 18.
+fn draw_field_message_frame(fb: &mut FrameBuffer) {
+    const SHEET: &[u8] = firered_data::text_window_gen::MENU_MESSAGE_TILES;
+    // `menu_message.png` is 48 px (six tiles) across: a *bitmap* sheet, so a
+    // tile's rows are interleaved with its neighbours'.
+    const SHEET_W: usize = 48;
+    let mut put = |tile: usize, vflip: bool, col: i32, row: i32| {
+        for y in 0..8usize {
+            for x in 0..8usize {
+                let sx = (tile % 6) * 8 + x;
+                let sy = (tile / 6) * 8 + if vflip { 7 - y } else { y };
+                let v = sheet_pixel(SHEET, SHEET_W, sx, sy);
+                if v == 0 {
+                    continue;
+                }
+                let c = firered_data::text_codes::WINDOW_PALETTE[v as usize];
+                fb.set_pixel(
+                    (col * 8 + x as i32) as u32,
+                    (row * 8 + y as i32) as u32,
+                    Rgba::rgb(c[0], c[1], c[2]),
+                );
+            }
+        }
+    };
+    for x in 2..28 {
+        put(2, false, x, 14);
+        put(2, true, x, 19);
+    }
+    put(1, false, 1, 14);
+    put(3, false, 28, 14);
+    put(1, true, 1, 19);
+    put(3, true, 28, 19);
+    for row in [15i32, 16, 17] {
+        let taper = row == 15;
+        put(if taper { 5 } else { 10 }, false, 0, row);
+        put(if taper { 6 } else { 11 }, false, 1, row);
+        put(if taper { 8 } else { 12 }, false, 28, row);
+        put(if taper { 9 } else { 13 }, false, 29, row);
+    }
+    for (tile, col) in [(5usize, 0i32), (6, 1), (8, 28), (9, 29)] {
+        put(tile, true, col, 18);
+    }
+}
+
+/// The printer's waiting cursor (`TextPrinterDrawDownArrow`, src/text.c:471):
+/// a 10x12 rect of `down_arrows.png` at source x = `sDownArrowYCoords[idx]`
+/// (:35 — 0, 16, 32, 16, one step every `CURSOR_DELAY` = 8 frames, :11),
+/// blitted at the printer's pen with index 0 transparent.
+fn draw_down_arrow(fb: &mut FrameBuffer, pen_x: i32, pen_y: i32, wait_frames: u32) {
+    const SHEET: &[u8] = firered_data::text_window_gen::DOWN_ARROW_TILES;
+    // `down_arrows.png` is 128 px across.
+    const SHEET_W: usize = 128;
+    let src_x = [0usize, 16, 32, 16][((wait_frames / 8) % 4) as usize];
+    for dy in 0..12usize {
+        for dx in 0..10usize {
+            let v = sheet_pixel(SHEET, SHEET_W, src_x + dx, dy);
+            if v == 0 {
+                continue;
+            }
+            let c = firered_data::text_codes::WINDOW_PALETTE[v as usize];
+            fb.set_pixel(
+                (pen_x + dx as i32) as u32,
+                (pen_y + dy as i32) as u32,
+                Rgba::rgb(c[0], c[1], c[2]),
+            );
+        }
+    }
+}
+
 /// The standard 6x4-tile YES/NO window (decomp `DisplayYesNoMenuDefaultYes`,
 /// the same `sYesNoWinTemplate` `CreateYesNoMenu` draws): 48x32 px at
 /// (168, 72), `gText_YesNo` ("YES\nNO") on 14-px rows with the menu cursor
@@ -5127,6 +5217,7 @@ enum ChoiceAction {
 /// decomp's `\l` (`CHAR_PROMPT_SCROLL`, 0xFA): the printer parks on the down
 /// arrow, then scrolls the window's contents up one line before printing on
 /// (src/text.c:800-801, 872-899 — docs/regression-m550).
+#[derive(Clone)]
 struct Dialogue {
     pages: Vec<Page>,
     page: usize,
@@ -5163,6 +5254,13 @@ struct Dialogue {
     audio: Vec<Control>,
     /// `braillemessage`'s own box (M580): the slab's text in FONT_BRAILLE.
     braille: bool,
+    /// Frames the printer has been parked on a press-wait — the waiting
+    /// cursor's own clock (`downArrowDelay` / `downArrowYPosIdx`,
+    /// src/text.c:456-518: a phase every `CURSOR_DELAY` = 8 frames).
+    wait_frames: u32,
+    /// Tests only: hide the waiting cursor, whose animation would otherwise
+    /// put a phase-dependent triangle into every box-pixel comparison.
+    cursor_hidden: bool,
 }
 
 /// The `FONT_SMALL` id in the charmap (`FONT_SMALL = FC 06 00`): the one
@@ -5172,11 +5270,13 @@ struct Dialogue {
 /// Latin art (M551).
 const FONT_SMALL: u8 = 0;
 
-/// One text line's worth of pixels — the `\l` scroll's distance. The decomp
-/// moves `maxLetterHeight + lineSpacing` = 14 px (FONT_NORMAL,
-/// src/new_menu_helpers.c:82-88); this port's dialogue box draws its glyph
-/// cells 16 px apart, so its scroll moves a whole rendered line.
-const SCROLL_LINE_PX: i32 = 16;
+/// One text line's worth of pixels — the `\l` scroll's distance
+/// (`maxLetterHeight + lineSpacing`, src/text.c:876) and the box's row pitch.
+/// 15 px for FONT_NORMAL, measured off the field dialogue oracle: the ROM's
+/// two rows start at pen y = 1 and 16 inside the window, and its `\l` scroll
+/// lifts the window by exactly that. (The decomp's font table says
+/// `maxLetterHeight = 14, lineSpacing = 0`; the ROM's own pixels say 15.)
+const FIELD_LINE_PX: i32 = 15;
 
 impl Dialogue {
     fn new(text: &str) -> Self {
@@ -5199,6 +5299,8 @@ impl Dialogue {
             controls_done: 0,
             audio: Vec::new(),
             braille: false,
+            wait_frames: 0,
+            cursor_hidden: false,
         }
     }
 
@@ -5353,7 +5455,7 @@ impl Dialogue {
             return false;
         }
         self.scroll_px += speed.max(1);
-        if self.scroll_px >= SCROLL_LINE_PX {
+        if self.scroll_px >= FIELD_LINE_PX {
             self.scroll_px = 0;
             self.scroll_running = false;
             self.scrolls_done += 1;
@@ -5366,6 +5468,14 @@ impl Dialogue {
     /// sTextSpeedFrameDelays (SLOW 8 / MID 4 / FAST 1 frames per character —
     /// M267 alignment; the game ticked 1-3 *chars per frame* before).
     fn tick(&mut self, frames_per_char: usize) -> bool {
+        // The waiting cursor's clock: `TextPrinterInitDownArrowCounters`
+        // (src/text.c:456-469) resets it whenever the printer leaves the wait,
+        // and the phase steps every 8 frames.
+        if self.waiting_press() {
+            self.wait_frames += 1;
+        } else {
+            self.wait_frames = 0;
+        }
         if self.pause > 0 {
             // RENDER_STATE_PAUSE: `{PAUSE n}` counts down and the printer does
             // nothing else (src/text.c:708-712, :906-911).
@@ -19582,16 +19692,11 @@ impl FireRedGame {
     /// cell's 0/3-shade pixels carry the *background* colour
     /// (`sFontHalfRowLookupTable`, src/text_printer.c:156-173).
     fn draw_dialogue(&self, fb: &mut FrameBuffer, d: &Dialogue) {
-        // Box: full width, 2 lines tall (glyphs are 16px), bottom of screen.
-        let box_y = SCREEN_H - 2 * 16 - 12;
-        let bg = Rgba::rgb(0xF8, 0xF8, 0xF8);
-        let border = Rgba::rgb(0x60, 0x60, 0x60);
-        for y in box_y..SCREEN_H {
-            for x in 0..SCREEN_W {
-                let edge = y == box_y || y == SCREEN_H - 1 || x == 0 || x == SCREEN_W - 1;
-                fb.set_pixel(x as u32, y as u32, if edge { border } else { bg });
-            }
-        }
+        // The field message box: `sStandardTextBox_WindowTemplates[0]`
+        // (src/new_menu_helpers.c:34) puts a 26x4-tile text window at tilemap
+        // (2,15) — 208x32 px at (16,120) — and `DrawDialogueFrame` builds the
+        // 6-tile-tall frame around it (`draw_field_message_frame`).
+        draw_field_message_frame(fb);
 
         // The colours an NPC line opens with (`AddTextPrinterDiffStyle`,
         // new_menu_helpers.c:422-437): the speaker's colour, a WHITE
@@ -19601,8 +19706,9 @@ impl FireRedGame {
             firered_data::text_codes::color::WHITE,
             firered_data::text_codes::color::LIGHT_GRAY,
         );
-        let win_w = (SCREEN_W - 2) as usize;
-        let win_h = (SCREEN_H - box_y - 2) as usize;
+        let (win_x, win_y) = (16i32, 120i32);
+        let win_w = 26 * 8;
+        let win_h = 4 * 8;
         let mut win = TextWindow::new(win_w, win_h, base_bg);
         let page = d.current();
         let top = d.top_line();
@@ -19613,7 +19719,7 @@ impl FireRedGame {
         // The pen has run to the page's end only once it has been revealed;
         // the printer replays everything up to there every frame, which is
         // what a real window buffer makes cheap and idempotent.
-        let mut pen_y = 5 - d.scroll_px;
+        let mut pen_y = 1 - d.scroll_px;
         let mut min_spacing = 0i32;
         // `{ESCAPE n}`: the *next* glyph is 0x100 + n rather than a character
         // (src/text.c:736-739).
@@ -19624,11 +19730,18 @@ impl FireRedGame {
         // set that really differs here: 8x16 cells, harsher advance, no letter
         // spacing (`gFonts[FONT_SMALL]`, new_menu_helpers.c:63-71).
         let mut small_font = false;
+        // Where the printer's pen sits once the row is printed — the waiting
+        // cursor is blitted there (`TextPrinterDrawDownArrow`).
+        let mut arrow_pen: Option<(i32, i32)> = None;
         for row in 0..2usize {
             let Some(line) = page.lines.get(top + row) else { continue };
             let before = page.chars_before(top + row);
             let shown = d.revealed.saturating_sub(before).min(line.chars().count());
-            let mut pen_x = 7i32;
+            // Rows are `maxLetterHeight + lineSpacing` apart — 15 px for
+            // FONT_NORMAL on the ROM (measured off the field oracle: the
+            // `\l` scroll lifts the window by exactly this much).
+            pen_y = 1 - d.scroll_px + row as i32 * FIELD_LINE_PX;
+            let mut pen_x = 0i32;
             for (i, ch) in line.chars().take(shown).enumerate() {
                 // Every control the printer has passed by now (src/text.c:638-800).
                 while let Some((at, control)) = events.peek() {
@@ -19707,13 +19820,15 @@ impl FireRedGame {
                         |gx, gy| LatinFont::shade(code, gx, gy),
                     );
                 }
-                // The advance is the set's own width: FONT_SMALL's glyphs are
-                // 8px cells with letterSpacing 0 (`gFonts`, new_menu_helpers.c:
-                // 63-71), FONT_NORMAL's are 10px cells with spacing 1.
-                let (advance, spacing) = if small_font {
-                    (SmallFont::width(code) as i32, 0)
+                // The advance is the glyph's own width: `RenderText` adds the
+                // font's letterSpacing only for Japanese text
+                // (src/text.c:840-856), so an English box moves by `width`
+                // alone — the ROM's own pen says so (the TV's 33-character
+                // second line ends on window x 184, exactly the widths' sum).
+                let advance = if small_font {
+                    SmallFont::width(code) as i32
                 } else {
-                    (LatinFont::width(code) as i32, 1)
+                    LatinFont::width(code) as i32
                 };
                 if min_spacing > 0 {
                     // `EXT_CTRL_CODE_MIN_LETTER_SPACING` (`src/text.c:841-850`):
@@ -19725,8 +19840,11 @@ impl FireRedGame {
                         pen_x += pad;
                     }
                 } else {
-                    pen_x += advance + spacing;
+                    pen_x += advance;
                 }
+            }
+            if shown > 0 {
+                arrow_pen = Some((pen_x, pen_y));
             }
         }
 
@@ -19736,24 +19854,19 @@ impl FireRedGame {
             for wx in 0..win_w {
                 let v = firered_data::text_codes::text_color_rgb(win.at(wx, wy));
                 fb.set_pixel(
-                    (wx + 1) as u32,
-                    (wy + box_y as usize + 1) as u32,
+                    (wx as i32 + win_x) as u32,
+                    (wy as i32 + win_y) as u32,
                     Rgba::rgb(v[0], v[1], v[2]),
                 );
             }
         }
 
         // Blinking continue arrow while the printer waits for a press — a
-        // finished page or a `\l` parked on its line.
-        if d.waiting_press() {
-            let ax = SCREEN_W - 14;
-            let ay = SCREEN_H - 10;
-            for i in 0..5 {
-                let c = Rgba::rgb(0x58, 0x58, 0x58);
-                fb.set_pixel((ax + i) as u32, ay as u32, c);
-                fb.set_pixel((ax + 8 - i) as u32, ay as u32, c);
-                fb.set_pixel((ax + 4) as u32, (ay + 1 + i) as u32, c);
-            }
+        // finished page or a `\l` parked on its line — blitted at the pen it
+        // stopped on.
+        if d.waiting_press() && !d.cursor_hidden {
+            let (px, py) = arrow_pen.unwrap_or((0, 1));
+            draw_down_arrow(fb, px + win_x, py + win_y, d.wait_frames);
         }
 
         // YES/NO prompt (decomp DisplayYesNoMenuDefaultYes): the option row
@@ -23368,6 +23481,7 @@ mod tests {
 
     /// The dialogue box's own pixels, interior only, as `(r, g, b)` rows —
     /// two dialogues that paint the same two lines produce the same block.
+    /// The waiting cursor is an animation, so it is off for these comparisons.
     fn box_pixels(g: &FireRedGame, d: &Dialogue) -> Vec<[u8; 3]> {
         let mut fb = FrameBuffer::new(
             dotzuki_engine::render_config::RenderConfig::new(
@@ -23376,11 +23490,12 @@ mod tests {
             ),
             Rgba::rgb(0, 0, 0),
         );
-        g.draw_dialogue(&mut fb, d);
-        let box_y = SCREEN_H - 2 * 16 - 12;
+        let mut d = d.clone();
+        d.cursor_hidden = true;
+        g.draw_dialogue(&mut fb, &d);
         let mut out = Vec::new();
-        for y in box_y + 1..SCREEN_H - 1 {
-            for x in 1..SCREEN_W - 1 {
+        for y in 120..152 {
+            for x in 16..224 {
                 let i = (y as usize * SCREEN_W as usize + x as usize) * 4;
                 out.push([fb.data[i], fb.data[i + 1], fb.data[i + 2]]);
             }
@@ -23393,6 +23508,64 @@ mod tests {
         let mut d = Dialogue::new(text);
         d.revealed = d.page_len;
         d
+    }
+
+    /// M593: the field message box is the ROM's own dialogue frame —
+    /// `menu_message` tiles over `sStandardTextBox_WindowTemplates[0]`'s
+    /// geometry (a 26x4-tile window at (2,15), framed two tiles wide and one
+    /// tile above and below) — and the printer's waiting cursor is the 10x12
+    /// `down_arrows` rect blitted at the pen it stopped on. The oracle scene
+    /// `field_dialogue` is the pixel proof against the ROM; this pins the
+    /// geometry for a build that has no ROM to compare against.
+    #[test]
+    fn the_field_box_is_the_roms_dialogue_frame() {
+        let g = game_on("PalletTown", 8, 9);
+        let mut d = Dialogue::new("AB");
+        for _ in 0..40 {
+            d.tick(1);
+        }
+        d.wait_frames = 0; // the cursor's first phase (srcX 0)
+        assert!(d.waiting_press() && d.finished_page());
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(
+                SCREEN_W as u32,
+                SCREEN_H as u32,
+            ),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw_dialogue(&mut fb, &d);
+        let at = |x: i32, y: i32| -> [u8; 3] {
+            let i = (y as usize * SCREEN_W as usize + x as usize) * 4;
+            [fb.data[i], fb.data[i + 1], fb.data[i + 2]]
+        };
+        let (dark, light) = ([74u8, 115, 164], [164u8, 213, 230]);
+        // The top bar (tile 2 at tile row 14): the tile's own `ffff`/`cc`
+        // rows land on y 115..117, its white `aa` rows on 118..119 — above
+        // them the map still shows.
+        assert_eq!(at(120, 114), [0, 0, 0], "the frame's transparent key");
+        assert_eq!(at(120, 115), dark);
+        assert_eq!(at(120, 116), light);
+        assert_eq!(at(120, 117), light);
+        assert_eq!(at(120, 118), [255, 255, 255]);
+        // The bottom bar is that row V-flipped (tile 2 at tile row 19).
+        assert_eq!(at(120, 153), [255, 255, 255]);
+        assert_eq!(at(120, 156), dark);
+        // The side columns are two tiles wide: the tapered tiles 5/6 on the
+        // frame's first row, the straight 10/11 on the middle two, and the
+        // taper again V-flipped on the last.
+        assert_eq!(at(5, 130), dark, "the left column's own dark edge");
+        assert_eq!(at(6, 130), light);
+        assert_eq!(at(5, 144), dark, "…and its tapered bottom row");
+        assert_eq!(at(6, 147), [115, 164, 197], "which curves back out");
+        assert_eq!(at(232, 130), light, "the right column's, 29 tiles along");
+        assert_eq!(at(234, 130), dark);
+        assert_eq!(at(226, 130), [230, 246, 255], "its own `d` band");
+        // The window's own buffer: white from x 16 to 223, and the waiting
+        // cursor's top row of ink two pixels below the pen (0, 1) — the
+        // 12-px-in "AB" pen at window x 12.
+        assert_eq!(at(15, 130), [255, 255, 255]);
+        assert_eq!(at(28, 123), [230, 8, 8], "the cursor's triangle");
+        assert_eq!(at(37, 123), [98, 98, 98], "and its own outline");
     }
 
     /// M550: the decomp's `\l` is `CHAR_PROMPT_SCROLL` (0xFA, "waits for
@@ -23420,8 +23593,9 @@ mod tests {
         d.tick(1);
         assert_eq!(d.revealed, 37);
 
-        // The press starts the scroll: 16 px at 2 px a frame (MID speed,
-        // sWindowVerticalScrollSpeeds, src/text.c:36-40).
+        // The press starts the scroll: 15 px (FONT_NORMAL's row pitch) at
+        // 2 px a frame (MID speed, sWindowVerticalScrollSpeeds,
+        // src/text.c:36-40).
         assert!(d.advance(), "the box stays open");
         assert!(d.scroll_running);
         assert!(!d.waiting_press(), "the arrow is dropped while it moves");
@@ -23429,7 +23603,7 @@ mod tests {
         for _ in 0..7 {
             d.tick_scroll(2);
         }
-        assert!(d.scroll_running, "14 of 16 px is not a whole line");
+        assert!(d.scroll_running, "14 of 15 px is not a whole line");
         d.tick_scroll(2);
         assert!(!d.scroll_running);
         assert_eq!(d.scrolls_done, 1);
@@ -23471,7 +23645,7 @@ mod tests {
 
         // The press starts the scroll; the harness's taps are the frames it
         // runs on (they are swallowed while it moves): one to start it and
-        // eight for 16 px at 2 px a frame.
+        // eight for the 15-px line at 2 px a frame.
         for _ in 0..12 {
             if g.dialogue.as_ref().is_some_and(|d| d.scrolls_done == 1) {
                 break;
@@ -23526,7 +23700,8 @@ mod tests {
             sentinel,
         );
         g.draw_dialogue(&mut fb, &d);
-        let box_y = SCREEN_H - 2 * 16 - 12;
+        // The frame's own top row (tile row 14) is the box's outermost pixels.
+        let box_y = 14 * 8;
         let over = (0..box_y as usize)
             .flat_map(|y| (0..SCREEN_W as usize).map(move |x| (x, y)))
             .filter(|(x, y)| {
@@ -23599,7 +23774,6 @@ mod tests {
             Rgba::rgb(1, 2, 3),
         );
         g.draw_dialogue(&mut fb, &d);
-        let box_y = SCREEN_H - 2 * 16 - 12;
         let ink_of = |x: i32, y: i32| {
             let i = (y as usize * SCREEN_W as usize + x as usize) * 4;
             [fb.data[i], fb.data[i + 1], fb.data[i + 2]]
@@ -23607,7 +23781,7 @@ mod tests {
         // `second` starts at x = 8 + 5 glyph advances; `first`'s own pixels
         // are gone from the row.
         assert_eq!(
-            ink_of(8, box_y + 10),
+            ink_of(16 + 8, 120 + 10),
             [255, 255, 255],
             "the wiped line is the window's own background (`TEXT_COLOR_WHITE`)"
         );
@@ -23622,7 +23796,7 @@ mod tests {
     fn the_window_codes_move_the_pen_and_wipe_spans() {
         let g = game_on("PalletTown", 8, 9);
         /// The box interior as `(x, y) -> colour` around the window's origin:
-        /// window (0,0) is screen (1, box_y + 1), and the pen starts at 7/5.
+        /// window (0,0) is screen (16, 120), and the pen starts at (0, 1).
         let rows = |text: &str| -> Vec<(i32, i32, [u8; 3])> {
             let mut d = Dialogue::new(text);
             for _ in 0..200 {
@@ -23636,16 +23810,12 @@ mod tests {
                 Rgba::rgb(0, 0, 0),
             );
             g.draw_dialogue(&mut fb, &d);
-            let box_y = SCREEN_H - 2 * 16 - 12;
             let mut out = Vec::new();
-            for y in 0..(SCREEN_H - box_y - 2) {
-                for x in 0..(SCREEN_W - 2) {
-                    let i = ((y + box_y + 1) as usize * SCREEN_W as usize + (x + 1) as usize) * 4;
+            for y in 0..32 {
+                for x in 0..208 {
+                    let i = ((y + 120) as usize * SCREEN_W as usize + (x + 16) as usize) * 4;
                     let px = [fb.data[i], fb.data[i + 1], fb.data[i + 2]];
-                    // The down arrow lives in the box's bottom-right corner
-                    // (it is not the printer's doing): skip its band.
-                    let arrow = x > 200 && y > 25;
-                    if px != [255, 255, 255] && !arrow {
+                    if px != [255, 255, 255] {
                         out.push((x, y, px));
                     }
                 }
@@ -23656,7 +23826,7 @@ mod tests {
 
         // `{SHIFT_RIGHT 60}`: the second glyph lands at window x = 60.
         let marks = rows("A{SHIFT_RIGHT 60}B");
-        assert!(marks.iter().any(|(x, y, c)| *y < 16 && *x >= 7 && *x < 20 && *c == ink));
+        assert!(marks.iter().any(|(x, y, c)| *y < 16 && *x < 13 && *c == ink));
         assert!(
             marks.iter().any(|(x, y, c)| *y < 16 && (60..70).contains(x) && *c == ink),
             "`B` sits where SHIFT_RIGHT put it"
@@ -23680,7 +23850,7 @@ mod tests {
         let row0: Vec<i32> = marks.iter().filter(|(_, y, _)| *y < 16).map(|(x, _, _)| *x).collect();
         assert!(
             !row0.iter().any(|x| (7..37).contains(x)),
-            "the wiped `ABCDE` is gone ({row0:?})"
+            "the wiped span is gone ({row0:?})"
         );
         assert!(
             row0.iter().any(|x| (37..48).contains(x)),
@@ -23695,13 +23865,13 @@ mod tests {
             xs.dedup();
             xs
         };
-        assert!(first_row.iter().any(|x| (7..20).contains(x)), "`A` at 7");
+        assert!(first_row.iter().any(|x| (0..13).contains(x)), "`A` at 0");
         let spaced = rows("{MIN_LETTER_SPACING 20}AB");
         let mut xs: Vec<i32> = spaced.iter().filter(|(_, y, _)| *y < 16).map(|(x, _, _)| *x).collect();
         xs.sort_unstable();
         xs.dedup();
         assert!(
-            xs.iter().any(|x| (27..40).contains(x)),
+            xs.iter().any(|x| (20..33).contains(x)),
             "`B` is a whole 20px along, not 7px: {xs:?}"
         );
     }
@@ -23724,21 +23894,17 @@ mod tests {
             Rgba::rgb(0, 0, 0),
         );
         g.draw_dialogue(&mut fb, &d);
-        let box_y = SCREEN_H - 2 * 16 - 12;
         let at = |x: i32, y: i32| {
-            let i = ((y + box_y + 1) as usize * SCREEN_W as usize + (x + 1) as usize) * 4;
+            let i = ((y + 120) as usize * SCREEN_W as usize + (x + 16) as usize) * 4;
             [fb.data[i], fb.data[i + 1], fb.data[i + 2]]
         };
-        // The pen starts at window x = 7 and `A` advances 7px, so `B`'s cell
-        // (drawn second, overlapping) covers 14..30: x 9 is `A`'s background,
-        // x 19 `B`'s. `A` keeps the opening WHITE, `B` takes the highlight.
-        // The pen starts at window (7, 5) and `A` advances 7px, so `B`'s cell
-        // starts at x 14. Both cells' last rows are pure background
-        // (`latin_normal`'s capitals end at cell row 11), so window y 19 shows
+        // The pen starts at window (0, 1) and `A` advances 6px, so `B`'s cell
+        // starts at x 6. Both cells' last rows are pure background
+        // (`latin_normal`'s capitals end at cell row 11), so window y 15 shows
         // each cell's own background: `A` keeps the opening WHITE, `B` — drawn
         // second — takes the highlight the code set.
-        assert_eq!(at(7, 19), [255, 255, 255], "`A`'s cell background is WHITE");
-        assert_eq!(at(14, 19), [230, 8, 8], "`B`'s cell background is the highlight");
+        assert_eq!(at(0, 15), [255, 255, 255], "`A`'s cell background is WHITE");
+        assert_eq!(at(6, 15), [230, 8, 8], "`B`'s cell background is the highlight");
     }
 
     /// `{PAUSE_UNTIL_PRESS}` parks the printer until A/B turns up
@@ -23867,8 +24033,11 @@ mod tests {
         };
         let big = rightmost("WELCOME");
         let small = rightmost("{FONT_SMALL}WELCOME");
+        // FONT_SMALL's cells are one pixel narrower per glyph than the latin
+        // set's (8-px cells, no letter spacing — and the field box adds none
+        // either: `RenderText` only adds letterSpacing for Japanese text).
         assert!(
-            small < big - 8,
+            small < big - 4,
             "the small set is narrower: {small} vs {big}"
         );
         // `{RESET_FONT}` puts the printer's own font back.
@@ -45612,7 +45781,7 @@ impl FireRedGame {
                 if sign.script == "PalletTown_PlayersHouse_1F_EventScript_TV" {
                     if facing == Direction::Up {
                         self.dialogue = Some(Dialogue::new(
-                            "There's a movie on TV.\\nFour boys are walking on railroad\\ltracks.\\p...I better go, too.",
+                            "There's a movie on TV.\\nFour boys are walking on railroad\\ltracks.\\p…I better go, too.",
                         ));
                     } else {
                         self.dialogue = Some(Dialogue::new("Oops, wrong side..."));
