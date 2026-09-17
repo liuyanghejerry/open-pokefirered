@@ -28,3 +28,22 @@ M616 抽出来的三层美术接到端口的 `NameEntry` 上，并拿真机帧�
 
 行为侧也还没接：翻页动画（`StartPageSwapAnim` 那套）、光标闪烁与移动、
 `MainState_MoveToOKButton`（按住方向把光标吸到 OK）。
+
+## 三、M618 补：顶部条落上
+
+`PrintControls`（naming_screen.c:1988）把 `gText_MoveOkBack` =
+`"{DPAD_ANY}MOVE {A_BUTTON}OK {B_BUTTON}BACK"` 印进 `WIN_BANNER`（(0,0) 30x2
+palette 11）：FONT_SMALL、右对齐到 `DISPLAY_WIDTH - 4`、颜色 {…, WHITE,
+DARK_GRAY}。三个按键图形来自 keypad 表（`DrawKeypadIcon`），**D-pad 那个**在
+共享 sheet 的 **(96, 4)** 格（拿真机条上的图形逐像素匹配出来的，96/96 全中）。
+
+端口把 `draw_keypad_icon()` 提成通用工具（sheet 内任意 (ox, oy, w, h) 格子，
+1 = 白、2 = 影、0 透明），条按 152 起画：D-pad + "MOVE" + Ⓐ + "OK" + Ⓑ + "BACK"。
+两个坑：小字号字形的墨迹在 16 行格子的 4..11 行，所以**笔位 y = 0**（不是 4，
+第一版低 4px）；图标格子本身从 y = 4 画。
+
+真机 i64 对照：顶部条 **3840 → 531 px**，整屏 13367 → **9939 px**。
+（剩下 531 px 是字距的最后一两像素与图标细节。）
+
+下一轮：右侧三组按钮（3015 px，窗口 + `page_swap_frame`/`back_button`/`ok_button`
+精灵）、键面 `FONT_NORMAL_COPY_1` 的字形（1648）、框里的性别图标与下划线（1349）。

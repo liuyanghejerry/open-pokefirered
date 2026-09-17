@@ -496,6 +496,38 @@ fn text_cursor_y2(frames: u32) -> i32 {
     [1, 2, 1, 0][((t / 8) % 4) as usize]
 }
 
+/// One keypad icon cell from the sheet (`DrawKeypadIcon`): `(ox, oy)` is the
+/// sheet's pixel origin, `(w, h)` the cell's size — the icons' own pixels are
+/// the two text colours (body then shadow), index 0 transparent.
+fn draw_keypad_icon(
+    fb: &mut FrameBuffer,
+    ox: usize,
+    oy: usize,
+    w: usize,
+    h: usize,
+    x: i32,
+    y: i32,
+    body: Rgba,
+    shadow: Rgba,
+) {
+    for dy in 0..h {
+        for dx in 0..w {
+            let (sx, sy) = (ox + dx, oy + dy);
+            let b = firered_data::font::KEYPAD_ICONS[sy * 64 + sx / 2];
+            let v = if sx % 2 == 0 { b >> 4 } else { b & 0xF };
+            let c = match v {
+                1 => body,
+                2 => shadow,
+                _ => continue,
+            };
+            let (px, py) = (x + dx as i32, y + dy as i32);
+            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                fb.set_pixel(px as u32, py as u32, c);
+            }
+        }
+    }
+}
+
 /// One 240x160 RGBA screen mixed into the framebuffer at `weight` sixteenths
 /// (the ROM's own alpha blend between two BG layers, `BLDALPHA`).
 fn blend_screen(fb: &mut FrameBuffer, screen: &[u8], weight: u32) {
@@ -3277,6 +3309,45 @@ impl NameEntry {
         for layer in [firered_data::naming_gen::KEYBOARD_2, firered_data::naming_gen::KEYBOARD_1] {
             blend_screen(fb, layer, 8);
         }
+        let (col, shadow) = (Rgba::rgb(255, 255, 255), Rgba::rgb(214, 214, 206));
+        // The banner (`WIN_BANNER` = (0,0) 30x2 palette 11, `PrintControls`,
+        // src/naming_screen.c:1988): `gText_MoveOkBack` =
+        // "{DPAD_ANY}MOVE {A_BUTTON}OK {B_BUTTON}BACK" in FONT_SMALL,
+        // right-aligned at DISPLAY_WIDTH - 4, colours {…, WHITE, DARK_GRAY}.
+        // The three button glyphs come from the keypad sheet (`DrawKeypadIcon`);
+        // the D-pad icon is its (96, 4) cell (matched against the ROM's own bar).
+        for y in 0..16i32 {
+            for x in 0..SCREEN_W {
+                fb.set_pixel(x as u32, y as u32, Rgba::rgb(0, 123, 198));
+            }
+        }
+        draw_keypad_icon(fb, 96, 4, 8, 12, 152, 4, col, shadow);
+        let mut bx = 152 + 8 + 2;
+        for ch in "MOVE".chars() {
+            if let Some(code) = SmallFont::code_char(ch) {
+                crate::battle::draw_glyph_small(fb, bx, 0, code, col, shadow);
+                bx += SmallFont::width(code) as i32;
+            }
+        }
+        bx += 3; // the string's own space
+        draw_keypad_icon(fb, 0, 1, 8, 12, bx, 4, col, shadow);
+        bx += 8 + 2;
+        for ch in "OK".chars() {
+            if let Some(code) = SmallFont::code_char(ch) {
+                crate::battle::draw_glyph_small(fb, bx, 0, code, col, shadow);
+                bx += SmallFont::width(code) as i32;
+            }
+        }
+        bx += 3;
+        draw_keypad_icon(fb, 8, 1, 8, 12, bx, 4, col, shadow);
+        bx += 8 + 2;
+        for ch in "BACK".chars() {
+            if let Some(code) = SmallFont::code_char(ch) {
+                crate::battle::draw_glyph_small(fb, bx, 0, code, col, shadow);
+                bx += SmallFont::width(code) as i32;
+            }
+        }
+
         // The keyboard window (`WIN_KB_PAGE_1/2` = bg 1/2, (3,10) 19x8 palette
         // 10): `PrintKeyboardKeys` fills it with `sFillValues[page]` (pixel 13
         // of the keyboard palette = the flat blue) and prints the four rows at
@@ -3287,7 +3358,6 @@ impl NameEntry {
                 fb.set_pixel((24 + x) as u32, (80 + y) as u32, Rgba::rgb(123, 173, 198));
             }
         }
-        let (col, shadow) = (Rgba::rgb(255, 255, 255), Rgba::rgb(214, 214, 206));
         for (r, row) in KB_PAGES[self.page].iter().enumerate() {
             // FONT_NORMAL_COPY_1's own advances are a fixed 12 px a glyph
             // (`sPageColumnXPos` = 0, 12, 24, 56, … is the same grid), so the
