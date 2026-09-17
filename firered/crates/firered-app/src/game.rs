@@ -3404,7 +3404,10 @@ impl NameEntry {
         for layer in [firered_data::naming_gen::KEYBOARD_2, firered_data::naming_gen::KEYBOARD_1] {
             blend_screen(fb, layer, 8);
         }
-        let (col, shadow) = (Rgba::rgb(255, 255, 255), Rgba::rgb(214, 214, 206));
+        // The keyboard's own text colour (`sKeyboardTextColors`: the letters are
+        // `{…, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY}` — white ink over the
+        // dark-grey drop shadow, not the light-grey one the dialogue boxes use).
+        let (col, shadow) = (Rgba::rgb(255, 255, 255), Rgba::rgb(99, 99, 99));
         // The banner (`WIN_BANNER` = (0,0) 30x2 palette 11, `PrintControls`,
         // src/naming_screen.c:1988): `gText_MoveOkBack` =
         // "{DPAD_ANY}MOVE {A_BUTTON}OK {B_BUTTON}BACK" in FONT_SMALL,
@@ -3444,20 +3447,34 @@ impl NameEntry {
         }
 
         // The keyboard window (`WIN_KB_PAGE_1/2` = bg 1/2, (3,10) 19x8 palette
-        // 10): `PrintKeyboardKeys` fills it with `sFillValues[page]` (pixel 13
-        // of the keyboard palette = the flat blue) and prints the four rows at
-        // pen (0, i*16 + 1) with FONT_NORMAL_COPY_1 — the row *strings* carry
-        // their own gaps ("ABCDEF .").
-        for y in 0..64i32 {
-            for x in 0..152i32 {
-                fb.set_pixel((24 + x) as u32, (80 + y) as u32, Rgba::rgb(123, 173, 198));
+        // 10) is the *opaque* half of the screen: the ROM draws it on the
+        // window layer (`PrintKeyboardKeys` fills it with pixel 13 of the
+        // keyboard palette and prints the four rows with FONT_NORMAL_COPY_1),
+        // so neither the bevel nor the letters blend with the backdrop. The
+        // extracted page art carries both, so the band is blitted straight in
+        // — the ROM's own bevel (99,140,165 / 156,206,231 / 181,222,247 /
+        // 74,115,140) is exactly what `keyboard_1.bin` holds
+        // (docs/regression-m630).
+        let art = if self.page == 0 {
+            firered_data::naming_gen::KEYBOARD_1
+        } else {
+            firered_data::naming_gen::KEYBOARD_2
+        };
+        for y in 0..76i32 {
+            for x in 0..166i32 {
+                let (px, py) = (17 + x, 75 + y);
+                let o = ((py as usize * SCREEN_W as usize) + px as usize) * 4;
+                if art[o + 3] == 0 {
+                    continue;
+                }
+                fb.set_pixel(px as u32, py as u32, Rgba::new(art[o], art[o + 1], art[o + 2], 255));
             }
         }
+        // The keys themselves: `PrintKeyboardKeys` prints the four rows at pen
+        // (0, i*16 + 1) with FONT_NORMAL_COPY_1, one glyph per
+        // `sPageColumnXPos` column — the row *strings* carry their own gaps
+        // ("ABCDEF .").
         for (r, row) in KB_PAGES[self.page].iter().enumerate() {
-            // FONT_NORMAL_COPY_1's own advances are a fixed 12 px a glyph
-            // (`sPageColumnXPos` = 0, 12, 24, 56, … is the same grid), so the
-            // row's characters land on those columns — the row string's own
-            // spaces are the key groups.
             let y = 80 + 1 + r as i32 * 16;
             for (i, ch) in row.chars().enumerate() {
                 if ch == ' ' {
@@ -3465,9 +3482,6 @@ impl NameEntry {
                 }
                 let mut cell = [0u8; 4];
                 let glyph = ch.encode_utf8(&mut cell);
-                // The key lands on its own column (`sPageColumnXPos`), its ink
-                // nine pixels into the cell (`PrintKeyboardKeys`'s pen plus the
-                // glyph's own bearing — measured off the ROM's frame).
                 let cx = KB_PAGE_X[self.page].get(i).copied().unwrap_or(0);
                 // Measured against the ROM's own frame: the ink lands eleven
                 // pixels into the cell (the port's glyphs put it at pen + 1).

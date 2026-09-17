@@ -104,7 +104,7 @@ ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
 SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner",
-         "save_prompt"]
+         "save_prompt", "naming_screen"]
 # The move-animation scene's anchor: the running script's own frame (see
 # rom_move_anim_scene_lines). Frame 12 of SCRATCH is mid-lunge on the ROM —
 # the slash sprite and the attacker's displacement are both up.
@@ -137,7 +137,8 @@ SCENE_EXCLUDE = {"pallet_outdoor": [
 # field dialogue's waiting cursor runs a 32-frame cycle (four 8-frame phases,
 # src/text.c's CURSOR_DELAY), so a scene may capture a whole cycle.
 ANIMATED_SCENES = {"pallet_outdoor", "double_battle", "field_dialogue",
-                   "field_sign", "intro_oak", "intro_pikachu", "map_banner"}
+                   "field_sign", "intro_oak", "intro_pikachu", "map_banner",
+                   "naming_screen"}
 # How many phase frames a scene may capture (the comparison walks this many
 # and skips the ones the scene did not record).
 ANIMATED_FRAMES = 32
@@ -402,6 +403,14 @@ def rom_setup_states(work, shots, mgba):
             # scenes after this point are frame-count sensitive (a `shot` here
             # would shift every later savestate).
             lines += ["save " + str(work / "states" / "intro_oak.ss1")]
+        if 60 <= i <= 88 and i % 2 == 0:
+            # The naming screen sits somewhere past the gender question; this
+            # sweep pins the iteration whose frame has the keyboard settled
+            # (64: the keyboard window is up, the entry line still empty).
+            # `save` alone costs no frames — docs/regression-m630.
+            lines += ["save " + str(work / "states" / f"naming_probe_{i}.ss1")]
+            if i == 64:
+                lines += ["save " + str(work / "states" / "naming_screen.ss1")]
     lines += ROM_SETUP_TAIL
     lines += [
         f"shot {shots / 'setup_bedroom.png'}",
@@ -1628,9 +1637,10 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             # the page — on page 7 a press mid-typewriter would be fine, but one
             # after it finished would turn the page — so the typewriter is
             # waited out (223 characters at four frames each).
-            if not booted:
-                m01_boot(g)
-                booted = True
+            # Its own server's *first* new game: the naming screens hook in
+            # only while the name is still empty, so `m01_boot` (which names
+            # the player) must not run first.
+            booted = True
             g.cmd(cmd="newgame")
             stable, last = 0, None
             for _ in range(2000):
@@ -1669,9 +1679,10 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             # boot driven through the guide and the Pikachu pages to the Oak
             # speech's sixth message. Only press A *behind* that page — a press
             # on it answers the question — so the typewriter is waited out.
-            if not booted:
-                m01_boot(g)
-                booted = True
+            # Its own server's *first* new game: the naming screens hook in
+            # only while the name is still empty, so `m01_boot` (which names
+            # the player) must not run first.
+            booted = True
             g.cmd(cmd="newgame")
             stable, last = 0, None
             for _ in range(3000):
@@ -1769,6 +1780,57 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 g.cmd(cmd="capture_frame", path=str(png))
                 pngs.setdefault("field_dialogue", png)
                 pngs[f"field_dialogue_f{i:02d}"] = png
+                g.step(1)
+        if "naming_screen" in scenes:
+            # The naming keyboard (M616-M625's screen, now a scene): a fresh
+            # boot driven through the guide and the Pikachu pages to the gender
+            # question, answered, so the keyboard comes up with the entry line
+            # still empty — the state the ROM's savestate holds. The cursor
+            # flashes on a 48-frame cycle (SpriteCB_Cursor's 2-per-3-frames
+            # ramp), so the capture runs a whole cycle and the comparison docks
+            # the phase.
+            # Its own server's *first* new game: the naming screens hook in
+            # only while the name is still empty, so `m01_boot` (which names
+            # the player) must not run first.
+            booted = True
+            g.cmd(cmd="newgame")
+            stable, last = 0, None
+            for _ in range(3000):
+                st = g.st()
+                intro = st.get("intro") or {}
+                if st.get("mode") != "intro":
+                    break
+                if intro.get("naming"):
+                    break
+                if (intro.get("page") or 0) < 11:
+                    g.d.press("a")
+                    g.step(4)
+                    continue
+                shown = intro.get("shown")
+                stable = stable + 1 if shown == last else 0
+                last = shown
+                if stable >= 8:
+                    break
+                g.step(4)
+            else:
+                raise AssertionError("naming_screen: never reached the question")
+            # The gender question is up: answer it (A on the default, BOY) and
+            # wait for the keyboard.
+            for _ in range(200):
+                st = g.st()
+                intro = st.get("intro") or {}
+                if intro.get("naming"):
+                    break
+                g.d.press("a")
+                g.step(6)
+            require((g.st().get("intro") or {}).get("naming"),
+                    "naming_screen: the keyboard never came up")
+            g.step(20)
+            for i in range(ANIMATED_FRAMES):
+                png = shots / f"ours_naming_screen_f{i:02d}.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs.setdefault("naming_screen", png)
+                pngs[f"naming_screen_f{i:02d}"] = png
                 g.step(1)
         if "save_prompt" in scenes:
             # The save dialog (M629): the ROM's savestate is the bedroom, so
@@ -2016,7 +2078,7 @@ def main():
     own_run = [sc for sc in ("battle_intro", "mail_read_text", "double_battle",
                              "field_dialogue", "field_sign", "field_furniture",
                              "intro_oak", "starter_yesno", "map_banner",
-                             "save_prompt")
+                             "save_prompt", "naming_screen")
                if sc in scenes]
     other = [sc for sc in scenes if sc not in own_run]
     ours_pngs = rust_scenes(work, shots, other) if other else {}
