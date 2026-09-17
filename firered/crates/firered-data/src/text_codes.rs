@@ -279,24 +279,28 @@ pub mod color {
 
 /// The dialog window's own palette — `graphics/text_window/stdpal_0.pal`, the
 /// 16 colours the ROM loads into `DLG_WINDOW_PALETTE_NUM`
-/// (`new_menu_helpers.c:12,460`) and the ones `TEXT_COLOR_*` index into.
+/// (`new_menu_helpers.c:12,460`) and the ones `TEXT_COLOR_*` index into. The
+/// `.pal` is JASC (8-bit approximations of 5-bit channels); these are the
+/// values the GBA itself would hand back, `(v5 << 3) | (v5 >> 2)` — the same
+/// step the intro's art gets (M604), which is why the ROM's DARK_GRAY reads
+/// 99 here and the DIALOGUE's RED 231.
 pub const WINDOW_PALETTE: [[u8; 3]; 16] = [
-    [115, 205, 164], // 0 transparent (the key colour)
+    [115, 206, 165], // 0 transparent (the key colour)
     [255, 255, 255], // 1 WHITE
-    [98, 98, 98],    // 2 DARK_GRAY
-    [213, 213, 205], // 3 LIGHT_GRAY
-    [230, 8, 8],     // 4 RED
+    [99, 99, 99],    // 2 DARK_GRAY
+    [214, 214, 206], // 3 LIGHT_GRAY
+    [231, 8, 8],     // 4 RED
     [255, 189, 115], // 5 LIGHT_RED
-    [32, 156, 8],    // 6 GREEN
-    [148, 246, 148], // 7 LIGHT_GREEN
-    [49, 82, 205],   // 8 BLUE
-    [164, 197, 246], // 9 LIGHT_BLUE
+    [33, 156, 8],    // 6 GREEN
+    [148, 247, 148], // 7 LIGHT_GREEN
+    [49, 82, 206],   // 8 BLUE
+    [165, 198, 247], // 9 LIGHT_BLUE
     [255, 255, 255], // A TEXT_DYNAMIC_COLOR_1
-    [213, 230, 246], // B TEXT_DYNAMIC_COLOR_2
-    [164, 213, 230], // C TEXT_DYNAMIC_COLOR_3
-    [230, 246, 255], // D TEXT_DYNAMIC_COLOR_4
-    [115, 164, 197], // E TEXT_DYNAMIC_COLOR_5
-    [74, 115, 164],  // F TEXT_DYNAMIC_COLOR_6
+    [214, 231, 247], // B TEXT_DYNAMIC_COLOR_2
+    [165, 214, 231], // C TEXT_DYNAMIC_COLOR_3
+    [231, 247, 255], // D TEXT_DYNAMIC_COLOR_4
+    [115, 165, 198], // E TEXT_DYNAMIC_COLOR_5
+    [74, 115, 165],  // F TEXT_DYNAMIC_COLOR_6
 ];
 
 /// The RGB of a `TEXT_COLOR_*` index (`DARK_GRAY` = 98,98,98).
@@ -308,25 +312,26 @@ pub fn text_color_rgb(index: u8) -> [u8; 3] {
 /// `LoadSignpostWindowFrameGfx` (:712) puts in the same slot when
 /// `IsMsgSignpost()` is set. Its first ten entries are the dialogue window's
 /// own (`TEXT_COLOR_*` reads the same), so only the frame's shades differ:
-/// the plaque is grey (`f` = 106,115,123) over pale grey fill (`b`/`c`/`e`),
-/// where the dialogue box is blue over white.
+/// the plaque is grey (`f` = 107,115,123) over pale grey fill (`b`/`c`/`e`),
+/// where the dialogue box is blue over white. Same 5-bit expansion as
+/// [`WINDOW_PALETTE`].
 pub const SIGNPOST_PALETTE: [[u8; 3]; 16] = [
-    [115, 205, 164], // 0 transparent (the key colour)
+    [115, 206, 165], // 0 transparent (the key colour)
     [255, 255, 255], // 1 WHITE
-    [98, 98, 98],    // 2 DARK_GRAY
-    [213, 213, 205], // 3 LIGHT_GRAY
-    [230, 8, 8],     // 4 RED
+    [99, 99, 99],    // 2 DARK_GRAY
+    [214, 214, 206], // 3 LIGHT_GRAY
+    [231, 8, 8],     // 4 RED
     [255, 189, 115], // 5 LIGHT_RED
-    [32, 156, 8],    // 6 GREEN
-    [148, 246, 148], // 7 LIGHT_GREEN
-    [49, 82, 205],   // 8 BLUE
-    [164, 197, 246], // 9 LIGHT_BLUE
+    [33, 156, 8],    // 6 GREEN
+    [148, 247, 148], // 7 LIGHT_GREEN
+    [49, 82, 206],   // 8 BLUE
+    [165, 198, 247], // 9 LIGHT_BLUE
     [255, 255, 255], // A
-    [205, 205, 222], // B the plaque's own fill
-    [205, 205, 222], // C
-    [230, 246, 255], // D
-    [205, 205, 222], // E
-    [106, 115, 123], // F the plaque's dark edge
+    [206, 206, 222], // B the plaque's own fill
+    [206, 206, 222], // C
+    [231, 247, 255], // D
+    [206, 206, 222], // E
+    [107, 115, 123], // F the plaque's dark edge
 ];
 
 /// Which colour a speaker's text takes — the English release's stand-in for the
