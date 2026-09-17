@@ -1768,9 +1768,14 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.step(20)
             require(g.mode() == "dialog", f"starter scene: Oak never fired ({g.pos()})")
             g.interact()             # Oak's pages, then the walk into the lab
+            g.step(30)
+            # The lab's own entry scene (`ChooseStarterScene`): Oak walks in,
+            # the player follows to the ball row, and the rival's four boxes
+            # run (M627).
+            g.interact()
             g.wait("control_ready", 600)
-            require(g.pos()[0] == "PalletTown_ProfessorOaksLab",
-                    f"starter scene: not in the lab ({g.pos()})")
+            require(g.pos() == ("PalletTown_ProfessorOaksLab", 6, 4),
+                    f"starter scene: not on the ball row ({g.pos()})")
             g.nav_to(10, 5)
             g.face("up")
             g.d.press("a")           # the CHARMANDER ball at (10,4)

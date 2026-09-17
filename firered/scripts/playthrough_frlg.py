@@ -93,8 +93,14 @@ def m02_starter(g, ev):
     require(st["mode"] == "dialog", f"Oak intercept did not fire: {st['mode']}")
     text = g.interact()
     require("Hey! Wait!" in text, f"unexpected intercept text: {text!r}")
+    g.step(30)
+    # The lab's own entry scene (M627): Oak walks in, the player follows to the
+    # ball row and the rival's four boxes run before control comes back.
+    text = g.interact()
+    require("fed up with waiting" in text, f"lab entry scene: {text!r}")
     g.wait("control_ready", 600)
-    require(g.pos()[0] == "PalletTown_ProfessorOaksLab", f"not in the lab: {g.pos()}")
+    require(g.pos() == ("PalletTown_ProfessorOaksLab", 6, 4),
+            f"not on the lab's ball row: {g.pos()}")
     # CHARMANDER ball on the lab table
     g.nav_to(10, 5)
     g.face("up")

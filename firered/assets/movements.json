@@ -457,6 +457,351 @@
     "step_end"
    ]
   },
+  "PalletTown_ProfessorOaksLab": {
+   "PalletTown_ProfessorOaksLab_Movement_ApproachForBattleCharmanderLeft": [
+    "walk_left",
+    "walk_left",
+    "walk_left",
+    "walk_left",
+    "walk_left",
+    "walk_down",
+    "walk_down",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_ApproachForBattleCharmanderMid": [
+    "walk_left",
+    "walk_left",
+    "walk_left",
+    "walk_left",
+    "walk_down",
+    "walk_down",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_ApproachForBattleCharmanderRight": [
+    "walk_left",
+    "walk_left",
+    "walk_left",
+    "walk_down",
+    "walk_down",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_OakBringDexesOver": [
+    "walk_right",
+    "walk_down",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_OakBringDexesOverSouth": [
+    "walk_down",
+    "walk_right",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_OakBringDexesToDesk": [
+    "walk_up",
+    "walk_left",
+    "walk_in_place_faster_up",
+    "delay_16",
+    "delay_4",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_OakBringDexesToDeskSouth": [
+    "walk_left",
+    "walk_left",
+    "walk_up",
+    "delay_16",
+    "delay_4",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_OakEnter": [
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_OakExcitedEast": [
+    "walk_in_place_left",
+    "walk_in_place_fast_left",
+    "walk_in_place_left",
+    "walk_in_place_left",
+    "walk_in_place_fast_left",
+    "walk_in_place_left",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_OakExcitedNorth": [
+    "walk_in_place_down",
+    "walk_in_place_fast_down",
+    "walk_in_place_down",
+    "walk_in_place_down",
+    "walk_in_place_fast_down",
+    "walk_in_place_down",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_OakExcitedSouth": [
+    "walk_in_place_up",
+    "walk_in_place_fast_up",
+    "walk_in_place_up",
+    "walk_in_place_up",
+    "walk_in_place_fast_up",
+    "walk_in_place_up",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_OakExcitedWest": [
+    "walk_in_place_right",
+    "walk_in_place_fast_right",
+    "walk_in_place_right",
+    "walk_in_place_right",
+    "walk_in_place_fast_right",
+    "walk_in_place_right",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_OakWalkToDesk": [
+    "walk_up",
+    "walk_left",
+    "delay_16",
+    "walk_in_place_faster_down",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_OakWalkToDeskSouth": [
+    "walk_left",
+    "walk_left",
+    "walk_up",
+    "delay_16",
+    "walk_in_place_faster_right",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_PlayerEnter": [
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_PlayerFaceOakForDexEast": [
+    "delay_16",
+    "delay_8",
+    "walk_in_place_faster_right",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_PlayerWalkUp": [
+    "walk_up",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_PlayerWatchRivalExitAfterBattle": [
+    "delay_16",
+    "delay_8",
+    "walk_in_place_faster_right",
+    "delay_16",
+    "walk_in_place_faster_down",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_PlayerWatchRivalExitAfterBattleRight": [
+    "delay_16",
+    "delay_8",
+    "walk_in_place_faster_left",
+    "delay_16",
+    "walk_in_place_faster_down",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_RivalApproachForBattleBulbasaurLeft": [
+    "walk_left",
+    "walk_left",
+    "walk_left",
+    "walk_down",
+    "walk_down",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_RivalApproachForBattleBulbasaurMid": [
+    "walk_left",
+    "walk_left",
+    "walk_down",
+    "walk_down",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_RivalApproachForBattleBulbasaurRight": [
+    "walk_left",
+    "walk_down",
+    "walk_down",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_RivalApproachForBattleSquirtleLeft": [
+    "walk_left",
+    "walk_left",
+    "walk_left",
+    "walk_left",
+    "walk_down",
+    "walk_down",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_RivalApproachForBattleSquirtleMid": [
+    "walk_left",
+    "walk_left",
+    "walk_left",
+    "walk_down",
+    "walk_down",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_RivalApproachForBattleSquirtleRight": [
+    "walk_left",
+    "walk_left",
+    "walk_down",
+    "walk_down",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_RivalEnter": [
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_RivalExit": [
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_RivalExitAfterBattleLeft": [
+    "walk_right",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "delay_8",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_RivalExitAfterBattleMid": [
+    "walk_right",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_left",
+    "walk_down",
+    "walk_down",
+    "delay_8",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_RivalExitAfterBattleRight": [
+    "walk_left",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "delay_8",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_RivalReact": [
+    "walk_in_place_up",
+    "walk_in_place_up",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_RivalWalksToBulbasaur": [
+    "walk_down",
+    "walk_right",
+    "walk_right",
+    "walk_right",
+    "walk_in_place_faster_up",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_RivalWalksToCharmander": [
+    "walk_down",
+    "walk_down",
+    "walk_right",
+    "walk_right",
+    "walk_right",
+    "walk_right",
+    "walk_right",
+    "walk_up",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_RivalWalksToSquirtle": [
+    "walk_down",
+    "walk_right",
+    "walk_right",
+    "walk_right",
+    "walk_right",
+    "walk_in_place_faster_up",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_Search": [
+    "walk_left",
+    "walk_in_place_faster_down",
+    "delay_8",
+    "walk_in_place_faster_right",
+    "delay_8",
+    "walk_in_place_faster_up",
+    "delay_8",
+    "walk_in_place_faster_left",
+    "delay_8",
+    "walk_in_place_faster_down",
+    "delay_8",
+    "walk_right",
+    "walk_right",
+    "walk_in_place_faster_up",
+    "delay_8",
+    "walk_in_place_faster_left",
+    "delay_8",
+    "walk_in_place_faster_down",
+    "delay_8",
+    "walk_in_place_faster_right",
+    "delay_8",
+    "walk_in_place_faster_up",
+    "delay_8",
+    "walk_left",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_VerticalPacing": [
+    "walk_up",
+    "walk_down",
+    "walk_down",
+    "walk_in_place_down",
+    "walk_up",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_WatchOakWalkToDesk": [
+    "delay_16",
+    "delay_8",
+    "walk_in_place_faster_left",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_WatchOakWalkToDeskEast": [
+    "delay_16",
+    "delay_8",
+    "walk_in_place_faster_up",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_WatchRivalEnterEastWest": [
+    "delay_4",
+    "walk_in_place_faster_down",
+    "step_end"
+   ],
+   "PalletTown_ProfessorOaksLab_Movement_WatchRivalEnterNorth": [
+    "walk_in_place_faster_down",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "delay_8",
+    "walk_in_place_faster_left",
+    "step_end"
+   ]
+  },
   "PewterCity": {
    "PewterCity_Movement_AideApproachPlayerBottom": [
     "delay_4",

@@ -32,6 +32,7 @@ MAPS = [
     "SaffronCity_PokemonTrainerFanClub",
     "ViridianCity",
     "PalletTown",
+    "PalletTown_ProfessorOaksLab",
     "Route22",
     "SixIsland_DottedHole_SapphireRoom",
     "IndigoPlateau_Exterior",
