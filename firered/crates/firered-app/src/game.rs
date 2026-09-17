@@ -22160,6 +22160,16 @@ mod tests {
         pump_sight(g); // a sight press waits out the "!" + walk (M273)
     }
 
+    /// Walk the START menu to BAG and open it, waiting out the screen's own
+    /// entry fade (`BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0,
+    /// RGB_BLACK)`, src/item_menu.c:924) — input is dead until it lands.
+    fn open_bag(g: &mut FireRedGame) {
+        press(g, GbButton::Start);
+        menu_cursor_to(g, "BAG");
+        press(g, GbButton::A);
+        idle_frames(g, 12);
+    }
+
     /// Walk the START menu to OPTION and open it, waiting out the screen's
     /// own entry fade (`BeginNormalPaletteFade(PALETTES_ALL, 0, 0x10, 0,
     /// RGB_BLACK)`, src/option_menu.c:369) — input is dead until it lands.
@@ -26584,9 +26594,7 @@ mod tests {
 
         // Teach HM04 from the bag (TMs tab) and push the boulder aside —
         // the Rare Candy behind it becomes reachable.
-        press(&mut g, GbButton::Start);
-        menu_cursor_to(&mut g, "BAG");
-        press(&mut g, GbButton::A);
+        open_bag(&mut g);
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::A); // the bag's A menu
@@ -26893,9 +26901,7 @@ mod tests {
             .is_some_and(|d| d.text().contains("obtained HM01")));
         g.dialogue = None;
         // Use HM01 from the BAG menu: the lead learns CUT; the HM stays.
-        press(&mut g, GbButton::Start);
-        menu_cursor_to(&mut g, "BAG");
-        press(&mut g, GbButton::A);
+        open_bag(&mut g);
         // HM01 lives in the TMs tab (ITEMS -> BALLS -> TMs): switch twice.
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::Right);
@@ -29538,9 +29544,7 @@ mod tests {
         // must be a water learner (SQUIRTLE) for the bag teach to apply.
         g.party[0] = firered_data::Mon::new(&g.pokedex, "SQUIRTLE", 20, &["TACKLE"]);
         // Teach SURF from the bag (HM03 in the TMs tab: ITEMS->BALLS->TMs).
-        press(&mut g, GbButton::Start);
-        menu_cursor_to(&mut g, "BAG");
-        press(&mut g, GbButton::A);
+        open_bag(&mut g);
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::A); // the bag's A menu
@@ -33743,6 +33747,7 @@ mod tests {
         pump_menu(g);
         menu_cursor_to(g, "BAG");
         press(g, GbButton::A);
+        idle_frames(g, 12); // the bag's entry fade gates input
         // KEY ITEMS is the last pocket tab.
         for _ in 0..4 {
             press(g, GbButton::Right);
@@ -33939,7 +33944,8 @@ mod tests {
         press(&mut g, GbButton::Start);
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "BAG");
-        press(&mut g, GbButton::A); // the bag page (ITEMS is its first tab)
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 12); // the bag's entry fade gates input // the bag page (ITEMS is its first tab)
         // The starter bag's own POTION sits on the first row.
         assert_eq!(g.menu.as_ref().unwrap().cursor, 0);
         press(&mut g, GbButton::A); // the A menu
@@ -34005,7 +34011,8 @@ mod tests {
         press(&mut g, GbButton::Start);
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "BAG");
-        press(&mut g, GbButton::A); // the bag page
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 12); // the bag's entry fade gates input // the bag page
         // Mail sits in the ITEMS pocket: its first row is CHECK.
         let mail_row = crate::battle::StartMenu::pocket_items(&g.bag, &g.items, 0)
             .iter()
@@ -41077,9 +41084,7 @@ mod tests {
             ("SILPH_SCOPE".into(), 1),
         ];
         g.party[0].hp = g.party[0].max_hp.saturating_sub(10);
-        press(&mut g, GbButton::Start);
-        menu_cursor_to(&mut g, "BAG");
-        press(&mut g, GbButton::A);
+        open_bag(&mut g);
         // Default tab = ITEMS: POTION + REPEL.
         let list = crate::battle::StartMenu::pocket_items(&g.bag, &g.items, 0);
         assert_eq!(list.len(), 2);
@@ -41373,6 +41378,37 @@ mod tests {
             "y = 16, 14, 12, 10, 8, 6, 4, 2, 0"
         );
         assert_eq!(fade.y(), 0);
+    }
+
+    /// `BeginNormalPaletteFade`'s negative-delay rule: the delay is traded
+    /// for speed (`deltaY += -delay`, `delay = 0`), which is how the bag and
+    /// the party screen fade at four a step instead of two
+    /// (src/item_menu.c:510/924, src/party_menu.c:597/611). A *positive*
+    /// delay instead holds each step for that many frames
+    /// (`UpdateNormalPaletteFade`'s `delayCounter` gate), and either way the
+    /// fade finishes one update after the last step — that frame still draws
+    /// the landed value (`softwareFadeFinishing`).
+    #[test]
+    fn fade_delays_carry_speed_and_pauses() {
+        let mut fast = PaletteFade::begin_with_delay(0, 16, -2);
+        let mut ys = vec![fast.y()];
+        while fast.active {
+            fast.tick();
+            ys.push(fast.y());
+        }
+        assert_eq!(ys, vec![0, 4, 8, 12, 16, 16], "deltaY 4, then the last frame");
+
+        let mut slow = PaletteFade::begin_with_delay(16, 0, 2);
+        let mut ys = vec![slow.y()];
+        while slow.active {
+            slow.tick();
+            ys.push(slow.y());
+        }
+        // The first step lands at once (`BeginNormalPaletteFade` arms
+        // `delayCounter` at `delay`), then each step holds for two frames —
+        // and the extra last frame carries the landed value.
+        assert_eq!(&ys[..7], &[16, 14, 14, 14, 12, 12, 12], "delay 2");
+        assert_eq!(ys[ys.len() - 2..], [0, 0]);
     }
 
     /// The OPTION screen's FRAME row is the save block's
@@ -41799,9 +41835,7 @@ mod tests {
         let mut g = game_on("Route1", 12, 6);
         g.party[0].hp = g.party[0].max_hp.saturating_sub(12);
         // Open the menu, go to BAG.
-        press(&mut g, GbButton::Start);
-        menu_cursor_to(&mut g, "BAG");
-        press(&mut g, GbButton::A);
+        open_bag(&mut g);
         let st = g.menu.as_ref().unwrap();
         assert_eq!(st.cursor, 0, "BAG page opens at the first slot");
         // First slot is POTION (x3): use it on the lead (hp was max-12).
@@ -41826,6 +41860,7 @@ mod tests {
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
+        idle_frames(&mut g, 12); // the bag's entry fade gates input
         // POKE_BALL lives in the BALLS tab (cursor 0 now): switch, open the
         // menu and USE it.
         press(&mut g, GbButton::Right);
@@ -41833,8 +41868,18 @@ mod tests {
         assert!(g.menu.as_ref().unwrap().bag_menu.is_some());
         press(&mut g, GbButton::B);
         assert_eq!(g.bag.count("POKE_BALL"), 5, "ball not consumed");
-        // B goes back to root; B again closes.
+        // B goes back to root; B again leaves the bag — its own closing fade
+        // (`ItemMenu_StartFadeToExitCallback`, `delay -2`) runs first and the
+        // ROM returns to the field with the START menu open, so one more B
+        // closes the menu itself.
         press(&mut g, GbButton::B);
+        press(&mut g, GbButton::B);
+        idle_frames(&mut g, 6);
+        assert!(matches!(
+            g.menu.as_ref().unwrap().state,
+            crate::battle::MenuState::Root
+        ));
+        pump_menu(&mut g); // the root draw ritual locks input again
         press(&mut g, GbButton::B);
         assert!(g.menu.is_none());
     }
@@ -41899,7 +41944,8 @@ mod tests {
         press(&mut g, GbButton::Start);
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "BAG");
-        press(&mut g, GbButton::A); // the BAG row
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 12); // the bag's entry fade gates input // the BAG row
         press(&mut g, GbButton::A); // the bag's A menu
         press(&mut g, GbButton::A); // USE
         assert!(matches!(
@@ -42153,6 +42199,7 @@ mod tests {
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
+        idle_frames(&mut g, 12); // the bag's entry fade gates input
         // The bag cursor sits on TOWN_MAP? Simpler: A on slot 0 of the
         // KEY_ITEMS pocket via use_bag_item_on (the chooser-free key item).
         let idx = g.bag.slots.iter().position(|(n, _)| n == "TOWN_MAP").unwrap();
@@ -42761,9 +42808,7 @@ mod tests {
         let mut g = game_on("PalletTown", 8, 9);
         g.bag = firered_data::Bag::default(); // the mail is the pocket's only row
         g.bag.add("ORANGE_MAIL", 1);
-        press(&mut g, GbButton::Start);
-        menu_cursor_to(&mut g, "BAG");
-        press(&mut g, GbButton::A); // the bag page
+        open_bag(&mut g); // the bag page
         assert!(matches!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::Bag));
         press(&mut g, GbButton::A); // the A menu (CHECK / GIVE / TOSS / CANCEL)
         assert_eq!(g.menu.as_ref().unwrap().bag_menu.as_ref().unwrap().rows_name(), "CHECK");
@@ -42927,9 +42972,7 @@ mod tests {
         g.bag = firered_data::Bag::default(); // the mail is the pocket's only row
         g.bag.add("ORANGE_MAIL", 1);
         // START → BAG → the mail's A menu → GIVE → the party chooser → the mon.
-        press(&mut g, GbButton::Start);
-        menu_cursor_to(&mut g, "BAG");
-        press(&mut g, GbButton::A);
+        open_bag(&mut g);
         press(&mut g, GbButton::A); // the A menu (CHECK / GIVE / TOSS / CANCEL)
         press(&mut g, GbButton::Down); // GIVE
         press(&mut g, GbButton::A); // the chooser
@@ -43533,7 +43576,8 @@ mod tests {
         press(&mut g, GbButton::Start);
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "BAG");
-        press(&mut g, GbButton::A); // the bag page (ITEMS is its first tab)
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 12); // the bag's entry fade gates input // the bag page (ITEMS is its first tab)
         assert_eq!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::Bag);
         g.sfx.clear();
 
@@ -44566,15 +44610,38 @@ pub(crate) struct PaletteFade {
     y: i32,
     target: i32,
     delta: i32,
+    /// `gPaletteFade.delayCounter` / `gPaletteFade_delay`: frames to sit out
+    /// before each step, used by the slower screen transitions.
+    delay: i32,
+    delay_counter: i32,
     /// `gPaletteFade.active`.
     pub(crate) active: bool,
 }
 
 impl PaletteFade {
-    /// `BeginNormalPaletteFade(PALETTES_ALL, 0, start, target, RGB_BLACK)`
-    /// with the ROM's own `deltaY = 2`.
+    /// `BeginNormalPaletteFade(PALETTES_ALL, delay, start, target, RGB_BLACK)`:
+    /// `deltaY` starts at 2 and a *negative* delay trades itself for speed
+    /// (`deltaY += -delay`, `delay = 0`), which is how the bag and the party
+    /// screen fade twice as fast (`delay = -2` → `deltaY = 4`,
+    /// src/item_menu.c:510/924, src/party_menu.c:597/611).
     pub(crate) fn begin(start: i32, target: i32) -> Self {
-        Self { y: start, target, delta: 2, active: true }
+        Self::begin_with_delay(start, target, 0)
+    }
+
+    pub(crate) fn begin_with_delay(start: i32, target: i32, delay: i32) -> Self {
+        let (delta, delay) = if delay < 0 {
+            (2 + -delay, 0)
+        } else {
+            (2, delay)
+        };
+        Self {
+            y: start,
+            target,
+            delta,
+            delay,
+            delay_counter: delay,
+            active: true,
+        }
     }
 
     pub(crate) fn y(&self) -> i32 {
@@ -44582,11 +44649,17 @@ impl PaletteFade {
     }
 
     /// One `UpdatePaletteFade`: the frame *at* the current `y` is the one the
-    /// caller draws, then `y` steps.
+    /// caller draws, then `y` steps — unless a delay is still counting down
+    /// (`UpdateNormalPaletteFade`'s own `delayCounter` gate).
     pub(crate) fn tick(&mut self) {
         if !self.active {
             return;
         }
+        if self.delay_counter < self.delay {
+            self.delay_counter += 1;
+            return;
+        }
+        self.delay_counter = 0;
         if self.y == self.target {
             self.active = false;
             return;
