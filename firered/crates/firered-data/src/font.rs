@@ -435,14 +435,6 @@ impl GameText {
             }
         }
         pages.push(Page { lines, scrolls, events, ends_with_prompt: false });
-        // A `\p` right before the string's end leaves an empty tail page the
-        // printer never prints (the ROM's strings write `"…\p$"`); drop it so
-        // the last *printed* page is the one that carries `ends_with_prompt`.
-        if pages.len() > 1
-            && pages.last().is_some_and(|p| p.lines.iter().all(|l| l.is_empty()))
-        {
-            pages.pop();
-        }
         pages
     }
 }

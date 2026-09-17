@@ -2234,6 +2234,12 @@ impl IntroScene {
         let mut last_rem = remaining.min(Self::sub_len(last));
         for page in pages.iter() {
             let plen: usize = page.iter().map(|l| l.chars().count()).sum();
+            // A `\p` right before the string's end leaves an empty tail page
+            // the printer never prints (`"…\p$"`): never let it become the
+            // page the box draws (that paints a blank box).
+            if plen == 0 {
+                continue;
+            }
             if remaining >= plen {
                 remaining -= plen;
                 last = page;
