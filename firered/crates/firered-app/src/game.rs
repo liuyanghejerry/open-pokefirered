@@ -21897,17 +21897,17 @@ mod tests {
         }
     }
 
-    /// The party page's own entry (`ShowPartyMenu`, M650): the START menu's
-    /// fade-out, the loaders' 28 frames of black and the page's fade-in.
-    /// Nothing else can run until it lands, so a fixture that opens the page
-    /// steps through it here — the tests that *measure* it drive the frames
-    /// themselves.
-    fn pump_party_entry(g: &mut FireRedGame) {
+    /// A page's own entry (the party page's `ShowPartyMenu` M650, the bag's
+    /// `CB2_OpenBagMenu` M651): the START menu's fade-out, the page's loaders'
+    /// black hold and its fade-in. Nothing else can run until it lands, so a
+    /// fixture that opens such a page steps through it here — the tests that
+    /// *measure* one drive the frames themselves.
+    fn pump_menu_entry(g: &mut FireRedGame) {
         let mut input = InputState::new();
         while g
             .menu
             .as_ref()
-            .is_some_and(|m| m.party_entry.is_some())
+            .is_some_and(|m| m.menu_entry.is_some())
         {
             input.begin_frame();
             g.update(&input);
@@ -22354,13 +22354,17 @@ mod tests {
         pump_sight(g); // a sight press waits out the "!" + walk (M273)
     }
 
-    /// Walk the START menu to BAG and open it, waiting out the screen's own
-    /// entry fade (`BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0,
-    /// RGB_BLACK)`, src/item_menu.c:924) — input is dead until it lands.
+    /// Walk the START menu to BAG and open it, waiting out the screen's whole
+    /// entry: the START menu's own fade-out (`StartMenu_FadeScreenIfLeavingOverworld`
+    /// → `FadeScreen(FADE_TO_BLACK, 0)`, src/start_menu.c:444-455), the bag's
+    /// `LoadBagMenuGraphics` black hold and its fade-up from black
+    /// (`BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK)`,
+    /// src/item_menu.c:924) — input is dead until it lands (M651).
     fn open_bag(g: &mut FireRedGame) {
         press(g, GbButton::Start);
         menu_cursor_to(g, "BAG");
         press(g, GbButton::A);
+        pump_menu_entry(g);
         idle_frames(g, 20);
     }
 
@@ -22593,7 +22597,7 @@ mod tests {
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéMON");
         press(&mut g, GbButton::A);
-        pump_party_entry(&mut g); // the page's own load + fade-in (M650)
+        pump_menu_entry(&mut g); // the page's own load + fade-in (M650)
         press(&mut g, GbButton::A); // open the mon's action window
         let menu = g.menu.as_ref().expect("the start menu is open");
         assert!(matches!(menu.state, crate::battle::MenuState::MonMenu));
@@ -22934,7 +22938,7 @@ mod tests {
         input.press(GbButton::A);
         g.update(&input);
         input.release(GbButton::A);
-        pump_party_entry(&mut g); // the page's own load + fade-in (M650)
+        pump_menu_entry(&mut g); // the page's own load + fade-in (M650)
         // Cursor to slot 2 (Down twice); A opens the per-mon menu, Down + A
         // picks SWITCH and grabs it (the window lists SUMMARY first, then
         // SWITCH — `SetPartyMonFieldSelectionActions`, docs/regression-m452),
@@ -22984,7 +22988,7 @@ mod tests {
 
         menu_cursor_to(&mut g, "POKéMON");
         press(&mut g, GbButton::A); // POKéMON
-        pump_party_entry(&mut g); // the page's own load + fade-in (M650)
+        pump_menu_entry(&mut g); // the page's own load + fade-in (M650)
         assert!(matches!(
             g.menu.as_ref().map(|m| &m.state),
             Some(crate::battle::MenuState::Party)
@@ -23298,7 +23302,7 @@ mod tests {
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéMON");
         press(&mut g, GbButton::A);
-        pump_party_entry(&mut g); // the page's own load + fade-in (M650)
+        pump_menu_entry(&mut g); // the page's own load + fade-in (M650)
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
         {
@@ -23741,7 +23745,7 @@ mod tests {
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéMON");
         press(&mut g, GbButton::A);
-        pump_party_entry(&mut g); // the page's own load + fade-in (M650)
+        pump_menu_entry(&mut g); // the page's own load + fade-in (M650)
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
         {
@@ -33644,10 +33648,12 @@ mod tests {
         input.press(GbButton::A);
         g.update(&input);
         input.release(GbButton::A);
-        let entry = |g: &FireRedGame| g.menu.as_ref().and_then(|m| m.party_entry);
+        let entry = |g: &FireRedGame| g.menu.as_ref().and_then(|m| m.menu_entry);
         assert_eq!(
             entry(&g),
-            Some(crate::battle::PartyEntry::FadeOut),
+            Some(crate::battle::MenuEntry::FadeOut(
+                crate::battle::EntryPage::Party
+            )),
             "the START menu's own fade-out starts"
         );
         // The whole ladder, sampled before each frame: the fade-out's ladder
@@ -33684,6 +33690,74 @@ mod tests {
         assert!(
             states.iter().any(|s| matches!(s, crate::battle::MenuState::Party)),
             "the page itself is up under the fade-in"
+        );
+    }
+
+    /// The bag page's own entry (M651): the START menu fades the screen to
+    /// black (`FadeScreen(FADE_TO_BLACK, 0)`), the bag's `LoadBagMenuGraphics`
+    /// holds it black and `ShowBagOrBeginWin0OpenTask` fades the page up from
+    /// it — the ladder, frame for frame, against the ROM's own
+    /// (tools/mgba/bag_probe.lua, docs/regression-m651). The whole sequence
+    /// eats input, and the fade-in walks `deltaY` 2 where the party page walks
+    /// `deltaY` 4 (src/item_menu.c:924 against src/party_menu.c:597), so its
+    /// ladder is twice as long.
+    #[test]
+    fn the_bag_page_fades_in_over_its_own_load() {
+        let mut g = game_on("PalletTown", 8, 9);
+        press(&mut g, GbButton::Start);
+        menu_cursor_to(&mut g, "BAG");
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(GbButton::A);
+        g.update(&input);
+        input.release(GbButton::A);
+        let entry = |g: &FireRedGame| g.menu.as_ref().and_then(|m| m.menu_entry);
+        assert_eq!(
+            entry(&g),
+            Some(crate::battle::MenuEntry::FadeOut(crate::battle::EntryPage::Bag)),
+            "the START menu's own fade-out starts"
+        );
+        // The whole ladder, sampled before each frame: the fade-out's 16 steps
+        // of `deltaY` 2, the bag's own black hold, then the fade-in's eight
+        // steps of `deltaY` 2. B is held down on every one of those frames —
+        // the ROM's gate is `gPaletteFade.active` itself, so none of it lands.
+        let mut ladder = vec![g.menu.as_ref().unwrap().fade_y()];
+        let mut states = Vec::new();
+        let mut black = 0;
+        for _ in 0..90 {
+            let Some(m) = g.menu.as_ref() else { break };
+            let (y, state) = (m.fade_y(), m.state);
+            if y == 16 {
+                black += 1;
+            }
+            if *ladder.last().unwrap() != y {
+                ladder.push(y);
+            }
+            states.push(state);
+            if entry(&g).is_none() {
+                break;
+            }
+            input.begin_frame();
+            input.press(GbButton::B);
+            g.update(&input);
+        }
+        assert_eq!(
+            ladder,
+            vec![0, 2, 4, 6, 8, 10, 12, 14, 16, 14, 12, 10, 8, 6, 4, 2, 0],
+            "the fade-out, the black hold and the fade-in run in that order"
+        );
+        assert!(
+            (14..=17).contains(&black),
+            "the loaders hold the screen black for the ROM's 14 frames ({black} here)"
+        );
+        assert!(
+            states.iter().any(|s| matches!(s, crate::battle::MenuState::Bag)),
+            "the page itself is up under the fade-in"
+        );
+        assert_eq!(
+            g.menu.as_ref().map(|m| m.state),
+            Some(crate::battle::MenuState::Bag),
+            "the B presses never reached the page: the menu is open on BAG"
         );
     }
 
@@ -34299,7 +34373,7 @@ mod tests {
         pump_menu(g);
         menu_cursor_to(g, "BAG");
         press(g, GbButton::A);
-        idle_frames(g, 20); // the bag's entry fade gates input
+        pump_menu_entry(g); // the bag's own entry gates input (M651)
         // KEY ITEMS is the last pocket tab.
         for _ in 0..4 {
             press(g, GbButton::Right);
@@ -34497,7 +34571,8 @@ mod tests {
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
-        idle_frames(&mut g, 20); // the bag's entry fade gates input // the bag page (ITEMS is its first tab)
+        pump_menu_entry(&mut g); // the bag's own entry gates input (M651)
+        // the bag page (ITEMS is its first tab)
         // The starter bag's own POTION sits on the first row.
         assert_eq!(g.menu.as_ref().unwrap().cursor, 0);
         press(&mut g, GbButton::A); // the A menu
@@ -34564,7 +34639,8 @@ mod tests {
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
-        idle_frames(&mut g, 20); // the bag's entry fade gates input // the bag page
+        pump_menu_entry(&mut g); // the bag's own entry gates input (M651)
+        // the bag page
         // Mail sits in the ITEMS pocket: its first row is CHECK.
         let mail_row = crate::battle::StartMenu::pocket_items(&g.bag, &g.items, 0)
             .iter()
@@ -42031,7 +42107,7 @@ mod tests {
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéMON");
         press(&mut g, GbButton::A); // POKéMON page
-        pump_party_entry(&mut g); // the page's own load + fade-in (M650)
+        pump_menu_entry(&mut g); // the page's own load + fade-in (M650)
         assert!(matches!(
             g.menu.as_ref().unwrap().state,
             crate::battle::MenuState::Party
@@ -42419,7 +42495,7 @@ mod tests {
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
-        idle_frames(&mut g, 20); // the bag's entry fade gates input
+        pump_menu_entry(&mut g); // the bag's own entry gates input (M651)
         // POKE_BALL lives in the BALLS tab (cursor 0 now): switch, open the
         // menu and USE it.
         press(&mut g, GbButton::Right);
@@ -42454,7 +42530,7 @@ mod tests {
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "POKéMON");
         press(&mut g, GbButton::A); // POKéMON -> party page
-        pump_party_entry(&mut g); // the page's own load + fade-in (M650)
+        pump_menu_entry(&mut g); // the page's own load + fade-in (M650)
         press(&mut g, GbButton::A); // MonMenu (SWITCH/ITEM/CANCEL)
         press(&mut g, GbButton::Down); // ITEM
         press(&mut g, GbButton::A);
@@ -42505,7 +42581,8 @@ mod tests {
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
-        idle_frames(&mut g, 20); // the bag's entry fade gates input // the BAG row
+        pump_menu_entry(&mut g); // the bag's own entry gates input (M651)
+        // the BAG row
         press(&mut g, GbButton::A); // the bag's A menu
         press(&mut g, GbButton::A); // USE
         assert!(matches!(
@@ -42759,7 +42836,7 @@ mod tests {
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
-        idle_frames(&mut g, 20); // the bag's entry fade gates input
+        pump_menu_entry(&mut g); // the bag's own entry gates input (M651)
         // The bag cursor sits on TOWN_MAP? Simpler: A on slot 0 of the
         // KEY_ITEMS pocket via use_bag_item_on (the chooser-free key item).
         let idx = g.bag.slots.iter().position(|(n, _)| n == "TOWN_MAP").unwrap();
@@ -43410,7 +43487,7 @@ mod tests {
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéMON");
         press(&mut g, GbButton::A); // the field party page
-        pump_party_entry(&mut g); // the page's own load + fade-in (M650)
+        pump_menu_entry(&mut g); // the page's own load + fade-in (M650)
         press(&mut g, GbButton::A); // the mon's action window
         let menu = g.menu.as_ref().unwrap();
         assert!(matches!(menu.state, crate::battle::MenuState::MonMenu));
@@ -44138,7 +44215,8 @@ mod tests {
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
-        idle_frames(&mut g, 20); // the bag's entry fade gates input // the bag page (ITEMS is its first tab)
+        pump_menu_entry(&mut g); // the bag's own entry gates input (M651)
+        // the bag page (ITEMS is its first tab)
         assert_eq!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::Bag);
         g.sfx.clear();
 
