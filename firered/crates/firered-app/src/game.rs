@@ -2005,13 +2005,16 @@ pub(crate) struct IntroScene {
     type_acc: u32,
     /// Open naming screen (player name first, rival second), if any.
     name_entry: Option<NameEntry>,
+    /// Frames the printer has been parked at a `\p` — the waiting cursor's
+    /// own phase clock (a step every `CURSOR_DELAY` = 8 frames).
+    arrow_frames: u32,
 }
 
 /// Page texts in play order — the reference's `gControlsGuide_Text_*`,
 /// `gPikachuIntro_Text_Page*`, and `gOakSpeech_Text_*` (controls-guide and
 /// Pikachu pages use the reference's own line breaks; the Oak speech joins
 /// its segments in sequence). `…` renders as "..." (latin font).
-const INTRO_PAGES: [&str; 13] = [
+const INTRO_PAGES: [&str; 14] = [
     // Controls guide (3 pages)
     "The various buttons will be explained in\\nthe order of their importance.\\p\\fMoves the main character.\\nAlso used to choose various data\\nheadings.\\p\\fUsed to confirm a choice, check\\nthings, chat, and scroll text.\\p\\fUsed to exit, cancel a choice,\\nand cancel a mode.\\p\\fPress this button to open the\\nMENU.\\p\\fUsed to shift items and to use\\na registered item.\\p\\fIf you need help playing the\\ngame, or on how to do things,\\npress the L or R Button.",
     // (split below per-page at runtime)
@@ -2021,12 +2024,16 @@ const INTRO_PAGES: [&str; 13] = [
     "In the world which you are about to\\nenter, you will embark on a grand\\nadventure with you as the hero.\\pSpeak to people and check things\\nwherever you go, be it towns, roads,\\nor caves. Gather information and\\nhints from every source.",
     "New paths will open to you by helping\\npeople in need, overcoming challenges,\\nand solving mysteries.\\pAt times, you will be challenged by\\nothers and attacked by wild creatures.\\nBe brave and keep pushing on.",
     "Through your adventure, we hope\\nthat you will interact with all sorts\\nof people and achieve personal growth.\\nThat is our biggest objective.\\pPress the A Button, and let your\\nadventure begin!",
-    // Oak speech
-    "Hello, there!\\nGlad to meet you!\\pWelcome to the world of POKéMON!\\pMy name is OAK.\\pPeople affectionately refer to me\\nas the POKéMON PROFESSOR.",
-    "This world...\\p...is inhabited far and wide by\\ncreatures called POKéMON.",
-    "For some people, POKéMON are pets.\\nOthers use them for battling.\\pAs for myself...\\pI study POKéMON as a profession.",
-    "But first, tell me a little about\\nyourself.",
-    "Let's begin with your name.\\nWhat is it?",
+    // Oak speech — the ROM's own strings (`data/text/new_game_intro.inc`,
+    // `gOakSpeech_Text_*`), `\p` terminators and `…` included: the trailing
+    // `\p` is what parks the printer on a page break, and so what puts the
+    // waiting cursor up on the last page of each of these.
+    "Hello, there!\\nGlad to meet you!\\pWelcome to the world of POKéMON!\\pMy name is OAK.\\pPeople affectionately refer to me\\nas the POKéMON PROFESSOR.\\p$",
+    "This world…$",
+    "…is inhabited far and wide by\\ncreatures called POKéMON.\\p$",
+    "For some people, POKéMON are pets.\\nOthers use them for battling.\\pAs for myself…\\pI study POKéMON as a profession.\\p$",
+    "But first, tell me a little about\\nyourself.\\p$",
+    "Let's begin with your name.\\nWhat is it?\\p$",
     // (the grandson/rival and Let's-go pages are dynamic — see update)
     "",
     "",
@@ -2034,7 +2041,28 @@ const INTRO_PAGES: [&str; 13] = [
 
 impl IntroScene {
     fn new() -> Self {
-        Self { page: 0, revealed: 0, type_acc: 0, name_entry: None }
+        Self { page: 0, revealed: 0, type_acc: 0, name_entry: None, arrow_frames: 0 }
+    }
+
+    /// Whether the intro's printer is parked at a `\p` with more text to come
+    /// — the waiting cursor is up (`TextPrinterWaitWithDownArrow`), and the
+    /// phase clock runs from that park (`TextPrinterInitDownArrowCounters`).
+    /// The sub-pages are the dialogue's own `\p` splits; the park is exactly
+    /// at a boundary short of the last one.
+    fn intro_parked(text: &str, revealed: usize) -> bool {
+        let d = Dialogue::new(text);
+        let mut acc = 0usize;
+        for page in d.pages.iter() {
+            acc += page.char_len();
+            if revealed < acc {
+                return false;
+            }
+            // A `\p` parks the printer — the last one too (`"…\p$"`).
+            if revealed == acc && page.ends_with_prompt {
+                return true;
+            }
+        }
+        false
     }
 
     /// Page text with the decomp's `\f` splits broken into separate pages:
@@ -2066,10 +2094,18 @@ impl IntroScene {
         INTRO_PAGES[0].split("\\f").count() + 3
     }
 
-    /// Total chars on the current page (newline escapes excluded from the
-    /// reveal count the same way Dialogue does).
+    /// Total *characters* on the current page (newline escapes excluded from
+    /// the reveal count the same way `Dialogue` does). Characters, not bytes:
+    /// the printer reveals one glyph a frame, and these pages carry `é`/`…`
+    /// (a byte count runs the reveal past the text's end, which then hides the
+    /// parked page's waiting cursor — docs/regression-m599).
     fn page_len(text: &str) -> usize {
-        GameText::new(text).pages().iter().flatten().map(|l| l.len()).sum()
+        GameText::new(text)
+            .pages()
+            .iter()
+            .flatten()
+            .map(|l| l.chars().count())
+            .sum()
     }
 
     /// Advance one frame: typewriter, A to page/finish, nesting the naming
@@ -2112,6 +2148,11 @@ impl IntroScene {
             return None;
         };
         let plen = Self::page_len(&text);
+        if Self::intro_parked(&text, self.revealed) {
+            self.arrow_frames += 1;
+        } else {
+            self.arrow_frames = 0;
+        }
         if self.revealed < plen {
             // TEXT_SPEED_MID cadence (4 frames/char, decomp default option);
             // A/B skip to the full page like the original.
@@ -2149,9 +2190,17 @@ impl IntroScene {
         let n = texts.len();
         Some(match self.page {
             p if p < n => texts[p].clone(),
-            p if p == n => "This is my grandson.\\pHe's been your rival since you both\\nwere babies.\\p...Erm, what was his name now?".into(),
-            p if p == n + 1 => "Your rival's name, what was it now?".into(),
-            p if p == n + 2 => format!("...Er, was it {R}?", R = if rival_name.is_empty() { "BLUE" } else { rival_name }),
+            // The ROM's own dynamic pages (`gOakSpeech_Text_WhatWasHisName`,
+            // `…ConfirmRivalName`, `…RememberRivalsName`, `…LetsGo`) — the
+            // placeholders fill from the naming screens.
+            p if p == n => "This is my grandson.\\pHe's been your rival since you both\\nwere babies.\\p…Erm, what was his name now?$".into(),
+            p if p == n + 1 => "…Right.\\nSo your name is {P}.$"
+                .replace("{P}", player_name)
+                .into(),
+            p if p == n + 2 => format!(
+                "…Er, was it {R}?",
+                R = if rival_name.is_empty() { "BLUE" } else { rival_name }
+            ),
             _ => format!(
                 "That's right! I remember now!\\nHis name is {R}!\\p{P}!\\pYour very own POKéMON legend is\\nabout to unfold!\\pA world of dreams and adventures\\nwith POKéMON awaits! Let's go!",
                 R = rival_name,
@@ -2195,7 +2244,12 @@ impl IntroScene {
             last_rem = remaining;
             break;
         }
-        self.draw_intro_box(fb, last, last_rem);
+        let text_for_park = self.current_text(&texts, player_name, rival_name);
+        let arrow = text_for_park
+            .as_deref()
+            .filter(|t| Self::intro_parked(t, self.revealed))
+            .map(|_| self.arrow_frames);
+        self.draw_intro_box(fb, last, last_rem, arrow);
     }
 
     fn sub_len(page: &[String]) -> usize {
@@ -2204,9 +2258,15 @@ impl IntroScene {
 
     /// Dialogue box for the cut-scene: bottom panel, 2 lines at a time,
     /// typewriter by `revealed` chars within this sub-page.
-    fn draw_intro_box(&self, fb: &mut FrameBuffer, lines: &[String], revealed: usize) {
+    fn draw_intro_box(
+        &self,
+        fb: &mut FrameBuffer,
+        lines: &[String],
+        revealed: usize,
+        arrow: Option<u32>,
+    ) {
         if self.page >= Self::oak_speech_start() {
-            self.draw_intro_standard_box(fb, lines, revealed);
+            self.draw_intro_standard_box(fb, lines, revealed, arrow);
             return;
         }
         let box_y = SCREEN_H - 2 * 16 - 12;
@@ -2241,6 +2301,7 @@ impl IntroScene {
         fb: &mut FrameBuffer,
         lines: &[String],
         revealed: usize,
+        arrow: Option<u32>,
     ) {
         // The Oak speech's screen: the shared backdrop on BG1, then Oak's
         // portrait — BG2 tiles in palette 6, loaded by `LoadTrainerPic(OAK_PIC,
@@ -2270,23 +2331,31 @@ impl IntroScene {
         let shadow = Rgba::rgb(213, 213, 205); // TEXT_COLOR_LIGHT_GRAY (index 3)
         let start = lines.len().saturating_sub(2);
         let mut remaining = revealed;
+        let mut pen = (win_x, win_y + 1);
         for (i, line) in lines.iter().enumerate().skip(start) {
             let take = remaining.min(line.chars().count());
             let shown: String = line.chars().take(take).collect();
+            let y = win_y + 1 + (i - start) as i32 * FIELD_LINE_PX;
             // No letter spacing: `RenderText` adds it only for Japanese
             // (src/text.c:840-856), and the ROM's own line says so — "People
             // affectionately refer to me" ends on x 200 there, 216 with the
             // battle printer's +1 (measured against the Oak page).
-            crate::battle::draw_text_shadow_ls(
-                fb,
-                win_x,
-                win_y + 1 + (i - start) as i32 * FIELD_LINE_PX,
-                &shown,
-                ink,
-                shadow,
-                0,
-            );
+            crate::battle::draw_text_shadow_ls(fb, win_x, y, &shown, ink, shadow, 0);
+            if take > 0 {
+                let mut pen_x = win_x;
+                for ch in shown.chars() {
+                    if let Some(code) = LatinFont::code_char(ch) {
+                        pen_x += LatinFont::width(code) as i32;
+                    } else {
+                        pen_x += 8;
+                    }
+                }
+                pen = (pen_x, y);
+            }
             remaining -= take;
+        }
+        if let Some(frames) = arrow {
+            draw_down_arrow(fb, pen.0, pen.1, frames);
         }
     }
 }
@@ -5593,7 +5662,9 @@ impl Dialogue {
     fn printer_waits_with_arrow(&self) -> bool {
         !self.scroll_running
             && (self.scroll_wait().is_some()
-                || (self.finished_page() && self.page + 1 < self.pages.len()))
+                || (self.finished_page()
+                    && (self.page + 1 < self.pages.len()
+                        || self.current().ends_with_prompt)))
     }
 
     /// One frame of a running `\l` scroll — RENDER_STATE_SCROLL moves the
@@ -23871,6 +23942,63 @@ mod tests {
         let d = g.dialogue.as_ref().expect("the bump reads the board");
         assert!(d.text().contains("All your item needs fulfilled"), "{}", d.text());
         assert!(g.msg_signpost, "on the plaque");
+    }
+
+    /// M599: the Oak speech's parked page renders the waiting cursor — the
+    /// whole path the ROM comparison walked (the intro's own reveal counter →
+    /// `intro_parked` → `draw_intro_standard_box` → `draw_down_arrow`).
+    #[test]
+    fn the_intro_draws_the_cursor_on_a_parked_page() {
+        let texts = IntroScene::page_texts();
+        let welcome = texts[IntroScene::oak_speech_start()].clone();
+        let total = GameText::new(&welcome)
+            .pages()
+            .iter()
+            .map(|p| p.char_len())
+            .sum::<usize>();
+        let mut g = FireRedGame::new("PalletTown").unwrap();
+        g.intro = Some(IntroScene {
+            page: IntroScene::oak_speech_start(),
+            revealed: total,
+            type_acc: 0,
+            name_entry: None,
+            arrow_frames: 0,
+        });
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(
+                SCREEN_W as u32,
+                SCREEN_H as u32,
+            ),
+            Rgba::rgb(0, 0, 0),
+        );
+        let intro = g.intro.as_ref().unwrap();
+        intro.draw(&mut fb, "RED", "BLUE");
+        let red = (0..SCREEN_H as usize)
+            .flat_map(|y| (0..SCREEN_W as usize).map(move |x| (x, y)))
+            .filter(|(x, y)| {
+                let i = (y * SCREEN_W as usize + x) * 4;
+                fb.data[i] == 230 && fb.data[i + 1] == 8 && fb.data[i + 2] == 8
+            })
+            .count();
+        assert!(red > 0, "the parked page draws the red cursor");
+    }
+
+    /// M599: the intro's printer parks at every `\p` — including the one that
+    /// ends a message (`"…\p$"`), which is where the ROM's Oak-speech pages
+    /// show the waiting cursor. A message that ends without a `\p` (a sign)
+    /// leaves the printer inactive instead.
+    #[test]
+    fn the_intro_parks_on_every_page_break() {
+        let welcome = r"Hello, there!\nGlad to meet you!\pWelcome to the world of POKéMON!\pMy name is OAK.\pPeople affectionately refer to me\nas the POKéMON PROFESSOR.\p$";
+        let total = GameText::new(welcome).pages().iter().map(|p| p.char_len()).sum::<usize>();
+        assert!(IntroScene::intro_parked(welcome, total), "the trailing page break parks");
+        assert!(!IntroScene::intro_parked(welcome, total - 1), "mid-line does not");
+        assert!(!IntroScene::intro_parked("AAAA's house$", 12), "a sign ends flat");
+        // …and the same rule in the dialogue's own printer, which the intro's
+        // page draws reuse.
+        let mut d = Dialogue::new(welcome);
+        d.revealed = total;
+        assert!(d.printer_waits_with_arrow(), "same rule for the field box");
     }
 
     /// M594: the field's tileset animations keep ticking while a message box is
