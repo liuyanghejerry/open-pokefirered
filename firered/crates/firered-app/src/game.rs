@@ -1151,11 +1151,11 @@ impl PcMenu {
                 // The PC's own menus are `Menu_ProcessInput`-style rows with
                 // their own SE (src/player_pc.c:288-316: the item-storage
                 // submenu — SE_SELECT on a real move, on A and on B).
-                if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
+                if joy_rept(GbButton::Up) && self.cursor > 0 {
                     self.cursor -= 1;
                     game.sfx.play(firered_data::sfx::SE_SELECT);
                 }
-                if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < 4 {
+                if joy_rept(GbButton::Down) && self.cursor + 1 < 4 {
                     self.cursor += 1;
                     game.sfx.play(firered_data::sfx::SE_SELECT);
                 }
@@ -1170,6 +1170,13 @@ impl PcMenu {
                         0 => {
                             self.page = 1;
                             game.sfx.play(firered_data::sfx::SE_PC_LOGIN);
+                            // `ResetForPokeStorage` pokes the global itself
+                            // (`gKeyRepeatStartDelay = 20`,
+                            // pokemon_storage_system_tasks.c:469) and never
+                            // restores it — so the boxes repeat at 20 frames
+                            // for the rest of the session, exactly like the
+                            // naming screen's 16.
+                            set_key_repeat_start_delay(20);
                         }
                         1 => self.page = 2,
                         2 => {
@@ -1235,10 +1242,8 @@ impl PcMenu {
                 // Grid navigation (M347): the party rows form a 2x3 block,
                 // box slots a 6x5 grid; Left/Right on the grid's outer
                 // edges switch boxes (decomp ChooseBoxMenu edge moves).
-                if input.is_just_pressed(GbButton::Up)
-                    || input.is_just_pressed(GbButton::Down)
-                {
-                    let down = input.is_just_pressed(GbButton::Down);
+                if joy_rept(GbButton::Up) || joy_rept(GbButton::Down) {
+                    let down = joy_rept(GbButton::Down);
                     if self.cursor < party_len {
                         if down && self.cursor + 2 < party_len {
                             self.cursor += 2;
@@ -1254,10 +1259,8 @@ impl PcMenu {
                         }
                     }
                 }
-                if input.is_just_pressed(GbButton::Left)
-                    || input.is_just_pressed(GbButton::Right)
-                {
-                    let right = input.is_just_pressed(GbButton::Right);
+                if joy_rept(GbButton::Left) || joy_rept(GbButton::Right) {
+                    let right = joy_rept(GbButton::Right);
                     if self.cursor < party_len {
                         if right && self.cursor % 2 == 0 && self.cursor + 1 < party_len {
                             self.cursor += 1;
@@ -1335,10 +1338,10 @@ impl PcMenu {
                 // The ROM's ITEM STORAGE submenu (`sMenuActions_ItemPc`):
                 // WITHDRAW ITEM / DEPOSIT ITEM, each with its own one-line
                 // description (`Task_PlayerPcItemStorage`).
-                if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
+                if joy_rept(GbButton::Up) && self.cursor > 0 {
                     self.cursor -= 1;
                 }
-                if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < 2 {
+                if joy_rept(GbButton::Down) && self.cursor + 1 < 2 {
                     self.cursor += 1;
                 }
                 if input.is_just_pressed(GbButton::B) {
@@ -33329,6 +33332,46 @@ mod tests {
         press(&mut g2, GbButton::B);
         assert!(g2.elevator_menu.is_none());
         assert_eq!(g2.map.name(), "CeladonCity_DepartmentStore_Elevator");
+    }
+
+    /// The storage system's own repeat: `ResetForPokeStorage` drops the
+    /// global's start delay to 20 (pokemon_storage_system_tasks.c:469, and
+    /// never restores it — the naming screen's 16 leak all over again) while
+    /// the cursor reads are `JOY_REPT`. A held D-pad therefore walks the box
+    /// grid, first step after 20 frames and every 5 after that.
+    #[test]
+    fn the_pc_storage_repeats_at_its_own_delay() {
+        init_keys();
+        assert_eq!(key_repeat_start_delay(), 40);
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
+        press(&mut g, GbButton::Right); // face the PC desk (12,7)
+        press(&mut g, GbButton::A);
+        assert!(g.pc_menu.is_some(), "PC terminal opens");
+        // POKéMON STORAGE is the root's first row and is also what pokes the
+        // delay (ResetForPokeStorage).
+        press(&mut g, GbButton::A);
+        assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "the storage page");
+        assert_eq!(
+            key_repeat_start_delay(),
+            20,
+            "the storage page's own global poke"
+        );
+        // Give the party something to grid over, then hold DOWN: the page's
+        // cursor walks on the repeat it just installed.
+        g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]));
+        g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 5, &["TACKLE"]));
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(GbButton::Down);
+        for _ in 0..45 {
+            g.update(&input);
+        }
+        assert_eq!(
+            g.pc_menu.as_ref().unwrap().cursor,
+            2,
+            "press + one repeat at frame 20"
+        );
+        init_keys();
     }
 
     /// Pokémon Center PC: box/withdraw a party mon, deposit/withdraw an
