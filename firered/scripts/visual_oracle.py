@@ -1535,7 +1535,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 # The speech's first message ("Hello, there!" … "PROFESSOR."),
                 # fully revealed: the counter is in characters, so the page's
                 # own length is the total the drawn lines add up to.
-                if page == 10 and shown >= 135:
+                if page == 6 and shown >= 135:
                     break
                 g.d.press("a")
                 g.step(4)
@@ -1567,7 +1567,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                     g.d.press_sequence(["a"] * 7 + ["down"] * 4 + ["right"] * 2 + ["a"])
                     g.step(30)
                     continue
-                if intro.get("page") != 7:
+                if intro.get("page") != 3:
                     g.d.press("a")
                     g.step(4)
                     continue
