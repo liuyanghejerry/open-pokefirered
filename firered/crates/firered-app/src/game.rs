@@ -21646,6 +21646,54 @@ impl FireRedGame {
         (&self.map, mx, my)
     }
 
+    /// `--debug-tilemap`: the visible window's own entries, one line per 8x8
+    /// tile — `tx ty mx my metatile slot tile palette hflip vflip`, with the
+    /// bottom layer's slots first (0..3) and the middle layer's after (4..7).
+    /// This is the port's answer to "which tile and palette does this screen
+    /// cell use", so it can be compared cell by cell with the ROM's own BG
+    /// tilemaps (`tools/mgba/pond_probe.lua` dumps BG1/BG3 + the palettes).
+    pub fn debug_tilemap(&self) -> String {
+        let cam_x = self.camera.position.x.round() as i32;
+        let cam_y = self.camera.position.y.round() as i32;
+        let mut out = String::new();
+        out.push_str(&format!(
+            "map {} cam {cam_x} {cam_y}\n",
+            self.map.name()
+        ));
+        let mx0 = cam_x.div_euclid(MT) - 1;
+        let my0 = cam_y.div_euclid(MT) - 1;
+        let mx1 = (cam_x + SCREEN_W).div_euclid(MT) + 1;
+        let my1 = (cam_y + SCREEN_H).div_euclid(MT) + 1;
+        for my in my0..=my1 {
+            for mx in mx0..=mx1 {
+                let (map, lx, ly) = self.tile_source(mx, my);
+                let block = map.block_at(lx, ly);
+                let id = GameMap::block_metatile_id(block);
+                let Some(metatile) = map.metatile(id) else {
+                    continue;
+                };
+                for slot in 0..8usize {
+                    let e = TileEntry::decode(metatile.entries[slot]);
+                    if e.tile == 0 {
+                        continue;
+                    }
+                    let tx = (mx * MT - cam_x + (slot as i32 % 2) * 8) / 8;
+                    let ty = (my * MT - cam_y + (slot as i32 / 2) * 8) / 8;
+                    let layer = if slot < 4 { 'b' } else { 'm' };
+                    out.push_str(&format!(
+                        "{tx} {ty} {layer} {mx} {my} {id} {} {} {} {} {}\n",
+                        e.tile,
+                        e.pal,
+                        u8::from(e.hflip),
+                        u8::from(e.vflip),
+                        map.name()
+                    ));
+                }
+            }
+        }
+        out
+    }
+
     /// Draw a metatile's contribution to one pass (`over` = the layer in front of
     /// the player). See [`LayerType`] for the bottom/middle/top mapping.
     fn draw_metatile(&self, fb: &mut FrameBuffer, mx: i32, my: i32, cam_x: i32, cam_y: i32, over: bool) {

@@ -72,6 +72,13 @@ struct Cli {
     #[arg(long)]
     dex: bool,
 
+    /// With --screenshot: also write the visible window's per-cell tilemap
+    /// entries (one line per 8x8 tile: screen tile, map cell, metatile, tile,
+    /// palette, flips) — the port-side half of a cell-by-cell comparison with
+    /// the ROM's own BG tilemaps (`tools/mgba/pond_probe.lua`).
+    #[arg(long, value_name = "OUT.txt")]
+    debug_tilemap: Option<PathBuf>,
+
     /// With --screenshot: force a battle (Lv2 PIDGEY) and show the action menu.
     #[arg(long)]
     battle: bool,
@@ -684,6 +691,7 @@ fn main() {
             cli.bagmenu,
             cli.card,
             cli.dex,
+            cli.debug_tilemap.as_deref(),
             cli.battle,
             cli.moves,
             cli.bag,
@@ -746,6 +754,7 @@ fn screenshot(
     bagmenu: bool,
     card: bool,
     dex: bool,
+    debug_tilemap: Option<&std::path::Path>,
     battle: bool,
     moves: bool,
     bag: bool,
@@ -1144,6 +1153,13 @@ fn screenshot(
         Rgba::BLACK,
     );
     game.draw(&mut fb);
+    if let Some(out) = debug_tilemap {
+        if let Err(e) = std::fs::write(out, game.debug_tilemap()) {
+            eprintln!("failed to write {}: {e}", out.display());
+            std::process::exit(1);
+        }
+        println!("wrote {}", out.display());
+    }
     finish_screenshot(path, &fb);
 }
 
