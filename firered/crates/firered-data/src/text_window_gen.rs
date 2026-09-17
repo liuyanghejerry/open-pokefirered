@@ -4,6 +4,11 @@
 /// as 18 8x8 4bpp tiles — the field dialogue box's frame art.
 pub const MENU_MESSAGE_TILES: &[u8] = include_bytes!("../../../assets/text_window/frame.bin");
 
+/// `gSignpostWindow_Gfx`: `graphics/text_window/signpost.png` as 20 8x8
+/// 4bpp tiles — the same box drawn as a signpost plaque
+/// (`IsMsgSignpost`, src/field_message_box.c:33).
+pub const SIGNPOST_TILES: &[u8] = include_bytes!("../../../assets/text_window/signpost.bin");
+
 /// `sDownArrowTiles`: `graphics/fonts/down_arrows.png` as 8 16x16
 /// 4bpp cells. The waiting cursor's four phases take the 10x12 rect at
 /// source x = 0, 16, 32, 16 (`sDownArrowYCoords`).

@@ -47,6 +47,10 @@ Scenes (stable, NPC-free):
       `menu_message` frame, two lines of FONT_NORMAL and the blinking
       waiting cursor. The cursor animates (four 8-frame phases), so the
       scene captures a whole cycle and the comparison docks the phase.
+  field_sign  the same box as a *signpost* plaque (M594): the outdoor
+      savestate walked under the player's-house sign, whose finished message
+      draws the grey `signpost` art in `stdpal_1` — and no waiting cursor
+      (the printer ends with the text; the script holds the box).
 
 Comparison: both frames are quantized to GBA 5-bit color per channel and
 compared exactly; an offset search (±8 px) separates camera drift from
@@ -75,7 +79,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue"]
 # The move-animation scene's anchor: the running script's own frame (see
 # rom_move_anim_scene_lines). Frame 12 of SCRATCH is mid-lunge on the ROM —
 # the slash sprite and the attacker's displacement are both up.
@@ -107,7 +111,8 @@ SCENE_EXCLUDE = {"pallet_outdoor": [
 # phase, so the animated tiles are compared like the rest of the scene. The
 # field dialogue's waiting cursor runs a 32-frame cycle (four 8-frame phases,
 # src/text.c's CURSOR_DELAY), so a scene may capture a whole cycle.
-ANIMATED_SCENES = {"pallet_outdoor", "double_battle", "field_dialogue"}
+ANIMATED_SCENES = {"pallet_outdoor", "double_battle", "field_dialogue",
+                   "field_sign"}
 # How many phase frames a scene may capture (the comparison walks this many
 # and skips the ones the scene did not record).
 ANIMATED_FRAMES = 32
@@ -593,6 +598,24 @@ def rom_field_dialogue_scene_lines(state, png):
     ]
 
 
+def rom_field_sign_scene_lines(state, png):
+    """The signpost plaque (M594): the outdoor savestate walked two tiles west
+    to stand under the player's house sign (4,7) — the UP is a wall bump, so it
+    only turns the player north — then one A. The capture is the finished
+    message: "*'s house" on the grey plaque, with **no** waiting cursor (the
+    printer ends with the text and the box is held by `waitbuttonpress`,
+    `Std_MsgboxSign`, data/scripts/std_msgbox.inc:10)."""
+    return [
+        "load " + str(state),
+        f"wait {SETTLE_FRAMES}",
+        "hold LEFT 32", "wait 20",      # (6,8) -> (4,8)
+        "hold UP 20", "wait 20",        # bump the house wall: facing the sign
+        "hold A 4", "wait 20",
+        "wait 300",                     # the 15-char line types out well before
+        "shot " + str(png),
+    ]
+
+
 def rom_moves_scene_lines(state, png, png_stability):
     """Move-list scene: the battle drive plus the A that opens FIGHT's list."""
     lines = rom_battle_scene_lines(state, png, png_stability)
@@ -810,6 +833,9 @@ def rom_scene(work, shots, scene, mgba):
     elif scene == "field_dialogue":
         run_rom_script(work, rom_field_dialogue_scene_lines(
             work / "states" / "house_1f.ss1", png), f"rom_{scene}", mgba)
+    elif scene == "field_sign":
+        run_rom_script(work, rom_field_sign_scene_lines(
+            work / "states" / "pallet_outdoor.ss1", png), f"rom_{scene}", mgba)
     elif scene == "battle_intro":
         run_rom_script(work, rom_battle_intro_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
@@ -1419,6 +1445,37 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                     png = shots / "ours_battle_move_anim.png"
                     g.cmd(cmd="capture_frame", path=str(png))
                     pngs["battle_move_anim"] = png
+        if "field_sign" in scenes:
+            # The signpost plaque: the same outdoor tile the ROM's drive walks
+            # to (4,8) under the player's house sign, facing north. The port
+            # only has to be on the square and facing up — the wall bump that
+            # turns the ROM's player is a no-op here. The band below the plaque
+            # is map, and Pallet Town's flower tiles animate, so this captures
+            # one frame per phase like `pallet_outdoor`.
+            if not booted:
+                m01_boot(g)
+                booted = True
+            g.cmd(cmd="warp", map="PalletTown", x=4, y=8)
+            g.step(30)
+            g.face("up")
+            g.step(4)
+            g.d.press("a")
+            g.step(300)
+            # Sixteen consecutive frames dock the cursor's four phases, then
+            # sixteen more a flower period apart (the General tileset's flower
+            # steps every 16 frames, src/tileset_anims.c:208-211) dock the
+            # flower's own phase — the band below the plaque is map.
+            for i in range(32):
+                if i >= 16:
+                    g.step(15)
+                png = shots / f"ours_field_sign_f{i:02d}.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs.setdefault("field_sign", png)
+                pngs[f"field_sign_f{i:02d}"] = png
+                g.step(1)
+            for _ in range(3):
+                g.tap("b")
+            g.step(20)
         if "field_dialogue" in scenes:
             # Self-sufficient like menu_start: whatever the earlier scenes
             # left behind, stand on the tile the ROM's drive reaches (6,2) —
@@ -1578,13 +1635,14 @@ def main():
     #                    rolled when its battle starts) are frame-count
     #                    sensitive — running it in the shared server moved the
     #                    three battle scenes by 74px (docs/regression-m509);
-    #   field_dialogue   runs *after* the battle block, so the shared server is
-    #                    mid-battle when it starts: its warp lands in the
+    #   field_dialogue   run *after* the battle block, so the shared server is
+    #   field_sign       mid-battle when they start: the warp lands in the
     #                    overworld but the input goes to the battle menu
-    #                    (measured: the capture came back a battle screen).
+    #                    (measured: field_dialogue's first capture came back a
+    #                    battle screen).
     # Each gets its own server/save.
     own_run = [sc for sc in ("battle_intro", "mail_read_text", "double_battle",
-                             "field_dialogue")
+                             "field_dialogue", "field_sign")
                if sc in scenes]
     other = [sc for sc in scenes if sc not in own_run]
     ours_pngs = rust_scenes(work, shots, other) if other else {}

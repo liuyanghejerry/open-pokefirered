@@ -2351,6 +2351,14 @@ def extract_text_window(ref: Path, out_root: Path) -> None:
                   The indices are the box palette's — `GetTextWindowPalette(0)`
                   = graphics/text_window/stdpal_0.pal, the port's
                   `text_codes::WINDOW_PALETTE`.
+      signpost.bin  the same box as a *signpost* plaque (`gSignpostWindow_Gfx`,
+                   src/text_window_graphics.c:4 — graphics/text_window/
+                   signpost.png, 40x32 = 20 8x8 4bpp tiles), which
+                   `LoadSignpostWindowFrameGfx` (:712) loads instead when
+                   `IsMsgSignpost()` is set — the player pressed A facing a
+                   sign metatile (src/field_control_avatar.c:509). Colours are
+                   `GetTextWindowPalette(1)` = stdpal_1, the port's
+                   `text_codes::SIGNPOST_PALETTE`.
       down_arrows.bin  the printer's waiting cursor (`sDownArrowTiles`,
                   src/text.c:31 — graphics/fonts/down_arrows.png, 128x16 = 8
                   16x16 4bpp cells). `TextPrinterDrawDownArrow` (src/text.c:471)
@@ -2362,9 +2370,12 @@ def extract_text_window(ref: Path, out_root: Path) -> None:
     dest.mkdir(parents=True, exist_ok=True)
     frame = _png_4bpp(Image.open(ref / "graphics" / "text_window" / "menu_message.png"))
     (dest / "frame.bin").write_bytes(frame)
+    signpost = _png_4bpp(Image.open(ref / "graphics" / "text_window" / "signpost.png"))
+    (dest / "signpost.bin").write_bytes(signpost)
     arrows = _png_4bpp(Image.open(ref / "graphics" / "fonts" / "down_arrows.png"))
     (dest / "down_arrows.bin").write_bytes(arrows)
-    print(f"text_window: frame {len(frame)} bytes, arrows {len(arrows)} bytes")
+    print(f"text_window: frame {len(frame)}, signpost {len(signpost)}, "
+          f"arrows {len(arrows)} bytes")
 
 
 def write_text_window_gen(gen_dir: Path, out_root: Path) -> None:
@@ -2379,6 +2390,11 @@ def write_text_window_gen(gen_dir: Path, out_root: Path) -> None:
         "/// `gMenuMessageWindow_Gfx`: `graphics/text_window/menu_message.png`",
         "/// as 18 8x8 4bpp tiles — the field dialogue box's frame art.",
         f"pub const MENU_MESSAGE_TILES: &[u8] = include_bytes!(\"{rel}/frame.bin\");",
+        "",
+        "/// `gSignpostWindow_Gfx`: `graphics/text_window/signpost.png` as 20 8x8",
+        "/// 4bpp tiles — the same box drawn as a signpost plaque",
+        "/// (`IsMsgSignpost`, src/field_message_box.c:33).",
+        f"pub const SIGNPOST_TILES: &[u8] = include_bytes!(\"{rel}/signpost.bin\");",
         "",
         "/// `sDownArrowTiles`: `graphics/fonts/down_arrows.png` as 8 16x16",
         "/// 4bpp cells. The waiting cursor's four phases take the 10x12 rect at",
