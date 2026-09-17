@@ -2730,14 +2730,19 @@ def extract_naming_screen(ref: Path, out_root: Path) -> None:
         # src/naming_screen.c:2432/2442) = page_swap_others.pal.
         ("input_arrow", "input_arrow.png", "page_swap_others.pal"),
         ("underscore", "underscore.png", "page_swap_others.pal"),
-        ("swap_frame", "page_swap_frame.png", "menu.pal"),
+        # The page-swap frame, its button and the page's label. Verified pixel
+        # by pixel against the ROM's own frame: all three are drawn in the
+        # *buttons* palette (`PALTAG_BUTTONS`), not the page_swap_* ones —
+        # `page_swap_frame.png` matches 725/725 and `page_swap_lower.png`
+        # 192/192 with it, and nothing else.
+        ("swap_frame", "page_swap_frame.png", "buttons.pal"),
         # The page-swap button's own label ("lower"/"upper"/…), 24x16 in the
         # same palette the button uses for that page.
-        ("swap_text", "page_swap_lower.png", "page_swap_lower.pal"),
+        ("swap_text", "page_swap_lower.png", "buttons.pal"),
         # The page-swap button's colours follow the page it will swap *to*
         # (`sPageToNextPalId`): on the upper-case page that is the lower-case
         # palette — its tan (214,156,115) is page_swap_lower.pal's entry 13.
-        ("swap_button", "page_swap_button.png", "page_swap_lower.pal"),
+        ("swap_button", "page_swap_button.png", "buttons.pal"),
         ("back_button", "back_button.png", "buttons.pal"),
         ("ok_button", "ok_button.png", "buttons.pal"),
     ):
