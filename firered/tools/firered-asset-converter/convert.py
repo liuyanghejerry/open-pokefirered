@@ -2664,6 +2664,78 @@ def extract_controls_guide(ref: Path, out_root: Path) -> None:
         print(f"intro: controls_guide_{page} 240x160")
 
 
+def extract_naming_screen(ref: Path, out_root: Path) -> None:
+    """The naming screen's backdrops -> assets/naming/{background,keyboard_1,keyboard_2}.bin.
+
+    `MainState_FadeIn` (src/naming_screen.c:636-642) puts `background.bin` on
+    BG3 and `keyboard_upper/lower.bin` on BG1/BG2; all three draw from the shared
+    tile sheet `menu.png` (`LoadBgTiles(1/2/3, gNamingScreenMenu_Gfx…, 0)`, :1869)
+    with `gNamingScreenMenu_Pal`'s six 16-colour banks loaded at BG 0..5 (:1884) —
+    menu, page_swap_upper, page_swap_lower, page_swap_others, buttons, cursor —
+    plus the keyboard's own at BG 10 (:1885). Each is a 32x20 tilemap; a tilemap
+    entry's palette bits pick the bank, and BG palette index 0 is transparent.
+
+    The keyboard's *letters* are not art: `PrintKeyboardKeys` (:1945) prints them
+    into the 19x8 windows with FONT_NORMAL_COPY_1, so the port draws them as text.
+    """
+    dest = out_root / "naming"
+    dest.mkdir(parents=True, exist_ok=True)
+    base = ref / "graphics" / "naming_screen"
+
+    def gba8(v: int) -> int:
+        v5 = (v * 31 + 127) // 255
+        return (v5 << 3) | (v5 >> 2)
+
+    def read_jasc(name: str) -> list[tuple[int, int, int]]:
+        lines = (base / name).read_text().splitlines()
+        n = int(lines[2])
+        return [tuple(gba8(int(v)) for v in lines[3 + i].split()[:3]) for i in range(n)]
+
+    banks = [read_jasc(n) for n in ("menu.pal", "page_swap_upper.pal", "page_swap_lower.pal",
+                                    "page_swap_others.pal", "buttons.pal", "cursor.pal")]
+    keyboard = read_jasc("keyboard.pal")
+    # Bank 15 is the text window's own (the `0xF00F` fill the background tilemap
+    # is made of): `InitTextBoxGfxAndPrinters` puts the standard palette there.
+    std_lines = (ref / "graphics" / "text_window" / "stdpal_0.pal").read_text().splitlines()
+    stdpal = [tuple(gba8(int(v)) for v in std_lines[3 + i].split()[:3]) for i in range(16)]
+
+    tiles_img = Image.open(base / "menu.png")
+    tiles = png_tiles(base / "menu.png", (tiles_img.width // 8) * (tiles_img.height // 8))
+    for out_name, src in (("background", "background.bin"),
+                          ("keyboard_1", "keyboard_upper.bin"),
+                          ("keyboard_2", "keyboard_lower.bin")):
+        tilemap = (base / src).read_bytes()
+        out = bytearray(240 * 160 * 4)
+        for ty in range(20):
+            for tx in range(32):
+                e = int.from_bytes(tilemap[(ty * 32 + tx) * 2:(ty * 32 + tx) * 2 + 2], "little")
+                idx, hf, vf = e & 0x3FF, e & 0x400, e & 0x800
+                banknum = (e >> 12) & 0xF
+                if banknum == 10:
+                    pal = keyboard
+                elif banknum == 15:
+                    pal = stdpal
+                else:
+                    pal = banks[banknum]
+                if idx * 64 + 64 > len(tiles):
+                    raise ValueError(f"{src}: tile {idx} out of range")
+                for y in range(8):
+                    for x in range(8):
+                        gx = 7 - x if hf else x
+                        gy = 7 - y if vf else y
+                        t = tiles[idx * 64 + gy * 8 + gx]
+                        if t == 0:
+                            continue
+                        r, g, b = pal[t % 16]
+                        px, py = tx * 8 + x, ty * 8 + y
+                        if px >= 240 or py >= 160:
+                            continue
+                        o = (py * 240 + px) * 4
+                        out[o:o + 4] = bytes((r, g, b, 255))
+        (dest / f"{out_name}.bin").write_bytes(bytes(out))
+        print(f"naming: {out_name} 240x160")
+
+
 def write_intro_gen(gen_dir: Path, out_root: Path) -> None:
     """intro_gen.rs — the new-game intro's art (RGBA screens/sprites)."""
     idir = out_root / "intro"
@@ -5536,6 +5608,7 @@ def main() -> None:
     extract_intro(args.ref, args.out)
     extract_intro_more(args.ref, args.out)
     extract_controls_guide(args.ref, args.out)
+    extract_naming_screen(args.ref, args.out)
     extract_berry_pouch(args.ref, args.out)
     extract_bag_screen(args.ref, args.out)
     extract_tileset_anims(args.ref, args.out)
