@@ -50,9 +50,22 @@
 
 ## 四、遗留（本轮未做，记下来）
 
-1. **真机对照还没做**：要拍真机的恢复动画，得先把 ROM 从 `viridian.ss1` 走到
-   Viridian 的宝可梦中心（进门 → 走到柜台 → 对话 → YES），再逐帧拍球。这条驱动本轮
-   没写；下次补（顺便核对球的世界坐标、监视器出现的帧、`MUS_HEAL` 的起点）。
+1. **真机对照驱动：本轮已打通，逐像素比还没做**。驱动（`/tmp/fd/heal5.txt`，可直接
+   搬进 `rom_setup_*`）：
+   - 从 `viridian.ss1`（维里迪安市 (24,36)）走：`hold UP 96`（台阶把它停在 row 31）→
+     `hold LEFT 40`（墙停在 col 22）→ `hold UP 64`（4 格到 row 27）→ `hold RIGHT 400`
+     （到地图东缘 col 41）→ `hold LEFT 240`（15 格回到 col 26）→ `hold B 4`（关掉路上
+     开的框）→ `hold UP 32`（踩上门垫进门，落点 (7,8)）；屋内 `hold UP 64` 到 (7,4)
+     面朝柜台。
+   - 之后**要按足够多次 A**：问候语 → YES/NO（YES）→ "Okay, I'll take your POKéMON
+     for a few seconds." 这一句还要再按一次才会接 `applymovement` + `dofieldeffect`。
+     本轮前两次都停在问句/那句提示上，第三次（连按 16 次 + 每 12 张补按一次）才把
+     动画跑起来。
+   - 已确认：机器上出现白+红的球像素（机器区白像素 41 → 74），队伍 1 只 ⇒ 1 颗球，
+     与 `CalculatePlayerPartyCount` 一致。
+   - **还没做**：端口用同一状态逐帧拍、与真机帧整帧比。真机帧里球的像素团在
+     x 91..99 / y 33..39 附近（`sOamData_8x8` 的锚点与 `y2` 未核），要拿端口帧对齐
+     后再定 `BALL_ORIGIN` 是否要按 OAM 惯例修正。
 2. 球的四相闪烁（`MultiplyInvertedPaletteRGBComponents`，把球调色板按
    `{16,12,8,0}` 逐相提亮）还没做——现在球是静态贴图。
 3. `HealPlayerParty` 的时机现在对齐了（扇曲结束），但原作的**护士转身两段
