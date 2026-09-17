@@ -1,0 +1,59 @@
+# M647 — 宝可梦中心的恢复动画（`FLDEFF_POKECENTER_HEAL`）从"跳过"改成真播
+
+端口此前把 `FLDEFF_POKECENTER_HEAL` 当"已处理"（`run_field_effect` 直接收下，
+`waitfieldeffect` 是空语句），所以护士流程里只有台词、没有机器上那一串球。本轮按原作
+补上：素材、时序、音效、脚本等待。
+
+## 一、原作（src/field_effect.c）
+
+- `FldEff_PokecenterHeal`（:756-769）：`nPokemon = CalculatePlayerPartyCount()`，
+  第一颗球锚在 **(93, 36)**、监视器在 **(128, 24)**。
+- `PokeballGlowEffect_PlaceBalls`（:907-916）：**每 25 帧放一颗**（`sTimer = 25`，
+  第一颗当帧就放），每颗 `PlaySE(SE_BALL)`；放完把 `sTimer = 32` 进下一态。
+- `PokeballCoordOffsets`（:891-898）：`(0,0) (6,0) (0,4) (6,4) (0,8) (6,8)` —— 最多
+  六颗，2x3 排在机器上。
+- 监视器（:1036-1046）：**放球期间不可见**；最后一颗落下后可见并播放 `sAnim_Flicker`
+  （帧序 1,2,3,2,1,0，时长 5/5/7/5/5/5，循环 3 次 ⇒ 96 帧），放完就释放。
+- `PokeballGlowEffect_TryPlaySe`（:930）：32 帧的节拍之后 `PlayFanfare(MUS_HEAL)`；
+  球本身还有四相闪烁（`sPokeballGlowReds/Greens = {16,12,8,0}` 的
+  `MultiplyInvertedPaletteRGBComponents`，:934-1000）。
+- `PokeballGlowEffect_WaitForSound`（:1013）：等 `IsFanfareTaskInactive` 才结束，
+  `waitfieldeffect` 就是等这个任务。
+
+## 二、端口实现
+
+- 素材：`convert.py` 新增 `extract_field_effects` → `assets/field_effects/
+  pokecenter.bin`（8x8 球 + 4 帧 32x16 监视器，1056 字节）与 `pokecenter.pal`
+  （球自己的调色板，监视器共用）；`field_effects_gen.rs` 发 `POKECENTER_GFX` /
+  `POKECENTER_PALETTE`。
+- `game.rs`：新 `PokeHeal { frame, placed, total }`（常量 `BALL_EVERY = 25`、
+  `BEAT = 32`、`BALL_OFFSETS`、`BALL_ORIGIN = (93,36)`、`MONITOR_AT = (128,24)`）；
+  `run_field_effect("FLDEFF_POKECENTER_HEAL")` 启动它（total = 队首数，上限 6）；
+  每帧推进：到 25 的倍数就放一颗球 + `SE_BALL`，到 `fanfare_frame()` 时
+  `fanfare(MUS_HEAL)`，扇曲放完即结束。
+- 绘制：球按 `(93,36)+偏移` 画在世界坐标（跟相机，与其它 field effect 一致）；监视器
+  在球放齐后按上表的帧序/时长播一遍（三循环）再消失。
+- 脚本：`waitfieldeffect` 改成真的等（新 `ScriptWait::FieldEffect`，效果结束才继续）
+  —— 于是 `EventScript_PkmnCenterNurse_TakeAndHealPkmn` 里
+  `dofieldeffect → waitfieldeffect → special HealPlayerParty` 的顺序与时长都跟原作。
+
+## 三、验证
+
+- 单测 `the_center_heal_places_balls_then_plays_the_fanfare`：第 1 颗球当帧落、
+  第 2 颗在该效果的第 25 帧（不是 26）、2 只怪时扇曲帧 = 25*2+32 = **82**、扇曲在播、
+  效果随扇曲结束。
+- 既有 `pokecenter_nurse_heals_party` 按新行为改等待（等动画走完再看血量 18/18）——
+  这正是本轮行为变化的证据。
+- `cargo test -p firered-app` **1118 通过**（+1）。
+- oracle 全电池 33 场景：**30 pass + 3 个既有 needs_review**（223 / 371 / 228 px，
+  逐像素与上一轮相同）；playthrough **11/11**。
+
+## 四、遗留（本轮未做，记下来）
+
+1. **真机对照还没做**：要拍真机的恢复动画，得先把 ROM 从 `viridian.ss1` 走到
+   Viridian 的宝可梦中心（进门 → 走到柜台 → 对话 → YES），再逐帧拍球。这条驱动本轮
+   没写；下次补（顺便核对球的世界坐标、监视器出现的帧、`MUS_HEAL` 的起点）。
+2. 球的四相闪烁（`MultiplyInvertedPaletteRGBComponents`，把球调色板按
+   `{16,12,8,0}` 逐相提亮）还没做——现在球是静态贴图。
+3. `HealPlayerParty` 的时机现在对齐了（扇曲结束），但原作的**护士转身两段
+   `applymovement`**（左转 → 放球 → 转回）在端口是靠脚本执行的，未逐帧核。
