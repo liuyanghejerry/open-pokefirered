@@ -76,7 +76,19 @@ M647 把 `FLDEFF_POKECENTER_HEAL` 从"跳过"改成真播时，时序是从原�
   `the_center_heal_draws_its_balls_where_the_rom_does`（(92,33) 起的球像素、
   监视器的 32x16 盒子、以及"相机动了球不动"）。
 
-## 四、留给下一轮的
+## 四、验证
+
+- `cargo test -p firered-app` **1120 通过**、5 ignored（+2：四相闪烁的相位表、
+  逐像素锚点，另加一个动画表长度的自洽检查）。
+- oracle 全电池 **34 场景**：`pokecenter` 仍 0 px，三个既有 needs_review
+  （`battle_move_anim` 223px、`battle_move_anim_growl` 371px、`naming_screen` 228px）
+  逐像素与上一轮相同。
+- playthrough **11/11**（553 场战斗、10 次全灭，与上一轮同）。
+- 真机侧证据留在 `/tmp/refprobe/`：`heal_pltt.txt`（每帧的 OBJ 调色板）、
+  `hp_*.png`（逐帧截图）、`heal_pos.txt`（队伍/地图/坐标）。探针脚本见
+  `tools/mgba/heal_probe.lua`。
+
+## 五、留给下一轮的
 
 1. **`WaitForSoundAndEnd` 比 ROM 早一帧**：ROM 在 t=184 检查扇曲、t=185 由 task 收尾，
    端口是"t ≥ 185 且扇曲停" ⇒ 同样的 160 帧扇曲，ROM 在 t=193 释放脚本、端口在
