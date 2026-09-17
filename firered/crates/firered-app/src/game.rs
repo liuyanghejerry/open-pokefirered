@@ -22160,6 +22160,16 @@ mod tests {
         pump_sight(g); // a sight press waits out the "!" + walk (M273)
     }
 
+    /// Walk the START menu to OPTION and open it, waiting out the screen's
+    /// own entry fade (`BeginNormalPaletteFade(PALETTES_ALL, 0, 0x10, 0,
+    /// RGB_BLACK)`, src/option_menu.c:369) — input is dead until it lands.
+    fn open_option_menu(g: &mut FireRedGame) {
+        press(g, GbButton::Start);
+        menu_cursor_to(g, "OPTION");
+        press(g, GbButton::A);
+        idle_frames(g, 10);
+    }
+
     /// Drive one Trainer Tower function through the real dispatch: a
     /// `ttower_*` macro is a `setvar VAR_0x8004` plus the `special`, so this
     /// is exactly what the tower's scripts do (M579).
@@ -41180,9 +41190,7 @@ mod tests {
     #[test]
     fn option_menu_adjusts_speed_and_anim() {
         let mut g = game_on("Route1", 12, 6);
-        press(&mut g, GbButton::Start);
-        menu_cursor_to(&mut g, "OPTION");
-        press(&mut g, GbButton::A);
+        open_option_menu(&mut g);
         assert!(matches!(
             g.menu.as_ref().unwrap().state,
             crate::battle::MenuState::Option
@@ -41312,9 +41320,7 @@ mod tests {
     fn held_dpad_walks_the_option_rows() {
         init_keys();
         let mut g = game_on("Route1", 12, 6);
-        press(&mut g, GbButton::Start);
-        menu_cursor_to(&mut g, "OPTION");
-        press(&mut g, GbButton::A);
+        open_option_menu(&mut g);
         let mut input = InputState::new();
         input.begin_frame();
         input.press(GbButton::Down);
@@ -41333,6 +41339,42 @@ mod tests {
         init_keys();
     }
 
+    /// The software palette fade's numbers are the ROM's own
+    /// (docs/regression-m640): a white palette entry through `y` = 16, 14, …,
+    /// 0 reads 0, 24, 57, 90, 123, 156, 189, 222, 255 on screen —
+    /// `BlendPalette`'s 5-bit *signed* blend (`c - ceil(c * y / 16)`) and then
+    /// the GBA's own 5-bit expansion. `BeginNormalPaletteFade`'s `deltaY` of 2
+    /// is what carries `y` through those values.
+    #[test]
+    fn the_palette_fade_matches_the_roms_frames() {
+        use dotzuki_engine::render::{FrameBuffer, Rgba};
+        let mut fade = PaletteFade::begin(16, 0);
+        let mut seen = Vec::new();
+        while fade.active {
+            let cfg = dotzuki_engine::render_config::RenderConfig::new(240, 160);
+            let mut fb = FrameBuffer::new(cfg, Rgba::rgb(255, 255, 255));
+            apply_black_fade(&mut fb, fade.y());
+            seen.push(fb.get_pixel(0, 0).map(|c| c.r));
+            fade.tick();
+        }
+        assert_eq!(
+            seen,
+            vec![
+                Some(0),
+                Some(24),
+                Some(57),
+                Some(90),
+                Some(123),
+                Some(156),
+                Some(189),
+                Some(222),
+                Some(255)
+            ],
+            "y = 16, 14, 12, 10, 8, 6, 4, 2, 0"
+        );
+        assert_eq!(fade.y(), 0);
+    }
+
     /// The OPTION screen's FRAME row is the save block's
     /// `optionsWindowFrameType`: moving it re-draws every user window with
     /// that design's own tiles and palette the moment the row moves
@@ -41341,9 +41383,7 @@ mod tests {
     #[test]
     fn option_frame_row_switches_the_user_window_art() {
         let mut g = game_on("Route1", 12, 6);
-        press(&mut g, GbButton::Start);
-        menu_cursor_to(&mut g, "OPTION");
-        press(&mut g, GbButton::A);
+        open_option_menu(&mut g);
         // Row 5 = FRAME; LEFT from TYPE 1 wraps to TYPE 10 (index 9).
         for _ in 0..5 {
             press(&mut g, GbButton::Down);
@@ -44509,6 +44549,70 @@ mod tests {
             before,
             "nothing about the world moved"
         );
+    }
+}
+
+/// The ROM's *software* palette fade (`BeginNormalPaletteFade` +
+/// `UpdateNormalPaletteFade` + `BlendPalette`, src/palette.c:151/393 and
+/// src/blend_palette.c:5): `y` starts at `startY`, every palette entry is
+/// blended toward the blend colour (black, for every screen that opens or
+/// closes with one) and then `y` steps by `deltaY` (2, or more with the
+/// negative-delay form) toward `targetY` until it lands there. The blend is
+/// 5-bit *signed*: `c + (((blend - c) * y) >> 4)` — for black that is
+/// `c - ceil(c * y / 16)`, which is what the ROM's own fade frames show
+/// (docs/regression-m640).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct PaletteFade {
+    y: i32,
+    target: i32,
+    delta: i32,
+    /// `gPaletteFade.active`.
+    pub(crate) active: bool,
+}
+
+impl PaletteFade {
+    /// `BeginNormalPaletteFade(PALETTES_ALL, 0, start, target, RGB_BLACK)`
+    /// with the ROM's own `deltaY = 2`.
+    pub(crate) fn begin(start: i32, target: i32) -> Self {
+        Self { y: start, target, delta: 2, active: true }
+    }
+
+    pub(crate) fn y(&self) -> i32 {
+        self.y
+    }
+
+    /// One `UpdatePaletteFade`: the frame *at* the current `y` is the one the
+    /// caller draws, then `y` steps.
+    pub(crate) fn tick(&mut self) {
+        if !self.active {
+            return;
+        }
+        if self.y == self.target {
+            self.active = false;
+            return;
+        }
+        let step = if self.y < self.target { self.delta } else { -self.delta };
+        self.y = (self.y + step).clamp(
+            self.y.min(self.target),
+            self.y.max(self.target),
+        );
+    }
+}
+
+/// `BlendPalette(_, 16, y, RGB_BLACK)` over a whole frame: the 5-bit signed
+/// blend the ROM's software fade applies (`c - ceil(c * y / 16)`), then the
+/// GBA's own 5-bit-to-8-bit expansion.
+pub(crate) fn apply_black_fade(fb: &mut FrameBuffer, y: i32) {
+    if y <= 0 {
+        return;
+    }
+    let y = y.min(16) as u32;
+    for px in fb.data.chunks_exact_mut(4) {
+        for c in 0..3 {
+            let v5 = (px[c] as u32) >> 3;
+            let n5 = v5 - (v5 * y + 15) / 16;
+            px[c] = ((n5 << 3) | (n5 >> 2)) as u8;
+        }
     }
 }
 

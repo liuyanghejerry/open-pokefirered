@@ -14809,6 +14809,13 @@ pub struct StartMenu {
     /// OPTION page row cursor, the ROM's `sOptionMenuPtr->cursorPos`: the
     /// seven rows of `sOptionMenuItemCounts` (TEXT SPEED … CANCEL).
     opt_cursor: usize,
+    /// The OPTION screen's own palette fade: it opens from black
+    /// (`BeginNormalPaletteFade(PALETTES_ALL, 0, 0x10, 0, RGB_BLACK)`,
+    /// src/option_menu.c:369) and closes the same way (:397). Input is dead
+    /// while it runs, and the screen only hands back to the START menu once
+    /// the closing fade has landed.
+    option_fade: crate::game::PaletteFade,
+    option_closing: bool,
     /// Frames since the root list opened (decomp DoDrawStartMenu draws
     /// progressively: nothing f0-1, window f2, items 2/frame from f4,
     /// cursor at f8; input is dead until the draw finishes).
@@ -14978,6 +14985,8 @@ impl StartMenu {
             button_mode: 0,
             frame_type: crate::battle::user_frame_type(),
             opt_cursor: 0,
+            option_fade: crate::game::PaletteFade::begin(0, 0),
+            option_closing: false,
             age: 0,
         }
     }
@@ -15078,6 +15087,10 @@ impl StartMenu {
                             self.state = MenuState::Option;
                             self.cursor = 0;
                             self.opt_cursor = 0;
+                            // The screen fades up from black on entry
+                            // (src/option_menu.c:369).
+                            self.option_fade = crate::game::PaletteFade::begin(16, 0);
+                            self.option_closing = false;
                         }
                         // EXIT: the ROM has no LOAD entry (a loaded state is a
                         // harness affordance, not a start-menu row).
@@ -15095,6 +15108,22 @@ impl StartMenu {
                 }
             }
             MenuState::Option => {
+                // The entry fade owns the screen until it lands
+                // (`Task_OptionMenu`'s loadStates 0-2 wait on `gPaletteFade`).
+                self.option_fade.tick();
+                if self.option_closing {
+                    if !self.option_fade.active {
+                        self.option_closing = false;
+                        self.state = MenuState::Root;
+                        // `CB2_ReturnToFieldWithOpenMenu`: back to the field
+                        // with the START menu still on the same row.
+                        self.cursor = 5;
+                    }
+                    return true;
+                }
+                if self.option_fade.active {
+                    return true;
+                }
                 // `OptionMenu_ProcessInput` (src/option_menu.c:399): UP/DOWN
                 // walk the seven rows and wrap at the ends (TEXT SPEED ⇄
                 // CANCEL), LEFT/RIGHT step the highlighted row's own value
@@ -15125,10 +15154,10 @@ impl StartMenu {
                     }
                 }
                 if input.is_just_pressed(GbButton::B) || input.is_just_pressed(GbButton::A) {
-                    self.state = MenuState::Root;
-                    // The ROM returns to the field with the START menu still
-                    // open on the same row (`CB2_ReturnToFieldWithOpenMenu`).
-                    self.cursor = 5;
+                    // `CloseAndSaveOptionMenu` waits out the closing fade
+                    // (:397), so the screen stays up, dimming, for it.
+                    self.option_fade = crate::game::PaletteFade::begin(0, 16);
+                    self.option_closing = true;
                 }
             }
             MenuState::Dex => {
@@ -15826,7 +15855,12 @@ impl StartMenu {
     /// the two effect bits is the *darken* value 3) with `BLDY` = 2, so the
     /// rest of the list window's BG0 content reads one step darker while the
     /// frame (bg1), the title (bg1) and the bar (bg2) do not.
-    fn draw_option_screen(&self, fb: &mut FrameBuffer) {
+    /// `fade_y` is the screen's own palette fade (`gPaletteFade.y`): the ROM
+    /// fades the *palettes* and only then does the renderer darken the list
+    /// window's BG0 (`BLDCNT`+`BLDY`), so the port fades the drawn colours
+    /// here and darkens after — the other order is off by a 5-bit step
+    /// (docs/regression-m640).
+    fn draw_option_screen(&self, fb: &mut FrameBuffer, fade_y: i32) {
         let pal = firered_data::text_codes::WINDOW_PALETTE;
         let rgba = |i: usize| Rgba::rgb(pal[i][0], pal[i][1], pal[i][2]);
         // The field is off under the screen: anything the three windows do
@@ -15881,6 +15915,9 @@ impl StartMenu {
                 crate::battle::draw_text_shadow_ls(fb, 146, y, v, rgba(5), rgba(4), 0);
             }
         }
+        // `BlendPalette(_, 16, y, RGB_BLACK)` over every palette on screen,
+        // ahead of the darken below.
+        crate::game::apply_black_fade(fb, fade_y);
         // WIN0's band: everything else in the list window is BG0 and carries
         // the darken.
         let band = 58 + 13 * self.opt_cursor as i32;
@@ -16071,7 +16108,7 @@ impl StartMenu {
                 draw_text(fb, 16, 146, "B: back", ink);
             }
             MenuState::Option => {
-                self.draw_option_screen(fb);
+                self.draw_option_screen(fb, self.option_fade.y());
             }
             MenuState::Dex => {
                 for py in 0..SCREEN_H {
