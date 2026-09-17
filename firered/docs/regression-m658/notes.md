@@ -34,18 +34,21 @@ src/pokedex_screen.c:928-933），所以它完全可以从 `graphics/pokedex/` �
 - 新单测 `the_pokedex_entry_draws_the_rom_chrome`：断言横幅/空白的像素就是真机帧上
   的颜色（(198,181,140) / (247,247,239)）、头两行文字有墨、以及 A 能进列表页。
 
-## 三、与真机的差距（逐像素量的）
+## 三、与真机的差距（**M659 已全部收掉**）
 
 与真机帧比较（5 位量化后）：**约 11.9k / 38400 像素不同**，主要是：
 
-1. **字体**：端口用的是大字体，真机表页用的是 FONT_SMALL（行高 14 px、字面更小）。
-   行距对得上，但每行字形更大，视觉上挤。
-2. **球与计数图形**：真机右侧那颗大球**不在** `kanto_dex_bgtiles` 里（ball 区的格子
-   匹配不上，距离 21~64）——它是另一个图形（下一步要找它的来源：`blit_wide_ellipse.png`
-   只有 88×16，不是它）。
-3. 计数区的位置/右对齐还差几像素；栖息地行没有按"该类是否见过"变灰（真机里
-   Waters-edge 以下是灰的）。
-4. 其余行动作还没接（只有 NUMERICAL MODE 有页面）。
+1. **字体/字距**：当时以为"表页该用 FONT_SMALL"——M659 拿 ROM 自己的字体表逐字符
+   匹配，证明是同一张 `latin_normal`、**字距 0**、行顶 18+14i（M658 的行顶 21 是
+   墨迹起点，不是 cell 顶）。
+2. **球与计数图形**：那颗大球就是 `graphics/pokedex/cat_icon_numerical.png`
+   （`sWindowTemplate_SelectionIcon`，屏幕 (168,88)，64×48），0 号色调色板像素透明
+   （M659 逐点验证 671/671 与页面背景格纹一致）。
+3. 计数区位置/右对齐与栖息地行的置灰规则都在 M659 定死（`dex_categories_gen.rs`
+   + `is_unlocked`）。
+4. 其余行的页面仍未接（NUMERICAL MODE 后面是端口自己的列表页）。
+
+详见 `docs/regression-m659/notes.md`。
 
 ## 四、电池
 

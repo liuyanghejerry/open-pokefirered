@@ -22238,12 +22238,13 @@ mod tests {
         assert_eq!(visible(0), 2, "the beam is the row-80 pair");
     }
 
-    /// The Pokédex's table of contents (M658): the entry screen is the ROM's
-    /// own — four solid-tile backgrounds and the list — and its chrome comes
-    /// from the ROM's tile strip, so its own pixels are the ROM frame's. The
-    /// bands are strip tile 3 and the blank fill tile 14, measured off the
-    /// ROM's frame by matching every cell (docs/regression-m658); the rows and
-    /// the counts then have to land somewhere on the measured lines.
+    /// The Pokédex's table of contents: the entry screen is the ROM's own —
+    /// four solid-tile backgrounds, the list window, the counts window and the
+    /// selection window's picture — and every element's pixels were matched
+    /// against the ROM's own captured frame glyph by glyph
+    /// (docs/regression-m659). This pins the ones a refactor could move: the
+    /// bands and the blank fill (M658), the rows' lines, the ▶, and the two
+    /// band texts' corners.
     #[test]
     fn the_pokedex_entry_draws_the_rom_chrome() {
         use dotzuki_engine::render_config::RenderConfig;
@@ -22268,7 +22269,9 @@ mod tests {
         }
         assert_eq!(px(2, 80), Some((247, 247, 239)), "the blank fill");
         // The list's first line ("POKéMON LIST", the ROM's red heading) sits on
-        // the frame's own rows: ink from y = 21.
+        // the frame's own rows: the list window's cell top is 18 + 14i
+        // (`upText_Y = 2` on a window at tile y 2), so row 0's ink starts at 21
+        // and row 1's at 35 (docs/regression-m659).
         let ink_at = |y0: u32, y1: u32| {
             (8..170u32)
                 .flat_map(|x| (y0..y1).map(move |y| (x, y)))
@@ -22277,10 +22280,68 @@ mod tests {
         };
         assert!(ink_at(21, 30) > 40, "the first list line drew");
         assert!(ink_at(35, 44) > 40, "the NUMERICAL MODE row drew");
-        // …and A on it opens the list page.
-        press(&mut g, GbButton::Down);
+        // The ▶ is on NUMERICAL MODE — the first *item* (row 0 is a heading) —
+        // and its own pixels are the ROM glyph's.
+        assert_eq!(px(13, 34), Some((0, 0, 0)), "the ▶ starts here");
+        assert_eq!(px(13, 38), Some((0, 0, 0)), "…and widens to 5 px");
+        assert_eq!(px(17, 38), Some((0, 0, 0)), "the ▶'s widest row");
+        assert_eq!(px(18, 38), Some((231, 222, 198)), "the ▶'s shadow");
+        // The selection window's picture: the numerical mode's own icon
+        // (`cat_icon_numerical`), whose palette index 0 stays transparent — the
+        // page's background lattice shows through it.
+        assert_eq!(px(188, 108), Some((173, 247, 181)), "the icon's body");
+        assert_eq!(px(168, 88), Some((255, 255, 255)), "index 0 is not drawn");
+        // The counts window: the labels are the list font's own, the numbers
+        // right-align to x 218 in the orange/red pair (colorIdx 2).
+        assert_eq!(px(168, 29), Some((0, 0, 0)), "the Seen: label");
+        assert_eq!(px(208, 40), Some((255, 140, 57)), "the seen count's ink");
+        assert_eq!(px(168, 146), Some((198, 181, 140)), "the bottom band");
+        // …and A on NUMERICAL MODE opens the list page.
         press(&mut g, GbButton::A);
         assert!(g.menu.as_ref().unwrap().dex_list, "NUMERICAL MODE opens the list");
+    }
+
+    /// The table of contents' navigation: the ▶ walks *items* only — the
+    /// POKéMON LIST / POKéMON HABITATS / SEARCH / OTHER rows are `LIST_HEADER`s
+    /// and unreachable — the list scrolls once the cursor passes its ninth row,
+    /// and CLOSE POKéDEX (`LIST_CANCEL`) leaves the page.
+    #[test]
+    fn dex_toc_cursor_walks_items_only() {
+        let mut g = game_on("PalletTown", 8, 9);
+        g.story_flags.push("got_pokedex".into());
+        press(&mut g, GbButton::Start);
+        menu_cursor_to(&mut g, "POKéDEX");
+        press(&mut g, GbButton::A);
+        let cursor = |g: &FireRedGame| g.menu.as_ref().unwrap().cursor;
+        assert_eq!(cursor(&g), 1, "the entry lands on NUMERICAL MODE");
+        // Down skips the POKéMON HABITATS heading (row 2).
+        press(&mut g, GbButton::Down);
+        assert_eq!(cursor(&g), 3, "Grassland is the next item");
+        // Up walks back over it too.
+        press(&mut g, GbButton::Up);
+        assert_eq!(cursor(&g), 1);
+        // The nine habitats, then the SEARCH heading's successor (A TO Z).
+        for _ in 0..9 {
+            press(&mut g, GbButton::Down);
+        }
+        assert_eq!(cursor(&g), 11, "Rare POKéMON is the last habitat");
+        press(&mut g, GbButton::Down);
+        assert_eq!(cursor(&g), 13, "A TO Z MODE (row 12 is SEARCH)");
+        for _ in 0..3 {
+            press(&mut g, GbButton::Down);
+        }
+        assert_eq!(cursor(&g), 16, "SMALLEST MODE");
+        press(&mut g, GbButton::Down);
+        assert_eq!(cursor(&g), 18, "CLOSE POKéDEX (row 17 is OTHER)");
+        press(&mut g, GbButton::Down);
+        assert_eq!(cursor(&g), 18, "the list ends here");
+        // CLOSE POKéDEX hands back to the START menu, as `LIST_CANCEL` does.
+        press(&mut g, GbButton::A);
+        assert!(matches!(
+            g.menu.as_ref().unwrap().state,
+            crate::battle::MenuState::Root
+        ));
+        assert_eq!(cursor(&g), 0, "back on the POKéDEX row");
     }
 
     /// `lock`/`lockall` freeze objects too (`LockObjectEvent`): a wandering
@@ -40414,9 +40475,9 @@ mod tests {
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéDEX");
         press(&mut g, GbButton::A);
-        // The dex opens on its table of contents (M658): NUMERICAL MODE is the
-        // second row and opens the list.
-        press(&mut g, GbButton::Down);
+        // The dex opens on its table of contents with the ▶ already on
+        // NUMERICAL MODE (the list's first *item* — row 0 is a heading, M659):
+        // A opens the list, A again the entry.
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
         assert!(matches!(
@@ -42400,7 +42461,8 @@ mod tests {
         menu_cursor_to(&mut g, "POKéDEX");
         press(&mut g, GbButton::A);
         assert!(matches!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::Dex));
-        press(&mut g, GbButton::Down); // NUMERICAL MODE (M658)
+        // The ▶ is already on NUMERICAL MODE (M659): A opens the list, A again
+        // the entry's detail page.
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A); // open the detail
         let m = g.menu.as_ref().unwrap();
@@ -42431,9 +42493,9 @@ mod tests {
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéDEX");
         press(&mut g, GbButton::A);
-        // The dex opens on its table of contents (M658): NUMERICAL MODE is the
-        // second row and opens the list.
-        press(&mut g, GbButton::Down);
+        // The dex opens on its table of contents with the ▶ already on
+        // NUMERICAL MODE (the list's first *item* — row 0 is a heading, M659):
+        // A opens the list, A again the entry.
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
         assert!(matches!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::DexDetail));
@@ -42478,9 +42540,9 @@ mod tests {
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéDEX");
         press(&mut g, GbButton::A);
-        // The dex opens on its table of contents (M658): NUMERICAL MODE is the
-        // second row and opens the list.
-        press(&mut g, GbButton::Down);
+        // The dex opens on its table of contents with the ▶ already on
+        // NUMERICAL MODE (the list's first *item* — row 0 is a heading, M659):
+        // A opens the list, A again the entry.
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
         assert!(matches!(
@@ -42950,6 +43012,9 @@ mod tests {
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéDEX");
         press(&mut g, GbButton::A);
+        // The table of contents' ▶ is on NUMERICAL MODE; A opens its list.
+        press(&mut g, GbButton::A);
+        assert!(g.menu.as_ref().unwrap().dex_list, "the list page");
         assert!(matches!(
             g.menu.as_ref().unwrap().state,
             crate::battle::MenuState::Dex

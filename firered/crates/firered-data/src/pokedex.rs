@@ -632,9 +632,44 @@ impl Mon {
     }
 }
 
+/// One of the mode-select top menu's sixteen category icons, by its short
+/// name (`"numerical"`, `"grassland"`, …): the icon's raw 4bpp (64x48 —
+/// `sTopMenuIconTiles_*`, [`crate::pokedex_gen::ICON_BYTES`] bytes) and its
+/// own 16-colour palette (`sTopMenuIconPals_*`), both borrowed from the
+/// generated tables so the draw path can hand them straight to the tile and
+/// palette loaders. `None` for a name the table does not list.
+pub fn mode_icon(name: &str) -> Option<(&'static [u8], &'static [[u8; 3]; 16])> {
+    let idx = crate::pokedex_gen::ICON_NAMES.iter().position(|n| *n == name)?;
+    let bytes = crate::pokedex_gen::ICON_BYTES;
+    Some((
+        &crate::pokedex_gen::ICONS[idx * bytes..(idx + 1) * bytes],
+        &crate::pokedex_gen::ICON_PALETTES[idx],
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The mode-select top menu's category icons: [`mode_icon`] slices the
+    /// `sTopMenuIconTiles_*` blob by name, and each slice is a whole 64x48
+    /// 4bpp picture wearing its own palette — index 0 is the PNG's colour 0
+    /// (255,238,255), which the GBA's 5-bit expansion lands on 255,239,255.
+    #[test]
+    fn mode_icons_slice_the_blob_by_name() {
+        for name in ["numerical", "cancel"] {
+            let (gfx, pal) = mode_icon(name).unwrap_or_else(|| panic!("{name} icon"));
+            assert_eq!(gfx.len(), crate::pokedex_gen::ICON_BYTES, "{name}: one icon");
+            assert_eq!(pal[0], [255, 239, 255], "{name}: the PNG's colour 0");
+            assert!(gfx.iter().any(|b| *b != 0), "{name}: the art is not blank");
+        }
+        assert_ne!(
+            mode_icon("numerical").unwrap().0,
+            mode_icon("cancel").unwrap().0,
+            "each name slices its own icon"
+        );
+        assert!(mode_icon("not_a_category").is_none());
+    }
 
     #[test]
     fn pokedex_loads() {
