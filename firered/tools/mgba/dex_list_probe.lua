@@ -8,10 +8,6 @@
 --
 -- Also writes /tmp/m667/rom/bg.txt: BG0..BG3's control registers and
 -- BG1..BG3's whole 32x32 tilemaps.
- The POKéDEX's NUMERICAL MODE list (M667): open the dex (flag + ten species),
--- one A on the table of contents' NUMERICAL MODE row, then captures of the
--- list page — screenshots over the first 40 frames (the fade in from white
--- and the scroll arrows' blink) plus the BG registers and tilemaps.
 local function frames(n) for _ = 1, n do emu:runFrame() end end
 local function hold(k, n) emu:addKey(k); frames(n); emu:clearKey(k) end
 emu:loadStateFile("/tmp/vo-m659/states/pallet_outdoor.ss1")
