@@ -88,7 +88,25 @@ M647 把 `FLDEFF_POKECENTER_HEAL` 从"跳过"改成真播时，时序是从原�
   `hp_*.png`（逐帧截图）、`heal_pos.txt`（队伍/地图/坐标）。探针脚本见
   `tools/mgba/heal_probe.lua`。
 
-## 五、留给下一轮的
+## 五、`coordOffsetEnabled` 的延伸检查（M651 期间顺带做的只读审计）
+
+球的教训（"精灵坐标是屏幕坐标还是世界坐标"由 `sprite->coordOffsetEnabled` 决定）值得在
+端口所有"不是地图格子上的东西"上过一遍。原作里显式置 TRUE 的地方：
+`event_object_movement.c:1587/:1741/:1923`（对象事件精灵）、`trainer_see.c` 的
+`SetIconSpriteData`（**情绪气泡**，`src/trainer_see.c:657-686`）、`overworld.c:3537`、
+`field_effect.c:1955/:2048`（ASH 的 launch/puff）与 `:3596`（玩家精灵本身）。
+置 FALSE 的：`field_effect.c:3164/:3440/:3686`（少数效果临时把玩家/NPC 摘出相机）。
+
+端口目前画过的"场外精灵"只有三类：
+- 恢复动画的球与监视器 —— M649 已改成屏幕坐标 ✓；
+- 情绪气泡（`npc_emote`，训练家视线那个 "!" 也是它）—— 端口按"对象的像素坐标 − 相机 + 抬升"
+  画 ✓，与 `SetIconSpriteData` 置 TRUE 一致 ✓；
+- 门/电梯动画与玩家的跳跃 —— 都属于地图格子的东西 ✓。
+
+也就是说**目前没有第二处需要改的**。往后接 CUT/ROCK SMASH/ASH 之类效果的贴图时，
+每个效果先查一次它有没有置 TRUE（ASH 是 TRUE，恢复动画是 FALSE）。
+
+## 六、留给下一轮的
 
 1. **`WaitForSoundAndEnd` 比 ROM 早一帧**：ROM 在 t=184 检查扇曲、t=185 由 task 收尾，
    端口是"t ≥ 185 且扇曲停" ⇒ 同样的 160 帧扇曲，ROM 在 t=193 释放脚本、端口在
