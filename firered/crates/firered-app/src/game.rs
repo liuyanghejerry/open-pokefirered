@@ -22238,6 +22238,51 @@ mod tests {
         assert_eq!(visible(0), 2, "the beam is the row-80 pair");
     }
 
+    /// The Pokédex's table of contents (M658): the entry screen is the ROM's
+    /// own — four solid-tile backgrounds and the list — and its chrome comes
+    /// from the ROM's tile strip, so its own pixels are the ROM frame's. The
+    /// bands are strip tile 3 and the blank fill tile 14, measured off the
+    /// ROM's frame by matching every cell (docs/regression-m658); the rows and
+    /// the counts then have to land somewhere on the measured lines.
+    #[test]
+    fn the_pokedex_entry_draws_the_rom_chrome() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("PalletTown", 8, 9);
+        g.story_flags.push("got_pokedex".into());
+        g.dex_seen = (0..10).map(|i| format!("SEEN{i}")).collect();
+        g.dex_caught = (0..10).map(|i| format!("OWN{i}")).collect();
+        press(&mut g, GbButton::Start);
+        menu_cursor_to(&mut g, "POKéDEX");
+        press(&mut g, GbButton::A);
+        assert!(!g.menu.as_ref().unwrap().dex_list, "the entry is the contents");
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let px = |x: u32, y: u32| fb.get_pixel(x, y).map(|c| (c.r, c.g, c.b));
+        // The bands (`FillBgTilemapBufferRect(0, 0x003, 0, 0, 32, 2, …)` and
+        // its row-18 twin) and the blank fill between them.
+        for (x, y) in [(2, 2), (2, 6), (237, 6), (2, 150), (120, 152)] {
+            assert_eq!(px(x, y), Some((198, 181, 140)), "band at ({x},{y})");
+        }
+        assert_eq!(px(2, 80), Some((247, 247, 239)), "the blank fill");
+        // The list's first line ("POKéMON LIST", the ROM's red heading) sits on
+        // the frame's own rows: ink from y = 21.
+        let ink_at = |y0: u32, y1: u32| {
+            (8..170u32)
+                .flat_map(|x| (y0..y1).map(move |y| (x, y)))
+                .filter(|(x, y)| px(*x, *y) != Some((247, 247, 239)))
+                .count()
+        };
+        assert!(ink_at(21, 30) > 40, "the first list line drew");
+        assert!(ink_at(35, 44) > 40, "the NUMERICAL MODE row drew");
+        // …and A on it opens the list page.
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A);
+        assert!(g.menu.as_ref().unwrap().dex_list, "NUMERICAL MODE opens the list");
+    }
+
     /// `lock`/`lockall` freeze objects too (`LockObjectEvent`): a wandering
     /// NPC's AI pauses (its scripted `applymovement` would not), which is the
     /// other half M656 left open.
@@ -40369,6 +40414,10 @@ mod tests {
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéDEX");
         press(&mut g, GbButton::A);
+        // The dex opens on its table of contents (M658): NUMERICAL MODE is the
+        // second row and opens the list.
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
         assert!(matches!(
             g.menu.as_ref().unwrap().state,
@@ -42351,6 +42400,8 @@ mod tests {
         menu_cursor_to(&mut g, "POKéDEX");
         press(&mut g, GbButton::A);
         assert!(matches!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::Dex));
+        press(&mut g, GbButton::Down); // NUMERICAL MODE (M658)
+        press(&mut g, GbButton::A);
         press(&mut g, GbButton::A); // open the detail
         let m = g.menu.as_ref().unwrap();
         assert!(matches!(m.state, crate::battle::MenuState::DexDetail));
@@ -42379,6 +42430,10 @@ mod tests {
         g.battle = None;
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéDEX");
+        press(&mut g, GbButton::A);
+        // The dex opens on its table of contents (M658): NUMERICAL MODE is the
+        // second row and opens the list.
+        press(&mut g, GbButton::Down);
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
         assert!(matches!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::DexDetail));
@@ -42422,6 +42477,10 @@ mod tests {
         g.battle = None;
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéDEX");
+        press(&mut g, GbButton::A);
+        // The dex opens on its table of contents (M658): NUMERICAL MODE is the
+        // second row and opens the list.
+        press(&mut g, GbButton::Down);
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
         assert!(matches!(

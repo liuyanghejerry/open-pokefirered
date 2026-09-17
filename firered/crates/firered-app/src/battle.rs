@@ -13290,6 +13290,43 @@ impl BattleBag {
     }
 }
 
+/// The Pokédex's table of contents chrome: four solid-tile backgrounds
+/// (`FillBgTilemapBufferRect`, src/pokedex_screen.c:928-933 — BG3 all tile 1,
+/// BG2/BG1 tile 0, BG0's rows 0-1 and 18-19 tile 3 with rows 2-17 tile 0). The
+/// strip is `sKantoDexTiles`; which strip tile each index lands on was read
+/// off the ROM's own frame — matching every cell of it against
+/// (tile, palette, flips) reproduces the screen exactly (docs/regression-m658):
+/// the bands are strip tile 3, the blank fill is strip tile 14.
+pub(crate) fn draw_pokedex_toc(fb: &mut FrameBuffer) {
+    let tiles = firered_data::pokedex_gen::DEX_TILES;
+    // `DEX_PALETTE` is the flat 16-palette table (256 colours); palette 0 is
+    // what the backgrounds' tiles are drawn with (the frame's own cells match
+    // it exactly).
+    let pal = &firered_data::pokedex_gen::DEX_PALETTE[0..16];
+    let tile = |index: usize, x: usize, y: usize| -> Rgba {
+        let o = index * 32 + y * 4 + x / 2;
+        let b = tiles[o];
+        let v = if x % 2 == 0 { b >> 4 } else { b & 0xF };
+        let c = pal[v as usize];
+        Rgba::rgb(c[0], c[1], c[2])
+    };
+    for cell_y in 0..20usize {
+        let band = cell_y < 2 || cell_y >= 18;
+        let index = if band { 3 } else { 14 };
+        for cell_x in 0..30usize {
+            for y in 0..8 {
+                for x in 0..8 {
+                    fb.set_pixel(
+                        (cell_x * 8 + x) as u32,
+                        (cell_y * 8 + y) as u32,
+                        tile(index, x, y),
+                    );
+                }
+            }
+        }
+    }
+}
+
 pub(crate) fn draw_yes_no_at(
     fb: &mut FrameBuffer,
     x: i32,
@@ -14922,6 +14959,11 @@ pub struct StartMenu {
     /// A page's own entry is running (`None` once it is up and taking input).
     /// See [`MenuEntry`].
     pub(crate) menu_entry: Option<MenuEntry>,
+    /// The Pokédex's own page: `false` = the table of contents (its entry, the
+    /// ROM's own screen), `true` = the caught list its NUMERICAL MODE row opens
+    /// (the port's list until the numerical mode itself is built,
+    /// docs/regression-m658).
+    pub(crate) dex_list: bool,
     /// Frames since the root list opened (decomp DoDrawStartMenu draws
     /// progressively: nothing f0-1, window f2, items 2/frame from f4,
     /// cursor at f8; input is dead until the draw finishes).
@@ -15109,6 +15151,7 @@ impl StartMenu {
             fade: crate::game::PaletteFade::begin(0, 0),
             fade_closing: false,
             menu_entry: None,
+            dex_list: false,
             age: 0,
         }
     }
@@ -15337,6 +15380,30 @@ impl StartMenu {
                 }
             }
             MenuState::Dex => {
+                // The table of contents is the dex's entry (M658); only its
+                // NUMERICAL MODE row has a page behind it in the port so far,
+                // so A outside it does nothing (§ the notes' leftovers).
+                if !self.dex_list {
+                    if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
+                        self.cursor -= 1;
+                    }
+                    if crate::game::joy_rept(GbButton::Down) && self.cursor + 1 < 9 {
+                        self.cursor += 1;
+                    }
+                    if input.is_just_pressed(GbButton::A) && self.cursor == 1 {
+                        self.dex_list = true;
+                        self.cursor = 0;
+                    }
+                    if input.is_just_pressed(GbButton::B) || input.is_just_pressed(GbButton::Start) {
+                        self.state = MenuState::Root;
+                    }
+                    return true;
+                }
+                if input.is_just_pressed(GbButton::B) {
+                    self.dex_list = false;
+                    self.cursor = 0;
+                    return true;
+                }
                 let n = dex_caught.len();
                 if n == 0 {
                     if input.is_just_pressed(GbButton::B) || input.is_just_pressed(GbButton::Start) {
@@ -16329,39 +16396,16 @@ impl StartMenu {
             MenuState::Option => {
                 self.draw_option_screen(fb, self.fade.y());
             }
-            MenuState::Dex => {
-                for py in 0..SCREEN_H {
-                    for px in 0..SCREEN_W {
-                        fb.set_pixel(px as u32, py as u32, panel);
-                    }
-                }
-                draw_text(fb, 12, 8, "POKéDEX", ink);
-                draw_text(
-                    fb,
-                    12,
-                    28,
-                    &format!("SEEN  {}", dex_seen.len()),
-                    ink,
-                );
-                draw_text(
-                    fb,
-                    12,
-                    50,
-                    &format!("CAUGHT  {}", dex_caught.len()),
-                    ink,
-                );
-                let badges = defeated
-                    .iter()
-                    .filter(|t| t.starts_with("LEADER_"))
-                    .count();
-                draw_text(fb, 150, 100, &format!("BADGES {}", badges), ink);
+            MenuState::Dex if self.dex_list => {
+                // The caught list behind NUMERICAL MODE (the port's own page
+                // until the numerical mode is built): the same rows the dex
+                // used to draw as its whole screen.
                 let start = self.cursor.saturating_sub(7);
                 for (i, sp) in dex_caught.iter().enumerate().skip(start).take(8) {
                     let cy = 74 + (i - start) as i32 * 16;
                     if i == self.cursor {
                         draw_cursor(fb, 6, cy);
                     }
-                    // 16x16 half-sampled menu icon (4-color, decomp dex list).
                     if let Some(icon) = icons.icon(sp) {
                         for y in 0..16 {
                             for x in 0..16 {
@@ -16380,6 +16424,47 @@ impl StartMenu {
                     draw_text(fb, 46, cy, sp, ink);
                 }
                 draw_text(fb, 150, 8, "B:back", ink);
+            }
+            MenuState::Dex => {
+                // The table of contents (`Pokedex_InitScreen`'s backgrounds
+                // plus the list windows, src/pokedex_screen.c:290-318; the
+                // labels are `src/strings.c`'s).
+                draw_pokedex_toc(fb);
+                let heading = Rgba::rgb(0xE0, 0x50, 0x38);
+                let rows: [(&str, bool); 9] = [
+                    ("POKéMON LIST", true),
+                    ("NUMERICAL MODE", false),
+                    ("POKéMON HABITATS", true),
+                    ("Grassland POKéMON", false),
+                    ("Forest POKéMON", false),
+                    ("Waters-edge POKéMON", false),
+                    ("Sea POKéMON", false),
+                    ("Cave POKéMON", false),
+                    ("Mountain POKéMON", false),
+                ];
+                for (i, (label, is_heading)) in rows.iter().enumerate() {
+                    // The ListMenu's own row pitch, read off the ROM's frame
+                    // (docs/regression-m658): 14 px from y = 21.
+                    let y = 21 + i as i32 * 14;
+                    if self.cursor == i {
+                        draw_cursor(fb, 10, y + 3);
+                    }
+                    let row_ink = if *is_heading { heading } else { ink };
+                    draw_text(fb, 14, y, label, row_ink);
+                }
+                // The header band's own line (`gText_PokedexTableOfContents`
+                // is "POKéDEX   TABLE OF CONTENTS", printed centred,
+                // src/pokedex_screen.c:1162 + src/strings.c:55).
+                draw_text(fb, 40, 2, "POKéDEX   TABLE OF CONTENTS", ink);
+                // The counts window sits at tile (21, 2) — its numbers are
+                // right-aligned 52 px in (`DexScreen_PrintNum3RightAlign(...,
+                // 52, ...)`), i.e. at x = 168 + 52 - 24.
+                draw_text(fb, 176, 28, "Seen:", ink);
+                draw_text(fb, 196, 28, &format!("{:>3}", dex_seen.len()), ink);
+                draw_text(fb, 176, 56, "Owned:", ink);
+                draw_text(fb, 196, 56, &format!("{:>3}", dex_caught.len()), ink);
+                draw_text(fb, 186, 146, "#PICK", ink);
+                draw_text(fb, 214, 146, "#OK", ink);
             }
             MenuState::DexDetail => {
                 for py in 0..SCREEN_H {
