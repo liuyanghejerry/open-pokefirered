@@ -2273,13 +2273,18 @@ impl IntroScene {
         for (i, line) in lines.iter().enumerate().skip(start) {
             let take = remaining.min(line.chars().count());
             let shown: String = line.chars().take(take).collect();
-            crate::battle::draw_text_shadow(
+            // No letter spacing: `RenderText` adds it only for Japanese
+            // (src/text.c:840-856), and the ROM's own line says so — "People
+            // affectionately refer to me" ends on x 200 there, 216 with the
+            // battle printer's +1 (measured against the Oak page).
+            crate::battle::draw_text_shadow_ls(
                 fb,
                 win_x,
                 win_y + 1 + (i - start) as i32 * FIELD_LINE_PX,
                 &shown,
                 ink,
                 shadow,
+                0,
             );
             remaining -= take;
         }
