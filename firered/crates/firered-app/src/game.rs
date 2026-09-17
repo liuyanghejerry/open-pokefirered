@@ -2075,6 +2075,8 @@ pub(crate) struct IntroScene {
     /// Frames since the Pikachu section's page 1 loaded — the ROM's sprites
     /// are created there and `AnimateSprites` steps them from that frame.
     pika_frames: u32,
+    /// The guide's page turn in flight, if any.
+    guide_flip: Option<GuideFlip>,
     /// Frames since the guide's own cursor sprite was created
     /// (`CreateTextCursorSprite`, src/oak_speech.c:779) — its blink clock.
     guide_frames: u32,
@@ -2171,6 +2173,25 @@ fn guide_texts(page: usize) -> &'static [&'static str] {
     }
 }
 
+/// A controls-guide page turn in flight: the whole screen's palette fades out,
+/// the page swaps, and it fades back in (`Task_ControlsGuide_HandleInput`'s
+/// `BeginNormalPaletteFade(PALETTES_OBJECTS | 0xDFFF, -1, 0, 16, …)` and
+/// `Task_ControlsGuide_LoadPage`'s fade in, src/oak_speech.c:850/835). The
+/// cadence is the one measured off the ROM's own page-1 load: 16 units in
+/// steps of 3 a frame, so six frames each way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct GuideFlip {
+    frame: u32,
+    to_page: usize,
+}
+
+impl GuideFlip {
+    /// The fade-out is finished and the page swaps here.
+    const SWAP: u32 = 6;
+    /// …and the fade-in is done here, which is when input comes back.
+    const IN_END: u32 = 12;
+}
+
 /// A Pikachu-page flip in flight (see [`IntroScene::flip`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Flip {
@@ -2207,6 +2228,7 @@ impl IntroScene {
             type_acc: 0,
             name_entry: None,
             arrow_frames: 0,
+            guide_flip: None,
             guide_frames: 0,
             pika_frames: 0,
             pika_fade: 0,
@@ -2283,6 +2305,28 @@ impl IntroScene {
         let texts = Self::page_texts();
         let n = texts.len();
         let pika_first = Self::oak_speech_start() - 3;
+        // A guide page turn owns the clock until the screen is back: the ROM's
+        // `Task_ControlsGuide_ChangePage` waits for its fade, and the next
+        // screen's `LoadPage` fades in, so no input is seen in between.
+        if let Some(mut f) = self.guide_flip {
+            self.guide_frames += 1;
+            f.frame += 1;
+            if f.frame <= GuideFlip::SWAP {
+                self.pika_fade = (3 * f.frame).min(16) as u8;
+            } else {
+                if f.frame == GuideFlip::SWAP + 1 {
+                    self.page = f.to_page;
+                }
+                self.pika_fade = 16u8.saturating_sub((3 * (f.frame - GuideFlip::SWAP - 1)) as u8);
+            }
+            self.guide_flip = if f.frame >= GuideFlip::IN_END {
+                self.pika_fade = 0;
+                None
+            } else {
+                Some(f)
+            };
+            return None;
+        }
         // The guide's cursor blinks on its own clock, from the page-1 load.
         if self.page < GUIDE_PAGES {
             self.guide_frames += 1;
@@ -2410,6 +2454,19 @@ impl IntroScene {
             // frame, and the flip owns the next 26 frames. The *old* page's
             // text stays up while it fades out — the print frame clears it.
             let back = input.is_just_pressed(GbButton::B) && !input.is_just_pressed(GbButton::A);
+            if self.page < GUIDE_PAGES {
+                // The guide's own turn: A forward (on page 3 it leaves the
+                // section, which the plain path below handles), B back — and B
+                // does nothing on page 1 (`Task_ControlsGuide_HandleInput`).
+                let to_page = if back { self.page.checked_sub(1) } else { Some(self.page + 1) };
+                if let Some(to_page) = to_page.filter(|p| *p < GUIDE_PAGES) {
+                    self.guide_flip = Some(GuideFlip { frame: 0, to_page });
+                    return None;
+                }
+                if back {
+                    return None; // B on page 1
+                }
+            }
             if (pika_first..Self::oak_speech_start()).contains(&self.page) {
                 let to_page = if back { self.page.saturating_sub(1) } else { self.page + 1 };
                 if to_page >= pika_first {
@@ -24636,6 +24693,37 @@ mod tests {
             .map(|f| text_cursor_y2(*f))
             .collect();
         assert_eq!(y2, vec![0, 0, 0, 1, 1, 2, 2, 1, 1, 0, 0, 1]);
+    }
+
+    /// M610: a guide page turn is a whole-screen palette fade — out over six
+    /// frames in steps of 3, the page swap, then six frames back in, with the
+    /// page index only moving in the middle (the ROM waits out its fade in
+    /// `Task_ControlsGuide_ChangePage` before loading the next page).
+    #[test]
+    fn a_guide_page_turn_fades_out_and_in() {
+        let mut g = FireRedGame::new("PalletTown").unwrap();
+        let mut scene = IntroScene::new();
+        scene.guide_flip = Some(GuideFlip { frame: 0, to_page: 1 });
+        let mut seen = Vec::new();
+        for _ in 0..GuideFlip::IN_END + 2 {
+            scene.update(&InputState::default(), &mut String::new(), &mut String::new());
+            seen.push((scene.guide_flip.map(|f| f.frame), scene.page, scene.pika_fade));
+        }
+        let frames: Vec<(Option<u32>, usize, u8)> = seen;
+        assert_eq!(
+            frames[..7],
+            [
+                (Some(1), 0, 3),
+                (Some(2), 0, 6),
+                (Some(3), 0, 9),
+                (Some(4), 0, 12),
+                (Some(5), 0, 15),
+                (Some(6), 0, 16),
+                (Some(7), 1, 16), // the swap frame: still black, page 1
+            ],
+        );
+        assert_eq!(frames[8], (Some(9), 1, 10), "the new page comes up");
+        assert_eq!(frames[11], (None, 1, 0), "input comes back clean");
     }
 
     /// M608: the controls guide's and the Pikachu pages' text is printed with
