@@ -12,6 +12,14 @@ pub const OAK_PIC: &[u8] = include_bytes!("../../../assets/intro/oak_pic.bin");
 /// in the sheet, drawn side by side, OBJ-blend).
 pub const PLATFORM: &[u8] = include_bytes!("../../../assets/intro/platform.bin");
 
+/// The controls guide's three pages (240x160 RGBA): the shared
+/// `bg_tiles` art through `controls_guide_page_2/3.bin` at (1,3) over
+/// the guide's flat (0,123,198) background; page 1 is the flat screen
+/// alone (`FillBgTilemapBufferRect_Palette0(1, 0x3000, 1, 3, 5, 16)`).
+pub const CONTROLS_GUIDE_1: &[u8] = include_bytes!("../../../assets/intro/controls_guide_1.bin");
+pub const CONTROLS_GUIDE_2: &[u8] = include_bytes!("../../../assets/intro/controls_guide_2.bin");
+pub const CONTROLS_GUIDE_3: &[u8] = include_bytes!("../../../assets/intro/controls_guide_3.bin");
+
 /// The Pikachu pages' background: `bg_tiles.png` through
 /// `pikachu_intro/tilemap.bin` at BG1 (0,2), 240x160 RGBA.
 pub const PIKA_BG: &[u8] = include_bytes!("../../../assets/intro/pika_bg.bin");

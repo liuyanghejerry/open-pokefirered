@@ -2568,6 +2568,94 @@ def extract_intro_more(ref: Path, out_root: Path) -> None:
     print(f"intro: pika_bg {len(out)} bytes")
 
 
+def extract_controls_guide(ref: Path, out_root: Path) -> None:
+    """The controls guide's three pages -> assets/intro/controls_guide_{1,2,3}.bin.
+
+    The guide's BG1 is the shared `bg_tiles` art laid through
+    `controls_guide_page_2/3.bin` (5x16 tiles at (1,3), src/oak_speech.c:830-833)
+    over a flat stdpal_2 index-15 fill — measured (0,123,198) off the ROM's own
+    pages, the same blue as the top bar. Page 1 has no art of its own: its only
+    BG1 change is `FillBgTilemapBufferRect_Palette0(1, 0x3000, 1, 3, 5, 16)`, a
+    solid palette-3 rect that reads as the same flat blue (:805).
+    """
+    dest = out_root / "intro"
+    dest.mkdir(parents=True, exist_ok=True)
+    base = ref / "graphics" / "oak_speech"
+    fill = (0, 123, 198)
+
+    def gba8(v: int) -> int:
+        v5 = (v * 31 + 127) // 255
+        return (v5 << 3) | (v5 >> 2)
+
+    tiles_img = Image.open(base / "bg_tiles.png")
+    raw = tiles_img.getpalette() or []
+    pal = [tuple(gba8(v) for v in raw[i * 3:i * 3 + 3]) for i in range(len(raw) // 3)]
+    tiles = png_tiles(base / "bg_tiles.png", (tiles_img.width // 8) * (tiles_img.height // 8))
+    for page, src in ((1, None), (2, "controls_guide_page_2.bin"), (3, "controls_guide_page_3.bin")):
+        out = bytearray(240 * 160 * 4)
+        for py in range(160):
+            for px_ in range(240):
+                o = (py * 240 + px_) * 4
+                out[o:o + 3] = bytes(fill)
+                out[o + 3] = 255
+        if src is not None:
+            tilemap = (base / src).read_bytes()
+            for ty in range(16):
+                for tx in range(5):
+                    e = int.from_bytes(tilemap[(ty * 5 + tx) * 2:(ty * 5 + tx) * 2 + 2], "little")
+                    idx, hf, vf = e & 0x3FF, e & 0x400, e & 0x800
+                    # The entry's palette number picks one of the shared
+                    # palette's four 16-colour banks: the icons are palette 3
+                    # (tile data 0..15 reads as palette entries 48..63).
+                    bank = ((e >> 12) & 0xF) * 16
+                    if idx * 64 + 64 > len(tiles):
+                        raise ValueError(f"{src}: tile {idx} out of range")
+                    for y in range(8):
+                        for x in range(8):
+                            gx = 7 - x if hf else x
+                            gy = 7 - y if vf else y
+                            t = tiles[idx * 64 + gy * 8 + gx]
+                            if t == 0:
+                                continue  # BG palette index 0 is transparent
+                            ci = bank + t
+                            if ci >= len(pal):
+                                ci = t  # a 16-colour sheet: banks beyond it
+                            r, g, b = pal[ci]
+                            sx, sy = (1 + tx) * 8 + x, (3 + ty) * 8 + y
+                            if sx >= 240 or sy >= 160:
+                                continue
+                            o = (sy * 240 + sx) * 4
+                            out[o:o + 3] = bytes((r, g, b))
+        # BG1's tile row 2 holds `FillBgTilemapBufferRect_Palette0(1, 0xD002,
+        # 0, 2, 30, 1)` — the bar's own shadow tile in palette 13 (stdpal_2) —
+        # and the guide's art rect starts at row 3, so the ROM shows it as a
+        # two-ish pixel dark band under the bar.
+        spal_raw = Image.open(ref / "graphics" / "text_window" / "stdpal_2.png").getpalette() \
+            if (ref / "graphics" / "text_window" / "stdpal_2.png").exists() else None
+        if spal_raw is None:
+            pal_lines = (ref / "graphics" / "text_window" / "stdpal_2.pal").read_text().splitlines()
+            spal = [tuple(int(v) for v in pal_lines[3 + i].split()[:3]) for i in range(16)]
+        else:
+            spal = [tuple(spal_raw[i * 3:i * 3 + 3]) for i in range(16)]
+        spal = [tuple(gba8(v) for v in c) for c in spal]
+        # …and tile row 19 is the matching bottom edge
+        # (`FillBgTilemapBufferRect_Palette0(1, 0xD00E, 0, 19, 30, 1)`).
+        for band_row, src_tile in ((2, 2), (19, 14)):
+            for tx in range(30):
+                for y in range(8):
+                    for x in range(8):
+                        t = tiles[src_tile * 64 + y * 8 + x]
+                        if t == 0:
+                            continue
+                        sx, sy = tx * 8 + x, band_row * 8 + y
+                        if sx >= 240 or sy >= 160:
+                            continue
+                        o = (sy * 240 + sx) * 4
+                        out[o:o + 3] = bytes(spal[t % 16])  # the GBA sees 4-bit data
+        (dest / f"controls_guide_{page}.bin").write_bytes(bytes(out))
+        print(f"intro: controls_guide_{page} 240x160")
+
+
 def write_intro_gen(gen_dir: Path, out_root: Path) -> None:
     """intro_gen.rs — the new-game intro's art (RGBA screens/sprites)."""
     idir = out_root / "intro"
@@ -2586,6 +2674,14 @@ def write_intro_gen(gen_dir: Path, out_root: Path) -> None:
         "/// The platform under Oak (`platform.png` = three 32x32 pieces stacked",
         "/// in the sheet, drawn side by side, OBJ-blend).",
         f"pub const PLATFORM: &[u8] = include_bytes!(\"{rel}/platform.bin\");",
+        "",
+        "/// The controls guide's three pages (240x160 RGBA): the shared",
+        "/// `bg_tiles` art through `controls_guide_page_2/3.bin` at (1,3) over",
+        "/// the guide's flat (0,123,198) background; page 1 is the flat screen",
+        "/// alone (`FillBgTilemapBufferRect_Palette0(1, 0x3000, 1, 3, 5, 16)`).",
+        f"pub const CONTROLS_GUIDE_1: &[u8] = include_bytes!(\"{rel}/controls_guide_1.bin\");",
+        f"pub const CONTROLS_GUIDE_2: &[u8] = include_bytes!(\"{rel}/controls_guide_2.bin\");",
+        f"pub const CONTROLS_GUIDE_3: &[u8] = include_bytes!(\"{rel}/controls_guide_3.bin\");",
         "",
         "/// The Pikachu pages' background: `bg_tiles.png` through",
         "/// `pikachu_intro/tilemap.bin` at BG1 (0,2), 240x160 RGBA.",
@@ -5426,6 +5522,7 @@ def main() -> None:
     extract_text_window(args.ref, args.out)
     extract_intro(args.ref, args.out)
     extract_intro_more(args.ref, args.out)
+    extract_controls_guide(args.ref, args.out)
     extract_berry_pouch(args.ref, args.out)
     extract_bag_screen(args.ref, args.out)
     extract_tileset_anims(args.ref, args.out)

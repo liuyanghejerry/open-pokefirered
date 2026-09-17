@@ -2075,6 +2075,9 @@ pub(crate) struct IntroScene {
     /// Frames since the Pikachu section's page 1 loaded — the ROM's sprites
     /// are created there and `AnimateSprites` steps them from that frame.
     pika_frames: u32,
+    /// Frames since the guide's own cursor sprite was created
+    /// (`CreateTextCursorSprite`, src/oak_speech.c:779) — its blink clock.
+    guide_frames: u32,
     /// The Pikachu section's entry fade: the screen comes up from black over
     /// 32 frames (`BeginNormalPaletteFade(PALETTES_ALL, 2, 16, 0, 0)`,
     /// src/oak_speech.c:972). Measured one frame at a time off the ROM: the
@@ -2105,11 +2108,14 @@ pub(crate) struct IntroScene {
 /// Pikachu pages use the reference's own line breaks; the Oak speech joins
 /// its segments in sequence). `…` renders as "..." (latin font).
 const INTRO_PAGES: [&str; 14] = [
-    // Controls guide (3 pages)
-    "The various buttons will be explained in\\nthe order of their importance.\\p\\fMoves the main character.\\nAlso used to choose various data\\nheadings.\\p\\fUsed to confirm a choice, check\\nthings, chat, and scroll text.\\p\\fUsed to exit, cancel a choice,\\nand cancel a mode.\\p\\fPress this button to open the\\nMENU.\\p\\fUsed to shift items and to use\\na registered item.\\p\\fIf you need help playing the\\ngame, or on how to do things,\\npress the L or R Button.",
-    // (split below per-page at runtime)
-    "",
-    "",
+    // Controls guide (3 pages) — the ROM's own strings
+    // (`gControlsGuide_Text_*`, data/text/new_game_intro.inc:127-160): page 1
+    // is one window, pages 2 and 3 three windows each
+    // (`sControlsGuide_Pages2And3_Strings`, src/oak_speech.c:576). The renderer
+    // places them; the joined text here only feeds the page machinery.
+    "The various buttons will be explained in\\nthe order of their importance.",
+    "Moves the main character.\\nAlso used to choose various data\\nheadings.\\nUsed to confirm a choice, check\\nthings, chat, and scroll text.\\nUsed to exit, cancel a choice,\\nand cancel a mode.",
+    "Press this button to open the\\nMENU.\\nUsed to shift items and to use\\na registered item.\\nIf you need help playing the\\ngame, or on how to do things,\\npress the L or R Button.",
     // Pikachu intro (3 pages) — the ROM's own strings
     // (`gPikachuIntro_Text_Page1..3`, data/text/new_game_intro.inc:161-190).
     // Each is *one* screen: the blank line is a `\n\n`, not a `\p` — the ROM's
@@ -2131,6 +2137,39 @@ const INTRO_PAGES: [&str; 14] = [
     "",
     "",
 ];
+
+/// How many screens the controls guide has (`NUM_CONTROLS_GUIDE_PAGES`).
+const GUIDE_PAGES: usize = 3;
+
+/// The windows each guide page prints into (`sControlsGuide_WindowTemplate_*`,
+/// src/oak_speech.c:178/201/236) as `(tilemapLeft, tilemapTop, width, height)`
+/// in tiles, with the pen (`AddTextPrinterParameterized4`'s x, y) each page
+/// uses — (2, 0) on page 1, (6, 0) for the three on pages 2 and 3.
+fn guide_windows(page: usize) -> &'static [(i32, i32, i32, i32, i32, i32)] {
+    match page {
+        0 => &[(0, 7, 30, 4, 2, 0)],
+        1 => &[(6, 3, 24, 6, 6, 0), (6, 10, 24, 4, 6, 0), (6, 15, 24, 4, 6, 0)],
+        _ => &[(6, 3, 24, 4, 6, 0), (6, 8, 24, 4, 6, 0), (6, 13, 24, 6, 6, 0)],
+    }
+}
+
+/// The strings those windows hold, page by page (`gControlsGuide_Text_Intro`
+/// and `sControlsGuide_Pages2And3_Strings`, src/oak_speech.c:576).
+fn guide_texts(page: usize) -> &'static [&'static str] {
+    match page {
+        0 => &["The various buttons will be explained in\\nthe order of their importance."],
+        1 => &[
+            "Moves the main character.\\nAlso used to choose various data\\nheadings.",
+            "Used to confirm a choice, check\\nthings, chat, and scroll text.",
+            "Used to exit, cancel a choice,\\nand cancel a mode.",
+        ],
+        _ => &[
+            "Press this button to open the\\nMENU.",
+            "Used to shift items and to use\\na registered item.",
+            "If you need help playing the\\ngame, or on how to do things,\\npress the L or R Button.",
+        ],
+    }
+}
 
 /// A Pikachu-page flip in flight (see [`IntroScene::flip`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2168,6 +2207,7 @@ impl IntroScene {
             type_acc: 0,
             name_entry: None,
             arrow_frames: 0,
+            guide_frames: 0,
             pika_frames: 0,
             pika_fade: 0,
             pika_fade_acc: 0,
@@ -2199,21 +2239,10 @@ impl IntroScene {
         false
     }
 
-    /// Page text with the decomp's `\f` splits broken into separate pages:
-    /// the six controls-guide screens the original cycles one at a time.
+    /// The screens in play order: the guide's 3, the Pikachu intro's 3, then the
+    /// Oak speech's own pages.
     fn page_texts() -> Vec<String> {
-        let mut pages: Vec<String> = Vec::new();
-        // Controls guide: split INTRO_PAGES[0] on \f into its 6 screens.
-        for seg in INTRO_PAGES[0].split("\\f") {
-            pages.push(seg.to_string());
-        }
-        // Pikachu pages + Oak speech (fixed entries).
-        for &t in INTRO_PAGES.iter().skip(1) {
-            if !t.is_empty() {
-                pages.push(t.to_string());
-            }
-        }
-        pages
+        INTRO_PAGES.iter().filter(|t| !t.is_empty()).map(|t| t.to_string()).collect()
     }
 
     /// The page the Oak speech begins on: the controls guide's own screens
@@ -2225,7 +2254,7 @@ impl IntroScene {
     /// Pikachu pages have windows of their own ((0,7)/(6,3)/(6,15)… and
     /// (1,4) 28x15) and stay on the placeholder until their art lands.
     fn oak_speech_start() -> usize {
-        INTRO_PAGES[0].split("\\f").count() + 3
+        GUIDE_PAGES + 3
     }
 
     /// Total *characters* on the current page (newline escapes excluded from
@@ -2254,6 +2283,10 @@ impl IntroScene {
         let texts = Self::page_texts();
         let n = texts.len();
         let pika_first = Self::oak_speech_start() - 3;
+        // The guide's cursor blinks on its own clock, from the page-1 load.
+        if self.page < GUIDE_PAGES {
+            self.guide_frames += 1;
+        }
         // The entry fade steps 2 every 4 frames until it reaches black-free,
         // no matter what else the scene is doing.
         if self.pika_fade > 0 {
@@ -2502,6 +2535,10 @@ impl IntroScene {
         revealed: usize,
         arrow: Option<u32>,
     ) {
+        if self.page < GUIDE_PAGES {
+            self.draw_intro_guide(fb);
+            return;
+        }
         if self.page >= Self::oak_speech_start() {
             self.draw_intro_standard_box(fb, lines, revealed, arrow);
             return;
@@ -2530,6 +2567,54 @@ impl IntroScene {
             crate::battle::draw_text(fb, 12, box_y + 8 + (i - start) as i32 * 16, &shown, ink);
             remaining -= take;
         }
+    }
+
+    /// The controls guide's pages (`ControlsGuide_LoadPage1` /
+    /// `Task_ControlsGuide_LoadPage`, src/oak_speech.c:797-837): the shared
+    /// background art (flat stdpal_2 index 15 blue with the guide's own tileset
+    /// art at (1,3) 5x16), the top bar, and one 30x4 window (page 1) or three
+    /// windows (pages 2 and 3) of white text — `sTextColor_White` = {0, 1, 2},
+    /// at pen (2, 0) / (6, 0) with line spacing 1, so the line pitch is 15.
+    /// The page's own OBJ cursor blinks at (225, 145), the same sprite the
+    /// Pikachu pages put at (221, 141).
+    fn draw_intro_guide(&self, fb: &mut FrameBuffer) {
+        blit_intro_screen(
+            fb,
+            match self.page {
+                0 => firered_data::intro_gen::CONTROLS_GUIDE_1,
+                1 => firered_data::intro_gen::CONTROLS_GUIDE_2,
+                _ => firered_data::intro_gen::CONTROLS_GUIDE_3,
+            },
+        );
+        // Page 1 prints two strings into the bar (`TopBarWindowPrintTwoStrings`):
+        // "CONTROLS" on the left in FONT_NORMAL at pen (4, 1) and the button
+        // hint on the right; pages 2 and 3 print the hint alone
+        // (`TopBarWindowPrintString`). Both use `sTopBarWindowTextColors`-style
+        // {15, 1, 2} — white ink, grey shadow.
+        let white = Rgba::rgb(255, 255, 255);
+        // `sTextColor_White` = {0, 1, 2}: white ink over the *dark* grey
+        // (stdpal_0 index 2), unlike the field box's index-3 shadow.
+        let grey = text_window_ink();
+        if self.page == 0 {
+            crate::battle::draw_text_shadow_ls(fb, 4, 1, "CONTROLS", white, grey, 0);
+            self.draw_intro_top_bar_right(fb, "\u{24B6}NEXT");
+        } else {
+            self.draw_intro_top_bar_right(fb, "\u{24B6}NEXT \u{24B7}BACK");
+        }
+        // The windows' texts (`FillWindowPixelBuffer(PIXEL_FILL(0))`: the fill
+        // is transparent, so only the glyphs are drawn).
+        let texts = guide_texts(self.page);
+        for ((x, y, w, h, pen_x, pen_y), text) in guide_windows(self.page).iter().zip(texts) {
+            let _ = (w, h);
+            let mut pen = (*x * 8 + pen_x, *y * 8 + pen_y);
+            for line in GameText::new(text).pages().iter().flatten() {
+                crate::battle::draw_text_shadow_ls(fb, pen.0, pen.1, line, white, grey, 0);
+                pen.1 += 15; // maxLetterHeight 14 + lineSpacing 1
+            }
+        }
+        // The page's own cursor sprite (`CreateTextCursorSprite(0, 230, 149,
+        // 0, 0)`, src/oak_speech.c:779): centre (233,153), cell (225,145).
+        draw_down_arrow(fb, 225, 145 + text_cursor_y2(self.guide_frames), 0);
     }
 
     /// The Pikachu pages' screen (`Task_PikachuIntro_LoadPage1`,
@@ -2649,11 +2734,24 @@ impl IntroScene {
     /// — measured (0,123,198) — carrying a right-aligned string in FONT_SMALL,
     /// its button glyphs blitted from the keypad sheet (`DrawKeypadIcon`).
     fn draw_intro_top_bar(&self, fb: &mut FrameBuffer, bar: &str) {
+        self.fill_intro_top_bar(fb);
+        self.draw_intro_top_bar_right(fb, bar);
+    }
+
+    /// The bar's own two tile rows (`FillWindowPixelBuffer` with palette 15 =
+    /// stdpal_2's (0,123,198)) without any string.
+    fn fill_intro_top_bar(&self, fb: &mut FrameBuffer) {
         for y in 0..16i32 {
             for x in 0..SCREEN_W {
                 fb.set_pixel(x as u32, y as u32, Rgba::rgb(0, 123, 198));
             }
         }
+    }
+
+    /// A bar string right-aligned in FONT_SMALL, its button glyphs blitted from
+    /// the keypad sheet (`DrawKeypadIcon`) — the {15, 1, 2} colours the ROM's
+    /// bar prints with.
+    fn draw_intro_top_bar_right(&self, fb: &mut FrameBuffer, bar: &str) {
         let bar_w: i32 = bar
             .chars()
             .map(|c| match c {
@@ -24550,11 +24648,11 @@ mod tests {
         let texts = IntroScene::page_texts();
         let mut g = FireRedGame::new("PalletTown").unwrap();
         let mut scene = IntroScene::new();
-        scene.page = 6; // the last guide screen
+        scene.page = GUIDE_PAGES - 1; // the last guide screen
         scene.update(&InputState::default(), &mut String::new(), &mut String::new());
         assert_eq!(
             scene.revealed,
-            IntroScene::page_len(&texts[6]),
+            IntroScene::page_len(&texts[GUIDE_PAGES - 1]),
             "a guide page lands fully printed"
         );
         scene.page = IntroScene::oak_speech_start() - 1; // a Pikachu page
