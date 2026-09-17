@@ -3384,6 +3384,12 @@ impl NameEntry {
             let key_y = 80 + self.row as i32 * 16;
             blit_intro_sprite(fb, firered_data::naming_gen::CURSOR, 16, 24, key_x - 2, key_y - 4);
         }
+        // The right-hand buttons (`sSpriteSheets`' BACK and OK, 40x24 each):
+        // their own positions, found by matching the sheets against the ROM's
+        // frame — (184, 104) and (184, 128), both 100% of their opaque pixels.
+        blit_intro_sprite(fb, firered_data::naming_gen::BACK_BUTTON, 40, 24, 184, 104);
+        blit_intro_sprite(fb, firered_data::naming_gen::OK_BUTTON, 40, 24, 184, 128);
+
         // The "YOUR NAME?" box (`WIN_TEXT_ENTRY_BOX`, (9,4) 16x2) and the text
         // entry window (`WIN_TEXT_ENTRY`, (8,6) 14x2) under it: the typed name
         // (up to `max` characters) over the underscores of the empty slots,

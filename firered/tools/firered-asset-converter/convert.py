@@ -2718,6 +2718,30 @@ def extract_naming_screen(ref: Path, out_root: Path) -> None:
     (dest / "cursor.bin").write_bytes(bytes(cbuf))
     print(f"naming: cursor {cur.width}x{cur.height}")
 
+    # The right-hand buttons' sprite sheets (each in its own palette from
+    # gNamingScreenMenu_Pal): the page-swap frame and its button, the BACK and
+    # OK buttons — `sSpriteSheets`/`sSubspriteTable_Button`.
+    for out_name, png, palname in (
+        ("swap_frame", "page_swap_frame.png", "menu.pal"),
+        ("swap_button", "page_swap_button.png", "page_swap_upper.pal"),
+        ("back_button", "back_button.png", "buttons.pal"),
+        ("ok_button", "ok_button.png", "buttons.pal"),
+    ):
+        img = Image.open(base / png)
+        if img.mode != "P":
+            raise ValueError(f"{png}: expected indexed PNG")
+        pcols = [tuple(gba8(v) for v in c) for c in read_jasc(palname)]
+        ipx = img.load()
+        buf = bytearray(img.width * img.height * 4)
+        for y in range(img.height):
+            for x in range(img.width):
+                pi = ipx[x, y]
+                o = (y * img.width + x) * 4
+                r, g, b = pcols[pi]
+                buf[o:o + 4] = bytes((r, g, b, 255 if pi else 0))
+        (dest / f"{out_name}.bin").write_bytes(bytes(buf))
+        print(f"naming: {out_name} {img.width}x{img.height}")
+
     for out_name, src in (("background", "background.bin"),
                           ("keyboard_1", "keyboard_upper.bin"),
                           ("keyboard_2", "keyboard_lower.bin")):
@@ -2768,6 +2792,14 @@ def write_naming_gen(gen_dir: Path, out_root: Path) -> None:
         "/// backdrop (`BLDCNT`'s `TGT2_BG1|BG2` with `BLDALPHA(12, 8)`).",
         f"pub const KEYBOARD_1: &[u8] = include_bytes!(\"{rel}/keyboard_1.bin\");",
         f"pub const KEYBOARD_2: &[u8] = include_bytes!(\"{rel}/keyboard_2.bin\");",
+        "",
+        "/// The right-hand buttons: the page-swap frame (40x32), the page-swap",
+        "/// button (32x16) and the BACK/OK buttons (40x24 each), each in its own",
+        "/// palette from `gNamingScreenMenu_Pal`.",
+        f"pub const SWAP_FRAME: &[u8] = include_bytes!(\"{rel}/swap_frame.bin\");",
+        f"pub const SWAP_BUTTON: &[u8] = include_bytes!(\"{rel}/swap_button.bin\");",
+        f"pub const BACK_BUTTON: &[u8] = include_bytes!(\"{rel}/back_button.bin\");",
+        f"pub const OK_BUTTON: &[u8] = include_bytes!(\"{rel}/ok_button.bin\");",
         "",
         "/// The key cursor (`cursor.png`, 16x24 = three 16x8 frames in the cursor",
         "/// palette) — `SpriteCB_Cursor`'s flashing box around the current key.",
