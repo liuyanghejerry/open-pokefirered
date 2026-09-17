@@ -15330,6 +15330,20 @@ impl StartMenu {
                 }
             }
             MenuState::Party => {
+                // `ExitPartyMenu`'s own fade (`BeginNormalPaletteFade(
+                // PALETTES_ALL, -2, 0, 16, RGB_BLACK)`, src/party_menu.c:611)
+                // owns the last frames: the page stays up, dimming, and only
+                // hands back to the START menu once it lands. The *entry* fade
+                // (`ShowPartyMenu`, :597) waits for that screen's own
+                // frame-by-frame load to be modelled (docs/regression-m643).
+                self.fade.tick();
+                if self.fade_closing {
+                    if !self.fade.active {
+                        self.fade_closing = false;
+                        self.state = MenuState::Root;
+                    }
+                    return true;
+                }
                 // A script's "which POKéMON?" step (`ChoosePartyMon`): A
                 // hands the cursor's mon to the script, B backs out. The
                 // purpose stays put until the answer does (`PartyPick` is no
@@ -15380,14 +15394,14 @@ impl StartMenu {
                     return true;
                 }
                 if input.is_just_pressed(GbButton::Start) {
-                    self.state = MenuState::Root;
                     self.party_grab = None;
+                    self.close_party();
                 }
                 if input.is_just_pressed(GbButton::B) {
                     if self.party_grab.is_some() {
                         self.party_grab = None; // drop the held member
                     } else {
-                        self.state = MenuState::Root;
+                        self.close_party();
                     }
                 }
                 let last = party_len.saturating_sub(1);
@@ -15414,7 +15428,7 @@ impl StartMenu {
                             if from != to {
                                 self.pending = Some(MenuAction::PartyMove(from, to));
                                 self.party_grab = None;
-                                self.state = MenuState::Root;
+                                self.close_party();
                                 return false;
                             }
                             self.party_grab = None;
@@ -15838,6 +15852,14 @@ impl StartMenu {
             }
         }
         true
+    }
+
+    /// Leave the party page through `ExitPartyMenu`'s own fade
+    /// (src/party_menu.c:611): the page stays up, dimming, and only hands
+    /// back to the START menu once it lands.
+    fn close_party(&mut self) {
+        self.fade = crate::game::PaletteFade::begin_with_delay(0, 16, -2);
+        self.fade_closing = true;
     }
 
     /// The OPTION screen's FRAME row value — `BufferOptionMenuString`'s own
@@ -16401,6 +16423,8 @@ impl StartMenu {
                 if self.party_grab.is_some() {
                     draw_text(fb, 16, 144, "A:place B:drop", Rgba::rgb(0x80, 0x80, 0x80));
                 }
+                // `ExitPartyMenu`'s own palette fade, over the page.
+                crate::game::apply_black_fade(fb, self.fade.y());
             }
             MenuState::TownMap => {
                 for py in 0..SCREEN_H {
