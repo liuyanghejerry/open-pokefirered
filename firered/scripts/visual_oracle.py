@@ -103,7 +103,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list",
          "save_prompt", "naming_screen"]
 # The move-animation scene's anchor: the running script's own frame (see
 # rom_move_anim_scene_lines). Frame 12 of SCRATCH is mid-lunge on the ROM —
@@ -143,7 +143,7 @@ SCENE_EXCLUDE = {"pokecenter": [
 # field dialogue's waiting cursor runs a 32-frame cycle (four 8-frame phases,
 # src/text.c's CURSOR_DELAY), so a scene may capture a whole cycle.
 ANIMATED_SCENES = {"pallet_outdoor", "double_battle", "field_dialogue",
-                   "trainer_card", "pokedex_toc",
+                   "trainer_card", "pokedex_toc", "pokedex_list",
                    "field_sign", "intro_oak", "intro_pikachu", "map_banner",
                    "naming_screen"}
 # How many phase frames a scene may capture (the comparison walks this many
@@ -923,6 +923,26 @@ def rom_pokedex_toc_scene_lines(state, png):
     ]
 
 
+def rom_pokedex_list_scene_lines(state, png):
+    """The POKéDEX's NUMERICAL MODE list (M667): the table of contents' own
+    drive plus one more A on its first row. The list fades in from white
+    (`BeginNormalPaletteFade(…, RGB_WHITEALPHA)`, src/pokedex_screen.c) and
+    its scroll arrow bobs, so the caller captures a window of frames."""
+    species = " ".join(str(n) for n in ROM_DEX_SPECIES)
+    return [
+        "load " + str(state),
+        f"wait {SETTLE_FRAMES}",
+        f"set_dex {species}",
+        "wait 30",
+        "hold START 4", "wait 40",
+        "hold A 4",
+        "wait 160",
+        "hold A 4",
+        "wait 160",
+        "shot " + str(png),
+    ]
+
+
 def rom_trainer_card_scene_lines(state, png):
     """The TRAINER CARD's front (M661): the Pallet Town savestate opened with
     START, the cursor walked to the player-name row (UP saturates on POKéDEX,
@@ -1223,6 +1243,9 @@ def rom_scene(work, shots, scene, mgba):
             work / "states" / "house_1f.ss1", png), f"rom_{scene}", mgba)
     elif scene == "pokedex_toc":
         run_rom_script(work, rom_pokedex_toc_scene_lines(
+            work / "states" / "pallet_outdoor.ss1", png), f"rom_{scene}", mgba)
+    elif scene == "pokedex_list":
+        run_rom_script(work, rom_pokedex_list_scene_lines(
             work / "states" / "pallet_outdoor.ss1", png), f"rom_{scene}", mgba)
     elif scene == "trainer_card":
         run_rom_script(work, rom_trainer_card_scene_lines(
@@ -1725,6 +1748,30 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 g.cmd(cmd="capture_frame", path=str(png))
                 pngs.setdefault("pokedex_toc", png)
                 pngs[f"pokedex_toc_f{i:02d}"] = png
+                g.step(1)
+        if "pokedex_list" in scenes:
+            # NUMERICAL MODE's list (M667): the table of contents' drive plus
+            # one more A. The list fades in from white and its scroll arrow
+            # bobs, so the capture is a window like the toc's.
+            if not booted:
+                m01_boot(g)
+                booted = True
+            g.cmd(cmd="warp", map="PalletTown", x=6, y=8)
+            g.step(30)
+            g.cmd(cmd="set_flag", name="got_pokedex", value=True)
+            g.cmd(cmd="set_dex", seen=ROM_DEX_NAMES, caught=ROM_DEX_NAMES)
+            g.d.press("start")
+            g.wait("menu_open", 600)
+            g.step(30)
+            g.d.press("a")
+            g.step(180)
+            g.d.press("a")
+            g.step(180)
+            for i in range(64):
+                png = shots / f"ours_pokedex_list_f{i:02d}.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs.setdefault("pokedex_list", png)
+                pngs[f"pokedex_list_f{i:02d}"] = png
                 g.step(1)
         if "trainer_card" in scenes:
             # The card replaces the field entirely, so the port only has to
