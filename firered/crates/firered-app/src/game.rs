@@ -2075,6 +2075,23 @@ pub(crate) struct IntroScene {
     /// Frames since the Pikachu section's page 1 loaded — the ROM's sprites
     /// are created there and `AnimateSprites` steps them from that frame.
     pika_frames: u32,
+    /// The Pikachu section's entry fade: the screen comes up from black over
+    /// 32 frames (`BeginNormalPaletteFade(PALETTES_ALL, 2, 16, 0, 0)`,
+    /// src/oak_speech.c:972). Measured one frame at a time off the ROM: the
+    /// black coefficient drops 2 every 4 frames (16 → 0). It is a *palette*
+    /// fade, so it runs to completion whatever the page task is doing — a flip
+    /// does not stall it, and neither does the section ending.
+    pika_fade: u8,
+    /// The fade's own four-frame step counter.
+    pika_fade_acc: u8,
+    /// The page flip in flight, if any (`Task_PikachuIntro_HandleInput`'s
+    /// BLDCNT/BLDALPHA states, src/oak_speech.c:1014-1049): the press starts
+    /// BG0 (the text) fading out over the page's own art, the window and the
+    /// bar are redrawn once it is invisible, and the new page fades back in
+    /// while its typewriter runs. Measured off the ROM: 8 frames out, a
+    /// 10-frame hold, then 8 frames back in — 26 frames from the press to the
+    /// settled page, with input ignored throughout.
+    flip: Option<Flip>,
     /// The Pikachu page's three OBJ pieces' animation state
     /// (`CreatePikachuOrPlatformSprites`, src/oak_speech.c:1904): one
     /// `SpriteAnim` per sprite, ticked once a frame from the page-1 load.
@@ -2115,6 +2132,34 @@ const INTRO_PAGES: [&str; 14] = [
     "",
 ];
 
+/// A Pikachu-page flip in flight (see [`IntroScene::flip`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Flip {
+    /// Frames since the press — 0 on the press frame itself.
+    frame: u32,
+    /// The page the flip lands on, applied when the window is redrawn.
+    to_page: usize,
+}
+
+impl Flip {
+    /// Frames 1-8 fade the text out; the print frame redraws the window and
+    /// the bar; frames 19-26 fade back in; 27 hands input back.
+    const OUT_END: u32 = 8;
+    const PRINT: u32 = 18;
+    const IN_END: u32 = 26;
+
+    /// `BLDALPHA`'s EVA for this frame — BG0's weight against the BG1 art.
+    fn eva(&self) -> u32 {
+        if self.frame <= Self::OUT_END {
+            16 - 2 * self.frame
+        } else if self.frame >= Self::PRINT {
+            (2 * (self.frame - Self::PRINT + 1)).min(16)
+        } else {
+            0
+        }
+    }
+}
+
 impl IntroScene {
     fn new() -> Self {
         Self {
@@ -2124,6 +2169,9 @@ impl IntroScene {
             name_entry: None,
             arrow_frames: 0,
             pika_frames: 0,
+            pika_fade: 0,
+            pika_fade_acc: 0,
+            flip: None,
             pika_body: SpriteAnim::new(),
             pika_ears: SpriteAnim::new(),
             pika_eyes: SpriteAnim::new(),
@@ -2205,11 +2253,55 @@ impl IntroScene {
     ) -> Option<(String, String)> {
         let texts = Self::page_texts();
         let n = texts.len();
+        let pika_first = Self::oak_speech_start() - 3;
+        // The entry fade steps 2 every 4 frames until it reaches black-free,
+        // no matter what else the scene is doing.
+        if self.pika_fade > 0 {
+            self.pika_fade_acc += 1;
+            if self.pika_fade_acc >= 4 {
+                self.pika_fade_acc = 0;
+                self.pika_fade -= 2;
+            }
+        }
+        // A flip owns the clock until it lands: the ROM's page task only
+        // re-enters HANDLE_INPUT once `tBlendTarget` is back at 16, so nothing
+        // else moves — no typewriter, no page turn — for those 26 frames.
+        if let Some(mut f) = self.flip {
+            self.pika_body.tick(firered_data::sprite_anims::PIKACHU_BODY_ANIM);
+            self.pika_ears.tick(firered_data::sprite_anims::PIKACHU_EARS_ANIM);
+            self.pika_eyes.tick(firered_data::sprite_anims::PIKACHU_EYES_ANIM);
+            self.pika_frames += 1;
+            f.frame += 1;
+            if f.frame == Flip::PRINT {
+                // The print frame (`Task_PikachuIntro_HandleInput`'s
+                // `tBlendTarget <= 0`): the page turns, the window clears and
+                // the bar and the typewriter start again — the printer is
+                // created there and types through the fade-in.
+                self.page = f.to_page;
+                self.revealed = 0;
+                self.type_acc = 0;
+            } else if f.frame > Flip::PRINT {
+                self.type_acc += 1;
+                if self.type_acc >= 4 {
+                    self.type_acc = 0;
+                    self.revealed += 1;
+                }
+            }
+            self.flip = if f.frame >= Flip::IN_END { None } else { Some(f) };
+            return None;
+        }
         // The Pikachu pieces' `AnimateSprites` pass (src/sprite.c:890): one
         // step a frame for as long as the sprites live — the page-1 load
         // makes them (src/oak_speech.c:971) and `Task_PikachuIntro_Clear`
         // destroys them, so the clock spans all three Pikachu pages.
         if (Self::oak_speech_start() - 3..Self::oak_speech_start()).contains(&self.page) {
+            if self.pika_frames == 0 {
+                // Entering the section: `LoadPage1`'s
+                // `BeginNormalPaletteFade(PALETTES_ALL, 2, 16, 0, 0)` starts
+                // the screen black and brings it up over 32 frames.
+                self.pika_fade = 16;
+                self.pika_fade_acc = 0;
+            }
             self.pika_frames += 1;
             self.pika_body.tick(firered_data::sprite_anims::PIKACHU_BODY_ANIM);
             self.pika_ears.tick(firered_data::sprite_anims::PIKACHU_EARS_ANIM);
@@ -2263,6 +2355,18 @@ impl IntroScene {
             return None;
         }
         if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+            // Inside the Pikachu section the turn is a BLDALPHA cross-fade
+            // (A forward, B back): the page index only moves at its print
+            // frame, and the flip owns the next 26 frames. The *old* page's
+            // text stays up while it fades out — the print frame clears it.
+            let back = input.is_just_pressed(GbButton::B) && !input.is_just_pressed(GbButton::A);
+            if (pika_first..Self::oak_speech_start()).contains(&self.page) {
+                let to_page = if back { self.page.saturating_sub(1) } else { self.page + 1 };
+                if to_page >= pika_first {
+                    self.flip = Some(Flip { frame: 0, to_page });
+                    return None;
+                }
+            }
             self.revealed = 0;
             self.type_acc = 0;
             self.page += 1;
@@ -2352,6 +2456,20 @@ impl IntroScene {
             .filter(|t| Self::intro_parked(t, self.revealed))
             .map(|_| self.arrow_frames);
         self.draw_intro_box(fb, last, last_rem, arrow);
+        // The section's entry fade (`BeginNormalPaletteFade(PALETTES_ALL, 2,
+        // 16, 0, 0)`, src/oak_speech.c:972): every palette — sprites included
+        // — starts at black, and `BlendColors` steps it back in 5-bit space
+        // (`((c * (16 - coeff)) >> 4)`, src/palette.c).
+        if self.pika_fade > 0 {
+            let keep = (16 - self.pika_fade) as u32;
+            for px in fb.data.chunks_exact_mut(4) {
+                for c in 0..3 {
+                    let v5 = (px[c] as u32) >> 3;
+                    let n5 = (v5 * keep) >> 4;
+                    px[c] = ((n5 << 3) | (n5 >> 2)) as u8;
+                }
+            }
+        }
     }
 
     fn sub_len(page: &[String]) -> usize {
@@ -2447,6 +2565,32 @@ impl IntroScene {
             }
             remaining -= take;
             pen = (win_x + 3, pen.1 + LINE_PX);
+        }
+        // `BLDALPHA` while a flip is in flight: BG0 (the window, i.e. the
+        // text) mixes into the BG1 art at `eva` sixteenths, so each pixel the
+        // text owns is pulled back toward the art behind it. The bar's own
+        // region blends too, but BG1 there is the guide's leftover bar — the
+        // same blue — so it reads unchanged. OBJ is not a blend target, so the
+        // pieces and the cursor stay at full strength.
+        let eva = self.flip.map(|f| f.eva()).unwrap_or(16);
+        if eva < 16 {
+            let art = firered_data::intro_gen::PIKA_BG;
+            for y in win_y..win_y + 120 {
+                for x in win_x..win_x + 224 {
+                    let o = (y as usize * SCREEN_W as usize + x as usize) * 4;
+                    let Some(p) = fb.get_pixel(x as u32, y as u32) else { continue };
+                    let (ar, ag, ab) = (art[o], art[o + 1], art[o + 2]);
+                    if (p.r, p.g, p.b) == (ar, ag, ab) {
+                        continue; // art pixels are BG1's own: the mix is a no-op
+                    }
+                    let mix = |c: u8, a: u8| ((c as u32 * eva + a as u32 * (16 - eva)) / 16) as u8;
+                    fb.set_pixel(
+                        x as u32,
+                        y as u32,
+                        Rgba::new(mix(p.r, ar), mix(p.g, ag), mix(p.b, ab), 255),
+                    );
+                }
+            }
         }
         // OBJ: the three pieces at their own top-lefts (the ROM's centres are
         // (16,17), (16,9) and (24,13)), drawn on the frame their `AnimCmd`
@@ -7291,6 +7435,8 @@ impl FireRedGame {
                 "pika_body": i.pika_body.image(firered_data::sprite_anims::PIKACHU_BODY_ANIM),
                 "pika_ears": i.pika_ears.image(firered_data::sprite_anims::PIKACHU_EARS_ANIM),
                 "pika_eyes": i.pika_eyes.image(firered_data::sprite_anims::PIKACHU_EYES_ANIM),
+                "pika_fade": i.pika_fade,
+                "flip": i.flip.map(|f| f.frame),
             });
         }
         if let Some(h) = &self.egg_hatch {
@@ -24375,6 +24521,42 @@ mod tests {
             .map(|f| text_cursor_y2(*f))
             .collect();
         assert_eq!(y2, vec![0, 0, 0, 1, 1, 2, 2, 1, 1, 0, 0, 1]);
+    }
+
+    /// M607: the Pikachu page flip's own clock — the BLDALPHA weight the ROM
+    /// measures out one frame at a time (8 frames out, a hold at zero, then 8
+    /// back in; the page turns and the printer starts at the print frame).
+    #[test]
+    fn the_pikachu_flip_walks_its_blend_target() {
+        let f = |frame: u32| Flip { frame, to_page: 8 }.eva();
+        assert_eq!(
+            (0..=Flip::IN_END).map(f).collect::<Vec<u32>>(),
+            vec![16, 14, 12, 10, 8, 6, 4, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 6, 8, 10, 12, 14, 16, 32]
+                .into_iter()
+                .map(|v: u32| v.min(16))
+                .collect::<Vec<u32>>(),
+        );
+        assert_eq!(Flip::PRINT, 18, "the page turns on the print frame");
+    }
+
+    /// M607: the Pikachu section's entry fade — `BeginNormalPaletteFade(
+    /// PALETTES_ALL, 2, 16, 0, 0)` steps the black coefficient down 2 every 4
+    /// frames (measured off the ROM: the bar's 5-bit blue reads 24, 3, 6, 9 …
+    /// as the screen comes up).
+    #[test]
+    fn the_pikachu_section_fades_up_from_black() {
+        let mut g = FireRedGame::new("PalletTown").unwrap();
+        let mut scene = IntroScene::new();
+        scene.page = IntroScene::oak_speech_start() - 3;
+        let mut levels = Vec::new();
+        for _ in 0..20 {
+            scene.update(&InputState::default(), &mut String::new(), &mut String::new());
+            levels.push(scene.pika_fade);
+        }
+        assert_eq!(
+            levels,
+            vec![16, 16, 16, 16, 14, 14, 14, 14, 12, 12, 12, 12, 10, 10, 10, 10, 8, 8, 8, 8]
+        );
     }
 
     /// M599: the Oak speech's parked page renders the waiting cursor — the
