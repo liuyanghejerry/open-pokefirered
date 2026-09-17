@@ -57,7 +57,12 @@ dock 相位（`ANIMATED_SCENES`）。
 （既有缺口，与本轮无关）；校准 3/3。一轮 32 帧里 16 帧与原作完全相同，另外 16 帧只差
 下箭头的相位（29 px，全在箭头自己的 10x6 墨迹里）。
 
-内容回归 23/23（`/tmp/m593-content`，17.7s）。
+内容回归 **23/23**（`/tmp/m593-content`，17.7s）。
+
+连续流程（playthrough）**pass**：11/11 里程碑（m01–m09 + m11 + m10）、**553** 场战斗、
+10 次白屏、wall **500.7s** —— 与本轮之前逐项一致（`docs/regression-m593/playthrough_report.json`；
+报告里 `engine_commit` 写的是 `01de59d`，因为那一趟二进制在提交前就已构建，行为与
+本轮提交一致）。
 
 单测：`the_field_box_is_the_roms_dialogue_frame` 把框体的九个位置、笔位与箭头钉在
 不依赖 ROM 的断言上（`menu_message` 的 `ffff`/`cc` 行落在 y 115..117、侧边柱、
