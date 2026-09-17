@@ -78,6 +78,7 @@ pub mod object_scripts;
 pub mod story_text;
 /// The decomp's whole text corpus (M565).
 pub mod text_lines;
+pub mod field_effects_gen;
 pub mod summary;
 pub mod tileset_anims;
 pub mod vars;

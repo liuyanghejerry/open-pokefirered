@@ -1066,6 +1066,42 @@ impl Npc {
 /// POKéMON MART shop UI: stock list with prices, buy with A, leave with B.
 /// Prices come from the imported item table (decomp items.json); stock from
 /// the map script's `pokemart` label.
+/// `FldEff_PokecenterHeal`'s own task (`Task_PokecenterHeal`,
+/// src/field_effect.c:756-769): the glowing balls land one every 25 frames at
+/// (93, 36) + `sPokeballCoordOffsets` with `SE_BALL` each (:907-916), the
+/// counter's monitor (at (128, 24), `CreatePokecenterMonitorSprite`, :1051)
+/// starts flickering once they are down (:714), a 32-frame beat follows
+/// (:911) and then `MUS_HEAL` starts (:930). The script's `waitfieldeffect`
+/// holds until that fanfare is over (`PokeballGlowEffect_WaitForSound`,
+/// :1013 — `IsFanfareTaskInactive`).
+#[derive(Debug, Clone, Copy)]
+pub struct PokeHeal {
+    /// Frames since the effect started.
+    pub frame: u32,
+    /// How many balls are on the machine.
+    pub placed: usize,
+    /// The party size the chain handed over (`CalculatePlayerPartyCount`).
+    pub total: usize,
+}
+
+impl PokeHeal {
+    /// `PokeballGlowEffect_PlaceBalls`' own `sTimer = 25`.
+    pub const BALL_EVERY: u32 = 25;
+    /// The beat between the last ball and the fanfare (:911).
+    pub const BEAT: u32 = 32;
+    /// `sPokeballCoordOffsets`, in order.
+    pub const BALL_OFFSETS: [(i32, i32); 6] =
+        [(0, 0), (6, 0), (0, 4), (6, 4), (0, 8), (6, 8)];
+    /// `FldEff_PokecenterHeal`'s own anchor.
+    pub const BALL_ORIGIN: (i32, i32) = (93, 36);
+    pub const MONITOR_AT: (i32, i32) = (128, 24);
+
+    /// The frame the fanfare starts on.
+    pub fn fanfare_frame(&self) -> u32 {
+        self.total.min(6) as u32 * Self::BALL_EVERY + Self::BEAT
+    }
+}
+
 /// Pokémon Center PC terminal: root + two pages (boxed monsters, item
 /// storage). A deposits / withdraws; B backs out.
 pub(crate) struct PcMenu {
@@ -7275,6 +7311,8 @@ pub struct FireRedGame {
     pub pc_items: firered_data::Bag,
     /// Open PC terminal, if any.
     pub pc_menu: Option<PcMenu>,
+    /// The Poké Center's healing animation, when it is running.
+    pub poke_heal: Option<PokeHeal>,
     /// Open Game Corner prize counter, if any.
     pub prize_menu: Option<PrizeMenu>,
     /// Open Game Corner coin counter, if any (`…_EventScript_CoinsClerk`).
@@ -7826,6 +7864,7 @@ impl FireRedGame {
             evolution_scene: None,
             egg_hatch: None,
             pc_menu: None,
+            poke_heal: None,
             prize_menu: None,
             coin_counter: None,
             vending: None,
@@ -11981,6 +12020,13 @@ impl FireRedGame {
             ScriptWait::Cue => {
                 run.wait = ScriptWait::None;
             }
+            ScriptWait::FieldEffect => {
+                if self.poke_heal.is_some() {
+                    self.script_run = Some(run);
+                    return;
+                }
+                run.wait = ScriptWait::None;
+            }
             ScriptWait::Door => {
                 // `IsDoorAnimationStopped` (src/field_door.c): the animation
                 // runs its 16 frames, then the script moves on. A door the
@@ -12373,7 +12419,15 @@ impl FireRedGame {
                     return ScriptFlow::Done;
                 }
             }
-            "waitfieldeffect" => {}
+            "waitfieldeffect" => {
+                // `ScrCmd_waitfieldeffect` (src/scrcmd.c): the field effect's
+                // task is over — for the heal that is the fanfare's own end
+                // (`PokeballGlowEffect_WaitForSound`).
+                if self.poke_heal.is_some() {
+                    run.wait = ScriptWait::FieldEffect;
+                    return ScriptFlow::Wait;
+                }
+            }
             "copyobjectxytoperm" => {
                 // `ScrCmd_copyobjectxytoperm` (src/scrcmd.c):
                 // `CopyObjectXyToPerm` writes the object's current tile into its
@@ -13911,6 +13965,16 @@ impl FireRedGame {
     /// `dofieldeffect` for the effects the port actually plays. False = this
     /// one is not implemented, and the caller ends the run (no half-effect).
     fn run_field_effect(&mut self, effect: &str) -> bool {
+        if effect == "FLDEFF_POKECENTER_HEAL" {
+            // `FldEff_PokecenterHeal`: `CalculatePlayerPartyCount` balls, then
+            // the animation owns the field until its fanfare is over.
+            self.poke_heal = Some(PokeHeal {
+                frame: 0,
+                placed: 0,
+                total: self.party.len().min(6),
+            });
+            return true;
+        }
         matches!(
             effect,
             // The three obstacle effects whose *own* scripts do the visible
@@ -13921,10 +13985,8 @@ impl FireRedGame {
             // port only has on its button paths, so they stop the run here
             // instead of silently doing nothing.
             "FLDEFF_USE_CUT_ON_TREE" | "FLDEFF_USE_ROCK_SMASH" | "FLDEFF_USE_STRENGTH"
-                // The Center's healing animation (M575): the work is the
-                // party heal the chain's `special HealPlayerParty` does, so
-                // accepting it here is honest.
-                | "FLDEFF_POKECENTER_HEAL"
+                // (FLDEFF_POKECENTER_HEAL is started below, not accepted as
+                // a no-op: it is the balls-on-the-machine animation.)
         ) || self.start_icon_effect(effect)
     }
 
@@ -24440,8 +24502,14 @@ mod tests {
         assert_eq!(g.multichoice.as_ref().unwrap().rows(), ["YES", "NO"]);
         press(&mut g, GbButton::A); // YES
         // The chain pages through its own lines ("Take your POKéMON for a few
-        // seconds", the heal, "We hope to see you again!").
-        for _ in 0..8 {
+        // seconds"), runs the heal animation, and only then does
+        // `special HealPlayerParty` (M647): `waitfieldeffect` holds the script
+        // until the fanfare is over, so the wait is the animation's own
+        // (balls at 25 frames each + a 32-frame beat + `MUS_HEAL`).
+        for _ in 0..400 {
+            if g.party[0].hp == g.party[0].max_hp {
+                break;
+            }
             if g.dialogue.is_some() {
                 close_box(&mut g);
             }
@@ -33332,6 +33400,59 @@ mod tests {
         press(&mut g2, GbButton::B);
         assert!(g2.elevator_menu.is_none());
         assert_eq!(g2.map.name(), "CeladonCity_DepartmentStore_Elevator");
+    }
+
+    /// The Center's heal animation (M647): `FldEff_PokecenterHeal` places a
+    /// ball every 25 frames with `SE_BALL`, holds a 32-frame beat after the
+    /// last one, then plays `MUS_HEAL`; the nurse's script `waitfieldeffect`
+    /// holds until the fanfare is over.
+    #[test]
+    fn the_center_heal_places_balls_then_plays_the_fanfare() {
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
+        g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]));
+        assert!(g.run_field_effect("FLDEFF_POKECENTER_HEAL"), "the effect runs");
+        let h = g.poke_heal.expect("the animation is up");
+        assert_eq!(h.total, 2, "one ball per party member (the starter + PIDGEY)");
+        assert_eq!(h.frame, 0);
+        // Frame 0 places the first ball (PlaceBalls' `sTimer == 0` branch).
+        let mut input = InputState::new();
+        for _ in 0..1 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert_eq!(g.poke_heal.unwrap().placed, 1, "the first ball lands at once");
+        // `PlaceBalls` lands the first at once and the next 25 frames after
+        // *that* — the effect's own frame 25.
+        for _ in 0..23 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert_eq!(g.poke_heal.unwrap().placed, 1, "still one ball at frame 24");
+        for _ in 0..1 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert_eq!(g.poke_heal.unwrap().placed, 2, "ball two at frame 25");
+        // The fanfare starts after the 32-frame beat (25 * 2 + 32 = 82).
+        let fanfare = g.poke_heal.unwrap().fanfare_frame();
+        assert_eq!(fanfare, 82);
+        while g.poke_heal.map(|h| h.frame) < Some(fanfare) {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert!(
+            g.sfx.fanfare_busy_until().is_some(),
+            "MUS_HEAL is playing at frame {fanfare}"
+        );
+        // …and the effect ends with it (`PokeballGlowEffect_WaitForSound`).
+        for _ in 0..600 {
+            if g.poke_heal.is_none() {
+                break;
+            }
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert!(g.poke_heal.is_none(), "the heal ends with the fanfare");
     }
 
     /// The storage system's own repeat: `ResetForPokeStorage` drops the
@@ -44900,6 +45021,22 @@ impl FireRedGame {
         }
         // The cutscene queue's `delay N` clock.
         self.cutscene_delay = self.cutscene_delay.saturating_sub(1);
+        // The Center heal's own clock (M647): a ball every 25 frames with
+        // `SE_BALL` (`PokeballGlowEffect_PlaceBalls`), then the 32-frame beat
+        // and `MUS_HEAL`; the effect ends with the fanfare.
+        if let Some(mut h) = self.poke_heal {
+            h.frame += 1;
+            while h.placed < h.total && h.frame >= h.placed as u32 * PokeHeal::BALL_EVERY {
+                h.placed += 1;
+                self.sfx.play(firered_data::sfx::SE_BALL);
+            }
+            if h.frame == h.fanfare_frame() {
+                self.sfx.fanfare(firered_data::sfx::MUS_HEAL);
+            }
+            let over = h.frame > h.fanfare_frame()
+                && self.sfx.fanfare_busy_until().is_none_or(|end| end <= self.sfx.frame());
+            self.poke_heal = if over { None } else { Some(h) };
+        }
         // The emote bubble's own clock (`MovementAction_Emote*`: the field
         // effect's 4/4/52 animation, `src/trainer_see.c:604-638`).
         if let Some((who, emote, t)) = self.npc_emote.take() {
@@ -49388,6 +49525,70 @@ impl FireRedGame {
         // actions raise (`FieldEffectStart(FLDEFF_EXCLAMATION_MARK_ICON)`,
         // src/trainer_see.c:298-299), drawn further down this function.
 
+        // The Center heal's balls and monitor (M647): `FldEff_PokecenterHeal`
+        // draws them in *world* space (93, 36) + `sPokeballCoordOffsets`, so
+        // they ride the camera like every other field sprite. The monitor is
+        // invisible until the last ball is down, then plays its flicker
+        // (frames 1,2,3,2,1,0 at 5/5/7/5/5/5 frames, three loops —
+        // `sAnim_Flicker`) and is freed.
+        if let Some(h) = &self.poke_heal {
+            let gfx = firered_data::field_effects_gen::POKECENTER_GFX;
+            let pal = firered_data::field_effects_gen::POKECENTER_PALETTE;
+            let blit = |fb: &mut FrameBuffer, base: usize, w: usize, hh: usize, x: i32, y: i32| {
+                for gy in 0..hh as i32 {
+                    for gx in 0..w as i32 {
+                        let o = base + (gy as usize * w + gx as usize) / 2;
+                        let b = gfx[o];
+                        let v = if gx % 2 == 0 { b >> 4 } else { b & 0xF };
+                        if v == 0 {
+                            continue;
+                        }
+                        let c = pal[v as usize];
+                        let (px, py) = (x + gx, y + gy);
+                        if (0..SCREEN_W as i32).contains(&px) && (0..SCREEN_H as i32).contains(&py) {
+                            fb.set_pixel(px as u32, py as u32, Rgba::rgb(c[0], c[1], c[2]));
+                        }
+                    }
+                }
+            };
+            for i in 0..h.placed {
+                let (ox, oy) = PokeHeal::BALL_OFFSETS[i % 6];
+                blit(
+                    fb,
+                    0,
+                    8,
+                    8,
+                    PokeHeal::BALL_ORIGIN.0 + ox - cam_x,
+                    PokeHeal::BALL_ORIGIN.1 + oy - cam_y,
+                );
+            }
+            if h.placed >= h.total {
+                // The flicker: 32 frames a loop, three loops, then gone.
+                let since = h.frame.saturating_sub(h.total as u32 * PokeHeal::BALL_EVERY);
+                const STEPS: [(usize, u32); 6] = [(1, 5), (2, 5), (3, 7), (2, 5), (1, 5), (0, 5)];
+                if since < 32 * 3 {
+                    let mut t = since % 32;
+                    let mut frame = 0;
+                    for (f, len) in STEPS {
+                        if t < len {
+                            frame = f;
+                            break;
+                        }
+                        t -= len;
+                    }
+                    let art = 32 + frame * 0x100;
+                    blit(
+                        fb,
+                        art,
+                        32,
+                        16,
+                        PokeHeal::MONITOR_AT.0 - cam_x,
+                        PokeHeal::MONITOR_AT.1 - cam_y,
+                    );
+                }
+            }
+        }
+
         // An emote bubble (`MovementAction_Emote*` → `FLDEFF_*_ICON`): the
         // ROM's own 16x16 icon over the object, following its 4/4/52
         // animation (`src/trainer_see.c:604-638`). The field effect hovers
@@ -49817,6 +50018,8 @@ enum ScriptWait {
     Movement,
     /// `waitfanfare` / `waitse` / `waitmoncry`: a short cue hold.
     Cue,
+    /// `waitfieldeffect`: the effect's own task is still running.
+    FieldEffect,
     /// `waitbuttonpress`: the next button edge (M574).
     Button,
     /// `pokemart`: the shop menu owns the field until it closes (M574).
