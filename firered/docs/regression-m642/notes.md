@@ -18,9 +18,11 @@ if (!gPaletteFade.objPaletteToggle)   // 刚刚处理的是 OBJ ⇒ 只有这时
 `BeginNormalPaletteFade` 自己先跑一次更新（把 toggle 留在 OBJ 半场）。
 
 M640 当时把这条算错了：按"每帧一步"实现，端口淡变是原作的**两倍快**；oracle 的
-`option_menu_fade` 场景只比"某个相位的单帧"，两侧各自标定相位，所以没抓到速率差
-（M640 里那句"shot 自身吃一帧"也是错的：`shot` 不推进帧，日志里的 f= 是当前帧号；
-`shot; wait 1` 的口对才是 2 帧一组）。
+`option_menu_fade` 场景只比"某个相位的单帧"，两侧各自标定相位，所以没抓到速率差。
+
+（勘误的勘误，docs/regression-m645：`shot` **确实**自己推进 1 帧——裸连拍三张的日志
+是 f=11051/11052/11053，`shot; wait 1` 的口对就是 2 帧一组；本轮一度写成"shot 不
+推进帧"是错的，已改回 M640 的原说法。）
 
 ## 二、真机证据（OPTION / 队伍两屏）
 
