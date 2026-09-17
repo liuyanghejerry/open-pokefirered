@@ -42,3 +42,21 @@ M653 把玩家按下"POKéMON STORAGE"之后那 54 帧量清楚了（`docs/regre
    `BeginNormalPaletteFade(PALETTES_ALL, -1, 0x10, 0, RGB_BLACK)` 是 3/级（delay -1），
    与首进的 2/级不同——端口目前每次都是首进那套。
 3. CRT 那层的 **BLDY 加亮**只按"亮线"近似（真机是 BLdy 加亮带），逐像素还没核。
+
+
+## 五、追加：退场那条链（本轮第二段）
+
+M653 §2 量的退场也接上了（`Task_OnBPressed` → `CB2_ExitPokeStorage`）：
+
+- **B 先问**「Continue BOX?」——**YES 留在箱子页、NO 才退出**（与直觉相反）。端口原来
+  B 直接瞬切回根菜单，现在 `leaving: Option<usize>` 起这个提示，YES/NO 窗按原作
+  画在 (168, 72)（`DisplayYesNoMenuDefaultYes` 的那扇窗）。
+- NO → `SE_PC_OFF` + `PcExit` 状态机：竖直收缩 4 帧（可见 121/81/41/1 行，每帧每边
+  20 行）→ 水平收缩 7 帧（亮线每帧每边 20 px：100→0，最后两帧已经无亮线）→ 黑场 26 帧
+  （`CB2_ExitPokeStorage` 重载）→ 淡入 16 帧（y 16→0）。
+- **落点是 PC 根菜单**（`FieldTask_ReturnToPcMenu`），不是场地；根菜单的光标回到
+  存储那一行（原作的 `sPreviousBoxOption`）。真机 87 帧里有 35 帧的停滞，M653 明确
+  建议不要复刻——端口这段是 53 帧（4+7+26+16），已在注释里写明差异。
+- 新单测 `leaving_the_pc_storage_runs_the_turn_off`：YES/NO 两条分支、四段帧数
+  4/7/26/16、期间按 B 无效、落点 `page==0` 且光标在 0，以及两条扫描的几何
+  （121/81/41/1 行；亮线 400→80→0 px）。既有两个用例改成走 `leave_pc_storage` 夹具。
