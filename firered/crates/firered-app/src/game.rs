@@ -470,6 +470,32 @@ fn draw_down_arrow(fb: &mut FrameBuffer, pen_x: i32, pen_y: i32, wait_frames: u3
     }
 }
 
+/// `TEXT_COLOR_DARK_GRAY` / `TEXT_COLOR_LIGHT_GRAY` — `stdpal_0` entries 2 and
+/// 3, the dialogue box's ink and shadow in the values the GBA would hand back
+/// (M605: the tables used the `.pal`'s JASC 8-bit approximations, one low).
+pub(crate) fn text_window_ink() -> Rgba {
+    let c = firered_data::text_codes::WINDOW_PALETTE[2];
+    Rgba::rgb(c[0], c[1], c[2])
+}
+
+pub(crate) fn text_window_shadow() -> Rgba {
+    let c = firered_data::text_codes::WINDOW_PALETTE[3];
+    Rgba::rgb(c[0], c[1], c[2])
+}
+
+/// `SpriteCB_TextCursor` — the sprite's callback (src/text.c:1305-1340):
+/// unlike the *tile* arrow, the cursor sprite never changes frames, it *bobs*.
+/// `y2` steps 0, 1, 2, 1, a step every `CURSOR_DELAY` = 8 frames, and the
+/// first step lands one delay after creation (`CreateTextCursorSprite` sets
+/// `sDelay = CURSOR_DELAY`, src/text.c:1321), so the first 16 frames hold at 0.
+fn text_cursor_y2(frames: u32) -> i32 {
+    let t = frames as i32 - 17;
+    if t < 0 {
+        return 0;
+    }
+    [1, 2, 1, 0][((t / 8) % 4) as usize]
+}
+
 /// One frame of an OBJ sheet. `tile_offset` is a command's `imageValue`, a
 /// tile offset into the sheet; tiles sit in the sheet in row-major tile order
 /// (`gbagfx`'s raster), so the frame's origin is `(tile_offset * 8) % sheet_w`
@@ -2067,10 +2093,13 @@ const INTRO_PAGES: [&str; 14] = [
     // (split below per-page at runtime)
     "",
     "",
-    // Pikachu intro (3 pages)
-    "In the world which you are about to\\nenter, you will embark on a grand\\nadventure with you as the hero.\\pSpeak to people and check things\\nwherever you go, be it towns, roads,\\nor caves. Gather information and\\nhints from every source.",
-    "New paths will open to you by helping\\npeople in need, overcoming challenges,\\nand solving mysteries.\\pAt times, you will be challenged by\\nothers and attacked by wild creatures.\\nBe brave and keep pushing on.",
-    "Through your adventure, we hope\\nthat you will interact with all sorts\\nof people and achieve personal growth.\\nThat is our biggest objective.\\pPress the A Button, and let your\\nadventure begin!",
+    // Pikachu intro (3 pages) — the ROM's own strings
+    // (`gPikachuIntro_Text_Page1..3`, data/text/new_game_intro.inc:161-190).
+    // Each is *one* screen: the blank line is a `\n\n`, not a `\p` — the ROM's
+    // tall box (28x15) holds all four-plus-four lines at once.
+    "In the world which you are about to\\nenter, you will embark on a grand\\nadventure with you as the hero.\\n\\nSpeak to people and check things\\nwherever you go, be it towns, roads,\\nor caves. Gather information and\\nhints from every source.",
+    "New paths will open to you by helping\\npeople in need, overcoming challenges,\\nand solving mysteries.\\n\\nAt times, you will be challenged by\\nothers and attacked by wild creatures.\\nBe brave and keep pushing on.",
+    "Through your adventure, we hope\\nthat you will interact with all sorts\\nof people and achieve personal growth.\\nThat is our biggest objective.\\n\\nPress the A Button, and let your\\nadventure begin!",
     // Oak speech — the ROM's own strings (`data/text/new_game_intro.inc`,
     // `gOakSpeech_Text_*`), `\p` terminators and `…` included: the trailing
     // `\p` is what parks the printer on a page break, and so what puts the
@@ -2382,6 +2411,11 @@ impl IntroScene {
         // box, frame and all; only the text sits over it (M604, measured
         // against the ROM's settled page).
         blit_intro_screen(fb, firered_data::intro_gen::PIKA_BG);
+        // The page's own cursor (`CreateTextCursorSprite(0, 226, 145, 0, 0)`,
+        // src/oak_speech.c:968): a 16x16 OBJ at centre (229,149) — its cell's
+        // top-left is (221,141) — which only bobs (`text_cursor_y2`), from the
+        // same page clock the pieces run on.
+        draw_down_arrow(fb, 221, 141 + text_cursor_y2(self.pika_frames), 0);
         // BG0: the top bar. Page 1 prints `gText_ABUTTONNext` alone; pages 2
         // and 3 add the B ("ⒷBACK") — `TopBarWindowPrintString`
         // (src/oak_speech.c:954, :1035).
@@ -2393,27 +2427,26 @@ impl IntroScene {
         // …then the box's text, `sTextColor_DarkGray` = {bg 0, fg 2, shadow 3}
         // (oak_speech.c:332) at pen (3,5).
         let (win_x, win_y) = (8i32, 32i32);
-        let ink = Rgba::rgb(98, 98, 98); // index 2 DARK_GRAY
-        let shadow = Rgba::rgb(213, 213, 205); // index 3 LIGHT_GRAY
+        let ink = text_window_ink(); // index 2 DARK_GRAY
+        let shadow = text_window_shadow(); // index 3 LIGHT_GRAY
+        // The page's own line pitch: `AddTextPrinterParameterized4(…,
+        // FONT_NORMAL, 3, 5, 1, 0, …)` (src/oak_speech.c:967) — FONT_NORMAL's
+        // 14-px letters with no line spacing, one less than the field box's
+        // own 15 (measured off the ROM's rows: 40, 54, 68, … 138).
+        const LINE_PX: i32 = 14;
         let mut remaining = revealed;
         let mut pen = (win_x + 3, win_y + 5);
         for line in lines.iter() {
+            // A blank line is a real line here (the pika pages separate their
+            // paragraphs with `\n\n`): it takes no characters from the reveal
+            // but still moves the pen.
             let take = remaining.min(line.chars().count());
-            if take == 0 {
-                break;
+            if take > 0 {
+                let shown: String = line.chars().take(take).collect();
+                crate::battle::draw_text_shadow_ls(fb, pen.0, pen.1, &shown, ink, shadow, 0);
             }
-            let shown: String = line.chars().take(take).collect();
-            crate::battle::draw_text_shadow_ls(fb, pen.0, pen.1, &shown, ink, shadow, 0);
-            let mut pen_x = pen.0;
-            for ch in shown.chars() {
-                if let Some(code) = LatinFont::code_char(ch) {
-                    pen_x += LatinFont::width(code) as i32;
-                } else {
-                    pen_x += 8;
-                }
-            }
-            pen = (win_x + 3, pen.1 + FIELD_LINE_PX);
             remaining -= take;
+            pen = (win_x + 3, pen.1 + LINE_PX);
         }
         // OBJ: the three pieces at their own top-lefts (the ROM's centres are
         // (16,17), (16,9) and (24,13)), drawn on the frame their `AnimCmd`
@@ -2498,10 +2531,13 @@ impl IntroScene {
                 }
                 _ => {
                     if let Some(code) = SmallFont::code_char(ch) {
+                        // The letters sit one row above the button glyphs'
+                        // own cell (measured: the ROM's "NEXT" ink is rows
+                        // 5..11 with its shadow on 12, the icons' 5..12).
                         crate::battle::draw_glyph_small(
                             fb,
                             bx,
-                            2,
+                            1,
                             code,
                             Rgba::rgb(255, 255, 255),
                             Rgba::rgb(99, 99, 99),
@@ -2551,8 +2587,8 @@ impl IntroScene {
                 fb.set_pixel((win_x + x) as u32, (win_y + y) as u32, Rgba::rgb(255, 255, 255));
             }
         }
-        let ink = Rgba::rgb(98, 98, 98); // TEXT_COLOR_DARK_GRAY (stdpal_0 index 2)
-        let shadow = Rgba::rgb(213, 213, 205); // TEXT_COLOR_LIGHT_GRAY (index 3)
+        let ink = text_window_ink(); // TEXT_COLOR_DARK_GRAY (stdpal_0 index 2)
+        let shadow = text_window_shadow(); // TEXT_COLOR_LIGHT_GRAY (index 3)
         let start = lines.len().saturating_sub(2);
         let mut remaining = revealed;
         let mut pen = (win_x, win_y + 1);
@@ -24047,7 +24083,8 @@ mod tests {
             let i = (y as usize * SCREEN_W as usize + x as usize) * 4;
             [fb.data[i], fb.data[i + 1], fb.data[i + 2]]
         };
-        let (dark, light) = ([74u8, 115, 164], [164u8, 213, 230]);
+        let pal = firered_data::text_codes::WINDOW_PALETTE;
+        let (dark, light) = (pal[0xF], pal[0xC]);
         // The top bar (tile 2 at tile row 14): the tile's own `ffff`/`cc`
         // rows land on y 115..117, its white `aa` rows on 118..119 — above
         // them the map still shows.
@@ -24065,16 +24102,16 @@ mod tests {
         assert_eq!(at(5, 130), dark, "the left column's own dark edge");
         assert_eq!(at(6, 130), light);
         assert_eq!(at(5, 144), dark, "…and its tapered bottom row");
-        assert_eq!(at(6, 147), [115, 164, 197], "which curves back out");
+        assert_eq!(at(6, 147), pal[0xE], "which curves back out");
         assert_eq!(at(232, 130), light, "the right column's, 29 tiles along");
         assert_eq!(at(234, 130), dark);
-        assert_eq!(at(226, 130), [230, 246, 255], "its own `d` band");
+        assert_eq!(at(226, 130), pal[0xD], "its own `d` band");
         // The window's own buffer: white from x 16 to 223, and the waiting
         // cursor's top row of ink two pixels below the pen (0, 1) — the
         // 12-px-in "AB" pen at window x 12.
         assert_eq!(at(15, 130), [255, 255, 255]);
-        assert_eq!(at(28, 123), [230, 8, 8], "the cursor's triangle");
-        assert_eq!(at(37, 123), [98, 98, 98], "and its own outline");
+        assert_eq!(at(28, 123), pal[0x4], "the cursor's triangle");
+        assert_eq!(at(37, 123), pal[0x2], "and its own outline");
     }
 
     /// M594: a message off a *sign* gets `WindowFunc_DrawDialogueFrame`'s other
@@ -24105,7 +24142,10 @@ mod tests {
             let i = (y as usize * SCREEN_W as usize + x as usize) * 4;
             [fb.data[i], fb.data[i + 1], fb.data[i + 2]]
         };
-        let (edge, fill) = ([106u8, 115, 123], [205u8, 205, 222]);
+        let (edge, fill) = (
+            firered_data::text_codes::SIGNPOST_PALETTE[0xF],
+            firered_data::text_codes::SIGNPOST_PALETTE[0xB],
+        );
         assert_eq!(at(5, 114), edge, "the plaque's dark top edge");
         assert_eq!(at(12, 116), fill, "…and its pale band, x 8..15");
         assert_eq!(at(4, 130), edge, "the left edge's own dark line");
@@ -24274,6 +24314,69 @@ mod tests {
         }
     }
 
+    /// M605: the Pikachu page prints *both* of its paragraphs — the page's
+    /// text is the ROM's own (`gPikachuIntro_Text_Page1`), whose paragraphs
+    /// are separated by a blank line (`\n\n`), not a `\p`. A blank line takes
+    /// no characters from the typewriter but still moves the pen, and the
+    /// page's line pitch is FONT_NORMAL's 14 (the field box's is 15).
+    #[test]
+    fn the_pikachu_page_prints_both_paragraphs() {
+        let mut g = FireRedGame::new("PalletTown").unwrap();
+        let mut scene = IntroScene::new();
+        scene.page = IntroScene::oak_speech_start() - 3;
+        scene.revealed = IntroScene::page_len(&scene.current_text(
+            &IntroScene::page_texts(),
+            "RED",
+            "BLUE",
+        )
+        .unwrap());
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(
+                SCREEN_W as u32,
+                SCREEN_H as u32,
+            ),
+            Rgba::rgb(0, 0, 0),
+        );
+        scene.draw(&mut fb, "RED", "BLUE");
+        let ink = text_window_ink();
+        let ink_rows: Vec<i32> = (32..152)
+            .filter(|&y| {
+                (8..232).any(|x| {
+                    fb.get_pixel(x as u32, y as u32)
+                        .map(|p| (p.r, p.g, p.b) == (ink.r, ink.g, ink.b))
+                        .unwrap_or(false)
+                })
+            })
+            .collect();
+        let tops: Vec<i32> = ink_rows
+            .iter()
+            .enumerate()
+            .filter(|(i, y)| *i == 0 || !ink_rows.contains(&(**y - 1)))
+            .map(|(_, y)| *y)
+            .collect();
+        // The ROM's own rows: the first paragraph's three lines, the blank
+        // line, then the second paragraph's four — 40, 54, 68, 96, 110, 124,
+        // 138 ink tops (measured off the settled page, M605).
+        for want in [40, 54, 68, 96, 110, 124, 138] {
+            assert!(
+                tops.iter().any(|t| (t - want).abs() <= 1),
+                "no line top near {want}: {tops:?}"
+            );
+        }
+    }
+
+    /// M605: the Pikachu pages' cursor is an OBJ that only bobs —
+    /// `SpriteCB_TextCursor` steps `y2` 0,1,2,1 every `CURSOR_DELAY` = 8 frames,
+    /// the first step one delay after creation.
+    #[test]
+    fn the_text_cursor_bobs_on_its_own_clock() {
+        let y2: Vec<i32> = [1u32, 8, 16, 17, 24, 25, 32, 33, 40, 41, 48, 49]
+            .iter()
+            .map(|f| text_cursor_y2(*f))
+            .collect();
+        assert_eq!(y2, vec![0, 0, 0, 1, 1, 2, 2, 1, 1, 0, 0, 1]);
+    }
+
     /// M599: the Oak speech's parked page renders the waiting cursor — the
     /// whole path the ROM comparison walked (the intro's own reveal counter →
     /// `intro_parked` → `draw_intro_standard_box` → `draw_down_arrow`).
@@ -24305,7 +24408,7 @@ mod tests {
             .flat_map(|y| (0..SCREEN_W as usize).map(move |x| (x, y)))
             .filter(|(x, y)| {
                 let i = (y * SCREEN_W as usize + x) * 4;
-                fb.data[i] == 230 && fb.data[i + 1] == 8 && fb.data[i + 2] == 8
+                fb.data[i] == 231 && fb.data[i + 1] == 8 && fb.data[i + 2] == 8
             })
             .count();
         assert!(red > 0, "the parked page draws the red cursor");
@@ -24503,29 +24606,30 @@ mod tests {
     /// (new_menu_helpers.c:422-437), then the text's own codes.
     #[test]
     fn the_color_codes_paint_the_box() {
+        let pal = firered_data::text_codes::WINDOW_PALETTE;
         let mut g = game_on("PalletTown", 8, 9);
         g.dialogue = Some(Dialogue::new("plain{COLOR RED}red{SHADOW GREEN}!"));
         press(&mut g, GbButton::A); // reveal the line
         let pixels = box_pixels(&g, g.dialogue.as_ref().unwrap());
         let has = |rgb: [u8; 3]| pixels.iter().any(|p| *p == rgb);
-        assert!(has([98, 98, 98]), "DARK_GRAY opens the box");
-        assert!(has([230, 8, 8]), "`{{COLOR RED}}` is the palette's red");
-        assert!(has([32, 156, 8]), "`{{SHADOW GREEN}}` moves the shadow");
-        assert!(has([213, 213, 205]), "the opening LIGHT_GRAY shadow is still there");
+        assert!(has(pal[0x2]), "DARK_GRAY opens the box");
+        assert!(has(pal[0x4]), "`{{COLOR RED}}` is the palette's red");
+        assert!(has(pal[0x6]), "`{{SHADOW GREEN}}` moves the shadow");
+        assert!(has(pal[0x3]), "the opening LIGHT_GRAY shadow is still there");
         // The colour codes are not printed as glyphs.
-        assert!(pixels.iter().filter(|p| **p == [230, 8, 8]).count() > 20);
+        assert!(pixels.iter().filter(|p| **p == pal[0x4]).count() > 20);
         // A speaker's own colour is what the box opens with
         // (`AddTextPrinterDiffStyle`): a female sprite speaks RED, a male BLUE.
         g.dialogue = Some(Dialogue::new("hello"));
         g.speaker_color = firered_data::SpeakerColor::Female;
         press(&mut g, GbButton::A);
         let pixels = box_pixels(&g, g.dialogue.as_ref().unwrap());
-        assert!(pixels.iter().any(|p| *p == [230, 8, 8]), "a female NPC speaks red");
+        assert!(pixels.iter().any(|p| *p == pal[0x4]), "a female NPC speaks red");
         g.dialogue = Some(Dialogue::new("hello"));
         g.speaker_color = firered_data::SpeakerColor::Male;
         press(&mut g, GbButton::A);
         let pixels = box_pixels(&g, g.dialogue.as_ref().unwrap());
-        assert!(pixels.iter().any(|p| *p == [49, 82, 205]), "a male NPC speaks blue");
+        assert!(pixels.iter().any(|p| *p == pal[0x8]), "a male NPC speaks blue");
     }
 
     /// `{PAUSE n}` holds the typewriter for n frames (src/text.c:708-712,
@@ -24608,7 +24712,7 @@ mod tests {
             }
             out
         };
-        let ink = [98, 98, 98]; // TEXT_COLOR_DARK_GRAY: a neutral speaker
+        let ink = [99, 99, 99]; // TEXT_COLOR_DARK_GRAY: a neutral speaker
 
         // `{SHIFT_RIGHT 60}`: the second glyph lands at window x = 60.
         let marks = rows("A{SHIFT_RIGHT 60}B");
@@ -24690,7 +24794,7 @@ mod tests {
         // each cell's own background: `A` keeps the opening WHITE, `B` — drawn
         // second — takes the highlight the code set.
         assert_eq!(at(0, 15), [255, 255, 255], "`A`'s cell background is WHITE");
-        assert_eq!(at(6, 15), [230, 8, 8], "`B`'s cell background is the highlight");
+        assert_eq!(at(6, 15), [231, 8, 8], "`B`'s cell background is the highlight");
     }
 
     /// `{PAUSE_UNTIL_PRESS}` parks the printer until A/B turns up
@@ -24748,7 +24852,7 @@ mod tests {
             for y in box_y + 1..SCREEN_H - 1 {
                 for x in 1..SCREEN_W - 1 {
                     let i = (y as usize * SCREEN_W as usize + x as usize) * 4;
-                    if [fb.data[i], fb.data[i + 1], fb.data[i + 2]] == [98, 98, 98] {
+                    if [fb.data[i], fb.data[i + 1], fb.data[i + 2]] == [99, 99, 99] {
                         right = right.max(x);
                     }
                 }
@@ -24810,7 +24914,7 @@ mod tests {
             for y in box_y + 1..SCREEN_H - 1 {
                 for x in 1..SCREEN_W - 1 {
                     let i = (y as usize * SCREEN_W as usize + x as usize) * 4;
-                    if [fb.data[i], fb.data[i + 1], fb.data[i + 2]] == [98, 98, 98] {
+                    if [fb.data[i], fb.data[i + 1], fb.data[i + 2]] == [99, 99, 99] {
                         right = right.max(x);
                     }
                 }
@@ -24883,11 +24987,11 @@ mod tests {
         press(&mut g, GbButton::A);
         let pixels = box_pixels(&g, g.dialogue.as_ref().unwrap());
         assert!(
-            pixels.iter().any(|p| *p == [230, 8, 8]),
+            pixels.iter().any(|p| *p == [231, 8, 8]),
             "her line prints in TEXT_COLOR_RED"
         );
         assert!(
-            !pixels.iter().any(|p| *p == [98, 98, 98]),
+            !pixels.iter().any(|p| *p == [99, 99, 99]),
             "and not in the neutral grey"
         );
         close_dialogue(&mut g);
