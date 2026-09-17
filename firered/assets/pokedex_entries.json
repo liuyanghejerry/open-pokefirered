@@ -3,2310 +3,3850 @@
   "category": "UNKNOWN",
   "desc": "This is a newly discovered POK\u00e9MON. It is\ncurrently under investigation. No detailed\ninformation is available at this time.",
   "height": 0,
-  "weight": 0
+  "weight": 0,
+  "pokemon_scale": 256,
+  "pokemon_offset": 0,
+  "trainer_scale": 256,
+  "trainer_offset": 0
  },
  "BULBASAUR": {
   "category": "SEED",
   "desc": "There is a plant seed on its back right\nfrom the day this POK\u00e9MON is born.\nThe seed slowly grows larger.",
   "height": 7,
-  "weight": 69
+  "weight": 69,
+  "pokemon_scale": 356,
+  "pokemon_offset": 16,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "IVYSAUR": {
   "category": "SEED",
   "desc": "There is a plant bulb on its back.\nWhen it absorbs nutrients, the bulb is said\nto blossom into a large flower.",
   "height": 10,
-  "weight": 130
+  "weight": 130,
+  "pokemon_scale": 332,
+  "pokemon_offset": 11,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "VENUSAUR": {
   "category": "SEED",
   "desc": "A bewitching aroma wafts from its flower.\nThe fragrance becalms those engaged in\na battle.",
   "height": 20,
-  "weight": 1000
+  "weight": 1000,
+  "pokemon_scale": 256,
+  "pokemon_offset": 1,
+  "trainer_scale": 375,
+  "trainer_offset": 6
  },
  "CHARMANDER": {
   "category": "LIZARD",
   "desc": "From the time it is born, a flame burns\nat the tip of its tail. Its life would end\nif the flame were to go out.",
   "height": 6,
-  "weight": 85
+  "weight": 85,
+  "pokemon_scale": 410,
+  "pokemon_offset": 16,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "CHARMELEON": {
   "category": "FLAME",
   "desc": "It lashes about with its tail to knock\ndown its foe. It then tears up the fallen\nopponent with sharp claws.",
   "height": 11,
-  "weight": 190
+  "weight": 190,
+  "pokemon_scale": 294,
+  "pokemon_offset": 8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "CHARIZARD": {
   "category": "FLAME",
   "desc": "Its wings can carry this POK\u00e9MON close to\nan altitude of 4,600 feet. It blows out\nfire at very high temperatures.",
   "height": 17,
-  "weight": 905
+  "weight": 905,
+  "pokemon_scale": 271,
+  "pokemon_offset": 0,
+  "trainer_scale": 317,
+  "trainer_offset": 3
  },
  "SQUIRTLE": {
   "category": "TINY TURTLE",
   "desc": "When it retracts its long neck into its\nshell, it squirts out water with vigorous\nforce.",
   "height": 5,
-  "weight": 90
+  "weight": 90,
+  "pokemon_scale": 412,
+  "pokemon_offset": 16,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "WARTORTLE": {
   "category": "TURTLE",
   "desc": "This POK\u00e9MON is very popular as a pet.\nIts fur-covered tail is a symbol of its\nlongevity.",
   "height": 10,
-  "weight": 225
+  "weight": 225,
+  "pokemon_scale": 334,
+  "pokemon_offset": 9,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "BLASTOISE": {
   "category": "SHELLFISH",
   "desc": "It crushes its foe under its heavy body\nto cause fainting. In a pinch, it will\nwithdraw inside its shell.",
   "height": 16,
-  "weight": 855
+  "weight": 855,
+  "pokemon_scale": 256,
+  "pokemon_offset": 1,
+  "trainer_scale": 329,
+  "trainer_offset": 3
  },
  "CATERPIE": {
   "category": "WORM",
   "desc": "It is covered with a green skin. When it\ngrows, it sheds the skin, covers itself\nwith silk, and becomes a cocoon.",
   "height": 3,
-  "weight": 29
+  "weight": 29,
+  "pokemon_scale": 549,
+  "pokemon_offset": 20,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "METAPOD": {
   "category": "COCOON",
   "desc": "Even though it is encased in a sturdy\nshell, the body inside is tender.\nIt can't withstand a harsh attack.",
   "height": 7,
-  "weight": 99
+  "weight": 99,
+  "pokemon_scale": 350,
+  "pokemon_offset": 18,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "BUTTERFREE": {
   "category": "BUTTERFLY",
   "desc": "The wings are protected by rain-repellent\ndust. As a result, this POK\u00e9MON can fly\nabout even in rain.",
   "height": 11,
-  "weight": 320
+  "weight": 320,
+  "pokemon_scale": 312,
+  "pokemon_offset": 2,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "WEEDLE": {
   "category": "HAIRY BUG",
   "desc": "Often found in forests and grasslands.\nIt has a sharp, toxic barb of around two\ninches on top of its head.",
   "height": 3,
-  "weight": 32
+  "weight": 32,
+  "pokemon_scale": 455,
+  "pokemon_offset": 19,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "KAKUNA": {
   "category": "COCOON",
   "desc": "This POK\u00e9MON is in a temporary stage\nwhile making its body. It is almost\ncompletely unable to move on its own.",
   "height": 6,
-  "weight": 100
+  "weight": 100,
+  "pokemon_scale": 424,
+  "pokemon_offset": 14,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "BEEDRILL": {
   "category": "POISON BEE",
   "desc": "May appear in a swarm. Flies at violent\nspeeds, all the while stabbing with the\ntoxic stinger on its rear.",
   "height": 10,
-  "weight": 295
+  "weight": 295,
+  "pokemon_scale": 366,
+  "pokemon_offset": 2,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "PIDGEY": {
   "category": "TINY BIRD",
   "desc": "Does not like to fight. It hides in\ntall grass and so on, foraging for food\nsuch as small bugs.",
   "height": 3,
-  "weight": 18
+  "weight": 18,
+  "pokemon_scale": 492,
+  "pokemon_offset": 18,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "PIDGEOTTO": {
   "category": "BIRD",
   "desc": "The claws on its feet are well developed.\nIt can carry prey such as an EXEGGCUTE\nto its nest over 60 miles away.",
   "height": 11,
-  "weight": 300
+  "weight": 300,
+  "pokemon_scale": 334,
+  "pokemon_offset": 11,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "PIDGEOT": {
   "category": "BIRD",
   "desc": "It spreads its gorgeous wings widely to\nintimidate enemies. It races through the\nskies at Mach-2 speed.",
   "height": 15,
-  "weight": 395
+  "weight": 395,
+  "pokemon_scale": 269,
+  "pokemon_offset": -2,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "RATTATA": {
   "category": "MOUSE",
   "desc": "Its fangs are long and very sharp.\nThey grow continuously, so it gnaws on\nhard things to whittle them down.",
   "height": 3,
-  "weight": 35
+  "weight": 35,
+  "pokemon_scale": 481,
+  "pokemon_offset": 18,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "RATICATE": {
   "category": "MOUSE",
   "desc": "Its rear feet have three toes each.\nThey are webbed, enabling it to swim\nacross rivers.",
   "height": 7,
-  "weight": 185
+  "weight": 185,
+  "pokemon_scale": 401,
+  "pokemon_offset": 14,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SPEAROW": {
   "category": "TINY BIRD",
   "desc": "It busily flits around here and there.\nEven if it is frail, it can be a tough\nfoe that uses MIRROR MOVE.",
   "height": 3,
-  "weight": 20
+  "weight": 20,
+  "pokemon_scale": 571,
+  "pokemon_offset": 19,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "FEAROW": {
   "category": "BEAK",
   "desc": "Its huge and magnificent wings can keep it\naloft in the sky. It can remain flying a\nwhole day without landing.",
   "height": 12,
-  "weight": 380
+  "weight": 380,
+  "pokemon_scale": 282,
+  "pokemon_offset": -1,
+  "trainer_scale": 272,
+  "trainer_offset": -2
  },
  "EKANS": {
   "category": "SNAKE",
   "desc": "A very common sight in grassland, etc.\nIt flicks its tongue in and out to sense\ndanger in its surroundings.",
   "height": 20,
-  "weight": 69
+  "weight": 69,
+  "pokemon_scale": 298,
+  "pokemon_offset": 13,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "ARBOK": {
   "category": "COBRA",
   "desc": "The pattern on its belly appears to be a\nfrightening face. Weak foes will flee just\nat the sight of the pattern.",
   "height": 35,
-  "weight": 650
+  "weight": 650,
+  "pokemon_scale": 256,
+  "pokemon_offset": 0,
+  "trainer_scale": 296,
+  "trainer_offset": 1
  },
  "PIKACHU": {
   "category": "MOUSE",
   "desc": "It has small electric sacs on both its\ncheeks. If threatened, it looses electric\ncharges from the sacs.",
   "height": 4,
-  "weight": 60
+  "weight": 60,
+  "pokemon_scale": 479,
+  "pokemon_offset": 16,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "RAICHU": {
   "category": "MOUSE",
   "desc": "Its electric charges can reach even\n100,000 volts. Careless contact can cause\neven an Indian elephant to faint.",
   "height": 8,
-  "weight": 300
+  "weight": 300,
+  "pokemon_scale": 426,
+  "pokemon_offset": 10,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SANDSHREW": {
   "category": "MOUSE",
   "desc": "It burrows and lives underground.\nIf threatened, it curls itself up into a\nball for protection.",
   "height": 6,
-  "weight": 120
+  "weight": 120,
+  "pokemon_scale": 370,
+  "pokemon_offset": 15,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SANDSLASH": {
   "category": "MOUSE",
   "desc": "It is adept at attacking with the spines\non its back and its sharp claws while\nquickly scurrying about.",
   "height": 10,
-  "weight": 295
+  "weight": 295,
+  "pokemon_scale": 341,
+  "pokemon_offset": 10,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "NIDORAN_F": {
   "category": "POISON PIN",
   "desc": "Though small, it must be treated with\ncaution because of its powerfully toxic\nbarbs. The female has smaller horns.",
   "height": 4,
-  "weight": 70
+  "weight": 70,
+  "pokemon_scale": 488,
+  "pokemon_offset": 19,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "NIDORINA": {
   "category": "POISON PIN",
   "desc": "The female has a gentle temperament.\nIt emits ultrasonic cries that have the\npower to befuddle foes.",
   "height": 8,
-  "weight": 200
+  "weight": 200,
+  "pokemon_scale": 381,
+  "pokemon_offset": 13,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "NIDOQUEEN": {
   "category": "DRILL",
   "desc": "The body is covered by stiff, needle-\nlike scales. If it becomes excited,\nthe needles bristle outwards.",
   "height": 13,
-  "weight": 600
+  "weight": 600,
+  "pokemon_scale": 283,
+  "pokemon_offset": 2,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "NIDORAN_M": {
   "category": "POISON PIN",
   "desc": "Its large ears are flapped like wings\nwhen it is listening to distant sounds.\nIt extends toxic barbs when angered.",
   "height": 5,
-  "weight": 90
+  "weight": 90,
+  "pokemon_scale": 480,
+  "pokemon_offset": 17,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "NIDORINO": {
   "category": "POISON PIN",
   "desc": "It is easily angered. By swinging its well-\ndeveloped horn wildly, it can even punch\nthrough diamond.",
   "height": 9,
-  "weight": 195
+  "weight": 195,
+  "pokemon_scale": 408,
+  "pokemon_offset": 13,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "NIDOKING": {
   "category": "DRILL",
   "desc": "It is recognized by its rock-hard hide\nand its extended horn. Be careful with\nthe horn as it contains venom.",
   "height": 14,
-  "weight": 620
+  "weight": 620,
+  "pokemon_scale": 304,
+  "pokemon_offset": 3,
+  "trainer_scale": 323,
+  "trainer_offset": 2
  },
  "CLEFAIRY": {
   "category": "FAIRY",
   "desc": "Its adorable appearance makes it popular\nas a pet. However, it is rare and\ndifficult to find.",
   "height": 6,
-  "weight": 75
+  "weight": 75,
+  "pokemon_scale": 425,
+  "pokemon_offset": 18,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "CLEFABLE": {
   "category": "FAIRY",
   "desc": "It has an acute sense of hearing. It can\neasily hear a pin being dropped nearly\n1,100 yards away.",
   "height": 13,
-  "weight": 400
+  "weight": 400,
+  "pokemon_scale": 256,
+  "pokemon_offset": 3,
+  "trainer_scale": 272,
+  "trainer_offset": -1
  },
  "VULPIX": {
   "category": "FOX",
   "desc": "While young, it has six gorgeous tails.\nWhen it grows, several new tails are\nsprouted.",
   "height": 6,
-  "weight": 99
+  "weight": 99,
+  "pokemon_scale": 497,
+  "pokemon_offset": 18,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "NINETALES": {
   "category": "FOX",
   "desc": "It has nine long tails and fur that \ngleams gold. It is said to live for \n1,000 years.",
   "height": 11,
-  "weight": 199
+  "weight": 199,
+  "pokemon_scale": 339,
+  "pokemon_offset": 6,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "JIGGLYPUFF": {
   "category": "BALLOON",
   "desc": "It captivates foes with its huge, round\neyes, then lulls them to sleep by singing\na soothing melody.",
   "height": 5,
-  "weight": 55
+  "weight": 55,
+  "pokemon_scale": 419,
+  "pokemon_offset": 19,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "WIGGLYTUFF": {
   "category": "BALLOON",
   "desc": "Its fur is extremely fine, dense, and\nsupple. The exquisitely pleasant fur\nconveys an image of luxury.",
   "height": 10,
-  "weight": 120
+  "weight": 120,
+  "pokemon_scale": 328,
+  "pokemon_offset": 9,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "ZUBAT": {
   "category": "BAT",
   "desc": "It has no eyes. Instead, it relies on\nits ultrasonic cries for echo location to\nflit about in darkness.",
   "height": 8,
-  "weight": 75
+  "weight": 75,
+  "pokemon_scale": 355,
+  "pokemon_offset": -4,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "GOLBAT": {
   "category": "BAT",
   "desc": "It clamps down on its prey with needle-\nsharp fangs and drains over 10 ounces of\nblood in one gulp.",
   "height": 16,
-  "weight": 550
+  "weight": 550,
+  "pokemon_scale": 291,
+  "pokemon_offset": 0,
+  "trainer_scale": 296,
+  "trainer_offset": 2
  },
  "ODDISH": {
   "category": "WEED",
   "desc": "Its scientific name is \u201cOddium Wanderus.\u201d\nAt night, it is said to walk nearly 1,000\nfeet on its two roots.",
   "height": 5,
-  "weight": 54
+  "weight": 54,
+  "pokemon_scale": 423,
+  "pokemon_offset": 15,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "GLOOM": {
   "category": "WEED",
   "desc": "Its pistils exude an incredibly foul odor.\nThe horrid stench can cause fainting at a\ndistance of 1.25 miles.",
   "height": 8,
-  "weight": 86
+  "weight": 86,
+  "pokemon_scale": 329,
+  "pokemon_offset": 10,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "VILEPLUME": {
   "category": "FLOWER",
   "desc": "Its petals are the largest in the world.\nIt fiendishly scatters allergy-causing\npollen from its petals.",
   "height": 12,
-  "weight": 186
+  "weight": 186,
+  "pokemon_scale": 256,
+  "pokemon_offset": 4,
+  "trainer_scale": 272,
+  "trainer_offset": -2
  },
  "PARAS": {
   "category": "MUSHROOM",
   "desc": "Growing out of the bug's back are\nmushrooms called tochukaso. The mushrooms\ngrow with the bug host.",
   "height": 3,
-  "weight": 54
+  "weight": 54,
+  "pokemon_scale": 546,
+  "pokemon_offset": 21,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "PARASECT": {
   "category": "MUSHROOM",
   "desc": "It scatters toxic spores from the\nmushroom cap. In China, the spores are\nused as herbal medicine.",
   "height": 10,
-  "weight": 295
+  "weight": 295,
+  "pokemon_scale": 307,
+  "pokemon_offset": 8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "VENONAT": {
   "category": "INSECT",
   "desc": "Its eyes act as radar, enabling it to be\nactive in darkness. The eyes can also\nshoot powerful beams.",
   "height": 10,
-  "weight": 300
+  "weight": 300,
+  "pokemon_scale": 360,
+  "pokemon_offset": 14,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "VENOMOTH": {
   "category": "POISON MOTH",
   "desc": "The wings are covered with dustlike\nscales. Every time it flaps its wings, it\nlooses highly toxic dust.",
   "height": 15,
-  "weight": 125
+  "weight": 125,
+  "pokemon_scale": 256,
+  "pokemon_offset": 3,
+  "trainer_scale": 293,
+  "trainer_offset": 1
  },
  "DIGLETT": {
   "category": "MOLE",
   "desc": "It burrows through the ground at a\nshallow depth. It leaves raised earth in\nits wake, making it easy to spot.",
   "height": 2,
-  "weight": 8
+  "weight": 8,
+  "pokemon_scale": 706,
+  "pokemon_offset": 22,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "DUGTRIO": {
   "category": "MOLE",
   "desc": "In battle, it digs through the ground and\nstrikes the unsuspecting foe from an\nunexpected direction.",
   "height": 7,
-  "weight": 333
+  "weight": 333,
+  "pokemon_scale": 384,
+  "pokemon_offset": 14,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MEOWTH": {
   "category": "SCRATCH CAT",
   "desc": "All it does is sleep during the daytime.\nAt night, it patrols its territory with its\neyes aglow.",
   "height": 4,
-  "weight": 42
+  "weight": 42,
+  "pokemon_scale": 480,
+  "pokemon_offset": 17,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "PERSIAN": {
   "category": "CLASSY CAT",
   "desc": "Has a vicious temperament. Beware if it\nraises its tail straight up. It is a signal\nthat it is about to pounce and bite.",
   "height": 10,
-  "weight": 320
+  "weight": 320,
+  "pokemon_scale": 320,
+  "pokemon_offset": 10,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "PSYDUCK": {
   "category": "DUCK",
   "desc": "It is constantly wracked by a headache.\nWhen the headache turns intense, it begins\nusing mysterious powers.",
   "height": 8,
-  "weight": 196
+  "weight": 196,
+  "pokemon_scale": 347,
+  "pokemon_offset": 11,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "GOLDUCK": {
   "category": "DUCK",
   "desc": "The forelegs are webbed, helping to make\nit an adept swimmer. It can be seen\nswimming elegantly in lakes, etc.",
   "height": 17,
-  "weight": 766
+  "weight": 766,
+  "pokemon_scale": 272,
+  "pokemon_offset": 4,
+  "trainer_scale": 287,
+  "trainer_offset": 1
  },
  "MANKEY": {
   "category": "PIG MONKEY",
   "desc": "Light and agile on its feet, and ferocious\nin temperament. When angered, it flies into\nan uncontrollable frenzy.",
   "height": 5,
-  "weight": 280
+  "weight": 280,
+  "pokemon_scale": 388,
+  "pokemon_offset": 16,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "PRIMEAPE": {
   "category": "PIG MONKEY",
   "desc": "It is always outrageously furious. If it\ngives chase, it will tenaciously track the\ntarget no matter how far.",
   "height": 10,
-  "weight": 320
+  "weight": 320,
+  "pokemon_scale": 326,
+  "pokemon_offset": 8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "GROWLITHE": {
   "category": "PUPPY",
   "desc": "Very friendly and faithful to people.\nIt will try to repel enemies by barking\nand biting.",
   "height": 7,
-  "weight": 190
+  "weight": 190,
+  "pokemon_scale": 346,
+  "pokemon_offset": 14,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "ARCANINE": {
   "category": "LEGENDARY",
   "desc": "A POK\u00e9MON that is described in Chinese\nlegends. It is said to race at an\nunbelievable speed.",
   "height": 19,
-  "weight": 1550
+  "weight": 1550,
+  "pokemon_scale": 256,
+  "pokemon_offset": -1,
+  "trainer_scale": 312,
+  "trainer_offset": 2
  },
  "POLIWAG": {
   "category": "TADPOLE",
   "desc": "Its slick black skin is thin and damp.\nA part of its internal organs can be seen\nthrough the skin as a spiral pattern.",
   "height": 6,
-  "weight": 124
+  "weight": 124,
+  "pokemon_scale": 353,
+  "pokemon_offset": 17,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "POLIWHIRL": {
   "category": "TADPOLE",
   "desc": "Its two legs are well developed.\nEven though it can live on the ground,\nit prefers living in water.",
   "height": 10,
-  "weight": 200
+  "weight": 200,
+  "pokemon_scale": 288,
+  "pokemon_offset": 10,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "POLIWRATH": {
   "category": "TADPOLE",
   "desc": "An adept swimmer, it knows the front\ncrawl, butterfly, and more. It is faster\nthan the best human swimmers.",
   "height": 13,
-  "weight": 540
+  "weight": 540,
+  "pokemon_scale": 256,
+  "pokemon_offset": 5,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "ABRA": {
   "category": "PSI",
   "desc": "It sleeps for 18 hours a day. It uses a\nvariety of extrasensory powers even\nwhile asleep.",
   "height": 9,
-  "weight": 195
+  "weight": 195,
+  "pokemon_scale": 374,
+  "pokemon_offset": 14,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "KADABRA": {
   "category": "PSI",
   "desc": "It happened one morning - a boy with\nextrasensory powers awoke in bed\ntransformed into KADABRA.",
   "height": 13,
-  "weight": 565
+  "weight": 565,
+  "pokemon_scale": 272,
+  "pokemon_offset": 2,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "ALAKAZAM": {
   "category": "PSI",
   "desc": "It does not like physical attacks very \nmuch. Instead, it freely uses extra-\nsensory powers to defeat foes.",
   "height": 15,
-  "weight": 480
+  "weight": 480,
+  "pokemon_scale": 272,
+  "pokemon_offset": -1,
+  "trainer_scale": 271,
+  "trainer_offset": -1
  },
  "MACHOP": {
   "category": "SUPERPOWER",
   "desc": "Its whole body is composed of muscles.\nEven though it's the size of a human\nchild, it can hurl 100 grown-ups.",
   "height": 8,
-  "weight": 195
+  "weight": 195,
+  "pokemon_scale": 320,
+  "pokemon_offset": 12,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MACHOKE": {
   "category": "SUPERPOWER",
   "desc": "Its formidable body never gets tired.\nIt helps people by doing work such as\nthe moving of heavy goods.",
   "height": 15,
-  "weight": 705
+  "weight": 705,
+  "pokemon_scale": 304,
+  "pokemon_offset": 6,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MACHAMP": {
   "category": "SUPERPOWER",
   "desc": "Its four ruggedly developed arms can\nlaunch a flurry of 1,000 punches in just\ntwo seconds.",
   "height": 16,
-  "weight": 1300
+  "weight": 1300,
+  "pokemon_scale": 278,
+  "pokemon_offset": 2,
+  "trainer_scale": 283,
+  "trainer_offset": 0
  },
  "BELLSPROUT": {
   "category": "FLOWER",
   "desc": "Its bud looks like a human face. Because\nof the bud, it is rumored to be a type of\nlegendary mandrake plant.",
   "height": 7,
-  "weight": 40
+  "weight": 40,
+  "pokemon_scale": 354,
+  "pokemon_offset": 16,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "WEEPINBELL": {
   "category": "FLYCATCHER",
   "desc": "The leafy parts act as cutters for\nslashing foes. It spits a fluid that\ndissolves everything.",
   "height": 10,
-  "weight": 64
+  "weight": 64,
+  "pokemon_scale": 256,
+  "pokemon_offset": -1,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "VICTREEBEL": {
   "category": "FLYCATCHER",
   "desc": "Lures prey into its mouth with a honeylike\naroma. The helpless prey is melted with\na dissolving fluid.",
   "height": 17,
-  "weight": 155
+  "weight": 155,
+  "pokemon_scale": 256,
+  "pokemon_offset": 2,
+  "trainer_scale": 302,
+  "trainer_offset": 2
  },
  "TENTACOOL": {
   "category": "JELLYFISH",
   "desc": "Its eyes are as transparent as crystals.\nFrom them, it shoots mysterious\nbeams of light.",
   "height": 9,
-  "weight": 455
+  "weight": 455,
+  "pokemon_scale": 256,
+  "pokemon_offset": 0,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "TENTACRUEL": {
   "category": "JELLYFISH",
   "desc": "It has 80 tentacles that move about\nfreely. They can sting, causing poisoning\nand sharp, stabbing pain.",
   "height": 16,
-  "weight": 550
+  "weight": 550,
+  "pokemon_scale": 272,
+  "pokemon_offset": -1,
+  "trainer_scale": 312,
+  "trainer_offset": 0
  },
  "GEODUDE": {
   "category": "ROCK",
   "desc": "Its round form makes it easy to pick up.\nSome people have used them to hurl\nat each other in a snowball fight.",
   "height": 4,
-  "weight": 200
+  "weight": 200,
+  "pokemon_scale": 330,
+  "pokemon_offset": 17,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "GRAVELER": {
   "category": "ROCK",
   "desc": "Be careful while hiking on mountain trails.\nGRAVELER may come rolling down the path\nwithout slowing.",
   "height": 10,
-  "weight": 1050
+  "weight": 1050,
+  "pokemon_scale": 272,
+  "pokemon_offset": 8,
+  "trainer_scale": 305,
+  "trainer_offset": 1
  },
  "GOLEM": {
   "category": "MEGATON",
   "desc": "It is enclosed in a hard shell that is as\nrugged as slabs of rock. It sheds skin\nonce a year to grow larger.",
   "height": 14,
-  "weight": 3000
+  "weight": 3000,
+  "pokemon_scale": 266,
+  "pokemon_offset": 3,
+  "trainer_scale": 298,
+  "trainer_offset": 1
  },
  "PONYTA": {
   "category": "FIRE HORSE",
   "desc": "Its body is light, and its legs are\nincredibly powerful. It can clear\nAyers Rock in one leap.",
   "height": 10,
-  "weight": 300
+  "weight": 300,
+  "pokemon_scale": 288,
+  "pokemon_offset": 7,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "RAPIDASH": {
   "category": "FIRE HORSE",
   "desc": "It can gallop at a top speed of 150\nmiles per hour. It can race as fast as a\nbullet train while ablaze.",
   "height": 17,
-  "weight": 950
+  "weight": 950,
+  "pokemon_scale": 282,
+  "pokemon_offset": -1,
+  "trainer_scale": 312,
+  "trainer_offset": 1
  },
  "SLOWPOKE": {
   "category": "DOPEY",
   "desc": "It is always vacantly lost in thought, but\nno one knows what it is thinking about.\nIt is good at fishing with its tail.",
   "height": 12,
-  "weight": 360
+  "weight": 360,
+  "pokemon_scale": 271,
+  "pokemon_offset": 10,
+  "trainer_scale": 272,
+  "trainer_offset": -2
  },
  "SLOWBRO": {
   "category": "HERMIT CRAB",
   "desc": "When a SLOWPOKE went hunting in the sea,\nits tail was bitten by a SHELLDER. That\nmade it evolve into SLOWBRO.",
   "height": 16,
-  "weight": 785
+  "weight": 785,
+  "pokemon_scale": 257,
+  "pokemon_offset": -2,
+  "trainer_scale": 312,
+  "trainer_offset": 0
  },
  "MAGNEMITE": {
   "category": "MAGNET",
   "desc": "It moves while constantly hovering.\nIt discharges THUNDER WAVE and so on\nfrom the units at its sides.",
   "height": 3,
-  "weight": 60
+  "weight": 60,
+  "pokemon_scale": 294,
+  "pokemon_offset": -8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MAGNETON": {
   "category": "MAGNET",
   "desc": "A linked cluster formed of several\nMAGNEMITE. It discharges powerful\nmagnetic waves at high voltage.",
   "height": 10,
-  "weight": 600
+  "weight": 600,
+  "pokemon_scale": 293,
+  "pokemon_offset": -4,
+  "trainer_scale": 273,
+  "trainer_offset": -2
  },
  "FARFETCHD": {
   "category": "WILD DUCK",
   "desc": "It always walks about with a plant stalk\nclamped in its beak. The stalk is used for\nbuilding its nest.",
   "height": 8,
-  "weight": 150
+  "weight": 150,
+  "pokemon_scale": 317,
+  "pokemon_offset": -2,
+  "trainer_scale": 256,
+  "trainer_offset": -3
  },
  "DODUO": {
   "category": "TWIN BIRD",
   "desc": "A two-headed POK\u00e9MON that was discovered\nas a sudden mutation. It runs at a pace\nof over 60 miles per hour.",
   "height": 14,
-  "weight": 392
+  "weight": 392,
+  "pokemon_scale": 256,
+  "pokemon_offset": 3,
+  "trainer_scale": 287,
+  "trainer_offset": 0
  },
  "DODRIO": {
   "category": "TRIPLE BIRD",
   "desc": "An odd species that is rarely found.\nThe three heads respectively represent\njoy, sadness, and anger.",
   "height": 18,
-  "weight": 852
+  "weight": 852,
+  "pokemon_scale": 272,
+  "pokemon_offset": -2,
+  "trainer_scale": 296,
+  "trainer_offset": 1
  },
  "SEEL": {
   "category": "SEA LION",
   "desc": "Covered with light blue fur, its hide is\nthick and tough. It is active in bitter\ncold of minus 40 degrees Fahrenheit.",
   "height": 11,
-  "weight": 900
+  "weight": 900,
+  "pokemon_scale": 298,
+  "pokemon_offset": 8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "DEWGONG": {
   "category": "SEA LION",
   "desc": "Its body is covered with a pure white\nfur. The colder the weather, the more\nactive it becomes.",
   "height": 17,
-  "weight": 1200
+  "weight": 1200,
+  "pokemon_scale": 288,
+  "pokemon_offset": 1,
+  "trainer_scale": 306,
+  "trainer_offset": -1
  },
  "GRIMER": {
   "category": "SLUDGE",
   "desc": "Sludge exposed to X rays from the moon\ntransformed into GRIMER. It loves feeding\non filthy things.",
   "height": 9,
-  "weight": 300
+  "weight": 300,
+  "pokemon_scale": 258,
+  "pokemon_offset": 8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MUK": {
   "category": "SLUDGE",
   "desc": "It is usually undetectable because it\nblends in with the ground. Touching it can\ncause terrible poisoning.",
   "height": 12,
-  "weight": 300
+  "weight": 300,
+  "pokemon_scale": 288,
+  "pokemon_offset": 7,
+  "trainer_scale": 288,
+  "trainer_offset": -1
  },
  "SHELLDER": {
   "category": "BIVALVE",
   "desc": "It is encased in a shell that is harder\nthan diamond. Inside, however, it is\nsurprisingly tender.",
   "height": 3,
-  "weight": 40
+  "weight": 40,
+  "pokemon_scale": 643,
+  "pokemon_offset": 21,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "CLOYSTER": {
   "category": "BIVALVE",
   "desc": "Its shell is extremely hard. It cannot be\nshattered, even with a bomb. The shell\nopens only when it is attacking.",
   "height": 15,
-  "weight": 1325
+  "weight": 1325,
+  "pokemon_scale": 264,
+  "pokemon_offset": 0,
+  "trainer_scale": 288,
+  "trainer_offset": -1
  },
  "GASTLY": {
   "category": "GAS",
   "desc": "A being that exists as a thin gas. It can\ntopple an Indian elephant by enveloping\nthe prey in two seconds.",
   "height": 13,
-  "weight": 1
+  "weight": 1,
+  "pokemon_scale": 256,
+  "pokemon_offset": 0,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "HAUNTER": {
   "category": "GAS",
   "desc": "If you get the feeling of being watched\nin darkness when nobody is around,\nHAUNTER is there.",
   "height": 16,
-  "weight": 1
+  "weight": 1,
+  "pokemon_scale": 269,
+  "pokemon_offset": 2,
+  "trainer_scale": 308,
+  "trainer_offset": 1
  },
  "GENGAR": {
   "category": "SHADOW",
   "desc": "It is said to emerge from darkness to\nsteal the lives of those who become lost\nin mountains.",
   "height": 15,
-  "weight": 405
+  "weight": 405,
+  "pokemon_scale": 256,
+  "pokemon_offset": 4,
+  "trainer_scale": 317,
+  "trainer_offset": 1
  },
  "ONIX": {
   "category": "ROCK SNAKE",
   "desc": "It usually lives underground. It searches\nfor food while boring its way through the\nground at 50 miles per hour.",
   "height": 88,
-  "weight": 2100
+  "weight": 2100,
+  "pokemon_scale": 257,
+  "pokemon_offset": 0,
+  "trainer_scale": 515,
+  "trainer_offset": 12
  },
  "DROWZEE": {
   "category": "HYPNOSIS",
   "desc": "A descendent of the legendary animal\nbaku, which is said to eat dreams. It is\nskilled at hypnotism.",
   "height": 10,
-  "weight": 324
+  "weight": 324,
+  "pokemon_scale": 274,
+  "pokemon_offset": 7,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "HYPNO": {
   "category": "HYPNOSIS",
   "desc": "It carries a pendulum-like device. There\nonce was an incident in which it took \naway a child it hypnotized.",
   "height": 16,
-  "weight": 756
+  "weight": 756,
+  "pokemon_scale": 298,
+  "pokemon_offset": 3,
+  "trainer_scale": 310,
+  "trainer_offset": 2
  },
  "KRABBY": {
   "category": "RIVER CRAB",
   "desc": "It can be found near the sea. The large\npincers grow back if they are torn out of\ntheir sockets.",
   "height": 4,
-  "weight": 65
+  "weight": 65,
+  "pokemon_scale": 469,
+  "pokemon_offset": 18,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "KINGLER": {
   "category": "PINCER",
   "desc": "Its large and hard pincer has 10,000-\nhorsepower strength. However, being so\nbig, it is unwieldy to move.",
   "height": 13,
-  "weight": 600
+  "weight": 600,
+  "pokemon_scale": 287,
+  "pokemon_offset": 3,
+  "trainer_scale": 308,
+  "trainer_offset": 1
  },
  "VOLTORB": {
   "category": "BALL",
   "desc": "A life-form whose identity is unknown.\nIt is said to SCREECH or suddenly\nSELFDESTRUCT.",
   "height": 5,
-  "weight": 104
+  "weight": 104,
+  "pokemon_scale": 364,
+  "pokemon_offset": -8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "ELECTRODE": {
   "category": "BALL",
   "desc": "It explodes in response to even minor\nstimuli. It is feared, with the nickname\nof \u201cThe Bomb Ball.\u201d",
   "height": 12,
-  "weight": 666
+  "weight": 666,
+  "pokemon_scale": 256,
+  "pokemon_offset": 0,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "EXEGGCUTE": {
   "category": "EGG",
   "desc": "Even though it appears to be eggs of\nsome sort, it was discovered to be a life-\nform more like plant seeds.",
   "height": 4,
-  "weight": 25
+  "weight": 25,
+  "pokemon_scale": 495,
+  "pokemon_offset": -4,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "EXEGGUTOR": {
   "category": "COCONUT",
   "desc": "It is called \u201cThe Walking Tropical\nRainforest.\u201d Each of the nuts has\na face and a will of its own.",
   "height": 20,
-  "weight": 1200
+  "weight": 1200,
+  "pokemon_scale": 283,
+  "pokemon_offset": 0,
+  "trainer_scale": 376,
+  "trainer_offset": 7
  },
  "CUBONE": {
   "category": "LONELY",
   "desc": "It wears the skull of its dead mother on\nits head. When it becomes lonesome, it is\nsaid to cry loudly.",
   "height": 4,
-  "weight": 65
+  "weight": 65,
+  "pokemon_scale": 545,
+  "pokemon_offset": 19,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MAROWAK": {
   "category": "BONE KEEPER",
   "desc": "It is small and was originally very weak.\nIts temperament turned ferocious when it\nbegan using bones.",
   "height": 10,
-  "weight": 450
+  "weight": 450,
+  "pokemon_scale": 293,
+  "pokemon_offset": 12,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "HITMONLEE": {
   "category": "KICKING",
   "desc": "The legs freely contract and stretch.\nThe stretchy legs allow it to hit a\ndistant foe with a rising kick.",
   "height": 15,
-  "weight": 498
+  "weight": 498,
+  "pokemon_scale": 256,
+  "pokemon_offset": 0,
+  "trainer_scale": 273,
+  "trainer_offset": -2
  },
  "HITMONCHAN": {
   "category": "PUNCHING",
   "desc": "The spirit of a pro boxer has infused this\nPOK\u00e9MON. It throws punches that are\nfaster than a bullet train.",
   "height": 14,
-  "weight": 502
+  "weight": 502,
+  "pokemon_scale": 256,
+  "pokemon_offset": 1,
+  "trainer_scale": 264,
+  "trainer_offset": -2
  },
  "LICKITUNG": {
   "category": "LICKING",
   "desc": "Its tongue is twice the length of its\nbody. It can be moved like an arm for\ngrabbing food and attacking.",
   "height": 12,
-  "weight": 655
+  "weight": 655,
+  "pokemon_scale": 272,
+  "pokemon_offset": 3,
+  "trainer_scale": 272,
+  "trainer_offset": -3
  },
  "KOFFING": {
   "category": "POISON GAS",
   "desc": "Its thin, balloon-like body is inflated by\nhorribly toxic gases. It reeks when it is\nnearby.",
   "height": 6,
-  "weight": 10
+  "weight": 10,
+  "pokemon_scale": 369,
+  "pokemon_offset": -1,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "WEEZING": {
   "category": "POISON GAS",
   "desc": "Very rarely, a sudden mutation can result\nin two small KOFFING twins becoming\nconjoined as a WEEZING.",
   "height": 12,
-  "weight": 95
+  "weight": 95,
+  "pokemon_scale": 321,
+  "pokemon_offset": -1,
+  "trainer_scale": 276,
+  "trainer_offset": -1
  },
  "RHYHORN": {
   "category": "SPIKES",
   "desc": "Strong, but not too bright, this POK\u00e9MON\ncan shatter even a skyscraper with its\ncharging TACKLES.",
   "height": 10,
-  "weight": 1150
+  "weight": 1150,
+  "pokemon_scale": 291,
+  "pokemon_offset": 7,
+  "trainer_scale": 276,
+  "trainer_offset": -2
  },
  "RHYDON": {
   "category": "DRILL",
   "desc": "It begins walking on its hind legs after\nevolution. It can punch holes through\nboulders with its horn.",
   "height": 19,
-  "weight": 1200
+  "weight": 1200,
+  "pokemon_scale": 272,
+  "pokemon_offset": -1,
+  "trainer_scale": 344,
+  "trainer_offset": 3
  },
  "CHANSEY": {
   "category": "EGG",
   "desc": "It lays several eggs a day. The eggs are\napparently rich in nutrients and extremely\ndelicious.",
   "height": 11,
-  "weight": 346
+  "weight": 346,
+  "pokemon_scale": 257,
+  "pokemon_offset": 6,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "TANGELA": {
   "category": "VINE",
   "desc": "Blue plant vines cloak the POK\u00e9MON's\nidentity in a tangled mass. It entangles\nanything that gets close.",
   "height": 10,
-  "weight": 350
+  "weight": 350,
+  "pokemon_scale": 320,
+  "pokemon_offset": 9,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "KANGASKHAN": {
   "category": "PARENT",
   "desc": "The female raises its offspring in a pouch\non its belly. It is skilled at attacking\nusing COMET PUNCH.",
   "height": 22,
-  "weight": 800
+  "weight": 800,
+  "pokemon_scale": 257,
+  "pokemon_offset": -3,
+  "trainer_scale": 349,
+  "trainer_offset": 5
  },
  "HORSEA": {
   "category": "DRAGON",
   "desc": "It maintains balance using its tail, which\nis wound up like a coil. It may spray ink\nfrom its mouth.",
   "height": 4,
-  "weight": 80
+  "weight": 80,
+  "pokemon_scale": 399,
+  "pokemon_offset": -1,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SEADRA": {
   "category": "DRAGON",
   "desc": "Its body bristles with sharp spikes.\nCarelessly trying to touch it could cause\nfainting from the spikes.",
   "height": 12,
-  "weight": 250
+  "weight": 250,
+  "pokemon_scale": 296,
+  "pokemon_offset": 3,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "GOLDEEN": {
   "category": "GOLDFISH",
   "desc": "Its dorsal and pectoral fins are strongly\ndeveloped like muscles. It can swim at a\nspeed of five knots.",
   "height": 6,
-  "weight": 150
+  "weight": 150,
+  "pokemon_scale": 379,
+  "pokemon_offset": 4,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SEAKING": {
   "category": "GOLDFISH",
   "desc": "The horn on its head is sharp like a\ndrill. It bores a hole in a boulder to\nmake its nest.",
   "height": 13,
-  "weight": 390
+  "weight": 390,
+  "pokemon_scale": 304,
+  "pokemon_offset": 1,
+  "trainer_scale": 288,
+  "trainer_offset": -2
  },
  "STARYU": {
   "category": "STAR SHAPE",
   "desc": "It appears in large numbers by seashores.\nAt night, its central core flashes with a\nred light.",
   "height": 8,
-  "weight": 345
+  "weight": 345,
+  "pokemon_scale": 326,
+  "pokemon_offset": 1,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "STARMIE": {
   "category": "MYSTERIOUS",
   "desc": "This POK\u00e9MON has a geometric body.\nBecause of its body, the locals suspect\nthat it is an alien creature.",
   "height": 11,
-  "weight": 800
+  "weight": 800,
+  "pokemon_scale": 301,
+  "pokemon_offset": 3,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MR_MIME": {
   "category": "BARRIER",
   "desc": "It is adept at conning people. It is said\nto be able to create walls out of thin\nair by miming.",
   "height": 13,
-  "weight": 545
+  "weight": 545,
+  "pokemon_scale": 258,
+  "pokemon_offset": 4,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SCYTHER": {
   "category": "MANTIS",
   "desc": "It tears and shreds prey with its wickedly\nsharp scythes. It very rarely spreads its\nwings to fly.",
   "height": 15,
-  "weight": 560
+  "weight": 560,
+  "pokemon_scale": 272,
+  "pokemon_offset": 0,
+  "trainer_scale": 293,
+  "trainer_offset": 1
  },
  "JYNX": {
   "category": "HUMAN SHAPE",
   "desc": "It speaks using a language that sounds\nhuman. Research is under way to determine\nwhat is being said.",
   "height": 14,
-  "weight": 406
+  "weight": 406,
+  "pokemon_scale": 256,
+  "pokemon_offset": 3,
+  "trainer_scale": 300,
+  "trainer_offset": 1
  },
  "ELECTABUZZ": {
   "category": "ELECTRIC",
   "desc": "It loves to feed on strong electricity.\nIt occasionally appears around large\npower plants and so on.",
   "height": 11,
-  "weight": 300
+  "weight": 300,
+  "pokemon_scale": 330,
+  "pokemon_offset": 7,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MAGMAR": {
   "category": "SPITFIRE",
   "desc": "Found near the mouth of a volcano.\nThis fire-breather's body temperature is\nnearly 2,200 degrees Fahrenheit.",
   "height": 13,
-  "weight": 445
+  "weight": 445,
+  "pokemon_scale": 293,
+  "pokemon_offset": 4,
+  "trainer_scale": 272,
+  "trainer_offset": -2
  },
  "PINSIR": {
   "category": "STAG BEETLE",
   "desc": "Its two long pincer horns are powerful.\nOnce they grip an enemy, they won't\nrelease until the foe is torn.",
   "height": 15,
-  "weight": 550
+  "weight": 550,
+  "pokemon_scale": 256,
+  "pokemon_offset": 1,
+  "trainer_scale": 257,
+  "trainer_offset": -2
  },
  "TAUROS": {
   "category": "WILD BULL",
   "desc": "When it is about to TACKLE, it whips\nits body repeatedly with its three\nlong tails.",
   "height": 14,
-  "weight": 884
+  "weight": 884,
+  "pokemon_scale": 256,
+  "pokemon_offset": 2,
+  "trainer_scale": 312,
+  "trainer_offset": 3
  },
  "MAGIKARP": {
   "category": "FISH",
   "desc": "It is virtually worthless in terms of both\npower and speed. It is the most weak and\npathetic POK\u00e9MON in the world.",
   "height": 9,
-  "weight": 100
+  "weight": 100,
+  "pokemon_scale": 317,
+  "pokemon_offset": 4,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "GYARADOS": {
   "category": "ATROCIOUS",
   "desc": "It has an extremely aggressive nature.\nThe HYPER BEAM it shoots from its mouth\ntotally incinerates all targets.",
   "height": 65,
-  "weight": 2350
+  "weight": 2350,
+  "pokemon_scale": 288,
+  "pokemon_offset": -1,
+  "trainer_scale": 512,
+  "trainer_offset": 11
  },
  "LAPRAS": {
   "category": "TRANSPORT",
   "desc": "Its high intelligence enables it to\nunderstand human speech. It likes to ferry\npeople on its back.",
   "height": 25,
-  "weight": 2200
+  "weight": 2200,
+  "pokemon_scale": 256,
+  "pokemon_offset": 0,
+  "trainer_scale": 425,
+  "trainer_offset": 8
  },
  "DITTO": {
   "category": "TRANSFORM",
   "desc": "It can freely recombine its own cellular\nstructure to transform into other life-\nforms.",
   "height": 3,
-  "weight": 40
+  "weight": 40,
+  "pokemon_scale": 602,
+  "pokemon_offset": 21,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "EEVEE": {
   "category": "EVOLUTION",
   "desc": "An extremely rare POK\u00e9MON that may\nevolve in a number of different ways\ndepending on stimuli.",
   "height": 3,
-  "weight": 65
+  "weight": 65,
+  "pokemon_scale": 476,
+  "pokemon_offset": 17,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "VAPOREON": {
   "category": "BUBBLE JET",
   "desc": "Its body's cellular structure is similar to\nthe molecular composition of water.\nIt can melt invisibly in water.",
   "height": 10,
-  "weight": 290
+  "weight": 290,
+  "pokemon_scale": 316,
+  "pokemon_offset": 7,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "JOLTEON": {
   "category": "LIGHTNING",
   "desc": "If it is angered or startled, the fur all\nover its body bristles like sharp needles\nthat pierce foes.",
   "height": 8,
-  "weight": 245
+  "weight": 245,
+  "pokemon_scale": 283,
+  "pokemon_offset": 8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "FLAREON": {
   "category": "FLAME",
   "desc": "It has a flame bag inside its body. After\ninhaling deeply, it blows out flames of\nnearly 3,100 degrees Fahrenheit.",
   "height": 9,
-  "weight": 250
+  "weight": 250,
+  "pokemon_scale": 302,
+  "pokemon_offset": 11,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "PORYGON": {
   "category": "VIRTUAL",
   "desc": "Using the most advanced technologies,\nscientists finally succeeded in making the\nfirst artificial POK\u00e9MON.",
   "height": 8,
-  "weight": 365
+  "weight": 365,
+  "pokemon_scale": 328,
+  "pokemon_offset": 7,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "OMANYTE": {
   "category": "SPIRAL",
   "desc": "A prehistoric POK\u00e9MON that lived in the\nprimordial sea, it swims by twisting its\n10 tentacles about.",
   "height": 4,
-  "weight": 75
+  "weight": 75,
+  "pokemon_scale": 521,
+  "pokemon_offset": 20,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "OMASTAR": {
   "category": "SPIRAL",
   "desc": "Its tentacles are highly developed as if\nthey are hands and feet. As soon as it\nensnares prey, it bites.",
   "height": 10,
-  "weight": 350
+  "weight": 350,
+  "pokemon_scale": 307,
+  "pokemon_offset": 5,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "KABUTO": {
   "category": "SHELLFISH",
   "desc": "This POK\u00e9MON was regenerated from the\nfossil of an ancient creature. It protects\nitself with a hard shell.",
   "height": 5,
-  "weight": 115
+  "weight": 115,
+  "pokemon_scale": 438,
+  "pokemon_offset": 21,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "KABUTOPS": {
   "category": "SHELLFISH",
   "desc": "It swims freely through water. It catches\nprey with its scythe-like arms and drains\nthe victim's fluids.",
   "height": 13,
-  "weight": 405
+  "weight": 405,
+  "pokemon_scale": 271,
+  "pokemon_offset": 1,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "AERODACTYL": {
   "category": "FOSSIL",
   "desc": "It was regenerated from a dinosaur's\ngenetic matter that was found in amber.\nIt flies with high-pitched cries.",
   "height": 18,
-  "weight": 590
+  "weight": 590,
+  "pokemon_scale": 275,
+  "pokemon_offset": -1,
+  "trainer_scale": 317,
+  "trainer_offset": 2
  },
  "SNORLAX": {
   "category": "SLEEPING",
   "desc": "It is not satisfied unless it eats over 880\npounds of food every day. When it is done\neating, it goes promptly to sleep.",
   "height": 21,
-  "weight": 4600
+  "weight": 4600,
+  "pokemon_scale": 275,
+  "pokemon_offset": 1,
+  "trainer_scale": 408,
+  "trainer_offset": 7
  },
  "ARTICUNO": {
   "category": "FREEZE",
   "desc": "One of the legendary bird POK\u00e9MON.\nWith its long tail trailing behind, its\nflying form is magnificent.",
   "height": 17,
-  "weight": 554
+  "weight": 554,
+  "pokemon_scale": 278,
+  "pokemon_offset": 0,
+  "trainer_scale": 308,
+  "trainer_offset": 1
  },
  "ZAPDOS": {
   "category": "ELECTRIC",
   "desc": "One of the legendary bird POK\u00e9MON.\nWhile it is flying, it makes crackling and\nsnapping sounds.",
   "height": 16,
-  "weight": 526
+  "weight": 526,
+  "pokemon_scale": 275,
+  "pokemon_offset": 1,
+  "trainer_scale": 330,
+  "trainer_offset": 3
  },
  "MOLTRES": {
   "category": "FLAME",
   "desc": "One of the legendary bird POK\u00e9MON.\nThose seeing it are overwhelmed by its\norange wings that seem to be on fire.",
   "height": 20,
-  "weight": 600
+  "weight": 600,
+  "pokemon_scale": 270,
+  "pokemon_offset": 1,
+  "trainer_scale": 379,
+  "trainer_offset": 6
  },
  "DRATINI": {
   "category": "DRAGON",
   "desc": "Even the young can exceed 6.5 feet in\nlength. It grows larger by repeatedly\nshedding skin.",
   "height": 18,
-  "weight": 33
+  "weight": 33,
+  "pokemon_scale": 256,
+  "pokemon_offset": 8,
+  "trainer_scale": 386,
+  "trainer_offset": 6
  },
  "DRAGONAIR": {
   "category": "DRAGON",
   "desc": "It is said to live in seas and lakes.\nEven though it has no wings, it has been\nseen flying occasionally.",
   "height": 40,
-  "weight": 165
+  "weight": 165,
+  "pokemon_scale": 274,
+  "pokemon_offset": 0,
+  "trainer_scale": 423,
+  "trainer_offset": 6
  },
  "DRAGONITE": {
   "category": "DRAGON",
   "desc": "It can fly in spite of its big and bulky\nphysique. It circles the globe in just\n16 hours.",
   "height": 22,
-  "weight": 2100
+  "weight": 2100,
+  "pokemon_scale": 283,
+  "pokemon_offset": -1,
+  "trainer_scale": 342,
+  "trainer_offset": 4
  },
  "MEWTWO": {
   "category": "GENETIC",
   "desc": "A POK\u00e9MON whose genetic code was\nrepeatedly recombined for research.\nIt turned vicious as a result.",
   "height": 20,
-  "weight": 1220
+  "weight": 1220,
+  "pokemon_scale": 276,
+  "pokemon_offset": -1,
+  "trainer_scale": 342,
+  "trainer_offset": 5
  },
  "MEW": {
   "category": "NEW SPECIES",
   "desc": "A POK\u00e9MON of South America that was\nthought to have been extinct. It is very\nintelligent and learns any move.",
   "height": 4,
-  "weight": 40
+  "weight": 40,
+  "pokemon_scale": 460,
+  "pokemon_offset": -2,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "BAYLEEF": {
   "category": "LEAF",
   "desc": "A spicy aroma emanates from around its\nneck. The aroma acts as a stimulant to\nrestore health.",
   "height": 12,
-  "weight": 158
+  "weight": 158,
+  "pokemon_scale": 296,
+  "pokemon_offset": 4,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MEGANIUM": {
   "category": "HERB",
   "desc": "MEGANIUM's breath has the power to revive\ndead grass and plants. It can make them\nhealthy again.",
   "height": 18,
-  "weight": 1005
+  "weight": 1005,
+  "pokemon_scale": 286,
+  "pokemon_offset": 0,
+  "trainer_scale": 317,
+  "trainer_offset": 2
  },
  "CYNDAQUIL": {
   "category": "FIRE MOUSE",
   "desc": "It usually stays hunched over. If it is\nangry or surprised, it shoots flames out\nof its back.",
   "height": 5,
-  "weight": 79
+  "weight": 79,
+  "pokemon_scale": 539,
+  "pokemon_offset": 19,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "QUILAVA": {
   "category": "VOLCANO",
   "desc": "This POK\u00e9MON is fully covered by\nnonflammable fur. It can withstand any\nkind of fire attack.",
   "height": 9,
-  "weight": 190
+  "weight": 190,
+  "pokemon_scale": 329,
+  "pokemon_offset": 10,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "TYPHLOSION": {
   "category": "VOLCANO",
   "desc": "It has a secret, devastating move. It\nrubs its blazing fur together to cause\nhuge explosions.",
   "height": 17,
-  "weight": 795
+  "weight": 795,
+  "pokemon_scale": 284,
+  "pokemon_offset": -1,
+  "trainer_scale": 287,
+  "trainer_offset": 0
  },
  "TOTODILE": {
   "category": "BIG JAW",
   "desc": "It is small but rough and tough. It won't\nhesitate to take a bite out of anything\nthat moves.",
   "height": 6,
-  "weight": 95
+  "weight": 95,
+  "pokemon_scale": 487,
+  "pokemon_offset": 20,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "CROCONAW": {
   "category": "BIG JAW",
   "desc": "It opens its huge jaws wide when\nattacking. If it loses any fangs while\nbiting, they grow back in.",
   "height": 11,
-  "weight": 250
+  "weight": 250,
+  "pokemon_scale": 378,
+  "pokemon_offset": 11,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "FERALIGATR": {
   "category": "BIG JAW",
   "desc": "It is hard for it to support its own\nweight out of water, so it gets down on\nall fours. But it moves fast.",
   "height": 23,
-  "weight": 888
+  "weight": 888,
+  "pokemon_scale": 282,
+  "pokemon_offset": -1,
+  "trainer_scale": 375,
+  "trainer_offset": 6
  },
  "SENTRET": {
   "category": "SCOUT",
   "desc": "It stands on its tail so it can see a long\nway. If it spots an enemy, it cries loudly\nto warn its kind.",
   "height": 8,
-  "weight": 60
+  "weight": 60,
+  "pokemon_scale": 439,
+  "pokemon_offset": 12,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "FURRET": {
   "category": "LONG BODY",
   "desc": "There is no telling where its tail begins.\nDespite its short legs, it is quick at\nhunting RATTATA.",
   "height": 18,
-  "weight": 325
+  "weight": 325,
+  "pokemon_scale": 346,
+  "pokemon_offset": 10,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "HOOTHOOT": {
   "category": "OWL",
   "desc": "It has a perfect sense of time. Whatever\nhappens, it keeps rhythm by precisely\ntilting its head in time.",
   "height": 7,
-  "weight": 212
+  "weight": 212,
+  "pokemon_scale": 380,
+  "pokemon_offset": 15,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "NOCTOWL": {
   "category": "OWL",
   "desc": "When it needs to think, it rotates its head\n180 degrees to sharpen its intellectual\npower.",
   "height": 16,
-  "weight": 408
+  "weight": 408,
+  "pokemon_scale": 278,
+  "pokemon_offset": 2,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "LEDYBA": {
   "category": "FIVE STAR",
   "desc": "When the weather turns cold, numerous\nLEDYBA gather from everywhere to cluster\nand keep each other warm.",
   "height": 10,
-  "weight": 108
+  "weight": 108,
+  "pokemon_scale": 256,
+  "pokemon_offset": 4,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "LEDIAN": {
   "category": "FIVE STAR",
   "desc": "The star patterns on its back grow larger\nor smaller depending on the number of\nstars in the night sky.",
   "height": 14,
-  "weight": 356
+  "weight": 356,
+  "pokemon_scale": 256,
+  "pokemon_offset": 1,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SPINARAK": {
   "category": "STRING SPIT",
   "desc": "It spins a web using fine--but durable--\nthread. It then waits patiently for prey\nto be trapped.",
   "height": 5,
-  "weight": 85
+  "weight": 85,
+  "pokemon_scale": 414,
+  "pokemon_offset": 20,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "ARIADOS": {
   "category": "LONG LEG",
   "desc": "A single strand of a special string is\nendlessly spun out of its rear. The string\nleads back to its nest.",
   "height": 11,
-  "weight": 335
+  "weight": 335,
+  "pokemon_scale": 316,
+  "pokemon_offset": 7,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "CROBAT": {
   "category": "BAT",
   "desc": "The development of wings on its legs\nenables it to fly fast but also makes it\ntough to stop and rest.",
   "height": 18,
-  "weight": 750
+  "weight": 750,
+  "pokemon_scale": 279,
+  "pokemon_offset": -1,
+  "trainer_scale": 313,
+  "trainer_offset": 2
  },
  "CHINCHOU": {
   "category": "ANGLER",
   "desc": "On the dark ocean floor, its only means\nof communication is its constantly\nflashing lights.",
   "height": 5,
-  "weight": 120
+  "weight": 120,
+  "pokemon_scale": 424,
+  "pokemon_offset": -2,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "LANTURN": {
   "category": "LIGHT",
   "desc": "It blinds prey with an intense burst of\nlight, then swallows the immobilized prey\nin a single gulp.",
   "height": 12,
-  "weight": 225
+  "weight": 225,
+  "pokemon_scale": 269,
+  "pokemon_offset": 6,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "PICHU": {
   "category": "TINY MOUSE",
   "desc": "Despite its small size, it can zap even\nadult humans. However, if it does so, it\nalso surprises itself.",
   "height": 3,
-  "weight": 20
+  "weight": 20,
+  "pokemon_scale": 508,
+  "pokemon_offset": 17,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "CLEFFA": {
   "category": "STAR SHAPE",
   "desc": "When numerous meteors illuminate the\nnight sky, sightings of CLEFFA strangely\nincrease.",
   "height": 3,
-  "weight": 30
+  "weight": 30,
+  "pokemon_scale": 462,
+  "pokemon_offset": 22,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "IGGLYBUFF": {
   "category": "BALLOON",
   "desc": "Its extremely flexible and elastic body\nmakes it bounce continuously--anytime,\nanywhere.",
   "height": 3,
-  "weight": 10
+  "weight": 10,
+  "pokemon_scale": 457,
+  "pokemon_offset": -1,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "TOGEPI": {
   "category": "SPIKE BALL",
   "desc": "A proverb claims that happiness will come\nto anyone who can make a sleeping TOGEPI\nstand up.",
   "height": 3,
-  "weight": 15
+  "weight": 15,
+  "pokemon_scale": 507,
+  "pokemon_offset": 21,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "TOGETIC": {
   "category": "HAPPINESS",
   "desc": "It grows dispirited if it is not with kind\npeople. It can float in midair without\nmoving its wings.",
   "height": 6,
-  "weight": 32
+  "weight": 32,
+  "pokemon_scale": 424,
+  "pokemon_offset": 15,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "NATU": {
   "category": "TINY BIRD",
   "desc": "It usually forages for food on the ground\nbut may, on rare occasions, hop onto\nbranches to peck at shoots.",
   "height": 2,
-  "weight": 20
+  "weight": 20,
+  "pokemon_scale": 610,
+  "pokemon_offset": 23,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "XATU": {
   "category": "MYSTIC",
   "desc": "In South America, it is said that its right\neye sees the future and its left eye\nviews the past.",
   "height": 15,
-  "weight": 150
+  "weight": 150,
+  "pokemon_scale": 258,
+  "pokemon_offset": 4,
+  "trainer_scale": 317,
+  "trainer_offset": 3
  },
  "MAREEP": {
   "category": "WOOL",
   "desc": "Its fleece grows continually. In the\nsummer, the fleece is fully shed, but it\ngrows back in a week.",
   "height": 6,
-  "weight": 78
+  "weight": 78,
+  "pokemon_scale": 379,
+  "pokemon_offset": 18,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "FLAAFFY": {
   "category": "WOOL",
   "desc": "Its fluffy fleece easily stores\nelectricity. Its rubbery hide keeps it\nfrom being electrocuted.",
   "height": 8,
-  "weight": 133
+  "weight": 133,
+  "pokemon_scale": 372,
+  "pokemon_offset": 13,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "AMPHAROS": {
   "category": "LIGHT",
   "desc": "The bright light on its tail can be seen\nfar away. It has been treasured since\nancient times as a beacon.",
   "height": 14,
-  "weight": 615
+  "weight": 615,
+  "pokemon_scale": 275,
+  "pokemon_offset": 2,
+  "trainer_scale": 283,
+  "trainer_offset": -1
  },
  "BELLOSSOM": {
   "category": "FLOWER",
   "desc": "Plentiful in the tropics. When it dances,\nits petals rub together and make a\npleasant ringing sound.",
   "height": 4,
-  "weight": 58
+  "weight": 58,
+  "pokemon_scale": 472,
+  "pokemon_offset": 19,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MARILL": {
   "category": "AQUA MOUSE",
   "desc": "The end of its tail serves as a buoy that\nkeeps it from drowning, even in a vicious\ncurrent.",
   "height": 4,
-  "weight": 85
+  "weight": 85,
+  "pokemon_scale": 476,
+  "pokemon_offset": 19,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "AZUMARILL": {
   "category": "AQUA RABBIT",
   "desc": "When it plays in water, it rolls up its\nelongated ears to prevent their insides\nfrom getting wet.",
   "height": 8,
-  "weight": 285
+  "weight": 285,
+  "pokemon_scale": 448,
+  "pokemon_offset": 15,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SUDOWOODO": {
   "category": "IMITATION",
   "desc": "It disguises itself as a tree to avoid\nattack. It hates water, so it will\ndisappear if it starts raining.",
   "height": 12,
-  "weight": 380
+  "weight": 380,
+  "pokemon_scale": 305,
+  "pokemon_offset": 7,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "POLITOED": {
   "category": "FROG",
   "desc": "Whenever three or more of these get\ntogether, they sing in a loud voice that\nsounds like bellowing.",
   "height": 11,
-  "weight": 339
+  "weight": 339,
+  "pokemon_scale": 289,
+  "pokemon_offset": 5,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "HOPPIP": {
   "category": "COTTONWEED",
   "desc": "Its body is so light, it must grip the\nground firmly with its feet to keep from\nbeing blown away.",
   "height": 4,
-  "weight": 5
+  "weight": 5,
+  "pokemon_scale": 562,
+  "pokemon_offset": -7,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SKIPLOOM": {
   "category": "COTTONWEED",
   "desc": "It spreads its petals to absorb sunlight.\nIt also floats in the air to get closer to\nthe sun.",
   "height": 6,
-  "weight": 10
+  "weight": 10,
+  "pokemon_scale": 387,
+  "pokemon_offset": 0,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "JUMPLUFF": {
   "category": "COTTONWEED",
   "desc": "It drifts on seasonal winds and spreads\nits cotton-like spores all over the world \nto make more offspring.",
   "height": 8,
-  "weight": 30
+  "weight": 30,
+  "pokemon_scale": 418,
+  "pokemon_offset": -4,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "AIPOM": {
   "category": "LONG TAIL",
   "desc": "It lives atop tall trees. When leaping\nfrom branch to branch, it deftly uses its\ntail for balance.",
   "height": 8,
-  "weight": 115
+  "weight": 115,
+  "pokemon_scale": 363,
+  "pokemon_offset": 8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SUNKERN": {
   "category": "SEED",
   "desc": "It lives by drinking only dewdrops from\nunder the leaves of plants. It is said\nthat it eats nothing else.",
   "height": 3,
-  "weight": 18
+  "weight": 18,
+  "pokemon_scale": 541,
+  "pokemon_offset": 0,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SUNFLORA": {
   "category": "SUN",
   "desc": "In the daytime, it rushes about in a\nhectic manner, but it comes to a complete\nstop when the sun sets.",
   "height": 8,
-  "weight": 85
+  "weight": 85,
+  "pokemon_scale": 374,
+  "pokemon_offset": 12,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "YANMA": {
   "category": "CLEAR WING",
   "desc": "Its large eyes can scan 360 degrees.\nIt looks in all directions to seek out\ninsects as its prey.",
   "height": 12,
-  "weight": 380
+  "weight": 380,
+  "pokemon_scale": 274,
+  "pokemon_offset": -4,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "WOOPER": {
   "category": "WATER FISH",
   "desc": "When it walks around on the ground,\nit coats its body with a slimy, poisonous\nfilm.",
   "height": 4,
-  "weight": 85
+  "weight": 85,
+  "pokemon_scale": 479,
+  "pokemon_offset": 20,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "QUAGSIRE": {
   "category": "WATER FISH",
   "desc": "Due to its relaxed and carefree attitude,\nit often bumps its head on boulders and\nboat hulls as it swims.",
   "height": 14,
-  "weight": 750
+  "weight": 750,
+  "pokemon_scale": 273,
+  "pokemon_offset": 4,
+  "trainer_scale": 273,
+  "trainer_offset": -2
  },
  "ESPEON": {
   "category": "SUN",
   "desc": "By reading air currents, it can predict\nthings such as the weather or its foe's\nnext move.",
   "height": 9,
-  "weight": 265
+  "weight": 265,
+  "pokemon_scale": 363,
+  "pokemon_offset": 12,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "UMBREON": {
   "category": "MOONLIGHT",
   "desc": "When darkness falls, the rings on its body\nbegin to glow, striking fear in the hearts\nof anyone nearby.",
   "height": 10,
-  "weight": 270
+  "weight": 270,
+  "pokemon_scale": 317,
+  "pokemon_offset": 9,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MURKROW": {
   "category": "DARKNESS",
   "desc": "It is said that when chased, it lures its\nattacker onto dark mountain trails where\nthe foe will get lost.",
   "height": 5,
-  "weight": 21
+  "weight": 21,
+  "pokemon_scale": 401,
+  "pokemon_offset": -8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SLOWKING": {
   "category": "ROYAL",
   "desc": "When its head was bitten, toxins entered\nSLOWPOKE's head and unlocked an\nextraordinary power.",
   "height": 20,
-  "weight": 795
+  "weight": 795,
+  "pokemon_scale": 265,
+  "pokemon_offset": -1,
+  "trainer_scale": 330,
+  "trainer_offset": 4
  },
  "MISDREAVUS": {
   "category": "SCREECH",
   "desc": "It loves to bite and yank people's hair\nfrom behind without warning, just to see\ntheir shocked reactions.",
   "height": 7,
-  "weight": 10
+  "weight": 10,
+  "pokemon_scale": 407,
+  "pokemon_offset": -8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "UNOWN": {
   "category": "SYMBOL",
   "desc": "Its flat, thin body is always stuck on\nwalls. Its shape appears to have some\nmeaning.",
   "height": 5,
-  "weight": 50
+  "weight": 50,
+  "pokemon_scale": 411,
+  "pokemon_offset": 2,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "WOBBUFFET": {
   "category": "PATIENT",
   "desc": "To keep its pitch-black tail hidden, it\nlives quietly in the darkness. It is never\nfirst to attack.",
   "height": 13,
-  "weight": 285
+  "weight": 285,
+  "pokemon_scale": 274,
+  "pokemon_offset": 4,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "GIRAFARIG": {
   "category": "LONG NECK",
   "desc": "Its tail, which also contains a small\nbrain, may bite on its own if it notices an\nalluring smell.",
   "height": 15,
-  "weight": 415
+  "weight": 415,
+  "pokemon_scale": 281,
+  "pokemon_offset": 2,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "PINECO": {
   "category": "BAGWORM",
   "desc": "It hangs and waits for flying-insect prey\nto come near. It does not move about\nmuch on its own.",
   "height": 6,
-  "weight": 72
+  "weight": 72,
+  "pokemon_scale": 445,
+  "pokemon_offset": 2,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "FORRETRESS": {
   "category": "BAGWORM",
   "desc": "It remains immovably rooted to its tree.\nIt scatters pieces of its hard shell to\ndrive its enemies away.",
   "height": 12,
-  "weight": 1258
+  "weight": 1258,
+  "pokemon_scale": 293,
+  "pokemon_offset": 5,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "DUNSPARCE": {
   "category": "LAND SNAKE",
   "desc": "If spotted, it escapes by burrowing with\nits tail. It can hover just slightly using\nits wings.",
   "height": 15,
-  "weight": 140
+  "weight": 140,
+  "pokemon_scale": 284,
+  "pokemon_offset": 15,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "GLIGAR": {
   "category": "FLYSCORPION",
   "desc": "It usually clings to cliffs. When it spots\nits prey, it spreads its wings and glides\ndown to attack.",
   "height": 11,
-  "weight": 648
+  "weight": 648,
+  "pokemon_scale": 350,
+  "pokemon_offset": -1,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "STEELIX": {
   "category": "IRON SNAKE",
   "desc": "It is said that if an ONIX lives for over\n100 years, its composition changes to\nbecome diamond-like.",
   "height": 92,
-  "weight": 4000
+  "weight": 4000,
+  "pokemon_scale": 278,
+  "pokemon_offset": -1,
+  "trainer_scale": 557,
+  "trainer_offset": 13
  },
  "SNUBBULL": {
   "category": "FAIRY",
   "desc": "It has an active, playful nature. Many\nwomen like to frolic with it because of\nits affectionate ways.",
   "height": 6,
-  "weight": 78
+  "weight": 78,
+  "pokemon_scale": 465,
+  "pokemon_offset": 18,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "GRANBULL": {
   "category": "FAIRY",
   "desc": "Because its fangs are too heavy, it\nalways keeps its head tilted down.\nHowever, its BITE is powerful.",
   "height": 14,
-  "weight": 487
+  "weight": 487,
+  "pokemon_scale": 256,
+  "pokemon_offset": 3,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "QWILFISH": {
   "category": "BALLOON",
   "desc": "The small spikes covering its body\ndeveloped from scales. They inject a\ntoxin that causes fainting.",
   "height": 5,
-  "weight": 39
+  "weight": 39,
+  "pokemon_scale": 430,
+  "pokemon_offset": 0,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SCIZOR": {
   "category": "PINCER",
   "desc": "Its wings are not used for flying.\nThey are flapped at high speed to adjust\nits body temperature.",
   "height": 18,
-  "weight": 1180
+  "weight": 1180,
+  "pokemon_scale": 282,
+  "pokemon_offset": 0,
+  "trainer_scale": 282,
+  "trainer_offset": 0
  },
  "SHUCKLE": {
   "category": "MOLD",
   "desc": "It stores BERRIES inside its shell.\nTo avoid attacks, it hides beneath rocks\nand remains completely still.",
   "height": 6,
-  "weight": 205
+  "weight": 205,
+  "pokemon_scale": 485,
+  "pokemon_offset": 16,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "HERACROSS": {
   "category": "SINGLE HORN",
   "desc": "Usually docile, but if disturbed while\nsipping honey, it chases off the intruder\nwith its horn.",
   "height": 15,
-  "weight": 540
+  "weight": 540,
+  "pokemon_scale": 285,
+  "pokemon_offset": 0,
+  "trainer_scale": 283,
+  "trainer_offset": -2
  },
  "SNEASEL": {
   "category": "SHARP CLAW",
   "desc": "Vicious in nature, it drives PIDGEY from\ntheir nests and feasts on the eggs that\nare left behind.",
   "height": 9,
-  "weight": 280
+  "weight": 280,
+  "pokemon_scale": 413,
+  "pokemon_offset": -3,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "TEDDIURSA": {
   "category": "LITTLE BEAR",
   "desc": "Before food becomes scarce in wintertime,\nits habit is to hoard food in many hidden\nlocations.",
   "height": 6,
-  "weight": 88
+  "weight": 88,
+  "pokemon_scale": 455,
+  "pokemon_offset": 17,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "URSARING": {
   "category": "HIBERNATOR",
   "desc": "With its ability to distinguish any smell,\nit unfailingly finds all food buried deep\nunderground.",
   "height": 18,
-  "weight": 1258
+  "weight": 1258,
+  "pokemon_scale": 275,
+  "pokemon_offset": 0,
+  "trainer_scale": 280,
+  "trainer_offset": 0
  },
  "SLUGMA": {
   "category": "LAVA",
   "desc": "A common sight in volcanic areas, it\nslowly slithers around in a constant\nsearch for warm places.",
   "height": 7,
-  "weight": 350
+  "weight": 350,
+  "pokemon_scale": 329,
+  "pokemon_offset": 14,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MAGCARGO": {
   "category": "LAVA",
   "desc": "Its brittle shell occasionally spouts\nintense flames that circulate throughout\nits body.",
   "height": 8,
-  "weight": 550
+  "weight": 550,
+  "pokemon_scale": 332,
+  "pokemon_offset": 14,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SWINUB": {
   "category": "PIG",
   "desc": "If it smells something enticing, it dashes\noff headlong to find the source of the\naroma.",
   "height": 4,
-  "weight": 65
+  "weight": 65,
+  "pokemon_scale": 324,
+  "pokemon_offset": 19,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "PILOSWINE": {
   "category": "SWINE",
   "desc": "If it charges at an enemy, the hairs on\nits back stand up straight. It is very\nsensitive to sound.",
   "height": 11,
-  "weight": 558
+  "weight": 558,
+  "pokemon_scale": 306,
+  "pokemon_offset": 8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "CORSOLA": {
   "category": "CORAL",
   "desc": "In a south sea nation, the people live in\ncommunities that are built on groups of\nthese POK\u00e9MON.",
   "height": 6,
-  "weight": 50
+  "weight": 50,
+  "pokemon_scale": 410,
+  "pokemon_offset": 15,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "REMORAID": {
   "category": "JET",
   "desc": "Using its dorsal fin as a suction pad, it\nclings to a MANTINE's underside to\nscavenge for leftovers.",
   "height": 6,
-  "weight": 120
+  "weight": 120,
+  "pokemon_scale": 316,
+  "pokemon_offset": 4,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "OCTILLERY": {
   "category": "JET",
   "desc": "It instinctively sneaks into rocky holes.\nIf it gets sleepy, it steals the nest of a\nfellow OCTILLERY.",
   "height": 9,
-  "weight": 285
+  "weight": 285,
+  "pokemon_scale": 296,
+  "pokemon_offset": 9,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "DELIBIRD": {
   "category": "DELIVERY",
   "desc": "It nests at the edge of sharp cliffs.\nIt spends all day carrying food to its\nawaiting chicks.",
   "height": 9,
-  "weight": 160
+  "weight": 160,
+  "pokemon_scale": 293,
+  "pokemon_offset": 8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MANTINE": {
   "category": "KITE",
   "desc": "Swimming freely in open seas, it may fly\nout of the water and over the waves if it\nbuilds up enough speed.",
   "height": 21,
-  "weight": 2200
+  "weight": 2200,
+  "pokemon_scale": 275,
+  "pokemon_offset": 0,
+  "trainer_scale": 360,
+  "trainer_offset": 6
  },
  "SKARMORY": {
   "category": "ARMOR BIRD",
   "desc": "After nesting in bramble bushes, the wings\nof its chicks grow hard from scratches by\nthorns.",
   "height": 17,
-  "weight": 505
+  "weight": 505,
+  "pokemon_scale": 285,
+  "pokemon_offset": 0,
+  "trainer_scale": 276,
+  "trainer_offset": 0
  },
  "HOUNDOUR": {
   "category": "DARK",
   "desc": "To corner prey, they check each other's\nlocation using barks that only they can\nunderstand.",
   "height": 6,
-  "weight": 108
+  "weight": 108,
+  "pokemon_scale": 393,
+  "pokemon_offset": 15,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "HOUNDOOM": {
   "category": "DARK",
   "desc": "Upon hearing its eerie howls, other\nPOK\u00e9MON get the shivers and head straight\nback to their nests.",
   "height": 14,
-  "weight": 350
+  "weight": 350,
+  "pokemon_scale": 256,
+  "pokemon_offset": 2,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "KINGDRA": {
   "category": "DRAGON",
   "desc": "It sleeps deep on the ocean floor to\nbuild its energy. It is said to cause\ntornadoes as it wakes.",
   "height": 18,
-  "weight": 1520
+  "weight": 1520,
+  "pokemon_scale": 257,
+  "pokemon_offset": 1,
+  "trainer_scale": 293,
+  "trainer_offset": 1
  },
  "PHANPY": {
   "category": "LONG NOSE",
   "desc": "As a sign of affection, it bumps with its\nsnout. However, it is so strong, it may\nsend you flying.",
   "height": 5,
-  "weight": 335
+  "weight": 335,
+  "pokemon_scale": 465,
+  "pokemon_offset": 20,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "DONPHAN": {
   "category": "ARMOR",
   "desc": "The longer and bigger its tusks, the\nhigher its rank in its herd. The tusks take\na long time to grow.",
   "height": 11,
-  "weight": 1200
+  "weight": 1200,
+  "pokemon_scale": 313,
+  "pokemon_offset": 9,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "PORYGON2": {
   "category": "VIRTUAL",
   "desc": "Further research enhanced its abilities.\nSometimes, it may exhibit motions that\nwere not programmed.",
   "height": 6,
-  "weight": 325
+  "weight": 325,
+  "pokemon_scale": 320,
+  "pokemon_offset": 15,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "STANTLER": {
   "category": "BIG HORN",
   "desc": "Those who stare at its antlers will\ngradually lose control of their senses\nand be unable to stand.",
   "height": 14,
-  "weight": 712
+  "weight": 712,
+  "pokemon_scale": 277,
+  "pokemon_offset": -1,
+  "trainer_scale": 277,
+  "trainer_offset": 0
  },
  "SMEARGLE": {
   "category": "PAINTER",
   "desc": "Once it becomes an adult, it has a\ntendency to let its comrades plant\nfootprints on its back.",
   "height": 12,
-  "weight": 580
+  "weight": 580,
+  "pokemon_scale": 287,
+  "pokemon_offset": 5,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "TYROGUE": {
   "category": "SCUFFLE",
   "desc": "Even though it is small, it can't be\nignored because it will slug any handy\ntarget without warning.",
   "height": 7,
-  "weight": 210
+  "weight": 210,
+  "pokemon_scale": 292,
+  "pokemon_offset": 8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "HITMONTOP": {
   "category": "HANDSTAND",
   "desc": "It launches kicks while spinning. If it\nspins at high speed, it may bore its way\ninto the ground.",
   "height": 14,
-  "weight": 480
+  "weight": 480,
+  "pokemon_scale": 256,
+  "pokemon_offset": 2,
+  "trainer_scale": 257,
+  "trainer_offset": -2
  },
  "SMOOCHUM": {
   "category": "KISS",
   "desc": "It always rocks its head slowly backwards\nand forwards as if it is trying to kiss\nsomeone.",
   "height": 4,
-  "weight": 60
+  "weight": 60,
+  "pokemon_scale": 440,
+  "pokemon_offset": 19,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "ELEKID": {
   "category": "ELECTRIC",
   "desc": "Even in the most vicious storm, this\nPOK\u00e9MON plays happily if thunder rumbles\nin the sky.",
   "height": 6,
-  "weight": 235
+  "weight": 235,
+  "pokemon_scale": 363,
+  "pokemon_offset": 13,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MAGBY": {
   "category": "LIVE COAL",
   "desc": "It is found in volcanic craters. Its body\nheat exceeds 1,100 degrees Fahrenheit,\nso don't underestimate it.",
   "height": 7,
-  "weight": 214
+  "weight": 214,
+  "pokemon_scale": 284,
+  "pokemon_offset": 11,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MILTANK": {
   "category": "MILK COW",
   "desc": "If it has just had a baby, the milk it\nproduces contains much more nutrition than\nusual.",
   "height": 12,
-  "weight": 755
+  "weight": 755,
+  "pokemon_scale": 280,
+  "pokemon_offset": 3,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "BLISSEY": {
   "category": "HAPPINESS",
   "desc": "It has a very compassionate nature. If it\nsees a sick POK\u00e9MON, it will nurse the\nsufferer back to health.",
   "height": 15,
-  "weight": 468
+  "weight": 468,
+  "pokemon_scale": 256,
+  "pokemon_offset": 3,
+  "trainer_scale": 310,
+  "trainer_offset": 3
  },
  "RAIKOU": {
   "category": "THUNDER",
   "desc": "This POK\u00e9MON races across the\nland while barking a cry that sounds\nlike crashing thunder.",
   "height": 19,
-  "weight": 1780
+  "weight": 1780,
+  "pokemon_scale": 283,
+  "pokemon_offset": 0,
+  "trainer_scale": 359,
+  "trainer_offset": 6
  },
  "ENTEI": {
   "category": "VOLCANO",
   "desc": "A POK\u00e9MON that races across the land.\nIt is said that one is born every time a\nnew volcano appears.",
   "height": 21,
-  "weight": 1980
+  "weight": 1980,
+  "pokemon_scale": 283,
+  "pokemon_offset": 0,
+  "trainer_scale": 370,
+  "trainer_offset": 7
  },
  "SUICUNE": {
   "category": "AURORA",
   "desc": "This POK\u00e9MON races across the land.\nIt is said that north winds will somehow\nblow whenever it appears.",
   "height": 20,
-  "weight": 1870
+  "weight": 1870,
+  "pokemon_scale": 286,
+  "pokemon_offset": 0,
+  "trainer_scale": 371,
+  "trainer_offset": 7
  },
  "LARVITAR": {
   "category": "ROCK SKIN",
   "desc": "It is born deep underground. It can't\nemerge until it has entirely consumed the\nsoil around it.",
   "height": 6,
-  "weight": 720
+  "weight": 720,
+  "pokemon_scale": 472,
+  "pokemon_offset": 16,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "PUPITAR": {
   "category": "HARD SHELL",
   "desc": "Even sealed in its shell, it can move\nfreely. Hard and fast, it has outstanding\ndestructive power.",
   "height": 12,
-  "weight": 1520
+  "weight": 1520,
+  "pokemon_scale": 292,
+  "pokemon_offset": 8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "LUGIA": {
   "category": "DIVING",
   "desc": "It is said to be the guardian of the seas.\nIt is rumored to have been seen on the\nnight of a storm.",
   "height": 52,
-  "weight": 2160
+  "weight": 2160,
+  "pokemon_scale": 283,
+  "pokemon_offset": 0,
+  "trainer_scale": 742,
+  "trainer_offset": 18
  },
  "HO_OH": {
   "category": "RAINBOW",
   "desc": "A legend says that its body glows in\nseven colors. A rainbow is said to form\nbehind it when it flies.",
   "height": 38,
-  "weight": 1990
+  "weight": 1990,
+  "pokemon_scale": 283,
+  "pokemon_offset": 0,
+  "trainer_scale": 620,
+  "trainer_offset": 16
  },
  "CELEBI": {
   "category": "TIME TRAVEL",
   "desc": "When CELEBI disappears deep in a forest,\nit is said to leave behind an egg it\nbrought from the future.",
   "height": 6,
-  "weight": 50
+  "weight": 50,
+  "pokemon_scale": 393,
+  "pokemon_offset": -10,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "TREECKO": {
   "category": "WOOD GECKO",
   "desc": "It quickly scales even vertical walls.\nIt senses humidity with its tail to predict\nthe next day's weather.",
   "height": 5,
-  "weight": 50
+  "weight": 50,
+  "pokemon_scale": 541,
+  "pokemon_offset": 17,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "GROVYLE": {
   "category": "WOOD GECKO",
   "desc": "Its strongly developed thigh muscles\ngive it astounding agility and jumping\nperformance.",
   "height": 9,
-  "weight": 216
+  "weight": 216,
+  "pokemon_scale": 360,
+  "pokemon_offset": 5,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SCEPTILE": {
   "category": "FOREST",
   "desc": "The leaves on its forelegs are as sharp\nas swords. It agilely leaps about the\nbranches of trees to strike.",
   "height": 17,
-  "weight": 522
+  "weight": 522,
+  "pokemon_scale": 282,
+  "pokemon_offset": -1,
+  "trainer_scale": 313,
+  "trainer_offset": 3
  },
  "TORCHIC": {
   "category": "CHICK",
   "desc": "It has a flame sac inside its belly that\nperpetually burns. It feels warm if it is\nhugged.",
   "height": 4,
-  "weight": 25
+  "weight": 25,
+  "pokemon_scale": 566,
+  "pokemon_offset": 18,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "COMBUSKEN": {
   "category": "YOUNG FOWL",
   "desc": "It boosts its concentration by emitting\nharsh cries. Its kicks have outstanding\ndestructive power.",
   "height": 9,
-  "weight": 195
+  "weight": 195,
+  "pokemon_scale": 343,
+  "pokemon_offset": 5,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "BLAZIKEN": {
   "category": "BLAZE",
   "desc": "When facing a tough foe, it looses flames\nfrom its wrists. Its powerful legs let it\njump clear over buildings.",
   "height": 19,
-  "weight": 520
+  "weight": 520,
+  "pokemon_scale": 275,
+  "pokemon_offset": -1,
+  "trainer_scale": 314,
+  "trainer_offset": 3
  },
  "MUDKIP": {
   "category": "MUD FISH",
   "desc": "Its large tail fin propels it through\nwater with powerful acceleration. It is\nstrong in spite of its size.",
   "height": 4,
-  "weight": 76
+  "weight": 76,
+  "pokemon_scale": 535,
+  "pokemon_offset": 19,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MARSHTOMP": {
   "category": "MUD FISH",
   "desc": "It is at its best when on muddy ground\nwith poor footing. It quickly overwhelms\nfoes struggling in mud.",
   "height": 7,
-  "weight": 280
+  "weight": 280,
+  "pokemon_scale": 340,
+  "pokemon_offset": 7,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SWAMPERT": {
   "category": "MUD FISH",
   "desc": "Its arms are rock-hard. With one swing,\nthey can batter down its foe. It makes its\nnest on beautiful beaches.",
   "height": 15,
-  "weight": 819
+  "weight": 819,
+  "pokemon_scale": 276,
+  "pokemon_offset": -1,
+  "trainer_scale": 282,
+  "trainer_offset": -2
  },
  "POOCHYENA": {
   "category": "BITE",
   "desc": "It has a very tenacious nature. Its acute\nsense of smell lets it chase a chosen\nprey without ever losing track.",
   "height": 5,
-  "weight": 136
+  "weight": 136,
+  "pokemon_scale": 481,
+  "pokemon_offset": 18,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MIGHTYENA": {
   "category": "BITE",
   "desc": "It will always obey the commands of a\nskilled TRAINER. Its behavior arises from\nits living in packs in ancient times.",
   "height": 10,
-  "weight": 370
+  "weight": 370,
+  "pokemon_scale": 359,
+  "pokemon_offset": 9,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "ZIGZAGOON": {
   "category": "TINYRACCOON",
   "desc": "A POK\u00e9MON with abundant curiosity.\nIt shows an interest in everything, so it\nalways zigs and zags.",
   "height": 4,
-  "weight": 175
+  "weight": 175,
+  "pokemon_scale": 560,
+  "pokemon_offset": 21,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "LINOONE": {
   "category": "RUSHING",
   "desc": "When running in a straight line, it can top\n60 miles per hour. However, it has a\ntough time with curved roads.",
   "height": 5,
-  "weight": 325
+  "weight": 325,
+  "pokemon_scale": 321,
+  "pokemon_offset": 5,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "WURMPLE": {
   "category": "WORM",
   "desc": "It lives amidst tall grass and in forests.\nWhen attacked, it resists by pointing its\nvenomous spikes at the foe.",
   "height": 3,
-  "weight": 36
+  "weight": 36,
+  "pokemon_scale": 711,
+  "pokemon_offset": 22,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SILCOON": {
   "category": "COCOON",
   "desc": "It conserves its energy by moving as\nlittle as possible. It awaits evolution\nwhile drinking only a little rainwater.",
   "height": 6,
-  "weight": 100
+  "weight": 100,
+  "pokemon_scale": 431,
+  "pokemon_offset": 19,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "BEAUTIFLY": {
   "category": "BUTTERFLY",
   "desc": "Despite its appearance, it has an\naggressive nature. It attacks by jabbing\nwith its long, thin mouth.",
   "height": 10,
-  "weight": 284
+  "weight": 284,
+  "pokemon_scale": 298,
+  "pokemon_offset": -1,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "CASCOON": {
   "category": "COCOON",
   "desc": "Its body, which is made of soft silk,\nhardens over time. When cracks appear,\nevolution is near.",
   "height": 7,
-  "weight": 115
+  "weight": 115,
+  "pokemon_scale": 391,
+  "pokemon_offset": 19,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "DUSTOX": {
   "category": "POISON MOTH",
   "desc": "It scatters horribly toxic dust when it\nsenses danger. They tend to gather in the\nglow of streetlamps at night.",
   "height": 12,
-  "weight": 316
+  "weight": 316,
+  "pokemon_scale": 269,
+  "pokemon_offset": 1,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "LOTAD": {
   "category": "WATER WEED",
   "desc": "It searches about for clean water. If it\ndoes not drink water for too long, the\nleaf on its head wilts.",
   "height": 5,
-  "weight": 26
+  "weight": 26,
+  "pokemon_scale": 406,
+  "pokemon_offset": 17,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "LOMBRE": {
   "category": "JOLLY",
   "desc": "It lives at the water's edge where it is\nsunny. It sleeps on a bed of water grass\nby day and becomes active at night.",
   "height": 12,
-  "weight": 325
+  "weight": 325,
+  "pokemon_scale": 277,
+  "pokemon_offset": 7,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "LUDICOLO": {
   "category": "CAREFREE",
   "desc": "The rhythm of bright, festive music\nactivates LUDICOLO's cells, making it more\npowerful.",
   "height": 15,
-  "weight": 550
+  "weight": 550,
+  "pokemon_scale": 283,
+  "pokemon_offset": 0,
+  "trainer_scale": 282,
+  "trainer_offset": 0
  },
  "SEEDOT": {
   "category": "ACORN",
   "desc": "If it remains still, it becomes impossible\nto distinguish from real nuts. It delights\nin surprising foraging PIDGEY.",
   "height": 5,
-  "weight": 40
+  "weight": 40,
+  "pokemon_scale": 472,
+  "pokemon_offset": 20,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "NUZLEAF": {
   "category": "WILY",
   "desc": "They live in holes bored in large trees.\nThe sound of NUZLEAF's grass flute fills\nlisteners with dread.",
   "height": 10,
-  "weight": 280
+  "weight": 280,
+  "pokemon_scale": 299,
+  "pokemon_offset": 8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SHIFTRY": {
   "category": "WICKED",
   "desc": "A POK\u00e9MON that was feared as a forest\nguardian. It can read the foe's mind and\ntake preemptive action.",
   "height": 13,
-  "weight": 596
+  "weight": 596,
+  "pokemon_scale": 290,
+  "pokemon_offset": 2,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "TAILLOW": {
   "category": "TINYSWALLOW",
   "desc": "It dislikes cold seasons. They migrate to\nother lands in search of warmth, flying\nover 180 miles a day.",
   "height": 3,
-  "weight": 23
+  "weight": 23,
+  "pokemon_scale": 465,
+  "pokemon_offset": 20,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SWELLOW": {
   "category": "SWALLOW",
   "desc": "If its two tail feathers are standing at\nattention, it is proof of good health.\nIt soars elegantly in the sky.",
   "height": 7,
-  "weight": 198
+  "weight": 198,
+  "pokemon_scale": 428,
+  "pokemon_offset": 13,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "WINGULL": {
   "category": "SEAGULL",
   "desc": "It rides upon ocean winds as if it were\na glider. In the winter, it hides food\naround its nest.",
   "height": 6,
-  "weight": 95
+  "weight": 95,
+  "pokemon_scale": 295,
+  "pokemon_offset": -2,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "PELIPPER": {
   "category": "WATER BIRD",
   "desc": "It is a flying transporter that carries\nsmall POK\u00e9MON in its beak. It bobs on the\nwaves to rest its wings.",
   "height": 12,
-  "weight": 280
+  "weight": 280,
+  "pokemon_scale": 288,
+  "pokemon_offset": 1,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "RALTS": {
   "category": "FEELING",
   "desc": "It is highly attuned to the emotions of\npeople and POK\u00e9MON. It hides if it senses\nhostility.",
   "height": 4,
-  "weight": 66
+  "weight": 66,
+  "pokemon_scale": 457,
+  "pokemon_offset": 18,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "KIRLIA": {
   "category": "EMOTION",
   "desc": "The cheerful spirit of its TRAINER gives\nit energy for its psychokinetic power.\nIt spins and dances when happy.",
   "height": 8,
-  "weight": 202
+  "weight": 202,
+  "pokemon_scale": 354,
+  "pokemon_offset": 10,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "GARDEVOIR": {
   "category": "EMBRACE",
   "desc": "It has the power to predict the future.\nIts power peaks when it is protecting its\nTRAINER.",
   "height": 16,
-  "weight": 484
+  "weight": 484,
+  "pokemon_scale": 277,
+  "pokemon_offset": 0,
+  "trainer_scale": 276,
+  "trainer_offset": -1
  },
  "SURSKIT": {
   "category": "POND SKATER",
   "desc": "They usually live on ponds, but after an\nevening shower, they may appear on\npuddles in towns.",
   "height": 5,
-  "weight": 17
+  "weight": 17,
+  "pokemon_scale": 375,
+  "pokemon_offset": 17,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MASQUERAIN": {
   "category": "EYEBALL",
   "desc": "The antennae have distinctive patterns\nthat look like eyes. When it rains, they\ngrow heavy, making flight impossible.",
   "height": 8,
-  "weight": 36
+  "weight": 36,
+  "pokemon_scale": 378,
+  "pokemon_offset": -1,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SHROOMISH": {
   "category": "MUSHROOM",
   "desc": "It prefers damp places. By day it remains\nstill in the forest shade. It releases\ntoxic powder from its head.",
   "height": 4,
-  "weight": 45
+  "weight": 45,
+  "pokemon_scale": 513,
+  "pokemon_offset": 20,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "BRELOOM": {
   "category": "MUSHROOM",
   "desc": "The seeds on its tail are made of toxic\nspores. It knocks out foes with quick,\nvirtually invisible punches.",
   "height": 12,
-  "weight": 392
+  "weight": 392,
+  "pokemon_scale": 324,
+  "pokemon_offset": 6,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SLAKOTH": {
   "category": "SLACKER",
   "desc": "It sleeps for 20 hours every day. Making\ndrowsy those that see it is one of\nits abilities.",
   "height": 8,
-  "weight": 240
+  "weight": 240,
+  "pokemon_scale": 291,
+  "pokemon_offset": 16,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "VIGOROTH": {
   "category": "WILD MONKEY",
   "desc": "It is always hungry because it won't stop\nrampaging. Even while it is eating, it\ncan't keep still.",
   "height": 14,
-  "weight": 465
+  "weight": 465,
+  "pokemon_scale": 301,
+  "pokemon_offset": 1,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SLAKING": {
   "category": "LAZY",
   "desc": "It is the world's most slothful POK\u00e9MON.\nHowever, it can exert horrifying power by\nreleasing pent-up energy all at once.",
   "height": 20,
-  "weight": 1305
+  "weight": 1305,
+  "pokemon_scale": 277,
+  "pokemon_offset": 5,
+  "trainer_scale": 326,
+  "trainer_offset": 3
  },
  "NINCADA": {
   "category": "TRAINEE",
   "desc": "Because it lived almost entirely\nunderground, it is nearly blind.\nIt uses its antennae instead.",
   "height": 5,
-  "weight": 55
+  "weight": 55,
+  "pokemon_scale": 405,
+  "pokemon_offset": 20,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "NINJASK": {
   "category": "NINJA",
   "desc": "This POK\u00e9MON is so quick, it is said to\nbe able to avoid any attack. It loves to\nfeed on tree sap.",
   "height": 8,
-  "weight": 120
+  "weight": 120,
+  "pokemon_scale": 383,
+  "pokemon_offset": -9,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SHEDINJA": {
   "category": "SHED",
   "desc": "A most peculiar POK\u00e9MON that somehow\nappears in a POK\u00e9 BALL when a NINCADA\nevolves.",
   "height": 8,
-  "weight": 12
+  "weight": 12,
+  "pokemon_scale": 372,
+  "pokemon_offset": -8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "WHISMUR": {
   "category": "WHISPER",
   "desc": "It usually murmurs, but starts crying\nloudly if it senses danger. It stops when\nits ear covers are shut.",
   "height": 6,
-  "weight": 163
+  "weight": 163,
+  "pokemon_scale": 373,
+  "pokemon_offset": 16,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "LOUDRED": {
   "category": "BIG VOICE",
   "desc": "When it stamps its feet and bellows, it\ngenerates ultrasonic waves that can blow\napart a house.",
   "height": 10,
-  "weight": 405
+  "weight": 405,
+  "pokemon_scale": 356,
+  "pokemon_offset": 8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "EXPLOUD": {
   "category": "LOUD NOISE",
   "desc": "It emits a variety of sounds from the \nholes all over its body. Its loud cries\ncan be heard from over six miles away.",
   "height": 15,
-  "weight": 840
+  "weight": 840,
+  "pokemon_scale": 284,
+  "pokemon_offset": 1,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MAKUHITA": {
   "category": "GUTS",
   "desc": "It grows stronger by enduring harsh\ntraining. It is a gutsy POK\u00e9MON that can\nwithstand any attack.",
   "height": 10,
-  "weight": 864
+  "weight": 864,
+  "pokemon_scale": 256,
+  "pokemon_offset": 9,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "HARIYAMA": {
   "category": "ARM THRUST",
   "desc": "It stomps on the ground to build power.\nIt can send a 10-ton truck flying with a\nstraight-arm punch.",
   "height": 23,
-  "weight": 2538
+  "weight": 2538,
+  "pokemon_scale": 268,
+  "pokemon_offset": -1,
+  "trainer_scale": 375,
+  "trainer_offset": 6
  },
  "AZURILL": {
   "category": "POLKA DOT",
   "desc": "It battles by flinging around its tail,\nwhich is bigger than its body. The\ntail is a flotation device in water.",
   "height": 2,
-  "weight": 20
+  "weight": 20,
+  "pokemon_scale": 603,
+  "pokemon_offset": 21,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "NOSEPASS": {
   "category": "COMPASS",
   "desc": "Its magnetic nose consistently faces\nnorth. Travelers check NOSEPASS to get\ntheir bearings.",
   "height": 10,
-  "weight": 970
+  "weight": 970,
+  "pokemon_scale": 256,
+  "pokemon_offset": 9,
+  "trainer_scale": 289,
+  "trainer_offset": 1
  },
  "SKITTY": {
   "category": "KITTEN",
   "desc": "It is said to be difficult to earn its\ntrust. However, it is extremely popular\nfor its cute looks and behavior.",
   "height": 6,
-  "weight": 110
+  "weight": 110,
+  "pokemon_scale": 492,
+  "pokemon_offset": 18,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "DELCATTY": {
   "category": "PRIM",
   "desc": "The favorite of trend-conscious\nfemale TRAINERS, they are used in\ncompetition for their style and fur.",
   "height": 11,
-  "weight": 326
+  "weight": 326,
+  "pokemon_scale": 322,
+  "pokemon_offset": 9,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SABLEYE": {
   "category": "DARKNESS",
   "desc": "It feeds on gemstone crystals.\nIn darkness, its eyes sparkle with the\nglitter of jewels.",
   "height": 5,
-  "weight": 110
+  "weight": 110,
+  "pokemon_scale": 451,
+  "pokemon_offset": 15,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MAWILE": {
   "category": "DECEIVER",
   "desc": "It uses its docile-looking face to lull\nfoes into complacency, then bites with its\nhuge, relentless jaws.",
   "height": 6,
-  "weight": 115
+  "weight": 115,
+  "pokemon_scale": 466,
+  "pokemon_offset": 15,
+  "trainer_scale": 256,
+  "trainer_offset": -3
  },
  "ARON": {
   "category": "IRON ARMOR",
   "desc": "It eats iron to build its steel body.\nIt is a pest that descends from mountains\nto eat bridges and train tracks.",
   "height": 4,
-  "weight": 600
+  "weight": 600,
+  "pokemon_scale": 419,
+  "pokemon_offset": 21,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "LAIRON": {
   "category": "IRON ARMOR",
   "desc": "It habitually shows off its strength with\nthe size of sparks it creates by ramming\nits steel body into boulders.",
   "height": 9,
-  "weight": 1200
+  "weight": 1200,
+  "pokemon_scale": 275,
+  "pokemon_offset": 11,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "AGGRON": {
   "category": "IRON ARMOR",
   "desc": "It claims a large mountain as its sole\nterritory. It mercilessly thrashes those\nthat violate its space.",
   "height": 21,
-  "weight": 3600
+  "weight": 3600,
+  "pokemon_scale": 274,
+  "pokemon_offset": -1,
+  "trainer_scale": 374,
+  "trainer_offset": 7
  },
  "MEDITITE": {
   "category": "MEDITATE",
   "desc": "It never skips its daily yoga training.\nIt heightens its inner strength through\nmeditation.",
   "height": 6,
-  "weight": 112
+  "weight": 112,
+  "pokemon_scale": 465,
+  "pokemon_offset": 17,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MEDICHAM": {
   "category": "MEDITATE",
   "desc": "It elegantly avoids attacks with dance-\nlike steps, then launches a devastating\nblow in the same motion.",
   "height": 13,
-  "weight": 315
+  "weight": 315,
+  "pokemon_scale": 298,
+  "pokemon_offset": 2,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "ELECTRIKE": {
   "category": "LIGHTNING",
   "desc": "It stores static electricity in its fur\nfor discharging. It gives off sparks if a\nstorm approaches.",
   "height": 6,
-  "weight": 152
+  "weight": 152,
+  "pokemon_scale": 290,
+  "pokemon_offset": 16,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MANECTRIC": {
   "category": "DISCHARGE",
   "desc": "It rarely appears before people.\nIt is said to nest where lightning has\nfallen.",
   "height": 15,
-  "weight": 402
+  "weight": 402,
+  "pokemon_scale": 256,
+  "pokemon_offset": 1,
+  "trainer_scale": 257,
+  "trainer_offset": -2
  },
  "PLUSLE": {
   "category": "CHEERING",
   "desc": "It cheers on partners while scattering\nsparks from its body. It climbs telephone\npoles to absorb electricity.",
   "height": 4,
-  "weight": 42
+  "weight": 42,
+  "pokemon_scale": 515,
+  "pokemon_offset": -9,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MINUN": {
   "category": "CHEERING",
   "desc": "Its dislike of water makes it take shelter\nunder the eaves of houses in rain. It uses\npom-poms made of sparks for cheering.",
   "height": 4,
-  "weight": 42
+  "weight": 42,
+  "pokemon_scale": 512,
+  "pokemon_offset": -7,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "VOLBEAT": {
   "category": "FIREFLY",
   "desc": "It lives around clean ponds. At night,\nits rear lights up. It converses with\nothers by flashing its light.",
   "height": 7,
-  "weight": 177
+  "weight": 177,
+  "pokemon_scale": 442,
+  "pokemon_offset": -4,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "ILLUMISE": {
   "category": "FIREFLY",
   "desc": "It guides VOLBEAT to draw signs in night\nskies. There are scientists that study the\npatterns it creates.",
   "height": 6,
-  "weight": 177
+  "weight": 177,
+  "pokemon_scale": 572,
+  "pokemon_offset": -4,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "ROSELIA": {
   "category": "THORN",
   "desc": "Its flowers give off a relaxing fragrance.\nThe stronger its aroma, the healthier\nthe ROSELIA is.",
   "height": 3,
-  "weight": 20
+  "weight": 20,
+  "pokemon_scale": 677,
+  "pokemon_offset": 20,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "GULPIN": {
   "category": "STOMACH",
   "desc": "There is nothing its stomach can't digest.\nWhile it is digesting, vile, overpowering\ngases are expelled.",
   "height": 4,
-  "weight": 103
+  "weight": 103,
+  "pokemon_scale": 593,
+  "pokemon_offset": 22,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SWALOT": {
   "category": "POISON BAG",
   "desc": "It can swallow a tire whole in one gulp.\nIt secretes a horribly toxic fluid from\nthe pores on its body.",
   "height": 17,
-  "weight": 800
+  "weight": 800,
+  "pokemon_scale": 256,
+  "pokemon_offset": 5,
+  "trainer_scale": 345,
+  "trainer_offset": 4
  },
  "CARVANHA": {
   "category": "SAVAGE",
   "desc": "It lives in massive rivers that course\nthrough jungles. It swarms prey that\nenter its territory.",
   "height": 8,
-  "weight": 208
+  "weight": 208,
+  "pokemon_scale": 362,
+  "pokemon_offset": 0,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SHARPEDO": {
   "category": "BRUTAL",
   "desc": "The ruffian of the seas, it has fangs that\ncrunch through iron. It swims by jetting\nwater from its rear.",
   "height": 18,
-  "weight": 888
+  "weight": 888,
+  "pokemon_scale": 265,
+  "pokemon_offset": 0,
+  "trainer_scale": 342,
+  "trainer_offset": 4
  },
  "WAILMER": {
   "category": "BALL WHALE",
   "desc": "When it sucks in a large volume of\nseawater, it becomes like a big, bouncy\nball. It eats a ton of food daily.",
   "height": 20,
-  "weight": 1300
+  "weight": 1300,
+  "pokemon_scale": 256,
+  "pokemon_offset": 10,
+  "trainer_scale": 493,
+  "trainer_offset": 10
  },
  "WAILORD": {
   "category": "FLOAT WHALE",
   "desc": "It is among the largest of all POK\u00e9MON.\nIt herds prey in a pack then swallows the\nmassed prey in one gulp.",
   "height": 145,
-  "weight": 3980
+  "weight": 3980,
+  "pokemon_scale": 276,
+  "pokemon_offset": -1,
+  "trainer_scale": 1428,
+  "trainer_offset": 20
  },
  "NUMEL": {
   "category": "NUMB",
   "desc": "Magma of almost 2,200 degrees Fahrenheit\ncourses through its body. When it grows\ncold, the magma hardens and slows it.",
   "height": 7,
-  "weight": 240
+  "weight": 240,
+  "pokemon_scale": 310,
+  "pokemon_offset": 14,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "CAMERUPT": {
   "category": "ERUPTION",
   "desc": "If angered, the humps on its back erupt\nin a shower of molten lava. It lives in\nthe craters of volcanoes.",
   "height": 19,
-  "weight": 2200
+  "weight": 2200,
+  "pokemon_scale": 256,
+  "pokemon_offset": 6,
+  "trainer_scale": 345,
+  "trainer_offset": 4
  },
  "TORKOAL": {
   "category": "COAL",
   "desc": "It burns coal inside its shell. If it is\nattacked, it belches thick, black smoke\nand flees.",
   "height": 5,
-  "weight": 804
+  "weight": 804,
+  "pokemon_scale": 392,
+  "pokemon_offset": 9,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SPOINK": {
   "category": "BOUNCE",
   "desc": "It apparently dies if it stops bouncing\nabout. It carries a pearl from CLAMPERL\non its head.",
   "height": 7,
-  "weight": 306
+  "weight": 306,
+  "pokemon_scale": 423,
+  "pokemon_offset": 15,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "GRUMPIG": {
   "category": "MANIPULATE",
   "desc": "It can gain control over foes by doing\nodd dance steps. The black pearls on its\nforehead are precious gems.",
   "height": 9,
-  "weight": 715
+  "weight": 715,
+  "pokemon_scale": 358,
+  "pokemon_offset": 9,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SPINDA": {
   "category": "SPOT PANDA",
   "desc": "No two SPINDA are said to have identical\npatterns. It confuses foes with its\nstumbling motions.",
   "height": 11,
-  "weight": 50
+  "weight": 50,
+  "pokemon_scale": 321,
+  "pokemon_offset": 9,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "TRAPINCH": {
   "category": "ANT PIT",
   "desc": "It lives in arid deserts. It makes a\nsloping pit trap in sand where it\npatiently awaits prey.",
   "height": 7,
-  "weight": 150
+  "weight": 150,
+  "pokemon_scale": 298,
+  "pokemon_offset": 15,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "VIBRAVA": {
   "category": "VIBRATION",
   "desc": "It generates ultrasonic waves by violently\nflapping its wings. After making its prey\nfaint, it melts the prey with acid.",
   "height": 11,
-  "weight": 153
+  "weight": 153,
+  "pokemon_scale": 370,
+  "pokemon_offset": 15,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "FLYGON": {
   "category": "MYSTIC",
   "desc": "It hides itself by kicking up desert sand\nwith its wings. Red covers shield its eyes\nfrom sand.",
   "height": 20,
-  "weight": 820
+  "weight": 820,
+  "pokemon_scale": 280,
+  "pokemon_offset": 0,
+  "trainer_scale": 299,
+  "trainer_offset": 2
  },
  "CACNEA": {
   "category": "CACTUS",
   "desc": "It prefers harsh environments such as\ndeserts. It can survive for 30 days on\nwater stored in its body.",
   "height": 4,
-  "weight": 513
+  "weight": 513,
+  "pokemon_scale": 455,
+  "pokemon_offset": 19,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "CACTURNE": {
   "category": "SCARECROW",
   "desc": "It lives in deserts. It becomes active at\nnight when it hunts for prey exhausted\nfrom the desert's heat.",
   "height": 13,
-  "weight": 774
+  "weight": 774,
+  "pokemon_scale": 327,
+  "pokemon_offset": 3,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SWABLU": {
   "category": "COTTON BIRD",
   "desc": "It constantly grooms its cotton-like\nwings. It takes a shower to clean\nitself if it becomes dirty.",
   "height": 4,
-  "weight": 12
+  "weight": 12,
+  "pokemon_scale": 422,
+  "pokemon_offset": -8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "ALTARIA": {
   "category": "HUMMING",
   "desc": "If you hear a beautiful melody trilling\ndeep among mountains far from people,\nit is ALTARIA's humming.",
   "height": 11,
-  "weight": 206
+  "weight": 206,
+  "pokemon_scale": 327,
+  "pokemon_offset": 0,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "ZANGOOSE": {
   "category": "CAT FERRET",
   "desc": "If it comes across a SEVIPER, its fur\nbristles and it assumes its battle pose.\nIts sharp claws are its best weapon.",
   "height": 13,
-  "weight": 403
+  "weight": 403,
+  "pokemon_scale": 256,
+  "pokemon_offset": 2,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SEVIPER": {
   "category": "FANG SNAKE",
   "desc": "It sharpens its swordlike tail on hard\nrocks. It hides in tall grass and strikes\nunwary prey with venomous fangs.",
   "height": 27,
-  "weight": 525
+  "weight": 525,
+  "pokemon_scale": 275,
+  "pokemon_offset": 6,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "LUNATONE": {
   "category": "METEORITE",
   "desc": "Its health ebbs and flows with the lunar\ncycle. It brims with power when exposed\nto the light of the full moon.",
   "height": 10,
-  "weight": 1680
+  "weight": 1680,
+  "pokemon_scale": 300,
+  "pokemon_offset": 1,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SOLROCK": {
   "category": "METEORITE",
   "desc": "It absorbs solar energy during the day.\nAlways expressionless, it can sense what\nits foe is thinking.",
   "height": 12,
-  "weight": 1540
+  "weight": 1540,
+  "pokemon_scale": 328,
+  "pokemon_offset": -3,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "BARBOACH": {
   "category": "WHISKERS",
   "desc": "It probes muddy riverbeds with its two\nlong whiskers. A slimy film protects its\nbody.",
   "height": 4,
-  "weight": 19
+  "weight": 19,
+  "pokemon_scale": 581,
+  "pokemon_offset": -2,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "WHISCASH": {
   "category": "WHISKERS",
   "desc": "It makes its nest at the bottom of \nswamps. It will eat anything - if it is\nalive, WHISCASH will eat it.",
   "height": 9,
-  "weight": 236
+  "weight": 236,
+  "pokemon_scale": 317,
+  "pokemon_offset": 1,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "CORPHISH": {
   "category": "RUFFIAN",
   "desc": "It came from overseas. It is a very hardy\ncreature that will quickly proliferate,\neven in polluted streams.",
   "height": 6,
-  "weight": 115
+  "weight": 115,
+  "pokemon_scale": 484,
+  "pokemon_offset": 18,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "CRAWDAUNT": {
   "category": "ROGUE",
   "desc": "A rough customer that wildly flails its\ngiant claws. It is said to be extremely\nhard to raise.",
   "height": 11,
-  "weight": 328
+  "weight": 328,
+  "pokemon_scale": 365,
+  "pokemon_offset": 7,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "BALTOY": {
   "category": "CLAY DOLL",
   "desc": "It was discovered in ancient ruins.\nWhile moving, it constantly spins. It\nstands on one foot even when asleep.",
   "height": 5,
-  "weight": 215
+  "weight": 215,
+  "pokemon_scale": 384,
+  "pokemon_offset": 18,
+  "trainer_scale": 256,
+  "trainer_offset": -3
  },
  "CLAYDOL": {
   "category": "CLAY DOLL",
   "desc": "It appears to have been born from clay\ndolls made by ancient people. It uses\ntelekinesis to float and move.",
   "height": 15,
-  "weight": 1080
+  "weight": 1080,
+  "pokemon_scale": 256,
+  "pokemon_offset": 3,
+  "trainer_scale": 280,
+  "trainer_offset": 0
  },
  "LILEEP": {
   "category": "SEA LILY",
   "desc": "It became extinct roughly 100 million\nyears ago. It was regenerated from a\nfossil using advanced techniques.",
   "height": 10,
-  "weight": 238
+  "weight": 238,
+  "pokemon_scale": 305,
+  "pokemon_offset": 8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "CRADILY": {
   "category": "BARNACLE",
   "desc": "It ensnares prey with its eight tentacles.\nIt then melts the prey with a strong acid\nbefore feeding.",
   "height": 15,
-  "weight": 604
+  "weight": 604,
+  "pokemon_scale": 275,
+  "pokemon_offset": -1,
+  "trainer_scale": 269,
+  "trainer_offset": -1
  },
  "ANORITH": {
   "category": "OLD SHRIMP",
   "desc": "It is a kind of POK\u00e9MON progenitor.\nIt uses its extending claws to catch prey\nhiding among rocks on the seafloor.",
   "height": 7,
-  "weight": 125
+  "weight": 125,
+  "pokemon_scale": 296,
+  "pokemon_offset": 4,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "ARMALDO": {
   "category": "PLATE",
   "desc": "Protected by a hard shell, its body is\nvery sturdy. It skewers prey with its\nclaws to feed.",
   "height": 15,
-  "weight": 682
+  "weight": 682,
+  "pokemon_scale": 312,
+  "pokemon_offset": 2,
+  "trainer_scale": 271,
+  "trainer_offset": -1
  },
  "FEEBAS": {
   "category": "FISH",
   "desc": "Ridiculed for its shabby appearance,\nit is ignored by researchers. It lives in\nponds choked with weeds.",
   "height": 6,
-  "weight": 74
+  "weight": 74,
+  "pokemon_scale": 423,
+  "pokemon_offset": 3,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "MILOTIC": {
   "category": "TENDER",
   "desc": "MILOTIC is breathtakingly beautiful.\nThose that see it are said to forget their\ncombative spirits.",
   "height": 62,
-  "weight": 1620
+  "weight": 1620,
+  "pokemon_scale": 282,
+  "pokemon_offset": -1,
+  "trainer_scale": 382,
+  "trainer_offset": 7
  },
  "CASTFORM": {
   "category": "WEATHER",
   "desc": "It has the ability to change its form into\nthe sun, the rain, or a snow cloud, \ndepending on the weather.",
   "height": 3,
-  "weight": 8
+  "weight": 8,
+  "pokemon_scale": 435,
+  "pokemon_offset": -5,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "KECLEON": {
   "category": "COLOR SWAP",
   "desc": "It changes body color to blend in with\nits surroundings. It also changes color if\nit is happy or sad.",
   "height": 10,
-  "weight": 220
+  "weight": 220,
+  "pokemon_scale": 316,
+  "pokemon_offset": 8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SHUPPET": {
   "category": "PUPPET",
   "desc": "It loves to feed on feelings like envy and\nmalice. Its upright horn catches the\nemotions of people.",
   "height": 6,
-  "weight": 23
+  "weight": 23,
+  "pokemon_scale": 440,
+  "pokemon_offset": -3,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "BANETTE": {
   "category": "MARIONETTE",
   "desc": "Strong feelings of hatred turned a puppet\ninto a POK\u00e9MON. If it opens its mouth,\nits cursed energy escapes.",
   "height": 11,
-  "weight": 125
+  "weight": 125,
+  "pokemon_scale": 262,
+  "pokemon_offset": 9,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "DUSKULL": {
   "category": "REQUIEM",
   "desc": "Making itself invisible, it silently sneaks\nup to prey. It has the ability to slip\nthrough thick walls.",
   "height": 8,
-  "weight": 150
+  "weight": 150,
+  "pokemon_scale": 376,
+  "pokemon_offset": 13,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "DUSCLOPS": {
   "category": "BECKON",
   "desc": "Its body is entirely hollow. When it opens\nits mouth, it sucks everything in as if it\nwere a black hole.",
   "height": 16,
-  "weight": 306
+  "weight": 306,
+  "pokemon_scale": 256,
+  "pokemon_offset": 2,
+  "trainer_scale": 299,
+  "trainer_offset": 2
  },
  "TROPIUS": {
   "category": "FRUIT",
   "desc": "It lives in tropical jungles. The bunch of\nfruit around its neck is delicious.\nThe fruit grows twice a year.",
   "height": 20,
-  "weight": 1000
+  "weight": 1000,
+  "pokemon_scale": 283,
+  "pokemon_offset": -1,
+  "trainer_scale": 371,
+  "trainer_offset": 6
  },
  "CHIMECHO": {
   "category": "WIND CHIME",
   "desc": "It travels by riding on winds. It cleverly\nuses its long tail to pluck nuts and\nberries, which it loves to eat.",
   "height": 6,
-  "weight": 10
+  "weight": 10,
+  "pokemon_scale": 505,
+  "pokemon_offset": -4,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "ABSOL": {
   "category": "DISASTER",
   "desc": "It appears when it senses an impending\nnatural disaster. As a result, it was\nmistaken as a doom-bringer.",
   "height": 12,
-  "weight": 470
+  "weight": 470,
+  "pokemon_scale": 301,
+  "pokemon_offset": 1,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "WYNAUT": {
   "category": "BRIGHT",
   "desc": "It tends to move in a pack with others.\nThey cluster in a tight group to sleep in\na cave.",
   "height": 6,
-  "weight": 140
+  "weight": 140,
+  "pokemon_scale": 453,
+  "pokemon_offset": 17,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SNORUNT": {
   "category": "SNOW HAT",
   "desc": "It is said that a home visited by a\nSNORUNT will prosper. It can withstand\ncold of minus 150 degrees Fahrenheit.",
   "height": 7,
-  "weight": 168
+  "weight": 168,
+  "pokemon_scale": 380,
+  "pokemon_offset": 14,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "GLALIE": {
   "category": "FACE",
   "desc": "It has a body of ice that won't melt,\neven with fire. It can instantly freeze\nmoisture in the atmosphere.",
   "height": 15,
-  "weight": 2565
+  "weight": 2565,
+  "pokemon_scale": 256,
+  "pokemon_offset": 3,
+  "trainer_scale": 344,
+  "trainer_offset": 2
  },
  "SPHEAL": {
   "category": "CLAP",
   "desc": "Its body is covered in fluffy fur. The\nfur keeps it from feeling cold while\nit is rolling on ice.",
   "height": 8,
-  "weight": 395
+  "weight": 395,
+  "pokemon_scale": 315,
+  "pokemon_offset": 15,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SEALEO": {
   "category": "BALL ROLL",
   "desc": "It touches new things with its nose to\ntest for smell and feel. It plays by\nspinning SPHEAL on its nose.",
   "height": 11,
-  "weight": 876
+  "weight": 876,
+  "pokemon_scale": 338,
+  "pokemon_offset": 12,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "WALREIN": {
   "category": "ICE BREAK",
   "desc": "It swims through icy seas while shattering\nice floes with its large tusks. It is\nprotected by its thick blubber.",
   "height": 14,
-  "weight": 1506
+  "weight": 1506,
+  "pokemon_scale": 305,
+  "pokemon_offset": 2,
+  "trainer_scale": 277,
+  "trainer_offset": 0
  },
  "CLAMPERL": {
   "category": "BIVALVE",
   "desc": "It is protected by a sturdy shell.\nOnce in a lifetime, it makes a magnificent\npearl.",
   "height": 4,
-  "weight": 525
+  "weight": 525,
+  "pokemon_scale": 691,
+  "pokemon_offset": 22,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "HUNTAIL": {
   "category": "DEEP SEA",
   "desc": "It lives deep in the sea where no light\never filters down. It lights up its small\nfishlike tail to attract prey.",
   "height": 17,
-  "weight": 270
+  "weight": 270,
+  "pokemon_scale": 307,
+  "pokemon_offset": 1,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "GOREBYSS": {
   "category": "SOUTH SEA",
   "desc": "Its swimming form is exquisitely elegant.\nWith its thin mouth, it feeds on seaweed\nthat grows between rocks.",
   "height": 18,
-  "weight": 226
+  "weight": 226,
+  "pokemon_scale": 278,
+  "pokemon_offset": 5,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "RELICANTH": {
   "category": "LONGEVITY",
   "desc": "It has remained unchanged for 100\nmillion years. It was discovered\nduring a deep-sea exploration.",
   "height": 10,
-  "weight": 234
+  "weight": 234,
+  "pokemon_scale": 316,
+  "pokemon_offset": 5,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "LUVDISC": {
   "category": "RENDEZVOUS",
   "desc": "During the spawning season, countless\nLUVDISC congregate at coral reefs,\nturning the waters pink.",
   "height": 6,
-  "weight": 87
+  "weight": 87,
+  "pokemon_scale": 371,
+  "pokemon_offset": 2,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "BAGON": {
   "category": "ROCK HEAD",
   "desc": "Its steel-hard head can shatter boulders.\nIt longingly hopes for wings to grow so it\ncan fly.",
   "height": 6,
-  "weight": 421
+  "weight": 421,
+  "pokemon_scale": 448,
+  "pokemon_offset": 17,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SHELGON": {
   "category": "ENDURANCE",
   "desc": "Its armored body makes all attacks bounce\noff. The armor is too tough, however,\nmaking it heavy and somewhat sluggish.",
   "height": 11,
-  "weight": 1105
+  "weight": 1105,
+  "pokemon_scale": 311,
+  "pokemon_offset": 10,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "SALAMENCE": {
   "category": "DRAGON",
   "desc": "It becomes uncontrollable if it is\nenraged. It destroys everything with\nshredding claws and fire.",
   "height": 15,
-  "weight": 1026
+  "weight": 1026,
+  "pokemon_scale": 272,
+  "pokemon_offset": 2,
+  "trainer_scale": 307,
+  "trainer_offset": 0
  },
  "BELDUM": {
   "category": "IRON BALL",
   "desc": "It uses magnetic waves to converse with\nits kind. All the cells in its body are\nmagnetic.",
   "height": 6,
-  "weight": 952
+  "weight": 952,
+  "pokemon_scale": 414,
+  "pokemon_offset": -1,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "METANG": {
   "category": "IRON CLAW",
   "desc": "It floats midair using magnetism. Its body\nis so tough, even a crash with a jet\nplane won't leave a scratch.",
   "height": 12,
-  "weight": 2025
+  "weight": 2025,
+  "pokemon_scale": 256,
+  "pokemon_offset": 3,
+  "trainer_scale": 272,
+  "trainer_offset": -2
  },
  "METAGROSS": {
   "category": "IRON LEG",
   "desc": "It is formed by two METANG fusing.\nIts four brains are said to be superior\nto a supercomputer.",
   "height": 16,
-  "weight": 5500
+  "weight": 5500,
+  "pokemon_scale": 272,
+  "pokemon_offset": 3,
+  "trainer_scale": 461,
+  "trainer_offset": 4
  },
  "REGIROCK": {
   "category": "ROCK PEAK",
   "desc": "It is entirely composed of rocks with no\nsign of a brain or heart. It is a mystery\neven to modern scientists.",
   "height": 17,
-  "weight": 2300
+  "weight": 2300,
+  "pokemon_scale": 256,
+  "pokemon_offset": 1,
+  "trainer_scale": 309,
+  "trainer_offset": 1
  },
  "REGICE": {
   "category": "ICEBERG",
   "desc": "Research revealed that its body is made\nof the same kind of ice that is found at\nthe South Pole.",
   "height": 18,
-  "weight": 1750
+  "weight": 1750,
+  "pokemon_scale": 265,
+  "pokemon_offset": 0,
+  "trainer_scale": 317,
+  "trainer_offset": 3
  },
  "REGISTEEL": {
   "category": "IRON",
   "desc": "It is sturdier than any kind of metal.\nIt hardened due to pressure underground\nover tens of thousands of years.",
   "height": 19,
-  "weight": 2050
+  "weight": 2050,
+  "pokemon_scale": 256,
+  "pokemon_offset": 0,
+  "trainer_scale": 359,
+  "trainer_offset": 6
  },
  "LATIAS": {
   "category": "EON",
   "desc": "It can telepathically communicate with\npeople. It changes its appearance using\nits down that refracts light.",
   "height": 14,
-  "weight": 400
+  "weight": 400,
+  "pokemon_scale": 291,
+  "pokemon_offset": 2,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "LATIOS": {
   "category": "EON",
   "desc": "It has a docile temperament and dislikes\nfighting. Tucking in its forelegs, it can\nfly faster than a jet plane.",
   "height": 20,
-  "weight": 600
+  "weight": 600,
+  "pokemon_scale": 273,
+  "pokemon_offset": 0,
+  "trainer_scale": 313,
+  "trainer_offset": 3
  },
  "KYOGRE": {
   "category": "SEA BASIN",
   "desc": "This POK\u00e9MON is said to have\nexpanded the sea by bringing heavy rains.\nIt has the power to control water.",
   "height": 45,
-  "weight": 3520
+  "weight": 3520,
+  "pokemon_scale": 272,
+  "pokemon_offset": 1,
+  "trainer_scale": 639,
+  "trainer_offset": 13
  },
  "GROUDON": {
   "category": "CONTINENT",
   "desc": "This legendary POK\u00e9MON is said to\nrepresent the land. It went to sleep after\ndueling KYOGRE.",
   "height": 35,
-  "weight": 9500
+  "weight": 9500,
+  "pokemon_scale": 276,
+  "pokemon_offset": 0,
+  "trainer_scale": 530,
+  "trainer_offset": 12
  },
  "RAYQUAZA": {
   "category": "SKY HIGH",
   "desc": "It has lived for hundreds of millions of\nyears in the ozone layer. Its flying form\nlooks like a meteor.",
   "height": 70,
-  "weight": 2065
+  "weight": 2065,
+  "pokemon_scale": 286,
+  "pokemon_offset": -1,
+  "trainer_scale": 483,
+  "trainer_offset": 9
  },
  "JIRACHI": {
   "category": "WISH",
   "desc": "It is said to make any wish come true.\nIt is awake for only seven days out of\na thousand years.",
   "height": 3,
-  "weight": 11
+  "weight": 11,
+  "pokemon_scale": 608,
+  "pokemon_offset": -8,
+  "trainer_scale": 256,
+  "trainer_offset": -2
  },
  "DEOXYS": {
   "category": "DNA",
   "desc": "This DEOXYS has transformed into its\naggressive guise. It can fool enemies by\naltering its appearance.",
   "height": 17,
-  "weight": 608
+  "weight": 608,
+  "pokemon_scale": 293,
+  "pokemon_offset": 0,
+  "trainer_scale": 337,
+  "trainer_offset": 2
  }
 }

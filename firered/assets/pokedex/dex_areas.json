@@ -1,0 +1,706 @@
+{
+ "areas": [
+  {
+   "name": "DEX_AREA_NONE",
+   "shape": "",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "name": "DEX_AREA_PALLET_TOWN",
+   "shape": "MARKER_CIRCULAR",
+   "x": 54,
+   "y": 44
+  },
+  {
+   "name": "DEX_AREA_VIRIDIAN_CITY",
+   "shape": "MARKER_CIRCULAR",
+   "x": 54,
+   "y": 28
+  },
+  {
+   "name": "DEX_AREA_PEWTER_CITY",
+   "shape": "MARKER_CIRCULAR",
+   "x": 54,
+   "y": 12
+  },
+  {
+   "name": "DEX_AREA_CERULEAN_CITY",
+   "shape": "MARKER_CIRCULAR",
+   "x": 92,
+   "y": 12
+  },
+  {
+   "name": "DEX_AREA_LAVENDER_TOWN",
+   "shape": "MARKER_CIRCULAR",
+   "x": 110,
+   "y": 24
+  },
+  {
+   "name": "DEX_AREA_VERMILION_CITY",
+   "shape": "MARKER_CIRCULAR",
+   "x": 92,
+   "y": 36
+  },
+  {
+   "name": "DEX_AREA_CELADON_CITY",
+   "shape": "MARKER_CIRCULAR",
+   "x": 76,
+   "y": 24
+  },
+  {
+   "name": "DEX_AREA_FUCHSIA_CITY",
+   "shape": "MARKER_CIRCULAR",
+   "x": 78,
+   "y": 52
+  },
+  {
+   "name": "DEX_AREA_CINNABAR_ISLAND",
+   "shape": "MARKER_CIRCULAR",
+   "x": 54,
+   "y": 62
+  },
+  {
+   "name": "DEX_AREA_INDIGO_PLATEAU",
+   "shape": "MARKER_CIRCULAR",
+   "x": 42,
+   "y": 2
+  },
+  {
+   "name": "DEX_AREA_SAFFRON_CITY",
+   "shape": "MARKER_CIRCULAR",
+   "x": 92,
+   "y": 24
+  },
+  {
+   "name": "DEX_AREA_ROUTE_1",
+   "shape": "MARKER_SMALL_V",
+   "x": 54,
+   "y": 32
+  },
+  {
+   "name": "DEX_AREA_ROUTE_2",
+   "shape": "MARKER_SMALL_V",
+   "x": 54,
+   "y": 16
+  },
+  {
+   "name": "DEX_AREA_ROUTE_3",
+   "shape": "MARKER_SMALL_H",
+   "x": 61,
+   "y": 12
+  },
+  {
+   "name": "DEX_AREA_ROUTE_4",
+   "shape": "MARKER_SMALL_H",
+   "x": 77,
+   "y": 12
+  },
+  {
+   "name": "DEX_AREA_ROUTE_5",
+   "shape": "MARKER_CIRCULAR",
+   "x": 92,
+   "y": 18
+  },
+  {
+   "name": "DEX_AREA_ROUTE_6",
+   "shape": "MARKER_CIRCULAR",
+   "x": 92,
+   "y": 30
+  },
+  {
+   "name": "DEX_AREA_ROUTE_7",
+   "shape": "MARKER_CIRCULAR",
+   "x": 84,
+   "y": 24
+  },
+  {
+   "name": "DEX_AREA_ROUTE_8",
+   "shape": "MARKER_SMALL_H",
+   "x": 98,
+   "y": 24
+  },
+  {
+   "name": "DEX_AREA_ROUTE_9",
+   "shape": "MARKER_SMALL_H",
+   "x": 98,
+   "y": 12
+  },
+  {
+   "name": "DEX_AREA_ROUTE_10",
+   "shape": "MARKER_SMALL_V",
+   "x": 110,
+   "y": 12
+  },
+  {
+   "name": "DEX_AREA_ROUTE_11",
+   "shape": "MARKER_SMALL_H",
+   "x": 98,
+   "y": 36
+  },
+  {
+   "name": "DEX_AREA_ROUTE_12",
+   "shape": "MARKER_MED_V",
+   "x": 106,
+   "y": 25
+  },
+  {
+   "name": "DEX_AREA_ROUTE_13",
+   "shape": "MARKER_SMALL_H",
+   "x": 100,
+   "y": 46
+  },
+  {
+   "name": "DEX_AREA_ROUTE_14",
+   "shape": "MARKER_SMALL_V",
+   "x": 94,
+   "y": 45
+  },
+  {
+   "name": "DEX_AREA_ROUTE_15",
+   "shape": "MARKER_SMALL_H",
+   "x": 85,
+   "y": 52
+  },
+  {
+   "name": "DEX_AREA_ROUTE_16",
+   "shape": "MARKER_CIRCULAR",
+   "x": 68,
+   "y": 24
+  },
+  {
+   "name": "DEX_AREA_ROUTE_17",
+   "shape": "MARKER_MED_V",
+   "x": 62,
+   "y": 26
+  },
+  {
+   "name": "DEX_AREA_ROUTE_18",
+   "shape": "MARKER_SMALL_H",
+   "x": 64,
+   "y": 52
+  },
+  {
+   "name": "DEX_AREA_ROUTE_19",
+   "shape": "MARKER_CIRCULAR",
+   "x": 78,
+   "y": 60
+  },
+  {
+   "name": "DEX_AREA_ROUTE_20",
+   "shape": "MARKER_MED_H",
+   "x": 55,
+   "y": 58
+  },
+  {
+   "name": "DEX_AREA_ROUTE_21",
+   "shape": "MARKER_SMALL_V",
+   "x": 54,
+   "y": 50
+  },
+  {
+   "name": "DEX_AREA_ROUTE_22",
+   "shape": "MARKER_SMALL_H",
+   "x": 40,
+   "y": 28
+  },
+  {
+   "name": "DEX_AREA_ROUTE_23",
+   "shape": "MARKER_MED_V",
+   "x": 38,
+   "y": 4
+  },
+  {
+   "name": "DEX_AREA_ROUTE_24",
+   "shape": "MARKER_CIRCULAR",
+   "x": 92,
+   "y": 4
+  },
+  {
+   "name": "DEX_AREA_ROUTE_25",
+   "shape": "MARKER_MED_H",
+   "x": 90,
+   "y": -2
+  },
+  {
+   "name": "DEX_AREA_VIRIDIAN_FOREST",
+   "shape": "MARKER_CIRCULAR",
+   "x": 51,
+   "y": 20
+  },
+  {
+   "name": "DEX_AREA_DIGLETTS_CAVE",
+   "shape": "MARKER_SMALL_H",
+   "x": 61,
+   "y": 18
+  },
+  {
+   "name": "DEX_AREA_MT_MOON",
+   "shape": "MARKER_CIRCULAR",
+   "x": 72,
+   "y": 8
+  },
+  {
+   "name": "DEX_AREA_CERULEAN_CAVE",
+   "shape": "MARKER_CIRCULAR",
+   "x": 87,
+   "y": 8
+  },
+  {
+   "name": "DEX_AREA_ROCK_TUNNEL",
+   "shape": "MARKER_CIRCULAR",
+   "x": 112,
+   "y": 14
+  },
+  {
+   "name": "DEX_AREA_POWER_PLANT",
+   "shape": "MARKER_CIRCULAR",
+   "x": 113,
+   "y": 20
+  },
+  {
+   "name": "DEX_AREA_POKEMON_TOWER",
+   "shape": "MARKER_CIRCULAR",
+   "x": 113,
+   "y": 25
+  },
+  {
+   "name": "DEX_AREA_SAFARI_ZONE",
+   "shape": "MARKER_SMALL_H",
+   "x": 78,
+   "y": 44
+  },
+  {
+   "name": "DEX_AREA_SEAFOAM_ISLANDS",
+   "shape": "MARKER_CIRCULAR",
+   "x": 65,
+   "y": 60
+  },
+  {
+   "name": "DEX_AREA_POKEMON_MANSION",
+   "shape": "MARKER_CIRCULAR",
+   "x": 52,
+   "y": 62
+  },
+  {
+   "name": "DEX_AREA_VICTORY_ROAD",
+   "shape": "MARKER_CIRCULAR",
+   "x": 45,
+   "y": 7
+  },
+  {
+   "name": "DEX_AREA_ONE_ISLAND",
+   "shape": "MARKER_CIRCULAR",
+   "x": 10,
+   "y": 10
+  },
+  {
+   "name": "DEX_AREA_TWO_ISLAND",
+   "shape": "MARKER_CIRCULAR",
+   "x": 12,
+   "y": 35
+  },
+  {
+   "name": "DEX_AREA_THREE_ISLAND",
+   "shape": "MARKER_CIRCULAR",
+   "x": 14,
+   "y": 52
+  },
+  {
+   "name": "DEX_AREA_FOUR_ISLAND",
+   "shape": "MARKER_CIRCULAR",
+   "x": 12,
+   "y": 84
+  },
+  {
+   "name": "DEX_AREA_FIVE_ISLAND",
+   "shape": "MARKER_CIRCULAR",
+   "x": 45,
+   "y": 81
+  },
+  {
+   "name": "DEX_AREA_SIX_ISLAND",
+   "shape": "MARKER_CIRCULAR",
+   "x": 76,
+   "y": 84
+  },
+  {
+   "name": "DEX_AREA_SEVEN_ISLAND",
+   "shape": "MARKER_CIRCULAR",
+   "x": 104,
+   "y": 82
+  },
+  {
+   "name": "DEX_AREA_KINDLE_ROAD",
+   "shape": "MARKER_SMALL_V",
+   "x": 14,
+   "y": 2
+  },
+  {
+   "name": "DEX_AREA_TREASURE_BEACH",
+   "shape": "MARKER_CIRCULAR",
+   "x": 10,
+   "y": 15
+  },
+  {
+   "name": "DEX_AREA_CAPE_BRINK",
+   "shape": "MARKER_CIRCULAR",
+   "x": 12,
+   "y": 29
+  },
+  {
+   "name": "DEX_AREA_BOND_BRIDGE",
+   "shape": "MARKER_SMALL_H",
+   "x": 2,
+   "y": 52
+  },
+  {
+   "name": "DEX_AREA_THREE_ISLE_PATH",
+   "shape": "MARKER_SMALL_H",
+   "x": 12,
+   "y": 56
+  },
+  {
+   "name": "DEX_AREA_RESORT_GORGEOUS",
+   "shape": "MARKER_SMALL_H",
+   "x": 44,
+   "y": 74
+  },
+  {
+   "name": "DEX_AREA_WATER_LABYRINTH",
+   "shape": "MARKER_SMALL_H",
+   "x": 36,
+   "y": 78
+  },
+  {
+   "name": "DEX_AREA_FIVE_ISLE_MEADOW",
+   "shape": "MARKER_SMALL_V",
+   "x": 48,
+   "y": 80
+  },
+  {
+   "name": "DEX_AREA_MEMORIAL_PILLAR",
+   "shape": "MARKER_SMALL_V",
+   "x": 52,
+   "y": 86
+  },
+  {
+   "name": "DEX_AREA_OUTCAST_ISLAND",
+   "shape": "MARKER_CIRCULAR",
+   "x": 72,
+   "y": 74
+  },
+  {
+   "name": "DEX_AREA_GREEN_PATH",
+   "shape": "MARKER_SMALL_H",
+   "x": 72,
+   "y": 78
+  },
+  {
+   "name": "DEX_AREA_WATER_PATH",
+   "shape": "MARKER_SMALL_V",
+   "x": 81,
+   "y": 80
+  },
+  {
+   "name": "DEX_AREA_RUIN_VALLEY",
+   "shape": "MARKER_CIRCULAR",
+   "x": 76,
+   "y": 92
+  },
+  {
+   "name": "DEX_AREA_TRAINER_TOWER",
+   "shape": "MARKER_CIRCULAR",
+   "x": 104,
+   "y": 75
+  },
+  {
+   "name": "DEX_AREA_CANYON_ENTRANCE",
+   "shape": "MARKER_CIRCULAR",
+   "x": 104,
+   "y": 86
+  },
+  {
+   "name": "DEX_AREA_SEVAULT_CANYON",
+   "shape": "MARKER_SMALL_V",
+   "x": 108,
+   "y": 83
+  },
+  {
+   "name": "DEX_AREA_TANOBY_RUINS",
+   "shape": "MARKER_MED_H",
+   "x": 96,
+   "y": 90
+  },
+  {
+   "name": "DEX_AREA_MT_EMBER",
+   "shape": "MARKER_CIRCULAR",
+   "x": 14,
+   "y": 1
+  },
+  {
+   "name": "DEX_AREA_BERRY_FOREST",
+   "shape": "MARKER_CIRCULAR",
+   "x": 5,
+   "y": 52
+  },
+  {
+   "name": "DEX_AREA_ICEFALL_CAVE",
+   "shape": "MARKER_CIRCULAR",
+   "x": 13,
+   "y": 80
+  },
+  {
+   "name": "DEX_AREA_LOST_CAVE",
+   "shape": "MARKER_CIRCULAR",
+   "x": 54,
+   "y": 74
+  },
+  {
+   "name": "DEX_AREA_ALTERING_CAVE",
+   "shape": "MARKER_CIRCULAR",
+   "x": 69,
+   "y": 73
+  },
+  {
+   "name": "DEX_AREA_PATTERN_BUSH",
+   "shape": "MARKER_CIRCULAR",
+   "x": 76,
+   "y": 77
+  },
+  {
+   "name": "DEX_AREA_DOTTED_HOLE",
+   "shape": "MARKER_CIRCULAR",
+   "x": 73,
+   "y": 95
+  },
+  {
+   "name": "DEX_AREA_TANOBY_CHAMBER",
+   "shape": "MARKER_MED_H",
+   "x": 96,
+   "y": 90
+  }
+ ],
+ "kanto": [
+  {
+   "mapsec": "MAPSEC_PALLET_TOWN",
+   "area": "DEX_AREA_PALLET_TOWN"
+  },
+  {
+   "mapsec": "MAPSEC_VIRIDIAN_CITY",
+   "area": "DEX_AREA_VIRIDIAN_CITY"
+  },
+  {
+   "mapsec": "MAPSEC_PEWTER_CITY",
+   "area": "DEX_AREA_PEWTER_CITY"
+  },
+  {
+   "mapsec": "MAPSEC_CERULEAN_CITY",
+   "area": "DEX_AREA_CERULEAN_CITY"
+  },
+  {
+   "mapsec": "MAPSEC_LAVENDER_TOWN",
+   "area": "DEX_AREA_LAVENDER_TOWN"
+  },
+  {
+   "mapsec": "MAPSEC_VERMILION_CITY",
+   "area": "DEX_AREA_VERMILION_CITY"
+  },
+  {
+   "mapsec": "MAPSEC_CELADON_CITY",
+   "area": "DEX_AREA_CELADON_CITY"
+  },
+  {
+   "mapsec": "MAPSEC_FUCHSIA_CITY",
+   "area": "DEX_AREA_FUCHSIA_CITY"
+  },
+  {
+   "mapsec": "MAPSEC_CINNABAR_ISLAND",
+   "area": "DEX_AREA_CINNABAR_ISLAND"
+  },
+  {
+   "mapsec": "MAPSEC_INDIGO_PLATEAU",
+   "area": "DEX_AREA_INDIGO_PLATEAU"
+  },
+  {
+   "mapsec": "MAPSEC_SAFFRON_CITY",
+   "area": "DEX_AREA_SAFFRON_CITY"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_4_POKECENTER",
+   "area": "DEX_AREA_ROUTE_4"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_10_POKECENTER",
+   "area": "DEX_AREA_ROUTE_10"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_1",
+   "area": "DEX_AREA_ROUTE_1"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_2",
+   "area": "DEX_AREA_ROUTE_2"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_3",
+   "area": "DEX_AREA_ROUTE_3"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_4",
+   "area": "DEX_AREA_ROUTE_4"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_5",
+   "area": "DEX_AREA_ROUTE_5"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_6",
+   "area": "DEX_AREA_ROUTE_6"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_7",
+   "area": "DEX_AREA_ROUTE_7"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_8",
+   "area": "DEX_AREA_ROUTE_8"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_9",
+   "area": "DEX_AREA_ROUTE_9"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_10",
+   "area": "DEX_AREA_ROUTE_10"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_11",
+   "area": "DEX_AREA_ROUTE_11"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_12",
+   "area": "DEX_AREA_ROUTE_12"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_13",
+   "area": "DEX_AREA_ROUTE_13"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_14",
+   "area": "DEX_AREA_ROUTE_14"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_15",
+   "area": "DEX_AREA_ROUTE_15"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_16",
+   "area": "DEX_AREA_ROUTE_16"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_17",
+   "area": "DEX_AREA_ROUTE_17"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_18",
+   "area": "DEX_AREA_ROUTE_18"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_19",
+   "area": "DEX_AREA_ROUTE_19"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_20",
+   "area": "DEX_AREA_ROUTE_20"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_21",
+   "area": "DEX_AREA_ROUTE_21"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_22",
+   "area": "DEX_AREA_ROUTE_22"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_23",
+   "area": "DEX_AREA_ROUTE_23"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_24",
+   "area": "DEX_AREA_ROUTE_24"
+  },
+  {
+   "mapsec": "MAPSEC_ROUTE_25",
+   "area": "DEX_AREA_ROUTE_25"
+  },
+  {
+   "mapsec": "MAPSEC_VIRIDIAN_FOREST",
+   "area": "DEX_AREA_VIRIDIAN_FOREST"
+  },
+  {
+   "mapsec": "MAPSEC_MT_MOON",
+   "area": "DEX_AREA_MT_MOON"
+  },
+  {
+   "mapsec": "MAPSEC_S_S_ANNE",
+   "area": "DEX_AREA_VERMILION_CITY"
+  },
+  {
+   "mapsec": "MAPSEC_UNDERGROUND_PATH",
+   "area": "DEX_AREA_SAFFRON_CITY"
+  },
+  {
+   "mapsec": "MAPSEC_UNDERGROUND_PATH_2",
+   "area": "DEX_AREA_SAFFRON_CITY"
+  },
+  {
+   "mapsec": "MAPSEC_DIGLETTS_CAVE",
+   "area": "DEX_AREA_DIGLETTS_CAVE"
+  },
+  {
+   "mapsec": "MAPSEC_KANTO_VICTORY_ROAD",
+   "area": "DEX_AREA_VICTORY_ROAD"
+  },
+  {
+   "mapsec": "MAPSEC_ROCKET_HIDEOUT",
+   "area": "DEX_AREA_CELADON_CITY"
+  },
+  {
+   "mapsec": "MAPSEC_SILPH_CO",
+   "area": "DEX_AREA_SAFFRON_CITY"
+  },
+  {
+   "mapsec": "MAPSEC_POKEMON_MANSION",
+   "area": "DEX_AREA_POKEMON_MANSION"
+  },
+  {
+   "mapsec": "MAPSEC_KANTO_SAFARI_ZONE",
+   "area": "DEX_AREA_SAFARI_ZONE"
+  },
+  {
+   "mapsec": "MAPSEC_POKEMON_LEAGUE",
+   "area": "DEX_AREA_VICTORY_ROAD"
+  },
+  {
+   "mapsec": "MAPSEC_ROCK_TUNNEL",
+   "area": "DEX_AREA_ROCK_TUNNEL"
+  },
+  {
+   "mapsec": "MAPSEC_SEAFOAM_ISLANDS",
+   "area": "DEX_AREA_SEAFOAM_ISLANDS"
+  },
+  {
+   "mapsec": "MAPSEC_POKEMON_TOWER",
+   "area": "DEX_AREA_POKEMON_TOWER"
+  },
+  {
+   "mapsec": "MAPSEC_CERULEAN_CAVE",
+   "area": "DEX_AREA_CERULEAN_CAVE"
+  },
+  {
+   "mapsec": "MAPSEC_POWER_PLANT",
+   "area": "DEX_AREA_POWER_PLANT"
+  }
+ ]
+}

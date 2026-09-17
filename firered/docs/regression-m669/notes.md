@@ -24,7 +24,7 @@
 | AREA 字 | `sWindowTemplate_AreaMap_Area` (18,2) 10×2 | **跟着地图一起下移 4 格**到 (18,6)（`SetWindowAttribute(… + kantoMapVoff)`，真机 dump 里它的 tile 落在行 6..7）→ x 144..224、y 48..64，字在窗口 y 4 → 屏幕 y 52，正好压在地图上边 |
 | 属性片 | `sWindowTemplate_AreaMap_MonTypes` (5,5) 8×2、palette 11 | 两片在窗口 (0,1)/(32,1)，同型只画一片（`BlitMenuInfoIcon`，与列表页同一套素材） |
 | Kanto 地图 | `sWindowTemplate_AreaMap_Kanto` (17,4) 12×9，palette 0 | 若没有解锁 Sevii 岛，`kantoMapVoff = 4` → 窗口下移 4 格到 (17,8)，即 x 136..232、y 64..136；`sTilemap_AreaMap_Kanto` = `graphics/pokedex/map_kanto.png`（96×72 = 12×9 格）整块拷进窗口 |
-| 标记 | 一个 sprite 的若干 subsprite（`sAreaMarkers` 的 DEX_AREA 坐标 + 7 种形状）| 相对地图窗口，y 另加 `kantoMapVoff * 8 = 32` |
+| 标记 | 一个 sprite 的若干 subsprite（`sAreaMarkers` 的 DEX_AREA 坐标 + 7 种形状），sprite 本体在 **(104, `kantoMapVoff*8 + 32` = 64)**，每个标记是它的偏移 | 屏幕 (104+dx, 64+dy) |
 | AREA UNKNOWN | 没有标记时：`sBlitTiles_WideEllipse`（88×16）在窗口 (4,28)，`gText_AreaUnknown` 在 (96-宽)/2、窗口 y 29 | 屏幕 (140,92) 的椭圆 + y 93 的字 |
 | 底部横幅 | `{START_BUTTON}CRY` 在 (8,2) + `gText_CancelPreviousData` = `"{A_BUTTON}CANCEL {B_BUTTON}PREVIOUS DATA"` 右对齐 236 | 白/灰（palette 15） |
 
@@ -57,6 +57,13 @@ gWildMonHeaders（陆/水/钓/碎岩四张表）
 - 形状 7 种：8×8 圆、16×8 / 8×16 小、32×16 / 16×32 中、32×16 / 16×32 大
   （`sSubsprite_*`，tileOffset 0/1/3/5/13/21/29），素材是
   `graphics/pokedex/area_markers/marker_{0..6}.png` + `marker.pal`；
+- **画法不是"画红点"**：`CreatePokedexAreaMarkers` 把标记 sprite 设成
+  `ST_OAM_OBJ_WINDOW`，并把 BG1 整层填成 0x0F（标记自己的红）、
+  `BLDCNT` 设成 BG1 为 target1 + BG0..BG3/BD 为 target2 的 alpha 混合
+  （`BLDALPHA_BLEND(12, 8)`），`WINOUT` 只在窗口内显示 BG1。于是
+  **标记形状 = OBJ 窗口，窗口内 BG1 的红以 12/8 混到地图上**，窗口外 BG1
+  根本不显示。端口要复刻这个混合（`out = (12*红 + 8*地图)/16`），不是
+  直接画实心红；真机帧里标记是"染红的地图"而不是纯色块就是这个原因；
 - 港口已有 `assets/encounters.json`（124 张图的陆/水/钓/碎岩表）与
   `region_map::section_of_map`（地图名 → 地区段），所以这条链在端口里能重建：
   物种 → 含它的地图 → 地区段 → DEX_AREA → 标记坐标；
@@ -87,7 +94,30 @@ Pidgey 那页（`mon_pidgey.png`）的红标记就是这条链的输出，可用
   (5,5) 带 palette 11（`B0BD…`）、SpeciesName 在 (5,2)、Size 在 (2,7)、
   Area 在 (18,6)、Kanto 地图在 (17,8) 12×9（tile `0001…006C` = 108 格）。
 
-## 七、本轮产物
+## 七、实现进度
+
+数据层（本轮已落地，`firered-data`）：
+
+- `extract_dex_areas`（convert.py）抽 `sAreaMarkers`（80 条：形状 + 窗口内
+  坐标）与 `sDexAreas_Kanto`（55 条：MAPSEC → DEX_AREA）→
+  `assets/pokedex/dex_areas.json`，再由 `write_dex_area_gen` 落成
+  `crates/firered-data/src/dex_area_gen.rs`；
+- `extract_map_sections` 抽每张地图自己的 `region_map_section`
+  （`data/maps/*/map.json`，425 张）→ `assets/maps/sections.json`（同落进
+  `dex_area_gen.rs` 的 `MAP_SECTIONS`）。原作正是读地图自己的这一段
+  （`Overworld_GetMapHeaderByGroupAndId(...)->regionMapSectionId`），不是
+  region_map 的 FLY 表 —— 后者只有 45 段、缺森林/洞窟等室内段；
+- `dex_area.rs`：`markers_for(species, encounters)` 走
+  `encounters.maps()` → 地图段 → `MAPSEC` → `DEX_AREA` → 标记；PIDGEY =
+  13 个（1/2/3/5/6/7/8/12/13/14/15/24/25 号道路），御三家 = 0 个（对应
+  真机帧的 AREA UNKNOWN）✓；
+- 图鉴条目新增 `pokemon_scale/pokemon_offset/trainer_scale/trainer_offset`
+  四个字段（SIZE 剪影用），BULBASAUR 356/16/256/-2、ONIX 257/0/515/12 ✓。
+
+渲染层（下一轮）：地图素材（`map_kanto.png`）、标记素材（7 张 + marker.pal）、
+`blit_wide_ellipse.png`、`silhouette_sprite_pal`，以及窗口/剪影的绘制。
+
+## 八、本轮产物
 
 - `tools/mgba/dex_area_probe.lua`（真机抓帧 + BG/OAM dump）
 - 本笔记
