@@ -59,6 +59,10 @@ Scenes (stable, NPC-free):
       shared intro backdrop, Oak's portrait on the platform, the standard field
       box and the typed text all in one screen. The port drives a fresh boot to
       the same page (its own `intro.page`) and the cursor's phase is docked.
+  intro_gender  the new-game gender question (M612-M614): the ROM savestate is
+      the "Now tell me. Are you a boy?" message with its BOY/GIRL window up —
+      the player's portrait cleared, the platform's OBJ weight at zero. The
+      port drives a fresh boot to the same message and lets the printer finish.
   intro_pikachu  the new-game Pikachu page 1 (M604-M605): the ROM savestate is
       that page fully typed — the pika art behind the transparent window, the
       three animated pieces, the blinking cursor and the top bar. The port
@@ -93,7 +97,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue"]
 # The move-animation scene's anchor: the running script's own frame (see
 # rom_move_anim_scene_lines). Frame 12 of SCRATCH is mid-lunge on the ROM —
 # the slash sprite and the attacker's displacement are both up.
@@ -358,6 +362,13 @@ def rom_setup_states(work, shots, mgba):
             # the `intro_pikachu` scene's savestate, and like the Oak one it
             # costs the emulator no frames.
             lines += ["save " + str(work / "states" / "intro_pikachu.ss1")]
+        if i == 57:
+            # The gender question (`gOakSpeech_Text_AskPlayerGender`): the
+            # BOY/GIRL window is up and the message is typed out. Found with a
+            # savestate sweep of the drive's own iterations 48..70
+            # (docs/regression-m612 §4): i == 57 is the first with the window's
+            # white showing.
+            lines += ["save " + str(work / "states" / "intro_gender.ss1")]
         if i == 29:
             # The Oak speech's last paragraph: the press that opens this
             # iteration skips the typewriter to the page's end, so the drive
@@ -888,6 +899,14 @@ def rom_scene(work, shots, scene, mgba):
         # The savestate is the parked Oak page itself: a plain load + settle.
         run_rom_script(work, [
             "load " + str(work / "states" / "intro_oak.ss1"),
+            f"wait {SETTLE_FRAMES}",
+            "shot " + str(png),
+        ], f"rom_{scene}", mgba)
+    elif scene == "intro_gender":
+        # The savestate is the gender question with its BOY/GIRL window:
+        # a plain load + settle (nothing on it moves).
+        run_rom_script(work, [
+            "load " + str(work / "states" / "intro_gender.ss1"),
             f"wait {SETTLE_FRAMES}",
             "shot " + str(png),
         ], f"rom_{scene}", mgba)
@@ -1593,6 +1612,40 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 pngs.setdefault("intro_pikachu", png)
                 pngs[f"intro_pikachu_f{i:02d}"] = png
                 g.step(1)
+        if "intro_gender" in scenes:
+            # The gender question, the state the ROM's savestate holds: a fresh
+            # boot driven through the guide and the Pikachu pages to the Oak
+            # speech's sixth message. Only press A *behind* that page — a press
+            # on it answers the question — so the typewriter is waited out.
+            if not booted:
+                m01_boot(g)
+                booted = True
+            g.cmd(cmd="newgame")
+            stable, last = 0, None
+            for _ in range(3000):
+                st = g.st()
+                intro = st.get("intro") or {}
+                if st.get("mode") != "intro":
+                    break
+                if intro.get("naming"):
+                    g.d.press_sequence(["a"] * 7 + ["down"] * 4 + ["right"] * 2 + ["a"])
+                    g.step(30)
+                    continue
+                if (intro.get("page") or 0) < 11:
+                    g.d.press("a")
+                    g.step(4)
+                    continue
+                shown = intro.get("shown")
+                stable = stable + 1 if shown == last else 0
+                last = shown
+                if stable >= 8:
+                    break
+                g.step(4)
+            else:
+                raise AssertionError("intro_gender: never reached the question")
+            png = shots / "ours_intro_gender.png"
+            g.cmd(cmd="capture_frame", path=str(png))
+            pngs["intro_gender"] = png
         if "field_furniture" in scenes:
             # The same 1F square the ROM's drive walks to (1,2) under the
             # kitchen counter; the port only has to stand there facing up.
