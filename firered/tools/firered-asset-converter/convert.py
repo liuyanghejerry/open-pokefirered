@@ -2381,6 +2381,14 @@ def extract_text_window(ref: Path, out_root: Path) -> None:
                   blits a 10x12 rect at source x = `sDownArrowYCoords[idx]`
                   (0, 16, 32, 16 — src/text.c:35) to the printer's pen, so the
                   four phases are the cells at x = 0, 16 and 32.
+      std.bin     the *standard* window tiles (`gStdTextWindow_Gfx`,
+                  src/text_window_graphics.c:31 — graphics/text_window/std.png,
+                  24x24 = 9 8x8 4bpp tiles). `LoadStdWindowTiles` (:690) loads
+                  them for the map-name popup, whose frame is
+                  `DrawTextBorderOuter` over this art: two transparent pixels,
+                  two dark rings, one light ring, then the field — the popup's
+                  palette is `GetTextWindowPalette(3)` = stdpal_3, whose 13 and
+                  11 are the dark/light rings (M628).
     """
     dest = out_root / "text_window"
     dest.mkdir(parents=True, exist_ok=True)
@@ -2390,8 +2398,10 @@ def extract_text_window(ref: Path, out_root: Path) -> None:
     (dest / "signpost.bin").write_bytes(signpost)
     arrows = _png_4bpp(Image.open(ref / "graphics" / "fonts" / "down_arrows.png"))
     (dest / "down_arrows.bin").write_bytes(arrows)
+    std = _png_4bpp(Image.open(ref / "graphics" / "text_window" / "std.png"))
+    (dest / "std.bin").write_bytes(std)
     print(f"text_window: frame {len(frame)}, signpost {len(signpost)}, "
-          f"arrows {len(arrows)} bytes")
+          f"arrows {len(arrows)}, std {len(std)} bytes")
 
 
 def write_text_window_gen(gen_dir: Path, out_root: Path) -> None:
@@ -2416,6 +2426,12 @@ def write_text_window_gen(gen_dir: Path, out_root: Path) -> None:
         "/// 4bpp cells. The waiting cursor's four phases take the 10x12 rect at",
         "/// source x = 0, 16, 32, 16 (`sDownArrowYCoords`).",
         f"pub const DOWN_ARROW_TILES: &[u8] = include_bytes!(\"{rel}/down_arrows.bin\");",
+        "",
+        "/// `gStdTextWindow_Gfx`: `graphics/text_window/std.png` as 9 8x8 4bpp",
+        "/// tiles — the map-name popup's own frame (`LoadStdWindowTiles`).",
+        "/// Indices are stdpal_3's: 0 transparent, 1 white, 11 the light ring",
+        "/// (206,214,214), 13 the dark one (99,115,123).",
+        f"pub const STD_TILES: &[u8] = include_bytes!(\"{rel}/std.bin\");",
         "",
     ])
     (gen_dir / "text_window_gen.rs").write_text(src)

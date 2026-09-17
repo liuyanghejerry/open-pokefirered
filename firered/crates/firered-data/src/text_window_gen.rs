@@ -13,3 +13,9 @@ pub const SIGNPOST_TILES: &[u8] = include_bytes!("../../../assets/text_window/si
 /// 4bpp cells. The waiting cursor's four phases take the 10x12 rect at
 /// source x = 0, 16, 32, 16 (`sDownArrowYCoords`).
 pub const DOWN_ARROW_TILES: &[u8] = include_bytes!("../../../assets/text_window/down_arrows.bin");
+
+/// `gStdTextWindow_Gfx`: `graphics/text_window/std.png` as 9 8x8 4bpp
+/// tiles — the map-name popup's own frame (`LoadStdWindowTiles`).
+/// Indices are stdpal_3's: 0 transparent, 1 white, 11 the light ring
+/// (206,214,214), 13 the dark one (99,115,123).
+pub const STD_TILES: &[u8] = include_bytes!("../../../assets/text_window/std.bin");

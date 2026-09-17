@@ -103,7 +103,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue", "starter_yesno"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner"]
 # The move-animation scene's anchor: the running script's own frame (see
 # rom_move_anim_scene_lines). Frame 12 of SCRATCH is mid-lunge on the ROM —
 # the slash sprite and the attacker's displacement are both up.
@@ -136,7 +136,7 @@ SCENE_EXCLUDE = {"pallet_outdoor": [
 # field dialogue's waiting cursor runs a 32-frame cycle (four 8-frame phases,
 # src/text.c's CURSOR_DELAY), so a scene may capture a whole cycle.
 ANIMATED_SCENES = {"pallet_outdoor", "double_battle", "field_dialogue",
-                   "field_sign", "intro_oak", "intro_pikachu"}
+                   "field_sign", "intro_oak", "intro_pikachu", "map_banner"}
 # How many phase frames a scene may capture (the comparison walks this many
 # and skips the ones the scene did not record).
 ANIMATED_FRAMES = 32
@@ -423,9 +423,20 @@ def rom_setup_states(work, shots, mgba):
         "hold DOWN 64", "wait 20",
         "hold LEFT 96", "wait 400",
         "hold DOWN 18", "wait 90",
+        # The "PALLET TOWN" banner's popup is somewhere in this settle
+        # (`Task_MapNamePopup`: 12 frames in, 121 held, 12 out). A 4-frame
+        # sweep of savestates pins the slide exactly; `save` costs the
+        # emulator no frames, and the residual wait keeps the drive's total
+        # unchanged (the later savestates are frame-count sensitive).
+        *[x
+          for i in range(40)
+          for x in (["save " + str(work / "states" / f"banner_{i:02d}.ss1")]
+                    + (["save " + str(work / "states" / "map_banner.ss1")]
+                       if i == 5 else [])
+                    + (["wait 4"] if i < 39 else []))],
         # Let the "PALLET TOWN" banner finish its popup on the ROM side (our
         # capture happens later in the settle, so the banner is gone there).
-        "wait 600",
+        "wait 444",
         f"shot {shots / 'setup_pallet_outdoor.png'}",
         "save " + str(work / "states" / "pallet_outdoor.ss1"),
     ]
@@ -1741,6 +1752,25 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 pngs.setdefault("field_dialogue", png)
                 pngs[f"field_dialogue_f{i:02d}"] = png
                 g.step(1)
+        if "map_banner" in scenes:
+            # The map-name popup (M628): the ROM's savestate is the popup held
+            # open over Pallet Town, the player on the doorstep tile the entry
+            # left them on. Ours re-enters the same map through the debug
+            # warp — the same banner, the same tile — and settles into the
+            # hold before capturing (the box is static for 121 frames).
+            if not booted:
+                m01_boot(g)
+                booted = True
+            g.cmd(cmd="warp", map="PalletTown", x=6, y=8)
+            g.step(24)
+            # Pallet Town's flower tiles step on a 16-frame cycle, so the
+            # capture runs a whole cycle and the comparison docks the phase.
+            for i in range(16):
+                png = shots / f"ours_map_banner_f{i:02d}.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs.setdefault("map_banner", png)
+                pngs[f"map_banner_f{i:02d}"] = png
+                g.step(1)
         if "starter_yesno" in scenes:
             # The game's first YES/NO (`PalletTown_ProfessorOaksLab_EventScript_
             # ConfirmCharmander`, scripts.inc:1085-1093): the ball's own
@@ -1934,7 +1964,7 @@ def main():
     # Each gets its own server/save.
     own_run = [sc for sc in ("battle_intro", "mail_read_text", "double_battle",
                              "field_dialogue", "field_sign", "field_furniture",
-                             "intro_oak", "starter_yesno")
+                             "intro_oak", "starter_yesno", "map_banner")
                if sc in scenes]
     other = [sc for sc in scenes if sc not in own_run]
     ours_pngs = rust_scenes(work, shots, other) if other else {}
