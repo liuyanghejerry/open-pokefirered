@@ -1213,8 +1213,60 @@ impl PokeHeal {
 
 /// Pokémon Center PC terminal: root + two pages (boxed monsters, item
 /// storage). A deposits / withdraws; B backs out.
+/// The PC storage screen's own turn-on (M654), frame for frame from the ROM
+/// (docs/regression-m653): `Task_PCMainMenu`'s `FadeScreen(FADE_TO_BLACK, 0)`
+/// dims the root menu over 16 frames, `Task_InitPokeStorage`'s loaders hold
+/// the screen black for 28 (`ResetForPokeStorage`, the window/tile/box loads
+/// and `BlendPalettes(PALETTES_ALL, 16, RGB_BLACK)`), and
+/// `Task_PCScreenEffect_TurnOn`'s ten-frame CRT sweep opens the window over
+/// it: five frames of a beam growing 20 px each way, one black frame while
+/// the palettes swap, then four frames of the window opening 20 rows at a
+/// time. The box page and its cursor arrive together on the last frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum PcEnter {
+    FadeOut(u32),
+    Load(u32),
+    Crt(u32),
+}
+
+/// The three lengths above, in frames.
+const PC_FADE_OUT_FRAMES: u32 = 16;
+const PC_LOAD_FRAMES: u32 = 28;
+const PC_CRT_FRAMES: u32 = 10;
+
+/// `Task_PCScreenEffect_TurnOn`'s window: `k` counts the sweep's own frames.
+fn pc_crt_window(fb: &mut FrameBuffer, k: u32) {
+    if k < 5 {
+        // The beam: a light line on the row-80 pair, `20 * (k + 1)` px each
+        // side of centre (the ROM's 1-2 px bright line, mean 0.3 → 1.3).
+        fb.clear(Rgba::BLACK);
+        let half = 20 * (k as i32 + 1);
+        for x in (120 - half).max(0)..(120 + half).min(SCREEN_W as i32) {
+            fb.set_pixel(x as u32, 80, Rgba::rgb(0xF8, 0xF8, 0xF8));
+            fb.set_pixel(x as u32, 81, Rgba::rgb(0x58, 0x58, 0x58));
+        }
+        return;
+    }
+    if k == 5 {
+        // The palettes swap under this one (the ROM's own black frame).
+        fb.clear(Rgba::BLACK);
+        return;
+    }
+    // Rows 80 ± 20 * (k - 5): 41, 81, 121 and then the whole screen.
+    let half = 20 * (k as i32 - 5);
+    for y in 0..SCREEN_H as i32 {
+        if y < 80 - half || y > 80 + half {
+            for x in 0..SCREEN_W {
+                fb.set_pixel(x as u32, y as u32, Rgba::BLACK);
+            }
+        }
+    }
+}
+
 pub(crate) struct PcMenu {
     page: u8,
+    /// The turn-on in flight (`M654`); `None` once the screen is up.
+    enter: Option<PcEnter>,
     cursor: usize,
     message: String,
     /// START-toggled summary overlay (decomp INFO panel).
@@ -1241,6 +1293,7 @@ impl PcMenu {
     fn new() -> Self {
         Self {
             page: 0,
+            enter: None,
             cursor: 0,
             message: "Welcome to the POKéMON PC!".into(),
             summary: false,
@@ -1291,6 +1344,38 @@ impl PcMenu {
     /// Returns false when the player closes the terminal.
     fn update(&mut self, input: &InputState, game: &mut FireRedGame) -> bool {
         self.frame = self.frame.wrapping_add(1);
+        // The turn-on owns the screen until it lands: the ROM's storage tasks
+        // take no input while they are loading (`Task_InitPokeStorage`'s
+        // states through `Task_PCScreenEffect_TurnOn`).
+        if let Some(enter) = self.enter {
+            self.enter = match enter {
+                PcEnter::FadeOut(n) => {
+                    if n + 1 >= PC_FADE_OUT_FRAMES {
+                        Some(PcEnter::Load(0))
+                    } else {
+                        Some(PcEnter::FadeOut(n + 1))
+                    }
+                }
+                PcEnter::Load(n) => {
+                    if n + 1 >= PC_LOAD_FRAMES {
+                        // The storage screen takes over here: its palettes swap
+                        // under the sweep's first (black) frame.
+                        self.page = 1;
+                        Some(PcEnter::Crt(0))
+                    } else {
+                        Some(PcEnter::Load(n + 1))
+                    }
+                }
+                PcEnter::Crt(k) => {
+                    if k + 1 >= PC_CRT_FRAMES {
+                        None
+                    } else {
+                        Some(PcEnter::Crt(k + 1))
+                    }
+                }
+            };
+            return true;
+        }
         match self.page {
             0 => {
                 // The PC's own menus are `Menu_ProcessInput`-style rows with
@@ -1313,7 +1398,9 @@ impl PcMenu {
                         // The storage system's own turn-on cue
                         // (`Task_ShowPokeStorage`, pokemon_storage_system_tasks.c:615).
                         0 => {
-                            self.page = 1;
+                            // The storage screen comes up over the ROM's own
+                            // 54 frames, not instantly (M654).
+                            self.enter = Some(PcEnter::FadeOut(0));
                             game.sfx.play(firered_data::sfx::SE_PC_LOGIN);
                             // `ResetForPokeStorage` pokes the global itself
                             // (`gKeyRepeatStartDelay = 20`,
@@ -21923,6 +22010,81 @@ mod tests {
         }
     }
 
+    /// The PC storage screen's turn-on (M654): the ROM's own 54 frames from
+    /// the A — 16 of `FadeScreen(FADE_TO_BLACK, 0)`, 28 of the loaders' black
+    /// and the ten-frame CRT sweep — with no input landing until the box page
+    /// and its cursor are both up (docs/regression-m653).
+    #[test]
+    fn the_pc_storage_screen_turns_on_over_fifty_four_frames() {
+        use dotzuki_engine::render_config::RenderConfig;
+        init_keys();
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
+        press(&mut g, GbButton::Right); // face the PC desk
+        press(&mut g, GbButton::A);
+        assert!(g.pc_menu.is_some(), "PC terminal opens");
+        press(&mut g, GbButton::A); // POKéMON STORAGE is the root's first row
+        let enter = |g: &FireRedGame| g.pc_menu.as_ref().and_then(|p| p.enter);
+        assert!(enter(&g).is_some(), "the turn-on starts");
+        let mut input = InputState::new();
+        let (mut fade, mut load) = (0, 0);
+        let mut crt = Vec::new();
+        while let Some(phase) = enter(&g) {
+            match phase {
+                PcEnter::FadeOut(_) => fade += 1,
+                PcEnter::Load(_) => load += 1,
+                PcEnter::Crt(k) => crt.push(k),
+            }
+            // B is swallowed throughout: the screen is not up yet.
+            input.begin_frame();
+            input.press(GbButton::B);
+            g.update(&input);
+            assert!(g.pc_menu.is_some(), "the terminal stays up");
+        }
+        assert_eq!(
+            (fade, load, crt.len()),
+            (16, 28, 10),
+            "the ROM's own split ({fade} + {load} + {})",
+            crt.len()
+        );
+        assert_eq!(crt, (0..10).collect::<Vec<_>>(), "the sweep's own frames");
+        assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "the box page is up");
+        // The sweep's geometry: five beam frames, one black, then the window
+        // opening 20 rows a frame around row 80 (41, 81, 121, the whole
+        // screen) — `Task_PCScreenEffect_TurnOn`.
+        // Count the rows the sweep leaves visible at the centre column.
+        let visible = |k: u32| {
+            let mut f = FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::rgb(255, 255, 255),
+            );
+            pc_crt_window(&mut f, k);
+            (0..SCREEN_H as u32)
+                .filter(|y| {
+                    f.get_pixel(SCREEN_W as u32 / 2, *y).map(|c| (c.r, c.g, c.b))
+                        != Some((0, 0, 0))
+                })
+                .count()
+        };
+        assert_eq!([visible(6), visible(7), visible(8), visible(9)], [41, 81, 121, 160]);
+        assert_eq!(visible(5), 0, "the palette-swap frame is black");
+        assert_eq!(visible(0), 2, "the beam is the row-80 pair");
+    }
+
+    /// The PC storage screen's own turn-on (M654): the fade, the loaders'
+    /// black and the CRT sweep. A fixture that opens the storage page waits
+    /// it out here — the tests that *measure* it drive the frames themselves.
+    fn pump_pc_entry(g: &mut FireRedGame) {
+        let mut input = InputState::new();
+        while g
+            .pc_menu
+            .as_ref()
+            .is_some_and(|p| p.enter.is_some())
+        {
+            input.begin_frame();
+            g.update(&input);
+        }
+    }
+
     /// A page's own entry (the party page's `ShowPartyMenu` M650, the bag's
     /// `CB2_OpenBagMenu` M651): the START menu's fade-out, the page's loaders'
     /// black hold and its fade-in. Nothing else can run until it lands, so a
@@ -24898,7 +25060,7 @@ mod tests {
         press(&mut g, GbButton::Up);
         let money_before = g.money;
         press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A); // YES
+        press(&mut g, GbButton::A);
         assert_eq!(g.money, money_before - 600, "three at 200");
         assert_eq!(g.bag.count("POKE_BALL"), 8);
         assert_eq!(g.shop.as_ref().unwrap().message, "Here you are!\nThank you!");
@@ -34048,6 +34210,7 @@ mod tests {
         // POKéMON STORAGE is the root's first row and is also what pokes the
         // delay (ResetForPokeStorage).
         press(&mut g, GbButton::A);
+        pump_pc_entry(&mut g); // the storage screen's 54-frame turn-on (M654)
         assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "the storage page");
         assert_eq!(
             key_repeat_start_delay(),
@@ -34083,6 +34246,7 @@ mod tests {
         g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]));
         // Root -> POKéMON STORAGE.
         press(&mut g, GbButton::A);
+        pump_pc_entry(&mut g); // the storage screen's 54-frame turn-on (M654)
         g.pc_menu.as_mut().unwrap().cursor = 1; // cursor on the PIDGEY row
         press(&mut g, GbButton::A); // deposit
         assert!(g.pc_boxes[0].mons.len() == 1);
@@ -34171,6 +34335,7 @@ mod tests {
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
+        pump_pc_entry(&mut g); // the storage screen's 54-frame turn-on (M654)
         let party_len = g.party.len();
         // Deposit the party mon under the cursor into BOX1.
         press(&mut g, GbButton::A);
@@ -34269,6 +34434,7 @@ mod tests {
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
+        pump_pc_entry(&mut g); // the storage screen's 54-frame turn-on (M654)
         let party_len = g.party.len();
         let cur = |g: &mut FireRedGame| g.pc_menu.as_ref().unwrap().cursor;
         // Party block: Right moves a column, Down moves a row (+2).
@@ -34413,7 +34579,7 @@ mod tests {
         assert!(g.pc_menu.is_some(), "PC terminal opens");
         press(&mut g, GbButton::Down); // ITEM STORAGE
         press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A); // WITHDRAW ITEM -> the PC's list
+        press(&mut g, GbButton::A);
         assert_eq!(g.pc_menu.as_ref().unwrap().page, 3);
         g.pc_items.add("POTION", 3);
         g.pc_items.add("ANTIDOTE", 1);
@@ -36434,7 +36600,7 @@ mod tests {
         let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A); // storage page
+        press(&mut g, GbButton::A);
         let mut fbs = fb();
         g.draw(&mut fbs);
         assert!(
@@ -36483,7 +36649,8 @@ mod tests {
         let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A); // storage page
+        press(&mut g, GbButton::A);
+        pump_pc_entry(&mut g); // the storage screen's 54-frame turn-on (M654)
         // Deposit the first party member into box slot 0.
         let m = g.party[0].clone();
         g.pc_boxes[0].mons.insert(0, m);
@@ -39736,7 +39903,7 @@ mod tests {
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéDEX");
         press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A); // detail
+        press(&mut g, GbButton::A);
         assert!(matches!(
             g.menu.as_ref().unwrap().state,
             crate::battle::MenuState::DexDetail
@@ -40789,7 +40956,7 @@ mod tests {
         bug.hp = bug.max_hp;
         g.party = vec![bug];
         press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A); // pick the lead
+        press(&mut g, GbButton::A);
         let line = g.dialogue.as_ref().unwrap().text();
         assert!(line.contains("Eeeek, it's 50.5 inches!"), "{line}");
         assert!(line.contains("You deserve a reward!"), "{line}");
@@ -41747,7 +41914,7 @@ mod tests {
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéDEX");
         press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A); // detail
+        press(&mut g, GbButton::A);
         assert!(matches!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::DexDetail));
         let mut fb = FrameBuffer::new(
             RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
@@ -41790,7 +41957,7 @@ mod tests {
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéDEX");
         press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A); // detail
+        press(&mut g, GbButton::A);
         assert!(matches!(
             g.menu.as_ref().unwrap().state,
             crate::battle::MenuState::DexDetail
@@ -44388,6 +44555,7 @@ mod tests {
         // Picking "someone's PC" is the storage screen's own cue.
         let dbefore = g.sfx.total();
         tap_frame(&mut g, GbButton::A);
+        pump_pc_entry(&mut g); // the storage screen's 54-frame turn-on (M654)
         assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "storage page");
         let last = g.sfx.last().unwrap();
         assert_eq!(last.name, "SE_PC_LOGIN");
@@ -49847,6 +50015,18 @@ impl FireRedGame {
                 &self.pc_items,
                 &self.icons,
             );
+            // Its own turn-on sits over what it drew (M654): the fade dims the
+            // root menu, the loaders hold black and the CRT sweep opens a
+            // window over the storage page. `y` steps two every other frame
+            // from the fourth, the ROM's own ladder (docs/regression-m653).
+            match pc.enter {
+                None => {}
+                Some(PcEnter::FadeOut(n)) => {
+                    crate::game::apply_black_fade(fb, (2 * (n / 2)).min(16) as i32)
+                }
+                Some(PcEnter::Load(_)) => fb.clear(Rgba::BLACK),
+                Some(PcEnter::Crt(k)) => pc_crt_window(fb, k),
+            }
             return;
         }
         // Elevator floor-select overlays the world.
