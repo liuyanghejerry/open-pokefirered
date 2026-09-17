@@ -8,6 +8,11 @@ pub const OAK_BG: &[u8] = include_bytes!("../../../assets/intro/oak_bg.bin");
 /// intro loads it as BG tiles in BG palette 6 (`LoadTrainerPic`).
 pub const OAK_PIC: &[u8] = include_bytes!("../../../assets/intro/oak_pic.bin");
 
+/// The player's portraits (64x96 8bpp RGBA), shown in Oak's place for the
+/// gender question: `red/pic.png` and `leaf/pic.png`.
+pub const RED_PIC: &[u8] = include_bytes!("../../../assets/intro/red_pic.bin");
+pub const LEAF_PIC: &[u8] = include_bytes!("../../../assets/intro/leaf_pic.bin");
+
 /// The platform under Oak (`platform.png` = three 32x32 pieces stacked
 /// in the sheet, drawn side by side, OBJ-blend).
 pub const PLATFORM: &[u8] = include_bytes!("../../../assets/intro/platform.bin");

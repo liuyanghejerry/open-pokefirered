@@ -2473,7 +2473,15 @@ def extract_intro(ref: Path, out_root: Path) -> None:
                     o = (py * 240 + px) * 4
                     out[o:o + 4] = bytes((r, g, b, 255))
     (dest / "oak_bg.bin").write_bytes(bytes(out))
-    for name, src in (("oak_pic", "oak/pic.png"), ("platform", "platform.png")):
+    for name, src in (
+        ("oak_pic", "oak/pic.png"),
+        # The player's own portrait, which the gender question shows in Oak's
+        # place (src/oak_speech.c:1050 `LoadTrainerPic(OBJ_EVENT_GFX_RED/…,
+        # OBJ_EVENT_GFX_LEAF, 0)`).
+        ("red_pic", "red/pic.png"),
+        ("leaf_pic", "leaf/pic.png"),
+        ("platform", "platform.png"),
+    ):
         img = Image.open(base / src)
         if img.mode != "P":
             raise ValueError(f"{src}: expected indexed PNG")
@@ -2670,6 +2678,11 @@ def write_intro_gen(gen_dir: Path, out_root: Path) -> None:
         "/// Oak's portrait (`graphics/oak_speech/oak/pic.png`, 64x96 RGBA) — the",
         "/// intro loads it as BG tiles in BG palette 6 (`LoadTrainerPic`).",
         f"pub const OAK_PIC: &[u8] = include_bytes!(\"{rel}/oak_pic.bin\");",
+        "",
+        "/// The player's portraits (64x96 8bpp RGBA), shown in Oak's place for the",
+        "/// gender question: `red/pic.png` and `leaf/pic.png`.",
+        f"pub const RED_PIC: &[u8] = include_bytes!(\"{rel}/red_pic.bin\");",
+        f"pub const LEAF_PIC: &[u8] = include_bytes!(\"{rel}/leaf_pic.bin\");",
         "",
         "/// The platform under Oak (`platform.png` = three 32x32 pieces stacked",
         "/// in the sheet, drawn side by side, OBJ-blend).",
