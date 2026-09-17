@@ -273,6 +273,13 @@ pub struct Page {
     /// line `k` lands in the window's first row and printing continues in the
     /// second (`\l` is always the last thing on its line in the decomp).
     pub scrolls: Vec<usize>,
+    /// The page was closed by a `\p` (`CHAR_PROMPT_CLEAR`) rather than by the
+    /// string's end — the printer is parked at a page break even when this is
+    /// the *last* page (`"…\p$"`), which is exactly when the waiting cursor is
+    /// up. A plain final page (`"…$"`) ends with the printer inactive instead
+    /// (measured: the Oak speech's paragraphs show the cursor, a finished
+    /// sign does not — docs/regression-m594, m598).
+    pub ends_with_prompt: bool,
 }
 
 impl Page {
@@ -359,6 +366,7 @@ impl GameText {
                             lines: std::mem::take(&mut lines),
                             scrolls: std::mem::take(&mut scrolls),
                             events: std::mem::take(&mut events),
+                            ends_with_prompt: true,
                         });
                         lines = vec![String::new()];
                     }
@@ -426,7 +434,15 @@ impl GameText {
                 events.push((at, control));
             }
         }
-        pages.push(Page { lines, scrolls, events });
+        pages.push(Page { lines, scrolls, events, ends_with_prompt: false });
+        // A `\p` right before the string's end leaves an empty tail page the
+        // printer never prints (the ROM's strings write `"…\p$"`); drop it so
+        // the last *printed* page is the one that carries `ends_with_prompt`.
+        if pages.len() > 1
+            && pages.last().is_some_and(|p| p.lines.iter().all(|l| l.is_empty()))
+        {
+            pages.pop();
+        }
         pages
     }
 }
