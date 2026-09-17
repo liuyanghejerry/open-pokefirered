@@ -87,7 +87,9 @@ ROM 像素证据：`field_sign` 场景（打完之后）窗口内**一个红像�
 - `field_sign` **0 px**（`phase_frame` 18）；`field_dialogue` 仍 **0 px**；
   全电池 **23 个场景 20 个零差异**（余下是既有的 `summary_flip` 26 px 与两条招式
   动画 223/371 px），校准 3/3，wall 140.5s。
-- 内容回归 **23/23**（35.8s，`/tmp/m594-content`）。
+- 内容回归 **23/23**（35.8s，`/tmp/m594-content`）；连续流程 **pass**：11/11 里程碑
+  （m01–m09 + m11 + m10）、**553** 场战斗、10 次白屏、wall **425.2s**
+  （`docs/regression-m594/playthrough_report.json`）。
 - 单测：
   - `a_sign_gets_the_grey_plaque_frame`：真人输入走一遍 —— 站 (4,8) 朝上按 A
     → `msg_signpost` 为真、石板像素（edge 106,115,123 / fill 205,205,222）出现在
