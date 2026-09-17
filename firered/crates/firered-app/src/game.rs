@@ -496,6 +496,31 @@ fn text_cursor_y2(frames: u32) -> i32 {
     [1, 2, 1, 0][((t / 8) % 4) as usize]
 }
 
+/// One 240x160 RGBA screen mixed into the framebuffer at `weight` sixteenths
+/// (the ROM's own alpha blend between two BG layers, `BLDALPHA`).
+fn blend_screen(fb: &mut FrameBuffer, screen: &[u8], weight: u32) {
+    for y in 0..SCREEN_H as usize {
+        for x in 0..SCREEN_W as usize {
+            let o = (y * SCREEN_W as usize + x) * 4;
+            if screen[o + 3] == 0 {
+                continue;
+            }
+            let Some(p) = fb.get_pixel(x as u32, y as u32) else { continue };
+            let mix = |c: u8, a: u8| ((c as u32 * weight + a as u32 * (16 - weight)) / 16) as u8;
+            fb.set_pixel(
+                x as u32,
+                y as u32,
+                Rgba::new(
+                    mix(screen[o], p.r),
+                    mix(screen[o + 1], p.g),
+                    mix(screen[o + 2], p.b),
+                    p.a,
+                ),
+            );
+        }
+    }
+}
+
 /// One frame of an OBJ sheet. `tile_offset` is a command's `imageValue`, a
 /// tile offset into the sheet; tiles sit in the sheet in row-major tile order
 /// (`gbagfx`'s raster), so the frame's origin is `(tile_offset * 8) % sheet_w`
@@ -3245,38 +3270,77 @@ impl NameEntry {
     }
 
     pub fn draw(&self, fb: &mut FrameBuffer) {
-        // Full-screen paper + grid; `alt` alternates the highlight tint.
-        for py in 0..SCREEN_H as u32 {
-            for px in 0..SCREEN_W as u32 {
-                fb.set_pixel(px, py, Rgba::rgb(0xF8, 0xF8, 0xF8));
+        // BG3: the naming screen's backdrop; BG2/BG1: the two keyboard pages at
+        // the ROM's own blend (`BLDCNT`'s `TGT2_BG1|BG2` with `BLDALPHA(12, 8)`
+        // = eight sixteenths of the front layer, src/naming_screen.c:546-547).
+        blit_intro_screen(fb, firered_data::naming_gen::BACKGROUND);
+        for layer in [firered_data::naming_gen::KEYBOARD_2, firered_data::naming_gen::KEYBOARD_1] {
+            blend_screen(fb, layer, 8);
+        }
+        // The keyboard window (`WIN_KB_PAGE_1/2` = bg 1/2, (3,10) 19x8 palette
+        // 10): `PrintKeyboardKeys` fills it with `sFillValues[page]` (pixel 13
+        // of the keyboard palette = the flat blue) and prints the four rows at
+        // pen (0, i*16 + 1) with FONT_NORMAL_COPY_1 — the row *strings* carry
+        // their own gaps ("ABCDEF .").
+        for y in 0..64i32 {
+            for x in 0..152i32 {
+                fb.set_pixel((24 + x) as u32, (80 + y) as u32, Rgba::rgb(123, 173, 198));
             }
         }
-        let ink = Rgba::rgb(0x58, 0x58, 0x58);
-        crate::battle::draw_text(fb, 12, 8, &self.title, ink);
-        let shown = if self.name.is_empty() { self.default_name() } else { &self.name };
-        crate::battle::draw_text(fb, 12, 28, shown, ink);
+        let (col, shadow) = (Rgba::rgb(255, 255, 255), Rgba::rgb(214, 214, 206));
         for (r, row) in KB_PAGES[self.page].iter().enumerate() {
-            for (c, ch) in row.chars().enumerate() {
-                let x = 12 + KB_PAGE_X[self.page][c];
-                let y = 56 + r as i32 * 16;
-                if r == self.row && c == self.col {
-                    crate::battle::draw_cursor(fb, x - 6, y);
+            // FONT_NORMAL_COPY_1's own advances are a fixed 12 px a glyph
+            // (`sPageColumnXPos` = 0, 12, 24, 56, … is the same grid), so the
+            // row's characters land on those columns — the row string's own
+            // spaces are the key groups.
+            let y = 80 + 1 + r as i32 * 16;
+            for (i, ch) in row.chars().enumerate() {
+                if ch == ' ' {
+                    continue;
                 }
-                if ch != ' ' {
-                    let s = ch.to_string();
-                    crate::battle::draw_text(fb, x, y, &s, ink);
-                }
+                let mut cell = [0u8; 4];
+                let glyph = ch.encode_utf8(&mut cell);
+                // The key lands on its own column (`sPageColumnXPos`), its ink
+                // nine pixels into the cell (`PrintKeyboardKeys`'s pen plus the
+                // glyph's own bearing — measured off the ROM's frame).
+                let cx = KB_PAGE_X[self.page].get(i).copied().unwrap_or(0);
+                crate::battle::draw_text_shadow_ls(fb, 24 + cx + 9, y, glyph, col, shadow, 0);
             }
         }
-        for (c, label) in BUTTONS.iter().enumerate() {
-            let x = 12 + c as i32 * 60;
-            let y = 56 + 4 * 16;
-            if self.row == 4 && c == self.col {
-                crate::battle::draw_cursor(fb, x - 6, y);
-            }
-            crate::battle::draw_text(fb, x, y, label, ink);
+        // The key cursor (`SpriteCB_Cursor`'s flashing box, 16x8 frames from
+        // `cursor.png`): the key's own cell, the sheet's first frame.
+        if self.row < 4 {
+            let key_x = 24 + KB_PAGE_X[self.page][self.col.min(KB_PAGE_COLS[self.page] - 1)];
+            let key_y = 80 + self.row as i32 * 16;
+            blit_intro_sprite(fb, firered_data::naming_gen::CURSOR, 16, 24, key_x - 2, key_y - 4);
         }
-        crate::battle::draw_text(fb, 12, 146, "A:pick  PAGE/DEL/END", ink);
+        // The "YOUR NAME?" box (`WIN_TEXT_ENTRY_BOX`, (9,4) 16x2) and the text
+        // entry window (`WIN_TEXT_ENTRY`, (8,6) 14x2) under it: the typed name
+        // (up to `max` characters) over the underscores of the empty slots,
+        // with the ROM's `input_arrow` marker before them.
+        crate::battle::draw_user_window(fb, 72, 32, 128, 16);
+        crate::battle::draw_text_shadow_ls(fb, 96, 34, &self.title, col, shadow, 0);
+        let shown = &self.name;
+        let (ex, ey) = (72i32, 50i32);
+        crate::battle::draw_text_shadow_ls(fb, ex, ey, shown, col, shadow, 0);
+        let mut pen_x = ex;
+        for ch in shown.chars() {
+            pen_x += LatinFont::code_char(ch).map(|k| LatinFont::width(k) as i32).unwrap_or(8);
+        }
+        let mut x = pen_x;
+        for _ in shown.chars().count()..self.max {
+            for i in 0..6 {
+                fb.set_pixel((x + i) as u32, (ey + 12) as u32, col);
+            }
+            x += 8;
+        }
+        // The `input_arrow` sprite sits just left of the first slot (`DrawText
+        // EntryBox`).
+        for i in 0..6i32 {
+            for j in 0..2i32 {
+                fb.set_pixel((ex - 8 + j) as u32, (ey + 8 + i) as u32, col);
+            }
+        }
     }
 }
 
@@ -40638,18 +40702,25 @@ mod tests {
         );
         e.draw(&mut fb);
         let _ = &mut g;
-        let band = 56..56 + 16;
+        // The keyboard window's own row 0 (`PrintKeyboardKeys`'s pen (0, 1) in
+        // the window at (3, 10)): the labels are white on the blue fill.
+        let band = 81..89;
         let inked = |x: i32| {
             band.clone().any(|y| {
-                let i = (y as usize * SCREEN_W as usize + x as usize) * 4;
-                fb.data[i..i + 3] != [248, 248, 248]
+                fb.get_pixel(x as u32, y as u32)
+                    .map(|p| (p.r, p.g, p.b) == (255, 255, 255))
+                    .unwrap_or(false)
             })
         };
-        // Row 0 holds `01234`: the first key's cell starts at x = 12, the
-        // second at 34 (22px of table, not the 24px grid the port used).
-        assert!((12..22).any(inked), "the `0` key sits at 12");
-        assert!((34..44).any(inked), "the `1` key sits at 12 + 22");
-        assert!(!(30..34).any(inked), "and the 22px gut between them is empty");
+        // Row 0 holds `01234` on the symbols page's own columns (0, 22, 44 …)
+        // nine pixels into each cell — the 22px gut between the first two keys
+        // is empty.
+        assert!((33..40).any(inked), "the `0` key's ink sits at 24 + 9");
+        assert!((55..62).any(inked), "the `1` key sits 22px along");
+        assert!(!(43..55).any(inked), "and the 22px gut between them is empty");
+        // The page's own backdrop is the naming screen's art now: its top-left
+        // stripe is not the flat paper the port used to paint.
+        assert_ne!(fb.get_pixel(2, 20).map(|p| (p.r, p.g, p.b)), Some((248, 248, 248)));
     }
 
     /// The SYMBOLS page types its own glyphs: page to it, walk to the
