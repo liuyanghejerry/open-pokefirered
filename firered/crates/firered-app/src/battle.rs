@@ -15100,15 +15100,17 @@ impl StartMenu {
                 // CANCEL), LEFT/RIGHT step the highlighted row's own value
                 // with `sOptionMenuItemCounts` as the modulus
                 // (RIGHT from the last becomes the first, LEFT from the
-                // first the last), and A or B leaves the screen.
-                if input.is_just_pressed(GbButton::Up) {
+                // first the last), and A or B leaves the screen. All four
+                // directions are `JOY_REPT` — a held D-pad walks the rows
+                // (:415-451).
+                if crate::game::joy_rept(GbButton::Up) {
                     self.opt_cursor = if self.opt_cursor == 0 { 6 } else { self.opt_cursor - 1 };
                 }
-                if input.is_just_pressed(GbButton::Down) {
+                if crate::game::joy_rept(GbButton::Down) {
                     self.opt_cursor = if self.opt_cursor == 6 { 0 } else { self.opt_cursor + 1 };
                 }
-                let right = input.is_just_pressed(GbButton::Right);
-                let left = input.is_just_pressed(GbButton::Left);
+                let right = crate::game::joy_rept(GbButton::Right);
+                let left = crate::game::joy_rept(GbButton::Left);
                 if right || left {
                     let fwd = right; // RIGHT steps forward, LEFT back.
                     match self.opt_cursor {
@@ -15218,14 +15220,16 @@ impl StartMenu {
                     sfx.play(firered_data::sfx::SE_BAG_POCKET);
                 }
                 let list = Self::pocket_items(bag, items, self.bag_pocket);
+                // The rows walk on `ListMenu_ProcessInput`'s `JOY_REPT`
+                // (src/menu.c:410-421), so a held D-pad scrolls the pocket.
                 if list.is_empty() {
                     self.message = "No items here...".into();
-                } else if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
+                } else if crate::game::joy_rept(GbButton::Up) && self.cursor > 0 {
                     self.cursor -= 1;
                     // `BagListMenuMoveCursorFunc` (src/item_menu.c:678-683):
                     // the list's own cue is SE_BAG_CURSOR, not SE_SELECT.
                     sfx.play(firered_data::sfx::SE_BAG_CURSOR);
-                } else if input.is_just_pressed(GbButton::Down) && self.cursor < list.len() {
+                } else if crate::game::joy_rept(GbButton::Down) && self.cursor < list.len() {
                     // The list carries the pocket's items and the past-the-end
                     // CANCEL row (`INDEX_CANCEL`), so the cursor goes one row
                     // further than the items do.
@@ -15791,6 +15795,13 @@ impl StartMenu {
     /// (`ConvertIntToDecimalStringN(..., STR_CONV_MODE_RIGHT_ALIGN, 2)`,
     /// src/option_menu.c:487), so "TYPE 1" keeps its leading space while
     /// "TYPE10" has none (both states are on the ROM's own frames).
+    /// The OPTION page's row cursor (`sOptionMenuPtr->cursorPos`), for the
+    /// repeat tests.
+    #[cfg(test)]
+    pub(crate) fn option_row(&self) -> usize {
+        self.opt_cursor
+    }
+
     pub(crate) fn option_frame_label(&self) -> String {
         format!("TYPE{:>2}", self.frame_type % 10 + 1)
     }
