@@ -2722,6 +2722,10 @@ def extract_naming_screen(ref: Path, out_root: Path) -> None:
     # gNamingScreenMenu_Pal): the page-swap frame and its button, the BACK and
     # OK buttons — `sSpriteSheets`/`sSubspriteTable_Button`.
     for out_name, png, palname in (
+        # The box's own icons: the player's face (`pc_icon_on.png`, the
+        # gender-matched head) and the `input_arrow` marker.
+        ("pc_icon", "pc_icon_on.png", "menu.pal"),
+        ("input_arrow", "input_arrow.png", "menu.pal"),
         ("swap_frame", "page_swap_frame.png", "menu.pal"),
         ("swap_button", "page_swap_button.png", "page_swap_upper.pal"),
         ("back_button", "back_button.png", "buttons.pal"),
