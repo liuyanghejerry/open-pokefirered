@@ -2242,10 +2242,15 @@ impl IntroScene {
     /// ShowGenderOptions` puts the BOY/GIRL window up as soon as that message
     /// is printed and hands the answer to `gSaveBlock2Ptr->playerGender`.)
     fn gender_page(&self) -> bool {
-        let texts = Self::page_texts();
-        self.current_text(&texts, "", "")
-            .map(|t| t.starts_with("Now tell me. Are you a boy?"))
-            .unwrap_or(false)
+        self.page == Self::gender_page_index()
+    }
+
+    /// Which screen the gender question is: the sixth message of the Oak
+    /// speech (`gOakSpeech_Text_AskPlayerGender` — Welcome, ThisWorld,
+    /// IsInhabited, IStudy, TellMeALittle, then the question), i.e. the third
+    /// of the guide's and the Pikachu intro's screens on top.
+    fn gender_page_index() -> usize {
+        Self::oak_speech_start() + 5
     }
 
     /// The gender question's own window (`sIntro_WindowTemplates
@@ -2978,20 +2983,25 @@ impl IntroScene {
             let piece = &firered_data::intro_gen::PLATFORM[cell * 32 * 32 * 4..];
             blit_intro_sprite(fb, piece, 32, 32, 72 + cell as i32 * 32, 96);
         }
-        // The gender question shows the *player's* portrait in Oak's place
-        // (`Task_OakSpeech_LoadPlayerPic`'s `LoadTrainerPic(OBJ_EVENT_GFX_RED /
-        // LEAF, 0)`, src/oak_speech.c:1050). Same (88, 16) cell Oak's own
-        // portrait uses.
+        // The portrait cell is (88, 16) for all three. The gender question
+        // shows *nobody*: `Task_OakSpeech_AskPlayerGender` calls
+        // `ClearTrainerPic()` before printing it (src/oak_speech.c:1052). The
+        // player's own portrait comes up only afterwards, on the naming page
+        // (`Task_OakSpeech_LoadPlayerPic`, `LoadTrainerPic(RED / LEAF, 0)`).
         let portrait = if self.gender_page() {
-            if self.player_female {
+            None
+        } else if self.page > Self::gender_page_index() {
+            Some(if self.player_female {
                 firered_data::intro_gen::LEAF_PIC
             } else {
                 firered_data::intro_gen::RED_PIC
-            }
+            })
         } else {
-            firered_data::intro_gen::OAK_PIC
+            Some(firered_data::intro_gen::OAK_PIC)
         };
-        blit_intro_sprite(fb, portrait, 64, 96, 88, 16);
+        if let Some(portrait) = portrait {
+            blit_intro_sprite(fb, portrait, 64, 96, 88, 16);
+        }
         draw_field_message_frame(fb, false);
         let (win_x, win_y) = (16i32, 120i32);
         for y in 0..32i32 {
