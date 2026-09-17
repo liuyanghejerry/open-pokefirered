@@ -2075,6 +2075,12 @@ pub(crate) struct IntroScene {
     /// Frames since the Pikachu section's page 1 loaded — the ROM's sprites
     /// are created there and `AnimateSprites` steps them from that frame.
     pika_frames: u32,
+    /// Which sub-page (`\p` paragraph) of the current screen the printer is on:
+    /// the ROM's printer parks at every `\p` and one A press moves it on
+    /// (`TextPrinterWaitWithDownArrow`), so a long message is read one
+    /// paragraph at a time. `revealed` counts characters *within* this
+    /// sub-page.
+    sub: usize,
     /// The guide's page turn in flight, if any.
     guide_flip: Option<GuideFlip>,
     /// Frames since the guide's own cursor sprite was created
@@ -2228,6 +2234,7 @@ impl IntroScene {
             type_acc: 0,
             name_entry: None,
             arrow_frames: 0,
+            sub: 0,
             guide_flip: None,
             guide_frames: 0,
             pika_frames: 0,
@@ -2245,20 +2252,18 @@ impl IntroScene {
     /// phase clock runs from that park (`TextPrinterInitDownArrowCounters`).
     /// The sub-pages are the dialogue's own `\p` splits; the park is exactly
     /// at a boundary short of the last one.
-    fn intro_parked(text: &str, revealed: usize) -> bool {
-        let d = Dialogue::new(text);
-        let mut acc = 0usize;
-        for page in d.pages.iter() {
-            acc += page.char_len();
-            if revealed < acc {
-                return false;
-            }
-            // A `\p` parks the printer — the last one too (`"…\p$"`).
-            if revealed == acc && page.ends_with_prompt {
-                return true;
-            }
+    fn intro_parked(text: &str, revealed: usize, sub: usize, sub_len: usize) -> bool {
+        let pages = Dialogue::new(text).pages;
+        if revealed < sub_len {
+            return false; // still printing
         }
-        false
+        // A `\p` parks the printer — the last one too (`"…\p$"`), which is the
+        // empty tail sub-page: the cursor stays up on the paragraph just read
+        // until the player presses A.
+        pages.get(sub + 1).is_some()
+            || pages.get(sub).map(|p| p.ends_with_prompt).unwrap_or(false)
+            // The empty tail a trailing `\p` leaves is a park of its own.
+            || (sub > 0 && pages.get(sub).map(|p| p.char_len()).unwrap_or(0) == 0)
     }
 
     /// The screens in play order: the guide's 3, the Pikachu intro's 3, then the
@@ -2357,6 +2362,7 @@ impl IntroScene {
                 // src/oak_speech.c:1026): the whole message lands in that one
                 // frame, so the fade-in shows the new text, not a typewriter.
                 self.page = f.to_page;
+                self.sub = 0;
                 self.type_acc = 0;
                 self.revealed = if f.to_page < Self::oak_speech_start() {
                     self.current_text(&texts, player_name, rival_name)
@@ -2420,35 +2426,51 @@ impl IntroScene {
         let Some(text) = self.current_text(&texts, player_name, rival_name) else {
             return None;
         };
-        let plen = Self::page_len(&text);
+        // The message is read one `\p` paragraph at a time: `sub` picks the
+        // paragraph, `revealed` counts within it.
+        let pages = Dialogue::new(&text).pages;
+        if self.sub >= pages.len() {
+            self.sub = pages.len().saturating_sub(1);
+        }
+        let sub_len = pages.get(self.sub).map(|p| p.char_len()).unwrap_or(0);
+        let instant = self.page < Self::oak_speech_start();
         // The controls guide and the Pikachu pages print with `speed = 0`
         // (`AddTextPrinterParameterized4(…, 0, …)`, src/oak_speech.c:803/967) —
         // the whole message is rendered in the frame the printer is created, so
         // there is no typewriter on them (measured: the text is complete two
         // frames after the print frame, docs/regression-m608). The Oak speech
         // passes the OPTIONS text speed instead and types.
-        if self.page < Self::oak_speech_start() {
-            self.revealed = plen;
+        if instant {
+            self.revealed = sub_len;
         }
-        if Self::intro_parked(&text, self.revealed) {
+        if Self::intro_parked(&text, self.revealed, self.sub, sub_len) {
             self.arrow_frames += 1;
         } else {
             self.arrow_frames = 0;
         }
-        if self.revealed < plen {
+        if self.revealed < sub_len {
             // TEXT_SPEED_MID cadence (4 frames/char, decomp default option);
-            // A/B skip to the full page like the original.
+            // A/B skip to this paragraph's end like the original.
             self.type_acc += 1;
             if self.type_acc >= 4 {
                 self.type_acc = 0;
                 self.revealed += 1;
             }
             if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
-                self.revealed = plen; // A skips to the full page
+                self.revealed = sub_len; // A skips to the paragraph's end
             }
             return None;
         }
         if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+            // Parked at a `\p` with more text to come: the press moves the
+            // printer on to the next paragraph (`TextPrinterWaitWithDownArrow`
+            // → `RENDER_STATE_HANDLE_CHAR`) and the box keeps its place.
+            if self.sub + 1 < pages.len() {
+                self.sub += 1;
+                self.revealed = 0;
+                self.type_acc = 0;
+                return None;
+            }
             // Inside the Pikachu section the turn is a BLDALPHA cross-fade
             // (A forward, B back): the page index only moves at its print
             // frame, and the flip owns the next 26 frames. The *old* page's
@@ -2476,6 +2498,7 @@ impl IntroScene {
             }
             self.revealed = 0;
             self.type_acc = 0;
+            self.sub = 0;
             self.page += 1;
             // Naming screens hook in: after "What is it?" (last scripted
             // page) the player names; after the grandson re-ask page the
@@ -2533,34 +2556,26 @@ impl IntroScene {
         let Some(text) = self.current_text(&texts, player_name, rival_name) else { return };
         let d = Dialogue::new(&text);
         let pages = &d.pages;
-        // Which in-scene sub-page is showing (by revealed chars): the cut-
-        // scene advances sub-pages on the same skip-to-full-then-A cadence,
-        // so show the sub-page the reveal count has reached.
-        let mut remaining = self.revealed;
-        let mut last = &pages[0];
-        let mut last_rem = remaining.min(Self::sub_len(last));
-        for page in pages.iter() {
-            let plen: usize = page.iter().map(|l| l.chars().count()).sum();
-            // A `\p` right before the string's end leaves an empty tail page
-            // the printer never prints (`"…\p$"`): never let it become the
-            // page the box draws (that paints a blank box).
-            if plen == 0 {
-                continue;
-            }
-            if remaining >= plen {
-                remaining -= plen;
-                last = page;
-                last_rem = plen;
-                continue;
-            }
-            last = page;
-            last_rem = remaining;
-            break;
+        // The paragraph the printer is on — and, when that is the empty tail a
+        // trailing `\p` leaves (`"…\p$"`), the one it was just printing: the
+        // parked box keeps the last paragraph up with the cursor over it.
+        let mut shown = self.sub.min(pages.len() - 1);
+        let mut rem = self.revealed;
+        if pages.get(shown).map(|p| p.char_len()).unwrap_or(0) == 0 && shown > 0 {
+            // The parked tail: the paragraph just read stays fully printed
+            // under the cursor (`revealed` counts the tail's own zero).
+            shown -= 1;
+            rem = pages[shown].char_len();
         }
+        let last = &pages[shown];
+        let last_rem = rem.min(Self::sub_len(last));
         let text_for_park = self.current_text(&texts, player_name, rival_name);
         let arrow = text_for_park
             .as_deref()
-            .filter(|t| Self::intro_parked(t, self.revealed))
+            .filter(|t| {
+                let sub_len = pages.get(self.sub).map(|p| p.char_len()).unwrap_or(0);
+                Self::intro_parked(t, self.revealed, self.sub, sub_len)
+            })
             .map(|_| self.arrow_frames);
         self.draw_intro_box(fb, last, last_rem, arrow);
         // The section's entry fade (`BeginNormalPaletteFade(PALETTES_ALL, 2,
@@ -7608,6 +7623,13 @@ impl FireRedGame {
                 "pika_ears": i.pika_ears.image(firered_data::sprite_anims::PIKACHU_EARS_ANIM),
                 "pika_eyes": i.pika_eyes.image(firered_data::sprite_anims::PIKACHU_EYES_ANIM),
                 "pika_fade": i.pika_fade,
+                // The printer's own place: which `\p` paragraph it is on and
+                // how many the message has (the oracle's drive stops on the
+                // last one, docs/regression-m611).
+                "sub": i.sub,
+                "subs": i.current_text(&IntroScene::page_texts(), "", "")
+                    .map(|t| Dialogue::new(&t).pages.len())
+                    .unwrap_or(0),
                 "flip": i.flip.map(|f| f.frame),
             });
         }
@@ -24695,6 +24717,48 @@ mod tests {
         assert_eq!(y2, vec![0, 0, 0, 1, 1, 2, 2, 1, 1, 0, 0, 1]);
     }
 
+    /// M611: the Oak speech's printer parks at every `\p` — the message is
+    /// read one paragraph at a time, an A moving the printer on, and only the
+    /// last paragraph's press turns the page.
+    #[test]
+    fn the_oak_speech_reads_one_paragraph_at_a_time() {
+        let mut g = FireRedGame::new("PalletTown").unwrap();
+        let mut scene = IntroScene::new();
+        scene.page = IntroScene::oak_speech_start(); // "Hello, there!…"
+        let texts = IntroScene::page_texts();
+        let pages = Dialogue::new(&texts[scene.page]).pages;
+        assert!(pages.len() >= 3, "the welcome message has its own paragraphs");
+        let mut pname = String::new();
+        let mut rname = String::new();
+        // Print out the first paragraph (4 frames a character).
+        let first = pages[0].char_len();
+        for _ in 0..(first * 4 + 8) {
+            scene.update(&InputState::default(), &mut pname, &mut rname);
+        }
+        assert_eq!(scene.sub, 0, "still on the first paragraph");
+        assert_eq!(scene.revealed, first, "and it is fully printed");
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(GbButton::A);
+        scene.update(&input, &mut pname, &mut rname);
+        assert_eq!(scene.sub, 1, "the press moves the printer on");
+        assert_eq!(scene.revealed, 0, "the next paragraph starts from nothing");
+        assert_eq!(scene.page, IntroScene::oak_speech_start(), "the page did not turn");
+        // Walk to the last paragraph and press on: now the page turns.
+        for _ in 0..pages.len() {
+            for _ in 0..(pages[scene.sub].char_len() * 4 + 8) {
+                scene.update(&InputState::default(), &mut pname, &mut rname);
+            }
+            if scene.sub + 1 == pages.len() {
+                break;
+            }
+            scene.update(&input, &mut pname, &mut rname);
+        }
+        assert_eq!(scene.sub, pages.len() - 1, "parked on the tail");
+        scene.update(&input, &mut pname, &mut rname);
+        assert_eq!(scene.page, IntroScene::oak_speech_start() + 1, "the page turns");
+    }
+
     /// M610: a guide page turn is a whole-screen palette fade — out over six
     /// frames in steps of 3, the page swap, then six frames back in, with the
     /// page index only moving in the middle (the ROM waits out its fade in
@@ -24839,9 +24903,16 @@ mod tests {
     fn the_intro_parks_on_every_page_break() {
         let welcome = r"Hello, there!\nGlad to meet you!\pWelcome to the world of POKéMON!\pMy name is OAK.\pPeople affectionately refer to me\nas the POKéMON PROFESSOR.\p$";
         let total = GameText::new(welcome).pages().iter().map(|p| p.char_len()).sum::<usize>();
-        assert!(IntroScene::intro_parked(welcome, total), "the trailing page break parks");
-        assert!(!IntroScene::intro_parked(welcome, total - 1), "mid-line does not");
-        assert!(!IntroScene::intro_parked("AAAA's house$", 12), "a sign ends flat");
+        // The message's last sub-page is the empty tail its trailing `\p`
+        // leaves: parked there (the printer has run out of text) with the
+        // cursor up, which is what the port's `sub` index tracks (M611).
+        let last = Dialogue::new(welcome).pages.len() - 1;
+        assert!(IntroScene::intro_parked(welcome, 0, last, 0), "the trailing page break parks");
+        assert!(!IntroScene::intro_parked(welcome, 0, last - 1, 10), "mid-line does not");
+        // A `\p` with more text behind it parks too — the read-one-paragraph-
+        // at-a-time rule the Oak speech runs on.
+        assert!(IntroScene::intro_parked(welcome, 10, 0, 10), "a mid-message break parks");
+        assert!(!IntroScene::intro_parked("AAAA's house$", 12, 0, 12), "a sign ends flat");
         // …and the same rule in the dialogue's own printer, which the intro's
         // page draws reuse.
         let mut d = Dialogue::new(welcome);
@@ -40284,11 +40355,12 @@ mod tests {
         input.begin_frame();
         g.update(&input);
         assert!(g.intro.is_some(), "cut-scene owns the screen");
-        // Page through the scripted pages (6 controls + 3 pika + 5 speech):
-        // each A finishes the typewriter, the next A advances.
-        for _ in 0..60 {
-            press(&mut g, GbButton::A); // finish typewriter
-            press(&mut g, GbButton::A); // advance page
+        // Page through the scripted screens (3 controls + 3 pika + the speech's
+        // 5 messages), paragraph by paragraph: an A finishes the typewriter or
+        // the paragraph, the next moves the printer on — and the last paragraph
+        // of a message turns the page (M611).
+        for _ in 0..400 {
+            press(&mut g, GbButton::A);
             if g.intro.as_ref().unwrap().name_entry.is_some() {
                 break;
             }
@@ -40312,8 +40384,7 @@ mod tests {
         }
         assert_eq!(g.player_name, "RED", "player name confirmed");
         // Grandson pages, then the rival naming screen.
-        for _ in 0..60 {
-            press(&mut g, GbButton::A);
+        for _ in 0..400 {
             press(&mut g, GbButton::A);
             if g.intro.as_ref().unwrap().name_entry.is_some() {
                 break;
@@ -40439,7 +40510,7 @@ mod tests {
     fn the_symbols_page_types_its_glyphs() {
         let mut g = fresh_game("PalletTown", 6, 8);
         g.start_intro();
-        for _ in 0..120 {
+        for _ in 0..400 {
             press(&mut g, GbButton::A);
             if g.intro.as_ref().unwrap().name_entry.is_some() {
                 break;
@@ -40500,8 +40571,7 @@ mod tests {
         let mut g = fresh_game("PalletTown", 6, 8);
         g.start_intro();
         // Page through to the player naming screen.
-        for _ in 0..60 {
-            press(&mut g, GbButton::A);
+        for _ in 0..400 {
             press(&mut g, GbButton::A);
             if g.intro.as_ref().unwrap().name_entry.is_some() {
                 break;

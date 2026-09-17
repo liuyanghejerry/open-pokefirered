@@ -1535,7 +1535,11 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 # The speech's first message ("Hello, there!" … "PROFESSOR."),
                 # fully revealed: the counter is in characters, so the page's
                 # own length is the total the drawn lines add up to.
-                if page == 6 and shown >= 135:
+                # The speech's first message, parked on its last paragraph:
+                # the printer reads one `\p` paragraph at a time (M611), so the
+                # drive stops when the sub-page index reaches the last one.
+                subs = intro.get("subs", 0)
+                if page == 6 and subs and intro.get("sub") == subs - 1:
                     break
                 g.d.press("a")
                 g.step(4)
