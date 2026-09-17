@@ -79,3 +79,20 @@ BACK/OK 两个按匹配位置画上去后：右侧区域 3015 → **1414 px**，
 
 整屏现状（真机 i64，8bit 逐像素）：**13367 → 8007 px**，分块：
 键盘 1317、右侧 1414、盒子 1349、顶部条 531、背景 0。
+
+## 六、M621 补：盒子（玩家图标 + 标题 + 输入行）
+
+- **玩家图标**：`NamingScreen_CreatePlayerIcon`（naming_screen.c:2225）不是 PC 图标那套，
+  而是 **object-event 精灵**：`CreateObjectGraphicsSprite(GetRivalAvatarGraphicsId…(
+  PLAYER_AVATAR_STATE_NORMAL), …, 56, 37, …)` + `ANIM_STD_GO_SOUTH` —— 即玩家自己
+  16x32 的朝南待机帧，OAM 左上 (48,21)。端口用 `SpriteSheet::player()` 的 0 号帧画上，
+  实测该处像素几乎全对（差的是 overworld 精灵表本身的 ±1 调色板展开，另一类问题）。
+- **标题**："YOUR NAME?" 的墨迹在真机上从 x73、行 34..41（影子 42..43）→ 笔位 (72,33)、
+  **深灰墨 + 浅灰影**（原来用了白字）。
+- **输入行**：`input_arrow` 与 `underscore` 两个精灵的模板匹配**双双 100%**：
+  箭头 (88,52)、空槽下划线从 x105 起、每 8px 一个（两张都用
+  `page_swap_others.pal` —— `sSpriteTemplate_InputArrow/_Underscore` 的 PALTAG ✓）。
+
+整屏（真机 i64，8bit）：**8007 → 6172 px**；输入行 688 → **18 px**。
+残余的大头是**字体**：键盘与标题的字形比真机宽 1px —— 命名屏用的是
+`FONT_NORMAL_COPY_1`，端口用 `LatinFont`（FONT_NORMAL）。下一轮先比这两套字体的字形数据。

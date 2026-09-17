@@ -2725,7 +2725,11 @@ def extract_naming_screen(ref: Path, out_root: Path) -> None:
         # The box's own icons: the player's face (`pc_icon_on.png`, the
         # gender-matched head) and the `input_arrow` marker.
         ("pc_icon", "pc_icon_on.png", "menu.pal"),
-        ("input_arrow", "input_arrow.png", "menu.pal"),
+        # The entry line's marker and its empty slots. Both templates use
+        # PALTAG_PAGE_SWAP_OTHERS (`sSpriteTemplate_InputArrow`/`_Underscore`,
+        # src/naming_screen.c:2432/2442) = page_swap_others.pal.
+        ("input_arrow", "input_arrow.png", "page_swap_others.pal"),
+        ("underscore", "underscore.png", "page_swap_others.pal"),
         ("swap_frame", "page_swap_frame.png", "menu.pal"),
         ("swap_button", "page_swap_button.png", "page_swap_upper.pal"),
         ("back_button", "back_button.png", "buttons.pal"),
@@ -2804,6 +2808,11 @@ def write_naming_gen(gen_dir: Path, out_root: Path) -> None:
         f"pub const SWAP_BUTTON: &[u8] = include_bytes!(\"{rel}/swap_button.bin\");",
         f"pub const BACK_BUTTON: &[u8] = include_bytes!(\"{rel}/back_button.bin\");",
         f"pub const OK_BUTTON: &[u8] = include_bytes!(\"{rel}/ok_button.bin\");",
+        "",
+        "/// The entry line's marker and its empty-slot underscore (`input_arrow`,",
+        "/// `underscore`, both 8x8 in `page_swap_others.pal`).",
+        f"pub const INPUT_ARROW: &[u8] = include_bytes!(\"{rel}/input_arrow.bin\");",
+        f"pub const UNDERSCORE: &[u8] = include_bytes!(\"{rel}/underscore.bin\");",
         "",
         "/// The key cursor (`cursor.png`, 16x24 = three 16x8 frames in the cursor",
         "/// palette) — `SpriteCB_Cursor`'s flashing box around the current key.",

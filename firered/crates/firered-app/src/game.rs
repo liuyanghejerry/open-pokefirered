@@ -3392,32 +3392,42 @@ impl NameEntry {
         blit_intro_sprite(fb, firered_data::naming_gen::BACK_BUTTON, 40, 24, 184, 104);
         blit_intro_sprite(fb, firered_data::naming_gen::OK_BUTTON, 40, 24, 184, 128);
 
-        // The "YOUR NAME?" box (`WIN_TEXT_ENTRY_BOX`, (9,4) 16x2) and the text
-        // entry window (`WIN_TEXT_ENTRY`, (8,6) 14x2) under it: the typed name
-        // (up to `max` characters) over the underscores of the empty slots,
-        // with the ROM's `input_arrow` marker before them.
-        crate::battle::draw_user_window(fb, 72, 32, 128, 16);
-        crate::battle::draw_text_shadow_ls(fb, 96, 34, &self.title, col, shadow, 0);
+        // The box's own icon: `NamingScreen_CreatePlayerIcon` makes an
+        // *object-event* sprite of the player (`CreateObjectGraphicsSprite(
+        // GetRivalAvatarGraphicsIdByStateIdAndGender(PLAYER_AVATAR_STATE_NORMAL),
+        // …, 56, 37, …)` with `ANIM_STD_GO_SOUTH`, src/naming_screen.c:2225) —
+        // the 16x32 south idle frame, its OAM top-left at (48, 21).
+        let sheet = firered_data::SpriteSheet::player();
+        for fy in 0..32usize {
+            for fx in 0..16usize {
+                let c = sheet.pixel(0, fx, fy);
+                if c.a == 0 {
+                    continue;
+                }
+                fb.set_pixel((48 + fx as i32) as u32, (21 + fy as i32) as u32, c);
+            }
+        }
+
+        // The "YOUR NAME?" box: the title prints at the window's own (0, 1)
+        // with `sTextColorStruct`'s dark ink and light shadow — measured off the
+        // ROM's frame (ink rows 34..41 with its shadow on 42..43, from x 73).
+        let dark = text_window_ink();
+        let light = text_window_shadow();
+        crate::battle::draw_text_shadow_ls(fb, 72, 33, &self.title, dark, light, 0);
+        // The entry line's marker and the empty slots are *sprites*
+        // (`sSpriteTemplate_InputArrow` / `_Underscore`, PALTAG_PAGE_SWAP_
+        // OTHERS): the arrow at (88, 52) and the slots from x 105, eight apart —
+        // both matched 100% of their pixels in the ROM's frame.
+        blit_intro_sprite(fb, firered_data::naming_gen::INPUT_ARROW, 8, 8, 88, 52);
         let shown = &self.name;
-        let (ex, ey) = (72i32, 50i32);
-        crate::battle::draw_text_shadow_ls(fb, ex, ey, shown, col, shadow, 0);
-        let mut pen_x = ex;
+        crate::battle::draw_text_shadow_ls(fb, 64, 49, shown, dark, light, 0);
+        let mut pen_x = 64;
         for ch in shown.chars() {
             pen_x += LatinFont::code_char(ch).map(|k| LatinFont::width(k) as i32).unwrap_or(8);
         }
-        let mut x = pen_x;
-        for _ in shown.chars().count()..self.max {
-            for i in 0..6 {
-                fb.set_pixel((x + i) as u32, (ey + 12) as u32, col);
-            }
-            x += 8;
-        }
-        // The `input_arrow` sprite sits just left of the first slot (`DrawText
-        // EntryBox`).
-        for i in 0..6i32 {
-            for j in 0..2i32 {
-                fb.set_pixel((ex - 8 + j) as u32, (ey + 8 + i) as u32, col);
-            }
+        for slot in shown.chars().count()..self.max {
+            let x = 105 + (slot as i32 - shown.chars().count() as i32) * 8;
+            blit_intro_sprite(fb, firered_data::naming_gen::UNDERSCORE, 8, 8, x, 56);
         }
     }
 }
