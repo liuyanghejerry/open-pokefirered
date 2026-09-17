@@ -89,7 +89,10 @@ EventScript_Kitchen::
   本身就是招牌）出石板 `Text_PokemartSign`；普通地板沉默；**站 (34,20) 只按住 ↑
   也会读牌**（转方向那一帧不读、第二帧读 —— 与 `dpadDirection == playerDirection`
   的判定一致）。
-- 内容回归 / 连续流程报告见本目录。
+- 内容回归 **23/23**（19.9s，`/tmp/m595-content`）；连续流程 **pass**：11/11 里程碑
+  （m01–m09 + m11 + m10）、**553** 场战斗、10 次白屏、wall **496.9s** —— 这一趟跑的
+  是含"走进招牌"的最终二进制（`/tmp/m595-play2`，`docs/regression-m595/
+  playthrough_report.json`），说明按住方向撞牌子的新通道没有干扰脚本化导航。
 
 ## 四、留着没做的
 
