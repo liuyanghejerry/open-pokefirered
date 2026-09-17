@@ -11,3 +11,12 @@ pub const OAK_PIC: &[u8] = include_bytes!("../../../assets/intro/oak_pic.bin");
 /// The platform under Oak (`platform.png` = three 32x32 pieces stacked
 /// in the sheet, drawn side by side, OBJ-blend).
 pub const PLATFORM: &[u8] = include_bytes!("../../../assets/intro/platform.bin");
+
+/// The Pikachu pages' background: `bg_tiles.png` through
+/// `pikachu_intro/tilemap.bin` at BG1 (0,2), 240x160 RGBA.
+pub const PIKA_BG: &[u8] = include_bytes!("../../../assets/intro/pika_bg.bin");
+
+/// The three Pikachu sprite pieces (32x64 / 32x32 / 32x8 RGBA).
+pub const PIKACHU_BODY: &[u8] = include_bytes!("../../../assets/intro/pikachu_body.bin");
+pub const PIKACHU_EARS: &[u8] = include_bytes!("../../../assets/intro/pikachu_ears.bin");
+pub const PIKACHU_EYES: &[u8] = include_bytes!("../../../assets/intro/pikachu_eyes.bin");

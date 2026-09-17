@@ -2472,6 +2472,68 @@ def extract_intro(ref: Path, out_root: Path) -> None:
     print(f"intro: oak_bg {len(out)} bytes")
 
 
+def extract_intro_more(ref: Path, out_root: Path) -> None:
+    """The controls guide's and the Pikachu pages' art -> assets/intro/ (RGBA).
+
+      pika_bg.bin   the Pikachu pages' background: `bg_tiles.png` (16x10 8x8
+                    tiles, shared by the guide and these pages,
+                    `sControlsGuide_PikachuIntro_Background_Tiles`) composed
+                    through `pikachu_intro/tilemap.bin` (30x18) at BG1 (0,2) —
+                    `CopyToBgTilemapBufferRect(1, …, 0, 2, 30, 19)`,
+                    src/oak_speech.c:956 — in the shared background palette.
+      pikachu_body.bin / _ears.bin / _eyes.bin
+                    the three Pikachu sprite pieces (`pikachu_intro/*.png`,
+                    32x64 / 32x32 / 32x8) in `pikachu.pal` — the animated
+                    face the pages show behind the text window.
+    """
+    dest = out_root / "intro"
+    dest.mkdir(parents=True, exist_ok=True)
+    base = ref / "graphics" / "oak_speech"
+    tiles_img = Image.open(base / "bg_tiles.png")
+    raw = tiles_img.getpalette() or []
+    pal = [tuple(raw[i * 3:i * 3 + 3]) for i in range(len(raw) // 3)]
+    tiles = png_tiles(base / "bg_tiles.png", (tiles_img.width // 8) * (tiles_img.height // 8))
+    tilemap = (base / "pikachu_intro" / "tilemap.bin").read_bytes()
+    out = bytearray(240 * 160 * 4)
+    for ty in range(18):
+        for tx in range(30):
+            e = int.from_bytes(tilemap[(ty * 30 + tx) * 2:(ty * 30 + tx) * 2 + 2], "little")
+            idx, hf, vf = e & 0x3FF, e & 0x400, e & 0x800
+            if idx * 64 + 64 > len(tiles):
+                raise ValueError(f"pikachu_intro/tilemap.bin: tile {idx} out of range")
+            for y in range(8):
+                for x in range(8):
+                    gx = 7 - x if hf else x
+                    gy = 7 - y if vf else y
+                    pi = tiles[idx * 64 + gy * 8 + gx]
+                    r, g, b = pal[pi]
+                    px, py = tx * 8 + x, (2 + ty) * 8 + y
+                    if px >= 240 or py >= 160:
+                        continue
+                    o = (py * 240 + px) * 4
+                    out[o:o + 4] = bytes((r, g, b, 255))
+    (dest / "pika_bg.bin").write_bytes(bytes(out))
+    for name, src in (("pikachu_body", "pikachu_intro/body.png"),
+                      ("pikachu_ears", "pikachu_intro/ears.png"),
+                      ("pikachu_eyes", "pikachu_intro/eyes.png")):
+        img = Image.open(base / src)
+        if img.mode != "P":
+            raise ValueError(f"{src}: expected indexed PNG")
+        praw = img.getpalette() or []
+        cols = [tuple(praw[i * 3:i * 3 + 3]) for i in range(len(praw) // 3)]
+        px = img.load()
+        buf = bytearray(img.width * img.height * 4)
+        for y in range(img.height):
+            for x in range(img.width):
+                pi = px[x, y]
+                r, g, b = cols[pi]
+                o = (y * img.width + x) * 4
+                buf[o:o + 4] = bytes((r, g, b, 255 if pi else 0))
+        (dest / f"{name}.bin").write_bytes(bytes(buf))
+        print(f"intro: {name} {img.width}x{img.height}")
+    print(f"intro: pika_bg {len(out)} bytes")
+
+
 def write_intro_gen(gen_dir: Path, out_root: Path) -> None:
     """intro_gen.rs — the new-game intro's art (RGBA screens/sprites)."""
     idir = out_root / "intro"
@@ -2490,6 +2552,15 @@ def write_intro_gen(gen_dir: Path, out_root: Path) -> None:
         "/// The platform under Oak (`platform.png` = three 32x32 pieces stacked",
         "/// in the sheet, drawn side by side, OBJ-blend).",
         f"pub const PLATFORM: &[u8] = include_bytes!(\"{rel}/platform.bin\");",
+        "",
+        "/// The Pikachu pages' background: `bg_tiles.png` through",
+        "/// `pikachu_intro/tilemap.bin` at BG1 (0,2), 240x160 RGBA.",
+        f"pub const PIKA_BG: &[u8] = include_bytes!(\"{rel}/pika_bg.bin\");",
+        "",
+        "/// The three Pikachu sprite pieces (32x64 / 32x32 / 32x8 RGBA).",
+        f"pub const PIKACHU_BODY: &[u8] = include_bytes!(\"{rel}/pikachu_body.bin\");",
+        f"pub const PIKACHU_EARS: &[u8] = include_bytes!(\"{rel}/pikachu_ears.bin\");",
+        f"pub const PIKACHU_EYES: &[u8] = include_bytes!(\"{rel}/pikachu_eyes.bin\");",
         "",
     ])
     (gen_dir / "intro_gen.rs").write_text(src)
@@ -5320,6 +5391,7 @@ def main() -> None:
     extract_red_arrow(args.ref, args.out)
     extract_text_window(args.ref, args.out)
     extract_intro(args.ref, args.out)
+    extract_intro_more(args.ref, args.out)
     extract_berry_pouch(args.ref, args.out)
     extract_bag_screen(args.ref, args.out)
     extract_tileset_anims(args.ref, args.out)
