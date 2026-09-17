@@ -379,7 +379,7 @@ fn sheet_pixel(sheet: &[u8], sheet_w: usize, x: usize, y: usize) -> u8 {
 /// transparent, 1 white, 11 the light ring (206,214,214) and 13 the dark one
 /// (99,115,123). The map-name popup and the save stats window both draw
 /// through this (docs/regression-m628).
-fn draw_std_tiles_window(fb: &mut FrameBuffer, wx: i32, wy: i32, ww: i32, wh: i32) {
+pub(crate) fn draw_std_tiles_window(fb: &mut FrameBuffer, wx: i32, wy: i32, ww: i32, wh: i32) {
     const STD: [[u8; 3]; 16] = {
         let mut p = [[0u8; 3]; 16];
         p[1] = [255, 255, 255];
@@ -585,9 +585,13 @@ fn text_cursor_y2(frames: u32) -> i32 {
 }
 
 /// One keypad icon cell from the sheet (`DrawKeypadIcon`): `(ox, oy)` is the
-/// sheet's pixel origin, `(w, h)` the cell's size — the icons' own pixels are
-/// the two text colours (body then shadow), index 0 transparent.
-fn draw_keypad_icon(
+/// sheet's pixel origin, `(w, h)` the cell's size. `DrawKeypadIcon` blits the
+/// sheet's raw 4bpp pixels into the window, so its values are indices of the
+/// window's own palette (`GetTextWindowPalette`, `BG_PLTT_ID(15)`) — the same
+/// `WINDOW_PALETTE` the text colours read: 0 transparent, 1 body (white),
+/// 2 dark grey, 3 light grey and 4 the red the D-pad icons' arrow tips carry
+/// (the OPTION bar's own frame shows all four, docs/regression-m636).
+pub(crate) fn draw_keypad_icon(
     fb: &mut FrameBuffer,
     ox: usize,
     oy: usize,
@@ -595,25 +599,105 @@ fn draw_keypad_icon(
     h: usize,
     x: i32,
     y: i32,
-    body: Rgba,
-    shadow: Rgba,
 ) {
+    let pal = firered_data::text_codes::WINDOW_PALETTE;
     for dy in 0..h {
         for dx in 0..w {
             let (sx, sy) = (ox + dx, oy + dy);
             let b = firered_data::font::KEYPAD_ICONS[sy * 64 + sx / 2];
             let v = if sx % 2 == 0 { b >> 4 } else { b & 0xF };
-            let c = match v {
-                1 => body,
-                2 => shadow,
-                _ => continue,
-            };
+            if v == 0 {
+                continue;
+            }
+            let c = pal[v as usize];
             let (px, py) = (x + dx as i32, y + dy as i32);
             if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
-                fb.set_pixel(px as u32, py as u32, c);
+                fb.set_pixel(px as u32, py as u32, Rgba::rgb(c[0], c[1], c[2]));
             }
         }
     }
+}
+
+/// The `{TOKEN}` cells this bar string can name, as sheet pixel origins — the
+/// sheet is the ROM's `graphics/fonts/keypad_icons.png` as-is, whose visual
+/// layout is *not* what `sKeypadIcons`' tile offsets compute, so each cell was
+/// measured off a ROM frame (the naming screen's bar, then the OPTION bar).
+fn keypad_icon_cell(token: &str) -> Option<(usize, usize)> {
+    match token {
+        "A_BUTTON" => Some((0, 4)),
+        "B_BUTTON" => Some((8, 4)),
+        "DPAD_UPDOWN" => Some((0, 20)),
+        "DPAD_LEFTRIGHT" => Some((8, 20)),
+        _ => None,
+    }
+}
+
+/// One `FONT_SMALL` control-bar string — `{DPAD_UPDOWN}`-style keypad tokens
+/// plus plain text — laid out from `(x, y)` and returning its own width. The
+/// ROM prints the whole string in one pass, `DrawKeypadIcon` returning the
+/// icon's width as the token's advance (:1335), so the icons ride the same
+/// chain as the letters; `y` is the *text* pen and the icons' 8 ink rows sit
+/// four rows lower (the ROM's 12-row box is blank above them).
+pub(crate) fn draw_small_icon_text(
+    fb: &mut FrameBuffer,
+    x: i32,
+    y: i32,
+    s: &str,
+    ink: Rgba,
+    shadow: Rgba,
+) -> i32 {
+    use firered_data::SmallFont;
+    let mut pen = x;
+    let mut rest = s;
+    while !rest.is_empty() {
+        if let Some(tail) = rest.strip_prefix('{') {
+            if let Some(end) = tail.find('}') {
+                if let Some((ox, oy)) = keypad_icon_cell(&tail[..end]) {
+                    draw_keypad_icon(fb, ox, oy, 8, 8, pen, y + 4);
+                    pen += 8;
+                    rest = &tail[end + 1..];
+                    continue;
+                }
+            }
+        }
+        let ch = rest.chars().next().unwrap();
+        match SmallFont::code_char(ch) {
+            Some(code) => {
+                crate::battle::draw_glyph_small(fb, pen, y, code, ink, shadow);
+                pen += SmallFont::width(code) as i32;
+            }
+            None => pen += 6,
+        }
+        rest = &rest[ch.len_utf8()..];
+    }
+    pen - x
+}
+
+/// The width [`draw_small_icon_text`] would lay out, for right-aligned bars
+/// (`x = margin - GetStringWidth(FONT_SMALL, str, 0)` — the naming screen's
+/// margin is `DISPLAY_WIDTH - 4`, the OPTION bar's 0xE4).
+pub(crate) fn small_icon_text_width(s: &str) -> i32 {
+    use firered_data::SmallFont;
+    let mut pen = 0;
+    let mut rest = s;
+    while !rest.is_empty() {
+        if let Some(tail) = rest.strip_prefix('{') {
+            if let Some(end) = tail.find('}') {
+                if keypad_icon_cell(&tail[..end]).is_some() {
+                    pen += 8;
+                    rest = &tail[end + 1..];
+                    continue;
+                }
+            }
+        }
+        let ch = rest.chars().next().unwrap();
+        pen += match SmallFont::code_char(ch) {
+            Some(code) => SmallFont::width(code) as i32,
+            None => 6,
+        };
+        rest = &rest[ch.len_utf8()..];
+    }
+    pen
 }
 
 /// One 240x160 RGBA screen mixed into the framebuffer at `weight` sixteenths
@@ -3424,7 +3508,7 @@ impl NameEntry {
                 fb.set_pixel(x as u32, y as u32, Rgba::rgb(0, 123, 198));
             }
         }
-        draw_keypad_icon(fb, 96, 4, 8, 8, 152, 4, col, shadow);
+        draw_keypad_icon(fb, 96, 4, 8, 8, 152, 4);
         // The chain is the string's own glyph advances: `gText_MoveOkBack` =
         // "{DPAD_ANY}MOVE {A_BUTTON}OK {B_BUTTON}BACK" is printed in one pass
         // (`PrintControls`), so the D-pad glyph's eight pixels run straight
@@ -3438,7 +3522,7 @@ impl NameEntry {
             }
         }
         bx += 5; // the string's own space
-        draw_keypad_icon(fb, 0, 4, 8, 8, bx, 4, col, shadow);
+        draw_keypad_icon(fb, 0, 4, 8, 8, bx, 4);
         bx += 8;
         for ch in "OK".chars() {
             if let Some(code) = SmallFont::code_char(ch) {
@@ -3447,7 +3531,7 @@ impl NameEntry {
             }
         }
         bx += 5; // the string's own space
-        draw_keypad_icon(fb, 8, 4, 8, 8, bx, 4, col, shadow);
+        draw_keypad_icon(fb, 8, 4, 8, 8, bx, 4);
         bx += 8;
         for ch in "BACK".chars() {
             if let Some(code) = SmallFont::code_char(ch) {
