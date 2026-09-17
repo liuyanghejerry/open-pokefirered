@@ -2549,6 +2549,48 @@ def extract_pokedex(ref: Path, out_root: Path) -> None:
             for c in range(3):
                 v5 = cmap[i * 3 + c] >> 3
                 icons_pal.append((v5 << 3) | (v5 >> 2))
+    # The habitat page's own three pieces (M669):
+    #
+    #   map_kanto.bin  `sTilemap_AreaMap_Kanto` (graphics/pokedex/map_kanto.png,
+    #                  96x72 = 12x9 tiles) copied straight into the map
+    #                  window, drawn with the Kanto dex palette's bank 0.
+    #   area_markers.bin  `sMarkerTiles`: the seven marker shapes
+    #                  (graphics/pokedex/area_markers/marker_{0..6}.png)
+    #                  concatenated in `sSubsprites` order — 8x8, 16x8, 8x16,
+    #                  32x16, 16x32, 32x16, 16x32 = 37 tiles = 0x4A0 bytes,
+    #                  the ROM's own `spriteSheet.size`. Only their shapes
+    #                  matter: the markers are an *object window* whose colour
+    #                  comes from BG1 (see the notes).
+    #   wide_ellipse.bin  `sBlitTiles_WideEllipse` (blit_wide_ellipse.png,
+    #                  88x16) — the white ellipse the AREA UNKNOWN text sits
+    #                  in. The source is a grayscale PNG; its three tones map
+    #                  to the dex palette's slots 5 / 3 / 0, read off the
+    #                  reference frame (docs/regression-m669): the body is
+    #                  white, the outline the text's own cream slot, and the
+    #                  corners are index 0, i.e. the map shows through.
+    (dest / "map_kanto.bin").write_bytes(
+        _png_4bpp(Image.open(ref / "graphics" / "pokedex" / "map_kanto.png")))
+    markers = bytearray()
+    for i in range(7):
+        img = Image.open(ref / "graphics" / "pokedex" / "area_markers" / f"marker_{i}.png")
+        if img.mode != "P":
+            raise ValueError(f"marker_{i}.png: expected indexed PNG")
+        markers += _png_4bpp(img)
+    (dest / "area_markers.bin").write_bytes(bytes(markers))
+    ellipse = Image.open(ref / "graphics" / "pokedex" / "blit_wide_ellipse.png")
+    if ellipse.mode != "L":
+        raise ValueError("blit_wide_ellipse.png: expected grayscale")
+    gray_to_slot = {170: 5, 204: 3, 255: 0}
+    ep = ellipse.load()
+    out = bytearray()
+    for y in range(ellipse.height):
+        for x0 in range(0, ellipse.width, 2):
+            hi = gray_to_slot[ep[x0, y]]
+            lo = gray_to_slot[ep[x0 + 1, y]]
+            out.append((hi << 4) | lo)
+    (dest / "wide_ellipse.bin").write_bytes(bytes(out))
+    print(f"pokedex: map {96 * 72 // 2} bytes, markers {len(markers)}, "
+          f"ellipse {len(out)} bytes")
     (dest / "icons.bin").write_bytes(bytes(icons))
     (dest / "icons_pal.bin").write_bytes(bytes(icons_pal))
     print(f"pokedex: tiles {len(tiles)}, pal {len(pal)} bytes, "
@@ -2744,6 +2786,23 @@ def write_pokedex_gen(gen_dir: Path, out_root: Path) -> None:
         "/// `sKantoDexTiles`, the 32 8x8 tiles every dex background is filled",
         "/// from (`kanto_dex_bgtiles.png`, stacked vertically).",
         f'pub const DEX_TILES: &[u8] = include_bytes!("{rel}/dex_tiles.bin");',
+        "",
+        "/// `sTilemap_AreaMap_Kanto` (`graphics/pokedex/map_kanto.png`): the",
+        "/// habitat page's 96x72 map, copied straight into its window and",
+        "/// drawn with the palette above's bank 0.",
+        f'pub const AREA_MAP_KANTO: &[u8] = include_bytes!("{rel}/map_kanto.bin");',
+        "",
+        "/// `sMarkerTiles`: the habitat markers' seven shapes — 8x8, 16x8,",
+        "/// 8x16, 32x16, 16x32, 32x16, 16x32 — concatenated in `sSubsprites`",
+        "/// order (37 tiles, the ROM's own `spriteSheet.size`). Only the",
+        "/// non-zero pixels matter: the markers are an object window and take",
+        "/// their colour from BG1 (docs/regression-m669).",
+        f'pub const AREA_MARKERS: &[u8] = include_bytes!("{rel}/area_markers.bin");',
+        "",
+        "/// `sBlitTiles_WideEllipse`: the 88x16 white ellipse the AREA UNKNOWN",
+        "/// text sits in, already in the Kanto dex palette's own indices (its",
+        "/// body is slot 5, its outline slot 3, its corners index 0).",
+        f'pub const WIDE_ELLIPSE: &[u8] = include_bytes!("{rel}/wide_ellipse.bin");',
         "",
         "/// `sKantoDexPalette`: 16 palettes of 16 colours, as the GBA hands them",
         "/// back.",

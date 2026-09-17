@@ -4,6 +4,23 @@
 /// from (`kanto_dex_bgtiles.png`, stacked vertically).
 pub const DEX_TILES: &[u8] = include_bytes!("../../../assets/pokedex/dex_tiles.bin");
 
+/// `sTilemap_AreaMap_Kanto` (`graphics/pokedex/map_kanto.png`): the
+/// habitat page's 96x72 map, copied straight into its window and
+/// drawn with the palette above's bank 0.
+pub const AREA_MAP_KANTO: &[u8] = include_bytes!("../../../assets/pokedex/map_kanto.bin");
+
+/// `sMarkerTiles`: the habitat markers' seven shapes — 8x8, 16x8,
+/// 8x16, 32x16, 16x32, 32x16, 16x32 — concatenated in `sSubsprites`
+/// order (37 tiles, the ROM's own `spriteSheet.size`). Only the
+/// non-zero pixels matter: the markers are an object window and take
+/// their colour from BG1 (docs/regression-m669).
+pub const AREA_MARKERS: &[u8] = include_bytes!("../../../assets/pokedex/area_markers.bin");
+
+/// `sBlitTiles_WideEllipse`: the 88x16 white ellipse the AREA UNKNOWN
+/// text sits in, already in the Kanto dex palette's own indices (its
+/// body is slot 5, its outline slot 3, its corners index 0).
+pub const WIDE_ELLIPSE: &[u8] = include_bytes!("../../../assets/pokedex/wide_ellipse.bin");
+
 /// `sKantoDexPalette`: 16 palettes of 16 colours, as the GBA hands them
 /// back.
 pub const DEX_PALETTE: [[u8; 3]; 256] = [
