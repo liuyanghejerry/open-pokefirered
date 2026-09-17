@@ -298,6 +298,9 @@ mod tests {
             flash_active: true,
             text_speed: 1,
             battle_anim: true,
+            // OPTION's window frame (M638): TYPE 1, the default the save block
+            // carries until the player picks another.
+            frame_type: 0,
             dynamic_warp_origin: None,
             boulder_moves: vec![BoulderMove {
                 map: "SeafoamIslands_B4F".into(),

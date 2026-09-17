@@ -1761,7 +1761,10 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.d.press("down")        # GIVE
             g.step(12)
             g.d.press("a")           # the party chooser
-            g.step(30)
+            # `ChoosePartyMon` runs `ShowPartyMenu`'s own load first (28 black
+            # frames + the page's 8-frame fade-in, M650/M651) — input is dead
+            # until it lands, so wait it out before handing the mail over.
+            g.step(60)
             g.d.press("a")           # hand it over -> EASY CHAT
             g.wait("screen=chat", 600)
             g.step(30)

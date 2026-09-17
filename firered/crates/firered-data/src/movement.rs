@@ -47,6 +47,24 @@ impl Speed {
             Speed::Fastest => 2,
         }
     }
+
+    /// Frames one `walk_in_place_*` step takes. The ROM's in-place actions
+    /// pass their length straight to `InitMoveInPlace` — 32 for
+    /// `walk_in_place_slow_*`, 16 for `walk_in_place_*`/`..._normal_*`, 8 for
+    /// `..._fast_*` and 4 for `..._faster_*`
+    /// (src/event_object_movement.c:6155-6255) — and do *not* reuse the walk
+    /// speeds above (a walk at `MOVE_SPEED_SLOW` crawls over 20 frames, its
+    /// in-place namesake takes 32). The nurse's walk-in-place is a `faster`
+    /// one, so this is what puts her turn back on the heal's own frame
+    /// (docs/regression-m652 measured south at last-ball + 196).
+    pub fn in_place_frames(self) -> u32 {
+        match self {
+            Speed::Slowest | Speed::Slower | Speed::Slow => 32,
+            Speed::Normal => 16,
+            Speed::Fast => 8,
+            Speed::Faster | Speed::Fastest => 4,
+        }
+    }
 }
 
 /// The four cardinal directions the movement macros spell out.
@@ -171,9 +189,8 @@ impl Instruction {
     /// instruction's speed, everything else is instant except the delays.
     pub fn frames(self) -> u32 {
         match self {
-            Instruction::Walk { speed, .. } | Instruction::WalkInPlace { speed, .. } => {
-                speed.frames()
-            }
+            Instruction::Walk { speed, .. } => speed.frames(),
+            Instruction::WalkInPlace { speed, .. } => speed.in_place_frames(),
             Instruction::Delay(n) => n as u32,
             Instruction::Jump { distance, .. } => distance.frames(),
             // `MovementAction_Slide*` moves at `MOVE_SPEED_FASTEST`, the run at
@@ -283,7 +300,8 @@ impl Instruction {
             } else if let Some(t) = rest.strip_prefix("fast_") {
                 (Speed::Fast, t)
             } else {
-                (Speed::Fast, rest)
+                // Bare `walk_in_place_<dir>` is `WalkInPlaceNormal*` (16).
+                (Speed::Normal, rest)
             };
             return dir(tail).map(|dir| WalkInPlace { dir, speed });
         }
@@ -411,7 +429,18 @@ mod tests {
         );
         assert_eq!(
             Instruction::parse("walk_in_place_up"),
-            Some(WalkInPlace { dir: Dir::Up, speed: Speed::Fast })
+            Some(WalkInPlace { dir: Dir::Up, speed: Speed::Normal }),
+            "the bare name is `WalkInPlaceNormal*`"
+        );
+        // In-place steps carry their own lengths (`InitMoveInPlace`):
+        // 32 / 16 / 8 / 4, not the walk speeds' (`sStepTimes`).
+        assert_eq!(Speed::Slow.in_place_frames(), 32, "walk_in_place_slow_*");
+        assert_eq!(Speed::Normal.in_place_frames(), 16);
+        assert_eq!(Speed::Fast.in_place_frames(), 8);
+        assert_eq!(Speed::Faster.in_place_frames(), 4, "the nurse's own walk");
+        assert_eq!(
+            Instruction::parse("walk_in_place_faster_left").map(|i| i.frames()),
+            Some(4)
         );
         assert_eq!(Instruction::parse("face_down_fast"), Some(Face(Dir::Down)));
         assert_eq!(Instruction::parse("face_original_direction"), Some(FaceOriginalDirection));
