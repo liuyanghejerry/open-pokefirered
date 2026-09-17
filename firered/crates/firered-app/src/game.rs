@@ -2278,7 +2278,19 @@ impl IntroScene {
         // (:1081): the standard ▶ at the window's own (0, 1), a row every 16
         // pixels — inside the frame, left of the labels' pen (8, …).
         let row = if self.player_female { 1 } else { 0 };
-        crate::battle::draw_menu_cursor(fb, win_x, win_y + 1 + row * 16);
+        // `Menu_InitCursor`'s ▶ here is the clean 1-2-3-4-5-4-3-2-1 triangle,
+        // one pixel right of the window's own edge and starting two rows down
+        // (measured off the ROM's gender frame, M614) — not the battle menu's
+        // blunter arrow — and it takes the labels' colours.
+        let (cx, cy) = (win_x + 1, win_y + 3 + row * 16);
+        for i in 0..9i32 {
+            let w = 5 - (i - 4).abs();
+            for x in 0..w {
+                fb.set_pixel((cx + x) as u32, (cy + i) as u32, ink);
+                // The shadow is the same triangle a pixel along each axis.
+                fb.set_pixel((cx + x + 1) as u32, (cy + i + 1) as u32, shadow);
+            }
+        }
     }
 
     fn new() -> Self {
@@ -2979,9 +2991,18 @@ impl IntroScene {
         // Sprites puts the pieces at `i * 32 + 88`, y 112 = the *centre* of a
         // 32x32 OAM, i.e. their top-left is (72 + 32i, 96)).
         blit_intro_screen(fb, firered_data::intro_gen::OAK_BG);
-        for cell in 0..3 {
-            let piece = &firered_data::intro_gen::PLATFORM[cell * 32 * 32 * 4..];
-            blit_intro_sprite(fb, piece, 32, 32, 72 + cell as i32 * 32, 96);
+        // The platform is OBJ (three `gOamData_AffineOff_ObjBlend_32x32`
+        // pieces), and `Task_OakSpeech_FadeOutOak` leaves BG2-over-(BG1|OBJ)
+        // alpha with the OBJ weight at zero (`CreateFadeInTask`'s
+        // `BLDALPHA_BLEND(16, 0)`, src/oak_speech.c:1620) — measured off the
+        // gender page's own frame: its platform spot shows the *backdrop*
+        // (66,140,132), not the platform's pale green. It comes back with the
+        // player's portrait on the next page (`Task_OakSpeech_LoadPlayerPic`).
+        if !self.gender_page() {
+            for cell in 0..3 {
+                let piece = &firered_data::intro_gen::PLATFORM[cell * 32 * 32 * 4..];
+                blit_intro_sprite(fb, piece, 32, 32, 72 + cell as i32 * 32, 96);
+            }
         }
         // The portrait cell is (88, 16) for all three. The gender question
         // shows *nobody*: `Task_OakSpeech_AskPlayerGender` calls
