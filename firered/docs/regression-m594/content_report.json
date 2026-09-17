@@ -1,0 +1,148 @@
+{
+  "oracle_commit": "5fda11b",
+  "oracle_repository": "pret/pokefirered (local reference checkout /Users/liuyanghe02/develop/pokefirered)",
+  "engine_commit": "51b50c8c5750d5bb23432bad858d42e9e08aaa1b",
+  "calibration": false,
+  "setup": "fresh headless overworld, documented debug setup (warp/give_item/set_money), real-input navigation and interaction",
+  "wall_seconds": 35.846,
+  "results": [
+    {
+      "id": "pallet-npc-dialogue-parity",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.444
+    },
+    {
+      "id": "viridian-city-sign-parity",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.313
+    },
+    {
+      "id": "viridian-itemball-potion-once-reload",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.529
+    },
+    {
+      "id": "route2-itemball-ether-stack-merge-reload",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.502
+    },
+    {
+      "id": "mart-buy-potion-and-insufficient-funds",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.365
+    },
+    {
+      "id": "league-endgame-ladder",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 3.882
+    },
+    {
+      "id": "warden-hm04-gold-teeth-chain",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.336
+    },
+    {
+      "id": "cinnabar-gym-quiz-door",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.663
+    },
+    {
+      "id": "vermilion-gym-trash-can-puzzle",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 1.979
+    },
+    {
+      "id": "trainer-tower-single-floor",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 1.285
+    },
+    {
+      "id": "mt-ember-braille-slab",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 1.067
+    },
+    {
+      "id": "pewter-nidoran-call",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 1.19
+    },
+    {
+      "id": "bike-shop-flag-branch",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.996
+    },
+    {
+      "id": "credits-cutscene",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 4.073
+    },
+    {
+      "id": "route1-ledge-hop",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.66
+    },
+    {
+      "id": "route1-clerk-sample-potion",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 2.606
+    },
+    {
+      "id": "route14-twins-double-battle",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 1.027
+    },
+    {
+      "id": "game-corner-prize-counters",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 1.572
+    },
+    {
+      "id": "game-corner-coin-counter",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 1.571
+    },
+    {
+      "id": "pewter-fatman-famechecker-page",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.912
+    },
+    {
+      "id": "mt-moon-famechecker-page",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.843
+    },
+    {
+      "id": "flag-driven-object-visibility",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 1.329
+    },
+    {
+      "id": "cut-tree-grows-back-with-the-map",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 1.743
+    }
+  ]
+}

@@ -361,34 +361,52 @@ fn sheet_pixel(sheet: &[u8], sheet_w: usize, x: usize, y: usize) -> u8 {
 
 /// The field message box's frame — `WindowFunc_DrawDialogueFrame`
 /// (src/new_menu_helpers.c:520) over `sStandardTextBox_WindowTemplates[0]`
-/// (:34, the 26x4-tile window at tilemap (2,15)), drawn from the
-/// `menu_message` tiles `LoadStdWindowFrameGfx` loads at the dialogue window's
-/// base tile (:450). Index 0 is the frame's transparent key: the map shows
-/// through (a window frame is a *border*, the window's own buffer paints the
-/// inside).
+/// (:34, the 26x4-tile window at tilemap (2,15)). `signpost` picks the two
+/// variants the frame function has:
 ///
-/// Tile placement is the ROM's, matched pixel-for-pixel against the field
-/// dialogue oracle scene: two rounded 2x2-tile corners at either end of a
-/// full-width bar (tiles 1/2/3, mirrored for the bottom row with V-flips at
-/// rows 0 and 19), the two side columns (tiles 5/6/8/9 tapering, 10..13
-/// straight) on the window's four rows. The source lays the tapered tiles on
-/// the second-to-last row and the straight ones last; the ROM has them the
-/// other way round, so the taper closes the box at row 18.
-fn draw_field_message_frame(fb: &mut FrameBuffer) {
-    const SHEET: &[u8] = firered_data::text_window_gen::MENU_MESSAGE_TILES;
-    // `menu_message.png` is 48 px (six tiles) across: a *bitmap* sheet, so a
-    // tile's rows are interleaved with its neighbours'.
-    const SHEET_W: usize = 48;
+///   false  the ordinary dialogue box: `menu_message` tiles
+///          (`LoadStdWindowFrameGfx`, :450) in `WINDOW_PALETTE`.
+///   true   the plaque `LoadSignpostWindowFrameGfx` (:712) loads instead once
+///          `IsMsgSignpost()` is set (the player pressed A facing a sign
+///          metatile, src/field_control_avatar.c:509): `signpost` tiles in
+///          `SIGNPOST_PALETTE`, *and* the two straight side tiles on the
+///          window's last row with the tapered ones on the row above — the
+///          frame's two branches differ only in those two rows.
+///
+/// Index 0 is the frame's transparent key: the map shows through (a window
+/// frame is a *border*, the window's own buffer paints the inside).
+///
+/// Tile placement was matched pixel-for-pixel against the field oracle scenes:
+/// two rounded 2x2-tile corners at either end of a full-width bar (tiles
+/// 1/2/3, mirrored for the bottom row with V-flips at rows 0 and 19), the two
+/// side columns (tiles 5/6/8/9 tapering, 10..13 straight) on the window's four
+/// rows.
+fn draw_field_message_frame(fb: &mut FrameBuffer, signpost: bool) {
+    let (sheet, sheet_w, palette): (&[u8], usize, &[[u8; 3]; 16]) = if signpost {
+        (
+            firered_data::text_window_gen::SIGNPOST_TILES,
+            40, // `signpost.png` is five tiles across…
+            &firered_data::text_codes::SIGNPOST_PALETTE,
+        )
+    } else {
+        (
+            firered_data::text_window_gen::MENU_MESSAGE_TILES,
+            48, // …`menu_message.png` six: both are *bitmap* sheets, so a
+                // tile's rows are interleaved with its neighbours'.
+            &firered_data::text_codes::WINDOW_PALETTE,
+        )
+    };
+    let tiles_per_row = sheet_w / 8;
     let mut put = |tile: usize, vflip: bool, col: i32, row: i32| {
         for y in 0..8usize {
             for x in 0..8usize {
-                let sx = (tile % 6) * 8 + x;
-                let sy = (tile / 6) * 8 + if vflip { 7 - y } else { y };
-                let v = sheet_pixel(SHEET, SHEET_W, sx, sy);
+                let sx = (tile % tiles_per_row) * 8 + x;
+                let sy = (tile / tiles_per_row) * 8 + if vflip { 7 - y } else { y };
+                let v = sheet_pixel(sheet, sheet_w, sx, sy);
                 if v == 0 {
                     continue;
                 }
-                let c = firered_data::text_codes::WINDOW_PALETTE[v as usize];
+                let c = palette[v as usize];
                 fb.set_pixel(
                     (col * 8 + x as i32) as u32,
                     (row * 8 + y as i32) as u32,
@@ -401,19 +419,28 @@ fn draw_field_message_frame(fb: &mut FrameBuffer) {
         put(2, false, x, 14);
         put(2, true, x, 19);
     }
-    put(1, false, 1, 14);
-    put(3, false, 28, 14);
-    put(1, true, 1, 19);
-    put(3, true, 28, 19);
-    for row in [15i32, 16, 17] {
-        let taper = row == 15;
-        put(if taper { 5 } else { 10 }, false, 0, row);
-        put(if taper { 6 } else { 11 }, false, 1, row);
-        put(if taper { 8 } else { 12 }, false, 28, row);
-        put(if taper { 9 } else { 13 }, false, 29, row);
+    // The bar's four end pieces. Tiles 0/4 are blank in `menu_message`, but
+    // the plaque's art has its corner taper in them.
+    for (tile, col) in [(0usize, 0i32), (1, 1), (3, 28), (4, 29)] {
+        put(tile, false, col, 14);
+        put(tile, true, col, 19);
     }
-    for (tile, col) in [(5usize, 0i32), (6, 1), (8, 28), (9, 29)] {
-        put(tile, true, col, 18);
+    // The dialogue box draws the tapered tiles on the window's last row (its
+    // own branch, :541-544); the plaque draws them one row higher (:566-573).
+    // Both flip the tiles on the window's last two rows only.
+    let taper_row = if signpost { 17 } else { 18 };
+    for row in [15i32, 16, 17, 18] {
+        let taper = row == 15 || row == taper_row;
+        let (tile_a, tile_b, tile_c, tile_d) = if taper {
+            (5, 6, 8, 9)
+        } else {
+            (10, 11, 12, 13)
+        };
+        let vflip = row >= 17;
+        put(tile_a, vflip, 0, row);
+        put(tile_b, vflip, 1, row);
+        put(tile_c, vflip, 28, row);
+        put(tile_d, vflip, 29, row);
     }
 }
 
@@ -5446,6 +5473,19 @@ impl Dialogue {
         !self.scroll_running && (self.finished_page() || self.scroll_wait().is_some())
     }
 
+    /// Whether the *printer* is parked in a wait state that draws the down
+    /// arrow (`TextPrinterDrawDownArrow`, src/text.c:471): a `\l` scroll
+    /// prompt, or a `\p` page break with more text to come. The end of the
+    /// message is **not** one — the printer goes inactive there and the box is
+    /// held by the script's own `waitbuttonpress` — which is why a finished
+    /// sign shows no cursor (measured off the field oracle: the TV's `\l` park
+    /// shows it, the house sign's finished page does not, docs/regression-m594).
+    fn printer_waits_with_arrow(&self) -> bool {
+        !self.scroll_running
+            && (self.scroll_wait().is_some()
+                || (self.finished_page() && self.page + 1 < self.pages.len()))
+    }
+
     /// One frame of a running `\l` scroll — RENDER_STATE_SCROLL moves the
     /// window `sWindowVerticalScrollSpeeds[textSpeed]` = 1/2/4 px per frame
     /// (src/text.c:36-40, 885-894) *every* frame, input or not, until the
@@ -5471,7 +5511,7 @@ impl Dialogue {
         // The waiting cursor's clock: `TextPrinterInitDownArrowCounters`
         // (src/text.c:456-469) resets it whenever the printer leaves the wait,
         // and the phase steps every 8 frames.
-        if self.waiting_press() {
+        if self.printer_waits_with_arrow() {
             self.wait_frames += 1;
         } else {
             self.wait_frames = 0;
@@ -5792,6 +5832,13 @@ pub struct FireRedGame {
     /// menu_helpers.c:237-243, then `AddTextPrinterDiffStyle`'s palette table,
     /// new_menu_helpers.c:422-437). Signs and scripted scenes stay neutral.
     speaker_color: firered_data::SpeakerColor,
+    /// `sMsgIsSignpost` (src/script.c:39): the message box in front of the
+    /// player is a *sign*'s, so `WindowFunc_DrawDialogueFrame` draws the grey
+    /// plaque (`signpost` tiles in `SIGNPOST_PALETTE`) instead of the blue
+    /// dialogue box. Set on every A press from the metatile the player faces
+    /// (`MsgSetSignpost`, src/field_control_avatar.c:509) and cleared with the
+    /// speaker colour (`ResetFacingNpcOrSignpostVars`, src/script.c:298).
+    msg_signpost: bool,
     /// How long the last SE a text fired sounds, in frames (the `gSongTable`
     /// row's own length) — what the next `{WAIT_SE}` waits out.
     last_se_frames: u32,
@@ -6376,6 +6423,7 @@ impl FireRedGame {
             flash_active: false,
             text_speed: 1,
             speaker_color: firered_data::SpeakerColor::Neutral,
+            msg_signpost: false,
             last_se_frames: 0,
             battle_anim: true,
             sliding_dir: None,
@@ -13913,6 +13961,31 @@ impl FireRedGame {
         }
     }
 
+    /// `GetFacingSignpostType` (src/field_control_avatar.c:787-804) on the tile
+    /// the player faces: the only thing that decides `MsgSetSignpost()`
+    /// (`:509`), and with it whether the message box is the grey signpost
+    /// plaque. `MB_SIGNPOST` is every town/route sign; the POKé CENTER and MART
+    /// boards (and the Indigo Plateau pair) are read facing north only.
+    fn faced_signpost(&self) -> bool {
+        const MB_SIGNPOST: u16 = 0x84;
+        const MB_POKEMON_CENTER_SIGN: u16 = 0x87;
+        const MB_POKEMART_SIGN: u16 = 0x88;
+        const MB_INDIGO_PLATEAU_SIGN_1: u16 = 0x91;
+        const MB_INDIGO_PLATEAU_SIGN_2: u16 = 0x92;
+        let (tx, ty) = self.actor.tile();
+        let (dx, dy) = match self.actor.facing() {
+            Direction::Down => (0, 1),
+            Direction::Up => (0, -1),
+            Direction::Left => (-1, 0),
+            Direction::Right => (1, 0),
+        };
+        match self.map.behavior_at(tx + dx, ty + dy) {
+            MB_POKEMON_CENTER_SIGN | MB_POKEMART_SIGN => self.actor.facing() == Direction::Up,
+            MB_INDIGO_PLATEAU_SIGN_1 | MB_INDIGO_PLATEAU_SIGN_2 | MB_SIGNPOST => true,
+            _ => false,
+        }
+    }
+
     fn say_branch_line_buffers(&mut self, script: &str, buffers: &[(&str, &str)]) -> bool {
         // A branch line belongs to the NPC whose script it is, so it speaks in
         // that sprite's colour too.
@@ -19695,8 +19768,9 @@ impl FireRedGame {
         // The field message box: `sStandardTextBox_WindowTemplates[0]`
         // (src/new_menu_helpers.c:34) puts a 26x4-tile text window at tilemap
         // (2,15) — 208x32 px at (16,120) — and `DrawDialogueFrame` builds the
-        // 6-tile-tall frame around it (`draw_field_message_frame`).
-        draw_field_message_frame(fb);
+        // 6-tile-tall frame around it (`draw_field_message_frame`), as a grey
+        // signpost plaque when the message came off a sign.
+        draw_field_message_frame(fb, self.msg_signpost);
 
         // The colours an NPC line opens with (`AddTextPrinterDiffStyle`,
         // new_menu_helpers.c:422-437): the speaker's colour, a WHITE
@@ -19864,7 +19938,7 @@ impl FireRedGame {
         // Blinking continue arrow while the printer waits for a press — a
         // finished page or a `\l` parked on its line — blitted at the pen it
         // stopped on.
-        if d.waiting_press() && !d.cursor_hidden {
+        if d.printer_waits_with_arrow() && !d.cursor_hidden {
             let (px, py) = arrow_pen.unwrap_or((0, 1));
             draw_down_arrow(fb, px + win_x, py + win_y, d.wait_frames);
         }
@@ -23520,12 +23594,14 @@ mod tests {
     #[test]
     fn the_field_box_is_the_roms_dialogue_frame() {
         let g = game_on("PalletTown", 8, 9);
-        let mut d = Dialogue::new("AB");
+        // Two pages: the cursor is up at the page break (`\p`), and its pen is
+        // the end of the first page's only line.
+        let mut d = Dialogue::new("AB\\pCD");
         for _ in 0..40 {
             d.tick(1);
         }
         d.wait_frames = 0; // the cursor's first phase (srcX 0)
-        assert!(d.waiting_press() && d.finished_page());
+        assert!(d.printer_waits_with_arrow() && d.finished_page());
         let mut fb = FrameBuffer::new(
             dotzuki_engine::render_config::RenderConfig::new(
                 SCREEN_W as u32,
@@ -23566,6 +23642,77 @@ mod tests {
         assert_eq!(at(15, 130), [255, 255, 255]);
         assert_eq!(at(28, 123), [230, 8, 8], "the cursor's triangle");
         assert_eq!(at(37, 123), [98, 98, 98], "and its own outline");
+    }
+
+    /// M594: a message off a *sign* gets `WindowFunc_DrawDialogueFrame`'s other
+    /// branch — the grey `signpost` plaque in `SIGNPOST_PALETTE`
+    /// (`MsgSetSignpost` when the player presses A facing a sign metatile,
+    /// src/field_control_avatar.c:509). Same window, same pen, other furniture:
+    /// the plaque's dark edge (106,115,123) starts at x 4 / y 114 where the
+    /// dialogue box's blue corner (74,115,164) is at x 8..15 / y 115.
+    #[test]
+    fn a_sign_gets_the_grey_plaque_frame() {
+        let mut g = game_on("PalletTown", 4, 8);
+        press(&mut g, GbButton::Up); // bump the house wall: the sign is above
+        press(&mut g, GbButton::A);
+        assert!(g.dialogue.is_some(), "the house sign opens a box");
+        assert!(g.msg_signpost, "the faced tile is `MB_SIGNPOST`");
+        assert_eq!(g.speaker_color, firered_data::SpeakerColor::Neutral,
+                   "a plaque prints in the neutral grey");
+
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(
+                SCREEN_W as u32,
+                SCREEN_H as u32,
+            ),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw_dialogue(&mut fb, &g.dialogue.clone().unwrap());
+        let at = |x: i32, y: i32| -> [u8; 3] {
+            let i = (y as usize * SCREEN_W as usize + x as usize) * 4;
+            [fb.data[i], fb.data[i + 1], fb.data[i + 2]]
+        };
+        let (edge, fill) = ([106u8, 115, 123], [205u8, 205, 222]);
+        assert_eq!(at(5, 114), edge, "the plaque's dark top edge");
+        assert_eq!(at(12, 116), fill, "…and its pale band, x 8..15");
+        assert_eq!(at(4, 130), edge, "the left edge's own dark line");
+        assert_eq!(at(8, 130), fill, "inside it");
+        assert_eq!(at(16, 130), [255, 255, 255], "the window is white as ever");
+        // Where the dialogue box is *blue* (its top bar's `cc` rows) the
+        // plaque is grey — the two frames really are different art.
+        assert_eq!(at(120, 116), fill, "the plaque's top bar, 15 tiles along");
+
+        // Talking to a *person* in the same tile reach takes the blue box: the
+        // flag is per interaction (`ResetFacingNpcOrSignpostVars`).
+        let mut g = game_on("PalletTown", 8, 9);
+        press(&mut g, GbButton::A);
+        assert!(!g.msg_signpost || g.dialogue.is_none(),
+                "an NPC interaction clears the plaque");
+    }
+
+    /// M594: the field's tileset animations keep ticking while a message box is
+    /// open. `UpdateTilesetAnimations` runs from the overworld's own callback,
+    /// not from the free-roam branch, so Pallet Town's flowers and the water
+    /// keep moving behind a plaque (the port used to freeze them the moment a
+    /// dialogue opened — the sign oracle's map band caught it).
+    #[test]
+    fn tileset_animations_tick_behind_a_message_box() {
+        let mut g = game_on("PalletTown", 4, 8);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert!(g.dialogue.is_some(), "the sign box is open");
+        // The General tileset's flower lives at tile 508 (`QueueAnimTiles_
+        // General_Flower`, src/tileset_anims.c:208).
+        let flower = |g: &FireRedGame| -> [u8; 64] { *g.map.tile(508).expect("tile 508") };
+        let before = flower(&g);
+        // Plain frames (no buttons: any press would page the box along and
+        // close it, which would hand the field back to the free-roam branch).
+        for _ in 0..40 {
+            g.update(&InputState::new());
+        }
+        assert!(g.dialogue.is_some(), "the box is still open");
+        let after = flower(&g);
+        assert_ne!(before, after, "the flower moved behind the box");
     }
 
     /// M550: the decomp's `\l` is `CHAR_PROMPT_SCROLL` (0xFA, "waits for
@@ -42035,6 +42182,11 @@ impl FireRedGame {
         }
         self.tick_cutscene();
         self.tick_script_run();
+        // Tileset animations tick with the field whatever else is up
+        // (`UpdateTilesetAnimations` runs from the overworld's own callback,
+        // so the flowers and water keep moving behind a message box or a menu
+        // — the field oracle's sign scene measures exactly that).
+        self.tick_tileset_anims();
         // `TryRunOnFrameMapScript` (src/script.c:463-475), called from the
         // field every frame (`src/field_control_avatar.c:212`, before the
         // player's own input is read): a matching `ON_FRAME_TABLE` row takes
@@ -43663,10 +43815,12 @@ impl FireRedGame {
         // owns the field (`lock`/`lockall`), so no new interaction starts
         // under one — the box it opened is paged by the dialogue code above.
         if input.is_just_pressed(GbButton::A) && self.script_run.is_none() {
-            // `ResetContextNpcTextColor` (field_specials.c:1542-1546): the
-            // colour is decided per interaction, and only an object event
-            // speaks in its sprite's own.
+            // `ResetFacingNpcOrSignpostVars` (src/script.c:298-302): the box's
+            // colour and its frame are decided per interaction — the speaker's
+            // own from its sprite, and the signpost plaque from the metatile
+            // the player faces.
             self.speaker_color = firered_data::SpeakerColor::Neutral;
+            self.msg_signpost = self.faced_signpost();
             // Elevator maps: the pad's A opens the floor-select menu.
             if let Some(menu) = ElevatorMenu::new(self.map.name()) {
                 self.elevator_menu = Some(menu);
@@ -45949,11 +46103,6 @@ impl FireRedGame {
 
         // NPCs wander while the player is free to move.
         self.tick_npcs();
-
-        // Tileset animations tick with the field (UpdateTilesetAnimations):
-        // each counter advances first, wraps at its tileset's cycle, and then
-        // the dispatcher writes whichever frames are due.
-        self.tick_tileset_anims();
 
         // Bicycle: B toggles ride/off; riding runs at bike speed. Indoors
         // the bike is parked (handled by enter_map clearing it).

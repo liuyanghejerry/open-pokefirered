@@ -304,6 +304,31 @@ pub fn text_color_rgb(index: u8) -> [u8; 3] {
     WINDOW_PALETTE[(index & 0xF) as usize]
 }
 
+/// The signpost plaque's palette — `graphics/text_window/stdpal_1.pal`, what
+/// `LoadSignpostWindowFrameGfx` (:712) puts in the same slot when
+/// `IsMsgSignpost()` is set. Its first ten entries are the dialogue window's
+/// own (`TEXT_COLOR_*` reads the same), so only the frame's shades differ:
+/// the plaque is grey (`f` = 106,115,123) over pale grey fill (`b`/`c`/`e`),
+/// where the dialogue box is blue over white.
+pub const SIGNPOST_PALETTE: [[u8; 3]; 16] = [
+    [115, 205, 164], // 0 transparent (the key colour)
+    [255, 255, 255], // 1 WHITE
+    [98, 98, 98],    // 2 DARK_GRAY
+    [213, 213, 205], // 3 LIGHT_GRAY
+    [230, 8, 8],     // 4 RED
+    [255, 189, 115], // 5 LIGHT_RED
+    [32, 156, 8],    // 6 GREEN
+    [148, 246, 148], // 7 LIGHT_GREEN
+    [49, 82, 205],   // 8 BLUE
+    [164, 197, 246], // 9 LIGHT_BLUE
+    [255, 255, 255], // A
+    [205, 205, 222], // B the plaque's own fill
+    [205, 205, 222], // C
+    [230, 246, 255], // D
+    [205, 205, 222], // E
+    [106, 115, 123], // F the plaque's dark edge
+];
+
 /// Which colour a speaker's text takes — the English release's stand-in for the
 /// Japanese gender fonts (`AddTextPrinterDiffStyle`, `new_menu_helpers.c:422-437`):
 /// male NPCs print in BLUE, female NPCs in RED, mons and neutral text in
