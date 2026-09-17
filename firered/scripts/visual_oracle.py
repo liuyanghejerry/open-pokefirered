@@ -514,6 +514,7 @@ def rom_setup_states(work, shots, mgba):
     ]
     lines += rom_setup_double_lines(work, shots)
     lines += rom_setup_viridian_lines(work, shots)
+    lines += rom_setup_shop_lines(work, shots)
     return run_rom_script(work, lines, "rom_setup", mgba)
 
 
@@ -543,6 +544,43 @@ def rom_setup_viridian_lines(work, shots):
         "wait 300",
         f"shot {shots / 'setup_viridian.png'}",
         "save " + str(work / "states" / "viridian.ss1"),
+    ]
+
+
+def rom_setup_shop_lines(work, shots):
+    """The Poké Mart counter, the first *menu* past the opening (M634).
+
+    From the Viridian savestate the drive walks the city's main road north to
+    the Mart's door (36, 19) — the port's own BFS path (up 5, left 2, up 11,
+    right 14), with the ledge and the wall stopping two of the legs so the
+    alignment cannot drift — then inside to the clerk's counter and A, which
+    opens the buy menu (`Mart_EventScript` → `StartMenuBuy`)."""
+    return [
+        "load " + str(work / "states" / "viridian.ss1"),
+        "wait 30",
+        "hold UP 96", "wait 30",          # the ledge stops the walk at row 31
+        "hold LEFT 40", "wait 30",        # the wall stops it at column 21
+        "hold UP 176", "wait 30",         # 11 tiles: row 31 -> row 20
+        # east to the map's edge (column 41), then back five tiles: the wall
+        # makes this column exact whatever the walk above drifted by.
+        "hold RIGHT 400", "wait 30",
+        "hold LEFT 80", "wait 30",        # (41, 20) -> (36, 20)
+        "hold B 4", "wait 30",            # close any box the walk opened
+        f"shot {shots / 'setup_mart_door.png'}",
+        "hold B 4", "wait 20",
+        "hold UP 32", "wait 240",         # one step onto the door mat -> inside
+        f"shot {shots / 'setup_mart_inside.png'}",
+        # The first visit opens with the parcel scene (`ViridianCity_Mart_
+        # EventScript_Clerk` hands over OAK'S PARCEL once): page it out, then
+        # walk to the counter and press A again for the buy menu.
+        *[x for _ in range(20) for x in ("hold A 4", "wait 60")],
+        "wait 60",
+        "hold UP 32", "wait 20",          # (4, 7) -> (4, 5)
+        "hold LEFT 32", "wait 20",        # -> (2, 5)
+        "hold UP 16", "wait 20",          # face the counter
+        "hold A 4", "wait 180",
+        f"shot {shots / 'setup_shop.png'}",
+        "save " + str(work / "states" / "shop.ss1"),
     ]
 
 
