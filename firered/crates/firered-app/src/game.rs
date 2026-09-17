@@ -3381,14 +3381,42 @@ impl NameEntry {
         }
         // The key cursor (`SpriteCB_Cursor`'s flashing box, 16x8 frames from
         // `cursor.png`): the key's own cell, the sheet's first frame.
+        // The key cursor: `CreateCursorSprite` makes a 16x16 OBJ at centre
+        // (38, 88) with `oam.objMode = ST_OAM_OBJ_BLEND` — semi-transparent —
+        // and `SetCursorPos` moves it to (columnX + 38, row * 16 + 88), so the
+        // cell's top-left is (columnX + 30, row * 16 + 80). The sheet's top
+        // 16x16 is the loaded art (`GFXTAG_CURSOR` = 0x80 bytes).
         if self.row < 4 {
             let key_x = 24 + KB_PAGE_X[self.page][self.col.min(KB_PAGE_COLS[self.page] - 1)];
             let key_y = 80 + self.row as i32 * 16;
-            blit_intro_sprite(fb, firered_data::naming_gen::CURSOR, 16, 24, key_x - 2, key_y - 4);
+            let (cx, cy) = (key_x + 6, key_y);
+            for cyy in 0..16i32 {
+                for cxx in 0..16i32 {
+                    let o = ((cyy as usize * 16) + cxx as usize) * 4;
+                    let art = firered_data::naming_gen::CURSOR;
+                    if art[o + 3] == 0 {
+                        continue;
+                    }
+                    let (px, py) = (cx + cxx, cy + cyy);
+                    let Some(under) = fb.get_pixel(px as u32, py as u32) else { continue };
+                    let mix = |c: u8, a: u8| ((c as u32 * 8 + a as u32 * 8) / 16) as u8;
+                    fb.set_pixel(
+                        px as u32,
+                        py as u32,
+                        Rgba::new(
+                            mix(art[o], under.r),
+                            mix(art[o + 1], under.g),
+                            mix(art[o + 2], under.b),
+                            under.a,
+                        ),
+                    );
+                }
+            }
         }
         // The right-hand buttons (`sSpriteSheets`' BACK and OK, 40x24 each):
         // their own positions, found by matching the sheets against the ROM's
         // frame — (184, 104) and (184, 128), both 100% of their opaque pixels.
+        blit_intro_sprite(fb, firered_data::naming_gen::SWAP_BUTTON, 32, 16, 188, 75);
         blit_intro_sprite(fb, firered_data::naming_gen::BACK_BUTTON, 40, 24, 184, 104);
         blit_intro_sprite(fb, firered_data::naming_gen::OK_BUTTON, 40, 24, 184, 128);
 

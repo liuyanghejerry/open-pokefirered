@@ -2731,7 +2731,10 @@ def extract_naming_screen(ref: Path, out_root: Path) -> None:
         ("input_arrow", "input_arrow.png", "page_swap_others.pal"),
         ("underscore", "underscore.png", "page_swap_others.pal"),
         ("swap_frame", "page_swap_frame.png", "menu.pal"),
-        ("swap_button", "page_swap_button.png", "page_swap_upper.pal"),
+        # The page-swap button's colours follow the page it will swap *to*
+        # (`sPageToNextPalId`): on the upper-case page that is the lower-case
+        # palette — its tan (214,156,115) is page_swap_lower.pal's entry 13.
+        ("swap_button", "page_swap_button.png", "page_swap_lower.pal"),
         ("back_button", "back_button.png", "buttons.pal"),
         ("ok_button", "ok_button.png", "buttons.pal"),
     ):
