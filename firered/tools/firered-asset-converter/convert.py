@@ -94,6 +94,16 @@ def load_layouts(ref: Path) -> dict:
     return {l["id"]: l for l in table["layouts"] if l.get("id")}
 
 
+def read_jasc_pal_all(path: Path) -> list[tuple[int, int, int]]:
+    """Every colour a JASC-PAL file declares (the card's own palettes are 48
+    — three banks — where most assets are 16)."""
+    lines = path.read_text().splitlines()
+    if lines[0] != "JASC-PAL":
+        raise ValueError(f"unexpected palette header in {path}")
+    count = int(lines[2])
+    return [tuple(int(v) for v in lines[3 + i].split()) for i in range(count)]
+
+
 def parse_jasc_pal(path: Path) -> list[tuple[int, int, int]]:
     lines = path.read_text().splitlines()
     if lines[0] != "JASC-PAL":
@@ -2587,7 +2597,9 @@ def extract_trainer_card(ref: Path, out_root: Path) -> None:
     # `sKantoTrainerCardPals[]` order: blue (0 stars), green, bronze,
     # silver, gold — then the female background variant.
     for name in ("blue", "green", "bronze", "silver", "gold", "female_bg"):
-        for r, g, b in parse_jasc_pal(src / f"{name}.pal"):
+        # Each card palette is 48 colours (three banks), unlike the 16-colour
+        # single-bank assets `parse_jasc_pal` serves.
+        for r, g, b in read_jasc_pal_all(src / f"{name}.pal"):
             v5 = r >> 3
             pals += bytes(((v5 << 3) | (v5 >> 2), ((g >> 3) << 3) | ((g >> 3) >> 2),
                            ((b >> 3) << 3) | ((b >> 3) >> 2)))

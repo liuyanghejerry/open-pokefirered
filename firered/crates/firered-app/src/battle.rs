@@ -13608,14 +13608,23 @@ pub(crate) fn draw_trainer_card(
     // The card's 48 colours (three banks) + the female background override of
     // bank 1.
     let pal_variant = stars.min(4);
-    let mut pal = [[0u8; 3]; 48];
-    for (i, slot) in pal.iter_mut().enumerate() {
+    // Banks 0..2 are the card's own (`sKantoTrainerCardPals[stars]`, 48
+    // colours); the card's art also references bank 3 (the badges' palette,
+    // `BG_PLTT_ID(3)`) and bank 4 (the star's, `:1498/1507`), so the draw
+    // table carries all five.
+    let mut pal = [[0u8; 3]; 80];
+    for (i, slot) in pal[0..48].iter_mut().enumerate() {
         *slot = card::CARD_PALETTES[pal_variant * 48 + i];
     }
     if female {
         for i in 0..16 {
             pal[16 + i] = card::CARD_PALETTES[5 * 48 + 16 + i];
         }
+    }
+    for i in 0..16 {
+        let o = i * 3;
+        pal[48 + i] = [card::CARD_BADGES_PAL[o], card::CARD_BADGES_PAL[o + 1], card::CARD_BADGES_PAL[o + 2]];
+        pal[64 + i] = [card::CARD_STAR_PAL[o], card::CARD_STAR_PAL[o + 1], card::CARD_STAR_PAL[o + 2]];
     }
     // One 8x8 cell of a 4bpp tile through the card's palette.
     let blit = |fb: &mut FrameBuffer, tilemap: &[u8], tx: usize, ty: usize| {
@@ -13634,7 +13643,7 @@ pub(crate) fn draw_trainer_card(
                 if v == 0 {
                     continue; // index 0 is the layer's transparent slot
                 }
-                let c = pal[pal_num * 16 + v as usize];
+                let c = pal[(pal_num * 16 + v as usize).min(pal.len() - 1)];
                 let (px, py) = (
                     (tx * 8 + col) as u32,
                     (ty * 8 + row) as u32,
@@ -13650,6 +13659,11 @@ pub(crate) fn draw_trainer_card(
             blit(fb, card::CARD_BG, tx, ty);
         }
     }
+    // The ROM's window 0 (`WIN0H = WIN_RANGE(0, 0xC0)`, `WIN0V` walked back
+    // to the full height, src/trainer_card.c:958/973) does not clip the card
+    // in the captured frame: its own `front.bin` column 29 alternates the
+    // card's right edge with the transparent tile, which is what the frame
+    // shows (docs/regression-m661).
     for ty in 0..20usize {
         for tx in 0..30usize {
             blit(fb, card::CARD_FRONT, tx, ty);
@@ -13658,8 +13672,13 @@ pub(crate) fn draw_trainer_card(
 
     // The text window (window 1 at tile (1,1) = screen (8,8)) with the
     // standard window palette: ink slot 2, shadow slot 3.
-    let ink = Rgba::rgb(0x58, 0x58, 0x58);
-    let shadow = Rgba::rgb(0xD8, 0xD8, 0xD8);
+    // Window 1's palette is 15, which on this screen carries the same slots
+    // the Pokédex screen's palette 15 does: `sTrainerCardTextColors`
+    // (TEXT_COLOR_DARK_GRAY / LIGHT_GRAY) lands on (99,99,99) and
+    // (214,214,206) — measured off the ROM frame.
+    let p15 = &firered_data::pokedex_gen::DEX_PALETTE[15 * 16..16 * 16];
+    let ink = Rgba::rgb(p15[2][0], p15[2][1], p15[2][2]);
+    let shadow = Rgba::rgb(p15[3][0], p15[3][1], p15[3][2]);
     let win = |x: i32, y: i32| (8 + x, 8 + y);
     let (nx, ny) = win(20, 29);
     draw_text_shadow_ls(fb, nx, ny, &format!("NAME: {name}"), ink, shadow, 0);

@@ -76,14 +76,31 @@ A 进卡面，随后每帧截图。落点用两张带帮助栏的截图留证：
 - 结果：与真机帧的差异 **38400 → 8696 像素**（`--screenshot --card` 对
   `/tmp/m661/rom/card_090.png`）。
 
+## 五点五、第二轮：调色板与夹具对齐（差异 8696 → 3095）
+
+- **`cards_pal.bin` 之前只抽了 16 色**：卡片的三套 bank 是 **48 色**（`blue.pal` 的 JASC
+  header 写的就是 48），`parse_jasc_pal` 的契约是"单 bank、16 色"，会把它截断——
+  新增 `read_jasc_pal_all()` 按 header 的 count 读全。这一条把底纹从浅黄变回真机的
+  青绿 `(49,156,148)`。
+- **渲染用的调色板是五组 bank**：卡片自己的 0..2（`sKantoTrainerCardPals[stars]`）
+  之外，卡面美术还引用 **bank 3**（徽章，`BG_PLTT_ID(3)`）与 **bank 4**（星，
+  `:1498/1507`），所以画表要带齐 80 色。
+- **窗口 15 的文字配色**：`sTrainerCardTextColors`（DARK_GRAY/LIGHT_GRAY）在真机帧上
+  落在 `(99,99,99)` / `(214,214,206)`——与图鉴屏 palette 15 的同两个槽位一致，
+  端口现在共用 `DEX_PALETTE[15]` 的 2/3 号槽（这一条把文字行的 484 px 差异清掉）。
+- **BG0 不做窗口裁剪**：试过按 `WIN0H = WIN_RANGE(0, 0xC0)`（x 0..192）裁剪，
+  反而更差（4599→9076），说明帧上的卡片右缘是 `front.bin` 自己的第 29 列美术
+  （透明/边框交替），窗口在静止态不构成可见裁剪。
+- **夹具对齐**：`--card` 现在把 name/id/money/play_frames 设成真机帧的值
+  （AAAAAAA / 11291 / ₽3000 / 0:01），像素差只反映渲染。
+
 ## 六、还差的（下一步）
 
 按逐 8×8 的差异图，剩下四块：
 
-1. **屏幕最外圈（第 0/19 行、左右两列）**：真机显示的是底纹（`bg.bin`），端口画的是
-   卡片本体的边——真机的 **BG0 被窗口 0 裁剪**（`HandleGpuRegs`：`WIN0H =
-   WIN_RANGE(0, 0xC0)`、`WIN0V = WIN_RANGE(0, 0x80)`、`WINOUT` 不含 BG0），
-   所以卡片本体只在那块矩形里可见；下一步要在渲染里加这个裁剪。
+1. **卡片右缘 1 列**（x 232..240，642 px）：真机那列在若干行是底纹、若干行是卡片边，
+   与端口差约 1 tile 的相位；怀疑是 `front.bin` 第 29 列 + 窗口裁剪在静止态的细节，
+   下一步用卡片屏的 BG0 tilemap 探针（同池塘那套）定位。
 2. **训练家立绘**（右侧，facility class RED）：需要 facility pic 素材 + sprite
    （`CreateTrainerCardTrainerPic`、`sTrainerPicOffsets[FRLG][MALE] = (13,4)`）。
 3. **文字数据**：真机帧是 IDNo.11291 / MONEY ₽3000 / TIME 0:01、名字 AAAAAAA，

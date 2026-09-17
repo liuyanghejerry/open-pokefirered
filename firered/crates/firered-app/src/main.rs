@@ -865,6 +865,13 @@ fn screenshot(
     }
 
     if card {
+        // The reference frame's own fixture (`tools/mgba/card_probe.lua`'s
+        // savestate): name AAAAAAA, IDNo.11291, ₽3000, 0:01 — so a pixel
+        // comparison sees the rendering, not the save data.
+        game.player_name = "AAAAAAA".to_string();
+        game.trainer_id = 11291;
+        game.money = 3000;
+        game.play_frames = 60 * 60;
         // Start menu -> PLAYER (TRAINER CARD) page: Down x3, A. The menu's
         // own entry (fade-out, black hold, fade-in) ignores input while it
         // runs, so let it finish before the cursor walks.
