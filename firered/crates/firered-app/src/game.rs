@@ -8184,6 +8184,10 @@ impl FireRedGame {
             "py": r1(self.actor.py()),
             "dir": dir(self.actor.facing()),
             "moving": self.actor.is_moving(),
+            // A running object script holds the field (`lock`/`lockall`, the
+            // port's own gate for both): drivers wait this out instead of
+            // guessing frame counts.
+            "script": self.script_run.is_some(),
             "mode": mode,
             "money": self.money,
             "coins": self.coins,

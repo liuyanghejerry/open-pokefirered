@@ -161,6 +161,25 @@ class Game:
         wrong turn."""
         return self.whiteouts > mark
 
+    def settle_scene(self, budget=40):
+        """Page a map scene's boxes out until the field has been quiet for a
+        few checks. The lab's `ChooseStarterScene` is an OnFrame script that
+        re-arms between its boxes and its `delay`s
+        (data/maps/PalletTown_ProfessorOaksLab/scripts.inc:200-232), so neither
+        `script_idle` nor `control_ready` alone can tell "between two boxes"
+        from "the scene is over" — a player just leans on A until it is."""
+        quiet = 0
+        for _ in range(budget):
+            if self.st().get("mode") == "dialog":
+                self.interact()
+                quiet = 0
+            else:
+                self.step(6)
+                quiet += 1
+                if quiet >= 3:
+                    break
+        self.wait("control_ready", 300, must=False)
+
     def wait(self, condition, max_frames=600, must=True):
         r = self.cmd(cmd="wait_until", condition=condition, max_frames=max_frames)
         if must:
@@ -810,9 +829,17 @@ class Game:
     def face(self, direction):
         s = self.st()
         if s["dir"] != direction:
-            self.d.press(direction)
-            self.step(2)
-            s = self.st()
+            # A press that lands while the field still holds the buttons (a
+            # scripted `applymovement`'s last step, `lock`) is dropped by both
+            # the ROM and the port — a real player just leans on the d-pad.
+            # One shot plus two frames is too tight: the in-place walk lengths
+            # alone moved a few cutscenes by a handful of frames (M652).
+            for _ in range(8):
+                self.d.press(direction)
+                self.step(3)
+                s = self.st()
+                if s["dir"] == direction:
+                    return
             require(s["dir"] == direction, f"face({direction}) failed: {s['dir']}")
 
     def interact(self, budget=60):

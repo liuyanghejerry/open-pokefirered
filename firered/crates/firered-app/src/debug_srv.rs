@@ -168,6 +168,7 @@ impl FireRedGame {
         matches!(
             condition,
             "control_ready"
+                | "script_idle"
                 | "dialogue_open"
                 | "dialogue_closed"
                 | "battle"
@@ -185,6 +186,9 @@ impl FireRedGame {
         let mode = state["mode"].as_str().unwrap_or("");
         match condition {
             "control_ready" | "warp_idle" => mode == "overworld",
+            // The field's own scripts (`lock`/`lockall` and the map's OnFrame
+            // scenes): a driver that wants the world to itself waits here.
+            "script_idle" => mode == "overworld" && !state["script"].as_bool().unwrap_or(false),
             "dialogue_open" => mode == "dialog",
             "dialogue_closed" => mode != "dialog",
             "battle" => mode == "battle" || mode == "dbattle",
