@@ -2275,6 +2275,10 @@ impl IntroScene {
             self.draw_intro_standard_box(fb, lines, revealed, arrow);
             return;
         }
+        if self.page + 3 >= Self::oak_speech_start() {
+            self.draw_intro_pikachu(fb, lines, revealed);
+            return;
+        }
         let box_y = SCREEN_H - 2 * 16 - 12;
         let bg = Rgba::rgb(0xF8, 0xF8, 0xF8);
         let border = Rgba::rgb(0x60, 0x60, 0x60);
@@ -2293,6 +2297,60 @@ impl IntroScene {
             let take = remaining.min(line.chars().count());
             let shown: String = line.chars().take(take).collect();
             crate::battle::draw_text(fb, 12, box_y + 8 + (i - start) as i32 * 16, &shown, ink);
+            remaining -= take;
+        }
+    }
+
+    /// The Pikachu pages' screen (`Task_PikachuIntro_LoadPage1`,
+    /// src/oak_speech.c:940-990): BG1's `pikachu_intro` tilemap at (0,2), the
+    /// animated Pikachu (three sprites, body then ears then eyes — equal OBJ
+    /// priority, so creation order decides) and the 28x15 window at (1,4).
+    /// The window is *filled*, not framed (`FillWindowPixelBuffer(…,
+    /// PIXEL_FILL(0))`) — palette 15's colour 0 comes out near white, measured
+    /// (247,255,255) off a settled frame — and the text prints at pen (3,5)
+    /// with `sTextColor_DarkGray` = {bg 0, fg 2, shadow 3} (oak_speech.c:332).
+    fn draw_intro_pikachu(&self, fb: &mut FrameBuffer, lines: &[String], revealed: usize) {
+        blit_intro_screen(fb, firered_data::intro_gen::PIKA_BG);
+        // The three pieces' first frames at their own top-lefts (the ROM's
+        // centres are (16,17), (16,9) and (24,13)).
+        blit_intro_sprite(fb, firered_data::intro_gen::PIKACHU_BODY, 32, 32, 0, 1);
+        blit_intro_sprite(fb, firered_data::intro_gen::PIKACHU_EARS, 32, 16, 0, 1);
+        blit_intro_sprite(fb, firered_data::intro_gen::PIKACHU_EYES, 16, 8, 16, 9);
+        // The top bar (`CreateTopBarWindowLoadPalette(0, 30, 0, 13, 0x1C4)`):
+        // 30x2 tiles at the screen's top, filled with stdpal_2 index 15 —
+        // measured (0,123,198).
+        for y in 0..16i32 {
+            for x in 0..SCREEN_W {
+                fb.set_pixel(x as u32, y as u32, Rgba::rgb(0, 123, 198));
+            }
+        }
+        // The text window: 224x120 at (8,32), the panel's own colour.
+        let (win_x, win_y) = (8i32, 32i32);
+        for y in 0..120i32 {
+            for x in 0..224i32 {
+                fb.set_pixel((win_x + x) as u32, (win_y + y) as u32, Rgba::rgb(247, 255, 255));
+            }
+        }
+        let ink = Rgba::rgb(98, 98, 98); // index 2 DARK_GRAY
+        let shadow = Rgba::rgb(213, 213, 205); // index 3 LIGHT_GRAY
+        let mut remaining = revealed;
+        let mut pen = (win_x + 3, win_y + 5);
+        for line in lines.iter() {
+            let take = remaining.min(line.chars().count());
+            if take == 0 {
+                break;
+            }
+            let shown: String = line.chars().take(take).collect();
+            crate::battle::draw_text_shadow_ls(fb, pen.0, pen.1, &shown, ink, shadow, 0);
+            let mut pen_x = pen.0;
+            for ch in shown.chars() {
+                if let Some(code) = LatinFont::code_char(ch) {
+                    pen_x += LatinFont::width(code) as i32;
+                } else {
+                    pen_x += 8;
+                }
+            }
+            pen = (win_x + 3, pen.1 + FIELD_LINE_PX);
             remaining -= take;
         }
     }

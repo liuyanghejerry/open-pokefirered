@@ -32,3 +32,28 @@
 - BG1 抽取与真机稳态帧逐像素比：窗口/顶条/皮卡丘之外的区域全等（剩下的差异都落在
   皮卡丘 sprite 覆盖处）。
 - app / data 套件（本轮只加了资产与常量，无行为改动）。
+
+
+## 四、渲染（本轮落上）
+
+`IntroScene::draw_intro_pikachu`：BG1（`pika_bg`）→ **身体 → 耳朵 → 眼睛**
+（三块同为 OBJ priority 0，按创建顺序画，所以眼睛/耳朵压在身体上）→ 顶部条
+（0..15 行填 stdpal_2 的 15 号 = (0,123,198)）→ 28x15 窗口填 (247,255,255) →
+文本在 (11,37) 起、行距 15、`sTextColor_DarkGray`（fg 2 / shadow 3，bg 走面板色）。
+
+与真机稳态帧（`pk_06_2`）逐区比：
+
+| 区域 | 差异 |
+|---|---|
+| 面板右缘（x 232..239, y 32..151） | **0 px** |
+| 顶条（y 0..15） | 397 px —— 只差**顶条文字**（"ⒶNEXT ⒷBACK" 里那两个按键图标还没抽） |
+| 窗口左侧（x 0..7, y 16..31） | 15 px —— 皮卡丘**耳朵的动画帧**不同（本轮只画第一帧） |
+
+## 五、留着没做的（下一轮）
+
+1. 顶条文字：`gText_ABUTTONNext_BBUTTONBack` 里 `{A_BUTTON}`/`{B_BUTTON}` 是**按键图标**
+   （`graphics/fonts/keypad_icons.png`，端口还没抽），文字用 FONT_SMALL、颜色 {15,1,2}
+   （顶条自己的调色板 = `GetTextWindowPalette(2)` = stdpal_2）。
+2. 皮卡丘三块 sprite 的动画帧（`SpriteCB_Pikachu` 的身体上下浮动 + 眨眼），
+   以及 page 切换时的淡入淡出。
+3. 之后：操作说明 6 屏、命名屏、YES/NO 框、地图名横幅。
