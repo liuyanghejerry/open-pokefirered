@@ -103,7 +103,8 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner",
+         "save_prompt"]
 # The move-animation scene's anchor: the running script's own frame (see
 # rom_move_anim_scene_lines). Frame 12 of SCRATCH is mid-lunge on the ROM —
 # the slash sprite and the attacker's displacement are both up.
@@ -984,6 +985,23 @@ def rom_scene(work, shots, scene, mgba):
             f"wait {SETTLE_FRAMES}",
             "shot " + str(png),
         ], f"rom_{scene}", mgba)
+    elif scene == "save_prompt":
+        # The save dialog (M629): START opens the menu on BAG, two DOWNs reach
+        # SAVE, and the press brings up the stats window with "Would you like
+        # to save the game?" and its YES/NO.
+        run_rom_script(work, [
+            "load " + str(work / "states" / "bedroom.ss1"),
+            "wait 30",
+            "tap start",
+            "wait 90",
+            "tap down",
+            "wait 20",
+            "tap down",
+            "wait 20",
+            "tap a",
+            "wait 180",
+            "shot " + str(png),
+        ], f"rom_{scene}", mgba)
     elif scene == "battle_oaks_lab_rival":
         run_rom_script(work, rom_battle_scene_lines(
             state, png, shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
@@ -1752,6 +1770,39 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 pngs.setdefault("field_dialogue", png)
                 pngs[f"field_dialogue_f{i:02d}"] = png
                 g.step(1)
+        if "save_prompt" in scenes:
+            # The save dialog (M629): the ROM's savestate is the bedroom, so
+            # ours stands on the same tile; START opens the menu on BAG, two
+            # DOWNs reach SAVE, and the press brings up the stats window with
+            # "Would you like to save the game?" and its YES/NO. The write
+            # itself waits for the answer, so the capture stops on the ask.
+            if not booted:
+                m01_boot(g)
+                booted = True
+            g.cmd(cmd="warp", map="PalletTown_PlayersHouse_2F", x=6, y=7)
+            g.step(30)
+            g.d.press("start")
+            g.wait("menu_open", 600)
+            g.step(30)
+            # The port's list opens on POKéDEX (`StartMenu::new`'s cursor 0):
+            # four DOWNs land on SAVE. (The ROM's savestate menu sits lower
+            # down its own list; the frame that matters is the dialog's.)
+            for _ in range(4):
+                g.tap("down")
+                g.step(8)
+            g.tap("a")
+            for _ in range(60):
+                if g.st().get("dchoice_live"):
+                    break
+                g.step(4)
+            require(g.st().get("dchoice_live"), "save dialog: the ask never came up")
+            g.step(20)
+            png = shots / "ours_save_prompt.png"
+            g.cmd(cmd="capture_frame", path=str(png))
+            pngs["save_prompt"] = png
+            for _ in range(4):
+                g.tap("b")
+            g.step(20)
         if "map_banner" in scenes:
             # The map-name popup (M628): the ROM's savestate is the popup held
             # open over Pallet Town, the player on the doorstep tile the entry
@@ -1964,7 +2015,8 @@ def main():
     # Each gets its own server/save.
     own_run = [sc for sc in ("battle_intro", "mail_read_text", "double_battle",
                              "field_dialogue", "field_sign", "field_furniture",
-                             "intro_oak", "starter_yesno", "map_banner")
+                             "intro_oak", "starter_yesno", "map_banner",
+                             "save_prompt")
                if sc in scenes]
     other = [sc for sc in scenes if sc not in own_run]
     ours_pngs = rust_scenes(work, shots, other) if other else {}

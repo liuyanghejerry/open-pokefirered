@@ -369,16 +369,17 @@ fn sheet_pixel(sheet: &[u8], sheet_w: usize, x: usize, y: usize) -> u8 {
     if x % 2 == 0 { byte >> 4 } else { byte & 0xF }
 }
 
-/// The map-name popup (`MapNamePopupCreateWindow`, src/map_name_popup.c:147):
-/// `LoadStdWindowTiles` over `gStdTextWindow_Gfx` (`std.png` as nine tiles)
-/// with `DrawTextBorderOuter`'s layout (`WindowFunc_DrawStdFrameWithCustomTileAndPalette`,
-/// src/menu.c:130) — the tiles are blitted eight around the window's own rect
-/// (tile 4, the one the layout skips, is never used), and the window's field
-/// is the white `FillWindowPixelBuffer` leaves behind. `(wx, wy)` is the
-/// window content's top-left. The palette is `GetTextWindowPalette(3)`
-/// (stdpal_3): 0 transparent, 1 white, 11 the light ring (206,214,214), 13
-/// the dark one (99,115,123) — the only four indices `std.png` uses.
-fn draw_map_name_banner(fb: &mut FrameBuffer, wx: i32, wy: i32, text: &str) {
+/// The `std` window frame every `DrawStdFrameWithCustomTileAndPalette` /
+/// `DrawTextBorderOuter` box uses (`LoadStdWindowTiles` over
+/// `gStdTextWindow_Gfx`, `std.png` as nine tiles — src/menu.c:130): the eight
+/// tiles around the window's own rect (tile 4, the one the layout skips, is
+/// never used) and the white `FillWindowPixelBuffer` field inside it.
+/// `(wx, wy, ww, wh)` is the window *content* rect; the palette is
+/// `GetTextWindowPalette(3)` (stdpal_3), whose only four used indices are 0
+/// transparent, 1 white, 11 the light ring (206,214,214) and 13 the dark one
+/// (99,115,123). The map-name popup and the save stats window both draw
+/// through this (docs/regression-m628).
+fn draw_std_tiles_window(fb: &mut FrameBuffer, wx: i32, wy: i32, ww: i32, wh: i32) {
     const STD: [[u8; 3]; 16] = {
         let mut p = [[0u8; 3]; 16];
         p[1] = [255, 255, 255];
@@ -402,34 +403,36 @@ fn draw_map_name_banner(fb: &mut FrameBuffer, wx: i32, wy: i32, text: &str) {
             }
         }
     };
-    let cols = BANNER_WINDOW_W / 8;
-    let rows = BANNER_WINDOW_H / 8;
-    for i in 0..cols {
+    for i in 0..(ww / 8) {
         put(1, wx + i * 8, wy - 8);
-        put(7, wx + i * 8, wy + BANNER_WINDOW_H);
+        put(7, wx + i * 8, wy + wh);
     }
-    for i in 0..rows {
+    for i in 0..(wh / 8) {
         put(3, wx - 8, wy + i * 8);
-        put(5, wx + BANNER_WINDOW_W, wy + i * 8);
+        put(5, wx + ww, wy + i * 8);
     }
     put(0, wx - 8, wy - 8);
-    put(2, wx + BANNER_WINDOW_W, wy - 8);
-    put(6, wx - 8, wy + BANNER_WINDOW_H);
-    put(8, wx + BANNER_WINDOW_W, wy + BANNER_WINDOW_H);
-    // `FillWindowPixelBuffer(windowId, PIXEL_FILL(1))`: the window's own rect
-    // is the white field, then the centred name at pen y = 2
-    // (`MapNamePopupPrintMapNameOnWindow`, :186: `xpos = (112 -
-    // GetStringWidth(FONT_NORMAL, name, -1)) / 2` — the sum of the glyph
-    // widths, no letter spacing).
-    let (ink, shadow) = (text_window_ink(), text_window_shadow());
-    for y in 0..BANNER_WINDOW_H {
-        for x in 0..BANNER_WINDOW_W {
+    put(2, wx + ww, wy - 8);
+    put(6, wx - 8, wy + wh);
+    put(8, wx + ww, wy + wh);
+    // `FillWindowPixelBuffer(windowId, PIXEL_FILL(1))`.
+    for y in 0..wh {
+        for x in 0..ww {
             let (px, py) = (wx + x, wy + y);
             if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
                 fb.set_pixel(px as u32, py as u32, Rgba::rgb(255, 255, 255));
             }
         }
     }
+}
+
+/// The map-name popup's settled box: the std frame around (8, 0) 112x16 with
+/// the name centred at pen y = 2 (`MapNamePopupPrintMapNameOnWindow`,
+/// src/map_name_popup.c:186: `xpos = (112 - GetStringWidth(FONT_NORMAL, name,
+/// -1)) / 2` — the sum of the glyph widths, no letter spacing).
+fn draw_map_name_banner(fb: &mut FrameBuffer, wx: i32, wy: i32, text: &str) {
+    draw_std_tiles_window(fb, wx, wy, BANNER_WINDOW_W, BANNER_WINDOW_H);
+    let (ink, shadow) = (text_window_ink(), text_window_shadow());
     let width: i32 = firered_data::font::LatinFont::expand_codes(text)
         .iter()
         .map(|c| firered_data::font::LatinFont::width(*c) as i32)
@@ -3692,12 +3695,36 @@ fn elevator_cursor_for(map: &str) -> u16 {
     }
 }
 
+/// `Task_SaveDialog`'s own state (src/start_menu.c:600-840): the stats window
+/// (`sSaveStatsWindowTemplate`, :174: bg 0, tile (1, 1), 14x9, palette 13) is
+/// drawn through all four stages and taken down with the last of them.
+pub(crate) struct SaveDialog {
+    stage: SaveStage,
+    /// Frames the stage has been up — `SaveDialog_Wait60FramesOrAButtonHeld`'s
+    /// counter (`sSaveDialogDelay`).
+    timer: u32,
+    /// The write behind the "SAVING…" box failed
+    /// (`gSaveAttemptStatus != SAVE_STATUS_OK`): the error dialog's own text
+    /// and SE_BOO come out instead of the success line.
+    failed: bool,
+}
+
+#[derive(PartialEq, Eq, Clone, Copy)]
+enum SaveStage {
+    /// "Would you like to save the game?"
+    Ask,
+    /// "There is already a saved file. Is it okay to overwrite it?"
+    Overwrite,
+    /// "SAVING… DON'T TURN OFF THE POWER." while the write runs.
+    Saving,
+    /// "{PLAYER} saved the game." with SE_SAVE, then the 60-frame hold.
+    Result,
+}
+
 pub(crate) struct ElevatorMenu {
     floors: Vec<(String, String, i32, i32)>,
     cursor: usize,
-}
-
-impl ElevatorMenu {
+}impl ElevatorMenu {
     fn new(map: &str) -> Option<Self> {
         // map -> (label, dest map, pad x, pad y) list, per the decomp
         // GetElevatorFloor groups (Silph 1F..11F, Hideout B1F/C..B4F,
@@ -6415,6 +6442,12 @@ enum ChoiceAction {
     /// (`EventScript_ChoseStarter`, scripts.inc:1129): YES opens the
     /// nickname keyboard on party slot 0.
     StarterNickname,
+    /// The save dialog's "Would you like to save the game?"
+    /// (`SaveDialogCB_AskSaveHandleInput`, src/start_menu.c:726).
+    SaveConfirm,
+    /// …and its "There is already a saved file. Is it okay to overwrite it?"
+    /// (`SaveDialogCB_AskOverwriteOrReplacePreviousFileHandleInput`, :767).
+    SaveOverwrite,
 }
 
 /// Typewriter dialogue: pages of lines from a [`GameText`], one char shown per
@@ -7278,6 +7311,9 @@ pub struct FireRedGame {
     /// Open elevator floor-select menu (Dept Store / Silph / Hideout /
     /// Tower — the map's lift pad); None = closed.
     pub elevator_menu: Option<ElevatorMenu>,
+    /// A save dialog in flight (`Task_SaveDialog`, src/start_menu.c:600-840):
+    /// the stats window is on screen while this is `Some`.
+    save_dialog: Option<SaveDialog>,
     /// Player name (empty until the Oak naming screen finishes).
     pub player_name: String,
     /// `gSaveBlock2Ptr->playerGender`: false = male, the only value the port's
@@ -7676,6 +7712,7 @@ impl FireRedGame {
             tower_records: Vec::new(),
             diploma: None,
             elevator_menu: None,
+            save_dialog: None,
             player_name: String::new(),
             player_female: false,
             rival_name: String::new(),
@@ -10878,6 +10915,8 @@ impl FireRedGame {
             }
             Some(ChoiceAction::StarterConfirm) => self.starter_confirm_answer(yes),
             Some(ChoiceAction::StarterNickname) => self.starter_nickname_answer(yes),
+            Some(ChoiceAction::SaveConfirm) => self.save_confirm_answer(yes),
+            Some(ChoiceAction::SaveOverwrite) => self.save_overwrite_answer(yes),
             Some(ChoiceAction::PrizeConfirm) => {
                 // The answer runs the counter's own `TryGivePrize`.
                 if let Some(mut pm) = self.prize_menu.take() {
@@ -14898,6 +14937,12 @@ impl FireRedGame {
         (self.play_frames / (60 * 3600)) as u16
     }
 
+    /// `gSaveBlock2Ptr->playTimeMinutes` (play_time.c: the same frame counter,
+    /// wrapped to the hour).
+    fn play_minutes(&self) -> u16 {
+        ((self.play_frames / (60 * 60)) % 60) as u16
+    }
+
     /// `Script_UpdateTrainerFanClubGameClear` (trainer_fan_club.c:59-72),
     /// run by `EventScript_SetDefeatedEliteFourFlagsVars`
     /// (data/scripts/hall_of_fame.inc:4) the moment the player enters the
@@ -16749,6 +16794,88 @@ impl FireRedGame {
             self.rival_name, self.rival_name, rival_species, self.rival_name,
         )));
     }
+
+    /// The save dialog's first answer (`SaveDialogCB_AskSaveHandleInput`,
+    /// src/start_menu.c:726-743): YES moves on to the overwrite question when a
+    /// file is already there (the port has one save slot, so it is always the
+    /// plain overwrite ask), NO closes the stats window.
+    fn save_confirm_answer(&mut self, yes: bool) {
+        if !yes {
+            self.save_dialog = None;
+            return;
+        }
+        if crate::storage::read_save().is_some() {
+            if let Some(d) = self.save_dialog.as_mut() {
+                d.stage = SaveStage::Overwrite;
+                d.timer = 0;
+            }
+            self.pending_choice = Some(ChoiceAction::SaveOverwrite);
+            self.dialogue = Some(Dialogue::with_choice(
+                "There is already a saved file.\\nIs it okay to overwrite it?",
+                &["YES", "NO"],
+            ));
+            return;
+        }
+        self.save_write();
+    }
+
+    /// `SaveDialogCB_AskOverwriteOrReplacePreviousFileHandleInput` (:767).
+    fn save_overwrite_answer(&mut self, yes: bool) {
+        if !yes {
+            self.save_dialog = None;
+            return;
+        }
+        self.save_write();
+    }
+
+    /// `SaveDialogCB_PrintSavingDontTurnOffPower` → `DoSave` (:780-805): the
+    /// "SAVING…" box goes up and the write runs behind it; the result line and
+    /// its SE_SAVE follow once the stage's hold is over (see
+    /// [`FireRedGame::tick_save_dialog`]).
+    fn save_write(&mut self) {
+        let r = crate::storage::write_save(&self.to_save().to_json());
+        if let Some(d) = self.save_dialog.as_mut() {
+            d.stage = SaveStage::Saving;
+            d.timer = 0;
+            d.failed = r.is_err();
+        }
+        self.dialogue = Some(Dialogue::new("SAVING…\\nDON'T TURN OFF THE POWER."));
+    }
+
+    /// The dialog's two timed stages: the "SAVING…" box holds 60 frames
+    /// (`SaveDialog_Wait60FramesOrAButtonHeld`, :665-682) before the result
+    /// line — which rings SE_SAVE as it finishes — and the result holds 60
+    /// frames before `CloseSaveStatsWindow_` takes the whole dialog down.
+    fn tick_save_dialog(&mut self) {
+        let Some(d) = self.save_dialog.as_mut() else {
+            return;
+        };
+        d.timer += 1;
+        const HOLD: u32 = 60;
+        match d.stage {
+            SaveStage::Saving if d.timer > HOLD => {
+                if d.failed {
+                    self.save_dialog = None;
+                    self.dialogue = Some(Dialogue::new(
+                        "Save error.\\pPlease exchange the\\nbackup memory.",
+                    ));
+                    self.sfx.play(firered_data::sfx::SE_BOO);
+                    return;
+                }
+                d.stage = SaveStage::Result;
+                d.timer = 0;
+                self.sfx.play(firered_data::sfx::SE_SAVE);
+                let name = self.player_name.clone();
+                self.dialogue = Some(Dialogue::new(&format!("{} saved the game.", name)));
+            }
+            SaveStage::Result if d.timer > HOLD => {
+                self.save_dialog = None;
+                self.dialogue = None;
+            }
+            _ => {}
+        }
+    }
+
 
     /// `PalletTown_ProfessorOaksLab_ChooseStarterScene` (scripts.inc:199-230),
     /// the lab's `ON_FRAME` scene while its var reads 1: its OnTransition parks
@@ -42645,9 +42772,33 @@ mod tests {
             press(&mut g, GbButton::Down);
         }
         press(&mut g, GbButton::A);
-        // Menu closed; notice should be "Saved!".
+        // Menu closed onto the save dialog (`Task_SaveDialog`): the stats
+        // window and "Would you like to save the game?" come first, the write
+        // waits for the answer.
         assert!(g.menu.is_none());
-        assert_eq!(g.notice.as_deref(), Some("Saved!"));
+        assert!(g.save_dialog.is_some(), "the dialog opens");
+        assert!(
+            g.dialogue.as_ref().is_some_and(|d| d.text().contains("Would you like to save")),
+            "the ask is up"
+        );
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        if g
+            .dialogue
+            .as_ref()
+            .is_some_and(|d| d.text().contains("already a saved file"))
+        {
+            until_choice(&mut g);
+            press(&mut g, GbButton::A); // YES, overwrite
+        }
+        // SAVING… holds 60 frames, then the result line closes the dialog.
+        for _ in 0..200 {
+            idle_frames(&mut g, 1);
+            if g.save_dialog.is_none() {
+                break;
+            }
+        }
+        assert!(g.save_dialog.is_none(), "the dialog takes itself down");
 
         // Game B: start elsewhere, load via menu, position restored.
         let g2 = game_on("PalletTown", 8, 9);
@@ -44228,6 +44379,9 @@ impl FireRedGame {
             }
         }
 
+        // The save dialog's own clock (`Task_SaveDialog`'s stages).
+        self.tick_save_dialog();
+
         // Wild-battle intro blink (battle_transition.c Task_Intro,
         // CreateIntroTask(0,0,2,2,2)): two gray blinks — blend +2/frame to
         // 16 then -2/frame back, 8 frames each way, 32 frames total — then
@@ -45082,20 +45236,20 @@ impl FireRedGame {
                     if let Some(a) = action {
                         match a {
                             crate::battle::MenuAction::Save => {
-                                let r = crate::storage::write_save(&self.to_save().to_json());
-                                let saved = r.is_ok();
-                                self.notice = Some(match r {
-                                    Ok(()) => "Saved!".into(),
-                                    Err(e) => format!("Save failed: {}", e),
+                                // `StartMenuSaveCallback` → `Task_SaveDialog`
+                                // (src/start_menu.c:709-723): the stats window
+                                // goes up and the game asks first. The write
+                                // itself waits for the answer.
+                                self.save_dialog = Some(SaveDialog {
+                                    stage: SaveStage::Ask,
+                                    timer: 0,
+                                    failed: false,
                                 });
-                                // `SaveDialogCB_WaitPrintSuccessAndPlaySE`
-                                // (src/start_menu.c:817-822) on success, the
-                                // error dialog's SE_BOO otherwise.
-                                self.sfx.play(if saved {
-                                    firered_data::sfx::SE_SAVE
-                                } else {
-                                    firered_data::sfx::SE_BOO
-                                });
+                                self.pending_choice = Some(ChoiceAction::SaveConfirm);
+                                self.dialogue = Some(Dialogue::with_choice(
+                                    "Would you like to save the game?",
+                                    &["YES", "NO"],
+                                ));
                             }
                             crate::battle::MenuAction::Load => {
                                 match crate::storage::read_save() {
@@ -48521,6 +48675,68 @@ impl FireRedGame {
             };
             let (wx, wy) = (BANNER_WINDOW_X, BANNER_WINDOW_Y + offset);
             draw_map_name_banner(fb, wx, wy, text);
+        }
+
+        // The save dialog's stats window (`PrintSaveStats`, src/start_menu.c:966):
+        // `sSaveStatsWindowTemplate` = bg 0, (1, 1) 14x9, palette 13 — the std
+        // frame around (8, 8) 112x72. The location line centres in FONT_NORMAL
+        // with colour 8/9 (`sTextColor_LocationHeader`'s pair is overridden by
+        // the string's own codes), and the four rows print FONT_SMALL at pen
+        // y = 14, 28, 42, 56 with the labels at x = 2 and the values at x = 60
+        // (`Menu_PrintFormatIntlPlayerName` for the name).
+        if let Some(dlg) = &self.save_dialog {
+            let (wx, wy) = (8i32, 8i32);
+            draw_std_tiles_window(fb, wx, wy, 112, 72);
+            let head_ink = Rgba::new(49, 82, 206, 255);
+            let head_shadow = Rgba::new(165, 198, 247, 255);
+            let (ink, shadow) = (text_window_ink(), text_window_shadow());
+            let location = firered_data::region_map::section_of_map(self.map.name())
+                .map(|s| s.name.to_string())
+                .unwrap_or_default();
+            let width: i32 = firered_data::font::LatinFont::expand_codes(&location)
+                .iter()
+                .map(|c| firered_data::font::LatinFont::width(*c) as i32)
+                .sum();
+            crate::battle::draw_text_shadow_ls(
+                fb,
+                wx + (112 - width) / 2,
+                wy,
+                &location,
+                head_ink,
+                head_shadow,
+                0,
+            );
+            let small = |fb: &mut FrameBuffer, x: i32, y: i32, s: &str| {
+                crate::battle::draw_text_small(fb, x, y, s, ink, shadow);
+            };
+            small(fb, wx + 2, wy + 14, "PLAYER");
+            // The name is the one value in FONT_NORMAL
+            // (`Menu_PrintFormatIntlPlayerName`, src/menu2.c:495-511).
+            crate::battle::draw_text_shadow_ls(
+                fb,
+                wx + 60,
+                wy + 14,
+                &self.player_name.clone(),
+                ink,
+                shadow,
+                0,
+            );
+            small(fb, wx + 2, wy + 28, "BADGES");
+            small(fb, wx + 60, wy + 28, &format!("{}", self.badge_count()));
+            let mut y = 42;
+            if self.story_flags.iter().any(|f| f == "got_pokedex") {
+                small(fb, wx + 2, wy + 42, "POKéDEX");
+                small(fb, wx + 60, wy + 42, &format!("{}", self.dex_caught.len()));
+                y = 56;
+            }
+            small(fb, wx + 2, wy + y, "TIME");
+            small(
+                fb,
+                wx + 60,
+                wy + y,
+                &format!("{}:{:02}", self.play_hours(), self.play_minutes()),
+            );
+            let _ = dlg;
         }
 
         // Trainer sight: the exclamation hangs over the trainer while the
