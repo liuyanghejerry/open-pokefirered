@@ -14732,21 +14732,77 @@ impl BagMenu {
     }
 }
 
-/// `ShowPartyMenu`'s own entry sequence (M650): the START menu fades the
-/// screen to black (`StartMenu_FadeScreenIfLeavingOverworld` →
-/// `FadeScreen(FADE_TO_BLACK, 0)`, src/start_menu.c:444-455), the party
-/// screen's chunked loaders hold it black (`ShowPartyMenu`'s states 8/15/16,
-/// src/party_menu.c:484-608) and then the page fades back in
-/// (`BeginNormalPaletteFade(PALETTES_ALL, -2, 16, 0, RGB_BLACK)`, :597).
-/// Input is dead for the whole sequence.
+/// Frames the party screen's own loaders hold the screen black
+/// (`AllocPartyMenuBgGfx`'s eight passes, `CreatePartyMonSpritesLoop`'s and
+/// `RenderPartyMenuBoxes`' six each, plus the DMA waits): black from the end
+/// of the START menu's fade-out through 28 counts, frame for frame on the ROM
+/// (tools/mgba/party_probe.lua, docs/regression-m650).
+const PARTY_LOAD_FRAMES: u32 = 28;
+
+/// The same count for the bag: `CB2_OpenBagMenu`'s `LoadBagMenuGraphics` runs
+/// (src/item_menu.c:383-521) — `BagMenuInitBgsAndAllocTilemapBuffer`,
+/// `DoLoadBagGraphics`'s seven steps, the sprites and the list menu — hold the
+/// screen black for 14 frames after the START menu's fade-out has landed, then
+/// `ShowBagOrBeginWin0OpenTask` fades the page up from black
+/// (tools/mgba/bag_probe.lua, docs/regression-m651).
+const BAG_LOAD_FRAMES: u32 = 14;
+
+/// The page a menu entry lands on: its own loaders' black hold and its own
+/// fade-in rate, both measured frame for frame on the ROM (M650 for the party
+/// screen, M651 for the bag).
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) enum PartyEntry {
+pub(crate) enum EntryPage {
+    /// `ShowPartyMenu` (src/party_menu.c:484-608).
+    Party,
+    /// `CB2_BagMenuFromStartMenu` → `GoToBagMenu` → `CB2_OpenBagMenu`
+    /// (src/item_menu.c:345-521).
+    Bag,
+}
+
+impl EntryPage {
+    /// The page's loaders' black hold, see the two constants above.
+    fn load_frames(self) -> u32 {
+        match self {
+            EntryPage::Party => PARTY_LOAD_FRAMES,
+            EntryPage::Bag => BAG_LOAD_FRAMES,
+        }
+    }
+
+    /// The page's own fade-in: the party screen's
+    /// `BeginNormalPaletteFade(PALETTES_ALL, -2, 16, 0, RGB_BLACK)`
+    /// (src/party_menu.c:597) trades its delay for speed (`deltaY` 4), the
+    /// bag's `(PALETTES_ALL, 0, 16, 0, RGB_BLACK)` (src/item_menu.c:924) walks
+    /// the plain `deltaY` 2 — the ROM's own ladders are 8 and 16 frames
+    /// (docs/regression-m650/651).
+    fn fade_in_delay(self) -> i32 {
+        match self {
+            EntryPage::Party => -2,
+            EntryPage::Bag => 0,
+        }
+    }
+
+    /// Where the entry lands once the loaders are done.
+    fn state(self) -> MenuState {
+        match self {
+            EntryPage::Party => MenuState::Party,
+            EntryPage::Bag => MenuState::Bag,
+        }
+    }
+}
+
+/// A page's own entry sequence: the START menu fades the screen to black
+/// (`StartMenu_FadeScreenIfLeavingOverworld` → `FadeScreen(FADE_TO_BLACK, 0)`,
+/// src/start_menu.c:444-455), the page's chunked loaders hold it black and
+/// then the page fades back in from black. Input is dead for the whole
+/// sequence — the ROM's own gate is `gPaletteFade.active`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum MenuEntry {
     /// The START menu dimming to black, `deltaY` 2 every other frame.
-    FadeOut,
-    /// The loaders' black hold, counting frames.
-    Load(u32),
-    /// The party page fading in from black, `deltaY` 4 every other frame.
-    FadeIn,
+    FadeOut(EntryPage),
+    /// The page's loaders' black hold, counting frames.
+    Load(EntryPage, u32),
+    /// The page fading in from black at its own rate.
+    FadeIn(EntryPage),
 }
 
 pub struct StartMenu {
@@ -14833,9 +14889,9 @@ pub struct StartMenu {
     /// page only hands back to the START menu once the fade has landed.
     fade: crate::game::PaletteFade,
     fade_closing: bool,
-    /// The party page's entry is running (`None` once it is up and taking
-    /// input). See [`PartyEntry`].
-    pub(crate) party_entry: Option<PartyEntry>,
+    /// A page's own entry is running (`None` once it is up and taking input).
+    /// See [`MenuEntry`].
+    pub(crate) menu_entry: Option<MenuEntry>,
     /// Frames since the root list opened (decomp DoDrawStartMenu draws
     /// progressively: nothing f0-1, window f2, items 2/frame from f4,
     /// cursor at f8; input is dead until the draw finishes).
@@ -14864,14 +14920,6 @@ impl StartMenu {
     /// Frames the root draw takes: states 0-3 (4) + items 2/frame (4 for
     /// 8 items) + cursor (1) — DoDrawStartMenu via task50_startmenu.
     pub const ROOT_DRAW_FRAMES: u32 = 4 + (8 + 1) as u32 / 2 + 1;
-
-    /// The party screen's loaders hold the screen black this long
-    /// (`AllocPartyMenuBgGfx`'s eight passes, `CreatePartyMonSpritesLoop`'s
-    /// and `RenderPartyMenuBoxes`' six each, plus the DMA waits). Measured
-    /// frame for frame on the ROM's own party entry: black from the end of
-    /// the START menu's fade-out through 28 counts
-    /// (tools/mgba/party_probe.lua, docs/regression-m650).
-    const PARTY_LOAD_FRAMES: u32 = 28;
 
     /// The page's software fade for the tests: its `y` is what the draw
     /// blends the screen by (16 = black).
@@ -15021,7 +15069,7 @@ impl StartMenu {
             opt_cursor: 0,
             fade: crate::game::PaletteFade::begin(0, 0),
             fade_closing: false,
-            party_entry: None,
+            menu_entry: None,
             age: 0,
         }
     }
@@ -15063,37 +15111,35 @@ impl StartMenu {
         } else {
             self.age = 0; // returning to Root restarts the draw ritual
         }
-        // `ShowPartyMenu`'s own load (M650): the START menu dims to black, the
-        // loaders hold it there, then the page fades in. Nothing else gets to
-        // run until it lands — the ROM's own input gate is the fade itself.
-        if let Some(entry) = self.party_entry {
+        // A page's own load (M650 party, M651 bag): the START menu dims to
+        // black, the page's loaders hold it there, then the page fades in.
+        // Nothing else gets to run until it lands — the ROM's own input gate
+        // is the fade itself.
+        if let Some(entry) = self.menu_entry {
             self.fade.tick();
-            self.party_entry = match entry {
-                PartyEntry::FadeOut => {
+            self.menu_entry = match entry {
+                MenuEntry::FadeOut(page) => {
                     if self.fade.active {
                         Some(entry)
                     } else {
-                        // The loaders' own pace (`AllocPartyMenuBgGfx`'s eight
-                        // passes, `CreatePartyMonSpritesLoop`'s and
-                        // `RenderPartyMenuBoxes`' six each, plus the DMA
-                        // waits): 28 frames of black, frame for frame on the
-                        // ROM (tools/mgba/party_probe.lua,
-                        // docs/regression-m650).
+                        // The page's loaders take over the black screen; their
+                        // own lengths are the two constants above.
                         self.fade = crate::game::PaletteFade::begin(16, 16);
-                        Some(PartyEntry::Load(0))
+                        Some(MenuEntry::Load(page, 0))
                     }
                 }
-                PartyEntry::Load(n) => {
-                    if n + 1 >= Self::PARTY_LOAD_FRAMES {
-                        // `ShowPartyMenu`'s last state (:597).
-                        self.fade = crate::game::PaletteFade::begin_with_delay(16, 0, -2);
-                        self.state = MenuState::Party;
-                        Some(PartyEntry::FadeIn)
+                MenuEntry::Load(page, n) => {
+                    if n + 1 >= page.load_frames() {
+                        // The page's own last state hands over to its fade-in.
+                        self.fade =
+                            crate::game::PaletteFade::begin_with_delay(16, 0, page.fade_in_delay());
+                        self.state = page.state();
+                        Some(MenuEntry::FadeIn(page))
                     } else {
-                        Some(PartyEntry::Load(n + 1))
+                        Some(MenuEntry::Load(page, n + 1))
                     }
                 }
-                PartyEntry::FadeIn => self.fade.active.then_some(entry),
+                MenuEntry::FadeIn(_) => self.fade.active.then_some(entry),
             };
             return true; // input stays dead for the whole sequence
         }
@@ -15138,16 +15184,19 @@ impl StartMenu {
                             // load and fade-in follow (M650).
                             self.fade = crate::game::PaletteFade::begin(0, 16);
                             self.fade_closing = false;
-                            self.party_entry = Some(PartyEntry::FadeOut);
+                            self.menu_entry = Some(MenuEntry::FadeOut(EntryPage::Party));
                         }
                         2 => {
-                            self.state = MenuState::Bag;
+                            // The same fade-out gates the bag row
+                            // (src/start_menu.c:449-455 leaves out only SAVE,
+                            // EXIT and the safari retire): the bag's own
+                            // loaders hold the black and
+                            // `ShowBagOrBeginWin0OpenTask` fades the page up
+                            // from it (src/item_menu.c:917-944, M651).
                             self.cursor = 0;
-                            // `ShowBagOrBeginWin0OpenTask` fades the screen
-                            // up (`BeginNormalPaletteFade(PALETTES_ALL, 0,
-                            // 16, 0, RGB_BLACK)`, src/item_menu.c:924).
-                            self.fade = crate::game::PaletteFade::begin(16, 0);
+                            self.fade = crate::game::PaletteFade::begin(0, 16);
                             self.fade_closing = false;
+                            self.menu_entry = Some(MenuEntry::FadeOut(EntryPage::Bag));
                         }
                         2 => {
                             if dex_got {
