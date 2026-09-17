@@ -19,9 +19,9 @@ OPTION 屏进来时是从黑淡入、退出时淡出到黑（src/option_menu.c:3
 
 ## 二、真机量法（OPTION 屏淡入逐帧）
 
-从 bedroom savestate 走进 OPTION、按 A 打开，然后截图（`shot` 之间用 `wait 1`；
-`shot` 本身不推进帧，所以相邻两张相隔 2 帧：M640 当时记的"shot 吃帧"是错的，
-docs/regression-m642 已勘误）：
+从 bedroom savestate 走进 OPTION、按 A 打开，然后截图（`shot` 自己推进 1 帧，所以
+`shot; wait 1` 的口对是 2 帧一组；docs/regression-m642 一度写成"shot 不推进帧"，
+docs/regression-m645 已改回本说法）：
 
 - 前一屏淡出 6 帧 → 全黑到 f22（`hold A 4` 之后约 48 帧）→ 淡入九档：y = 16, 14,
   12, 10, 8, 6, 4, 2, 0 —— **每 2 帧一档**（`UpdateNormalPaletteFade` 的 BG/OBJ 交替，
