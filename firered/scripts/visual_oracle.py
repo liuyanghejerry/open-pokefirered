@@ -1620,7 +1620,10 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 g.d.press("down")
                 g.step(6)
             g.d.press("a")
-            g.step(30)
+            # OPTION's own entry (M655): the START menu's 16-frame fade-out, its
+            # 34-frame load and a 16-frame fade-in — the screen is not up for
+            # ~66 frames.
+            g.step(120)
             png = shots / "ours_option_menu.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["option_menu"] = png
@@ -1656,7 +1659,15 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 g.d.press("down")
                 g.step(6)
             g.d.press("a")
-            g.step(9)
+            # The ROM's frame of this scene is y = 8 of OPTION's own fade-in
+            # (its drive waits 52 frames after the press). The port's entry
+            # walks the same ladder now, so wait for the same y instead of
+            # guessing: `menu.fade_y` is the state's own reading (M655).
+            for _ in range(120):
+                m = (g.st() or {}).get("menu") or {}
+                if m.get("entry") == "fade-in" and m.get("fade_y") == 8:
+                    break
+                g.step(1)
             png = shots / "ours_option_menu_fade.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["option_menu_fade"] = png

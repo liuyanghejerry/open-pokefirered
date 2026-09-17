@@ -8473,6 +8473,15 @@ impl FireRedGame {
                     crate::battle::MenuState::Summary => "summary",
                     _ => "other",
                 },
+                // A page's own entry (`MenuEntry`): its phase and the software
+                // fade's `y`, so a driver can catch a mid-fade frame instead of
+                // guessing the frame count (M655's option_menu_fade scene).
+                "entry": m.menu_entry.map(|e| match e {
+                    crate::battle::MenuEntry::FadeOut(_) => "fade-out",
+                    crate::battle::MenuEntry::Load(_, _) => "load",
+                    crate::battle::MenuEntry::FadeIn(_) => "fade-in",
+                }),
+                "fade_y": m.fade_y(),
             });
         }
         if let Some((_, f)) = &self.map_banner {
@@ -22169,6 +22178,65 @@ mod tests {
         assert_eq!([visible(6), visible(7), visible(8), visible(9)], [41, 81, 121, 160]);
         assert_eq!(visible(5), 0, "the palette-swap frame is black");
         assert_eq!(visible(0), 2, "the beam is the row-80 pair");
+    }
+
+    /// The three START-menu rows M655 measured: the same 16-frame fade-out the
+    /// party and bag rows have (`StartMenu_FadeScreenIfLeavingOverworld`), then
+    /// each screen's own load — the TRAINER CARD holds black for 53 frames,
+    /// OPTION for 34 — and a fade-in at the plain `deltaY` 2 (16 frames). The
+    /// Pokédex row's own fade is a no-op (28 frames of black and then the page,
+    /// `startY == targetY == 0`, docs/regression-m653 §5).
+    #[test]
+    fn the_other_menu_rows_fade_through_their_own_loads() {
+        let mut g = game_on("PalletTown", 8, 9);
+        g.story_flags.push("got_pokedex".into());
+        for (row, page, load) in [
+            ("PLAYER", crate::battle::EntryPage::Player, 53u32),
+            ("OPTION", crate::battle::EntryPage::Option, 34),
+            ("POKéDEX", crate::battle::EntryPage::Pokedex, 28),
+        ] {
+            let mut g = game_on("PalletTown", 8, 9);
+            if row == "POKéDEX" {
+                g.story_flags.push("got_pokedex".into());
+            }
+            press(&mut g, GbButton::Start);
+            menu_cursor_to(&mut g, row);
+            // The A has to be raw: `press` waits the entry out.
+            let mut input = InputState::new();
+            input.begin_frame();
+            input.press(GbButton::A);
+            g.update(&input);
+            input.release(GbButton::A);
+            let (mut fade_out, mut black, mut fade_in) = (0, 0, 0);
+            let entry = |g: &FireRedGame| g.menu.as_ref().and_then(|m| m.menu_entry);
+            while let Some(phase) = entry(&g) {
+                let y = g.menu.as_ref().unwrap().fade_y();
+                match phase {
+                    crate::battle::MenuEntry::FadeOut(_) => fade_out += 1,
+                    crate::battle::MenuEntry::Load(_, _) => {
+                        black += 1;
+                        assert_eq!(y, 16, "{row}: the loaders' hold is black");
+                    }
+                    crate::battle::MenuEntry::FadeIn(_) => fade_in += 1,
+                }
+                input.begin_frame();
+                input.press(GbButton::B); // swallowed for the whole entry
+                g.update(&input);
+            }
+            // The phases' own frames include the boundary that lands them, so
+            // the counted spans are the probes' numbers plus one (the A's own
+            // frame for the fade-out, the last ladder frame for the fade-in);
+            // the black hold is exact.
+            assert_eq!(fade_out, 17, "{row}: the START menu's own fade-out");
+            assert_eq!(black, load, "{row}: its own loaders");
+            let expect_fade_in = if page == crate::battle::EntryPage::Pokedex { 1 } else { 17 };
+            assert_eq!(fade_in, expect_fade_in, "{row}: its own fade-in");
+            assert_eq!(
+                g.menu.as_ref().map(|m| m.state),
+                Some(page.state()),
+                "{row}: landed on the right page"
+            );
+        }
     }
 
     /// Leaving the storage page (M654): `Task_OnBPressed`'s 「Continue BOX?」

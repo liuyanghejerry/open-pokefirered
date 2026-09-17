@@ -14757,7 +14757,28 @@ pub(crate) enum EntryPage {
     /// `CB2_BagMenuFromStartMenu` → `GoToBagMenu` → `CB2_OpenBagMenu`
     /// (src/item_menu.c:345-521).
     Bag,
+    /// The Pokédex's own country (`CB2_OpenPokedexFromStartMenu`): the fade-out
+    /// then the loaders, and — unlike the others — **no fade-in**: the ROM's
+    /// state 4 runs with `startY == targetY == 0` because its buffer transfer
+    /// is disabled, so the page is simply there once the black lifts
+    /// (docs/regression-m653 §5).
+    Pokedex,
+    /// The TRAINER CARD (`CB2_OpenTrainerCard`-side of the start menu's PLAYER
+    /// row).
+    Player,
+    /// OPTION (`Task_OptionMenu`: the load states then
+    /// `BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK)`,
+    /// src/option_menu.c:369).
+    Option,
 }
+
+/// The measured black holds of the three rows above (the ROM probe walks the
+/// START menu's rows and fits each frame's palette: docs/regression-m655 —
+/// the TRAINER CARD holds black for 53 frames, OPTION for 34, and the Pokédex
+/// 28 from M653 §5's own frames).
+const PLAYER_LOAD_FRAMES: u32 = 53;
+const OPTION_LOAD_FRAMES: u32 = 34;
+const POKEDEX_LOAD_FRAMES: u32 = 28;
 
 impl EntryPage {
     /// The page's loaders' black hold, see the two constants above.
@@ -14765,27 +14786,36 @@ impl EntryPage {
         match self {
             EntryPage::Party => PARTY_LOAD_FRAMES,
             EntryPage::Bag => BAG_LOAD_FRAMES,
+            EntryPage::Pokedex => POKEDEX_LOAD_FRAMES,
+            EntryPage::Player => PLAYER_LOAD_FRAMES,
+            EntryPage::Option => OPTION_LOAD_FRAMES,
         }
     }
 
-    /// The page's own fade-in: the party screen's
-    /// `BeginNormalPaletteFade(PALETTES_ALL, -2, 16, 0, RGB_BLACK)`
-    /// (src/party_menu.c:597) trades its delay for speed (`deltaY` 4), the
-    /// bag's `(PALETTES_ALL, 0, 16, 0, RGB_BLACK)` (src/item_menu.c:924) walks
-    /// the plain `deltaY` 2 — the ROM's own ladders are 8 and 16 frames
-    /// (docs/regression-m650/651).
-    fn fade_in_delay(self) -> i32 {
+    /// The page's own fade-in, as `(startY, delay)`: the party screen trades
+    /// its delay for speed (`BeginNormalPaletteFade(PALETTES_ALL, -2, 16, 0,
+    /// RGB_BLACK)`, src/party_menu.c:597 → `deltaY` 4, 16 frames), the bag and
+    /// the rows M655 walked take the plain `(…, 0, 16, 0, …)` (`deltaY` 2,
+    /// 16 frames), and the Pokédex has no fade at all — its own state runs
+    /// with `startY == targetY == 0` because the buffer transfer is disabled,
+    /// so the page is simply there once the black lifts
+    /// (docs/regression-m653 §5).
+    fn fade_in(self) -> (i32, i32) {
         match self {
-            EntryPage::Party => -2,
-            EntryPage::Bag => 0,
+            EntryPage::Party => (16, -2),
+            EntryPage::Bag | EntryPage::Player | EntryPage::Option => (16, 0),
+            EntryPage::Pokedex => (0, 0),
         }
     }
 
     /// Where the entry lands once the loaders are done.
-    fn state(self) -> MenuState {
+    pub(crate) fn state(self) -> MenuState {
         match self {
             EntryPage::Party => MenuState::Party,
             EntryPage::Bag => MenuState::Bag,
+            EntryPage::Pokedex => MenuState::Dex,
+            EntryPage::Player => MenuState::Player,
+            EntryPage::Option => MenuState::Option,
         }
     }
 }
@@ -15140,8 +15170,8 @@ impl StartMenu {
                 MenuEntry::Load(page, n) => {
                     if n + 1 >= page.load_frames() {
                         // The page's own last state hands over to its fade-in.
-                        self.fade =
-                            crate::game::PaletteFade::begin_with_delay(16, 0, page.fade_in_delay());
+                        let (start_y, delay) = page.fade_in();
+                        self.fade = crate::game::PaletteFade::begin_with_delay(start_y, 0, delay);
                         self.state = page.state();
                         Some(MenuEntry::FadeIn(page))
                     } else {
@@ -15179,8 +15209,14 @@ impl StartMenu {
                     match self.cursor {
                         0 => {
                             if dex_got {
-                                self.state = MenuState::Dex;
+                                // `CB2_OpenPokedexFromStartMenu`: same
+                                // fade-out as the rest, then its own load and
+                                // a no-op fade (M655).
                                 self.cursor = 0;
+                                self.fade = crate::game::PaletteFade::begin(0, 16);
+                                self.fade_closing = false;
+                                self.menu_entry =
+                                    Some(MenuEntry::FadeOut(EntryPage::Pokedex));
                             } else {
                                 self.message = "No POKéDEX yet!".into();
                             }
@@ -15208,22 +15244,29 @@ impl StartMenu {
                             self.menu_entry = Some(MenuEntry::FadeOut(EntryPage::Bag));
                         }
                         3 => {
-                            // TRAINER CARD (decomp STARTMENU_PLAYER).
-                            self.state = MenuState::Player;
+                            // TRAINER CARD (decomp STARTMENU_PLAYER): the
+                            // fade-out, its 53-frame load, then the fade-in
+                            // (M655).
                             self.cursor = 0;
+                            self.fade = crate::game::PaletteFade::begin(0, 16);
+                            self.fade_closing = false;
+                            self.menu_entry =
+                                Some(MenuEntry::FadeOut(EntryPage::Player));
                         }
                         4 => {
                             self.pending = Some(MenuAction::Save);
                             return false;
                         }
                         5 => {
-                            self.state = MenuState::Option;
+                            // OPTION: the fade-out, its 34-frame load, then
+                            // the screen's own fade-in (src/option_menu.c:369;
+                            // docs/regression-m655).
                             self.cursor = 0;
                             self.opt_cursor = 0;
-                            // The screen fades up from black on entry
-                            // (src/option_menu.c:369).
-                            self.fade = crate::game::PaletteFade::begin(16, 0);
+                            self.fade = crate::game::PaletteFade::begin(0, 16);
                             self.fade_closing = false;
+                            self.menu_entry =
+                                Some(MenuEntry::FadeOut(EntryPage::Option));
                         }
                         // EXIT: the ROM has no LOAD entry (a loaded state is a
                         // harness affordance, not a start-menu row).
