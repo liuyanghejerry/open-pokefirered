@@ -22392,6 +22392,50 @@ mod tests {
         assert_eq!(cursor(&g), 0, "back on the POKéDEX row");
     }
 
+    /// The TRAINER CARD's front (`MenuState::Player`): the ROM's own card —
+    /// BG2's screen background, BG0's card body, the text window and the
+    /// badge window with the trainer picture blitted into it. The asserted
+    /// pixels are read off the reference capture (docs/regression-m661,
+    /// `tools/mgba/card_probe.lua`), whose save carries AAAAAAA / 11291 /
+    /// 3000 yen / 0:01 — the same fixture the harness uses, so the screen is
+    /// 0-diff against it.
+    #[test]
+    fn the_trainer_card_draws_the_rom_chrome() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("PalletTown", 8, 9);
+        g.player_name = "AAAAAAA".into();
+        g.trainer_id = 11291;
+        g.money = 3000;
+        g.play_frames = 60 * 60; // 0:01
+        press(&mut g, GbButton::Start);
+        menu_cursor_to(&mut g, "PLAYER");
+        press(&mut g, GbButton::A);
+        assert!(matches!(
+            g.menu.as_ref().unwrap().state,
+            crate::battle::MenuState::Player
+        ));
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let px = |x: u32, y: u32| fb.get_pixel(x, y).map(|c| (c.r, c.g, c.b));
+        for (x, y, want) in [
+            (2, 2, (49, 156, 148)),     // BG2's dark teal corner
+            (120, 4, (82, 206, 181)),   // …and its lighter band
+            (8, 152, (82, 206, 181)),   // below the card
+            (120, 80, (255, 255, 255)), // the card's own field
+            (30, 20, (247, 214, 140)),  // the title band
+            (28, 40, (99, 99, 99)),     // "NAME:" ink
+            (30, 104, (99, 99, 99)),    // "TIME" ink
+            (40, 128, (214, 231, 247)), // a badge box's edge
+            (195, 60, (214, 214, 222)), // the trainer picture
+            (205, 80, (206, 148, 115)), // …and its jacket
+        ] {
+            assert_eq!(px(x, y), Some(want), "card pixel ({x},{y})");
+        }
+    }
+
     /// `lock`/`lockall` freeze objects too (`LockObjectEvent`): a wandering
     /// NPC's AI pauses (its scripted `applymovement` would not), which is the
     /// other half M656 left open.
