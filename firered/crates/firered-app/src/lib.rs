@@ -21,6 +21,7 @@ pub mod move_anim;
 pub mod party_menu;
 pub mod sfx;
 pub mod slot_machine;
+pub mod sprite_anim;
 pub mod storage;
 pub mod summary;
 pub mod title;

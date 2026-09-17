@@ -12,6 +12,7 @@
 use web_time::Instant;
 
 use crate::battle::Battle;
+use crate::sprite_anim::SpriteAnim;
 use firered_data::text_codes::Control;
 use firered_data::TextWindow;
 use firered_data::{
@@ -465,6 +466,43 @@ fn draw_down_arrow(fb: &mut FrameBuffer, pen_x: i32, pen_y: i32, wait_frames: u3
                 (pen_y + dy as i32) as u32,
                 Rgba::rgb(c[0], c[1], c[2]),
             );
+        }
+    }
+}
+
+/// One frame of an OBJ sheet. `tile_offset` is a command's `imageValue`, a
+/// tile offset into the sheet; tiles sit in the sheet in row-major tile order
+/// (`gbagfx`'s raster), so the frame's origin is `(tile_offset * 8) % sheet_w`
+/// across and `(tile_offset * 8) / sheet_w * 8` down. `sheet_w` is the *sheet's*
+/// own width, not the frame's: the eye sheet is 32 px across with its two 16x8
+/// frames side by side (the body's 32x32 frames stack in a 32x64 sheet).
+fn blit_intro_sprite_frame(
+    fb: &mut FrameBuffer,
+    sheet: &[u8],
+    sheet_w: i32,
+    fw: i32,
+    fh: i32,
+    tile_offset: i16,
+    x0: i32,
+    y0: i32,
+) {
+    let off = (tile_offset.max(0) as i32) * 8;
+    let (sx, sy) = (off % sheet_w, off / sheet_w * 8);
+    let stride = sheet_w * 4;
+    for y in 0..fh {
+        for x in 0..fw {
+            let o = ((sy + y) * stride + (sx + x) * 4) as usize;
+            if o + 3 >= sheet.len() || sheet[o + 3] == 0 {
+                continue;
+            }
+            let (px, py) = (x0 + x, y0 + y);
+            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                fb.set_pixel(
+                    px as u32,
+                    py as u32,
+                    Rgba::new(sheet[o], sheet[o + 1], sheet[o + 2], 255),
+                );
+            }
         }
     }
 }
@@ -2008,6 +2046,15 @@ pub(crate) struct IntroScene {
     /// Frames the printer has been parked at a `\p` — the waiting cursor's
     /// own phase clock (a step every `CURSOR_DELAY` = 8 frames).
     arrow_frames: u32,
+    /// Frames since the Pikachu section's page 1 loaded — the ROM's sprites
+    /// are created there and `AnimateSprites` steps them from that frame.
+    pika_frames: u32,
+    /// The Pikachu page's three OBJ pieces' animation state
+    /// (`CreatePikachuOrPlatformSprites`, src/oak_speech.c:1904): one
+    /// `SpriteAnim` per sprite, ticked once a frame from the page-1 load.
+    pika_body: SpriteAnim,
+    pika_ears: SpriteAnim,
+    pika_eyes: SpriteAnim,
 }
 
 /// Page texts in play order — the reference's `gControlsGuide_Text_*`,
@@ -2041,7 +2088,17 @@ const INTRO_PAGES: [&str; 14] = [
 
 impl IntroScene {
     fn new() -> Self {
-        Self { page: 0, revealed: 0, type_acc: 0, name_entry: None, arrow_frames: 0 }
+        Self {
+            page: 0,
+            revealed: 0,
+            type_acc: 0,
+            name_entry: None,
+            arrow_frames: 0,
+            pika_frames: 0,
+            pika_body: SpriteAnim::new(),
+            pika_ears: SpriteAnim::new(),
+            pika_eyes: SpriteAnim::new(),
+        }
     }
 
     /// Whether the intro's printer is parked at a `\p` with more text to come
@@ -2119,6 +2176,16 @@ impl IntroScene {
     ) -> Option<(String, String)> {
         let texts = Self::page_texts();
         let n = texts.len();
+        // The Pikachu pieces' `AnimateSprites` pass (src/sprite.c:890): one
+        // step a frame for as long as the sprites live — the page-1 load
+        // makes them (src/oak_speech.c:971) and `Task_PikachuIntro_Clear`
+        // destroys them, so the clock spans all three Pikachu pages.
+        if (Self::oak_speech_start() - 3..Self::oak_speech_start()).contains(&self.page) {
+            self.pika_frames += 1;
+            self.pika_body.tick(firered_data::sprite_anims::PIKACHU_BODY_ANIM);
+            self.pika_ears.tick(firered_data::sprite_anims::PIKACHU_EARS_ANIM);
+            self.pika_eyes.tick(firered_data::sprite_anims::PIKACHU_EYES_ANIM);
+        }
         // Naming overlays take priority while open.
         if let Some(mut entry) = self.name_entry.take() {
             if entry.update(input).is_some() {
@@ -2303,30 +2370,96 @@ impl IntroScene {
 
     /// The Pikachu pages' screen (`Task_PikachuIntro_LoadPage1`,
     /// src/oak_speech.c:940-990): BG1's `pikachu_intro` tilemap at (0,2), the
-    /// animated Pikachu (three sprites, body then ears then eyes — equal OBJ
-    /// priority, so creation order decides) and the 28x15 window at (1,4).
-    /// The window is *filled*, not framed (`FillWindowPixelBuffer(…,
-    /// PIXEL_FILL(0))`) — palette 15's colour 0 comes out near white, measured
-    /// (247,255,255) off a settled frame — and the text prints at pen (3,5)
-    /// with `sTextColor_DarkGray` = {bg 0, fg 2, shadow 3} (oak_speech.c:332).
+    /// 28x15 window at (1,4) whose fill is transparent (palette 15's index 0 —
+    /// the page's art shows through it) and, above them all, the animated
+    /// Pikachu (three sprites, body then ears then eyes — equal OBJ priority,
+    /// so creation order decides). The text prints at pen (3,5) with
+    /// `sTextColor_DarkGray` = {bg 0, fg 2, shadow 3} (oak_speech.c:332).
     fn draw_intro_pikachu(&self, fb: &mut FrameBuffer, lines: &[String], revealed: usize) {
+        // BG1: the page's own art. The 28x15 window is *filled* with
+        // `PIXEL_FILL(0)` (src/oak_speech.c:962) — palette index 0, which a BG
+        // layer renders as transparent — so the art is what shows inside the
+        // box, frame and all; only the text sits over it (M604, measured
+        // against the ROM's settled page).
         blit_intro_screen(fb, firered_data::intro_gen::PIKA_BG);
-        // The three pieces' first frames at their own top-lefts (the ROM's
-        // centres are (16,17), (16,9) and (24,13)).
-        blit_intro_sprite(fb, firered_data::intro_gen::PIKACHU_BODY, 32, 32, 0, 1);
-        blit_intro_sprite(fb, firered_data::intro_gen::PIKACHU_EARS, 32, 16, 0, 1);
-        blit_intro_sprite(fb, firered_data::intro_gen::PIKACHU_EYES, 16, 8, 16, 9);
-        // The top bar (`CreateTopBarWindowLoadPalette(0, 30, 0, 13, 0x1C4)`):
-        // 30x2 tiles at the screen's top, filled with stdpal_2 index 15 —
-        // measured (0,123,198) — carrying `gText_ABUTTONNext_BBUTTONBack`
-        // ("ⒶNEXT ⒷBACK") right-aligned in FONT_SMALL, its button glyphs blitted
-        // from the keypad sheet (`DrawKeypadIcon`).
+        // BG0: the top bar. Page 1 prints `gText_ABUTTONNext` alone; pages 2
+        // and 3 add the B ("ⒷBACK") — `TopBarWindowPrintString`
+        // (src/oak_speech.c:954, :1035).
+        let first = self.page == Self::oak_speech_start() - 3;
+        self.draw_intro_top_bar(
+            fb,
+            if first { "\u{24B6}NEXT" } else { "\u{24B6}NEXT \u{24B7}BACK" },
+        );
+        // …then the box's text, `sTextColor_DarkGray` = {bg 0, fg 2, shadow 3}
+        // (oak_speech.c:332) at pen (3,5).
+        let (win_x, win_y) = (8i32, 32i32);
+        let ink = Rgba::rgb(98, 98, 98); // index 2 DARK_GRAY
+        let shadow = Rgba::rgb(213, 213, 205); // index 3 LIGHT_GRAY
+        let mut remaining = revealed;
+        let mut pen = (win_x + 3, win_y + 5);
+        for line in lines.iter() {
+            let take = remaining.min(line.chars().count());
+            if take == 0 {
+                break;
+            }
+            let shown: String = line.chars().take(take).collect();
+            crate::battle::draw_text_shadow_ls(fb, pen.0, pen.1, &shown, ink, shadow, 0);
+            let mut pen_x = pen.0;
+            for ch in shown.chars() {
+                if let Some(code) = LatinFont::code_char(ch) {
+                    pen_x += LatinFont::width(code) as i32;
+                } else {
+                    pen_x += 8;
+                }
+            }
+            pen = (win_x + 3, pen.1 + FIELD_LINE_PX);
+            remaining -= take;
+        }
+        // OBJ: the three pieces at their own top-lefts (the ROM's centres are
+        // (16,17), (16,9) and (24,13)), drawn on the frame their `AnimCmd`
+        // tables have reached — and *last*, because their OAM priority equals
+        // the bar's BG0 priority and the GBA draws the OBJ on top of a tie
+        // (the ears sit over the blue bar). `SpriteCB_Pikachu`
+        // (src/oak_speech.c:1899) copies the body's `animCmdIndex` into the
+        // ears' and eyes' `y2`, and `y2` is whole pixels in the OAM
+        // (src/sprite.c:346) — so they ride the body's 1px bob.
+        let ride = self.pika_body.cmd_index().max(0) as i32;
+        let body = self.pika_body.image(firered_data::sprite_anims::PIKACHU_BODY_ANIM).unwrap_or(0);
+        let ears = self.pika_ears.image(firered_data::sprite_anims::PIKACHU_EARS_ANIM).unwrap_or(0);
+        let eyes = self.pika_eyes.image(firered_data::sprite_anims::PIKACHU_EYES_ANIM).unwrap_or(0);
+        blit_intro_sprite_frame(fb, firered_data::intro_gen::PIKACHU_BODY, 32, 32, 32, body, 0, 1);
+        blit_intro_sprite_frame(
+            fb,
+            firered_data::intro_gen::PIKACHU_EARS,
+            32,
+            32,
+            16,
+            ears,
+            0,
+            1 + ride,
+        );
+        blit_intro_sprite_frame(
+            fb,
+            firered_data::intro_gen::PIKACHU_EYES,
+            32,
+            16,
+            8,
+            eyes,
+            16,
+            9 + ride,
+        );
+    }
+
+    /// The intro pages' top bar (`CreateTopBarWindowLoadPalette(0, 30, 0, 13,
+    /// 0x1C4)`): 30x2 tiles at the screen's top, filled with stdpal_2 index 15
+    /// — measured (0,123,198) — carrying a right-aligned string in FONT_SMALL,
+    /// its button glyphs blitted from the keypad sheet (`DrawKeypadIcon`).
+    fn draw_intro_top_bar(&self, fb: &mut FrameBuffer, bar: &str) {
         for y in 0..16i32 {
             for x in 0..SCREEN_W {
                 fb.set_pixel(x as u32, y as u32, Rgba::rgb(0, 123, 198));
             }
         }
-        let bar = "\u{24B6}NEXT \u{24B7}BACK";
         let bar_w: i32 = bar
             .chars()
             .map(|c| match c {
@@ -2379,35 +2512,6 @@ impl IntroScene {
                     }
                 }
             }
-        }
-        // The text window: 224x120 at (8,32), the panel's own colour.
-        let (win_x, win_y) = (8i32, 32i32);
-        for y in 0..120i32 {
-            for x in 0..224i32 {
-                fb.set_pixel((win_x + x) as u32, (win_y + y) as u32, Rgba::rgb(247, 255, 255));
-            }
-        }
-        let ink = Rgba::rgb(98, 98, 98); // index 2 DARK_GRAY
-        let shadow = Rgba::rgb(213, 213, 205); // index 3 LIGHT_GRAY
-        let mut remaining = revealed;
-        let mut pen = (win_x + 3, win_y + 5);
-        for line in lines.iter() {
-            let take = remaining.min(line.chars().count());
-            if take == 0 {
-                break;
-            }
-            let shown: String = line.chars().take(take).collect();
-            crate::battle::draw_text_shadow_ls(fb, pen.0, pen.1, &shown, ink, shadow, 0);
-            let mut pen_x = pen.0;
-            for ch in shown.chars() {
-                if let Some(code) = LatinFont::code_char(ch) {
-                    pen_x += LatinFont::width(code) as i32;
-                } else {
-                    pen_x += 8;
-                }
-            }
-            pen = (win_x + 3, pen.1 + FIELD_LINE_PX);
-            remaining -= take;
         }
     }
 
@@ -7145,6 +7249,12 @@ impl FireRedGame {
             v["intro"] = json!({
                 "page": i.page, "shown": i.revealed,
                 "naming": i.name_entry.is_some(),
+                // The Pikachu pieces' animation clock and the frame each is
+                // showing: the oracle docks against these (M604).
+                "pika_frames": i.pika_frames,
+                "pika_body": i.pika_body.image(firered_data::sprite_anims::PIKACHU_BODY_ANIM),
+                "pika_ears": i.pika_ears.image(firered_data::sprite_anims::PIKACHU_EARS_ANIM),
+                "pika_eyes": i.pika_eyes.image(firered_data::sprite_anims::PIKACHU_EYES_ANIM),
             });
         }
         if let Some(h) = &self.egg_hatch {
@@ -24064,6 +24174,106 @@ mod tests {
         assert!(g.msg_signpost, "on the plaque");
     }
 
+    /// M604: the Pikachu page's pieces come off their sheets *by tile grid*
+    /// — `(t * 8) % w` across, `(t * 8) / w` tiles down, because `gbagfx`'s
+    /// raster lays the tiles out row-major — on the frames their `AnimCmd`
+    /// tables have reached, with the ears and eyes riding the body's step and
+    /// the sprite drawn over the bar. Read every pixel of the page's own art
+    /// back against the sheets, so a wrong frame origin or a wrong ride
+    /// ordering fails here instead of one frame away from the ROM.
+    #[test]
+    fn the_pikachu_pieces_land_on_their_tables_frames() {
+        use firered_data::intro_gen::{PIKACHU_BODY, PIKACHU_EARS, PIKACHU_EYES};
+        let mut g = FireRedGame::new("PalletTown").unwrap();
+        let mut scene = IntroScene::new();
+        scene.page = IntroScene::oak_speech_start() - 3;
+        // Tick to the body's second frame (frames 16/0 alternate every 30
+        // ticks: tick 31 is the first on frame 16).
+        for _ in 0..31 {
+            scene.pika_body.tick(firered_data::sprite_anims::PIKACHU_BODY_ANIM);
+            scene.pika_ears.tick(firered_data::sprite_anims::PIKACHU_EARS_ANIM);
+            scene.pika_eyes.tick(firered_data::sprite_anims::PIKACHU_EYES_ANIM);
+        }
+        assert_eq!(scene.pika_frames, 0, "the clock is the caller's");
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(
+                SCREEN_W as u32,
+                SCREEN_H as u32,
+            ),
+            Rgba::rgb(0, 0, 0),
+        );
+        scene.draw(&mut fb, "RED", "BLUE");
+        // A sheet pixel at a frame's own top-left; the frame origin walks the
+        // sheet by tile grid, so both widths are in play.
+        let sheet_px = |sheet: &[u8],
+                        sheet_w: i32,
+                        fw: i32,
+                        fh: i32,
+                        tile: i16,
+                        x: i32,
+                        y: i32|
+         -> Option<Rgba> {
+            if x < 0 || y < 0 || x >= fw || y >= fh {
+                return None;
+            }
+            let off = tile as i32 * 8;
+            let (sx, sy) = (off % sheet_w, off / sheet_w * 8);
+            let o = ((sy + y) * sheet_w + (sx + x)) as usize * 4;
+            (sheet[o + 3] != 0).then(|| Rgba::new(sheet[o], sheet[o + 1], sheet[o + 2], 255))
+        };
+        let ride = 1; // body on frame 16 → `y2` = animCmdIndex = 1
+        for y in 0..32i32 {
+            for x in 0..32i32 {
+                // Eyes over ears over body, each at its sprite's own top-left
+                // ((16, 9 + ride) and (0, 1 + ride)).
+                let want = sheet_px(PIKACHU_EYES, 32, 16, 8, 0, x - 16, y - (9 + ride))
+                    .or_else(|| sheet_px(PIKACHU_EARS, 32, 32, 16, 0, x, y - (1 + ride)))
+                    .or_else(|| sheet_px(PIKACHU_BODY, 32, 32, 32, 16, x, y - 1));
+                if let Some(want) = want {
+                    let got = fb.get_pixel(x as u32, y as u32).unwrap();
+                    assert_eq!(
+                        (got.r, got.g, got.b),
+                        (want.r, want.g, want.b),
+                        "pixel ({x}, {y}) is not the sheet's frame-16 pixel"
+                    );
+                }
+            }
+        }
+        // The sprite is drawn *after* the bar: the ear tip at (9, 3) is above
+        // the bar's 16 rows and must still be the sprite's own colour.
+        let ear = fb.get_pixel(9, 3).unwrap();
+        assert_ne!((ear.r, ear.g, ear.b), (0, 123, 198), "the bar is under the sprite");
+    }
+
+    /// M604: the Pikachu page's window is *not* filled — its fill is palette
+    /// index 0, which a BG layer renders as transparent, so the page's own art
+    /// shows inside the box (the frame around it comes from that art too).
+    #[test]
+    fn the_pikachu_box_shows_the_page_art_through_it() {
+        let mut g = FireRedGame::new("PalletTown").unwrap();
+        let mut scene = IntroScene::new();
+        scene.page = IntroScene::oak_speech_start() - 3;
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(
+                SCREEN_W as u32,
+                SCREEN_H as u32,
+            ),
+            Rgba::rgb(0, 0, 0),
+        );
+        scene.draw(&mut fb, "RED", "BLUE");
+        // Nothing revealed yet → the box area is art alone.
+        let art = firered_data::intro_gen::PIKA_BG;
+        for (x, y) in [(100u32, 100u32), (30, 60), (200, 140)] {
+            let o = ((y as usize * SCREEN_W as usize) + x as usize) * 4;
+            let got = fb.get_pixel(x, y).unwrap();
+            assert_eq!(
+                (got.r, got.g, got.b),
+                (art[o], art[o + 1], art[o + 2]),
+                "({x}, {y}) is not the page art"
+            );
+        }
+    }
+
     /// M599: the Oak speech's parked page renders the waiting cursor — the
     /// whole path the ROM comparison walked (the intro's own reveal counter →
     /// `intro_parked` → `draw_intro_standard_box` → `draw_down_arrow`).
@@ -24080,9 +24290,7 @@ mod tests {
         g.intro = Some(IntroScene {
             page: IntroScene::oak_speech_start(),
             revealed: total,
-            type_acc: 0,
-            name_entry: None,
-            arrow_frames: 0,
+            ..IntroScene::new()
         });
         let mut fb = FrameBuffer::new(
             dotzuki_engine::render_config::RenderConfig::new(

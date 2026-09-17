@@ -52,6 +52,9 @@ pub mod save;
 pub mod sfx;
 pub mod size_record;
 pub mod silph_doors;
+/// The ROM's `AnimCmd` sprite-animation tables (`sprite_anims`), stepped by
+/// firered-app's `sprite_anim` — first used by the Pikachu intro page (M604).
+pub mod sprite_anims;
 /// The decomp's `FLAG_*` table and the flag store (M567).
 pub mod flags;
 pub mod heal_locations;
