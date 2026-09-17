@@ -19,3 +19,36 @@ pub const DOWN_ARROW_TILES: &[u8] = include_bytes!("../../../assets/text_window/
 /// Indices are stdpal_3's: 0 transparent, 1 white, 11 the light ring
 /// (206,214,214), 13 the dark one (99,115,123).
 pub const STD_TILES: &[u8] = include_bytes!("../../../assets/text_window/std.bin");
+
+/// `gUserFrames` (src/text_window_graphics.c:42): the player's ten frame
+/// designs, `graphics/text_window/type1.png` … `type10.png`, each a 24x24
+/// rounded box as 9 8x8 4bpp tiles in the order `DrawTextBorderOuter`
+/// (:107) places them — 0-2 across the top, 3/5 the sides, 6-8 the bottom,
+/// the middle 4 skipped. Ten designs, 288 bytes each.
+pub const USER_FRAME_TILES: &[u8] = include_bytes!("../../../assets/text_window/user_frames.bin");
+
+/// The frames' own palette (`type1.gbapal` … `type10.gbapal`, identical
+/// in all ten): 0 the key colour (never drawn), 1 white, 2/3 the text
+/// greys, 10-15 the frame's rings — 10 (74,74,107) and 15 (41,49,49) the
+/// outer shading, 13 (140,140,206) the highlight, 14 (115,107,132) the
+/// dark ring, 11 (222,214,222) the light one and 12 (173,189,173) its
+/// corners. Values are what the GBA hands back for the PNG's 5-bit
+/// channels (docs/regression-m605).
+pub const USER_FRAME_PALETTE: [[u8; 3]; 16] = [
+    [115, 206, 165],
+    [255, 255, 255],
+    [99, 99, 99],
+    [214, 214, 206],
+    [231, 8, 8],
+    [255, 189, 115],
+    [33, 156, 8],
+    [148, 247, 148],
+    [49, 82, 206],
+    [165, 198, 247],
+    [74, 74, 107],
+    [222, 214, 222],
+    [173, 189, 173],
+    [140, 140, 206],
+    [115, 107, 132],
+    [41, 49, 49],
+];
