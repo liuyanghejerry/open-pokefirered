@@ -3362,6 +3362,10 @@ const NAME_MAX: usize = 7;
 impl NameEntry {
     pub fn new(rival: bool) -> Self {
         let title = if rival { "RIVAL NAME?" } else { "YOUR NAME?" };
+        // `NamingScreen_Init`'s own line (src/naming_screen.c:493-497): the
+        // copy is saved and 16 goes into the global — and nothing ever puts
+        // the copy back, so every later screen repeats at 16 too.
+        set_key_repeat_start_delay(16);
         Self {
             row: 0,
             col: 0,
@@ -3438,18 +3442,21 @@ impl NameEntry {
     /// Some(()) when the name is finalised.
     pub fn update(&mut self, input: &InputState) -> Option<()> {
         self.frames = self.frames.wrapping_add(1);
-        if input.is_just_pressed(GbButton::Up) {
+        // The keyboard's own cursor walks on `JOY_REPT` (MoveCursorOnKeyboard,
+        // src/naming_screen.c:1636-1643): holding a direction steps the cursor
+        // every five frames once the forty-frame delay is through.
+        if joy_rept(GbButton::Up) {
             self.row = (self.row + 4) % 5;
             self.col = self.col.min(self.row_len() - 1);
         }
-        if input.is_just_pressed(GbButton::Down) {
+        if joy_rept(GbButton::Down) {
             self.row = (self.row + 1) % 5;
             self.col = self.col.min(self.row_len() - 1);
         }
-        if input.is_just_pressed(GbButton::Left) {
+        if joy_rept(GbButton::Left) {
             self.move_left();
         }
-        if input.is_just_pressed(GbButton::Right) {
+        if joy_rept(GbButton::Right) {
             self.move_right();
         }
         if input.is_just_pressed(GbButton::A) {
@@ -4168,11 +4175,14 @@ impl ShopMenu {
         // clears the greeting/prompt and prints the highlighted item's
         // description instead (`BuyMenuPrintItemDescriptionAndShowItemIcon`
         // runs on every cursor move, docs/regression-m484).
-        if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
+        // The mart list walks on `ListMenu_ProcessInput`'s `JOY_REPT`
+        // (src/shop.c:877 hands the list to it and src/menu.c:410-421 is the
+        // repeat itself), so a held D-pad scrolls the stock.
+        if joy_rept(GbButton::Up) && self.cursor > 0 {
             self.cursor -= 1;
             self.message.clear();
         }
-        if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < total {
+        if joy_rept(GbButton::Down) && self.cursor + 1 < total {
             self.cursor += 1;
             self.message.clear();
         }
@@ -22136,6 +22146,10 @@ mod tests {
     }
 
     fn press(g: &mut FireRedGame, b: GbButton) {
+        // One synthetic frame with the button down and no release: a *fresh
+        // edge*, so the key-repeat state (`ReadKeys`) must not think the
+        // button was already held a frame ago — a real hand always lets go.
+        init_keys();
         let mut input = InputState::new();
         input.begin_frame();
         input.press(b);
@@ -31994,11 +32008,16 @@ mod tests {
 
     /// One frame of the hatch cutscene with `buttons` pressed.
     fn hatch_frame(g: &mut FireRedGame, buttons: &[GbButton]) {
+        // One synthetic frame, no release: a fresh edge for the key-repeat
+        // state, exactly like `press` (this path drives the scene directly
+        // instead of through `FireRedGame::update`).
+        init_keys();
         let mut input = InputState::new();
         input.begin_frame();
         for b in buttons {
             input.press(*b);
         }
+        read_keys(&input);
         g.tick_egg_hatch(&input);
     }
 
@@ -41213,6 +41232,107 @@ mod tests {
         );
     }
 
+    /// `ReadKeys` (src/main.c:294-327): a key fires on its press frame, then
+    /// again after `keyRepeatStartDelay` = 40 frames of a steady hold and
+    /// every `keyRepeatContinueDelay` = 5 after that. The OPTION screen's row
+    /// walk and the naming keyboard's cursor both ride exactly this.
+    #[test]
+    fn key_repeat_uses_the_roms_40_and_5_frame_delays() {
+        init_keys();
+        let mut input = InputState::new();
+        let mut fires = Vec::new();
+        for frame in 0..120 {
+            input.begin_frame();
+            if frame == 0 {
+                input.press(GbButton::Down);
+            }
+            read_keys(&input);
+            if joy_rept(GbButton::Down) {
+                fires.push(frame);
+            }
+        }
+        assert_eq!(
+            fires,
+            vec![0, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110, 115],
+            "press, then 40, then every 5"
+        );
+        // `NamingScreen_Init` drops the start delay to 16 (src/naming_screen.c:497)
+        // and never restores its copy, so a game that has named anything
+        // repeats early for the rest of the session — measured off the ROM:
+        // holding DOWN in the OPTION screen for 30/40/45/50/60/62/80 frames
+        // walks 4/6/7/8/10/11/14 rows, which fits only start delay 16.
+        init_keys();
+        assert_eq!(key_repeat_start_delay(), 40);
+        let _entry = NameEntry::new(false);
+        assert_eq!(key_repeat_start_delay(), 16, "the naming screen's own poke");
+        let mut input = InputState::new();
+        let mut fires = Vec::new();
+        for frame in 0..40 {
+            input.begin_frame();
+            if frame == 0 {
+                input.press(GbButton::Down);
+            }
+            read_keys(&input);
+            if joy_rept(GbButton::Down) {
+                fires.push(frame);
+            }
+        }
+        assert_eq!(fires, vec![0, 16, 21, 26, 31, 36], "press, then 16, then every 5");
+        init_keys();
+        assert_eq!(key_repeat_start_delay(), 40);
+        // A second key or a release restarts the counter.
+        init_keys();
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(GbButton::Down);
+        read_keys(&input);
+        assert!(joy_rept(GbButton::Down));
+        for _ in 0..20 {
+            input.begin_frame();
+            read_keys(&input);
+        }
+        input.begin_frame();
+        input.press(GbButton::A);
+        read_keys(&input);
+        assert!(joy_rept(GbButton::A));
+        assert!(!joy_rept(GbButton::Down), "the held key did not repeat");
+        for frame in 0..39 {
+            input.begin_frame();
+            read_keys(&input);
+            assert!(!joy_rept(GbButton::Down), "restarted counter, frame {frame}");
+        }
+        input.begin_frame();
+        read_keys(&input);
+        assert!(joy_rept(GbButton::Down), "40 frames after the change");
+    }
+
+    /// Holding a direction walks the OPTION screen's rows: press, then one row
+    /// per repeat (`JOY_REPT` in `OptionMenu_ProcessInput`, :415-451).
+    #[test]
+    fn held_dpad_walks_the_option_rows() {
+        init_keys();
+        let mut g = game_on("Route1", 12, 6);
+        press(&mut g, GbButton::Start);
+        menu_cursor_to(&mut g, "OPTION");
+        press(&mut g, GbButton::A);
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(GbButton::Down);
+        for _ in 0..45 {
+            g.update(&input);
+        }
+        assert_eq!(
+            g.menu.as_ref().map(|m| m.option_row()),
+            Some(2),
+            "press + one repeat at frame 40"
+        );
+        for _ in 0..5 {
+            g.update(&input);
+        }
+        assert_eq!(g.menu.as_ref().map(|m| m.option_row()), Some(3), "next repeat");
+        init_keys();
+    }
+
     /// The OPTION screen's FRAME row is the save block's
     /// `optionsWindowFrameType`: moving it re-draws every user window with
     /// that design's own tiles and palette the moment the row moves
@@ -44392,11 +44512,92 @@ mod tests {
     }
 }
 
+/// `gKeyRepeatContinueDelay` (`InitKeys`, src/main.c:286). The *start* delay
+/// is a mutable global in the ROM — the naming screen sets it to 16
+/// (`NamingScreen_Init`, src/naming_screen.c:497) and never restores it, so a
+/// saved game that has been through name entry repeats at 16 frames ever
+/// after; the PC's boxes and the union room set 20 of their own. 40 is
+/// `InitKeys`' own value.
+const KEY_REPEAT_CONTINUE_DELAY: i32 = 5;
+const KEY_REPEAT_START_DELAY_DEFAULT: i32 = 40;
+
+/// `gMain.heldKeysRaw`, `gMain.newAndRepeatedKeys` and
+/// `gMain.keyRepeatCounter` — the three globals `ReadKeys` keeps. The game
+/// itself is single-threaded, so they are thread-local: a test's own frames
+/// can never disturb another's (the ROM has exactly one gMain).
+thread_local! {
+    static KEYS_HELD_RAW: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+    static NEW_AND_REPEATED_KEYS: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+    static KEY_REPEAT_COUNTER: std::cell::Cell<i32> =
+        const { std::cell::Cell::new(KEY_REPEAT_START_DELAY_DEFAULT) };
+    static KEY_REPEAT_START_DELAY: std::cell::Cell<i32> =
+        const { std::cell::Cell::new(KEY_REPEAT_START_DELAY_DEFAULT) };
+}
+
+/// `gKeyRepeatStartDelay = delay` — the naming screen's own poke
+/// (src/naming_screen.c:497 sets 16 on entry and never puts the saved copy
+/// back, which is why a game that has named anything repeats early).
+pub(crate) fn set_key_repeat_start_delay(delay: i32) {
+    KEY_REPEAT_START_DELAY.with(|v| v.set(delay));
+}
+
+/// The delay a hold currently waits out, for the repeat tests.
+#[cfg(test)]
+pub(crate) fn key_repeat_start_delay() -> i32 {
+    KEY_REPEAT_START_DELAY.with(|v| v.get())
+}
+
+/// `InitKeys` (src/main.c:283): a fresh boot's repeat state.
+pub(crate) fn init_keys() {
+    KEYS_HELD_RAW.with(|v| v.set(0));
+    NEW_AND_REPEATED_KEYS.with(|v| v.set(0));
+    KEY_REPEAT_START_DELAY.with(|v| v.set(KEY_REPEAT_START_DELAY_DEFAULT));
+    KEY_REPEAT_COUNTER.with(|v| v.set(KEY_REPEAT_START_DELAY_DEFAULT));
+}
+
+/// `ReadKeys` (src/main.c:294-327), once a frame: a key fires on the frame it
+/// goes down and then again after `keyRepeatStartDelay` frames of a steady
+/// hold and every `keyRepeatContinueDelay` after that; any change in the held
+/// set (a release, a second key) restarts the counter. What the menus read
+/// through is [`joy_rept`] — the ROM's `newAndRepeatedKeys` is never remapped
+/// either, which is why L=A's repeat is broken there and left broken here.
+pub(crate) fn read_keys(input: &InputState) {
+    let key = input.raw_current();
+    let held = KEYS_HELD_RAW.with(|v| v.get());
+    NEW_AND_REPEATED_KEYS.with(|v| v.set(key & !held));
+    if key != 0 && held == key {
+        let counter = KEY_REPEAT_COUNTER.with(|v| v.get()) - 1;
+        if counter == 0 {
+            NEW_AND_REPEATED_KEYS.with(|v| v.set(key));
+            KEY_REPEAT_COUNTER.with(|v| v.set(KEY_REPEAT_CONTINUE_DELAY));
+        } else {
+            KEY_REPEAT_COUNTER.with(|v| v.set(counter));
+        }
+    } else {
+        let start = KEY_REPEAT_START_DELAY.with(|v| v.get());
+        KEY_REPEAT_COUNTER.with(|v| v.set(start));
+    }
+    KEYS_HELD_RAW.with(|v| v.set(key));
+}
+
+/// `JOY_REPT(button)` (include/global.h:123) — this frame's press-or-repeat.
+/// The ROM's menus read their directions through it (a held D-pad walks a
+/// cursor every five frames); `JOY_NEW`, the press-only read, is the port's
+/// own [`InputState::is_just_pressed`].
+pub(crate) fn joy_rept(button: GbButton) -> bool {
+    NEW_AND_REPEATED_KEYS.with(|v| v.get()) & button.bit_mask() != 0
+}
+
+
 impl FireRedGame {
     /// Advance one GB frame: overworld movement, cutscenes, battles, menus —
     /// then read `input` again inside the engine (`update` processes input
     /// before returning, per the GameLoop contract).
     pub fn update(&mut self, input: &InputState) {
+        // `ReadKeys` runs ahead of everything else the game does each frame
+        // (src/main.c:294, off the VBlank), so the repeat state the menus read
+        // is this frame's.
+        read_keys(input);
         let now = Instant::now();
         let dt = now.duration_since(self.last_frame);
         self.last_frame = now;
