@@ -6205,6 +6205,11 @@ pub(crate) enum CutsceneStep {
     Flag(String),
     /// `setvar`.
     SetVar(&'static str, u16),
+    /// `setobjectxyperm` + `setobjectmovementtype` + `addobject`: put the
+    /// object on a tile mid-scene (the lab's Oak steps out of the doorway onto
+    /// his desk this way — the ROM's `removeobject` + `setobjectxyperm` pair,
+    /// scripts.inc:203-207).
+    Place { who: String, x: i32, y: i32, facing: Direction },
 }
 
 /// A running cutscene: its steps and the map it started on (a warp ends it).
@@ -14778,6 +14783,7 @@ impl FireRedGame {
                 }
             }
             CutsceneStep::SetVar(name, value) => self.vars.set(name, value),
+            CutsceneStep::Place { who, x, y, facing } => self.place_npc(&who, x, y, facing),
         }
         if !cs.steps.is_empty() {
             self.cutscene = Some(cs);
@@ -16657,6 +16663,75 @@ impl FireRedGame {
             "{}: I'll take this one, then!\\p{} received the {}\\nfrom PROF. OAK!\\p{}: My POKéMON looks a lot\\ntougher than yours.",
             self.rival_name, self.rival_name, rival_species, self.rival_name,
         )));
+    }
+
+    /// `PalletTown_ProfessorOaksLab_ChooseStarterScene` (scripts.inc:199-230),
+    /// the lab's `ON_FRAME` scene while its var reads 1: its OnTransition parks
+    /// Oak in the doorway facing up (`ReadyOakForStarterScene`: (6, 11),
+    /// MOVEMENT_TYPE_FACE_UP) and the OnWarp turns the player north, then the
+    /// scene walks them both in — Oak from the door to his desk at (6, 3),
+    /// the player from (6, 12) up to the ball row — and the rival's own four
+    /// boxes run before the var drops to 2 (which is what arms the south row's
+    /// `LeaveStarterScene`/`RivalBattle` triggers).
+    fn lab_entry_scene(&mut self) {
+        const OAK: &str = "PalletTown_ProfessorOaksLab_EventScript_ProfOak";
+        const RIVAL: &str = "PalletTown_ProfessorOaksLab_EventScript_Rival";
+        self.vars
+            .set("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 1);
+        self.place_npc(OAK, 6, 11, Direction::Up);
+        self.start_cutscene(vec![
+            CutsceneStep::Move {
+                who: Some(OAK.into()),
+                label: "PalletTown_ProfessorOaksLab_Movement_OakEnter",
+                wait: true,
+            },
+            // `removeobject` + `setobjectxyperm 6, 3` + `setobjectmovementtype
+            // …_FACE_DOWN` (scripts.inc:203-207): he steps out of the doorway
+            // and reappears at his desk, facing the room.
+            CutsceneStep::Place {
+                who: OAK.into(),
+                x: 6,
+                y: 3,
+                facing: Direction::Down,
+            },
+            CutsceneStep::Move {
+                who: None,
+                label: "PalletTown_ProfessorOaksLab_Movement_PlayerEnter",
+                wait: true,
+            },
+            CutsceneStep::Move {
+                who: Some(RIVAL.into()),
+                label: "Common_Movement_WalkInPlaceFasterUp",
+                wait: true,
+            },
+            CutsceneStep::Say("{RIVAL}: Gramps!\\nI'm fed up with waiting!"),
+            CutsceneStep::Delay(60),
+            CutsceneStep::Say(
+                "OAK: {RIVAL}?\\nLet me think…\\pOh, that's right, I told you to\\ncome! Just wait!\\pHere, {PLAYER}.\\pThere are three POKéMON here.\\pHaha!\\pThe POKéMON are held inside\\nthese POKé BALLS.\\pWhen I was young, I was a serious\\nPOKéMON TRAINER.\\pBut now, in my old age, I have\\nonly these three left.\\pYou can have one.\\nGo on, choose!",
+            ),
+            CutsceneStep::Delay(30),
+            CutsceneStep::Move {
+                who: Some(RIVAL.into()),
+                label: "PalletTown_ProfessorOaksLab_Movement_RivalReact",
+                wait: true,
+            },
+            CutsceneStep::Say("{RIVAL}: Hey! Gramps! No fair!\\nWhat about me?"),
+            CutsceneStep::Say("OAK: Be patient, {RIVAL}.\\nYou can have one, too!"),
+            CutsceneStep::SetVar("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 2),
+        ]);
+    }
+
+    /// `setobjectxyperm` + `setobjectmovementtype`'s immediate effect: put the
+    /// object on a tile *now* (the lab's Oak in the doorway) without touching
+    /// its template home, so a later [`CutsceneStep::Add`] still restores the
+    /// map's own tile.
+    fn place_npc(&mut self, script: &str, x: i32, y: i32, facing: Direction) {
+        if let Some(n) = self.npcs.iter_mut().find(|n| n.script == script) {
+            n.hidden = false;
+            n.px = (x * MT) as f32;
+            n.py = (y * MT) as f32;
+            n.facing = facing;
+        }
     }
 
     /// Hall of Fame readout: the latest champion run's party, or a gentle
@@ -19869,20 +19944,6 @@ impl FireRedGame {
             .cloned()
             .collect();
         for ce in here {
-            if let Some(script) = ce.script.clone() {
-                // Oak's lab's south row carries two scripts on the same three
-                // tiles (LeaveStarterScene at var 2, RivalBattle at var 3,
-                // PalletTown_ProfessorOaksLab/scripts.inc:254-283). This port
-                // folds the rival's own pick into the starter scene, so the
-                // "don't leave yet" guard runs off the party instead of its
-                // var arm; the rival's row keeps the decomp's var == 3 arm.
-                if script.starts_with("PalletTown_ProfessorOaksLab_EventScript_LeaveStarterScene")
-                    && self.party.is_empty()
-                    && self.run_coord_script(&script)
-                {
-                    return;
-                }
-            }
             if !Self::coord_armed(&ce, &self.vars) {
                 continue;
             }
@@ -28196,8 +28257,23 @@ mod tests {
         assert!(g.field_mon_pic.is_none(), "the box is gone");
     }
 
-    /// M577：粉丝俱乐部三连 —— 读端口已有的粉丝旗标与数据（Beauty 是
-    /// FANCLUB_MEMBER7，名字缓冲是 KOGA）。
+    /// M627：研究所入场 —— `Movement_PlayerEnter` 是八步 `walk_up`
+    /// （scripts.inc:238-246），`waitmovement` 要求玩家真的走到球那一排
+    /// (6, 4)，对手在这条走完之后才转向。
+    #[test]
+    fn the_lab_entry_walk_carries_the_player_eight_tiles() {
+        let mut g = fresh_game("PalletTown_ProfessorOaksLab", 6, 12);
+        g.start_movement(None, "PalletTown_ProfessorOaksLab_Movement_PlayerEnter");
+        for _ in 0..400 {
+            idle_frames(&mut g, 1);
+            if g.movements.is_empty() {
+                break;
+            }
+        }
+        assert_eq!(g.actor.tile(), (6, 4), "eight walk_ups from the door tile");
+        assert_eq!(g.player_script_dir, None, "the forced walk comes off");
+    }
+
     #[test]
     fn the_fan_club_members_read_the_ports_fan_flags() {
         const BEAUTY: &str = "SaffronCity_PokemonTrainerFanClub_EventScript_Beauty";
@@ -37058,17 +37134,26 @@ mod tests {
         assert!(g3.dialogue.is_none(), "bikes pass");
     }
 
-    /// Oak's lab south row: leaving without a starter gets Oak's "Don't go
-    /// away yet!" (with the push back), and with a starter the rival walks on
-    /// and challenges.
+    /// Oak's lab south row: the tiles are armed at the scene var 2, where
+    /// leaving without a starter gets Oak's "Don't go away yet!" (with the
+    /// push back) — and at var 3, where the same row has the rival walk on
+    /// and challenge (`PalletTown_ProfessorOaksLab/scripts.inc:254-283`).
     #[test]
     fn lab_south_row_guards_the_starter_and_starts_the_rival() {
         let mut g = game_on("PalletTown_ProfessorOaksLab", 6, 7);
         g.party.clear();
+        g.vars.set("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 2);
         step(&mut g, GbButton::Down, STEP); // onto (6,8)
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("Don't go away yet!"), "{text}");
         assert_eq!(g.actor.tile(), (6, 7), "pushed back up");
+        // The row is not armed before the scene has run (the entry walk
+        // crosses it with the var still at 1).
+        let mut g0 = game_on("PalletTown_ProfessorOaksLab", 6, 7);
+        g0.party.clear();
+        g0.vars.set("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 1);
+        step(&mut g0, GbButton::Down, STEP);
+        assert!(g0.dialogue.is_none(), "the entry walk passes through");
         // With the starter in hand the same row starts the rival's battle.
         let mut g2 = game_on("PalletTown_ProfessorOaksLab", 6, 7);
         g2.vars.set("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 3);
@@ -45475,6 +45560,7 @@ impl FireRedGame {
                         self.set_flag("FLAG_HIDE_OAK_IN_PALLET_TOWN");
                         self.enter_map("PalletTown_ProfessorOaksLab", 6, 12);
                         self.actor.set_facing(Direction::Up);
+                        self.lab_entry_scene();
                     }
                     // The fan club's first-fans scene ends by moving the
                     // club's scene var to 2.
