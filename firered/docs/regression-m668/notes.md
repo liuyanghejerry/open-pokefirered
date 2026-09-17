@@ -95,3 +95,50 @@ BULBASAUR：69 → 1521 → `15.2 lbs.` ✓ 与真机帧一致。
 
 - `tools/mgba/dex_mon_probe.lua`
 - 本笔记
+
+## 六、实现
+
+`battle.rs::draw_dex_mon_page` 按上面那套重画（`MenuState::DexDetail`），
+真机帧逐像素收敛到 **0 px**：
+
+| 层 | 端口 |
+|---|---|
+| 面板 | 行 2..17 用已有 `DEX_TILES` 的 4/5/6/1/7/8/9/2/10/11（右列 H 翻），等价于 `DexScreen_DexPageZoomEffectFrame(3, 6)` 在 left 0/top 2、width 28、height 14、divY 11 下的结果 |
+| 顶部横幅 | 仍是 `POKéMON LIST`（原作只清 BG0 的行 2 以下） |
+| 底部横幅 | `{START_BUTTON}CRY` 在 (8,2)，`{A_BUTTON}NEXT DATA {B_BUTTON}CANCEL` 右对齐 236 |
+| 立绘 | `icons.front(species)` 64×64 原尺寸在 (152,24)（不再是半尺寸） |
+| 图鉴文 | y 96 起、行距 14，按最长行居中（`latin_width`），影色用窗口调色板的槽 2 |
+
+数据侧（`firered-data`）：
+
+- `DexEntryText::feet_inches()` / `pounds()`：原作的分米→英尺英寸、百克→磅
+  两个公式（含 `MIN_LETTER_SPACING 5` 与「前导零变空格」的行为）；英尺的
+  撇号/引号是 charmap 的 `{SGL_QUOTE_RIGHT}`/`{DBL_QUOTE_RIGHT}`（0xB4/0xB2，
+  不是 ASCII 的直引号）。BULBASAUR = `  2'04"`、`  15.2`，与真机帧一致；
+- 渲染侧对应加了 `draw_text_small_min_ls` / `small_width_min_ls`（最小字距）
+  与 `latin_width`。
+
+**输入**：UP/DOWN 在**见过的**物种间前后走（`DexScreen_TryScrollMonsVertical`
+的 seen 位规则），B 回列表，START 重放叫声（`DexScreen_InputHandler_StartToCry`）；
+A 进栖息地页（`DexScreen_DrawMonAreaPage`）留到 M669。
+
+## 七、顺带修掉的两个数据层缺陷
+
+1. **图鉴文只剩第一行**：`convert.py::extract_pokedex_entries` 的正则只吃
+   `_(` 后的**一个**字符串字面量，而原作的描述都是相邻字面量拼接
+   （`"…right\n" "from the day…\n" "The seed…"`）——全 385 条的描述以前都
+   被截成第一行。现在整段捕获、`\n` 还原成真换行，385/385 都是完整三行。
+2. **键位图标取错位置**：`font::keypad_icon_pixel` 用的是 `tile * 0x20` 字节，
+   只有在 tile 是 16 的倍数时（A=0、DPAD_UPDOWN=0x20）才落在正确位置；
+   图集其实是 128 px 宽（16 tile 一行），tile t 的起点是
+   `(t / 16) * 512 + (t % 16) * 4` 字节。以前 `{B_BUTTON}` 画出来的是 START
+   胶囊的右半截（列表页底部横幅因此差 20 px），`{START_BUTTON}` 更是画成了
+   A/B/L 三块凑在一起。修真机帧上的 B 图标图案与图集逐像素比对后确认新公式
+   （补丁后 mon page 与列表页双双 0 px）。
+
+## 八、仍开放的
+
+- A 的栖息地页（`DexScreen_DrawMonAreaPage`：地图 + 分布 + mini 立绘）；
+- 图鉴表页其余行（A-Z / TYPE / LIGHTEST / SMALLEST 与九个栖息地子页）；
+- `DexScreen_DexPageZoomEffectFrame` 的进场（原作淡入 + 面板缩放，端口目前
+  直接画终态）。

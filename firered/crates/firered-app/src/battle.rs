@@ -13977,6 +13977,273 @@ pub(crate) fn draw_dex_numerical_list(
     }
 }
 
+/// One `sKantoDexTiles` tile with palette 0 at a cell, H-flipped for the
+/// panel's right column (`BG_TILE_H_FLIP`).
+fn blit_dex_tile(fb: &mut FrameBuffer, index: usize, cell_x: usize, cell_y: usize, flip: bool) {
+    let tiles = firered_data::pokedex_gen::DEX_TILES;
+    let pal = &firered_data::pokedex_gen::DEX_PALETTE[0..16];
+    for y in 0..8usize {
+        for x in 0..8usize {
+            let sx = if flip { 7 - x } else { x };
+            let b = tiles[index * 32 + y * 4 + sx / 2];
+            let v = if sx % 2 == 0 { b >> 4 } else { b & 0xF };
+            let c = pal[v as usize];
+            fb.set_pixel(
+                (cell_x * 8 + x) as u32,
+                (cell_y * 8 + y) as u32,
+                Rgba::rgb(c[0], c[1], c[2]),
+            );
+        }
+    }
+}
+
+/// The Pokédex's mon page (`DexScreen_DrawMonDexPage`, src/pokedex_screen.c:2924)
+/// — what the NUMERICAL MODE list's A opens.
+///
+/// The screen is four background layers deep, and only two of them draw
+/// anything: BG0 carries the top band (`POKéMON LIST`, which this page does
+/// not clear) and the bottom band, BG3 carries the panel
+/// `DexScreen_DexPageZoomEffectFrame(3, 6)` lays down — 28 tiles wide, 14 tall
+/// with its divider in row 11, i.e. rows 2..17, from `sKantoDexTiles` 4/5/6/
+/// 1/7/8/9/2/10/11 — and BG1's three windows are *invisible* as windows: each
+/// is filled with palette index 0, which is transparent on a GBA background,
+/// so the stats and flavor text only show once a printer has written into
+/// their tile data and the pic window carries the mon's own palette 9.
+///
+/// Positions are the window templates' own (`sWindowTemplate_DexEntry_*`,
+/// :598-626) plus each printer's offset inside its window:
+///
+/// | field | window | inside → screen |
+/// |---|---|---|
+/// | `{NO}` + three digits | SpeciesStats (2,3) | (0,8)/(9,8) → (16,32)/(25,32) |
+/// | species name | … | (28,8) → (44,32) |
+/// | category + `" POKéMON"` | … | (0,24) → (16,48) |
+/// | `HT` + value | … | (0,36)/(30,36) → (16,60)/(46,60) |
+/// | `WT` + value + `lbs.` | … | (0,48)/(30,48) → (16,72)/(46,72) |
+/// | footprint | … | (88,40) → (104,64) |
+/// | dex text | FlavorText (0,11) | (0,8) → (0,96), centred on its longest line |
+/// | front pic | MonPic (19,3) | 64x64 at (152,24) |
+pub(crate) fn draw_dex_mon_page(
+    fb: &mut FrameBuffer,
+    species: &str,
+    dex_no: u16,
+    caught: bool,
+    entry: Option<&firered_data::pokedex_entries::DexEntryText>,
+    footprint: Option<&[u8]>,
+    front: Option<&[u8]>,
+) {
+    draw_pokedex_toc_bg(fb);
+    let pal = &firered_data::pokedex_gen::DEX_PALETTE;
+    let c = |slot: usize| {
+        let p = pal[slot];
+        Rgba::rgb(p[0], p[1], p[2])
+    };
+    let ink = c(1);
+    let shadow = c(3);
+    // Window 0/1 carry palette 15: slot 1 is white, slot 2 the dark grey.
+    let band_ink = c(15 * 16 + 1);
+    let band_shadow = c(15 * 16 + 2);
+    let band_pal = &firered_data::pokedex_gen::DEX_PALETTE[15 * 16..16 * 16];
+
+    // BG3's panel: `DexScreen_DexPageZoomEffectFrame(3, 6)` with the mon
+    // page's own tile (row 0 of the mode list), which sizes to width 28
+    // (capped), height 14 (capped) at left 0, top 2 — its divider then lands
+    // in row 11 and its bottom edge in row 17.
+    for row in 2..=17usize {
+        let (left, body, right) = match row {
+            2 => (4, 5, 4),
+            11 => (7, 8, 7),
+            17 => (10, 11, 10),
+            r if r < 11 => (6, 1, 6),
+            _ => (9, 2, 9),
+        };
+        blit_dex_tile(fb, left, 0, row, false);
+        for x in 1..29 {
+            blit_dex_tile(fb, body, x, row, false);
+        }
+        blit_dex_tile(fb, right, 29, row, true);
+    }
+
+    // The header band's line, still the list's (`DexScreen_DrawMonDexPage`
+    // clears BG0 only from row 2 down, so window 0 keeps what it had).
+    let title = "POKéMON LIST";
+    let tw: i32 = title
+        .chars()
+        .map(|ch| {
+            firered_data::LatinFont::code_char(ch)
+                .map(|code| firered_data::LatinFont::width(code) as i32)
+                .unwrap_or(6)
+        })
+        .sum();
+    draw_text_shadow_ls(fb, (SCREEN_W as i32 - tw) / 2, 2, title, band_ink, band_shadow, 0);
+
+    // The bottom band: `{START_BUTTON}CRY` at (8,2) in colorIdx 4 (white ink,
+    // grey shadow) and `gText_NextDataCancel` right-aligned at 236.
+    let small_width = |s: &str| -> i32 {
+        s.chars()
+            .map(|ch| {
+                firered_data::SmallFont::code_char(ch)
+                    .map(|code| firered_data::SmallFont::width(code) as i32)
+                    .unwrap_or(5)
+            })
+            .sum()
+    };
+    draw_keypad_icon(fb, 4, 8, 146, band_pal);
+    draw_text_small(fb, 8 + 24, 146, "CRY", band_ink, band_shadow);
+    let (next, cancel) = ("NEXT DATA ", "CANCEL");
+    let w = 8 + small_width(next) + 8 + small_width(cancel);
+    let mut pen = 236 - w;
+    draw_keypad_icon(fb, 0, pen, 146, band_pal);
+    pen += 8;
+    draw_text_small(fb, pen, 146, next, band_ink, band_shadow);
+    pen += small_width(next);
+    draw_keypad_icon(fb, 1, pen, 146, band_pal);
+    pen += 8;
+    draw_text_small(fb, pen, 146, cancel, band_ink, band_shadow);
+
+    // The stats window: `DexScreen_PrintMonDexNo` prints the `{NO}` ligature
+    // and the three-digit number 9 px later, then the name at x 28.
+    draw_small_glyph(fb, 16, 32, firered_data::NO_GLYPH, ink, shadow);
+    draw_text_small(fb, 25, 32, &format!("{:03}", dex_no), ink, shadow);
+    draw_text_shadow_ls(fb, 44, 32, species, ink, shadow, 0);
+    // Category: an uncaught species prints eleven question marks instead
+    // (`DexScreen_PrintMonCategory`), then ` POKéMON` follows the value.
+    let category = if caught {
+        entry.map(|e| e.category.clone()).unwrap_or_default()
+    } else {
+        "???????????".to_string()
+    };
+    let cat = category.split(' ').next().unwrap_or("").to_string();
+    draw_text_small(fb, 16, 48, &cat, ink, shadow);
+    draw_text_small(fb, 16 + small_width(&cat), 48, " POKéMON", ink, shadow);
+    // Height and weight: the labels at the window's x 0, the values at x 30,
+    // both printed under `MIN_LETTER_SPACING 5`.
+    let (ht, wt) = match (caught, entry) {
+        (true, Some(e)) => (e.feet_inches(), e.pounds()),
+        _ => ("??'??".to_string(), "????.?".to_string()),
+    };
+    draw_text_small(fb, 16, 60, "HT", ink, shadow);
+    draw_text_small_min_ls(fb, 46, 60, &ht, ink, shadow, 5);
+    draw_text_small(fb, 16, 72, "WT", ink, shadow);
+    draw_text_small_min_ls(fb, 46, 72, &wt, ink, shadow, 5);
+    draw_text_small(fb, 46 + small_width_min_ls(&wt, 5), 72, " lbs.", ink, shadow);
+    // The footprint sits at window (88,40) — screen (104,64) — and only a
+    // caught species has one.
+    if caught {
+        if let Some(fp) = footprint {
+            for y in 0..firered_data::FOOTPRINT_H {
+                let hi = fp[y * 2] as u16;
+                let lo = fp[y * 2 + 1] as u16;
+                for x in 0..firered_data::FOOTPRINT_W {
+                    let bit = if x < 8 { hi >> (7 - x) } else { lo >> (15 - x) };
+                    if bit & 1 != 0 {
+                        fb.set_pixel((104 + x as i32) as u32, (64 + y as i32) as u32, ink);
+                    }
+                }
+            }
+        }
+    }
+
+    // The dex text: FONT_NORMAL in the flavor window at (0,8) — screen y 96 —
+    // its whole block centred on the longest line, every line then starting
+    // at that x (`DexScreen_PrintMonFlavorText`). Its shadow is the window
+    // palette's slot 2, one step darker than the rest of the page's text.
+    if caught {
+        if let Some(e) = entry {
+            let lines: Vec<&str> = e.desc.split('\n').collect();
+            let widest = lines.iter().map(|l| latin_width(l)).max().unwrap_or(0);
+            let x = ((240 - widest) / 2).max(0);
+            for (i, line) in lines.iter().enumerate() {
+                draw_text_shadow_ls(fb, x, 96 + i as i32 * 14, line, ink, c(2), 0);
+            }
+        }
+    }
+
+    // The mon's front pic at its full 64x64 in the pic window at tile (19,3).
+    if let Some(front) = front {
+        for y in 0..64usize {
+            for x in 0..64usize {
+                let o = (y * 64 + x) * 4;
+                if front[o + 3] == 0 {
+                    continue;
+                }
+                let (px, py) = (152 + x as i32, 24 + y as i32);
+                if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                    fb.set_pixel(
+                        px as u32,
+                        py as u32,
+                        Rgba::new(front[o], front[o + 1], front[o + 2], 255),
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// FONT_NORMAL's own string width — the flavour text's centring measures the
+/// longest of its lines with it (`GetStringWidth(FONT_NORMAL, …)`).
+fn latin_width(s: &str) -> i32 {
+    s.chars()
+        .map(|ch| {
+            firered_data::LatinFont::code_char(ch)
+                .map(|code| firered_data::LatinFont::width(code) as i32)
+                .unwrap_or(6)
+        })
+        .sum()
+}
+
+/// The small font's own string width for a run printed under
+/// `MIN_LETTER_SPACING` (`{EXT_CTRL_CODE_MIN_LETTER_SPACING}`, src/text.c:841):
+/// every glyph advances by at least `min` pixels.
+fn small_width_min_ls(s: &str, min: i32) -> i32 {
+    s.chars()
+        .map(|ch| {
+            let w = firered_data::SmallFont::code_char(ch)
+                .map(|code| firered_data::SmallFont::width(code) as i32)
+                .unwrap_or(5);
+            w.max(min)
+        })
+        .sum()
+}
+
+/// The same pass as [`draw_text_small`], with the printer's minimum letter
+/// spacing in force: the dex page's height and weight values are printed
+/// under `MIN_LETTER_SPACING 5`, which widens the narrow glyphs (the
+/// apostrophe, the period) to five pixels.
+fn draw_text_small_min_ls(
+    fb: &mut FrameBuffer,
+    x: i32,
+    y: i32,
+    s: &str,
+    ink: Rgba,
+    shadow: Rgba,
+    min: i32,
+) {
+    use firered_data::{SmallFont, SMALL_GLYPH_H, SMALL_GLYPH_W};
+    let mut pen_x = x;
+    for ch in s.chars() {
+        let Some(code) = SmallFont::code_char(ch) else {
+            pen_x += 6;
+            continue;
+        };
+        for gy in 0..SMALL_GLYPH_H {
+            for gx in 0..SMALL_GLYPH_W {
+                let c = match SmallFont::shade(code, gx, gy) {
+                    1 => ink,
+                    2 => shadow,
+                    _ => continue,
+                };
+                let px = pen_x + gx as i32;
+                let py = y + gy as i32;
+                if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                    fb.set_pixel(px as u32, py as u32, c);
+                }
+            }
+        }
+        pen_x += SmallFont::width(code).max(min as usize) as i32;
+    }
+}
+
 /// One small-font glyph by raw code — the `{NO}`/`{LV}`/`{PP}` ligatures have
 /// no character of their own, so the string-drawing helpers cannot reach them.
 fn draw_small_glyph(fb: &mut FrameBuffer, x: i32, y: i32, code: u16, ink: Rgba, shadow: Rgba) {
@@ -15620,14 +15887,8 @@ pub struct StartMenu {
     pub move_ctx: Option<(String, usize)>,
     /// Feedback line (bag use results) shown on the Bag page.
     pub message: String,
-    /// Dialect species shown on the Pokédex detail page.
+    /// The species the dex's mon page is showing (`MenuState::DexDetail`).
     pub(crate) detail_species: Option<String>,
-    /// National number + type line shown above the detail text.
-    pub(crate) detail_header: String,
-    /// Which 5-line page of the entry text is shown.
-    pub(crate) detail_page: usize,
-    /// Total 24-char lines in the entry text (for pagination).
-    pub(crate) detail_lines: usize,
     /// OPTION page values (the game copies these back each frame).
     pub text_speed: u8,
     pub battle_anim: bool,
@@ -15838,9 +16099,6 @@ impl StartMenu {
             move_ctx: None,
             message: String::new(),
             detail_species: None,
-            detail_header: String::new(),
-            detail_page: 0,
-            detail_lines: 0,
             text_speed,
             battle_anim,
             battle_style_set: false,
@@ -15868,9 +16126,6 @@ impl StartMenu {
         bag: &firered_data::Bag,
         items: &firered_data::ItemDb,
         dex_seen: &[String],
-        dex_caught: &[String],
-        pokedex: &firered_data::Pokedex,
-        dex_entries: &firered_data::DexEntries,
         dex_got: bool,
         party_len: usize,
         party_held: &[bool],
@@ -16180,25 +16435,7 @@ impl StartMenu {
                     if input.is_just_pressed(GbButton::A)
                         && dex_seen.iter().any(|s| *s == listed)
                     {
-                        let sp = listed.clone();
-                        self.detail_species = Some(sp.clone());
-                        let no = pokedex.national_no(&sp).unwrap_or(0);
-                        let types: Vec<String> = pokedex
-                            .species(&sp)
-                            .map(|s| {
-                                s.types
-                                    .iter()
-                                    .map(|t| t.strip_prefix("TYPE_").unwrap_or(t).to_string())
-                                    .collect()
-                            })
-                            .unwrap_or_default();
-                        self.detail_header =
-                            format!("No.{:03}  {}", no, types.join("/"));
-                        self.detail_page = 0;
-                        self.detail_lines = dex_entries
-                            .get(&sp)
-                            .map(|t| t.desc.replace('\n', " ").as_bytes().chunks(24).count())
-                            .unwrap_or(0);
+                        self.detail_species = Some(listed.clone());
                         self.state = MenuState::DexDetail;
                     }
                     if input.is_just_pressed(GbButton::B)
@@ -16209,18 +16446,59 @@ impl StartMenu {
                 }
             }
             MenuState::DexDetail => {
-                if input.is_just_pressed(GbButton::B)
-                    || input.is_just_pressed(GbButton::Start)
-                {
-                    self.state = MenuState::Dex;
-                    self.detail_page = 0;
-                } else if input.is_just_pressed(GbButton::A) {
-                    if self.detail_page * 5 + 5 < self.detail_lines {
-                        self.detail_page += 1;
-                    } else {
-                        self.state = MenuState::Dex;
-                        self.detail_page = 0;
+                // The mon page's own controls (`Task_DexScreen_ShowMonPage`
+                // state 5): UP/DOWN seek the previous/next *seen* species —
+                // `DexScreen_TryScrollMonsVertical` walks the ordered list and
+                // stops only on a species whose seen bit is set — B goes back
+                // to the list, START plays the cry again
+                // (`DexScreen_InputHandler_StartToCry`) and A opens the
+                // habitat page (M669; the port has nothing behind it yet).
+                let names = firered_data::Pokedex::shared().species_names();
+                let seen_at = |row: usize| -> bool {
+                    names
+                        .get(row + 1)
+                        .map(|sp| dex_seen.iter().any(|s| s == sp))
+                        .unwrap_or(false)
+                };
+                let step = |row: usize, up: bool| -> usize {
+                    let mut i = row;
+                    loop {
+                        if up {
+                            if i == 0 {
+                                return row;
+                            }
+                            i -= 1;
+                        } else {
+                            if i + 1 >= names.len().min(151) {
+                                return row;
+                            }
+                            i += 1;
+                        }
+                        if seen_at(i) {
+                            return i;
+                        }
                     }
+                };
+                let mut moved = false;
+                if input.is_just_pressed(GbButton::Up) {
+                    let next = step(self.cursor, true);
+                    if next != self.cursor {
+                        self.cursor = next;
+                        moved = true;
+                    }
+                }
+                if crate::game::joy_rept(GbButton::Down) {
+                    let next = step(self.cursor, false);
+                    if next != self.cursor {
+                        self.cursor = next;
+                        moved = true;
+                    }
+                }
+                if moved {
+                    self.detail_species = names.get(self.cursor + 1).cloned();
+                }
+                if input.is_just_pressed(GbButton::B) {
+                    self.state = MenuState::Dex;
                 }
             }
 
@@ -17158,107 +17436,26 @@ impl StartMenu {
                 draw_pokedex_toc(fb, self.cursor, dex_seen, dex_caught, self.dex_age);
             }
             MenuState::DexDetail => {
-                for py in 0..SCREEN_H {
-                    for px in 0..SCREEN_W {
-                        fb.set_pixel(px as u32, py as u32, panel);
-                    }
-                }
+                // The mon page (`DexScreen_DrawMonDexPage`, M668): the list's
+                // own furniture under BG3's panel, the stats and flavor text
+                // in the windows' positions and the front pic at full size.
                 if let Some(sp) = &self.detail_species {
-                    // Full-dex battle front sprite (M339), half-scale
-                    // 32×32 at the top-right; Unown uses letter forms.
-                    let front_sprite = if sp.as_str() == "UNOWN" {
+                    let caught = dex_caught.iter().any(|s| s == sp);
+                    let front = if sp.as_str() == "UNOWN" {
                         firered_data::icons::IconDb::unown_front(0)
                     } else {
                         icons.front(sp)
                     };
-                    if let Some(front) = &front_sprite {
-                        for y in 0..32 {
-                            for x in 0..32 {
-                                let i = ((y * 2) * 64 + x * 2) * 4;
-                                let px = &front[i..i + 4];
-                                if px[3] != 0 {
-                                    fb.set_pixel(
-                                        (196 + x as i32) as u32,
-                                        (6 + y as i32) as u32,
-                                        Rgba::new(px[0], px[1], px[2], 255),
-                                    );
-                                }
-                            }
-                        }
-                    }
-                    // Unown letter forms render their own front sprite
-                    // (M338: graphics/pokemon/unown/<letter>/front.png).
-                    let front = (sp.as_str() == "UNOWN")
-                        .then(|| firered_data::icons::IconDb::unown_front(0))
-                        .flatten();
-                    if let Some(front) = &front {
-                        // 64×64 → half-scale 32×32 on the blank right.
-                        for y in 0..32 {
-                            for x in 0..32 {
-                                let i = ((y * 2) * 64 + x * 2) * 4;
-                                let px = &front[i..i + 4];
-                                if px[3] != 0 {
-                                    fb.set_pixel(
-                                        (150 + x as i32) as u32,
-                                        (20 + y as i32) as u32,
-                                        Rgba::new(px[0], px[1], px[2], 255),
-                                    );
-                                }
-                            }
-                        }
-                    }
-                    draw_text(fb, 12, 8, sp, ink);
-                    // National number + type line (decomp dex header row).
-                    if !self.detail_header.is_empty() {
-                        draw_text(fb, 12, 20, &self.detail_header, Rgba::rgb(0x80, 0x80, 0x80));
-                    }
-                    if let Some(t) = dex_entries.get(sp) {
-                        draw_text(fb, 12, 36, &format!("CATEGORY  {}", t.category.replace(' ', "")), ink);
-                        // FRLG dex size rows (feet/inches + kg).
-                        let size = format!(
-                            "HT   {}  WT  {}",
-                            t.height_imperial(),
-                            t.kg()
-                        );
-                        draw_text(fb, 12, 52, &size, ink);
-                        let flat = t.desc.replace("\n", " ");
-                        let mut y = 72;
-                        for chunk in flat.as_bytes().chunks(24) {
-                            let line = String::from_utf8_lossy(chunk).to_string();
-                            draw_text(fb, 12, y, &line, ink);
-                            y += 16;
-                            if y > 130 {
-                                break;
-                            }
-                        }
-                    }
+                    draw_dex_mon_page(
+                        fb,
+                        sp,
+                        firered_data::Pokedex::shared().national_no(sp).unwrap_or(0),
+                        caught,
+                        dex_entries.get(sp),
+                        footprints.get(sp),
+                        front,
+                    );
                 }
-                // Footprint (decomp DexScreen_DrawMonFootprint: 16x16 1-bit
-                // tiles blown up to a 16x16 window) — 2x on the blank right.
-                if let Some(sp) = &self.detail_species {
-                    if let Some(fp) = footprints.get(sp) {
-                        for y in 0..firered_data::FOOTPRINT_H {
-                            let hi = fp[y * 2] as u16;
-                            let lo = fp[y * 2 + 1] as u16;
-                            for x in 0..firered_data::FOOTPRINT_W {
-                                let bit = if x < 8 { hi >> (7 - x) } else { lo >> (15 - x) };
-                                if bit & 1 != 0 {
-                                    for dy in 0..2 {
-                                        for dx in 0..2 {
-                                            fb.set_pixel(
-                                                (152 + x as i32 * 2 + dx) as u32,
-                                                (28 + y as i32 * 2 + dy) as u32,
-                                                ink,
-                                            );
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        draw_text(fb, 152, 62, "FOOTPRINT", Rgba::rgb(0x80, 0x80, 0x80));
-                    }
-                }
-                draw_text(fb, 150, 8, "B:back", ink);
             }
             MenuState::Bag => {
                 // The bag page is the shared screen (`draw_bag_page`): the

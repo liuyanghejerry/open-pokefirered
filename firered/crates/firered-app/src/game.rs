@@ -22504,6 +22504,99 @@ mod tests {
         assert_eq!(px(72, 66), Some((0, 0, 0)), "the first of the five dashes");
     }
 
+    /// The Pokédex's mon page (M668) — what that list's A opens. The asserted
+    /// pixels are read off the reference capture (docs/regression-m668,
+    /// `tools/mgba/dex_mon_probe.lua`): BG3's panel (`4/5/6/1` above its
+    /// divider at rows 11, `7/8` the divider itself and `9/2/10/11` below),
+    /// the two bands, the mon's front pic at (152,24) and the dex text.
+    #[test]
+    fn the_dex_mon_page_draws_the_rom_layout() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("PalletTown", 8, 9);
+        g.story_flags.push("got_pokedex".into());
+        for sp in [
+            "BULBASAUR",
+            "IVYSAUR",
+            "VENUSAUR",
+            "CATERPIE",
+            "WEEDLE",
+            "PIDGEY",
+            "RATTATA",
+            "SPEAROW",
+            "NIDORAN_F",
+            "NIDORAN_M",
+        ] {
+            g.dex_catch(sp);
+        }
+        press(&mut g, GbButton::Start);
+        menu_cursor_to(&mut g, "POKéDEX");
+        press(&mut g, GbButton::A); // the table of contents
+        press(&mut g, GbButton::A); // NUMERICAL MODE's list
+        press(&mut g, GbButton::A); // No001 BULBASAUR, caught
+        assert!(matches!(
+            g.menu.as_ref().unwrap().state,
+            crate::battle::MenuState::DexDetail
+        ));
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let px = |x: u32, y: u32| fb.get_pixel(x, y).map(|c| (c.r, c.g, c.b));
+        for (x, y, want, what) in [
+            // The panel's rounded corner, its upper white body and the
+            // cream body below the divider.
+            (0, 20, (231, 222, 198), "the panel's top-left corner"),
+            (100, 20, (255, 255, 255), "the panel's white upper body"),
+            (0, 60, (231, 222, 198), "its left border"),
+            (120, 96, (231, 222, 198), "the cream lower body"),
+            (0, 140, (231, 222, 198), "…down to the bottom edge"),
+            // The divider's own four pixels: cream, light, dark, dark.
+            (0, 89, (231, 222, 198), "the divider row's left edge"),
+            (1, 89, (198, 181, 140), "…its light border"),
+            (3, 89, (123, 99, 57), "…the dark line"),
+            (236, 89, (123, 99, 57), "…out to the right"),
+            // Both bands, the list's own header and the mon page's controls.
+            (60, 4, (198, 181, 140), "the header band"),
+            (120, 150, (198, 181, 140), "the control band"),
+            // The stats window's two rows of ink (the HT/WT values) and the
+            // dex text's first line.
+            (120, 120, (0, 0, 0), "the dex text"),
+            // The front pic's own 64x64 window at tile (19,3).
+            (152, 24, (255, 255, 255), "the pic window's transparent corner"),
+            (216, 152, (255, 255, 255), "…and its far corner"),
+        ] {
+            assert_eq!(px(x, y), Some(want), "{what} at ({x},{y})");
+        }
+        // The mon's own art inside that window (BULBASAUR's green body).
+        let mut green = 0u32;
+        for y in 24..88 {
+            for x in 152..216 {
+                if let Some((r, g, b)) = px(x, y) {
+                    if g > r && g > b {
+                        green += 1;
+                    }
+                }
+            }
+        }
+        assert!(green > 200, "the front pic's own colours ({green} px)");
+        // The footprint's ink at window (88,40) — screen (104,64) — and the
+        // `HT`/`WT` values' own ink to its left.
+        let black = |x: u32, y: u32| px(x, y) == Some((0, 0, 0));
+        let ink_in = |x0: u32, x1: u32, y0: u32, y1: u32| -> usize {
+            (y0..y1)
+                .flat_map(|y| (x0..x1).map(move |x| (x, y)))
+                .filter(|(x, y)| black(*x, *y))
+                .count()
+        };
+        assert!(ink_in(104, 120, 64, 80) > 0, "the footprint");
+        assert!(ink_in(16, 40, 60, 68) > 0, "the HT label");
+        assert!(ink_in(46, 90, 72, 80) > 0, "the WT value");
+        // The height prints with the charmap's own foot and inch marks: the
+        // value's ink runs from x 46 (two spaces in) out past the apostrophe.
+        assert!(ink_in(44, 140, 32, 44) > 0, "the species name");
+    }
+
     /// `lock`/`lockall` freeze objects too (`LockObjectEvent`): a wandering
     /// NPC's AI pauses (its scripted `applymovement` would not), which is the
     /// other half M656 left open.
@@ -42651,8 +42744,9 @@ mod tests {
         assert_eq!(bulb.height_imperial(), "0\\'08\\\"");
     }
 
-    /// Dex detail draws the footprint window on the right (decomp
-    /// DexScreen_DrawMonFootprint): ink pixels at the 16x16 spot.
+    /// The mon page draws the footprint where the source puts it — window
+    /// (88,40), screen (104,64), 16x16 (`DexScreen_DrawMonFootprint`, M668) —
+    /// and only for a species that has been caught.
     #[test]
     fn dex_detail_draws_footprint() {
         use dotzuki_engine::render_config::RenderConfig;
@@ -42663,12 +42757,8 @@ mod tests {
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéDEX");
         press(&mut g, GbButton::A);
-        // The dex opens on its table of contents with the ▶ already on
-        // NUMERICAL MODE (the list's first *item* — row 0 is a heading, M659):
-        // A opens the list, A again the entry.
+        // NUMERICAL MODE's list, then CHARMANDER's row (#4) — M667's order.
         press(&mut g, GbButton::A);
-        // The list is the Kanto dex in numerical order (M667), so the ▶
-        // walks to CHARMANDER's row (#4) before A opens its page.
         for _ in 0..3 {
             press(&mut g, GbButton::Down);
         }
@@ -42679,28 +42769,40 @@ mod tests {
             Rgba::rgb(0, 0, 0),
         );
         g.draw(&mut fb);
-        // The footprint occupies (152,28)..(184,60) at 2x — count ink pixels.
+        let black = |x: u32, y: u32| -> bool {
+            let i = (y * GBA_SCREEN_WIDTH + x) as usize * 4;
+            fb.data[i..i + 4] == [0, 0, 0, 255]
+        };
         let mut ink = 0u32;
-        for y in 28..60 {
-            for x in 152..184 {
-                let i = (y * GBA_SCREEN_WIDTH + x) as usize * 4;
-                if fb.data[i..i + 4] == [0x58, 0x58, 0x58, 0xFF] {
+        for y in 64..80 {
+            for x in 104..120 {
+                if black(x, y) {
                     ink += 1;
                 }
             }
         }
         assert!(ink > 0, "footprint pixels drawn (ink={})", ink);
-        // The header row (No.NNN + types) renders as gray ink at (12,20).
-        let mut gray = 0u32;
-        for y in 20..28 {
-            for x in 12..150 {
-                let i = (y * GBA_SCREEN_WIDTH + x) as usize * 4;
-                if fb.data[i..i + 4] == [0x80, 0x80, 0x80, 0xFF] {
-                    gray += 1;
-                }
-            }
+        // The panel's divider (`DexScreen_DexPageZoomEffectFrame(3, 6)`'s
+        // divY 11): the dark line is at y 89-90 from x 3 out to 236, the
+        // panel's own two-pixel light border on either side of it.
+        for x in [3, 60, 120, 236] {
+            let i = (89 * GBA_SCREEN_WIDTH + x) as usize * 4;
+            assert_eq!(
+                fb.data[i..i + 4],
+                [123, 99, 57, 255],
+                "the panel divider at x {x}"
+            );
         }
-        assert!(gray > 0, "dex header row drawn (gray={})", gray);
+        // And the `{NO}` + number row the stats window prints at (16,32).
+        let no_ink = (32..44)
+            .flat_map(|y| (16..24).map(move |x| (x, y)))
+            .filter(|(x, y)| black(*x, *y))
+            .count();
+        assert!(no_ink > 0, "the NO ligature's ink ({no_ink} px)");
+        for (x, want) in [(0u32, [231, 222, 198, 255]), (1, [198, 181, 140, 255])] {
+            let i = (89 * GBA_SCREEN_WIDTH + x) as usize * 4;
+            assert_eq!(fb.data[i..i + 4], want, "the panel's edge at x {x}");
+        }
     }
 
     /// M338: the UNOWN dex detail renders the letter front sprite
@@ -42721,9 +42823,6 @@ mod tests {
         {
             let m = g.menu.as_mut().unwrap();
             m.detail_species = Some("UNOWN".into());
-            m.detail_header = "No.201  PSYCHIC".into();
-            m.detail_page = 0;
-            m.detail_lines = 1;
             m.state = crate::battle::MenuState::DexDetail;
         }
         assert!(matches!(
@@ -42735,10 +42834,11 @@ mod tests {
             Rgba::rgb(0, 0, 0),
         );
         g.draw(&mut fb);
-        // The front sprite region (150,20)..(182,52) carries colored pixels.
+        // The front sprite's own 64x64 window at (152,24) carries coloured
+        // pixels (the mon page draws the pic at full size, M668).
         let mut colored = 0u32;
-        for y in 20..52 {
-            for x in 150..182 {
+        for y in 24..88 {
+            for x in 152..216 {
                 let i = (y * GBA_SCREEN_WIDTH + x) as usize * 4;
                 let px = &fb.data[i..i + 4];
                 if px != [0, 0, 0, 255] && px != [0xF8, 0xF8, 0xF8, 255] {
@@ -47513,9 +47613,6 @@ impl FireRedGame {
                     &self.bag,
                     &self.items,
                     &self.dex_seen,
-                    &self.dex_caught,
-                    &self.pokedex,
-                    &self.dex_entries,
                     self.story_flags.iter().any(|f| f == "got_pokedex"),
                     self.party.len(),
                     &party_held,

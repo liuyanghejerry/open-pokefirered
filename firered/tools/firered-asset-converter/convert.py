@@ -812,17 +812,19 @@ def extract_pokedex_entries(ref: Path, out_root: Path) -> None:
     text_src = (ref / "src" / "data" / "pokemon" / "pokedex_text_fr.h").read_text()
     texts = {}
     Q = chr(34)
+    # A description is a run of adjacent string literals (`_(` "line\n"
+    # "line\n" "line.")`) — the whole run has to be captured and joined, or
+    # every entry is left with just its first line.
+    lit = Q + "((?:[^" + Q + "\\\\]|\\\\.)*)" + Q
     text_pat = (
         "const u8 (g\\w+PokedexText)\\[\\]\\s*=\\s*_\\(\\s*"
-        + Q
-        + "((?:[^"
-        + Q
-        + "\\\\]|\\\\.)*)"
-        + Q
+        + "((?:" + lit + "\\s*)+)\\)"
     )
     for m in _re.finditer(text_pat, text_src):
-        texts[m.group(1)] = m.group(2)
-        texts[m.group(1)] = m.group(2)
+        parts = _re.findall(lit, m.group(2))
+        # The blocks' only escape is `\n` (the printer's CHAR_NEWLINE); it
+        # lands in the JSON as a real newline.
+        texts[m.group(1)] = "".join(parts).replace("\\n", "\n")
     out = {}
     for m in _re.finditer(
         r"\[NATIONAL_DEX_(\w+)\]\s*=\s*\{(.*?)\},",
