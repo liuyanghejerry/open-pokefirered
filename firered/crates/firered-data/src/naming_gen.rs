@@ -14,6 +14,7 @@ pub const KEYBOARD_2: &[u8] = include_bytes!("../../../assets/naming/keyboard_2.
 /// palette from `gNamingScreenMenu_Pal`.
 pub const SWAP_FRAME: &[u8] = include_bytes!("../../../assets/naming/swap_frame.bin");
 pub const SWAP_BUTTON: &[u8] = include_bytes!("../../../assets/naming/swap_button.bin");
+pub const SWAP_TEXT: &[u8] = include_bytes!("../../../assets/naming/swap_text.bin");
 pub const BACK_BUTTON: &[u8] = include_bytes!("../../../assets/naming/back_button.bin");
 pub const OK_BUTTON: &[u8] = include_bytes!("../../../assets/naming/ok_button.bin");
 
