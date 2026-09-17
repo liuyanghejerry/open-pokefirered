@@ -2098,6 +2098,12 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             if not booted:
                 m01_boot(g)
                 booted = True
+            # (6, 8): the tile the drive below leaves the player standing on.
+            # The ROM's savestate stands one tile north of it — on the
+            # doorstep (6, 7) its own door cutscene left it on — so our sprite
+            # draws a tile lower and the scene carries a ~101 px residual
+            # (docs/regression-m646; warping straight to (6, 7) re-fires the
+            # door in this build, which is its own thing to look at).
             g.cmd(cmd="warp", map="PalletTown", x=6, y=8)
             g.step(24)
             # Pallet Town's flower tiles step on a 16-frame cycle, so the
