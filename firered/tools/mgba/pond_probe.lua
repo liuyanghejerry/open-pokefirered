@@ -6,7 +6,10 @@
 -- map's own cells and the Route 21 North connection rows are both visible.
 --
 -- Writes:
---   pondA.png / pondB.png   two screenshots 16 frames apart (a tile-anim step)
+--   pondA.png / pondB.png   two screenshots 16 frames apart (a tile-anim step:
+--                           the water's period is 16 and the sand edge's 8, so
+--                           this steps the water exactly one frame)
+--   pos                     printed, so the comparison spot is on the record
 --   bg.txt                  BG0..BG3 control registers, the 13 BG palette
 --                           banks, and BG1/BG3's whole 32x32 tilemaps
 --
@@ -33,7 +36,10 @@ shot(OUT .. "/pondB.png")
 
 local sb1 = emu:read32(0x03005008)
 local out = assert(io.open(OUT .. "/bg.txt", "w"))
+-- The landing spot is part of the evidence: every capture below is only
+-- comparable to the port's `--spawn` when this prints the same cell.
 out:write(string.format("pos %d %d\n", emu:read16(sb1), emu:read16(sb1 + 2)))
+print(string.format("pos %d %d", emu:read16(sb1), emu:read16(sb1 + 2)))
 for bg = 0, 3 do
   local cnt = emu:read16(0x04000008 + bg * 2)
   out:write(string.format("BG%d cnt=%04X base=%d\n", bg, cnt, (cnt >> 8) & 0x1F))
