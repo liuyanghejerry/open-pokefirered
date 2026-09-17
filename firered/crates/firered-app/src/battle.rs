@@ -14740,7 +14740,7 @@ impl BagMenu {
 const PARTY_LOAD_FRAMES: u32 = 28;
 
 /// The same count for the bag: `CB2_OpenBagMenu`'s `LoadBagMenuGraphics` runs
-/// (src/item_menu.c:383-521) — `BagMenuInitBgsAndAllocTilemapBuffer`,
+/// (src/item_menu.c:384-521) — `BagMenuInitBgsAndAllocTilemapBuffer`,
 /// `DoLoadBagGraphics`'s seven steps, the sprites and the list menu — hold the
 /// screen black for 14 frames after the START menu's fade-out has landed, then
 /// `ShowBagOrBeginWin0OpenTask` fades the page up from black
@@ -15192,7 +15192,7 @@ impl StartMenu {
                             // EXIT and the safari retire): the bag's own
                             // loaders hold the black and
                             // `ShowBagOrBeginWin0OpenTask` fades the page up
-                            // from it (src/item_menu.c:917-944, M651).
+                            // from it (src/item_menu.c:915-939, M651).
                             self.cursor = 0;
                             self.fade = crate::game::PaletteFade::begin(0, 16);
                             self.fade_closing = false;
