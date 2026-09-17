@@ -101,6 +101,17 @@ pub fn type_icon(index: usize) -> &'static [u8] {
 pub const TYPE_ICON_W: usize = 32;
 pub const TYPE_ICON_H: usize = 12;
 
+/// The caught marker the Pokédex list prints on a registered species
+/// (`BlitMenuInfoIcon(MENU_INFO_ICON_CAUGHT, ...)`, src/pokedex_screen.c:1557):
+/// `sMenuInfoIcons[MENU_INFO_ICON_CAUGHT] = {12, 12, 0x00}` (list_menu.c:54) —
+/// the same sheet the type chips come from, its top-left 12x12, RGBA.
+pub fn caught_icon() -> &'static [u8] {
+    include_bytes!("../../../assets/summary/caught_icon.bin")
+}
+
+pub const CAUGHT_ICON_W: usize = 12;
+pub const CAUGHT_ICON_H: usize = 12;
+
 /// The keypad icons the controls strip prints (`gKeypadIconTiles`,
 /// `sKeypadIcons`): 8x12 per button, in the order the extractor wrote them —
 /// A, B, LEFT, RIGHT, UPDOWN, LEFTRIGHT.

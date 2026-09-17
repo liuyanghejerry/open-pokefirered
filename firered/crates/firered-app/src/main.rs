@@ -72,6 +72,11 @@ struct Cli {
     #[arg(long)]
     dex: bool,
 
+    /// With --screenshot: go one row further than `--dex` — the table of
+    /// contents' NUMERICAL MODE list.
+    #[arg(long)]
+    dex_list: bool,
+
     /// With --screenshot: also write the visible window's per-cell tilemap
     /// entries (one line per 8x8 tile: screen tile, map cell, metatile, tile,
     /// palette, flips) — the port-side half of a cell-by-cell comparison with
@@ -690,7 +695,8 @@ fn main() {
             cli.shop,
             cli.bagmenu,
             cli.card,
-            cli.dex,
+            cli.dex || cli.dex_list,
+            cli.dex_list,
             cli.debug_tilemap.as_deref(),
             cli.battle,
             cli.moves,
@@ -754,6 +760,7 @@ fn screenshot(
     bagmenu: bool,
     card: bool,
     dex: bool,
+    dex_list: bool,
     debug_tilemap: Option<&std::path::Path>,
     battle: bool,
     moves: bool,
@@ -959,6 +966,18 @@ fn screenshot(
         for _ in 0..240 {
             input.begin_frame();
             game.update(&input);
+        }
+        if dex_list {
+            // The contents' ▶ is on NUMERICAL MODE, so one more A opens the
+            // list; its own entry (a white fade-in) settles inside 60 frames.
+            input.begin_frame();
+            input.press(GbButton::A);
+            game.update(&input);
+            input.release(GbButton::A);
+            for _ in 0..120 {
+                input.begin_frame();
+                game.update(&input);
+            }
         }
     }
 

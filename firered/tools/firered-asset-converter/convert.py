@@ -4224,6 +4224,27 @@ def extract_summary(ref: Path, out_root: Path) -> None:
                     icons += bytes(4)
     (dest / "type_icons.bin").write_bytes(bytes(icons))
 
+    # The caught marker the dex list prints on a registered species
+    # (`sMenuInfoIcons[MENU_INFO_ICON_CAUGHT] = {12, 12, 0x00}`, list_menu.c:54):
+    # the same sheet's top-left 12x12, but through its *own* palette —
+    # `gMenuInfoElements1_Pal` = graphics/interface/dex_caught_pokeball.gbapal,
+    # where the type chips use `gMenuInfoElements2_Pal` = pokemon_types.gbapal
+    # (src/graphics.c:1140-1142).
+    ball_pal = []
+    for line in (ref / "graphics" / "interface" / "dex_caught_pokeball.pal").read_text().splitlines()[3:]:
+        r, g, b = (int(v) for v in line.split()[:3])
+        ball_pal.append((gba8(r), gba8(g), gba8(b)))
+    caught = bytearray()
+    for y in range(12):
+        for x in range(12):
+            pi = mpx[x % menu.width, y]
+            if pi:
+                r, g, b = ball_pal[pi % len(ball_pal)]
+                caught += bytes((r, g, b, 255))
+            else:
+                caught += bytes(4)
+    (dest / "caught_icon.bin").write_bytes(bytes(caught))
+
     # The keypad icons the controls strip prints (`gKeypadIconTiles`,
     # graphics/fonts/keypad_icons.png): 8x12 per button, cut by the tile
     # offsets `sKeypadIcons` names (src/text.c:81).
