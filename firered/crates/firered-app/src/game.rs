@@ -3419,26 +3419,31 @@ impl NameEntry {
                 fb.set_pixel(x as u32, y as u32, Rgba::rgb(0, 123, 198));
             }
         }
-        draw_keypad_icon(fb, 96, 4, 8, 12, 152, 4, col, shadow);
-        let mut bx = 152 + 8 + 2;
+        draw_keypad_icon(fb, 96, 4, 8, 8, 152, 4, col, shadow);
+        // The chain is the string's own glyph advances: `gText_MoveOkBack` =
+        // "{DPAD_ANY}MOVE {A_BUTTON}OK {B_BUTTON}BACK" is printed in one pass
+        // (`PrintControls`), so the D-pad glyph's eight pixels run straight
+        // into "MOVE" — no gap — and each word gap is FONT_SMALL's five-pixel
+        // space.
+        let mut bx = 152 + 8;
         for ch in "MOVE".chars() {
             if let Some(code) = SmallFont::code_char(ch) {
                 crate::battle::draw_glyph_small(fb, bx, 0, code, col, shadow);
                 bx += SmallFont::width(code) as i32;
             }
         }
-        bx += 3; // the string's own space
-        draw_keypad_icon(fb, 0, 1, 8, 12, bx, 4, col, shadow);
-        bx += 8 + 2;
+        bx += 5; // the string's own space
+        draw_keypad_icon(fb, 0, 4, 8, 8, bx, 4, col, shadow);
+        bx += 8;
         for ch in "OK".chars() {
             if let Some(code) = SmallFont::code_char(ch) {
                 crate::battle::draw_glyph_small(fb, bx, 0, code, col, shadow);
                 bx += SmallFont::width(code) as i32;
             }
         }
-        bx += 3;
-        draw_keypad_icon(fb, 8, 1, 8, 12, bx, 4, col, shadow);
-        bx += 8 + 2;
+        bx += 5; // the string's own space
+        draw_keypad_icon(fb, 8, 4, 8, 8, bx, 4, col, shadow);
+        bx += 8;
         for ch in "BACK".chars() {
             if let Some(code) = SmallFont::code_char(ch) {
                 crate::battle::draw_glyph_small(fb, bx, 0, code, col, shadow);
@@ -3530,7 +3535,10 @@ impl NameEntry {
         // is that whole block) and its label's art (`PageSwapText` at centre
         // (204, 84), the sheet's left 24x8 at (192, 80)).
         blit_intro_sprite(fb, firered_data::naming_gen::SWAP_FRAME, 40, 32, 184, 72);
-        blit_intro_sprite(fb, firered_data::naming_gen::SWAP_TEXT, 24, 8, 192, 80);
+        // The page-swap label's sheet is 40 px wide (`page_swap_lower.png` is
+        // 40x8, its ink in the left 24 columns): the source stride has to be the
+        // sheet's, not the ink's.
+        blit_intro_sprite(fb, firered_data::naming_gen::SWAP_TEXT, 40, 8, 192, 80);
         blit_intro_sprite(fb, firered_data::naming_gen::BACK_BUTTON, 40, 24, 184, 104);
         blit_intro_sprite(fb, firered_data::naming_gen::OK_BUTTON, 40, 24, 184, 128);
 
