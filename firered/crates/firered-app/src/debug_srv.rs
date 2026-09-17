@@ -100,6 +100,12 @@ pub enum GameDebugCommand {
     SetMoney { amount: u32 },
     /// Overwrite the Game Corner coin balance (the prize counters' own setup).
     SetCoins { amount: u32 },
+    /// Overwrite the TRAINER CARD's own numbers (scenario setup only): the id
+    /// the card prints as `IDNo.` and the play clock it prints as `TIME`
+    /// (`play_frames` is the port's free-running frame counter). The card
+    /// scene's ROM savestate carries 11291 and 0:01, and a driver aligning
+    /// the two frames has to stand in for them.
+    SetTrainerCard { trainer_id: u32, play_frames: u64 },
     /// Overwrite the player's or the rival's name (scenario setup only). The
     /// rival's name is not just cosmetics: the battle greeting prints it in
     /// place of the roster's `.trainerName` for the rival classes
@@ -396,6 +402,14 @@ impl FireRedGame {
                 self.coins = amount;
                 DebugResponse::ok()
             }
+            DebugCommand::Game(GameDebugCommand::SetTrainerCard {
+                trainer_id,
+                play_frames,
+            }) => {
+                self.trainer_id = trainer_id;
+                self.play_frames = play_frames;
+                DebugResponse::ok_with_data(self.debug_server_state())
+            }
             DebugCommand::Game(GameDebugCommand::SetName { who, value }) => match who.as_str() {
                 "player" => {
                     self.player_name = value;
@@ -471,6 +485,17 @@ mod tests {
         let cmd: DebugCommand = serde_json::from_str(r#"{"cmd":"set_money","amount":5}"#)
             .expect("set_money (struct variant) parses");
         assert!(matches!(cmd, DebugCommand::Game(GameDebugCommand::SetMoney { amount: 5 })));
+        let cmd: DebugCommand = serde_json::from_str(
+            r#"{"cmd":"set_trainer_card","trainer_id":11291,"play_frames":3600}"#,
+        )
+        .expect("set_trainer_card (struct variant) parses");
+        assert!(matches!(
+            cmd,
+            DebugCommand::Game(GameDebugCommand::SetTrainerCard {
+                trainer_id: 11291,
+                play_frames: 3600
+            })
+        ));
         let cmd: DebugCommand = serde_json::from_str(r#"{"cmd":"newgame"}"#)
             .expect("newgame parses");
         assert!(matches!(cmd, DebugCommand::Game(GameDebugCommand::NewGame)));
