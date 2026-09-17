@@ -574,11 +574,24 @@ def rom_setup_shop_lines(work, shots):
         # EventScript_Clerk` hands over OAK'S PARCEL once): page it out, then
         # walk to the counter and press A again for the buy menu.
         *[x for _ in range(20) for x in ("hold A 4", "wait 60")],
-        "wait 60",
-        "hold UP 32", "wait 20",          # (4, 7) -> (4, 5)
-        "hold LEFT 32", "wait 20",        # -> (2, 5)
+        "wait 120",
+        *[x for _ in range(10) for x in ("hold A 4", "wait 90")],
+        "wait 120",
+        # To the aisle tile under the clerk (2, 3): the port's playthrough
+        # opens the same menu from (2, 5). The scene's own movement leaves the
+        # player somewhere in the shop, so every leg is referenced to a wall —
+        # down to the bottom wall (row 7), up two rows, left to the west wall
+        # (column 0), right two — which lands the column exactly.
+        "hold DOWN 64", "wait 20",        # the bottom wall
+        "hold UP 32", "wait 20",          # -> row 5
+        "hold LEFT 96", "wait 20",        # -> column 0
+        "hold RIGHT 32", "wait 20",       # -> column 2
         "hold UP 16", "wait 20",          # face the counter
-        "hold A 4", "wait 180",
+        # the scene's lines are long and its walk owns the frames: keep
+        # pressing with generous waits, then let the buy menu settle.
+        *[x for _ in range(24) for x in ("hold A 4", "wait 150")],
+        "wait 300",
+        "hold A 4", "wait 300",
         f"shot {shots / 'setup_shop.png'}",
         "save " + str(work / "states" / "shop.ss1"),
     ]
