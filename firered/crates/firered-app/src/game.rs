@@ -2019,6 +2019,18 @@ impl IntroScene {
         pages
     }
 
+    /// The page the Oak speech begins on: the controls guide's own screens
+    /// (`\f`-split) plus the Pikachu intro's three. Those pages print on the
+    /// *standard* text box — `WIN_INTRO_TEXTBOX` is window 0, the field's own
+    /// 26x4 window (`InitStandardTextBoxWindows`, src/oak_speech.c:754; the
+    /// 28x15 template of the same name belongs to the Pikachu intro, :960) —
+    /// so the port draws them with the field's box and pen. The guide and the
+    /// Pikachu pages have windows of their own ((0,7)/(6,3)/(6,15)… and
+    /// (1,4) 28x15) and stay on the placeholder until their art lands.
+    fn oak_speech_start() -> usize {
+        INTRO_PAGES[0].split("\\f").count() + 3
+    }
+
     /// Total chars on the current page (newline escapes excluded from the
     /// reveal count the same way Dialogue does).
     fn page_len(text: &str) -> usize {
@@ -2158,6 +2170,10 @@ impl IntroScene {
     /// Dialogue box for the cut-scene: bottom panel, 2 lines at a time,
     /// typewriter by `revealed` chars within this sub-page.
     fn draw_intro_box(&self, fb: &mut FrameBuffer, lines: &[String], revealed: usize) {
+        if self.page >= Self::oak_speech_start() {
+            self.draw_intro_standard_box(fb, lines, revealed);
+            return;
+        }
         let box_y = SCREEN_H - 2 * 16 - 12;
         let bg = Rgba::rgb(0xF8, 0xF8, 0xF8);
         let border = Rgba::rgb(0x60, 0x60, 0x60);
@@ -2176,6 +2192,43 @@ impl IntroScene {
             let take = remaining.min(line.chars().count());
             let shown: String = line.chars().take(take).collect();
             crate::battle::draw_text(fb, 12, box_y + 8 + (i - start) as i32 * 16, &shown, ink);
+            remaining -= take;
+        }
+    }
+
+    /// The intro's own pages on the *standard* field box: the same frame, the
+    /// same window and the same pen as the overworld's messages
+    /// (`OakSpeechPrintMessage`, src/oak_speech.c:1124-1136: `DrawDialogueFrame`
+    /// + `AddTextPrinterParameterized2(… FONT_MALE … TEXT_COLOR_DARK_GRAY,
+    /// TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY)`).
+    fn draw_intro_standard_box(
+        &self,
+        fb: &mut FrameBuffer,
+        lines: &[String],
+        revealed: usize,
+    ) {
+        draw_field_message_frame(fb, false);
+        let (win_x, win_y) = (16i32, 120i32);
+        for y in 0..32i32 {
+            for x in 0..208i32 {
+                fb.set_pixel((win_x + x) as u32, (win_y + y) as u32, Rgba::rgb(255, 255, 255));
+            }
+        }
+        let ink = Rgba::rgb(98, 98, 98); // TEXT_COLOR_DARK_GRAY (stdpal_0 index 2)
+        let shadow = Rgba::rgb(213, 213, 205); // TEXT_COLOR_LIGHT_GRAY (index 3)
+        let start = lines.len().saturating_sub(2);
+        let mut remaining = revealed;
+        for (i, line) in lines.iter().enumerate().skip(start) {
+            let take = remaining.min(line.chars().count());
+            let shown: String = line.chars().take(take).collect();
+            crate::battle::draw_text_shadow(
+                fb,
+                win_x,
+                win_y + 1 + (i - start) as i32 * FIELD_LINE_PX,
+                &shown,
+                ink,
+                shadow,
+            );
             remaining -= take;
         }
     }
