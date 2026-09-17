@@ -2275,12 +2275,20 @@ impl IntroScene {
             if f.frame == Flip::PRINT {
                 // The print frame (`Task_PikachuIntro_HandleInput`'s
                 // `tBlendTarget <= 0`): the page turns, the window clears and
-                // the bar and the typewriter start again — the printer is
-                // created there and types through the fade-in.
+                // the bar and the printer start again. The Pikachu pages print
+                // with `speed = 0` (`AddTextPrinterParameterized4(…, 0, …)`,
+                // src/oak_speech.c:1026): the whole message lands in that one
+                // frame, so the fade-in shows the new text, not a typewriter.
                 self.page = f.to_page;
-                self.revealed = 0;
                 self.type_acc = 0;
-            } else if f.frame > Flip::PRINT {
+                self.revealed = if f.to_page < Self::oak_speech_start() {
+                    self.current_text(&texts, player_name, rival_name)
+                        .map(|t| Self::page_len(&t))
+                        .unwrap_or(0)
+                } else {
+                    0
+                };
+            } else if f.frame > Flip::PRINT && self.page >= Self::oak_speech_start() {
                 self.type_acc += 1;
                 if self.type_acc >= 4 {
                     self.type_acc = 0;
@@ -2336,6 +2344,15 @@ impl IntroScene {
             return None;
         };
         let plen = Self::page_len(&text);
+        // The controls guide and the Pikachu pages print with `speed = 0`
+        // (`AddTextPrinterParameterized4(…, 0, …)`, src/oak_speech.c:803/967) —
+        // the whole message is rendered in the frame the printer is created, so
+        // there is no typewriter on them (measured: the text is complete two
+        // frames after the print frame, docs/regression-m608). The Oak speech
+        // passes the OPTIONS text speed instead and types.
+        if self.page < Self::oak_speech_start() {
+            self.revealed = plen;
+        }
         if Self::intro_parked(&text, self.revealed) {
             self.arrow_frames += 1;
         } else {
@@ -24521,6 +24538,38 @@ mod tests {
             .map(|f| text_cursor_y2(*f))
             .collect();
         assert_eq!(y2, vec![0, 0, 0, 1, 1, 2, 2, 1, 1, 0, 0, 1]);
+    }
+
+    /// M608: the controls guide's and the Pikachu pages' text is printed with
+    /// `speed = 0` (`AddTextPrinterParameterized4(…, 0, …)`,
+    /// src/oak_speech.c:803/967/1026): the whole message is rendered in the
+    /// frame the printer is created. The Oak speech passes the OPTIONS text
+    /// speed instead and types out.
+    #[test]
+    fn the_guide_and_pikachu_pages_print_instantly() {
+        let texts = IntroScene::page_texts();
+        let mut g = FireRedGame::new("PalletTown").unwrap();
+        let mut scene = IntroScene::new();
+        scene.page = 6; // the last guide screen
+        scene.update(&InputState::default(), &mut String::new(), &mut String::new());
+        assert_eq!(
+            scene.revealed,
+            IntroScene::page_len(&texts[6]),
+            "a guide page lands fully printed"
+        );
+        scene.page = IntroScene::oak_speech_start() - 1; // a Pikachu page
+        scene.revealed = 0;
+        scene.update(&InputState::default(), &mut String::new(), &mut String::new());
+        assert_eq!(
+            scene.revealed,
+            IntroScene::page_len(&texts[IntroScene::oak_speech_start() - 1]),
+            "a Pikachu page lands fully printed too"
+        );
+        scene.page = IntroScene::oak_speech_start(); // the speech
+        scene.revealed = 0;
+        scene.type_acc = 0;
+        scene.update(&InputState::default(), &mut String::new(), &mut String::new());
+        assert!(scene.revealed <= 1, "the Oak speech types instead");
     }
 
     /// M607: the Pikachu page flip's own clock — the BLDALPHA weight the ROM
