@@ -98,11 +98,17 @@ def m02_starter(g, ev):
     # ball row and the rival's four boxes run before control comes back.
     text = g.interact()
     require("fed up with waiting" in text, f"lab entry scene: {text!r}")
-    g.wait("control_ready", 600)
+    g.settle_scene()
     require(g.pos() == ("PalletTown_ProfessorOaksLab", 6, 4),
             f"not on the lab's ball row: {g.pos()}")
     # CHARMANDER ball on the lab table
     g.nav_to(10, 5)
+    # The leave-the-lab trigger can still be running if the walk clipped row 8
+    # (`EventScript_LeaveStarterSceneTrigger`): Oak's box holds the buttons, so
+    # page it out the way a player would before the ball.
+    if g.st().get("mode") == "dialog":
+        g.interact()
+        g.wait("control_ready", 300)
     g.face("up")
     g.d.press("a")
     g.step(6)

@@ -2199,7 +2199,10 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             # the player follows to the ball row, and the rival's four boxes
             # run (M627).
             g.interact()
-            g.wait("control_ready", 600)
+            # The entry scene runs in parts (`ChooseStarterScene` re-arms): page
+            # the rest of it out before walking off (M652's in-place lengths
+            # moved the scene's boxes relative to fixed frame counts).
+            g.settle_scene()
             require(g.pos() == ("PalletTown_ProfessorOaksLab", 6, 4),
                     f"starter scene: not on the ball row ({g.pos()})")
             g.nav_to(10, 5)
