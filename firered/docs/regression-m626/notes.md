@@ -69,6 +69,11 @@ CreateYesNoMenu(&sYesNo_WindowTemplate, FONT_NORMAL, 0, 2,
   CHARMANDER 球的确认帧，`STARTER_YESNO_ITER = 7`；端口按 frlg m02 的同一条链
   （下楼、出门、Oak 拦截、走进 Lab）走到同一格 (10,5) 朝上按 A，停在问句自己的
   YES/NO 行）。
+- 全电池（`--strict`）：**28 场景 26 pass**，与基线相同的两个 `needs_review`
+  （`battle_move_anim` 223 px、`battle_move_anim_growl` 371 px），其余全 0 px。
+- `content_regression.py`：**23/23 通过**。
+- `playthrough_frlg.py`：**11/11 里程碑通过**（553 场战斗、10 次白屏重规划，
+  497 s）——`m02_starter` 按新流程改成"YES 选怪 → NO 不起昵称"。
 
 真机帧对比（240x160，`/tmp/vo-yn5`）：
 
