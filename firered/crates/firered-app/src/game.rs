@@ -164,6 +164,15 @@ fn is_water_behavior(b: u16) -> bool {
 const BANNER_SLIDE_IN: u32 = 12;
 const BANNER_HOLD: u32 = 121;
 const BANNER_FRAMES: u32 = BANNER_SLIDE_IN + BANNER_HOLD + BANNER_SLIDE_IN;
+/// `MapNamePopupCreateWindow`'s window template (map_name_popup.c:147): bg 0,
+/// tile (1, 29), 14x2 tiles — 112x16 px. Measured on the ROM's own popup
+/// frame (docs/regression-m628): once settled the window's *content* sits at
+/// (8, 0) — the frame's top edge is off-screen, its bottom rings land on rows
+/// 16..21, and the name's pen (content y + 2) puts the first ink row at 5.
+const BANNER_WINDOW_X: i32 = 8;
+const BANNER_WINDOW_Y: i32 = 0;
+const BANNER_WINDOW_W: i32 = 112;
+const BANNER_WINDOW_H: i32 = 16;
 
 /// Warps that trigger by *standing on* the tile (the decomp's
 /// `IsWarpMetatileBehavior` set minus door/arrow, plus stair warps): stairs,
@@ -358,6 +367,82 @@ fn clip_to_window_line(text: &str, width_px: i32) -> &str {
 fn sheet_pixel(sheet: &[u8], sheet_w: usize, x: usize, y: usize) -> u8 {
     let byte = sheet[y * (sheet_w / 2) + x / 2];
     if x % 2 == 0 { byte >> 4 } else { byte & 0xF }
+}
+
+/// The map-name popup (`MapNamePopupCreateWindow`, src/map_name_popup.c:147):
+/// `LoadStdWindowTiles` over `gStdTextWindow_Gfx` (`std.png` as nine tiles)
+/// with `DrawTextBorderOuter`'s layout (`WindowFunc_DrawStdFrameWithCustomTileAndPalette`,
+/// src/menu.c:130) — the tiles are blitted eight around the window's own rect
+/// (tile 4, the one the layout skips, is never used), and the window's field
+/// is the white `FillWindowPixelBuffer` leaves behind. `(wx, wy)` is the
+/// window content's top-left. The palette is `GetTextWindowPalette(3)`
+/// (stdpal_3): 0 transparent, 1 white, 11 the light ring (206,214,214), 13
+/// the dark one (99,115,123) — the only four indices `std.png` uses.
+fn draw_map_name_banner(fb: &mut FrameBuffer, wx: i32, wy: i32, text: &str) {
+    const STD: [[u8; 3]; 16] = {
+        let mut p = [[0u8; 3]; 16];
+        p[1] = [255, 255, 255];
+        p[11] = [206, 214, 214];
+        p[13] = [99, 115, 123];
+        p
+    };
+    let sheet = firered_data::text_window_gen::STD_TILES;
+    let mut put = |tile: usize, x0: i32, y0: i32| {
+        for y in 0..8i32 {
+            for x in 0..8i32 {
+                let v = sheet_pixel(sheet, 24, (tile % 3) * 8 + x as usize, (tile / 3) * 8 + y as usize);
+                if v == 0 {
+                    continue;
+                }
+                let c = STD[v as usize];
+                let (px, py) = (x0 + x, y0 + y);
+                if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                    fb.set_pixel(px as u32, py as u32, Rgba::rgb(c[0], c[1], c[2]));
+                }
+            }
+        }
+    };
+    let cols = BANNER_WINDOW_W / 8;
+    let rows = BANNER_WINDOW_H / 8;
+    for i in 0..cols {
+        put(1, wx + i * 8, wy - 8);
+        put(7, wx + i * 8, wy + BANNER_WINDOW_H);
+    }
+    for i in 0..rows {
+        put(3, wx - 8, wy + i * 8);
+        put(5, wx + BANNER_WINDOW_W, wy + i * 8);
+    }
+    put(0, wx - 8, wy - 8);
+    put(2, wx + BANNER_WINDOW_W, wy - 8);
+    put(6, wx - 8, wy + BANNER_WINDOW_H);
+    put(8, wx + BANNER_WINDOW_W, wy + BANNER_WINDOW_H);
+    // `FillWindowPixelBuffer(windowId, PIXEL_FILL(1))`: the window's own rect
+    // is the white field, then the centred name at pen y = 2
+    // (`MapNamePopupPrintMapNameOnWindow`, :186: `xpos = (112 -
+    // GetStringWidth(FONT_NORMAL, name, -1)) / 2` — the sum of the glyph
+    // widths, no letter spacing).
+    let (ink, shadow) = (text_window_ink(), text_window_shadow());
+    for y in 0..BANNER_WINDOW_H {
+        for x in 0..BANNER_WINDOW_W {
+            let (px, py) = (wx + x, wy + y);
+            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                fb.set_pixel(px as u32, py as u32, Rgba::rgb(255, 255, 255));
+            }
+        }
+    }
+    let width: i32 = firered_data::font::LatinFont::expand_codes(text)
+        .iter()
+        .map(|c| firered_data::font::LatinFont::width(*c) as i32)
+        .sum();
+    crate::battle::draw_text_shadow_ls(
+        fb,
+        wx + (BANNER_WINDOW_W - width) / 2,
+        wy + 2,
+        text,
+        ink,
+        shadow,
+        0,
+    );
 }
 
 /// The field message box's frame — `WindowFunc_DrawDialogueFrame`
@@ -48419,29 +48504,23 @@ impl FireRedGame {
             );
         }
 
-        // Region-name banner (FRLG Task_MapNamePopup): slides down 24px
-        // over 12 frames, holds 121, slides back out over 12.
+        // Region-name banner (`Task_MapNamePopup`, src/map_name_popup.c:51):
+        // the map's own 112x16 window at (8, 3) in stdpal_3 (`std` tiles +
+        // `DrawTextBorderOuter`), the name printed centred in it at pen y = 2,
+        // and the whole box riding BG0's Y scroll — 12 frames of 2 px per frame
+        // down into place, a 121-frame hold, then the same 12 frames back out.
+        // The settled content row (y = 3) and the frame's ring geometry are
+        // measured off the ROM's own popup frame (docs/regression-m628).
         if let Some((text, f)) = &self.map_banner {
-            let top = if *f < BANNER_SLIDE_IN {
-                2.0 * (*f as f32 + 1.0) - 24.0 // -22 ..= 0
+            let offset = if *f < BANNER_SLIDE_IN {
+                (*f as i32 + 1) * 2 - 24
             } else if *f < BANNER_SLIDE_IN + BANNER_HOLD {
-                0.0
+                0
             } else {
-                -2.0 * (*f - BANNER_SLIDE_IN - BANNER_HOLD) as f32 // 0 ..= -24
+                -((*f - BANNER_SLIDE_IN - BANNER_HOLD) as i32 * 2 + 2)
             };
-            let y0 = top.round() as i32;
-            let panel = Rgba::rgb(0x38, 0x50, 0x78);
-            for dy in 0..14i32 {
-                let y = y0 + dy;
-                if (0..SCREEN_H).contains(&y) {
-                    for x in 0..SCREEN_W {
-                        fb.set_pixel(x as u32, y as u32, panel);
-                    }
-                }
-            }
-            if y0 >= 0 {
-                crate::battle::draw_text(fb, 6, y0 + 1, text, Rgba::rgb(0xF8, 0xF8, 0xF8));
-            }
+            let (wx, wy) = (BANNER_WINDOW_X, BANNER_WINDOW_Y + offset);
+            draw_map_name_banner(fb, wx, wy, text);
         }
 
         // Trainer sight: the exclamation hangs over the trainer while the
