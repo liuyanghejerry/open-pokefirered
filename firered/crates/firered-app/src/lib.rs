@@ -5,6 +5,10 @@
 //! bin or behind features; on wasm32 the `window`/`debug_srv`/`audio`
 //! pieces drop out per the same gating dotzuki-app uses.
 
+// `debug_state`'s snapshot is one deeply nested `json!` literal; the default
+// macro recursion limit (128) is one field short of what the protocol carries.
+#![recursion_limit = "256"]
+
 pub mod bag_use;
 pub mod ball_anim;
 pub mod battle;
