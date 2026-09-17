@@ -88,3 +88,18 @@ grassland/forest 物种打 seen+caught 位，再进表页。与真机帧
 3. 其余行动作：NUMERICAL MODE 后面是端口自己的捕获列表（原作是数值/图鉴序列表），
    栖息地七行、A TO Z / TYPE / LIGHTEST / SMALLEST 都还没有页面。
 4. `SEARCH`/`OTHER` 这些标题行在 ROM 里也是不可选项（已按 `LIST_HEADER` 处理）。
+
+## 七、进 oracle 电池（M666）
+
+- ROM 侧 `tools/mgba/visual.lua` 新增写命令 `set_dex <species...>`：给图鉴旗标
+  （`gSaveBlock1Ptr->flags` +0xEE0，`FLAG_SYS_POKEDEX_GET` = 0x829）与
+  SaveBlock2 的 `pokedex.seen`/`owned`（+0x18+0x44 / +0x18+0x10）和 SaveBlock1 的
+  两份影子（+0x5F8 / +0x3A18）写位——就是 `tools/mgba/dex_probe.lua` 的做法；
+- 端口侧调试协议新增 `set_dex { seen, caught }`（物种名），与 `set_flag
+  got_pokedex` 一起构成夹具；常量 `ROM_DEX_SPECIES` / `ROM_DEX_NAMES` 在
+  `scripts/visual_oracle.py`，与探针的 10 只一致（全是草原/森林类，所以另外七类
+  在表页上仍是灰的）；
+- 新场景 `pokedex_toc`：ROM 从 `pallet_outdoor.ss1` 载入 → `set_dex` → START → A →
+  等 160 帧；端口 warp 到 PalletTown → `set_flag`/`set_dex` → START → A。
+  第一次跑就是 **0.0%（0px）→ pass**；滚动箭头每 32 帧摆 ±2 px，所以与
+  `trainer_card` 一样归入 `ANIMATED_SCENES`、捕获窗口取 64 帧。

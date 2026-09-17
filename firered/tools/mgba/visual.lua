@@ -6,7 +6,7 @@
 -- to observe the game. The visual oracle treats the real ROM as a rendering
 -- oracle only; state alignment is by savestate.
 --
--- Three commands write (setup drives only): `bag_item <itemId> <qty>`
+-- Four commands write (setup drives only): `bag_item <itemId> <qty>`
 -- puts an item in the BAG's ITEMS pocket, so a scene can open something the
 -- ROM's own new game never hands out (the MAIL scene — the ROM has no mail
 -- in Pallet Town). It is the ROM-side twin of the debug server's
@@ -18,6 +18,10 @@
 -- hands out exactly one starter). A raw 0x64-byte copy is a valid mon —
 -- encrypted substructs and checksum included — and the party count is
 -- re-derived by CalculatePlayerPartyCount() from the array itself.
+--
+-- `set_dex <species...>` grants the Pokédex and marks those national dex
+-- numbers seen and caught (four bit arrays, see the function), so the
+-- POKéDEX scenes can open a dex the new-game drive never fills.
 --
 -- `stamp_warp <button> <frames> <group> <num> <x> <y>` holds a button for N
 -- frames while writing a warp record into `sWarpDestination` every frame, so
@@ -99,6 +103,35 @@ local function bag_item(spec, qty)
   emu:write16(base, item)
   emu:write16(base + 2, n)
   emit(string.format("bag_item %d x%d at %08X", item, n, base))
+end
+
+-- `set_dex <species...>` grants the Pokédex and marks the listed national
+-- dex numbers seen *and* caught. The flag lives in `gSaveBlock1Ptr->flags`
+-- (+0xEE0, one bit per flag; FLAG_SYS_POKEDEX_GET = 0x829), and every dex bit
+-- has to be written four times — SaveBlock2's `pokedex.seen` (+0x18 + 0x44)
+-- and `owned` (+0x18 + 0x10) plus SaveBlock1's two shadow copies (+0x5F8,
+-- +0x3A18) — because `DexScreen_GetSetPokedexFlag` (src/pokedex_screen.c:2222)
+-- checks all of them. This is `tools/mgba/dex_probe.lua`'s own recipe; with
+-- no species listed it only grants the flag.
+local function set_dex(species)
+  local sb1 = save_block1()
+  local sb2 = read32(0x0300500C)
+  local a = sb1 + 0xEE0 + (0x829 // 8)
+  emu:write8(a, read8(a) | (1 << (0x829 % 8)))
+  local bases = { sb1 + 0x5F8, sb1 + 0x3A18, sb2 + 0x18 + 0x44, sb2 + 0x18 + 0x10 }
+  local n = 0
+  for _, sp in ipairs(species) do
+    local num = tonumber(sp)
+    if num and num >= 1 then
+      local bit = num - 1
+      for _, base in ipairs(bases) do
+        local addr = base + (bit // 8)
+        emu:write8(addr, read8(addr) | (1 << (bit % 8)))
+      end
+      n = n + 1
+    end
+  end
+  emit(string.format("set_dex: flag 0x829 and %d species", n))
 end
 
 local function key_of(lineno, name)
@@ -204,6 +237,8 @@ for line in f:lines() do
       bag_item(a, b)
     elseif cmd == "party_copy" then
       party_copy()
+    elseif cmd == "set_dex" then
+      set_dex({ table.unpack(parts, 2) })
     elseif cmd == "stamp_warp" then
       stamp_warp(lineno, a, b, parts[4], parts[5], parts[6], parts[7])
     else
