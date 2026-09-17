@@ -2441,11 +2441,19 @@ def extract_intro(ref: Path, out_root: Path) -> None:
     dest = out_root / "intro"
     dest.mkdir(parents=True, exist_ok=True)
     base = ref / "graphics" / "oak_speech"
+
+    def gba8(v: int) -> int:
+        """See `extract_intro_more`: the PNG palettes were written with a
+        rounding the GBA's 5-bit channels don't share; re-expand them the way
+        the emulator does, so the port's pixels are the ROM's."""
+        v5 = (v * 31 + 127) // 255
+        return (v5 << 3) | (v5 >> 2)
+
     # The checkout ships the art as PNGs; their embedded palettes are what
     # gbagfx builds the .gbapal from (`bg_tiles.gbapal` is the shared
     # `sOakSpeech_Background_Pals`, `oak/pal.gbapal` the portrait's).
     bg_img = Image.open(base / "oak_speech_bg.png")
-    pal = [tuple(bg_img.getpalette()[i * 3:i * 3 + 3]) for i in range(16)]
+    pal = [tuple(gba8(v) for v in bg_img.getpalette()[i * 3:i * 3 + 3]) for i in range(16)]
     tiles = png_tiles(base / "oak_speech_bg.png", 10)
     tilemap = (base / "oak_speech_bg.bin").read_bytes()
     out = bytearray(240 * 160 * 4)
@@ -2472,7 +2480,7 @@ def extract_intro(ref: Path, out_root: Path) -> None:
         raw = img.getpalette() or []
         # The portrait is 8bpp (256 colours), the platform 4bpp: take whatever
         # the PNG carries.
-        cols = [tuple(raw[i * 3:i * 3 + 3]) for i in range(len(raw) // 3)]
+        cols = [tuple(gba8(v) for v in raw[i * 3:i * 3 + 3]) for i in range(len(raw) // 3)]
         px = img.load()
         buf = bytearray(img.width * img.height * 4)
         for y in range(img.height):
@@ -2505,9 +2513,19 @@ def extract_intro_more(ref: Path, out_root: Path) -> None:
     dest = out_root / "intro"
     dest.mkdir(parents=True, exist_ok=True)
     base = ref / "graphics" / "oak_speech"
+
+    def gba8(v: int) -> int:
+        """The GBA stores 5-bit channels and the emulator expands them as
+        (v5 << 3) | (v5 >> 2); these PNGs' palettes were written with a
+        different rounding (v * 255 / 31), one step low on values like the
+        Pikachu's 205 grey. Re-expanding keeps the port's frames pixel-identical
+        to the ROM's (M604, measured off the settled Pikachu page)."""
+        v5 = (v * 31 + 127) // 255
+        return (v5 << 3) | (v5 >> 2)
+
     tiles_img = Image.open(base / "bg_tiles.png")
     raw = tiles_img.getpalette() or []
-    pal = [tuple(raw[i * 3:i * 3 + 3]) for i in range(len(raw) // 3)]
+    pal = [tuple(gba8(v) for v in raw[i * 3:i * 3 + 3]) for i in range(len(raw) // 3)]
     tiles = png_tiles(base / "bg_tiles.png", (tiles_img.width // 8) * (tiles_img.height // 8))
     tilemap = (base / "pikachu_intro" / "tilemap.bin").read_bytes()
     out = bytearray(240 * 160 * 4)
@@ -2536,7 +2554,7 @@ def extract_intro_more(ref: Path, out_root: Path) -> None:
         if img.mode != "P":
             raise ValueError(f"{src}: expected indexed PNG")
         praw = img.getpalette() or []
-        cols = [tuple(praw[i * 3:i * 3 + 3]) for i in range(len(praw) // 3)]
+        cols = [tuple(gba8(v) for v in praw[i * 3:i * 3 + 3]) for i in range(len(praw) // 3)]
         px = img.load()
         buf = bytearray(img.width * img.height * 4)
         for y in range(img.height):
