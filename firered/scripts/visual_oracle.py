@@ -515,6 +515,7 @@ def rom_setup_states(work, shots, mgba):
     lines += rom_setup_double_lines(work, shots)
     lines += rom_setup_viridian_lines(work, shots)
     lines += rom_setup_shop_lines(work, shots)
+    lines += rom_setup_pewter_shop_lines(work, shots)
     return run_rom_script(work, lines, "rom_setup", mgba)
 
 
@@ -591,6 +592,47 @@ def rom_setup_shop_lines(work, shots):
         # pressing with generous waits, then let the buy menu settle.
         *[x for _ in range(24) for x in ("hold A 4", "wait 150")],
         "wait 300",
+        "hold A 4", "wait 300",
+        f"shot {shots / 'setup_shop.png'}",
+        "save " + str(work / "states" / "shop.ss1"),
+    ]
+
+
+def rom_setup_pewter_shop_lines(work, shots):
+    """The Poké Mart *counter* — the first real shop menu (M635).
+
+    Viridian's clerk stops selling once the parcel scene has run (M634), so the
+    buy menu lives in Pewter City's Mart. The drive reuses M634's tuned walk to
+    the Viridian Mart's door and stamps *that* door for Pewter City instead
+    (`MAP_PEWTER_CITY` = (2 | (3 << 8)), landing on the boulevard at (24, 32)),
+    then walks up to the Mart's sidewalk (28, 19) and in to the aisle tile
+    under the clerk (2, 5) — every leg referenced to a wall or a straight run,
+    the same way M634 tuned the inside walk."""
+    return [
+        "load " + str(work / "states" / "viridian.ss1"),
+        "wait 30",
+        "hold UP 96", "wait 30",          # the ledge stops the walk at row 31
+        "hold LEFT 40", "wait 30",        # the wall stops it at column 21
+        "hold UP 176", "wait 30",         # 11 tiles: row 31 -> row 20
+        "hold RIGHT 400", "wait 30",      # east to the wall
+        "hold LEFT 80", "wait 30",        # back five tiles
+        "hold B 4", "wait 30",
+        # Land *on the Mart's sidewalk* (28, 20) — the stamp chooses the tile,
+        # so no city walk is needed: one step up is the door (28, 18), whose
+        # own warp record is ignored because ours is stamped over it.
+        "stamp_warp up 48 3 2 28 20",
+        "wait 300",
+        f"shot {shots / 'setup_pewter.png'}",
+        "hold UP 32", "wait 30",          # -> (28, 19), the sidewalk
+        "hold UP 40", "wait 300",         # -> the door (28, 18)
+        f"shot {shots / 'setup_pewter_mart.png'}",
+        # inside: down to the south wall, up two rows, left to the west wall,
+        # right two -> the aisle under the clerk (2, 3)
+        "hold DOWN 96", "wait 20",
+        "hold UP 32", "wait 20",
+        "hold LEFT 96", "wait 20",
+        "hold RIGHT 32", "wait 20",
+        "hold UP 16", "wait 20",
         "hold A 4", "wait 300",
         f"shot {shots / 'setup_shop.png'}",
         "save " + str(work / "states" / "shop.ss1"),
