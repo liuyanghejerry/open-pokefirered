@@ -103,7 +103,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter",
          "save_prompt", "naming_screen"]
 # The move-animation scene's anchor: the running script's own frame (see
 # rom_move_anim_scene_lines). Frame 12 of SCRATCH is mid-lunge on the ROM —
@@ -122,7 +122,13 @@ MOVE_ANIM2_PRESS_OFFSET = 102
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
-SCENE_EXCLUDE = {"pallet_outdoor": [
+SCENE_EXCLUDE = {"pokecenter": [
+    # The lobby's YOUNGSTER wanders (`MOVEMENT_TYPE_WANDER_AROUND` around
+    # (2, 3), data/maps/ViridianCity_PokemonCenter_1F/map.json): its frame is
+    # RNG-driven on both sides. The band is its 3x3-tile range plus the
+    # sprite's own 16x32 box.
+    (16, 32, 64, 80),
+], "pallet_outdoor": [
     # the wandering NPC's box (its frame is RNG-driven on both sides)
     (32, 96, 112, 160),
 ], "summary_flip": [
@@ -817,6 +823,34 @@ def rom_option_menu_fade_scene_lines(state, png):
     ]
 
 
+def rom_pokecenter_scene_lines(state, png, png_stability):
+    """The Poké Center's counter, standing where the nurse is talked to.
+
+    From the Viridian savestate the drive walks the city's main road to the
+    Center's door (26, 26) the same way the Mart scene does — every leg ends
+    on an obstacle so the alignment cannot drift — steps onto the door mat,
+    and walks up to (7, 4) facing the counter. Nothing on this screen moves
+    (the nurse and the two visitors stand), so the second shot is a plain
+    stability check.
+    """
+    return [
+        "load " + str(state),
+        f"wait {SETTLE_FRAMES}",
+        "hold UP 96", "wait 30",      # the ledge stops the walk at row 31
+        "hold LEFT 40", "wait 30",    # the wall stops it at column 22
+        "hold UP 64", "wait 30",      # 4 tiles: row 31 -> row 27
+        "hold RIGHT 400", "wait 30",  # east to the map's edge (column 41)
+        "hold LEFT 240", "wait 30",   # 15 tiles back: (41, 27) -> (26, 27)
+        "hold B 4", "wait 30",        # close any box the walk opened
+        "hold UP 32", "wait 240",     # onto the door mat -> inside, (7, 8)
+        "wait 60",
+        "hold UP 64", "wait 60",      # (7, 8) -> (7, 4), facing the counter
+        "shot " + str(png),
+        "wait 30",
+        "shot " + str(png_stability),
+    ]
+
+
 def rom_bag_scene_lines(state, png, png_stability):
     """Bag scene: the bedroom savestate with the BAG page open (the savestate's
     start-menu cursor already sits on BAG, so START then A gets there)."""
@@ -1104,6 +1138,10 @@ def rom_scene(work, shots, scene, mgba):
         # The same savestate, walked down to OPTION and opened.
         run_rom_script(work, rom_option_menu_scene_lines(
             work / "states" / "bedroom.ss1", png,
+            shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
+    elif scene == "pokecenter":
+        run_rom_script(work, rom_pokecenter_scene_lines(
+            work / "states" / "viridian.ss1", png,
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
     elif scene == "option_menu_fade":
         # The same drive, stopped on the fade's y = 8 frame.
@@ -1586,6 +1624,18 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             png = shots / "ours_option_menu.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["option_menu"] = png
+        if "pokecenter" in scenes:
+            # The same counter, reached with the debug warp: the ROM side
+            # walks there, the port stands where that walk ends.
+            if not booted:
+                m01_boot(g)
+                booted = True
+            g.cmd(cmd="warp", map="ViridianCity_PokemonCenter_1F", x=7, y=4)
+            g.face("up")
+            g.step(30)
+            png = shots / "ours_pokecenter.png"
+            g.cmd(cmd="capture_frame", path=str(png))
+            pngs["pokecenter"] = png
         if "option_menu_fade" in scenes:
             # Same walk, stopped on the fade's y = 8 frame: the entry draws
             # y = 16 and `UpdateNormalPaletteFade`'s BG/OBJ alternation steps
