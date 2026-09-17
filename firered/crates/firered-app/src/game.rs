@@ -22811,12 +22811,14 @@ mod tests {
             .count();
         assert!(cursor_px > 500, "the party screen drew ({cursor_px} px)");
 
-        press(&mut g, GbButton::B); // back to root
+        press(&mut g, GbButton::B); // back to root (through the closing fade)
+        idle_frames(&mut g, 14);
         assert!(matches!(
             g.menu.as_ref().map(|m| &m.state),
             Some(crate::battle::MenuState::Root)
         ));
 
+        pump_menu(&mut g); // the root draw ritual locks input again
         press(&mut g, GbButton::B); // close
         assert!(g.menu.is_none());
 
@@ -41852,15 +41854,17 @@ mod tests {
             crate::battle::MenuState::Party
         ), "potion routes to the party target chooser");
         press(&mut g, GbButton::A);
+        idle_frames(&mut g, 14); // the party page's closing fade
         assert_eq!(g.bag.count("POTION"), 2, "potion consumed");
         assert_eq!(g.party[0].hp, g.party[0].max_hp, "potion caps at max hp");
         assert!(g.menu.is_some(), "menu stays open after use");
         if let Some(m) = &g.menu {
             assert!(m.message.contains("HP was restored"), "{}", m.message);
         }
-        // B leaves the party page (back to root); idle out the root draw
-        // lock, walk to the BAG row and re-open it.
+        // B leaves the party page (back to root, through its closing fade);
+        // idle out the root draw lock, walk to the BAG row and re-open it.
         press(&mut g, GbButton::B);
+        idle_frames(&mut g, 14); // the party page's closing fade
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
