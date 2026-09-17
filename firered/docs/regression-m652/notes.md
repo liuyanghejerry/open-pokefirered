@@ -213,3 +213,24 @@ palbank=3, prio=2`（三个 case × 849 帧，一格不差；换的是条目索�
 4. 探针里 A 的连打相位会**整体平移**治疗前的一切：本轮 600 帧滚动窗口只在锚点
    前 6 帧处取到转身，而 M649 那支探针的连打把同一个转身夹在了 -10..-5。要让
    跨探针的帧号可比，得把连打换成"看到 multichoice 关掉就停按"的判定。
+
+
+## 五、落地：本轮帧表换来的两处修复（提交 `a18d29e`）
+
+1. **护士在脚本步里不再消失。** 帧表指出她整段原地走"没有任何迈步帧"，而端口的九帧
+   行走布局会去要 pic 7/8，她的表只有 4 张 —— `SpriteSheet::pixel` 越界返回透明，
+   整段治疗她都不在屏幕上；而且 pic 3 是她低头行礼那张，不是南向迈步。
+   修法照原作：**每张表自己的 pic 表把行走帧映到它有的立绘**（`sPicTable_Nurse` 把
+   7/8 映到她的西向立绘），端口改成"帧数 < 9 的表一律用该朝向的立绘迈步"
+   （`firered-data` 新增 `SpriteSheet::frames()`）。单测
+   `a_step_on_a_four_frame_sheet_keeps_the_sprite_up` 直接比像素：迈步帧与立绘帧
+   在她的 16x32 盒子里必须一模一样。
+2. **`walk_in_place_*` 的时长。** 端口原来复用 `Speed::frames()`（行走速度），
+   于是 `WalkInPlaceFasterLeft` 是 6 帧而原作是 **4** 帧（`InitMoveInPlace(...4)`,
+   `src/event_object_movement.c:6233-6255`），整段治疗跟着漂。新增
+   `Speed::in_place_frames()`（32/16/8/4），`Instruction::frames()` 对 WalkInPlace
+   改用它；裸名 `walk_in_place_<dir>` 按原作归到 normal（16，不是原来误用的 8）。
+
+顺带：`firered-data` 的测试此前**编译不过**（`SaveState` 少 `frame_type`），修好后
+露出两处早已失修的断言（窗口调色板期望 PNG 的 `*255/31` 字节，而端口画的是硬件
+5 位展开 `v5<<3|v5>>2`）——按后者更正，该包测试现已 **271 全绿**。

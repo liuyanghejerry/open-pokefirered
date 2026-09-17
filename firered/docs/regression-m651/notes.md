@@ -80,3 +80,20 @@ START → 光标下移一格到 BAG → A，逐帧截图 + 整份 PLTT）把这�
    `BattlePhase::BagMenu`）与脚本里的 `GoToBagMenu` 也会跑同一段
    `LoadBagMenuGraphics`，但进门方式不同（没有 START 菜单的淡出），接的时候
    只需 `EntryPage::Bag` 的装载黑场 + 淡入，别把 START 菜单那 16 帧带上。
+
+
+## 五、追加：脚本/背包那条入口（`ChoosePartyMon`，M651 第二个提交）
+
+START 菜单之外还有一条进队伍页的路：脚本的 `ChoosePartyMon`（`src/party_menu_specials.c:14`
+→ `ChoosePartyMonByMenuType` → `InitPartyMenu`）和背包的"对谁用"。原作这条路**没有**
+`StartMenu_FadeScreenIfLeavingOverworld`（它不是从 START 菜单走的），但仍然是那份
+`ShowPartyMenu` 阶梯：state 21 直接 `BlendPalettes(PALETTES_ALL, 16, RGB_BLACK)` 压黑、
+state 22 淡入 —— 也就是"28 帧黑场 + 8 帧淡入"，输入同样由 `gPaletteFade.active` 关着。
+
+端口做法：`StartMenu::begin_entry(page)`（不带淡出的入口）供 START 菜单以外的调用点用；
+`game.rs` 的 `open_party_pick` 改走它。测试夹具 `press()` 现在也会像 warp/menu/encounter/sight
+一样等页面进场（`pump_menu_entry`）—— 三条驱动方式不同的用例（脚本选择、换人、教学）另补显式等待。
+新增单测 `the_script_party_pick_fades_in_over_the_same_load`：36..=38 帧才落地、期间按住 A 不生效。
+
+顺带删掉 `match self.cursor` 里那个从初始导入就存在的重复死分支 `2 => {…dex…}`
+（rustc 一直在报 unreachable pattern）。
