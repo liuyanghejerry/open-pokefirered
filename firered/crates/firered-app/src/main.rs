@@ -77,6 +77,11 @@ struct Cli {
     #[arg(long)]
     dex_list: bool,
 
+    /// With --screenshot: one more A than `--dex-list` — the mon page of the
+    /// list's row N (the ▶ walks down N times first; 0 = No001).
+    #[arg(long, num_args = 0..=1, default_missing_value = "0", value_name = "N")]
+    dex_mon: Option<usize>,
+
     /// With --screenshot: also write the visible window's per-cell tilemap
     /// entries (one line per 8x8 tile: screen tile, map cell, metatile, tile,
     /// palette, flips) — the port-side half of a cell-by-cell comparison with
@@ -695,8 +700,9 @@ fn main() {
             cli.shop,
             cli.bagmenu,
             cli.card,
-            cli.dex || cli.dex_list,
-            cli.dex_list,
+            cli.dex || cli.dex_list || cli.dex_mon.is_some(),
+            cli.dex_list || cli.dex_mon.is_some(),
+            cli.dex_mon,
             cli.debug_tilemap.as_deref(),
             cli.battle,
             cli.moves,
@@ -761,6 +767,7 @@ fn screenshot(
     card: bool,
     dex: bool,
     dex_list: bool,
+    dex_mon: Option<usize>,
     debug_tilemap: Option<&std::path::Path>,
     battle: bool,
     moves: bool,
@@ -970,6 +977,26 @@ fn screenshot(
         if dex_list {
             // The contents' ▶ is on NUMERICAL MODE, so one more A opens the
             // list; its own entry (a white fade-in) settles inside 60 frames.
+            input.begin_frame();
+            input.press(GbButton::A);
+            game.update(&input);
+            input.release(GbButton::A);
+            for _ in 0..120 {
+                input.begin_frame();
+                game.update(&input);
+            }
+        }
+        if let Some(row) = dex_mon {
+            // And one more on the list's own row (No001 by default; caught in
+            // the fixture) opens the mon page.
+            for _ in 0..row {
+                input.begin_frame();
+                input.press(GbButton::Down);
+                game.update(&input);
+                input.release(GbButton::Down);
+                input.begin_frame();
+                game.update(&input);
+            }
             input.begin_frame();
             input.press(GbButton::A);
             game.update(&input);

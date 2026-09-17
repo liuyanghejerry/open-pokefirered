@@ -49,9 +49,11 @@ pub fn keypad_icon_pixel(id: usize, x: usize, y: usize) -> Option<u8> {
     if x >= w as usize || y >= h as usize {
         return None;
     }
-    // …the sheet is 128 px (64 bytes) wide, and the icon starts at
-    // `tile * 0x20` bytes into it (`DrawKeypadIcon`).
-    let byte = tile * 0x20 + y * 64 + x / 2;
+    // The sheet is 128 px (64 bytes) wide, so tile `tile` — a 16-tiles-wide
+    // index — starts at byte `(tile / 16) * 512 + (tile % 16) * 4` and each
+    // pixel row of an icon is 64 bytes on (`gKeypadIconTiles`, a 16x4 grid of
+    // 8x8 tiles; `DrawKeypadIcon` blits it as a 128-px-wide bitmap).
+    let byte = (tile / 16) * 512 + (tile % 16) * 4 + y * 64 + x / 2;
     let b = crate::font_gen::KEYPAD_ICONS[byte];
     Some(if x % 2 == 0 { b >> 4 } else { b & 0xF })
 }
@@ -479,6 +481,44 @@ impl GameText {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The keypad sheet's own tile indexing (M668): `sKeypadIcons`' tile
+    /// offsets are 16-tiles-wide grid indices, so icon k starts at byte
+    /// `(k / 16) * 512 + (k % 16) * 4` — `tile * 0x20` only lands right for
+    /// the multiples of sixteen (A = 0, DPAD_UPDOWN = 0x20). The reference
+    /// frame's own `{B_BUTTON}` (its 8x12 cell's ink mask, docs/regression-
+    /// m668) is what the sheet must hand back at id 1.
+    #[test]
+    fn keypad_icons_are_addressed_on_the_tile_grid() {
+        // B (id 1, tile 0x1) is the sheet's second icon: tile (1,0), i.e.
+        // pixel (8,0). Its first ink row is row 4 (`sKeypadIcons` cells carry
+        // four blank rows above the art).
+        let art: Vec<Vec<u8>> = (0..12)
+            .map(|y| (0..8).map(|x| keypad_icon_pixel(1, x, y).unwrap()).collect())
+            .collect();
+        assert_eq!(art[0..4].iter().flatten().filter(|v| **v != 0).count(), 0);
+        assert!(art[4..].iter().flatten().any(|v| *v != 0), "B's own art");
+        // A (id 0) starts at the sheet's very first tile and keeps its art in
+        // the same rows.
+        let a: Vec<Vec<u8>> = (0..12)
+            .map(|y| (0..8).map(|x| keypad_icon_pixel(0, x, y).unwrap()).collect())
+            .collect();
+        assert_eq!(a[0..4].iter().flatten().filter(|v| **v != 0).count(), 0);
+        assert!(a[4..].iter().flatten().any(|v| *v != 0));
+        // START (id 4, tile 0x6) is 24 px wide and lives at the sheet's tile
+        // (6,0) — the whole pill, not the three icons `tile * 0x20` used to
+        // fetch: its ink fills the middle columns at row 4 and is solid.
+        let start_row = (0..24)
+            .map(|x| keypad_icon_pixel(4, x, 4).unwrap())
+            .collect::<Vec<u8>>();
+        assert!(start_row.iter().filter(|v| **v != 0).count() > 20, "the pill");
+        // DPAD_UPDOWN (id 10, tile 0x20) is two tile rows down: the tile grid
+        // and the old formula agree there, so it keeps its art too.
+        let updown = (0..12)
+            .map(|y| keypad_icon_pixel(10, 0, y).unwrap())
+            .collect::<Vec<u8>>();
+        assert!(updown.iter().any(|v| *v != 0), "UPDOWN's art");
+    }
 
     #[test]
     fn ascii_mapping_matches_charmap() {
