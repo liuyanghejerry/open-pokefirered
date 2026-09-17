@@ -2532,6 +2532,136 @@ def extract_field_effects(ref: Path, out_root: Path) -> None:
     print(f"field_effects: pokecenter {len(ball) + len(monitor)} bytes, pal 16")
 
 
+def _png_4bpp_tiles(img: "Image.Image") -> bytes:
+    """A 4bpp indexed PNG as `per-tile contiguous` 32-byte cells, 16 tiles to
+    a row: tile k is bytes 32k..32k+32, its 8 rows of 8 pixels (leftmost pixel
+    in the high nibble). `_png_4bpp` packs the *image* row-major instead, which
+    only coincides with this when the sheet is one tile wide (the dex's strip);
+    sheets like `graphics/trainer_card/tiles.png` are 16 tiles across.
+    """
+    if img.mode != "P":
+        raise ValueError(f"{img.filename}: expected indexed PNG")
+    px = img.load()
+    cols = img.width // 8
+    out = bytearray()
+    for k in range((img.width // 8) * (img.height // 8)):
+        bx, by = (k % cols) * 8, (k // cols) * 8
+        for y in range(8):
+            for x0 in range(0, 8, 2):
+                hi = px[bx + x0, by + y] & 15
+                lo = px[bx + x0 + 1, by + y] & 15
+                out.append((hi << 4) | lo)
+    return bytes(out)
+
+
+def extract_trainer_card(ref: Path, out_root: Path) -> None:
+    """The TRAINER CARD's art -> assets/trainer_card/.
+
+      tiles.bin   `gKantoTrainerCard_Gfx` (graphics/trainer_card/tiles.png,
+                  192 8x8 tiles = 0x1800 bytes) — what BG0 and BG2 are drawn
+                  from (both use char base 0, src/trainer_card.c:191/210).
+      badges.bin  `sKantoTrainerCardBadges_Gfx` (badges.png) — BG3's tiles,
+                  whose char base is 192 (`sTrainerCardBgTemplates[3]`).
+      front.bin   `sKantoTrainerCardFront_Tilemap` (front.bin) — the card
+                  body's 30x20 tilemap, which `DrawCardFrontOrBack` copies
+                  into BG0 (src/trainer_card.c:1540).
+      bg.bin      `sKantoTrainerCardBg_Tilemap` (bg.bin) — the screen
+                  background's 30x20 tilemap, copied into BG2 by
+                  `DrawCardScreenBackground` (:1522).
+      cards_pal.bin   the five star-count palettes `sKantoTrainerCardPals`
+                  (green = 0 stars, bronze, silver, gold) + the female
+                  variant, as the GBA hands them back: 3 palette banks each
+                  (BG_PLTT_ID(0), 3 * PLTT_SIZE_4BPP, :1490).
+    """
+    dest = out_root / "trainer_card"
+    dest.mkdir(parents=True, exist_ok=True)
+    src = ref / "graphics" / "trainer_card"
+    for out_name, png in (("tiles.bin", "tiles.png"), ("badges.bin", "badges.png")):
+        img = Image.open(src / png)
+        if img.mode != "P":
+            raise ValueError(f"{png}: expected indexed PNG")
+        (dest / out_name).write_bytes(_png_4bpp_tiles(img))
+    for out_name, tm in (("front.bin", "front.bin"), ("bg.bin", "bg.bin")):
+        (dest / out_name).write_bytes((src / tm).read_bytes())
+    pals = bytearray()
+    # `sKantoTrainerCardPals[]` order: blue (0 stars), green, bronze,
+    # silver, gold — then the female background variant.
+    for name in ("blue", "green", "bronze", "silver", "gold", "female_bg"):
+        for r, g, b in parse_jasc_pal(src / f"{name}.pal"):
+            v5 = r >> 3
+            pals += bytes(((v5 << 3) | (v5 >> 2), ((g >> 3) << 3) | ((g >> 3) >> 2),
+                           ((b >> 3) << 3) | ((b >> 3) >> 2)))
+    (dest / "cards_pal.bin").write_bytes(bytes(pals))
+    # The badge face and the star are separate banks: `sKantoTrainerCardBadges_Pal`
+    # at BG_PLTT_ID(3) and `sTrainerCardStar_Pal` at BG_PLTT_ID(4)
+    # (src/trainer_card.c:1498/1507). badges.gbapal has no .pal source — the
+    # Makefile builds it from badges.png's own colour map — while star.gbapal
+    # comes from star.pal.
+    for out_name, pal_name in (("badges_pal.bin", None), ("star_pal.bin", "star")):
+        bank = bytearray()
+        if pal_name is None:
+            cols = Image.open(src / "badges.png").getpalette()[:48]
+            cols = [(cols[i * 3], cols[i * 3 + 1], cols[i * 3 + 2]) for i in range(16)]
+        else:
+            cols = parse_jasc_pal(src / f"{pal_name}.pal")
+        for r, g, b in cols:
+            v5 = r >> 3
+            bank += bytes(((v5 << 3) | (v5 >> 2), ((g >> 3) << 3) | ((g >> 3) >> 2),
+                           ((b >> 3) << 3) | ((b >> 3) >> 2)))
+        (dest / out_name).write_bytes(bytes(bank))
+    print(
+        f"trainer_card: tiles {len((dest / 'tiles.bin').read_bytes())}, "
+        f"badges {len((dest / 'badges.bin').read_bytes())}, "
+        f"front {len((dest / 'front.bin').read_bytes())}, "
+        f"bg {len((dest / 'bg.bin').read_bytes())}, pal {len(pals)}"
+    )
+
+
+def write_trainer_card_gen(gen_dir: Path, out_root: Path) -> None:
+    """trainer_card_gen.rs — the TRAINER CARD's tiles, tilemaps and palettes."""
+    tdir = out_root / "trainer_card"
+    rel = os.path.relpath(tdir, gen_dir).replace(os.sep, "/")
+    pal_raw = (tdir / "cards_pal.bin").read_bytes()
+    n = len(pal_raw) // 3
+    pal_lines = [f"    [{pal_raw[i * 3]}, {pal_raw[i * 3 + 1]}, {pal_raw[i * 3 + 2]}],"
+                 for i in range(n)]
+    src = "\n".join([
+        "// @generated by tools/firered-asset-converter/convert.py — do not edit.",
+        "",
+        "/// `gKantoTrainerCard_Gfx`, the card's own tiles (192 8x8 4bpp tiles):",
+        "/// BG0 (the card body) and BG2 (the screen background) both draw from",
+        "/// them.",
+        f'pub const CARD_TILES: &[u8] = include_bytes!("{rel}/tiles.bin");',
+        "",
+        "/// `sKantoTrainerCardBadges_Gfx` — BG3's tiles, whose char base is 192.",
+        f'pub const CARD_BADGES: &[u8] = include_bytes!("{rel}/badges.bin");',
+        "",
+        "/// `sKantoTrainerCardFront_Tilemap` — the card body's 30x20 entries.",
+        f'pub const CARD_FRONT: &[u8] = include_bytes!("{rel}/front.bin");',
+        "",
+        "/// `sKantoTrainerCardBg_Tilemap` — the screen background's 30x20 entries.",
+        f'pub const CARD_BG: &[u8] = include_bytes!("{rel}/bg.bin");',
+        "",
+        "/// `sKantoTrainerCardPals` + the female background: six cards' worth of",
+        "/// three palette banks (blue = 0 stars, green, bronze, silver, gold,",
+        "/// female_bg).",
+        "///",
+        "/// The badge face and the star ride their own banks (BG_PLTT_ID(3) and",
+        "/// (4)), so they are separate constants below.",
+        "pub const CARD_PALETTES: [[u8; 3]; " + str(n) + "] = [",
+        *pal_lines,
+        "];",
+        "",
+        "/// `sKantoTrainerCardBadges_Pal` — the badges' own bank (BG_PLTT_ID(3)).",
+        f'pub const CARD_BADGES_PAL: &[u8] = include_bytes!("{rel}/badges_pal.bin");',
+        "",
+        "/// `sTrainerCardStar_Pal` — the stars' bank (BG_PLTT_ID(4)).",
+        f'pub const CARD_STAR_PAL: &[u8] = include_bytes!("{rel}/star_pal.bin");',
+        "",
+    ])
+    (gen_dir / "trainer_card_gen.rs").write_text(src)
+
+
 def write_pokedex_gen(gen_dir: Path, out_root: Path) -> None:
     """pokedex_gen.rs — the Pokédex screens' background tiles and palette,
     and the mode-select top menu's category icons."""
@@ -5991,6 +6121,7 @@ def main() -> None:
     extract_bgm_wavs(args.ref, args.out)
     extract_cry_wavs(args.ref, args.out)
     extract_pokedex(args.ref, args.out)
+    extract_trainer_card(args.ref, args.out)
     if args.gen_src:
         write_gen_src(args.gen_src, args.out, metas)
         write_font_gen(args.gen_src.parent, args.out)
@@ -6000,6 +6131,7 @@ def main() -> None:
         write_text_window_gen(args.gen_src.parent, args.out)
         write_field_effects_gen(args.gen_src.parent, args.out)
         write_pokedex_gen(args.gen_src.parent, args.out)
+        write_trainer_card_gen(args.gen_src.parent, args.out)
         write_intro_gen(args.gen_src.parent, args.out)
         write_naming_gen(args.gen_src.parent, args.out)
         write_cry_gen(args.gen_src.parent, args.out)
