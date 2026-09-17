@@ -21897,6 +21897,23 @@ mod tests {
         }
     }
 
+    /// The party page's own entry (`ShowPartyMenu`, M650): the START menu's
+    /// fade-out, the loaders' 28 frames of black and the page's fade-in.
+    /// Nothing else can run until it lands, so a fixture that opens the page
+    /// steps through it here — the tests that *measure* it drive the frames
+    /// themselves.
+    fn pump_party_entry(g: &mut FireRedGame) {
+        let mut input = InputState::new();
+        while g
+            .menu
+            .as_ref()
+            .is_some_and(|m| m.party_entry.is_some())
+        {
+            input.begin_frame();
+            g.update(&input);
+        }
+    }
+
     /// Idle `frames` frames with nothing pressed — lets a running animation
     /// (a ball throw, a move script) tick out on its own clock.
     fn pump_frames(g: &mut FireRedGame, frames: u32) {
@@ -22576,6 +22593,7 @@ mod tests {
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéMON");
         press(&mut g, GbButton::A);
+        pump_party_entry(&mut g); // the page's own load + fade-in (M650)
         press(&mut g, GbButton::A); // open the mon's action window
         let menu = g.menu.as_ref().expect("the start menu is open");
         assert!(matches!(menu.state, crate::battle::MenuState::MonMenu));
@@ -22916,6 +22934,7 @@ mod tests {
         input.press(GbButton::A);
         g.update(&input);
         input.release(GbButton::A);
+        pump_party_entry(&mut g); // the page's own load + fade-in (M650)
         // Cursor to slot 2 (Down twice); A opens the per-mon menu, Down + A
         // picks SWITCH and grabs it (the window lists SUMMARY first, then
         // SWITCH — `SetPartyMonFieldSelectionActions`, docs/regression-m452),
@@ -22965,6 +22984,7 @@ mod tests {
 
         menu_cursor_to(&mut g, "POKéMON");
         press(&mut g, GbButton::A); // POKéMON
+        pump_party_entry(&mut g); // the page's own load + fade-in (M650)
         assert!(matches!(
             g.menu.as_ref().map(|m| &m.state),
             Some(crate::battle::MenuState::Party)
@@ -23278,6 +23298,7 @@ mod tests {
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéMON");
         press(&mut g, GbButton::A);
+        pump_party_entry(&mut g); // the page's own load + fade-in (M650)
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
         {
@@ -23720,6 +23741,7 @@ mod tests {
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéMON");
         press(&mut g, GbButton::A);
+        pump_party_entry(&mut g); // the page's own load + fade-in (M650)
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
         {
@@ -33607,6 +33629,64 @@ mod tests {
         assert_eq!(last, 216, "the effect ends with the fanfare, 57 + 160 frames in");
     }
 
+    /// The party page's own entry (M650): the START menu fades the screen to
+    /// black (`FadeScreen(FADE_TO_BLACK, 0)`), the party screen's loaders hold
+    /// it black and then the page fades in — the ladder, frame for frame,
+    /// against the ROM's own (tools/mgba/party_probe.lua,
+    /// docs/regression-m650). No input lands anywhere in it.
+    #[test]
+    fn the_party_page_fades_in_over_its_own_load() {
+        let mut g = game_on("PalletTown", 8, 9);
+        press(&mut g, GbButton::Start);
+        menu_cursor_to(&mut g, "POKéMON");
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(GbButton::A);
+        g.update(&input);
+        input.release(GbButton::A);
+        let entry = |g: &FireRedGame| g.menu.as_ref().and_then(|m| m.party_entry);
+        assert_eq!(
+            entry(&g),
+            Some(crate::battle::PartyEntry::FadeOut),
+            "the START menu's own fade-out starts"
+        );
+        // The whole ladder, sampled before each frame: the fade-out's ladder
+        // (16 steps of `deltaY` 2, one half of the palettes at a time), the
+        // load's black hold, then the fade-in's four steps of `deltaY` 4.
+        let mut ladder = vec![g.menu.as_ref().unwrap().fade_y()];
+        let mut states = Vec::new();
+        let mut black = 0;
+        for _ in 0..80 {
+            let Some(m) = g.menu.as_ref() else { break };
+            let (y, state) = (m.fade_y(), m.state);
+            if y == 16 {
+                black += 1;
+            }
+            if *ladder.last().unwrap() != y {
+                ladder.push(y);
+            }
+            states.push(state);
+            if entry(&g).is_none() {
+                break;
+            }
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert_eq!(
+            ladder,
+            vec![0, 2, 4, 6, 8, 10, 12, 14, 16, 12, 8, 4, 0],
+            "the fade-out, the black hold and the fade-in run in that order"
+        );
+        assert!(
+            (28..=31).contains(&black),
+            "the loaders hold the screen black for the ROM's 28 frames ({black} here)"
+        );
+        assert!(
+            states.iter().any(|s| matches!(s, crate::battle::MenuState::Party)),
+            "the page itself is up under the fade-in"
+        );
+    }
+
     /// The monitor's anim table and the loop length must agree: `sAnim_Flicker`'s
     /// six pictures run 5 + 5 + 7 + 5 + 5 + 5 = 32 frames a pass, four passes.
     #[test]
@@ -41951,6 +42031,7 @@ mod tests {
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéMON");
         press(&mut g, GbButton::A); // POKéMON page
+        pump_party_entry(&mut g); // the page's own load + fade-in (M650)
         assert!(matches!(
             g.menu.as_ref().unwrap().state,
             crate::battle::MenuState::Party
@@ -42373,6 +42454,7 @@ mod tests {
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "POKéMON");
         press(&mut g, GbButton::A); // POKéMON -> party page
+        pump_party_entry(&mut g); // the page's own load + fade-in (M650)
         press(&mut g, GbButton::A); // MonMenu (SWITCH/ITEM/CANCEL)
         press(&mut g, GbButton::Down); // ITEM
         press(&mut g, GbButton::A);
@@ -43328,6 +43410,7 @@ mod tests {
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéMON");
         press(&mut g, GbButton::A); // the field party page
+        pump_party_entry(&mut g); // the page's own load + fade-in (M650)
         press(&mut g, GbButton::A); // the mon's action window
         let menu = g.menu.as_ref().unwrap();
         assert!(matches!(menu.state, crate::battle::MenuState::MonMenu));
