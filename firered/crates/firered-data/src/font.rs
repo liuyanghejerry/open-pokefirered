@@ -19,6 +19,43 @@ const BYTES_PER_ROW: usize = 4;
 /// so it must never be painted.
 pub const INK_SHADES: [u8; 4] = [0, 0x58, 0xD8, 0xF8];
 
+/// `sKeypadIcons` (src/text.c:81-96): the button glyphs `{A_BUTTON}` and
+/// friends print as — `(tile offset, width, height)`, blitted out of
+/// [`KEYPAD_ICONS`] as a 128-px-wide bitmap (`DrawKeypadIcon`, :1334).
+pub static KEYPAD_ICON_SIZES: &[(usize, u8, u8)] = &[
+    (0x0, 8, 12),   // CHAR_A_BUTTON (id 0, charmap `F8 00`)
+    (0x1, 8, 12),   // CHAR_B_BUTTON
+    (0x2, 16, 12),  // CHAR_L_BUTTON
+    (0x4, 16, 12),  // CHAR_R_BUTTON
+    (0x6, 24, 12),  // CHAR_START_BUTTON
+    (0x9, 24, 12),  // CHAR_SELECT_BUTTON
+    (0xC, 8, 12),   // CHAR_DPAD_UP
+    (0xD, 8, 12),   // CHAR_DPAD_DOWN
+    (0xE, 8, 12),   // CHAR_DPAD_LEFT
+    (0xF, 8, 12),   // CHAR_DPAD_RIGHT
+    (0x20, 8, 12),  // CHAR_DPAD_UPDOWN
+    (0x21, 8, 12),  // CHAR_DPAD_LEFTRIGHT
+    (0x22, 8, 12),  // CHAR_DPAD_NONE
+];
+
+/// The raw sheet [`keypad_icon_pixel`] reads: `gKeypadIconTiles` as 4bpp, a
+/// 128-px-wide bitmap (64 bytes a row).
+pub use crate::font_gen::KEYPAD_ICONS;
+
+/// One pixel of keypad icon `id` (palette index; the window's own palette
+/// colours it). `None` outside the icon.
+pub fn keypad_icon_pixel(id: usize, x: usize, y: usize) -> Option<u8> {
+    let (tile, w, h) = *KEYPAD_ICON_SIZES.get(id)?;
+    if x >= w as usize || y >= h as usize {
+        return None;
+    }
+    // …the sheet is 128 px (64 bytes) wide, and the icon starts at
+    // `tile * 0x20` bytes into it (`DrawKeypadIcon`).
+    let byte = tile * 0x20 + y * 64 + x / 2;
+    let b = crate::font_gen::KEYPAD_ICONS[byte];
+    Some(if x % 2 == 0 { b >> 4 } else { b & 0xF })
+}
+
 pub struct LatinFont;
 
 /// The charmap's `{LV_2}` escape (`F9 05`): the font's compact "Lv" ligature

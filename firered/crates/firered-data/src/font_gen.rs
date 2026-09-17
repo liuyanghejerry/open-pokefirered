@@ -987,3 +987,8 @@ pub fn ascii_to_code(b: u8) -> Option<u16> {
         _ => None,
     }
 }
+
+/// `gKeypadIconTiles`: `graphics/fonts/keypad_icons.png` as raw 4bpp
+/// (128x32, a bitmap — `DrawKeypadIcon`, src/text.c:1334, blits an
+/// `8x12`-ish rect out of it at `tileOffset * 0x20` bytes).
+pub const KEYPAD_ICONS: &[u8] = include_bytes!("../../../assets/font/keypad_icons.bin");

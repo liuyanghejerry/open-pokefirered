@@ -57,3 +57,20 @@
 2. 皮卡丘三块 sprite 的动画帧（`SpriteCB_Pikachu` 的身体上下浮动 + 眨眼），
    以及 page 切换时的淡入淡出。
 3. 之后：操作说明 6 屏、命名屏、YES/NO 框、地图名横幅。
+
+
+## 六、顶条文字与按键图标（M603）
+
+- 抽 `graphics/fonts/keypad_icons.png`（128x32）→ `assets/font/keypad_icons.bin`
+  （原始 4bpp）+ `font_gen::KEYPAD_ICONS`，并在 `firered-data::font` 给出
+  `sKeypadIcons` 的尺寸表与 `keypad_icon_pixel`（8x8 瓦片按 128 宽的位图读）。
+- 顶条文字 "ⒶNEXT ⒷBACK"：FONT_SMALL、白色 + (99,99,99) 阴影、右对齐到 x 236
+  （真机实测 `pk_08`：文字 bbox x 176..235 ✓ 与端口一致）；两个按键图标按真机
+  逐块匹配出来的位置（表在 (0,1)、Ⓑ 在 (8,1)）绘制，索引走标准调色板
+  （1 本体白、2 描边）。
+- 顶条差异：248 px → **176 px**（剩下的是小字号字形的细节差异）。
+
+## 七、下一轮
+
+皮卡丘三块 sprite 的动画帧与页面切换的淡入淡出；之后：操作说明 6 屏、命名屏、
+YES/NO 框、地图名横幅。
