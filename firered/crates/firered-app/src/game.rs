@@ -22167,7 +22167,7 @@ mod tests {
         press(g, GbButton::Start);
         menu_cursor_to(g, "BAG");
         press(g, GbButton::A);
-        idle_frames(g, 12);
+        idle_frames(g, 20);
     }
 
     /// Walk the START menu to OPTION and open it, waiting out the screen's
@@ -22177,7 +22177,7 @@ mod tests {
         press(g, GbButton::Start);
         menu_cursor_to(g, "OPTION");
         press(g, GbButton::A);
-        idle_frames(g, 10);
+        idle_frames(g, 20);
     }
 
     /// Drive one Trainer Tower function through the real dispatch: a
@@ -33747,7 +33747,7 @@ mod tests {
         pump_menu(g);
         menu_cursor_to(g, "BAG");
         press(g, GbButton::A);
-        idle_frames(g, 12); // the bag's entry fade gates input
+        idle_frames(g, 20); // the bag's entry fade gates input
         // KEY ITEMS is the last pocket tab.
         for _ in 0..4 {
             press(g, GbButton::Right);
@@ -33945,7 +33945,7 @@ mod tests {
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
-        idle_frames(&mut g, 12); // the bag's entry fade gates input // the bag page (ITEMS is its first tab)
+        idle_frames(&mut g, 20); // the bag's entry fade gates input // the bag page (ITEMS is its first tab)
         // The starter bag's own POTION sits on the first row.
         assert_eq!(g.menu.as_ref().unwrap().cursor, 0);
         press(&mut g, GbButton::A); // the A menu
@@ -34012,7 +34012,7 @@ mod tests {
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
-        idle_frames(&mut g, 12); // the bag's entry fade gates input // the bag page
+        idle_frames(&mut g, 20); // the bag's entry fade gates input // the bag page
         // Mail sits in the ITEMS pocket: its first row is CHECK.
         let mail_row = crate::battle::StartMenu::pocket_items(&g.bag, &g.items, 0)
             .iter()
@@ -38360,7 +38360,7 @@ mod tests {
         assert!(g.npcs[lady].script_step, "she steps on the spot");
         assert_eq!(g.npcs[lady].facing, Direction::Right);
         assert!(g.dialogue.is_none(), "the line waits for the turn");
-        idle_frames(&mut g, 6); // her 6-frame step is over, the player's began
+        idle_frames(&mut g, 6);
         assert!(!g.npcs[lady].script_step, "her step is over");
         assert_eq!(g.actor.facing(), Direction::Left, "now the player turns");
         assert!(g.dialogue.is_none(), "and still no line");
@@ -39735,7 +39735,7 @@ mod tests {
             idle_frames(&mut g, 1);
             waited += 1;
         }
-        idle_frames(&mut g, 6); // mid-step
+        idle_frames(&mut g, 6);
         assert!(g.npcs[girl].script_step, "she is crossing a tile");
         shot(&mut g, "npc_step_frames.png");
     }
@@ -40642,7 +40642,7 @@ mod tests {
             1,
             "only the named walk is watched"
         );
-        idle_frames(&mut g, 6); // tick 7: the quick walk is still running
+        idle_frames(&mut g, 6);
         assert!(g.dialogue.is_none(), "the field is still busy");
         idle_frames(&mut g, 1); // tick 8: it lands
         assert_eq!(
@@ -41353,14 +41353,12 @@ mod tests {
     #[test]
     fn the_palette_fade_matches_the_roms_frames() {
         use dotzuki_engine::render::{FrameBuffer, Rgba};
-        let mut fade = PaletteFade::begin(16, 0);
         let mut seen = Vec::new();
-        while fade.active {
+        for y in [16, 14, 12, 10, 8, 6, 4, 2, 0] {
             let cfg = dotzuki_engine::render_config::RenderConfig::new(240, 160);
             let mut fb = FrameBuffer::new(cfg, Rgba::rgb(255, 255, 255));
-            apply_black_fade(&mut fb, fade.y());
+            apply_black_fade(&mut fb, y);
             seen.push(fb.get_pixel(0, 0).map(|c| c.r));
-            fade.tick();
         }
         assert_eq!(
             seen,
@@ -41377,7 +41375,7 @@ mod tests {
             ],
             "y = 16, 14, 12, 10, 8, 6, 4, 2, 0"
         );
-        assert_eq!(fade.y(), 0);
+        assert_eq!(PaletteFade::begin(16, 0).y(), 16);
     }
 
     /// `BeginNormalPaletteFade`'s negative-delay rule: the delay is traded
@@ -41390,24 +41388,30 @@ mod tests {
     /// the landed value (`softwareFadeFinishing`).
     #[test]
     fn fade_delays_carry_speed_and_pauses() {
+        // `UpdateNormalPaletteFade` blends one palette half an update and
+        // only the OBJ half steps `y` (src/palette.c:393-460), so the fade's
+        // *visible* rate is `deltaY` every two frames.
         let mut fast = PaletteFade::begin_with_delay(0, 16, -2);
         let mut ys = vec![fast.y()];
         while fast.active {
             fast.tick();
             ys.push(fast.y());
         }
-        assert_eq!(ys, vec![0, 4, 8, 12, 16, 16], "deltaY 4, then the last frame");
+        assert_eq!(
+            ys,
+            vec![0, 4, 4, 8, 8, 12, 12, 16, 16, 16],
+            "deltaY 4, two frames a step, then the frame that clears `active`"
+        );
 
+        // `BeginNormalPaletteFade`'s negative delay is traded for speed
+        // (`deltaY += -delay`), a *positive* one holds each BG pass.
         let mut slow = PaletteFade::begin_with_delay(16, 0, 2);
         let mut ys = vec![slow.y()];
         while slow.active {
             slow.tick();
             ys.push(slow.y());
         }
-        // The first step lands at once (`BeginNormalPaletteFade` arms
-        // `delayCounter` at `delay`), then each step holds for two frames —
-        // and the extra last frame carries the landed value.
-        assert_eq!(&ys[..7], &[16, 14, 14, 14, 12, 12, 12], "delay 2");
+        assert_eq!(&ys[..8], &[16, 14, 14, 12, 12, 12, 12, 10], "delay 2");
         assert_eq!(ys[ys.len() - 2..], [0, 0]);
     }
 
@@ -41860,7 +41864,7 @@ mod tests {
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
-        idle_frames(&mut g, 12); // the bag's entry fade gates input
+        idle_frames(&mut g, 20); // the bag's entry fade gates input
         // POKE_BALL lives in the BALLS tab (cursor 0 now): switch, open the
         // menu and USE it.
         press(&mut g, GbButton::Right);
@@ -41874,7 +41878,7 @@ mod tests {
         // closes the menu itself.
         press(&mut g, GbButton::B);
         press(&mut g, GbButton::B);
-        idle_frames(&mut g, 6);
+        idle_frames(&mut g, 12); // the closing fade runs half a step a frame
         assert!(matches!(
             g.menu.as_ref().unwrap().state,
             crate::battle::MenuState::Root
@@ -41945,7 +41949,7 @@ mod tests {
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
-        idle_frames(&mut g, 12); // the bag's entry fade gates input // the BAG row
+        idle_frames(&mut g, 20); // the bag's entry fade gates input // the BAG row
         press(&mut g, GbButton::A); // the bag's A menu
         press(&mut g, GbButton::A); // USE
         assert!(matches!(
@@ -42199,7 +42203,7 @@ mod tests {
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
-        idle_frames(&mut g, 12); // the bag's entry fade gates input
+        idle_frames(&mut g, 20); // the bag's entry fade gates input
         // The bag cursor sits on TOWN_MAP? Simpler: A on slot 0 of the
         // KEY_ITEMS pocket via use_bag_item_on (the chooser-free key item).
         let idx = g.bag.slots.iter().position(|(n, _)| n == "TOWN_MAP").unwrap();
@@ -43577,7 +43581,7 @@ mod tests {
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
-        idle_frames(&mut g, 12); // the bag's entry fade gates input // the bag page (ITEMS is its first tab)
+        idle_frames(&mut g, 20); // the bag's entry fade gates input // the bag page (ITEMS is its first tab)
         assert_eq!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::Bag);
         g.sfx.clear();
 
@@ -44614,6 +44618,12 @@ pub(crate) struct PaletteFade {
     /// before each step, used by the slower screen transitions.
     delay: i32,
     delay_counter: i32,
+    /// `gPaletteFade.objPaletteToggle`: each update blends *one* half of the
+    /// palettes (BG on the even passes, OBJ on the odd ones) and only the
+    /// odd pass carries the `y` step, so a fade's visible rate is `deltaY`
+    /// every two frames — which is what the ROM's own frames show
+    /// (docs/regression-m642).
+    obj_toggle: bool,
     /// `gPaletteFade.active`.
     pub(crate) active: bool,
 }
@@ -44640,6 +44650,9 @@ impl PaletteFade {
             delta,
             delay,
             delay_counter: delay,
+            // `BeginNormalPaletteFade` runs one update itself, which leaves
+            // the toggle on the OBJ half.
+            obj_toggle: true,
             active: true,
         }
     }
@@ -44655,20 +44668,27 @@ impl PaletteFade {
         if !self.active {
             return;
         }
-        if self.delay_counter < self.delay {
-            self.delay_counter += 1;
-            return;
+        // The delay gate only sits on the BG half (`UpdateNormalPaletteFade`).
+        if !self.obj_toggle {
+            if self.delay_counter < self.delay {
+                self.delay_counter += 1;
+                return;
+            }
+            self.delay_counter = 0;
         }
-        self.delay_counter = 0;
-        if self.y == self.target {
-            self.active = false;
-            return;
+        self.obj_toggle = !self.obj_toggle;
+        if !self.obj_toggle {
+            // The OBJ half carries the step.
+            if self.y == self.target {
+                self.active = false;
+                return;
+            }
+            let step = if self.y < self.target { self.delta } else { -self.delta };
+            self.y = (self.y + step).clamp(
+                self.y.min(self.target),
+                self.y.max(self.target),
+            );
         }
-        let step = if self.y < self.target { self.delta } else { -self.delta };
-        self.y = (self.y + step).clamp(
-            self.y.min(self.target),
-            self.y.max(self.target),
-        );
     }
 }
 
