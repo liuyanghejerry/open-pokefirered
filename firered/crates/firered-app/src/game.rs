@@ -7624,6 +7624,16 @@ pub struct FireRedGame {
     /// and `waitmovement 0` waits for the last — and the field input is held
     /// off until every one of them has reached its `step_end`.
     pub movements: Vec<MovementTask>,
+    /// `LockPlayerFieldControls` / `UnlockPlayerFieldControls`
+    /// (src/overworld.c:648-660): a script's `lock` / `lockall` freezes the
+    /// player's controls until the matching `release` / `releaseall`. The ROM
+    /// scripts pair them (a `msgbox` screen usually locks first and releases
+    /// last), while background scripts — the map's `ON_FRAME` checks, the
+    /// record signs — run with the player still free, so this is the flag the
+    /// field reads; `script_run.is_some()` alone is too broad. The port can
+    /// abort a script on a command it does not model, and that abort path
+    /// clears the lock so a half-run script cannot freeze the game for good.
+    pub script_lock: bool,
     /// A cutscene's remaining steps (M560): the hand-written scenes are the
     /// ROM's `msgbox` / `applymovement` / `waitmovement` / `removeobject`
     /// chains, so they run off this little queue.
@@ -8169,6 +8179,7 @@ impl FireRedGame {
             coin_counter: None,
             vending: None,
             movements: Vec::new(),
+            script_lock: false,
             cutscene: None,
             player_script_dir: None,
             pending_cape_brink: None,
@@ -8376,6 +8387,7 @@ impl FireRedGame {
             // port's own gate for both): drivers wait this out instead of
             // guessing frame counts.
             "script": self.script_run.is_some(),
+            "locked": self.script_lock,
             "mode": mode,
             "money": self.money,
             "coins": self.coins,
@@ -12380,6 +12392,11 @@ impl FireRedGame {
                 ScriptFlow::Continue => {}
                 ScriptFlow::Done => {
                     self.script_run = None;
+                    // The ROM keeps a lock nobody released (its scripts always
+                    // pair them) — but this runner can fall off the end on a
+                    // command it does not model, and the field must not stay
+                    // frozen for good.
+                    self.script_lock = false;
                     return;
                 }
             }
@@ -12465,8 +12482,12 @@ impl FireRedGame {
             }
         };
         match stmt.cmd {
-            "lock" | "lockall" => {}
-            "release" | "releaseall" => {}
+            // `ScrCmd_lock`/`ScrCmd_lockall`/`ScrCmd_release*`
+            // (src/scrcmd.c:1207-1237) → `LockPlayerFieldControls`
+            // (src/overworld.c:648-660): the field's held-direction gate reads
+            // this flag, not "a script is running" (M656).
+            "lock" | "lockall" => self.script_lock = true,
+            "release" | "releaseall" => self.script_lock = false,
             "faceplayer" => {
                 if let Some(i) = run.owner {
                     let (px, py) = self.actor.tile();
@@ -22178,6 +22199,56 @@ mod tests {
         assert_eq!([visible(6), visible(7), visible(8), visible(9)], [41, 81, 121, 160]);
         assert_eq!(visible(5), 0, "the palette-swap frame is black");
         assert_eq!(visible(0), 2, "the beam is the row-80 pair");
+    }
+
+    /// Only a script that *asked* for it freezes the player
+    /// (`LockPlayerFieldControls`, src/overworld.c:648-660): the map's
+    /// `ON_FRAME` checks and the record signs run with the player still
+    /// walking, which the port's old "any running script" gate got wrong
+    /// (M656). The runner's own `lock`/`release` arms are pinned by the golden
+    /// traces, whose state now carries `locked` on every frame.
+    #[test]
+    fn only_a_locking_script_freezes_the_player() {
+        let mut g = game_on("PalletTown", 8, 9);
+        let x0 = g.actor.tile().0;
+        g.script_lock = true;
+        let mut input = InputState::new();
+        for _ in 0..8 {
+            input.begin_frame();
+            input.press(GbButton::Right);
+            g.update(&input);
+        }
+        assert_eq!(g.actor.tile().0, x0, "a locked script holds the player");
+        assert!(g.debug_server_state()["locked"].as_bool().unwrap());
+        g.script_lock = false;
+        input.begin_frame();
+        input.press(GbButton::Right);
+        g.update(&input);
+        for _ in 0..20 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert!(g.actor.tile().0 > x0, "and the release hands the field back");
+        // A *running* script without the lock does not: the field keeps the
+        // player (the record signs and `ON_FRAME` checks live here).
+        g.script_run = Some(ScriptRun {
+            label: "Test_Running".to_string(),
+            owner: None,
+            frames: vec![("Test_Running".to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 30,
+        });
+        let x1 = g.actor.tile().0;
+        input.begin_frame();
+        input.press(GbButton::Right);
+        g.update(&input);
+        for _ in 0..20 {
+            input.begin_frame();
+            input.press(GbButton::Right);
+            g.update(&input);
+        }
+        assert!(g.actor.tile().0 > x1, "an unlocked script leaves the field free");
     }
 
     /// The three START-menu rows M655 measured: the same 16-frame fade-out the
@@ -50065,8 +50136,10 @@ impl FireRedGame {
         }
         // Airborne (the starting frame included): the buttons are off until
         // the landing.
-        // A running object script holds the player too (`lock`/`lockall`).
-        let hopping = airborne || self.ledge_hop.is_some() || self.script_run.is_some();
+        // A script that asked for it holds the player too — `lock`/`lockall`,
+        // not merely "a script is running": the map's `ON_FRAME` checks and
+        // the record signs run while the player keeps walking (M656).
+        let hopping = airborne || self.ledge_hop.is_some() || self.script_lock;
         let held = if hopping {
             None
         } else {
