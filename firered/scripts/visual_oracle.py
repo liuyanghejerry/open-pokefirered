@@ -54,6 +54,11 @@ Scenes (stable, NPC-free):
   field_furniture  the map's own furniture (M595): the 1F savestate walked to
       the kitchen counter, whose flavor text (`GetInteractedMetatileScript`)
       comes up in the blue dialogue box — furniture is not a sign.
+  intro_oak  the new-game Oak speech (M596-M599): the ROM savestate is its last
+      paragraph parked on the trailing `\p` with the waiting cursor up — the
+      shared intro backdrop, Oak's portrait on the platform, the standard field
+      box and the typed text all in one screen. The port drives a fresh boot to
+      the same page (its own `intro.page`) and the cursor's phase is docked.
 
 Comparison: both frames are quantized to GBA 5-bit color per channel and
 compared exactly; an offset search (±8 px) separates camera drift from
@@ -82,7 +87,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue"]
 # The move-animation scene's anchor: the running script's own frame (see
 # rom_move_anim_scene_lines). Frame 12 of SCRATCH is mid-lunge on the ROM —
 # the slash sprite and the attacker's displacement are both up.
@@ -115,7 +120,7 @@ SCENE_EXCLUDE = {"pallet_outdoor": [
 # field dialogue's waiting cursor runs a 32-frame cycle (four 8-frame phases,
 # src/text.c's CURSOR_DELAY), so a scene may capture a whole cycle.
 ANIMATED_SCENES = {"pallet_outdoor", "double_battle", "field_dialogue",
-                   "field_sign"}
+                   "field_sign", "intro_oak"}
 # How many phase frames a scene may capture (the comparison walks this many
 # and skips the ones the scene did not record).
 ANIMATED_FRAMES = 32
@@ -338,8 +343,17 @@ def rom_setup_states(work, shots, mgba):
     capture the scene savestates. Deterministic bounded replay — if this
     ever desyncs it fails loudly instead of comparing wrong states."""
     lines = ["wait 1900", "hold START 8", "wait 90", "hold A 4", "wait 60"]
-    for _ in range(146):
+    for i in range(146):
         lines += ["hold A 4", "wait 40"]
+        if i == 29:
+            # The Oak speech's last paragraph: the press that opens this
+            # iteration skips the typewriter to the page's end, so the drive
+            # leaves it fully typed and parked on its trailing `\p` (the
+            # waiting cursor is up) — the `intro_oak` scene's savestate. Taken
+            # with `save` alone: it costs the emulator no frames, and the
+            # scenes after this point are frame-count sensitive (a `shot` here
+            # would shift every later savestate).
+            lines += ["save " + str(work / "states" / "intro_oak.ss1")]
     lines += ROM_SETUP_TAIL
     lines += [
         f"shot {shots / 'setup_bedroom.png'}",
@@ -857,6 +871,13 @@ def rom_scene(work, shots, scene, mgba):
     elif scene == "field_sign":
         run_rom_script(work, rom_field_sign_scene_lines(
             work / "states" / "pallet_outdoor.ss1", png), f"rom_{scene}", mgba)
+    elif scene == "intro_oak":
+        # The savestate is the parked Oak page itself: a plain load + settle.
+        run_rom_script(work, [
+            "load " + str(work / "states" / "intro_oak.ss1"),
+            f"wait {SETTLE_FRAMES}",
+            "shot " + str(png),
+        ], f"rom_{scene}", mgba)
     elif scene == "field_furniture":
         run_rom_script(work, rom_field_furniture_scene_lines(
             work / "states" / "house_1f.ss1", png), f"rom_{scene}", mgba)
@@ -1469,6 +1490,41 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                     png = shots / "ours_battle_move_anim.png"
                     g.cmd(cmd="capture_frame", path=str(png))
                     pngs["battle_move_anim"] = png
+        if "intro_oak" in scenes:
+            # The Oak speech's parked page, the state the ROM's savestate
+            # holds: a fresh boot driven through the guide and Pikachu pages to
+            # the speech's first message, fully typed. The waiting cursor's
+            # phase rides the capture window (ANIMATED_SCENES docks it).
+            if not booted:
+                m01_boot(g)
+                booted = True
+            g.cmd(cmd="newgame")
+            for _ in range(400):
+                st = g.st()
+                intro = st.get("intro") or {}
+                if st.get("mode") != "intro":
+                    break
+                if intro.get("naming"):
+                    g.d.press_sequence(["a"] * 7 + ["down"] * 4 + ["right"] * 2 + ["a"])
+                    g.step(30)
+                    continue
+                page = intro.get("page")
+                shown = intro.get("shown", 0)
+                # The speech's first message ("Hello, there!" … "PROFESSOR."),
+                # fully revealed: the counter is in characters, so the page's
+                # own length is the total the drawn lines add up to.
+                if page == 10 and shown >= 135:
+                    break
+                g.d.press("a")
+                g.step(4)
+            else:
+                raise AssertionError("intro_oak: never reached the parked page")
+            for i in range(ANIMATED_FRAMES):
+                png = shots / f"ours_intro_oak_f{i:02d}.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs.setdefault("intro_oak", png)
+                pngs[f"intro_oak_f{i:02d}"] = png
+                g.step(1)
         if "field_furniture" in scenes:
             # The same 1F square the ROM's drive walks to (1,2) under the
             # kitchen counter; the port only has to stand there facing up.
@@ -1684,7 +1740,8 @@ def main():
     #                    battle screen).
     # Each gets its own server/save.
     own_run = [sc for sc in ("battle_intro", "mail_read_text", "double_battle",
-                             "field_dialogue", "field_sign", "field_furniture")
+                             "field_dialogue", "field_sign", "field_furniture",
+                             "intro_oak")
                if sc in scenes]
     other = [sc for sc in scenes if sc not in own_run]
     ours_pngs = rust_scenes(work, shots, other) if other else {}
