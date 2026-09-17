@@ -625,29 +625,36 @@ fn blit_intro_sprite(fb: &mut FrameBuffer, sprite: &[u8], w: i32, h: i32, x0: i3
     }
 }
 
-/// The standard 6x4-tile YES/NO window (decomp `DisplayYesNoMenuDefaultYes`,
-/// the same `sYesNoWinTemplate` `CreateYesNoMenu` draws): 48x32 px at
-/// (168, 72), `gText_YesNo` ("YES\nNO") on 14-px rows with the menu cursor
-/// left of the picked one.
+/// The 6x4-tile YES/NO window (`CreateYesNoMenu` over `sYesNo_WindowTemplate`,
+/// new_menu_helpers.c:48/648): the frame-0 user window at (21, 9) = (168, 72)
+/// with its 48x32 field, `gText_YesNo` on `maxLetterHeight + lineSpacing` =
+/// 14-px rows at the pen `GetMenuCursorDimensionByFont(FONT_NORMAL, 0) + left`
+/// = (8, 2), and the pick arrow — the printer's own `gText_SelectorArrow2` —
+/// at the window's (0, 2), 14 px per row. Every number here is off the ROM's
+/// own starter-confirm frame (docs/regression-m626).
 fn draw_yes_no_window(fb: &mut FrameBuffer, labels: &[&str], cursor: usize) {
-    let bg = Rgba::rgb(0xF8, 0xF8, 0xF8);
-    let border = Rgba::rgb(0x60, 0x60, 0x60);
-    let (wx, wy, ww, wh) = (168i32, 72i32, 48i32, 32i32);
-    for y in wy..wy + wh {
-        for x in wx..wx + ww {
-            let edge = y == wy || y == wy + wh - 1 || x == wx || x == wx + ww - 1;
-            fb.set_pixel(x as u32, y as u32, if edge { border } else { bg });
-        }
-    }
+    let (wx, wy) = (168i32, 72i32);
+    crate::battle::draw_user_window(fb, wx, wy, 48, 32);
+    // The window's palette: FONT_NORMAL's foreground/shadow — the dark grey
+    // ink and the light grey drop shadow the frame's own tiles carry.
+    let (ink, shadow) = (text_window_ink(), text_window_shadow());
     for (i, label) in labels.iter().enumerate() {
-        draw_latin_text(fb, label, wx + 12, wy + 2 + i as i32 * 14);
-    }
-    let cy = wy + 6 + cursor as i32 * 14;
-    for row in 0..7i32 {
-        let half = (3 - (row - 3).abs()).max(0);
-        for dx in 0..half {
-            fb.set_pixel((wx + 5 + dx) as u32, (cy + row) as u32, Rgba::rgb(0x20, 0x20, 0x20));
+        let row = wy + 2 + i as i32 * 14;
+        crate::battle::draw_text_shadow_ls(fb, wx + 8, row, label, ink, shadow, 0);
+        if i == cursor {
+            crate::battle::draw_text_shadow_ls(fb, wx, row, "▶", ink, shadow, 0);
         }
+    }
+}
+
+/// The rival's starter (`PalletTown_ProfessorOaksLab_EventScript_RivalPicksStarter`
+/// → the three-way pick at scripts.inc:1141-1180): he takes the type that beats
+/// the player's.
+fn rival_counter_pick(species: &str) -> &'static str {
+    match species {
+        "BULBASAUR" => "CHARMANDER",
+        "SQUIRTLE" => "BULBASAUR",
+        _ => "SQUIRTLE",
     }
 }
 
@@ -6310,6 +6317,14 @@ enum ChoiceAction {
     /// `firered_data::story_text` (`is_question` scripts): the answer lands in
     /// `VAR_RESULT`, which is what those rows are keyed on.
     StoryQuestion(String),
+    /// The lab starter ball's `showmonpic` + "you're claiming …?" ask
+    /// (`PalletTown_ProfessorOaksLab_EventScript_Confirm*`): YES runs the
+    /// gift chain.
+    StarterConfirm,
+    /// …and the `Text_GiveNicknameToThisMon` ask that follows it
+    /// (`EventScript_ChoseStarter`, scripts.inc:1129): YES opens the
+    /// nickname keyboard on party slot 0.
+    StarterNickname,
 }
 
 /// Typewriter dialogue: pages of lines from a [`GameText`], one char shown per
@@ -7198,6 +7213,13 @@ pub struct FireRedGame {
     /// index being named plus the name it had, so the script can tell the
     /// two epilogues apart (`NameRaterWasNicknameChanged`).
     pub nickname_target: Option<(usize, String)>,
+    /// The starter's gift line is on screen and `Text_GiveNicknameToThisMon`
+    /// comes next (`EventScript_ChoseStarter`, scripts.inc:1125-1133).
+    pending_starter_nickname: bool,
+    /// …and the keyboard it opened is the starter's, so its END hands the
+    /// scene to `EventScript_RivalPicksStarter` rather than the rater's
+    /// epilogue.
+    starter_nickname_keyboard: bool,
     /// New-game cut-scene (controls guide + Pikachu pages + Oak speech +
     /// naming), drawn instead of the world until it finishes.
     pub intro: Option<IntroScene>,
@@ -7571,6 +7593,8 @@ impl FireRedGame {
             bike_riding: false,
             name_entry: None,
             nickname_target: None,
+            pending_starter_nickname: false,
+            starter_nickname_keyboard: false,
             notice: None,
             map_banner: None,
             warp_anim: None,
@@ -10762,6 +10786,8 @@ impl FireRedGame {
                 self.vars.set("VAR_RESULT", if yes { 1 } else { 2 });
                 self.say_branch_line(&script);
             }
+            Some(ChoiceAction::StarterConfirm) => self.starter_confirm_answer(yes),
+            Some(ChoiceAction::StarterNickname) => self.starter_nickname_answer(yes),
             Some(ChoiceAction::PrizeConfirm) => {
                 // The answer runs the counter's own `TryGivePrize`.
                 if let Some(mut pm) = self.prize_menu.take() {
@@ -16556,6 +16582,81 @@ impl FireRedGame {
         if !self.dex_caught.iter().any(|s| s == species) {
             self.dex_caught.push(species.to_string());
         }
+    }
+
+    /// The starter ball's answer (scripts.inc:1092-1140): NO is
+    /// `EventScript_DeclinedStarter` — the pic box goes down and the ball stays
+    /// where it was. YES is `EventScript_ChoseStarter`: the pic down, the mon
+    /// created in slot 0, Oak's "energetic" line, the received jingle, and the
+    /// nickname question (with the rival's own pick behind it).
+    fn starter_confirm_answer(&mut self, yes: bool) {
+        let Some((species, _, _)) = self.field_mon_pic.take() else {
+            return;
+        };
+        if !yes {
+            return;
+        }
+        let moves: &[&str] = match species.as_str() {
+            "BULBASAUR" => &["TACKLE", "GROWL"],
+            "SQUIRTLE" => &["TACKLE", "TAIL_WHIP"],
+            _ => &["SCRATCH", "GROWL"],
+        };
+        self.party.clear();
+        let mut starter = firered_data::Mon::new(&self.pokedex, &species, 5, moves);
+        self.roll_gift_personality(&mut starter);
+        self.party.push(starter);
+        self.story_flags.push("starter_chosen".into());
+        // VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB: 2 is "starter chosen",
+        // 3 the rival's own pick — the two happen in one scene here, so both
+        // land at once (decomp sets 2 at scripts.inc:225 and 3 at :1175);
+        // the lab's south row is armed on 2/3.
+        self.vars
+            .set("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 3);
+        // The starter pick drives the roaming beast's species
+        // (roamer.c GetRoamerSpecies).
+        self.story_flags.push(format!("starter_{}", species));
+        self.dex_catch(&species);
+        self.story_flags
+            .push(format!("rival_starter_{}", rival_counter_pick(&species)));
+        self.sfx.fanfare(firered_data::sfx::MUS_OBTAIN_KEY_ITEM);
+        self.dialogue = Some(Dialogue::new(&format!(
+            "This POKéMON is really quite\\nenergetic!\\p{} received the {}\\nfrom PROF. OAK!",
+            self.player_name, species,
+        )));
+        self.pending_starter_nickname = true;
+    }
+
+    /// `Text_GiveNicknameToThisMon`'s answer (scripts.inc:1129-1133): YES runs
+    /// `EventScript_GiveNicknameToStarter`'s `ChangePokemonNickname` on
+    /// VAR_0x8004 = 0 (the keyboard the NAME RATER opens), and either answer
+    /// hands the scene to the rival's own pick.
+    fn starter_nickname_answer(&mut self, yes: bool) {
+        if yes {
+            if let Some(m) = self.party.first() {
+                let current = m.display_name().to_string();
+                self.nickname_target = Some((0, current.clone()));
+                self.starter_nickname_keyboard = true;
+                self.name_entry = Some(NameEntry::new_nickname(&current));
+                return; // the keyboard's END runs `rival_picks_starter`
+            }
+        }
+        self.rival_picks_starter();
+    }
+
+    /// `PalletTown_ProfessorOaksLab_EventScript_RivalPicksStarter`
+    /// (scripts.inc:1141-1180): the rival announces his counter-pick, takes it
+    /// and walks off to the door.
+    fn rival_picks_starter(&mut self) {
+        let rival_species = self
+            .story_flags
+            .iter()
+            .find_map(|f| f.strip_prefix("rival_starter_"))
+            .unwrap_or("SQUIRTLE")
+            .to_string();
+        self.dialogue = Some(Dialogue::new(&format!(
+            "{}: I'll take this one, then!\\p{} received the {}\\nfrom PROF. OAK!\\p{}: My POKéMON looks a lot\\ntougher than yours.",
+            self.rival_name, self.rival_name, rival_species, self.rival_name,
+        )));
     }
 
     /// Hall of Fame readout: the latest champion run's party, or a gentle
@@ -29704,18 +29805,31 @@ mod tests {
         assert!(switched, "backup auto-switched in");
     }
 
-    /// Pallet lab starter balls: choose BULBASAUR/SQUIRTLE before anything
-    /// else; afterwards they're plain decorations.
+    /// Pallet lab starter balls (scripts.inc:1085-1140): the ball's pic box and
+    /// Oak's MSGBOX_YESNO come first, the mon is only handed over on YES, and
+    /// the nickname question follows the gift. Afterwards they're plain
+    /// decorations.
     #[test]
     fn oak_lab_starter_choice() {
         let mut g = fresh_game("PalletTown_ProfessorOaksLab", 8, 5);
         g.player_name = "RED".into(); // skip the naming screen
         press(&mut g, GbButton::Up); // face the BULBASAUR ball (8,4)
         press(&mut g, GbButton::A);
+        // `showmonpic PLAYER_STARTER_SPECIES, 10, 3` + MSGBOX_YESNO: the pic
+        // box is up, the question waits, and nothing is given yet.
+        assert_eq!(
+            g.field_mon_pic.as_ref().map(|(s, _, _)| s.as_str()),
+            Some("BULBASAUR"),
+            "the ball shows its mon"
+        );
+        assert!(g.party.is_empty(), "no mon before the answer");
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
         assert!(
             g.party.len() == 1 && g.party[0].species == "BULBASAUR" && g.party[0].level == 5,
             "bulbasaur partner chosen"
         );
+        assert!(g.field_mon_pic.is_none(), "the pic box comes down");
         assert!(g.party[0].moves.iter().any(|(n, _)| n == "TACKLE"));
         assert!(g.story_flags.iter().any(|f| f == "starter_chosen"));
         // Gift mons roll a real personality word (M311): the nature is
@@ -29725,6 +29839,22 @@ mod tests {
         // The rival takes the counter starter (FRLG: player Bulbasaur ->
         // rival Charmander).
         assert!(g.story_flags.iter().any(|f| f == "rival_starter_CHARMANDER"));
+        // `Text_GiveNicknameToThisMon` (scripts.inc:1129): NO keeps the
+        // species name and hands the scene to the rival's own pick.
+        until_choice(&mut g);
+        assert!(
+            g.dialogue.as_ref().is_some_and(|d| d.text().contains("nickname")),
+            "the gift asks about the nickname"
+        );
+        press(&mut g, GbButton::B); // NO
+        assert!(g.name_entry.is_none(), "NO never opens the keyboard");
+        assert!(
+            g.dialogue
+                .as_ref()
+                .is_some_and(|d| d.text().contains("I'll take this one")),
+            "the rival announces his pick"
+        );
+        close_dialogue(&mut g);
         // Second ball now refuses (starter already chosen).
         let mut g2 = fresh_game("PalletTown_ProfessorOaksLab", 10, 5);
         g2.player_name = "RED".into();
@@ -29736,6 +29866,34 @@ mod tests {
             g2.party.iter().all(|m| m.species == "CHARMANDER") || g2.party.is_empty(),
             "no second starter"
         );
+    }
+
+    /// The starter's other two exits: NO leaves the ball alone
+    /// (`EventScript_DeclinedStarter`) and the nickname YES opens the
+    /// keyboard pre-filled with the species name (`EventScript_GiveNicknameToStarter`
+    /// → `ChangePokemonNickname` on party slot 0).
+    #[test]
+    fn oak_lab_starter_declined_and_nicknamed() {
+        let mut g = fresh_game("PalletTown_ProfessorOaksLab", 10, 5);
+        g.player_name = "RED".into();
+        press(&mut g, GbButton::Up); // face the CHARMANDER ball (10,4)
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::Down); // cursor onto NO
+        press(&mut g, GbButton::A);
+        assert!(g.party.is_empty(), "NO takes nothing");
+        assert!(g.field_mon_pic.is_none(), "and puts the pic box away");
+        assert!(!g.story_flags.iter().any(|f| f == "starter_chosen"));
+        close_dialogue(&mut g);
+
+        // Same ball again, YES this time, then YES to the nickname.
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES to the nickname
+        let entry = g.name_entry.as_ref().expect("the keyboard opens");
+        assert_eq!(entry.name(), "CHARMANDER", "pre-filled with the species name");
     }
 
     /// Route 1 mart clerk (FRLG Route1_EventScript_MartClerk): the sample
@@ -29833,6 +29991,10 @@ mod tests {
         g.rival_name = "BLUE".into();
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A); // choose BULBASAUR
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES to the claim question
+        until_choice(&mut g);
+        press(&mut g, GbButton::B); // NO to the nickname
         for _ in 0..30 {
             if g.dialogue.is_none() {
                 break;
@@ -38583,7 +38745,11 @@ mod tests {
         // Choose BULBASAUR via the ball at (8,4).
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES to Oak's claim question
         assert_eq!(g.party[0].species, "BULBASAUR");
+        until_choice(&mut g);
+        press(&mut g, GbButton::B); // NO to the nickname
         // Page through Oak's confirmation + rival-takes-his dialogue.
         for _ in 0..30 {
             if g.dialogue.is_none() {
@@ -45186,6 +45352,14 @@ impl FireRedGame {
                     if let Some(m) = self.party.get_mut(mon) {
                         m.nickname = typed.clone();
                     }
+                    // The starter's own keyboard hands the scene to the rival's
+                    // pick instead of the rater's epilogue (scripts.inc:1133).
+                    if self.starter_nickname_keyboard {
+                        self.starter_nickname_keyboard = false;
+                        self.name_entry = None;
+                        self.rival_picks_starter();
+                        return;
+                    }
                     let name = if typed.is_empty() { old.clone() } else { typed };
                     // The script's two epilogues: the name changed or it did
                     // not (NameRaterWasNicknameChanged).
@@ -45272,6 +45446,22 @@ impl FireRedGame {
                 }
                 if !keep {
                     self.dialogue = None;
+                    // The starter's received line closes onto
+                    // `Text_GiveNicknameToThisMon`'s YES/NO
+                    // (EventScript_ChoseStarter, scripts.inc:1125-1133).
+                    if self.pending_starter_nickname {
+                        self.pending_starter_nickname = false;
+                        let species = self
+                            .party
+                            .first()
+                            .map(|m| m.species.clone())
+                            .unwrap_or_default();
+                        self.pending_choice = Some(ChoiceAction::StarterNickname);
+                        self.dialogue = Some(Dialogue::with_choice(
+                            &format!("Do you want to give a nickname to\\nthis {species}?"),
+                            &["YES", "NO"],
+                        ));
+                    }
                     // Oak's intercept ends by leading the player into the lab
                     // (PalletTown_EventScript_OakTrigger warps to the starter
                     // scene: MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB 6,12).
@@ -46852,22 +47042,23 @@ impl FireRedGame {
                     }
                     return;
                 }
-                // Pallet lab starter balls (FRLG): confirm the choice with
-                // Oak's exact words, then the rival takes the counter-pick.
+                // Pallet lab starter balls (scripts.inc:1085-1106): the ball's
+                // pic box comes up, Oak asks his MSGBOX_YESNO question, and
+                // only YES runs the gift chain (`ChoseStarter`).
                 if self.npcs[i].script == "PalletTown_ProfessorOaksLab_EventScript_BulbasaurBall"
                     || self.npcs[i].script == "PalletTown_ProfessorOaksLab_EventScript_SquirtleBall"
                     || self.npcs[i].script
                         == "PalletTown_ProfessorOaksLab_EventScript_CharmanderBall"
                 {
-                    let (species, moves, confirm): (&str, &[&str], &str) =
+                    let (species, confirm): (&str, &str) =
                         if self.npcs[i].script.contains("Bulbasaur") {
-                            ("BULBASAUR", &["TACKLE", "GROWL"],
+                            ("BULBASAUR",
                              "Ah! BULBASAUR is your choice.\\nYou should raise it patiently.\\pSo, {P}, you're claiming the\\nGRASS POKéMON BULBASAUR?")
                         } else if self.npcs[i].script.contains("Squirtle") {
-                            ("SQUIRTLE", &["TACKLE", "TAIL_WHIP"],
+                            ("SQUIRTLE",
                              "Ah! SQUIRTLE is your choice.\\nYou should raise it patiently.\\pSo, {P}, you're claiming the\\nWATER POKéMON SQUIRTLE?")
                         } else {
-                            ("CHARMANDER", &["SCRATCH", "GROWL"],
+                            ("CHARMANDER",
                              "Ah! CHARMANDER is your choice.\\nYou should raise it patiently.\\pSo, {P}, you're claiming the\\nFIRE POKéMON CHARMANDER?")
                         };
                     if self.story_flags.iter().any(|f| f == "starter_chosen") {
@@ -46876,40 +47067,25 @@ impl FireRedGame {
                             "That's OAK's last POKéMON.",
                         ));
                     } else {
-                        self.party.clear();
-                        let mut starter = firered_data::Mon::new(&self.pokedex, species, 5, moves);
-                        self.roll_gift_personality(&mut starter);
-                        self.party.push(starter);
-                        self.story_flags.push("starter_chosen".into());
-                        // VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB: 2 is
-                        // "starter chosen", 3 the rival's own pick — the two
-                        // happen in one scene here, so both land at once
-                        // (decomp sets 2 at scripts.inc:225 and 3 at :1175);
-                        // the lab's south row is armed on 2/3.
-                        self.vars
-                            .set("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 3);
-                        // The starter pick drives the roaming beast's species
-                        // (roamer.c GetRoamerSpecies).
-                        self.story_flags.push(format!("starter_{}", species));
-                        self.dex_catch(species);
-                        let rival_species = if species == "BULBASAUR" {
-                            "CHARMANDER"
-                        } else if species == "SQUIRTLE" {
-                            "BULBASAUR"
-                        } else {
-                            "SQUIRTLE"
-                        };
-                        self.story_flags.push(format!("rival_starter_{}", rival_species));
-                        self.dialogue = Some(Dialogue::new(&format!(
-                            "{}\\pThis POKéMON is really quite\\nenergetic!\\p{} received the {}\\nfrom PROF. OAK!\\p{}: I'll take this one, then!\\p{} received the {}\\nfrom PROF. OAK!\\p{}: My POKéMON looks a lot\\ntougher than yours.",
-                            confirm.replace("{P}", &self.player_name),
-                            self.player_name,
-                            species,
-                            self.rival_name,
-                            self.rival_name,
-                            rival_species,
-                            self.rival_name,
-                        )));
+                        // `showmonpic PLAYER_STARTER_SPECIES, 10, 3` then the
+                        // MSGBOX_YESNO ask (scripts.inc:1085-1093): the mon's
+                        // own pic box stays up under the question, and YES is
+                        // the cursor `CreateYesNoMenu` starts on. The gift
+                        // itself waits for the answer. The scene opens with
+                        // Oak turned to his right and the text set to the
+                        // male NPC colour (`textcolor NPC_TEXT_COLOR_MALE`).
+                        // ({P} stands in for the ROM's {PLAYER} — the base
+                        // printer strips the braces it does not know.)
+                        for n in self.npcs.iter_mut() {
+                            if n.sprite_name == "prof_oak" {
+                                n.facing = Direction::Right;
+                            }
+                        }
+                        self.speaker_color = firered_data::SpeakerColor::Male;
+                        let ask = confirm.replace("{P}", &self.player_name);
+                        self.field_mon_pic = Some((species.to_string(), 10, 3));
+                        self.pending_choice = Some(ChoiceAction::StarterConfirm);
+                        self.dialogue = Some(Dialogue::with_choice(&ask, &["YES", "NO"]));
                     }
                     return;
                 }
@@ -48312,14 +48488,17 @@ impl FireRedGame {
             draw_coins_box(fb, (y + 1) * 8, self.coins);
         }
 
-        // `showmonpic`'s pic box (M577): an 8x8-tile window at (x, y) with
-        // the mon's own front pic over it (`ScriptMenu_ShowPokemonPic`,
-        // src/script_menu.c:1065-1080), under the dialogue.
+        // `showmonpic`'s pic box (`ScriptMenu_ShowPokemonPic`,
+        // src/script_menu.c:1065-1083): `CreateWindowFromRect(x, y, 8, 8)` is
+        // an 8x8-tile *std-framed* window at tile (x+1, y+1) — the same
+        // frame-0 user window the YES/NO box draws, white field and all — with
+        // `CreateMonSprite_PicBox`'s art centred on it at 8x+40, 8y+40. (The
+        // ROM frame measured in docs/regression-m626 has the frame's outline
+        // at x = 8x+1, i.e. the window content rect is 8 px inside the `x`
+        // tile, not on it.)
         if let Some((species, x, y)) = &self.field_mon_pic {
             let (px, py) = (x * 8, y * 8);
-            let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
-            let border = Rgba::rgb(0x40, 0x40, 0x40);
-            crate::battle::draw_panel(fb, px, py, 80, 80, panel, border);
+            crate::battle::draw_user_window(fb, px + 8, py + 8, 64, 64);
             if let Some(art) =
                 firered_data::icons::IconDb::shared().front_for(species, 0)
             {

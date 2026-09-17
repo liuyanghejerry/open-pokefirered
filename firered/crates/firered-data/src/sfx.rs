@@ -312,6 +312,9 @@ pub const MUS_HEAL: u16 = 256;
 pub const MUS_LEVEL_UP: u16 = 257;
 pub const MUS_EVOLVED: u16 = 259;
 pub const MUS_OBTAIN_TMHM: u16 = 261;
+/// `MUS_OBTAIN_KEY_ITEM` (songs.h:326, MUS_FAN5): the key-item jingle — the
+/// starter's gift and the RUNNING SHOES play it.
+pub const MUS_OBTAIN_KEY_ITEM: u16 = 318;
 pub const MUS_EVOLUTION_INTRO: u16 = 263;
 pub const MUS_EVOLUTION: u16 = 264;
 pub const MUS_VS_WILD: u16 = 298;
