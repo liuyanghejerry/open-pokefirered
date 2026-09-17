@@ -569,6 +569,14 @@ impl MapRegistry {
         &self.maps[self.by_name[name]]
     }
 
+    /// `find`, mutably: the tileset-animation writer needs every *visible*
+    /// copy of an animated tileset (the neighbour maps drawn across a
+    /// connection keep their own decoded tile data).
+    pub fn find_mut(&mut self, name: &str) -> Option<&mut GameMap> {
+        let i = *self.by_name.get(name)?;
+        self.maps.get_mut(i)
+    }
+
     /// `get` without panicking on unknown names.
     pub fn find(&self, name: &str) -> Option<&GameMap> {
         self.by_name.get(name).map(|&i| &self.maps[i])
