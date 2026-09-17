@@ -5746,11 +5746,15 @@ pub struct FireRedGame {
     /// A woken SNORLAX battle just ran: on a win or a flee it "returns to the
     /// mountains" (EventScript_FoughtSnorlax).
     pending_snorlax_aftermath: bool,
-    /// Tileset animation tables (src/tileset_anims.c) and this map's counters:
-    /// (primary, secondary) — both reset on map load, wrapping at the
-    /// tileset's cycle length.
+    /// Tileset animation tables (src/tileset_anims.c) and the phase of every
+    /// tileset currently on screen. The ROM animates the *loaded* tileset in
+    /// VRAM, which the current map and its connected neighbours all draw
+    /// from; the port keeps a decoded copy of the tiles per map (the current
+    /// map is itself a clone), so the phase is keyed by tileset and every
+    /// visible copy is written each frame (M592: Pallet Town's southern water
+    /// — Route 21's copy of the same tileset — sat still).
     tileset_anims: firered_data::tileset_anims::Anims,
-    tileset_anim_counters: (u16, u16),
+    tileset_anim_counters: std::collections::HashMap<String, u16>,
     /// Pokémon Center PC: boxed monsters and deposited items.
     /// The 14-box PC storage (decomp struct PokemonStorage); the cursor
     /// is the box the terminal currently shows.
@@ -6285,7 +6289,7 @@ impl FireRedGame {
             maniac_learned: None,
             pending_snorlax_aftermath: false,
             tileset_anims: firered_data::tileset_anims::Anims::load(),
-            tileset_anim_counters: (0, 0),
+            tileset_anim_counters: std::collections::HashMap::new(),
             pc_boxes: {
                 // InitPokemonStorage: 14 empty boxes, default names
                 // "BOX1".."BOX14", wallpaper cycling boxId % 4.
@@ -17605,7 +17609,7 @@ impl FireRedGame {
             self.vars.set("VAR_TEMP_2", 1);
         }
         // Tileset animations restart with the map (InitTilesetAnim_*).
-        self.tileset_anim_counters = (0, 0);
+        self.tileset_anim_counters.clear();
         // Vermilion Gym: OnTransition (InitTrashCans) re-rolls which two cans
         // hide the electric locks while they are unsolved; OnLoad paints the
         // beams from this visit's progress.
@@ -19025,26 +19029,76 @@ impl FireRedGame {
     /// One frame of the tileset-animation dispatchers for this map's primary
     /// and secondary tilesets (src/tileset_anims.c UpdateTilesetAnimations).
     fn tick_tileset_anims(&mut self) {
-        let (primary, secondary) = self.map.tileset_keys();
-        let mut writes: Vec<(usize, [u8; 64])> = Vec::new();
-        let mut advance = |anims: &firered_data::tileset_anims::Anims,
-                           counter: &mut u16,
-                           key: &str,
-                           writes: &mut Vec<(usize, [u8; 64])>| {
-            let cycle = anims.cycle(key);
+        // The tilesets on screen: the current map's two, plus each connected
+        // neighbour's (its rows are drawn across the edge). One phase per
+        // tileset, however many visible maps carry it.
+        let mut keys: Vec<String> = Vec::new();
+        {
+            let mut add = |m: &firered_data::GameMap, keys: &mut Vec<String>| {
+                let (primary, secondary) = m.tileset_keys();
+                for k in [primary, secondary] {
+                    if !keys.iter().any(|x| *x == k) {
+                        keys.push(k);
+                    }
+                }
+            };
+            add(&self.map, &mut keys);
+            for c in &self.events.connections {
+                if let Some(name) = &c.map_name {
+                    if let Some(m) = self.registry.find(name) {
+                        add(m, &mut keys);
+                    }
+                }
+            }
+        }
+        let neighbours: Vec<String> = self
+            .events
+            .connections
+            .iter()
+            .filter_map(|c| c.map_name.clone())
+            .collect();
+        // `None` targets the current map's own copy; `Some(name)` a neighbour's.
+        let mut writes: Vec<(Option<String>, usize, [u8; 64])> = Vec::new();
+        for key in keys {
+            let cycle = self.tileset_anims.cycle(&key);
             if cycle == 0 {
-                return;
+                continue;
             }
-            *counter += 1;
-            if *counter >= cycle {
-                *counter = 0;
+            let counter = {
+                let c = self.tileset_anim_counters.entry(key.clone()).or_insert(0);
+                *c += 1;
+                if *c >= cycle {
+                    *c = 0;
+                }
+                *c
+            };
+            let (primary, secondary) = self.map.tileset_keys();
+            if primary == key || secondary == key {
+                self.tileset_anims
+                    .apply(&key, counter, &mut |idx, px| writes.push((None, idx, *px)));
             }
-            anims.apply(key, *counter, &mut |idx, px| writes.push((idx, *px)));
-        };
-        advance(&self.tileset_anims, &mut self.tileset_anim_counters.0, &primary, &mut writes);
-        advance(&self.tileset_anims, &mut self.tileset_anim_counters.1, &secondary, &mut writes);
-        for (idx, px) in writes {
-            self.map.set_tile(idx, &px);
+            for name in &neighbours {
+                let Some(m) = self.registry.find(name) else {
+                    continue;
+                };
+                let (primary, secondary) = m.tileset_keys();
+                if primary == key || secondary == key {
+                    let owner = Some(name.clone());
+                    self.tileset_anims.apply(&key, counter, &mut |idx, px| {
+                        writes.push((owner.clone(), idx, *px))
+                    });
+                }
+            }
+        }
+        for (owner, idx, px) in writes {
+            match owner {
+                None => self.map.set_tile(idx, &px),
+                Some(name) => {
+                    if let Some(m) = self.registry.find_mut(&name) {
+                        m.set_tile(idx, &px);
+                    }
+                }
+            }
         }
     }
 
@@ -19949,6 +20003,51 @@ mod tests {
         assert!(
             border > 0,
             "the border band past the map edge is static: own changed {own}px"
+        );
+    }
+
+    /// 用户报的现象：**Pallet Town 最底部看下面的水，只有一部分 tile 在动**。
+    ///
+    /// 下面那一带画的是南邻 Route 21 的 tile（`tile_source` 走连接），而两张图
+    /// 用的是同一套 tileset、端口却各解码一份——动画只写当前图那一份时，邻居那
+    /// 份就永远是静止的。这条测试站到 (12,19)（最后一行），比较屏幕最下方那一带
+    /// 相隔 20 帧的两帧。
+    #[test]
+    fn the_water_below_pallet_town_animates() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("PalletTown", 12, 19);
+        let mut input = InputState::new();
+        let shot = |g: &mut FireRedGame| {
+            let mut fb = FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::rgb(0, 0, 0),
+            );
+            g.draw(&mut fb);
+            fb
+        };
+        let a = shot(&mut g);
+        for _ in 0..20 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        let b = shot(&mut g);
+        // The neighbour's rows start at screen y = (20 * 16) - cam_y; the
+        // camera centres the player, so the last ~40 rows are Route 21.
+        let band = |fb: &FrameBuffer, y0: i32| -> Vec<[u8; 4]> {
+            let mut v = Vec::new();
+            for y in y0..SCREEN_H {
+                for x in 0..SCREEN_W {
+                    let i = (y as usize * SCREEN_W as usize + x as usize) * 4;
+                    v.push([fb.data[i], fb.data[i + 1], fb.data[i + 2], fb.data[i + 3]]);
+                }
+            }
+            v
+        };
+        let changed = |x: &[[u8; 4]], y: &[[u8; 4]]| x.iter().zip(y).filter(|(p, q)| p != q).count();
+        let below = changed(&band(&a, 152), &band(&b, 152));
+        assert!(
+            below > 0,
+            "the water below Pallet Town's edge (Route 21's copy of the tileset) is static"
         );
     }
 
