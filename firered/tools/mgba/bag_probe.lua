@@ -10,11 +10,13 @@
 --   * `StartMenu_FadeScreenIfLeavingOverworld` → `FadeScreen(FADE_TO_BLACK,
 --     0)` (src/start_menu.c:444-455), the START menu's own 16-frame dim;
 --   * `CB2_BagMenuFromStartMenu` → `GoToBagMenu` → `CB2_OpenBagMenu`'s
---     `LoadBagMenuGraphics` (src/item_menu.c:371-521) holding the screen
+--     `LoadBagMenuGraphics` (src/item_menu.c:384-521) holding the screen
 --     black while the bag's gfx/tilemap/palettes/sprites load;
 --   * `ShowBagOrBeginWin0OpenTask` (`BlendPalettes(PALETTES_ALL, 16,
 --     RGB_BLACK)` then `BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0,
---     RGB_BLACK)`, src/item_menu.c:917-944), the bag fading up from black.
+--     RGB_BLACK)`, src/item_menu.c:915-939), the bag fading up from black;
+--     its `Task_AnimateWin0v` (:934-936, :955-968) also wipes the screen in
+--     over ten frames, 16 rows at a time from the bottom.
 local function frames(n) for _ = 1, n do emu:runFrame() end end
 local function hold(k, n) emu:addKey(k); frames(n); emu:clearKey(k) end
 
