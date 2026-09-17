@@ -59,6 +59,12 @@ Scenes (stable, NPC-free):
       shared intro backdrop, Oak's portrait on the platform, the standard field
       box and the typed text all in one screen. The port drives a fresh boot to
       the same page (its own `intro.page`) and the cursor's phase is docked.
+  intro_pikachu  the new-game Pikachu page 1 (M604-M605): the ROM savestate is
+      that page fully typed — the pika art behind the transparent window, the
+      three animated pieces, the blinking cursor and the top bar. The port
+      drives a fresh boot to the same page (`intro.page == 7`) and lets the
+      typewriter finish; the sprite frames and the cursor's bob ride the
+      32-frame capture window (`ANIMATED_SCENES` docks them).
 
 Comparison: both frames are quantized to GBA 5-bit color per channel and
 compared exactly; an offset search (±8 px) separates camera drift from
@@ -87,7 +93,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue"]
 # The move-animation scene's anchor: the running script's own frame (see
 # rom_move_anim_scene_lines). Frame 12 of SCRATCH is mid-lunge on the ROM —
 # the slash sprite and the attacker's displacement are both up.
@@ -120,7 +126,7 @@ SCENE_EXCLUDE = {"pallet_outdoor": [
 # field dialogue's waiting cursor runs a 32-frame cycle (four 8-frame phases,
 # src/text.c's CURSOR_DELAY), so a scene may capture a whole cycle.
 ANIMATED_SCENES = {"pallet_outdoor", "double_battle", "field_dialogue",
-                   "field_sign", "intro_oak"}
+                   "field_sign", "intro_oak", "intro_pikachu"}
 # How many phase frames a scene may capture (the comparison walks this many
 # and skips the ones the scene did not record).
 ANIMATED_FRAMES = 32
@@ -345,6 +351,13 @@ def rom_setup_states(work, shots, mgba):
     lines = ["wait 1900", "hold START 8", "wait 90", "hold A 4", "wait 60"]
     for i in range(146):
         lines += ["hold A 4", "wait 40"]
+        if i == 7:
+            # The Pikachu intro's first page: by this iteration's press the
+            # page is up with its text typed out (the guide pages behind it
+            # are 7 screens, so the three Pikachu pages are iterations 7-9) —
+            # the `intro_pikachu` scene's savestate, and like the Oak one it
+            # costs the emulator no frames.
+            lines += ["save " + str(work / "states" / "intro_pikachu.ss1")]
         if i == 29:
             # The Oak speech's last paragraph: the press that opens this
             # iteration skips the typewriter to the page's end, so the drive
@@ -875,6 +888,15 @@ def rom_scene(work, shots, scene, mgba):
         # The savestate is the parked Oak page itself: a plain load + settle.
         run_rom_script(work, [
             "load " + str(work / "states" / "intro_oak.ss1"),
+            f"wait {SETTLE_FRAMES}",
+            "shot " + str(png),
+        ], f"rom_{scene}", mgba)
+    elif scene == "intro_pikachu":
+        # The savestate is the typed Pikachu page 1: a plain load + settle. The
+        # three pieces' own animation and the cursor's bob ride the port's
+        # capture window (ANIMATED_SCENES).
+        run_rom_script(work, [
+            "load " + str(work / "states" / "intro_pikachu.ss1"),
             f"wait {SETTLE_FRAMES}",
             "shot " + str(png),
         ], f"rom_{scene}", mgba)
@@ -1524,6 +1546,44 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 g.cmd(cmd="capture_frame", path=str(png))
                 pngs.setdefault("intro_oak", png)
                 pngs[f"intro_oak_f{i:02d}"] = png
+                g.step(1)
+        if "intro_pikachu" in scenes:
+            # The typed Pikachu page 1, the state the ROM's savestate holds: a
+            # fresh boot driven through the guide to it. Only press A *behind*
+            # the page — on page 7 a press mid-typewriter would be fine, but one
+            # after it finished would turn the page — so the typewriter is
+            # waited out (223 characters at four frames each).
+            if not booted:
+                m01_boot(g)
+                booted = True
+            g.cmd(cmd="newgame")
+            stable, last = 0, None
+            for _ in range(2000):
+                st = g.st()
+                intro = st.get("intro") or {}
+                if st.get("mode") != "intro":
+                    break
+                if intro.get("naming"):
+                    g.d.press_sequence(["a"] * 7 + ["down"] * 4 + ["right"] * 2 + ["a"])
+                    g.step(30)
+                    continue
+                if intro.get("page") != 7:
+                    g.d.press("a")
+                    g.step(4)
+                    continue
+                shown = intro.get("shown")
+                stable = stable + 1 if shown == last else 0
+                last = shown
+                if stable >= 8:
+                    break
+                g.step(4)
+            else:
+                raise AssertionError("intro_pikachu: never reached the page")
+            for i in range(ANIMATED_FRAMES):
+                png = shots / f"ours_intro_pikachu_f{i:02d}.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs.setdefault("intro_pikachu", png)
+                pngs[f"intro_pikachu_f{i:02d}"] = png
                 g.step(1)
         if "field_furniture" in scenes:
             # The same 1F square the ROM's drive walks to (1,2) under the
