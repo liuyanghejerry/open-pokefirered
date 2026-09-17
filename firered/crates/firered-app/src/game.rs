@@ -1063,17 +1063,21 @@ impl Npc {
     }
 }
 
-/// POKéMON MART shop UI: stock list with prices, buy with A, leave with B.
-/// Prices come from the imported item table (decomp items.json); stock from
-/// the map script's `pokemart` label.
-/// `FldEff_PokecenterHeal`'s own task (`Task_PokecenterHeal`,
-/// src/field_effect.c:756-769): the glowing balls land one every 25 frames at
-/// (93, 36) + `sPokeballCoordOffsets` with `SE_BALL` each (:907-916), the
-/// counter's monitor (at (128, 24), `CreatePokecenterMonitorSprite`, :1051)
-/// starts flickering once they are down (:714), a 32-frame beat follows
-/// (:911) and then `MUS_HEAL` starts (:930). The script's `waitfieldeffect`
-/// holds until that fanfare is over (`PokeballGlowEffect_WaitForSound`,
-/// :1013 — `IsFanfareTaskInactive`).
+/// `FldEff_PokecenterHeal`'s own task and the sprite it drives
+/// (`Task_PokecenterHeal` / `SpriteCB_PokeballGlowEffect`,
+/// src/field_effect.c:756-769, :886-1015): the glowing balls land one every 25
+/// frames at (93, 36) + `sPokeballCoordOffsets` with `SE_BALL` each (:904-921),
+/// a 32-frame beat follows the *last* ball and then `MUS_HEAL` starts
+/// (:924-935) while the balls flash in four phases
+/// (`MultiplyInvertedPaletteRGBComponents`, :640-661, called from :937-985),
+/// and the counter's monitor — at (128, 24), `CreatePokecenterMonitorSprite`,
+/// :1024 — plays its flicker (:1035-1046). The script's `waitfieldeffect`
+/// holds until the fanfare is over (`PokeballGlowEffect_WaitForSound`, :998 —
+/// `IsFanfareTaskInactive`).
+///
+/// Every beat below is measured from the frame the *last* ball lands on: that
+/// is the frame `PlaceBalls` sets `sTimer = 32` on, and the frame the flash
+/// sequence counts its own states from.
 #[derive(Debug, Clone, Copy)]
 pub struct PokeHeal {
     /// Frames since the effect started.
@@ -1085,20 +1089,125 @@ pub struct PokeHeal {
 }
 
 impl PokeHeal {
-    /// `PokeballGlowEffect_PlaceBalls`' own `sTimer = 25`.
+    /// `PokeballGlowEffect_PlaceBalls`' own `sTimer = 25` (:909).
     pub const BALL_EVERY: u32 = 25;
-    /// The beat between the last ball and the fanfare (:911).
+    /// The beat the last ball sets and `PokeballGlowEffect_TryPlaySe` counts
+    /// down (:911, :924-935) — 32 frames from the *last* ball, not from the
+    /// first.
     pub const BEAT: u32 = 32;
-    /// `sPokeballCoordOffsets`, in order.
+    /// `sPokeballCoordOffsets`, in order (:891-898).
     pub const BALL_OFFSETS: [(i32, i32); 6] =
         [(0, 0), (6, 0), (0, 4), (6, 4), (0, 8), (6, 8)];
-    /// `FldEff_PokecenterHeal`'s own anchor.
+    /// `FldEff_PokecenterHeal`'s own anchor (:762-767) — the *screen* centre
+    /// of the first ball's 8x8 sprite (the effect's sprites leave
+    /// `coordOffsetEnabled` FALSE, so the camera never touches them; the
+    /// engine draws from `centerToCornerVec`, src/sprite.c:141-161,
+    /// :339-355 — (-4, -4) for 8x8).
     pub const BALL_ORIGIN: (i32, i32) = (93, 36);
+    /// `tMonitorX` / `tMonitorY` (:766-767), the screen centre of the
+    /// monitor's 32x16 sprite (its own `centerToCornerVec` is (-16, -8)).
     pub const MONITOR_AT: (i32, i32) = (128, 24);
+    /// `sPokeballGlowReds` / `sPokeballGlowGreens` / `sPokeballGlowBlues`
+    /// (:900-902): how far each channel is pushed toward 31, in sixteenths
+    /// (the blues are all 0). Index = the flash's own phase.
+    pub const GLOW_PHASES: [u8; 4] = [16, 12, 8, 0];
+    /// The five palette entries the flash writes, with the counter offset each
+    /// one reads (:949-956): entry 8 walks three phases ahead of the counter,
+    /// then 6, then 2, and 5 and 3 in lock step with it.
+    pub const GLOW_ENTRIES: [(u8, u32); 5] = [(8, 3), (6, 2), (2, 1), (5, 0), (3, 0)];
+    /// `sAnim_Flicker` (:293-301): monitor picture and how many frames it
+    /// holds, four loops of 32 — `ANIMCMD_LOOP(3)` runs the body *four* times,
+    /// because the engine's `AnimCmd_loop` only counts the passes after the
+    /// first (`BeginAnimLoop` seeds `animLoopCounter` with 3 and
+    /// `ContinueAnimLoop` jumps back while the decrement stays non-zero,
+    /// src/sprite.c:1027-1055; the ROM probe's frame dumps show the monitor's
+    /// four blank passes at t = 60, 92, 124, 156 and the screen gone after
+    /// t = 160).
+    pub const MONITOR_STEPS: [(usize, u32); 6] =
+        [(1, 5), (2, 5), (3, 7), (2, 5), (1, 5), (0, 5)];
+    pub const MONITOR_LOOPS: u32 = 4;
+    /// One loop of `sAnim_Flicker`.
+    const MONITOR_LOOP: u32 = 32;
+    /// `FlashFirstThree`'s three rotations of four 8-frame phases.
+    const FLASH_ROTATIONS: u32 = 3;
+    /// Where `WaitAfterFlash` leaves the glow sprite: 30 frames after the
+    /// last flash write, the ball sprites free themselves (`SpriteCB_PokeballGlow`
+    /// frees once `sState > 4`, :1008-1011).
+    pub const BALLS_GONE: u32 = Self::BEAT + 96 + 24 + 30;
+    /// `PokeballGlowEffect_WaitForSound` (state 6, :998-1002) first runs here;
+    /// the task that ends the effect reads the sprite a frame behind it
+    /// (`PokecenterHealEffect_WaitForSoundAndEnd`, :799-807).
+    pub const SOUND_WAIT: u32 = Self::BALLS_GONE + 2;
 
-    /// The frame the fanfare starts on.
+    /// `sNumMons` — the balls actually placed (`sPokeballCoordOffsets` is six
+    /// long and the ROM would read past it).
+    fn n_mons(&self) -> u32 {
+        self.total.clamp(1, 6) as u32
+    }
+
+    /// The frame the last ball lands on.
+    pub fn last_ball_frame(&self) -> u32 {
+        (self.n_mons() - 1) * Self::BALL_EVERY
+    }
+
+    /// Frames since the last ball — the clock every later beat runs on.
+    pub fn since_last_ball(&self) -> u32 {
+        self.frame.saturating_sub(self.last_ball_frame())
+    }
+
+    /// The frame the fanfare starts on: `BEAT` frames after the last ball.
     pub fn fanfare_frame(&self) -> u32 {
-        self.total.min(6) as u32 * Self::BALL_EVERY + Self::BEAT
+        self.last_ball_frame() + Self::BEAT
+    }
+
+    /// The glow sprite's `sCounter`, and whether the flash has reached
+    /// `FlashLast` (all five entries in lock step). `None` outside the flash.
+    fn glow_state(&self) -> Option<(u32, bool)> {
+        let t = self.since_last_ball();
+        let wave = Self::BEAT + 1..=Self::BEAT + Self::FLASH_ROTATIONS * 32;
+        let lock = Self::BEAT + Self::FLASH_ROTATIONS * 32 + 1
+            ..=Self::BEAT + Self::FLASH_ROTATIONS * 32 + 24;
+        if wave.contains(&t) {
+            Some(((t - Self::BEAT) / 8 % 4, false))
+        } else if lock.contains(&t) {
+            Some(((t - Self::BEAT - Self::FLASH_ROTATIONS * 32) / 8 % 4, true))
+        } else {
+            None
+        }
+    }
+
+    /// The phase `MultiplyInvertedPaletteRGBComponents` is called with for
+    /// palette entry `entry` this frame — `None` when the flash is not writing
+    /// it (the ROM only ever calls it from states 2 and 3).
+    pub fn glow_phase(&self, entry: u8) -> Option<u32> {
+        let (counter, lock_step) = self.glow_state()?;
+        Self::GLOW_ENTRIES
+            .iter()
+            .find(|(e, _)| *e == entry)
+            .map(|(_, off)| if lock_step { counter } else { (counter + off) & 3 })
+    }
+
+    /// The balls are on the machine until the flash's 30-frame tail is over.
+    pub fn balls_visible(&self) -> bool {
+        self.since_last_ball() < Self::BALLS_GONE
+    }
+
+    /// The monitor's picture this frame (`sAnim_Flicker`'s own frame index),
+    /// `None` while it is invisible or its three loops are spent.
+    pub fn monitor_art(&self) -> Option<usize> {
+        let t = self.since_last_ball();
+        if !(Self::BEAT + 1..=Self::BEAT + Self::MONITOR_LOOP * Self::MONITOR_LOOPS).contains(&t)
+        {
+            return None;
+        }
+        let mut u = (t - Self::BEAT - 1) % Self::MONITOR_LOOP;
+        for (frame, len) in Self::MONITOR_STEPS {
+            if u < len {
+                return Some(frame);
+            }
+            u -= len;
+        }
+        Some(0)
     }
 }
 
@@ -3982,6 +4091,9 @@ pub(crate) struct ElevatorMenu {
     }
 }
 
+/// POKéMON MART shop UI: stock list with prices, buy with A, leave with B.
+/// Prices come from the imported item table (decomp items.json); stock from
+/// the map script's `pokemart` label.
 pub(crate) struct ShopMenu {
     stock: Vec<String>,
     cursor: usize,
@@ -33402,10 +33514,12 @@ mod tests {
         assert_eq!(g2.map.name(), "CeladonCity_DepartmentStore_Elevator");
     }
 
-    /// The Center's heal animation (M647): `FldEff_PokecenterHeal` places a
-    /// ball every 25 frames with `SE_BALL`, holds a 32-frame beat after the
-    /// last one, then plays `MUS_HEAL`; the nurse's script `waitfieldeffect`
-    /// holds until the fanfare is over.
+    /// The Center's heal animation (M647/M649): `FldEff_PokecenterHeal` places
+    /// a ball every 25 frames with `SE_BALL`, holds a 32-frame beat after the
+    /// *last* one, then plays `MUS_HEAL` while the balls flash in four phases
+    /// (`MultiplyInvertedPaletteRGBComponents`) and the counter's monitor
+    /// flickers; the nurse's script `waitfieldeffect` holds until the fanfare
+    /// is over.
     #[test]
     fn the_center_heal_places_balls_then_plays_the_fanfare() {
         let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
@@ -33414,45 +33528,237 @@ mod tests {
         let h = g.poke_heal.expect("the animation is up");
         assert_eq!(h.total, 2, "one ball per party member (the starter + PIDGEY)");
         assert_eq!(h.frame, 0);
-        // Frame 0 places the first ball (PlaceBalls' `sTimer == 0` branch).
         let mut input = InputState::new();
-        for _ in 0..1 {
-            input.begin_frame();
-            g.update(&input);
-        }
+        let mut advance = |g: &mut FireRedGame, input: &mut InputState, to: u32| {
+            while g.poke_heal.is_some_and(|h| h.frame < to) {
+                input.begin_frame();
+                g.update(input);
+            }
+        };
+        // Frame 0 places the first ball (PlaceBalls' `sTimer == 0` branch).
+        advance(&mut g, &mut input, 1);
         assert_eq!(g.poke_heal.unwrap().placed, 1, "the first ball lands at once");
         // `PlaceBalls` lands the first at once and the next 25 frames after
         // *that* — the effect's own frame 25.
-        for _ in 0..23 {
-            input.begin_frame();
-            g.update(&input);
-        }
-        assert_eq!(g.poke_heal.unwrap().placed, 1, "still one ball at frame 24");
-        for _ in 0..1 {
-            input.begin_frame();
-            g.update(&input);
-        }
+        advance(&mut g, &mut input, 25);
         assert_eq!(g.poke_heal.unwrap().placed, 2, "ball two at frame 25");
-        // The fanfare starts after the 32-frame beat (25 * 2 + 32 = 82).
-        let fanfare = g.poke_heal.unwrap().fanfare_frame();
-        assert_eq!(fanfare, 82);
-        while g.poke_heal.map(|h| h.frame) < Some(fanfare) {
-            input.begin_frame();
-            g.update(&input);
-        }
-        assert!(
-            g.sfx.fanfare_busy_until().is_some(),
-            "MUS_HEAL is playing at frame {fanfare}"
+        // The 32-frame beat runs from the *last* ball (25 + 32 = 57), not from
+        // the first (M649: this used to be 25 * 2 + 32 = 82).
+        let h = g.poke_heal.unwrap();
+        assert_eq!((h.last_ball_frame(), h.fanfare_frame()), (25, 57));
+        assert!(g.sfx.fanfare_busy_until().is_none(), "no fanfare at frame 25");
+        advance(&mut g, &mut input, 57);
+        assert!(g.sfx.fanfare_busy_until().is_some(), "MUS_HEAL starts at frame 57");
+        // The monitor comes up the frame after the fanfare — the task reads the
+        // glow sprite's state a frame behind (`WaitForBallPlacement`) — and
+        // then holds `sAnim_Flicker`'s own frame lengths.
+        assert_eq!(g.poke_heal.unwrap().monitor_art(), None, "still hidden at 57");
+        advance(&mut g, &mut input, 58);
+        assert_eq!(g.poke_heal.unwrap().monitor_art(), Some(1), "picture 1 at t = 33");
+        advance(&mut g, &mut input, 63);
+        assert_eq!(g.poke_heal.unwrap().monitor_art(), Some(2), "5 frames a step");
+        advance(&mut g, &mut input, 68);
+        assert_eq!(g.poke_heal.unwrap().monitor_art(), Some(3));
+        advance(&mut g, &mut input, 75);
+        assert_eq!(g.poke_heal.unwrap().monitor_art(), Some(2), "7 frames on picture 3");
+        advance(&mut g, &mut input, 85);
+        assert_eq!(g.poke_heal.unwrap().monitor_art(), Some(0), "…and back to 0");
+        advance(&mut g, &mut input, 90);
+        assert_eq!(g.poke_heal.unwrap().monitor_art(), Some(1), "loop 2 starts over at 1");
+        // The flash (`FlashFirstThree`): five palette entries, each read at its
+        // own counter offset, rotating every 8 frames; entry 7 is never written.
+        // The lock-step state (`FlashLast`) takes over 96 frames in.
+        advance(&mut g, &mut input, 154);
+        let h = g.poke_heal.unwrap();
+        assert_eq!(h.glow_phase(8), Some(0), "t = 129: the lock-step flash");
+        assert_eq!(
+            [h.glow_phase(6), h.glow_phase(2), h.glow_phase(5), h.glow_phase(3)],
+            [Some(0); 4],
+            "…all five entries in lock step"
         );
-        // …and the effect ends with it (`PokeballGlowEffect_WaitForSound`).
-        for _ in 0..600 {
-            if g.poke_heal.is_none() {
-                break;
-            }
+        advance(&mut g, &mut input, 177);
+        assert_eq!(g.poke_heal.unwrap().glow_phase(8), Some(3), "t = 152 restores them");
+        advance(&mut g, &mut input, 178);
+        assert_eq!(g.poke_heal.unwrap().glow_phase(8), None, "the flash is over at t = 153");
+        // `ANIMCMD_LOOP(3)` is four passes of 32 frames (the ROM probe's blank
+        // passes land at t = 60, 92, 124, 156), so the monitor is up to t = 160.
+        advance(&mut g, &mut input, 185);
+        assert_eq!(g.poke_heal.unwrap().monitor_art(), Some(0), "last frame of the fourth pass");
+        advance(&mut g, &mut input, 186);
+        assert_eq!(g.poke_heal.unwrap().monitor_art(), None, "four passes and it is freed");
+        // The 30-frame tail after the last write, then the ball sprites free
+        // themselves (`SpriteCB_PokeballGlow`: `sState > 4`).
+        advance(&mut g, &mut input, 206);
+        assert!(g.poke_heal.unwrap().balls_visible(), "balls up at t = 181");
+        advance(&mut g, &mut input, 207);
+        assert!(!g.poke_heal.unwrap().balls_visible(), "gone at t = 182");
+        // `WaitForSound`'s own check only starts at t = 184, so past it the
+        // fanfare is what holds the script; it ends 160 frames in
+        // (`sFanfares`: FANFARE_HEAL, src/sound.c:55), i.e. at t = 192.
+        advance(&mut g, &mut input, 209);
+        assert!(g.poke_heal.is_some(), "the fanfare still holds the wait");
+        assert!(g.sfx.fanfare_busy_until().is_some(), "…and it is still playing");
+        let mut last = 0;
+        while let Some(h) = g.poke_heal {
+            last = h.frame;
             input.begin_frame();
             g.update(&input);
         }
-        assert!(g.poke_heal.is_none(), "the heal ends with the fanfare");
+        assert_eq!(last, 216, "the effect ends with the fanfare, 57 + 160 frames in");
+    }
+
+    /// The monitor's anim table and the loop length must agree: `sAnim_Flicker`'s
+    /// six pictures run 5 + 5 + 7 + 5 + 5 + 5 = 32 frames a pass, four passes.
+    #[test]
+    fn the_monitor_anim_is_32_frames_a_pass() {
+        let pass: u32 = PokeHeal::MONITOR_STEPS.iter().map(|(_, len)| *len).sum();
+        assert_eq!(pass, PokeHeal::MONITOR_LOOP);
+        assert_eq!(PokeHeal::MONITOR_LOOP * PokeHeal::MONITOR_LOOPS, 128);
+    }
+
+    /// Where the heal's two sprites land (M649): `FldEff_PokecenterHeal`
+    /// leaves `coordOffsetEnabled` FALSE, so the engine draws them in *screen*
+    /// space (src/sprite.c:339-355) — they do not ride the camera — and their
+    /// (93, 36) / (128, 24) anchors are the sprites' centres, half a sprite in
+    /// from the top-left corners (`centerToCornerVec`, :141-161). Both numbers
+    /// were read off the real ROM's frames (docs/regression-m649,
+    /// tools/mgba/heal_probe.lua): with the flash over, the ball's pixels from
+    /// (92, 33) on are the palette's 5 / 8 / 7 / 6 in that order.
+    #[test]
+    fn the_center_heal_draws_its_balls_where_the_rom_does() {
+        let mut g = game_on("ViridianCity_PokemonCenter_1F", 7, 4);
+        g.teleport(7, 4);
+        assert!(g.run_field_effect("FLDEFF_POKECENTER_HEAL"), "the effect runs");
+        let mut input = InputState::new();
+        let shot = |g: &mut FireRedGame| {
+            let mut fb = FrameBuffer::new(
+                dotzuki_engine::render_config::RenderConfig::new(
+                    SCREEN_W as u32,
+                    SCREEN_H as u32,
+                ),
+                Rgba::rgb(0, 0, 0),
+            );
+            g.draw(&mut fb);
+            fb
+        };
+        let px = |fb: &FrameBuffer, x: usize, y: usize| {
+            let i = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[i], fb.data[i + 1], fb.data[i + 2]]
+        };
+        let advance = |g: &mut FireRedGame, input: &mut InputState, to: u32| {
+            while g.poke_heal.is_some_and(|h| h.frame < to) {
+                input.begin_frame();
+                g.update(input);
+            }
+        };
+        // t = 40: the monitor is up (its first picture, which lands at t = 33).
+        advance(&mut g, &mut input, 40);
+        let with_monitor = shot(&mut g);
+        // t = 170: the flash is over (it ends at 152) and the balls are still
+        // on the machine (they free at 182), so they are at their base colours.
+        advance(&mut g, &mut input, 170);
+        let after = shot(&mut g);
+        assert_eq!(px(&after, 92, 33), [156, 24, 24], "the ball's top-left is (89, 32)");
+        assert_eq!(px(&after, 93, 33), [156, 24, 24]);
+        assert_eq!(px(&after, 91, 34), [255, 255, 255], "…the 8 of the art's row 2");
+        assert_eq!(px(&after, 92, 34), [255, 123, 123]);
+        assert_eq!(px(&after, 93, 34), [255, 0, 0]);
+        assert_eq!(px(&after, 94, 34), [156, 24, 24]);
+        assert_eq!(px(&after, 90, 35), [107, 115, 115], "…and its darkest row");
+        // The monitor's own box: nothing outside (112, 16)..(143, 31) may
+        // change between the flicker and its absence — the wall band above the
+        // nurse, who sits below y = 36 in both frames.
+        let mut outside = Vec::new();
+        let mut inside = 0;
+        for y in 8..34usize {
+            for x in 100..170usize {
+                if px(&with_monitor, x, y) != px(&after, x, y) {
+                    if (112..144).contains(&x) && (16..32).contains(&y) {
+                        inside += 1;
+                    } else {
+                        outside.push((x, y));
+                    }
+                }
+            }
+        }
+        assert!(inside > 20, "the monitor itself is drawn ({inside} pixels)");
+        assert!(
+            outside.is_empty(),
+            "nothing changes outside the monitor's box: {outside:?}"
+        );
+        // Neither sprite rides the camera: scrolling the map under them (a
+        // teleport moves the field camera, `coordOffsetEnabled` is FALSE here)
+        // leaves them exactly where they were.
+        let before = (g.camera.position.x, g.camera.position.y);
+        g.teleport(7, 8);
+        assert_ne!((g.camera.position.x, g.camera.position.y), before, "the camera moves");
+        let scrolled = shot(&mut g);
+        assert_eq!(px(&scrolled, 92, 33), [156, 24, 24], "the ball stays put");
+    }
+
+    /// The flash's own phase table (M649): at t = 33 the counter is 0 and
+    /// entry 8 sits three phases ahead of it (`sPokeballGlowReds`) — the wave
+    /// rotates once every 32 frames, three times, before the lock-step flash.
+    #[test]
+    fn the_center_heal_flashes_its_five_palette_entries() {
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
+        assert!(g.run_field_effect("FLDEFF_POKECENTER_HEAL"), "the effect runs");
+        let mut input = InputState::new();
+        // One party member: the beat runs from *its* ball (frame 0), so the
+        // flash starts at frame 32 and the lock-step state at 128.
+        while g.poke_heal.is_some_and(|h| h.frame < 33) {
+            input.begin_frame();
+            g.update(&input);
+        }
+        let h = g.poke_heal.unwrap();
+        assert_eq!(h.total, 1);
+        assert_eq!(h.frame, 33);
+        assert_eq!(
+            [
+                h.glow_phase(8),
+                h.glow_phase(6),
+                h.glow_phase(2),
+                h.glow_phase(5),
+                h.glow_phase(3)
+            ],
+            [Some(3), Some(2), Some(1), Some(0), Some(0)],
+            "counter 0: entry 8 lags, 5 and 3 lead"
+        );
+        assert_eq!(h.glow_phase(7), None, "entry 7 is not one of the five");
+        assert_eq!(h.glow_phase(0), None, "nor is the transparent one");
+        while g.poke_heal.is_some_and(|h| h.frame < 41) {
+            input.begin_frame();
+            g.update(&input);
+        }
+        let h = g.poke_heal.unwrap();
+        assert_eq!(
+            [
+                h.glow_phase(8),
+                h.glow_phase(6),
+                h.glow_phase(2),
+                h.glow_phase(5),
+                h.glow_phase(3)
+            ],
+            [Some(0), Some(3), Some(2), Some(1), Some(1)],
+            "counter 1: the whole wave is one step on"
+        );
+        while g.poke_heal.is_some_and(|h| h.frame < 32 + 32 * 3 + 1) {
+            input.begin_frame();
+            g.update(&input);
+        }
+        let h = g.poke_heal.unwrap();
+        assert_eq!(h.frame, 129, "t = 129: `FlashLast` takes over");
+        assert_eq!(
+            [
+                h.glow_phase(8),
+                h.glow_phase(6),
+                h.glow_phase(2),
+                h.glow_phase(5),
+                h.glow_phase(3)
+            ],
+            [Some(0); 5],
+            "all five entries in lock step"
+        );
     }
 
     /// The storage system's own repeat: `ResetForPokeStorage` drops the
@@ -45021,9 +45327,11 @@ impl FireRedGame {
         }
         // The cutscene queue's `delay N` clock.
         self.cutscene_delay = self.cutscene_delay.saturating_sub(1);
-        // The Center heal's own clock (M647): a ball every 25 frames with
-        // `SE_BALL` (`PokeballGlowEffect_PlaceBalls`), then the 32-frame beat
-        // and `MUS_HEAL`; the effect ends with the fanfare.
+        // The Center heal's own clock (M647/M649): a ball every 25 frames with
+        // `SE_BALL` (`PokeballGlowEffect_PlaceBalls`), the 32-frame beat from
+        // the *last* ball, `MUS_HEAL`, then the flash and the monitor's
+        // flicker. The effect ends once the flash's own tail is over (`t =
+        // 185`) *and* the fanfare has stopped (`WaitForSoundAndEnd`).
         if let Some(mut h) = self.poke_heal {
             h.frame += 1;
             while h.placed < h.total && h.frame >= h.placed as u32 * PokeHeal::BALL_EVERY {
@@ -45033,8 +45341,9 @@ impl FireRedGame {
             if h.frame == h.fanfare_frame() {
                 self.sfx.fanfare(firered_data::sfx::MUS_HEAL);
             }
-            let over = h.frame > h.fanfare_frame()
-                && self.sfx.fanfare_busy_until().is_none_or(|end| end <= self.sfx.frame());
+            let sound_over =
+                self.sfx.fanfare_busy_until().is_none_or(|end| end <= self.sfx.frame());
+            let over = h.since_last_ball() >= PokeHeal::SOUND_WAIT + 1 && sound_over;
             self.poke_heal = if over { None } else { Some(h) };
         }
         // The emote bubble's own clock (`MovementAction_Emote*`: the field
@@ -49525,16 +49834,36 @@ impl FireRedGame {
         // actions raise (`FieldEffectStart(FLDEFF_EXCLAMATION_MARK_ICON)`,
         // src/trainer_see.c:298-299), drawn further down this function.
 
-        // The Center heal's balls and monitor (M647): `FldEff_PokecenterHeal`
-        // draws them in *world* space (93, 36) + `sPokeballCoordOffsets`, so
-        // they ride the camera like every other field sprite. The monitor is
-        // invisible until the last ball is down, then plays its flicker
-        // (frames 1,2,3,2,1,0 at 5/5/7/5/5/5 frames, three loops —
-        // `sAnim_Flicker`) and is freed.
+        // The Center heal's balls and monitor (M647/M649): `FldEff_PokecenterHeal`
+        // places them at (93, 36) / (128, 24) with `coordOffsetEnabled` left
+        // FALSE, so `UpdateOamCoords` draws them in *screen* space — they do
+        // not ride the camera (src/sprite.c:339-355), and the anchors are the
+        // sprites' centres, half a sprite in from their top-left corners
+        // (`centerToCornerVec`, :141-161 — (-4, -4) for 8x8, (-16, -8) for
+        // 32x16). The ROM's own frames put the ball's first pixel at (92, 33)
+        // and the monitor's at (115, 20), with the camera wherever the player
+        // left it (docs/regression-m649).
         if let Some(h) = &self.poke_heal {
             let gfx = firered_data::field_effects_gen::POKECENTER_GFX;
             let pal = firered_data::field_effects_gen::POKECENTER_PALETTE;
-            let blit = |fb: &mut FrameBuffer, base: usize, w: usize, hh: usize, x: i32, y: i32| {
+            // `MultiplyInvertedPaletteRGBComponents` (src/field_effect.c:640-661):
+            // each channel is pushed `frac/16` of the way toward 31, in 5-bit
+            // space (the same expansion `apply_black_fade` works in).
+            let lit = |c: [u8; 3], frac: u8| -> Rgba {
+                let ch = |c8: u8| {
+                    let c5 = (c8 >> 3) as u32;
+                    let n5 = c5 + ((0x1f - c5) * frac as u32 >> 4);
+                    ((n5 << 3) | (n5 >> 2)) as u8
+                };
+                Rgba::rgb(ch(c[0]), ch(c[1]), ch(c[2]))
+            };
+            let blit = |fb: &mut FrameBuffer,
+                        base: usize,
+                        w: usize,
+                        hh: usize,
+                        x: i32,
+                        y: i32,
+                        glowing: bool| {
                 for gy in 0..hh as i32 {
                     for gx in 0..w as i32 {
                         let o = base + (gy as usize * w + gx as usize) / 2;
@@ -49544,48 +49873,45 @@ impl FireRedGame {
                             continue;
                         }
                         let c = pal[v as usize];
+                        let rgb = match (glowing, h.glow_phase(v)) {
+                            (true, Some(p)) => {
+                                lit(c, PokeHeal::GLOW_PHASES[p as usize])
+                            }
+                            _ => Rgba::rgb(c[0], c[1], c[2]),
+                        };
                         let (px, py) = (x + gx, y + gy);
                         if (0..SCREEN_W as i32).contains(&px) && (0..SCREEN_H as i32).contains(&py) {
-                            fb.set_pixel(px as u32, py as u32, Rgba::rgb(c[0], c[1], c[2]));
+                            fb.set_pixel(px as u32, py as u32, rgb);
                         }
                     }
                 }
             };
-            for i in 0..h.placed {
-                let (ox, oy) = PokeHeal::BALL_OFFSETS[i % 6];
-                blit(
-                    fb,
-                    0,
-                    8,
-                    8,
-                    PokeHeal::BALL_ORIGIN.0 + ox - cam_x,
-                    PokeHeal::BALL_ORIGIN.1 + oy - cam_y,
-                );
-            }
-            if h.placed >= h.total {
-                // The flicker: 32 frames a loop, three loops, then gone.
-                let since = h.frame.saturating_sub(h.total as u32 * PokeHeal::BALL_EVERY);
-                const STEPS: [(usize, u32); 6] = [(1, 5), (2, 5), (3, 7), (2, 5), (1, 5), (0, 5)];
-                if since < 32 * 3 {
-                    let mut t = since % 32;
-                    let mut frame = 0;
-                    for (f, len) in STEPS {
-                        if t < len {
-                            frame = f;
-                            break;
-                        }
-                        t -= len;
-                    }
-                    let art = 32 + frame * 0x100;
+            if h.balls_visible() {
+                for i in 0..h.placed {
+                    let (ox, oy) = PokeHeal::BALL_OFFSETS[i % 6];
                     blit(
                         fb,
-                        art,
-                        32,
-                        16,
-                        PokeHeal::MONITOR_AT.0 - cam_x,
-                        PokeHeal::MONITOR_AT.1 - cam_y,
+                        0,
+                        8,
+                        8,
+                        PokeHeal::BALL_ORIGIN.0 + ox - 4,
+                        PokeHeal::BALL_ORIGIN.1 + oy - 4,
+                        true,
                     );
                 }
+            }
+            // The monitor: invisible until the fanfare's own frame, then
+            // `sAnim_Flicker` (32 frames a loop, three loops) and gone.
+            if let Some(frame) = h.monitor_art() {
+                blit(
+                    fb,
+                    32 + frame * 0x100,
+                    32,
+                    16,
+                    PokeHeal::MONITOR_AT.0 - 16,
+                    PokeHeal::MONITOR_AT.1 - 8,
+                    false,
+                );
             }
         }
 
