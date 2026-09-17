@@ -24,6 +24,7 @@ pub mod events;
 pub mod fame_checker;
 pub mod font;
 pub mod text_codes;
+pub mod text_window_gen;
 pub mod growth;
 pub mod hatch;
 pub mod hidden_items;

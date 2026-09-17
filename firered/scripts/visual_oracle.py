@@ -41,6 +41,12 @@ Scenes (stable, NPC-free):
       during the setup drive, read back from the party page's MAIL → READ —
       so the stationery carries the phrase and the "From <name>" line
       (docs/regression-m509).
+  field_dialogue  the field message box itself (M593): the 1F savestate is
+      walked around the table to face the player's-house TV, one A types the
+      page out, and the capture is the printer's `\l` park — the rounded
+      `menu_message` frame, two lines of FONT_NORMAL and the blinking
+      waiting cursor. The cursor animates (four 8-frame phases), so the
+      scene captures a whole cycle and the comparison docks the phase.
 
 Comparison: both frames are quantized to GBA 5-bit color per channel and
 compared exactly; an offset search (±8 px) separates camera drift from
@@ -69,7 +75,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue"]
 # The move-animation scene's anchor: the running script's own frame (see
 # rom_move_anim_scene_lines). Frame 12 of SCRATCH is mid-lunge on the ROM —
 # the slash sprite and the attacker's displacement are both up.
@@ -98,8 +104,13 @@ SCENE_EXCLUDE = {"pallet_outdoor": [
 ]}
 # Scenes whose tiles animate: the Rust side captures one frame per animation
 # phase (16-frame cycles, per src/tileset_anims.c) and the comparison docks the
-# phase, so the animated tiles are compared like the rest of the scene.
-ANIMATED_SCENES = {"pallet_outdoor", "double_battle"}
+# phase, so the animated tiles are compared like the rest of the scene. The
+# field dialogue's waiting cursor runs a 32-frame cycle (four 8-frame phases,
+# src/text.c's CURSOR_DELAY), so a scene may capture a whole cycle.
+ANIMATED_SCENES = {"pallet_outdoor", "double_battle", "field_dialogue"}
+# How many phase frames a scene may capture (the comparison walks this many
+# and skips the ones the scene did not record).
+ANIMATED_FRAMES = 32
 # Scenes captured as a per-frame sequence (the page flip's own frames): each
 # frame i is compared against the ROM's frame i in order, and the worst frame
 # is what gates — the animation must line up frame by frame, not just end up
@@ -563,6 +574,25 @@ def rom_bag_scene_lines(state, png, png_stability):
     ]
 
 
+def rom_field_dialogue_scene_lines(state, png):
+    """The field message box (M593): the 1F savestate walked around the table
+    to face the TV at (6,2) — UP to row 3, LEFT to column 6, UP onto the
+    screen's tile — one A, and 400 frames for the page to type out. The
+    capture is the printer's `\\l` park ("There's a movie on TV." over "Four
+    boys are walking on railroad"), which is the state the waiting cursor
+    sits in; nothing moves afterwards but the cursor's own bounce."""
+    return [
+        "load " + str(state),
+        f"wait {SETTLE_FRAMES}",
+        "hold UP 32", "wait 20",        # (10,5) -> (10,3)
+        "hold LEFT 64", "wait 20",      # -> (6,3)
+        "hold UP 16", "wait 20",        # -> (6,2), facing the TV
+        "hold A 4", "wait 20",
+        "wait 380",
+        "shot " + str(png),
+    ]
+
+
 def rom_moves_scene_lines(state, png, png_stability):
     """Move-list scene: the battle drive plus the A that opens FIGHT's list."""
     lines = rom_battle_scene_lines(state, png, png_stability)
@@ -777,6 +807,9 @@ def rom_scene(work, shots, scene, mgba):
         run_rom_script(work, rom_menu_scene_lines(
             work / "states" / "bedroom.ss1", png,
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
+    elif scene == "field_dialogue":
+        run_rom_script(work, rom_field_dialogue_scene_lines(
+            work / "states" / "house_1f.ss1", png), f"rom_{scene}", mgba)
     elif scene == "battle_intro":
         run_rom_script(work, rom_battle_intro_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
@@ -1386,6 +1419,29 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                     png = shots / "ours_battle_move_anim.png"
                     g.cmd(cmd="capture_frame", path=str(png))
                     pngs["battle_move_anim"] = png
+        if "field_dialogue" in scenes:
+            # Self-sufficient like menu_start: whatever the earlier scenes
+            # left behind, stand on the tile the ROM's drive reaches (6,2) —
+            # the walk itself is the ROM savestate's own route around the
+            # table, so the port only has to be on the square, facing up.
+            if not booted:
+                m01_boot(g)
+                booted = True
+            g.cmd(cmd="warp", map="PalletTown_PlayersHouse_1F", x=6, y=2)
+            g.step(30)
+            g.face("up")
+            g.step(4)
+            g.d.press("a")
+            g.step(400)
+            # One capture per waiting-cursor phase (four 8-frame phases): the
+            # comparison docks it (ANIMATED_SCENES) — the text is static once
+            # the printer parks on the `\l`.
+            for i in range(ANIMATED_FRAMES):
+                png = shots / f"ours_field_dialogue_f{i:02d}.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs.setdefault("field_dialogue", png)
+                pngs[f"field_dialogue_f{i:02d}"] = png
+                g.step(1)
     finally:
         g.close()
     if "battle_move_anim_growl" in scenes:
@@ -1514,16 +1570,21 @@ def main():
             return 0
 
     rom_pngs = {s: rom_scene(work, shots, s, mgba) for s in scenes}
-    # Two scenes drive the game in ways the shared run cannot afford:
+    # Scenes the shared run cannot afford:
     #   battle_intro     leaves a battle running, which blocks the intro drive a
     #                    later scene would need (m01_boot is not re-entrant);
     #   mail_read_text   spends thousands of frames writing a mail, and the
     #                    battle scenes' own RNG streams (the rival's starter is
     #                    rolled when its battle starts) are frame-count
     #                    sensitive — running it in the shared server moved the
-    #                    three battle scenes by 74px (docs/regression-m509).
+    #                    three battle scenes by 74px (docs/regression-m509);
+    #   field_dialogue   runs *after* the battle block, so the shared server is
+    #                    mid-battle when it starts: its warp lands in the
+    #                    overworld but the input goes to the battle menu
+    #                    (measured: the capture came back a battle screen).
     # Each gets its own server/save.
-    own_run = [sc for sc in ("battle_intro", "mail_read_text", "double_battle")
+    own_run = [sc for sc in ("battle_intro", "mail_read_text", "double_battle",
+                             "field_dialogue")
                if sc in scenes]
     other = [sc for sc in scenes if sc not in own_run]
     ours_pngs = rust_scenes(work, shots, other) if other else {}
@@ -1554,7 +1615,7 @@ def main():
             st["frames"] = seq
         elif s in ANIMATED_SCENES:
             best = None
-            for i in range(16):
+            for i in range(ANIMATED_FRAMES):
                 cand = ours_pngs.get(f"{s}_f{i:02d}")
                 if cand is None:
                     continue
