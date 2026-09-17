@@ -14809,13 +14809,13 @@ pub struct StartMenu {
     /// OPTION page row cursor, the ROM's `sOptionMenuPtr->cursorPos`: the
     /// seven rows of `sOptionMenuItemCounts` (TEXT SPEED … CANCEL).
     opt_cursor: usize,
-    /// The OPTION screen's own palette fade: it opens from black
-    /// (`BeginNormalPaletteFade(PALETTES_ALL, 0, 0x10, 0, RGB_BLACK)`,
-    /// src/option_menu.c:369) and closes the same way (:397). Input is dead
-    /// while it runs, and the screen only hands back to the START menu once
-    /// the closing fade has landed.
-    option_fade: crate::game::PaletteFade,
-    option_closing: bool,
+    /// The page's own software palette fade (`BeginNormalPaletteFade`): the
+    /// OPTION screen fades in from black and back out (src/option_menu.c:
+    /// 369/397, `delay` 0), the BAG twice as fast (`delay` -2 → `deltaY` 4,
+    /// src/item_menu.c:510/924). Input is dead while it runs, and a closing
+    /// page only hands back to the START menu once the fade has landed.
+    fade: crate::game::PaletteFade,
+    fade_closing: bool,
     /// Frames since the root list opened (decomp DoDrawStartMenu draws
     /// progressively: nothing f0-1, window f2, items 2/frame from f4,
     /// cursor at f8; input is dead until the draw finishes).
@@ -14985,8 +14985,8 @@ impl StartMenu {
             button_mode: 0,
             frame_type: crate::battle::user_frame_type(),
             opt_cursor: 0,
-            option_fade: crate::game::PaletteFade::begin(0, 0),
-            option_closing: false,
+            fade: crate::game::PaletteFade::begin(0, 0),
+            fade_closing: false,
             age: 0,
         }
     }
@@ -15065,6 +15065,11 @@ impl StartMenu {
                         2 => {
                             self.state = MenuState::Bag;
                             self.cursor = 0;
+                            // `ShowBagOrBeginWin0OpenTask` fades the screen
+                            // up (`BeginNormalPaletteFade(PALETTES_ALL, 0,
+                            // 16, 0, RGB_BLACK)`, src/item_menu.c:924).
+                            self.fade = crate::game::PaletteFade::begin(16, 0);
+                            self.fade_closing = false;
                         }
                         2 => {
                             if dex_got {
@@ -15089,8 +15094,8 @@ impl StartMenu {
                             self.opt_cursor = 0;
                             // The screen fades up from black on entry
                             // (src/option_menu.c:369).
-                            self.option_fade = crate::game::PaletteFade::begin(16, 0);
-                            self.option_closing = false;
+                            self.fade = crate::game::PaletteFade::begin(16, 0);
+                            self.fade_closing = false;
                         }
                         // EXIT: the ROM has no LOAD entry (a loaded state is a
                         // harness affordance, not a start-menu row).
@@ -15110,10 +15115,10 @@ impl StartMenu {
             MenuState::Option => {
                 // The entry fade owns the screen until it lands
                 // (`Task_OptionMenu`'s loadStates 0-2 wait on `gPaletteFade`).
-                self.option_fade.tick();
-                if self.option_closing {
-                    if !self.option_fade.active {
-                        self.option_closing = false;
+                self.fade.tick();
+                if self.fade_closing {
+                    if !self.fade.active {
+                        self.fade_closing = false;
                         self.state = MenuState::Root;
                         // `CB2_ReturnToFieldWithOpenMenu`: back to the field
                         // with the START menu still on the same row.
@@ -15121,7 +15126,7 @@ impl StartMenu {
                     }
                     return true;
                 }
-                if self.option_fade.active {
+                if self.fade.active {
                     return true;
                 }
                 // `OptionMenu_ProcessInput` (src/option_menu.c:399): UP/DOWN
@@ -15156,8 +15161,8 @@ impl StartMenu {
                 if input.is_just_pressed(GbButton::B) || input.is_just_pressed(GbButton::A) {
                     // `CloseAndSaveOptionMenu` waits out the closing fade
                     // (:397), so the screen stays up, dimming, for it.
-                    self.option_fade = crate::game::PaletteFade::begin(0, 16);
-                    self.option_closing = true;
+                    self.fade = crate::game::PaletteFade::begin(0, 16);
+                    self.fade_closing = true;
                 }
             }
             MenuState::Dex => {
@@ -15238,6 +15243,19 @@ impl StartMenu {
                 return true;
             }
             MenuState::Bag => {
+                // The screen's own fade owns the first and last frames
+                // (`BeginNormalPaletteFade(PALETTES_ALL, 0/-2, 16/0, …)`).
+                self.fade.tick();
+                if self.fade_closing {
+                    if !self.fade.active {
+                        self.fade_closing = false;
+                        self.state = MenuState::Root;
+                    }
+                    return true;
+                }
+                if self.fade.active {
+                    return true;
+                }
                 // L/R flips the pocket tab (decomp bag cursor at
                 // gSaveBlock1Ptr->bagPocket); the in-list cursor resets.
                 if input.is_just_pressed(GbButton::Left) || input.is_just_pressed(GbButton::Right) {
@@ -15303,9 +15321,12 @@ impl StartMenu {
                 if input.is_just_pressed(GbButton::B)
                     || input.is_just_pressed(GbButton::Start)
                 {
-                    // `LIST_CANCEL` (src/item_menu.c:1074-1080).
+                    // `LIST_CANCEL` (src/item_menu.c:1074-1080), then
+                    // `FadeOutOfBagMenu`: `(PALETTES_ALL, -2, 0, 16,
+                    // RGB_BLACK)` (:510) — twice the speed of the fade in.
                     sfx.play(firered_data::sfx::SE_SELECT);
-                    self.state = MenuState::Root;
+                    self.fade = crate::game::PaletteFade::begin_with_delay(0, 16, -2);
+                    self.fade_closing = true;
                 }
             }
             MenuState::Party => {
@@ -16108,7 +16129,7 @@ impl StartMenu {
                 draw_text(fb, 16, 146, "B: back", ink);
             }
             MenuState::Option => {
-                self.draw_option_screen(fb, self.option_fade.y());
+                self.draw_option_screen(fb, self.fade.y());
             }
             MenuState::Dex => {
                 for py in 0..SCREEN_H {
@@ -16343,6 +16364,9 @@ impl StartMenu {
                         }
                     }
                 }
+                // Its own palette fade (`BeginNormalPaletteFade`, PALETTES_ALL)
+                // over everything the page drew.
+                crate::game::apply_black_fade(fb, self.fade.y());
             }
             MenuState::Party => {
                 // The field POKéMON page is the ROM's own party screen
