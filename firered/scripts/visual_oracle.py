@@ -1574,7 +1574,11 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 shown = intro.get("shown")
                 stable = stable + 1 if shown == last else 0
                 last = shown
-                if stable >= 8:
+                # The page prints instantly (`speed = 0`), so the text settles
+                # at once — the section's own entry fade (32 frames) is what
+                # the drive really waits on: the ROM's savestate was taken 40
+                # frames after the page load, i.e. settled.
+                if stable >= 8 and intro.get("pika_fade", 0) == 0:
                     break
                 g.step(4)
             else:
