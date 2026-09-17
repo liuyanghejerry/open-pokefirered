@@ -1229,31 +1229,52 @@ enum PcEnter {
     Crt(u32),
 }
 
+/// The storage screen's own turn-off (M654): `Task_OnBPressed` asks
+/// 「Continue BOX?」 first (**YES keeps the boxes up, NO leaves** —
+/// pokemon_storage_system_tasks.c), then `SE_PC_OFF` +
+/// `BeginPCScreenEffect_TurnOff(20, 0, 1)` runs the CRT sweep backwards — four
+/// frames of the window closing 20 rows a side, seven of the beam closing
+/// 20 px a side (the ROM's own argument bug makes both directions 20,
+/// src/pc_screen_effect.c:40) — a 26-frame black while `CB2_ExitPokeStorage`
+/// reloads the field, and a fade back in. The ROM's frame is the **PC root
+/// menu** again, not the overworld (`FieldTask_ReturnToPcMenu`); its own
+/// frames add a 35-frame stall in the middle of the fade that the report
+/// says not to copy (docs/regression-m653 §2).
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum PcExit {
+    /// The window closing 20 rows a side: 121, 81, 41 and 1 row left.
+    TurnOffV(u32),
+    /// The beam closing 20 px a side, over black.
+    TurnOffH(u32),
+    /// `CB2_ExitPokeStorage`'s reload.
+    Load(u32),
+    /// The root menu fading back in, `y` 16 → 0 two every other frame.
+    Fade(u32),
+}
+
 /// The three lengths above, in frames.
 const PC_FADE_OUT_FRAMES: u32 = 16;
 const PC_LOAD_FRAMES: u32 = 28;
 const PC_CRT_FRAMES: u32 = 10;
+/// `BeginPCScreenEffect_TurnOff(20, 0, 1)`'s own two sweeps, and the black the
+/// field's reload holds until the root menu fades back in.
+const PC_TURN_OFF_V_FRAMES: u32 = 4;
+const PC_TURN_OFF_H_FRAMES: u32 = 7;
+const PC_EXIT_LOAD_FRAMES: u32 = 26;
+const PC_EXIT_FADE_FRAMES: u32 = 16;
 
-/// `Task_PCScreenEffect_TurnOn`'s window: `k` counts the sweep's own frames.
-fn pc_crt_window(fb: &mut FrameBuffer, k: u32) {
-    if k < 5 {
-        // The beam: a light line on the row-80 pair, `20 * (k + 1)` px each
-        // side of centre (the ROM's 1-2 px bright line, mean 0.3 → 1.3).
-        fb.clear(Rgba::BLACK);
-        let half = 20 * (k as i32 + 1);
-        for x in (120 - half).max(0)..(120 + half).min(SCREEN_W as i32) {
-            fb.set_pixel(x as u32, 80, Rgba::rgb(0xF8, 0xF8, 0xF8));
-            fb.set_pixel(x as u32, 81, Rgba::rgb(0x58, 0x58, 0x58));
-        }
-        return;
+/// The row-80 beam, `half` px each side of the centre: the CRT sweeps' own
+/// light line (`pc_screen_effect.c`'s two-pixel-high beam).
+fn pc_crt_beam(fb: &mut FrameBuffer, half: i32) {
+    fb.clear(Rgba::BLACK);
+    for x in (120 - half).max(0)..(120 + half).min(SCREEN_W as i32) {
+        fb.set_pixel(x as u32, 80, Rgba::rgb(0xF8, 0xF8, 0xF8));
+        fb.set_pixel(x as u32, 81, Rgba::rgb(0x58, 0x58, 0x58));
     }
-    if k == 5 {
-        // The palettes swap under this one (the ROM's own black frame).
-        fb.clear(Rgba::BLACK);
-        return;
-    }
-    // Rows 80 ± 20 * (k - 5): 41, 81, 121 and then the whole screen.
-    let half = 20 * (k as i32 - 5);
+}
+
+/// Black out everything the row window does not cover (rows 80 ± `half`).
+fn pc_black_outside_rows(fb: &mut FrameBuffer, half: i32) {
     for y in 0..SCREEN_H as i32 {
         if y < 80 - half || y > 80 + half {
             for x in 0..SCREEN_W {
@@ -1263,10 +1284,32 @@ fn pc_crt_window(fb: &mut FrameBuffer, k: u32) {
     }
 }
 
+/// `Task_PCScreenEffect_TurnOn`'s window: `k` counts the sweep's own frames.
+fn pc_crt_window(fb: &mut FrameBuffer, k: u32) {
+    if k < 5 {
+        // The beam: a light line on the row-80 pair, `20 * (k + 1)` px each
+        // side of centre (the ROM's 1-2 px bright line, mean 0.3 → 1.3).
+        pc_crt_beam(fb, 20 * (k as i32 + 1));
+        return;
+    }
+    if k == 5 {
+        // The palettes swap under this one (the ROM's own black frame).
+        fb.clear(Rgba::BLACK);
+        return;
+    }
+    // Rows 80 ± 20 * (k - 5): 41, 81, 121 and then the whole screen.
+    pc_black_outside_rows(fb, 20 * (k as i32 - 5));
+}
+
 pub(crate) struct PcMenu {
     page: u8,
     /// The turn-on in flight (`M654`); `None` once the screen is up.
     enter: Option<PcEnter>,
+    /// The turn-off in flight (`M654`); `None` when the screen is settled.
+    exit: Option<PcExit>,
+    /// `Task_OnBPressed`'s 「Continue BOX?」 is up: `Some(row)` with row 0 =
+    /// YES (stay), 1 = NO (leave).
+    leaving: Option<usize>,
     cursor: usize,
     message: String,
     /// START-toggled summary overlay (decomp INFO panel).
@@ -1294,6 +1337,8 @@ impl PcMenu {
         Self {
             page: 0,
             enter: None,
+            exit: None,
+            leaving: None,
             cursor: 0,
             message: "Welcome to the POKéMON PC!".into(),
             summary: false,
@@ -1374,6 +1419,63 @@ impl PcMenu {
                     }
                 }
             };
+            return true;
+        }
+        // The turn-off owns the screen the same way.
+        if let Some(exit) = self.exit {
+            self.exit = match exit {
+                PcExit::TurnOffV(n) => {
+                    if n + 1 >= PC_TURN_OFF_V_FRAMES {
+                        Some(PcExit::TurnOffH(0))
+                    } else {
+                        Some(PcExit::TurnOffV(n + 1))
+                    }
+                }
+                PcExit::TurnOffH(n) => {
+                    if n + 1 >= PC_TURN_OFF_H_FRAMES {
+                        Some(PcExit::Load(0))
+                    } else {
+                        Some(PcExit::TurnOffH(n + 1))
+                    }
+                }
+                PcExit::Load(n) => {
+                    if n + 1 >= PC_EXIT_LOAD_FRAMES {
+                        // `FieldTask_ReturnToPcMenu`: back to the root menu,
+                        // its cursor still on the entry that was left
+                        // (`sPreviousBoxOption`).
+                        self.page = 0;
+                        self.cursor = 0;
+                        Some(PcExit::Fade(0))
+                    } else {
+                        Some(PcExit::Load(n + 1))
+                    }
+                }
+                PcExit::Fade(n) => {
+                    if n + 1 >= PC_EXIT_FADE_FRAMES {
+                        None
+                    } else {
+                        Some(PcExit::Fade(n + 1))
+                    }
+                }
+            };
+            return true;
+        }
+        // `Task_OnBPressed`: the YES/NO comes before anything moves.
+        if let Some(row) = self.leaving {
+            if input.is_just_pressed(GbButton::Up) || input.is_just_pressed(GbButton::Down) {
+                self.leaving = Some(1 - row);
+                game.sfx.play(firered_data::sfx::SE_SELECT);
+            }
+            if input.is_just_pressed(GbButton::B) || input.is_just_pressed(GbButton::A) {
+                let leave = if input.is_just_pressed(GbButton::B) { false } else { row == 1 };
+                self.leaving = None;
+                if leave {
+                    // `SE_PC_OFF` and the CRT turn-off
+                    // (pokemon_storage_system_tasks.c:1965).
+                    game.sfx.play(firered_data::sfx::SE_PC_OFF);
+                    self.exit = Some(PcExit::TurnOffV(0));
+                }
+            }
             return true;
         }
         match self.page {
@@ -1517,11 +1619,10 @@ impl PcMenu {
                     }
                 }
                 if input.is_just_pressed(GbButton::B) {
-                    // Leaving the storage screen: SE_PC_OFF
-                    // (pokemon_storage_system_tasks.c:1965).
-                    game.sfx.play(firered_data::sfx::SE_PC_OFF);
-                    self.page = 0;
-                    self.cursor = 0;
+                    // `Task_OnBPressed` asks first — YES keeps the boxes up,
+                    // NO runs the turn-off (M654).
+                    self.leaving = Some(0);
+                    game.sfx.play(firered_data::sfx::SE_SELECT);
                 }
                 if input.is_just_pressed(GbButton::A) {
                     if self.cursor < party_len {
@@ -22070,6 +22171,101 @@ mod tests {
         assert_eq!(visible(0), 2, "the beam is the row-80 pair");
     }
 
+    /// Leaving the storage page (M654): `Task_OnBPressed`'s 「Continue BOX?」
+    /// (**YES keeps the boxes up, NO leaves**), then the CRT turn-off — the
+    /// window closing 20 rows a side for four frames, the beam closing 20 px a
+    /// side for seven, 26 frames of black while the field reloads, and the PC
+    /// root menu fading back in over 16. The ROM's own 87 frames carry a
+    /// 35-frame stall in the middle of that fade which the report says not to
+    /// copy (docs/regression-m653 §2); the landing is the root menu, not the
+    /// field (`FieldTask_ReturnToPcMenu`).
+    #[test]
+    fn leaving_the_pc_storage_runs_the_turn_off() {
+        use dotzuki_engine::render_config::RenderConfig;
+        init_keys();
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
+        press(&mut g, GbButton::Right);
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
+        pump_pc_entry(&mut g);
+        assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "in the boxes");
+        // YES (the prompt's default) keeps them up.
+        press(&mut g, GbButton::B);
+        assert_eq!(g.pc_menu.as_ref().unwrap().leaving, Some(0), "the prompt asks");
+        press(&mut g, GbButton::A);
+        assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "YES stays in the boxes");
+        assert!(g.pc_menu.as_ref().unwrap().leaving.is_none(), "and the box closes");
+        // NO runs the chain.
+        press(&mut g, GbButton::B);
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A);
+        let exit = |g: &FireRedGame| g.pc_menu.as_ref().and_then(|p| p.exit);
+        assert!(exit(&g).is_some(), "the turn-off starts");
+        let mut input = InputState::new();
+        let (mut v, mut h, mut load, mut fade) = (0, 0, 0, 0);
+        while let Some(phase) = exit(&g) {
+            match phase {
+                PcExit::TurnOffV(_) => v += 1,
+                PcExit::TurnOffH(_) => h += 1,
+                PcExit::Load(_) => load += 1,
+                PcExit::Fade(_) => fade += 1,
+            }
+            input.begin_frame();
+            input.press(GbButton::B); // swallowed while the screen turns off
+            g.update(&input);
+            assert!(g.pc_menu.is_some(), "the terminal stays up");
+        }
+        assert_eq!((v, h, load, fade), (4, 7, 26, 16), "the turn-off's own split");
+        let pc = g.pc_menu.as_ref().unwrap();
+        assert_eq!(pc.page, 0, "back on the PC root menu, not the field");
+        assert_eq!(pc.cursor, 0, "its cursor is back on the storage row");
+        // The two sweeps' geometry: 121, 81, 41 and 1 row left, then a beam
+        // closing 20 px a side from 100 to nothing.
+        let rows_visible = |half: i32| {
+            let mut f = FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::rgb(255, 255, 255),
+            );
+            pc_black_outside_rows(&mut f, half);
+            (0..SCREEN_H as u32)
+                .filter(|y| {
+                    f.get_pixel(SCREEN_W as u32 / 2, *y).map(|c| (c.r, c.g, c.b))
+                        != Some((0, 0, 0))
+                })
+                .count()
+        };
+        assert_eq!(
+            [rows_visible(60), rows_visible(40), rows_visible(20), rows_visible(0)],
+            [121, 81, 41, 1]
+        );
+        let beam_px = |half: i32| {
+            let mut f = FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::rgb(255, 255, 255),
+            );
+            pc_crt_beam(&mut f, half);
+            (0..SCREEN_H as u32)
+                .flat_map(|y| (0..SCREEN_W as u32).map(move |x| (x, y)))
+                .filter(|(x, y)| {
+                    f.get_pixel(*x, *y).map(|c| (c.r, c.g, c.b)) != Some((0, 0, 0))
+                })
+                .count()
+        };
+        assert_eq!([beam_px(100), beam_px(20), beam_px(-20)], [400, 80, 0]);
+    }
+
+    /// Leaving the storage page (`Task_OnBPressed`'s 「Continue BOX?」, NO) and
+    /// waiting out the CRT turn-off (M654).
+    fn leave_pc_storage(g: &mut FireRedGame) {
+        press(g, GbButton::Down); // NO; YES would keep the boxes up
+        press(g, GbButton::A);
+        let mut input = InputState::new();
+        while g.pc_menu.as_ref().is_some_and(|p| p.exit.is_some()) {
+            input.begin_frame();
+            g.update(&input);
+        }
+    }
+
     /// The PC storage screen's own turn-on (M654): the fade, the loaders'
     /// black and the CRT sweep. A fixture that opens the storage page waits
     /// it out here — the tests that *measure* it drive the frames themselves.
@@ -34258,7 +34454,8 @@ mod tests {
         assert!(g.party.iter().any(|m| m.species == "PIDGEY"), "PIDGEY back");
         // Root -> ITEM STORAGE: the ROM's two-entry submenu (WITHDRAW ITEM /
         // DEPOSIT ITEM, `sMenuActions_ItemPc`) then its own screen.
-        press(&mut g, GbButton::B);
+        press(&mut g, GbButton::B); // 「Continue BOX?」
+        leave_pc_storage(&mut g);
         press(&mut g, GbButton::Down);
         press(&mut g, GbButton::A);
         assert_eq!(g.pc_menu.as_ref().unwrap().page, 2, "the item submenu");
@@ -34403,8 +34600,9 @@ mod tests {
         press(&mut g, GbButton::Start);
         press(&mut g, GbButton::Select);
         assert!(g.pc_boxes[0].mons.is_empty(), "released out of the box");
-        press(&mut g, GbButton::B); // back to root
-        press(&mut g, GbButton::B); // close
+        press(&mut g, GbButton::B); // 「Continue BOX?」
+        leave_pc_storage(&mut g); // NO + the CRT turn-off
+        press(&mut g, GbButton::B); // close the root menu
         assert!(g.pc_menu.is_none());
         // Legacy migration: a flat-box save loads into box 0 of a full
         // 14-box system.
@@ -50026,6 +50224,25 @@ impl FireRedGame {
                 }
                 Some(PcEnter::Load(_)) => fb.clear(Rgba::BLACK),
                 Some(PcEnter::Crt(k)) => pc_crt_window(fb, k),
+            }
+            // …and the turn-off reverses it (M654): the window closes by rows,
+            // then the beam by columns, then the black the reload holds.
+            match pc.exit {
+                None => {}
+                Some(PcExit::TurnOffV(n)) => {
+                    let half = 60 - 20 * n as i32;
+                    pc_black_outside_rows(fb, half);
+                }
+                Some(PcExit::TurnOffH(n)) => pc_crt_beam(fb, 100 - 20 * n as i32),
+                Some(PcExit::Load(_)) => fb.clear(Rgba::BLACK),
+                Some(PcExit::Fade(n)) => {
+                    crate::game::apply_black_fade(fb, 16 - (2 * (n / 2)).min(16) as i32)
+                }
+            }
+            if let Some(row) = pc.leaving {
+                // `DisplayYesNoMenuDefaultYes` over the page (the field's own
+                // box at (168, 72) rides the same 48x32 window).
+                crate::battle::draw_yes_no_at(fb, 168, 72, &["YES", "NO"], row);
             }
             return;
         }
