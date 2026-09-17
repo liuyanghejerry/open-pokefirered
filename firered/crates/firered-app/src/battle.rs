@@ -14927,6 +14927,15 @@ impl StartMenu {
         self.fade.y()
     }
 
+    /// Start a page's own entry *without* the START menu's fade-out — the
+    /// script and bag paths (`ChoosePartyMon`, "use on which") reach the page
+    /// directly, so only the loaders' black hold and the fade-in run
+    /// (src/party_menu.c:484-608's states 21-22).
+    pub(crate) fn begin_entry(&mut self, page: EntryPage) {
+        self.menu_entry = Some(MenuEntry::Load(page, 0));
+        self.fade = crate::game::PaletteFade::begin(16, 16);
+    }
+
     /// True while the progressive root draw still owns the frame (input
     /// dead), mirroring the hardware task switch to the input handler.
     pub fn root_locked(&self) -> bool {
@@ -15197,14 +15206,6 @@ impl StartMenu {
                             self.fade = crate::game::PaletteFade::begin(0, 16);
                             self.fade_closing = false;
                             self.menu_entry = Some(MenuEntry::FadeOut(EntryPage::Bag));
-                        }
-                        2 => {
-                            if dex_got {
-                                self.state = MenuState::Dex;
-                                self.cursor = 0;
-                            } else {
-                                self.message = "No POKéDEX yet!".into();
-                            }
                         }
                         3 => {
                             // TRAINER CARD (decomp STARTMENU_PLAYER).
