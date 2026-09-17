@@ -14080,7 +14080,9 @@ pub(crate) fn draw_user_window(fb: &mut FrameBuffer, cx: i32, cy: i32, cw: i32, 
     const LIGHT: [u8; 3] = [222, 214, 222];
     const FILL: [u8; 3] = [255, 255, 255];
     /// The light ring's diagonal corner pixels (docs/regression-m462).
-    const MIDDLE: [u8; 3] = [168, 184, 168];
+    // The light ring's corner colour, as the GBA hands it back — the ROM's
+    // own gender window reads (173, 189, 173) (5-bit 21/23/21, M614).
+    const MIDDLE: [u8; 3] = [173, 189, 173];
     let (x0, y0, x1, y1) = (cx - 7, cy - 7, cx + cw + 6, cy + ch + 6);
     for y in y0..=y1 {
         for x in x0..=x1 {
