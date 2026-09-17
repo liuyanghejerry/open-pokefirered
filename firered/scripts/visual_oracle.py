@@ -513,7 +513,37 @@ def rom_setup_states(work, shots, mgba):
         "save " + str(work / "states" / "mail_text.ss1"),
     ]
     lines += rom_setup_double_lines(work, shots)
+    lines += rom_setup_viridian_lines(work, shots)
     return run_rom_script(work, lines, "rom_setup", mgba)
+
+
+def rom_setup_viridian_lines(work, shots):
+    """A savestate *past the starter*, in Viridian City (M633).
+
+    Every scene so far lives in Pallet Town or the lab, because that is where
+    the drive ends: the first route out is Route 1, whose grass canyons force
+    wild battles a frame-driven script cannot replan around (the port's own
+    playthrough needs a whole whiteout-retry loop for it). The drive instead
+    uses the same trick the double-battle scene does: hold a direction across
+    a warp tile while rewriting the pending record (`stamp_warp`,
+    sWarpDestination), so the door consumes *our* destination instead of the
+    map's. The lab's exit mat at (6, 12) is the nearest one — after the rival
+    battle the player is inside the lab, and walking down to row 12 and then
+    left crosses it."""
+    return [
+        # From the doorstep state: one step back up onto the house's doormat
+        # with the record stamped — the door consumes it and the player lands
+        # in Viridian City (gMapGroup_TownsAndRoutes = 3, MAP_VIRIDIAN_CITY = 1,
+        # the same encoding `MAP_GROUP`/`MAP_NUM` build from
+        # include/constants/map_groups.h:204). No Route 1, no wild battles, and
+        # no rival battle either: the stamp fires on the *house* door.
+        "load " + str(work / "states" / "pallet_outdoor.ss1"),
+        "wait 30",
+        "stamp_warp up 48 3 1 24 36",
+        "wait 300",
+        f"shot {shots / 'setup_viridian.png'}",
+        "save " + str(work / "states" / "viridian.ss1"),
+    ]
 
 
 def rom_battle_scene_lines(state, png, png_stability):
