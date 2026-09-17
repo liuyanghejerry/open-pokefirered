@@ -103,7 +103,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "option_menu", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner",
          "save_prompt", "naming_screen"]
 # The move-animation scene's anchor: the running script's own frame (see
 # rom_move_anim_scene_lines). Frame 12 of SCRATCH is mid-lunge on the ROM —
@@ -773,6 +773,27 @@ def rom_menu_scene_lines(state, png, png_stability):
     ]
 
 
+def rom_option_menu_scene_lines(state, png, png_stability):
+    """OPTION scene: the bedroom savestate's START menu walks down to OPTION
+    (the savestate's own cursor sits on BAG) and opens it.
+
+    The screen fades in from black on entry (`BeginNormalPaletteFade(PALETTES_
+    ALL, 0, 0x10, 0, RGB_BLACK)`, src/option_menu.c:369), so the capture waits
+    it out and takes a second frame 30 later — the settled screen draws
+    nothing per frame, so any diff there is a real one.
+    """
+    return [
+        "load " + str(state),
+        f"wait {SETTLE_FRAMES}",
+        "hold START 4", "wait 90",
+        *[x for _ in range(3) for x in ("hold DOWN 4", "wait 20")],
+        "hold A 4", "wait 180",
+        "shot " + str(png),
+        "wait 30",
+        "shot " + str(png_stability),
+    ]
+
+
 def rom_bag_scene_lines(state, png, png_stability):
     """Bag scene: the bedroom savestate with the BAG page open (the savestate's
     start-menu cursor already sits on BAG, so START then A gets there)."""
@@ -1054,6 +1075,11 @@ def rom_scene(work, shots, scene, mgba):
     elif scene == "menu_start":
         # The menu opens on the bedroom savestate (no extra setup state).
         run_rom_script(work, rom_menu_scene_lines(
+            work / "states" / "bedroom.ss1", png,
+            shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
+    elif scene == "option_menu":
+        # The same savestate, walked down to OPTION and opened.
+        run_rom_script(work, rom_option_menu_scene_lines(
             work / "states" / "bedroom.ss1", png,
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
     elif scene == "field_dialogue":
@@ -1509,6 +1535,30 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             png = shots / "ours_menu_start.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["menu_start"] = png
+        if "option_menu" in scenes:
+            # Like menu_start: self-sufficient from the bedroom tile whatever
+            # the earlier scenes left. The START cursor starts on POKéDEX, so
+            # walking to the top first then five rows down lands on OPTION
+            # (row 5 of the seven).
+            if not booted:
+                m01_boot(g)
+                booted = True
+            g.cmd(cmd="warp", map="PalletTown_PlayersHouse_2F", x=6, y=7)
+            g.step(30)
+            g.d.press("start")
+            g.wait("menu_open", 600)
+            g.step(30)
+            for _ in range(8):
+                g.d.press("up")
+                g.step(6)
+            for _ in range(5):
+                g.d.press("down")
+                g.step(6)
+            g.d.press("a")
+            g.step(30)
+            png = shots / "ours_option_menu.png"
+            g.cmd(cmd="capture_frame", path=str(png))
+            pngs["option_menu"] = png
         if "bag_open" in scenes:
             # Self-sufficient like menu_start: whatever the earlier scenes left
             # (an open menu, a closed one, a battle), stand in the bedroom and
