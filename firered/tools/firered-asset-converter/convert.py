@@ -2731,6 +2731,9 @@ def extract_naming_screen(ref: Path, out_root: Path) -> None:
         ("input_arrow", "input_arrow.png", "page_swap_others.pal"),
         ("underscore", "underscore.png", "page_swap_others.pal"),
         ("swap_frame", "page_swap_frame.png", "menu.pal"),
+        # The page-swap button's own label ("lower"/"upper"/…), 24x16 in the
+        # same palette the button uses for that page.
+        ("swap_text", "page_swap_lower.png", "page_swap_lower.pal"),
         # The page-swap button's colours follow the page it will swap *to*
         # (`sPageToNextPalId`): on the upper-case page that is the lower-case
         # palette — its tan (214,156,115) is page_swap_lower.pal's entry 13.
@@ -2809,6 +2812,7 @@ def write_naming_gen(gen_dir: Path, out_root: Path) -> None:
         "/// palette from `gNamingScreenMenu_Pal`.",
         f"pub const SWAP_FRAME: &[u8] = include_bytes!(\"{rel}/swap_frame.bin\");",
         f"pub const SWAP_BUTTON: &[u8] = include_bytes!(\"{rel}/swap_button.bin\");",
+        f"pub const SWAP_TEXT: &[u8] = include_bytes!(\"{rel}/swap_text.bin\");",
         f"pub const BACK_BUTTON: &[u8] = include_bytes!(\"{rel}/back_button.bin\");",
         f"pub const OK_BUTTON: &[u8] = include_bytes!(\"{rel}/ok_button.bin\");",
         "",

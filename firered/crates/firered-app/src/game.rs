@@ -3416,6 +3416,12 @@ impl NameEntry {
         // The right-hand buttons (`sSpriteSheets`' BACK and OK, 40x24 each):
         // their own positions, found by matching the sheets against the ROM's
         // frame — (184, 104) and (184, 128), both 100% of their opaque pixels.
+        // The page-swap frame (`sSpriteTemplate_PageSwapFrame` at centre
+        // (204, 88), `sSubsprites_PageSwapFrame`'s 40x32 of pieces — the sheet
+        // is that whole block) and its label's art (`PageSwapText` at centre
+        // (204, 84), the sheet's left 24x8 at (192, 80)).
+        blit_intro_sprite(fb, firered_data::naming_gen::SWAP_FRAME, 40, 32, 184, 72);
+        blit_intro_sprite(fb, firered_data::naming_gen::SWAP_TEXT, 24, 8, 192, 80);
         blit_intro_sprite(fb, firered_data::naming_gen::SWAP_BUTTON, 32, 16, 188, 75);
         blit_intro_sprite(fb, firered_data::naming_gen::BACK_BUTTON, 40, 24, 184, 104);
         blit_intro_sprite(fb, firered_data::naming_gen::OK_BUTTON, 40, 24, 184, 128);
@@ -3451,11 +3457,11 @@ impl NameEntry {
         // both matched 100% of their pixels in the ROM's frame.
         blit_intro_sprite(fb, firered_data::naming_gen::INPUT_ARROW, 8, 8, 88, 52);
         let shown = &self.name;
-        crate::battle::draw_text_shadow_ls(fb, 64, 49, shown, dark, light, 0);
-        let mut pen_x = 64;
-        for ch in shown.chars() {
-            pen_x += LatinFont::code_char(ch).map(|k| LatinFont::width(k) as i32).unwrap_or(8);
-        }
+        // `DrawTextEntry` prints one character per 8-pixel slot (`i * 8 + xpos
+        // + extraWidth`, src/naming_screen.c:1910) — not the font's own
+        // proportional advance.
+        crate::battle::draw_text_shadow_ls(fb, 65, 49, shown, dark, light, 0);
+        let mut pen_x = 65 + shown.chars().count() as i32 * 8;
         for slot in shown.chars().count()..self.max {
             let x = 105 + (slot as i32 - shown.chars().count() as i32) * 8;
             blit_intro_sprite(fb, firered_data::naming_gen::UNDERSCORE, 8, 8, x, 56);
