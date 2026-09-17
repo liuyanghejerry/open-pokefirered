@@ -54,3 +54,50 @@
    Oak 页第 1/2 屏，端口侧按 `intro.page` 停在同页；比较整屏。
 3. 皮卡丘页（(1,4) 28x15 + (3,5) 笔位 + 皮卡丘美术）与操作说明 6 屏（按键图 +
    各自的窗口模板）——按同样的"先量再画"顺序。
+
+---
+
+# M597 — 落上 Oak 页的整屏（背景 + 立绘 + 台座）
+
+M596 量好之后，这一轮把 Oak 讲话页的**美术**落上并逐像素对上真机。
+
+## 一、抽了什么（`tools/firered-asset-converter/convert.py::extract_intro`）
+
+| 资产 | 来源 | 说明 |
+|---|---|---|
+| `assets/intro/oak_bg.bin` | `oak_speech_bg.png` + `oak_speech_bg.bin` | 10 个瓦片按 640 项 tilemap（32x20）铺成 **240x160 RGBA**，调色板用 PNG 内嵌的那份（= `bg_tiles.gbapal`，三屏共用，源码里是 INCBIN，checkout 只有 PNG） |
+| `assets/intro/oak_pic.bin` | `oak/pic.png` | 64x96 **8bpp** 立绘 → RGBA（第一版只取了前 16 色，颜色全错，比对时才发现） |
+| `assets/intro/platform.bin` | `platform.png` | 32x96 = **三张 32x32**（左/中/右），4bpp → RGBA |
+
+生成常量在 `crates/firered-data/src/intro_gen.rs`。
+
+## 二、`IntroScene` 的 Oak 页现在这么画
+
+```
+背景 (oak_bg) → 台座三片 (72 + 32i, 96) → 立绘 (88, 16) → 标准文本框 → 文本
+```
+
+- 台座位置的出处：`CreatePikachuOrPlatformSprites`（oak_speech.c）
+  `CreateSprite(template, i * 32 + 88, 112, 1)` —— 32x32 OAM 的 (x,y) 是**中心**，
+  所以左上角是 (72 + 32i, 96)。
+- **顺序不能反**：台座是 OBJ priority 2、立绘是 BG2 priority 1 —— GBA 里数字小的
+  在前面，所以立绘的脚**压在台座上**（先画台座再画立绘）。
+- 立绘位置：真机上立绘自身的不透明区 (5,7) 落在屏幕 (93,23)，反推 64x96 单元的
+  原点是 (88,16)。
+
+## 三、逐像素结果（对照 ROM 的 Oak 页 `intro_030`）
+
+| 区域 | 差异 |
+|---|---|
+| 整块上半屏（背景 + 立绘 + 台座，240x112 = **26880 px**） | **0 px** |
+| 框体（窗口外，三圈） | 42 px —— 全在窗口右缘 x 224..231，**页面文本不同**造成（见下） |
+| 窗口内文本 | 1616 px —— **页面切分不同**（端口把 Oak 讲话多段并成一页，ROM 是逐段一页） |
+
+## 四、下一轮
+
+1. **页面切分**：端口 `INTRO_PAGES` 把 Oak 讲话 5 段并成 1 页 ✗ —— 按 ROM 的
+   `gOakSpeech_Text_*` 逐段切页（并核对每页的换行，端口那页有一行 32 字符会
+   溢出窗口 208 px）。
+2. `intro_oak` oracle 场景：ROM 侧用 setup 的 A 推进序列停在某页，端口按
+   `intro.page` 停在同页 → 整屏比较。
+3. 皮卡丘页与操作说明 6 屏（各自的窗口/笔位/美术，清单在 M596 那节）。
