@@ -2081,6 +2081,11 @@ pub(crate) struct IntroScene {
     /// paragraph at a time. `revealed` counts characters *within* this
     /// sub-page.
     sub: usize,
+    /// The answer to the gender question (`Task_OakSpeech_HandleGenderInput`
+    /// writes `gSaveBlock2Ptr->playerGender`): false = BOY, the ROM's default.
+    /// It also picks the portrait the rest of the speech shows, so it lives
+    /// here until the scene hands it back to the game.
+    player_female: bool,
     /// The guide's page turn in flight, if any.
     guide_flip: Option<GuideFlip>,
     /// Frames since the guide's own cursor sprite was created
@@ -2115,7 +2120,7 @@ pub(crate) struct IntroScene {
 /// `gPikachuIntro_Text_Page*`, and `gOakSpeech_Text_*` (controls-guide and
 /// Pikachu pages use the reference's own line breaks; the Oak speech joins
 /// its segments in sequence). `…` renders as "..." (latin font).
-const INTRO_PAGES: [&str; 14] = [
+const INTRO_PAGES: [&str; 15] = [
     // Controls guide (3 pages) — the ROM's own strings
     // (`gControlsGuide_Text_*`, data/text/new_game_intro.inc:127-160): page 1
     // is one window, pages 2 and 3 three windows each
@@ -2140,6 +2145,11 @@ const INTRO_PAGES: [&str; 14] = [
     "…is inhabited far and wide by\\ncreatures called POKéMON.\\p$",
     "For some people, POKéMON are pets.\\nOthers use them for battling.\\pAs for myself…\\pI study POKéMON as a profession.\\p$",
     "But first, tell me a little about\\nyourself.\\p$",
+    // The gender question (`gOakSpeech_Text_AskPlayerGender`): the BOY/GIRL
+    // window comes up once this message is printed (`Task_OakSpeech_
+    // ShowGenderOptions`, src/oak_speech.c:1057), and the answer picks which
+    // portrait the rest of the speech shows.
+    "Now tell me. Are you a boy?\\nOr are you a girl?$",
     "Let's begin with your name.\\nWhat is it?\\p$",
     // (the grandson/rival and Let's-go pages are dynamic — see update)
     "",
@@ -2227,6 +2237,45 @@ impl Flip {
 }
 
 impl IntroScene {
+    /// Whether the screen the printer is on is the gender question: the page
+    /// whose message is `gOakSpeech_Text_AskPlayerGender`. (`Task_OakSpeech_
+    /// ShowGenderOptions` puts the BOY/GIRL window up as soon as that message
+    /// is printed and hands the answer to `gSaveBlock2Ptr->playerGender`.)
+    fn gender_page(&self) -> bool {
+        let texts = Self::page_texts();
+        self.current_text(&texts, "", "")
+            .map(|t| t.starts_with("Now tell me. Are you a boy?"))
+            .unwrap_or(false)
+    }
+
+    /// The gender question's own window (`sIntro_WindowTemplates
+    /// [WIN_INTRO_BOYGIRL]` = (18, 9) 9x4, src/oak_speech.c:298) and its two
+    /// options at pen (8, 1) and (8, 17) (`Task_OakSpeech_ShowGenderOptions`,
+    /// :1071-1080) with the standard menu cursor on the current row.
+    fn draw_gender_window(&self, fb: &mut FrameBuffer) {
+        let (win_x, win_y) = (18i32 * 8, 9i32 * 8);
+        // `DrawStdFrameWithCustomTileAndPalette(win, TRUE, …)` draws the
+        // standard menu frame around it; `FillWindowPixelBuffer(win,
+        // PIXEL_FILL(1))` fills it with palette 1 (white).
+        crate::battle::draw_user_window(fb, win_x, win_y, 72, 32);
+        for y in 0..32i32 {
+            for x in 0..72i32 {
+                fb.set_pixel((win_x + x) as u32, (win_y + y) as u32, Rgba::rgb(255, 255, 255));
+            }
+        }
+        // `sOakSpeechResources->textColor = {1, 2, 3}`: white over palette 2
+        // (dark grey) with a light-grey shadow.
+        let ink = text_window_ink();
+        let shadow = text_window_shadow();
+        crate::battle::draw_text_shadow_ls(fb, win_x + 8, win_y + 1, "BOY", ink, shadow, 0);
+        crate::battle::draw_text_shadow_ls(fb, win_x + 8, win_y + 17, "GIRL", ink, shadow, 0);
+        // `Menu_InitCursor(win, FONT_NORMAL, 0, 1, maxLetterHeight + 2, 2, 0)`
+        // (:1081): the standard ▶ at the window's own (0, 1), a row every 16
+        // pixels — inside the frame, left of the labels' pen (8, …).
+        let row = if self.player_female { 1 } else { 0 };
+        crate::battle::draw_menu_cursor(fb, win_x, win_y + 1 + row * 16);
+    }
+
     fn new() -> Self {
         Self {
             page: 0,
@@ -2235,6 +2284,7 @@ impl IntroScene {
             name_entry: None,
             arrow_frames: 0,
             sub: 0,
+            player_female: false,
             guide_flip: None,
             guide_frames: 0,
             pika_frames: 0,
@@ -2306,7 +2356,7 @@ impl IntroScene {
         input: &InputState,
         player_name: &mut String,
         rival_name: &mut String,
-    ) -> Option<(String, String)> {
+    ) -> Option<(String, String, bool)> {
         let texts = Self::page_texts();
         let n = texts.len();
         let pika_first = Self::oak_speech_start() - 3;
@@ -2461,6 +2511,24 @@ impl IntroScene {
             }
             return None;
         }
+        // The gender question is a menu, not a page: UP/DOWN move the choice,
+        // A answers it (`Task_OakSpeech_HandleGenderInput` → `playerGender`)
+        // and B does nothing at all (:1090-1100).
+        if self.gender_page() && self.revealed >= sub_len {
+            if input.is_just_pressed(GbButton::Up) {
+                self.player_female = false;
+            }
+            if input.is_just_pressed(GbButton::Down) {
+                self.player_female = true;
+            }
+            if input.is_just_pressed(GbButton::A) {
+                self.revealed = 0;
+                self.type_acc = 0;
+                self.sub = 0;
+                self.page += 1;
+            }
+            return None;
+        }
         if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
             // Parked at a `\p` with more text to come: the press moves the
             // printer on to the next paragraph (`TextPrinterWaitWithDownArrow`
@@ -2508,7 +2576,7 @@ impl IntroScene {
             } else if self.page == n + 2 && rival_name.is_empty() {
                 self.name_entry = Some(NameEntry::new(true));
             } else if self.page > n + 3 {
-                return Some((player_name.clone(), rival_name.clone()));
+                return Some((player_name.clone(), rival_name.clone(), self.player_female));
             }
         }
         None
@@ -2910,13 +2978,29 @@ impl IntroScene {
             let piece = &firered_data::intro_gen::PLATFORM[cell * 32 * 32 * 4..];
             blit_intro_sprite(fb, piece, 32, 32, 72 + cell as i32 * 32, 96);
         }
-        blit_intro_sprite(fb, firered_data::intro_gen::OAK_PIC, 64, 96, 88, 16);
+        // The gender question shows the *player's* portrait in Oak's place
+        // (`Task_OakSpeech_LoadPlayerPic`'s `LoadTrainerPic(OBJ_EVENT_GFX_RED /
+        // LEAF, 0)`, src/oak_speech.c:1050). Same (88, 16) cell Oak's own
+        // portrait uses.
+        let portrait = if self.gender_page() {
+            if self.player_female {
+                firered_data::intro_gen::LEAF_PIC
+            } else {
+                firered_data::intro_gen::RED_PIC
+            }
+        } else {
+            firered_data::intro_gen::OAK_PIC
+        };
+        blit_intro_sprite(fb, portrait, 64, 96, 88, 16);
         draw_field_message_frame(fb, false);
         let (win_x, win_y) = (16i32, 120i32);
         for y in 0..32i32 {
             for x in 0..208i32 {
                 fb.set_pixel((win_x + x) as u32, (win_y + y) as u32, Rgba::rgb(255, 255, 255));
             }
+        }
+        if self.gender_page() {
+            self.draw_gender_window(fb);
         }
         let ink = text_window_ink(); // TEXT_COLOR_DARK_GRAY (stdpal_0 index 2)
         let shadow = text_window_shadow(); // TEXT_COLOR_LIGHT_GRAY (index 3)
@@ -24759,6 +24843,40 @@ mod tests {
         assert_eq!(scene.page, IntroScene::oak_speech_start() + 1, "the page turns");
     }
 
+    /// M612: the gender question — the BOY/GIRL window comes up with the
+    /// message (`sIntro_WindowTemplates[WIN_INTRO_BOYGIRL]` = (18,9) 9x4) and
+    /// the answer picks the portrait the speech goes on with.
+    #[test]
+    fn the_gender_question_answers_with_the_window() {
+        let mut g = FireRedGame::new("PalletTown").unwrap();
+        let mut scene = IntroScene::new();
+        let texts = IntroScene::page_texts();
+        let gender_page = texts
+            .iter()
+            .position(|t| t.starts_with("Now tell me. Are you a boy?"))
+            .expect("the gender question is one of the pages");
+        scene.page = gender_page;
+        let mut pname = String::new();
+        let mut rname = String::new();
+        // Wait the typewriter out, then the window is up: DOWN picks GIRL.
+        for _ in 0..(IntroScene::page_len(&texts[gender_page]) * 4 + 8) {
+            scene.update(&InputState::default(), &mut pname, &mut rname);
+        }
+        assert!(scene.gender_page(), "the question is up");
+        assert!(!scene.player_female, "BOY is the default");
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(GbButton::Down);
+        scene.update(&input, &mut pname, &mut rname);
+        assert!(scene.player_female, "DOWN picks GIRL");
+        assert_eq!(scene.page, gender_page, "and the page does not turn yet");
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(GbButton::A);
+        scene.update(&input, &mut pname, &mut rname);
+        assert_eq!(scene.page, gender_page + 1, "A answers and turns the page");
+    }
+
     /// M610: a guide page turn is a whole-screen palette fade — out over six
     /// frames in steps of 3, the page swap, then six frames back in, with the
     /// page index only moving in the middle (the ROM waits out its fade in
@@ -43468,11 +43586,12 @@ impl FireRedGame {
         // New-game cut-scene owns the screen until it finishes; the world
         // only loads afterwards (decomp: scene → CB2_NewGame → bedroom).
         if let Some(mut intro) = self.intro.take() {
-            if let Some((player, rival)) =
+            if let Some((player, rival, female)) =
                 intro.update(input, &mut self.player_name, &mut self.rival_name)
             {
                 self.player_name = player;
                 self.rival_name = rival;
+                self.player_female = female; // `gSaveBlock2Ptr->playerGender`
                 // CB2_NewGame: enter the player's bedroom for free play.
                 self.story_flags.push("oak_intro_seen".into());
                 self.story_flags.push("pika_intro_seen".into());
