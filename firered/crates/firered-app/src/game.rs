@@ -3422,7 +3422,6 @@ impl NameEntry {
         // (204, 84), the sheet's left 24x8 at (192, 80)).
         blit_intro_sprite(fb, firered_data::naming_gen::SWAP_FRAME, 40, 32, 184, 72);
         blit_intro_sprite(fb, firered_data::naming_gen::SWAP_TEXT, 24, 8, 192, 80);
-        blit_intro_sprite(fb, firered_data::naming_gen::SWAP_BUTTON, 32, 16, 188, 75);
         blit_intro_sprite(fb, firered_data::naming_gen::BACK_BUTTON, 40, 24, 184, 104);
         blit_intro_sprite(fb, firered_data::naming_gen::OK_BUTTON, 40, 24, 184, 128);
 
