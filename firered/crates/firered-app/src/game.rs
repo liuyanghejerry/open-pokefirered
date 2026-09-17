@@ -3236,6 +3236,9 @@ pub(crate) struct NameEntry {
     title: String,
     /// Character cap (7 for player/rival names, 8 for box names).
     max: usize,
+    /// Frames the keyboard has been up — `SpriteCB_Cursor`'s own clock
+    /// (`sColor` ramps two a step every three frames, 0..16 and back).
+    frames: u32,
 }
 
 /// Keyboard pages in decomp order (`sKeyboardChars`, naming_screen.c:378-392).
@@ -3283,6 +3286,7 @@ impl NameEntry {
             rival,
             title: title.into(),
             max: NAME_MAX,
+            frames: 0,
         }
     }
 
@@ -3349,6 +3353,7 @@ impl NameEntry {
 
     /// Some(()) when the name is finalised.
     pub fn update(&mut self, input: &InputState) -> Option<()> {
+        self.frames = self.frames.wrapping_add(1);
         if input.is_just_pressed(GbButton::Up) {
             self.row = (self.row + 4) % 5;
             self.col = self.col.min(self.row_len() - 1);
@@ -3513,14 +3518,28 @@ impl NameEntry {
                     }
                     let (px, py) = (cx + cxx, cy + cyy);
                     let Some(under) = fb.get_pixel(px as u32, py as u32) else { continue };
-                    let mix = |c: u8, a: u8| ((c as u32 * 8 + a as u32 * 8) / 16) as u8;
+                    // The cursor *flashes*: `SpriteCB_Cursor` ramps its colour
+                    // two a step every three frames (0..16 and back, 48 frames)
+                    // and `MultiplyInvertedPaletteRGBComponents` scales the
+                    // palette entry by (31 - k)/31 per channel — red by
+                    // `sColor >> 1`, green and blue by `sColor`.
+                    let step = (self.frames / 3) % 16;
+                    let flash = if step <= 8 { step * 2 } else { (16 - step) * 2 };
+                    let dim = |c: u8, k: u32| ((c as u32 * (31 - k)) / 31) as u8;
+                    let (r, gb) = (flash >> 1, flash);
+                    let (sr, sg, sb) =
+                        (dim(art[o], r), dim(art[o + 1], gb), dim(art[o + 2], gb));
+                    // The sprite blend is `BLDALPHA_BLEND(12, 8)`
+                    // (naming_screen.c:540): twelve sixteenths of the OBJ and
+                    // eight of the backdrop, not an even half-and-half.
+                    let mix = |c: u8, a: u8| ((c as u32 * 12 + a as u32 * 8) / 16) as u8;
                     fb.set_pixel(
                         px as u32,
                         py as u32,
                         Rgba::new(
-                            mix(art[o], under.r),
-                            mix(art[o + 1], under.g),
-                            mix(art[o + 2], under.b),
+                            mix(sr, under.r),
+                            mix(sg, under.g),
+                            mix(sb, under.b),
                             under.a,
                         ),
                     );
