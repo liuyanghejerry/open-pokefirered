@@ -28,6 +28,7 @@ pub mod text_window_gen;
 pub mod growth;
 pub mod hatch;
 pub mod hidden_items;
+pub mod intro_gen;
 pub mod items;
 pub mod learn_move;
 pub mod mail;

@@ -469,6 +469,41 @@ fn draw_down_arrow(fb: &mut FrameBuffer, pen_x: i32, pen_y: i32, wait_frames: u3
     }
 }
 
+/// One 240x160 RGBA screen (the intro's backdrops are pre-composed).
+fn blit_intro_screen(fb: &mut FrameBuffer, screen: &[u8]) {
+    for y in 0..SCREEN_H as usize {
+        for x in 0..SCREEN_W as usize {
+            let o = (y * SCREEN_W as usize + x) * 4;
+            fb.set_pixel(
+                x as u32,
+                y as u32,
+                Rgba::new(screen[o], screen[o + 1], screen[o + 2], 255),
+            );
+        }
+    }
+}
+
+/// One RGBA sprite of `w`x`h` at `(x0, y0)`; alpha 0 is the sprite's own
+/// transparent key (`OBJ`-style).
+fn blit_intro_sprite(fb: &mut FrameBuffer, sprite: &[u8], w: i32, h: i32, x0: i32, y0: i32) {
+    for y in 0..h {
+        for x in 0..w {
+            let o = ((y * w + x) * 4) as usize;
+            if sprite[o + 3] == 0 {
+                continue;
+            }
+            let (px, py) = (x0 + x, y0 + y);
+            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                fb.set_pixel(
+                    px as u32,
+                    py as u32,
+                    Rgba::new(sprite[o], sprite[o + 1], sprite[o + 2], 255),
+                );
+            }
+        }
+    }
+}
+
 /// The standard 6x4-tile YES/NO window (decomp `DisplayYesNoMenuDefaultYes`,
 /// the same `sYesNoWinTemplate` `CreateYesNoMenu` draws): 48x32 px at
 /// (168, 72), `gText_YesNo` ("YES\nNO") on 14-px rows with the menu cursor
@@ -2207,6 +2242,23 @@ impl IntroScene {
         lines: &[String],
         revealed: usize,
     ) {
+        // The Oak speech's screen: the shared backdrop on BG1, then Oak's
+        // portrait — BG2 tiles in palette 6, loaded by `LoadTrainerPic(OAK_PIC,
+        // 0)` at the position the ROM puts it (measured off the scene: the
+        // portrait's own (5,7) lands on screen (93,23), so the 64x96 cell's
+        // origin is (88,16)). The platform's three OBJ-blend pieces are still
+        // missing (their blend/layer needs another pass).
+        // Draw order matters: the platform's three sprites are OBJ priority 2,
+        // Oak's portrait is BG2 at priority 1 — a *lower* number is in front,
+        // so the portrait's feet cover the platform (CreatePikachuOrPlatform-
+        // Sprites puts the pieces at `i * 32 + 88`, y 112 = the *centre* of a
+        // 32x32 OAM, i.e. their top-left is (72 + 32i, 96)).
+        blit_intro_screen(fb, firered_data::intro_gen::OAK_BG);
+        for cell in 0..3 {
+            let piece = &firered_data::intro_gen::PLATFORM[cell * 32 * 32 * 4..];
+            blit_intro_sprite(fb, piece, 32, 32, 72 + cell as i32 * 32, 96);
+        }
+        blit_intro_sprite(fb, firered_data::intro_gen::OAK_PIC, 64, 96, 88, 16);
         draw_field_message_frame(fb, false);
         let (win_x, win_y) = (16i32, 120i32);
         for y in 0..32i32 {
