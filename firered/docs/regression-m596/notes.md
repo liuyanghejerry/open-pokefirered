@@ -93,11 +93,30 @@ M596 量好之后，这一轮把 Oak 讲话页的**美术**落上并逐像素对
 | 框体（窗口外，三圈） | 42 px —— 全在窗口右缘 x 224..231，**页面文本不同**造成（见下） |
 | 窗口内文本 | 1616 px —— **页面切分不同**（端口把 Oak 讲话多段并成一页，ROM 是逐段一页） |
 
-## 四、下一轮
+## 四、这一轮的第二个发现：**开场文本多加了 1px 字距**（已修）
 
-1. **页面切分**：端口 `INTRO_PAGES` 把 Oak 讲话 5 段并成 1 页 ✗ —— 按 ROM 的
-   `gOakSpeech_Text_*` 逐段切页（并核对每页的换行，端口那页有一行 32 字符会
-   溢出窗口 208 px）。
+拿同一页（`gOakSpeech_Text_WelcomeToTheWorld` 的最后一段，"People affectionately
+refer to me / as the POKéMON PROFESSOR."）与真机逐像素比：
+
+| | 第 1 行的墨迹范围 |
+|---|---|
+| ROM（`oak_028/029`） | x 16..**200** |
+| 端口（修前） | x 16..**232** |
+
+差的正是"每个字形多 1 px"：开场文本框走的是 `battle::draw_text_shadow`，它写死了
+`letter_spacing = 1`（那是**野外**框的设定），而 `RenderText` 只对**日文**加
+letterSpacing（src/text.c:840-856）——和 M593 修野外框时同一条规则。改用
+`draw_text_shadow_ls(…, 0)` 后两端都是 x 16..200 ✓。
+
+**页面切分其实是吻合的**：端口 `page_texts()` 把每段 `\p` 交给 `Dialogue` 的
+分页器，得到的正是 ROM 那些段落（我先前判"切分不同"是因为拿端口第 10 页去比 ROM
+的 `This world…` 页 —— 配错了页）。修完字距后：框体之外的上半屏 **26880 px 全等**、
+第 1 行字带 **3120 px 全等（0 px）**。
+
+## 五、下一轮
+
+1. `intro_oak` oracle 场景：ROM 侧用 setup 的 A 推进序列停在某页，端口按
+   `intro.page` 停在同页 → 整屏比较（含命名屏与"Let's go"页）。
 2. `intro_oak` oracle 场景：ROM 侧用 setup 的 A 推进序列停在某页，端口按
    `intro.page` 停在同页 → 整屏比较。
 3. 皮卡丘页与操作说明 6 屏（各自的窗口/笔位/美术，清单在 M596 那节）。
