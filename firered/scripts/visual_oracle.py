@@ -47,6 +47,12 @@ Scenes (stable, NPC-free):
       `menu_message` frame, two lines of FONT_NORMAL and the blinking
       waiting cursor. The cursor animates (four 8-frame phases), so the
       scene captures a whole cycle and the comparison docks the phase.
+  starter_yesno  the game's first YES/NO (M626): the lab savestate is the
+      CHARMANDER ball's confirm — Oak's two-page "you're claiming …?" typed
+      out inside a standard message box, the ball's `showmonpic` box beside
+      it, and the 6x4 YES/NO window (frame-0 user frame, `gText_YesNo` on
+      14-px rows, the ▶ on YES) sitting on the question. The port drives the
+      same chain with real inputs and stops on the same page.
   field_sign  the same box as a *signpost* plaque (M594): the outdoor
       savestate walked under the player's-house sign, whose finished message
       draws the grey `signpost` art in `stdpal_1` — and no waiting cursor
@@ -97,7 +103,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue", "starter_yesno"]
 # The move-animation scene's anchor: the running script's own frame (see
 # rom_move_anim_scene_lines). Frame 12 of SCRATCH is mid-lunge on the ROM —
 # the slash sprite and the attacker's displacement are both up.
@@ -154,13 +160,24 @@ ROM_SETUP_TAIL = [
     "hold B 4", "wait 40",
     "hold DOWN 18", "wait 60",
 ]
-# After the three overworld states, keep driving the same ROM run into the
-# first battle: Oak's intercept at Pallet Town's north exit, the starter
-# scene, the CHARMANDER ball and its confirm dialogue, ending on the free
-# tile (10,5) of the lab — the savestate the battle scene replays from.
-# Oak's intercept fires when the player steps into the north exit corridor
-# (12,1); the corridor column is x=12 for both Pallet Town and the walk back.
-ROM_SETUP_BATTLE = [
+# The starter confirm's own presses: each iteration's A tap lands on the
+# YES/NO box, the fanfare or the nickname prompt. The iterations listed here
+# also drop a frame-exact savestate of whatever is on screen at that moment
+# (`save` costs the emulator no frames, so the drive itself is unchanged) —
+# `starter_yesno` replays the one whose box is fully drawn, and the rest are
+# there to re-find it if the drive ever shifts.
+STARTER_PROBE_ITERS = (0, 1, 2, 3, 4, 5, 6, 7, 8)
+STARTER_YESNO_ITER = 7
+
+
+def rom_setup_battle(work):
+    """After the three overworld states, keep driving the same ROM run into the
+    first battle: Oak's intercept at Pallet Town's north exit, the starter
+    scene, the CHARMANDER ball and its confirm dialogue, ending on the free
+    tile (10,5) of the lab — the savestate the battle scene replays from.
+    Oak's intercept fires when the player steps into the north exit corridor
+    (12,1); the corridor column is x=12 for both Pallet Town and the walk back."""
+    return [
     "wait 20",
     "hold RIGHT 96", "wait 20",      # (6,8) -> (12,8), the middle column
     "hold UP 112", "wait 90",        # -> (12,1); Oak's cut-scene takes over
@@ -181,7 +198,13 @@ ROM_SETUP_BATTLE = [
     "hold A 4", "wait 40",
     # Confirm scene: the mon picture + "you're claiming ... CHARMANDER?"
     # (YES is the default cursor), then the fanfare and the nickname prompt.
-    *[x for _ in range(18) for x in ("hold A 4", "wait 60")],
+    *[x
+      for it in range(18)
+      for x in ([f"save {work / 'states' / f'starter_probe_{it}.ss1'}"]
+                + ([f"save {work / 'states' / 'starter_yesno.ss1'}"]
+                   if it == STARTER_YESNO_ITER else [])
+                if it in STARTER_PROBE_ITERS else [])
+      + ["hold A 4", "wait 60"]],
     # Nickname prompt: DOWN moves the cursor to NO, A answers it (a plain
     # message box ignores DOWN, so this is safe wherever the prompt lands).
     "wait 120",
@@ -406,7 +429,7 @@ def rom_setup_states(work, shots, mgba):
         f"shot {shots / 'setup_pallet_outdoor.png'}",
         "save " + str(work / "states" / "pallet_outdoor.ss1"),
     ]
-    lines += ROM_SETUP_BATTLE
+    lines += rom_setup_battle(work)
     lines += [
         f"shot {shots / 'setup_battle_oaks_lab_rival.png'}",
         "save " + str(work / "states" / "battle_oaks_lab_rival.ss1"),
@@ -1718,6 +1741,50 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 pngs.setdefault("field_dialogue", png)
                 pngs[f"field_dialogue_f{i:02d}"] = png
                 g.step(1)
+        if "starter_yesno" in scenes:
+            # The game's first YES/NO (`PalletTown_ProfessorOaksLab_EventScript_
+            # ConfirmCharmander`, scripts.inc:1085-1093): the ball's own
+            # `showmonpic` box up, Oak's two-page question typed out, the 6x4
+            # window waiting with the cursor on YES. The port walks the ROM's
+            # own chain — downstairs, out the door, Oak's intercept, the
+            # cutscene into the lab (the frlg m02 route, so the lab's objects
+            # stand where the savestate left them) — then takes the ball.
+            if not booted:
+                m01_boot(g)
+                booted = True
+            g.nav_to(10, 7)
+            g.nav_to(10, 3)
+            g.d.press("up")          # onto the stair warp (door-style bump)
+            g.step(180)
+            g.wait("control_ready", 600)
+            g.nav_to(4, 7)
+            g.face("down")
+            g.d.press("down")
+            g.step(120)
+            g.wait("control_ready", 600)
+            g.nav_to(12, 9)
+            g.nav_to(12, 2)
+            g.d.press("up")
+            g.step(20)
+            require(g.mode() == "dialog", f"starter scene: Oak never fired ({g.pos()})")
+            g.interact()             # Oak's pages, then the walk into the lab
+            g.wait("control_ready", 600)
+            require(g.pos()[0] == "PalletTown_ProfessorOaksLab",
+                    f"starter scene: not in the lab ({g.pos()})")
+            g.nav_to(10, 5)
+            g.face("up")
+            g.d.press("a")           # the CHARMANDER ball at (10,4)
+            # Page the question to its own YES/NO row. The ROM's capture is the
+            # moment the box is up and nothing has been pressed yet.
+            for _ in range(60):
+                if g.st().get("dchoice_live"):
+                    break
+                g.tap("a")
+            require(g.st().get("dchoice_live"),
+                    "starter scene: the confirm never asked")
+            png = shots / "ours_starter_yesno.png"
+            g.cmd(cmd="capture_frame", path=str(png))
+            pngs["starter_yesno"] = png
     finally:
         g.close()
     if "battle_move_anim_growl" in scenes:
@@ -1862,7 +1929,7 @@ def main():
     # Each gets its own server/save.
     own_run = [sc for sc in ("battle_intro", "mail_read_text", "double_battle",
                              "field_dialogue", "field_sign", "field_furniture",
-                             "intro_oak")
+                             "intro_oak", "starter_yesno")
                if sc in scenes]
     other = [sc for sc in scenes if sc not in own_run]
     ours_pngs = rust_scenes(work, shots, other) if other else {}

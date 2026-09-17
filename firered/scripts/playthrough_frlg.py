@@ -100,8 +100,32 @@ def m02_starter(g, ev):
     g.face("up")
     g.d.press("a")
     g.step(6)
-    text = g.interact()
-    require("CHARMANDER is your choice" in text, f"starter confirm: {text!r}")
+    # The ball's `showmonpic` + MSGBOX_YESNO (scripts.inc:1085-1093): the
+    # question pages out, then YES is the cursor's default answer.
+    texts = []
+    for _ in range(60):
+        s = g.st()
+        if s.get("dchoice_live"):
+            texts = list(s.get("dtext") or [])
+            break
+        if s.get("dtext"):
+            texts = list(s["dtext"])
+        g.tap("a")
+    require(g.st().get("dchoice_live"), "starter confirm never asked")
+    g.tap("a")                       # YES to "you're claiming CHARMANDER?"
+    require("CHARMANDER is your choice" in " ".join(texts),
+            f"starter confirm: {texts!r}")
+    # `Text_GiveNicknameToThisMon` follows the gift: a real player says NO
+    # (the naming keyboard would take the run somewhere else).
+    for _ in range(60):
+        s = g.st()
+        if s.get("dchoice_live"):
+            break
+        g.tap("a")
+    require(g.st().get("dchoice_live"), "the nickname question never asked")
+    g.tap("b")                       # NO -> the rival picks his own
+    g.step(20)
+    g.interact()                     # the rival's own two lines
     party = g.st()["party"]
     require(len(party) == 1 and party[0]["sp"] == "CHARMANDER" and party[0]["lv"] == 5,
             f"starter party: {party}")
