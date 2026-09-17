@@ -33,6 +33,7 @@ pub mod learn_move;
 pub mod mail;
 pub mod movement;
 pub mod maps;
+pub mod metatile_texts;
 pub mod move_anims;
 pub mod move_anim_gfx;
 pub mod palettes;

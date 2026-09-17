@@ -13986,6 +13986,28 @@ impl FireRedGame {
         }
     }
 
+    /// `GetFacingSignpostType` on the tile in front *as a table row*: the four
+    /// behaviors that are sign boards (`MB_POKEMON_CENTER_SIGN`,
+    /// `MB_POKEMART_SIGN`, the Indigo pair) and nothing else — what
+    /// `TrySetUpWalkIntoSignpostScript` (src/field_control_avatar.c:745-785)
+    /// reads when the player walks into one.
+    fn facing_signpost_row(
+        &self,
+    ) -> Option<&'static firered_data::metatile_texts::MetatileText> {
+        let (tx, ty) = self.actor.tile();
+        let (dx, dy) = match self.actor.facing() {
+            Direction::Down => (0, 1),
+            Direction::Up => (0, -1),
+            Direction::Left => (-1, 0),
+            Direction::Right => (1, 0),
+        };
+        let row = firered_data::metatile_texts::for_behavior(
+            self.map.behavior_at(tx + dx, ty + dy),
+            self.actor.facing() == Direction::Up,
+        )?;
+        row.signpost.then_some(row)
+    }
+
     fn say_branch_line_buffers(&mut self, script: &str, buffers: &[(&str, &str)]) -> bool {
         // A branch line belongs to the NPC whose script it is, so it speaks in
         // that sprite's colour too.
@@ -23688,6 +23710,57 @@ mod tests {
         press(&mut g, GbButton::A);
         assert!(!g.msg_signpost || g.dialogue.is_none(),
                 "an NPC interaction clears the plaque");
+    }
+
+    /// M595: the map's own furniture answers to A — `GetInteractedMetatileScript`
+    /// (src/field_control_avatar.c:515), the dispatcher's *third* source after
+    /// object events and bg events. The player's kitchen counter and the
+    /// cabinet print their flavor text in the blue dialogue box; the two
+    /// boards whose metatiles *are* the sign (the mart's and the center's)
+    /// print on the grey plaque.
+    #[test]
+    fn the_maps_furniture_answers_to_a() {
+        // The house 1F: the kitchen counter at (1,1)-(2,1) (`MB_KITCHEN`
+        // 0x8a), the cabinet with the dishes at (3,1)-(4,1) (`MB_CABINET`).
+        let mut g = game_on("PalletTown_PlayersHouse_1F", 1, 2);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        let d = g.dialogue.as_ref().expect("the kitchen answers");
+        assert!(d.text().contains("smells delicious"), "{}", d.text());
+        assert!(!g.msg_signpost, "furniture is not a sign: the blue box");
+        close_dialogue(&mut g);
+
+        let mut g = game_on("PalletTown_PlayersHouse_1F", 3, 2);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        let d = g.dialogue.as_ref().expect("the cabinet answers");
+        assert!(d.text().contains("plates"), "{}", d.text());
+
+        // Viridian City's mart board (34,19): the metatile *is* the sign, so
+        // the message comes up on the plaque.
+        let mut g = game_on("ViridianCity", 34, 20);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        let d = g.dialogue.as_ref().expect("the mart sign answers");
+        assert!(d.text().contains("All your item needs fulfilled"), "{}", d.text());
+        assert!(g.msg_signpost, "and it is a sign: the grey plaque");
+
+        // A tile with no behavior of its own stays silent.
+        let mut g = game_on("PalletTown_PlayersHouse_1F", 6, 5);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert!(g.dialogue.is_none(), "plain floor has nothing to say");
+
+        // …and the boards answer a *bump* too: `TrySetUpWalkIntoSignpostScript`
+        // (src/field_control_avatar.c:745) reads the sign when the player holds
+        // a direction he already faces into it, no A pressed.
+        let mut g = game_on("ViridianCity", 34, 20);
+        press(&mut g, GbButton::Up); // turn north
+        assert!(g.dialogue.is_none(), "turning alone reads nothing");
+        press(&mut g, GbButton::Up); // hold into the board
+        let d = g.dialogue.as_ref().expect("the bump reads the board");
+        assert!(d.text().contains("All your item needs fulfilled"), "{}", d.text());
+        assert!(g.msg_signpost, "on the plaque");
     }
 
     /// M594: the field's tileset animations keep ticking while a message box is
@@ -46099,6 +46172,23 @@ impl FireRedGame {
                     return;
                 }
             }
+            // `GetInteractedMetatileScript` (src/field_control_avatar.c:515):
+            // last in the dispatcher's order, the map's own *furniture* — the
+            // bookshelf, the kitchen counter, the mart's shelves, the two
+            // boards whose metatiles are the sign itself. Only the two boards
+            // (and the Indigo pair) set the signpost flag, so the others print
+            // in the blue dialogue box.
+            if let Some(flavor) = firered_data::metatile_texts::for_behavior(
+                self.map.behavior_at(fx, fy),
+                facing == Direction::Up,
+            ) {
+                if let Some(text) = firered_data::text_lines::line(flavor.text) {
+                    self.msg_signpost = flavor.signpost;
+                    self.dialogue =
+                        Some(Dialogue::with_names(&text, &self.player_name, &self.rival_name));
+                    return;
+                }
+            }
         }
 
         // NPCs wander while the player is free to move.
@@ -46214,8 +46304,26 @@ impl FireRedGame {
                 self.sliding_dir = Some(d);
             }
         }
-        let arrived = if hopping {
-            None // a hop's own landing calls `on_arrive`
+        // `TrySetUpWalkIntoSignpostScript` (src/field_control_avatar.c:745):
+        // holding a direction the player already faces against a board reads it
+        // without an A — and the frame steps nothing (the script takes over).
+        let mut bumped_sign = false;
+        if !hopping
+            && self.dialogue.is_none()
+            && self.script_run.is_none()
+            && held == Some(self.actor.facing())
+        {
+            if let Some(row) = self.facing_signpost_row() {
+                if let Some(text) = firered_data::text_lines::line(row.text) {
+                    self.msg_signpost = true;
+                    self.dialogue =
+                        Some(Dialogue::with_names(&text, &self.player_name, &self.rival_name));
+                    bumped_sign = true;
+                }
+            }
+        }
+        let arrived = if hopping || bumped_sign {
+            None // a hop's own landing calls `on_arrive`; so does the box
         } else if self.player_script_dir.is_some() {
             // A cutscene walk (`applymovement LOCALID_PLAYER`) is a forced
             // movement: it walks where the script says, walls included.
