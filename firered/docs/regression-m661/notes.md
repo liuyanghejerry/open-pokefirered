@@ -132,6 +132,20 @@ A 进卡面，随后每帧截图。落点用两张带帮助栏的截图留证：
 (214,214,222)/(206,148,115)），夹具与探针存档一致（AAAAAAA / 11291 / ₽3000 / 0:01），
 所以这条测试守的就是"与真机帧 0 差异"这个事实。
 
+## 五点九、进 oracle 电池
+
+- 新场景 `trainer_card`（`scripts/visual_oracle.py`）：ROM 侧从 `pallet_outdoor.ss1`
+  开 START、B 归位、UP×12 到顶、DOWN×3 到玩家名行、A，等 120 帧；
+  端口侧 warp 到 PalletTown、用新加的调试命令把夹具数值设成真机存档的
+  （`ROM_TRAINER_CARD_FIXTURE`：AAAAAAA / 11291 / ₽3000 / 0:01），再走同样三下。
+  第一次跑就是 **0.0%（0px）→ pass**，整屏 0 差异从此由电池守着。
+- 顺带补上一个真实行为：`BlinkTimeColon` 每 61 帧把 TIME 的冒号藏/现一次
+  （src/trainer_card.c:1611），端口之前一直画着；现在按 `(age / 61) % 2` 闪，
+  场景因此归入 `ANIMATED_SCENES`（相位由捕获窗口对齐，窗口取 64 帧覆盖整个周期）。
+- 调试协议新增 `set_trainer_card { trainer_id, play_frames }`（wire 名
+  snake_case，带解析单测），与既有的 `set_name`/`set_money` 一起构成这张卡片的
+  夹具。
+
 ## 六、还差的（下一步）
 
 按逐 8×8 的差异图，剩下四块：

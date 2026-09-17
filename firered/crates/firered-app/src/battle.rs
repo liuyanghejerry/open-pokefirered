@@ -13603,6 +13603,10 @@ pub(crate) fn draw_trainer_card(
     female: bool,
     stars: usize,
     defeated: &[String],
+    // The screen's own frame clock: `BlinkTimeColon` toggles the TIME
+    // separator's visibility every 61 frames (`++timer > 60`,
+    // src/trainer_card.c:1611).
+    age: u32,
 ) {
     use firered_data::trainer_card_gen as card;
     // The card's 48 colours (three banks) + the female background override of
@@ -13714,7 +13718,9 @@ pub(crate) fn draw_trainer_card(
     let (hx, _) = win(101, 88);
     draw_text_shadow_ls(fb, hx, ty, &format!("{:>3}", play_hours.min(999)), ink, shadow, 0);
     let (colon_x, _) = win(119, 88);
-    draw_text_shadow_ls(fb, colon_x, ty, ":", ink, shadow, 0);
+    if (age / 61) % 2 == 0 {
+        draw_text_shadow_ls(fb, colon_x, ty, ":", ink, shadow, 0);
+    }
     let (min_x, _) = win(124, 88);
     draw_text_shadow_ls(fb, min_x, ty, &format!("{:02}", play_minutes.min(59)), ink, shadow, 0);
 
@@ -16936,6 +16942,7 @@ impl StartMenu {
                     // palette (the frame's own state).
                     0,
                     defeated,
+                    self.frame,
                 );
                 let _ = badges_won;
             }

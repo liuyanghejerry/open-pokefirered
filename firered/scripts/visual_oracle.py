@@ -103,7 +103,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card",
          "save_prompt", "naming_screen"]
 # The move-animation scene's anchor: the running script's own frame (see
 # rom_move_anim_scene_lines). Frame 12 of SCRATCH is mid-lunge on the ROM —
@@ -143,6 +143,7 @@ SCENE_EXCLUDE = {"pokecenter": [
 # field dialogue's waiting cursor runs a 32-frame cycle (four 8-frame phases,
 # src/text.c's CURSOR_DELAY), so a scene may capture a whole cycle.
 ANIMATED_SCENES = {"pallet_outdoor", "double_battle", "field_dialogue",
+                   "trainer_card",
                    "field_sign", "intro_oak", "intro_pikachu", "map_banner",
                    "naming_screen"}
 # How many phase frames a scene may capture (the comparison walks this many
@@ -155,6 +156,16 @@ ANIMATED_FRAMES = 32
 SEQUENCE_SCENES = {"summary_flip"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
+# The TRAINER CARD scene's savestate (`pallet_outdoor.ss1`) carries these
+# numbers on its card; the port's drive has to set the same ones or every
+# digit differs (docs/regression-m661).
+ROM_TRAINER_CARD_FIXTURE = {
+    "name": "AAAAAAA",
+    "trainer_id": 11291,
+    "money": 3000,
+    "play_frames": 60 * 60,  # 0:01
+}
+
 SETTLE_FRAMES = 30
 # battle_bg.c: gym/lab interiors share the TERRAIN_INDOOR background.
 BATTLE_TERRAIN_INDOOR = 8
@@ -884,6 +895,38 @@ def rom_field_dialogue_scene_lines(state, png):
     ]
 
 
+def rom_trainer_card_scene_lines(state, png):
+    """The TRAINER CARD's front (M661): the Pallet Town savestate opened with
+    START, the cursor walked to the player-name row (UP saturates on POKéDEX,
+    then three DOWNs) and A, which slides the card in. The card's own numbers
+    are the savestate's — IDNo.11291, 3000 yen, 0:01 — so the port's drive
+    sets the same ones (`set_trainer_card`/`set_name`/`set_money`)."""
+    return [
+        "load " + str(state),
+        f"wait {SETTLE_FRAMES}",
+        "hold B 4", "wait 20",
+        "hold START 4", "wait 40",
+        "hold UP 3", "wait 14",
+        "hold UP 3", "wait 14",
+        "hold UP 3", "wait 14",
+        "hold UP 3", "wait 14",
+        "hold UP 3", "wait 14",
+        "hold UP 3", "wait 14",
+        "hold UP 3", "wait 14",
+        "hold UP 3", "wait 14",
+        "hold UP 3", "wait 14",
+        "hold UP 3", "wait 14",
+        "hold UP 3", "wait 14",
+        "hold UP 3", "wait 14",
+        "hold DOWN 3", "wait 16",
+        "hold DOWN 3", "wait 16",
+        "hold DOWN 3", "wait 16",
+        "hold A 4",
+        "wait 120",
+        "shot " + str(png),
+    ]
+
+
 def rom_field_sign_scene_lines(state, png):
     """The signpost plaque (M594): the outdoor savestate walked two tiles west
     to stand under the player's house sign (4,7) — the UP is a wall bump, so it
@@ -1150,6 +1193,9 @@ def rom_scene(work, shots, scene, mgba):
     elif scene == "field_dialogue":
         run_rom_script(work, rom_field_dialogue_scene_lines(
             work / "states" / "house_1f.ss1", png), f"rom_{scene}", mgba)
+    elif scene == "trainer_card":
+        run_rom_script(work, rom_trainer_card_scene_lines(
+            work / "states" / "pallet_outdoor.ss1", png), f"rom_{scene}", mgba)
     elif scene == "field_sign":
         run_rom_script(work, rom_field_sign_scene_lines(
             work / "states" / "pallet_outdoor.ss1", png), f"rom_{scene}", mgba)
@@ -1627,6 +1673,45 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             png = shots / "ours_option_menu.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["option_menu"] = png
+        if "trainer_card" in scenes:
+            # The card replaces the field entirely, so the port only has to
+            # stand somewhere the START menu opens; the ROM side walks its
+            # Pallet Town savestate to the same row. The card's numbers are
+            # the capture's own (`ROM_TRAINER_CARD_FIXTURE`).
+            if not booted:
+                m01_boot(g)
+                booted = True
+            g.cmd(cmd="warp", map="PalletTown", x=6, y=8)
+            g.step(30)
+            g.cmd(cmd="set_name", who="player", value=ROM_TRAINER_CARD_FIXTURE["name"])
+            g.cmd(cmd="set_money", amount=ROM_TRAINER_CARD_FIXTURE["money"])
+            g.cmd(
+                cmd="set_trainer_card",
+                trainer_id=ROM_TRAINER_CARD_FIXTURE["trainer_id"],
+                play_frames=ROM_TRAINER_CARD_FIXTURE["play_frames"],
+            )
+            g.d.press("start")
+            g.wait("menu_open", 600)
+            g.step(30)
+            for _ in range(12):
+                g.d.press("up")
+                g.step(6)
+            for _ in range(3):
+                g.d.press("down")
+                g.step(6)
+            g.d.press("a")
+            # The card's own entry: the START menu's fade-out, its 28-frame
+            # load and the flip-in, ~120 frames.
+            g.step(180)
+            # `BlinkTimeColon` toggles the TIME separator every 61 frames
+            # (src/trainer_card.c:1611), so the capture window has to cover a
+            # whole period for the phase docking to find the ROM's.
+            for i in range(64):
+                png = shots / f"ours_trainer_card_f{i:02d}.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs.setdefault("trainer_card", png)
+                pngs[f"trainer_card_f{i:02d}"] = png
+                g.step(1)
         if "pokecenter" in scenes:
             # The same counter, reached with the debug warp: the ROM side
             # walks there, the port stands where that walk ends.
