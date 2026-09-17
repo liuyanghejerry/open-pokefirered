@@ -103,7 +103,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc",
          "save_prompt", "naming_screen"]
 # The move-animation scene's anchor: the running script's own frame (see
 # rom_move_anim_scene_lines). Frame 12 of SCRATCH is mid-lunge on the ROM —
@@ -143,7 +143,7 @@ SCENE_EXCLUDE = {"pokecenter": [
 # field dialogue's waiting cursor runs a 32-frame cycle (four 8-frame phases,
 # src/text.c's CURSOR_DELAY), so a scene may capture a whole cycle.
 ANIMATED_SCENES = {"pallet_outdoor", "double_battle", "field_dialogue",
-                   "trainer_card",
+                   "trainer_card", "pokedex_toc",
                    "field_sign", "intro_oak", "intro_pikachu", "map_banner",
                    "naming_screen"}
 # How many phase frames a scene may capture (the comparison walks this many
@@ -156,6 +156,16 @@ ANIMATED_FRAMES = 32
 SEQUENCE_SCENES = {"summary_flip"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
+# The POKéDEX scenes' fixture: the national dex numbers `dex_probe.lua` marks
+# seen+caught (the ROM's `set_dex`) and the port's own `set_dex` spells out.
+# Every one of them is a grassland or forest species, which is what leaves the
+# other seven habitats greyed out on the table of contents.
+ROM_DEX_SPECIES = [1, 2, 3, 10, 13, 16, 19, 21, 29, 32]
+ROM_DEX_NAMES = [
+    "BULBASAUR", "IVYSAUR", "VENUSAUR", "CATERPIE", "WEEDLE",
+    "PIDGEY", "RATTATA", "SPEAROW", "NIDORAN_F", "NIDORAN_M",
+]
+
 # The TRAINER CARD scene's savestate (`pallet_outdoor.ss1`) carries these
 # numbers on its card; the port's drive has to set the same ones or every
 # digit differs (docs/regression-m661).
@@ -895,6 +905,24 @@ def rom_field_dialogue_scene_lines(state, png):
     ]
 
 
+def rom_pokedex_toc_scene_lines(state, png):
+    """The POKéDEX's table of contents (M659): the Pallet Town savestate with
+    the dex granted and the same ten species the port's own fixture sees
+    (`set_dex`), one A on the START menu's first row. The screen's scroll
+    arrow bobs, so the caller captures a window of frames."""
+    species = " ".join(str(n) for n in ROM_DEX_SPECIES)
+    return [
+        "load " + str(state),
+        f"wait {SETTLE_FRAMES}",
+        f"set_dex {species}",
+        "wait 30",
+        "hold START 4", "wait 40",
+        "hold A 4",
+        "wait 160",
+        "shot " + str(png),
+    ]
+
+
 def rom_trainer_card_scene_lines(state, png):
     """The TRAINER CARD's front (M661): the Pallet Town savestate opened with
     START, the cursor walked to the player-name row (UP saturates on POKéDEX,
@@ -1193,6 +1221,9 @@ def rom_scene(work, shots, scene, mgba):
     elif scene == "field_dialogue":
         run_rom_script(work, rom_field_dialogue_scene_lines(
             work / "states" / "house_1f.ss1", png), f"rom_{scene}", mgba)
+    elif scene == "pokedex_toc":
+        run_rom_script(work, rom_pokedex_toc_scene_lines(
+            work / "states" / "pallet_outdoor.ss1", png), f"rom_{scene}", mgba)
     elif scene == "trainer_card":
         run_rom_script(work, rom_trainer_card_scene_lines(
             work / "states" / "pallet_outdoor.ss1", png), f"rom_{scene}", mgba)
@@ -1673,6 +1704,28 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             png = shots / "ours_option_menu.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["option_menu"] = png
+        if "pokedex_toc" in scenes:
+            # The table of contents is the dex's entry, so the port only needs
+            # the flag and the same ten seen/caught species the ROM's `set_dex`
+            # writes (the scroll arrow bobs, so the capture is a window).
+            if not booted:
+                m01_boot(g)
+                booted = True
+            g.cmd(cmd="warp", map="PalletTown", x=6, y=8)
+            g.step(30)
+            g.cmd(cmd="set_flag", name="got_pokedex", value=True)
+            g.cmd(cmd="set_dex", seen=ROM_DEX_NAMES, caught=ROM_DEX_NAMES)
+            g.d.press("start")
+            g.wait("menu_open", 600)
+            g.step(30)
+            g.d.press("a")
+            g.step(180)
+            for i in range(64):
+                png = shots / f"ours_pokedex_toc_f{i:02d}.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs.setdefault("pokedex_toc", png)
+                pngs[f"pokedex_toc_f{i:02d}"] = png
+                g.step(1)
         if "trainer_card" in scenes:
             # The card replaces the field entirely, so the port only has to
             # stand somewhere the START menu opens; the ROM side walks its
@@ -1685,6 +1738,11 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.step(30)
             g.cmd(cmd="set_name", who="player", value=ROM_TRAINER_CARD_FIXTURE["name"])
             g.cmd(cmd="set_money", amount=ROM_TRAINER_CARD_FIXTURE["money"])
+            # The card scene's ROM savestate has no Pokédex (its card leaves
+            # the POKéDEX row blank, src/trainer_card.c:1264), while the
+            # shared port drive has one by now — clear it so both sides show
+            # the same card.
+            g.cmd(cmd="set_flag", name="got_pokedex", value=False)
             g.cmd(
                 cmd="set_trainer_card",
                 trainer_id=ROM_TRAINER_CARD_FIXTURE["trainer_id"],

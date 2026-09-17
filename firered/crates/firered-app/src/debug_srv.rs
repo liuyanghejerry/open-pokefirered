@@ -100,6 +100,13 @@ pub enum GameDebugCommand {
     SetMoney { amount: u32 },
     /// Overwrite the Game Corner coin balance (the prize counters' own setup).
     SetCoins { amount: u32 },
+    /// Overwrite the Pokédex's seen/caught lists (scenario setup only): the
+    /// dex screens' fixtures — the port-side twin of the ROM driver's
+    /// `set_dex`, which writes the flag and the four seen/caught bit arrays.
+    SetDex {
+        seen: Vec<String>,
+        caught: Vec<String>,
+    },
     /// Overwrite the TRAINER CARD's own numbers (scenario setup only): the id
     /// the card prints as `IDNo.` and the play clock it prints as `TIME`
     /// (`play_frames` is the port's free-running frame counter). The card
@@ -402,6 +409,12 @@ impl FireRedGame {
                 self.coins = amount;
                 DebugResponse::ok()
             }
+            DebugCommand::Game(GameDebugCommand::SetDex { seen, caught }) => {
+                let data = serde_json::json!({ "seen": seen.len(), "caught": caught.len() });
+                self.dex_seen = seen;
+                self.dex_caught = caught;
+                DebugResponse::ok_with_data(data)
+            }
             DebugCommand::Game(GameDebugCommand::SetTrainerCard {
                 trainer_id,
                 play_frames,
@@ -495,6 +508,15 @@ mod tests {
                 trainer_id: 11291,
                 play_frames: 3600
             })
+        ));
+        let cmd: DebugCommand = serde_json::from_str(
+            r#"{"cmd":"set_dex","seen":["PIDGEY"],"caught":["PIDGEY"]}"#,
+        )
+        .expect("set_dex parses");
+        assert!(matches!(
+            cmd,
+            DebugCommand::Game(GameDebugCommand::SetDex { seen, caught })
+                if seen == ["PIDGEY"] && caught == ["PIDGEY"]
         ));
         let cmd: DebugCommand = serde_json::from_str(r#"{"cmd":"newgame"}"#)
             .expect("newgame parses");
