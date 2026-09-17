@@ -47,3 +47,21 @@ DARK_GRAY}。三个按键图形来自 keypad 表（`DrawKeypadIcon`），**D-pad
 
 下一轮：右侧三组按钮（3015 px，窗口 + `page_swap_frame`/`back_button`/`ok_button`
 精灵）、键面 `FONT_NORMAL_COPY_1` 的字形（1648）、框里的性别图标与下划线（1349）。
+
+## 四、M619 补：右侧按钮
+
+四张精灵表抽出来（`swap_frame` 40x32、`swap_button` 32x16、`back_button`/`ok_button`
+40x24，各自用自己的调色板），然后**拿真机帧做模板匹配**定位：
+
+| 精灵 | 匹配 | 位置 |
+|---|---|---|
+| `back_button` | **910/910 全中** | (184, 104) |
+| `ok_button` | **872/872 全中** | (184, 128) |
+| `swap_frame` | 213/725 | 是子精灵拼的，直接匹配不佳 |
+| `swap_button` | 无 | 它的颜色随页面变（`sPageToNextGfxId`），"lower" 那档用的是另一个调色板 |
+
+BACK/OK 两个按匹配位置画上去后：右侧区域 3015 → **1414 px**，整屏 9939 → **8338 px**。
+
+剩下的右侧部分（~1400 px）= 页翻按钮那一组（frame 的子精灵 + "lower" 按钮的调色板 +
+"SELECT▸" 标签）与 "ⒷBUTTON"/"START▸" 两个标签；另外键面 `FONT_NORMAL_COPY_1` 的
+字形（1648）与框里性别图标/下划线（1349）还没做。
