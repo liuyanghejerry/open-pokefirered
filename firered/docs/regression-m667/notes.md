@@ -59,3 +59,40 @@ x 24..200 的暗色墨迹带（稳定帧）：**20-28、34-42、48-56、64-70、
 
 - `tools/mgba/dex_list_probe.lua`（真机抓帧 + BG dump）
 - 本笔记
+
+## 六、实现（NUMERICAL MODE 换成真列表页）
+
+上一节那 4 条按序落地，真机帧逐像素收敛：
+
+| 阶段 | 差异像素 | 原因 |
+|---|---|---|
+| 初版 | 492 | 球标用错调色板、`No` 用两个字母而不是连字 |
+| 球标改用 `dex_caught_pokeball.pal` | 156 | `src/graphics.c:1140-1142`：`gMenuInfoElements1_Pal` 是球标、`gMenuInfoElements2_Pal` 才是属性片 |
+| `{NO}` 连字（charmap `NO` = 0x08 → 小字体 0x108 字形） | 48 | 用 `firered_data::NO_GLYPH` + 新的 `draw_small_glyph` |
+| 剩余 48 px | — | **全部**在 tile (24..25,17..19) = x192..208,y136..160，即右下角滚动箭头的闪烁相位（oracle 会 dock 掉） |
+
+要点：
+
+- **素材**：`convert.py::extract_summary` 新增 `assets/summary/caught_icon.bin`（12×12 RGBA，
+  覆盖 `sDexScreen_CaughtIcon` 的 3 个 tile），`firered-data::summary::caught_icon()` +
+  `CAUGHT_ICON_W/H` 暴露给渲染侧；
+- **渲染**：`battle.rs::draw_dex_numerical_list`（表页同一套背景 + 列表窗口 tile (2,2)/
+  23×16/palette 0）：行 = `{NO}` 连字在 x28、三位数在 x37、球标 x56、名字（`item_X 56`
+  相对窗口）在 x72、属性片 x136/x168（两属性同型只画一个）；未见过的印 `-----` 且不画球标；
+  顶部 `POKéMON LIST` 居中、底部 `{DPAD_UPDOWN}PICK {A_BUTTON}OK {B_BUTTON}CANCEL`
+  右对齐 236（复用 `draw_keypad_icon`）；滚动箭头 up 当 `first > 0`、down 当
+  `first + 9 < 151`；
+- **数据**：行是 Kanto 图鉴序 1..151，物种名取 `species_names()` 的 `n` 项
+  （第 0 项是 NONE 占位，即 `names[row + 1]`），A 只在 `dex_seen` 含该物种时进详情页
+  （原作 `itemId >> 16 & 1` 是 seen 位）；为此 `StartMenu::update` 多了
+  `dex_seen: &[String]` 参数；
+- **夹具**：`main.rs --dex-list`（在 `--dex` 基础上再按一次 A 进列表，等 120 帧）；
+- **测试**：`the_dex_numerical_list_draws_the_rom_rows` 按真机帧取样断言（含"未见过的行
+  不画球标"——扫整个球标槽而不是一个像素，因为窗口底色是逐帧交替的抖动填充）。
+
+## 七、仍开放的
+
+- 列表的滚动时序（原作 `scrollMultiple 1` / `itemsAbove`）未逐帧核对，现按表页的
+  "光标越界滚一行"实现；
+- 详情页仍是端口自建（原作 mon page 未做）；
+- 表页其余行（栖息地子页 / A-Z / TYPE / LIGHTEST / SMALLEST）未做。

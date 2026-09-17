@@ -22436,6 +22436,74 @@ mod tests {
         }
     }
 
+    /// The Pokédex's NUMERICAL MODE list (M667): the Kanto dex in numerical
+    /// order, each row the ROM's own — `{NO}` + the three-digit number, the
+    /// caught ball and the two type chips only for a registered species, and
+    /// `-----` for one nobody has seen. The asserted pixels are read off the
+    /// reference capture (docs/regression-m667, `tools/mgba/dex_list_probe.lua`).
+    #[test]
+    fn the_dex_numerical_list_draws_the_rom_rows() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("PalletTown", 8, 9);
+        g.story_flags.push("got_pokedex".into());
+        // The probe's own fixture: 1, 2, 3, 10, 13, 16, 19, 21, 29, 32 seen and
+        // caught — BULBASAUR, IVYSAUR, VENUSAUR, CATERPIE, WEEDLE, PIDGEY,
+        // RATTATA, SPEAROW, NIDORAN_F, NIDORAN_M.
+        for sp in [
+            "BULBASAUR",
+            "IVYSAUR",
+            "VENUSAUR",
+            "CATERPIE",
+            "WEEDLE",
+            "PIDGEY",
+            "RATTATA",
+            "SPEAROW",
+            "NIDORAN_F",
+            "NIDORAN_M",
+        ] {
+            g.dex_catch(sp);
+        }
+        press(&mut g, GbButton::Start);
+        menu_cursor_to(&mut g, "POKéDEX");
+        press(&mut g, GbButton::A); // the table of contents
+        press(&mut g, GbButton::A); // NUMERICAL MODE's list
+        assert!(g.menu.as_ref().unwrap().dex_list, "the list page");
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let px = |x: u32, y: u32| fb.get_pixel(x, y).map(|c| (c.r, c.g, c.b));
+        for (x, y, want, what) in [
+            (28, 22, (0, 0, 0), "the row's {NO} ink"),
+            (29, 22, (231, 222, 198), "…and its shadow"),
+            (38, 22, (0, 0, 0), "the first digit of No001"),
+            (60, 20, (239, 49, 0), "the caught ball's red"),
+            (72, 22, (0, 0, 0), "BULBASAUR's name"),
+            (140, 20, (123, 206, 82), "its GRASS chip"),
+            (206, 18, (247, 247, 239), "the blank fill"),
+            (200, 4, (198, 181, 140), "the top band"),
+            (120, 148, (198, 181, 140), "the bottom band"),
+        ] {
+            assert_eq!(px(x, y), Some(want), "{what} at ({x},{y})");
+        }
+        // No004 (CHARMANDER) is unseen in this fixture: its name is the five
+        // dashes and it carries no ball, so the mark's slot keeps the list
+        // window's own dithered fill. Scan the whole slot rather than one
+        // pixel — the fill alternates between two whitish tones per frame.
+        for gy in 60..72 {
+            for gx in 56..68 {
+                assert_ne!(
+                    px(gx, gy),
+                    Some((239, 49, 0)),
+                    "a ball in No004's slot at ({gx},{gy})"
+                );
+            }
+        }
+        assert_eq!(px(30, 66), Some((231, 222, 198)), "No004's shadow");
+        assert_eq!(px(72, 66), Some((0, 0, 0)), "the first of the five dashes");
+    }
+
     /// `lock`/`lockall` freeze objects too (`LockObjectEvent`): a wandering
     /// NPC's AI pauses (its scripted `applymovement` would not), which is the
     /// other half M656 left open.
@@ -40571,6 +40639,11 @@ mod tests {
         // NUMERICAL MODE (the list's first *item* — row 0 is a heading, M659):
         // A opens the list, A again the entry.
         press(&mut g, GbButton::A);
+        // The list is the Kanto dex in numerical order (M667), so the ▶
+        // walks to PIKACHU's row (national #25) before A opens its page.
+        for _ in 0..24 {
+            press(&mut g, GbButton::Down);
+        }
         press(&mut g, GbButton::A);
         assert!(matches!(
             g.menu.as_ref().unwrap().state,
@@ -42556,6 +42629,11 @@ mod tests {
         // The ▶ is already on NUMERICAL MODE (M659): A opens the list, A again
         // the entry's detail page.
         press(&mut g, GbButton::A);
+        // The list is the Kanto dex in numerical order (M667), so the ▶
+        // walks to CHARMANDER's row (#4) before A opens its page.
+        for _ in 0..3 {
+            press(&mut g, GbButton::Down);
+        }
         press(&mut g, GbButton::A); // open the detail
         let m = g.menu.as_ref().unwrap();
         assert!(matches!(m.state, crate::battle::MenuState::DexDetail));
@@ -42589,6 +42667,11 @@ mod tests {
         // NUMERICAL MODE (the list's first *item* — row 0 is a heading, M659):
         // A opens the list, A again the entry.
         press(&mut g, GbButton::A);
+        // The list is the Kanto dex in numerical order (M667), so the ▶
+        // walks to CHARMANDER's row (#4) before A opens its page.
+        for _ in 0..3 {
+            press(&mut g, GbButton::Down);
+        }
         press(&mut g, GbButton::A);
         assert!(matches!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::DexDetail));
         let mut fb = FrameBuffer::new(
@@ -42632,11 +42715,17 @@ mod tests {
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "POKéDEX");
         press(&mut g, GbButton::A);
-        // The dex opens on its table of contents with the ▶ already on
-        // NUMERICAL MODE (the list's first *item* — row 0 is a heading, M659):
-        // A opens the list, A again the entry.
-        press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A);
+        // UNOWN is national #201, outside the Kanto list the NUMERICAL MODE
+        // row walks (M667), so the page's own state is set up directly: the
+        // point of this test is the letter front sprite, not the navigation.
+        {
+            let m = g.menu.as_mut().unwrap();
+            m.detail_species = Some("UNOWN".into());
+            m.detail_header = "No.201  PSYCHIC".into();
+            m.detail_page = 0;
+            m.detail_lines = 1;
+            m.state = crate::battle::MenuState::DexDetail;
+        }
         assert!(matches!(
             g.menu.as_ref().unwrap().state,
             crate::battle::MenuState::DexDetail
@@ -47423,6 +47512,7 @@ impl FireRedGame {
                     input,
                     &self.bag,
                     &self.items,
+                    &self.dex_seen,
                     &self.dex_caught,
                     &self.pokedex,
                     &self.dex_entries,

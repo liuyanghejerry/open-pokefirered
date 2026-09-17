@@ -13834,6 +13834,191 @@ pub(crate) fn draw_trainer_card(
     }
 }
 
+/// The Pokédex's NUMERICAL MODE list (`DexScreen_InitGfxForNumericalOrderList`,
+/// src/pokedex_screen.c:1266): the same window furniture as the table of
+/// contents — BG2's blank fill and the two bands — with the list window at
+/// tile (2,2) (23x16, palette 0) on top. A row is the ListMenu's own 14-px
+/// line: `No001` (FONT_SMALL, window x 12) at screen 28, then, only once the
+/// species is *caught*, the ball mark at window x 0x28 and the two type chips
+/// at 0x78/0x98 (`ItemPrintFunc_OrderedListMenu`, :1548), with the name at
+/// `item_X 56` = screen 72. A species nobody has seen prints `-----`
+/// (`gText_5Dashes`, :1396) and keeps the number.
+pub(crate) fn draw_dex_numerical_list(
+    fb: &mut FrameBuffer,
+    cursor: usize,
+    seen: &[String],
+    caught: &[String],
+    frame: u32,
+) {
+    use firered_data::summary::{CAUGHT_ICON_H, CAUGHT_ICON_W};
+    draw_pokedex_toc_bg(fb);
+    let pal = &firered_data::pokedex_gen::DEX_PALETTE;
+    let c = |slot: usize| {
+        let p = pal[slot];
+        Rgba::rgb(p[0], p[1], p[2])
+    };
+    let names = firered_data::Pokedex::shared().species_names();
+    let rows = names.len().min(151);
+
+    // The header band's own line and the bottom band's control hint, both on
+    // window 0/1 with palette 15 (white ink, the dark-grey shadow slot).
+    let band_ink = c(15 * 16 + 1);
+    let band_shadow = c(15 * 16 + 2);
+    let first = if cursor >= DEX_TOC_ROWS_SHOWN {
+        cursor + 1 - DEX_TOC_ROWS_SHOWN
+    } else {
+        0
+    };
+    for (i, row) in (first..rows).take(DEX_TOC_ROWS_SHOWN).enumerate() {
+        let y = 18 + 14 * i as i32;
+        // `species_names()` carries the species table's NONE dummy at 0, so
+        // dex number n is `names[n]` (`national_no` counts the same way).
+        let Some(species) = names.get(row + 1) else {
+            continue;
+        };
+        let is_seen = seen.iter().any(|s| s == species);
+        let is_caught = caught.iter().any(|s| s == species);
+        // `DexScreen_PrintMonDexNo` prints "No" then a three-digit
+        // leading-zero number at x + 9, in FONT_SMALL.
+        // `gText_PokedexNo` is the `{NO}` ligature (charmap `NO` = 0x08,
+        // `include/characters.h:208` → the small font's 0x108 glyph), not the
+        // letters "No".
+        draw_small_glyph(fb, 28, y, firered_data::NO_GLYPH, c(1), c(3));
+        draw_text_small(fb, 28 + 9, y, &format!("{:03}", row + 1), c(1), c(3));
+        if is_caught {
+            let art = firered_data::summary::caught_icon();
+            for gy in 0..CAUGHT_ICON_H {
+                for gx in 0..CAUGHT_ICON_W {
+                    let o = (gy * CAUGHT_ICON_W + gx) * 4;
+                    if art[o + 3] == 0 {
+                        continue;
+                    }
+                    fb.set_pixel(
+                        (56 + gx as i32) as u32,
+                        (y + gy as i32) as u32,
+                        Rgba::new(art[o], art[o + 1], art[o + 2], 255),
+                    );
+                }
+            }
+            let dex = firered_data::Pokedex::shared();
+            if let Some(sd) = dex.species(species) {
+                for (i, t) in sd.types.iter().take(2).enumerate() {
+                    if i == 1 && sd.types[0] == *t {
+                        break; // one chip when both types match
+                    }
+                    if let Some(id) = dex.type_id(t) {
+                        draw_type_chip_id(fb, id as usize, 136 + i as i32 * 32, y);
+                    }
+                }
+            }
+        }
+        let label = if is_seen { species.as_str() } else { "-----" };
+        draw_text_shadow_ls(fb, 72, y, label, c(1), c(3), 0);
+        if row == cursor {
+            draw_text_shadow_ls(fb, 20, y, "▶", c(1), c(3), 0);
+        }
+    }
+    // The bottom band's `gText_PickOKExit`: {DPAD_UPDOWN}PICK {A_BUTTON}OK
+    // {B_BUTTON}CANCEL, right-aligned at x 236.
+    let small_width = |s: &str| -> i32 {
+        s.chars()
+            .map(|ch| {
+                firered_data::SmallFont::code_char(ch)
+                    .map(|code| firered_data::SmallFont::width(code) as i32)
+                    .unwrap_or(5)
+            })
+            .sum()
+    };
+    let band_pal = &firered_data::pokedex_gen::DEX_PALETTE[15 * 16..16 * 16];
+    let (pick, ok, cancel) = ("PICK", "OK", "CANCEL");
+    let w = 8 + small_width(pick) + small_width(" ") + 8 + small_width(ok)
+        + small_width(" ") + 8 + small_width(cancel);
+    let mut pen = 236 - w;
+    draw_keypad_icon(fb, 10, pen, 146, band_pal);
+    pen += 8;
+    draw_text_small(fb, pen, 146, pick, band_ink, band_shadow);
+    pen += small_width(pick) + small_width(" ");
+    draw_keypad_icon(fb, 0, pen, 146, band_pal);
+    pen += 8;
+    draw_text_small(fb, pen, 146, ok, band_ink, band_shadow);
+    pen += small_width(ok) + small_width(" ");
+    draw_keypad_icon(fb, 1, pen, 146, band_pal);
+    pen += 8;
+    draw_text_small(fb, pen, 146, cancel, band_ink, band_shadow);
+
+    // The title band's line (`gText_PokemonListNoColor`, centred).
+    let title = "POKéMON LIST";
+    let tw: i32 = title
+        .chars()
+        .map(|ch| {
+            firered_data::LatinFont::code_char(ch)
+                .map(|code| firered_data::LatinFont::width(code) as i32)
+                .unwrap_or(6)
+        })
+        .sum();
+    draw_text_shadow_ls(
+        fb,
+        (SCREEN_W as i32 - tw) / 2,
+        2,
+        title,
+        band_ink,
+        band_shadow,
+        0,
+    );
+
+    // The list's scroll arrows (`sDexOrderScrollArrowsTemplate`): up once the
+    // list has scrolled, down while more rows remain (threshold
+    // `orderedDexCount - maxShowed`, src/pokedex_screen.c:1533).
+    if first > 0 {
+        draw_scroll_arrow(fb, 192, 11, 2, frame, 1);
+    }
+    if first + DEX_TOC_ROWS_SHOWN < rows {
+        draw_scroll_arrow(fb, 192, 133, 3, frame, -1);
+    }
+}
+
+/// One small-font glyph by raw code — the `{NO}`/`{LV}`/`{PP}` ligatures have
+/// no character of their own, so the string-drawing helpers cannot reach them.
+fn draw_small_glyph(fb: &mut FrameBuffer, x: i32, y: i32, code: u16, ink: Rgba, shadow: Rgba) {
+    use firered_data::{SmallFont, SMALL_GLYPH_H, SMALL_GLYPH_W};
+    for gy in 0..SMALL_GLYPH_H {
+        for gx in 0..SMALL_GLYPH_W {
+            let colour = match SmallFont::shade(code, gx, gy) {
+                1 => ink,
+                2 => shadow,
+                _ => continue,
+            };
+            let (px, py) = (x + gx as i32, y + gy as i32);
+            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                fb.set_pixel(px as u32, py as u32, colour);
+            }
+        }
+    }
+}
+
+/// One 32x12 type chip by `TYPE_*` id (`BlitMenuInfoIcon(type + 1, ...)`).
+fn draw_type_chip_id(fb: &mut FrameBuffer, id: usize, x: i32, y: i32) {
+    let art = firered_data::summary::type_icon(id);
+    let w = firered_data::summary::TYPE_ICON_W;
+    let h = firered_data::summary::TYPE_ICON_H;
+    for gy in 0..h {
+        for gx in 0..w {
+            let o = (gy * w + gx) * 4;
+            if art[o + 3] == 0 {
+                continue;
+            }
+            let (px, py) = (x + gx as i32, y + gy as i32);
+            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                fb.set_pixel(
+                    px as u32,
+                    py as u32,
+                    Rgba::new(art[o], art[o + 1], art[o + 2], 255),
+                );
+            }
+        }
+    }
+}
+
 pub(crate) fn draw_yes_no_at(
     fb: &mut FrameBuffer,
     x: i32,
@@ -15436,13 +15621,13 @@ pub struct StartMenu {
     /// Feedback line (bag use results) shown on the Bag page.
     pub message: String,
     /// Dialect species shown on the Pokédex detail page.
-    detail_species: Option<String>,
+    pub(crate) detail_species: Option<String>,
     /// National number + type line shown above the detail text.
-    detail_header: String,
+    pub(crate) detail_header: String,
     /// Which 5-line page of the entry text is shown.
-    detail_page: usize,
+    pub(crate) detail_page: usize,
     /// Total 24-char lines in the entry text (for pagination).
-    detail_lines: usize,
+    pub(crate) detail_lines: usize,
     /// OPTION page values (the game copies these back each frame).
     pub text_speed: u8,
     pub battle_anim: bool,
@@ -15682,6 +15867,7 @@ impl StartMenu {
         input: &InputState,
         bag: &firered_data::Bag,
         items: &firered_data::ItemDb,
+        dex_seen: &[String],
         dex_caught: &[String],
         pokedex: &firered_data::Pokedex,
         dex_entries: &firered_data::DexEntries,
@@ -15968,7 +16154,10 @@ impl StartMenu {
                     self.cursor = 0;
                     return true;
                 }
-                let n = dex_caught.len();
+                // The list's own rows: the whole Kanto dex in numerical order
+                // (`DexScreen_CountMonsInOrderedList`, src/pokedex_screen.c:
+                // 1390), seen or not.
+                let n = firered_data::Pokedex::shared().species_names().len().min(151);
                 if n == 0 {
                     if input.is_just_pressed(GbButton::B) || input.is_just_pressed(GbButton::Start) {
                         self.state = MenuState::Root;
@@ -15980,8 +16169,18 @@ impl StartMenu {
                     if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < n {
                         self.cursor += 1;
                     }
-                    if input.is_just_pressed(GbButton::A) {
-                        let sp = dex_caught[self.cursor].clone();
+                    // `species_names()` carries the table's NONE dummy at 0,
+                    // so dex number n is `names[n]` — the same off-by-one the
+                    // draw side uses.
+                    let listed = firered_data::Pokedex::shared()
+                        .species_names()
+                        .get(self.cursor + 1)
+                        .cloned()
+                        .unwrap_or_default();
+                    if input.is_just_pressed(GbButton::A)
+                        && dex_seen.iter().any(|s| *s == listed)
+                    {
+                        let sp = listed.clone();
                         self.detail_species = Some(sp.clone());
                         let no = pokedex.national_no(&sp).unwrap_or(0);
                         let types: Vec<String> = pokedex
@@ -16950,33 +17149,8 @@ impl StartMenu {
                 self.draw_option_screen(fb, self.fade.y());
             }
             MenuState::Dex if self.dex_list => {
-                // The caught list behind NUMERICAL MODE (the port's own page
-                // until the numerical mode is built): the same rows the dex
-                // used to draw as its whole screen.
-                let start = self.cursor.saturating_sub(7);
-                for (i, sp) in dex_caught.iter().enumerate().skip(start).take(8) {
-                    let cy = 74 + (i - start) as i32 * 16;
-                    if i == self.cursor {
-                        draw_cursor(fb, 6, cy);
-                    }
-                    if let Some(icon) = icons.icon(sp) {
-                        for y in 0..16 {
-                            for x in 0..16 {
-                                let i4 = ((y * 2) * 32 + x * 2) * 4;
-                                let px = &icon[i4..i4 + 4];
-                                if px[3] != 0 {
-                                    fb.set_pixel(
-                                        (24 + x as i32) as u32,
-                                        (cy + y as i32) as u32,
-                                        Rgba::new(px[0], px[1], px[2], 255),
-                                    );
-                                }
-                            }
-                        }
-                    }
-                    draw_text(fb, 46, cy, sp, ink);
-                }
-                draw_text(fb, 150, 8, "B:back", ink);
+                // NUMERICAL MODE's own list (M667).
+                draw_dex_numerical_list(fb, self.cursor, dex_seen, dex_caught, self.frame);
             }
             MenuState::Dex => {
                 // The table of contents (`Pokedex_InitScreen`'s backgrounds
