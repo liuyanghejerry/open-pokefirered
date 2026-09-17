@@ -453,6 +453,14 @@ def extract_font(ref: Path, out_root: Path) -> None:
     assert len(out) == num_rows * 16 * 64, len(out)
     (fdir / "latin_normal.bin").write_bytes(out)
 
+    # The keypad icons (`gKeypadIconTiles`, graphics/fonts/keypad_icons.png,
+    # 128x32 = 64 8x8 4bpp tiles). `DrawKeypadIcon` (src/text.c:1334) blits a
+    # `sKeypadIcons[id]`-sized rect from `tileOffset * 0x20` bytes, treating
+    # the sheet as a 128-px-wide bitmap — so icon k starts at pixel
+    # ((k % 2) * 16, (k // 2) * 8).
+    keypad = Image.open(ref / "graphics" / "fonts" / "keypad_icons.png")
+    (fdir / "keypad_icons.bin").write_bytes(_png_4bpp(keypad))
+
     # Glyph widths from the game's own table (src/text.c
     # sFontNormalLatinGlyphWidths — indexed by char code).
     src = (ref / "src" / "text.c").read_text()
@@ -1071,6 +1079,14 @@ def write_font_gen(gen_dir: Path, out_root: Path) -> None:
         "        _ => None,",
         "    }",
         "}",
+        "",
+    ])
+    src += "\n".join([
+        "",
+        "/// `gKeypadIconTiles`: `graphics/fonts/keypad_icons.png` as raw 4bpp",
+        "/// (128x32, a bitmap — `DrawKeypadIcon`, src/text.c:1334, blits an",
+        "/// `8x12`-ish rect out of it at `tileOffset * 0x20` bytes).",
+        f"pub const KEYPAD_ICONS: &[u8] = include_bytes!(\"{rel}/keypad_icons.bin\");",
         "",
     ])
     (gen_dir / "font_gen.rs").write_text(src)

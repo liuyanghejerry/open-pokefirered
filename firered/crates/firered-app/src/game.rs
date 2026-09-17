@@ -2318,10 +2318,66 @@ impl IntroScene {
         blit_intro_sprite(fb, firered_data::intro_gen::PIKACHU_EYES, 16, 8, 16, 9);
         // The top bar (`CreateTopBarWindowLoadPalette(0, 30, 0, 13, 0x1C4)`):
         // 30x2 tiles at the screen's top, filled with stdpal_2 index 15 —
-        // measured (0,123,198).
+        // measured (0,123,198) — carrying `gText_ABUTTONNext_BBUTTONBack`
+        // ("ⒶNEXT ⒷBACK") right-aligned in FONT_SMALL, its button glyphs blitted
+        // from the keypad sheet (`DrawKeypadIcon`).
         for y in 0..16i32 {
             for x in 0..SCREEN_W {
                 fb.set_pixel(x as u32, y as u32, Rgba::rgb(0, 123, 198));
+            }
+        }
+        let bar = "\u{24B6}NEXT \u{24B7}BACK";
+        let bar_w: i32 = bar
+            .chars()
+            .map(|c| match c {
+                '\u{24B6}' => 8,
+                '\u{24B7}' => 8,
+                _ => LatinFont::code_char(c).map(|k| SmallFont::width(k) as i32).unwrap_or(5),
+            })
+            .sum();
+        let mut bx = SCREEN_W - bar_w - 4;
+        for ch in bar.chars() {
+            match ch {
+                '\u{24B6}' | '\u{24B7}' => {
+                    // The A/B cells sit at the sheet's (0,1) and (8,1): the
+                    // `sKeypadIcons` tile offsets (0x0 / 0x1) land elsewhere in
+                    // a 128-px-wide bitmap reading, so the offset here is
+                    // measured off the ROM's own bar (matched patch by patch).
+                    // Their indices are the standard palette's — 1 body
+                    // (white), 2 outline — which is what the ROM's bar shows.
+                    let (ox, oy) = if ch == '\u{24B6}' { (0usize, 1usize) } else { (8, 1) };
+                    for y in 0..12usize {
+                        for x in 0..8usize {
+                            let (sx, sy) = (ox + x, oy + y);
+                            let b = firered_data::font::KEYPAD_ICONS[sy * 64 + sx / 2];
+                            let v = if sx % 2 == 0 { b >> 4 } else { b & 0xF };
+                            if v != 0 {
+                                let c = firered_data::text_codes::WINDOW_PALETTE[v as usize];
+                                fb.set_pixel(
+                                    (bx + x as i32) as u32,
+                                    (2 + y as i32) as u32,
+                                    Rgba::rgb(c[0], c[1], c[2]),
+                                );
+                            }
+                        }
+                    }
+                    bx += 8;
+                }
+                _ => {
+                    if let Some(code) = SmallFont::code_char(ch) {
+                        crate::battle::draw_glyph_small(
+                            fb,
+                            bx,
+                            2,
+                            code,
+                            Rgba::rgb(255, 255, 255),
+                            Rgba::rgb(99, 99, 99),
+                        );
+                        bx += SmallFont::width(code) as i32;
+                    } else {
+                        bx += 5;
+                    }
+                }
             }
         }
         // The text window: 224x120 at (8,32), the panel's own colour.
