@@ -143,6 +143,10 @@ pub struct SaveState {
     /// OPTION battle animation on/off (off doubles the hit/dash anim tick).
     #[serde(default = "default_battle_anim")]
     pub battle_anim: bool,
+    /// OPTION window frame type (0 = TYPE 1 … 9 = TYPE 10; the save block's
+    /// `optionsWindowFrameType`, which every user-framed window draws with).
+    #[serde(default)]
+    pub frame_type: u8,
     /// Dynamic warp origin (elevator return point; decomp dynamicWarp).
     #[serde(default)]
     pub dynamic_warp_origin: Option<(String, i32, i32)>,

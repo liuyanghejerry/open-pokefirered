@@ -14072,68 +14072,97 @@ pub(crate) fn draw_std_window(fb: &mut FrameBuffer, x0: i32, y0: i32, x1: i32, y
 /// frames, docs/regression-m452/462/463). `(cx, cy, cw, ch)` is the window's
 /// *content* rect; the frame wraps it (its field runs two pixels past it on
 /// every side).
-pub(crate) fn draw_user_window(fb: &mut FrameBuffer, cx: i32, cy: i32, cw: i32, ch: i32) {
-    const OUTLINE: [u8; 3] = [41, 49, 49];
-    const HIGHLIGHT: [u8; 3] = [140, 140, 206];
-    const SHADOW: [u8; 3] = [74, 74, 107];
-    const DARK: [u8; 3] = [115, 107, 132];
-    const LIGHT: [u8; 3] = [222, 214, 222];
-    const FILL: [u8; 3] = [255, 255, 255];
-    /// The light ring's diagonal corner pixels (docs/regression-m462).
-    // The light ring's corner colour, as the GBA hands it back — the ROM's
-    // own gender window reads (173, 189, 173) (5-bit 21/23/21, M614).
-    const MIDDLE: [u8; 3] = [173, 189, 173];
-    let (x0, y0, x1, y1) = (cx - 7, cy - 7, cx + cw + 6, cy + ch + 6);
-    for y in y0..=y1 {
-        for x in x0..=x1 {
-            if (x == x0 || x == x1) && (y == y0 || y == y1) {
-                // The frame's four corners are cut, like the message window's.
+/// `gSaveBlock2Ptr->optionsWindowFrameType` — the save block's own global,
+/// which every window drawer reads through `GetUserWindowGraphics`
+/// (src/text_window_graphics.c:55). It lives here for the same reason it
+/// lives in the save block in the ROM: the drawers that need it (the YES/NO
+/// box, the bag's A menu, the party and mail screens) have no game handle of
+/// their own, and the OPTION screen's FRAME row re-draws every one of them
+/// the moment it changes (src/option_menu.c:379).
+static USER_FRAME_TYPE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// One 8x8 tile of a user frame — see [`draw_user_window`] for the layout;
+/// index 0 (the key colour) is never drawn.
+fn blit_user_frame_tile(
+    fb: &mut FrameBuffer,
+    sheet: &[u8],
+    pal: &[[u8; 3]; 16],
+    tile: usize,
+    x: i32,
+    y: i32,
+) {
+    // The sheet is one 24-px-wide 4bpp image (12 bytes a row), so a tile's
+    // rows are 12 bytes apart — not the 4 a tightly packed 8x8 would use.
+    let (tx, ty) = (tile % 3, tile / 3);
+    for dy in 0..8usize {
+        for dx in 0..8usize {
+            let b = sheet[(ty * 8 + dy) * 12 + tx * 4 + dx / 2];
+            let v = if dx % 2 == 0 { b >> 4 } else { b & 0xF };
+            if v == 0 {
                 continue;
             }
-            let d = (x - x0).min(x1 - x).min(y - y0).min(y1 - y);
-            let c = match d {
-                0 => OUTLINE,
-                1 => {
-                    let corner = (x == x0 + 1 && y == y0 + 1)
-                        || (x == x1 - 1 && y == y0 + 1)
-                        || (x == x0 + 1 && y == y1 - 1)
-                        || (x == x1 - 1 && y == y1 - 1);
-                    // The two stepped ring pixels step into the dark ring.
-                    let stepped = (x == x1 - 1 && y == y0 + 2)
-                        || (x == x0 + 1 && y == y1 - 2);
-                    let bottom = y == y1 - 1 && (x == x0 + 1 || x == x1 - 1);
-                    if bottom {
-                        OUTLINE
-                    } else if stepped {
-                        DARK
-                    } else if corner {
-                        SHADOW
-                    } else if x == x0 + 1 || y == y0 + 1 {
-                        HIGHLIGHT
-                    } else {
-                        SHADOW
-                    }
-                }
-                2 | 3 => DARK,
-                4 => {
-                    let diagonal = (x == x0 + 4 || x == x1 - 4) && (y == y0 + 5 || y == y1 - 5)
-                        || (x == x0 + 5 || x == x1 - 5) && (y == y0 + 4 || y == y1 - 4);
-                    let corner = (x == x0 + 4 || x == x1 - 4) && (y == y0 + 4 || y == y1 - 4);
-                    if diagonal {
-                        MIDDLE
-                    } else if corner {
-                        DARK
-                    } else {
-                        LIGHT
-                    }
-                }
-                _ => FILL,
-            };
-            if (0..SCREEN_W).contains(&x) && (0..SCREEN_H).contains(&y) {
-                fb.set_pixel(x as u32, y as u32, Rgba::new(c[0], c[1], c[2], 255));
+            let c = pal[v as usize];
+            let (px, py) = (x + dx as i32, y + dy as i32);
+            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                fb.set_pixel(px as u32, py as u32, Rgba::rgb(c[0], c[1], c[2]));
             }
         }
     }
+}
+
+/// A "user window" — the frame the player picks in the OPTION screen — drawn
+/// as `DrawTextBorderOuter` (src/text_window.c:107) lays it out: the chosen
+/// design's 3x3 tile set (0-2 across the top, 3/5 the sides, 6-8 the bottom,
+/// the middle 4 never used) placed one tile around the window's own field,
+/// with the field itself filled white (`FillWindowPixelBuffer`'s
+/// PIXEL_FILL(1)). `(cx, cy, cw, ch)` is that field's rect.
+pub(crate) fn draw_user_window(fb: &mut FrameBuffer, cx: i32, cy: i32, cw: i32, ch: i32) {
+    let frame = USER_FRAME_TYPE.load(std::sync::atomic::Ordering::Relaxed) as usize % 10;
+    let sheet = &firered_data::text_window_gen::USER_FRAME_TILES[frame * 288..][..288];
+    let pal = &firered_data::text_window_gen::USER_FRAME_PALETTES[frame];
+    let (fx, fy) = (cx - 8, cy - 8);
+    // The two edge rows and columns tile their own tile across the span; the
+    // corners sit at its ends.
+    let mut x = cx;
+    while x < cx + cw {
+        blit_user_frame_tile(fb, sheet, pal, 1, x, fy);
+        blit_user_frame_tile(fb, sheet, pal, 7, x, cy + ch);
+        x += 8;
+    }
+    let mut y = cy;
+    while y < cy + ch {
+        blit_user_frame_tile(fb, sheet, pal, 3, fx, y);
+        blit_user_frame_tile(fb, sheet, pal, 5, cx + cw, y);
+        y += 8;
+    }
+    for (tile, x, y) in [
+        (0usize, fx, fy),
+        (2, cx + cw, fy),
+        (6, fx, cy + ch),
+        (8, cx + cw, cy + ch),
+    ] {
+        blit_user_frame_tile(fb, sheet, pal, tile, x, y);
+    }
+    // The window's own field, white like every text window's
+    // (`FillWindowPixelBuffer` PIXEL_FILL(1) — the same 255 the frame art's
+    // inner rows carry).
+    for py in cy..cy + ch {
+        for px in cx..cx + cw {
+            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                fb.set_pixel(px as u32, py as u32, Rgba::rgb(255, 255, 255));
+            }
+        }
+    }
+}
+
+/// Set the save block's frame type (0 = TYPE 1 … 9 = TYPE 10).
+pub(crate) fn set_user_frame_type(f: u8) {
+    USER_FRAME_TYPE.store(f % 10, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The frame type as the OPTION screen's own row shows it.
+pub(crate) fn user_frame_type() -> u8 {
+    USER_FRAME_TYPE.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 pub(crate) fn draw_field_menu_cursor(
@@ -14947,7 +14976,7 @@ impl StartMenu {
             battle_style_set: false,
             sound_stereo: false,
             button_mode: 0,
-            frame_type: 0,
+            frame_type: crate::battle::user_frame_type(),
             opt_cursor: 0,
             age: 0,
         }
@@ -15757,6 +15786,15 @@ impl StartMenu {
         true
     }
 
+    /// The OPTION screen's FRAME row value — `BufferOptionMenuString`'s own
+    /// string: "TYPE" + the number in a *right-aligned two-character field*
+    /// (`ConvertIntToDecimalStringN(..., STR_CONV_MODE_RIGHT_ALIGN, 2)`,
+    /// src/option_menu.c:487), so "TYPE 1" keeps its leading space while
+    /// "TYPE10" has none (both states are on the ROM's own frames).
+    pub(crate) fn option_frame_label(&self) -> String {
+        format!("TYPE{:>2}", self.frame_type % 10 + 1)
+    }
+
     /// The OPTION screen (`CB2_OptionsMenuFromStartMenu`, src/option_menu.c):
     /// three windows on three BG layers — the std-framed title (`[0]`, bg1
     /// (2,3) 26x2, "OPTION" at the window's (8,1)), the list window (`[1]`,
@@ -15812,11 +15850,7 @@ impl StartMenu {
         let style = if self.battle_style_set { "SET" } else { "SHIFT" };
         let sound = if self.sound_stereo { "STEREO" } else { "MONO" };
         let buttons = ["HELP", "L=A", "LR"][(self.button_mode as usize).min(2)];
-        // "TYPE" + the number, which `BufferOptionMenuString` writes as
-        // `ConvertIntToDecimalStringN(buf, option + 1, STR_CONV_MODE_RIGHT_ALIGN, 2)`
-        // (:487) — a two-character field, so "TYPE 1" keeps a leading space
-        // while "TYPE10" does not (the ROM's own frames show both).
-        let frame = format!("TYPE{:>2}", self.frame_type % 10 + 1);
+        let frame = self.option_frame_label();
         let rows: [(&str, Option<&str>); 7] = [
             ("TEXT SPEED", Some(speed)),
             ("BATTLE SCENE", Some(scene)),
