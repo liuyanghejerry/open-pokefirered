@@ -21524,7 +21524,21 @@ impl FireRedGame {
             else {
                 continue;
             };
-            let (frame, hflip) = self.npc_frame(npc);
+            let (mut frame, mut hflip) = self.npc_frame(npc);
+            // Sheets that only carry facing stills (three or four images:
+            // the nurse, the leaders) play those for a step too. The ROM's
+            // own pic tables send every walk picture to the still the sheet
+            // holds (`sPicTable_Nurse` maps pics 7/8 onto her west image,
+            // src/object_event_graphics.h), while the port's nine-frame walk
+            // layout asked for art those sheets do not have: past the sheet's
+            // width `SpriteSheet::pixel` draws nothing (she vanished for the
+            // whole walk-in-place) and index 3 is her *bow*, not a step
+            // (M652 measured both: docs/regression-m652).
+            if sheet.frames() < 9 {
+                let (idle, _, _, flip) = facing_frames(npc.facing);
+                frame = idle;
+                hflip = flip;
+            }
             // A jump lifts the sprite (`sprite->y2`) without moving its tile.
             let z = npc.jump_z as f32;
             self.draw_actor(fb, sheet, frame, hflip, npc.px, npc.py - z, cam_x, cam_y);
@@ -33644,6 +33658,54 @@ mod tests {
             g.update(&input);
         }
         assert_eq!(last, 216, "the effect ends with the fanfare, 57 + 160 frames in");
+    }
+
+    /// A step must never ask a sheet for art it does not hold (M652): the
+    /// nurse's sheet is four stills and the ROM's pic table sends her walk
+    /// pictures to her west still, so the walk-in-place shows that still —
+    /// while `SpriteSheet::pixel` past the sheet's width draws *nothing*, which
+    /// would drop her off the screen for the whole heal.
+    #[test]
+    fn a_step_on_a_four_frame_sheet_keeps_the_sprite_up() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("ViridianCity_PokemonCenter_1F", 7, 4);
+        // Her walk-in-place is the heal's own `applymovement`
+        // (`EventScript_PkmnCenterNurse_TakeAndHealPkmn`): mark the step the way
+        // the script engine does and compare the head row against the still.
+        let nurse = g
+            .npcs
+            .iter()
+            .position(|n| n.sprite_name == "nurse")
+            .expect("the Center's nurse");
+        let shot = |g: &mut FireRedGame| {
+            let mut fb = FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::rgb(0, 0, 0),
+            );
+            g.draw(&mut fb);
+            fb
+        };
+        let still = shot(&mut g);
+        g.npcs[nurse].script_step = true;
+        g.npcs[nurse].walk_parity = false;
+        let stepping = shot(&mut g);
+        let box_diff = |a: &FrameBuffer, b: &FrameBuffer, x0: usize, x1: usize, y0: usize, y1: usize| {
+            let mut n = 0;
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    let o = (y * SCREEN_W as usize + x) * 4;
+                    if a.data[o..o + 3] != b.data[o..o + 3] {
+                        n += 1;
+                    }
+                }
+            }
+            n
+        };
+        assert_eq!(
+            box_diff(&still, &stepping, 108, 132, 16, 56),
+            0,
+            "the four-frame sheet keeps her still for the step"
+        );
     }
 
     /// The script and bag paths reach the party page directly

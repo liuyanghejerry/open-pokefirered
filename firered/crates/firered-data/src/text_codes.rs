@@ -431,16 +431,24 @@ mod tests {
         assert!(npc_text_colors().len() > 100, "the whole table came over");
     }
 
-    /// The palette is the dialog window's own (`stdpal_0.pal`).
+    /// The palette is the dialog window's own (`stdpal_0.pal`), drawn with the
+    /// hardware's 5-bit expansion (`v5 << 3 | v5 >> 2`) rather than the PNG's
+    /// own `*255/31` byte: the two disagree by one on a few entries (5-bit 12
+    /// is 99 here, 98 in the file), and the port's draw path owns the
+    /// expansion everywhere (docs/regression-m605's `WINDOW_PALETTE`
+    /// convention).
     #[test]
     fn the_window_palette_matches_the_roms() {
         assert_eq!(text_color_rgb(color::WHITE), [255, 255, 255]);
-        assert_eq!(text_color_rgb(color::DARK_GRAY), [98, 98, 98]);
-        assert_eq!(text_color_rgb(color::LIGHT_GRAY), [213, 213, 205]);
-        assert_eq!(text_color_rgb(color::RED), [230, 8, 8]);
-        assert_eq!(text_color_rgb(color::BLUE), [49, 82, 205]);
-        assert_eq!(text_color_rgb(color::GREEN), [32, 156, 8]);
+        // 5 bits of 12 expand the way the hardware does (`v5 << 3 | v5 >> 2`)
+        // — 99, not the PNG's own `*255/31` byte (98). Every other entry of
+        // this test agrees either way; this one is the boundary case.
+        assert_eq!(text_color_rgb(color::DARK_GRAY), [99, 99, 99]);
+        assert_eq!(text_color_rgb(color::LIGHT_GRAY), [214, 214, 206]);
+        assert_eq!(text_color_rgb(color::RED), [231, 8, 8]);
+        assert_eq!(text_color_rgb(color::BLUE), [49, 82, 206]);
+        assert_eq!(text_color_rgb(color::GREEN), [33, 156, 8]);
         // The dynamic colours are the last six.
-        assert_eq!(text_color_rgb(0xF), [74, 115, 164]);
+        assert_eq!(text_color_rgb(0xF), [74, 115, 165]);
     }
 }

@@ -504,6 +504,15 @@ impl SpriteSheet {
         (self.frame_w, self.frame_h)
     }
 
+    /// How many frames the sheet actually holds. Most `people` sheets carry
+    /// the player's nine (two steps per direction); the ROM's own pic tables
+    /// point every animation picture at whatever the sheet has, so a sheet
+    /// with four (the nurse, the leaders) plays its stills and never steps.
+    #[inline]
+    pub fn frames(&self) -> usize {
+        self.width / self.frame_w
+    }
+
     /// A pixel of frame `frame` (row-major frames across the sheet), or transparent.
     #[inline]
     pub fn pixel(&self, frame: usize, fx: usize, fy: usize) -> Rgba {
