@@ -424,7 +424,7 @@ def rom_setup_states(work, shots, mgba):
         if i == 29:
             # The Oak speech's last paragraph: the press that opens this
             # iteration skips the typewriter to the page's end, so the drive
-            # leaves it fully typed and parked on its trailing `\\p` (the
+            # leaves it fully typed and parked on its trailing `\p` (the
             # waiting cursor is up) — the `intro_oak` scene's savestate. Taken
             # with `save` alone: it costs the emulator no frames, and the
             # scenes after this point are frame-count sensitive (a `shot` here
@@ -2143,7 +2143,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 # fully revealed: the counter is in characters, so the page's
                 # own length is the total the drawn lines add up to.
                 # The speech's first message, parked on its last paragraph:
-                # the printer reads one `\\p` paragraph at a time (M611), so the
+                # the printer reads one `\p` paragraph at a time (M611), so the
                 # drive stops when the sub-page index reaches the last one.
                 subs = intro.get("subs", 0)
                 if page == 6 and subs and intro.get("sub") == subs - 1:
@@ -2301,7 +2301,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.step(400)
             # One capture per waiting-cursor phase (four 8-frame phases): the
             # comparison docks it (ANIMATED_SCENES) — the text is static once
-            # the printer parks on the `\\l`.
+            # the printer parks on the `\l`.
             for i in range(ANIMATED_FRAMES):
                 png = shots / f"ours_field_dialogue_f{i:02d}.png"
                 g.cmd(cmd="capture_frame", path=str(png))
