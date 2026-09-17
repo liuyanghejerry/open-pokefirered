@@ -18,6 +18,18 @@ pub struct DexEntryText {
     /// Weight in tenths of a kilogram (`.weight`).
     #[serde(default)]
     pub weight: u16,
+    /// The habitat page's own size comparison: the mon's silhouette is
+    /// scaled by `pokemon_scale`/256 and shifted by `pokemon_offset`, the
+    /// trainer's by `trainer_scale`/256 and `trainer_offset`
+    /// (`DexScreen_DrawMonAreaPage`'s `SetOamMatrix` + OAM `y2`).
+    #[serde(default)]
+    pub pokemon_scale: u16,
+    #[serde(default)]
+    pub pokemon_offset: i16,
+    #[serde(default)]
+    pub trainer_scale: u16,
+    #[serde(default)]
+    pub trainer_offset: i16,
 }
 
 /// The charmap's `{SGL_QUOTE_RIGHT}` and `{DBL_QUOTE_RIGHT}` glyph codes

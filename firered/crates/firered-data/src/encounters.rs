@@ -107,6 +107,12 @@ impl EncounterTables {
         }
     }
 
+    /// Every map's table, in the file's own (alphabetical) order — the
+    /// habitat page's marker walk (docs/regression-m669).
+    pub fn maps(&self) -> impl Iterator<Item = (&str, &MapTable)> {
+        self.maps.iter().map(|(name, table)| (name.as_str(), table))
+    }
+
     pub fn land(&self, map_name: &str) -> Option<&MapTable> {
         self.maps.get(map_name)
     }
