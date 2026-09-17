@@ -15768,6 +15768,14 @@ impl FireRedGame {
             m.party_pick = Some(kind);
             m.message = message.to_string();
             m.party_cursor = 0;
+            // `ChoosePartyMon` (:884-892) → `InitPartyMenu` → the same
+            // `ShowPartyMenu` ladder as the START menu's row
+            // (src/party_menu.c:484-608), only without the START menu to dim
+            // first: state 21 blends the screen straight to black
+            // (`BlendPalettes(PALETTES_ALL, 16, RGB_BLACK)`) and state 22
+            // fades the page back in. Nothing takes input until it lands
+            // (M651's ladder, measured on the ROM for both entries).
+            m.begin_entry(crate::battle::EntryPage::Party);
         }
     }
 
@@ -22350,6 +22358,7 @@ mod tests {
         g.update(&input);
         pump_warp(g); // a door press runs its cutscene to arrival (M268)
         pump_menu(g); // a menu open waits out the progressive draw (M269)
+        pump_menu_entry(g); // a page's own load + fade-in (M650/M651)
         pump_encounter(g); // an encounter press waits out the blink (M270)
         pump_sight(g); // a sight press waits out the "!" + walk (M273)
     }
@@ -28134,6 +28143,7 @@ mod tests {
             idle_frames(&mut g, 2);
         }
         assert!(g.menu.is_some(), "the script's party page is up");
+        pump_menu_entry(&mut g); // the page's own load + fade-in (M650)
         assert_eq!(g.script_overlay_kind(), Some("party"));
         assert_eq!(g.vars.get("VAR_0x8004"), 0, "the pick has not landed yet");
         // Pick the lead.
@@ -28153,6 +28163,7 @@ mod tests {
             idle_frames(&mut g, 2);
         }
         assert!(g.menu.is_some());
+        pump_menu_entry(&mut g); // the page's own load + fade-in (M650)
         press(&mut g, GbButton::B);
         idle_frames(&mut g, 4);
         assert_eq!(g.vars.get("VAR_0x8004"), 6, "PARTY_SIZE on cancel");
@@ -28184,6 +28195,7 @@ mod tests {
             }
         }
         assert!(g.menu.is_some(), "the tutor's party page is up");
+        pump_menu_entry(&mut g); // the page's own load + fade-in (M650)
         assert_eq!(g.vars.get("VAR_0x8005"), 0, "MOVETUTOR_MEGA_PUNCH");
         // Pick the lead CHARMANDER: it is on MEGA PUNCH's learnset
         // (tutor_learnsets.h) and knows two moves, so it learns it outright.
@@ -28229,6 +28241,7 @@ mod tests {
             idle_frames(&mut g, 2);
         }
         assert!(g.menu.is_some(), "the party page is up");
+        pump_menu_entry(&mut g); // the page's own load + fade-in (M650)
         press(&mut g, GbButton::Down);
         press(&mut g, GbButton::A);
         idle_frames(&mut g, 4);
@@ -33631,6 +33644,44 @@ mod tests {
             g.update(&input);
         }
         assert_eq!(last, 216, "the effect ends with the fanfare, 57 + 160 frames in");
+    }
+
+    /// The script and bag paths reach the party page directly
+    /// (`ChoosePartyMon`, "use on which"): there is no START menu to dim, so
+    /// only `ShowPartyMenu`'s own black blend and fade-in run — the same
+    /// 28-frame load as the START menu's row, then the page's fade-in, and no
+    /// input lands anywhere in it (M651).
+    #[test]
+    fn the_script_party_pick_fades_in_over_the_same_load() {
+        let mut g = game_on("PalletTown", 8, 9);
+        g.open_party_pick(crate::battle::PartyPick::MoveDeleter, "");
+        let mut input = InputState::new();
+        let entry = |g: &FireRedGame| g.menu.as_ref().and_then(|m| m.menu_entry);
+        assert!(entry(&g).is_some(), "the load runs");
+        let mut frames = 0;
+        let mut pressed = 0;
+        while entry(&g).is_some() {
+            input.begin_frame();
+            input.press(GbButton::A); // swallowed: the ROM's gate is the fade
+            g.update(&input);
+            input.begin_frame();
+            frames += 1;
+            pressed += 1;
+            assert!(frames < 80, "the entry lands");
+        }
+        assert!(
+            (36..=38).contains(&frames),
+            "28 frames of load + the party page's 8-frame fade-in ({frames})"
+        );
+        assert!(pressed > 0);
+        assert!(matches!(
+            g.menu.as_ref().map(|m| m.state),
+            Some(crate::battle::MenuState::Party)
+        ));
+        assert!(
+            g.menu.as_ref().is_some_and(|m| m.party_pick.is_some()),
+            "the pick itself is still waiting for the player"
+        );
     }
 
     /// The party page's own entry (M650): the START menu fades the screen to
