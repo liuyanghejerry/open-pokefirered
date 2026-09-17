@@ -94,6 +94,21 @@ A 进卡面，随后每帧截图。落点用两张带帮助栏的截图留证：
 - **夹具对齐**：`--card` 现在把 name/id/money/play_frames 设成真机帧的值
   （AAAAAAA / 11291 / ₽3000 / 0:01），像素差只反映渲染。
 
+### 第三轮：立绘与徽章/星（4699 → 2674）
+
+- **训练家立绘**：`CreateTrainerCardTrainerPicSprite(pic, TRUE, 13, 4, 8, 2)`
+  （src/trainer_card.c:1930）是把 64×64 的正面图 **blit 进窗口 2 的 pixel buffer**
+  的 (13,4)（`CreateTrainerCardSprite` 的 `BlitBitmapRectToWindow`，
+  src/trainer_pokemon_sprites.c:223），窗口 2 在 tile (19,5) → 屏幕 (152,40)，
+  所以立绘落在 **(165,44)**；FRLG 卡用 `TRAINER_PIC_RED` / `TRAINER_PIC_LEAF`
+  （`PlayerGenderToFrontTrainerPicId`），paletteSlot 8 就是窗口模板的
+  paletteNum 8。端口直接 blit `battle_bg::trainer_pic(...)` 的 RGBA，
+  对齐后立绘区域与真机帧一致。
+- **徽章与星**（`DrawStarsAndBadgesOnCard`，:1554）：BG3 的格子坐标——星是
+  (15, sStarYOffsets[FRLG]=7) 的 1×stars 条，tile 143（+baseTile 192）、palette 4；
+  每枚已获得的徽章是 (4+3i, 16) 的 2×2 块，tile 为 `badges.bin` 的
+  2i / 2i+1 / 2i+16 / 2i+17、palette 3。端口已按这条写（0 徽章时与真机一样什么都不画）。
+
 ## 六、还差的（下一步）
 
 按逐 8×8 的差异图，剩下四块：
@@ -106,9 +121,11 @@ A 进卡面，随后每帧截图。落点用两张带帮助栏的截图留证：
 3. **文字数据**：真机帧是 IDNo.11291 / MONEY ₽3000 / TIME 0:01、名字 AAAAAAA，
    端口是白板存档（95394/RED/0:00）——逐像素对比要先把夹具的数值对齐
    （`--load` 一份同值存档或给 `--card` 加参数）。
-4. **徽章排（y≈16-17 tile）与星**：`DrawStarsAndBadgesOnCard` 的 8 个格子
-   （tile 192+ 的 BG3 条目，palette 3）与星（tile 143，palette 4）；
-   端口现在只有 0 徽章时的空框（来自 `front.bin`）。
+4. **徽章带的 8 个空框**（y 128..152，~1568 px）：真机是 8 个完整圆角框 + 数字，
+   端口从 `front.bin` 的第 16/17 行画出来却是**碎片状**（框的上下沿错位约 1 格，
+   右端还有一条多余的竖边）——怀疑这几格在真机上另有一层来源（窗口 2 的
+   `DrawTrainerCardWindow` 或 BG3 的某个填充），下一步用卡片屏的 BG0/BG3
+   tilemap 探针核对这几格的条目。
 
 ## 六、本轮产物
 

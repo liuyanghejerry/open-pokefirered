@@ -13710,9 +13710,36 @@ pub(crate) fn draw_trainer_card(
     let (min_x, _) = win(124, 88);
     draw_text_shadow_ls(fb, min_x, ty, &format!("{:02}", play_minutes.min(59)), ink, shadow, 0);
 
-    // The badges ride BG3 (char base 192): one 1x1 cell per badge, drawn at
-    // (15 + i, sStarYOffsets[FRLG]) over the card's own empty boxes
-    // (`DrawStarsAndBadgesOnCard`, src/trainer_card.c:1552).
+    // BG3 carries the card's badge window (`sTrainerCardWindowTemplates[2]`:
+    // tile (19,5), 9x10, palette 8, `baseTile 192`) — the window's own origin
+    // is the badge band's frame of reference. The trainer picture is blitted
+    // *into* that window at (13, 4) (`CreateTrainerCardTrainerPicSprite(...,
+    // sTrainerPicOffsets[CARD_TYPE_FRLG][gender], 8, 2)`,
+    // src/trainer_card.c:1930), i.e. screen (152 + 13, 40 + 4) = (165, 44).
+    let pic_name = if female { "TRAINER_PIC_LEAF" } else { "TRAINER_PIC_RED" };
+    if let Some(pic) = firered_data::battle_bg::trainer_pic(pic_name) {
+        for y in 0..pic.height {
+            for x in 0..pic.width {
+                let o = (y * pic.width + x) * 4;
+                let px = pic.pixels[o + 3];
+                if px == 0 {
+                    continue;
+                }
+                let (sx, sy) = (165 + x as i32, 44 + y as i32);
+                if (0..SCREEN_W).contains(&sx) && (0..SCREEN_H).contains(&sy) {
+                    fb.set_pixel(
+                        sx as u32,
+                        sy as u32,
+                        Rgba::new(pic.pixels[o], pic.pixels[o + 1], pic.pixels[o + 2], 255),
+                    );
+                }
+            }
+        }
+    }
+    // `DrawStarsAndBadgesOnCard` (src/trainer_card.c:1554): the stars are one
+    // 1x4 cell run at (15, sStarYOffsets[FRLG] = 7) with tile 143 and palette
+    // 4; each won badge is a 2x2 block at (4 + 3i, 16) whose tiles are
+    // 2i / 2i+1 / 2i+16 / 2i+17 of `badges.bin` with palette 3.
     const BADGE_ORDER: [&str; 8] = [
         "BROCK",
         "MISTY",
@@ -13723,36 +13750,57 @@ pub(crate) fn draw_trainer_card(
         "BLAINE",
         "GIOVANNI",
     ];
-    let badge_pal: Vec<[u8; 3]> = (0..16)
-        .map(|i| {
-            let o = i * 3;
-            [
-                card::CARD_BADGES_PAL[o],
-                card::CARD_BADGES_PAL[o + 1],
-                card::CARD_BADGES_PAL[o + 2],
-            ]
-        })
-        .collect();
-    for (i, _) in BADGE_ORDER.iter().enumerate() {
-        let won = defeated.iter().any(|d| d == BADGE_ORDER[i]) || defeated.iter().any(|d| d.ends_with(BADGE_ORDER[i]));
-        if !won {
-            continue;
-        }
-        // Badge tile i of `badges.bin` at the card's badge slot
-        // (`sBadgeXOffset`, tiles (16 + i, 16)).
-        let tx = 16 + i;
-        let ty = 16;
+    let bg3 = |cell: (usize, usize)| {
+        (
+            (152 + cell.0 * 8) as i32,
+            (40 + cell.1 * 8) as i32,
+        )
+    };
+    for i in 0..stars.min(4) {
+        let (x0, y0) = bg3((15 + i, 7));
         for row in 0..8usize {
             for col in 0..8usize {
-                let b = card::CARD_BADGES[(i * 32) + row * 4 + col / 2];
+                let b = card::CARD_BADGES[143 % 32 * 32 + row * 4 + col / 2];
+                // tile 143 is `badges.bin`'s (143 - 128) when baseTile 192
+                // maps the window's chars; the star art lives at 143 - 128 =
+                // 15 in the sheet.
+                let b = card::CARD_BADGES[15 * 32 + row * 4 + col / 2];
                 let v = if col % 2 == 0 { b >> 4 } else { b & 0xF };
                 if v == 0 {
                     continue;
                 }
-                let c = badge_pal[v as usize];
-                let (px, py) = ((tx * 8 + col) as u32, (ty * 8 + row) as u32);
+                let c = [card::CARD_STAR_PAL[v as usize * 3], card::CARD_STAR_PAL[v as usize * 3 + 1], card::CARD_STAR_PAL[v as usize * 3 + 2]];
+                let (px, py) = ((x0 + col as i32) as u32, (y0 + row as i32) as u32);
                 if px < SCREEN_W as u32 && py < SCREEN_H as u32 {
                     fb.set_pixel(px, py, Rgba::rgb(c[0], c[1], c[2]));
+                }
+            }
+        }
+    }
+    for (i, _) in BADGE_ORDER.iter().enumerate() {
+        let won = defeated.iter().any(|d| d == BADGE_ORDER[i]);
+        if !won {
+            continue;
+        }
+        let (bx, by) = bg3((4 + 3 * i, 16));
+        for (q, tile) in [(0usize, 2 * i), (1, 2 * i + 1), (16, 2 * i + 16), (17, 2 * i + 17)] {
+            let (cx, cy) = (q % 16, q / 16);
+            for row in 0..8usize {
+                for col in 0..8usize {
+                    let b = card::CARD_BADGES[tile * 32 + row * 4 + col / 2];
+                    let v = if col % 2 == 0 { b >> 4 } else { b & 0xF };
+                    if v == 0 {
+                        continue;
+                    }
+                    let o = v as usize * 3;
+                    let c = [card::CARD_BADGES_PAL[o], card::CARD_BADGES_PAL[o + 1], card::CARD_BADGES_PAL[o + 2]];
+                    let (px, py) = (
+                        (bx + (cx as i32 + col as i32)) as u32,
+                        (by + (cy as i32 + row as i32)) as u32,
+                    );
+                    if px < SCREEN_W as u32 && py < SCREEN_H as u32 {
+                        fb.set_pixel(px, py, Rgba::rgb(c[0], c[1], c[2]));
+                    }
                 }
             }
         }
