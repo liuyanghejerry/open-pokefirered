@@ -13635,11 +13635,19 @@ pub(crate) fn draw_trainer_card(
         let e = u16::from_le_bytes([tilemap[o], tilemap[o + 1]]);
         let idx = (e & 0x3FF) as usize;
         let pal_num = ((e >> 12) & 0xF) as usize;
+        // The entries carry the usual h/v flip bits (`0x400`/`0x800`) — the
+        // badge boxes and the card's rounded frame are mirrored halves, so
+        // dropping them fragments the art.
+        let (hflip, vflip) = (e & 0x400 != 0, e & 0x800 != 0);
         let t = &card::CARD_TILES[idx * 32..(idx + 1) * 32];
         for row in 0..8usize {
             for col in 0..8usize {
-                let b = t[row * 4 + col / 2];
-                let v = if col % 2 == 0 { b >> 4 } else { b & 0xF };
+                let (sc, sr) = (
+                    if hflip { 7 - col } else { col },
+                    if vflip { 7 - row } else { row },
+                );
+                let b = t[sr * 4 + sc / 2];
+                let v = if sc % 2 == 0 { b >> 4 } else { b & 0xF };
                 if v == 0 {
                     continue; // index 0 is the layer's transparent slot
                 }
@@ -13727,10 +13735,23 @@ pub(crate) fn draw_trainer_card(
                 }
                 let (sx, sy) = (165 + x as i32, 44 + y as i32);
                 if (0..SCREEN_W).contains(&sx) && (0..SCREEN_H).contains(&sy) {
+                    // The pic's asset carries the source palette's 8-bit
+                    // values; the GBA shows the 5-bit ones expanded
+                    // (`v5 << 3 | v5 >> 2`) — the ROM frame is the expanded
+                    // set, one step higher on the odd values.
+                    let c = |v: u8| {
+                        let v5 = v >> 3;
+                        (v5 << 3) | (v5 >> 2)
+                    };
                     fb.set_pixel(
                         sx as u32,
                         sy as u32,
-                        Rgba::new(pic.pixels[o], pic.pixels[o + 1], pic.pixels[o + 2], 255),
+                        Rgba::new(
+                            c(pic.pixels[o]),
+                            c(pic.pixels[o + 1]),
+                            c(pic.pixels[o + 2]),
+                            255,
+                        ),
                     );
                 }
             }
