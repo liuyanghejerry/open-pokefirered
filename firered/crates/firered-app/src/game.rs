@@ -3374,7 +3374,9 @@ impl NameEntry {
                 // nine pixels into the cell (`PrintKeyboardKeys`'s pen plus the
                 // glyph's own bearing — measured off the ROM's frame).
                 let cx = KB_PAGE_X[self.page].get(i).copied().unwrap_or(0);
-                crate::battle::draw_text_shadow_ls(fb, 24 + cx + 9, y, glyph, col, shadow, 0);
+                // Measured against the ROM's own frame: the ink lands eleven
+                // pixels into the cell (the port's glyphs put it at pen + 1).
+                crate::battle::draw_text_shadow_ls(fb, 24 + cx + 10, y, glyph, col, shadow, 0);
             }
         }
         // The key cursor (`SpriteCB_Cursor`'s flashing box, 16x8 frames from
