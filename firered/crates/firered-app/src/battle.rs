@@ -14732,6 +14732,23 @@ impl BagMenu {
     }
 }
 
+/// `ShowPartyMenu`'s own entry sequence (M650): the START menu fades the
+/// screen to black (`StartMenu_FadeScreenIfLeavingOverworld` →
+/// `FadeScreen(FADE_TO_BLACK, 0)`, src/start_menu.c:444-455), the party
+/// screen's chunked loaders hold it black (`ShowPartyMenu`'s states 8/15/16,
+/// src/party_menu.c:484-608) and then the page fades back in
+/// (`BeginNormalPaletteFade(PALETTES_ALL, -2, 16, 0, RGB_BLACK)`, :597).
+/// Input is dead for the whole sequence.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum PartyEntry {
+    /// The START menu dimming to black, `deltaY` 2 every other frame.
+    FadeOut,
+    /// The loaders' black hold, counting frames.
+    Load(u32),
+    /// The party page fading in from black, `deltaY` 4 every other frame.
+    FadeIn,
+}
+
 pub struct StartMenu {
     pub state: MenuState,
     pub(crate) cursor: usize,
@@ -14816,6 +14833,9 @@ pub struct StartMenu {
     /// page only hands back to the START menu once the fade has landed.
     fade: crate::game::PaletteFade,
     fade_closing: bool,
+    /// The party page's entry is running (`None` once it is up and taking
+    /// input). See [`PartyEntry`].
+    pub(crate) party_entry: Option<PartyEntry>,
     /// Frames since the root list opened (decomp DoDrawStartMenu draws
     /// progressively: nothing f0-1, window f2, items 2/frame from f4,
     /// cursor at f8; input is dead until the draw finishes).
@@ -14844,6 +14864,20 @@ impl StartMenu {
     /// Frames the root draw takes: states 0-3 (4) + items 2/frame (4 for
     /// 8 items) + cursor (1) — DoDrawStartMenu via task50_startmenu.
     pub const ROOT_DRAW_FRAMES: u32 = 4 + (8 + 1) as u32 / 2 + 1;
+
+    /// The party screen's loaders hold the screen black this long
+    /// (`AllocPartyMenuBgGfx`'s eight passes, `CreatePartyMonSpritesLoop`'s
+    /// and `RenderPartyMenuBoxes`' six each, plus the DMA waits). Measured
+    /// frame for frame on the ROM's own party entry: black from the end of
+    /// the START menu's fade-out through 28 counts
+    /// (tools/mgba/party_probe.lua, docs/regression-m650).
+    const PARTY_LOAD_FRAMES: u32 = 28;
+
+    /// The page's software fade for the tests: its `y` is what the draw
+    /// blends the screen by (16 = black).
+    pub(crate) fn fade_y(&self) -> i32 {
+        self.fade.y()
+    }
 
     /// True while the progressive root draw still owns the frame (input
     /// dead), mirroring the hardware task switch to the input handler.
@@ -14987,6 +15021,7 @@ impl StartMenu {
             opt_cursor: 0,
             fade: crate::game::PaletteFade::begin(0, 0),
             fade_closing: false,
+            party_entry: None,
             age: 0,
         }
     }
@@ -15028,6 +15063,40 @@ impl StartMenu {
         } else {
             self.age = 0; // returning to Root restarts the draw ritual
         }
+        // `ShowPartyMenu`'s own load (M650): the START menu dims to black, the
+        // loaders hold it there, then the page fades in. Nothing else gets to
+        // run until it lands — the ROM's own input gate is the fade itself.
+        if let Some(entry) = self.party_entry {
+            self.fade.tick();
+            self.party_entry = match entry {
+                PartyEntry::FadeOut => {
+                    if self.fade.active {
+                        Some(entry)
+                    } else {
+                        // The loaders' own pace (`AllocPartyMenuBgGfx`'s eight
+                        // passes, `CreatePartyMonSpritesLoop`'s and
+                        // `RenderPartyMenuBoxes`' six each, plus the DMA
+                        // waits): 28 frames of black, frame for frame on the
+                        // ROM (tools/mgba/party_probe.lua,
+                        // docs/regression-m650).
+                        self.fade = crate::game::PaletteFade::begin(16, 16);
+                        Some(PartyEntry::Load(0))
+                    }
+                }
+                PartyEntry::Load(n) => {
+                    if n + 1 >= Self::PARTY_LOAD_FRAMES {
+                        // `ShowPartyMenu`'s last state (:597).
+                        self.fade = crate::game::PaletteFade::begin_with_delay(16, 0, -2);
+                        self.state = MenuState::Party;
+                        Some(PartyEntry::FadeIn)
+                    } else {
+                        Some(PartyEntry::Load(n + 1))
+                    }
+                }
+                PartyEntry::FadeIn => self.fade.active.then_some(entry),
+            };
+            return true; // input stays dead for the whole sequence
+        }
         match self.state {
             MenuState::Root => {
                 // `StartCB_HandleInput`: every cursor move and the A press
@@ -15061,7 +15130,16 @@ impl StartMenu {
                                 self.message = "No POKéDEX yet!".into();
                             }
                         }
-                        1 => self.state = MenuState::Party,
+                        1 => {
+                            // Leaving the field fades the screen to black
+                            // first (`StartMenu_FadeScreenIfLeavingOverworld`
+                            // → `FadeScreen(FADE_TO_BLACK, 0)`,
+                            // src/start_menu.c:444-455); the party page's own
+                            // load and fade-in follow (M650).
+                            self.fade = crate::game::PaletteFade::begin(0, 16);
+                            self.fade_closing = false;
+                            self.party_entry = Some(PartyEntry::FadeOut);
+                        }
                         2 => {
                             self.state = MenuState::Bag;
                             self.cursor = 0;
@@ -16104,6 +16182,11 @@ impl StartMenu {
                         );
                     }
                 }
+                // The menu's own software fade: the party page's entry dims
+                // the list to black before its load (M650), and a page that
+                // handed back mid-fade (`CloseAndSaveOptionMenu`) keeps
+                // dimming here.
+                crate::game::apply_black_fade(fb, self.fade.y());
             }
             MenuState::Player => {
                 // TRAINER CARD (decomp STARTMENU_PLAYER): badge roster in
