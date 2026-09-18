@@ -36,6 +36,7 @@ pub mod intro_gen;
 pub mod naming_gen;
 pub mod items;
 pub mod learn_move;
+pub mod local_ids;
 pub mod mail;
 pub mod movement;
 pub mod maps;

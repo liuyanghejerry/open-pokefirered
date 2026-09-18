@@ -136,19 +136,28 @@ def m02_starter(g, ev):
         g.tap("a")
     require(g.st().get("dchoice_live"), "the nickname question never asked")
     g.tap("b")                       # NO -> the rival picks his own
-    g.step(20)
-    g.interact()                     # the rival's own two lines
+    # `…_RivalPicksStarter`: the rival walks to the ball that beats ours, takes
+    # it and leaves the map var at 3; the scene ends on its own.
+    page_scene(g)
     party = g.st()["party"]
     require(len(party) == 1 and party[0]["sp"] == "CHARMANDER" and party[0]["lv"] == 5,
             f"starter party: {party}")
-    # the rival challenges by the table
-    g.nav_to(5, 5)
-    g.face("up")
-    g.d.press("a")
-    g.step(8)
-    if g.st()["mode"] == "dialog":
-        g.interact()
+    # The rival challenges from the map's own south row: stepping onto (6,8)
+    # with the var at 3 runs `…_RivalBattleTriggerMid` → `RivalBattle` →
+    # `trainerbattle_earlyrival` (data/maps/PalletTown_ProfessorOaksLab/map.json).
+    # Row 7 is safe on the way in — the trigger row is 8, and only x=5..7.
+    g.nav_to(6, 7)
+    g.d.press("down")
+    g.step(20)
+    for _ in range(80):
+        if g.in_battle_chain():
+            break
+        if g.st()["mode"] == "dialog":
+            g.interact()
+        else:
+            g.step(4)
     g.battle_loop()
+    page_scene(g)   # `…_EndRivalBattle` heals, speaks and walks the rival out
     st = g.st()
     require("beat_rival_in_oaks_lab" in st["flags"], f"rival flag missing: {st['flags']}")
     ev("m02", st)
@@ -212,8 +221,21 @@ def cross_route1(g, direction="north", max_attempts=4):
                 g.d.press("down")
                 g.step(18)
                 g.nav_to(12, 9)
-                g.nav_to(12, 2)
-                for _ in range(4):
+                # Once the starter is picked, `FLAG_PALLET_LADY_NOT_BLOCKING_SIGN`
+                # puts the sign lady on the route entrance's left column
+                # (`MoveSignLadyToRouteEntrance` → `setobjectxyperm …, 12, 2`,
+                # PalletTown/scripts.inc:31-35) and her own tutorial tile (13,2)
+                # is the way past her — the connection north is two tiles wide.
+                try:
+                    g.nav_to(12, 2)
+                except AssertionError:
+                    g.nav_to(13, 2)
+                for _ in range(8):
+                    # The sign lady's own tile (13,2) is on the way: her scene
+                    # holds the field while it runs, so the boxes are paged
+                    # before the next press.
+                    if clear_prompts(g):
+                        continue
                     g.d.press("up")
                     g.step(18)
                     if g.in_battle_chain():
@@ -296,6 +318,11 @@ def page_scene(g, budget=400):
                 if t not in texts:
                     texts.append(t)
             g.tap("a")
+        elif st["mode"] == "menu":
+            # A level-up "learn this move?" prompt (or the field menu) stands
+            # between the boxes: a player backs out with B and reads on.
+            g.d.press("b")
+            g.step(6)
         elif st.get("script") or st.get("locked"):
             g.step(4)   # movement / delay beats between the boxes
         else:
@@ -1741,6 +1768,10 @@ def m10_cascade(g, ev):
             if attempt == attempts:
                 raise
             print(f"  [gym] attempt {attempt}/{attempts}: {e}", flush=True)
+    # The badge lands inside `…_MistyDefeated`, which runs straight on into
+    # `…_GiveTM03` (the badge explanation, then the TM itself): the boxes are
+    # paged out before the flags are read, or the TM never arrives.
+    page_scene(g)
     st = g.st()
     require("FLAG_BADGE02_GET" in st["flags"], "FLAG_BADGE02_GET (Cascade Badge)")
     require("FLAG_DEFEATED_MISTY" in st["flags"], "FLAG_DEFEATED_MISTY")
