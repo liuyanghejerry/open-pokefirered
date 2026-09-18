@@ -2,121 +2,221 @@
  "locations": {
   "CELADON_CITY": {
    "center": "CeladonCity_PokemonCenter_1F",
+   "healer": "LOCALID_CELADON_NURSE",
    "map": "CeladonCity",
+   "respawn": [
+    7,
+    4
+   ],
    "x": 48,
    "y": 12
   },
   "CERULEAN_CITY": {
    "center": "CeruleanCity_PokemonCenter_1F",
+   "healer": "LOCALID_CERULEAN_NURSE",
    "map": "CeruleanCity",
+   "respawn": [
+    7,
+    4
+   ],
    "x": 22,
    "y": 20
   },
   "CINNABAR_ISLAND": {
    "center": "CinnabarIsland_PokemonCenter_1F",
+   "healer": "LOCALID_CINNABAR_NURSE",
    "map": "CinnabarIsland",
+   "respawn": [
+    7,
+    4
+   ],
    "x": 14,
    "y": 12
   },
   "FIVE_ISLAND": {
    "center": "FiveIsland_PokemonCenter_1F",
+   "healer": "LOCALID_FIVE_ISLAND_NURSE",
    "map": "FiveIsland",
+   "respawn": [
+    7,
+    4
+   ],
    "x": 18,
    "y": 7
   },
   "FOUR_ISLAND": {
    "center": "FourIsland_PokemonCenter_1F",
+   "healer": "LOCALID_FOUR_ISLAND_NURSE",
    "map": "FourIsland",
+   "respawn": [
+    7,
+    4
+   ],
    "x": 18,
    "y": 21
   },
   "FUCHSIA_CITY": {
    "center": "FuchsiaCity_PokemonCenter_1F",
+   "healer": "LOCALID_FUCHSIA_NURSE",
    "map": "FuchsiaCity",
+   "respawn": [
+    7,
+    4
+   ],
    "x": 25,
    "y": 32
   },
   "INDIGO_PLATEAU": {
    "center": "IndigoPlateau_PokemonCenter_1F",
+   "healer": "LOCALID_LEAGUE_NURSE",
    "map": "IndigoPlateau_Exterior",
+   "respawn": [
+    13,
+    12
+   ],
    "x": 11,
    "y": 7
   },
   "LAVENDER_TOWN": {
    "center": "LavenderTown_PokemonCenter_1F",
+   "healer": "LOCALID_LAVENDER_NURSE",
    "map": "LavenderTown",
+   "respawn": [
+    7,
+    4
+   ],
    "x": 6,
    "y": 6
   },
   "ONE_ISLAND": {
    "center": "OneIsland_PokemonCenter_1F",
+   "healer": "LOCALID_ONE_ISLAND_NURSE",
    "map": "OneIsland",
+   "respawn": [
+    5,
+    4
+   ],
    "x": 14,
    "y": 6
   },
   "PALLET_TOWN": {
    "center": "PalletTown_PlayersHouse_1F",
+   "healer": "LOCALID_MOM",
    "map": "PalletTown",
+   "respawn": [
+    8,
+    5
+   ],
    "x": 6,
    "y": 8
   },
   "PEWTER_CITY": {
    "center": "PewterCity_PokemonCenter_1F",
+   "healer": "LOCALID_PEWTER_NURSE",
    "map": "PewterCity",
+   "respawn": [
+    7,
+    4
+   ],
    "x": 17,
    "y": 26
   },
   "ROUTE10": {
    "center": "Route10_PokemonCenter_1F",
+   "healer": "LOCALID_ROUTE10_NURSE",
    "map": "Route10",
+   "respawn": [
+    7,
+    4
+   ],
    "x": 13,
    "y": 21
   },
   "ROUTE4": {
    "center": "Route4_PokemonCenter_1F",
+   "healer": "LOCALID_ROUTE4_NURSE",
    "map": "Route4",
+   "respawn": [
+    7,
+    4
+   ],
    "x": 12,
    "y": 6
   },
   "SAFFRON_CITY": {
    "center": "SaffronCity_PokemonCenter_1F",
+   "healer": "LOCALID_SAFFRON_NURSE",
    "map": "SaffronCity",
+   "respawn": [
+    7,
+    4
+   ],
    "x": 24,
    "y": 39
   },
   "SEVEN_ISLAND": {
    "center": "SevenIsland_PokemonCenter_1F",
+   "healer": "LOCALID_SEVEN_ISLAND_NURSE",
    "map": "SevenIsland",
+   "respawn": [
+    7,
+    4
+   ],
    "x": 12,
    "y": 4
   },
   "SIX_ISLAND": {
    "center": "SixIsland_PokemonCenter_1F",
+   "healer": "LOCALID_SIX_ISLAND_NURSE",
    "map": "SixIsland",
+   "respawn": [
+    7,
+    4
+   ],
    "x": 11,
    "y": 12
   },
   "THREE_ISLAND": {
    "center": "ThreeIsland_PokemonCenter_1F",
+   "healer": "LOCALID_THREE_ISLAND_NURSE",
    "map": "ThreeIsland",
+   "respawn": [
+    7,
+    4
+   ],
    "x": 14,
    "y": 28
   },
   "TWO_ISLAND": {
    "center": "TwoIsland_PokemonCenter_1F",
+   "healer": "LOCALID_TWO_ISLAND_NURSE",
    "map": "TwoIsland",
+   "respawn": [
+    7,
+    4
+   ],
    "x": 21,
    "y": 8
   },
   "VERMILION_CITY": {
    "center": "VermilionCity_PokemonCenter_1F",
+   "healer": "LOCALID_VERMILION_NURSE",
    "map": "VermilionCity",
+   "respawn": [
+    7,
+    4
+   ],
    "x": 15,
    "y": 7
   },
   "VIRIDIAN_CITY": {
    "center": "ViridianCity_PokemonCenter_1F",
+   "healer": "LOCALID_VIRIDIAN_NURSE",
    "map": "ViridianCity",
+   "respawn": [
+    7,
+    4
+   ],
    "x": 26,
    "y": 27
   }

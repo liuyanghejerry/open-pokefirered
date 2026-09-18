@@ -164,6 +164,12 @@ fn is_water_behavior(b: u16) -> bool {
 const BANNER_SLIDE_IN: u32 = 12;
 const BANNER_HOLD: u32 = 121;
 const BANNER_FRAMES: u32 = BANNER_SLIDE_IN + BANNER_HOLD + BANNER_SLIDE_IN;
+/// The wake-up message's printer (`Task_RushInjuredPokemonToCenter`,
+/// src/field_screen_effect.c:371): `speed = 1` in `sTextSpeedFrameDelays`
+/// terms (4 frames a character, src/text.c) and `canABSpeedUpPrint = FALSE`.
+/// `WHITEOUT_TEXT_HOLD` stands in for `FadeInFromBlack` after the last glyph.
+const WHITEOUT_TEXT_FRAMES_PER_CHAR: u32 = 4;
+const WHITEOUT_TEXT_HOLD: u32 = 16;
 /// `MapNamePopupCreateWindow`'s window template (map_name_popup.c:147): bg 0,
 /// tile (1, 29), 14x2 tiles — 112x16 px. Measured on the ROM's own popup
 /// frame (docs/regression-m628): once settled the window's *content* sits at
@@ -8518,6 +8524,16 @@ pub struct FireRedGame {
     /// player to the last heal point, which otherwise looks exactly like a
     /// wrong turn (M589).
     pub whiteouts: u32,
+    /// The wake-up message `Task_RushInjuredPokemonToCenter` prints: its own
+    /// frame counter and the text (src/field_screen_effect.c:387-449). The
+    /// ROM prints it on the black screen and moves on by itself — no A press
+    /// (`canABSpeedUpPrint = FALSE`, :372).
+    pub whiteout_text: Option<(u32, String)>,
+    /// `gSpecialVar_LastTalked` when the *engine* set it instead of an
+    /// interaction: the whiteout hands the party to this object's local id
+    /// (`SetWhiteoutRespawnHealerNpcAsLastTalked`, src/heal_location.c:117-120),
+    /// so `applymovement VAR_LAST_TALKED` finds the healer.
+    pub last_talked_object: Option<String>,
     /// `sTrainerABattleScriptRetAddr` (src/battle_setup.c:82): the event
     /// script a `trainerbattle_single`/`_double`/`_no_intro` macro carried, and
     /// the label a *won* CONTINUE_SCRIPT battle resumes at (M588).
@@ -8844,6 +8860,8 @@ impl FireRedGame {
             story_battle: None,
             tutorial_battle: false,
             whiteouts: 0,
+            whiteout_text: None,
+            last_talked_object: None,
             battle_end_script: None,
             sight_battle_end: None,
             league_lighting: None,
@@ -9290,6 +9308,13 @@ impl FireRedGame {
         // The whiteout count (see `FireRedGame::whiteouts`): the one signal
         // that tells a driver "that jump was a fainted party, not a warp".
         obj.insert("whiteouts".into(), serde_json::json!(self.whiteouts));
+        if let Some((frame, text)) = &self.whiteout_text {
+            // The wake-up message (M705): the field is locked while it prints.
+            obj.insert(
+                "whiteout".into(),
+                serde_json::json!({ "frame": frame, "text": text }),
+            );
+        }
         obj.insert("sfx".into(), self.sfx.json());
         obj.insert("sfx_total".into(), json!(self.sfx.total()));
         if let Some(d) = &self.dialogue {
@@ -10169,6 +10194,15 @@ impl FireRedGame {
             .last_heal
             .clone()
             .unwrap_or_else(|| ("PalletTown_PlayersHouse_1F".into(), 4, 6));
+        // `SetWhiteoutRespawnWarpAndHealerNpc` (src/heal_location.c:80-120):
+        // the wake-up tile is the centre's own fixed coordinate, and the
+        // healer there becomes `gSpecialVar_LastTalked` — the wake-up scene
+        // talks to them (their local id names the object).
+        let row = firered_data::heal_locations::table()
+            .values()
+            .find(|l| l.center.as_deref() == Some(map.as_str()));
+        let (x, y) = row.and_then(|l| l.respawn).unwrap_or((x, y));
+        self.last_talked_object = row.and_then(|l| l.healer.clone());
         self.whiteouts += 1;
         self.enter_map(&map, x, y);
         // `Task_RushInjuredPokemonToCenter` prints its recovery message on
@@ -10177,9 +10211,9 @@ impl FireRedGame {
         // bed (src/strings.c:961-962). The money is named by the battle's own
         // pages now, not here. The ROM follows the message with the nurse's
         // heal scene (`EventScript_AfterWhiteOutHeal`, data/scripts/
-        // white_out.inc:1-12) — the port's own heal stays silent for now
+        // white_out.inc:1-12) — the port still heals silently behind it
         // (docs/regression-m703).
-        self.notice = Some(if map == "PalletTown_PlayersHouse_1F" {
+        let text = if map == "PalletTown_PlayersHouse_1F" {
             format!(
                 "{} scurried back home, protecting\nthe exhausted and fainted POKéMON from\nfurther harm‥",
                 self.player_name
@@ -10189,7 +10223,13 @@ impl FireRedGame {
                 "{} scurried to a POKéMON CENTER,\nprotecting the exhausted and fainted\nPOKéMON from further harm‥",
                 self.player_name
             )
-        });
+        };
+        self.notice = None;
+        // `FieldCB_RushInjuredPokemonToCenter` locks the field for the whole
+        // task (src/field_screen_effect.c:458): the message is part of the
+        // wake-up, not something to walk away from.
+        self.script_lock = true;
+        self.whiteout_text = Some((0, text));
     }
 
     /// Use the bag item at `index` on party member `mon` (0 = lead). The
@@ -15146,7 +15186,14 @@ impl FireRedGame {
         if token == "VAR_LAST_TALKED" || token.is_empty() {
             return match owner {
                 Some(i) => ScriptObject::Npc(i),
-                None => ScriptObject::None,
+                // An engine-set `gSpecialVar_LastTalked` (the whiteout's healer
+                // hands the party over this way, M705).
+                None => self
+                    .last_talked_object
+                    .as_deref()
+                    .and_then(|l| self.scene_object(l))
+                    .map(ScriptObject::Npc)
+                    .unwrap_or(ScriptObject::None),
             };
         }
         match self.scene_object(token) {
@@ -22661,10 +22708,37 @@ impl FireRedGame {
         }
     }
 
+    /// `Task_RushInjuredPokemonToCenter`'s own window (src/field_screen_effect.c:
+    /// 21-32, :387-449): a 30x11-tile box at (0,5) — the printer starts at
+    /// (2,8) inside it — with `sWhiteoutTextColors` = transparent background,
+    /// WHITE ink and a DARK_GRAY shadow, over the black screen the whiteout
+    /// left behind. The message types out at speed 1 and nothing presses
+    /// through it (`canABSpeedUpPrint = FALSE`, :372).
+    fn draw_whiteout_text(&self, fb: &mut FrameBuffer, frame: u32, text: &str) {
+        let revealed = (frame / WHITEOUT_TEXT_FRAMES_PER_CHAR) as usize;
+        let mut left = revealed;
+        for (i, line) in text.split('\n').take(3).enumerate() {
+            if left == 0 {
+                break;
+            }
+            let shown: String = line.chars().take(left).collect();
+            left = left.saturating_sub(line.chars().count());
+            crate::battle::draw_text_shadow_ls(
+                fb,
+                2,
+                48 + i as i32 * 14,
+                &shown,
+                Rgba::rgb(0xF8, 0xF8, 0xF8),
+                Rgba::rgb(0x58, 0x58, 0x58),
+                1,
+            );
+        }
+    }
+
     /// The result banner (level-up / learn / evolve, the item use that lands
-    /// back in the pouch, the whiteout recovery line). The ROM prints these
-    /// in its own windows; the banner is the port's shortcut, so it grows to
-    /// fit the lines a message carries instead of clipping them.
+    /// back in the pouch). The ROM prints these in its own windows; the banner
+    /// is the port's shortcut, so it grows to fit the lines a message carries
+    /// instead of clipping them.
     fn draw_notice(&self, fb: &mut FrameBuffer) {
         if let Some(note) = &self.notice {
             let panel = Rgba::rgb(0x28, 0x28, 0x38);
@@ -42087,6 +42161,82 @@ mod tests {
         assert_eq!(g3.last_heal, Some(heal_point));
     }
 
+    /// M705：白屏醒来的那一刻 —— `SetWhiteoutRespawnWarpAndHealerNpc`
+    /// （src/heal_location.c:80-120）把玩家放在**中心自己的那块砖**上（普通
+    /// 中心是 (7,4)，柜台前），并把值班 NPC 的 localId 写进
+    /// `gSpecialVar_LastTalked`；`Task_RushInjuredPokemonToCenter`
+    /// （src/field_screen_effect.c:387-449）在黑屏上打完那句恢复语才放行
+    /// （`canABSpeedUpPrint = FALSE`，不需要按键），玩家随后转向北。
+    #[test]
+    fn the_whiteout_wake_up_holds_the_field_for_its_message() {
+        let mut g = game_on("Route4", 12, 6);
+        // Heal at the Route 4 centre so the respawn row is that centre's.
+        step(&mut g, GbButton::Up, STEP);
+        assert_eq!(g.map.name(), "Route4_PokemonCenter_1F");
+        g.party[0].hp = 1;
+        press(&mut g, GbButton::Up);
+        assert!(g.last_heal.is_some(), "the nurse records the respawn point");
+        g.money = 3000;
+        g.teleport(5, 4);
+        g.whiteout();
+
+        // The ROM's own tile, not wherever the player happened to stand.
+        assert_eq!(g.actor.tile(), (7, 4), "in front of the counter");
+        assert_eq!(
+            g.last_talked_object.as_deref(),
+            Some("LOCALID_ROUTE4_NURSE"),
+            "the healer takes the party (gSpecialVar_LastTalked)"
+        );
+        let (frame, text) = g.whiteout_text.clone().expect("the wake-up message is up");
+        assert_eq!(frame, 0);
+        assert!(
+            text.contains("scurried to a POKéMON CENTER"),
+            "the centre wording: {text:?}"
+        );
+        assert!(g.dialogue.is_none(), "it is the task's own window, not a msgbox");
+
+        // The field is held while it prints, and no press skips it.
+        let held = g.actor.tile();
+        press(&mut g, GbButton::Right);
+        assert_eq!(g.actor.tile(), held, "the message holds the player");
+        assert!(g.whiteout_text.is_some(), "and a press does not skip it");
+
+        // It ends on its own and the player turns north.
+        let frames = text.chars().count() as u32 * 4 + 16;
+        for _ in 0..frames {
+            if g.whiteout_text.is_none() {
+                break;
+            }
+            idle_frames(&mut g, 1);
+        }
+        assert!(g.whiteout_text.is_none(), "the message finished");
+        assert_eq!(g.actor.facing(), Direction::Up, "DIR_NORTH");
+        // …and the field is the player's again.
+        step(&mut g, GbButton::Right, STEP);
+        assert_ne!(g.actor.tile(), held, "the lock lifted");
+    }
+
+    /// The house row wakes the player on the bed tile (8,5) with MOM as the
+    /// healer, and the wording is the at-home one
+    /// (`gText_PlayerScurriedBackHome`, src/strings.c:962).
+    #[test]
+    fn a_whiteout_at_home_uses_the_house_tile_and_wording() {
+        let mut g = game_on("PalletTown", 6, 8);
+        assert_eq!(
+            g.last_heal.as_ref().map(|(m, ..)| m.as_str()),
+            Some("PalletTown_PlayersHouse_1F")
+        );
+        g.party[0].hp = 1;
+        g.whiteout();
+        assert_eq!(g.actor.tile(), (8, 5), "the house's own bed tile");
+        assert_eq!(g.last_talked_object.as_deref(), Some("LOCALID_MOM"));
+        let (_, text) = g.whiteout_text.clone().expect("the message is up");
+        assert!(
+            text.contains("scurried back home"),
+            "the at-home wording: {text:?}"
+        );
+    }
+
     /// The walkability grid gives ledges their own char instead of folding
     /// them into `#`: a ledge is `is_blocked` (nothing can walk onto it), so
     /// a driver could not tell a hop from a wall. Route 4's descent from the
@@ -48641,6 +48791,21 @@ impl FireRedGame {
             return;
         }
 
+        // `Task_RushInjuredPokemonToCenter`'s clock (src/field_screen_effect.c:
+        // 387-449): the printer runs the message out on the black screen
+        // (`canABSpeedUpPrint` off — nothing skips it), then the player turns
+        // north and the field takes over (`FadeInFromBlack`, folded into the
+        // hold here).
+        if let Some((f, text)) = &mut self.whiteout_text {
+            *f += 1;
+            let print = text.chars().count() as u32 * WHITEOUT_TEXT_FRAMES_PER_CHAR;
+            if *f >= print + WHITEOUT_TEXT_HOLD {
+                self.whiteout_text = None;
+                self.actor.set_facing(Direction::Up);
+                self.script_lock = false;
+            }
+        }
+
         // Region banner fades out over ~2.5 seconds.
         if let Some((_, f)) = &mut self.map_banner {
             *f += 1;
@@ -52809,6 +52974,13 @@ impl FireRedGame {
             return;
         }
         fb.clear(Rgba::BLACK);
+        // `Task_RushInjuredPokemonToCenter` (src/field_screen_effect.c:
+        // 387-449): the wake-up message prints on the black screen the
+        // whiteout left, and the map only comes back with `FadeInFromBlack`.
+        if let Some((frame, text)) = &self.whiteout_text {
+            self.draw_whiteout_text(fb, *frame, text);
+            return;
+        }
         // The shake task's pan rides the camera (`SetCameraPanning`,
         // src/field_specials.c:483-492, :1073-1081): M580.
         let (shake_x, shake_y) = self

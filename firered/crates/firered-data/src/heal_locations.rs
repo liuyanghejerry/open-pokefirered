@@ -21,6 +21,17 @@ pub struct HealLocation {
     /// (`sWhiteoutRespawnHealCenterMapIdxs`).
     #[serde(default)]
     pub center: Option<String>,
+    /// Where inside that centre the player wakes up — the ROM's per-centre
+    /// tile, (7, 4) in front of the counter unless the centre is one of the
+    /// three with their own coordinates (`SetWhiteoutRespawnWarpAndHealerNpc`,
+    /// src/heal_location.c:85-115).
+    #[serde(default)]
+    pub respawn: Option<(i32, i32)>,
+    /// The healer NPC's local id on the respawn map
+    /// (`sWhiteoutRespawnHealerNpcIds`, :152-173) — the wake-up scene talks to
+    /// them (`gSpecialVar_LastTalked`).
+    #[serde(default)]
+    pub healer: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -65,6 +76,24 @@ mod tests {
         assert_eq!(
             t.get("PALLET_TOWN").and_then(|l| l.center.as_deref()),
             Some("PalletTown_PlayersHouse_1F")
+        );
+        // …and the wake-up itself: the tile inside the centre and the healer
+        // who takes the party (`SetWhiteoutRespawnWarpAndHealerNpc`).
+        assert_eq!(viridian.respawn, Some((7, 4)), "in front of the counter");
+        assert_eq!(viridian.healer.as_deref(), Some("LOCALID_VIRIDIAN_NURSE"));
+        assert_eq!(
+            t.get("PALLET_TOWN").and_then(|l| l.respawn),
+            Some((8, 5)),
+            "the house bed, not the counter tile"
+        );
+        assert_eq!(
+            t.get("PALLET_TOWN").and_then(|l| l.healer.as_deref()),
+            Some("LOCALID_MOM")
+        );
+        assert_eq!(
+            t.get("INDIGO_PLATEAU").and_then(|l| l.respawn),
+            Some((13, 12)),
+            "the League's own lobby tile"
         );
     }
 }

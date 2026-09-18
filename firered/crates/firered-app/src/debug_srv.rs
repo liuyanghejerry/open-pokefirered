@@ -190,6 +190,7 @@ impl FireRedGame {
                 | "shop_open"
                 | "menu_open"
                 | "pc_open"
+                | "whiteout_done"
                 | "warp_idle"
         ) || condition.starts_with("screen=")
     }
@@ -210,6 +211,10 @@ impl FireRedGame {
             "shop_open" => mode == "shop",
             "menu_open" => mode == "menu",
             "pc_open" => mode == "pc",
+            // The whiteout wake-up message (M705): `Task_RushInjuredPokemonTo-
+            // Center` holds the field until the text is through, so a driver
+            // that was walking when the party wiped waits here.
+            "whiteout_done" => state.get("whiteout").is_none() || state["whiteout"].is_null(),
             other => other.strip_prefix("screen=") == Some(mode),
         }
     }
