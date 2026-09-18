@@ -111749,6 +111749,7 @@
   "msgbox",
   "msgreceiveditem",
   "multichoice",
+  "multichoicedefault",
   "normalmsg",
   "opendoor",
   "playbgm",

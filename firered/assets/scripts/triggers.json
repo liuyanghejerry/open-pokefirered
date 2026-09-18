@@ -1,6 +1,6 @@
 {
  "compiled": 491,
- "runnable": 463,
+ "runnable": 466,
  "scripts": {
   "BattleColosseum_2P_EventScript_PlayerSpot0": {
    "runnable": true,
@@ -917,7 +917,7 @@
    }
   },
   "CeladonCity_DepartmentStore_Elevator_EventScript_FloorSelect": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_Elevator_EventScript_ChooseFloor": [
      [
@@ -32944,7 +32944,7 @@
    }
   },
   "RocketHideout_Elevator_EventScript_FloorSelect": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_GetElevatorFloor": [
      [
@@ -83951,7 +83951,7 @@
    }
   },
   "TrainerTower_Elevator_EventScript_FloorSelect": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_GetElevatorFloor": [
      [

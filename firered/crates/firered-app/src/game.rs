@@ -4686,6 +4686,15 @@ fn elevator_cursor_for(map: &str) -> u16 {
         "RocketHideout_B1F" => 0,
         "RocketHideout_B2F" => 1,
         "RocketHideout_B4F" => 2,
+        // The department store's list is 5F, 4F, 3F, 2F, 1F, EXIT (:1000-1022).
+        "CeladonCity_DepartmentStore_5F" => 0,
+        "CeladonCity_DepartmentStore_4F" => 1,
+        "CeladonCity_DepartmentStore_3F" => 2,
+        "CeladonCity_DepartmentStore_2F" => 3,
+        "CeladonCity_DepartmentStore_1F" => 4,
+        // The tower's list is ROOFTOP, B1F, EXIT (:1027-1046): its nine
+        // floors open on TOP (row 0), the lobby on B1F (row 1).
+        "TrainerTower_Lobby" => 1,
         _ => 0,
     }
 }
@@ -5579,6 +5588,13 @@ impl ScriptMultichoice {
     pub(crate) fn new(items: &[String], left: i32, top: i32, ignore_b: bool) -> Self {
         let rows = items.iter().map(|t| MultichoiceRow::from_text(t)).collect();
         Self { menu: MultichoiceMenu::new(left, top, rows), ignore_b, wrap: items.len() > 3 }
+    }
+
+    /// `multichoicedefault`'s own extra: the cursor opens on `row`
+    /// (`ScriptMenu_MultichoiceWithDefault` → `DrawVerticalMultichoiceMenu`'s
+    /// `initPos`, src/script_menu.c:704-711 + :713-760).
+    pub(crate) fn set_cursor(&mut self, row: u8) {
+        self.menu.cursor = (row as usize).min(self.menu.rows.len().saturating_sub(1));
     }
 
     #[cfg(test)]
@@ -13270,6 +13286,27 @@ impl FireRedGame {
                 run.wait = ScriptWait::Multichoice;
                 return ScriptFlow::Wait;
             }
+            "multichoicedefault" => {
+                // `ScrCmd_multichoicedefault` (src/scrcmd.c:1445-1462): the
+                // same window as `multichoice` with one more byte — the row
+                // the cursor starts on (`ScriptMenu_MultichoiceWithDefault`,
+                // src/script_menu.c:704-711). The elevators' floor lists are
+                // its main users.
+                let left: i32 = arg(0).parse().unwrap_or(0);
+                let top: i32 = arg(1).parse().unwrap_or(0);
+                let items = self.multichoice_items(arg(2));
+                if items.is_empty() {
+                    return ScriptFlow::Done; // nothing to show: do not half-run
+                }
+                let default: u8 = arg(3).parse().unwrap_or(0);
+                let ignore_b = Self::ignore_b_press(arg(4));
+                self.vars.set("VAR_RESULT", firered_data::multichoice::SCR_MENU_UNSET);
+                let mut menu = ScriptMultichoice::new(&items, left, top, ignore_b);
+                menu.set_cursor(default);
+                self.multichoice = Some(menu);
+                run.wait = ScriptWait::Multichoice;
+                return ScriptFlow::Wait;
+            }
             "pokemart" => {
                 // `ScrCmd_pokemart`: the macro's argument names the item list
                 // (`…_Items::` + `.2byte ITEM_*`, the converter's own table).
@@ -13485,10 +13522,41 @@ impl FireRedGame {
                 // 1F-3F (4/5/6) and defaults to 4 = "1F"; the port reads the
                 // same map off its own `dynamic_warp_dest`.
                 "GetElevatorFloor" => {
+                    // `GetElevatorFloor` (src/field_specials.c:836-927): the
+                    // floor index of the map the dynamic warp names, against
+                    // `sFloorNamePointers`' own order (B4F, B3F, B2F, B1F,
+                    // 1F..11F, Rooftop — :737-754). The default is 4 (1F)
+                    // and the Trainer Tower's nine floors all answer 15.
                     let floor = match self.dynamic_warp_dest.as_ref().map(|(m, _, _)| m.as_str()) {
                         Some("SilphCo_1F") => 4,
                         Some("SilphCo_2F") => 5,
                         Some("SilphCo_3F") => 6,
+                        Some("SilphCo_4F") => 7,
+                        Some("SilphCo_5F") => 8,
+                        Some("SilphCo_6F") => 9,
+                        Some("SilphCo_7F") => 10,
+                        Some("SilphCo_8F") => 11,
+                        Some("SilphCo_9F") => 12,
+                        Some("SilphCo_10F") => 13,
+                        Some("SilphCo_11F") => 14,
+                        Some("RocketHideout_B1F") => 3,
+                        Some("RocketHideout_B2F") => 2,
+                        Some("RocketHideout_B4F") => 0,
+                        Some("CeladonCity_DepartmentStore_1F") => 4,
+                        Some("CeladonCity_DepartmentStore_2F") => 5,
+                        Some("CeladonCity_DepartmentStore_3F") => 6,
+                        Some("CeladonCity_DepartmentStore_4F") => 7,
+                        Some("CeladonCity_DepartmentStore_5F") => 8,
+                        Some("TrainerTower_1F")
+                        | Some("TrainerTower_2F")
+                        | Some("TrainerTower_3F")
+                        | Some("TrainerTower_4F")
+                        | Some("TrainerTower_5F")
+                        | Some("TrainerTower_6F")
+                        | Some("TrainerTower_7F")
+                        | Some("TrainerTower_8F")
+                        | Some("TrainerTower_Roof") => 15,
+                        Some("TrainerTower_Lobby") => 3,
                         _ => 4,
                     };
                     self.vars.set("VAR_ELEVATOR_FLOOR", floor);
@@ -35175,6 +35243,71 @@ mod tests {
     /// elevator's MAP_DYNAMIC warp returns the player there (decomp
     /// SetWarpDestinationToDynamicWarp).
     #[test]
+    /// M689：电梯的选层窗口现在能从**原作脚本**跑（`multichoicedefault`）。
+    /// 火箭队基地电梯的脚本（`RocketHideout_Elevator_EventScript_FloorSelect`）：
+    /// `lockall` → `special GetElevatorFloor`（动态存档里的目的地 → VAR_ELEVATOR_FLOOR）
+    /// → "Which floor?" 框 → `specialvar InitElevatorFloorSelectMenuPos`（默认行）
+    /// → `multichoicedefault …, N, FALSE` → `switch` → `setdynamicwarp` + 电梯抖动。
+    /// 列表的默认行就是当前楼层；EXIT 行不动窝，选 B1F 会把动态 warp 指到 B1F。
+    ///
+    /// 驱动只用**对话框在时**的 A：电梯地图的 A 还会撞上端口手写的选层菜单
+    /// （见 docs/regression-m689 —— 那块要等"走上踏板触发 bg 事件"的派发做出来再退）。
+    #[test]
+    fn elevator_floor_select_runs_the_roms_script() {
+        const FLOORS: &str = "RocketHideout_Elevator_EventScript_FloorSelect";
+        let mut g = game_on("RocketHideout_Elevator", 1, 5);
+        g.set_flag("FLAG_CAN_USE_ROCKET_HIDEOUT_LIFT");
+        // The dynamic warp still points at the floor the player came from
+        // (`GetElevatorFloor` reads it), so the list opens on B2F's row.
+        g.dynamic_warp_dest = Some(("RocketHideout_B2F".to_string(), 28, 16));
+        assert!(g.start_script(FLOORS, None));
+        let mut page = |g: &mut FireRedGame| {
+            for _ in 0..80 {
+                if g.multichoice.is_some() {
+                    return;
+                }
+                if g.dialogue.is_some() || g.script_run.is_some() {
+                    press(g, GbButton::A);
+                } else {
+                    idle_frames(g, 1);
+                }
+            }
+        };
+        page(&mut g);
+        let menu = g.multichoice.as_ref().expect("the floor list opens");
+        assert_eq!(menu.row_count(), 4, "B1F / B2F / B4F / EXIT");
+        assert_eq!(menu.row_cursor(), 1, "the cursor starts on the current floor");
+        assert_eq!(g.vars.get("VAR_ELEVATOR_FLOOR"), 2, "B2F's own index");
+        assert!(g.elevator_menu.is_none(), "the script owns the floor list");
+        // Down twice: row 3 is EXIT (the script's `case 3`), which leaves the
+        // elevator alone — the list closes and the script ends.
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A);
+        assert!(g.multichoice.is_none(), "the list closed");
+        assert_eq!(g.map.name(), "RocketHideout_Elevator", "EXIT stays put");
+        // …and the same list can send the car to B1F: `setdynamicwarp` names
+        // B1F's lift pad (24, 25) and the floor counter moves to B1F's index.
+        assert!(g.start_script(FLOORS, None));
+        page(&mut g);
+        let menu = g.multichoice.as_ref().expect("the floor list opens again");
+        assert_eq!(menu.row_cursor(), 1, "still the current floor");
+        press(&mut g, GbButton::Up); // 1 -> 0 = B1F
+        press(&mut g, GbButton::A);
+        assert_eq!(
+            g.dynamic_warp_dest.as_ref().map(|(m, x, y)| (m.as_str(), *x, *y)),
+            Some(("RocketHideout_B1F", 24, 25)),
+            "the car is aimed at B1F"
+        );
+        assert_eq!(g.vars.get("VAR_0x8006"), 3, "the shake target is B1F");
+        // `call …MoveElevator`'s `special AnimateElevator` holds the script
+        // for the shake (`ScriptWait::Shake`); the floor counter moves after
+        // it (`setvar VAR_ELEVATOR_FLOOR, 3`).
+        idle_frames(&mut g, 200);
+        assert_eq!(g.vars.get("VAR_ELEVATOR_FLOOR"), 3, "the floor counter moved");
+        assert!(g.script_run.is_none(), "the floor-select script finished");
+    }
+
     fn elevator_dynamic_warp_roundtrip() {
         let mut g = game_on("TrainerTower_2F", 12, 5);
         step(&mut g, GbButton::Right, STEP); // onto (13,5): elevator pad
@@ -35464,7 +35597,9 @@ mod tests {
         // `GetElevatorFloor` + `DrawElevatorCurrentFloorWindow`: the floor's
         // own number and the "now on N F" window.
         g.run_stmt_stub("special", vec!["GetElevatorFloor"]);
-        assert_eq!(g.vars.get("VAR_ELEVATOR_FLOOR"), 4, "1F by the ROM's table");
+        // The store's own numbering (src/field_specials.c:889-901): 1F is 4
+        // and each floor above adds one, so 4F is 7.
+        assert_eq!(g.vars.get("VAR_ELEVATOR_FLOOR"), 7, "4F by the ROM's table");
         g.vars.set("VAR_0x8005", 4);
         g.run_stmt_stub("special", vec!["DrawElevatorCurrentFloorWindow"]);
         assert_eq!(g.elevator_floor_window, Some(4), "the window is up");
@@ -35472,7 +35607,9 @@ mod tests {
         assert_eq!(g.elevator_floor_window, None, "and put away");
         // `InitElevatorFloorSelectMenuPos` answers with the destination's row.
         g.run_stmt_stub("specialvar", vec!["VAR_RESULT", "InitElevatorFloorSelectMenuPos"]);
-        assert_eq!(g.vars.get("VAR_RESULT"), 0, "the store's list starts at 1F");
+        // 4F is the store list's *second* row (5F, 4F, 3F, 2F, 1F, EXIT;
+        // sElevatorCursorPos 1 for 4F, src/field_specials.c:1003-1006).
+        assert_eq!(g.vars.get("VAR_RESULT"), 1, "the store's list opens on 4F");
         // `AnimateElevator`: the car's shake is
         // `sElevatorAnimationDuration[|from - to|]` 3-frame steps.
         g.vars.set("VAR_0x8005", 1);
