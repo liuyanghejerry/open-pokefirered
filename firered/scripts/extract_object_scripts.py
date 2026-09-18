@@ -658,6 +658,12 @@ def main():
 
     kept, runnable = compile_labels(objects)
 
+    # M706: the scripts the *engine* starts — C code calls
+    # `ScriptContext_SetupScript` with them, so no map data references them and
+    # the closure above (which walks out of the map's own object events) never
+    # reaches them. The whiteout wake-up scene is the first one the port runs.
+    engine_table, engine_runnable = compile_labels(["EventScript_AfterWhiteOutHeal"])
+
     # M579: the coord-event (trigger) and bg-event (sign) scripts, in their own
     # table. A coord event runs by the label its own map data carries
     # (`GetCoordEventScriptAtPosition`, src/field_control_avatar.c:1044-1062),
@@ -680,6 +686,12 @@ def main():
         "objects": len(set(objects)),
         "compiled": len(kept),
         "runnable": runnable,
+        "engine": {
+            "labels": ["EventScript_AfterWhiteOutHeal"],
+            "compiled": len(engine_table),
+            "runnable": engine_runnable,
+            "scripts": engine_table,
+        },
         "scripts": kept,
     }
     text = json.dumps(data, indent=1, ensure_ascii=False, sort_keys=True)

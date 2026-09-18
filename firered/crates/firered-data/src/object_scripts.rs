@@ -55,48 +55,67 @@ fn tables() -> &'static Tables {
             stmts: HashMap<String, Vec<RawStmt>>,
         }
         #[derive(serde::Deserialize)]
+        struct RawEngine {
+            #[serde(default)]
+            scripts: HashMap<String, RawScript>,
+        }
+        #[derive(serde::Deserialize)]
         struct Raw {
             supported: Vec<String>,
             objects: usize,
             compiled: usize,
             runnable: usize,
             scripts: HashMap<String, RawScript>,
+            #[serde(default)]
+            engine: Option<RawEngine>,
         }
         let raw: Raw = serde_json::from_str(SCRIPTS_JSON).expect("object scripts parse");
         let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
+        let convert = |rs: RawScript| -> Script {
+            let stmts = rs
+                .stmts
+                .into_iter()
+                .map(|(k, list)| {
+                    let stmts = list
+                        .into_iter()
+                        .map(|RawStmt(parts)| {
+                            // `[cmd, [args…]]`: the command is a string and
+                            // the arguments are an array of strings.
+                            let cmd = parts[0].as_str().unwrap_or_default().to_string();
+                            let args = parts
+                                .get(1)
+                                .and_then(|v| v.as_array())
+                                .map(|list| {
+                                    list.iter()
+                                        .map(|v| {
+                                            leak(v.as_str().unwrap_or_default().to_string())
+                                        })
+                                        .collect()
+                                })
+                                .unwrap_or_default();
+                            Stmt { cmd: leak(cmd), args }
+                        })
+                        .collect();
+                    (leak(k), stmts)
+                })
+                .collect();
+            Script { runnable: rs.runnable, stmts }
+        };
+        // The engine-started scripts (`engine`, M706) live in the same lookup
+        // as the object ones: `ScriptContext_SetupScript` names them by label
+        // and nothing else distinguishes them at run time.
+        let engine_scripts = raw
+            .engine
+            .map(|e| e.scripts)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(label, rs)| (leak(label), convert(rs)))
+            .collect::<HashMap<_, _>>();
         let scripts = raw
             .scripts
             .into_iter()
-            .map(|(label, rs)| {
-                let stmts = rs
-                    .stmts
-                    .into_iter()
-                    .map(|(k, list)| {
-                        let stmts = list
-                            .into_iter()
-                            .map(|RawStmt(parts)| {
-                                // `[cmd, [args…]]`: the command is a string and
-                                // the arguments are an array of strings.
-                                let cmd = parts[0].as_str().unwrap_or_default().to_string();
-                                let args = parts
-                                    .get(1)
-                                    .and_then(|v| v.as_array())
-                                    .map(|list| {
-                                        list.iter()
-                                            .map(|v| {
-                                                leak(v.as_str().unwrap_or_default().to_string())
-                                            })
-                                            .collect()
-                                    })
-                                    .unwrap_or_default();
-                                Stmt { cmd: leak(cmd), args }
-                            })
-                            .collect();
-                        (leak(k), stmts)
-                    })
-                    .collect();
-                (leak(label), Script { runnable: rs.runnable, stmts })
-            })
+            .map(|(label, rs)| (leak(label), convert(rs)))
+            .chain(engine_scripts)
             .collect();
         Tables {
             scripts,
