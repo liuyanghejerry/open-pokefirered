@@ -22597,6 +22597,87 @@ mod tests {
         assert!(ink_in(44, 140, 32, 44) > 0, "the species name");
     }
 
+    /// The dex's four characteristic lists (M670): the table of contents'
+    /// A TO Z / TYPE / LIGHTEST / SMALLEST rows list the same rows as
+    /// NUMERICAL MODE but picked and sorted by their own key, with `SEARCH`
+    /// in the header band.
+    #[test]
+    fn the_dex_characteristic_lists_follow_their_own_orders() {
+        use crate::battle::{MenuState, DEX_TOC_ROWS};
+        let mut g = game_on("PalletTown", 8, 9);
+        g.story_flags.push("got_pokedex".into());
+        for sp in [
+            "BULBASAUR",
+            "IVYSAUR",
+            "VENUSAUR",
+            "CATERPIE",
+            "WEEDLE",
+            "PIDGEY",
+            "RATTATA",
+            "SPEAROW",
+            "NIDORAN_F",
+            "NIDORAN_M",
+        ] {
+            g.dex_catch(sp);
+        }
+        // Each row opens its own list: the ▶ walks down from NUMERICAL MODE
+        // (the toc's own first *item*), skipping the headings.
+        for (label, want_first, want_len) in [
+            ("A TO Z MODE", "BULBASAUR", 10usize),
+            ("TYPE MODE", "RATTATA", 10),
+            ("LIGHTEST MODE", "PIDGEY", 10),
+            ("SMALLEST MODE", "WEEDLE", 10),
+        ] {
+            press(&mut g, GbButton::Start);
+            menu_cursor_to(&mut g, "POKéDEX");
+            press(&mut g, GbButton::A); // the table of contents
+            let target = DEX_TOC_ROWS
+                .iter()
+                .position(|(l, _)| *l == label)
+                .expect("the row");
+            let downs = DEX_TOC_ROWS[1..target]
+                .iter()
+                .filter(|(_, id)| *id != crate::battle::LIST_HEADER)
+                .count();
+            for _ in 0..downs {
+                press(&mut g, GbButton::Down);
+            }
+            press(&mut g, GbButton::A);
+            let m = g.menu.as_ref().unwrap();
+            assert!(m.dex_list, "{label} opens a list");
+            assert!(matches!(m.state, MenuState::Dex), "{label} stays on the list");
+            let rows = m.dex_order.species(&g.dex_seen, &g.dex_caught);
+            assert_eq!(rows.len(), want_len, "{label}'s row count");
+            assert_eq!(rows[0], want_first, "{label}'s first row");
+            assert_eq!(m.dex_order.header(), "SEARCH", "{label}'s header");
+            // And the row count is the toc's own item ids: 10 = A TO Z,
+            // 11 = TYPE, 12 = LIGHTEST, 13 = SMALLEST.
+            let item = DEX_TOC_ROWS
+                .iter()
+                .find(|(l, _)| *l == label)
+                .map(|(_, id)| *id)
+                .expect("the row");
+            assert!((10..=13).contains(&item), "{label} is one of the four");
+            // B leaves the list for the table of contents.
+            press(&mut g, GbButton::B);
+            assert!(!g.menu.as_ref().unwrap().dex_list, "{label}: B leaves the list");
+            assert!(
+                matches!(g.menu.as_ref().unwrap().state, MenuState::Dex),
+                "{label}: back on the table of contents"
+            );
+            // …and its own B closes the dex (the toc's parent is the START
+            // menu, so the menu closes on the next frame).
+            press(&mut g, GbButton::B);
+            assert_eq!(
+                g.menu.as_ref().map(|m| m.state),
+                Some(MenuState::Root),
+                "{label}: B backs out of the dex"
+            );
+            press(&mut g, GbButton::B);
+            assert!(g.menu.is_none(), "{label}: and out of the menu");
+        }
+    }
+
     /// The habitat page (M669) — the mon page's A. The asserted pixels are
     /// read off the reference captures (docs/regression-m669): the panel's
     /// own double frame, the SIZE box, the Kanto map window with PIDGEY's
@@ -47741,6 +47822,7 @@ impl FireRedGame {
                     &self.bag,
                     &self.items,
                     &self.dex_seen,
+                    &self.dex_caught,
                     self.story_flags.iter().any(|f| f == "got_pokedex"),
                     self.party.len(),
                     &party_held,
