@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "assets" / "scripts" / "objects.json"
 TRIGGERS = ROOT / "assets" / "scripts" / "triggers.json"
 MAPS = ROOT / "assets" / "scripts" / "map_scripts.json"
+REFS = ROOT / "assets" / "scripts" / "map_references.json"
 TEXTS = ROOT / "assets" / "text" / "lines.json"
 GAME = ROOT / "crates" / "firered-app" / "src" / "game.rs"
 
@@ -39,6 +40,16 @@ GAME = ROOT / "crates" / "firered-app" / "src" / "game.rs"
 # Labels early maps name but which belong to a facility the port does not have
 # at all — it is a single-player port, so the Cable Club's own wireless resume
 # is out of scope rather than missing.
+# Early-map scripts whose corpus label cannot run *yet*, each with what it is
+# waiting on. The audit prints them on every run (and stays green): a recorded
+# decision, not a silent skip.
+EARLY_KNOWN_GAPS = {
+    "MysteryEventClub_EventScript_Woman":
+        "Pewter's Center: the trainer-card profile flow needs `special "
+        "ShowEasyChatScreen` and the profile fields the card prints — a round of "
+        "its own",
+}
+
 EARLY_OUT_OF_SCOPE = {
     "CableClub_OnResume": "the Union Room's wireless init (no link play in the port)",
 }
@@ -156,16 +167,37 @@ def check(scripts=None, texts=None, rows=None, game_src=None):
             entry = map_scripts.get(label)
             if isinstance(entry, dict) and not entry.get("runnable"):
                 in_scope.append((f"{map_name} {tag} -> {label}", label, entry.get("gap")))
+    # M741: the third source — every label an early map *points at*. A shared
+    # `Common_EventScript_*` or `EventScript_*` an early NPC uses is in scope
+    # here even though no prefix rule could see it.
+    refs = json.loads(REFS.read_text())["references"]
+    for map_name in sorted(EARLY_MAPS):
+        for label in refs.get(map_name, []):
+            entry = None
+            for table in [scripts, *other_tables]:
+                entry = (table.get("scripts") or {}).get(label)
+                if isinstance(entry, dict):
+                    break
+            if entry is None:
+                in_scope.append((f"{map_name} -> {label}", label, "not in the corpus"))
+            elif not entry.get("runnable"):
+                in_scope.append((f"{map_name} -> {label}", label, entry.get("gap")))
+    early_known = []
     seen = set()
     for row, label, gap in in_scope:
         if row in seen:
             continue
         seen.add(row)
-        (early_hand
-         if label in EARLY_HAND_WRITTEN
-         or label in EARLY_OUT_OF_SCOPE
-         or re.search(r'"%s"' % re.escape(label), game_src)
-         else early_gaps).append(f"{row}: {gap}")
+        if label in EARLY_KNOWN_GAPS:
+            early_known.append(f"{row}: {gap} — waiting on: {EARLY_KNOWN_GAPS[label]}")
+        elif (
+            label in EARLY_HAND_WRITTEN
+            or label in EARLY_OUT_OF_SCOPE
+            or re.search(r'"%s"' % re.escape(label), game_src)
+        ):
+            early_hand.append(f"{row}: {gap}")
+        else:
+            early_gaps.append(f"{row}: {gap}")
     if early_gaps:
         problems.append(
             "early-game scripts have gaps (%d): %s"
@@ -173,6 +205,7 @@ def check(scripts=None, texts=None, rows=None, game_src=None):
         )
     numbers["early_gaps"] = sorted(early_gaps)
     numbers["early_hand"] = sorted(early_hand)
+    numbers["early_known"] = sorted(early_known)
 
     return numbers, problems
 
@@ -319,6 +352,8 @@ def main():
     # post-game content (the daycare on Four Island, the Union Room, the event
     # islands, …), so a gap landing inside this list is a regression in the part
     # of the game the port aligns first.
+    for row in numbers.get("early_known", []):
+        print("early-game script known-gap: %s" % row)
     for row in numbers.get("early_hand", []):
         print("early-game script kept hand-written: %s" % row)
     if numbers.get("early_gaps"):

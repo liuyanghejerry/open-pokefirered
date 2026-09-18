@@ -1,0 +1,2659 @@
+{
+ "labels": 1741,
+ "maps": 366,
+ "references": {
+  "BattleColosseum_2P": [
+   "BattleColosseum_2P_EventScript_Attendant",
+   "BattleColosseum_2P_EventScript_PlayerSpot0",
+   "BattleColosseum_2P_EventScript_PlayerSpot1"
+  ],
+  "BattleColosseum_4P": [
+   "BattleColosseum_4P_EventScript_PlayerSpot0",
+   "BattleColosseum_4P_EventScript_PlayerSpot1",
+   "BattleColosseum_4P_EventScript_PlayerSpot2",
+   "BattleColosseum_4P_EventScript_PlayerSpot3"
+  ],
+  "BirthIsland_Exterior": [
+   "BirthIsland_Exterior_EventScript_Triangle"
+  ],
+  "BirthIsland_Harbor": [
+   "BirthIsland_Harbor_EventScript_Sailor"
+  ],
+  "CeladonCity": [
+   "CeladonCity_EventScript_Boy",
+   "CeladonCity_EventScript_CitySign",
+   "CeladonCity_EventScript_DeptStoreSign",
+   "CeladonCity_EventScript_FatMan",
+   "CeladonCity_EventScript_GameCornerSign",
+   "CeladonCity_EventScript_GymSign",
+   "CeladonCity_EventScript_ItemEther",
+   "CeladonCity_EventScript_LittleGirl",
+   "CeladonCity_EventScript_MansionSign",
+   "CeladonCity_EventScript_OldMan1",
+   "CeladonCity_EventScript_OldMan2",
+   "CeladonCity_EventScript_Poliwrath",
+   "CeladonCity_EventScript_PrizeExchangeSign",
+   "CeladonCity_EventScript_RocketGrunt1",
+   "CeladonCity_EventScript_RocketGrunt2",
+   "CeladonCity_EventScript_SilphCoScientist",
+   "CeladonCity_EventScript_SoftboiledTutor",
+   "CeladonCity_EventScript_TrainerTips1",
+   "CeladonCity_EventScript_TrainerTips2",
+   "CeladonCity_EventScript_Woman",
+   "EventScript_CutTree"
+  ],
+  "CeladonCity_Condominiums_1F": [
+   "CeladonCity_Condominiums_1F_EventScript_Clefairy",
+   "CeladonCity_Condominiums_1F_EventScript_Meowth",
+   "CeladonCity_Condominiums_1F_EventScript_Nidoran",
+   "CeladonCity_Condominiums_1F_EventScript_SuiteSign",
+   "CeladonCity_Condominiums_1F_EventScript_TeaWoman"
+  ],
+  "CeladonCity_Condominiums_2F": [
+   "CeladonCity_Condominiums_2F_EventScript_MeetingRoomSign",
+   "CeladonCity_Condominiums_2F_EventScript_PokemonJournalErika"
+  ],
+  "CeladonCity_Condominiums_3F": [
+   "CeladonCity_Condominiums_3F_EventScript_Computer1",
+   "CeladonCity_Condominiums_3F_EventScript_Computer2",
+   "CeladonCity_Condominiums_3F_EventScript_Computer3",
+   "CeladonCity_Condominiums_3F_EventScript_Designer",
+   "CeladonCity_Condominiums_3F_EventScript_DevelopmentRoomSign",
+   "CeladonCity_Condominiums_3F_EventScript_GraphicArtist",
+   "CeladonCity_Condominiums_3F_EventScript_Programmer",
+   "CeladonCity_Condominiums_3F_EventScript_Writer"
+  ],
+  "CeladonCity_Condominiums_Roof": [
+   "CeladonCity_Condominiums_Roof_EventScript_Sign"
+  ],
+  "CeladonCity_Condominiums_RoofRoom": [
+   "CeladonCity_Condominiums_RoofRoom_EventScript_BlackBelt",
+   "CeladonCity_Condominiums_RoofRoom_EventScript_Blackboard",
+   "CeladonCity_Condominiums_RoofRoom_EventScript_EeveeBall",
+   "CeladonCity_Condominiums_RoofRoom_EventScript_TMsPamphlet"
+  ],
+  "CeladonCity_DepartmentStore_1F": [
+   "CeladonCity_DepartmentStore_1F_EventScript_FloorSign",
+   "CeladonCity_DepartmentStore_1F_EventScript_LayoutSign",
+   "CeladonCity_DepartmentStore_1F_EventScript_Receptionist"
+  ],
+  "CeladonCity_DepartmentStore_2F": [
+   "CeladonCity_DepartmentStore_2F_EventScript_ClerkItems",
+   "CeladonCity_DepartmentStore_2F_EventScript_ClerkTMs",
+   "CeladonCity_DepartmentStore_2F_EventScript_FloorSign",
+   "CeladonCity_DepartmentStore_2F_EventScript_Lass",
+   "CeladonCity_DepartmentStore_2F_EventScript_Woman"
+  ],
+  "CeladonCity_DepartmentStore_3F": [
+   "CeladonCity_DepartmentStore_3F_EventScript_CounterTutor",
+   "CeladonCity_DepartmentStore_3F_EventScript_FloorSign",
+   "CeladonCity_DepartmentStore_3F_EventScript_GBAKid1",
+   "CeladonCity_DepartmentStore_3F_EventScript_GBAKid2",
+   "CeladonCity_DepartmentStore_3F_EventScript_GBAKid3",
+   "CeladonCity_DepartmentStore_3F_EventScript_LittleGirl",
+   "CeladonCity_DepartmentStore_3F_EventScript_Poster",
+   "CeladonCity_DepartmentStore_3F_EventScript_SuperNES",
+   "CeladonCity_DepartmentStore_3F_EventScript_TV1",
+   "CeladonCity_DepartmentStore_3F_EventScript_TV2",
+   "CeladonCity_DepartmentStore_3F_EventScript_TV3",
+   "CeladonCity_DepartmentStore_3F_EventScript_TV4"
+  ],
+  "CeladonCity_DepartmentStore_4F": [
+   "CeladonCity_DepartmentStore_4F_EventScript_Clerk",
+   "CeladonCity_DepartmentStore_4F_EventScript_FloorSign",
+   "CeladonCity_DepartmentStore_4F_EventScript_Man",
+   "CeladonCity_DepartmentStore_4F_EventScript_Youngster"
+  ],
+  "CeladonCity_DepartmentStore_5F": [
+   "CeladonCity_DepartmentStore_5F_EventScript_ClerkVitamins",
+   "CeladonCity_DepartmentStore_5F_EventScript_ClerkXItems",
+   "CeladonCity_DepartmentStore_5F_EventScript_FloorSign",
+   "CeladonCity_DepartmentStore_5F_EventScript_Gentleman",
+   "CeladonCity_DepartmentStore_5F_EventScript_Sailor"
+  ],
+  "CeladonCity_DepartmentStore_Elevator": [
+   "CeladonCity_DepartmentStore_Elevator_EventScript_FloorSelect"
+  ],
+  "CeladonCity_DepartmentStore_Roof": [
+   "CeladonCity_DepartmentStore_Roof_EventScript_CooltrainerM",
+   "CeladonCity_DepartmentStore_Roof_EventScript_FloorSign",
+   "CeladonCity_DepartmentStore_Roof_EventScript_ThirstyGirl",
+   "CeladonCity_DepartmentStore_Roof_EventScript_VendingMachine"
+  ],
+  "CeladonCity_GameCorner": [
+   "CeladonCity_GameCorner_EventScript_BaldingMan",
+   "CeladonCity_GameCorner_EventScript_CoinsClerk",
+   "CeladonCity_GameCorner_EventScript_Fisher",
+   "CeladonCity_GameCorner_EventScript_Gentleman",
+   "CeladonCity_GameCorner_EventScript_GymGuy",
+   "CeladonCity_GameCorner_EventScript_InfoClerk",
+   "CeladonCity_GameCorner_EventScript_OldMan",
+   "CeladonCity_GameCorner_EventScript_PhotoPrinter",
+   "CeladonCity_GameCorner_EventScript_Poster",
+   "CeladonCity_GameCorner_EventScript_RocketGrunt",
+   "CeladonCity_GameCorner_EventScript_Scientist",
+   "CeladonCity_GameCorner_EventScript_SlotMachine0",
+   "CeladonCity_GameCorner_EventScript_SlotMachine1",
+   "CeladonCity_GameCorner_EventScript_SlotMachine10",
+   "CeladonCity_GameCorner_EventScript_SlotMachine11",
+   "CeladonCity_GameCorner_EventScript_SlotMachine12",
+   "CeladonCity_GameCorner_EventScript_SlotMachine13",
+   "CeladonCity_GameCorner_EventScript_SlotMachine14",
+   "CeladonCity_GameCorner_EventScript_SlotMachine16",
+   "CeladonCity_GameCorner_EventScript_SlotMachine17",
+   "CeladonCity_GameCorner_EventScript_SlotMachine19",
+   "CeladonCity_GameCorner_EventScript_SlotMachine2",
+   "CeladonCity_GameCorner_EventScript_SlotMachine20",
+   "CeladonCity_GameCorner_EventScript_SlotMachine21",
+   "CeladonCity_GameCorner_EventScript_SlotMachine3",
+   "CeladonCity_GameCorner_EventScript_SlotMachine5",
+   "CeladonCity_GameCorner_EventScript_SlotMachine6",
+   "CeladonCity_GameCorner_EventScript_SlotMachine7",
+   "CeladonCity_GameCorner_EventScript_SlotMachine8",
+   "CeladonCity_GameCorner_EventScript_SlotMachine9",
+   "CeladonCity_GameCorner_EventScript_UnusableSlotMachine1",
+   "CeladonCity_GameCorner_EventScript_UnusableSlotMachine2",
+   "CeladonCity_GameCorner_EventScript_UnusableSlotMachine3",
+   "CeladonCity_GameCorner_EventScript_Woman1",
+   "CeladonCity_GameCorner_EventScript_Woman2"
+  ],
+  "CeladonCity_GameCorner_PrizeRoom": [
+   "CeladonCity_GameCorner_PrizeRoom_EventScript_BaldingMan",
+   "CeladonCity_GameCorner_PrizeRoom_EventScript_OldMan",
+   "CeladonCity_GameCorner_PrizeRoom_EventScript_PrizeClerkItems",
+   "CeladonCity_GameCorner_PrizeRoom_EventScript_PrizeClerkMons",
+   "CeladonCity_GameCorner_PrizeRoom_EventScript_PrizeClerkTMs"
+  ],
+  "CeladonCity_Gym": [
+   "CeladonCity_Gym_EventScript_Bridget",
+   "CeladonCity_Gym_EventScript_Erika",
+   "CeladonCity_Gym_EventScript_GymStatue",
+   "CeladonCity_Gym_EventScript_Kay",
+   "CeladonCity_Gym_EventScript_Lisa",
+   "CeladonCity_Gym_EventScript_Lori",
+   "CeladonCity_Gym_EventScript_Mary",
+   "CeladonCity_Gym_EventScript_Tamia",
+   "CeladonCity_Gym_EventScript_Tina",
+   "EventScript_CutTree"
+  ],
+  "CeladonCity_Hotel": [
+   "CeladonCity_Hotel_EventScript_Beauty",
+   "CeladonCity_Hotel_EventScript_BeautyBoyfriend",
+   "CeladonCity_Hotel_EventScript_BeautyBrother",
+   "CeladonCity_Hotel_EventScript_Receptionist"
+  ],
+  "CeladonCity_House1": [
+   "CeladonCity_House1_EventScript_Rocket1",
+   "CeladonCity_House1_EventScript_Rocket2",
+   "CeladonCity_House1_EventScript_RocketChief"
+  ],
+  "CeladonCity_PokemonCenter_1F": [
+   "CeladonCity_PokemonCenter_1F_EventScript_CooltrainerF",
+   "CeladonCity_PokemonCenter_1F_EventScript_Gentleman",
+   "CeladonCity_PokemonCenter_1F_EventScript_Nurse",
+   "CeladonCity_PokemonCenter_1F_EventScript_Youngster"
+  ],
+  "CeladonCity_PokemonCenter_2F": [
+   "CableClub_EventScript_MysteryGiftMan",
+   "Common_EventScript_DirectCornerAttendant",
+   "Common_EventScript_UnionRoomAttendant",
+   "Common_EventScript_WirelessClubAttendant"
+  ],
+  "CeladonCity_Restaurant": [
+   "CeladonCity_Restaurant_EventScript_Chef",
+   "CeladonCity_Restaurant_EventScript_CoinCaseMan",
+   "CeladonCity_Restaurant_EventScript_FatMan",
+   "CeladonCity_Restaurant_EventScript_Woman",
+   "CeladonCity_Restaurant_EventScript_WorkerM"
+  ],
+  "CeruleanCave_1F": [
+   "CeruleanCave_1F_EventScript_ItemFullRestore",
+   "CeruleanCave_1F_EventScript_ItemMaxElixir",
+   "CeruleanCave_1F_EventScript_ItemNugget",
+   "EventScript_RockSmash"
+  ],
+  "CeruleanCave_2F": [
+   "CeruleanCave_2F_EventScript_ItemFullRestore",
+   "CeruleanCave_2F_EventScript_ItemPPUp",
+   "CeruleanCave_2F_EventScript_ItemUltraBall",
+   "EventScript_RockSmash"
+  ],
+  "CeruleanCave_B1F": [
+   "CeruleanCave_B1F_EventScript_ItemMaxRevive",
+   "CeruleanCave_B1F_EventScript_ItemUltraBall",
+   "CeruleanCave_B1F_EventScript_Mewtwo",
+   "EventScript_RockSmash"
+  ],
+  "CeruleanCity": [
+   "CeruleanCity_BikeShop_EventScript_Bicycle",
+   "CeruleanCity_EventScript_BaldingMan",
+   "CeruleanCity_EventScript_BikeShopSign",
+   "CeruleanCity_EventScript_CeruleanCaveGuard",
+   "CeruleanCity_EventScript_CitySign",
+   "CeruleanCity_EventScript_Grunt",
+   "CeruleanCity_EventScript_GruntTriggerBottom",
+   "CeruleanCity_EventScript_GruntTriggerTop",
+   "CeruleanCity_EventScript_GymSign",
+   "CeruleanCity_EventScript_Lass",
+   "CeruleanCity_EventScript_LittleBoy",
+   "CeruleanCity_EventScript_Policeman",
+   "CeruleanCity_EventScript_RivalTriggerLeft",
+   "CeruleanCity_EventScript_RivalTriggerMid",
+   "CeruleanCity_EventScript_RivalTriggerRight",
+   "CeruleanCity_EventScript_Slowbro",
+   "CeruleanCity_EventScript_TrainerTips",
+   "CeruleanCity_EventScript_Woman",
+   "CeruleanCity_EventScript_Youngster",
+   "EventScript_CutTree"
+  ],
+  "CeruleanCity_BikeShop": [
+   "CeruleanCity_BikeShop_EventScript_Bicycle",
+   "CeruleanCity_BikeShop_EventScript_Clerk",
+   "CeruleanCity_BikeShop_EventScript_Woman",
+   "CeruleanCity_BikeShop_EventScript_Youngster"
+  ],
+  "CeruleanCity_Gym": [
+   "CeruleanCity_Gym_EventScript_Diana",
+   "CeruleanCity_Gym_EventScript_GymGuy",
+   "CeruleanCity_Gym_EventScript_GymStatue",
+   "CeruleanCity_Gym_EventScript_Luis",
+   "CeruleanCity_Gym_EventScript_Misty"
+  ],
+  "CeruleanCity_House1": [
+   "CeruleanCity_House1_EventScript_BadgeGuy"
+  ],
+  "CeruleanCity_House2": [
+   "CeruleanCity_House2_EventScript_Hiker",
+   "CeruleanCity_House2_EventScript_Lass",
+   "CeruleanCity_House2_EventScript_WallHole"
+  ],
+  "CeruleanCity_House3": [
+   "CeruleanCity_House3_EventScript_Dontae",
+   "CeruleanCity_House3_EventScript_OldWoman"
+  ],
+  "CeruleanCity_House4": [
+   "CeruleanCity_House4_EventScript_WonderNewsBerryMan"
+  ],
+  "CeruleanCity_House5": [
+   "CeruleanCity_House5_EventScript_BerryCrushRankings",
+   "CeruleanCity_House5_EventScript_BerryPowderMan"
+  ],
+  "CeruleanCity_Mart": [
+   "CeruleanCity_Mart_EventScript_Clerk",
+   "CeruleanCity_Mart_EventScript_Woman",
+   "CeruleanCity_Mart_EventScript_Youngster"
+  ],
+  "CeruleanCity_PokemonCenter_1F": [
+   "CeruleanCity_PokemonCenter_1F_EventScript_Gentleman",
+   "CeruleanCity_PokemonCenter_1F_EventScript_Lass",
+   "CeruleanCity_PokemonCenter_1F_EventScript_Nurse",
+   "CeruleanCity_PokemonCenter_1F_EventScript_PokemonJournalMisty",
+   "CeruleanCity_PokemonCenter_1F_EventScript_Rocker",
+   "CeruleanCity_PokemonCenter_1F_EventScript_Youngster"
+  ],
+  "CeruleanCity_PokemonCenter_2F": [
+   "CableClub_EventScript_MysteryGiftMan",
+   "Common_EventScript_DirectCornerAttendant",
+   "Common_EventScript_UnionRoomAttendant",
+   "Common_EventScript_WirelessClubAttendant"
+  ],
+  "CinnabarIsland": [
+   "CinnabarIsland_EventScript_GymDoorLocked",
+   "CinnabarIsland_EventScript_GymSign",
+   "CinnabarIsland_EventScript_IslandSign",
+   "CinnabarIsland_EventScript_OldMan",
+   "CinnabarIsland_EventScript_PokemonLabSign",
+   "CinnabarIsland_EventScript_Woman"
+  ],
+  "CinnabarIsland_Gym": [
+   "CinnabarIsland_Gym_EventScript_Avery",
+   "CinnabarIsland_Gym_EventScript_Blaine",
+   "CinnabarIsland_Gym_EventScript_BlaineFujiPhoto",
+   "CinnabarIsland_Gym_EventScript_Derek",
+   "CinnabarIsland_Gym_EventScript_Dusty",
+   "CinnabarIsland_Gym_EventScript_Erik",
+   "CinnabarIsland_Gym_EventScript_GymGuy",
+   "CinnabarIsland_Gym_EventScript_GymStatue",
+   "CinnabarIsland_Gym_EventScript_Quinn",
+   "CinnabarIsland_Gym_EventScript_Quiz2Left",
+   "CinnabarIsland_Gym_EventScript_Quiz2Right",
+   "CinnabarIsland_Gym_EventScript_Quiz3Left",
+   "CinnabarIsland_Gym_EventScript_Quiz3Right",
+   "CinnabarIsland_Gym_EventScript_Quiz4Left",
+   "CinnabarIsland_Gym_EventScript_Quiz4Right",
+   "CinnabarIsland_Gym_EventScript_Quiz5Left",
+   "CinnabarIsland_Gym_EventScript_Quiz5Right",
+   "CinnabarIsland_Gym_EventScript_Quiz6Left",
+   "CinnabarIsland_Gym_EventScript_Quiz6Right",
+   "CinnabarIsland_Gym_EventScript_Quz1Left",
+   "CinnabarIsland_Gym_EventScript_Quz1Right",
+   "CinnabarIsland_Gym_EventScript_Ramon",
+   "CinnabarIsland_Gym_EventScript_Zac"
+  ],
+  "CinnabarIsland_Mart": [
+   "CinnabarIsland_Mart_EventScript_Clerk",
+   "CinnabarIsland_Mart_EventScript_Scientist",
+   "CinnabarIsland_Mart_EventScript_Woman"
+  ],
+  "CinnabarIsland_PokemonCenter_1F": [
+   "CinnabarIsland_PokemonCenter_1F_EventScript_Bill",
+   "CinnabarIsland_PokemonCenter_1F_EventScript_CooltrainerF",
+   "CinnabarIsland_PokemonCenter_1F_EventScript_Gentleman",
+   "CinnabarIsland_PokemonCenter_1F_EventScript_Nurse",
+   "CinnabarIsland_PokemonCenter_1F_EventScript_PokemonJournalMrFuji",
+   "CinnabarIsland_PokemonCenter_1F_EventScript_Youngster"
+  ],
+  "CinnabarIsland_PokemonCenter_2F": [
+   "CableClub_EventScript_MysteryGiftMan",
+   "Common_EventScript_DirectCornerAttendant",
+   "Common_EventScript_UnionRoomAttendant",
+   "Common_EventScript_WirelessClubAttendant"
+  ],
+  "CinnabarIsland_PokemonLab_Entrance": [
+   "CinnabarIsland_PokemonLab_Entrance_EventScript_DrFujiPhoto",
+   "CinnabarIsland_PokemonLab_Entrance_EventScript_MeetingRoomSign",
+   "CinnabarIsland_PokemonLab_Entrance_EventScript_RAndDRoomSign",
+   "CinnabarIsland_PokemonLab_Entrance_EventScript_Scientist",
+   "CinnabarIsland_PokemonLab_Entrance_EventScript_TestingRoomSign"
+  ],
+  "CinnabarIsland_PokemonLab_ExperimentRoom": [
+   "CinnabarIsland_PokemonLab_ExperimentRoom_EventScript_FossilScientist",
+   "CinnabarIsland_PokemonLab_ExperimentRoom_EventScript_Garett"
+  ],
+  "CinnabarIsland_PokemonLab_Lounge": [
+   "CinnabarIsland_PokemonLab_Lounge_EventScript_Clifton",
+   "CinnabarIsland_PokemonLab_Lounge_EventScript_Norma",
+   "CinnabarIsland_PokemonLab_Lounge_EventScript_Scientist"
+  ],
+  "CinnabarIsland_PokemonLab_ResearchRoom": [
+   "CinnabarIsland_PokemonLab_ResearchRoom_EventScript_AmberPipe",
+   "CinnabarIsland_PokemonLab_ResearchRoom_EventScript_Computer",
+   "CinnabarIsland_PokemonLab_ResearchRoom_EventScript_MetronomeTutor",
+   "CinnabarIsland_PokemonLab_ResearchRoom_EventScript_Scientist"
+  ],
+  "DiglettsCave_NorthEntrance": [
+   "DiglettsCave_NorthEntrance_EventScript_Hiker"
+  ],
+  "DiglettsCave_SouthEntrance": [
+   "DiglettsCave_SouthEntrance_EventScript_OldMan"
+  ],
+  "FiveIsland": [
+   "FiveIsland_EventScript_BugCatcher",
+   "FiveIsland_EventScript_Fisher",
+   "FiveIsland_EventScript_IslandSign"
+  ],
+  "FiveIsland_Harbor": [
+   "FiveIsland_Harbor_EventScript_Sailor"
+  ],
+  "FiveIsland_House1": [
+   "FiveIsland_House1_EventScript_Woman"
+  ],
+  "FiveIsland_House2": [
+   "FiveIsland_House2_EventScript_OldMan"
+  ],
+  "FiveIsland_LostCave_Room1": [
+   "FiveIsland_LostCave_Room1_EventScript_Lawson"
+  ],
+  "FiveIsland_LostCave_Room10": [
+   "FiveIsland_LostCave_Room10_EventScript_ItemSilkScarf"
+  ],
+  "FiveIsland_LostCave_Room11": [
+   "FiveIsland_LostCave_Room11_EventScript_ItemLaxIncense"
+  ],
+  "FiveIsland_LostCave_Room12": [
+   "FiveIsland_LostCave_Room12_EventScript_ItemSeaIncense"
+  ],
+  "FiveIsland_LostCave_Room13": [
+   "FiveIsland_LostCave_Room13_EventScript_ItemMaxRevive"
+  ],
+  "FiveIsland_LostCave_Room14": [
+   "FiveIsland_LostCave_Room14_EventScript_ItemRareCandy"
+  ],
+  "FiveIsland_LostCave_Room4": [
+   "FiveIsland_LostCave_Room4_EventScript_Laura"
+  ],
+  "FiveIsland_Meadow": [
+   "EventScript_CutTree",
+   "FiveIsland_Meadow_EventScript_ItemMaxPotion",
+   "FiveIsland_Meadow_EventScript_ItemPPUp",
+   "FiveIsland_Meadow_EventScript_Rocket1",
+   "FiveIsland_Meadow_EventScript_Rocket2",
+   "FiveIsland_Meadow_EventScript_Rocket3",
+   "FiveIsland_Meadow_EventScript_WarehouseDoor"
+  ],
+  "FiveIsland_MemorialPillar": [
+   "FiveIsland_MemorialPillar_EventScript_Chaz",
+   "FiveIsland_MemorialPillar_EventScript_Harold",
+   "FiveIsland_MemorialPillar_EventScript_ItemMetalCoat",
+   "FiveIsland_MemorialPillar_EventScript_Memorial",
+   "FiveIsland_MemorialPillar_EventScript_MemorialMan",
+   "FiveIsland_MemorialPillar_EventScript_Milo"
+  ],
+  "FiveIsland_PokemonCenter_1F": [
+   "FiveIsland_PokemonCenter_1F_EventScript_Chef",
+   "FiveIsland_PokemonCenter_1F_EventScript_CooltrainerF",
+   "FiveIsland_PokemonCenter_1F_EventScript_Nurse",
+   "FiveIsland_PokemonCenter_1F_EventScript_PokemonJournal"
+  ],
+  "FiveIsland_PokemonCenter_2F": [
+   "CableClub_EventScript_MysteryGiftMan",
+   "Common_EventScript_DirectCornerAttendant",
+   "Common_EventScript_UnionRoomAttendant",
+   "Common_EventScript_WirelessClubAttendant"
+  ],
+  "FiveIsland_ResortGorgeous": [
+   "FiveIsland_ResortGorgeous_EventScript_Celina",
+   "FiveIsland_ResortGorgeous_EventScript_Daisy",
+   "FiveIsland_ResortGorgeous_EventScript_Destin",
+   "FiveIsland_ResortGorgeous_EventScript_Gillian",
+   "FiveIsland_ResortGorgeous_EventScript_Jacki",
+   "FiveIsland_ResortGorgeous_EventScript_Rayna",
+   "FiveIsland_ResortGorgeous_EventScript_SelphysHouseSign",
+   "FiveIsland_ResortGorgeous_EventScript_Toby"
+  ],
+  "FiveIsland_ResortGorgeous_House": [
+   "FiveIsland_ResortGorgeous_House_EventScript_Butler",
+   "FiveIsland_ResortGorgeous_House_EventScript_PokemonJournal",
+   "FiveIsland_ResortGorgeous_House_EventScript_Selphy"
+  ],
+  "FiveIsland_RocketWarehouse": [
+   "FiveIsland_RocketWarehouse_EventScript_Admin1",
+   "FiveIsland_RocketWarehouse_EventScript_Admin2",
+   "FiveIsland_RocketWarehouse_EventScript_Admin2Trigger",
+   "FiveIsland_RocketWarehouse_EventScript_Cage",
+   "FiveIsland_RocketWarehouse_EventScript_Computer",
+   "FiveIsland_RocketWarehouse_EventScript_Gideon",
+   "FiveIsland_RocketWarehouse_EventScript_Grunt1",
+   "FiveIsland_RocketWarehouse_EventScript_Grunt2",
+   "FiveIsland_RocketWarehouse_EventScript_Grunt3",
+   "FiveIsland_RocketWarehouse_EventScript_ItemBigPearl",
+   "FiveIsland_RocketWarehouse_EventScript_ItemPearl",
+   "FiveIsland_RocketWarehouse_EventScript_ItemTM36",
+   "FiveIsland_RocketWarehouse_EventScript_ItemUpGrade"
+  ],
+  "FiveIsland_WaterLabyrinth": [
+   "FiveIsland_WaterLabyrinth_EventScript_Alize",
+   "FiveIsland_WaterLabyrinth_EventScript_EggGentleman"
+  ],
+  "FourIsland": [
+   "EventScript_RockSmash",
+   "FourIsland_EventScript_DaycareMan",
+   "FourIsland_EventScript_FatMan",
+   "FourIsland_EventScript_IslandSign",
+   "FourIsland_EventScript_ItemStarPiece",
+   "FourIsland_EventScript_ItemStardust",
+   "FourIsland_EventScript_LittleGirl",
+   "FourIsland_EventScript_LoreleisHouseSign",
+   "FourIsland_EventScript_OldWoman"
+  ],
+  "FourIsland_Harbor": [
+   "FourIsland_Harbor_EventScript_Sailor"
+  ],
+  "FourIsland_House1": [
+   "FourIsland_House1_EventScript_BodySlamTutor",
+   "FourIsland_House1_EventScript_FatMan"
+  ],
+  "FourIsland_House2": [
+   "FourIsland_House2_EventScript_StickerMan"
+  ],
+  "FourIsland_IcefallCave_1F": [
+   "FourIsland_IcefallCave_1F_EventScript_ItemHM07",
+   "FourIsland_IcefallCave_1F_EventScript_ItemUltraBall"
+  ],
+  "FourIsland_IcefallCave_B1F": [
+   "FourIsland_IcefallCave_B1F_EventScript_ItemFullRestore",
+   "FourIsland_IcefallCave_B1F_EventScript_ItemNeverMeltIce"
+  ],
+  "FourIsland_IcefallCave_Back": [
+   "FourIsland_IcefallCave_Back_EventScript_Lorelei",
+   "FourIsland_IcefallCave_Back_EventScript_LoreleiRocketsScene"
+  ],
+  "FourIsland_LoreleisHouse": [
+   "FourIsland_LoreleisHouse_EventScript_Doll",
+   "FourIsland_LoreleisHouse_EventScript_Lorelei"
+  ],
+  "FourIsland_Mart": [
+   "FourIsland_Mart_EventScript_Camper",
+   "FourIsland_Mart_EventScript_Clerk",
+   "FourIsland_Mart_EventScript_OldMan"
+  ],
+  "FourIsland_PokemonCenter_1F": [
+   "FourIsland_PokemonCenter_1F_EventScript_Gentleman",
+   "FourIsland_PokemonCenter_1F_EventScript_Man",
+   "FourIsland_PokemonCenter_1F_EventScript_Nurse",
+   "FourIsland_PokemonCenter_1F_EventScript_PokemonJournal",
+   "FourIsland_PokemonCenter_1F_EventScript_Woman"
+  ],
+  "FourIsland_PokemonCenter_2F": [
+   "CableClub_EventScript_MysteryGiftMan",
+   "Common_EventScript_DirectCornerAttendant",
+   "Common_EventScript_UnionRoomAttendant",
+   "Common_EventScript_WirelessClubAttendant"
+  ],
+  "FourIsland_PokemonDayCare": [
+   "FourIsland_PokemonDayCare_EventScript_DaycareWoman"
+  ],
+  "FuchsiaCity": [
+   "EventScript_CutTree",
+   "FuchsiaCity_EventScript_ChanseySign",
+   "FuchsiaCity_EventScript_CitySign",
+   "FuchsiaCity_EventScript_Erik",
+   "FuchsiaCity_EventScript_FossilMonSign",
+   "FuchsiaCity_EventScript_GymSign",
+   "FuchsiaCity_EventScript_KangaskhanSign",
+   "FuchsiaCity_EventScript_LaprasSign",
+   "FuchsiaCity_EventScript_Lass",
+   "FuchsiaCity_EventScript_LittleBoy",
+   "FuchsiaCity_EventScript_OldMan",
+   "FuchsiaCity_EventScript_SafariGameSign",
+   "FuchsiaCity_EventScript_SafariZoneSign",
+   "FuchsiaCity_EventScript_SlowpokeSign",
+   "FuchsiaCity_EventScript_SubstituteTutor",
+   "FuchsiaCity_EventScript_VoltorbSign",
+   "FuchsiaCity_EventScript_WardensHomeSign",
+   "FuchsiaCity_EventScript_Youngster"
+  ],
+  "FuchsiaCity_Gym": [
+   "FuchsiaCity_Gym_EventScript_Edgar",
+   "FuchsiaCity_Gym_EventScript_GymGuy",
+   "FuchsiaCity_Gym_EventScript_GymStatue",
+   "FuchsiaCity_Gym_EventScript_Kayden",
+   "FuchsiaCity_Gym_EventScript_Kirk",
+   "FuchsiaCity_Gym_EventScript_Koga",
+   "FuchsiaCity_Gym_EventScript_Nate",
+   "FuchsiaCity_Gym_EventScript_Phil",
+   "FuchsiaCity_Gym_EventScript_Shawn"
+  ],
+  "FuchsiaCity_House1": [
+   "FuchsiaCity_House1_EventScript_LittleBoy",
+   "FuchsiaCity_House1_EventScript_OldMan",
+   "FuchsiaCity_House1_EventScript_Woman"
+  ],
+  "FuchsiaCity_House2": [
+   "FuchsiaCity_House2_EventScript_FishingGurusBrother"
+  ],
+  "FuchsiaCity_House3": [
+   "FuchsiaCity_House3_EventScript_MoveDeleter"
+  ],
+  "FuchsiaCity_Mart": [
+   "FuchsiaCity_Mart_EventScript_Clerk",
+   "FuchsiaCity_Mart_EventScript_CooltrainerF",
+   "FuchsiaCity_Mart_EventScript_Gentleman"
+  ],
+  "FuchsiaCity_PokemonCenter_1F": [
+   "FuchsiaCity_PokemonCenter_1F_EventScript_CooltrainerF",
+   "FuchsiaCity_PokemonCenter_1F_EventScript_Man",
+   "FuchsiaCity_PokemonCenter_1F_EventScript_Nurse",
+   "FuchsiaCity_PokemonCenter_1F_EventScript_Youngster"
+  ],
+  "FuchsiaCity_PokemonCenter_2F": [
+   "CableClub_EventScript_MysteryGiftMan",
+   "Common_EventScript_DirectCornerAttendant",
+   "Common_EventScript_UnionRoomAttendant",
+   "Common_EventScript_WirelessClubAttendant"
+  ],
+  "FuchsiaCity_SafariZone_Entrance": [
+   "FuchsiaCity_SafariZone_Entrance_EventScript_EntryTriggerLeft",
+   "FuchsiaCity_SafariZone_Entrance_EventScript_EntryTriggerMid",
+   "FuchsiaCity_SafariZone_Entrance_EventScript_EntryTriggerRight",
+   "FuchsiaCity_SafariZone_Entrance_EventScript_InfoAttendant"
+  ],
+  "FuchsiaCity_SafariZone_Office": [
+   "FuchsiaCity_SafariZone_Office_EventScript_Worker1",
+   "FuchsiaCity_SafariZone_Office_EventScript_Worker2",
+   "FuchsiaCity_SafariZone_Office_EventScript_Worker3",
+   "FuchsiaCity_SafariZone_Office_EventScript_Worker4"
+  ],
+  "FuchsiaCity_WardensHouse": [
+   "EventScript_StrengthBoulder",
+   "FuchsiaCity_WardensHouse_EventScript_DisplaySign1",
+   "FuchsiaCity_WardensHouse_EventScript_DisplaySign2",
+   "FuchsiaCity_WardensHouse_EventScript_ItemRareCandy",
+   "FuchsiaCity_WardensHouse_EventScript_PokemonJournalKoga",
+   "FuchsiaCity_WardensHouse_EventScript_Warden"
+  ],
+  "IndigoPlateau_PokemonCenter_1F": [
+   "IndigoPlateau_PokemonCenter_1F_EventScript_BlackBelt",
+   "IndigoPlateau_PokemonCenter_1F_EventScript_Clerk",
+   "IndigoPlateau_PokemonCenter_1F_EventScript_CooltrainerM",
+   "IndigoPlateau_PokemonCenter_1F_EventScript_DoorGuard",
+   "IndigoPlateau_PokemonCenter_1F_EventScript_GymGuy",
+   "IndigoPlateau_PokemonCenter_1F_EventScript_Nurse",
+   "IndigoPlateau_PokemonCenter_1F_EventScript_PokemonJournal"
+  ],
+  "IndigoPlateau_PokemonCenter_2F": [
+   "CableClub_EventScript_MysteryGiftMan",
+   "Common_EventScript_DirectCornerAttendant",
+   "Common_EventScript_UnionRoomAttendant",
+   "Common_EventScript_WirelessClubAttendant"
+  ],
+  "LavenderTown": [
+   "LavenderTown_EventScript_Boy",
+   "LavenderTown_EventScript_LittleGirl",
+   "LavenderTown_EventScript_PokemonTowerSign",
+   "LavenderTown_EventScript_SilphScopeNotice",
+   "LavenderTown_EventScript_TownSign",
+   "LavenderTown_EventScript_VolunteerHouseSign",
+   "LavenderTown_EventScript_WorkerM"
+  ],
+  "LavenderTown_House1": [
+   "LavenderTown_House1_EventScript_CooltrainerF",
+   "LavenderTown_House1_EventScript_Cubone"
+  ],
+  "LavenderTown_House2": [
+   "LavenderTown_House2_EventScript_NameRater"
+  ],
+  "LavenderTown_Mart": [
+   "LavenderTown_Mart_EventScript_BaldingMan",
+   "LavenderTown_Mart_EventScript_Clerk",
+   "LavenderTown_Mart_EventScript_Rocker",
+   "LavenderTown_Mart_EventScript_Youngster"
+  ],
+  "LavenderTown_PokemonCenter_1F": [
+   "LavenderTown_PokemonCenter_1F_EventScript_BaldingMan",
+   "LavenderTown_PokemonCenter_1F_EventScript_Gentleman",
+   "LavenderTown_PokemonCenter_1F_EventScript_Lass",
+   "LavenderTown_PokemonCenter_1F_EventScript_Nurse",
+   "LavenderTown_PokemonCenter_1F_EventScript_Youngster"
+  ],
+  "LavenderTown_PokemonCenter_2F": [
+   "CableClub_EventScript_MysteryGiftMan",
+   "Common_EventScript_DirectCornerAttendant",
+   "Common_EventScript_UnionRoomAttendant",
+   "Common_EventScript_WirelessClubAttendant"
+  ],
+  "LavenderTown_VolunteerPokemonHouse": [
+   "LavenderTown_VolunteerPokemonHouse_EventScript_Bookshelf",
+   "LavenderTown_VolunteerPokemonHouse_EventScript_LittleBoy",
+   "LavenderTown_VolunteerPokemonHouse_EventScript_LittleGirl",
+   "LavenderTown_VolunteerPokemonHouse_EventScript_MrFuji",
+   "LavenderTown_VolunteerPokemonHouse_EventScript_Nidorino",
+   "LavenderTown_VolunteerPokemonHouse_EventScript_PokemonFanMagazine",
+   "LavenderTown_VolunteerPokemonHouse_EventScript_Psyduck",
+   "LavenderTown_VolunteerPokemonHouse_EventScript_Youngster"
+  ],
+  "MtEmber_Exterior": [
+   "EventScript_RockSmash",
+   "EventScript_StrengthBoulder",
+   "MtEmber_Exterior_EventScript_Beth",
+   "MtEmber_Exterior_EventScript_ExplosionTutor",
+   "MtEmber_Exterior_EventScript_Grunt1",
+   "MtEmber_Exterior_EventScript_Grunt2",
+   "MtEmber_Exterior_EventScript_ItemDireHit",
+   "MtEmber_Exterior_EventScript_ItemFireStone",
+   "MtEmber_Exterior_EventScript_ItemUltraBall",
+   "MtEmber_Exterior_EventScript_Jocelyn",
+   "MtEmber_Exterior_EventScript_Logan",
+   "MtEmber_Exterior_EventScript_RocketPasswordScene"
+  ],
+  "MtEmber_RubyPath_1F": [
+   "EventScript_RockSmash"
+  ],
+  "MtEmber_RubyPath_B1F": [
+   "EventScript_RockSmash"
+  ],
+  "MtEmber_RubyPath_B1F_Stairs": [
+   "EventScript_RockSmash"
+  ],
+  "MtEmber_RubyPath_B2F": [
+   "EventScript_RockSmash",
+   "EventScript_StrengthBoulder"
+  ],
+  "MtEmber_RubyPath_B2F_Stairs": [
+   "EventScript_RockSmash"
+  ],
+  "MtEmber_RubyPath_B3F": [
+   "EventScript_RockSmash",
+   "EventScript_StrengthBoulder"
+  ],
+  "MtEmber_RubyPath_B4F": [
+   "MtEmber_RubyPath_B4F_EventScript_BrailleABC",
+   "MtEmber_RubyPath_B4F_EventScript_BrailleComma",
+   "MtEmber_RubyPath_B4F_EventScript_BrailleDEF",
+   "MtEmber_RubyPath_B4F_EventScript_BrailleGHI",
+   "MtEmber_RubyPath_B4F_EventScript_BrailleJKL",
+   "MtEmber_RubyPath_B4F_EventScript_BrailleMNO",
+   "MtEmber_RubyPath_B4F_EventScript_BraillePQRS",
+   "MtEmber_RubyPath_B4F_EventScript_BraillePeriod",
+   "MtEmber_RubyPath_B4F_EventScript_BrailleTUV",
+   "MtEmber_RubyPath_B4F_EventScript_BrailleWXYZ"
+  ],
+  "MtEmber_RubyPath_B5F": [
+   "MtEmber_RubyPath_B5F_EventScript_BrailleMessage",
+   "MtEmber_RubyPath_B5F_EventScript_Ruby"
+  ],
+  "MtEmber_Summit": [
+   "EventScript_StrengthBoulder",
+   "MtEmber_Summit_EventScript_Moltres"
+  ],
+  "MtEmber_SummitPath_2F": [
+   "EventScript_RockSmash"
+  ],
+  "MtMoon_1F": [
+   "MtMoon_1F_EventScript_BaldingMan",
+   "MtMoon_1F_EventScript_Iris",
+   "MtMoon_1F_EventScript_ItemEscapeRope",
+   "MtMoon_1F_EventScript_ItemMoonStone",
+   "MtMoon_1F_EventScript_ItemParalyzeHeal",
+   "MtMoon_1F_EventScript_ItemPotion",
+   "MtMoon_1F_EventScript_ItemRareCandy",
+   "MtMoon_1F_EventScript_ItemTM09",
+   "MtMoon_1F_EventScript_Josh",
+   "MtMoon_1F_EventScript_Jovan",
+   "MtMoon_1F_EventScript_Kent",
+   "MtMoon_1F_EventScript_Marcos",
+   "MtMoon_1F_EventScript_Miriam",
+   "MtMoon_1F_EventScript_Robby",
+   "MtMoon_1F_EventScript_ZubatSign"
+  ],
+  "MtMoon_B2F": [
+   "MtMoon_B2F_EventScript_DomeFossil",
+   "MtMoon_B2F_EventScript_Grunt1",
+   "MtMoon_B2F_EventScript_Grunt2",
+   "MtMoon_B2F_EventScript_Grunt3",
+   "MtMoon_B2F_EventScript_Grunt4",
+   "MtMoon_B2F_EventScript_HelixFossil",
+   "MtMoon_B2F_EventScript_ItemAntidote",
+   "MtMoon_B2F_EventScript_ItemRevive",
+   "MtMoon_B2F_EventScript_ItemStarPiece",
+   "MtMoon_B2F_EventScript_ItemTM46",
+   "MtMoon_B2F_EventScript_Miguel",
+   "MtMoon_B2F_EventScript_MiguelTrigger"
+  ],
+  "NavelRock_Base": [
+   "NavelRock_Base_EventScript_Lugia"
+  ],
+  "NavelRock_Harbor": [
+   "NavelRock_Harbor_EventScript_Sailor"
+  ],
+  "NavelRock_Summit": [
+   "NavelRock_Summit_EventScript_HoOh"
+  ],
+  "OneIsland": [
+   "OneIsland_EventScript_BaldingMan",
+   "OneIsland_EventScript_IslandSign",
+   "OneIsland_EventScript_OldMan",
+   "OneIsland_EventScript_PokemonNetCenterSign"
+  ],
+  "OneIsland_Harbor": [
+   "OneIsland_Harbor_EventScript_Sailor"
+  ],
+  "OneIsland_House1": [
+   "OneIsland_House1_EventScript_OldMan",
+   "OneIsland_House1_EventScript_OldWoman"
+  ],
+  "OneIsland_House2": [
+   "OneIsland_House2_EventScript_Lass"
+  ],
+  "OneIsland_KindleRoad": [
+   "EventScript_RockSmash",
+   "OneIsland_KindleRoad_EventScript_Abigail",
+   "OneIsland_KindleRoad_EventScript_Bryce",
+   "OneIsland_KindleRoad_EventScript_Claire",
+   "OneIsland_KindleRoad_EventScript_EmberSpaSign",
+   "OneIsland_KindleRoad_EventScript_Finn",
+   "OneIsland_KindleRoad_EventScript_Garrett",
+   "OneIsland_KindleRoad_EventScript_Hugh",
+   "OneIsland_KindleRoad_EventScript_ItemCarbos",
+   "OneIsland_KindleRoad_EventScript_ItemEther",
+   "OneIsland_KindleRoad_EventScript_ItemMaxRepel",
+   "OneIsland_KindleRoad_EventScript_Kia",
+   "OneIsland_KindleRoad_EventScript_Maria",
+   "OneIsland_KindleRoad_EventScript_Mik",
+   "OneIsland_KindleRoad_EventScript_RouteSign",
+   "OneIsland_KindleRoad_EventScript_Sharon",
+   "OneIsland_KindleRoad_EventScript_Shea",
+   "OneIsland_KindleRoad_EventScript_Tanya",
+   "OneIsland_KindleRoad_EventScript_Tommy"
+  ],
+  "OneIsland_KindleRoad_EmberSpa": [
+   "OneIsland_KindleRoad_EmberSpa_EventScript_BaldingMan1",
+   "OneIsland_KindleRoad_EmberSpa_EventScript_BaldingMan2",
+   "OneIsland_KindleRoad_EmberSpa_EventScript_BlackBelt",
+   "OneIsland_KindleRoad_EmberSpa_EventScript_OldMan",
+   "OneIsland_KindleRoad_EmberSpa_EventScript_OldWoman",
+   "OneIsland_KindleRoad_EmberSpa_EventScript_RockSmashMan",
+   "OneIsland_KindleRoad_EmberSpa_EventScript_SpaHeal"
+  ],
+  "OneIsland_PokemonCenter_1F": [
+   "OneIsland_PokemonCenter_1F_EventScript_Bill",
+   "OneIsland_PokemonCenter_1F_EventScript_Celio",
+   "OneIsland_PokemonCenter_1F_EventScript_CrushGirl",
+   "OneIsland_PokemonCenter_1F_EventScript_Hiker",
+   "OneIsland_PokemonCenter_1F_EventScript_LeaveOneIslandTriggerBottom",
+   "OneIsland_PokemonCenter_1F_EventScript_LeaveOneIslandTriggerMidBottom",
+   "OneIsland_PokemonCenter_1F_EventScript_LeaveOneIslandTriggerMidTop",
+   "OneIsland_PokemonCenter_1F_EventScript_LeaveOneIslandTriggerTop",
+   "OneIsland_PokemonCenter_1F_EventScript_LittleBoy",
+   "OneIsland_PokemonCenter_1F_EventScript_NetworkMachine",
+   "OneIsland_PokemonCenter_1F_EventScript_Nurse"
+  ],
+  "OneIsland_PokemonCenter_2F": [
+   "CableClub_EventScript_MysteryGiftMan",
+   "Common_EventScript_DirectCornerAttendant",
+   "Common_EventScript_UnionRoomAttendant",
+   "Common_EventScript_WirelessClubAttendant"
+  ],
+  "OneIsland_TreasureBeach": [
+   "OneIsland_TreasureBeach_EventScript_Amara",
+   "OneIsland_TreasureBeach_EventScript_Boy"
+  ],
+  "PalletTown": [
+   "PalletTown_EventScript_FatMan",
+   "PalletTown_EventScript_OakTriggerLeft",
+   "PalletTown_EventScript_OakTriggerRight",
+   "PalletTown_EventScript_OaksLabSign",
+   "PalletTown_EventScript_PlayersHouseSign",
+   "PalletTown_EventScript_RivalsHouseSign",
+   "PalletTown_EventScript_SignLady",
+   "PalletTown_EventScript_SignLadyTrigger",
+   "PalletTown_EventScript_TownSign",
+   "PalletTown_EventScript_TrainerTips"
+  ],
+  "PalletTown_PlayersHouse_1F": [
+   "PalletTown_PlayersHouse_1F_EventScript_Mom",
+   "PalletTown_PlayersHouse_1F_EventScript_TV"
+  ],
+  "PalletTown_PlayersHouse_2F": [
+   "PalletTown_PlayersHouse_2F_EventScript_NES",
+   "PalletTown_PlayersHouse_2F_EventScript_PC",
+   "PalletTown_PlayersHouse_2F_EventScript_Sign"
+  ],
+  "PalletTown_ProfessorOaksLab": [
+   "PalletTown_ProfessorOaksLab_EventScript_Aide1",
+   "PalletTown_ProfessorOaksLab_EventScript_Aide2",
+   "PalletTown_ProfessorOaksLab_EventScript_Aide3",
+   "PalletTown_ProfessorOaksLab_EventScript_BulbasaurBall",
+   "PalletTown_ProfessorOaksLab_EventScript_CharmanderBall",
+   "PalletTown_ProfessorOaksLab_EventScript_Computer",
+   "PalletTown_ProfessorOaksLab_EventScript_LeaveStarterSceneTrigger",
+   "PalletTown_ProfessorOaksLab_EventScript_LeftSign",
+   "PalletTown_ProfessorOaksLab_EventScript_Pokedex",
+   "PalletTown_ProfessorOaksLab_EventScript_ProfOak",
+   "PalletTown_ProfessorOaksLab_EventScript_RightSign",
+   "PalletTown_ProfessorOaksLab_EventScript_Rival",
+   "PalletTown_ProfessorOaksLab_EventScript_RivalBattleTriggerLeft",
+   "PalletTown_ProfessorOaksLab_EventScript_RivalBattleTriggerMid",
+   "PalletTown_ProfessorOaksLab_EventScript_RivalBattleTriggerRight",
+   "PalletTown_ProfessorOaksLab_EventScript_SquirtleBall"
+  ],
+  "PalletTown_RivalsHouse": [
+   "PalletTown_RivalsHouse_EventScript_Bookshelf",
+   "PalletTown_RivalsHouse_EventScript_Daisy",
+   "PalletTown_RivalsHouse_EventScript_Picture",
+   "PalletTown_RivalsHouse_EventScript_TownMap"
+  ],
+  "PewterCity": [
+   "EventScript_CutTree",
+   "PewterCity_EventScript_BugCatcher",
+   "PewterCity_EventScript_CitySign",
+   "PewterCity_EventScript_FatMan",
+   "PewterCity_EventScript_GymGuide",
+   "PewterCity_EventScript_GymGuideTriggerBottom",
+   "PewterCity_EventScript_GymGuideTriggerMid",
+   "PewterCity_EventScript_GymGuideTriggerRight",
+   "PewterCity_EventScript_GymGuideTriggerTop",
+   "PewterCity_EventScript_GymSign",
+   "PewterCity_EventScript_Lass",
+   "PewterCity_EventScript_MuseumGuide",
+   "PewterCity_EventScript_MuseumSign",
+   "PewterCity_EventScript_PoliceNotice",
+   "PewterCity_EventScript_RunningShoesAide",
+   "PewterCity_EventScript_RunningShoesAideTriggerBottom",
+   "PewterCity_EventScript_RunningShoesAideTriggerMid",
+   "PewterCity_EventScript_RunningShoesAideTriggerTop",
+   "PewterCity_EventScript_TrainerTips"
+  ],
+  "PewterCity_Gym": [
+   "PewterCity_Gym_EventScript_Brock",
+   "PewterCity_Gym_EventScript_GymGuy",
+   "PewterCity_Gym_EventScript_GymStatue",
+   "PewterCity_Gym_EventScript_Liam"
+  ],
+  "PewterCity_House1": [
+   "PewterCity_House1_EventScript_BaldingMan",
+   "PewterCity_House1_EventScript_LittleBoy",
+   "PewterCity_House1_EventScript_Nidoran"
+  ],
+  "PewterCity_House2": [
+   "PewterCity_House2_EventScript_LittleBoy",
+   "PewterCity_House2_EventScript_OldMan"
+  ],
+  "PewterCity_Mart": [
+   "PewterCity_Mart_EventScript_Boy",
+   "PewterCity_Mart_EventScript_Clerk",
+   "PewterCity_Mart_EventScript_Youngster"
+  ],
+  "PewterCity_Museum_1F": [
+   "PewterCity_Museum_1F_EventScript_AerodactylFossil",
+   "PewterCity_Museum_1F_EventScript_EntranceTriggerLeft",
+   "PewterCity_Museum_1F_EventScript_EntranceTriggerMid",
+   "PewterCity_Museum_1F_EventScript_EntranceTriggerRight",
+   "PewterCity_Museum_1F_EventScript_KabutopsFossil",
+   "PewterCity_Museum_1F_EventScript_OldAmber",
+   "PewterCity_Museum_1F_EventScript_OldAmberScientist",
+   "PewterCity_Museum_1F_EventScript_OldMan",
+   "PewterCity_Museum_1F_EventScript_PokemonJournalBrock",
+   "PewterCity_Museum_1F_EventScript_Scientist1",
+   "PewterCity_Museum_1F_EventScript_Scientist2",
+   "PewterCity_Museum_1F_EventScript_SeismicTossTutor"
+  ],
+  "PewterCity_Museum_2F": [
+   "PewterCity_Museum_2F_EventScript_BaldingMan",
+   "PewterCity_Museum_2F_EventScript_LittleGirl",
+   "PewterCity_Museum_2F_EventScript_Man",
+   "PewterCity_Museum_2F_EventScript_MoonStone",
+   "PewterCity_Museum_2F_EventScript_OldMan",
+   "PewterCity_Museum_2F_EventScript_Scientist",
+   "PewterCity_Museum_2F_EventScript_SpaceShuttle"
+  ],
+  "PewterCity_PokemonCenter_1F": [
+   "MysteryEventClub_EventScript_Woman",
+   "PewterCity_PokemonCenter_1F_EventScript_GBAKid1",
+   "PewterCity_PokemonCenter_1F_EventScript_GBAKid2",
+   "PewterCity_PokemonCenter_1F_EventScript_Gentleman",
+   "PewterCity_PokemonCenter_1F_EventScript_Jigglypuff",
+   "PewterCity_PokemonCenter_1F_EventScript_Nurse",
+   "PewterCity_PokemonCenter_1F_EventScript_Youngster"
+  ],
+  "PewterCity_PokemonCenter_2F": [
+   "CableClub_EventScript_MysteryGiftMan",
+   "Common_EventScript_DirectCornerAttendant",
+   "Common_EventScript_UnionRoomAttendant",
+   "Common_EventScript_WirelessClubAttendant"
+  ],
+  "PokemonLeague_AgathasRoom": [
+   "PokemonLeague_AgathasRoom_EventScript_Agatha"
+  ],
+  "PokemonLeague_BrunosRoom": [
+   "PokemonLeague_BrunosRoom_EventScript_Bruno"
+  ],
+  "PokemonLeague_LancesRoom": [
+   "PokemonLeague_LancesRoom_EventScript_Lance"
+  ],
+  "PokemonLeague_LoreleisRoom": [
+   "PokemonLeague_LoreleisRoom_EventScript_Lorelei"
+  ],
+  "PokemonMansion_1F": [
+   "PokemonMansion_1F_EventScript_ItemCarbos",
+   "PokemonMansion_1F_EventScript_ItemEscapeRope",
+   "PokemonMansion_1F_EventScript_ItemProtein",
+   "PokemonMansion_1F_EventScript_Johnson",
+   "PokemonMansion_1F_EventScript_Statue",
+   "PokemonMansion_1F_EventScript_Ted"
+  ],
+  "PokemonMansion_2F": [
+   "PokemonMansion_2F_EventScript_Arnie",
+   "PokemonMansion_2F_EventScript_DiaryJuly10th",
+   "PokemonMansion_2F_EventScript_DiaryJuly5th",
+   "PokemonMansion_2F_EventScript_ItemCalcium",
+   "PokemonMansion_2F_EventScript_ItemHPUp",
+   "PokemonMansion_2F_EventScript_ItemZinc",
+   "PokemonMansion_2F_EventScript_Statue"
+  ],
+  "PokemonMansion_3F": [
+   "PokemonMansion_3F_EventScript_Braydon",
+   "PokemonMansion_3F_EventScript_DiaryFeb6th",
+   "PokemonMansion_3F_EventScript_ItemIron",
+   "PokemonMansion_3F_EventScript_ItemMaxPotion",
+   "PokemonMansion_3F_EventScript_Simon",
+   "PokemonMansion_3F_EventScript_Statue"
+  ],
+  "PokemonMansion_B1F": [
+   "PokemonMansion_B1F_EventScript_DiarySep1st",
+   "PokemonMansion_B1F_EventScript_ItemFullRestore",
+   "PokemonMansion_B1F_EventScript_ItemSecretKey",
+   "PokemonMansion_B1F_EventScript_ItemTM14",
+   "PokemonMansion_B1F_EventScript_ItemTM22",
+   "PokemonMansion_B1F_EventScript_Ivan",
+   "PokemonMansion_B1F_EventScript_Lewis",
+   "PokemonMansion_B1F_EventScript_Statue"
+  ],
+  "PokemonTower_1F": [
+   "PokemonTower_1F_EventScript_BaldingMan",
+   "PokemonTower_1F_EventScript_Channeler",
+   "PokemonTower_1F_EventScript_Woman1",
+   "PokemonTower_1F_EventScript_Woman2",
+   "PokemonTower_1F_EventScript_WorkerF"
+  ],
+  "PokemonTower_2F": [
+   "PokemonTower_2F_EventScript_Channeler",
+   "PokemonTower_2F_EventScript_RivalTriggerDown",
+   "PokemonTower_2F_EventScript_RivalTriggerRight"
+  ],
+  "PokemonTower_3F": [
+   "PokemonTower_3F_EventScript_Carly",
+   "PokemonTower_3F_EventScript_Hope",
+   "PokemonTower_3F_EventScript_ItemEscapeRope",
+   "PokemonTower_3F_EventScript_Patricia"
+  ],
+  "PokemonTower_4F": [
+   "PokemonTower_4F_EventScript_ItemAwakening",
+   "PokemonTower_4F_EventScript_ItemElixir",
+   "PokemonTower_4F_EventScript_ItemGreatBall",
+   "PokemonTower_4F_EventScript_Jody",
+   "PokemonTower_4F_EventScript_Laurel",
+   "PokemonTower_4F_EventScript_Paula"
+  ],
+  "PokemonTower_5F": [
+   "PokemonTower_5F_EventScript_Channeler",
+   "PokemonTower_5F_EventScript_ExitPurifiedZone",
+   "PokemonTower_5F_EventScript_ItemCleanseTag",
+   "PokemonTower_5F_EventScript_ItemNugget",
+   "PokemonTower_5F_EventScript_Janae",
+   "PokemonTower_5F_EventScript_Karina",
+   "PokemonTower_5F_EventScript_PurifiedZone",
+   "PokemonTower_5F_EventScript_Ruth",
+   "PokemonTower_5F_EventScript_Tammy"
+  ],
+  "PokemonTower_6F": [
+   "PokemonTower_6F_EventScript_Angelica",
+   "PokemonTower_6F_EventScript_Emilia",
+   "PokemonTower_6F_EventScript_ItemRareCandy",
+   "PokemonTower_6F_EventScript_ItemXAccuracy",
+   "PokemonTower_6F_EventScript_Jennifer",
+   "PokemonTower_6F_EventScript_MarowakGhost"
+  ],
+  "PokemonTower_7F": [
+   "PokemonTower_7F_EventScript_Grunt1",
+   "PokemonTower_7F_EventScript_Grunt2",
+   "PokemonTower_7F_EventScript_Grunt3",
+   "PokemonTower_7F_EventScript_MrFuji"
+  ],
+  "PowerPlant": [
+   "PowerPlant_EventScript_Electrode1",
+   "PowerPlant_EventScript_Electrode2",
+   "PowerPlant_EventScript_ItemElixir",
+   "PowerPlant_EventScript_ItemMaxPotion",
+   "PowerPlant_EventScript_ItemTM17",
+   "PowerPlant_EventScript_ItemTM25",
+   "PowerPlant_EventScript_ItemThunderStone",
+   "PowerPlant_EventScript_Zapdos"
+  ],
+  "RecordCorner": [
+   "RecordCorner_EventScript_Attendant",
+   "RecordCorner_EventScript_Spot0",
+   "RecordCorner_EventScript_Spot1",
+   "RecordCorner_EventScript_Spot2",
+   "RecordCorner_EventScript_Spot3"
+  ],
+  "RockTunnel_1F": [
+   "RockTunnel_1F_EventScript_Ariana",
+   "RockTunnel_1F_EventScript_Ashton",
+   "RockTunnel_1F_EventScript_Dana",
+   "RockTunnel_1F_EventScript_ItemEscapeRope",
+   "RockTunnel_1F_EventScript_ItemPearl",
+   "RockTunnel_1F_EventScript_ItemRepel",
+   "RockTunnel_1F_EventScript_Leah",
+   "RockTunnel_1F_EventScript_Lenny",
+   "RockTunnel_1F_EventScript_Lucas",
+   "RockTunnel_1F_EventScript_Oliver",
+   "RockTunnel_1F_EventScript_RouteSign"
+  ],
+  "RockTunnel_B1F": [
+   "EventScript_RockSmash",
+   "RockTunnel_B1F_EventScript_Allen",
+   "RockTunnel_B1F_EventScript_Cooper",
+   "RockTunnel_B1F_EventScript_Dudley",
+   "RockTunnel_B1F_EventScript_Eric",
+   "RockTunnel_B1F_EventScript_ItemMaxEther",
+   "RockTunnel_B1F_EventScript_ItemRevive",
+   "RockTunnel_B1F_EventScript_Martha",
+   "RockTunnel_B1F_EventScript_RockSlideTutor",
+   "RockTunnel_B1F_EventScript_Sofia",
+   "RockTunnel_B1F_EventScript_Steve",
+   "RockTunnel_B1F_EventScript_Winston"
+  ],
+  "RocketHideout_B1F": [
+   "RocketHideout_B1F_EventScript_Grunt1",
+   "RocketHideout_B1F_EventScript_Grunt2",
+   "RocketHideout_B1F_EventScript_Grunt3",
+   "RocketHideout_B1F_EventScript_Grunt4",
+   "RocketHideout_B1F_EventScript_Grunt5",
+   "RocketHideout_B1F_EventScript_ItemEscapeRope",
+   "RocketHideout_B1F_EventScript_ItemHyperPotion"
+  ],
+  "RocketHideout_B2F": [
+   "RocketHideout_B2F_EventScript_Grunt",
+   "RocketHideout_B2F_EventScript_ItemMoonStone",
+   "RocketHideout_B2F_EventScript_ItemSuperPotion",
+   "RocketHideout_B2F_EventScript_ItemTM12",
+   "RocketHideout_B2F_EventScript_ItemXSpeed"
+  ],
+  "RocketHideout_B3F": [
+   "RocketHideout_B3F_EventScript_Grunt1",
+   "RocketHideout_B3F_EventScript_Grunt2",
+   "RocketHideout_B3F_EventScript_ItemBlackGlasses",
+   "RocketHideout_B3F_EventScript_ItemRareCandy",
+   "RocketHideout_B3F_EventScript_ItemTM21"
+  ],
+  "RocketHideout_B4F": [
+   "RocketHideout_B4F_EventScript_Giovanni",
+   "RocketHideout_B4F_EventScript_Grunt1",
+   "RocketHideout_B4F_EventScript_Grunt2",
+   "RocketHideout_B4F_EventScript_Grunt3",
+   "RocketHideout_B4F_EventScript_ItemCalcium",
+   "RocketHideout_B4F_EventScript_ItemMaxEther",
+   "RocketHideout_B4F_EventScript_ItemTM49",
+   "RocketHideout_B4F_EventScript_LiftKey",
+   "RocketHideout_B4F_EventScript_SilphScope"
+  ],
+  "RocketHideout_Elevator": [
+   "RocketHideout_Elevator_EventScript_FloorSelect"
+  ],
+  "Route1": [
+   "Route1_EventScript_Boy",
+   "Route1_EventScript_MartClerk",
+   "Route1_EventScript_RouteSign"
+  ],
+  "Route10": [
+   "EventScript_CutTree",
+   "Route10_EventScript_Carol",
+   "Route10_EventScript_Clark",
+   "Route10_EventScript_Heidi",
+   "Route10_EventScript_Herman",
+   "Route10_EventScript_Mark",
+   "Route10_EventScript_NorthRockTunnelSign",
+   "Route10_EventScript_PowerPlantSign",
+   "Route10_EventScript_SouthRockTunnelSign",
+   "Route10_EventScript_Trent"
+  ],
+  "Route10_PokemonCenter_1F": [
+   "Route10_PokemonCenter_1F_EventScript_Aide",
+   "Route10_PokemonCenter_1F_EventScript_FatMan",
+   "Route10_PokemonCenter_1F_EventScript_Gentleman",
+   "Route10_PokemonCenter_1F_EventScript_Nurse",
+   "Route10_PokemonCenter_1F_EventScript_Youngster"
+  ],
+  "Route10_PokemonCenter_2F": [
+   "CableClub_EventScript_MysteryGiftMan",
+   "Common_EventScript_DirectCornerAttendant",
+   "Common_EventScript_UnionRoomAttendant",
+   "Common_EventScript_WirelessClubAttendant"
+  ],
+  "Route11": [
+   "Route11_EventScript_Bernie",
+   "Route11_EventScript_Braxton",
+   "Route11_EventScript_Darian",
+   "Route11_EventScript_Dave",
+   "Route11_EventScript_DiglettsCaveSign",
+   "Route11_EventScript_Dillon",
+   "Route11_EventScript_Dirk",
+   "Route11_EventScript_Eddie",
+   "Route11_EventScript_Hugo",
+   "Route11_EventScript_ItemAwakening",
+   "Route11_EventScript_ItemGreatBall",
+   "Route11_EventScript_ItemXDefend",
+   "Route11_EventScript_Jasper",
+   "Route11_EventScript_Yasu"
+  ],
+  "Route11_EastEntrance_1F": [
+   "Route11_EastEntrance_1F_EventScript_BottomGuard",
+   "Route11_EastEntrance_1F_EventScript_TopGuard"
+  ],
+  "Route11_EastEntrance_2F": [
+   "Route11_EastEntrance_2F_EventScript_Aide",
+   "Route11_EastEntrance_2F_EventScript_LeftBinoculars",
+   "Route11_EastEntrance_2F_EventScript_RightBinoculars",
+   "Route11_EastEntrance_2F_EventScript_Turner"
+  ],
+  "Route12": [
+   "EventScript_CutTree",
+   "Route12_EventScript_Andrew",
+   "Route12_EventScript_Chip",
+   "Route12_EventScript_Elliot",
+   "Route12_EventScript_FishingSign",
+   "Route12_EventScript_Gia",
+   "Route12_EventScript_Hank",
+   "Route12_EventScript_ItemIron",
+   "Route12_EventScript_ItemTM48",
+   "Route12_EventScript_Jes",
+   "Route12_EventScript_Justin",
+   "Route12_EventScript_Luca",
+   "Route12_EventScript_Ned",
+   "Route12_EventScript_RouteSign",
+   "Route12_EventScript_Snorlax"
+  ],
+  "Route12_FishingHouse": [
+   "Route12_FishingHouse_EventScript_FishingGuruBrother",
+   "Route12_FishingHouse_EventScript_MagikarpRecordSign"
+  ],
+  "Route12_NorthEntrance_1F": [
+   "Route12_NorthEntrance_1F_EventScript_Guard"
+  ],
+  "Route12_NorthEntrance_2F": [
+   "Route12_NorthEntrance_2F_EventScript_Lass",
+   "Route12_NorthEntrance_2F_EventScript_LeftBinoculars",
+   "Route12_NorthEntrance_2F_EventScript_RightBinoculars"
+  ],
+  "Route13": [
+   "EventScript_CutTree",
+   "Route13_EventScript_Alma",
+   "Route13_EventScript_Gwen",
+   "Route13_EventScript_Jared",
+   "Route13_EventScript_Lola",
+   "Route13_EventScript_Perry",
+   "Route13_EventScript_Robert",
+   "Route13_EventScript_RouteSign",
+   "Route13_EventScript_Sebastian",
+   "Route13_EventScript_Sheila",
+   "Route13_EventScript_Susie",
+   "Route13_EventScript_TrainerTips1",
+   "Route13_EventScript_TrainerTips2",
+   "Route13_EventScript_Valerie"
+  ],
+  "Route14": [
+   "EventScript_CutTree",
+   "Route14_EventScript_Beck",
+   "Route14_EventScript_Benny",
+   "Route14_EventScript_Carter",
+   "Route14_EventScript_Donald",
+   "Route14_EventScript_Gerald",
+   "Route14_EventScript_Isaac",
+   "Route14_EventScript_Jan",
+   "Route14_EventScript_Kiri",
+   "Route14_EventScript_Lukas",
+   "Route14_EventScript_Malik",
+   "Route14_EventScript_Marlon",
+   "Route14_EventScript_Mitch",
+   "Route14_EventScript_RouteSign"
+  ],
+  "Route15": [
+   "Route15_EventScript_Alex",
+   "Route15_EventScript_Becky",
+   "Route15_EventScript_Celia",
+   "Route15_EventScript_Chester",
+   "Route15_EventScript_Edwin",
+   "Route15_EventScript_Ernest",
+   "Route15_EventScript_Grace",
+   "Route15_EventScript_ItemTM18",
+   "Route15_EventScript_Kindra",
+   "Route15_EventScript_Mya",
+   "Route15_EventScript_Olivia",
+   "Route15_EventScript_Ron",
+   "Route15_EventScript_RouteSign",
+   "Route15_EventScript_Yazmin"
+  ],
+  "Route15_WestEntrance_1F": [
+   "Route15_WestEntrance_1F_EventScript_Guard"
+  ],
+  "Route15_WestEntrance_2F": [
+   "Route15_WestEntrance_2F_EventScript_Aide",
+   "Route15_WestEntrance_2F_EventScript_LeftBinoculars",
+   "Route15_WestEntrance_2F_EventScript_RightBinoculars"
+  ],
+  "Route16": [
+   "EventScript_CutTree",
+   "Route16_EventScript_Camron",
+   "Route16_EventScript_CyclingRoadSign",
+   "Route16_EventScript_Hideo",
+   "Route16_EventScript_Jed",
+   "Route16_EventScript_Koji",
+   "Route16_EventScript_Lao",
+   "Route16_EventScript_Lea",
+   "Route16_EventScript_Luke",
+   "Route16_EventScript_RouteSign",
+   "Route16_EventScript_Ruben",
+   "Route16_EventScript_Snorlax"
+  ],
+  "Route16_House": [
+   "Route16_House_EventScript_Fearow",
+   "Route16_House_EventScript_Woman"
+  ],
+  "Route16_NorthEntrance_1F": [
+   "EventScript_SetEnteringCyclingRoad",
+   "EventScript_SetExitingCyclingRoad",
+   "Route16_NorthEntrance_1F_EventScript_Guard",
+   "Route16_NorthEntrance_1F_EventScript_NeedBikeTriggerBottom",
+   "Route16_NorthEntrance_1F_EventScript_NeedBikeTriggerMid",
+   "Route16_NorthEntrance_1F_EventScript_NeedBikeTriggerMidBottom",
+   "Route16_NorthEntrance_1F_EventScript_NeedBikeTriggerMidTop",
+   "Route16_NorthEntrance_1F_EventScript_NeedBikeTriggerTop",
+   "Route16_NorthEntrance_1F_EventScript_OldMan"
+  ],
+  "Route16_NorthEntrance_2F": [
+   "Route16_NorthEntrance_2F_EventScript_Aide",
+   "Route16_NorthEntrance_2F_EventScript_LeftBinoculars",
+   "Route16_NorthEntrance_2F_EventScript_LittleBoy",
+   "Route16_NorthEntrance_2F_EventScript_LittleGirl",
+   "Route16_NorthEntrance_2F_EventScript_RightBinoculars"
+  ],
+  "Route17": [
+   "Route17_EventScript_BallsNotice",
+   "Route17_EventScript_Billy",
+   "Route17_EventScript_Corey",
+   "Route17_EventScript_CyclingRoadSign",
+   "Route17_EventScript_Isaiah",
+   "Route17_EventScript_ItemsNotice",
+   "Route17_EventScript_Jamal",
+   "Route17_EventScript_Jaxon",
+   "Route17_EventScript_Nikolas",
+   "Route17_EventScript_Raul",
+   "Route17_EventScript_RouteSign",
+   "Route17_EventScript_TrainerTips1",
+   "Route17_EventScript_TrainerTips2",
+   "Route17_EventScript_Virgil",
+   "Route17_EventScript_William",
+   "Route17_EventScript_Zeek"
+  ],
+  "Route18": [
+   "Route18_EventScript_CyclingRoadSign",
+   "Route18_EventScript_Jacob",
+   "Route18_EventScript_Ramiro",
+   "Route18_EventScript_RouteSign",
+   "Route18_EventScript_Wilton"
+  ],
+  "Route18_EastEntrance_1F": [
+   "EventScript_SetEnteringCyclingRoad",
+   "EventScript_SetExitingCyclingRoad",
+   "Route18_EastEntrance_1F_EventScript_Guard",
+   "Route18_EastEntrance_1F_EventScript_NeedBikeTriggerBottom",
+   "Route18_EastEntrance_1F_EventScript_NeedBikeTriggerMid",
+   "Route18_EastEntrance_1F_EventScript_NeedBikeTriggerMidBottom",
+   "Route18_EastEntrance_1F_EventScript_NeedBikeTriggerMidTop",
+   "Route18_EastEntrance_1F_EventScript_NeedBikeTriggerTop"
+  ],
+  "Route18_EastEntrance_2F": [
+   "Route18_EastEntrance_2F_EventScript_Haden",
+   "Route18_EastEntrance_2F_EventScript_LeftBinoculars",
+   "Route18_EastEntrance_2F_EventScript_RightBinoculars"
+  ],
+  "Route19": [
+   "Route19_EventScript_Alice",
+   "Route19_EventScript_Anya",
+   "Route19_EventScript_Axle",
+   "Route19_EventScript_Connie",
+   "Route19_EventScript_David",
+   "Route19_EventScript_Douglas",
+   "Route19_EventScript_Lia",
+   "Route19_EventScript_Luc",
+   "Route19_EventScript_Matthew",
+   "Route19_EventScript_Reece",
+   "Route19_EventScript_Richard",
+   "Route19_EventScript_RouteSign",
+   "Route19_EventScript_Tony"
+  ],
+  "Route2": [
+   "EventScript_CutTree",
+   "Route2_EventScript_DiglettsCaveSign",
+   "Route2_EventScript_ItemEther",
+   "Route2_EventScript_ItemParalyzeHeal",
+   "Route2_EventScript_RouteSign"
+  ],
+  "Route20": [
+   "Route20_EventScript_Barry",
+   "Route20_EventScript_Camper",
+   "Route20_EventScript_Darrin",
+   "Route20_EventScript_Dean",
+   "Route20_EventScript_Irene",
+   "Route20_EventScript_Melissa",
+   "Route20_EventScript_Missy",
+   "Route20_EventScript_Nora",
+   "Route20_EventScript_Roger",
+   "Route20_EventScript_SeafoamIslandsSign",
+   "Route20_EventScript_Shirley",
+   "Route20_EventScript_Tiffany"
+  ],
+  "Route21_North": [
+   "Route21_North_EventScript_Ian",
+   "Route21_North_EventScript_Lil",
+   "Route21_North_EventScript_Ronald",
+   "Route21_North_EventScript_Spencer",
+   "Route21_North_EventScript_Wade"
+  ],
+  "Route21_South": [
+   "Route21_South_EventScript_Claude",
+   "Route21_South_EventScript_Jack",
+   "Route21_South_EventScript_Jerome",
+   "Route21_South_EventScript_Nolan",
+   "Route21_South_EventScript_Roland"
+  ],
+  "Route22": [
+   "Route22_EventScript_EarlyRivalTriggerBottom",
+   "Route22_EventScript_EarlyRivalTriggerMid",
+   "Route22_EventScript_EarlyRivalTriggerTop",
+   "Route22_EventScript_LateRivalTriggerBottom",
+   "Route22_EventScript_LateRivalTriggerMid",
+   "Route22_EventScript_LateRivalTriggerTop",
+   "Route22_EventScript_LeagueGateSign"
+  ],
+  "Route22_NorthEntrance": [
+   "Route22_NorthEntrance_EventScript_BoulderBadgeGuard",
+   "Route22_NorthEntrance_EventScript_BoulderBadgeGuardTrigger"
+  ],
+  "Route23": [
+   "Route23_EventScript_CascadeBadgeGuard",
+   "Route23_EventScript_CascadeBadgeGuardTrigger",
+   "Route23_EventScript_EarthBadgeGuard",
+   "Route23_EventScript_EarthBadgeGuardTrigger",
+   "Route23_EventScript_MarshBadgeGuard",
+   "Route23_EventScript_MarshBadgeGuardTrigger",
+   "Route23_EventScript_RainbowBadgeGuard",
+   "Route23_EventScript_RainbowBadgeGuardTrigger",
+   "Route23_EventScript_SoulBadgeGuard",
+   "Route23_EventScript_SoulBadgeGuardTrigger",
+   "Route23_EventScript_ThunderBadgeGuard",
+   "Route23_EventScript_ThunderBadgeGuardTrigger",
+   "Route23_EventScript_VictoryRoadGateSign",
+   "Route23_EventScript_VolcanoBadgeGuard",
+   "Route23_EventScript_VolcanoBadgeGuardTrigger"
+  ],
+  "Route24": [
+   "Route24_EventScript_Ali",
+   "Route24_EventScript_Cale",
+   "Route24_EventScript_Ethan",
+   "Route24_EventScript_ItemTM45",
+   "Route24_EventScript_Reli",
+   "Route24_EventScript_Rocket",
+   "Route24_EventScript_RocketTriggerLeft",
+   "Route24_EventScript_RocketTriggerRight",
+   "Route24_EventScript_Shane",
+   "Route24_EventScript_Timmy"
+  ],
+  "Route25": [
+   "EventScript_CutTree",
+   "Route25_EventScript_Beauty",
+   "Route25_EventScript_Chad",
+   "Route25_EventScript_Dan",
+   "Route25_EventScript_Flint",
+   "Route25_EventScript_Franklin",
+   "Route25_EventScript_Haley",
+   "Route25_EventScript_ItemTM43",
+   "Route25_EventScript_Joey",
+   "Route25_EventScript_Kelsey",
+   "Route25_EventScript_Man",
+   "Route25_EventScript_Nob",
+   "Route25_EventScript_SeaCottageSign",
+   "Route25_EventScript_Wayne"
+  ],
+  "Route25_SeaCottage": [
+   "Route25_SeaCottage_EventScript_Bill",
+   "Route25_SeaCottage_EventScript_Computer"
+  ],
+  "Route2_EastBuilding": [
+   "Route2_EastBuilding_EventScript_Aide",
+   "Route2_EastBuilding_EventScript_Rocker"
+  ],
+  "Route2_House": [
+   "Route2_House_EventScript_Reyley",
+   "Route2_House_EventScript_Scientist"
+  ],
+  "Route2_ViridianForest_NorthEntrance": [
+   "Route2_ViridianForest_NorthEntrance_EventScript_CooltrainerF",
+   "Route2_ViridianForest_NorthEntrance_EventScript_OldMan",
+   "Route2_ViridianForest_NorthEntrance_EventScript_Youngster"
+  ],
+  "Route2_ViridianForest_SouthEntrance": [
+   "Route2_ViridianForest_SouthEntrance_EventScript_Woman1",
+   "Route2_ViridianForest_SouthEntrance_EventScript_Woman2"
+  ],
+  "Route3": [
+   "Route3_EventScript_Ben",
+   "Route3_EventScript_Calvin",
+   "Route3_EventScript_Colton",
+   "Route3_EventScript_Greg",
+   "Route3_EventScript_James",
+   "Route3_EventScript_Janice",
+   "Route3_EventScript_Robin",
+   "Route3_EventScript_RouteSign",
+   "Route3_EventScript_Sally",
+   "Route3_EventScript_Youngster"
+  ],
+  "Route4": [
+   "Route4_EventScript_Boy",
+   "Route4_EventScript_Crissy",
+   "Route4_EventScript_ItemTM05",
+   "Route4_EventScript_MegaKickTutor",
+   "Route4_EventScript_MegaPunchTutor",
+   "Route4_EventScript_MtMoonSign",
+   "Route4_EventScript_RouteSign",
+   "Route4_EventScript_Woman"
+  ],
+  "Route4_PokemonCenter_1F": [
+   "Route4_PokemonCenter_1F_EventScript_Boy",
+   "Route4_PokemonCenter_1F_EventScript_Gentleman",
+   "Route4_PokemonCenter_1F_EventScript_MagikarpSalesman",
+   "Route4_PokemonCenter_1F_EventScript_Newspaper",
+   "Route4_PokemonCenter_1F_EventScript_Nurse",
+   "Route4_PokemonCenter_1F_EventScript_Youngster"
+  ],
+  "Route4_PokemonCenter_2F": [
+   "CableClub_EventScript_MysteryGiftMan",
+   "Common_EventScript_DirectCornerAttendant",
+   "Common_EventScript_UnionRoomAttendant",
+   "Common_EventScript_WirelessClubAttendant"
+  ],
+  "Route5": [
+   "Route5_EventScript_UndergroundPathSign"
+  ],
+  "Route5_PokemonDayCare": [
+   "Route5_PokemonDayCare_EventScript_DaycareMan"
+  ],
+  "Route5_SouthEntrance": [
+   "Route5_SouthEntrance_EventScript_Guard",
+   "Route5_SouthEntrance_EventScript_GuardTriggerLeft",
+   "Route5_SouthEntrance_EventScript_GuardTriggerMid",
+   "Route5_SouthEntrance_EventScript_GuardTriggerRight"
+  ],
+  "Route6": [
+   "Route6_EventScript_Elijah",
+   "Route6_EventScript_Isabelle",
+   "Route6_EventScript_Jeff",
+   "Route6_EventScript_Keigo",
+   "Route6_EventScript_Nancy",
+   "Route6_EventScript_Ricky",
+   "Route6_EventScript_UndergroundPathSign"
+  ],
+  "Route6_NorthEntrance": [
+   "Route6_NorthEntrance_EventScript_Guard",
+   "Route6_NorthEntrance_EventScript_GuardTriggerLeft",
+   "Route6_NorthEntrance_EventScript_GuardTriggerMid",
+   "Route6_NorthEntrance_EventScript_GuardTriggerRight"
+  ],
+  "Route7": [
+   "Route7_EventScript_UndergroundPathSign"
+  ],
+  "Route7_EastEntrance": [
+   "Route7_EastEntrance_EventScript_Guard",
+   "Route7_EastEntrance_EventScript_GuardTriggerBottom",
+   "Route7_EastEntrance_EventScript_GuardTriggerMid",
+   "Route7_EastEntrance_EventScript_GuardTriggerTop"
+  ],
+  "Route8": [
+   "EventScript_CutTree",
+   "Route8_EventScript_Aidan",
+   "Route8_EventScript_Andrea",
+   "Route8_EventScript_Anne",
+   "Route8_EventScript_Eli",
+   "Route8_EventScript_Glenn",
+   "Route8_EventScript_Jaren",
+   "Route8_EventScript_Julia",
+   "Route8_EventScript_Leslie",
+   "Route8_EventScript_Megan",
+   "Route8_EventScript_Paige",
+   "Route8_EventScript_Ricardo",
+   "Route8_EventScript_Rich",
+   "Route8_EventScript_Stan",
+   "Route8_EventScript_UndergroundPathSign"
+  ],
+  "Route8_WestEntrance": [
+   "Route8_WestEntrance_EventScript_Guard",
+   "Route8_WestEntrance_EventScript_GuardTriggerBottom",
+   "Route8_WestEntrance_EventScript_GuardTriggerMid",
+   "Route8_WestEntrance_EventScript_GuardTriggerTop"
+  ],
+  "Route9": [
+   "EventScript_CutTree",
+   "Route9_EventScript_Alan",
+   "Route9_EventScript_Alicia",
+   "Route9_EventScript_Brent",
+   "Route9_EventScript_Brice",
+   "Route9_EventScript_Caitlin",
+   "Route9_EventScript_Chris",
+   "Route9_EventScript_Conner",
+   "Route9_EventScript_Drew",
+   "Route9_EventScript_ItemBurnHeal",
+   "Route9_EventScript_ItemTM40",
+   "Route9_EventScript_Jeremy",
+   "Route9_EventScript_RouteSign"
+  ],
+  "SSAnne_1F_Corridor": [
+   "SSAnne_1F_Corridor_EventScript_Sailor",
+   "SSAnne_1F_Corridor_EventScript_WorkerM"
+  ],
+  "SSAnne_1F_Room1": [
+   "SSAnne_1F_Room1_EventScript_Gentleman"
+  ],
+  "SSAnne_1F_Room2": [
+   "SSAnne_1F_Room2_EventScript_Ann",
+   "SSAnne_1F_Room2_EventScript_ItemTM31",
+   "SSAnne_1F_Room2_EventScript_Tyler",
+   "SSAnne_1F_Room2_EventScript_Woman"
+  ],
+  "SSAnne_1F_Room3": [
+   "SSAnne_1F_Room3_EventScript_BaldingMan",
+   "SSAnne_1F_Room3_EventScript_LittleGirl",
+   "SSAnne_1F_Room3_EventScript_Wigglytuff"
+  ],
+  "SSAnne_1F_Room4": [
+   "SSAnne_1F_Room4_EventScript_Woman"
+  ],
+  "SSAnne_1F_Room5": [
+   "SSAnne_1F_Room5_EventScript_Arthur"
+  ],
+  "SSAnne_1F_Room6": [
+   "SSAnne_1F_Room6_EventScript_Woman"
+  ],
+  "SSAnne_1F_Room7": [
+   "SSAnne_1F_Room7_EventScript_Thomas"
+  ],
+  "SSAnne_2F_Corridor": [
+   "SSAnne_2F_Corridor_EventScript_RivalTriggerLeft",
+   "SSAnne_2F_Corridor_EventScript_RivalTriggerMid",
+   "SSAnne_2F_Corridor_EventScript_RivalTriggerRight",
+   "SSAnne_2F_Corridor_EventScript_Sailor"
+  ],
+  "SSAnne_2F_Room1": [
+   "SSAnne_2F_Room1_EventScript_Gentleman"
+  ],
+  "SSAnne_2F_Room2": [
+   "SSAnne_2F_Room2_EventScript_Brooks",
+   "SSAnne_2F_Room2_EventScript_Dale",
+   "SSAnne_2F_Room2_EventScript_ItemStardust"
+  ],
+  "SSAnne_2F_Room3": [
+   "SSAnne_2F_Room3_EventScript_Gentleman",
+   "SSAnne_2F_Room3_EventScript_OldMan"
+  ],
+  "SSAnne_2F_Room4": [
+   "SSAnne_2F_Room4_EventScript_Dawn",
+   "SSAnne_2F_Room4_EventScript_ItemXAttack",
+   "SSAnne_2F_Room4_EventScript_Lamar"
+  ],
+  "SSAnne_2F_Room5": [
+   "SSAnne_2F_Room5_EventScript_Gentleman",
+   "SSAnne_2F_Room5_EventScript_LittleBoy"
+  ],
+  "SSAnne_2F_Room6": [
+   "SSAnne_2F_Room6_EventScript_Woman1",
+   "SSAnne_2F_Room6_EventScript_Woman2"
+  ],
+  "SSAnne_3F_Corridor": [
+   "SSAnne_3F_Corridor_EventScript_Sailor"
+  ],
+  "SSAnne_B1F_Room1": [
+   "SSAnne_B1F_Room1_EventScript_Barny",
+   "SSAnne_B1F_Room1_EventScript_Phillip"
+  ],
+  "SSAnne_B1F_Room2": [
+   "SSAnne_B1F_Room2_EventScript_Huey",
+   "SSAnne_B1F_Room2_EventScript_ItemTM44"
+  ],
+  "SSAnne_B1F_Room3": [
+   "SSAnne_B1F_Room3_EventScript_Dylan",
+   "SSAnne_B1F_Room3_EventScript_ItemEther"
+  ],
+  "SSAnne_B1F_Room4": [
+   "SSAnne_B1F_Room4_EventScript_Duncan",
+   "SSAnne_B1F_Room4_EventScript_Leonard"
+  ],
+  "SSAnne_B1F_Room5": [
+   "SSAnne_B1F_Room5_EventScript_Boy",
+   "SSAnne_B1F_Room5_EventScript_ItemSuperPotion",
+   "SSAnne_B1F_Room5_EventScript_Machoke"
+  ],
+  "SSAnne_CaptainsOffice": [
+   "SSAnne_CaptainsOffice_EventScript_Book",
+   "SSAnne_CaptainsOffice_EventScript_Captain",
+   "SSAnne_CaptainsOffice_EventScript_TrashCan"
+  ],
+  "SSAnne_Deck": [
+   "SSAnne_Deck_EventScript_BaldingMan",
+   "SSAnne_Deck_EventScript_Edmond",
+   "SSAnne_Deck_EventScript_Sailor",
+   "SSAnne_Deck_EventScript_Trevor",
+   "SSAnne_Deck_EventScript_Youngster"
+  ],
+  "SSAnne_Kitchen": [
+   "SSAnne_Kitchen_EventScript_Chef1",
+   "SSAnne_Kitchen_EventScript_Chef2",
+   "SSAnne_Kitchen_EventScript_Chef3",
+   "SSAnne_Kitchen_EventScript_Chef4",
+   "SSAnne_Kitchen_EventScript_Chef5",
+   "SSAnne_Kitchen_EventScript_Chef6",
+   "SSAnne_Kitchen_EventScript_Chef7",
+   "SSAnne_Kitchen_EventScript_ItemGreatBall"
+  ],
+  "SafariZone_Center": [
+   "SafariZone_Center_EventScript_AreaSign",
+   "SafariZone_Center_EventScript_ItemNugget",
+   "SafariZone_Center_EventScript_RestHouseSign",
+   "SafariZone_Center_EventScript_TrainerTips"
+  ],
+  "SafariZone_Center_RestHouse": [
+   "SafariZone_Center_RestHouse_EventScript_Sara",
+   "SafariZone_Center_RestHouse_EventScript_Scientist"
+  ],
+  "SafariZone_East": [
+   "SafariZone_East_EventScript_AreaSign",
+   "SafariZone_East_EventScript_ItemFullRestore",
+   "SafariZone_East_EventScript_ItemLeafStone",
+   "SafariZone_East_EventScript_ItemMaxPotion",
+   "SafariZone_East_EventScript_ItemTM11",
+   "SafariZone_East_EventScript_RestHouseSign",
+   "SafariZone_East_EventScript_TrainerTips"
+  ],
+  "SafariZone_East_RestHouse": [
+   "SafariZone_East_RestHouse_EventScript_BaldingMan",
+   "SafariZone_East_RestHouse_EventScript_Rocker",
+   "SafariZone_East_RestHouse_EventScript_Scientist"
+  ],
+  "SafariZone_North": [
+   "SafariZone_North_EventScript_AreaSign",
+   "SafariZone_North_EventScript_ItemProtein",
+   "SafariZone_North_EventScript_ItemQuickClaw",
+   "SafariZone_North_EventScript_ItemTM47",
+   "SafariZone_North_EventScript_RestHouseSign",
+   "SafariZone_North_EventScript_TrainerTips1",
+   "SafariZone_North_EventScript_TrainerTips2",
+   "SafariZone_North_EventScript_TrainerTips3"
+  ],
+  "SafariZone_North_RestHouse": [
+   "SafariZone_North_RestHouse_EventScript_BaldingMan",
+   "SafariZone_North_RestHouse_EventScript_Fisher",
+   "SafariZone_North_RestHouse_EventScript_Gentleman",
+   "SafariZone_North_RestHouse_EventScript_Scientist"
+  ],
+  "SafariZone_SecretHouse": [
+   "SafariZone_SecretHouse_EventScript_Attendant"
+  ],
+  "SafariZone_West": [
+   "SafariZone_West_EventScript_AreaSign",
+   "SafariZone_West_EventScript_ItemGoldTeeth",
+   "SafariZone_West_EventScript_ItemMaxPotion",
+   "SafariZone_West_EventScript_ItemMaxRevive",
+   "SafariZone_West_EventScript_ItemTM32",
+   "SafariZone_West_EventScript_LostTeethNotice",
+   "SafariZone_West_EventScript_RestHouseSign",
+   "SafariZone_West_EventScript_TrainerTips"
+  ],
+  "SafariZone_West_RestHouse": [
+   "SafariZone_West_RestHouse_EventScript_CooltrainerF",
+   "SafariZone_West_RestHouse_EventScript_Man",
+   "SafariZone_West_RestHouse_EventScript_Scientist"
+  ],
+  "SaffronCity": [
+   "SaffronCity_EventScript_Boy",
+   "SaffronCity_EventScript_CitySign",
+   "SaffronCity_EventScript_CrushGirl",
+   "SaffronCity_EventScript_DojoSign",
+   "SaffronCity_EventScript_DoorGuardGrunt",
+   "SaffronCity_EventScript_GymSign",
+   "SaffronCity_EventScript_Lass",
+   "SaffronCity_EventScript_Man",
+   "SaffronCity_EventScript_MrPsychicsHouseSign",
+   "SaffronCity_EventScript_Pidgeot",
+   "SaffronCity_EventScript_RocketGrunt1",
+   "SaffronCity_EventScript_RocketGrunt2",
+   "SaffronCity_EventScript_RocketGrunt3",
+   "SaffronCity_EventScript_RocketGrunt4",
+   "SaffronCity_EventScript_RocketGrunt5",
+   "SaffronCity_EventScript_RocketGrunt6",
+   "SaffronCity_EventScript_RocketGrunt7",
+   "SaffronCity_EventScript_SilphCoSign",
+   "SaffronCity_EventScript_SilphProductSign",
+   "SaffronCity_EventScript_TrainerFanClubSign",
+   "SaffronCity_EventScript_TrainerTips1",
+   "SaffronCity_EventScript_TrainerTips2",
+   "SaffronCity_EventScript_WorkerM",
+   "SaffronCity_EventScript_Youngster"
+  ],
+  "SaffronCity_CopycatsHouse_1F": [
+   "SaffronCity_CopycatsHouse_1F_EventScript_Chansey",
+   "SaffronCity_CopycatsHouse_1F_EventScript_CopycatsDad",
+   "SaffronCity_CopycatsHouse_1F_EventScript_CopycatsMom"
+  ],
+  "SaffronCity_CopycatsHouse_2F": [
+   "SaffronCity_CopycatsHouse_2F_EventScript_Computer",
+   "SaffronCity_CopycatsHouse_2F_EventScript_Copycat",
+   "SaffronCity_CopycatsHouse_2F_EventScript_Doduo",
+   "SaffronCity_CopycatsHouse_2F_EventScript_Doll",
+   "SaffronCity_CopycatsHouse_2F_EventScript_Game"
+  ],
+  "SaffronCity_Dojo": [
+   "SaffronCity_Dojo_EventScript_Aaron",
+   "SaffronCity_Dojo_EventScript_Hideki",
+   "SaffronCity_Dojo_EventScript_HitmonchanBall",
+   "SaffronCity_Dojo_EventScript_HitmonleeBall",
+   "SaffronCity_Dojo_EventScript_Hitoshi",
+   "SaffronCity_Dojo_EventScript_LeftScroll",
+   "SaffronCity_Dojo_EventScript_MasterKoichi",
+   "SaffronCity_Dojo_EventScript_Mike",
+   "SaffronCity_Dojo_EventScript_RightScroll",
+   "SaffronCity_Dojo_EventScript_Statue",
+   "SaffronCity_Dojo_EventScript_TriggerMasterBattleLeft",
+   "SaffronCity_Dojo_EventScript_TriggerMasterBattleRight"
+  ],
+  "SaffronCity_Gym": [
+   "SaffronCity_Gym_EventScript_Amanda",
+   "SaffronCity_Gym_EventScript_Cameron",
+   "SaffronCity_Gym_EventScript_GymGuy",
+   "SaffronCity_Gym_EventScript_GymStatue",
+   "SaffronCity_Gym_EventScript_Johan",
+   "SaffronCity_Gym_EventScript_Preston",
+   "SaffronCity_Gym_EventScript_Sabrina",
+   "SaffronCity_Gym_EventScript_Stacy",
+   "SaffronCity_Gym_EventScript_Tasha",
+   "SaffronCity_Gym_EventScript_Tyron"
+  ],
+  "SaffronCity_House": [
+   "SaffronCity_House_EventScript_Lass",
+   "SaffronCity_House_EventScript_Letter",
+   "SaffronCity_House_EventScript_Pidgey",
+   "SaffronCity_House_EventScript_Youngster"
+  ],
+  "SaffronCity_Mart": [
+   "SaffronCity_Mart_EventScript_Clerk",
+   "SaffronCity_Mart_EventScript_Lass",
+   "SaffronCity_Mart_EventScript_Youngster"
+  ],
+  "SaffronCity_MrPsychicsHouse": [
+   "SaffronCity_MrPsychicsHouse_EventScript_MrPsychic"
+  ],
+  "SaffronCity_PokemonCenter_1F": [
+   "SaffronCity_PokemonCenter_1F_EventScript_Gentleman",
+   "SaffronCity_PokemonCenter_1F_EventScript_Nurse",
+   "SaffronCity_PokemonCenter_1F_EventScript_PokemonJournalSabrina",
+   "SaffronCity_PokemonCenter_1F_EventScript_Woman",
+   "SaffronCity_PokemonCenter_1F_EventScript_Youngster"
+  ],
+  "SaffronCity_PokemonCenter_2F": [
+   "CableClub_EventScript_MysteryGiftMan",
+   "Common_EventScript_DirectCornerAttendant",
+   "Common_EventScript_UnionRoomAttendant",
+   "Common_EventScript_WirelessClubAttendant"
+  ],
+  "SaffronCity_PokemonTrainerFanClub": [
+   "SaffronCity_PokemonTrainerFanClub_EventScript_Beauty",
+   "SaffronCity_PokemonTrainerFanClub_EventScript_BlackBelt",
+   "SaffronCity_PokemonTrainerFanClub_EventScript_CrushGirl",
+   "SaffronCity_PokemonTrainerFanClub_EventScript_Gentleman",
+   "SaffronCity_PokemonTrainerFanClub_EventScript_LittleGirl",
+   "SaffronCity_PokemonTrainerFanClub_EventScript_PokemonJournalBruno",
+   "SaffronCity_PokemonTrainerFanClub_EventScript_Rocker",
+   "SaffronCity_PokemonTrainerFanClub_EventScript_Woman",
+   "SaffronCity_PokemonTrainerFanClub_EventScript_Youngster"
+  ],
+  "SeafoamIslands_1F": [
+   "EventScript_StrengthBoulder",
+   "SeafoamIslands_1F_EventScript_ItemIceHeal"
+  ],
+  "SeafoamIslands_B1F": [
+   "EventScript_StrengthBoulder",
+   "SeafoamIslands_B1F_EventScript_ItemRevive",
+   "SeafoamIslands_B1F_EventScript_ItemWaterStone"
+  ],
+  "SeafoamIslands_B2F": [
+   "EventScript_StrengthBoulder",
+   "SeafoamIslands_B2F_EventScript_ItemBigPearl"
+  ],
+  "SeafoamIslands_B3F": [
+   "EventScript_StrengthBoulder"
+  ],
+  "SeafoamIslands_B4F": [
+   "SeafoamIslands_B4F_EventScript_Articuno",
+   "SeafoamIslands_B4F_EventScript_BoulderHintSign",
+   "SeafoamIslands_B4F_EventScript_FastCurrentSign",
+   "SeafoamIslands_B4F_EventScript_ItemUltraBall",
+   "SeafoamIslands_B4F_EventScript_UpwardCurrent"
+  ],
+  "SevenIsland": [
+   "SevenIsland_EventScript_IslandSign",
+   "SevenIsland_EventScript_OldWoman",
+   "SevenIsland_EventScript_Scientist",
+   "SevenIsland_EventScript_SwordsDanceTutor"
+  ],
+  "SevenIsland_Harbor": [
+   "SevenIsland_Harbor_EventScript_Sailor"
+  ],
+  "SevenIsland_House_Room1": [
+   "SevenIsland_House_Room1_EventScript_Box",
+   "SevenIsland_House_Room1_EventScript_OldWoman"
+  ],
+  "SevenIsland_Mart": [
+   "SevenIsland_Mart_EventScript_Clerk",
+   "SevenIsland_Mart_EventScript_Fisher",
+   "SevenIsland_Mart_EventScript_Hiker",
+   "SevenIsland_Mart_EventScript_Lass"
+  ],
+  "SevenIsland_PokemonCenter_1F": [
+   "SevenIsland_PokemonCenter_1F_EventScript_Beauty",
+   "SevenIsland_PokemonCenter_1F_EventScript_Nurse",
+   "SevenIsland_PokemonCenter_1F_EventScript_OldMan",
+   "SevenIsland_PokemonCenter_1F_EventScript_PokemonJournal",
+   "SevenIsland_PokemonCenter_1F_EventScript_Sailor"
+  ],
+  "SevenIsland_PokemonCenter_2F": [
+   "CableClub_EventScript_MysteryGiftMan",
+   "Common_EventScript_DirectCornerAttendant",
+   "Common_EventScript_UnionRoomAttendant",
+   "Common_EventScript_WirelessClubAttendant"
+  ],
+  "SevenIsland_SevaultCanyon": [
+   "EventScript_RockSmash",
+   "EventScript_StrengthBoulder",
+   "SevenIsland_SevaultCanyon_EventScript_BlackBelt",
+   "SevenIsland_SevaultCanyon_EventScript_Cyndy",
+   "SevenIsland_SevaultCanyon_EventScript_Evan",
+   "SevenIsland_SevaultCanyon_EventScript_ItemKingsRock",
+   "SevenIsland_SevaultCanyon_EventScript_ItemMaxElixir",
+   "SevenIsland_SevaultCanyon_EventScript_ItemNugget",
+   "SevenIsland_SevaultCanyon_EventScript_Jackson",
+   "SevenIsland_SevaultCanyon_EventScript_Katelyn",
+   "SevenIsland_SevaultCanyon_EventScript_Leroy",
+   "SevenIsland_SevaultCanyon_EventScript_Lex",
+   "SevenIsland_SevaultCanyon_EventScript_Michelle",
+   "SevenIsland_SevaultCanyon_EventScript_Nya",
+   "SevenIsland_SevaultCanyon_EventScript_RouteSign"
+  ],
+  "SevenIsland_SevaultCanyon_Entrance": [
+   "SevenIsland_SevaultCanyon_Entrance_EventScript_Eve",
+   "SevenIsland_SevaultCanyon_Entrance_EventScript_Jon",
+   "SevenIsland_SevaultCanyon_Entrance_EventScript_Madeline",
+   "SevenIsland_SevaultCanyon_Entrance_EventScript_Mason",
+   "SevenIsland_SevaultCanyon_Entrance_EventScript_Miah",
+   "SevenIsland_SevaultCanyon_Entrance_EventScript_Nicolas",
+   "SevenIsland_SevaultCanyon_Entrance_EventScript_RouteSign"
+  ],
+  "SevenIsland_SevaultCanyon_House": [
+   "SevenIsland_SevaultCanyon_House_EventScript_Chansey",
+   "SevenIsland_SevaultCanyon_House_EventScript_ChanseyDanceMan",
+   "SevenIsland_SevaultCanyon_House_EventScript_ItemLuckyPunch"
+  ],
+  "SevenIsland_SevaultCanyon_TanobyKey": [
+   "EventScript_StrengthBoulder",
+   "SevenIsland_SevaultCanyon_TanobyKey_EventScript_Switch1",
+   "SevenIsland_SevaultCanyon_TanobyKey_EventScript_Switch2",
+   "SevenIsland_SevaultCanyon_TanobyKey_EventScript_Switch3",
+   "SevenIsland_SevaultCanyon_TanobyKey_EventScript_Switch4",
+   "SevenIsland_SevaultCanyon_TanobyKey_EventScript_Switch5",
+   "SevenIsland_SevaultCanyon_TanobyKey_EventScript_Switch6",
+   "SevenIsland_SevaultCanyon_TanobyKey_EventScript_Switch7"
+  ],
+  "SevenIsland_TanobyRuins": [
+   "SevenIsland_TanobyRuins_EventScript_Benjamin",
+   "SevenIsland_TanobyRuins_EventScript_Brandon",
+   "SevenIsland_TanobyRuins_EventScript_Clifford",
+   "SevenIsland_TanobyRuins_EventScript_Edna"
+  ],
+  "SevenIsland_TrainerTower": [
+   "SevenIsland_TrainerTower_EventScript_Dario",
+   "SevenIsland_TrainerTower_EventScript_Rodette",
+   "SevenIsland_TrainerTower_EventScript_TrainerTowerAheadSign",
+   "SevenIsland_TrainerTower_EventScript_TrainerTowerSign"
+  ],
+  "SilphCo_10F": [
+   "SilphCo_10F_EventScript_Door",
+   "SilphCo_10F_EventScript_FloorSign",
+   "SilphCo_10F_EventScript_Grunt",
+   "SilphCo_10F_EventScript_ItemCarbos",
+   "SilphCo_10F_EventScript_ItemRareCandy",
+   "SilphCo_10F_EventScript_ItemUltraBall",
+   "SilphCo_10F_EventScript_Travis",
+   "SilphCo_10F_EventScript_WorkerF"
+  ],
+  "SilphCo_11F": [
+   "SilphCo_11F_EventScript_Door",
+   "SilphCo_11F_EventScript_FloorSign",
+   "SilphCo_11F_EventScript_GiovanniTriggerLeft",
+   "SilphCo_11F_EventScript_GiovanniTriggerRight",
+   "SilphCo_11F_EventScript_Grunt1",
+   "SilphCo_11F_EventScript_Grunt2",
+   "SilphCo_11F_EventScript_ItemZinc",
+   "SilphCo_11F_EventScript_President",
+   "SilphCo_11F_EventScript_Secretary"
+  ],
+  "SilphCo_1F": [
+   "SilphCo_1F_EventScript_FloorSign",
+   "SilphCo_1F_EventScript_Receptionist"
+  ],
+  "SilphCo_2F": [
+   "SilphCo_2F_EventScript_Connor",
+   "SilphCo_2F_EventScript_Door1",
+   "SilphCo_2F_EventScript_Door2",
+   "SilphCo_2F_EventScript_FloorSign",
+   "SilphCo_2F_EventScript_Grunt1",
+   "SilphCo_2F_EventScript_Grunt2",
+   "SilphCo_2F_EventScript_Jerry",
+   "SilphCo_2F_EventScript_ThunderWaveTutor"
+  ],
+  "SilphCo_3F": [
+   "SilphCo_3F_EventScript_Door1",
+   "SilphCo_3F_EventScript_Door2",
+   "SilphCo_3F_EventScript_FloorSign",
+   "SilphCo_3F_EventScript_Grunt",
+   "SilphCo_3F_EventScript_ItemHyperPotion",
+   "SilphCo_3F_EventScript_Jose",
+   "SilphCo_3F_EventScript_WorkerM"
+  ],
+  "SilphCo_4F": [
+   "SilphCo_4F_EventScript_Door1",
+   "SilphCo_4F_EventScript_Door2",
+   "SilphCo_4F_EventScript_FloorSign",
+   "SilphCo_4F_EventScript_Grunt1",
+   "SilphCo_4F_EventScript_Grunt2",
+   "SilphCo_4F_EventScript_ItemEscapeRope",
+   "SilphCo_4F_EventScript_ItemFullHeal",
+   "SilphCo_4F_EventScript_ItemMaxRevive",
+   "SilphCo_4F_EventScript_ItemTM41",
+   "SilphCo_4F_EventScript_Rodney",
+   "SilphCo_4F_EventScript_WorkerM"
+  ],
+  "SilphCo_5F": [
+   "SilphCo_5F_EventScript_Beau",
+   "SilphCo_5F_EventScript_Dalton",
+   "SilphCo_5F_EventScript_Door1",
+   "SilphCo_5F_EventScript_Door2",
+   "SilphCo_5F_EventScript_Door3",
+   "SilphCo_5F_EventScript_FloorSign",
+   "SilphCo_5F_EventScript_Grunt1",
+   "SilphCo_5F_EventScript_Grunt2",
+   "SilphCo_5F_EventScript_ItemCardKey",
+   "SilphCo_5F_EventScript_ItemProtein",
+   "SilphCo_5F_EventScript_ItemTM01",
+   "SilphCo_5F_EventScript_PokemonReport1",
+   "SilphCo_5F_EventScript_PokemonReport2",
+   "SilphCo_5F_EventScript_PokemonReport3",
+   "SilphCo_5F_EventScript_Scientist",
+   "SilphCo_5F_EventScript_WorkerM"
+  ],
+  "SilphCo_6F": [
+   "SilphCo_6F_EventScript_Door",
+   "SilphCo_6F_EventScript_FloorSign",
+   "SilphCo_6F_EventScript_Grunt1",
+   "SilphCo_6F_EventScript_Grunt2",
+   "SilphCo_6F_EventScript_ItemHPUp",
+   "SilphCo_6F_EventScript_ItemXSpecial",
+   "SilphCo_6F_EventScript_Taylor",
+   "SilphCo_6F_EventScript_WorkerF1",
+   "SilphCo_6F_EventScript_WorkerF2",
+   "SilphCo_6F_EventScript_WorkerM1",
+   "SilphCo_6F_EventScript_WorkerM2",
+   "SilphCo_6F_EventScript_WorkerM3"
+  ],
+  "SilphCo_7F": [
+   "SilphCo_7F_EventScript_Door1",
+   "SilphCo_7F_EventScript_Door2",
+   "SilphCo_7F_EventScript_Door3",
+   "SilphCo_7F_EventScript_FloorSign",
+   "SilphCo_7F_EventScript_Grunt1",
+   "SilphCo_7F_EventScript_Grunt2",
+   "SilphCo_7F_EventScript_Grunt3",
+   "SilphCo_7F_EventScript_ItemCalcium",
+   "SilphCo_7F_EventScript_ItemTM08",
+   "SilphCo_7F_EventScript_Joshua",
+   "SilphCo_7F_EventScript_LaprasGuy",
+   "SilphCo_7F_EventScript_RivalTriggerBottom",
+   "SilphCo_7F_EventScript_RivalTriggerTop",
+   "SilphCo_7F_EventScript_WorkerF",
+   "SilphCo_7F_EventScript_WorkerM1",
+   "SilphCo_7F_EventScript_WorkerM2"
+  ],
+  "SilphCo_8F": [
+   "SilphCo_8F_EventScript_Door",
+   "SilphCo_8F_EventScript_FloorSign",
+   "SilphCo_8F_EventScript_Grunt1",
+   "SilphCo_8F_EventScript_Grunt2",
+   "SilphCo_8F_EventScript_ItemIron",
+   "SilphCo_8F_EventScript_Parker",
+   "SilphCo_8F_EventScript_Scientist",
+   "SilphCo_8F_EventScript_WorkerM"
+  ],
+  "SilphCo_9F": [
+   "SilphCo_9F_EventScript_Door1",
+   "SilphCo_9F_EventScript_Door2",
+   "SilphCo_9F_EventScript_Door3",
+   "SilphCo_9F_EventScript_Door4",
+   "SilphCo_9F_EventScript_Ed",
+   "SilphCo_9F_EventScript_FloorSign",
+   "SilphCo_9F_EventScript_Grunt1",
+   "SilphCo_9F_EventScript_Grunt2",
+   "SilphCo_9F_EventScript_HealWoman"
+  ],
+  "SilphCo_Elevator": [
+   "SilphCo_Elevator_EventScript_FloorSelect"
+  ],
+  "SixIsland": [
+   "SixIsland_EventScript_Boy",
+   "SixIsland_EventScript_Hiker",
+   "SixIsland_EventScript_IslandSign"
+  ],
+  "SixIsland_DottedHole_B1F": [
+   "SixIsland_DottedHole_B1F_EventScript_BrailleUp"
+  ],
+  "SixIsland_DottedHole_B2F": [
+   "SixIsland_DottedHole_B2F_EventScript_BrailleLeft"
+  ],
+  "SixIsland_DottedHole_B3F": [
+   "SixIsland_DottedHole_B3F_EventScript_BrailleRight"
+  ],
+  "SixIsland_DottedHole_B4F": [
+   "SixIsland_DottedHole_B4F_EventScript_BrailleDown"
+  ],
+  "SixIsland_DottedHole_SapphireRoom": [
+   "SixIsland_DottedHole_SapphireRoom_EventScript_BrailleMessage",
+   "SixIsland_DottedHole_SapphireRoom_EventScript_Sapphire"
+  ],
+  "SixIsland_GreenPath": [
+   "SixIsland_GreenPath_EventScript_Jaclyn",
+   "SixIsland_GreenPath_EventScript_LeftRouteSign",
+   "SixIsland_GreenPath_EventScript_RightRouteSign"
+  ],
+  "SixIsland_Harbor": [
+   "SixIsland_Harbor_EventScript_Sailor"
+  ],
+  "SixIsland_House": [
+   "SixIsland_House_EventScript_OldMan"
+  ],
+  "SixIsland_Mart": [
+   "SixIsland_Mart_EventScript_Clerk",
+   "SixIsland_Mart_EventScript_OldWoman",
+   "SixIsland_Mart_EventScript_Picnicker"
+  ],
+  "SixIsland_OutcastIsland": [
+   "SixIsland_OutcastIsland_EventScript_Ava",
+   "SixIsland_OutcastIsland_EventScript_Geb",
+   "SixIsland_OutcastIsland_EventScript_ItemPPUp",
+   "SixIsland_OutcastIsland_EventScript_Mymo",
+   "SixIsland_OutcastIsland_EventScript_Nicole",
+   "SixIsland_OutcastIsland_EventScript_Rocket",
+   "SixIsland_OutcastIsland_EventScript_Tylor"
+  ],
+  "SixIsland_PatternBush": [
+   "SixIsland_PatternBush_EventScript_Allison",
+   "SixIsland_PatternBush_EventScript_Bethany",
+   "SixIsland_PatternBush_EventScript_Cordell",
+   "SixIsland_PatternBush_EventScript_Dalia",
+   "SixIsland_PatternBush_EventScript_Garret",
+   "SixIsland_PatternBush_EventScript_Joana",
+   "SixIsland_PatternBush_EventScript_Jonah",
+   "SixIsland_PatternBush_EventScript_Layton",
+   "SixIsland_PatternBush_EventScript_Marcy",
+   "SixIsland_PatternBush_EventScript_Nash",
+   "SixIsland_PatternBush_EventScript_Riley",
+   "SixIsland_PatternBush_EventScript_Vance"
+  ],
+  "SixIsland_PokemonCenter_1F": [
+   "SixIsland_PokemonCenter_1F_EventScript_Hiker",
+   "SixIsland_PokemonCenter_1F_EventScript_Nurse",
+   "SixIsland_PokemonCenter_1F_EventScript_OldMan"
+  ],
+  "SixIsland_PokemonCenter_2F": [
+   "CableClub_EventScript_MysteryGiftMan",
+   "Common_EventScript_DirectCornerAttendant",
+   "Common_EventScript_UnionRoomAttendant",
+   "Common_EventScript_WirelessClubAttendant"
+  ],
+  "SixIsland_RuinValley": [
+   "EventScript_StrengthBoulder",
+   "SixIsland_RuinValley_EventScript_Daryl",
+   "SixIsland_RuinValley_EventScript_DottedHoleDoor",
+   "SixIsland_RuinValley_EventScript_Foster",
+   "SixIsland_RuinValley_EventScript_Hector",
+   "SixIsland_RuinValley_EventScript_ItemFullRestore",
+   "SixIsland_RuinValley_EventScript_ItemHPUp",
+   "SixIsland_RuinValley_EventScript_ItemSunStone",
+   "SixIsland_RuinValley_EventScript_Larry",
+   "SixIsland_RuinValley_EventScript_Scientist",
+   "SixIsland_RuinValley_EventScript_Stanly"
+  ],
+  "SixIsland_WaterPath": [
+   "SixIsland_WaterPath_EventScript_Denise",
+   "SixIsland_WaterPath_EventScript_Earl",
+   "SixIsland_WaterPath_EventScript_Edward",
+   "SixIsland_WaterPath_EventScript_HornWantedSign",
+   "SixIsland_WaterPath_EventScript_ItemDragonScale",
+   "SixIsland_WaterPath_EventScript_ItemElixir",
+   "SixIsland_WaterPath_EventScript_Mia",
+   "SixIsland_WaterPath_EventScript_Miu",
+   "SixIsland_WaterPath_EventScript_Rose",
+   "SixIsland_WaterPath_EventScript_RouteSign",
+   "SixIsland_WaterPath_EventScript_Samir"
+  ],
+  "SixIsland_WaterPath_House1": [
+   "SixIsland_WaterPath_House1_EventScript_Beauty",
+   "SixIsland_WaterPath_House1_EventScript_SizeRecord"
+  ],
+  "SixIsland_WaterPath_House2": [
+   "SixIsland_WaterPath_House2_EventScript_Man"
+  ],
+  "ThreeIsland": [
+   "EventScript_CutTree",
+   "ThreeIsland_EventScript_AntiBiker1",
+   "ThreeIsland_EventScript_AntiBiker2",
+   "ThreeIsland_EventScript_BattleBikersTriggerLeft",
+   "ThreeIsland_EventScript_BattleBikersTriggerMid",
+   "ThreeIsland_EventScript_BattleBikersTriggerMidLeft",
+   "ThreeIsland_EventScript_BattleBikersTriggerMidRight",
+   "ThreeIsland_EventScript_BattleBikersTriggerRight",
+   "ThreeIsland_EventScript_Biker",
+   "ThreeIsland_EventScript_Biker6",
+   "ThreeIsland_EventScript_BikerBossIntroTrigger",
+   "ThreeIsland_EventScript_Doduo",
+   "ThreeIsland_EventScript_IslandSign",
+   "ThreeIsland_EventScript_ItemZinc",
+   "ThreeIsland_EventScript_LittleBoy",
+   "ThreeIsland_EventScript_Woman"
+  ],
+  "ThreeIsland_BerryForest": [
+   "EventScript_CutTree",
+   "ThreeIsland_BerryForest_EventScript_BewareSign",
+   "ThreeIsland_BerryForest_EventScript_ItemFullHeal",
+   "ThreeIsland_BerryForest_EventScript_ItemMaxElixir",
+   "ThreeIsland_BerryForest_EventScript_ItemMaxEther",
+   "ThreeIsland_BerryForest_EventScript_Lostelle",
+   "ThreeIsland_BerryForest_EventScript_WelcomeSign"
+  ],
+  "ThreeIsland_BondBridge": [
+   "EventScript_CutTree",
+   "ThreeIsland_BondBridge_EventScript_Alexis",
+   "ThreeIsland_BondBridge_EventScript_Amira",
+   "ThreeIsland_BondBridge_EventScript_BerryForestSign",
+   "ThreeIsland_BondBridge_EventScript_BondBridgeSign",
+   "ThreeIsland_BondBridge_EventScript_Joy",
+   "ThreeIsland_BondBridge_EventScript_Meg",
+   "ThreeIsland_BondBridge_EventScript_Nikki",
+   "ThreeIsland_BondBridge_EventScript_Tisha",
+   "ThreeIsland_BondBridge_EventScript_Violet"
+  ],
+  "ThreeIsland_DunsparceTunnel": [
+   "ThreeIsland_DunsparceTunnel_EventScript_Prospector"
+  ],
+  "ThreeIsland_Harbor": [
+   "ThreeIsland_Harbor_EventScript_Sailor"
+  ],
+  "ThreeIsland_House1": [
+   "ThreeIsland_House1_EventScript_DisplayCase",
+   "ThreeIsland_House1_EventScript_Lostelle"
+  ],
+  "ThreeIsland_House2": [
+   "ThreeIsland_House2_EventScript_Man",
+   "ThreeIsland_House2_EventScript_Rocker"
+  ],
+  "ThreeIsland_House3": [
+   "ThreeIsland_House3_EventScript_Beauty"
+  ],
+  "ThreeIsland_House4": [
+   "ThreeIsland_House4_EventScript_BaldingMan",
+   "ThreeIsland_House4_EventScript_LittleBoy"
+  ],
+  "ThreeIsland_House5": [
+   "ThreeIsland_House5_EventScript_LittleGirl"
+  ],
+  "ThreeIsland_Mart": [
+   "ThreeIsland_Mart_EventScript_BugCatcher",
+   "ThreeIsland_Mart_EventScript_Clerk",
+   "ThreeIsland_Mart_EventScript_Picnicker",
+   "ThreeIsland_Mart_EventScript_Youngster"
+  ],
+  "ThreeIsland_PokemonCenter_1F": [
+   "ThreeIsland_PokemonCenter_1F_EventScript_Lass",
+   "ThreeIsland_PokemonCenter_1F_EventScript_Nurse",
+   "ThreeIsland_PokemonCenter_1F_EventScript_Rocker",
+   "ThreeIsland_PokemonCenter_1F_EventScript_Sailor"
+  ],
+  "ThreeIsland_PokemonCenter_2F": [
+   "CableClub_EventScript_MysteryGiftMan",
+   "Common_EventScript_DirectCornerAttendant",
+   "Common_EventScript_UnionRoomAttendant",
+   "Common_EventScript_WirelessClubAttendant"
+  ],
+  "ThreeIsland_Port": [
+   "ThreeIsland_Port_EventScript_Biker1",
+   "ThreeIsland_Port_EventScript_Biker2",
+   "ThreeIsland_Port_EventScript_Woman"
+  ],
+  "TradeCenter": [
+   "TradeCenter_EventScript_Attendant",
+   "TradeCenter_EventScript_Chair0",
+   "TradeCenter_EventScript_Chair1"
+  ],
+  "TrainerTower_1F": [
+   "TrainerTower_EventScript_DoubleBattleTriggerBottom",
+   "TrainerTower_EventScript_DoubleBattleTriggerTop",
+   "TrainerTower_EventScript_DoublesTrainer1",
+   "TrainerTower_EventScript_DoublesTrainer2",
+   "TrainerTower_EventScript_KnockoutTrainer",
+   "TrainerTower_EventScript_SingleBattleTrigger",
+   "TrainerTower_EventScript_SinglesTrainer"
+  ],
+  "TrainerTower_2F": [
+   "TrainerTower_EventScript_DoubleBattleTriggerBottom",
+   "TrainerTower_EventScript_DoubleBattleTriggerTop",
+   "TrainerTower_EventScript_DoublesTrainer1",
+   "TrainerTower_EventScript_DoublesTrainer2",
+   "TrainerTower_EventScript_KnockoutTrainer",
+   "TrainerTower_EventScript_Owner",
+   "TrainerTower_EventScript_SingleBattleTrigger",
+   "TrainerTower_EventScript_SinglesTrainer"
+  ],
+  "TrainerTower_3F": [
+   "TrainerTower_EventScript_DoubleBattleTriggerBottom",
+   "TrainerTower_EventScript_DoubleBattleTriggerTop",
+   "TrainerTower_EventScript_DoublesTrainer1",
+   "TrainerTower_EventScript_DoublesTrainer2",
+   "TrainerTower_EventScript_KnockoutTrainer",
+   "TrainerTower_EventScript_Owner",
+   "TrainerTower_EventScript_SingleBattleTrigger",
+   "TrainerTower_EventScript_SinglesTrainer"
+  ],
+  "TrainerTower_4F": [
+   "TrainerTower_EventScript_DoubleBattleTriggerBottom",
+   "TrainerTower_EventScript_DoubleBattleTriggerTop",
+   "TrainerTower_EventScript_DoublesTrainer1",
+   "TrainerTower_EventScript_DoublesTrainer2",
+   "TrainerTower_EventScript_KnockoutTrainer",
+   "TrainerTower_EventScript_Owner",
+   "TrainerTower_EventScript_SingleBattleTrigger",
+   "TrainerTower_EventScript_SinglesTrainer"
+  ],
+  "TrainerTower_5F": [
+   "TrainerTower_EventScript_DoubleBattleTriggerBottom",
+   "TrainerTower_EventScript_DoubleBattleTriggerTop",
+   "TrainerTower_EventScript_DoublesTrainer1",
+   "TrainerTower_EventScript_DoublesTrainer2",
+   "TrainerTower_EventScript_KnockoutTrainer",
+   "TrainerTower_EventScript_Owner",
+   "TrainerTower_EventScript_SingleBattleTrigger",
+   "TrainerTower_EventScript_SinglesTrainer"
+  ],
+  "TrainerTower_6F": [
+   "TrainerTower_EventScript_DoubleBattleTriggerBottom",
+   "TrainerTower_EventScript_DoubleBattleTriggerTop",
+   "TrainerTower_EventScript_DoublesTrainer1",
+   "TrainerTower_EventScript_DoublesTrainer2",
+   "TrainerTower_EventScript_KnockoutTrainer",
+   "TrainerTower_EventScript_Owner",
+   "TrainerTower_EventScript_SingleBattleTrigger",
+   "TrainerTower_EventScript_SinglesTrainer"
+  ],
+  "TrainerTower_7F": [
+   "TrainerTower_EventScript_DoubleBattleTriggerBottom",
+   "TrainerTower_EventScript_DoubleBattleTriggerTop",
+   "TrainerTower_EventScript_DoublesTrainer1",
+   "TrainerTower_EventScript_DoublesTrainer2",
+   "TrainerTower_EventScript_KnockoutTrainer",
+   "TrainerTower_EventScript_Owner",
+   "TrainerTower_EventScript_SingleBattleTrigger",
+   "TrainerTower_EventScript_SinglesTrainer"
+  ],
+  "TrainerTower_8F": [
+   "TrainerTower_EventScript_DoubleBattleTriggerBottom",
+   "TrainerTower_EventScript_DoubleBattleTriggerTop",
+   "TrainerTower_EventScript_DoublesTrainer1",
+   "TrainerTower_EventScript_DoublesTrainer2",
+   "TrainerTower_EventScript_KnockoutTrainer",
+   "TrainerTower_EventScript_Owner",
+   "TrainerTower_EventScript_SingleBattleTrigger",
+   "TrainerTower_EventScript_SinglesTrainer"
+  ],
+  "TrainerTower_Elevator": [
+   "TrainerTower_Elevator_EventScript_FloorSelect"
+  ],
+  "TrainerTower_Lobby": [
+   "TrainerTower_Lobby_EventScript_BaldingMan",
+   "TrainerTower_Lobby_EventScript_CooltrainerF",
+   "TrainerTower_Lobby_EventScript_EntryTrigger",
+   "TrainerTower_Lobby_EventScript_MartClerk",
+   "TrainerTower_Lobby_EventScript_Nurse",
+   "TrainerTower_Lobby_EventScript_Receptionist",
+   "TrainerTower_Lobby_EventScript_ShowRecords"
+  ],
+  "TrainerTower_Roof": [
+   "TrainerTower_EventScript_Owner"
+  ],
+  "TwoIsland": [
+   "EventScript_CutTree",
+   "TwoIsland_EventScript_Beauty",
+   "TwoIsland_EventScript_Boy",
+   "TwoIsland_EventScript_Clerk",
+   "TwoIsland_EventScript_FastCurrentSign",
+   "TwoIsland_EventScript_IslandSign",
+   "TwoIsland_EventScript_ItemRevive",
+   "TwoIsland_EventScript_JoyfulGameCornerSign",
+   "TwoIsland_EventScript_LittleBoy",
+   "TwoIsland_EventScript_PokeManiac",
+   "TwoIsland_EventScript_Sailor",
+   "TwoIsland_EventScript_Woman"
+  ],
+  "TwoIsland_CapeBrink_House": [
+   "TwoIsland_CapeBrink_House_EventScript_StarterTutor"
+  ],
+  "TwoIsland_Harbor": [
+   "TwoIsland_Harbor_EventScript_Sailor"
+  ],
+  "TwoIsland_House": [
+   "TwoIsland_House_EventScript_MoveManiac"
+  ],
+  "TwoIsland_JoyfulGameCorner": [
+   "TwoIsland_JoyfulGameCorner_EventScript_InfoMan",
+   "TwoIsland_JoyfulGameCorner_EventScript_Lostelle",
+   "TwoIsland_JoyfulGameCorner_EventScript_LostellesDaddy",
+   "TwoIsland_JoyfulGameCorner_EventScript_ShowDodrioBerryPickingRecords",
+   "TwoIsland_JoyfulGameCorner_EventScript_ShowPokemonJumpRecords"
+  ],
+  "TwoIsland_PokemonCenter_1F": [
+   "TwoIsland_PokemonCenter_1F_EventScript_BugCatcher",
+   "TwoIsland_PokemonCenter_1F_EventScript_GBAKid",
+   "TwoIsland_PokemonCenter_1F_EventScript_Nurse"
+  ],
+  "TwoIsland_PokemonCenter_2F": [
+   "CableClub_EventScript_MysteryGiftMan",
+   "Common_EventScript_DirectCornerAttendant",
+   "Common_EventScript_UnionRoomAttendant",
+   "Common_EventScript_WirelessClubAttendant"
+  ],
+  "UndergroundPath_EastEntrance": [
+   "UndergroundPath_EastEntrance_EventScript_Woman"
+  ],
+  "UndergroundPath_NorthEntrance": [
+   "UndergroundPath_NorthEntrance_EventScript_Saige"
+  ],
+  "UndergroundPath_SouthEntrance": [
+   "UndergroundPath_SouthEntrance_EventScript_Woman"
+  ],
+  "UndergroundPath_WestEntrance": [
+   "UndergroundPath_WestEntrance_EventScript_BaldingMan"
+  ],
+  "UnionRoom": [
+   "UnionRoom_EventScript_Attendant",
+   "UnionRoom_EventScript_Player1",
+   "UnionRoom_EventScript_Player2",
+   "UnionRoom_EventScript_Player3",
+   "UnionRoom_EventScript_Player4",
+   "UnionRoom_EventScript_Player5",
+   "UnionRoom_EventScript_Player6",
+   "UnionRoom_EventScript_Player7",
+   "UnionRoom_EventScript_Player8"
+  ],
+  "VermilionCity": [
+   "EventScript_CutTree",
+   "VermilionCity_EventScript_CheckTicketLeft",
+   "VermilionCity_EventScript_CheckTicketRight",
+   "VermilionCity_EventScript_CitySign",
+   "VermilionCity_EventScript_ExitedTicketCheck",
+   "VermilionCity_EventScript_FerrySailor",
+   "VermilionCity_EventScript_GymSign",
+   "VermilionCity_EventScript_HarborSign",
+   "VermilionCity_EventScript_Machop",
+   "VermilionCity_EventScript_OaksAide",
+   "VermilionCity_EventScript_OldMan1",
+   "VermilionCity_EventScript_OldMan2",
+   "VermilionCity_EventScript_PokemonFanClubSign",
+   "VermilionCity_EventScript_Sailor",
+   "VermilionCity_EventScript_SnorlaxNotice",
+   "VermilionCity_EventScript_Woman"
+  ],
+  "VermilionCity_Gym": [
+   "VermilionCity_Gym_EventScript_Baily",
+   "VermilionCity_Gym_EventScript_Dwayne",
+   "VermilionCity_Gym_EventScript_GymGuy",
+   "VermilionCity_Gym_EventScript_GymStatue",
+   "VermilionCity_Gym_EventScript_LtSurge",
+   "VermilionCity_Gym_EventScript_TrashCan1",
+   "VermilionCity_Gym_EventScript_TrashCan10",
+   "VermilionCity_Gym_EventScript_TrashCan11",
+   "VermilionCity_Gym_EventScript_TrashCan12",
+   "VermilionCity_Gym_EventScript_TrashCan13",
+   "VermilionCity_Gym_EventScript_TrashCan14",
+   "VermilionCity_Gym_EventScript_TrashCan15",
+   "VermilionCity_Gym_EventScript_TrashCan2",
+   "VermilionCity_Gym_EventScript_TrashCan3",
+   "VermilionCity_Gym_EventScript_TrashCan4",
+   "VermilionCity_Gym_EventScript_TrashCan5",
+   "VermilionCity_Gym_EventScript_TrashCan6",
+   "VermilionCity_Gym_EventScript_TrashCan7",
+   "VermilionCity_Gym_EventScript_TrashCan8",
+   "VermilionCity_Gym_EventScript_TrashCan9",
+   "VermilionCity_Gym_EventScript_Tucker"
+  ],
+  "VermilionCity_House1": [
+   "VermilionCity_House1_EventScript_FishingGuru"
+  ],
+  "VermilionCity_House2": [
+   "VermilionCity_House2_EventScript_Elyssa"
+  ],
+  "VermilionCity_House3": [
+   "VermilionCity_House3_EventScript_Boy",
+   "VermilionCity_House3_EventScript_Lass",
+   "VermilionCity_House3_EventScript_Letter",
+   "VermilionCity_House3_EventScript_Pidgey"
+  ],
+  "VermilionCity_Mart": [
+   "VermilionCity_Mart_EventScript_BaldingMan",
+   "VermilionCity_Mart_EventScript_Clerk",
+   "VermilionCity_Mart_EventScript_CooltrainerF"
+  ],
+  "VermilionCity_PokemonCenter_1F": [
+   "VermilionCity_PokemonCenter_1F_EventScript_Hiker",
+   "VermilionCity_PokemonCenter_1F_EventScript_Man",
+   "VermilionCity_PokemonCenter_1F_EventScript_Nurse",
+   "VermilionCity_PokemonCenter_1F_EventScript_PokemonJournalLtSurge",
+   "VermilionCity_PokemonCenter_1F_EventScript_VSSeekerWoman",
+   "VermilionCity_PokemonCenter_1F_EventScript_Youngster"
+  ],
+  "VermilionCity_PokemonCenter_2F": [
+   "CableClub_EventScript_MysteryGiftMan",
+   "Common_EventScript_DirectCornerAttendant",
+   "Common_EventScript_UnionRoomAttendant",
+   "Common_EventScript_WirelessClubAttendant"
+  ],
+  "VermilionCity_PokemonFanClub": [
+   "VermilionCity_PokemonFanClub_EventScript_Chairman",
+   "VermilionCity_PokemonFanClub_EventScript_FatMan",
+   "VermilionCity_PokemonFanClub_EventScript_Pikachu",
+   "VermilionCity_PokemonFanClub_EventScript_RulesSign1",
+   "VermilionCity_PokemonFanClub_EventScript_RulesSign2",
+   "VermilionCity_PokemonFanClub_EventScript_Seel",
+   "VermilionCity_PokemonFanClub_EventScript_Woman",
+   "VermilionCity_PokemonFanClub_EventScript_WorkerF"
+  ],
+  "VictoryRoad_1F": [
+   "EventScript_StrengthBoulder",
+   "VictoryRoad_1F_EventScript_FloorSwitch",
+   "VictoryRoad_1F_EventScript_ItemRareCandy",
+   "VictoryRoad_1F_EventScript_ItemTM02",
+   "VictoryRoad_1F_EventScript_Naomi",
+   "VictoryRoad_1F_EventScript_Rolando"
+  ],
+  "VictoryRoad_2F": [
+   "EventScript_StrengthBoulder",
+   "VictoryRoad_2F_EventScript_Daisuke",
+   "VictoryRoad_2F_EventScript_Dawson",
+   "VictoryRoad_2F_EventScript_DoubleEdgeTutor",
+   "VictoryRoad_2F_EventScript_FloorSwitch1",
+   "VictoryRoad_2F_EventScript_FloorSwitch2",
+   "VictoryRoad_2F_EventScript_Gregory",
+   "VictoryRoad_2F_EventScript_ItemFullHeal",
+   "VictoryRoad_2F_EventScript_ItemGuardSpec",
+   "VictoryRoad_2F_EventScript_ItemTM07",
+   "VictoryRoad_2F_EventScript_ItemTM37",
+   "VictoryRoad_2F_EventScript_Nelson",
+   "VictoryRoad_2F_EventScript_Vincent"
+  ],
+  "VictoryRoad_3F": [
+   "EventScript_StrengthBoulder",
+   "VictoryRoad_3F_EventScript_Alexa",
+   "VictoryRoad_3F_EventScript_Caroline",
+   "VictoryRoad_3F_EventScript_Colby",
+   "VictoryRoad_3F_EventScript_FloorSwitch",
+   "VictoryRoad_3F_EventScript_George",
+   "VictoryRoad_3F_EventScript_ItemMaxRevive",
+   "VictoryRoad_3F_EventScript_ItemTM50",
+   "VictoryRoad_3F_EventScript_Ray",
+   "VictoryRoad_3F_EventScript_Tyra"
+  ],
+  "ViridianCity": [
+   "EventScript_CutTree",
+   "ViridianCity_EventScript_Boy",
+   "ViridianCity_EventScript_CitySign",
+   "ViridianCity_EventScript_DreamEaterTutor",
+   "ViridianCity_EventScript_GymDoor",
+   "ViridianCity_EventScript_GymDoorLocked",
+   "ViridianCity_EventScript_GymSign",
+   "ViridianCity_EventScript_ItemPotion",
+   "ViridianCity_EventScript_OldMan",
+   "ViridianCity_EventScript_RoadBlocked",
+   "ViridianCity_EventScript_TrainerTips1",
+   "ViridianCity_EventScript_TrainerTips2",
+   "ViridianCity_EventScript_TutorialOldMan",
+   "ViridianCity_EventScript_TutorialTriggerLeft",
+   "ViridianCity_EventScript_TutorialTriggerRight",
+   "ViridianCity_EventScript_Woman",
+   "ViridianCity_EventScript_Youngster"
+  ],
+  "ViridianCity_Gym": [
+   "ViridianCity_Gym_EventScript_Atsushi",
+   "ViridianCity_Gym_EventScript_Cole",
+   "ViridianCity_Gym_EventScript_Giovanni",
+   "ViridianCity_Gym_EventScript_GymGuy",
+   "ViridianCity_Gym_EventScript_GymStatue",
+   "ViridianCity_Gym_EventScript_Jason",
+   "ViridianCity_Gym_EventScript_Kiyo",
+   "ViridianCity_Gym_EventScript_Samuel",
+   "ViridianCity_Gym_EventScript_Takashi",
+   "ViridianCity_Gym_EventScript_Warren",
+   "ViridianCity_Gym_EventScript_Yuji"
+  ],
+  "ViridianCity_House": [
+   "ViridianCity_House_EventScript_BaldingMan",
+   "ViridianCity_House_EventScript_LittleGirl",
+   "ViridianCity_House_EventScript_NicknameSign",
+   "ViridianCity_House_EventScript_Speary"
+  ],
+  "ViridianCity_Mart": [
+   "ViridianCity_Mart_EventScript_Clerk",
+   "ViridianCity_Mart_EventScript_Woman",
+   "ViridianCity_Mart_EventScript_Youngster"
+  ],
+  "ViridianCity_PokemonCenter_1F": [
+   "ViridianCity_PokemonCenter_1F_EventScript_Boy",
+   "ViridianCity_PokemonCenter_1F_EventScript_Gentleman",
+   "ViridianCity_PokemonCenter_1F_EventScript_Nurse",
+   "ViridianCity_PokemonCenter_1F_EventScript_Youngster"
+  ],
+  "ViridianCity_PokemonCenter_2F": [
+   "CableClub_EventScript_MysteryGiftMan",
+   "Common_EventScript_DirectCornerAttendant",
+   "Common_EventScript_UnionRoomAttendant",
+   "Common_EventScript_WirelessClubAttendant"
+  ],
+  "ViridianCity_School": [
+   "ViridianCity_School_EventScript_Blackboard",
+   "ViridianCity_School_EventScript_Lass",
+   "ViridianCity_School_EventScript_Notebook",
+   "ViridianCity_School_EventScript_PokemonJournal",
+   "ViridianCity_School_EventScript_Woman"
+  ],
+  "ViridianForest": [
+   "ViridianForest_EventScript_Anthony",
+   "ViridianForest_EventScript_Boy",
+   "ViridianForest_EventScript_Charlie",
+   "ViridianForest_EventScript_Doug",
+   "ViridianForest_EventScript_ExitSign",
+   "ViridianForest_EventScript_ItemAntidote",
+   "ViridianForest_EventScript_ItemPokeBall",
+   "ViridianForest_EventScript_ItemPotion",
+   "ViridianForest_EventScript_ItemPotion2",
+   "ViridianForest_EventScript_Rick",
+   "ViridianForest_EventScript_Sammy",
+   "ViridianForest_EventScript_TrainerTips1",
+   "ViridianForest_EventScript_TrainerTips2",
+   "ViridianForest_EventScript_TrainerTips3",
+   "ViridianForest_EventScript_TrainerTips4",
+   "ViridianForest_EventScript_TrainerTips5",
+   "ViridianForest_EventScript_Youngster"
+  ]
+ },
+ "source": "pret/pokefirered data/maps/*/map.json (objects + coord/bg events + map_script rows)"
+}
