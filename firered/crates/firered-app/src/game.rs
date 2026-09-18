@@ -8543,6 +8543,11 @@ pub struct FireRedGame {
     /// ROM prints it on the black screen and moves on by itself — no A press
     /// (`canABSpeedUpPrint = FALSE`, :372).
     pub whiteout_text: Option<(u32, String)>,
+    /// `SetCB2WhiteOut` asked for the whiteout (M710): the field-poison
+    /// script's last act is to hand the screen to `CB2_WhiteOut`, which
+    /// resets the script context (`ScriptContext_Init`, src/overworld.c:
+    /// 1545-1568), so the port drops the run and whites out one frame later.
+    pending_cb2_whiteout: bool,
     /// `gSpecialVar_LastTalked` when the *engine* set it instead of an
     /// interaction: the whiteout hands the party to this object's local id
     /// (`SetWhiteoutRespawnHealerNpcAsLastTalked`, src/heal_location.c:117-120),
@@ -8875,6 +8880,7 @@ impl FireRedGame {
             tutorial_battle: false,
             whiteouts: 0,
             whiteout_text: None,
+            pending_cb2_whiteout: false,
             last_talked_object: None,
             battle_end_script: None,
             sight_battle_end: None,
@@ -9328,6 +9334,16 @@ impl FireRedGame {
                 "whiteout".into(),
                 serde_json::json!({ "frame": frame, "text": text }),
             );
+        }
+        // The field-poison chain (M710): its boxes come *before* the warp, so
+        // a driver has to page them while the whiteout count is still old.
+        let poison_script = self
+            .script_run
+            .as_ref()
+            .map(|r| r.label == "EventScript_FieldPoison")
+            .unwrap_or(false);
+        if poison_script || self.pending_cb2_whiteout {
+            obj.insert("whiteout_pending".into(), serde_json::json!(true));
         }
         obj.insert("sfx".into(), self.sfx.json());
         obj.insert("sfx_total".into(), json!(self.sfx.total()));
@@ -13588,6 +13604,48 @@ impl FireRedGame {
                     }
                 }
                 "Script_ClearHeldMovement" | "QuestLog_CutRecording" => {}
+                // ── M710: the field-poison chain (`EventScript_FieldPoison`,
+                // data/scripts/white_out.inc:34-70) ──
+                "TryFieldPoisonWhiteOut" => {
+                    // `Task_TryFieldPoisonWhiteOut` (src/field_poison.c:53-84):
+                    // every mon that fainted *from poison* has its poison
+                    // cleared and its line shown (`FaintFromFieldPoison`,
+                    // :32-40), then `VAR_RESULT` answers whether the party is
+                    // down (`AllMonsFainted`).
+                    let mut fainted: Vec<String> = Vec::new();
+                    for m in &mut self.party {
+                        if m.hp == 0 && m.status == Some(firered_data::StatusCondition::Poison) {
+                            m.friendship = m.friendship.saturating_sub(1);
+                            m.status = None;
+                            fainted.push(format!("{} fainted…", m.display_name()));
+                        }
+                    }
+                    if let Some(line) = fainted.first() {
+                        self.notice = Some(line.clone());
+                    }
+                    let wiped = !self.party.is_empty() && self.party.iter().all(|m| m.hp == 0);
+                    self.vars.set("VAR_RESULT", u16::from(wiped));
+                }
+                "OverworldWhiteOutGetMoneyLoss" => {
+                    // `OverworldWhiteOutGetMoneyLoss` (src/overworld.c:271-276)
+                    // puts `ComputeWhiteOutMoneyLoss()` in `gStringVar1`,
+                    // which the whiteout texts read as `{STR_VAR_1}`.
+                    self.script_strings[0] = self.whiteout_money_loss().to_string();
+                }
+                "SetCB2WhiteOut" => {
+                    // `SetCB2WhiteOut` (src/field_specials.c): the field
+                    // switches to `CB2_WhiteOut`. The tick above completes it
+                    // once this run steps out.
+                    self.pending_cb2_whiteout = true;
+                }
+                "Script_FadeOutMapMusic" => {
+                    // `Script_FadeOutMapMusic` (src/field_screen_effect.c:
+                    // 214-227): `Overworld_FadeOutMapMusic` then the script
+                    // waits for the music to stop (`BGMusicStopped`).
+                    self.sfx.fade_music(8, false);
+                    run.delay = 128;
+                    return ScriptFlow::Wait;
+                }
                 // The Pokémon Center chain (M575): `HealPlayerParty` heals the
                 // team and re-arms the whiteout point, exactly what the port's
                 // hand-written nurse used to do — the script is the authority
@@ -21957,12 +22015,17 @@ impl FireRedGame {
             self.sfx.play(firered_data::sfx::SE_FIELD_POISON);
         }
         if poison_fainted {
-            if self.party.iter().all(|m| m.hp == 0) {
-                self.whiteout();
-            } else {
-                self.notice =
-                    Some("A POKéMON fainted from poison! Hurry to a POKéMON CENTER!".into());
-            }
+            // `UpdatePoisonStepCounter` TRUE → `ScriptContext_SetupScript(
+            // EventScript_FieldPoison)` (src/field_control_avatar.c:665-668):
+            // the script itself does the faint bookkeeping ("… fainted…" and
+            // the poison cleared), decides whether the party is down, prints
+            // the whiteout text and hands the screen to `CB2_WhiteOut`
+            // (M710).
+            self.start_script_at(
+                "EventScript_FieldPoison",
+                "EventScript_FieldPoison",
+                None,
+            );
         }
 
         // Safari Zone: every completed step costs one of the 600
@@ -30916,6 +30979,13 @@ mod tests {
             "StartOldManTutorialBattle",
             "DoPokemonLeagueLightingEffect",
             "EnterColosseumPlayerSpot",
+            // M710: the field-poison chain (a faint's bookkeeping, the money
+            // the whiteout will cost, the hand-off to CB2_WhiteOut, and the
+            // map music fading out before the fade to black).
+            "TryFieldPoisonWhiteOut",
+            "OverworldWhiteOutGetMoneyLoss",
+            "SetCB2WhiteOut",
+            "Script_FadeOutMapMusic",
         ];
         let mut g = game_on("PalletTown", 5, 6);
         for label in firered_data::object_scripts::runnable_labels() {
@@ -42212,10 +42282,58 @@ mod tests {
             });
         assert!(firered_data::sfx::se_for(cue.id).is_some(), "it has a sample");
         // Five steps later the next point faints the mon — the whole party
-        // wipes: whiteout.
+        // wipes, and the port runs the ROM's own chain (M710):
+        // `EventScript_FieldPoison` → `TryFieldPoisonWhiteOut` (the faint,
+        // its poison cleared, VAR_RESULT TRUE) → `checkmoney` →
+        // `Text_WhitedOutLostMoney` → fade → `CB2_WhiteOut`.
         for _ in 0..5 {
             step(&mut g, GbButton::Left, STEP);
         }
+        assert_eq!(
+            g.script_run.as_ref().map(|r| r.label.as_str()),
+            Some("EventScript_FieldPoison"),
+            "the field-poison script took over"
+        );
+        assert!(
+            g.notice.as_deref().unwrap_or("").contains("fainted…"),
+            "the ROM's faint line (`gText_PkmnFainted3`): {:?}",
+            g.notice
+        );
+        assert_eq!(g.party[0].status, None, "FaintFromFieldPoison clears it");
+        // Page the whiteout box like a player and let the scene run out.
+        let mut saw_whiteout_text = false;
+        for _ in 0..6000 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text();
+                let poison_chain = g
+                    .script_run
+                    .as_ref()
+                    .map(|r| r.label == "EventScript_FieldPoison")
+                    .unwrap_or(false);
+                if poison_chain {
+                    assert!(
+                        t.contains("is out of usable"),
+                        "the ROM's own whiteout text: {t}"
+                    );
+                    assert!(
+                        t.contains("panicked and lost ¥"),
+                        "with the money the field is about to lose: {t}"
+                    );
+                    saw_whiteout_text = true;
+                }
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 4);
+            }
+            if g.whiteouts > 0
+                && g.whiteout_text.is_none()
+                && g.dialogue.is_none()
+                && g.script_run.is_none()
+            {
+                break;
+            }
+        }
+        assert!(saw_whiteout_text, "the field whiteout text ran before the warp");
         assert_eq!(g.map.name(), heal_point.0, "warped to the heal point");
         assert_eq!(g.party[0].hp, g.party[0].max_hp, "party healed");
         assert!(g.money < start_money, "whiteout costs money");
@@ -42226,6 +42344,35 @@ mod tests {
         let mut g3 = FireRedGame::new("Route4").unwrap();
         g3.load_save(&save);
         assert_eq!(g3.last_heal, Some(heal_point));
+    }
+
+    /// 场地毒只倒下一只时（`TryFieldPoisonWhiteOut` 走 `VAR_RESULT FALSE`
+    /// 那支）：印 `gText_PkmnFainted3` 那句、把它的中毒清掉，**不**白屏
+    /// （`EventScript_FieldPoison` 的 `releaseall` + `end`）。
+    #[test]
+    fn a_poison_faint_that_is_not_a_wipe_only_warns() {
+        let mut g = game_on("Route4", 12, 6);
+        g.party.push(Mon::new(&g.pokedex, "PIDGEY", 8, &["GUST"]));
+        g.party[0].status = Some(firered_data::StatusCondition::Poison);
+        g.party[0].hp = 1;
+        g.vars.set("VAR_POISON_STEP_COUNTER", 4);
+        let whiteouts = g.whiteouts;
+        step(&mut g, GbButton::Right, STEP);
+        assert_eq!(g.party[0].hp, 0, "the point landed");
+        // `VAR_RESULT FALSE` takes the script's `releaseall` + `end` with no
+        // box at all — the faint line came from the special
+        // (`ShowFieldMessage(gText_PkmnFainted3)`), which the port shows on its
+        // notice banner; it runs to the end in the same frame.
+        assert!(
+            g.notice.as_deref().unwrap_or("").contains("fainted…"),
+            "the faint line: {:?}",
+            g.notice
+        );
+        assert!(g.script_run.is_none(), "the chain is through");
+        idle_frames(&mut g, 6);
+        assert_eq!(g.whiteouts, whiteouts, "no whiteout");
+        assert_eq!(g.party[0].status, None, "its poison is gone");
+        assert_eq!(g.party[1].hp, g.party[1].max_hp, "the healthy one is untouched");
     }
 
     /// M705：白屏醒来的那一刻 —— `SetWhiteoutRespawnWarpAndHealerNpc`
@@ -48917,6 +49064,14 @@ impl FireRedGame {
         }
         self.tick_cutscene();
         self.tick_script_run();
+        // `SetCB2WhiteOut` (M710): the field-poison script handed the screen
+        // to `CB2_WhiteOut`, which resets the script context (src/overworld.c:
+        // 1552-1556) — the run goes with it and the whiteout follows.
+        if self.pending_cb2_whiteout {
+            self.pending_cb2_whiteout = false;
+            self.script_run = None;
+            self.whiteout();
+        }
         // Tileset animations tick with the field whatever else is up
         // (`UpdateTilesetAnimations` runs from the overworld's own callback,
         // so the flowers and water keep moving behind a message box or a menu
