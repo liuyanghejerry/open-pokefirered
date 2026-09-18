@@ -18,6 +18,14 @@ pub const SWAP_TEXT: &[u8] = include_bytes!("../../../assets/naming/swap_text.bi
 pub const BACK_BUTTON: &[u8] = include_bytes!("../../../assets/naming/back_button.bin");
 pub const OK_BUTTON: &[u8] = include_bytes!("../../../assets/naming/ok_button.bin");
 
+/// The buttons' flashing rings: the pixels `TryStartButtonFlash` repaints
+/// (`GetButtonPalOffset`'s entry 14, src/naming_screen.c:989) — the same
+/// (57,57,57) the sheets' other dark pixels use, which the flash never
+/// touches.
+pub const SWAP_FRAME_RING: &[u8] = include_bytes!("../../../assets/naming/swap_frame_ring.bin");
+pub const BACK_BUTTON_RING: &[u8] = include_bytes!("../../../assets/naming/back_button_ring.bin");
+pub const OK_BUTTON_RING: &[u8] = include_bytes!("../../../assets/naming/ok_button_ring.bin");
+
 /// The entry line's marker and its empty-slot underscore (`input_arrow`,
 /// `underscore`, both 8x8 in `page_swap_others.pal`).
 pub const INPUT_ARROW: &[u8] = include_bytes!("../../../assets/naming/input_arrow.bin");

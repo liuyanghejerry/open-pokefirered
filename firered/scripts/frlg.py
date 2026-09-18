@@ -934,8 +934,9 @@ def give_starter(g, species="CHARMANDER", level=5):
 def m01_boot(g, taps=300):
     """Drive the full new-game cut-scene from a fresh overworld: A through
     the controls-guide/Pikachu/Oak pages, END on both naming keyboards
-    (down×4 → right×2 → A picks the END button; empty input confirms the
-    decomp default RED / BLUE), ending with control in the bedroom."""
+    (seven A's, then down to key row 3 and LEFT — the cursor's button column
+    — picks the OK button; empty input confirms the decomp default
+    RED / BLUE), ending with control in the bedroom."""
     g.cmd(cmd="newgame")
     named = 0
     for _ in range(taps):
@@ -947,7 +948,11 @@ def m01_boot(g, taps=300):
                 # with A's (the cursor starts on that key), so ours presses A
                 # to type before walking to END. Mismatched names would show up
                 # in every screen that prints `{PLAYER}`.
-                g.d.press_sequence(["a"] * 7 + ["down"] * 4 + ["right"] * 2 + ["a"])
+                # The END button is the cursor's own column, bottom row: down
+                # to key row 3, then LEFT off the first key wraps onto it
+                # (`HandleDpadMovement`: x < 0 → the column count,
+                # `sKeyRowToButtonRow[3]` = 2 = OK).
+                g.d.press_sequence(["a"] * 7 + ["down"] * 3 + ["left"] + ["a"])
                 g.step(30)
                 named += 1
             else:
@@ -962,5 +967,5 @@ def m01_boot(g, taps=300):
 
 def end_name_entry(g):
     """Confirm the active naming keyboard via END (defaults RED/BLUE)."""
-    g.d.press_sequence(["down"] * 4 + ["right"] * 2 + ["a"])
+    g.d.press_sequence(["down"] * 3 + ["left"] + ["a"])
     g.step(30)
