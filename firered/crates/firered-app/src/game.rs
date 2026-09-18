@@ -360,6 +360,46 @@ fn hatch_nick_prompt(name: &str) -> String {
     format!("Would you like to nickname the newly\nhatched {name}?")
 }
 
+/// The profile template's own shape (`sEasyChatScreenTemplates`'s
+/// `EASY_CHAT_TYPE_PROFILE` row, src/easy_chat_2.c:310-320): two columns by two
+/// rows — the same numbers `EC_WORDS_COUNT` (`numColumns * numRows`, :429) and
+/// the trainer card's `TRAINER_CARD_PROFILE_LENGTH` agree on.
+const PROFILE_COLUMNS: usize = 2;
+const PROFILE_ROWS: usize = 2;
+
+/// `ConvertEasyChatWordsToString` (src/easy_chat.c:188): one row per line, a
+/// space after each word of a row except the last, and an undefined word
+/// contributes neither text nor a space. The profile's four words therefore
+/// read back as `"W1 W2\nW3 W4"`.
+fn easy_chat_message(words: &[String], columns: usize, rows: usize) -> String {
+    let mut out = String::new();
+    for row in 0..rows {
+        for col in 0..columns {
+            let Some(word) = words.get(row * columns + col) else {
+                continue;
+            };
+            out.push_str(word);
+            if !word.is_empty() && col + 1 < columns {
+                out.push(' ');
+            }
+        }
+        if row + 1 < rows {
+            out.push('\n');
+        }
+    }
+    out
+}
+
+/// `CompareProfileResponseWithPassphrase` (src/easy_chat_2.c:288-295): the
+/// screen's closing words against the Mystery Event passphrase
+/// (`sECPhrase_MysteryEventIsExciting`) — the woman's script takes
+/// `EventScript_GaveSpecialProfile` when they are the same.
+fn profile_matches_passphrase(words: &[String]) -> bool {
+    const PASSPHRASE: [&str; 4] = ["MYSTERY", "EVENT", "IS", "EXCITING"];
+    words.len() == PASSPHRASE.len()
+        && words.iter().zip(PASSPHRASE.iter()).all(|(w, p)| w == p)
+}
+
 /// Cut a window line where the window's own width runs out: the ROM's
 /// `CopyGlyphToWindow` clips each glyph at `window.width * 8` pixels (the
 /// pen keeps advancing, so nothing past the edge is drawn — the nickname
@@ -8482,6 +8522,17 @@ pub struct FireRedGame {
     pub mail_view: Option<MailView>,
     /// The EASY CHAT write-mail screen, if it is up (`DoEasyChatScreen`).
     pub easy_chat: Option<MailWrite>,
+    /// The trainer-card profile's own Easy Chat screen (M742): the Pewter
+    /// Center's "Mystery Event Club" woman runs `Common_ShowEasyChatScreen`
+    /// with `VAR_0x8004 = EASY_CHAT_TYPE_PROFILE`, which is the same picker as
+    /// the mail's with **four** fields (`sEasyChatScreenTemplates`'s profile
+    /// row: `numColumns 2 × numRows 2`, src/easy_chat_2.c:310-320 —
+    /// `TRAINER_CARD_PROFILE_LENGTH` is 4) and a different destination —
+    /// `gSaveBlock1Ptr->easyChatProfile`.
+    pub profile_chat: Option<crate::easy_chat::EasyChat>,
+    /// How many words `profile_chat` writes (the profile template's
+    /// `numColumns * numRows`, src/easy_chat_2.c:429).
+    pub profile_count: usize,
     /// End-credits roll in progress (decomp DoCredits; transient).
     pub credits: Option<CreditsScreen>,
     /// Double battle in progress (BATTLE_TYPE_DOUBLE; transient).
@@ -8546,6 +8597,15 @@ pub struct FireRedGame {
     save_dialog: Option<SaveDialog>,
     /// Player name (empty until the Oak naming screen finishes).
     pub player_name: String,
+    /// `gSaveBlock1Ptr->easyChatProfile` (four Easy Chat words: the profile
+    /// template's `numColumns * numRows`, `TRAINER_CARD_PROFILE_LENGTH`): what
+    /// the Pewter Center's "Mystery Event Club" woman records, and what the
+    /// trainer card prints (M742).
+    pub easy_chat_profile: Vec<String>,
+    /// `msgbox`/`message` labels the corpus does not carry, in the order the
+    /// scripts reached them (M742): a run that hit one ended early, and the
+    /// hint names it. Transient — the audit is the permanent record.
+    pub script_text_gaps: Vec<String>,
     /// `gSaveBlock2Ptr->playerGender`: false = male, the only value the port's
     /// own intro can produce so far (no gender question is built yet); the
     /// MAIL screen's `sGenderPals` and the summary's colours read it.
@@ -8973,6 +9033,8 @@ money: 3000,
             pouch: None,
             mail_view: None,
             easy_chat: None,
+            profile_chat: None,
+            profile_count: 4,
             credits: None,
             double_battle: None,
             tower: None,
@@ -8981,6 +9043,8 @@ money: 3000,
             elevator_menu: None,
             save_dialog: None,
             player_name: String::new(),
+            easy_chat_profile: Vec::new(),
+            script_text_gaps: Vec::new(),
             player_female: false,
             rival_name: String::new(),
             got_bike: false,
@@ -9128,7 +9192,7 @@ money: 3000,
             "pc"
         } else if self.elevator_menu.is_some() {
             "elevator"
-        } else if self.easy_chat.is_some() {
+        } else if self.easy_chat.is_some() || self.profile_chat.is_some() {
             "chat"
         } else if self.mail_view.is_some() {
             "mail"
@@ -9988,6 +10052,7 @@ money: 3000,
             dynamic_warp_origin: self.dynamic_warp_origin.clone(),
             boulder_moves: self.boulder_moves.clone(),
             player_name: self.player_name.clone(),
+            easy_chat_profile: self.easy_chat_profile.clone(),
             player_female: self.player_female,
             rival_name: self.rival_name.clone(),
             got_bike: self.got_bike,
@@ -10041,6 +10106,7 @@ money: 3000,
         self.dynamic_warp_origin = s.dynamic_warp_origin.clone();
         self.boulder_moves = s.boulder_moves.clone();
         self.player_name = s.player_name.clone();
+        self.easy_chat_profile = s.easy_chat_profile.clone();
         self.player_female = s.player_female;
         self.rival_name = s.rival_name.clone();
         self.got_bike = s.got_bike;
@@ -12902,6 +12968,20 @@ money: 3000,
         self.start_script(label, owner)
     }
 
+    /// A `msgbox`/`message` whose label the corpus does not carry: the box
+    /// would have nothing to print, so the miss is named here (once per label)
+    /// and the run ends. `verify_script_coverage.py` already fails on a
+    /// runnable script whose text label is missing; this is the runtime's own
+    /// record, for a label that reached the field anyway (M742).
+    fn note_script_text_gap(&mut self, label: &str) {
+        if self.script_text_gaps.iter().any(|g| g == label) {
+            return;
+        }
+        self.script_text_gaps.push(label.to_string());
+        #[cfg(debug_assertions)]
+        eprintln!("script text gap: `{label}` is not in the corpus");
+    }
+
     /// Start any compiled script — object event or coord/bg trigger (M579).
     /// The runner resolves whichever table carries the label
     /// (`script_for`), so the tower's entry trigger and battle rows run the
@@ -13244,6 +13324,12 @@ money: 3000,
         }
         match run.wait.clone() {
             ScriptWait::None => {}
+            ScriptWait::EasyChat => {
+                if self.profile_chat.is_some() {
+                    self.script_run = Some(run);
+                    return;
+                }
+            }
             ScriptWait::Box => {
                 if self.dialogue.is_some() {
                     self.script_run = Some(run);
@@ -13541,6 +13627,13 @@ money: 3000,
                     firered_data::text_lines::line(arg(0))
                 };
                 let Some(raw) = raw else {
+                    // A label the corpus does not carry prints nothing, and the
+                    // box the ROM would draw for it never opens: the run ends
+                    // here like a falling-off-the-end `return`. That silence is
+                    // what hid `Text_IdLoveToHearYourProfile` behind a
+                    // single-colon label for a while (M742), so the miss is
+                    // named and kept for the tests to read.
+                    self.note_script_text_gap(arg(0));
                     return ScriptFlow::Done;
                 };
                 // `{STR_VAR_n}` is the script string buffer the `buffer*`
@@ -14001,7 +14094,43 @@ money: 3000,
                 // team and re-arms the whiteout point, exactly what the port's
                 // hand-written nurse used to do — the script is the authority
                 // now and this is its own hook.
-                "HealPlayerParty" => {
+                "ShowEasyChatScreen" => {
+                // `ShowEasyChatScreen` (src/easy_chat_2.c:256): `VAR_0x8004`
+                // picks which word array the screen edits. The profile is the
+                // one the field scripts reach (`EASY_CHAT_TYPE_PROFILE`, 0) —
+                // the battle-start/won/lost phrases and the questionnaire are
+                // the other callers. The screen owns the field until the
+                // player saves or backs out, and hands the answer back through
+                // `gSpecialVar_Result` (`WasEasyChatSaved`).
+                if self.vars.get("VAR_0x8004") == 0 {
+                    let seen: Vec<String> = self.dex_seen.clone();
+                    let clear = self.story_flags.iter().any(|f| f == "game_clear");
+                    let national = self.has_flag("FLAG_SYS_NATIONAL_DEX");
+                    let words = self.easy_chat_profile.clone();
+                    let chat = crate::easy_chat::EasyChat::new(&seen, clear, national)
+                        .with_words(&words)
+                        .with_count(self.profile_count);
+                    self.profile_chat = Some(chat);
+                    run.wait = ScriptWait::EasyChat;
+                    return ScriptFlow::Wait;
+                }
+            }
+            "ShowEasyChatMessage" => {
+                // `ShowEasyChatMessage` (src/easy_chat.c:276): lays the *saved*
+                // words of `VAR_0x8004`'s own type out as a message —
+                // `ConvertEasyChatWordsToString` (:188) puts one screen row
+                // after another, a space between the words of a row. The
+                // profile is two columns by two rows (the same template row the
+                // picker uses), so its four words read back as two lines.
+                if self.vars.get("VAR_0x8004") == 0 {
+                    let words = self.easy_chat_profile.clone();
+                    let text = easy_chat_message(&words, PROFILE_COLUMNS, PROFILE_ROWS);
+                    if !text.is_empty() {
+                        self.dialogue = Some(Dialogue::new(&text));
+                    }
+                }
+            }
+            "HealPlayerParty" => {
                     self.heal_party();
                     let (tx, ty) = self.actor.tile();
                     self.last_heal = Some((self.map.name().to_string(), tx, ty));
@@ -29642,6 +29771,70 @@ mod tests {
             g.script_run.as_ref().map(|r| r.wait.clone()));
     }
 
+    /// Press on until a `multichoice` window is up (the script's own menu, as
+    /// opposed to a box's YES/NO row).
+    fn until_multichoice(g: &mut FireRedGame) {
+        for _ in 0..80 {
+            if g.multichoice.is_some() {
+                return;
+            }
+            if g.dialogue.is_some() || g.script_run.is_some() {
+                press(g, GbButton::A);
+            } else {
+                idle_frames(g, 1);
+            }
+        }
+        panic!("no live multichoice window appeared (box {:?}, run {:?})",
+            g.dialogue.as_ref().map(|d| d.text().len()),
+            g.script_run.as_ref().map(|r| r.wait.clone()));
+    }
+
+    /// Walk the woman's opening talk to the profile picker: face her, press A,
+    /// page through `Text_IdLoveToHearYourProfile`, take YES on the
+    /// `multichoice` ask, and page through `Text_WhatsYourProfile` until the
+    /// Easy Chat screen owns the field.
+    fn talk_to_profile_woman(mut g: FireRedGame) -> FireRedGame {
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert!(g.script_run.is_some(), "her script took the talk");
+        until_multichoice(&mut g);
+        press(&mut g, GbButton::A); // YES is the first row
+        for _ in 0..12 {
+            if g.profile_chat.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(g.profile_chat.is_some(), "the profile picker opened");
+        // The press that opened the screen can already have reached it, so a
+        // cursor inside a list is walked back out to the fields: B leaves a
+        // list without changing anything (`SelectWordCursorAction`).
+        for _ in 0..4 {
+            if g.profile_chat.as_ref().unwrap().stage == crate::easy_chat::Stage::Field {
+                break;
+            }
+            chat_press(&mut g, GbButton::B);
+        }
+        assert_eq!(
+            g.profile_chat.as_ref().unwrap().stage,
+            crate::easy_chat::Stage::Field
+        );
+        g
+    }
+
+    /// A, A, A on the field the cursor rests on: the group list, its word
+    /// list, and the word dropped into the field.
+    fn fill_profile_field(g: &mut FireRedGame) {
+        for _ in 0..3 {
+            chat_press(g, GbButton::A);
+        }
+        assert_eq!(
+            g.profile_chat.as_ref().unwrap().stage,
+            crate::easy_chat::Stage::Field,
+            "placing a word hands the screen back"
+        );
+    }
+
     /// Can `n` (1..=15) sits at (1 + 2*((n-1) % 5), 10 + 2*((n-1)/5)): stand
     /// under it and press A, the way a player reads a trash can. Any message
     /// box still open from a previous can is dismissed first.
@@ -31536,6 +31729,8 @@ mod tests {
             "QuestLog_CutRecording",
             "SetFlavorTextFlagFromSpecialVars",
             "HealPlayerParty",
+            "ShowEasyChatScreen",
+            "ShowEasyChatMessage",
             "SetUsedPkmnCenterQuestLogEvent",
             "IsPlayerNotInTrainerTowerLobby",
             "BufferUnionRoomPlayerName",
@@ -32900,6 +33095,7 @@ mod tests {
             smashed_rocks: vec![],
             money: 3000,
             player_name: "RED".into(),
+            easy_chat_profile: Vec::new(),
             rival_name: "BLUE".into(),
             got_bike: false,
             safari_active: false,
@@ -40633,6 +40829,138 @@ mod tests {
         assert_eq!(px(&fb, size, 0), [255, 255, 255], "the second block's corner");
         assert_eq!(px(&fb, 2 * size - 1, 0), [255, 255, 255], "…and its own stretch");
         assert_eq!(px(&fb, 2 * size, 0), [255, 0, 0], "the field beyond");
+    }
+
+    /// The Pewter Center's "Mystery Event Club" woman (M742): her corpus script
+    /// (`MysteryEventClub_EventScript_Woman`) runs the profile flow — the
+    /// `multichoice` ask, the Easy Chat picker with the profile's own **four**
+    /// fields (`EASY_CHAT_TYPE_PROFILE`), and a cancel that records nothing.
+    #[test]
+    fn the_profile_woman_records_the_trainer_card_profile() {
+        let mut g = game_on("PewterCity_PokemonCenter_1F", 13, 3);
+        let mut g = talk_to_profile_woman(g);
+        let chat = g.profile_chat.as_ref().expect("the profile picker opened");
+        assert_eq!(chat.count, 4, "the profile writes four words, not nine");
+        // Straight back out: B asks the screen's own cancel question and YES
+        // takes it (`Cancel_HandleYesNoMenu`: `gSpecialVar_Result = 0`).
+        chat_press(&mut g, GbButton::B);
+        chat_press(&mut g, GbButton::A);
+        assert!(g.profile_chat.is_none(), "the picker handed the field back");
+        assert_eq!(g.vars.get("VAR_RESULT"), 0, "B cancels (`WasEasyChatSaved`)");
+        // The screen's teardown is where the ROM sets the trainer-card flag
+        // and answers the passphrase in `VAR_0x8004` — a cancel still does
+        // both (src/easy_chat_2.c:191-198).
+        assert!(g.has_flag("FLAG_SYS_SET_TRAINER_CARD_PROFILE"), "the flag is set");
+        assert_eq!(g.vars.get("VAR_0x8004"), 1, "the typed words are not the passphrase");
+        assert!(g.easy_chat_profile.is_empty(), "nothing was recorded");
+        assert!(g.script_text_gaps.is_empty(), "every line she says is in the corpus");
+        // `EventScript_CancelGiveProfile`'s own line, from the corpus.
+        let mut said = Vec::new();
+        for _ in 0..12 {
+            if let Some(d) = g.dialogue.as_ref() {
+                said.push(d.text().to_string());
+            }
+            if g.script_run.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(
+            said.iter().any(|t| t.starts_with("Oh, you've decided not to?")),
+            "the cancel branch speaks: {said:?}"
+        );
+        // And the flag now routes her to the "we meet again" opening
+        // (`goto_if_set FLAG_SYS_SET_TRAINER_CARD_PROFILE`).
+        let mut g = talk_to_profile_woman(g);
+        let chat = g.profile_chat.as_ref().expect("the second talk opens the picker after the ask");
+        assert_eq!(chat.count, 4);
+    }
+
+    /// The same woman, written through: four words committed, `VAR_RESULT`
+    /// TRUE, and the profile read back two words to a line
+    /// (`ConvertEasyChatWordsToString`'s own layout).
+    #[test]
+    fn the_profile_woman_writes_the_profile_through() {
+        let mut g = game_on("PewterCity_PokemonCenter_1F", 13, 3);
+        let mut g = talk_to_profile_woman(g);
+        // Four fields, each filled with the first group's first word: A on a
+        // field opens the group list, A on the group its word list, A on the
+        // word drops it in and hands the screen back. The cursor walks the
+        // 2 × 2 grid — down to the second row, right along it, up again.
+        for step in [GbButton::Down, GbButton::Right, GbButton::Up] {
+            fill_profile_field(&mut g);
+            chat_press(&mut g, step);
+        }
+        fill_profile_field(&mut g);
+        let typed = g.profile_chat.as_ref().unwrap().committed();
+        let first = typed[0].clone();
+        assert!(!first.is_empty(), "a word landed in every field");
+        assert!(typed.iter().all(|w| *w == first), "all four are the same word: {typed:?}");
+        // START asks "Your PROFILE / Is as shown okay?"; YES writes it.
+        chat_press(&mut g, GbButton::Start);
+        chat_press(&mut g, GbButton::A);
+        assert!(g.profile_chat.is_none(), "the picker handed the field back");
+        assert!(g.has_flag("FLAG_SYS_SET_TRAINER_CARD_PROFILE"), "the flag is set");
+        assert_eq!(g.vars.get("VAR_RESULT"), 1, "a changed message is a write");
+        assert_eq!(g.easy_chat_profile.len(), 4, "the profile holds four words");
+        assert!(g.easy_chat_profile.iter().all(|w| *w == first), "what was typed");
+        // `EventScript_GaveProfile` reads it back out (two words to a line),
+        // waits out an 80-frame `delay`, and closes on
+        // `Text_ProfileSaysSomethingAboutYou`.
+        let mut said: Vec<String> = Vec::new();
+        for _ in 0..240 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text().to_string();
+                let closing = t.starts_with("Hmhm");
+                if said.last() != Some(&t) {
+                    said.push(t);
+                }
+                if closing {
+                    break;
+                }
+            }
+            if g.script_run.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        let laid_out = format!("{first} {first}\n{first} {first}");
+        assert!(
+            said.iter().any(|t| t.contains(&laid_out)),
+            "the message lays the four words out 2 × 2 ({laid_out:?}): {said:?}"
+        );
+        assert!(
+            said.iter().any(|t| t.starts_with("Hmhm")),
+            "and closes with `Text_ProfileSaysSomethingAboutYou`: {said:?}"
+        );
+    }
+
+    /// A `msgbox` whose label the corpus does not carry is named and the run
+    /// ends (M742) — the silent version of this is what hid the profile
+    /// woman's own text behind a single-colon label.
+    #[test]
+    fn a_msgbox_with_a_label_the_corpus_lacks_is_recorded() {
+        let mut g = game_on("PalletTown", 10, 10);
+        let root = "Route22_NorthEntrance_EventScript_BoulderBadgeGuard";
+        let mut run = ScriptRun {
+            label: root.to_string(),
+            owner: None,
+            frames: vec![(root.to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        };
+        assert!(firered_data::text_lines::line("Text_NotInTheCorpus").is_none());
+        g.stub_stmt = Some(firered_data::object_scripts::Stmt {
+            cmd: "msgbox",
+            args: vec!["Text_NotInTheCorpus"],
+        });
+        assert!(
+            matches!(g.step_script(&mut run), ScriptFlow::Done),
+            "the run ends where the box would have opened"
+        );
+        assert_eq!(g.script_text_gaps, ["Text_NotInTheCorpus"], "and the miss is named");
+        assert!(g.dialogue.is_none(), "no box opened");
     }
 
     /// The trainer rows' other bodies (M734): the CAVE, WATER and FLASH rows
@@ -52824,6 +53152,38 @@ impl FireRedGame {
             }
             return;
         }
+        // The profile's Easy Chat screen takes input while it is up (M742):
+        // the same picker as the mail's, and the script waits on it.
+        if self.profile_chat.is_some() {
+            let mut chat = self.profile_chat.take().unwrap();
+            if chat.update(input) {
+                self.profile_chat = Some(chat);
+            } else {
+                let count = self.profile_count;
+                // The fields as they stood when the screen closed — what the
+                // ROM's own teardown reads (`sEasyChatScreen->ecWordBuffer`),
+                // saved or not.
+                let typed = chat.committed();
+                let wrote = chat.wrote;
+                if wrote {
+                    self.easy_chat_profile = typed.iter().take(count).cloned().collect();
+                }
+                // `ShowEasyChatScreen` hands the answer back through
+                // `gSpecialVar_Result` (`WasEasyChatSaved`).
+                self.vars.set("VAR_RESULT", if wrote { 1 } else { 0 });
+                // `Task_RunEasyChat`'s last state (src/easy_chat_2.c:191-198):
+                // the profile screen's teardown sets the trainer-card flag and
+                // answers the Mystery Event passphrase in `VAR_0x8004` — a 0
+                // there means the player *typed* the passphrase, which the
+                // woman's script jokes about (`EventScript_GaveSpecialProfile`).
+                self.set_flag("FLAG_SYS_SET_TRAINER_CARD_PROFILE");
+                self.vars.set(
+                    "VAR_0x8004",
+                    if profile_matches_passphrase(&typed) { 0 } else { 1 },
+                );
+            }
+            return;
+        }
         // The MAIL read view takes input while it is up (`ShowMailCB_WaitButton
         // → ShowMailCB_Teardown` hands the screen to its saved callback).
         if self.mail_view.is_some() {
@@ -56235,6 +56595,11 @@ impl FireRedGame {
             }
         }
 
+        // The profile's Easy Chat screen takes the whole screen too (M742).
+        if let Some(chat) = &self.profile_chat {
+            crate::easy_chat::draw(fb, chat);
+            return;
+        }
         // The EASY CHAT write screen takes the whole screen (`DoEasyChatScreen`).
         if let Some(write) = &self.easy_chat {
             crate::easy_chat::draw(fb, &write.screen);
@@ -56944,6 +57309,9 @@ enum ScriptWait {
     None,
     /// A message box is up: the script resumes when the player closes it.
     Box,
+    /// `special ShowEasyChatScreen`: the picker owns the field until the
+    /// player saves or backs out (M742).
+    EasyChat,
     /// A battle this script started (by trainer id).
     Battle(String),
     /// `waitmovement`: the movement tasks in flight.

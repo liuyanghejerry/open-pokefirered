@@ -397,7 +397,7 @@
  },
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1224,
+ "runnable": 1225,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "gap": null,
@@ -37817,8 +37817,8 @@
    }
   },
   "MysteryEventClub_EventScript_Woman": {
-   "gap": "special ShowEasyChatScreen",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "Common_ShowEasyChatScreen": [
      [

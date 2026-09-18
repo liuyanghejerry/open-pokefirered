@@ -52,7 +52,9 @@ pub const LIST_BOX: (i32, i32, i32, i32) = (8, 80, 184, 80);
 pub const MENU_ROWS: usize = 4;
 /// `gText_DelAllCancelOk`'s own tabs, window-relative.
 pub const FOOTER_TABS: [i32; 3] = [0, 0x57, 0xA4];
-/// The two words a row holds, and the rows the mail's nine words take.
+/// The two words a row holds, and the rows the mail's nine words take. The
+/// profile's template is the same two columns over two rows (M742) — its own
+/// grid is `menu_rows()`, derived from the screen's field count.
 pub const COLUMNS: i32 = 2;
 pub const ROWS: i32 = 5;
 
@@ -125,6 +127,11 @@ pub struct EasyChat {
     open_group: Option<usize>,
     /// The YES/NO: which question and whether the cursor is on YES.
     pub(crate) yes_no: Option<(Dialog, bool)>,
+    /// How many fields this screen writes — the ROM's `EC_WORDS_COUNT`
+    /// (`numColumns * numRows` of the screen's own template row,
+    /// src/easy_chat_2.c:429): the mail's 2 × 5, the trainer-card profile's
+    /// 2 × 2 (`TRAINER_CARD_PROFILE_LENGTH`).
+    pub(crate) count: usize,
     /// `gSpecialVar_Result`.
     pub(crate) wrote: bool,
     /// The screen is finished and the caller takes over.
@@ -151,6 +158,7 @@ impl EasyChat {
             groups.push(db.groups().iter().position(|g| g.id == "POKEMON2").expect("POKEMON2"));
         }
         Self {
+            count: 9,
             fields: [None; 9],
             initial: [None; 9],
             stage: Stage::Field,
@@ -185,12 +193,25 @@ impl EasyChat {
         self
     }
 
+    /// The screen's own field count (M742): the mail writes nine, the
+    /// trainer-card profile four (`EASY_CHAT_TYPE_PROFILE`'s template row).
+    pub fn with_count(mut self, count: usize) -> Self {
+        self.count = count;
+        self
+    }
+
     fn find_word(&self, word: &str) -> Option<(usize, usize)> {
         ec::WordDb::shared()
             .groups()
             .iter()
             .enumerate()
             .find_map(|(gi, g)| g.words.iter().position(|w| w == word).map(|wi| (gi, wi)))
+    }
+
+    /// The main grid's row count for this screen's field count — the ROM's
+    /// template `numRows`: 5 for the mail, 2 for the profile.
+    fn menu_rows(&self) -> i32 {
+        (self.count as i32 + COLUMNS - 1) / COLUMNS
     }
 
     /// The field's own word, if it has one.
@@ -226,9 +247,12 @@ impl EasyChat {
         words
     }
 
-    /// The nine words as the mail stores them (`CommitECWords`).
+    /// The words as the screen stores them (`CommitECWords`): one entry per
+    /// field, empty where the field has none.
     pub fn committed(&self) -> Vec<String> {
-        (0..9).map(|i| self.field_text(i).unwrap_or("").to_string()).collect()
+        (0..self.count)
+            .map(|i| self.field_text(i).unwrap_or("").to_string())
+            .collect()
     }
 
     /// `HasECMessageChanged`.
@@ -404,7 +428,10 @@ impl EasyChat {
                         return false;
                     }
                     Dialog::DeleteAll => {
-                        // `DeleteAllECFields` then back to the footer.
+                        // `DeleteAllECFields` then back to the footer: it
+                        // empties the fields the screen shows, and leaves the
+                        // `words` they were loaded from alone — which is what
+                        // makes `HasECMessageChanged` true afterwards.
                         self.fields = [None; 9];
                         self.yes_no = None;
                         self.stage = Stage::Footer;
@@ -451,13 +478,14 @@ impl EasyChat {
                 if !moved {
                     return true;
                 }
+                let rows = self.menu_rows();
                 if self.main_row < 0 {
-                    self.main_row = ROWS;
+                    self.main_row = rows;
                 }
-                if self.main_row > ROWS {
+                if self.main_row > rows {
                     self.main_row = 0;
                 }
-                if self.main_row == ROWS {
+                if self.main_row == rows {
                     self.main_col = self.main_col.clamp(0, 2);
                     self.stage = Stage::Footer;
                     return true;
@@ -501,7 +529,7 @@ impl EasyChat {
                     return true;
                 }
                 if input.is_just_pressed(Up) {
-                    self.main_row = ROWS - 1;
+                    self.main_row = self.menu_rows() - 1;
                     self.main_col = self.main_col.clamp(0, COLUMNS - 1);
                     if self.main_col == 1 && self.main_row == 4 {
                         self.main_col = 0;
@@ -685,7 +713,7 @@ pub fn draw(fb: &mut FrameBuffer, chat: &EasyChat) {
         // The phrase frame window: a white field the words print on.
         let rect = (FRAME_LEFT * 8, FRAME_TOP * 8, FRAME_WIDTH * 8, FRAME_HEIGHT * 8);
         fill(fb, rect, white);
-        for row in 0..ROWS {
+        for row in 0..chat.menu_rows() {
             for col in 0..COLUMNS {
                 let index = (row * COLUMNS + col) as usize;
                 if index >= 9 {

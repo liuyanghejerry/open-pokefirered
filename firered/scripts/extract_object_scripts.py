@@ -113,6 +113,8 @@ SUPPORTED = frozenset(
 # hand-written line the object shows today).
 SPECIALS = frozenset(
     """
+    ShowEasyChatScreen
+    ShowEasyChatMessage
     Script_FacePlayer
     Script_ClearHeldMovement
     QuestLog_CutRecording

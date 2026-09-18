@@ -43,12 +43,12 @@ GAME = ROOT / "crates" / "firered-app" / "src" / "game.rs"
 # Early-map scripts whose corpus label cannot run *yet*, each with what it is
 # waiting on. The audit prints them on every run (and stays green): a recorded
 # decision, not a silent skip.
-EARLY_KNOWN_GAPS = {
-    "MysteryEventClub_EventScript_Woman":
-        "Pewter's Center: the trainer-card profile flow needs `special "
-        "ShowEasyChatScreen` and the profile fields the card prints — a round of "
-        "its own",
-}
+#
+# Empty as of M742: the one entry it ever held, Pewter's Center's
+# `MysteryEventClub_EventScript_Woman`, now runs — `special ShowEasyChatScreen`
+# and the profile's own four fields landed, so she belongs to the corpus like
+# every other early-game script. The mechanism stays for the next one.
+EARLY_KNOWN_GAPS: dict = {}
 
 EARLY_OUT_OF_SCOPE = {
     "CableClub_OnResume": "the Union Room's wireless init (no link play in the port)",
