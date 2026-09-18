@@ -95,20 +95,39 @@ class Session:
         return self.g.interact()
 
     def take_itemball(self, map_name, x, y, item):
-        """Stand below the item ball at (x, y), face it, press A. The
-        remake answers with a notice banner (no dialogue box); when a
-        dialogue does open, page it through and return its text."""
+        """Stand below the item ball at (x, y), face it, press A, and page the
+        pickup scene out. Since M749 that scene is the ROM's own
+        (`finditem` → `Std_FindItem` → `EventScript_PickUpItem`): its fanfare's
+        wait is a *delay*, so leaning on A alone is not enough — the loop below
+        idles between presses. Returns the dialogue text when one opened
+        (`Text_FoundOneItem` / `Text_ObtainedTheX` / `Text_TooBadBagFull`…),
+        else the notice banner a hand-written scene would leave."""
         self.g.cmd(cmd="warp", map=map_name, x=x, y=y + 1)
         self.g.step(20)
         self.g.wait("control_ready", 300)
         self.g.face("up")
         self.g.d.press("a")
         self.g.step(6)
-        st = self.g.st()
-        if st["mode"] == "dialog":
-            return self.g.interact()
-        require(st["mode"] == "overworld", f"pickup stuck in {st['mode']}")
-        return st.get("notice", "")
+        # Every box the scene shows is collected, not just the last one: the
+        # no-room pair is two boxes in a row ("Obtained the X!" then "Too bad!
+        # The BAG is full…").
+        boxes: list[str] = []
+        last = None
+        for _ in range(240):
+            st = self.g.st()
+            if st["mode"] == "dialog":
+                page = " ".join(st.get("dtext") or [])
+                if page and page != last:
+                    boxes.append(page)
+                    last = page
+                    continue
+                self.g.tap("a")
+            elif boxes:
+                break
+            else:
+                self.g.step(3)
+        require(self.g.st()["mode"] != "dialog", "the pickup box never closed")
+        return " ".join(" ".join(boxes).split()) if boxes else self.g.st().get("notice", "")
 
 
 @case("pallet-npc-dialogue-parity")
@@ -180,6 +199,38 @@ def route2_ether(s):
     require(not [n for n in s.g.d.npcs() if n.get("item") == "ETHER"],
             "ball returned after restart")
     s.observe("after restart")
+
+
+@case("full-bag-pickup-leaves-the-ball")
+def full_bag_pickup(s):
+    """A stack with no room leaves the ball on the ground (M744/M745):
+    `Std_FindItem` (data/scripts/obtain_item.inc:104-120) sends a full pocket
+    to `EventScript_NoRoomToPickUpItem` (:142-146) — "Obtained the X!" then
+    "Too bad! The BAG is full…" — and clears `VAR_RESULT`, which is what the
+    ball's own script reads before `removeobject VAR_LAST_TALKED`. Setup: the
+    PARALYZE HEAL stack goes to `MAX_ITEM_QUANTITY` (999 = the starter's 1 +
+    998), FR/LG's own ceiling (src/item.c:186-191)."""
+    # `give_item` is capped at a byte a call, so the stack is walked up to the
+    # ceiling in chunks.
+    need = 999 - s.qty("PARALYZE_HEAL")
+    while need > 0:
+        chunk = min(need, 255)
+        s.g.cmd(cmd="give_item", item="PARALYZE_HEAL", qty=chunk)
+        need -= chunk
+    s.g.step(4)
+    require(s.qty("PARALYZE_HEAL") == 999, f"setup: bag {s.g.st()['bag']}")
+    text = s.take_itemball("MtMoon_1F", 2, 22, "PARALYZE_HEAL")
+    s.observe("no room")
+    require("Too bad!" in text, f"the no-room line, got {text!r}")
+    require("BAG is full" in text, f"the no-room line, got {text!r}")
+    require(s.qty("PARALYZE_HEAL") == 999, "the bag changed anyway")
+    require([n for n in s.g.d.npcs() if n.get("item") == "PARALYZE_HEAL"],
+            "the ball left the ground with no room for it")
+    # The ball is still there for a player with room: spend one and it goes.
+    # (`take_item` is not a debug verb — the ball itself is what is re-checked,
+    # so the failure above is the whole of this case's own claim.)
+    require("Obtained the" in text,
+            f"`Text_ObtainedTheX` opens the no-room pair, got {text!r}")
 
 
 @case("mart-buy-potion-and-insufficient-funds")

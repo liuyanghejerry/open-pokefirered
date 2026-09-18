@@ -27707,6 +27707,10 @@ mod tests {
         assert_eq!(g.bag.count("PARALYZE_HEAL"), 1); // starter bag has 1
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
+        // The pickup is the ROM's own scene since M749 (`finditem` →
+        // `Std_FindItem`): its fanfare wait is a delay, so the scene needs
+        // frames as well as the presses its two boxes take.
+        drive_scene(&mut g, 600);
         assert_eq!(g.bag.count("PARALYZE_HEAL"), 2, "picked up");
         assert!(g.bag.count("PARALYZE_HEAL") == 2);
         // Object removed from the NPC list.
@@ -28337,6 +28341,7 @@ mod tests {
         let mut g2 = game_on("Route24", 11, 5);
         press(&mut g2, GbButton::Up);
         press(&mut g2, GbButton::A);
+        drive_scene(&mut g2, 600); // the ROM's own pickup scene (M749)
         assert_eq!(
             g2.flags.get("FLAG_HIDE_ROUTE24_TM45"),
             Some(true),
@@ -29963,6 +29968,22 @@ mod tests {
         panic!("no message box appeared within {budget} frames");
     }
 
+    /// Drive a running script scene out: presses for its boxes, idle frames
+    /// for its delays (a fanfare's wait is a `delay`, not a press) — the shape
+    /// the item scenes and the gift scenes take.
+    fn drive_scene(g: &mut FireRedGame, budget: usize) {
+        for _ in 0..budget {
+            if g.script_run.is_none() && g.dialogue.is_none() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(g, GbButton::A);
+            } else {
+                idle_frames(g, 1);
+            }
+        }
+    }
+
     /// Tap A until the box is gone (the port's Dialogue needs one tap to
     /// finish the reveal and one to close).
     fn close_box(g: &mut FireRedGame) {
@@ -30275,6 +30296,7 @@ mod tests {
         g.teleport(11, 6);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
+        drive_scene(&mut g, 600); // the ROM's own pickup scene (M749)
         assert_eq!(
             g.bag.count("RARE_CANDY"),
             1,
@@ -33280,6 +33302,7 @@ mod tests {
         let mut g = game_on("SafariZone_SecretHouse", 6, 6);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
+        drive_scene(&mut g, 600); // the giver's own `giveitem` scene (M745/M749)
         assert_eq!(g.bag.count("HM03"), 1, "secret house gives HM03");
         // SURF compatibility uses the decomp TMHM bitmaps now, so the lead
         // must be a water learner (SQUIRTLE) for the bag teach to apply.
@@ -54649,6 +54672,16 @@ impl FireRedGame {
                             .script
                             .contains("BerryForest_EventScript_Lostelle"))
                     {
+                        // The ball's own script is `finditem ITEM_X` (M745) —
+                        // the ROM's pickup scene: `checkitemspace`, the fanfare,
+                        // "found one X!" and the put-away box, and the
+                        // `removeobject` that only a *successful* pickup runs.
+                        // The executor takes it when the whole script is
+                        // runnable; the hand-written shortcut below stays for a
+                        // ball whose script the corpus does not carry.
+                        if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                            return;
+                        }
                         self.pick_up_item(i, &item);
                         return;
                     }
