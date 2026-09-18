@@ -36,6 +36,13 @@ GAME = ROOT / "crates" / "firered-app" / "src" / "game.rs"
 # Early-map scripts the port answers from its own field code instead of by
 # running the corpus label — the audit carries them as hand-written rather
 # than as gaps, each with the reason.
+# Labels early maps name but which belong to a facility the port does not have
+# at all — it is a single-player port, so the Cable Club's own wireless resume
+# is out of scope rather than missing.
+EARLY_OUT_OF_SCOPE = {
+    "CableClub_OnResume": "the Union Room's wireless init (no link play in the port)",
+}
+
 EARLY_HAND_WRITTEN = {
     "PalletTown_PlayersHouse_2F_EventScript_PC":
         "the bedroom PC opens from the port's own field path (M654), the corpus "
@@ -131,16 +138,34 @@ def check(scripts=None, texts=None, rows=None, game_src=None):
     # aligns first.
     early_gaps, early_hand = [], []
     other_tables = [json.loads(path.read_text()) for path in (TRIGGERS, MAPS)]
+    in_scope = []
+    # Two ways a script lands in scope: its own label says it belongs to one of
+    # the early maps (their object and trigger scripts), or an early map *names*
+    # it as one of its hooks (the `map_script MAP_SCRIPT_*` rows — the shared
+    # `CableClub_OnResume` is the one that crosses map families).
     for table in [scripts, *other_tables]:
         for label, entry in (table.get("scripts") or {}).items():
             if not isinstance(entry, dict) or entry.get("runnable"):
                 continue
-            if label.split("_MapScripts")[0].split("_EventScript")[0] not in EARLY_MAPS:
-                continue
-            (early_hand
-             if label in EARLY_HAND_WRITTEN
-             or re.search(r'"%s"' % re.escape(label), game_src)
-             else early_gaps).append(f"{label}: {entry.get('gap')}")
+            if label.split("_MapScripts")[0].split("_EventScript")[0] in EARLY_MAPS:
+                in_scope.append((label, label, entry.get("gap")))
+    map_table = (other_tables[1].get("maps") or {})
+    map_scripts = (other_tables[1].get("scripts") or {})
+    for map_name in sorted(EARLY_MAPS):
+        for tag, label in sorted(map_table.get(map_name, {}).items()):
+            entry = map_scripts.get(label)
+            if isinstance(entry, dict) and not entry.get("runnable"):
+                in_scope.append((f"{map_name} {tag} -> {label}", label, entry.get("gap")))
+    seen = set()
+    for row, label, gap in in_scope:
+        if row in seen:
+            continue
+        seen.add(row)
+        (early_hand
+         if label in EARLY_HAND_WRITTEN
+         or label in EARLY_OUT_OF_SCOPE
+         or re.search(r'"%s"' % re.escape(label), game_src)
+         else early_gaps).append(f"{row}: {gap}")
     if early_gaps:
         problems.append(
             "early-game scripts have gaps (%d): %s"
