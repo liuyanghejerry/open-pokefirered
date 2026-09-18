@@ -859,6 +859,9 @@ pub(crate) struct BattleIntro {
     wave: Option<firered_data::battle_transition::WaveState>,
     /// `B_TRANSITION_RIPPLE`'s own clock (M733) — the WATER row's second.
     ripple: Option<firered_data::battle_transition::RippleState>,
+    /// `B_TRANSITION_BLUR`'s own clock (M735) — the FLASH row's first body on
+    /// both sides, the one a darkened cave takes.
+    blur: Option<firered_data::battle_transition::BlurState>,
 }
 
 /// `Task_Intro`'s own length: `CreateIntroTask(0, 0, 2, 2, 2)` steps `tBlend`
@@ -892,6 +895,8 @@ pub(crate) struct TrainerIntro {
     swirl: Option<firered_data::battle_transition::SwirlState>,
     ripple: Option<firered_data::battle_transition::RippleState>,
     grid: Option<firered_data::battle_transition::GridSquaresState>,
+    /// `B_TRANSITION_BLUR`'s own clock (M735) — the FLASH row's first body.
+    blur: Option<firered_data::battle_transition::BlurState>,
     /// The body is over and `FadeScreenBlack` has run: this frame is the black
     /// one, the next clears it and hands the frame to the battle.
     faded: bool,
@@ -19567,6 +19572,7 @@ money: 3000,
             (transition == T::Ripple).then(firered_data::battle_transition::RippleState::new);
         let grid = (transition == T::GridSquares)
             .then(firered_data::battle_transition::GridSquaresState::new);
+        let blur = (transition == T::Blur).then(firered_data::battle_transition::BlurState::new);
         self.trainer_intro = Some(TrainerIntro {
             transition,
             frame: 0,
@@ -19576,6 +19582,7 @@ money: 3000,
             swirl,
             ripple,
             grid,
+            blur,
             faded: false,
         });
         if is_double && self.party.iter().filter(|m| m.hp > 0).count() >= 2 {
@@ -40453,6 +40460,95 @@ mod tests {
         assert!(moved, "the white row was scrolled somewhere else");
     }
 
+    /// The FLASH row's first body (M735): a darkened cave takes `BLUR` — the
+    /// mosaic blocks growing over the field while it fades to black.
+    #[test]
+    fn the_flash_row_plays_the_blur() {
+        // Mt. Moon with the field's flash state up: the map answers the flash
+        // transition type, and a wild mon below the lead's level takes the
+        // row's first body.
+        let mut g = game_on("MtMoon_1F", 5, 5);
+        g.flash_active = true;
+        g.pending_encounter = Some(("ZUBAT".to_string(), 3));
+        let mut input = InputState::new();
+        let mut frames = 0;
+        let mut sizes = Vec::new();
+        loop {
+            input.begin_frame();
+            g.update(&input);
+            frames += 1;
+            if let Some(intro) = &g.encounter_intro {
+                assert_eq!(intro.transition.id(), 0x0A, "the BLUR body");
+                if intro.frame > INTRO_BLINK_FRAMES {
+                    if let Some(blur) = &intro.blur {
+                        sizes.push(blur.mosaic());
+                    }
+                }
+            } else {
+                break;
+            }
+            assert!(frames < 200, "the intro never ended");
+        }
+        assert_eq!(
+            frames,
+            INTRO_BLINK_FRAMES as usize + firered_data::battle_transition::BLUR_FRAMES
+        );
+        assert!(sizes.iter().any(|&s| s >= 2), "the mosaic grew: {sizes:?}");
+        assert!(sizes.iter().all(|&s| (1..=15).contains(&s)), "…and stayed in range");
+        assert!(g.battle.is_some(), "the battle takes the frame");
+
+        // A trainer battle on the same darkened cave reads the same row: the
+        // second body is GRID_SQUARES, already in place from M732.
+        let mut g = game_on("MtMoon_1F", 5, 5);
+        g.flash_active = true;
+        g.party[0].level = 30;
+        g.start_trainer_battle("BUG_CATCHER_RICK");
+        assert_eq!(
+            g.trainer_intro.as_ref().unwrap().transition,
+            firered_data::battle_transition::Transition::Blur
+        );
+        g.party[0].level = 5;
+        let mut g = game_on("MtMoon_1F", 5, 5);
+        g.flash_active = true;
+        g.start_trainer_battle("BUG_CATCHER_RICK");
+        assert_eq!(
+            g.trainer_intro.as_ref().unwrap().transition,
+            firered_data::battle_transition::Transition::GridSquares
+        );
+    }
+
+    /// The blur's own post-pass (M735): each pixel takes the one at its own
+    /// block's corner.
+    #[test]
+    fn the_blur_draws_its_mosaic_blocks() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut blur = firered_data::battle_transition::BlurState::new();
+        for _ in 0..10 {
+            blur.step();
+        }
+        assert!(blur.mosaic() >= 3, "the blocks are up: {}", blur.mosaic());
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(255, 0, 0),
+        );
+        // A single white pixel in the second block of the top row.
+        fb.data[4 * 4..4 * 4 + 4].copy_from_slice(&[255, 255, 255, 255]);
+        fb.data[0..4].copy_from_slice(&[0, 0, 0, 255]);
+        blur_transition(&mut fb, &blur);
+        let px = |fb: &FrameBuffer, x: usize, y: usize| {
+            let o = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
+        };
+        let size = blur.mosaic() as usize;
+        // The block's own corner decides the whole block: the black corner
+        // covers 0..size, the white one the block after it.
+        assert_eq!(px(&fb, 0, 0), [0, 0, 0], "the first block's corner");
+        assert_eq!(px(&fb, size - 1, 0), [0, 0, 0], "…stretched over it");
+        assert_eq!(px(&fb, size, 0), [255, 255, 255], "the second block's corner");
+        assert_eq!(px(&fb, 2 * size - 1, 0), [255, 255, 255], "…and its own stretch");
+        assert_eq!(px(&fb, 2 * size, 0), [255, 0, 0], "the field beyond");
+    }
+
     /// The trainer rows' other bodies (M734): the CAVE, WATER and FLASH rows
     /// reuse the bodies the wild side already plays, picked by the same level
     /// rule.
@@ -51185,6 +51281,32 @@ fn row_offsets(fb: &mut FrameBuffer, rows: &impl VerticalRows) {
     }
 }
 
+/// `B_TRANSITION_BLUR`'s own frame (M735, src/battle_transition.c:1300-1330):
+/// `Blur_Main` grows `REG_MOSAIC`'s block size one step every three frames, and
+/// the GBA's mosaic shows one pixel per block — sampled at the block's own
+/// origin — stretched over it. The port has no mosaic register, so each pixel
+/// takes the one at its block's corner; the palette fade rides the game's own
+/// `fade_level`.
+fn blur_transition(fb: &mut FrameBuffer, blur: &firered_data::battle_transition::BlurState) {
+    let size = blur.mosaic().max(1) as i32;
+    if size <= 1 {
+        return;
+    }
+    let (w, h) = (fb.width() as i32, fb.height() as i32);
+    let mut row = vec![0u8; w as usize * 4];
+    for y in 0..h {
+        let from = (y / size) * size;
+        let Some(src) = fb.row_slice(from as u32) else { continue };
+        row.copy_from_slice(src);
+        let Some(dst) = fb.row_slice_mut(y as u32) else { continue };
+        for x in 0..w {
+            let sx = ((x / size) * size) as usize;
+            let slot = (x as usize) * 4;
+            dst[slot..slot + 4].copy_from_slice(&row[sx * 4..sx * 4 + 4]);
+        }
+    }
+}
+
 pub(crate) fn apply_black_fade(fb: &mut FrameBuffer, y: i32) {
     if y <= 0 {
         return;
@@ -51584,6 +51706,8 @@ impl FireRedGame {
                         .then(firered_data::battle_transition::WaveState::new),
                     ripple: (transition == firered_data::battle_transition::Transition::Ripple)
                         .then(firered_data::battle_transition::RippleState::new),
+                    blur: (transition == firered_data::battle_transition::Transition::Blur)
+                        .then(firered_data::battle_transition::BlurState::new),
                 });
             }
         }
@@ -51672,9 +51796,18 @@ impl FireRedGame {
                     }
                     done
                 }
-                // The rest are still the recorded gap: the ROM's own body
-                // (BLUR, ANGLED_WIPES …) has no port yet, so the blink is all
-                // they play.
+                // `Task_Blur` (M735): the mosaic blocks grow over the field
+                // while the palette fades to black.
+                firered_data::battle_transition::Transition::Blur => {
+                    let done = intro.blur.as_mut().map(|b| b.step()).unwrap_or(true);
+                    if let Some(b) = &intro.blur {
+                        self.fade_level = b.fade() as f32 / 16.0;
+                        self.fade_color = (0.0, 0.0, 0.0);
+                    }
+                    done
+                }
+                // The rest are still the recorded gap (the wild rows' own
+                // ANGLED_WIPES has no body of its own on this side).
                 _ => true,
             };
             if done {
@@ -51732,6 +51865,11 @@ impl FireRedGame {
                 done
             } else if let Some(grid) = &mut intro.grid {
                 grid.step()
+            } else if let Some(blur) = &mut intro.blur {
+                let done = blur.step();
+                self.fade_level = blur.fade() as f32 / 16.0;
+                self.fade_color = (0.0, 0.0, 0.0);
+                done
             } else {
                 true
             };
@@ -55844,6 +55982,11 @@ impl FireRedGame {
                         row_offsets(fb, ripple);
                     }
                 }
+                firered_data::battle_transition::Transition::Blur => {
+                    if let Some(blur) = &intro.blur {
+                        blur_transition(fb, blur);
+                    }
+                }
                 _ => {}
             }
         }
@@ -55870,6 +56013,9 @@ impl FireRedGame {
             }
             if let Some(grid) = &intro.grid {
                 grid_squares(fb, grid);
+            }
+            if let Some(blur) = &intro.blur {
+                blur_transition(fb, blur);
             }
         }
 

@@ -1158,6 +1158,87 @@ impl Default for SwirlState {
     }
 }
 
+/// `Task_Blur`'s own length: `Init`'s own frame, the fifteen mosaic steps three
+/// frames apart, and the palette fade `Blur_End` waits for.
+pub const BLUR_FRAMES: usize = 44;
+
+/// `B_TRANSITION_BLUR` (`Blur_Init/Main/End`, `src/battle_transition.c:1300-1330`)
+/// — the `FLASH` row's *first* body on both sides, and the one a darkened cave
+/// takes when the wild mon is below the lead's level. `Blur_Init` turns the BG
+/// mosaic bits on and `Blur_Main` grows `REG_MOSAIC`'s block size one step
+/// every three frames (its own `(c & 0xF) | ((c & 0xF) << 4)`), starting the
+/// palette fade at step ten and ending once that fade is over.
+pub struct BlurState {
+    /// `tCounter`: the mosaic's own step, one every three frames.
+    counter: u8,
+    delay: i32,
+    fade: Option<PaletteFade>,
+    /// `sBlur_Funcs`' index.
+    state: u8,
+}
+
+impl BlurState {
+    pub fn new() -> Self {
+        Self { counter: 0, delay: 0, fade: None, state: 0 }
+    }
+
+    /// One frame of `Task_Blur`; `true` once the palette fade is over.
+    pub fn step(&mut self) -> bool {
+        if self.state == 0 {
+            // `Blur_Init` returns TRUE, so the frame falls straight into Main.
+            self.state = 1;
+        }
+        if self.state == 1 {
+            if self.delay != 0 {
+                self.delay -= 1;
+            } else {
+                self.delay = 2;
+                self.counter = self.counter.wrapping_add(1);
+                if self.counter == 10 {
+                    // `BeginNormalPaletteFade(PALETTES_ALL, -1, 0, 16, RGB_BLACK)`.
+                    self.fade = Some(PaletteFade::begin(-1));
+                }
+                if self.counter > 14 {
+                    self.state = 2;
+                }
+            }
+            match &mut self.fade {
+                Some(fade) => {
+                    fade.step();
+                }
+                None => {}
+            }
+            return false;
+        }
+        match &mut self.fade {
+            Some(fade) => !fade.step(),
+            None => true,
+        }
+    }
+
+    /// `REG_MOSAIC`'s own block size (`(counter & 0xF) + ((counter & 0xF) << 4)`),
+    /// or zero while the effect has not stepped yet.
+    pub fn mosaic(&self) -> i32 {
+        (self.counter & 0xF) as i32
+    }
+
+    /// The palette fade's progress, 0..=16.
+    pub fn fade(&self) -> u8 {
+        self.fade.map_or(0, |f| f.level())
+    }
+
+    /// `sBlur_Funcs`' index, for the debug protocol.
+    pub fn phase(&self) -> u8 {
+        self.state
+    }
+}
+
+impl Default for BlurState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// `B_TRANSITION_WAVE` (`Wave_Init/Main/End`, `src/battle_transition.c:
 /// 1440-1490`) — the WATER row's *first* body, and the one the port's own
 /// selection already picks for most surfing encounters. Every scanline's own
@@ -1645,6 +1726,31 @@ mod tests {
         for y in 0..WIPE_HEIGHT {
             assert_eq!(w.visible(y as usize), None, "row {y} is gone");
         }
+    }
+
+    #[test]
+    fn the_blur_grows_its_mosaic_and_fades() {
+        let mut b = BlurState::new();
+        // `Blur_Init` + `Main`'s first step: the mosaic is one block.
+        assert!(!b.step());
+        assert_eq!(b.mosaic(), 1);
+        assert_eq!(b.phase(), 1);
+        // A step every three frames, so the size climbs one at a time.
+        let mut sizes = vec![b.mosaic()];
+        let mut steps = 1;
+        loop {
+            steps += 1;
+            let done = b.step();
+            sizes.push(b.mosaic());
+            if done {
+                break;
+            }
+            assert!(steps < 200, "the blur never ended");
+        }
+        assert_eq!(steps, BLUR_FRAMES);
+        assert_eq!(*sizes.iter().max().unwrap(), 15, "the block tops out at fifteen");
+        assert_eq!(sizes.windows(2).filter(|w| w[1] != w[0]).count(), 14, "one step at a time");
+        assert_eq!(b.fade(), 16, "the palette fade ran out");
     }
 
     #[test]
