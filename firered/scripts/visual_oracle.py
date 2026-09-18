@@ -725,6 +725,11 @@ def rom_move_anim_scene_lines(state, png, anim_frame):
     it); our own frame is the same animation frame, whatever its own UI is
     doing — that difference is part of what the scene measures."""
     lines = rom_moves_scene_lines(state, png, png)  # the drive; shots dropped
+    # The 110 is measured, not inherited: at 1-frame resolution the slash
+    # sprite first shows at press+120 and lives 20 frames (five art frames of
+    # four ticks), and the shot at press+127 is at its best alignment with the
+    # port (191 px). 109 costs 196 px and 111 costs 807 px — one frame is a
+    # whole art frame here, so the knob is not free to move.
     return lines[:-4] + [
         "hold A 4",                  # pick the first move (SCRATCH)
         f"wait {110 + anim_frame}",
