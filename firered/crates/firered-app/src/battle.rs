@@ -1407,6 +1407,13 @@ pub struct Battle {
     pub loss_multistring: u8,
     /// Original trainer id / name for the victory banner.
     pub trainer_name: String,
+    /// `{B_TRAINER1_NAME}` — the same name without its class prefix
+    /// (battle_message.c:2050-2085). Only the recall line prints it.
+    pub trainer_name_only: String,
+    /// `sTrainerVictorySpeech` — the line the trainer says when the *player*
+    /// loses. Only an early rival battle loads it (`sEarlyRivalBattleParams`,
+    /// src/battle_setup.c:155-166; the other parameter tables clear it).
+    pub trainer_win_text: Option<String>,
     /// Trainer rostersheet id (`LASS_ROBIN`, `LEADER_BROCK`, ...) — set for
     /// trainer battles so the overworld can record the defeat.
     pub trainer_id: Option<String>,
@@ -1979,6 +1986,8 @@ impl Battle {
             sketched: None,
             is_trainer: false,
             trainer_name: String::new(),
+            trainer_name_only: String::new(),
+            trainer_win_text: None,
             trainer_id: None,
             trainer_last_level: 0,
             trainer_money_mult: 0,
@@ -3476,6 +3485,26 @@ impl Battle {
         4 * self.trainer_last_level as u32 * self.trainer_money_mult
     }
 
+    /// A text's pages as the battle box shows them: `GameText::pages` splits
+    /// on the ROM's own `\p`, and a page carrying more lines than the box
+    /// holds (the `\l` scrolls) is shown in two-line helpings — the port's own
+    /// simplification, noted in the regression docs.
+    fn text_pages(text: &str) -> Vec<Step> {
+        let mut steps = Vec::new();
+        // `GameText` has already cut the text at the ROM's own `\p` (page),
+        // `\n` (row) and `\l` (scroll) breaks, so each `line` is one row.
+        for page in firered_data::font::GameText::new(text).pages() {
+            let mut i = 0;
+            while i < page.lines.len() {
+                let first = page.lines[i].clone();
+                let second = page.lines.get(i + 1).cloned().unwrap_or_default();
+                steps.push(Step::ShowTextPage(first, second));
+                i += 2;
+            }
+        }
+        steps
+    }
+
     /// The lines a trainer win prints **inside** the battle
     /// (`BattleScript_LocalTrainerBattleWon`, data/battle_scripts_1.s:
     /// 2912-2921): "Player defeated\nTRAINER!" (battle_message.c:373), the
@@ -3488,19 +3517,7 @@ impl Battle {
             format!("{}!", self.trainer_name),
         )];
         if let Some(text) = &self.trainer_defeat_text {
-            let pages = firered_data::font::GameText::new(text).pages();
-            for page in pages {
-                // The battle box is two lines: a page with more (the `\l`
-                // scrolls) is shown in two-line helpings — the port's own
-                // simplification, noted in the regression docs.
-                let mut i = 0;
-                while i < page.lines.len() {
-                    let first = page.lines[i].clone();
-                    let second = page.lines.get(i + 1).cloned().unwrap_or_default();
-                    steps.push(Step::ShowTextPage(first, second));
-                    i += 2;
-                }
-            }
+            steps.extend(Self::text_pages(text));
         }
         let prize = self.prize();
         if prize > 0 {
@@ -3526,26 +3543,56 @@ impl Battle {
         self.loss_shown
     }
 
-    /// The lines a loss prints **inside** the battle
-    /// (`BattleScript_LocalBattleLost`, data/battle_scripts_1.s:2925-2947).
-    /// Both branches are `printstring` + `waitmessage` pairs; `\p` separates
-    /// the pages inside a string.
-    ///
-    /// A wild loss prints `sText_PlayerWhiteout` (battle_message.c:74) and
-    /// then `sText_PlayerPanicked` (:75) — the money string is skipped when
-    /// the amount is zero (`getmoneyreward`, battle_script_commands.c:
-    /// 5415-5418). A trainer loss jumps to `BattleScript_LocalBattleLostEnd`
-    /// (:2940) and prints `sText_PlayerWhiteoutAgainstTrainer` (:76) and
-    /// `sText_PlayerPaidAsPrizeMoney` (:77) instead.
+    /// The lines a loss prints **inside** the battle. An early rival fight
+    /// takes `BattleScript_RivalBattleLost` (data/battle_scripts_1.s:2949-
+    /// 2962); everything else takes `BattleScript_LocalBattleLost`
+    /// (:2925-2947) whose two branches are `printstring` + `waitmessage`
+    /// pairs (`\p` separates the pages inside a string).
     fn loss_steps(&self) -> Vec<Step> {
-        // `BattleScript_RivalBattleLost` (data/battle_scripts_1.s:2949-2962):
-        // an early rival fight prints the rival's own win speech and then
-        // `end2`s — only CHOOSER 2 falls through to the whiteout pages. The
-        // port does not carry the win speech yet, so the heal-after case
-        // prints nothing rather than the wrong pages (docs/regression-m703).
-        if self.loss_multistring == 1 {
-            return Vec::new();
+        if self.loss_multistring != 0 {
+            return self.rival_loss_steps();
         }
+        self.whiteout_pages()
+    }
+
+    /// `BattleScript_RivalBattleLost`: the winner recalls its mon (unless it
+    /// fainted too — `jumpifhasnohp BS_ATTACKER`, and `gBattlerAttacker` is
+    /// the opponent in a player loss, src/battle_main.c:3789), the trainer
+    /// slides back in, says its `sTrainerVictorySpeech` line, and only the
+    /// whiteout case (CHOOSER 2) falls through to the pages.
+    fn rival_loss_steps(&self) -> Vec<Step> {
+        let mut steps = Vec::new();
+        if self.enemy.hp > 0 {
+            // `sText_Trainer1RecallPkmn1` = "{trainer}: {mon}, come back!"
+            // (battle_message.c:48; the mon placeholder is the *opponent's*
+            // own name, the one "Wild {mon} appeared!" uses).
+            steps.push(Step::ShowTextPage(
+                format!(
+                    "{}: {}, come back!",
+                    self.trainer_name_only,
+                    self.enemy.display_name()
+                ),
+                String::new(),
+            ));
+        }
+        if let Some(text) = &self.trainer_win_text {
+            steps.extend(Self::text_pages(text));
+        }
+        if self.loss_multistring == 2 {
+            steps.extend(self.whiteout_pages());
+        }
+        steps
+    }
+
+    /// `BattleScript_LocalBattleLostPrintWhiteOut` / `…LostEnd` — the pages
+    /// both branches share. A wild loss prints `sText_PlayerWhiteout`
+    /// (battle_message.c:74) and then `sText_PlayerPanicked` (:75) — the
+    /// money string is skipped when the amount is zero (`getmoneyreward`,
+    /// battle_script_commands.c:5415-5418). A trainer loss jumps to
+    /// `BattleScript_LocalBattleLostEnd` (:2940) and prints
+    /// `sText_PlayerWhiteoutAgainstTrainer` (:76) and
+    /// `sText_PlayerPaidAsPrizeMoney` (:77) instead.
+    fn whiteout_pages(&self) -> Vec<Step> {
         let loss = self.loss_amount();
         let mut steps = vec![Step::ShowTextPage(
             format!("{} is out of", self.player_name),
@@ -3794,6 +3841,12 @@ impl Battle {
                 // print before `end2` hands the field back.
                 if matches!(o, BattleOutcome::Lost) && !self.loss_shown {
                     self.loss_shown = true;
+                    // `trainerslidein BS_ATTACKER` in `BattleScript_
+                    // RivalBattleLost` (data/battle_scripts_1.s:2959): the
+                    // winner's portrait slides back in while it talks.
+                    if self.loss_multistring != 0 {
+                        self.win_slide = Some(0);
+                    }
                     let mut steps = self.loss_steps();
                     steps.push(self.script[self.script_pos].clone());
                     self.script.splice(self.script_pos..=self.script_pos, steps);
@@ -20000,10 +20053,11 @@ mod tests {
                 ("RED whited out!".into(), String::new()),
             ]
         );
-        // An early rival fight that heals afterwards prints none of them
-        // (`BattleScript_RivalBattleLost` ends right after the rival's win
-        // speech, data/battle_scripts_1.s:2949-2962); the CHOOSER 2 case
-        // (`RIVAL_BATTLE_HEAL_AFTER` unset) does fall through to the pages.
+        // An early rival fight (`BattleScript_RivalBattleLost`, data/
+        // battle_scripts_1.s:2949-2962): the winner recalls its mon, the
+        // trainer slides in and says its victory speech — the tutorial case
+        // ends there (CHOOSER 1), the Route 22 case falls through to the
+        // whiteout pages (CHOOSER 2).
         let mut rival = Battle::new_trainer(
             &d,
             party(),
@@ -20013,10 +20067,31 @@ mod tests {
         );
         rival.player_name = "RED".into();
         rival.player_money = 3000;
+        rival.trainer_name_only = "BLUE".into();
+        rival.trainer_win_text = Some("BLUE: Yeah!\\nAm I great or what?".into());
         rival.loss_multistring = 1;
-        assert!(rival.loss_steps().is_empty(), "the tutorial heals, no pages");
+        let pages: Vec<(String, String)> = rival.loss_steps().iter().map(page).collect();
+        assert_eq!(
+            pages,
+            vec![
+                ("BLUE: SQUIRTLE, come back!".into(), String::new()),
+                ("BLUE: Yeah!".into(), "Am I great or what?".into()),
+            ],
+            "the tutorial recalls and boasts, but never whites out"
+        );
+        // A rival whose last mon fainted too skips the recall
+        // (`jumpifhasnohp BS_ATTACKER`).
+        rival.enemy.hp = 0;
+        let pages: Vec<String> = rival.loss_steps().iter().map(|s| page(s).0).collect();
+        assert_eq!(pages, vec!["BLUE: Yeah!"], "no recall when nothing is left to recall");
+        rival.enemy.hp = 1;
+        // CHOOSER 2 (Route 22, flags 0): the whiteout pages follow the speech.
         rival.loss_multistring = 2;
-        assert_eq!(rival.loss_steps().len(), 5, "the other rival fight still whites out");
+        assert_eq!(
+            rival.loss_steps().len(),
+            2 + 5,
+            "the route 22 rival's loss still whites the player out"
+        );
     }
 
     /// M686: the faint auto-switch runs the same send-out as any other
