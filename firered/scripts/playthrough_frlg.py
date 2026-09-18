@@ -398,12 +398,15 @@ def fight(g, move=None, max_iters=900, item=None, floor=0.45, moves=None):
     under `floor` of its bar and the item is still in the bag.
     Post-battle text boxes are paged out the same way."""
     turn = 0
+    retry = 0
     for _ in range(max_iters):
         st = g.st()
         mode = st["mode"]
         if mode in ("battle", "dbattle"):
             b = st.get("battle") or {}
             msg = b.get("msg", "")
+            if b.get("phase") != "moves":
+                retry = 0
             if (item is not None and b.get("phase") == "menu"
                     and b.get("hp", 0) > 0
                     and b["hp"] * 100 < b.get("max", 1) * 100 * floor
@@ -422,22 +425,19 @@ def fight(g, move=None, max_iters=900, item=None, floor=0.45, moves=None):
             if idx is None:
                 g.tap("a")
             else:
-                # the port's move cursor is a clamped list: UP pins it to the
-                # first slot, DOWN walks to the wanted one.
-                for _ in range(4):
-                    g.d.press("up")
-                    g.step(3)
-                for _ in range(idx):
-                    g.d.press("down")
-                    g.step(3)
+                # The move cursor is the ROM's two-bit grid (bit 0 the column,
+                # bit 1 the row, `PlayerHandleChooseMove`) with no wrapping and
+                # a count check on DOWN/RIGHT, so the walk is the shared bit
+                # walker — it reads the cursor out of the battle state instead
+                # of assuming where it is.
+                moves_n = max(1, len(st["party"][0]["moves"]))
+                g.battle_move_to((idx + retry) % moves_n, moves_n)
                 g.d.press("a")
                 g.step(10)
-            if "No PP left" in msg:
-                # the picked move is dry: the port keeps the refusal up until
-                # another slot is chosen, so walk one slot down and take it
-                g.d.press("down")
-                g.step(4)
-                g.tap("a")
+            if "PP left" in msg:
+                # the picked move is dry: the refusal stays up until another
+                # slot is taken, so the next pass walks to the slot after it
+                retry += 1
         elif mode in ("encounter", "sight"):
             g.wait("battle", 600)
         elif mode == "dialog":
