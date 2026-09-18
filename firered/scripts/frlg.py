@@ -175,13 +175,23 @@ class Game:
         healer's own script pages through its boxes on A presses (M706) —
         MOM's is seven pages long — and the heal inside it (fade + fanfare +
         `HealPlayerParty`) runs on its own clock. The same presses a player
-        gives it."""
+        gives it.
+
+        The player wakes *on the centre's own counter tile*, though, so an
+        A press there also starts the nurse's normal ask
+        (`gText_WouldYouLikeToRestYourPkmn`): the wake-up already healed the
+        party, so that ask is answered **NO** (B) — answering it yes re-locks
+        the field for another heal, and a walker would never leave."""
         self.wait("whiteout_done", 1200, must=False)
         for _ in range(budget):
             # Raw read: `st()` would see the same whiteout and re-enter here.
             s = self.cmd(cmd="get_state")
             if s.get("whiteout") or s.get("whiteout_pending") or s.get("whiteout_blackout"):
                 self.step(8)
+                continue
+            if s.get("mchoice"):
+                # The nurse's own ask at the counter tile: NO (see above).
+                self.tap("b")
                 continue
             if s.get("mode") == "dialog":
                 self.tap("a")
