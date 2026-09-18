@@ -212,6 +212,19 @@ def main():
         "scripts declined for out-of-table call/goto targets: %d (%d targets)"
         % (len(declined), sum(len(v) for v in declined.values()))
     )
+    # M737: every script held out of the runnable set carries its own reason
+    # now — the audit names them so the next round can pick by impact instead
+    # of hunting through the corpus.
+    gaps: dict[str, list[str]] = {}
+    for label, entry in (scripts.get("scripts") or {}).items():
+        if isinstance(entry, dict) and not entry.get("runnable") and entry.get("gap"):
+            gaps.setdefault(entry["gap"], []).append(label)
+    if gaps:
+        print("non-runnable scripts' own gaps (%d):" % sum(len(v) for v in gaps.values()))
+        for gap, labels in sorted(gaps.items(), key=lambda kv: -len(kv[1])):
+            head = ", ".join(labels[:3])
+            more = "" if len(labels) <= 3 else f", +{len(labels) - 3}"
+            print(f"  {len(labels):3d}  {gap}  ({head}{more})")
     print(
         "story_text rows reproducible from the corpus: %d (%d problems)"
         % (numbers["story_rows_in_corpus"], len(problems))
