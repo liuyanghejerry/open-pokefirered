@@ -948,11 +948,12 @@ def m01_boot(g, taps=300):
                 # with A's (the cursor starts on that key), so ours presses A
                 # to type before walking to END. Mismatched names would show up
                 # in every screen that prints `{PLAYER}`.
-                # The END button is the cursor's own column, bottom row: down
-                # to key row 3, then LEFT off the first key wraps onto it
-                # (`HandleDpadMovement`: x < 0 → the column count,
-                # `sKeyRowToButtonRow[3]` = 2 = OK).
-                g.d.press_sequence(["a"] * 7 + ["down"] * 3 + ["left"] + ["a"])
+                # Seven A's fill the name, which squishes the cursor and
+                # parks it on the OK button (`STATE_MOVE_TO_OK_BUTTON`): wait
+                # the animation out, then confirm.
+                g.d.press_sequence(["a"] * 7)
+                g.step(30)
+                g.d.press_sequence(["a"])
                 g.step(30)
                 named += 1
             else:
@@ -966,6 +967,9 @@ def m01_boot(g, taps=300):
 
 
 def end_name_entry(g):
-    """Confirm the active naming keyboard via END (defaults RED/BLUE)."""
-    g.d.press_sequence(["down"] * 3 + ["left"] + ["a"])
+    """Fill and confirm the active naming keyboard the way the intro drive
+    does: seven A's, wait out the squish's walk to OK, then A."""
+    g.d.press_sequence(["a"] * 7)
+    g.step(30)
+    g.d.press_sequence(["a"])
     g.step(30)

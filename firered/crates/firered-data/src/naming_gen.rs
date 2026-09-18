@@ -32,5 +32,9 @@ pub const INPUT_ARROW: &[u8] = include_bytes!("../../../assets/naming/input_arro
 pub const UNDERSCORE: &[u8] = include_bytes!("../../../assets/naming/underscore.bin");
 
 /// The key cursor (`cursor.png`, 16x24 = three 16x8 frames in the cursor
-/// palette) — `SpriteCB_Cursor`'s flashing box around the current key.
+/// palette) — `SpriteCB_Cursor`'s flashing box around the current key —
+/// plus the two frames `sAnim_CursorSquish` plays on every character
+/// press (16x24 each, their art in the first 16x16).
 pub const CURSOR: &[u8] = include_bytes!("../../../assets/naming/cursor.bin");
+pub const CURSOR_SQUISHED: &[u8] = include_bytes!("../../../assets/naming/cursor_squished.bin");
+pub const CURSOR_FILLED: &[u8] = include_bytes!("../../../assets/naming/cursor_filled.bin");
