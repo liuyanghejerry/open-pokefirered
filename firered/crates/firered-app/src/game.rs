@@ -9093,6 +9093,10 @@ impl FireRedGame {
                     "label": a.script_label(),
                     "frame": a.frame,
                 })),
+                // The message box's current page (the battle's own text), so a
+                // scene can see *when* it is up relative to the animation
+                // (docs/regression-m685).
+                "message": b.message,
             });
         }
         if let Some(d) = &self.double_battle {
