@@ -26,6 +26,11 @@ end
 frames(30)
 hold(C.GBA_KEY.START, 4); frames(40)
 hold(C.GBA_KEY.A, 4); frames(160)
+-- FOREST POKéMON: the fixture's own species unlock pages 1 (CATERPIE),
+-- 2 (WEEDLE) and 5 (PIDGEY), so a RIGHT flip lands on a page that *has*
+-- something — the column shuffle is visible there (GRASSLAND's own next page
+-- is empty).
+hold(C.GBA_KEY.DOWN, 3); frames(10)
 hold(C.GBA_KEY.DOWN, 3); frames(10)
 hold(C.GBA_KEY.A, 4); frames(160)
 shot(D .. "before.png")
