@@ -16,6 +16,24 @@ pub const AREA_MAP_KANTO: &[u8] = include_bytes!("../../../assets/pokedex/map_ka
 /// their colour from BG1 (docs/regression-m669).
 pub const AREA_MARKERS: &[u8] = include_bytes!("../../../assets/pokedex/area_markers.bin");
 
+/// `sCategoryPageIconWindowBg` (`page_icon_tilemap.bin`): the 8x8
+/// tilemap each category page slot draws its rounded plate from, its
+/// tiles taken from the sheet above and its palette bank `slot + 5`.
+pub const PAGE_ICON_TILEMAP: &[u8] = include_bytes!("../../../assets/pokedex/page_icon_tilemap.bin");
+
+/// `sDexScreen_CaughtIcon` (`graphics/pokedex/caught_marker.png`, 12x12
+/// 4bpp indices into the Kanto dex palette): the ball the habitat pages'
+/// name plates blit their top-left 8x8 from.
+pub const CAUGHT_MARKER: &[u8] = include_bytes!("../../../assets/pokedex/caught_marker.bin");
+
+/// `sCategoryMonInfoBgTiles` (`graphics/pokedex/mini_page.png`, 8x5
+/// tiles): the category page's name plate background.
+pub const MINI_PAGE: &[u8] = include_bytes!("../../../assets/pokedex/mini_page.bin");
+
+/// `sDexScreen_CategoryCursorPals`: 12 colours, the plate palettes' two
+/// overwritten entries (2 = the fill, 8 = the second tone).
+pub const CURSOR_PALS: &[u8] = include_bytes!("../../../assets/pokedex/cursor_pals.bin");
+
 /// `sBlitTiles_WideEllipse`: the 88x16 white ellipse the AREA UNKNOWN
 /// text sits in, already in the Kanto dex palette's own indices (its
 /// body is slot 5, its outline slot 3, its corners index 0).

@@ -30,7 +30,7 @@
 `assets/pokedex/orders.json` + `pokedex_orders_gen.rs`），端口 `StartMenu.dex_order`
 记住打开的是哪一行；列表页与 mon page 的 UP/DOWN 都走同一份行表。
 
-## 二、九个栖息地页（下一轮）
+## 二、九个栖息地页
 
 `DexScreen_CreateCategoryListGfx` + `DexScreen_CreateCharacteristicListMenu`
 是两套东西：栖息地行走的是**小页面**——
@@ -50,3 +50,28 @@
   FLIP PAGE`）、A = CHECK（进 mon page）、B = CANCEL。
 
 真机帧已抓在 `/tmp/m670/rom/grassland.png`（GRASSLAND 页）。
+
+## 三、栖息地页（M671，进行中）
+
+`battle.rs::draw_dex_category_page` + `MenuState::DexCategory` 已按上表落地：
+BG3 的米色底 + 两条横幅、四个槽位的圆角底板（`sCategoryPageIconWindowBg`
+的 8×8 tilemap，palette bank = slot+5，其中 entry 2/8 由
+`sDexScreen_CategoryCursorPals` 每帧覆盖——选中的槽位每 4 帧换一档、共 16 帧
+一轮）、立绘、名字牌（mini_page + `{NO}`/名字/球标）、页脚
+`{DPAD_LEFTRIGHT}PICK{PLUS}FLIP PAGE {A_BUTTON}CHECK {B_BUTTON}CANCEL`、
+顶栏的分类名（FONT_NORMAL，x 8）与 `PAGEnn/nn`（FONT_NORMAL 右对齐 232，
+`DexScreen_PrintStringWithAlignment` 的两种对齐都是 FONT_NORMAL）。
+
+输入：LEFT/RIGHT 在槽位间走、到头翻上一/下一页（跳过未解锁页）、A 进 mon page
+（只对见过的）、B 回表页。（原作的 L/R 肩键翻页在端口的八键输入模型里没有对应，
+未接；`DexScreen_InputHandler_GetShoulderInput` 记在这里。）
+
+对真机帧（`/tmp/m670/rom/grassland.png`，FOREST 第 1 页）还剩 ~330 px：
+- ~200 px = **选中槽位的光标框**：ROM 在名字牌外圈画一圈 cursor 色
+  （`ListMenuAddCursorObjectInternal(&sCursorStruct_CategoryPage)`，粉 247,132,107），
+  端口还没画这个框（它的位置/形状要按 `sCursorStruct_CategoryPage` 的
+  left 0/top 160/rowWidth 64/rowHeight 40 再对一次）；
+- ~70 px = 右上角那个翻页指示箭头（同上去看 `ListMenuUpdateCursorObject`
+  传的坐标是像素还是格）；
+- ~60 px = 名字牌上球标的 1~2 px 偏移（`sDexScreen_CaughtIcon` 取左上 8×8
+  已改对，位置还要再抠）。

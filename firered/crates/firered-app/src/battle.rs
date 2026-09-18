@@ -14042,6 +14042,272 @@ fn blit_dex_tile_flip(
     }
 }
 
+
+/// One category page's own layout: the four slots' plate and name-plate tile
+/// coordinates (`sPageIconCoords_{1,2,3,4}Mons`, src/pokedex_screen.c:773-794)
+/// — (plate x, plate y, name x, name y) in tiles.
+pub(crate) fn page_icon_coords(num_slots: usize, slot: usize) -> (usize, usize, usize, usize) {
+    const ONE: [(usize, usize, usize, usize); 1] = [(11, 3, 11, 11)];
+    const TWO: [(usize, usize, usize, usize); 2] =
+        [(3, 3, 11, 3), (18, 9, 10, 11)];
+    const THREE: [(usize, usize, usize, usize); 3] =
+        [(1, 2, 9, 2), (11, 9, 3, 11), (21, 3, 21, 11)];
+    const FOUR: [(usize, usize, usize, usize); 4] =
+        [(0, 2, 6, 3), (7, 10, 0, 12), (15, 10, 22, 11), (22, 2, 15, 4)];
+    let table: &[(usize, usize, usize, usize)] = match num_slots {
+        1 => &ONE,
+        2 => &TWO,
+        3 => &THREE,
+        _ => &FOUR,
+    };
+    table[slot.min(table.len() - 1)]
+}
+
+/// The Pokédex's habitat pages (`DexScreen_CreateCategoryListGfx`,
+/// src/pokedex_screen.c:2241): the nine habitat rows' own screen — a cream
+/// field with up to four rounded plates, each carrying the species' picture
+/// and a name plate, the category's name and the page counter in the header
+/// band, and the flip/check/cancel controls in the bottom one.
+///
+/// Every plate is `sCategoryPageIconWindowBg` (an 8x8 tilemap of
+/// `sKantoDexTiles`) drawn with the palette bank `slot + 5`, whose entries 2
+/// and 8 the page overwrites every frame from `sDexScreen_CategoryCursorPals`
+/// — entry 2 is the fill that pulses through four tones while the slot is
+/// selected (`categoryPageSelectionCursorTimer`, :2400-2437) and a fixed tan
+/// otherwise. The name plate is `sCategoryMonInfoBgTiles` with the `{NO}` and
+/// number at (12, 0), the name at (2, 13) and the caught ball at (2, 3).
+pub(crate) struct DexCategoryPage<'a> {
+    /// The category's own name (`sDexCategoryNamePtrs`), " POKéMON" appended
+    /// by the caller.
+    pub label: &'a str,
+    /// 0-based page index and how many the category has.
+    pub page: usize,
+    pub page_count: usize,
+    /// The page's own species and whether each has been caught.
+    pub slots: &'a [(String, bool)],
+    pub cursor: usize,
+    /// The selection cursor's own 16-frame pulse (`categoryPageSelectionCursorTimer`).
+    pub tick: u32,
+}
+
+pub(crate) fn draw_dex_category_page(
+    fb: &mut FrameBuffer,
+    page: &DexCategoryPage,
+    icons: &firered_data::IconDb,
+) {
+    let pal = &firered_data::pokedex_gen::DEX_PALETTE;
+    let c = |slot: usize| {
+        let p = pal[slot];
+        Rgba::rgb(p[0], p[1], p[2])
+    };
+    let band_ink = c(15 * 16 + 1);
+    let band_shadow = c(15 * 16 + 2);
+    let band_pal = &firered_data::pokedex_gen::DEX_PALETTE[15 * 16..16 * 16];
+    let small_width = |s: &str| -> i32 {
+        s.chars()
+            .map(|ch| {
+                firered_data::SmallFont::code_char(ch)
+                    .map(|code| firered_data::SmallFont::width(code) as i32)
+                    .unwrap_or(5)
+            })
+            .sum()
+    };
+
+    // BG3 is one flat fill of the sheet's cream tile (`FillBgTilemapBufferRect
+    // _Palette0(3, 2, 0, 0, 30, 20)`) for the field, with BG0's own two bands
+    // over its top and bottom rows — the page draws the bands first, then the
+    // cream over everything between them.
+    draw_pokedex_toc_bg(fb);
+    {
+        let tiles = firered_data::pokedex_gen::DEX_TILES;
+        // Tile 2 is a solid fill of palette slot 3 (the high nibble of its
+        // first byte).
+        let body = pal[(tiles[2 * 32] >> 4) as usize];
+        let fill = Rgba::rgb(body[0], body[1], body[2]);
+        for y in 16..SCREEN_H as i32 - 16 {
+            for x in 0..SCREEN_W {
+                fb.set_pixel(x as u32, y as u32, fill);
+            }
+        }
+    }
+
+    let num = page.slots.len().max(1);
+    for (i, (species, caught)) in page.slots.iter().enumerate() {
+        let (px, py, ix, iy) = page_icon_coords(num, i);
+        // The plate: `sCategoryPageIconWindowBg`'s tilemap with the palette
+        // bank `i + 5`, its entries 2/8 from the cursor pals — the selected
+        // slot's fill pulses through the four pairs every four frames.
+        let cursors = firered_data::pokedex_gen::CURSOR_PALS;
+        let pair = if i == page.cursor {
+            2 * ((page.tick / 4) % 4) as usize + 2
+        } else {
+            0
+        };
+        let bank = (5 + i).min(15) * 16;
+        let tilemap = firered_data::pokedex_gen::PAGE_ICON_TILEMAP;
+        for ty in 0..8usize {
+            for tx in 0..8usize {
+                let e = u16::from_le_bytes([
+                    tilemap[(ty * 8 + tx) * 2],
+                    tilemap[(ty * 8 + tx) * 2 + 1],
+                ]);
+                let tile = (e & 0x3FF) as usize;
+                let flip_h = e & 0x400 != 0;
+                let flip_v = e & 0x800 != 0;
+                for y in 0..8usize {
+                    for x in 0..8usize {
+                        let sx = if flip_h { 7 - x } else { x };
+                        let sy = if flip_v { 7 - y } else { y };
+                        let b = firered_data::pokedex_gen::DEX_TILES[tile * 32 + sy * 4 + sx / 2];
+                        let v = if sx % 2 == 0 { b >> 4 } else { b & 0xF } as usize;
+                        // Entries 2 and 8 of the plate's own bank are the
+                        // cursor's colours; everything else is the sheet's
+                        // own bank 0 (banks 5..8 load identical).
+                        let colour = if v == 2 || v == 8 {
+                            let o = if v == 2 { pair } else { pair + 1 } * 3;
+                            Rgba::rgb(cursors[o], cursors[o + 1], cursors[o + 2])
+                        } else {
+                            let p = pal[bank + v];
+                            Rgba::rgb(p[0], p[1], p[2])
+                        };
+                        let (dx, dy) = (px * 8 + tx * 8 + x, py * 8 + ty * 8 + y);
+                        if dx < SCREEN_W as usize && dy < SCREEN_H as usize {
+                            fb.set_pixel(dx as u32, dy as u32, colour);
+                        }
+                    }
+                }
+            }
+        }
+        // The species' own picture over it.
+        let Some(art) = icons.front(species) else { continue };
+        for y in 0..64usize {
+            for x in 0..64usize {
+                let o = (y * 64 + x) * 4;
+                if art[o + 3] == 0 {
+                    continue;
+                }
+                let (dx, dy) = (px * 8 + x, py * 8 + y);
+                if dx < SCREEN_W as usize && dy < SCREEN_H as usize {
+                    fb.set_pixel(
+                        dx as u32,
+                        dy as u32,
+                        Rgba::new(art[o], art[o + 1], art[o + 2], 255),
+                    );
+                }
+            }
+        }
+        // The name plate: `sCategoryMonInfoBgTiles` (8x5 tiles) under the
+        // `{NO}`+number, the name and the caught ball.
+        let mini = firered_data::pokedex_gen::MINI_PAGE;
+        for ty in 0..5usize {
+            for tx in 0..8usize {
+                for y in 0..8usize {
+                    for x in 0..8usize {
+                        // The sheet is 64 px (32 bytes) a row, row-major —
+                        // not per-tile contiguous.
+                        let b = mini[(ty * 8 + y) * 32 + (tx * 8 + x) / 2];
+                        let v = if x % 2 == 0 { b >> 4 } else { b & 0xF };
+                        if v == 0 {
+                            continue;
+                        }
+                        let p = pal[v as usize];
+                        let (dx, dy) = (ix * 8 + tx * 8 + x, iy * 8 + ty * 8 + y);
+                        if dx < SCREEN_W as usize && dy < SCREEN_H as usize {
+                            fb.set_pixel(dx as u32, dy as u32, Rgba::rgb(p[0], p[1], p[2]));
+                        }
+                    }
+                }
+            }
+        }
+        let ink = c(1);
+        let shadow = c(3);
+        draw_small_glyph(fb, ix as i32 * 8 + 12, iy as i32 * 8, firered_data::NO_GLYPH, ink, shadow);
+        let no = firered_data::Pokedex::shared()
+            .national_no(species)
+            .unwrap_or(0);
+        draw_text_small(fb, ix as i32 * 8 + 21, iy as i32 * 8, &format!("{:03}", no), ink, shadow);
+        draw_text_shadow_ls(
+            fb,
+            ix as i32 * 8 + 2,
+            iy as i32 * 8 + 13,
+            firered_data::pokedex::species_display_name(species),
+            ink,
+            shadow,
+            0,
+        );
+        if *caught {
+            // `BlitBitmapRectToWindow(..., sDexScreen_CaughtIcon, 0, 0, 8, 8,
+            // 2, 3, 8, 8)` — the marker sheet's *top-left 8x8*, in the dex
+            // palette's own indices (`sDexScreen_CaughtIcon`, not the list
+            // rows' `BlitMenuInfoIcon` copy of the same art).
+            let art = firered_data::pokedex_gen::CAUGHT_MARKER;
+            for y in 0..8usize {
+                for x in 0..8usize {
+                    let b = art[y * 6 + x / 2];
+                    let v = if x % 2 == 0 { b >> 4 } else { b & 0xF };
+                    if v == 0 {
+                        continue;
+                    }
+                    let p = pal[v as usize];
+                    let (dx, dy) = (ix * 8 + 2 + x, iy * 8 + 3 + y);
+                    if dx < SCREEN_W as usize && dy < SCREEN_H as usize {
+                        fb.set_pixel(dx as u32, dy as u32, Rgba::rgb(p[0], p[1], p[2]));
+                    }
+                }
+            }
+        }
+    }
+
+    // The header band: the category's own name at the left, then `gText_Page`
+    // and the right-aligned "n/ m" at x 160.
+    // `PrintStringWithAlignment(sDexCategoryNamePtrs[category], TEXT_LEFT)`
+    // leaves the band's own left margin in place (x 8).
+    let title = format!("{} POKéMON", page.label);
+    draw_text_shadow_ls(fb, 8, 2, &title, band_ink, band_shadow, 0);
+    // `DexScreen_PrintCategoryPageNumbers`: `gText_Page` then the two numbers
+    // right-aligned in two characters each, the whole string right-aligned in
+    // the band.
+    // `DexScreen_PrintCategoryPageNumbers` prints through the same helper with
+    // TEXT_RIGHT — FONT_NORMAL, right-aligned at 232.
+    let counter = format!("PAGE{:>2}/{:>2}", page.page + 1, page.page_count);
+    let latin_width = |s: &str| -> i32 {
+        s.chars()
+            .map(|ch| {
+                firered_data::LatinFont::code_char(ch)
+                    .map(|code| firered_data::LatinFont::width(code) as i32)
+                    .unwrap_or(6)
+            })
+            .sum()
+    };
+    draw_text_shadow_ls(
+        fb,
+        232 - latin_width(&counter),
+        2,
+        &counter,
+        band_ink,
+        band_shadow,
+        0,
+    );
+
+    // The control band (`gText_PickFlipPageCheckCancel`).
+    let (pick, flip, check, cancel) = ("PICK+", "FLIP PAGE ", "CHECK ", "CANCEL");
+    let total = 8 + small_width(pick) + small_width(flip) + 8 + small_width(check) + 8 + small_width(cancel);
+    let mut pen = 236 - total;
+    draw_keypad_icon(fb, 11, pen, 146, band_pal);
+    pen += 8;
+    draw_text_small(fb, pen, 146, pick, band_ink, band_shadow);
+    pen += small_width(pick);
+    draw_text_small(fb, pen, 146, flip, band_ink, band_shadow);
+    pen += small_width(flip);
+    draw_keypad_icon(fb, 0, pen, 146, band_pal);
+    pen += 8;
+    draw_text_small(fb, pen, 146, check, band_ink, band_shadow);
+    pen += small_width(check);
+    draw_keypad_icon(fb, 1, pen, 146, band_pal);
+    pen += 8;
+    draw_text_small(fb, pen, 146, cancel, band_ink, band_shadow);
+}
+
 /// The Pokédex's habitat page (`DexScreen_DrawMonAreaPage`, src/pokedex_screen.c:2983)
 /// — what the mon page's A opens.
 ///
@@ -15750,6 +16016,7 @@ pub enum MenuState {
     Dex,
     DexDetail,
     DexArea,
+    DexCategory,
     /// TRAINER CARD page (badges, money, dex count).
     Player,
     /// OPTION page (text speed / battle animation).
@@ -16315,6 +16582,12 @@ pub struct StartMenu {
     /// `dex_list`): NUMERICAL MODE or one of the four characteristic lists
     /// the table of contents' other rows open (M670).
     pub(crate) dex_order: firered_data::pokedex_orders::DexOrder,
+    /// The habitat page's own state (`MenuState::DexCategory`, M671): which
+    /// of `gDexCategories`' nine habitats and which of its pages.
+    pub(crate) dex_category: usize,
+    pub(crate) dex_page: usize,
+    /// The page's own slot cursor (`categoryCursorPosInPage`).
+    pub(crate) dex_slot: usize,
     /// OPTION page values (the game copies these back each frame).
     pub text_speed: u8,
     pub battle_anim: bool,
@@ -16526,6 +16799,9 @@ impl StartMenu {
             message: String::new(),
             detail_species: None,
             dex_order: firered_data::pokedex_orders::DexOrder::default(),
+            dex_category: 0,
+            dex_page: 0,
+            dex_slot: 0,
             text_speed,
             battle_anim,
             battle_style_set: false,
@@ -16544,6 +16820,27 @@ impl StartMenu {
 
     pub fn set_message(&mut self, m: String) {
         self.message = m;
+    }
+
+    /// One habitat page's own four slots: the species (`DEX_CATEGORY_PAGES`)
+    /// and whether each has been caught (the plate prints a ball for those).
+    fn category_page_slots(
+        category: usize,
+        page: usize,
+        seen: &[String],
+        caught: &[String],
+    ) -> Vec<(String, bool)> {
+        firered_data::dex_categories_gen::DEX_CATEGORY_PAGES
+            .get(category)
+            .and_then(|pages| pages.get(page))
+            .map(|species| {
+                species
+                    .iter()
+                    .filter(|name| seen.iter().any(|s| s == *name))
+                    .map(|name| (name.to_string(), caught.iter().any(|c| c == name)))
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     /// Returns false when the menu should close.
@@ -16837,6 +17134,13 @@ impl StartMenu {
                             self.dex_order = order;
                             self.dex_list = true;
                             self.cursor = 0;
+                        } else if (0..9).contains(&item_id) {
+                            // The nine habitat rows open their own page
+                            // (`Task_DexScreen_CategorySubmenu`).
+                            self.dex_category = item_id as usize;
+                            self.dex_page = 0;
+                            self.dex_slot = 0;
+                            self.state = MenuState::DexCategory;
                         }
                     }
                     if input.is_just_pressed(GbButton::A) && item_id == LIST_CANCEL {
@@ -16945,6 +17249,78 @@ impl StartMenu {
                     // species' own cry.
                     if let Some(sp) = self.detail_species.as_deref() {
                         sfx.cry(sp, firered_data::cries::CryMode::Normal, 0);
+                    }
+                }
+            }
+            MenuState::DexCategory => {
+                // `Task_DexScreen_CategorySubmenu`'s own keys: LEFT/RIGHT walk
+                // the page's slots and, at either end, flip to the previous or
+                // next *unlocked* page; A opens the slot's mon page (seen
+                // species only); B backs out to the table of contents.
+                let slots = Self::category_page_slots(
+                    self.dex_category,
+                    self.dex_page,
+                    dex_seen,
+                    dex_caught,
+                );
+                let n = slots.len();
+                let pages = firered_data::dex_categories_gen::unlocked_pages(
+                    self.dex_category,
+                    |sp| dex_seen.iter().any(|s| s == sp),
+                );
+                let mut flip: Option<bool> = None;
+                if input.is_just_pressed(GbButton::Left) {
+                    if self.dex_slot != 0 {
+                        self.dex_slot -= 1;
+                        sfx.play(firered_data::sfx::SE_SELECT);
+                    } else {
+                        flip = Some(true);
+                    }
+                }
+                if input.is_just_pressed(GbButton::Right) {
+                    if self.dex_slot + 1 < n {
+                        self.dex_slot += 1;
+                        sfx.play(firered_data::sfx::SE_SELECT);
+                    } else {
+                        flip = Some(false);
+                    }
+                }
+                // (The ROM's L/R shoulder flips go through
+                // `DexScreen_InputHandler_GetShoulderInput`; the port's input
+                // model carries the GBA's eight buttons only, so they are not
+                // wired here.)
+                if let Some(back) = flip {
+                    if let Some(at) = pages.iter().position(|p| *p == self.dex_page) {
+                        let next = if back {
+                            at.checked_sub(1)
+                        } else {
+                            Some(at + 1).filter(|i| *i < pages.len())
+                        };
+                        if let Some(next) = next {
+                            self.dex_page = pages[next];
+                            self.dex_slot = 0;
+                            sfx.play(firered_data::sfx::SE_SELECT);
+                        }
+                    }
+                }
+                if input.is_just_pressed(GbButton::A) {
+                    if let Some((species, _)) = slots.get(self.dex_slot) {
+                        if dex_seen.iter().any(|s| s == species) {
+                            self.detail_species = Some(species.clone());
+                            self.state = MenuState::DexDetail;
+                        }
+                    }
+                }
+                if input.is_just_pressed(GbButton::B) {
+                    // Back to the table of contents, its ▶ on the habitat row
+                    // the page was opened from (`DEX_TOC_ROWS`' habitat block
+                    // starts at index 3).
+                    self.state = MenuState::Dex;
+                    self.cursor = 3 + self.dex_category;
+                }
+                if input.is_just_pressed(GbButton::Start) {
+                    if let Some((species, _)) = slots.get(self.dex_slot) {
+                        sfx.cry(species, firered_data::cries::CryMode::Normal, 0);
                     }
                 }
             }
@@ -17929,6 +18305,41 @@ impl StartMenu {
                         front,
                     );
                 }
+            }
+            MenuState::DexCategory => {
+                // The habitat pages (`DexScreen_CreateCategoryListGfx`, M671):
+                // the cream field with up to four plates, the category's name
+                // and the page counter.
+                let slots =
+                    Self::category_page_slots(self.dex_category, self.dex_page, dex_seen, dex_caught);
+                let label = firered_data::dex_categories_gen::DEX_CATEGORIES
+                    .get(self.dex_category)
+                    .map(|(label, _)| *label)
+                    .unwrap_or("");
+                let seen = |sp: &str| dex_seen.iter().any(|s| s == sp);
+                let page_count =
+                    firered_data::dex_categories_gen::renderable_page(self.dex_category, self.dex_page, &seen)
+                        .max(1);
+                let pages = firered_data::dex_categories_gen::unlocked_pages(self.dex_category, &seen);
+                let total = pages.len().max(1);
+                let shown = pages
+                    .iter()
+                    .position(|p| *p == self.dex_page)
+                    .map(|i| i + 1)
+                    .unwrap_or(1);
+                let _ = page_count;
+                draw_dex_category_page(
+                    fb,
+                    &DexCategoryPage {
+                        label,
+                        page: shown - 1,
+                        page_count: total,
+                        slots: &slots,
+                        cursor: self.dex_slot,
+                        tick: self.frame,
+                    },
+                    icons,
+                );
             }
             MenuState::DexArea => {
                 // The habitat page (`DexScreen_DrawMonAreaPage`, M669): the
