@@ -16647,10 +16647,6 @@ pub(crate) enum PartyPick {
     /// The field's SELECT on a registered item that targets a member
     /// (`UseRegisteredItem` → the item's own `PARTY_MENU` use).
     RegisteredUse(String, usize),
-    /// DAISY's grooming (`PalletTown_RivalsHouse_EventScript_GroomMon` →
-    /// `special DaisyMassageServices`): the chosen member gets
-    /// `FRIENDSHIP_EVENT_MASSAGE` and the 500-step cooldown restarts.
-    Grooming,
     /// A record keeper measuring the chosen member (`special ChoosePartyMon`
     /// + `CompareMagikarpSize` / `CompareHeracrossSize`): `true` is Six
     /// Island Water Path's HERACROSS, `false` the Route 12 fishing house's
