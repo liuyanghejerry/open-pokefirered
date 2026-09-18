@@ -701,6 +701,45 @@ impl AudioOut {
 mod tests {
     use super::*;
 
+    /// M747 — the 8-bit rungs: a song the size cap made step below the 16-bit
+    /// top rung keeps 8 bits at twice the rate, and the decoder reads that
+    /// unsigned-byte payload the same way the table does (`(b - 128) << 8`).
+    /// Nothing about it is special-cased per song: the WAV header says which.
+    #[test]
+    fn an_eight_bit_music_asset_decodes_as_the_table_reads_it() {
+        let eight_bit = firered_data::sfx::music_loops()
+            .iter()
+            .find(|m| m.bits == 8)
+            .expect("the capped songs are on the 8-bit rungs");
+        assert!(
+            eight_bit.rate >= 4000,
+            "{} is at {} Hz",
+            eight_bit.label,
+            eight_bit.rate
+        );
+        let pcm = firered_data::sfx::music_wav(&eight_bit.label).expect("its own asset");
+        let decoded = decode(pcm).expect("the decoder takes it");
+        let table = firered_data::sfx::parse_wav(pcm).expect("the header parses");
+        assert_eq!(table.bits, 8, "the header says how deep it is");
+        assert_eq!(
+            decoded.len(),
+            table.samples as usize * table.channels as usize,
+            "one 16-bit sample a frame and channel after decoding"
+        );
+        // …and a 16-bit one still decodes by the straight read (a cry is the
+        // 8-bit path's other user, the BGM at the top rung is this one).
+        let sixteen_bit = firered_data::sfx::music_loops()
+            .iter()
+            .find(|m| m.bits == 16)
+            .expect("the top rung is 16-bit");
+        let pcm = firered_data::sfx::music_wav(&sixteen_bit.label).expect("its own asset");
+        let decoded = decode(pcm).expect("the decoder takes it");
+        assert_eq!(
+            decoded.len(),
+            firered_data::sfx::parse_wav(pcm).unwrap().samples as usize * 2
+        );
+    }
+
     /// The pan/volume math the bus fields feed: centred is equal, a target
     /// pan (63) leans right, an attacker pan (−64) leans left, and the song's
     /// `VOL` scale rides on both channels.
