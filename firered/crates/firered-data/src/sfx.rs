@@ -442,7 +442,7 @@ pub struct Wav {
 // from track 0's `[`/`]` markers, and the tail wrapped into the head so the
 // file can be looped as-is. Stereo 16-bit PCM at `index.json`'s rate (8000 Hz
 // — see this module's `music_loops` docs and the notes for why the rate is
-// below the GBA's own 13379).
+// below the GBA's own 13379, and the 8-bit rungs that reach it (M747)).
 
 use crate::music_gen::MUSIC_FILES;
 /// One rendered loop's metadata (`assets/bgm/index.json`), written by the
@@ -455,6 +455,11 @@ pub struct MusicLoop {
     pub name: String,
     pub id: u16,
     pub rate: u32,
+    /// Sample depth: 16 for the stereo renders that fit the top rung, 8 for
+    /// the loops the size cap made step down — which then spend the same bytes
+    /// on twice the rate instead (M747).
+    #[serde(default = "default_bits")]
+    pub bits: u8,
     pub channels: u16,
     /// Frames in the WAV: this *is* the loop length (the file holds exactly
     /// one loop, tail wrapped).
@@ -468,6 +473,10 @@ pub struct MusicLoop {
     pub voicegroup: u16,
     pub volume: u8,
     pub bytes: u32,
+}
+
+fn default_bits() -> u8 {
+    16
 }
 
 fn music_index() -> &'static Vec<MusicLoop> {
@@ -539,7 +548,18 @@ pub fn rendered_music_labels() -> Vec<&'static str> {
 
 impl Wav {
     /// The `data` payload as little-endian samples (16-bit mono here).
+    /// The payload as 16-bit samples: the 16-bit renders are read straight,
+    /// an 8-bit one is the GBA's own unsigned-byte convention scaled up by
+    /// eight bits (`(b - 128) << 8`), the same reading `audio::decode` does
+    /// (M747).
     pub fn i16_samples(&self) -> Vec<i16> {
+        if self.bits == 8 {
+            return self
+                .pcm
+                .iter()
+                .map(|b| ((*b as i16) - 128) << 8)
+                .collect();
+        }
         self.pcm
             .chunks_exact(2)
             .map(|c| i16::from_le_bytes([c[0], c[1]]))
@@ -911,7 +931,25 @@ mod tests {
         for m in music_loops() {
             let cap = if m.label == "mus_credits" { 8 * 1024 * 1024 } else { 1_100_000 };
             assert!(m.bytes <= cap, "{}: {} bytes", m.label, m.bytes);
-            assert!((2000..=8000).contains(&m.rate), "{} rate {}", m.label, m.rate);
+            // The rungs (M747): a loop that fits the top 16-bit rung stays
+            // 16-bit at 8 kHz; one the cap makes step *below* that spends the
+            // same bytes on 8-bit depth at twice the rate instead, up to the
+            // ROM's own mixer rate. So 16-bit lives at exactly 8 kHz, and the
+            // 8-bit rungs run from 4 kHz to 13379 Hz — never below the rate
+            // the 16-bit ladder would have given it.
+            assert!((4000..=13379).contains(&m.rate), "{} rate {}", m.label, m.rate);
+            if m.bits == 16 {
+                assert_eq!(m.rate, 8000, "{}: 16-bit only lives on the top rung", m.label);
+            } else {
+                // Same bytes as the 16-bit rung it replaced: `rate * (bits/8)`
+                // is what the cap pays for either way.
+                let bytes = m.loop_seconds * m.rate as f32 * (f32::from(m.bits) / 8.0) * 2.0;
+                assert!(
+                    bytes <= cap as f32,
+                    "{}: {bytes} bytes over its cap",
+                    m.label
+                );
+            }
         }
         // The journey's set: the towns, routes, dungeons, battles and cues a
         // player meets, and the ones M528 shipped are all still here.
@@ -951,7 +989,7 @@ mod tests {
             let w = parse_wav(bytes).unwrap_or_else(|| panic!("{} parses", m.label));
             assert_eq!(w.channels, m.channels, "{} channels", m.label);
             assert_eq!(w.channels, 2, "{} is stereo", m.label);
-            assert_eq!(w.bits, 16, "{} bits", m.label);
+            assert_eq!(w.bits, u16::from(m.bits), "{} bits", m.label);
             assert_eq!(w.sample_rate, m.rate, "{} rate", m.label);
             assert_eq!(w.samples, m.frames, "{}: the file is the loop", m.label);
             // The length is the loop's own length: `frames / rate` is the

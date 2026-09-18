@@ -31,6 +31,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import sys
 import wave
 from pathlib import Path
@@ -6164,12 +6165,38 @@ BGM_SONG_CAP_OVERRIDES = {
 # stepping the rate down (see `extract_bgm_wavs`) — the hard cap the milestone
 # sets is 1.5 MB a song, and the whole set's 54 loops land at ~33 MB.
 BGM_RATE_LADDER = [8000, 6000, 5000, 4000, 3000, 2500, 2000]
+# The same byte budget spent on *depth* instead of rate (M747): a song the
+# 16-bit ladder has to step down keeps 8-bit samples at twice the rate, so a
+# 105 s loop that used to be 2 kHz/16-bit is 4 kHz/8-bit for the same 840 KB.
+# The rungs top out at the ROM's own mixer rate (`SOUND_MODE_FREQ_13379`): the
+# GBA never plays its music above that band, so rendering past it would be
+# noise the reference itself does not have.
+BGM_RATE_LADDER_8BIT = [13379, 12000, 10000, 8000, 6000, 5000, 4000]
 BGM_SONG_BYTES_CAP = int(1.0 * 1024 * 1024)
 # (M555 added ~14 MB on top of M554's 20.9 MB; M556 added the last 35 songs'
 # ~17 MB; M573 adds the credits' 7.6 MB, so the cap on the whole directory sits
 # at 64 MB — the *round's* own guardrail is 25 MB of new material, which the
 # index records song by song.)
 BGM_TOTAL_BYTES_CAP = int(64 * 1024 * 1024)
+
+
+def plan_bgm_format(loop_seconds: float, cap: int) -> tuple[int, int]:
+    """The (rate, bits) a loop gets under `cap` (M747).
+
+    The 16-bit rung first (4 bytes a stereo frame). A loop that still fits the
+    top rung keeps 16-bit; one the ladder has to step *down* for spends the
+    same bytes on depth instead — 8-bit samples at twice the rate, up to the
+    ROM's own mixer rate (`SOUND_MODE_FREQ_13379`), which is the widest band
+    the reference itself ever plays."""
+    for candidate in BGM_RATE_LADDER:
+        if loop_seconds * candidate * 4 + 44 <= cap:
+            if candidate == BGM_RATE_LADDER[0]:
+                return candidate, 16
+            break
+    for candidate in BGM_RATE_LADDER_8BIT:
+        if loop_seconds * candidate * 2 + 44 <= cap:
+            return candidate, 8
+    return BGM_RATE_LADDER[-1], 16
 
 
 def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None,
@@ -6203,24 +6230,25 @@ def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None,
         e = by_label.get(label)
         if e is None:
             raise ValueError(f"{label} is not a song label")
+        song = midi_parse(ref / "sound" / "songs" / "midi" / f"{label}.mid")
+        secs = tick_to_seconds(song["div"], song["tempo"])
+        loop_seconds = secs(song["loop"][1]) - secs(song["loop"][0])
+        cap = BGM_SONG_CAP_OVERRIDES.get(label, BGM_SONG_BYTES_CAP)
+        rate, bits = plan_bgm_format(loop_seconds, cap)
         old = previous.get(label)
         if (
             old is not None
             and (dest / f"{label}.wav").exists()
             and old["bytes"] == (dest / f"{label}.wav").stat().st_size
+            # A re-encode can land on the *same* byte count (2 kHz/16-bit and
+            # 4 kHz/8-bit are the same size), so the planned rate and depth are
+            # part of the key too (M747).
+            and old.get("rate") == rate
+            and old.get("bits", 16) == bits
         ):
             index.append(old)
             total += old["bytes"]
             continue
-        song = midi_parse(ref / "sound" / "songs" / "midi" / f"{label}.mid")
-        secs = tick_to_seconds(song["div"], song["tempo"])
-        loop_seconds = secs(song["loop"][1]) - secs(song["loop"][0])
-        cap = BGM_SONG_CAP_OVERRIDES.get(label, BGM_SONG_BYTES_CAP)
-        rate = BGM_RATE_LADDER[0]
-        for candidate in BGM_RATE_LADDER:
-            rate = candidate
-            if loop_seconds * candidate * 4 + 44 <= cap:
-                break
         pcm, info = render_music(ref, label, e["volume"], e["voicegroup"], rate=rate)
         if total + len(pcm) > BGM_TOTAL_BYTES_CAP:
             raise ValueError(
@@ -6230,12 +6258,20 @@ def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None,
         path = dest / f"{label}.wav"
         with wave.open(str(path), "wb") as w:
             w.setnchannels(2)
-            w.setsampwidth(2)
+            w.setsampwidth(bits // 8)
             w.setframerate(info["rate"])
-            w.writeframes(pcm)
+            if bits == 8:
+                # 16-bit little-endian in -> unsigned 8-bit out: the top byte,
+                # biased by 128 (the port's own decoder reads an 8-bit WAV
+                # that way, the same one the cries use).
+                samples = struct.unpack("<%dh" % (len(pcm) // 2), pcm)
+                w.writeframes(bytes(((s >> 8) + 128) & 0xFF for s in samples))
+            else:
+                w.writeframes(pcm)
         total += path.stat().st_size
         info.update({"name": e["name"], "id": e["id"], "voicegroup": e["voicegroup"],
                      "volume": e["volume"], "bytes": path.stat().st_size,
+                     "bits": bits,
                      "rate_capped": rate != BGM_RATE_LADDER[0],
                      "song_bytes_cap": cap})
         index.append(info)
