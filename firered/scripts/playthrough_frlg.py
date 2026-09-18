@@ -422,7 +422,14 @@ def fight(g, move=None, max_iters=900, item=None, floor=0.45, moves=None):
             if pick is not None and b.get("phase") == "moves":
                 idx = next((i for i, m in enumerate(st["party"][0]["moves"])
                             if m == pick), None)
-            if idx is None:
+            # The pick is searched in the *party row's* move names, but the
+            # battle's active mon can be a different one after a switch-in
+            # (M702): the count is read **fresh**, and a slot the battle does
+            # not have falls back to mashing A (the port answers with its own
+            # first slot).
+            fresh = g.battle_state()
+            moves_n = max(1, int(fresh.get("move_count") or len(st["party"][0]["moves"])))
+            if idx is None or idx >= moves_n:
                 g.tap("a")
             else:
                 # The move cursor is the ROM's two-bit grid (bit 0 the column,
@@ -430,7 +437,6 @@ def fight(g, move=None, max_iters=900, item=None, floor=0.45, moves=None):
                 # a count check on DOWN/RIGHT, so the walk is the shared bit
                 # walker — it reads the cursor out of the battle state instead
                 # of assuming where it is.
-                moves_n = max(1, int(b.get("move_count") or len(st["party"][0]["moves"])))
                 g.battle_move_to((idx + retry) % moves_n, moves_n)
                 g.d.press("a")
                 g.step(10)

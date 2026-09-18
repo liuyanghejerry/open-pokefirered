@@ -72,3 +72,27 @@ DOWN/RIGHT 被拒（数量检查或位已置），LEFT 绕路也没解开。
 
 因此 M701 这轮不改端口，只把上一轮的诊断（`move_cursor`/`move_count`/`phase`）
 留在 walk 的报错里；下次重放 M700 时那一行报错就能直接定案。
+
+## 追记 3（M702）：diagnosis 定案 + harness 两处 fresh 读修复（端口仍待落地）
+
+带上 M701 的诊断重放 M707 版（白屏三页），报错终于说清了：
+
+```
+the move list never reached slot 2 (cursor 0, count 2, phase moves) — at MtMoon_B2F
+```
+
+**count 2** —— 战斗里出战的那只只有两招（换人换上来的），而 `fight()` 的 "挑哪
+一招" 是按**队伍第一位**（4 招）的名字找的槽位 2，实际那场里没有第 2 格。
+
+两处修复（本轮，纯 harness）：
+
+1. `playthrough_frlg.py` 的 `fight()`：`moves_n` 改成**每轮现读**战斗状态里的
+   `move_count`，且 `idx >= moves_n` 时退化为 mash A（端口自己会回答第一格）；
+2. `frlg.py` 的 `battle_loop` 里那个 "没 PP 就换下一格" 的轮转同样改成现读
+   `move_count` —— 这正是这次报错的实际来源（walk 是被它按队伍行的 4 招调起来的）。
+
+修完之后 M702 版能过 m09（不再卡 walk），但后面又因整条线的运气变化（19 次白屏、
+球用完）在 m10 断 —— **那是 harness 的资源计划在长跑里不够**，与本轮功能无关。
+为不留红电池，端口功能（白屏三页 + 共享扣钱公式）仍按纪律回退（方案见
+docs/regression-m696），本轮只提交 harness 的两处 fresh 读；harness-only 的这一
+版 playthrough 11/11（553 战、491.0 s）。
