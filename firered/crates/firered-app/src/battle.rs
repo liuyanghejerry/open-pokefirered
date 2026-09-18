@@ -12279,11 +12279,16 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                     };
                     (ma.anchor(side).coord_x(), ma.pic_offset_y_side(side))
                 };
+                // `sprite->x2`/`y2` ride on top: several callbacks drift their
+                // sprite away from the anchor (`AnimRoarNoiseLine_Step`).
+                let (ox, oy) = crate::move_anim::MoveAnim::offset(sp);
                 let x = cx
                     + sp.x as i32
+                    + ox
                     + if anchor_player { player_shake_x } else { enemy_shake_x };
                 let y = cy
                     + sp.y as i32
+                    + oy
                     + if anchor_player { player_shake_y } else { enemy_shake_y };
                 match sp.kind {
                     crate::move_anim::SpriteKind::HitSplat
@@ -27741,7 +27746,9 @@ pub(crate) fn draw_anim_sprite_blended(
     let Some(tg) = gfx.template(&sp.template) else {
         return false;
     };
-    let Some(frames) = tg.variants.first() else {
+    // The anim table's own variant (`StartSpriteAnim` picks another one for
+    // the roar's noise line and a few others).
+    let Some(frames) = tg.variants.get(sp.variant).or_else(|| tg.variants.first()) else {
         return false;
     };
     if frames.is_empty() {
@@ -27771,8 +27778,9 @@ pub(crate) fn draw_anim_sprite_blended(
     let (left, top) = (x - w / 2, y - h / 2);
     for ry in 0..h {
         for rx in 0..w {
-            let sx = if frame.hf { w - 1 - rx } else { rx };
-            let sy = if frame.vf { h - 1 - ry } else { ry };
+            // The sprite's own `hFlip`/`vFlip` compose with the frame's.
+            let sx = if frame.hf ^ sp.flip.0 { w - 1 - rx } else { rx };
+            let sy = if frame.vf ^ sp.flip.1 { h - 1 - ry } else { ry };
             let tile = (frame.off + (sy / 8) * tw as i32 + sx / 8) as usize;
             let Some(tdata) = gfx.tile(&tg.tag, tile) else {
                 continue;

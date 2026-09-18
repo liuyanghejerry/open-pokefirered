@@ -1,0 +1,55 @@
+# M677 — 招式动画：会移动的 sprite（咆哮的音波线）
+
+两个 `needs_review` 场景里，GROWL 的 371 px 有一大半是**招式动画解释器不画
+「离开锚点」的 sprite**：端口把每只 sprite 画在锚点 + 指令给的偏移上，而
+`AnimRoarNoiseLine_Step` 之类的 callback 是自己在跑。
+
+## 一、音波线（`AnimRoarNoiseLine`，src/battle_anim_effects_3.c:1005-1054）
+
+```c
+// _Init：位置直接在攻击者身上，不是「锚点+偏移」
+sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X) + args[0];
+sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y) + args[1];
+if (args[2] == 0)      { data[0] =  0x280; data[1] = -0x280; }
+else if (args[2] == 1) { vFlip = TRUE; data[0] = 0x280; data[1] = 0x280; }
+else                   { StartSpriteAnim(sprite, 1); data[0] = 0x280; }   // 第二套图
+if (攻击者不是玩家方)  { data[0] = -data[0]; hFlip = TRUE; }
+
+// _Step：每帧 2.5px 地飘，第 14 帧销毁
+data[6] += data[0]; data[7] += data[1];
+x2 = data[6] >> 8;  y2 = data[7] >> 8;
+if (++data[5] == 14) DestroyAnimSprite(sprite);
+```
+
+端口新增 `SpriteMachine::NoiseLine`（Q8.8 累加器 + 14 帧寿命 + 右移向下取整，
+所以往左上是 +2/-3 而不是 +2/-2），并给渲染层补上三件事：
+
+1. `MoveAnim::offset(sp)` 返回 callback 留下的 `x2/y2`，渲染时加到锚点上
+   （音乐符号、飞沙等自己记坐标的 sprite 也一并接上）；
+2. `AnimSprite.variant`：`StartSpriteAnim(sprite, 1)` 选的第二套动画帧；
+3. `AnimSprite.flip`：sprite 自己的 `hFlip`/`vFlip`，与帧自带的翻转异或。
+
+`GROWL` 一次 `call RoarEffect` 放三条线（y 分别 -8/0/+8），`delay 15` 后再放
+三条；单测 `growls_noise_lines_come_in_two_waves` 核对了两波的帧号与寿命，
+`the_roar_noise_line_drifts_and_dies` 核对了漂移的整数值。
+
+## 二、还剩什么
+
+GROWL 场景 371 → **329 px**（0.97% → 0.86%），仍是 `needs_review`。剩下的
+差异是**两边的动画时钟差 3 帧**：真机侧 `RoarEffect` 那两波之间实测约 20 帧，
+端口是 17 帧（`delay 15` 的 16 帧 + `call/return` 1 帧），于是场景截的那一帧
+真机第二波还没出来、端口已经出来了。
+
+**这不是解释器的 frame 记账错误**（`loadspritegfx` 吃 3 帧、`delay N` 吃
+N+2 帧都与源码一致，本轮逐条量过），而是那个场景的锚点：真机侧是
+`PRESS_OFFSET(102) + 20`，端口侧等的是自己的 `anim["frame"] >= 20`，两边
+1:1 对不上。逐帧扫端口的 20 帧，**第 35 帧与真机的场景帧只差 9 px**，说明
+机制本身能对上，需要对的是场景的锚点。
+
+下一步（M678）应当先把真机那两个 102/107 的常数重新量准，再决定端口侧等
+哪个 frame；在锚点对齐之前，这个场景的 px 数不能当机制正确性的判据。
+
+## 三、电池
+
+`firered-app --lib` 1145 通过（新增两个单测）；SCRATCH 场景未动（223 px，
+是另一回事：它的 slash 贴图在那一帧与真机形状不同，尚未查）。
