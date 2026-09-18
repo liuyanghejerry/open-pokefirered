@@ -162,9 +162,10 @@ class Game:
         if isinstance(count, int) and count > self.whiteouts:
             self.whiteouts = count
             self.last_whiteout = (s["map"], s["x"], s["y"])
-        if s.get("whiteout") or s.get("whiteout_pending"):
-            # The wake-up scene (M705/M706) or the field-poison chain that runs
-            # *before* the warp (M710): both page their own boxes.
+        if s.get("whiteout") or s.get("whiteout_pending") or s.get("whiteout_blackout"):
+            # `CB2_WhiteOut`'s black hold (M712), the wake-up scene (M705/M706)
+            # or the field-poison chain that runs *before* the warp (M710) —
+            # all three hold the field and have to be waited through.
             self.settle_whiteout()
         return s
 
@@ -179,7 +180,7 @@ class Game:
         for _ in range(budget):
             # Raw read: `st()` would see the same whiteout and re-enter here.
             s = self.cmd(cmd="get_state")
-            if s.get("whiteout") or s.get("whiteout_pending"):
+            if s.get("whiteout") or s.get("whiteout_pending") or s.get("whiteout_blackout"):
                 self.step(8)
                 continue
             if s.get("mode") == "dialog":
