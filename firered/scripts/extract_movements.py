@@ -46,6 +46,10 @@ SHARED_FILES = [
     ("data", "scripts", "movement.inc"),
     ("data", "scripts", "move_tutors.inc"),
     ("data", "scripts", "trainer_tower.inc"),
+    # The nurse's `Movement_Bow` (`nurse_joy_bow` + `delay_4` + `step_end`,
+    # data/scripts/pkmn_center_nurse.inc:63-66): the healing scene's own bow
+    # and the whiteout wake-up's (M707).
+    ("data", "scripts", "pkmn_center_nurse.inc"),
 ]
 
 # The instruction families the executor understands (M560/M562). Anything else
@@ -61,7 +65,7 @@ KNOWN_PREFIXES = (
 UNSUPPORTED = (
     "acro_", "ride_water_current", "init_affine", "clear_affine", "walk_down_affine",
     "walk_down_start_affine", "glide_", "spin_", "fly_", "raise_hand",
-    "jump_special_with_effect", "rock_smash_break", "cut_tree", "nurse_joy_bow",
+    "jump_special_with_effect", "rock_smash_break", "cut_tree",
     "enable_jump_landing_ground_effect", "disable_jump_landing_ground_effect",
     "set_fixed_priority", "clear_fixed_priority",
     "reveal_trainer", "shake_head_or_walk_in_place", "start_anim_in_direction",

@@ -119,9 +119,20 @@ pub enum Instruction {
     FaceOriginalDirection,
     /// `set_invisible` / `set_visible`.
     SetVisible(bool),
+    /// `nurse_joy_bow` (`MOVEMENT_ACTION_NURSE_JOY_BOW_DOWN`,
+    /// src/event_object_movement.c:7020-7024): the object turns south and
+    /// plays its bow — `sAnim_NurseBow` is [`NURSE_BOW_STAND_FRAMES`] frames
+    /// standing, [`NURSE_BOW_DOWN_FRAMES`] bowing, then standing again
+    /// (src/data/object_events/object_event_anims.h:854-859).
+    NurseBow,
     /// `step_end`: the sequence is over.
     StepEnd,
 }
+
+/// `sAnim_NurseBow`'s own beats: 8 frames on the standing frame, 32 on the
+/// bow, 8 more standing.
+pub const NURSE_BOW_STAND_FRAMES: u32 = 8;
+pub const NURSE_BOW_DOWN_FRAMES: u32 = 32;
 
 /// How far a `jump_*` goes (`JUMP_DISTANCE_*`,
 /// src/event_object_movement.c:9089-9101).
@@ -198,6 +209,12 @@ impl Instruction {
             // 6385-6448).
             Instruction::Slide(_) => Speed::Fastest.frames(),
             Instruction::PlayerRun(_) => Speed::Fast.frames(),
+            // `sAnim_NurseBow` runs its three beats to the end before the next
+            // instruction (`MovementAction_NurseJoyBowDown_Step0` keeps the
+            // action alive while the anim plays).
+            Instruction::NurseBow => {
+                NURSE_BOW_STAND_FRAMES * 2 + NURSE_BOW_DOWN_FRAMES
+            }
             _ => 0,
         }
     }
@@ -251,6 +268,9 @@ impl Instruction {
         }
         if name == "restore_anim" {
             return Some(AnimPaused(false));
+        }
+        if name == "nurse_joy_bow" {
+            return Some(NurseBow);
         }
         // The arc families (asm/macros/movement.inc:27, 83-92): the paired
         // in-place ones turn at the top of the arc (`DoJumpInPlaceAnim`,
@@ -446,6 +466,12 @@ mod tests {
         assert_eq!(Instruction::parse("face_original_direction"), Some(FaceOriginalDirection));
         assert_eq!(Instruction::parse("emote_exclamation_mark"), Some(Emote(EmoteKind::Exclamation)));
         assert_eq!(Instruction::parse("set_invisible"), Some(SetVisible(false)));
+        assert_eq!(
+            Instruction::parse("nurse_joy_bow"),
+            Some(NurseBow),
+            "the nurse's bow (`Movement_Bow`, data/scripts/pkmn_center_nurse.inc:63-66)"
+        );
+        assert_eq!(Instruction::parse("nurse_joy_bow").map(|i| i.frames()), Some(48));
         assert_eq!(Instruction::parse("step_end"), Some(StepEnd));
         assert_eq!(Instruction::parse("acro_wheelie_face_down"), None, "unsupported family");
     }

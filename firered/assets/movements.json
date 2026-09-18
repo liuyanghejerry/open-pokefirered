@@ -79,6 +79,11 @@
    "walk_up",
    "step_end"
   ],
+  "Movement_Bow": [
+   "nurse_joy_bow",
+   "delay_4",
+   "step_end"
+  ],
   "Movement_JumpInPlaceDown": [
    "jump_in_place_down",
    "step_end"
