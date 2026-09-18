@@ -162,6 +162,12 @@ class Game:
         if isinstance(count, int) and count > self.whiteouts:
             self.whiteouts = count
             self.last_whiteout = (s["map"], s["x"], s["y"])
+            # The wake-up scene holds the field while `Task_RushInjuredPokemon-
+            # ToCenter` prints its message (M705): a driver that was walking
+            # when the party wiped has to let it finish before the next step
+            # counts.
+            if s.get("whiteout"):
+                self.wait("whiteout_done", 1200, must=False)
         return s
 
     def whiteout_since(self, mark):

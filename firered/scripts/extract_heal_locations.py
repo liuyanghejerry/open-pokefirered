@@ -6,14 +6,19 @@ the id to `SetLastHealLocationWarp` (src/overworld.c:632-637), which looks the
 entry up in `sHealLocations` and stores its map/x/y as `lastHealLocation`. A
 whiteout then warps into the *centre* that id belongs to
 (`SetWhiteoutRespawnWarpAndHealerNpc`, src/heal_location.c:80-120, reading
-`sWhiteoutRespawnHealCenterMapIdxs`) and the healer NPC there takes the party.
+`sWhiteoutRespawnHealCenterMapIdxs`), at that centre's own tile, and the healer
+NPC there takes the party (`sWhiteoutRespawnHealerNpcIds`, :152-173 — the id
+lands in `gSpecialVar_LastTalked` so the wake-up scene can `applymovement
+VAR_LAST_TALKED`).
 
 Both tables are read off `src/data/heal_locations.h` into
 `assets/heal_locations.json`:
 
-    { "locations": { "HEAL_LOCATION_VIRIDIAN_CITY": {"map": "ViridianCity",
-                                                     "x": 26, "y": 27,
-                                                     "center": "ViridianCity_PokemonCenter_1F"}, … } }
+    { "locations": { "VIRIDIAN_CITY": {"map": "ViridianCity",
+                                       "x": 26, "y": 27,
+                                       "center": "ViridianCity_PokemonCenter_1F",
+                                       "respawn": [7, 4],
+                                       "healer": "LOCALID_VIRIDIAN_NURSE"}, … } }
 
 Usage:  python3 scripts/extract_heal_locations.py [decomp] [--check]
 """
@@ -42,6 +47,19 @@ CENTER = re.compile(
 )
 # `MAP_VERMILION_CITY_POKEMON_CENTER_1F` -> the port's map name.
 MAP_NAME = re.compile(r"^MAP_(.+)$")
+# `[HEAL_LOCATION_VIRIDIAN_CITY - 1] = LOCALID_VIRIDIAN_NURSE,`
+HEALER = re.compile(r"\[HEAL_LOCATION_(\w+) - 1\] = (LOCALID_\w+),")
+
+# `SetWhiteoutRespawnWarpAndHealerNpc`'s own tiles (src/heal_location.c:85-115):
+# the house bed, the League's lobby, One Island's and the Trainer Tower's own
+# coordinates; every other centre wakes the player at (7, 4), in front of the
+# counter. Keyed by the *centre* map, the way the ROM compares its map ids.
+RESPAWN_TILES = {
+    "PalletTown_PlayersHouse_1F": (8, 5),
+    "IndigoPlateau_PokemonCenter_1F": (13, 12),
+    "OneIsland_PokemonCenter_1F": (5, 4),
+}
+RESPAWN_DEFAULT = (7, 4)
 
 
 def main():
@@ -62,6 +80,7 @@ def main():
     centers = {
         m.group(1): port_name(m.group(2)) for m in CENTER.finditer(text)
     }
+    healers = {m.group(1): m.group(2) for m in HEALER.finditer(text)}
 
     out = {}
     for m in LOCATION.finditer(text):
@@ -70,6 +89,9 @@ def main():
         center = centers.get(key)
         if center:
             entry["center"] = center
+            entry["respawn"] = list(RESPAWN_TILES.get(center, RESPAWN_DEFAULT))
+        if key in healers:
+            entry["healer"] = healers[key]
         out[key] = entry
 
     data = {
