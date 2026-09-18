@@ -973,8 +973,190 @@ impl GridSquaresState {
 pub const WAVE_FRAMES: usize = 35;
 
 /// `Task_Ripple`'s own length: `Ripple_Main`'s forty-one frames before the
-/// fade, then the sixteen-frame palette fade to black.
-pub const RIPPLE_FRAMES: usize = 56;
+/// fade, then the palette fade's own steps (`BeginNormalPaletteFade(…, -8, 0,
+/// 16, RGB_BLACK)`: `deltaY` ten, so two steps and the four-frame tail).
+pub const RIPPLE_FRAMES: usize = 45;
+
+/// `BeginNormalPaletteFade`'s own clock (`src/palette.c:151-175`, `:393-470`):
+/// `deltaY` starts at two and a *negative* delay folds its own speed in
+/// (`deltaY += -delay`, the delay then zero), a positive one waits that many
+/// frames between steps, and once `y` reaches the target the fade runs another
+/// four frames before it goes inactive.
+#[derive(Clone, Copy)]
+struct PaletteFade {
+    y: u8,
+    target: u8,
+    delta: u8,
+    delay: u8,
+    delay_counter: u8,
+    finishing: u8,
+    active: bool,
+}
+
+impl PaletteFade {
+    fn begin(delay: i32) -> Self {
+        let mut delta = 2i32;
+        let mut wait = 0u8;
+        if delay < 0 {
+            delta += -delay;
+        } else {
+            wait = delay as u8;
+        }
+        Self {
+            y: 0,
+            target: 16,
+            delta: delta as u8,
+            delay: wait,
+            delay_counter: wait,
+            finishing: 0,
+            active: true,
+        }
+    }
+
+    /// One frame of `UpdatePaletteFade`; `true` while the fade is running.
+    fn step(&mut self) -> bool {
+        if !self.active {
+            return false;
+        }
+        if self.finishing > 0 {
+            self.finishing += 1;
+            if self.finishing >= 4 {
+                self.active = false;
+            }
+            return self.active;
+        }
+        if self.delay_counter > 0 {
+            self.delay_counter -= 1;
+            return true;
+        }
+        self.delay_counter = self.delay;
+        self.y = (self.y + self.delta).min(self.target);
+        if self.y == self.target {
+            self.finishing = 1;
+        }
+        true
+    }
+
+    fn level(&self) -> u8 {
+        self.y
+    }
+}
+
+/// `Task_Shuffle`'s own length: the palette fade's own steps
+/// (`BeginNormalPaletteFade(…, 4, 0, 16, …)`: `deltaY` two every four frames).
+pub const SHUFFLE_FRAMES: usize = 43;
+/// `Task_Swirl`'s own length — the same fade.
+pub const SWIRL_FRAMES: usize = 43;
+
+/// `B_TRANSITION_SHUFFLE` (`Shuffle_Init/End`, `src/battle_transition.c:
+/// 1560-1600`) — the trainer CAVE row's *first* body. Every scanline is
+/// scrolled vertically by a fast sine (`Sin(sinVal / 256, amplitude)` with
+/// `sinVal` stepping 4224 a row, and the amplitude growing 384 a frame) while
+/// the palette fades to black (`BeginNormalPaletteFade(PALETTES_ALL, 4, 0, 16,
+/// RGB_BLACK)`), which is what ends it.
+pub struct ShuffleState {
+    /// The rows' own vertical offsets.
+    offsets: [i16; WIPE_ROWS],
+    sin_val: u16,
+    amplitude: u16,
+    fade: PaletteFade,
+}
+
+impl ShuffleState {
+    pub fn new() -> Self {
+        Self {
+            offsets: [0; WIPE_ROWS],
+            sin_val: 0,
+            amplitude: 0,
+            fade: PaletteFade::begin(4),
+        }
+    }
+
+    /// One frame of `Task_Shuffle`; `true` when the palette fade is over.
+    pub fn step(&mut self) -> bool {
+        let amplitude = (self.amplitude >> 8) as i32;
+        let mut sin_val = self.sin_val;
+        self.sin_val = self.sin_val.wrapping_add(4224);
+        self.amplitude = self.amplitude.wrapping_add(384);
+        for i in 0..WIPE_HEIGHT as usize {
+            let index = (sin_val / 256) as u8;
+            self.offsets[i] = crate::trig::sin_scaled(index, amplitude) as i16;
+            sin_val = sin_val.wrapping_add(4224);
+        }
+        !self.fade.step()
+    }
+
+    /// The vertical offset scanline `y` is drawn with.
+    pub fn offset(&self, y: usize) -> i32 {
+        self.offsets.get(y).copied().unwrap_or(0) as i32
+    }
+
+    /// The palette fade's progress, 0..=16.
+    pub fn fade(&self) -> u8 {
+        self.fade.level()
+    }
+}
+
+impl Default for ShuffleState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// `B_TRANSITION_SWIRL` (`Swirl_Init/End`, `src/battle_transition.c:1600-1640`)
+/// — the trainer WATER row's *first* body, the `Init`/`SetSinWave` pair the
+/// port's own tables point at. Every scanline is scrolled *horizontally* by a
+/// sine whose index advances four a frame and whose amplitude grows eight,
+/// over `SetSinWave(buffer, cameraX, sinIndex, 2, amplitude, 160)` (the index
+/// steps two a row), while the same palette fade runs.
+pub struct SwirlState {
+    /// The rows' own horizontal offsets (`cameraX + Sin(…)`; the port's field
+    /// draw already carries the camera).
+    offsets: [i16; WIPE_ROWS],
+    sin_index: u8,
+    amplitude: u8,
+    fade: PaletteFade,
+}
+
+impl SwirlState {
+    pub fn new() -> Self {
+        Self {
+            offsets: [0; WIPE_ROWS],
+            sin_index: 0,
+            amplitude: 0,
+            fade: PaletteFade::begin(4),
+        }
+    }
+
+    /// One frame of `Task_Swirl`; `true` when the palette fade is over.
+    pub fn step(&mut self) -> bool {
+        self.sin_index = self.sin_index.wrapping_add(4);
+        self.amplitude = self.amplitude.saturating_add(8);
+        let mut index = self.sin_index;
+        for i in 0..WIPE_HEIGHT as usize {
+            self.offsets[i] =
+                crate::trig::sin_scaled(index, self.amplitude as i32) as i16;
+            index = index.wrapping_add(2);
+        }
+        !self.fade.step()
+    }
+
+    /// The horizontal offset scanline `y` is drawn with.
+    pub fn offset(&self, y: usize) -> i32 {
+        self.offsets.get(y).copied().unwrap_or(0) as i32
+    }
+
+    /// The palette fade's progress, 0..=16.
+    pub fn fade(&self) -> u8 {
+        self.fade.level()
+    }
+}
+
+impl Default for SwirlState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 /// `B_TRANSITION_WAVE` (`Wave_Init/Main/End`, `src/battle_transition.c:
 /// 1440-1490`) — the WATER row's *first* body, and the one the port's own
@@ -1045,8 +1227,8 @@ pub struct RippleState {
     sin_val: u16,
     amplitude: u16,
     timer: u32,
-    /// The palette fade's own progress, `None` until frame 41.
-    fade: Option<u8>,
+    /// The palette fade `Ripple_Main` starts on frame 41.
+    fade: Option<PaletteFade>,
 }
 
 impl RippleState {
@@ -1076,17 +1258,13 @@ impl RippleState {
         }
         self.timer += 1;
         if self.timer == 41 {
-            self.fade = Some(0);
+            // `BeginNormalPaletteFade(PALETTES_ALL, -8, 0, 16, RGB_BLACK)`.
+            self.fade = Some(PaletteFade::begin(-8));
         }
-        if let Some(f) = self.fade {
-            if f >= 16 {
-                return true;
-            }
-            let next = f + 1;
-            self.fade = Some(next);
-            return next >= 16;
+        match &mut self.fade {
+            Some(fade) => !fade.step(),
+            None => false,
         }
-        false
     }
 
     /// The vertical offset scanline `y` is drawn with.
@@ -1096,7 +1274,7 @@ impl RippleState {
 
     /// The palette fade's progress, 0..=16.
     pub fn fade(&self) -> u8 {
-        self.fade.unwrap_or(0)
+        self.fade.map_or(0, |f| f.level())
     }
 
     /// `sRipple_Funcs`' index, for the debug protocol.
@@ -1467,6 +1645,44 @@ mod tests {
         for y in 0..WIPE_HEIGHT {
             assert_eq!(w.visible(y as usize), None, "row {y} is gone");
         }
+    }
+
+    #[test]
+    fn the_shuffle_and_swirl_scroll_their_rows_until_the_fade_ends() {
+        // SHUFFLE: a fast vertical sine over the whole screen, ended by the
+        // palette fade (`BeginNormalPaletteFade(…, 4, 0, 16, RGB_BLACK)`).
+        let mut sh = ShuffleState::new();
+        let mut steps = 0;
+        let mut offsets = Vec::new();
+        loop {
+            steps += 1;
+            if sh.step() {
+                break;
+            }
+            offsets.push((0..WIPE_HEIGHT as usize).map(|y| sh.offset(y)).collect::<Vec<i32>>());
+            assert!(steps < 200, "the shuffle never ended");
+        }
+        assert_eq!(steps, SHUFFLE_FRAMES);
+        let late = offsets.last().unwrap();
+        assert!(late.iter().any(|&o| o != 0), "the rows are offset");
+        assert!(late[0] != late[8], "…and a wave's width apart differs");
+        assert_eq!(sh.fade(), 16, "the fade ran out");
+
+        // SWIRL: the same shape horizontally, with the amplitude climbing.
+        let mut sw = SwirlState::new();
+        let mut steps = 0;
+        let mut peak = 0i32;
+        loop {
+            steps += 1;
+            if sw.step() {
+                break;
+            }
+            peak = peak.max((0..WIPE_HEIGHT as usize).map(|y| sw.offset(y).abs()).max().unwrap());
+            assert!(steps < 200, "the swirl never ended");
+        }
+        assert_eq!(steps, SWIRL_FRAMES);
+        assert!(peak >= 8 * 8, "the amplitude grew: {peak}");
+        assert_eq!(sw.fade(), 16, "the fade ran out");
     }
 
     #[test]

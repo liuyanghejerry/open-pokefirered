@@ -885,6 +885,13 @@ pub(crate) struct TrainerIntro {
     /// `B_TRANSITION_ANGLED_WIPES`' own clock (M730) — the NORMAL row's second
     /// body, which is what a trainer stronger than the player's lead gets.
     angled: Option<firered_data::battle_transition::AngledWipesState>,
+    /// The trainer rows' *other* bodies (M734), the ones the wild side already
+    /// plays: `CAVE`'s SHUFFLE, `WATER`'s SWIRL / RIPPLE and `FLASH`'s
+    /// GRID_SQUARES.
+    shuffle: Option<firered_data::battle_transition::ShuffleState>,
+    swirl: Option<firered_data::battle_transition::SwirlState>,
+    ripple: Option<firered_data::battle_transition::RippleState>,
+    grid: Option<firered_data::battle_transition::GridSquaresState>,
     /// The body is over and `FadeScreenBlack` has run: this frame is the black
     /// one, the next clears it and hands the frame to the battle.
     faded: bool,
@@ -19549,8 +19556,28 @@ money: 3000,
         } else {
             None
         };
-        self.trainer_intro =
-            Some(TrainerIntro { transition, frame: 0, trail, angled, faded: false });
+        // The trainer rows' other bodies are the wild ones over again
+        // (`sBattleTransitionTable_Trainer`: CAVE = SHUFFLE/BIG_POKEBALL,
+        // WATER = SWIRL/RIPPLE, FLASH = BLUR/GRID_SQUARES).
+        use firered_data::battle_transition::Transition as T;
+        let shuffle = (transition == T::Shuffle)
+            .then(firered_data::battle_transition::ShuffleState::new);
+        let swirl = (transition == T::Swirl).then(firered_data::battle_transition::SwirlState::new);
+        let ripple =
+            (transition == T::Ripple).then(firered_data::battle_transition::RippleState::new);
+        let grid = (transition == T::GridSquares)
+            .then(firered_data::battle_transition::GridSquaresState::new);
+        self.trainer_intro = Some(TrainerIntro {
+            transition,
+            frame: 0,
+            trail,
+            angled,
+            shuffle,
+            swirl,
+            ripple,
+            grid,
+            faded: false,
+        });
         if is_double && self.party.iter().filter(|m| m.hp > 0).count() >= 2 {
             let display = db
                 .get(trainer_id)
@@ -40416,7 +40443,7 @@ mod tests {
             let o = (40 * SCREEN_W as usize + x) * 4;
             fb.data[o..o + 4].copy_from_slice(&[255, 255, 255, 255]);
         }
-        ripple_transition(&mut fb, &ripple);
+        row_offsets(&mut fb, &ripple);
         let mut moved = false;
         for y in 0..SCREEN_H as usize {
             if y != 40 && px(&fb, 10, y) == [255, 255, 255] {
@@ -40424,6 +40451,64 @@ mod tests {
             }
         }
         assert!(moved, "the white row was scrolled somewhere else");
+    }
+
+    /// The trainer rows' other bodies (M734): the CAVE, WATER and FLASH rows
+    /// reuse the bodies the wild side already plays, picked by the same level
+    /// rule.
+    #[test]
+    fn trainer_battle_intro_plays_the_cave_and_water_rows() {
+        use firered_data::battle_transition::Transition as T;
+        let run = |g: &mut FireRedGame| -> usize {
+            let mut input = InputState::new();
+            let mut frames = 0;
+            loop {
+                input.begin_frame();
+                g.update(&input);
+                frames += 1;
+                if g.trainer_intro.is_none() {
+                    break;
+                }
+                assert!(frames < 300, "the intro never ended");
+            }
+            frames
+        };
+        // Mt. Moon (an underground map): a L6 trainer against the L5 starter is
+        // not below it, so the CAVE row's second body — BIG_POKEBALL, still a
+        // gap; a weaker trainer takes SHUFFLE, which this round plays.
+        let mut g = game_on("MtMoon_1F", 5, 5);
+        g.start_trainer_battle("BUG_CATCHER_RICK");
+        assert_eq!(g.trainer_intro.as_ref().unwrap().transition, T::BigPokeball);
+        let mut g = game_on("MtMoon_1F", 5, 5);
+        g.party[0].level = 30;
+        g.start_trainer_battle("BUG_CATCHER_RICK");
+        assert_eq!(g.trainer_intro.as_ref().unwrap().transition, T::Shuffle);
+        let frames = run(&mut g);
+        assert_eq!(
+            frames,
+            INTRO_BLINK_FRAMES as usize + firered_data::battle_transition::SHUFFLE_FRAMES + 1
+        );
+        assert!(g.battle.is_some(), "the battle takes the frame");
+
+        // Route 12's surfable tile is the water type: the same trainer takes
+        // SWIRL when the party is strong enough, RIPPLE when it is not.
+        let mut g = game_on("Route12", 19, 65);
+        g.party[0].level = 30;
+        g.start_trainer_battle("BUG_CATCHER_RICK");
+        assert_eq!(g.trainer_intro.as_ref().unwrap().transition, T::Swirl);
+        let frames = run(&mut g);
+        assert_eq!(
+            frames,
+            INTRO_BLINK_FRAMES as usize + firered_data::battle_transition::SWIRL_FRAMES + 1
+        );
+        let mut g = game_on("Route12", 19, 65);
+        g.start_trainer_battle("BUG_CATCHER_RICK");
+        assert_eq!(g.trainer_intro.as_ref().unwrap().transition, T::Ripple);
+        let frames = run(&mut g);
+        assert_eq!(
+            frames,
+            INTRO_BLINK_FRAMES as usize + firered_data::battle_transition::RIPPLE_FRAMES + 1
+        );
     }
 
     /// The wild CAVE row's *second* body (M732): a cave's L5-lead encounter
@@ -51035,16 +51120,61 @@ fn wave_transition(fb: &mut FrameBuffer, wave: &firered_data::battle_transition:
     }
 }
 
-/// `B_TRANSITION_RIPPLE`'s own frame (M733, src/battle_transition.c:1400-1440):
-/// the per-scanline `BG1VOFS`… the HBlank callback writes mean each row shows
-/// the field scrolled by its own sine offset, so the port copies the row that
-/// far down (clamped) and leaves the palette fade to `fade_level`.
-fn ripple_transition(fb: &mut FrameBuffer, ripple: &firered_data::battle_transition::RippleState) {
+/// The per-row vertical scrollers of the water and cave rows (M733/M734):
+/// `RIPPLE` and `SHUFFLE` both write `BG1VOFS`… a row (`HBlankCB_Ripple` /
+/// `HBlankCB_Shuffle`), so the port copies each row from its own offset and
+/// leaves the palette fade to the game's `fade_level`.
+///
+/// The per-row offset a body hands the port.
+trait VerticalRows {
+    fn offset(&self, y: usize) -> i32;
+}
+
+impl VerticalRows for firered_data::battle_transition::RippleState {
+    fn offset(&self, y: usize) -> i32 {
+        firered_data::battle_transition::RippleState::offset(self, y)
+    }
+}
+
+impl VerticalRows for firered_data::battle_transition::ShuffleState {
+    fn offset(&self, y: usize) -> i32 {
+        firered_data::battle_transition::ShuffleState::offset(self, y)
+    }
+}
+
+/// `B_TRANSITION_SWIRL`'s own frame (M734, src/battle_transition.c:1600-1640):
+/// `HBlankCB_Swirl` writes `BG1HOFS`… a row and `SetSinWave` gives them
+/// `cameraX + Sin(index, 2, amplitude)`, so the port shifts each row
+/// horizontally by its own offset, with the vacated edge black like
+/// `slice_transition`.
+fn swirl_transition(fb: &mut FrameBuffer, swirl: &firered_data::battle_transition::SwirlState) {
+    let w = fb.width() as i32;
+    let h = fb.height() as i32;
+    let black = [0u8, 0, 0, 0xFF];
+    let mut row = vec![0u8; w as usize * 4];
+    for y in 0..h {
+        let Some(src) = fb.row_slice(y as u32) else { continue };
+        row.copy_from_slice(src);
+        let Some(dst) = fb.row_slice_mut(y as u32) else { continue };
+        let shift = swirl.offset(y as usize);
+        for px in 0..w {
+            let from = px - shift;
+            let slot = (px as usize) * 4;
+            if (0..w).contains(&from) {
+                let i = (from as usize) * 4;
+                dst[slot..slot + 4].copy_from_slice(&row[i..i + 4]);
+            } else {
+                dst[slot..slot + 4].copy_from_slice(&black);
+            }
+        }
+    }
+}
+fn row_offsets(fb: &mut FrameBuffer, rows: &impl VerticalRows) {
     let h = fb.height() as i32;
     let w = fb.width() as usize;
     let mut row = vec![0u8; w * 4];
     for y in 0..h {
-        let from = (y + ripple.offset(y as usize)).clamp(0, h - 1);
+        let from = (y + rows.offset(y as usize)).clamp(0, h - 1);
         if from == y {
             continue;
         }
@@ -51578,10 +51708,32 @@ impl FireRedGame {
             // The body (`PokeballsTrail_End` waits for its own last ball to
             // leave the screen); the row's other picks are still the recorded
             // gap and are over at once, so only their `FadeScreenBlack` shows.
-            let done = match (&mut intro.trail, &mut intro.angled) {
-                (Some(trail), _) => trail.step(),
-                (None, Some(angled)) => angled.step(),
-                _ => true,
+            let done = if let Some(trail) = &mut intro.trail {
+                trail.step()
+            } else if let Some(angled) = &mut intro.angled {
+                angled.step()
+            } else if let Some(shuffle) = &mut intro.shuffle {
+                // `Task_Shuffle` / `Task_Swirl` / `Task_Ripple` all end with
+                // their own palette fade, which the game's own `fade_level`
+                // carries.
+                let done = shuffle.step();
+                self.fade_level = shuffle.fade() as f32 / 16.0;
+                self.fade_color = (0.0, 0.0, 0.0);
+                done
+            } else if let Some(swirl) = &mut intro.swirl {
+                let done = swirl.step();
+                self.fade_level = swirl.fade() as f32 / 16.0;
+                self.fade_color = (0.0, 0.0, 0.0);
+                done
+            } else if let Some(ripple) = &mut intro.ripple {
+                let done = ripple.step();
+                self.fade_level = ripple.fade() as f32 / 16.0;
+                self.fade_color = (0.0, 0.0, 0.0);
+                done
+            } else if let Some(grid) = &mut intro.grid {
+                grid.step()
+            } else {
+                true
             };
             if !done {
                 return; // the body still owns the frame
@@ -55689,7 +55841,7 @@ impl FireRedGame {
                 }
                 firered_data::battle_transition::Transition::Ripple => {
                     if let Some(ripple) = &intro.ripple {
-                        ripple_transition(fb, ripple);
+                        row_offsets(fb, ripple);
                     }
                 }
                 _ => {}
@@ -55706,6 +55858,18 @@ impl FireRedGame {
             }
             if let Some(angled) = &intro.angled {
                 angled_wipes(fb, angled);
+            }
+            if let Some(shuffle) = &intro.shuffle {
+                row_offsets(fb, shuffle);
+            }
+            if let Some(swirl) = &intro.swirl {
+                swirl_transition(fb, swirl);
+            }
+            if let Some(ripple) = &intro.ripple {
+                row_offsets(fb, ripple);
+            }
+            if let Some(grid) = &intro.grid {
+                grid_squares(fb, grid);
             }
         }
 
