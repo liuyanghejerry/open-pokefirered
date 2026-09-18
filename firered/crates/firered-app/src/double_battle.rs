@@ -460,6 +460,15 @@ pub struct DoubleBattle {
     pub fainted_foes: Vec<(String, u8)>,
     /// Highest enemy level (prize money uses the decomp 4×lv×mult form).
     pub enemy_max_level: u8,
+    /// The player's own name, for the end pages ("{player} is out of…",
+    /// "{player} got ¥N…") — the same `{B_PLAYER_NAME}` the singles print
+    /// (M713).
+    pub player_name: String,
+    /// Badge count and wallet at battle start: the loss pages quote
+    /// `ComputeWhiteOutMoneyLoss()` exactly as the field's `DoWhiteOut` will
+    /// charge it (M703's shared formula).
+    pub badge_count: u8,
+    pub player_money: u32,
     /// Menu cursor: move-list position, target slot, etc.
     pub cursor: usize,
     pub target_cursor: usize,
@@ -611,6 +620,9 @@ impl DoubleBattle {
                 .map(|t| crate::battle::TrainerItems::from_list(&t.items))
                 .unwrap_or_default(),
             money_mult,
+            player_name: String::new(),
+            badge_count: 0,
+            player_money: 0,
             turn: 0,
             box_entry_t: 0,
             bounce_t: None,
@@ -2247,12 +2259,10 @@ impl DoubleBattle {
             self.turn += 1;
             if !self.any_player_alive() {
                 self.outcome = Some(BattleOutcome::Lost);
-                self.messages
-                    .push("You have no more POKéMON that can fight!".into());
+                self.messages.extend(self.loss_pages());
             } else if !self.any_enemy_alive() {
                 self.outcome = Some(BattleOutcome::Won);
-                self.messages
-                    .push(format!("You defeated {}!", self.trainer_name));
+                self.messages.extend(self.win_pages());
             }
         }
         // The slots may have switched, Transformed or been replaced above;
@@ -2346,7 +2356,16 @@ impl DoubleBattle {
         action: &Action,
         rebound: bool,
     ) {
-        let actor_name = self.battler(action.side, action.slot).mon.display_name().to_string();
+        // `{B_ATK_NAME_WITH_PREFIX}` (src/battle_message.c:1951/1807-1813):
+        // a doubles session always has a trainer on the far side — wild
+        // doubles do not exist in FIRE RED — so the foe's name wears "Foe ".
+        let actor_name = match action.side {
+            Side::Enemy => format!(
+                "Foe {}",
+                self.battler(action.side, action.slot).mon.display_name()
+            ),
+            Side::Player => self.battler(action.side, action.slot).mon.display_name().to_string(),
+        };
         if !rebound {
             // Volatile move gates (decomp atkCanceller, battle_util.c:317+): a
             // DISABLE-locked move, status moves under TAUNT, and repeats under
@@ -2408,13 +2427,20 @@ impl DoubleBattle {
                 let foe = self.battler(action.side.other(), s);
                 let snatchable = dex.move_(&action.move_name).map(|m| m.snatch).unwrap_or(false);
                 (foe.snatch && snatchable).then(|| {
-                    let name = foe.mon.display_name().to_string();
+                    // `{B_DEF_NAME_WITH_PREFIX}` — the snatcher, prefixed
+                    // (src/battle_message.c:246).
+                    let name = match action.side.other() {
+                        Side::Enemy => format!("Foe {}", foe.mon.display_name()),
+                        Side::Player => foe.mon.display_name().to_string(),
+                    };
                     (s, name)
                 })
             }) {
                 self.battler_mut(action.side.other(), snatcher_slot).snatch = false;
+                // `sText_PkmnSnatchedMove` = "{snatcher} SNATCHED\n{victim}'s
+                // move!" (src/battle_message.c:246).
                 self.messages
-                    .push(format!("{thief} SNATCHED {actor_name}'s move!"));
+                    .push(format!("{thief} SNATCHED\n{actor_name}'s move!"));
                 let stolen = Action {
                     side: action.side.other(),
                     slot: snatcher_slot,
@@ -5763,13 +5789,11 @@ impl DoubleBattle {
         }
         if self.outcome.is_none() && !self.any_enemy_alive() {
             self.outcome = Some(BattleOutcome::Won);
-            self.messages
-                .push(format!("You defeated {}!", self.trainer_name));
+            self.messages.extend(self.win_pages());
         }
         if self.outcome.is_none() && !self.any_player_alive() {
             self.outcome = Some(BattleOutcome::Lost);
-            self.messages
-                .push("You have no more POKéMON that can fight!".into());
+            self.messages.extend(self.loss_pages());
         }
     }
 
@@ -6429,18 +6453,87 @@ impl DoubleBattle {
 
     /// INTIMIDATE on entry (battle start / bench-in): both opposing
     /// battlers lose one ATTACK stage.
+    /// `getmoneyreward`'s win half (src/battle_script_commands.c:5363): 4 ×
+    /// the trainer's last mon's level × the class's money multiple — the same
+    /// number the win's own "got ¥N" page prints (M713).
+    pub fn prize(&self) -> u32 {
+        4 * self.enemy_max_level as u32 * self.money_mult as u32
+    }
+
+    /// `ComputeWhiteOutMoneyLoss` as the doubles see it — what `DoWhiteOut`
+    /// will take when the player loses (M703's shared formula, M713 wires it
+    /// into the loss pages).
+    pub fn loss_amount(&self) -> u32 {
+        let top = self
+            .player_party
+            .iter()
+            .map(|m| m.level)
+            .max()
+            .unwrap_or(0);
+        firered_data::battle::whiteout_money_loss(top, self.badge_count, self.player_money)
+    }
+
+    /// The pages a **win** prints (`BattleScript_LocalTrainerBattleWon`, the
+    /// same script the singles run): "Player defeated\n{CLASS} {NAME}!" then
+    /// "{player} got ¥N\nfor winning!" when there is prize money. The
+    /// trainer's own defeat speech would sit between them, but a doubles
+    /// session is built without the macro's `lose_text` (a documented gap).
+    fn win_pages(&self) -> Vec<String> {
+        let mut out = vec![format!("Player defeated\n{}!", self.trainer_name)];
+        let prize = self.prize();
+        if prize > 0 {
+            out.push(format!(
+                "{} got ¥{}\nfor winning!",
+                self.player_name, prize
+            ));
+        }
+        out
+    }
+
+    /// The pages a **loss** prints (`BattleScript_LocalBattleLost`'s trainer
+    /// branch, data/battle_scripts_1.s:2940-2947): "…is out of usable
+    /// POKéMON!", "Player lost against\n{CLASS} {NAME}!", then — when the
+    /// whiteout will take money — "…paid ¥N as the prize money…", the dots
+    /// page and "… whited out!".
+    fn loss_pages(&self) -> Vec<String> {
+        let mut out = vec![
+            format!("{} is out of\nusable POKéMON!", self.player_name),
+            format!("Player lost against\n{}!", self.trainer_name),
+        ];
+        let loss = self.loss_amount();
+        if loss > 0 {
+            out.push(format!(
+                "{} paid ¥{} as the prize\nmoney…",
+                self.player_name, loss
+            ));
+            out.push("… … … …".to_string());
+        }
+        out.push(format!("{} whited out!", self.player_name));
+        out
+    }
+
     fn entry_intimidate(&mut self, side: Side, slot: usize) {
         let holder = self.battler(side, slot);
         if holder.mon.ability.as_deref() != Some("INTIMIDATE") {
             return;
         }
-        let name = holder.mon.display_name().to_string();
+        let name = match side {
+            Side::Enemy => format!("Foe {}", holder.mon.display_name()),
+            Side::Player => holder.mon.display_name().to_string(),
+        };
         let foe_side = side.other();
         for s in 0..2 {
+            let target = match foe_side {
+                Side::Enemy => format!("Foe {}", self.battler(foe_side, s).mon.display_name()),
+                Side::Player => self.battler(foe_side, s).mon.display_name().to_string(),
+            };
             let d = self.battler_mut(foe_side, s);
             if d.alive() && d.stages.attack == 0 {
                 d.stages.attack = -1;
-                self.messages.push(format!("{name} intimidates the foe!"));
+                // `sText_PkmnCutsAttackWith` (src/battle_message.c:276) — the
+                // same line the singles print (M711).
+                self.messages
+                    .push(format!("{name}'s INTIMIDATE\ncut {target}'s ATTACK!"));
             }
         }
     }
@@ -6527,6 +6620,48 @@ mod tests {
         let c = chart();
         settle_intro(&mut b, &d, &c);
         b
+    }
+
+    /// M713：双打的收尾台词走单打那套脚本 —— 胜利印
+    /// "Player defeated\n{CLASS} {NAME}!" + "{player} got ¥N\nfor winning!"
+    /// （`BattleScript_LocalTrainerBattleWon`），失败印
+    /// `BattleScript_LocalBattleLost` 的训练家分支，钱按共享的
+    /// `ComputeWhiteOutMoneyLoss` 算（和地面 `DoWhiteOut` 收的一致）。
+    #[test]
+    fn the_doubles_end_pages_speak_the_singles_script() {
+        let mut b = setup();
+        b.player_name = "RED".into();
+        b.badge_count = 0;
+        b.player_money = 3000;
+        // A loss: the pages match what the field will charge.
+        let pages = b.loss_pages();
+        assert_eq!(
+            pages,
+            vec![
+                "RED is out of\nusable POKéMON!".to_string(),
+                "Player lost against\nGIA & JES!".to_string(),
+                // 30 × 4 × 2 (no badges), the shared formula.
+                "RED paid ¥240 as the prize\nmoney…".to_string(),
+                "… … … …".to_string(),
+                "RED whited out!".to_string(),
+            ],
+            "the trainer-loss pages, money from the shared whiteout formula"
+        );
+        // A win: "Player defeated" then the prize the battle itself names.
+        let pages = b.win_pages();
+        assert_eq!(pages[0], "Player defeated\nGIA & JES!");
+        assert!(
+            pages[1].starts_with("RED got ¥"),
+            "the prize page: {:?}",
+            pages
+        );
+        assert!(
+            b.messages
+                .iter()
+                .all(|m| !m.contains("You defeated")),
+            "the port's own line is gone: {:?}",
+            b.messages
+        );
     }
 
     /// Turn order: priority then speed across ALL four actions — the
@@ -9718,7 +9853,13 @@ mod tests325 {
         settle_intro(&mut b, &d, &c);
         assert_eq!(b.enemy[0].stages.attack, -1);
         assert_eq!(b.enemy[1].stages.attack, -1);
-        assert!(b.messages.iter().any(|m| m.contains("intimidates")));
+        assert!(
+            b.messages
+                .iter()
+                .any(|m| m.contains("INTIMIDATE") && m.contains("cut")),
+            "the ROM's own line (`sText_PkmnCutsAttackWith`): {:?}",
+            b.messages
+        );
     }
 
     /// KNOCKOUT floors: the trainer's whole team fights as one continuous
@@ -10585,7 +10726,10 @@ mod tests344 {
         assert!(b
             .messages
             .iter()
-            .any(|m| m.contains("SNATCHED MEOWTH")));
+            .any(|m| m.contains("SNATCHED") && m.contains("Foe MEOWTH") && m.contains("'s move!"))
+            || b.messages.iter().any(|m| m.contains("Foe MEOWTH SNATCHED")),
+            "the ROM's own line (`sText_PkmnSnatchedMove`): {:?}",
+            b.messages);
         assert_eq!(
             b.player[0].mon.hp, 400,
             "snatcher gained the REST heal"
@@ -10681,7 +10825,10 @@ mod tests344 {
         b.player[0].mon.max_hp = 400;
         b.choose_action(&d, &c, 0, "SNATCH", 0);
         b.choose_action(&d, &c, 1, "TACKLE", 0);
-        assert!(b.messages.iter().any(|m| m.contains("SNATCHED MEOWTH")));
+        assert!(b.messages.iter().any(|m| m.contains("SNATCHED") && m.contains("Foe MEOWTH") && m.contains("'s move!"))
+            || b.messages.iter().any(|m| m.contains("Foe MEOWTH SNATCHED")),
+            "the ROM's own line (`sText_PkmnSnatchedMove`): {:?}",
+            b.messages);
         assert_eq!(b.player[0].mon.hp, 400, "snatcher gained the REST heal");
         let rest_pp = b
             .player[0]

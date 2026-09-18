@@ -18627,12 +18627,9 @@ impl FireRedGame {
                     true,
                 );
             }
-            let prize = 4 * db.enemy_max_level as u32 * db.money_mult as u32;
-            self.money += prize;
-            self.notice = Some(format!(
-                "You defeated {}!\nGot ¥{prize} for winning!",
-                db.trainer_name
-            ));
+            // The battle's own pages named the prize (`getmoneyreward`'s win
+            // half, M713); the field just pays it, like the singles' M693.
+            self.money += db.prize();
         } else {
             self.whiteout();
         }
@@ -19072,6 +19069,9 @@ impl FireRedGame {
             // Trainer Tower rides BATTLE_TERRAIN_LINK (battle_bg.c:26).
             db.terrain = firered_data::BattleTerrain::Link.id();
             db.bag = self.bag.clone();
+            db.player_name = self.player_name.clone();
+            db.badge_count = self.badge_count() as u8;
+            db.player_money = self.money;
             self.double_battle = Some(db);
             return;
         }
@@ -19187,6 +19187,11 @@ impl FireRedGame {
             db.badges = self.badge_boosts();
             db.terrain = self.battle_terrain(Some(trainer_class.as_str())).id();
             db.bag = self.bag.clone();
+            // The end pages print the player's name and the money a loss will
+            // cost (M713): freeze both like the singles do (M703).
+            db.player_name = self.player_name.clone();
+            db.badge_count = self.badge_count() as u8;
+            db.player_money = self.money;
             self.double_battle = Some(db);
             return;
         }
