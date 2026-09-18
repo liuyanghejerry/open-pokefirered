@@ -22597,6 +22597,134 @@ mod tests {
         assert!(ink_in(44, 140, 32, 44) > 0, "the species name");
     }
 
+    /// The habitat page (M669) — the mon page's A. The asserted pixels are
+    /// read off the reference captures (docs/regression-m669): the panel's
+    /// own double frame, the SIZE box, the Kanto map window with PIDGEY's
+    /// marker blend, and the two silhouette sprites.
+    #[test]
+    fn the_dex_area_page_draws_the_rom_layout() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("PalletTown", 8, 9);
+        g.story_flags.push("got_pokedex".into());
+        for sp in [
+            "BULBASAUR",
+            "IVYSAUR",
+            "VENUSAUR",
+            "CATERPIE",
+            "WEEDLE",
+            "PIDGEY",
+            "RATTATA",
+            "SPEAROW",
+            "NIDORAN_F",
+            "NIDORAN_M",
+        ] {
+            g.dex_catch(sp);
+        }
+        press(&mut g, GbButton::Start);
+        menu_cursor_to(&mut g, "POKéDEX");
+        press(&mut g, GbButton::A); // the table of contents
+        press(&mut g, GbButton::A); // NUMERICAL MODE's list
+        press(&mut g, GbButton::A); // No001's mon page
+        press(&mut g, GbButton::A); // and its habitat page
+        assert!(matches!(
+            g.menu.as_ref().unwrap().state,
+            crate::battle::MenuState::DexArea
+        ));
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let px = |x: u32, y: u32| fb.get_pixel(x, y).map(|c| (c.r, c.g, c.b));
+        for (x, y, want, what) in [
+            // The panel (no divider, its bottom edge V-flipped) and the SIZE
+            // box's own frame on BG0.
+            (0, 20, (231, 222, 198), "the panel's top-left corner"),
+            (100, 20, (255, 255, 255), "its white body"),
+            (3, 89, (255, 255, 255), "no divider this time"),
+            // The SIZE box's own frame on BG0: its top edge runs from x 10.
+            (10, 73, (231, 222, 198), "the SIZE box's top-left corner"),
+            (24, 73, (198, 181, 140), "…and its top edge run"),
+            // The Kanto map window at (136,64), its art's own brown and tan.
+            (150, 110, (123, 99, 57), "the map window's art"),
+            (220, 120, (165, 148, 99), "…and its lighter tone"),
+            // The wide ellipse behind "AREA UNKNOWN" (BULBASAUR has no wild
+            // areas at all) and the band's own line.
+            (150, 92, (255, 255, 255), "the ellipse's body"),
+            (120, 150, (198, 181, 140), "the control band"),
+        ] {
+            assert_eq!(px(x, y), Some(want), "{what} at ({x},{y})");
+        }
+        // The AREA UNKNOWN line's own ink, centred in the map window.
+        let black = |x: u32, y: u32| px(x, y) == Some((0, 0, 0));
+        let ink_in = |x0: u32, x1: u32, y0: u32, y1: u32| -> usize {
+            (y0..y1)
+                .flat_map(|y| (x0..x1).map(move |x| (x, y)))
+                .filter(|(x, y)| black(*x, *y))
+                .count()
+        };
+        assert!(ink_in(154, 222, 96, 106) > 40, "the AREA UNKNOWN line");
+        // The mon icon window at (8,16) and the two type chips at (40,41).
+        let non_white = |x0: u32, x1: u32, y0: u32, y1: u32| -> usize {
+            (y0..y1)
+                .flat_map(|y| (x0..x1).map(move |x| (x, y)))
+                .filter(|(x, y)| px(*x, *y).is_some_and(|c| c != (255, 255, 255)))
+                .count()
+        };
+        assert!(non_white(8, 40, 16, 48) > 200, "the mini icon");
+        assert!(non_white(40, 104, 41, 53) > 400, "the type chips");
+        assert!(ink_in(150, 200, 52, 60) > 0, "the AREA label's own ink");
+        // The silhouette is the mon's own pic at 256/356 of its size, flat
+        // grey (82,82,82): BULBASAUR's ink lands at x 28..51, y 108..131.
+        let mut grey = 0usize;
+        for y in 108..132u32 {
+            for x in 28..52u32 {
+                if px(x, y) == Some((82, 82, 82)) {
+                    grey += 1;
+                }
+            }
+        }
+        assert!(grey > 300, "the mon's silhouette ({grey} px)");
+        // And the trainer's own, at the entry's 256/256 (one to one): the
+        // reference frame's is at x 76..105, y 78..132.
+        let mut trainer = 0usize;
+        for y in 78..133u32 {
+            for x in 76..106u32 {
+                if px(x, y) == Some((82, 82, 82)) {
+                    trainer += 1;
+                }
+            }
+        }
+        assert!(trainer > 500, "the trainer's silhouette ({trainer} px)");
+        // A species with wild areas lights up the map instead: PIDGEY's
+        // marker blend covers its own routes (the reference frame's red).
+        let mut m = g.menu.take().unwrap();
+        m.state = crate::battle::MenuState::DexArea;
+        m.detail_species = Some("PIDGEY".into());
+        g.menu = Some(m);
+        let markers = firered_data::dex_area::markers_for("PIDGEY", &g.encounters);
+        assert!(markers.len() >= 4, "PIDGEY's markers: {markers:?}");
+        let mut fb2 = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb2);
+        // The blend of the palette's own red (206,66,57) at 12/8 over the
+        // map: the marker at ROUTE_2's own spot is neither the pure red nor
+        // the map's brown.
+        let mut blended = 0usize;
+        for y in 64..140u32 {
+            for x in 136..232u32 {
+                let i = (y * GBA_SCREEN_WIDTH + x) as usize * 4;
+                let c = &fb2.data[i..i + 4];
+                if c[0] > 200 && c[1] < 200 && c[2] < 190 {
+                    blended += 1;
+                }
+            }
+        }
+        assert!(blended > 200, "the marker blend ({blended} px)");
+    }
+
     /// `lock`/`lockall` freeze objects too (`LockObjectEvent`): a wandering
     /// NPC's AI pauses (its scripted `applymovement` would not), which is the
     /// other half M656 left open.
@@ -51051,6 +51179,18 @@ impl FireRedGame {
         // first and the menu window on top, so this must not return early).
         if let Some(menu) = &self.menu {
             let party = std::mem::take(&mut self.party);
+            // The habitat page's markers (`firered_data::dex_area`): the wild
+            // tables walked through each map's own section. Only that page
+            // needs them, so the walk runs while it is up.
+            let dex_area_markers: Vec<firered_data::dex_area::AreaMarker> =
+                match menu.state {
+                    crate::battle::MenuState::DexArea => menu
+                        .detail_species
+                        .as_deref()
+                        .map(|sp| firered_data::dex_area::markers_for(sp, &self.encounters))
+                        .unwrap_or_default(),
+                    _ => Vec::new(),
+                };
             // A live box prints over the menu's own window 7 (the learn-move
             // screen's message line).
             let overlay: Option<String> = self
@@ -51071,6 +51211,7 @@ impl FireRedGame {
                 &self.dex_caught,
                 &self.dex_entries,
                 &self.footprints,
+                &dex_area_markers,
                 &self.icons,
                 &self.player_name,
                 self.trainer_id,

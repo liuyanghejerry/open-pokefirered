@@ -82,6 +82,11 @@ struct Cli {
     #[arg(long, num_args = 0..=1, default_missing_value = "0", value_name = "N")]
     dex_mon: Option<usize>,
 
+    /// With --screenshot: one more A than `--dex-mon` — the habitat page of
+    /// the same row.
+    #[arg(long)]
+    dex_area: bool,
+
     /// With --screenshot: also write the visible window's per-cell tilemap
     /// entries (one line per 8x8 tile: screen tile, map cell, metatile, tile,
     /// palette, flips) — the port-side half of a cell-by-cell comparison with
@@ -700,9 +705,10 @@ fn main() {
             cli.shop,
             cli.bagmenu,
             cli.card,
-            cli.dex || cli.dex_list || cli.dex_mon.is_some(),
-            cli.dex_list || cli.dex_mon.is_some(),
-            cli.dex_mon,
+            cli.dex || cli.dex_list || cli.dex_mon.is_some() || cli.dex_area,
+            cli.dex_list || cli.dex_mon.is_some() || cli.dex_area,
+            cli.dex_mon.or(cli.dex_area.then_some(0)),
+            cli.dex_area,
             cli.debug_tilemap.as_deref(),
             cli.battle,
             cli.moves,
@@ -768,6 +774,7 @@ fn screenshot(
     dex: bool,
     dex_list: bool,
     dex_mon: Option<usize>,
+    dex_area: bool,
     debug_tilemap: Option<&std::path::Path>,
     battle: bool,
     moves: bool,
@@ -1004,6 +1011,17 @@ fn screenshot(
             for _ in 0..120 {
                 input.begin_frame();
                 game.update(&input);
+            }
+            if dex_area {
+                // And one more on the mon page opens its habitat page.
+                input.begin_frame();
+                input.press(GbButton::A);
+                game.update(&input);
+                input.release(GbButton::A);
+                for _ in 0..120 {
+                    input.begin_frame();
+                    game.update(&input);
+                }
             }
         }
     }
