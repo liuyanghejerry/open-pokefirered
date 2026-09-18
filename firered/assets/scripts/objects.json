@@ -394,7 +394,7 @@
  },
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1222,
+ "runnable": 1223,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "runnable": true,
@@ -12076,7 +12076,7 @@
    }
   },
   "CeruleanCity_House4_EventScript_WonderNewsBerryMan": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeruleanCity_House4_EventScript_AtMax": [
      [
