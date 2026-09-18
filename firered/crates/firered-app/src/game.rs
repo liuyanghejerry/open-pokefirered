@@ -14776,7 +14776,15 @@ money: 3000,
                     .unwrap_or(1)
                     .max(1);
                 if let Some(item) = item {
-                    self.bag.add(&item, amount);
+                    let added = self.bag.add(&item, amount);
+                    // `Std_ObtainItem`'s own two vars (data/scripts/
+                    // obtain_item.inc:13-15): `additem`'s answer is copied into
+                    // `VAR_0x8007` as well, and both the obtained row and the
+                    // scripts' `…_NoRoomFor…` branches read it — the no-room row
+                    // itself only clears `VAR_RESULT` (:70-72), the caller's
+                    // branch says the rest (M744).
+                    self.vars.set("VAR_RESULT", u16::from(added));
+                    self.vars.set("VAR_0x8007", u16::from(added));
                 }
                 if stmt.cmd == "giveitem_msg" {
                     if let Some(text) = firered_data::text_lines::line(arg(0)) {
@@ -14789,14 +14797,29 @@ money: 3000,
                 }
             }
             "finditem" => {
+                // `Std_FindItem` (data/scripts/obtain_item.inc:104-120) is the
+                // pickup's own shape: `checkitemspace` into `VAR_0x8007`, then
+                // either `EventScript_PickUpItem` or
+                // `EventScript_NoRoomToPickUpItem` — which shows
+                // `Text_TooBadBagFull` and clears `VAR_RESULT`, i.e. **the ball
+                // stays on the ground**. The ball's own script reads that to
+                // decide whether to flag itself picked (M744).
                 let item = arg(0).trim_start_matches("ITEM_").to_string();
                 let qty: u16 = arg(1).parse().unwrap_or(1);
-                self.bag.add(&item, qty.max(1));
-                self.vars.set("VAR_RESULT", 1);
+                let added = self.bag.add(&item, qty.max(1));
+                self.vars.set("VAR_RESULT", u16::from(added));
+                self.vars.set("VAR_0x8007", u16::from(added));
             }
             "checkitemspace" => {
-                // The port's bag has no capacity model: there is always room.
-                self.vars.set("VAR_RESULT", 1);
+                // `ScrCmd_checkitemspace` (src/scrcmd.c:482-489):
+                // `gSpecialVar_Result = CheckBagHasSpace(VarGet(item),
+                // (u8)VarGet(quantity))`, and the macro's `quantity` defaults to
+                // 1 (asm/macros/event.inc:538-542). Both arguments are read
+                // through `VarGet`, so a literal `ITEM_*` passes through and a
+                // `VAR_*` is dereferenced — `item_token` does both.
+                let item = self.item_token(arg(0));
+                let qty: u16 = if arg(1).is_empty() { 1 } else { self.token_value(arg(1)).max(1) };
+                self.vars.set("VAR_RESULT", u16::from(self.bag.can_add(&item, qty)));
             }
             // ── M577: the command long tail ──
             "givemon" => self.run_givemon(&stmt.args),
@@ -41069,6 +41092,110 @@ mod tests {
         g.stub_stmt = Some(firered_data::object_scripts::Stmt { cmd: "release", args: vec![] });
         g.tick_script_run();
         assert!(g.dialogue.is_none(), "`release` hid it");
+    }
+
+    /// `checkitemspace` asks the bag (M744): `CheckBagHasSpace` is per stack
+    /// and per pocket (src/item.c:167-199), and the port's bag has carried that
+    /// model since M578 — the command just never used it.
+    #[test]
+    fn checkitemspace_asks_the_bag() {
+        let root = "PalletTown_EventScript_FatMan";
+        let run = || ScriptRun {
+            label: root.to_string(),
+            owner: None,
+            frames: vec![(root.to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        };
+        let check = |g: &mut FireRedGame, item: &'static str| -> u16 {
+            g.script_run = Some(run());
+            g.stub_stmt = Some(firered_data::object_scripts::Stmt {
+                cmd: "checkitemspace",
+                args: vec![item, "1"],
+            });
+            g.tick_script_run();
+            g.vars.get("VAR_RESULT")
+        };
+        let mut g = game_on("PalletTown", 10, 10);
+        g.bag = firered_data::Bag::default();
+        // A stack that can still grow takes one more…
+        g.bag.add("POTION", 998);
+        assert_eq!(check(&mut g, "ITEM_POTION"), 1, "998 + 1 still fits the stack");
+        // …and FR/LG's answer for a stack already at the cap is no
+        // (src/item.c:186-191: the one stack decides, no other is looked at).
+        g.bag.add("POTION", 1);
+        assert_eq!(g.bag.count("POTION"), 999);
+        assert_eq!(check(&mut g, "ITEM_POTION"), 0, "the stack is at MAX_ITEM_QUANTITY");
+        // A full *pocket* refuses a new stack too: ITEMS holds 42
+        // (include/constants/global.h:36).
+        const STOCK: [&str; 42] = [
+            "POTION", "ANTIDOTE", "BURN_HEAL", "ICE_HEAL", "AWAKENING", "PARALYZE_HEAL",
+            "FULL_RESTORE", "MAX_POTION", "HYPER_POTION", "SUPER_POTION", "FULL_HEAL",
+            "REVIVE", "MAX_REVIVE", "FRESH_WATER", "SODA_POP", "LEMONADE", "MOOMOO_MILK",
+            "ENERGY_POWDER", "ENERGY_ROOT", "HEAL_POWDER", "REVIVAL_HERB", "ETHER",
+            "MAX_ETHER", "ELIXIR", "MAX_ELIXIR", "LAVA_COOKIE", "BLUE_FLUTE", "YELLOW_FLUTE",
+            "RED_FLUTE", "BLACK_FLUTE", "WHITE_FLUTE", "BERRY_JUICE", "SACRED_ASH",
+            "SHOAL_SALT", "SHOAL_SHELL", "RED_SHARD", "BLUE_SHARD", "YELLOW_SHARD",
+            "GREEN_SHARD", "HP_UP", "PROTEIN", "IRON",
+        ];
+        let mut g = game_on("PalletTown", 10, 10);
+        g.bag = firered_data::Bag::default();
+        for name in STOCK {
+            assert!(g.bag.add(name, 1), "{name} took a slot");
+        }
+        assert!(!g.bag.can_add("CARBOS", 1), "the 42 slots are gone");
+        assert_eq!(check(&mut g, "ITEM_CARBOS"), 0, "no room for a new stack");
+        // The same pocket with one slot free says yes.
+        g.bag.take("IRON");
+        assert_eq!(check(&mut g, "ITEM_CARBOS"), 1, "one slot opened up");
+    }
+
+    /// A full pocket leaves the pickup where it is (M744): `finditem` is
+    /// `Std_FindItem` (data/scripts/obtain_item.inc:104-120), whose no-room row
+    /// clears `VAR_RESULT` — the ball's own script reads it to decide whether to
+    /// flag itself picked.
+    #[test]
+    fn finditem_leaves_a_full_pockets_item_behind() {
+        let root = "PalletTown_EventScript_FatMan";
+        let mut g = game_on("PalletTown", 10, 10);
+        g.bag = firered_data::Bag::default();
+        assert!(g.bag.add("POTION", 999), "the stack is at the cap");
+        g.script_run = Some(ScriptRun {
+            label: root.to_string(),
+            owner: None,
+            frames: vec![(root.to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        g.stub_stmt = Some(firered_data::object_scripts::Stmt {
+            cmd: "finditem",
+            args: vec!["ITEM_POTION", "1"],
+        });
+        g.tick_script_run();
+        assert_eq!(g.vars.get("VAR_RESULT"), 0, "no room, so VAR_RESULT is false");
+        assert_eq!(g.vars.get("VAR_0x8007"), 0, "and `Std_FindItem` copied it");
+        assert_eq!(g.bag.count("POTION"), 999, "the bag is untouched");
+        assert_eq!(g.bag.count("CARBOS"), 0);
+        // With room it lands, and the answer is true.
+        g.bag.take("POTION");
+        g.script_run = Some(ScriptRun {
+            label: root.to_string(),
+            owner: None,
+            frames: vec![(root.to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        g.stub_stmt = Some(firered_data::object_scripts::Stmt {
+            cmd: "finditem",
+            args: vec!["ITEM_CARBOS", "1"],
+        });
+        g.tick_script_run();
+        assert_eq!(g.vars.get("VAR_RESULT"), 1);
+        assert_eq!(g.vars.get("VAR_0x8007"), 1);
+        assert_eq!(g.bag.count("CARBOS"), 1, "the item is in the bag");
     }
 
     /// A `msgbox` whose label the corpus does not carry is named and the run
