@@ -35308,6 +35308,47 @@ mod tests {
         assert!(g.script_run.is_none(), "the floor-select script finished");
     }
 
+    /// M690：电梯踏板按 A 走**原作脚本**（那块是 bg event），手写菜单退成后备。
+    /// 站 (0,3) 面朝上（踏板在 (0,2)）：A 起 `…_EventScript_FloorSelect`，
+    /// `elevator_menu` 不开；站在别处按 A 才落到手写菜单。
+    #[test]
+    fn elevator_pad_a_starts_the_roms_floor_select() {
+        let mut g = game_on("RocketHideout_Elevator", 0, 3);
+        g.set_flag("FLAG_CAN_USE_ROCKET_HIDEOUT_LIFT");
+        g.dynamic_warp_dest = Some(("RocketHideout_B1F".to_string(), 23, 25));
+        g.actor.set_facing(crate::game::Direction::Up);
+        press(&mut g, GbButton::A);
+        assert!(
+            g.elevator_menu.is_none(),
+            "the pad's own script takes the press"
+        );
+        for _ in 0..80 {
+            if g.multichoice.is_some() {
+                break;
+            }
+            if g.dialogue.is_some() || g.script_run.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 1);
+            }
+        }
+        let menu = g.multichoice.as_ref().expect("the floor list opens");
+        assert_eq!(menu.row_cursor(), 0, "B1F is where the player came from");
+        press(&mut g, GbButton::A); // B1F: the script aims the car at its pad
+        assert_eq!(
+            g.dynamic_warp_dest.as_ref().map(|(m, x, y)| (m.as_str(), *x, *y)),
+            Some(("RocketHideout_B1F", 24, 25)),
+            "the car is aimed at B1F's pad"
+        );
+        // A tile that is not the pad keeps the hand-written fallback.
+        let mut g2 = game_on("RocketHideout_Elevator", 2, 5);
+        press(&mut g2, GbButton::A);
+        assert!(
+            g2.elevator_menu.is_some(),
+            "off the pad the hand-written menu still answers"
+        );
+    }
+
     fn elevator_dynamic_warp_roundtrip() {
         let mut g = game_on("TrainerTower_2F", 12, 5);
         step(&mut g, GbButton::Right, STEP); // onto (13,5): elevator pad
@@ -49775,10 +49816,28 @@ impl FireRedGame {
             // the player faces.
             self.speaker_color = firered_data::SpeakerColor::Neutral;
             self.msg_signpost = self.faced_signpost();
-            // Elevator maps: the pad's A opens the floor-select menu.
+            // Elevator maps: A on the pad runs the pad's **own** script — the
+            // floor list is a bg event (`…_EventScript_FloorSelect`,
+            // `GetInteractedBackgroundEventScript`, src/field_control_avatar.c:
+            // 462-512) and the generic sign branch below starts it. The
+            // hand-written menu stays as the fallback for a pad whose script
+            // the executor cannot run (or a tile that is not the pad).
             if let Some(menu) = ElevatorMenu::new(self.map.name()) {
-                self.elevator_menu = Some(menu);
-                return;
+                let (tx, ty) = self.actor.tile();
+                let (fx, fy) = match self.actor.facing() {
+                    Direction::Down => (tx, ty + 1),
+                    Direction::Up => (tx, ty - 1),
+                    Direction::Left => (tx - 1, ty),
+                    Direction::Right => (tx + 1, ty),
+                };
+                let scripted = self
+                    .events
+                    .bg_at(fx, fy)
+                    .is_some_and(|b| firered_data::object_scripts::is_trigger_runnable(&b.script));
+                if !scripted {
+                    self.elevator_menu = Some(menu);
+                    return;
+                }
             }
             // Hall of Fame: Professor Oak greets you and reads the record.
             if self.map.name() == "PokemonLeague_HallOfFame" {
