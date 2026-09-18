@@ -26,6 +26,33 @@ pub const PAGE_ICON_TILEMAP: &[u8] = include_bytes!("../../../assets/pokedex/pag
 /// name plates blit their top-left 8x8 from.
 pub const CAUGHT_MARKER: &[u8] = include_bytes!("../../../assets/pokedex/caught_marker.bin");
 
+/// `sSelectorOutlineGfx` (`graphics/interface/selector_outline.png`, 8
+/// used tiles: 0 = top-left, 1 = top-right, 2 = top, 3 = left, 4 = right,
+/// 5 = bottom, 6 = bottom-left, 7 = bottom-right): the red outline cursor
+/// the habitat pages draw around the selected slot, in `red_arrow.pal`.
+pub const SELECTOR_OUTLINE: &[u8] = include_bytes!("../../../assets/pokedex/selector_outline.bin");
+
+/// `sRedArrowPal` (`graphics/interface/red_arrow.pal`), as the GBA hands
+/// it back — the outline's and the scroll arrows' own 16 colours.
+pub const RED_ARROW_PAL: [[u8; 3]; 16] = [
+    [115, 164, 197],
+    [255, 82, 0],
+    [131, 32, 0],
+    [255, 0, 255],
+    [255, 0, 255],
+    [255, 0, 255],
+    [255, 0, 255],
+    [255, 0, 255],
+    [255, 0, 255],
+    [255, 0, 255],
+    [255, 0, 255],
+    [255, 0, 255],
+    [255, 0, 255],
+    [255, 0, 255],
+    [255, 0, 255],
+    [255, 0, 255],
+];
+
 /// `sCategoryMonInfoBgTiles` (`graphics/pokedex/mini_page.png`, 8x5
 /// tiles): the category page's name plate background.
 pub const MINI_PAGE: &[u8] = include_bytes!("../../../assets/pokedex/mini_page.bin");

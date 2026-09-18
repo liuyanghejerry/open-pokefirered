@@ -22678,6 +22678,104 @@ mod tests {
         }
     }
 
+    /// The dex's habitat pages (M671): the table of contents' nine habitat
+    /// rows open a category page — the category's first unlocked page, its
+    /// species on their plates, `PAGE n/ m` in the header band.
+    #[test]
+    fn the_dex_habitat_page_shows_the_categories_own_pages() {
+        use crate::battle::MenuState;
+        let mut g = game_on("PalletTown", 8, 9);
+        g.story_flags.push("got_pokedex".into());
+        for sp in [
+            "BULBASAUR",
+            "IVYSAUR",
+            "VENUSAUR",
+            "CATERPIE",
+            "WEEDLE",
+            "PIDGEY",
+            "RATTATA",
+            "SPEAROW",
+            "NIDORAN_F",
+            "NIDORAN_M",
+        ] {
+            g.dex_catch(sp);
+        }
+        press(&mut g, GbButton::Start);
+        menu_cursor_to(&mut g, "POKéDEX");
+        press(&mut g, GbButton::A); // the table of contents
+        // The ▶ starts on NUMERICAL MODE; one DOWN reaches the first habitat
+        // row (the headings are skipped).
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A);
+        {
+            let m = g.menu.as_ref().unwrap();
+            assert!(matches!(m.state, MenuState::DexCategory), "the habitat page");
+            assert_eq!(m.dex_category, 0, "GRASSLAND is the first category");
+            assert_eq!(m.dex_page, 0, "its first page");
+        }
+        // The page's own slots: GRASSLAND POKéMON's first page lists RATTATA,
+        // RATICATE, SENTRET and FURRET — only RATTATA is in the fixture, so
+        // the page carries one plate (`DexScreen_CreateCategoryPageSpecies
+        // List` fills from the seen).
+        let slots = crate::battle::StartMenu::category_page_slots(
+            0,
+            0,
+            &g.dex_seen,
+            &g.dex_caught,
+        );
+        assert_eq!(slots.len(), 1, "{slots:?}");
+        assert_eq!(slots[0].0, "RATTATA");
+        assert!(slots[0].1, "and it has been caught");
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let px = |x: u32, y: u32| fb.get_pixel(x, y).map(|c| (c.r, c.g, c.b));
+        // The cream field with the bands over its two ends, the plate's own
+        // rounded shape (its palette's pulsing fill at slot 0) and the name
+        // plate's white card under the species.
+        assert_eq!(px(4, 20), Some((231, 222, 198)), "the field");
+        assert_eq!(px(4, 4), Some((198, 181, 140)), "the header band");
+        assert_eq!(px(4, 150), Some((198, 181, 140)), "the control band");
+        // The single slot's plate carries the cursor palette's own colour
+        // (the pulsing pair for the selected slot) around the species' own
+        // picture.
+        let cursors = firered_data::pokedex_gen::CURSOR_PALS;
+        let pairs: Vec<(u8, u8, u8)> = (0..12)
+            .step_by(2)
+            .map(|i| (cursors[i * 3], cursors[i * 3 + 1], cursors[i * 3 + 2]))
+            .collect();
+        let mut plate = 0usize;
+        for y in 24..88u32 {
+            for x in 88..152u32 {
+                if px(x, y).is_some_and(|c| pairs.contains(&c)) {
+                    plate += 1;
+                }
+            }
+        }
+        assert!(plate > 100, "the plate's own rounded shape ({plate} px)");
+        // The header carries the category's own name and the page counter.
+        let band_ink = |x: u32, y: u32| px(x, y) == Some((255, 255, 255));
+        let ink_in = |x0: u32, x1: u32, y0: u32, y1: u32| -> usize {
+            (y0..y1)
+                .flat_map(|y| (x0..x1).map(move |x| (x, y)))
+                .filter(|(x, y)| band_ink(*x, *y))
+                .count()
+        };
+        assert!(ink_in(8, 90, 2, 14) > 20, "the category name");
+        assert!(ink_in(180, 236, 2, 14) > 20, "the PAGE counter");
+        // And the name plate prints `{NO}` + the number and the name.
+        let ink = |x: u32, y: u32| px(x, y) == Some((0, 0, 0));
+        let dark_in = |x0: u32, x1: u32, y0: u32, y1: u32| -> usize {
+            (y0..y1)
+                .flat_map(|y| (x0..x1).map(move |x| (x, y)))
+                .filter(|(x, y)| ink(*x, *y))
+                .count()
+        };
+        assert!(dark_in(96, 152, 88, 128) > 40, "the plate's own text");
+    }
+
     /// The habitat page (M669) — the mon page's A. The asserted pixels are
     /// read off the reference captures (docs/regression-m669): the panel's
     /// own double frame, the SIZE box, the Kanto map window with PIDGEY's

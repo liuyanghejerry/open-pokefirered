@@ -12878,7 +12878,12 @@ pub(crate) fn draw_glyph_small(
 pub(crate) fn draw_scroll_arrow(fb: &mut FrameBuffer, x: i32, y: i32, anim: usize, frame: u32, sign: i32) {
     let sine = frame.wrapping_mul(8) as u8;
     let sine = if sign < 0 { sine.wrapping_neg() } else { sine };
-    let bob = crate::battle::sin_scaled(sine, 2) as i32;
+    // `(gSineTable[pos] * 2) / 256` in C truncates *toward zero*, where a
+    // shift floors — the difference is one pixel on the sine's negative half.
+    let bob = (SINE_TABLE[sine as usize] as i32 * 2) / 256;
+    // `sScrollIndicatorTemplates`: the left and right arrows bounce along x
+    // (`bounceDir` 0), the up and down ones along y.
+    let horizontal = anim < 2;
     let art = firered_data::battle_bg::scroll_arrow(anim);
     for gy in 0..16usize {
         for gx in 0..16usize {
@@ -12887,7 +12892,10 @@ pub(crate) fn draw_scroll_arrow(fb: &mut FrameBuffer, x: i32, y: i32, anim: usiz
             if a == 0 {
                 continue;
             }
-            let (px, py) = (x + gx as i32, y + gy as i32 + bob);
+            let (px, py) = (
+                x + gx as i32 + if horizontal { bob } else { 0 },
+                y + gy as i32 + if horizontal { 0 } else { bob },
+            );
             if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
                 fb.set_pixel(px as u32, py as u32, Rgba::new(r, g, b, a));
             }
@@ -14088,6 +14096,11 @@ pub(crate) struct DexCategoryPage<'a> {
     pub cursor: usize,
     /// The selection cursor's own 16-frame pulse (`categoryPageSelectionCursorTimer`).
     pub tick: u32,
+    /// The category's first and last *unlocked* page indices, for the flip
+    /// arrows' thresholds (`sScrollArrowsTemplate_CategoryMenu`'s
+    /// `fullyUpThreshold`/`fullyDownThreshold`).
+    pub first_page: Option<usize>,
+    pub last_page: usize,
 }
 
 pub(crate) fn draw_dex_category_page(
@@ -14240,10 +14253,11 @@ pub(crate) fn draw_dex_category_page(
             // 2, 3, 8, 8)` — the marker sheet's *top-left 8x8*, in the dex
             // palette's own indices (`sDexScreen_CaughtIcon`, not the list
             // rows' `BlitMenuInfoIcon` copy of the same art).
+            // The sheet is 8x8 (4 bytes a row).
             let art = firered_data::pokedex_gen::CAUGHT_MARKER;
             for y in 0..8usize {
                 for x in 0..8usize {
-                    let b = art[y * 6 + x / 2];
+                    let b = art[y * 4 + x / 2];
                     let v = if x % 2 == 0 { b >> 4 } else { b & 0xF };
                     if v == 0 {
                         continue;
@@ -14255,6 +14269,56 @@ pub(crate) fn draw_dex_category_page(
                     }
                 }
             }
+        }
+    }
+
+    // The red outline cursor around the selected slot's name plate
+    // (`ListMenuAddRedOutlineCursorObject`, cursorKind 0 — an OBJ outline of
+    // `sCursorStruct_CategoryPage`'s own 64x40, its eight pieces out of
+    // `sSelectorOutlineGfx`).
+    if let Some((_, _)) = page.slots.get(page.cursor) {
+        let (_, _, ix, iy) = page_icon_coords(num, page.cursor);
+        let (ox, oy) = (ix as i32 * 8, iy as i32 * 8);
+        let art = firered_data::pokedex_gen::SELECTOR_OUTLINE;
+        // The outline is an OBJ whose palette slot 1 the page overwrites with
+        // the *same* pulsing colour the plate's own bank uses
+        // (`LoadPalette(&sDexScreen_CategoryCursorPals[2 * palIdx + 2],
+        // OBJ_PLTT_ID(4) + 1, …)`), so the two read as one cursor.
+        let cursors = firered_data::pokedex_gen::CURSOR_PALS;
+        let pair = 2 * ((page.tick / 4) % 4) as usize + 2;
+        let o = pair * 3;
+        let outline_colour = Rgba::rgb(cursors[o], cursors[o + 1], cursors[o + 2]);
+        let mut tile = |t: usize, dx: i32, dy: i32| {
+            // The sheet is a 24x24 image (3x3 tiles, 12 bytes a row) — the
+            // tile's bytes are not contiguous.
+            let (cx, cy) = ((t % 3) * 8, (t / 3) * 8);
+            for y in 0..8usize {
+                for x in 0..8usize {
+                    let b = art[(cy + y) * 12 + (cx + x) / 2];
+                    let v = if x % 2 == 0 { b >> 4 } else { b & 0xF };
+                    if v == 0 {
+                        continue;
+                    }
+                    let (px, py) = (ox + dx + x as i32, oy + dy + y as i32);
+                    if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                        fb.set_pixel(px as u32, py as u32, outline_colour);
+                    }
+                }
+            }
+        };
+        const OW: i32 = 64;
+        const OH: i32 = 40;
+        tile(0, 0, 0);
+        tile(1, OW - 8, 0);
+        tile(6, 0, OH - 8);
+        tile(7, OW - 8, OH - 8);
+        for x in (8..OW - 8).step_by(8) {
+            tile(2, x, 0);
+            tile(5, x, OH - 8);
+        }
+        for y in (8..OH - 8).step_by(8) {
+            tile(3, 0, y);
+            tile(4, OW - 8, y);
         }
     }
 
@@ -14288,6 +14352,20 @@ pub(crate) fn draw_dex_category_page(
         band_shadow,
         0,
     );
+
+    // The page-flip arrows (`sScrollArrowsTemplate_CategoryMenu`: the left
+    // one at (16,80), the right at (224,80), hidden at their own end of the
+    // category's page run).
+    if let Some(first) = page.first_page {
+        // The helper takes the arrow's own top-left; the template's
+        // coordinates are the sprite's centre.
+        if page.page > first {
+            draw_scroll_arrow(fb, 8, 72, 0, page.tick, -1);
+        }
+        if page.page < page.last_page {
+            draw_scroll_arrow(fb, 216, 72, 1, page.tick, 1);
+        }
+    }
 
     // The control band (`gText_PickFlipPageCheckCancel`).
     let (pick, flip, check, cancel) = ("PICK+", "FLIP PAGE ", "CHECK ", "CANCEL");
@@ -16824,7 +16902,7 @@ impl StartMenu {
 
     /// One habitat page's own four slots: the species (`DEX_CATEGORY_PAGES`)
     /// and whether each has been caught (the plate prints a ball for those).
-    fn category_page_slots(
+    pub(crate) fn category_page_slots(
         category: usize,
         page: usize,
         seen: &[String],
@@ -18337,6 +18415,8 @@ impl StartMenu {
                         slots: &slots,
                         cursor: self.dex_slot,
                         tick: self.frame,
+                        first_page: pages.first().copied(),
+                        last_page: pages.last().copied().unwrap_or(0),
                     },
                     icons,
                 );
