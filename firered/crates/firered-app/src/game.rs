@@ -29970,9 +29970,17 @@ mod tests {
 
     /// Drive a running script scene out: presses for its boxes, idle frames
     /// for its delays (a fanfare's wait is a `delay`, not a press) — the shape
-    /// the item scenes and the gift scenes take.
-    fn drive_scene(g: &mut FireRedGame, budget: usize) {
+    /// the item scenes and the gift scenes take. Returns every box it saw, in
+    /// order, so a test can read the scene's own lines.
+    fn drive_scene(g: &mut FireRedGame, budget: usize) -> Vec<String> {
+        let mut said: Vec<String> = Vec::new();
         for _ in 0..budget {
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text().to_string();
+                if said.last() != Some(&t) {
+                    said.push(t);
+                }
+            }
             if g.script_run.is_none() && g.dialogue.is_none() {
                 break;
             }
@@ -29982,6 +29990,7 @@ mod tests {
                 idle_frames(g, 1);
             }
         }
+        said
     }
 
     /// Tap A until the box is gone (the port's Dialogue needs one tap to
@@ -43226,6 +43235,9 @@ mod tests {
         assert_eq!(g.bag.count("DOME_FOSSIL"), 0, "the ask comes first");
         until_choice(&mut g);
         press(&mut g, GbButton::A); // YES
+        // The scene is the ROM's own (`MtMoon_B2F_EventScript_DomeFossil`,
+        // M750): MIGUEL's walk, the key-item fanfare and its waits.
+        let said = drive_scene(&mut g, 1200);
         assert_eq!(g.bag.count("DOME_FOSSIL"), 1, "the dome fossil is ours");
         assert_eq!(g.bag.count("HELIX_FOSSIL"), 0, "and not both");
         assert!(
@@ -43235,8 +43247,10 @@ mod tests {
         assert!(!on_field(&g).any(|n| n.script.contains("EventScript_DomeFossil")));
         assert!(g.story_flags.iter().any(|f| f == "FLAG_GOT_DOME_FOSSIL"));
         assert!(g.story_flags.iter().any(|f| f == "FLAG_GOT_FOSSIL_FROM_MT_MOON"));
-        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("Then this fossil is mine!"), "{text}");
+        assert!(
+            said.iter().any(|t| t.contains("Then this fossil is mine!")),
+            "the scene's own line: {said:?}"
+        );
         // Both stay gone on re-entry (picked_items, the decomp's
         // FLAG_GOT_FOSSIL_FROM_MT_MOON).
         let save = g.to_save();
@@ -54602,6 +54616,16 @@ impl FireRedGame {
                     "MtMoon_B2F_EventScript_HelixFossil" => Some(false),
                     _ => None,
                 } {
+                    // The pair's own scripts run this whole scene now (M750):
+                    // the ask, `removeobject` of the one taken,
+                    // `giveitem_msg` of the other, MIGUEL's walk to the one he
+                    // keeps and his `copyobjectxytoperm` — and the two
+                    // sequences M746 brought into the movement asset
+                    // (`MtMoon_B2F_Movement_MiguelTo…Fossil`). The hand-written
+                    // pair below stays for a corpus that does not carry them.
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     self.mtmoon_fossil_ask(dome);
                     return;
                 }
