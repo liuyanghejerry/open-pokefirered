@@ -883,6 +883,42 @@ fn blit_hatch_mon(fb: &mut FrameBuffer, art: &[u8], cx: i32, cy: i32, scale: i32
     }
 }
 
+/// The 4bpp counterpart of [`blit_hatch_mon`]: a 64x64 tile blob through its
+/// own 16-colour palette ("index 0 is the key colour" — the ROM's own
+/// convention for these picture-box sprites), drawn at `(cx, cy)` under the
+/// hatch map. `OpenMuseumFossilPic`'s two fossils are the callers (M692).
+fn blit_hatch_4bpp(
+    fb: &mut FrameBuffer,
+    tiles: &[u8],
+    pal: &[[u8; 3]; 16],
+    cx: i32,
+    cy: i32,
+    scale: i32,
+) {
+    if scale <= 0 || tiles.len() < 64 * 64 / 2 {
+        return;
+    }
+    let half = (32 * scale + 255) / 256;
+    for dy in -half..half {
+        let sy = dy * 256 / scale + 32;
+        if !(0..64).contains(&sy) {
+            continue;
+        }
+        for dx in -half..half {
+            let sx = dx * 256 / scale + 32;
+            if !(0..64).contains(&sx) {
+                continue;
+            }
+            let byte = tiles[(sy * 64 + sx) as usize / 2];
+            let idx = if sx % 2 == 0 { byte >> 4 } else { byte & 15 } as usize;
+            if idx == 0 {
+                continue;
+            }
+            hatch_put(fb, cx + dx, cy + dy, pal[idx]);
+        }
+    }
+}
+
 /// `CreateRandomEggShardSprite` (daycare.c:2098): the next velocity row at
 /// (120, 60) with `Random() % 4` picking the shard's tile.
 fn spawn_egg_shard(sc: &mut EggHatchScene, rng: &mut EncounterRng) {
@@ -8231,6 +8267,10 @@ pub struct FireRedGame {
     /// `showmonpic SPECIES, x, y`'s pic box (M577): the mon's 64x64 front pic
     /// over an 8x8-tile window at (x, y), until `hidemonpic`.
     pub field_mon_pic: Option<(String, i32, i32)>,
+    /// `OpenMuseumFossilPic`'s own picture box (M692): the Pewter Museum's
+    /// fossil art ("AERODACTYL" / "KABUTOPS") over the same 8x8-tile window at
+    /// (VAR_0x8005, VAR_0x8006), until `CloseMuseumFossilPic`.
+    pub field_fossil_pic: Option<(&'static str, i32, i32)>,
     /// `showmoneybox x, y` (M578): the purse rides the visit until
     /// `hidemoneybox` (the ROM's `DrawMoneyBox` window at (x + 1, y + 1)).
     pub money_box: Option<(i32, i32)>,
@@ -8656,6 +8696,7 @@ impl FireRedGame {
             frame_buttons: Vec::new(),
             multichoice: None,
             field_mon_pic: None,
+            field_fossil_pic: None,
             money_box: None,
             coins_box: None,
             battle_outcome: 0,
@@ -13569,6 +13610,28 @@ impl FireRedGame {
                 }
                 // `CloseElevatorCurrentFloorWindow` (:1113-1117).
                 "CloseElevatorCurrentFloorWindow" => self.elevator_floor_window = None,
+                // `OpenMuseumFossilPic` (src/script_menu.c:1151-1177): the
+                // fossil named by `VAR_0x8004` (SPECIES_AERODACTYL /
+                // SPECIES_KABUTOPS) goes into an 8x8-tile window at
+                // `(VAR_0x8005, VAR_0x8006)` — the same picture box
+                // `showmonpic` builds, with the museum's own art. TRUE when it
+                // opened (FALSE would leave the script's `msgbox` talking to an
+                // empty screen).
+                "OpenMuseumFossilPic" => {
+                    let species = self.species_token("VAR_0x8004");
+                    let named = match species.as_str() {
+                        "AERODACTYL" => Some("AERODACTYL"),
+                        "KABUTOPS" => Some("KABUTOPS"),
+                        _ => None,
+                    };
+                    if let Some(name) = named {
+                        let x = self.vars.get("VAR_0x8005") as i32;
+                        let y = self.vars.get("VAR_0x8006") as i32;
+                        self.field_fossil_pic = Some((name, x, y));
+                    }
+                }
+                // `CloseMuseumFossilPic` (:1179-1186): the box comes down.
+                "CloseMuseumFossilPic" => self.field_fossil_pic = None,
                 // `InitElevatorFloorSelectMenuPos` (:931-1040): the row the
                 // floor list opens on, from the destination map.
                 "InitElevatorFloorSelectMenuPos" => {
@@ -35712,6 +35775,58 @@ mod tests {
         step(g, GbButton::Right, STEP);
     }
 
+    /// M692：Pewter 博物馆的化石画框（`OpenMuseumFossilPic` /
+    /// `CloseMuseumFossilPic`，src/script_menu.c:1151-1186）：面朝化石按 A，
+    /// 画框立起、台词翻完、框再收回去。两个化石是 bg event，脚本全由执行器跑。
+    #[test]
+    fn the_museum_fossil_runs_the_roms_picture_box() {
+        let mut g = game_on("PewterCity_Museum_1F", 4, 5);
+        g.actor.set_facing(crate::game::Direction::Up);
+        press(&mut g, GbButton::A);
+        assert_eq!(
+            g.field_fossil_pic,
+            Some(("AERODACTYL", 10, 3)),
+            "the box is up at the script's own (10, 3)"
+        );
+        until_dialogue(&mut g, 40);
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("AERODACTYL"), "the fossil's own line: {text}");
+        // The box's art is the museum's own picture (not a mon sprite): the
+        // 64x64 window at (10, 3) carries the fossil's opaque pixels. The
+        // window's field is white, so "not white" is the fossil's ink.
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(
+                SCREEN_W as u32,
+                SCREEN_H as u32,
+            ),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let ink = (40..104)
+            .flat_map(|y| (40..104).map(move |x| (x, y)))
+            .filter(|&(x, y)| {
+                fb.get_pixel(x, y)
+                    .map(|c| (c.r, c.g, c.b) != (247, 247, 239))
+                    .unwrap_or(false)
+            })
+            .count();
+        assert!(ink > 500, "the fossil's picture is drawn ({ink} px)");
+        // Page the box out with A *only while it is up*: a press with the box
+        // down talks to the fossil again and starts a second run.
+        for _ in 0..40 {
+            if g.field_fossil_pic.is_none() && g.script_run.is_none() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 1);
+            }
+        }
+        assert!(g.field_fossil_pic.is_none(), "the box came down");
+        assert!(g.script_run.is_none(), "and the script ended");
+    }
+
     /// Silph Co elevator: 11 floors listed; picking 4F lands on (22,3).
     ///
     /// This one still runs the **hand-written** menu: the pad's script uses
@@ -52995,6 +53110,24 @@ impl FireRedGame {
             {
                 blit_hatch_mon(fb, art, px + 40, py + 40, 256);
             }
+        }
+        // The museum's fossil box (M692): the same window, the fossil's own
+        // 64x64 art instead of a mon's (`OpenMuseumFossilPic`).
+        if let Some((fossil, x, y)) = &self.field_fossil_pic {
+            let (px, py) = (x * 8, y * 8);
+            crate::battle::draw_user_window(fb, px + 8, py + 8, 64, 64);
+            let (tiles, pal_index) = match *fossil {
+                "KABUTOPS" => (firered_data::script_menu_gen::KABUTOPS_FOSSIL_TILES, 1usize),
+                _ => (firered_data::script_menu_gen::AERODACTYL_FOSSIL_TILES, 0usize),
+            };
+            blit_hatch_4bpp(
+                fb,
+                tiles,
+                &firered_data::script_menu_gen::FOSSIL_PALETTES[pal_index],
+                px + 40,
+                py + 40,
+                256,
+            );
         }
 
         // A `special`'s own screen (M576): the destination list sits over the
