@@ -3629,6 +3629,16 @@ impl Battle {
         self.message = vec!["What will".into(), format!("{} do?", self.player.display_name())];
     }
 
+    /// The opponent's name *with its prefix*, the way every `{…_NAME_WITH_
+    /// PREFIX}` placeholder reads: `sText_WildPkmnPrefix` = "Wild " in a wild
+    /// battle, `sText_FoePkmnPrefix` = "Foe " when a trainer sent it out
+    /// (`HANDLE_NICKNAME_STRING_CASE`, src/battle_message.c:1807-1813,
+    /// :413-414).
+    fn foe_name(&self) -> String {
+        let prefix = if self.is_trainer { "Foe " } else { "Wild " };
+        format!("{prefix}{}", self.enemy.display_name())
+    }
+
     /// Text for the current script step (message box content).
     fn apply_step_text(&mut self) {
         if self.script_pos >= self.script.len() {
@@ -3638,7 +3648,7 @@ impl Battle {
             if is_player {
                 b.player.display_name().to_string()
             } else {
-                format!("Wild {}", b.enemy.display_name())
+                b.foe_name()
             }
         };
         let step = self.script[self.script_pos].clone();
@@ -3699,10 +3709,13 @@ impl Battle {
                         self.dash_anim = None;
                     }
                 }
+                // `sText_AttackerUsedX` = "{B_ATK_NAME_WITH_PREFIX} used\n
+                // {B_BUFF2}" (src/battle_message.c:421) — the attacker's name
+                // carries the wild/foe prefix (M709).
                 let name = if *attacker_is_player {
                     self.player.display_name().to_string()
                 } else {
-                    self.enemy.display_name().to_string()
+                    self.foe_name()
                 };
                 if *missed {
                     self.message = vec![format!("{}'s", name), "attack missed!".into()];
@@ -19952,6 +19965,48 @@ mod tests {
             b.update(&d, &c, &idle);
         }
         assert!(painted(&mut b, 0) > 100, "and it stays for the pages");
+    }
+
+    /// M709：对手名字的前缀 —— 野生战 "Wild "（`sText_WildPkmnPrefix`），
+    /// 训练家战 "Foe "（`sText_FoePkmnPrefix`，src/battle_message.c:413-414 的
+    /// `HANDLE_NICKNAME_STRING_CASE` :1807-1813）。攻击/倒下/无法行动这些带
+    /// `{…_NAME_WITH_PREFIX}` 的台词都走这一条。
+    #[test]
+    fn the_foes_name_wears_the_rom_prefix() {
+        let d = dex();
+        let party = || vec![Mon::new(&d, "CHARMANDER", 12, &["SCRATCH"])];
+        let mut wild = Battle::new(&d, party(), "RATTATA", 5, 3);
+        assert_eq!(wild.foe_name(), "Wild RATTATA");
+        let mut trainer = Battle::new_trainer(
+            &d,
+            party(),
+            vec![Mon::new(&d, "GEODUDE", 12, &["TACKLE"])],
+            "LEADER BROCK".into(),
+            7,
+        );
+        assert_eq!(trainer.foe_name(), "Foe GEODUDE", "a trainer's mon, not a wild one");
+
+        // The attack line the box prints uses it.
+        wild.script = vec![Step::Attack {
+            attacker_is_player: false,
+            move_name: "TACKLE".into(),
+            damage: 3,
+            eff_x10: 10,
+            missed: false,
+        }];
+        wild.script_pos = 0;
+        wild.apply_step_text();
+        assert_eq!(wild.message[0], "Wild RATTATA used");
+        trainer.script = vec![Step::Attack {
+            attacker_is_player: false,
+            move_name: "TACKLE".into(),
+            damage: 3,
+            eff_x10: 10,
+            missed: false,
+        }];
+        trainer.script_pos = 0;
+        trainer.apply_step_text();
+        assert_eq!(trainer.message[0], "Foe GEODUDE used");
     }
 
     /// M694：战斗收尾的台词不再自造 —— 原作的收尾是：野生胜利**什么都不印**
