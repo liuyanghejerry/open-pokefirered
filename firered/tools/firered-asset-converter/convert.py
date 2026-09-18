@@ -3426,22 +3426,30 @@ def extract_naming_screen(ref: Path, out_root: Path) -> None:
 
     tiles_img = Image.open(base / "menu.png")
     tiles = png_tiles(base / "menu.png", (tiles_img.width // 8) * (tiles_img.height // 8))
-    # The cursor sprite sheet (cursor.png, 16x24 = three 16x8 frames in the
-    # cursor palette) — `SpriteCB_Cursor`'s flashing box around the current key.
-    cur = Image.open(base / "cursor.png")
+    # The cursor sprite's sheets — `SpriteCB_Cursor`'s flashing box around the
+    # current key. Each is 16x24 (three 16x8 strips in the cursor palette) and
+    # the ROM's three cursor sheets are loaded back to back, so the sprite's
+    # animations index across them: `sAnim_Loop` shows cursor.png's first 16x16
+    # (the outline box) and `sAnim_CursorSquish` (:2347) shows
+    # cursor_squished.png's then cursor_filled.png's (`ANIMCMD_FRAME(4, 8)`,
+    # `ANIMCMD_FRAME(8, 8)` — tile offsets 4 and 8 = the next sheet's start).
     cpal = [tuple(gba8(v) for v in c) for c in read_jasc("cursor.pal")]
-    if cur.mode != "P":
-        raise ValueError("cursor.png: expected indexed PNG")
-    cpx = cur.load()
-    cbuf = bytearray(cur.width * cur.height * 4)
-    for y in range(cur.height):
-        for x in range(cur.width):
-            pi = cpx[x, y]
-            o = (y * cur.width + x) * 4
-            r, g, b = cpal[pi]
-            cbuf[o:o + 4] = bytes((r, g, b, 255 if pi else 0))
-    (dest / "cursor.bin").write_bytes(bytes(cbuf))
-    print(f"naming: cursor {cur.width}x{cur.height}")
+    for out_name, png in (("cursor", "cursor.png"),
+                          ("cursor_squished", "cursor_squished.png"),
+                          ("cursor_filled", "cursor_filled.png")):
+        cur = Image.open(base / png)
+        if cur.mode != "P":
+            raise ValueError(f"{png}: expected indexed PNG")
+        cpx = cur.load()
+        cbuf = bytearray(cur.width * cur.height * 4)
+        for y in range(cur.height):
+            for x in range(cur.width):
+                pi = cpx[x, y]
+                o = (y * cur.width + x) * 4
+                r, g, b = cpal[pi]
+                cbuf[o:o + 4] = bytes((r, g, b, 255 if pi else 0))
+        (dest / f"{out_name}.bin").write_bytes(bytes(cbuf))
+        print(f"naming: {out_name} {cur.width}x{cur.height}")
 
     # The right-hand buttons' sprite sheets (each in its own palette from
     # gNamingScreenMenu_Pal): the page-swap frame and its button, the BACK and
@@ -3571,8 +3579,12 @@ def write_naming_gen(gen_dir: Path, out_root: Path) -> None:
         f"pub const UNDERSCORE: &[u8] = include_bytes!(\"{rel}/underscore.bin\");",
         "",
         "/// The key cursor (`cursor.png`, 16x24 = three 16x8 frames in the cursor",
-        "/// palette) — `SpriteCB_Cursor`'s flashing box around the current key.",
+        "/// palette) — `SpriteCB_Cursor`'s flashing box around the current key —",
+        "/// plus the two frames `sAnim_CursorSquish` plays on every character",
+        "/// press (16x24 each, their art in the first 16x16).",
         f"pub const CURSOR: &[u8] = include_bytes!(\"{rel}/cursor.bin\");",
+        f"pub const CURSOR_SQUISHED: &[u8] = include_bytes!(\"{rel}/cursor_squished.bin\");",
+        f"pub const CURSOR_FILLED: &[u8] = include_bytes!(\"{rel}/cursor_filled.bin\");",
         "",
     ])
     (gen_dir / "naming_gen.rs").write_text(src)

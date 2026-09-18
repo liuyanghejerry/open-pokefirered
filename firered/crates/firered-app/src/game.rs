@@ -3669,6 +3669,14 @@ pub(crate) struct NameEntry {
     /// The frame the entry position last changed: `SpriteCB_Underscore`
     /// restarts its ramp whenever a slot stops being the current one.
     entry_pos_frame: u32,
+    /// `sAnims_Cursor` (:2342-2366): the outline box loops, and every
+    /// character press plays the 16-frame squish — `cursor_squished.png` for
+    /// eight frames, then `cursor_filled.png` for eight.
+    cursor_anim: Option<u32>,
+    /// `STATE_MOVE_TO_OK_BUTTON` (`KeyboardKeyHandler_Character`, :1497): a
+    /// full name squishes the cursor and then parks it on OK, with the input
+    /// disabled until the animation ends.
+    move_to_ok: bool,
     /// `SpriteCB_Cursor`'s own clock — `sColor` / `sColorIncr` / `sColorDelay`
     /// (src/naming_screen.c:1039-1077): two a step every *two* frames, 0..16
     /// and back (a 32-frame cycle), reset to zero whenever the cursor is
@@ -3776,6 +3784,8 @@ impl NameEntry {
             max: NAME_MAX,
             frames: 0,
             entry_pos_frame: 0,
+            cursor_anim: None,
+            move_to_ok: false,
             cursor_color: 0,
             cursor_color_incr: 2,
             cursor_color_delay: 2,
@@ -3954,6 +3964,27 @@ impl NameEntry {
         let (x_before, y_before) = (self.x, self.y);
         self.frames = self.frames.wrapping_add(1);
         let len_before = self.name.chars().count();
+        // `AnimateSprites` steps the cursor's own animation every frame
+        // independent of the input: `sAnim_CursorSquish`'s two eight-frame
+        // frames, then `SpriteCB_Cursor` restarts the loop.
+        if let Some(t) = self.cursor_anim.as_mut() {
+            *t += 1;
+            if *t >= 16 {
+                self.cursor_anim = None;
+            }
+        }
+        // `MainState_MoveToOKButton` (:680): the input stays disabled until
+        // the squish is over, then the cursor lands on the OK button.
+        if self.move_to_ok {
+            if self.cursor_anim.is_none() {
+                self.move_to_ok = false;
+                self.x = self.column_count();
+                self.y = BUTTON_OK;
+            }
+            self.tick_cursor_clock(x_before, y_before);
+            self.tick_button_flash();
+            return None;
+        }
         // The cursor walks on `JOY_REPT`, and `HandleDpadMovement` takes a
         // *single* direction per frame: the ROM's four `if`s run in order, so
         // the last one that matches wins (RIGHT over LEFT over DOWN over UP).
@@ -4001,8 +4032,17 @@ impl NameEntry {
                 .chars()
                 .nth(self.x.clamp(0, 7) as usize)
                 .unwrap_or(' ');
-            if ch != ' ' && self.name.chars().count() < self.max {
-                self.name.push(ch);
+            if ch != ' ' {
+                // `KeyboardKeyHandler_Character`: every key press squishes the
+                // cursor, and a press that fills the name disables the input
+                // until the squish is through (`AddTextCharacter`'s textFull).
+                self.cursor_anim = Some(0);
+                if self.name.chars().count() < self.max {
+                    self.name.push(ch);
+                    if self.name.chars().count() >= self.max {
+                        self.move_to_ok = true;
+                    }
+                }
             }
         }
         self.tick_cursor_clock(x_before, y_before);
@@ -4158,15 +4198,21 @@ impl NameEntry {
         // (38, 88) with `oam.objMode = ST_OAM_OBJ_BLEND` — semi-transparent —
         // and `SetCursorPos` moves it to (columnX + 38, row * 16 + 88), so the
         // cell's top-left is (columnX + 30, row * 16 + 80). The sheet's top
-        // 16x16 is the loaded art (`GFXTAG_CURSOR` = 0x80 bytes).
+        // 16x16 is the loaded art (`GFXTAG_CURSOR` = 0x80 bytes); the squish
+        // animation shows the *next* two sheets' own 16x16 frames
+        // (`sAnim_CursorSquish`'s tile offsets 4 and 8).
         if self.button_at_cursor().is_none() {
             let key_x = 24 + KB_PAGE_X[self.page][self.x.clamp(0, KB_PAGE_COLS[self.page] as i32 - 1) as usize];
             let key_y = 80 + self.y.clamp(0, 3) * 16;
             let (cx, cy) = (key_x + 6, key_y);
+            let art = match self.cursor_anim {
+                Some(t) if t < 8 => firered_data::naming_gen::CURSOR_SQUISHED,
+                Some(_) => firered_data::naming_gen::CURSOR_FILLED,
+                None => firered_data::naming_gen::CURSOR,
+            };
             for cyy in 0..16i32 {
                 for cxx in 0..16i32 {
                     let o = ((cyy as usize * 16) + cxx as usize) * 4;
-                    let art = firered_data::naming_gen::CURSOR;
                     if art[o + 3] == 0 {
                         continue;
                     }
@@ -36562,6 +36608,15 @@ mod tests {
         type_key(&mut e, 1, 5);
         assert_eq!(e.name(), "BOX3HELL");
         assert_eq!(e.name().chars().count(), 8);
+        // The press that filled the name squishes the cursor and parks it on
+        // OK once the 16-frame animation is through (`STATE_MOVE_TO_OK_BUTTON`)
+        // — the input is dead until then.
+        for _ in 0..20 {
+            let mut idle = InputState::new();
+            idle.begin_frame();
+            assert_eq!(e.update(&idle), None);
+        }
+        assert_eq!((e.x, e.y), (e.column_count(), BUTTON_OK));
         // DEL pops; END confirms what is left.
         let mut input = InputState::new();
         input.begin_frame();
@@ -36638,6 +36693,52 @@ mod tests {
         input.press(GbButton::A);
         crate::game::read_keys(&input);
         assert_eq!(e.update(&input), Some(()));
+    }
+
+    /// A key press squishes the cursor (`sAnim_CursorSquish`) and a press that
+    /// fills the name parks it on OK with the input disabled until the
+    /// animation is done (`STATE_MOVE_TO_OK_BUTTON`, src/naming_screen.c:1497).
+    #[test]
+    fn a_full_name_squishes_the_cursor_onto_ok() {
+        crate::game::init_keys();
+        let mut e = NameEntry::new(false);
+        let frame = |e: &mut NameEntry, key: Option<GbButton>| {
+            let mut input = InputState::new();
+            input.begin_frame();
+            if let Some(k) = key {
+                input.press(k);
+            }
+            crate::game::read_keys(&input);
+            e.update(&input);
+        };
+        // Seven A's: the cursor stays on the key while there is room, and each
+        // press plays the squish.
+        for i in 0..7 {
+            frame(&mut e, Some(GbButton::A));
+            frame(&mut e, None);
+            assert!(e.cursor_anim.is_some(), "press {i} squishes the cursor");
+        }
+        assert_eq!(e.name(), "AAAAAAA");
+        assert!(e.move_to_ok, "a full name walks the cursor to OK");
+        assert_eq!((e.x, e.y), (0, 0), "not there until the squish ends");
+        // The squish runs sixteen frames — `ANIMCMD_FRAME(4, 8)` then
+        // `ANIMCMD_FRAME(8, 8)` — and only when it ends does the cursor land
+        // on the OK button.
+        let mut squash = 0;
+        let mut fill = 0;
+        for _ in 0..14 {
+            frame(&mut e, None);
+            match e.cursor_anim {
+                Some(t) if t < 8 => squash += 1,
+                Some(_) => fill += 1,
+                None => panic!("the squish ended early"),
+            }
+            assert_eq!((e.x, e.y), (0, 0), "still on the key");
+        }
+        assert_eq!((squash, fill), (6, 8), "eight frames each, minus the press's own");
+        frame(&mut e, None);
+        assert_eq!(e.cursor_anim, None, "back to the outline");
+        assert_eq!((e.x, e.y), (e.column_count(), BUTTON_OK), "the cursor is on OK");
     }
 
     /// M351: the mGBA save-layout table (save_layout.lua) carries the
