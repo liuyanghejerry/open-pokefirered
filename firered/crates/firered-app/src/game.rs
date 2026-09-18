@@ -15971,6 +15971,14 @@ money: 3000,
         if flag == "FLAG_SYS_B_DASH" {
             self.running_shoes = true;
         }
+        // …and the museum's own: `FLAG_GOT_OLD_AMBER` is set by the
+        // scientist's script (M752), and the port's town-side markers read the
+        // story-flag spelling of it.
+        if flag == "FLAG_GOT_OLD_AMBER"
+            && !self.story_flags.iter().any(|f| f == "got_old_amber")
+        {
+            self.story_flags.push("got_old_amber".into());
+        }
     }
 
     /// The debug channel's flag write (`{"cmd":"set_flag","name":…}`): the same
@@ -47329,6 +47337,9 @@ mod tests {
         assert!(had_display, "the amber is on display first");
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
+        // The scientist's own script (M752): the ask, the `removeobject` and
+        // the key-item fanfare — so the scene is driven out, not just opened.
+        drive_scene(&mut g, 900);
         assert_eq!(g.bag.count("OLD_AMBER"), 1);
         assert!(g.story_flags.iter().any(|f| f == "got_old_amber"));
         assert!(
@@ -56127,6 +56138,14 @@ impl FireRedGame {
                 // scripts.inc:139-157`): the scientist hands the OLD AMBER
                 // over once, and the display object goes with it.
                 if self.npcs[i].script == "PewterCity_Museum_1F_EventScript_OldAmberScientist" {
+                    // The scientist's own script is the whole scene (M752):
+                    // the ask, `checkitemspace` with its own no-room row,
+                    // `setflag FLAG_GOT_OLD_AMBER`, `removeobject` of the
+                    // display and `giveitem_msg`. The hand-written version
+                    // below stays as the fallback.
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     if self.story_flags.iter().any(|f| f == "got_old_amber") {
                         self.say_branch_line(
                             "PewterCity_Museum_1F_EventScript_AlreadyGotOldAmber",
