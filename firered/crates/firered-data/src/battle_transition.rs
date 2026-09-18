@@ -1162,6 +1162,206 @@ impl Default for SwirlState {
 /// frames apart, and the palette fade `Blur_End` waits for.
 pub const BLUR_FRAMES: usize = 44;
 
+/// `Task_BigPokeball`'s own length: the ball's alpha climbing sixteen frames,
+/// the field's falling over thirty-two, the shimmer settling twice and the
+/// circle closing from 160 to nothing.
+pub const BIG_POKEBALL_FRAMES: usize = 72;
+
+/// `B_TRANSITION_BIG_POKEBALL`'s own art: 44 8x8 RGBA tiles
+/// (`graphics/battle_transitions/big_pokeball.png`, 32x88, through the Poké
+/// Ball palette `BigPokeball_Init` loads) and the ROM's own 30x20 tilemap
+/// (`big_pokeball_tilemap.bin`, copied as-is) that lays them over the screen.
+pub const BIG_POKEBALL_TILES: &[u8] =
+    include_bytes!("../../../assets/battle_transitions/big_pokeball.bin");
+pub const BIG_POKEBALL_TILE: usize = 8 * 8 * 4;
+pub const BIG_POKEBALL_TILEMAP: &[u8] =
+    include_bytes!("../../../assets/battle_transitions/big_pokeball_tilemap.bin");
+pub const BIG_POKEBALL_COLS: usize = 30;
+pub const BIG_POKEBALL_ROWS: usize = 20;
+
+/// The tile `BigPokeball_SetGfx` puts in one of the screen's own cells (the
+/// low ten bits of the ROM's entry; the palette bits are always bank 15).
+pub fn big_pokeball_cell(col: usize, row: usize) -> usize {
+    if col >= BIG_POKEBALL_COLS || row >= BIG_POKEBALL_ROWS {
+        return 0;
+    }
+    let at = (row * BIG_POKEBALL_COLS + col) * 2;
+    let value = u16::from_le_bytes([BIG_POKEBALL_TILEMAP[at], BIG_POKEBALL_TILEMAP[at + 1]]);
+    (value & 0x3FF) as usize
+}
+
+/// The RGBA pixels of one of the ball's tiles (index 0 transparent).
+pub fn big_pokeball_tile(index: usize) -> &'static [u8] {
+    let at = index * BIG_POKEBALL_TILE;
+    &BIG_POKEBALL_TILES[at..at + BIG_POKEBALL_TILE]
+}
+
+/// `B_TRANSITION_BIG_POKEBALL` (`Task_BigPokeball`, `src/battle_transition.c:
+/// 905-1000`) — the trainer CAVE row's *second* body. `BigPokeball_Init` lays
+/// the ball's tiles into BG0 and its `SetGfx` fills the screen with the ROM's
+/// own tilemap; the ball then cross-fades in over the field
+/// (`bldCnt = TGT1_BG0 | BLEND | TGT2_ALL`, `BLDALPHA_BLEND(blend2, blend1)`),
+/// its rows shimmer horizontally (`SetSinWave(…, 132, amplitude, 160)` into
+/// `REG_BG0HOFS`) until the amplitude settles, and `PatternWeave_CircularMask`
+/// finally shrinks the visible circle away before `FadeScreenBlack`.
+pub struct BigPokeballState {
+    /// `tBlendTarget2` / `tBlendTarget1`: the ball's own coefficient and the
+    /// field's (0..=16).
+    blend2: i32,
+    blend1: i32,
+    blend_delay: i32,
+    /// `tSinIndex` / `tAmplitude`: the shimmer's own phase and amplitude (the
+    /// sine takes `tAmplitude >> 8`).
+    sin_index: u16,
+    amplitude: i32,
+    /// `tRadius` / `tRadiusDelta`: the closing circle.
+    radius: i32,
+    radius_delta: i32,
+    /// `sBigPokeball_Funcs`' index.
+    state: u8,
+}
+
+impl BigPokeballState {
+    pub fn new() -> Self {
+        Self {
+            blend2: 0,
+            blend1: 16,
+            blend_delay: 0,
+            sin_index: 0,
+            amplitude: 0,
+            radius: 0,
+            radius_delta: 0,
+            state: 0,
+        }
+    }
+
+    /// One frame of `Task_BigPokeball`; `true` on the frame
+    /// `PatternWeave_CircularMask` closes the circle and `FadeScreenBlack`s.
+    pub fn step(&mut self) -> bool {
+        match self.state {
+            // `InitPatternWeaveTransition`: the ball starts invisible
+            // (`BLDALPHA_BLEND(0, 16)`) with its amplitude at 0x4000.
+            0 => {
+                self.blend1 = 16;
+                self.blend2 = 0;
+                self.blend_delay = 0;
+                self.sin_index = 0;
+                self.amplitude = 0x4000;
+                self.state = 1;
+                false
+            }
+            // `BigPokeball_SetGfx` returns TRUE, so the same frame falls into
+            // `PatternWeave_Blend1`.
+            1 => {
+                self.state = 2;
+                let _ = self.blend1();
+                false
+            }
+            // `PatternWeave_Blend1`: the ball's coefficient climbs one a frame
+            // (the ROM's own note calls its delay logic broken: it always
+            // steps), and past fifteen the next phase takes over.
+            2 => {
+                self.blend1();
+                false
+            }
+            // `PatternWeave_Blend2`: the field's own coefficient steps down
+            // every other frame, and the shimmer keeps settling.
+            3 => {
+                if self.blend_delay == 0 || {
+                    self.blend_delay -= 1;
+                    self.blend_delay == 0
+                } {
+                    self.blend1 -= 1;
+                    self.blend_delay = 2;
+                }
+                if self.amplitude > 0 {
+                    self.sin_index = self.sin_index.wrapping_add(12);
+                    self.amplitude -= 384;
+                } else {
+                    self.amplitude = 0;
+                }
+                if self.blend1 == 0 {
+                    self.state = 4;
+                }
+                false
+            }
+            // `PatternWeave_FinishAppear`: the shimmer runs itself out, then
+            // the circle starts whole.
+            4 => {
+                if self.amplitude > 0 {
+                    self.sin_index = self.sin_index.wrapping_add(12);
+                    self.amplitude -= 384;
+                } else {
+                    self.amplitude = 0;
+                }
+                if self.amplitude <= 0 {
+                    self.state = 5;
+                    self.radius = WIPE_HEIGHT;
+                    self.radius_delta = 1 << 8;
+                }
+                false
+            }
+            // `PatternWeave_CircularMask`.
+            _ => {
+                if self.radius_delta < (8 << 8) {
+                    self.radius_delta += 1 << 8;
+                }
+                if self.radius != 0 {
+                    self.radius -= self.radius_delta >> 8;
+                    if self.radius < 0 {
+                        self.radius = 0;
+                    }
+                }
+                self.radius == 0
+            }
+        }
+    }
+
+    /// `PatternWeave_Blend1`'s own step, shared with the frame `SetGfx` runs on.
+    fn blend1(&mut self) {
+        if self.blend_delay == 0 || {
+            self.blend_delay -= 1;
+            self.blend_delay == 0
+        } {
+            self.blend2 += 1;
+            self.blend_delay = 1;
+        }
+        if self.blend2 > 15 {
+            self.state = 3;
+        }
+        self.sin_index = self.sin_index.wrapping_add(12);
+        self.amplitude -= 384;
+    }
+
+    /// `sBigPokeball_Funcs`' index, for the debug protocol.
+    pub fn phase(&self) -> u8 {
+        self.state
+    }
+
+    /// The alpha blend the port applies: `(the ball's coefficient, the
+    /// field's)`, both 0..=16.
+    pub fn alpha(&self) -> (i32, i32) {
+        (self.blend2.clamp(0, 16), self.blend1.clamp(0, 16))
+    }
+
+    /// The shimmer: `(tSinIndex, amplitude >> 8)` — scanline `y`'s horizontal
+    /// offset is `Sin(sin_index + y * 132, amplitude)`.
+    pub fn weave(&self) -> (u16, i32) {
+        (self.sin_index, (self.amplitude >> 8).max(0))
+    }
+
+    /// The closing circle's own radius (160 = the whole screen, 0 = gone).
+    pub fn radius(&self) -> i32 {
+        self.radius
+    }
+}
+
+impl Default for BigPokeballState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// `B_TRANSITION_BLUR` (`Blur_Init/Main/End`, `src/battle_transition.c:1300-1330`)
 /// — the `FLASH` row's *first* body on both sides, and the one a darkened cave
 /// takes when the wild mon is below the lead's level. `Blur_Init` turns the BG
@@ -1726,6 +1926,41 @@ mod tests {
         for y in 0..WIPE_HEIGHT {
             assert_eq!(w.visible(y as usize), None, "row {y} is gone");
         }
+    }
+
+    #[test]
+    fn the_big_pokeball_cross_fades_weaves_and_closes_its_circle() {
+        // The ball's own layer: the ROM's tilemap over the extracted tiles.
+        let covered = (0..BIG_POKEBALL_ROWS)
+            .flat_map(|row| (0..BIG_POKEBALL_COLS).map(move |col| (col, row)))
+            .filter(|&(col, row)| big_pokeball_cell(col, row) != 0)
+            .count();
+        assert_eq!(covered, 224, "the ball covers its own cells");
+        assert_eq!(big_pokeball_tile(0).len(), BIG_POKEBALL_TILE);
+
+        let mut b = BigPokeballState::new();
+        assert!(!b.step(), "InitPatternWeaveTransition");
+        assert_eq!(b.alpha(), (0, 16), "the ball starts invisible");
+        let mut steps = 1;
+        let mut ball_alpha = b.alpha().0;
+        loop {
+            steps += 1;
+            let done = b.step();
+            // The ball's own coefficient only ever climbs, the field's only
+            // falls, and by the end the circle has closed.
+            let (ball, field) = b.alpha();
+            assert!(ball >= ball_alpha, "the ball's alpha went backwards");
+            ball_alpha = ball;
+            assert!(field <= 16);
+            if done {
+                break;
+            }
+            assert!(steps < 400, "the ball never closed");
+        }
+        assert_eq!(steps, BIG_POKEBALL_FRAMES);
+        assert_eq!(b.alpha(), (16, 0), "the ball has the screen to itself");
+        assert_eq!(b.weave().1, 0, "the shimmer has settled");
+        assert_eq!(b.radius(), 0, "the circle is gone");
     }
 
     #[test]

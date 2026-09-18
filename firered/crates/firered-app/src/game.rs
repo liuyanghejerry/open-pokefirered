@@ -897,6 +897,9 @@ pub(crate) struct TrainerIntro {
     grid: Option<firered_data::battle_transition::GridSquaresState>,
     /// `B_TRANSITION_BLUR`'s own clock (M735) — the FLASH row's first body.
     blur: Option<firered_data::battle_transition::BlurState>,
+    /// `B_TRANSITION_BIG_POKEBALL`'s own clock (M736) — the CAVE row's second
+    /// body, the last of the trainer table.
+    big: Option<firered_data::battle_transition::BigPokeballState>,
     /// The body is over and `FadeScreenBlack` has run: this frame is the black
     /// one, the next clears it and hands the frame to the battle.
     faded: bool,
@@ -19573,6 +19576,8 @@ money: 3000,
         let grid = (transition == T::GridSquares)
             .then(firered_data::battle_transition::GridSquaresState::new);
         let blur = (transition == T::Blur).then(firered_data::battle_transition::BlurState::new);
+        let big =
+            (transition == T::BigPokeball).then(firered_data::battle_transition::BigPokeballState::new);
         self.trainer_intro = Some(TrainerIntro {
             transition,
             frame: 0,
@@ -19583,6 +19588,7 @@ money: 3000,
             ripple,
             grid,
             blur,
+            big,
             faded: false,
         });
         if is_double && self.party.iter().filter(|m| m.hp > 0).count() >= 2 {
@@ -40215,13 +40221,13 @@ mod tests {
     /// battle the port built waits behind all of it.
     #[test]
     fn trainer_battle_intro_runs_the_blinks_then_hands_over() {
-        // Mt. Moon's CAVE row picks SHUFFLE here (a L6 trainer against the L5
-        // starter is not below it), and that body is still the recorded gap —
-        // so this pins the blink + handoff alone. The NORMAL row's two bodies
-        // have their own tests (`..._plays_the_pokeball_trail` /
-        // `..._plays_the_angled_wipes`).
+        // Every table row's own bodies are ported now, so the gap this pins
+        // the blink + handoff with is the League's mugshot scene
+        // (`Transition::Mugshot`: the Elite Four's own transition, still the
+        // recorded gap). The rows themselves have their own tests
+        // (`..._plays_the_pokeball_trail` and friends).
         let mut g = game_on("MtMoon_1F", 5, 5);
-        g.start_trainer_battle("BUG_CATCHER_RICK"); // WEEDLE/CATERPIE L6
+        g.start_trainer_battle("ELITE_FOUR_AGATHA");
         assert!(g.battle.is_some(), "the battle is built up front");
         assert!(g.trainer_intro.is_some(), "the field keeps the frame");
         let mut frames = 0;
@@ -40458,6 +40464,76 @@ mod tests {
             }
         }
         assert!(moved, "the white row was scrolled somewhere else");
+    }
+
+    /// The trainer CAVE row's second body (M736): `BIG_POKEBALL` — the ball
+    /// that cross-fades in over the field, shimmers, and closes its circle.
+    #[test]
+    fn trainer_battle_intro_plays_the_big_pokeball() {
+        // Mt. Moon with the L5 starter against a L6 trainer: the enemy is not
+        // below it, so the row's second body is the ball.
+        let mut g = game_on("MtMoon_1F", 5, 5);
+        g.start_trainer_battle("BUG_CATCHER_RICK");
+        assert_eq!(
+            g.trainer_intro.as_ref().unwrap().transition,
+            firered_data::battle_transition::Transition::BigPokeball
+        );
+        let mut input = InputState::new();
+        let mut frames = 0;
+        let mut alphas = Vec::new();
+        loop {
+            input.begin_frame();
+            g.update(&input);
+            frames += 1;
+            match &g.trainer_intro {
+                Some(intro) => {
+                    if intro.frame > INTRO_BLINK_FRAMES {
+                        if let Some(big) = &intro.big {
+                            alphas.push(big.alpha());
+                        }
+                    }
+                }
+                None => break,
+            }
+            assert!(frames < 300, "the intro never ended");
+        }
+        assert_eq!(
+            frames,
+            INTRO_BLINK_FRAMES as usize
+                + firered_data::battle_transition::BIG_POKEBALL_FRAMES
+                + 1
+        );
+        assert_eq!(alphas.first(), Some(&(0, 16)), "the ball starts invisible");
+        assert!(alphas.iter().any(|&(ball, _)| ball > 0), "…and fades in");
+        assert!(g.battle.is_some(), "the battle takes the frame");
+    }
+
+    /// The ball's own post-pass (M736): the ball's own tiles over the field,
+    /// cross-faded, shimmered and finally masked to a circle.
+    #[test]
+    fn the_big_pokeball_draws_its_layer() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut big = firered_data::battle_transition::BigPokeballState::new();
+        // Run to the point the ball owns the screen and the circle is closing.
+        while big.alpha() != (16, 0) {
+            big.step();
+        }
+        while big.radius() > 40 {
+            big.step();
+        }
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(255, 0, 255),
+        );
+        big_pokeball(&mut fb, &big);
+        let px = |fb: &FrameBuffer, x: usize, y: usize| {
+            let o = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
+        };
+        // The centre is inside the circle (the ball's own art, not the
+        // magenta field), a corner is outside it and black.
+        assert_ne!(px(&fb, 120, 80), [255, 0, 255], "the centre shows the ball");
+        assert_eq!(px(&fb, 0, 0), [0, 0, 0], "the corner is masked away");
     }
 
     /// The FLASH row's first body (M735): a darkened cave takes `BLUR` — the
@@ -51307,6 +51383,73 @@ fn blur_transition(fb: &mut FrameBuffer, blur: &firered_data::battle_transition:
     }
 }
 
+/// `B_TRANSITION_BIG_POKEBALL`'s own frame (M736, src/battle_transition.c:
+/// 905-1000): the ball's own tiles laid over the screen with the ROM's tilemap,
+/// cross-faded with the field (`BLDALPHA_BLEND(blend2, blend1)`), its rows
+/// shimmered horizontally (`SetSinWave(…, 132, amplitude, 160)` into
+/// `REG_BG0HOFS`) and, at the end, everything outside the closing circle
+/// blacked out (`SetCircularMask`).
+fn big_pokeball(fb: &mut FrameBuffer, ball: &firered_data::battle_transition::BigPokeballState) {
+    use firered_data::battle_transition as bt;
+    let (eva, evb) = ball.alpha();
+    let (sin_index, amplitude) = ball.weave();
+    let radius = ball.radius();
+    let (w, h) = (fb.width() as i32, fb.height() as i32);
+    let (cx, cy) = (w / 2, h / 2);
+    let masking = radius < h;
+    let mut row = vec![0u8; w as usize * 4];
+    for y in 0..h {
+        // The shimmer is a per-row horizontal offset for the ball's own layer.
+        let shift = firered_data::trig::sin_scaled(
+            ((sin_index.wrapping_add((y as u16).wrapping_mul(132))) & 0xFF) as u8,
+            amplitude,
+        );
+        // The circle's own half-width on this row (`SetCircularMask`'s chords).
+        let dy = y - cy;
+        let half = if masking {
+            let r2 = radius * radius - dy * dy;
+            if r2 <= 0 {
+                0
+            } else {
+                (r2 as f64).sqrt() as i32
+            }
+        } else {
+            w
+        };
+        let Some(src) = fb.row_slice(y as u32) else { continue };
+        row.copy_from_slice(src);
+        let Some(dst) = fb.row_slice_mut(y as u32) else { continue };
+        for x in 0..w {
+            let slot = (x as usize) * 4;
+            if masking && (x - cx).abs() > half {
+                dst[slot..slot + 4].copy_from_slice(&[0, 0, 0, 0xFF]);
+                continue;
+            }
+            // The ball's own pixel, its row shifted by the shimmer.
+            let sx = x - shift;
+            let mut ball_px = None;
+            if (0..w).contains(&sx) {
+                let cell = bt::big_pokeball_cell((sx / 8) as usize, (y / 8) as usize);
+                if cell != 0 {
+                    let tile = bt::big_pokeball_tile(cell);
+                    let o = (((y % 8) * 8 + (sx % 8)) * 4) as usize;
+                    if tile[o + 3] > 0 {
+                        ball_px = Some([tile[o], tile[o + 1], tile[o + 2]]);
+                    }
+                }
+            }
+            // `BLDALPHA_BLEND(blend2, blend1)`: the ball's own coefficient
+            // against the field's.
+            let ball_px = ball_px.unwrap_or([0, 0, 0]);
+            for c in 0..3 {
+                let v = (ball_px[c] as i32 * eva + row[slot + c] as i32 * evb) / 16;
+                dst[slot + c] = v.clamp(0, 255) as u8;
+            }
+            dst[slot + 3] = 0xFF;
+        }
+    }
+}
+
 pub(crate) fn apply_black_fade(fb: &mut FrameBuffer, y: i32) {
     if y <= 0 {
         return;
@@ -51870,6 +52013,8 @@ impl FireRedGame {
                 self.fade_level = blur.fade() as f32 / 16.0;
                 self.fade_color = (0.0, 0.0, 0.0);
                 done
+            } else if let Some(big) = &mut intro.big {
+                big.step()
             } else {
                 true
             };
@@ -56016,6 +56161,9 @@ impl FireRedGame {
             }
             if let Some(blur) = &intro.blur {
                 blur_transition(fb, blur);
+            }
+            if let Some(big) = &intro.big {
+                big_pokeball(fb, big);
             }
         }
 
