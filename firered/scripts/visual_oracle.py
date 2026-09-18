@@ -2704,10 +2704,16 @@ def main():
                          f"-I/opt/homebrew/include -L/opt/homebrew/lib -lmgba)")
     ap.add_argument("--setup-only", action="store_true",
                     help="only (re)build the ROM savestates, no comparison")
+    # Strict is the *default* now that every scene passes: a `needs_review`
+    # scene means a real regression, and the old lax behaviour silently exited
+    # 0 on one (review feedback, 2026-09-16). `--strict` stays accepted so the
+    # commands in the regression docs keep working; `--lax` restores the old
+    # behaviour for a work-in-progress scene sweep.
     ap.add_argument("--strict", action="store_true",
-                    help="exit non-zero when any scene's verdict is not `pass` "
-                         "(the default only checks calibration, so a "
-                         "`needs_review` scene still exits 0)")
+                    help="accepted for compatibility — strict is the default")
+    ap.add_argument("--lax", action="store_true",
+                    help="exit 0 even when a scene's verdict is not `pass` "
+                         "(the pre-M681 behaviour)")
     args = ap.parse_args()
 
     mgba = args.mgba
@@ -2851,14 +2857,14 @@ def main():
     report["wall_seconds"] = round(time.monotonic() - started, 1)
     review = [s for s, st in report["comparisons"].items()
               if st["verdict"] != "pass"]
-    report["strict"] = args.strict
+    report["strict"] = not args.lax
     report["needs_review"] = review
     report["strict_ok"] = not review
     (output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
     print(f"Report: {output / 'report.json'}")
     if not report["calibration_ok"]:
         return 1
-    if args.strict and review:
+    if not args.lax and review:
         print(f"[strict] {len(review)} scene(s) need review: "
               + ", ".join(f"{s} ({report['comparisons'][s]['diff_pct']}%)"
                           for s in review), flush=True)
