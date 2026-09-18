@@ -394,7 +394,7 @@
  },
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1220,
+ "runnable": 1221,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "runnable": true,
@@ -47435,7 +47435,7 @@
    }
   },
   "PalletTown_RivalsHouse_EventScript_Daisy": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [

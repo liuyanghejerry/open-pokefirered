@@ -837,6 +837,24 @@ fn draw_yes_no_window(fb: &mut FrameBuffer, labels: &[&str], cursor: usize) {
     }
 }
 
+/// The `FRIENDSHIP_EVENT_*` rows `AdjustFriendship` reads
+/// (`include/constants/pokemon.h:215-224`, the delta table at
+/// src/pokemon.c:1618-1630). Only the ones the port's field code raises.
+#[derive(Clone, Copy, PartialEq)]
+enum FriendshipEvent {
+    /// `FRIENDSHIP_EVENT_MASSAGE` (Daisy's grooming).
+    Massage,
+}
+
+impl FriendshipEvent {
+    /// The delta for one friendship tier (0-99 / 100-199 / 200-255).
+    fn delta(self, level: usize) -> i32 {
+        match self {
+            FriendshipEvent::Massage => [3, 3, 3][level.min(2)],
+        }
+    }
+}
+
 /// `GetStarterSpeciesById` (`src/field_specials.c:414-426`): what
 /// `VAR_STARTER_MON`'s three values name (`include/constants/vars.h:98`).
 fn starter_species_by_id(id: u16) -> Option<&'static str> {
@@ -7509,9 +7527,6 @@ enum ChoiceAction {
     /// (`PewterCity/scripts.inc:63-100`): YES is his fossils line, NO has him
     /// walk the player over (the port keeps the two lines, not the walk).
     MuseumGuide,
-    /// DAISY asks whether to groom one of the party
-    /// (`PalletTown_RivalsHouse_EventScript_GroomMon`).
-    GroomAsk,
     /// The Cerulean berry-powder man asks whether the player cares about
     /// BERRIES (`CeruleanCity_House5_EventScript_BerryPowderMan`): YES with a
     /// BERRY POUCH earns the POWDER JAR, NO and no-pouch have their own lines.
@@ -8537,7 +8552,6 @@ pub struct FireRedGame {
     friendship_walk_steps: u32,
     /// `VAR_MASSAGE_COOLDOWN_STEP_COUNTER`: DAISY's grooming waits for 500
     /// steps (`RunMassageCooldownStepCounter`, src/field_specials.c:2067-2072).
-    massage_steps: u16,
     /// Oak's intercept dialogue finished: warp into his lab (starter scene).
     /// Cerulean rival intro finished: start the pending rival battle.
     pending_cerulean_rival: Option<String>,
@@ -8905,7 +8919,6 @@ impl FireRedGame {
             rematch_ready: Vec::new(),
             escape_warp: None,
             friendship_walk_steps: 0,
-            massage_steps: 500,
             pending_cerulean_rival: None,
             pending_cerulean_grunt: false,
             story_battle: None,
@@ -12138,19 +12151,6 @@ impl FireRedGame {
                     ]);
                 }
             }
-            Some(ChoiceAction::GroomAsk) => {
-                if !yes {
-                    // `…_DeclineGrooming` (scripts.inc:71-74).
-                    self.vars.set("VAR_RESULT", 2);
-                    self.say_branch_line("PalletTown_RivalsHouse_EventScript_DeclineGrooming");
-                    return;
-                }
-                // `msgbox …_Text_GroomWhichOne` + `special ChoosePartyMon`.
-                self.open_party_pick(
-                    crate::battle::PartyPick::Grooming,
-                    "DAISY: Which one should I groom?",
-                );
-            }
             Some(ChoiceAction::BerryPowderMan) => {
                 if !yes {
                     // `goto_if_eq VAR_RESULT, NO, …_NoInterestInBerries`.
@@ -13996,6 +13996,20 @@ impl FireRedGame {
                     self.walkaway_inhibit = 6;
                     self.msgbox_cancelable = true;
                 }
+                // `BufferMonNickname` (src/field_specials.c:1671-1675):
+                // `gPlayerParty[VAR_0x8004]`'s own name into `gStringVar1` —
+                // the nickname, or the species name when it has none.
+                "BufferMonNickname" => {
+                    let slot = self.vars.get("VAR_0x8004") as usize;
+                    self.script_strings[0] = self
+                        .party
+                        .get(slot)
+                        .map(|m| m.display_name().to_string())
+                        .unwrap_or_default();
+                }
+                // `DaisyMassageServices` (src/field_specials.c:2075-2079): the
+                // massage's friendship gain plus the cooldown reset.
+                "DaisyMassageServices" => self.daisy_massage_services(),
                 // `src/party_menu_specials.c:14-22`: hand the field to the
                 // party page in "choose one" mode; the pick lands in
                 // `gSpecialVar_0x8004` (the slot, `PARTY_SIZE` on cancel).
@@ -14216,6 +14230,46 @@ impl FireRedGame {
                     // national slot caught (`GetSetPokedexFlag(…, FLAG_GET_
                     // CAUGHT)`), MEW included — the rating's completeness test.
                     "HasAllMons" => u16::from(self.has_all_mons()),
+                    // `GetPartyMonSpecies` (src/field_specials.c:524-527):
+                    // the species of `gPlayerParty[VAR_0x8004]`. An egg
+                    // answers the `SPECIES_EGG` sentinel — the same id
+                    // `token_value` gives the scripts' own compares, so
+                    // `goto_if_eq VAR_RESULT, SPECIES_EGG` holds for an egg and
+                    // never for a real mon (M722).
+                    "GetPartyMonSpecies" => {
+                        let slot = self.vars.get("VAR_0x8004") as usize;
+                        self.party
+                            .get(slot)
+                            .map(|m| {
+                                if m.is_egg {
+                                    self.pokedex.species_names().len() as u16
+                                } else {
+                                    self.pokedex.national_no(&m.species).unwrap_or(0)
+                                }
+                            })
+                            .unwrap_or(0)
+                    }
+                    // `GetLeadMonFriendship` (src/field_specials.c:163-178):
+                    // the *tier* (0-6) of the first healthy party member's
+                    // friendship — Daisy's own switch reads exactly that
+                    // ladder (PalletTown_RivalsHouse/scripts.inc:78-96).
+                    "GetLeadMonFriendship" => {
+                        let friendship = self
+                            .party
+                            .iter()
+                            .find(|m| m.hp > 0)
+                            .map(|m| m.friendship)
+                            .unwrap_or(0);
+                        match friendship {
+                            255 => 6,
+                            200..=254 => 5,
+                            150..=199 => 4,
+                            100..=149 => 3,
+                            50..=99 => 2,
+                            1..=49 => 1,
+                            _ => 0,
+                        }
+                    }
                     "ShouldTryRematchBattle" => {
                         let base = run.last_trainer.clone().unwrap_or_default();
                         let table = firered_data::rematches::RematchTable::load();
@@ -15038,6 +15092,49 @@ impl FireRedGame {
         }
     }
 
+    /// `special DaisyMassageServices` (src/field_specials.c:2075-2079):
+    /// `AdjustFriendship(party[VAR_0x8004], FRIENDSHIP_EVENT_MASSAGE)` — +3 in
+    /// every tier (`sFriendshipEventDeltas`, src/pokemon.c:1626) — and the
+    /// 500-step cooldown restarts (`RunMassageCooldownStepCounter`, :2067).
+    fn daisy_massage_services(&mut self) {
+        let slot = self.vars.get("VAR_0x8004") as usize;
+        self.adjust_friendship(slot, FriendshipEvent::Massage);
+        self.vars.set("VAR_MASSAGE_COOLDOWN_STEP_COUNTER", 0);
+    }
+
+    /// `AdjustFriendship` (src/pokemon.c:5440-5505): the event's delta by
+    /// friendship tier (0-99 / 100-199 / 200-255, `sFriendshipEventDeltas`
+    /// :1618-1630) plus the modifiers the port can see — a SOOTHE BELL's
+    /// ×1.5 (floor, :5488) and the +1 for a mon met in the region section it
+    /// is standing in (:5497). A LUXURY BALL's catch bonus needs the
+    /// met-ball field the port does not carry (recorded gap).
+    fn adjust_friendship(&mut self, mon: usize, event: FriendshipEvent) {
+        let section = firered_data::region_map::section_of_map(self.map.name())
+            .map(|s| s.name.to_string());
+        let Some(member) = self.party.get_mut(mon) else {
+            return;
+        };
+        if member.is_egg {
+            return;
+        }
+        let level = if member.friendship >= 200 {
+            2
+        } else if member.friendship >= 100 {
+            1
+        } else {
+            0
+        };
+        let mut delta = event.delta(level);
+        if delta > 0 && member.held_item.as_deref() == Some("SOOTHE_BELL") {
+            delta = 150 * delta / 100;
+        }
+        let mut friendship = member.friendship as i32 + delta;
+        if delta > 0 && section.as_deref() == Some(member.met_place.as_str()) {
+            friendship += 1;
+        }
+        member.friendship = friendship.clamp(0, 255) as u8;
+    }
+
     fn token_value(&self, token: &str) -> u16 {
         match token {
             // The decomp's constants the scripts compare against
@@ -15066,6 +15163,12 @@ impl FireRedGame {
             "NUM_TRAINER_FAN_CLUB_MEMBERS" => 8,
             // `setvar VAR_TEMP_1, SPECIES_MAGIKARP` and friends: a species
             // constant is its table id everywhere a var holds one (M577).
+            // `SPECIES_EGG` is not in the species table: it answers a
+            // sentinel just past it, which is also what `specialvar …,
+            // GetPartyMonSpecies` hands back for an egg — so the scripts'
+            // `goto_if_eq VAR_RESULT, SPECIES_EGG` holds for an egg and never
+            // for a real mon (M722).
+            "SPECIES_EGG" => self.pokedex.species_names().len() as u16,
             _ if token.starts_with("SPECIES_") => self
                 .pokedex
                 .national_no(token.trim_start_matches("SPECIES_"))
@@ -16602,54 +16705,6 @@ impl FireRedGame {
     /// DAISY's mood line while the massage is on cooldown
     /// (`…_RateMonFriendship`, scripts.inc:78-90): she asks to see the lead
     /// and rates its friendship — the same four tiers the ROM uses.
-    fn daisy_friendship_line(&self) -> String {
-        let lead = self.party.first();
-        let friendship = lead.map(|m| m.friendship).unwrap_or(0);
-        let rating = if friendship >= 200 {
-            "DAISY: It couldn't love you more!\\nIt's seen you at your best and\\lworst, and it still adores you!"
-        } else if friendship >= 150 {
-            "DAISY: It looks very happy.\\nIt must be having a great time\\lwith you!"
-        } else if friendship >= 100 {
-            "DAISY: It's quite friendly to you.\\nYou must spend a lot of time\\ltogether."
-        } else if friendship >= 50 {
-            "DAISY: It's warming up to you.\\nKeep spending time together!"
-        } else {
-            "DAISY: It's still getting used to you.\\nPOKéMON need time and kindness."
-        };
-        format!(
-            "DAISY: Hi, {P}!\\nGood timing.\\pMay I see your first POKéMON?\\p{rating}",
-            P = self.player_name,
-        )
-    }
-
-    /// `special DaisyMassageServices` (src/field_specials.c:2075-2079): the
-    /// member gets `FRIENDSHIP_EVENT_MASSAGE` (src/pokemon.c:1626 — +3 in
-    /// every friendship tier) and the 500-step cooldown restarts.
-    fn grooming_done(&mut self, mon: usize) {
-        self.menu = None;
-        if mon == usize::MAX {
-            return;
-        }
-        let Some(member) = self.party.get_mut(mon) else {
-            return;
-        };
-        // `GetPartyMonSpecies` + `goto_if_eq SPECIES_EGG, …_CantGroomEgg`
-        // (scripts.inc:54-56): an egg has no fur to groom.
-        if member.is_egg {
-            self.vars.set("VAR_TEMP_1", 3);
-            self.say_branch_line("PalletTown_RivalsHouse_EventScript_CantGroomEgg");
-            return;
-        }
-        member.friendship = (member.friendship + 3).min(255);
-        let nickname = member.nickname.clone();
-        self.massage_steps = 0;
-        self.sfx.fanfare(firered_data::sfx::MUS_HEAL);
-        self.dialogue = Some(Dialogue::new(&format!(
-            "DAISY: Okay, I'll get it looking\\nnice in no time.\\p{nickname} looks dreamily content…\\pDAISY: There you go! All done.\\nLooking good!
-",
-        )));
-    }
-
     /// A record keeper measures the member the player picks
     /// (`Route12_FishingHouse/scripts.inc:30-53` for the MAGIKARP,
     /// `SixIsland_WaterPath_House1/scripts.inc:3-31` for the HERACROSS): the
@@ -21984,9 +22039,13 @@ impl FireRedGame {
         // above — party-wide +1 at each threshold crossing.
         self.friendship_walk_steps =
             (self.friendship_walk_steps + 1) % 512;
-        // `RunMassageCooldownStepCounter`: one per step, capped at 500.
-        if self.massage_steps < 500 {
-            self.massage_steps += 1;
+        // `RunMassageCooldownStepCounter` (src/field_specials.c:2067-2072):
+        // one per step, capped at 500. The ROM counts in the save-block var
+        // (`VAR_MASSAGE_COOLDOWN_STEP_COUNTER`), which is what Daisy's own
+        // script reads and clears (M722) — so the var is the state here too.
+        let cooldown = self.vars.get("VAR_MASSAGE_COOLDOWN_STEP_COUNTER");
+        if cooldown < 500 {
+            self.vars.set("VAR_MASSAGE_COOLDOWN_STEP_COUNTER", cooldown + 1);
         }
         let step = self.friendship_walk_steps;
         for m in &mut self.party {
@@ -31069,6 +31128,12 @@ mod tests {
             // walk-away cancel), not no-ops.
             "SetWalkingIntoSignVars",
             "DisableMsgBoxWalkaway",
+            // M722: Daisy's own four (the TOWN MAP chain's mon guards and
+            // the massage).
+            "GetPartyMonSpecies",
+            "BufferMonNickname",
+            "GetLeadMonFriendship",
+            "DaisyMassageServices",
         ];
         let mut g = game_on("PalletTown", 5, 6);
         for label in firered_data::object_scripts::runnable_labels() {
@@ -33491,29 +33556,45 @@ mod tests {
         press(&mut g, GbButton::A);
         let d = g.dialogue.as_ref().expect("greeting");
         assert!(d.text().contains("My brother, BLUE"), "{}", d.text());
-        for _ in 0..20 {
-            if g.dialogue.is_none() {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
-        // Post-parcel: the errand reward with the TOWN_MAP.
-        g.story_flags.push("parcel_delivered".into());
+        // 把这场戏翻到底（她还要转回原来的朝向）——`lock` 还在时按 A 不会再起交互。
+        page_scene_until(&mut g, |g| g.script_run.is_none() && g.dialogue.is_none());
+        // Post-dex: the lab's own scene leaves
+        // `VAR_MAP_SCENE_PALLET_TOWN_RIVALS_HOUSE` at 1, which is her
+        // `…_GiveTownMap` branch (`PalletTown_RivalsHouse/scripts.inc:26-46`).
+        g.vars.set("VAR_MAP_SCENE_PALLET_TOWN_RIVALS_HOUSE", 1);
         press(&mut g, GbButton::A);
-        assert_eq!(g.bag.count("TOWN_MAP"), 1, "town map granted");
-        assert!(g.story_flags.iter().any(|f| f == "got_town_map"));
-        let d = g.dialogue.as_ref().expect("map gift");
-        assert!(d.text().contains("received a TOWN MAP"), "{}", d.text());
-        for _ in 0..20 {
-            if g.dialogue.is_none() {
+        let mut texts: Vec<String> = Vec::new();
+        for _ in 0..4000 {
+            if g.script_run.is_none() && g.dialogue.is_none() {
                 break;
             }
-            press(&mut g, GbButton::A);
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text();
+                if texts.last().map(|l| *l != t).unwrap_or(true) {
+                    texts.push(t);
+                }
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
         }
-        // After: the rest reminder.
+        assert_eq!(g.bag.count("TOWN_MAP"), 1, "town map granted");
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_PALLET_TOWN_RIVALS_HOUSE"),
+            2,
+            "the script moves its own var forward"
+        );
+        let joined = texts.join(" ");
+        assert!(joined.contains("TOWN MAP"), "{joined}");
+        // The map's own `OnTransition` sets `RECEIVED_TOWN_MAP`
+        // (`VAR_TEMP_1 = TRUE`) once the var reads 2
+        // (`PalletTown_RivalsHouse/scripts.inc:17-19`): a fresh load lands on
+        // her rest reminder instead of the explanation.
+        g.enter_map("PalletTown_RivalsHouse", 9, 6);
+        press(&mut g, GbButton::Right);
         press(&mut g, GbButton::A);
         let d = g.dialogue.as_ref().expect("rest reminder");
-        assert!(d.text().contains("please give"), "{}", d.text());
+        assert!(d.text().contains("give"), "{}", d.text());
     }
 
     /// House signs substitute the player/rival names ({PLAYER}'s house).
@@ -44932,28 +45013,69 @@ mod tests {
 
         let mut g = game_on("PalletTown_RivalsHouse", 10, 7);
         g.party[0].friendship = 70;
-        g.story_flags.push("national_dex_ready".into());
-        // The 500-step cooldown: freshly booted (500) she offers the groom.
-        assert_eq!(g.massage_steps, 500);
+        g.set_flag("FLAG_SYS_GAME_CLEAR");
+        // The cooldown is the ROM's own save-block var now: at 500 she offers
+        // the groom (`goto_if_lt VAR_MASSAGE_COOLDOWN_STEP_COUNTER, 500, …`).
+        g.vars.set("VAR_MASSAGE_COOLDOWN_STEP_COUNTER", 500);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
         until_choice(&mut g);
         let ask = g.dialogue.as_ref().unwrap().text();
         assert!(ask.contains("Would you like me to groom one?"), "{ask}");
         press(&mut g, GbButton::A); // YES
+        // `msgbox …_Text_GroomWhichOne` then `special ChoosePartyMon` +
+        // `waitstate`: the party page opens once that box is paged out.
+        for _ in 0..200 {
+            if g.menu.is_some() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
         assert!(g.menu.is_some(), "the party pick opens");
-        press(&mut g, GbButton::A); // the lead
+        // The page's own load/fade-in eats an early press: keep tapping A
+        // until the overlay answers with the cursor's mon (the lead).
+        for _ in 0..40 {
+            if g.script_overlay_kind() != Some("party") {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert_eq!(g.script_overlay_kind(), None, "the pick answered");
+        // The rest of the scene: the "nice in no time" box, the fanfare, the
+        // `special DaisyMassageServices`, and the done line.
+        page_scene_until(&mut g, |g| {
+            g.script_run.is_none() && g.dialogue.is_none() && g.menu.is_none()
+        });
         assert_eq!(g.party[0].friendship, 73, "FRIENDSHIP_EVENT_MASSAGE is +3");
-        assert_eq!(g.massage_steps, 0, "the cooldown restarts");
-        let done = g.dialogue.as_ref().unwrap().text();
-        assert!(done.contains("There you go! All done."), "{done}");
+        assert_eq!(
+            g.vars.get("VAR_MASSAGE_COOLDOWN_STEP_COUNTER"),
+            0,
+            "the cooldown restarts"
+        );
         close_dialogue(&mut g);
 
-        // Inside the cooldown she rates the lead instead.
+        // Inside the cooldown she rates the lead instead: `…_RateMonFriendship`
+        // asks, `specialvar VAR_RESULT, GetLeadMonFriendship` answers with the
+        // tier, and the script's seven-way `switch` picks the line — 73 is
+        // tier 2, "not quite familiar with you yet" (the old hand-written
+        // line called 50-99 "warming up", which is the ROM's tier 3).
         press(&mut g, GbButton::A);
+        let asked = g.dialogue.as_ref().unwrap().text();
+        assert!(asked.contains("see your first POKéMON?"), "{asked}");
+        page_scene_until(&mut g, |g| {
+            g.dialogue
+                .as_ref()
+                .is_some_and(|d| !d.text().contains("see your first POKéMON"))
+        });
         let rated = g.dialogue.as_ref().unwrap().text();
-        assert!(rated.contains("May I see your first POKéMON?"), "{rated}");
-        assert!(rated.contains("warming up"), "friendship 73: {rated}");
+        assert!(
+            rated.contains("not quite familiar"),
+            "friendship 73 is tier 2: {rated}"
+        );
     }
 
     /// M559：粉丝俱乐部成员的换桌（`…_UpdateFanMemberPositions` 的
@@ -50843,10 +50965,6 @@ impl FireRedGame {
                                     self.size_record_talk(hera, mon);
                                     None
                                 }
-                                crate::battle::PartyPick::Grooming => {
-                                    self.grooming_done(mon);
-                                    None
-                                }
                                 crate::battle::PartyPick::MoveDeleter => {
                                     self.deleter_picked(mon)
                                 }
@@ -52311,70 +52429,10 @@ impl FireRedGame {
                 // ProfOak` → `…_ReceiveDexScene` (PalletTown_ProfessorOaksLab/
                 // scripts.inc:560-700), so the hand-written reconstruction
                 // that stood here is gone.
-                // Rival's house Daisy (FRLG EventScript_Daisy): staged lines —
-                // greeting, post-rival, then the TOWN MAP errand gift, and
-                // afterwards the POKéMON-rest reminder.
-                if self.npcs[i].script == "PalletTown_RivalsHouse_EventScript_Daisy" {
-                    let p = self.player_name.clone();
-                    let r = self.rival_name.clone();
-                    // `goto_if_set FLAG_SYS_GAME_CLEAR, …_GroomMon`
-                    // (PalletTown_RivalsHouse/scripts.inc:25): after the
-                    // champion run she offers a massage instead. Its cooldown
-                    // is `VAR_MASSAGE_COOLDOWN_STEP_COUNTER` — 500 steps, one
-                    // per step (`RunMassageCooldownStepCounter`,
-                    // src/field_specials.c:2067-2072).
-                    if self.story_flags.iter().any(|f| f == "national_dex_ready") {
-                        if self.massage_steps < 500 {
-                            let line = self.daisy_friendship_line();
-                            self.dialogue =
-                                Some(Dialogue::with_names(&line, &p, &r));
-                        } else {
-                            self.pending_choice = Some(ChoiceAction::GroomAsk);
-                            let ask = "DAISY: Hi, {PLAYER}!\\nGood timing.\\pI'm about to have some tea.\\nWould you like to join me?\\pOh, but look.\\nYour POKéMON are a little dirty.\\pWould you like me to groom one?"
-                                .replace("{PLAYER}", &p);
-                            self.dialogue =
-                                Some(Dialogue::with_choice(&ask, &["YES", "NO"]));
-                        }
-                        return;
-                    }
-                    if !self.story_flags.iter().any(|f| f == "got_town_map")
-                        && self.story_flags.iter().any(|f| f == "parcel_delivered")
-                    {
-                        // EventScript_GiveTownMap: errand reward.
-                        if !self.give_item_or(
-                            "TOWN_MAP",
-                            1,
-                            "PalletTown_RivalsHouse_EventScript_NoRoomForTownMap",
-                        ) {
-                            return;
-                        }
-                        self.story_flags.push("got_town_map".into());
-                        self.npcs.retain(|n| n.script != "PalletTown_RivalsHouse_EventScript_TownMap");
-                        self.dialogue = Some(Dialogue::new(&format!(
-                            "Grandpa asked you to run an\\nerrand?\\pGee, that's lazy of him.\\nHere, this will help you.\\p{P} received a TOWN MAP\\nfrom DAISY.\\pYou can use the TOWN MAP to find\\nout where you are, or check the\\lnames of places.",
-                            P = p,
-                        )));
-                    } else if self.story_flags.iter().any(|f| f == "beat_rival_in_oaks_lab")
-                        && !self.story_flags.iter().any(|f| f == "got_town_map")
-                    {
-                        self.dialogue = Some(Dialogue::new(&format!(
-                            "DAISY: {P}, I heard you had\\na battle against {R}.\\pI wish I'd seen that!",
-                            P = p,
-                            R = r,
-                        )));
-                    } else if self.story_flags.iter().any(|f| f == "got_town_map") {
-                        self.dialogue = Some(Dialogue::new(
-                            "DAISY: Just like people, POKéMON\\nare living things.\\pWhen they get tired, please give\\nthem a rest.",
-                        ));
-                    } else {
-                        self.dialogue = Some(Dialogue::new(&format!(
-                            "DAISY: Hi, {P}!\\pMy brother, {R}, is out at\\nGrandpa's LAB.",
-                            P = p,
-                            R = r,
-                        )));
-                    }
-                    return;
-                }
+                // Rival's house Daisy runs her own script now (M722):
+                // `PalletTown_RivalsHouse_EventScript_Daisy` — the staged
+                // greeting, the TOWN MAP errand reward, the friendship
+                // rating's seven tiers and (post-game) the massage.
                 // Celadon Condominiums tea lady (FRLG EventScript_TeaWoman):
                 // she hands over the TEA that opens Saffron's gate guards.
                 if self.npcs[i].script == "CeladonCity_Condominiums_1F_EventScript_TeaWoman" {

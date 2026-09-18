@@ -130,6 +130,10 @@ SPECIALS = frozenset(
     BufferUnionRoomPlayerName
     DisableMsgBoxWalkaway
     SetWalkingIntoSignVars
+    GetPartyMonSpecies
+    BufferMonNickname
+    GetLeadMonFriendship
+    DaisyMassageServices
     ChoosePartyMon
     ChooseMonForMoveTutor
     GetBattleOutcome
