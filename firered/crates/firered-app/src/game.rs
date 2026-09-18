@@ -10232,6 +10232,21 @@ impl FireRedGame {
         self.whiteout_text = Some((0, text));
     }
 
+    /// `ScriptContext_SetupScript(EventScript_AfterWhiteOutHeal)`
+    /// (src/field_screen_effect.c:441, data/scripts/white_out.inc:1-21): the
+    /// centre's healer takes the party — "First, you should restore your
+    /// POKéMON to full health.", the heal animation, then the after-Brock
+    /// line (or "you should buy some POTIONS") and a bow. The run's owner is
+    /// the healer, so `applymovement VAR_LAST_TALKED` reaches them (M706).
+    fn start_whiteout_heal_scene(&mut self) {
+        const LABEL: &str = "EventScript_AfterWhiteOutHeal";
+        let owner = self
+            .last_talked_object
+            .as_deref()
+            .and_then(|l| self.scene_object(l));
+        self.start_script_at(LABEL, LABEL, owner);
+    }
+
     /// Use the bag item at `index` on party member `mon` (0 = lead). The
     /// bag menu routes mon-targeted items here after the party chooser.
     #[cfg(test)]
@@ -42211,9 +42226,107 @@ mod tests {
         }
         assert!(g.whiteout_text.is_none(), "the message finished");
         assert_eq!(g.actor.facing(), Direction::Up, "DIR_NORTH");
-        // …and the field is the player's again.
-        step(&mut g, GbButton::Right, STEP);
-        assert_ne!(g.actor.tile(), held, "the lock lifted");
+        // …and the field belongs to the nurse's scene now (M706): the run is
+        // the ROM's own `EventScript_AfterWhiteOutHeal`, aimed at the healer.
+        assert_eq!(
+            g.script_run.as_ref().map(|r| r.label.as_str()),
+            Some("EventScript_AfterWhiteOutHeal"),
+            "the wake-up script took over"
+        );
+        assert!(g.script_run.as_ref().unwrap().owner.is_some(), "with the healer as owner");
+        assert!(
+            g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default().contains("First, you should restore"),
+            "its first box"
+        );
+    }
+
+    /// M706：`EventScript_AfterWhiteOutHeal`（data/scripts/white_out.inc:1-21）
+    /// 由引擎起跑 —— 白屏醒来后护士接过队伍：`Text_FirstShouldRestoreMonsHealth`
+    /// → `EventScript_PkmnCenterNurse_TakeAndHealPkmn`（转身 + 治疗动画 +
+    /// "Thank you for waiting"）→ 未过 Brock 的
+    /// `Text_MonsHealedShouldBuyPotions` → 鞠躬 → `fadedefaultbgm` + `releaseall`
+    /// + `end`。
+    #[test]
+    fn the_wake_up_scene_runs_the_nurses_heal_chain() {
+        let mut g = game_on("Route4", 12, 6);
+        step(&mut g, GbButton::Up, STEP);
+        assert_eq!(g.map.name(), "Route4_PokemonCenter_1F");
+        g.party[0].hp = 1;
+        press(&mut g, GbButton::Up);
+        g.whiteout();
+        for _ in 0..2000 {
+            if g.whiteout_text.is_none() {
+                break;
+            }
+            idle_frames(&mut g, 4);
+        }
+        assert!(g.script_run.is_some(), "the wake-up scene runs");
+        let mut saw_heal = false;
+        let mut lines: Vec<String> = Vec::new();
+        for _ in 0..4000 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text();
+                if lines.last().map(|l| *l != t).unwrap_or(true) {
+                    lines.push(t);
+                }
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 4);
+            }
+            if g.poke_heal.is_some() {
+                saw_heal = true;
+            }
+            if g.script_run.is_none() && g.dialogue.is_none() {
+                break;
+            }
+        }
+        let joined = lines.join(" | ");
+        assert!(g.script_run.is_none(), "the scene ended: {joined}");
+        assert!(saw_heal, "the heal animation ran: {joined}");
+        assert!(joined.contains("First, you should restore"), "{joined}");
+        assert!(
+            joined.contains("buy some POTIONS"),
+            "the pre-Brock line (`call_if_unset FLAG_DEFEATED_BROCK`): {joined}"
+        );
+        assert!(!g.script_lock, "releaseall gives the field back");
+        assert_eq!(g.party[0].hp, g.party[0].max_hp, "the party is fit");
+
+        // Past Brock the same scene ends on `Text_MonsHealed` instead
+        // (`call_if_set FLAG_DEFEATED_BROCK`).
+        let mut g = game_on("Route4", 12, 6);
+        step(&mut g, GbButton::Up, STEP);
+        g.set_flag("FLAG_DEFEATED_BROCK");
+        g.whiteout();
+        for _ in 0..2000 {
+            if g.whiteout_text.is_none() {
+                break;
+            }
+            idle_frames(&mut g, 4);
+        }
+        let mut lines: Vec<String> = Vec::new();
+        for _ in 0..4000 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text();
+                if lines.last().map(|l| *l != t).unwrap_or(true) {
+                    lines.push(t);
+                }
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 4);
+            }
+            if g.script_run.is_none() && g.dialogue.is_none() {
+                break;
+            }
+        }
+        let joined = lines.join(" | ");
+        assert!(
+            joined.contains("We hope you excel"),
+            "the after-Brock line (`Text_MonsHealed`): {joined}"
+        );
+        assert!(
+            !joined.contains("buy some POTIONS"),
+            "and not the pre-Brock one: {joined}"
+        );
     }
 
     /// The house row wakes the player on the bed tile (8,5) with MOM as the
@@ -48803,6 +48916,7 @@ impl FireRedGame {
                 self.whiteout_text = None;
                 self.actor.set_facing(Direction::Up);
                 self.script_lock = false;
+                self.start_whiteout_heal_scene();
             }
         }
 

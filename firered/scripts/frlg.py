@@ -162,13 +162,27 @@ class Game:
         if isinstance(count, int) and count > self.whiteouts:
             self.whiteouts = count
             self.last_whiteout = (s["map"], s["x"], s["y"])
-            # The wake-up scene holds the field while `Task_RushInjuredPokemon-
-            # ToCenter` prints its message (M705): a driver that was walking
-            # when the party wiped has to let it finish before the next step
-            # counts.
-            if s.get("whiteout"):
-                self.wait("whiteout_done", 1200, must=False)
+            self.settle_whiteout()
         return s
+
+    def settle_whiteout(self, budget=80):
+        """Let the wake-up scene finish. `Task_RushInjuredPokemonToCenter`
+        prints its message on its own and holds the field (M705), then the
+        nurse's own `EventScript_AfterWhiteOutHeal` pages through its boxes on
+        A presses (M706) — the same presses a player gives it."""
+        self.wait("whiteout_done", 1200, must=False)
+        for _ in range(budget):
+            s = self.st()
+            if s.get("whiteout"):
+                self.step(8)
+                continue
+            if s.get("mode") == "dialog":
+                self.tap("a")
+                continue
+            if s.get("script"):
+                self.step(8)
+                continue
+            break
 
     def whiteout_since(self, mark):
         """Whether a whiteout happened after `mark` (a `Game.whiteouts`
