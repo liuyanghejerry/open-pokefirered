@@ -8,6 +8,7 @@ pub const BACKGROUND: &[u8] = include_bytes!("../../../assets/naming/background.
 /// backdrop (`BLDCNT`'s `TGT2_BG1|BG2` with `BLDALPHA(12, 8)`).
 pub const KEYBOARD_1: &[u8] = include_bytes!("../../../assets/naming/keyboard_1.bin");
 pub const KEYBOARD_2: &[u8] = include_bytes!("../../../assets/naming/keyboard_2.bin");
+pub const KEYBOARD_3: &[u8] = include_bytes!("../../../assets/naming/keyboard_3.bin");
 
 /// The right-hand buttons: the page-swap frame (40x32), the page-swap
 /// button (32x16) and the BACK/OK buttons (40x24 each), each in its own
@@ -15,6 +16,8 @@ pub const KEYBOARD_2: &[u8] = include_bytes!("../../../assets/naming/keyboard_2.
 pub const SWAP_FRAME: &[u8] = include_bytes!("../../../assets/naming/swap_frame.bin");
 pub const SWAP_BUTTON: &[u8] = include_bytes!("../../../assets/naming/swap_button.bin");
 pub const SWAP_TEXT: &[u8] = include_bytes!("../../../assets/naming/swap_text.bin");
+pub const SWAP_TEXT_OTHERS: &[u8] = include_bytes!("../../../assets/naming/swap_text_others.bin");
+pub const SWAP_TEXT_UPPER: &[u8] = include_bytes!("../../../assets/naming/swap_text_upper.bin");
 pub const BACK_BUTTON: &[u8] = include_bytes!("../../../assets/naming/back_button.bin");
 pub const OK_BUTTON: &[u8] = include_bytes!("../../../assets/naming/ok_button.bin");
 

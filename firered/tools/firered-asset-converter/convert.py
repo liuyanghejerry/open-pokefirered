@@ -3469,9 +3469,13 @@ def extract_naming_screen(ref: Path, out_root: Path) -> None:
         # `page_swap_frame.png` matches 725/725 and `page_swap_lower.png`
         # 192/192 with it, and nothing else.
         ("swap_frame", "page_swap_frame.png", "buttons.pal", True),
-        # The page-swap button's own label ("lower"/"upper"/…), 24x16 in the
-        # same palette the button uses for that page.
+        # The page-swap button's own label ("lower"/"upper"/"symbols"), 40x8 in
+        # the same palette the button uses for that page — the label sprite's
+        # gfx is switched to the *next* page's sheet (`SetPageSwapButtonGfx`
+        # → `sPageSwapGfxTags`), so all three are needed.
         ("swap_text", "page_swap_lower.png", "buttons.pal", False),
+        ("swap_text_others", "page_swap_others.png", "buttons.pal", False),
+        ("swap_text_upper", "page_swap_upper.png", "buttons.pal", False),
         # The page-swap button's colours follow the page it will swap *to*
         # (`sPageToNextPalId`): on the upper-case page that is the lower-case
         # palette — its tan (214,156,115) is page_swap_lower.pal's entry 13.
@@ -3507,7 +3511,8 @@ def extract_naming_screen(ref: Path, out_root: Path) -> None:
 
     for out_name, src in (("background", "background.bin"),
                           ("keyboard_1", "keyboard_upper.bin"),
-                          ("keyboard_2", "keyboard_lower.bin")):
+                          ("keyboard_2", "keyboard_lower.bin"),
+                          ("keyboard_3", "keyboard_symbols.bin")):
         tilemap = (base / src).read_bytes()
         out = bytearray(240 * 160 * 4)
         for ty in range(20):
@@ -3555,6 +3560,7 @@ def write_naming_gen(gen_dir: Path, out_root: Path) -> None:
         "/// backdrop (`BLDCNT`'s `TGT2_BG1|BG2` with `BLDALPHA(12, 8)`).",
         f"pub const KEYBOARD_1: &[u8] = include_bytes!(\"{rel}/keyboard_1.bin\");",
         f"pub const KEYBOARD_2: &[u8] = include_bytes!(\"{rel}/keyboard_2.bin\");",
+        f"pub const KEYBOARD_3: &[u8] = include_bytes!(\"{rel}/keyboard_3.bin\");",
         "",
         "/// The right-hand buttons: the page-swap frame (40x32), the page-swap",
         "/// button (32x16) and the BACK/OK buttons (40x24 each), each in its own",
@@ -3562,6 +3568,8 @@ def write_naming_gen(gen_dir: Path, out_root: Path) -> None:
         f"pub const SWAP_FRAME: &[u8] = include_bytes!(\"{rel}/swap_frame.bin\");",
         f"pub const SWAP_BUTTON: &[u8] = include_bytes!(\"{rel}/swap_button.bin\");",
         f"pub const SWAP_TEXT: &[u8] = include_bytes!(\"{rel}/swap_text.bin\");",
+        f"pub const SWAP_TEXT_OTHERS: &[u8] = include_bytes!(\"{rel}/swap_text_others.bin\");",
+        f"pub const SWAP_TEXT_UPPER: &[u8] = include_bytes!(\"{rel}/swap_text_upper.bin\");",
         f"pub const BACK_BUTTON: &[u8] = include_bytes!(\"{rel}/back_button.bin\");",
         f"pub const OK_BUTTON: &[u8] = include_bytes!(\"{rel}/ok_button.bin\");",
         "",
