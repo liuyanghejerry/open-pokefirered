@@ -9112,6 +9112,10 @@ impl FireRedGame {
                 // menus, not mash A. `bag` rides along while the bag is up.
                 "cursor": b.debug_action_cursor(),
                 "move_cursor": b.debug_move_cursor_dbg(),
+                // How many moves the *active* mon has (M703): the driver's
+                // move-menu walk needs this, not the party lead's count — a
+                // switch-in with fewer moves is a different list.
+                "move_count": b.debug_move_count(),
                 "switch_cursor": b.debug_switch_cursor_dbg(),
                 "bag": (b.debug_phase() == "bag").then(|| {
                     let rows: Vec<&str> = b
@@ -10128,13 +10132,23 @@ impl FireRedGame {
             })
     }
 
+    /// `getmoneyreward`'s loss branch quotes `ComputeWhiteOutMoneyLoss()` and
+    /// the loss pages print the player's name, so every battle carries a copy
+    /// of the field's wallet, badge count and name. Neither money nor badges
+    /// move during a battle, so the copy cannot go stale (M703).
+    fn stamp_battle_loss_context(&self, b: &mut crate::battle::Battle) {
+        b.player_money = self.money;
+        b.badge_count = self.badge_count() as u8;
+        b.player_name = self.player_name.clone();
+    }
+
     /// Whiteout money loss (overworld.c ComputeWhiteOutMoneyLoss):
     /// highest party level × 4 × badge-tier multiplier, capped at the bag.
+    /// The formula itself lives with the battle code: the loss pages quote
+    /// the same number (`firered_data::battle::whiteout_money_loss`).
     fn whiteout_money_loss(&self) -> u32 {
-        const MULT: [u32; 9] = [2, 4, 6, 9, 12, 16, 20, 25, 30];
-        let top = self.party.iter().map(|m| m.level as u32).max().unwrap_or(0);
-        let loss = top * 4 * MULT[self.badge_count().min(8)];
-        loss.min(self.money)
+        let top = self.party.iter().map(|m| m.level).max().unwrap_or(0);
+        firered_data::battle::whiteout_money_loss(top, self.badge_count() as u8, self.money)
     }
 
     /// Whiteout (DoWhiteOut): lose money, heal the party, and warp back to
@@ -10153,10 +10167,24 @@ impl FireRedGame {
             .unwrap_or_else(|| ("PalletTown_PlayersHouse_1F".into(), 4, 6));
         self.whiteouts += 1;
         self.enter_map(&map, x, y);
-        self.notice = Some(if loss > 0 {
-            format!("You whited out!\nDropped ¥{} while scurrying back...", loss)
+        // `Task_RushInjuredPokemonToCenter` prints its recovery message on
+        // arrival (src/field_screen_effect.c:402-426): the Pokémon Center
+        // wording, or the at-home one when the heal point is the player's own
+        // bed (src/strings.c:961-962). The money is named by the battle's own
+        // pages now, not here. The ROM follows the message with the nurse's
+        // heal scene (`EventScript_AfterWhiteOutHeal`, data/scripts/
+        // white_out.inc:1-12) — the port's own heal stays silent for now
+        // (docs/regression-m703).
+        self.notice = Some(if map == "PalletTown_PlayersHouse_1F" {
+            format!(
+                "{} scurried back home, protecting\nthe exhausted and fainted POKéMON from\nfurther harm‥",
+                self.player_name
+            )
         } else {
-            "You whited out!".into()
+            format!(
+                "{} scurried to a POKéMON CENTER,\nprotecting the exhausted and fainted\nPOKéMON from further harm‥",
+                self.player_name
+            )
         });
     }
 
@@ -18875,6 +18903,7 @@ impl FireRedGame {
         // BATTLE_TYPE_TRAINER_TOWER rides BATTLE_TERRAIN_LINK even inside a
         // building (battle_bg.c:26 reads the battle type before the map).
         b.terrain = firered_data::BattleTerrain::Link.id();
+        self.stamp_battle_loss_context(&mut b);
         self.battle = Some(b);
     }
 
@@ -18993,6 +19022,22 @@ impl FireRedGame {
         b.trainer_money_mult = db.get(trainer_id).map(|t| t.money_mult as u32).unwrap_or(0);
         b.trainer_defeat_text = self.pending_defeat_text.take();
         b.player_name = self.player_name.clone();
+        b.player_money = self.money;
+        b.badge_count = self.badge_count() as u8;
+        // The early rival fights answer the loss with their own script
+        // (`HandleEndTurn_BattleLost`'s MULTISTRING_CHOOSER, src/battle_main.c:
+        // 3786-3792): the macro's flags word carries RIVAL_BATTLE_HEAL_AFTER
+        // as bit 0.
+        b.loss_multistring = match &self.early_rival_battle {
+            Some((tid, flags)) if tid == trainer_id => {
+                if flags & 1 != 0 {
+                    1
+                } else {
+                    2
+                }
+            }
+            _ => 0,
+        };
         b.trainer_items = crate::battle::TrainerItems::from_list(&trainer_items);
         b.bag = self.bag.clone();
         b.anim_on = self.battle_anim;
@@ -20933,6 +20978,7 @@ impl FireRedGame {
                 b.bag = self.bag.clone();
                 b.anim_on = self.battle_anim;
                 b.enemy_already_caught = self.dex_caught.iter().any(|s| *s == species);
+                self.stamp_battle_loss_context(&mut b);
                 self.battle = Some(b);
                 return;
             }
@@ -20957,6 +21003,7 @@ impl FireRedGame {
         b.bag = self.bag.clone();
         b.anim_on = self.battle_anim;
         b.enemy_already_caught = self.dex_caught.iter().any(|s| *s == species);
+        self.stamp_battle_loss_context(&mut b);
         self.battle = Some(b);
     }
 
@@ -21047,6 +21094,7 @@ impl FireRedGame {
         b.anim_on = self.battle_anim;
         b.terrain = self.battle_terrain(None).id();
         self.roamer_battle = true;
+        self.stamp_battle_loss_context(&mut b);
         self.battle = Some(b);
     }
 
@@ -22580,17 +22628,22 @@ impl FireRedGame {
         }
     }
 
-    /// The one-line result banner (level-up / learn / evolve, and the item
-    /// use that lands back in the pouch).
+    /// The result banner (level-up / learn / evolve, the item use that lands
+    /// back in the pouch, the whiteout recovery line). The ROM prints these
+    /// in its own windows; the banner is the port's shortcut, so it grows to
+    /// fit the lines a message carries instead of clipping them.
     fn draw_notice(&self, fb: &mut FrameBuffer) {
         if let Some(note) = &self.notice {
             let panel = Rgba::rgb(0x28, 0x28, 0x38);
-            for y in 0..14 {
+            let lines: Vec<&str> = note.split('\n').collect();
+            for y in 0..(14 * lines.len().min(4)) as u32 {
                 for x in 0..SCREEN_W {
                     fb.set_pixel(x as u32, y as u32, panel);
                 }
             }
-            crate::battle::draw_text(fb, 6, 1, note, Rgba::rgb(0xF8, 0xF8, 0xF8));
+            for (i, line) in lines.iter().enumerate() {
+                crate::battle::draw_text(fb, 6, 1 + i as i32 * 14, line, Rgba::rgb(0xF8, 0xF8, 0xF8));
+            }
         }
     }
 
