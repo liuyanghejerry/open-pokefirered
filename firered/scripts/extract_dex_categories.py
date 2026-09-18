@@ -116,7 +116,8 @@ def parse_labels(decomp):
 
 
 def collect(decomp):
-    """[(label, [species, …]), …] in `gDexCategories[]` order."""
+    """`([(label, [species, …]), …], {label: [page, …]})` in `gDexCategories[]`
+    order — the flattened species and the categories' own pages."""
     text = (decomp / "src" / "data" / "pokemon" / "pokedex_categories.h").read_text(
         encoding="utf-8", errors="replace"
     )
@@ -127,6 +128,7 @@ def collect(decomp):
         raise ValueError("no gDexCategories[] table in pokedex_categories.h")
 
     categories = []
+    pages_by_label = {}
     for key in CATEGORY_ENTRY.findall(table.group(1)):
         if key not in pages:
             raise ValueError("no sDexCategory_%s_PageN arrays" % key)
@@ -138,12 +140,13 @@ def collect(decomp):
                 if name not in species:
                     species.append(name)
         categories.append((labels[key], species))
+        pages_by_label[labels[key]] = pages[key]
     if not categories:
         raise ValueError("gDexCategories[] is empty")
-    return categories
+    return categories, pages_by_label
 
 
-def render(categories):
+def render(categories, pages_by_label):
     out = [
         HEADER,
         "",
@@ -163,6 +166,22 @@ def render(categories):
         out.extend('            "%s",' % name for name in species)
         out.append("        ],")
         out.append("    ),")
+    out += [
+        "];",
+        "",
+        "/// The same categories' own *pages* (`sDexCategory_<Name>Pkmn_PageN`, at",
+        "/// most four species each): what `DexScreen_CreateCategoryPageSpeciesList`",
+        "/// (src/pokedex_screen.c:3208-3234) fills the category page's four slots",
+        "/// from, and what LEFT/RIGHT flip through.",
+        "pub const DEX_CATEGORY_PAGES: [&[&[&str]]; %d] = [" % len(categories),
+    ]
+    for label, _ in categories:
+        out.append("    &[")
+        for page in pages_by_label[label]:
+            out.append("        &[")
+            out.extend('            "%s",' % name for name in page)
+            out.append("        ],")
+        out.append("    ],")
     out += [
         "];",
         "",
@@ -188,12 +207,12 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     decomp = Path(args[0] if args else DEFAULT_DECOMP)
     try:
-        categories = collect(decomp)
+        categories, pages_by_label = collect(decomp)
     except (OSError, ValueError) as e:
         print("cannot read the habitat table: %s" % e, file=sys.stderr)
         return 1
 
-    text = render(categories)
+    text = render(categories, pages_by_label)
     if "--check" in sys.argv:
         have = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
         if have.strip() != text.strip():

@@ -2568,6 +2568,43 @@ def extract_pokedex(ref: Path, out_root: Path) -> None:
     #                  reference frame (docs/regression-m669): the body is
     #                  white, the outline the text's own cream slot, and the
     #                  corners are index 0, i.e. the map shows through.
+    # The category pages' own three pieces (M671):
+    #
+    #   page_icon_tilemap.bin  `sCategoryPageIconWindowBg`
+    #                 (graphics/pokedex/page_icon_tilemap.bin, 64 u16 = an 8x8
+    #                 tilemap): the rounded plate each of the four slots draws
+    #                 into BG3, its tiles taken from `sKantoDexTiles` and its
+    #                 palette bank swapped to `slot + 5`.
+    #   mini_page.bin  `sCategoryMonInfoBgTiles`
+    #                 (graphics/pokedex/mini_page.png, 64x40 = 8x5 tiles): the
+    #                 name plate's own background, which the info window is
+    #                 filled with.
+    #   cursor_pals.bin  `sDexScreen_CategoryCursorPals` (12 RGB entries, as
+    #                 the GBA hands them back): the plate palette's two
+    #                 overwritten slots — entry 2 is the plate's fill (the
+    #                 pulsing colour while a slot is selected) and entry 8 its
+    #                 second tone.
+    #   caught_marker.bin  `sDexScreen_CaughtIcon`
+    #                 (graphics/pokedex/caught_marker.png, 12x12 4bpp): the
+    #                 ball the category page's name plates blit (its top-left
+    #                 8x8) — *with the dex palette*, unlike the list rows'
+    #                 `BlitMenuInfoIcon` copy.
+    (dest / "caught_marker.bin").write_bytes(
+        _png_4bpp(Image.open(ref / "graphics" / "pokedex" / "caught_marker.png")))
+    (dest / "page_icon_tilemap.bin").write_bytes(
+        (ref / "graphics" / "pokedex" / "page_icon_tilemap.bin").read_bytes())
+    (dest / "mini_page.bin").write_bytes(
+        _png_4bpp(Image.open(ref / "graphics" / "pokedex" / "mini_page.png")))
+    cursor_src = (ref / "src" / "pokedex_screen.c").read_text()
+    seg = cursor_src.split("sDexScreen_CategoryCursorPals[] = {")[1].split("};")[0]
+    pals = bytearray()
+    for m in __import__("re").finditer(r"RGB\((\d+),\s*(\d+),\s*(\d+)\)", seg):
+        for v in m.groups():
+            v5 = int(v)
+            pals.append((v5 << 3) | (v5 >> 2))
+    (dest / "cursor_pals.bin").write_bytes(bytes(pals))
+    print(f"pokedex: page icon tilemap {64 * 2} bytes, mini page {8 * 5 * 32}, "
+          f"cursor pals {len(pals)} bytes")
     (dest / "map_kanto.bin").write_bytes(
         _png_4bpp(Image.open(ref / "graphics" / "pokedex" / "map_kanto.png")))
     markers = bytearray()
@@ -2798,6 +2835,24 @@ def write_pokedex_gen(gen_dir: Path, out_root: Path) -> None:
         "/// non-zero pixels matter: the markers are an object window and take",
         "/// their colour from BG1 (docs/regression-m669).",
         f'pub const AREA_MARKERS: &[u8] = include_bytes!("{rel}/area_markers.bin");',
+        "",
+        "/// `sCategoryPageIconWindowBg` (`page_icon_tilemap.bin`): the 8x8",
+        "/// tilemap each category page slot draws its rounded plate from, its",
+        "/// tiles taken from the sheet above and its palette bank `slot + 5`.",
+        f'pub const PAGE_ICON_TILEMAP: &[u8] = include_bytes!("{rel}/page_icon_tilemap.bin");',
+        "",
+        "/// `sDexScreen_CaughtIcon` (`graphics/pokedex/caught_marker.png`, 12x12",
+        "/// 4bpp indices into the Kanto dex palette): the ball the habitat pages'",
+        "/// name plates blit their top-left 8x8 from.",
+        f'pub const CAUGHT_MARKER: &[u8] = include_bytes!("{rel}/caught_marker.bin");',
+        "",
+        "/// `sCategoryMonInfoBgTiles` (`graphics/pokedex/mini_page.png`, 8x5",
+        "/// tiles): the category page's name plate background.",
+        f'pub const MINI_PAGE: &[u8] = include_bytes!("{rel}/mini_page.bin");',
+        "",
+        "/// `sDexScreen_CategoryCursorPals`: 12 colours, the plate palettes' two",
+        "/// overwritten entries (2 = the fill, 8 = the second tone).",
+        f'pub const CURSOR_PALS: &[u8] = include_bytes!("{rel}/cursor_pals.bin");',
         "",
         "/// `sBlitTiles_WideEllipse`: the 88x16 white ellipse the AREA UNKNOWN",
         "/// text sits in, already in the Kanto dex palette's own indices (its",

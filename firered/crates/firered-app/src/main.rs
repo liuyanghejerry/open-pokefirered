@@ -92,6 +92,11 @@ struct Cli {
     #[arg(long, value_name = "MODE", default_value = "numerical")]
     dex_order: String,
 
+    /// With --screenshot + --dex: open the habitat page of row N (0 =
+    /// GRASSLAND, 1 = FOREST, … the nine habitat rows' own order).
+    #[arg(long, value_name = "N", conflicts_with = "dex_list")]
+    dex_category: Option<usize>,
+
     /// With --screenshot: also write the visible window's per-cell tilemap
     /// entries (one line per 8x8 tile: screen tile, map cell, metatile, tile,
     /// palette, flips) — the port-side half of a cell-by-cell comparison with
@@ -710,8 +715,9 @@ fn main() {
             cli.shop,
             cli.bagmenu,
             cli.card,
-            cli.dex || cli.dex_list || cli.dex_mon.is_some() || cli.dex_area,
+            cli.dex || cli.dex_list || cli.dex_mon.is_some() || cli.dex_area || cli.dex_category.is_some(),
             cli.dex_order.as_str(),
+            cli.dex_category,
             cli.dex_list || cli.dex_mon.is_some() || cli.dex_area,
             cli.dex_mon.or(cli.dex_area.then_some(0)),
             cli.dex_area,
@@ -779,6 +785,7 @@ fn screenshot(
     card: bool,
     dex: bool,
     dex_order: &str,
+    dex_category: Option<usize>,
     dex_list: bool,
     dex_mon: Option<usize>,
     dex_area: bool,
@@ -987,6 +994,27 @@ fn screenshot(
         for _ in 0..240 {
             input.begin_frame();
             game.update(&input);
+        }
+        if let Some(category) = dex_category {
+            // The habitat rows sit behind the toc's first heading block: the
+            // ▶ walks `category + 1` rows down (NUMERICAL MODE first, then the
+            // nine habitats).
+            for _ in 0..=category {
+                input.begin_frame();
+                input.press(GbButton::Down);
+                game.update(&input);
+                input.release(GbButton::Down);
+                input.begin_frame();
+                game.update(&input);
+            }
+            input.begin_frame();
+            input.press(GbButton::A);
+            game.update(&input);
+            input.release(GbButton::A);
+            for _ in 0..140 {
+                input.begin_frame();
+                game.update(&input);
+            }
         }
         if dex_list {
             // Walk the contents' ▶ down to the wanted row first (rows 1..14
