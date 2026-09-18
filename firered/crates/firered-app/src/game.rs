@@ -7875,6 +7875,22 @@ impl Dialogue {
         self.revealed >= self.page_len
     }
 
+    /// `RunTextPrinters_CheckPrinter0Active() == FALSE` (src/text.c:906-911):
+    /// the printer has nothing left anywhere in the message — the **last** page
+    /// is fully revealed and the printer is not parked on a `{PAUSE…}`, a `\l`
+    /// scroll or a page break. This is what flips the field message box's own
+    /// flag to HIDDEN (src/field_message_box.c:46-53), i.e. what `waitmessage`
+    /// waits on (M743).
+    fn printer_done(&self) -> bool {
+        self.page + 1 >= self.pages.len()
+            && self.finished_page()
+            && self.pause == 0
+            && self.se_wait == 0
+            && !self.scroll_running
+            && self.scroll_wait().is_none()
+            && !self.wait_press
+    }
+
     /// The `\l` the printer is parked on (its line is fully printed, the
     /// scroll has not run): the down arrow shows and the next press scrolls.
     fn scroll_wait(&self) -> Option<usize> {
@@ -13341,6 +13357,15 @@ money: 3000,
                 self.frame_button_pressed = false;
                 run.wait = ScriptWait::None;
             }
+            // `waitmessage`: the box may be on screen — it is the *printer*
+            // that has to be done (M743).
+            ScriptWait::Printer => {
+                if self.dialogue.as_ref().is_some_and(|d| !d.printer_done()) {
+                    self.script_run = Some(run);
+                    return;
+                }
+                run.wait = ScriptWait::None;
+            }
             ScriptWait::Movement => {
                 if !self.movements.is_empty() {
                     self.script_run = Some(run);
@@ -13595,10 +13620,15 @@ money: 3000,
             "release" => {
                 self.script_lock = false;
                 self.script_lock_owner = None;
+                // `ScrCmd_release` opens with `HideFieldMessageBox()`
+                // (src/scrcmd.c:1243-1247): a box a bare `message` left open
+                // goes away with the lock that paired it.
+                self.dialogue = None;
             }
             "releaseall" => {
                 self.script_lock = false;
                 self.script_lock_all = false;
+                self.dialogue = None;
             }
             "faceplayer" => {
                 if let Some(i) = run.owner {
@@ -13647,10 +13677,40 @@ money: 3000,
                     let r = self.rival_name.clone();
                     self.dialogue = Some(Dialogue::with_names(&text, &p, &r));
                 }
-                run.wait = ScriptWait::Box;
-                return ScriptFlow::Wait;
+                // `ScrCmd_msgbox` is the macro `loadword 0, text` + `callstd
+                // type` (asm/macros/event.inc:1778-1781), i.e. `message` +
+                // `waitmessage` (or `yesnobox`) + `waitbuttonpress`
+                // (data/scripts/std_msgbox.inc:3-23): the box stays up until
+                // the player answers it, so the port waits for the box.
+                //
+                // A bare `message` does not wait (M743): `ScrCmd_message` only
+                // starts the box (src/scrcmd.c:1264-1272) and the *next*
+                // command runs with it still on screen — the mart clerk's
+                // greeting is on screen while `pokemart` opens its menu, a
+                // `multichoice` ask shows its question while the box is up,
+                // and a `playfanfare` gift plays over the text that announced
+                // it. `waitmessage` is what waits, and only for the printer.
+                run.wait = if stmt.cmd == "msgbox" { ScriptWait::Box } else { ScriptWait::None };
+                if run.wait == ScriptWait::Box {
+                    return ScriptFlow::Wait;
+                }
             }
-            "waitmessage" | "closemessage" | "textcolor" => {}
+            // `ScrCmd_waitmessage` (src/scrcmd.c:1301-1305) is a native wait on
+            // `IsFieldMessageBoxHidden` (src/field_message_box.c:128-135) — and
+            // that flag is about the *printer*: the box's own draw task flips it
+            // to HIDDEN the frame `RunTextPrinters_CheckPrinter0Active()` comes
+            // back false (`Task_DrawFieldMessageBox` case 2, :46-53). It is not
+            // "the player closed the box": a printed box that waits for a press
+            // is still NORMAL.
+            "waitmessage" => {
+                if self.dialogue.as_ref().is_some_and(|d| !d.printer_done()) {
+                    run.wait = ScriptWait::Printer;
+                    return ScriptFlow::Wait;
+                }
+            }
+            // `ScrCmd_closemessage` (:1307-1311) hides the box outright.
+            "closemessage" => self.dialogue = None,
+            "textcolor" => {}
             // `MsgSetSignpost` / `MsgSetNotSignpost` (src/script.c:280-288):
             // from here on the box is drawn with the signpost plaque — the
             // sign lady's own scene shows the TRAINER TIPS sign mid-script
@@ -29772,17 +29832,19 @@ mod tests {
     }
 
     /// Press on until a `multichoice` window is up (the script's own menu, as
-    /// opposed to a box's YES/NO row).
+    /// opposed to a box's YES/NO row). Each press is followed by an idle frame:
+    /// a menu the script opens in a press frame is polled the *next* frame
+    /// (`RunTasks` before the script context, the ROM's own order), so pressing
+    /// again immediately would answer it before a test could see it.
     fn until_multichoice(g: &mut FireRedGame) {
-        for _ in 0..80 {
+        for _ in 0..120 {
             if g.multichoice.is_some() {
                 return;
             }
             if g.dialogue.is_some() || g.script_run.is_some() {
                 press(g, GbButton::A);
-            } else {
-                idle_frames(g, 1);
             }
+            idle_frames(g, 1);
         }
         panic!("no live multichoice window appeared (box {:?}, run {:?})",
             g.dialogue.as_ref().map(|d| d.text().len()),
@@ -29799,11 +29861,13 @@ mod tests {
         assert!(g.script_run.is_some(), "her script took the talk");
         until_multichoice(&mut g);
         press(&mut g, GbButton::A); // YES is the first row
+        idle_frames(&mut g, 1);
         for _ in 0..12 {
             if g.profile_chat.is_some() {
                 break;
             }
             press(&mut g, GbButton::A);
+            idle_frames(&mut g, 1);
         }
         assert!(g.profile_chat.is_some(), "the profile picker opened");
         // The press that opened the screen can already have reached it, so a
@@ -31123,10 +31187,14 @@ mod tests {
         let mut g = game_on("CeladonCity_DepartmentStore_2F", 5, 5);
         g.money = 5000;
         assert!(g.start_object_script(CLERK, None));
-        // The greeting box comes first (`message Text_MayIHelpYou` +
-        // `waitmessage`): close it and the `pokemart` opens.
-        close_box(&mut g);
-        idle_frames(&mut g, 6);
+        // The greeting comes first (`message Text_MayIHelpYou` + `waitmessage`)
+        // and **stays on screen** while the `pokemart` opens its menu (M743) —
+        // there is no press between the two, so the box is still up while the
+        // shop's own input owns the frames (its dispatch runs first). The press
+        // below only speeds the printer up (`canABSpeedUpPrint`).
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 40);
+        assert!(g.dialogue.is_some(), "the greeting is still on screen");
         let shop = g.shop.as_ref().expect("the mart opened");
         let stock = shop.debug_stock().to_vec();
         assert!(
@@ -31853,9 +31921,6 @@ mod tests {
             idle_frames(&mut g, 2);
         }
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        eprintln!("DBG aide: dialogue={:?} run={:?} vars 0x8004={} 0x8006={} vr={}",
-            g.dialogue.as_ref().map(|d| d.text()), g.script_run.as_ref().map(|r| format!("{:?}", r.wait)),
-            g.vars.get("VAR_0x8004"), g.vars.get("VAR_0x8006"), g.vars.get("VAR_RESULT"));
         assert!(text.contains("Uh-oh"), "the shortfall line: {text}");
         assert_eq!(g.bag.count("EVERSTONE"), 0, "no gift yet");
         // 20 kinds caught: the branch falls through to the gift.
@@ -32296,13 +32361,6 @@ mod tests {
                 break;
             }
             press(&mut g, GbButton::A);
-            if i < 45 {
-                eprintln!("DBG coins f{i}: overlay={:?} menu={} slots={} dialogue={:?} frames={:?} wait={:?}",
-                    g.script_overlay_kind(), g.menu.is_some(), g.slots.is_some(),
-                    g.dialogue.as_ref().map(|d| d.text()),
-                    g.script_run.as_ref().map(|r| r.frames.clone()),
-                    g.script_run.as_ref().map(|r| (format!("{:?}", r.wait), r.delay)));
-            }
         }
         assert!(g.has_flag("FLAG_GOT_10_COINS_FROM_GAMBLER"));
         // At 9990 coins the guard branch fires instead: nothing is added.
@@ -40854,16 +40912,22 @@ mod tests {
         assert_eq!(g.vars.get("VAR_0x8004"), 1, "the typed words are not the passphrase");
         assert!(g.easy_chat_profile.is_empty(), "nothing was recorded");
         assert!(g.script_text_gaps.is_empty(), "every line she says is in the corpus");
-        // `EventScript_CancelGiveProfile`'s own line, from the corpus.
-        let mut said = Vec::new();
+        // `EventScript_CancelGiveProfile`'s own line, from the corpus. Each
+        // press gets a settle frame: a press in the frame a script *ends* would
+        // start the woman again instead (the field's own A handling).
+        let mut said: Vec<String> = Vec::new();
         for _ in 0..12 {
             if let Some(d) = g.dialogue.as_ref() {
-                said.push(d.text().to_string());
+                let t = d.text().to_string();
+                if said.last() != Some(&t) {
+                    said.push(t);
+                }
             }
-            if g.script_run.is_none() {
+            if g.script_run.is_none() && g.dialogue.is_none() {
                 break;
             }
             press(&mut g, GbButton::A);
+            idle_frames(&mut g, 1);
         }
         assert!(
             said.iter().any(|t| t.starts_with("Oh, you've decided not to?")),
@@ -40933,6 +40997,78 @@ mod tests {
             said.iter().any(|t| t.starts_with("Hmhm")),
             "and closes with `Text_ProfileSaysSomethingAboutYou`: {said:?}"
         );
+    }
+
+    /// M743 — the message box's own life, straight from `src/scrcmd.c`: a bare
+    /// `message` opens the box and **does not wait** (:1264-1272), so the next
+    /// command runs with it still on screen; `waitmessage` then waits for the
+    /// *printer*, not for the player (`IsFieldMessageBoxHidden` is the flag the
+    /// box's own draw task clears when the printer stops, src/field_message_box.c:
+    /// 46-53, :128); `closemessage` (:1307-1311) and `release`/`releaseall`
+    /// (:1235-1252) put it away.
+    #[test]
+    fn a_message_does_not_wait_and_waitmessage_waits_for_the_printer() {
+        // `PalletTown_EventScript_FatMan` is two statements long
+        // (`msgbox …, end`): the stub takes the first, so the `end` behind it is
+        // what runs right after — which is the whole point.
+        let root = "PalletTown_EventScript_FatMan";
+        let run = |pc: usize| ScriptRun {
+            label: root.to_string(),
+            owner: None,
+            frames: vec![(root.to_string(), pc)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        };
+        let mut g = game_on("PalletTown", 10, 10);
+        g.script_run = Some(run(0));
+        g.stub_stmt = Some(firered_data::object_scripts::Stmt {
+            cmd: "message",
+            args: vec!["Text_HiWeMeetAgain"],
+        });
+        g.tick_script_run();
+        assert_eq!(
+            g.dialogue.as_ref().map(|d| d.text()).as_deref(),
+            Some("Hi! We meet again!"),
+            "the box opened"
+        );
+        assert!(
+            g.script_run.is_none(),
+            "and the run went straight on through the `end` behind it"
+        );
+        // `waitmessage` parks on the printer, and the printer alone frees it:
+        // no press anywhere.
+        g.script_run = Some(run(1));
+        g.stub_stmt = Some(firered_data::object_scripts::Stmt { cmd: "waitmessage", args: vec![] });
+        g.tick_script_run();
+        assert_eq!(
+            g.script_run.as_ref().map(|r| r.wait.clone()),
+            Some(ScriptWait::Printer),
+            "`waitmessage` parks on the printer"
+        );
+        for _ in 0..600 {
+            idle_frames(&mut g, 1);
+            if g.script_run.as_ref().map(|r| r.wait.clone()) != Some(ScriptWait::Printer) {
+                break;
+            }
+        }
+        assert_ne!(
+            g.script_run.as_ref().map(|r| r.wait.clone()),
+            Some(ScriptWait::Printer),
+            "the printer finished by itself"
+        );
+        assert!(g.dialogue.is_some(), "and the box is still on screen");
+        // `closemessage` puts it away (and the `end` behind it ends the run).
+        g.script_run = Some(run(0));
+        g.stub_stmt = Some(firered_data::object_scripts::Stmt { cmd: "closemessage", args: vec![] });
+        g.tick_script_run();
+        assert!(g.dialogue.is_none(), "`closemessage` hid the box");
+        // `release` does too, for a box a bare `message` left open.
+        g.dialogue = Some(Dialogue::new("A line left open"));
+        g.script_run = Some(run(0));
+        g.stub_stmt = Some(firered_data::object_scripts::Stmt { cmd: "release", args: vec![] });
+        g.tick_script_run();
+        assert!(g.dialogue.is_none(), "`release` hid it");
     }
 
     /// A `msgbox` whose label the corpus does not carry is named and the run
@@ -41126,7 +41262,6 @@ mod tests {
         );
         assert!(phases.contains(&2), "the bars phase runs");
         assert!(phases.iter().any(|&p| p >= 4), "…and the darkening too");
-        eprintln!("DBG first {:?} last {:?} n {}", phases.first(), phases.last(), phases.len());
         assert!(g.battle.is_some(), "the battle takes the frame next");
     }
 
@@ -51982,6 +52117,17 @@ impl FireRedGame {
             self.movements = running;
         }
         self.tick_cutscene();
+        // A `special`'s overlay (M576) is polled **before** the script context,
+        // the order the ROM's own frame has (`RunTasks()` runs its menu tasks
+        // before the main callback the script context ticks in): an overlay the
+        // script opens this frame therefore takes its first input next frame —
+        // the press that dismissed the text that introduced it does not also
+        // pick its first row — while an overlay that *ends* this frame still
+        // lets the script resume in the same one (`ScriptContext_Enable` from
+        // its exit callback lands before the callback runs) (M743).
+        if self.script_overlay.is_some() && self.tick_script_overlay(input) {
+            return;
+        }
         self.tick_script_run();
         // `SetCB2WhiteOut` (M710): the field-poison script handed the screen
         // to `CB2_WhiteOut`, which resets the script context (src/overworld.c:
@@ -52090,16 +52236,6 @@ impl FireRedGame {
 
         // Egg-hatch cutscene owns the frame (daycare.c's CB2_EggHatch_1).
         if self.egg_hatch.is_some() && self.tick_egg_hatch(input) {
-            return;
-        }
-
-        // A `special`'s overlay owns the frame (M576): the destination menu,
-        // the crossing, the trade scene. The party page drives itself through
-        // `self.menu`, so its arm only watches. The slot machine (M580) is the
-        // exception: it *is* a script overlay now, but the machine itself is
-        // the thing that consumes input (its own arm below), so the overlay
-        // only watches for it to end.
-        if self.script_overlay.is_some() && self.tick_script_overlay(input) {
             return;
         }
 
@@ -57309,6 +57445,8 @@ enum ScriptWait {
     None,
     /// A message box is up: the script resumes when the player closes it.
     Box,
+    /// `waitmessage`: the box's printer is still running (M743).
+    Printer,
     /// `special ShowEasyChatScreen`: the picker owns the field until the
     /// player saves or backs out (M742).
     EasyChat,
