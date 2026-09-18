@@ -12528,6 +12528,12 @@ impl FireRedGame {
             "the tower lobby's own OnLoad/OnFrame ride the tower's port-side state machine",
         ),
         ("TrainerTower", "the tower floors' OnResume rides the same state machine"),
+        (
+            "OneIsland_PokemonCenter_1F",
+            "Celio's meet / RUBY / SAPPHIRE scenes are hand-written reconstructions; the \
+             data path became runnable in M688 (call_if_lt) but needs ShowFieldMessageStringVar4 \
+             and the specials that ride it",
+        ),
     ];
 
     /// Whether `map`'s `tag` script may run from data (see
@@ -14161,6 +14167,25 @@ impl FireRedGame {
             // called from the loaders at :769/:806) (M587).
             "savebgm" => {
                 self.saved_bgm = firered_data::sfx::id_of(arg(0));
+            }
+            // `ScrCmd_fadeoutbgm` (src/scrcmd.c:956-968): the BGM fades to
+            // silence and the command *blocks* until the player pauses
+            // (`IsBGMPausedOrStopped`, src/sound.c:293-300). The fade is
+            // `FadeOutBGMTemporarily(4 * speed)` (:288-291, 4 when the
+            // argument is 0) and the 64-unit volume walks down 4 a step, one
+            // step every `4 * speed` frames (src/m4a.c:207-217, FadeOutBody
+            // :694-748) — 16 steps, so the script waits `64 * speed` frames.
+            "fadeoutbgm" => {
+                let speed = arg(0).parse::<u32>().unwrap_or(0).max(1);
+                self.sfx.fade_music((4 * speed) as u8, false);
+                run.delay = 64 * speed;
+                return ScriptFlow::Wait;
+            }
+            // `ScrCmd_fadeinbgm` (:970-981): the same 16 steps back up, and
+            // *not* blocking (the ROM sets no native script here).
+            "fadeinbgm" => {
+                let speed = arg(0).parse::<u32>().unwrap_or(0).max(1);
+                self.sfx.fade_music((4 * speed) as u8, true);
             }
             // `ScrCmd_setworldmapflag` (src/scrcmd.c:597-603): the region map
             // marks the map as entered (`MapPreview_SetFlag`). The port's
@@ -29655,6 +29680,42 @@ mod tests {
         assert_eq!(g.vars.get("VAR_TEMP_1"), 1, "the guard sets the badge tier");
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("BOULDERBADGE"), "the buffered name is on screen: {text}");
+    }
+
+    /// M688：`fadeoutbgm` 是**阻塞**命令（`SetupNativeScript(ctx,
+    /// IsBGMPausedOrStopped)`，src/scrcmd.c:956-968）：BGM 按
+    /// `FadeOutBGMTemporarily(4 * speed)` 淡出（64 单位的音量 16 步、每步
+    /// `4 * speed` 帧），脚本一直等到玩家暂停。Pewter 宝可梦中心的胖丁就是
+    /// 这条脚本：淡出 64 帧 → 唱自己的歌 → 455 帧 → 回到中心曲。
+    #[test]
+    fn fadeoutbgm_blocks_the_script_for_the_whole_fade() {
+        const JIGGLYPUFF: &str = "PewterCity_PokemonCenter_1F_EventScript_Jigglypuff";
+        let mut g = game_on("PewterCity_PokemonCenter_1F", 6, 6);
+        assert!(g.start_object_script(JIGGLYPUFF, None));
+        assert_eq!(
+            g.script_run.as_ref().map(|r| r.delay).unwrap_or(0),
+            64,
+            "fadeoutbgm 0 waits out the 64-frame fade (4 * 1 speed, 16 steps)"
+        );
+        idle_frames(&mut g, 60);
+        assert!(
+            g.dialogue.is_none(),
+            "the script is still inside the fade at frame 60"
+        );
+        idle_frames(&mut g, 8);
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("JIGGLYPUFF"), "the song's own box is up: {text}");
+        let played: Vec<&str> = g
+            .sfx
+            .recent()
+            .iter()
+            .filter(|e| e.source == crate::sfx::SfxSource::PlayBgm)
+            .map(|e| e.name)
+            .collect();
+        assert!(
+            played.contains(&"MUS_JIGGLYPUFF"),
+            "the fade-out is followed by the song: {played:?}"
+        );
     }
 
     /// M585：执行器的帧语义照原作——`ScriptContext_RunScript`（src/script.c:82）
