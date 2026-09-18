@@ -40983,6 +40983,64 @@ mod tests {
         assert_eq!(px(&fb, 200, 48), [255, 0, 0], "the other band");
     }
 
+    /// The early-game scope's own gate (M740): every map hook the maps from
+    /// Pallet Town to Cerulean carry has to be **runnable and wired** — none of
+    /// them may ride [`FireRedGame::MAP_SCRIPTS_HAND_WRITTEN`], where the port
+    /// answers from its own field code instead. `scripts/verify_script_coverage.py`
+    /// audits the same list from the corpus side; the two have to be kept in
+    /// step (the list below is that script's `EARLY_MAPS`).
+    #[test]
+    fn the_early_maps_drive_their_own_script_hooks() {
+        const EARLY_MAPS: &[&str] = &[
+            "PalletTown", "PalletTown_ProfessorOaksLab", "PalletTown_PlayersHouse_1F",
+            "PalletTown_PlayersHouse_2F", "PalletTown_RivalsHouse",
+            "ViridianCity", "ViridianCity_Gym", "ViridianCity_Mart",
+            "ViridianCity_PokemonCenter_1F",
+            "Route1", "Route2", "ViridianForest", "ViridianForest_SouthEntrance",
+            "PewterCity", "PewterCity_Gym", "PewterCity_Mart",
+            "PewterCity_Museum_1F", "PewterCity_Museum_2F",
+            "PewterCity_PokemonCenter_1F",
+            "Route3", "Route3_PokemonCenter_1F", "MtMoon_1F", "MtMoon_B1F",
+            "MtMoon_B2F", "MtMoon_PokemonCenter_1F",
+            "Route4", "Route4_PokemonCenter_1F",
+            "CeruleanCity", "CeruleanCity_Gym", "CeruleanCity_Mart",
+            "CeruleanCity_PokemonCenter_1F",
+            "Route24", "Route25", "Route25_SeaCottage",
+        ];
+        const TAGS: &[&str] = &[
+            "on_load", "on_transition", "on_frame", "on_resume",
+            "on_return_to_field", "on_warp_into_map",
+        ];
+        // The one shared hook that crosses map families: the Cable Club's
+        // wireless resume. The port carries no link play, so it is out of
+        // scope rather than missing — the audit records the same row in its
+        // `EARLY_OUT_OF_SCOPE`.
+        const OUT_OF_SCOPE: &[&str] = &["CableClub_OnResume"];
+        let mut with_hooks = 0;
+        for map in EARLY_MAPS {
+            for tag in TAGS {
+                let Some(label) = firered_data::object_scripts::map_script_label(map, tag) else {
+                    continue;
+                };
+                if OUT_OF_SCOPE.contains(&label) {
+                    continue;
+                }
+                with_hooks += 1;
+                assert!(
+                    firered_data::object_scripts::is_map_script_runnable(map, tag),
+                    "{map}'s {tag} ({label}) is not runnable: feed it to the executor or \
+                     record why in scripts/verify_script_coverage.py"
+                );
+                assert!(
+                    FireRedGame::map_script_wired(map, tag),
+                    "{map}'s {tag} ({label}) is hand-written; the early scope drives its \
+                     hooks from the corpus (M740)"
+                );
+            }
+        }
+        assert!(with_hooks >= 12, "the early maps carry hooks: {with_hooks}");
+    }
+
     /// `GetTrainerBattleTransition`'s own row pick (`src/battle_setup.c:627-
     /// 658`): the enemy's first `minPartyCount` mons' levels against the
     /// player's same count, on the map's own transition type — and
