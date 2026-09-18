@@ -12728,10 +12728,6 @@ impl FireRedGame {
     /// path stays the authority for them until that round.
     const MAP_SCRIPTS_HAND_WRITTEN: &'static [(&'static str, &'static str)] = &[
         (
-            "ViridianCity_Mart",
-            "the OAK'S PARCEL scene is a hand-written reconstruction with its own dialogue",
-        ),
-        (
             "FourIsland",
             "the rival-on-the-dock scene is hand-written; its script needs the rival walk-on port",
         ),
@@ -21028,22 +21024,6 @@ impl FireRedGame {
                 ]);
             }
         }
-        // Viridian Mart parcel scene (FRLG OnFrame): the first visit after
-        // beating the lab rival hands over OAK'S PARCEL — the clerk calls the
-        // player over and gives it (Text_YouCameFromPallet/TakeThisToProfOak).
-        if map_name == "ViridianCity_Mart"
-            && self.story_flags.iter().any(|f| f == "beat_rival_in_oaks_lab")
-            && self.bag.count("OAKS_PARCEL") == 0
-            && !self.story_flags.iter().any(|f| f == "got_pokedex")
-            && !self.story_flags.iter().any(|f| f == "parcel_delivered")
-        {
-            self.story_flags.push("parcel_scene".into());
-            self.dialogue = Some(Dialogue::new(&format!(
-                "Hey!\nYou came from PALLET TOWN?\\pYou know PROF. OAK, right?\nHis order came in.\nCan I get you to take it to him?\\p{} received OAK'S PARCEL\nfrom the POKéMON MART clerk.",
-                self.player_name,
-            )));
-            self.bag.add("OAKS_PARCEL", 1);
-        }
         // Roamer movement on every map load (UpdateLocationHistoryForRoamer
         // + move): a map-connection walk takes a normal RoamerMove (1/16
         // set jump), any other load (warps/doors/teleports) always jumps
@@ -27395,6 +27375,13 @@ mod tests {
         // A list that already fits shows no arrows at all: `(itemCount -
         // itemsShowed) + 1` is negative and clamps to 0.
         let mut v = game_on("ViridianCity_Mart", 2, 4);
+        // The map's own ON_FRAME parcel scene runs while
+        // `VAR_MAP_SCENE_VIRIDIAN_CITY_MART` is 0 (M717); the errand's own
+        // state is 1 and the lab's ReceiveDex scene raises it to 2
+        // (PalletTown_ProfessorOaksLab/scripts.inc:679) — the shop is back
+        // then, which is the state a shopper is in.
+        v.vars.set("VAR_MAP_SCENE_VIRIDIAN_CITY_MART", 2);
+        idle_frames(&mut v, 4);
         press(&mut v, GbButton::Up);
         press(&mut v, GbButton::A);
         let shop = v.shop.as_ref().expect("the Viridian mart opens");
@@ -33224,11 +33211,35 @@ mod tests {
         }
         assert!(g.story_flags.iter().any(|f| f == "beat_rival_in_oaks_lab"));
 
-        // Enter the Viridian Mart: the parcel scene fires immediately.
+        // Enter the Viridian Mart: its own `ON_FRAME` table runs the parcel
+        // scene (`ViridianCity_Mart_OnFrame` → `…_EventScript_ParcelScene`),
+        // which starts on the field's next frame.
         g.enter_map("ViridianCity_Mart", 6, 9);
-        assert_eq!(g.bag.count("OAKS_PARCEL"), 1, "parcel received");
+        idle_frames(&mut g, 12);
         let d = g.dialogue.as_ref().expect("parcel scene");
-        assert!(d.text().contains("You came from PALLET TOWN?"));
+        assert!(
+            d.text().contains("You came from PALLET TOWN?"),
+            "the ROM's first line: {}",
+            d.text()
+        );
+        // The scene walks the clerk and the player around between its boxes,
+        // so page it with idle frames in between (the ROM's own beats).
+        for _ in 0..600 {
+            if g.bag.count("OAKS_PARCEL") == 1 && g.dialogue.is_none() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 4);
+            }
+        }
+        assert_eq!(g.bag.count("OAKS_PARCEL"), 1, "parcel received");
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_VIRIDIAN_CITY_MART"),
+            1,
+            "the scene's own var went up"
+        );
         for _ in 0..30 {
             if g.dialogue.is_none() {
                 break;
@@ -37295,6 +37306,8 @@ mod tests {
         assert_eq!(g.shop.as_ref().unwrap().debug_scroll(6), (1, 5, 2));
         // A plain mart keeps the six-row list.
         let mut v = game_on("ViridianCity_Mart", 2, 4);
+        v.vars.set("VAR_MAP_SCENE_VIRIDIAN_CITY_MART", 2); // past the errand
+        idle_frames(&mut v, 4);
         press(&mut v, GbButton::Up);
         press(&mut v, GbButton::A);
         let shop = v.shop.as_ref().expect("the Viridian mart opens");
@@ -41901,17 +41914,24 @@ mod tests {
         let after = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert_ne!(before, after, "the rod switches his line");
         assert!(after.contains("fish") || after.contains("biting"), "{after}");
-        // Viridian's mart clerk (ViridianCity_Mart/scripts.inc:4-20).
+        // Viridian's mart clerk (ViridianCity_Mart/scripts.inc:43-56): while
+        // `VAR_MAP_SCENE_VIRIDIAN_CITY_MART` is 1 (the errand is out) he only
+        // says hi; otherwise he opens the mart.
         let mut g2 = game_on("ViridianCity_Mart", 2, 4);
+        g2.vars.set("VAR_MAP_SCENE_VIRIDIAN_CITY_MART", 2);
+        idle_frames(&mut g2, 4);
         press(&mut g2, GbButton::Up); // clerk at (2,3)
         press(&mut g2, GbButton::A);
-        let before = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(g2.shop.is_some(), "past the errand he sells");
         g2.dialogue = None;
-        g2.shop = None; // before the parcel scene the clerk just opens the mart
-        g2.story_flags.push("parcel_delivered".into());
+        g2.shop = None;
+        g2.vars.set("VAR_MAP_SCENE_VIRIDIAN_CITY_MART", 1);
         press(&mut g2, GbButton::A);
-        let after = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert_ne!(before, after, "the parcel switches the clerk's line");
+        let errand = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(
+            g2.shop.is_none() && errand.contains("OAK"),
+            "on the errand he only asks about OAK: {errand:?}"
+        );
         // The captain's line keys on the HM being in the bag.
         let mut g3 = game_on("SSAnne_CaptainsOffice", 5, 5);
         press(&mut g3, GbButton::Up); // captain at (5,4)

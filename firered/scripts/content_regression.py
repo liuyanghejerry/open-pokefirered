@@ -190,6 +190,10 @@ def mart_purchase(s):
     then do money and the bag move; the receipt waits for A/B; under the price
     the clerk refuses outright with no state change."""
     s.g.cmd(cmd="warp", map="ViridianCity_Mart", x=2, y=4)
+    # The map's ON_FRAME parcel scene runs while VAR_MAP_SCENE_VIRIDIAN_CITY_
+    # MART is 0 (M717); a shopper is past it, so pin the errand's own state
+    # (the documented debug setup, M717).
+    s.g.cmd(cmd="set_var", name="VAR_MAP_SCENE_VIRIDIAN_CITY_MART", value=2)
     s.g.step(20)
     s.g.wait("control_ready", 300)
     s.g.face("up")

@@ -31,6 +31,7 @@ MAPS = [
     "SaffronCity_PokemonTrainerFanClub",
     "SaffronCity_PokemonTrainerFanClub",
     "ViridianCity",
+    "ViridianCity_Mart",
     "PalletTown",
     "PalletTown_ProfessorOaksLab",
     "Route22",

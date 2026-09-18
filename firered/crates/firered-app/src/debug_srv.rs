@@ -97,6 +97,11 @@ pub enum GameDebugCommand {
     #[serde(rename = "newgame")]
     NewGame,
     /// Overwrite the wallet (scenario setup only).
+    /// Pin a script variable (a documented fixture, the same way `warp` /
+    /// `give_item` / `set_money` are): the map scripts that branch on
+    /// `VAR_MAP_SCENE_*` can be put in the state a case means to exercise —
+    /// e.g. the Viridian Mart's parcel scene (M717).
+    SetVar { name: String, value: u16 },
     SetMoney { amount: u32 },
     /// Overwrite the Game Corner coin balance (the prize counters' own setup).
     SetCoins { amount: u32 },
@@ -405,6 +410,10 @@ impl FireRedGame {
             DebugCommand::Game(GameDebugCommand::NewGame) => {
                 self.start_intro();
                 DebugResponse::ok_with_data(self.debug_state())
+            }
+            DebugCommand::Game(GameDebugCommand::SetVar { name, value }) => {
+                self.vars.set(&name, value);
+                DebugResponse::ok()
             }
             DebugCommand::Game(GameDebugCommand::SetMoney { amount }) => {
                 self.money = amount;
