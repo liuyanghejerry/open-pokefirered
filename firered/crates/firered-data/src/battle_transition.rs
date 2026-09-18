@@ -884,6 +884,95 @@ fn step_white_bar(bar: &mut WhiteBar, bldy: &mut [u8; WIPE_ROWS], counter: &mut 
     }
 }
 
+/// The grid square's own art (`graphics/battle_transitions/grid_square.png`):
+/// fifteen 8x8 stages of the square shrinking away, RGBA as
+/// `gen_battle_transitions.py` writes them (index 0 transparent, the square in
+/// the Poké Ball palette's index 15).
+pub const GRID_SQUARE: &[u8] =
+    include_bytes!("../../../assets/battle_transitions/grid_square.bin");
+pub const GRID_SQUARE_TILE: usize = 8 * 8 * 4;
+/// The stage `GridSquares_Main` stops swapping art at (`tShrinkStage > 13`).
+pub const GRID_SQUARE_STAGES: usize = 15;
+
+/// `Task_GridSquares`' own length: `Init`, the fourteen art swaps (three frames
+/// apart) and `GridSquares_End`'s sixteen-frame wait.
+pub const GRID_SQUARES_FRAMES: usize = 56;
+
+/// `B_TRANSITION_GRID_SQUARES` (`GridSquares_Init/Main/End`, `src/
+/// battle_transition.c:2590-2630`) — the CAVE and FLASH rows' *second* body,
+/// the one a wild mon at or above the lead's level gets in a cave. BG0's whole
+/// tilemap is one tile (palette 15, the Poké Ball palette's black) and every
+/// three frames that tile's art is swapped for the next stage of the shrinking
+/// square; the field shows through its transparent parts until
+/// `GridSquares_End` fades the screen black.
+pub struct GridSquaresState {
+    /// `tShrinkStage`: which stage the tile holds.
+    stage: usize,
+    delay: i32,
+    /// `sGridSquares_Funcs`' index.
+    state: u8,
+}
+
+impl GridSquaresState {
+    pub fn new() -> Self {
+        Self { stage: 0, delay: 0, state: 0 }
+    }
+
+    /// One frame of `Task_GridSquares`; `true` on the frame `GridSquares_End`
+    /// reaches `FadeScreenBlack`.
+    pub fn step(&mut self) -> bool {
+        match self.state {
+            // `GridSquares_Init`: the tilemap becomes one tile of stage 0.
+            0 => {
+                self.stage = 0;
+                self.state = 1;
+                false
+            }
+            // `GridSquares_Main`: every third frame the tile takes the next
+            // stage, and past stage thirteen the end waits sixteen frames.
+            1 => {
+                if self.delay == 0 {
+                    self.delay = 3;
+                    self.stage += 1;
+                    if self.stage > GRID_SQUARE_STAGES - 2 {
+                        self.state = 2;
+                        self.delay = 16;
+                    }
+                }
+                self.delay -= 1;
+                false
+            }
+            // `GridSquares_End`.
+            _ => {
+                self.delay -= 1;
+                self.delay == 0
+            }
+        }
+    }
+
+    /// `sGridSquares_Funcs`' index, for the debug protocol.
+    pub fn phase(&self) -> u8 {
+        self.state
+    }
+
+    /// `tShrinkStage`.
+    pub fn stage(&self) -> usize {
+        self.stage
+    }
+
+    /// The 8x8 RGBA tile the whole screen is made of, this frame's stage.
+    pub fn tile(&self) -> &'static [u8] {
+        let at = self.stage.min(GRID_SQUARE_STAGES - 1) * GRID_SQUARE_TILE;
+        &GRID_SQUARE[at..at + GRID_SQUARE_TILE]
+    }
+}
+
+impl Default for GridSquaresState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Default for WhiteBarsFadeState {
     fn default() -> Self {
         Self::new()
@@ -1198,6 +1287,39 @@ mod tests {
             assert_eq!(w.black_span(y as usize), Some((0, 240)), "row {y}");
         }
         assert!(w.faded_black(), "ClockwiseWipe_End's FadeScreenBlack");
+    }
+
+    #[test]
+    fn the_grid_squares_shrink_their_tile_and_end() {
+        let mut g = GridSquaresState::new();
+        assert!(!g.step(), "Init");
+        assert_eq!(g.stage(), 0, "the whole-screen tile starts full");
+        assert_eq!(g.tile()[3], 255, "and the square is opaque");
+        // Every third frame takes the next stage, so the tile's own pixel
+        // count only falls.
+        let covered = |g: &GridSquaresState| -> usize {
+            g.tile().chunks_exact(4).filter(|p| p[3] > 0).count()
+        };
+        // `Init` has already run once above, so the count starts at one.
+        let mut steps = 1;
+        let mut prev = covered(&g);
+        let mut stages = vec![g.stage()];
+        loop {
+            steps += 1;
+            let done = g.step();
+            let now = covered(&g);
+            assert!(now <= prev, "stage {} grew: {prev} -> {now}", g.stage());
+            prev = now;
+            stages.push(g.stage());
+            if done {
+                break;
+            }
+            assert!(steps < 200, "the squares never finished");
+        }
+        assert_eq!(steps, GRID_SQUARES_FRAMES);
+        assert_eq!(stages[0], 0);
+        assert_eq!(*stages.iter().max().unwrap(), GRID_SQUARE_STAGES - 1, "the last stage");
+        assert_eq!(covered(&g), 0, "the square has shrunk away");
     }
 
     #[test]
