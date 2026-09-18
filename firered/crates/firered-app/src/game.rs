@@ -839,16 +839,24 @@ fn draw_yes_no_window(fb: &mut FrameBuffer, labels: &[&str], cursor: usize) {
 
 /// The wild encounter's opening transition (M723): the pending encounter plus
 /// the body `firered_data::battle_transition`'s tables picked for this map.
-/// `Slice` plays the ROM's own rule (`SliceState`); the other bodies are still
-/// the port's old gray blink (a recorded gap).
+/// `Slice` (M723) and `ClockwiseWipe` (M727) play the ROM's own rule; the other
+/// bodies are still the port's old gray blink (a recorded gap).
 pub(crate) struct BattleIntro {
     pair: (String, u8),
     transition: firered_data::battle_transition::Transition,
-    /// The old blink's own frame counter — used by every body but `Slice`.
+    /// The intro's own frame counter: the first `INTRO_BLINK_FRAMES` are
+    /// `Task_Intro`, the rest the body.
     frame: u32,
     slice: firered_data::battle_transition::SliceState,
+    wipe: firered_data::battle_transition::ClockwiseWipeState,
 }
 
+/// `Task_Intro`'s own length: `CreateIntroTask(0, 0, 2, 2, 2)` steps `tBlend`
+/// 2 a frame up to 16 and 2 back down, twice — 8 + 8 + 8 + 8 frames. Every
+/// transition plays it before its body (`Transition_WaitForIntro`), so a wild
+/// battle's first 32 frames are the two gray blinks even when the body is not
+/// implemented yet.
+pub(crate) const INTRO_BLINK_FRAMES: u32 = 32;
 /// The `FRIENDSHIP_EVENT_*` rows `AdjustFriendship` reads
 /// (`include/constants/pokemon.h:215-224`, the delta table at
 /// src/pokemon.c:1618-1630). Only the ones the port's field code raises.
@@ -9220,8 +9228,14 @@ money: 3000,
             v["sight"] = json!({ "phase": sa.phase, "frame": sa.frame, "left": sa.remaining });
         }
         if let Some(intro) = &self.encounter_intro {
-            v["enc"] = json!({ "frame": intro.frame, "x": intro.slice.effect_x,
+            let mut enc = json!({ "frame": intro.frame, "x": intro.slice.effect_x,
                 "id": intro.transition.id() });
+            if intro.transition == firered_data::battle_transition::Transition::ClockwiseWipe {
+                // The wipe's own cursor (`sClockwiseWipe_Funcs`' index), so a
+                // driver can tell the turning wedge from the old blink.
+                enc["phase"] = json!(intro.wipe.phase());
+            }
+            v["enc"] = enc;
         }
         if let Some(d) = &self.dialogue {
             v["dlg"] = json!({ "page": d.page, "pages": d.pages.len(), "shown": d.revealed });
@@ -23434,14 +23448,16 @@ mod tests {
         assert!(g.fade_level == 0.0, "fade cleared");
     }
 
-    /// Idle out the wild-battle intro blink (M270, 33 frames) until the
-    /// battle screen exists. Zero frames when no intro is running.
+    /// Idle out the wild-battle opening — `Task_Intro`'s 32 blink frames plus
+    /// the body the map's row picked (the SLICE's own push, the cave wipe's 38
+    /// frames) — until the battle screen exists. Zero frames when no intro is
+    /// running.
     fn pump_encounter(g: &mut FireRedGame) {
         if g.encounter_intro.is_none() && g.pending_encounter.is_none() {
             return;
         }
         let mut input = InputState::new();
-        for _ in 0..45 {
+        for _ in 0..150 {
             input.begin_frame();
             g.update(&input);
             if g.encounter_intro.is_none()
@@ -25121,6 +25137,86 @@ mod tests {
         // The wild mon builds against the imported pokedex.
         let mon = Mon::new(&g.pokedex, &species, level, &["TACKLE"]);
         assert!(mon.max_hp > 0);
+    }
+
+    /// A cave's wild encounter opens with the ROM's own clockwise black wipe
+    /// (M727): `GetWildBattleTransition` on a `MAP_TYPE_UNDERGROUND` map is
+    /// `TRANSITION_TYPE_CAVE`, whose first column is
+    /// `B_TRANSITION_CLOCKWISE_WIPE` (src/battle_setup.c:90) — 37 sweeps of
+    /// `Task_ClockwiseWipe` and then `ClockwiseWipe_End`'s `FadeScreenBlack`
+    /// (src/battle_transition.c:1207-1405).
+    #[test]
+    fn cave_encounter_intro_plays_the_clockwise_wipe() {
+        let mut g = game_on("MtMoon_1F", 5, 5);
+        // A L3 ZUBAT against the L5 starter: `3 < 5` takes the row's first
+        // body, the wipe (a level at or above the party's sum would be the
+        // GRID_SQUARES body, still the port's old blink).
+        g.pending_encounter = Some(("ZUBAT".to_string(), 3));
+        let mut phases = Vec::new();
+        let mut frames = 0;
+        let mut input = InputState::new();
+        for _ in 0..150 {
+            input.begin_frame();
+            g.update(&input);
+            frames += 1;
+            if let Some(intro) = &g.encounter_intro {
+                assert_eq!(intro.transition.id(), 0x0F, "the cave row's wipe");
+                if intro.frame > 32 {
+                    phases.push(intro.wipe.phase());
+                }
+            }
+            if g.battle.is_some() {
+                break;
+            }
+        }
+        // `Task_Intro`'s own two gray blinks come first (32 frames, shared by
+        // every transition), then the sweeps run 4 / 10 / 8 / 10 / 5 frames
+        // and `ClockwiseWipe_End` is the 38th; the intro is gone by the frame
+        // that builds the battle, so 37 body frames are recorded, the last of
+        // them already in `End`.
+        assert_eq!(phases.len(), 37, "the wipe's own 37 sweep frames");
+        assert_eq!(frames, 70, "32 blink frames and 38 wipe frames");
+        let mut counts = [0usize; 7];
+        for &p in &phases {
+            counts[p as usize] += 1;
+        }
+        assert_eq!(counts, [0, 3, 10, 8, 10, 5, 1]);
+        assert!(g.encounter_intro.is_none(), "the fade hands over to the battle");
+        assert!(g.battle.is_some(), "the battle builds behind the fade");
+        assert_eq!(g.battle.as_ref().unwrap().enemy.species, "ZUBAT");
+    }
+
+    /// The wipe's own post-pass (M727): the window's rows go black from the
+    /// centre outward, and the rows the sweep has not reached keep the field.
+    #[test]
+    fn the_clockwise_wipe_draws_its_windows() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut w = firered_data::battle_transition::ClockwiseWipeState::new();
+        w.step(); // The first sweep: rows 1..=80, one pixel at the middle line.
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(255, 0, 0),
+        );
+        clockwise_wipe(&mut fb, &w);
+        let px = |fb: &FrameBuffer, x: usize, y: usize| {
+            let o = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
+        };
+        assert_eq!(px(&fb, 120, 40), [0, 0, 0], "the centre line is black");
+        assert_eq!(px(&fb, 121, 40), [255, 0, 0], "the window stops at X2");
+        assert_eq!(px(&fb, 120, 0), [255, 0, 0], "row 0 is not painted yet");
+        assert_eq!(px(&fb, 120, 159), [255, 0, 0], "…and neither is the floor");
+        // The last sweep has blacked every row by the time the fade runs.
+        for _ in 0..36 {
+            w.step();
+        }
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(255, 0, 0),
+        );
+        clockwise_wipe(&mut fb, &w);
+        assert_eq!(px(&fb, 0, 0), [0, 0, 0], "the top row is black");
+        assert_eq!(px(&fb, 239, 159), [0, 0, 0], "the floor is black");
     }
 
     /// Repel (decomp FieldUseFunc_Repel + IsWildLevelAllowedByRepel): using
@@ -50031,6 +50127,28 @@ fn slice_transition(fb: &mut FrameBuffer, effect_x: i32) {
     }
 }
 
+/// `B_TRANSITION_CLOCKWISE_WIPE`'s own frame (M727, src/battle_transition.c:
+/// 1207-1405): `Task_ClockwiseWipe` writes one window per scanline into
+/// `gScanlineEffectRegBuffers[1]`, and the field's rows read it back through
+/// the hardware window — every layer is hidden inside `WIN0` (`winIn = 0`,
+/// `winOut = WINOUT_WIN01_ALL`), so the window's pixels show the black
+/// backdrop. The port has no scanline hardware, so this is a post-pass over the
+/// field's own pixels, taken before the overlays and the dialogue, exactly like
+/// `slice_transition`.
+fn clockwise_wipe(fb: &mut FrameBuffer, wipe: &firered_data::battle_transition::ClockwiseWipeState) {
+    let w = fb.width() as i32;
+    let h = fb.height() as i32;
+    let black = [0u8, 0, 0, 0xFF];
+    for y in 0..h {
+        let Some((x1, x2)) = wipe.black_span(y as usize) else { continue };
+        let Some(row) = fb.row_slice_mut(y as u32) else { continue };
+        for px in x1.max(0)..x2.min(w) {
+            let slot = (px as usize) * 4;
+            row[slot..slot + 4].copy_from_slice(&black);
+        }
+    }
+}
+
 pub(crate) fn apply_black_fade(fb: &mut FrameBuffer, y: i32) {
     if y <= 0 {
         return;
@@ -50411,11 +50529,27 @@ impl FireRedGame {
                     transition,
                     frame: 0,
                     slice: firered_data::battle_transition::SliceState::new(),
+                    wipe: firered_data::battle_transition::ClockwiseWipeState::new(),
                 });
             }
         }
         if let Some(intro) = &mut self.encounter_intro {
             intro.frame += 1;
+            // `Task_Intro` first (M727): `Transition_StartIntro` creates it
+            // with `CreateIntroTask(0, 0, 2, 2, 2)` and `Transition_WaitForIntro`
+            // holds the body back until `IsIntroTaskDone` — every transition
+            // starts with the same two gray blinks (8 frames up to
+            // `RGB(11,11,11)` and 8 back, twice), so the body only starts on
+            // frame 33.
+            if intro.frame <= INTRO_BLINK_FRAMES {
+                let gray = 11.0 / 31.0; // RGB(11,11,11) 5-bit
+                let phase = intro.frame % 16; // 1..=8 rising, 9..=16 falling
+                let tri =
+                    if phase <= 8 { phase as f32 / 8.0 } else { (16.0 - phase as f32) / 8.0 };
+                self.fade_level = tri;
+                self.fade_color = (gray, gray, gray);
+                return;
+            }
             let done = match intro.transition {
                 // `Slice_Main` + `Slice_End` (src/battle_transition.c:2318-
                 // 2360): the push runs to the screen's width, then
@@ -50428,23 +50562,24 @@ impl FireRedGame {
                     }
                     reached
                 }
-                // The rest are still the port's blink (a recorded gap): a
-                // triangle wave over 16 frames toward gray, two cycles, with
-                // the battle building on frame 33.
-                _ => {
-                    let f = intro.frame;
-                    let gray = 11.0 / 31.0; // RGB(11,11,11) 5-bit
-                    let phase = f % 16; // 1..=8 rising, 9..=16 falling
-                    let tri =
-                        if phase <= 8 { phase as f32 / 8.0 } else { (16.0 - phase as f32) / 8.0 };
-                    if f >= 33 {
-                        true
-                    } else {
-                        self.fade_level = tri;
-                        self.fade_color = (gray, gray, gray);
-                        false
+                // `Task_ClockwiseWipe` (M727, src/battle_transition.c:1207-
+                // 1405): the cave wild encounter's own body. Its sweeps turn
+                // the black wedge clockwise around the field (37 frames), then
+                // `ClockwiseWipe_End`'s `FadeScreenBlack` drops the screen to
+                // black for the battle.
+                firered_data::battle_transition::Transition::ClockwiseWipe => {
+                    let done = intro.wipe.step();
+                    if done {
+                        self.fade_level = 1.0;
+                        self.fade_color = (0.0, 0.0, 0.0);
                     }
+                    done
                 }
+                // The rest are still the recorded gap: the ROM's own body
+                // (GRID_SQUARES, WAVE, RIPPLE, BLUR, WHITE_BARS_FADE,
+                // ANGLED_WIPES …) has no port yet, so the blink is all they
+                // play.
+                _ => true,
             };
             if done {
                 let pair = intro.pair.clone();
@@ -54516,15 +54651,21 @@ impl FireRedGame {
             }
         }
 
-        // The wild encounter's `B_TRANSITION_SLICE` body (M723): the field's
-        // rows slide apart — the odd ones to the right, the even ones to the
-        // left — with the vacated band black (`Slice_Main` + `HBlankCB_Slice`,
-        // src/battle_transition.c:2318-2387). The port has no scanline
-        // hardware, so this is a post-pass over the field's own pixels, taken
-        // before the overlays and the dialogue.
+        // The wild encounter's own transition body (M723/M727): `Slice` slides
+        // the field's rows apart (`Slice_Main` + `HBlankCB_Slice`,
+        // src/battle_transition.c:2318-2387) and `ClockwiseWipe` blacks it out
+        // from the centre outward (`Task_ClockwiseWipe`, :1207-1405). The port
+        // has no scanline hardware, so both are post-passes over the field's
+        // own pixels, taken before the overlays and the dialogue.
         if let Some(intro) = &self.encounter_intro {
-            if intro.transition == firered_data::battle_transition::Transition::Slice {
-                slice_transition(fb, intro.slice.effect_x);
+            match intro.transition {
+                firered_data::battle_transition::Transition::Slice => {
+                    slice_transition(fb, intro.slice.effect_x)
+                }
+                firered_data::battle_transition::Transition::ClockwiseWipe => {
+                    clockwise_wipe(fb, &intro.wipe)
+                }
+                _ => {}
             }
         }
 
