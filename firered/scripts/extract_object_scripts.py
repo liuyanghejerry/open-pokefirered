@@ -114,6 +114,10 @@ SPECIALS = frozenset(
     ShouldTryRematchBattle
     SetFlavorTextFlagFromSpecialVars
     HealPlayerParty
+    TryFieldPoisonWhiteOut
+    OverworldWhiteOutGetMoneyLoss
+    SetCB2WhiteOut
+    Script_FadeOutMapMusic
     SetUsedPkmnCenterQuestLogEvent
     IsPlayerNotInTrainerTowerLobby
     BufferUnionRoomPlayerName
@@ -665,7 +669,13 @@ def main():
     # the nurse's, and MOM's when the player wakes up at home
     # (src/field_screen_effect.c:441/:448).
     engine_table, engine_runnable = compile_labels(
-        ["EventScript_AfterWhiteOutHeal", "EventScript_AfterWhiteOutMomHeal"]
+        [
+            "EventScript_AfterWhiteOutHeal",
+            "EventScript_AfterWhiteOutMomHeal",
+            # M710: the field-poison chain (`field_control_avatar.c:667` runs it
+            # when a step's poison faints someone).
+            "EventScript_FieldPoison",
+        ]
     )
 
     # M579: the coord-event (trigger) and bg-event (sign) scripts, in their own
@@ -691,7 +701,11 @@ def main():
         "compiled": len(kept),
         "runnable": runnable,
         "engine": {
-            "labels": ["EventScript_AfterWhiteOutHeal", "EventScript_AfterWhiteOutMomHeal"],
+            "labels": [
+                "EventScript_AfterWhiteOutHeal",
+                "EventScript_AfterWhiteOutMomHeal",
+                "EventScript_FieldPoison",
+            ],
             "compiled": len(engine_table),
             "runnable": engine_runnable,
             "scripts": engine_table,

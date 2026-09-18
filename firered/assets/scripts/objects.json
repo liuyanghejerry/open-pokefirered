@@ -1,12 +1,13 @@
 {
  "compiled": 1250,
  "engine": {
-  "compiled": 2,
+  "compiled": 3,
   "labels": [
    "EventScript_AfterWhiteOutHeal",
-   "EventScript_AfterWhiteOutMomHeal"
+   "EventScript_AfterWhiteOutMomHeal",
+   "EventScript_FieldPoison"
   ],
-  "runnable": 2,
+  "runnable": 3,
   "scripts": {
    "EventScript_AfterWhiteOutHeal": {
     "runnable": true,
@@ -239,6 +240,151 @@
       ],
       [
        "return",
+       []
+      ]
+     ]
+    }
+   },
+   "EventScript_FieldPoison": {
+    "runnable": true,
+    "stmts": {
+     "EventScript_FieldPoison": [
+      [
+       "lockall",
+       []
+      ],
+      [
+       "textcolor",
+       [
+        "NPC_TEXT_COLOR_NEUTRAL"
+       ]
+      ],
+      [
+       "special",
+       [
+        "TryFieldPoisonWhiteOut"
+       ]
+      ],
+      [
+       "waitstate",
+       []
+      ],
+      [
+       "goto_if_eq",
+       [
+        "VAR_RESULT",
+        "TRUE",
+        "EventScript_FieldWhiteOut"
+       ]
+      ],
+      [
+       "releaseall",
+       []
+      ],
+      [
+       "end",
+       []
+      ]
+     ],
+     "EventScript_FieldWhiteOut": [
+      [
+       "checkmoney",
+       [
+        "1"
+       ]
+      ],
+      [
+       "goto_if_eq",
+       [
+        "VAR_RESULT",
+        "FALSE",
+        "EventScript_FieldWhiteOutNoMoney"
+       ]
+      ],
+      [
+       "goto_if_eq",
+       [
+        "VAR_RESULT",
+        "TRUE",
+        "EventScript_FieldWhiteOutHasMoney"
+       ]
+      ],
+      [
+       "end",
+       []
+      ]
+     ],
+     "EventScript_FieldWhiteOutFade": [
+      [
+       "special",
+       [
+        "Script_FadeOutMapMusic"
+       ]
+      ],
+      [
+       "waitstate",
+       []
+      ],
+      [
+       "fadescreen",
+       [
+        "FADE_TO_BLACK"
+       ]
+      ],
+      [
+       "special",
+       [
+        "SetCB2WhiteOut"
+       ]
+      ],
+      [
+       "waitstate",
+       []
+      ],
+      [
+       "end",
+       []
+      ]
+     ],
+     "EventScript_FieldWhiteOutHasMoney": [
+      [
+       "special",
+       [
+        "OverworldWhiteOutGetMoneyLoss"
+       ]
+      ],
+      [
+       "msgbox",
+       [
+        "Text_WhitedOutLostMoney"
+       ]
+      ],
+      [
+       "goto",
+       [
+        "EventScript_FieldWhiteOutFade"
+       ]
+      ],
+      [
+       "end",
+       []
+      ]
+     ],
+     "EventScript_FieldWhiteOutNoMoney": [
+      [
+       "msgbox",
+       [
+        "Text_WhitedOut"
+       ]
+      ],
+      [
+       "goto",
+       [
+        "EventScript_FieldWhiteOutFade"
+       ]
+      ],
+      [
+       "end",
        []
       ]
      ]
