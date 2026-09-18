@@ -13,6 +13,7 @@ pub mod berry_pouch;
 pub mod battle_balls;
 pub mod battle_gen;
 pub mod battle_transition;
+pub mod trig;
 pub mod cries;
 pub mod credits;
 pub use credits::credits_image;

@@ -967,6 +967,156 @@ impl GridSquaresState {
     }
 }
 
+/// `Task_Wave`'s own length: `tX` climbs eight a frame from zero to the
+/// screen's width, and the sine's own amplitude (forty) can hold the last rows
+/// back a few frames.
+pub const WAVE_FRAMES: usize = 35;
+
+/// `Task_Ripple`'s own length: `Ripple_Main`'s forty-one frames before the
+/// fade, then the sixteen-frame palette fade to black.
+pub const RIPPLE_FRAMES: usize = 56;
+
+/// `B_TRANSITION_WAVE` (`Wave_Init/Main/End`, `src/battle_transition.c:
+/// 1440-1490`) — the WATER row's *first* body, and the one the port's own
+/// selection already picks for most surfing encounters. Every scanline's own
+/// window sweeps right along a sine wave of amplitude 40
+/// (`WIN_RANGE(tX + Sin(…), DISPLAY_WIDTH + 1)`); the window is what *shows*
+/// (`winIn = WININ_WIN0_ALL`, `winOut = 0`), so the field is eaten away from
+/// the left by a wave-shaped edge and everything behind it reads as the
+/// backdrop.
+pub struct WaveState {
+    /// The rows' visible windows (`gScanlineEffectRegBuffers[1]`).
+    windows: [u16; WIPE_ROWS],
+    /// `tX`: the wave's own left edge, eight pixels a frame.
+    t_x: i32,
+    /// `tSinIndex`, sixteen a frame with each row four further on.
+    sin_index: u8,
+}
+
+impl WaveState {
+    pub fn new() -> Self {
+        // `Wave_Init`'s copy: `DISPLAY_WIDTH + 2` a row, which the hardware
+        // repairs to the whole scanline.
+        Self { windows: [win_range(0, WIPE_WIDTH + 2); WIPE_ROWS], t_x: 0, sin_index: 0 }
+    }
+
+    /// One frame of `Task_Wave`; `true` on the frame `Wave_End` reaches
+    /// `FadeScreenBlack` — every row's edge has passed the right side.
+    pub fn step(&mut self) -> bool {
+        let mut sin = self.sin_index;
+        self.sin_index = self.sin_index.wrapping_add(16);
+        self.t_x += 8;
+        let mut finished = true;
+        for i in 0..WIPE_HEIGHT as usize {
+            let x = (self.t_x + crate::trig::sin_scaled(sin, 40)).clamp(0, WIPE_WIDTH);
+            self.windows[i] = win_range(x, WIPE_WIDTH + 1);
+            if x < WIPE_WIDTH {
+                finished = false;
+            }
+            sin = sin.wrapping_add(4);
+        }
+        finished
+    }
+
+    /// The visible span `[x1, x2)` on scanline `y`; the port blackens the
+    /// pixels left of it.
+    pub fn visible(&self, y: usize) -> Option<(i32, i32)> {
+        window_span(*self.windows.get(y)?)
+    }
+}
+
+impl Default for WaveState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// `B_TRANSITION_RIPPLE` (`Ripple_Init/Main/End`, `src/battle_transition.c:
+/// 1400-1440`) — the WATER row's *second* body. `HBlankCB_Ripple` scrolls every
+/// scanline *vertically* (`BG1VOFS`… per row) by a sine whose amplitude grows
+/// a pixel and a half a frame; forty-one frames in, the whole palette fades to
+/// black (`BeginNormalPaletteFade(PALETTES_ALL, -8, 0, 16, RGB_BLACK)`) and the
+/// transition ends with it.
+pub struct RippleState {
+    /// The rows' own vertical offsets — the ROM adds `cameraY`, which the
+    /// port's field draw already accounts for, so only the wave is left.
+    offsets: [i16; WIPE_ROWS],
+    /// `tSinVal` / `tAmplitude` (the amplitude in pixels is `>> 8`).
+    sin_val: u16,
+    amplitude: u16,
+    timer: u32,
+    /// The palette fade's own progress, `None` until frame 41.
+    fade: Option<u8>,
+}
+
+impl RippleState {
+    pub fn new() -> Self {
+        Self {
+            offsets: [0; WIPE_ROWS],
+            sin_val: 0,
+            amplitude: 0,
+            timer: 0,
+            fade: None,
+        }
+    }
+
+    /// One frame of `Task_Ripple`; `true` when the palette fade has run out
+    /// (the ROM destroys the task then).
+    pub fn step(&mut self) -> bool {
+        let amplitude = (self.amplitude >> 8) as i32;
+        let mut sin_val = self.sin_val;
+        self.sin_val = self.sin_val.wrapping_add(0x400);
+        if self.amplitude <= 0x1FFF {
+            self.amplitude += 384;
+        }
+        for i in 0..WIPE_HEIGHT as usize {
+            let index = ((sin_val >> 8) & 0xFF) as u8;
+            self.offsets[i] = crate::trig::sin_scaled(index, amplitude) as i16;
+            sin_val = sin_val.wrapping_add(384);
+        }
+        self.timer += 1;
+        if self.timer == 41 {
+            self.fade = Some(0);
+        }
+        if let Some(f) = self.fade {
+            if f >= 16 {
+                return true;
+            }
+            let next = f + 1;
+            self.fade = Some(next);
+            return next >= 16;
+        }
+        false
+    }
+
+    /// The vertical offset scanline `y` is drawn with.
+    pub fn offset(&self, y: usize) -> i32 {
+        self.offsets.get(y).copied().unwrap_or(0) as i32
+    }
+
+    /// The palette fade's progress, 0..=16.
+    pub fn fade(&self) -> u8 {
+        self.fade.unwrap_or(0)
+    }
+
+    /// `sRipple_Funcs`' index, for the debug protocol.
+    pub fn phase(&self) -> u8 {
+        if self.fade.is_some() {
+            2
+        } else if self.timer > 0 {
+            1
+        } else {
+            0
+        }
+    }
+}
+
+impl Default for RippleState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Default for GridSquaresState {
     fn default() -> Self {
         Self::new()
@@ -1287,6 +1437,61 @@ mod tests {
             assert_eq!(w.black_span(y as usize), Some((0, 240)), "row {y}");
         }
         assert!(w.faded_black(), "ClockwiseWipe_End's FadeScreenBlack");
+    }
+
+    #[test]
+    fn the_wave_eats_the_field_from_the_left() {
+        let mut w = WaveState::new();
+        assert_eq!(w.visible(0), Some((0, 240)), "every row starts whole");
+        let mut steps = 0;
+        let mut mid = None;
+        loop {
+            steps += 1;
+            let done = w.step();
+            // The edge's own `tX` grows eight a frame while the sine swings
+            // around it, so a row can step back — but the rows keep their own
+            // phase (row 0 and the row half a wave on differ) and every row
+            // is gone by the end.
+            if steps == 6 {
+                mid = Some((w.visible(0).unwrap().0, w.visible(24).unwrap().0));
+            }
+            if done {
+                break;
+            }
+            assert!(steps < 200, "the wave never finished");
+        }
+        let (a, b) = mid.expect("the sweep ran");
+        assert!(a > 0 && b > 0, "the edge moved in: {a} {b}");
+        assert_ne!(a, b, "…and the rows carry the sine's own shape");
+        assert_eq!(steps, WAVE_FRAMES);
+        for y in 0..WIPE_HEIGHT {
+            assert_eq!(w.visible(y as usize), None, "row {y} is gone");
+        }
+    }
+
+    #[test]
+    fn the_ripple_scrolls_the_rows_and_fades() {
+        let mut r = RippleState::new();
+        assert!(!r.step(), "the first frame is still amplitude zero");
+        assert_eq!(r.offset(0), 0, "no wave yet");
+        for _ in 0..8 {
+            assert!(!r.step());
+        }
+        // The sine's own shape: rows a quarter wave apart differ, and the
+        // amplitude is growing (a pixel and a half a frame).
+        let rows: Vec<i32> = (0..WIPE_HEIGHT as usize).map(|y| r.offset(y)).collect();
+        assert!(rows.iter().any(|&o| o != 0), "the rows are offset: {rows:?}");
+        assert!(rows[0] != rows[16], "…and not all by the same amount");
+        let mut steps = 9;
+        loop {
+            steps += 1;
+            if r.step() {
+                break;
+            }
+            assert!(steps < 200, "the ripple never ended");
+        }
+        assert_eq!(steps, RIPPLE_FRAMES);
+        assert_eq!(r.fade(), 16, "the palette fade ran out");
     }
 
     #[test]
