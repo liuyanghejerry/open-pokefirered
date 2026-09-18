@@ -37,3 +37,30 @@ M696 的功能（野生战失败的三页：白屏台词 + 扣钱页 + "…white
 扣钱公式抽成 `firered_data::battle::whiteout_money_loss` 供战斗与地面共用）代码
 方案与测试都记在 `docs/regression-m696/notes.md` 里，可以照抄回来；先在本轮这版
 harness 上跑一次 playthrough，确认 m09 不再断。
+
+## M697 的诊断在一次实测里就有回报（同一轮内）
+
+把 M696 的功能照抄回来（记作 M698）再跑一次 playthrough，m09 仍然断，但这次的
+报错把关键信息带出来了：
+
+```
+no path (3, 3) -> (45, 5) (start 'w', goal 'g', blocked 0, size 49x40) — at MtMoon_B1F (3,3)
+```
+
+- `size 49x40` = MtMoon_B1F 的真实尺寸（`assets/maps/MtMoon_B1F/meta.json`），
+  所以**不是**快照拿错地图；
+- `blocked 0` = NPC 与 learned_blocks 都不是原因（三级放宽都跑过了）；
+- `start 'w'`、`goal 'g'`：起点是**传送格**（`NAV_BLOCKED = set("#lwa~")` 里的
+  `w`，`scripts/frlg.py:22`），终点是普通格。BFS 把传送格当墙，是**对**的
+  （踩上去会被传走），所以这条 no-path 指向的是：**B1F 里从入口 (3,3) 到
+  东出口 (45,5) 的走法，在这个状态下必须经过一格传送格**（MtMoon 的洞里本来就
+  是上下层来回 = 走楼梯传送格）。
+
+也就是说：这里卡的既不是端口的地图数据，也不是 M696 的功能，而是 **harness 的
+m09 路线假设**——它按 hop 走（1F→B1F→B2F 取化石→回 B1F→Route 4），但 B1F 内部
+那一段 nav 的起点/终点组合要求 BFS 穿过传送格。
+
+下一步（下一轮）：先把这一格真实是哪种传送（楼梯 `w` 还是单向 `a`）在端口里查
+出来，再决定是修 harness 的路线（让它按 hop 继续走楼梯）还是修 `NAV_BLOCKED`
+（比如把 `a` 单向箭头格按方向放行）。M696/M698 的功能代码仍按
+`docs/regression-m696/notes.md` 待落地。
