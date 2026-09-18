@@ -17467,7 +17467,10 @@ impl StartMenu {
                                 // frozen draw.
                                 f.mask = Some(7);
                                 f.fade = 16;
-                                f.hold = 12;
+                                // The reference trace holds the target from
+                                // the jump's own frame to the ramp's first
+                                // one: sixteen frames.
+                                f.hold = 16;
                                 f.phase = 2;
                             }
                         }
@@ -17490,7 +17493,7 @@ impl StartMenu {
                                 // The reference frames' ramp: two frames a
                                 // step, 16 -> 0 in eight of them.
                                 f.tick ^= 1;
-                                if f.tick == 0 {
+                                if f.tick == 1 {
                                     f.fade = f.fade.saturating_sub(2);
                                     if f.fade == 0 {
                                         self.dex_flip = None;
