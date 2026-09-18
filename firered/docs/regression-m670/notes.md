@@ -66,12 +66,27 @@ BG3 的米色底 + 两条横幅、四个槽位的圆角底板（`sCategoryPageIc
 （只对见过的）、B 回表页。（原作的 L/R 肩键翻页在端口的八键输入模型里没有对应，
 未接；`DexScreen_InputHandler_GetShoulderInput` 记在这里。）
 
-对真机帧（`/tmp/m670/rom/grassland.png`，FOREST 第 1 页）还剩 ~330 px：
-- ~200 px = **选中槽位的光标框**：ROM 在名字牌外圈画一圈 cursor 色
-  （`ListMenuAddCursorObjectInternal(&sCursorStruct_CategoryPage)`，粉 247,132,107），
-  端口还没画这个框（它的位置/形状要按 `sCursorStruct_CategoryPage` 的
-  left 0/top 160/rowWidth 64/rowHeight 40 再对一次）；
-- ~70 px = 右上角那个翻页指示箭头（同上去看 `ListMenuUpdateCursorObject`
-  传的坐标是像素还是格）；
-- ~60 px = 名字牌上球标的 1~2 px 偏移（`sDexScreen_CaughtIcon` 取左上 8×8
-  已改对，位置还要再抠）。
+对真机帧（`/tmp/m670/rom/grassland.png`，FOREST 第 1 页）：**0 px**（箭头的
+浮动相位对上之后；端口渲染时逐帧扫一遍就能看到某些帧是逐像素重合的）。
+过程中查清的三处：
+
+- **选中槽位的光标框** = `ListMenuAddCursorObjectInternal(&sCursorStruct_
+  CategoryPage)` 的 `cursorKind 0` —— 一个 **OBJ 圆角外框**
+  （`sSelectorOutlineGfx` 的 8 块：0 TL / 1 TR / 2 上 / 3 左 / 4 右 / 5 下 /
+  6 BL / 7 BR），画在名字牌的 64×40 上（`sCursorStruct_CategoryPage` 的
+  rowWidth/rowHeight）。它的颜色**不是**静态红：页面每帧把
+  `sDexScreen_CategoryCursorPals[2*palIdx+2]` 同时写进 OBJ 调色板 4 的 entry 1
+  （`OBJ_PLTT_ID(4)+1`），所以外框和底板是同一个脉冲色；
+- **翻页箭头** = `sScrollArrowsTemplate_CategoryMenu`：左右两个 16×16 箭头，
+  中心 (16,80)/(224,80)，阈值是 `firstPageInCategory`/`lastPageInCategory-1`
+  （到头就隐掉）。端口 `draw_scroll_arrow` 收的是左上角，所以要传 (8,72)/(216,72)；
+  浮动方向按 `sScrollIndicatorTemplates` 的 `bounceDir`：**左右箭头沿 x 晃、
+  上下箭头沿 y 晃**（端口原先一律沿 y，列表页正好都是上下箭头所以没露馅）；
+  幅度 `gSineTable[pos] * 2 / 256` 在 C 里是**向零截断**，Rust 的 `>> 8` 是
+  向下取整 —— 负半周差 1 px，这就是最后那 52 px；
+- **名字牌上的球标**是 `sDexScreen_CaughtIcon`（`caught_marker.png`，
+  **8×8**）取左上 8×8、用 dex 调色板的索引画 —— 和列表页那份 12×12 的
+  `BlitMenuInfoIcon` 不是同一张图。
+
+另注：`selector_outline.png` / `mini_page.png` 这类多格 PNG 是**行优先**的
+（每行 = 宽度/2 字节），不是每格 32 字节连续 —— 读图时要按整幅图的宽来索引。

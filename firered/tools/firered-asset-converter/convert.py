@@ -2584,6 +2584,14 @@ def extract_pokedex(ref: Path, out_root: Path) -> None:
     #                 overwritten slots — entry 2 is the plate's fill (the
     #                 pulsing colour while a slot is selected) and entry 8 its
     #                 second tone.
+    #   selector_outline.bin  `sSelectorOutlineGfx`
+    #                 (graphics/interface/selector_outline.png, 24x24 = 8
+    #                 used tiles) + red_arrow.pal (the same palette the list
+    #                 menus' arrows load): the red outline cursor
+    #                 (`ListMenuAddRedOutlineCursorObject`, cursorKind 0) the
+    #                 habitat pages draw around their selected slot.
+    (dest / "selector_outline.bin").write_bytes(
+        _png_4bpp(Image.open(ref / "graphics" / "interface" / "selector_outline.png")))
     #   caught_marker.bin  `sDexScreen_CaughtIcon`
     #                 (graphics/pokedex/caught_marker.png, 12x12 4bpp): the
     #                 ball the category page's name plates blit (its top-left
@@ -2798,10 +2806,23 @@ def write_trainer_card_gen(gen_dir: Path, out_root: Path) -> None:
     (gen_dir / "trainer_card_gen.rs").write_text(src)
 
 
-def write_pokedex_gen(gen_dir: Path, out_root: Path) -> None:
+def write_pokedex_gen(gen_dir: Path, out_root: Path, ref: Path | None = None) -> None:
     """pokedex_gen.rs — the Pokédex screens' background tiles and palette,
     and the mode-select top menu's category icons."""
     pdir = out_root / "pokedex"
+    red_arrow_pal_lines = [
+        "    [0, 0, 0],",
+    ] * 16
+    if ref is not None:
+        seen = []
+        for line in (ref / "graphics" / "interface" / "red_arrow.pal").read_text().split("\n"):
+            parts = line.split()
+            if len(parts) == 3 and all(x.isdigit() for x in parts):
+                seen.append(tuple(int(x) for x in parts))
+        assert len(seen) == 16, len(seen)
+        red_arrow_pal_lines = [
+            "    [%d, %d, %d]," % (r, g, b) for (r, g, b) in seen
+        ]
     rel = os.path.relpath(pdir, gen_dir).replace(os.sep, "/")
     pal_raw = (pdir / "dex_pal.bin").read_bytes()
     n = len(pal_raw) // 3
@@ -2845,6 +2866,18 @@ def write_pokedex_gen(gen_dir: Path, out_root: Path) -> None:
         "/// 4bpp indices into the Kanto dex palette): the ball the habitat pages'",
         "/// name plates blit their top-left 8x8 from.",
         f'pub const CAUGHT_MARKER: &[u8] = include_bytes!("{rel}/caught_marker.bin");',
+        "",
+        "/// `sSelectorOutlineGfx` (`graphics/interface/selector_outline.png`, 8",
+        "/// used tiles: 0 = top-left, 1 = top-right, 2 = top, 3 = left, 4 = right,",
+        "/// 5 = bottom, 6 = bottom-left, 7 = bottom-right): the red outline cursor",
+        "/// the habitat pages draw around the selected slot, in `red_arrow.pal`.",
+        f'pub const SELECTOR_OUTLINE: &[u8] = include_bytes!("{rel}/selector_outline.bin");',
+        "",
+        "/// `sRedArrowPal` (`graphics/interface/red_arrow.pal`), as the GBA hands",
+        "/// it back — the outline's and the scroll arrows' own 16 colours.",
+        "pub const RED_ARROW_PAL: [[u8; 3]; 16] = [",
+        *red_arrow_pal_lines,
+        "];",
         "",
         "/// `sCategoryMonInfoBgTiles` (`graphics/pokedex/mini_page.png`, 8x5",
         "/// tiles): the category page's name plate background.",
@@ -6441,7 +6474,7 @@ def main() -> None:
         write_battle_gen(args.gen_src.parent, args.out)
         write_text_window_gen(args.gen_src.parent, args.out)
         write_field_effects_gen(args.gen_src.parent, args.out)
-        write_pokedex_gen(args.gen_src.parent, args.out)
+        write_pokedex_gen(args.gen_src.parent, args.out, args.ref)
         write_dex_area_gen(args.gen_src.parent, args.out)
         write_pokedex_orders_gen(args.gen_src.parent, args.out)
         write_trainer_card_gen(args.gen_src.parent, args.out)
