@@ -43,6 +43,7 @@ OUT = ROOT / "assets" / "scripts"
 INDEX = OUT / "objects.json"
 TRIGGERS = OUT / "triggers.json"
 MAP_SCRIPTS = OUT / "map_scripts.json"
+REFERENCES = OUT / "map_references.json"
 DEFAULT_DECOMP = "/Users/liuyanghe02/develop/pokefirered"
 
 # The commands the runtime implements. Anything else makes a script fall back.
@@ -594,14 +595,31 @@ def main():
     if shared.exists():
         scripts.update(statements(shared, consts))
 
-    # Object event scripts (the decomp's own map.json).
+    # Object event scripts (the decomp's own map.json). The per-map lists ride
+    # along (M741): a *shared* label (`Common_EventScript_*`, `EventScript_*`)
+    # is only in scope for an audit that knows which map points at it, which no
+    # label-prefix rule can see.
     objects = []
+    references: dict[str, list[str]] = {}
     for path in sorted((decomp / "data" / "maps").glob("*/map.json")):
         data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+        map_name = path.parent.name
+        labels: list[str] = []
         for o in data.get("object_events", []):
             label = o.get("script") or ""
             if label and label not in ("0", "0x0"):
                 objects.append(label)
+                labels.append(label)
+        for row in data.get("coord_events", []) + data.get("bg_events", []):
+            label = row.get("script") or ""
+            if label and label not in ("0", "0x0"):
+                labels.append(label)
+        for tag in data.get("map_scripts") or []:
+            label = tag.get("script") or ""
+            if label and label not in ("0", "0x0"):
+                labels.append(label)
+        if labels:
+            references[map_name] = sorted(set(labels))
 
     # M566: a control target that is **not** in the table would be silently
     # dropped by the runtime, i.e. a half-executed scene. Count those scripts
@@ -762,6 +780,18 @@ def main():
         "scripts": map_table,
     }
     map_text = json.dumps(map_data, indent=1, ensure_ascii=False, sort_keys=True)
+    refs_text = json.dumps(
+        {
+            "source": "pret/pokefirered data/maps/*/map.json (objects + coord/bg events + map_script rows)",
+            "maps": len(references),
+            "labels": len({l for v in references.values() for l in v}),
+            "references": references,
+        },
+        indent=1,
+        ensure_ascii=False,
+        sort_keys=True,
+    )
+
     if "--check" in sys.argv:
         have = INDEX.read_text(encoding="utf-8") if INDEX.exists() else ""
         if have.strip() != text.strip():
@@ -770,6 +800,10 @@ def main():
         have_t = TRIGGERS.read_text(encoding="utf-8") if TRIGGERS.exists() else ""
         if have_t.strip() != trigger_text.strip():
             print("trigger scripts are stale — re-run without --check")
+            return 1
+        have_r = REFERENCES.read_text(encoding="utf-8") if REFERENCES.exists() else ""
+        if have_r.strip() != refs_text.strip():
+            print("map references are stale — re-run without --check")
             return 1
         have_m = MAP_SCRIPTS.read_text(encoding="utf-8") if MAP_SCRIPTS.exists() else ""
         if have_m.strip() != map_text.strip():
@@ -781,6 +815,7 @@ def main():
     INDEX.write_text(text + "\n", encoding="utf-8")
     TRIGGERS.write_text(trigger_text + "\n", encoding="utf-8")
     MAP_SCRIPTS.write_text(map_text + "\n", encoding="utf-8")
+    REFERENCES.write_text(refs_text + "\n", encoding="utf-8")
     print(
         "wrote %s: %d object scripts, %d runnable (%d compiled labels, "
         "%d scripts declined for out-of-table call/goto targets)"
