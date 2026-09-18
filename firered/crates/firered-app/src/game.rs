@@ -837,6 +837,18 @@ fn draw_yes_no_window(fb: &mut FrameBuffer, labels: &[&str], cursor: usize) {
     }
 }
 
+/// The wild encounter's opening transition (M723): the pending encounter plus
+/// the body `firered_data::battle_transition`'s tables picked for this map.
+/// `Slice` plays the ROM's own rule (`SliceState`); the other bodies are still
+/// the port's old gray blink (a recorded gap).
+pub(crate) struct BattleIntro {
+    pair: (String, u8),
+    transition: firered_data::battle_transition::Transition,
+    /// The old blink's own frame counter — used by every body but `Slice`.
+    frame: u32,
+    slice: firered_data::battle_transition::SliceState,
+}
+
 /// The `FRIENDSHIP_EVENT_*` rows `AdjustFriendship` reads
 /// (`include/constants/pokemon.h:215-224`, the delta table at
 /// src/pokemon.c:1618-1630). Only the ones the port's field code raises.
@@ -8515,10 +8527,10 @@ pub struct FireRedGame {
     fade_color: (f32, f32, f32),
     /// Trainer sight ritual in progress (see [`SightAnim`]).
     sight_anim: Option<SightAnim>,
-    /// Wild-battle intro blink (battle_transition.c Task_Intro: gray blink
-    /// x2 then FadeScreenBlack), holding the pending (species, level) and
-    /// frame counter while Some.
-    encounter_intro: Option<((String, u8), u32)>,
+    /// The wild encounter's own opening (`CreateBattleStartTask(
+    /// GetWildBattleTransition(), 0)`, src/battle_setup.c:254): the pending
+    /// (species, level) plus the transition body the tables picked (M723).
+    encounter_intro: Option<BattleIntro>,
     /// A wild encounter fired this step: (species, level). Consumed by the
     /// battle screen.
     pub pending_encounter: Option<(String, u8)>,
@@ -9189,8 +9201,9 @@ impl FireRedGame {
         if let Some(sa) = &self.sight_anim {
             v["sight"] = json!({ "phase": sa.phase, "frame": sa.frame, "left": sa.remaining });
         }
-        if let Some((_, f)) = &self.encounter_intro {
-            v["enc"] = json!({ "frame": f });
+        if let Some(intro) = &self.encounter_intro {
+            v["enc"] = json!({ "frame": intro.frame, "x": intro.slice.effect_x,
+                "id": intro.transition.id() });
         }
         if let Some(d) = &self.dialogue {
             v["dlg"] = json!({ "page": d.page, "pages": d.pages.len(), "shown": d.revealed });
@@ -35384,7 +35397,7 @@ mod tests {
             .pending_encounter
             .clone()
             .map(|(sp, _)| sp)
-            .or_else(|| g3.encounter_intro.as_ref().map(|((sp, _), _)| sp.clone()))
+            .or_else(|| g3.encounter_intro.as_ref().map(|i| i.pair.0.clone()))
             .or_else(|| g3.battle.as_ref().map(|b| b.enemy.species.clone()))
             .unwrap();
         assert!(g3.dex_seen.iter().any(|s| s == &species), "seen recorded");
@@ -49588,6 +49601,38 @@ impl PaletteFade {
 /// `BlendPalette(_, 16, y, RGB_BLACK)` over a whole frame: the 5-bit signed
 /// blend the ROM's software fade applies (`c - ceil(c * y / 16)`), then the
 /// GBA's own 5-bit-to-8-bit expansion.
+/// `HBlankCB_Slice` (src/battle_transition.c:2380-2387): every odd row is
+/// scrolled `effect_x` pixels to the right and every even row `effect_x` to
+/// the left; the row's window keeps only its own part, so the band that slid
+/// out reads as the black backdrop between the slices.
+fn slice_transition(fb: &mut FrameBuffer, effect_x: i32) {
+    if effect_x <= 0 {
+        return;
+    }
+    let w = fb.width() as i32;
+    let h = fb.height() as i32;
+    let x = effect_x.min(w);
+    let black = [0u8, 0, 0, 0xFF];
+    let mut row = vec![0u8; w as usize * 4];
+    for y in 0..h {
+        let Some(src) = fb.row_slice(y as u32) else { continue };
+        row.copy_from_slice(src);
+        let Some(dst) = fb.row_slice_mut(y as u32) else { continue };
+        let shift_px = if y & 1 != 0 { x } else { -x };
+        for px in 0..w {
+            // The source pixel that lands on `px` after the row's shift.
+            let from = px - shift_px;
+            let slot = (px as usize) * 4;
+            if (0..w).contains(&from) {
+                let i = (from as usize) * 4;
+                dst[slot..slot + 4].copy_from_slice(&row[i..i + 4]);
+            } else {
+                dst[slot..slot + 4].copy_from_slice(&black);
+            }
+        }
+    }
+}
+
 pub(crate) fn apply_black_fade(fb: &mut FrameBuffer, y: i32) {
     if y <= 0 {
         return;
@@ -49947,18 +49992,64 @@ impl FireRedGame {
         // swirl/shuffle body is an approximation gap (scanline effects).
         if self.encounter_intro.is_none() {
             if let Some(pair) = self.pending_encounter.take() {
-                self.encounter_intro = Some((pair, 0));
+                // `GetWildBattleTransition` (src/battle_setup.c:612-620): the
+                // map's own state picks the type, the level rule the body.
+                let (px, py) = self.actor.tile();
+                let kind = firered_data::battle_transition::kind_for_map(
+                    firered_data::maps::GameMap::map_type(self.map.name()),
+                    self.flash_active as u8,
+                    // `MetatileBehavior_IsSurfable(MapGridGetMetatileBehaviorAt(x, y))`
+                    // — the tile the player stands on.
+                    firered_data::battle_bg::is_surfable(self.map.behavior_at(px, py)),
+                );
+                let sum: u32 = self.party.iter().map(|m| m.level as u32).sum();
+                let transition = firered_data::battle_transition::wild_transition(
+                    kind,
+                    pair.1,
+                    sum,
+                );
+                self.encounter_intro = Some(BattleIntro {
+                    pair,
+                    transition,
+                    frame: 0,
+                    slice: firered_data::battle_transition::SliceState::new(),
+                });
             }
         }
-        if let Some((pair, f)) = &mut self.encounter_intro {
-            *f += 1;
-            // Triangle wave over 16 frames toward gray, two cycles; frame 33
-            // is FadeScreenBlack and the battle builds this same frame.
-            let gray = 11.0 / 31.0; // RGB(11,11,11) 5-bit
-            let phase = *f % 16; // 1..=8 rising, 9..=16 falling
-            let tri = if phase <= 8 { phase as f32 / 8.0 } else { (16.0 - phase as f32) / 8.0 };
-            if *f >= 33 {
-                let pair = pair.clone();
+        if let Some(intro) = &mut self.encounter_intro {
+            intro.frame += 1;
+            let done = match intro.transition {
+                // `Slice_Main` + `Slice_End` (src/battle_transition.c:2318-
+                // 2360): the push runs to the screen's width, then
+                // `FadeScreenBlack` hands the frame to the battle.
+                firered_data::battle_transition::Transition::Slice => {
+                    let reached = intro.slice.step(SCREEN_W as i32);
+                    if reached {
+                        self.fade_level = 1.0;
+                        self.fade_color = (0.0, 0.0, 0.0);
+                    }
+                    reached
+                }
+                // The rest are still the port's blink (a recorded gap): a
+                // triangle wave over 16 frames toward gray, two cycles, with
+                // the battle building on frame 33.
+                _ => {
+                    let f = intro.frame;
+                    let gray = 11.0 / 31.0; // RGB(11,11,11) 5-bit
+                    let phase = f % 16; // 1..=8 rising, 9..=16 falling
+                    let tri =
+                        if phase <= 8 { phase as f32 / 8.0 } else { (16.0 - phase as f32) / 8.0 };
+                    if f >= 33 {
+                        true
+                    } else {
+                        self.fade_level = tri;
+                        self.fade_color = (gray, gray, gray);
+                        false
+                    }
+                }
+            };
+            if done {
+                let pair = intro.pair.clone();
                 self.encounter_intro = None;
                 if self.pending_roamer {
                     self.pending_roamer = false;
@@ -49966,9 +50057,6 @@ impl FireRedGame {
                 } else {
                     self.start_wild_battle(&pair.0, pair.1);
                 }
-            } else {
-                self.fade_level = tri;
-                self.fade_color = (gray, gray, gray);
             }
             return;
         }
@@ -54039,6 +54127,18 @@ impl FireRedGame {
                         }
                     }
                 }
+            }
+        }
+
+        // The wild encounter's `B_TRANSITION_SLICE` body (M723): the field's
+        // rows slide apart — the odd ones to the right, the even ones to the
+        // left — with the vacated band black (`Slice_Main` + `HBlankCB_Slice`,
+        // src/battle_transition.c:2318-2387). The port has no scanline
+        // hardware, so this is a post-pass over the field's own pixels, taken
+        // before the overlays and the dialogue.
+        if let Some(intro) = &self.encounter_intro {
+            if intro.transition == firered_data::battle_transition::Transition::Slice {
+                slice_transition(fb, intro.slice.effect_x);
             }
         }
 

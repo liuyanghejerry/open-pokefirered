@@ -590,7 +590,7 @@ fn is_deep_water(b: u16) -> bool {
 }
 
 /// `MetatileBehavior_IsSurfable` (sBehaviorSurfable, metatile_behavior.c:5).
-fn is_surfable(b: u16) -> bool {
+pub fn is_surfable(b: u16) -> bool {
     matches!(
         b,
         behavior::POND_WATER
