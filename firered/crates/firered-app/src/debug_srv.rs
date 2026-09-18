@@ -211,7 +211,7 @@ impl FireRedGame {
             "dialogue_open" => mode == "dialog",
             "dialogue_closed" => mode != "dialog",
             "battle" => mode == "battle" || mode == "dbattle",
-            "not_battle" => !matches!(mode, "battle" | "dbattle" | "encounter" | "sight"),
+            "not_battle" => !matches!(mode, "battle" | "dbattle" | "encounter" | "sight" | "trainer_intro"),
             "intro_done" => !matches!(mode, "intro" | "name"),
             "shop_open" => mode == "shop",
             "menu_open" => mode == "menu",

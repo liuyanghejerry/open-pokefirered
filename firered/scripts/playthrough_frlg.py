@@ -516,7 +516,7 @@ def fight(g, move=None, max_iters=900, item=None, floor=0.45, moves=None):
                 # the picked move is dry: the refusal stays up until another
                 # slot is taken, so the next pass walks to the slot after it
                 retry += 1
-        elif mode in ("encounter", "sight"):
+        elif mode in ("encounter", "sight", "trainer_intro"):
             g.wait("battle", 600)
         elif mode == "dialog":
             g.tap("a")
@@ -811,7 +811,7 @@ def m07_boulder(g, ev):
         g.d.press("a")
         g.step(10)
         st = g.st()
-        require(st["mode"] in ("dialog", "battle", "sight", "encounter"),
+        require(st["mode"] in ("dialog", "battle", "sight", "encounter", "trainer_intro"),
                 f"BROCK did not answer: {st['mode']}")
         if st["mode"] == "dialog":
             g.interact()
