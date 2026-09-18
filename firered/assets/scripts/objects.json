@@ -1,11 +1,12 @@
 {
  "compiled": 1250,
  "engine": {
-  "compiled": 1,
+  "compiled": 2,
   "labels": [
-   "EventScript_AfterWhiteOutHeal"
+   "EventScript_AfterWhiteOutHeal",
+   "EventScript_AfterWhiteOutMomHeal"
   ],
-  "runnable": 1,
+  "runnable": 2,
   "scripts": {
    "EventScript_AfterWhiteOutHeal": {
     "runnable": true,
@@ -140,6 +141,100 @@
        "special",
        [
         "HealPlayerParty"
+       ]
+      ],
+      [
+       "return",
+       []
+      ]
+     ]
+    }
+   },
+   "EventScript_AfterWhiteOutMomHeal": {
+    "runnable": true,
+    "stmts": {
+     "EventScript_AfterWhiteOutMomHeal": [
+      [
+       "lockall",
+       []
+      ],
+      [
+       "textcolor",
+       [
+        "NPC_TEXT_COLOR_FEMALE"
+       ]
+      ],
+      [
+       "applymovement",
+       [
+        "LOCALID_MOM",
+        "Common_Movement_WalkInPlaceFasterDown"
+       ]
+      ],
+      [
+       "waitmovement",
+       [
+        "0"
+       ]
+      ],
+      [
+       "msgbox",
+       [
+        "Text_HadQuiteAnExperienceTakeRest"
+       ]
+      ],
+      [
+       "call",
+       [
+        "EventScript_OutOfCenterPartyHeal"
+       ]
+      ],
+      [
+       "msgbox",
+       [
+        "Text_MomExplainHPGetPotions"
+       ]
+      ],
+      [
+       "fadedefaultbgm",
+       []
+      ],
+      [
+       "releaseall",
+       []
+      ],
+      [
+       "end",
+       []
+      ]
+     ],
+     "EventScript_OutOfCenterPartyHeal": [
+      [
+       "fadescreen",
+       [
+        "FADE_TO_BLACK"
+       ]
+      ],
+      [
+       "playfanfare",
+       [
+        "MUS_HEAL"
+       ]
+      ],
+      [
+       "waitfanfare",
+       []
+      ],
+      [
+       "special",
+       [
+        "HealPlayerParty"
+       ]
+      ],
+      [
+       "fadescreen",
+       [
+        "FADE_FROM_BLACK"
        ]
       ],
       [

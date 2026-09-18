@@ -165,11 +165,13 @@ class Game:
             self.settle_whiteout()
         return s
 
-    def settle_whiteout(self, budget=80):
+    def settle_whiteout(self, budget=300):
         """Let the wake-up scene finish. `Task_RushInjuredPokemonToCenter`
         prints its message on its own and holds the field (M705), then the
-        nurse's own `EventScript_AfterWhiteOutHeal` pages through its boxes on
-        A presses (M706) — the same presses a player gives it."""
+        healer's own script pages through its boxes on A presses (M706) —
+        MOM's is seven pages long — and the heal inside it (fade + fanfare +
+        `HealPlayerParty`) runs on its own clock. The same presses a player
+        gives it."""
         self.wait("whiteout_done", 1200, must=False)
         for _ in range(budget):
             s = self.st()
@@ -180,7 +182,7 @@ class Game:
                 self.tap("a")
                 continue
             if s.get("script"):
-                self.step(8)
+                self.step(16)
                 continue
             break
 

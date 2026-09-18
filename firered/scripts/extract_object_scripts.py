@@ -658,11 +658,15 @@ def main():
 
     kept, runnable = compile_labels(objects)
 
-    # M706: the scripts the *engine* starts — C code calls
+    # M706/M708: the scripts the *engine* starts — C code calls
     # `ScriptContext_SetupScript` with them, so no map data references them and
     # the closure above (which walks out of the map's own object events) never
-    # reaches them. The whiteout wake-up scene is the first one the port runs.
-    engine_table, engine_runnable = compile_labels(["EventScript_AfterWhiteOutHeal"])
+    # reaches them. The whiteout wake-up scene is the first pair the port runs:
+    # the nurse's, and MOM's when the player wakes up at home
+    # (src/field_screen_effect.c:441/:448).
+    engine_table, engine_runnable = compile_labels(
+        ["EventScript_AfterWhiteOutHeal", "EventScript_AfterWhiteOutMomHeal"]
+    )
 
     # M579: the coord-event (trigger) and bg-event (sign) scripts, in their own
     # table. A coord event runs by the label its own map data carries
@@ -687,7 +691,7 @@ def main():
         "compiled": len(kept),
         "runnable": runnable,
         "engine": {
-            "labels": ["EventScript_AfterWhiteOutHeal"],
+            "labels": ["EventScript_AfterWhiteOutHeal", "EventScript_AfterWhiteOutMomHeal"],
             "compiled": len(engine_table),
             "runnable": engine_runnable,
             "scripts": engine_table,
