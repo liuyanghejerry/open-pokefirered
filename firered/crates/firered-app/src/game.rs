@@ -10246,19 +10246,28 @@ impl FireRedGame {
         self.whiteout_text = Some((0, text));
     }
 
-    /// `ScriptContext_SetupScript(EventScript_AfterWhiteOutHeal)`
-    /// (src/field_screen_effect.c:441, data/scripts/white_out.inc:1-21): the
-    /// centre's healer takes the party — "First, you should restore your
-    /// POKéMON to full health.", the heal animation, then the after-Brock
-    /// line (or "you should buy some POTIONS") and a bow. The run's owner is
-    /// the healer, so `applymovement VAR_LAST_TALKED` reaches them (M706).
+    /// `ScriptContext_SetupScript`'s last step in
+    /// `Task_RushInjuredPokemonToCenter` (src/field_screen_effect.c:436-448):
+    /// the centre's healer takes the party — "First, you should restore your
+    /// POKéMON to full health.", the heal animation, then the after-Brock line
+    /// (or "you should buy some POTIONS") and a bow. At home it is MOM's own
+    /// scene instead (`EventScript_AfterWhiteOutMomHeal`, data/scripts/
+    /// white_out.inc:22-32): she turns to the player, greets them, runs the
+    /// heal (fanfare + `HealPlayerParty`) and explains HP/POTIONS. The run's
+    /// owner is the healer, so `applymovement VAR_LAST_TALKED` reaches them
+    /// (M706/M708).
     fn start_whiteout_heal_scene(&mut self) {
-        const LABEL: &str = "EventScript_AfterWhiteOutHeal";
+        // The ROM branches on the heal location; the player is standing on it.
+        let label = if self.map.name() == "PalletTown_PlayersHouse_1F" {
+            "EventScript_AfterWhiteOutMomHeal"
+        } else {
+            "EventScript_AfterWhiteOutHeal"
+        };
         let owner = self
             .last_talked_object
             .as_deref()
             .and_then(|l| self.scene_object(l));
-        self.start_script_at(LABEL, LABEL, owner);
+        self.start_script_at(label, label, owner);
     }
 
     /// Use the bag item at `index` on party member `mon` (0 = lead). The
@@ -42462,6 +42471,43 @@ mod tests {
             text.contains("scurried back home"),
             "the at-home wording: {text:?}"
         );
+        // M708: at home the wake-up hands the party to MOM, not the nurse
+        // (`Task_RushInjuredPokemonToCenter`'s state 6 →
+        // `EventScript_AfterWhiteOutMomHeal`, src/field_screen_effect.c:448).
+        for _ in 0..2000 {
+            if g.whiteout_text.is_none() {
+                break;
+            }
+            idle_frames(&mut g, 4);
+        }
+        assert_eq!(
+            g.script_run.as_ref().map(|r| r.label.as_str()),
+            Some("EventScript_AfterWhiteOutMomHeal"),
+            "mom's own scene"
+        );
+        let mut lines: Vec<String> = Vec::new();
+        for _ in 0..4000 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text();
+                if lines.last().map(|l| *l != t).unwrap_or(true) {
+                    lines.push(t);
+                }
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 4);
+            }
+            if g.script_run.is_none() && g.dialogue.is_none() {
+                break;
+            }
+        }
+        let joined = lines.join(" | ");
+        assert!(g.script_run.is_none(), "the scene ended: {joined}");
+        assert!(joined.contains("Welcome home"), "mom greets: {joined}");
+        assert!(
+            joined.contains("POTIONS"),
+            "and explains HP/POTIONS (`Text_MomExplainHPGetPotions`): {joined}"
+        );
+        assert!(!g.script_lock, "releaseall");
     }
 
     /// The walkability grid gives ledges their own char instead of folding
