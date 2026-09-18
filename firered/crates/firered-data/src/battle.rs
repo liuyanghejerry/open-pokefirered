@@ -1303,6 +1303,19 @@ fn scaled_hp_fraction(hp: u16, max_hp: u16) -> u32 {
     }
 }
 
+/// `sWhiteOutMoneyLossMultipliers` (src/overworld.c:227): the badge tier
+/// multiplier of the whiteout penalty.
+pub const WHITEOUT_LOSS_MULT: [u32; 9] = [2, 4, 6, 9, 12, 16, 20, 25, 30];
+
+/// `ComputeWhiteOutMoneyLoss` (src/overworld.c:260): the highest party level
+/// × 4 × the badge-tier multiplier, capped at the wallet. The battle's
+/// `getmoneyreward` prints the same number the overworld later takes away
+/// (src/battle_script_commands.c:5403), so both sides share this.
+pub fn whiteout_money_loss(top_level: u8, badge_count: u8, money: u32) -> u32 {
+    let loss = top_level as u32 * 4 * WHITEOUT_LOSS_MULT[(badge_count as usize).min(8)];
+    loss.min(money)
+}
+
 /// The level `hp`/`max_hp` shows on the healthbar.
 pub fn hp_bar_level(hp: u16, max_hp: u16) -> HpBarLevel {
     if hp == max_hp {

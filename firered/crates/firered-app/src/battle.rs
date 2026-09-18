@@ -1391,6 +1391,20 @@ pub struct Battle {
     is_trainer: bool,
     /// The win's own lines were already spliced in (`Step::End` runs once).
     victory_shown: bool,
+    /// The loss's own lines were already spliced in (`Step::End` runs once).
+    loss_shown: bool,
+    /// The wallet as it stood when the battle began — `getmoneyreward`'s
+    /// whiteout branch prints `ComputeWhiteOutMoneyLoss()`, which caps the
+    /// penalty at what the player actually carries (M703).
+    pub player_money: u32,
+    /// Badge count at battle start, for the same formula.
+    pub badge_count: u8,
+    /// `gBattleCommunication[MULTISTRING_CHOOSER]` when the player is beaten
+    /// (`HandleEndTurn_BattleLost`, src/battle_main.c:3786-3792): 0 for an
+    /// ordinary battle, 1 for an early rival fight that heals afterwards
+    /// (`RIVAL_BATTLE_HEAL_AFTER` — no whiteout text at all), 2 for one that
+    /// does white the player out. It picks the losing script.
+    pub loss_multistring: u8,
     /// Original trainer id / name for the victory banner.
     pub trainer_name: String,
     /// Trainer rostersheet id (`LASS_ROBIN`, `LEADER_BROCK`, ...) — set for
@@ -1971,6 +1985,10 @@ impl Battle {
             trainer_defeat_text: None,
             player_name: String::new(),
             victory_shown: false,
+            loss_shown: false,
+            player_money: 0,
+            badge_count: 0,
+            loss_multistring: 0,
             ai_flags: 0,
             badges: firered_data::BadgeBoosts::default(),
             trainer_items: TrainerItems::default(),
@@ -3494,6 +3512,72 @@ impl Battle {
         steps
     }
 
+    /// `ComputeWhiteOutMoneyLoss` as the battle sees it (the value
+    /// `getmoneyreward` puts in the text buffer, src/battle_script_commands.c:
+    /// 5403): highest party level × 4 × badge tier, capped at the wallet.
+    pub fn loss_amount(&self) -> u32 {
+        let top = self.party.iter().map(|m| m.level).max().unwrap_or(0);
+        firered_data::battle::whiteout_money_loss(top, self.badge_count, self.player_money)
+    }
+
+    /// Whether the loss pages have been spliced in (`Step::End` runs twice:
+    /// once to insert them, once for real when they are through).
+    pub fn printed_loss_pages(&self) -> bool {
+        self.loss_shown
+    }
+
+    /// The lines a loss prints **inside** the battle
+    /// (`BattleScript_LocalBattleLost`, data/battle_scripts_1.s:2925-2947).
+    /// Both branches are `printstring` + `waitmessage` pairs; `\p` separates
+    /// the pages inside a string.
+    ///
+    /// A wild loss prints `sText_PlayerWhiteout` (battle_message.c:74) and
+    /// then `sText_PlayerPanicked` (:75) — the money string is skipped when
+    /// the amount is zero (`getmoneyreward`, battle_script_commands.c:
+    /// 5415-5418). A trainer loss jumps to `BattleScript_LocalBattleLostEnd`
+    /// (:2940) and prints `sText_PlayerWhiteoutAgainstTrainer` (:76) and
+    /// `sText_PlayerPaidAsPrizeMoney` (:77) instead.
+    fn loss_steps(&self) -> Vec<Step> {
+        // `BattleScript_RivalBattleLost` (data/battle_scripts_1.s:2949-2962):
+        // an early rival fight prints the rival's own win speech and then
+        // `end2`s — only CHOOSER 2 falls through to the whiteout pages. The
+        // port does not carry the win speech yet, so the heal-after case
+        // prints nothing rather than the wrong pages (docs/regression-m703).
+        if self.loss_multistring == 1 {
+            return Vec::new();
+        }
+        let loss = self.loss_amount();
+        let mut steps = vec![Step::ShowTextPage(
+            format!("{} is out of", self.player_name),
+            "usable POKéMON!".to_string(),
+        )];
+        if self.is_trainer {
+            steps.push(Step::ShowTextPage(
+                "Player lost against".to_string(),
+                format!("{}!", self.trainer_name),
+            ));
+        }
+        if loss > 0 {
+            if self.is_trainer {
+                steps.push(Step::ShowTextPage(
+                    format!("{} paid ¥{} as the prize", self.player_name, loss),
+                    "money…".to_string(),
+                ));
+            } else {
+                steps.push(Step::ShowTextPage(
+                    format!("{} panicked and lost ¥{}…", self.player_name, loss),
+                    String::new(),
+                ));
+            }
+            steps.push(Step::ShowTextPage("… … … …".to_string(), String::new()));
+        }
+        steps.push(Step::ShowTextPage(
+            format!("{} whited out!", self.player_name),
+            String::new(),
+        ));
+        steps
+    }
+
     fn prompt(&mut self) {
         self.message = vec!["What will".into(), format!("{} do?", self.player.display_name())];
     }
@@ -3705,6 +3789,17 @@ impl Battle {
                     self.apply_step_text();
                     return;
                 }
+                // A loss prints its own pages first (M703): the wild and
+                // trainer branches of `BattleScript_LocalBattleLost` both
+                // print before `end2` hands the field back.
+                if matches!(o, BattleOutcome::Lost) && !self.loss_shown {
+                    self.loss_shown = true;
+                    let mut steps = self.loss_steps();
+                    steps.push(self.script[self.script_pos].clone());
+                    self.script.splice(self.script_pos..=self.script_pos, steps);
+                    self.apply_step_text();
+                    return;
+                }
                 self.outcome = Some(match o {
                     BattleOutcome::Won => BattleOutcome::Won,
                     BattleOutcome::Ran => BattleOutcome::Ran,
@@ -3717,19 +3812,13 @@ impl Battle {
                 //     (`victory_steps`);
                 //   * running away is `sText_GotAwaySafely` = "Got away
                 //     safely!" (src/battle_message.c:320);
-                //   * a **trainer** loss stops at
-                //     `BattleScript_LocalBattleLostEnd` — no box at all
-                //     (data/battle_scripts_1.s:2930-2931);
-                //   * a wild loss prints `sText_PlayerWhiteout` =
-                //     "{PLAYER} is out of usable POKéMON!" (:74).
+                //   * a loss's pages ran above too (M703, `loss_steps`), and
+                //     `end2` hands the field back with nothing more to say
+                //     (data/battle_scripts_1.s:2937/:2947).
                 self.message = match o {
                     BattleOutcome::Won => Vec::new(),
                     BattleOutcome::Ran => vec!["Got away safely!".into(), String::new()],
-                    BattleOutcome::Lost if self.is_trainer => Vec::new(),
-                    BattleOutcome::Lost => vec![
-                        format!("{} is out of", self.player_name),
-                        "usable POKéMON!".into(),
-                    ],
+                    BattleOutcome::Lost => Vec::new(),
                 };
             }
         }
@@ -19814,9 +19903,8 @@ mod tests {
 
     /// M694：战斗收尾的台词不再自造 —— 原作的收尾是：野生胜利**什么都不印**
     /// （faint 路径跑经验脚本就 `end2`），训练家胜利印 `victory_steps` 的三页，
-    /// 逃跑是 `sText_GotAwaySafely`（battle_message.c:320），**训练家战失败
-    /// 不印**（data/battle_scripts_1.s:2930-2931 直接跳到结束），野生失败印
-    /// `sText_PlayerWhiteout`（:74）。
+    /// 逃跑是 `sText_GotAwaySafely`（battle_message.c:320）。败北的两条分支
+    /// 自 M703 起各自印自己的页（见下一条测试）。
     #[test]
     fn the_battle_end_prints_the_roms_own_last_box() {
         let d = dex();
@@ -19833,28 +19921,102 @@ mod tests {
         r.script_pos = 0;
         r.apply_step_text();
         assert_eq!(r.message[0], "Got away safely!");
-        // A wild loss: the whiteout page, with the player's name.
+    }
+
+    /// M703：败北的白屏台词（`BattleScript_LocalBattleLost`，
+    /// data/battle_scripts_1.s:2925-2947）。野生失败：`sText_PlayerWhiteout`
+    /// →`sText_PlayerPanicked`；训练家失败走 `BattleScript_LocalBattleLostEnd`：
+    /// `sText_PlayerWhiteoutAgainstTrainer`→`sText_PlayerPaidAsPrizeMoney`。
+    /// 两条都是"先印页、`end2` 再交还地面"，钱按 `ComputeWhiteOutMoneyLoss`
+    /// 算（12 级 × 4 × 2 = 96，徽章 0）。
+    #[test]
+    fn a_loss_prints_the_roms_whiteout_pages() {
+        let d = dex();
+        let party = || vec![Mon::new(&d, "CHARMELEON", 12, &["SCRATCH"])];
+        let page = |s: &Step| match s {
+            Step::ShowTextPage(a, b) => (a.clone(), b.clone()),
+            _ => panic!("expected a message page"),
+        };
+        // Wild loss: four pages, ending on "… whited out!".
         let mut l = Battle::new(&d, party(), "RATTATA", 5, 3);
         l.player_name = "RED".into();
+        l.player_money = 3000;
+        assert_eq!(l.loss_amount(), 96, "12 × 4 × 2 (no badges)");
+        let pages: Vec<(String, String)> = l.loss_steps().iter().map(page).collect();
+        assert_eq!(
+            pages,
+            vec![
+                ("RED is out of".into(), "usable POKéMON!".into()),
+                ("RED panicked and lost ¥96…".into(), String::new()),
+                ("… … … …".into(), String::new()),
+                ("RED whited out!".into(), String::new()),
+            ]
+        );
+        // The pages splice in front of the End step and that step runs once.
         l.script = vec![Step::End(BattleOutcome::Lost)];
         l.script_pos = 0;
         l.apply_step_text();
+        assert_eq!(l.script.len(), 5, "four pages + the End that runs again");
+        assert!(l.printed_loss_pages(), "and it only splices them once");
+        assert_eq!(page(&l.script[l.script_pos]), ("RED is out of".into(), "usable POKéMON!".into()));
+        assert_eq!(l.message, vec!["RED is out of".to_string(), "usable POKéMON!".to_string()]);
+        // A penniless loss drops the money page (getmoneyreward's zero jump,
+        // src/battle_script_commands.c:5415) but keeps "whited out!".
+        let mut broke = Battle::new(&d, party(), "RATTATA", 5, 3);
+        broke.player_name = "RED".into();
+        broke.player_money = 0;
+        assert_eq!(broke.loss_amount(), 0);
+        let text: Vec<String> = broke.loss_steps().iter().map(|s| page(s).0).collect();
         assert_eq!(
-            l.message,
-            vec!["RED is out of".to_string(), "usable POKéMON!".to_string()]
+            text,
+            vec!["RED is out of", "RED whited out!"],
+            "no money, no money page"
         );
-        // A trainer loss prints nothing (the whiteout is the field's own).
-        let mut tl = Battle::new_trainer(
+        // Trainer loss: "…lost against LEADER BROCK!" then the prize pages.
+        let mut t = Battle::new_trainer(
             &d,
             party(),
-            vec![Mon::new(&d, "PIDGEY", 5, &["TACKLE"])],
-            "YOUNGSTER JOEY".into(),
+            vec![Mon::new(&d, "GEODUDE", 12, &["TACKLE"])],
+            "LEADER BROCK".into(),
             7,
         );
-        tl.script = vec![Step::End(BattleOutcome::Lost)];
-        tl.script_pos = 0;
-        tl.apply_step_text();
-        assert!(tl.message.is_empty(), "a trainer loss prints nothing: {:?}", tl.message);
+        t.player_name = "RED".into();
+        t.player_money = 3000;
+        t.script = vec![Step::End(BattleOutcome::Lost)];
+        t.script_pos = 0;
+        t.apply_step_text();
+        assert_eq!(
+            t.message,
+            vec!["RED is out of".to_string(), "usable POKéMON!".to_string()]
+        );
+        let pages: Vec<(String, String)> = t.loss_steps().iter().map(page).collect();
+        assert_eq!(
+            pages,
+            vec![
+                ("RED is out of".into(), "usable POKéMON!".into()),
+                ("Player lost against".into(), "LEADER BROCK!".into()),
+                ("RED paid ¥96 as the prize".into(), "money…".into()),
+                ("… … … …".into(), String::new()),
+                ("RED whited out!".into(), String::new()),
+            ]
+        );
+        // An early rival fight that heals afterwards prints none of them
+        // (`BattleScript_RivalBattleLost` ends right after the rival's win
+        // speech, data/battle_scripts_1.s:2949-2962); the CHOOSER 2 case
+        // (`RIVAL_BATTLE_HEAL_AFTER` unset) does fall through to the pages.
+        let mut rival = Battle::new_trainer(
+            &d,
+            party(),
+            vec![Mon::new(&d, "SQUIRTLE", 5, &["TACKLE"])],
+            "RIVAL BLUE".into(),
+            7,
+        );
+        rival.player_name = "RED".into();
+        rival.player_money = 3000;
+        rival.loss_multistring = 1;
+        assert!(rival.loss_steps().is_empty(), "the tutorial heals, no pages");
+        rival.loss_multistring = 2;
+        assert_eq!(rival.loss_steps().len(), 5, "the other rival fight still whites out");
     }
 
     /// M686: the faint auto-switch runs the same send-out as any other
