@@ -513,26 +513,39 @@ tap B
     }
 
     #[test]
-    fn encounter_intro_blink_length() {
-        // Task_Intro (CreateIntroTask(0,0,2,2,2)): two gray blinks over 32
-        // frames, FadeScreenBlack on 33, battle from 34 (M270).
-        let script = "seed 42\nteleport 10,6\nhold right 220\n";
+    fn encounter_intro_plays_the_maps_transition() {
+        // `GetWildBattleTransition` on Route 1 (M723): a `MAP_TYPE_ROUTE` map
+        // is `TRANSITION_TYPE_NORMAL`, and a Route 1 PIDGEY's level is below
+        // the party's level *sum*, so the row's first body plays — the SLICE
+        // (`sBattleTransitionTable_Wild[NORMAL][0]`, src/battle_setup.c:89).
+        // `Slice_Main` pushes the rows apart until the screen's width, then
+        // `FadeScreenBlack` hands the frame to the battle (battle_transition.c:
+        // 2318-2360).
+        let script = "seed 42\nteleport 10,6\nhold right 280\n";
         let recs = run_script(&mut fresh_battler("Route1"), script).unwrap();
         let first = recs
             .iter()
             .position(|r| r["st"].get("enc").is_some())
             .expect("an encounter fires");
-        let f0 = recs[first]["f"].as_u64().unwrap();
-        let blink: Vec<u64> = recs[first..]
+        let intro: Vec<(u64, u64)> = recs[first..]
             .iter()
             .take_while(|r| r["st"].get("enc").is_some())
-            .map(|r| r["f"].as_u64().unwrap())
+            .map(|r| {
+                let enc = &r["st"]["enc"];
+                assert_eq!(enc["id"].as_u64().unwrap(), 0x12, "the SLICE body");
+                (r["f"].as_u64().unwrap(), enc["x"].as_u64().unwrap())
+            })
             .collect();
-        // Frames 1..=32 carry the blink; frame 33 fades to black and
-        // builds the battle in the same update.
-        assert_eq!(blink.len() as u64, 32, "32 blink records");
-        assert_eq!(*blink.last().unwrap(), f0 + 31);
-        let after = &recs[first + 32];
+        assert!(intro.len() > 8, "the push takes frames: {}", intro.len());
+        // The last recorded frame is the one before the push lands: that
+        // frame's step crosses the width, the clamp puts it at 240 and the
+        // battle builds in the same update (so no record carries 240).
+        assert!(
+            intro.last().unwrap().1 >= 200,
+            "the push is nearly there: {}",
+            intro.last().unwrap().1
+        );
+        let after = &recs[first + intro.len()];
         assert!(after["st"].get("battle").is_some(), "battle built at f={}", after["f"]);
     }
 
