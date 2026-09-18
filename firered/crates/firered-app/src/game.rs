@@ -169,7 +169,12 @@ const BANNER_FRAMES: u32 = BANNER_SLIDE_IN + BANNER_HOLD + BANNER_SLIDE_IN;
 /// terms (4 frames a character, src/text.c) and `canABSpeedUpPrint = FALSE`.
 /// `WHITEOUT_TEXT_HOLD` stands in for `FadeInFromBlack` after the last glyph.
 const WHITEOUT_TEXT_FRAMES_PER_CHAR: u32 = 4;
+/// `FadeInFromBlack` is a 16-step palette fade
+/// (`BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, …)`, src/field_weather.c:
+/// 748) — one frame a step, so the hold above is its length.
 const WHITEOUT_TEXT_HOLD: u32 = 16;
+/// `CB2_WhiteOut`'s black hold (`gMain.state >= 120`, src/overworld.c:1547).
+const CB2_WHITEOUT_FRAMES: u32 = 120;
 /// `MapNamePopupCreateWindow`'s window template (map_name_popup.c:147): bg 0,
 /// tile (1, 29), 14x2 tiles — 112x16 px. Measured on the ROM's own popup
 /// frame (docs/regression-m628): once settled the window's *content* sits at
@@ -8543,6 +8548,10 @@ pub struct FireRedGame {
     /// ROM prints it on the black screen and moves on by itself — no A press
     /// (`canABSpeedUpPrint = FALSE`, :372).
     pub whiteout_text: Option<(u32, String)>,
+    /// `CB2_WhiteOut`'s own black hold before `DoWhiteOut` runs: 120 frames of
+    /// a black, locked field (src/overworld.c:1547, `gMain.state >= 120`) —
+    /// the fade-out belongs to the battle that just ended.
+    pub whiteout_blackout: Option<u32>,
     /// `SetCB2WhiteOut` asked for the whiteout (M710): the field-poison
     /// script's last act is to hand the screen to `CB2_WhiteOut`, which
     /// resets the script context (`ScriptContext_Init`, src/overworld.c:
@@ -8880,6 +8889,7 @@ impl FireRedGame {
             tutorial_battle: false,
             whiteouts: 0,
             whiteout_text: None,
+            whiteout_blackout: None,
             pending_cb2_whiteout: false,
             last_talked_object: None,
             battle_end_script: None,
@@ -9344,6 +9354,9 @@ impl FireRedGame {
             .unwrap_or(false);
         if poison_script || self.pending_cb2_whiteout {
             obj.insert("whiteout_pending".into(), serde_json::json!(true));
+        }
+        if let Some(f) = self.whiteout_blackout {
+            obj.insert("whiteout_blackout".into(), serde_json::json!(f));
         }
         obj.insert("sfx".into(), self.sfx.json());
         obj.insert("sfx_total".into(), json!(self.sfx.total()));
@@ -10210,10 +10223,21 @@ impl FireRedGame {
         firered_data::battle::whiteout_money_loss(top, self.badge_count() as u8, self.money)
     }
 
-    /// Whiteout (DoWhiteOut): lose money, heal the party, and warp back to
-    /// the last heal point (home or the last used Pokémon Center). Safari
-    /// state ends.
+    /// `CB2_WhiteOut` (src/overworld.c:1545-1568): the screen sits black and
+    /// the field is locked for 120 frames, and only then does `DoWhiteOut`
+    /// run. The battle that ended owns the fade-out, so the port enters here
+    /// with the screen already going dark.
     fn whiteout(&mut self) {
+        if self.whiteout_blackout.is_some() {
+            return;
+        }
+        self.whiteout_blackout = Some(CB2_WHITEOUT_FRAMES);
+        self.script_lock = true;
+    }
+
+    /// `DoWhiteOut`: lose money, heal the party, and warp back to the last
+    /// heal point (home or the last used Pokémon Center). Safari state ends.
+    fn do_whiteout(&mut self) {
         let loss = self.whiteout_money_loss();
         self.money -= loss;
         self.heal_party();
@@ -42375,6 +42399,51 @@ mod tests {
         assert_eq!(g.party[1].hp, g.party[1].max_hp, "the healthy one is untouched");
     }
 
+    /// M712：`CB2_WhiteOut` 的头 120 帧 —— 屏幕全黑、场地锁住、钱还没扣，
+    /// 数满才 `DoWhiteOut`（扣钱、回复、传送、醒来语；src/overworld.c:1547）。
+    #[test]
+    fn the_whiteout_holds_a_black_screen_first() {
+        let mut g = game_on("Route4", 12, 6);
+        step(&mut g, GbButton::Up, STEP);
+        assert_eq!(g.map.name(), "Route4_PokemonCenter_1F");
+        g.party[0].hp = 1;
+        let money = g.money;
+        g.whiteout();
+        assert_eq!(
+            g.whiteout_blackout,
+            Some(CB2_WHITEOUT_FRAMES),
+            "120 frames of black"
+        );
+        assert!(g.script_lock, "`FieldCB_RushInjuredPokemonToCenter` locks the field");
+        let tile = g.actor.tile();
+        press(&mut g, GbButton::Right);
+        assert_eq!(g.actor.tile(), tile, "nothing moves during the hold");
+        for _ in 0..CB2_WHITEOUT_FRAMES - 2 {
+            idle_frames(&mut g, 1);
+        }
+        assert!(g.whiteout_blackout.is_some(), "still black one frame short");
+        assert_eq!(g.money, money, "the money is untouched during the hold");
+        assert_eq!(g.whiteouts, 0, "and the whiteout has not happened yet");
+        idle_frames(&mut g, 2);
+        assert!(g.whiteout_blackout.is_none(), "the hold ran out");
+        assert_eq!(g.whiteouts, 1, "then `DoWhiteOut` runs");
+        assert!(g.money < money, "and charges the loss");
+        assert!(g.whiteout_text.is_some(), "with the wake-up message after it");
+    }
+
+    /// `whiteout()` only enters `CB2_WhiteOut`'s 120-frame black hold (M712);
+    /// a test that wants the wake-up runs the hold out first.
+    fn whiteout_now(g: &mut FireRedGame) {
+        g.whiteout();
+        for _ in 0..CB2_WHITEOUT_FRAMES {
+            if g.whiteout_blackout.is_none() {
+                break;
+            }
+            idle_frames(g, 1);
+        }
+        assert!(g.whiteout_blackout.is_none(), "the black hold ran out");
+    }
+
     /// M705：白屏醒来的那一刻 —— `SetWhiteoutRespawnWarpAndHealerNpc`
     /// （src/heal_location.c:80-120）把玩家放在**中心自己的那块砖**上（普通
     /// 中心是 (7,4)，柜台前），并把值班 NPC 的 localId 写进
@@ -42392,7 +42461,7 @@ mod tests {
         assert!(g.last_heal.is_some(), "the nurse records the respawn point");
         g.money = 3000;
         g.teleport(5, 4);
-        g.whiteout();
+        whiteout_now(&mut g);
 
         // The ROM's own tile, not wherever the player happened to stand.
         assert_eq!(g.actor.tile(), (7, 4), "in front of the counter");
@@ -42402,7 +42471,7 @@ mod tests {
             "the healer takes the party (gSpecialVar_LastTalked)"
         );
         let (frame, text) = g.whiteout_text.clone().expect("the wake-up message is up");
-        assert_eq!(frame, 0);
+        assert!(frame <= 1, "the printer starts on the warp's own frame: {frame}");
         assert!(
             text.contains("scurried to a POKéMON CENTER"),
             "the centre wording: {text:?}"
@@ -42452,7 +42521,7 @@ mod tests {
         assert_eq!(g.map.name(), "Route4_PokemonCenter_1F");
         g.party[0].hp = 1;
         press(&mut g, GbButton::Up);
-        g.whiteout();
+        whiteout_now(&mut g);
         for _ in 0..2000 {
             if g.whiteout_text.is_none() {
                 break;
@@ -42496,6 +42565,7 @@ mod tests {
         step(&mut g, GbButton::Up, STEP);
         g.set_flag("FLAG_DEFEATED_BROCK");
         g.whiteout();
+        whiteout_now(&mut g);
         for _ in 0..2000 {
             if g.whiteout_text.is_none() {
                 break;
@@ -42610,7 +42680,7 @@ mod tests {
             Some("PalletTown_PlayersHouse_1F")
         );
         g.party[0].hp = 1;
-        g.whiteout();
+        whiteout_now(&mut g);
         assert_eq!(g.actor.tile(), (8, 5), "the house's own bed tile");
         assert_eq!(g.last_talked_object.as_deref(), Some("LOCALID_MOM"));
         let (_, text) = g.whiteout_text.clone().expect("the message is up");
@@ -48543,7 +48613,7 @@ mod tests {
             "the centre's OnTransition wrote the respawn point"
         );
         g.money = 3000;
-        g.whiteout();
+        whiteout_now(&mut g);
         assert_eq!(g.whiteouts, 1, "the whiteout is counted (M589)");
         assert_eq!(g.map.name(), "CeladonCity_PokemonCenter_1F");
         assert_eq!(g.actor.tile(), (7, 4), "the ROM's tile for the centre");
@@ -49245,6 +49315,19 @@ impl FireRedGame {
 
         // The save dialog's own clock (`Task_SaveDialog`'s stages).
         self.tick_save_dialog();
+
+        // `CB2_WhiteOut`'s black hold (src/overworld.c:1545-1568): the field
+        // callback is switched away for those 120 frames, so nothing else on
+        // the field runs — no encounter can begin, no script ticks — and
+        // `DoWhiteOut` only happens when the count runs out.
+        if let Some(f) = self.whiteout_blackout {
+            let left = f.saturating_sub(1);
+            self.whiteout_blackout = (left > 0).then_some(left);
+            if left == 0 {
+                self.do_whiteout();
+            }
+            return;
+        }
 
         // Wild-battle intro blink (battle_transition.c Task_Intro,
         // CreateIntroTask(0,0,2,2,2)): two gray blinks — blend +2/frame to
@@ -53403,9 +53486,13 @@ impl FireRedGame {
             return;
         }
         fb.clear(Rgba::BLACK);
-        // `Task_RushInjuredPokemonToCenter` (src/field_screen_effect.c:
-        // 387-449): the wake-up message prints on the black screen the
-        // whiteout left, and the map only comes back with `FadeInFromBlack`.
+        // `CB2_WhiteOut`'s black hold and then `Task_RushInjuredPokemonTo-
+        // Center` (src/field_screen_effect.c:387-449): the wake-up message
+        // prints on the black screen the whiteout left, and the map only comes
+        // back with `FadeInFromBlack`.
+        if self.whiteout_blackout.is_some() {
+            return;
+        }
         if let Some((frame, text)) = &self.whiteout_text {
             self.draw_whiteout_text(fb, *frame, text);
             return;
