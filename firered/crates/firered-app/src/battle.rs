@@ -3695,10 +3695,26 @@ impl Battle {
                     BattleOutcome::Ran => BattleOutcome::Ran,
                     BattleOutcome::Lost => BattleOutcome::Lost,
                 });
+                // The battle's own last box, by outcome and type (M694):
+                //   * a **win** prints nothing here — the wild win just hands
+                //     the field back (the ROM's faint path runs the EXP script
+                //     and `end2`), and a trainer win's three pages ran above
+                //     (`victory_steps`);
+                //   * running away is `sText_GotAwaySafely` = "Got away
+                //     safely!" (src/battle_message.c:320);
+                //   * a **trainer** loss stops at
+                //     `BattleScript_LocalBattleLostEnd` — no box at all
+                //     (data/battle_scripts_1.s:2930-2931);
+                //   * a wild loss prints `sText_PlayerWhiteout` =
+                //     "{PLAYER} is out of usable POKéMON!" (:74).
                 self.message = match o {
-                    BattleOutcome::Won => vec!["You won the".into(), "battle!".into()],
-                    BattleOutcome::Ran => vec!["Got away".into(), "safely!".into()],
-                    BattleOutcome::Lost => vec!["You have no".into(), "POKéMON left!".into()],
+                    BattleOutcome::Won => Vec::new(),
+                    BattleOutcome::Ran => vec!["Got away safely!".into(), String::new()],
+                    BattleOutcome::Lost if self.is_trainer => Vec::new(),
+                    BattleOutcome::Lost => vec![
+                        format!("{} is out of", self.player_name),
+                        "usable POKéMON!".into(),
+                    ],
                 };
             }
         }
@@ -19685,6 +19701,51 @@ mod tests {
         b.try_switch_with(1, false).unwrap();
         assert_eq!(b.cursor, 0, "the action cursor restarts on FIGHT");
         assert_eq!(b.move_cursor, 0, "the move cursor restarts on slot 0");
+    }
+
+    /// M694：战斗收尾的台词不再自造 —— 原作的收尾是：野生胜利**什么都不印**
+    /// （faint 路径跑经验脚本就 `end2`），训练家胜利印 `victory_steps` 的三页，
+    /// 逃跑是 `sText_GotAwaySafely`（battle_message.c:320），**训练家战失败
+    /// 不印**（data/battle_scripts_1.s:2930-2931 直接跳到结束），野生失败印
+    /// `sText_PlayerWhiteout`（:74）。
+    #[test]
+    fn the_battle_end_prints_the_roms_own_last_box() {
+        let d = dex();
+        let party = || vec![Mon::new(&d, "CHARMANDER", 10, &["SCRATCH"])];
+        // A wild win: no box at all.
+        let mut b = Battle::new(&d, party(), "RATTATA", 5, 3);
+        b.script = vec![Step::End(BattleOutcome::Won)];
+        b.script_pos = 0;
+        b.apply_step_text();
+        assert!(b.message.is_empty(), "a wild win prints nothing: {:?}", b.message);
+        // Running away: the ROM's own line.
+        let mut r = Battle::new(&d, party(), "RATTATA", 5, 3);
+        r.script = vec![Step::End(BattleOutcome::Ran)];
+        r.script_pos = 0;
+        r.apply_step_text();
+        assert_eq!(r.message[0], "Got away safely!");
+        // A wild loss: the whiteout page, with the player's name.
+        let mut l = Battle::new(&d, party(), "RATTATA", 5, 3);
+        l.player_name = "RED".into();
+        l.script = vec![Step::End(BattleOutcome::Lost)];
+        l.script_pos = 0;
+        l.apply_step_text();
+        assert_eq!(
+            l.message,
+            vec!["RED is out of".to_string(), "usable POKéMON!".to_string()]
+        );
+        // A trainer loss prints nothing (the whiteout is the field's own).
+        let mut tl = Battle::new_trainer(
+            &d,
+            party(),
+            vec![Mon::new(&d, "PIDGEY", 5, &["TACKLE"])],
+            "YOUNGSTER JOEY".into(),
+            7,
+        );
+        tl.script = vec![Step::End(BattleOutcome::Lost)];
+        tl.script_pos = 0;
+        tl.apply_step_text();
+        assert!(tl.message.is_empty(), "a trainer loss prints nothing: {:?}", tl.message);
     }
 
     /// M686: the faint auto-switch runs the same send-out as any other
