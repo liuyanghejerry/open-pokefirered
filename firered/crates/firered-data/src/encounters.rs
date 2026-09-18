@@ -60,11 +60,16 @@ struct EncountersFile {
 #[derive(Debug, Clone)]
 pub struct EncounterRng {
     state: u32,
+    /// How many draws this stream has served — the debug traces carry it so a
+    /// run that *shifts* the call order (or spends one draw more somewhere)
+    /// shows up at the first divergence instead of at the next damage roll
+    /// (M738).
+    calls: u64,
 }
 
 impl EncounterRng {
     pub fn new(seed: u32) -> Self {
-        Self { state: seed.wrapping_mul(2654435761).wrapping_add(1) }
+        Self { state: seed.wrapping_mul(2654435761).wrapping_add(1), calls: 0 }
     }
 
     /// Next value in `0..bound` (mod reduction, like the decomp's `Random() % n`).
@@ -74,6 +79,7 @@ impl EncounterRng {
             .state
             .wrapping_mul(0x41C6_4E6D)
             .wrapping_add(0x6073);
+        self.calls += 1;
         (self.state >> 16) % bound
     }
 
@@ -81,6 +87,12 @@ impl EncounterRng {
     /// hidden RNG consumption differs).
     pub fn state(&self) -> u32 {
         self.state
+    }
+
+    /// `state()` plus the draw count: two runs that took the same values still
+    /// differ here if one of them spent an extra draw somewhere.
+    pub fn calls(&self) -> u64 {
+        self.calls
     }
 }
 

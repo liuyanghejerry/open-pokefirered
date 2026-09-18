@@ -9193,6 +9193,9 @@ money: 3000,
             "picked": self.picked_items.len(),
             "dex": [self.dex_seen.len(), self.dex_caught.len()],
             "rng": self.rng.state(),
+            // The stream's own draw count (M738): a shifted *order* shows up
+            // here even when the values happen to line up.
+            "rng_calls": self.rng.calls(),
             // ── M317 sync: state introduced after M264 that traces must
             // carry so cross-run diffs see the whole persistent board. ──
             "tid": self.trainer_id,
@@ -9208,6 +9211,13 @@ money: 3000,
             "ledges": self.ledges_hopped,
             // The object script the executor is running (M565), if any.
             "script": self.script_run.as_ref().map(|r| r.label.as_str()),
+            // Where the run actually is (M738): the current frame's label and
+            // the statement it is on, so a differential run sees the first
+            // script *position* that diverges instead of guessing from the
+            // effects.
+            "script_pos": self.script_run.as_ref().map(|r| {
+                r.frames.last().map(|(label, at)| json!([label, at]))
+            }),
             "hof": self.hall_of_fame.len(),
             "pc": [
                 self.pc_boxes.len(),

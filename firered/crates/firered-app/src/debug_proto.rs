@@ -513,6 +513,37 @@ tap B
     }
 
     #[test]
+    fn the_state_names_the_script_position_and_the_rng_calls() {
+        // Talking to a Pallet Town NPC runs one of the corpus' own object
+        // scripts (M737's `script_pos` names the label and the statement it is
+        // on at that frame), and the RNG's draw count rides along so a shifted
+        // *order* shows up at the first divergence (M738).
+        // The PalletTown SignLady (home 3,10), the same talk the typewriter
+        // cadence test drives.
+        let script = "teleport 4,10\ntap LEFT\ntap A\nstep 24\n";
+        let recs = run_script(&mut fresh(), script).unwrap();
+        let positions: Vec<String> = recs
+            .iter()
+            .filter_map(|r| r["st"].get("script_pos"))
+            .filter_map(|p| p.as_array())
+            .map(|p| format!("{}#{}", p[0], p[1]))
+            .collect();
+        assert!(!positions.is_empty(), "the talk runs a script");
+        assert!(
+            positions.iter().any(|p| p.contains("EventScript")),
+            "the position names the corpus label: {positions:?}"
+        );
+        // The statement index only ever moves on (never jumps back), and the
+        // RNG's counter is a plain monotone count.
+        let calls: Vec<u64> = recs
+            .iter()
+            .filter_map(|r| r["st"].get("rng_calls").and_then(|c| c.as_u64()))
+            .collect();
+        assert_eq!(calls.first(), Some(&0), "the run starts at zero draws");
+        assert!(calls.windows(2).all(|w| w[1] >= w[0]), "…and only climbs");
+    }
+
+    #[test]
     fn encounter_intro_plays_the_maps_transition() {
         // `GetWildBattleTransition` on Route 1 (M723): a `MAP_TYPE_ROUTE` map
         // is `TRANSITION_TYPE_NORMAL`, and a Route 1 PIDGEY's level is below
