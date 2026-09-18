@@ -35261,19 +35261,7 @@ mod tests {
         // (`GetElevatorFloor` reads it), so the list opens on B2F's row.
         g.dynamic_warp_dest = Some(("RocketHideout_B2F".to_string(), 28, 16));
         assert!(g.start_script(FLOORS, None));
-        let mut page = |g: &mut FireRedGame| {
-            for _ in 0..80 {
-                if g.multichoice.is_some() {
-                    return;
-                }
-                if g.dialogue.is_some() || g.script_run.is_some() {
-                    press(g, GbButton::A);
-                } else {
-                    idle_frames(g, 1);
-                }
-            }
-        };
-        page(&mut g);
+        page_floor_list(&mut g);
         let menu = g.multichoice.as_ref().expect("the floor list opens");
         assert_eq!(menu.row_count(), 4, "B1F / B2F / B4F / EXIT");
         assert_eq!(menu.row_cursor(), 1, "the cursor starts on the current floor");
@@ -35289,7 +35277,7 @@ mod tests {
         // …and the same list can send the car to B1F: `setdynamicwarp` names
         // B1F's lift pad (24, 25) and the floor counter moves to B1F's index.
         assert!(g.start_script(FLOORS, None));
-        page(&mut g);
+        page_floor_list(&mut g);
         let menu = g.multichoice.as_ref().expect("the floor list opens again");
         assert_eq!(menu.row_cursor(), 1, "still the current floor");
         press(&mut g, GbButton::Up); // 1 -> 0 = B1F
@@ -35685,7 +35673,52 @@ mod tests {
         assert!(g.dynamic_warp_dest.is_none(), "consumed");
     }
 
+    /// Page a running floor-select script out: the "Which floor?" box pages
+    /// on A, then `multichoicedefault` comes up (M689/M690).
+    fn page_floor_list(g: &mut FireRedGame) {
+        for _ in 0..80 {
+            if g.multichoice.is_some() {
+                return;
+            }
+            if g.dialogue.is_some() || g.script_run.is_some() {
+                press(g, GbButton::A);
+            } else {
+                idle_frames(g, 1);
+            }
+        }
+        panic!("the floor list never opened");
+    }
+
+    /// The pad's own script (M690): face the pad at (0,2), press A, page the
+    /// script out. Off the pad the hand-written menu used to answer; it is
+    /// gone now.
+    fn open_floor_list(g: &mut FireRedGame) {
+        g.actor.set_facing(crate::game::Direction::Up);
+        press(g, GbButton::A);
+        page_floor_list(g);
+    }
+
+    /// The car's ride: the choice only aims the `MAP_DYNAMIC` warp
+    /// (`setdynamicwarp` + the shake); the doors at (2,5) are what carries the
+    /// player to the chosen floor's pad (a warp tile fires on the step).
+    fn ride_the_elevator(g: &mut FireRedGame) {
+        for _ in 0..240 {
+            if g.script_run.is_none() {
+                break;
+            }
+            idle_frames(g, 1);
+        }
+        g.teleport(1, 5);
+        step(g, GbButton::Right, STEP);
+    }
+
     /// Silph Co elevator: 11 floors listed; picking 4F lands on (22,3).
+    ///
+    /// This one still runs the **hand-written** menu: the pad's script uses
+    /// `special ListMenu` (`SilphCo_Elevator/scripts.inc:14-17`), a UI the
+    /// port has not built, so the executor declines it and the fallback
+    /// answers (M690's own design). Once `ListMenu` lands it moves to the
+    /// pad-driven flow the other three elevators use.
     #[test]
     fn silph_elevator_floor_select() {
         let mut g = game_on("SilphCo_Elevator", 2, 5);
@@ -35703,28 +35736,46 @@ mod tests {
     /// Rocket Hideout elevator: B1F..B4F; picking B2F lands on (28,16).
     #[test]
     fn hideout_elevator_floor_select() {
-        let mut g = game_on("RocketHideout_Elevator", 1, 5);
+        let mut g = game_on("RocketHideout_Elevator", 0, 3);
+        // The pad's script refuses without the lift key's flag
+        // (`goto_if_unset FLAG_CAN_USE_ROCKET_HIDEOUT_LIFT`, scripts.inc:4).
+        g.set_flag("FLAG_CAN_USE_ROCKET_HIDEOUT_LIFT");
+        open_floor_list(&mut g);
+        // The pad's script picks the row for the floor the car is on; a fresh
+        // elevator has no dynamic warp yet, so the list opens on B1F.
+        let menu = g.multichoice.as_ref().expect("the floor list is up");
+        assert_eq!(menu.row_cursor(), 0, "B1F's row");
+        press(&mut g, GbButton::Down); // -> B2F
         press(&mut g, GbButton::A);
-        assert!(g.elevator_menu.is_some(), "hideout elevator opens");
-        // Cursor on B4F; Up x2 -> B2F.
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
+        assert_eq!(
+            g.dynamic_warp_dest.as_ref().map(|(m, x, y)| (m.as_str(), *x, *y)),
+            Some(("RocketHideout_B2F", 28, 16)),
+            "the car is aimed at B2F"
+        );
+        ride_the_elevator(&mut g);
         assert_eq!(g.map.name(), "RocketHideout_B2F", "warped to B2F");
         assert_eq!(g.actor.tile(), (28, 16), "hideout B2F lift pad");
     }
 
-    /// Department Store elevator: A opens the floor-select, picking 4F warps
-    /// to the 4F lift pad (6,1); B closes.
+    /// Department Store elevator: the pad opens the floor list (5F first),
+    /// picking 4F aims the car at the 4F lift pad (6,1) and the doors carry
+    /// the player there; B backs out without moving.
     #[test]
     fn department_store_elevator_floor_select() {
-        let mut g = game_on("CeladonCity_DepartmentStore_Elevator", 2, 5);
+        let mut g = game_on("CeladonCity_DepartmentStore_Elevator", 0, 3);
+        open_floor_list(&mut g);
+        let menu = g.multichoice.as_ref().expect("the floor list is up");
+        assert_eq!(menu.row_cursor(), 0, "the list opens on 5F");
+        // The ROM's list runs 5F, 4F, 3F, 2F, 1F, EXIT (MULTICHOICE_DEPT_
+        // STORE_ELEVATOR), so 4F is the row *below* the default.
+        press(&mut g, GbButton::Down);
         press(&mut g, GbButton::A);
-        assert!(g.elevator_menu.is_some(), "elevator menu opens");
-        // Cursor starts on 5F (last floor); Up to 4F.
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
-        assert!(g.elevator_menu.is_none());
+        assert_eq!(
+            g.dynamic_warp_dest.as_ref().map(|(m, x, y)| (m.as_str(), *x, *y)),
+            Some(("CeladonCity_DepartmentStore_4F", 6, 1)),
+            "the car is aimed at 4F"
+        );
+        ride_the_elevator(&mut g);
         assert_eq!(
             g.map.name(),
             "CeladonCity_DepartmentStore_4F",
@@ -35735,12 +35786,17 @@ mod tests {
         g.teleport(6, 2);
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.map.name(), "CeladonCity_DepartmentStore_Elevator");
-        // B closes without warping.
-        let mut g2 = game_on("CeladonCity_DepartmentStore_Elevator", 2, 5);
-        press(&mut g2, GbButton::A);
+        // B backs out of the list without aiming the car anywhere.
+        let mut g2 = game_on("CeladonCity_DepartmentStore_Elevator", 0, 3);
+        open_floor_list(&mut g2);
         press(&mut g2, GbButton::B);
-        assert!(g2.elevator_menu.is_none());
-        assert_eq!(g2.map.name(), "CeladonCity_DepartmentStore_Elevator");
+        assert!(g2.multichoice.is_none(), "the list closed");
+        ride_the_elevator(&mut g2);
+        assert_eq!(
+            g2.map.name(),
+            "CeladonCity_DepartmentStore_Elevator",
+            "B left the car where it was"
+        );
     }
 
     /// The Center's heal animation (M647/M649): `FldEff_PokecenterHeal` places
