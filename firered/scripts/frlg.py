@@ -267,7 +267,13 @@ class Game:
         DOWN from the top-right slot is refused, but LEFT then DOWN reaches
         the bottom-left one."""
         if moves_n is None:
-            moves_n = len(self.st()["party"][0]["moves"])
+            # The battle's own count is the truth: a switch-in mid-battle may
+            # have a shorter moveset than the party row shows (M698).
+            b = self.battle_state()
+            if isinstance(b.get("move_count"), int):
+                moves_n = max(1, b["move_count"])
+            else:
+                moves_n = len(self.st()["party"][0]["moves"])
         for _ in range(tries):
             b = self.battle_state()
             if not b:
