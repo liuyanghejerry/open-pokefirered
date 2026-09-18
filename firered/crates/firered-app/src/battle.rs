@@ -639,52 +639,7 @@ const OPPONENT_BOX: (i32, i32) = (12, 14);
 /// and HP bar).
 const PLAYER_BOX: (i32, i32) = (126, 73);
 
-/// `gSineTable` (src/trig.c): Q8.8 sin values for `Sin(index, amplitude)`.
-const SINE_TABLE: [i16; 256] = [
-       0,    6,   12,   18,   25,   31,   37,   43,
-      49,   56,   62,   68,   74,   80,   86,   92,
-      97,  103,  109,  115,  120,  126,  131,  136,
-     142,  147,  152,  157,  162,  167,  171,  176,
-     181,  185,  189,  193,  197,  201,  205,  209,
-     212,  216,  219,  222,  225,  228,  231,  234,
-     236,  238,  241,  243,  244,  246,  248,  249,
-     251,  252,  253,  254,  254,  255,  255,  255,
-     256,  255,  255,  255,  254,  254,  253,  252,
-     251,  249,  248,  246,  244,  243,  241,  238,
-     236,  234,  231,  228,  225,  222,  219,  216,
-     212,  209,  205,  201,  197,  193,  189,  185,
-     181,  176,  171,  167,  162,  157,  152,  147,
-     142,  136,  131,  126,  120,  115,  109,  103,
-      97,   92,   86,   80,   74,   68,   62,   56,
-      49,   43,   37,   31,   25,   18,   12,    6,
-       0,   -6,  -12,  -18,  -25,  -31,  -37,  -43,
-     -49,  -56,  -62,  -68,  -74,  -80,  -86,  -92,
-     -97, -103, -109, -115, -120, -126, -131, -136,
-    -142, -147, -152, -157, -162, -167, -171, -176,
-    -181, -185, -189, -193, -197, -201, -205, -209,
-    -212, -216, -219, -222, -225, -228, -231, -234,
-    -236, -238, -241, -243, -244, -246, -248, -249,
-    -251, -252, -253, -254, -254, -255, -255, -255,
-    -256, -255, -255, -255, -254, -254, -253, -252,
-    -251, -249, -248, -246, -244, -243, -241, -238,
-    -236, -234, -231, -228, -225, -222, -219, -216,
-    -212, -209, -205, -201, -197, -193, -189, -185,
-    -181, -176, -171, -167, -162, -157, -152, -147,
-    -142, -136, -131, -126, -120, -115, -109, -103,
-     -97,  -92,  -86,  -80,  -74,  -68,  -62,  -56,
-     -49,  -43,  -37,  -31,  -25,  -18,  -12,   -6,
-];
-
-/// The ROM's `Sin(index, amplitude)` (trig.c:514): `amplitude * sin(index*pi/128)`
-/// in Q8.8, shifted back down.
-pub(crate) fn sin_scaled(index: u8, amplitude: i32) -> i32 {
-    (SINE_TABLE[index as usize] as i32 * amplitude) >> 8
-}
-
-/// The ROM's `Cos(index, amplitude)` (trig.c:528): the sine a quarter turn on.
-pub(crate) fn cos_scaled(index: u8, amplitude: i32) -> i32 {
-    sin_scaled(index.wrapping_add(64), amplitude)
-}
+pub use firered_data::trig::{cos_scaled, sin_scaled};
 
 /// The player's-side bounce (battle_main.c DoBounceEffect, driven from
 /// HandleInputChooseAction while the action menu is up): both the healthbox
@@ -13301,7 +13256,7 @@ pub(crate) fn draw_scroll_arrow(fb: &mut FrameBuffer, x: i32, y: i32, anim: usiz
     let sine = if sign < 0 { sine.wrapping_neg() } else { sine };
     // `(gSineTable[pos] * 2) / 256` in C truncates *toward zero*, where a
     // shift floors — the difference is one pixel on the sine's negative half.
-    let bob = (SINE_TABLE[sine as usize] as i32 * 2) / 256;
+    let bob = (firered_data::trig::sine_table()[sine as usize] as i32 * 2) / 256;
     // `sScrollIndicatorTemplates`: the left and right arrows bounce along x
     // (`bounceDir` 0), the up and down ones along y.
     let horizontal = anim < 2;

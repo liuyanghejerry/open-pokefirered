@@ -855,6 +855,10 @@ pub(crate) struct BattleIntro {
     /// `B_TRANSITION_GRID_SQUARES`' own clock (M732) — the CAVE and FLASH
     /// rows' second body, the one a cave's low-level lead gets.
     grid: Option<firered_data::battle_transition::GridSquaresState>,
+    /// `B_TRANSITION_WAVE`'s own clock (M733) — the WATER row's first body.
+    wave: Option<firered_data::battle_transition::WaveState>,
+    /// `B_TRANSITION_RIPPLE`'s own clock (M733) — the WATER row's second.
+    ripple: Option<firered_data::battle_transition::RippleState>,
 }
 
 /// `Task_Intro`'s own length: `CreateIntroTask(0, 0, 2, 2, 2)` steps `tBlend`
@@ -40306,6 +40310,122 @@ mod tests {
         assert!(g.script_run.is_none(), "…and ended");
     }
 
+    /// The WATER row's two bodies (M733): `WAVE` when the wild mon is below
+    /// the lead's level, `RIPPLE` otherwise.
+    #[test]
+    fn wild_encounter_intro_plays_the_water_bodies() {
+        // Route 12's dock tile is surfable water, so the map answers the water
+        // transition type (`MetatileBehavior_IsSurfable`). A L5 lead against a
+        // L3 wild mon: 3 < 5, so the row's first body.
+        let mut g = game_on("Route12", 19, 65);
+        g.pending_encounter = Some(("TENTACOOL".to_string(), 3));
+        let mut input = InputState::new();
+        let mut frames = 0;
+        let mut edges = Vec::new();
+        loop {
+            input.begin_frame();
+            g.update(&input);
+            frames += 1;
+            if let Some(intro) = &g.encounter_intro {
+                assert_eq!(intro.transition.id(), 0x11, "the WAVE body");
+                if intro.frame > INTRO_BLINK_FRAMES {
+                    if let Some(wave) = &intro.wave {
+                        edges.push(wave.visible(0).map(|(x, _)| x));
+                    }
+                }
+            } else {
+                break;
+            }
+            assert!(frames < 200, "the intro never ended");
+        }
+        assert_eq!(
+            frames,
+            INTRO_BLINK_FRAMES as usize + firered_data::battle_transition::WAVE_FRAMES
+        );
+        // The body's first step has already moved `tX` on by its eight, so
+        // the first *recorded* edge is a few pixels in, not zero.
+        assert!(matches!(edges.first(), Some(Some(x)) if *x < 20), "the row starts whole");
+        assert!(edges.iter().any(|e| e.is_some_and(|x| x > 100)), "and sweeps in");
+        assert_eq!(edges.last(), Some(&None), "and is gone by the end");
+
+        // The same water with a L9 wild mon: 9 is not below 5, the second body.
+        let mut g = game_on("Route12", 19, 65);
+        g.pending_encounter = Some(("TENTACOOL".to_string(), 9));
+        let mut frames = 0;
+        let mut phases = Vec::new();
+        loop {
+            input.begin_frame();
+            g.update(&input);
+            frames += 1;
+            if let Some(intro) = &g.encounter_intro {
+                assert_eq!(intro.transition.id(), 0x10, "the RIPPLE body");
+                if intro.frame > INTRO_BLINK_FRAMES {
+                    if let Some(r) = &intro.ripple {
+                        phases.push(r.phase());
+                    }
+                }
+            } else {
+                break;
+            }
+            assert!(frames < 200, "the intro never ended");
+        }
+        assert_eq!(
+            frames,
+            INTRO_BLINK_FRAMES as usize + firered_data::battle_transition::RIPPLE_FRAMES
+        );
+        assert!(phases.contains(&1), "the wave phase runs");
+        assert!(phases.contains(&2), "…and the palette fade");
+        assert_eq!(g.battle.as_ref().unwrap().enemy.species, "TENTACOOL");
+    }
+
+    /// The water bodies' own post-passes (M733).
+    #[test]
+    fn the_water_bodies_draw_their_own_frames() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let px = |fb: &FrameBuffer, x: usize, y: usize| {
+            let o = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
+        };
+        // WAVE: the rows' own edges are black on their left and the field
+        // right of them.
+        let mut wave = firered_data::battle_transition::WaveState::new();
+        for _ in 0..8 {
+            wave.step();
+        }
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(255, 0, 0),
+        );
+        wave_transition(&mut fb, &wave);
+        let (edge0, _) = wave.visible(0).unwrap();
+        assert!(edge0 > 0, "the sweep has moved in: {edge0}");
+        assert_eq!(px(&fb, 0, 0), [0, 0, 0], "left of the edge");
+        assert_eq!(px(&fb, (edge0 + 4) as usize, 0), [255, 0, 0], "right of it");
+
+        // RIPPLE: a row is drawn from its own offset.
+        let mut ripple = firered_data::battle_transition::RippleState::new();
+        for _ in 0..10 {
+            ripple.step();
+        }
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        // A field with one white row to follow.
+        for x in 0..SCREEN_W as usize {
+            let o = (40 * SCREEN_W as usize + x) * 4;
+            fb.data[o..o + 4].copy_from_slice(&[255, 255, 255, 255]);
+        }
+        ripple_transition(&mut fb, &ripple);
+        let mut moved = false;
+        for y in 0..SCREEN_H as usize {
+            if y != 40 && px(&fb, 10, y) == [255, 255, 255] {
+                moved = true;
+            }
+        }
+        assert!(moved, "the white row was scrolled somewhere else");
+    }
+
     /// The wild CAVE row's *second* body (M732): a cave's L5-lead encounter
     /// takes `GRID_SQUARES` — the shrinking square filling the screen.
     #[test]
@@ -50894,6 +51014,47 @@ fn grid_squares(fb: &mut FrameBuffer, grid: &firered_data::battle_transition::Gr
     }
 }
 
+/// `B_TRANSITION_WAVE`'s own frame (M733, src/battle_transition.c:1440-1490):
+/// every scanline's window is `[tX + Sin(...), 240)`, and the window is what
+/// *shows*, so the port blackens everything left of the row's own edge.
+fn wave_transition(fb: &mut FrameBuffer, wave: &firered_data::battle_transition::WaveState) {
+    let w = fb.width() as i32;
+    let h = fb.height() as i32;
+    let black = [0u8, 0, 0, 0xFF];
+    for y in 0..h {
+        let edge = match wave.visible(y as usize) {
+            Some((x1, _)) => x1,
+            // A row with no window left is entirely backdrop.
+            None => w,
+        };
+        let Some(row) = fb.row_slice_mut(y as u32) else { continue };
+        for px in 0..edge.min(w) {
+            let slot = (px as usize) * 4;
+            row[slot..slot + 4].copy_from_slice(&black);
+        }
+    }
+}
+
+/// `B_TRANSITION_RIPPLE`'s own frame (M733, src/battle_transition.c:1400-1440):
+/// the per-scanline `BG1VOFS`… the HBlank callback writes mean each row shows
+/// the field scrolled by its own sine offset, so the port copies the row that
+/// far down (clamped) and leaves the palette fade to `fade_level`.
+fn ripple_transition(fb: &mut FrameBuffer, ripple: &firered_data::battle_transition::RippleState) {
+    let h = fb.height() as i32;
+    let w = fb.width() as usize;
+    let mut row = vec![0u8; w * 4];
+    for y in 0..h {
+        let from = (y + ripple.offset(y as usize)).clamp(0, h - 1);
+        if from == y {
+            continue;
+        }
+        let Some(src) = fb.row_slice(from as u32) else { continue };
+        row.copy_from_slice(src);
+        let Some(dst) = fb.row_slice_mut(y as u32) else { continue };
+        dst.copy_from_slice(&row);
+    }
+}
+
 pub(crate) fn apply_black_fade(fb: &mut FrameBuffer, y: i32) {
     if y <= 0 {
         return;
@@ -51289,6 +51450,10 @@ impl FireRedGame {
                     grid: (transition
                         == firered_data::battle_transition::Transition::GridSquares)
                         .then(firered_data::battle_transition::GridSquaresState::new),
+                    wave: (transition == firered_data::battle_transition::Transition::Wave)
+                        .then(firered_data::battle_transition::WaveState::new),
+                    ripple: (transition == firered_data::battle_transition::Transition::Ripple)
+                        .then(firered_data::battle_transition::RippleState::new),
                 });
             }
         }
@@ -51356,9 +51521,30 @@ impl FireRedGame {
                     }
                     done
                 }
+                // `Task_Wave` (M733): every scanline's window sweeps right
+                // along a sine, eating the field from the left.
+                firered_data::battle_transition::Transition::Wave => {
+                    let done = intro.wave.as_mut().map(|w| w.step()).unwrap_or(true);
+                    if done {
+                        self.fade_level = 1.0;
+                        self.fade_color = (0.0, 0.0, 0.0);
+                    }
+                    done
+                }
+                // `Task_Ripple` (M733): the rows wobble vertically and the
+                // palette then fades to black — the fade is the game's own
+                // `fade_level`, so the field draw applies it.
+                firered_data::battle_transition::Transition::Ripple => {
+                    let done = intro.ripple.as_mut().map(|r| r.step()).unwrap_or(true);
+                    if let Some(r) = &intro.ripple {
+                        self.fade_level = r.fade() as f32 / 16.0;
+                        self.fade_color = (0.0, 0.0, 0.0);
+                    }
+                    done
+                }
                 // The rest are still the recorded gap: the ROM's own body
-                // (WAVE, RIPPLE, BLUR, ANGLED_WIPES …) has no port yet, so the
-                // blink is all they play.
+                // (BLUR, ANGLED_WIPES …) has no port yet, so the blink is all
+                // they play.
                 _ => true,
             };
             if done {
@@ -55494,6 +55680,16 @@ impl FireRedGame {
                 firered_data::battle_transition::Transition::GridSquares => {
                     if let Some(grid) = &intro.grid {
                         grid_squares(fb, grid);
+                    }
+                }
+                firered_data::battle_transition::Transition::Wave => {
+                    if let Some(wave) = &intro.wave {
+                        wave_transition(fb, wave);
+                    }
+                }
+                firered_data::battle_transition::Transition::Ripple => {
+                    if let Some(ripple) = &intro.ripple {
+                        ripple_transition(fb, ripple);
                     }
                 }
                 _ => {}
