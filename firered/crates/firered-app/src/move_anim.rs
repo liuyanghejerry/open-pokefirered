@@ -159,6 +159,11 @@ pub struct AnimSprite {
     pub anchor_override: Option<i32>,
     /// Graphics tag of the most recent loadspritegfx (colour keying).
     pub tag: i32,
+    /// Which entry of the template's anim table the sprite plays (most use
+    /// the first; `StartSpriteAnim` in a callback picks another).
+    pub variant: usize,
+    /// `sprite->hFlip` / `vFlip` the *sprite* carries on top of its frame's.
+    pub flip: (bool, bool),
     pub age: u32,
     /// Destroy-decision state machine (decomp sprite callback port).
     machine: SpriteMachine,
@@ -527,6 +532,19 @@ enum SpriteMachine {
     /// AnimVoltTackleBolt (battle_anim_electric.c:1078-1086): the bolt lives
     /// thirteen callbacks and then frees its slot in the task's live count.
     VoltBolt { left: u32 },
+    /// AnimRoarNoiseLine (battle_anim_effects_3.c:1036-1054): the roar/growl
+    /// noise line drifts `data[0]`/256 px a frame in x and `data[1]`/256 in y
+    /// from the attacker's own coordinates, and is destroyed when its
+    /// fourteen-frame counter runs out (`if (++data[5] == 14)`).
+    NoiseLine {
+        frac_x: i32,
+        frac_y: i32,
+        vx: i32,
+        vy: i32,
+        x2: i32,
+        y2: i32,
+        left: u32,
+    },
     /// AnimFlyingSandCrescent (battle_anim_rock.c:484-523): the crescent
     /// crosses the screen at args[1]/256 px a frame (dropping args[2]/256)
     /// and dies at x + x2 outside [-32, DISPLAY_WIDTH + 32].
@@ -602,6 +620,24 @@ impl SpriteMachine {
                     // Step2: destroy once the fade singleton is idle.
                     ctx.fade_active()
                 }
+            }
+            SpriteMachine::NoiseLine {
+                frac_x,
+                frac_y,
+                vx,
+                vy,
+                x2,
+                y2,
+                left,
+            } => {
+                if *left > 0 {
+                    *left -= 1;
+                }
+                *frac_x += *vx;
+                *frac_y += *vy;
+                *x2 = *frac_x >> 8;
+                *y2 = *frac_y >> 8;
+                *left != 0
             }
             SpriteMachine::MusicNote { x, y, vx, vy } => {
                 *x += *vx;
@@ -767,6 +803,8 @@ fn spawn_eruption_rocks(ctx: &mut AnimCtx, attacker_is_player: bool) {
             y: y as i16,
             anchor_override: None,
             tag: 0,
+            variant: 0,
+            flip: (false, false),
             age: 0,
             machine: SpriteMachine::EruptionRock(rock),
             default_lifetime: false,
@@ -796,6 +834,8 @@ fn create_volt_tackle_bolt(
         y: y as i16,
         anchor_override: None,
         tag: 0,
+        variant: 0,
+        flip: (false, false),
         age: 0,
         machine: SpriteMachine::VoltBolt { left: 13 },
         default_lifetime: false,
@@ -1179,6 +1219,12 @@ pub struct MoveAnim<'a> {
     pub zeroed: Vec<String>,
     /// Set by `sprite_machine` when it fell through to the declared default.
     last_sprite_default: bool,
+    /// The sprite the machine factory just built should start on (the anim
+    /// table's variant index — `StartSpriteAnim(sprite, 1)` in
+    /// `AnimRoarNoiseLine_Init` is the sheet's second half), and whether its
+    /// art is flipped (`sprite->hFlip` / `vFlip`).
+    last_sprite_variant: usize,
+    last_sprite_flip: (bool, bool),
     /// Set by `cmd_createvisualtask`'s final branch — the ported `else if`
     /// arms in front of it share the same tail, so they say so explicitly.
     last_task_default: bool,
@@ -1240,6 +1286,8 @@ impl<'a> MoveAnim<'a> {
             zero_all_defaults: false,
             zeroed: Vec::new(),
             last_sprite_default: false,
+            last_sprite_variant: 0,
+            last_sprite_flip: (false, false),
             last_task_default: false,
         })
     }
@@ -1379,6 +1427,18 @@ impl<'a> MoveAnim<'a> {
 
     pub fn sprites(&self) -> &[AnimSprite] {
         &self.sprites
+    }
+
+    /// `sprite->x2` / `y2` as the sprite's own callback left them: several
+    /// templates drift away from their anchor (`AnimRoarNoiseLine_Step`
+    /// accumulates in data[6..7], the music notes and the flying sand keep
+    /// their own x/y), and the renderer adds this to the anchor position.
+    pub fn offset(sp: &AnimSprite) -> (i32, i32) {
+        match &sp.machine {
+            SpriteMachine::NoiseLine { x2, y2, .. } => (*x2, *y2),
+            SpriteMachine::FlyingSand { x, x2, .. } => (*x + *x2, 0),
+            _ => (0, 0),
+        }
     }
 
     /// Advance exactly one display frame; returns false once `end` passed.
@@ -1928,6 +1988,8 @@ impl<'a> MoveAnim<'a> {
             y: argv.get(1).copied().unwrap_or(0) as i16,
             anchor_override,
             tag: self.cur_tag,
+            variant: self.last_sprite_variant,
+            flip: self.last_sprite_flip,
             age: 0,
             machine,
             default_lifetime,
@@ -1947,6 +2009,8 @@ impl<'a> MoveAnim<'a> {
     fn sprite_machine(&mut self, template: &str, argv: &[i32]) -> SpriteMachine {
         let arg = |i: usize| argv.get(i).copied().unwrap_or(0);
         self.last_sprite_default = false;
+        self.last_sprite_variant = 0;
+        self.last_sprite_flip = (false, false);
         match template {
             // Affine-anims_HitSplat (8 delay units, all variants).
             "gBasicHitSplatSpriteTemplate" | "gWaterHitSplatSpriteTemplate" => {
@@ -2165,6 +2229,34 @@ impl<'a> MoveAnim<'a> {
             // AnimAbsorptionOrb_Step: destroyed on the first step that finds
             // the args[3] countdown in data[0] already 0.
             "gAbsorptionOrbSpriteTemplate" => SpriteMachine::Countdown { left: arg(3) },
+            // AnimRoarNoiseLine (_Init, :1005-1034): x/y sit on the attacker
+            // (`GetBattlerSpriteCoord` + args[0..1]), args[2] picks the drift
+            // (0 = up-right, 1 = down-right flipped, else straight right with
+            // the sheet's second half), and an enemy attacker mirrors it.
+            "gRoarNoiseLineSpriteTemplate" => {
+                let mut vx = 0x280;
+                let vy = match arg(2) {
+                    0 => -0x280,
+                    1 => 0x280,
+                    _ => 0,
+                };
+                let mut hflip = false;
+                if !self.attacker_is_player {
+                    vx = -vx;
+                    hflip = true;
+                }
+                self.last_sprite_variant = usize::from(arg(2) >= 2);
+                self.last_sprite_flip = (hflip, arg(2) == 1);
+                SpriteMachine::NoiseLine {
+                    frac_x: 0,
+                    frac_y: 0,
+                    vx,
+                    vy,
+                    x2: 0,
+                    y2: 0,
+                    left: 14,
+                }
+            }
             other => {
                 let _ = other;
                 self.last_sprite_default = true;
@@ -2627,6 +2719,34 @@ mod tests {
             .map(|e| (e.frame, e.song, e.pan))
             .collect();
         (anim.frame, sfx)
+    }
+
+    /// The roar/growl noise line drifts two-and-a-half pixels a frame and
+    /// lives fourteen frames (`AnimRoarNoiseLine_Step`).
+    #[test]
+    fn the_roar_noise_line_drifts_and_dies() {
+        let d = db(r#"{"E":[["createsprite","gRoarNoiseLineSpriteTemplate",0,2,24,-8,0],
+                              ["delay",15],
+                              ["createsprite","gRoarNoiseLineSpriteTemplate",0,2,24,-8,0],
+                              ["waitforvisualfinish"],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut by_frame: Vec<Vec<(i32, i32)>> = Vec::new();
+        for _ in 0..40 {
+            a.tick();
+            let alive: Vec<(i32, i32)> = a.sprites().iter().map(MoveAnim::offset).collect();
+            by_frame.push(alive);
+        }
+        // It is up on the spawn frame, gone on its fifteenth callback.
+        assert_eq!(by_frame[0].len(), 1, "up at once");
+        assert_eq!(by_frame[13].len(), 1, "still there on the fourteenth");
+        assert_eq!(by_frame[14].len(), 0, "destroyed on the fifteenth");
+        // The delay runs after it, so the second wave overlaps nothing.
+        assert_eq!(by_frame[15].len(), 0);
+        assert!(by_frame.iter().any(|v| v.len() == 1), "the second wave is up");
+        // 0x280/256 px a frame, floored the way the ROM's `>> 8` floors.
+        assert_eq!(by_frame[1][0], (2, -3));
+        assert_eq!(by_frame[2][0], (5, -5));
+        assert_eq!(by_frame[8][0], (20, -20));
     }
 
     #[test]
