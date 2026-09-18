@@ -129,6 +129,7 @@ SPECIALS = frozenset(
     IsPlayerNotInTrainerTowerLobby
     BufferUnionRoomPlayerName
     DisableMsgBoxWalkaway
+    SetWalkingIntoSignVars
     ChoosePartyMon
     ChooseMonForMoveTutor
     GetBattleOutcome

@@ -1,6 +1,6 @@
 {
  "compiled": 491,
- "runnable": 468,
+ "runnable": 469,
  "scripts": {
   "BattleColosseum_2P_EventScript_PlayerSpot0": {
    "runnable": true,
@@ -19087,7 +19087,7 @@
    }
   },
   "PalletTown_EventScript_SignLadyTrigger": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PalletTown_EventScript_SignLadyShowSign": [
      [

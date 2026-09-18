@@ -394,7 +394,7 @@
  },
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1219,
+ "runnable": 1220,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "runnable": true,
@@ -42050,7 +42050,7 @@
    }
   },
   "PalletTown_EventScript_SignLady": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PalletTown_EventScript_SignLady": [
      [
