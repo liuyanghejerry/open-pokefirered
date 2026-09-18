@@ -22776,6 +22776,113 @@ mod tests {
         assert!(dark_in(96, 152, 88, 128) > 40, "the plate's own text");
     }
 
+    /// The habitat page's flip (M672): the two directions' own timelines —
+    /// left fades out, draws and reveals; right collapses the page it is
+    /// leaving, jumps the fade and fades back in over the new page.
+    #[test]
+    fn the_dex_habitat_flip_follows_the_roms_two_timelines() {
+        use crate::battle::MenuState;
+        let mut g = game_on("PalletTown", 8, 9);
+        g.story_flags.push("got_pokedex".into());
+        for sp in [
+            "BULBASAUR",
+            "IVYSAUR",
+            "VENUSAUR",
+            "CATERPIE",
+            "WEEDLE",
+            "PIDGEY",
+            "RATTATA",
+            "SPEAROW",
+            "NIDORAN_F",
+            "NIDORAN_M",
+        ] {
+            g.dex_catch(sp);
+        }
+        press(&mut g, GbButton::Start);
+        menu_cursor_to(&mut g, "POKéDEX");
+        press(&mut g, GbButton::A); // the table of contents
+        for _ in 0..2 {
+            press(&mut g, GbButton::Down); // FOREST POKéMON
+        }
+        press(&mut g, GbButton::A);
+        assert!(matches!(
+            g.menu.as_ref().unwrap().state,
+            MenuState::DexCategory
+        ));
+        assert_eq!(g.menu.as_ref().unwrap().dex_page, 0, "FOREST's first page");
+        // The right flip: ten column steps (9 -> 0), then the jump to the
+        // fade's own 16, then sixteen frames back to 0.
+        press(&mut g, GbButton::Right);
+        let mut rows = Vec::new();
+        let mut fades = Vec::new();
+        let mut faded_field = 0usize;
+        for _ in 0..40 {
+            let Some(f) = g.menu.as_ref().unwrap().dex_flip else {
+                break;
+            };
+            rows.push(f.mask);
+            fades.push(f.fade);
+            if f.fade > 0 {
+                // The palette fade's own field, with the bands (palette bank
+                // 15, outside the ROM's `0x7FFF` mask) left bright.
+                let mut fb = FrameBuffer::new(
+                    dotzuki_engine::render_config::RenderConfig::new(
+                        SCREEN_W as u32,
+                        SCREEN_H as u32,
+                    ),
+                    Rgba::rgb(0, 0, 0),
+                );
+                g.draw(&mut fb);
+                let px = |x: u32, y: u32| fb.get_pixel(x, y).map(|c| (c.r, c.g, c.b));
+                if f.fade == 16 {
+                    assert_eq!(px(60, 40), Some((165, 148, 99)), "the faded field");
+                } else {
+                    // The fade-in blends the field back toward the page; the
+                    // last frames are a shade away from the cream.
+                    let field = px(60, 40).unwrap();
+                    assert!(field.1 <= 222, "the field is on its way back ({field:?})");
+                }
+                assert_eq!(px(4, 4), Some((198, 181, 140)), "the band stays bright");
+                faded_field += 1;
+            }
+            let mut input = InputState::new();
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert!(faded_field > 10, "the fade's own frames ({faded_field})");
+        // Rows nine down to one, then the ROM's own `effect(data[0])` frame
+        // (row seven) with the fade jumping to sixteen, then the fade back in.
+        assert_eq!(
+            &rows[..10],
+            &[
+                Some(9),
+                Some(8),
+                Some(7),
+                Some(6),
+                Some(5),
+                Some(4),
+                Some(3),
+                Some(2),
+                Some(1),
+                Some(7)
+            ],
+            "the right flip's columns: nine down to one, then the glitch row"
+        );
+        assert_eq!(fades[..9], [0; 9], "no fade while the columns move");
+        assert_eq!(fades[9], 16, "the fade jumps on the glitch frame");
+        assert_eq!(
+            *fades.last().unwrap(),
+            1,
+            "then counts back down to zero"
+        );
+        assert!(g.menu.as_ref().unwrap().dex_flip.is_none(), "and ends");
+        assert_ne!(
+            g.menu.as_ref().unwrap().dex_page,
+            0,
+            "the new page is in place"
+        );
+    }
+
     /// The habitat page (M669) — the mon page's A. The asserted pixels are
     /// read off the reference captures (docs/regression-m669): the panel's
     /// own double frame, the SIZE box, the Kanto map window with PIDGEY's
