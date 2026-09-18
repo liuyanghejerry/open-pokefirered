@@ -591,7 +591,10 @@ impl DoubleBattle {
         let p0 = player_party.first().unwrap_or(&fallback).clone();
         let p1 = player_party.get(1).unwrap_or(&fallback).clone();
         let mut messages = vec![
-            format!("{trainer_name} want to battle!"),
+            // `sText_Trainer1WantsToBattle` = "{CLASS} {NAME}\nwould like to
+            // battle!" (src/battle_message.c:388) — the same line the singles
+            // print, plural trainers or not (M716).
+            format!("{trainer_name}\nwould like to battle!"),
             format!("Go! {} {}!", p0.display_name(), p1.display_name()),
         ];
         for m in &enemy_party {
@@ -6651,6 +6654,26 @@ mod tests {
         b
     }
 
+    /// 回合末的顺序（`DoBattlerEndTurnEffects`，src/battle_util.c:722-741）：
+    /// **剩饭在中毒之前**（ENDTURN_ITEMS1 先于 ENDTURN_POISON）。数字取自
+    /// 那次审计里举的反例：满血上限 160、当前 5 HP、中毒 + 剩饭 —— 剩饭先
+    /// 回到 15，中毒再扣 20 → 0，**倒下**；不是"先扣中毒再被剩饭救活到 10"。
+    #[test]
+    fn the_end_turn_heals_before_it_poisons() {
+        let d = dex();
+        let mut b = setup();
+        b.player[0].mon.max_hp = 160;
+        b.player[0].mon.hp = 5;
+        b.player[0].status = firered_data::StatusCondition::Poison;
+        b.player[0].mon.held_item = Some("LEFTOVERS".into());
+        b.player[0].mon.ability = Some("BLAZE".into());
+        b.residual(&d);
+        assert_eq!(
+            b.player[0].mon.hp, 0,
+            "剩饭在前、中毒在后：15 - 20 → 倒下"
+        );
+    }
+
     /// M713：双打的收尾台词走单打那套脚本 —— 胜利印
     /// "Player defeated\n{CLASS} {NAME}!" + "{player} got ¥N\nfor winning!"
     /// （`BattleScript_LocalTrainerBattleWon`），失败印
@@ -9509,7 +9532,7 @@ mod tests325 {
         );
         assert!(matches!(b.phase, DPhase::Intro), "the battle opens on the send-out");
         assert_eq!(b.intro_pages, 4, "want to battle / Go! / two come-ons");
-        assert_eq!(b.box_text().unwrap(), "GIA & JES want to battle!");
+        assert_eq!(b.box_text().unwrap(), "GIA & JES\nwould like to battle!");
         // The page turns itself over after INTRO_PAGE_FRAMES.
         for _ in 0..INTRO_PAGE_FRAMES {
             b.update_ui(&d, &c, &InputState::new());

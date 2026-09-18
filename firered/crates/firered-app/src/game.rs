@@ -13660,11 +13660,20 @@ impl FireRedGame {
                             fainted.push(format!("{} fainted…", m.display_name()));
                         }
                     }
-                    if let Some(line) = fainted.first() {
-                        self.notice = Some(line.clone());
-                    }
+                    // `VAR_RESULT` is set first: the box below advances the
+                    // script's cursor when it closes, it does not re-run this
+                    // special.
                     let wiped = !self.party.is_empty() && self.party.iter().all(|m| m.hp == 0);
                     self.vars.set("VAR_RESULT", u16::from(wiped));
+                    // `ShowFieldMessage(gText_PkmnFainted3)` (src/field_poison.c:
+                    // 64) is a *field box* the task waits for
+                    // (`IsFieldMessageBoxHidden`): the player presses A past it
+                    // — one box per fainted mon, in party order (M716).
+                    if let Some(line) = fainted.first() {
+                        self.dialogue = Some(Dialogue::new(line));
+                        run.wait = ScriptWait::Box;
+                        return ScriptFlow::Wait;
+                    }
                 }
                 "OverworldWhiteOutGetMoneyLoss" => {
                     // `OverworldWhiteOutGetMoneyLoss` (src/overworld.c:271-276)
@@ -42347,10 +42356,10 @@ mod tests {
             Some("EventScript_FieldPoison"),
             "the field-poison script took over"
         );
-        assert!(
-            g.notice.as_deref().unwrap_or("").contains("fainted…"),
-            "the ROM's faint line (`gText_PkmnFainted3`): {:?}",
-            g.notice
+        assert_eq!(
+            g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default(),
+            "CHARMANDER fainted…",
+            "the ROM's faint box (`gText_PkmnFainted3`, M716)"
         );
         assert_eq!(g.party[0].status, None, "FaintFromFieldPoison clears it");
         // Page the whiteout box like a player and let the scene run out.
@@ -42364,15 +42373,16 @@ mod tests {
                     .map(|r| r.label == "EventScript_FieldPoison")
                     .unwrap_or(false);
                 if poison_chain {
-                    assert!(
-                        t.contains("is out of usable"),
-                        "the ROM's own whiteout text: {t}"
-                    );
-                    assert!(
-                        t.contains("panicked and lost ¥"),
-                        "with the money the field is about to lose: {t}"
-                    );
-                    saw_whiteout_text = true;
+                    if t.contains("is out of usable") {
+                        assert!(
+                            t.contains("panicked and lost ¥"),
+                            "with the money the field is about to lose: {t}"
+                        );
+                        saw_whiteout_text = true;
+                    } else {
+                        // The faint's own box comes first (M716).
+                        assert!(t.contains("fainted…"), "the faint box: {t}");
+                    }
                 }
                 press(&mut g, GbButton::A);
             } else {
@@ -42412,17 +42422,28 @@ mod tests {
         let whiteouts = g.whiteouts;
         step(&mut g, GbButton::Right, STEP);
         assert_eq!(g.party[0].hp, 0, "the point landed");
-        // `VAR_RESULT FALSE` takes the script's `releaseall` + `end` with no
-        // box at all — the faint line came from the special
-        // (`ShowFieldMessage(gText_PkmnFainted3)`), which the port shows on its
-        // notice banner; it runs to the end in the same frame.
-        assert!(
-            g.notice.as_deref().unwrap_or("").contains("fainted…"),
-            "the faint line: {:?}",
-            g.notice
+        // The special puts the faint line up as a field box
+        // (`ShowFieldMessage(gText_PkmnFainted3)`, M716) and the chain waits
+        // for A; `VAR_RESULT FALSE` then takes the script's `releaseall` + end.
+        assert_eq!(
+            g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default(),
+            "CHARMANDER fainted…",
+            "the faint box"
         );
-        assert!(g.script_run.is_none(), "the chain is through");
-        idle_frames(&mut g, 6);
+        assert_eq!(
+            g.script_run.as_ref().map(|r| r.label.as_str()),
+            Some("EventScript_FieldPoison"),
+            "the chain waits behind the box"
+        );
+        for _ in 0..4 {
+            if g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+            idle_frames(&mut g, 4);
+        }
+        assert!(g.dialogue.is_none(), "the box closed");
+        assert!(g.script_run.is_none(), "and the chain is through");
         assert_eq!(g.whiteouts, whiteouts, "no whiteout");
         assert_eq!(g.party[0].status, None, "its poison is gone");
         assert_eq!(g.party[1].hp, g.party[1].max_hp, "the healthy one is untouched");
