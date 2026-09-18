@@ -10443,7 +10443,10 @@ impl FireRedGame {
         // port's `game_clear` story flag.
         let seen: Vec<String> = self.dex_seen.clone();
         let clear = self.story_flags.iter().any(|f| f == "game_clear");
-        let national = self.story_flags.iter().any(|f| f == "national_dex");
+        // `IsNationalPokedexEnabled` (src/event_data.c:106-113) reads the flag
+        // (`EnableNationalPokedex`, :99-104) — the port's own marker since the
+        // dex chain runs the ROM's scripts (M718).
+        let national = self.has_flag("FLAG_SYS_NATIONAL_DEX");
         let existing = self
             .party
             .get(mon)
@@ -13400,7 +13403,20 @@ impl FireRedGame {
                 let v = self.var_value(arg(1));
                 self.vars.set(arg(0), v);
             }
-            "setflag" => self.set_flag(arg(0)),
+            "setflag" => {
+                let f = arg(0);
+                self.set_flag(f);
+                // The port's own story marker follows the ROM's flag: the
+                // dex chain now runs the ROM's scripts (`…_ReceiveDexScene`
+                // does `setflag FLAG_SYS_POKEDEX_GET`, PalletTown_ProfessorOaks
+                // Lab/scripts.inc:656, M718), while the port's hand-written
+                // scenes still ask for the `got_pokedex` marker.
+                if f == "FLAG_SYS_POKEDEX_GET"
+                    && !self.story_flags.iter().any(|x| x == "got_pokedex")
+                {
+                    self.story_flags.push("got_pokedex".into());
+                }
+            }
             "clearflag" => self.clear_flag(arg(0)),
             "checkflag" => {
                 let v = if self.has_flag(arg(0)) { 1 } else { 0 };
@@ -13682,6 +13698,43 @@ impl FireRedGame {
                     // switches to `CB2_WhiteOut`. The tick above completes it
                     // once this run steps out.
                     self.pending_cb2_whiteout = true;
+                }
+                // ── M718: the lab's POKéDEX chain `special`s ──
+                "SetUnlockedPokedexFlags" => {
+                    // `SetUnlockedPokedexFlags` (src/save_location.c:98-103)
+                    // sets three GCN-link flags — the port has no GCN link, so
+                    // there is nothing to unlock.
+                }
+                "BackupHelpContext" | "RestoreHelpContext" | "Script_SetHelpContext" => {
+                    // The help system's context stack (`HELPCONTEXT_PC_MISC`):
+                    // the port has no in-game help viewer, so the rating
+                    // scene's context juggling is a no-op.
+                }
+                "EnableNationalPokedex" => {
+                    // `EnableNationalPokedex` (src/event_data.c:99-104): the
+                    // flag *is* the state here (`IsNationalPokedexEnabled`,
+                    // :106-113, is what the port's own check reads).
+                    self.set_flag("FLAG_SYS_NATIONAL_DEX");
+                }
+                "GetProfOaksRatingMessage" => {
+                    // `GetProfOaksRatingMessage` (src/prof_pc.c:106-110): the
+                    // rating box for the count the script put in VAR_0x8004;
+                    // `VAR_RESULT` says whether the dex counts as complete
+                    // (the script picks its fanfare from it).
+                    let count = self.vars.get("VAR_0x8004");
+                    let mew_caught = self.dex_caught.iter().any(|s| s == "MEW");
+                    let (label, complete) =
+                        firered_data::pokedex::oaks_rating(count, mew_caught);
+                    self.vars.set("VAR_RESULT", u16::from(complete));
+                    if let Some(raw) = firered_data::text_lines::line(label) {
+                        let text = self.expand_text(raw);
+                        self.dialogue = Some(Dialogue::new(&text));
+                        // The script's own `waitmessage` is a no-op in the port
+                        // (msgbox does its own waiting) — this box holds the
+                        // run the way `msgbox` does.
+                        run.wait = ScriptWait::Box;
+                        return ScriptFlow::Wait;
+                    }
                 }
                 "Script_FadeOutMapMusic" => {
                     // `Script_FadeOutMapMusic` (src/field_screen_effect.c:
@@ -14126,6 +14179,10 @@ impl FireRedGame {
                 let value = match arg(1) {
                     // vs_seeker.c:1013-1020: the VS SEEKER marked the trainer,
                     // or its rematch was already fought.
+                    // `HasAllMons` (src/pokedex.c:123-133): every Kanto +
+                    // national slot caught (`GetSetPokedexFlag(…, FLAG_GET_
+                    // CAUGHT)`), MEW included — the rating's completeness test.
+                    "HasAllMons" => u16::from(self.has_all_mons()),
                     "ShouldTryRematchBattle" => {
                         let base = run.last_trainer.clone().unwrap_or_default();
                         let table = firered_data::rematches::RematchTable::load();
@@ -14154,13 +14211,18 @@ impl FireRedGame {
                 self.vars.set(target, value);
             }
             "giveitem" | "giveitem_msg" => {
-                let item = stmt
-                    .args
-                    .iter()
-                    .find(|a| a.starts_with("ITEM_"))
-                    .map(|a| a.trim_start_matches("ITEM_").to_string());
+                let idx = stmt.args.iter().position(|a| a.starts_with("ITEM_"));
+                let item = idx.map(|i| stmt.args[i].trim_start_matches("ITEM_").to_string());
+                // The macro's own `amount` argument (asm/macros/event.inc:
+                // 1819-1822, default 1): the dex scene's "five POKé BALLS"
+                // rides it (M718).
+                let amount = idx
+                    .and_then(|i| stmt.args.get(i + 1))
+                    .and_then(|a| a.parse::<u16>().ok())
+                    .unwrap_or(1)
+                    .max(1);
                 if let Some(item) = item {
-                    self.bag.add(&item, 1);
+                    self.bag.add(&item, amount);
                 }
                 if stmt.cmd == "giveitem_msg" {
                     if let Some(text) = firered_data::text_lines::line(arg(0)) {
@@ -18386,61 +18448,12 @@ impl FireRedGame {
     }
 
 
-    /// `PalletTown_ProfessorOaksLab_ChooseStarterScene` (scripts.inc:199-230),
-    /// the lab's `ON_FRAME` scene while its var reads 1: its OnTransition parks
-    /// Oak in the doorway facing up (`ReadyOakForStarterScene`: (6, 11),
-    /// MOVEMENT_TYPE_FACE_UP) and the OnWarp turns the player north, then the
-    /// scene walks them both in — Oak from the door to his desk at (6, 3),
-    /// the player from (6, 12) up to the ball row — and the rival's own four
-    /// boxes run before the var drops to 2 (which is what arms the south row's
-    /// `LeaveStarterScene`/`RivalBattle` triggers).
-    fn lab_entry_scene(&mut self) {
-        const OAK: &str = "PalletTown_ProfessorOaksLab_EventScript_ProfOak";
-        const RIVAL: &str = "PalletTown_ProfessorOaksLab_EventScript_Rival";
-        self.vars
-            .set("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 1);
-        self.place_npc(OAK, 6, 11, Direction::Up);
-        self.start_cutscene(vec![
-            CutsceneStep::Move {
-                who: Some(OAK.into()),
-                label: "PalletTown_ProfessorOaksLab_Movement_OakEnter",
-                wait: true,
-            },
-            // `removeobject` + `setobjectxyperm 6, 3` + `setobjectmovementtype
-            // …_FACE_DOWN` (scripts.inc:203-207): he steps out of the doorway
-            // and reappears at his desk, facing the room.
-            CutsceneStep::Place {
-                who: OAK.into(),
-                x: 6,
-                y: 3,
-                facing: Direction::Down,
-            },
-            CutsceneStep::Move {
-                who: None,
-                label: "PalletTown_ProfessorOaksLab_Movement_PlayerEnter",
-                wait: true,
-            },
-            CutsceneStep::Move {
-                who: Some(RIVAL.into()),
-                label: "Common_Movement_WalkInPlaceFasterUp",
-                wait: true,
-            },
-            CutsceneStep::Say("{RIVAL}: Gramps!\\nI'm fed up with waiting!"),
-            CutsceneStep::Delay(60),
-            CutsceneStep::Say(
-                "OAK: {RIVAL}?\\nLet me think…\\pOh, that's right, I told you to\\ncome! Just wait!\\pHere, {PLAYER}.\\pThere are three POKéMON here.\\pHaha!\\pThe POKéMON are held inside\\nthese POKé BALLS.\\pWhen I was young, I was a serious\\nPOKéMON TRAINER.\\pBut now, in my old age, I have\\nonly these three left.\\pYou can have one.\\nGo on, choose!",
-            ),
-            CutsceneStep::Delay(30),
-            CutsceneStep::Move {
-                who: Some(RIVAL.into()),
-                label: "PalletTown_ProfessorOaksLab_Movement_RivalReact",
-                wait: true,
-            },
-            CutsceneStep::Say("{RIVAL}: Hey! Gramps! No fair!\\nWhat about me?"),
-            CutsceneStep::Say("OAK: Be patient, {RIVAL}.\\nYou can have one, too!"),
-            CutsceneStep::SetVar("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 2),
-        ]);
-    }
+    /// The lab's starter scene is the map's own `ON_FRAME` script now
+    /// (`PalletTown_ProfessorOaksLab_ChooseStarterScene`, scripts.inc:199-230,
+    /// reached through the `map_script_2 VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_
+    /// OAKS_LAB, 1` row) — the hand-written walk-in that stood here is gone
+    /// (M718).
+
 
     /// `setobjectxyperm` + `setobjectmovementtype`'s immediate effect: put the
     /// object on a tile *now* (the lab's Oak in the doorway) without touching
@@ -31035,6 +31048,17 @@ mod tests {
             "OverworldWhiteOutGetMoneyLoss",
             "SetCB2WhiteOut",
             "Script_FadeOutMapMusic",
+            // M718: the POKéDEX chain's own (two are no-ops: the GCN-link
+            // flags and the help system's context stack).
+            "SetUnlockedPokedexFlags",
+            "EnableNationalPokedex",
+            "BackupHelpContext",
+            "RestoreHelpContext",
+            "Script_SetHelpContext",
+            "GetProfOaksRatingMessage",
+            // `specialvar VAR_RESULT, HasAllMons` — handled in the
+            // `specialvar` arm, listed here for the same audit.
+            "HasAllMons",
         ];
         let mut g = game_on("PalletTown", 5, 6);
         for label in firered_data::object_scripts::runnable_labels() {
@@ -32899,13 +32923,46 @@ mod tests {
         let mut g3 = game_on("PalletTown_ProfessorOaksLab", 6, 4);
         g3.story_flags.push("oak_intro_seen".into()); // skip the intro speech
         g3.player_name = "RED".into(); // skip the naming screen
-        g3.story_flags.push("national_dex_ready".into());
+        // Oak's upgrade branch is `goto_if_set FLAG_SYS_GAME_CLEAR,
+        // …TryStartNationalDexScene` (scripts.inc:565, M718); the scene's own
+        // `special EnableNationalPokedex` sets the flag.
+        g3.set_flag("FLAG_SYS_GAME_CLEAR");
+        // `TryStartNationalDexScene` needs 60+ caught and the One Island map
+        // flag (`goto_if_lt VAR_0x8009, 60, …DontStartNationalDexScene`,
+        // scripts.inc:907-908) — the champion-run state the upgrade is for.
+        g3.set_flag("FLAG_WORLD_MAP_ONE_ISLAND");
+        // The first eighty dex entries, by name (the port's dex table is
+        // name-keyed): enough to clear the 60-caught bar.
+        for name in firered_data::Pokedex::load().species_names().iter().skip(1).take(80) {
+            g3.dex_caught.push(name.clone());
+            g3.dex_seen.push(name.clone());
+        }
         press(&mut g3, GbButton::Up); // face Oak (6,3)
         press(&mut g3, GbButton::A);
-        assert!(g3.story_flags.iter().any(|f| f == "national_dex"));
+        let mut texts: Vec<String> = Vec::new();
+        for _ in 0..4000 {
+            if g3.has_flag("FLAG_SYS_NATIONAL_DEX") {
+                break;
+            }
+            if let Some(d) = g3.dialogue.as_ref() {
+                let t = d.text();
+                if texts.last().map(|l| *l != t).unwrap_or(true) {
+                    texts.push(t);
+                }
+            }
+            // The scene has `delay`s, `waitbuttonpress` beats and fanfares in
+            // between its boxes: press every frame the way a player leaning on
+            // A would.
+            press(&mut g3, GbButton::A);
+        }
+        assert!(
+            g3.has_flag("FLAG_SYS_NATIONAL_DEX"),
+            "the upgrade scene ran: {}",
+            texts.join(" | ")
+        );
         press(&mut g3, GbButton::A);
         assert_eq!(
-            g3.story_flags.iter().filter(|f| f.as_str() == "national_dex").count(),
+            u8::from(g3.has_flag("FLAG_SYS_NATIONAL_DEX")) as usize,
             1,
             "dex upgraded once"
         );
@@ -33247,18 +33304,47 @@ mod tests {
             press(&mut g, GbButton::A);
         }
 
-        // Deliver to Oak.
+        // Deliver to Oak: his own script runs `…_ReceiveDexScene` now (M718)
+        // — the handover fanfare, the rival bursting in from the door, the
+        // dex and the five POKé BALLs — so the scene is paged like a player
+        // would, walking and pausing between boxes.
         g.enter_map("PalletTown_ProfessorOaksLab", 6, 12);
         g.teleport(6, 4);
         press(&mut g, GbButton::Up); // face Oak at (6,3)
         press(&mut g, GbButton::A);
-        assert_eq!(g.bag.count("OAKS_PARCEL"), 0, "parcel handed over");
-        assert!(g.story_flags.iter().any(|f| f == "got_pokedex"));
-        assert_eq!(g.bag.count("POKE_BALL"), 5, "five balls granted");
-        let d = g.dialogue.as_ref().expect("dex scene");
-        let text = d.text();
-        assert!(text.contains("POKéDEX"), "{text}");
-        assert!(text.contains("five POKé BALLs"), "{text}");
+        let mut texts: Vec<String> = Vec::new();
+        for _ in 0..4000 {
+            if g.bag.count("OAKS_PARCEL") == 0
+                && g.vars.get("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB") >= 6
+                && g.dialogue.is_none()
+                && g.script_run.is_none()
+            {
+                break;
+            }
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text();
+                if texts.last().map(|l| *l != t).unwrap_or(true) {
+                    texts.push(t);
+                }
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 4);
+            }
+        }
+        let joined = texts.join(" | ");
+        assert_eq!(g.bag.count("OAKS_PARCEL"), 0, "parcel handed over: {joined}");
+        assert_eq!(
+            g.bag.count("POKE_BALL"),
+            5,
+            "five balls granted: {joined}"
+        );
+        assert!(
+            g.vars.get("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB") >= 6,
+            "the scene's own var moved: {}",
+            g.vars.get("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB")
+        );
+        assert!(joined.contains("POKéDEX"), "{joined}");
+        assert!(joined.contains("POKé BALL"), "{joined}");
     }
 
     /// Daisy's staged lines + TOWN MAP gift: after the parcel is delivered
@@ -34049,7 +34135,11 @@ mod tests {
         let mut g = game_on("PalletTown_ProfessorOaksLab", 6, 4);
         g.story_flags.push("oak_intro_seen".into()); // skip the intro speech
         g.player_name = "RED".into(); // skip the naming screen
-        g.story_flags.push("national_dex".into());
+        g.set_flag("FLAG_SYS_NATIONAL_DEX");
+        // Oak's own rating branch is the map var's 9
+        // (`goto_if_eq VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB, 9,
+        // …RatePokedex`, PalletTown_ProfessorOaksLab/scripts.inc:563, M718).
+        g.vars.set("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 9);
         for s in ["CHARMANDER", "PIDGEY", "RATTATA", "CATERPIE"] {
             g.dex_caught.push(s.into());
             if !g.dex_seen.iter().any(|x| x == s) {
@@ -34059,10 +34149,31 @@ mod tests {
         g.dex_seen.push("BULBASAUR".into());
         press(&mut g, GbButton::Up); // face Oak (6,3)
         press(&mut g, GbButton::A);
-        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("Seen 5"), "{}", text);
-        assert!(text.contains("Caught 4"), "{}", text);
-        assert!(text.contains("less than 10"), "{}", text);
+        // The ROM's rating script (`PokedexRating_EventScript_RateInPerson`)
+        // pages its own boxes: the intro, the seen/owned tally and Oak's
+        // tier line, then the fanfare's `waitbuttonpress` (M718).
+        let mut texts: Vec<String> = Vec::new();
+        for _ in 0..400 {
+            if g.dialogue.is_none() && g.script_run.is_none() {
+                break;
+            }
+            if let Some(d) = g.dialogue.as_ref() {
+                let text = d.text();
+                if texts.last().map(|l| *l != text).unwrap_or(true) {
+                    texts.push(text);
+                }
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 4);
+            }
+        }
+        let joined = texts.join(" | ");
+        assert!(joined.contains("5 POKéMON seen"), "{joined}");
+        assert!(joined.contains("4 POKéMON owned"), "{joined}");
+        assert!(
+            joined.contains("lots to do") || joined.contains("less than 10"),
+            "Oak's tier line: {joined}"
+        );
     }
 
     /// M482: Two Island's MOVE MANIAC walks the ROM's script — the mushroom
@@ -42539,6 +42650,59 @@ mod tests {
         assert!(g.whiteout_text.is_some(), "with the wake-up message after it");
     }
 
+    /// 踏进实验室的那一下由地图脚本接手，而不是手写重建：
+    /// `PalletTown_ProfessorOaksLab_OnFrame` 看
+    /// `VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB` 是 1 就起
+    /// `ChooseStarterScene` —— OAK 从里屋走到桌前、`removeobject` 退场，
+    /// 玩家被 `applymovement LOCALID_PLAYER` 领到球排前，对手原地跺脚，
+    /// 三段台词之后把变量推到 2（data/maps/PalletTown_ProfessorOaksLab/
+    /// scripts.inc:47-93）。
+    #[test]
+    fn lab_entry_scene_runs_the_onframe_choose_starter() {
+        let mut g = game_on("PalletTown_ProfessorOaksLab", 6, 12);
+        g.vars.set("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 1);
+        let mut lines: Vec<String> = Vec::new();
+        for _ in 0..4000 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text();
+                if lines.last().map(|l| *l != t).unwrap_or(true) {
+                    lines.push(t);
+                }
+                press(&mut g, GbButton::A);
+            } else if g.script_run.is_none() && !lines.is_empty() {
+                break;
+            } else {
+                idle_frames(&mut g, 1);
+            }
+        }
+        assert!(g.script_run.is_none(), "the scene ran to its `end`");
+        assert_eq!(
+            g.actor.tile(),
+            (6, 4),
+            "the player was led up to the balls: applymovement LOCALID_PLAYER \
+             moves the player even under `lockall`"
+        );
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB"),
+            2,
+            "the scene hands the map over to the ball choice"
+        );
+        assert!(
+            !g.npcs
+                .iter()
+                .any(|n| n.local_id.as_deref() == Some("LOCALID_OAKS_LAB_PROF_OAK")),
+            "`removeobject` took OAK off the floor"
+        );
+        assert!(
+            lines.iter().any(|l| l.contains("fed up with waiting")),
+            "the rival is fed up: {lines:?}"
+        );
+        assert!(
+            lines.iter().any(|l| l.contains("Go on, choose!")),
+            "and OAK offers the three: {lines:?}"
+        );
+    }
+
     /// `whiteout()` only enters `CB2_WhiteOut`'s 120-frame black hold (M712);
     /// a test that wants the wake-up runs the hold out first.
     fn whiteout_now(g: &mut FireRedGame) {
@@ -43593,17 +43757,40 @@ mod tests {
         let msg = g.menu.as_ref().unwrap().message.clone();
         assert!(msg.contains("No POKéDEX"), "{msg}");
         press(&mut g, GbButton::Start); // close
-        // Pre-flag the rival win, then talk to Oak: the dex is granted.
+        // Pre-flag the rival win and the parcel errand, then talk to Oak: his
+        // own script runs `…_ReceiveDexScene` (M718) — `goto_if_ge
+        // VAR_MAP_SCENE_VIRIDIAN_CITY_MART, 1` — so page it like a player.
         g.story_flags.push("beat_rival_in_oaks_lab".into());
+        g.bag.add("OAKS_PARCEL", 1);
+        g.vars.set("VAR_MAP_SCENE_VIRIDIAN_CITY_MART", 1);
         g.teleport(6, 4);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
+        let mut texts: Vec<String> = Vec::new();
+        for _ in 0..4000 {
+            if g.bag.count("POKE_BALL") == 5
+                && g.vars.get("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB") >= 6
+                && g.dialogue.is_none()
+                && g.script_run.is_none()
+            {
+                break;
+            }
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text();
+                if texts.last().map(|l| *l != t).unwrap_or(true) {
+                    texts.push(t);
+                }
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 4);
+            }
+        }
+        let joined = texts.join(" | ");
         assert!(
-            g.story_flags.iter().any(|f| f == "got_pokedex"),
-            "granted by Oak"
+            g.vars.get("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB") >= 6,
+            "the dex scene ran: {joined}"
         );
-        let d = g.dialogue.as_ref().expect("grant speech");
-        assert!(d.text().contains("POKéDEX"), "{}", d.text());
+        assert!(joined.contains("POKéDEX"), "{joined}");
         // Now the menu opens the dex page.
         for _ in 0..10 {
             press(&mut g, GbButton::A);
@@ -50893,9 +51080,12 @@ impl FireRedGame {
                         // PALLET_TOWN`), so he is not standing in the street when
                         // the player comes back out.
                         self.set_flag("FLAG_HIDE_OAK_IN_PALLET_TOWN");
+                        // `PalletTown/scripts.inc:212` holds the scene's own
+                        // switch: the trigger raises the map var to 1 and the
+                        // lab's OnWarp/OnFrame do the rest there (M718).
+                        self.vars.set("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 1);
                         self.enter_map("PalletTown_ProfessorOaksLab", 6, 12);
                         self.actor.set_facing(Direction::Up);
-                        self.lab_entry_scene();
                     }
                     // The fan club's first-fans scene ends by moving the
                     // club's scene var to 2.
@@ -51982,78 +52172,12 @@ impl FireRedGame {
                     }
                     return;
                 }
-                if self.npcs[i].script == "PalletTown_ProfessorOaksLab_EventScript_ProfOak" {
-                    // Parcel delivery (FRLG ReceiveDexScene): handing over
-                    // OAK'S PARCEL triggers the full POKéDEX handout — the
-                    // rival bursts in, Oak gives both dexes, five POKé BALLS,
-                    // and his dream speech; the rival leaves.
-                    if !self.story_flags.iter().any(|f| f == "got_pokedex")
-                        && self.bag.count("OAKS_PARCEL") > 0
-                    {
-                        self.bag.take("OAKS_PARCEL");
-                        self.story_flags.push("parcel_delivered".into());
-                        self.story_flags.push("got_pokedex".into());
-                        self.vars.set("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 6);
-                        // The old man takes up his post by the road the moment
-                        // the dex is in hand (`setvar VAR_MAP_SCENE_VIRIDIAN_
-                        // CITY_OLD_MAN, 1`, PalletTown_ProfessorOaksLab/
-                        // scripts.inc:680).
-                        self.vars.set("VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN", 1);
-                        // …and Route 22's rival moves out to wait for a
-                        // rematch (`setvar VAR_MAP_SCENE_ROUTE22, 1`,
-                        // PalletTown_ProfessorOaksLab/scripts.inc:682).
-                        self.vars.set("VAR_MAP_SCENE_ROUTE22", 1);
-                        self.bag.add("POKE_BALL", 5);
-                        let p = self.player_name.clone();
-                        let r = self.rival_name.clone();
-                        self.dialogue = Some(Dialogue::new(&format!(
-                            "OAK: Oh, {P}!\\nHow is my POKéMON doing?\\p...So, you brought my OAK'S PARCEL.\\nThanks! This is the custom POKé BALL I ordered!\\p{R}: Gramps!\\pOAK: Ah, {R}!\\nWhat did you call me here for?\\pOAK: I have a request for you two.\\nHere, on the desk...\\pIt's the POKéDEX!\\nTake these with you!\\p{P} received the POKéDEX\\nfrom PROF. OAK!\\pOAK: Catch POKéMON to gather data for it!\\nAlso, take these with you — five POKé BALLs!\\p{P} received five POKé BALLs!\\pOAK: A complete POKéMON guide was my dream.\\nWith it, the POKéMON all around the world...\\p{R}: Just leave it all to me, Gramps!\\n{P}, don't tell my SIS not to give you a TOWN MAP!\\p{R} left the lab.",
-                            P = p,
-                            R = r,
-                        )));
-                        return;
-                    }
-                    if !self.story_flags.iter().any(|f| f == "got_pokedex")
-                        && self.story_flags.iter().any(|f| f == "beat_rival_in_oaks_lab")
-                    {
-                        self.story_flags.push("got_pokedex".into());
-                        self.dialogue = Some(Dialogue::new(
-                            "OAK: I want you to have this POKéDEX! \\pIt records every POKéMON you see or catch. \\pI trust you'll use it well.",
-                        ));
-                        return;
-                    }
-                    if self.story_flags.iter().any(|f| f == "national_dex_ready")
-                        && !self.story_flags.iter().any(|f| f == "national_dex")
-                    {
-                        self.story_flags.push("national_dex".into());
-                        self.notice =
-                            Some("Your POKéDEX was upgraded to the NATIONAL MODE!".into());
-                    } else if self.story_flags.iter().any(|f| f == "national_dex") {
-                        let dex = &self.pokedex;
-                        let seen = self
-                            .dex_seen
-                            .iter()
-                            .filter(|s| dex.national_no(s).is_some_and(|n| n <= 151))
-                            .count();
-                        let caught = self
-                            .dex_caught
-                            .iter()
-                            .filter(|s| dex.national_no(s).is_some_and(|n| n <= 151))
-                            .count();
-                        let tier = if caught >= 150 {
-                            "a COMPLETE KANTO DEX!".to_string()
-                        } else {
-                            format!("less than {}", (((caught / 10) + 1) * 10).max(10))
-                        };
-                        self.dialogue = Some(Dialogue::new(&format!(
-                            "Seen {}, Caught {}\nThat's {}...",
-                            seen, caught, tier
-                        )));
-                    } else if let Some(text) = self.npcs[i].text.clone() {
-                        self.dialogue = Some(Dialogue::new(&text));
-                    }
-                    return;
-                }
+                // Oak's own script runs from the corpus now (M718): the
+                // parcel handout, the rival's burst-in, the POKéDEX and the
+                // five POKé BALLs are `PalletTown_ProfessorOaksLab_EventScript_
+                // ProfOak` → `…_ReceiveDexScene` (PalletTown_ProfessorOaksLab/
+                // scripts.inc:560-700), so the hand-written reconstruction
+                // that stood here is gone.
                 // Rival's house Daisy (FRLG EventScript_Daisy): staged lines —
                 // greeting, post-rival, then the TOWN MAP errand gift, and
                 // afterwards the POKéMON-rest reminder.
@@ -53380,8 +53504,13 @@ impl FireRedGame {
         // A script that asked for it holds the player too — `lock`/`lockall`,
         // not merely "a script is running": the map's `ON_FRAME` checks and
         // the record signs run while the player keeps walking (M656).
-        let hopping = airborne || self.ledge_hop.is_some() || self.script_lock;
-        let held = if hopping {
+        // A *forced* walk is not input, though: `applymovement LOCALID_PLAYER`
+        // moves the player through the object-event system, which a lock never
+        // touches (`sLockFieldControls` stops the pad, src/field_control_avatar.c).
+        let forced_step = self.player_script_dir.is_some();
+        let hopping = airborne || self.ledge_hop.is_some();
+        let buttons_off = hopping || self.script_lock;
+        let held = if buttons_off {
             None
         } else {
             self.player_script_dir
@@ -53407,18 +53536,22 @@ impl FireRedGame {
         }
         // Northward current (ForcedMovement_Current) overrides held input;
         // ice sliding (ForcedMovement_Slip) only fills idle frames.
-        let dir = match (hopping, self.current_push) {
-            (true, _) => None,
-            (false, Some(d)) => Some(d),
-            (false, None) => {
-                if held.is_none() {
-                    self.sliding_dir
-                } else {
-                    held
+        let dir = if forced_step && !hopping {
+            self.player_script_dir
+        } else {
+            match (hopping, self.current_push) {
+                (true, _) => None,
+                (false, Some(d)) => Some(d),
+                (false, None) => {
+                    if held.is_none() {
+                        self.sliding_dir
+                    } else {
+                        held
+                    }
                 }
             }
         };
-        if !hopping && self.current_push.is_none() {
+        if !buttons_off && !forced_step && self.current_push.is_none() {
             if let Some(d) = dir {
                 self.sliding_dir = Some(d);
             }
@@ -53427,7 +53560,8 @@ impl FireRedGame {
         // holding a direction the player already faces against a board reads it
         // without an A — and the frame steps nothing (the script takes over).
         let mut bumped_sign = false;
-        if !hopping
+        if !buttons_off
+            && !forced_step
             && self.dialogue.is_none()
             && self.script_run.is_none()
             && held == Some(self.actor.facing())
@@ -53443,7 +53577,7 @@ impl FireRedGame {
         }
         let arrived = if hopping || bumped_sign {
             None // a hop's own landing calls `on_arrive`; so does the box
-        } else if self.player_script_dir.is_some() {
+        } else if forced_step {
             // A cutscene walk (`applymovement LOCALID_PLAYER`) is a forced
             // movement: it walks where the script says, walls included.
             self.actor.update(dir, &ScriptedMove)

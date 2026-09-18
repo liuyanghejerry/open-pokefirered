@@ -654,7 +654,7 @@
   }
  },
  "maps_seen": 163,
- "runnable": 178,
+ "runnable": 179,
  "scripts": {
   "BirthIsland_Exterior_OnResume": {
    "runnable": true,
@@ -9070,7 +9070,7 @@
    }
   },
   "PalletTown_ProfessorOaksLab_OnFrame": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_RestorePrevTextColor": [
      [

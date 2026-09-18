@@ -394,7 +394,7 @@
  },
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1218,
+ "runnable": 1219,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "runnable": true,
@@ -44007,7 +44007,7 @@
    }
   },
   "PalletTown_ProfessorOaksLab_EventScript_ProfOak": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
