@@ -39,3 +39,24 @@ harness-only 的这一版：playthrough **11/11**（553 战、10 次白屏、491
 
 M696/M698 的功能（野生战失败的三页 + 共享扣钱公式 + 那个逐页断言的单测）现在
 可以重放一次了 —— 两份 harness 修复都在，之前卡住的两处都已排除。
+
+## 追记：重放 M696（M700）时 `the move list never reached slot N` 仍在
+
+按上面的修复重放 M696（记作 M700，功能代码已按纪律回退），playthrough 仍然在
+**同一处、同一批数据**断掉：
+
+```
+m09_cerulean: AssertionError: the move list never reached slot 2 — at MtMoon_B2F (41,32)
+137 战 / 167.1 s（与 M698 那次逐字相同）
+```
+
+而且这次**带上了 `move_count`**（战斗 json 里），行为没有变化 —— 说明问题不在
+"数量读错了"，而在这只宝可梦的**招式表光标**当时真的到不了第 2 格：walk 的
+DOWN/RIGHT 被拒（数量检查或位已置），LEFT 绕路也没解开。
+
+下一步（最小的诊断）：`battle_move_to` 的报错已经补上当时的
+`move_cursor` / `move_count` / `phase`（本轮），下一次跑就能看到：
+
+- 若 `count < 3` → 是**换人后出战的宝可梦只有一只招**（数量检查），walk 想要
+  的槽位不存在 —— 那 `fight()` 该按**出战那只**的招式表挑；
+- 若 `count >= 3` 而 `cursor` 卡在某个位组合上 → 是 walk 自己的走法要修。

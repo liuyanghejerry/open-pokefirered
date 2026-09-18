@@ -296,7 +296,12 @@ class Game:
             elif (cur & 1) != (idx & 1):
                 self.d.press("right" if (idx & 1) else "left")
             self.step(4)
-        raise AssertionError(f"the move list never reached slot {idx}")
+        b = self.battle_state()
+        raise AssertionError(
+            f"the move list never reached slot {idx} "
+            f"(cursor {b.get('move_cursor')}, count {b.get('move_count')}, "
+            f"phase {b.get('phase')})"
+        )
 
     def switch_in(self, slot, tries=120):
         """POKéMON -> party slot `slot` -> A: send that mon in. A switch
