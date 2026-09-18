@@ -51,15 +51,19 @@ GAME = ROOT / "crates" / "firered-app" / "src" / "game.rs"
 # every other early-game script. The mechanism stays for the next one.
 EARLY_KNOWN_GAPS: dict = {}
 
-# Movement labels early maps name that the movement asset deliberately does not
-# carry: the sequence's own instructions are the ones the *port* plays through
-# another path (a field effect), so the label is a recorded decision rather
-# than a missing scene.
-EARLY_HAND_MOVEMENTS = {
+# Movement labels the movement asset deliberately does not carry: the
+# sequence's own instructions are the ones the *port* plays through another
+# path (a field effect), so the label is a recorded decision rather than a
+# missing scene. Since M748 the check runs over every map, so this table is
+# not early-game-only any more.
+HAND_MOVEMENTS = {
     "Movement_CutTreeDown":
-        "`cut_tree` + `step_end` (data/scripts/movement.inc): the tree's fall is "
-        "the field effect the port runs itself (FLDEFF_CUT_TREE), not a walking "
-        "sequence",
+        "`cut_tree` + `step_end` (data/scripts/field_moves.inc:33): the tree's "
+        "fall is the field effect the port runs itself (FLDEFF_CUT_TREE), not a "
+        "walking sequence",
+    "Movement_BreakRock":
+        "`rock_smash_break` + `step_end` (data/scripts/field_moves.inc:98): the "
+        "same, for ROCK SMASH's boulder",
 }
 
 EARLY_OUT_OF_SCOPE = {
@@ -146,9 +150,9 @@ def check(scripts=None, texts=None, rows=None, game_src=None):
     missing_moves = set()
     hand_moves = set()
     checked_moves = 0
+    early_sites = 0
     for map_name, labels in (refs := json.loads(REFS.read_text())["references"]).items():
-        if map_name not in EARLY_MAPS:
-            continue
+        early = map_name in EARLY_MAPS
         for label in labels:
             entry = None
             for table in all_tables:
@@ -162,9 +166,11 @@ def check(scripts=None, texts=None, rows=None, game_src=None):
                     if cmd != "applymovement" or len(args) < 2:
                         continue
                     checked_moves += 1
+                    if early:
+                        early_sites += 1
                     if args[1] in shared_movements or args[1] in (per_map.get(map_name) or {}):
                         continue
-                    if args[1] in EARLY_HAND_MOVEMENTS:
+                    if args[1] in HAND_MOVEMENTS:
                         hand_moves.add(f"{map_name}: {args[1]}")
                         continue
                     missing_moves.add(f"{map_name}: {args[1]}")
@@ -181,8 +187,9 @@ def check(scripts=None, texts=None, rows=None, game_src=None):
             problems.append(f"story_text row {label} differs from the corpus")
 
     numbers = {
-        "early_applymovement_sites": checked_moves,
-        "early_hand_movements": sorted(hand_moves),
+        "early_applymovement_sites": early_sites,
+        "applymovement_sites": checked_moves,
+        "hand_movements": sorted(hand_moves),
         "objects": scripts["objects"],
         "compiled": scripts["compiled"],
         "runnable": len(runnable),
@@ -406,8 +413,8 @@ def main():
         print("early-game script known-gap: %s" % row)
     for row in numbers.get("early_hand", []):
         print("early-game script kept hand-written: %s" % row)
-    for row in numbers.get("early_hand_movements", []):
-        print("early-game movement kept to the port's own path: %s" % row)
+    for row in numbers.get("hand_movements", []):
+        print("movement kept to the port's own path: %s" % row)
     if numbers.get("early_gaps"):
         print("EARLY-GAME SCRIPTS WITH GAPS (%d):" % len(numbers["early_gaps"]))
         for row in numbers["early_gaps"]:
@@ -422,9 +429,21 @@ def main():
             "0 missing"
             % (
                 numbers["early_applymovement_sites"],
-                len(numbers.get("early_hand_movements", [])),
+                len(numbers.get("hand_movements", [])),
             )
         )
+    # The same rule over the whole corpus (M748): every map the port carries
+    # now has its own movements extracted, so a miss anywhere is a regression
+    # rather than the hand-kept map list's blind spot.
+    print(
+        "applymovement labels (all maps): %d sites, %d kept to the port's own path, "
+        "%d missing"
+        % (
+            numbers["applymovement_sites"],
+            len(numbers.get("hand_movements", [])),
+            len([p for p in problems if p.startswith("applymovement label missing")]),
+        )
+    )
     print(
         "story_text rows reproducible from the corpus: %d (%d problems)"
         % (numbers["story_rows_in_corpus"], len(problems))

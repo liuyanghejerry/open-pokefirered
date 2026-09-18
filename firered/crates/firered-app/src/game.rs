@@ -30735,12 +30735,20 @@ mod tests {
             "the matching row took over (the run's entry is the row's target)"
         );
         // The script owns the field while it runs — the player does not answer
-        // to input, and the row does not fire a second time.
+        // to input, and the row does not fire a second time. The only thing
+        // that moves the player here is the scene's own `applymovement`
+        // (its first statement walks them out of the harbor, M748): holding
+        // Right never takes them right.
         let start = g.actor.tile();
         for _ in 0..6 {
             press(&mut g, GbButton::Right);
         }
-        assert_eq!(g.actor.tile(), start, "the scene owns the player");
+        let now = g.actor.tile();
+        assert!(
+            now.0 <= start.0,
+            "the field's input never walks the player right: {start:?} -> {now:?}"
+        );
+        assert!(!g.movements.is_empty(), "the scene's own movement is in flight");
         assert_eq!(
             g.script_run.as_ref().map(|r| r.label.as_str()),
             Some("OneIsland_OnFrame"),

@@ -23,28 +23,23 @@ ROOT = Path(__file__).resolve().parent.parent
 ASSET = ROOT / "assets" / "movements.json"
 DEFAULT_DECOMP = "/Users/liuyanghe02/develop/pokefirered"
 
-# The maps whose own movements the port plays (each entry is a cutscene it
-# runs today); add maps here when a new scene uses one.
-MAPS = [
-    "PewterCity",
-    "PewterCity_Museum_1F",
-    "SaffronCity_PokemonTrainerFanClub",
-    "SaffronCity_PokemonTrainerFanClub",
-    "ViridianCity",
-    "ViridianCity_Mart",
-    "PalletTown",
-    "PalletTown_ProfessorOaksLab",
-    "Route22",
-    "SixIsland_DottedHole_SapphireRoom",
-    "IndigoPlateau_Exterior",
-    # The early-game scenes the audit now covers (M746): the Cerulean rival's
-    # exit, Mt. Moon's fossil pair, Route 24's Rocket and Bill's teleporter —
-    # the four early maps whose runnable scripts name movements of their own.
-    "CeruleanCity",
-    "MtMoon_B2F",
-    "Route24",
-    "Route25_SeaCottage",
-]
+# Every map's own movements (M748). This used to be a hand-kept list of "the
+# maps whose cutscenes the port plays today", which meant a scene the executor
+# *did* run played without its movements: a `label` the asset did not carry is
+# a no-op at the field, and the audit could only name the ones it knew to look
+# for. All 356 of them compile with the instruction families below, so the map
+# set is now the decomp's own `data/maps/*/scripts.inc`.
+MAPS_FROM_DECOMP = True
+
+# The maps to skip when that glob is on: the link rooms' scenes are the Cable
+# Club's, which this single-player port does not run at all.
+MAPS_EXCLUDED = {
+    "BattleColosseum_2P",
+    "BattleColosseum_4P",
+    "TradeCenter",
+    "RecordCorner",
+    "UnionRoom",
+}
 
 # The shared script files that define movement labels outside
 # `data/scripts/movement.inc`: the move tutors keep the teaching NPC's
@@ -58,6 +53,16 @@ SHARED_FILES = [
     # data/scripts/pkmn_center_nurse.inc:63-66): the healing scene's own bow
     # and the whiteout wake-up's (M707).
     ("data", "scripts", "pkmn_center_nurse.inc"),
+    # Three more that only the audit could see (M748): the Seagallop harbors'
+    # landing step (data/scripts/seagallop.inc:126) and Route 23's walk down
+    # the badge-check corridor (data/scripts/route23.inc:210)…
+    ("data", "scripts", "seagallop.inc"),
+    ("data", "scripts", "route23.inc"),
+    # …and the two the whole-corpus pass turned up: the Pokémon Centers'
+    # link-room attendants' own steps (data/scripts/cable_club.inc:525-546)
+    # and the ROCK SMASH scene's break (data/scripts/field_moves.inc:98).
+    ("data", "scripts", "cable_club.inc"),
+    ("data", "scripts", "field_moves.inc"),
 ]
 
 # The instruction families the executor understands (M560/M562). Anything else
@@ -154,7 +159,12 @@ def collect(decomp):
         common.update({k: keep(k, v) for k, v in sequences(path, {}).items()})
     common = {k: v for k, v in common.items() if v is not None and not k.startswith("@")}
     maps = {}
-    for mapname in sorted(set(MAPS)):
+    if MAPS_FROM_DECOMP:
+        names = sorted(p.parent.name for p in (Path(decomp) / "data" / "maps").glob("*/scripts.inc"))
+        mapnames = [n for n in names if n not in MAPS_EXCLUDED]
+    else:
+        mapnames = sorted(set(MAPS))
+    for mapname in mapnames:
         path = Path(decomp) / "data" / "maps" / mapname / "scripts.inc"
         if not path.exists():
             continue
