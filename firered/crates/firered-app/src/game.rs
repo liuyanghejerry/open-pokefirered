@@ -8660,10 +8660,11 @@ pub struct FireRedGame {
     /// the Pewter Center's "Mystery Event Club" woman records, and what the
     /// trainer card prints (M742).
     pub easy_chat_profile: Vec<String>,
-    /// `msgbox`/`message` labels the corpus does not carry, in the order the
-    /// scripts reached them (M742): a run that hit one ended early, and the
-    /// hint names it. Transient — the audit is the permanent record.
-    pub script_text_gaps: Vec<String>,
+    /// Labels the corpus does not carry, in the order the scripts reached them:
+    /// a `msgbox`/`message` text (M742, the run ends there) or an
+    /// `applymovement` sequence (M746, the movement is dropped). Transient —
+    /// the audit is the permanent record.
+    pub script_gaps: Vec<String>,
     /// `gSaveBlock2Ptr->playerGender`: false = male, the only value the port's
     /// own intro can produce so far (no gender question is built yet); the
     /// MAIL screen's `sGenderPals` and the summary's colours read it.
@@ -9102,7 +9103,7 @@ money: 3000,
             save_dialog: None,
             player_name: String::new(),
             easy_chat_profile: Vec::new(),
-            script_text_gaps: Vec::new(),
+            script_gaps: Vec::new(),
             player_female: false,
             rival_name: String::new(),
             got_bike: false,
@@ -13026,18 +13027,19 @@ money: 3000,
         self.start_script(label, owner)
     }
 
-    /// A `msgbox`/`message` whose label the corpus does not carry: the box
-    /// would have nothing to print, so the miss is named here (once per label)
-    /// and the run ends. `verify_script_coverage.py` already fails on a
-    /// runnable script whose text label is missing; this is the runtime's own
-    /// record, for a label that reached the field anyway (M742).
-    fn note_script_text_gap(&mut self, label: &str) {
-        if self.script_text_gaps.iter().any(|g| g == label) {
+    /// A label the corpus does not carry: the miss is named here (once per
+    /// label) instead of failing silently. A `msgbox`/`message` text (M742)
+    /// ends the run where the box would have opened; an `applymovement`
+    /// sequence (M746) is dropped. `verify_script_coverage.py` is the
+    /// permanent record; this is the runtime's own, for a label that reached
+    /// the field anyway.
+    fn note_script_gap(&mut self, label: &str) {
+        if self.script_gaps.iter().any(|g| g == label) {
             return;
         }
-        self.script_text_gaps.push(label.to_string());
+        self.script_gaps.push(label.to_string());
         #[cfg(debug_assertions)]
-        eprintln!("script text gap: `{label}` is not in the corpus");
+        eprintln!("script gap: `{label}` is not in the corpus");
     }
 
     /// Start any compiled script — object event or coord/bg trigger (M579).
@@ -13705,7 +13707,7 @@ money: 3000,
                     // what hid `Text_IdLoveToHearYourProfile` behind a
                     // single-colon label for a while (M742), so the miss is
                     // named and kept for the tests to read.
-                    self.note_script_text_gap(arg(0));
+                    self.note_script_gap(arg(0));
                     return ScriptFlow::Done;
                 };
                 // `{STR_VAR_n}` is the script string buffer the `buffer*`
@@ -13913,8 +13915,12 @@ money: 3000,
                         let seq = firered_data::movement::MovementSet::shared()
                             .sequence(&self.map.name().to_string(), &label)
                             .map(|s| s.to_vec());
-                        if let Some(seq) = seq {
-                            self.movements.push(MovementTask::new(Some(i), seq));
+                        match seq {
+                            Some(seq) => self.movements.push(MovementTask::new(Some(i), seq)),
+                            // A sequence the asset does not carry: the scene
+                            // plays on without it, and the miss is named
+                            // rather than silent (M746).
+                            None => self.note_script_gap(&label),
                         }
                     }
                     ScriptObject::None | ScriptObject::Other(_) => {}
@@ -17049,6 +17055,7 @@ money: 3000,
             .sequence(&map, label)
             .map(|s| s.to_vec())
         else {
+            self.note_script_gap(label);
             return;
         };
         let target = match who {
@@ -41068,7 +41075,7 @@ mod tests {
         assert!(g.has_flag("FLAG_SYS_SET_TRAINER_CARD_PROFILE"), "the flag is set");
         assert_eq!(g.vars.get("VAR_0x8004"), 1, "the typed words are not the passphrase");
         assert!(g.easy_chat_profile.is_empty(), "nothing was recorded");
-        assert!(g.script_text_gaps.is_empty(), "every line she says is in the corpus");
+        assert!(g.script_gaps.is_empty(), "every line she says is in the corpus");
         // `EventScript_CancelGiveProfile`'s own line, from the corpus. Each
         // press gets a settle frame: a press in the frame a script *ends* would
         // start the woman again instead (the field's own A handling).
@@ -41361,6 +41368,43 @@ mod tests {
         );
     }
 
+    /// M746 — an `applymovement` whose sequence the asset does not carry plays
+    /// *nothing*, and the miss is named instead of staying silent. The early
+    /// maps' own scenes are audited for it (`verify_script_coverage.py`), this
+    /// is the runtime's own record.
+    #[test]
+    fn a_movement_label_the_asset_lacks_is_recorded() {
+        let root = "PalletTown_EventScript_FatMan";
+        let run = || ScriptRun {
+            label: root.to_string(),
+            owner: None,
+            frames: vec![(root.to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        };
+        // A real early-map sequence: the Cerulean rival's own exit walk (M746).
+        let mut g = game_on("CeruleanCity", 20, 20);
+        g.script_run = Some(run());
+        g.stub_stmt = Some(firered_data::object_scripts::Stmt {
+            cmd: "applymovement",
+            args: vec!["LOCALID_PLAYER", "CeruleanCity_Movement_RivalExit"],
+        });
+        g.tick_script_run();
+        assert!(!g.movements.is_empty(), "the sequence is playing");
+        assert!(g.script_gaps.is_empty(), "and nothing is missing: {:?}", g.script_gaps);
+        // A label the asset does not carry: the scene goes on, the miss named.
+        let mut g = game_on("CeruleanCity", 20, 20);
+        g.script_run = Some(run());
+        g.stub_stmt = Some(firered_data::object_scripts::Stmt {
+            cmd: "applymovement",
+            args: vec!["LOCALID_PLAYER", "CeruleanCity_Movement_NotInTheAsset"],
+        });
+        g.tick_script_run();
+        assert!(g.movements.is_empty(), "nothing to play");
+        assert_eq!(g.script_gaps, ["CeruleanCity_Movement_NotInTheAsset"]);
+    }
+
     /// A `msgbox` whose label the corpus does not carry is named and the run
     /// ends (M742) — the silent version of this is what hid the profile
     /// woman's own text behind a single-colon label.
@@ -41385,7 +41429,7 @@ mod tests {
             matches!(g.step_script(&mut run), ScriptFlow::Done),
             "the run ends where the box would have opened"
         );
-        assert_eq!(g.script_text_gaps, ["Text_NotInTheCorpus"], "and the miss is named");
+        assert_eq!(g.script_gaps, ["Text_NotInTheCorpus"], "and the miss is named");
         assert!(g.dialogue.is_none(), "no box opened");
     }
 

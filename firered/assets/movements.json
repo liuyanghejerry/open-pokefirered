@@ -138,6 +138,80 @@
   ]
  },
  "maps": {
+  "CeruleanCity": {
+   "CeruleanCity_Movement_PlayerWatchRivalExit": [
+    "delay_16",
+    "delay_8",
+    "walk_in_place_faster_right",
+    "delay_16",
+    "walk_in_place_faster_down",
+    "step_end"
+   ],
+   "CeruleanCity_Movement_PlayerWatchRivalExitRight": [
+    "delay_16",
+    "delay_8",
+    "walk_in_place_faster_left",
+    "delay_16",
+    "walk_in_place_faster_down",
+    "step_end"
+   ],
+   "CeruleanCity_Movement_RivalEnter": [
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "step_end"
+   ],
+   "CeruleanCity_Movement_RivalExit": [
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "step_end"
+   ],
+   "CeruleanCity_Movement_RivalStartExit": [
+    "walk_right",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "delay_16",
+    "delay_16",
+    "walk_left",
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "step_end"
+   ],
+   "CeruleanCity_Movement_RivalStartExitRight": [
+    "walk_left",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "delay_16",
+    "delay_16",
+    "walk_right",
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "step_end"
+   ]
+  },
   "IndigoPlateau_Exterior": {
    "IndigoPlateau_Exterior_Movement_OakExitBuilding": [
     "walk_down",
@@ -239,6 +313,21 @@
     "walk_fast_down",
     "walk_fast_down",
     "walk_fast_down",
+    "step_end"
+   ]
+  },
+  "MtMoon_B2F": {
+   "MtMoon_B2F_Movement_MiguelToDomeFossil": [
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "step_end"
+   ],
+   "MtMoon_B2F_Movement_MiguelToHelixFossil": [
+    "walk_right",
+    "walk_up",
+    "walk_up",
+    "walk_up",
     "step_end"
    ]
   },
@@ -2124,6 +2213,72 @@
     "walk_right",
     "walk_right",
     "walk_in_place_faster_down",
+    "step_end"
+   ]
+  },
+  "Route24": {
+   "Route24_MapScripts": [
+    "step_end"
+   ],
+   "Route24_Movement_RocketApproachPlayer": [
+    "walk_left",
+    "step_end"
+   ],
+   "Route24_Movement_RocketWalkBackToPos": [
+    "walk_right",
+    "walk_in_place_faster_left",
+    "step_end"
+   ],
+   "Route24_Movement_WalkDown": [
+    "walk_down",
+    "step_end"
+   ]
+  },
+  "Route25_SeaCottage": {
+   "Route25_SeaCottage_Movement_BillEnterTeleporter": [
+    "walk_up",
+    "step_end"
+   ],
+   "Route25_SeaCottage_Movement_BillExitTeleporter": [
+    "walk_down",
+    "step_end"
+   ],
+   "Route25_SeaCottage_Movement_BillWalkToMiddleOfRoom": [
+    "walk_right",
+    "walk_right",
+    "walk_right",
+    "walk_right",
+    "walk_down",
+    "walk_down",
+    "step_end"
+   ],
+   "Route25_SeaCottage_Movement_BillWalkToTeleporter": [
+    "walk_up",
+    "walk_up",
+    "step_end"
+   ],
+   "Route25_SeaCottage_Movement_BillWalkToTeleporterSouth": [
+    "walk_right",
+    "walk_up",
+    "walk_up",
+    "walk_left",
+    "walk_in_place_faster_up",
+    "step_end"
+   ],
+   "Route25_SeaCottage_Movement_CameraPanBackFromTeleporters": [
+    "delay_16",
+    "delay_16",
+    "walk_down",
+    "walk_down",
+    "walk_left",
+    "walk_left",
+    "step_end"
+   ],
+   "Route25_SeaCottage_Movement_CameraPanToTeleporters": [
+    "walk_up",
+    "walk_up",
+    "walk_right",
+    "walk_right",
     "step_end"
    ]
   },

@@ -29,6 +29,7 @@ TRIGGERS = ROOT / "assets" / "scripts" / "triggers.json"
 MAPS = ROOT / "assets" / "scripts" / "map_scripts.json"
 REFS = ROOT / "assets" / "scripts" / "map_references.json"
 TEXTS = ROOT / "assets" / "text" / "lines.json"
+MOVEMENTS = ROOT / "assets" / "movements.json"
 GAME = ROOT / "crates" / "firered-app" / "src" / "game.rs"
 
 # The maps the port aligns first (the reviewer's "early game"): Pallet Town
@@ -49,6 +50,17 @@ GAME = ROOT / "crates" / "firered-app" / "src" / "game.rs"
 # and the profile's own four fields landed, so she belongs to the corpus like
 # every other early-game script. The mechanism stays for the next one.
 EARLY_KNOWN_GAPS: dict = {}
+
+# Movement labels early maps name that the movement asset deliberately does not
+# carry: the sequence's own instructions are the ones the *port* plays through
+# another path (a field effect), so the label is a recorded decision rather
+# than a missing scene.
+EARLY_HAND_MOVEMENTS = {
+    "Movement_CutTreeDown":
+        "`cut_tree` + `step_end` (data/scripts/movement.inc): the tree's fall is "
+        "the field effect the port runs itself (FLDEFF_CUT_TREE), not a walking "
+        "sequence",
+}
 
 EARLY_OUT_OF_SCOPE = {
     "CableClub_OnResume": "the Union Room's wireless init (no link play in the port)",
@@ -123,6 +135,42 @@ def check(scripts=None, texts=None, rows=None, game_src=None):
     for label in sorted(missing_texts):
         problems.append(f"text label missing from the corpus: {label}")
 
+    # M746: an `applymovement` whose label the movement asset does not carry
+    # plays *nothing* — the scene goes on without it. The early maps' own
+    # scripts are checked against `movements.json` (the map's own labels plus
+    # the shared set), so that silence is audited like the text one above.
+    movements = json.loads(MOVEMENTS.read_text()) if MOVEMENTS.exists() else {}
+    shared_movements = set(movements.get("common") or {})
+    per_map = movements.get("maps") or {}
+    all_tables = [scripts, *[json.loads(path.read_text()) for path in (TRIGGERS, MAPS)]]
+    missing_moves = set()
+    hand_moves = set()
+    checked_moves = 0
+    for map_name, labels in (refs := json.loads(REFS.read_text())["references"]).items():
+        if map_name not in EARLY_MAPS:
+            continue
+        for label in labels:
+            entry = None
+            for table in all_tables:
+                entry = (table.get("scripts") or {}).get(label)
+                if isinstance(entry, dict):
+                    break
+            if not entry:
+                continue
+            for stmts in entry["stmts"].values():
+                for cmd, args in stmts:
+                    if cmd != "applymovement" or len(args) < 2:
+                        continue
+                    checked_moves += 1
+                    if args[1] in shared_movements or args[1] in (per_map.get(map_name) or {}):
+                        continue
+                    if args[1] in EARLY_HAND_MOVEMENTS:
+                        hand_moves.add(f"{map_name}: {args[1]}")
+                        continue
+                    missing_moves.add(f"{map_name}: {args[1]}")
+    for row in sorted(missing_moves):
+        problems.append(f"applymovement label missing from the movement asset: {row}")
+
     rows = rows if rows is not None else parse_rows(TABLE.read_text())
     corpus_rows = 0
     for label, text in rows:
@@ -133,6 +181,8 @@ def check(scripts=None, texts=None, rows=None, game_src=None):
             problems.append(f"story_text row {label} differs from the corpus")
 
     numbers = {
+        "early_applymovement_sites": checked_moves,
+        "early_hand_movements": sorted(hand_moves),
         "objects": scripts["objects"],
         "compiled": scripts["compiled"],
         "runnable": len(runnable),
@@ -356,6 +406,8 @@ def main():
         print("early-game script known-gap: %s" % row)
     for row in numbers.get("early_hand", []):
         print("early-game script kept hand-written: %s" % row)
+    for row in numbers.get("early_hand_movements", []):
+        print("early-game movement kept to the port's own path: %s" % row)
     if numbers.get("early_gaps"):
         print("EARLY-GAME SCRIPTS WITH GAPS (%d):" % len(numbers["early_gaps"]))
         for row in numbers["early_gaps"]:
@@ -364,6 +416,14 @@ def main():
         print(
             "early-game scripts: none missing (%d maps in scope, %d hand-written)"
             % (len(EARLY_MAPS), len(numbers.get("early_hand", [])))
+        )
+        print(
+            "early-game applymovement labels: %d sites, %d kept to the port's own path, "
+            "0 missing"
+            % (
+                numbers["early_applymovement_sites"],
+                len(numbers.get("early_hand_movements", [])),
+            )
         )
     print(
         "story_text rows reproducible from the corpus: %d (%d problems)"
