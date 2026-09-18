@@ -88,16 +88,29 @@ def m02_starter(g, ev):
     g.nav_to(12, 9)
     g.nav_to(12, 2)
     g.d.press("up")
-    g.step(20)
-    st = g.st()
-    require(st["mode"] == "dialog", f"Oak intercept did not fire: {st['mode']}")
-    text = g.interact()
-    require("Hey! Wait!" in text, f"unexpected intercept text: {text!r}")
-    g.step(30)
-    # The lab's own entry scene (M627): Oak walks in, the player follows to the
-    # ball row and the rival's four boxes run before control comes back.
-    text = g.interact()
-    require("fed up with waiting" in text, f"lab entry scene: {text!r}")
+    # Oak's grass intercept is the map's own script now (M720,
+    # `PalletTown_EventScript_OakTriggerLeft`): `delay 30`, "OAK: Hey! Wait!",
+    # `delay 85`, the exclamation and his walk-in, "It's unsafe!", then both of
+    # them through the lab door and the warp. Page the whole thing out.
+    texts = []
+    for _ in range(600):
+        st = g.st()
+        if st["map"] == "PalletTown_ProfessorOaksLab" and not st.get("script"):
+            break
+        if st["mode"] == "dialog":
+            for t in st.get("dtext") or []:
+                if t not in texts:
+                    texts.append(t)
+            g.interact()
+        else:
+            g.step(4)
+    joined = " ".join(" ".join(texts).split())
+    require("Hey! Wait!" in joined, f"Oak intercept text: {joined[:120]!r}")
+    require("tall grass" in joined, f"Oak's warning: {joined[:120]!r}")
+    # The loop pages whatever comes after the warp too — the lab's own entry
+    # scene (M718): Oak walks in, the player follows to the ball row and the
+    # rival's three boxes run before control comes back.
+    require("fed up with waiting" in joined, f"lab entry scene: {joined[-200:]!r}")
     g.settle_scene()
     require(g.pos() == ("PalletTown_ProfessorOaksLab", 6, 4),
             f"not on the lab's ball row: {g.pos()}")
@@ -735,9 +748,13 @@ def m06_forest(g, ev):
     require(st["map"] == "PewterCity", f"Pewter arrival failed: {g.pos()}")
     require("FLAG_WORLD_MAP_PEWTER_CITY" in st["flags"],
             "Pewter's OnTransition did not mark the region map")
-    # the gym guide's own trigger row (PewterCity/scripts.inc:256-282): his
-    # scene walks the player to the gym door and then he leaves
+    # The gym guide's own trigger row (PewterCity/scripts.inc:256-282): his
+    # scene walks the player to the gym door and then he leaves. The tile is
+    # often the walk's last step, so his box is still up when `nav_to`
+    # returns — page it out (the wait below only idles).
     g.nav_to(42, 22, tries=30)
+    page_scene(g)
+
     def guide_gone(_st):
         return not any(n["script"] == "PewterCity_EventScript_GymGuide"
                        for n in g.d.npcs())

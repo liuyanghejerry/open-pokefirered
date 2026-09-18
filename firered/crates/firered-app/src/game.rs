@@ -8525,7 +8525,6 @@ pub struct FireRedGame {
     /// steps (`RunMassageCooldownStepCounter`, src/field_specials.c:2067-2072).
     massage_steps: u16,
     /// Oak's intercept dialogue finished: warp into his lab (starter scene).
-    pending_oak_lab_warp: bool,
     /// Cerulean rival intro finished: start the pending rival battle.
     pending_cerulean_rival: Option<String>,
     /// Cerulean grunt intro finished: start his battle.
@@ -8890,7 +8889,6 @@ impl FireRedGame {
             escape_warp: None,
             friendship_walk_steps: 0,
             massage_steps: 500,
-            pending_oak_lab_warp: false,
             pending_cerulean_rival: None,
             pending_cerulean_grunt: false,
             story_battle: None,
@@ -15718,8 +15716,16 @@ impl FireRedGame {
         // data/maps/PalletTown_ProfessorOaksLab/map.json. Both are chains of
         // `applymovement` + `msgbox` + `trainerbattle_earlyrival`, so they run
         // off the compiled trigger table.
-        if self.map.name() == "PalletTown_ProfessorOaksLab"
-            && firered_data::object_scripts::is_trigger_runnable(script)
+        //
+        // Pallet Town's own rows go the same way since M720: the grass
+        // intercept (`…_OakTrigger{Left,Right}`) is the whole scene — Oak's
+        // `addobject`, his two boxes with the delays between them, the
+        // exclamation, `opendoor 16,13` and the warp into the lab
+        // (data/maps/PalletTown/scripts.inc:169-215).
+        if matches!(
+            self.map.name(),
+            "PalletTown" | "PalletTown_ProfessorOaksLab"
+        ) && firered_data::object_scripts::is_trigger_runnable(script)
         {
             return self.start_script(script, None);
         }
@@ -15821,28 +15827,8 @@ impl FireRedGame {
             ));
             return true;
         }
-        // Pallet Town's grass intercept (`PalletTown/scripts.inc:169-183`):
-        // Oak stops you from walking into the tall grass without a monster.
-        if script.starts_with("PalletTown_EventScript_OakTrigger") {
-            if !self.party.is_empty()
-                || self.story_flags.iter().any(|f| f == "oak_intercept_done")
-            {
-                return false;
-            }
-            self.story_flags.push("oak_intercept_done".into());
-            // OAK steps out for the interception (the trigger clears
-            // FLAG_HIDE_OAK_IN_PALLET_TOWN before his line) and leads the
-            // player into the lab (`PalletTown/EventScript_OakTrigger`, which
-            // also clears FLAG_HIDE_OAK_IN_HIS_LAB — PalletTown/scripts.inc:213).
-            self.clear_flag("FLAG_HIDE_OAK_IN_PALLET_TOWN");
-            self.clear_flag("FLAG_HIDE_OAK_IN_HIS_LAB");
-            self.actor.set_facing(Direction::Down);
-            self.dialogue = Some(Dialogue::new(
-                "OAK: Hey! Wait!\\nDon't go out!\\pOAK: It's unsafe!\\nWild POKéMON live in tall grass!\\pYou need your own POKéMON for\\nyour protection.\\pI know!\\nHere, come with me!",
-            ));
-            self.pending_oak_lab_warp = true;
-            return true;
-        }
+        // Pallet Town's grass intercept is the corpus's own now (see the
+        // PalletTown gate above, M720).
         // Cerulean City's rival ambush (`CeruleanCity/scripts.inc:16-44`): the
         // three approach tiles all hand over to the same scene.
         if script.starts_with("CeruleanCity_EventScript_RivalTrigger") {
@@ -21716,28 +21702,8 @@ impl FireRedGame {
             }
         }
 
-        // Oak's grass intercept (FRLG PalletTown_EventScript_OakTrigger*):
-        // heading for the tall-grass north exit with no POKéMON of your own,
-        // Oak stops you and leads you to the lab. The reference walks Oak in
-        // and warps into the starter scene; here the trigger plays his lines
-        // and sends the player to the lab door.
-        if self.map.name() == "PalletTown"
-            && matches!((x, y), (12, 1) | (13, 1))
-            && self.party.is_empty()
-            && !self.story_flags.iter().any(|f| f == "oak_intercept_done")
-        {
-            self.story_flags.push("oak_intercept_done".into());
-            // OAK steps out for the interception (the trigger clears
-            // FLAG_HIDE_OAK_IN_PALLET_TOWN before his line).
-            self.story_flags
-                .retain(|f| f != "hidden:FLAG_HIDE_OAK_IN_PALLET_TOWN");
-            self.actor.set_facing(Direction::Down);
-            self.dialogue = Some(Dialogue::new(
-                "OAK: Hey! Wait!\\nDon't go out!\\pOAK: It's unsafe!\\nWild POKéMON live in tall grass!\\pYou need your own POKéMON for\\nyour protection.\\pI know!\\nHere, come with me!",
-            ));
-            self.pending_oak_lab_warp = true;
-            return;
-        }
+        // Oak's grass intercept runs from the map's own trigger table now
+        // (M720, see `run_coord_script`).
         // Viridian City coord triggers (FRLG): the sleepy old man blocks the
         // south road pre-tutorial ("This is private property!"), the gym
         // doors are locked until Giovanni's return, and the route-22 side
@@ -31780,6 +31746,12 @@ mod tests {
         g.run_stmt_stub("closedoor", vec!["6", "2"]);
         let d = g.scene_door.as_ref().unwrap();
         assert!(!d.opening, "`closedoor` closes");
+        // …and its own 16 frames end the state: a closed door has nothing left
+        // to hold. A lingering one used to stall every later cutscene on the
+        // map (`tick_cutscene`'s guard) — Pallet Town's grass intercept closes
+        // the door at (16,13) just before its warp (M720).
+        idle_frames(&mut g, 20);
+        assert!(g.scene_door.is_none(), "a closed door releases the field");
     }
 
     /// M578：`goto_if_defeated` —— 华蓝市门口那个火箭队员：打赢过就走另一支。
@@ -33294,26 +33266,54 @@ mod tests {
         g.story_flags.push("pika_intro_seen".into());
         step(&mut g, GbButton::Up, STEP); // onto (12,2)...
         step(&mut g, GbButton::Up, STEP); // ...the (12,1) trigger tile
-        let d = g.dialogue.as_ref().expect("Oak's warning dialogue");
-        let text = d.text();
-        assert!(text.contains("Hey! Wait!"), "{text}");
-        assert!(text.contains("Wild POKéMON live in tall grass!"), "{text}");
-        assert!(text.contains("Here, come with me!"), "{text}");
-        // Page through it: the warp into the lab fires on close.
-        for _ in 0..30 {
-            if g.dialogue.is_none() {
+        // The scene is the corpus's own (data/maps/PalletTown/scripts.inc:
+        // 169-215): `delay 30` + `message OakDontGoOut`, `delay 85`, the
+        // player's walk-in-place and the exclamation, `addobject` for OAK and
+        // his walk-in, `msgbox OakGrassUnsafeNeedMon`, then both of them
+        // through the lab door (`opendoor 16,13` … `warp`) into the starter
+        // scene. Page it out the way a player would.
+        let mut texts: Vec<String> = Vec::new();
+        for _ in 0..4000 {
+            if g.map.name() == "PalletTown_ProfessorOaksLab" && g.script_run.is_none() {
                 break;
             }
-            press(&mut g, GbButton::A);
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text();
+                if texts.last().map(|l| *l != t).unwrap_or(true) {
+                    texts.push(t);
+                }
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 4);
+            }
         }
-        assert!(g.dialogue.is_none());
+        assert!(
+            texts.iter().any(|t| t.contains("Hey! Wait!")),
+            "OAK's first box: {texts:?}"
+        );
+        assert!(
+            texts.iter().any(|t| t.contains("Wild POKéMON live in tall grass!")),
+            "and his warning: {texts:?}"
+        );
         assert_eq!(g.map.name(), "PalletTown_ProfessorOaksLab", "led into the lab");
-        assert_eq!(g.actor.tile(), (6, 12), "starter-scene entry tile");
-        assert!(g.story_flags.iter().any(|f| f == "oak_intercept_done"));
+        // The warp lands at (6,12) and the lab's own `ON_FRAME` row takes over
+        // from there (`…_ChooseStarterScene`, M718) — the loop above pages that
+        // scene out too, so the player is on the ball row by now.
+        assert_eq!(g.actor.tile(), (6, 4), "the starter scene's own ball row");
+        assert!(
+            texts.iter().any(|t| t.contains("fed up with waiting")),
+            "the lab's entry scene ran: {texts:?}"
+        );
+        // `setvar VAR_MAP_SCENE_PALLET_TOWN_OAK, 1` disarms the trigger row;
+        // OAK goes into the lab with the player and the lab's own flag follows
+        // (`clearflag FLAG_HIDE_OAK_IN_HIS_LAB`, scripts.inc:213).
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_PALLET_TOWN_OAK"), 1);
+        assert!(g.has_flag("FLAG_HIDE_OAK_IN_PALLET_TOWN"), "he is out of the street");
+        assert!(!g.has_flag("FLAG_HIDE_OAK_IN_HIS_LAB"), "and in his lab");
         // Reaching the exit again later (post-starter) doesn't re-trigger.
         let mut g2 = fresh_game("PalletTown", 12, 2);
         g2.player_name = "RED".into();
-        g2.story_flags.push("oak_intercept_done".into());
+        g2.vars.set("VAR_MAP_SCENE_PALLET_TOWN_OAK", 1);
         let dex = firered_data::Pokedex::load();
         g2.party.push(firered_data::Mon::new(&dex, "CHARMANDER", 5, &["SCRATCH"]));
         step(&mut g2, GbButton::Up, STEP); // onto (12,1) — free to pass
@@ -49542,7 +49542,13 @@ impl FireRedGame {
         // A scene's own door (`opendoor`/`closedoor`, no warp): 16 frames.
         if let Some(mut d) = self.scene_door.take() {
             d.frame += 1;
-            if d.frame < SCENE_DOOR_FRAMES || d.hold {
+            // An *opened* door stays at its final frame until the script's
+            // `closedoor` (M578); a closing one is done once its 16 frames are
+            // up — its last frame is the plain closed tile, and a state left
+            // behind used to hold every later cutscene on the map forever
+            // (`tick_cutscene`'s own guard, M720: the Pallet Town door the
+            // grass intercept closes before its warp).
+            if d.frame < SCENE_DOOR_FRAMES || (d.hold && d.opening) {
                 self.scene_door = Some(d);
             }
         }
@@ -51129,27 +51135,9 @@ impl FireRedGame {
                 }
                 if !keep {
                     self.dialogue = None;
-                    // Oak's intercept ends by leading the player into the lab
-                    // (PalletTown_EventScript_OakTrigger warps to the starter
-                    // scene: MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB 6,12).
-                    if self.pending_oak_lab_warp {
-                        self.pending_oak_lab_warp = false;
-                        // Oak walks the player into the lab and stays there:
-                        // the trigger re-sets his town flag before the warp
-                        // (`PalletTown/scripts.inc:215 setflag FLAG_HIDE_OAK_IN_
-                        // PALLET_TOWN`), so he is not standing in the street when
-                        // the player comes back out.
-                        self.set_flag("FLAG_HIDE_OAK_IN_PALLET_TOWN");
-                        // `PalletTown/scripts.inc:212` holds the scene's own
-                        // switch: the trigger raises the map var to 1 and the
-                        // lab's OnWarp/OnFrame do the rest there (M718).
-                        self.vars.set("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 1);
-                        self.enter_map("PalletTown_ProfessorOaksLab", 6, 12);
-                        self.actor.set_facing(Direction::Up);
-                    }
                     // The fan club's first-fans scene ends by moving the
                     // club's scene var to 2.
-                    else if self.pending_fan_club_meet {
+                    if self.pending_fan_club_meet {
                         self.pending_fan_club_meet = false;
                         self.vars.set(
                             "VAR_MAP_SCENE_SAFFRON_CITY_POKEMON_TRAINER_FAN_CLUB",
