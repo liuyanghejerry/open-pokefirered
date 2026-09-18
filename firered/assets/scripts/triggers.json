@@ -1,6 +1,6 @@
 {
  "compiled": 491,
- "runnable": 466,
+ "runnable": 468,
  "scripts": {
   "BattleColosseum_2P_EventScript_PlayerSpot0": {
    "runnable": true,
@@ -24295,7 +24295,7 @@
    }
   },
   "PewterCity_Museum_1F_EventScript_AerodactylFossil": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PewterCity_Museum_1F_EventScript_AerodactylFossil": [
      [
@@ -25220,7 +25220,7 @@
    }
   },
   "PewterCity_Museum_1F_EventScript_KabutopsFossil": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PewterCity_Museum_1F_EventScript_KabutopsFossil": [
      [

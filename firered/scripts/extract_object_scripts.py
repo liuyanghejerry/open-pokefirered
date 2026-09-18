@@ -159,6 +159,8 @@ SPECIALS = frozenset(
     DrawElevatorCurrentFloorWindow
     CloseElevatorCurrentFloorWindow
     InitElevatorFloorSelectMenuPos
+    OpenMuseumFossilPic
+    CloseMuseumFossilPic
     AnimateElevator
     BrailleCursorToggle
     StartOldManTutorialBattle
