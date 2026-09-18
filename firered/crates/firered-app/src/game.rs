@@ -8270,6 +8270,9 @@ pub struct FireRedGame {
     /// The `lose_text` the running `trainerbattle` carried — handed to the
     /// battle when it starts (M693).
     pending_defeat_text: Option<String>,
+    /// The `victory_text` a `trainerbattle_earlyrival` carried: the line the
+    /// rival says when the *player* loses (`sTrainerVictorySpeech`, M704).
+    pending_victory_text: Option<String>,
     /// `OpenMuseumFossilPic`'s own picture box (M692): the Pewter Museum's
     /// fossil art ("AERODACTYL" / "KABUTOPS") over the same 8x8-tile window at
     /// (VAR_0x8005, VAR_0x8006), until `CloseMuseumFossilPic`.
@@ -8700,6 +8703,7 @@ impl FireRedGame {
             multichoice: None,
             field_mon_pic: None,
             pending_defeat_text: None,
+            pending_victory_text: None,
             field_fossil_pic: None,
             money_box: None,
             coins_box: None,
@@ -14435,6 +14439,15 @@ impl FireRedGame {
                     return ScriptFlow::Continue;
                 }
                 let flags = self.token_value(arg(1));
+                // `trainerbattle TRAINER_BATTLE_EARLY_RIVAL, …, pointer1,
+                // pointer2` (asm/macros/event.inc:731-733): pointer1 is the
+                // rival's *defeat* speech (printed when the player wins) and
+                // pointer2 the *victory* speech — only this battle mode loads
+                // it (`sEarlyRivalBattleParams`, src/battle_setup.c:155-166).
+                self.pending_defeat_text =
+                    firered_data::text_lines::line(arg(2)).map(|t| self.expand_text(t));
+                self.pending_victory_text =
+                    firered_data::text_lines::line(arg(3)).map(|t| self.expand_text(t));
                 self.early_rival_battle = Some((tid.clone(), flags));
                 self.start_trainer_battle(&tid);
                 run.last_trainer = Some(Self::base_trainer_id(&tid));
@@ -14496,8 +14509,11 @@ impl FireRedGame {
                 } else {
                     arg(2).to_string()
                 };
+                // The ROM expands the placeholders when it *prints* (src/text.c
+                // StringExpandPlaceholders); the port expands at hand-off, so
+                // the battle's pages read "BLUE: …" rather than "{RIVAL}: …".
                 self.pending_defeat_text =
-                    firered_data::text_lines::line(&lose).map(|t| t.to_string());
+                    firered_data::text_lines::line(&lose).map(|t| self.expand_text(t));
                 if let Some(text) = firered_data::text_lines::line(&intro) {
                     let p = self.player_name.clone();
                     let r = self.rival_name.clone();
@@ -18923,8 +18939,12 @@ impl FireRedGame {
     /// (`GetExpandedPlaceholder(PLACEHOLDER_ID_RIVAL)`, battle_message.c:2074).
     /// The row's own name still seeds the party personality hash
     /// (`CreateNPCTrainerParty`).
-    fn trainer_display(&self, t: &firered_data::trainers::TrainerData) -> String {
-        let name = if firered_data::trainers::class_uses_rival_name(&t.class) {
+    /// `{B_TRAINER1_NAME}` (battle_message.c:2050-2085): the row's own
+    /// `.trainerName`, except for the rival classes and the champion, whose
+    /// text carries the *save's* rival name (`GetExpandedPlaceholder(
+    /// PLACEHOLDER_ID_RIVAL)`).
+    fn trainer_name_only(&self, t: &firered_data::trainers::TrainerData) -> String {
+        if firered_data::trainers::class_uses_rival_name(&t.class) {
             if self.rival_name.is_empty() {
                 "BLUE".to_string()
             } else {
@@ -18932,7 +18952,11 @@ impl FireRedGame {
             }
         } else {
             t.name.clone()
-        };
+        }
+    }
+
+    fn trainer_display(&self, t: &firered_data::trainers::TrainerData) -> String {
+        let name = self.trainer_name_only(t);
         // `{PKMN}` is the charmap's `PK`+`MN` ligature pair (charmap.txt:51);
         // this port's text engine takes plain characters.
         let class = t.class_display.replace("{PKMN}", "PKMN");
@@ -18945,7 +18969,11 @@ impl FireRedGame {
 
     fn start_trainer_battle(&mut self, trainer_id: &str) {
         // Pre-starter guard: with no POKéMON the player can't battle anyone.
+        // The stashed speech texts go with the battle that never started —
+        // they belong to *this* macro, not to the next one.
         if self.party.is_empty() {
+            self.pending_defeat_text = None;
+            self.pending_victory_text = None;
             return;
         }
         let db = firered_data::TrainerDb::load();
@@ -19015,12 +19043,17 @@ impl FireRedGame {
         b.trainer_id = Some(trainer_id.to_string());
         b.ai_flags = ai_flags;
         b.badges = self.badge_boosts();
+        b.trainer_name_only = db
+            .get(trainer_id)
+            .map(|t| self.trainer_name_only(t))
+            .unwrap_or_else(|| trainer_id.to_string());
         b.terrain = self
             .battle_terrain(db.get(trainer_id).map(|t| t.class.as_str()))
             .id();
         b.trainer_pic = db.get(trainer_id).and_then(|t| t.pic.clone());
         b.trainer_money_mult = db.get(trainer_id).map(|t| t.money_mult as u32).unwrap_or(0);
         b.trainer_defeat_text = self.pending_defeat_text.take();
+        b.trainer_win_text = self.pending_victory_text.take();
         b.player_name = self.player_name.clone();
         b.player_money = self.money;
         b.badge_count = self.badge_count() as u8;
@@ -35678,6 +35711,7 @@ mod tests {
         // RIVAL_BATTLE_TUTORIAL, …` (PalletTown_ProfessorOaksLab/scripts.inc:
         // 333) — the tutorial flavour, so the loss heals.
         let mut g = game_on("PalletTown_ProfessorOaksLab", 5, 4);
+        g.rival_name = "BLUE".into();
         g.run_stmt_stub(
             "trainerbattle_earlyrival",
             vec![
@@ -35691,6 +35725,22 @@ mod tests {
         assert_eq!(b.trainer_id.as_deref(), Some("RIVAL_OAKS_LAB_SQUIRTLE"));
         assert!(g.dialogue.is_none(), "no intro line before the fight");
         assert_eq!(g.early_rival_battle.as_ref().unwrap().1, 3, "the flags word");
+        // Both of the macro's texts reach the battle (M704): the defeat
+        // speech (printed when the player wins) and the victory speech
+        // (`sTrainerVictorySpeech`, printed when the player loses) — with the
+        // `{RIVAL}` placeholder already expanded to the save's rival name.
+        assert_eq!(
+            b.trainer_defeat_text.as_deref(),
+            Some("WHAT?\\nUnbelievable!\\lI picked the wrong POKéMON!"),
+            "the rival's defeat line (PalletTown_ProfessorOaksLab_Text_RivalDefeat)"
+        );
+        assert_eq!(
+            b.trainer_win_text.as_deref(),
+            Some("BLUE: Yeah!\\nAm I great or what?"),
+            "the rival's victory line, {{RIVAL}} expanded"
+        );
+        assert_eq!(b.trainer_name_only, "BLUE", "the bare {{B_TRAINER1_NAME}}");
+        assert_eq!(b.loss_multistring, 1, "RIVAL_BATTLE_TUTORIAL heals after");
         // Win it: the answer is FALSE (the player was not beaten) and the
         // trainer's own flag goes up.
         if let Some(b) = g.battle.as_mut() {
@@ -35726,17 +35776,44 @@ mod tests {
         if let Some(b) = g.battle.as_mut() {
             b.player.hp = 1;
             b.enemy.attack = 500;
+            // Give the rival's mon a deep HP pool: its STRUGGLE recoil is the
+            // only thing that can faint it before the player goes down, and a
+            // fainted winner skips the recall page.
+            b.enemy.max_hp = 200;
+            b.enemy.hp = 200;
         }
+        let lost = g.battle.as_ref().expect("the rival battle opens again");
+        assert_eq!(lost.loss_multistring, 1, "the tutorial's loss heals after");
+        assert!(
+            lost.trainer_win_text.as_deref().unwrap_or("").contains("Yeah!"),
+            "the rival's victory line reaches the battle: {:?}",
+            lost.trainer_win_text
+        );
+        // The loss prints the recall and the boast inside the battle (the
+        // pages themselves are covered by battle.rs's own test); a run that
+        // never reached them would leave the script with pages pending.
+        let mut saw_recall = false;
+        let mut seen: Vec<String> = Vec::new();
         let mut input = InputState::new();
         for _ in 0..4000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
             input.release(GbButton::A);
+            if let Some(b) = g.battle.as_ref() {
+                let msg = b.message.join(" | ");
+                if !seen.last().map(|l| *l == msg).unwrap_or(false) {
+                    seen.push(format!("{msg} [loss={}]", b.printed_loss_pages()));
+                }
+                if msg.contains(", come back!") {
+                    saw_recall = true;
+                }
+            }
             if g.battle.is_none() {
                 break;
             }
         }
+        assert!(saw_recall, "the rival recalled its mon before boasting: {seen:?}");
         assert!(g.battle.is_none(), "the fight ended");
         assert_eq!(g.vars.get("VAR_RESULT"), 1, "lost: the player was beaten");
         assert_eq!(
