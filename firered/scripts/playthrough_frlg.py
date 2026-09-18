@@ -283,8 +283,34 @@ def m04_parcel(g, ev):
     ev("m04", st)
 
 
+def page_scene(g, budget=400):
+    """Tap A through a scripted scene to its own `release`, collecting every
+    box's text — the ROM's cutscenes are chains of `msgbox` + movement, so a
+    milestone that only pages one box leaves the next one standing in a box
+    it did not expect (`ReceiveDexScene` alone is a dozen)."""
+    texts = []
+    for _ in range(budget):
+        st = g.st()
+        if st["mode"] == "dialog":
+            for t in st.get("dtext") or []:
+                if t not in texts:
+                    texts.append(t)
+            g.tap("a")
+        elif st.get("script") or st.get("locked"):
+            g.step(4)   # movement / delay beats between the boxes
+        else:
+            break
+    else:
+        raise AssertionError("the scene never gave the field back")
+    return " ".join(" ".join(texts).split())
+
+
 def m05_dex(g, ev):
-    """Back to the lab: hand the parcel to Oak, receive POKéDEX + balls."""
+    """Back to the lab: hand the parcel to Oak and page through the ROM's
+    `PalletTown_ProfessorOaksLab_EventScript_ReceiveDexScene` end to end —
+    "something for me", the parcel fanfare, the ball he ordered, the rival
+    bursting in, the dex handed over with five balls, and the rival's exit
+    (data/maps/PalletTown_ProfessorOaksLab/scripts.inc:150-230)."""
     enter_warp(g, (4, 7), "down", expect_map="ViridianCity")
     # Viridian -> Route 1 -> Pallet, with the same whiteout retries
     cross_route1(g, direction="south")
@@ -295,8 +321,9 @@ def m05_dex(g, ev):
     g.face("up")
     g.d.press("a")
     g.step(6)
-    text = g.interact()
-    require("POKéDEX" in text, f"dex handout text: {text[:80]!r}")
+    text = page_scene(g)
+    require("POKéDEX" in text, f"dex handout text: {text[:120]!r}")
+    require("OAK'S PARCEL" in text, f"parcel not handed over in the scene: {text[:160]!r}")
     st = g.st()
     require("got_pokedex" in st["flags"], "got_pokedex flag missing")
     require(any(b.startswith("POKE_BALLx5") for b in st["bag"]),

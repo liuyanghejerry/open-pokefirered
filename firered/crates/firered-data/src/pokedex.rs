@@ -846,3 +846,64 @@ mod gender_tests {
         assert_eq!(gender_ratio("NOT_A_SPECIES"), 255);
     }
 }
+
+/// Prof. Oak's POKéDEX rating (`GetProfOaksRatingMessageByCount`,
+/// src/prof_pc.c:38-110): the message label is chosen by the number of caught
+/// POKéMON, and one threshold is the "complete" one — 149 caught with MEW
+/// still missing, or all 150 (`KANTO_DEX_COUNT`). The second return value is
+/// the ROM's `gSpecialVar_Result`, which picks the fanfare.
+pub fn oaks_rating(count: u16, mew_caught: bool) -> (&'static str, bool) {
+    /// The Kanto dex is 151 species (MEW included), so a "complete" dex is
+    /// 150 caught with MEW missing — or all 151.
+    const KANTO_DEX_COUNT: u16 = 151;
+    const LADDER: [(u16, &str); 15] = [
+        (10, "PokedexRating_Text_LessThan10"),
+        (20, "PokedexRating_Text_LessThan20"),
+        (30, "PokedexRating_Text_LessThan30"),
+        (40, "PokedexRating_Text_LessThan40"),
+        (50, "PokedexRating_Text_LessThan50"),
+        (60, "PokedexRating_Text_LessThan60"),
+        (70, "PokedexRating_Text_LessThan70"),
+        (80, "PokedexRating_Text_LessThan80"),
+        (90, "PokedexRating_Text_LessThan90"),
+        (100, "PokedexRating_Text_LessThan100"),
+        (110, "PokedexRating_Text_LessThan110"),
+        (120, "PokedexRating_Text_LessThan120"),
+        (130, "PokedexRating_Text_LessThan130"),
+        (140, "PokedexRating_Text_LessThan140"),
+        (150, "PokedexRating_Text_LessThan150"),
+    ];
+    for (limit, label) in LADDER {
+        if count < limit {
+            return (label, false);
+        }
+    }
+    if count == KANTO_DEX_COUNT - 1 {   // 150 caught: is MEW the one missing?
+        // MEW does not count for completing the dex (src/prof_pc.c:88-95).
+        if mew_caught {
+            return ("PokedexRating_Text_LessThan150", false);
+        }
+        return ("PokedexRating_Text_Complete", true);
+    }
+    if count == KANTO_DEX_COUNT {
+        return ("PokedexRating_Text_Complete", true);
+    }
+    ("PokedexRating_Text_LessThan10", false)
+}
+
+#[cfg(test)]
+mod rating_tests {
+    use super::oaks_rating;
+
+    #[test]
+    fn oaks_rating_follows_the_rom_ladder() {
+        assert_eq!(oaks_rating(0, false).0, "PokedexRating_Text_LessThan10");
+        assert_eq!(oaks_rating(9, false).0, "PokedexRating_Text_LessThan10");
+        assert_eq!(oaks_rating(10, false).0, "PokedexRating_Text_LessThan20");
+        assert_eq!(oaks_rating(149, false).0, "PokedexRating_Text_LessThan150");
+        // 150 caught is complete *when MEW is the one still missing*.
+        assert_eq!(oaks_rating(150, false), ("PokedexRating_Text_Complete", true));
+        assert_eq!(oaks_rating(150, true).0, "PokedexRating_Text_LessThan150");
+        assert_eq!(oaks_rating(151, true), ("PokedexRating_Text_Complete", true));
+    }
+}

@@ -118,6 +118,13 @@ SPECIALS = frozenset(
     OverworldWhiteOutGetMoneyLoss
     SetCB2WhiteOut
     Script_FadeOutMapMusic
+    SetUnlockedPokedexFlags
+    EnableNationalPokedex
+    HasAllMons
+    GetProfOaksRatingMessage
+    BackupHelpContext
+    RestoreHelpContext
+    Script_SetHelpContext
     SetUsedPkmnCenterQuestLogEvent
     IsPlayerNotInTrainerTowerLobby
     BufferUnionRoomPlayerName
