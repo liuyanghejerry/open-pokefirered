@@ -132,6 +132,7 @@ SPECIALS = frozenset(
     SetWalkingIntoSignVars
     ListMenu
     ReturnToListMenu
+    WonderNews_GetRewardInfo
     GetPartyMonSpecies
     BufferMonNickname
     GetLeadMonFriendship

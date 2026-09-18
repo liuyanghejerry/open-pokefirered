@@ -14364,6 +14364,13 @@ impl FireRedGame {
                     // national slot caught (`GetSetPokedexFlag(…, FLAG_GET_
                     // CAUGHT)`), MEW included — the rating's completeness test.
                     "HasAllMons" => u16::from(self.has_all_mons()),
+                    // `WonderNews_GetRewardInfo` (`src/wonder_news.c:68-100`):
+                    // the berry reward the saved Wonder News entitles the
+                    // player to. The port has no Mystery Gift and no saved
+                    // Wonder News, which is exactly the ROM's own first
+                    // guard (`!IsMysteryGiftEnabled()`, :73-74) — the answer
+                    // is `NEWS_REWARD_NONE` and the man says so (M725).
+                    "WonderNews_GetRewardInfo" => 0,
                     // `GetPartyMonSpecies` (src/field_specials.c:524-527):
                     // the species of `gPlayerParty[VAR_0x8004]`. An egg
                     // answers the `SPECIES_EGG` sentinel — the same id
@@ -15327,6 +15334,16 @@ impl FireRedGame {
             // `CHALLENGE_TYPE_*` and `CHALLENGE_STATUS_*`
             // (include/constants/trainer_tower.h:4-14) — the tower's scripts
             // switch on both (M579).
+            // `NEWS_REWARD_*` (include/constants/mystery_gift.h:47-53): the
+            // Wonder News man's own switch — the port's world has no Mystery
+            // Gift, so `WonderNews_GetRewardInfo` always answers NONE (M725).
+            "NEWS_REWARD_NONE" => 0,
+            "NEWS_REWARD_RECV_SMALL" => 1,
+            "NEWS_REWARD_RECV_BIG" => 2,
+            "NEWS_REWARD_WAITING" => 3,
+            "NEWS_REWARD_SENT_SMALL" => 4,
+            "NEWS_REWARD_SENT_BIG" => 5,
+            "NEWS_REWARD_AT_MAX" => 6,
             "CHALLENGE_TYPE_SINGLE" => 0,
             "CHALLENGE_TYPE_DOUBLE" => 1,
             "CHALLENGE_TYPE_KNOCKOUT" => 2,
@@ -31267,6 +31284,9 @@ mod tests {
             // M724: the script list menu (the badge describer's rows).
             "ListMenu",
             "ReturnToListMenu",
+            // M725: the Wonder News man's own (the port's world has no
+            // Mystery Gift, so it answers NEWS_REWARD_NONE).
+            "WonderNews_GetRewardInfo",
             // M722: Daisy's own four (the TOWN MAP chain's mon guards and
             // the massage).
             "GetPartyMonSpecies",
@@ -33681,6 +33701,24 @@ mod tests {
         );
         assert!(joined.contains("POKéDEX"), "{joined}");
         assert!(joined.contains("POKé BALL"), "{joined}");
+    }
+
+    /// 华蓝 4 号的那位树果人（`CeruleanCity_House4_EventScript_WonderNewsBerryMan`，
+    /// M725）走 `specialvar REWARD_TYPE, WonderNews_GetRewardInfo`：端口的世界没有
+    /// Mystery Gift / Wonder News，所以它照原作第一道闸门
+    /// （`!IsMysteryGiftEnabled()`，src/wonder_news.c:73-74）回答 `NEWS_REWARD_NONE`，
+    /// 他说"没什么有趣的事"那句。
+    #[test]
+    fn wonder_news_berry_man_answers_none() {
+        let mut g = game_on("CeruleanCity_House4", 5, 4);
+        press(&mut g, GbButton::Up); // face him at (5,3)
+        press(&mut g, GbButton::A);
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("Is nothing entertaining"), "{text}");
+        assert_eq!(g.vars.get("VAR_0x8004"), 0, "NEWS_REWARD_NONE");
+        close_box(&mut g);
+        idle_frames(&mut g, 4);
+        assert!(g.script_run.is_none(), "the scene ran out");
     }
 
     /// 华蓝市民宅的徽章讲解员（`CeruleanCity_House1_EventScript_BadgeGuy`，
