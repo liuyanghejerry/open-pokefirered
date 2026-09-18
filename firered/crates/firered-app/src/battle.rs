@@ -14071,6 +14071,35 @@ pub(crate) fn page_icon_coords(num_slots: usize, slot: usize) -> (usize, usize, 
     table[slot.min(table.len() - 1)]
 }
 
+/// The habitat page's page flip (`DexScreen_FlipCategoryPageInDirection`,
+/// src/pokedex_screen.c:2506, M672), whose two directions are *not* symmetric:
+///
+/// - to the previous page (left, `direction` 0): a sixteen-frame palette fade
+///   toward the sheet's slot 7, then the new page drawn and the fade reset to
+///   zero at once, then the ten column steps of `sDexScreenPageTurnColumns`
+///   reveal it — so the fade is over *before* the columns move;
+/// - to the next page (right, `direction` 1): the ten steps run first, on the
+///   page being left, and `case 7` then *jumps* the fade to 16 (the reference
+///   trace shows the whole field turning the fade colour in a single frame),
+///   draws the new page under it and fades 16 -> 0 over sixteen frames.
+///
+/// The fade's mask is `0x7FFF`: palette bank 15, the two bands, never fades.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct DexFlip {
+    /// true = to the previous page (the ROM's `direction` 0).
+    pub left: bool,
+    /// 0 = the columns (right) or the fade-out (left), 1 = the left's own
+    /// reveal, 2 = the right flip's fade-in over its new page.
+    pub phase: u8,
+    /// The `sDexScreenPageTurnColumns` row the columns show this frame;
+    /// None once they are through (the right flip's own fade-in).
+    pub mask: Option<u8>,
+    /// The palette fade toward the sheet's slot 7, 0..=16.
+    pub fade: u8,
+    /// The page the flip is leaving.
+    pub old: usize,
+}
+
 /// The Pokédex's habitat pages (`DexScreen_CreateCategoryListGfx`,
 /// src/pokedex_screen.c:2241): the nine habitat rows' own screen — a cream
 /// field with up to four rounded plates, each carrying the species' picture
@@ -16666,6 +16695,8 @@ pub struct StartMenu {
     pub(crate) dex_page: usize,
     /// The page's own slot cursor (`categoryCursorPosInPage`).
     pub(crate) dex_slot: usize,
+    /// The habitat page's flip animation, while it runs (M672).
+    pub(crate) dex_flip: Option<DexFlip>,
     /// OPTION page values (the game copies these back each frame).
     pub text_speed: u8,
     pub battle_anim: bool,
@@ -16880,6 +16911,7 @@ impl StartMenu {
             dex_category: 0,
             dex_page: 0,
             dex_slot: 0,
+            dex_flip: None,
             text_speed,
             battle_anim,
             battle_style_set: false,
@@ -17367,6 +17399,7 @@ impl StartMenu {
                 // `DexScreen_InputHandler_GetShoulderInput`; the port's input
                 // model carries the GBA's eight buttons only, so they are not
                 // wired here.)
+                let mut flip_started = false;
                 if let Some(back) = flip {
                     if let Some(at) = pages.iter().position(|p| *p == self.dex_page) {
                         let next = if back {
@@ -17375,11 +17408,76 @@ impl StartMenu {
                             Some(at + 1).filter(|i| *i < pages.len())
                         };
                         if let Some(next) = next {
+                            // M672: the flip runs as its own animation; the
+                            // page index moves now (the left flip's columns
+                            // carry the new page, the right one's the old —
+                            // `DexFlip::old` keeps that straight).
+                            self.dex_flip = Some(DexFlip {
+                                left: back,
+                                phase: 0,
+                                mask: Some(if back { 0 } else { 9 }),
+                                fade: 0,
+                                old: self.dex_page,
+                            });
                             self.dex_page = pages[next];
                             self.dex_slot = 0;
+                            flip_started = true;
                             sfx.play(firered_data::sfx::SE_SELECT);
                         }
                     }
+                }
+                // The press frame starts the flip; its own timers begin the
+                // frame after (the ROM's task enters the flip from its next
+                // state).
+                if flip_started {
+                    return true;
+                }
+                if let Some(mut f) = self.dex_flip {
+                    match (f.left, f.phase, f.mask) {
+                        // Left: the sixteen-frame fade-out (`case 2`).
+                        (true, 0, _) => {
+                            f.fade += 1;
+                            if f.fade >= 16 {
+                                f.phase = 1;
+                                f.mask = Some(0);
+                            }
+                        }
+                        // Right: `case 6/7`, the columns over the page being
+                        // left — rows 9 down to 1, then the ROM's own
+                        // `effect(data[0])` frame (data[0] is 7 there) with
+                        // the fade jumping straight to 16.
+                        (false, 0, Some(row)) => {
+                            if row > 1 {
+                                f.mask = Some(row - 1);
+                            } else {
+                                f.mask = Some(7);
+                                f.fade = 16;
+                                f.phase = 2;
+                            }
+                        }
+                        // Left: `case 5`'s own reveal, rows 0 up to 9 (the
+                        // fade was reset at `case 4`).
+                        (true, 1, Some(row)) => {
+                            if row == 9 {
+                                self.dex_flip = None;
+                                return true;
+                            }
+                            f.mask = Some(row + 1);
+                        }
+                        // Right: `case 9`'s fade back in over the new page
+                        // (`case 8` drew it under the frozen fade).
+                        (false, 2, _) => {
+                            f.mask = None;
+                            f.fade = f.fade.saturating_sub(1);
+                            if f.fade == 0 {
+                                self.dex_flip = None;
+                                return true;
+                            }
+                        }
+                        _ => {}
+                    }
+                    self.dex_flip = Some(f);
+                    return true;
                 }
                 if input.is_just_pressed(GbButton::A) {
                     if let Some((species, _)) = slots.get(self.dex_slot) {
@@ -18406,20 +18504,126 @@ impl StartMenu {
                     .map(|i| i + 1)
                     .unwrap_or(1);
                 let _ = page_count;
-                draw_dex_category_page(
-                    fb,
-                    &DexCategoryPage {
-                        label,
-                        page: shown - 1,
-                        page_count: total,
-                        slots: &slots,
-                        cursor: self.dex_slot,
-                        tick: self.frame,
-                        first_page: pages.first().copied(),
-                        last_page: pages.last().copied().unwrap_or(0),
-                    },
-                    icons,
-                );
+                let page_spec = |page_no: usize,
+                                 slots: &[(String, bool)],
+                                 cursor: usize|
+                 -> (usize, usize, usize, usize, Option<usize>, usize) {
+                    (
+                        page_no,
+                        total,
+                        cursor,
+                        pages.first().copied().unwrap_or(0),
+                        pages.last().copied(),
+                        pages.last().copied().unwrap_or(0),
+                    )
+                };
+                let _ = page_spec;
+                match self.dex_flip {
+                    None => {
+                        draw_dex_category_page(
+                            fb,
+                            &DexCategoryPage {
+                                label,
+                                page: shown - 1,
+                                page_count: total,
+                                slots: &slots,
+                                cursor: self.dex_slot,
+                                tick: self.frame,
+                                first_page: pages.first().copied(),
+                                last_page: pages.last().copied().unwrap_or(0),
+                            },
+                            icons,
+                        );
+                    }
+                    Some(f) => {
+                        // The columns carry one page: the one being left,
+                        // until a left flip's own reveal starts.
+                        // The columns carry the page being left until the
+                        // flip's own new page is drawn (`case 4` for a left
+                        // flip, `case 8` for a right one).
+                        let src_page = if (f.left && f.phase >= 1) || f.phase >= 2 {
+                            self.dex_page
+                        } else {
+                            f.old
+                        };
+                        let src_no = pages.iter().position(|p| *p == src_page).unwrap_or(0);
+                        let src_slots = Self::category_page_slots(
+                            self.dex_category,
+                            src_page,
+                            dex_seen,
+                            dex_caught,
+                        );
+                        let mut tmp = FrameBuffer::new(
+                            dotzuki_engine::render_config::RenderConfig::new(
+                                SCREEN_W as u32,
+                                SCREEN_H as u32,
+                            ),
+                            Rgba::rgb(0, 0, 0),
+                        );
+                        draw_dex_category_page(
+                            &mut tmp,
+                            &DexCategoryPage {
+                                label,
+                                page: src_no,
+                                page_count: total,
+                                slots: &src_slots,
+                                cursor: 0,
+                                tick: self.frame,
+                                first_page: pages.first().copied(),
+                                last_page: pages.last().copied().unwrap_or(0),
+                            },
+                            icons,
+                        );
+                        // The sheet's blank column tile (`0x00C`, slot 7).
+                        let tiles = firered_data::pokedex_gen::DEX_TILES;
+                        let tan_slot = (tiles[12 * 32] >> 4) as usize;
+                        let tp = firered_data::pokedex_gen::DEX_PALETTE[tan_slot];
+                        let tan = Rgba::rgb(tp[0], tp[1], tp[2]);
+                        let mask = f.mask.map(|row| {
+                            &firered_data::pokedex_gen::PAGE_TURN_COLUMNS
+                                [(row as usize).min(9)]
+                        });
+                        for y in 0..SCREEN_H as u32 {
+                            for x in 0..SCREEN_W as u32 {
+                                let col = (x / 8) as usize;
+                                let src = mask.map(|m| m[col]).unwrap_or(col as u8);
+                                let px = if src == 30 {
+                                    tan
+                                } else {
+                                    tmp.get_pixel((src as u32 * 8 + x % 8) as u32, y)
+                                        .unwrap_or(tan)
+                                };
+                                fb.set_pixel(x, y, px);
+                            }
+                        }
+                        // The palette fade, with the bands (bank 15) left out
+                        // of `0x7FFF`.
+                        if f.fade > 0 {
+                            let y = f.fade.min(16) as u32;
+                            for band_y in 16..SCREEN_H as u32 - 16 {
+                                for x in 0..SCREEN_W as u32 {
+                                    if let Some(px) = fb.get_pixel(x, band_y) {
+                                        let mix = |a: u8, b: u8| -> u8 {
+                                            let a5 = (a as u32) >> 3;
+                                            let b5 = (b as u32) >> 3;
+                                            let n5 = (a5 * (16 - y) + b5 * y + 8) / 16;
+                                            ((n5 << 3) | (n5 >> 2)) as u8
+                                        };
+                                        fb.set_pixel(
+                                            x,
+                                            band_y,
+                                            Rgba::rgb(
+                                                mix(px.r, tp[0]),
+                                                mix(px.g, tp[1]),
+                                                mix(px.b, tp[2]),
+                                            ),
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
             MenuState::DexArea => {
                 // The habitat page (`DexScreen_DrawMonAreaPage`, M669): the

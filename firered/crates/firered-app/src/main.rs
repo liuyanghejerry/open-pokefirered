@@ -97,6 +97,11 @@ struct Cli {
     #[arg(long, value_name = "N", conflicts_with = "dex_list")]
     dex_category: Option<usize>,
 
+    /// With --screenshot + --dex-category: press RIGHT so the habitat page
+    /// flips to its next page (M672).
+    #[arg(long)]
+    dex_flip: bool,
+
     /// With --screenshot: also write the visible window's per-cell tilemap
     /// entries (one line per 8x8 tile: screen tile, map cell, metatile, tile,
     /// palette, flips) — the port-side half of a cell-by-cell comparison with
@@ -718,6 +723,7 @@ fn main() {
             cli.dex || cli.dex_list || cli.dex_mon.is_some() || cli.dex_area || cli.dex_category.is_some(),
             cli.dex_order.as_str(),
             cli.dex_category,
+            cli.dex_flip,
             cli.dex_list || cli.dex_mon.is_some() || cli.dex_area,
             cli.dex_mon.or(cli.dex_area.then_some(0)),
             cli.dex_area,
@@ -786,6 +792,7 @@ fn screenshot(
     dex: bool,
     dex_order: &str,
     dex_category: Option<usize>,
+    dex_flip: bool,
     dex_list: bool,
     dex_mon: Option<usize>,
     dex_area: bool,
@@ -1014,6 +1021,12 @@ fn screenshot(
             for _ in 0..140 {
                 input.begin_frame();
                 game.update(&input);
+            }
+            if dex_flip {
+                input.begin_frame();
+                input.press(GbButton::Right);
+                game.update(&input);
+                input.release(GbButton::Right);
             }
         }
         if dex_list {
