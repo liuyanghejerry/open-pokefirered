@@ -87,6 +87,11 @@ struct Cli {
     #[arg(long)]
     dex_area: bool,
 
+    /// With --screenshot + --dex-list: which of the table of contents' rows
+    /// to open (numerical, atoz, type, lightest, smallest).
+    #[arg(long, value_name = "MODE", default_value = "numerical")]
+    dex_order: String,
+
     /// With --screenshot: also write the visible window's per-cell tilemap
     /// entries (one line per 8x8 tile: screen tile, map cell, metatile, tile,
     /// palette, flips) — the port-side half of a cell-by-cell comparison with
@@ -706,6 +711,7 @@ fn main() {
             cli.bagmenu,
             cli.card,
             cli.dex || cli.dex_list || cli.dex_mon.is_some() || cli.dex_area,
+            cli.dex_order.as_str(),
             cli.dex_list || cli.dex_mon.is_some() || cli.dex_area,
             cli.dex_mon.or(cli.dex_area.then_some(0)),
             cli.dex_area,
@@ -772,6 +778,7 @@ fn screenshot(
     bagmenu: bool,
     card: bool,
     dex: bool,
+    dex_order: &str,
     dex_list: bool,
     dex_mon: Option<usize>,
     dex_area: bool,
@@ -982,8 +989,24 @@ fn screenshot(
             game.update(&input);
         }
         if dex_list {
-            // The contents' ▶ is on NUMERICAL MODE, so one more A opens the
-            // list; its own entry (a white fade-in) settles inside 60 frames.
+            // Walk the contents' ▶ down to the wanted row first (rows 1..14
+            // are the six that have a list behind them, in `DEX_TOC_ROWS`
+            // order), then A opens it.
+            let row = match dex_order {
+                "atoz" => 11,
+                "type" => 12,
+                "lightest" => 13,
+                "smallest" => 14,
+                _ => 0,
+            };
+            for _ in 0..row {
+                input.begin_frame();
+                input.press(GbButton::Down);
+                game.update(&input);
+                input.release(GbButton::Down);
+                input.begin_frame();
+                game.update(&input);
+            }
             input.begin_frame();
             input.press(GbButton::A);
             game.update(&input);

@@ -13846,8 +13846,10 @@ pub(crate) fn draw_trainer_card(
 pub(crate) fn draw_dex_numerical_list(
     fb: &mut FrameBuffer,
     cursor: usize,
+    rows: &[String],
     seen: &[String],
     caught: &[String],
+    header: &str,
     frame: u32,
 ) {
     use firered_data::summary::{CAUGHT_ICON_H, CAUGHT_ICON_W};
@@ -13857,8 +13859,7 @@ pub(crate) fn draw_dex_numerical_list(
         let p = pal[slot];
         Rgba::rgb(p[0], p[1], p[2])
     };
-    let names = firered_data::Pokedex::shared().species_names();
-    let rows = names.len().min(151);
+    let total = rows.len();
 
     // The header band's own line and the bottom band's control hint, both on
     // window 0/1 with palette 15 (white ink, the dark-grey shadow slot).
@@ -13869,11 +13870,9 @@ pub(crate) fn draw_dex_numerical_list(
     } else {
         0
     };
-    for (i, row) in (first..rows).take(DEX_TOC_ROWS_SHOWN).enumerate() {
+    for (i, row) in (first..total).take(DEX_TOC_ROWS_SHOWN).enumerate() {
         let y = 18 + 14 * i as i32;
-        // `species_names()` carries the species table's NONE dummy at 0, so
-        // dex number n is `names[n]` (`national_no` counts the same way).
-        let Some(species) = names.get(row + 1) else {
+        let Some(species) = rows.get(row) else {
             continue;
         };
         let is_seen = seen.iter().any(|s| s == species);
@@ -13884,7 +13883,12 @@ pub(crate) fn draw_dex_numerical_list(
         // `include/characters.h:208` → the small font's 0x108 glyph), not the
         // letters "No".
         draw_small_glyph(fb, 28, y, firered_data::NO_GLYPH, c(1), c(3));
-        draw_text_small(fb, 28 + 9, y, &format!("{:03}", row + 1), c(1), c(3));
+        // `DexScreen_PrintMonDexNo` prints the *national* number
+        // (`SpeciesToNationalPokedexNum`), which for Kanto is the dex order.
+        let no = firered_data::Pokedex::shared()
+            .national_no(species)
+            .unwrap_or(row as u16 + 1);
+        draw_text_small(fb, 28 + 9, y, &format!("{:03}", no), c(1), c(3));
         if is_caught {
             let art = firered_data::summary::caught_icon();
             for gy in 0..CAUGHT_ICON_H {
@@ -13912,7 +13916,14 @@ pub(crate) fn draw_dex_numerical_list(
                 }
             }
         }
-        let label = if is_seen { species.as_str() } else { "-----" };
+        // `gSpeciesNames` carries the Nidoran's gender glyphs, which the
+        // port's own keys spell `NIDORAN_F`/`NIDORAN_M` — the same mapping the
+        // message boxes use.
+        let label = if is_seen {
+            firered_data::pokedex::species_display_name(species)
+        } else {
+            "-----"
+        };
         draw_text_shadow_ls(fb, 72, y, label, c(1), c(3), 0);
         if row == cursor {
             draw_text_shadow_ls(fb, 20, y, "▶", c(1), c(3), 0);
@@ -13946,8 +13957,9 @@ pub(crate) fn draw_dex_numerical_list(
     pen += 8;
     draw_text_small(fb, pen, 146, cancel, band_ink, band_shadow);
 
-    // The title band's line (`gText_PokemonListNoColor`, centred).
-    let title = "POKéMON LIST";
+    // The title band's line: `gText_PokemonListNoColor` for NUMERICAL MODE,
+    // `gText_SearchNoColor` for the four characteristic lists.
+    let title = header;
     let tw: i32 = title
         .chars()
         .map(|ch| {
@@ -13972,7 +13984,7 @@ pub(crate) fn draw_dex_numerical_list(
     if first > 0 {
         draw_scroll_arrow(fb, 192, 11, 2, frame, 1);
     }
-    if first + DEX_TOC_ROWS_SHOWN < rows {
+    if first + DEX_TOC_ROWS_SHOWN < total {
         draw_scroll_arrow(fb, 192, 133, 3, frame, -1);
     }
 }
@@ -14506,7 +14518,15 @@ pub(crate) fn draw_dex_mon_page(
     // and the three-digit number 9 px later, then the name at x 28.
     draw_small_glyph(fb, 16, 32, firered_data::NO_GLYPH, ink, shadow);
     draw_text_small(fb, 25, 32, &format!("{:03}", dex_no), ink, shadow);
-    draw_text_shadow_ls(fb, 44, 32, species, ink, shadow, 0);
+    draw_text_shadow_ls(
+        fb,
+        44,
+        32,
+        firered_data::pokedex::species_display_name(species),
+        ink,
+        shadow,
+        0,
+    );
     // Category: an uncaught species prints eleven question marks instead
     // (`DexScreen_PrintMonCategory`), then ` POKéMON` follows the value.
     let category = if caught {
@@ -16291,6 +16311,10 @@ pub struct StartMenu {
     pub message: String,
     /// The species the dex's mon page is showing (`MenuState::DexDetail`).
     pub(crate) detail_species: Option<String>,
+    /// Which of the dex's ordered lists is open (`MenuState::Dex` with
+    /// `dex_list`): NUMERICAL MODE or one of the four characteristic lists
+    /// the table of contents' other rows open (M670).
+    pub(crate) dex_order: firered_data::pokedex_orders::DexOrder,
     /// OPTION page values (the game copies these back each frame).
     pub text_speed: u8,
     pub battle_anim: bool,
@@ -16501,6 +16525,7 @@ impl StartMenu {
             move_ctx: None,
             message: String::new(),
             detail_species: None,
+            dex_order: firered_data::pokedex_orders::DexOrder::default(),
             text_speed,
             battle_anim,
             battle_style_set: false,
@@ -16528,6 +16553,9 @@ impl StartMenu {
         bag: &firered_data::Bag,
         items: &firered_data::ItemDb,
         dex_seen: &[String],
+        // The characteristic lists are picks of the caught (M670's
+        // `DexOrder::species`).
+        dex_caught: &[String],
         dex_got: bool,
         party_len: usize,
         party_held: &[bool],
@@ -16792,10 +16820,24 @@ impl StartMenu {
                         .get(self.cursor)
                         .map(|(_, id)| *id)
                         .unwrap_or(LIST_HEADER);
-                    if input.is_just_pressed(GbButton::A) && item_id == 9 {
-                        // DEX_MODE(NUMERICAL_KANTO) is the one row with a page.
-                        self.dex_list = true;
-                        self.cursor = 0;
+                    // The six rows with a list behind them: NUMERICAL MODE
+                    // (9) and the four characteristic modes (10-13), each
+                    // with its own order (`DexScreen_InitListMenuForOrdered
+                    // List`, src/pokedex_screen.c:1401).
+                    let order = match item_id {
+                        9 => Some(firered_data::pokedex_orders::DexOrder::Numerical),
+                        10 => Some(firered_data::pokedex_orders::DexOrder::AToZ),
+                        11 => Some(firered_data::pokedex_orders::DexOrder::Type),
+                        12 => Some(firered_data::pokedex_orders::DexOrder::Lightest),
+                        13 => Some(firered_data::pokedex_orders::DexOrder::Smallest),
+                        _ => None,
+                    };
+                    if input.is_just_pressed(GbButton::A) {
+                        if let Some(order) = order {
+                            self.dex_order = order;
+                            self.dex_list = true;
+                            self.cursor = 0;
+                        }
                     }
                     if input.is_just_pressed(GbButton::A) && item_id == LIST_CANCEL {
                         self.state = MenuState::Root;
@@ -16811,10 +16853,11 @@ impl StartMenu {
                     self.cursor = 0;
                     return true;
                 }
-                // The list's own rows: the whole Kanto dex in numerical order
-                // (`DexScreen_CountMonsInOrderedList`, src/pokedex_screen.c:
-                // 1390), seen or not.
-                let n = firered_data::Pokedex::shared().species_names().len().min(151);
+                // The list's own rows, by the open mode: NUMERICAL MODE's
+                // whole Kanto dex (seen or not), or the four characteristic
+                // orders' seen/caught picks (`DexOrder::species`).
+                let rows = self.dex_order.species(dex_seen, dex_caught);
+                let n = rows.len();
                 if n == 0 {
                     if input.is_just_pressed(GbButton::B) || input.is_just_pressed(GbButton::Start) {
                         self.state = MenuState::Root;
@@ -16826,14 +16869,7 @@ impl StartMenu {
                     if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < n {
                         self.cursor += 1;
                     }
-                    // `species_names()` carries the table's NONE dummy at 0,
-                    // so dex number n is `names[n]` — the same off-by-one the
-                    // draw side uses.
-                    let listed = firered_data::Pokedex::shared()
-                        .species_names()
-                        .get(self.cursor + 1)
-                        .cloned()
-                        .unwrap_or_default();
+                    let listed = rows.get(self.cursor).cloned().unwrap_or_default();
                     if input.is_just_pressed(GbButton::A)
                         && dex_seen.iter().any(|s| *s == listed)
                     {
@@ -16855,10 +16891,9 @@ impl StartMenu {
                 // to the list, START plays the cry again
                 // (`DexScreen_InputHandler_StartToCry`) and A opens the
                 // habitat page (M669; the port has nothing behind it yet).
-                let names = firered_data::Pokedex::shared().species_names();
+                let rows = self.dex_order.species(dex_seen, dex_caught);
                 let seen_at = |row: usize| -> bool {
-                    names
-                        .get(row + 1)
+                    rows.get(row)
                         .map(|sp| dex_seen.iter().any(|s| s == sp))
                         .unwrap_or(false)
                 };
@@ -16871,7 +16906,7 @@ impl StartMenu {
                             }
                             i -= 1;
                         } else {
-                            if i + 1 >= names.len().min(151) {
+                            if i + 1 >= rows.len() {
                                 return row;
                             }
                             i += 1;
@@ -16897,7 +16932,7 @@ impl StartMenu {
                     }
                 }
                 if moved {
-                    self.detail_species = names.get(self.cursor + 1).cloned();
+                    self.detail_species = rows.get(self.cursor).cloned();
                 }
                 if input.is_just_pressed(GbButton::A) {
                     self.state = MenuState::DexArea;
@@ -17855,8 +17890,18 @@ impl StartMenu {
                 self.draw_option_screen(fb, self.fade.y());
             }
             MenuState::Dex if self.dex_list => {
-                // NUMERICAL MODE's own list (M667).
-                draw_dex_numerical_list(fb, self.cursor, dex_seen, dex_caught, self.frame);
+                // The open ordered list (M667's NUMERICAL MODE, and M670's
+                // four characteristic modes).
+                let rows = self.dex_order.species(dex_seen, dex_caught);
+                draw_dex_numerical_list(
+                    fb,
+                    self.cursor,
+                    &rows,
+                    dex_seen,
+                    dex_caught,
+                    self.dex_order.header(),
+                    self.frame,
+                );
             }
             MenuState::Dex => {
                 // The table of contents (`Pokedex_InitScreen`'s backgrounds
