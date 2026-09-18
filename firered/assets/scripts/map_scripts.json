@@ -654,7 +654,7 @@
   }
  },
  "maps_seen": 163,
- "runnable": 175,
+ "runnable": 178,
  "scripts": {
   "BirthIsland_Exterior_OnResume": {
    "runnable": true,
@@ -7168,7 +7168,7 @@
    }
   },
   "OneIsland_PokemonCenter_1F_OnFrame": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_RestorePrevTextColor": [
      [
@@ -10331,7 +10331,7 @@
    }
   },
   "PalletTown_RivalsHouse_OnTransition": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PalletTown_RivalsHouse_EventScript_AlreadyReceivedTownMap": [
      [
@@ -16281,7 +16281,7 @@
    }
   },
   "SeafoamIslands_B3F_OnFrame": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SeafoamIslands_B3F_EventScript_AddBoulderPresent": [
      [

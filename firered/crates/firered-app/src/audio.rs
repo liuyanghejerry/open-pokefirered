@@ -59,9 +59,9 @@ struct Voice {
     release: u32,
     age: u32,
     /// A running fade, in output frames: the ROM's `FadeOutBody`
-    /// (src/m4a.c:692-762) moves the volume a quarter step every `speed`
-    /// game frames, so a speed-4 fade-out is 16 frames and goes 64 → 48 →
-    /// 32 → 16 → 0 in `fadeOV >> FADE_VOL_SHIFT` units.
+    /// (src/m4a.c:692-762) moves the volume 4 every `speed` game frames, so
+    /// the 64-unit scale walks 64 → 60 → … → 0 in **16** steps and a speed-4
+    /// fade-out runs `64` frames.
     fade: Option<Fade>,
 }
 
@@ -100,21 +100,26 @@ impl Voice {
         self.fade.map(|f| f.vol as f32 / 64.0).unwrap_or(1.0)
     }
 
-    /// One fade tick (called once per output frame).
+    /// One fade tick (called once per output frame). The ROM's `FadeOutBody`
+    /// steps the volume *on* the `fadeOI`-th frame of each interval
+    /// (`if (--fadeOC != 0) return;`, src/m4a.c:697-700), so sixteen steps
+    /// take exactly `16 * step` frames.
     fn tick_fade(&mut self) {
         let Some(f) = &mut self.fade else { return };
+        f.left = f.left.saturating_sub(1);
         if f.left > 0 {
-            f.left -= 1;
             return;
         }
         f.left = f.step;
+        // The ROM's own step (`4 << FADE_VOL_SHIFT` of the 64-unit scale,
+        // src/m4a.c:707/715): sixteen steps cover the whole range.
         if f.up {
-            f.vol = (f.vol + 16).min(64);
+            f.vol = (f.vol + 4).min(64);
             if f.vol == 64 {
                 self.fade = None;
             }
         } else {
-            f.vol = f.vol.saturating_sub(16);
+            f.vol = f.vol.saturating_sub(4);
         }
     }
 
@@ -312,10 +317,11 @@ impl Mixer {
     }
 
     /// `m4aMPlayFadeOut` / `m4aMPlayFadeIn` (src/m4a.c:202-230 + the tick in
-    /// `FadeOutBody`, src/m4a.c:692-762): the BGM's volume moves a quarter
-    /// step every `speed` game frames. `speed` arrives in game frames and is
-    /// scaled to the device's frames here; a fade-out drops the voice once it
-    /// reaches zero (the ROM stops the tracks and pauses the player).
+    /// `FadeOutBody`, :692-762): the BGM's volume moves 4 of its 64 units
+    /// every `speed` game frames (`speed` is the ROM's `fadeOI`, so the fade
+    /// lasts `16 * speed` frames). It arrives in game frames and is scaled to
+    /// the device's frames here; a fade-out drops the voice once it reaches
+    /// zero (the ROM stops the tracks and pauses the player).
     pub fn fade_music(&mut self, speed: u8, up: bool, device_rate: u32) {
         let step = ((speed.max(1) as f32) * device_rate as f32 / 60.0).round().max(1.0) as u32;
         for v in self.voices.iter_mut().filter(|v| v.player == BGM_PLAYER) {
@@ -1031,12 +1037,13 @@ mod tests {
         assert_eq!(out.stop_id(id), 0, "stopping again cuts nothing");
     }
 
-    /// `FadeOutBGM(4)` / `FadeInBGM(4)`: the volume moves a quarter step
-    /// every `speed` *game* frames (src/m4a.c:692-762), so a speed-4 fade is
-    /// 16 frames and the voice is gone once it lands at zero; a fade-in
-    /// brings it back up.
+    /// `FadeOutBGM(4)` / `FadeInBGM(4)`: the volume moves 4 of its 64 units
+    /// every `speed` *game* frames (src/m4a.c:707/715, `FadeOutBody`
+    /// :692-762), so a speed-4 fade takes **16 steps × 4 frames = 64 frames**
+    /// and the voice is gone once it lands at zero; a fade-in brings it back
+    /// up over the same 16 steps.
     #[test]
-    fn music_fades_move_in_quarter_steps() {
+    fn music_fades_walk_the_volume_in_sixteen_steps() {
         let rate = 48_000; // the fade must be speed * rate/60 device frames
         let out = AudioOut {
             mixer: Arc::new(Mutex::new(Mixer::default())),
@@ -1049,18 +1056,18 @@ mod tests {
         out.fade_music(4, false);
         {
             let mut m = out.mixer.lock().unwrap();
-            for _ in 0..step {
+            for _ in 0..step * 8 {
                 m.next_frame();
             }
         }
-        assert!(out.music_playing(), "still fading after the first step");
+        assert!(out.music_playing(), "halfway down the fade: still playing");
         {
             let mut m = out.mixer.lock().unwrap();
-            for _ in 0..step * 4 {
+            for _ in 0..step * 8 {
                 m.next_frame();
             }
         }
-        assert!(!out.music_playing(), "a finished fade-out drops the voice");
+        assert!(!out.music_playing(), "16 steps empty the 64-unit volume");
 
         // …and a fade-in from nothing ramps back up (the ROM's FadeInBGM
         // unmutes a player that still has its tracks).
@@ -1069,7 +1076,7 @@ mod tests {
         assert!(out.music_playing());
         let mut m = out.mixer.lock().unwrap();
         let mut loudest = 0.0f32;
-        for _ in 0..step * 5 {
+        for _ in 0..step * 17 {
             let (l, _) = m.next_frame();
             loudest = loudest.max(l.abs());
         }

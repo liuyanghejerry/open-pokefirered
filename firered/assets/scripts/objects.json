@@ -2,7 +2,7 @@
  "compiled": 1250,
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1217,
+ "runnable": 1218,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "runnable": true,
@@ -50423,7 +50423,7 @@
    }
   },
   "PewterCity_PokemonCenter_1F_EventScript_Jigglypuff": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PewterCity_PokemonCenter_1F_EventScript_Jigglypuff": [
      [
@@ -111688,7 +111688,9 @@
   "call_if_defeated",
   "call_if_eq",
   "call_if_ge",
+  "call_if_gt",
   "call_if_le",
+  "call_if_lt",
   "call_if_ne",
   "call_if_not_defeated",
   "call_if_set",
@@ -111713,7 +111715,9 @@
   "end",
   "faceplayer",
   "fadedefaultbgm",
+  "fadeinbgm",
   "fadeout",
+  "fadeoutbgm",
   "fadescreen",
   "finditem",
   "getbraillestringwidth",
