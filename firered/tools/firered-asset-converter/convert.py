@@ -2813,7 +2813,18 @@ def write_pokedex_gen(gen_dir: Path, out_root: Path, ref: Path | None = None) ->
     red_arrow_pal_lines = [
         "    [0, 0, 0],",
     ] * 16
+    page_turn_lines = ["    [0; 30],"] * 10
     if ref is not None:
+        import re as _re2
+        screen_src = (ref / "src" / "pokedex_screen.c").read_text()
+        seg = screen_src.split("sDexScreenPageTurnColumns[][30] = {")[1].split("};")[0]
+        rows = _re2.findall(r"\{([^}]*)\}", seg)
+        assert len(rows) == 10, len(rows)
+        page_turn_lines = []
+        for row in rows:
+            vals = [int(v) for v in row.replace(" ", "").split(",") if v]
+            assert len(vals) == 30, len(vals)
+            page_turn_lines.append("    [" + ", ".join(str(v) for v in vals) + "],")
         seen = []
         for line in (ref / "graphics" / "interface" / "red_arrow.pal").read_text().split("\n"):
             parts = line.split()
@@ -2861,6 +2872,14 @@ def write_pokedex_gen(gen_dir: Path, out_root: Path, ref: Path | None = None) ->
         "/// tilemap each category page slot draws its rounded plate from, its",
         "/// tiles taken from the sheet above and its palette bank `slot + 5`.",
         f'pub const PAGE_ICON_TILEMAP: &[u8] = include_bytes!("{rel}/page_icon_tilemap.bin");',
+        "",
+        "/// `sDexScreenPageTurnColumns` (src/pokedex_screen.c:811-822): the",
+        "/// habitat page's flip animation, ten rows of thirty column mappings —",
+        "/// 30 blanks the column, anything else copies that column of the",
+        "/// page's buffered tilemap.",
+        "pub const PAGE_TURN_COLUMNS: [[u8; 30]; 10] = [",
+        *page_turn_lines,
+        "];",
         "",
         "/// `sDexScreen_CaughtIcon` (`graphics/pokedex/caught_marker.png`, 12x12",
         "/// 4bpp indices into the Kanto dex palette): the ball the habitat pages'",
