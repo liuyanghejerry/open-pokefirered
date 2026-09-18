@@ -1190,7 +1190,12 @@ pub struct MoveAnim<'a> {
     /// The blend registers' EVA while a `setalpha` is in force (None after
     /// `blendoff`): the animation layer mixes with the frame at eva/16
     /// (src/battle_anim.c Cmd_setalpha sets BLDCNT/BLDALPHA outright).
+    /// `setalpha`'s BLDALPHA pair: the sprite's own weight and the
+    /// background's. The hardware blends `(src * EVA + dst * EVB) / 16`, so
+    /// the destination's weight is EVB — *not* `16 - EVA` (they only coincide
+    /// when the two add up to 16, and `setalpha 12, 8` does not).
     blend_eva: Option<u8>,
+    blend_evb: Option<u8>,
     /// `invisible`/`visible` on a battler's own sprite, indexed
     /// [enemy, player] (the script names ANIM_ATTACKER/ANIM_TARGET and the
     /// battle's target side factors in).
@@ -1264,6 +1269,7 @@ impl<'a> MoveAnim<'a> {
             pending_cries: Vec::new(),
             fx_log: Vec::new(),
             blend_eva: None,
+            blend_evb: None,
             hidden: [false, false],
             battlers: [
                 BattlerAnchor {
@@ -1310,8 +1316,8 @@ impl<'a> MoveAnim<'a> {
     /// Current ShakeMon offsets: (enemy_dx, enemy_dy, player_dx, player_dy)
     /// for the frames where a mirror polarity is active.
     /// The live BLDALPHA EVA coefficient while a `setalpha` blend is in force.
-    pub fn alpha_blend(&self) -> Option<u8> {
-        self.blend_eva
+    pub fn alpha_blend(&self) -> Option<(u8, u8)> {
+        self.blend_eva.map(|eva| (eva, self.blend_evb.unwrap_or(16 - eva)))
     }
 
     /// The effect background currently up (gBattleAnimBackgroundTable index),
@@ -1808,6 +1814,7 @@ impl<'a> MoveAnim<'a> {
             "setalpha" => {
                 let evb = cmd.arg(1);
                 self.blend_eva = Some((cmd.arg(0) & 0xFF) as u8);
+                self.blend_evb = Some((evb & 0xFF) as u8);
                 self.fx(FxKind::SetAlpha(
                     (((evb & 0xFF) << 8) | (cmd.arg(0) & 0xFF)) as u32,
                 ));
@@ -1815,6 +1822,7 @@ impl<'a> MoveAnim<'a> {
             }
             "blendoff" => {
                 self.blend_eva = None;
+                self.blend_evb = None;
                 self.fx(FxKind::BlendOff);
                 self.pc += 1;
             }
@@ -2770,7 +2778,7 @@ mod tests {
         // target_is_player = true, so ANIM_TARGET (1) names the player's side.
         let mut a = MoveAnim::new(&d, "TEST", true, true, 0).unwrap();
         a.tick();
-        assert_eq!(a.alpha_blend(), Some(12), "setalpha 12,8 -> EVA 12");
+        assert_eq!(a.alpha_blend(), Some((12, 8)), "setalpha 12,8 -> EVA/EVB");
         assert_eq!(a.mon_hidden(), (false, false));
         let (_, _) = run(&mut a, 100);
         assert_eq!(a.alpha_blend(), None, "blendoff lifts the blend");
