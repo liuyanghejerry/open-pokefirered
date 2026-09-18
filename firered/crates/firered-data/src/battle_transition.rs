@@ -203,16 +203,16 @@ enum WipeState {
 /// black region grows through the first three quadrants, then holds until
 /// `ClockwiseWipe_End`'s `FadeScreenBlack` drops the screen to black for the
 /// battle.
-pub struct ClockwiseWipeState {
-    /// `gScanlineEffectRegBuffers[0]`: the windows this frame's sweep painted.
-    work: [u16; WIPE_ROWS],
-    /// `gScanlineEffectRegBuffers[1]`: the VBlank copy the scanlines read.
-    scan: [u16; WIPE_ROWS],
-    state: WipeState,
-    /// `tWipeCurrX` / `tWipeCurrY`: the sweep's own cursor.
+/// `InitBlackWipe` / `UpdateBlackWipe` (`src/battle_transition.c:2952-3040`):
+/// the cursor the clockwise wipe and the angled wipes both sweep with — a line
+/// from `(curr_x, curr_y)` to `(end_x, end_y)` whose two axes step in the
+/// ratio of their distances (`tWipeTemp` carries the fraction).
+#[derive(Clone, Copy)]
+struct BlackWipeCursor {
+    /// `tWipeCurrX` / `tWipeCurrY`.
     curr_x: i32,
     curr_y: i32,
-    /// `tWipeEndX` / `tWipeEndY`: where this frame's sweep ends.
+    /// `tWipeEndX` / `tWipeEndY`.
     end_x: i32,
     end_y: i32,
     /// `tWipeXMove` / `tWipeYMove` / `tWipeXDist` / `tWipeYDist` / `tWipeTemp`.
@@ -221,6 +221,93 @@ pub struct ClockwiseWipeState {
     x_dist: i32,
     y_dist: i32,
     temp: i32,
+}
+
+impl BlackWipeCursor {
+    fn new(end_x: i32) -> Self {
+        Self {
+            curr_x: 0,
+            curr_y: 0,
+            end_x,
+            end_y: 0,
+            x_move: 0,
+            y_move: 0,
+            x_dist: 0,
+            y_dist: 0,
+            temp: 0,
+        }
+    }
+
+    /// `InitBlackWipe`: aim the cursor at `(end_x, end_y)` and set up the
+    /// fractional stepping.
+    fn init(&mut self, start_x: i32, start_y: i32, end_x: i32, end_y: i32, step: i32) {
+        self.curr_x = start_x;
+        self.curr_y = start_y;
+        self.end_x = end_x;
+        self.end_y = end_y;
+        self.x_move = step;
+        self.y_move = step;
+        self.x_dist = end_x - start_x;
+        if self.x_dist < 0 {
+            self.x_dist = -self.x_dist;
+            self.x_move = -step;
+        }
+        self.y_dist = end_y - start_y;
+        if self.y_dist < 0 {
+            self.y_dist = -self.y_dist;
+            self.y_move = -step;
+        }
+        self.temp = 0;
+    }
+
+    /// `UpdateBlackWipe`: one cursor step, `true` once both axes reached
+    /// their end (the axes' fractional `tWipeTemp` carry keeps the cursor on
+    /// the line between the two ends).
+    fn update(&mut self, x_exact: bool, y_exact: bool) -> bool {
+        if self.x_dist > self.y_dist {
+            self.curr_x += self.x_move;
+            self.temp += self.y_dist;
+            if self.temp > self.x_dist {
+                self.curr_y += self.y_move;
+                self.temp -= self.x_dist;
+            }
+        } else {
+            self.curr_y += self.y_move;
+            self.temp += self.x_dist;
+            if self.temp > self.y_dist {
+                self.curr_x += self.x_move;
+                self.temp -= self.y_dist;
+            }
+        }
+        let mut finished = 0;
+        if (self.x_move > 0 && self.curr_x >= self.end_x)
+            || (self.x_move < 0 && self.curr_x <= self.end_x)
+        {
+            finished += 1;
+            if x_exact {
+                self.curr_x = self.end_x;
+            }
+        }
+        if (self.y_move > 0 && self.curr_y >= self.end_y)
+            || (self.y_move < 0 && self.curr_y <= self.end_y)
+        {
+            finished += 1;
+            if y_exact {
+                self.curr_y = self.end_y;
+            }
+        }
+        finished == 2
+    }
+}
+
+pub struct ClockwiseWipeState {
+    /// `gScanlineEffectRegBuffers[0]`: the windows this frame's sweep painted.
+    work: [u16; WIPE_ROWS],
+    /// `gScanlineEffectRegBuffers[1]`: the VBlank copy the scanlines read.
+    scan: [u16; WIPE_ROWS],
+    state: WipeState,
+    /// `tWipeCurrX` … `tWipeTemp`: this state's own black-wipe cursor.
+    cursor: BlackWipeCursor,
     fade_black: bool,
 }
 
@@ -230,16 +317,10 @@ impl ClockwiseWipeState {
             work: [0; WIPE_ROWS],
             scan: [win_range(WIPE_WIDTH + 3, WIPE_WIDTH + 4); WIPE_ROWS],
             state: WipeState::Init,
-            curr_x: 0,
-            curr_y: 0,
-            // `ClockwiseWipe_Init`'s `tWipeEndX = DISPLAY_WIDTH / 2`.
-            end_x: WIPE_WIDTH / 2,
-            end_y: 0,
-            x_move: 0,
-            y_move: 0,
-            x_dist: 0,
-            y_dist: 0,
-            temp: 0,
+            cursor: BlackWipeCursor::new(
+                // `ClockwiseWipe_Init`'s `tWipeEndX = DISPLAY_WIDTH / 2`.
+                WIPE_WIDTH / 2,
+            ),
             fade_black: false,
         }
     }
@@ -305,79 +386,7 @@ impl ClockwiseWipeState {
     /// which the transition shows as the backdrop. `None` when the scanline
     /// holds no window at all.
     pub fn black_span(&self, y: usize) -> Option<(i32, i32)> {
-        let value = *self.scan.get(y)?;
-        let x1 = (value >> 8) as i32;
-        let mut x2 = (value & 0xFF) as i32;
-        // GBATEK: "Garbage values of X2>240 or X1>X2 are interpreted as
-        // X2=240" — an inverted pair blackens from X1 to the right edge.
-        if x1 > x2 {
-            x2 = WIPE_WIDTH;
-        }
-        if x1 >= WIPE_WIDTH || x2 <= x1 {
-            return None;
-        }
-        Some((x1, x2.min(WIPE_WIDTH)))
-    }
-
-    /// `InitBlackWipe`: aim the cursor at `(end_x, end_y)` and set up the
-    /// fractional stepping.
-    fn init_black_wipe(&mut self, start_x: i32, start_y: i32, end_x: i32, end_y: i32, step: i32) {
-        self.curr_x = start_x;
-        self.curr_y = start_y;
-        self.end_x = end_x;
-        self.end_y = end_y;
-        self.x_move = step;
-        self.y_move = step;
-        self.x_dist = end_x - start_x;
-        if self.x_dist < 0 {
-            self.x_dist = -self.x_dist;
-            self.x_move = -step;
-        }
-        self.y_dist = end_y - start_y;
-        if self.y_dist < 0 {
-            self.y_dist = -self.y_dist;
-            self.y_move = -step;
-        }
-        self.temp = 0;
-    }
-
-    /// `UpdateBlackWipe`: one cursor step, `true` once both axes reached
-    /// their end (the axes' fractional `tWipeTemp` carry keeps the cursor on
-    /// the line between the two ends).
-    fn update_black_wipe(&mut self, x_exact: bool, y_exact: bool) -> bool {
-        if self.x_dist > self.y_dist {
-            self.curr_x += self.x_move;
-            self.temp += self.y_dist;
-            if self.temp > self.x_dist {
-                self.curr_y += self.y_move;
-                self.temp -= self.x_dist;
-            }
-        } else {
-            self.curr_y += self.y_move;
-            self.temp += self.x_dist;
-            if self.temp > self.y_dist {
-                self.curr_x += self.x_move;
-                self.temp -= self.y_dist;
-            }
-        }
-        let mut finished = 0;
-        if (self.x_move > 0 && self.curr_x >= self.end_x)
-            || (self.x_move < 0 && self.curr_x <= self.end_x)
-        {
-            finished += 1;
-            if x_exact {
-                self.curr_x = self.end_x;
-            }
-        }
-        if (self.y_move > 0 && self.curr_y >= self.end_y)
-            || (self.y_move < 0 && self.curr_y <= self.end_y)
-        {
-            finished += 1;
-            if y_exact {
-                self.curr_y = self.end_y;
-            }
-        }
-        finished == 2
+        window_span(*self.scan.get(y)?)
     }
 
     /// `do { …write… } while (!UpdateBlackWipe(…))` — the form `TopRight`,
@@ -387,7 +396,7 @@ impl ClockwiseWipeState {
         loop {
             write(self);
             guard += 1;
-            if self.update_black_wipe(true, true) || guard >= WIPE_SWEEP_LIMIT {
+            if self.cursor.update(true, true) || guard >= WIPE_SWEEP_LIMIT {
                 break;
             }
         }
@@ -405,23 +414,23 @@ impl ClockwiseWipeState {
                 break;
             }
             guard += 1;
-            finished = self.update_black_wipe(true, true);
+            finished = self.cursor.update(true, true);
         }
     }
 
     fn write_row(&mut self, start: i32, end: i32) {
-        let y = self.curr_y as usize;
+        let y = self.cursor.curr_y as usize;
         self.work[y] = win_range(start, end);
     }
 
     /// `ClockwiseWipe_TopRight`: sweep from the centre to `(tWipeEndX, 0)`,
     /// black from the centre line rightward to the cursor.
     fn top_right(&mut self) {
-        self.init_black_wipe(WIPE_WIDTH / 2, WIPE_HEIGHT / 2, self.end_x, 0, 1);
-        self.sweep_write_first(|s| s.write_row(WIPE_WIDTH / 2, s.curr_x + 1));
-        self.end_x += 32;
-        if self.end_x >= WIPE_WIDTH {
-            self.end_y = 0;
+        self.cursor.init(WIPE_WIDTH / 2, WIPE_HEIGHT / 2, self.cursor.end_x, 0, 1);
+        self.sweep_write_first(|s| s.write_row(WIPE_WIDTH / 2, s.cursor.curr_x + 1));
+        self.cursor.end_x += 32;
+        if self.cursor.end_x >= WIPE_WIDTH {
+            self.cursor.end_y = 0;
             self.state = WipeState::Right;
         }
     }
@@ -430,26 +439,26 @@ impl ClockwiseWipeState {
     /// while the target is above the middle the black runs from the centre to
     /// the cursor, past it from the cursor to the right edge.
     fn right(&mut self) {
-        self.init_black_wipe(WIPE_WIDTH / 2, WIPE_HEIGHT / 2, WIPE_WIDTH, self.end_y, 1);
+        self.cursor.init(WIPE_WIDTH / 2, WIPE_HEIGHT / 2, WIPE_WIDTH, self.cursor.end_y, 1);
         let mut start = 0;
         let mut end = 0;
         self.sweep_update_last(|s| {
             start = WIPE_WIDTH / 2;
-            end = s.curr_x + 1;
-            if s.end_y >= WIPE_HEIGHT / 2 {
-                start = s.curr_x;
+            end = s.cursor.curr_x + 1;
+            if s.cursor.end_y >= WIPE_HEIGHT / 2 {
+                start = s.cursor.curr_x;
                 end = WIPE_WIDTH;
             }
             s.write_row(start, end);
         });
-        self.end_y += 16;
-        if self.end_y >= WIPE_HEIGHT {
-            self.end_x = WIPE_WIDTH;
+        self.cursor.end_y += 16;
+        if self.cursor.end_y >= WIPE_HEIGHT {
+            self.cursor.end_x = WIPE_WIDTH;
             self.state = WipeState::Bottom;
         } else {
             // The rows below the sweep take the last window too.
-            while self.curr_y < self.end_y {
-                self.curr_y += 1;
+            while self.cursor.curr_y < self.cursor.end_y {
+                self.cursor.curr_y += 1;
                 self.write_row(start, end);
             }
         }
@@ -458,11 +467,11 @@ impl ClockwiseWipeState {
     /// `ClockwiseWipe_Bottom`: sweep from the centre to `(tWipeEndX, 160)`,
     /// black from the cursor to the right edge.
     fn bottom(&mut self) {
-        self.init_black_wipe(WIPE_WIDTH / 2, WIPE_HEIGHT / 2, self.end_x, WIPE_HEIGHT, 1);
-        self.sweep_write_first(|s| s.write_row(s.curr_x, WIPE_WIDTH));
-        self.end_x -= 32;
-        if self.end_x <= 0 {
-            self.end_y = WIPE_HEIGHT;
+        self.cursor.init(WIPE_WIDTH / 2, WIPE_HEIGHT / 2, self.cursor.end_x, WIPE_HEIGHT, 1);
+        self.sweep_write_first(|s| s.write_row(s.cursor.curr_x, WIPE_WIDTH));
+        self.cursor.end_x -= 32;
+        if self.cursor.end_x <= 0 {
+            self.cursor.end_y = WIPE_HEIGHT;
             self.state = WipeState::Left;
         }
     }
@@ -473,26 +482,26 @@ impl ClockwiseWipeState {
     /// hardware repairs to "the right half" — the ROM's own not-displayed
     /// stretch.
     fn left(&mut self) {
-        self.init_black_wipe(WIPE_WIDTH / 2, WIPE_HEIGHT / 2, 0, self.end_y, 1);
+        self.cursor.init(WIPE_WIDTH / 2, WIPE_HEIGHT / 2, 0, self.cursor.end_y, 1);
         let mut start = 0;
         let mut end = 0;
         self.sweep_update_last(|s| {
-            end = (s.work[s.curr_y as usize] & 0xFF) as i32;
-            start = s.curr_x;
-            if s.end_y <= WIPE_HEIGHT / 2 {
+            end = (s.work[s.cursor.curr_y as usize] & 0xFF) as i32;
+            start = s.cursor.curr_x;
+            if s.cursor.end_y <= WIPE_HEIGHT / 2 {
                 start = WIPE_WIDTH / 2;
-                end = s.curr_x;
+                end = s.cursor.curr_x;
             }
             s.write_row(start, end);
         });
-        self.end_y -= 16;
-        if self.end_y <= 0 {
-            self.end_x = 0;
+        self.cursor.end_y -= 16;
+        if self.cursor.end_y <= 0 {
+            self.cursor.end_x = 0;
             self.state = WipeState::TopLeft;
         } else {
             // The rows above the sweep take the last window too.
-            while self.curr_y > self.end_y {
-                self.curr_y -= 1;
+            while self.cursor.curr_y > self.cursor.end_y {
+                self.cursor.curr_y -= 1;
                 self.write_row(start, end);
             }
         }
@@ -502,18 +511,18 @@ impl ClockwiseWipeState {
     /// while the cursor is left of the centre the pair is inverted (the right
     /// half), and once it crosses, the whole row.
     fn top_left(&mut self) {
-        self.init_black_wipe(WIPE_WIDTH / 2, WIPE_HEIGHT / 2, self.end_x, 0, 1);
+        self.cursor.init(WIPE_WIDTH / 2, WIPE_HEIGHT / 2, self.cursor.end_x, 0, 1);
         self.sweep_write_first(|s| {
             let mut start = WIPE_WIDTH / 2;
-            let mut end = s.curr_x;
-            if s.curr_x >= WIPE_WIDTH / 2 {
+            let mut end = s.cursor.curr_x;
+            if s.cursor.curr_x >= WIPE_WIDTH / 2 {
                 start = 0;
                 end = WIPE_WIDTH;
             }
             s.write_row(start, end);
         });
-        self.end_x += 32;
-        if self.curr_x > WIPE_WIDTH / 2 {
+        self.cursor.end_x += 32;
+        if self.cursor.curr_x > WIPE_WIDTH / 2 {
             self.state = WipeState::End;
         }
     }
@@ -522,6 +531,183 @@ impl ClockwiseWipeState {
     /// battle behind the fade.
     pub fn faded_black(&self) -> bool {
         self.fade_black
+    }
+}
+
+/// Decode one `WIN_RANGE(X1, X2)` pair into the pixels it covers, `[x1, x2)`,
+/// as GBATEK reads the register: `X2` is "rightmost coordinate of window,
+/// plus 1", "Garbage values of X2>240 or X1>X2 are interpreted as X2=240", and
+/// the all-zero pair shows nothing.
+fn window_span(value: u16) -> Option<(i32, i32)> {
+    let x1 = (value >> 8) as i32;
+    let mut x2 = (value & 0xFF) as i32;
+    if x1 > x2 {
+        x2 = WIPE_WIDTH;
+    }
+    if x1 >= WIPE_WIDTH || x2 <= x1 {
+        return None;
+    }
+    Some((x1, x2.min(WIPE_WIDTH)))
+}
+
+/// `Task_AngledWipes`' own length: seven sweeps of a 160-to-240-step line at
+/// `AngledWipes_DoWipe`'s sixteen cursor steps a frame, plus the one-frame
+/// pause `AngledWipes_StartNext` leaves between them.
+pub const ANGLED_WIPE_FRAMES: usize = 76;
+
+/// `NUM_ANGLED_WIPES` (`src/battle_transition.c:439`): seven sweeps.
+pub const ANGLED_WIPES: usize = 7;
+
+/// `sAngledWipes_MoveData` (`:441-451`): each sweep's own line
+/// `(start_x, start_y, end_x, end_y)` and its direction — 0 closes every
+/// scanline's window from the left, 1 from the right.
+const ANGLED_WIPE_DATA: [(i32, i32, i32, i32, i32); ANGLED_WIPES] = [
+    (56, 0, 0, 160, 0),
+    (104, 160, 240, 88, 1),
+    (240, 72, 56, 0, 1),
+    (0, 32, 144, 160, 0),
+    (144, 160, 184, 0, 1),
+    (56, 0, 168, 160, 0),
+    (168, 160, 48, 0, 1),
+];
+
+/// `sAngledWipes_EndDelays` (`:453`): the pause after each sweep (the last
+/// entry is never read — the seventh sweep ends the transition).
+const ANGLED_WIPE_DELAYS: [i32; ANGLED_WIPES] = [1, 1, 1, 1, 1, 1, 0];
+
+/// `B_TRANSITION_ANGLED_WIPES` (`Task_AngledWipes`, `:2639-2745`): seven
+/// diagonal sweeps, each one *narrowing* every scanline's own window from its
+/// side (`AngledWipes_DoWipe`: `left = max(left, tWipeCurrX)` when moving down,
+/// `right = min(right, tWipeCurrX)` moving up) — the field is what is left
+/// inside the windows and everything outside them reads as the backdrop, so
+/// the screen is wiped away in angled slivers.
+pub struct AngledWipesState {
+    /// `gScanlineEffectRegBuffers[1]`: the rows' *visible* windows — the
+    /// opposite of the clockwise wipe's, since `AngledWipes_Init` sets
+    /// `winIn = WININ_WIN0_ALL` and `winOut = 0`.
+    windows: [u16; WIPE_ROWS],
+    cursor: BlackWipeCursor,
+    /// `tWipeId`: which of the seven sweeps is up.
+    wipe_id: usize,
+    /// `tDir`.
+    dir: i32,
+    /// `tDelay`: the pause between sweeps.
+    delay: i32,
+    /// `sAngledWipes_Funcs`' index.
+    state: u8,
+}
+
+impl AngledWipesState {
+    pub fn new() -> Self {
+        Self {
+            windows: [win_range(0, WIPE_WIDTH); WIPE_ROWS],
+            cursor: BlackWipeCursor::new(0),
+            wipe_id: 0,
+            dir: 0,
+            delay: 0,
+            state: 0,
+        }
+    }
+
+    /// One frame of `Task_AngledWipes`; `true` on the frame `AngledWipes_TryEnd`
+    /// runs out of sweeps and `FadeScreenBlack`s the screen.
+    pub fn step(&mut self) -> bool {
+        loop {
+            match self.state {
+                // `AngledWipes_Init` returns TRUE, so the frame falls through.
+                0 => {
+                    self.windows = [win_range(0, WIPE_WIDTH); WIPE_ROWS];
+                    self.state = 1;
+                }
+                // `AngledWipes_SetWipeData`.
+                1 => {
+                    let d = ANGLED_WIPE_DATA[self.wipe_id];
+                    self.cursor.init(d.0, d.1, d.2, d.3, 1);
+                    self.dir = d.4;
+                    self.state = 2;
+                }
+                // `AngledWipes_DoWipe`: sixteen cursor steps a frame.
+                2 => {
+                    self.do_wipe();
+                    return false;
+                }
+                // `AngledWipes_TryEnd`.
+                3 => {
+                    if self.wipe_id + 1 < ANGLED_WIPES {
+                        self.wipe_id += 1;
+                        self.delay = ANGLED_WIPE_DELAYS[self.wipe_id - 1];
+                        self.state = 4;
+                    } else {
+                        return true;
+                    }
+                }
+                // `AngledWipes_StartNext`.
+                _ => {
+                    self.delay -= 1;
+                    if self.delay == 0 {
+                        self.state = 1;
+                    } else {
+                        return false;
+                    }
+                }
+            }
+        }
+    }
+
+    /// `AngledWipes_DoWipe`'s own loop: at most sixteen steps, each writing
+    /// the cursor's row before the step that may finish the sweep.
+    fn do_wipe(&mut self) {
+        let mut finished = false;
+        for _ in 0..16 {
+            let row = self.cursor.curr_y as usize;
+            let mut left = (self.windows[row] >> 8) as i32;
+            let mut right = (self.windows[row] & 0xFF) as i32;
+            if self.dir == 0 {
+                // Moving down: the row's window closes from the left.
+                if left < self.cursor.curr_x {
+                    left = self.cursor.curr_x;
+                }
+                if left > right {
+                    left = right;
+                }
+            } else {
+                // Moving up: from the right.
+                if right > self.cursor.curr_x {
+                    right = self.cursor.curr_x;
+                }
+                if right <= left {
+                    right = left;
+                }
+            }
+            self.windows[row] = win_range(left, right);
+            if finished {
+                self.state = 3;
+                break;
+            }
+            finished = self.cursor.update(true, true);
+        }
+    }
+
+    /// `sAngledWipes_Funcs`' index, for the debug protocol.
+    pub fn phase(&self) -> u8 {
+        self.state
+    }
+
+    /// Which sweep is up (`tWipeId`).
+    pub fn wipe(&self) -> usize {
+        self.wipe_id
+    }
+
+    /// The visible span `[x1, x2)` on scanline `y` — the port blackens the
+    /// pixels outside it. `None` when the row's window is empty.
+    pub fn visible(&self, y: usize) -> Option<(i32, i32)> {
+        window_span(*self.windows.get(y)?)
+    }
+}
+
+impl Default for AngledWipesState {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -827,6 +1013,31 @@ mod tests {
             assert_eq!(w.black_span(y as usize), Some((0, 240)), "row {y}");
         }
         assert!(w.faded_black(), "ClockwiseWipe_End's FadeScreenBlack");
+    }
+
+    #[test]
+    fn the_angled_wipes_narrow_every_row_and_end() {
+        let visible_px = |w: &AngledWipesState| -> i32 {
+            (0..WIPE_HEIGHT).map(|y| w.visible(y as usize).map_or(0, |(a, b)| b - a)).sum()
+        };
+        let mut w = AngledWipesState::new();
+        assert_eq!(visible_px(&w), 240 * 160, "every row starts fully visible");
+        let mut frames = 0;
+        let mut prev = visible_px(&w);
+        loop {
+            frames += 1;
+            let done = w.step();
+            let now = visible_px(&w);
+            assert!(now <= prev, "frame {frames} grew the window: {prev} -> {now}");
+            prev = now;
+            assert_eq!(w.wipe() < ANGLED_WIPES, true, "sweep index");
+            if done {
+                break;
+            }
+            assert!(frames < 400, "the wipes never ended");
+        }
+        assert_eq!(prev, 0, "nothing is left visible");
+        assert_eq!(frames, ANGLED_WIPE_FRAMES);
     }
 
     #[test]

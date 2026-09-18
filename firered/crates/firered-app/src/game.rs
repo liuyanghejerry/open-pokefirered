@@ -872,6 +872,9 @@ pub(crate) struct TrainerIntro {
     /// `B_TRANSITION_POKEBALLS_TRAIL`'s own clock, when that is the body the
     /// row picked (M729).
     trail: Option<firered_data::battle_transition::PokeballsTrailState>,
+    /// `B_TRANSITION_ANGLED_WIPES`' own clock (M730) — the NORMAL row's second
+    /// body, which is what a trainer stronger than the player's lead gets.
+    angled: Option<firered_data::battle_transition::AngledWipesState>,
     /// The body is over and `FadeScreenBlack` has run: this frame is the black
     /// one, the next clears it and hands the frame to the battle.
     faded: bool,
@@ -9273,6 +9276,11 @@ money: 3000,
         }
         if let Some(intro) = &self.trainer_intro {
             let mut ti = json!({ "frame": intro.frame, "id": intro.transition.id() });
+            if let Some(angled) = &intro.angled {
+                // The body's own cursor: which of the seven sweeps is up and
+                // how far into it (`sAngledWipes_Funcs`' index).
+                ti["wipe"] = json!({ "id": angled.wipe(), "phase": angled.phase() });
+            }
             if let Some(trail) = &intro.trail {
                 // The five balls' own centres, so a driver can watch the
                 // trail cross (M729).
@@ -19526,7 +19534,13 @@ money: 3000,
         } else {
             None
         };
-        self.trainer_intro = Some(TrainerIntro { transition, frame: 0, trail, faded: false });
+        let angled = if transition == firered_data::battle_transition::Transition::AngledWipes {
+            Some(firered_data::battle_transition::AngledWipesState::new())
+        } else {
+            None
+        };
+        self.trainer_intro =
+            Some(TrainerIntro { transition, frame: 0, trail, angled, faded: false });
         if is_double && self.party.iter().filter(|m| m.hp > 0).count() >= 2 {
             let display = db
                 .get(trainer_id)
@@ -40157,7 +40171,12 @@ mod tests {
     /// battle the port built waits behind all of it.
     #[test]
     fn trainer_battle_intro_runs_the_blinks_then_hands_over() {
-        let mut g = game_on("Route3", 24, 10);
+        // Mt. Moon's CAVE row picks SHUFFLE here (a L6 trainer against the L5
+        // starter is not below it), and that body is still the recorded gap —
+        // so this pins the blink + handoff alone. The NORMAL row's two bodies
+        // have their own tests (`..._plays_the_pokeball_trail` /
+        // `..._plays_the_angled_wipes`).
+        let mut g = game_on("MtMoon_1F", 5, 5);
         g.start_trainer_battle("BUG_CATCHER_RICK"); // WEEDLE/CATERPIE L6
         assert!(g.battle.is_some(), "the battle is built up front");
         assert!(g.trainer_intro.is_some(), "the field keeps the frame");
@@ -40332,6 +40351,74 @@ mod tests {
         assert_eq!(last[0], if first_left { 256 } else { -16 });
         assert!(g.trainer_intro.is_none(), "the battle takes the frame");
         assert!(g.battle.is_some());
+    }
+
+    /// The `ANGLED_WIPES` body (M730) — the NORMAL row's *second* column, the
+    /// one every trainer stronger than the player's lead gets: seven diagonal
+    /// sweeps that close each scanline's window before `FadeScreenBlack`.
+    #[test]
+    fn trainer_battle_intro_plays_the_angled_wipes() {
+        let mut g = game_on("Route3", 24, 10);
+        // A L6 BUG_CATCHER against the L5 starter: 6 is not below 5, so the
+        // row's second body (the same pick the golden sight trace records).
+        g.start_trainer_battle("BUG_CATCHER_RICK");
+        let mut input = InputState::new();
+        let mut frames = 0;
+        let mut wipes = Vec::new();
+        loop {
+            input.begin_frame();
+            g.update(&input);
+            frames += 1;
+            match &g.trainer_intro {
+                Some(intro) => {
+                    if intro.frame > INTRO_BLINK_FRAMES {
+                        if let Some(angled) = &intro.angled {
+                            wipes.push(angled.wipe());
+                        }
+                    }
+                }
+                None => break,
+            }
+            assert!(frames < 300, "the intro never ended");
+        }
+        // 32 blinks, `Task_AngledWipes`' own 76 frames and the black one.
+        assert_eq!(
+            frames,
+            INTRO_BLINK_FRAMES as usize
+                + firered_data::battle_transition::ANGLED_WIPE_FRAMES
+                + 1
+        );
+        assert_eq!(wipes.first(), Some(&0), "the first sweep");
+        assert_eq!(wipes.last(), Some(&(firered_data::battle_transition::ANGLED_WIPES - 1)));
+        assert!(wipes.windows(2).all(|w| w[1] >= w[0]), "the sweeps run in order");
+        assert!(g.battle.is_some(), "the battle takes the frame next");
+    }
+
+    /// The angled wipes' own post-pass (M730): each row keeps only the span
+    /// its window still shows, everything else goes black.
+    #[test]
+    fn the_angled_wipes_draw_their_windows() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut w = firered_data::battle_transition::AngledWipesState::new();
+        // Run into the middle of the first sweep (a row's window has closed
+        // from the left by then).
+        for _ in 0..20 {
+            w.step();
+        }
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(255, 0, 0),
+        );
+        angled_wipes(&mut fb, &w);
+        let px = |fb: &FrameBuffer, x: usize, y: usize| {
+            let o = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
+        };
+        // The sweep's own line runs from (56, 0) to (0, 160) closing rows from
+        // the left, so by row 0 the closed part starts at x = 56.
+        assert_eq!(px(&fb, 0, 0), [0, 0, 0], "the row's closed left part");
+        assert_eq!(px(&fb, 100, 0), [255, 0, 0], "…and what it still shows");
+        assert_eq!(px(&fb, 0, 159), [0, 0, 0], "the bottom row by then too");
     }
 
     /// The trail's own post-pass (M729): the ball's band goes black from its
@@ -50592,6 +50679,29 @@ fn blit_rotated(fb: &mut FrameBuffer, art: &[u8], size: i32, cx: i32, cy: i32, r
     }
 }
 
+/// `B_TRANSITION_ANGLED_WIPES`' own frame (M730, src/battle_transition.c:
+/// 2639-2745): seven diagonal sweeps, each narrowing every scanline's own
+/// window from its side. `AngledWipes_Init` sets `winIn = WININ_WIN0_ALL` and
+/// `winOut = 0` — the window is what *shows* (`AngledWipes_DoWipe` writes the
+/// visible pair) — so the port paints everything *outside* the row's span
+/// black over the field's own pixels.
+fn angled_wipes(fb: &mut FrameBuffer, wipes: &firered_data::battle_transition::AngledWipesState) {
+    let w = fb.width() as i32;
+    let h = fb.height() as i32;
+    let black = [0u8, 0, 0, 0xFF];
+    for y in 0..h {
+        let span = wipes.visible(y as usize);
+        let Some(row) = fb.row_slice_mut(y as u32) else { continue };
+        for px in 0..w {
+            if span.is_some_and(|(x1, x2)| px >= x1 && px < x2) {
+                continue;
+            }
+            let slot = (px as usize) * 4;
+            row[slot..slot + 4].copy_from_slice(&black);
+        }
+    }
+}
+
 pub(crate) fn apply_black_fade(fb: &mut FrameBuffer, y: i32) {
     if y <= 0 {
         return;
@@ -51063,9 +51173,10 @@ impl FireRedGame {
             // The body (`PokeballsTrail_End` waits for its own last ball to
             // leave the screen); the row's other picks are still the recorded
             // gap and are over at once, so only their `FadeScreenBlack` shows.
-            let done = match &mut intro.trail {
-                Some(trail) => trail.step(),
-                None => true,
+            let done = match (&mut intro.trail, &mut intro.angled) {
+                (Some(trail), _) => trail.step(),
+                (None, Some(angled)) => angled.step(),
+                _ => true,
             };
             if !done {
                 return; // the body still owns the frame
@@ -55167,6 +55278,9 @@ impl FireRedGame {
         if let Some(intro) = &self.trainer_intro {
             if let Some(trail) = &intro.trail {
                 pokeballs_trail(fb, trail);
+            }
+            if let Some(angled) = &intro.angled {
+                angled_wipes(fb, angled);
             }
         }
 
