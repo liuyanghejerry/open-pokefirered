@@ -3669,6 +3669,8 @@ pub(crate) struct NameEntry {
     /// The frame the entry position last changed: `SpriteCB_Underscore`
     /// restarts its ramp whenever a slot stops being the current one.
     entry_pos_frame: u32,
+    /// The running page swap, if any (the input is dead while it lasts).
+    page_swap: Option<PageSwap>,
     /// `sAnims_Cursor` (:2342-2366): the outline box loops, and every
     /// character press plays the 16-frame squish — `cursor_squished.png` for
     /// eight frames, then `cursor_filled.png` for eight.
@@ -3695,6 +3697,27 @@ pub(crate) struct NameEntry {
     flash_incr: i32,
     flash_delay: i32,
     flash_delta: i32,
+}
+
+/// `StartPageSwapAnim`'s task (`PageSwapAnimState_1/2`, src/naming_screen.c:854-895)
+/// plus the label's own slide (`PageSwapSprite_SlideOff/SlideOn`, :1293-1321):
+/// pressing PAGE runs both at once, and only when the BG scroll is through does
+/// the page itself advance (`MainState_WaitPageSwap`, :781).
+struct PageSwap {
+    /// `tFrameCount`, stepped four a frame up to 128.
+    t: i32,
+    /// At 64 the two keyboard layers trade their front/back priorities
+    /// (`SWAP(bg1Priority, bg2Priority)`), which is what makes the incoming
+    /// page finish *in front*.
+    priorities_swapped: bool,
+    /// The label sprite's `y2`: zero, down past the box (the slide-off), then
+    /// back from -4 (the slide-on).
+    label_y2: i32,
+    /// Whether the label already wears the *new* page's art — the swap's gfx
+    /// switch happens with the slide-off, well before the page index moves.
+    label_switched: bool,
+    /// The one frame the label spends hidden at `y2 = -4`.
+    label_hidden: bool,
 }
 
 /// Keyboard pages in decomp order (`sKeyboardChars`, naming_screen.c:378-392).
@@ -3766,7 +3789,143 @@ pub(crate) const KB_PAGE_SYMBOLS: usize = 2;
 /// FRLG name buffers: 7 characters + terminator.
 const NAME_MAX: usize = 7;
 
+/// One keyboard page: its band art (`keyboard_N.bin`) and the four rows of
+/// keys `PrintKeyboardKeys` prints into it, with the page swap's own scroll
+/// applied. `v` is the ROM's `BGnVOFS`: a layer's content moves *up* by it, so
+/// the art's row `y + v` lands on screen row `y` (rows past the map are the
+/// zeroed tiles, i.e. nothing).
+fn draw_keyboard_layer(fb: &mut FrameBuffer, page: usize, v: i32, col: Rgba, shadow: Rgba) {
+    let art = match page {
+        0 => firered_data::naming_gen::KEYBOARD_1,
+        1 => firered_data::naming_gen::KEYBOARD_2,
+        _ => firered_data::naming_gen::KEYBOARD_3,
+    };
+    // The band sits at rows 75..151 of the layer, and the scroll slides that
+    // whole block to `75 - v .. 151 - v` — the ROM's own swap frames show the
+    // incoming page's rows *above* where the band normally starts, so the
+    // destination is the slid range, not the band's resting rect.
+    let top = (75 - v).max(0);
+    let bottom = (151 - v).min(SCREEN_H as i32);
+    for py in top..bottom {
+        let sy = py + v;
+        if !(0..SCREEN_H as i32).contains(&sy) {
+            continue;
+        }
+        // The band's own columns run 17..188 (`keyboard_N.bin`'s opaque
+        // extent): the last five sit under the page-swap frame at rest, and
+        // only the swap's scroll brings them out.
+        for x in 0..172i32 {
+            let px = 17 + x;
+            let o = ((sy as usize * SCREEN_W as usize) + px as usize) * 4;
+            if art[o + 3] == 0 {
+                continue;
+            }
+            fb.set_pixel(px as u32, py as u32, Rgba::new(art[o], art[o + 1], art[o + 2], 255));
+        }
+    }
+    // The keys themselves: `PrintKeyboardKeys` prints the four rows at pen
+    // (0, i*16 + 1) with FONT_NORMAL_COPY_1 — each row is one *string*
+    // ([`KB_ROWS`]), so the pen is the string's own advance: `{CLEAR n}` jumps
+    // by n and every glyph by its width (the window's own left edge is at 24).
+    for (r, row) in KB_ROWS[page].iter().enumerate() {
+        // The keys are printed into the layer at map rows 81 + 16r, so the
+        // screen shows them `v` higher (the same shift the band art gets).
+        let y = 80 + 1 + r as i32 * 16 - v;
+        let mut pen = 0i32;
+        let mut rest = *row;
+        while !rest.is_empty() {
+            if let Some(tail) = rest.strip_prefix("{CLEAR ") {
+                let (n, tail) = tail.split_once('}').unwrap_or(("", ""));
+                pen += n.parse::<i32>().unwrap_or(0);
+                rest = tail;
+                continue;
+            }
+            let ch = rest.chars().next().unwrap();
+            rest = &rest[ch.len_utf8()..];
+            let code = firered_data::LatinFont::code_char(ch);
+            let mut cell = [0u8; 4];
+            crate::battle::draw_text_shadow_ls(
+                fb,
+                24 + pen,
+                y,
+                ch.encode_utf8(&mut cell),
+                col,
+                shadow,
+                0,
+            );
+            pen += code.map(|c| firered_data::LatinFont::width(c)).unwrap_or(6) as i32;
+        }
+    }
+}
+
 impl NameEntry {
+    /// The "YOUR NAME?" box's own text and the entry line's sprites. All of it
+    /// sits on BG3 / on priority-3 OBJs — *behind* the keyboard layers, so the
+    /// page swap's scroll really does slide the band over the title and the
+    /// typed name (`WIN_TEXT_ENTRY_BOX` is a BG3 window, `sSpriteTemplate_
+    /// InputArrow`/`_Underscore` are created with `oam.priority = 3`).
+    fn draw_entry_text(&self, fb: &mut FrameBuffer) {
+        // The "YOUR NAME?" box: the title prints at the window's own (0, 1)
+        // with `sTextColorStruct`'s dark ink and light shadow — measured off the
+        // ROM's frame (ink rows 34..41 with its shadow on 42..43, from x 73).
+        let dark = text_window_ink();
+        let light = text_window_shadow();
+        // The font's own left bearing puts the ink one pixel into the cell:
+        // the ROM's "Y" starts at x 73 with the pen at 72 (measured glyph by
+        // glyph against its frame).
+        crate::battle::draw_text_shadow_ls(fb, 73, 33, &self.title, dark, light, 0);
+        // The entry line's marker and its slots are *sprites*
+        // (`sSpriteTemplate_InputArrow` / `_Underscore`,
+        // PALTAG_PAGE_SWAP_OTHERS): `CreateTextEntrySprites` (src/naming_screen.c:
+        // 1355-1375) puts the arrow's centre at `inputCharBaseXPos - 5` and the
+        // slots' at `base + 8i + 3`, both anchored four pixels up-left by the
+        // 8x8 OAM — so the arrow's ink starts at `base - 8 + x2` and a slot's
+        // bar at `base + 8i` (both measured off the ROM's own frame, with the
+        // line empty and with four letters typed).
+        // `inputCharBaseXPos` (src/naming_screen.c:492) centres the line on the
+        // screen's own slot count.
+        let base_x = (SCREEN_W as i32 - self.max as i32 * 8) / 2 + 6;
+        // `SpriteCB_InputArrow` steps its `x2` through {0,-4,-2,-1} every eight
+        // frames, the first step taken on the screen's own first frame.
+        let arrow_x2 = [-4i32, -2, -1, 0][(((self.frames.saturating_sub(1) / 8) + 1) % 4) as usize];
+        blit_intro_sprite(
+            fb,
+            firered_data::naming_gen::INPUT_ARROW,
+            8,
+            8,
+            base_x - 9 + arrow_x2,
+            52,
+        );
+        // `DrawTextEntry` prints one character per 8-pixel slot (`i * 8 + xpos
+        // + extraWidth`, src/naming_screen.c:1902-1910) — not the font's own
+        // proportional advance (and `IsWideLetter` is dead in FireRed: its
+        // `gText_AlphabetUpperLower` is the empty string, so `extraWidth` is
+        // always zero).
+        let shown: Vec<char> = self.name.chars().collect();
+        for (i, ch) in shown.iter().enumerate() {
+            let mut cell = [0u8; 4];
+            let glyph = ch.encode_utf8(&mut cell);
+            crate::battle::draw_text_shadow_ls(fb, base_x + i as i32 * 8, 49, glyph, dark, light, 0);
+        }
+        // Every slot keeps its bar — the typed characters print on the line
+        // *above* it — and the one the cursor is on bobs: the ramp holds 2, 3,
+        // 2, 1, nine frames each, while every other slot sits flat
+        // (`SpriteCB_Underscore`, src/naming_screen.c:1100-1121).
+        let pos = shown.len().min(self.max - 1);
+        let bob = [2i32, 3, 2, 1][(((self.frames - self.entry_pos_frame) / 9) % 4) as usize];
+        for slot in 0..self.max {
+            let y = 56 + if slot == pos { bob } else { 0 };
+            blit_intro_sprite(
+                fb,
+                firered_data::naming_gen::UNDERSCORE,
+                8,
+                8,
+                base_x - 1 + slot as i32 * 8,
+                y,
+            );
+        }
+    }
+
     pub fn new(rival: bool) -> Self {
         let title = if rival { "RIVAL NAME?" } else { "YOUR NAME?" };
         // `NamingScreen_Init`'s own line (src/naming_screen.c:493-497): the
@@ -3784,6 +3943,7 @@ impl NameEntry {
             max: NAME_MAX,
             frames: 0,
             entry_pos_frame: 0,
+            page_swap: None,
             cursor_anim: None,
             move_to_ok: false,
             cursor_color: 0,
@@ -3985,6 +4145,39 @@ impl NameEntry {
             self.tick_button_flash();
             return None;
         }
+        // The page swap owns the screen while it runs (`MainState_StartPageSwap`
+        // disables the input, `MainState_WaitPageSwap` re-enables it): the BG
+        // scroll steps four a frame, and the label slides with it.
+        if let Some(swap) = self.page_swap.as_mut() {
+            swap.t += 4;
+            if !swap.label_switched {
+                swap.label_y2 += 1;
+                if swap.label_y2 > 7 {
+                    swap.label_y2 = -4;
+                    swap.label_switched = true;
+                    swap.label_hidden = true;
+                }
+            } else if swap.label_hidden {
+                swap.label_hidden = false;
+                swap.label_y2 += 1;
+            } else if swap.label_y2 < 0 {
+                swap.label_y2 += 1;
+            }
+            if swap.t >= 64 {
+                swap.priorities_swapped = true;
+            }
+            if swap.t >= 128 {
+                // `MainState_WaitPageSwap`: the page advances, the cursor is
+                // clamped into the new page's own column count, and the input
+                // comes back.
+                self.page = (self.page + 1) % KB_PAGES.len();
+                self.x = self.x.min(self.column_count());
+                self.page_swap = None;
+            }
+            self.tick_cursor_clock(x_before, y_before);
+            self.tick_button_flash();
+            return None;
+        }
         // The cursor walks on `JOY_REPT`, and `HandleDpadMovement` takes a
         // *single* direction per frame: the ROM's four `if`s run in order, so
         // the last one that matches wins (RIGHT over LEFT over DOWN over UP).
@@ -4012,10 +4205,16 @@ impl NameEntry {
             if let Some(button) = self.button_at_cursor() {
                 return match button {
                     BUTTON_PAGE => {
-                        self.page = (self.page + 1) % KB_PAGES.len();
-                        // `MainState_WaitPageSwap` clamps the cursor into the
-                        // new page's own column count.
-                        self.x = self.x.min(self.column_count());
+                        // `KeyboardKeyHandler_Page` → `SwapKeyboardPage` →
+                        // `MainState_StartPageSwap`: the input goes dead, the
+                        // label starts sliding and the BG scroll begins.
+                        self.page_swap = Some(PageSwap {
+                            t: 0,
+                            priorities_swapped: false,
+                            label_y2: 0,
+                            label_switched: false,
+                            label_hidden: false,
+                        });
                         None
                     }
                     BUTTON_BACK => {
@@ -4083,9 +4282,29 @@ impl NameEntry {
         // the ROM's own blend (`BLDCNT`'s `TGT2_BG1|BG2` with `BLDALPHA(12, 8)`
         // = eight sixteenths of the front layer, src/naming_screen.c:546-547).
         blit_intro_screen(fb, firered_data::naming_gen::BACKGROUND);
-        for layer in [firered_data::naming_gen::KEYBOARD_2, firered_data::naming_gen::KEYBOARD_1] {
-            blend_screen(fb, layer, 8);
+        // The keyboard layers are drawn further down, *opaque* and one page per
+        // layer, so the page swap can slide them past each other. They are not
+        // blended with the backdrop: the ROM's bevels and letters come from the
+        // window layer, which is why the extracted art is the final colour
+        // (docs/regression-m630).
+        //
+        // The box's own icon comes *before* them: `NamingScreen_CreatePlayerIcon`
+        // gives it `oam.priority = 3` (src/naming_screen.c:1407), i.e. behind
+        // both keyboard BGs — the swap's scroll really does slide the band over
+        // the player's sprite.
+        let sheet = firered_data::SpriteSheet::player();
+        for fy in 0..32usize {
+            for fx in 0..16usize {
+                let c = sheet.pixel(0, fx, fy);
+                if c.a == 0 {
+                    continue;
+                }
+                fb.set_pixel((48 + fx as i32) as u32, (21 + fy as i32) as u32, c);
+            }
         }
+        // The title window and the entry line belong to the same layer/kind of
+        // OBJ as the icon, so they go here too.
+        self.draw_entry_text(fb);
         // The keyboard's own text colour (`sKeyboardTextColors`: the letters are
         // `{…, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY}` — white ink over the
         // dark-grey drop shadow, not the light-grey one the dialogue boxes use).
@@ -4145,51 +4364,33 @@ impl NameEntry {
         // — the ROM's own bevel (99,140,165 / 156,206,231 / 181,222,247 /
         // 74,115,140) is exactly what `keyboard_1.bin` holds
         // (docs/regression-m630).
-        let art = if self.page == 0 {
-            firered_data::naming_gen::KEYBOARD_1
-        } else {
-            firered_data::naming_gen::KEYBOARD_2
-        };
-        for y in 0..76i32 {
-            for x in 0..167i32 {
-                let (px, py) = (17 + x, 75 + y);
-                let o = ((py as usize * SCREEN_W as usize) + px as usize) * 4;
-                if art[o + 3] == 0 {
-                    continue;
+        //
+        // Two pages are on screen at once: BG1 carries the page being shown
+        // and BG2 the *next* one (`MainState_FadeIn` loads upper into BG1 and
+        // lower into BG2, `DrawKeyboardPageOnDeck` puts the new deck behind
+        // after every swap). The page swap scrolls them past each other, so
+        // both are drawn here, back to front.
+        let front = self.page;
+        let back = (self.page + 1) % KB_PAGES.len();
+        match &self.page_swap {
+            None => draw_keyboard_layer(fb, front, 0, col, shadow),
+            Some(swap) => {
+                // `Sin(t, 40)` for the layer coming in and `Sin(t + 128, 40)`
+                // for the one going out; a positive offset lifts a layer's
+                // content up (the screen shows the map `v` rows further down).
+                let t = swap.t.clamp(0, 128) as u8;
+                let v_reveal = crate::battle::sin_scaled(t, 40);
+                let v_hide = crate::battle::sin_scaled(t.wrapping_add(128), 40);
+                // `bgToReveal` starts as the *back* layer (index 0 of the
+                // ROM's own offset table) with `bgToHide` the front one, and
+                // the two trade priorities halfway through the scroll.
+                if swap.priorities_swapped {
+                    draw_keyboard_layer(fb, front, v_hide, col, shadow);
+                    draw_keyboard_layer(fb, back, v_reveal, col, shadow);
+                } else {
+                    draw_keyboard_layer(fb, back, v_reveal, col, shadow);
+                    draw_keyboard_layer(fb, front, v_hide, col, shadow);
                 }
-                fb.set_pixel(px as u32, py as u32, Rgba::new(art[o], art[o + 1], art[o + 2], 255));
-            }
-        }
-        // The keys themselves: `PrintKeyboardKeys` prints the four rows at pen
-        // (0, i*16 + 1) with FONT_NORMAL_COPY_1 — each row is one *string*
-        // ([`KB_ROWS`]), so the pen is the string's own advance: `{CLEAR n}`
-        // jumps by n and every glyph by its width (the window's own left edge
-        // sits at 24).
-        for (r, row) in KB_ROWS[self.page].iter().enumerate() {
-            let y = 80 + 1 + r as i32 * 16;
-            let mut pen = 0i32;
-            let mut rest = *row;
-            while !rest.is_empty() {
-                if let Some(tail) = rest.strip_prefix("{CLEAR ") {
-                    let (n, tail) = tail.split_once('}').unwrap_or(("", ""));
-                    pen += n.parse::<i32>().unwrap_or(0);
-                    rest = tail;
-                    continue;
-                }
-                let ch = rest.chars().next().unwrap();
-                rest = &rest[ch.len_utf8()..];
-                let code = firered_data::LatinFont::code_char(ch);
-                let mut cell = [0u8; 4];
-                crate::battle::draw_text_shadow_ls(
-                    fb,
-                    24 + pen,
-                    y,
-                    ch.encode_utf8(&mut cell),
-                    col,
-                    shadow,
-                    0,
-                );
-                pen += code.map(|c| firered_data::LatinFont::width(c)).unwrap_or(6) as i32;
             }
         }
         // The key cursor (`SpriteCB_Cursor`'s flashing box, 16x8 frames from
@@ -4274,10 +4475,19 @@ impl NameEntry {
         // blue (123,173,198) on the symbols page (page_swap_upper.pal). The
         // sheet itself is rendered in `buttons.pal` (whose entry 13 is the
         // yellow (231,222,90)), so the fill is swapped in here.
-        let swap_box = match self.page {
-            0 => Rgba::rgb(214, 156, 115),
-            1 => Rgba::rgb(148, 189, 107),
-            _ => Rgba::rgb(123, 173, 198),
+        // The label names the page the *next* press would reach, and the swap
+        // switches it to the one after that as its slide-off leaves the box
+        // (`PageSwapSprite_SlideOff` re-runs `SetPageSwapButtonGfx` with
+        // `sprite->sPage + 1`) — so a swap shows the incoming page one step
+        // ahead of the keyboard underneath it.
+        let label_page = match &self.page_swap {
+            Some(swap) if swap.label_switched => (self.page + 2) % KB_PAGES.len(),
+            _ => (self.page + 1) % KB_PAGES.len(),
+        };
+        let swap_box = match label_page {
+            0 => Rgba::rgb(123, 173, 198),  // page_swap_upper.pal's blue
+            1 => Rgba::rgb(214, 156, 115),  // page_swap_lower.pal's tan
+            _ => Rgba::rgb(148, 189, 107),  // page_swap_others.pal's green
         };
         for y in 0..16i32 {
             for x in 0..32i32 {
@@ -4291,8 +4501,23 @@ impl NameEntry {
         }
         // The page-swap label's sheet is 40 px wide (`page_swap_lower.png` is
         // 40x8, its ink in the left 24 columns): the source stride has to be the
-        // sheet's, not the ink's.
-        blit_intro_sprite(fb, firered_data::naming_gen::SWAP_TEXT, 40, 8, 192, 80);
+        // sheet's, not the ink's. The sprite's own `y2` is the slide
+        // (`PageSwapSprite_SlideOff/SlideOn`), and the single frame at -4 is
+        // invisible.
+        let label = match label_page {
+            0 => firered_data::naming_gen::SWAP_TEXT_UPPER,
+            1 => firered_data::naming_gen::SWAP_TEXT,
+            _ => firered_data::naming_gen::SWAP_TEXT_OTHERS,
+        };
+        let label_y2 = self.page_swap.as_ref().map(|s| s.label_y2).unwrap_or(0);
+        let label_hidden = self
+            .page_swap
+            .as_ref()
+            .map(|s| s.label_hidden)
+            .unwrap_or(false);
+        if !label_hidden {
+            blit_intro_sprite(fb, label, 40, 8, 192, 80 + label_y2);
+        }
         blit_intro_sprite(fb, firered_data::naming_gen::BACK_BUTTON, 40, 24, 184, 104);
         blit_intro_sprite(fb, firered_data::naming_gen::OK_BUTTON, 40, 24, 184, 128);
         // The selected button's ring (`TryStartButtonFlash` paints entry 14 of
@@ -4329,83 +4554,9 @@ impl NameEntry {
             }
         }
 
-        // The box's own icon: `NamingScreen_CreatePlayerIcon` makes an
-        // *object-event* sprite of the player (`CreateObjectGraphicsSprite(
-        // GetRivalAvatarGraphicsIdByStateIdAndGender(PLAYER_AVATAR_STATE_NORMAL),
-        // …, 56, 37, …)` with `ANIM_STD_GO_SOUTH`, src/naming_screen.c:2225) —
-        // the 16x32 south idle frame, its OAM top-left at (48, 21).
-        let sheet = firered_data::SpriteSheet::player();
-        for fy in 0..32usize {
-            for fx in 0..16usize {
-                let c = sheet.pixel(0, fx, fy);
-                if c.a == 0 {
-                    continue;
-                }
-                fb.set_pixel((48 + fx as i32) as u32, (21 + fy as i32) as u32, c);
-            }
-        }
-
-        // The "YOUR NAME?" box: the title prints at the window's own (0, 1)
-        // with `sTextColorStruct`'s dark ink and light shadow — measured off the
-        // ROM's frame (ink rows 34..41 with its shadow on 42..43, from x 73).
-        let dark = text_window_ink();
-        let light = text_window_shadow();
-        // The font's own left bearing puts the ink one pixel into the cell:
-        // the ROM's "Y" starts at x 73 with the pen at 72 (measured glyph by
-        // glyph against its frame).
-        crate::battle::draw_text_shadow_ls(fb, 73, 33, &self.title, dark, light, 0);
-        // The entry line's marker and its slots are *sprites*
-        // (`sSpriteTemplate_InputArrow` / `_Underscore`,
-        // PALTAG_PAGE_SWAP_OTHERS): `CreateTextEntrySprites` (src/naming_screen.c:
-        // 1355-1375) puts the arrow's centre at `inputCharBaseXPos - 5` and the
-        // slots' at `base + 8i + 3`, both anchored four pixels up-left by the
-        // 8x8 OAM — so the arrow's ink starts at `base - 8 + x2` and a slot's
-        // bar at `base + 8i` (both measured off the ROM's own frame, with the
-        // line empty and with four letters typed).
-        // `inputCharBaseXPos` (src/naming_screen.c:492) centres the line on the
-        // screen's own slot count.
-        let base_x = (SCREEN_W as i32 - self.max as i32 * 8) / 2 + 6;
-        // `SpriteCB_InputArrow` steps its `x2` through {0,-4,-2,-1} every eight
-        // frames, the first step taken on the screen's own first frame.
-        let arrow_x2 = [-4i32, -2, -1, 0][(((self.frames.saturating_sub(1) / 8) + 1) % 4) as usize];
-        blit_intro_sprite(
-            fb,
-            firered_data::naming_gen::INPUT_ARROW,
-            8,
-            8,
-            base_x - 9 + arrow_x2,
-            52,
-        );
-        // `DrawTextEntry` prints one character per 8-pixel slot (`i * 8 + xpos
-        // + extraWidth`, src/naming_screen.c:1902-1910) — not the font's own
-        // proportional advance (and `IsWideLetter` is dead in FireRed: its
-        // `gText_AlphabetUpperLower` is the empty string, so `extraWidth` is
-        // always zero).
-        let shown: Vec<char> = self.name.chars().collect();
-        for (i, ch) in shown.iter().enumerate() {
-            let mut cell = [0u8; 4];
-            let glyph = ch.encode_utf8(&mut cell);
-            crate::battle::draw_text_shadow_ls(fb, base_x + i as i32 * 8, 49, glyph, dark, light, 0);
-        }
-        // Every slot keeps its bar — the typed characters print on the line
-        // *above* it — and the one the cursor is on bobs: the ramp holds 2, 3,
-        // 2, 1, nine frames each, while every other slot sits flat
-        // (`SpriteCB_Underscore`, src/naming_screen.c:1100-1121).
-        let pos = shown.len().min(self.max - 1);
-        let bob = [2i32, 3, 2, 1][(((self.frames - self.entry_pos_frame) / 9) % 4) as usize];
-        for slot in 0..self.max {
-            let y = 56 + if slot == pos { bob } else { 0 };
-            blit_intro_sprite(
-                fb,
-                firered_data::naming_gen::UNDERSCORE,
-                8,
-                8,
-                base_x - 1 + slot as i32 * 8,
-                y,
-            );
-        }
     }
 }
+
 
 /// Elevator floor-select menu: the lift pad in a multi-floor building opens
 /// the floor list (decomp InitElevatorFloorSelectMenuPos / floor choices in
@@ -36695,6 +36846,98 @@ mod tests {
         assert_eq!(e.update(&input), Some(()));
     }
 
+    /// The page swap (`StartPageSwapAnim` + `PageSwapSprite_SlideOff/SlideOn`):
+    /// the input dies, the keyboard layers slide past each other for 32 frames,
+    /// the label switches to the incoming page's own art and only then does the
+    /// page index move.
+    #[test]
+    fn the_naming_page_swap_slides_the_layers() {
+        crate::game::init_keys();
+        let mut e = NameEntry::new(false);
+        let frame = |e: &mut NameEntry, key: Option<GbButton>| {
+            let mut input = InputState::new();
+            input.begin_frame();
+            if let Some(k) = key {
+                input.press(k);
+            }
+            crate::game::read_keys(&input);
+            e.update(&input);
+        };
+        // Onto the button column's PAGE button, then A.
+        frame(&mut e, Some(GbButton::Left));
+        frame(&mut e, None);
+        assert_eq!((e.x, e.y), (8, BUTTON_PAGE));
+        frame(&mut e, Some(GbButton::A));
+        frame(&mut e, None);
+        let swap = e.page_swap.as_ref().expect("the swap is running");
+        assert_eq!(swap.t, 4, "`tFrameCount` steps four a frame");
+        assert_eq!(e.page, KB_PAGE_UPPER, "the page itself has not moved yet");
+        // The label slides past the box (`y2` 0 → 8), jumps back to -4 for one
+        // hidden frame and climbs home — while wearing the *next* page's art
+        // (`SetPageSwapButtonGfx(sPage + 1)`; `PageSwapSprite_SlideOff/On`).
+        let mut ys = Vec::new();
+        let mut switched_at = None;
+        for i in 0..20 {
+            frame(&mut e, None);
+            let swap = e.page_swap.as_ref().unwrap();
+            ys.push(swap.label_y2);
+            if swap.label_switched && switched_at.is_none() {
+                switched_at = Some(i);
+                assert!(swap.label_hidden, "the switch hides it for one frame");
+            }
+        }
+        assert_eq!(
+            &ys[..12],
+            // The eight is never *drawn*: the frame that would show it jumps
+            // to -4 in the same step.
+            &[2, 3, 4, 5, 6, 7, -4, -3, -2, -1, 0, 0],
+            "the slide down, the jump and the climb back"
+        );
+        assert!(switched_at.is_some(), "the label switched");
+        // The scroll runs 32 frames; the priorities swap at the halfway mark
+        // and the page advances at the end, with the input back.
+        for _ in 0..14 {
+            frame(&mut e, None);
+        }
+        assert!(e.page_swap.is_none(), "the scroll is over");
+        assert_eq!(e.page, KB_PAGE_LOWER, "the page advanced at 128");
+        assert_eq!((e.x, e.y), (8, BUTTON_PAGE), "and the cursor is clamped");
+        assert_eq!(
+            e.flash_button, BUTTON_PAGE,
+            "the input is back (the flash re-arms)"
+        );
+    }
+
+    /// The layers trade priorities halfway through the scroll
+    /// (`SWAP(bg1Priority, bg2Priority)`, src/naming_screen.c:871).
+    #[test]
+    fn the_naming_page_swap_trades_the_layer_priorities() {
+        crate::game::init_keys();
+        let mut e = NameEntry::new(false);
+        let frame = |e: &mut NameEntry, key: Option<GbButton>| {
+            let mut input = InputState::new();
+            input.begin_frame();
+            if let Some(k) = key {
+                input.press(k);
+            }
+            crate::game::read_keys(&input);
+            e.update(&input);
+        };
+        frame(&mut e, Some(GbButton::Left));
+        frame(&mut e, None);
+        frame(&mut e, Some(GbButton::A));
+        for _ in 0..12 {
+            frame(&mut e, None);
+        }
+        let swap = e.page_swap.as_ref().unwrap();
+        assert!(swap.t < 64 && !swap.priorities_swapped, "before the halfway mark (t={})", swap.t);
+        for _ in 0..4 {
+            frame(&mut e, None);
+        }
+        let swap = e.page_swap.as_ref().unwrap();
+        assert!(swap.t >= 64 && swap.priorities_swapped, "after it (t={})", swap.t);
+    }
+
     /// A key press squishes the cursor (`sAnim_CursorSquish`) and a press that
     /// fills the name parks it on OK with the input disabled until the
     /// animation is done (`STATE_MOVE_TO_OK_BUTTON`, src/naming_screen.c:1497).
@@ -44449,8 +44692,10 @@ mod tests {
         press(&mut g, GbButton::Left);
         assert_eq!((entry(&g).x, entry(&g).y), (8, BUTTON_PAGE));
         press(&mut g, GbButton::A); // UPPER -> LOWER
+        idle_frames(&mut g, 40); // the BG scroll runs 32 frames
         assert_eq!(entry(&g).page, KB_PAGE_LOWER);
         press(&mut g, GbButton::A); // LOWER -> SYMBOLS
+        idle_frames(&mut g, 40);
         assert_eq!(entry(&g).page, KB_PAGE_SYMBOLS);
         // The symbols page is six columns wide: the cursor is clamped to the
         // new page's own column count (`MainState_WaitPageSwap`).
@@ -44555,10 +44800,13 @@ mod tests {
         press(&mut g, GbButton::Right);
         assert_eq!(entry(&g).y, BUTTON_PAGE);
         press(&mut g, GbButton::A); // PAGE -> lower
+        idle_frames(&mut g, 40);
         assert_eq!(entry(&g).page, KB_PAGE_LOWER);
         press(&mut g, GbButton::A); // PAGE -> symbols
+        idle_frames(&mut g, 40);
         assert_eq!(entry(&g).page, KB_PAGE_SYMBOLS);
         press(&mut g, GbButton::A); // PAGE -> back to upper
+        idle_frames(&mut g, 40);
         assert_eq!(entry(&g).page, KB_PAGE_UPPER);
     }
 
