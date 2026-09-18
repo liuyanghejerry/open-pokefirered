@@ -849,6 +849,9 @@ pub(crate) struct BattleIntro {
     frame: u32,
     slice: firered_data::battle_transition::SliceState,
     wipe: firered_data::battle_transition::ClockwiseWipeState,
+    /// `B_TRANSITION_WHITE_BARS_FADE`'s own clock — the wild NORMAL row's
+    /// second body, which a wild mon at or above the lead's level gets (M731).
+    bars: Option<firered_data::battle_transition::WhiteBarsFadeState>,
 }
 
 /// `Task_Intro`'s own length: `CreateIntroTask(0, 0, 2, 2, 2)` steps `tBlend`
@@ -40300,6 +40303,74 @@ mod tests {
         assert!(g.script_run.is_none(), "…and ended");
     }
 
+    /// The wild NORMAL row's *second* body (M731): a wild mon at or above the
+    /// lead's level takes `WHITE_BARS_FADE` — the six staggered bars that light
+    /// the field toward white and then darken it for the battle.
+    #[test]
+    fn wild_encounter_intro_plays_the_white_bars() {
+        let mut g = game_on("Route1", 10, 6);
+        // A L5 PIDGEY against the L5 starter: 5 is not below 5, so the row's
+        // second body (`sBattleTransitionTable_Wild[NORMAL][1]`).
+        g.pending_encounter = Some(("PIDGEY".to_string(), 5));
+        let mut input = InputState::new();
+        let mut frames = 0;
+        let mut phases = Vec::new();
+        loop {
+            input.begin_frame();
+            g.update(&input);
+            frames += 1;
+            if let Some(intro) = &g.encounter_intro {
+                assert_eq!(intro.transition.id(), 0x13, "the bars body");
+                if intro.frame > INTRO_BLINK_FRAMES {
+                    if let Some(bars) = &intro.bars {
+                        phases.push(bars.phase());
+                    }
+                }
+            } else {
+                break;
+            }
+            assert!(frames < 200, "the intro never ended");
+        }
+        // 32 blinks, `Task_WhiteBarsFade`'s own 46 frames, and the handoff.
+        assert_eq!(
+            frames,
+            INTRO_BLINK_FRAMES as usize
+                + firered_data::battle_transition::WHITE_BARS_FADE_FRAMES
+        );
+        assert!(phases.contains(&2), "the bars phase runs");
+        assert!(phases.iter().any(|&p| p >= 4), "…and the darkening too");
+        eprintln!("DBG first {:?} last {:?} n {}", phases.first(), phases.last(), phases.len());
+        assert!(g.battle.is_some(), "the battle takes the frame next");
+    }
+
+    /// The bars' own post-pass (M731): the lit rows go toward white, the
+    /// darkening pass takes the whole screen back to black.
+    #[test]
+    fn the_white_bars_draw_their_lightening() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut bars = firered_data::battle_transition::WhiteBarsFadeState::new();
+        bars.step(); // Init
+        bars.step(); // StartBars
+        for _ in 0..6 {
+            bars.step();
+        }
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(128, 128, 128),
+        );
+        white_bars_fade(&mut fb, &bars);
+        let px = |fb: &FrameBuffer, x: usize, y: usize| {
+            let o = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
+        };
+        // The first bar's own rows (0..27) are lit and climbing; the delay-15
+        // bar's band (54..81) still shows the field untouched.
+        let lit = px(&fb, 10, 0);
+        assert!(lit[0] > 128, "the first bar's rows are lighter: {lit:?}");
+        assert_eq!(px(&fb, 10, 20), lit, "the whole band, not a part");
+        assert_eq!(px(&fb, 10, 60), [128, 128, 128], "the delay-15 bar waits");
+    }
+
     /// The `POKEBALLS_TRAIL` body itself (M729): five balls cross the field,
     /// each wiping its own 32-pixel band black before `FadeScreenBlack`.
     #[test]
@@ -50702,6 +50773,32 @@ fn angled_wipes(fb: &mut FrameBuffer, wipes: &firered_data::battle_transition::A
     }
 }
 
+/// `B_TRANSITION_WHITE_BARS_FADE`'s own frame (M731, src/battle_transition.c:
+/// 2415-2475): the six bars light their rows toward white as they sweep
+/// (`BLDCNT_EFFECT_LIGHTEN` with the per-scanline `BLDY` the HBlank callback
+/// feeds), then `WhiteBarsFade_WaitBars` blends the whole palette to white and
+/// `WhiteBarsFade_End` darkens it to black. The port has no per-scanline blend
+/// registers, so both passes are the same 5-bit lerp the ROM's hardware does.
+fn white_bars_fade(fb: &mut FrameBuffer, bars: &firered_data::battle_transition::WhiteBarsFadeState) {
+    let h = fb.height() as i32;
+    for y in 0..h {
+        let light = bars.lighten(y as usize) as u32;
+        let dark = bars.darkness() as u32;
+        if light == 0 && dark == 0 {
+            continue;
+        }
+        let Some(row) = fb.row_slice_mut(y as u32) else { continue };
+        for px in row.chunks_exact_mut(4) {
+            for c in 0..3 {
+                let v5 = (px[c] as u32) >> 3;
+                let n5 = if light > 0 { v5 + ((0x1f - v5) * light >> 4) } else { v5 };
+                let n5 = if dark > 0 { n5 - (n5 * dark + 15) / 16 } else { n5 };
+                px[c] = ((n5 << 3) | (n5 >> 2)) as u8;
+            }
+        }
+    }
+}
+
 pub(crate) fn apply_black_fade(fb: &mut FrameBuffer, y: i32) {
     if y <= 0 {
         return;
@@ -51091,6 +51188,9 @@ impl FireRedGame {
                     frame: 0,
                     slice: firered_data::battle_transition::SliceState::new(),
                     wipe: firered_data::battle_transition::ClockwiseWipeState::new(),
+                    bars: (transition
+                        == firered_data::battle_transition::Transition::WhiteBarsFade)
+                        .then(firered_data::battle_transition::WhiteBarsFadeState::new),
                 });
             }
         }
@@ -51136,10 +51236,20 @@ impl FireRedGame {
                     }
                     done
                 }
+                // `Task_WhiteBarsFade` (M731): six bars light their own rows
+                // toward white in a staggered sweep, then the palette blend
+                // darkens the screen for the battle.
+                firered_data::battle_transition::Transition::WhiteBarsFade => {
+                    let done = intro.bars.as_mut().map(|b| b.step()).unwrap_or(true);
+                    if done {
+                        self.fade_level = 1.0;
+                        self.fade_color = (0.0, 0.0, 0.0);
+                    }
+                    done
+                }
                 // The rest are still the recorded gap: the ROM's own body
-                // (GRID_SQUARES, WAVE, RIPPLE, BLUR, WHITE_BARS_FADE,
-                // ANGLED_WIPES …) has no port yet, so the blink is all they
-                // play.
+                // (GRID_SQUARES, WAVE, RIPPLE, BLUR, ANGLED_WIPES …) has no
+                // port yet, so the blink is all they play.
                 _ => true,
             };
             if done {
@@ -55266,6 +55376,11 @@ impl FireRedGame {
                 }
                 firered_data::battle_transition::Transition::ClockwiseWipe => {
                     clockwise_wipe(fb, &intro.wipe)
+                }
+                firered_data::battle_transition::Transition::WhiteBarsFade => {
+                    if let Some(bars) = &intro.bars {
+                        white_bars_fade(fb, bars);
+                    }
                 }
                 _ => {}
             }

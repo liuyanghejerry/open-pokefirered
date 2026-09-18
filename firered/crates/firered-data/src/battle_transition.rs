@@ -705,6 +705,191 @@ impl AngledWipesState {
     }
 }
 
+/// `Task_WhiteBarsFade`'s own length: the `Init` and `StartBars` frames, the
+/// `wait` phase (the slowest bar is the delay-15 one, and a bar needs 22 frames
+/// of `sFade += 192` to reach `16 << 8`), the `BlendToBlack` switch and the
+/// eleven `End` frames of `counter += 480` before `bldY` passes 16.
+pub const WHITE_BARS_FADE_FRAMES: usize = 51;
+
+/// `NUM_WHITE_BARS` / `WHITE_BAR_HEIGHT` / `sWhiteBarsFade_StartDelays` /
+/// `FADE_TARGET` (`src/battle_transition.c:419-422`, `:2400`).
+pub const WHITE_BARS: usize = 6;
+const WHITE_BAR_HEIGHT: i32 = 1 + WIPE_HEIGHT / WHITE_BARS as i32;
+const WHITE_BAR_DELAYS: [i32; WHITE_BARS] = [0, 9, 15, 6, 12, 3];
+const WHITE_BAR_FADE_TARGET: u16 = 16 << 8;
+
+/// One of the six bars `WhiteBarsFade_StartBars` lays over the screen
+/// (`SpriteCB_WhiteBarFade`, `src/battle_transition.c:2540-2580`).
+#[derive(Clone, Copy)]
+struct WhiteBar {
+    /// `sprite->y`: the bar's own first scanline.
+    y: i32,
+    /// `sprite->x`: 240 down to 0, twenty-four a frame.
+    x: i32,
+    /// `sprite->sFade`: the brightness the bar hands its rows.
+    fade: u16,
+    delay: i32,
+    /// `sIsMainSprite`: the last bar, which keeps the VBlank copy alive and
+    /// waits for the others before it goes.
+    main: bool,
+    finished: bool,
+    active: bool,
+}
+
+/// `B_TRANSITION_WHITE_BARS_FADE` (`Task_WhiteBarsFade`, `:2415-2475`) — the
+/// wild NORMAL row's *second* body, the one a wild mon at or above the lead's
+/// level gets. Six 27-pixel bars sweep leftward across the screen; each lights
+/// its own rows toward white (`BLDCNT_EFFECT_LIGHTEN` with the per-scanline
+/// `BLDY` the HBlank callback feeds), staggered by their own delays; when the
+/// last bar is gone the whole palette is blended to white and then darkened to
+/// black for the battle.
+pub struct WhiteBarsFadeState {
+    bars: [WhiteBar; WHITE_BARS],
+    /// `gScanlineEffectRegBuffers[1][i]`: this row's `BLDY` (0..=16).
+    bldy: [u8; WIPE_ROWS],
+    /// `sTransitionData->counter`: the bars destroyed, then the darkening
+    /// ramp's own accumulator.
+    counter: u32,
+    /// `sTransitionData->bldY` under `BLDCNT_EFFECT_DARKEN`, 0..=16.
+    darken: u8,
+    /// `sWhiteBarsFade_Funcs`' index.
+    state: u8,
+}
+
+impl WhiteBarsFadeState {
+    pub fn new() -> Self {
+        Self {
+            bars: [WhiteBar {
+                y: 0,
+                x: 0,
+                fade: 0,
+                delay: 0,
+                main: false,
+                finished: false,
+                active: false,
+            }; WHITE_BARS],
+            bldy: [0; WIPE_ROWS],
+            counter: 0,
+            darken: 0,
+            state: 0,
+        }
+    }
+
+    /// One frame of `Task_WhiteBarsFade`; `true` on the frame
+    /// `WhiteBarsFade_End` reaches `FadeScreenBlack`.
+    pub fn step(&mut self) -> bool {
+        match self.state {
+            // `WhiteBarsFade_Init`: `BLDCNT_EFFECT_LIGHTEN`, `BLDY = 0`.
+            0 => {
+                self.bldy = [0; WIPE_ROWS];
+                self.state = 1;
+                false
+            }
+            // `WhiteBarsFade_StartBars`.
+            1 => {
+                for (i, bar) in self.bars.iter_mut().enumerate() {
+                    bar.y = i as i32 * WHITE_BAR_HEIGHT;
+                    bar.x = WIPE_WIDTH;
+                    bar.fade = 0;
+                    bar.delay = WHITE_BAR_DELAYS[i];
+                    bar.main = i + 1 == WHITE_BARS;
+                    bar.finished = false;
+                    bar.active = true;
+                }
+                self.state = 2;
+                false
+            }
+            // `WhiteBarsFade_WaitBars`.
+            2 => {
+                for i in 0..WHITE_BARS {
+                    let (bar, counter) = (&mut self.bars[i], &mut self.counter);
+                    let bldy = &mut self.bldy;
+                    step_white_bar(bar, bldy, counter);
+                }
+                if self.counter >= WHITE_BARS as u32 {
+                    // `BlendPalettes(PALETTES_ALL, 16, RGB_WHITE)`.
+                    self.state = 3;
+                }
+                false
+            }
+            // `WhiteBarsFade_BlendToBlack`: the lighten gives way to a darken.
+            3 => {
+                self.counter = 0;
+                self.darken = 0;
+                self.state = 4;
+                false
+            }
+            // `WhiteBarsFade_End`: `bldY` climbs 480/256 a frame until it is
+            // past 16, then `FadeScreenBlack`.
+            _ => {
+                self.counter += 480;
+                self.darken = (self.counter >> 8) as u8;
+                self.darken > 16
+            }
+        }
+    }
+
+    /// `sWhiteBarsFade_Funcs`' index, for the debug protocol.
+    pub fn phase(&self) -> u8 {
+        self.state
+    }
+
+    /// The row's own lightening, 0..=16 (`BLDY` under `BLDCNT_EFFECT_LIGHTEN`)
+    /// — full white once the bars are gone and the palette blend has run.
+    pub fn lighten(&self, y: usize) -> u8 {
+        if self.state >= 3 {
+            return 16;
+        }
+        self.bldy.get(y).copied().unwrap_or(0).min(16)
+    }
+
+    /// The screen-wide darkening of `WhiteBarsFade_End`, 0..=16.
+    pub fn darkness(&self) -> u8 {
+        self.darken.min(16)
+    }
+}
+
+/// `SpriteCB_WhiteBarFade`: one bar's own frame.
+fn step_white_bar(bar: &mut WhiteBar, bldy: &mut [u8; WIPE_ROWS], counter: &mut u32) {
+    if !bar.active {
+        return;
+    }
+    if bar.delay > 0 {
+        bar.delay -= 1;
+        return;
+    }
+    // The bar hands its own rows its brightness (the ROM also narrows their
+    // window to hide BG0 inside it — the port has no separate layer for that).
+    let width = if bar.main { WHITE_BAR_HEIGHT - 2 } else { WHITE_BAR_HEIGHT };
+    for i in 0..width as usize {
+        let row = bar.y as usize + i;
+        if row < WIPE_ROWS {
+            bldy[row] = (bar.fade >> 8) as u8;
+        }
+    }
+    if bar.x == 0 && bar.fade == WHITE_BAR_FADE_TARGET {
+        bar.finished = true;
+    }
+    bar.x -= 24;
+    bar.fade += 192;
+    if bar.x < 0 {
+        bar.x = 0;
+    }
+    if bar.fade > WHITE_BAR_FADE_TARGET {
+        bar.fade = WHITE_BAR_FADE_TARGET;
+    }
+    if bar.finished && (!bar.main || *counter > 4) {
+        *counter += 1;
+        bar.active = false;
+    }
+}
+
+impl Default for WhiteBarsFadeState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Default for AngledWipesState {
     fn default() -> Self {
         Self::new()
@@ -1014,6 +1199,42 @@ mod tests {
         }
         assert!(w.faded_black(), "ClockwiseWipe_End's FadeScreenBlack");
     }
+
+    #[test]
+    fn the_white_bars_lighten_their_rows_and_fade_out() {
+        let mut w = WhiteBarsFadeState::new();
+        assert!(!w.step(), "Init");
+        assert!(!w.step(), "StartBars");
+        assert_eq!(w.lighten(0), 0, "no bar has written yet");
+        // The bars hand their rows their own brightness as they sweep. The
+        // first bar's delay is 0 and its fade ramps 192/256 a frame, so the
+        // earliest writes still read zero; the staggered bars start later
+        // (the delay-15 one owns rows 54..81).
+        assert!(!w.step());
+        assert_eq!(w.lighten(0), 0, "the first write is the ramp's own zero");
+        assert_eq!(w.lighten(60), 0, "a later bar's delay has not run out");
+        assert!(!w.step());
+        assert!(!w.step());
+        assert!(w.lighten(0) > 0, "the first bar's rows climb: {}", w.lighten(0));
+        assert_eq!(w.lighten(60), 0, "the delay-15 bar is still waiting");
+        // The whole body's own clock, on a fresh instance.
+        let mut steps = 0;
+        let mut w = WhiteBarsFadeState::new();
+        let mut peak = 0u8;
+        loop {
+            steps += 1;
+            let done = w.step();
+            peak = peak.max(w.lighten(0));
+            if done {
+                break;
+            }
+            assert!(steps < 200, "the bars never finished");
+        }
+        assert_eq!(steps, WHITE_BARS_FADE_FRAMES);
+        assert_eq!(peak, 16, "the rows reach the full white");
+        assert_eq!(w.darkness(), 16, "and then the screen is dark");
+    }
+
 
     #[test]
     fn the_angled_wipes_narrow_every_row_and_end() {
