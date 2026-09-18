@@ -786,8 +786,15 @@ class Game:
                     # are the ROM's grid, so the walk is a bit walk, and the
                     # rotation is what keeps a dry slot from being re-picked.
                     dry += 1
-                    moves_n = max(1, len(s["party"][0]["moves"]))
-                    self.battle_move_to(dry % moves_n)
+                    # The **battle's** own count (M702): a switch-in can have
+                    # a shorter moveset than the party row shows, and walking
+                    # to a slot it does not have would spin forever.
+                    fresh = self.battle_state()
+                    moves_n = max(
+                        1,
+                        int(fresh.get("move_count") or len(s["party"][0]["moves"])),
+                    )
+                    self.battle_move_to(dry % moves_n, moves_n)
                     self.tap("a")
                     continue
                 self.tap("a")
