@@ -1704,6 +1704,11 @@ pub struct Battle {
     /// src/battle_bg.c GetBattleTerrainOverride), so it also selects the
     /// battle background.
     pub terrain: u8,
+    /// The win's trainer slide, as **frames elapsed** since it started
+    /// (`OpponentHandleTrainerSlide` rebuilds the portrait with `x2 = 96` and
+    /// walks it to 0 at -2 px a frame, src/battle_controller_opponent.c:
+    /// 1151-1179) — `None` outside the win.
+    win_slide: Option<u32>,
     /// The opponent's `TRAINER_PIC_*` portrait (trainer battles, set by the
     /// overworld from the roster); shown while the intro text plays.
     pub trainer_pic: Option<String>,
@@ -2121,6 +2126,7 @@ impl Battle {
             enemy_transformed: false,
             terrain: firered_data::battle::TERRAIN_GRASS,
             trainer_pic: None,
+            win_slide: None,
             enemy_shiny: None,
             player_shiny: None,
             player_last_hit_type: None,
@@ -2725,6 +2731,11 @@ impl Battle {
         }
         if let Some(t) = &mut self.foe_box_entry {
             *t = (*t + 1).min(24);
+        }
+        // The win's trainer slide runs 48 frames (96 px at 2 a frame); the
+        // portrait stays put once it lands.
+        if let Some(t) = &mut self.win_slide {
+            *t = (*t + 1).min(48);
         }
         // The send-out clock: the boxes slide in with their own burst — the
         // foe's at t=39, the player's at t=84 (docs/regression-m420/449) —
@@ -3684,6 +3695,10 @@ impl Battle {
                 // End runs again once they are through.
                 if matches!(o, BattleOutcome::Won) && self.is_trainer && !self.victory_shown {
                     self.victory_shown = true;
+                    // `trainerslidein BS_ATTACKER` (data/battle_scripts_1.s:
+                    // 2914): the trainer's portrait slides back in while the
+                    // win's pages print.
+                    self.win_slide = Some(0);
                     let mut steps = self.victory_steps();
                     steps.push(self.script[self.script_pos].clone());
                     self.script.splice(self.script_pos..=self.script_pos, steps);
@@ -12085,13 +12100,23 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         let foe_sendout = self.foe_sendout_t;
         // The portrait slides off as the throw starts; the mon takes its place
         // the moment the ball pops open (SpriteCB_OpponentMonSendOut).
-        let portrait = match self.phase {
-            BattlePhase::Intro if !foe_sendout.is_some_and(|t| t >= FOE_BALL_OPEN) => {
-                self.trainer_pic
+        let portrait = if self.win_slide.is_some() || matches!(self.phase, BattlePhase::Intro) {
+            match self.phase {
+                BattlePhase::Intro if !foe_sendout.is_some_and(|t| t >= FOE_BALL_OPEN) => {
+                    self.trainer_pic
+                        .as_deref()
+                        .and_then(firered_data::battle_bg::trainer_pic)
+                }
+                BattlePhase::Intro => None,
+                // The win's own slide (`OpponentHandleTrainerSlide`): the
+                // portrait is back for the three pages.
+                _ => self
+                    .trainer_pic
                     .as_deref()
-                    .and_then(firered_data::battle_bg::trainer_pic)
+                    .and_then(firered_data::battle_bg::trainer_pic),
             }
-            _ => None,
+        } else {
+            None
         };
         // The enemy picture is placed by the ROM's battler coordinate:
         // centre (176, 40 + MonCoords.y_offset - gEnemyMonElevation).
@@ -12129,11 +12154,17 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             // (176, 40) puts the art at (144, 8) — and it slides in from
             // x2 = -240 at 2 px per frame (OpponentHandleDrawTrainerPic,
             // SpriteCB_TrainerSlideIn).
-            let x2 = match foe_sendout {
-                // SpriteCB_TrainerSlideOut on the foe's side walks it back off
-                // to the right at the same 2 px a frame.
-                Some(t) => (2 * t.min(SEND_OUT_TRAINER_OUT) as i32).min(240),
-                None => (-240 + 2 * self.frame as i32).min(0),
+            let x2 = match self.win_slide {
+                // The win slide: `x2 = 96` walking to 0 at -2 px a frame
+                // (48 frames, `data[0] = -2`, src/battle_controller_opponent.c:
+                // 1171-1173).
+                Some(elapsed) => (96 - 2 * elapsed as i32).max(0),
+                None => match foe_sendout {
+                    // SpriteCB_TrainerSlideOut on the foe's side walks it back
+                    // off to the right at the same 2 px a frame.
+                    Some(t) => (2 * t.min(SEND_OUT_TRAINER_OUT) as i32).min(240),
+                    None => (-240 + 2 * self.frame as i32).min(0),
+                },
             };
             let px0 = firered_data::battle_bg::TRAINER_PIC_X + x2;
             let py0 = firered_data::battle_bg::TRAINER_PIC_Y;
@@ -19701,6 +19732,84 @@ mod tests {
         b.try_switch_with(1, false).unwrap();
         assert_eq!(b.cursor, 0, "the action cursor restarts on FIGHT");
         assert_eq!(b.move_cursor, 0, "the move cursor restarts on slot 0");
+    }
+
+    /// M695：训练家战打赢时对手立绘**滑回来**（`trainerslidein BS_ATTACKER` →
+    /// `OpponentHandleTrainerSlide`，src/battle_controller_opponent.c:1151-1179：
+    /// 立绘重建在同一个 battler 坐标、`x2 = 96`，每帧 -2 px 走 48 帧到 0），
+    /// 并且**留在屏上**陪完三页台词。
+    #[test]
+    fn the_trainer_slides_back_in_for_the_win() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let c = chart();
+        let mut b = Battle::new_trainer(
+            &d,
+            vec![Mon::new(&d, "CHARMANDER", 12, &["SCRATCH"])],
+            vec![Mon::new(&d, "GEODUDE", 10, &["TACKLE"])],
+            "HIKER MARC".into(),
+            7,
+        );
+        b.trainer_pic = Some("TRAINER_PIC_HIKER".into());
+        b.player_name = "RED".into();
+        // Straight to the win: the End step splices the three pages in and
+        // starts the slide (the M693 path).
+        b.phase = BattlePhase::Resolving { t: 0 };
+        b.script = vec![Step::End(BattleOutcome::Won)];
+        b.script_pos = 0;
+        b.apply_step_text();
+        assert_eq!(b.win_slide, Some(0), "the slide starts with the pages");
+        let pic = firered_data::battle_bg::trainer_pic("TRAINER_PIC_HIKER").unwrap();
+        // How many of the portrait's opaque pixels are on screen where `x2`
+        // says they should be (the intro's own check, one battler coordinate).
+        let painted = |b: &mut Battle, x2: i32| -> usize {
+            let mut fb = FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::rgb(0, 0, 0),
+            );
+            b.draw(&mut fb);
+            let ox = firered_data::battle_bg::TRAINER_PIC_X + x2;
+            let oy = firered_data::battle_bg::TRAINER_PIC_Y;
+            let mut n = 0;
+            for y in 0..64i32 {
+                for x in 0..64i32 {
+                    let i = ((y as usize) * 64 + x as usize) * 4;
+                    let px = &pic.pixels[i..i + 4];
+                    if px[3] == 0 {
+                        continue;
+                    }
+                    let sx = ox + x;
+                    let sy = oy + y;
+                    if !(0..SCREEN_W as i32).contains(&sx) || !(0..SCREEN_H as i32).contains(&sy) {
+                        continue;
+                    }
+                    let hit = fb
+                        .get_pixel(sx as u32, sy as u32)
+                        .map(|c| (c.r, c.g, c.b) == (px[0], px[1], px[2]))
+                        .unwrap_or(false);
+                    if hit {
+                        n += 1;
+                    }
+                }
+            }
+            n
+        };
+        // At the slide's start the portrait sits 96 px right of its slot —
+        // off the screen.
+        assert_eq!(painted(&mut b, 96), 0, "off-screen at the slide's start");
+        // 48 idle frames: it has walked the whole 96 px into place.
+        let idle = InputState::new();
+        for _ in 0..48 {
+            b.update(&d, &c, &idle);
+        }
+        assert_eq!(b.win_slide, Some(48), "the slide runs its 48 frames");
+        let landed = painted(&mut b, 0);
+        assert!(landed > 100, "the portrait landed on the coordinate ({landed} px)");
+        // …and it stays there while the pages print.
+        for _ in 0..40 {
+            b.update(&d, &c, &idle);
+        }
+        assert!(painted(&mut b, 0) > 100, "and it stays for the pages");
     }
 
     /// M694：战斗收尾的台词不再自造 —— 原作的收尾是：野生胜利**什么都不印**
