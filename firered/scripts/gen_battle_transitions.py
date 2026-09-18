@@ -88,6 +88,34 @@ def main() -> None:
     dest.write_bytes(bytes(gout))
     print(f"wrote {dest} ({len(gout)} bytes)")
 
+    # The big Poké Ball (`B_TRANSITION_BIG_POKEBALL`): a 32x88 indexed picture,
+    # 44 8x8 tiles the ROM copies into BG0's tile space and lays out with its
+    # own 30x20 tilemap (`big_pokeball_tilemap.bin`, copied as-is), again
+    # through the Poké Ball palette `BigPokeball_Init` loads.
+    ball = Image.open(decomp / "graphics/battle_transitions/big_pokeball.png")
+    if ball.mode != "P" or ball.size != (32, 88):
+        raise SystemExit(f"big_pokeball.png: expected a 32x88 indexed PNG, got {ball.mode} {ball.size}")
+    bpx = ball.load()
+    bout = bytearray()
+    for ty in range(11):
+        for tx in range(4):
+            for y in range(8):
+                for x in range(8):
+                    i = bpx[tx * 8 + x, ty * 8 + y] & 0xF
+                    if i == 0:
+                        bout.extend((0, 0, 0, 0))
+                    else:
+                        r, g, b = pal[i]
+                        bout.extend((r, g, b, 255))
+    dest = REPO / "assets/battle_transitions/big_pokeball.bin"
+    dest.write_bytes(bytes(bout))
+    print(f"wrote {dest} ({len(bout)} bytes)")
+
+    src = decomp / "graphics/battle_transitions/big_pokeball_tilemap.bin"
+    dest = REPO / "assets/battle_transitions/big_pokeball_tilemap.bin"
+    dest.write_bytes(src.read_bytes())
+    print(f"copied {dest} ({src.stat().st_size} bytes)")
+
 
 if __name__ == "__main__":
     main()
