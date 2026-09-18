@@ -618,16 +618,17 @@ pub(crate) fn draw_keypad_icon(
     }
 }
 
-/// The `{TOKEN}` cells this bar string can name, as sheet pixel origins — the
-/// sheet is the ROM's `graphics/fonts/keypad_icons.png` as-is, whose visual
-/// layout is *not* what `sKeypadIcons`' tile offsets compute, so each cell was
-/// measured off a ROM frame (the naming screen's bar, then the OPTION bar).
+/// The `{TOKEN}` cells this bar string can name, as sheet pixel origins —
+/// `sKeypadIcons`' tile offsets, in the sheet's own 16-tiles-a-row layout,
+/// with the four blank rows on top of each icon skipped (the icons are 8x12
+/// and their ink is in the lower eight).
 fn keypad_icon_cell(token: &str) -> Option<(usize, usize)> {
     match token {
-        "A_BUTTON" => Some((0, 4)),
-        "B_BUTTON" => Some((8, 4)),
-        "DPAD_UPDOWN" => Some((0, 20)),
-        "DPAD_LEFTRIGHT" => Some((8, 20)),
+        "A_BUTTON" => Some((0, 4)),          // tile 0x00
+        "B_BUTTON" => Some((8, 4)),          // tile 0x01
+        "DPAD_UPDOWN" => Some((0, 20)),      // tile 0x20
+        "DPAD_LEFTRIGHT" => Some((8, 20)),   // tile 0x21
+        "DPAD_ANY" => Some((16, 20)),        // tile 0x22 (CHAR_DPAD_NONE)
         _ => None,
     }
 }
@@ -3656,9 +3657,20 @@ pub(crate) struct NameEntry {
     title: String,
     /// Character cap (7 for player/rival names, 8 for box names).
     max: usize,
-    /// Frames the keyboard has been up — `SpriteCB_Cursor`'s own clock
-    /// (`sColor` ramps two a step every three frames, 0..16 and back).
+    /// Frames since the screen came up — the entry line's sprites
+    /// (`SpriteCB_InputArrow` / `SpriteCB_Underscore`) run off counters of
+    /// their own, started when `NamingScreen_Init` created them.
     frames: u32,
+    /// The frame the entry position last changed: `SpriteCB_Underscore`
+    /// restarts its ramp whenever a slot stops being the current one.
+    entry_pos_frame: u32,
+    /// `SpriteCB_Cursor`'s own clock — `sColor` / `sColorIncr` / `sColorDelay`
+    /// (src/naming_screen.c:1039-1077): two a step every *two* frames, 0..16
+    /// and back (a 32-frame cycle), reset to zero whenever the cursor is
+    /// hidden (its column is the button column) or moves.
+    cursor_color: i32,
+    cursor_color_incr: i32,
+    cursor_color_delay: i32,
 }
 
 /// Keyboard pages in decomp order (`sKeyboardChars`, naming_screen.c:378-392).
@@ -3674,14 +3686,37 @@ const KB_PAGES: [&[&str; 4]; 3] = [
 /// columns wide, the symbols page six.
 const KB_PAGE_COLS: [usize; 3] = [8, 8, 6];
 /// `sPageColumnXPos` (naming_screen.c:405-409): where each column's key sits in
-/// the keyboard window. The letters group three-and-five (the two 32px gaps the
-/// ROM's key art leaves), the symbols are six evenly spaced keys — the port
-/// draws at these same offsets from its own 12px margin, with the same 16px
-/// glyph cells the ROM's font uses.
+/// the keyboard window — the *cursor*'s table, used to place its cell (the
+/// keys themselves are printed from strings, see [`KB_ROWS`]).
 const KB_PAGE_X: [[i32; 8]; 3] = [
     [0, 12, 24, 56, 68, 80, 92, 123], // letters upper
     [0, 12, 24, 56, 68, 80, 92, 123], // letters lower
     [0, 22, 44, 66, 88, 110, 0, 0],   // symbols
+];
+/// The keys as the ROM prints them (`gText_NamingScreenKeyboard_*`,
+/// src/keyboard_text.c:10-21): `PrintKeyboardKeys` runs each row *string*
+/// through the text printer, so a key's x is the string's own pen — the
+/// `{CLEAR n}` jumps plus every glyph's width — which is why the rows' trailing
+/// `.`/`,` land a pixel right of their `sPageColumnXPos` column.
+const KB_ROWS: [[&str; 4]; 3] = [
+    [
+        "{CLEAR 11}A{CLEAR 6}B{CLEAR 6}C{CLEAR 26}D{CLEAR 6}E{CLEAR 6}F{CLEAR 6} {CLEAR 26}.",
+        "{CLEAR 11}G{CLEAR 6}H{CLEAR 6}I{CLEAR 26}J{CLEAR 6}K{CLEAR 6}L{CLEAR 6} {CLEAR 26},",
+        "{CLEAR 11}M{CLEAR 6}N{CLEAR 6}O{CLEAR 26}P{CLEAR 6}Q{CLEAR 6}R{CLEAR 6}S{CLEAR 26} ",
+        "{CLEAR 11}T{CLEAR 6}U{CLEAR 6}V{CLEAR 26}W{CLEAR 6}X{CLEAR 6}Y{CLEAR 6}Z{CLEAR 26} ",
+    ],
+    [
+        "{CLEAR 11}a{CLEAR 6}b{CLEAR 6}c{CLEAR 26}d{CLEAR 6}e{CLEAR 6}f{CLEAR 6} {CLEAR 26}.",
+        "{CLEAR 11}g{CLEAR 6}h{CLEAR 7}i{CLEAR 27}j{CLEAR 6}k{CLEAR 6}l{CLEAR 7} {CLEAR 26},",
+        "{CLEAR 11}m{CLEAR 6}n{CLEAR 7}o{CLEAR 26}p{CLEAR 6}q{CLEAR 7}r{CLEAR 6}s{CLEAR 27} ",
+        "{CLEAR 12}t{CLEAR 6}u{CLEAR 6}v{CLEAR 26}w{CLEAR 6}x{CLEAR 6}y{CLEAR 6}z{CLEAR 26} ",
+    ],
+    [
+        "{CLEAR 11}0{CLEAR 16}1{CLEAR 16}2{CLEAR 16}3{CLEAR 16}4{CLEAR 16} ",
+        "{CLEAR 11}5{CLEAR 16}6{CLEAR 16}7{CLEAR 16}8{CLEAR 16}9{CLEAR 16} ",
+        "{CLEAR 11}!{CLEAR 16}?{CLEAR 16}♂{CLEAR 16}♀{CLEAR 16}/{CLEAR 16}-",
+        "{CLEAR 11}…{CLEAR 16}“{CLEAR 16}”{CLEAR 18}‘{CLEAR 18}'{CLEAR 18} ",
+    ],
 ];
 /// Bottom button row (decomp KEY_ROLE_PAGE / BACKSPACE / OK).
 const BUTTONS: [&str; 3] = ["PAGE", "DEL", "END"];
@@ -3711,6 +3746,10 @@ impl NameEntry {
             title: title.into(),
             max: NAME_MAX,
             frames: 0,
+            entry_pos_frame: 0,
+            cursor_color: 0,
+            cursor_color_incr: 2,
+            cursor_color_delay: 2,
         }
     }
 
@@ -3777,7 +3816,9 @@ impl NameEntry {
 
     /// Some(()) when the name is finalised.
     pub fn update(&mut self, input: &InputState) -> Option<()> {
+        let (row_before, col_before) = (self.row, self.col);
         self.frames = self.frames.wrapping_add(1);
+        let len_before = self.name.chars().count();
         // The keyboard's own cursor walks on `JOY_REPT` (MoveCursorOnKeyboard,
         // src/naming_screen.c:1636-1643): holding a direction steps the cursor
         // every five frames once the forty-frame delay is through.
@@ -3821,7 +3862,32 @@ impl NameEntry {
                 self.name.push(ch);
             }
         }
+        self.tick_cursor_clock(row_before, col_before);
+        if self.name.chars().count() != len_before {
+            self.entry_pos_frame = self.frames;
+        }
         None
+    }
+
+    /// `SpriteCB_Cursor`'s own clock (src/naming_screen.c:1039-1077): the
+    /// colour ramps two a step every *two* frames from 0 to 16 and back, and
+    /// restarts whenever the cursor is hidden (its column is the button
+    /// column) or has just moved. It runs every frame regardless of the
+    /// flash, which only gates the palette write.
+    fn tick_cursor_clock(&mut self, row_before: usize, col_before: usize) {
+        if self.row >= BUTTONS.len() || (self.row, self.col) != (row_before, col_before) {
+            self.cursor_color = 0;
+            self.cursor_color_incr = 2;
+            self.cursor_color_delay = 2;
+        }
+        self.cursor_color_delay -= 1;
+        if self.cursor_color_delay == 0 {
+            self.cursor_color += self.cursor_color_incr;
+            if self.cursor_color == 16 || self.cursor_color == 0 {
+                self.cursor_color_incr = -self.cursor_color_incr;
+            }
+            self.cursor_color_delay = 2;
+        }
     }
 
     pub fn name(&self) -> &str {
@@ -3844,14 +3910,17 @@ impl NameEntry {
         // src/naming_screen.c:1988): `gText_MoveOkBack` =
         // "{DPAD_ANY}MOVE {A_BUTTON}OK {B_BUTTON}BACK" in FONT_SMALL,
         // right-aligned at DISPLAY_WIDTH - 4, colours {…, WHITE, DARK_GRAY}.
-        // The three button glyphs come from the keypad sheet (`DrawKeypadIcon`);
-        // the D-pad icon is its (96, 4) cell (matched against the ROM's own bar).
+        // The three button glyphs come from the keypad sheet (`DrawKeypadIcon`)
+        // — the marker is the same `{DPAD_ANY}` token `keypad_icon_cell` names:
+        // `CHAR_DPAD_NONE` (0x0C, include/characters.h:197), whose
+        // `sKeypadIcons` entry carries tile 0x22, the (16, 20) cell (the
+        // up-arrow tile's shape differs by one pixel of the buttons' red ink).
         for y in 0..16i32 {
             for x in 0..SCREEN_W {
                 fb.set_pixel(x as u32, y as u32, Rgba::rgb(0, 123, 198));
             }
         }
-        draw_keypad_icon(fb, 96, 4, 8, 8, 152, 4);
+        draw_keypad_icon(fb, 16, 20, 8, 8, 152, 4);
         // The chain is the string's own glyph advances: `gText_MoveOkBack` =
         // "{DPAD_ANY}MOVE {A_BUTTON}OK {B_BUTTON}BACK" is printed in one pass
         // (`PrintControls`), so the D-pad glyph's eight pixels run straight
@@ -3898,7 +3967,7 @@ impl NameEntry {
             firered_data::naming_gen::KEYBOARD_2
         };
         for y in 0..76i32 {
-            for x in 0..166i32 {
+            for x in 0..167i32 {
                 let (px, py) = (17 + x, 75 + y);
                 let o = ((py as usize * SCREEN_W as usize) + px as usize) * 4;
                 if art[o + 3] == 0 {
@@ -3908,21 +3977,35 @@ impl NameEntry {
             }
         }
         // The keys themselves: `PrintKeyboardKeys` prints the four rows at pen
-        // (0, i*16 + 1) with FONT_NORMAL_COPY_1, one glyph per
-        // `sPageColumnXPos` column — the row *strings* carry their own gaps
-        // ("ABCDEF .").
-        for (r, row) in KB_PAGES[self.page].iter().enumerate() {
+        // (0, i*16 + 1) with FONT_NORMAL_COPY_1 — each row is one *string*
+        // ([`KB_ROWS`]), so the pen is the string's own advance: `{CLEAR n}`
+        // jumps by n and every glyph by its width (the window's own left edge
+        // sits at 24).
+        for (r, row) in KB_ROWS[self.page].iter().enumerate() {
             let y = 80 + 1 + r as i32 * 16;
-            for (i, ch) in row.chars().enumerate() {
-                if ch == ' ' {
+            let mut pen = 0i32;
+            let mut rest = *row;
+            while !rest.is_empty() {
+                if let Some(tail) = rest.strip_prefix("{CLEAR ") {
+                    let (n, tail) = tail.split_once('}').unwrap_or(("", ""));
+                    pen += n.parse::<i32>().unwrap_or(0);
+                    rest = tail;
                     continue;
                 }
+                let ch = rest.chars().next().unwrap();
+                rest = &rest[ch.len_utf8()..];
+                let code = firered_data::LatinFont::code_char(ch);
                 let mut cell = [0u8; 4];
-                let glyph = ch.encode_utf8(&mut cell);
-                let cx = KB_PAGE_X[self.page].get(i).copied().unwrap_or(0);
-                // Measured against the ROM's own frame: the ink lands eleven
-                // pixels into the cell (the port's glyphs put it at pen + 1).
-                crate::battle::draw_text_shadow_ls(fb, 24 + cx + 11, y, glyph, col, shadow, 0);
+                crate::battle::draw_text_shadow_ls(
+                    fb,
+                    24 + pen,
+                    y,
+                    ch.encode_utf8(&mut cell),
+                    col,
+                    shadow,
+                    0,
+                );
+                pen += code.map(|c| firered_data::LatinFont::width(c)).unwrap_or(6) as i32;
             }
         }
         // The key cursor (`SpriteCB_Cursor`'s flashing box, 16x8 frames from
@@ -3945,21 +4028,31 @@ impl NameEntry {
                     }
                     let (px, py) = (cx + cxx, cy + cyy);
                     let Some(under) = fb.get_pixel(px as u32, py as u32) else { continue };
-                    // The cursor *flashes*: `SpriteCB_Cursor` ramps its colour
-                    // two a step every three frames (0..16 and back, 48 frames)
-                    // and `MultiplyInvertedPaletteRGBComponents` scales the
-                    // palette entry by (31 - k)/31 per channel — red by
-                    // `sColor >> 1`, green and blue by `sColor`.
-                    let step = (self.frames / 3) % 16;
-                    let flash = if step <= 8 { step * 2 } else { (16 - step) * 2 };
-                    let dim = |c: u8, k: u32| ((c as u32 * (31 - k)) / 31) as u8;
-                    let (r, gb) = (flash >> 1, flash);
-                    let (sr, sg, sb) =
-                        (dim(art[o], r), dim(art[o + 1], gb), dim(art[o + 2], gb));
+                    // The cursor *flashes*: `SpriteCB_Cursor` writes
+                    // `MultiplyInvertedPaletteRGBComponents(entry 1 of the
+                    // cursor palette, r = sColor >> 1, g = b = sColor)` every
+                    // frame, and that helper blends each 5-bit channel
+                    // *towards white* — `c + ((31 - c) * component) >> 4`
+                    // (src/field_effect.c:640) — not towards black.
+                    let gb = self.cursor_color.max(0) as u32;
+                    let r = (self.cursor_color.max(0) >> 1) as u32;
+                    let inv = |c: u8, comp: u32| {
+                        let c5 = (c >> 3) as u32;
+                        let out = c5 + (((31 - c5) * comp) >> 4);
+                        ((out << 3) | (out >> 2)) as u8
+                    };
+                    let (sr, sg, sb) = (
+                        inv(art[o], r),
+                        inv(art[o + 1], gb),
+                        inv(art[o + 2], gb),
+                    );
                     // The sprite blend is `BLDALPHA_BLEND(12, 8)`
                     // (naming_screen.c:540): twelve sixteenths of the OBJ and
-                    // eight of the backdrop, not an even half-and-half.
-                    let mix = |c: u8, a: u8| ((c as u32 * 12 + a as u32 * 8) / 16) as u8;
+                    // eight of the backdrop, not an even half-and-half — and
+                    // the sum saturates (the ROM's own whitest frame reads
+                    // (252, 255, 255) at this cell).
+                    let mix =
+                        |c: u8, a: u8| ((c as u32 * 12 + a as u32 * 8) / 16).min(255) as u8;
                     fb.set_pixel(
                         px as u32,
                         py as u32,
@@ -3981,6 +4074,31 @@ impl NameEntry {
         // is that whole block) and its label's art (`PageSwapText` at centre
         // (204, 84), the sheet's left 24x8 at (192, 80)).
         blit_intro_sprite(fb, firered_data::naming_gen::SWAP_FRAME, 40, 32, 184, 72);
+        // The page-swap *button* (`sSpriteTemplate_PageSwapButton` at centre
+        // (204, 83), `sOam_32x16`, no subsprite table): the 28x9 rounded box
+        // the label sits in. Its colour is entry 13 of the palette of the page
+        // it will swap *to* (`SetPageSwapButtonGfx` writes
+        // `sPageSwapPalTags[page]`, src/naming_screen.c:1333) — the tan
+        // (214,156,115) on the upper-case page (page_swap_lower.pal), the green
+        // (148,189,107) on the lower-case one (page_swap_others.pal) and the
+        // blue (123,173,198) on the symbols page (page_swap_upper.pal). The
+        // sheet itself is rendered in `buttons.pal` (whose entry 13 is the
+        // yellow (231,222,90)), so the fill is swapped in here.
+        let swap_box = match self.page {
+            0 => Rgba::rgb(214, 156, 115),
+            1 => Rgba::rgb(148, 189, 107),
+            _ => Rgba::rgb(123, 173, 198),
+        };
+        for y in 0..16i32 {
+            for x in 0..32i32 {
+                let o = ((y * 32 + x) * 4) as usize;
+                let art = firered_data::naming_gen::SWAP_BUTTON;
+                if art[o + 3] == 0 {
+                    continue;
+                }
+                fb.set_pixel((188 + x) as u32, (75 + y) as u32, swap_box);
+            }
+        }
         // The page-swap label's sheet is 40 px wide (`page_swap_lower.png` is
         // 40x8, its ink in the left 24 columns): the source stride has to be the
         // sheet's, not the ink's.
@@ -4013,20 +4131,55 @@ impl NameEntry {
         // the ROM's "Y" starts at x 73 with the pen at 72 (measured glyph by
         // glyph against its frame).
         crate::battle::draw_text_shadow_ls(fb, 73, 33, &self.title, dark, light, 0);
-        // The entry line's marker and the empty slots are *sprites*
-        // (`sSpriteTemplate_InputArrow` / `_Underscore`, PALTAG_PAGE_SWAP_
-        // OTHERS): the arrow at (88, 52) and the slots from x 105, eight apart —
-        // both matched 100% of their pixels in the ROM's frame.
-        blit_intro_sprite(fb, firered_data::naming_gen::INPUT_ARROW, 8, 8, 88, 52);
-        let shown = &self.name;
+        // The entry line's marker and its slots are *sprites*
+        // (`sSpriteTemplate_InputArrow` / `_Underscore`,
+        // PALTAG_PAGE_SWAP_OTHERS): `CreateTextEntrySprites` (src/naming_screen.c:
+        // 1355-1375) puts the arrow's centre at `inputCharBaseXPos - 5` and the
+        // slots' at `base + 8i + 3`, both anchored four pixels up-left by the
+        // 8x8 OAM — so the arrow's ink starts at `base - 8 + x2` and a slot's
+        // bar at `base + 8i` (both measured off the ROM's own frame, with the
+        // line empty and with four letters typed).
+        // `inputCharBaseXPos` (src/naming_screen.c:492) centres the line on the
+        // screen's own slot count.
+        let base_x = (SCREEN_W as i32 - self.max as i32 * 8) / 2 + 6;
+        // `SpriteCB_InputArrow` steps its `x2` through {0,-4,-2,-1} every eight
+        // frames, the first step taken on the screen's own first frame.
+        let arrow_x2 = [-4i32, -2, -1, 0][(((self.frames.saturating_sub(1) / 8) + 1) % 4) as usize];
+        blit_intro_sprite(
+            fb,
+            firered_data::naming_gen::INPUT_ARROW,
+            8,
+            8,
+            base_x - 9 + arrow_x2,
+            52,
+        );
         // `DrawTextEntry` prints one character per 8-pixel slot (`i * 8 + xpos
-        // + extraWidth`, src/naming_screen.c:1910) — not the font's own
-        // proportional advance.
-        crate::battle::draw_text_shadow_ls(fb, 65, 49, shown, dark, light, 0);
-        let mut pen_x = 65 + shown.chars().count() as i32 * 8;
-        for slot in shown.chars().count()..self.max {
-            let x = 105 + (slot as i32 - shown.chars().count() as i32) * 8;
-            blit_intro_sprite(fb, firered_data::naming_gen::UNDERSCORE, 8, 8, x, 56);
+        // + extraWidth`, src/naming_screen.c:1902-1910) — not the font's own
+        // proportional advance (and `IsWideLetter` is dead in FireRed: its
+        // `gText_AlphabetUpperLower` is the empty string, so `extraWidth` is
+        // always zero).
+        let shown: Vec<char> = self.name.chars().collect();
+        for (i, ch) in shown.iter().enumerate() {
+            let mut cell = [0u8; 4];
+            let glyph = ch.encode_utf8(&mut cell);
+            crate::battle::draw_text_shadow_ls(fb, base_x + i as i32 * 8, 49, glyph, dark, light, 0);
+        }
+        // Every slot keeps its bar — the typed characters print on the line
+        // *above* it — and the one the cursor is on bobs: the ramp holds 2, 3,
+        // 2, 1, nine frames each, while every other slot sits flat
+        // (`SpriteCB_Underscore`, src/naming_screen.c:1100-1121).
+        let pos = shown.len().min(self.max - 1);
+        let bob = [2i32, 3, 2, 1][(((self.frames - self.entry_pos_frame) / 9) % 4) as usize];
+        for slot in 0..self.max {
+            let y = 56 + if slot == pos { bob } else { 0 };
+            blit_intro_sprite(
+                fb,
+                firered_data::naming_gen::UNDERSCORE,
+                8,
+                8,
+                base_x - 1 + slot as i32 * 8,
+                y,
+            );
         }
     }
 }
