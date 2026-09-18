@@ -852,6 +852,9 @@ pub(crate) struct BattleIntro {
     /// `B_TRANSITION_WHITE_BARS_FADE`'s own clock — the wild NORMAL row's
     /// second body, which a wild mon at or above the lead's level gets (M731).
     bars: Option<firered_data::battle_transition::WhiteBarsFadeState>,
+    /// `B_TRANSITION_GRID_SQUARES`' own clock (M732) — the CAVE and FLASH
+    /// rows' second body, the one a cave's low-level lead gets.
+    grid: Option<firered_data::battle_transition::GridSquaresState>,
 }
 
 /// `Task_Intro`'s own length: `CreateIntroTask(0, 0, 2, 2, 2)` steps `tBlend`
@@ -40303,6 +40306,75 @@ mod tests {
         assert!(g.script_run.is_none(), "…and ended");
     }
 
+    /// The wild CAVE row's *second* body (M732): a cave's L5-lead encounter
+    /// takes `GRID_SQUARES` — the shrinking square filling the screen.
+    #[test]
+    fn wild_encounter_intro_plays_the_grid_squares() {
+        let mut g = game_on("MtMoon_1F", 5, 5);
+        // A L5 ZUBAT against the L5 starter: 5 is not below 5, so the CAVE
+        // row's second body (`sBattleTransitionTable_Wild[CAVE][1]`).
+        g.pending_encounter = Some(("ZUBAT".to_string(), 5));
+        let mut input = InputState::new();
+        let mut frames = 0;
+        let mut stages = Vec::new();
+        loop {
+            input.begin_frame();
+            g.update(&input);
+            frames += 1;
+            if let Some(intro) = &g.encounter_intro {
+                assert_eq!(intro.transition.id(), 0x14, "the grid body");
+                if intro.frame > INTRO_BLINK_FRAMES {
+                    if let Some(grid) = &intro.grid {
+                        stages.push(grid.stage());
+                    }
+                }
+            } else {
+                break;
+            }
+            assert!(frames < 200, "the intro never ended");
+        }
+        // 32 blinks, `Task_GridSquares`' own 55 frames, and the handoff.
+        assert_eq!(
+            frames,
+            INTRO_BLINK_FRAMES as usize + firered_data::battle_transition::GRID_SQUARES_FRAMES
+        );
+        assert_eq!(stages.first(), Some(&0), "the full tile first");
+        assert_eq!(
+            stages.iter().max(),
+            Some(&(firered_data::battle_transition::GRID_SQUARE_STAGES - 1))
+        );
+        assert!(g.battle.is_some(), "the battle takes the frame next");
+    }
+
+    /// The grid's own post-pass (M732): the tile repeats across the screen and
+    /// its transparent pixels let the field show through.
+    #[test]
+    fn the_grid_squares_draw_their_tile() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut grid = firered_data::battle_transition::GridSquaresState::new();
+        grid.step(); // Init
+        for _ in 0..3 {
+            grid.step();
+        }
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(255, 0, 0),
+        );
+        grid_squares(&mut fb, &grid);
+        let px = |fb: &FrameBuffer, x: usize, y: usize| {
+            let o = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
+        };
+        let stage = grid.stage();
+        assert!(stage >= 1, "the swap has begun: {stage}");
+        // Stage 1's own first row is transparent, its middle rows are the
+        // square: the same tile at every 8x8 cell.
+        assert_eq!(px(&fb, 0, 0), [255, 0, 0], "the tile's transparent row");
+        assert_eq!(px(&fb, 8, 0), [255, 0, 0], "…repeated at the next cell");
+        assert_eq!(px(&fb, 0, 4), [0, 0, 0], "the square's own row");
+        assert_eq!(px(&fb, 8, 4), [0, 0, 0], "…and the same one there");
+    }
+
     /// The wild NORMAL row's *second* body (M731): a wild mon at or above the
     /// lead's level takes `WHITE_BARS_FADE` — the six staggered bars that light
     /// the field toward white and then darken it for the battle.
@@ -50799,6 +50871,29 @@ fn white_bars_fade(fb: &mut FrameBuffer, bars: &firered_data::battle_transition:
     }
 }
 
+/// `B_TRANSITION_GRID_SQUARES`' own frame (M732, src/battle_transition.c:
+/// 2590-2630): BG0's whole tilemap is one tile, and `GridSquares_Main` swaps
+/// that tile's own art for the next stage of the shrinking square every three
+/// frames. The port paints the same 8x8 tile over the whole screen (its index
+/// 0 is transparent, so the field shows through the gaps) until the end's
+/// fade to black.
+fn grid_squares(fb: &mut FrameBuffer, grid: &firered_data::battle_transition::GridSquaresState) {
+    let tile = grid.tile();
+    let (w, h) = (fb.width() as i32, fb.height() as i32);
+    for y in 0..h {
+        let ty = (y % 8) as usize * 8;
+        let Some(row) = fb.row_slice_mut(y as u32) else { continue };
+        for x in 0..w {
+            let o = (ty + (x % 8) as usize) * 4;
+            if tile[o + 3] == 0 {
+                continue;
+            }
+            let slot = (x as usize) * 4;
+            row[slot..slot + 4].copy_from_slice(&tile[o..o + 4]);
+        }
+    }
+}
+
 pub(crate) fn apply_black_fade(fb: &mut FrameBuffer, y: i32) {
     if y <= 0 {
         return;
@@ -51191,6 +51286,9 @@ impl FireRedGame {
                     bars: (transition
                         == firered_data::battle_transition::Transition::WhiteBarsFade)
                         .then(firered_data::battle_transition::WhiteBarsFadeState::new),
+                    grid: (transition
+                        == firered_data::battle_transition::Transition::GridSquares)
+                        .then(firered_data::battle_transition::GridSquaresState::new),
                 });
             }
         }
@@ -51247,9 +51345,20 @@ impl FireRedGame {
                     }
                     done
                 }
+                // `Task_GridSquares` (M732): one tile fills the screen and
+                // its own art shrinks away stage by stage, then the end's
+                // fade to black.
+                firered_data::battle_transition::Transition::GridSquares => {
+                    let done = intro.grid.as_mut().map(|g| g.step()).unwrap_or(true);
+                    if done {
+                        self.fade_level = 1.0;
+                        self.fade_color = (0.0, 0.0, 0.0);
+                    }
+                    done
+                }
                 // The rest are still the recorded gap: the ROM's own body
-                // (GRID_SQUARES, WAVE, RIPPLE, BLUR, ANGLED_WIPES …) has no
-                // port yet, so the blink is all they play.
+                // (WAVE, RIPPLE, BLUR, ANGLED_WIPES …) has no port yet, so the
+                // blink is all they play.
                 _ => true,
             };
             if done {
@@ -55380,6 +55489,11 @@ impl FireRedGame {
                 firered_data::battle_transition::Transition::WhiteBarsFade => {
                     if let Some(bars) = &intro.bars {
                         white_bars_fade(fb, bars);
+                    }
+                }
+                firered_data::battle_transition::Transition::GridSquares => {
+                    if let Some(grid) = &intro.grid {
+                        grid_squares(fb, grid);
                     }
                 }
                 _ => {}
