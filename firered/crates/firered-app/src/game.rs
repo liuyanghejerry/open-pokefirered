@@ -8267,6 +8267,9 @@ pub struct FireRedGame {
     /// `showmonpic SPECIES, x, y`'s pic box (M577): the mon's 64x64 front pic
     /// over an 8x8-tile window at (x, y), until `hidemonpic`.
     pub field_mon_pic: Option<(String, i32, i32)>,
+    /// The `lose_text` the running `trainerbattle` carried — handed to the
+    /// battle when it starts (M693).
+    pending_defeat_text: Option<String>,
     /// `OpenMuseumFossilPic`'s own picture box (M692): the Pewter Museum's
     /// fossil art ("AERODACTYL" / "KABUTOPS") over the same 8x8-tile window at
     /// (VAR_0x8005, VAR_0x8006), until `CloseMuseumFossilPic`.
@@ -8696,6 +8699,7 @@ impl FireRedGame {
             frame_buttons: Vec::new(),
             multichoice: None,
             field_mon_pic: None,
+            pending_defeat_text: None,
             field_fossil_pic: None,
             money_box: None,
             coins_box: None,
@@ -14455,6 +14459,17 @@ impl FireRedGame {
                     return ScriptFlow::Continue;
                 }
                 let intro = arg(1).to_string();
+                // The macro's own `lose_text` (asm/macros/event.inc:739-758):
+                // `trainerbattle_single/double TRAINER, intro, lose, …`,
+                // `trainerbattle_no_intro TRAINER, lose`. The battle prints it
+                // when it is won (M693).
+                let lose = if stmt.cmd == "trainerbattle_no_intro" {
+                    arg(1).to_string()
+                } else {
+                    arg(2).to_string()
+                };
+                self.pending_defeat_text =
+                    firered_data::text_lines::line(&lose).map(|t| t.to_string());
                 if let Some(text) = firered_data::text_lines::line(&intro) {
                     let p = self.player_name.clone();
                     let r = self.rival_name.clone();
@@ -18975,6 +18990,9 @@ impl FireRedGame {
             .battle_terrain(db.get(trainer_id).map(|t| t.class.as_str()))
             .id();
         b.trainer_pic = db.get(trainer_id).and_then(|t| t.pic.clone());
+        b.trainer_money_mult = db.get(trainer_id).map(|t| t.money_mult as u32).unwrap_or(0);
+        b.trainer_defeat_text = self.pending_defeat_text.take();
+        b.player_name = self.player_name.clone();
         b.trainer_items = crate::battle::TrainerItems::from_list(&trainer_items);
         b.bag = self.bag.clone();
         b.anim_on = self.battle_anim;
@@ -26549,7 +26567,11 @@ mod tests {
         }
         assert!(g.battle.is_none(), "trainer battle must finish");
         assert!(g.defeated_trainers.contains(&tid));
-        assert!(g.notice.as_deref().unwrap_or("").contains("Defeated"));
+        assert!(
+            g.notice.is_none() || !g.notice.as_deref().unwrap_or("").contains("Defeated"),
+            "the win's lines are in the battle now (M693): {:?}",
+            g.notice
+        );
         // Talk again: no battle, dialogue instead.
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
@@ -26811,7 +26833,10 @@ mod tests {
         let gained = g.money - money_before;
         // LASS mult 4: prize = 4 * lastLv * 4 — a multiple of 16.
         assert_eq!(gained % 16, 0, "LASS prize is a multiple of 16");
-        assert!(g.notice.as_deref().unwrap_or("").contains("Won ¥"));
+        // The amount is named by the battle itself since M693 (the ROM's
+        // "…got ¥N for winning!" page), so the field notice no longer carries
+        // it — the money above is the record.
+        assert!(g.notice.is_none() || !g.notice.as_deref().unwrap_or("").contains("¥"));
         // Money persists through save/load.
         let save = g.to_save();
         assert_eq!(save.money, g.money);
@@ -40008,6 +40033,52 @@ mod tests {
     /// Brock's gym reward: `PewterCity_Gym_EventScript_GiveTM39` hands over
     /// TM39 (`PewterCity_Gym/scripts.inc:23-28`), never TM01.
     #[test]
+    /// M693：训练家战的胜利台词在**战斗内**（`BattleScript_LocalTrainerBattleWon`，
+    /// data/battle_scripts_1.s:2912-2921）："Player defeated …!"（battle_message.c:373）
+    /// → 对手自己的败北台词（宏的 `lose_text`）→ "{player} got ¥N for winning!"（:73）。
+    #[test]
+    fn a_trainer_win_prints_the_roms_last_words() {
+        let mut g = game_on("PewterCity_Gym", 6, 10);
+        g.defeated_trainers.push("CAMPER_LIAM".into());
+        g.teleport(6, 6);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert!(g.battle.is_some(), "Brock battle must start");
+        if let Some(b) = g.battle.as_mut() {
+            b.player.level = 30;
+            b.player.max_hp = 120;
+            b.player.hp = 120;
+            b.player.attack = 120;
+            b.player.sp_atk = 120;
+            b.debug_weaken_enemies(1);
+        }
+        let mut seen: Vec<String> = Vec::new();
+        let mut input = InputState::new();
+        for _ in 0..4000 {
+            if let Some(b) = g.battle.as_ref() {
+                let line = b.message.join(" ");
+                if !line.is_empty() && seen.last() != Some(&line) {
+                    seen.push(line);
+                }
+            }
+            input.begin_frame();
+            input.press(GbButton::A);
+            g.update(&input);
+            input.release(GbButton::A);
+            if g.battle.is_none() {
+                break;
+            }
+        }
+        let all = seen.join(" | ");
+        assert!(all.contains("Player defeated"), "the win's first line: {all}");
+        assert!(all.contains("BROCK!"), "the trainer's name rides it: {all}");
+        // His own defeat speech is `PewterCity_Gym_Text_BrockDefeat` — the
+        // macro's `lose_text`.
+        assert!(all.contains("took you for granted"), "Brock's own line: {all}");
+        assert!(all.contains("for winning!"), "the money line: {all}");
+        assert!(g.money > 3000, "the prize landed: {}", g.money);
+    }
+
     fn brock_awards_tm39() {
         let mut g = game_on("PewterCity_Gym", 6, 10);
         // Camper Liam's patrol crosses the aisle; only Brock matters here.
@@ -48551,6 +48622,9 @@ impl FireRedGame {
                 let defeated = b.trainer_id.clone();
                 let trainer_name = b.trainer_name.clone();
                 let trainer_last_level = b.trainer_last_level;
+                // `4 * lastLevel * classMoneyMult` — computed once, by the
+                // battle, so its "got ¥N" line and the money agree (M693).
+                let prize = b.prize();
                 // finish() hands the caught mon to the party, so read its
                 // species first (wild catches skip exp entirely in Gen 3 —
                 // the ball scripts never run Cmd_getexp).
@@ -49100,22 +49174,13 @@ impl FireRedGame {
                         self.sprites = sprites;
                         self.npcs = npcs;
                     }
-                    // Prize: 4 * lastMonLevel * classMoneyMult (decomp
-                    // Cmd_getmoneyreward via gTrainerMoneyTable).
-                    let mult = firered_data::TrainerDb::load()
-                        .get(&tid)
-                        .map(|t| t.money_mult)
-                        .unwrap_or(0);
-                    let prize = 4 * trainer_last_level as u32 * mult as u32;
+                    // Prize: the battle itself named the amount when it
+                    // printed "{player} got ¥N for winning!" (M693, the ROM's
+                    // `getmoneyreward`); the game only banks it.
                     self.money = self.money.saturating_add(prize);
-                    let mut notice = format!("Defeated {}!", trainer_name);
-                    if prize > 0 {
-                        notice.push_str(&format!(" Won ¥{} for winning!", prize));
-                    }
                     if got_sapphire {
-                        notice.push_str(" Obtained SAPPHIRE!");
+                        self.notice = Some("Obtained SAPPHIRE!".into());
                     }
-                    self.notice = Some(notice);
                 }
             }
             return;

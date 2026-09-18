@@ -1389,6 +1389,8 @@ pub struct Battle {
     pub sketched: Option<(usize, String, u8)>,
     /// Whether this is a trainer battle (no capture, no run).
     is_trainer: bool,
+    /// The win's own lines were already spliced in (`Step::End` runs once).
+    victory_shown: bool,
     /// Original trainer id / name for the victory banner.
     pub trainer_name: String,
     /// Trainer rostersheet id (`LASS_ROBIN`, `LEADER_BROCK`, ...) — set for
@@ -1397,6 +1399,15 @@ pub struct Battle {
     /// Level of the trainer's last party mon at battle creation (the prize
     /// formula uses this: 4 * lastLevel * classMoneyMult).
     pub trainer_last_level: u8,
+    /// The trainer class's prize multiple (`gTrainerMoneyTable`), set with the
+    /// battle so the win can name the amount the ROM does.
+    pub trainer_money_mult: u32,
+    /// The trainer's own defeat speech — the `lose_text` the `trainerbattle`
+    /// macro carried (`EventScript_…`, resolved through the text corpus). The
+    /// ROM prints it inside the battle (`STRINGID_TRAINER1LOSETEXT`).
+    pub trainer_defeat_text: Option<String>,
+    /// The player's name for the win's money line (`{B_PLAYER_NAME}`).
+    pub player_name: String,
     /// AI script flags of the current trainer (battle_ai.h mask): bit0
     /// CHECK_BAD_MOVE, bit1 CHECK_VIABILITY, bit2 TRY_TO_FAINT. Wild
     /// battles have none (the wild mon picks at random-ish scoring).
@@ -1951,6 +1962,10 @@ impl Battle {
             trainer_name: String::new(),
             trainer_id: None,
             trainer_last_level: 0,
+            trainer_money_mult: 0,
+            trainer_defeat_text: None,
+            player_name: String::new(),
+            victory_shown: false,
             ai_flags: 0,
             badges: firered_data::BadgeBoosts::default(),
             trainer_items: TrainerItems::default(),
@@ -3426,6 +3441,48 @@ impl Battle {
         }
     }
 
+    /// `getmoneyreward` (src/battle_script_commands.c): 4 × the trainer's
+    /// last mon's level × the class's money multiple.
+    pub fn prize(&self) -> u32 {
+        4 * self.trainer_last_level as u32 * self.trainer_money_mult
+    }
+
+    /// The lines a trainer win prints **inside** the battle
+    /// (`BattleScript_LocalTrainerBattleWon`, data/battle_scripts_1.s:
+    /// 2912-2921): "Player defeated\nTRAINER!" (battle_message.c:373), the
+    /// trainer's own defeat speech (:518 `STRINGID_TRAINER1LOSETEXT`, pages),
+    /// then "{player} got ¥N\nfor winning!" (:73). A wild win prints none of
+    /// them — the ROM hands the field straight back.
+    fn victory_steps(&self) -> Vec<Step> {
+        let mut steps = vec![Step::ShowTextPage(
+            "Player defeated".to_string(),
+            format!("{}!", self.trainer_name),
+        )];
+        if let Some(text) = &self.trainer_defeat_text {
+            let pages = firered_data::font::GameText::new(text).pages();
+            for page in pages {
+                // The battle box is two lines: a page with more (the `\l`
+                // scrolls) is shown in two-line helpings — the port's own
+                // simplification, noted in the regression docs.
+                let mut i = 0;
+                while i < page.lines.len() {
+                    let first = page.lines[i].clone();
+                    let second = page.lines.get(i + 1).cloned().unwrap_or_default();
+                    steps.push(Step::ShowTextPage(first, second));
+                    i += 2;
+                }
+            }
+        }
+        let prize = self.prize();
+        if prize > 0 {
+            steps.push(Step::ShowTextPage(
+                format!("{} got ¥{}", self.player_name, prize),
+                "for winning!".to_string(),
+            ));
+        }
+        steps
+    }
+
     fn prompt(&mut self) {
         self.message = vec!["What will".into(), format!("{} do?", self.player.display_name())];
     }
@@ -3622,6 +3679,17 @@ impl Battle {
                 self.message = vec![first.clone(), second.clone()];
             }
             Step::End(o) => {
+                // A trainer win's own lines come first (M693): splice them in
+                // front of the End step and let the executor page them; the
+                // End runs again once they are through.
+                if matches!(o, BattleOutcome::Won) && self.is_trainer && !self.victory_shown {
+                    self.victory_shown = true;
+                    let mut steps = self.victory_steps();
+                    steps.push(self.script[self.script_pos].clone());
+                    self.script.splice(self.script_pos..=self.script_pos, steps);
+                    self.apply_step_text();
+                    return;
+                }
                 self.outcome = Some(match o {
                     BattleOutcome::Won => BattleOutcome::Won,
                     BattleOutcome::Ran => BattleOutcome::Ran,
