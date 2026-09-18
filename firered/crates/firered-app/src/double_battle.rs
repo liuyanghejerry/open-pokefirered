@@ -7601,18 +7601,29 @@ impl DoubleBattle {
                     // HandleInputChooseAction walks it by toggling the cursor's
                     // bit 0 (the column) on LEFT/RIGHT and bit 2 (the row) on
                     // UP/DOWN (battle_controller_player.c:246-300), so the four
-                    // slots are FIGHT 0, BAG 1, POKéMON 2, RUN 3.
+                    // slots are FIGHT 0, BAG 1, POKéMON 2, RUN 3. Every
+                    // accepted step plays the cursor cue (M686: the single
+                    // battle's menu does the same).
+                    let mut stepped = false;
                     if input.is_just_pressed(GbButton::Left) && self.cursor & 1 == 1 {
                         self.cursor -= 1;
+                        stepped = true;
                     }
                     if input.is_just_pressed(GbButton::Right) && self.cursor & 1 == 0 {
                         self.cursor += 1;
+                        stepped = true;
                     }
                     if input.is_just_pressed(GbButton::Up) && self.cursor >= 2 {
                         self.cursor -= 2;
+                        stepped = true;
                     }
                     if input.is_just_pressed(GbButton::Down) && self.cursor < 2 {
                         self.cursor += 2;
+                        stepped = true;
+                    }
+                    if stepped || a {
+                        self.pending_sfx
+                            .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
                     }
                     if a {
                         match self.cursor {
@@ -7645,12 +7656,38 @@ impl DoubleBattle {
                     }
                     return true;
                 }
-                // Move list.
-                if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
+                // Move list: the same two-bit grid cursor the single battle's
+                // list has (bit 0 the column, bit 1 the row; LEFT/UP refused
+                // where their bit is clear, DOWN/RIGHT count-checked against
+                // the moveset, nothing wraps — `HandleInputChooseMove`,
+                // battle_controller_player.c:511-564). The list is drawn by the
+                // shared `draw_move_list`, whose cells are that same grid.
+                let mut stepped = false;
+                if input.is_just_pressed(GbButton::Left) && self.cursor & 1 == 1 {
                     self.cursor -= 1;
+                    stepped = true;
                 }
-                if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < moves.len() {
+                if input.is_just_pressed(GbButton::Right)
+                    && self.cursor & 1 == 0
+                    && self.cursor + 1 < moves.len()
+                {
                     self.cursor += 1;
+                    stepped = true;
+                }
+                if input.is_just_pressed(GbButton::Up) && self.cursor >= 2 {
+                    self.cursor -= 2;
+                    stepped = true;
+                }
+                if input.is_just_pressed(GbButton::Down)
+                    && self.cursor < 2
+                    && self.cursor + 2 < moves.len()
+                {
+                    self.cursor += 2;
+                    stepped = true;
+                }
+                if stepped || a || b {
+                    self.pending_sfx
+                        .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
                 }
                 if b {
                     self.action_list = true;
@@ -14017,6 +14054,7 @@ mod tests537 {
     #[test]
     fn the_action_cursor_walks_the_two_by_two_grid() {
         let mut b = at_menu();
+        b.take_sfx_requests(); // the intro's own cues, before the menu's
         press(&mut b, GbButton::Right);
         assert_eq!(b.cursor, 1, "RIGHT steps into BAG");
         press(&mut b, GbButton::Down);
@@ -14026,6 +14064,86 @@ mod tests537 {
         press(&mut b, GbButton::Up);
         assert_eq!(b.cursor, 0, "UP steps back to FIGHT");
         assert!(b.action_list, "the menu never left");
+        // Every accepted step (and A) is a cue; a refused one is silent.
+        assert_eq!(b.take_sfx_requests().len(), 4, "the four steps clicked");
+        press(&mut b, GbButton::Up);
+        assert!(b.take_sfx_requests().is_empty(), "UP on FIGHT is refused");
+    }
+
+    /// A two-mon party whose lead knows `moves`, stopped on the action menu.
+    fn at_menu_with_moves(moves: &[&str]) -> DoubleBattle {
+        let d = dex();
+        let c = chart();
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &[mon("CHARMANDER", 6, moves), mon("CHARMANDER", 6, &["SCRATCH"])],
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![mon("NIDORAN_M", 24, &["TACKLE"]), mon("NIDORAN_F", 24, &["TACKLE"])],
+            7,
+        );
+        settle_intro(&mut b, &d, &c);
+        for _ in 0..90 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        assert!(matches!(b.phase, DPhase::Choose { slot: 0 }), "the menu is up");
+        b.take_sfx_requests();
+        b
+    }
+
+    /// The move list's cursor is the same two-bit grid the single battle's list
+    /// uses (`HandleInputChooseMove`, battle_controller_player.c:511-564):
+    /// LEFT/UP toggle a bit only where it is set, DOWN/RIGHT are count-checked
+    /// against the moveset, nothing wraps — and the list is drawn by the shared
+    /// `draw_move_list`, whose cells are that same grid.
+    #[test]
+    fn the_move_list_cursor_walks_the_two_by_two_grid() {
+        let mut b = at_menu_with_moves(&["SCRATCH", "GROWL", "EMBER", "TACKLE"]);
+        press(&mut b, GbButton::A); // FIGHT
+        assert!(!b.action_list, "FIGHT opens the move list");
+        assert_eq!(b.cursor, 0);
+        b.take_sfx_requests();
+        press(&mut b, GbButton::Up);
+        assert_eq!(b.cursor, 0, "UP on the top row does nothing");
+        press(&mut b, GbButton::Left);
+        assert_eq!(b.cursor, 0, "LEFT in the first column does nothing");
+        assert!(b.take_sfx_requests().is_empty(), "a refused step is silent");
+        press(&mut b, GbButton::Right);
+        assert_eq!(b.cursor, 1, "RIGHT steps into the second column");
+        press(&mut b, GbButton::Down);
+        assert_eq!(b.cursor, 3, "DOWN steps into the bottom row");
+        press(&mut b, GbButton::Up);
+        assert_eq!(b.cursor, 1);
+        press(&mut b, GbButton::Left);
+        assert_eq!(b.cursor, 0, "LEFT toggles the column bit back");
+        assert_eq!(b.take_sfx_requests().len(), 4, "the four accepted steps clicked");
+        // B backs out to the action menu, with its own cue.
+        press(&mut b, GbButton::B);
+        assert!(b.action_list, "B leaves the list");
+        assert_eq!(b.take_sfx_requests().len(), 1);
+    }
+
+    /// With three moves the bottom row is short: the count check refuses DOWN
+    /// from the top-right cell ((1 ^ 2) = 3 !< 3) and RIGHT from the
+    /// bottom-left one ((2 ^ 1) = 3 !< 3), exactly as in the single battle.
+    #[test]
+    fn the_move_list_cursor_respects_the_move_count() {
+        let mut b = at_menu_with_moves(&["SCRATCH", "GROWL", "EMBER"]);
+        press(&mut b, GbButton::A); // FIGHT
+        assert!(!b.action_list, "FIGHT opens the move list");
+        press(&mut b, GbButton::Right);
+        assert_eq!(b.cursor, 1);
+        press(&mut b, GbButton::Down);
+        assert_eq!(b.cursor, 1, "DOWN past the third move does nothing");
+        press(&mut b, GbButton::Left);
+        assert_eq!(b.cursor, 0);
+        press(&mut b, GbButton::Down);
+        assert_eq!(b.cursor, 2, "DOWN to the third move (2 < 3)");
+        press(&mut b, GbButton::Right);
+        assert_eq!(b.cursor, 2, "RIGHT past the third move does nothing");
+        press(&mut b, GbButton::Down);
+        assert_eq!(b.cursor, 2, "DOWN with the row bit set does nothing");
     }
 
     /// RUN in a trainer battle is refused with the ROM's own line
