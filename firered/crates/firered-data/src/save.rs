@@ -73,6 +73,11 @@ pub struct SaveState {
     /// Player name (empty = unset; UI falls back to RED).
     #[serde(default)]
     pub player_name: String,
+    /// `gSaveBlock1Ptr->easyChatProfile` (M742): the four Easy Chat words the
+    /// Pewter Center's "Mystery Event Club" woman records — the profile
+    /// template's `numColumns * numRows` (`TRAINER_CARD_PROFILE_LENGTH`).
+    #[serde(default)]
+    pub easy_chat_profile: Vec<String>,
     /// Player gender (decomp `gSaveBlock2Ptr->playerGender`, `sGenderPals`'
     /// own selector): false = male. The port has no gender question yet, so
     /// old saves and new games load as male.
@@ -286,6 +291,7 @@ mod tests {
             player_name: "RED".into(),
             player_female: false,
             rival_name: "BLUE".into(),
+            easy_chat_profile: vec!["MYSTERY".into(), "EVENT".into(), "IS".into(), "EXCITING".into()],
             trainer_id: 0x1234_5678,
             got_bike: false,
             safari_active: false,

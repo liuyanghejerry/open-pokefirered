@@ -27,6 +27,9 @@ DEFAULT_DECOMP = "/Users/liuyanghe02/develop/pokefirered"
 
 STRING = re.compile(r'^\s*\.string\s+"(.*)"\s*$')
 BRAILLE = re.compile(r'^\s*\.braille\s+"(.*)"\s*$')
+# A label line: `Name:`/`Name::`, optionally with a trailing comment. A line
+# like `\t.equ FOO, BAR` or `\t.byte 1` has a space and never matches.
+LABEL = re.compile(r'^[A-Za-z_][A-Za-z0-9_.]*:{1,2}\s*(?:@.*)?$')
 # `src/strings.c`'s own table: `const u8 gText_BoulderBadge[] = _("BOULDERBADGE");`
 # — the `gText_*` / `gOtherText_*` / `gExpandedPlaceholder_*` family the C code
 # uses (the list menus' rows, the save prompts, the mart's strings…). They are
@@ -97,8 +100,14 @@ def collect(decomp: Path):
         for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
             line = raw.rstrip()
             s = line.strip()
-            if s.endswith("::"):
-                cur = s[:-2]
+            # Both spellings are labels the assembler takes: `::` is the one
+            # the map text files use, a single `:` the one a script file's own
+            # text labels carry (`data/scripts/mystery_event_club.inc:111`,
+            # `Text_IdLoveToHearYourProfile:`). A single-colon label is only a
+            # *text* label when `.string` fragments follow it — the `if v`
+            # filter at the end drops the script labels that carry none.
+            if s.endswith("::") or (s.endswith(":") and LABEL.match(s)):
+                cur = s[:-2] if s.endswith("::") else s[:-1]
                 cur_braille = False
                 labels += 1
                 continue
