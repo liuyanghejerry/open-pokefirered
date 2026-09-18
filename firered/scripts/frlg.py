@@ -210,14 +210,17 @@ class Game:
     def battle_state(self):
         return self.st().get("battle") or {}
 
-    def battle_action(self, action, tries=90):
-        """Walk the action menu to FIGHT / BAG / POKEMON / RUN and press A.
-        The port's menu is a linear list (0 FIGHT, 1 BAG, 2 POKéMON, 3 RUN)."""
-        idx = {"FIGHT": 0, "BAG": 1, "POKEMON": 2, "RUN": 3}[action]
+    def battle_menu_to(self, idx, tries=90):
+        """Walk the action menu onto `idx` (0 FIGHT, 1 BAG, 2 POKéMON, 3 RUN).
+
+        The menu is the ROM's 2x2 grid with a two-bit cursor — bit 0 the
+        column, bit 1 the row — and UP/LEFT are refused where their bit is
+        already clear, so each axis is stepped only where it has to change
+        (`HandleInputChooseAction`, battle_controller_player.c:246-285)."""
         for _ in range(tries):
             b = self.battle_state()
             if not b:
-                raise AssertionError(f"no battle to pick {action} in")
+                raise AssertionError("no battle to walk the action menu in")
             if b.get("phase") != "menu":
                 if b.get("phase") == "bag":
                     # The bag is a page of its own and A drives *it* (it would
@@ -232,11 +235,53 @@ class Game:
                 continue
             cur = b.get("cursor", 0)
             if cur == idx:
-                self.tap("a")
                 return
-            self.d.press("down" if idx > cur else "up")
+            if (cur & 2) != (idx & 2):
+                self.d.press("down" if (idx & 2) else "up")
+            elif (cur & 1) != (idx & 1):
+                self.d.press("right" if (idx & 1) else "left")
             self.step(4)
-        raise AssertionError(f"the battle menu never reached {action}")
+        raise AssertionError(f"the battle menu never reached cursor {idx}")
+
+    def battle_action(self, action, tries=90):
+        """Walk the action menu to FIGHT / BAG / POKEMON / RUN and press A."""
+        idx = {"FIGHT": 0, "BAG": 1, "POKEMON": 2, "RUN": 3}[action]
+        self.battle_menu_to(idx, tries)
+        self.tap("a")
+
+    def battle_move_to(self, idx, moves_n=None, tries=90):
+        """Walk the move list's two-bit cursor onto `idx` (bit 0 the column,
+        bit 1 the row). UP/LEFT are refused where their bit is already clear
+        and DOWN/RIGHT are count-checked against the moveset
+        (`HandleInputChooseMove`, battle_controller_player.c:511-564), so a
+        refused DOWN is routed through the column first: with three moves,
+        DOWN from the top-right slot is refused, but LEFT then DOWN reaches
+        the bottom-left one."""
+        if moves_n is None:
+            moves_n = len(self.st()["party"][0]["moves"])
+        for _ in range(tries):
+            b = self.battle_state()
+            if not b:
+                raise AssertionError("no battle to walk the move list in")
+            if b.get("phase") != "moves":
+                self.tap("a")
+                continue
+            cur = b.get("move_cursor", 0)
+            if cur == idx:
+                return
+            if (cur & 2) != (idx & 2):
+                if not (idx & 2):
+                    self.d.press("up")
+                elif (cur ^ 2) < moves_n:
+                    self.d.press("down")
+                else:
+                    # The row below the cursor is short (the column bit is
+                    # set here): straighten the column out first.
+                    self.d.press("left")
+            elif (cur & 1) != (idx & 1):
+                self.d.press("right" if (idx & 1) else "left")
+            self.step(4)
+        raise AssertionError(f"the move list never reached slot {idx}")
 
     def switch_in(self, slot, tries=120):
         """POKéMON -> party slot `slot` -> A: send that mon in. A switch
@@ -475,12 +520,18 @@ class Game:
         # own behaviour: `BAG` stays highlighted), so a mash-A loop after a
         # potion would open the bag again and drink another one forever
         # (M590's Mt Moon stall: PIDGEY spent all three potions in a row).
-        # The player's up-press puts it back on FIGHT.
-        for _ in range(8):
+        # Walking the grid back to FIGHT is UP (when the row bit is set) then
+        # LEFT — a repeated UP would be refused on the top row, which is
+        # exactly where BAG sits.
+        for _ in range(12):
             b = self.battle_state()
-            if not b or b.get("phase") != "menu" or not b.get("cursor"):
+            if not b or (b.get("phase") == "menu" and not b.get("cursor")):
                 break
-            self.d.press("up")
+            if b.get("phase") != "menu":
+                self.tap("a")
+                continue
+            cur = b.get("cursor", 0)
+            self.d.press("up" if (cur & 2) else "left")
             self.step(4)
         require(self.bag_count(item) < n0, f"{item} was not consumed")
         require(heal > 0,
@@ -679,6 +730,7 @@ class Game:
         control returns."""
         fought = False
         used = 0
+        dry = 0                       # dry-move rotations this battle
         for _ in range(max_iters):
             s = self.st()
             if s["mode"] in ("battle", "dbattle"):
@@ -694,16 +746,22 @@ class Game:
                     continue
                 if b.get("phase") == "menu" and b.get("cursor"):
                     # the cursor sits on BAG (an earlier item): A would drink
-                    # instead of fight, so put it back on FIGHT first
-                    self.d.press("up")
+                    # instead of fight, so walk the grid back to FIGHT (UP
+                    # where the row bit is set, then LEFT — a bare UP from
+                    # BAG's top row is refused)
+                    cur = b["cursor"]
+                    self.d.press("up" if (cur & 2) else "left")
                     self.step(4)
                     continue
-                if "No PP left" in b.get("msg", ""):
+                if "PP left" in b.get("msg", ""):
                     # the picked move is dry (the port keeps the refusal up
                     # until another slot is chosen, and STRUGGLEs when every
-                    # slot is): walk to the next slot and take it
-                    self.d.press("down")
-                    self.step(6)
+                    # slot is): walk to the next slot and take it. The slots
+                    # are the ROM's grid, so the walk is a bit walk, and the
+                    # rotation is what keeps a dry slot from being re-picked.
+                    dry += 1
+                    moves_n = max(1, len(s["party"][0]["moves"]))
+                    self.battle_move_to(dry % moves_n)
                     self.tap("a")
                     continue
                 self.tap("a")

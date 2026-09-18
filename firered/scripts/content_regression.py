@@ -304,16 +304,20 @@ def league_endgame(s):
         (`ViridianCity_Gym_EventScript_GiveTM26` after GIOVANNI,
         ViridianCity_Gym/scripts.inc:16-30)."""
         force_a = False
+        dry = 0
         for _ in range(max_iters):
             st = g.st()
             mode = st.get("mode")
             if mode in ("battle", "dbattle"):
                 msg = (st.get("battle") or {}).get("msg", "")
                 # The refusal message lingers after the cursor moves, so the
-                # step-down is followed by a forced A.
-                if "No PP left" in msg and not force_a:
-                    g.d.press("down")
-                    g.step(6)
+                # step to the next slot is followed by a forced A. The slots
+                # are the ROM's 2x2 grid, so the step is a bit walk, and the
+                # rotation keeps a dry slot from being picked twice.
+                if "PP left" in msg and not force_a:
+                    dry += 1
+                    moves_n = max(1, len(st["party"][0]["moves"]))
+                    g.battle_move_to(dry % moves_n)
                     force_a = True
                 else:
                     g.tap("a")
@@ -786,21 +790,41 @@ def pewter_nidoran_call(s):
 def bike_shop_flag_branch(s):
     """`goto_if_set FLAG_GOT_BICYCLE` picks the youngster's second line: the
     port stores that state as the lowercase `got_bicycle` story flag, which is
-    what the executor resolves the ROM's flag name against (M565)."""
+    what the executor resolves the ROM's flag name against (M565).
+
+    The youngster *wanders* (`MOVEMENT_TYPE_WANDER_AROUND`, range 1; the map
+    data's home tile is (9,7)), so the drive reads its live tile out of the
+    object list and stands under it — the fixed (9,8) spot only reaches it
+    while the wanderer happens to be home (M686)."""
     g = s.g
     g.cmd(cmd="warp", map="CeruleanCity_BikeShop", x=9, y=8)
     g.step(20)
     g.wait("control_ready", 300)
-    g.face("up")
-    g.d.press("a")
-    g.step(4)
-    before = g.interact()
+
+    def talk():
+        """Stand under the youngster, face it and page its line out."""
+        for _ in range(8):
+            npc = next((n for n in g.d.npcs()
+                        if n["script"] == "CeruleanCity_BikeShop_EventScript_Youngster"),
+                       None)
+            require(npc is not None, "the bike shop's youngster is gone")
+            want = (npc["x"], npc["y"] + 1)
+            if (g.pos()[1], g.pos()[2]) != want:
+                g.cmd(cmd="warp", map="CeruleanCity_BikeShop", x=want[0], y=want[1])
+                g.step(20)
+                g.wait("control_ready", 300)
+            g.face("up")
+            g.d.press("a")
+            g.step(4)
+            if g.st()["mode"] == "dialog":
+                return g.interact()
+        raise AssertionError("the youngster never answered")
+
+    before = talk()
     require("way expensive" in before, f"the pre-flag line changed: {before!r}")
     s.observe("before the flag")
     g.cmd(cmd="set_flag", name="got_bicycle", value=True)
-    g.d.press("a")
-    g.step(4)
-    after = g.interact()
+    after = talk()
     require("BIKE is really cool" in after,
             f"the flag branch did not fire: {after!r}")
     s.observe("after the flag")

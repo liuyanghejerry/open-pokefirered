@@ -2420,6 +2420,13 @@ impl Battle {
         self.move_cursor
     }
 
+    /// How many move slots the list holds — the `gNumberOfMovesToChoose` a
+    /// driver's bit walk has to respect (DOWN/RIGHT are count-checked).
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn debug_move_count(&self) -> usize {
+        self.player.moves.len()
+    }
+
     #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
     pub(crate) fn debug_switch_cursor_dbg(&self) -> usize {
         self.switch_cursor
@@ -2955,37 +2962,48 @@ impl Battle {
                 }
             }
             BattlePhase::Menu => {
-                let max_cursor = if self.safari { 3 } else { 3 };
-                if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
-                    self.cursor -= 1;
-                }
-                if input.is_just_pressed(GbButton::Down) && self.cursor < max_cursor {
-                    self.cursor += 1;
+                // The action menu is the ROM's 2x2 grid with the same two-bit
+                // cursor as the move list (`HandleInputChooseAction`,
+                // battle_controller_player.c:246-285; the Safari Zone's own
+                // controller runs the identical handler,
+                // battle_controller_safari.c:185-224): LEFT/RIGHT toggle the
+                // column bit, UP/DOWN the row bit, and a direction whose bit
+                // is already at its target is refused. All four slots are
+                // always valid here, so there is no count check.
+                let cursor = self.cursor;
+                let next = if input.is_just_pressed(GbButton::Left) {
+                    (cursor & 1 != 0).then(|| cursor ^ 1)
+                } else if input.is_just_pressed(GbButton::Right) {
+                    (cursor & 1 == 0).then(|| cursor ^ 1)
+                } else if input.is_just_pressed(GbButton::Up) {
+                    (cursor & 2 != 0).then(|| cursor ^ 2)
+                } else if input.is_just_pressed(GbButton::Down) {
+                    (cursor & 2 == 0).then(|| cursor ^ 2)
+                } else {
+                    None
+                };
+                if let Some(next) = next {
+                    self.cursor = next;
+                    self.pending_sfx
+                        .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
                 }
                 if input.is_just_pressed(GbButton::A) {
+                    self.pending_sfx
+                        .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
                     if self.safari {
+                        // The Safari menu's own order is BALL / BAIT / ROCK /
+                        // RUN (`gText_SafariZoneMenu`'s "BALL BAIT\nROCK RUN"
+                        // over the switch at battle_controller_safari.c:168):
+                        // the top-right slot is BAIT and the bottom-left ROCK.
                         match self.cursor {
                             0 => {
                                 self.throw_safari_ball();
                                 return;
                             }
                             1 => {
-                                // THROW ROCK: enrage — flee factor *2,
-                                // catch factor *2 (cap 20), 2..6-turn counter.
-                                self.safari_rock += self.rng.next(5) + 2;
-                                self.safari_rock = self.safari_rock.min(6);
-                                self.safari_bait = 0;
-                                self.safari_catch_factor = (self.safari_catch_factor * 2).min(20);
-                                self.safari_watch_tick();
-                                self.message = vec![
-                                    "You threw a ROCK!".into(),
-                                    "The target got angered!".into(),
-                                ];
-                                return;
-                            }
-                            2 => {
                                 // BAIT: calm — flee factor /4, catch factor
-                                // /2 (min 3), 2..6-turn counter.
+                                // /2 (min 3), 2..6-turn counter
+                                // (HandleAction_ThrowBait).
                                 self.safari_bait += self.rng.next(5) + 2;
                                 self.safari_bait = self.safari_bait.min(6);
                                 self.safari_rock = 0;
@@ -2994,6 +3012,21 @@ impl Battle {
                                 self.message = vec![
                                     "You threw BAIT!".into(),
                                     "The target got calmed!".into(),
+                                ];
+                                return;
+                            }
+                            2 => {
+                                // ROCK: enrage — flee factor *2, catch factor
+                                // *2 (cap 20), 2..6-turn counter
+                                // (HandleAction_ThrowRock).
+                                self.safari_rock += self.rng.next(5) + 2;
+                                self.safari_rock = self.safari_rock.min(6);
+                                self.safari_bait = 0;
+                                self.safari_catch_factor = (self.safari_catch_factor * 2).min(20);
+                                self.safari_watch_tick();
+                                self.message = vec![
+                                    "You threw a ROCK!".into(),
+                                    "The target got angered!".into(),
                                 ];
                                 return;
                             }
@@ -3009,8 +3042,12 @@ impl Battle {
                     }
                     match self.cursor {
                         0 => {
+                            // The move cursor keeps its place between turns:
+                            // the ROM clears it only at a switch-in, a faint
+                            // or a transform, never when the list opens
+                            // (PlayerHandleSwitchInAnim,
+                            // PlayerHandleResetActionMoveSelection).
                             self.phase = BattlePhase::MoveSelect;
-                            self.move_cursor = 0;
                             return;
                         }
                         1 => {
@@ -3042,30 +3079,39 @@ impl Battle {
             }
             BattlePhase::MoveSelect => {
                 let slots = self.player.moves.len();
-                if input.is_just_pressed(GbButton::Up) && self.move_cursor > 0 {
-                    self.move_cursor -= 1;
-                }
-                if input.is_just_pressed(GbButton::Down) && self.move_cursor + 1 < slots {
-                    self.move_cursor += 1;
-                }
-                // The list is the ROM's two-column grid
-                // (HandleMoveSelectInput, battle_controller_player.c:1738):
-                // LEFT/RIGHT step along the row, wrapping onto the next one.
-                if input.is_just_pressed(GbButton::Right) {
-                    if self.move_cursor + 1 < slots {
-                        self.move_cursor += 1;
-                    } else if slots > 0 {
-                        self.move_cursor = 0;
-                    }
-                }
-                if input.is_just_pressed(GbButton::Left) {
-                    if self.move_cursor > 0 {
-                        self.move_cursor -= 1;
-                    } else if slots > 0 {
-                        self.move_cursor = slots - 1;
-                    }
+                // The ROM's move cursor is two bits, not a linear index
+                // (`PlayerHandleChooseMove`, battle_controller_player.c:511-564):
+                // bit 0 is the column, bit 1 the row, and DOWN/RIGHT are taken
+                // only when the toggle stays inside `gNumberOfMovesToChoose`.
+                // Nothing wraps: LEFT/UP at the first column/row do nothing.
+                // RIGHT and DOWN are what reach a *new* slot, and both are
+                // count-checked, so the empty slots past the last move are
+                // unreachable — LEFT/UP only ever walk back toward slot 0. The
+                // grid's mapping (col = i % 2, row = i / 2, draw_move_list)
+                // makes the index the same value the ROM's cursor holds.
+                let cursor = self.move_cursor;
+                let next = if input.is_just_pressed(GbButton::Left) {
+                    (cursor & 1 != 0).then(|| cursor ^ 1)
+                } else if input.is_just_pressed(GbButton::Right) {
+                    (cursor & 1 == 0 && (cursor ^ 1) < slots).then(|| cursor ^ 1)
+                } else if input.is_just_pressed(GbButton::Up) {
+                    (cursor & 2 != 0).then(|| cursor ^ 2)
+                } else if input.is_just_pressed(GbButton::Down) {
+                    (cursor & 2 == 0 && (cursor ^ 2) < slots).then(|| cursor ^ 2)
+                } else {
+                    None
+                };
+                if let Some(next) = next {
+                    self.move_cursor = next;
+                    // Every accepted step plays the cursor cue — the ROM's
+                    // `PlaySE(SE_SELECT)` sits inside each direction's if body.
+                    self.pending_sfx
+                        .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
                 }
                 if input.is_just_pressed(GbButton::B) {
+                    // B is a cue as well (`PlaySE(SE_SELECT)`, line 505).
+                    self.pending_sfx
+                        .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
                     if self.pp_choice.take().is_some() {
                         // Cancelled PP pick: back to the bag, item kept.
                         self.phase = BattlePhase::BagMenu;
@@ -3073,6 +3119,19 @@ impl Battle {
                     }
                     self.phase = BattlePhase::Menu;
                     return;
+                }
+                // Defence in depth: the ROM's own reset points (switch-in,
+                // faint, transform) keep the cursor inside the list, but a
+                // moveset that shrank under a cursor the port failed to reset
+                // would otherwise index out of range here.
+                if self.move_cursor >= slots {
+                    return;
+                }
+                if input.is_just_pressed(GbButton::A) {
+                    // A's cue comes first and is unconditional (line 447) —
+                    // a 0-PP pick still clicks, then the refusal prints.
+                    self.pending_sfx
+                        .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
                 }
                 if input.is_just_pressed(GbButton::A) && self.pp_choice.is_some() {
                     // Ether/PP-Up target pick: apply to the chosen slot via
@@ -3125,7 +3184,14 @@ impl Battle {
                         return;
                     }
                     if self.player.moves[self.move_cursor].1 == 0 {
-                        self.message = vec!["No PP left".into(), "for this move!".into()];
+                        // `BattleScript_SelectingMoveWithNoPP`'s own string
+                        // (data/battle_scripts_1.s:3504, battle_message.c:362):
+                        // the refusal leaves the list up, so the player picks
+                        // again — it is not a turn.
+                        self.message = vec![
+                            "There's no PP left for".into(),
+                            "this move!".into(),
+                        ];
                         return;
                     }
                     let mv_name = if invuln_active_for(self) {
@@ -3533,6 +3599,13 @@ impl Battle {
                     self.player_focus = false;
                     self.player_transformed = false;
                     self.player_flash_fire = false;
+                    // This is a switch-in like any other (the ROM's send-out
+                    // animation runs `PlayerHandleSwitchInAnim`), so both menu
+                    // cursors restart on slot 0 — otherwise a fresh mon with
+                    // fewer moves opens the list on a stale cursor
+                    // (battle_controller_player.c:2099-2100).
+                    self.cursor = 0;
+                    self.move_cursor = 0;
                     self.message = vec![format!("Go, {}!", self.player.display_name()), String::new()];
                     // The fresh mon's switch-in abilities fire here too
                     // (battle_util.c:1748/2231) — one line at most, since a mon
@@ -3659,6 +3732,11 @@ impl Battle {
         self.player = self.party[0].clone();
         self.player_transformed = false;
         self.player_flash_fire = false;
+        // PlayerHandleSwitchInAnim clears both menu cursors as the fresh mon
+        // steps out — the action menu and the move list both reopen on slot 0
+        // (battle_controller_player.c:2099-2100).
+        self.cursor = 0;
+        self.move_cursor = 0;
         if !keep_buffs {
             self.player_stages = StatStages::default();
         }
@@ -7917,6 +7995,10 @@ impl Battle {
                     apply_transform(&mut b.player, &mut b.player_stages, &b.enemy, &b.enemy_stages);
                     b.player_transformed = true;
                     b.player_disabled = None;
+                    // Cmd_transformdataexecution's RESET_MOVE_SELECTION: the
+                    // copy brings the target's moveset, so the cursor returns
+                    // to slot 0 (battle_script_commands.c:7436).
+                    b.move_cursor = 0;
                 } else {
                     apply_transform(&mut b.enemy, &mut b.enemy_stages, &b.player, &b.player_stages);
                     b.enemy_transformed = true;
@@ -11755,9 +11837,7 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         // Panel colours come from the ROM's healthbox palette (cream fill,
         // dark-green border); the text ink stays the battle font's own ink.
         let fill = firered_data::battle_bg::healthbox_color(firered_data::battle_bg::HEALTHBOX_FILL);
-        let edge = firered_data::battle_bg::healthbox_color(firered_data::battle_bg::HEALTHBOX_BORDER);
         let panel = Rgba::new(fill[0], fill[1], fill[2], 255);
-        let border = Rgba::new(edge[0], edge[1], edge[2], 255);
         // Healthbox text colours: AddTextPrinterAndCreateWindowOnHealthbox's
         // color[] = {2, 1, 3} against healthbox.pal (dark ink, tan shadow).
         let hb_ink = firered_data::battle_bg::healthbox_color(firered_data::battle_bg::HEALTHBOX_INK);
@@ -12619,39 +12699,45 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         // inner line around a white field; the two label columns sit at x 131
         // and 193, the two rows' ink at y 124..133 and 141..149.
         if matches!(self.phase, BattlePhase::Menu) {
-            if self.safari {
-                let menu_h = 66;
-                draw_panel(fb, SCREEN_W - 88, SCREEN_H - menu_h, 88, menu_h, panel, border);
-                for (i, label) in ["THROW BALL", "THROW ROCK", "BAIT", "RUN"]
-                    .iter()
-                    .enumerate()
-                {
-                    draw_text(fb, SCREEN_W - 76, SCREEN_H - menu_h + 4 + i as i32 * 14, label, ink);
-                }
-                let cy = SCREEN_H - menu_h + 4 + self.cursor as i32 * 14;
-                draw_cursor(fb, SCREEN_W - 90, cy);
+            // The Safari Zone's menu rides the ROM's *same* window — the
+            // controller swaps only the string, `gText_SafariZoneMenu`'s
+            // "BALL{CLEAR_TO 56}BAIT\nROCK{CLEAR_TO 56}RUN" against
+            // `gText_BattleMenu`'s FIGHT/BAG/POKéMON/RUN
+            // (battle_controller_safari.c:442 vs battle_controller_player.c:
+            // 2418, both `B_WIN_ACTION_MENU`, battle_bg.c:161).
+            let labels: [&str; 4] = if self.safari {
+                ["BALL", "BAIT", "ROCK", "RUN"]
             } else {
-                draw_battle_menu_window(fb);
-                // The action menu prints with FONT_NORMAL_COPY_1
-                // (sBattleTextColors[B_WIN_ACTION_MENU].fontId), i.e. the
-                // 16-px normal font, not FONT_SMALL; the ROM frame puts the
-                // first column's ink at x 135 and the second at 192, with the
-                // rows' ink at y 125 and 142.
-                for (i, label) in ["FIGHT", "BAG", "POKéMON", "RUN"].iter().enumerate() {
-                    let col = (i % 2) as i32;
-                    let row = (i / 2) as i32;
-                    draw_text_shadow_ls(
-                        fb,
-                        136 + col * 56,
-                        122 + row * 16,
-                        label,
-                        MENU_INK,
-                        MENU_INK_SHADOW,
-                        0,
-                    );
-                }
-                draw_menu_cursor(fb, 129, 124 + (self.cursor as i32 / 2) * 16);
+                ["FIGHT", "BAG", "POKéMON", "RUN"]
+            };
+            draw_battle_menu_window(fb);
+            // The action menu prints with FONT_NORMAL_COPY_1
+            // (sBattleTextColors[B_WIN_ACTION_MENU].fontId), i.e. the
+            // 16-px normal font, not FONT_SMALL; the ROM frame puts the
+            // first column's ink at x 135 and the second at 192, with the
+            // rows' ink at y 125 and 142.
+            for (i, label) in labels.iter().enumerate() {
+                let col = (i % 2) as i32;
+                let row = (i / 2) as i32;
+                draw_text_shadow_ls(
+                    fb,
+                    136 + col * 56,
+                    122 + row * 16,
+                    label,
+                    MENU_INK,
+                    MENU_INK_SHADOW,
+                    0,
+                );
             }
+            // The cursor's cell sits one column of the tile grid left of the
+            // label column — `ActionSelectionCreateCursorAt` places it at
+            // `7 * (cursor & 1) + 16` tiles, the labels at 17 and 24 — so its
+            // x carries the same 56-px step as the labels'.
+            draw_menu_cursor(
+                fb,
+                129 + (self.cursor as i32 & 1) * 56,
+                124 + (self.cursor as i32 / 2) * 16,
+            );
         }
 
         // Move-select list: FIGHT opens the ROM's two windows over the message
@@ -15729,6 +15815,7 @@ pub(crate) fn draw_move_list(
             draw_menu_cursor(fb, 9 + col * 72, 124 + row * 16);
         }
     }
+
     let (pp, max_pp, type_name) = match moves.get(cursor) {
         Some((_, pp)) => {
             let (max, ty) = move_info
@@ -19361,6 +19448,201 @@ mod tests {
         Battle::new(&d, party, "PIDGEOT", 28, seed)
     }
 
+    /// M686: the move list's cursor is the ROM's two-bit grid cursor
+    /// (`PlayerHandleChooseMove`, battle_controller_player.c:511-564) — bit 0
+    /// the column, bit 1 the row, each direction accepted only while it stays
+    /// inside `gNumberOfMovesToChoose` and never wrapping.
+    #[test]
+    fn move_list_cursor_follows_the_rom_bit_grid() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMELEON", 30, &["SLASH", "EMBER", "GROWL"])];
+        let mut b = Battle::new(&d, party, "PIDGEOT", 28, 42);
+        settle_intro(&mut b, &d, &c);
+        b.take_sfx_requests(); // the intro's own cues, before the menu's
+        let mut step = |b: &mut Battle, btn: GbButton| {
+            let mut i = InputState::new();
+            i.begin_frame();
+            i.press(btn);
+            b.update(&d, &c, &i);
+        };
+        step(&mut b, GbButton::A); // FIGHT
+        assert!(matches!(b.phase, BattlePhase::MoveSelect));
+        assert_eq!(b.debug_move_cursor(), 0);
+        // FIGHT's own press is a cue too (PlaySE(SE_SELECT) on A).
+        let opened = b.take_sfx_requests();
+        assert_eq!(opened.len(), 1);
+        assert_eq!(opened[0].id, firered_data::sfx::SE_SELECT);
+        // LEFT/UP in the first column/row are refused (the ROM never wraps).
+        step(&mut b, GbButton::Left);
+        assert_eq!(b.debug_move_cursor(), 0, "LEFT at column 0 does nothing");
+        step(&mut b, GbButton::Up);
+        assert_eq!(b.debug_move_cursor(), 0, "UP on row 0 does nothing");
+        assert_eq!(b.take_sfx_requests().len(), 0, "a refused step is silent");
+        // DOWN toggles the row bit — 0 → 2, the third move (2 < 3) — and UP
+        // back; both are accepted steps, so both play the cue.
+        step(&mut b, GbButton::Down);
+        assert_eq!(b.debug_move_cursor(), 2);
+        step(&mut b, GbButton::Up);
+        assert_eq!(b.debug_move_cursor(), 0);
+        assert_eq!(b.take_sfx_requests().len(), 2, "the two accepted steps fired");
+        // RIGHT moves into the second column — 0 → 1 — and is then refused
+        // there (the column bit is already set), while DOWN from 1 would land
+        // on 3 with the row bit clear: the count check refuses that one.
+        step(&mut b, GbButton::Right);
+        assert_eq!(b.debug_move_cursor(), 1);
+        step(&mut b, GbButton::Right);
+        assert_eq!(b.debug_move_cursor(), 1, "RIGHT with the column bit set does nothing");
+        step(&mut b, GbButton::Down);
+        assert_eq!(b.debug_move_cursor(), 1, "DOWN past the third move does nothing");
+        assert_eq!(b.take_sfx_requests().len(), 1, "only the accepted step fired");
+        // LEFT brings the cursor back to the first column and DOWN drops to
+        // the third move (2 < 3); there the row bit is set, so DOWN is
+        // refused, and RIGHT would leave the list ((2 ^ 1) = 3 !< 3).
+        step(&mut b, GbButton::Left);
+        assert_eq!(b.debug_move_cursor(), 0);
+        step(&mut b, GbButton::Down);
+        assert_eq!(b.debug_move_cursor(), 2);
+        assert_eq!(b.take_sfx_requests().len(), 2, "the two accepted steps fired");
+        step(&mut b, GbButton::Down);
+        assert_eq!(b.debug_move_cursor(), 2, "DOWN with the row bit set does nothing");
+        step(&mut b, GbButton::Right);
+        assert_eq!(b.debug_move_cursor(), 2, "RIGHT past the third move does nothing");
+        assert!(b.take_sfx_requests().is_empty());
+        // LEFT is refused here too — slot 2 already sits in the first column
+        // — and every direction that could reach a *new* slot (RIGHT, DOWN)
+        // is count-checked, so the empty fourth slot stays out of reach.
+        step(&mut b, GbButton::Left);
+        assert_eq!(b.debug_move_cursor(), 2, "LEFT at column 0 does nothing");
+        // B leaves the list, and the cursor keeps its slot: the ROM clears it
+        // only at a switch-in, a faint or a transform.
+        step(&mut b, GbButton::B);
+        assert!(matches!(b.phase, BattlePhase::Menu));
+        // B is a cue as well, and A's cue comes before the pick's own checks
+        // (`PlaySE(SE_SELECT)`, lines 447 and 505).
+        let cues = b.take_sfx_requests();
+        assert_eq!(cues.len(), 1, "the B press clicked once");
+        assert_eq!(cues[0].id, firered_data::sfx::SE_SELECT);
+        step(&mut b, GbButton::A); // FIGHT again
+        assert!(matches!(b.phase, BattlePhase::MoveSelect));
+        assert_eq!(b.debug_move_cursor(), 2, "the cursor keeps its place");
+        step(&mut b, GbButton::A); // pick it: the A cue, then the turn
+        let cues = b.take_sfx_requests();
+        assert!(cues.iter().any(|r| r.id == firered_data::sfx::SE_SELECT));
+        // A four-move mon's row below is full, so the count check lets
+        // DOWN through: slot 1 → 3 (1 ^ 2 = 3 < 4), and UP toggles back.
+        let party = vec![Mon::new(&d, "CHARMELEON", 30, &["SLASH", "EMBER", "GROWL", "TACKLE"])];
+        let mut b4 = Battle::new(&d, party, "PIDGEOT", 28, 42);
+        settle_intro(&mut b4, &d, &c);
+        b4.take_sfx_requests();
+        let mut step4 = |b: &mut Battle, btn: GbButton| {
+            let mut i = InputState::new();
+            i.begin_frame();
+            i.press(btn);
+            b.update(&d, &c, &i);
+        };
+        step4(&mut b4, GbButton::A);
+        step4(&mut b4, GbButton::Right);
+        assert_eq!(b4.debug_move_cursor(), 1);
+        step4(&mut b4, GbButton::Down);
+        assert_eq!(b4.debug_move_cursor(), 3, "DOWN reaches the fourth move");
+        step4(&mut b4, GbButton::Up);
+        assert_eq!(b4.debug_move_cursor(), 1);
+        // LEFT/RIGHT toggle the column bit within the row.
+        step4(&mut b4, GbButton::Left);
+        assert_eq!(b4.debug_move_cursor(), 0);
+        step4(&mut b4, GbButton::Right);
+        assert_eq!(b4.debug_move_cursor(), 1);
+    }
+
+    /// M686: the action menu is the ROM's 2x2 grid as well — FIGHT/BAG on the
+    /// top row, POKéMON/RUN below — and every accepted step plays SE_SELECT
+    /// (`HandleInputChooseAction`, battle_controller_player.c:225-285).
+    #[test]
+    fn action_menu_cursor_follows_the_rom_bit_grid() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMELEON", 30, &["SLASH", "EMBER"])];
+        let mut b = Battle::new(&d, party, "PIDGEOT", 28, 42);
+        settle_intro(&mut b, &d, &c);
+        b.take_sfx_requests();
+        let mut step = |b: &mut Battle, btn: GbButton| {
+            let mut i = InputState::new();
+            i.begin_frame();
+            i.press(btn);
+            b.update(&d, &c, &i);
+        };
+        // Slot 0 (FIGHT): UP and LEFT are refused, and stay quiet.
+        step(&mut b, GbButton::Up);
+        assert_eq!(b.debug_action_cursor(), 0, "UP on the top row does nothing");
+        step(&mut b, GbButton::Left);
+        assert_eq!(b.debug_action_cursor(), 0, "LEFT at column 0 does nothing");
+        assert!(b.take_sfx_requests().is_empty(), "a refused step is silent");
+        // RIGHT steps into the second column — slot 1, the BAG cell.
+        step(&mut b, GbButton::Right);
+        assert_eq!(b.debug_action_cursor(), 1);
+        assert_eq!(b.take_sfx_requests().len(), 1);
+        // DOWN from the BAG cell reaches RUN (slot 3), UP comes back.
+        step(&mut b, GbButton::Down);
+        assert_eq!(b.debug_action_cursor(), 3);
+        step(&mut b, GbButton::Up);
+        assert_eq!(b.debug_action_cursor(), 1);
+        // A linear list would run FIGHT → BAG → POKéMON → RUN; the grid's
+        // DOWN from FIGHT lands on POKéMON (slot 2) instead.
+        step(&mut b, GbButton::Left);
+        assert_eq!(b.debug_action_cursor(), 0);
+        step(&mut b, GbButton::Down);
+        assert_eq!(b.debug_action_cursor(), 2, "DOWN from FIGHT reaches POKéMON");
+        step(&mut b, GbButton::Down);
+        assert_eq!(b.debug_action_cursor(), 2, "the row bit is already set");
+        assert_eq!(b.take_sfx_requests().len(), 4, "the accepted steps fired");
+        // A on POKéMON opens the party page (and is a cue of its own).
+        step(&mut b, GbButton::A);
+        assert!(matches!(b.phase, BattlePhase::SwitchMenu));
+        assert_eq!(b.take_sfx_requests().len(), 1);
+    }
+
+    /// M686: a switch-in sends both menu cursors back to slot 0
+    /// (`PlayerHandleSwitchInAnim`, battle_controller_player.c:2099-2100).
+    #[test]
+    fn switch_in_clears_the_menu_cursors() {
+        let d = dex();
+        let party = vec![
+            Mon::new(&d, "CHARMELEON", 30, &["SLASH", "EMBER", "GROWL"]),
+            Mon::new(&d, "PIDGEY", 20, &["GUST"]),
+        ];
+        let mut b = Battle::new(&d, party, "PIDGEOT", 28, 5);
+        b.cursor = 3;
+        b.move_cursor = 2;
+        b.try_switch_with(1, false).unwrap();
+        assert_eq!(b.cursor, 0, "the action cursor restarts on FIGHT");
+        assert_eq!(b.move_cursor, 0, "the move cursor restarts on slot 0");
+    }
+
+    /// M686: the faint auto-switch runs the same send-out as any other
+    /// switch-in, so it clears the cursors as well — otherwise a fresh mon
+    /// with fewer moves would open the list on a stale cursor and every A
+    /// press would be refused (`PlayerHandleSwitchInAnim`,
+    /// battle_controller_player.c:2099-2100).
+    #[test]
+    fn faint_auto_switch_clears_the_menu_cursors() {
+        let d = dex();
+        let party = vec![
+            Mon::new(&d, "CHARMELEON", 30, &["SLASH", "EMBER", "GROWL"]),
+            Mon::new(&d, "PIDGEY", 20, &["GUST"]),
+        ];
+        let mut b = Battle::new(&d, party, "PIDGEOT", 28, 5);
+        b.party[0].hp = 0;
+        b.cursor = 3;
+        b.move_cursor = 2;
+        b.script = vec![Step::AutoSwitchBackup];
+        b.script_pos = 0;
+        b.apply_step_text();
+        assert_eq!(b.player.species, "PIDGEY", "the next healthy mon stepped out");
+        assert_eq!(b.cursor, 0, "the action cursor restarts on FIGHT");
+        assert_eq!(b.move_cursor, 0, "the move cursor restarts on slot 0");
+    }
+
     /// M478: every battle message that names a mon prints its nickname
     /// (`GetMonNickname`, pokemon.c) — the action prompt is the simplest
     /// wired site: "What will X do?".
@@ -20747,7 +21029,7 @@ mod tests {
         settle_intro(&mut b, &d, &c);
         let mut a = InputState::new();
         a.begin_frame();
-        a.press(GbButton::Down); // cursor to BAG
+        a.press(GbButton::Right); // cursor to BAG (the grid's top-right cell)
         b.update(&d, &c, &a);
         let mut a2 = InputState::new();
         a2.begin_frame();

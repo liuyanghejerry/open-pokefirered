@@ -25024,13 +25024,8 @@ mod tests {
         if g.battle.is_none() {
             return false;
         }
-        // Move the cursor down to mv_index.
-        for _ in 0..mv_index {
-            input.begin_frame();
-            input.press(GbButton::Down);
-            g.update(&input);
-            input.release(GbButton::Down);
-        }
+        // Walk the grid onto mv_index.
+        battle_move_to(g, mv_index);
         // Confirm the move.
         input.begin_frame();
         input.press(GbButton::A);
@@ -25068,17 +25063,54 @@ mod tests {
         if g.battle.is_none() {
             return false;
         }
-        for _ in 0..action {
-            input.begin_frame();
-            input.press(GbButton::Down);
-            g.update(&input);
-            input.release(GbButton::Down);
-        }
+        battle_action_to(g, action);
         input.begin_frame();
         input.press(GbButton::A);
         g.update(&input);
         input.release(GbButton::A);
         !g.battle.is_none()
+    }
+
+    /// Walk the action menu's two-bit grid onto `want` (0 FIGHT, 1 BAG,
+    /// 2 POKéMON, 3 RUN). UP and LEFT are refused while their bit is already
+    /// clear and nothing wraps, so each axis is stepped only when it has to
+    /// change (`HandleInputChooseAction`, battle_controller_player.c:246-285).
+    fn battle_action_to(g: &mut FireRedGame, want: usize) {
+        let cur = g.battle.as_ref().map(|b| b.debug_action_cursor()).unwrap_or(0);
+        if (cur & 2) != (want & 2) {
+            press(g, if want & 2 != 0 { GbButton::Down } else { GbButton::Up });
+        }
+        if (cur & 1) != (want & 1) {
+            press(g, if want & 1 != 0 { GbButton::Right } else { GbButton::Left });
+        }
+    }
+
+    /// The same walk over the move list's own two-bit cursor — bit 0 the
+    /// column, bit 1 the row, with DOWN/RIGHT count-checked against the
+    /// moveset (`HandleInputChooseMove`, battle_controller_player.c:511-564).
+    /// A refused DOWN is routed through the column first: with three moves,
+    /// DOWN from the top-right slot is refused, LEFT then DOWN is not.
+    fn battle_move_to(g: &mut FireRedGame, want: usize) {
+        for _ in 0..4 {
+            let cur = g.battle.as_ref().map(|b| b.debug_move_cursor()).unwrap_or(0);
+            if cur == want {
+                return;
+            }
+            let moves_n = g.battle.as_ref().map(|b| b.debug_move_count()).unwrap_or(1);
+            if (cur & 2) != (want & 2) {
+                if want & 2 == 0 {
+                    press(g, GbButton::Up);
+                } else if (cur ^ 2) < moves_n {
+                    press(g, GbButton::Down);
+                } else {
+                    press(g, GbButton::Left);
+                }
+            } else if (cur & 1) != (want & 1) {
+                press(g, if want & 1 != 0 { GbButton::Right } else { GbButton::Left });
+            }
+        }
+        let cur = g.battle.as_ref().map(|b| b.debug_move_cursor()).unwrap_or(0);
+        assert_eq!(cur, want, "the move list did not reach slot {want}");
     }
 
     /// The battle bag's own presses (M546): BAG from the action menu, flip to
@@ -25087,15 +25119,14 @@ mod tests {
     /// is the field's own, so only one pocket shows at a time.
     fn battle_bag_use(g: &mut FireRedGame, name: &str) {
         // The caller may already have opened the bag (`battle_action(&mut g,
-        // 1)`) or may be anywhere from the send-out on. UP/DOWN always lands
-        // on BAG whatever the action cursor was left on.
+        // 1)`) or may be anywhere from the send-out on. The bit-grid walk
+        // lands on BAG whatever the action cursor was left on.
         if g.battle.as_ref().map(|b| b.debug_phase()) != Some("bag") {
             march_to_menu(g);
             if g.battle.is_none() {
                 return;
             }
-            press(g, GbButton::Up); // FIGHT row
-            press(g, GbButton::Down); // BAG
+            battle_action_to(g, 1); // BAG
             press(g, GbButton::A);
         }
         let items = firered_data::ItemDb::shared();
@@ -33748,10 +33779,12 @@ mod tests {
             }
         }
         assert!(in_menu, "safari menu reached");
-        // THROW ROCK (cursor 1): counter 2..6 set, ticked to 1..5; catch
-        // factor doubles (cap 20).
+        // ROCK rides the grid's bottom-left cell — the Safari string reads
+        // "BALL BAIT / ROCK RUN" (`gText_SafariZoneMenu`) and the handler's
+        // slot 2 is `B_ACTION_SAFARI_GO_NEAR` (`HandleAction_ThrowRock`).
+        // Counter 2..6 set, ticked to 1..5; catch factor doubles (cap 20).
         let base = g.battle.as_ref().unwrap().debug_safari_catch_factor();
-        press(&mut g, GbButton::Down);
+        battle_action_to(&mut g, 2);
         press(&mut g, GbButton::A);
         let b = g.battle.as_ref().unwrap();
         assert!(
@@ -33760,8 +33793,9 @@ mod tests {
             b.debug_safari_rock()
         );
         assert_eq!(b.debug_safari_catch_factor(), (base * 2).min(20));
-        // BAIT (cursor 2): halves the catch factor (min 3), clears rock.
-        press(&mut g, GbButton::Down);
+        // BAIT is the top-right cell (slot 1, `HandleAction_ThrowBait`):
+        // halves the catch factor (min 3) and clears the rock counter.
+        battle_action_to(&mut g, 1);
         press(&mut g, GbButton::A);
         let b = g.battle.as_ref().unwrap();
         assert!(
