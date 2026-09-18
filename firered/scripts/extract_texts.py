@@ -27,6 +27,16 @@ DEFAULT_DECOMP = "/Users/liuyanghe02/develop/pokefirered"
 
 STRING = re.compile(r'^\s*\.string\s+"(.*)"\s*$')
 BRAILLE = re.compile(r'^\s*\.braille\s+"(.*)"\s*$')
+# `src/strings.c`'s own table: `const u8 gText_BoulderBadge[] = _("BOULDERBADGE");`
+# — the `gText_*` / `gOtherText_*` / `gExpandedPlaceholder_*` family the C code
+# uses (the list menus' rows, the save prompts, the mart's strings…). They are
+# real text labels the scripts' `msgbox gText_…` also reach (M724).
+C_STRING = re.compile(
+    r'^\s*(?:static\s+)?const\s+u8\s+(g\w+)\[\]\s*=\s*_\("(.*)"\);\s*$'
+)
+C_STRING_CONCAT = re.compile(
+    r'^\s*(?:static\s+)?const\s+u8\s+(g\w+)\[\]\s*=\s*_\("(.*)"\s*$'
+)
 
 
 def text_files(decomp: Path):
@@ -42,6 +52,35 @@ def text_files(decomp: Path):
     if shared.exists():
         files.append(shared)
     return files
+
+
+def c_string_lines(decomp: Path):
+    """`src/strings.c`'s label -> text pairs (`const u8 gX[] = _("…");`).
+
+    A few of the entries sit on two lines (`_("…"\n    "…");`) — the scanner
+    folds those, and anything it cannot parse is left out."""
+    path = decomp / "src" / "strings.c"
+    if not path.exists():
+        return {}
+    out: dict[str, str] = {}
+    pending: tuple[str, str] | None = None
+    for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw.rstrip()
+        if pending is not None:
+            m = re.match(r'^\s*"([^"]*)"\);?\s*$', line)
+            if m:
+                out[pending[0]] = pending[1] + m.group(1)
+                pending = None
+                continue
+            pending = None
+        m = C_STRING.match(line)
+        if m:
+            out[m.group(1)] = m.group(2)
+            continue
+        m = C_STRING_CONCAT.match(line)
+        if m:
+            pending = (m.group(1), m.group(2))
+    return out
 
 
 def collect(decomp: Path):
@@ -85,13 +124,17 @@ def collect(decomp: Path):
                 continue
             if s and s.startswith("."):
                 skipped_directives[s.split()[0]] = skipped_directives.get(s.split()[0], 0) + 1
+    # `src/strings.c`'s own table joins the corpus (M724): the C code's
+    # `gText_*` family, which the scripts reach too (`msgbox gText_…`).
+    for label, text in c_string_lines(decomp).items():
+        lines.setdefault(label, text)
     # A script label with commands but no text of its own is not a text label.
     lines = {k: v for k, v in lines.items() if v}
     braille = {k: v for k, v in braille.items() if v}
     return {
         "source": (
             "pret/pokefirered data/maps/*/text.inc + data/text/*.inc"
-            " + the text labels inside data/scripts/*.inc"
+            " + the text labels inside data/scripts/*.inc + src/strings.c"
         ),
         "files": len(text_files(decomp)),
         "labels": labels,

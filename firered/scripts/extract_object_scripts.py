@@ -130,6 +130,8 @@ SPECIALS = frozenset(
     BufferUnionRoomPlayerName
     DisableMsgBoxWalkaway
     SetWalkingIntoSignVars
+    ListMenu
+    ReturnToListMenu
     GetPartyMonSpecies
     BufferMonNickname
     GetLeadMonFriendship
