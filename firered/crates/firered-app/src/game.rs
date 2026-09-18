@@ -1023,6 +1023,9 @@ struct Npc {
     /// How far up the screen a jump has the sprite (`sprite->y2`,
     /// `sJumpY_*`); 0 on the ground.
     jump_z: i32,
+    /// Frames into a bow (`nurse_joy_bow`, M707): `Some(t)` while the sprite
+    /// plays `sAnim_NurseBow`'s three beats, then cleared.
+    bow: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -7052,6 +7055,17 @@ impl MovementTask {
         };
         match instr {
             Instruction::Face(d) => Self::set_facing(game, self.target, facing(d)),
+            Instruction::NurseBow => {
+                // `MovementAction_NurseJoyBowDown_Step0`
+                // (src/event_object_movement.c:7020-7024): face south and play
+                // `sAnim_NurseBow`; the action lives until the anim is done.
+                Self::set_facing(game, self.target, Direction::Down);
+                if let Some(i) = self.target {
+                    if let Some(n) = game.npcs.get_mut(i) {
+                        n.bow = Some(0);
+                    }
+                }
+            }
             Instruction::WalkInPlace { dir, .. } => {
                 Self::set_facing(game, self.target, facing(dir));
                 if let Some(i) = self.target {
@@ -20584,6 +20598,7 @@ impl FireRedGame {
                 walk_parity: false,
                 script_step: false,
                 jump_z: 0,
+                bow: None,
             });
         }
         (sprites, npcs, parked_flags)
@@ -22199,6 +22214,15 @@ impl FireRedGame {
         // `lock`/`lockall` freeze the objects they name (`LockObjectEvent`):
         // the AI below skips them, their scripted walks above do not.
         let (lock_all, lock_owner) = (self.script_lock_all, self.script_lock_owner);
+        // A bow's own clock (`sAnim_NurseBow`, M707): its three beats run on
+        // regardless of what the object is otherwise doing.
+        for npc in self.npcs.iter_mut() {
+            if let Some(t) = npc.bow {
+                let done = firered_data::movement::NURSE_BOW_STAND_FRAMES * 2
+                    + firered_data::movement::NURSE_BOW_DOWN_FRAMES;
+                npc.bow = (t + 1 < done).then_some(t + 1);
+            }
+        }
         // The wander AI's clock: a counter that always moves (the ROM rolls a
         // random direction — the port keeps it deterministic, but a direction
         // drawn from the *cooldown* alone deadlocks, because a refused step
@@ -22679,25 +22703,44 @@ impl FireRedGame {
             else {
                 continue;
             };
-            let (mut frame, mut hflip) = self.npc_frame(npc);
-            // Sheets that only carry facing stills (three or four images:
-            // the nurse, the leaders) play those for a step too. The ROM's
-            // own pic tables send every walk picture to the still the sheet
-            // holds (`sPicTable_Nurse` maps pics 7/8 onto her west image,
-            // src/object_event_graphics.h), while the port's nine-frame walk
-            // layout asked for art those sheets do not have: past the sheet's
-            // width `SpriteSheet::pixel` draws nothing (she vanished for the
-            // whole walk-in-place) and index 3 is her *bow*, not a step
-            // (M652 measured both: docs/regression-m652).
-            if sheet.frames() < 9 {
-                let (idle, _, _, flip) = facing_frames(npc.facing);
-                frame = idle;
-                hflip = flip;
-            }
+            let (frame, hflip) = self.npc_sheet_frame(npc, sheet);
             // A jump lifts the sprite (`sprite->y2`) without moving its tile.
             let z = npc.jump_z as f32;
             self.draw_actor(fb, sheet, frame, hflip, npc.px, npc.py - z, cam_x, cam_y);
         }
+    }
+
+    /// The frame an NPC's sheet shows this frame: the walk rhythm
+    /// ([`Self::npc_frame`]), the still-only sheets, and the bow's own beats.
+    fn npc_sheet_frame(&self, npc: &Npc, sheet: &firered_data::SpriteSheet) -> (usize, bool) {
+        let (mut frame, mut hflip) = self.npc_frame(npc);
+        // Sheets that only carry facing stills (three or four images: the
+        // nurse, the leaders) play those for a step too. The ROM's own pic
+        // tables send every walk picture to the still the sheet holds
+        // (`sPicTable_Nurse` maps pics 7/8 onto her west image,
+        // src/object_event_graphics.h), while the port's nine-frame walk
+        // layout asked for art those sheets do not have: past the sheet's
+        // width `SpriteSheet::pixel` draws nothing (she vanished for the whole
+        // walk-in-place) and index 3 is her *bow*, not a step (M652 measured
+        // both: docs/regression-m652).
+        if sheet.frames() < 9 {
+            let (idle, _, _, flip) = facing_frames(npc.facing);
+            frame = idle;
+            hflip = flip;
+        }
+        // `sAnim_NurseBow` (M707): 8 frames on the standing frame, 32 on the
+        // *bow* image — the nurse's pic 9, her sheet's last frame
+        // (docs/regression-m652) — then 8 standing again.
+        if let Some(t) = npc.bow {
+            let beat = firered_data::movement::NURSE_BOW_STAND_FRAMES;
+            let down = firered_data::movement::NURSE_BOW_DOWN_FRAMES;
+            if (beat..beat + down).contains(&t) {
+                let (idle, _, _, flip) = facing_frames(Direction::Down);
+                frame = sheet.frames().saturating_sub(1).max(idle);
+                hflip = flip;
+            }
+        }
+        (frame, hflip)
     }
 
     /// An NPC's sprite frame: the decomp walk anims are the same tables for
@@ -42327,6 +42370,77 @@ mod tests {
             !joined.contains("buy some POTIONS"),
             "and not the pre-Brock one: {joined}"
         );
+    }
+
+    /// M707：护士的鞠躬 —— `Movement_Bow`（`nurse_joy_bow` + `delay_4` +
+    /// `step_end`，data/scripts/pkmn_center_nurse.inc:63-66）让对象朝南播
+    /// `sAnim_NurseBow`：站立 8 帧 → "低头"那张（护士 pic 9 = 她的 sheet 末帧，
+    /// docs/regression-m652）32 帧 → 站立 8 帧，共 48 帧。
+    #[test]
+    fn the_nurses_bow_plays_its_three_beats() {
+        let mut g = game_on("Route4_PokemonCenter_1F", 7, 4);
+        let nurse = g
+            .npcs
+            .iter()
+            .position(|n| n.local_id.as_deref() == Some("LOCALID_ROUTE4_NURSE"))
+            .expect("the nurse is on the scene");
+        let sheet_name = g.npcs[nurse].sprite_name.clone();
+        let sheet_frames = g
+            .sprites
+            .iter()
+            .find(|(name, _)| *name == sheet_name)
+            .map(|(_, s)| s.frames())
+            .expect("her sheet is loaded");
+        let bow = sheet_frames - 1;
+        let (idle, _, _, _) = facing_frames(Direction::Down);
+        // The frame her sheet is showing this instant (the borrow stays local
+        // so the frame loop below can keep stepping the game).
+        let drawn = |g: &FireRedGame| {
+            let sheet = &g
+                .sprites
+                .iter()
+                .find(|(name, _)| *name == sheet_name)
+                .expect("her sheet")
+                .1;
+            g.npc_sheet_frame(&g.npcs[nurse], sheet)
+        };
+
+        // `applymovement VAR_LAST_TALKED, Movement_Bow`, the nurse as owner.
+        g.last_talked_object = Some("LOCALID_ROUTE4_NURSE".into());
+        let run = ScriptRun {
+            label: format!("{}_EventScript_Nurse", g.map.name()),
+            owner: Some(nurse),
+            frames: vec![("bow".to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        };
+        g.script_run = Some(run);
+        // Drive the statement straight (`applymovement` + `waitmovement` are
+        // the script's own two steps here).
+        g.run_stmt_stub("applymovement", vec!["VAR_LAST_TALKED", "Movement_Bow"]);
+        assert_eq!(
+            g.npcs[nurse].facing,
+            Direction::Down,
+            "`StartSpriteAnimInDirection(…, DIR_SOUTH, …)`"
+        );
+        assert!(g.npcs[nurse].bow.is_some(), "the bow started");
+        assert_eq!(drawn(&g), (idle, false), "the first beat stands");
+
+        // The middle beat is the bow image.
+        for _ in 0..firered_data::movement::NURSE_BOW_STAND_FRAMES {
+            idle_frames(&mut g, 1);
+        }
+        assert_eq!(drawn(&g).0, bow, "the bow image is her sheet's last frame");
+        // …and 32 frames later it is over, standing again.
+        for _ in 0..firered_data::movement::NURSE_BOW_DOWN_FRAMES {
+            idle_frames(&mut g, 1);
+        }
+        assert_eq!(drawn(&g), (idle, false), "back to standing");
+        for _ in 0..firered_data::movement::NURSE_BOW_STAND_FRAMES + 1 {
+            idle_frames(&mut g, 1);
+        }
+        assert_eq!(g.npcs[nurse].bow, None, "the bow is done (48 frames)");
     }
 
     /// The house row wakes the player on the bed tile (8,5) with MOM as the
