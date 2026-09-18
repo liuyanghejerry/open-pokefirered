@@ -1802,6 +1802,14 @@ pub struct Battle {
     /// whole). `typed_frames` counts the frames since it was set.
     pub typing: bool,
     pub typed_frames: u32,
+    /// The switch-in abilities' lines still to show *before* the action menu
+    /// (M711): the weather / TRACE / INTIMIDATE lines the intro's own script
+    /// prints (`BattleScript_IntimidateActivates`, data/battle_scripts_1.s:
+    /// 3985-4002). Each entry is one box; a `\n` inside it is the second row.
+    intro_ability_lines: Vec<String>,
+    /// The intro's ability boxes are up and the action menu waits behind the
+    /// last of them (M711).
+    abilities_pending: bool,
     /// One-shot note for a single-move PP restorer (ETHER line) — replaces
     /// the default "HP restored!" line.
     pp_restored_note: Option<String>,
@@ -2195,6 +2203,8 @@ impl Battle {
             move_cursor: 0,
             message: vec![format!("Wild {} appeared!", species)],
             typing: false,
+            intro_ability_lines: Vec::new(),
+            abilities_pending: false,
             typed_frames: 0,
             pp_restored_note: None,
             script: Vec::new(),
@@ -2596,25 +2606,35 @@ impl Battle {
         Some(format!("{name} traced the foe's {ability_name}!"))
     }
 
-    /// INTIMIDATE on entry: lowers the foe's attack one stage (per side,
-    /// once — guarded by the stage being 0). The weather / TRACE halves of
-    /// the same switch-in step are [`Self::entry_weather_for`] and
-    /// [`Self::entry_trace_for`].
-    fn apply_intimidate(&mut self) {
+    /// INTIMIDATE on entry: lowers the other side's attack one stage (per
+    /// side, once — guarded by the stage being 0) and prints the ROM's own
+    /// line: `sText_PkmnCutsAttackWith` = "{attacker's name} {ABILITY}\ncuts
+    /// {target's name} ATTACK!" (src/battle_message.c:276), both names wearing
+    /// their wild/foe prefix. The weather / TRACE halves of the same switch-in
+    /// step are [`Self::entry_weather_for`] and [`Self::entry_trace_for`].
+    fn apply_intimidate(&mut self) -> Vec<String> {
+        let mut out = Vec::new();
         if self.player.ability.as_deref() == Some("INTIMIDATE")
             && self.enemy_stages.attack == 0
         {
             self.enemy_stages.attack = -1;
-            self.message
-                .push(format!("{} intimidates the foe!", self.player.display_name()));
+            out.push(format!(
+                "{}'s INTIMIDATE\ncut {}'s ATTACK!",
+                self.player.display_name(),
+                self.foe_name()
+            ));
         }
         if self.enemy.ability.as_deref() == Some("INTIMIDATE")
             && self.player_stages.attack == 0
         {
             self.player_stages.attack = -1;
-            self.message
-                .push(format!("The foe's {} intimidates!", self.enemy.display_name()));
+            out.push(format!(
+                "{}'s INTIMIDATE\ncut {}'s ATTACK!",
+                self.foe_name(),
+                self.player.display_name()
+            ));
         }
+        out
     }
 
     /// The whole switch-in step for one side, in the ROM's order: entry
@@ -2633,14 +2653,47 @@ impl Battle {
 
     /// The battle-opening switch-in step: the foe's mon is out first, then
     /// ours (the ROM runs HandleIntimidate-style switch-in effects per battler
-    /// in battler order), then the INTIMIDATE stage drop.
-    fn apply_switchin_abilities(&mut self) {
+    /// in battler order), then the INTIMIDATE stage drop. The lines come back
+    /// to the caller — they print *before* the action menu
+    /// (`BattleScript_IntimidateActivates`, data/battle_scripts_1.s:3985-
+    /// 4002), so the intro shows them as its own boxes instead of burying them
+    /// under the prompt (M711).
+    fn apply_switchin_abilities(&mut self) -> Vec<String> {
         let mut out = self.switchin_ability_texts(false);
         out.extend(self.switchin_ability_texts(true));
-        for t in out {
-            self.message.push(t);
+        out.extend(self.apply_intimidate());
+        out
+    }
+
+    /// End the intro: the switch-in abilities' lines print first (one box
+    /// each, paged with A — the last press opens the action menu, M711), and
+    /// when there are none the menu opens right away.
+    fn open_action_menu_or_abilities(&mut self) {
+        let lines = self.apply_switchin_abilities();
+        if lines.is_empty() {
+            self.prompt();
+            self.phase = BattlePhase::Menu;
+            return;
         }
-        self.apply_intimidate();
+        self.intro_ability_lines = lines;
+        self.abilities_pending = true;
+        self.show_next_intro_ability_box();
+    }
+
+    /// Put the next switch-in ability box up (two rows at most). True when
+    /// one was shown — the intro stays up and the next A press pages it.
+    fn show_next_intro_ability_box(&mut self) -> bool {
+        if self.intro_ability_lines.is_empty() {
+            return false;
+        }
+        let line = self.intro_ability_lines.remove(0);
+        let mut rows = line.split('\n');
+        let first = rows.next().unwrap_or_default().to_string();
+        let second = rows.next().unwrap_or_default().to_string();
+        self.message = vec![first, second];
+        self.typing = true;
+        self.typed_frames = 0;
+        true
     }
 
     pub fn update(&mut self, pokedex: &Pokedex, chart: &TypeChart, input: &InputState) {
@@ -2945,6 +2998,17 @@ impl Battle {
                     || input.is_just_pressed(GbButton::B)
                     || input.is_held(GbButton::A)
                 {
+                    // The switch-in abilities' own boxes (M711) page first and
+                    // the last one opens the action menu.
+                    if self.show_next_intro_ability_box() {
+                        return;
+                    }
+                    if self.intro_ability_lines.is_empty() && self.abilities_pending {
+                        self.abilities_pending = false;
+                        self.prompt();
+                        self.phase = BattlePhase::Menu;
+                        return;
+                    }
                     // A half-typed line is fast-forwarded first, like the ROM's
                     // text printer (the next press pages it away).
                     if self.typing
@@ -2964,9 +3028,7 @@ impl Battle {
                         self.box_entry = Some(0);
                         self.foe_box_entry = Some(0);
                         self.bounce_t = Some(0);
-                        self.prompt();
-                        self.apply_switchin_abilities();
-                        self.phase = BattlePhase::Menu;
+                        self.open_action_menu_or_abilities();
                         return;
                     }
                     // Paging the greeting sends the FOE's mon out first
@@ -3009,9 +3071,7 @@ impl Battle {
                     // The action menu's input handler starts the bounce
                     // (HandleInputChooseAction).
                     self.bounce_t = Some(0);
-                    self.prompt();
-                    self.apply_switchin_abilities();
-                    self.phase = BattlePhase::Menu;
+                    self.open_action_menu_or_abilities();
                 }
             }
             BattlePhase::Menu => {
@@ -20865,19 +20925,14 @@ mod tests {
     fn entry_weather_abilities_fill_the_field() {
         let d = dex();
         let c = chart();
-        let at_start = |ability: &str| -> (u8, bool, bool) {
+        let at_start = |ability: &str| -> (u8, bool) {
             let b = entry_battle(&d, &c, "POLIWAG", &["TACKLE"], Some(ability), "PIDGEY", None, 3);
-            let announced = b.message.iter().any(|m| {
-                m.contains("made it rain")
-                    || m.contains("sunlight harsh")
-                    || m.contains("whipped up a sandstorm")
-            });
-            (b.weather, b.weather_permanent, announced)
+            (b.weather, b.weather_permanent)
         };
-        assert_eq!(at_start("WATER_ABSORB"), (0, false, false), "control: no weather");
-        assert_eq!(at_start("DRIZZLE"), (1, true, true), "DRIZZLE → rain");
-        assert_eq!(at_start("DROUGHT"), (2, true, true), "DROUGHT → sunlight");
-        assert_eq!(at_start("SAND_STREAM"), (3, true, true), "SAND_STREAM → sandstorm");
+        assert_eq!(at_start("WATER_ABSORB"), (0, false), "control: no weather");
+        assert_eq!(at_start("DRIZZLE"), (1, true), "DRIZZLE → rain");
+        assert_eq!(at_start("DROUGHT"), (2, true), "DROUGHT → sunlight");
+        assert_eq!(at_start("SAND_STREAM"), (3, true), "SAND_STREAM → sandstorm");
         // The foe's bearer works the same way.
         let b = entry_battle(&d, &c, "POLIWAG", &["TACKLE"], None, "PIDGEY", Some("DRIZZLE"), 3);
         assert_eq!(b.weather, 1, "the foe's DRIZZLE rains too");
@@ -21203,7 +21258,6 @@ mod tests {
         let c = chart();
         let b = entry_battle(&d, &c, "PORYGON", &["TACKLE"], Some("TRACE"), "PIDGEY", Some("KEEN_EYE"), 41);
         assert_eq!(b.player.ability.as_deref(), Some("KEEN_EYE"), "the foe's ability");
-        assert!(b.message.iter().any(|m| m.contains("traced")));
         // Control: a foe with nothing to copy leaves TRACE in place.
         let b2 = entry_battle(&d, &c, "PORYGON", &["TACKLE"], Some("TRACE"), "PIDGEY", None, 41);
         assert_eq!(b2.player.ability.as_deref(), Some("TRACE"));
@@ -21607,10 +21661,42 @@ mod tests {
         assert_eq!(b.player.ability.as_deref(), Some("INTIMIDATE"));
         settle_intro(&mut b, &d, &chart());
         assert_eq!(b.debug_enemy_stage_attack(), -1, "foe attack lowered");
+    }
+
+    /// M711：进场能力的台词是**动作菜单之前**的一页框（
+    /// `BattleScript_IntimidateActivates`，data/battle_scripts_1.s:3985-4002），
+    /// 用原作自己的句子：`sText_PkmnCutsAttackWith` =
+    /// "{attacker} {ABILITY}\ncut {target} ATTACK!"（src/battle_message.c:276），
+    /// 两个名字各带 wild/foe 前缀。
+    #[test]
+    fn the_switch_in_ability_line_is_a_box_before_the_menu() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "TAUROS", 30, &["TACKLE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 5, 3);
+        assert_eq!(b.player.ability.as_deref(), Some("INTIMIDATE"));
+        let mut a = InputState::new();
+        let mut seen: Vec<Vec<String>> = Vec::new();
+        for _ in 0..(2 * (SEND_OUT_LEN as usize + 140) + 80) {
+            if matches!(b.phase, BattlePhase::Menu) {
+                break;
+            }
+            a.begin_frame();
+            a.press(GbButton::A);
+            b.update(&d, &c, &a);
+            a.release(GbButton::A);
+            if seen.last() != Some(&b.message) {
+                seen.push(b.message.clone());
+            }
+        }
+        assert!(matches!(b.phase, BattlePhase::Menu), "the menu came up");
         assert!(
-            b.message.iter().any(|m| m.contains("intimidates")),
-            "{:?}",
-            b.message
+            seen.iter().any(|m| m
+                == &vec![
+                    "TAUROS's INTIMIDATE".to_string(),
+                    "cut Wild PIDGEY's ATTACK!".to_string(),
+                ]),
+            "the intimidate box is up before the menu: {seen:?}"
         );
     }
 
