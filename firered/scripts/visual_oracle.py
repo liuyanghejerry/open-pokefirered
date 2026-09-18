@@ -2645,8 +2645,11 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             for _ in range(600):
                 st = g2.st()
                 anim = (st.get("battle") or {}).get("anim")
-                if (anim and anim["label"] == MOVE_ANIM2_LABEL
-                        and anim["frame"] >= MOVE_ANIM2_FRAME):
+                # GROWL's script is inside `call RoarEffect` for the frames the
+                # noise lines are alive, so the label is not `Move_GROWL` there
+                # (docs/regression-m677 §5) — anchor on the animation's own
+                # frame, whatever label it is currently running.
+                if anim and anim["frame"] >= MOVE_ANIM2_FRAME:
                     break
                 g2.step(1)
             else:
