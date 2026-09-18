@@ -8138,7 +8138,21 @@ pub struct FireRedGame {
     /// dialogue box. Set on every A press from the metatile the player faces
     /// (`MsgSetSignpost`, src/field_control_avatar.c:509) and cleared with the
     /// speaker colour (`ResetFacingNpcOrSignpostVars`, src/script.c:298).
+    /// The script commands `signmsg` / `normalmsg` flip it live
+    /// (`MsgSetSignpost`/`MsgSetNotSignpost`, :280-288).
     msg_signpost: bool,
+    /// `sMsgBoxIsCancelable` (`src/script.c:232-242`): the box may be
+    /// dismissed by stepping away from it. `special SetWalkingIntoSignVars`
+    /// arms it for a reading (`:260-264`), and `ScriptContext_SetupScript`
+    /// clears it with every new script (`:347-351`).
+    msgbox_cancelable: bool,
+    /// `gWalkAwayFromSignInhibitTimer`: frames left before the walk-away
+    /// cancel arms — the ROM's 6 keep the step that opened the box from
+    /// closing it in the same breath.
+    walkaway_inhibit: u8,
+    /// `sMsgBoxWalkawayDisabled` (`special DisableMsgBoxWalkaway`, :245-248):
+    /// this box must be read, no walking away.
+    msgbox_walkaway_disabled: bool,
     /// How long the last SE a text fired sounds, in frames (the `gSongTable`
     /// row's own length) — what the next `{WAIT_SE}` waits out.
     last_se_frames: u32,
@@ -8789,6 +8803,9 @@ impl FireRedGame {
             frame_type: 0,
             speaker_color: firered_data::SpeakerColor::Neutral,
             msg_signpost: false,
+            msgbox_cancelable: false,
+            walkaway_inhibit: 0,
+            msgbox_walkaway_disabled: false,
             last_se_frames: 0,
             battle_anim: true,
             sliding_dir: None,
@@ -12672,6 +12689,10 @@ impl FireRedGame {
         {
             return false;
         }
+        // `ScriptContext_SetupScript` (src/script.c:347-351) clears the
+        // walk-away state with every new script: both belong to one box.
+        self.msgbox_cancelable = false;
+        self.msgbox_walkaway_disabled = false;
         self.script_run = Some(ScriptRun {
             label: label.to_string(),
             owner,
@@ -12702,6 +12723,9 @@ impl FireRedGame {
         if !script.stmts.contains_key(entry) {
             return false;
         }
+        // `ScriptContext_SetupScript`'s own reset (src/script.c:347-351).
+        self.msgbox_cancelable = false;
+        self.msgbox_walkaway_disabled = false;
         self.script_run = Some(ScriptRun {
             label: root.to_string(),
             owner,
@@ -13309,7 +13333,13 @@ impl FireRedGame {
                 run.wait = ScriptWait::Box;
                 return ScriptFlow::Wait;
             }
-            "waitmessage" | "closemessage" | "normalmsg" | "signmsg" | "textcolor" => {}
+            "waitmessage" | "closemessage" | "textcolor" => {}
+            // `MsgSetSignpost` / `MsgSetNotSignpost` (src/script.c:280-288):
+            // from here on the box is drawn with the signpost plaque — the
+            // sign lady's own scene shows the TRAINER TIPS sign mid-script
+            // (`PalletTown_EventScript_SignLadyShowSign`, :428-442).
+            "signmsg" => self.msg_signpost = true,
+            "normalmsg" => self.msg_signpost = false,
             "waitstate" => {
                 // `ScrCmd_waitstate` stops the script context (src/scrcmd.c:
                 // 127-131); the overlay's exit callback starts it again. With
@@ -13956,12 +13986,16 @@ impl FireRedGame {
                     }
                 }
                 // ── M576: the special whitelist's first batch ──
-                // `src/script.c:245-248`: the ROM's message box stops
-                // "walking away" when the player presses a direction. The
-                // port's boxes never walk the player away (M564's notes: the
-                // walk-away animation is one of the things the port's message
-                // boxes do not have), so the switch has nothing to flip.
-                "DisableMsgBoxWalkaway" => {}
+                // `src/script.c:245-248`: this box must be read — the
+                // walk-away rule below is off for it.
+                "DisableMsgBoxWalkaway" => self.msgbox_walkaway_disabled = true,
+                // `src/script.c:260-264`: a reading's own box is cancelable,
+                // but only after the 6-frame inhibit (`gWalkAwayFromSign
+                // InhibitTimer`) — the step that opened it must not close it.
+                "SetWalkingIntoSignVars" => {
+                    self.walkaway_inhibit = 6;
+                    self.msgbox_cancelable = true;
+                }
                 // `src/party_menu_specials.c:14-22`: hand the field to the
                 // party page in "choose one" mode; the pick lands in
                 // `gSpecialVar_0x8004` (the slot, `PARTY_SIZE` on cancel).
@@ -16051,37 +16085,11 @@ impl FireRedGame {
             }
             return true;
         }
-        // The sign lady's scene on the route-entrance tile
-        // (PalletTown/scripts.inc:419-433): she copies the TRAINER TIPS sign
-        // out loud — the game's first "press START" lesson.
-        if script == "PalletTown_EventScript_SignLadyTrigger" {
-            self.vars.set("VAR_MAP_SCENE_PALLET_TOWN_SIGN_LADY", 1);
-            // `setvar SIGN_LADY_READY, FALSE` (VAR_TEMP_2,
-            // PalletTown/scripts.inc:438): her row is spent — the tile does not
-            // fire again (the ROM also sets FLAG_OPENED_START_MENU here, which
-            // the menu does on its own in this port).
-            self.vars.set("VAR_TEMP_2", 0);
-            self.set_flag("FLAG_PALLET_LADY_NOT_BLOCKING_SIGN");
-            // She turns to the player and the player turns to her, then she
-            // reads the sign out loud (`PalletTown_EventScript_SignLadyTrigger`
-            // scripts.inc:419-424 + `…_SignLadyShowSign`, `:428-442`).
-            self.start_cutscene(vec![
-                CutsceneStep::Move {
-                    who: Some("PalletTown_EventScript_SignLady".into()),
-                    label: "Common_Movement_WalkInPlaceFasterRight",
-                    wait: true,
-                },
-                CutsceneStep::Move {
-                    who: None,
-                    label: "Common_Movement_WalkInPlaceFasterLeft",
-                    wait: true,
-                },
-                CutsceneStep::Say(
-                    "Look, look!\\pI copied what it said on one of\nthose TRAINER TIPS signs!\\pTRAINER TIPS!\\pPress START to open the MENU!",
-                ),
-            ]);
-            return true;
-        }
+        // The sign lady's scene on the route-entrance tile is the corpus's own
+        // since M721 (`PalletTown_EventScript_SignLadyTrigger` →
+        // `…_SignLadyShowSign`): her two turns, the TRAINER TIPS page shown
+        // through `signmsg` (so the box wears the plaque), and the START-menu
+        // lesson with `SetWalkingIntoSignVars` arming the walk-away cancel.
         // The Safari Zone counter row (`FuchsiaCity_SafariZone_Entrance/
         // scripts.inc:82-130` AskEnterSafariZone): ¥500 buys the 600-step,
         // 30-ball visit. The warp above the counter only carries the player in
@@ -27951,6 +27959,34 @@ mod tests {
         assert_eq!(at(37, 123), pal[0x2], "and its own outline");
     }
 
+    /// 木牌的"走进就念"框是走开就关的那一种（`SetUpWalkIntoSignScript` →
+    /// `SetWalkingIntoSignVars`，src/field_control_avatar.c:805-812）。
+    /// `FieldInput_HandleCancelSignpost`（:301-330）的规则：先等 6 帧（开框那
+    /// 一步不能顺手把它关掉），之后按住与朝向不同的方向就关框，那一帧不迈步
+    /// （原作会先锁住场子跑关框脚本）。按 A 读的那种框不在其列 —— 它走
+    /// `ScriptContext_SetupScript`，那个会把状态清掉。
+    #[test]
+    fn walking_away_closes_a_board_reading() {
+        let mut g = game_on("ViridianCity", 34, 20);
+        press(&mut g, GbButton::Up); // 先转向北
+        assert!(g.dialogue.is_none(), "turning alone reads nothing");
+        press(&mut g, GbButton::Up); // 再顶着木牌按住
+        assert!(g.dialogue.is_some() && g.msg_signpost, "the bump reads the board");
+        assert!(g.msgbox_cancelable, "the walk-into-sign box is the cancelable one");
+        // 6 帧抑制：开框那一下不能顺手把它关掉。
+        press(&mut g, GbButton::Down);
+        assert!(g.dialogue.is_some(), "inside the inhibit the box stays");
+        for _ in 0..40 {
+            press(&mut g, GbButton::Down);
+            if g.dialogue.is_none() {
+                break;
+            }
+        }
+        assert!(g.dialogue.is_none(), "walking south closed the reading");
+        assert!(!g.msg_signpost, "and the plaque came off with it");
+        assert!(!g.msgbox_cancelable, "the state is spent");
+    }
+
     /// M594: a message off a *sign* gets `WindowFunc_DrawDialogueFrame`'s other
     /// branch — the grey `signpost` plaque in `SIGNPOST_PALETTE`
     /// (`MsgSetSignpost` when the player presses A facing a sign metatile,
@@ -29014,6 +29050,19 @@ mod tests {
             "and not in the neutral grey"
         );
         close_dialogue(&mut g);
+        // Her own object script runs on from that line (`PalletTown_
+        // EventScript_SignLady`: the pin, "Oh, look, look!" and her step out of
+        // the way) — page it out before the next interaction.
+        for _ in 0..600 {
+            if g.script_run.is_none() && g.dialogue.is_none() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
         // The next interaction re-decides it (`ResetContextNpcTextColor`):
         // facing nothing at all leaves the context neutral.
         press(&mut g, GbButton::Down);
@@ -31016,6 +31065,10 @@ mod tests {
             // `specialvar VAR_RESULT, HasAllMons` — handled in the
             // `specialvar` arm, listed here for the same audit.
             "HasAllMons",
+            // M721: the signpost reading's own pair — real state now (the
+            // walk-away cancel), not no-ops.
+            "SetWalkingIntoSignVars",
+            "DisableMsgBoxWalkaway",
         ];
         let mut g = game_on("PalletTown", 5, 6);
         for label in firered_data::object_scripts::runnable_labels() {
@@ -42379,7 +42432,34 @@ mod tests {
         until_dialogue(&mut g, 60);
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("I copied what it said"), "{text}");
+        assert!(!g.msg_signpost, "her own line is an ordinary box");
+        // `special SetWalkingIntoSignVars` + `signmsg` + the second box
+        // (`…_SignLadyShowSign`, PalletTown/scripts.inc:428-442): the TRAINER
+        // TIPS page wears the signpost plaque, and the box is the cancelable
+        // kind (walking away closes it).
+        // The first page closes onto the sign's own page (`msgbox` between the
+        // two): page the box out until the plaque one is up.
+        for _ in 0..200 {
+            if g.dialogue.is_some() && g.msg_signpost {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("Press START to open the MENU!"), "{text}");
+        assert!(g.msg_signpost, "`signmsg` put the plaque on the box");
+        // `SetWalkingIntoSignVars` arms the walk-away cancel and the scene's
+        // own `DisableMsgBoxWalkaway` holds the page anyway — the lesson must
+        // be read (`…_SignLadyShowSign`, :436-441).
+        assert!(g.msgbox_cancelable, "the box is the cancelable kind");
+        assert!(g.msgbox_walkaway_disabled, "…but this page must be read");
+        close_box(&mut g);
+        idle_frames(&mut g, 2);
+        assert!(!g.msg_signpost, "`normalmsg` took it back off");
         assert_eq!(g.vars.get("VAR_MAP_SCENE_PALLET_TOWN_SIGN_LADY"), 1);
         // The scene opens with the pair turning to each other and both
         // walk-in-place steps are done by the time the box is up.
@@ -42409,22 +42489,26 @@ mod tests {
         g.start_menu_opened = true;
         g.enter_map("PalletTown", 13, 3);
         assert!(g.run_coord_script("PalletTown_EventScript_SignLadyTrigger"));
+        // The corpus scene's two `applymovement`s run before the line: the box
+        // waits for both walk-in-place steps (`waitmovement 0`).
         let lady = g
             .npcs
             .iter()
             .position(|n| n.script == "PalletTown_EventScript_SignLady")
             .expect("the sign lady");
-        idle_frames(&mut g, 2); // the step runs from the frame after it starts
-        assert!(g.npcs[lady].script_step, "she steps on the spot");
-        assert_eq!(g.npcs[lady].facing, Direction::Right);
+        idle_frames(&mut g, 2);
         assert!(g.dialogue.is_none(), "the line waits for the turn");
-        idle_frames(&mut g, 6);
-        assert!(!g.npcs[lady].script_step, "her step is over");
-        assert_eq!(g.actor.facing(), Direction::Left, "now the player turns");
-        assert!(g.dialogue.is_none(), "and still no line");
-        until_dialogue(&mut g, 30);
+        for _ in 0..200 {
+            if g.dialogue.is_some() {
+                break;
+            }
+            idle_frames(&mut g, 1);
+        }
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("I copied what it said"), "{text}");
+        assert_eq!(g.npcs[lady].facing, Direction::Right, "she turned to the player");
+        assert_eq!(g.actor.facing(), Direction::Left, "the player turned to her");
+        assert!(g.movements.is_empty(), "both steps are over");
     }
 
     /// The Safari Zone counter row (`FuchsiaCity_SafariZone_Entrance/
@@ -51080,6 +51164,28 @@ impl FireRedGame {
 
         // Dialogue takes over input while open: typewriter + A to advance.
         if self.dialogue.is_some() {
+            // `FieldInput_HandleCancelSignpost` (src/field_control_avatar.c:
+            // 301-330) runs *before* the box reads anything else: a box armed
+            // for it (`SetWalkingIntoSignVars` — the walk-into-sign reading,
+            // the sign lady's TRAINER TIPS page) is dismissed by holding a
+            // direction *away* from it. The 6-frame inhibit keeps the step that
+            // opened the box from closing it again, and
+            // `DisableMsgBoxWalkaway` keeps a must-read box up. The frame steps
+            // nothing — the ROM locks the field while its cancel script runs.
+            if self.msgbox_cancelable {
+                if self.walkaway_inhibit > 0 {
+                    self.walkaway_inhibit -= 1;
+                } else if !self.msgbox_walkaway_disabled {
+                    if let Some(d) = Self::held_direction(input) {
+                        if d != self.actor.facing() {
+                            self.dialogue = None;
+                            self.msg_signpost = false;
+                            self.msgbox_cancelable = false;
+                            return;
+                        }
+                    }
+                }
+            }
             // A `\l` scroll runs every frame, input or not
             // (`RENDER_STATE_SCROLL` never reads the pad, src/text.c:881-899).
             let scroll_speed = match self.text_speed { 0 => 1, 1 => 2, _ => 4 };
@@ -53542,6 +53648,13 @@ impl FireRedGame {
                 self.sliding_dir = Some(d);
             }
         }
+        // `FieldInput_HandleCancelSignpost` (src/field_control_avatar.c:
+        // 301-330): a box armed for it (`SetWalkingIntoSignVars`, the
+        // walk-into-sign reading, the sign lady's own TRAINER TIPS page) is
+        // dismissed by holding a direction *away* from it. The 6-frame inhibit
+        // keeps the step that opened the box from closing it again, and
+        // `DisableMsgBoxWalkaway` keeps a must-read box up. The frame steps
+        // nothing — the ROM locks the field while its cancel script runs.
         // `TrySetUpWalkIntoSignpostScript` (src/field_control_avatar.c:745):
         // holding a direction the player already faces against a board reads it
         // without an A — and the frame steps nothing (the script takes over).
@@ -53555,6 +53668,11 @@ impl FireRedGame {
             if let Some(row) = self.facing_signpost_row() {
                 if let Some(text) = firered_data::text_lines::line(row.text) {
                     self.msg_signpost = true;
+                    // `SetUpWalkIntoSignScript` (src/field_control_avatar.c:
+                    // 805-812): the walk-into-sign box is the cancelable one —
+                    // hold a direction away from it and it closes.
+                    self.walkaway_inhibit = 6;
+                    self.msgbox_cancelable = true;
                     self.dialogue =
                         Some(Dialogue::with_names(&text, &self.player_name, &self.rival_name));
                     bumped_sign = true;
