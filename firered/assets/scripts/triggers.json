@@ -1,6 +1,6 @@
 {
  "compiled": 491,
- "runnable": 469,
+ "runnable": 470,
  "scripts": {
   "BattleColosseum_2P_EventScript_PlayerSpot0": {
    "runnable": true,
@@ -78773,7 +78773,7 @@
    }
   },
   "SilphCo_Elevator_EventScript_FloorSelect": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_GetElevatorFloor": [
      [

@@ -5759,6 +5759,11 @@ pub(crate) enum ScriptOverlay {
     /// + `src/party_menu.c:5793`): the party page is up, and the answer lands
     /// in `VAR_0x8004` (the slot, or `PARTY_SIZE` when B backed out).
     PartyPick,
+    /// `special ListMenu` / `ReturnToListMenu` (`src/field_specials.c:1164-
+    /// 1255`, `:1469-1478`): the scrollable script list over the field.
+    /// `cursor` is the row and `top` the first visible one; the answer lands
+    /// in `VAR_RESULT` (the row, or `0x7F` on B) — M724.
+    ListMenu { cursor: usize, top: usize },
     /// `DrawSeagallopDestinationMenu` (`src/script_menu.c:1234-1288`): the
     /// destination list, its answer in `gSpecialVar_Result` (the row).
     Seagallop { page: u8, cursor: usize },
@@ -8228,6 +8233,10 @@ pub struct FireRedGame {
     /// Cinnabar quiz answer hands over the room's trainer, decomp
     /// QuizNIncorrect → Battle…).
     pending_trainer_after_dialogue: Option<String>,
+    /// The row and scroll a `ListMenu` answer left behind: the ROM keeps the
+    /// suspended task's cursor and `ReturnToListMenu` resumes it
+    /// (`src/field_specials.c:1469-1478`, M724).
+    list_menu_saved: Option<(usize, usize)>,
     /// A `msgbox` whose script runs `special ChoosePartyMon` next: the party
     /// page opens once the box is closed (the NAME RATER's step, m479).
     pending_party_pick: Option<crate::battle::PartyPick>,
@@ -8846,6 +8855,7 @@ impl FireRedGame {
             pending_choice: None,
             pending_delete: None,
             pending_trainer_after_dialogue: None,
+            list_menu_saved: None,
             pending_party_pick: None,
             pending_deleter_move: None,
             maniac_pick: None,
@@ -11390,6 +11400,46 @@ impl FireRedGame {
                 self.script_overlay = Some(ScriptOverlay::PartyPick);
                 false
             }
+            ScriptOverlay::ListMenu { cursor, top } => {
+                // `Task_ListMenuHandleInput` (src/field_specials.c:1385-1440):
+                // up/down move the cursor (the list scrolls to keep it in
+                // view), A answers with the row and B with `0x7F`; a real row
+                // *suspends* the list for `ReturnToListMenu` to resume.
+                use firered_data::list_menu as lm;
+                let id = self.vars.get("VAR_0x8004");
+                let (rows, shown) = lm::rows(id).unwrap_or((&[], 4));
+                let last = rows.len().saturating_sub(1);
+                let mut cursor = cursor.min(last);
+                let mut top = top.min(cursor.max(0));
+                if top + shown > rows.len() {
+                    top = rows.len().saturating_sub(shown);
+                }
+                let mut answer = None;
+                if input.is_just_pressed(GbButton::B) || input.is_just_pressed(GbButton::Start) {
+                    answer = Some(lm::ANSWER_CANCEL);
+                } else if input.is_just_pressed(GbButton::Up) {
+                    cursor = if cursor == 0 { last } else { cursor - 1 };
+                } else if input.is_just_pressed(GbButton::Down) {
+                    cursor = if cursor >= last { 0 } else { cursor + 1 };
+                } else if input.is_just_pressed(GbButton::A) {
+                    answer = Some(cursor as u16);
+                }
+                if cursor < top {
+                    top = cursor;
+                }
+                if cursor >= top + shown {
+                    top = cursor + 1 - shown;
+                }
+                if let Some(v) = answer {
+                    self.sfx.play(firered_data::sfx::SE_SELECT);
+                    self.list_menu_saved = Some((cursor, top));
+                    self.vars.set("VAR_RESULT", v);
+                    self.script_overlay = None;
+                } else {
+                    self.script_overlay = Some(ScriptOverlay::ListMenu { cursor, top });
+                }
+                true
+            }
             ScriptOverlay::Seagallop { page, mut cursor } => {
                 let rows = self.seagallop_rows(page);
                 let last = rows.len().saturating_sub(1);
@@ -11558,6 +11608,57 @@ impl FireRedGame {
     /// `src/script_menu.c:1271-1287`): `CreateWindowFromRect(17, top, 11,
     /// numItems * 2)` — 11 tiles wide, two per row — rows at the window's
     /// (cursorWidth, 2) on a 16-px pitch, the ▶ at x 0.
+    /// `ListMenuInit`'s window (`Task_CreateScriptListMenu`,
+    /// src/field_specials.c:1329-1370): the list at tile (1, 1), its width
+    /// `(mwidth + 9) / 8 + 1` tiles from the widest row and seven tiles tall —
+    /// four 12-px rows (`FONTATTR_MAX_LETTER_HEIGHT`, the port's own font
+    /// metrics) with the scroll arrows on the right edge when there are more.
+    fn draw_list_menu(&self, fb: &mut FrameBuffer, cursor: usize, top: usize) {
+        use firered_data::list_menu as lm;
+        let id = self.vars.get("VAR_0x8004");
+        let (rows, shown) = lm::rows(id).unwrap_or((&[], 4));
+        if rows.is_empty() {
+            return;
+        }
+        let labels: Vec<&str> = rows
+            .iter()
+            .map(|l| firered_data::text_lines::line(l).unwrap_or(""))
+            .collect();
+        let widest = labels
+            .iter()
+            .map(|l| {
+                firered_data::LatinFont::expand_codes(l)
+                    .iter()
+                    .map(|c| firered_data::LatinFont::width(*c) as i32)
+                    .sum::<i32>()
+            })
+            .max()
+            .unwrap_or(0);
+        let tiles_w = (widest + 9) / 8 + 1;
+        let (wx, wy) = (8, 8);
+        let (ww, wh) = (tiles_w * 8, 7 * 8);
+        let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
+        let border = Rgba::rgb(0x40, 0x40, 0x40);
+        let ink = Rgba::rgb(0x58, 0x58, 0x58);
+        crate::battle::draw_panel(fb, wx, wy, ww, wh, panel, border);
+        for i in 0..shown {
+            let Some(row) = labels.get(top + i) else { break };
+            let y = wy + 4 + i as i32 * 12;
+            crate::battle::draw_text_shadow_ls(fb, wx + 16, y, row, ink, ink, 0);
+            if top + i == cursor {
+                crate::battle::draw_cursor(fb, wx + 8, y);
+            }
+        }
+        // `Task_CreateMenuRemoveScrollIndicatorArrowPair` (:1486-1512): the
+        // arrows only appear while the list has more rows either way.
+        if top > 0 {
+            crate::battle::draw_scroll_arrow(fb, wx + ww - 12, wy + 4, 1, 0, 1);
+        }
+        if top + shown < labels.len() {
+            crate::battle::draw_scroll_arrow(fb, wx + ww - 12, wy + wh - 16, 1, 0, -1);
+        }
+    }
+
     fn draw_seagallop_menu(&self, fb: &mut FrameBuffer, page: u8, cursor: usize) {
         let rows = self.seagallop_rows(page);
         let top = if page == 1 { 2 } else { 0 };
@@ -14023,6 +14124,26 @@ impl FireRedGame {
                 // `DaisyMassageServices` (src/field_specials.c:2075-2079): the
                 // massage's friendship gain plus the cooldown reset.
                 "DaisyMassageServices" => self.daisy_massage_services(),
+                // `special ListMenu` (src/field_specials.c:1164-1255): the
+                // list `VAR_0x8004` names goes up and the script's
+                // `waitstate` holds until it answers (`VAR_RESULT` = the row,
+                // `0x7F` on B). An id the port does not carry builds no list,
+                // like the ROM's `default:` case.
+                "ListMenu" => {
+                    let id = self.vars.get("VAR_0x8004");
+                    if let Some((_, _)) = firered_data::list_menu::rows(id) {
+                        let (cursor, top) = self.list_menu_saved.unwrap_or((0, 0));
+                        self.script_overlay = Some(ScriptOverlay::ListMenu { cursor, top });
+                    }
+                }
+                // `special ReturnToListMenu` (:1469-1478): the script came
+                // back for another description — the same list, the cursor
+                // where it was left.
+                "ReturnToListMenu" => {
+                    if let Some((cursor, top)) = self.list_menu_saved {
+                        self.script_overlay = Some(ScriptOverlay::ListMenu { cursor, top });
+                    }
+                }
                 // `src/party_menu_specials.c:14-22`: hand the field to the
                 // party page in "choose one" mode; the pick lands in
                 // `gSpecialVar_0x8004` (the slot, `PARTY_SIZE` on cancel).
@@ -17727,10 +17848,12 @@ impl FireRedGame {
     }
 
     /// What the running script's overlay is, for tests (and the debug dump):
-    /// "party", "seagallop", "ferry", "trade", "naming" or "tower_board".
+    /// "party", "list_menu", "seagallop", "ferry", "trade", "naming" or
+    /// "tower_board".
     pub fn script_overlay_kind(&self) -> Option<&'static str> {
         match &self.script_overlay {
             Some(ScriptOverlay::PartyPick) => Some("party"),
+            Some(ScriptOverlay::ListMenu { .. }) => Some("list_menu"),
             Some(ScriptOverlay::Seagallop { .. }) => Some("seagallop"),
             Some(ScriptOverlay::Ferry { .. }) => Some("ferry"),
             Some(ScriptOverlay::Trade { .. }) => Some("trade"),
@@ -31141,6 +31264,9 @@ mod tests {
             // walk-away cancel), not no-ops.
             "SetWalkingIntoSignVars",
             "DisableMsgBoxWalkaway",
+            // M724: the script list menu (the badge describer's rows).
+            "ListMenu",
+            "ReturnToListMenu",
             // M722: Daisy's own four (the TOWN MAP chain's mon guards and
             // the massage).
             "GetPartyMonSpecies",
@@ -33555,6 +33681,86 @@ mod tests {
         );
         assert!(joined.contains("POKéDEX"), "{joined}");
         assert!(joined.contains("POKé BALL"), "{joined}");
+    }
+
+    /// 华蓝市民宅的徽章讲解员（`CeruleanCity_House1_EventScript_BadgeGuy`，
+    /// M724）：`special ListMenu` 开九行列表（八枚徽章 + EXIT），四行一屏；
+    /// 选一行落在 `VAR_RESULT`，讲完 `special ReturnToListMenu` 回到同一列表
+    /// 且光标留在原处；EXIT（最后一行）或 B 收场。
+    #[test]
+    fn badge_guy_walks_the_list_menu() {
+        let mut g = game_on("CeruleanCity_House1", 6, 6);
+        press(&mut g, GbButton::Up); // face the guy at (6,5)
+        press(&mut g, GbButton::A);
+        // 开场两句 + `ListMenu`：翻掉对话框，列表接管。
+        for _ in 0..200 {
+            if g.script_overlay_kind() == Some("list_menu") {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
+        assert_eq!(g.script_overlay_kind(), Some("list_menu"), "the list is up");
+        // 光标落在第三行（THUNDERBADGE）：两下 ↓ 再 A。
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 2);
+        assert_eq!(g.vars.get("VAR_RESULT"), 2, "the third row answered");
+        // 该行的讲解接着走，然后 `ReturnToListMenu` 把列表原样叫回来。
+        let mut texts: Vec<String> = Vec::new();
+        for _ in 0..600 {
+            if g.script_overlay_kind() == Some("list_menu") {
+                break;
+            }
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text();
+                if texts.last().map(|l| *l != t).unwrap_or(true) {
+                    texts.push(t);
+                }
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
+        let joined = texts.join(" ");
+        // The third row's own page (`…_Text_SpeedStatFly`): the badge's effect,
+        // not its name.
+        assert!(joined.contains("SPEED stat"), "its own page: {joined}");
+        assert_eq!(g.script_overlay_kind(), Some("list_menu"), "the list returns");
+        // 光标还在原处：再按 A 仍是第三行。
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 2);
+        assert_eq!(g.vars.get("VAR_RESULT"), 2, "the cursor stayed put");
+        // 翻完这一页，回到列表按 B 收场（`0x7F`）。
+        for _ in 0..600 {
+            if g.script_overlay_kind() == Some("list_menu") {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
+        assert_eq!(g.script_overlay_kind(), Some("list_menu"));
+        press(&mut g, GbButton::B);
+        idle_frames(&mut g, 2);
+        assert_eq!(g.vars.get("VAR_RESULT"), 0x7F, "B answers the cancel");
+        for _ in 0..600 {
+            if g.script_run.is_none() && g.dialogue.is_none() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
+        assert!(g.script_run.is_none(), "the scene ended");
     }
 
     /// Daisy's staged lines + TOWN MAP gift: after the parcel is delivered
@@ -54564,6 +54770,9 @@ impl FireRedGame {
         // trade scene own the whole screen (both are new main callbacks in
         // the ROM).
         match &self.script_overlay {
+            Some(ScriptOverlay::ListMenu { cursor, top }) => {
+                self.draw_list_menu(fb, *cursor, *top);
+            }
             Some(ScriptOverlay::Seagallop { page, cursor }) => {
                 self.draw_seagallop_menu(fb, *page, *cursor);
             }

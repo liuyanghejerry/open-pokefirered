@@ -394,7 +394,7 @@
  },
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1221,
+ "runnable": 1222,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "runnable": true,
@@ -11288,7 +11288,7 @@
    }
   },
   "CeruleanCity_House1_EventScript_BadgeGuy": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeruleanCity_House1_EventScript_BadgeGuy": [
      [
