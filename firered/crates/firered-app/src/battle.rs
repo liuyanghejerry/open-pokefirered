@@ -27741,7 +27741,7 @@ pub(crate) fn draw_anim_sprite_blended(
     sp: &crate::move_anim::AnimSprite,
     x: i32,
     y: i32,
-    blend: Option<u8>,
+    blend: Option<(u8, u8)>,
 ) -> bool {
     let Some(tg) = gfx.template(&sp.template) else {
         return false;
@@ -27796,13 +27796,17 @@ pub(crate) fn draw_anim_sprite_blended(
             if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
                 let src = Rgba::rgb(c[0], c[1], c[2]);
                 let c = match blend {
-                    Some(eva) => {
-                        let a = (eva.min(16)) as u32;
+                    Some((eva, evb)) => {
+                        // BLDALPHA: `(src * EVA + dst * EVB) / 16`, each
+                        // channel saturating at 31 in the hardware's 5-bit
+                        // space (so an EVA+EVB over 16 clamps, it does not
+                        // wrap).
+                        let (a, b) = (eva.min(16) as u32, evb.min(16) as u32);
                         match fb.get_pixel(px as u32, py as u32) {
                             Some(dst) => Rgba::new(
-                                ((src.r as u32 * a + dst.r as u32 * (16 - a)) / 16) as u8,
-                                ((src.g as u32 * a + dst.g as u32 * (16 - a)) / 16) as u8,
-                                ((src.b as u32 * a + dst.b as u32 * (16 - a)) / 16) as u8,
+                                (((src.r as u32 * a + dst.r as u32 * b) / 16).min(255)) as u8,
+                                (((src.g as u32 * a + dst.g as u32 * b) / 16).min(255)) as u8,
+                                (((src.b as u32 * a + dst.b as u32 * b) / 16).min(255)) as u8,
                                 255,
                             ),
                             None => src,
