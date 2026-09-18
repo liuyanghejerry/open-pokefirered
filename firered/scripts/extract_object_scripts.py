@@ -23,9 +23,13 @@ calls (`msgbox`, `applymovement`, `goto_if_set`, …). This pass
 
 The supported set is the port's runtime surface (see `RUN_*` in
 `crates/firered-data/src/object_scripts.rs`); `goto_if_questlog` is in it as a
-**never-taken** branch: this is the FireRed ROM, which has no Quest Log, so the
-macro's `specialvar` guard is always false (`src/quest_log.c` is GBA-Sapphire
-only) — the port treats the branch as not taken, same as the ROM.
+**never-taken** branch, and that is a *port* statement, not a ROM one: the
+macro is `special GetQuestLogState` + `compare VAR_RESULT, 2` + `goto_if_eq`
+(asm/macros/event.inc:1837-1842), and FireRed **does** carry a Quest Log
+(`src/quest_log.c`; the state is 2 only while a playback runs). This port
+records and replays none, so the state is never 2 here — the same branch normal
+(non-playback) play in the ROM takes. A port that ever grows a Quest Log has to
+revisit this row.
 
 Usage:  python3 scripts/extract_object_scripts.py [decomp] [--check]
 """
@@ -631,21 +635,29 @@ def main():
             reach = closed(label, set(), missing)
             if missing:
                 missing_targets[label] = missing
+            # Why a script stays out of the runnable set: the first blocking
+            # gap, so the port can report what it owes instead of a bare
+            # `false` (the audit prints these).
+            gap = f"missing target {sorted(missing)[0]}" if missing else None
             ok = not missing
-            for r in reach:
+            # `reach` is a set: walk it sorted so the recorded `gap` (the
+            # first blocking command) is the same on every run.
+            for r in sorted(reach):
                 for cmd, cargs in scripts[r]:
                     if cmd == "map_script_2":
                         continue  # a table row: data the runtime reads (M586)
                     if cmd not in SUPPORTED:
                         ok = False
+                        gap = gap or f"command {cmd}"
                         break
                     if cmd in ("special", "specialvar") and (not cargs or cargs[-1] not in SPECIALS):
                         ok = False
+                        gap = gap or f"special {cargs[-1] if cargs else '?'}"
                         break
                 if not ok:
                     break
             stmts = {r: scripts[r] for r in reach}
-            kept[label] = {"runnable": ok, "stmts": stmts}
+            kept[label] = {"runnable": ok, "gap": None if ok else gap, "stmts": stmts}
             if ok:
                 runnable += 1
         return kept, runnable

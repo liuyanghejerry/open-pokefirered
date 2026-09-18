@@ -3,6 +3,7 @@
  "runnable": 470,
  "scripts": {
   "BattleColosseum_2P_EventScript_PlayerSpot0": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "BattleColosseum_2P_EventScript_PlayerSpot0": [
@@ -37,6 +38,7 @@
    }
   },
   "BattleColosseum_2P_EventScript_PlayerSpot1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "BattleColosseum_2P_EventScript_PlayerSpot1": [
@@ -71,6 +73,7 @@
    }
   },
   "BattleColosseum_4P_EventScript_PlayerSpot0": {
+   "gap": "special ChooseHalfPartyForBattle",
    "runnable": false,
    "stmts": {
     "BattleColosseum_4P_EventScript_CancelSpotTrigger": [
@@ -135,6 +138,7 @@
    }
   },
   "BattleColosseum_4P_EventScript_PlayerSpot1": {
+   "gap": "special ChooseHalfPartyForBattle",
    "runnable": false,
    "stmts": {
     "BattleColosseum_4P_EventScript_CancelSpotTrigger": [
@@ -199,6 +203,7 @@
    }
   },
   "BattleColosseum_4P_EventScript_PlayerSpot2": {
+   "gap": "special ChooseHalfPartyForBattle",
    "runnable": false,
    "stmts": {
     "BattleColosseum_4P_EventScript_CancelSpotTrigger": [
@@ -263,6 +268,7 @@
    }
   },
   "BattleColosseum_4P_EventScript_PlayerSpot3": {
+   "gap": "special ChooseHalfPartyForBattle",
    "runnable": false,
    "stmts": {
     "BattleColosseum_4P_EventScript_CancelSpotTrigger": [
@@ -327,6 +333,7 @@
    }
   },
   "CeladonCity_Condominiums_1F_EventScript_SuiteSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_Condominiums_1F_EventScript_SuiteSign": [
@@ -345,6 +352,7 @@
    }
   },
   "CeladonCity_Condominiums_2F_EventScript_MeetingRoomSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_Condominiums_2F_EventScript_MeetingRoomSign": [
@@ -363,6 +371,7 @@
    }
   },
   "CeladonCity_Condominiums_3F_EventScript_Computer1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_Condominiums_3F_EventScript_Computer1": [
@@ -381,6 +390,7 @@
    }
   },
   "CeladonCity_Condominiums_3F_EventScript_Computer2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_Condominiums_3F_EventScript_Computer2": [
@@ -399,6 +409,7 @@
    }
   },
   "CeladonCity_Condominiums_3F_EventScript_Computer3": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_Condominiums_3F_EventScript_Computer3": [
@@ -417,6 +428,7 @@
    }
   },
   "CeladonCity_Condominiums_3F_EventScript_DevelopmentRoomSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_Condominiums_3F_EventScript_DevelopmentRoomSign": [
@@ -435,6 +447,7 @@
    }
   },
   "CeladonCity_Condominiums_RoofRoom_EventScript_Blackboard": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_Condominiums_RoofRoom_EventScript_Blackboard": [
@@ -665,6 +678,7 @@
    }
   },
   "CeladonCity_Condominiums_RoofRoom_EventScript_TMsPamphlet": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_Condominiums_RoofRoom_EventScript_TMsPamphlet": [
@@ -683,6 +697,7 @@
    }
   },
   "CeladonCity_Condominiums_Roof_EventScript_Sign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_Condominiums_Roof_EventScript_Sign": [
@@ -701,6 +716,7 @@
    }
   },
   "CeladonCity_DepartmentStore_1F_EventScript_FloorSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_1F_EventScript_FloorSign": [
@@ -719,6 +735,7 @@
    }
   },
   "CeladonCity_DepartmentStore_1F_EventScript_LayoutSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_1F_EventScript_LayoutSign": [
@@ -737,6 +754,7 @@
    }
   },
   "CeladonCity_DepartmentStore_2F_EventScript_FloorSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_2F_EventScript_FloorSign": [
@@ -755,6 +773,7 @@
    }
   },
   "CeladonCity_DepartmentStore_3F_EventScript_FloorSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_3F_EventScript_FloorSign": [
@@ -773,6 +792,7 @@
    }
   },
   "CeladonCity_DepartmentStore_3F_EventScript_Poster": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_3F_EventScript_Poster": [
@@ -791,6 +811,7 @@
    }
   },
   "CeladonCity_DepartmentStore_3F_EventScript_SuperNES": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_3F_EventScript_SuperNES": [
@@ -809,6 +830,7 @@
    }
   },
   "CeladonCity_DepartmentStore_3F_EventScript_TV1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_3F_EventScript_TV1": [
@@ -827,6 +849,7 @@
    }
   },
   "CeladonCity_DepartmentStore_3F_EventScript_TV2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_3F_EventScript_TV2": [
@@ -845,6 +868,7 @@
    }
   },
   "CeladonCity_DepartmentStore_3F_EventScript_TV3": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_3F_EventScript_TV3": [
@@ -863,6 +887,7 @@
    }
   },
   "CeladonCity_DepartmentStore_3F_EventScript_TV4": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_3F_EventScript_TV4": [
@@ -881,6 +906,7 @@
    }
   },
   "CeladonCity_DepartmentStore_4F_EventScript_FloorSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_4F_EventScript_FloorSign": [
@@ -899,6 +925,7 @@
    }
   },
   "CeladonCity_DepartmentStore_5F_EventScript_FloorSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_5F_EventScript_FloorSign": [
@@ -917,6 +944,7 @@
    }
   },
   "CeladonCity_DepartmentStore_Elevator_EventScript_FloorSelect": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_Elevator_EventScript_ChooseFloor": [
@@ -1518,6 +1546,7 @@
    }
   },
   "CeladonCity_DepartmentStore_Roof_EventScript_FloorSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_Roof_EventScript_FloorSign": [
@@ -1536,6 +1565,7 @@
    }
   },
   "CeladonCity_DepartmentStore_Roof_EventScript_VendingMachine": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_Roof_EventScript_BuyFreshWater": [
@@ -1909,6 +1939,7 @@
    }
   },
   "CeladonCity_EventScript_CitySign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_EventScript_CitySign": [
@@ -1927,6 +1958,7 @@
    }
   },
   "CeladonCity_EventScript_DeptStoreSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_EventScript_DeptStoreSign": [
@@ -1945,6 +1977,7 @@
    }
   },
   "CeladonCity_EventScript_GameCornerSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_EventScript_GameCornerSign": [
@@ -1963,6 +1996,7 @@
    }
   },
   "CeladonCity_EventScript_GymSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_EventScript_GymSign": [
@@ -2008,6 +2042,7 @@
    }
   },
   "CeladonCity_EventScript_MansionSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_EventScript_MansionSign": [
@@ -2026,6 +2061,7 @@
    }
   },
   "CeladonCity_EventScript_PrizeExchangeSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_EventScript_PrizeExchangeSign": [
@@ -2044,6 +2080,7 @@
    }
   },
   "CeladonCity_EventScript_TrainerTips1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_EventScript_TrainerTips1": [
@@ -2062,6 +2099,7 @@
    }
   },
   "CeladonCity_EventScript_TrainerTips2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_EventScript_TrainerTips2": [
@@ -2080,6 +2118,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_PhotoPrinter": {
+   "gap": "special UpdateTrainerCardPhotoIcons",
    "runnable": false,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DeclinePhoto": [
@@ -2373,6 +2412,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_Poster": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_OpenRocketHideout": [
@@ -2474,6 +2514,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine0": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
@@ -2620,6 +2661,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
@@ -2766,6 +2808,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine10": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
@@ -2912,6 +2955,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine11": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
@@ -3058,6 +3102,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine12": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
@@ -3204,6 +3249,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine13": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
@@ -3350,6 +3396,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine14": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
@@ -3496,6 +3543,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine16": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
@@ -3642,6 +3690,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine17": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
@@ -3788,6 +3837,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine19": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
@@ -3934,6 +3984,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
@@ -4080,6 +4131,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine20": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
@@ -4226,6 +4278,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine21": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
@@ -4372,6 +4425,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine3": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
@@ -4518,6 +4572,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine5": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
@@ -4664,6 +4719,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine6": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
@@ -4810,6 +4866,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine7": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
@@ -4956,6 +5013,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine8": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
@@ -5102,6 +5160,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine9": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
@@ -5248,6 +5307,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_UnusableSlotMachine1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_UnusableSlotMachine1": [
@@ -5266,6 +5326,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_UnusableSlotMachine2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_UnusableSlotMachine2": [
@@ -5284,6 +5345,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_UnusableSlotMachine3": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_UnusableSlotMachine3": [
@@ -5302,6 +5364,7 @@
    }
   },
   "CeladonCity_Gym_EventScript_GymStatue": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeladonCity_Gym_EventScript_GymStatue": [
@@ -5350,6 +5413,7 @@
    }
   },
   "CeruleanCity_BikeShop_EventScript_Bicycle": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeruleanCity_BikeShop_EventScript_Bicycle": [
@@ -5368,6 +5432,7 @@
    }
   },
   "CeruleanCity_EventScript_BikeShopSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeruleanCity_EventScript_BikeShopSign": [
@@ -5386,6 +5451,7 @@
    }
   },
   "CeruleanCity_EventScript_CitySign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeruleanCity_EventScript_CitySign": [
@@ -5404,6 +5470,7 @@
    }
   },
   "CeruleanCity_EventScript_GruntTriggerBottom": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeruleanCity_EventScript_GruntDefeated": [
@@ -5596,6 +5663,7 @@
    }
   },
   "CeruleanCity_EventScript_GruntTriggerTop": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeruleanCity_EventScript_GruntDefeated": [
@@ -5788,6 +5856,7 @@
    }
   },
   "CeruleanCity_EventScript_GymSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeruleanCity_EventScript_GymSign": [
@@ -5833,6 +5902,7 @@
    }
   },
   "CeruleanCity_EventScript_RivalTriggerLeft": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeruleanCity_EventScript_Rival": [
@@ -6157,6 +6227,7 @@
    }
   },
   "CeruleanCity_EventScript_RivalTriggerMid": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeruleanCity_EventScript_Rival": [
@@ -6489,6 +6560,7 @@
    }
   },
   "CeruleanCity_EventScript_RivalTriggerRight": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeruleanCity_EventScript_Rival": [
@@ -6821,6 +6893,7 @@
    }
   },
   "CeruleanCity_EventScript_TrainerTips": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeruleanCity_EventScript_TrainerTips": [
@@ -6839,6 +6912,7 @@
    }
   },
   "CeruleanCity_Gym_EventScript_GymStatue": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeruleanCity_Gym_EventScript_GymStatue": [
@@ -6887,6 +6961,7 @@
    }
   },
   "CeruleanCity_House2_EventScript_WallHole": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CeruleanCity_House2_EventScript_WallHole": [
@@ -6905,6 +6980,7 @@
    }
   },
   "CeruleanCity_House5_EventScript_BerryCrushRankings": {
+   "gap": "special ShowBerryCrushRankings",
    "runnable": false,
    "stmts": {
     "CeruleanCity_House5_EventScript_BerryCrushRankings": [
@@ -6950,6 +7026,7 @@
    }
   },
   "CinnabarIsland_EventScript_GymDoorLocked": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_EventScript_GymDoorLocked": [
@@ -7011,6 +7088,7 @@
    }
   },
   "CinnabarIsland_EventScript_GymSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_EventScript_GymSign": [
@@ -7056,6 +7134,7 @@
    }
   },
   "CinnabarIsland_EventScript_IslandSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_EventScript_IslandSign": [
@@ -7074,6 +7153,7 @@
    }
   },
   "CinnabarIsland_EventScript_PokemonLabSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_EventScript_PokemonLabSign": [
@@ -7092,6 +7172,7 @@
    }
   },
   "CinnabarIsland_Gym_EventScript_BlaineFujiPhoto": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_Gym_EventScript_BlaineFujiPhoto": [
@@ -7157,6 +7238,7 @@
    }
   },
   "CinnabarIsland_Gym_EventScript_GymStatue": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_Gym_EventScript_GymStatue": [
@@ -7205,6 +7287,7 @@
    }
   },
   "CinnabarIsland_Gym_EventScript_Quiz2Left": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_Gym_EventScript_AveryApproachLeft": [
@@ -7595,6 +7678,7 @@
    }
   },
   "CinnabarIsland_Gym_EventScript_Quiz2Right": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_Gym_EventScript_AveryApproachLeft": [
@@ -7985,6 +8069,7 @@
    }
   },
   "CinnabarIsland_Gym_EventScript_Quiz3Left": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_Gym_EventScript_BattleRamon": [
@@ -8375,6 +8460,7 @@
    }
   },
   "CinnabarIsland_Gym_EventScript_Quiz3Right": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_Gym_EventScript_BattleRamon": [
@@ -8765,6 +8851,7 @@
    }
   },
   "CinnabarIsland_Gym_EventScript_Quiz4Left": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_Gym_EventScript_BattleDerek": [
@@ -9119,6 +9206,7 @@
    }
   },
   "CinnabarIsland_Gym_EventScript_Quiz4Right": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_Gym_EventScript_BattleDerek": [
@@ -9473,6 +9561,7 @@
    }
   },
   "CinnabarIsland_Gym_EventScript_Quiz5Left": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_Gym_EventScript_BattleDusty": [
@@ -9863,6 +9952,7 @@
    }
   },
   "CinnabarIsland_Gym_EventScript_Quiz5Right": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_Gym_EventScript_BattleDusty": [
@@ -10253,6 +10343,7 @@
    }
   },
   "CinnabarIsland_Gym_EventScript_Quiz6Left": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_Gym_EventScript_BattleZac": [
@@ -10643,6 +10734,7 @@
    }
   },
   "CinnabarIsland_Gym_EventScript_Quiz6Right": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_Gym_EventScript_BattleZac": [
@@ -11033,6 +11125,7 @@
    }
   },
   "CinnabarIsland_Gym_EventScript_Quz1Left": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_Gym_EventScript_BattleQuinn": [
@@ -11423,6 +11516,7 @@
    }
   },
   "CinnabarIsland_Gym_EventScript_Quz1Right": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_Gym_EventScript_BattleQuinn": [
@@ -11813,6 +11907,7 @@
    }
   },
   "CinnabarIsland_PokemonLab_Entrance_EventScript_DrFujiPhoto": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_PokemonLab_Entrance_EventScript_DrFujiPhoto": [
@@ -11831,6 +11926,7 @@
    }
   },
   "CinnabarIsland_PokemonLab_Entrance_EventScript_MeetingRoomSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_PokemonLab_Entrance_EventScript_MeetingRoomSign": [
@@ -11849,6 +11945,7 @@
    }
   },
   "CinnabarIsland_PokemonLab_Entrance_EventScript_RAndDRoomSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_PokemonLab_Entrance_EventScript_RAndDRoomSign": [
@@ -11867,6 +11964,7 @@
    }
   },
   "CinnabarIsland_PokemonLab_Entrance_EventScript_TestingRoomSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_PokemonLab_Entrance_EventScript_TestingRoomSign": [
@@ -11885,6 +11983,7 @@
    }
   },
   "CinnabarIsland_PokemonLab_ResearchRoom_EventScript_AmberPipe": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_PokemonLab_ResearchRoom_EventScript_AmberPipe": [
@@ -11903,6 +12002,7 @@
    }
   },
   "CinnabarIsland_PokemonLab_ResearchRoom_EventScript_Computer": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "CinnabarIsland_PokemonLab_ResearchRoom_EventScript_Computer": [
@@ -11921,6 +12021,7 @@
    }
   },
   "EventScript_SetEnteringCyclingRoad": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_SetEnteringCyclingRoad": [
@@ -11947,6 +12048,7 @@
    }
   },
   "EventScript_SetExitingCyclingRoad": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_SetExitingCyclingRoad": [
@@ -11979,6 +12081,7 @@
    }
   },
   "FiveIsland_EventScript_IslandSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FiveIsland_EventScript_IslandSign": [
@@ -11997,6 +12100,7 @@
    }
   },
   "FiveIsland_Meadow_EventScript_WarehouseDoor": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FiveIsland_Meadow_EventScript_OpenWarehouseDoor": [
@@ -12121,6 +12225,7 @@
    }
   },
   "FiveIsland_MemorialPillar_EventScript_Memorial": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -12380,6 +12485,7 @@
    }
   },
   "FiveIsland_ResortGorgeous_EventScript_SelphysHouseSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FiveIsland_ResortGorgeous_EventScript_SelphysHouseSign": [
@@ -12398,6 +12504,7 @@
    }
   },
   "FiveIsland_ResortGorgeous_House_EventScript_PokemonJournal": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FiveIsland_ResortGorgeous_House_EventScript_PokemonJournal": [
@@ -12449,6 +12556,7 @@
    }
   },
   "FiveIsland_RocketWarehouse_EventScript_Admin2Trigger": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FiveIsland_RocketWarehouse_EventScript_Admin2Trigger": [
@@ -12488,6 +12596,7 @@
    }
   },
   "FiveIsland_RocketWarehouse_EventScript_Cage": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FiveIsland_RocketWarehouse_EventScript_Cage": [
@@ -12536,6 +12645,7 @@
    }
   },
   "FiveIsland_RocketWarehouse_EventScript_Computer": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FiveIsland_RocketWarehouse_EventScript_Computer": [
@@ -12554,6 +12664,7 @@
    }
   },
   "FourIsland_EventScript_IslandSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FourIsland_EventScript_IslandSign": [
@@ -12572,6 +12683,7 @@
    }
   },
   "FourIsland_EventScript_LoreleisHouseSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FourIsland_EventScript_LoreleisHouseSign": [
@@ -12590,6 +12702,7 @@
    }
   },
   "FourIsland_IcefallCave_Back_EventScript_LoreleiRocketsScene": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FourIsland_IcefallCave_Back_EventScript_LoreleiRocketsScene": [
@@ -13045,6 +13158,7 @@
    }
   },
   "FourIsland_PokemonCenter_1F_EventScript_PokemonJournal": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FourIsland_PokemonCenter_1F_EventScript_PokemonJournal": [
@@ -13096,6 +13210,7 @@
    }
   },
   "FuchsiaCity_EventScript_ChanseySign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FuchsiaCity_EventScript_ChanseySign": [
@@ -13146,6 +13261,7 @@
    }
   },
   "FuchsiaCity_EventScript_CitySign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FuchsiaCity_EventScript_CitySign": [
@@ -13164,6 +13280,7 @@
    }
   },
   "FuchsiaCity_EventScript_FossilMonSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FuchsiaCity_EventScript_FossilMonSign": [
@@ -13262,6 +13379,7 @@
    }
   },
   "FuchsiaCity_EventScript_GymSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FuchsiaCity_EventScript_GymSign": [
@@ -13307,6 +13425,7 @@
    }
   },
   "FuchsiaCity_EventScript_KangaskhanSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FuchsiaCity_EventScript_KangaskhanSign": [
@@ -13357,6 +13476,7 @@
    }
   },
   "FuchsiaCity_EventScript_LaprasSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FuchsiaCity_EventScript_LaprasSign": [
@@ -13407,6 +13527,7 @@
    }
   },
   "FuchsiaCity_EventScript_SafariGameSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FuchsiaCity_EventScript_SafariGameSign": [
@@ -13425,6 +13546,7 @@
    }
   },
   "FuchsiaCity_EventScript_SafariZoneSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FuchsiaCity_EventScript_SafariZoneSign": [
@@ -13443,6 +13565,7 @@
    }
   },
   "FuchsiaCity_EventScript_SlowpokeSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FuchsiaCity_EventScript_SlowpokeSign": [
@@ -13493,6 +13616,7 @@
    }
   },
   "FuchsiaCity_EventScript_VoltorbSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FuchsiaCity_EventScript_VoltorbSign": [
@@ -13543,6 +13667,7 @@
    }
   },
   "FuchsiaCity_EventScript_WardensHomeSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FuchsiaCity_EventScript_WardensHomeSign": [
@@ -13561,6 +13686,7 @@
    }
   },
   "FuchsiaCity_Gym_EventScript_GymStatue": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FuchsiaCity_Gym_EventScript_GymStatue": [
@@ -13609,6 +13735,7 @@
    }
   },
   "FuchsiaCity_SafariZone_Entrance_EventScript_EntryTriggerLeft": {
+   "gap": "special IsThereRoomInAnyBoxForMorePokemon",
    "runnable": false,
    "stmts": {
     "EventScript_RestorePrevTextColor": [
@@ -14006,6 +14133,7 @@
    }
   },
   "FuchsiaCity_SafariZone_Entrance_EventScript_EntryTriggerMid": {
+   "gap": "special IsThereRoomInAnyBoxForMorePokemon",
    "runnable": false,
    "stmts": {
     "EventScript_RestorePrevTextColor": [
@@ -14403,6 +14531,7 @@
    }
   },
   "FuchsiaCity_SafariZone_Entrance_EventScript_EntryTriggerRight": {
+   "gap": "special IsThereRoomInAnyBoxForMorePokemon",
    "runnable": false,
    "stmts": {
     "EventScript_RestorePrevTextColor": [
@@ -14800,6 +14929,7 @@
    }
   },
   "FuchsiaCity_WardensHouse_EventScript_DisplaySign1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FuchsiaCity_WardensHouse_EventScript_DisplaySign1": [
@@ -14818,6 +14948,7 @@
    }
   },
   "FuchsiaCity_WardensHouse_EventScript_DisplaySign2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "FuchsiaCity_WardensHouse_EventScript_DisplaySign2": [
@@ -14836,6 +14967,7 @@
    }
   },
   "LavenderTown_EventScript_PokemonTowerSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "LavenderTown_EventScript_PokemonTowerSign": [
@@ -14854,6 +14986,7 @@
    }
   },
   "LavenderTown_EventScript_SilphScopeNotice": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "LavenderTown_EventScript_SilphScopeNotice": [
@@ -14872,6 +15005,7 @@
    }
   },
   "LavenderTown_EventScript_TownSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "LavenderTown_EventScript_TownSign": [
@@ -14890,6 +15024,7 @@
    }
   },
   "LavenderTown_EventScript_VolunteerHouseSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "LavenderTown_EventScript_VolunteerHouseSign": [
@@ -14908,6 +15043,7 @@
    }
   },
   "LavenderTown_VolunteerPokemonHouse_EventScript_Bookshelf": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "LavenderTown_VolunteerPokemonHouse_EventScript_Bookshelf": [
@@ -14926,6 +15062,7 @@
    }
   },
   "LavenderTown_VolunteerPokemonHouse_EventScript_PokemonFanMagazine": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "LavenderTown_VolunteerPokemonHouse_EventScript_PokemonFanMagazine": [
@@ -14971,6 +15108,7 @@
    }
   },
   "MtEmber_Exterior_EventScript_RocketPasswordScene": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "MtEmber_Exterior_EventScript_RocketPasswordScene": [
@@ -15138,6 +15276,7 @@
    }
   },
   "MtEmber_RubyPath_B4F_EventScript_BrailleABC": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "MtEmber_RubyPath_B4F_EventScript_BrailleABC": [
@@ -15167,6 +15306,7 @@
    }
   },
   "MtEmber_RubyPath_B4F_EventScript_BrailleComma": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "MtEmber_RubyPath_B4F_EventScript_BrailleComma": [
@@ -15196,6 +15336,7 @@
    }
   },
   "MtEmber_RubyPath_B4F_EventScript_BrailleDEF": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "MtEmber_RubyPath_B4F_EventScript_BrailleDEF": [
@@ -15225,6 +15366,7 @@
    }
   },
   "MtEmber_RubyPath_B4F_EventScript_BrailleGHI": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "MtEmber_RubyPath_B4F_EventScript_BrailleGHI": [
@@ -15254,6 +15396,7 @@
    }
   },
   "MtEmber_RubyPath_B4F_EventScript_BrailleJKL": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "MtEmber_RubyPath_B4F_EventScript_BrailleJKL": [
@@ -15283,6 +15426,7 @@
    }
   },
   "MtEmber_RubyPath_B4F_EventScript_BrailleMNO": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "MtEmber_RubyPath_B4F_EventScript_BrailleMNO": [
@@ -15312,6 +15456,7 @@
    }
   },
   "MtEmber_RubyPath_B4F_EventScript_BraillePQRS": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "MtEmber_RubyPath_B4F_EventScript_BraillePQRS": [
@@ -15341,6 +15486,7 @@
    }
   },
   "MtEmber_RubyPath_B4F_EventScript_BraillePeriod": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "MtEmber_RubyPath_B4F_EventScript_BraillePeriod": [
@@ -15370,6 +15516,7 @@
    }
   },
   "MtEmber_RubyPath_B4F_EventScript_BrailleTUV": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "MtEmber_RubyPath_B4F_EventScript_BrailleTUV": [
@@ -15399,6 +15546,7 @@
    }
   },
   "MtEmber_RubyPath_B4F_EventScript_BrailleWXYZ": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "MtEmber_RubyPath_B4F_EventScript_BrailleWXYZ": [
@@ -15428,6 +15576,7 @@
    }
   },
   "MtEmber_RubyPath_B5F_EventScript_BrailleMessage": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_BrailleCursorWaitButton": [
@@ -15674,6 +15823,7 @@
    }
   },
   "MtMoon_1F_EventScript_ZubatSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "MtMoon_1F_EventScript_ZubatSign": [
@@ -15692,6 +15842,7 @@
    }
   },
   "MtMoon_B2F_EventScript_MiguelTrigger": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "MtMoon_B2F_EventScript_BattleMiguel": [
@@ -15790,6 +15941,7 @@
    }
   },
   "NavelRock_Summit_EventScript_HoOh": {
+   "gap": "special SpawnCameraObject",
    "runnable": false,
    "stmts": {
     "EventScript_MonFlewAway": [
@@ -16131,6 +16283,7 @@
    }
   },
   "OneIsland_EventScript_IslandSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "OneIsland_EventScript_IslandSign": [
@@ -16149,6 +16302,7 @@
    }
   },
   "OneIsland_EventScript_PokemonNetCenterSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "OneIsland_EventScript_PokemonNetCenterSign": [
@@ -16167,6 +16321,7 @@
    }
   },
   "OneIsland_KindleRoad_EmberSpa_EventScript_SpaHeal": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "OneIsland_KindleRoad_EmberSpa_EventScript_SpaHeal": [
@@ -16217,6 +16372,7 @@
    }
   },
   "OneIsland_KindleRoad_EventScript_EmberSpaSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "OneIsland_KindleRoad_EventScript_EmberSpaSign": [
@@ -16235,6 +16391,7 @@
    }
   },
   "OneIsland_KindleRoad_EventScript_RouteSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "OneIsland_KindleRoad_EventScript_RouteSign": [
@@ -16253,6 +16410,7 @@
    }
   },
   "OneIsland_PokemonCenter_1F_EventScript_LeaveOneIslandTriggerBottom": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -16738,6 +16896,7 @@
    }
   },
   "OneIsland_PokemonCenter_1F_EventScript_LeaveOneIslandTriggerMidBottom": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -17223,6 +17382,7 @@
    }
   },
   "OneIsland_PokemonCenter_1F_EventScript_LeaveOneIslandTriggerMidTop": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -17708,6 +17868,7 @@
    }
   },
   "OneIsland_PokemonCenter_1F_EventScript_LeaveOneIslandTriggerTop": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -18193,6 +18354,7 @@
    }
   },
   "OneIsland_PokemonCenter_1F_EventScript_NetworkMachine": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "OneIsland_PokemonCenter_1F_EventScript_NetworkMachine": [
@@ -18264,6 +18426,7 @@
    }
   },
   "PalletTown_EventScript_OakTriggerLeft": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PalletTown_EventScript_OakEnterLeft": [
@@ -18635,6 +18798,7 @@
    }
   },
   "PalletTown_EventScript_OakTriggerRight": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PalletTown_EventScript_OakEnterLeft": [
@@ -19006,6 +19170,7 @@
    }
   },
   "PalletTown_EventScript_OaksLabSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PalletTown_EventScript_OaksLabSign": [
@@ -19051,6 +19216,7 @@
    }
   },
   "PalletTown_EventScript_PlayersHouseSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PalletTown_EventScript_PlayersHouseSign": [
@@ -19069,6 +19235,7 @@
    }
   },
   "PalletTown_EventScript_RivalsHouseSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PalletTown_EventScript_RivalsHouseSign": [
@@ -19087,6 +19254,7 @@
    }
   },
   "PalletTown_EventScript_SignLadyTrigger": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PalletTown_EventScript_SignLadyShowSign": [
@@ -19212,6 +19380,7 @@
    }
   },
   "PalletTown_EventScript_TownSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PalletTown_EventScript_TownSign": [
@@ -19230,6 +19399,7 @@
    }
   },
   "PalletTown_EventScript_TrainerTips": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PalletTown_EventScript_TrainerTips": [
@@ -19262,6 +19432,7 @@
    }
   },
   "PalletTown_PlayersHouse_1F_EventScript_TV": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PalletTown_PlayersHouse_1F_EventScript_TV": [
@@ -19349,6 +19520,7 @@
    }
   },
   "PalletTown_PlayersHouse_2F_EventScript_NES": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PalletTown_PlayersHouse_2F_EventScript_NES": [
@@ -19367,6 +19539,7 @@
    }
   },
   "PalletTown_PlayersHouse_2F_EventScript_PC": {
+   "gap": "special AnimatePcTurnOn",
    "runnable": false,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -19456,6 +19629,7 @@
    }
   },
   "PalletTown_PlayersHouse_2F_EventScript_Sign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PalletTown_PlayersHouse_2F_EventScript_Sign": [
@@ -19474,6 +19648,7 @@
    }
   },
   "PalletTown_ProfessorOaksLab_EventScript_Computer": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PalletTown_ProfessorOaksLab_EventScript_Computer": [
@@ -19492,6 +19667,7 @@
    }
   },
   "PalletTown_ProfessorOaksLab_EventScript_LeaveStarterSceneTrigger": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PalletTown_ProfessorOaksLab_EventScript_LeaveStarterSceneTrigger": [
@@ -19553,6 +19729,7 @@
    }
   },
   "PalletTown_ProfessorOaksLab_EventScript_LeftSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PalletTown_ProfessorOaksLab_EventScript_LeftSign": [
@@ -19571,6 +19748,7 @@
    }
   },
   "PalletTown_ProfessorOaksLab_EventScript_RightSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PalletTown_ProfessorOaksLab_EventScript_RightSign": [
@@ -19620,6 +19798,7 @@
    }
   },
   "PalletTown_ProfessorOaksLab_EventScript_RivalBattleTriggerLeft": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PalletTown_ProfessorOaksLab_EventScript_EndRivalBattle": [
@@ -20282,6 +20461,7 @@
    }
   },
   "PalletTown_ProfessorOaksLab_EventScript_RivalBattleTriggerMid": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PalletTown_ProfessorOaksLab_EventScript_EndRivalBattle": [
@@ -20944,6 +21124,7 @@
    }
   },
   "PalletTown_ProfessorOaksLab_EventScript_RivalBattleTriggerRight": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PalletTown_ProfessorOaksLab_EventScript_EndRivalBattle": [
@@ -21606,6 +21787,7 @@
    }
   },
   "PalletTown_RivalsHouse_EventScript_Bookshelf": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PalletTown_RivalsHouse_EventScript_Bookshelf": [
@@ -21624,6 +21806,7 @@
    }
   },
   "PalletTown_RivalsHouse_EventScript_Picture": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PalletTown_RivalsHouse_EventScript_Picture": [
@@ -21642,6 +21825,7 @@
    }
   },
   "PewterCity_EventScript_CitySign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PewterCity_EventScript_CitySign": [
@@ -21660,6 +21844,7 @@
    }
   },
   "PewterCity_EventScript_GymGuideTriggerBottom": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PewterCity_EventScript_GymGuideTrigger": [
@@ -21901,6 +22086,7 @@
    }
   },
   "PewterCity_EventScript_GymGuideTriggerMid": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PewterCity_EventScript_GymGuideTrigger": [
@@ -22142,6 +22328,7 @@
    }
   },
   "PewterCity_EventScript_GymGuideTriggerRight": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PewterCity_EventScript_GymGuideTrigger": [
@@ -22383,6 +22570,7 @@
    }
   },
   "PewterCity_EventScript_GymGuideTriggerTop": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PewterCity_EventScript_GymGuideTrigger": [
@@ -22624,6 +22812,7 @@
    }
   },
   "PewterCity_EventScript_GymSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PewterCity_EventScript_GymSign": [
@@ -22669,6 +22858,7 @@
    }
   },
   "PewterCity_EventScript_MuseumSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PewterCity_EventScript_MuseumSign": [
@@ -22687,6 +22877,7 @@
    }
   },
   "PewterCity_EventScript_PoliceNotice": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PewterCity_EventScript_PoliceNotice": [
@@ -22705,6 +22896,7 @@
    }
   },
   "PewterCity_EventScript_RunningShoesAideTriggerBottom": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_RestorePrevTextColor": [
@@ -23213,6 +23405,7 @@
    }
   },
   "PewterCity_EventScript_RunningShoesAideTriggerMid": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_RestorePrevTextColor": [
@@ -23721,6 +23914,7 @@
    }
   },
   "PewterCity_EventScript_RunningShoesAideTriggerTop": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_RestorePrevTextColor": [
@@ -24229,6 +24423,7 @@
    }
   },
   "PewterCity_EventScript_TrainerTips": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PewterCity_EventScript_TrainerTips": [
@@ -24247,6 +24442,7 @@
    }
   },
   "PewterCity_Gym_EventScript_GymStatue": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PewterCity_Gym_EventScript_GymStatue": [
@@ -24295,6 +24491,7 @@
    }
   },
   "PewterCity_Museum_1F_EventScript_AerodactylFossil": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PewterCity_Museum_1F_EventScript_AerodactylFossil": [
@@ -24353,6 +24550,7 @@
    }
   },
   "PewterCity_Museum_1F_EventScript_EntranceTriggerLeft": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PewterCity_Museum_1F_EventScript_EntranceTrigger": [
@@ -24642,6 +24840,7 @@
    }
   },
   "PewterCity_Museum_1F_EventScript_EntranceTriggerMid": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PewterCity_Museum_1F_EventScript_EntranceTrigger": [
@@ -24931,6 +25130,7 @@
    }
   },
   "PewterCity_Museum_1F_EventScript_EntranceTriggerRight": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PewterCity_Museum_1F_EventScript_EntranceTrigger": [
@@ -25220,6 +25420,7 @@
    }
   },
   "PewterCity_Museum_1F_EventScript_KabutopsFossil": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PewterCity_Museum_1F_EventScript_KabutopsFossil": [
@@ -25278,6 +25479,7 @@
    }
   },
   "PewterCity_Museum_1F_EventScript_PokemonJournalBrock": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PewterCity_Museum_1F_EventScript_PokemonJournalBrock": [
@@ -25329,6 +25531,7 @@
    }
   },
   "PewterCity_Museum_2F_EventScript_MoonStone": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PewterCity_Museum_2F_EventScript_MoonStone": [
@@ -25347,6 +25550,7 @@
    }
   },
   "PewterCity_Museum_2F_EventScript_SpaceShuttle": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PewterCity_Museum_2F_EventScript_SpaceShuttle": [
@@ -25365,6 +25569,7 @@
    }
   },
   "PokemonMansion_1F_EventScript_Statue": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PokemonMansion_1F_EventScript_Statue": [
@@ -27011,6 +27216,7 @@
    }
   },
   "PokemonMansion_2F_EventScript_DiaryJuly10th": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PokemonMansion_2F_EventScript_DiaryJuly10th": [
@@ -27029,6 +27235,7 @@
    }
   },
   "PokemonMansion_2F_EventScript_DiaryJuly5th": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PokemonMansion_2F_EventScript_DiaryJuly5th": [
@@ -27047,6 +27254,7 @@
    }
   },
   "PokemonMansion_2F_EventScript_Statue": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PokemonMansion_2F_EventScript_Statue": [
@@ -28693,6 +28901,7 @@
    }
   },
   "PokemonMansion_3F_EventScript_DiaryFeb6th": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PokemonMansion_3F_EventScript_DiaryFeb6th": [
@@ -28711,6 +28920,7 @@
    }
   },
   "PokemonMansion_3F_EventScript_Statue": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PokemonMansion_3F_EventScript_Statue": [
@@ -30357,6 +30567,7 @@
    }
   },
   "PokemonMansion_B1F_EventScript_DiarySep1st": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PokemonMansion_B1F_EventScript_DiarySep1st": [
@@ -30375,6 +30586,7 @@
    }
   },
   "PokemonMansion_B1F_EventScript_Statue": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PokemonMansion_B1F_EventScript_Statue": [
@@ -32021,6 +32233,7 @@
    }
   },
   "PokemonTower_2F_EventScript_RivalTriggerDown": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PokemonTower_2F_EventScript_Rival": [
@@ -32342,6 +32555,7 @@
    }
   },
   "PokemonTower_2F_EventScript_RivalTriggerRight": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PokemonTower_2F_EventScript_Rival": [
@@ -32663,6 +32877,7 @@
    }
   },
   "PokemonTower_5F_EventScript_ExitPurifiedZone": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PokemonTower_5F_EventScript_ExitPurifiedZone": [
@@ -32689,6 +32904,7 @@
    }
   },
   "PokemonTower_5F_EventScript_PurifiedZone": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "PokemonTower_5F_EventScript_PurifiedZone": [
@@ -32739,6 +32955,7 @@
    }
   },
   "PokemonTower_6F_EventScript_MarowakGhost": {
+   "gap": "special StartMarowakBattle",
    "runnable": false,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -32882,6 +33099,7 @@
    }
   },
   "RecordCorner_EventScript_Spot0": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "RecordCorner_EventScript_Spot0": [
@@ -32893,6 +33111,7 @@
    }
   },
   "RecordCorner_EventScript_Spot1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "RecordCorner_EventScript_Spot1": [
@@ -32904,6 +33123,7 @@
    }
   },
   "RecordCorner_EventScript_Spot2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "RecordCorner_EventScript_Spot2": [
@@ -32915,6 +33135,7 @@
    }
   },
   "RecordCorner_EventScript_Spot3": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "RecordCorner_EventScript_Spot3": [
@@ -32926,6 +33147,7 @@
    }
   },
   "RockTunnel_1F_EventScript_RouteSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "RockTunnel_1F_EventScript_RouteSign": [
@@ -32944,6 +33166,7 @@
    }
   },
   "RocketHideout_Elevator_EventScript_FloorSelect": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_GetElevatorFloor": [
@@ -33394,6 +33617,7 @@
    }
   },
   "Route10_EventScript_NorthRockTunnelSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route10_EventScript_NorthRockTunnelSign": [
@@ -33412,6 +33636,7 @@
    }
   },
   "Route10_EventScript_PowerPlantSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route10_EventScript_PowerPlantSign": [
@@ -33430,6 +33655,7 @@
    }
   },
   "Route10_EventScript_SouthRockTunnelSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route10_EventScript_SouthRockTunnelSign": [
@@ -33448,6 +33674,7 @@
    }
   },
   "Route11_EastEntrance_2F_EventScript_LeftBinoculars": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route11_EastEntrance_2F_EventScript_LeftBinoculars": [
@@ -33496,6 +33723,7 @@
    }
   },
   "Route11_EastEntrance_2F_EventScript_RightBinoculars": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route11_EastEntrance_2F_EventScript_RightBinoculars": [
@@ -33514,6 +33742,7 @@
    }
   },
   "Route11_EventScript_DiglettsCaveSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route11_EventScript_DiglettsCaveSign": [
@@ -33532,6 +33761,7 @@
    }
   },
   "Route12_EventScript_FishingSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route12_EventScript_FishingSign": [
@@ -33550,6 +33780,7 @@
    }
   },
   "Route12_EventScript_RouteSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route12_EventScript_RouteSign": [
@@ -33568,6 +33799,7 @@
    }
   },
   "Route12_FishingHouse_EventScript_MagikarpRecordSign": {
+   "gap": "special GetMagikarpSizeRecordInfo",
    "runnable": false,
    "stmts": {
     "Route12_FishingHouse_EventScript_MagikarpRecordSign": [
@@ -33622,6 +33854,7 @@
    }
   },
   "Route12_NorthEntrance_2F_EventScript_LeftBinoculars": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route12_NorthEntrance_2F_EventScript_LeftBinoculars": [
@@ -33640,6 +33873,7 @@
    }
   },
   "Route12_NorthEntrance_2F_EventScript_RightBinoculars": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route12_NorthEntrance_2F_EventScript_RightBinoculars": [
@@ -33658,6 +33892,7 @@
    }
   },
   "Route13_EventScript_RouteSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route13_EventScript_RouteSign": [
@@ -33676,6 +33911,7 @@
    }
   },
   "Route13_EventScript_TrainerTips1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route13_EventScript_TrainerTips1": [
@@ -33694,6 +33930,7 @@
    }
   },
   "Route13_EventScript_TrainerTips2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route13_EventScript_TrainerTips2": [
@@ -33712,6 +33949,7 @@
    }
   },
   "Route14_EventScript_RouteSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route14_EventScript_RouteSign": [
@@ -33730,6 +33968,7 @@
    }
   },
   "Route15_EventScript_RouteSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route15_EventScript_RouteSign": [
@@ -33748,6 +33987,7 @@
    }
   },
   "Route15_WestEntrance_2F_EventScript_LeftBinoculars": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route15_WestEntrance_2F_EventScript_LeftBinoculars": [
@@ -33808,6 +34048,7 @@
    }
   },
   "Route15_WestEntrance_2F_EventScript_RightBinoculars": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route15_WestEntrance_2F_EventScript_RightBinoculars": [
@@ -33826,6 +34067,7 @@
    }
   },
   "Route16_EventScript_CyclingRoadSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route16_EventScript_CyclingRoadSign": [
@@ -33844,6 +34086,7 @@
    }
   },
   "Route16_EventScript_RouteSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route16_EventScript_RouteSign": [
@@ -33862,6 +34105,7 @@
    }
   },
   "Route16_NorthEntrance_1F_EventScript_NeedBikeTriggerBottom": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route16_NorthEntrance_1F_EventScript_NeedBikeTrigger": [
@@ -34066,6 +34310,7 @@
    }
   },
   "Route16_NorthEntrance_1F_EventScript_NeedBikeTriggerMid": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route16_NorthEntrance_1F_EventScript_NeedBikeTrigger": [
@@ -34270,6 +34515,7 @@
    }
   },
   "Route16_NorthEntrance_1F_EventScript_NeedBikeTriggerMidBottom": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route16_NorthEntrance_1F_EventScript_NeedBikeTrigger": [
@@ -34474,6 +34720,7 @@
    }
   },
   "Route16_NorthEntrance_1F_EventScript_NeedBikeTriggerMidTop": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route16_NorthEntrance_1F_EventScript_NeedBikeTrigger": [
@@ -34678,6 +34925,7 @@
    }
   },
   "Route16_NorthEntrance_1F_EventScript_NeedBikeTriggerTop": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route16_NorthEntrance_1F_EventScript_NeedBikeTrigger": [
@@ -34882,6 +35130,7 @@
    }
   },
   "Route16_NorthEntrance_2F_EventScript_LeftBinoculars": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route16_NorthEntrance_2F_EventScript_LeftBinoculars": [
@@ -34900,6 +35149,7 @@
    }
   },
   "Route16_NorthEntrance_2F_EventScript_RightBinoculars": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route16_NorthEntrance_2F_EventScript_RightBinoculars": [
@@ -34918,6 +35168,7 @@
    }
   },
   "Route17_EventScript_BallsNotice": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route17_EventScript_BallsNotice": [
@@ -34936,6 +35187,7 @@
    }
   },
   "Route17_EventScript_CyclingRoadSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route17_EventScript_CyclingRoadSign": [
@@ -34954,6 +35206,7 @@
    }
   },
   "Route17_EventScript_ItemsNotice": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route17_EventScript_ItemsNotice": [
@@ -34972,6 +35225,7 @@
    }
   },
   "Route17_EventScript_RouteSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route17_EventScript_RouteSign": [
@@ -34990,6 +35244,7 @@
    }
   },
   "Route17_EventScript_TrainerTips1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route17_EventScript_TrainerTips1": [
@@ -35008,6 +35263,7 @@
    }
   },
   "Route17_EventScript_TrainerTips2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route17_EventScript_TrainerTips2": [
@@ -35026,6 +35282,7 @@
    }
   },
   "Route18_EastEntrance_1F_EventScript_NeedBikeTriggerBottom": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route18_EastEntrance_1F_EventScript_NeedBikeTrigger": [
@@ -35230,6 +35487,7 @@
    }
   },
   "Route18_EastEntrance_1F_EventScript_NeedBikeTriggerMid": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route18_EastEntrance_1F_EventScript_NeedBikeTrigger": [
@@ -35434,6 +35692,7 @@
    }
   },
   "Route18_EastEntrance_1F_EventScript_NeedBikeTriggerMidBottom": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route18_EastEntrance_1F_EventScript_NeedBikeTrigger": [
@@ -35638,6 +35897,7 @@
    }
   },
   "Route18_EastEntrance_1F_EventScript_NeedBikeTriggerMidTop": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route18_EastEntrance_1F_EventScript_NeedBikeTrigger": [
@@ -35842,6 +36102,7 @@
    }
   },
   "Route18_EastEntrance_1F_EventScript_NeedBikeTriggerTop": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route18_EastEntrance_1F_EventScript_NeedBikeTrigger": [
@@ -36046,6 +36307,7 @@
    }
   },
   "Route18_EastEntrance_2F_EventScript_LeftBinoculars": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route18_EastEntrance_2F_EventScript_LeftBinoculars": [
@@ -36064,6 +36326,7 @@
    }
   },
   "Route18_EastEntrance_2F_EventScript_RightBinoculars": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route18_EastEntrance_2F_EventScript_RightBinoculars": [
@@ -36082,6 +36345,7 @@
    }
   },
   "Route18_EventScript_CyclingRoadSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route18_EventScript_CyclingRoadSign": [
@@ -36100,6 +36364,7 @@
    }
   },
   "Route18_EventScript_RouteSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route18_EventScript_RouteSign": [
@@ -36118,6 +36383,7 @@
    }
   },
   "Route19_EventScript_RouteSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route19_EventScript_RouteSign": [
@@ -36136,6 +36402,7 @@
    }
   },
   "Route1_EventScript_RouteSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route1_EventScript_RouteSign": [
@@ -36154,6 +36421,7 @@
    }
   },
   "Route20_EventScript_SeafoamIslandsSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route20_EventScript_SeafoamIslandsSign": [
@@ -36172,6 +36440,7 @@
    }
   },
   "Route22_EventScript_EarlyRivalTriggerBottom": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route22_EventScript_EarlyRival": [
@@ -36489,6 +36758,7 @@
    }
   },
   "Route22_EventScript_EarlyRivalTriggerMid": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route22_EventScript_EarlyRival": [
@@ -36806,6 +37076,7 @@
    }
   },
   "Route22_EventScript_EarlyRivalTriggerTop": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route22_EventScript_EarlyRival": [
@@ -37115,6 +37386,7 @@
    }
   },
   "Route22_EventScript_LateRivalTriggerBottom": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route22_EventScript_LateRival": [
@@ -37378,6 +37650,7 @@
    }
   },
   "Route22_EventScript_LateRivalTriggerMid": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route22_EventScript_LateRival": [
@@ -37641,6 +37914,7 @@
    }
   },
   "Route22_EventScript_LateRivalTriggerTop": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route22_EventScript_LateRival": [
@@ -37896,6 +38170,7 @@
    }
   },
   "Route22_EventScript_LeagueGateSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route22_EventScript_LeagueGateSign": [
@@ -37914,6 +38189,7 @@
    }
   },
   "Route22_NorthEntrance_EventScript_BoulderBadgeGuardTrigger": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route22_NorthEntrance_EventScript_BoulderBadgeGuardTrigger": [
@@ -38378,6 +38654,7 @@
    }
   },
   "Route23_EventScript_CascadeBadgeGuardTrigger": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route23_EventScript_BadgeGuardTrigger": [
@@ -38842,6 +39119,7 @@
    }
   },
   "Route23_EventScript_EarthBadgeGuardTrigger": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route23_EventScript_BadgeGuardTrigger": [
@@ -39306,6 +39584,7 @@
    }
   },
   "Route23_EventScript_MarshBadgeGuardTrigger": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route23_EventScript_BadgeGuardTrigger": [
@@ -39770,6 +40049,7 @@
    }
   },
   "Route23_EventScript_RainbowBadgeGuardTrigger": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route23_EventScript_BadgeGuardTrigger": [
@@ -40234,6 +40514,7 @@
    }
   },
   "Route23_EventScript_SoulBadgeGuardTrigger": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route23_EventScript_BadgeGuardTrigger": [
@@ -40698,6 +40979,7 @@
    }
   },
   "Route23_EventScript_ThunderBadgeGuardTrigger": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route23_EventScript_BadgeGuardTrigger": [
@@ -41162,6 +41444,7 @@
    }
   },
   "Route23_EventScript_VictoryRoadGateSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route23_EventScript_VictoryRoadGateSign": [
@@ -41180,6 +41463,7 @@
    }
   },
   "Route23_EventScript_VolcanoBadgeGuardTrigger": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route23_EventScript_BadgeGuardTrigger": [
@@ -41644,6 +41928,7 @@
    }
   },
   "Route24_EventScript_RocketTriggerLeft": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route24_EventScript_BattleRocket": [
@@ -41902,6 +42187,7 @@
    }
   },
   "Route24_EventScript_RocketTriggerRight": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route24_EventScript_BattleRocket": [
@@ -42160,6 +42446,7 @@
    }
   },
   "Route25_EventScript_SeaCottageSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route25_EventScript_SeaCottageSign": [
@@ -42178,6 +42465,7 @@
    }
   },
   "Route25_SeaCottage_EventScript_Computer": {
+   "gap": "special SpawnCameraObject",
    "runnable": false,
    "stmts": {
     "Route25_SeaCottage_EventScript_BillsMonList": [
@@ -42811,6 +43099,7 @@
    }
   },
   "Route2_EventScript_DiglettsCaveSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route2_EventScript_DiglettsCaveSign": [
@@ -42829,6 +43118,7 @@
    }
   },
   "Route2_EventScript_RouteSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route2_EventScript_RouteSign": [
@@ -42847,6 +43137,7 @@
    }
   },
   "Route3_EventScript_RouteSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route3_EventScript_RouteSign": [
@@ -42865,6 +43156,7 @@
    }
   },
   "Route4_EventScript_MtMoonSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route4_EventScript_MtMoonSign": [
@@ -42883,6 +43175,7 @@
    }
   },
   "Route4_EventScript_RouteSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route4_EventScript_RouteSign": [
@@ -42901,6 +43194,7 @@
    }
   },
   "Route5_EventScript_UndergroundPathSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route5_EventScript_UndergroundPathSign": [
@@ -42919,6 +43213,7 @@
    }
   },
   "Route5_SouthEntrance_EventScript_GuardTriggerLeft": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route5_SouthEntrance_EventScript_GiveTea": [
@@ -43138,6 +43433,7 @@
    }
   },
   "Route5_SouthEntrance_EventScript_GuardTriggerMid": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route5_SouthEntrance_EventScript_GiveTea": [
@@ -43357,6 +43653,7 @@
    }
   },
   "Route5_SouthEntrance_EventScript_GuardTriggerRight": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route5_SouthEntrance_EventScript_GiveTea": [
@@ -43576,6 +43873,7 @@
    }
   },
   "Route6_EventScript_UndergroundPathSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route6_EventScript_UndergroundPathSign": [
@@ -43594,6 +43892,7 @@
    }
   },
   "Route6_NorthEntrance_EventScript_GuardTriggerLeft": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route6_NorthEntrance_EventScript_GiveTea": [
@@ -43813,6 +44112,7 @@
    }
   },
   "Route6_NorthEntrance_EventScript_GuardTriggerMid": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route6_NorthEntrance_EventScript_GiveTea": [
@@ -44032,6 +44332,7 @@
    }
   },
   "Route6_NorthEntrance_EventScript_GuardTriggerRight": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route6_NorthEntrance_EventScript_GiveTea": [
@@ -44251,6 +44552,7 @@
    }
   },
   "Route7_EastEntrance_EventScript_GuardTriggerBottom": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route7_EastEntrance_EventScript_GiveTea": [
@@ -44470,6 +44772,7 @@
    }
   },
   "Route7_EastEntrance_EventScript_GuardTriggerMid": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route7_EastEntrance_EventScript_GiveTea": [
@@ -44689,6 +44992,7 @@
    }
   },
   "Route7_EastEntrance_EventScript_GuardTriggerTop": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route7_EastEntrance_EventScript_GiveTea": [
@@ -44908,6 +45212,7 @@
    }
   },
   "Route7_EventScript_UndergroundPathSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route7_EventScript_UndergroundPathSign": [
@@ -44926,6 +45231,7 @@
    }
   },
   "Route8_EventScript_UndergroundPathSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route8_EventScript_UndergroundPathSign": [
@@ -44944,6 +45250,7 @@
    }
   },
   "Route8_WestEntrance_EventScript_GuardTriggerBottom": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route8_WestEntrance_EventScript_GiveTea": [
@@ -45163,6 +45470,7 @@
    }
   },
   "Route8_WestEntrance_EventScript_GuardTriggerMid": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route8_WestEntrance_EventScript_GiveTea": [
@@ -45382,6 +45690,7 @@
    }
   },
   "Route8_WestEntrance_EventScript_GuardTriggerTop": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route8_WestEntrance_EventScript_GiveTea": [
@@ -45601,6 +45910,7 @@
    }
   },
   "Route9_EventScript_RouteSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "Route9_EventScript_RouteSign": [
@@ -45619,6 +45929,7 @@
    }
   },
   "SSAnne_2F_Corridor_EventScript_RivalTriggerLeft": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SSAnne_2F_Corridor_EventScript_RivalApproachLeft": [
@@ -46005,6 +46316,7 @@
    }
   },
   "SSAnne_2F_Corridor_EventScript_RivalTriggerMid": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SSAnne_2F_Corridor_EventScript_RivalApproachLeft": [
@@ -46391,6 +46703,7 @@
    }
   },
   "SSAnne_2F_Corridor_EventScript_RivalTriggerRight": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SSAnne_2F_Corridor_EventScript_RivalApproachLeft": [
@@ -46777,6 +47090,7 @@
    }
   },
   "SSAnne_CaptainsOffice_EventScript_Book": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SSAnne_CaptainsOffice_EventScript_Book": [
@@ -46795,6 +47109,7 @@
    }
   },
   "SSAnne_CaptainsOffice_EventScript_TrashCan": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SSAnne_CaptainsOffice_EventScript_TrashCan": [
@@ -46813,6 +47128,7 @@
    }
   },
   "SafariZone_Center_EventScript_AreaSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SafariZone_Center_EventScript_AreaSign": [
@@ -46831,6 +47147,7 @@
    }
   },
   "SafariZone_Center_EventScript_RestHouseSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SafariZone_Center_EventScript_RestHouseSign": [
@@ -46849,6 +47166,7 @@
    }
   },
   "SafariZone_Center_EventScript_TrainerTips": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SafariZone_Center_EventScript_TrainerTips": [
@@ -46867,6 +47185,7 @@
    }
   },
   "SafariZone_East_EventScript_AreaSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SafariZone_East_EventScript_AreaSign": [
@@ -46885,6 +47204,7 @@
    }
   },
   "SafariZone_East_EventScript_RestHouseSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SafariZone_East_EventScript_RestHouseSign": [
@@ -46903,6 +47223,7 @@
    }
   },
   "SafariZone_East_EventScript_TrainerTips": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SafariZone_East_EventScript_TrainerTips": [
@@ -46921,6 +47242,7 @@
    }
   },
   "SafariZone_North_EventScript_AreaSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SafariZone_North_EventScript_AreaSign": [
@@ -46939,6 +47261,7 @@
    }
   },
   "SafariZone_North_EventScript_RestHouseSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SafariZone_North_EventScript_RestHouseSign": [
@@ -46957,6 +47280,7 @@
    }
   },
   "SafariZone_North_EventScript_TrainerTips1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SafariZone_North_EventScript_TrainerTips1": [
@@ -46975,6 +47299,7 @@
    }
   },
   "SafariZone_North_EventScript_TrainerTips2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SafariZone_North_EventScript_TrainerTips2": [
@@ -46993,6 +47318,7 @@
    }
   },
   "SafariZone_North_EventScript_TrainerTips3": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SafariZone_North_EventScript_TrainerTips3": [
@@ -47011,6 +47337,7 @@
    }
   },
   "SafariZone_West_EventScript_AreaSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SafariZone_West_EventScript_AreaSign": [
@@ -47029,6 +47356,7 @@
    }
   },
   "SafariZone_West_EventScript_LostTeethNotice": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SafariZone_West_EventScript_LostTeethNotice": [
@@ -47047,6 +47375,7 @@
    }
   },
   "SafariZone_West_EventScript_RestHouseSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SafariZone_West_EventScript_RestHouseSign": [
@@ -47065,6 +47394,7 @@
    }
   },
   "SafariZone_West_EventScript_TrainerTips": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SafariZone_West_EventScript_TrainerTips": [
@@ -47083,6 +47413,7 @@
    }
   },
   "SaffronCity_CopycatsHouse_2F_EventScript_Computer": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SaffronCity_CopycatsHouse_2F_EventScript_Computer": [
@@ -47101,6 +47432,7 @@
    }
   },
   "SaffronCity_CopycatsHouse_2F_EventScript_Game": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SaffronCity_CopycatsHouse_2F_EventScript_Game": [
@@ -47119,6 +47451,7 @@
    }
   },
   "SaffronCity_Dojo_EventScript_LeftScroll": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SaffronCity_Dojo_EventScript_LeftScroll": [
@@ -47137,6 +47470,7 @@
    }
   },
   "SaffronCity_Dojo_EventScript_RightScroll": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SaffronCity_Dojo_EventScript_RightScroll": [
@@ -47155,6 +47489,7 @@
    }
   },
   "SaffronCity_Dojo_EventScript_Statue": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SaffronCity_Dojo_EventScript_Statue": [
@@ -47173,6 +47508,7 @@
    }
   },
   "SaffronCity_Dojo_EventScript_TriggerMasterBattleLeft": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SaffronCity_Dojo_EventScript_TriggerMasterBattleLeft": [
@@ -47212,6 +47548,7 @@
    }
   },
   "SaffronCity_Dojo_EventScript_TriggerMasterBattleRight": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SaffronCity_Dojo_EventScript_TriggerMasterBattleRight": [
@@ -47251,6 +47588,7 @@
    }
   },
   "SaffronCity_EventScript_CitySign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SaffronCity_EventScript_CitySign": [
@@ -47269,6 +47607,7 @@
    }
   },
   "SaffronCity_EventScript_DojoSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SaffronCity_EventScript_DojoSign": [
@@ -47287,6 +47626,7 @@
    }
   },
   "SaffronCity_EventScript_GymSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SaffronCity_EventScript_GymSign": [
@@ -47332,6 +47672,7 @@
    }
   },
   "SaffronCity_EventScript_MrPsychicsHouseSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SaffronCity_EventScript_MrPsychicsHouseSign": [
@@ -47350,6 +47691,7 @@
    }
   },
   "SaffronCity_EventScript_SilphCoSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SaffronCity_EventScript_SilphCoSign": [
@@ -47368,6 +47710,7 @@
    }
   },
   "SaffronCity_EventScript_SilphProductSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SaffronCity_EventScript_SilphProductSign": [
@@ -47386,6 +47729,7 @@
    }
   },
   "SaffronCity_EventScript_TrainerFanClubSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SaffronCity_EventScript_TrainerFanClubSign": [
@@ -47404,6 +47748,7 @@
    }
   },
   "SaffronCity_EventScript_TrainerTips1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SaffronCity_EventScript_TrainerTips1": [
@@ -47422,6 +47767,7 @@
    }
   },
   "SaffronCity_EventScript_TrainerTips2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SaffronCity_EventScript_TrainerTips2": [
@@ -47440,6 +47786,7 @@
    }
   },
   "SaffronCity_Gym_EventScript_GymStatue": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SaffronCity_Gym_EventScript_GymStatue": [
@@ -47488,6 +47835,7 @@
    }
   },
   "SaffronCity_House_EventScript_Letter": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SaffronCity_House_EventScript_Letter": [
@@ -47506,6 +47854,7 @@
    }
   },
   "SeafoamIslands_B4F_EventScript_BoulderHintSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SeafoamIslands_B4F_EventScript_BoulderHintSign": [
@@ -47524,6 +47873,7 @@
    }
   },
   "SeafoamIslands_B4F_EventScript_FastCurrentSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SeafoamIslands_B4F_EventScript_FastCurrentSign": [
@@ -47542,6 +47892,7 @@
    }
   },
   "SeafoamIslands_B4F_EventScript_UpwardCurrent": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SeafoamIslands_B4F_EventScript_UpwardCurrent": [
@@ -47574,6 +47925,7 @@
    }
   },
   "SevenIsland_EventScript_IslandSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SevenIsland_EventScript_IslandSign": [
@@ -47592,6 +47944,7 @@
    }
   },
   "SevenIsland_House_Room1_EventScript_Box": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SevenIsland_House_Room1_EventScript_Box": [
@@ -47610,6 +47963,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_Entrance_EventScript_RouteSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_Entrance_EventScript_RouteSign": [
@@ -47628,6 +47982,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_EventScript_RouteSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_EventScript_RouteSign": [
@@ -47646,6 +48001,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_TanobyKey_EventScript_Switch1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_TanobyKey_EventScript_PuzzleSolved": [
@@ -47887,6 +48243,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_TanobyKey_EventScript_Switch2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_TanobyKey_EventScript_PuzzleSolved": [
@@ -48128,6 +48485,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_TanobyKey_EventScript_Switch3": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_TanobyKey_EventScript_PuzzleSolved": [
@@ -48369,6 +48727,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_TanobyKey_EventScript_Switch4": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_TanobyKey_EventScript_PuzzleSolved": [
@@ -48610,6 +48969,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_TanobyKey_EventScript_Switch5": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_TanobyKey_EventScript_PuzzleSolved": [
@@ -48851,6 +49211,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_TanobyKey_EventScript_Switch6": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_TanobyKey_EventScript_PuzzleSolved": [
@@ -49092,6 +49453,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_TanobyKey_EventScript_Switch7": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_TanobyKey_EventScript_PuzzleSolved": [
@@ -49333,6 +49695,7 @@
    }
   },
   "SevenIsland_TrainerTower_EventScript_TrainerTowerAheadSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SevenIsland_TrainerTower_EventScript_TrainerTowerAheadSign": [
@@ -49351,6 +49714,7 @@
    }
   },
   "SevenIsland_TrainerTower_EventScript_TrainerTowerSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SevenIsland_TrainerTower_EventScript_TrainerTowerSign": [
@@ -49369,6 +49733,7 @@
    }
   },
   "SilphCo_10F_EventScript_Door": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
@@ -50775,6 +51140,7 @@
    }
   },
   "SilphCo_10F_EventScript_FloorSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SilphCo_10F_EventScript_FloorSign": [
@@ -50793,6 +51159,7 @@
    }
   },
   "SilphCo_11F_EventScript_Door": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
@@ -52199,6 +52566,7 @@
    }
   },
   "SilphCo_11F_EventScript_FloorSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SilphCo_11F_EventScript_FloorSign": [
@@ -52217,6 +52585,7 @@
    }
   },
   "SilphCo_11F_EventScript_GiovanniTriggerLeft": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SilphCo_11F_EventScript_BattleGiovanni": [
@@ -52424,6 +52793,7 @@
    }
   },
   "SilphCo_11F_EventScript_GiovanniTriggerRight": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SilphCo_11F_EventScript_BattleGiovanni": [
@@ -52631,6 +53001,7 @@
    }
   },
   "SilphCo_1F_EventScript_FloorSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SilphCo_1F_EventScript_FloorSign": [
@@ -52649,6 +53020,7 @@
    }
   },
   "SilphCo_2F_EventScript_Door1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
@@ -54055,6 +54427,7 @@
    }
   },
   "SilphCo_2F_EventScript_Door2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
@@ -55461,6 +55834,7 @@
    }
   },
   "SilphCo_2F_EventScript_FloorSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SilphCo_2F_EventScript_FloorSign": [
@@ -55479,6 +55853,7 @@
    }
   },
   "SilphCo_3F_EventScript_Door1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
@@ -56885,6 +57260,7 @@
    }
   },
   "SilphCo_3F_EventScript_Door2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
@@ -58291,6 +58667,7 @@
    }
   },
   "SilphCo_3F_EventScript_FloorSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SilphCo_3F_EventScript_FloorSign": [
@@ -58309,6 +58686,7 @@
    }
   },
   "SilphCo_4F_EventScript_Door1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
@@ -59715,6 +60093,7 @@
    }
   },
   "SilphCo_4F_EventScript_Door2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
@@ -61121,6 +61500,7 @@
    }
   },
   "SilphCo_4F_EventScript_FloorSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SilphCo_4F_EventScript_FloorSign": [
@@ -61139,6 +61519,7 @@
    }
   },
   "SilphCo_5F_EventScript_Door1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
@@ -62545,6 +62926,7 @@
    }
   },
   "SilphCo_5F_EventScript_Door2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
@@ -63951,6 +64333,7 @@
    }
   },
   "SilphCo_5F_EventScript_Door3": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
@@ -65357,6 +65740,7 @@
    }
   },
   "SilphCo_5F_EventScript_FloorSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SilphCo_5F_EventScript_FloorSign": [
@@ -65375,6 +65759,7 @@
    }
   },
   "SilphCo_5F_EventScript_PokemonReport1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SilphCo_5F_EventScript_PokemonReport1": [
@@ -65393,6 +65778,7 @@
    }
   },
   "SilphCo_5F_EventScript_PokemonReport2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SilphCo_5F_EventScript_PokemonReport2": [
@@ -65411,6 +65797,7 @@
    }
   },
   "SilphCo_5F_EventScript_PokemonReport3": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SilphCo_5F_EventScript_PokemonReport3": [
@@ -65429,6 +65816,7 @@
    }
   },
   "SilphCo_6F_EventScript_Door": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
@@ -66835,6 +67223,7 @@
    }
   },
   "SilphCo_6F_EventScript_FloorSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SilphCo_6F_EventScript_FloorSign": [
@@ -66853,6 +67242,7 @@
    }
   },
   "SilphCo_7F_EventScript_Door1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
@@ -68259,6 +68649,7 @@
    }
   },
   "SilphCo_7F_EventScript_Door2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
@@ -69665,6 +70056,7 @@
    }
   },
   "SilphCo_7F_EventScript_Door3": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
@@ -71071,6 +71463,7 @@
    }
   },
   "SilphCo_7F_EventScript_FloorSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SilphCo_7F_EventScript_FloorSign": [
@@ -71089,6 +71482,7 @@
    }
   },
   "SilphCo_7F_EventScript_RivalTriggerBottom": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SilphCo_7F_EventScript_RivalApproachBottom": [
@@ -71398,6 +71792,7 @@
    }
   },
   "SilphCo_7F_EventScript_RivalTriggerTop": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SilphCo_7F_EventScript_RivalApproachBottom": [
@@ -71707,6 +72102,7 @@
    }
   },
   "SilphCo_8F_EventScript_Door": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
@@ -73113,6 +73509,7 @@
    }
   },
   "SilphCo_8F_EventScript_FloorSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SilphCo_8F_EventScript_FloorSign": [
@@ -73131,6 +73528,7 @@
    }
   },
   "SilphCo_9F_EventScript_Door1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
@@ -74537,6 +74935,7 @@
    }
   },
   "SilphCo_9F_EventScript_Door2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
@@ -75943,6 +76342,7 @@
    }
   },
   "SilphCo_9F_EventScript_Door3": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
@@ -77349,6 +77749,7 @@
    }
   },
   "SilphCo_9F_EventScript_Door4": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
@@ -78755,6 +79156,7 @@
    }
   },
   "SilphCo_9F_EventScript_FloorSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SilphCo_9F_EventScript_FloorSign": [
@@ -78773,6 +79175,7 @@
    }
   },
   "SilphCo_Elevator_EventScript_FloorSelect": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_GetElevatorFloor": [
@@ -79563,6 +79966,7 @@
    }
   },
   "SixIsland_DottedHole_B1F_EventScript_BrailleUp": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SixIsland_DottedHole_B1F_EventScript_BrailleUp": [
@@ -79592,6 +79996,7 @@
    }
   },
   "SixIsland_DottedHole_B2F_EventScript_BrailleLeft": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SixIsland_DottedHole_B2F_EventScript_BrailleLeft": [
@@ -79621,6 +80026,7 @@
    }
   },
   "SixIsland_DottedHole_B3F_EventScript_BrailleRight": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SixIsland_DottedHole_B3F_EventScript_BrailleRight": [
@@ -79650,6 +80056,7 @@
    }
   },
   "SixIsland_DottedHole_B4F_EventScript_BrailleDown": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SixIsland_DottedHole_B4F_EventScript_BrailleDown": [
@@ -79679,6 +80086,7 @@
    }
   },
   "SixIsland_DottedHole_SapphireRoom_EventScript_BrailleMessage": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_BrailleCursorWaitButton": [
@@ -80125,6 +80533,7 @@
    }
   },
   "SixIsland_EventScript_IslandSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SixIsland_EventScript_IslandSign": [
@@ -80143,6 +80552,7 @@
    }
   },
   "SixIsland_GreenPath_EventScript_LeftRouteSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SixIsland_GreenPath_EventScript_LeftRouteSign": [
@@ -80161,6 +80571,7 @@
    }
   },
   "SixIsland_GreenPath_EventScript_RightRouteSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SixIsland_GreenPath_EventScript_RightRouteSign": [
@@ -80179,6 +80590,7 @@
    }
   },
   "SixIsland_RuinValley_EventScript_DottedHoleDoor": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SixIsland_RuinValley_EventScript_DottedHoleDoor": [
@@ -80268,6 +80680,7 @@
    }
   },
   "SixIsland_WaterPath_EventScript_HornWantedSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SixIsland_WaterPath_EventScript_HornWantedSign": [
@@ -80286,6 +80699,7 @@
    }
   },
   "SixIsland_WaterPath_EventScript_RouteSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "SixIsland_WaterPath_EventScript_RouteSign": [
@@ -80304,6 +80718,7 @@
    }
   },
   "SixIsland_WaterPath_House1_EventScript_SizeRecord": {
+   "gap": "special GetHeracrossSizeRecordInfo",
    "runnable": false,
    "stmts": {
     "SixIsland_WaterPath_House1_EventScript_SizeRecord": [
@@ -80358,6 +80773,7 @@
    }
   },
   "ThreeIsland_BerryForest_EventScript_BewareSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ThreeIsland_BerryForest_EventScript_BewareSign": [
@@ -80376,6 +80792,7 @@
    }
   },
   "ThreeIsland_BerryForest_EventScript_WelcomeSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ThreeIsland_BerryForest_EventScript_WelcomeSign": [
@@ -80394,6 +80811,7 @@
    }
   },
   "ThreeIsland_BondBridge_EventScript_BerryForestSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ThreeIsland_BondBridge_EventScript_BerryForestSign": [
@@ -80412,6 +80830,7 @@
    }
   },
   "ThreeIsland_BondBridge_EventScript_BondBridgeSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ThreeIsland_BondBridge_EventScript_BondBridgeSign": [
@@ -80430,6 +80849,7 @@
    }
   },
   "ThreeIsland_EventScript_BattleBikersTriggerLeft": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ThreeIsland_EventScript_BattleBikersScene": [
@@ -81088,6 +81508,7 @@
    }
   },
   "ThreeIsland_EventScript_BattleBikersTriggerMid": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ThreeIsland_EventScript_BattleBikersScene": [
@@ -81746,6 +82167,7 @@
    }
   },
   "ThreeIsland_EventScript_BattleBikersTriggerMidLeft": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ThreeIsland_EventScript_BattleBikersScene": [
@@ -82404,6 +82826,7 @@
    }
   },
   "ThreeIsland_EventScript_BattleBikersTriggerMidRight": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ThreeIsland_EventScript_BattleBikersScene": [
@@ -83062,6 +83485,7 @@
    }
   },
   "ThreeIsland_EventScript_BattleBikersTriggerRight": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ThreeIsland_EventScript_BattleBikersScene": [
@@ -83720,6 +84144,7 @@
    }
   },
   "ThreeIsland_EventScript_BikerBossIntroTrigger": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ThreeIsland_EventScript_BikerBossIntroTrigger": [
@@ -83847,6 +84272,7 @@
    }
   },
   "ThreeIsland_EventScript_IslandSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ThreeIsland_EventScript_IslandSign": [
@@ -83865,6 +84291,7 @@
    }
   },
   "ThreeIsland_House1_EventScript_DisplayCase": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ThreeIsland_House1_EventScript_DisplayCase": [
@@ -83883,6 +84310,7 @@
    }
   },
   "TradeCenter_EventScript_Chair0": {
+   "gap": "special EnterTradeSeat",
    "runnable": false,
    "stmts": {
     "TradeCenter_EventScript_Chair0": [
@@ -83917,6 +84345,7 @@
    }
   },
   "TradeCenter_EventScript_Chair1": {
+   "gap": "special EnterTradeSeat",
    "runnable": false,
    "stmts": {
     "TradeCenter_EventScript_Chair1": [
@@ -83951,6 +84380,7 @@
    }
   },
   "TrainerTower_Elevator_EventScript_FloorSelect": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_GetElevatorFloor": [
@@ -84288,6 +84718,7 @@
    }
   },
   "TrainerTower_EventScript_DoubleBattleTriggerBottom": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "TrainerTower_EventScript_CheckNextKnockoutBattle": [
@@ -86018,6 +86449,7 @@
    }
   },
   "TrainerTower_EventScript_DoubleBattleTriggerTop": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "TrainerTower_EventScript_CheckNextKnockoutBattle": [
@@ -87756,6 +88188,7 @@
    }
   },
   "TrainerTower_EventScript_SingleBattleTrigger": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "TrainerTower_EventScript_CheckNextKnockoutBattle": [
@@ -89369,6 +89802,7 @@
    }
   },
   "TrainerTower_Lobby_EventScript_EntryTrigger": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "TrainerTower_Lobby_EventScript_AllFloorsUsed": [
@@ -89736,6 +90170,7 @@
    }
   },
   "TrainerTower_Lobby_EventScript_ShowRecords": {
+   "gap": "special ShowBattleRecords",
    "runnable": false,
    "stmts": {
     "TrainerTower_Lobby_EventScript_ShowRecords": [
@@ -89778,6 +90213,7 @@
    }
   },
   "TwoIsland_EventScript_FastCurrentSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "TwoIsland_EventScript_FastCurrentSign": [
@@ -89796,6 +90232,7 @@
    }
   },
   "TwoIsland_EventScript_IslandSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "TwoIsland_EventScript_IslandSign": [
@@ -89814,6 +90251,7 @@
    }
   },
   "TwoIsland_EventScript_JoyfulGameCornerSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "TwoIsland_EventScript_JoyfulGameCornerSign": [
@@ -89832,6 +90270,7 @@
    }
   },
   "TwoIsland_JoyfulGameCorner_EventScript_ShowDodrioBerryPickingRecords": {
+   "gap": "special ShowDodrioBerryPickingRecords",
    "runnable": false,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -89877,6 +90316,7 @@
    }
   },
   "TwoIsland_JoyfulGameCorner_EventScript_ShowPokemonJumpRecords": {
+   "gap": "special ShowPokemonJumpRecords",
    "runnable": false,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -89922,6 +90362,7 @@
    }
   },
   "VermilionCity_EventScript_CheckTicketLeft": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_CancelSail": [
@@ -91234,6 +91675,7 @@
    }
   },
   "VermilionCity_EventScript_CheckTicketRight": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_CancelSail": [
@@ -92546,6 +92988,7 @@
    }
   },
   "VermilionCity_EventScript_CitySign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "VermilionCity_EventScript_CitySign": [
@@ -92564,6 +93007,7 @@
    }
   },
   "VermilionCity_EventScript_ExitedTicketCheck": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "VermilionCity_EventScript_ExitedTicketCheck": [
@@ -92590,6 +93034,7 @@
    }
   },
   "VermilionCity_EventScript_GymSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "VermilionCity_EventScript_GymSign": [
@@ -92635,6 +93080,7 @@
    }
   },
   "VermilionCity_EventScript_HarborSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "VermilionCity_EventScript_HarborSign": [
@@ -92653,6 +93099,7 @@
    }
   },
   "VermilionCity_EventScript_PokemonFanClubSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "VermilionCity_EventScript_PokemonFanClubSign": [
@@ -92671,6 +93118,7 @@
    }
   },
   "VermilionCity_EventScript_SnorlaxNotice": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "VermilionCity_EventScript_SnorlaxNotice": [
@@ -92689,6 +93137,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_GymStatue": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "VermilionCity_Gym_EventScript_GymStatue": [
@@ -92737,6 +93186,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -93297,6 +93747,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan10": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -93857,6 +94308,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan11": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -94417,6 +94869,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan12": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -94977,6 +95430,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan13": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -95537,6 +95991,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan14": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -96097,6 +96552,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan15": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -96657,6 +97113,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -97217,6 +97674,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan3": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -97777,6 +98235,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan4": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -98337,6 +98796,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan5": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -98897,6 +99357,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan6": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -99457,6 +99918,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan7": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -100017,6 +100479,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan8": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -100577,6 +101040,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan9": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -101137,6 +101601,7 @@
    }
   },
   "VermilionCity_House3_EventScript_Letter": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "VermilionCity_House3_EventScript_Letter": [
@@ -101155,6 +101620,7 @@
    }
   },
   "VermilionCity_PokemonFanClub_EventScript_RulesSign1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "VermilionCity_PokemonFanClub_EventScript_RulesSign1": [
@@ -101173,6 +101639,7 @@
    }
   },
   "VermilionCity_PokemonFanClub_EventScript_RulesSign2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "VermilionCity_PokemonFanClub_EventScript_RulesSign2": [
@@ -101191,6 +101658,7 @@
    }
   },
   "VictoryRoad_1F_EventScript_FloorSwitch": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "VictoryRoad_1F_EventScript_FloorSwitch": [
@@ -101275,6 +101743,7 @@
    }
   },
   "VictoryRoad_2F_EventScript_FloorSwitch1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "VictoryRoad_2F_EventScript_FloorSwitch1": [
@@ -101359,6 +101828,7 @@
    }
   },
   "VictoryRoad_2F_EventScript_FloorSwitch2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "VictoryRoad_2F_EventScript_FloorSwitch2": [
@@ -101443,6 +101913,7 @@
    }
   },
   "VictoryRoad_3F_EventScript_FloorSwitch": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "VictoryRoad_3F_EventScript_FloorSwitch": [
@@ -101533,6 +102004,7 @@
    }
   },
   "ViridianCity_EventScript_CitySign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ViridianCity_EventScript_CitySign": [
@@ -101551,6 +102023,7 @@
    }
   },
   "ViridianCity_EventScript_GymDoor": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ViridianCity_EventScript_GymDoor": [
@@ -101569,6 +102042,7 @@
    }
   },
   "ViridianCity_EventScript_GymDoorLocked": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ViridianCity_EventScript_GymDoorLocked": [
@@ -101636,6 +102110,7 @@
    }
   },
   "ViridianCity_EventScript_GymSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ViridianCity_EventScript_GymSign": [
@@ -101654,6 +102129,7 @@
    }
   },
   "ViridianCity_EventScript_RoadBlocked": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ViridianCity_EventScript_RoadBlocked": [
@@ -101702,6 +102178,7 @@
    }
   },
   "ViridianCity_EventScript_TrainerTips1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ViridianCity_EventScript_TrainerTips1": [
@@ -101720,6 +102197,7 @@
    }
   },
   "ViridianCity_EventScript_TrainerTips2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ViridianCity_EventScript_TrainerTips2": [
@@ -101738,6 +102216,7 @@
    }
   },
   "ViridianCity_EventScript_TutorialTriggerLeft": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -101876,6 +102355,7 @@
    }
   },
   "ViridianCity_EventScript_TutorialTriggerRight": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
@@ -102014,6 +102494,7 @@
    }
   },
   "ViridianCity_Gym_EventScript_GymStatue": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ViridianCity_Gym_EventScript_GymStatue": [
@@ -102062,6 +102543,7 @@
    }
   },
   "ViridianCity_House_EventScript_NicknameSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ViridianCity_House_EventScript_NicknameSign": [
@@ -102080,6 +102562,7 @@
    }
   },
   "ViridianCity_School_EventScript_Blackboard": {
+   "gap": "command multichoicegrid",
    "runnable": false,
    "stmts": {
     "ViridianCity_School_EventScript_Blackboard": [
@@ -102296,6 +102779,7 @@
    }
   },
   "ViridianCity_School_EventScript_Notebook": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ViridianCity_School_EventScript_Notebook": [
@@ -102419,6 +102903,7 @@
    }
   },
   "ViridianCity_School_EventScript_PokemonJournal": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ViridianCity_School_EventScript_PokemonJournal": [
@@ -102494,6 +102979,7 @@
    }
   },
   "ViridianForest_EventScript_ExitSign": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ViridianForest_EventScript_ExitSign": [
@@ -102512,6 +102998,7 @@
    }
   },
   "ViridianForest_EventScript_TrainerTips1": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ViridianForest_EventScript_TrainerTips1": [
@@ -102530,6 +103017,7 @@
    }
   },
   "ViridianForest_EventScript_TrainerTips2": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ViridianForest_EventScript_TrainerTips2": [
@@ -102548,6 +103036,7 @@
    }
   },
   "ViridianForest_EventScript_TrainerTips3": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ViridianForest_EventScript_TrainerTips3": [
@@ -102566,6 +103055,7 @@
    }
   },
   "ViridianForest_EventScript_TrainerTips4": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ViridianForest_EventScript_TrainerTips4": [
@@ -102584,6 +103074,7 @@
    }
   },
   "ViridianForest_EventScript_TrainerTips5": {
+   "gap": null,
    "runnable": true,
    "stmts": {
     "ViridianForest_EventScript_TrainerTips5": [
