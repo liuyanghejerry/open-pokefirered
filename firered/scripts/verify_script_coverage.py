@@ -29,6 +29,33 @@ TRIGGERS = ROOT / "assets" / "scripts" / "triggers.json"
 MAPS = ROOT / "assets" / "scripts" / "map_scripts.json"
 TEXTS = ROOT / "assets" / "text" / "lines.json"
 GAME = ROOT / "crates" / "firered-app" / "src" / "game.rs"
+
+# The maps the port aligns first (the reviewer's "early game"): Pallet Town
+# through Cerulean, the routes and interiors that string them together. Every
+# script these own must be runnable — see the audit's own check below.
+# Early-map scripts the port answers from its own field code instead of by
+# running the corpus label — the audit carries them as hand-written rather
+# than as gaps, each with the reason.
+EARLY_HAND_WRITTEN = {
+    "PalletTown_PlayersHouse_2F_EventScript_PC":
+        "the bedroom PC opens from the port's own field path (M654), the corpus "
+        "label only rides along",
+}
+
+EARLY_MAPS = frozenset(
+    """
+    PalletTown PalletTown_ProfessorOaksLab PalletTown_PlayersHouse_1F
+    PalletTown_PlayersHouse_2F PalletTown_RivalsHouse
+    ViridianCity ViridianCity_Gym ViridianCity_Mart ViridianCity_PokemonCenter_1F
+    Route1 Route2 ViridianForest ViridianForest_SouthEntrance
+    PewterCity PewterCity_Gym PewterCity_Mart PewterCity_Museum_1F
+    PewterCity_Museum_2F PewterCity_PokemonCenter_1F
+    Route3 Route3_PokemonCenter_1F MtMoon_1F MtMoon_B1F MtMoon_B2F
+    MtMoon_PokemonCenter_1F Route4 Route4_PokemonCenter_1F
+    CeruleanCity CeruleanCity_Gym CeruleanCity_Mart CeruleanCity_PokemonCenter_1F
+    Route24 Route25 Route25_SeaCottage
+    """.split()
+)
 TABLE = ROOT / "crates" / "firered-data" / "src" / "story_text.rs"
 
 # The commands whose arguments name a text label.
@@ -97,6 +124,31 @@ def check(scripts=None, texts=None, rows=None, game_src=None):
         "runnable_hand_written": hand_written,
         "story_rows_in_corpus": corpus_rows,
     }
+    # The goal's own scope, as an audit: every script the **early-game maps**
+    # own has to be runnable (or answered by hand, with the reason recorded).
+    # The corpus' remaining gaps are all Sevii / post-game content, so a gap
+    # landing inside this list is a regression in the part of the game the port
+    # aligns first.
+    early_gaps, early_hand = [], []
+    other_tables = [json.loads(path.read_text()) for path in (TRIGGERS, MAPS)]
+    for table in [scripts, *other_tables]:
+        for label, entry in (table.get("scripts") or {}).items():
+            if not isinstance(entry, dict) or entry.get("runnable"):
+                continue
+            if label.split("_MapScripts")[0].split("_EventScript")[0] not in EARLY_MAPS:
+                continue
+            (early_hand
+             if label in EARLY_HAND_WRITTEN
+             or re.search(r'"%s"' % re.escape(label), game_src)
+             else early_gaps).append(f"{label}: {entry.get('gap')}")
+    if early_gaps:
+        problems.append(
+            "early-game scripts have gaps (%d): %s"
+            % (len(early_gaps), "; ".join(sorted(early_gaps)))
+        )
+    numbers["early_gaps"] = sorted(early_gaps)
+    numbers["early_hand"] = sorted(early_hand)
+
     return numbers, problems
 
 
@@ -155,8 +207,20 @@ def main():
         # 3: a hand-written row drifts from the corpus.
         bad_rows = [(l, t + "X") if i == 0 else (l, t) for i, (l, t) in enumerate(rows)]
         hits += 1 if check(scripts, texts, bad_rows)[1] else 0
-        print(f"calibration: {hits}/3 injected faults detected")
-        return 0 if hits == 3 else 1
+        # 4: an early-game script regains a gap (the scope check M739 added):
+        # take one the port can run and mark it declined.
+        bad = json.loads(json.dumps(scripts))
+        victim = next(
+            k
+            for k, v in bad["scripts"].items()
+            if v["runnable"]
+            and k.split("_MapScripts")[0].split("_EventScript")[0] in EARLY_MAPS
+        )
+        bad["scripts"][victim]["runnable"] = False
+        bad["scripts"][victim]["gap"] = "calibration"
+        hits += 1 if check(bad, texts, rows)[1] else 0
+        print(f"calibration: {hits}/4 injected faults detected")
+        return 0 if hits == 4 else 1
 
     print(
         "object scripts: %d seen, %d compiled, %d runnable (%d supported commands)"
@@ -225,6 +289,22 @@ def main():
             head = ", ".join(labels[:3])
             more = "" if len(labels) <= 3 else f", +{len(labels) - 3}"
             print(f"  {len(labels):3d}  {gap}  ({head}{more})")
+    # The goal's own scope, as an audit: every script the **early-game maps**
+    # own has to be runnable. The corpus' remaining gaps are all Sevii /
+    # post-game content (the daycare on Four Island, the Union Room, the event
+    # islands, …), so a gap landing inside this list is a regression in the part
+    # of the game the port aligns first.
+    for row in numbers.get("early_hand", []):
+        print("early-game script kept hand-written: %s" % row)
+    if numbers.get("early_gaps"):
+        print("EARLY-GAME SCRIPTS WITH GAPS (%d):" % len(numbers["early_gaps"]))
+        for row in numbers["early_gaps"]:
+            print(f"  {row}")
+    else:
+        print(
+            "early-game scripts: none missing (%d maps in scope, %d hand-written)"
+            % (len(EARLY_MAPS), len(numbers.get("early_hand", [])))
+        )
     print(
         "story_text rows reproducible from the corpus: %d (%d problems)"
         % (numbers["story_rows_in_corpus"], len(problems))
