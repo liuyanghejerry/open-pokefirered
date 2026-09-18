@@ -19192,6 +19192,9 @@ impl FireRedGame {
             db.player_name = self.player_name.clone();
             db.badge_count = self.badge_count() as u8;
             db.player_money = self.money;
+            // `trainerbattle_double`'s own `lose_text` rides the win's middle
+            // page (M714), exactly like the singles' `pending_defeat_text`.
+            db.trainer_defeat_text = self.pending_defeat_text.take();
             self.double_battle = Some(db);
             return;
         }

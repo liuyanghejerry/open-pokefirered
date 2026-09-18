@@ -469,6 +469,10 @@ pub struct DoubleBattle {
     /// charge it (M703's shared formula).
     pub badge_count: u8,
     pub player_money: u32,
+    /// The `lose_text` the running `trainerbattle_double` carried — the line
+    /// the trainer says when the player wins (`STRINGID_TRAINER1LOSETEXT`,
+    /// printed between "Player defeated" and the prize, M713/M714).
+    pub trainer_defeat_text: Option<String>,
     /// Menu cursor: move-list position, target slot, etc.
     pub cursor: usize,
     pub target_cursor: usize,
@@ -623,6 +627,7 @@ impl DoubleBattle {
             player_name: String::new(),
             badge_count: 0,
             player_money: 0,
+            trainer_defeat_text: None,
             turn: 0,
             box_entry_t: 0,
             bounce_t: None,
@@ -6473,13 +6478,37 @@ impl DoubleBattle {
         firered_data::battle::whiteout_money_loss(top, self.badge_count, self.player_money)
     }
 
+    /// A text's pages as the doubles' box shows them: one entry a box, its two
+    /// rows joined with `\n` — the same pairing the singles' `text_pages` does
+    /// (`GameText` has already cut the ROM's `\p` / `\n` / `\l` breaks).
+    fn text_boxes(text: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        for page in firered_data::font::GameText::new(text).pages() {
+            let mut i = 0;
+            while i < page.lines.len() {
+                let first = page.lines[i].clone();
+                let second = page.lines.get(i + 1).cloned().unwrap_or_default();
+                out.push(if second.is_empty() {
+                    first
+                } else {
+                    format!("{first}\n{second}")
+                });
+                i += 2;
+            }
+        }
+        out
+    }
+
     /// The pages a **win** prints (`BattleScript_LocalTrainerBattleWon`, the
-    /// same script the singles run): "Player defeated\n{CLASS} {NAME}!" then
-    /// "{player} got ¥N\nfor winning!" when there is prize money. The
-    /// trainer's own defeat speech would sit between them, but a doubles
-    /// session is built without the macro's `lose_text` (a documented gap).
+    /// same script the singles run): "Player defeated\n{CLASS} {NAME}!",
+    /// the trainer's own defeat speech (`STRINGID_TRAINER1LOSETEXT`, the
+    /// macro's `lose_text`), then "{player} got ¥N\nfor winning!" when there
+    /// is prize money.
     fn win_pages(&self) -> Vec<String> {
         let mut out = vec![format!("Player defeated\n{}!", self.trainer_name)];
+        if let Some(text) = &self.trainer_defeat_text {
+            out.extend(Self::text_boxes(text));
+        }
         let prize = self.prize();
         if prize > 0 {
             out.push(format!(
@@ -6662,6 +6691,15 @@ mod tests {
             "the port's own line is gone: {:?}",
             b.messages
         );
+        // M714: the macro's `lose_text` rides the middle page, split into the
+        // box's two rows the way the singles' `text_pages` does.
+        b.trainer_defeat_text = Some("You two are tough!\\pBetter luck\\nnext time.".into());
+        let pages = b.win_pages();
+        assert_eq!(pages.len(), 4, "defeated + two speech pages + prize: {pages:?}");
+        assert_eq!(pages[0], "Player defeated\nGIA & JES!");
+        assert_eq!(pages[1], "You two are tough!", "the speech's first page");
+        assert_eq!(pages[2], "Better luck\nnext time.", "the page after the pause");
+        assert!(pages[3].starts_with("RED got ¥"), "the prize last: {pages:?}");
     }
 
     /// Turn order: priority then speed across ALL four actions — the
