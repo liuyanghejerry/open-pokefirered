@@ -2561,13 +2561,20 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             if not booted:
                 m01_boot(g)
                 booted = True
-            # (6, 8): the tile the drive below leaves the player standing on.
-            # The ROM's savestate stands one tile north of it — on the
-            # doorstep (6, 7) its own door cutscene left it on — so our sprite
-            # draws a tile lower and the scene carries a ~101 px residual
-            # (docs/regression-m646; warping straight to (6, 7) re-fires the
-            # door in this build, which is its own thing to look at).
-            g.cmd(cmd="warp", map="PalletTown", x=6, y=8)
+            # (6, 8): the tile the ROM's savestate stands on (the doorstep
+            # (6, 7) is one tile north, and no longer re-fires the door on a
+            # warp, but it is a tile the scene does not want).
+            # The ROM's savestate came out of its own door cutscene: the
+            # player walked south off the doorstep and stands at (6, 8)
+            # *facing down*. A debug warp keeps whatever facing the drive had
+            # (after `m01_boot` that is the back of the player's head), and
+            # `face()` presses the d-pad — which would walk another tile. So
+            # the scene replays the cutscene's own last step: warped onto the
+            # doorstep, one step south, which is exactly where the ROM's
+            # savestate stands.
+            g.cmd(cmd="warp", map="PalletTown", x=6, y=7)
+            g.d.press("down")
+            g.step(18)
             g.step(24)
             # Pallet Town's flower tiles step on a 16-frame cycle, so the
             # capture runs a whole cycle and the comparison docks the phase.
