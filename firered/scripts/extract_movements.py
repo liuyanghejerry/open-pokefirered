@@ -37,6 +37,13 @@ MAPS = [
     "Route22",
     "SixIsland_DottedHole_SapphireRoom",
     "IndigoPlateau_Exterior",
+    # The early-game scenes the audit now covers (M746): the Cerulean rival's
+    # exit, Mt. Moon's fossil pair, Route 24's Rocket and Bill's teleporter —
+    # the four early maps whose runnable scripts name movements of their own.
+    "CeruleanCity",
+    "MtMoon_B2F",
+    "Route24",
+    "Route25_SeaCottage",
 ]
 
 # The shared script files that define movement labels outside
