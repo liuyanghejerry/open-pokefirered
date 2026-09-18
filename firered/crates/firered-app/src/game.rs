@@ -15964,6 +15964,13 @@ money: 3000,
         if !self.story_flags.iter().any(|f| f == flag) {
             self.story_flags.push(flag.to_string());
         }
+        // The one flag the field keeps its own copy of: `FLAG_SYS_B_DASH` is
+        // what the dash's own checks read in the ROM, so anything that sets it
+        // — the aide's corpus script (M751) or the port's own scene — grants
+        // the shoes in the port too.
+        if flag == "FLAG_SYS_B_DASH" {
+            self.running_shoes = true;
+        }
     }
 
     /// The debug channel's flag write (`{"cmd":"set_flag","name":…}`): the same
@@ -48353,18 +48360,11 @@ mod tests {
         g.enter_map("PewterCity", 45, 20);
         press(&mut g, GbButton::Right); // face the aide at (46,20)
         press(&mut g, GbButton::A);
+        // The handover is the aide's own script by now (M751): the exclamation,
+        // his walk over, three boxes, the key-item fanfare, his walk off and
+        // `setflag FLAG_SYS_B_DASH` — the shoes land at the *end* of it.
+        drive_scene(&mut g, 4000);
         assert!(g.running_shoes, "aide gives the shoes");
-        assert!(g.cutscene.is_some(), "the handover is a scene (M564)");
-        // Page it through: he talks, walks off, and is removed at the end.
-        let mut frames = 0;
-        while (g.cutscene.is_some() || g.dialogue.is_some()) && frames < 4000 {
-            if g.dialogue.is_some() {
-                press(&mut g, GbButton::A);
-            } else {
-                idle_frames(&mut g, 1);
-            }
-            frames += 1;
-        }
         assert!(
             !on_field(&g).any(|n| n.sprite_name == "scientist" && n.tile() == (46, 20)),
             "aide gone after the handover"
@@ -55721,6 +55721,15 @@ impl FireRedGame {
                 // Pewter City aide: hands over the RUNNING SHOES (FRLG
                 // EventScript_AideGiveRunningShoes full text chain).
                 if self.npcs[i].script == "PewterCity_EventScript_RunningShoesAide" {
+                    // Talked to (the walking-up triggers are the map's own
+                    // coord rows, below): the aide's script is
+                    // `setvar VAR_TEMP_1, 0` + `call …AideGiveRunningShoes` —
+                    // the ask, the `special` and the flag — and the executor
+                    // runs it whole (M751). The hand-written scene stays as the
+                    // fallback.
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     self.running_shoes_aide_scene(0);
                     return;
                 }
