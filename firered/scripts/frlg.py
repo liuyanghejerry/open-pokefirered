@@ -769,7 +769,7 @@ class Game:
 
     def in_battle_chain(self, s=None):
         s = s or self.st()
-        return s["mode"] in ("battle", "dbattle", "encounter", "sight")
+        return s["mode"] in ("battle", "dbattle", "encounter", "sight", "trainer_intro")
 
     def battle_loop(self, max_iters=200, item=None, floor=0.55, potions=2):
         """Play through an active battle by mashing A: FIGHT is the default
@@ -825,7 +825,7 @@ class Game:
                     self.tap("a")
                     continue
                 self.tap("a")
-            elif s["mode"] in ("encounter", "sight"):
+            elif s["mode"] in ("encounter", "sight", "trainer_intro"):
                 self.wait("battle", 600)
             else:
                 if fought:

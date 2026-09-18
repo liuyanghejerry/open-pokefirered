@@ -857,6 +857,22 @@ pub(crate) struct BattleIntro {
 /// battle's first 32 frames are the two gray blinks even when the body is not
 /// implemented yet.
 pub(crate) const INTRO_BLINK_FRAMES: u32 = 32;
+
+/// A trainer battle's own opening (M728): `CreateBattleStartTask(
+/// GetTrainerBattleTransition(), 0)` (`src/battle_setup.c:296`) plays the same
+/// `Task_Intro` blinks the wild encounters do, then the body the trainer row
+/// picked, then `FadeScreenBlack` hands the frame to the battle.
+pub(crate) struct TrainerIntro {
+    /// The body `sBattleTransitionTable_Trainer`'s row (or the trainer class's
+    /// own scene) picked.
+    transition: firered_data::battle_transition::Transition,
+    /// The intro's own frame counter: the first `INTRO_BLINK_FRAMES` are
+    /// `Task_Intro`, the rest the body.
+    frame: u32,
+    /// The body is over and `FadeScreenBlack` has run: this frame is the black
+    /// one, the next clears it and hands the frame to the battle.
+    faded: bool,
+}
 /// The `FRIENDSHIP_EVENT_*` rows `AdjustFriendship` reads
 /// (`include/constants/pokemon.h:215-224`, the delta table at
 /// src/pokemon.c:1618-1630). Only the ones the port's field code raises.
@@ -8554,6 +8570,11 @@ pub struct FireRedGame {
     /// GetWildBattleTransition(), 0)`, src/battle_setup.c:254): the pending
     /// (species, level) plus the transition body the tables picked (M723).
     encounter_intro: Option<BattleIntro>,
+    /// A trainer battle's own opening (M728): the battle itself is already up
+    /// (the scripts' `trainerbattle` wait and the port's own state key on it),
+    /// but the field keeps the frame until the ROM's transition has played —
+    /// `Task_Intro`'s two gray blinks, the row's body and `FadeScreenBlack`.
+    trainer_intro: Option<TrainerIntro>,
     /// A wild encounter fired this step: (species, level). Consumed by the
     /// battle screen.
     pub pending_encounter: Option<(String, u8)>,
@@ -8943,6 +8964,7 @@ money: 3000,
             fade_level: 0.0,
             fade_color: (0.0, 0.0, 0.0),
             encounter_intro: None,
+            trainer_intro: None,
             sight_anim: None,
             legendary_battle: false,
             pending_encounter: None,
@@ -9059,6 +9081,10 @@ money: 3000,
             "sight"
         } else if self.encounter_intro.is_some() {
             "encounter"
+        } else if self.trainer_intro.is_some() {
+            // A trainer battle's own opening (M728): the battle exists but the
+            // field still owns the frame.
+            "trainer_intro"
         } else if self.warp_anim.is_some() {
             "warp"
         } else if self.intro.is_some() {
@@ -9236,6 +9262,9 @@ money: 3000,
                 enc["phase"] = json!(intro.wipe.phase());
             }
             v["enc"] = enc;
+        }
+        if let Some(intro) = &self.trainer_intro {
+            v["tintro"] = json!({ "frame": intro.frame, "id": intro.transition.id() });
         }
         if let Some(d) = &self.dialogue {
             v["dlg"] = json!({ "page": d.page, "pages": d.pages.len(), "shown": d.revealed });
@@ -9751,6 +9780,7 @@ money: 3000,
         self.pouch = None;
         self.warp_anim = None;
         self.encounter_intro = None;
+        self.trainer_intro = None;
         self.sight_anim = None;
         self.fade_level = 0.0;
         self.enter_map(map, x, y);
@@ -19441,6 +19471,36 @@ money: 3000,
         // flagged trainers field two actives; the player answers with
         // party slots 0 and 1 (needs two healthy mons to accept).
         let is_double = db.get(trainer_id).map(|t| t.double_battle).unwrap_or(false);
+        // `CreateBattleStartTask(GetTrainerBattleTransition(), 0)`
+        // (src/battle_setup.c:296): the field keeps the frame while the same
+        // `Task_Intro` blinks every transition plays and the trainer row's own
+        // body run (M728). The row's pick is the level rule — the first
+        // `minPartyCount` mons' levels, 2 for a double battle and 1 otherwise,
+        // summed on both sides (`GetSumOfEnemyPartyLevel` / `GetSumOfPlayerPartyLevel`,
+        // :542-600) — over the map's transition type; the Elite Four's and the
+        // Champion's own scenes (`B_TRANSITION_LORELEI` … `BLUE`) are the port's
+        // recorded gap (`Transition::Mugshot`).
+        let transition = if class.contains("ELITE_FOUR") || class.contains("CHAMPION") {
+            firered_data::battle_transition::Transition::Mugshot
+        } else {
+            let (px, py) = self.actor.tile();
+            let kind = firered_data::battle_transition::kind_for_map(
+                firered_data::maps::GameMap::map_type(self.map.name()),
+                self.flash_active as u8,
+                firered_data::battle_bg::is_surfable(self.map.behavior_at(px, py)),
+            );
+            let n = if is_double { 2 } else { 1 };
+            let enemy_level: u8 = mons.iter().take(n).map(|m| m.level).sum();
+            let player_level: u32 = self
+                .party
+                .iter()
+                .filter(|m| m.hp > 0)
+                .take(n)
+                .map(|m| m.level as u32)
+                .sum();
+            firered_data::battle_transition::trainer_transition(kind, enemy_level, player_level)
+        };
+        self.trainer_intro = Some(TrainerIntro { transition, frame: 0, faded: false });
         if is_double && self.party.iter().filter(|m| m.hp > 0).count() >= 2 {
             let display = db
                 .get(trainer_id)
@@ -23483,6 +23543,25 @@ mod tests {
                 break;
             }
         }
+        pump_trainer_intro(g);
+    }
+
+    /// Idle out a trainer battle's own opening (M728): `Task_Intro`'s 32 blink
+    /// frames, the body (a recorded gap, so it is over at once) and its black
+    /// frame, until the battle screen owns the frame. Zero frames when no
+    /// intro is running.
+    fn pump_trainer_intro(g: &mut FireRedGame) {
+        if g.trainer_intro.is_none() {
+            return;
+        }
+        let mut input = InputState::new();
+        for _ in 0..120 {
+            input.begin_frame();
+            g.update(&input);
+            if g.trainer_intro.is_none() {
+                break;
+            }
+        }
     }
 
     /// Idle out the start-menu progressive draw (M269) if one just opened.
@@ -24736,6 +24815,7 @@ mod tests {
         pump_menu(g);
         pump_encounter(g);
         pump_sight(g);
+        pump_trainer_intro(g);
     }
 
     #[test]
@@ -25017,6 +25097,7 @@ mod tests {
         pump_menu_entry(g); // a page's own load + fade-in (M650/M651)
         pump_encounter(g); // an encounter press waits out the blink (M270)
         pump_sight(g); // a sight press waits out the "!" + walk (M273)
+        pump_trainer_intro(g); // a trainer battle's own opening (M728)
     }
 
     /// Walk the START menu to BAG and open it, waiting out the screen's whole
@@ -40044,6 +40125,77 @@ mod tests {
         assert_eq!(rolled, Some(("UNOWN".to_string(), 25)));
     }
 
+    /// A trainer battle's own opening (M728): `CreateBattleStartTask(
+    /// GetTrainerBattleTransition(), 0)` plays the same `Task_Intro` blinks a
+    /// wild encounter does, then the row's body and `FadeScreenBlack` — and the
+    /// battle the port built waits behind all of it.
+    #[test]
+    fn trainer_battle_intro_runs_the_blinks_then_hands_over() {
+        let mut g = game_on("Route3", 24, 10);
+        g.start_trainer_battle("BUG_CATCHER_RICK"); // WEEDLE/CATERPIE L6
+        assert!(g.battle.is_some(), "the battle is built up front");
+        assert!(g.trainer_intro.is_some(), "the field keeps the frame");
+        let mut frames = 0;
+        let mut input = InputState::new();
+        loop {
+            input.begin_frame();
+            g.update(&input);
+            frames += 1;
+            if g.trainer_intro.is_none() {
+                break;
+            }
+            assert!(frames < 60, "the intro never ended");
+        }
+        // `Task_Intro`'s 32 blink frames, then the body (a recorded gap — the
+        // ball trail has no port yet, so it is over at once) and one black
+        // frame of `FadeScreenBlack`.
+        assert_eq!(frames, 34, "32 blinks, the body and the blackout");
+        assert_eq!(g.fade_level, 0.0, "the blackout is over");
+        assert!(g.battle.is_some(), "the battle takes the frame next");
+    }
+
+    /// `GetTrainerBattleTransition`'s own row pick (`src/battle_setup.c:627-
+    /// 658`): the enemy's first `minPartyCount` mons' levels against the
+    /// player's same count, on the map's own transition type — and
+    /// `minPartyCount` is 2 for a double battle, so both sides count two.
+    #[test]
+    fn trainer_battle_intro_picks_the_row_by_levels() {
+        let body = |g: &FireRedGame| {
+            g.trainer_intro
+                .as_ref()
+                .expect("an intro is rolling")
+                .transition
+        };
+        // A L6 BUG_CATCHER against the L5 starter: 6 is not below 5, so the
+        // NORMAL row's *second* body (ANGLED_WIPES).
+        let mut g = game_on("Route3", 24, 10);
+        g.start_trainer_battle("BUG_CATCHER_RICK");
+        assert_eq!(body(&g), firered_data::battle_transition::Transition::AngledWipes);
+        // The same trainer against a L30 lead takes the first body, the
+        // POKEBALLS_TRAIL.
+        let mut g = game_on("Route3", 24, 10);
+        g.party[0].level = 30;
+        g.start_trainer_battle("BUG_CATCHER_RICK");
+        assert_eq!(body(&g), firered_data::battle_transition::Transition::PokeballsTrail);
+        // The double battle counts two on both sides: the couple's NIDORAN_M
+        // and NIDORAN_F are L24 each (48 together), so a L30 lead alone would
+        // read as the first body while the ROM's own rule reads the L5 backup
+        // too (35) and picks the second (NORMAL's ANGLED_WIPES).
+        let mut g = game_on("Route3", 24, 10);
+        g.party[0].level = 30;
+        g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 5, &["TACKLE"]));
+        g.start_trainer_battle("YOUNG_COUPLE_GIA_JES");
+        assert_eq!(body(&g), firered_data::battle_transition::Transition::AngledWipes);
+        // A cave map reads through the CAVE row instead: the same couple in
+        // Mt. Moon takes the row's second body, BIG_POKEBALL (the port still
+        // owes both of that row's bodies).
+        let mut g = game_on("MtMoon_1F", 5, 5);
+        g.party[0].level = 30;
+        g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 5, &["TACKLE"]));
+        g.start_trainer_battle("YOUNG_COUPLE_GIA_JES");
+        assert_eq!(body(&g), firered_data::battle_transition::Transition::BigPokeball);
+    }
+
     /// M319: the Route 12 young couple (trainerbattle_double) opens the
     /// doubles skeleton — both actives out, the singles engine untouched.
     #[test]
@@ -50518,11 +50670,19 @@ impl FireRedGame {
                     // — the tile the player stands on.
                     firered_data::battle_bg::is_surfable(self.map.behavior_at(px, py)),
                 );
-                let sum: u32 = self.party.iter().map(|m| m.level as u32).sum();
+                // `GetSumOfPlayerPartyLevel(1)` (src/battle_setup.c:542-556):
+                // the level of the first *healthy* party mon — not the whole
+                // party's sum, and a fainted lead does not count.
+                let lead_level: u32 = self
+                    .party
+                    .iter()
+                    .find(|m| m.hp > 0)
+                    .map(|m| m.level as u32)
+                    .unwrap_or(0);
                 let transition = firered_data::battle_transition::wild_transition(
                     kind,
                     pair.1,
-                    sum,
+                    lead_level,
                 );
                 self.encounter_intro = Some(BattleIntro {
                     pair,
@@ -50591,6 +50751,36 @@ impl FireRedGame {
                     self.start_wild_battle(&pair.0, pair.1);
                 }
             }
+            return;
+        }
+
+        // A trainer battle's own opening owns the frame (M728): the battle is
+        // already built, but `CreateBattleStartTask` plays `Task_Intro`'s two
+        // gray blinks and the row's body first, and the player's input is dead
+        // until `FadeScreenBlack` hands the frame over.
+        if let Some(intro) = &mut self.trainer_intro {
+            intro.frame += 1;
+            if intro.frame <= INTRO_BLINK_FRAMES {
+                let gray = 11.0 / 31.0; // RGB(11,11,11) 5-bit
+                let phase = intro.frame % 16; // 1..=8 rising, 9..=16 falling
+                let tri =
+                    if phase <= 8 { phase as f32 / 8.0 } else { (16.0 - phase as f32) / 8.0 };
+                self.fade_level = tri;
+                self.fade_color = (gray, gray, gray);
+                return;
+            }
+            // The bodies themselves are the recorded gap (POKEBALLS_TRAIL and
+            // the row's other picks have no port yet), so the body is over at
+            // once and only its `FadeScreenBlack` shows — the same shape the
+            // wild bodies without a port play.
+            if !intro.faded {
+                intro.faded = true;
+                self.fade_level = 1.0;
+                self.fade_color = (0.0, 0.0, 0.0);
+                return;
+            }
+            self.fade_level = 0.0;
+            self.trainer_intro = None;
             return;
         }
 
@@ -54475,11 +54665,15 @@ impl FireRedGame {
             return;
         }
         // Battle replaces the overworld screen — its own exit fade included
-        // (`BeginFastPaletteFade(3)`, M715).
-        if let Some(b) = self.battle.as_mut() {
-            b.draw(fb);
-            self.apply_palette_fade(fb);
-            return;
+        // (`BeginFastPaletteFade(3)`, M715). While a trainer battle's own
+        // opening plays the battle is already built but must not draw yet: the
+        // field keeps the frame (M728).
+        if self.trainer_intro.is_none() {
+            if let Some(b) = self.battle.as_mut() {
+                b.draw(fb);
+                self.apply_palette_fade(fb);
+                return;
+            }
         }
         // Name-entry overlay covers the screen.
         if let Some(entry) = &self.name_entry {

@@ -326,7 +326,7 @@ def league_endgame(s):
                 else:
                     g.tap("a")
                     force_a = False
-            elif mode in ("encounter", "sight"):
+            elif mode in ("encounter", "sight", "trainer_intro"):
                 g.wait("battle", 600)
             elif mode == "dialog":
                 # The win's own message box (a TM hand-over, the champion's
@@ -945,9 +945,9 @@ def route14_twins(s):
         g.face("up")
         g.d.press("up")
         g.step(20)
-        if g.st()["mode"] in ("battle", "dbattle", "sight", "encounter"):
+        if g.st()["mode"] in ("battle", "dbattle", "sight", "encounter", "trainer_intro"):
             break
-    require(g.st()["mode"] in ("battle", "dbattle", "sight", "encounter"),
+    require(g.st()["mode"] in ("battle", "dbattle", "sight", "encounter", "trainer_intro"),
             f"the twins never noticed us: {g.st()['mode']}")
     g.wait("battle", 900)
     require(g.st()["mode"] == "dbattle",
@@ -964,7 +964,7 @@ def route14_twins(s):
     g.face("up")
     g.d.press("up")
     g.step(40)
-    require(g.st()["mode"] not in ("battle", "dbattle", "sight"),
+    require(g.st()["mode"] not in ("battle", "dbattle", "sight", "encounter", "trainer_intro"),
             f"the twins re-challenged: {g.st()['mode']}")
 
 
