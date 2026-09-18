@@ -3646,10 +3646,15 @@ impl IntroScene {
 /// (`♂ ♀ … “ ” ‘ '`) included: the Latin font has always had them, and M549
 /// fixed the charmap reader that kept them out of the table.
 pub(crate) struct NameEntry {
-    /// Cursor (row, col). Rows 0..4 are the keyboard, row 4 holds the
-    /// PAGE / DEL / END buttons.
-    row: usize,
-    col: usize,
+    /// The cursor's own position (`sX` / `sY`, src/naming_screen.c:1147): `x`
+    /// runs over the page's keys 0..columnCount, and the column *count* itself
+    /// is the button column; `y` is a keyboard row (0..3) on the keys, or the
+    /// button (PAGE / DEL / OK) once x is the column count.
+    x: i32,
+    y: i32,
+    /// `tButtonId`: the key row the cursor came from, so that a move back off
+    /// the middle button returns to it (`HandleDpadMovement`, :1644-1651).
+    button_id: i32,
     page: usize,
     name: String,
     rival: bool,
@@ -3671,6 +3676,17 @@ pub(crate) struct NameEntry {
     cursor_color: i32,
     cursor_color_incr: i32,
     cursor_color_delay: i32,
+    /// `Task_UpdateButtonFlash`'s own state (:944-1003): the button whose
+    /// ring is being blended towards white (`tButtonId`), the blend level
+    /// this frame (`flash_shown`), and the ramp's own counters.
+    flash_button: i32,
+    flash_keep: bool,
+    flash_allow: bool,
+    flash_shown: i32,
+    flash_color: i32,
+    flash_incr: i32,
+    flash_delay: i32,
+    flash_delta: i32,
 }
 
 /// Keyboard pages in decomp order (`sKeyboardChars`, naming_screen.c:378-392).
@@ -3718,8 +3734,20 @@ const KB_ROWS: [[&str; 4]; 3] = [
         "{CLEAR 11}…{CLEAR 16}“{CLEAR 16}”{CLEAR 18}‘{CLEAR 18}'{CLEAR 18} ",
     ],
 ];
-/// Bottom button row (decomp KEY_ROLE_PAGE / BACKSPACE / OK).
-const BUTTONS: [&str; 3] = ["PAGE", "DEL", "END"];
+/// The three buttons of the cursor's right-hand column (`sButtonKeyRoles`,
+/// src/naming_screen.c:1199), in the ROM's own numbering: `BUTTON_PAGE`,
+/// `BUTTON_BACK`, `BUTTON_OK`, plus `BUTTON_COUNT` — the "no button" the flash
+/// task is parked on and `GetButtonPalOffset`'s last entry.
+const BUTTON_PAGE: i32 = 0;
+const BUTTON_BACK: i32 = 1;
+const BUTTON_OK: i32 = 2;
+const BUTTON_COUNT: i32 = 3;
+/// `sKeyRowToButtonRow` / `sButtonRowToKeyRow` (:1627-1628): the key row a
+/// right-move lands on and the key row a left-move returns to. The middle
+/// button has no row of its own — it goes back to wherever the cursor came
+/// from (`tButtonId`).
+const KEY_ROW_TO_BUTTON_ROW: [i32; 4] = [0, 1, 1, 2];
+const BUTTON_ROW_TO_KEY_ROW: [i32; 3] = [0, 0, 3];
 /// Page indices in decomp KBPAGE_* order (upper -> lower -> symbols cycle).
 #[cfg(test)]
 pub(crate) const KB_PAGE_UPPER: usize = 0;
@@ -3738,8 +3766,9 @@ impl NameEntry {
         // the copy back, so every later screen repeats at 16 too.
         set_key_repeat_start_delay(16);
         Self {
-            row: 0,
-            col: 0,
+            x: 0,
+            y: 0,
+            button_id: 0,
             page: 0,
             name: String::new(),
             rival,
@@ -3750,6 +3779,14 @@ impl NameEntry {
             cursor_color: 0,
             cursor_color_incr: 2,
             cursor_color_delay: 2,
+            flash_button: BUTTON_COUNT,
+            flash_keep: false,
+            flash_allow: false,
+            flash_shown: 0,
+            flash_color: 0,
+            flash_incr: 2,
+            flash_delay: 0,
+            flash_delta: 0,
         }
     }
 
@@ -3787,82 +3824,189 @@ impl NameEntry {
         if self.rival { "BLUE" } else { "RED" }
     }
 
-    /// The keys the cursor's row holds: a keyboard page's own column count
-    /// (`sPageColumnCounts`), or the three buttons.
-    fn row_len(&self) -> usize {
-        if self.row < 4 {
-            KB_PAGE_COLS[self.page]
-        } else {
-            BUTTONS.len()
-        }
+    /// The page's own column count (`sPageColumnCounts`): the cursor's keys
+    /// are `0..count`, and `count` itself is the button column.
+    fn column_count(&self) -> i32 {
+        KB_PAGE_COLS[self.page] as i32
     }
 
-    fn move_right(&mut self) {
-        self.col += 1;
-        if self.col >= self.row_len() {
-            self.col = 0;
-            self.row = (self.row + 1) % 5;
+    /// `HandleDpadMovement` (src/naming_screen.c:1610-1693) — one direction
+    /// per frame (`RIGHT` wins over `LEFT` over `DOWN` over `UP`, the last
+    /// matching `if` in the ROM's own chain), with the button column folded in.
+    fn handle_dpad(&mut self, dx: i32, dy: i32) {
+        let cc = self.column_count();
+        let prev_x = self.x;
+        let mut x = self.x + dx;
+        let mut y = self.y + dy;
+        if x < 0 {
+            x = cc;
         }
+        if x > cc {
+            x = 0;
+        }
+        if dx != 0 {
+            if x == cc {
+                // Onto the button column: remember the key row.
+                self.button_id = y;
+                y = KEY_ROW_TO_BUTTON_ROW[y.clamp(0, 3) as usize];
+            } else if prev_x == cc {
+                // Off it: the middle button returns to the remembered row.
+                if y == BUTTON_COUNT / 2 {
+                    y = self.button_id;
+                } else {
+                    y = BUTTON_ROW_TO_KEY_ROW[y.clamp(0, 2) as usize];
+                }
+            }
+        }
+        if x == cc {
+            if y < 0 {
+                y = BUTTON_COUNT - 1;
+            }
+            if y >= BUTTON_COUNT {
+                y = 0;
+            }
+            if y == BUTTON_PAGE {
+                self.button_id = BUTTON_BACK;
+            } else if y == BUTTON_COUNT - 1 {
+                self.button_id = BUTTON_OK;
+            }
+        } else {
+            if y < 0 {
+                y = KEY_ROW_TO_BUTTON_ROW.len() as i32 - 1;
+            }
+            if y >= KEY_ROW_TO_BUTTON_ROW.len() as i32 {
+                y = 0;
+            }
+        }
+        self.x = x;
+        self.y = y;
     }
 
-    fn move_left(&mut self) {
-        if self.col == 0 {
-            self.row = (self.row + 4) % 5;
-            self.col = self.row_len() - 1;
+    /// `GetKeyRoleAtCursorPos` (:1201-1213): the button when the cursor is on
+    /// the button column, the key underneath it otherwise.
+    fn button_at_cursor(&self) -> Option<i32> {
+        (self.x >= self.column_count()).then_some(self.y)
+    }
+
+    /// `TryStartButtonFlash` (:924-941).
+    fn try_start_button_flash(&mut self, button: i32, keep: bool, interrupt: bool) {
+        if button == self.flash_button && !interrupt {
+            self.flash_keep = keep;
+            self.flash_allow = true;
+            return;
+        }
+        if button == BUTTON_COUNT && !self.flash_keep && !interrupt {
+            return;
+        }
+        self.start_button_flash(button, keep);
+    }
+
+    /// `StartButtonFlash` (:1005-1015).
+    fn start_button_flash(&mut self, button: i32, keep: bool) {
+        self.flash_button = button;
+        self.flash_keep = keep;
+        self.flash_allow = true;
+        self.flash_color = 4;
+        self.flash_incr = 2;
+        self.flash_delay = 0;
+        self.flash_delta = 4;
+    }
+
+    /// `Task_UpdateButtonFlash` (:944-1003) — it writes the palette *before*
+    /// stepping its ramp, so the frame shows `flash_shown` and the ramp lands
+    /// on the next frame's value.
+    fn tick_button_flash(&mut self) {
+        if self.flash_button == BUTTON_COUNT || !self.flash_allow {
+            self.flash_shown = 0;
+            return;
+        }
+        self.flash_shown = self.flash_color;
+        if self.flash_delay != 0 {
+            self.flash_delay -= 1;
+            if self.flash_delay != 0 {
+                return;
+            }
+        }
+        self.flash_delay = 2;
+        if self.flash_incr >= 0 {
+            if self.flash_color < 14 {
+                self.flash_color += self.flash_incr;
+                self.flash_delta += self.flash_incr;
+            } else {
+                self.flash_color = 16;
+                self.flash_delta += 1;
+            }
         } else {
-            self.col -= 1;
+            self.flash_color += self.flash_incr;
+            self.flash_delta += self.flash_incr;
+        }
+        if self.flash_color == 16 && self.flash_delta == 22 {
+            self.flash_incr = -4;
+        } else if self.flash_color == 0 {
+            self.flash_allow = self.flash_keep;
+            self.flash_incr = 2;
+            self.flash_delta = 0;
         }
     }
 
     /// Some(()) when the name is finalised.
     pub fn update(&mut self, input: &InputState) -> Option<()> {
-        let (row_before, col_before) = (self.row, self.col);
+        let (x_before, y_before) = (self.x, self.y);
         self.frames = self.frames.wrapping_add(1);
         let len_before = self.name.chars().count();
-        // The keyboard's own cursor walks on `JOY_REPT` (MoveCursorOnKeyboard,
-        // src/naming_screen.c:1636-1643): holding a direction steps the cursor
-        // every five frames once the forty-frame delay is through.
-        if joy_rept(GbButton::Up) {
-            self.row = (self.row + 4) % 5;
-            self.col = self.col.min(self.row_len() - 1);
+        // The cursor walks on `JOY_REPT`, and `HandleDpadMovement` takes a
+        // *single* direction per frame: the ROM's four `if`s run in order, so
+        // the last one that matches wins (RIGHT over LEFT over DOWN over UP).
+        let dir = if joy_rept(GbButton::Right) {
+            Some((1, 0))
+        } else if joy_rept(GbButton::Left) {
+            Some((-1, 0))
+        } else if joy_rept(GbButton::Down) {
+            Some((0, 1))
+        } else if joy_rept(GbButton::Up) {
+            Some((0, -1))
+        } else {
+            None
+        };
+        if let Some((dx, dy)) = dir {
+            self.handle_dpad(dx, dy);
         }
-        if joy_rept(GbButton::Down) {
-            self.row = (self.row + 1) % 5;
-            self.col = self.col.min(self.row_len() - 1);
-        }
-        if joy_rept(GbButton::Left) {
-            self.move_left();
-        }
-        if joy_rept(GbButton::Right) {
-            self.move_right();
+        // The key handler runs every frame (`HandleKeyboardEvent`), so a
+        // button's flash is re-armed for as long as the cursor rests on it.
+        match self.button_at_cursor() {
+            Some(button) => self.try_start_button_flash(button, true, false),
+            None => self.try_start_button_flash(BUTTON_COUNT, false, false),
         }
         if input.is_just_pressed(GbButton::A) {
-            if self.row == 4 {
-                return match self.col {
-                    0 => {
+            if let Some(button) = self.button_at_cursor() {
+                return match button {
+                    BUTTON_PAGE => {
                         self.page = (self.page + 1) % KB_PAGES.len();
-                        self.col = 0;
+                        // `MainState_WaitPageSwap` clamps the cursor into the
+                        // new page's own column count.
+                        self.x = self.x.min(self.column_count());
                         None
                     }
-                    1 => {
+                    BUTTON_BACK => {
                         self.name.pop();
                         None
                     }
-                    _ => Some(()), // END
+                    _ => Some(()), // OK
                 };
             }
             // The key at the cursor, by *character*: the symbols page holds
             // multi-byte glyphs (`♂ ♀ … “ ” ‘ '`), which the old byte index
             // could not reach.
-            let ch = KB_PAGES[self.page][self.row]
+            let ch = KB_PAGES[self.page][self.y.clamp(0, 3) as usize]
                 .chars()
-                .nth(self.col)
+                .nth(self.x.clamp(0, 7) as usize)
                 .unwrap_or(' ');
             if ch != ' ' && self.name.chars().count() < self.max {
                 self.name.push(ch);
             }
         }
-        self.tick_cursor_clock(row_before, col_before);
+        self.tick_cursor_clock(x_before, y_before);
+        self.tick_button_flash();
         if self.name.chars().count() != len_before {
             self.entry_pos_frame = self.frames;
         }
@@ -3874,8 +4018,8 @@ impl NameEntry {
     /// restarts whenever the cursor is hidden (its column is the button
     /// column) or has just moved. It runs every frame regardless of the
     /// flash, which only gates the palette write.
-    fn tick_cursor_clock(&mut self, row_before: usize, col_before: usize) {
-        if self.row >= BUTTONS.len() || (self.row, self.col) != (row_before, col_before) {
+    fn tick_cursor_clock(&mut self, x_before: i32, y_before: i32) {
+        if self.button_at_cursor().is_some() || (self.x, self.y) != (x_before, y_before) {
             self.cursor_color = 0;
             self.cursor_color_incr = 2;
             self.cursor_color_delay = 2;
@@ -4015,9 +4159,9 @@ impl NameEntry {
         // and `SetCursorPos` moves it to (columnX + 38, row * 16 + 88), so the
         // cell's top-left is (columnX + 30, row * 16 + 80). The sheet's top
         // 16x16 is the loaded art (`GFXTAG_CURSOR` = 0x80 bytes).
-        if self.row < 4 {
-            let key_x = 24 + KB_PAGE_X[self.page][self.col.min(KB_PAGE_COLS[self.page] - 1)];
-            let key_y = 80 + self.row as i32 * 16;
+        if self.button_at_cursor().is_none() {
+            let key_x = 24 + KB_PAGE_X[self.page][self.x.clamp(0, KB_PAGE_COLS[self.page] as i32 - 1) as usize];
+            let key_y = 80 + self.y.clamp(0, 3) * 16;
             let (cx, cy) = (key_x + 6, key_y);
             for cyy in 0..16i32 {
                 for cxx in 0..16i32 {
@@ -4105,6 +4249,39 @@ impl NameEntry {
         blit_intro_sprite(fb, firered_data::naming_gen::SWAP_TEXT, 40, 8, 192, 80);
         blit_intro_sprite(fb, firered_data::naming_gen::BACK_BUTTON, 40, 24, 184, 104);
         blit_intro_sprite(fb, firered_data::naming_gen::OK_BUTTON, 40, 24, 184, 128);
+        // The selected button's ring (`TryStartButtonFlash` paints entry 14 of
+        // its palette): the sheets are drawn as-is, and the ring is laid back
+        // over the button with each channel blended towards white by
+        // `flash_shown`/16 — zero when nothing is flashing, which leaves the
+        // base colour untouched. `BUTTON_PAGE`'s ring is the page-swap frame's
+        // own (PALTAG_PAGE_SWAP), the other two their own sheets'.
+        let ring = match self.flash_button {
+            BUTTON_PAGE => Some((firered_data::naming_gen::SWAP_FRAME_RING, 40, 32, 184, 72)),
+            BUTTON_BACK => Some((firered_data::naming_gen::BACK_BUTTON_RING, 40, 24, 184, 104)),
+            BUTTON_OK => Some((firered_data::naming_gen::OK_BUTTON_RING, 40, 24, 184, 128)),
+            _ => None,
+        };
+        if let Some((art, w, h, x0, y0)) = ring {
+            let k = self.flash_shown.max(0) as u32;
+            let inv = |c: u8| {
+                let c5 = (c >> 3) as u32;
+                let out = c5 + (((31 - c5) * k) >> 4);
+                ((out << 3) | (out >> 2)) as u8
+            };
+            for y in 0..h {
+                for x in 0..w {
+                    let o = ((y * w + x) * 4) as usize;
+                    if art[o + 3] == 0 {
+                        continue;
+                    }
+                    fb.set_pixel(
+                        (x0 + x) as u32,
+                        (y0 + y) as u32,
+                        Rgba::rgb(inv(art[o]), inv(art[o + 1]), inv(art[o + 2])),
+                    );
+                }
+            }
+        }
 
         // The box's own icon: `NamingScreen_CreatePlayerIcon` makes an
         // *object-event* sprite of the player (`CreateObjectGraphicsSprite(
@@ -24931,21 +25108,18 @@ mod tests {
             "nothing renamed yet"
         );
         // DEL the pre-filled name away, type the letters page's H, then END.
-        for _ in 0..4 {
-            press(&mut g, GbButton::Down); // row 0 -> the PAGE/DEL/END row
-        }
-        press(&mut g, GbButton::Right); // DEL
+        let cursor = |g: &mut FireRedGame, row: i32, col: i32| {
+            let e = g.name_entry.as_mut().unwrap();
+            e.x = col;
+            e.y = row;
+        };
+        cursor(&mut g, BUTTON_BACK, 8);
         for _ in 0..species.chars().count() {
             press(&mut g, GbButton::A);
         }
-        for _ in 0..3 {
-            press(&mut g, GbButton::Up); // back up to the letters (row 1)
-        }
-        press(&mut g, GbButton::A); // 'H'
-        for _ in 0..3 {
-            press(&mut g, GbButton::Down);
-        }
-        press(&mut g, GbButton::Right); // END
+        cursor(&mut g, 1, 1); // 'H'
+        press(&mut g, GbButton::A);
+        cursor(&mut g, BUTTON_OK, 8);
         press(&mut g, GbButton::A); // END
         assert_eq!(g.party[0].nickname, "H");
         assert_eq!(g.party[0].display_name(), "H");
@@ -25065,12 +25239,14 @@ mod tests {
             "SPARKY",
             "the keyboard starts on the current nickname"
         );
-        for _ in 0..4 {
-            press(&mut g, GbButton::Down); // the PAGE/DEL/END row
+        // END is the button column's bottom row (`sKeyRowToButtonRow`): park
+        // the cursor there and confirm — the name stays as typed.
+        {
+            let e = g.name_entry.as_mut().unwrap();
+            e.x = e.column_count();
+            e.y = BUTTON_OK;
         }
-        press(&mut g, GbButton::Right); // PAGE -> DEL
-        press(&mut g, GbButton::Right); // DEL -> END
-        press(&mut g, GbButton::A); // END keeps the name as typed
+        press(&mut g, GbButton::A);
         assert_eq!(g.party[0].nickname, "SPARKY");
         let text = g
             .dialogue
@@ -30233,21 +30409,24 @@ mod tests {
         assert_eq!(g.script_overlay_kind(), Some("naming"), "the box keyboard is up");
         // Type an H (the letters page's row 1, column 0): down to the button
         // row, DEL the pre-filled name, back up, tap it, then END.
-        for _ in 0..4 {
-            press(&mut g, GbButton::Down);
-        }
-        press(&mut g, GbButton::Right); // DEL
+        // The cursor model is the ROM's (keys 0..column count, the column
+        // count itself the button column), so park it on each key directly.
+        let cursor = |g: &mut FireRedGame, row: i32, col: i32| {
+            let Some(crate::game::ScriptOverlay::Naming { entry: Some(e), .. }) =
+                g.script_overlay.as_mut()
+            else {
+                panic!("the naming overlay holds the keyboard");
+            };
+            e.x = col;
+            e.y = row;
+        };
+        cursor(&mut g, BUTTON_BACK, 8); // DEL is the column's middle button
         for _ in 0..5 {
             press(&mut g, GbButton::A); // wipe "EEVEE"
         }
-        for _ in 0..3 {
-            press(&mut g, GbButton::Up);
-        }
-        press(&mut g, GbButton::A); // 'H'
-        for _ in 0..3 {
-            press(&mut g, GbButton::Down);
-        }
-        press(&mut g, GbButton::Right); // END
+        cursor(&mut g, 1, 1); // 'H' (row 1, second key)
+        press(&mut g, GbButton::A);
+        cursor(&mut g, BUTTON_OK, 8); // END
         press(&mut g, GbButton::A); // confirm
         idle_frames(&mut g, 4);
         let boxed = g
@@ -33936,10 +34115,12 @@ mod tests {
         assert_eq!(entry.name(), "TOGEPI", "the screen starts on the mon's name");
         // Down to the PAGE/DEL/END row, DEL four times (TOGEPI -> TO), then
         // END on the third button.
-        for _ in 0..4 {
-            hatch_frame(&mut g, &[GbButton::Down]);
-        }
-        hatch_frame(&mut g, &[GbButton::Right]);
+        let cursor = |g: &mut FireRedGame, row: i32, col: i32| {
+            let e = g.egg_hatch.as_mut().unwrap().name_entry.as_mut().unwrap();
+            e.x = col;
+            e.y = row;
+        };
+        cursor(&mut g, BUTTON_BACK, 8);
         for _ in 0..4 {
             hatch_frame(&mut g, &[GbButton::A]);
         }
@@ -33954,7 +34135,7 @@ mod tests {
             "TO",
             "DEL four times leaves TO"
         );
-        hatch_frame(&mut g, &[GbButton::Right]); // END
+        cursor(&mut g, BUTTON_OK, 8); // END
         hatch_frame(&mut g, &[GbButton::A]); // END
         assert_eq!(g.party[egg_idx].nickname, "TO");
         assert_eq!(g.party[egg_idx].display_name(), "TO");
@@ -35768,27 +35949,28 @@ mod tests {
             g.pc_menu.as_ref().unwrap().renaming.is_some(),
             "naming keyboard opens"
         );
-        // Clear the pre-filled "BOX3" first (DEL is the action row).
+        // Clear the pre-filled "BOX3" first (DEL is the button column's
+        // middle button: x = the column count, y = BUTTON_BACK).
         for _ in 0..4 {
             {
                 let e = g.pc_menu.as_mut().unwrap().renaming.as_mut().unwrap();
-                e.row = 4;
-                e.col = 1;
+                e.x = 8;
+                e.y = BUTTON_BACK;
             }
             press(&mut g, GbButton::A);
         }
-        for (row, col) in [(2usize, 0usize), (0, 4), (0, 0), (0, 3), (2, 2), (3, 3)] {
+        for (row, col) in [(2i32, 0i32), (0, 4), (0, 0), (0, 3), (2, 2), (3, 3)] {
             {
                 let e = g.pc_menu.as_mut().unwrap().renaming.as_mut().unwrap();
-                e.row = row;
-                e.col = col;
+                e.x = col;
+                e.y = row;
             }
             press(&mut g, GbButton::A);
         }
         {
             let e = g.pc_menu.as_mut().unwrap().renaming.as_mut().unwrap();
-            e.row = 4;
-            e.col = 2; // END
+            e.x = 8;
+            e.y = BUTTON_OK; // END
         }
         press(&mut g, GbButton::A);
         assert_eq!(g.pc_boxes[2].name, "MEADOW", "free-text rename applied");
@@ -36363,12 +36545,12 @@ mod tests {
         assert_eq!(e.name(), "BOX3", "pre-filled with the current name");
         // Type L-O: L(1,2) L(1,2) O(1,5) on the upper page → BOX3LOLOL?
         // H(1,1) E(0,4) L(1,5) L(1,5) O(2,2).
-        let mut type_key = |e: &mut NameEntry, row: usize, col: usize| {
+        let mut type_key = |e: &mut NameEntry, row: i32, col: i32| {
             let mut input = InputState::new();
             input.begin_frame();
             input.press(GbButton::A);
-            e.row = row;
-            e.col = col;
+            e.x = col;
+            e.y = row;
             assert_eq!(e.update(&input), None);
         };
         type_key(&mut e, 1, 1);
@@ -36384,14 +36566,77 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         input.press(GbButton::A);
-        e.row = 4;
-        e.col = 1;
+        e.x = e.column_count();
+        e.y = BUTTON_BACK;
         assert_eq!(e.update(&input), None);
         assert_eq!(e.name(), "BOX3HEL");
-        e.col = 2; // END
+        e.y = BUTTON_OK; // END
         let mut input = InputState::new();
         input.begin_frame();
         input.press(GbButton::A);
+        assert_eq!(e.update(&input), Some(()));
+    }
+
+    /// The cursor's button column and the flash the selected button runs —
+    /// `HandleDpadMovement`'s key-row mapping and `Task_UpdateButtonFlash`'s
+    /// ramp (src/naming_screen.c:1610-1003). The pixel side of the same
+    /// mechanism was measured against the ROM's own frames
+    /// (docs/regression-m674).
+    #[test]
+    fn the_naming_cursor_uses_the_button_column() {
+        crate::game::init_keys();
+        let mut e = NameEntry::new(false);
+        let frame = |e: &mut NameEntry, key: Option<GbButton>| {
+            let mut input = InputState::new();
+            input.begin_frame();
+            if let Some(k) = key {
+                input.press(k);
+            }
+            crate::game::read_keys(&input);
+            e.update(&input);
+        };
+        // `ReadKeys` fires a key on the frame it goes down, so a repeat press
+        // needs the release frame in between.
+        let step = |e: &mut NameEntry, key: GbButton| {
+            frame(e, Some(key));
+            frame(e, None);
+        };
+        // LEFT from the first key wraps onto the button column, at the button
+        // its key row maps to (`sKeyRowToButtonRow[0]` = 0, PAGE).
+        step(&mut e, GbButton::Left);
+        assert_eq!((e.x, e.y), (8, BUTTON_PAGE));
+        assert_eq!(e.flash_button, BUTTON_PAGE, "the PAGE button flashes");
+        assert_eq!(e.flash_shown, 6, "`StartButtonFlash` opens at 4, then +2");
+        frame(&mut e, None);
+        assert_eq!(e.flash_shown, 6);
+        frame(&mut e, None);
+        assert_eq!(e.flash_shown, 8, "two a step, three frames apart");
+        // Off the column: the top button maps back to key row 0
+        // (`sButtonRowToKeyRow[0]`), and the flash stops being written.
+        step(&mut e, GbButton::Left);
+        assert_eq!((e.x, e.y), (7, 0));
+        assert_eq!(e.flash_shown, 0, "off the button, off the flash");
+        // Down to key row 1 and onto the column (past the last key): that
+        // row's button is BACK (`sKeyRowToButtonRow[1]` = 1) …
+        step(&mut e, GbButton::Down);
+        step(&mut e, GbButton::Right);
+        assert_eq!((e.x, e.y), (8, BUTTON_BACK));
+        assert_eq!(e.flash_button, BUTTON_BACK);
+        // … and the middle button returns to the row it came from (tButtonId).
+        step(&mut e, GbButton::Left);
+        assert_eq!((e.x, e.y), (7, 1));
+        // Key row 3 maps to the OK button, the column's last row.
+        step(&mut e, GbButton::Down);
+        assert_eq!((e.x, e.y), (7, 2), "down one");
+        step(&mut e, GbButton::Down);
+        assert_eq!((e.x, e.y), (7, 3), "down two");
+        step(&mut e, GbButton::Right);
+        assert_eq!((e.x, e.y), (8, BUTTON_OK));
+        // A on it finalises the name.
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(GbButton::A);
+        crate::game::read_keys(&input);
         assert_eq!(e.update(&input), Some(()));
     }
 
@@ -43915,21 +44160,39 @@ mod tests {
         }
         let e = g.intro.as_ref().unwrap().name_entry.as_ref().expect("player naming");
         assert!(!e.is_rival(), "player names first");
-        // Type RED: R (r2,c5), E (r0,c4), D (r0,c3), END (r4,c2).
-        fn move_to(g: &mut FireRedGame, r: usize, c: usize) {
+        // Type RED: R (row 2, col 5), E (0, 4), D (0, 3); END is the button
+        // column's OK button (`x` = the page's column count, `y` = BUTTON_OK).
+        fn move_to(g: &mut FireRedGame, r: i32, c: i32) {
             for _ in 0..80 {
                 let e = g.intro.as_ref().unwrap().name_entry.as_ref().unwrap();
-                if (e.row, e.col) == (r, c) {
+                if (e.y, e.x) == (r, c) {
                     return;
                 }
-                press(g, GbButton::Right);
+                if e.x >= e.column_count() {
+                    // Step off the button column first: moving down/up there
+                    // walks the three buttons, not the keyboard.
+                    press(g, GbButton::Left);
+                } else if e.y != r {
+                    press(g, if e.y < r { GbButton::Down } else { GbButton::Up });
+                } else {
+                    press(g, if e.x < c { GbButton::Right } else { GbButton::Left });
+                }
             }
             panic!("cursor stuck");
         }
-        for &(r, c) in &[(2usize, 5usize), (0, 4), (0, 3), (4, 2)] {
+        for &(r, c) in &[(2i32, 5i32), (0, 4), (0, 3)] {
             move_to(&mut g, r, c);
             press(&mut g, GbButton::A);
         }
+        // Onto the button column from key row 3 (`sKeyRowToButtonRow[3]` = 2,
+        // the OK button) and confirm.
+        move_to(&mut g, 3, 0);
+        press(&mut g, GbButton::Left);
+        {
+            let e = g.intro.as_ref().unwrap().name_entry.as_ref().unwrap();
+            assert_eq!((e.x, e.y), (e.column_count(), BUTTON_OK));
+        }
+        press(&mut g, GbButton::A);
         assert_eq!(g.player_name, "RED", "player name confirmed");
         // Grandson pages, then the rival naming screen.
         for _ in 0..400 {
@@ -43942,11 +44205,15 @@ mod tests {
             g.intro.as_ref().unwrap().name_entry.as_ref().unwrap().is_rival(),
             "rival naming screen"
         );
-        // Type BLUE: B (r0,c1), L (r1,c5), U (r3,c1), E (r0,c4), END.
-        for &(r, c) in &[(0usize, 1usize), (1, 5), (3, 1), (0, 4), (4, 2)] {
+        // Type BLUE: B (row 0, col 1), L (1, 5), U (3, 1), E (0, 4), then the
+        // button column's OK from key row 3 (LEFT off column 0 wraps onto it).
+        for &(r, c) in &[(0i32, 1i32), (1, 5), (3, 1), (0, 4)] {
             move_to(&mut g, r, c);
             press(&mut g, GbButton::A);
         }
+        move_to(&mut g, 3, 0);
+        press(&mut g, GbButton::Left);
+        press(&mut g, GbButton::A);
         assert_eq!(g.rival_name, "BLUE", "rival name confirmed");
         // Send-off pages, then the scene ends: the world loads in the bedroom.
         for _ in 0..60 {
@@ -44075,18 +44342,30 @@ mod tests {
             g.intro.as_ref().unwrap().name_entry.as_ref().unwrap()
         }
         assert!(entry(&g).name().is_empty());
-        // PAGE twice: UPPER -> LOWER -> SYMBOLS.
-        for _ in 0..4 {
+        // The PAGE button is the button column's first row: one LEFT from the
+        // first key wraps onto it (`HandleDpadMovement`: x < 0 → the column
+        // count, and `sKeyRowToButtonRow[0]` = 0).
+        press(&mut g, GbButton::Left);
+        assert_eq!((entry(&g).x, entry(&g).y), (8, BUTTON_PAGE));
+        press(&mut g, GbButton::A); // UPPER -> LOWER
+        assert_eq!(entry(&g).page, KB_PAGE_LOWER);
+        press(&mut g, GbButton::A); // LOWER -> SYMBOLS
+        assert_eq!(entry(&g).page, KB_PAGE_SYMBOLS);
+        // The symbols page is six columns wide: the cursor is clamped to the
+        // new page's own column count (`MainState_WaitPageSwap`).
+        assert_eq!((entry(&g).x, entry(&g).y), (6, BUTTON_PAGE));
+        // Off the button column onto the row it came from (`sButtonRowToKeyRow`
+        // [0] = 0) …
+        press(&mut g, GbButton::Left);
+        assert_eq!((entry(&g).x, entry(&g).y), (5, 0));
+        // … down to the ellipsis row and left to its first key.
+        for _ in 0..3 {
             press(&mut g, GbButton::Down);
         }
-        press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A);
-        assert_eq!(entry(&g).page, KB_PAGE_SYMBOLS);
-        assert_eq!(entry(&g).row, 4, "the cursor sits on the button row");
-        assert_eq!(entry(&g).col, 0);
-        // Back up to the keyboard: row 3, column 0 is the ellipsis.
-        press(&mut g, GbButton::Up);
-        assert_eq!((entry(&g).row, entry(&g).col), (3, 0));
+        for _ in 0..5 {
+            press(&mut g, GbButton::Left);
+        }
+        assert_eq!((entry(&g).x, entry(&g).y), (0, 3));
         press(&mut g, GbButton::A);
         assert_eq!(entry(&g).name(), "…");
         // The apostrophe is the fifth key of that row (`… “ ” ‘ '`), right
@@ -44094,27 +44373,30 @@ mod tests {
         for _ in 0..4 {
             press(&mut g, GbButton::Right);
         }
-        assert_eq!((entry(&g).row, entry(&g).col), (3, 4));
+        assert_eq!((entry(&g).x, entry(&g).y), (4, 3));
         press(&mut g, GbButton::A);
         assert_eq!(entry(&g).name(), "…'");
         // The sixth key of the five-key row is empty: it types nothing …
         press(&mut g, GbButton::Right);
-        assert_eq!((entry(&g).row, entry(&g).col), (3, 5));
+        assert_eq!((entry(&g).x, entry(&g).y), (5, 3));
         press(&mut g, GbButton::A);
         assert_eq!(entry(&g).name(), "…'");
-        // … and the next Right wraps to the button row below (the keyboard's
-        // rows run 0..3 and the PAGE/DEL/END row is the fourth).
+        // … and the next Right steps onto the button column, at the button
+        // key row 3 maps to (`sKeyRowToButtonRow[3]` = 2, the OK button).
         press(&mut g, GbButton::Right);
-        assert_eq!((entry(&g).row, entry(&g).col), (4, 0), "the button row is next");
+        assert_eq!((entry(&g).x, entry(&g).y), (6, BUTTON_OK));
         press(&mut g, GbButton::Down);
-        assert_eq!((entry(&g).row, entry(&g).col), (0, 0), "and back to the top");
-        // Row 2 is `!?♂♀/-`: the gender signs are keys of their own.
+        assert_eq!((entry(&g).x, entry(&g).y), (6, BUTTON_PAGE), "the button column wraps");
+        // Row 2 is `!?♂♀/-`: back onto the keys (row 0, from the PAGE button)
+        // and down twice.
+        press(&mut g, GbButton::Left);
+        assert_eq!((entry(&g).x, entry(&g).y), (5, 0));
         press(&mut g, GbButton::Down);
         press(&mut g, GbButton::Down);
-        for _ in 0..2 {
-            press(&mut g, GbButton::Right);
+        for _ in 0..3 {
+            press(&mut g, GbButton::Left);
         }
-        assert_eq!((entry(&g).row, entry(&g).col), (2, 2));
+        assert_eq!((entry(&g).x, entry(&g).y), (2, 2));
         press(&mut g, GbButton::A);
         assert_eq!(entry(&g).name(), "…'♂");
     }
@@ -44137,22 +44419,40 @@ mod tests {
         fn entry(g: &FireRedGame) -> &NameEntry {
             g.intro.as_ref().unwrap().name_entry.as_ref().unwrap()
         }
-        let move_to = |g: &mut FireRedGame, r: usize, c: usize| {
+        let move_to = |g: &mut FireRedGame, r: i32, c: i32| {
             for _ in 0..80 {
-                if (entry(g).row, entry(g).col) == (r, c) {
+                if (entry(g).y, entry(g).x) == (r, c) {
                     return;
                 }
-                press(g, GbButton::Right);
+                if entry(g).x >= entry(g).column_count() {
+                    press(g, GbButton::Left);
+                } else if entry(g).y != r {
+                    press(g, if entry(g).y < r { GbButton::Down } else { GbButton::Up });
+                } else {
+                    press(g, if entry(g).x < c { GbButton::Right } else { GbButton::Left });
+                }
             }
         };
         press(&mut g, GbButton::A); // A at (0,0)
         move_to(&mut g, 0, 1);
         press(&mut g, GbButton::A); // B
         assert_eq!(entry(&g).name(), "AB");
-        move_to(&mut g, 4, 1);
+        // The DEL button is the button column's middle row: walk to key row 1
+        // (LEFT onto the column from there maps there, `sKeyRowToButtonRow[1]`)
+        // and press A.
+        move_to(&mut g, 1, 0);
+        press(&mut g, GbButton::Left);
+        assert_eq!(entry(&g).y, BUTTON_BACK);
         press(&mut g, GbButton::A); // DEL
         assert_eq!(entry(&g).name(), "A");
-        move_to(&mut g, 4, 0);
+        // Back onto the keys and left again — the middle button returns to the
+        // row it came from (`tButtonId`) …
+        press(&mut g, GbButton::Left);
+        assert_eq!((entry(&g).y, entry(&g).x), (1, entry(&g).column_count() - 1));
+        // … and PAGE (the column's top row) cycles the pages.
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::Right);
+        assert_eq!(entry(&g).y, BUTTON_PAGE);
         press(&mut g, GbButton::A); // PAGE -> lower
         assert_eq!(entry(&g).page, KB_PAGE_LOWER);
         press(&mut g, GbButton::A); // PAGE -> symbols

@@ -3446,30 +3446,30 @@ def extract_naming_screen(ref: Path, out_root: Path) -> None:
     # The right-hand buttons' sprite sheets (each in its own palette from
     # gNamingScreenMenu_Pal): the page-swap frame and its button, the BACK and
     # OK buttons — `sSpriteSheets`/`sSubspriteTable_Button`.
-    for out_name, png, palname in (
+    for out_name, png, palname, flash_ring in (
         # The box's own icons: the player's face (`pc_icon_on.png`, the
         # gender-matched head) and the `input_arrow` marker.
-        ("pc_icon", "pc_icon_on.png", "menu.pal"),
+        ("pc_icon", "pc_icon_on.png", "menu.pal", False),
         # The entry line's marker and its empty slots. Both templates use
         # PALTAG_PAGE_SWAP_OTHERS (`sSpriteTemplate_InputArrow`/`_Underscore`,
         # src/naming_screen.c:2432/2442) = page_swap_others.pal.
-        ("input_arrow", "input_arrow.png", "page_swap_others.pal"),
-        ("underscore", "underscore.png", "page_swap_others.pal"),
+        ("input_arrow", "input_arrow.png", "page_swap_others.pal", False),
+        ("underscore", "underscore.png", "page_swap_others.pal", False),
         # The page-swap frame, its button and the page's label. Verified pixel
         # by pixel against the ROM's own frame: all three are drawn in the
         # *buttons* palette (`PALTAG_BUTTONS`), not the page_swap_* ones —
         # `page_swap_frame.png` matches 725/725 and `page_swap_lower.png`
         # 192/192 with it, and nothing else.
-        ("swap_frame", "page_swap_frame.png", "buttons.pal"),
+        ("swap_frame", "page_swap_frame.png", "buttons.pal", True),
         # The page-swap button's own label ("lower"/"upper"/…), 24x16 in the
         # same palette the button uses for that page.
-        ("swap_text", "page_swap_lower.png", "buttons.pal"),
+        ("swap_text", "page_swap_lower.png", "buttons.pal", False),
         # The page-swap button's colours follow the page it will swap *to*
         # (`sPageToNextPalId`): on the upper-case page that is the lower-case
         # palette — its tan (214,156,115) is page_swap_lower.pal's entry 13.
-        ("swap_button", "page_swap_button.png", "buttons.pal"),
-        ("back_button", "back_button.png", "buttons.pal"),
-        ("ok_button", "ok_button.png", "buttons.pal"),
+        ("swap_button", "page_swap_button.png", "buttons.pal", False),
+        ("back_button", "back_button.png", "buttons.pal", True),
+        ("ok_button", "ok_button.png", "buttons.pal", True),
     ):
         img = Image.open(base / png)
         if img.mode != "P":
@@ -3477,14 +3477,25 @@ def extract_naming_screen(ref: Path, out_root: Path) -> None:
         pcols = [tuple(gba8(v) for v in c) for c in read_jasc(palname)]
         ipx = img.load()
         buf = bytearray(img.width * img.height * 4)
+        # `TryStartButtonFlash` blends palette entry **14** of the button's own
+        # palette towards white (`GetButtonPalOffset`, src/naming_screen.c:989:
+        # `... + 14`). The art uses entry 15 for its other dark pixels — the
+        # very same (57,57,57) — so the ring is kept as its own sheet, the
+        # only pixels the flash may repaint.
+        ring = bytearray(img.width * img.height * 4)
         for y in range(img.height):
             for x in range(img.width):
                 pi = ipx[x, y]
                 o = (y * img.width + x) * 4
                 r, g, b = pcols[pi]
                 buf[o:o + 4] = bytes((r, g, b, 255 if pi else 0))
+                if flash_ring and pi == 14:
+                    ring[o:o + 4] = bytes((r, g, b, 255))
         (dest / f"{out_name}.bin").write_bytes(bytes(buf))
         print(f"naming: {out_name} {img.width}x{img.height}")
+        if flash_ring:
+            (dest / f"{out_name}_ring.bin").write_bytes(bytes(ring))
+            print(f"naming: {out_name}_ring {img.width}x{img.height}")
 
     for out_name, src in (("background", "background.bin"),
                           ("keyboard_1", "keyboard_upper.bin"),
@@ -3545,6 +3556,14 @@ def write_naming_gen(gen_dir: Path, out_root: Path) -> None:
         f"pub const SWAP_TEXT: &[u8] = include_bytes!(\"{rel}/swap_text.bin\");",
         f"pub const BACK_BUTTON: &[u8] = include_bytes!(\"{rel}/back_button.bin\");",
         f"pub const OK_BUTTON: &[u8] = include_bytes!(\"{rel}/ok_button.bin\");",
+        "",
+        "/// The buttons' flashing rings: the pixels `TryStartButtonFlash` repaints",
+        "/// (`GetButtonPalOffset`'s entry 14, src/naming_screen.c:989) — the same",
+        "/// (57,57,57) the sheets' other dark pixels use, which the flash never",
+        "/// touches.",
+        f"pub const SWAP_FRAME_RING: &[u8] = include_bytes!(\"{rel}/swap_frame_ring.bin\");",
+        f"pub const BACK_BUTTON_RING: &[u8] = include_bytes!(\"{rel}/back_button_ring.bin\");",
+        f"pub const OK_BUTTON_RING: &[u8] = include_bytes!(\"{rel}/ok_button_ring.bin\");",
         "",
         "/// The entry line's marker and its empty-slot underscore (`input_arrow`,",
         "/// `underscore`, both 8x8 in `page_swap_others.pal`).",

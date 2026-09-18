@@ -2288,7 +2288,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 if st.get("mode") != "intro":
                     break
                 if intro.get("naming"):
-                    g.d.press_sequence(["a"] * 7 + ["down"] * 4 + ["right"] * 2 + ["a"])
+                    g.d.press_sequence(["a"] * 7 + ["down"] * 3 + ["left"] + ["a"])
                     g.step(30)
                     continue
                 page = intro.get("page")
@@ -2330,7 +2330,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 if st.get("mode") != "intro":
                     break
                 if intro.get("naming"):
-                    g.d.press_sequence(["a"] * 7 + ["down"] * 4 + ["right"] * 2 + ["a"])
+                    g.d.press_sequence(["a"] * 7 + ["down"] * 3 + ["left"] + ["a"])
                     g.step(30)
                     continue
                 if intro.get("page") != 3:
@@ -2372,7 +2372,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 if st.get("mode") != "intro":
                     break
                 if intro.get("naming"):
-                    g.d.press_sequence(["a"] * 7 + ["down"] * 4 + ["right"] * 2 + ["a"])
+                    g.d.press_sequence(["a"] * 7 + ["down"] * 3 + ["left"] + ["a"])
                     g.step(30)
                     continue
                 if (intro.get("page") or 0) < 11:
