@@ -430,7 +430,7 @@ def fight(g, move=None, max_iters=900, item=None, floor=0.45, moves=None):
                 # a count check on DOWN/RIGHT, so the walk is the shared bit
                 # walker — it reads the cursor out of the battle state instead
                 # of assuming where it is.
-                moves_n = max(1, len(st["party"][0]["moves"]))
+                moves_n = max(1, int(b.get("move_count") or len(st["party"][0]["moves"])))
                 g.battle_move_to((idx + retry) % moves_n, moves_n)
                 g.d.press("a")
                 g.step(10)
@@ -1082,6 +1082,23 @@ def m09_cerulean(g, ev):
         st = st or g.st()
         return any(b.startswith("DOME_FOSSIL") for b in st["bag"])
 
+    def east_half():
+        """Whether B1F's east mouth is reachable from where the player stands.
+
+        The cave's two B1F halves are joined **through B2F** (the stairs at
+        (22,18) go down, (5,10) comes back up on the east side), so a BFS that
+        fails here means the stairs are the way across — not that the fossil
+        is missing. A run that takes the fossil and then whites out can come
+        back in through 1F with the fossil already in the bag (M698)."""
+        s = g.st()
+        if s["map"] != "MtMoon_B1F":
+            return True
+        try:
+            g.bfs(g.grid(), (s["x"], s["y"]), (45, 5), True, blocked=set())
+        except AssertionError:
+            return False
+        return True
+
     def repel():
         if g.bag_count("REPEL") > 0 and not g.in_battle_chain():
             print(f"  [moon] repel up at {g.pos()}", flush=True)
@@ -1104,7 +1121,7 @@ def m09_cerulean(g, ev):
             if g.st()["map"] == "MtMoon_1F":
                 repel()
                 enter_warp(g, (5, 6), "up", expect_map="MtMoon_B1F", item="POTION")
-            if g.st()["map"] == "MtMoon_B1F" and not has_fossil():
+            if g.st()["map"] == "MtMoon_B1F" and not east_half():
                 enter_warp(g, (22, 18), "right", expect_map="MtMoon_B2F",
                            item="POTION")
             if g.st()["map"] == "MtMoon_B2F" and not has_fossil():
