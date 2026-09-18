@@ -13997,6 +13997,407 @@ fn blit_dex_tile(fb: &mut FrameBuffer, index: usize, cell_x: usize, cell_y: usiz
     }
 }
 
+/// One `sKantoDexTiles` tile at a cell with an explicit H/V flip (the panel's
+/// and the SIZE box's own corners are flipped copies).
+fn blit_dex_tile_flip(
+    fb: &mut FrameBuffer,
+    index: usize,
+    cell_x: usize,
+    cell_y: usize,
+    flip_h: bool,
+    flip_v: bool,
+) {
+    let tiles = firered_data::pokedex_gen::DEX_TILES;
+    let pal = &firered_data::pokedex_gen::DEX_PALETTE[0..16];
+    for y in 0..8usize {
+        for x in 0..8usize {
+            let sx = if flip_h { 7 - x } else { x };
+            let sy = if flip_v { 7 - y } else { y };
+            let b = tiles[index * 32 + sy * 4 + sx / 2];
+            let v = if sx % 2 == 0 { b >> 4 } else { b & 0xF };
+            if v == 0 {
+                // Palette index 0 is transparent on a background layer: the
+                // SIZE box's own interior and corners let the panel through.
+                continue;
+            }
+            let c = pal[v as usize];
+            fb.set_pixel(
+                (cell_x * 8 + x) as u32,
+                (cell_y * 8 + y) as u32,
+                Rgba::rgb(c[0], c[1], c[2]),
+            );
+        }
+    }
+}
+
+/// The Pokédex's habitat page (`DexScreen_DrawMonAreaPage`, src/pokedex_screen.c:2983)
+/// — what the mon page's A opens.
+///
+/// The Kanto map is `sTilemap_AreaMap_Kanto` (12x9 tiles) in the window the
+/// page puts at tile (17,4), shifted four tiles down while the Sevii islands
+/// are locked (`kantoMapVoff`) — so at (17,8), i.e. (136,64). The markers are
+/// one sprite whose subsprite offsets are relative to its own top-left at
+/// (104, `kantoMapVoff * 8 + 32` = 64), drawn as an *object window*: inside
+/// each shape BG1 (filled with the dex palette's own red, slot 14) is alpha
+/// blended 12/8 over the map and everything behind it — that is what the
+/// reference frame's "red markers" are.
+///
+/// The size comparison is two affine sprites in `sPalette_Silhouette` (every
+/// non-transparent pixel flat grey): the mon's own front pic centred on
+/// (40, 104 + `pokemonOffset`) and the player's front trainer pic on
+/// (80, 104 + `trainerOffset`), each scaled by its dex entry's
+/// `pokemonScale`/`trainerScale` in 256ths.
+pub(crate) struct DexAreaPage<'a> {
+    pub species: &'a str,
+    pub dex_no: u16,
+    pub caught: bool,
+    pub types: &'a [String],
+    pub entry: Option<&'a firered_data::pokedex_entries::DexEntryText>,
+    pub icon: Option<&'a [u8]>,
+    pub front: Option<&'a [u8]>,
+    pub trainer: Option<&'a [u8]>,
+    pub markers: &'a [firered_data::dex_area::AreaMarker],
+}
+
+pub(crate) fn draw_dex_area_page(fb: &mut FrameBuffer, page: &DexAreaPage) {
+    draw_pokedex_toc_bg(fb);
+    let pal = &firered_data::pokedex_gen::DEX_PALETTE;
+    let c = |slot: usize| {
+        let p = pal[slot];
+        Rgba::rgb(p[0], p[1], p[2])
+    };
+    let ink = c(1);
+    let shadow = c(3);
+    let band_ink = c(15 * 16 + 1);
+    let band_shadow = c(15 * 16 + 2);
+    let band_pal = &firered_data::pokedex_gen::DEX_PALETTE[15 * 16..16 * 16];
+    let small_width = |s: &str| -> i32 {
+        s.chars()
+            .map(|ch| {
+                firered_data::SmallFont::code_char(ch)
+                    .map(|code| firered_data::SmallFont::width(code) as i32)
+                    .unwrap_or(5)
+            })
+            .sum()
+    };
+    // `kantoMapVoff`: 4 while the Sevii islands are locked — the port's own
+    // state (the postgame islands are not reachable yet).
+    const KANTO_MAP_VOFF: usize = 4;
+
+    // The header band still carries the list's own line (the page clears BG0
+    // only from row 2 down, `DexScreen_DrawMonAreaPage`).
+    let title = "POKéMON LIST";
+    let tw: i32 = title
+        .chars()
+        .map(|ch| {
+            firered_data::LatinFont::code_char(ch)
+                .map(|code| firered_data::LatinFont::width(code) as i32)
+                .unwrap_or(6)
+        })
+        .sum();
+    draw_text_shadow_ls(fb, (SCREEN_W as i32 - tw) / 2, 2, title, band_ink, band_shadow, 0);
+
+    // The panel: rows 2..17, 28 tiles wide, no divider — its four corners are
+    // the sheet's tile 4 with the flips `BG_TILE_H_FLIP` / `BG_TILE_V_FLIP`
+    // name, its edges tiles 5 (top/bottom) and 6 (left/right), its body 1.
+    blit_dex_tile_flip(fb, 4, 0, 2, false, false);
+    blit_dex_tile_flip(fb, 4, 29, 2, true, false);
+    for x in 1..29 {
+        blit_dex_tile_flip(fb, 5, x, 2, false, false);
+        blit_dex_tile_flip(fb, 5, x, 17, false, true);
+    }
+    for y in 3..17 {
+        blit_dex_tile_flip(fb, 6, 0, y, false, false);
+        blit_dex_tile_flip(fb, 6, 29, y, true, false);
+    }
+    for y in 3..17 {
+        for x in 1..29 {
+            blit_dex_tile_flip(fb, 1, x, y, false, false);
+        }
+    }
+    blit_dex_tile_flip(fb, 4, 0, 17, false, true);
+    blit_dex_tile_flip(fb, 4, 29, 17, true, true);
+
+    // The SIZE box: BG0's own frame at left 1, top 9, width 10, height 6
+    // (tiles 29/30/31).
+    const SIZE_LEFT: usize = 1;
+    const SIZE_TOP: usize = 9;
+    const SIZE_W: usize = 10;
+    const SIZE_H: usize = 6;
+    blit_dex_tile_flip(fb, 29, SIZE_LEFT, SIZE_TOP, false, false);
+    blit_dex_tile_flip(fb, 29, SIZE_LEFT + 1 + SIZE_W, SIZE_TOP, true, false);
+    blit_dex_tile_flip(fb, 29, SIZE_LEFT, SIZE_TOP + 1 + SIZE_H, false, true);
+    blit_dex_tile_flip(
+        fb,
+        29,
+        SIZE_LEFT + 1 + SIZE_W,
+        SIZE_TOP + 1 + SIZE_H,
+        true,
+        true,
+    );
+    for x in SIZE_LEFT + 1..SIZE_LEFT + 1 + SIZE_W {
+        blit_dex_tile_flip(fb, 30, x, SIZE_TOP, false, false);
+        blit_dex_tile_flip(fb, 30, x, SIZE_TOP + 1 + SIZE_H, false, true);
+    }
+    for y in SIZE_TOP + 1..SIZE_TOP + 1 + SIZE_H {
+        blit_dex_tile_flip(fb, 31, SIZE_LEFT, y, false, false);
+        blit_dex_tile_flip(fb, 31, SIZE_LEFT + 1 + SIZE_W, y, true, false);
+    }
+
+    // The map window: 12x9 tiles at (17, 4 + KANTO_MAP_VOFF).
+    let map_x = 17i32 * 8;
+    let map_y = (4 + KANTO_MAP_VOFF) as i32 * 8;
+    let map = firered_data::pokedex_gen::AREA_MAP_KANTO;
+    for ty in 0..9usize {
+        for tx in 0..12usize {
+            for y in 0..8usize {
+                for x in 0..8usize {
+                    let b = map[(ty * 8 + y) * 48 + (tx * 8 + x) / 2];
+                    let v = if x % 2 == 0 { b >> 4 } else { b & 0xF };
+                    let col = pal[v as usize];
+                    fb.set_pixel(
+                        (map_x + (tx * 8 + x) as i32) as u32,
+                        (map_y + (ty * 8 + y) as i32) as u32,
+                        Rgba::rgb(col[0], col[1], col[2]),
+                    );
+                }
+            }
+        }
+    }
+
+    // The markers: one sprite at (104, KANTO_MAP_VOFF * 8 + 32), its
+    // subsprites' offsets relative to that. Inside a shape BG1's own red is
+    // blended 12/8 over what is already there.
+    let marker_pal = pal[14];
+    let marker_red = (marker_pal[0] as u32, marker_pal[1] as u32, marker_pal[2] as u32);
+    let sprite_x = 104i32;
+    let sprite_y = (KANTO_MAP_VOFF * 8 + 32) as i32;
+    let sheet = firered_data::pokedex_gen::AREA_MARKERS;
+    // The markers are *one* object window: overlapping shapes do not blend
+    // twice, so the union of their masks is collected first and the blend
+    // runs once per covered pixel.
+    let mut covered: Vec<(i32, i32)> = Vec::new();
+    for m in page.markers {
+        let Some((off, w, h)) = marker_shape(m.shape) else { continue };
+        for y in 0..h {
+            for x in 0..w {
+                let byte = sheet[off + (y * w + x) as usize / 2];
+                let v = if x % 2 == 0 { byte >> 4 } else { byte & 0xF };
+                if v == 0 {
+                    continue;
+                }
+                let (px, py) = (sprite_x + m.x + x, sprite_y + m.y + y);
+                if !(0..SCREEN_W as i32).contains(&px) || !(0..SCREEN_H as i32).contains(&py) {
+                    continue;
+                }
+                covered.push((px, py));
+            }
+        }
+    }
+    covered.sort_unstable();
+    covered.dedup();
+    for (px, py) in covered {
+        let under = fb
+            .get_pixel(px as u32, py as u32)
+            .map(|c| (c.r as u32, c.g as u32, c.b as u32))
+            .unwrap_or((0, 0, 0));
+        // The GBA's alpha blend saturates at the channel's top (the hardware
+        // works in 5-bit and clamps), so 12/8 over a white map lands on white
+        // rather than wrapping.
+        let blend = |s: u32, u: u32| ((12 * s + 8 * u) / 16).min(255) as u8;
+        fb.set_pixel(
+            px as u32,
+            py as u32,
+            Rgba::rgb(
+                blend(marker_red.0, under.0),
+                blend(marker_red.1, under.1),
+                blend(marker_red.2, under.2),
+            ),
+        );
+    }
+
+    // No markers at all: the wide ellipse and its centred line
+    // (`gText_AreaUnknown` at (96 - width) / 2, y 29 inside the window).
+    if page.markers.is_empty() {
+        let (ew, eh) = (88usize, 16usize);
+        let ellipse = firered_data::pokedex_gen::WIDE_ELLIPSE;
+        for y in 0..eh {
+            for x in 0..ew {
+                let b = ellipse[y * (ew / 2) + x / 2];
+                let v = if x % 2 == 0 { b >> 4 } else { b & 0xF };
+                if v == 0 {
+                    continue;
+                }
+                let col = pal[v as usize];
+                fb.set_pixel(
+                    (map_x + 4 + x as i32) as u32,
+                    (map_y + 28 + y as i32) as u32,
+                    Rgba::rgb(col[0], col[1], col[2]),
+                );
+            }
+        }
+        let text = "AREA UNKNOWN";
+        // The line is its own printer call at window ((96 - width) / 2, 29) —
+        // not inside the ellipse's own (4, 28) rect.
+        draw_text_small(
+            fb,
+            map_x + (96 - small_width(text)) / 2,
+            map_y + 29,
+            text,
+            ink,
+            shadow,
+        );
+    }
+
+    // The mini icon (a 32x32 mon icon in its own 4x4 window at tile (1,2)).
+    if let Some(icon) = page.icon {
+        for y in 0..32usize {
+            for x in 0..32usize {
+                let o = (y * 32 + x) * 4;
+                if icon[o + 3] == 0 {
+                    continue;
+                }
+                fb.set_pixel(
+                    (8 + x as i32) as u32,
+                    (16 + y as i32) as u32,
+                    Rgba::new(icon[o], icon[o + 1], icon[o + 2], 255),
+                );
+            }
+        }
+    }
+
+    // Species name window at (5,2): `{NO}` and the number at its own (0,0),
+    // the name 3 px in and 12 down.
+    draw_small_glyph(fb, 40, 16, firered_data::NO_GLYPH, ink, shadow);
+    draw_text_small(fb, 49, 16, &format!("{:03}", page.dex_no), ink, shadow);
+    draw_text_shadow_ls(fb, 43, 28, page.species, ink, shadow, 0);
+
+    // Type chips: the MonTypes window at (5,5), its two 32x12 slots at
+    // window (0,1) and (32,1) — one chip when both types match.
+    let dex = firered_data::Pokedex::shared();
+    if page.caught {
+        if let Some(sd) = dex.species(page.species) {
+            for (i, t) in sd.types.iter().take(2).enumerate() {
+                if i == 1 && sd.types[0] == *t {
+                    break;
+                }
+                if let Some(id) = dex.type_id(t) {
+                    draw_type_chip_id(fb, id as usize, 40 + i as i32 * 32, 41);
+                }
+            }
+        }
+    }
+
+    // The two labels, centred in their own windows: SIZE at (2,7) with its
+    // text at window y 4, AREA at (18,6) likewise.
+    let size = "SIZE";
+    draw_text_small(
+        fb,
+        16 + (80 - small_width(size)) / 2,
+        56 + 4,
+        size,
+        ink,
+        shadow,
+    );
+    let area = "AREA";
+    draw_text_small(
+        fb,
+        144 + (80 - small_width(area)) / 2,
+        48 + 4,
+        area,
+        ink,
+        shadow,
+    );
+
+    // The two silhouettes (only once the species is caught): every
+    // non-transparent pixel of the pic, flat grey, scaled about the sprite's
+    // own centre.
+    if page.caught {
+        if let Some(e) = page.entry {
+            let silhouette = Rgba::rgb(82, 82, 82);
+            let mut blit = |art: Option<&[u8]>, cx: i32, cy: i32, scale: i32| {
+                let Some(art) = art else { return };
+                if scale == 0 || art.len() < 64 * 64 * 4 {
+                    return;
+                }
+                let s = 256.0 / scale as f32;
+                let half = 32.0 * s;
+                let x0 = cx as f32 - half;
+                let y0 = cy as f32 - half;
+                let span = (half * 2.0).ceil() as i32;
+                for dy in 0..span {
+                    for dx in 0..span {
+                        let (px, py) = (x0 as i32 + dx, y0 as i32 + dy);
+                        if !(0..SCREEN_W as i32).contains(&px)
+                            || !(0..SCREEN_H as i32).contains(&py)
+                        {
+                            continue;
+                        }
+                        let sx = ((px as f32 - x0) / s) as usize;
+                        let sy = ((py as f32 - y0) / s) as usize;
+                        if sx >= 64 || sy >= 64 {
+                            continue;
+                        }
+                        let o = (sy * 64 + sx) * 4;
+                        if art[o + 3] != 0 {
+                            fb.set_pixel(px as u32, py as u32, silhouette);
+                        }
+                    }
+                }
+            };
+            blit(
+                page.front,
+                40,
+                104 + e.pokemon_offset as i32,
+                e.pokemon_scale as i32,
+            );
+            blit(
+                page.trainer,
+                80,
+                104 + e.trainer_offset as i32,
+                e.trainer_scale as i32,
+            );
+        }
+    }
+
+    // The control band: `{START_BUTTON}CRY` at (8,2) and
+    // `gText_CancelPreviousData` — `{A_BUTTON}CANCEL {B_BUTTON}PREVIOUS
+    // DATA` — right-aligned at 236.
+    draw_keypad_icon(fb, 4, 8, 146, band_pal);
+    draw_text_small(fb, 8 + 24, 146, "CRY", band_ink, band_shadow);
+    let (cancel, prev) = ("CANCEL ", "PREVIOUS DATA");
+    let w = 8 + small_width(cancel) + 8 + small_width(prev);
+    let mut pen = 236 - w;
+    draw_keypad_icon(fb, 0, pen, 146, band_pal);
+    pen += 8;
+    draw_text_small(fb, pen, 146, cancel, band_ink, band_shadow);
+    pen += small_width(cancel);
+    draw_keypad_icon(fb, 1, pen, 146, band_pal);
+    pen += 8;
+    draw_text_small(fb, pen, 146, prev, band_ink, band_shadow);
+}
+
+/// The marker sheet's seven shapes: (byte offset, width, height), in
+/// `sSubsprites` order.
+fn marker_shape(name: &str) -> Option<(usize, i32, i32)> {
+    // `sSubsprites`' tile offsets (0, 1, 3, 5, 13, 21, 29) are cumulative
+    // *tiles*, so the bytes are those times 32: the shapes are 1, 2, 2, 8, 8,
+    // 8 and 8 tiles.
+    let table: [(&str, usize, i32, i32); 7] = [
+        ("MARKER_CIRCULAR", 0, 8, 8),
+        ("MARKER_SMALL_H", 32, 16, 8),
+        ("MARKER_SMALL_V", 96, 8, 16),
+        ("MARKER_MED_H", 160, 32, 16),
+        ("MARKER_MED_V", 416, 16, 32),
+        ("MARKER_LARGE_H", 672, 32, 16),
+        ("MARKER_LARGE_V", 928, 16, 32),
+    ];
+    table
+        .iter()
+        .find(|(n, ..)| *n == name)
+        .map(|(_, off, w, h)| (*off, *w, *h))
+}
+
 /// The Pokédex's mon page (`DexScreen_DrawMonDexPage`, src/pokedex_screen.c:2924)
 /// — what the NUMERICAL MODE list's A opens.
 ///
@@ -15328,6 +15729,7 @@ pub enum MenuState {
     Bag,
     Dex,
     DexDetail,
+    DexArea,
     /// TRAINER CARD page (badges, money, dex count).
     Player,
     /// OPTION page (text speed / battle animation).
@@ -16497,8 +16899,31 @@ impl StartMenu {
                 if moved {
                     self.detail_species = names.get(self.cursor + 1).cloned();
                 }
+                if input.is_just_pressed(GbButton::A) {
+                    self.state = MenuState::DexArea;
+                }
                 if input.is_just_pressed(GbButton::B) {
                     self.state = MenuState::Dex;
+                }
+                if input.is_just_pressed(GbButton::Start) {
+                    // `DexScreen_InputHandler_StartToCry`: START replays the
+                    // species' own cry.
+                    if let Some(sp) = self.detail_species.as_deref() {
+                        sfx.cry(sp, firered_data::cries::CryMode::Normal, 0);
+                    }
+                }
+            }
+            MenuState::DexArea => {
+                // `gText_CancelPreviousData`: both A and B hand back to the
+                // mon page (`Task_DexScreen_ShowMonPage`'s state 9), and
+                // START is the same cry replay.
+                if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+                    self.state = MenuState::DexDetail;
+                }
+                if input.is_just_pressed(GbButton::Start) {
+                    if let Some(sp) = self.detail_species.as_deref() {
+                        sfx.cry(sp, firered_data::cries::CryMode::Normal, 0);
+                    }
                 }
             }
 
@@ -17266,6 +17691,9 @@ impl StartMenu {
         dex_caught: &[String],
         dex_entries: &firered_data::DexEntries,
         footprints: &firered_data::Footprints,
+        // The habitat page's own markers (`firered_data::dex_area`: the wild
+        // tables walked through the map sections, docs/regression-m669).
+        dex_area_markers: &[firered_data::dex_area::AreaMarker],
         icons: &firered_data::IconDb,
         player_name: &str,
         trainer_id: u32,
@@ -17454,6 +17882,43 @@ impl StartMenu {
                         dex_entries.get(sp),
                         footprints.get(sp),
                         front,
+                    );
+                }
+            }
+            MenuState::DexArea => {
+                // The habitat page (`DexScreen_DrawMonAreaPage`, M669): the
+                // double panel, the SIZE box, the Kanto map with its markers
+                // and the two silhouette sprites.
+                if let Some(sp) = &self.detail_species {
+                    let front = if sp.as_str() == "UNOWN" {
+                        firered_data::icons::IconDb::unown_front(0)
+                    } else {
+                        icons.front(sp)
+                    };
+                    let types: Vec<String> = firered_data::Pokedex::shared()
+                        .species(sp)
+                        .map(|sd| sd.types.clone())
+                        .unwrap_or_default();
+                    let trainer = firered_data::battle_bg::trainer_pic(if player_female {
+                        "TRAINER_PIC_LEAF"
+                    } else {
+                        "TRAINER_PIC_RED"
+                    });
+                    draw_dex_area_page(
+                        fb,
+                        &DexAreaPage {
+                            species: sp,
+                            dex_no: firered_data::Pokedex::shared()
+                                .national_no(sp)
+                                .unwrap_or(0),
+                            caught: dex_caught.iter().any(|s| s == sp),
+                            types: &types,
+                            entry: dex_entries.get(sp),
+                            icon: icons.icon(sp),
+                            front,
+                            trainer: trainer.map(|t| t.pixels),
+                            markers: dex_area_markers,
+                        },
                     );
                 }
             }

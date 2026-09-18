@@ -94,30 +94,36 @@ Pidgey 那页（`mon_pidgey.png`）的红标记就是这条链的输出，可用
   (5,5) 带 palette 11（`B0BD…`）、SpeciesName 在 (5,2)、Size 在 (2,7)、
   Area 在 (18,6)、Kanto 地图在 (17,8) 12×9（tile `0001…006C` = 108 格）。
 
-## 七、实现进度
+## 七、实现（真机帧逐像素 0 差异）
 
-数据层（本轮已落地，`firered-data`）：
+`battle.rs::draw_dex_area_page` 按上面的表重画，三个物种（No001 BULBASAUR
+无标记 / No003 VENUSAUR 大剪影 / No016 PIDGEY 十三个标记）对真机帧**都是
+0 px**。几个关键点：
 
-- `extract_dex_areas`（convert.py）抽 `sAreaMarkers`（80 条：形状 + 窗口内
-  坐标）与 `sDexAreas_Kanto`（55 条：MAPSEC → DEX_AREA）→
-  `assets/pokedex/dex_areas.json`，再由 `write_dex_area_gen` 落成
-  `crates/firered-data/src/dex_area_gen.rs`；
-- `extract_map_sections` 抽每张地图自己的 `region_map_section`
-  （`data/maps/*/map.json`，425 张）→ `assets/maps/sections.json`（同落进
-  `dex_area_gen.rs` 的 `MAP_SECTIONS`）。原作正是读地图自己的这一段
-  （`Overworld_GetMapHeaderByGroupAndId(...)->regionMapSectionId`），不是
-  region_map 的 FLY 表 —— 后者只有 45 段、缺森林/洞窟等室内段；
-- `dex_area.rs`：`markers_for(species, encounters)` 走
-  `encounters.maps()` → 地图段 → `MAPSEC` → `DEX_AREA` → 标记；PIDGEY =
-  13 个（1/2/3/5/6/7/8/12/13/14/15/24/25 号道路），御三家 = 0 个（对应
-  真机帧的 AREA UNKNOWN）✓；
-- 图鉴条目新增 `pokemon_scale/pokemon_offset/trainer_scale/trainer_offset`
-  四个字段（SIZE 剪影用），BULBASAUR 356/16/256/-2、ONIX 257/0/515/12 ✓。
+- **面板没有分隔线**：`blit_dex_tile_flip` 要跳过 palette index 0（BG 上它
+  是透明的），否则 SIZE 框的内部会画成 `(156,156,189)` 的紫灰；
+- **标记是 OBJ 窗口 + 一次混合**：先把所有标记形状的并集收集起来，再对每个
+  被覆盖的像素做一次 `(12*红 + 8*地图)/16`（GBA 的混合在 5bit 上饱和，
+  所以要 clamp 到 255；重叠的标记**不能各混一次**，否则颜色偏红）；
+- **标记的 tile 偏移是累计 tile 数**：`sSubsprites` 的 0/1/3/5/13/21/29 是
+  tile，字节要 ×32（0/32/96/160/416/672/928）；
+- **SIZE 的缩放是"除数"**：`SetOamMatrix` 里的 `pokemonScale`/`trainerScale`
+  是 256 分之一的**缩小系数**，实际缩放 = `256 / value`（BULBASAUR 356 →
+  0.72、PIDGEY 492 → 0.52、VENUSAUR 的 375 训练家 → 0.68，三个物种分别量出
+  24 px / 18 px / 39 px，与真机帧一致）；精灵以 (x, y + offset) 为**中心**
+  缩放（训练家 256/256 时与真机帧逐像素重合，验证了这条约定）；
+- 没有野生分布的物种印宽椭圆 + 居中的 `AREA UNKNOWN`（文字在窗口
+  `((96-宽)/2, 29)`，不是椭圆自己的 (4,28) 矩形里）。
 
-渲染层（下一轮）：地图素材（`map_kanto.png`）、标记素材（7 张 + marker.pal）、
-`blit_wide_ellipse.png`、`silhouette_sprite_pal`，以及窗口/剪影的绘制。
+数据层（M669 前半程）：`extract_dex_areas`（sAreaMarkers 80 条 + sDexAreas_
+Kanto 55 条）、`extract_map_sections`（425 张地图各自的 region_map_section，
+原作读的正是这一份）、`dex_area.rs::markers_for`，以及图鉴条目的四个缩放
+字段。素材：`map_kanto.bin`、`area_markers.bin`、`wide_ellipse.bin`。
 
 ## 八、本轮产物
 
 - `tools/mgba/dex_area_probe.lua`（真机抓帧 + BG/OAM dump）
 - 本笔记
+- `battle.rs::draw_dex_area_page` + `MenuState::DexArea`（mon page 按 A 进、
+  A/B 退回、START 叫声），`--dex-area` 夹具，
+  `the_dex_area_page_draws_the_rom_layout` 单测
