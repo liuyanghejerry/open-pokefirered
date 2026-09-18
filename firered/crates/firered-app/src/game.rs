@@ -175,6 +175,12 @@ const WHITEOUT_TEXT_FRAMES_PER_CHAR: u32 = 4;
 const WHITEOUT_TEXT_HOLD: u32 = 16;
 /// `CB2_WhiteOut`'s black hold (`gMain.state >= 120`, src/overworld.c:1547).
 const CB2_WHITEOUT_FRAMES: u32 = 120;
+/// The battle's own exit fade (`BeginFastPaletteFade(3)`,
+/// src/battle_main.c:3884) and the field's `FadeInFromBlack` on the way back
+/// (`BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, …)`, src/field_weather.c:
+/// 748): 16 steps, one a frame.
+const BATTLE_EXIT_FADE_FRAMES: u32 = 16;
+const FIELD_FADE_IN_FRAMES: u32 = 16;
 /// `MapNamePopupCreateWindow`'s window template (map_name_popup.c:147): bg 0,
 /// tile (1, 29), 14x2 tiles — 112x16 px. Measured on the ROM's own popup
 /// frame (docs/regression-m628): once settled the window's *content* sits at
@@ -8552,6 +8558,14 @@ pub struct FireRedGame {
     /// a black, locked field (src/overworld.c:1547, `gMain.state >= 120`) —
     /// the fade-out belongs to the battle that just ended.
     pub whiteout_blackout: Option<u32>,
+    /// `HandleEndTurn_FinishBattle`'s `BeginFastPaletteFade(3)`
+    /// (src/battle_main.c:3884): the battle screen fades to black over ~16
+    /// frames before the callback changes hands (M715).
+    pub battle_exit_fade: Option<u32>,
+    /// `FieldCB_ContinueScriptHandleMusic`'s `FadeInFromBlack`
+    /// (src/field_fadetransition.c:155-161): after a battle hands the field
+    /// back, the map fades in from black over 16 frames.
+    pub field_fade_in: Option<u32>,
     /// `SetCB2WhiteOut` asked for the whiteout (M710): the field-poison
     /// script's last act is to hand the screen to `CB2_WhiteOut`, which
     /// resets the script context (`ScriptContext_Init`, src/overworld.c:
@@ -8890,6 +8904,8 @@ impl FireRedGame {
             whiteouts: 0,
             whiteout_text: None,
             whiteout_blackout: None,
+            battle_exit_fade: None,
+            field_fade_in: None,
             pending_cb2_whiteout: false,
             last_talked_object: None,
             battle_end_script: None,
@@ -25534,9 +25550,14 @@ mod tests {
     /// once back at the action menu — no runaway turn-chaining).
     fn finish_turn(g: &mut FireRedGame) {
         let mut input = InputState::new();
-        for _ in 0..24 {
+        // 80: a turn's animation plus the battle's own exit fade
+        // (`BeginFastPaletteFade`, 16 frames — M715).
+        for _ in 0..80 {
             if let Some(b) = g.battle.as_ref() {
-                if b.debug_phase_is_menu() {
+                // A battle that already has its outcome is on its way out (the
+                // exit fade, M715) — step until it is gone rather than
+                // stopping at the phase's own menu reading.
+                if !b.is_over() && b.debug_phase_is_menu() {
                     return;
                 }
             } else {
@@ -42407,6 +42428,44 @@ mod tests {
         assert_eq!(g.party[1].hp, g.party[1].max_hp, "the healthy one is untouched");
     }
 
+    /// M715：战斗自己的收尾淡出 —— `HandleEndTurn_FinishBattle` 的最后是
+    /// `BeginFastPaletteFade(3)`（16 帧淡到黑）+ `FadeOutMapMusic(5)`
+    /// （src/battle_main.c:3884-3886），交接回调之后
+    /// `FieldCB_ContinueScriptHandleMusic` 再 `FadeInFromBlack`
+    /// （src/field_fadetransition.c:155-161）。
+    #[test]
+    fn a_battle_fades_out_before_handing_the_field_back() {
+        let mut g = game_on("Route1", 10, 6);
+        g.pending_encounter = Some(("PIDGEY".to_string(), 2));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        if let Some(b) = g.battle.as_mut() {
+            b.enemy.hp = 1;
+        }
+        choose_move(&mut g, 0);
+        let mut saw_fade = None;
+        for _ in 0..80 {
+            press(&mut g, GbButton::A);
+            if g.battle_exit_fade.is_some() {
+                saw_fade = Some(g.battle_exit_fade.unwrap());
+            }
+            if g.battle.is_none() {
+                break;
+            }
+        }
+        assert!(saw_fade.is_some(), "the battle's own exit fade ran");
+        assert!(g.battle.is_none(), "then the field came back");
+        assert_eq!(g.field_fade_in, Some(0), "with `FadeInFromBlack`");
+        assert!(g.fade_level > 0.9, "from black: {}", g.fade_level);
+        for _ in 0..FIELD_FADE_IN_FRAMES {
+            idle_frames(&mut g, 1);
+        }
+        assert!(g.field_fade_in.is_none(), "the fade-in ran out");
+        assert_eq!(g.fade_level, 0.0, "fully faded in");
+    }
+
     /// M712：`CB2_WhiteOut` 的头 120 帧 —— 屏幕全黑、场地锁住、钱还没扣，
     /// 数满才 `DoWhiteOut`（扣钱、回复、传送、醒来语；src/overworld.c:1547）。
     #[test]
@@ -49297,6 +49356,20 @@ impl FireRedGame {
             return;
         }
 
+        // `FieldCB_ContinueScriptHandleMusic`'s `FadeInFromBlack`
+        // (src/field_fadetransition.c:155-161): the map comes back over 16
+        // frames after a battle handed it over (M715).
+        if let Some(f) = self.field_fade_in {
+            let next = f + 1;
+            if next >= FIELD_FADE_IN_FRAMES {
+                self.field_fade_in = None;
+                self.fade_level = 0.0;
+            } else {
+                self.field_fade_in = Some(next);
+                self.fade_level = 1.0 - next as f32 / FIELD_FADE_IN_FRAMES as f32;
+            }
+        }
+
         // `Task_RushInjuredPokemonToCenter`'s clock (src/field_screen_effect.c:
         // 387-449): the printer runs the message out on the black screen
         // (`canABSpeedUpPrint` off — nothing skips it), then the player turns
@@ -49429,6 +49502,23 @@ impl FireRedGame {
             // Item consumption is visible to the outer state immediately.
             self.bag = b.bag.clone();
             if b.is_over() {
+                // `HandleEndTurn_FinishBattle` (src/battle_main.c:3861-3894):
+                // the battle's own last act is `BeginFastPaletteFade(3)` — the
+                // screen fades to black over ~16 frames — and
+                // `FadeOutMapMusic(5)` for its theme; only then does the
+                // callback change hands (M715).
+                if self.battle_exit_fade.is_none() {
+                    self.battle_exit_fade = Some(0);
+                    self.sfx.fade_music(5, false);
+                }
+                let f = self.battle_exit_fade.unwrap_or(0);
+                if f < BATTLE_EXIT_FADE_FRAMES {
+                    self.battle_exit_fade = Some(f + 1);
+                    self.fade_color = (0.0, 0.0, 0.0);
+                    self.fade_level = (f + 1) as f32 / BATTLE_EXIT_FADE_FRAMES as f32;
+                    return;
+                }
+                self.battle_exit_fade = None;
                 // Battle over: apply results, grant exp, return to overworld.
                 let mut b = self.battle.take().unwrap();
                 // `gBattleTypeFlags` goes with the battle it described — the
@@ -49559,6 +49649,15 @@ impl FireRedGame {
                 // slot when the field was left with one, else the map's own
                 // song (M587).
                 self.play_special_map_music();
+                // A lost battle keeps the screen black (`CB2_WhiteOut` takes
+                // it from here, M712); a win hands the field back with
+                // `FieldCB_ContinueScriptHandleMusic`'s own `FadeInFromBlack`
+                // (src/field_fadetransition.c:155-161, M715).
+                if !matches!(b.outcome, Some(crate::battle::BattleOutcome::Lost)) {
+                    self.field_fade_in = Some(0);
+                    self.fade_color = (0.0, 0.0, 0.0);
+                    self.fade_level = 1.0;
+                }
                 // A lost battle whites out: money loss + warp to the last
                 // heal point (DoWhiteOut). No exp / story progress. A lost
                 // *tower* battle is the script's own scene instead
@@ -53429,9 +53528,11 @@ impl FireRedGame {
             d.draw(fb);
             return;
         }
-        // Battle replaces the overworld screen.
+        // Battle replaces the overworld screen — its own exit fade included
+        // (`BeginFastPaletteFade(3)`, M715).
         if let Some(b) = self.battle.as_mut() {
             b.draw(fb);
+            self.apply_palette_fade(fb);
             return;
         }
         // Name-entry overlay covers the screen.
@@ -54056,20 +54157,25 @@ impl FireRedGame {
             self.draw_debug(fb, cam_x, cam_y, mx0, my0, mx1, my1);
         }
 
-        // Palette fade (hardware BlendPalettes: warps fade to black, the
-        // battle intro blinks to gray): lerp every RGB channel toward
-        // `fade_color` by `fade_level`.
-        if self.fade_level > 0.0 {
-            let l = self.fade_level.clamp(0.0, 1.0);
-            let (fr, fg, fbv) = self.fade_color;
-            let (tr, tg, tb) = ((fr * 255.0) as u32, (fg * 255.0) as u32, (fbv * 255.0) as u32);
-            let keep = ((1.0 - l) * 256.0) as u32;
-            let toward = (l * 256.0) as u32;
-            for px in fb.data.chunks_exact_mut(4) {
-                px[0] = ((px[0] as u32 * keep + tr * toward) / 256) as u8;
-                px[1] = ((px[1] as u32 * keep + tg * toward) / 256) as u8;
-                px[2] = ((px[2] as u32 * keep + tb * toward) / 256) as u8;
-            }
+        self.apply_palette_fade(fb);
+    }
+
+    /// Palette fade (hardware BlendPalettes: warps fade to black, the battle
+    /// intro blinks to gray, the battle's own exit fades out): lerp every RGB
+    /// channel toward `fade_color` by `fade_level`.
+    fn apply_palette_fade(&self, fb: &mut FrameBuffer) {
+        if self.fade_level <= 0.0 {
+            return;
+        }
+        let l = self.fade_level.clamp(0.0, 1.0);
+        let (fr, fg, fbv) = self.fade_color;
+        let (tr, tg, tb) = ((fr * 255.0) as u32, (fg * 255.0) as u32, (fbv * 255.0) as u32);
+        let keep = ((1.0 - l) * 256.0) as u32;
+        let toward = (l * 256.0) as u32;
+        for px in fb.data.chunks_exact_mut(4) {
+            px[0] = ((px[0] as u32 * keep + tr * toward) / 256) as u8;
+            px[1] = ((px[1] as u32 * keep + tg * toward) / 256) as u8;
+            px[2] = ((px[2] as u32 * keep + tb * toward) / 256) as u8;
         }
     }
 }
