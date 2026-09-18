@@ -400,6 +400,48 @@ fn profile_matches_passphrase(words: &[String]) -> bool {
         && words.iter().zip(PASSPHRASE.iter()).all(|(w, p)| w == p)
 }
 
+/// The item's id in the ROM's own table — the port's item list *is* the ROM's
+/// order (NONE 0, MASTER_BALL 1, …), so a name's index is its item id. The std
+/// item scripts hand `VAR_0x8000` to `additem`/`checkitemspace`/
+/// `bufferitemnameplural`, all of which read it through `VarGet` (M745).
+fn item_id_of(name: &str) -> u16 {
+    firered_data::ItemDb::shared()
+        .iter()
+        .position(|d| d.name == name)
+        .unwrap_or(0) as u16
+}
+
+/// The berry range's item ids (`FIRST_BERRY_INDEX` / `LAST_BERRY_INDEX`,
+/// include/constants/items.h:181-182 — the port's item table is the ROM's own
+/// order, so a name's index *is* its item id).
+const BERRY_FIRST_ITEM_ID: usize = 133;
+const BERRY_LAST_ITEM_ID: usize = 175;
+
+/// `ScrCmd_bufferitemnameplural` (src/scrcmd.c:1637-1658): the item's name,
+/// with an "S" after a POKé BALL stack of two or more and the last letter of a
+/// berry's name swapped for "IES" — no count is printed. Everything else keeps
+/// its name whatever the count.
+fn item_name_plural(name: &str, qty: u16) -> String {
+    let db = firered_data::ItemDb::shared();
+    let display = db.display_name(name);
+    if qty < 2 {
+        return display;
+    }
+    if name == "POKE_BALL" {
+        return format!("{display}S");
+    }
+    let is_berry = db
+        .iter()
+        .position(|d| d.name == name)
+        .is_some_and(|id| (BERRY_FIRST_ITEM_ID..=BERRY_LAST_ITEM_ID).contains(&id));
+    if is_berry {
+        let mut stem = display;
+        stem.pop();
+        return format!("{stem}IES");
+    }
+    display
+}
+
 /// Cut a window line where the window's own width runs out: the ROM's
 /// `CopyGlyphToWindow` clips each glyph at `window.width * 8` pixels (the
 /// pen keeps advancing, so nothing past the edge is drawn — the nickname
@@ -14679,6 +14721,28 @@ money: 3000,
                 // `VAR_RESULT`, which is what most of them still read.
                 let target = arg(0);
                 let value = match arg(1) {
+                    // `BufferTMHMMoveName` (src/field_specials.c:2056-2066): a
+                    // TM/HM's own move goes into the first string var
+                    // (`gStringVar1` = `{STR_VAR_1}`) and the answer is TRUE;
+                    // anything else is FALSE and the buffer is left alone.
+                    // `Std_FindItem`'s pickup row is what reads it (M745):
+                    // "found a TM09! It contains …".
+                    "BufferTMHMMoveName" => {
+                        let teach = firered_data::ItemDb::shared()
+                            .iter()
+                            .nth(self.vars.get("VAR_0x8004") as usize)
+                            .and_then(|d| d.teach.clone());
+                        match teach {
+                            Some(mv) => {
+                                self.script_strings[0] =
+                                    firered_data::summary::move_text(&mv)
+                                        .unwrap_or(mv.as_str())
+                                        .to_string();
+                                1
+                            }
+                            None => 0,
+                        }
+                    }
                     // vs_seeker.c:1013-1020: the VS SEEKER marked the trainer,
                     // or its rematch was already fought.
                     // `HasAllMons` (src/pokedex.c:123-133): every Kanto +
@@ -14764,12 +14828,28 @@ money: 3000,
                 };
                 self.vars.set(target, value);
             }
-            "giveitem" | "giveitem_msg" => {
+            "giveitem" => {
+                // `giveitem item, amount` is `setorcopyvar VAR_0x8000, item` +
+                // `setorcopyvar VAR_0x8001, amount` + `callstd STD_OBTAIN_ITEM`
+                // (asm/macros/event.inc:1787-1791), and the extractor pulls the
+                // std script's own closure into this table (M745): the item
+                // goes in through `additem`, and the fanfare, "Obtained the X!"
+                // and "put the X in the … pocket" boxes are the corpus' own
+                // rows. The call rides the run's frame stack.
+                let item = self.item_token(arg(0));
+                let amount: u16 = if arg(1).is_empty() { 1 } else { self.token_value(arg(1)).max(1) };
+                if !item.is_empty() && !self.push_std_script(run, "Std_ObtainItem") {
+                    return ScriptFlow::Done;
+                }
+                self.vars.set("VAR_0x8000", item_id_of(&item));
+                self.vars.set("VAR_0x8001", amount);
+            }
+            "giveitem_msg" => {
+                // The other item macro (asm/macros/event.inc:1819-1822):
+                // `additem` + `msgreceiveditem`, no std script. Its own text is
+                // the macro's first argument.
                 let idx = stmt.args.iter().position(|a| a.starts_with("ITEM_"));
                 let item = idx.map(|i| stmt.args[i].trim_start_matches("ITEM_").to_string());
-                // The macro's own `amount` argument (asm/macros/event.inc:
-                // 1819-1822, default 1): the dex scene's "five POKé BALLS"
-                // rides it (M718).
                 let amount = idx
                     .and_then(|i| stmt.args.get(i + 1))
                     .and_then(|a| a.parse::<u16>().ok())
@@ -14777,38 +14857,52 @@ money: 3000,
                     .max(1);
                 if let Some(item) = item {
                     let added = self.bag.add(&item, amount);
-                    // `Std_ObtainItem`'s own two vars (data/scripts/
-                    // obtain_item.inc:13-15): `additem`'s answer is copied into
-                    // `VAR_0x8007` as well, and both the obtained row and the
-                    // scripts' `…_NoRoomFor…` branches read it — the no-room row
-                    // itself only clears `VAR_RESULT` (:70-72), the caller's
-                    // branch says the rest (M744).
                     self.vars.set("VAR_RESULT", u16::from(added));
                     self.vars.set("VAR_0x8007", u16::from(added));
                 }
-                if stmt.cmd == "giveitem_msg" {
-                    if let Some(text) = firered_data::text_lines::line(arg(0)) {
-                        let p = self.player_name.clone();
-                        let r = self.rival_name.clone();
-                        self.dialogue = Some(Dialogue::with_names(text, &p, &r));
-                        run.wait = ScriptWait::Box;
-                        return ScriptFlow::Wait;
-                    }
+                if let Some(text) = firered_data::text_lines::line(arg(0)) {
+                    let p = self.player_name.clone();
+                    let r = self.rival_name.clone();
+                    self.dialogue = Some(Dialogue::with_names(text, &p, &r));
+                    run.wait = ScriptWait::Box;
+                    return ScriptFlow::Wait;
                 }
             }
+            "checkitemtype" => {
+                // `ScrCmd_checkitemtype` (src/scrcmd.c:500-506):
+                // `gSpecialVar_Result = GetPocketByItemId(VarGet(item))` — the
+                // *pocket id* `EventScript_BufferPocketNameTryFanfare`'s `switch`
+                // compares (`POCKET_ITEMS` 1 … `POCKET_BERRY_POUCH` 5,
+                // include/constants/global.h:50-54).
+                let item = self.item_token(arg(0));
+                let pocket = firered_data::ItemDb::shared()
+                    .get(&item)
+                    .and_then(|d| d.pocket.clone())
+                    .unwrap_or_else(|| "ITEMS".to_string());
+                let id = match pocket.as_str() {
+                    "KEY_ITEMS" => 2,
+                    "POKE_BALLS" => 3,
+                    "TM_CASE" => 4,
+                    "BERRY_POUCH" => 5,
+                    _ => 1,
+                };
+                self.vars.set("VAR_RESULT", id);
+            }
             "finditem" => {
-                // `Std_FindItem` (data/scripts/obtain_item.inc:104-120) is the
-                // pickup's own shape: `checkitemspace` into `VAR_0x8007`, then
-                // either `EventScript_PickUpItem` or
-                // `EventScript_NoRoomToPickUpItem` — which shows
-                // `Text_TooBadBagFull` and clears `VAR_RESULT`, i.e. **the ball
-                // stays on the ground**. The ball's own script reads that to
-                // decide whether to flag itself picked (M744).
-                let item = arg(0).trim_start_matches("ITEM_").to_string();
-                let qty: u16 = arg(1).parse().unwrap_or(1);
-                let added = self.bag.add(&item, qty.max(1));
-                self.vars.set("VAR_RESULT", u16::from(added));
-                self.vars.set("VAR_0x8007", u16::from(added));
+                // `finditem item, amount` = the same two `setorcopyvar`s +
+                // `callstd STD_FIND_ITEM` (asm/macros/event.inc:1795-1799).
+                // `Std_FindItem` (data/scripts/obtain_item.inc:104-120) is what
+                // runs: `checkitemspace`, the pocket's own name, the fanfare,
+                // "found one X!", the put-away box — or, with no room, "Too
+                // bad! The BAG is full…" and `VAR_RESULT` false, which is what
+                // leaves the ball on the ground (M745).
+                let item = self.item_token(arg(0));
+                let amount: u16 = if arg(1).is_empty() { 1 } else { self.token_value(arg(1)).max(1) };
+                if !item.is_empty() && !self.push_std_script(run, "Std_FindItem") {
+                    return ScriptFlow::Done;
+                }
+                self.vars.set("VAR_0x8000", item_id_of(&item));
+                self.vars.set("VAR_0x8001", amount);
             }
             "checkitemspace" => {
                 // `ScrCmd_checkitemspace` (src/scrcmd.c:482-489):
@@ -15423,6 +15517,24 @@ money: 3000,
     /// scripts compare against.
     /// An `ITEM_*` token (or a var / number holding the item's id) as the
     /// bag's own key (M577).
+    /// Put a std script's own label on the run's frame stack — what `callstd`
+    /// does in the ROM (M745). False = this run's own table does not carry the
+    /// label: the extractor compiles the `Std_*` closure into every table whose
+    /// script calls the macro that reaches it, so a missing one means the
+    /// caller must not half-run the macro.
+    fn push_std_script(&mut self, run: &mut ScriptRun, label: &str) -> bool {
+        let Some(script) = firered_data::object_scripts::get(&run.label)
+            .or_else(|| firered_data::object_scripts::get_trigger(&run.label))
+        else {
+            return false;
+        };
+        if !script.stmts.contains_key(label) {
+            return false;
+        }
+        run.frames.push((label.to_string(), 0));
+        true
+    }
+
     fn item_token(&self, token: &str) -> String {
         if let Some(name) = token.strip_prefix("ITEM_") {
             return name.to_string();
@@ -15636,6 +15748,14 @@ money: 3000,
             // `multichoice`'s cancel answer (`SCR_MENU_CANCEL`,
             // include/constants/menu.h:4) — the nurses' `switch` compares it.
             "SCR_MENU_CANCEL" => firered_data::multichoice::SCR_MENU_CANCEL,
+            // The bag's five pockets (include/constants/global.h:50-54):
+            // `checkitemtype` answers with one of these and the item std
+            // scripts' `switch` compares against them (M745).
+            "POCKET_ITEMS" => 1,
+            "POCKET_KEY_ITEMS" => 2,
+            "POCKET_POKE_BALLS" => 3,
+            "POCKET_TM_CASE" => 4,
+            "POCKET_BERRY_POUCH" => 5,
             "SCR_MENU_UNSET" => firered_data::multichoice::SCR_MENU_UNSET,
             // `checkpartymove` writes either a party slot or `PARTY_SIZE`, and
             // the scripts compare against both (`data/scripts/field_moves.inc:8`).
@@ -15959,6 +16079,15 @@ money: 3000,
                     .map(|i| self.items.display_name(&i.name))
                     .unwrap_or_default()
             }
+            // `ScrCmd_bufferitemnameplural` (src/scrcmd.c:1637-1658): the item's
+            // name, and — only for the two items whose English names pluralise —
+            // an "S" on a POKé BALL stack of two or more and "IES" in place of a
+            // berry name's last letter. The *count* is not printed at all.
+            "bufferitemnameplural" => {
+                let name = self.item_token(args.get(1).copied().unwrap_or(""));
+                let qty = args.get(2).map(|t| self.token_value(t)).unwrap_or(1);
+                item_name_plural(&name, qty)
+            }
             "buffermovename" => {
                 let names: Vec<String> =
                     self.pokedex.all_moves().map(|m| m.name.clone()).collect();
@@ -15987,6 +16116,10 @@ money: 3000,
                 let v = args.get(1).map(|t| self.token_value(t)).unwrap_or(0);
                 v.to_string()
             }
+            // `bufferstdstring` above is the one with the table lookup; the
+            // pocket ids `checkitemtype` answers live in `POCKET_*`
+            // (include/constants/global.h:50-54) and are resolved by
+            // `token_value`.
             _ => return,
         };
         self.script_strings[slot] = value;
@@ -18235,9 +18368,9 @@ money: 3000,
     /// goes into (`bufferstdstring`, the `STDSTRING_*_POCKET` rows).
     fn fill_put_away_buffers(&mut self, item: &str, qty: u16) {
         let db = firered_data::ItemDb::shared();
-        let display = db.display_name(item);
-        let plural = if qty > 1 { format!("{qty} {display}S") } else { display };
-        self.script_strings[1] = plural;
+        // `Std_PutItemAway` is `bufferitemnameplural STR_VAR_2, …` — the ROM's
+        // own pluralisation, not a count-prefixed one (M745).
+        self.script_strings[1] = item_name_plural(item, qty);
         let pocket = db
             .get(item)
             .and_then(|d| d.pocket.clone())
@@ -31822,6 +31955,7 @@ mod tests {
             "HealPlayerParty",
             "ShowEasyChatScreen",
             "ShowEasyChatMessage",
+            "BufferTMHMMoveName",
             "SetUsedPkmnCenterQuestLogEvent",
             "IsPlayerNotInTrainerTowerLobby",
             "BufferUnionRoomPlayerName",
@@ -41151,51 +41285,80 @@ mod tests {
         assert_eq!(check(&mut g, "ITEM_CARBOS"), 1, "one slot opened up");
     }
 
-    /// A full pocket leaves the pickup where it is (M744): `finditem` is
-    /// `Std_FindItem` (data/scripts/obtain_item.inc:104-120), whose no-room row
-    /// clears `VAR_RESULT` — the ball's own script reads it to decide whether to
-    /// flag itself picked.
+    /// `finditem` runs the ROM's own pickup script (M745): `Std_FindItem` +
+    /// `EventScript_PickUpItem` add the item, play the fanfare and print "found
+    /// one X!" and the put-away box — and with a full pocket
+    /// `EventScript_NoRoomToPickUpItem` shows "Too bad! The BAG is full…" and
+    /// clears `VAR_RESULT`, which is what leaves the ball on the ground.
     #[test]
-    fn finditem_leaves_a_full_pockets_item_behind() {
-        let root = "PalletTown_EventScript_FatMan";
+    fn finditem_runs_the_roms_own_pickup_scene() {
+        // A root whose own table carries the std closure — every script that
+        // calls the macro has it compiled in (M745), so the stub can reach it.
+        let root = "ViridianCity_EventScript_ItemPotion";
+        let run = || ScriptRun {
+            label: root.to_string(),
+            owner: None,
+            frames: vec![(root.to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        };
+        // Drive the scene out: the fanfare's wait is a delay, so it needs
+        // frames as well as the presses the boxes take.
+        let drive = |g: &mut FireRedGame| {
+            let mut said: Vec<String> = Vec::new();
+            for _ in 0..600 {
+                if let Some(d) = g.dialogue.as_ref() {
+                    let t = d.text().to_string();
+                    if said.last() != Some(&t) {
+                        said.push(t);
+                    }
+                }
+                if g.script_run.is_none() && g.dialogue.is_none() {
+                    break;
+                }
+                if g.dialogue.is_some() {
+                    press(g, GbButton::A);
+                } else {
+                    idle_frames(g, 1);
+                }
+            }
+            said
+        };
         let mut g = game_on("PalletTown", 10, 10);
         g.bag = firered_data::Bag::default();
-        assert!(g.bag.add("POTION", 999), "the stack is at the cap");
-        g.script_run = Some(ScriptRun {
-            label: root.to_string(),
-            owner: None,
-            frames: vec![(root.to_string(), 0)],
-            last_trainer: None,
-            wait: ScriptWait::None,
-            delay: 0,
-        });
-        g.stub_stmt = Some(firered_data::object_scripts::Stmt {
-            cmd: "finditem",
-            args: vec!["ITEM_POTION", "1"],
-        });
-        g.tick_script_run();
-        assert_eq!(g.vars.get("VAR_RESULT"), 0, "no room, so VAR_RESULT is false");
-        assert_eq!(g.vars.get("VAR_0x8007"), 0, "and `Std_FindItem` copied it");
-        assert_eq!(g.bag.count("POTION"), 999, "the bag is untouched");
-        assert_eq!(g.bag.count("CARBOS"), 0);
-        // With room it lands, and the answer is true.
-        g.bag.take("POTION");
-        g.script_run = Some(ScriptRun {
-            label: root.to_string(),
-            owner: None,
-            frames: vec![(root.to_string(), 0)],
-            last_trainer: None,
-            wait: ScriptWait::None,
-            delay: 0,
-        });
+        g.script_run = Some(run());
         g.stub_stmt = Some(firered_data::object_scripts::Stmt {
             cmd: "finditem",
             args: vec!["ITEM_CARBOS", "1"],
         });
-        g.tick_script_run();
-        assert_eq!(g.vars.get("VAR_RESULT"), 1);
-        assert_eq!(g.vars.get("VAR_0x8007"), 1);
-        assert_eq!(g.bag.count("CARBOS"), 1, "the item is in the bag");
+        let said = drive(&mut g);
+        assert_eq!(g.bag.count("CARBOS"), 1, "the item landed in the bag");
+        assert!(g.dialogue.is_none(), "and the scene is over");
+        assert!(
+            said.iter().any(|t| t.starts_with("RED found one CARBOS!")),
+            "`Text_FoundOneItem`: {said:?}"
+        );
+        assert!(
+            said.iter().any(|t| t.contains("put the CARBOS")),
+            "`Text_PutItemAway`: {said:?}"
+        );
+        // A full pocket: "Too bad! The BAG is full…" and nothing taken.
+        let mut g = game_on("PalletTown", 10, 10);
+        g.bag = firered_data::Bag::default();
+        assert!(g.bag.add("CARBOS", 999), "the stack is at the cap");
+        g.script_run = Some(run());
+        g.stub_stmt = Some(firered_data::object_scripts::Stmt {
+            cmd: "finditem",
+            args: vec!["ITEM_CARBOS", "1"],
+        });
+        let said = drive(&mut g);
+        assert_eq!(g.bag.count("CARBOS"), 999, "the bag is untouched");
+        assert_eq!(g.vars.get("VAR_RESULT"), 0, "no room, so VAR_RESULT is false");
+        assert!(
+            said.iter().any(|t| t.starts_with("Too bad!")),
+            "`Text_TooBadBagFull`: {said:?}"
+        );
     }
 
     /// A `msgbox` whose label the corpus does not carry is named and the run
@@ -46777,18 +46940,23 @@ mod tests {
         press(&mut g, GbButton::A);
         until_choice(&mut g);
         press(&mut g, GbButton::A); // YES
+        // The jar, the fanfare and the two boxes the item std script owns
+        // (`EventScript_ObtainedItem`), then his own "go crush" line: the
+        // fanfare's wait is a *delay*, so the scene needs frames as well as
+        // presses (M745).
         for _ in 0..600 {
-            if g.bag.count("POWDER_JAR") == 1 && g.dialogue.is_none() {
+            if g.bag.count("POWDER_JAR") == 1 && g.script_run.is_none() && g.dialogue.is_none() {
                 break;
             }
             if g.dialogue.is_some() {
                 press(&mut g, GbButton::A);
             } else {
-                idle_frames(&mut g, 2);
+                idle_frames(&mut g, 1);
             }
         }
         assert_eq!(g.bag.count("POWDER_JAR"), 1);
         assert!(g.has_flag("FLAG_GOT_POWDER_JAR"), "his own flag");
+        assert!(g.script_run.is_none(), "the whole scene ran out");
         close_dialogue(&mut g);
         idle_frames(&mut g, 4);
 
@@ -51575,11 +51743,18 @@ mod tests {
         // The battle over: the script runs on to the teachy TV.
         run_battle_to_completion(&mut g);
         assert!(!g.tutorial_battle, "the type flag goes with the battle");
-        for _ in 0..60 {
-            if g.script_run.is_none() {
+        // The reward is the item std script's own scene by now (M745): the
+        // fanfare's wait is a delay, so driving it needs frames as well as
+        // presses.
+        for _ in 0..600 {
+            if g.script_run.is_none() && g.dialogue.is_none() {
                 break;
             }
-            press(&mut g, GbButton::A);
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 1);
+            }
         }
         assert!(g.script_run.is_none(), "the script ran to its end");
         assert_eq!(g.vars.get("VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN"), 2);

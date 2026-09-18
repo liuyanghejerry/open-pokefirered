@@ -70,6 +70,7 @@ SUPPORTED = frozenset(
     addobject removeobject
     bufferspeciesname buffernumberstring bufferitemname bufferpartymonnick
     bufferboxname buffermovename bufferleadmonspeciesname bufferstdstring
+    bufferitemnameplural checkitemtype
     waitbuttonpress pokemart
     incrementgamestat getgamestat
     checkpartymove setfieldeffectargument dofieldeffect waitfieldeffect
@@ -115,6 +116,7 @@ SPECIALS = frozenset(
     """
     ShowEasyChatScreen
     ShowEasyChatMessage
+    BufferTMHMMoveName
     Script_FacePlayer
     Script_ClearHeldMovement
     QuestLog_CutRecording
@@ -574,6 +576,19 @@ def control_targets(cmd: str, args):
         idx = 4 if cmd == "trainerbattle_double" else 3
         if len(args) > idx and args[idx] not in ("FALSE", "TRUE", ""):
             return args[idx : idx + 1]
+    # The item macros are `setorcopyvar VAR_0x8000/1` + `callstd STD_…`
+    # (asm/macros/event.inc:1787-1799), and the STD table
+    # (data/event_scripts.s:77-88) names the label they call: `giveitem` runs
+    # `Std_ObtainItem`, `finditem` `Std_FindItem`. Their own closures — the
+    # fanfare, the "Obtained the X!" / "put it in the … pocket" rows, the
+    # no-room rows — have to be in the caller's table for the runtime to run
+    # them (M745).
+    # `giveitem_msg` is *not* one of them: it is `additem` + `msgreceiveditem`
+    # (asm/macros/event.inc:1819-1822), no std script.
+    if cmd == "giveitem":
+        return ["Std_ObtainItem"]
+    if cmd == "finditem":
+        return ["Std_FindItem"]
     return []
 
 
