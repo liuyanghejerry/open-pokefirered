@@ -391,7 +391,9 @@ RUST_COND = {
     "CeruleanCity_BikeShop_EventScript_Clerk": 'Cond::FlagSet("got_bicycle")',
     "PalletTown_PlayersHouse_1F_EventScript_Mom": 'Cond::FlagSet("beat_rival_in_oaks_lab")',
     "PalletTown_EventScript_SignLady": 'Cond::VarEq("VAR_MAP_SCENE_PALLET_TOWN_SIGN_LADY", 2)',
-    "ViridianCity_Mart_EventScript_Clerk": 'Cond::FlagSet("parcel_delivered")',
+    # M717 moved the mart scene to the corpus: the clerk's own row now keys on
+    # the map var the script reads (`ViridianCity_Mart/scripts.inc:46`).
+    "ViridianCity_Mart_EventScript_Clerk": 'Cond::VarEq("VAR_MAP_SCENE_VIRIDIAN_CITY_MART", 1)',
     "CeladonCity_Condominiums_1F_EventScript_TeaWoman": 'Cond::FlagSet("got_tea")',
     "MtMoon_B2F_EventScript_Miguel": 'Cond::FlagSet("FLAG_GOT_FOSSIL_FROM_MT_MOON")',
     "SilphCo_7F_EventScript_WorkerM2": 'Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1)',

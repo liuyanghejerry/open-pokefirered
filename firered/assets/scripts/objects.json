@@ -394,7 +394,7 @@
  },
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1223,
+ "runnable": 1224,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "runnable": true,
@@ -12470,7 +12470,7 @@
    }
   },
   "CeruleanCity_House5_EventScript_BerryPowderMan": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeruleanCity_House5_EventScript_AskToExchangePowder": [
      [

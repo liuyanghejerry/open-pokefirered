@@ -133,6 +133,11 @@ SPECIALS = frozenset(
     ListMenu
     ReturnToListMenu
     WonderNews_GetRewardInfo
+    DisplayBerryPowderVendorMenu
+    RemoveBerryPowderVendorMenu
+    PrintPlayerBerryPowderAmount
+    Script_HasEnoughBerryPowder
+    Script_TakeBerryPowder
     GetPartyMonSpecies
     BufferMonNickname
     GetLeadMonFriendship
