@@ -7545,9 +7545,6 @@ enum ChoiceAction {
     /// walk the player over (the port keeps the two lines, not the walk).
     MuseumGuide,
     /// The Cerulean berry-powder man asks whether the player cares about
-    /// BERRIES (`CeruleanCity_House5_EventScript_BerryPowderMan`): YES with a
-    /// BERRY POUCH earns the POWDER JAR, NO and no-pouch have their own lines.
-    BerryPowderMan,
     /// The S.S. ANNE room 6 lady offers a short rest
     /// (`SSAnne_1F_Room6_EventScript_Woman`): YES heals the party, NO reaches
     /// her gender-picked refusal.
@@ -8107,6 +8104,15 @@ pub struct FireRedGame {
     /// Cut trees felled ("map:x:y" keys, persisted by save).
     /// Money (₽) — starts at 3,000 in a new game.
     pub money: u32,
+    /// `gSaveBlock2Ptr->berryCrush.berryPowderAmount`: the BERRY CRUSH powder
+    /// the vendor in Cerulean's house 5 exchanges (M726). Nothing in this
+    /// port can raise it — Berry Crush is a wireless game — so it stays 0,
+    /// which is what the vendor's own window shows.
+    berry_powder: u32,
+    /// `sBerryPowderVendorWindowId` (src/berry_powder.c:113-126): the
+    /// vendor's 8x3-tile window at (1, 1) with the powder amount, up while
+    /// his exchange list is.
+    powder_window: bool,
     /// Safari Zone visit state (paid entry + remaining steps).
     pub safari_active: bool,
     pub safari_steps: u32,
@@ -8782,7 +8788,9 @@ impl FireRedGame {
             bag: firered_data::Bag::default(), // ClearBag — no items at NEW GAME
             defeated_trainers: Vec::new(),
             picked_items: Vec::new(),
-            money: 3000,
+            berry_powder: 0,
+            powder_window: false,
+money: 3000,
             safari_active: false,
             safari_steps: 0,
             coins: 200,
@@ -9852,6 +9860,7 @@ impl FireRedGame {
             cut_trees: Vec::new(),
             smashed_rocks: Vec::new(),
             money: self.money,
+            berry_powder: self.berry_powder,
             safari_active: self.safari_active,
             safari_steps: self.safari_steps,
             coins: self.coins,
@@ -9900,6 +9909,7 @@ impl FireRedGame {
         self.safari_active = s.safari_active;
         self.safari_steps = s.safari_steps;
         self.coins = s.coins;
+        self.berry_powder = s.berry_powder;
         self.daycare = s.daycare.clone();
         self.daycare2 = s.daycare2.clone();
         self.tower_records = s.tower_records.clone();
@@ -11616,7 +11626,8 @@ impl FireRedGame {
     fn draw_list_menu(&self, fb: &mut FrameBuffer, cursor: usize, top: usize) {
         use firered_data::list_menu as lm;
         let id = self.vars.get("VAR_0x8004");
-        let (rows, shown) = lm::rows(id).unwrap_or((&[], 4));
+        let Some(spec) = lm::spec(id) else { return };
+        let rows = spec.rows;
         if rows.is_empty() {
             return;
         }
@@ -11624,27 +11635,32 @@ impl FireRedGame {
             .iter()
             .map(|l| firered_data::text_lines::line(l).unwrap_or(""))
             .collect();
-        let widest = labels
-            .iter()
-            .map(|l| {
-                firered_data::LatinFont::expand_codes(l)
-                    .iter()
-                    .map(|c| firered_data::LatinFont::width(*c) as i32)
-                    .sum::<i32>()
-            })
-            .max()
-            .unwrap_or(0);
-        let tiles_w = (widest + 9) / 8 + 1;
-        let (wx, wy) = (8, 8);
-        let (ww, wh) = (tiles_w * 8, 7 * 8);
+        let width_of = |s: &str| -> i32 {
+            firered_data::LatinFont::expand_codes(s)
+                .iter()
+                .map(|c| firered_data::LatinFont::width(*c) as i32)
+                .sum()
+        };
+        let widest = labels.iter().map(|l| width_of(l)).max().unwrap_or(0);
+        let tiles_w = spec.w.unwrap_or((widest + 9) / 8 + 1);
+        let (wx, wy) = (spec.x * 8, spec.y * 8);
+        let (ww, wh) = (tiles_w * 8, spec.h * 8);
         let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
         let border = Rgba::rgb(0x40, 0x40, 0x40);
         let ink = Rgba::rgb(0x58, 0x58, 0x58);
         crate::battle::draw_panel(fb, wx, wy, ww, wh, panel, border);
-        for i in 0..shown {
+        for i in 0..spec.shown {
             let Some(row) = labels.get(top + i) else { break };
             let y = wy + 4 + i as i32 * 12;
-            crate::battle::draw_text_shadow_ls(fb, wx + 16, y, row, ink, ink, 0);
+            // A row with a price (`gText_Energypowder_50`): the name, then the
+            // price right-aligned — the ROM's `{CLEAR_TO}{FONT_SMALL}` half
+            // (M726).
+            let (name, price) = lm::split_row(row);
+            crate::battle::draw_text_shadow_ls(fb, wx + 16, y, name, ink, ink, 0);
+            if let Some(price) = price {
+                let px = wx + ww - 8 - width_of(price);
+                crate::battle::draw_text_shadow_ls(fb, px, y, price, ink, ink, 0);
+            }
             if top + i == cursor {
                 crate::battle::draw_cursor(fb, wx + 8, y);
             }
@@ -11654,9 +11670,29 @@ impl FireRedGame {
         if top > 0 {
             crate::battle::draw_scroll_arrow(fb, wx + ww - 12, wy + 4, 1, 0, 1);
         }
-        if top + shown < labels.len() {
+        if top + spec.shown < labels.len() {
             crate::battle::draw_scroll_arrow(fb, wx + ww - 12, wy + wh - 16, 1, 0, -1);
         }
+    }
+
+    /// `DrawPlayerPowderAmount` (`src/berry_powder.c:101-106`): the vendor's
+    /// 8x3-tile window at tile (1, 1) — `gOtherText_Powder` printed at the
+    /// window's top-left and the amount right-aligned at (39, 12) in the small
+    /// font.
+    fn draw_powder_window(&self, fb: &mut FrameBuffer) {
+        let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
+        let border = Rgba::rgb(0x40, 0x40, 0x40);
+        let ink = Rgba::rgb(0x58, 0x58, 0x58);
+        let (wx, wy) = (8, 8);
+        crate::battle::draw_panel(fb, wx, wy, 8 * 8, 3 * 8, panel, border);
+        let label = firered_data::text_lines::line("gOtherText_Powder").unwrap_or("POWDER");
+        crate::battle::draw_text_shadow_ls(fb, wx + 2, wy + 2, label, ink, ink, 0);
+        let amount = self.berry_powder.to_string();
+        let w: i32 = firered_data::LatinFont::expand_codes(&amount)
+            .iter()
+            .map(|c| firered_data::LatinFont::width(*c) as i32)
+            .sum();
+        crate::battle::draw_text_shadow_ls(fb, wx + 39 + 24 - w, wy + 12, &amount, ink, ink, 0);
     }
 
     fn draw_seagallop_menu(&self, fb: &mut FrameBuffer, page: u8, cursor: usize) {
@@ -12264,33 +12300,6 @@ impl FireRedGame {
                         CutsceneStep::Flag("hidden:FLAG_HIDE_PEWTER_MUSEUM_GUIDE".into()),
                     ]);
                 }
-            }
-            Some(ChoiceAction::BerryPowderMan) => {
-                if !yes {
-                    // `goto_if_eq VAR_RESULT, NO, …_NoInterestInBerries`.
-                    self.vars.set("VAR_RESULT", 2);
-                    self.say_branch_line(
-                        "CeruleanCity_House5_EventScript_NoInterestInBerries",
-                    );
-                    return;
-                }
-                // `goto_if_unset FLAG_SYS_GOT_BERRY_POUCH, …_NoBerries` — the
-                // port's pouch is the BERRY_POUCH item.
-                if self.bag.count("BERRY_POUCH") == 0 {
-                    self.say_branch_line("CeruleanCity_House5_EventScript_NoBerries");
-                    return;
-                }
-                // `msgbox …_Text_HaveJustTheThing` + `setflag FLAG_GOT_POWDER_
-                // JAR` + `giveitem ITEM_POWDER_JAR` + the DIRECT CORNER speech.
-                if !self.give_item_or("POWDER_JAR", 1, "EventScript_BagIsFull") {
-                    return;
-                }
-                self.story_flags.push("got_powder_jar".into());
-                self.notice = Some("Obtained the POWDER JAR!".into());
-                self.dialogue = Some(Dialogue::new(&format!(
-                    "Ah, good! For you, then, I have\\njust the thing.\\p{P} received the POWDER JAR\\nfrom the man.\\pThere's something new on the second\\nfloor of POKéMON CENTERS, at the\\lDIRECT CORNER.\\pThey installed a Wireless Adapter\\nmachine for crushing BERRIES.\\pThis is where you come in.\\pI have a favor to ask, one that\\nI can entrust only to you.\\pCould you make BERRY POWDER for\\nme using that machine?\\pDon't forget, the machine is at the\\nDIRECT CORNER of POKéMON CENTERS.\\pI'll concoct medicine for you if\\nyou bring me some BERRY POWDER.\\pDon't forget, crush BERRIES into\\nBERRY POWDER and bring it to me.",
-                    P = self.player_name,
-                )));
             }
             Some(ChoiceAction::SsnRestAsk) => {
                 if yes {
@@ -14136,6 +14145,28 @@ impl FireRedGame {
                         self.script_overlay = Some(ScriptOverlay::ListMenu { cursor, top });
                     }
                 }
+                // `DisplayBerryPowderVendorMenu` (src/berry_powder.c:113-126):
+                // the vendor's own 8x3-tile window at (1, 1) showing the
+                // player's powder — the exchange list then opens beside it.
+                "DisplayBerryPowderVendorMenu" => self.powder_window = true,
+                // `RemoveBerryPowderVendorMenu` (:128-134): it comes down with
+                // the conversation's end.
+                "RemoveBerryPowderVendorMenu" => self.powder_window = false,
+                // `PrintPlayerBerryPowderAmount` (:108-111): the window's
+                // amount is redrawn after a trade. The port draws it per
+                // frame, so there is nothing to print — the state it reads is
+                // `berry_powder`.
+                "PrintPlayerBerryPowderAmount" => {}
+                // `Script_TakeBerryPowder` (:77-88): pay the price in
+                // `VAR_0x8004`; FALSE when the powder is short.
+                "Script_TakeBerryPowder" => {
+                    let cost = self.vars.get("VAR_0x8004") as u32;
+                    let taken = self.berry_powder >= cost;
+                    if taken {
+                        self.berry_powder -= cost;
+                    }
+                    self.vars.set("VAR_RESULT", u16::from(taken));
+                }
                 // `special ReturnToListMenu` (:1469-1478): the script came
                 // back for another description — the same list, the cursor
                 // where it was left.
@@ -14364,6 +14395,11 @@ impl FireRedGame {
                     // national slot caught (`GetSetPokedexFlag(…, FLAG_GET_
                     // CAUGHT)`), MEW included — the rating's completeness test.
                     "HasAllMons" => u16::from(self.has_all_mons()),
+                    // `Script_HasEnoughBerryPowder` (src/berry_powder.c:
+                    // 40-46): is the powder at least `VAR_0x8004`?
+                    "Script_HasEnoughBerryPowder" => {
+                        u16::from(self.berry_powder >= self.vars.get("VAR_0x8004") as u32)
+                    }
                     // `WonderNews_GetRewardInfo` (`src/wonder_news.c:68-100`):
                     // the berry reward the saved Wonder News entitles the
                     // player to. The port has no Mystery Gift and no saved
@@ -31287,6 +31323,12 @@ mod tests {
             // M725: the Wonder News man's own (the port's world has no
             // Mystery Gift, so it answers NEWS_REWARD_NONE).
             "WonderNews_GetRewardInfo",
+            // M726: the berry-powder vendor's own five.
+            "DisplayBerryPowderVendorMenu",
+            "RemoveBerryPowderVendorMenu",
+            "PrintPlayerBerryPowderAmount",
+            "Script_HasEnoughBerryPowder",
+            "Script_TakeBerryPowder",
             // M722: Daisy's own four (the TOWN MAP chain's mon guards and
             // the massage).
             "GetPartyMonSpecies",
@@ -32556,6 +32598,7 @@ mod tests {
         // g is in SecretHouse — use a fresh game on Fuchsia instead.
         let mut g = FireRedGame::new("FuchsiaCity").unwrap();
         g.load_save(&SaveState {
+            berry_powder: 0,
             ledges_hopped: 0,
             start_menu_opened: false,
             frame_type: 0,
@@ -33701,6 +33744,94 @@ mod tests {
         );
         assert!(joined.contains("POKéDEX"), "{joined}");
         assert!(joined.contains("POKé BALL"), "{joined}");
+    }
+
+    /// 华蓝 5 号的果粉商人（`CeruleanCity_House5_EventScript_BerryPowderMan`，
+    /// M726）：第一次见他给 POWDER JAR（要已有 BERRY POUCH），之后是
+    /// `DisplayBerryPowderVendorMenu` 的果粉窗口 + `LISTMENU_BERRY_POWDER`
+    /// 兑换表；果粉只能从 Berry Crush（无线）里来，端口没有 —— 所以窗口显示
+    /// 0，任何兑换都落到 `…_NotEnoughBerryPowder`。
+    #[test]
+    fn berry_powder_vendor_sells_nothing_without_crush() {
+        let mut g = game_on("CeruleanCity_House5", 7, 5);
+        press(&mut g, GbButton::Up); // face him at (7,4)
+        press(&mut g, GbButton::A);
+        // 第一句是 YES/NO（要不要听他说果粉）。
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        // 没有 BERRY POUCH 的话走 `…_NoBerries`；给了果袋才拿 POWDER JAR。
+        let mut texts: Vec<String> = Vec::new();
+        for _ in 0..600 {
+            if g.script_run.is_none() && g.dialogue.is_none() {
+                break;
+            }
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text();
+                if texts.last().map(|l| *l != t).unwrap_or(true) {
+                    texts.push(t);
+                }
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
+        let joined = texts.join(" ");
+        assert!(
+            joined.contains("How many BERRIES do you have?"),
+            "the no-pouch line (`…_NoBerries`): {joined}"
+        );
+        close_dialogue(&mut g);
+
+        // 带着果袋与果罐再来：他的果粉窗口与兑换表接管。
+        let mut g = game_on("CeruleanCity_House5", 7, 5);
+        g.set_flag("FLAG_SYS_GOT_BERRY_POUCH");
+        g.set_flag("FLAG_GOT_POWDER_JAR");
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        for _ in 0..400 {
+            if g.script_overlay_kind() == Some("list_menu") {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
+        eprintln!(
+            "PROBE overlay={:?} dlg={:?} run={:?} frames={:?} powder_window={}",
+            g.script_overlay_kind(),
+            g.dialogue.as_ref().map(|d| d.text()),
+            g.script_run.as_ref().map(|r| r.label.clone()),
+            g.script_run.as_ref().map(|r| r.frames.clone()),
+            g.powder_window,
+        );
+        eprintln!(
+            "PROBE2 pos={:?} face={:?} npcs={:?}",
+            g.actor.tile(),
+            g.actor.facing(),
+            g.npcs.iter().map(|n| (n.script.clone(), n.tile(), n.hidden)).collect::<Vec<_>>(),
+        );
+        assert_eq!(g.script_overlay_kind(), Some("list_menu"), "the list is up");
+        assert!(g.powder_window, "his powder window is beside it");
+        assert_eq!(g.berry_powder, 0, "no Berry Crush in this world");
+        // 第一行（ENERGY POWDER，50）：选中后是 YES/NO，再 YES 也买不起。
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 2);
+        assert_eq!(g.vars.get("VAR_RESULT"), 0, "the first row answered");
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES, exchange
+        for _ in 0..400 {
+            if g.dialogue.is_some() {
+                break;
+            }
+            idle_frames(&mut g, 2);
+        }
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(
+            text.contains("don't have enough") || text.contains("not enough"),
+            "the refusal: {text}"
+        );
     }
 
     /// 华蓝 4 号的那位树果人（`CeruleanCity_House4_EventScript_WonderNewsBerryMan`，
@@ -44885,10 +45016,11 @@ mod tests {
         assert_eq!(g.vars.get(firered_data::fan_club::LOSE_FAN_TIMER_VAR), 36);
     }
 
-    /// The berry-powder man (`CeruleanCity_House5/scripts.inc:3-29`): the
-    /// POWDER JAR needs a BERRY POUCH and a YES, the other two answers have
-    /// their own lines, and after the jar every visit greets with the
-    /// exchange counter's line.
+    /// 果粉商人（`CeruleanCity_House5_EventScript_BerryPowderMan`）现在跑他自己的
+    /// 脚本（M726）：初见是一句 YES/NO 的开场，YES 之后要 BERRY POUCH 才借
+    /// POWDER JAR（`goto_if_unset FLAG_SYS_GOT_BERRY_POUCH, …_NoBerries`），
+    /// 之后每次来都是 `DisplayBerryPowderVendorMenu` 的果粉窗口 + 兑换表。
+    /// 果粉只能从 Berry Crush（无线）里来，端口没有 —— 窗口显示 0。
     #[test]
     fn berry_powder_man_lends_his_jar_once() {
         let mut g = game_on("CeruleanCity_House5", 7, 5);
@@ -44898,36 +45030,58 @@ mod tests {
         assert!(g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice()));
         press(&mut g, GbButton::Down); // NO
         press(&mut g, GbButton::A);
-        let no = g.dialogue.as_ref().unwrap().text();
-        assert!(no.contains("important to take an interest"), "{no}");
-        assert_eq!(g.bag.count("POWDER_JAR"), 0, "a NO gives nothing");
+        idle_frames(&mut g, 2);
         close_dialogue(&mut g);
+        idle_frames(&mut g, 4);
+        assert_eq!(g.bag.count("POWDER_JAR"), 0, "a NO gives nothing");
 
-        // YES without the pouch: he calls the bluff.
+        // YES without the pouch: he calls the bluff (`…_NoBerries`).
         press(&mut g, GbButton::A);
         until_choice(&mut g);
         press(&mut g, GbButton::A); // YES
+        until_dialogue(&mut g, 60);
         let liar = g.dialogue.as_ref().unwrap().text();
         assert!(liar.contains("Why must you lie to me?"), "{liar}");
         assert_eq!(g.bag.count("POWDER_JAR"), 0);
         close_dialogue(&mut g);
+        idle_frames(&mut g, 4);
 
-        // …and with one he hands the jar over.
+        // …and with one he hands the jar over through `giveitem`.
         g.bag.add("BERRY_POUCH", 1);
+        g.set_flag("FLAG_SYS_GOT_BERRY_POUCH");
         press(&mut g, GbButton::A);
         until_choice(&mut g);
         press(&mut g, GbButton::A); // YES
+        for _ in 0..600 {
+            if g.bag.count("POWDER_JAR") == 1 && g.dialogue.is_none() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
         assert_eq!(g.bag.count("POWDER_JAR"), 1);
-        assert!(g.story_flags.iter().any(|f| f == "got_powder_jar"));
-        let jar = g.dialogue.as_ref().unwrap().text();
-        assert!(jar.contains("RED received the POWDER JAR"), "{jar}");
-        assert!(jar.contains("DIRECT CORNER"), "{jar}");
+        assert!(g.has_flag("FLAG_GOT_POWDER_JAR"), "his own flag");
         close_dialogue(&mut g);
+        idle_frames(&mut g, 4);
 
-        // From then on he opens with the counter's own line.
+        // From then on he opens the exchange: the powder window + the list.
         press(&mut g, GbButton::A);
-        let greet = g.dialogue.as_ref().unwrap().text();
-        assert!(greet.contains("Have you brought me some"), "{greet}");
+        for _ in 0..400 {
+            if g.script_overlay_kind() == Some("list_menu") {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
+        assert_eq!(g.script_overlay_kind(), Some("list_menu"), "the exchange list");
+        assert!(g.powder_window, "with his powder window beside it");
+        assert_eq!(g.berry_powder, 0, "no Berry Crush in this world");
     }
 
     /// The Route 12 fishing house (`Route12_FishingHouse/scripts.inc:30-100`):
@@ -53500,18 +53654,6 @@ impl FireRedGame {
                 // POWDER itself only comes out of the DIRECT CORNER's Berry
                 // Crusher (src/berry_crush.c), which is wireless play — out of
                 // this port's reach, so the counter has nothing to trade.
-                if self.npcs[i].script == "CeruleanCity_House5_EventScript_BerryPowderMan" {
-                    if self.story_flags.iter().any(|f| f == "got_powder_jar") {
-                        self.say_branch_line("CeruleanCity_House5_EventScript_BerryPowderMan");
-                    } else {
-                        self.pending_choice = Some(ChoiceAction::BerryPowderMan);
-                        self.dialogue = Some(Dialogue::with_choice(
-                            "I concoct a variety of medicine\\nfrom BERRY POWDER.\\pUsing good BERRY POWDER, I can\\nmake any kind of medicine.\\pNow tell me, have you any interest\\nin BERRIES?",
-                            &["YES", "NO"],
-                        ));
-                    }
-                    return;
-                }
                 // A bare `MSGBOX_YESNO` NPC whose replies are branch lines:
                 // ask the question (the asset's own first msgbox) and look the
                 // reply up once the answer is in.
@@ -54807,6 +54949,10 @@ impl FireRedGame {
         // field like the multichoice windows, while the crossing and the
         // trade scene own the whole screen (both are new main callbacks in
         // the ROM).
+        // The powder vendor's own window (M726) outlives the list beside it.
+        if self.powder_window {
+            self.draw_powder_window(fb);
+        }
         match &self.script_overlay {
             Some(ScriptOverlay::ListMenu { cursor, top }) => {
                 self.draw_list_menu(fb, *cursor, *top);

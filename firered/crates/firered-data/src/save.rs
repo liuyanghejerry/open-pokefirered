@@ -63,6 +63,13 @@ pub struct SaveState {
     /// Money (₽). New game starts with 3,000 (FRLG default).
     #[serde(default = "default_money")]
     pub money: u32,
+    /// `gSaveBlock2Ptr->berryCrush.berryPowderAmount` (`GetBerryPowder`,
+    /// src/berry_powder.c:90-93): the BERRY CRUSH powder the vendor exchanges.
+    /// The ROM keeps it encrypted against the Berry Crush checksum; the port
+    /// stores the plain amount (nothing here can raise it — Berry Crush is a
+    /// wireless game, M726). Old saves load as 0.
+    #[serde(default)]
+    pub berry_powder: u32,
     /// Player name (empty = unset; UI falls back to RED).
     #[serde(default)]
     pub player_name: String,
@@ -263,6 +270,7 @@ mod tests {
         bag.take("POKE_BALL");
         bag.add("GREAT_BALL", 2);
         SaveState {
+            berry_powder: 0,
             ledges_hopped: 3,
             map: "Route1".into(),
             x: 12,

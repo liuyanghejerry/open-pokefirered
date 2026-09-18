@@ -109,15 +109,6 @@ pub static BRANCHES: &[Branch] = &[
         text: "They offer rare POKéMON that can\\nbe exchanged for your COINS.\\pBut, I just can't seem to win!$",
     },
     Branch {
-        // The berry-powder man (`CeruleanCity_House5/scripts.inc:3-29`):
-        // with the POWDER JAR in hand every visit starts at the exchange
-        // counter's own line.
-        script: "CeruleanCity_House5_EventScript_BerryPowderMan",
-        cond: Cond::FlagSet("got_powder_jar"),
-        label: "CeruleanCity_House1_Text_HaveYouBroughtBerryPowder",
-        text: "Er-hem! Have you brought me some\\nBERRY POWDER?$",
-    },
-    Branch {
         // …and without a BERRY POUCH he refuses to believe the player has
         // any BERRIES at all (`goto_if_unset FLAG_SYS_GOT_BERRY_POUCH`,
         // scripts.inc:10 — the port's pouch is the BERRY_POUCH item).
