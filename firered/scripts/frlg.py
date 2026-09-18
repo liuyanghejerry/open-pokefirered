@@ -862,6 +862,7 @@ class Game:
         learned_blocks = set()
         drop_npcs = False
         settle = 0
+        idle_spins = 0
         mark = self.whiteouts
         for _ in range(tries):
             s = self.st()
@@ -895,6 +896,17 @@ class Game:
             cur = (s["x"], s["y"])
             if cur == (x, y):
                 return s
+            if (s.get("locked") or s.get("script")) and idle_spins < 200:
+                # A scene that is not showing a box (Pallet Town's sign lady
+                # turning the player around, a trigger's `applymovement`) owns
+                # the field: idle it out and re-plan — the presses would be
+                # dropped anyway. Bounded, so a script that never releases the
+                # field (the tower lobby's own state machine) still gets its
+                # walk (M719).
+                idle_spins += 1
+                self.step(4)
+                continue
+            idle_spins = 0
             grid = self.grid()
             require(grid["map"] == s["map"], "grid/state map mismatch")
             npc_tiles = {(n["x"], n["y"]) for n in self.d.npcs()}
