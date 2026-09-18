@@ -1027,6 +1027,12 @@ fn screenshot(
                 input.press(GbButton::Right);
                 game.update(&input);
                 input.release(GbButton::Right);
+                // The same `--frames` value then drives the flip's own
+                // frames (the warm-up loop above ran before the presses).
+                for _ in 0..frames {
+                    input.begin_frame();
+                    game.update(&input);
+                }
             }
         }
         if dex_list {

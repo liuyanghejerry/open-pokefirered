@@ -22850,10 +22850,12 @@ mod tests {
             g.update(&input);
         }
         assert!(faded_field > 10, "the fade's own frames ({faded_field})");
-        // Rows nine down to one, then the ROM's own `effect(data[0])` frame
-        // (row seven) with the fade jumping to sixteen, then the fade back in.
+        // Rows nine down to two, then the ROM's own `effect(data[0])` frame
+        // (row seven, the non-BUGFIX branch) with the fade jumping straight to
+        // its target; the reference trace holds that target twelve frames
+        // before ramping back two levels at a time.
         assert_eq!(
-            &rows[..10],
+            &rows[..9],
             &[
                 Some(9),
                 Some(8),
@@ -22863,17 +22865,21 @@ mod tests {
                 Some(4),
                 Some(3),
                 Some(2),
-                Some(1),
                 Some(7)
             ],
-            "the right flip's columns: nine down to one, then the glitch row"
+            "the right flip's columns: nine down to two, then the glitch row"
         );
-        assert_eq!(fades[..9], [0; 9], "no fade while the columns move");
-        assert_eq!(fades[9], 16, "the fade jumps on the glitch frame");
+        assert_eq!(fades[..8], [0; 8], "no fade while the columns move");
+        assert_eq!(fades[8], 16, "the fade jumps on the glitch frame");
         assert_eq!(
-            *fades.last().unwrap(),
-            1,
-            "then counts back down to zero"
+            &fades[9..21],
+            &[16; 12],
+            "and holds its target for twelve frames"
+        );
+        let ramp: Vec<u8> = fades[21..].iter().copied().filter(|v| *v < 16).collect();
+        assert!(
+            ramp.windows(2).all(|w| w[0] >= w[1]) && *ramp.last().unwrap() <= 2,
+            "then ramps back down: {ramp:?}"
         );
         assert!(g.menu.as_ref().unwrap().dex_flip.is_none(), "and ends");
         assert_ne!(

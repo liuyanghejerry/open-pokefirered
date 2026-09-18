@@ -14098,6 +14098,12 @@ pub(crate) struct DexFlip {
     pub fade: u8,
     /// The page the flip is leaving.
     pub old: usize,
+    /// How many frames the right flip's fade sits at its target before it
+    /// starts back (the reference trace's own twelve-frame plateau), and the
+    /// parity of the two-frame steps the ramp then takes (`gPaletteFade`'s
+    /// own alternation).
+    pub hold: u8,
+    pub tick: u8,
 }
 
 /// The Pokédex's habitat pages (`DexScreen_CreateCategoryListGfx`,
@@ -14123,6 +14129,10 @@ pub(crate) struct DexCategoryPage<'a> {
     /// The page's own species and whether each has been caught.
     pub slots: &'a [(String, bool)],
     pub cursor: usize,
+    /// Whether the selection cursor is up at all: the flip takes it down
+    /// (`DexScreen_CreateCategoryPageSelectionCursor(0xFF)`), which leaves
+    /// every plate on its unselected tone.
+    pub show_cursor: bool,
     /// The selection cursor's own 16-frame pulse (`categoryPageSelectionCursorTimer`).
     pub tick: u32,
     /// The category's first and last *unlocked* page indices, for the flip
@@ -14180,7 +14190,7 @@ pub(crate) fn draw_dex_category_page(
         // bank `i + 5`, its entries 2/8 from the cursor pals — the selected
         // slot's fill pulses through the four pairs every four frames.
         let cursors = firered_data::pokedex_gen::CURSOR_PALS;
-        let pair = if i == page.cursor {
+        let pair = if page.show_cursor && i == page.cursor {
             2 * ((page.tick / 4) % 4) as usize + 2
         } else {
             0
@@ -14305,7 +14315,7 @@ pub(crate) fn draw_dex_category_page(
     // (`ListMenuAddRedOutlineCursorObject`, cursorKind 0 — an OBJ outline of
     // `sCursorStruct_CategoryPage`'s own 64x40, its eight pieces out of
     // `sSelectorOutlineGfx`).
-    if let Some((_, _)) = page.slots.get(page.cursor) {
+    if page.show_cursor && page.slots.get(page.cursor).is_some() {
         let (_, _, ix, iy) = page_icon_coords(num, page.cursor);
         let (ox, oy) = (ix as i32 * 8, iy as i32 * 8);
         let art = firered_data::pokedex_gen::SELECTOR_OUTLINE;
@@ -17418,6 +17428,8 @@ impl StartMenu {
                                 mask: Some(if back { 0 } else { 9 }),
                                 fade: 0,
                                 old: self.dex_page,
+                                hold: 0,
+                                tick: 0,
                             });
                             self.dex_page = pages[next];
                             self.dex_slot = 0;
@@ -17447,11 +17459,15 @@ impl StartMenu {
                         // `effect(data[0])` frame (data[0] is 7 there) with
                         // the fade jumping straight to 16.
                         (false, 0, Some(row)) => {
-                            if row > 1 {
+                            if row > 2 {
                                 f.mask = Some(row - 1);
                             } else {
+                                // `case 7`'s else: the glitch row, the fade
+                                // straight to its target and `case 8`'s
+                                // frozen draw.
                                 f.mask = Some(7);
                                 f.fade = 16;
+                                f.hold = 12;
                                 f.phase = 2;
                             }
                         }
@@ -17468,10 +17484,19 @@ impl StartMenu {
                         // (`case 8` drew it under the frozen fade).
                         (false, 2, _) => {
                             f.mask = None;
-                            f.fade = f.fade.saturating_sub(1);
-                            if f.fade == 0 {
-                                self.dex_flip = None;
-                                return true;
+                            if f.hold > 0 {
+                                f.hold -= 1;
+                            } else {
+                                // The reference frames' ramp: two frames a
+                                // step, 16 -> 0 in eight of them.
+                                f.tick ^= 1;
+                                if f.tick == 0 {
+                                    f.fade = f.fade.saturating_sub(2);
+                                    if f.fade == 0 {
+                                        self.dex_flip = None;
+                                        return true;
+                                    }
+                                }
                             }
                         }
                         _ => {}
@@ -18528,6 +18553,7 @@ impl StartMenu {
                                 page_count: total,
                                 slots: &slots,
                                 cursor: self.dex_slot,
+                                show_cursor: true,
                                 tick: self.frame,
                                 first_page: pages.first().copied(),
                                 last_page: pages.last().copied().unwrap_or(0),
@@ -18568,6 +18594,7 @@ impl StartMenu {
                                 page_count: total,
                                 slots: &src_slots,
                                 cursor: 0,
+                                show_cursor: false,
                                 tick: self.frame,
                                 first_page: pages.first().copied(),
                                 last_page: pages.last().copied().unwrap_or(0),
