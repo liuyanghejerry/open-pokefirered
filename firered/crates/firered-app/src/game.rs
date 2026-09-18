@@ -869,6 +869,9 @@ pub(crate) struct TrainerIntro {
     /// The intro's own frame counter: the first `INTRO_BLINK_FRAMES` are
     /// `Task_Intro`, the rest the body.
     frame: u32,
+    /// `B_TRANSITION_POKEBALLS_TRAIL`'s own clock, when that is the body the
+    /// row picked (M729).
+    trail: Option<firered_data::battle_transition::PokeballsTrailState>,
     /// The body is over and `FadeScreenBlack` has run: this frame is the black
     /// one, the next clears it and hands the frame to the battle.
     faded: bool,
@@ -9110,7 +9113,12 @@ money: 3000,
             "shop"
         } else if self.menu.is_some() {
             "menu"
-        } else if self.dialogue.is_some() {
+        } else if self.dialogue.is_some() || self.multichoice.is_some() {
+            // A `multichoice` ask (the nurses' YES/NO and friends) is the same
+            // kind of window to a driver: A/B answers it, the field stays
+            // locked while it is up. It rides "dialog" so every `mode ==
+            // "dialog"` press loop in the harnesses can reach it — the
+            // `mchoice` field carries the cursor and the row count.
             "dialog"
         } else if self.double_battle.is_some() {
             "dbattle"
@@ -9264,7 +9272,13 @@ money: 3000,
             v["enc"] = enc;
         }
         if let Some(intro) = &self.trainer_intro {
-            v["tintro"] = json!({ "frame": intro.frame, "id": intro.transition.id() });
+            let mut ti = json!({ "frame": intro.frame, "id": intro.transition.id() });
+            if let Some(trail) = &intro.trail {
+                // The five balls' own centres, so a driver can watch the
+                // trail cross (M729).
+                ti["balls"] = json!(trail.balls().iter().map(|b| b.x).collect::<Vec<i32>>());
+            }
+            v["tintro"] = ti;
         }
         if let Some(d) = &self.dialogue {
             v["dlg"] = json!({ "page": d.page, "pages": d.pages.len(), "shown": d.revealed });
@@ -19500,7 +19514,19 @@ money: 3000,
                 .sum();
             firered_data::battle_transition::trainer_transition(kind, enemy_level, player_level)
         };
-        self.trainer_intro = Some(TrainerIntro { transition, frame: 0, faded: false });
+        // `PokeballsTrail_Main`'s own `Random() & 1` — the side the first ball
+        // starts from (M729). The port takes it from the play clock rather
+        // than `self.rng`: that stream is the one the battery's tuned walks
+        // read, and one draw per trainer battle shifted every battle after it
+        // (docs/regression-m729). The visible behaviour — the balls come from
+        // alternating sides and the side flips between battles — is the same.
+        let side = (self.play_frames & 1) as u8;
+        let trail = if transition == firered_data::battle_transition::Transition::PokeballsTrail {
+            Some(firered_data::battle_transition::PokeballsTrailState::new(side))
+        } else {
+            None
+        };
+        self.trainer_intro = Some(TrainerIntro { transition, frame: 0, trail, faded: false });
         if is_double && self.party.iter().filter(|m| m.hp > 0).count() >= 2 {
             let display = db
                 .get(trainer_id)
@@ -40154,6 +40180,192 @@ mod tests {
         assert!(g.battle.is_some(), "the battle takes the frame next");
     }
 
+    /// A loss to a gym leader must still run the whiteout wake-up to its end
+    /// (M729): the pending `trainerbattle` script goes with the battle, the
+    /// player wakes at the centre, and the heal scene hands the field back.
+    #[test]
+    fn a_trainer_loss_whiteout_hands_the_field_back() {
+        let mut g = game_on("PewterCity_Gym", 6, 6);
+        g.last_heal = Some(("PewterCity_PokemonCenter_1F".into(), 7, 4));
+        g.start_trainer_battle("LEADER_BROCK");
+        pump_trainer_intro(&mut g);
+        assert!(g.battle.is_some(), "the leader's battle is up");
+        // A L5 starter against the leader's L12/14: mashing A (FIGHT with the
+        // first move) loses the battle, which is the whiteout's own trigger.
+        for _ in 0..400 {
+            press(&mut g, GbButton::A);
+            if g.battle.is_none() {
+                break;
+            }
+        }
+        assert!(g.battle.is_none(), "the loss ended the battle");
+        assert_eq!(g.battle_outcome, 2, "a loss");
+        // …then the black hold, the wake-up message and the heal scene, whose
+        // own boxes page on A like any other (`settle_whiteout`'s own habit).
+        let mut after = 0;
+        while after < 3000
+            && (g.whiteout_blackout.is_some()
+                || g.whiteout_text.is_some()
+                || g.script_lock
+                || g.script_run.is_some())
+        {
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 1);
+            }
+            after += 1;
+        }
+        assert!(after < 3000, "the whiteout never let the field go: mode {:?} map {:?} lock {} dialogue {:?} run {:?} wait {:?} text {}",
+            g.debug_state()["mode"], g.map.name(), g.script_lock,
+            g.dialogue.as_ref().map(|d| d.text()),
+            g.script_run.as_ref().map(|r| r.label.clone()),
+            g.script_run.as_ref().map(|r| format!("{:?}", r.wait)),
+            g.whiteout_text.is_some());
+        assert_eq!(g.map.name(), "PewterCity_PokemonCenter_1F", "woke at the centre");
+        assert!(g.battle.is_none() && g.double_battle.is_none(), "the battle is over");
+        assert!(g.script_run.is_none(), "and so is the leader's script");
+        // The player wakes *on the counter tile*: a stray A there is the
+        // nurse's own ask, and it has to run to its end like any other
+        // dialogue (a guide that taps A at the counter must not be able to
+        // leave the field locked).
+        press(&mut g, GbButton::A);
+        // The heal inside the ask is the same 185-frame animation plus its
+        // `MUS_HEAL` fanfare, so the bound has to clear both.
+        for _ in 0..600 {
+            if g.dialogue.is_some() || g.multichoice.is_some() {
+                press(&mut g, GbButton::A);
+            } else if g.script_run.is_some() {
+                idle_frames(&mut g, 1);
+            } else {
+                break;
+            }
+        }
+        // A second loss and its wake-up: the heal scene must release the
+        // field again (the first one's lock is not re-entrant).
+        g.start_trainer_battle("LEADER_BROCK");
+        pump_trainer_intro(&mut g);
+        for _ in 0..400 {
+            press(&mut g, GbButton::A);
+            if g.battle.is_none() {
+                break;
+            }
+        }
+        assert!(g.battle.is_none() && g.battle_outcome == 2, "lost again");
+        let mut again = 0;
+        while again < 3000
+            && (g.whiteout_blackout.is_some()
+                || g.whiteout_text.is_some()
+                || g.script_lock
+                || g.script_run.is_some())
+        {
+            if g.dialogue.is_some() || g.multichoice.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 1);
+            }
+            again += 1;
+        }
+        assert!(again < 3000, "the second wake-up never let the field go");
+        assert!(
+            !g.script_lock,
+            "the nurse's own ask let the field go: wait {:?} movements {} dialogue {:?} run {:?} heal {:?} busy {:?} frame {}",
+            g.script_run.as_ref().map(|r| r.wait.clone()),
+            g.movements.len(),
+            g.dialogue.as_ref().map(|d| d.text()),
+            g.script_run.as_ref().map(|r| r.label.clone()),
+            g.poke_heal.map(|h| (h.frame, h.placed, h.total)),
+            g.sfx.fanfare_busy_until(),
+            g.sfx.frame()
+        );
+        assert!(g.script_run.is_none(), "…and ended");
+    }
+
+    /// The `POKEBALLS_TRAIL` body itself (M729): five balls cross the field,
+    /// each wiping its own 32-pixel band black before `FadeScreenBlack`.
+    #[test]
+    fn trainer_battle_intro_plays_the_pokeball_trail() {
+        let mut g = game_on("Route3", 24, 10);
+        g.party[0].level = 30; // 6 < 30 → the NORMAL row's first body
+        g.start_trainer_battle("BUG_CATCHER_RICK");
+        let mut input = InputState::new();
+        let mut frames = 0;
+        let mut samples: Vec<Vec<i32>> = Vec::new();
+        loop {
+            input.begin_frame();
+            g.update(&input);
+            frames += 1;
+            match &g.trainer_intro {
+                Some(intro) => {
+                    if intro.frame > INTRO_BLINK_FRAMES {
+                        if let Some(trail) = &intro.trail {
+                            samples.push(trail.balls().iter().map(|b| b.x).collect());
+                        }
+                    }
+                }
+                None => break,
+            }
+            assert!(frames < 200, "the intro never ended");
+        }
+        // `Task_Intro`'s 32 blinks, then `PokeballsTrail_Init` + `Main`, the
+        // longest of the balls' own delays (32) and its 34-frame crossing, and
+        // the body's `FadeScreenBlack` frame — 32 + 68 + 1.
+        assert_eq!(frames, INTRO_BLINK_FRAMES as usize + 68 + 1);
+        // The first recorded frame is `PokeballsTrail_Init` (nothing placed
+        // yet); `Main`'s own frame is the second, and it lays the five balls
+        // out one per 32-pixel band, alternating sides from the RNG's pick.
+        assert_eq!(samples[0], vec![0; 5], "Init");
+        let start = &samples[1];
+        let first_left = match start[0] {
+            -16 => true,
+            256 => false,
+            other => panic!("the first ball's own edge: {other}"),
+        };
+        for (i, x) in start.iter().enumerate() {
+            let expect = if (i % 2 == 0) == first_left { -16 } else { 256 };
+            assert_eq!(*x, expect, "ball {i} of {start:?}");
+        }
+        // The first ball crosses the whole screen and leaves it on the far
+        // side — 272 pixels at 8 a frame, its own delay included.
+        assert_eq!(samples[1 + 34][0], if first_left { 256 } else { -16 });
+        let last = samples.last().expect("the trail keeps its own clock");
+        assert_eq!(last[0], if first_left { 256 } else { -16 });
+        assert!(g.trainer_intro.is_none(), "the battle takes the frame");
+        assert!(g.battle.is_some());
+    }
+
+    /// The trail's own post-pass (M729): the ball's band goes black from its
+    /// entry edge to the bar it has left, and the 32x32 ball is blitted over
+    /// it.
+    #[test]
+    fn the_pokeball_trail_draws_its_bars_and_balls() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut t = firered_data::battle_transition::PokeballsTrailState::new(0);
+        for _ in 0..20 {
+            t.step();
+        }
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(255, 0, 0),
+        );
+        pokeballs_trail(&mut fb, &t);
+        let px = |fb: &FrameBuffer, x: usize, y: usize| {
+            let o = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
+        };
+        // Ball 0's own band is the top 32 rows: black from the left edge to
+        // the column it has written (x = 128 after 18 moves, so the bar ends
+        // at 136), and still the field beyond it.
+        assert_eq!(px(&fb, 0, 16), [0, 0, 0], "the bar");
+        assert_eq!(px(&fb, 200, 16), [255, 0, 0], "the field beyond it");
+        // The ball itself is blitted over the bar: its own centre pixel is
+        // white whatever the spin.
+        assert_eq!(px(&fb, 128, 16), [255, 255, 255], "the ball");
+        // Ball 1 comes from the right and has only just reached the screen's
+        // right edge: its band (rows 32..64) is still the field.
+        assert_eq!(px(&fb, 200, 48), [255, 0, 0], "the other band");
+    }
+
     /// `GetTrainerBattleTransition`'s own row pick (`src/battle_setup.c:627-
     /// 658`): the enemy's first `minPartyCount` mons' levels against the
     /// player's same count, on the map's own transition type — and
@@ -50301,6 +50513,85 @@ fn clockwise_wipe(fb: &mut FrameBuffer, wipe: &firered_data::battle_transition::
     }
 }
 
+/// `B_TRANSITION_POKEBALLS_TRAIL`'s own frame (M729, src/battle_transition.c:
+/// 1100-1200): the five balls of [`firered_data::battle_transition::PokeballsTrailState`]
+/// and the black bars they leave. The ROM writes those bars into its own BG0
+/// layer as 4-tile-high columns (`SET_TILE(ptr, posY - 2, posX, 1)`, palette 15's
+/// black) as each ball enters a new tile column, and the balls themselves are
+/// 32x32 OBJ sprites spinning in the side's own direction
+/// (`sSpriteAffineAnim_Pokeball1/2`). The port has no layer stack, so this is a
+/// post-pass over the field's own pixels like `slice_transition`.
+fn pokeballs_trail(fb: &mut FrameBuffer, trail: &firered_data::battle_transition::PokeballsTrailState) {
+    let w = fb.width() as i32;
+    let h = fb.height() as i32;
+    let black = [0u8, 0, 0, 0xFF];
+    for ball in trail.balls() {
+        if !ball.active {
+            continue;
+        }
+        if let Some((x0, x1)) = ball.black {
+            let (y0, y1) = ball.band();
+            for y in y0.max(0)..y1.min(h) {
+                let Some(row) = fb.row_slice_mut(y as u32) else { continue };
+                for px in x0.max(0)..x1.min(w) {
+                    let slot = (px as usize) * 4;
+                    row[slot..slot + 4].copy_from_slice(&black);
+                }
+            }
+        }
+    }
+    for ball in trail.balls() {
+        if !ball.active {
+            continue;
+        }
+        blit_rotated(
+            fb,
+            firered_data::battle_transition::SLIDING_POKEBALL,
+            firered_data::battle_transition::SLIDING_POKEBALL_SIZE,
+            ball.x,
+            ball.y,
+            ball.rot,
+        );
+    }
+}
+
+/// A nearest-neighbour blit of a square sprite around its own centre with the
+/// OBJ affine rotation (`rot` counts 1/65536 turns, `src/sprite.c:1298`).
+/// Palette index 0 is the sprite's transparency, so alpha-0 pixels are skipped.
+fn blit_rotated(fb: &mut FrameBuffer, art: &[u8], size: i32, cx: i32, cy: i32, rot: u32) {
+    let turns = rot as f64 / 65536.0;
+    let (sin, cos) = (turns * std::f64::consts::TAU).sin_cos();
+    let half = size as f64 / 2.0;
+    let reach = (half * std::f64::consts::SQRT_2).ceil() as i32;
+    let w = fb.width() as i32;
+    let h = fb.height() as i32;
+    for dy in -reach..=reach {
+        let py = cy + dy;
+        if !(0..h).contains(&py) {
+            continue;
+        }
+        for dx in -reach..=reach {
+            let px = cx + dx;
+            if !(0..w).contains(&px) {
+                continue;
+            }
+            // The destination pixel, rotated back into the art's own space.
+            let (fx, fy) = (dx as f64, dy as f64);
+            let sx = (cos * fx + sin * fy + half).floor() as i32;
+            let sy = (-sin * fx + cos * fy + half).floor() as i32;
+            if !(0..size).contains(&sx) || !(0..size).contains(&sy) {
+                continue;
+            }
+            let o = ((sy * size + sx) * 4) as usize;
+            if art[o + 3] == 0 {
+                continue;
+            }
+            let slot = ((py * w + px) as usize) * 4;
+            fb.data[slot..slot + 4].copy_from_slice(&art[o..o + 4]);
+        }
+    }
+}
+
 pub(crate) fn apply_black_fade(fb: &mut FrameBuffer, y: i32) {
     if y <= 0 {
         return;
@@ -50769,10 +51060,16 @@ impl FireRedGame {
                 self.fade_color = (gray, gray, gray);
                 return;
             }
-            // The bodies themselves are the recorded gap (POKEBALLS_TRAIL and
-            // the row's other picks have no port yet), so the body is over at
-            // once and only its `FadeScreenBlack` shows — the same shape the
-            // wild bodies without a port play.
+            // The body (`PokeballsTrail_End` waits for its own last ball to
+            // leave the screen); the row's other picks are still the recorded
+            // gap and are over at once, so only their `FadeScreenBlack` shows.
+            let done = match &mut intro.trail {
+                Some(trail) => trail.step(),
+                None => true,
+            };
+            if !done {
+                return; // the body still owns the frame
+            }
             if !intro.faded {
                 intro.faded = true;
                 self.fade_level = 1.0;
@@ -54860,6 +55157,16 @@ impl FireRedGame {
                     clockwise_wipe(fb, &intro.wipe)
                 }
                 _ => {}
+            }
+        }
+
+        // The trainer battle's own body (M729): `B_TRANSITION_POKEBALLS_TRAIL`
+        // sends five Poké Balls across the field, each leaving a four-tile-high
+        // black bar behind it (the ROM writes those into its own BG0 layer, so
+        // the field stays visible around them).
+        if let Some(intro) = &self.trainer_intro {
+            if let Some(trail) = &intro.trail {
+                pokeballs_trail(fb, trail);
             }
         }
 

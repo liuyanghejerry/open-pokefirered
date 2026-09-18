@@ -531,6 +531,156 @@ impl Default for ClockwiseWipeState {
     }
 }
 
+/// The sliding Poké Ball's own art (`graphics/battle_transitions/
+/// sliding_pokeball.png`, 32x32 RGBA as `gen_battle_transitions.py` writes it:
+/// index 0 transparent, the rest through the picture's own palette).
+pub const SLIDING_POKEBALL: &[u8] =
+    include_bytes!("../../../assets/battle_transitions/sliding_pokeball.bin");
+pub const SLIDING_POKEBALL_SIZE: i32 = 32;
+
+/// `NUM_POKEBALL_TRAILS` (`src/battle_transition.c:292`).
+pub const POKEBALL_TRAILS: usize = 5;
+/// `sPokeballsTrail_StartXCoords` / `_Delays` / `_Speeds` (`:293-295`).
+const TRAIL_START_X: [i32; 2] = [-16, 256];
+const TRAIL_DELAYS: [i32; POKEBALL_TRAILS] = [0, 16, 32, 8, 24];
+const TRAIL_SPEEDS: [i32; 2] = [8, -8];
+/// The ROM's screen width, for the band/tile arithmetic.
+const TRAIL_WIDTH: i32 = 240;
+
+/// One of the five balls `PokeballsTrail_Main` sends across the field
+/// (`SpriteCB_FldEffPokeballTrail`, src/battle_transition.c:1163-1195).
+#[derive(Clone, Copy)]
+pub struct TrailBall {
+    /// The sprite's own centre (`CreateSpriteAtEnd(template, x, y, 0)`: a
+    /// 32x32 OAM centres on that point).
+    pub x: i32,
+    pub y: i32,
+    /// The rolling spin in 1/65536 turns (`sSpriteAffineAnim_Pokeball1/2`:
+    /// `AFFINEANIMCMD_FRAME(0, 0, ∓4, 1)` a frame, and the ROM's own
+    /// `ApplyAffineAnimFrame` shifts the command by 8, `src/sprite.c:1298`).
+    pub rot: u32,
+    /// The black bar this ball has left on its own band, in screen x — the
+    /// `SET_TILE` writes follow the ball's tile column as it enters each one.
+    pub black: Option<(i32, i32)>,
+    /// `false` once the ball left the screen (`FieldEffectStop`).
+    pub active: bool,
+    /// 0 starts at the left edge and moves right, 1 the other way
+    /// (`gFieldEffectArguments[2]`, also the affine anim's index).
+    pub side: u8,
+    delay: i32,
+    /// `sPrevX`: the tile column whose bar is already written.
+    prev_col: i32,
+}
+
+impl TrailBall {
+    /// The four-tile-high band this ball owns: the ball's own 32-pixel row
+    /// (`posY - 2 … posY + 1` around its centre).
+    pub fn band(&self) -> (i32, i32) {
+        (self.y - 16, self.y + 16)
+    }
+
+    /// One frame of the sprite callback.
+    fn step(&mut self) {
+        if !self.active {
+            return;
+        }
+        if self.delay > 0 {
+            self.delay -= 1;
+            return;
+        }
+        if (0..=TRAIL_WIDTH).contains(&self.x) {
+            let col = self.x >> 3;
+            if col != self.prev_col {
+                self.prev_col = col;
+                // `SET_TILE(ptr, posY - 2, posX, 1)` twice over: the ball's
+                // band reads black from its entry edge to this column.
+                let (x0, x1) = if self.side == 0 {
+                    (0, (col + 1) * 8)
+                } else {
+                    (col * 8, TRAIL_WIDTH)
+                };
+                self.black = Some((x0.clamp(0, TRAIL_WIDTH), x1.clamp(0, TRAIL_WIDTH)));
+            }
+        }
+        let spin = if self.side == 0 { -4i32 } else { 4 };
+        self.rot = self.rot.wrapping_add((spin << 8) as u32);
+        self.x += TRAIL_SPEEDS[self.side as usize];
+        if self.x < -15 || self.x > TRAIL_WIDTH + 15 {
+            self.active = false;
+        }
+    }
+}
+
+/// `B_TRANSITION_POKEBALLS_TRAIL`'s own clock (M729): `PokeballsTrail_Init`
+/// clears the transition's own layer, `PokeballsTrail_Main` starts the five
+/// balls — alternating sides, one per 32-pixel band, their own delays — and
+/// `PokeballsTrail_End` waits for the last of them to leave the screen before
+/// `FadeScreenBlack`.
+pub struct PokeballsTrailState {
+    balls: [TrailBall; POKEBALL_TRAILS],
+    /// `PokeballsTrail_Main`'s own `Random() & 1`.
+    first_side: u8,
+    /// 1 is `Init`, 2 `Main`; the callbacks run from 3 on.
+    body_frame: u32,
+}
+
+impl PokeballsTrailState {
+    /// `first_side` is `PokeballsTrail_Main`'s own `Random() & 1`: the side
+    /// the first ball starts from, flipped for each ball after it.
+    pub fn new(first_side: u8) -> Self {
+        Self {
+            balls: [TrailBall {
+                x: 0,
+                y: 0,
+                rot: 0,
+                black: None,
+                active: false,
+                side: 0,
+                delay: 0,
+                prev_col: -1,
+            }; POKEBALL_TRAILS],
+            first_side,
+            body_frame: 0,
+        }
+    }
+
+    /// One frame of `Task_PokeballsTrail`; `true` once every ball is gone —
+    /// `PokeballsTrail_End`'s own `!FieldEffectActiveListContains` check.
+    pub fn step(&mut self) -> bool {
+        self.body_frame += 1;
+        match self.body_frame {
+            // `PokeballsTrail_Init` (the transition's own layer is cleared).
+            1 => return false,
+            // `PokeballsTrail_Main` starts the five balls.
+            2 => {
+                let mut side = self.first_side;
+                for (i, ball) in self.balls.iter_mut().enumerate() {
+                    ball.x = TRAIL_START_X[side as usize];
+                    ball.y = i as i32 * 32 + 16;
+                    ball.delay = TRAIL_DELAYS[i];
+                    ball.side = side;
+                    ball.prev_col = -1;
+                    ball.active = true;
+                    // `StartSpriteAffineAnim(sprite, gFieldEffectArguments[2])`.
+                    ball.rot = 0;
+                    side ^= 1;
+                }
+                return false;
+            }
+            _ => {}
+        }
+        for ball in &mut self.balls {
+            ball.step();
+        }
+        // `PokeballsTrail_End`'s own `!FieldEffectActiveListContains` check.
+        self.balls.iter().all(|b| !b.active)
+    }
+
+    pub fn balls(&self) -> &[TrailBall; POKEBALL_TRAILS] {
+        &self.balls
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -677,5 +827,72 @@ mod tests {
             assert_eq!(w.black_span(y as usize), Some((0, 240)), "row {y}");
         }
         assert!(w.faded_black(), "ClockwiseWipe_End's FadeScreenBlack");
+    }
+
+    #[test]
+    fn the_pokeball_trail_wipes_its_bands_and_ends() {
+        let mut t = PokeballsTrailState::new(0);
+        assert!(!t.step(), "PokeballsTrail_Init");
+        assert!(!t.step(), "PokeballsTrail_Main");
+        // The five balls own one 32-pixel band each, alternating sides from
+        // the first ball's own `Random() & 1`.
+        for (i, b) in t.balls().iter().enumerate() {
+            assert_eq!(b.band(), (i as i32 * 32, i as i32 * 32 + 32), "band {i}");
+            assert_eq!(b.side, (i % 2) as u8, "side {i}");
+            assert!(b.active, "ball {i} starts out");
+        }
+        assert_eq!(t.balls()[0].x, -16, "the left edge, off-screen");
+        assert_eq!(t.balls()[1].x, 256, "and the right edge");
+        assert_eq!(t.balls()[0].black, None, "nothing written yet");
+        // The last ball to leave is the third one (its own delay is the
+        // longest, 32 frames), then its 272-pixel crossing at 8 px a frame
+        // (34 frames): `PokeballsTrail_End` sees it gone on that same frame.
+        let mut frames = 2;
+        loop {
+            frames += 1;
+            if t.step() {
+                break;
+            }
+            assert!(frames < 200, "the trail never ended");
+        }
+        assert_eq!(frames, 2 + 32 + 34);
+        // The first ball has crossed its whole band: side 0 writes the columns
+        // it enters, so its band reads black from the left edge to the column
+        // it last wrote — the right-most tile column of the screen is never
+        // written (the ROM's own `x <= DISPLAY_WIDTH` check).
+        assert_eq!(t.balls()[0].black, Some((0, 240)));
+        // `sSpriteAffineAnim_Pokeball1` turns the left-to-right ball the
+        // other way (`AFFINEANIMCMD_FRAME(0, 0, -4, 1)`).
+        assert_eq!(t.balls()[0].rot, ((4 << 8) * 34i32).wrapping_neg() as u32);
+        assert!(t.balls().iter().all(|b| !b.active), "every ball left");
+    }
+
+    #[test]
+    fn the_trail_balls_blacken_their_bands_as_they_enter() {
+        // Ball 0 has no delay of its own: `Init`, `Main`, then a move a frame.
+        // It enters the screen at x = 0 on its second move and only the
+        // columns it is actually on start blackening (`if (sprite->x >= 0 …)`).
+        let mut t = PokeballsTrailState::new(0);
+        for _ in 0..5 {
+            t.step();
+        }
+        assert_eq!(t.balls()[0].x, 8, "one tile column in");
+        assert_eq!(t.balls()[0].black, Some((0, 8)), "the first column");
+        for _ in 0..3 {
+            t.step();
+        }
+        assert_eq!(t.balls()[0].x, 32);
+        assert_eq!(t.balls()[0].black, Some((0, 32)), "four columns in");
+        // Side 1 writes the other way: its band blackens from the column it
+        // reaches to the right edge (the ROM's own `END X = DISPLAY_WIDTH`).
+        let mut t = PokeballsTrailState::new(1);
+        for _ in 0..8 {
+            t.step();
+        }
+        assert_eq!(t.balls()[0].side, 1);
+        // The ball writes the column it is on and then moves, so it leads its
+        // own bar by one tile.
+        assert_eq!(t.balls()[0].x, 208, "six tile columns in");
+        assert_eq!(t.balls()[0].black, Some((216, 240)));
     }
 }
