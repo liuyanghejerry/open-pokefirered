@@ -1223,7 +1223,12 @@ pub static BRANCHES: &[Branch] = &[
     },
     Branch {
         script: "ViridianCity_Mart_EventScript_Clerk",
-        cond: Cond::FlagSet("parcel_delivered"),
+        // The ROM branches on the map's own var: 1 = the parcel errand is out
+        // (`goto_if_eq VAR_MAP_SCENE_VIRIDIAN_CITY_MART, 1, …SayHiToOak`,
+        // ViridianCity_Mart/scripts.inc:46), 2 = past it (the lab's ReceiveDex
+        // scene raises it). The port's old `parcel_delivered` flag is gone with
+        // the hand-written scene (M717).
+        cond: Cond::VarEq("VAR_MAP_SCENE_VIRIDIAN_CITY_MART", 1),
         label: "ViridianCity_Mart_Text_SayHiToOakForMe",
         text: "Okay, thanks! Please say hi to\\nPROF. OAK for me, too.$",
     },

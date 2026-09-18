@@ -263,15 +263,20 @@ def m03_to_viridian(g, ev):
 
 
 def m04_parcel(g, ev):
-    """Viridian Mart: entry fires the parcel scene (needs beat_rival flag)."""
+    """Viridian Mart: the map's own `ON_FRAME` table runs the parcel scene
+    (`ViridianCity_Mart_OnFrame` → `…_EventScript_ParcelScene`, M717) — the
+    clerk calls the player over, walks them to the counter and hands over
+    OAK'S PARCEL, so the boxes are paged with idle frames in between (the
+    scene's two `applymovement` beats)."""
     enter_warp(g, (36, 19), "up", expect_map="ViridianCity_Mart")
-    st = g.st()
-    if st["mode"] == "dialog":
-        text = g.interact()
-        require("OAK'S PARCEL" in text, f"parcel text mismatch: {text!r}")
-    else:
-        require("parcel_scene" in st["flags"],
-                f"parcel scene did not fire: {st['mode']} {st['flags'][-3:]}")
+    for _ in range(400):
+        st = g.st()
+        if any(b.startswith("OAKS_PARCEL") for b in st["bag"]):
+            break
+        if st["mode"] == "dialog":
+            g.interact()
+        else:
+            g.step(4)
     st = g.st()
     bag = st["bag"]
     require(any(b.startswith("OAKS_PARCEL") for b in bag), f"no parcel: {bag}")

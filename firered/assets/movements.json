@@ -2253,6 +2253,24 @@
     "walk_down",
     "step_end"
    ]
+  },
+  "ViridianCity_Mart": {
+   "ViridianCity_Mart_Movement_ApproachCounter": [
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "walk_up",
+    "walk_in_place_faster_left",
+    "step_end"
+   ],
+   "ViridianCity_Mart_Movement_FacePlayer": [
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "walk_in_place_faster_right",
+    "step_end"
+   ]
   }
  },
  "source": "pret/pokefirered data/scripts/movement.inc + data/maps/*/scripts.inc"
