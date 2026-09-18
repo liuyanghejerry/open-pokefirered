@@ -79,6 +79,15 @@ class Whiteout(AssertionError):
         self.where = where
 
 
+def tile_ch(grid, pos):
+    """The tile character a grid row holds at `pos` — diagnostics only."""
+    x, y = pos
+    try:
+        return grid[y][x]
+    except IndexError:
+        return "?"
+
+
 class Game:
     """One headless firered-app process driven over the debug server."""
 
@@ -712,6 +721,12 @@ class Game:
                     slow.append((nx, ny))
                 else:
                     frontier.append((nx, ny))
+        if isinstance(g[0], str):
+            raise AssertionError(
+                f"no path {start} -> {goal} "
+                f"(start {tile_ch(g, start)!r}, goal {tile_ch(g, goal)!r}, "
+                f"blocked {len(blocked)}, size {len(g[0])}x{len(g)})"
+            )
         raise AssertionError(f"no path {start} -> {goal}")
 
     def in_battle_chain(self, s=None):
@@ -801,6 +816,7 @@ class Game:
         encounter itself (the catch errand throws a ball at it)."""
         learned_blocks = set()
         drop_npcs = False
+        settle = 0
         mark = self.whiteouts
         for _ in range(tries):
             s = self.st()
@@ -851,10 +867,18 @@ class Game:
                     drop_npcs = True
                 elif learned_blocks:
                     learned_blocks.clear()
+                elif settle < 2:
+                    # The map itself says there is no way through: the
+                    # snapshot may still be settling (a warp just landed, an
+                    # object's own script is moving blocks) — wait a beat and
+                    # re-read it before giving up (M697).
+                    settle += 1
+                    self.step(20)
                 else:
                     raise
                 continue
             drop_npcs = False
+            settle = 0
             # one straight segment starting AT the current tile, then re-plan
             dx, dy = path[0][0] - cur[0], path[0][1] - cur[1]
             steps = 1
