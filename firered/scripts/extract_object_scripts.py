@@ -99,6 +99,7 @@ SUPPORTED = frozenset(
     doweather
     call_if_lt call_if_gt
     fadeoutbgm fadeinbgm
+    multichoicedefault
     """.split()
 )
 
