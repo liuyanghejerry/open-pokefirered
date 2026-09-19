@@ -48,6 +48,7 @@ MILESTONES = [
     ("m09_cerulean", "Mt Moon crossed: DOME FOSSIL, Route 4, Cerulean City"),
     ("m11_rival", "Cerulean rival ambush: the FAME CHECKER, Route 24 opened"),
     ("m10_cascade", "Cerulean Gym: MISTY beaten, the Cascade Badge + TM03"),
+    ("m12_bill_ticket", "Nugget Bridge + BILL's Sea Cottage: the S.S. TICKET"),
 ]
 
 
@@ -1726,6 +1727,110 @@ def gym_enter(g, tries=8):
     raise AssertionError(f"gym approach failed at {g.pos()}")
 
 
+def m12_bill_ticket(g, ev):
+    """Route 24's Nugget Bridge and Route 25's Sea Cottage.
+
+    The bridge's five trainers are sight battles the walk takes head-on, and the
+    Rocket's own trigger row (Route24/scripts.inc:25-46, M779) stops the player
+    for the NUGGET and his fight — both fire on the way north. Route 25 runs
+    east to the Sea Cottage, where BILL — fused with a POKéMON — asks for help,
+    walks into the teleporter and waits for his PC's Cell Separation System to
+    run; the S.S. TICKET is his thanks (and the ticket Vermilion's gangway
+    asks for)."""
+    # 0. out of the Cerulean Gym (m10 leaves the player on its floor) and a
+    #    heal before the bridge: the five Nugget Bridge trainers are L14-17
+    #    sights and the Rocket fights straight after them.
+    if g.st()["map"] == "CeruleanCity_Gym":
+        g.nav_to(8, 17)
+        enter_warp(g, (8, 18), "down", expect_map="CeruleanCity")
+    lead = [m["sp"] for m in g.st()["party"]]
+    if "CHARMELEON" in lead:
+        g.party_lead(lead.index("CHARMELEON"))
+    attempts = 3
+    for attempt in range(1, attempts + 1):
+        try:
+            cerulean_center(g)  # heals and hands the player back outside
+            # 1. Route 24: the bridge is a straight walk north; its trainers are
+            #    sight battles, the Rocket's row is a coord event.
+            cerulean_to_route24(g)
+            g.nav_to(11, 34, tries=400)
+            g.nav_to(11, 5, tries=600)
+            require(g.bag_count("NUGGET") >= 1,
+                    f"the bridge Rocket never paid: {g.st()['bag']}")
+            # …east onto Route 25 (the seam's walkable rows are 3..11). The
+            # ledge row at y=6 fences the north-east pocket off from the
+            # bridge, so the crossing is the open corridor at y=7..9, not y=5.
+            g.nav_to(22, 7, tries=400)
+            for _ in range(3):
+                if g.st()["map"] != "Route24":
+                    break
+                g.face("right")
+                g.d.press("right")
+                g.step(20)
+            g.wait("control_ready", 600, must=False)
+            require(g.st()["map"] == "Route25",
+                    f"Route 25 never came: {g.pos()}")
+            # 2. Route 25 east to the cottage door (51,4).
+            g.nav_to(51, 5, tries=900)
+            enter_warp(g, (51, 4), "up", expect_map="Route25_SeaCottage")
+            break
+        except Whiteout as e:
+            if attempt == attempts:
+                raise
+            print(f"  [bill] attempt {attempt}/{attempts}: {e}", flush=True)
+    # 3. BILL's scene: the POKéMON-shaped BILL asks for help and walks into the
+    #    teleporter on YES (his own script, M754).
+    g.nav_to(10, 7, tries=200)
+    g.face("up")
+    g.d.press("a")
+    g.step(10)
+    g.wait("dialogue_open", 600, must=False)
+    for _ in range(6):
+        st = g.st()
+        if st["mode"] == "menu" or "YES" in (st.get("dtext") or [""])[-1]:
+            break
+        if st["mode"] == "dialog":
+            g.tap("a")
+        else:
+            g.step(4)
+    page_scene(g, 600)
+    st = g.st()
+    require("FLAG_TEMP_2" in st["flags"], f"BILL never entered the teleporter: {st['flags'][:6]}")
+    # 4. Run the Cell Separation System at his PC (4,5): the separator box, the
+    #    camera pan and his walk-out are all that script's own.
+    g.nav_to(4, 6, tries=200)
+    g.face("up")
+    g.d.press("a")
+    g.step(10)
+    page_scene(g, 1200)
+    st = g.st()
+    require("FLAG_HELPED_BILL_IN_SEA_COTTAGE" in st["flags"],
+            "the separator never ran")
+    # 5. The sprite swap lands on the next map load (the separator's own scene
+    #    leaves the fused shape standing), so step out and back in — a player
+    #    walks out of the cottage and returns.
+    g.nav_to(7, 8, tries=200)
+    enter_warp(g, (7, 9), "down", expect_map="Route25")
+    g.nav_to(51, 5, tries=300)
+    enter_warp(g, (51, 4), "up", expect_map="Route25_SeaCottage")
+    # …then his thanks: the human BILL stands at (7,5), so the talk is from
+    #    (7,6) — not from the spot the POKéMON-shape held.
+    for _ in range(6):
+        if g.bag_count("SS_TICKET") >= 1:
+            break
+        g.nav_to(7, 6, tries=200)
+        g.face("up")
+        g.d.press("a")
+        g.step(10)
+        page_scene(g, 900)
+    st = g.st()
+    require(g.bag_count("SS_TICKET") >= 1,
+            f"BILL's ticket never came: {st['bag']}")
+    require("got_ss_ticket" in st["flags"] or "FLAG_GOT_SS_TICKET" in st["flags"],
+            "the ticket's own flag")
+    ev("m12", st)
+
+
 def m10_cascade(g, ev):
     """The Cascade Badge: Misty's Cerulean Gym.
 
@@ -1898,7 +2003,8 @@ def main():
              "m08_route3": m08_route3,
              "m09_cerulean": m09_cerulean,
              "m11_rival": m11_rival,
-             "m10_cascade": m10_cascade}[mid](g, ev)
+             "m10_cascade": m10_cascade,
+             "m12_bill_ticket": m12_bill_ticket}[mid](g, ev)
             failed_at = None
     except Exception as e:
         status = "fail"
@@ -1921,6 +2027,12 @@ def main():
     progress["wall_seconds"] = round(time.monotonic() - started, 1)
     progress["battles"] = g.battles
     progress["whiteouts"] = g.whiteouts
+    # The frame-by-frame protocol trace is the *debugging* evidence — every
+    # run writes ~650 MB of it, and a green run's copy is dead weight in /tmp
+    # (M787: the m780-m787 backlog was 76 GB). Keep it only when the run failed.
+    if status == "pass" and trace.exists():
+        trace.unlink()
+        print("(the protocol trace was dropped: the run passed)", flush=True)
     progress["milestones_reached"] = len(progress["milestones"])
     progress["milestones_total"] = len(MILESTONES)
     (output / "first-clear-report.json").write_text(json.dumps(progress, indent=2))
