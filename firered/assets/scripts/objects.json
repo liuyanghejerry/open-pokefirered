@@ -182394,6 +182394,7 @@
   "checkpartymove",
   "checkplayergender",
   "clearflag",
+  "cleartrainerflag",
   "closedoor",
   "closemessage",
   "copyobjectxytoperm",

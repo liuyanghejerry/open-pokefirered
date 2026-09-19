@@ -348,6 +348,12 @@ pub struct Mon {
     /// Held item (hold-items simplified: only auto-berries are wired).
     #[serde(default)]
     pub held_item: Option<String>,
+    /// The Champion Ribbon (`MON_DATA_CHAMPION_RIBBON`): every healthy party
+    /// mon gets one the moment the player enters the Hall of Fame
+    /// (`EnterHallOfFame`, src/post_battle_event_funcs.c:33-52). Old saves
+    /// without the field load as false.
+    #[serde(default)]
+    pub champion_ribbon: bool,
     /// Friendship 0..255 (BattleMon 0x2B). Starts at the species base;
     /// +5/+3/+2 per level-up, -1 per faint. Old saves without the field
     /// load as 70 — the FRLG modal base.
@@ -534,6 +540,7 @@ impl Mon {
             nickname: String::new(),
             met_place: String::new(),
             met_level: 0,
+            champion_ribbon: false,
             species: s.name.clone(),
             level,
             max_hp,

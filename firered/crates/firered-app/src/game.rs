@@ -13997,6 +13997,14 @@ money: 3000,
         ("PokemonLeague_AgathasRoom", "同上"),
         ("PokemonLeague_LancesRoom", "同上"),
         (
+            "PokemonLeague_HallOfFame",
+            "the entry row is runnable in the data (M789: cleartrainerflag + \
+             the fan-club special + EnterHallOfFame), but its scene turns on \
+             `dofieldeffect FLDEFF_HALL_OF_FAME_RECORD` — the record screens \
+             the port has not built — so the hand-written greeting/record \
+             scene stays the authority until that effect lands",
+        ),
+        (
             "TrainerTower_Lobby",
             "the tower lobby's own OnLoad/OnFrame ride the tower's port-side state machine",
         ),
@@ -14763,6 +14771,19 @@ money: 3000,
                 let tid = arg(0).trim_start_matches("TRAINER_").to_string();
                 if !self.defeated_trainers.contains(&tid) {
                     self.defeated_trainers.push(tid);
+                    self.blocked_gates.clear();
+                }
+            }
+            "cleartrainerflag" => {
+                // `ScrCmd_cleartrainerflag` (src/scrcmd.c:1927-1933) →
+                // `ClearTrainerFlag` (src/battle_setup.c:886-894): the defeated
+                // bit goes back to 0, which is what the League's rematch reset
+                // does (`EventScript_ResetEliteFour`'s
+                // `cleartrainerflag TRAINER_CHAMPION_*`, M789).
+                let tid = arg(0).trim_start_matches("TRAINER_").to_string();
+                let before = self.defeated_trainers.len();
+                self.defeated_trainers.retain(|t| *t != tid);
+                if self.defeated_trainers.len() != before {
                     self.blocked_gates.clear();
                 }
             }
@@ -17247,6 +17268,20 @@ money: 3000,
         self.flags.clear(flag);
         let marker = format!("hidden:{flag}");
         self.story_flags.retain(|f| f != flag && *f != marker);
+        // `FlagClear` on a `FLAG_DEFEATED_<TRAINER>` is the same bit
+        // `ClearTrainerFlag` writes (`TRAINER_FLAGS_START + id`,
+        // src/battle_setup.c:886-894): the League's reset clears both
+        // spellings, so the port's own record of the win has to follow
+        // (M789).
+        if let Some(tid) = flag.strip_prefix("FLAG_DEFEATED_") {
+            let before = self.defeated_trainers.len();
+            self.defeated_trainers.retain(|t| {
+                !(t == tid || t.strip_suffix(tid).is_some_and(|p| p.ends_with('_')))
+            });
+            if self.defeated_trainers.len() != before {
+                self.blocked_gates.clear();
+            }
+        }
     }
 
     /// A `multichoice` list's rows: the argument is a `MULTICHOICE_*`
@@ -18685,6 +18720,81 @@ money: 3000,
 
     /// `Script_UpdateTrainerFanClubGameClear` (trainer_fan_club.c:59-72),
     /// run by `EventScript_SetDefeatedEliteFourFlagsVars`
+    /// `EnterHallOfFame` (`src/post_battle_event_funcs.c:12-72`): the heal, the
+    /// game-clear flag, the first-HOF play-time stat, the continue warp back to
+    /// Pallet Town and the Champion Ribbon every party mon gets — the port's
+    /// own scene glue (the record, the fan club, the BGM, the National Dex and
+    /// `SetWarpsToRollCredits`) rides along, because both the hand-written
+    /// champion path and the League's own `…_EnterRoom` script (M789) end here.
+    fn enter_hall_of_fame(&mut self) {
+        // HealPlayerParty (post_battle_event_funcs.c:16).
+        self.heal_party();
+        // `FLAG_SYS_GAME_CLEAR` is the "hall of fame records exist" bit
+        // (:18-26): the first entry sets it, every later one only reads it.
+        if !self.has_flag("FLAG_SYS_GAME_CLEAR") {
+            self.set_flag("FLAG_SYS_GAME_CLEAR");
+        }
+        // `GAME_STAT_FIRST_HOF_PLAY_TIME` (:27-30): the play clock at the first
+        // entry, left alone afterwards.
+        if self.game_stats.get("GAME_STAT_FIRST_HOF_PLAY_TIME") == 0 {
+            let hours = self.play_hours() as u32;
+            let minutes = self.play_minutes() as u32;
+            let seconds = ((self.play_frames / 60) % 60) as u32;
+            self.game_stats.set(
+                "GAME_STAT_FIRST_HOF_PLAY_TIME",
+                (hours << 16) | (minutes << 8) | seconds,
+            );
+        }
+        // `SetContinueGameWarpStatus` + `SetContinueGameWarpToHealLocation`
+        // (:31-32): a continued save restarts at Pallet Town's heal point.
+        self.last_heal = Some(("PalletTown".to_string(), 4, 8));
+        // The Champion Ribbon (:33-52): every healthy, non-egg party mon gets
+        // one; the first ribbon also counts the stat and raises
+        // `FLAG_SYS_RIBBON_GET`.
+        let mut gave = false;
+        for mon in self.party.iter_mut() {
+            if mon.hp == 0 || mon.species.is_empty() {
+                continue;
+            }
+            mon.champion_ribbon = true;
+            gave = true;
+        }
+        if gave {
+            self.game_stats.increment("GAME_STAT_RECEIVED_RIBBONS");
+            self.set_flag("FLAG_SYS_RIBBON_GET");
+        }
+        // The record itself and the scenes that ride with it.
+        let record = self
+            .party
+            .iter()
+            .take(6)
+            .map(|m| (m.species.clone(), m.level))
+            .collect();
+        self.hall_of_fame.push(record);
+        self.fan_club_game_clear();
+        self.sfx.bgm(firered_data::sfx::MUS_HALL_OF_FAME);
+        if !self.story_flags.iter().any(|f| f == "national_dex_ready") {
+            self.story_flags.push("national_dex_ready".into());
+        }
+        // `SetWarpsToRollCredits` (src/hall_of_fame.c:699-707): scene var 1, no
+        // map-name popup, the music stays put across the load, and the player is
+        // warped to the League door at (11,6) — the ending scene there rolls the
+        // credits (`…_EventScript_Credits`,
+        // IndigoPlateau_Exterior/scripts.inc:24-84).
+        self.vars.set("VAR_MAP_SCENE_INDIGO_PLATEAU_EXTERIOR", 1);
+        if !self
+            .story_flags
+            .iter()
+            .any(|f| f == "FLAG_DONT_SHOW_MAP_NAME_POPUP")
+        {
+            self.story_flags
+                .push("FLAG_DONT_SHOW_MAP_NAME_POPUP".into());
+        }
+        self.keep_music_on_map_load = true;
+        self.enter_map("IndigoPlateau_Exterior", 11, 6);
+        self.start_credits_scene();
+    }
+
     /// (data/scripts/hall_of_fame.inc:4) the moment the player enters the
     /// Hall of Fame: the first three fans, the four late members onto the map,
     /// and the club's own scene var.
@@ -20029,6 +20139,22 @@ money: 3000,
                     member < firered_data::fan_club::NUM_MEMBERS
                         && firered_data::fan_club::is_fan(counter, member),
                 )
+            }
+            // `EnterHallOfFame` (src/post_battle_event_funcs.c:12-72): the
+            // League's own `…_EnterRoom` row (data/maps/PokemonLeague_HallOfFame/
+            // scripts.inc:30-40) calls it after the record effect.
+            "EnterHallOfFame" => {
+                self.enter_hall_of_fame();
+                0
+            }
+            // `Script_UpdateTrainerFanClubGameClear` (trainer_fan_club.c:59-72):
+            // the champion's win halves the lose-fan timer and marks the state
+            // (the League's `EventScript_SetDefeatedEliteFourFlagsVars` calls
+            // it, M789) — the port's own `fan_club_game_clear` already models it
+            // for the hand-written champion path.
+            "Script_UpdateTrainerFanClubGameClear" => {
+                self.fan_club_game_clear();
+                0
             }
             // `Script_GetNumFansOfPlayerInTrainerFanClub` (trainer_fan_club.c:
             // 175-187): how many member bits are set.
@@ -29467,6 +29593,98 @@ mod tests {
         );
         pump_sight(&mut g2); // the ritual runs before the battle exists
         assert!(g2.battle.is_some(), "standing on the ray edge must be seen");
+    }
+
+    /// M789: the League's own reset and the Hall of Fame entry — the data
+    /// layer's `EventScript_ResetEliteFour` (`cleartrainerflag` +
+    /// `clearflag FLAG_DEFEATED_*`), `EventScript_SetDefeatedEliteFourFlagsVars`
+    /// (`Script_UpdateTrainerFanClubGameClear` + the National Dex row) and
+    /// `special EnterHallOfFame` (`src/post_battle_event_funcs.c:12-72`).
+    #[test]
+    fn league_reset_and_hall_of_fame_entry() {
+        // The shared helpers live inside the Hall of Fame's on-frame root
+        // (`PokemonLeague_HallOfFame_OnFrame`'s closure), so the run starts at
+        // that root and *enters* the label — the M586 entry-label path.
+        const ROOT: &str = "PokemonLeague_HallOfFame_OnFrame";
+        fn run_label(g: &mut FireRedGame, label: &str) -> Vec<String> {
+            g.script_run = Some(ScriptRun {
+                label: ROOT.to_string(),
+                owner: None,
+                frames: vec![(label.to_string(), 0)],
+                last_trainer: None,
+                wait: ScriptWait::None,
+                delay: 0,
+            });
+            let _ = drive_scene(g, 600);
+            Vec::new()
+        }
+
+        // 1. `EventScript_ResetEliteFour` (data/scripts/hall_of_fame.inc:24-37):
+        //    five `clearflag FLAG_DEFEATED_*`, six `cleartrainerflag
+        //    TRAINER_CHAMPION_*` and the League's own scene var.
+        let mut g = game_on("PokemonLeague_HallOfFame", 6, 5);
+        g.defeated_trainers.push("ELITE_FOUR_LORELEI".into());
+        g.defeated_trainers.push("CHAMPION_FIRST_CHARMANDER".into());
+        g.vars.set("VAR_MAP_SCENE_POKEMON_LEAGUE", 2);
+        assert!(g.has_flag("FLAG_DEFEATED_LORELEI"));
+        run_label(&mut g, "EventScript_ResetEliteFour");
+        assert!(
+            !g.has_flag("FLAG_DEFEATED_LORELEI"),
+            "`clearflag FLAG_DEFEATED_LORELEI` clears the port's record too"
+        );
+        assert!(
+            !g.defeated_trainers.iter().any(|t| t == "ELITE_FOUR_LORELEI"),
+            "the trainer flag is gone"
+        );
+        assert!(
+            !g.defeated_trainers.iter().any(|t| t == "CHAMPION_FIRST_CHARMANDER"),
+            "`cleartrainerflag TRAINER_CHAMPION_*` cleared the champion"
+        );
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_POKEMON_LEAGUE"), 0);
+
+        // 2. `EventScript_SetDefeatedEliteFourFlagsVars` (…:1-8): the gossipers
+        //    leave, the fan club hands its first fans over, and with the
+        //    National Dex still off Oak's lab is armed for the upgrade scene.
+        assert!(
+            g.has_flag("FLAG_HIDE_POSTGAME_GOSSIPERS"),
+            "the new-game flag list has them hidden"
+        );
+        run_label(&mut g, "EventScript_SetDefeatedEliteFourFlagsVars");
+        assert!(
+            !g.has_flag("FLAG_HIDE_POSTGAME_GOSSIPERS"),
+            "`clearflag FLAG_HIDE_POSTGAME_GOSSIPERS` lets the crowd out"
+        );
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_SAFFRON_CITY_POKEMON_TRAINER_FAN_CLUB"),
+            1,
+            "`Script_UpdateTrainerFanClubGameClear` ran"
+        );
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_PALLET_TOWN_OAK"), 2);
+
+        // 3. `special EnterHallOfFame`: the heal, the game-clear bit, the
+        //    Champion Ribbon, the first-entry play time and the record.
+        let mut g = game_on("PokemonLeague_HallOfFame", 6, 5);
+        g.party[0].hp = 1;
+        idle_frames(&mut g, 150); // a couple of seconds on the clock
+        let before = g.game_stats.get("GAME_STAT_FIRST_HOF_PLAY_TIME");
+        assert_eq!(before, 0, "a fresh save has no first-entry time");
+        g.enter_hall_of_fame();
+        assert!(g.has_flag("FLAG_SYS_GAME_CLEAR"));
+        assert_eq!(g.party[0].hp, g.party[0].max_hp, "HealPlayerParty ran");
+        assert!(g.party.iter().all(|m| m.champion_ribbon), "every mon got one");
+        assert!(g.has_flag("FLAG_SYS_RIBBON_GET"));
+        assert_eq!(g.game_stats.get("GAME_STAT_RECEIVED_RIBBONS"), 1);
+        assert_ne!(
+            g.game_stats.get("GAME_STAT_FIRST_HOF_PLAY_TIME"),
+            0,
+            "the first entry stamps the play clock"
+        );
+        assert_eq!(g.hall_of_fame.len(), 1, "the record is written");
+        let stamp = g.game_stats.get("GAME_STAT_FIRST_HOF_PLAY_TIME");
+        // A second entry leaves the first stamp alone (`:27-30`).
+        g.enter_hall_of_fame();
+        assert_eq!(g.game_stats.get("GAME_STAT_FIRST_HOF_PLAY_TIME"), stamp);
+        assert_eq!(g.hall_of_fame.len(), 2, "every entry is a record");
     }
 
     /// M562：博物馆的三个门口先让玩家转向柜台
@@ -57099,43 +57317,13 @@ impl FireRedGame {
                     // Champion victory: write the Hall of Fame record, and the
                     // National Dex becomes available at Oak's lab.
                     if tid.starts_with("CHAMPION_") {
-                        let record = self
-                            .party
-                            .iter()
-                            .take(6)
-                            .map(|m| (m.species.clone(), m.level))
-                            .collect();
-                        self.hall_of_fame.push(record);
-                        // Entering the Hall of Fame also runs
-                        // `EventScript_SetDefeatedEliteFourFlagsVars`
-                        // (data/scripts/hall_of_fame.inc:1-8), whose
-                        // `Script_UpdateTrainerFanClubGameClear` hands the
-                        // club its first three fans.
-                        self.fan_club_game_clear();
-                        // `PlayBGM(MUS_HALL_OF_FAME)` when the HOF screen
-                        // takes over (src/hall_of_fame.c:353).
-                        self.sfx.bgm(firered_data::sfx::MUS_HALL_OF_FAME);
-                        if !self.story_flags.iter().any(|f| f == "national_dex_ready") {
-                            self.story_flags.push("national_dex_ready".into());
-                        }
-                        // `SetWarpsToRollCredits` (src/hall_of_fame.c:699-707):
-                        // scene var 1, no map-name popup, the music stays put
-                        // across the load, and the player is warped to the
-                        // League door at (11,6) — the ending scene there rolls
-                        // the credits (`…_EventScript_Credits`,
-                        // IndigoPlateau_Exterior/scripts.inc:24-84).
-                        self.vars.set("VAR_MAP_SCENE_INDIGO_PLATEAU_EXTERIOR", 1);
-                        if !self
-                            .story_flags
-                            .iter()
-                            .any(|f| f == "FLAG_DONT_SHOW_MAP_NAME_POPUP")
-                        {
-                            self.story_flags
-                                .push("FLAG_DONT_SHOW_MAP_NAME_POPUP".into());
-                        }
-                        self.keep_music_on_map_load = true;
-                        self.enter_map("IndigoPlateau_Exterior", 11, 6);
-                        self.start_credits_scene();
+                        // The whole entry — the heal, the game-clear bit, the
+                        // ribbons, the record, the fan club, the National Dex
+                        // and the credits warp — is `EnterHallOfFame`'s own
+                        // (`src/post_battle_event_funcs.c:12-72`), which the
+                        // League's `…_EnterRoom` script calls as a `special`
+                        // (M789); the battle's own path shares it.
+                        self.enter_hall_of_fame();
                     }
                     // BROCK's fall puts Pewter's running-shoes aide on the
                     // street (PewterCity_Gym/scripts.inc:18 `clearflag

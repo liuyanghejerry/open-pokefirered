@@ -654,7 +654,7 @@
   }
  },
  "maps_seen": 163,
- "runnable": 181,
+ "runnable": 182,
  "scripts": {
   "BirthIsland_Exterior_OnResume": {
    "gap": null,
@@ -12269,8 +12269,8 @@
    }
   },
   "PokemonLeague_HallOfFame_OnFrame": {
-   "gap": "command cleartrainerflag",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "EventScript_ResetEliteFour": [
      [
