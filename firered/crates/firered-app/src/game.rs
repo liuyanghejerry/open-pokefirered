@@ -9456,6 +9456,13 @@ pub struct FireRedGame {
     pub dynamic_warp_origin: Option<(String, i32, i32)>,
     /// Pushed Strength boulders (persisted; spawn-time overrides).
     pub boulder_moves: Vec<firered_data::BoulderMove>,
+    /// The new-species registration screen is up (`DexScreen_RegisterMonTo
+    /// Pokedex`, M818): the field menu is showing its Pokédex page.
+    dex_entry_open: bool,
+    /// The nickname ask said YES while that page was still owed: the naming
+    /// screen opens once the page is closed (the ROM's `displaydexinfo` runs
+    /// before `trygivecaughtmonnick`).
+    pending_nickname: bool,
     /// …and the box that line named, so the placement lands in the same one
     /// (`SendMonToPC`'s search runs twice — once for the sentence, once here).
     pending_catch_box: Option<usize>,
@@ -10168,6 +10175,8 @@ money: 3000,
             spin_push: false,
             dynamic_warp_origin: None,
             boulder_moves: Vec::new(),
+            dex_entry_open: false,
+            pending_nickname: false,
             pending_catch_box: None,
             boulder_push: None,
             dust: None,
@@ -10571,6 +10580,13 @@ money: 3000,
                     crate::battle::MenuState::Bag => "bag",
                     crate::battle::MenuState::Party => "party",
                     crate::battle::MenuState::Summary => "summary",
+                    // The Pokédex's own screens (M818: a new species opens its
+                    // habitat page straight from the catch, so a driver has to
+                    // be able to tell them from a mon's action window).
+                    crate::battle::MenuState::Dex
+                    | crate::battle::MenuState::DexArea
+                    | crate::battle::MenuState::DexCategory
+                    | crate::battle::MenuState::DexDetail => "dex",
                     _ => "other",
                 },
                 // A page's own entry (`MenuEntry`): its phase and the software
@@ -12075,6 +12091,43 @@ money: 3000,
             self.pc_boxes[b].mons.push(mon);
             self.pc_box_cursor = b;
         }
+    }
+
+    /// `DexScreen_RegisterMonToPokedex` (src/pokedex_screen.c:3306-3324): a
+    /// species that was not in the Pokédex opens the habitat page that carries
+    /// it, with the selection cursor on the new plate (`DexScreen_CreateCategory
+    /// ListGfx` + `DexScreen_CreateCategoryPageSelectionCursor`). The port opens
+    /// its own Pokédex menu there — the player backs out with B exactly like the
+    /// Pokédex from the START menu — and closes it again once the page is up.
+    fn open_dex_entry(&mut self, species: &str) {
+        use firered_data::dex_categories_gen as cats;
+        let Some((category, page, slot)) = cats::DEX_CATEGORY_PAGES
+            .iter()
+            .enumerate()
+            .find_map(|(c, pages)| {
+                pages
+                    .iter()
+                    .enumerate()
+                    .find_map(|(p, mons)| mons.iter().position(|m| *m == species).map(|s| (c, p, s)))
+            })
+        else {
+            return; // a species the category table does not carry
+        };
+        if self.menu.is_none() {
+            self.menu = Some(crate::battle::StartMenu::new(self.text_speed, self.battle_anim));
+        }
+        if let Some(m) = self.menu.as_mut() {
+            m.state = crate::battle::MenuState::DexCategory;
+            m.dex_category = category;
+            m.dex_page = page;
+            m.dex_slot = slot;
+            // `DexScreen_RegisterMonToPokedex` swaps the page straight in
+            // behind the battle's own white flash — there is no START-menu
+            // ladder to walk, so the page is simply there.
+            m.menu_entry = None;
+            m.state = crate::battle::MenuState::DexCategory;
+        }
+        self.dex_entry_open = true;
     }
 
     /// `DoNamingScreen(NAMING_SCREEN_CAUGHT_MON, …)` (src/battle_script_
@@ -30638,7 +30691,21 @@ mod tests {
             asked
         }
 
-        // NO: the mon keeps its species name and no screen opens.
+        /// Back out of the field menu (the new species' Pokédex page) until
+        /// the field owns the input again.
+        fn close_dex_page(g: &mut FireRedGame) {
+            for _ in 0..40 {
+                if g.menu.is_none() {
+                    return;
+                }
+                press(g, GbButton::B);
+            }
+            panic!("the Pokédex page never closed");
+        }
+
+        // NO: the mon keeps its species name. The new-species page still comes
+        // up (`displaydexinfo` runs whatever the answer was), and backing out
+        // of it opens no naming screen.
         let mut g = game_on("Route1", 10, 6);
         assert!(catch_and_answer(&mut g, false), "the ask came up");
         let caught = g
@@ -30647,16 +30714,24 @@ mod tests {
             .find(|m| m.species == "RATTATA")
             .expect("the RATTATA was caught");
         assert!(caught.nickname.is_empty(), "NO leaves the species name");
+        assert!(g.dex_entry_open, "`displaydexinfo` opens the new page");
+        close_dex_page(&mut g);
         assert_eq!(g.script_overlay_kind(), None, "no naming screen for a NO");
 
-        // YES: the field's naming screen opens on the caught mon.
+        // YES: the page comes up first, and the naming screen the ask promised
+        // opens once it is closed (the ROM's own order: `displaydexinfo` before
+        // `trygivecaughtmonnick`).
         let mut g2 = game_on("Route1", 10, 6);
         assert!(catch_and_answer(&mut g2, true), "the ask came up");
         assert!(g2.party.iter().any(|m| m.species == "RATTATA"));
+        assert!(g2.dex_entry_open, "the new page is up");
+        assert_eq!(g2.script_overlay_kind(), None, "the naming screen waits for it");
+        close_dex_page(&mut g2);
+        pump_frames(&mut g2, 2); // the hand-off runs on the field's next frame
         assert_eq!(
             g2.script_overlay_kind(),
             Some("naming"),
-            "YES opens the naming screen for the caught mon"
+            "YES opens the naming screen once the page is closed"
         );
     }
 
@@ -59262,7 +59337,10 @@ impl FireRedGame {
                         }
                     } else if let Some(sp) = &caught_species {
                         self.dex_catch(sp);
-                        if b.nicknaming {
+                        if b.caught_new_dex {
+                            self.pending_nickname = b.nicknaming;
+                            self.open_dex_entry(sp);
+                        } else if b.nicknaming {
                             self.open_caught_mon_naming();
                         }
                     } else {
@@ -59323,11 +59401,14 @@ impl FireRedGame {
                 }
                 if let Some(sp) = &caught_species {
                     self.dex_catch(sp);
-                    // `trygivecaughtmonnick` said YES: the field's naming screen
-                    // for the mon that just arrived (the ROM opens
-                    // `DoNamingScreen(NAMING_SCREEN_CAUGHT_MON, …)` from inside
-                    // the battle; the screen itself is the field's).
-                    if b.nicknaming {
+                    // `displaydexinfo` (src/battle_script_commands.c:9662-9700):
+                    // a species that was new opens the Pokédex's own page for
+                    // it (`DexScreen_RegisterMonToPokedex`), and the naming
+                    // screen the ask promised waits until that page is closed.
+                    if b.caught_new_dex {
+                        self.pending_nickname = b.nicknaming;
+                        self.open_dex_entry(sp);
+                    } else if b.nicknaming {
                         self.open_caught_mon_naming();
                     }
                 } else {
@@ -62885,6 +62966,16 @@ impl FireRedGame {
                         Some(Dialogue::with_names(&text, &self.player_name, &self.rival_name));
                     return;
                 }
+            }
+        }
+
+        // The registration screen's hand-off (M818): once the player backs
+        // out of the new species' Pokédex page, the naming screen the catch's
+        // own ask promised comes up.
+        if self.dex_entry_open && self.menu.is_none() {
+            self.dex_entry_open = false;
+            if std::mem::take(&mut self.pending_nickname) {
+                self.open_caught_mon_naming();
             }
         }
 
