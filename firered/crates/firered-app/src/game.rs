@@ -105,6 +105,15 @@ const DUST_FRAMES: u32 = 24;
 /// (0x40 bytes each).
 const DUST_FRAME_BYTES: usize = 0x40;
 
+/// What the beat runs once it is over: the ROM's TELEPORT and DIG start the
+/// effect first and warp from its own callback (`StartTeleportFieldEffect`,
+/// src/fldeff_teleport.c:47-52 / `StartDigFieldEffect`, fldeff_dig.c:43-49).
+#[derive(Debug, Clone)]
+enum ShowMonAfter {
+    Teleport(String, i32, i32),
+    Dig(String, i32, i32),
+}
+
 /// The field move's "show mon" beat (`Task_ShowMon_Outdoors`,
 /// src/field_effect.c:2601-2730, plus `Task_FieldEffectShowMon_*`,
 /// src/fldeff_rocksmash.c:39-96): the player's own toss pose first, then a
@@ -137,6 +146,16 @@ struct ShowMonEffect {
     hold: u32,
     /// The window is fully open (the streaks are showing).
     open: bool,
+    /// The map is indoors (`IsMapTypeOutdoors` false): the ROM's own
+    /// `Task_ShowMon_Indoors` (src/field_effect.c:2750-2850) — the window is the
+    /// fixed (0,0x28)-(0xF0,0x78) band and the streaks slide *in* as a banner
+    /// instead of the window opening from a dot.
+    indoor: bool,
+    /// How far the banner has slid on (pixels; `task->data[4]` counts 0..32 in
+    /// twos, so sixteen frames).
+    banner: i32,
+    /// What the last step runs (the TELEPORT / DIG warp).
+    after: Option<ShowMonAfter>,
 }
 
 /// Northward water current (Seafoam B4F): sweeps the surfer one tile north
@@ -13918,17 +13937,17 @@ money: 3000,
             // spot — B answers NO, which leaves the run standing.
             Some(ChoiceAction::FieldMoveTeleport(map, x, y)) => {
                 if yes {
+                    // `FieldCallback_Teleport`: the state reset and the effect —
+                    // the warp itself is the effect's own last act.
                     self.flash_active = false; // Overworld_ResetStateAfterTeleport
-                    self.enter_map(&map, x, y);
-                    self.notice = Some(format!("Teleported to {}.", place_of(&map)));
+                    self.start_show_mon(Some(ShowMonAfter::Teleport(map, x, y)));
                 }
             }
             // …and DIG (`FieldCallback_Dig`, src/fldeff_dig.c:23-28).
             Some(ChoiceAction::FieldMoveDig(map, x, y)) => {
                 if yes {
                     self.flash_active = false; // Overworld_ResetStateAfterDigEscRope
-                    self.enter_map(&map, x, y);
-                    self.notice = Some(format!("Used DIG to get back to {}.", place_of(&map)));
+                    self.start_show_mon(Some(ShowMonAfter::Dig(map, x, y)));
                 }
             }
             None => {}
@@ -17994,7 +18013,7 @@ money: 3000,
                 // (FLDEFF_POKECENTER_HEAL is started below, not accepted as
                 // a no-op: it is the balls-on-the-machine animation.)
         ) {
-            self.start_show_mon();
+            self.start_show_mon(None);
             return true;
         }
         self.start_icon_effect(effect)
@@ -18003,7 +18022,7 @@ money: 3000,
     /// `CreateFieldEffectShowMon` (src/fldeff_rocksmash.c:39-43): the party
     /// member the script named (`setfieldeffectargument 0, VAR_RESULT`, or the
     /// page's own cursor for the party-menu entry) is the one that comes out.
-    fn start_show_mon(&mut self) {
+    fn start_show_mon(&mut self, after: Option<ShowMonAfter>) {
         let mon = self
             .field_effect_args
             .get(&0)
@@ -18011,16 +18030,23 @@ money: 3000,
             .map(usize::from)
             .unwrap_or(0)
             .min(self.party.len().saturating_sub(1));
+        // `FldEff_FieldMoveShowMon` (src/field_effect.c:2577-2586) picks the
+        // task by the map type: outdoors the window opens from a dot, indoors
+        // a banner slides through a fixed band.
+        let indoor = !Self::map_type_is_outdoor(GameMap::map_type(self.map.name()));
         self.show_mon = Some(ShowMonEffect {
             mon,
             toss: 24, // `sAnim_FieldMove`: 4+4+4+4+8
             step: 0,
-            window: (0xF0, 0x50, 0xF1, 0x51),
+            window: if indoor { (0, 0x28, 0xF0, 0x78) } else { (0xF0, 0x50, 0xF1, 0x51) },
             scroll: 0,
             mon_x: 0x140,
             mon_step: 0,
             hold: 0,
             open: false,
+            indoor,
+            banner: 0,
+            after,
         });
         self.script_overlay = Some(ScriptOverlay::ShowMon);
     }
@@ -18039,10 +18065,13 @@ money: 3000,
             return true;
         }
         match e.step {
-            // `ShowMonEffect_Outdoors_1`: the window starts as a 2x2 dot in
-            // the middle of the screen.
+            // `ShowMonEffect_Outdoors_1`: the window starts as a 2x2 dot in the
+            // middle of the screen. (`…_Indoors_1` only stores the BG0 scroll
+            // and the vblank callback — its band is the window from the start.)
             0 => {
-                e.window = (0xF0, 0x50, 0xF1, 0x51);
+                if !e.indoor {
+                    e.window = (0xF0, 0x50, 0xF1, 0x51);
+                }
                 e.step = 1;
             }
             // `…_2`: the streaks go into BG0 — the port's assets are loaded,
@@ -18050,19 +18079,29 @@ money: 3000,
             1 => {
                 e.step = 2;
             }
-            // `…_3`: the window opens 16px a frame to the left and 2px up and
-            // down, to the (0,0x28)-(0xF1,0x78) band — the streaks sweep with
-            // it.
+            // Outdoors `…_3`: the window opens 16px a frame to the left and
+            // 2px up and down, to the (0,0x28)-(0xF1,0x78) band — the streaks
+            // sweep with it. Indoors the band is the window from the start and
+            // the *banner* slides in instead (`SlideIndoorBannerOnscreen`: two
+            // pixels of its own 32-pixel width a frame).
             2 => {
-                let (l, t, r, b) = e.window;
-                let l = (l - 16).max(0);
-                let t = (t - 2).max(0x28);
-                let b = (b + 2).min(0x78);
-                e.window = (l, t, r, b);
                 e.scroll -= 16;
-                if l == 0 && t == 0x28 && b == 0x78 {
-                    e.open = true;
-                    e.step = 3;
+                if e.indoor {
+                    e.banner = (e.banner + 2).min(32);
+                    if e.banner >= 32 {
+                        e.open = true;
+                        e.step = 3;
+                    }
+                } else {
+                    let (l, t, r, b) = e.window;
+                    let l = (l - 16).max(0);
+                    let t = (t - 2).max(0x28);
+                    let b = (b + 2).min(0x78);
+                    e.window = (l, t, r, b);
+                    if l == 0 && t == 0x28 && b == 0x78 {
+                        e.open = true;
+                        e.step = 3;
+                    }
                 }
             }
             // `…_4` + `SpriteCB_FieldMoveMonSlideOnscreen/WaitAfterCry/
@@ -18106,20 +18145,40 @@ money: 3000,
                 }
                 _ => {}
             },
-            // `…_5`: the window closes back to the 0x50 slit, 6px a frame.
+            // Outdoors `…_5`: the window closes back to the 0x50 slit, 6px a
+            // frame. Indoors the banner slides back out (`SlideIndoorBanner
+            // Offscreen`) and the window is switched off outright (`WIN1H/V`
+            // = 0xFFFF).
             4 => {
-                e.scroll -= 16; // `…_5` keeps sweeping while it closes
-                let (l, t, r, b) = e.window;
-                let t = (t + 6).min(0x50);
-                let b = (b - 6).max(0x51);
-                e.window = (l, t, r, b);
-                if t == 0x50 && b == 0x51 {
-                    e.step = 5;
+                e.scroll -= 16; // the sweep keeps going while it closes
+                if e.indoor {
+                    e.banner = (e.banner - 2).max(0);
+                    if e.banner == 0 {
+                        e.open = false;
+                        e.step = 5;
+                    }
+                } else {
+                    let (l, t, r, b) = e.window;
+                    let t = (t + 6).min(0x50);
+                    let b = (b - 6).max(0x51);
+                    e.window = (l, t, r, b);
+                    if t == 0x50 && b == 0x51 {
+                        e.step = 5;
+                    }
                 }
             }
             // `…_6` / `…_7`: BG0 cleared, the window restored, the sprite
             // freed — the beat is over.
             _ => {
+                // `StartTeleportFieldEffect` / `StartDigFieldEffect`: the warp
+                // is the beat's own last act, not a separate step.
+                if let Some(after) = e.after.take() {
+                    let (map, x, y) = match after {
+                        ShowMonAfter::Teleport(m, x, y) | ShowMonAfter::Dig(m, x, y) => (m, x, y),
+                    };
+                    self.flash_active = false; // `Overworld_ResetStateAfterTeleport` / `…DigEscRope`
+                    self.enter_map(&map, x, y);
+                }
                 self.show_mon = None;
                 return false;
             }
@@ -26347,23 +26406,42 @@ money: 3000,
         let Some(e) = self.show_mon.as_ref() else {
             return;
         };
-        let (left, top, right, bottom) = e.window;
+        let (mut left, top, mut right, bottom) = e.window;
+        if e.indoor {
+            // `SlideIndoorBannerOnscreen`: the banner's own 32px of width are
+            // what has slid on so far, from the right edge of the band.
+            let shown = e.banner * MT;
+            left = (SCREEN_W - shown).max(0);
+            right = SCREEN_W - 1;
+        }
         if e.open {
-            let gfx = firered_data::field_effects_gen::STREAKS_GFX;
-            let map = firered_data::field_effects_gen::STREAKS_MAP;
-            let pal = firered_data::field_effects_gen::STREAKS_PALETTE;
+            let (gfx, map, pal) = if e.indoor {
+                (
+                    firered_data::field_effects_gen::STREAKS_INDOORS_GFX,
+                    firered_data::field_effects_gen::STREAKS_INDOORS_MAP,
+                    firered_data::field_effects_gen::STREAKS_INDOORS_PALETTE,
+                )
+            } else {
+                (
+                    firered_data::field_effects_gen::STREAKS_GFX,
+                    firered_data::field_effects_gen::STREAKS_MAP,
+                    firered_data::field_effects_gen::STREAKS_PALETTE,
+                )
+            };
+            // The ROM writes its map at `screenbase + 0x140` (outdoors) or
+            // `screenbase + 0x140 + screenbase_indoor` (:2776) — 0x140 bytes =
+            // 160 entries = row 5 — so the ten rows land on screen y 0x28-0x77
+            // indoors and 0x50-0x9F outdoors. Everything above is the cleared
+            // half, transparent. The extractor keeps exactly those 320 entries.
+            let row_base = if e.indoor { 5 } else { 10 };
             for y in top.max(0)..=bottom.min(SCREEN_H - 1) {
-                // `LoadFieldMoveStreaksTilemapToVram` writes the tilemap's
-                // rows 10..19 (screen y 0x50-0x9F), so everything above that is
-                // the cleared half — transparent. The file the extractor keeps
-                // is exactly those 320 entries.
                 let row = y / 8;
-                if row < 10 {
+                if row < row_base {
                     continue;
                 }
                 for x in left.max(0)..=right.min(SCREEN_W - 1) {
                     let col = ((x + e.scroll).rem_euclid(32 * 8)) / 8;
-                    let entry = (((row - 10) * 32 + col) as usize) * 2;
+                    let entry = (((row - row_base) * 32 + col) as usize) * 2;
                     if entry + 1 >= map.len() {
                         continue;
                     }
@@ -34623,7 +34701,15 @@ mod tests {
             "`gText_ReturnToHealingSpot` names the place: {ask:?}"
         );
         press(&mut t, GbButton::A); // YES
-        pump_frames(&mut t, 30);
+        // `FieldCallback_Teleport`: the "show mon" beat comes first (M814) and
+        // the warp is the effect's own last act.
+        assert!(t.show_mon.is_some(), "the effect starts on YES");
+        assert_eq!(
+            t.show_mon.as_ref().map(|e| e.indoor),
+            Some(false),
+            "Route 1 is outdoors: the window opens from a dot"
+        );
+        wait_for_show_mon(&mut t);
         assert_eq!(t.map.name(), "CeruleanCity_PokemonCenter_1F", "the warp landed");
         // 洞窟里 TELEPORT 不行（`MAP_TYPE_UNDERGROUND` 不在那四种里）。
         let mut cave = game_on("MtMoon_1F", 5, 5);
@@ -34648,7 +34734,11 @@ mod tests {
             "`gText_EscapeFromHereAndReturnTo`: {ask:?}"
         );
         press(&mut d, GbButton::A); // YES
-        pump_frames(&mut d, 30);
+        assert!(
+            d.show_mon.as_ref().map(|e| e.indoor) == Some(true),
+            "Mt. Moon is underground: the indoor banner variant"
+        );
+        wait_for_show_mon(&mut d);
         assert_eq!(d.map.name(), "Route3", "DIG took the escape warp");
         // SWEET SCENT：原作的 `SetUpFieldMove_SweetScent` 永不拒绝。
         let mut s = game_on("Route1", 10, 6); // a grass tile, like its own test
@@ -34741,6 +34831,19 @@ mod tests {
             pick_mon_row(&mut g, "SOFT_BOILED").as_deref(),
             Some("Not enough HP\u{2025}")
         );
+    }
+
+    /// See a "show mon" beat out (`Task_ShowMon_Outdoors` / `_Indoors`): its
+    /// own task runs ~100 frames and the warp it may carry lands on the last
+    /// one.
+    fn wait_for_show_mon(g: &mut FireRedGame) {
+        for _ in 0..240 {
+            if g.show_mon.is_none() {
+                return;
+            }
+            pump_frames(g, 1);
+        }
+        panic!("the show-mon beat never ended");
     }
 
     /// The open party chooser (`open_party_pick`): walk onto `slot` and take it.
@@ -34841,6 +34944,73 @@ mod tests {
             "`EventScript_CutTreeDown` ran after the beat"
         );
         assert!(g.show_mon.is_none() && g.script_overlay.is_none());
+    }
+
+    /// M815：室内那套（`Task_ShowMon_Indoors`，src/field_effect.c:2750-2850）——
+    /// 窗口本身就是 `(0,0x28)-(0xF0,0x78)` 那条**固定**带（不是从点擦开），
+    /// streak 以"横幅"滑进来（`SlideIndoorBannerOnscreen`：每帧 2px、共 32），
+    /// 滑完才轮到宝可梦，收尾横幅再滑出去。洞窟里的碎岩走的就是这一套
+    /// （`FldEff_FieldMoveShowMon` 按地图类型分派，`MAP_TYPE_UNDERGROUND` 算室内）。
+    #[test]
+    fn a_field_move_indoors_slides_the_banner_in() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("CeruleanCave_B1F", 36, 1);
+        g.party[0].moves.push(("ROCK_SMASH".to_string(), 15));
+        g.set_flag("FLAG_BADGE06_GET");
+        press(&mut g, GbButton::Right); // face the rock at (37,1)
+        press(&mut g, GbButton::A);
+        let mut banners: Vec<i32> = Vec::new();
+        let mut windows: Vec<(i32, i32, i32, i32)> = Vec::new();
+        let mut drew = false;
+        for _ in 0..400 {
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A); // the ask, then "used ROCK SMASH!"
+            } else {
+                pump_frames(&mut g, 1);
+            }
+            let Some((step, banner, window, indoor)) = g
+                .show_mon
+                .as_ref()
+                .map(|e| (e.step, e.banner, e.window, e.indoor))
+            else {
+                if g.script_run.is_none() {
+                    break;
+                }
+                continue;
+            };
+            assert!(indoor, "a cave is `MAP_TYPE_UNDERGROUND`: the indoor task");
+            if step == 2 {
+                banners.push(banner);
+                windows.push(window);
+                if banner > 0 && banner < 32 && !drew {
+                    drew = true;
+                    let mut fb = FrameBuffer::new(
+                        RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                        Rgba::new(0, 0, 0, 255),
+                    );
+                    g.draw(&mut fb); // the banner is on the screen mid-slide
+                }
+            }
+        }
+        assert!(
+            banners.windows(2).any(|w| w[1] > w[0]),
+            "the banner slides on two pixels a frame: {banners:?}"
+        );
+        assert!(
+            banners.iter().any(|b| *b >= 30),
+            "and reaches its own width (the frame that hits 32 moves on to the \
+             mon in the same tick): {banners:?}"
+        );
+        assert!(
+            windows.iter().all(|w| *w == (0, 0x28, 0xF0, 0x78)),
+            "indoors the band is fixed: {windows:?}"
+        );
+        assert!(drew, "the banner is drawn while it slides");
+        assert!(
+            !on_field(&g).any(|n| n.sprite_name == "rock_smash_rock" && n.tile() == (37, 1)),
+            "the rock broke after the beat"
+        );
+        assert_eq!(g.game_stats.get("GAME_STAT_USED_ROCK_SMASH"), 1);
     }
 
     /// Start → POKéMON → A: the field's own party page with `mon`'s action
