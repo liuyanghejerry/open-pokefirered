@@ -4,7 +4,10 @@
 舱室的门、房里的 NPC、1F Room 2 的 TM31、2F Room 4 的 X_ATTACK、厨房的 GREAT_BALL
 都没有真实按键的场景）。
 
-结果：**用例没能做成**，本轮只留下两侧的东西，如实记下来。
+第一次没做成（`face(up) failed: down`）；**同一轮里定位并修掉了**：拿球场景在最后一个
+盒子之后还要走一次 `waitfanfare`（是 delay）才 `releaseall` 交还场地，调用方紧接着拿
+第二颗球时按在锁定帧上、`face` 被丢掉。给 `take_itemball` 补上收尾 settle（等
+`mode == "overworld"` 且不 locked、无 script）之后用例就绿了（2.5 s，连拿三颗）。
 
 ## 一、查到的原作事实（下次直接用）
 
@@ -24,19 +27,20 @@
 
 ## 三、没跑通的地方（留给下一次）
 
-新用例 `ss-anne-cabins-doors-and-items` / `ss-anne-cabin-items` 都在
-**第二次拿球**时挂在 `face(up) failed: down`：
+`ss-anne-cabin-items`（三颗球连拿）先挂在**第二次拿球**的 `face(up) failed: down`：
 
 - 单步探针里，三处站立格分别 `face("up"/"down")` 都正常（(5,6) 朝下拿 TM31 ✓、
   (2,5) 朝上 ✓、(1,11) 朝上 ✓），门也走得通（(8,11) 朝上进 Room 2 ✓、(2,2) 朝上
   出回走廊 ✓，NPC 对话 ✓）；
-- 但用 `take_itemball` **连着拿第二颗球**时，`face` 就失败——第一颗（TM31）能拿到，
-  第二颗的 warp + face 卡住。怀疑是拿球场景的 fanfare/`waitfanfare` 尾巴还没交还
-  输入（`face` 连按八次都落在锁定帧上），需要给 `take_itemball` 在收尾后加一次
-  `wait("control_ready")` 或在 `face` 前清一次提示；这条线索留给下一轮验证。
+- 连拿两颗球时第一颗（TM31）能拿到，第二颗的 warp + face 卡住 ⇒ 拿球场景的
+  `waitfanfare`（delay）尾巴还没 `releaseall`，`face` 连按八次全落在锁定帧上；
+- 修法：`take_itemball` 在最后一个盒子之后加 120 轮 settle（`mode == "overworld"`
+  且 not locked 且无 script 才退出），用例随即 **pass**（2.5 s）。
 
-用例已撤掉（内容回归回到 **30/30**，不留红），`approach` 这个 harness 改动留着。
+用例保留（`ss-anne-cabin-items`，内容回归 **31/31**），`approach` 这个 harness 改动
+一并留着。
 
 ## 四、电池
 
-内容回归 **30/30**；其余未动（app 1224 / data 306 / 通流程 13/13 / 审计不变）。
+内容回归 **31/31**（新增舱室道具用例）；其余未动（app 1224 / data 306 /
+通流程 13/13 / 审计不变）。
