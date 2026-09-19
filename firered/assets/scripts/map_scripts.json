@@ -5588,7 +5588,7 @@
    }
   },
   "IndigoPlateau_Exterior_OnFrame": {
-   "gap": "special SpawnCameraObject",
+   "gap": "special DoCredits",
    "runnable": false,
    "stmts": {
     "IndigoPlateau_Exterior_EventScript_Credits": [

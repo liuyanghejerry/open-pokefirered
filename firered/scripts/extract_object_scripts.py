@@ -164,6 +164,10 @@ SPECIALS = frozenset(
     IsPlayerLeftOfVermilionSailor
     DoSeagallopFerryScene
     UpdatePickStateFromSpecialVar8005
+    SpawnCameraObject
+    RemoveCameraObject
+    AnimateTeleporterHousing
+    AnimateTeleporterCable
     ChangePokemonNickname
     ChangeBoxPokemonNickname
     DrawWholeMapView

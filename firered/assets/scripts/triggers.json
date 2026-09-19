@@ -1,6 +1,6 @@
 {
  "compiled": 491,
- "runnable": 470,
+ "runnable": 471,
  "scripts": {
   "BattleColosseum_2P_EventScript_PlayerSpot0": {
    "gap": null,
@@ -17205,7 +17205,7 @@
    }
   },
   "NavelRock_Summit_EventScript_HoOh": {
-   "gap": "special SpawnCameraObject",
+   "gap": "special LoopWingFlapSound",
    "runnable": false,
    "stmts": {
     "EventScript_MonFlewAway": [
@@ -43729,8 +43729,8 @@
    }
   },
   "Route25_SeaCottage_EventScript_Computer": {
-   "gap": "special SpawnCameraObject",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "Route25_SeaCottage_EventScript_BillsMonList": [
      [
