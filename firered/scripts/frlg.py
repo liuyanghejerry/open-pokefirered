@@ -413,6 +413,12 @@ class Game:
                 self.tap("a")
                 self.step(6)
                 continue
+            if state == "dex":
+                # A new species' own Pokédex page (M818) can still be up from
+                # a catch: back out of it first.
+                self.d.press("b")
+                self.step(6)
+                continue
             if state == "other":          # the mon's action list
                 # Rows: SUMMARY, the mon's *field moves* in slot order,
                 # SWITCH, ITEM, CANCEL (`SetPartyMonFieldSelectionActions`;
