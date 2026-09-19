@@ -791,9 +791,13 @@ def m06_forest(g, ev):
     wait_for(g, guide_gone, frames=6000, what="the gym guide's scene")
     st = g.st()
     require(st["map"] == "PewterCity", f"the guide's walk left town: {g.pos()}")
-    require("pewter_gym_guide_done" in st["flags"] or
-            "FLAG_HIDE_PEWTER_CITY_GYM_GUIDE" in st["flags"],
-            "the guide scene did not mark its flag")
+    # His row marks no flag of its own (M784): it ends with
+    # `clearflag FLAG_HIDE_PEWTER_CITY_GYM_GUIDE` — so he is back at his spot on
+    # the next map load — and the lane's `VAR_MAP_SCENE_PEWTER_CITY` is moved by
+    # BROCK's defeat script (`PewterCity_Gym/scripts.inc:12-21`), not by him.
+    require("FLAG_HIDE_PEWTER_CITY_GYM_GUIDE" not in st["flags"],
+            "the guide's row should clear his object flag")
+
     ev("m06", st)
 
 
