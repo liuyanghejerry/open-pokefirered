@@ -1831,6 +1831,137 @@ def m12_bill_ticket(g, ev):
     ev("m12", st)
 
 
+def m13_captain_hm01(g, ev):
+    """NOT REGISTERED (M788): the walk this leg needs is blocked.
+
+    With BILL's ticket the Cerulean Slowbro/Lass step aside, but the city's
+    south lanes are the cut tree's own tile — and the tree cannot be cut before
+    the captain's HM01, which is what this leg is for. The map facts (read out
+    of the ROM's own `map.bin` for `CeruleanCity`):
+
+      * row 32 is a wall whose only walkable tiles are (26,32) — the cut tree's
+        own tile, collision 0 with the tree object on it — and (39,40);
+      * the (39,40) lane runs only from the upper-east region (rows 18..19,
+        x 35..47) down to the south strip, and that upper-east is behind the
+        tree as well: x=34 walls it off from the city at rows 11..19 and the
+        row-20 ledge (35..37, `MB_JUMP_SOUTH`) is one-way down;
+      * the pocket at rows 5..7 (x 30..38) that feeds the upper-east is sealed
+        from the city by x=29 and row 4.
+
+    So the city can reach the south strip — and Route 5, Vermilion and the ship
+    — only through the tree lane. `docs/regression-m591/notes.md` walked this
+    after CUT was already in hand, which is how it went unnoticed. Resolving it
+    needs a ROM-level check (mGBA): if the retail game lets the player pass
+    there, the port's object/collision handling for the cut tree is the bug.
+
+    The body below is kept as the working draft of the leg."""
+    _ = (g, ev)
+    return
+
+
+def _m13_draft(g, ev):
+    """Draft of the m13 leg (see the note above).
+
+    The route south is the one the game has before CUT: Cerulean's ledge at
+    (20,35..39) is jumped, Route 5's Underground Path door (31,31) leads under
+    Saffron to Route 6, and Route 6's south edge lands in Vermilion. The
+    gangway's ticket row (22,33) is the scene M785 put on the compiled trigger
+    table; the ship's own rival row (30,6) is M782's, and the captain's HM01 is
+    the prize this leg is for."""
+    # 1. out of the cottage and west: Route 25 -> Route 24 -> Cerulean.
+    def cross(at_tile, direction, target):
+        """`nav_to` the tile, then tap the connection edge until the map
+        changes — the seam is walked over, not warped through."""
+        g.nav_to(at_tile[0], at_tile[1], tries=900)
+        for _ in range(6):
+            if g.st()["map"] == target:
+                return
+            g.face(direction)
+            g.d.press(direction)
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+        require(g.st()["map"] == target,
+                f"crossing {direction} at {at_tile} never reached {target}: {g.pos()}")
+
+    g.nav_to(7, 8, tries=200)
+    enter_warp(g, (7, 9), "down", expect_map="Route25")
+    g.nav_to(51, 5, tries=400)
+    cross((2, 7), "left", "Route24")
+    route24_to_cerulean(g)
+    # 2. Cerulean's way south is its one-way ledges: the city's south wall
+    #    (row 32) carries the cut tree at (26,32) — and the SLOWBRO/Lass that
+    #    block the lane before the S.S. Ticket — so the walk takes the
+    #    south-facing ledge at (35..37, 20): stand at (36,19) and walk down,
+    #    landing south of the wall. From there (20,35) is the top of the ledge
+    #    run that drops to Route 5.
+    #    The tree lane is marked blocked for the planner: the BFS would
+    #    otherwise pick it (it is the shorter way to the south strip) and the
+    #    walk would wedge against the tree.
+    tree_lane = {(26, 31), (27, 31), (26, 32), (25, 32), (27, 32)}
+    g.nav_to(36, 19, tries=400, extra_blocked=tree_lane)
+    g.face("down")
+    g.d.press("down")
+    g.step(40)
+    g.wait("control_ready", 300, must=False)
+    require(g.actor.tile()[1] > 20, f"the (36,20) ledge never dropped: {g.pos()}")
+    g.nav_to(20, 35, tries=600)
+    for _ in range(5):
+        if g.st()["map"] != "CeruleanCity":
+            break
+        g.face("down")
+        g.d.press("down")
+        g.step(24)
+        g.wait("control_ready", 300, must=False)
+    require(g.st()["map"] == "Route5", f"the ledge never crossed: {g.pos()}")
+    # 3. the Underground Path under Saffron: door (31,31), the long tunnel.
+    g.nav_to(31, 32, tries=400)
+    enter_warp(g, (31, 31), "up", expect_map="UndergroundPath_NorthEntrance")
+    g.nav_to(7, 5, tries=200)
+    enter_warp(g, (7, 4), "up", expect_map="UndergroundPath_NorthSouthTunnel")
+    g.nav_to(3, 59, tries=1200)
+    enter_warp(g, (3, 60), "down", expect_map="UndergroundPath_SouthEntrance")
+    g.nav_to(6, 7, tries=200)
+    enter_warp(g, (6, 8), "down", expect_map="Route6")
+    # 4. Route 6 south into Vermilion, then the dock row and the gangway.
+    cross((12, 38), "down", "VermilionCity")
+    g.nav_to(22, 32, tries=600)
+    g.face("up")
+    g.d.press("up")
+    g.step(20)
+    page_scene(g, 600)      # the sailor's ask + the flashed ticket (M785)
+    st = g.st()
+    require(st["mode"] == "overworld", f"the ticket row held us: {st['mode']}")
+    g.nav_to(22, 33, tries=200)
+    g.face("down")
+    g.d.press("down")
+    g.step(24)
+    g.wait("control_ready", 600, must=False)
+    require(g.st()["map"] == "SSAnne_Exterior",
+            f"the gangway never came: {g.pos()}")
+    # 5. aboard: the exterior deck (32,13) down into 1F, then the 2F corridor.
+    g.nav_to(32, 12, tries=300)
+    enter_warp(g, (32, 14), "down", expect_map="SSAnne_1F_Corridor")
+    g.nav_to(3, 8, tries=400)
+    enter_warp(g, (3, 8), "up", expect_map="SSAnne_2F_Corridor")
+    # 6. the ship's rival row (30,6) plays his scene (M782); the captain's door
+    #    at (30,2) is behind it.
+    g.nav_to(30, 7, tries=400)
+    said = page_scene(g, 1200)
+    require("BLUE" in said or "RIVAL" in said or "rival" in said.lower(),
+            f"the ship rival's scene never played: {said[:200]}")
+    g.nav_to(30, 3, tries=300)
+    enter_warp(g, (30, 2), "up", expect_map="SSAnne_CaptainsOffice")
+    # 7. the captain at (5,4): his own scene hands HM01 over.
+    g.nav_to(5, 5, tries=200)
+    g.face("up")
+    g.d.press("a")
+    g.step(10)
+    page_scene(g, 900)
+    st = g.st()
+    require(g.bag_count("HM01") >= 1, f"the captain's HM01 never came: {st['bag']}")
+    ev("m13", st)
+
+
 def m10_cascade(g, ev):
     """The Cascade Badge: Misty's Cerulean Gym.
 

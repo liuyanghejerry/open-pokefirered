@@ -861,7 +861,8 @@ class Game:
                     f"control never came back after the battle: {self.st()['mode']}")
         raise AssertionError("battle did not finish in budget")
 
-    def nav_to(self, x, y, tries=40, avoid_grass=True, item=None, fight=True):
+    def nav_to(self, x, y, tries=40, avoid_grass=True, item=None, fight=True,
+               extra_blocked=frozenset()):
         """Closed-loop BFS walk: re-plan after every segment so drift,
         wild battles and NPC shuffles self-correct. Battles on the way
         are fought (battle_loop) and the walk resumes. NPC-occupied tiles
@@ -870,6 +871,7 @@ class Game:
         `fight=False` returns the battle state instead — the caller wants the
         encounter itself (the catch errand throws a ball at it)."""
         learned_blocks = set()
+        extra_blocked = set(extra_blocked)
         drop_npcs = False
         settle = 0
         idle_spins = 0
@@ -928,6 +930,7 @@ class Game:
             if not drop_npcs:
                 blocked |= npc_tiles
             blocked |= learned_blocks
+            blocked |= extra_blocked
             try:
                 path = self.bfs(grid, cur, (x, y), avoid_grass, blocked=blocked)
             except AssertionError:
