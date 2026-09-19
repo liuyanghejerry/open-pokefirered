@@ -1053,6 +1053,70 @@ pub struct ScreenFade {
     pub speed: u8,
 }
 
+/// `Task_Fishing`'s own task data (`src/field_player_avatar.c:1672-1960`): the
+/// rod is used from the bag, casts, runs its dot round and hands the field to
+/// the battle. `step` is the ROM's own `tStep` — the index into
+/// `sFishingStateFuncs`, so `Fishing1` is step 0 and the `FISHING_*`
+/// constants below read exactly as they do in the decomp.
+#[derive(Clone)]
+pub struct Fishing {
+    /// `tFishingRod`: `ItemId_GetSecondaryId` — 0 OLD ROD, 1 GOOD ROD,
+    /// 2 SUPER ROD (`ITEM_OLD_ROD`'s `secondaryId` = `OLD_ROD`,
+    /// src/data/items.h:4010-4040).
+    rod: u8,
+    /// `tStep`.
+    step: u8,
+    /// `tFrameCounter` — reused by the states that count frames (the cast's
+    /// second, the 20-frame dot beat, the reel window, Fishing11's hand-off).
+    frames: u32,
+    /// `tRoundsPlayed`.
+    rounds: u32,
+    /// `tMinRoundsRequired` = `1 + Random() % {1, 3, 6}` by rod.
+    min_rounds: u32,
+    /// `tNumDots`.
+    num_dots: u32,
+    /// `tDotsRequired` = `Random() % 10 + 1`, `+3` on the first round, capped
+    /// at 10.
+    dots_required: u32,
+    /// The message box is up (`LoadMessageBoxAndFrameGfx(0, TRUE)`, step 3).
+    /// (`box` is a Rust keyword — the field holds the ROM's *window* 0.)
+    msgbox: bool,
+    /// The window's result string, printing at the player's text speed
+    /// (`AddTextPrinterParameterized2`, steps 9/11/12). A running round's dots
+    /// are not text here: they are drawn from `num_dots` at the ROM's own
+    /// 12-px pitch (`AddTextPrinterParameterized(…, tNumDots * 12, 1, 0, …)`).
+    text: Option<Dialogue>,
+    /// `Task_Fishing` was destroyed (`FindTaskIdByFunc(Task_Fishing)`).
+    done: bool,
+}
+
+/// `FISHING_START_ROUND` … `FISHING_SHOW_RESULT` (src/field_player_avatar.c:
+/// 1672-1677): the `tStep` values the states jump to.
+const FISHING_START_ROUND: u8 = 3;
+const FISHING_ON_HOOK: u8 = 9;
+const FISHING_NO_BITE: u8 = 11;
+const FISHING_GOT_AWAY: u8 = 12;
+const FISHING_SHOW_RESULT: u8 = 13;
+
+/// `Fishing8`'s `reelTimeouts[3] = {36, 33, 30}` (:1797) — frames the player
+/// has to press A after a bite, by rod.
+const FISHING_REEL_TIMEOUTS: [u32; 3] = [36, 33, 30];
+
+/// `Fishing9`'s `arr[][2] = {{0,0},{40,10},{70,30}}` (:1807-1812): the extra
+/// round's own probability by rod and rounds played.
+const FISHING_EXTRA_ROUND: [[u32; 2]; 3] = [[0, 0], [40, 10], [70, 30]];
+
+/// `Fishing2`'s `arr2[] = {1, 3, 6}` (:1702): the roll for the rod's minimum
+/// round count.
+const FISHING_ROD_ROUNDS: [u32; 3] = [1, 3, 6];
+
+/// `gText_PokemonOnHook` (src/strings.c:1059).
+const TEXT_POKEMON_ON_HOOK: &str = "A POKéMON's on the hook!{PAUSE_UNTIL_PRESS}";
+/// `gText_NotEvenANibble` (src/strings.c:1060).
+const TEXT_NOT_EVEN_A_NIBBLE: &str = "Not even a nibble‥{PAUSE_UNTIL_PRESS}";
+/// `gText_ItGotAway` (src/strings.c:1061).
+const TEXT_IT_GOT_AWAY: &str = "It got away‥{PAUSE_UNTIL_PRESS}";
+
 /// `BeginNormalPaletteFade(PALETTES_ALL, …, target)`: the frame blended
 /// `fade`/16 of the way to the target colour (black, or white through the
 /// shatter flash).
@@ -1244,6 +1308,296 @@ impl FireRedGame {
         }
         fade.frames = 1 + fade.speed;
         self.screen_fade = Some(fade);
+    }
+
+    /// `CanFish` (src/item_use.c:297-320): a rod only works facing fishable
+    /// water. A waterfall is out, and the surfing arm is the same water test
+    /// here — the port has no `PLAYER_AVATAR_FLAG_SURFING` state at all (a SURF
+    /// party walks onto the water it opens, M593 notes). The port's water test
+    /// is the metatile's encounter type (`IsPlayerFacingSurfableFishableWater`
+    /// reads the TERRAIN attribute, which the importer does not carry yet —
+    /// docs/regression-m766).
+    fn can_fish(&self) -> bool {
+        let (tx, ty) = self.actor.tile();
+        let (fx, fy) = match self.actor.facing() {
+            Direction::Up => (tx, ty - 1),
+            Direction::Down => (tx, ty + 1),
+            Direction::Left => (tx - 1, ty),
+            Direction::Right => (tx + 1, ty),
+        };
+        if self.map.behavior_at(fx, fy) == firered_data::battle_bg::behavior::WATERFALL {
+            return false;
+        }
+        self.map.encounter_type_at(fx, fy) == 2
+    }
+
+    /// `StartFishing(u8 rod)` (src/field_player_avatar.c:1679-1688): `rod` is
+    /// the item's `secondaryId` — 0 OLD ROD, 1 GOOD ROD, 2 SUPER ROD
+    /// (src/data/items.h:4010-4040).
+    fn start_fishing(&mut self, rod: &str) {
+        let rod = match rod {
+            "GOOD_ROD" => 1,
+            "SUPER_ROD" => 2,
+            _ => 0,
+        };
+        // The rod's window is a plain field message box: the neutral speaker
+        // colour is the `TEXT_COLOR_DARK_GRAY` its lines print in
+        // (`AddTextPrinterParameterized2`, :1820).
+        self.speaker_color = firered_data::SpeakerColor::Neutral;
+        // The bag page does not stay up under the task: the use hands the
+        // field over (`SetUpItemUseOnFieldCallback`, src/item_use.c:286-291,
+        // switches the field callback away from the bag) and the rod's own
+        // window takes the screen.
+        self.menu = None;
+        self.fishing = Some(Fishing {
+            rod,
+            step: 0,
+            frames: 0,
+            rounds: 0,
+            min_rounds: 0,
+            num_dots: 0,
+            dots_required: 0,
+            msgbox: false,
+            text: None,
+            done: false,
+        });
+    }
+
+    /// One frame of `Task_Fishing`: `while (sFishingStateFuncs[tStep](&task))`
+    /// (src/field_player_avatar.c:1690-1693) — the states that answer TRUE only
+    /// set the next state up, so one frame runs through as many of them as it
+    /// takes to reach a wait.
+    fn tick_fishing(&mut self, input: &InputState) {
+        let Some(mut f) = self.fishing.take() else {
+            return;
+        };
+        // The window's printer is the field's own `RunTextPrinters`, and the
+        // A/B it reads is this frame's press.
+        self.tick_fishing_box(&mut f, input);
+        for _ in 0..16 {
+            if !self.fishing_state(&mut f, input) {
+                break;
+            }
+        }
+        if !f.done {
+            self.fishing = Some(f);
+        }
+    }
+
+    /// The rod's window, one frame: the printer walks the line out at the
+    /// player's text speed and A/B is what it answers — `{PAUSE_UNTIL_PRESS}`
+    /// is released by a press (`TextPrinterWait`) and a press mid-line prints
+    /// the rest at once (`canABSpeedUpPrint`, src/text_printer.c:193-210).
+    fn tick_fishing_box(&mut self, f: &mut Fishing, input: &InputState) {
+        let Some(d) = f.text.as_mut() else {
+            return;
+        };
+        if (input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B))
+            && !d.printer_done()
+        {
+            d.advance();
+        }
+        // decomp sTextSpeedFrameDelays: SLOW 8 / MID 4 / FAST 1 frames per
+        // character (M267).
+        let per_char = match self.text_speed {
+            0 => 8,
+            1 => 4,
+            _ => 1,
+        };
+        d.tick(per_char);
+    }
+
+    /// One of `sFishingStateFuncs` (src/field_player_avatar.c:1695-1960).
+    /// Returns the ROM's own answer: TRUE runs the next state in the same
+    /// frame.
+    fn fishing_state(&mut self, f: &mut Fishing, input: &InputState) -> bool {
+        match f.step {
+            // Fishing1: `LockPlayerFieldControls()` + `preventStep = TRUE`.
+            0 => {
+                self.script_lock = true;
+                f.step += 1;
+                false
+            }
+            // Fishing2: the rod's round budget (`arr1 + Random() % arr2`, the
+            // port's `FISHING_ROD_ROUNDS`) and the cast
+            // (`StartPlayerAvatarFishAnim` — the port's player has no rod
+            // animations, docs/regression-m766).
+            1 => {
+                f.rounds = 0;
+                f.min_rounds = 1 + self.rng.next(FISHING_ROD_ROUNDS[f.rod as usize]);
+                f.step += 1;
+                false
+            }
+            // Fishing3: one second on the water before the rod does anything.
+            2 => {
+                f.frames += 1;
+                if f.frames >= 60 {
+                    f.step += 1;
+                }
+                false
+            }
+            // Fishing4: the window comes up and the round's target is drawn —
+            // `Random() % 10 + 1`, three more on the first round, capped at 10.
+            3 => {
+                f.msgbox = true;
+                f.step += 1;
+                f.frames = 0;
+                f.num_dots = 0;
+                let rand = self.rng.next(10);
+                let mut dots = rand + 1;
+                if f.rounds == 0 {
+                    dots = rand + 4;
+                }
+                if dots >= 10 {
+                    dots = 10;
+                }
+                f.dots_required = dots;
+                true
+            }
+            // Fishing5: one dot every 20 frames; a round that has printed its
+            // target banks itself and steps on (twice past the first round).
+            4 => {
+                f.frames += 1;
+                if f.frames >= 20 {
+                    f.frames = 0;
+                    if f.num_dots >= f.dots_required {
+                        f.step += 1;
+                        if f.rounds != 0 {
+                            f.step += 1;
+                        }
+                        f.rounds += 1;
+                    } else {
+                        f.num_dots += 1;
+                    }
+                }
+                false
+            }
+            // Fishing6: the bite roll — `!DoesCurrentMapHaveFishingMons() ||
+            // Random() & 1`. The short circuit matters: a map with no fishing
+            // table spends no random number.
+            5 => {
+                f.step += 1;
+                if !self.encounters.has_fishing(self.map.name()) || self.rng.next(2) == 1 {
+                    f.step = FISHING_NO_BITE;
+                }
+                // else: `StartSpriteAnim(… GetFishingBiteDirectionAnimNum())`
+                // — the bite animation is the port's sprite gap.
+                true
+            }
+            // Fishing7 ("Oh! A bite!"): the animation said it, and three steps
+            // on is the on-hook line (`tStep += 3` from `FISHING_GOT_BITE`).
+            6 => {
+                f.step = FISHING_ON_HOOK;
+                false
+            }
+            // Fishing8: the reel window (`reelTimeouts[3] = {36, 33, 30}`).
+            // FRLG's own flow never lands here — Fishing7 jumps straight past
+            // it to the on-hook line — but the state is mirrored as it stands.
+            7 => {
+                f.frames += 1;
+                if f.frames >= FISHING_REEL_TIMEOUTS[f.rod as usize] {
+                    f.step = FISHING_GOT_AWAY;
+                } else if input.is_just_pressed(GbButton::A) {
+                    f.step += 1;
+                }
+                false
+            }
+            // Fishing9: whether the dot round is played again.
+            8 => {
+                f.step += 1;
+                if f.rounds < f.min_rounds {
+                    f.step = FISHING_START_ROUND;
+                } else if f.rounds < 2 {
+                    let probability = self.rng.next(100);
+                    if FISHING_EXTRA_ROUND[f.rod as usize][f.rounds as usize] > probability {
+                        f.step = FISHING_START_ROUND;
+                    }
+                }
+                false
+            }
+            // Fishing10 (FISHING_ON_HOOK): "A POKéMON's on the hook!".
+            9 => {
+                f.text = Some(Dialogue::new(TEXT_POKEMON_ON_HOOK));
+                f.step += 1;
+                f.frames = 0;
+                false
+            }
+            // Fishing11: the line waits for its press, then the window closes
+            // and the hook becomes the battle (`FishingWildEncounter`) the
+            // frame after.
+            10 => {
+                if f.frames == 0 {
+                    if f.text.as_ref().is_some_and(|d| d.printer_done()) {
+                        f.text = None;
+                        f.msgbox = false;
+                        f.frames = 1;
+                    }
+                } else {
+                    self.script_lock = false;
+                    self.fishing_wild_encounter(f.rod);
+                    f.done = true;
+                }
+                false
+            }
+            // Fishing12: "Not even a nibble" — the round came up empty, and
+            // the `FISHING_SHOW_RESULT` jump lands on Fishing14's step.
+            11 => {
+                f.text = Some(Dialogue::new(TEXT_NOT_EVEN_A_NIBBLE));
+                f.step = FISHING_SHOW_RESULT;
+                true
+            }
+            // Fishing13: "It got away" — only the reel window above can bring
+            // this state up.
+            12 => {
+                f.text = Some(Dialogue::new(TEXT_IT_GOT_AWAY));
+                f.step += 1;
+                true
+            }
+            // Fishing14 (FISHING_SHOW_RESULT): the ROM's body only steps; the
+            // window keeps printing while it does.
+            13 => {
+                f.step += 1;
+                false
+            }
+            // Fishing15: the ROM waits for `animEnded` — with no rod animation
+            // the sprite is always settled.
+            14 => {
+                f.step += 1;
+                false
+            }
+            // Fishing16: the line waits for its press and the window closes;
+            // the field controls come back with it.
+            15 => {
+                if f.text.as_ref().is_none_or(|d| d.printer_done()) {
+                    self.script_lock = false;
+                    f.text = None;
+                    f.msgbox = false;
+                    f.done = true;
+                }
+                false
+            }
+            _ => false,
+        }
+    }
+
+    /// `FishingWildEncounter(tFishingRod)` (src/wild_encounter.c:519-524):
+    /// `GenerateFishingEncounter` picks the slot and the level, the catch
+    /// counter runs and the battle starts. A hooked rod never comes up empty —
+    /// only the bite's own coin flip can end a cast.
+    fn fishing_wild_encounter(&mut self, rod: u8) {
+        let name = match rod {
+            1 => "GOOD_ROD",
+            2 => "SUPER_ROD",
+            _ => "OLD_ROD",
+        };
+        self.game_stats.increment("GAME_STAT_FISHING_CAPTURES");
+        let map_name = self.map.name().to_string();
+        if let Some((species, level)) =
+            self.encounters.fishing_encounter(&map_name, name, &mut self.rng)
+        {
+            self.dex_see(&species);
+            self.pending_encounter = Some((species, level));
+        }
     }
 }
 
@@ -9084,6 +9438,9 @@ pub struct FireRedGame {
     /// `fadescreen`'s own blend (`gPaletteFade`, src/palette.c:400-430): the
     /// mode, the 0..=16 step and the frames left in this step (M761).
     screen_fade: Option<ScreenFade>,
+    /// The rod's own task (`Task_Fishing`, src/field_player_avatar.c:1690):
+    /// the cast, the dots, the hook and the battle that follows (M766).
+    pub fishing: Option<Fishing>,
     /// `special AnimatePcTurnOn`'s task (`Task_AnimatePcTurnOn`,
     /// src/field_specials.c:212-240): the PC's screen flickers on/off every six
     /// frames for five states, ending lit (M763).
@@ -9495,6 +9852,7 @@ money: 3000,
             fade_level: 0.0,
             fade_color: (0.0, 0.0, 0.0),
             screen_fade: None,
+            fishing: None,
             pc_anim: None,
             encounter_intro: None,
             trainer_intro: None,
@@ -9632,6 +9990,11 @@ money: 3000,
             // `special ShowBerryCrushRankings`'s table (M764): A or B takes it
             // down, the field stays locked while it is up.
             "berry"
+        } else if self.fishing.is_some() {
+            // The rod's own task (`Task_Fishing`, M766): its window takes no
+            // input of its own, so a driver steps frames (a cast waits 60
+            // frames, each dot 20) and reads the `fishing` detail below.
+            "fishing"
         } else if self.elevator_menu.is_some() {
             "elevator"
         } else if self.easy_chat.is_some() || self.profile_chat.is_some() {
@@ -10008,6 +10371,27 @@ money: 3000,
             obj.insert(
                 "mchoice".into(),
                 json!({ "rows": mc.row_count(), "cursor": mc.row_cursor() }),
+            );
+        }
+        // The rod's own task (M766): its state, the round's dots and the
+        // window — what a driver waits on instead of guessing frame counts
+        // (the cast waits 60 frames, a dot lands every 20).
+        if let Some(f) = &self.fishing {
+            obj.insert(
+                "fishing".into(),
+                json!({
+                    "rod": f.rod,
+                    "step": f.step,
+                    "dots": f.num_dots,
+                    "dots_required": f.dots_required,
+                    "window": f.msgbox,
+                    "line": f.text.as_ref().map(|d| {
+                        d.pages
+                            .iter()
+                            .map(|p| p.iter().cloned().collect::<Vec<_>>().join(" "))
+                            .collect::<Vec<_>>()
+                    }),
+                }),
             );
         }
         // The whiteout count (see `FireRedGame::whiteouts`): the one signal
@@ -11327,35 +11711,15 @@ money: 3000,
                 format!("{} got off the BICYCLE.", self.player_name)
             };
         }
-        // Fishing rods (FieldUseFunc_Rod): the rod use faces water and
-        // rolls the rod's tier table (fishy old/good/super split).
+        // Fishing rods (`FieldUseFunc_Rod`, src/item_use.c:286-295): `CanFish`
+        // first — facing anything but fishable water is Oak's refusal — and a
+        // cast from there hands the field to `Task_Fishing` (M766).
         if name == "OLD_ROD" || name == "GOOD_ROD" || name == "SUPER_ROD" {
-            let dir = self.actor.facing();
-            let (tx, ty) = self.actor.tile();
-            let (fx, fy) = match dir {
-                Direction::Up => (tx, ty - 1),
-                Direction::Down => (tx, ty + 1),
-                Direction::Left => (tx - 1, ty),
-                Direction::Right => (tx + 1, ty),
-            };
-            if self.map.encounter_type_at(fx, fy) != 2 {
-                return "Not even a bite...".into();
+            if self.can_fish() {
+                self.start_fishing(&name);
+                return String::new();
             }
-            let map_name = self.map.name().to_string();
-            return match self.encounters.roll_fishing(&map_name, &name, &mut self.rng) {
-                Some((species, level)) => {
-                    self.dex_see(&species);
-                    self.pending_roamer = self
-                        .roamer
-                        .as_ref()
-                        .map(|r| r.try_encounter(&map_name, &mut self.rng))
-                        .unwrap_or(false);
-                    self.pending_encounter = Some((species, level));
-                    self.notice = Some("Oh! A POKéMON bit the line!".into());
-                    String::new()
-                }
-                None => "Not even a bite...".into(),
-            };
+            return crate::bag_use::NOT_THE_TIME_MESSAGE.to_string();
         }
         // ITEMFINDER (never consumed): scans for uncollected hidden items
         // within a 4-tile Chebyshev radius (decomp itemfinder.c box scan).
@@ -24307,6 +24671,59 @@ money: 3000,
             if d.awaiting_choice() {
                 let labels: Vec<&str> = choice.iter().map(|s| s.as_str()).collect();
                 draw_yes_no_window(fb, &labels, d.cursor);
+            }
+        }
+    }
+
+    /// The rod's own window (`LoadMessageBoxAndFrameGfx(0, TRUE)`,
+    /// src/field_player_avatar.c:1733): the standard field frame, holding
+    /// either the round's dots or one of the three lines.
+    ///
+    /// The dots are not text here — the ROM prints each one on its own at
+    /// `x = tNumDots * 12, y = 1` (`AddTextPrinterParameterized(0,
+    /// FONT_NORMAL, dot, …, 0, NULL)`, :1761), a 12-px pitch no glyph advance
+    /// would give — so they are blitted from `num_dots` at that pitch in the
+    /// window's own colours (`gFonts[FONT_NORMAL]`: 2 on 1, shadow 3,
+    /// src/new_menu_helpers.c:75-83).
+    fn draw_fishing_box(&self, fb: &mut FrameBuffer, f: &Fishing) {
+        if !f.msgbox {
+            return;
+        }
+        if let Some(d) = &f.text {
+            // A line of the rod's (`AddTextPrinterParameterized2`, :1820):
+            // dark gray on white with a light gray shadow — the same colours
+            // the field's own box prints in, so the ordinary renderer draws it
+            // (the waiting cursor stays off: none of the three lines parks on
+            // a `\l` or a page break).
+            self.draw_dialogue(fb, d);
+            return;
+        }
+        draw_field_message_frame(fb, false);
+        let (win_x, win_y) = (16i32, 120i32);
+        let (win_w, win_h) = (26usize * 8, 4usize * 8);
+        let mut win = TextWindow::new(win_w, win_h, firered_data::text_codes::color::WHITE);
+        if let Some(code) = LatinFont::code_char('·') {
+            for i in 0..f.num_dots.min((win_w / 12) as u32) {
+                win.put_glyph(
+                    i as i32 * 12,
+                    1,
+                    firered_data::font::GLYPH_W,
+                    firered_data::font::GLYPH_H,
+                    firered_data::text_codes::color::DARK_GRAY,
+                    firered_data::text_codes::color::WHITE,
+                    firered_data::text_codes::color::LIGHT_GRAY,
+                    |gx, gy| LatinFont::shade(code, gx, gy),
+                );
+            }
+        }
+        for wy in 0..win_h {
+            for wx in 0..win_w {
+                let v = firered_data::text_codes::text_color_rgb(win.at(wx, wy));
+                fb.set_pixel(
+                    (wx as i32 + win_x) as u32,
+                    (wy as i32 + win_y) as u32,
+                    Rgba::rgb(v[0], v[1], v[2]),
+                );
             }
         }
     }
@@ -37441,33 +37858,225 @@ mod tests {
         press(&mut g2, GbButton::A);
         assert!(g2.bag.count("SUPER_ROD") == 1);
         // Fish off the Vermilion dock: land (1,1), open water below (1,2).
+        // The rod is a bag action, though — A on the water is not a cast
+        // (`FieldUseFunc_Rod`), so the encounter only comes from the task the
+        // bag's USE starts (M766; the task's own states have their own tests).
         let mut g3 = game_on("VermilionCity", 1, 1);
         g3.bag.add("OLD_ROD", 1);
         press(&mut g3, GbButton::Down); // face the water
-        let mut bit = false;
-        for _ in 0..60 {
-            press(&mut g3, GbButton::A);
-            // The bite moves straight into the intro blink (M270).
-            if g3.pending_encounter.is_some() || g3.encounter_intro.is_some() || g3.battle.is_some()
-            {
-                bit = true;
-                break;
-            }
-        }
-        assert!(bit, "a bite happens eventually");
-        let species: String = g3
-            .pending_encounter
-            .clone()
-            .map(|(sp, _)| sp)
-            .or_else(|| g3.encounter_intro.as_ref().map(|i| i.pair.0.clone()))
-            .or_else(|| g3.battle.as_ref().map(|b| b.enemy.species.clone()))
-            .unwrap();
-        assert!(g3.dex_seen.iter().any(|s| s == &species), "seen recorded");
+        press(&mut g3, GbButton::A);
+        assert!(g3.fishing.is_none(), "no cast from the field");
+        assert!(g3.pending_encounter.is_none(), "and no bite");
+        let idx = g3.bag.slots.iter().position(|(n, _)| n == "OLD_ROD").unwrap();
+        assert!(g3.use_bag_item_on(idx, 0).is_empty(), "the rod use returns no line");
+        assert!(g3.fishing.is_some(), "the rod's task takes the field");
         // No rod, no fishing: tapping the water does nothing.
         let mut g4 = game_on("VermilionCity", 1, 1);
         press(&mut g4, GbButton::Down);
         press(&mut g4, GbButton::A);
         assert!(g4.pending_encounter.is_none(), "no rod, no bite");
+    }
+
+    /// One frame with A tapped: a fresh edge, no repeat.
+    fn tap_a(g: &mut FireRedGame) {
+        init_keys();
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(GbButton::A);
+        g.update(&input);
+    }
+
+    /// A game on the Vermilion dock with `rod` in the bag, facing the water,
+    /// and the RNG pinned so the cast's bite coin comes up `bite`
+    /// (`Random() & 1`, src/field_player_avatar.c:1785).
+    ///
+    /// The coin is the cast's *third* draw — `Fishing2` rolls the round budget
+    /// (`% {1, 3, 6}`), `Fishing4` the dot target (`% 10`), `Fishing6` the coin
+    /// — so the seed is picked against exactly those draws.
+    fn fishing_game(rod: &str, bite: bool) -> FireRedGame {
+        let mut g = game_on("VermilionCity", 1, 1);
+        g.bag.add(rod, 1);
+        press(&mut g, GbButton::Down);
+        let rod_max = match rod {
+            "GOOD_ROD" => 3,
+            "SUPER_ROD" => 6,
+            _ => 1,
+        };
+        let mut seeded = false;
+        for seed in 1..10_000u32 {
+            let mut r = firered_data::EncounterRng::new(seed);
+            r.next(rod_max);
+            r.next(10);
+            if (r.next(2) == 0) == bite {
+                g.rng = firered_data::EncounterRng::new(seed);
+                seeded = true;
+                break;
+            }
+        }
+        assert!(seeded, "a seed whose coin lands on {bite}");
+        let idx = g.bag.slots.iter().position(|(n, _)| n == rod).expect("rod in the bag");
+        // The player got here through the bag page, which must not stay up
+        // under the rod's own window (`SetUpItemUseOnFieldCallback`).
+        let menu = crate::battle::StartMenu::new(g.text_speed, g.battle_anim);
+        g.menu = Some(menu);
+        assert!(g.use_bag_item_on(idx, 0).is_empty(), "the rod use is silent");
+        assert!(g.menu.is_none(), "the bag page closes with the cast");
+        assert!(g.fishing.is_some(), "the task is up");
+        g
+    }
+
+    /// Drive a cast through the lock, the one-second wait and the whole dot
+    /// round, up to the frame the bite's coin is flipped on (`Fishing6`,
+    /// step 5). Returns the round's dot target.
+    fn fishing_dot_round(g: &mut FireRedGame) -> u32 {
+        // Fishing1 locks the field, Fishing2 draws the round budget: a frame
+        // each.
+        idle_frames(g, 1);
+        assert_eq!(g.fishing.as_ref().unwrap().step, 1, "Fishing1");
+        assert!(g.script_lock, "the pad is off while the rod is out");
+        idle_frames(g, 1);
+        assert_eq!(g.fishing.as_ref().unwrap().step, 2, "Fishing2");
+        // "Wait one second" (:1707): 60 frames of stepping, then Fishing4
+        // opens the window and Fishing5 beats in the same frame.
+        idle_frames(g, 59);
+        assert_eq!(g.fishing.as_ref().unwrap().step, 2, "still waiting");
+        idle_frames(g, 1);
+        assert_eq!(g.fishing.as_ref().unwrap().step, 3, "the second is up");
+        idle_frames(g, 1);
+        let f = g.fishing.as_ref().unwrap();
+        assert_eq!(f.step, 4, "the dot game");
+        assert!(f.msgbox, "the window is up");
+        assert_eq!(f.frames, 1, "Fishing5 already beat");
+        assert_eq!(f.num_dots, 0, "no dots yet");
+        let target = f.dots_required;
+        // First round: `Random() % 10 + 4`, capped at 10.
+        assert!((4..=10).contains(&target), "first-round target {target}");
+        // A dot every 20 frames: the first at +19, the last at
+        // `19 + 20 * (target - 1)`, and the round banks itself one beat later
+        // because the beat that would print dot `target + 1` sees the target
+        // already met.
+        idle_frames(g, 19);
+        assert_eq!(g.fishing.as_ref().unwrap().num_dots, 1, "one dot after 20 frames");
+        idle_frames(g, (target - 2) * 20);
+        assert_eq!(g.fishing.as_ref().unwrap().num_dots, target - 1, "the round's dots");
+        idle_frames(g, 20);
+        assert_eq!(g.fishing.as_ref().unwrap().num_dots, target, "the last dot");
+        assert_eq!(g.fishing.as_ref().unwrap().step, 4, "one beat short");
+        idle_frames(g, 20);
+        assert_eq!(g.fishing.as_ref().unwrap().step, 5, "the round banks itself");
+        target
+    }
+
+    /// The whole cast, with the coin landing on a bite: the window's line, the
+    /// press it waits for, and the encounter that press hooks
+    /// (`FishingWildEncounter` — no rate test, so the hook always lands).
+    #[test]
+    fn fishing_bite_hooks_the_battle_on_the_press() {
+        let mut g = fishing_game("OLD_ROD", true);
+        fishing_dot_round(&mut g);
+        // Fishing6 flips its coin: a bite plays the animation and Fishing7's
+        // `tStep += 3` lands on FISHING_ON_HOOK.
+        idle_frames(&mut g, 1);
+        assert_eq!(g.fishing.as_ref().unwrap().step, 9, "the on-hook state");
+        // Fishing10 prints the line the frame after.
+        idle_frames(&mut g, 1);
+        let f = g.fishing.as_ref().unwrap();
+        assert_eq!(f.step, 10, "Fishing11 rides the printer");
+        assert_eq!(
+            f.text.as_ref().unwrap().current().join("\n"),
+            "A POKéMON's on the hook!",
+            "gText_PokemonOnHook"
+        );
+        // The line parks on `{PAUSE_UNTIL_PRESS}`: the battle waits for it.
+        let seen_before = g.dex_seen.len();
+        idle_frames(&mut g, 200);
+        assert!(g.pending_encounter.is_none(), "the battle waits on the press");
+        assert!(g.fishing.as_ref().unwrap().text.is_some(), "the line is still up");
+        tap_a(&mut g);
+        assert!(g.fishing.as_ref().unwrap().text.is_none(), "the press dismisses it");
+        // Fishing11's second frame hands the battle over and the task ends.
+        idle_frames(&mut g, 1);
+        assert!(g.fishing.is_none(), "the task is done");
+        assert!(!g.script_lock, "the field controls are back");
+        let (species, level) = g.pending_encounter.clone().expect("the hook's pokémon");
+        // VermilionCity's fishing table: the old rod's two slots are MAGIKARP
+        // Lv5 (`wild_encounters.json`, slots 0/1).
+        assert_eq!((species.as_str(), level), ("MAGIKARP", 5));
+        assert_eq!(g.dex_seen.len(), seen_before + 1, "the hook is seen");
+        assert!(g.dex_seen.iter().any(|s| s == &species));
+        assert_eq!(g.game_stats.get("GAME_STAT_FISHING_CAPTURES"), 1, "IncrementGameStat");
+    }
+
+    /// The coin landing on nothing: "Not even a nibble" and the cast ends on
+    /// the press — no battle, and the field controls come back
+    /// (`Fishing12` → `FISHING_SHOW_RESULT` → `Fishing16`).
+    #[test]
+    fn fishing_no_bite_ends_the_cast_on_the_press() {
+        let mut g = fishing_game("OLD_ROD", false);
+        fishing_dot_round(&mut g);
+        idle_frames(&mut g, 1);
+        let f = g.fishing.as_ref().unwrap();
+        // Fishing6 -> FISHING_NO_BITE (11), Fishing12 prints the line and
+        // FISHING_SHOW_RESULT (13) falls on Fishing14's step.
+        assert_eq!(f.step, 14, "the no-bite line is up");
+        assert_eq!(
+            f.text.as_ref().unwrap().current().join("\n"),
+            "Not even a nibble‥",
+            "gText_NotEvenANibble"
+        );
+        idle_frames(&mut g, 200);
+        assert!(!g.fishing.as_ref().unwrap().text.as_ref().unwrap().printer_done(), "parked");
+        tap_a(&mut g);
+        assert!(g.fishing.is_none(), "the press ends the cast");
+        assert!(!g.script_lock, "the field controls are back");
+        assert!(g.pending_encounter.is_none(), "no bite, no battle");
+    }
+
+    /// The rod's window draws a running round's dots at the ROM's own pitch:
+    /// each one at `x = tNumDots * 12, y = 1` inside the standard field frame
+    /// (src/field_player_avatar.c:1761) — a pitch no glyph advance would give.
+    #[test]
+    fn fishing_window_draws_dots_at_the_roms_pitch() {
+        let mut g = fishing_game("OLD_ROD", true);
+        // The lock, the budget, the cast's second and three dot beats.
+        idle_frames(&mut g, 2 + 60 + 1 + 19 + 20 + 20);
+        let f = g.fishing.as_ref().unwrap();
+        assert_eq!((f.step, f.num_dots), (4, 3), "mid-round with three dots");
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let px = |x: u32, y: u32| fb.get_pixel(x, y).map(|c| (c.r, c.g, c.b));
+        let ink = firered_data::text_codes::text_color_rgb(firered_data::text_codes::color::DARK_GRAY);
+        let ink_px = Some((ink[0], ink[1], ink[2]));
+        // The window's own box: 26x4 tiles at (16, 120), so a dot's leftmost
+        // painted column sits inside its 12-px slot.
+        let leftmost = |i: u32| {
+            (16 + i * 12..16 + i * 12 + 12).find(|&x| (121..152).any(|y| px(x, y) == ink_px))
+        };
+        let first = leftmost(0).expect("the first dot");
+        for i in 1..3 {
+            assert_eq!(leftmost(i), Some(first + i * 12), "dot {i} one pitch on");
+        }
+        assert!(leftmost(3).is_none(), "and no fourth dot");
+    }
+
+    /// The rod is refused unless it faces fishable water (`CanFish` →
+    /// `PrintNotTheTimeToUseThat`, src/item_use.c:286-320).
+    #[test]
+    fn fishing_needs_fishable_water_in_front() {
+        let mut g = game_on("VermilionCity_House1", 4, 6);
+        g.bag.add("OLD_ROD", 1);
+        press(&mut g, GbButton::Up); // the guru's own tile, indoors
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "OLD_ROD").unwrap();
+        assert_eq!(g.use_bag_item_on(idx, 0), crate::bag_use::NOT_THE_TIME_MESSAGE);
+        assert!(g.fishing.is_none(), "no cast without fishable water in front");
+        // Facing a waterfall is out too (`MetatileBehavior_IsWaterfall`).
+        let mut w = game_on("VermilionCity", 1, 1);
+        w.bag.add("OLD_ROD", 1);
+        press(&mut w, GbButton::Down);
+        assert!(w.can_fish(), "the dock faces open water");
     }
 
     /// PC terminal gains a HEAL POKéMON row that restores the whole party,
@@ -54829,6 +55438,17 @@ impl FireRedGame {
             return;
         }
 
+        // The rod's task owns the field while it runs (M766): the window's
+        // printer, the press that releases it and the state machine all step
+        // on this frame, and the pad does nothing else — the player's own
+        // field controls are locked from `Fishing1` on
+        // (`LockPlayerFieldControls` + `preventStep`, src/field_player_avatar.c:
+        // 1695-1701).
+        if self.fishing.is_some() {
+            self.tick_fishing(input);
+            return;
+        }
+
         // The Game Corner prize counter's list owns input while it is up
         // (`multichoice`); the greeting, the confirm and the receipt ride the
         // ordinary field dialogue below.
@@ -57513,33 +58133,9 @@ impl FireRedGame {
                 self.pc_menu = Some(PcMenu::new());
                 return;
             }
-            // Fishing: face open water with any rod in the bag. FRLG uses the
-            // specific rod item that was used; here all rods summon the same
-            // A-press, so the best rod the player owns is the one used.
-            if self.map.encounter_type_at(fx, fy) == 2 {
-                let rod = if self.bag.count("SUPER_ROD") > 0 {
-                    "SUPER_ROD"
-                } else if self.bag.count("GOOD_ROD") > 0 {
-                    "GOOD_ROD"
-                } else if self.bag.count("OLD_ROD") > 0 {
-                    "OLD_ROD"
-                } else {
-                    ""
-                };
-                if !rod.is_empty() {
-                    match self.encounters.roll_fishing(self.map.name(), rod, &mut self.rng) {
-                        Some((species, level)) => {
-                            self.dex_see(&species);
-                            self.pending_encounter = Some((species, level));
-                            self.notice = Some("Oh! A POKéMON bit the line!".into());
-                        }
-                        None => {
-                            self.notice = Some("Not even a bite...".into());
-                        }
-                    }
-                    return;
-                }
-            }
+            // Fishing is a bag action, not a field one: the rods are used from
+            // the KEY ITEMS page (`FieldUseFunc_Rod`) — A on the water itself
+            // does nothing in FRLG (M766).
             // Hidden items (bg_events "hidden_item"): press A facing the
             // spot — or standing on it for `underfoot` spots (decomp
             // HiddenItem scripts give the item and set the flag; renewable
@@ -58821,6 +59417,11 @@ impl FireRedGame {
         // Dialogue box on top of everything.
         if let Some(d) = &self.dialogue {
             self.draw_dialogue(fb, d);
+        }
+        // The rod's own window (M766): the same frame, holding either the
+        // round's dots or one of the three lines.
+        if let Some(f) = &self.fishing {
+            self.draw_fishing_box(fb, f);
         }
 
         if self.show_debug {
