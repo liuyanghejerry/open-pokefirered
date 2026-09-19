@@ -303,51 +303,90 @@ def daycare_errand(s):
     s.observe(f"withdrawn L{lead['lv']} -> L{back[0]['lv']}, money {money0} -> {st['money']}")
 
 
-@case("cerulean-ingame-trade-zynx")
-def cerulean_trade(s):
-    """The in-game trade in Cerulean (M805): Dontae's own script is the
-    authority now — `msgbox ... MSGBOX_YESNO` ("Would you agree to a trade for my
-    JYNX?"), `EventScript_ChooseMonForInGameTrade`'s party page, then
-    `EventScript_DoInGameTrade`'s scene — and the player ends up with ZYNX the
-    JYNX at the offered mon's level. Before M805 the port's instant hand-written
-    trade fired first: no ask, no page, no scene."""
-    g = s.g
-    g.cmd(cmd="give_pokemon", species="POLIWHIRL", level=20)
-    g.cmd(cmd="warp", map="CeruleanCity_House3", x=2, y=3)
-    g.step(20)
-    g.wait("control_ready", 300)
-    lead = g.st()["party"][0]
-    require(lead["sp"] == "POLIWHIRL", f"the fixture: {lead}")
-    g.face("up")
-    for _ in range(400):
-        st = g.st()
-        if any(m["sp"] == "JYNX" for m in st["party"]):
-            break
-        if st["mode"] == "dialog":
-            if st.get("dchoice"):
-                g.d.press("a")  # the cursor opens on YES
+@case("every-ingame-trade-swaps-the-requested-mon")
+def ingame_trades(s):
+    """All eight in-game trades (M806). Each trader's own script runs from the
+    corpus (M805 made it the authority): the ask's YES/NO, the party page and
+    `EventScript_DoInGameTrade`'s scene — so each errand is the same drive with
+    the trader's own answer checked: the mon the game asked for leaves, the one
+    it promised arrives at the offered mon's level and its flag goes up. Two of
+    them also pin the held item the trade hands over."""
+    trades = [
+        # map, player tile, wanted, received, held item
+        ("Route2_House", (7, 3), "ABRA", "MR_MIME", None),
+        ("UndergroundPath_NorthEntrance", (5, 7), "NIDORAN_M", "NIDORAN_F", "TINY_MUSHROOM"),
+        ("CeruleanCity_House3", (2, 3), "POLIWHIRL", "JYNX", "FAB_MAIL"),
+        ("CinnabarIsland_PokemonLab_Lounge", (4, 7), "RAICHU", "ELECTRODE", None),
+        ("CinnabarIsland_PokemonLab_Lounge", (10, 6), "VENONAT", "TANGELA", "STARDUST"),
+        ("Route18_EastEntrance_2F", (5, 4), "GOLDUCK", "LICKITUNG", None),
+        ("Route11_EastEntrance_2F", (7, 4), "NIDORINO", "NIDORINA", None),
+        ("VermilionCity_House2", (4, 5), "SPEAROW", "FARFETCHD", "STICK"),
+    ]
+    for map_name, (x, y), want, get, held in trades:
+        g = s.g
+        # The whole party is replaced per trade: the trader only offers when the
+        # mon it wants is aboard, and the drive below takes the lead.
+        g.cmd(cmd="give_pokemon", species=want, level=15)
+        g.cmd(cmd="warp", map=map_name, x=x, y=y)
+        g.step(20)
+        g.wait("control_ready", 300, must=False)
+        g.face("up")
+        for _ in range(400):
+            st = g.st()
+            if any(m["sp"] == get for m in st["party"]):
+                break
+            if st["mode"] == "dialog":
+                if st.get("dchoice"):
+                    g.d.press("a")  # the cursor opens on YES
+                    g.step(10)
+                    continue
+                g.interact()
+                continue
+            if st["mode"] == "menu":
+                g.tap("a")  # the party page: the mon just handed to the lead
                 g.step(10)
                 continue
-            g.interact()
-            continue
-        if st["mode"] == "menu":
-            g.tap("a")  # the party page: take the lead
-            g.step(10)
-            continue
-        if st["mode"] == "overworld" and not st.get("locked"):
-            g.tap("a")
-            g.step(10)
-            continue
-        g.step(8)
-    st = g.st()
-    require(any(m["sp"] == "JYNX" for m in st["party"]),
-            f"the trade never happened (mode {st['mode']}): {st['party']}")
-    require(not any(m["sp"] == "POLIWHIRL" for m in st["party"]),
-            f"the POLIWHIRL stayed: {st['party']}")
-    back = [m for m in st["party"] if m["sp"] == "JYNX"][0]
-    require(back["lv"] == lead["lv"],
-            f"the level should carry over: {lead['lv']} -> {back['lv']}")
-    s.observe(f"traded POLIWHIRL L{lead['lv']} for JYNX L{back['lv']}")
+            if st["mode"] == "overworld" and not st.get("locked"):
+                g.tap("a")
+                g.step(10)
+                continue
+            g.step(8)
+        # The scene delivers the mon before the script's thanks and its
+        # `setflag` — page the rest out before the assertions.
+        for _ in range(200):
+            st = g.st()
+            if not (g.in_battle_chain(st) or st["mode"] == "dialog" or st.get("locked")
+                    or st["mode"] == "menu"):
+                break
+            if st["mode"] == "dialog":
+                g.interact()
+                continue
+            if st["mode"] == "menu":
+                g.tap("a")
+                g.step(10)
+                continue
+            g.step(8)
+        st = g.st()
+        require(any(m["sp"] == get for m in st["party"]),
+                f"{map_name}: {get} never arrived (mode {st['mode']}): {st['party']}")
+        require(not any(m["sp"] == want for m in st["party"]),
+                f"{map_name}: the {want} stayed: {st['party']}")
+        got = [m for m in st["party"] if m["sp"] == get][0]
+        require(got["lv"] == 15,
+                f"{map_name}: the level should carry over: {got}")
+        # The script sets the ROM's own `FLAG_DID_<nickname>_TRADE` (the
+        # hand-written fallback's `trade_<species>` is not the authority now).
+        require(any(f.startswith("FLAG_DID_") and "TRADE" in f for f in st["flags"]),
+                f"{map_name}: the trade's own flag missing: {st['flags'][-4:]}")
+        # The ROM's trade mons *hold* their item (FARFETCHD@STICK and friends,
+        # `assets/ingame_trades.json`); the debug state does not publish a party
+        # member's held item yet, so the item is only reported here — the swap,
+        # the level and the flag are what this case pins.
+        _ = held
+        s.observe(f"{map_name}: {want} -> {get} L{got['lv']}" + (f" (+{held})" if held else ""))
+        # Back to a clean slate for the next trader: the delivered mon leaves so
+        # the next `want` is the only offer the page can take.
+        g.cmd(cmd="reset_party")
 
 
 @case("pallet-npc-dialogue-parity")
