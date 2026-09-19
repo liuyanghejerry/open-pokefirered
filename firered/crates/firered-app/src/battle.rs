@@ -16552,6 +16552,12 @@ pub enum MenuAction {
     PartyMove(usize, usize),
     /// FLY to the map section id (the A confirm on the TOWN MAP).
     FlyTo(&'static str),
+    /// The field party page's own field-move row (`CursorCB_FieldMove`,
+    /// src/party_menu.c:3905-3990): the move's name and the member whose page
+    /// it came from. The field owns the badge gate and the move's setup; a
+    /// refusal comes back as the page's message (`gText_CantUseUntilNewBadge`
+    /// and friends).
+    FieldMove(String, usize),
     /// The move-choice menu confirmed `slot` of party member `mon`
     /// (Ether/PP-Up slot pick or TM/HM forget pick).
     MoveChosen(usize, usize),
@@ -18171,7 +18177,17 @@ impl StartMenu {
                             self.state = MenuState::Summary;
                         }
                         Some(PartyAction::FieldMove) => {
-                            // The field-move flows are still to build.
+                            // `CursorCB_FieldMove` (src/party_menu.c:3905): the
+                            // row's own move name and the member whose page it
+                            // came from go to the field, which owns the badge
+                            // gate and the move's own setup. A refusal comes
+                            // back as this window's message; a move that runs
+                            // closes the page.
+                            let name = rows
+                                .get(self.sub_cursor)
+                                .map(|(label, _)| label.clone())
+                                .unwrap_or_default();
+                            self.request = Some(MenuAction::FieldMove(name, self.party_cursor));
                         }
                         Some(PartyAction::Switch) => {
                             // SWITCH: resume the grab/reorder flow.

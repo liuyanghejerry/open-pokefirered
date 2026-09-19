@@ -1758,6 +1758,14 @@ struct Npc {
     /// The decomp's `localId` (`LOCALID_DOTTED_HOLE_THIEF`) — a second handle
     /// for scenes that name an object no script label matches.
     local_id: Option<String>,
+    /// The object's own localId *number*: `mapjson` numbers every object of a
+    /// map by its place in the list, one-based (`#define <LOCALID_…> i + 1`,
+    /// tools/mapjson/mapjson.cpp:415-416), and the engine copies it onto the
+    /// object event (`objectEvent->localId = template->localId`,
+    /// src/event_object_movement.c:1362). `VAR_LAST_TALKED` carries this
+    /// number, which is what keeps two objects with the *same* script label
+    /// apart (Route 2's four `EventScript_CutTree` trees) — M809.
+    local_id_num: u16,
     /// How far up the screen a jump has the sprite (`sprite->y2`,
     /// `sJumpY_*`); 0 on the ground.
     jump_z: i32,
@@ -11654,6 +11662,81 @@ money: 3000,
         self.use_bag_item_on(index, 0)
     }
 
+    /// A field-move row of the field's own party page (`CursorCB_FieldMove`,
+    /// src/party_menu.c:3905-3990). Returns the message the page shows when the
+    /// move refuses; `None` means the move took over (the page is closed and
+    /// the scene runs).
+    ///
+    /// The ROM's order is the badge gate first — every field move before
+    /// WATERFALL is an HM, and their badge is `FLAG_BADGE01_GET + the move's
+    /// index` — then the move's own `SetUpFieldMove_*`, which looks at what the
+    /// player is facing. The port builds that for the three HM obstacles it can
+    /// run (CUT, ROCK SMASH, STRENGTH, M808/M809): each starts the corpus' own
+    /// `EventScript_FldEff*` with the obstacle as the script's owner, which is
+    /// the ROM's `gSpecialVar_LastTalked = the object's localId`
+    /// (`CheckObjectGraphicsInFrontOfPlayer`, src/fldeff_rocksmash.c:21-32).
+    /// The rest of the table (FLY / SURF / WATERFALL / TELEPORT / DIG /
+    /// SWEET_SCENT / SOFTBOILED / FLASH) is still to build: those rows stay a
+    /// no-op rather than print a refusal the ROM's own setup would not give.
+    fn field_move_from_party(&mut self, name: &str, mon: usize) -> Option<String> {
+        let index = firered_data::party_menu::field_move_index(name)?;
+        // `CursorCB_FieldMove`'s badge gate (src/party_menu.c:3924-3928).
+        if let Some(badge) = firered_data::party_menu::field_move_badge(index) {
+            if self.flags.get(&badge) != Some(true) {
+                return Some(firered_data::party_menu::CANT_USE_UNTIL_BADGE.into());
+            }
+        }
+        let _ = mon; // the ROM's `gFieldEffectArguments[0]`: the mon whose
+                     // page it came from (only the effects the port has not
+                     // built read it)
+        let ahead = self.object_in_front();
+        let (label, owner) = match name {
+            "CUT" => {
+                let Some(i) = ahead.filter(|i| self.npcs[*i].is_cut_tree) else {
+                    // `PARTY_MSG_NOTHING_TO_CUT` (src/data/party_menu.h:1171).
+                    return Some(firered_data::party_menu::NOTHING_TO_CUT.into());
+                };
+                ("EventScript_FldEffCut", Some(i))
+            }
+            "ROCK_SMASH" => {
+                let Some(i) = ahead.filter(|i| self.npcs[*i].sprite_name == "rock_smash_rock")
+                else {
+                    return Some(firered_data::party_menu::CANT_USE_HERE.into());
+                };
+                ("EventScript_FldEffRockSmash", Some(i))
+            }
+            "STRENGTH" => {
+                let Some(i) = ahead.filter(|i| self.npcs[*i].sprite_name == "pushable_boulder")
+                else {
+                    return Some(firered_data::party_menu::CANT_USE_HERE.into());
+                };
+                ("EventScript_FldEffStrength", Some(i))
+            }
+            _ => return None, // still to build: the row does nothing
+        };
+        // `Task_ClosePartyMenu`: the page folds away and the field owns the
+        // scene (`gPartyMenu.exitCallback = CB2_ReturnToField`).
+        self.menu = None;
+        self.start_object_script(label, owner);
+        None
+    }
+
+    /// The object one tile in front of the player
+    /// (`CheckObjectGraphicsInFrontOfPlayer`, src/fldeff_rocksmash.c:21-32):
+    /// whatever stands on the facing tile, whatever its elevation.
+    fn object_in_front(&self) -> Option<usize> {
+        let (dx, dy) = match self.actor.facing() {
+            Direction::Down => (0, 1),
+            Direction::Up => (0, -1),
+            Direction::Left => (-1, 0),
+            Direction::Right => (1, 0),
+        };
+        let (tx, ty) = self.actor.tile();
+        self.npcs
+            .iter()
+            .position(|n| !n.hidden && n.tile() == (tx + dx, ty + dy))
+    }
+
     fn use_bag_item_on(&mut self, index: usize, mon: usize) -> String {
         // BERRY POUCH (FieldUseFunc_BerryPouch -> `InitBerryPouchFromBag`): the
         // pouch gets its own screen over the field. It opens with an empty
@@ -18732,20 +18815,41 @@ money: 3000,
 
     /// The object a scene names: the decomp's `applymovement` takes a localId
     /// (`LOCALID_DOTTED_HOLE_THIEF`), the port's hand-written scenes mostly a
-    /// script label — both are handles on the same `Npc`.
+    /// script label — both are handles on the same `Npc`. A bare number is the
+    /// object's own localId (`GetObjectEventIdByLocalIdAndMap` matches the
+    /// number, src/event_object_movement.c:1482-1494); it is what
+    /// `VAR_LAST_TALKED` carries, so two objects sharing a script label stay
+    /// apart (M809).
     fn scene_object(&self, handle: &str) -> Option<usize> {
+        if !handle.is_empty() && handle.chars().all(|c| c.is_ascii_digit()) {
+            if let Ok(num) = handle.parse::<u16>() {
+                if let Some(i) = self.npcs.iter().position(|n| n.local_id_num == num) {
+                    return Some(i);
+                }
+            }
+        }
         self.npcs
             .iter()
             .position(|n| n.script == handle || n.local_id.as_deref() == Some(handle))
     }
 
     /// An object handle as the commands spell it: a localId, a script label, or
-    /// `VAR_LAST_TALKED` (the object the script was started from).
+    /// `VAR_LAST_TALKED` (the object the script was started from). The last one
+    /// answers with the object's own localId number — the ROM's
+    /// `gSpecialVar_LastTalked = gObjectEvents[…] .localId` — which is unique
+    /// per map; only an object the port made without a template (none today)
+    /// falls back to its script label.
     fn script_handle(&self, token: &str, owner: Option<usize>) -> String {
         if token == "VAR_LAST_TALKED" {
             return owner
                 .and_then(|i| self.npcs.get(i))
-                .map(|n| n.script.clone())
+                .map(|n| {
+                    if n.local_id_num != 0 {
+                        n.local_id_num.to_string()
+                    } else {
+                        n.script.clone()
+                    }
+                })
                 .unwrap_or_default();
         }
         // A `LOCALID_*`, or a var/number holding one: the ROM's
@@ -22198,12 +22302,21 @@ money: 3000,
     /// into which the boulder drops: it leaves this floor (its own HIDE flag
     /// marker) and reveals the flagged boulder on the floor below (the
     /// trainer_type reveal flag, HandleBoulderFallThroughHole +
-    /// GetBoulderRevealFlagByLocalIdAndMap). A party mon knowing STRENGTH
-    /// must accompany the player.
+    /// GetBoulderRevealFlagByLocalIdAndMap).
+    ///
+    /// The gate is the ROM's own flag, not the party list (M809):
+    /// `TryPushBoulder` (src/field_player_avatar.c:623-626) returns at once
+    /// unless `FLAG_SYS_USE_STRENGTH` is up, and that flag is what using
+    /// STRENGTH sets — from the party menu (`EventScript_FldEffStrength`) or by
+    /// talking to a boulder (`EventScript_StrengthBoulder`) — until the map
+    /// change clears it (`ClearTempFieldEventData`, src/event_data.c:55).
     fn try_push_boulder(&mut self, dir: Direction) {
         // Tanoby Key stones are switches (FRLG SwitchPressed), not
         // pushables — they must stay on their press positions.
         if self.map.name() == "SevenIsland_SevaultCanyon_TanobyKey" {
+            return;
+        }
+        if self.flags.get("FLAG_SYS_USE_STRENGTH") != Some(true) {
             return;
         }
         let (px, py) = self.actor.tile();
@@ -22221,13 +22334,6 @@ money: 3000,
         else {
             return;
         };
-        if !self
-            .party
-            .iter()
-            .any(|m| m.moves.iter().any(|(n, _)| n == "STRENGTH"))
-        {
-            return; // the boulder simply won't budge (FRLG shows nothing)
-        }
         let (nx, ny) = (fx + dx, fy + dy);
         let w = self.map.map_width() as i32;
         let h = self.map.map_height() as i32;
@@ -23432,7 +23538,7 @@ money: 3000,
                 || (py == 0 && o.y <= MAP_OFFSET - 1)
                 || (py == h - 1 && o.y >= h - MAP_OFFSET)
         };
-        for o in &events.objects {
+        for (obj_index, o) in events.objects.iter().enumerate() {
             let story = Self::STORY_TRAINERS
                 .iter()
                 .find(|t| t.0 == map_name && t.1 == o.x && t.2 == o.y);
@@ -23584,6 +23690,8 @@ money: 3000,
                 hidden: off_field,
                 object_flag: o.flag.clone(),
                 local_id: o.local_id.clone(),
+                // The ROM's own numbering (`mapjson`: one-based list index).
+                local_id_num: (obj_index + 1) as u16,
                 text: o.text.clone(),
                 tower_opponent: None,
                 movement,
@@ -32803,7 +32911,15 @@ mod tests {
             on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (11, 6)),
             "the boulder starts at (11,6)"
         );
+        // M809: pushing is gated on the ROM's `FLAG_SYS_USE_STRENGTH`, which
+        // using STRENGTH sets — here through the boulder's own script
+        // (`EventScript_StrengthBoulder` → `EventScript_UseStrength`).
+        g.set_flag("FLAG_BADGE04_GET");
         g.teleport(10, 6);
+        press(&mut g, GbButton::Right);
+        press(&mut g, GbButton::A);
+        page_out(&mut g, 200);
+        assert_eq!(g.flags.get("FLAG_SYS_USE_STRENGTH"), Some(true));
         step(&mut g, GbButton::Right, STEP);
         assert!(
             !on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (11, 6)),
@@ -33649,6 +33765,170 @@ mod tests {
             "the clock ran out and stopped there"
         );
         assert_eq!(frame_of(&g, tree), usize::MAX, "and the tree is gone");
+    }
+
+    /// M809：队伍菜单里的秘传技（原作 `CursorCB_FieldMove`，
+    /// src/party_menu.c:3905-3990）。两道门按原作的顺序：先是**徽章**
+    /// （`FLAG_BADGE01_GET + 招式下标`，只有 ≤ WATERFALL 的七个是秘传技），
+    /// 再是该招式的 `SetUpFieldMove_*` 看眼前有没有对象。端口把三种障碍接到原作
+    /// 自己的 `EventScript_FldEff*` 上（脚本以眼前那个对象为 owner，就是原作的
+    /// `gSpecialVar_LastTalked = localId`）。
+    #[test]
+    fn the_party_page_uses_the_roms_field_moves() {
+        let mut g = game_on("CeruleanCity", 26, 33);
+        g.party[0].moves.push(("CUT".to_string(), 10));
+        press(&mut g, GbButton::Up); // face the tree at (26,32)
+        // 没有 BOULDERBADGE：队伍页自己那行（`gText_CantUseUntilNewBadge`），
+        // 树不动（`FLAG_BADGE01_GET + 1`，即 CUT 要的是第二枚徽章）。
+        open_mon_menu(&mut g);
+        assert_eq!(
+            pick_mon_row(&mut g, "CUT").as_deref(),
+            Some("This can't be used until a new\nBADGE is obtained.")
+        );
+        assert!(
+            on_field(&g).any(|n| n.is_cut_tree && n.tile() == (26, 32)),
+            "no badge, no cut"
+        );
+        // 有徽章但眼前没有树：CUT 自己的那行（`gText_NothingToCut`）。
+        g.set_flag("FLAG_BADGE02_GET");
+        let mut away = game_on("CeruleanCity", 20, 20);
+        away.party[0].moves.push(("CUT".to_string(), 10));
+        away.set_flag("FLAG_BADGE02_GET");
+        open_mon_menu(&mut away);
+        assert_eq!(pick_mon_row(&mut away, "CUT").as_deref(), Some("There's nothing to CUT."));
+        // 有徽章、眼前有树：整段走原作脚本 (`EventScript_FldEffCut` →
+        // `dofieldeffect` + `waitstate` + `EventScript_CutTreeDown`)。
+        assert_eq!(pick_mon_row(&mut g, "CUT"), None, "the page closes and the scene runs");
+        assert!(g.menu.is_none(), "`Task_ClosePartyMenu`");
+        let lines = page_out(&mut g, 400);
+        assert!(
+            !lines.iter().any(|l| l.contains("BADGE")),
+            "the gate let it through: {lines:?}"
+        );
+        assert!(
+            !on_field(&g).any(|n| n.is_cut_tree && n.tile() == (26, 32)),
+            "`EventScript_CutTreeDown`'s `removeobject`"
+        );
+        assert_eq!(g.flags.get("FLAG_TEMP_13"), Some(true), "the tree's own flag");
+    }
+
+    /// M809：一张图上有**多棵**同标签的树时，`removeobject VAR_LAST_TALKED` 落到
+    /// 哪一棵由 localId 决定 —— 原作里那是对象在本图对象表里的序号 + 1
+    /// （`mapjson` 的编号，`objectEvent->localId = template->localId`，
+    /// src/event_object_movement.c:1362；`gSpecialVar_LastTalked` 也存这个数）。
+    /// Route 2 有四棵 `EventScript_CutTree`（对象表里的第 1/2/3/4 个），
+    /// 砍第二棵时只有第二棵该倒。
+    #[test]
+    fn the_cut_tree_in_front_is_the_one_that_falls() {
+        let mut g = game_on("Route2", 15, 70); // 正对 (15,69) 的那棵
+        g.party[0].moves.push(("CUT".to_string(), 10));
+        g.set_flag("FLAG_BADGE02_GET");
+        let trees = |g: &FireRedGame| {
+            on_field(g)
+                .filter(|n| n.is_cut_tree)
+                .map(|n| n.tile())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(trees(&g).len(), 5, "Route 2's own trees: {:?}", trees(&g));
+        // 机制本身：脚本标签在这张图上是**多义**的（按它找会落到第 1 棵），
+        // localId 数字才唯一（对象表里的第 2 个 = 数字 2）。
+        assert_eq!(
+            g.scene_object("EventScript_CutTree"),
+            Some(0),
+            "the label alone is ambiguous here"
+        );
+        assert_eq!(g.scene_object("2"), Some(1), "the localId number is not");
+        press(&mut g, GbButton::Up); // face the tree at (15,69)
+        press(&mut g, GbButton::A);
+        page_out(&mut g, 400);
+        let left = trees(&g);
+        assert!(!left.contains(&(15, 69)), "the tree in front fell: {left:?}");
+        for t in [(16, 62), (11, 13), (18, 26), (6, 85)] {
+            assert!(left.contains(&t), "a tree with the same script label fell too: {left:?}");
+        }
+        // 旗标也说同一件事：第二棵的是 `FLAG_TEMP_13`（map.json 的字段）。
+        assert_eq!(g.flags.get("FLAG_TEMP_13"), Some(true), "the felled tree's flag");
+        assert_ne!(g.flags.get("FLAG_TEMP_14"), Some(true), "the first tree's flag");
+    }
+
+    /// M809 的另一半：STRENGTH 从队伍菜单用出来之后，**推石头**才开始能动。
+    /// 原作的门是 `FLAG_SYS_USE_STRENGTH`（`TryPushBoulder`，
+    /// src/field_player_avatar.c:623-626），而那个旗标正是用 STRENGTH 时置起来的
+    /// （`EventScript_UseStrength`）——换图时随 `ClearTempFieldEventData` 消掉。
+    #[test]
+    fn strength_from_the_party_page_arms_the_boulder_push() {
+        // (21,45) 正对 (22,45) 的石头 —— 与 `mtember_boulder_pushes_one_tile`
+        // 同一处。
+        let mut g = game_on("MtEmber_Exterior", 21, 45);
+        g.party[0].moves.push(("STRENGTH".to_string(), 10));
+        g.set_flag("FLAG_BADGE04_GET");
+        let boulders = |g: &FireRedGame| {
+            on_field(g)
+                .filter(|n| n.sprite_name == "pushable_boulder")
+                .map(|n| n.tile())
+                .collect::<Vec<_>>()
+        };
+        let before = boulders(&g);
+        assert!(before.contains(&(22, 45)), "the map's boulder: {before:?}");
+        // 没用过 STRENGTH：石头纹丝不动（原作里连提示都没有）。
+        step(&mut g, GbButton::Right, STEP);
+        assert_eq!(boulders(&g), before, "no STRENGTH, no push");
+        // 队伍菜单 → STRENGTH：脚本置 `FLAG_SYS_USE_STRENGTH` 并给出那句提示。
+        press(&mut g, GbButton::Right); // face the boulder for the menu's check
+        open_mon_menu(&mut g);
+        assert_eq!(pick_mon_row(&mut g, "STRENGTH"), None, "the page closes");
+        let lines = page_out(&mut g, 200);
+        assert!(
+            lines.iter().any(|l| l.contains("STRENGTH")),
+            "`Text_MonUsedStrengthCanMoveBoulders`: {lines:?}"
+        );
+        assert_eq!(g.flags.get("FLAG_SYS_USE_STRENGTH"), Some(true));
+        // 现在推得动：一帧一次，正好一格。
+        press(&mut g, GbButton::Right);
+        step(&mut g, GbButton::Right, STEP);
+        assert!(
+            boulders(&g).contains(&(23, 45)),
+            "the boulder moved one tile: {:?}",
+            boulders(&g)
+        );
+        // 换图清掉旗标（`ClearTempFieldEventData`）：新的一层又要重新用一次。
+        g.enter_map("MtEmber_Exterior", 21, 45);
+        assert_ne!(g.flags.get("FLAG_SYS_USE_STRENGTH"), Some(true), "cleared");
+    }
+
+    /// Start → POKéMON → A: the field's own party page with `mon`'s action
+    /// window up (`MenuState::MonMenu`).
+    fn open_mon_menu(g: &mut FireRedGame) {
+        press(g, GbButton::Start);
+        pump_menu(g);
+        menu_cursor_to(g, "POKéMON");
+        press(g, GbButton::A); // POKéMON -> party page
+        pump_menu_entry(g); // the page's own load + fade-in (M650)
+        press(g, GbButton::A); // the mon's action window
+        assert!(matches!(
+            g.menu.as_ref().map(|m| m.state.clone()),
+            Some(crate::battle::MenuState::MonMenu)
+        ));
+    }
+
+    /// Walk that window's cursor to `label` and press A. Returns the page's
+    /// message if the action left one up, `None` when the page closed (the
+    /// action took over the field).
+    fn pick_mon_row(g: &mut FireRedGame, label: &str) -> Option<String> {
+        let rows = {
+            let party: Vec<&firered_data::pokedex::Mon> = g.party.iter().collect();
+            let menu = g.menu.as_ref().expect("the party page");
+            menu.field_party_actions(&party)
+        };
+        let want = rows
+            .iter()
+            .position(|(l, _)| l == label)
+            .unwrap_or_else(|| panic!("no {label} row in {rows:?}"));
+        while g.menu.as_ref().map(|m| m.sub_cursor).unwrap_or(0) < want {
+            press(g, GbButton::Down);
+        }
+        press(g, GbButton::A);
+        g.menu.as_ref().map(|m| m.message.clone())
     }
 
     /// M567：对象在场与否由它自己的 `flag` 决定（原作 `TrySpawnObjectEvents`，
@@ -43142,7 +43422,9 @@ mod tests {
             on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (6, 17)),
             "boulder unmoved without STRENGTH"
         );
-        g.party[0].moves.push(("STRENGTH".to_string(), 15));
+        // M809: the ROM's own gate — `FLAG_SYS_USE_STRENGTH`, the flag using
+        // STRENGTH sets (`TryPushBoulder`, src/field_player_avatar.c:623-626).
+        g.set_flag("FLAG_SYS_USE_STRENGTH");
         step(&mut g, GbButton::Down, STEP);
         // The one-tile push landed on the hole at (6,18): the boulder fell
         // through and left this floor; the player stepped in behind.
@@ -43187,7 +43469,9 @@ mod tests {
             on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (22, 45)),
             "boulder unmoved without STRENGTH"
         );
-        g.party[0].moves.push(("STRENGTH".to_string(), 15));
+        // M809: the ROM's own gate — `FLAG_SYS_USE_STRENGTH`, the flag using
+        // STRENGTH sets (`TryPushBoulder`, src/field_player_avatar.c:623-626).
+        g.set_flag("FLAG_SYS_USE_STRENGTH");
         step(&mut g, GbButton::Right, STEP);
         assert!(
             on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (23, 45)),
@@ -43219,7 +43503,9 @@ mod tests {
             on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (33, 18)),
             "boulder unmoved without STRENGTH"
         );
-        g.party[0].moves.push(("STRENGTH".to_string(), 15));
+        // M809: the ROM's own gate — `FLAG_SYS_USE_STRENGTH`, the flag using
+        // STRENGTH sets (`TryPushBoulder`, src/field_player_avatar.c:623-626).
+        g.set_flag("FLAG_SYS_USE_STRENGTH");
         step(&mut g, GbButton::Left, STEP);
         assert!(
             on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (32, 18)),
@@ -43251,7 +43537,9 @@ mod tests {
             ny: 16,
         });
         g.enter_map("VictoryRoad_1F", 18, 16);
-        g.party[0].moves.push(("STRENGTH".to_string(), 15));
+        // M809: the ROM's own gate — `FLAG_SYS_USE_STRENGTH`, the flag using
+        // STRENGTH sets (`TryPushBoulder`, src/field_player_avatar.c:623-626).
+        g.set_flag("FLAG_SYS_USE_STRENGTH");
         step(&mut g, GbButton::Right, STEP);
         assert!(
             g.vars.get("VAR_MAP_SCENE_VICTORY_ROAD_1F") == 100,
@@ -43342,7 +43630,9 @@ mod tests {
         g.story_flags
             .retain(|s| s != "seafoam_b4f_current_stopped");
         g.enter_map("SeafoamIslands_B3F", 6, 16);
-        g.party[0].moves.push(("STRENGTH".to_string(), 15));
+        // M809: the ROM's own gate — `FLAG_SYS_USE_STRENGTH`, the flag using
+        // STRENGTH sets (`TryPushBoulder`, src/field_player_avatar.c:623-626).
+        g.set_flag("FLAG_SYS_USE_STRENGTH");
         step(&mut g, GbButton::Down, STEP); // boulder into the hole
         assert_ne!(
             g.flags.get("FLAG_HIDE_SEAFOAM_B4F_BOULDER_1"),
@@ -58411,6 +58701,7 @@ impl FireRedGame {
                             crate::battle::MenuAction::ReadMail(_)
                             | crate::battle::MenuAction::BagUse(_)
                             | crate::battle::MenuAction::BagUseOn(_, _)
+                            | crate::battle::MenuAction::FieldMove(_, _)
                             | crate::battle::MenuAction::BagToss(_, _)
                             | crate::battle::MenuAction::BagGive(_)
                             | crate::battle::MenuAction::BagRegister(_, _)
@@ -58502,6 +58793,9 @@ impl FireRedGame {
                         }
                         Some(crate::battle::MenuAction::BagUseOn(i, mon)) => {
                             Some(self.use_bag_item_on(i, mon))
+                        }
+                        Some(crate::battle::MenuAction::FieldMove(name, mon)) => {
+                            self.field_move_from_party(&name, mon)
                         }
                         Some(crate::battle::MenuAction::PartyTakeItem(mon)) => {
                             Some(self.take_held_item(mon))

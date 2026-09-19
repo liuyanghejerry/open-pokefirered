@@ -1,13 +1,17 @@
 {
  "compiled": 1250,
  "engine": {
-  "compiled": 3,
+  "compiled": 7,
   "labels": [
    "EventScript_AfterWhiteOutHeal",
    "EventScript_AfterWhiteOutMomHeal",
-   "EventScript_FieldPoison"
+   "EventScript_FieldPoison",
+   "EventScript_FldEffCut",
+   "EventScript_FldEffRockSmash",
+   "EventScript_FldEffStrength",
+   "EventScript_FldEffFlash"
   ],
-  "runnable": 3,
+  "runnable": 6,
   "scripts": {
    "EventScript_AfterWhiteOutHeal": {
     "gap": null,
@@ -384,6 +388,231 @@
        "goto",
        [
         "EventScript_FieldWhiteOutFade"
+       ]
+      ],
+      [
+       "end",
+       []
+      ]
+     ]
+    }
+   },
+   "EventScript_FldEffCut": {
+    "gap": null,
+    "runnable": true,
+    "stmts": {
+     "EventScript_CutTreeDown": [
+      [
+       "applymovement",
+       [
+        "VAR_LAST_TALKED",
+        "Movement_CutTreeDown"
+       ]
+      ],
+      [
+       "waitmovement",
+       [
+        "0"
+       ]
+      ],
+      [
+       "removeobject",
+       [
+        "VAR_LAST_TALKED"
+       ]
+      ],
+      [
+       "releaseall",
+       []
+      ],
+      [
+       "end",
+       []
+      ]
+     ],
+     "EventScript_FldEffCut": [
+      [
+       "lockall",
+       []
+      ],
+      [
+       "dofieldeffect",
+       [
+        "FLDEFF_USE_CUT_ON_TREE"
+       ]
+      ],
+      [
+       "waitstate",
+       []
+      ],
+      [
+       "goto",
+       [
+        "EventScript_CutTreeDown"
+       ]
+      ],
+      [
+       "end",
+       []
+      ]
+     ]
+    }
+   },
+   "EventScript_FldEffFlash": {
+    "gap": "command animateflash",
+    "runnable": false,
+    "stmts": {
+     "EventScript_FldEffFlash": [
+      [
+       "animateflash",
+       [
+        "0"
+       ]
+      ],
+      [
+       "setflashlevel",
+       [
+        "0"
+       ]
+      ],
+      [
+       "end",
+       []
+      ]
+     ]
+    }
+   },
+   "EventScript_FldEffRockSmash": {
+    "gap": null,
+    "runnable": true,
+    "stmts": {
+     "EventScript_FldEffRockSmash": [
+      [
+       "lockall",
+       []
+      ],
+      [
+       "dofieldeffect",
+       [
+        "FLDEFF_USE_ROCK_SMASH"
+       ]
+      ],
+      [
+       "waitstate",
+       []
+      ],
+      [
+       "goto",
+       [
+        "EventScript_UseRockSmash"
+       ]
+      ],
+      [
+       "end",
+       []
+      ]
+     ],
+     "EventScript_RockSmashNoEncounter": [
+      [
+       "releaseall",
+       []
+      ],
+      [
+       "end",
+       []
+      ]
+     ],
+     "EventScript_UseRockSmash": [
+      [
+       "applymovement",
+       [
+        "VAR_LAST_TALKED",
+        "Movement_BreakRock"
+       ]
+      ],
+      [
+       "waitmovement",
+       [
+        "0"
+       ]
+      ],
+      [
+       "removeobject",
+       [
+        "VAR_LAST_TALKED"
+       ]
+      ],
+      [
+       "special",
+       [
+        "RockSmashWildEncounter"
+       ]
+      ],
+      [
+       "goto_if_eq",
+       [
+        "VAR_RESULT",
+        "FALSE",
+        "EventScript_RockSmashNoEncounter"
+       ]
+      ],
+      [
+       "waitstate",
+       []
+      ],
+      [
+       "releaseall",
+       []
+      ],
+      [
+       "end",
+       []
+      ]
+     ]
+    }
+   },
+   "EventScript_FldEffStrength": {
+    "gap": null,
+    "runnable": true,
+    "stmts": {
+     "EventScript_FldEffStrength": [
+      [
+       "lockall",
+       []
+      ],
+      [
+       "dofieldeffect",
+       [
+        "FLDEFF_USE_STRENGTH"
+       ]
+      ],
+      [
+       "waitstate",
+       []
+      ],
+      [
+       "goto",
+       [
+        "EventScript_UseStrength"
+       ]
+      ],
+      [
+       "end",
+       []
+      ]
+     ],
+     "EventScript_UseStrength": [
+      [
+       "setflag",
+       [
+        "FLAG_SYS_USE_STRENGTH"
+       ]
+      ],
+      [
+       "msgbox",
+       [
+        "Text_MonUsedStrengthCanMoveBoulders",
+        "MSGBOX_SIGN"
        ]
       ],
       [

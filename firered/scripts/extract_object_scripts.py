@@ -811,6 +811,16 @@ def main():
             # M710: the field-poison chain (`field_control_avatar.c:667` runs it
             # when a step's poison faints someone).
             "EventScript_FieldPoison",
+            # M809: the field moves the *party menu* starts. `CursorCB_FieldMove`
+            # (src/party_menu.c:3905-3990) ends in `gPostMenuFieldCallback` →
+            # `ScriptContext_SetupScript(EventScript_FldEff…)`
+            # (src/fldeff_cut.c:180, fldeff_rocksmash.c:120,
+            # fldeff_strength.c:31, fldeff_flash.c:189) — the map data never
+            # names them, so the closure above cannot see them either.
+            "EventScript_FldEffCut",
+            "EventScript_FldEffRockSmash",
+            "EventScript_FldEffStrength",
+            "EventScript_FldEffFlash",
         ]
     )
 
@@ -841,6 +851,10 @@ def main():
                 "EventScript_AfterWhiteOutHeal",
                 "EventScript_AfterWhiteOutMomHeal",
                 "EventScript_FieldPoison",
+                "EventScript_FldEffCut",
+                "EventScript_FldEffRockSmash",
+                "EventScript_FldEffStrength",
+                "EventScript_FldEffFlash",
             ],
             "compiled": len(engine_table),
             "runnable": engine_runnable,
