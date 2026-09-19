@@ -87,6 +87,7 @@ pub mod story_text;
 pub mod text_lines;
 pub mod dex_categories_gen;
 pub mod field_effects_gen;
+pub mod ss_anne_gen;
 pub mod dex_area_gen;
 pub mod pokedex_orders_gen;
 pub mod pokedex_gen;
