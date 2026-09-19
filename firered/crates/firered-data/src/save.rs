@@ -116,6 +116,11 @@ pub struct SaveState {
     /// Second Day-Care slot (Four Island breeding; DAYCARE_MON_COUNT 2).
     #[serde(default)]
     pub daycare2: Option<DaycareSlot>,
+    /// The egg the counter is holding (`daycare->offspringPersonality`):
+    /// `GiveEggFromDaycare` hands it over, `RejectEggFromDayCare` drops it
+    /// (M769).
+    #[serde(default)]
+    pub daycare_egg: Option<crate::pokedex::Mon>,
     /// Hall of Fame records: (species, level) snapshots per champion run.
     #[serde(default)]
     pub hall_of_fame: Vec<Vec<(String, u8)>>,
@@ -308,6 +313,7 @@ mod tests {
             coins: 200,
             daycare: None,
             daycare2: None,
+            daycare_egg: None,
             hall_of_fame: Vec::new(),
             dex_seen: Vec::new(),
             dex_caught: Vec::new(),
