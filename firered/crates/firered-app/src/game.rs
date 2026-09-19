@@ -8608,6 +8608,16 @@ fn opposite(d: Direction) -> Direction {
     }
 }
 
+/// The place a field move's question names: the map's region-map section
+/// (`GetMapNameGeneric(gStringVar1, mapHeader->regionMapSectionId)`,
+/// src/party_menu.c:3943-3947), falling back to the map's own name for a map
+/// the section table does not cover.
+fn place_of(map: &str) -> String {
+    firered_data::region_map::section_of_map(map)
+        .map(|s| s.name.to_string())
+        .unwrap_or_else(|| map.to_string())
+}
+
 /// What a live YES/NO row will act on when answered (the decomp keeps the
 /// answer in VAR_RESULT and branches per script; this is the same idea with
 /// one variant per conversation).
@@ -8696,6 +8706,16 @@ enum ChoiceAction {
     /// …and its "There is already a saved file. Is it okay to overwrite it?"
     /// (`SaveDialogCB_AskOverwriteOrReplacePreviousFileHandleInput`, :767).
     SaveOverwrite,
+    /// The field party page's TELEPORT row: the ROM asks first
+    /// (`gText_ReturnToHealingSpot` — "Want to return to the healing spot used
+    /// last in {PLACE}?"), then `FldEff_UseTeleport` warps (`Overworld_
+    /// ResetStateAfterTeleport` + the heal location). The payload is the place
+    /// the question named.
+    FieldMoveTeleport(String, i32, i32),
+    /// …and DIG's own ask (`gText_EscapeFromHereAndReturnTo`: "Want to escape
+    /// from here and return to {PLACE}?"), whose warp is the escape point
+    /// (`Overworld_ResetStateAfterDigEscRope`).
+    FieldMoveDig(String, i32, i32),
 }
 
 /// Typewriter dialogue: pages of lines from a [`GameText`], one char shown per
@@ -11749,6 +11769,71 @@ money: 3000,
         let _ = mon; // the ROM's `gFieldEffectArguments[0]`: the mon whose
                      // page it came from (only the effects the port has not
                      // built read it)
+        // ── the moves that need no obstacle in front (M811) ──
+        match name {
+            // `SetUpFieldMove_Flash` (src/fldeff_flash.c:164-176): a cave that
+            // is not lit yet. `FldEff_UseFlash` plays SE_M_REFLECT and sets
+            // FLAG_SYS_FLASH_ACTIVE (`EventScript_FldEffFlash` — the
+            // `animateflash` wipe — is still to build, so the port's own
+            // darkness rendering takes over from the flag).
+            "FLASH" => {
+                if self.flash_active {
+                    // `DisplayCantUseFlashMessage` (src/party_menu.c:4047-4053):
+                    // lit already → PARTY_MSG_ALREADY_IN_USE.
+                    return Some(firered_data::party_menu::ALREADY_IN_USE.into());
+                }
+                if !firered_data::maps::GameMap::map_requires_flash(self.map.name()) {
+                    return Some(firered_data::party_menu::CANT_USE_HERE.into());
+                }
+                self.flash_active = true;
+                self.sfx.play(firered_data::sfx::SE_M_REFLECT);
+                self.menu = None;
+                return None;
+            }
+            // `SetUpFieldMove_Teleport` (src/fldeff_teleport.c:11-21): the map
+            // type has to allow it (`Overworld_MapTypeAllowsTeleportAndFly`),
+            // and the save needs a heal spot to go back to. The ROM asks
+            // first, naming the place (`GetMapNameGeneric(gStringVar1,
+            // mapHeader->regionMapSectionId)`).
+            "TELEPORT" => {
+                if !Self::map_allows_teleport_and_fly(self.map.name()) {
+                    return Some(firered_data::party_menu::CANT_USE_HERE.into());
+                }
+                let Some((map, x, y)) = self.last_heal.clone() else {
+                    return Some(firered_data::party_menu::CANT_USE_HERE.into());
+                };
+                self.menu = None;
+                let ask = firered_data::party_menu::teleport_question(&place_of(&map));
+                self.pending_choice = Some(ChoiceAction::FieldMoveTeleport(map, x, y));
+                self.dialogue = Some(Dialogue::with_choice(&ask, &["YES", "NO"]));
+                return None;
+            }
+            // `SetUpFieldMove_Dig` (src/fldeff_dig.c:12-21): the escape point
+            // (`CanUseEscapeRopeOnCurrMap` — the port's own escape warp, set
+            // when an indoor map is entered) and its own ask.
+            "DIG" => {
+                let Some((map, x, y)) = self.escape_warp.clone() else {
+                    return Some(firered_data::party_menu::CANT_USE_HERE.into());
+                };
+                self.menu = None;
+                let ask = firered_data::party_menu::dig_question(&place_of(&map));
+                self.pending_choice = Some(ChoiceAction::FieldMoveDig(map, x, y));
+                self.dialogue = Some(Dialogue::with_choice(&ask, &["YES", "NO"]));
+                return None;
+            }
+            // `SetUpFieldMove_SweetScent` (src/fldeff_sweetscent.c:26-32) never
+            // refuses: the effect plays SE_M_SWEET_SCENT and rolls the tile's
+            // own encounter table.
+            "SWEET_SCENT" => {
+                self.menu = None;
+                self.sfx.play(firered_data::sfx::SE_M_SWEET_SCENT);
+                if !self.sweet_scent_encounter() {
+                    self.notice = Some("Nothing appeared...".into());
+                }
+                return None;
+            }
+            _ => {}
+        }
         let ahead = self.object_in_front();
         let (label, owner) = match name {
             "CUT" => {
@@ -11779,6 +11864,42 @@ money: 3000,
         self.menu = None;
         self.start_object_script(label, owner);
         None
+    }
+
+    /// `Overworld_MapTypeAllowsTeleportAndFly` (src/overworld.c:1240-1249):
+    /// the four map types TELEPORT and FLY work from.
+    fn map_allows_teleport_and_fly(name: &str) -> bool {
+        matches!(
+            firered_data::maps::GameMap::map_type(name),
+            "MAP_TYPE_ROUTE" | "MAP_TYPE_TOWN" | "MAP_TYPE_OCEAN_ROUTE" | "MAP_TYPE_CITY"
+        )
+    }
+
+    /// SWEET SCENT's own roll (src/fldeff_sweetscent.c:59-110): the tile's
+    /// encounter table — land, or water when the player can surf — plus the
+    /// roamer check. `true` when something turned up.
+    fn sweet_scent_encounter(&mut self) -> bool {
+        let (px, py) = self.actor.tile();
+        let map_name = self.map.name().to_string();
+        let enc_type = self.map.encounter_type_at(px, py);
+        let rolled = if enc_type == 1 {
+            self.encounters.roll(&map_name, false, &mut self.rng)
+        } else if enc_type == 2 && self.has_surf() {
+            self.encounters.roll_water(&map_name, &mut self.rng)
+        } else {
+            None
+        };
+        let Some((species, level)) = rolled else {
+            return false;
+        };
+        self.dex_see(&species);
+        self.pending_roamer = self
+            .roamer
+            .as_ref()
+            .map(|r| r.try_encounter(&map_name, &mut self.rng))
+            .unwrap_or(false);
+        self.pending_encounter = Some((species, level));
+        true
     }
 
     /// The object one tile in front of the player
@@ -12059,27 +12180,11 @@ money: 3000,
                 .iter()
                 .any(|m| m.moves.iter().any(|(n, _)| n == "SWEET_SCENT"))
         {
-            let (px, py) = self.actor.tile();
-            let map_name = self.map.name().to_string();
-            let enc_type = self.map.encounter_type_at(px, py);
-            let rolled = if enc_type == 1 {
-                self.encounters.roll(&map_name, false, &mut self.rng)
-            } else if enc_type == 2 && self.has_surf() {
-                self.encounters.roll_water(&map_name, &mut self.rng)
+            return if self.sweet_scent_encounter() {
+                String::new()
             } else {
-                None
+                "Nothing appeared...".into()
             };
-            if let Some((species, level)) = rolled {
-                self.dex_see(&species);
-                self.pending_roamer = self
-                    .roamer
-                    .as_ref()
-                    .map(|r| r.try_encounter(&map_name, &mut self.rng))
-                    .unwrap_or(false);
-                self.pending_encounter = Some((species, level));
-                return String::new();
-            }
-            return "Nothing appeared...".into();
         }
         // TELEPORT (field move): return to the last heal point (party_menu.c
         // FIELD_MOVE_TELEPORT -> lastHealLocation).
@@ -13802,6 +13907,24 @@ money: 3000,
                 if yes {
                     let idx = crate::slot_machine::roll_machine_idx(&mut self.rng);
                     self.slots = Some(crate::slot_machine::SlotMachine::new(idx));
+                }
+            }
+            // The field party page's TELEPORT (`FieldCallback_Teleport`,
+            // src/fldeff_teleport.c:23-28): the state reset, then the heal
+            // spot — B answers NO, which leaves the run standing.
+            Some(ChoiceAction::FieldMoveTeleport(map, x, y)) => {
+                if yes {
+                    self.flash_active = false; // Overworld_ResetStateAfterTeleport
+                    self.enter_map(&map, x, y);
+                    self.notice = Some(format!("Teleported to {}.", place_of(&map)));
+                }
+            }
+            // …and DIG (`FieldCallback_Dig`, src/fldeff_dig.c:23-28).
+            Some(ChoiceAction::FieldMoveDig(map, x, y)) => {
+                if yes {
+                    self.flash_active = false; // Overworld_ResetStateAfterDigEscRope
+                    self.enter_map(&map, x, y);
+                    self.notice = Some(format!("Used DIG to get back to {}.", place_of(&map)));
                 }
             }
             None => {}
@@ -34136,9 +34259,107 @@ mod tests {
         assert_ne!(g.flags.get("FLAG_SYS_USE_STRENGTH"), Some(true), "cleared");
     }
 
+    /// M811：队伍菜单里那几行不需要眼前对象的秘传技，按原作的 `SetUpFieldMove_*`
+    /// 接上——FLASH（洞窟且未点灯）、TELEPORT（`Overworld_MapTypeAllowsTeleportAndFly`
+    /// 的四种地图 + 有回复点）、DIG（有脱出点）、SWEET SCENT（永不拒绝）。拒绝时印
+    /// 的是队伍页自己那行（`gText_CantUseHere` / `gText_InUseAlready_PM`）。
+    #[test]
+    fn the_party_page_runs_the_other_field_moves() {
+        // FLASH：Rock Tunnel 一类的 `requires_flash` 洞窟才成。
+        let mut g = game_on("RockTunnel_1F", 12, 33);
+        g.party[0].moves.push(("FLASH".to_string(), 15));
+        g.set_flag("FLAG_BADGE01_GET"); // FLASH is index 0: BADGE01
+        assert!(g.darkness_active(), "the cave is dark");
+        open_mon_menu(&mut g);
+        assert_eq!(pick_mon_row(&mut g, "FLASH"), None, "the page closes, the cave lights");
+        assert!(g.flash_active, "`FlagSet(FLAG_SYS_FLASH_ACTIVE)`");
+        assert!(!g.darkness_active(), "and it renders bright");
+        // 已经点着：`DisplayCantUseFlashMessage` 的 `PARTY_MSG_ALREADY_IN_USE`。
+        let mut lit = game_on("RockTunnel_1F", 12, 33);
+        lit.party[0].moves.push(("FLASH".to_string(), 15));
+        lit.set_flag("FLAG_BADGE01_GET");
+        lit.flash_active = true;
+        open_mon_menu(&mut lit);
+        assert_eq!(
+            pick_mon_row(&mut lit, "FLASH").as_deref(),
+            Some("This is in use already.")
+        );
+        // 非洞窟：`PARTY_MSG_CANT_USE_HERE`。
+        let mut outside = game_on("Route1", 10, 6);
+        outside.party[0].moves.push(("FLASH".to_string(), 15));
+        outside.set_flag("FLAG_BADGE01_GET"); // the badge gate comes first
+        open_mon_menu(&mut outside);
+        assert_eq!(pick_mon_row(&mut outside, "FLASH").as_deref(), Some("Can't use that here."));
+        // TELEPORT：地图类型允许 + 有回复点 → 原作那句问句（带地名）→ YES 回去。
+        let mut t = game_on("Route1", 10, 6);
+        t.party[0].moves.push(("TELEPORT".to_string(), 15));
+        t.last_heal = Some(("CeruleanCity_PokemonCenter_1F".into(), 7, 4));
+        open_mon_menu(&mut t);
+        assert_eq!(pick_mon_row(&mut t, "TELEPORT"), None, "the page closes for the ask");
+        until_choice(&mut t);
+        let ask = t.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(
+            ask.contains("Want to return to the healing spot")
+                && ask.contains("CERULEAN CITY"),
+            "`gText_ReturnToHealingSpot` names the place: {ask:?}"
+        );
+        press(&mut t, GbButton::A); // YES
+        pump_frames(&mut t, 30);
+        assert_eq!(t.map.name(), "CeruleanCity_PokemonCenter_1F", "the warp landed");
+        // 洞窟里 TELEPORT 不行（`MAP_TYPE_UNDERGROUND` 不在那四种里）。
+        let mut cave = game_on("MtMoon_1F", 5, 5);
+        cave.party[0].moves.push(("TELEPORT".to_string(), 15));
+        open_mon_menu(&mut cave);
+        assert_eq!(
+            pick_mon_row(&mut cave, "TELEPORT").as_deref(),
+            Some("Can't use that here.")
+        );
+        // DIG：有脱出点才成，问句用的是脱出点的地名。
+        let mut d = game_on("MtMoon_1F", 5, 5);
+        d.party[0].moves.push(("DIG".to_string(), 15));
+        open_mon_menu(&mut d);
+        assert_eq!(pick_mon_row(&mut d, "DIG").as_deref(), Some("Can't use that here."));
+        d.escape_warp = Some(("Route3".into(), 4, 6));
+        open_mon_menu(&mut d);
+        assert_eq!(pick_mon_row(&mut d, "DIG"), None);
+        until_choice(&mut d);
+        let ask = d.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(
+            ask.contains("Want to escape from here and return") && ask.contains("ROUTE 3"),
+            "`gText_EscapeFromHereAndReturnTo`: {ask:?}"
+        );
+        press(&mut d, GbButton::A); // YES
+        pump_frames(&mut d, 30);
+        assert_eq!(d.map.name(), "Route3", "DIG took the escape warp");
+        // SWEET SCENT：原作的 `SetUpFieldMove_SweetScent` 永不拒绝。
+        let mut s = game_on("Route1", 10, 6); // a grass tile, like its own test
+        s.party[0].moves.push(("SWEET_SCENT".to_string(), 15));
+        open_mon_menu(&mut s);
+        assert_eq!(pick_mon_row(&mut s, "SWEET_SCENT"), None, "the page closes");
+        let mut rolled = false;
+        for _ in 0..40 {
+            if s.pending_encounter.is_some() || s.battle.is_some() {
+                rolled = true;
+                break;
+            }
+            s.pending_encounter = None;
+            open_mon_menu(&mut s);
+            pick_mon_row(&mut s, "SWEET_SCENT");
+        }
+        assert!(rolled, "SWEET SCENT rolls the tile's own table");
+    }
+
     /// Start → POKéMON → A: the field's own party page with `mon`'s action
     /// window up (`MenuState::MonMenu`).
     fn open_mon_menu(g: &mut FireRedGame) {
+        // A page may already be up from an earlier step of the same test (a
+        // refusal leaves the party page standing): back out to the field first.
+        for _ in 0..12 {
+            if g.menu.is_none() {
+                break;
+            }
+            press(g, GbButton::B);
+        }
         press(g, GbButton::Start);
         pump_menu(g);
         menu_cursor_to(g, "POKéMON");

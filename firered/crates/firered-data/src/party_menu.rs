@@ -367,6 +367,24 @@ pub const NOTHING_TO_CUT: &str = "There's nothing to CUT.";
 /// (`sFieldMoveCursorCallbacks`, src/data/party_menu.h:1168-1182).
 pub const CANT_USE_HERE: &str = "Can't use that here.";
 
+/// `PARTY_MSG_ALREADY_IN_USE` → `gText_InUseAlready_PM` (src/strings.c:334):
+/// FLASH's own line when `FLAG_SYS_FLASH_ACTIVE` is already up
+/// (`DisplayCantUseFlashMessage`, src/party_menu.c:4047-4053).
+pub const ALREADY_IN_USE: &str = "This is in use already.";
+
+/// `gText_ReturnToHealingSpot` (src/strings.c:360, TELEPORT's ask) with the
+/// place filled in — the ROM's `{STR_VAR_1}` is the heal spot's region-map
+/// section name (`GetMapNameGeneric(gStringVar1, mapHeader->regionMapSectionId)`,
+/// src/party_menu.c:3943-3947).
+pub fn teleport_question(place: &str) -> String {
+    format!("Want to return to the healing spot\nused last in {place}?")
+}
+
+/// `gText_EscapeFromHereAndReturnTo` (src/strings.c:359) — DIG's own ask.
+pub fn dig_question(place: &str) -> String {
+    format!("Want to escape from here and return\nto {place}?")
+}
+
 /// The action window's content rect as (left, top, width, height) in pixels
 /// for `rows` actions (`DisplaySelectionWindow`: the (19, 19 - 2n) window of
 /// 10 x 2n tiles on BG2).
