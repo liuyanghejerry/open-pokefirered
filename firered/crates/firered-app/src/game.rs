@@ -12426,9 +12426,14 @@ money: 3000,
         }
     }
 
-    /// Open quiz door `quiz` and latch FLAG_CINNABAR_GYM_QUIZ_N.
+    /// Open quiz door `quiz` and latch `FLAG_CINNABAR_GYM_QUIZ_N` — the flag
+    /// the gym's own OnLoad reads on the next visit
+    /// (`call_if_set FLAG_CINNABAR_GYM_QUIZ_N, …_OpenDoorN`,
+    /// CinnabarIsland_Gym/scripts.inc:180-200). The port's lowercase spelling
+    /// rides along as its mirror, the way `FLAG_GOT_OLD_AMBER` does (M752).
     fn open_cinnabar_door(&mut self, quiz: u8) {
         self.write_cinnabar_door(quiz);
+        self.set_flag(&format!("FLAG_CINNABAR_GYM_QUIZ_{quiz}"));
         let flag = format!("cinnabar_quiz_{quiz}");
         if !self.story_flags.iter().any(|f| *f == flag) {
             self.story_flags.push(flag);
@@ -21647,17 +21652,13 @@ money: 3000,
         if map_name == "ThreeIsland" && !self.has_flag("FLAG_HIDE_THREE_ISLAND_BIKERS") {
             self.clear_flag("FLAG_HIDE_THREE_ISLAND_LONE_BIKER");
         }
-        // Route16/18 gate houses: OnTransition arms the pedestrian check only
-        // while the player still has no bicycle
-        // (`call_if_set FLAG_GOT_BICYCLE, …_DisableNeedBikeTrigger` sets
-        // VAR_TEMP_1 = 1, and the NeedBike triggers read 0;
-        // Route16_NorthEntrance_1F/scripts.inc:4-16). Temp vars are cleared by
-        // the map load, which is why this write comes right after it.
-        if matches!(map_name, "Route16_NorthEntrance_1F" | "Route18_EastEntrance_1F")
-            && self.got_bike
-        {
-            self.vars.set("VAR_TEMP_1", 1);
-        }
+        // Route16/18 gate houses: the pedestrian check is their own
+        // OnTransition's business (`call_if_set FLAG_GOT_BICYCLE,
+        // …_DisableNeedBikeTrigger` sets VAR_TEMP_1 = 1 and clears
+        // `FLAG_SYS_ON_CYCLING_ROAD`, and the NeedBike triggers read 0;
+        // Route16_NorthEntrance_1F/scripts.inc:4-20). The port used to mirror
+        // the write here off its own `got_bike` field — the map script runs
+        // from data and reads the real flag (M759).
         // PalletTown's sign lady is the map's own OnTransition's business
         // (`PalletTown/OnTransition` → `…_SetSignLadyPos` /
         // `…_MoveSignLadyToRouteEntrance`, scripts.inc:10-35): the starter's
@@ -21689,23 +21690,14 @@ money: 3000,
             self.vars.set("VAR_TEMP_1", b as u16);
             self.set_vermilion_beams();
         }
-        // Cinnabar Gym OnLoad (call_if_set FLAG_CINNABAR_GYM_QUIZ_N): doors
-        // whose quiz is answered stay open, and beating BLAINE opens every
-        // door (OnLoadOpenAllDoors). The map data ships them closed.
-        if map_name == "CinnabarIsland_Gym" {
-            let all =
-                self.defeated_trainers.iter().any(|t| t == "LEADER_BLAINE");
-            for (quiz, _) in Self::CINNABAR_DOORS {
-                if all
-                    || self
-                        .story_flags
-                        .iter()
-                        .any(|f| *f == format!("cinnabar_quiz_{quiz}"))
-                {
-                    self.write_cinnabar_door(*quiz);
-                }
-            }
-        }
+        // Cinnabar Gym's doors are its own OnLoad's business
+        // (`call_if_set FLAG_CINNABAR_GYM_QUIZ_N` per door, and
+        // `goto_if_set FLAG_DEFEATED_BLAINE, …_OnLoadOpenAllDoors` opens the
+        // lot): the script's `setmetatile` writes ride the same map data the
+        // port's own door records describe. The port used to replay it here off
+        // its `cinnabar_quiz_N` spelling — `…_open_cinnabar_door` latches the
+        // real flag now (`FLAG_CINNABAR_GYM_QUIZ_N`, M759), so the map script
+        // owns the state.
         // `FLAG_DONT_SHOW_MAP_NAME_POPUP` (hall_of_fame.c:701): the credits
         // warp arrives without the name banner.
         let banner_off = self
@@ -44446,10 +44438,17 @@ mod tests {
         let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("No pedestrians"), "{text}");
         assert_eq!(g2.actor.tile(), (6, 9), "pushed back");
-        // With the bicycle the row is disarmed by OnTransition (VAR_TEMP_1).
+        // With the bicycle the row is disarmed by the gate house's own
+        // OnTransition (`call_if_set FLAG_GOT_BICYCLE,
+        // …_DisableNeedBikeTrigger` → `VAR_TEMP_1 = 1`, M759).
         let mut g3 = game_on("Route18_EastEntrance_1F", 6, 9);
-        g3.got_bike = true;
-        g3.vars.set("VAR_TEMP_1", 1);
+        g3.set_flag("FLAG_GOT_BICYCLE");
+        g3.enter_map("Route18_EastEntrance_1F", 6, 9);
+        assert_eq!(
+            g3.vars.get("VAR_TEMP_1"),
+            1,
+            "the map script disarmed the row"
+        );
         step(&mut g3, GbButton::Up, STEP);
         assert!(g3.dialogue.is_none(), "bikes pass");
     }
