@@ -233,6 +233,10 @@ SPECIALS = frozenset(
     TakePokemonFromDaycare
     ShowDaycareLevelMenu
     RockSmashWildEncounter
+    CompareMagikarpSize
+    CompareHeracrossSize
+    GetMagikarpSizeRecordInfo
+    GetHeracrossSizeRecordInfo
     IsMonOTIDNotPlayers
     IsMonOTNameNotPlayers
     NameRaterWasNicknameChanged

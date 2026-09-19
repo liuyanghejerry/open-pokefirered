@@ -1,6 +1,6 @@
 {
  "compiled": 491,
- "runnable": 474,
+ "runnable": 476,
  "scripts": {
   "BattleColosseum_2P_EventScript_PlayerSpot0": {
    "gap": null,
@@ -35063,8 +35063,8 @@
    }
   },
   "Route12_FishingHouse_EventScript_MagikarpRecordSign": {
-   "gap": "special GetMagikarpSizeRecordInfo",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "Route12_FishingHouse_EventScript_MagikarpRecordSign": [
      [
@@ -81982,8 +81982,8 @@
    }
   },
   "SixIsland_WaterPath_House1_EventScript_SizeRecord": {
-   "gap": "special GetHeracrossSizeRecordInfo",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "SixIsland_WaterPath_House1_EventScript_SizeRecord": [
      [

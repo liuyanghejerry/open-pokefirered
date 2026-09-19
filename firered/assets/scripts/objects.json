@@ -397,7 +397,7 @@
  },
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1231,
+ "runnable": 1233,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "gap": null,
@@ -98312,8 +98312,8 @@
    }
   },
   "Route12_FishingHouse_EventScript_FishingGuruBrother": {
-   "gap": "special GetMagikarpSizeRecordInfo",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "EventScript_BufferBerryPouch": [
      [
@@ -156746,8 +156746,8 @@
    }
   },
   "SixIsland_WaterPath_House1_EventScript_Beauty": {
-   "gap": "special GetHeracrossSizeRecordInfo",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "EventScript_BufferBerryPouch": [
      [
