@@ -9399,9 +9399,11 @@ pub struct FireRedGame {
     /// Egg-hatch cutscene in progress (decomp daycare.c's CB2_EggHatch_1):
     /// a party egg's last step starts it from the Day-Care tick. Transient.
     pub egg_hatch: Option<EggHatchScene>,
-    /// Bicycle received (decomp FLAG_GOT_BICYCLE; B toggles riding).
+    /// Bicycle received (decomp FLAG_GOT_BICYCLE).
     pub got_bike: bool,
-    /// Currently riding the bike (not persisted; resets to walking).
+    /// Currently riding the bike (`PLAYER_AVATAR_FLAG_MACH_BIKE`; not
+    /// persisted — a map load puts the player back on foot, src/overworld.c's
+    /// `LoadCurrentMapData` clearing the saved bike song with it).
     pub bike_riding: bool,
     /// Open name-entry overlay (FRLG naming screen), if any.
     pub name_entry: Option<NameEntry>,
@@ -10073,6 +10075,10 @@ money: 3000,
             "steps": self.total_steps,
             "shoes": self.running_shoes,
             "bike": self.got_bike,
+            // Mounted right now (`PLAYER_AVATAR_FLAG_MACH_BIKE`, M767): the
+            // Cycling Road's `ForcePlayerOntoBike` and the bag's USE both land
+            // here, so a driver needs to see it.
+            "riding": self.bike_riding,
             "tspeed": self.text_speed,
             "anim": self.battle_anim,
             "safari": [self.safari_active as u8, self.safari_steps],
@@ -11701,15 +11707,17 @@ money: 3000,
         let Some(item) = db.get(&name).cloned() else {
             return format!("{}? Nothing happens!", name);
         };
-        // BICYCLE (FieldUseFunc_Bike): toggles riding from the bag — the
-        // original's USE action on the KEY_ITEMS page.
-        if name == "BICYCLE" && self.got_bike {
-            self.bike_riding = !self.bike_riding;
-            return if self.bike_riding {
-                format!("{} got on the BICYCLE!", self.player_name)
-            } else {
-                format!("{} got off the BICYCLE.", self.player_name)
-            };
+        // BICYCLE (`FieldUseFunc_Bike`, src/item_use.c:276-283): every bike row
+        // in the item table shares the one field function (`BICYCLE`,
+        // `MACH_BIKE`, `ACRO_BIKE` — the shop hands out `MACH_BIKE`). The USE
+        // rings SE_BIKE_BELL when mounting and hands the avatar and the music
+        // to `GetOnOffBike`; the ROM prints no line either way.
+        if item.field_use_func.as_deref() == Some("FieldUseFunc_Bike") {
+            if !self.bike_riding {
+                self.sfx.play(firered_data::sfx::SE_BIKE_BELL);
+            }
+            self.toggle_bike();
+            return String::new();
         }
         // Fishing rods (`FieldUseFunc_Rod`, src/item_use.c:286-295): `CanFish`
         // first — facing anything but fishable water is Oak's refusal — and a
@@ -15457,6 +15465,19 @@ money: 3000,
                 "UpdatePickStateFromSpecialVar8005" => {
                     self.update_fame_pick_state();
                 }
+                // ── M767: the bicycle ──
+                // `ForcePlayerOntoBike` (src/field_specials.c:99-105): the
+                // Cycling Road's gates (Route16/Route18 `OnWarp`) put the
+                // player onto the bike and force the song over, whether or not
+                // they came in riding. The ROM only swaps the avatar when the
+                // player is on foot; the port's `bike_riding` is that state.
+                "ForcePlayerOntoBike" => {
+                    if !self.bike_riding {
+                        self.bike_riding = true;
+                    }
+                    self.saved_bgm = Some(firered_data::sfx::MUS_CYCLING);
+                    self.sfx.bgm(firered_data::sfx::MUS_CYCLING);
+                }
                 // ── M587: the fourth special batch ──
                 // `StartOldManTutorialBattle` (src/battle_setup.c:301-308):
                 // `CreateMaleMon(&gEnemyParty[0], SPECIES_WEEDLE, 5)` plus
@@ -16436,6 +16457,51 @@ money: 3000,
                 self.sfx.bgm(id);
             }
             None => self.play_map_music(),
+        }
+    }
+
+    /// `Overworld_MusicCanOverrideMapMusic` (src/overworld.c:1193-1200): the
+    /// bike's and surf's songs are held back over the three sections around
+    /// Indigo Plateau — Victory Road, Route 23 and the plateau itself
+    /// (`MAPSEC_KANTO_VICTORY_ROAD` / `MAPSEC_ROUTE_23` /
+    /// `MAPSEC_INDIGO_PLATEAU`, data/maps/*/map.json). Only the bike's song can
+    /// arrive here today: the port has no surf state to save `MUS_SURF` from.
+    fn music_can_override(&self, music: u16) -> bool {
+        if music != firered_data::sfx::MUS_CYCLING {
+            return true;
+        }
+        !matches!(
+            self.map.name(),
+            "VictoryRoad_1F"
+                | "VictoryRoad_2F"
+                | "VictoryRoad_3F"
+                | "Route23"
+                | "Route23_UnusedHouse"
+                | "IndigoPlateau_Exterior"
+                | "IndigoPlateau_PokemonCenter_1F"
+                | "IndigoPlateau_PokemonCenter_2F"
+        )
+    }
+
+    /// `GetOnOffBike` (src/bike.c:314-332): mounting hands the music to
+    /// `MUS_CYCLING` — saved in the very slot the field comes back to
+    /// (`savebgm`, `Overworld_SetSavedMusic` + `Overworld_ChangeMusicTo`) —
+    /// and dismounting clears that slot and gives the map's own song back
+    /// (`Overworld_ClearSavedMusic` + `Overworld_PlaySpecialMapMusic`).
+    fn toggle_bike(&mut self) {
+        if self.bike_riding {
+            self.bike_riding = false;
+            self.saved_bgm = None;
+            self.play_special_map_music();
+        } else {
+            self.bike_riding = true;
+            // `Overworld_ChangeMusicTo` skips a song that is already playing;
+            // the port's sound bus is an event log without a current song, so
+            // the request always goes out (`play_map_music`'s own habit).
+            if self.music_can_override(firered_data::sfx::MUS_CYCLING) {
+                self.saved_bgm = Some(firered_data::sfx::MUS_CYCLING);
+                self.sfx.bgm(firered_data::sfx::MUS_CYCLING);
+            }
         }
     }
 
@@ -22594,9 +22660,14 @@ money: 3000,
             }
             return;
         }
-        let music = GameMap::music(map_name);
-        let music = firered_data::sfx::id_of(music).unwrap_or(firered_data::sfx::MUS_NONE);
-        self.sfx.bgm(music);
+        // …and the song itself is the *special* one: the field fades in through
+        // `FieldCB_WarpExitFadeFromBlack` → `Overworld_PlaySpecialMapMusic`
+        // (src/field_fadetransition.c:158, :1014-1046), which prefers the
+        // `savebgm` slot. The load cleared that slot on entry, so a script that
+        // saved one during the load — the Cycling Road's
+        // `special ForcePlayerOntoBike` is the one that does (M767) — wins over
+        // the map's own song, exactly as the ROM's fade-in does.
+        self.play_special_map_music();
     }
 
     /// Resolve a warp event to its destination tile, running the
@@ -45740,6 +45811,74 @@ mod tests {
         assert!(g3.dialogue.is_none(), "bikes pass");
     }
 
+    /// The bicycle's own mount and dismount (M767): `FieldUseFunc_Bike` rings
+    /// SE_BIKE_BELL when mounting, `GetOnOffBike` keeps `MUS_CYCLING` in the
+    /// `savebgm` slot while riding and hands the map's own song back when the
+    /// player gets off, and the ROM prints no line either way. The Cycling
+    /// Road's gates force the bike on with `special ForcePlayerOntoBike`.
+    #[test]
+    fn bicycle_mounts_from_the_bag_and_the_gates_force_it() {
+        let mut g = game_on("Route16", 5, 5);
+        // The bike the shop hands out is `MACH_BIKE`; the gate houses read the
+        // `FLAG_GOT_BICYCLE` story flag and the field code reads `got_bike`.
+        g.got_bike = true;
+        g.set_flag("FLAG_GOT_BICYCLE");
+        g.bag.add("MACH_BIKE", 1);
+        // B on the field is the running shoes' dash, never a mount: the ROM's
+        // `GetOnOffBike` has exactly one caller, the bag's USE (src/item_use.c).
+        press(&mut g, GbButton::B);
+        assert!(!g.bike_riding, "B does not mount the bike");
+        // The bag's USE mounts it: the bell, the song, and no line at all.
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "MACH_BIKE").unwrap();
+        let msg = g.use_bag_item_on(idx, 0);
+        assert!(msg.is_empty(), "mounting prints nothing: {msg:?}");
+        assert!(g.bike_riding, "mounted");
+        let fired: Vec<&str> = g.sfx.recent().iter().map(|e| e.name).collect();
+        assert!(fired.contains(&"SE_BIKE_BELL"), "the bell: {fired:?}");
+        assert!(fired.contains(&"MUS_CYCLING"), "the bike's song: {fired:?}");
+        assert_eq!(g.saved_bgm, Some(firered_data::sfx::MUS_CYCLING), "the savebgm slot");
+        // Dismounting clears the slot and gives the map's own song back
+        // (`Overworld_ClearSavedMusic` + `Overworld_PlaySpecialMapMusic`).
+        let msg = g.use_bag_item_on(idx, 0);
+        assert!(msg.is_empty(), "dismounting prints nothing: {msg:?}");
+        assert!(!g.bike_riding, "off the bike");
+        assert_eq!(g.saved_bgm, None, "the slot is cleared");
+        assert_eq!(
+            g.sfx.last().map(|e| e.name),
+            Some(firered_data::maps::GameMap::music("Route16")),
+            "the map's own song comes back"
+        );
+        // Victory Road keeps its own song: `Overworld_MusicCanOverrideMapMusic`
+        // (src/overworld.c:1193-1200) holds the bike's music back over the
+        // three Indigo Plateau sections — but the bike itself still mounts.
+        let mut vr = game_on("VictoryRoad_1F", 5, 5);
+        vr.got_bike = true;
+        vr.bag.add("MACH_BIKE", 1);
+        let idx = vr.bag.slots.iter().position(|(n, _)| n == "MACH_BIKE").unwrap();
+        assert!(vr.use_bag_item_on(idx, 0).is_empty());
+        assert!(vr.bike_riding, "the bike mounts on Victory Road too");
+        assert_eq!(vr.saved_bgm, None, "but the song stays the map's");
+        // The Cycling Road's gate: Route 16's `on_warp_into_map` table
+        // (`Route16_OnWarp`, data/maps/Route16/scripts.inc:23-29) has one
+        // `map_script_2` row — `VAR_MAP_SCENE_ROUTE16 == 1` runs
+        // `Route16_OnWarpCyclingRoad` → `special ForcePlayerOntoBike`. A table
+        // that matches no row runs *nothing* (there is no default body).
+        let mut g2 = game_on("Route16_NorthEntrance_1F", 1, 12);
+        g2.enter_map("Route16", 5, 5);
+        idle_frames(&mut g2, 4);
+        assert!(!g2.bike_riding, "walking in from Celadon forces nothing");
+        // The gate house's own coord event sets the var as the player steps
+        // onto the road's lane; the warp table runs the script on the field's
+        // frames (`TryRunOnWarpIntoMapScript`, src/script.c:479-490).
+        let mut g3 = game_on("Route16_NorthEntrance_1F", 1, 12);
+        g3.vars.set("VAR_MAP_SCENE_ROUTE16", 1);
+        g3.enter_map("Route16", 5, 5);
+        idle_frames(&mut g3, 4);
+        assert!(g3.bike_riding, "the road's gate forces the bike");
+        assert_eq!(g3.saved_bgm, Some(firered_data::sfx::MUS_CYCLING));
+        assert!(g3.sfx.recent().iter().any(|e| e.name == "MUS_CYCLING"));
+    }
+
     /// Oak's lab south row: the tiles are armed at the scene var 2, where
     /// leaving without a starter gets Oak's "Don't go away yet!" (with the
     /// push back) — and at var 3, where the same row has the rival walk on
@@ -48197,10 +48336,10 @@ mod tests {
         let mut g = FireRedGame::new("PalletTown").unwrap();
         g.load_save(&s2);
         assert!(g.got_bike, "bike persisted");
-        let mut input = InputState::new();
-        input.begin_frame();
-        input.press(GbButton::B);
-        g.update(&input);
+        // Riding starts from the bag's USE (`FieldUseFunc_Bike`): there is no
+        // field shortcut (M767 — the port used to toggle it on B).
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "MACH_BIKE").unwrap();
+        assert!(g.use_bag_item_on(idx, 0).is_empty(), "mounting prints nothing");
         assert!(g.bike_riding, "mounted");
         let mut inp = InputState::new();
         inp.begin_frame();
@@ -58420,23 +58559,11 @@ impl FireRedGame {
         // NPCs wander while the player is free to move.
         self.tick_npcs();
 
-        // Bicycle: B toggles ride/off; riding runs at bike speed. Indoors
-        // the bike is parked (handled by enter_map clearing it).
-        if self.got_bike && input.is_just_pressed(GbButton::B) {
-            self.bike_riding = !self.bike_riding;
-            self.notice = Some(
-                if self.bike_riding {
-                    // Mounting rings the bell (`ItemUseOnFieldCB_Bicycle`:
-                    // `if (!TestPlayerAvatarFlags(…BIKE)) PlaySE(SE_BIKE_BELL)`
-                    // before `GetOnOffBike`, src/item_use.c:275-281).
-                    self.sfx.play(firered_data::sfx::SE_BIKE_BELL);
-                    "You mounted the CITY BIKE!"
-                } else {
-                    "You got off the bike."
-                }
-                .into(),
-            );
-        }
+        // The bicycle has no field shortcut: the ROM's only way onto it is the
+        // bag's USE (`FieldUseFunc_Bike`), the registered item and the Cycling
+        // Road's own `special ForcePlayerOntoBike`. B on the field is the
+        // running shoes' dash, nothing else (M767; the port used to toggle
+        // riding here).
         // FRLG B-DASH (FLAG_SYS_B_DASH): hold B to run, once the Pewter
         // aide hands over the RUNNING SHOES.
         self.actor.set_running(

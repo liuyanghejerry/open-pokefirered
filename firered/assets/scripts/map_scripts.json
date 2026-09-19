@@ -654,7 +654,7 @@
   }
  },
  "maps_seen": 163,
- "runnable": 179,
+ "runnable": 181,
  "scripts": {
   "BirthIsland_Exterior_OnResume": {
    "gap": null,
@@ -14978,8 +14978,8 @@
    }
   },
   "Route16_OnWarp": {
-   "gap": "special ForcePlayerOntoBike",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "Route16_OnWarp": [
      [
@@ -15086,8 +15086,8 @@
    }
   },
   "Route18_OnWarp": {
-   "gap": "special ForcePlayerOntoBike",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "Route18_OnWarp": [
      [
