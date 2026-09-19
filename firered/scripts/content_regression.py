@@ -379,10 +379,10 @@ def ingame_trades(s):
         require(any(f.startswith("FLAG_DID_") and "TRADE" in f for f in st["flags"]),
                 f"{map_name}: the trade's own flag missing: {st['flags'][-4:]}")
         # The ROM's trade mons *hold* their item (FARFETCHD@STICK and friends,
-        # `assets/ingame_trades.json`); the debug state does not publish a party
-        # member's held item yet, so the item is only reported here — the swap,
-        # the level and the flag are what this case pins.
-        _ = held
+        # `assets/ingame_trades.json`), and the state publishes it now (M807).
+        if held:
+            require(got.get("item") == held,
+                    f"{map_name}: the {held} should be held, state says {got.get('item')!r}")
         s.observe(f"{map_name}: {want} -> {get} L{got['lv']}" + (f" (+{held})" if held else ""))
         # Back to a clean slate for the next trader: the delivered mon leaves so
         # the next `want` is the only offer the page can take.

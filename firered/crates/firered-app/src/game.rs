@@ -10291,6 +10291,10 @@ money: 3000,
                 "id": self.pokedex.national_no(&m.species),
                 // Move names: the field tests (bag teach, field moves) read.
                 "moves": m.moves.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>(),
+                // The mon's own held item (`MON_DATA_HELD_ITEM`): the trade
+                // mons carry one (FARFETCHD@STICK and friends, M807), and the
+                // harness's item checks read it.
+                "item": m.held_item,
             })).collect::<Vec<_>>(),
             "bag": self.bag.slots.iter()
                 .map(|(n, c)| format!("{n}x{c}"))

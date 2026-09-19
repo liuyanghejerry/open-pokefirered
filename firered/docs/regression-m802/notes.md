@@ -98,3 +98,17 @@ app 1224 / data 307 / 内容回归 32/32 / 通流程 13/13 / 审计 146 命令 �
    被删掉的单测里那句 `bag.count("TINY_MUSHROOM") == 1` 其实是**旧手写行为**的形状。
    端口的调试状态目前不发布队伍成员的携带道具，所以这道断言在本轮只做了报告，
    等状态能读携带道具时再补。
+
+## 收尾（M807）：状态发布携带道具，交易携带物的断言补回
+
+`debug_server_state` 的 party 条目加了 `"item": <held_item>`（`MON_DATA_HELD_ITEM` 的
+端口字段 `Mon::held_item`），交易那条用例的携带物断言于是**从报告改回断言**：
+Saige 的 TINY_MUSHROOM、Dontae 的 FAB_MAIL、Norma 的 STARDUST、Elyssa 的 STICK
+都按"道具在宝可梦身上、不在背包里"检查 ✓。
+
+顺带：`assets/golden/{smoke,sight}.jsonl` 两串**金轨迹**是按状态 JSON 逐字段 diff 的
+（`debug_proto::golden_traces_hold`），加了字段就会"缺字段"判红——按测试注释里给的
+两条命令重录即可（`--trace assets/golden/*.jsonl`）。
+
+电池：app **1223 passed / 5 ignored**、data 307、内容回归 **33/33**、
+通流程回归 **13/13**（520.6 s）。
