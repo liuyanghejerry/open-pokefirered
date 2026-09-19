@@ -16298,6 +16298,20 @@ money: 3000,
                     .unwrap_or(ScriptObject::None),
             };
         }
+        // The var-holds-a-localId form (`local_ids.rs`):
+        // `setvar VAR_0x8009, LOCALID_CASCADE_BADGE_GUARD` then
+        // `applymovement VAR_0x8009, …` (data/scripts/route23.inc:120-133), or
+        // `setvar VAR_TEMP_4, LOCALID_CHARMANDER_BALL` + `removeobject
+        // VAR_TEMP_4` (PalletTown_ProfessorOaksLab/scripts.inc:1104). The ROM
+        // matches the number against the current map's own object events
+        // (`GetObjectEventIdByLocalIdAndMap`, src/event_object_movement.c), so
+        // a number this map does not carry names nothing (M756).
+        if token.starts_with("VAR_") {
+            return match self.npc_by_local_id_number(self.vars.get(token)) {
+                Some(i) => ScriptObject::Npc(i),
+                None => ScriptObject::None,
+            };
+        }
         match self.scene_object(token) {
             Some(i) => ScriptObject::Npc(i),
             None => match self.local_id_name(token) {
@@ -16308,6 +16322,23 @@ money: 3000,
                 None => ScriptObject::None,
             },
         }
+    }
+
+    /// `GetObjectEventIdByLocalIdAndMap` (src/event_object_movement.c): the map
+    /// object whose `LOCALID_*` *number* this is. The header numbers a map's
+    /// objects by their 1-based order (`local_ids.rs`), and the scripts reach
+    /// for that form when a var carries the id; `LOCALID_PLAYER`/`LOCALID_NONE`
+    /// are 0 and name no object here (the player has its own token).
+    fn npc_by_local_id_number(&self, number: u16) -> Option<usize> {
+        if number == 0 {
+            return None;
+        }
+        self.npcs.iter().position(|n| {
+            n.local_id
+                .as_deref()
+                .and_then(firered_data::local_ids::number_of)
+                == Some(number)
+        })
     }
 
     /// The League's ending scene (`IndigoPlateau_Exterior/scripts.inc:24-84`,
@@ -16619,6 +16650,21 @@ money: 3000,
                 | "SeafoamIslands_B4F_EventScript_UpwardCurrent"
                 | "MtMoon_B2F_EventScript_MiguelTrigger"
         ) && firered_data::object_scripts::is_trigger_runnable(script)
+        {
+            return self.start_script(script, None);
+        }
+        // Route 22's gatehouse and Route 23's seven checkpoints (M756): each
+        // guard trigger carries its own tier — `setvar VAR_TEMP_1, N`,
+        // `setvar VAR_0x8009, LOCALID_…_BADGE_GUARD`, `bufferstdstring STR_VAR_1,
+        // STDSTRING_…_BADGE`, then the shared check
+        // (data/scripts/route23.inc:115-198) — so the port's tier table and its
+        // two hand-written lines are gone: a recognition plays the fanfare, a
+        // refusal boos and walks the player one tile back down. The rows are
+        // armed by `VAR_MAP_SCENE_ROUTE23` (`coord_armed`), and the scripts push
+        // it themselves with `copyvar VAR_MAP_SCENE_ROUTE23, VAR_TEMP_1` — the
+        // same chain the hand-written version kept by hand.
+        if matches!(self.map.name(), "Route22_NorthEntrance" | "Route23")
+            && firered_data::object_scripts::is_trigger_runnable(script)
         {
             return self.start_script(script, None);
         }
@@ -17607,115 +17653,13 @@ money: 3000,
         }
     }
 
-    /// The checkpoint tier a guard or trigger script belongs to, or `None` for
-    /// everything else. Route 23's own guards run tiers 2..8
-    /// (`Route23_EventScript_<X>BadgeGuard{,Trigger}`), the Route 22 gatehouse
-    /// guard is tier 1 (`Route22_NorthEntrance/scripts.inc:4-17`).
-    fn badge_guard_tier(script: &str) -> Option<usize> {
-        const NAMES: [&str; 7] = [
-            "Cascade", "Thunder", "Rainbow", "Soul", "Marsh", "Volcano", "Earth",
-        ];
-        let body = script.strip_suffix("Trigger").unwrap_or(script);
-        if let Some(rest) = body.strip_suffix("BadgeGuard") {
-            for (i, name) in NAMES.iter().enumerate() {
-                if rest.ends_with(name) {
-                    return Some(i + 2);
-                }
-            }
-        }
-        // The gatehouse guard shares the Boulder Badge's own label.
-        if script.starts_with("Route22_NorthEntrance_EventScript_BoulderBadgeGuard") {
-            return Some(1);
-        }
-        None
-    }
-
-    /// `VAR_MAP_SCENE_ROUTE23` (0x405F): the highest tier the guards have
-    /// recognized (0 before the Route 22 gatehouse). It is a save-block var,
-    /// so the chain survives map loads and saves — exactly like the decomp's
-    /// `copyvar VAR_MAP_SCENE_ROUTE23, VAR_TEMP_1` writes
-    /// (`data/scripts/route23.inc:109-114`).
-    fn route23_scene(&self) -> usize {
-        self.vars.get("VAR_MAP_SCENE_ROUTE23") as usize
-    }
-
-    /// `copyvar VAR_MAP_SCENE_ROUTE23, VAR_TEMP_1` — the guards remember the
-    /// tier they have already waved through.
-    fn recognize_badge(&mut self, tier: usize) {
-        if self.route23_scene() < tier {
-            self.vars.set("VAR_MAP_SCENE_ROUTE23", tier as u16);
-        }
-    }
-
-    /// The missing-badge line. Tier 1 is the odd one out: the BOULDER gate has
-    /// its own pair of boxes (`Route23_EventScript_MissingBoulderBadge{,Trigger}`,
-    /// data/scripts/route23.inc:1-7 / :173-180), while tiers 2..8 all share
-    /// `Text_OnlyPassWithBadgeDontHaveYet` (`data/text/route23.inc:20-27`).
-    fn badge_refusal(tier: usize) -> String {
-        let (name, _) = FireRedGame::BADGE_CHECKPOINTS[tier - 1];
-        if tier == 1 {
-            format!(
-                "Only truly skilled TRAINERS are\nallowed through.\\pYou don't have the {name}\nyet!\\pRules are rules.\nI can't let you pass."
-            )
-        } else {
-            format!(
-                "You can pass here only if you have\nthe {name}.\\pYou don't have the {name}\nyet.\\pYou have to have it to get to\nthe POKéMON LEAGUE."
-            )
-        }
-    }
-
-    /// And the recognition line, which splits the same way: Boulder's is
-    /// `Text_OhThatsBadgeGoRightAhead` with the level-up fanfare
-    /// (`Route23_EventScript_RecognizeBoulderBadge{,Trigger}`), the rest read
-    /// out `Text_OnlyPassWithBadgeOhGoAhead` (`:109-114`, `:187-192`).
-    fn badge_recognized_line(tier: usize) -> String {
-        let (name, _) = FireRedGame::BADGE_CHECKPOINTS[tier - 1];
-        if tier == 1 {
-            format!("Oh! That is the {name}!\nGo right ahead.")
-        } else {
-            format!(
-                "You can pass here only if you have\nthe {name}.\\pOh! That is the {name}!\\pOkay, then.\nPlease, go right ahead."
-            )
-        }
-    }
-
-    /// A badge guard's on-demand check (`Route23_EventScript_BadgeGuard` and
-    /// the gatehouse's own copy): the decomp's
-    /// `goto_if_ge VAR_MAP_SCENE_ROUTE23, VAR_TEMP_1` shortcut first, then the
-    /// badge test for this tier's `FLAG_BADGE0N_GET`.
-    fn badge_guard_talk(&mut self, tier: usize) {
-        let (_, leader) = Self::BADGE_CHECKPOINTS[tier - 1];
-        if self.route23_scene() >= tier {
-            self.dialogue = Some(Dialogue::new(&Self::badge_recognized_line(tier)));
-            return;
-        }
-        if !self.defeated_trainers.iter().any(|t| t == leader) {
-            self.dialogue = Some(Dialogue::new(&Self::badge_refusal(tier)));
-            return;
-        }
-        self.recognize_badge(tier);
-        self.dialogue = Some(Dialogue::new(&Self::badge_recognized_line(tier)));
-    }
-
-    /// A checkpoint trigger (`Route23_EventScript_<X>BadgeGuardTrigger`,
-    /// data/scripts/route23.inc:115-198): it only runs once the previous tier
-    /// has been recognized (the coord event's `VAR_MAP_SCENE_ROUTE23` index),
-    /// turns the guard around, and either recognizes the badge or refuses and
-    /// walks the player one step back down.
-    fn badge_guard_trigger(&mut self, tier: usize, armed: bool) {
-        if !armed {
-            return;
-        }
-        let (_, leader) = Self::BADGE_CHECKPOINTS[tier - 1];
-        if self.defeated_trainers.iter().any(|t| t == leader) {
-            self.recognize_badge(tier);
-            self.dialogue = Some(Dialogue::new(&Self::badge_recognized_line(tier)));
-            return;
-        }
-        self.dialogue = Some(Dialogue::new(&Self::badge_refusal(tier)));
-        self.push_player_back(Direction::Up);
-    }
-
+    /// The badge checkpoints' tier table used to live here (`badge_guard_tier`
+    /// + `…_talk` / `…_trigger` and their two hand-written lines). Since M756
+    /// the guard object scripts and their triggers are compiled scripts of
+    /// their own — each carries its tier, the buffered badge name and the
+    /// shared check (data/scripts/route23.inc:1-198) — so the only thing left
+    /// of the port's version is `BADGE_CHECKPOINTS`, which the badge-flag fold
+    /// in `has_flag` reads.
     /// Fuchsia's MOVE DELETER (`FuchsiaCity_House3_EventScript_MoveDeleter`):
     /// the greeting asks whether to make one POKéMON forget a move; YES opens
     /// the party page for its "which POKéMON?" step.
@@ -20941,18 +20885,22 @@ money: 3000,
     /// The eight badge gates on the way to the POKéMON LEAGUE
     /// (`data/scripts/route23.inc`): the guard's badge and the leader whose
     /// defeat earns it. Tier 1 (BOULDER) is the Route 22 gatehouse guard
-    /// (`Route22_NorthEntrance_EventScript_BadgeGuard`), tiers 2..8 are Route
-    /// 23's own checkpoints (`Route23_EventScript_<X>BadgeGuard`); the badge
-    /// names are the decomp's `STDSTRING_*` (`data/text/route23.inc`).
+    /// (`Route22_NorthEntrance_EventScript_BoulderBadgeGuard`), tiers 2..8 are
+    /// Route 23's own checkpoints (`Route23_EventScript_<X>BadgeGuard`).
+    ///
+    /// M756 起这份表只剩"哪枚徽章是哪位馆主"这一列有用：名子的拼写按原作的
+    /// `STDSTRING_*_BADGE`（`src/strings.c:557-564`，是**不带空格**的
+    /// "BOULDERBADGE"），而守卫的台词与判断早已是脚本自己的；`has_flag` 的
+    /// 徽章折叠读的是第二位。
     const BADGE_CHECKPOINTS: &[(&str, &str)] = &[
-        ("BOULDER BADGE", "LEADER_BROCK"),
-        ("CASCADE BADGE", "LEADER_MISTY"),
-        ("THUNDER BADGE", "LEADER_LT_SURGE"),
-        ("RAINBOW BADGE", "LEADER_ERIKA"),
-        ("SOUL BADGE", "LEADER_KOGA"),
-        ("MARSH BADGE", "LEADER_SABRINA"),
-        ("VOLCANO BADGE", "LEADER_BLAINE"),
-        ("EARTH BADGE", "LEADER_GIOVANNI"),
+        ("BOULDERBADGE", "LEADER_BROCK"),
+        ("CASCADEBADGE", "LEADER_MISTY"),
+        ("THUNDERBADGE", "LEADER_LT_SURGE"),
+        ("RAINBOWBADGE", "LEADER_ERIKA"),
+        ("SOULBADGE", "LEADER_KOGA"),
+        ("MARSHBADGE", "LEADER_SABRINA"),
+        ("VOLCANOBADGE", "LEADER_BLAINE"),
+        ("EARTHBADGE", "LEADER_GIOVANNI"),
     ];
 
     /// Gym statue plaques: the board lists the winning trainers once the
@@ -22470,10 +22418,10 @@ money: 3000,
             if !Self::coord_armed(&ce, &self.vars) {
                 continue;
             }
-            if let Some(tier) = ce.script.as_deref().and_then(Self::badge_guard_tier) {
-                self.badge_guard_trigger(tier, true);
-                return;
-            }
+            // The badge-guard checkpoints used to be answered here (the tier
+            // table + `badge_guard_trigger`); their scripts are the port's own
+            // since M756, so they go through `run_coord_script` like every
+            // other tile.
             if let Some(script) = ce.script.clone() {
                 if self.run_coord_script(&script) {
                     return;
@@ -29939,6 +29887,32 @@ mod tests {
                 break;
             }
             if g.dialogue.is_some() {
+                press(g, GbButton::A);
+            } else {
+                idle_frames(g, 1);
+            }
+        }
+        said
+    }
+
+    /// `drive_scene` for the scenes that park on `waitbuttonpress` with no box
+    /// up (a badge guard's fanfare after the recognition line, the Mart clerk
+    /// between two boxes): `drive_scene` only presses while a box is on screen,
+    /// and this wait has none, so it would idle there forever. Every other
+    /// frame gets a press — which is also what an impatient player does.
+    fn drive_scene_pressing(g: &mut FireRedGame, budget: usize) -> Vec<String> {
+        let mut said: Vec<String> = Vec::new();
+        for i in 0..budget {
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text().to_string();
+                if said.last() != Some(&t) {
+                    said.push(t);
+                }
+            }
+            if g.script_run.is_none() && g.dialogue.is_none() {
+                break;
+            }
+            if g.dialogue.is_some() || i % 2 == 0 {
                 press(g, GbButton::A);
             } else {
                 idle_frames(g, 1);
@@ -43099,6 +43073,41 @@ mod tests {
         assert_ne!(g.actor.tile(), start, "the player stands up");
     }
 
+    /// `setvar VAR_0x8009, LOCALID_CASCADE_BADGE_GUARD` + `applymovement
+    /// VAR_0x8009, …` (data/scripts/route23.inc:120-133): the object handle
+    /// that is a **var holding a LOCALID number** — the second form
+    /// `local_ids.rs` documents. The ROM matches the number against the
+    /// current map's own object events (`GetObjectEventIdByLocalIdAndMap`,
+    /// src/event_object_movement.c); the Route 22/23 guard triggers are what
+    /// needs it (M756).
+    #[test]
+    fn a_var_held_local_id_names_an_object() {
+        let mut g = game_on("Route23", 15, 150);
+        let guard = firered_data::local_ids::number_of("LOCALID_CASCADE_BADGE_GUARD")
+            .expect("the header names the guard");
+        g.vars.set("VAR_0x8009", guard);
+        match g.script_object_arg("VAR_0x8009", None) {
+            ScriptObject::Npc(i) => assert_eq!(
+                g.npcs[i].local_id.as_deref(),
+                Some("LOCALID_CASCADE_BADGE_GUARD"),
+                "the number names the map's own object"
+            ),
+            _ => panic!("the var handle did not resolve"),
+        }
+        // A number this map does not carry — and 0 (`LOCALID_PLAYER`) — names
+        // nothing, the way the ROM's scan finds no row to match.
+        g.vars.set("VAR_0x8009", 250);
+        assert!(matches!(
+            g.script_object_arg("VAR_0x8009", None),
+            ScriptObject::None
+        ));
+        g.vars.set("VAR_0x8009", 0);
+        assert!(matches!(
+            g.script_object_arg("VAR_0x8009", None),
+            ScriptObject::None
+        ));
+    }
+
     /// Badge gates: the Viridian Gym refuses without seven other badges, and
     /// the Route 22 gatehouse runs the league checkpoint chain — the guard
     /// there wants the BOULDER BADGE only, and recognizing it arms Route 23's
@@ -43111,12 +43120,17 @@ mod tests {
         assert_eq!(g.map.name(), "ViridianCity", "gym locked");
         assert!(g.notice.as_deref().unwrap_or("").contains("locked"));
         // The gatehouse guard's checkpoint sits on (7,2): walking onto it
-        // without the BOULDER BADGE is refused and pushed back down.
+        // without the BOULDER BADGE is refused and pushed back down. The
+        // trigger is its own script now (M756): its box waits for a press,
+        // then the guard's own `applymovement …WalkDown` walks the player off
+        // the row.
         let mut g2 = game_on("Route22_NorthEntrance", 7, 3);
         step(&mut g2, GbButton::Up, STEP);
-        assert_eq!(g2.actor.tile(), (7, 3), "guard pushes the player back");
+        until_dialogue(&mut g2, 90);
         let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("BOULDER BADGE"), "{text}");
+        assert!(text.contains("BOULDERBADGE"), "{text}");
+        drive_scene(&mut g2, 400);
+        assert_eq!(g2.actor.tile(), (7, 3), "guard pushes the player back");
         assert!(
             g2.vars.get("VAR_MAP_SCENE_ROUTE23") == 0,
             "no recognition without the badge"
@@ -43130,28 +43144,39 @@ mod tests {
         // With BROCK down the same tile recognizes the badge, arms the next
         // checkpoint and lets the walk to the door through.
         g2.defeated_trainers = vec!["LEADER_BROCK".into()];
-        g2.dialogue = None; // close the refusal box
         step(&mut g2, GbButton::Up, STEP);
+        until_dialogue(&mut g2, 90);
+        let said = drive_scene_pressing(&mut g2, 400);
         assert_eq!(g2.vars.get("VAR_MAP_SCENE_ROUTE23"), 1, "BOULDER recognized");
-        let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("Oh! That is the BOULDER BADGE!"), "{text}");
-        g2.dialogue = None;
+        assert!(
+            said.join(" ").contains("Oh! That is the BOULDERBADGE!"),
+            "{said:?}"
+        );
         step(&mut g2, GbButton::Up, STEP);
         assert_eq!(g2.map.name(), "Route23", "victory road guard lets through");
         // Talking to the guard runs the same check on demand
-        // (`Route22_NorthEntrance_EventScript_BoulderBadgeGuard`).
+        // (`Route22_NorthEntrance_EventScript_BoulderBadgeGuard` — his own
+        // script since M756: he sets the tier, buffers the badge name and
+        // jumps into the shared check).
         let mut g3 = game_on("Route22_NorthEntrance", 7, 2);
         press(&mut g3, GbButton::Right); // face the guard at (8,2)
         press(&mut g3, GbButton::A);
+        until_dialogue(&mut g3, 90);
         let text = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("BOULDER BADGE"), "{text}");
-        g3.dialogue = None;
+        assert!(text.contains("BOULDERBADGE"), "{text}");
+        drive_scene(&mut g3, 400);
         g3.defeated_trainers.push("LEADER_BROCK".into());
         press(&mut g3, GbButton::A);
-        let text = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("Oh! That is the BOULDER BADGE!"), "{text}");
+        until_dialogue(&mut g3, 90);
+        let said = drive_scene_pressing(&mut g3, 400);
+        assert!(
+            said.join(" ").contains("Oh! That is the BOULDERBADGE!"),
+            "{said:?}"
+        );
         assert_eq!(g3.vars.get("VAR_MAP_SCENE_ROUTE23"), 1);
     }
+
+
 
     /// League checkpoint chain, Route 23 half (`data/scripts/route23.inc:
     /// 115-143`): the CASCADE trigger only fires once tier 1 was recognized at
@@ -43160,38 +43185,52 @@ mod tests {
     #[test]
     fn route23_badge_checkpoints_chain() {
         // Tier 1 already recognized: the CASCADE trigger (13,149) is armed.
+        // The refusal is the script's own now (M756): its box waits for a
+        // press, then the guard walks the player back down off the row.
         let mut g = game_on("Route23", 13, 150);
         g.vars.set("VAR_MAP_SCENE_ROUTE23", 1);
         step(&mut g, GbButton::Up, STEP);
-        assert_eq!(g.actor.tile(), (13, 150), "no CASCADE badge: pushed back");
+        until_dialogue(&mut g, 90);
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("CASCADE BADGE"), "{text}");
+        assert!(text.contains("CASCADEBADGE"), "{text}");
+        drive_scene_pressing(&mut g, 400);
+        // The push-back is the script's `applymovement LOCALID_PLAYER` — the
+        // player's own walk, which lands after the run lets the field go.
+        idle_frames(&mut g, 24);
+        assert_eq!(g.actor.tile(), (13, 150), "no CASCADE badge: pushed back");
         assert_eq!(g.vars.get("VAR_MAP_SCENE_ROUTE23"), 1, "still tier 1");
         // With MISTY down the same tile recognizes CASCADE and arms THUNDER.
         g.defeated_trainers.push("LEADER_MISTY".into());
-        g.dialogue = None; // close the refusal box
         step(&mut g, GbButton::Up, STEP);
+        until_dialogue(&mut g, 90);
+        let said = drive_scene_pressing(&mut g, 400);
         assert_eq!(g.vars.get("VAR_MAP_SCENE_ROUTE23"), 2, "CASCADE recognized");
-        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("Oh! That is the CASCADE BADGE!"), "{text}");
+        assert!(
+            said.join(" ").contains("Oh! That is the CASCADEBADGE!"),
+            "{said:?}"
+        );
         // Unarmed tiers stay silent: without tier 2 recognized the THUNDER
         // trigger (7,140) does not fire at all.
         let mut g2 = game_on("Route23", 7, 141);
         g2.vars.set("VAR_MAP_SCENE_ROUTE23", 1);
-        g2.dialogue = None;
         step(&mut g2, GbButton::Up, STEP);
         assert!(g2.dialogue.is_none(), "THUNDER checkpoint not armed yet");
         // …and the guard himself still answers on demand.
         let mut g3 = game_on("Route23", 15, 150);
         press(&mut g3, GbButton::Up); // face the guard at (15,149)
         press(&mut g3, GbButton::A);
+        until_dialogue(&mut g3, 90);
         let text = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("CASCADE BADGE"), "{text}");
-        g3.dialogue = None; // close the refusal box
+        assert!(text.contains("CASCADEBADGE"), "{text}");
+        drive_scene(&mut g3, 400);
         g3.defeated_trainers.push("LEADER_MISTY".into());
         press(&mut g3, GbButton::A);
-        let text = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("Oh! That is the CASCADE BADGE!"), "{text}");
+        until_dialogue(&mut g3, 90);
+        let said = drive_scene_pressing(&mut g3, 400);
+        assert!(
+            said.join(" ").contains("Oh! That is the CASCADEBADGE!"),
+            "{said:?}"
+        );
     }
 
     /// Brock's gym reward: `PewterCity_Gym_EventScript_GiveTM39` hands over
@@ -54784,12 +54823,6 @@ impl FireRedGame {
                     }
                     let ask = self.npcs[i].text.clone();
                     self.oaks_aide_interact(idx, ask);
-                    return;
-                }
-                // Route 23's badge guards (`Route23_EventScript_BadgeGuard`):
-                // the same check the checkpoint triggers run, on demand.
-                if let Some(tier) = Self::badge_guard_tier(&self.npcs[i].script) {
-                    self.badge_guard_talk(tier);
                     return;
                 }
                 // Vermilion's Oak AIDE points you at the ROUTE 2 package and
