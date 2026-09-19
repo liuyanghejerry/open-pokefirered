@@ -201,6 +201,21 @@ impl GameMap {
         Self::map_header(name).1
     }
 
+    /// The header's `allow_running` (map.json): the B-dash is refused on a map
+    /// that says no (`IsRunningDisallowed`, src/bike.c:254-262) — every indoor
+    /// map of the early game is one.
+    pub fn allow_running(name: &str) -> bool {
+        Self::map_header(name).3 == Some(true)
+    }
+
+    /// The header's `allow_cycling` (`gMapHeader.bikingAllowed`): the bike can
+    /// be mounted only where the map permits it (`Overworld_IsBikingAllowed`,
+    /// src/overworld.c:948-954; the bag's USE refuses with
+    /// `PrintNotTheTimeToUseThat`, src/item_use.c:267).
+    pub fn allow_cycling(name: &str) -> bool {
+        Self::map_header(name).4 == Some(true)
+    }
+
     /// The map header's `music` field (map.json): the `MUS_*` constant the
     /// overworld plays on entry (`GetCurrLocationDefaultMusic` → the header,
     /// src/overworld.c:996-1001 → `PlayNewMapMusic`).
@@ -208,8 +223,11 @@ impl GameMap {
         Self::map_header(name).2
     }
 
-    /// (map_type, battle_scene, music) for a map, from the one parsed index.
-    fn map_header(name: &str) -> (&'static str, &'static str, &'static str) {
+    /// (map_type, battle_scene, music, allow_running, allow_cycling) for a map,
+    /// from the one parsed index.
+    fn map_header(
+        name: &str,
+    ) -> (&'static str, &'static str, &'static str, Option<bool>, Option<bool>) {
         #[derive(serde::Deserialize)]
         struct IdxMap {
             name: String,
@@ -217,12 +235,14 @@ impl GameMap {
             ty: String,
             battle_scene: Option<String>,
             music: Option<String>,
+            allow_running: Option<bool>,
+            allow_cycling: Option<bool>,
         }
         #[derive(serde::Deserialize)]
         struct Idx {
             maps: Vec<IdxMap>,
         }
-        type Row = (&'static str, &'static str, &'static str);
+        type Row = (&'static str, &'static str, &'static str, Option<bool>, Option<bool>);
         static INDEX: std::sync::OnceLock<std::collections::HashMap<&'static str, Row>> =
             std::sync::OnceLock::new();
         let index = INDEX.get_or_init(|| {
@@ -241,14 +261,17 @@ impl GameMap {
                     );
                     let mu: &'static str =
                         Box::leak(m.music.unwrap_or_else(|| "MUS_NONE".into()).into_boxed_str());
-                    (n, (t, s, mu))
+                    (n, (t, s, mu, m.allow_running, m.allow_cycling))
                 })
                 .collect()
         });
-        index
-            .get(name)
-            .copied()
-            .unwrap_or(("MAP_TYPE_NONE", "MAP_BATTLE_SCENE_NORMAL", "MUS_NONE"))
+        index.get(name).copied().unwrap_or((
+            "MAP_TYPE_NONE",
+            "MAP_BATTLE_SCENE_NORMAL",
+            "MUS_NONE",
+            None,
+            None,
+        ))
     }
 
     /// The map name behind a `MAP_*` header id (`assets/maps/index.json`'s

@@ -5324,6 +5324,10 @@ def write_index(out_root: Path, metas: list[dict]) -> None:
                 "map_type": m["map_type"],
                 "battle_scene": m["battle_scene"],
                 "show_map_name": m["show_map_name"],
+                # The two header permissions the runtime reads (M819:
+                # `IsRunningDisallowed` / `Overworld_IsBikingAllowed`).
+                "allow_running": m["allow_running"],
+                "allow_cycling": m["allow_cycling"],
             }
             for m in metas
         ]
