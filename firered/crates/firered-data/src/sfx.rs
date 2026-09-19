@@ -336,6 +336,10 @@ pub const MUS_TITLE: u16 = 278;
 pub const MUS_PALLET: u16 = 300;
 pub const MUS_POKE_CENTER: u16 = 303;
 pub const MUS_ROUTE1: u16 = 291;
+/// `MUS_CYCLING` (include/constants/songs.h): the bike's own song —
+/// `GetOnOffBike` saves it into the `savebgm` slot while riding
+/// (src/bike.c:314-332).
+pub const MUS_CYCLING: u16 = 282;
 pub const MUS_DUMMY: u16 = 0;
 
 // ── the offline-rendered SEs (M511, widened by M555) ───────────────
@@ -740,6 +744,7 @@ mod tests {
             (MUS_PALLET, "MUS_PALLET"),
             (MUS_POKE_CENTER, "MUS_POKE_CENTER"),
             (MUS_ROUTE1, "MUS_ROUTE1"),
+            (MUS_CYCLING, "MUS_CYCLING"),
             (MUS_DUMMY, "MUS_DUMMY"),
         ] {
             assert_eq!(name_of(id), name, "id {id} is {name}");

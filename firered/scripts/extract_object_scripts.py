@@ -208,6 +208,7 @@ SPECIALS = frozenset(
     BrailleCursorToggle
     StartOldManTutorialBattle
     DoPokemonLeagueLightingEffect
+    ForcePlayerOntoBike
     EnterColosseumPlayerSpot
     GetPlayerFacingDirection
     """.split()

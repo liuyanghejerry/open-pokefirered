@@ -1665,6 +1665,55 @@ def fishing_old_rod(s):
     require(g.st()["map"] == "VermilionCity", "still on the dock")
 
 
+@case("cycling-road-gate-forces-the-bike")
+def cycling_road_gate(s):
+    """The bicycle's own mount (M767): the gate house's lane coord events flip
+    `VAR_MAP_SCENE_ROUTE16` (in on the road / out off it), and Route 16's
+    `on_warp_into_map` table (`Route16_OnWarp`) runs `special
+    ForcePlayerOntoBike` only for the row that matches — the player comes out
+    of the door riding, with `MUS_CYCLING` on the sound bus, or on foot when
+    the lane cleared the var first."""
+    g = s.g
+    g.cmd(cmd="give_pokemon", species="CHARMANDER", level=20)
+
+    def walk_out_of_the_lane(x, trigger_y):
+        """The 1F is three rooms split by wall rows (y=6/7/9): the exits to
+        Route 16 sit at (x,3) and (x,12), and the lane triggers at
+        `(x, 11)`/`(x, 13)` — a step fires them, an arrival does not. Warp just
+        south of the trigger, step onto it, then step onto the warp tile."""
+        g.cmd(cmd="warp", map="Route16_NorthEntrance_1F", x=x, y=trigger_y + 1)
+        g.step(20)
+        g.wait("control_ready", 300)
+        g.face("up")
+        g.d.drive(["up"], frames=18)   # onto the trigger tile
+        g.step(4)
+        g.d.drive(["up"], frames=18)   # onto the warp tile
+        for _ in range(40):
+            if g.st()["map"] == "Route16":
+                break
+            g.step(10)
+        st = g.st()
+        require(st["map"] == "Route16",
+                f"never got out of the gate: {st['map']} at {st['x']},{st['y']}")
+        return st
+
+    # The exit lane (x=11): the trigger there is `EventScript_SetExitingCyclingRoad`
+    # (it fires on `VAR_MAP_SCENE_ROUTE16 == 1`), so with the road state unset it
+    # leaves the var at 0 — the warp table then matches no row and runs nothing,
+    # and the player walks out on foot (a table has no default body).
+    st = walk_out_of_the_lane(11, 13)
+    require(not st["riding"], "the exit lane leaves the player on foot")
+    s.observe("out on foot")
+
+    # The road's lane (x=1): `EventScript_SetEnteringCyclingRoad` sets the var
+    # to 1, and the same door then forces the bike on with the bike's song.
+    st = walk_out_of_the_lane(1, 13)
+    require(st["riding"], "the road's gate forces the bike on")
+    songs = [e["name"] for e in st["sfx"]]
+    require("MUS_CYCLING" in songs, f"the bike's song never played: {songs[-4:]}")
+    s.observe("riding out of the gate")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--only", help="comma-separated case IDs")

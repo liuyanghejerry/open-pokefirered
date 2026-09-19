@@ -66,11 +66,11 @@ PRINTED 语义），效果落在夺取者/原使用者；无余项 |
 
 | # | 机制 | 状态 | 备注 |
 |---|------|------|------|
-| 1 | 移动：跑步鞋/冰面/推石/水流/连接地图 | ✅ | 自行车恒速近似（原作有加速状态机，已记录 M148） |
+| 1 | 移动：跑步鞋/冰面/推石/水流/连接地图 | ✅ | 自行车恒速近似（原作有加速状态机，已记录 M148）；上/下车照 `FieldUseFunc_Bike`+`GetOnOffBike` 落地（M767：背包 USE、`SE_BIKE_BELL`、`MUS_CYCLING` 进 savebgm、`ForcePlayerOntoBike`，见 docs/regression-m767） |
 | 2 | **elevation 层（台阶/跨层）** | ✅ 落地（M370） | `GameMap::elevation_at`（bits 12-15）+ `IsElevationMismatchAt` 移植（0/15 无约束、非零须一致）→ 水面（elev 1）对陆地（elev 3）封死，SURF 语义保留；顺带 `IsMetatileDirectionallyImpassable`（0x30-0x37 单向障碍，334 格可行走者）与 debug 网格全水族标 `~`。**残**：台阶 `MB_JUMP_*`（1042 格）仍是硬墙，需 2 格跳移动机制 |
 | 3 | HM 野外技 | ✅ 8/8（M305 收官/M312 补完） | ✅ CUT/SURF/STRENGTH/碎岩/FLY（M299）/WATERFALL（M303）/DIG+脱出绳+Teleport（M304）/**SWEET_SCENT**（M305：当格强制遇敌 roll，SweetScentWildEncounter）/**SOFTBOILED**（M305：目标回复 lead 半血）/亲密度步数加成（128/256/512 三档）|；**FLASH（M312）**：requires_flash 暗图（仅 RockTunnel 两张）绘制半径 24px 光圈遮罩（sFlashLevelToRadius level 4），HM05 点亮 FLAG_SYS_FLASH_ACTIVE 全程持续、出洞/Teleport/Dig/白灭清除（overworld.c 语义） |
 | 4 | 遇敌表/遇敌率/repel | ✅ | 12 槽权重、rate*16、repel 全对齐 |
-| 5 | 钓鱼 | ⚠️ | 表格与 roll 对齐；原作咬钩时机小游戏简化为即掷 |
+| 5 | 钓鱼 | ✅（M766 全链） | `Task_Fishing` 的 16 状态机（60 帧等待、20 帧一个点、`Random() % 10 + 4`、`Random() & 1` 的咬钩硬币）、三句原串与 12 像素点距、`FieldUseFunc_Rod`/`CanFish`、`GenerateFishingEncounter`（无率检验）、`GAME_STAT_FISHING_CAPTURES`；玩家钓鱼动画仍缺（docs/regression-m766） |
 | 6 | **三圣兽游走 roamer** | ✅（M296 全规格） | firered-data/roamer.rs：sRoamerLocations 25 邻接集原表、按 starter 定物种（Raikou/Entei/Suicune）、Lv50 随机 IV；RoamerMove（1/16 跳集 + 集内步进 + 前2图回避）与 RoamerMoveToOtherLocationSet（warp 必跳）双模式；入网触发=一号岛 Network Machine 装宝石场景（原作 scripts.inc 同点）；遭遇=当图 rate 通过后 25%（TryStartRoamerEncounter）；HP/状态跨战携带（UpdateRoamerHPStatus），胜/捕即 SetRoamerInactive |
 | 7 | **bg 隐藏道具** | ❌ **零消费（新发现）** | assets/maps 有 183 条 `"type":"hidden_item"`，game.rs 对该类型 0 处消费；A 键只认 NPC |
 | 8 | **Itemfinder 探宝器** | ❌ | 道具在包、无使用逻辑 |
