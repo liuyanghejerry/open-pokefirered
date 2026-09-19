@@ -105,6 +105,40 @@ const DUST_FRAMES: u32 = 24;
 /// (0x40 bytes each).
 const DUST_FRAME_BYTES: usize = 0x40;
 
+/// The field move's "show mon" beat (`Task_ShowMon_Outdoors`,
+/// src/field_effect.c:2601-2730, plus `Task_FieldEffectShowMon_*`,
+/// src/fldeff_rocksmash.c:39-96): the player's own toss pose first, then a
+/// streak wipe that opens from a dot in the middle of the screen, the party mon
+/// sliding in from the right edge, crying and sliding back out, and the wipe
+/// closing again. `waitstate` waits for the whole thing.
+#[derive(Debug, Clone)]
+struct ShowMonEffect {
+    /// The member whose front picture slides in (`gFieldEffectArguments[0]`).
+    mon: usize,
+    /// Frames of the player's toss pose still to play
+    /// (`MOVEMENT_ACTION_START_ANIM_IN_DIRECTION`, `sAnim_FieldMove`:
+    /// 4+4+4+4+8 = 24).
+    toss: u32,
+    /// Which of the ROM's seven `ShowMonEffect_Outdoors_*` steps is running.
+    step: u8,
+    /// The window rectangle (left, top, right, bottom) in screen pixels — the
+    /// ROM's WIN0, which opens from a 2x2 dot at (0xF0,0x50) to the
+    /// (0,0x28)-(0xF1,0x78) band and closes back to a slit at 0x50.
+    window: (i32, i32, i32, i32),
+    /// BG0's x scroll (`VBlankCB_ShowMonEffect_Outdoors` writes it from
+    /// `task->data[5]`, which the opening step takes 16px a frame).
+    scroll: i32,
+    /// The mon sprite's screen x (`sprite->x`: 0x140 → 0x78 → past -0x40).
+    mon_x: i32,
+    /// `SpriteCB_FieldMoveMon*`'s own state: 0 sliding in, 1 holding after the
+    /// cry, 2 sliding off, 3 gone.
+    mon_step: u8,
+    /// The 30 frames the mon holds once it lands (`sprite->data[1] = 30`).
+    hold: u32,
+    /// The window is fully open (the streaks are showing).
+    open: bool,
+}
+
 /// Northward water current (Seafoam B4F): sweeps the surfer one tile north
 /// per step while the current runs (ForcedMovement_Current).
 const MB_NORTHWARD_CURRENT: u16 = 0x52;
@@ -6839,6 +6873,10 @@ pub(crate) enum ScriptOverlay {
     /// `playslotmachine` (M580): `CB2_RunSlotMachine` owns the screen until
     /// the player stands up, which is what resumes the script.
     Slots,
+    /// `dofieldeffect FLDEFF_USE_*` (M814): the field move's "show mon" beat
+    /// owns the frames until its own task ends (`ScriptContext_Enable` from the
+    /// effect's cleanup), which is what the script's `waitstate` waits for.
+    ShowMon,
     /// `ShowDaycareLevelMenu` (src/daycare.c:1531-1549, M769): the small
     /// "which POKéMON?" list over the field — the two boarded mons and EXIT,
     /// its answer in `gSpecialVar_Result` (the slot, or
@@ -9407,6 +9445,8 @@ pub struct FireRedGame {
     /// The player's walk-in-place while a boulder is pushed (M810): the
     /// direction it faces and the frames left.
     player_in_place: Option<(Direction, u32)>,
+    /// The field move's "show mon" beat in flight (M814).
+    show_mon: Option<ShowMonEffect>,
     /// Rock-Smashed rocks ("map:x:y" keys, persisted).
     /// Vermilion Gym trash-can puzzle: the (SWITCH1_ID, SWITCH2_ID) can
     /// indices for the current visit (decomp SetVermilionTrashCans,
@@ -10109,6 +10149,7 @@ money: 3000,
             boulder_push: None,
             dust: None,
             player_in_place: None,
+            show_mon: None,
             // Placeholder pair: the gym rolls its own on entry
             // (SetVermilionTrashCans never runs outside the gym).
             vermilion_switches: (1, 2),
@@ -12995,6 +13036,15 @@ money: 3000,
                     self.script_overlay = None;
                 }
                 false
+            }
+            ScriptOverlay::ShowMon => {
+                // The beat's own task (`Task_ShowMon_Outdoors`): it advances a
+                // frame at a time and clears the overlay on its last step
+                // (`FieldEffectActiveListRemove` + `ScriptContext_Enable`).
+                if self.tick_show_mon() {
+                    self.script_overlay = Some(ScriptOverlay::ShowMon);
+                }
+                true
             }
             // `Task_HandleDaycareLevelMenuInput` (src/daycare.c:1498-1529): the
             // list's three rows (the two boarded mons, then EXIT at id 5);
@@ -17915,19 +17965,167 @@ money: 3000,
             });
             return true;
         }
-        matches!(
+        // The field moves' own "show mon" beat (M814): every `FldEff_Use*`
+        // starts with `CreateFieldEffectShowMon` (src/fldeff_cut.c:171,
+        // fldeff_rocksmash.c:108, fldeff_strength.c:29, fldeff_flash.c:177,
+        // fldeff_teleport.c:35, fldeff_dig.c:31, fldeff_sweetscent.c:46), and
+        // two of them count the use while they are at it.
+        if let Some(stat) = match effect {
+            "FLDEFF_USE_CUT_ON_TREE" | "FLDEFF_USE_CUT_ON_GRASS" => Some("GAME_STAT_USED_CUT"),
+            "FLDEFF_USE_ROCK_SMASH" => Some("GAME_STAT_USED_ROCK_SMASH"),
+            _ => None,
+        } {
+            self.game_stats.increment(stat);
+        }
+        if matches!(
             effect,
             // The three obstacle effects whose *own* scripts do the visible
             // work in the port too (`EventScript_CutTree` / `_StrengthBoulder`
             // follow up with `applymovement` + `removeobject`, which the port
-            // plays — the effect itself is the ROM's shake animation). The
-            // rest (SURF / WATERFALL / DIVE / FLASH / …) drive field state the
-            // port only has on its button paths, so they stop the run here
-            // instead of silently doing nothing.
-            "FLDEFF_USE_CUT_ON_TREE" | "FLDEFF_USE_ROCK_SMASH" | "FLDEFF_USE_STRENGTH"
+            // plays). The rest (SURF / WATERFALL / DIVE / FLASH / …) drive
+            // field state the port only has on its button paths, so they stop
+            // the run here instead of silently doing nothing.
+            "FLDEFF_USE_CUT_ON_TREE"
+                | "FLDEFF_USE_ROCK_SMASH"
+                | "FLDEFF_USE_STRENGTH"
+                | "FLDEFF_USE_TELEPORT"
+                | "FLDEFF_USE_DIG"
+                | "FLDEFF_SWEET_SCENT"
                 // (FLDEFF_POKECENTER_HEAL is started below, not accepted as
                 // a no-op: it is the balls-on-the-machine animation.)
-        ) || self.start_icon_effect(effect)
+        ) {
+            self.start_show_mon();
+            return true;
+        }
+        self.start_icon_effect(effect)
+    }
+
+    /// `CreateFieldEffectShowMon` (src/fldeff_rocksmash.c:39-43): the party
+    /// member the script named (`setfieldeffectargument 0, VAR_RESULT`, or the
+    /// page's own cursor for the party-menu entry) is the one that comes out.
+    fn start_show_mon(&mut self) {
+        let mon = self
+            .field_effect_args
+            .get(&0)
+            .copied()
+            .map(usize::from)
+            .unwrap_or(0)
+            .min(self.party.len().saturating_sub(1));
+        self.show_mon = Some(ShowMonEffect {
+            mon,
+            toss: 24, // `sAnim_FieldMove`: 4+4+4+4+8
+            step: 0,
+            window: (0xF0, 0x50, 0xF1, 0x51),
+            scroll: 0,
+            mon_x: 0x140,
+            mon_step: 0,
+            hold: 0,
+            open: false,
+        });
+        self.script_overlay = Some(ScriptOverlay::ShowMon);
+    }
+
+    /// One frame of the beat; `false` once it is over (the ROM's
+    /// `FieldEffectActiveListRemove` + `ScriptContext_Enable`).
+    fn tick_show_mon(&mut self) -> bool {
+        let Some(mut e) = self.show_mon.take() else {
+            return false;
+        };
+        // `Task_FieldEffectShowMon_WaitPlayerAnim`: nothing else starts until
+        // the player's toss is through.
+        if e.toss > 0 {
+            e.toss -= 1;
+            self.show_mon = Some(e);
+            return true;
+        }
+        match e.step {
+            // `ShowMonEffect_Outdoors_1`: the window starts as a 2x2 dot in
+            // the middle of the screen.
+            0 => {
+                e.window = (0xF0, 0x50, 0xF1, 0x51);
+                e.step = 1;
+            }
+            // `…_2`: the streaks go into BG0 — the port's assets are loaded,
+            // so this is the one frame the ROM spends copying them.
+            1 => {
+                e.step = 2;
+            }
+            // `…_3`: the window opens 16px a frame to the left and 2px up and
+            // down, to the (0,0x28)-(0xF1,0x78) band — the streaks sweep with
+            // it.
+            2 => {
+                let (l, t, r, b) = e.window;
+                let l = (l - 16).max(0);
+                let t = (t - 2).max(0x28);
+                let b = (b + 2).min(0x78);
+                e.window = (l, t, r, b);
+                e.scroll -= 16;
+                if l == 0 && t == 0x28 && b == 0x78 {
+                    e.open = true;
+                    e.step = 3;
+                }
+            }
+            // `…_4` + `SpriteCB_FieldMoveMonSlideOnscreen/WaitAfterCry/
+            // SlideOffscreen`: in 20px a frame to x = 0x78, hold 30 frames with
+            // the cry, then out to past -0x40.
+            3 => match e.mon_step {
+                0 => {
+                    e.mon_x -= 20;
+                    e.scroll -= 16; // `…_4` scrolls BG0 while the mon slides
+                    if e.mon_x <= 0x78 {
+                        e.mon_x = 0x78;
+                        e.mon_step = 1;
+                        e.hold = 30;
+                        if let Some(mon) = self.party.get(e.mon) {
+                            let species = mon.species.clone();
+                            let mode = firered_data::cries::mode_for(
+                                mon.hp,
+                                mon.max_hp,
+                                mon.status.is_some(),
+                            );
+                            self.sfx.cry(&species, mode, 0);
+                        }
+                    }
+                }
+                1 => {
+                    e.scroll -= 16;
+                    if e.hold > 0 {
+                        e.hold -= 1;
+                    } else {
+                        e.mon_step = 2;
+                    }
+                }
+                2 => {
+                    e.mon_x -= 20;
+                    e.scroll -= 16;
+                    if e.mon_x < -0x40 {
+                        e.mon_step = 3;
+                        e.open = false;
+                        e.step = 4;
+                    }
+                }
+                _ => {}
+            },
+            // `…_5`: the window closes back to the 0x50 slit, 6px a frame.
+            4 => {
+                e.scroll -= 16; // `…_5` keeps sweeping while it closes
+                let (l, t, r, b) = e.window;
+                let t = (t + 6).min(0x50);
+                let b = (b - 6).max(0x51);
+                e.window = (l, t, r, b);
+                if t == 0x50 && b == 0x51 {
+                    e.step = 5;
+                }
+            }
+            // `…_6` / `…_7`: BG0 cleared, the window restored, the sprite
+            // freed — the beat is over.
+            _ => {
+                self.show_mon = None;
+                return false;
+            }
+        }
+        self.show_mon = Some(e);
+        true
     }
 
     /// The emote-bubble field effects (`FldEff_SmileyFaceIcon`,
@@ -20778,7 +20976,7 @@ money: 3000,
 
     /// What the running script's overlay is, for tests (and the debug dump):
     /// "party", "list_menu", "seagallop", "ferry", "trade", "naming",
-    /// "tower_board", "slots" or "daycare_level".
+    /// "tower_board", "slots", "show_mon" or "daycare_level".
     pub fn script_overlay_kind(&self) -> Option<&'static str> {
         match &self.script_overlay {
             Some(ScriptOverlay::PartyPick) => Some("party"),
@@ -20789,6 +20987,7 @@ money: 3000,
             Some(ScriptOverlay::Naming { .. }) => Some("naming"),
             Some(ScriptOverlay::TowerBoard) => Some("tower_board"),
             Some(ScriptOverlay::Slots) => Some("slots"),
+            Some(ScriptOverlay::ShowMon) => Some("show_mon"),
             Some(ScriptOverlay::DaycareLevel { .. }) => Some("daycare_level"),
             Some(ScriptOverlay::DeleterSummary) => Some("deleter_summary"),
             None => None,
@@ -26005,7 +26204,44 @@ money: 3000,
         }
     }
 
-    fn draw_player(&self, fb: &mut FrameBuffer, cam_x: i32, cam_y: i32) {        let (frame, hflip) = self.player_frame();
+    fn draw_player(&self, fb: &mut FrameBuffer, cam_x: i32, cam_y: i32) {
+        // The field move's own toss (`MOVEMENT_ACTION_START_ANIM_IN_DIRECTION`,
+        // M814): `sAnim_FieldMove`'s 4+4+4+4+8 frames from the player's
+        // field-move pictures.
+        if let Some(e) = self.show_mon.as_ref() {
+            if e.toss > 0 {
+                let elapsed = 24 - e.toss;
+                let frame = match elapsed {
+                    0..=3 => 0,
+                    4..=7 => 1,
+                    8..=11 => 2,
+                    12..=15 => 3,
+                    _ => 4,
+                };
+                let sheet = firered_data::maps::SpriteSheet::player_field_move();
+                let screen_x = self.actor.px().round() as i32 - cam_x;
+                let screen_y = self.actor.py().round() as i32 - cam_y - MT;
+                for fy in 0..PLAYER_FRAME_H {
+                    let py = screen_y + fy as i32;
+                    if py < 0 || py >= SCREEN_H {
+                        continue;
+                    }
+                    for fx in 0..PLAYER_FRAME_W {
+                        let c = sheet.pixel(frame, fx, fy);
+                        if c.a == 0 {
+                            continue;
+                        }
+                        let px = screen_x + fx as i32;
+                        if px < 0 || px >= SCREEN_W {
+                            continue;
+                        }
+                        fb.set_pixel(px as u32, py as u32, c);
+                    }
+                }
+                return;
+            }
+        }
+        let (frame, hflip) = self.player_frame();
         // 16×32 sprite: the lower 16px sits on the foot tile, the head extends
         // one tile up. Foot tile renders at (pos - cam); sprite top-left is 16px up.
         let screen_x = self.actor.px().round() as i32 - cam_x;
@@ -26099,6 +26335,83 @@ money: 3000,
                 }
                 let c = pal[v as usize];
                 fb.set_pixel(px as u32, py as u32, Rgba::rgb(c[0], c[1], c[2]));
+            }
+        }
+    }
+
+    /// The field move's "show mon" beat (M814): the streaks layer inside the
+    /// ROM's window (BG0, `STREAKS_GFX` + its 10x32 tilemap, scrolled 16px a
+    /// frame) and the party member's front picture sliding across it
+    /// (`InitFieldMoveMonSprite` puts it at (0x78, 0x50) once it lands).
+    fn draw_show_mon(&self, fb: &mut FrameBuffer) {
+        let Some(e) = self.show_mon.as_ref() else {
+            return;
+        };
+        let (left, top, right, bottom) = e.window;
+        if e.open {
+            let gfx = firered_data::field_effects_gen::STREAKS_GFX;
+            let map = firered_data::field_effects_gen::STREAKS_MAP;
+            let pal = firered_data::field_effects_gen::STREAKS_PALETTE;
+            for y in top.max(0)..=bottom.min(SCREEN_H - 1) {
+                // `LoadFieldMoveStreaksTilemapToVram` writes the tilemap's
+                // rows 10..19 (screen y 0x50-0x9F), so everything above that is
+                // the cleared half — transparent. The file the extractor keeps
+                // is exactly those 320 entries.
+                let row = y / 8;
+                if row < 10 {
+                    continue;
+                }
+                for x in left.max(0)..=right.min(SCREEN_W - 1) {
+                    let col = ((x + e.scroll).rem_euclid(32 * 8)) / 8;
+                    let entry = (((row - 10) * 32 + col) as usize) * 2;
+                    if entry + 1 >= map.len() {
+                        continue;
+                    }
+                    let tile = u16::from_le_bytes([map[entry], map[entry + 1]]) as usize & 0x3FF;
+                    let fx = ((x + e.scroll).rem_euclid(8)) as usize;
+                    let fy = (y % 8) as usize;
+                    let o = tile * 32 + fy * 4 + fx / 2;
+                    if o >= gfx.len() {
+                        continue;
+                    }
+                    let b = gfx[o];
+                    let v = if fx % 2 == 0 { b >> 4 } else { b & 0xF };
+                    if v == 0 {
+                        continue; // BG colour 0 is transparent
+                    }
+                    let c = pal[v as usize];
+                    fb.set_pixel(x as u32, y as u32, Rgba::rgb(c[0], c[1], c[2]));
+                }
+            }
+        }
+        // The mon (`SpriteCB_FieldMoveMon*`'s sprite->x, screen coordinates):
+        // its 64x64 front picture, from the party member's species.
+        if let Some(mon) = self.party.get(e.mon) {
+            if let Some(art) = firered_data::icons::IconDb::shared().front_for(
+                &mon.species,
+                mon.personality,
+            ) {
+                for py in 0..64i32 {
+                    let y = 0x50 + py;
+                    if y < 0 || y >= SCREEN_H {
+                        continue;
+                    }
+                    for px in 0..64i32 {
+                        let x = e.mon_x + px;
+                        if x < 0 || x >= SCREEN_W {
+                            continue;
+                        }
+                        let o = (py * 64 + px) as usize * 4;
+                        if art[o + 3] == 0 {
+                            continue;
+                        }
+                        fb.set_pixel(
+                            x as u32,
+                            y as u32,
+                            Rgba::new(art[o], art[o + 1], art[o + 2], 255),
+                        );
+                    }
+                }
             }
         }
     }
@@ -34442,6 +34755,92 @@ mod tests {
         }
         press(g, GbButton::A);
         idle_frames(g, 2);
+    }
+
+    /// M814：秘传技都从「放出宝可梦」那一拍开始（`Task_ShowMon_Outdoors`，
+    /// src/field_effect.c:2601-2730 + `Task_FieldEffectShowMon_*`，
+    /// src/fldeff_rocksmash.c:39-96）：玩家先做 24 帧投掷姿势，接着窗口从屏幕正中
+    /// 一个 2×2 的点擦开（每帧左扩 16px、上下各 2px），宝可梦前图从 x=320 每帧
+    /// 20px 滑到 120、停 30 帧（带叫声）再滑出，最后窗口收拢回中缝。`waitstate`
+    /// 全程等它，收尾才轮到 `EventScript_CutTreeDown`；CUT / ROCK SMASH 也在这
+    /// 一拍里记一次 `GAME_STAT_USED_*`。
+    #[test]
+    fn a_field_move_opens_with_the_show_mon_beat() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("CeruleanCity", 26, 33);
+        g.party[0].moves.push(("CUT".to_string(), 10));
+        g.set_flag("FLAG_BADGE02_GET");
+        press(&mut g, GbButton::Up); // face the tree
+        press(&mut g, GbButton::A); // the tree's own script
+        let mut steps: Vec<u8> = Vec::new();
+        let mut mon_xs: Vec<i32> = Vec::new();
+        let mut open_frames: Vec<Vec<u8>> = Vec::new();
+        let mut saw_toss = false;
+        for _ in 0..400 {
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A); // the ask, then the "used CUT!" line
+            } else {
+                pump_frames(&mut g, 1);
+            }
+            let Some((step, toss, mon_x, open)) = g
+                .show_mon
+                .as_ref()
+                .map(|e| (e.step, e.toss, e.mon_x, e.open))
+            else {
+                if g.script_run.is_none() {
+                    break; // the scene is over
+                }
+                continue;
+            };
+            saw_toss |= toss > 0;
+            if !steps.contains(&step) {
+                steps.push(step);
+            }
+            if step == 3 {
+                mon_xs.push(mon_x);
+                let _ = open;
+                if open_frames.len() < 3 {
+                    let mut fb = FrameBuffer::new(
+                        RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                        Rgba::new(0, 0, 0, 255),
+                    );
+                    g.draw(&mut fb);
+                    open_frames.push(fb.data.clone());
+                }
+            }
+        }
+        assert!(saw_toss, "the player's own toss pose comes first");
+        assert!(steps.contains(&1) && steps.contains(&2), "the streaks load and the window opens");
+        assert!(steps.contains(&3), "the mon's own slide");
+        assert!(steps.contains(&4), "and the window closes again");
+        assert!(
+            mon_xs.iter().any(|x| *x <= 0x78),
+            "the mon reaches x = 0x78: {mon_xs:?}"
+        );
+        let first = mon_xs.first().copied().unwrap_or(0);
+        let last = mon_xs.last().copied().unwrap_or(0);
+        assert!(
+            first == 0x140 && last <= -0x3C,
+            "it slides in from the right edge and back out past the left \
+             (`SpriteCB_FieldMoveMonSlideOffscreen` stops once x < -0x40, so the \
+             last frame it is still on step 3 is one step short of that): \
+             {first} -> {last}"
+        );
+        assert!(
+            mon_xs.iter().filter(|x| **x == 0x78).count() >= 30,
+            "`sprite->data[1] = 30`: it holds thirty frames once it lands"
+        );
+        // The streak layer is drawn and moves (the ROM scrolls BG0 16px a
+        // frame while the window is open).
+        assert!(open_frames.len() >= 2, "the beat draws while it is open");
+        assert_ne!(open_frames[0], open_frames[1], "the streaks sweep a frame at a time");
+        // The scene's own end: the stat, the fall, and the script resumed.
+        assert_eq!(g.game_stats.get("GAME_STAT_USED_CUT"), 1, "the use was counted");
+        assert!(
+            !on_field(&g).any(|n| n.is_cut_tree && n.tile() == (26, 32)),
+            "`EventScript_CutTreeDown` ran after the beat"
+        );
+        assert!(g.show_mon.is_none() && g.script_overlay.is_none());
     }
 
     /// Start → POKéMON → A: the field's own party page with `mon`'s action
@@ -62562,6 +62961,11 @@ impl FireRedGame {
                 }
             }
         }
+
+        // The field move's "show mon" beat (M814): the streak wipe inside the
+        // window and the mon sliding over it, taken here (above the field and
+        // the cave mask — the ROM's BG0 carries its own palette bank 15).
+        self.draw_show_mon(fb);
 
         // The wild encounter's own transition body (M723/M727): `Slice` slides
         // the field's rows apart (`Slice_Main` + `HBlankCB_Slice`,

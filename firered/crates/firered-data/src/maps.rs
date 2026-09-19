@@ -485,6 +485,13 @@ impl SpriteSheet {
         Self::from_rgba(RAW, PLAYER_SHEET_W, PLAYER_SHEET_H, PLAYER_FRAME_W, PLAYER_FRAME_H)
     }
 
+    /// The player's field-move poses (`assets/sprites/player_field_move.bin`,
+    /// M814): five 16x32 pictures, `sAnim_FieldMove`'s 4+4+4+4+8 frames.
+    pub fn player_field_move() -> Self {
+        const RAW: &[u8] = include_bytes!("../../../assets/sprites/player_field_move.bin");
+        Self::from_rgba(RAW, 80, PLAYER_FRAME_H, PLAYER_FRAME_W, PLAYER_FRAME_H)
+    }
+
     pub fn from_rgba(raw: &[u8], width: usize, height: usize, frame_w: usize, frame_h: usize) -> Self {
         debug_assert_eq!(raw.len(), width * height * 4);
         Self {
