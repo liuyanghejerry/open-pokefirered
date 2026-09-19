@@ -23,7 +23,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from frlg import ROOT, Game, boot_fresh, require
+from frlg import ROOT, Game, boot_fresh, pocket_of, require
 
 FIXTURES = Path(__file__).resolve().parent / "oracle_fixtures"
 ORACLE_COMMIT = "5fda11b"  # reference pokefirered snapshot these files were pinned from
@@ -1503,6 +1503,166 @@ def berry_crush_rankings(s):
         g.step(2)
     require(g.st()["mode"] == "overworld", f"the screen never closed: {g.st()['mode']}")
     s.observe("back on the field")
+
+
+@case("fishing-old-rod-cast-and-hook")
+def fishing_old_rod(s):
+    """The rod is a bag action (M766): A on the water itself is nothing
+    (`FieldUseFunc_Rod` is the KEY ITEMS page's USE), and the USE starts
+    `Task_Fishing` — the lock, a one-second wait, a dot every 20 frames up to
+    `Random() % 10 + 4`, then the bite's own coin (`Random() & 1`,
+    src/field_player_avatar.c:1695-1960). A bite's line waits for a press and
+    the press hooks the battle with no rate test at all
+    (`GenerateFishingEncounter`, src/wild_encounter.c:294-302); a coin that
+    comes up empty ends the cast on "Not even a nibble"."""
+    g = s.g
+    # A party that can take a Lv5 MAGIKARP down (the hook needs a battle to
+    # end in).
+    g.cmd(cmd="give_pokemon", species="CHARMANDER", level=5,
+          moves=["SCRATCH", "GROWL"])
+    g.cmd(cmd="give_item", item="OLD_ROD", qty=1)
+    g.cmd(cmd="warp", map="VermilionCity", x=1, y=1)
+    g.step(20)
+    g.wait("control_ready", 300)
+    g.face("down")  # open water below (1,2)
+    # The field's own A is nothing: no cast, no bite.
+    g.d.press("a")
+    g.step(8)
+    require(g.st().get("fishing") is None, "a cast came from the field")
+    require(g.st()["mode"] == "overworld", f"the water answered: {g.st()['mode']}")
+
+    def cast_from_bag():
+        """START -> BAG -> KEY ITEMS -> OLD ROD -> USE, real input only."""
+        pocket = pocket_of("OLD_ROD")
+        for _ in range(240):
+            st = g.st()
+            if st.get("fishing") is not None:
+                return st["fishing"]
+            menu = st.get("menu") or {}
+            state = menu.get("state")
+            if state is None:
+                if st["mode"] == "overworld":
+                    g.tap("start")
+                    g.step(8)
+                    continue
+                if st["mode"] == "dialog":
+                    g.interact()
+                    continue
+                raise AssertionError(f"the start menu never opened: {st['mode']}")
+            if state == "root":
+                for _ in range(2):      # POKéDEX, POKéMON, BAG
+                    g.d.press("down")
+                    g.step(4)
+                g.tap("a")
+                g.step(6)
+                continue
+            if state == "bag":
+                if menu.get("pocket", 0) != pocket:
+                    g.d.press("right")
+                    g.step(6)
+                    continue
+                rows = [row.rpartition("x")[0] for row in st["bag"]
+                        if pocket_of(row.rpartition("x")[0]) == pocket]
+                require("OLD_ROD" in rows, f"the rod is not in KEY ITEMS: {rows}")
+                row = rows.index("OLD_ROD")
+                for _ in range(8):      # pin the cursor to the top row
+                    g.d.press("up")
+                    g.step(2)
+                for _ in range(row):
+                    g.d.press("down")
+                    g.step(2)
+                g.tap("a")              # the pocket's context menu
+                g.step(6)
+                g.tap("a")              # its first row: USE
+                g.step(8)
+                continue
+            g.d.press("b")              # any other page: back out
+            g.step(6)
+        raise AssertionError("the rod was never used from the bag")
+
+    bites = 0
+    nibbles = 0
+    for attempt in range(8):
+        f = cast_from_bag()
+        # The USE frame itself already ran the lock and the budget, so the task
+        # is on Fishing1..Fishing3 — its states' own order is below.
+        require(f["step"] <= 2, f"the task opens on Fishing1/Fishing2: {f}")
+        require(f["rod"] == 0, f"OLD ROD's secondaryId is 0: {f}")
+        require(g.st()["locked"], "the field is locked from Fishing1")
+        # Fishing1 + Fishing2, then the one-second wait: the window comes up
+        # with the round's own dot target.
+        for _ in range(80):
+            f = g.st()["fishing"]
+            if f and f.get("window"):
+                break
+            g.step(1)
+        f = g.st()["fishing"]
+        require(f and f.get("window"), f"the window never came up: {f}")
+        require(4 <= f["dots_required"] <= 10,
+                f"the first round's target is outside 4..=10: {f}")
+        require(f["dots"] == 0, f"dots before the first beat: {f}")
+        s.observe(f"cast {attempt + 1} rounds off")
+        # One dot every 20 frames.
+        g.step(19)
+        f = g.st()["fishing"]
+        require(f["dots"] == 1, f"the first dot is 20 frames in: {f}")
+        target = f["dots_required"]
+        # The round ends on the beat after the last dot; the frame after that
+        # is Fishing6's coin.
+        g.step(20 * (target - 1) + 20)
+        f = g.st()["fishing"]
+        require(f["dots"] == target, f"the round's own dots: {f}")
+        g.step(1)
+        f = g.st()["fishing"]
+        require(f["step"] in (9, 14), f"the coin landed outside its states: {f}")
+        if f["step"] == 9:
+            bites += 1
+            # Fishing10's line, waiting for its press.
+            for _ in range(60):
+                f = g.st()["fishing"]
+                if f and f.get("line"):
+                    break
+                g.step(2)
+            require(f and f["line"] == ["A POKéMON's on the hook!"],
+                    f"the on-hook line: {f}")
+            s.observe("on the hook")
+            g.step(240)                 # the line's typewriter + its park
+            for _ in range(20):
+                if g.st()["mode"] != "fishing":
+                    break
+                g.tap("a")
+                g.step(30)
+            # The press hooks the battle (`FishingWildEncounter` -> the wild
+            # intro's own blink, then the battle itself).
+            g.wait("battle", 900)
+            require(g.st()["mode"] == "battle", f"no battle: {g.st()['mode']}")
+            species = g.battle_state().get("foe")
+            level = g.battle_state().get("foe_lv")
+            # Vermilion's old-rod slots are MAGIKARP Lv5 (its two slots).
+            require((species, level) == ("MAGIKARP", 5),
+                    f"the old rod pulled {species} Lv{level} off the dock")
+            s.observe("hooked")
+            g.battle_loop(max_iters=200)
+            require(g.st()["mode"] == "overworld",
+                    f"the battle did not end: {g.st()['mode']}")
+            require(g.st().get("fishing") is None, "the task outlived its hook")
+            s.observe("battle over")
+            break
+        nibbles += 1
+        require(f["line"] == ["Not even a nibble‥"], f"the no-bite line: {f}")
+        s.observe("not even a nibble")
+        # The line's own press: the first finishes the typewriter, the second
+        # releases `{PAUSE_UNTIL_PRESS}` and Fishing16 hands the field back.
+        for _ in range(30):
+            if g.st()["mode"] == "overworld":
+                break
+            g.tap("a")
+            g.step(60)
+        require(g.st()["mode"] == "overworld",
+                f"the field never came back: {g.st()['mode']}")
+        require(g.st().get("fishing") is None, "the task outlived its line")
+    require(bites >= 1, f"the coin came up empty in all {nibbles} casts")
+    require(g.st()["map"] == "VermilionCity", "still on the dock")
 
 
 def main():

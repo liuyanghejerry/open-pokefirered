@@ -201,22 +201,33 @@ impl EncounterTables {
         *slots.last().unwrap() as usize
     }
 
-    /// Fishing roll for `rod` (`OLD_ROD`/`GOOD_ROD`/`SUPER_ROD`): rate test,
-    /// then a weighted slot within that rod's group.
-    pub fn roll_fishing(
+    /// Whether the map has a fishing table at all (`DoesCurrentMapHaveFishingMons`,
+    /// src/wild_encounter.c:509-517): the header's `fishingMonsInfo != NULL`,
+    /// which is what `Task_Fishing`'s bite roll tests before it flips its coin
+    /// (src/field_player_avatar.c:1785).
+    pub fn has_fishing(&self, map_name: &str) -> bool {
+        self.fishing(map_name).is_some()
+    }
+
+    /// The pokémon a rod pulls up (`GenerateFishingEncounter`,
+    /// src/wild_encounter.c:294-302): `ChooseWildMonIndex_Fishing`'s one roll
+    /// over the rod's own group, then `ChooseWildMonLevel`'s roll over the
+    /// slot's level range. There is **no** encounter-rate test here — FRLG
+    /// bites on `Task_Fishing`'s own coin flip and the hook's pokémon is then
+    /// guaranteed (`FishingWildEncounter`, :519-524).
+    pub fn fishing_encounter(
         &self,
         map_name: &str,
         rod: &str,
         rng: &mut EncounterRng,
     ) -> Option<(String, u8)> {
         let table = self.fishing(map_name)?;
-        if rng.next(MAX_ENCOUNTER_RATE) as u32 >= table.rate as u32 * 16 {
-            return None;
-        }
         if table.mons.is_empty() {
             return None;
         }
-        let slot = self.fishing_slot(rod, table.mons.len(), rng.next(101));
+        // `Random() % max(old, good, super)` — every rod group's weights sum
+        // to 100 (`ENCOUNTER_CHANCE_FISHING_MONS_*`), so the roll is `% 100`.
+        let slot = self.fishing_slot(rod, table.mons.len(), rng.next(100));
         let mon = table.mons.get(slot)?;
         let level = if mon.min_level == mon.max_level {
             mon.min_level
@@ -331,15 +342,24 @@ mod tests {
         let mut old_only = true;
         let mut seen = 0;
         for _ in 0..200 {
-            if let Some((sp, _)) = t.roll_fishing("VermilionCity", "OLD_ROD", &mut rng) {
+            if let Some((sp, _)) = t.fishing_encounter("VermilionCity", "OLD_ROD", &mut rng) {
                 seen += 1;
                 if sp != "MAGIKARP" {
                     old_only = false;
                 }
             }
         }
-        assert!(seen > 0, "some bites");
+        // A hooked rod always lands a pokémon: `GenerateFishingEncounter` has
+        // no rate test (`WildEncounterRateDiceRoll` is the land/water path's,
+        // src/wild_encounter.c:302-304).
+        assert_eq!(seen, 200, "every hook lands a mon");
         assert!(old_only, "old rod catches only its slots on Vermilion");
+        // Route 1 has no fishing table at all: `DoesCurrentMapHaveFishingMons`
+        // is what `Task_Fishing`'s bite roll reads first.
+        assert!(!t.has_fishing("Route1"));
+        let mut rng = EncounterRng::new(1);
+        assert!(t.fishing_encounter("Route1", "OLD_ROD", &mut rng).is_none());
+        assert!(t.has_fishing("VermilionCity"));
     }
 
     #[test]
