@@ -16608,6 +16608,10 @@ pub(crate) enum PartyPick {
     /// The field's SELECT on a registered item that targets a member
     /// (`UseRegisteredItem` → the item's own `PARTY_MENU` use).
     RegisteredUse(String, usize),
+    /// The field page's SOFTBOILED / MILK DRINK row (`ChooseMonForSoftboiled`,
+    /// src/fldeff_softboiled.c:26-34): the payload is the *user*'s slot, and the
+    /// member picked next is the one that gets the HP back.
+    FieldMoveSoftBoiled(usize),
     /// A record keeper measuring the chosen member (`special ChoosePartyMon`
     /// + `CompareMagikarpSize` / `CompareHeracrossSize`): `true` is Six
     /// Island Water Path's HERACROSS, `false` the Route 12 fishing house's

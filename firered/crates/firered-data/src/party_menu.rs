@@ -385,6 +385,25 @@ pub fn dig_question(place: &str) -> String {
     format!("Want to escape from here and return\nto {place}?")
 }
 
+/// `PARTY_MSG_NOT_ENOUGH_HP` → `gText_NotEnoughHp` (src/strings.c:324):
+/// SOFTBOILED / MILK DRINK refuse with it while the *user* is at or below a
+/// fifth of its own HP (`SetUpFieldMove_SoftBoiled`,
+/// src/fldeff_softboiled.c:16-24).
+pub const NOT_ENOUGH_HP: &str = "Not enough HP\u{2025}";
+
+/// `gText_CantBeUsedOnPkmn` (src/strings.c:255): the member chosen for
+/// SOFTBOILED / MILK DRINK is fainted, is the user itself, or is already at
+/// full HP (`Task_TryUseSoftboiledOnPartyMon`, src/fldeff_softboiled.c:36-63).
+pub const CANT_BE_USED_ON_POKEMON: &str = "This can't be used on\nthat POKéMON.";
+
+/// `gText_PkmnHPRestoredByVar2` (src/strings.c:287) with `{STR_VAR_1}` and
+/// `{STR_VAR_2}` filled in: what the party page prints after a successful
+/// SOFTBOILED / MILK DRINK (`Task_DisplayHPRestoredMessage`,
+/// src/fldeff_softboiled.c:65-73).
+pub fn hp_restored_message(nickname: &str, points: u16) -> String {
+    format!("{nickname}'s HP was restored\nby {points} point(s).")
+}
+
 /// The action window's content rect as (left, top, width, height) in pixels
 /// for `rows` actions (`DisplaySelectionWindow`: the (19, 19 - 2n) window of
 /// 10 x 2n tiles on BG2).

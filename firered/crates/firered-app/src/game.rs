@@ -11832,6 +11832,25 @@ money: 3000,
                 }
                 return None;
             }
+            // `SetUpFieldMove_SoftBoiled` (src/fldeff_softboiled.c:16-24) — the
+            // function MILK DRINK shares: the *user* must be above a fifth of
+            // its own HP, else the page prints `PARTY_MSG_NOT_ENOUGH_HP`. On
+            // success `ChooseMonForSoftboiled` asks who gets it, on the same
+            // page (`PARTY_MSG_USE_ON_WHICH_MON`).
+            "SOFT_BOILED" | "MILK_DRINK" => {
+                let Some(user) = self.party.get(mon) else {
+                    return None;
+                };
+                if user.hp <= user.max_hp / 5 {
+                    return Some(firered_data::party_menu::NOT_ENOUGH_HP.into());
+                }
+                self.menu = None;
+                self.open_party_pick(
+                    crate::battle::PartyPick::FieldMoveSoftBoiled(mon),
+                    firered_data::party_menu::USE_ON_WHICH_MON,
+                );
+                return None;
+            }
             _ => {}
         }
         let ahead = self.object_in_front();
@@ -12149,29 +12168,6 @@ money: 3000,
 
     fn use_bag_item_on_mon(&mut self, name: &str, mon: usize) -> String {
         let name = name.to_string();
-        // SOFTBOILED (field move, party_menu.c FIELD_MOVE_SOFT_BOILED):
-        // heals the chosen mon by half the user's max HP (simplified: the
-        // LEAD is always the user; nothing is consumed).
-        if name == "SOFTBOILED"
-            && self
-                .party
-                .iter()
-                .any(|m| m.moves.iter().any(|(n, _)| n == "SOFTBOILED"))
-        {
-            if mon >= self.party.len() {
-                return String::new();
-            }
-            let heal = (self.party[0].max_hp / 2).max(1);
-            let t = &mut self.party[mon];
-            if t.hp == 0 {
-                return "It won't have any effect!".to_string();
-            }
-            if t.hp == t.max_hp {
-                return format!("{} is already at full HP!", t.species);
-            }
-            t.hp = (t.hp + heal).min(t.max_hp);
-            return format!("{} regained health!", t.species);
-        }
         // SWEET_SCENT (field move, wild_encounter.c:464): forces a wild
         // encounter roll on the current tile (land or water).
         if name == "SWEET_SCENT"
@@ -19874,6 +19870,52 @@ money: 3000,
     /// The party page's answer (`CheckCanRateMon`): backing out sees the
     /// player off, an EGG and a traded mon are refused outright, anything
     /// else gets the "would you like me to give it a nicer name?" ask.
+    /// `Task_TryUseSoftboiledOnPartyMon` (src/fldeff_softboiled.c:36-63): the
+    /// user gives up a fifth of its own max HP and the chosen member gets that
+    /// much back (`Task_SoftboiledRestoreHealth` — the *user's* max HP is the
+    /// amount). A fainted member, the user itself and a member already at full
+    /// HP are refused (`gText_CantBeUsedOnPkmn`) and the page goes back to
+    /// asking who gets it; a success leaves the page on its plain "Choose a
+    /// POKéMON." line (`Task_FinishSoftboiled`).
+    fn softboiled_picked(&mut self, user: usize, recipient: usize) -> Option<String> {
+        let give = self.party.get(user).map(|m| m.max_hp / 5).unwrap_or(0);
+        let refuse = |game: &mut FireRedGame| {
+            game.open_party_pick(
+                crate::battle::PartyPick::FieldMoveSoftBoiled(user),
+                firered_data::party_menu::USE_ON_WHICH_MON,
+            );
+            Some(firered_data::party_menu::CANT_BE_USED_ON_POKEMON.to_string())
+        };
+        let Some((target_hp, target_max)) = self
+            .party
+            .get(recipient)
+            .map(|m| (m.hp, m.max_hp))
+        else {
+            return refuse(self);
+        };
+        if recipient == usize::MAX
+            || user == recipient
+            || target_hp == 0
+            || target_hp == target_max
+        {
+            return refuse(self);
+        }
+        // The user pays first (`PartyMenuModifyHP(…, userPartyId, -1, maxHp/5)`,
+        // whose loop stops at 0 HP — the gate above keeps it at 1 or more) …
+        self.party[user].hp = self.party[user].hp.saturating_sub(give).max(1);
+        // …then the member takes what fits under its own max HP, and the page
+        // reports the amount it actually got (`tHP - tStartHP`).
+        let healed = give.min(target_max - target_hp);
+        self.party[recipient].hp += healed;
+        self.sfx.play(firered_data::sfx::SE_USE_ITEM);
+        let who = self.party[recipient].display_name().to_string();
+        self.open_party_pick(
+            crate::battle::PartyPick::FieldMoveSoftBoiled(user),
+            firered_data::party_menu::choose_mon_message(self.party.len(), false),
+        );
+        Some(firered_data::party_menu::hp_restored_message(&who, healed))
+    }
+
     fn rater_picked(&mut self, mon: usize) -> Option<String> {
         self.menu = None;
         if mon == usize::MAX {
@@ -34347,6 +34389,84 @@ mod tests {
             pick_mon_row(&mut s, "SWEET_SCENT");
         }
         assert!(rolled, "SWEET SCENT rolls the tile's own table");
+    }
+
+    /// M812：SOFTBOILED / MILK DRINK 的场地上用（`SetUpFieldMove_SoftBoiled` +
+    /// `ChooseMonForSoftboiled`，src/fldeff_softboiled.c:16-34 / :36-73）：
+    /// **用者**先自付自身上限 1/5 的 HP，选中的那只回同样多（按它自己的上限封顶），
+    /// 页面上印 "{谁} 的 HP 由 {n} 点回复"；用者自己 HP ≤ 上限/5 是队伍页那行
+    /// `Not enough HP‥`；选中倒下 / 满血 / 就是用者自己，都是
+    /// `This can't be used on that POKéMON.`。
+    #[test]
+    fn softboiled_spends_the_users_hp_on_a_member() {
+        let mut g = game_on("Route1", 10, 6);
+        g.party.clear();
+        let mut user = Mon::new(&g.pokedex, "CHANSEY", 30, &["SOFT_BOILED", "TACKLE"]);
+        user.max_hp = 60;
+        user.hp = 60;
+        let mut hurt = Mon::new(&g.pokedex, "PIDGEY", 10, &["TACKLE"]);
+        hurt.max_hp = 40;
+        hurt.hp = 10;
+        g.party.push(user);
+        g.party.push(hurt);
+        open_mon_menu(&mut g); // the page for slot 0, the user
+        assert_eq!(
+            pick_mon_row(&mut g, "SOFT_BOILED").as_deref(),
+            Some("Use on which POKéMON?"),
+            "`ChooseMonForSoftboiled`: the same page asks who gets it"
+        );
+        // Itself: refused, and the page goes back to asking.
+        choose_party_slot(&mut g, 0);
+        assert_eq!(g.party[0].hp, 60, "nothing was spent");
+        assert!(
+            g.menu
+                .as_ref()
+                .map(|m| m.message.contains("can't be used on"))
+                .unwrap_or(false),
+            "`gText_CantBeUsedOnPkmn`: {:?}",
+            g.menu.as_ref().map(|m| m.message.clone())
+        );
+        // An already-full member: refused too.
+        g.party[1].hp = g.party[1].max_hp;
+        choose_party_slot(&mut g, 1);
+        assert_eq!(g.party[0].hp, 60, "still nothing spent");
+        assert!(g.menu.as_ref().map(|m| m.message.contains("can't be used on")).unwrap_or(false));
+        // The hurt member: the user pays 60 / 5 = 12 and PIDGEY gets them.
+        g.party[1].hp = 10;
+        choose_party_slot(&mut g, 1);
+        assert_eq!(g.party[0].hp, 48, "the user paid its own maxHp/5");
+        assert_eq!(g.party[1].hp, 22, "and the member got them back");
+        assert_eq!(
+            g.menu.as_ref().map(|m| m.message.clone()),
+            Some("PIDGEY's HP was restored\nby 12 point(s).".to_string()),
+            "`gText_PkmnHPRestoredByVar2` with the amount actually restored"
+        );
+        // A fainted member: refused as well.
+        g.party[1].hp = 0;
+        choose_party_slot(&mut g, 1);
+        assert!(g.menu.as_ref().map(|m| m.message.contains("can't be used on")).unwrap_or(false));
+        // The user at or below a fifth of its own HP: the page's own line.
+        g.menu = None;
+        g.party[0].hp = 12;
+        open_mon_menu(&mut g);
+        assert_eq!(
+            pick_mon_row(&mut g, "SOFT_BOILED").as_deref(),
+            Some("Not enough HP\u{2025}")
+        );
+    }
+
+    /// The open party chooser (`open_party_pick`): walk onto `slot` and take it.
+    fn choose_party_slot(g: &mut FireRedGame, slot: usize) {
+        pump_menu_entry(g);
+        for _ in 0..10 {
+            let cur = g.menu.as_ref().map(|m| m.party_cursor).unwrap_or(0);
+            if cur == slot {
+                break;
+            }
+            press(g, if cur < slot { GbButton::Down } else { GbButton::Up });
+        }
+        press(g, GbButton::A);
+        idle_frames(g, 2);
     }
 
     /// Start → POKéMON → A: the field's own party page with `mon`'s action
@@ -55092,23 +55212,9 @@ mod tests {
         assert_ne!(corner(&lit), vec![0u8, 0, 0], "corner is lit without the mask");
     }
 
-    /// SOFTBOILED (field move): heals a mon half the LEAD's max HP.
-    #[test]
-    fn softboiled_heals_half_lead_max() {
-        let mut g = game_on("Route1", 10, 6);
-        g.party[0].moves.push(("SOFTBOILED".to_string(), 10));
-        g.party[0].max_hp = 100;
-        g.party[0].hp = 100;
-        g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 6, &["TACKLE"]));
-        g.party[1].max_hp = 40;
-        g.party[1].hp = 10;
-        let msg = g.use_bag_item_on_mon("SOFTBOILED", 1);
-        assert!(msg.contains("regained health"), "{msg}");
-        assert_eq!(g.party[1].hp, 40, "heal +50 caps at the target's max 40");
-        // Full HP: no effect.
-        let msg = g.use_bag_item_on_mon("SOFTBOILED", 1);
-        assert!(msg.contains("already at full HP"), "{msg}");
-    }
+    /// SOFTBOILED（场地用）的端口老实现随 M812 删掉了：它按"队伍首位"当用者、
+    /// 回一半上限且不付费，和原作的 `Task_TryUseSoftboiledOnPartyMon` 对不上。
+    /// 现在这条规则只在队伍页那条路上（`softboiled_spends_the_users_hp_on_a_member`）。
 
     /// Friendship walking bonus: +1 party-wide at the 128-step tier.
     #[test]
@@ -59303,6 +59409,9 @@ impl FireRedGame {
                                     self.deleter_picked(mon)
                                 }
                                 crate::battle::PartyPick::NameRater => self.rater_picked(mon),
+                                crate::battle::PartyPick::FieldMoveSoftBoiled(user) => {
+                                    self.softboiled_picked(user, mon)
+                                }
                                 crate::battle::PartyPick::MoveManiac => {
                                     self.maniac_picked(mon)
                                 }
