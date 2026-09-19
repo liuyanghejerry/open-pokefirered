@@ -17162,6 +17162,19 @@ money: 3000,
         if flag == "FLAG_GOT_TEA" && !self.story_flags.iter().any(|f| f == "got_tea") {
             self.story_flags.push("got_tea".into());
         }
+        // The two gift-givers of M778: MR. FUJI's POKé FLUTE is the sleeping
+        // SNORLAX's key and MR. PSYCHIC's TM29 rides the port's `got_tm29`
+        // spelling.
+        if flag == "FLAG_GOT_POKE_FLUTE"
+            && !self.story_flags.iter().any(|f| f == "poke_flute")
+        {
+            self.story_flags.push("poke_flute".into());
+        }
+        if flag == "FLAG_GOT_TM29_FROM_MR_PSYCHIC"
+            && !self.story_flags.iter().any(|f| f == "got_tm29")
+        {
+            self.story_flags.push("got_tm29".into());
+        }
         // The Sea Cottage's pair (M754): BILL's own script sets both in its
         // `BillGiveSSTicket` row, and the port's spellings are what the
         // cottage's PC scene and Cerulean's little boy ask for
@@ -36085,6 +36098,7 @@ mod tests {
         g3.teleport(3, 4);
         press(&mut g3, GbButton::Up);
         press(&mut g3, GbButton::A);
+        page_out(&mut g3, 200); // his own script's boxes, then the gift
         assert!(g3.bag.count("POKE_FLUTE") == 1, "Poke Flute in bag");
         assert!(g3.story_flags.iter().any(|f| f == "poke_flute"));
         press(&mut g3, GbButton::A);
@@ -39075,17 +39089,15 @@ mod tests {
         g.enter_map("LavenderTown_VolunteerPokemonHouse", 3, 4);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
+        // His own script (M778): the ask, then `checkitemspace`, `setflag` and
+        // the `giveitem_msg` pair — the flute lands after those boxes.
+        let all = page_out(&mut g, 200).join(" | ");
         assert_eq!(g.bag.count("POKE_FLUTE"), 1, "the flute lands in the bag");
         assert!(g.story_flags.iter().any(|f| f == "poke_flute"));
-        if let Some(d) = &g.dialogue {
-            let t = d.text();
-            assert!(t.contains("strong dedication"), "gift speech: {t}");
-            assert!(t.contains("received a POKé FLUTE"), "receive line: {t}");
-            assert!(t.contains("sleeping obstacles"), "explanation: {t}");
-        } else {
-            panic!("the gift dialogue opens");
-        }
-        close_dialogue(&mut g);
+        assert!(g.has_flag("FLAG_GOT_POKE_FLUTE"));
+        assert!(all.contains("strong dedication"), "gift speech: {all}");
+        assert!(all.contains("received a POKé FLUTE"), "receive line: {all}");
+        assert!(all.contains("sleeping obstacles"), "explanation: {all}");
         press(&mut g, GbButton::A);
         if let Some(d) = &g.dialogue {
             assert!(d.text().contains("Has my POKé FLUTE"), "{}", d.text());
@@ -50502,6 +50514,7 @@ mod tests {
         press(&mut g, GbButton::A);
         until_choice(&mut g);
         press(&mut g, GbButton::A); // YES
+        until_dialogue(&mut g, 60);
         let yes = g.dialogue.as_ref().unwrap().text();
         assert!(yes.contains("Weren't those fossils from MT. MOON"), "{yes}");
         close_dialogue(&mut g);
@@ -50515,14 +50528,18 @@ mod tests {
         until_choice(&mut g);
         press(&mut g, GbButton::Down); // NO
         press(&mut g, GbButton::A);
-        idle_frames(&mut g, 2); // the scene's first step runs next frame
+        until_dialogue(&mut g, 60);
         let no = g.dialogue.as_ref().unwrap().text();
         assert!(no.contains("You absolutely have to go!"), "{no}");
-        assert!(g.cutscene.is_some(), "the lead walk is queued");
         close_dialogue(&mut g);
         // The walk pair (guide + player) blocks the field: no input lands and
-        // the movement is running.
-        idle_frames(&mut g, 4);
+        // the movement is running. His `delay 10` runs before the pair starts.
+        for _ in 0..60 {
+            if !g.movements.is_empty() {
+                break;
+            }
+            idle_frames(&mut g, 1);
+        }
         assert!(!g.movements.is_empty(), "both walkers are in flight");
         until_dialogue(&mut g, 2000); // the pair + the museum line
         let museum = g.dialogue.as_ref().unwrap().text();
@@ -50530,16 +50547,25 @@ mod tests {
         close_dialogue(&mut g);
         idle_frames(&mut g, 600); // his exit walk
         assert!(g.movements.is_empty(), "the exit walk is over");
-        assert!(g.cutscene.is_none(), "the scene is done");
+        assert!(g.script_run.is_none(), "the scene is done");
         assert_ne!(g.actor.tile(), start, "the player walked with him");
         assert!(
             !on_field(&g).any(|n| n.script == "PewterCity_EventScript_MuseumGuide"),
             "he goes back inside"
         );
-        assert_eq!(
+        // The script clears his object flag right after the `removeobject`
+        // (`RemoveObjectEventByLocalIdAndMap` is what sets it,
+        // src/event_object_movement.c:1520-1528), so he is only gone for this
+        // visit: the next map load has him back at his spot.
+        assert_ne!(
             g.flags.get("FLAG_HIDE_PEWTER_MUSEUM_GUIDE"),
             Some(true),
-            "the guide's own object flag is up"
+            "his object flag is clear again"
+        );
+        g.enter_map("PewterCity", 33, 18);
+        assert!(
+            on_field(&g).any(|n| n.script == "PewterCity_EventScript_MuseumGuide"),
+            "he is back after the map loads again"
         );
 
         // The scientist hits the OLD AMBER over once and hides the display.
@@ -51202,13 +51228,15 @@ mod tests {
         let mut g = game_on("SaffronCity_MrPsychicsHouse", 7, 5);
         press(&mut g, GbButton::Up); // MR. PSYCHIC at (7,4)
         press(&mut g, GbButton::A);
+        // His own script (M778): the ask, `checkitemspace`, `giveitem_msg` and
+        // the explanation — the TM lands after those boxes.
+        let all = page_out(&mut g, 200).join(" | ");
         assert_eq!(g.bag.count("TM29"), 1, "TM29 handed over");
         assert!(g.story_flags.iter().any(|f| f == "got_tm29"));
-        let line = g.dialogue.as_ref().unwrap().text();
-        assert!(line.contains("You wanted this!"), "{line}");
-        assert!(line.contains("RED received TM29"), "{line}");
-        assert!(line.contains("TM29 is PSYCHIC"), "{line}");
-        close_dialogue(&mut g);
+        assert!(g.has_flag("FLAG_GOT_TM29_FROM_MR_PSYCHIC"));
+        assert!(all.contains("You wanted this!"), "{all}");
+        assert!(all.contains("RED received TM29"), "{all}");
+        assert!(all.contains("TM29 is PSYCHIC"), "{all}");
 
         press(&mut g, GbButton::A);
         let again = g.dialogue.as_ref().unwrap().text();
@@ -58207,6 +58235,14 @@ impl FireRedGame {
                 }
                 // Mr. Fuji at the Volunteer Pokemon House: one-time POKé FLUTE.
                 if self.npcs[i].script == "LavenderTown_VolunteerPokemonHouse_EventScript_MrFuji" {
+                    // His own script runs now (M778): the `FLAG_GOT_POKE_FLUTE`
+                    // gate, the ask, `checkitemspace`, `setflag`,
+                    // `giveitem_msg` with `MUS_OBTAIN_KEY_ITEM` and the
+                    // explanation. The hand-written pair below stays as the
+                    // fallback.
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     if self.story_flags.iter().any(|f| f == "poke_flute") {
                         self.dialogue = Some(Dialogue::new(
                             "MR. FUJI: Has my POKé FLUTE\\nhelped you?",
@@ -59474,6 +59510,12 @@ impl FireRedGame {
                 // he hands over TM29 the moment he is first spoken to, and
                 // explains it from then on (`FLAG_GOT_TM29_FROM_MR_PSYCHIC`).
                 if self.npcs[i].script == "SaffronCity_MrPsychicsHouse_EventScript_MrPsychic" {
+                    // His own script runs now (M778): the
+                    // `FLAG_GOT_TM29_FROM_MR_PSYCHIC` gate, `checkitemspace`,
+                    // `giveitem_msg` and the TM29 explanation.
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     if self.story_flags.iter().any(|f| f == "got_tm29") {
                         self.say_branch_line("SaffronCity_MrPsychicsHouse_EventScript_MrPsychic");
                         return;
@@ -59536,6 +59578,16 @@ impl FireRedGame {
                 // The Pewter Museum's greeter (`PewterCity/scripts.inc:
                 // 63-100`): his own YES/NO, answered through the rows.
                 if self.npcs[i].script == "PewterCity_EventScript_MuseumGuide" {
+                    // His own script runs now (M778): the YES row
+                    // (`CheckedOutMuseum`), the four-way `VAR_FACING` dispatch
+                    // into `LeadToMuseum*` (guide + player `applymovement`,
+                    // `waitmovement 0`) and the walk back inside with
+                    // `MUS_FOLLOW_ME` → `fadedefaultbgm`, `removeobject` and
+                    // `clearflag FLAG_HIDE_PEWTER_MUSEUM_GUIDE`. The
+                    // hand-written choice below stays as the fallback.
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     // (the NO answer below runs the guide's lead walk, M560)
                     self.pending_choice = Some(ChoiceAction::MuseumGuide);
                     self.dialogue = Some(Dialogue::with_choice(
