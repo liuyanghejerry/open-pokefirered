@@ -1801,6 +1801,14 @@ pub struct Battle {
     switch_t: u32,
     /// Caught mon, handed to the caller on finish.
     pub caught: Option<Mon>,
+    /// The caught mon did not fit the party: `finish` leaves it in `caught`
+    /// and sets this, and the caller sends it to the PC (`SendMonToPC`,
+    /// src/pokemon.c:3708-3740).
+    pub caught_to_pc: bool,
+    /// The ball that made the catch was a SAFARI BALL (`jumpifhalfword CMP_EQUAL,
+    /// gLastUsedItem, ITEM_SAFARI_BALL`, data/battle_scripts_2.s:73-77): the
+    /// capture counter skips it.
+    pub caught_in_safari: bool,
     /// The TYPE_STEEL type id (set from the dex on update; MAGNET_PULL
     /// escape screen).
     pub steel_type_id: u8,
@@ -2008,6 +2016,8 @@ impl Battle {
             switch_msg: None,
             switch_t: 0,
             caught: None,
+            caught_to_pc: false,
+            caught_in_safari: false,
             steel_type_id: 255,
             player,
             enemy,
@@ -11581,6 +11591,7 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             firered_data::CatchOutcome::Caught => {
                 let caught = self.enemy.clone();
                 self.caught = Some(caught);
+                self.caught_in_safari = pending.safari;
                 if pending.safari {
                     self.script = vec![
                         Step::ShowText(format!(
@@ -11878,10 +11889,16 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                 m.friendship = m.friendship.saturating_sub(1);
             }
         }
-        // A caught mon joins the party (max 6).
-        if let Some(caught) = self.caught.take() {
+        // A caught mon joins the party (max 6). One that does not fit is
+        // *handed back* rather than dropped (`GiveMonToPlayer` → `SendMonToPC`,
+        // src/pokemon.c:3686-3701): the field layer owns the PC boxes, so it
+        // does the transfer and prints the ROM's line.
+        if let Some(caught) = self.caught.as_ref() {
             if party.len() < 6 {
+                let caught = self.caught.take().expect("just checked");
                 party.push(caught);
+            } else {
+                self.caught_to_pc = true;
             }
         }
         if let Some(o) = &self.outcome {
