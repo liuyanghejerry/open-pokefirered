@@ -1,6 +1,6 @@
 {
  "compiled": 491,
- "runnable": 471,
+ "runnable": 472,
  "scripts": {
   "BattleColosseum_2P_EventScript_PlayerSpot0": {
    "gap": null,
@@ -104458,8 +104458,8 @@
    }
   },
   "ViridianCity_School_EventScript_Blackboard": {
-   "gap": "command multichoicegrid",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "ViridianCity_School_EventScript_Blackboard": [
      [
