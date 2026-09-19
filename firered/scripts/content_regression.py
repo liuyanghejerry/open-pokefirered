@@ -440,7 +440,21 @@ def league_endgame(s):
     g.step(20)
     require(g.st().get("mode") == "dialog", "gatehouse checkpoint did not fire")
     checkpoint = g.interact()
-    require("BOULDER BADGE" in checkpoint, f"checkpoint text: {checkpoint!r}")
+    # The guard reads the badge out of the decomp's own `STDSTRING_*_BADGE`
+    # (`src/strings.c:557`) — "BOULDERBADGE", no space (M756).
+    require("BOULDERBADGE" in checkpoint, f"checkpoint text: {checkpoint!r}")
+    # The recognition then plays the fanfare and parks on `waitbuttonpress`
+    # **with no box up** (`data/scripts/route23.inc:109-114`) — `interact`
+    # stops at the box, so press the button wait out before walking on.
+    for _ in range(40):
+        st = g.st()
+        if not st.get("script") and not st.get("locked"):
+            break
+        if st.get("mode") == "dialog":
+            g.tap("a")
+        else:
+            g.d.press("a")
+            g.step(4)
     require(walk_into("up", "Route23"),
             f"league gatehouse blocked: {g.st().get('map')}")
     s.observe("league gate open")
