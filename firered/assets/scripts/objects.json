@@ -397,7 +397,7 @@
  },
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1229,
+ "runnable": 1230,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "gap": null,
@@ -45414,8 +45414,8 @@
    }
   },
   "FuchsiaCity_House3_EventScript_MoveDeleter": {
-   "gap": "special BufferMoveDeleterNicknameAndMove",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "FuchsiaCity_House3_EventScript_CancelForgetMove": [
      [
