@@ -5801,11 +5801,27 @@ struct MultichoiceMenu {
     top: i32,
     rows: Vec<MultichoiceRow>,
     cursor: usize,
+    /// `multichoicegrid`'s items per row (`0` for the plain vertical list).
+    per_row: usize,
 }
 
 impl MultichoiceMenu {
     fn new(left: i32, top: i32, rows: Vec<MultichoiceRow>) -> Self {
-        Self { left, top, rows, cursor: 0 }
+        Self { left, top, rows, cursor: 0, per_row: 0 }
+    }
+
+    /// `ScriptMenu_MultichoiceGrid`'s window (src/script_menu.c:915-942): the
+    /// items sit in `per_row` columns, so the window is that many cells wide.
+    fn new_grid(left: i32, top: i32, rows: Vec<MultichoiceRow>, per_row: usize) -> Self {
+        Self { left, top, rows, cursor: 0, per_row }
+    }
+
+    /// A grid cell's width in pixels: `GetMenuWidthFromList(list, count) + 1`
+    /// tiles, where the helper is the widest item's tile width
+    /// (src/script_menu.c:680-693) — the ROM's `width * 8` pitch.
+    fn cell_width(&self) -> i32 {
+        let px = self.rows.iter().map(MultichoiceRow::width).max().unwrap_or(0);
+        ((px + 7) / 8 + 1) * 8
     }
 
     /// `GetMCWindowHeight(count)`: 2 rows 4 tiles, 3 rows 6, … 8 rows 14.
@@ -5826,6 +5842,13 @@ impl MultichoiceMenu {
     /// The window's own rect: `(width_px + 9) / 8 + 1` tiles wide, kept 28
     /// tiles clear of the left edge.
     fn window(&self) -> (i32, i32, i32, i32) {
+        if self.per_row > 1 {
+            // `CreateWindowFromRect(left, top, width * columnCount,
+            // rowCount * 2)` with `rowCount = count / columnCount`.
+            let cols = self.per_row as i32;
+            let rows = (self.rows.len() as i32 + cols - 1) / cols;
+            return (self.left * 8, self.top * 8, self.cell_width() * cols, rows * 2 * 8);
+        }
         let width_px = self.rows.iter().map(MultichoiceRow::width).max().unwrap_or(0);
         let width = (width_px + 9) / 8 + 1;
         let mut left = self.left;
@@ -5833,6 +5856,30 @@ impl MultichoiceMenu {
             left = 28 - width;
         }
         (left * 8, self.top * 8, width * 8, self.height() * 8)
+    }
+
+    /// `MultichoiceGrid_MoveCursorIfValid` (src/menu.c:688-704): left/right
+    /// inside the row and up/down inside the column, both **clamped** — the
+    /// grid never wraps (unlike the list's `Task_MultichoiceMenu_HandleInput`).
+    fn move_grid(&mut self, dx: i32, dy: i32) {
+        let cols = self.per_row as i32;
+        let count = self.rows.len() as i32;
+        if cols <= 0 || count == 0 {
+            return;
+        }
+        let rows = (count + cols - 1) / cols;
+        let mut pos = self.cursor as i32;
+        let col = pos % cols;
+        let row = pos / cols;
+        if dx != 0 && col + dx >= 0 && col + dx < cols {
+            pos += dx;
+        }
+        if dy != 0 && row + dy >= 0 && row + dy < rows {
+            pos += cols * dy;
+        }
+        if (0..count).contains(&pos) {
+            self.cursor = pos as usize;
+        }
     }
 
     fn up(&mut self) {
@@ -5847,37 +5894,61 @@ impl MultichoiceMenu {
         }
     }
 
+    /// One row's label (and its `{CLEAR_TO}` tail) at `label_x` / `y` — the
+    /// list and the grid print the same way (`MultichoiceList_PrintItems` /
+    /// `MultichoiceGrid_PrintItems`, src/menu.c:463-470 / :580-593).
+    fn draw_label(fb: &mut FrameBuffer, row: &MultichoiceRow, label_x: i32, y: i32) {
+        let ink = Rgba::rgb(0x58, 0x58, 0x58);
+        let label_w: i32 = if row.small_label {
+            crate::battle::draw_text_small(fb, label_x, y, &row.label, ink, ink);
+            small_codes(&row.label)
+                .iter()
+                .map(|c| firered_data::font::SmallFont::width(*c) as i32)
+                .sum()
+        } else {
+            crate::battle::draw_text_shadow_ls(fb, label_x, y, &row.label, ink, ink, 0);
+            firered_data::font::LatinFont::expand_codes(&row.label)
+                .iter()
+                .map(|c| firered_data::font::LatinFont::width(*c) as i32)
+                .sum()
+        };
+        if !row.tail.is_empty() {
+            // `EXT_CTRL_CODE_CLEAR_TO` is the pen's own x 8 plus the
+            // escape's byte, and it only moves the pen forward.
+            let tail_x = label_x + label_w.max(row.clear_to);
+            crate::battle::draw_text_small(fb, tail_x, y, &row.tail, ink, ink);
+        }
+    }
+
     fn draw(&self, fb: &mut FrameBuffer) {
         let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
         let border = Rgba::rgb(0x40, 0x40, 0x40);
         let ink = Rgba::rgb(0x58, 0x58, 0x58);
         let (wx, wy, ww, wh) = self.window();
         crate::battle::draw_panel(fb, wx, wy, ww, wh, panel, border);
+        if self.per_row > 1 {
+            // `MultichoiceGrid_PrintItems` lays the items out at the cell pitch
+            // (`itemWidth * j + width`, `itemHeight * i` with `itemHeight` 16
+            // and a small vertical centring), and the cursor sits at
+            // `(pos % cols) * itemWidth` / `(pos / cols) * itemHeight + 1`.
+            let cols = self.per_row as i32;
+            let cell = self.cell_width();
+            for (i, row) in self.rows.iter().enumerate() {
+                let cx = wx + (i as i32 % cols) * cell;
+                let cy = wy + (i as i32 / cols) * 16;
+                if i == self.cursor {
+                    crate::battle::draw_cursor(fb, cx, cy + 1);
+                }
+                Self::draw_label(fb, row, cx + 8, cy + 2);
+            }
+            return;
+        }
         for (i, row) in self.rows.iter().enumerate() {
             let y = wy + 2 + i as i32 * 14;
             if i == self.cursor {
                 crate::battle::draw_cursor(fb, wx, y);
             }
-            let label_x = wx + 8;
-            let label_w: i32 = if row.small_label {
-                crate::battle::draw_text_small(fb, label_x, y, &row.label, ink, ink);
-                small_codes(&row.label)
-                    .iter()
-                    .map(|c| firered_data::font::SmallFont::width(*c) as i32)
-                    .sum()
-            } else {
-                crate::battle::draw_text_shadow_ls(fb, label_x, y, &row.label, ink, ink, 0);
-                firered_data::font::LatinFont::expand_codes(&row.label)
-                    .iter()
-                    .map(|c| firered_data::font::LatinFont::width(*c) as i32)
-                    .sum()
-            };
-            if !row.tail.is_empty() {
-                // `EXT_CTRL_CODE_CLEAR_TO` is the pen's own x 8 plus the
-                // escape's byte, and it only moves the pen forward.
-                let tail_x = label_x + label_w.max(row.clear_to);
-                crate::battle::draw_text_small(fb, tail_x, y, &row.tail, ink, ink);
-            }
+            Self::draw_label(fb, row, wx + 8, y);
         }
     }
 }
@@ -5900,6 +5971,25 @@ impl ScriptMultichoice {
     pub(crate) fn new(items: &[String], left: i32, top: i32, ignore_b: bool) -> Self {
         let rows = items.iter().map(|t| MultichoiceRow::from_text(t)).collect();
         Self { menu: MultichoiceMenu::new(left, top, rows), ignore_b, wrap: items.len() > 3 }
+    }
+
+    /// `multichoicegrid left, top, MULTICHOICE_X, per_row, ignoreB`
+    /// (`ScrCmd_multichoicegrid`, src/scrcmd.c:1475-1490 →
+    /// `ScriptMenu_MultichoiceGrid`): the same menu laid out in a grid. Its
+    /// cursor clamps instead of wrapping, so `wrap` stays off.
+    pub(crate) fn new_grid(
+        items: &[String],
+        left: i32,
+        top: i32,
+        ignore_b: bool,
+        per_row: usize,
+    ) -> Self {
+        let rows = items.iter().map(|t| MultichoiceRow::from_text(t)).collect();
+        Self {
+            menu: MultichoiceMenu::new_grid(left, top, rows, per_row),
+            ignore_b,
+            wrap: false,
+        }
     }
 
     /// `multichoicedefault`'s own extra: the cursor opens on `row`
@@ -5948,6 +6038,20 @@ impl ScriptMultichoice {
         }
         if has(GbButton::A) {
             return Some(self.menu.cursor as u16);
+        }
+        if self.menu.per_row > 1 {
+            // `Menu_ProcessInputGridLayout` (src/menu.c:753-791): the four
+            // directions walk the grid, clamped at its edges.
+            if has(GbButton::Down) {
+                self.menu.move_grid(0, 1);
+            } else if has(GbButton::Up) {
+                self.menu.move_grid(0, -1);
+            } else if has(GbButton::Right) {
+                self.menu.move_grid(1, 0);
+            } else if has(GbButton::Left) {
+                self.menu.move_grid(-1, 0);
+            }
+            return None;
         }
         let last = self.menu.rows.len().saturating_sub(1);
         if has(GbButton::Down) {
@@ -14107,6 +14211,26 @@ money: 3000,
                 // `ScriptMenu_Multichoice` clears the answer before it draws.
                 self.vars.set("VAR_RESULT", firered_data::multichoice::SCR_MENU_UNSET);
                 self.multichoice = Some(ScriptMultichoice::new(&items, left, top, ignore_b));
+                run.wait = ScriptWait::Multichoice;
+                return ScriptFlow::Wait;
+            }
+            "multichoicegrid" => {
+                // `ScrCmd_multichoicegrid` (src/scrcmd.c:1475-1490): like
+                // `multichoice` with one more byte — how many items share a row
+                // (`ScriptMenu_MultichoiceGrid`, src/script_menu.c:915-942). Its
+                // cursor walks the grid with the edges clamped, and B still
+                // cancels unless the ignore-B bit is set.
+                let left: i32 = arg(0).parse().unwrap_or(0);
+                let top: i32 = arg(1).parse().unwrap_or(0);
+                let items = self.multichoice_items(arg(2));
+                let per_row: usize = arg(3).parse().unwrap_or(1);
+                if items.is_empty() || per_row == 0 {
+                    return ScriptFlow::Done; // nothing to show: do not half-run
+                }
+                let ignore_b = Self::ignore_b_press(arg(4));
+                self.vars.set("VAR_RESULT", firered_data::multichoice::SCR_MENU_UNSET);
+                self.multichoice =
+                    Some(ScriptMultichoice::new_grid(&items, left, top, ignore_b, per_row));
                 run.wait = ScriptWait::Multichoice;
                 return ScriptFlow::Wait;
             }
@@ -30503,6 +30627,97 @@ mod tests {
             1,
             "the Rare Candy behind the boulder is reachable"
         );
+    }
+
+    /// 常磐市学校的黑板（`ViridianCity_School_EventScript_Blackboard`）：
+    /// `multichoicegrid 7, 1, MULTICHOICE_TRAINER_SCHOOL_WHITEBOARD, 3, FALSE`
+    /// 把六条状态说明排成 3 列 2 行（`ScriptMenu_MultichoiceGrid`，
+    /// src/script_menu.c:915-942）——窗口宽 = （最宽项瓦片数 + 1）× 列数、高 2 瓦片
+    /// 一行；光标在格子里上下左右都**夹住**不绕圈（`MultichoiceGrid_MoveCursorIfValid`，
+    /// src/menu.c:688-704）；A 交出格子号、B 交出 127（`SCR_MENU_CANCEL`），
+    /// 脚本按 `switch VAR_RESULT` 讲那一条再回到选题（M762）。
+    #[test]
+    fn the_school_blackboard_is_a_grid_menu() {
+        let mut g = game_on("ViridianCity_School", 5, 2);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        until_dialogue(&mut g, 60);
+        assert!(
+            g.dialogue
+                .as_ref()
+                .is_some_and(|d| d.text().contains("blackboard lists")),
+            "{:?}",
+            g.dialogue.as_ref().map(|d| d.text().to_string())
+        );
+        // 第二句 `message` 之后菜单起来，脚本停在 `Multichoice` 上。
+        for _ in 0..120 {
+            if g.multichoice.is_some() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 1);
+            }
+        }
+        let menu = g.multichoice.as_ref().expect("the topic grid is up");
+        assert_eq!(menu.rows(), ["SLP", "PSN", "PAR", "BRN", "FRZ", "EXIT"]);
+        assert_eq!(menu.cursor(), 0, "it opens on SLP");
+        // 一格 = 最宽项（3 瓦片）+ 1 = 4 瓦片 = 32px；窗口 4×3 瓦片宽、2 行 × 2 瓦片高。
+        assert_eq!(menu.window(), (7 * 8, 1 * 8, 96, 32));
+        // 光标：右到 PSN、下到 FRZ（同一列的下一行）、右到 EXIT，再往右夹住。
+        press(&mut g, GbButton::Right);
+        assert_eq!(g.multichoice.as_ref().unwrap().cursor(), 1);
+        press(&mut g, GbButton::Down);
+        assert_eq!(g.multichoice.as_ref().unwrap().cursor(), 4, "FRZ sits under PSN");
+        press(&mut g, GbButton::Right);
+        assert_eq!(g.multichoice.as_ref().unwrap().cursor(), 5, "EXIT");
+        press(&mut g, GbButton::Right);
+        assert_eq!(
+            g.multichoice.as_ref().unwrap().cursor(),
+            5,
+            "the grid clamps at its edge"
+        );
+        press(&mut g, GbButton::Up);
+        assert_eq!(g.multichoice.as_ref().unwrap().cursor(), 2, "PAR is above EXIT");
+        // 选 SLP 讲一遍，脚本回到选题（`goto ChooseBlackboardTopic`）。
+        // PAR（2）往左两步：PSN（1）再到 SLP（0）。
+        press(&mut g, GbButton::Left);
+        press(&mut g, GbButton::Left);
+        assert_eq!(g.multichoice.as_ref().unwrap().cursor(), 0, "back on SLP");
+        press(&mut g, GbButton::A);
+        let mut said: Vec<String> = Vec::new();
+        for _ in 0..300 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text().to_string();
+                if said.last() != Some(&t) {
+                    said.push(t);
+                }
+            }
+            if g.multichoice.is_some() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 1);
+            }
+        }
+        assert!(
+            said.iter().any(|t| t.contains("asleep")),
+            "the SLEEP topic reads out: {said:?}"
+        );
+        assert!(g.multichoice.is_some(), "and the topic list comes back");
+        // B 取消 → 127 → `ExitBlackboard`。
+        press(&mut g, GbButton::B);
+        for _ in 0..120 {
+            if g.multichoice.is_none() && g.script_run.is_none() {
+                break;
+            }
+            idle_frames(&mut g, 1);
+        }
+        assert!(g.multichoice.is_none(), "B closed the grid");
+        assert_eq!(g.vars.get("VAR_RESULT"), 127, "`SCR_MENU_CANCEL`");
     }
 
     /// `fadescreen`（`ScrCmd_fadescreen` → `FadeScreen`，src/field_weather.c:

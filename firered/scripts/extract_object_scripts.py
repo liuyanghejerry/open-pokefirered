@@ -74,7 +74,7 @@ SUPPORTED = frozenset(
     waitbuttonpress pokemart
     incrementgamestat getgamestat
     checkpartymove setfieldeffectargument dofieldeffect waitfieldeffect
-    multichoice
+    multichoice multichoicegrid
     goto_if_lt goto_if_gt
     givemon getpartysize additem removeitem setmonmove
     setmetatile
