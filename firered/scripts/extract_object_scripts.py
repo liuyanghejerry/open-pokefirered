@@ -135,6 +135,7 @@ SPECIALS = frozenset(
     RestoreHelpContext
     Script_SetHelpContext
     SetHelpContextForMap
+    ShowBerryCrushRankings
     SetUsedPkmnCenterQuestLogEvent
     IsPlayerNotInTrainerTowerLobby
     BufferUnionRoomPlayerName
