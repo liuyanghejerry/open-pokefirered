@@ -18013,6 +18013,20 @@ money: 3000,
             }
             return true;
         }
+        // Vermilion's four rows run from the compiled table now (M785): the
+        // gangway ticket check (`CheckTicket{Left,Right}` → `…_CheckTicket`: the
+        // sailor turns to face you, `VAR_MAP_SCENE_VERMILION_CITY == 3` takes
+        // the post-game Seagallop branches with their Rainbow/Tri-Pass
+        // choices, `FLAG_GOT_SS_TICKET` flashes the ticket and arms
+        // `VAR_VERMILION_CITY_TICKET_CHECK_TRIGGER`, otherwise the refusal walks
+        // you back up the pier) and the `…_ExitedTicketCheck` pair that re-arms
+        // it as you leave the row. The hand-written pair below stays as the
+        // fallback.
+        if self.map.name() == "VermilionCity"
+            && firered_data::object_scripts::is_trigger_runnable(script)
+        {
+            return self.start_script(script, None);
+        }
         // S.S. ANNE gangway ticket check (`VermilionCity/scripts.inc:174-216`):
         // the sailor asks for the ticket, flashing it lets you aboard; the row
         // below re-arms the check (`VAR_VERMILION_CITY_TICKET_CHECK_TRIGGER`).
@@ -18099,6 +18113,28 @@ money: 3000,
                 3
             };
             return self.running_shoes_aide_scene(row);
+        }
+        // The four Saffron gate houses run from the compiled table now (M785):
+        // each hash's three rows (`setvar VAR_TEMP_1, 0/1/2`, the player's turn
+        // toward the counter, then the shared `…_GuardTrigger`) hold the whole
+        // scene — `FLAG_GOT_TEA` picks the thirsty refusal (with its own
+        // `BlockPlayerEntry` walk) or the tea branch (`removeitem ITEM_TEA`,
+        // the walk to the guard, the shared-tea line and
+        // `setvar VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES, 1`). The
+        // hand-written scene below stays as the fallback.
+        if matches!(
+            self.map.name(),
+            "Route5_SouthEntrance"
+                | "Route6_NorthEntrance"
+                | "Route7_EastEntrance"
+                | "Route8_WestEntrance"
+        )
+        {
+            if self.vars.get("VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES") == 0
+                && firered_data::object_scripts::is_trigger_runnable(script)
+            {
+                return self.start_script(script, None);
+            }
         }
         // The four Saffron gate houses share one scene
         // (`…_EventScript_GuardTrigger{,Left,Mid,Right}`,
@@ -18207,6 +18243,15 @@ money: 3000,
         }
         // Karate master's challenge row (`SaffronCity_Dojo/scripts.inc:4-19`):
         // he turns to face you and the dojo's scene var moves to 1.
+        // The Dojo's two rows run from the compiled table now (M785): the
+        // master turns to face you and the dojo's scene var moves to 1
+        // (`SaffronCity_Dojo/scripts.inc:3-19`), which is what arms his own
+        // challenge on the mat.
+        if self.map.name() == "SaffronCity_Dojo"
+            && firered_data::object_scripts::is_trigger_runnable(script)
+        {
+            return self.start_script(script, None);
+        }
         if script.starts_with("SaffronCity_Dojo_EventScript_TriggerMasterBattle") {
             self.vars.set("VAR_MAP_SCENE_SAFFRON_CITY_DOJO", 1);
             return false; // the sight battle itself is his own object script
@@ -37727,21 +37772,33 @@ mod tests {
     /// the ticket — without it you're turned away; with it you board.
     #[test]
     fn vermilion_ticket_check() {
-        // No ticket: refused and pushed back.
+        // No ticket: the sailor turns to you, asks, then the refusal walks you
+        // back up the pier (`…_DontHaveSSTicket` → `…_WalkUpPier`).
         let mut g = game_on("VermilionCity", 22, 34);
         g.player_name = "RED".into();
         step(&mut g, GbButton::Up, STEP); // onto (22,33)
-        let d = g.dialogue.as_ref().expect("ticket check");
-        assert!(d.text().contains("doesn't have the needed"), "{}", d.text());
-        assert_eq!(g.actor.tile(), (22, 34), "pushed back south");
-        // With the ticket: flashed and let through (once).
+        let said = drive_scene(&mut g, 900);
+        let all = said.join(" | ");
+        assert!(all.contains("do you have a ticket?"), "{all}");
+        assert!(all.contains("doesn't have the needed"), "{all}");
+        // `…_WalkUpPier` is one `walk_up` (data/scripts/seagallop.inc:118-123):
+        // the refusal leaves the player a tile further up the pier.
+        assert_eq!(g.actor.tile(), (22, 32), "walked up the pier");
+        // With the ticket: flashed, the check is armed and the row stands.
         let mut g2 = game_on("VermilionCity", 22, 34);
         g2.player_name = "RED".into();
+        g2.set_flag("FLAG_GOT_SS_TICKET");
         g2.bag.add("SS_TICKET", 1);
         step(&mut g2, GbButton::Up, STEP);
-        let d = g2.dialogue.as_ref().expect("ticket check");
-        assert!(d.text().contains("flashed the S.S. TICKET"), "{}", d.text());
+        let said = drive_scene(&mut g2, 900);
+        let all = said.join(" | ");
+        assert!(all.contains("flashed the S.S. TICKET"), "{all}");
         assert_eq!(g2.actor.tile(), (22, 33), "allowed to stand at the dock");
+        assert_eq!(
+            g2.vars.get("VAR_VERMILION_CITY_TICKET_CHECK_TRIGGER"),
+            1,
+            "the row arms the check"
+        );
     }
 
     /// Cinnabar gym door stays locked until the SECRET KEY from the mansion.
@@ -37818,25 +37875,36 @@ mod tests {
         assert_eq!(g.bag.count("TEA"), 1);
         assert!(g.dialogue.as_ref().unwrap().text().contains("MEOWTH"));
 
-        // 2. Route 8 gate: blocked without TEA handed over.
+        // 2. Route 8 gate: blocked without TEA handed over. The row's own order
+        // (M785): the player is turned to the counter first, then the refusal,
+        // then `Movement_BlockPlayerEntry` walks them back down.
         let mut g2 = game_on("Route8_WestEntrance", 6, 7);
         g2.bag.take("TEA");
         step(&mut g2, GbButton::Up, STEP); // onto (6,6)
-        assert!(g2.dialogue.as_ref().unwrap().text().contains("road's closed"));
-        assert_eq!(g2.actor.tile(), (6, 7), "pushed back");
+        until_dialogue(&mut g2, 240);
+        assert!(
+            g2.dialogue
+                .as_ref()
+                .is_some_and(|d| d.text().contains("road's closed")),
+            "{:?}",
+            g2.dialogue.as_ref().map(|d| d.text())
+        );
+        let _ = drive_scene(&mut g2, 600);
+        // `…_Movement_BlockPlayerEntry` is one `walk_right`: the gate is the
+        // west one, so the player is pushed back east off the counter tile.
+        assert_eq!(g2.actor.tile(), (7, 6), "pushed back off the counter");
 
-        // 3. With TEA: handed over, all gates open.
+        // 3. With the tea lady's TEA: handed over, all gates open. Her own
+        // script is what sets `FLAG_GOT_TEA` — the gate reads the *flag* and
+        // spends the item (`removeitem ITEM_TEA`).
         let mut g3 = game_on("Route8_WestEntrance", 6, 7);
+        g3.set_flag("FLAG_GOT_TEA");
         g3.bag.add("TEA", 1);
         step(&mut g3, GbButton::Up, STEP);
-        assert!(g3
-            .dialogue
-            .as_ref()
-            .unwrap()
-            .text()
-            .contains("You can go on through"));
+        let said = drive_scene(&mut g3, 900);
+        let all = said.join(" | ");
+        assert!(all.contains("You can go on through"), "{all}");
         assert_eq!(g3.bag.count("TEA"), 0, "tea consumed");
-        assert!(g3.story_flags.iter().any(|f| f == "guards_given_tea"));
         // The four gates share VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES,
         // which is what disarms the other three houses' rows.
         assert_eq!(
