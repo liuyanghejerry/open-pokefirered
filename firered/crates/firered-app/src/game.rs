@@ -16583,19 +16583,44 @@ money: 3000,
         {
             return self.start_script(script, None);
         }
-        // Cycling Road: entering/leaving the downhill course flips
-        // VAR_MAP_SCENE_ROUTE16 (data/event_scripts.s:1145-1156
-        // EventScript_Set{Entering,Exiting}CyclingRoad), which Route16/18's
-        // OnTransition/OnWarp read to put the player back on the bike.
-        if script == "EventScript_SetEnteringCyclingRoad" {
-            self.vars.set("VAR_MAP_SCENE_ROUTE16", 1);
-            self.set_flag("FLAG_SYS_ON_CYCLING_ROAD");
-            return true;
-        }
-        if script == "EventScript_SetExitingCyclingRoad" {
-            self.vars.set("VAR_MAP_SCENE_ROUTE16", 0);
-            self.clear_flag("FLAG_SYS_ON_CYCLING_ROAD");
-            return true;
+        // Seven tile rows the port used to answer by hand are the scripts' own
+        // now (M755). Each is `runnable` in the trigger table and asks for
+        // nothing the port lacks:
+        //
+        // * `EventScript_Set{Entering,Exiting}CyclingRoad`
+        //   (data/event_scripts.s:1143-1153) only move VAR_MAP_SCENE_ROUTE16 —
+        //   `FLAG_SYS_ON_CYCLING_ROAD` is Route16/18's own business
+        //   (`Route16_OnTransition` sets it through
+        //   `…_OnTransitionCyclingRoad`, the gate houses clear it), so the port
+        //   stops keeping a second copy of that state on this row;
+        // * `VermilionCity_EventScript_ExitedTicketCheck`
+        //   (VermilionCity/scripts.inc:184-188) resets the ticket-check var as
+        //   the player leaves the sailor's row;
+        // * `PokemonTower_5F_EventScript_{PurifiedZone,ExitPurifiedZone}`
+        //   (PokemonTower_5F/scripts.inc:8-24): the 3x3 zone heals through
+        //   `special HealPlayerParty` and speaks its own line, the exit ring
+        //   re-arms it with `setvar VAR_TEMP_1, 0`;
+        // * `SeafoamIslands_B4F_EventScript_UpwardCurrent`
+        //   (SeafoamIslands_B4F/scripts.inc:68-82): the current walks the
+        //   player one tile up (`applymovement LOCALID_PLAYER,
+        //   SeafoamIslands_B4F_Movement_WalkUp`);
+        // * `MtMoon_B2F_EventScript_MiguelTrigger`
+        //   (MtMoon_B2F/scripts.inc:14-22): MIGUEL's walk-on carries the whole
+        //   encounter — the intro box, `playbgm MUS_ENCOUNTER_GYM_LEADER` and
+        //   the post-battle "we each take a fossil" line the hand-written
+        //   version dropped.
+        if matches!(
+            script,
+            "EventScript_SetEnteringCyclingRoad"
+                | "EventScript_SetExitingCyclingRoad"
+                | "VermilionCity_EventScript_ExitedTicketCheck"
+                | "PokemonTower_5F_EventScript_PurifiedZone"
+                | "PokemonTower_5F_EventScript_ExitPurifiedZone"
+                | "SeafoamIslands_B4F_EventScript_UpwardCurrent"
+                | "MtMoon_B2F_EventScript_MiguelTrigger"
+        ) && firered_data::object_scripts::is_trigger_runnable(script)
+        {
+            return self.start_script(script, None);
         }
         // "No pedestrians on CYCLING ROAD": the gate houses' counter row
         // (`Route16_NorthEntrance_1F/scripts.inc:18-64`; OnTransition disarms
@@ -16686,13 +16711,6 @@ money: 3000,
         {
             return self.story_rival_walk_on();
         }
-        // Seafoam B4F's current guards (`SeafoamIslands_B4F/scripts.inc:143-149`):
-        // while the channel still runs, stepping on the re-entry tiles sweeps
-        // the surfer one more tile north.
-        if script == "SeafoamIslands_B4F_EventScript_UpwardCurrent" {
-            self.push_player_back(Direction::Down);
-            return true;
-        }
         // Pokémon Tower 6F: the ghost Marowak bars the stairway until the
         // SILPH SCOPE unveils it (`PokemonTower_6F/scripts.inc:4-30`); the
         // fight sets VAR_MAP_SCENE_POKEMON_TOWER_6F = 1 (`:29`).
@@ -16738,10 +16756,6 @@ money: 3000,
                 self.push_player_back(Direction::Up);
             }
             return true;
-        }
-        if script == "VermilionCity_EventScript_ExitedTicketCheck" {
-            self.vars.set("VAR_VERMILION_CITY_TICKET_CHECK_TRIGGER", 0);
-            return false;
         }
         // Pewter City's gym guide walks you to the gym the first time you pass
         // (`PewterCity/scripts.inc:256-282`, armed on
@@ -16806,22 +16820,6 @@ money: 3000,
                 3
             };
             return self.running_shoes_aide_scene(row);
-        }
-        // Pokémon Tower 5F's purified zone (scripts.inc:8-24): the zone
-        // heals once, its exit ring re-arms it. Both are coord triggers whose
-        // VAR_TEMP_1 arm the map load clears for us.
-        if script == "PokemonTower_5F_EventScript_PurifiedZone" {
-            self.heal_party();
-            self.vars.set("VAR_TEMP_1", 1);
-            self.dialogue = Some(Dialogue::new(&format!(
-                "Entered the purified and protected\\nzone.\\p{P}'s POKéMON were fully\\nhealed.",
-                P = self.player_name,
-            )));
-            return true;
-        }
-        if script == "PokemonTower_5F_EventScript_ExitPurifiedZone" {
-            self.vars.set("VAR_TEMP_1", 0);
-            return false; // the ring only re-arms; the step itself is silent
         }
         // The four Saffron gate houses share one scene
         // (`…_EventScript_GuardTrigger{,Left,Mid,Right}`,
@@ -16904,10 +16902,6 @@ money: 3000,
         if script.starts_with("SaffronCity_Dojo_EventScript_TriggerMasterBattle") {
             self.vars.set("VAR_MAP_SCENE_SAFFRON_CITY_DOJO", 1);
             return false; // the sight battle itself is his own object script
-        }
-        // Miguel picks the fight over the fossils (`MtMoon_B2F/scripts.inc:14-22`).
-        if script == "MtMoon_B2F_EventScript_MiguelTrigger" {
-            return self.mt_moon_miguel_walk_on();
         }
         false
     }
@@ -16999,25 +16993,6 @@ money: 3000,
         }));
         true
     }
-
-    /// Miguel guards the fossils and picks the fight when the player walks
-    /// past him (`MtMoon_B2F/scripts.inc:14-22`); VAR_MAP_SCENE_MT_MOON_B2F
-    /// moves to 1 on his defeat (`:39`).
-    fn mt_moon_miguel_walk_on(&mut self) -> bool {
-        if self.vars.get("VAR_MAP_SCENE_MT_MOON_B2F") != 0 {
-            return false;
-        }
-        if self.story_flags.iter().any(|f| f == "FLAG_GOT_FOSSIL_FROM_MT_MOON") {
-            return false;
-        }
-        self.vars.set("VAR_MAP_SCENE_MT_MOON_B2F", 1);
-        self.pending_trainer_after_dialogue = Some("SUPER_NERD_MIGUEL".to_string());
-        self.dialogue = Some(Dialogue::new(
-            "MIGUEL: Hmm?\nYou're here for the fossils too?\\pWell, they're mine!",
-        ));
-        true
-    }
-
 
     /// The second `msgbox` a script's flag/var branch reaches
     /// (`firered_data::story_text`): the map assets carry only the first one,
@@ -44120,20 +44095,28 @@ mod tests {
     }
 
     /// Cycling Road: the entry/exit coord events move VAR_MAP_SCENE_ROUTE16
-    /// (data/event_scripts.s:1145-1156), and the pedestrian check runs on both
-    /// gate houses — Route 18's counter row included.
+    /// (`EventScript_Set{Entering,Exiting}CyclingRoad`,
+    /// data/event_scripts.s:1143-1153), and `FLAG_SYS_ON_CYCLING_ROAD` is
+    /// Route16's own read of that var (`Route16_OnTransition` →
+    /// `…_OnTransitionCyclingRoad`); the pedestrian check runs on both gate
+    /// houses — Route 18's counter row included.
     #[test]
     fn cycling_road_vars_and_both_gate_houses() {
         // Walking onto the course's west lane sets the "on the road" state.
         let mut g = game_on("Route16_NorthEntrance_1F", 1, 12);
         step(&mut g, GbButton::Up, STEP); // (1,11) is the SetEntering tile
         assert_eq!(g.vars.get("VAR_MAP_SCENE_ROUTE16"), 1);
-        assert!(g.story_flags.iter().any(|f| f == "FLAG_SYS_ON_CYCLING_ROAD"));
-        // …and stepping back onto the gate side clears it.
-        g.teleport(11, 12);
+        assert!(
+            !g.has_flag("FLAG_SYS_ON_CYCLING_ROAD"),
+            "the row only moves the var; the flag is the route's"
+        );
+        // …and Route16's own OnTransition is what turns it into the flag.
+        g.enter_map("Route16", 5, 5);
+        assert!(g.has_flag("FLAG_SYS_ON_CYCLING_ROAD"), "Route16_OnTransition");
+        // Stepping back onto the gate side clears the var again.
+        g.enter_map("Route16_NorthEntrance_1F", 11, 12);
         step(&mut g, GbButton::Up, STEP); // (11,11) is the SetExiting tile
         assert_eq!(g.vars.get("VAR_MAP_SCENE_ROUTE16"), 0);
-        assert!(!g.story_flags.iter().any(|f| f == "FLAG_SYS_ON_CYCLING_ROAD"));
         // Route 18's counter row (6,4..8) stops pedestrians too — the tile set
         // the old hand-written x==6/y10..14 test never reached.
         let mut g2 = game_on("Route18_EastEntrance_1F", 6, 9);
@@ -44271,12 +44254,14 @@ mod tests {
             g3.battle.as_ref().and_then(|b| b.trainer_id.clone()).as_deref(),
             Some("TEAM_ROCKET_GRUNT_6")
         );
-        // Mt. Moon: Miguel picks the fossil fight.
+        // Mt. Moon: Miguel picks the fossil fight — his own walk-on scene now
+        // (M755): the turn, the intro box, then the battle.
         let mut g4 = game_on("MtMoon_B2F", 14, 12);
         step(&mut g4, GbButton::Up, STEP); // (14,11)
+        until_dialogue(&mut g4, 120);
         let text = g4.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("they're mine"), "{text}");
-        for _ in 0..30 {
+        assert!(text.contains("I found these fossils"), "{text}");
+        for _ in 0..60 {
             if g4.battle.is_some() {
                 break;
             }
