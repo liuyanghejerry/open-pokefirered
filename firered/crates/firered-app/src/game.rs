@@ -8433,9 +8433,6 @@ pub struct FireRedGame {
     /// re-rolled on every gym entry while the lock is unsolved and are
     /// deliberately not part of the save.
     vermilion_switches: (u8, u8),
-    /// FOUND_FIRST_SWITCH (FLAG_TEMP_1): the first electric lock was found
-    /// this visit, so the beams show half-on and only SWITCH2 opens them.
-    vermilion_first_switch: bool,
     /// The MOVE DELETER's pending confirmation: (member, slot) whose move is
     /// about to be forgotten.
     pending_delete: Option<(usize, usize)>,
@@ -9103,7 +9100,6 @@ money: 3000,
             // Placeholder pair: the gym rolls its own on entry
             // (SetVermilionTrashCans never runs outside the gym).
             vermilion_switches: (1, 2),
-            vermilion_first_switch: false,
             pending_choice: None,
             pending_delete: None,
             pending_trainer_after_dialogue: None,
@@ -12391,28 +12387,6 @@ money: 3000,
             self.story_flags.push(door.flag.clone());
         }
         self.notice = Some("The CARD KEY opened the door!".into());
-    }
-
-    /// Vermilion Gym electric beams (decomp SetBeamsOn / SetOneBeamOff /
-    /// SetBeamsOff): the ten tiles of the 5x2 beam wall take the On, half-on
-    /// or Off metatiles, and only the Off state's six middle tiles become
-    /// passable — the four corner nodes stay solid in every state.
-    fn set_vermilion_beams(&mut self) {
-        let solved = self.vermilion_solved();
-        for &(x, y, on, half, off) in Self::VERMILION_BEAMS.iter() {
-            let block = if solved {
-                if Self::VERMILION_BEAM_NODES.contains(&(x, y)) {
-                    off | (1 << 10)
-                } else {
-                    off
-                }
-            } else if self.vermilion_first_switch {
-                half | (1 << 10)
-            } else {
-                on | (1 << 10)
-            };
-            self.map.set_block(x, y, block);
-        }
     }
 
     /// Write quiz door `quiz`'s tiles (decomp EventScript_OpenDoorN): a 2x3
@@ -16140,6 +16114,17 @@ money: 3000,
             && !self.story_flags.iter().any(|f| f == "got_ss_ticket")
         {
             self.story_flags.push("got_ss_ticket".into());
+        }
+        // The gym's own lock flag: the cans' scripts set
+        // `FLAG_FOUND_BOTH_VERMILION_GYM_SWITCHES` (M760), and
+        // `vermilion_solved` reads the port's spelling alongside it.
+        if flag == "FLAG_FOUND_BOTH_VERMILION_GYM_SWITCHES"
+            && !self
+                .story_flags
+                .iter()
+                .any(|f| f == VERMILION_SOLVED_FLAG)
+        {
+            self.story_flags.push(VERMILION_SOLVED_FLAG.into());
         }
     }
 
@@ -20576,25 +20561,7 @@ money: 3000,
         ("ThreeIsland", 10, 24, "CUE_BALL_PAXTON", Direction::Down, 0),
     ];
 
-    /// Vermilion Gym beam wall, x/y plus the three metatile ids from
-    /// metatile_labels.h (SetBeamsOn / SetOneBeamOff / SetBeamsOff). The
-    /// decomp passes impassable = 1 for every On and half-on tile and for
-    /// the four Off-state nodes; the six Off-state middle tiles pass 0.
-    const VERMILION_BEAMS: &[(i32, i32, u16, u16, u16)] = &[
-        (3, 6, 0x2A9, 0x2BB, 0x293), // Node_TopLeft(_HalfOn/_Off)
-        (4, 6, 0x2AA, 0x2BC, 0x294), // Node_TopLeft_Edge
-        (5, 6, 0x285, 0x2BD, 0x281), // Beam_MidTop -> Floor
-        (6, 6, 0x2AB, 0x2BE, 0x295), // Node_TopRight_Edge
-        (7, 6, 0x2AC, 0x2BF, 0x296), // Node_TopRight
-        (3, 7, 0x2B1, 0x2C3, 0x29B), // Node_BottomLeft
-        (4, 7, 0x2B2, 0x2C4, 0x29C), // Node_BottomLeft_Edge
-        (5, 7, 0x28D, 0x2C5, 0x281), // Beam_MidBottom -> Floor
-        (6, 7, 0x2B3, 0x2C6, 0x29D), // Node_BottomRight_Edge
-        (7, 7, 0x2B4, 0x2C7, 0x29E), // Node_BottomRight
-    ];
-
-    /// The four beam-wall corner nodes: impassable even with the locks open.
-    const VERMILION_BEAM_NODES: &[(i32, i32)] = &[(3, 6), (7, 6), (3, 7), (7, 7)];
+    /// Cinnabar Gym quiz doors (decomp EventScript_OpenDoor1-6): (quiz, tiles
 
     /// Cinnabar Gym quiz doors (decomp EventScript_OpenDoor1-6): (quiz, tiles
     /// (x, y, block)). Each door is a 2x3 wall block swapped for its floor
@@ -21671,25 +21638,12 @@ money: 3000,
         // while she was still across town (M758).
         // Tileset animations restart with the map (InitTilesetAnim_*).
         self.tileset_anim_counters.clear();
-        // Vermilion Gym: OnTransition (InitTrashCans) re-rolls which two cans
-        // hide the electric locks while they are unsolved; OnLoad paints the
-        // beams from this visit's progress.
-        if map_name == "VermilionCity_Gym" {
-            // The gym's own `OnTransition` runs from data now and ends by
-            // calling `special SetVermilionTrashCans` + `copyvar VAR_TEMP_0/1`
-            // (M586) — so the hand-written roll only stands in when that
-            // script did not run.
-            if !data_transition && !self.vermilion_solved() {
-                self.vermilion_switches = roll_vermilion_switches(&mut self.rng);
-            }
-            // `InitTrashCans` (data/maps/VermilionCity_Gym/scripts.inc:36-42)
-            // copies the pair into VAR_TEMP_0/VAR_TEMP_1; the trash-can signs
-            // read those, so the port keeps both views in step (M580).
-            let (a, b) = self.vermilion_switches;
-            self.vars.set("VAR_TEMP_0", a as u16);
-            self.vars.set("VAR_TEMP_1", b as u16);
-            self.set_vermilion_beams();
-        }
+        // Vermilion Gym's trash cans and beam wall are its own scripts'
+        // business now (M760): `…_OnTransition` → `special SetVermilionTrashCans`
+        // + `copyvar VAR_TEMP_0/1` rolls the pair, `…_OnLoad` paints the beams,
+        // and each can's script moves them (`…_SetOneBeamOff` / `…_SetBeamsOff`
+        // / `…_SetBeamsOn` — the same metatiles the port used to write by hand).
+        // `vermilion_switches` stays as the special's own record.
         // Cinnabar Gym's doors are its own OnLoad's business
         // (`call_if_set FLAG_CINNABAR_GYM_QUIZ_N` per door, and
         // `goto_if_set FLAG_DEFEATED_BLAINE, …_OnLoadOpenAllDoors` opens the
@@ -30200,51 +30154,65 @@ mod tests {
     /// Can `n` (1..=15) sits at (1 + 2*((n-1) % 5), 10 + 2*((n-1)/5)): stand
     /// under it and press A, the way a player reads a trash can. Any message
     /// box still open from a previous can is dismissed first.
-    fn read_trash_can(g: &mut FireRedGame, n: u8) {
-        for _ in 0..8 {
-            if g.dialogue.is_none() {
-                break;
-            }
-            press(g, GbButton::A);
-        }
+    fn read_trash_can(g: &mut FireRedGame, n: u8) -> Vec<String> {
+        // The previous can's scene runs to its own `releaseall` (the beam
+        // writes and the SE come after the box) — M760 handed the whole puzzle
+        // to those scripts, so the helper drives them out.
+        drive_scene_pressing(g, 400);
         let x = 1 + 2 * ((n as i32 - 1) % 5);
         let y = 10 + 2 * ((n as i32 - 1) / 5);
         g.teleport(x, y + 1);
         press(g, GbButton::Up);
         press(g, GbButton::A);
+        drive_scene_pressing(g, 600)
     }
 
     /// Vermilion Gym trash-can puzzle (decomp SetVermilionTrashCans +
-    /// EventScript_TrashCan): two random neighbouring cans hide the electric
-    /// locks; the beams keep Lt. Surge walled off until both are turned.
+    /// EventScript_TrashCan1-15): two random neighbouring cans hide the electric
+    /// locks, and the **cans' own scripts** run the whole puzzle since M760 —
+    /// the pair comes from this visit's OnTransition (`VAR_TEMP_0/1`, the same
+    /// roll `vermilion_switches` records), the first lock is `FLAG_TEMP_1`, and
+    /// the beams move with the scripts' own `setmetatile`s.
     #[test]
     fn vermilion_trash_puzzle_unlocks_surge() {
         let mut g = FireRedGame::new("VermilionCity").unwrap();
         g.enter_map("VermilionCity_Gym", 4, 19);
         assert!(!surge_reachable(&g), "the beams seal Surge's room");
+        assert_eq!(
+            g.vars.get("VAR_TEMP_0") as u8,
+            g.vermilion_switches.0,
+            "OnTransition rolled the pair into VAR_TEMP_0"
+        );
+        assert_eq!(
+            g.vars.get("VAR_TEMP_1") as u8,
+            g.vermilion_switches.1,
+            "…and VAR_TEMP_1"
+        );
 
         // SWITCH2 before SWITCH1 does nothing.
         let (first, second) = g.vermilion_switches;
         assert_ne!(first, second);
-        read_trash_can(&mut g, second);
-        assert!(g.dialogue.as_ref().unwrap().text().contains("only trash"));
-        assert!(!g.vermilion_first_switch);
+        let said = read_trash_can(&mut g, second);
+        assert!(said.iter().any(|t| t.contains("only trash")), "{said:?}");
+        assert!(!g.has_flag("FLAG_TEMP_1"), "no first lock yet");
         assert!(!surge_reachable(&g));
 
         // SWITCH1 lights the beams half-on — still impassable.
-        read_trash_can(&mut g, first);
-        assert!(g.vermilion_first_switch, "first lock found");
-        if let Some(d) = &g.dialogue {
-            assert!(d.text().contains("first electric lock"), "{}", d.text());
-        }
+        let said = read_trash_can(&mut g, first);
+        assert!(g.has_flag("FLAG_TEMP_1"), "first lock found");
+        assert!(
+            said.iter().any(|t| t.contains("first electric lock")),
+            "{said:?}"
+        );
         assert!(!surge_reachable(&g), "half-on beams still block");
 
         // SWITCH2 opens the wall for good.
-        read_trash_can(&mut g, second);
+        let said = read_trash_can(&mut g, second);
         assert!(g.story_flags.iter().any(|f| f == VERMILION_SOLVED_FLAG));
-        if let Some(d) = &g.dialogue {
-            assert!(d.text().contains("second electric lock"), "{}", d.text());
-        }
+        assert!(
+            said.iter().any(|t| t.contains("second electric lock")),
+            "{said:?}"
+        );
         assert!(surge_reachable(&g), "the open beams let the player through");
     }
 
@@ -30256,13 +30224,13 @@ mod tests {
         g.enter_map("VermilionCity_Gym", 4, 19);
         let (first, second) = g.vermilion_switches;
         read_trash_can(&mut g, first);
-        assert!(g.vermilion_first_switch);
+        assert!(g.has_flag("FLAG_TEMP_1"));
 
         let other = (1..=15u8).find(|n| *n != second).unwrap();
-        read_trash_can(&mut g, other);
-        assert!(!g.vermilion_first_switch, "FOUND_FIRST_SWITCH cleared");
+        let said = read_trash_can(&mut g, other);
+        assert!(!g.has_flag("FLAG_TEMP_1"), "FOUND_FIRST_SWITCH cleared");
         assert!(!g.story_flags.iter().any(|f| f == VERMILION_SOLVED_FLAG));
-        assert!(g.dialogue.as_ref().unwrap().text().contains("were reset"));
+        assert!(said.iter().any(|t| t.contains("were reset")), "{said:?}");
         assert!(!surge_reachable(&g), "beams back on");
         let (a, b) = g.vermilion_switches;
         assert!((1..=15).contains(&a) && (1..=15).contains(&b) && a != b);
@@ -56903,43 +56871,18 @@ impl FireRedGame {
                 // (fall through to the poster text below)
             }
             // Vermilion Gym trash cans (FRLG EventScript_TrashCan1-15): two
-            // cans hide the electric locks. Finding SWITCH1 shows the beams
-            // half-on; a later wrong can re-rolls the pair and turns them
-            // back on; SWITCH2 opens the wall for good.
+            // cans hide the electric locks — and each can's own script is the
+            // whole puzzle now (M760): the shared `…_TrashCan` reads
+            // `VAR_TEMP_0/1` (the pair this visit's OnTransition rolled) and
+            // `FLAG_TEMP_1` (the first lock found), moves the wall with
+            // `setmetatile` (`…_SetOneBeamOff` / `…_SetBeamsOff` /
+            // `…_SetBeamsOn`) and re-rolls with `special SetVermilionTrashCans`
+            // on a wrong can. The hand-written branch that used to live here was
+            // a second copy of exactly those scripts.
             if let Some(sign) = self.events.bg_at(fx, fy) {
-                let can = sign
-                    .script
-                    .strip_prefix("VermilionCity_Gym_EventScript_TrashCan")
-                    .and_then(|n| n.parse::<u8>().ok());
-                if let Some(can) = can {
-                    if self.vermilion_solved() {
-                        self.dialogue =
-                            Some(Dialogue::new("Nope!\nThere's only trash here."));
-                    } else if !self.vermilion_first_switch {
-                        if can == self.vermilion_switches.0 {
-                            self.vermilion_first_switch = true;
-                            self.set_vermilion_beams();
-                            self.dialogue = Some(Dialogue::new(
-                                "Hey! There's a switch under the\ntrash! Turn it on!\\pThe first electric lock opened!",
-                            ));
-                        } else {
-                            self.dialogue =
-                                Some(Dialogue::new("Nope!\nThere's only trash here."));
-                        }
-                    } else if can == self.vermilion_switches.1 {
-                        self.story_flags.push(VERMILION_SOLVED_FLAG.into());
-                        self.set_vermilion_beams();
-                        self.dialogue = Some(Dialogue::new(
-                            "The second electric lock opened!\nThe motorized door opened!",
-                        ));
-                    } else {
-                        self.vermilion_first_switch = false;
-                        self.vermilion_switches = roll_vermilion_switches(&mut self.rng);
-                        self.set_vermilion_beams();
-                        self.dialogue = Some(Dialogue::new(
-                            "Nope!\nThere's only trash here.\\pHey!\nThe electric locks were reset!",
-                        ));
-                    }
+                if sign.script.starts_with("VermilionCity_Gym_EventScript_TrashCan")
+                    && self.start_script(&sign.script.clone(), None)
+                {
                     return;
                 }
             }
