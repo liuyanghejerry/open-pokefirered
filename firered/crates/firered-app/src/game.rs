@@ -17169,6 +17169,7 @@ money: 3000,
             ("FLAG_GOT_OLD_ROD", "rod_old"),
             ("FLAG_GOT_GOOD_ROD", "rod_good"),
             ("FLAG_GOT_SUPER_ROD", "rod_super"),
+            ("FLAG_GOT_BIKE_VOUCHER", "got_bike_voucher"),
             ("FLAG_GOT_RECORD_SETTING_MAGIKARP", "got_record_setting_magikarp"),
             (
                 "FLAG_GOT_NEST_BALL_FROM_WATER_PATH_HOUSE_1",
@@ -30417,16 +30418,22 @@ mod tests {
     /// script is between statements, and stop once nothing is running. The
     /// tests that care about the *end* of a scene (its `setflag`/`additem`
     /// land after the boxes) drive it this way.
-    fn page_out(g: &mut FireRedGame, frames: usize) {
+    fn page_out(g: &mut FireRedGame, frames: usize) -> Vec<String> {
+        let mut log = Vec::new();
         for _ in 0..frames {
-            if g.dialogue.is_some() {
+            if let Some(d) = g.dialogue.as_ref() {
+                let text = d.text();
+                if !log.contains(&text) {
+                    log.push(text);
+                }
                 press(g, GbButton::A);
             } else if g.script_run.is_some() || g.menu.is_some() {
                 idle_frames(g, 1);
             } else {
-                return;
+                break;
             }
         }
+        log
     }
 
     /// Page a message box through until its YES/NO row goes live (the
@@ -49471,9 +49478,8 @@ mod tests {
         press(&mut g, GbButton::A);
         until_choice(&mut g);
         press(&mut g, GbButton::A); // YES — the story, and the voucher with it
+        page_out(&mut g, 200); // his story, the `checkitemspace` row, the item
         assert_eq!(g.bag.count("BIKE_VOUCHER"), 1, "voucher given");
-        // Close the chairman's speech, then head to the bike shop.
-        close_dialogue(&mut g);
         // Walk to the Cerulean bike shop via a save hand-off (mapping the
         // entrance position).
         let mut s = g.to_save();
@@ -49535,35 +49541,29 @@ mod tests {
         let mut g = game_on("VermilionCity_PokemonFanClub", 5, 5);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
-        assert!(
-            g.dialogue.as_ref().unwrap().text().contains("hear about"),
-            "the ask comes first"
-        );
         until_choice(&mut g);
+        let ask = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(ask.contains("hear about"), "his own ask comes first: {ask}");
         assert!(g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice()));
         press(&mut g, GbButton::Down); // cursor to NO
         press(&mut g, GbButton::A);
+        idle_frames(&mut g, 1);
         assert_eq!(g.bag.count("BIKE_VOUCHER"), 0, "a NO gives nothing");
         assert!(!g.story_flags.iter().any(|f| f == "got_bike_voucher"));
-        assert!(g
-            .dialogue
-            .as_ref()
-            .unwrap()
-            .text()
-            .contains("Come back when you want"));
+        let no = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(no.contains("Come back when you want"), "{no}");
         close_dialogue(&mut g);
 
         // Asking again and answering YES runs the story, voucher and all.
         press(&mut g, GbButton::A);
         until_choice(&mut g);
         press(&mut g, GbButton::A); // YES
+        let all = page_out(&mut g, 200).join(" | ");
         assert_eq!(g.bag.count("BIKE_VOUCHER"), 1, "voucher given");
         assert!(g.story_flags.iter().any(|f| f == "got_bike_voucher"));
-        let story = g.dialogue.as_ref().unwrap().text();
-        assert!(story.contains("My favorite RAPIDASH"), "{story}");
-        assert!(story.contains("BIKE SHOP in CERULEAN CITY"), "{story}");
-        assert!(story.contains("I hope you like cycling!"), "{story}");
-        close_dialogue(&mut g);
+        assert!(all.contains("My favorite RAPIDASH"), "{all}");
+        assert!(all.contains("BIKE SHOP in CERULEAN CITY"), "{all}");
+        assert!(all.contains("I hope you like cycling!"), "{all}");
 
         // From then on he only remembers his mons ({PLAYER} and all).
         press(&mut g, GbButton::A);
@@ -49584,9 +49584,9 @@ mod tests {
         press(&mut g, GbButton::A);
         let own = g.dialogue.as_ref().unwrap().text();
         assert!(own.contains("I just adore my SEEL"), "{own}");
-        assert_eq!(g.vars.get("FLAG_TEMP_2"), 1, "SPOKE_TO_WOMAN_LAST set");
-        assert_eq!(g.vars.get("FLAG_TEMP_3"), 0, "the fat man has not spoken");
-        close_dialogue(&mut g);
+        page_out(&mut g, 60); // the `setflag` lands after the box and the turn
+        assert!(g.has_flag("FLAG_TEMP_2"), "SPOKE_TO_WOMAN_LAST set");
+        assert!(!g.has_flag("FLAG_TEMP_3"), "the fat man has not spoken");
 
         // The FAT MAN answers her brag with his own mon, and his answer
         // clears her marker (SPOKE_TO_WOMAN_LAST) without setting his.
@@ -49595,17 +49595,17 @@ mod tests {
         press(&mut g, GbButton::A);
         let barb = g.dialogue.as_ref().unwrap().text();
         assert!(barb.contains("My PIKACHU is twice as cute"), "{barb}");
-        assert_eq!(g.vars.get("FLAG_TEMP_2"), 0, "SPOKE_TO_WOMAN_LAST cleared");
-        assert_eq!(g.vars.get("FLAG_TEMP_3"), 0, "the barb is not a brag");
-        close_dialogue(&mut g);
+        page_out(&mut g, 60);
+        assert!(!g.has_flag("FLAG_TEMP_2"), "SPOKE_TO_WOMAN_LAST cleared");
+        assert!(!g.has_flag("FLAG_TEMP_3"), "the barb is not a brag");
 
         // A second pass at him, with her marker gone, is his own brag — and
         // that one sets SPOKE_TO_FAT_MAN_LAST.
         press(&mut g, GbButton::A);
         let brag = g.dialogue.as_ref().unwrap().text();
         assert!(brag.contains("Won't you admire my PIKACHU's"), "{brag}");
-        assert_eq!(g.vars.get("FLAG_TEMP_3"), 1, "SPOKE_TO_FAT_MAN_LAST set");
-        close_dialogue(&mut g);
+        page_out(&mut g, 60);
+        assert!(g.has_flag("FLAG_TEMP_3"), "SPOKE_TO_FAT_MAN_LAST set");
 
         // …so she answers him in kind, clearing his marker.
         g.teleport(3, 5);
@@ -49613,40 +49613,68 @@ mod tests {
         press(&mut g, GbButton::A);
         let answer = g.dialogue.as_ref().unwrap().text();
         assert!(answer.contains("My SEEL is far more attractive"), "{answer}");
-        assert_eq!(g.vars.get("FLAG_TEMP_3"), 0, "SPOKE_TO_FAT_MAN_LAST cleared");
-        close_dialogue(&mut g);
+        page_out(&mut g, 60);
+        assert!(!g.has_flag("FLAG_TEMP_3"), "SPOKE_TO_FAT_MAN_LAST cleared");
 
         // A map load wipes the temp block (`ClearTempFieldEventData`), so
         // both are back to bragging about their own mon.
         g.enter_map("VermilionCity_PokemonFanClub", 3, 5);
-        assert_eq!(g.vars.get("FLAG_TEMP_2"), 0, "temp flags do not survive a load");
-        assert_eq!(g.vars.get("FLAG_TEMP_3"), 0);
+        assert!(!g.has_flag("FLAG_TEMP_2"), "temp flags do not survive a load");
+        assert!(!g.has_flag("FLAG_TEMP_3"));
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::A);
         let again = g.dialogue.as_ref().unwrap().text();
         assert!(again.contains("I just adore my SEEL"), "{again}");
     }
 
-    /// The club's PIKACHU and SEEL call
-    /// `playmoncry SPECIES_X, CRY_MODE_NORMAL` before their line
-    /// (`scripts.inc:93-111`).
+    /// The club's PIKACHU and SEEL: their own scripts run
+    /// `waitse` + `playmoncry SPECIES_X, CRY_MODE_NORMAL` + the line +
+    /// `waitmoncry` (`scripts.inc:93-111`) — M776. The `waitse` waits out
+    /// whatever SE the A press left (the walk into the mon's own bump), so the
+    /// cry lands a few frames later.
     #[test]
     fn fan_club_mon_greet_with_a_cry() {
+        fn wait_for_cry(g: &mut FireRedGame, name: &str) {
+            for _ in 0..30 {
+                if g.sfx.recent().iter().any(|e| e.name == name) {
+                    return;
+                }
+                idle_frames(g, 1);
+            }
+            panic!("{name}'s cry never played");
+        }
+
         let mut g = game_on("VermilionCity_PokemonFanClub", 8, 6);
         press(&mut g, GbButton::Left); // PIKACHU at (7,6)
-        let f = tap_frame(&mut g, GbButton::A);
-        assert_eq!(g.sfx.last().map(|e| e.name), Some("PIKACHU"));
-        assert_eq!(g.sfx.last().and_then(|e| e.cry_mode), Some("normal"));
-        assert!(g.sfx.names_on(f).contains(&"PIKACHU"), "{:?}", g.sfx.names_on(f));
+        press(&mut g, GbButton::A);
+        wait_for_cry(&mut g, "PIKACHU");
+        let cry = g
+            .sfx
+            .recent()
+            .iter()
+            .rev()
+            .find(|e| e.name == "PIKACHU")
+            .cloned()
+            .unwrap();
+        assert_eq!(cry.cry_mode.as_deref(), Some("normal"));
         assert!(g.dialogue.as_ref().unwrap().text().contains("PIKACHU: Chu! Pikachu!"));
-        close_dialogue(&mut g);
+        // The script's own `waitmoncry` keeps the run busy a while — the next
+        // talk needs it over.
+        page_out(&mut g, 200);
 
         g.teleport(3, 6);
         press(&mut g, GbButton::Right); // SEEL at (4,6)
-        let f = tap_frame(&mut g, GbButton::A);
-        assert_eq!(g.sfx.last().map(|e| e.name), Some("SEEL"));
-        assert_eq!(g.sfx.last().and_then(|e| e.cry_mode), Some("normal"));
-        assert!(g.sfx.names_on(f).contains(&"SEEL"), "{:?}", g.sfx.names_on(f));
+        press(&mut g, GbButton::A);
+        wait_for_cry(&mut g, "SEEL");
+        let cry = g
+            .sfx
+            .recent()
+            .iter()
+            .rev()
+            .find(|e| e.name == "SEEL")
+            .cloned()
+            .unwrap();
+        assert_eq!(cry.cry_mode.as_deref(), Some("normal"));
         assert!(g.dialogue.as_ref().unwrap().text().contains("SEEL: Kyuoo!"));
     }
 
@@ -50364,21 +50392,22 @@ mod tests {
         press(&mut g, GbButton::A);
         until_choice(&mut g);
         press(&mut g, GbButton::A); // YES — but there is no room
+        // The story box comes first; his `checkitemspace` row refuses after it.
+        let log = page_out(&mut g, 200).join(" | ");
         assert_eq!(g.bag.count("BIKE_VOUCHER"), 0, "nothing handed over");
         assert!(
             !g.story_flags.iter().any(|f| f == "got_bike_voucher"),
             "and the story flag stays clear"
         );
-        let line = g.dialogue.as_ref().unwrap().text();
-        assert!(line.contains("Make room for this!"), "{line}");
+        assert!(log.contains("Make room for this!"), "{log}");
 
         // Taking one key item out makes room, and the voucher goes through.
         let freed = keys[0].clone();
         g.bag.take(&freed);
-        g.dialogue = None;
         press(&mut g, GbButton::A);
         until_choice(&mut g);
         press(&mut g, GbButton::A); // YES
+        page_out(&mut g, 200);
         assert_eq!(g.bag.count("BIKE_VOUCHER"), 1);
         assert!(g.story_flags.iter().any(|f| f == "got_bike_voucher"));
     }
@@ -58609,6 +58638,14 @@ impl FireRedGame {
                 // 7-35). The yes/no is the script's own `MSGBOX_YESNO`, so the
                 // two replies are the `VAR_RESULT` rows in `story_text`.
                 if self.npcs[i].script == "VermilionCity_PokemonFanClub_EventScript_Chairman" {
+                    // The corpus script drives him now (M776): his own
+                    // `MSGBOX_YESNO`, the `checkitemspace ITEM_BIKE_VOUCHER`
+                    // row, `setflag FLAG_GOT_BIKE_VOUCHER` and the
+                    // `giveitem_msg`. The hand-written pair below stays as the
+                    // fallback.
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     if self.bag.count("BIKE_VOUCHER") > 0
                         || self.story_flags.iter().any(|f| f == "got_bike_voucher")
                     {
@@ -58627,6 +58664,9 @@ impl FireRedGame {
                 // the lines only flip while both stay in the room; the map
                 // loader wipes the temp block on every load.
                 if self.npcs[i].script == "VermilionCity_PokemonFanClub_EventScript_Woman" {
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     if self.vars.get("FLAG_TEMP_3") != 0 {
                         self.say_branch_line("VermilionCity_PokemonFanClub_EventScript_Woman");
                         self.vars.set("FLAG_TEMP_3", 0);
@@ -58639,6 +58679,9 @@ impl FireRedGame {
                     return;
                 }
                 if self.npcs[i].script == "VermilionCity_PokemonFanClub_EventScript_FatMan" {
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     if self.vars.get("FLAG_TEMP_2") != 0 {
                         self.say_branch_line("VermilionCity_PokemonFanClub_EventScript_FatMan");
                         self.vars.set("FLAG_TEMP_2", 0);
@@ -58655,6 +58698,11 @@ impl FireRedGame {
                 if self.npcs[i].script == "VermilionCity_PokemonFanClub_EventScript_Pikachu"
                     || self.npcs[i].script == "VermilionCity_PokemonFanClub_EventScript_Seel"
                 {
+                    // Their own scripts: `waitse` + `playmoncry SPECIES_X,
+                    // CRY_MODE_NORMAL` + the line + `waitmoncry` (M776).
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     let species =
                         if self.npcs[i].script.ends_with("Pikachu") { "PIKACHU" } else { "SEEL" };
                     self.sfx.cry(species, firered_data::cries::CryMode::Normal, 0);
