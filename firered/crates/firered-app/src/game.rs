@@ -18105,7 +18105,22 @@ money: 3000,
             return true;
         }
         // The robbed yard's grunt steps out and challenges
-        // (`CeruleanCity/scripts.inc:197-224`).
+        // (`CeruleanCity/scripts.inc:197-224`). His two rows run from the
+        // compiled trigger table now (M779): the `setvar VAR_TEMP_1` pick, the
+        // turn-in-place pair, `msgbox GruntIntro` (whose last page carries
+        // `{PLAY_BGM}{MUS_ENCOUNTER_ROCKET}`), `trainerbattle_no_intro`, the
+        // `VAR_MAP_SCENE_CERULEAN_CITY_ROCKET` step and `GruntDefeated`'s TM28
+        // hand-over with its `fadescreen` + `removeobject` +
+        // `setflag FLAG_GOT_TM28_FROM_ROCKET`. The hand-written walk-on below
+        // stays as the fallback.
+        if matches!(
+            script,
+            "CeruleanCity_EventScript_GruntTriggerTop"
+                | "CeruleanCity_EventScript_GruntTriggerBottom"
+        ) && firered_data::object_scripts::is_trigger_runnable(script)
+        {
+            return self.start_script(script, None);
+        }
         if script.starts_with("CeruleanCity_EventScript_GruntTrigger") {
             if self.vars.get("VAR_MAP_SCENE_CERULEAN_CITY_ROCKET") != 0 {
                 return false;
@@ -18116,7 +18131,19 @@ money: 3000,
             ));
             return true;
         }
-        // Nugget Bridge's rocket steps up to you (`Route24/scripts.inc:25-46`).
+        // Nugget Bridge's rocket steps up to you as well (M779): both approach
+        // tiles carry `…_RocketTrigger{Left,Right}` → `…_RocketTrigger`, and the
+        // compiled trigger rows hold the whole scene — the `call_if_eq
+        // VAR_TEMP_1` pick between his two walks, the player's own
+        // `WalkInPlaceFasterRight`, the prize box, `BattleRocket`'s
+        // `giveitem_msg` + `waitbuttonpress` + `trainerbattle_no_intro` and the
+        // `releaseall` at the end. The hand-written walk-on below stays as the
+        // fallback.
+        if self.map.name() == "Route24"
+            && firered_data::object_scripts::is_trigger_runnable(script)
+        {
+            return self.start_script(script, None);
+        }
         if script.starts_with("Route24_EventScript_RocketTrigger") {
             return self.rocket_bridge_walk_on();
         }
@@ -37536,10 +37563,12 @@ mod tests {
         let mut g = game_on("CeruleanCity", 33, 4);
         g.player_name = "RED".into();
         step(&mut g, GbButton::Down, STEP); // onto (33,5)
+        // His own trigger row (M779): the two turn-in-place pairs run first.
+        until_dialogue(&mut g, 240);
         let d = g.dialogue.as_ref().expect("grunt intro");
         assert!(d.text().contains("innocent bystander"), "{}", d.text());
-        for _ in 0..20 {
-            if g.dialogue.is_none() {
+        for _ in 0..90 {
+            if g.battle.is_some() {
                 break;
             }
             press(&mut g, GbButton::A);
@@ -47171,12 +47200,14 @@ mod tests {
             .as_ref()
             .and_then(|b| b.trainer_id.clone())
             .is_some_and(|t| t.starts_with("RIVAL_ROUTE22_EARLY")), "early rival battles");
-        // Cerulean's grunt steps out of the yard.
+        // Cerulean's grunt steps out of the yard — his own trigger row now
+        // (M779), so the turn-in-place pair runs before the intro box.
         let mut g2 = game_on("CeruleanCity", 33, 8);
         step(&mut g2, GbButton::Up, STEP); // (33,7)
+        until_dialogue(&mut g2, 240);
         let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("Stay out!"), "{text}");
-        for _ in 0..30 {
+        for _ in 0..90 {
             if g2.battle.is_some() {
                 break;
             }
@@ -47186,18 +47217,31 @@ mod tests {
             g2.battle.as_ref().and_then(|b| b.trainer_id.clone()).as_deref(),
             Some("TEAM_ROCKET_GRUNT_5")
         );
-        // Nugget Bridge: the rocket hands the nugget over and fights.
+        // Nugget Bridge: the rocket walks up, hands the nugget over and fights
+        // — his own trigger row now (M779): the approach walk, the prize box,
+        // `giveitem_msg`, the TEAM ROCKET pitch under its own BGM and the
+        // `trainerbattle_no_intro` all come from the compiled trigger.
         let mut g3 = game_on("Route24", 10, 16);
         step(&mut g3, GbButton::Up, STEP); // (10,15)
-        assert_eq!(g3.bag.count("NUGGET"), 1, "the prize comes first");
-        let text = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("fabulous prize"), "{text}");
-        for _ in 0..30 {
+        let mut said: Vec<String> = Vec::new();
+        for _ in 0..900 {
+            if let Some(d) = &g3.dialogue {
+                let t = d.text().to_string();
+                if said.last() != Some(&t) {
+                    said.push(t);
+                }
+            }
             if g3.battle.is_some() {
                 break;
             }
+            // A press does double duty here too: it pages the boxes and it is
+            // what `BattleRocket`'s `waitbuttonpress` waits for.
             press(&mut g3, GbButton::A);
         }
+        assert_eq!(g3.bag.count("NUGGET"), 1, "the prize comes with the fight");
+        let all = said.join("\n");
+        assert!(all.contains("fabulous prize"), "{all}");
+        assert!(all.contains("TEAM ROCKET"), "the pitch: {all}");
         assert_eq!(
             g3.battle.as_ref().and_then(|b| b.trainer_id.clone()).as_deref(),
             Some("TEAM_ROCKET_GRUNT_6")
