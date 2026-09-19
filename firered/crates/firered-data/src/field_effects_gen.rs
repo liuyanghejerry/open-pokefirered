@@ -77,3 +77,33 @@ pub const DUST_PALETTE: [[u8; 3]; 16] = [
     [198, 181, 90],
     [0, 0, 0],
 ];
+
+/// The field move's "show mon" streaks (`sFieldMoveStreaksOutdoors_Gfx`,
+/// src/field_effect.c:73): a 32x32 pattern sheet, 16 4bpp tiles.
+pub const STREAKS_GFX: &[u8] = include_bytes!("../../../assets/field_effects/field_move_streaks.bin");
+
+/// …and the 10x32 tilemap the effect writes into BG0 (`LoadFieldMove
+/// StreaksTilemapToVram`, :2744-2749): 320 u16 entries, every one OR'd
+/// with 0xF000 (palette bank 15).
+pub const STREAKS_MAP: &[u8] = include_bytes!("../../../assets/field_effects/field_move_streaks_map.bin");
+
+/// Its palette (`sFieldMoveStreaksOutdoors_Pal`, loaded at
+/// `BG_PLTT_ID(15)`).
+pub const STREAKS_PALETTE: [[u8; 3]; 16] = [
+    [0, 0, 0],
+    [0, 0, 0],
+    [255, 255, 255],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+];

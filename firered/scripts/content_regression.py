@@ -1627,9 +1627,11 @@ def cut_tree_grows_back(s):
     g.step(6)
     said = g.interact()
     require("used CUT" in said, f"the buffer commands wrote the mon: {said!r}")
-    # The fall movement (`Movement_CutTreeDown`) is 56 frames; the script's
-    # `removeobject` lands after it.
-    g.step(90)
+    # The "show mon" beat comes first (`dofieldeffect FLDEFF_USE_CUT_ON_TREE`
+    # → `Task_ShowMon_Outdoors`, M814: the toss, the streak wipe and the mon's
+    # slide, ~100 frames), then the fall movement (`Movement_CutTreeDown`, 56)
+    # and the script's own `removeobject`.
+    g.step(260)
     require(
         not [n for n in g.d.npcs() if n["sprite"] == "cut_tree" and (n["x"], n["y"]) == (26, 32)],
         "the tree fell",
