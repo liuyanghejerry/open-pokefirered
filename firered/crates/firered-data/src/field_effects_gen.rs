@@ -50,3 +50,30 @@ pub const HOF_MONITOR_PALETTE: [[u8; 3]; 16] = [
     [90, 140, 156],
     [66, 115, 140],
 ];
+
+/// The ground-impact dust (`FldEff_Dust`,
+/// src/field_effect_helpers.c:1112-1128): `sPicTable_GroundImpactDust`'s
+/// three 16x8 pictures, 0x40 bytes each — the 24 frames a strength push's
+/// puff lives for (`sAnim_GroundImpactDust`: `ANIMCMD_FRAME(i, 8)`).
+pub const DUST_GFX: &[u8] = include_bytes!("../../../assets/field_effects/dust.bin");
+
+/// Its palette (`gFieldEffectObjectPalette0`,
+/// graphics/field_effects/palettes/general_0.pal).
+pub const DUST_PALETTE: [[u8; 3]; 16] = [
+    [255, 0, 239],
+    [247, 231, 198],
+    [239, 214, 181],
+    [222, 181, 148],
+    [255, 255, 255],
+    [222, 231, 239],
+    [189, 206, 231],
+    [156, 181, 222],
+    [99, 156, 181],
+    [0, 0, 0],
+    [0, 0, 0],
+    [239, 231, 165],
+    [222, 214, 140],
+    [214, 189, 115],
+    [198, 181, 90],
+    [0, 0, 0],
+];
