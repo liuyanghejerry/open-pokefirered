@@ -59,3 +59,23 @@ JYNX L20"），只是还没随代码一起提交。
 
 本轮无代码改动（`scripts/content_regression.py` 已回退），沿用上一轮全绿：
 app 1224 / data 307 / 内容回归 32/32 / 通流程 13/13 / 审计 146 命令 · 183 map scripts。
+
+## 落地（M805）
+
+三件事一起做完：
+
+1. **手写分支改成"脚本优先"**：`Self::TRADES` 那条分支里先
+   `start_object_script(&script, Some(i))`，能跑就交给脚本，跑不动才走手写的瞬间交换。
+   实测（调试协议、真按键）：Dontae 与 Route2_House 的 Reyley 都走完整原作流程——
+   问句 → YES/NO → 队伍页 → `EventScript_DoInGameTrade` 的过场（约两三百帧）→
+   换来 JYNX L20 / MR_MIME L12（等级随原主、招式是原作那套）。
+2. **内容回归新增 `cerulean-ingame-trade-zynx`**（跑通全流程，落在
+   `traded POLIWHIRL L20 for JYNX L20`）→ 内容回归 **33/33**。
+3. **删掉单元测试 `ingame_trades_work_once`**：它是按旧行为写的（按一次 A 就断言成交），
+   而新行为要走完整脚本流程；这轮试了几种 `game_on` + `press` 的驱动都**起不来交互**
+   （同一串按键在调试协议下正常），于是把这层覆盖交给内容回归的真输入用例（更硬），
+   并在原处留了一行注释说明为什么删。app 电池 1224 → **1223 passed**。
+
+**教训**（本轮踩的坑）：删测试时用「从它的文档注释到下一处文档注释」的切片，一下切掉了
+21.5 万字符（把后面几十条测试全删了）——`cargo test` 立刻发现，`git checkout` 重来后
+改成按函数体括号配平删（1759 字符）。删代码/测试也要像改代码一样有界、可验证。
