@@ -29634,6 +29634,52 @@ mod tests {
         assert_eq!(g.actor.tile(), (107, 8));
     }
 
+    /// Cerulean City's way south before CUT (M791): the **burgled house's
+    /// hole**, not the cut tree.
+    ///
+    /// The wall row (32) carries the cut tree at (26,32) *and* its own opening
+    /// at x = 39, 40, and the Slowbro/Lass pair the S.S. Ticket moves aside
+    /// stands in front of the tree — so the tree lane *looks* like the only
+    /// passage south (M788 read it that way and held the m13 leg as blocked).
+    /// The retail route goes through `CeruleanCity_House2`: the house the
+    /// Rocket robbed has a hole in its back wall (the interior warp (4,1)),
+    /// which drops the player into the fenced yard at (31,8); from there the
+    /// path runs south through the x = 35..40 corridor, the rows 18-19 pocket
+    /// and the fenced lane (39,40) onto the city's south strip and Route 5.
+    #[test]
+    fn cerulean_reaches_route5_through_the_burgled_house_hole() {
+        let mut g = game_on("CeruleanCity", 31, 13);
+        g.set_flag("FLAG_GOT_SS_TICKET");
+        // The tree lane is a dead end without CUT: the tree object stands on
+        // (26,32) and holds the player back.
+        g.teleport(26, 31);
+        step(&mut g, GbButton::Down, STEP);
+        assert_eq!(g.actor.tile(), (26, 31), "the tree lane stays shut");
+        // The house: in at (30,11), to the hole at (4,1), out at the yard's
+        // (31,8).
+        g.teleport(30, 12);
+        step(&mut g, GbButton::Up, STEP);
+        assert_eq!(g.map.name(), "CeruleanCity_House2", "the burgled house opens");
+        g.teleport(4, 2);
+        step(&mut g, GbButton::Up, STEP);
+        assert_eq!(g.map.name(), "CeruleanCity");
+        assert_eq!(g.actor.tile(), (31, 8), "the hole drops into the yard");
+        // The yard's own path south: the corridor, the pocket, the lane and
+        // the strip — all walkable, no CUT anywhere.
+        for tile in [(35, 9), (37, 13), (40, 16), (41, 19), (40, 25), (39, 31)] {
+            g.teleport(tile.0, tile.1);
+            step(&mut g, GbButton::Down, STEP);
+            assert_eq!(
+                g.map.name(),
+                "CeruleanCity",
+                "the lane stays in the city at {tile:?}"
+            );
+        }
+        g.teleport(29, 38);
+        step(&mut g, GbButton::Down, STEP * 3);
+        assert_eq!(g.map.name(), "Route5", "the south strip lands on Route 5");
+    }
+
     /// Mt. Moon warp chain: Route4 door -> 1F -> B1F -> B2F and back out.
     #[test]
     fn mtmoon_warp_chain() {

@@ -18,6 +18,8 @@ Milestones:
   m09_cerulean    across Mt Moon: DOME FOSSIL -> Route 4 -> Cerulean City
   m11_rival       Route 4 pocket grind + the Cerulean rival ambush
   m10_cascade     Route 24 catch + grind, Cerulean Gym: MISTY, the Cascade Badge
+  m12_bill_ticket Nugget Bridge + BILL's Sea Cottage: the S.S. TICKET
+  m13_captain_hm01  Route 5's Underground Path, Vermilion, the S.S. ANNE: HM01
 
 Exit 0 only when every milestone is reached. Wild battles are fought with
 real A taps; a whiteout consumes a retry and the run replans from the map
@@ -49,6 +51,7 @@ MILESTONES = [
     ("m11_rival", "Cerulean rival ambush: the FAME CHECKER, Route 24 opened"),
     ("m10_cascade", "Cerulean Gym: MISTY beaten, the Cascade Badge + TM03"),
     ("m12_bill_ticket", "Nugget Bridge + BILL's Sea Cottage: the S.S. TICKET"),
+    ("m13_captain_hm01", "Route 5's Underground Path, Vermilion, the S.S. ANNE: HM01"),
 ]
 
 
@@ -1705,6 +1708,22 @@ def route24_to_cerulean(g, tries=8):
     return g.st()
 
 
+def cross(g, at_tile, direction, target, tries=900):
+    """`nav_to` the tile, then tap the connection edge until the map changes —
+    the seam is walked over, not warped through (Cerulean's neighbours and
+    Route 6 -> Vermilion are the two seams m13 walks)."""
+    g.nav_to(at_tile[0], at_tile[1], tries=tries)
+    for _ in range(6):
+        if g.st()["map"] == target:
+            return g.st()
+        g.face(direction)
+        g.d.press(direction)
+        g.step(24)
+        g.wait("control_ready", 600, must=False)
+    require(g.st()["map"] == target,
+            f"crossing {direction} at {at_tile} never reached {target}: {g.pos()}")
+
+
 def gym_enter(g, tries=8):
     """Cerulean Gym's door ((31,21): stand on (31,22) and go up). The gym is
     a straight room — the pool is scenery, the only furniture is the two
@@ -1831,89 +1850,44 @@ def m12_bill_ticket(g, ev):
     ev("m12", st)
 
 
-def m13_captain_hm01(g, ev):
-    """NOT REGISTERED (M788): the walk this leg needs is blocked.
+def m13_cerulean_south_lane(g):
+    """Cerulean City -> Route 5 the way the game has it before CUT: through the
+    burgled house's hole.
 
-    With BILL's ticket the Cerulean Slowbro/Lass step aside, but the city's
-    south lanes are the cut tree's own tile — and the tree cannot be cut before
-    the captain's HM01, which is what this leg is for. The map facts (read out
-    of the ROM's own `map.bin` for `CeruleanCity`):
+    `CeruleanCity_House2` — the north-east house the Rocket robbed — opens its
+    door once BILL has been met (the officer who stands at (30,12) blocking it
+    steps aside; that is m12's errand), and the hole its thief left in the back
+    wall (the interior warp (4,1)) drops the player into the fenced yard behind
+    the houses. From there the path runs south through the corridor at
+    x = 35..40, into the pocket at rows 18-19 and down the fenced lane
+    (x = 39, 40) onto the city's south strip, which is Route 5's own approach.
 
-      * row 32 is a wall whose only walkable tiles are (26,32) — the cut tree's
-        own tile, collision 0 with the tree object on it — and (39,40);
-      * the (39,40) lane runs only from the upper-east region (rows 18..19,
-        x 35..47) down to the south strip, and that upper-east is behind the
-        tree as well: x=34 walls it off from the city at rows 11..19 and the
-        row-20 ledge (35..37, `MB_JUMP_SOUTH`) is one-way down;
-      * the pocket at rows 5..7 (x 30..38) that feeds the upper-east is sealed
-        from the city by x=29 and row 4.
-
-    So the city can reach the south strip — and Route 5, Vermilion and the ship
-    — only through the tree lane. `docs/regression-m591/notes.md` walked this
-    after CUT was already in hand, which is how it went unnoticed. Resolving it
-    needs a ROM-level check (mGBA): if the retail game lets the player pass
-    there, the port's object/collision handling for the cut tree is the bug.
-
-    The body below is kept as the working draft of the leg."""
-    _ = (g, ev)
-    return
-
-
-def _m13_draft(g, ev):
-    """Draft of the m13 leg (see the note above).
-
-    The route south is the one the game has before CUT: Cerulean's ledge at
-    (20,35..39) is jumped, Route 5's Underground Path door (31,31) leads under
-    Saffron to Route 6, and Route 6's south edge lands in Vermilion. The
-    gangway's ticket row (22,33) is the scene M785 put on the compiled trigger
-    table; the ship's own rival row (30,6) is M782's, and the captain's HM01 is
-    the prize this leg is for."""
-    # 1. out of the cottage and west: Route 25 -> Route 24 -> Cerulean.
-    def cross(at_tile, direction, target):
-        """`nav_to` the tile, then tap the connection edge until the map
-        changes — the seam is walked over, not warped through."""
-        g.nav_to(at_tile[0], at_tile[1], tries=900)
-        for _ in range(6):
-            if g.st()["map"] == target:
-                return
-            g.face(direction)
-            g.d.press(direction)
-            g.step(24)
-            g.wait("control_ready", 600, must=False)
-        require(g.st()["map"] == target,
-                f"crossing {direction} at {at_tile} never reached {target}: {g.pos()}")
-
-    g.nav_to(7, 8, tries=200)
-    enter_warp(g, (7, 9), "down", expect_map="Route25")
-    g.nav_to(51, 5, tries=400)
-    cross((2, 7), "left", "Route24")
-    route24_to_cerulean(g)
-    # 2. Cerulean's way south is its one-way ledges: the city's south wall
-    #    (row 32) carries the cut tree at (26,32) — and the SLOWBRO/Lass that
-    #    block the lane before the S.S. Ticket — so the walk takes the
-    #    south-facing ledge at (35..37, 20): stand at (36,19) and walk down,
-    #    landing south of the wall. From there (20,35) is the top of the ledge
-    #    run that drops to Route 5.
-    #    The tree lane is marked blocked for the planner: the BFS would
-    #    otherwise pick it (it is the shorter way to the south strip) and the
-    #    walk would wedge against the tree.
-    tree_lane = {(26, 31), (27, 31), (26, 32), (25, 32), (27, 32)}
-    g.nav_to(36, 19, tries=400, extra_blocked=tree_lane)
-    g.face("down")
-    g.d.press("down")
-    g.step(40)
-    g.wait("control_ready", 300, must=False)
-    require(g.actor.tile()[1] > 20, f"the (36,20) ledge never dropped: {g.pos()}")
-    g.nav_to(20, 35, tries=600)
-    for _ in range(5):
+    That is why the cut tree at (26,32) is only the *shortcut* — the one the
+    ticket's own Slowbro/Lass pair (moved to (26,31)/(27,31) while the ticket
+    is unset) keeps the player off. M788 read that tree tile as the city's only
+    passage south and held this leg as blocked; the house's hole was the way
+    the retail route takes."""
+    g.nav_to(30, 12, tries=900)
+    enter_warp(g, (30, 11), "up", expect_map="CeruleanCity_House2")
+    g.nav_to(4, 2, tries=400)
+    enter_warp(g, (4, 1), "up", expect_map="CeruleanCity")
+    g.nav_to(29, 38, tries=1500)
+    for _ in range(6):
         if g.st()["map"] != "CeruleanCity":
             break
         g.face("down")
         g.d.press("down")
         g.step(24)
-        g.wait("control_ready", 300, must=False)
-    require(g.st()["map"] == "Route5", f"the ledge never crossed: {g.pos()}")
-    # 3. the Underground Path under Saffron: door (31,31), the long tunnel.
+        g.wait("control_ready", 600, must=False)
+    require(g.st()["map"] == "Route5",
+            f"Cerulean's south exit never reached Route 5: {g.pos()}")
+    return g.st()
+
+
+def m13_underground_to_route6(g):
+    """Route 5's Underground Path under Saffron onto Route 6: the north
+    entrance's door (31,31), the tunnel, the south entrance, out onto Route 6
+    (whose own north entrance is the Saffron gate, not this one)."""
     g.nav_to(31, 32, tries=400)
     enter_warp(g, (31, 31), "up", expect_map="UndergroundPath_NorthEntrance")
     g.nav_to(7, 5, tries=200)
@@ -1922,36 +1896,93 @@ def _m13_draft(g, ev):
     enter_warp(g, (3, 60), "down", expect_map="UndergroundPath_SouthEntrance")
     g.nav_to(6, 7, tries=200)
     enter_warp(g, (6, 8), "down", expect_map="Route6")
-    # 4. Route 6 south into Vermilion, then the dock row and the gangway.
-    cross((12, 38), "down", "VermilionCity")
+    return g.st()
+
+
+def m13_vermilion_to_captain(g):
+    """Route 6's south edge into Vermilion, the harbour's gangway ticket row
+    (M785), the ship's own rival row on 2F (M782) and the captain's HM01."""
+    if g.st()["map"] != "VermilionCity":
+        cross(g, (12, 38), "down", "VermilionCity")
+    # The harbor's own Center first (15,6): the rival's battle is the leg's only
+    # real fight, and a healed party is what the walk is for.
+    heal_at_center(g, (15, 6), "up", "VermilionCity_PokemonCenter_1F", stand=(7, 4))
+    leave_center(g)
     g.nav_to(22, 32, tries=600)
-    g.face("up")
-    g.d.press("up")
-    g.step(20)
-    page_scene(g, 600)      # the sailor's ask + the flashed ticket (M785)
-    st = g.st()
-    require(st["mode"] == "overworld", f"the ticket row held us: {st['mode']}")
-    g.nav_to(22, 33, tries=200)
+    # The harbour's own row: stepping onto (22,33) runs the ferry sailor's
+    # scene (`VermilionCity_EventScript_CheckTicketLeft`: lockall, the ask, the
+    # flashed S.S. TICKET, `setvar VAR_VERMILION_CITY_TICKET_CHECK_TRIGGER, 1`,
+    # releaseall) — M785 put it on the compiled trigger table.
     g.face("down")
     g.d.press("down")
     g.step(24)
-    g.wait("control_ready", 600, must=False)
+    page_scene(g, 900)
+    st = g.st()
+    require(st["mode"] == "overworld", f"the ticket row held us: {st['mode']}")
+    require(st.get("locked") is False, "the ticket scene never released the field")
+    # …and one more step south lands on the pier's warp tiles (22..24, 34).
+    for _ in range(3):
+        if g.st()["map"] == "SSAnne_Exterior":
+            break
+        g.face("down")
+        g.d.press("down")
+        g.step(24)
+        g.wait("control_ready", 600, must=False)
     require(g.st()["map"] == "SSAnne_Exterior",
             f"the gangway never came: {g.pos()}")
-    # 5. aboard: the exterior deck (32,13) down into 1F, then the 2F corridor.
+    # aboard: the exterior deck (32,14) down into 1F, then the 2F corridor.
     g.nav_to(32, 12, tries=300)
     enter_warp(g, (32, 14), "down", expect_map="SSAnne_1F_Corridor")
-    g.nav_to(3, 8, tries=400)
+    # The corridor's own staircase ((3,8), a warp tile the planner will not
+    # walk onto by itself) up to 2F.
     enter_warp(g, (3, 8), "up", expect_map="SSAnne_2F_Corridor")
-    # 6. the ship's rival row (30,6) plays his scene (M782); the captain's door
-    #    at (30,2) is behind it.
-    g.nav_to(30, 7, tries=400)
-    said = page_scene(g, 1200)
-    require("BLUE" in said or "RIVAL" in said or "rival" in said.lower(),
-            f"the ship rival's scene never played: {said[:200]}")
+    # The ship's own rival row: stepping onto (30,6) while
+    # `VAR_MAP_SCENE_S_S_ANNE_2F_CORRIDOR` is 0 locks the field, walks BLUE in
+    # and challenges (`trainerbattle_no_intro` on the starter's own team). He
+    # stands in front of the captain's door, so the row has to be played out —
+    # his own script leaves again (`removeobject`, the scene var to 1).
+    # The row may already fire while the walk plans through (30,6), so the
+    # trainer count is read *before* the walk and the post-condition below can
+    # still prove that his battle landed.
+    trainers0 = g.st()["trainers"]
+    g.nav_to(30, 5, tries=400)
+    if not (g.st().get("locked") or g.st().get("script")):
+        g.face("down")
+        g.d.press("down")
+    for _ in range(90):     # the row's own lead-in: playse, two delays, the walk-in
+        if g.st().get("script") or g.st()["mode"] != "overworld":
+            break
+        g.step(2)
+    for _ in range(1200):
+        st = g.st()
+        if st["mode"] == "dialog":
+            g.interact()
+            continue
+        if g.in_battle_chain(st):
+            b = g.battle_state()
+            if not b:
+                g.wait("battle", 600, must=False)
+                continue
+            print(f"  [ship] {b.get('foe')} L{b.get('foe_lv')} "
+                  f"(our {b.get('hp')}/{b.get('max')})", flush=True)
+            fight(g, moves=["EMBER", "QUICK_ATTACK"], item="POTION", floor=0.6,
+                  max_iters=6000)
+            continue
+        if st["mode"] == "overworld" and not st.get("locked") and not st.get("script"):
+            break
+        g.step(2)
+    for _ in range(600):
+        st = g.st()
+        if not (st.get("script") or st.get("locked") or st["mode"] == "dialog"):
+            break
+        clear_prompts(g)
+        g.step(4)
+    st = g.st()
+    require(st["trainers"] > trainers0,
+            f"the ship rival's battle never landed: {g.pos()} trainers={st['trainers']}")
+    require(st["map"] == "SSAnne_2F_Corridor", f"off the ship's 2F: {g.pos()}")
     g.nav_to(30, 3, tries=300)
     enter_warp(g, (30, 2), "up", expect_map="SSAnne_CaptainsOffice")
-    # 7. the captain at (5,4): his own scene hands HM01 over.
     g.nav_to(5, 5, tries=200)
     g.face("up")
     g.d.press("a")
@@ -1959,6 +1990,59 @@ def _m13_draft(g, ev):
     page_scene(g, 900)
     st = g.st()
     require(g.bag_count("HM01") >= 1, f"the captain's HM01 never came: {st['bag']}")
+    return st
+
+
+def m13_captain_hm01(g, ev):
+    """The S.S. ANNE and HM01 CUT: Cerulean's own way south (the burgled
+    house's hole — see `m13_cerulean_south_lane`), Route 5's Underground Path
+    under Saffron, Route 6 into Vermilion, then the ship: the gangway's ticket
+    row, the 2F rival's battle and the captain's HM01."""
+
+    def back_to_cerulean():
+        """Walk back to the city from the cottage (or from wherever a whiteout
+        dropped the party) — each hop is idempotent."""
+        for _ in range(5):
+            m = g.st()["map"]
+            if m == "CeruleanCity":
+                return
+            if m == "CeruleanCity_PokemonCenter_1F":
+                leave_center(g)
+            elif m == "Route25_SeaCottage":
+                g.nav_to(7, 8, tries=300)
+                enter_warp(g, (7, 9), "down", expect_map="Route25")
+            elif m == "Route25":
+                cross(g, (2, 7), "left", "Route24")
+            elif m == "Route24":
+                route24_to_cerulean(g)
+            else:
+                raise AssertionError(f"m13 cannot reach Cerulean from {g.pos()}")
+        raise AssertionError(f"m13 never reached Cerulean: {g.pos()}")
+
+    # The ship's leg is the only fight on the way; a loss anywhere drops the
+    # party at the last armed Center, and the walk replans from there.
+    attempts = 3
+    st = None
+    for attempt in range(1, attempts + 1):
+        try:
+            m = g.st()["map"]
+            if m in ("VermilionCity", "VermilionCity_PokemonCenter_1F",
+                     "SSAnne_Exterior", "SSAnne_1F_Corridor",
+                     "SSAnne_2F_Corridor", "SSAnne_CaptainsOffice"):
+                st = m13_vermilion_to_captain(g)
+            else:
+                back_to_cerulean()
+                cerulean_center(g)      # heals and hands the player back outside
+                m13_cerulean_south_lane(g)
+                m13_underground_to_route6(g)
+                st = m13_vermilion_to_captain(g)
+            break
+        except Whiteout as e:
+            if attempt == attempts:
+                raise
+            print(f"  [ship] attempt {attempt}/{attempts}: {e}", flush=True)
+    require(st is not None and g.bag_count("HM01") >= 1,
+            f"the captain's HM01 never came: {g.st()['bag']}")
     ev("m13", st)
 
 
@@ -2135,7 +2219,8 @@ def main():
              "m09_cerulean": m09_cerulean,
              "m11_rival": m11_rival,
              "m10_cascade": m10_cascade,
-             "m12_bill_ticket": m12_bill_ticket}[mid](g, ev)
+             "m12_bill_ticket": m12_bill_ticket,
+             "m13_captain_hm01": m13_captain_hm01}[mid](g, ev)
             failed_at = None
     except Exception as e:
         status = "fail"
