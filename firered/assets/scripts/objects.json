@@ -397,7 +397,7 @@
  },
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1230,
+ "runnable": 1231,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "gap": null,
@@ -27614,8 +27614,8 @@
    }
   },
   "EventScript_RockSmash": {
-   "gap": "special RockSmashWildEncounter",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "EventScript_CantSmashRock": [
      [
