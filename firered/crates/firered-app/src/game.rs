@@ -1137,6 +1137,59 @@ impl FireRedGame {
         self.pc_anim = Some((state, timer + 1));
     }
 
+    /// One row of `Task_ShowBerryCrushRankings` (src/berry_crush.c:3138-3174):
+    /// the record's high byte is the press count (`pressingSpeeds >> 8`,
+    /// right-aligned in three digits), its low byte a timing bitmask whose set
+    /// bits add up through `sPressingSpeedConversionTable` (:635-643) in
+    /// hundred-millionths of a second — divided down and printed with a leading
+    /// zero in hundredths, then the "Times/sec." tail.
+    fn berry_speed_row(speed: u16) -> String {
+        const TABLE: [u32; 8] = [
+            50_000_000, 25_000_000, 12_500_000, 6_250_000, 3_125_000, 1_562_500, 781_250, 390_625,
+        ];
+        let mut score = 0u32;
+        for (j, unit) in TABLE.iter().enumerate() {
+            if (speed as u32 >> (7 - j)) & 1 == 1 {
+                score += unit;
+            }
+        }
+        format!("{:>3}.{:02} Times/sec.", speed >> 8, score / 1_000_000)
+    }
+
+    /// `Task_ShowBerryCrushRankings`'s window (`sWindowTemplate_BerryCrushRankings`,
+    /// src/berry_crush.c:545-554): bg 0, tilemap (3, 4), 24x13 tiles — the two
+    /// centred headings and the four records, the value right-aligned to the
+    /// window's 192px edge. The port draws both fonts with its own normal font
+    /// (`FONT_NORMAL_COPY_2` is a spacing variant of the same glyphs).
+    fn draw_berry_rankings(&self, fb: &mut FrameBuffer) {
+        let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
+        let border = Rgba::rgb(0x40, 0x40, 0x40);
+        let ink = Rgba::rgb(0x58, 0x58, 0x58);
+        let (wx, wy) = (3 * 8, 4 * 8);
+        let (ww, wh) = (24 * 8, 13 * 8);
+        crate::battle::draw_panel(fb, wx, wy, ww, wh, panel, border);
+        let centered = |fb: &mut FrameBuffer, text: &str, y: i32| {
+            let w: i32 = firered_data::font::LatinFont::expand_codes(text)
+                .iter()
+                .map(|c| firered_data::font::LatinFont::width(*c) as i32)
+                .sum();
+            crate::battle::draw_text_shadow_ls(fb, wx + 96 - w / 2, wy + y, text, ink, ink, 0);
+        };
+        centered(fb, "BERRY CRUSH", 2);
+        centered(fb, "Pressing-Speed Rankings", 18);
+        for i in 0..4usize {
+            let y = wy + 42 + i as i32 * 14;
+            let label = format!("{} PLAYERS", i + 2);
+            crate::battle::draw_text_shadow_ls(fb, wx + 4, y, &label, ink, ink, 0);
+            let row = Self::berry_speed_row(self.berry_speeds[i]);
+            let w: i32 = firered_data::font::LatinFont::expand_codes(&row)
+                .iter()
+                .map(|c| firered_data::font::LatinFont::width(*c) as i32)
+                .sum();
+            crate::battle::draw_text_shadow_ls(fb, wx + ww - w, y, &row, ink, ink, 0);
+        }
+    }
+
     /// `FadeScreen` (src/field_weather.c:691-757): the mode picks the direction
     /// and the colour, the step starts at the near end (0 when fading in, 16
     /// when fading out), and `delay` is `fadescreenspeed`'s frames-per-step
@@ -8562,6 +8615,12 @@ pub struct FireRedGame {
     /// port can raise it — Berry Crush is a wireless game — so it stays 0,
     /// which is what the vendor's own window shows.
     berry_powder: u32,
+    /// `gSaveBlock2Ptr->berryCrush.pressingSpeeds[4]` (M764): the four records
+    /// the Cerulean house's rankings screen prints. Berry Crush is a wireless
+    /// game (M726), so a solo save keeps zeros.
+    berry_speeds: [u16; 4],
+    /// `special ShowBerryCrushRankings`'s screen: up until A or B closes it.
+    berry_rankings: bool,
     /// `sBerryPowderVendorWindowId` (src/berry_powder.c:113-126): the
     /// vendor's 8x3-tile window at (1, 1) with the powder amount, up while
     /// his exchange list is.
@@ -9283,6 +9342,8 @@ impl FireRedGame {
             defeated_trainers: Vec::new(),
             picked_items: Vec::new(),
             berry_powder: 0,
+            berry_speeds: [0; 4],
+            berry_rankings: false,
             powder_window: false,
 money: 3000,
             safari_active: false,
@@ -10403,6 +10464,7 @@ money: 3000,
             smashed_rocks: Vec::new(),
             money: self.money,
             berry_powder: self.berry_powder,
+            berry_pressing_speeds: self.berry_speeds,
             safari_active: self.safari_active,
             safari_steps: self.safari_steps,
             coins: self.coins,
@@ -10453,6 +10515,7 @@ money: 3000,
         self.safari_steps = s.safari_steps;
         self.coins = s.coins;
         self.berry_powder = s.berry_powder;
+        self.berry_speeds = s.berry_pressing_speeds;
         self.daycare = s.daycare.clone();
         self.daycare2 = s.daycare2.clone();
         self.tower_records = s.tower_records.clone();
@@ -13851,6 +13914,7 @@ money: 3000,
                 if self.script_overlay.is_some()
                     || self.menu.is_some()
                     || self.pc_menu.is_some()
+                    || self.berry_rankings
                 {
                     self.script_run = Some(run);
                     return;
@@ -15071,6 +15135,15 @@ money: 3000,
                 // `BedroomPC` / `PlayerPC` (src/player_pc.c:151-170): the item
                 // storage screen (`CreatePCMenu`), which the script waits on
                 // (`waitstate`).
+                // `ShowBerryCrushRankings` (src/berry_crush.c:3189-3199): the
+                // pressing-speed table the Cerulean house shows — a 24x13
+                // window with the four saved records, A or B closes it
+                // (`Task_ShowBerryCrushRankings` :3095-3190, M764).
+                "ShowBerryCrushRankings" => {
+                    self.berry_rankings = true;
+                    run.wait = ScriptWait::Overlay;
+                    return ScriptFlow::Wait;
+                }
                 "BedroomPC" | "PlayerPC" => {
                     self.pc_menu = Some(PcMenu::new());
                     run.wait = ScriptWait::Overlay;
@@ -30722,6 +30795,59 @@ mod tests {
         );
     }
 
+    /// 华蓝市 5 号民居那块记录牌（`CeruleanCity_House5_EventScript_BerryCrushRankings`）：
+    /// `special ShowBerryCrushRankings`（src/berry_crush.c:3189-3199）摆出 24x13 的
+    /// 窗口，四行"N PLAYERS … X.YY Times/sec."由存档里那四条压速记录算
+    /// （`Task_ShowBerryCrushRankings`，:3095-3190）——记录只有 Berry Crush 会写
+    /// （无线，M726），所以单机存档永远是零表；A 或 B 关掉、脚本从 `waitstate` 往下走。
+    #[test]
+    fn the_berry_crush_rankings_screen_reads_the_saved_records() {
+        // 排版先单独钉住：高字节是按下次数（右对齐三位），低字节的位表按
+        // `sPressingSpeedConversionTable`（:635-643）加起来、除到百分之一秒后
+        // 两位零填充（"3.64" 是 0xA5 的那四位）。
+        assert_eq!(FireRedGame::berry_speed_row(0x0000), "  0.00 Times/sec.");
+        assert_eq!(FireRedGame::berry_speed_row(0x0500), "  5.00 Times/sec.");
+        assert_eq!(FireRedGame::berry_speed_row(0x03A5), "  3.64 Times/sec.");
+        // 场景：记录牌在 (3,1)，玩家站在 (3,2) 朝上。
+        let mut g = game_on("CeruleanCity_House5", 3, 2);
+        g.berry_speeds = [0x0500, 0x03A5, 0, 0];
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        for _ in 0..60 {
+            if g.berry_rankings {
+                break;
+            }
+            idle_frames(&mut g, 1);
+        }
+        assert!(g.berry_rankings, "the rankings screen is up");
+        assert!(
+            matches!(g.script_run.as_ref().map(|r| r.wait.clone()), Some(ScriptWait::Overlay)),
+            "the script waits on the screen"
+        );
+        // 画一帧：窗口那一块真的被画出来（面板色的像素成片）。
+        let mut fb = fb240();
+        g.draw(&mut fb);
+        let mut panel_px = 0;
+        for y in 32..136 {
+            for x in 24..216 {
+                if px(&fb, x, y) == [0xF8, 0xF8, 0xF8] {
+                    panel_px += 1;
+                }
+            }
+        }
+        assert!(panel_px > 1000, "the window's panel is drawn ({panel_px} px)");
+        // A 关掉 → 脚本收场。
+        press(&mut g, GbButton::A);
+        assert!(!g.berry_rankings, "A takes the screen down");
+        for _ in 0..40 {
+            if g.script_run.is_none() {
+                break;
+            }
+            idle_frames(&mut g, 1);
+        }
+        assert!(g.script_run.is_none(), "the script ends");
+    }
+
     /// 玩家房间那台 PC（`PalletTown_PlayersHouse_2F_EventScript_PC`）：
     /// `special AnimatePcTurnOn`（`Task_AnimatePcTurnOn`，src/field_specials.c:
     /// 212-240）每 6 帧把屏幕翻一次、五个状态后停在**亮**，`playse SE_PC_ON` +
@@ -34094,6 +34220,7 @@ mod tests {
         let mut g = FireRedGame::new("FuchsiaCity").unwrap();
         g.load_save(&SaveState {
             berry_powder: 0,
+            berry_pressing_speeds: [0; 4],
             ledges_hopped: 0,
             start_menu_opened: false,
             frame_type: 0,
@@ -54688,6 +54815,16 @@ impl FireRedGame {
             return;
         }
 
+        // The Berry Crush rankings screen (`Task_ShowBerryCrushRankings`): A or
+        // B takes it down and the script's `waitstate` picks the scene back up
+        // (src/berry_crush.c:3163-3168, M764).
+        if self.berry_rankings {
+            if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+                self.berry_rankings = false;
+            }
+            return;
+        }
+
         // The Game Corner prize counter's list owns input while it is up
         // (`multichoice`); the greeting, the confirm and the receipt ride the
         // ordinary field dialogue below.
@@ -57985,6 +58122,10 @@ impl FireRedGame {
             return;
         }
         // Pokémon Center PC overlays the world.
+        if self.berry_rankings {
+            self.draw_berry_rankings(fb);
+            return;
+        }
         if let Some(pc) = &self.pc_menu {
             pc.draw(
                 fb,

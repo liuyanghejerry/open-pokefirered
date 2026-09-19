@@ -70,6 +70,14 @@ pub struct SaveState {
     /// wireless game, M726). Old saves load as 0.
     #[serde(default)]
     pub berry_powder: u32,
+    /// `gSaveBlock2Ptr->berryCrush.pressingSpeeds[4]` (include/berry_crush.h):
+    /// the four pressing-speed records the Cerulean house's rankings screen
+    /// prints (`ShowBerryCrushRankings`, src/berry_crush.c:3095-3190) — the
+    /// high byte is the press count, the low byte a timing bitmask. Only
+    /// Berry Crush (wireless, M726) ever writes them, so a solo save keeps
+    /// zeros and the screen shows an unbroken table (M764).
+    #[serde(default)]
+    pub berry_pressing_speeds: [u16; 4],
     /// Player name (empty = unset; UI falls back to RED).
     #[serde(default)]
     pub player_name: String,
@@ -276,6 +284,7 @@ mod tests {
         bag.add("GREAT_BALL", 2);
         SaveState {
             berry_powder: 0,
+            berry_pressing_speeds: [0; 4],
             ledges_hopped: 3,
             map: "Route1".into(),
             x: 12,

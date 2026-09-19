@@ -1,6 +1,6 @@
 {
  "compiled": 491,
- "runnable": 473,
+ "runnable": 474,
  "scripts": {
   "BattleColosseum_2P_EventScript_PlayerSpot0": {
    "gap": null,
@@ -7928,8 +7928,8 @@
    }
   },
   "CeruleanCity_House5_EventScript_BerryCrushRankings": {
-   "gap": "special ShowBerryCrushRankings",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "CeruleanCity_House5_EventScript_BerryCrushRankings": [
      [
