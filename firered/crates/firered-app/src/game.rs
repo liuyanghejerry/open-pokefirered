@@ -12168,50 +12168,6 @@ money: 3000,
 
     fn use_bag_item_on_mon(&mut self, name: &str, mon: usize) -> String {
         let name = name.to_string();
-        // SWEET_SCENT (field move, wild_encounter.c:464): forces a wild
-        // encounter roll on the current tile (land or water).
-        if name == "SWEET_SCENT"
-            && self
-                .party
-                .iter()
-                .any(|m| m.moves.iter().any(|(n, _)| n == "SWEET_SCENT"))
-        {
-            return if self.sweet_scent_encounter() {
-                String::new()
-            } else {
-                "Nothing appeared...".into()
-            };
-        }
-        // TELEPORT (field move): return to the last heal point (party_menu.c
-        // FIELD_MOVE_TELEPORT -> lastHealLocation).
-        if name == "TELEPORT" && self.party.iter().any(|m| m.moves.iter().any(|(n, _)| n == "TELEPORT")) {
-            let Some((map, x, y)) = self.last_heal.clone() else {
-                return "Can't use that here!".into();
-            };
-            self.flash_active = false; // Overworld_ResetStateAfterTeleport
-            self.enter_map(&map, x, y);
-            self.notice = Some("Teleported to the last POKéMON CENTER!".into());
-            return String::new();
-        }
-        // FLASH (fldeff_flash.c SetUpFieldMove_Flash): only on a
-        // requires_flash map while FLAG_SYS_FLASH_ACTIVE is unset; the
-        // effect lights the cave for the whole visit chain (FldEff_UseFlash
-        // sets the flag, SetDefaultFlashLevel then renders bright).
-        if name == "FLASH"
-            && self
-                .party
-                .iter()
-                .any(|m| m.moves.iter().any(|(n, _)| n == "FLASH"))
-        {
-            if !firered_data::maps::GameMap::map_requires_flash(self.map.name()) {
-                return "Can't use that here!".into();
-            }
-            if self.flash_active {
-                return "It's already lit in here!".into();
-            }
-            self.flash_active = true;
-            return String::new();
-        }
         let db = firered_data::ItemDb::load();
         let Some(item) = db.get(&name).cloned() else {
             return format!("{}? Nothing happens!", name);
@@ -12335,24 +12291,26 @@ money: 3000,
                 )
             };
         }
-        // DIG (field move) / ESCAPE ROPE (item_use.c:614): both warp to the
-        // escape warp — the outdoor tile recorded on the outdoor->indoor
-        // entry (SetWarpDestinationToEscapeWarp). Only valid indoors
-        // (mapHeader.allowEscaping, simplified to having an escape warp).
-        if name == "ESCAPE_ROPE" || name == "DIG" {
+        // ESCAPE ROPE (`FieldUseFunc_EscapeRope`, item_use.c:614): warps to the
+        // escape warp — the outdoor tile recorded on the outdoor->indoor entry
+        // (`SetWarpDestinationToEscapeWarp`; `CanUseEscapeRopeOnCurrMap` is the
+        // header's `allowEscaping`, which the port reads as having an escape
+        // warp). The *move* DIG is the party page's own row since M811.
+        if name == "ESCAPE_ROPE" {
             let Some((map, x, y)) = self.escape_warp.clone() else {
                 return "Can't use that here!".into();
             };
-            if name == "ESCAPE_ROPE" && !self.bag.take(&name) {
+            if !self.bag.take(&name) {
                 return String::new();
             }
             self.flash_active = false; // Overworld_ResetStateAfterDigEscRope
             self.enter_map(&map, x, y);
-            self.notice = Some(format!(
-                "{} used {}!\nGot away safely!",
-                self.party.first().map(|m| m.species.as_str()).unwrap_or("The mon"),
-                name
-            ));
+            let who = self
+                .party
+                .first()
+                .map(|m| m.species.clone())
+                .unwrap_or_else(|| "The mon".to_string());
+            self.notice = Some(format!("{who} used {name}!\nGot away safely!"));
             return String::new();
         }
         // FAME CHECKER (never consumed): opens the notable-trainer pages
@@ -34316,6 +34274,12 @@ mod tests {
         assert_eq!(pick_mon_row(&mut g, "FLASH"), None, "the page closes, the cave lights");
         assert!(g.flash_active, "`FlagSet(FLAG_SYS_FLASH_ACTIVE)`");
         assert!(!g.darkness_active(), "and it renders bright");
+        // Arriving outdoors clears the chain; re-entering the cave is dark
+        // again (overworld.c:803).
+        g.enter_map("Route4", 6, 4);
+        assert!(!g.flash_active, "outdoor arrival clears the flag");
+        g.enter_map("RockTunnel_1F", 12, 33);
+        assert!(g.darkness_active(), "re-entry needs FLASH again");
         // 已经点着：`DisplayCantUseFlashMessage` 的 `PARTY_MSG_ALREADY_IN_USE`。
         let mut lit = game_on("RockTunnel_1F", 12, 33);
         lit.party[0].moves.push(("FLASH".to_string(), 15));
@@ -34389,6 +34353,17 @@ mod tests {
             pick_mon_row(&mut s, "SWEET_SCENT");
         }
         assert!(rolled, "SWEET SCENT rolls the tile's own table");
+        assert!(
+            s.dex_seen.iter().any(|sp| !sp.is_empty()),
+            "the roll records the species as seen"
+        );
+        // 没有遭遇表的格子（室内）：`EventScript_FailSweetScent` 那句。
+        let mut house = game_on("PalletTown_PlayersHouse_1F", 4, 6);
+        house.party[0].moves.push(("SWEET_SCENT".to_string(), 15));
+        open_mon_menu(&mut house);
+        assert_eq!(pick_mon_row(&mut house, "SWEET_SCENT"), None);
+        assert!(house.pending_encounter.is_none());
+        assert_eq!(house.notice.as_deref(), Some("Nothing appeared..."));
     }
 
     /// M812：SOFTBOILED / MILK DRINK 的场地上用（`SetUpFieldMove_SoftBoiled` +
@@ -48133,7 +48108,8 @@ mod tests {
         let mut g = game_on("RockTunnel_1F", 12, 33);
         assert!(g.darkness_active(), "rock tunnel is dark without FLASH");
         g.party[0].moves.push(("FLASH".to_string(), 20));
-        assert_eq!(g.use_bag_item_on_mon("FLASH", 0), "");
+        g.set_flag("FLAG_BADGE01_GET"); // FLASH is index 0: the party page's gate
+        assert_eq!(g.field_move_from_party("FLASH", 0), None, "the row takes over");
         assert!(!g.darkness_active(), "HM05's move lit the cave");
     }
 
@@ -55123,72 +55099,6 @@ mod tests {
         let _ = msg2;
     }
 
-    /// TELEPORT (field move): warps to the last heal point.
-    #[test]
-    fn teleport_returns_to_heal_point() {
-        let mut g = game_on("Route1", 10, 6);
-        g.party[0].moves.push(("TELEPORT".to_string(), 20));
-        g.last_heal = Some(("ViridianCity".into(), 26, 27));
-        let idx = g.bag.slots.len();
-        g.bag.add("POKE_BALL", 1); // any item so the bag isn't empty
-        let _ = idx;
-        // TELEPORT as a *move* is used from the party menu in the decomp;
-        // here route through the bag-use path with the move name directly.
-        let msg = g.use_bag_item_on_mon("TELEPORT", 0);
-        let _ = msg;
-        assert_eq!(g.map.name(), "ViridianCity", "teleported to the heal point");
-        assert_eq!((g.actor.tile().0, g.actor.tile().1), (26, 27));
-    }
-
-    /// SWEET_SCENT (field move): forces the encounter roll on the current
-    /// tile (SweetScentWildEncounter); on a non-encounter tile nothing.
-    #[test]
-    fn sweet_scent_forces_encounter() {
-        let mut g = game_on("Route1", 10, 6); // grass tile
-        g.party[0].moves.push(("SWEET_SCENT".to_string(), 20));
-        let msg = g.use_bag_item_on_mon("SWEET_SCENT", 0);
-        // Either an encounter was queued or the roll found nothing — both
-        // are valid outcomes; the point is no "Nothing happens!" response.
-        assert!(msg.is_empty() || msg.contains("Nothing appeared"), "{msg}");
-        if g.pending_encounter.is_some() {
-            let seen_species = g.pending_encounter.as_ref().unwrap().0.clone();
-            assert!(g.dex_seen.iter().any(|s| s == &seen_species));
-        }
-        // On a building floor: no encounter possible.
-        let mut g2 = game_on("PalletTown_PlayersHouse_1F", 4, 6);
-        g2.party[0].moves.push(("SWEET_SCENT".to_string(), 20));
-        let msg = g2.use_bag_item_on_mon("SWEET_SCENT", 0);
-        assert_eq!(msg, "Nothing appeared...");
-        assert!(g2.pending_encounter.is_none());
-    }
-
-    /// FLASH (fldeff_flash.c): Rock Tunnel renders dark until the field
-    /// move lights it; the flag is gated to requires_flash maps, refused
-    /// once lit, and dies on outdoor arrival (overworld.c:803).
-    #[test]
-    fn flash_lights_rock_tunnel() {
-        let mut g = game_on("RockTunnel_1F", 12, 33);
-        assert!(g.darkness_active(), "rock tunnel is dark without FLASH");
-        // Not usable on a non-requires_flash map (SetUpFieldMove_Flash
-        // bails on gMapHeader.cave != TRUE).
-        let mut g2 = game_on("MtMoon_1F", 10, 26);
-        g2.party[0].moves.push(("FLASH".to_string(), 20));
-        assert_eq!(g2.use_bag_item_on_mon("FLASH", 0), "Can't use that here!");
-        // On the dark map FLASH lights it; a second use is refused.
-        g.party[0].moves.push(("FLASH".to_string(), 20));
-        assert_eq!(g.use_bag_item_on_mon("FLASH", 0), "");
-        assert!(!g.darkness_active(), "FLASH lit the cave");
-        assert_eq!(
-            g.use_bag_item_on_mon("FLASH", 0),
-            "It's already lit in here!"
-        );
-        // Arriving outdoors clears the chain; cave re-entry is dark again.
-        g.enter_map("Route4", 6, 4);
-        assert!(!g.flash_active, "outdoor arrival clears the flag");
-        g.enter_map("RockTunnel_1F", 12, 33);
-        assert!(g.darkness_active(), "re-entry needs FLASH again");
-    }
-
     /// The darkness mask: dark draws are black far from the player and
     /// identical to a lit draw inside the radius-24 circle (flash level 4
     /// of sFlashLevelToRadius).
@@ -55201,7 +55111,8 @@ mod tests {
         g.draw(&mut dark);
         // Light it and redraw.
         g.party[0].moves.push(("FLASH".to_string(), 20));
-        g.use_bag_item_on_mon("FLASH", 0);
+        g.set_flag("FLAG_BADGE01_GET");
+        g.field_move_from_party("FLASH", 0);
         let mut lit = fb();
         g.draw(&mut lit);
         assert_ne!(dark.data, lit.data, "dark mask changes the frame");
