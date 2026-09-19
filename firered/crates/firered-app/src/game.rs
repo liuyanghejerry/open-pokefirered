@@ -6578,6 +6578,11 @@ pub(crate) enum ScriptOverlay {
     /// its answer in `gSpecialVar_Result` (the slot, or
     /// `DAYCARE_EXITED_LEVEL_MENU` 2 when the row or B backs out).
     DaycareLevel { cursor: usize },
+    /// `SelectMoveDeleterMove` (src/party_menu_specials.c:44-49, M771): the
+    /// summary's own move page in `PSS_MODE_FORGET_MOVE` — the port draws it
+    /// through `self.menu`, so this arm only watches it close and clears
+    /// itself, which is what wakes the script's `waitstate`.
+    DeleterSummary,
 }
 
 /// Whose nickname the naming screen is editing (M577).
@@ -9123,6 +9128,16 @@ pub struct FireRedGame {
     /// The MOVE DELETER's chosen member, waiting for its "Which move should
     /// be forgotten?" box to close before the summary opens.
     pending_deleter_move: Option<usize>,
+    /// The MOVE DELETER is running his corpus script (`SelectMoveDeleterMove`,
+    /// M771): the summary's answer then lands in `VAR_0x8005` for the script's
+    /// `waitstate` instead of opening the hand-written confirmation.
+    deleter_script_driven: bool,
+    /// The mon whose summary the corpus-driven deleter is about to open. The
+    /// special only arms it — the summary itself opens on the *next* frame,
+    /// so the press that closed the "Which move?" box cannot also pick a move
+    /// (the same one-frame gate the port's overlays get from
+    /// `tick_script_overlay` running ahead of the script).
+    pending_deleter_summary: Option<usize>,
     /// The MOVE MANIAC's party pick and relearnable list (`GetMoveRelearner
     /// Moves`): the mon being tutored and the list the chooser shows.
     maniac_pick: Option<usize>,
@@ -9791,6 +9806,8 @@ money: 3000,
             list_menu_saved: None,
             pending_party_pick: None,
             pending_deleter_move: None,
+            deleter_script_driven: false,
+            pending_deleter_summary: None,
             maniac_pick: None,
             maniac_list: Vec::new(),
             pending_maniac: None,
@@ -12581,6 +12598,25 @@ money: 3000,
                     self.script_overlay = Some(ScriptOverlay::TowerBoard);
                 }
                 true
+            }
+            // `SelectMoveDeleterMove`'s summary (M771): the menu owns the
+            // frames (its own arm in `update` reads the pad), and the answer
+            // clears both from `deleter_answered`; this arm only makes sure a
+            // menu that vanished some other way does not hold the script.
+            ScriptOverlay::DeleterSummary => {
+                // The summary opens here, one frame after the special armed it
+                // (M771): the tick runs ahead of the script, so this frame's
+                // press — the one that closed the "Which move?" box — is
+                // already behind us and cannot pick a move by itself.
+                if let Some(slot) = self.pending_deleter_summary.take() {
+                    self.open_deleter_summary(slot);
+                }
+                if self.menu.is_some() {
+                    self.script_overlay = Some(ScriptOverlay::DeleterSummary);
+                } else {
+                    self.script_overlay = None;
+                }
+                false
             }
         }
     }
@@ -15417,6 +15453,22 @@ money: 3000,
                 "ShowDaycareLevelMenu" => {
                     self.script_overlay = Some(ScriptOverlay::DaycareLevel { cursor: 0 });
                 }
+                // `SelectMoveDeleterMove` (src/party_menu_specials.c:44-49,
+                // M771): `ShowSelectMovePokemonSummaryScreen` in
+                // `PSS_MODE_FORGET_MOVE` — the summary's move page. The picked
+                // slot lands in `gSpecialVar_0x8005` (`MAX_MON_MOVES` when
+                // backing out). This script has **no** `waitstate` behind the
+                // special — the ROM's `ShowSelectMovePokemonSummaryScreen`
+                // swaps the main callback away and the field's return enables
+                // the script again — so the run itself parks on the overlay.
+                "SelectMoveDeleterMove" => {
+                    let slot = self.vars.get("VAR_0x8004") as usize;
+                    self.deleter_script_driven = true;
+                    self.pending_deleter_summary = Some(slot);
+                    self.script_overlay = Some(ScriptOverlay::DeleterSummary);
+                    run.wait = ScriptWait::Overlay;
+                    return ScriptFlow::Wait;
+                }
                 // `src/party_menu.c:5793-5812` with `VAR_0x8005` = the tutor
                 // id: the same page tells the chosen mon the move.
                 "ChooseMonForMoveTutor" => {
@@ -15661,11 +15713,26 @@ money: 3000,
                 // ball four tiles left (M757).
                 "AnimateTeleporterHousing" => self.start_teleporter_anim(false),
                 "AnimateTeleporterCable" => self.start_teleporter_anim(true),
-                // The names that only answer a value (M576): `special X`
-                // runs them too, the value is just thrown away.
+                // The names that only answer a value (M576): `special X` runs
+                // them too. The ROM's own function is what stores the answer,
+                // and a handful of them store it in `gSpecialVar_Result`
+                // themselves — `IsMonOTIDNotPlayers` (src/field_specials.c:
+                // 1677-1683), `IsSelectedMonEgg` and `GetNumMovesSelectedMonHas`
+                // (src/party_menu_specials.c:51-59, :102-108) — so a plain
+                // `special` has to write it there too (M771). The rest either
+                // answer through `specialvar VAR, X`, or write strings and
+                // other vars themselves (`BufferMonNickname`, the day care's
+                // `GetDaycareCost`), and must *not* touch VAR_RESULT.
                 name => {
-                    if self.value_special(name).is_none() {
-                        return ScriptFlow::Done;
+                    let value = match self.value_special(name) {
+                        Some(v) => v,
+                        None => return ScriptFlow::Done,
+                    };
+                    if matches!(
+                        name,
+                        "IsMonOTIDNotPlayers" | "IsSelectedMonEgg" | "GetNumMovesSelectedMonHas"
+                    ) {
+                        self.vars.set("VAR_RESULT", value);
                     }
                 }
             },
@@ -16810,6 +16877,10 @@ money: 3000,
             "DAYCARE_TWO_MONS" => 3,
             "DAYCARE_LEVEL_MENU_EXIT" => 5,
             "DAYCARE_EXITED_LEVEL_MENU" => 2,
+            // `MAX_MON_MOVES` (include/constants/pokemon.h): the move deleter's
+            // own "backed out of the summary" answer (`SelectMoveDeleterMove`
+            // writes it, M771) — and the four-move slots the scripts count.
+            "MAX_MON_MOVES" => 4,
             // `FANCLUB_MEMBER1..8` (include/constants/trainer_fan_club.h:4-11)
             // and the member count the fan club scripts compare against (M577).
             "FANCLUB_MEMBER1" => 0,
@@ -18825,6 +18896,17 @@ money: 3000,
     /// The summary's answer: a slot asks for confirmation, backing out goes
     /// back to the party step.
     fn deleter_answered(&mut self, slot: Option<usize>) -> Option<String> {
+        // A corpus script driving the summary (`SelectMoveDeleterMove`, M771):
+        // the answer is `gSpecialVar_0x8005` — the slot, or `MAX_MON_MOVES`
+        // when the player backs out — and closing the overlay is what wakes
+        // the script's `waitstate`.
+        if self.deleter_script_driven {
+            self.menu = None;
+            self.script_overlay = None;
+            self.deleter_script_driven = false;
+            self.vars.set("VAR_0x8005", slot.map(|s| s as u16).unwrap_or(4));
+            return None;
+        }
         let Some(slot) = slot else {
             self.menu = None;
             self.open_move_deleter_party();
@@ -19610,6 +19692,55 @@ money: 3000,
                 self.script_strings[0] = now.clone();
                 u16::from(now != old)
             }
+            // ── M771: the MOVE DELETER's own batch (data/maps/FuchsiaCity_House3/
+            // scripts.inc) ──
+            // `GetNumMovesSelectedMonHas` (src/party_menu_specials.c:51-59):
+            // how many real moves `VAR_0x8004`'s mon knows — the "only one
+            // move" refusal reads it.
+            "GetNumMovesSelectedMonHas" => {
+                let slot = self.vars.get("VAR_0x8004") as usize;
+                self.party.get(slot).map(|m| m.moves.len() as u16).unwrap_or(0)
+            }
+            // `IsSelectedMonEgg` (:102-108).
+            "IsSelectedMonEgg" => {
+                let slot = self.vars.get("VAR_0x8004") as usize;
+                u16::from(self.party.get(slot).is_some_and(|m| m.is_egg))
+            }
+            // `BufferMoveDeleterNicknameAndMove` (:61-68): `gStringVar1` = the
+            // nickname, `gStringVar2` = the move sitting in `VAR_0x8005`'s
+            // slot — the two the confirmation line prints.
+            "BufferMoveDeleterNicknameAndMove" => {
+                let slot = self.vars.get("VAR_0x8004") as usize;
+                let move_slot = self.vars.get("VAR_0x8005") as usize;
+                let (nick, mv) = match self.party.get(slot) {
+                    Some(m) => (
+                        m.display_name().to_string(),
+                        m.moves.get(move_slot).map(|(n, _)| n.clone()).unwrap_or_default(),
+                    ),
+                    None => (String::new(), String::new()),
+                };
+                self.script_strings[0] = nick;
+                self.script_strings[1] = mv;
+                0
+            }
+            // `MoveDeleterForgetMove` (:92-100): `SetMonMoveSlot(MOVE_NONE)` +
+            // `RemoveMonPPBonus` on `VAR_0x8005`'s slot, then `ShiftMoveSlot`
+            // pulls the later ones down. The port's `moves` is a `Vec`, so the
+            // removal *is* the shift; the forgotten name stays in
+            // `known_moves` for the MOVE MANIAC to relearn.
+            "MoveDeleterForgetMove" => {
+                let slot = self.vars.get("VAR_0x8004") as usize;
+                let move_slot = self.vars.get("VAR_0x8005") as usize;
+                if let Some(m) = self.party.get_mut(slot) {
+                    if move_slot < m.moves.len() {
+                        let (name, _) = m.moves.remove(move_slot);
+                        if !m.known_moves.iter().any(|k| k == &name) {
+                            m.known_moves.push(name);
+                        }
+                    }
+                }
+                0
+            }
             // `IsNationalPokedexEnabled` (src/event_data.c:107-115): the
             // "upgraded" magic pair plus the flag.
             "IsNationalPokedexEnabled" => u16::from(
@@ -19695,6 +19826,7 @@ money: 3000,
             Some(ScriptOverlay::TowerBoard) => Some("tower_board"),
             Some(ScriptOverlay::Slots) => Some("slots"),
             Some(ScriptOverlay::DaycareLevel { .. }) => Some("daycare_level"),
+            Some(ScriptOverlay::DeleterSummary) => Some("deleter_summary"),
             None => None,
         }
     }
@@ -28173,10 +28305,13 @@ mod tests {
         let mut g = game_on("LavenderTown_House2", 3, 4);
         g.party[0].ot_id = g.trainer_id;
         g.party[0].ot_name = g.player_name.clone();
-        // A traded mon: the OT word is somebody else's.
+        // A traded mon: the OT *id* is somebody else's — the name is the
+        // player's, so only `IsMonOTIDNotPlayers` can catch it (a plain
+        // `special`, whose answer the port writes into VAR_RESULT itself,
+        // M771).
         let mut traded = firered_data::Mon::new(&g.pokedex, "PSYDUCK", 10, &["SCRATCH"]);
         traded.ot_id = g.trainer_id ^ 0xFFFF;
-        traded.ot_name = "BLUE".into();
+        traded.ot_name = g.player_name.clone();
         g.party.push(traded);
         // An EGG.
         let mut egg = firered_data::Mon::new(&g.pokedex, "TOGEPI", 5, &["POUND"]);
@@ -28308,9 +28443,10 @@ mod tests {
         assert!(text.contains("shall be known as SPARKY!"), "{text}");
     }
 
-    /// M473: Fuchsia's MOVE DELETER walks the script's own steps — the
-    /// YES/NO greeting, the party step, the summary in `PSS_MODE_FORGET_MOVE`,
-    /// the confirmation — and the chosen move is gone.
+    /// M473/M771: Fuchsia's MOVE DELETER runs his **own corpus script** now
+    /// (`FuchsiaCity_House3_EventScript_MoveDeleter`) — the YES/NO greeting,
+    /// the party page, `SelectMoveDeleterMove`'s summary in
+    /// `PSS_MODE_FORGET_MOVE`, the confirmation — and the chosen move is gone.
     #[test]
     fn the_move_deleter_forgets_a_move() {
         let mut g = game_on("FuchsiaCity_House3", 3, 4);
@@ -28331,128 +28467,156 @@ mod tests {
         // Talk to him (he stands at (4,4) facing right): face him and press A.
         step(&mut g, GbButton::Right, 1);
         press(&mut g, GbButton::A);
-        until_choice(&mut g);
-        // The greeting's last page is the YES/NO row; A on YES prints the
-        // script's "Which POKéMON should forget a move?" box, whose close
-        // opens the party step (M483).
-        press(&mut g, GbButton::A);
-        assert!(
-            g.dialogue
-                .as_ref()
-                .map(|d| d.text().contains("Which POKéMON should forget"))
-                .unwrap_or(false),
-            "{:?}",
-            g.dialogue.as_ref().map(|d| d.text())
-        );
-        for _ in 0..6 {
-            if g.menu.is_some() {
+        // Page the script: the greeting's YES, the "which POKéMON?" line, the
+        // party page, then the summary — A on its move row picks slot 0
+        // (SCRATCH) and the script's own confirmation follows.
+        let mut boxes: Vec<String> = Vec::new();
+        let mut saw_summary = false;
+        let mut picked = false;
+        let mut summary_purpose = None;
+        for _ in 0..600 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let text = d.text();
+                if !boxes.contains(&text) {
+                    boxes.push(text);
+                }
+            }
+            if g.script_overlay_kind() == Some("deleter_summary") {
+                saw_summary = true;
+                if let Some(m) = g.menu.as_ref() {
+                    // The summary is up (the arming frame has the overlay but
+                    // not yet the page): note the purpose and pick slot 0.
+                    summary_purpose = m.move_select.as_ref().map(|s| s.purpose);
+                    if !picked {
+                        picked = true;
+                        tap_a(&mut g);
+                    }
+                } else {
+                    // Arming frame: let the next one open the page.
+                    idle_frames(&mut g, 1);
+                }
+                continue;
+            }
+            if boxes.iter().any(|t| t.contains("has forgotten")) {
                 break;
             }
-            press(&mut g, GbButton::A);
+            if g.script_run.is_none() && g.dialogue.is_none() && g.menu.is_none() {
+                break;
+            }
+            // `tap_a`, not `press`: the press's own pumps would walk through
+            // the summary before this loop could see it.
+            tap_a(&mut g);
         }
-        assert!(g.menu.is_some(), "the party step opens the menu");
+        assert!(
+            saw_summary,
+            "the summary came up ({boxes:?}; VAR_0x8004 = {}, party {:?})",
+            g.vars.get("VAR_0x8004"),
+            g.party
+                .iter()
+                .map(|m| (m.species.clone(), m.is_egg, m.moves.len()))
+                .collect::<Vec<_>>()
+        );
         assert_eq!(
-            g.menu.as_ref().unwrap().party_pick,
-            Some(crate::battle::PartyPick::MoveDeleter),
-            "the deleter's party step"
+            summary_purpose,
+            Some(crate::battle::MovePurpose::Forget),
+            "it is the forget-move page"
         );
-        // Pick the lead: the script's "Which move should be forgotten?" box
-        // closes onto the summary in PSS_MODE_FORGET_MOVE.
-        press(&mut g, GbButton::A);
         assert!(
-            g.dialogue
-                .as_ref()
-                .map(|d| d.text().contains("Which move should be forgotten?"))
-                .unwrap_or(false),
-            "{:?}",
-            g.dialogue.as_ref().map(|d| d.text())
+            boxes.iter().any(|t| t.contains("Which move should be forgotten")),
+            "the script's own pick line ({boxes:?})"
         );
-        for _ in 0..6 {
-            if g.menu.is_some() {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
-        {
-            let m = g.menu.as_ref().expect("the summary stays up");
-            assert!(matches!(m.state, crate::battle::MenuState::Summary));
-            assert_eq!(m.summary_page, crate::summary::Page::MovesInfo);
-            let sel = m.move_select.as_ref().expect("select-move state");
-            assert_eq!(sel.purpose, crate::battle::MovePurpose::Forget);
-            assert!(sel.item.is_none());
-        }
-        // A takes slot 0 (SCRATCH): the confirmation asks, A answers YES.
-        press(&mut g, GbButton::A);
-        assert!(g.menu.is_none(), "the summary closes for the confirmation");
-        until_choice(&mut g);
-        press(&mut g, GbButton::A);
+        assert!(
+            boxes.iter().any(|t| t.contains("should be forgotten?")),
+            "the confirmation ({boxes:?})"
+        );
+        assert!(
+            boxes.iter().any(|t| t.contains("has forgotten SCRATCH completely")),
+            "the farewell line ({boxes:?})"
+        );
         assert!(!g.party[0].moves.iter().any(|(n, _)| n == "SCRATCH"), "SCRATCH forgotten");
         assert_eq!(g.party[0].moves.len(), 2);
+        assert_eq!(g.party[0].moves[0].0, "GROWL", "the later moves shifted down");
         assert!(
             g.party[0].known_moves.iter().any(|k| k == "SCRATCH"),
             "the forgotten move is remembered for the MANIAC"
         );
     }
 
-    /// M473: the MOVE DELETER refuses an EGG and a mon down to its only move
-    /// (`FuchsiaCity_House3_Text_NoEggShouldKnowMoves` /
-    /// `…Text_MonOnlyKnowsOneMove`), and backing out of the summary returns to
-    /// the party step.
+    /// M473/M771: the MOVE DELETER refuses an EGG and a mon down to its only
+    /// move (`FuchsiaCity_House3_Text_NoEggShouldKnowMoves` /
+    /// `…Text_MonOnlyKnowsOneMove`) — through his **own corpus script** now —
+    /// and backing out of the summary (`VAR_0x8005` = `MAX_MON_MOVES`) sends
+    /// the script back to the party step.
     #[test]
     fn the_move_deleter_refuses_eggs_and_last_moves() {
         let mut g = game_on("FuchsiaCity_House3", 3, 4);
         let mut egg = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 5, &["SCRATCH"]);
         egg.is_egg = true;
         g.party[0] = egg;
-        g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]));
         step(&mut g, GbButton::Right, 1);
-        press(&mut g, GbButton::A);
-        until_choice(&mut g);
-        press(&mut g, GbButton::A); // YES
-        // The "which POKéMON?" box, then the party page (M483).
-        for _ in 0..6 {
-            if g.menu.is_some() {
-                break;
+
+        /// Talk (answer YES), walk the party page onto `want` and pick it.
+        /// Returns true with the summary up; the caller owns it then.
+        fn talk_and_pick(g: &mut FireRedGame, want: usize, boxes: &mut Vec<String>) -> bool {
+            press(g, GbButton::A);
+            let mut on_page = false;
+            let mut picked = false;
+            for _ in 0..400 {
+                if let Some(d) = g.dialogue.as_ref() {
+                    let text = d.text();
+                    if !boxes.contains(&text) {
+                        boxes.push(text);
+                    }
+                }
+                if g.script_overlay_kind() == Some("deleter_summary") {
+                    if g.menu.is_some() {
+                        return true;
+                    }
+                    idle_frames(g, 1);
+                    continue;
+                }
+                if g.menu.is_some() {
+                    if !on_page {
+                        on_page = true;
+                        pump_menu_entry(g);
+                        continue;
+                    }
+                    if !picked {
+                        if g.menu.as_ref().is_some_and(|m| m.party_cursor != want) {
+                            press(g, GbButton::Down);
+                            continue;
+                        }
+                        picked = true;
+                        press(g, GbButton::A);
+                        continue;
+                    }
+                }
+                if g.script_run.is_none() && g.dialogue.is_none() && g.menu.is_none() {
+                    break;
+                }
+                press(g, GbButton::A);
             }
-            press(&mut g, GbButton::A);
+            false
         }
-        // The egg: refused with the script's line, no summary.
-        press(&mut g, GbButton::A);
-        assert!(g.menu.is_none(), "the egg never opens the summary");
+
+        // The EGG: refused, no summary (`IsSelectedMonEgg` answers TRUE).
+        let mut boxes = Vec::new();
+        assert!(!talk_and_pick(&mut g, 0, &mut boxes), "no summary for an egg");
         assert!(
-            g.dialogue
-                .as_ref()
-                .map(|d| d.text().contains("No EGG should know any moves"))
-                .unwrap_or(false),
-            "{:?}",
-            g.dialogue.as_ref().map(|d| d.text())
+            boxes.iter().any(|t| t.contains("No EGG should know any moves")),
+            "the egg refusal ({boxes:?})"
         );
-        // A one-move mon: refused too.
+        // A one-move mon: refused too (`GetNumMovesSelectedMonHas` == 1).
         g.party[0] = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 20, &["SCRATCH"]);
         g.party[0].hp = g.party[0].max_hp;
-        g.notice = None;
-        press(&mut g, GbButton::A);
-        until_choice(&mut g);
-        press(&mut g, GbButton::A); // YES
-        for _ in 0..6 {
-            if g.menu.is_some() {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
-        press(&mut g, GbButton::A); // pick the one-move lead
-        assert!(g.menu.is_none(), "a single move never opens the summary");
+        let mut boxes = Vec::new();
+        assert!(!talk_and_pick(&mut g, 0, &mut boxes), "no summary for one move");
         assert!(
-            g.dialogue
-                .as_ref()
-                .map(|d| d.text().contains("seems to know only one"))
-                .unwrap_or(false),
-            "{:?}",
-            g.dialogue.as_ref().map(|d| d.text())
+            boxes.iter().any(|t| t.contains("only one move")),
+            "the one-move refusal ({boxes:?})"
         );
         // Backing out of the summary returns to the party step
-        // (`gSpecialVar_0x8005 == MAX_MON_MOVES` → ChooseMonForMoveDeleter).
-        g.dialogue = None;
+        // (`gSpecialVar_0x8005` = `MAX_MON_MOVES` → ChooseMonForMoveDeleter).
         g.party[0] = firered_data::Mon::new(
             &g.pokedex,
             "CHARMANDER",
@@ -28460,38 +28624,28 @@ mod tests {
             &["SCRATCH", "GROWL", "EMBER"],
         );
         g.party[0].hp = g.party[0].max_hp;
-        press(&mut g, GbButton::A);
-        until_choice(&mut g);
-        press(&mut g, GbButton::A); // YES
-        for _ in 0..6 {
-            if g.menu.is_some() {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
-        press(&mut g, GbButton::A); // the lead: "Which move should be forgotten?"
-        for _ in 0..6 {
-            if matches!(
-                g.menu.as_ref().map(|m| m.state),
-                Some(crate::battle::MenuState::Summary)
-            ) {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
-        assert!(matches!(
-            g.menu.as_ref().map(|m| m.state),
-            Some(crate::battle::MenuState::Summary)
-        ));
+        let mut boxes = Vec::new();
+        assert!(talk_and_pick(&mut g, 0, &mut boxes), "the summary is up");
+        assert_eq!(g.vars.get("VAR_0x8005"), 0, "no answer yet");
         press(&mut g, GbButton::B); // back out of the summary
-        assert!(g
-            .menu
-            .as_ref()
-            .map(|m| {
-                m.party_pick == Some(crate::battle::PartyPick::MoveDeleter)
-                    && matches!(m.state, crate::battle::MenuState::Party)
-            })
-            .unwrap_or(false), "back to the party step");
+        assert_eq!(g.vars.get("VAR_0x8005"), 4, "MAX_MON_MOVES");
+        let mut back = false;
+        for _ in 0..400 {
+            if let Some(m) = g.menu.as_ref() {
+                // `ChooseMonForMoveDeleter` asked again: the script is back at
+                // its own party step.
+                if matches!(m.state, crate::battle::MenuState::Party) && m.party_pick.is_some() {
+                    back = true;
+                    break;
+                }
+            }
+            if g.script_run.is_none() && g.dialogue.is_none() && g.menu.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(back, "back to the party step");
+        assert!(g.party[0].moves.iter().any(|(n, _)| n == "SCRATCH"), "nothing forgotten");
     }
 
     /// M472: the picked-move page swaps two slots (`SwapMonMoveSlots`): A
@@ -33919,6 +34073,9 @@ mod tests {
             // M769: the counter's "which POKéMON?" list (the window's own
             // overlay, so it is not a value-answering special).
             "ShowDaycareLevelMenu",
+            // M771: the move deleter's own summary (`SelectMoveDeleterMove`)
+            // opens an overlay too.
+            "SelectMoveDeleterMove",
             "CreateInGameTradePokemon",
             "DoInGameTradeScene",
             "DrawSeagallopDestinationMenu",
@@ -58604,11 +58761,15 @@ impl FireRedGame {
                     self.move_maniac_interact();
                     return;
                 }
-                // Fuchsia's MOVE DELETER: the greeting asks whether to make
-                // one POKéMON forget a move, then the party page and the
-                // summary in `PSS_MODE_FORGET_MOVE` pick the move
-                // (FuchsiaCity_House3_EventScript_MoveDeleter).
+                // Fuchsia's MOVE DELETER: the corpus script drives him now
+                // (M771) — the ask, the party page, the egg/one-move refusals,
+                // `SelectMoveDeleterMove`'s summary and the confirmation
+                // (FuchsiaCity_House3_EventScript_MoveDeleter). The
+                // hand-written greeting stays as the corpus-missing fallback.
                 if self.npcs[i].script == "FuchsiaCity_House3_EventScript_MoveDeleter" {
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     if self.party.is_empty() {
                         self.notice = Some("You have no POKéMON!".into());
                         return;
@@ -60944,6 +61105,7 @@ fn banner_text(name: &str) -> String {
     }
     out.to_uppercase()
 }
+
 
 
 

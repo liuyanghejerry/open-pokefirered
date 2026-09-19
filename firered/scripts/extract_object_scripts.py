@@ -234,6 +234,11 @@ SPECIALS = frozenset(
     IsMonOTIDNotPlayers
     IsMonOTNameNotPlayers
     NameRaterWasNicknameChanged
+    GetNumMovesSelectedMonHas
+    IsSelectedMonEgg
+    SelectMoveDeleterMove
+    BufferMoveDeleterNicknameAndMove
+    MoveDeleterForgetMove
     EnterColosseumPlayerSpot
     GetPlayerFacingDirection
     """.split()
