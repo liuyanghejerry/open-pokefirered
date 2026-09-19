@@ -96,7 +96,7 @@ SUPPORTED = frozenset(
     getbraillestringwidth
     setdynamicwarp
     trainerbattle_earlyrival
-    settrainerflag
+    settrainerflag cleartrainerflag
     setworldmapflag
     setrespawn
     setobjectmovementtype
@@ -179,6 +179,8 @@ SPECIALS = frozenset(
     ChangeBoxPokemonNickname
     DrawWholeMapView
     Script_IsFanClubMemberFanOfPlayer
+    Script_UpdateTrainerFanClubGameClear
+    EnterHallOfFame
     Script_BufferFanClubTrainerName
     Script_GetNumFansOfPlayerInTrainerFanClub
     GetPokedexCount
