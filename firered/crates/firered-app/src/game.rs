@@ -56,6 +56,9 @@ const MB_CAVE_DOOR: u16 = 0x60;
 const MB_ICE: u16 = 0x23;
 /// Floor button a Strength boulder presses (Victory Road switches).
 const MB_STRENGTH_BUTTON: u16 = 0x20;
+/// The tile that forbids the B-dash wherever the map allows running otherwise
+/// (`MB_RUNNING_DISALLOWED`, include/constants/metatile_behaviors.h:10).
+const MB_RUNNING_DISALLOWED: u16 = 0x0A;
 /// How long the player's own walk-in-place runs while a boulder is pushed
 /// (`GetWalkInPlaceNormalMovementAction`, src/field_player_avatar.c:1434 —
 /// the same sixteen frames a `walk_in_place_*_normal` step takes).
@@ -12007,6 +12010,22 @@ money: 3000,
         true
     }
 
+    /// `MetatileBehavior_IsRunningDisallowed` (src/metatile_behavior.c:695-700):
+    /// the one behavior the map grid marks as no-running (`MB_RUNNING_DISALLOWED`,
+    /// constants/metatile_behaviors.h:10).
+    fn running_disallowed_tile(&self) -> bool {
+        let (tx, ty) = self.actor.tile();
+        self.map.behavior_at(tx, ty) == MB_RUNNING_DISALLOWED
+    }
+
+    /// `Overworld_IsBikingAllowed` (src/overworld.c:948-954): the header's own
+    /// `bikingAllowed`. The bag's USE refuses with `PrintNotTheTimeToUseThat`
+    /// when it is off, and the avatar drops to on-foot (`src/item_use.c:267`,
+    /// `src/overworld.c:887-889`).
+    fn biking_allowed_here(&self) -> bool {
+        firered_data::maps::GameMap::allow_cycling(self.map.name())
+    }
+
     /// The object one tile in front of the player
     /// (`CheckObjectGraphicsInFrontOfPlayer`, src/fldeff_rocksmash.c:21-32):
     /// whatever stands on the facing tile, whatever its elevation.
@@ -12360,6 +12379,19 @@ money: 3000,
         // rings SE_BIKE_BELL when mounting and hands the avatar and the music
         // to `GetOnOffBike`; the ROM prints no line either way.
         if item.field_use_func.as_deref() == Some("FieldUseFunc_Bike") {
+            // `ItemUseOutOfBattle_Bicycle` (src/item_use.c:255-272): the
+            // refusal first — on the Cycling Road the bag's USE cannot get off
+            // (`gText_CantDismountBike`; FRLG's rail checks are the RSE
+            // leftovers and `MetatileBehavior_IsVerticalRail` is a stub, so the
+            // road flag is the whole test) — and then the header's own
+            // `bikingAllowed` (`Overworld_IsBikingAllowed` →
+            // `PrintNotTheTimeToUseThat`).
+            if self.bike_riding && self.has_flag("FLAG_SYS_ON_CYCLING_ROAD") {
+                return "You can't dismount your BIKE here.".into();
+            }
+            if !self.biking_allowed_here() {
+                return crate::bag_use::NOT_THE_TIME_MESSAGE.to_string();
+            }
             if !self.bike_riding {
                 self.sfx.play(firered_data::sfx::SE_BIKE_BELL);
             }
@@ -30733,6 +30765,57 @@ mod tests {
             Some("naming"),
             "YES opens the naming screen once the page is closed"
         );
+    }
+
+    /// M819：跑鞋与自行车都要看**地图自己的许可**（原作的
+    /// `gMapHeader.allowRunning` / `bikingAllowed`）。`IsRunningDisallowed`
+    /// （src/bike.c:254-262）里地图说不就不能跑——前期每一张室内图（道馆、民宅、
+    /// 宝可梦中心）都是这样；骑行则是 `Overworld_IsBikingAllowed`
+    /// （src/overworld.c:948-954），背包 USE 走 `PrintNotTheTimeToUseThat`
+    /// （src/item_use.c:267）。
+    #[test]
+    fn running_and_cycling_need_the_maps_permission() {
+        // 许可来自地图表头（assets/maps/index.json 的 allow_running/allow_cycling）。
+        assert!(firered_data::maps::GameMap::allow_running("Route1"));
+        assert!(!firered_data::maps::GameMap::allow_running("ViridianCity_Gym"));
+        assert!(firered_data::maps::GameMap::allow_cycling("PalletTown"));
+        assert!(!firered_data::maps::GameMap::allow_cycling("ViridianCity_Gym"));
+        // 按住 B + 方向：室外是 MOVE_SPEED_FAST_1 的 2px/帧，室内退回行走的 1px/帧。
+        let run_state = |map: &str| -> bool {
+            let mut g = game_on(map, 7, 5);
+            // The RUNNING SHOES are the Pewter aide's (`FLAG_SYS_B_DASH`); the
+            // port's `set_flag` hook grants the dash with them.
+            g.set_flag("FLAG_SYS_B_DASH");
+            assert!(g.running_shoes, "the shoes came with the flag");
+            let mut input = InputState::new();
+            for _ in 0..4 {
+                input.begin_frame();
+                input.press(GbButton::B);
+                input.press(GbButton::Down);
+                g.update(&input);
+            }
+            g.actor.is_running()
+        };
+        assert!(run_state("Route1"), "outdoors the dash is on");
+        assert!(
+            !run_state("ViridianCity_PokemonCenter_1F"),
+            "indoors the header says no (`allow_running` false)"
+        );
+        // 自行车：道馆里不让上车，话用原作那句。
+        let mut gym = game_on("ViridianCity_Gym", 5, 5);
+        gym.got_bike = true;
+        gym.bag.add("BICYCLE", 1);
+        let idx = gym.bag.slots.iter().position(|(n, _)| n == "BICYCLE").unwrap();
+        let msg = gym.use_bag_item_on(idx, 0);
+        assert!(msg.contains("isn't the time"), "the ROM's refusal: {msg:?}");
+        assert!(!gym.bike_riding, "and no mounting happened");
+        // 镇里照旧能上（M767 那条用例走的也是这条路）。
+        let mut town = game_on("PalletTown", 4, 8);
+        town.got_bike = true;
+        town.bag.add("BICYCLE", 1);
+        let idx = town.bag.slots.iter().position(|(n, _)| n == "BICYCLE").unwrap();
+        assert!(town.use_bag_item_on(idx, 0).is_empty());
+        assert!(town.bike_riding, "a town's header allows it");
     }
 
     /// The full extended core loop, headless, single run:
@@ -63004,8 +63087,15 @@ impl FireRedGame {
         // riding here).
         // FRLG B-DASH (FLAG_SYS_B_DASH): hold B to run, once the Pewter
         // aide hands over the RUNNING SHOES.
+        // `IsRunningDisallowed` (src/bike.c:254-262): the map's own
+        // `allowRunning` and the tile it stands on (`MB_RUNNING_DISALLOWED`)
+        // both get a veto — every indoor map of the early game is one, so the
+        // dash is an outdoors move.
         self.actor.set_running(
-            (self.running_shoes && input.is_held(GbButton::B))
+            (self.running_shoes
+                && input.is_held(GbButton::B)
+                && firered_data::maps::GameMap::allow_running(self.map.name())
+                && !self.running_disallowed_tile())
                 || self.bike_riding
                 // A scripted `player_run_*` (`StartRunningAnim`).
                 || self.player_script_run

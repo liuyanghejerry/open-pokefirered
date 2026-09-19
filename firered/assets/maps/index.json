@@ -9,7 +9,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_LINK",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "BattleColosseum_4P",
@@ -20,7 +22,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_LINK",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "BirthIsland_Exterior",
@@ -31,7 +35,9 @@
    "music": "MUS_NONE",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "BirthIsland_Harbor",
@@ -42,7 +48,9 @@
    "music": "MUS_NONE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeladonCity",
@@ -53,7 +61,9 @@
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_TOWN",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "CeladonCity_Condominiums_1F",
@@ -64,7 +74,9 @@
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeladonCity_Condominiums_2F",
@@ -75,7 +87,9 @@
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeladonCity_Condominiums_3F",
@@ -86,7 +100,9 @@
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeladonCity_Condominiums_Roof",
@@ -97,7 +113,9 @@
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeladonCity_Condominiums_RoofRoom",
@@ -108,7 +126,9 @@
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeladonCity_DepartmentStore_1F",
@@ -119,7 +139,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeladonCity_DepartmentStore_2F",
@@ -130,7 +152,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeladonCity_DepartmentStore_3F",
@@ -141,7 +165,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeladonCity_DepartmentStore_4F",
@@ -152,7 +178,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeladonCity_DepartmentStore_5F",
@@ -163,7 +191,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeladonCity_DepartmentStore_Elevator",
@@ -174,7 +204,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeladonCity_DepartmentStore_Roof",
@@ -185,7 +217,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeladonCity_GameCorner",
@@ -196,7 +230,9 @@
    "music": "MUS_GAME_CORNER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeladonCity_GameCorner_PrizeRoom",
@@ -207,7 +243,9 @@
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeladonCity_Gym",
@@ -218,7 +256,9 @@
    "music": "MUS_GYM",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeladonCity_Hotel",
@@ -229,7 +269,9 @@
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeladonCity_House1",
@@ -240,7 +282,9 @@
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeladonCity_PokemonCenter_1F",
@@ -251,7 +295,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeladonCity_PokemonCenter_2F",
@@ -262,7 +308,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeladonCity_Restaurant",
@@ -273,7 +321,9 @@
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeruleanCave_1F",
@@ -284,7 +334,9 @@
    "music": "MUS_ROCKET_HIDEOUT",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "CeruleanCave_2F",
@@ -295,7 +347,9 @@
    "music": "MUS_ROCKET_HIDEOUT",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "CeruleanCave_B1F",
@@ -306,7 +360,9 @@
    "music": "MUS_ROCKET_HIDEOUT",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "CeruleanCity",
@@ -317,7 +373,9 @@
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_TOWN",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "CeruleanCity_BikeShop",
@@ -328,7 +386,9 @@
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeruleanCity_Gym",
@@ -339,7 +399,9 @@
    "music": "MUS_GYM",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeruleanCity_House1",
@@ -350,7 +412,9 @@
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeruleanCity_House2",
@@ -361,7 +425,9 @@
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeruleanCity_House3",
@@ -372,7 +438,9 @@
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeruleanCity_House4",
@@ -383,7 +451,9 @@
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeruleanCity_House5",
@@ -394,7 +464,9 @@
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeruleanCity_Mart",
@@ -405,7 +477,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeruleanCity_PokemonCenter_1F",
@@ -416,7 +490,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CeruleanCity_PokemonCenter_2F",
@@ -427,7 +503,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CinnabarIsland",
@@ -438,7 +516,9 @@
    "music": "MUS_CINNABAR",
    "map_type": "MAP_TYPE_TOWN",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "CinnabarIsland_Gym",
@@ -449,7 +529,9 @@
    "music": "MUS_GYM",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CinnabarIsland_Mart",
@@ -460,7 +542,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CinnabarIsland_PokemonCenter_1F",
@@ -471,7 +555,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CinnabarIsland_PokemonCenter_2F",
@@ -482,7 +568,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CinnabarIsland_PokemonLab_Entrance",
@@ -493,7 +581,9 @@
    "music": "MUS_CINNABAR",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CinnabarIsland_PokemonLab_ExperimentRoom",
@@ -504,7 +594,9 @@
    "music": "MUS_CINNABAR",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CinnabarIsland_PokemonLab_Lounge",
@@ -515,7 +607,9 @@
    "music": "MUS_CINNABAR",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "CinnabarIsland_PokemonLab_ResearchRoom",
@@ -526,7 +620,9 @@
    "music": "MUS_CINNABAR",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "DiglettsCave_B1F",
@@ -537,7 +633,9 @@
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "DiglettsCave_NorthEntrance",
@@ -548,7 +646,9 @@
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "DiglettsCave_SouthEntrance",
@@ -559,7 +659,9 @@
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FiveIsland",
@@ -570,7 +672,9 @@
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_TOWN",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FiveIsland_Harbor",
@@ -581,7 +685,9 @@
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FiveIsland_House1",
@@ -592,7 +698,9 @@
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FiveIsland_House2",
@@ -603,7 +711,9 @@
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FiveIsland_LostCave_Entrance",
@@ -614,7 +724,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FiveIsland_LostCave_Room1",
@@ -625,7 +737,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FiveIsland_LostCave_Room10",
@@ -636,7 +750,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FiveIsland_LostCave_Room11",
@@ -647,7 +763,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FiveIsland_LostCave_Room12",
@@ -658,7 +776,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FiveIsland_LostCave_Room13",
@@ -669,7 +789,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FiveIsland_LostCave_Room14",
@@ -680,7 +802,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FiveIsland_LostCave_Room2",
@@ -691,7 +815,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FiveIsland_LostCave_Room3",
@@ -702,7 +828,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FiveIsland_LostCave_Room4",
@@ -713,7 +841,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FiveIsland_LostCave_Room5",
@@ -724,7 +854,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FiveIsland_LostCave_Room6",
@@ -735,7 +867,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FiveIsland_LostCave_Room7",
@@ -746,7 +880,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FiveIsland_LostCave_Room8",
@@ -757,7 +893,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FiveIsland_LostCave_Room9",
@@ -768,7 +906,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FiveIsland_Meadow",
@@ -779,7 +919,9 @@
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FiveIsland_MemorialPillar",
@@ -790,7 +932,9 @@
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FiveIsland_PokemonCenter_1F",
@@ -801,7 +945,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FiveIsland_PokemonCenter_2F",
@@ -812,7 +958,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FiveIsland_ResortGorgeous",
@@ -823,7 +971,9 @@
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FiveIsland_ResortGorgeous_House",
@@ -834,7 +984,9 @@
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FiveIsland_RocketWarehouse",
@@ -845,7 +997,9 @@
    "music": "MUS_ROCKET_HIDEOUT",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FiveIsland_WaterLabyrinth",
@@ -856,7 +1010,9 @@
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FourIsland",
@@ -867,7 +1023,9 @@
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_TOWN",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FourIsland_Harbor",
@@ -878,7 +1036,9 @@
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FourIsland_House1",
@@ -889,7 +1049,9 @@
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FourIsland_House2",
@@ -900,7 +1062,9 @@
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FourIsland_IcefallCave_1F",
@@ -911,7 +1075,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FourIsland_IcefallCave_B1F",
@@ -922,7 +1088,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FourIsland_IcefallCave_Back",
@@ -933,7 +1101,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FourIsland_IcefallCave_Entrance",
@@ -944,7 +1114,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FourIsland_LoreleisHouse",
@@ -955,7 +1127,9 @@
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FourIsland_Mart",
@@ -966,7 +1140,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FourIsland_PokemonCenter_1F",
@@ -977,7 +1153,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FourIsland_PokemonCenter_2F",
@@ -988,7 +1166,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FourIsland_PokemonDayCare",
@@ -999,7 +1179,9 @@
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FuchsiaCity",
@@ -1010,7 +1192,9 @@
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_TOWN",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "FuchsiaCity_Gym",
@@ -1021,7 +1205,9 @@
    "music": "MUS_GYM",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FuchsiaCity_House1",
@@ -1032,7 +1218,9 @@
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FuchsiaCity_House2",
@@ -1043,7 +1231,9 @@
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FuchsiaCity_House3",
@@ -1054,7 +1244,9 @@
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FuchsiaCity_Mart",
@@ -1065,7 +1257,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FuchsiaCity_PokemonCenter_1F",
@@ -1076,7 +1270,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FuchsiaCity_PokemonCenter_2F",
@@ -1087,7 +1283,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FuchsiaCity_SafariZone_Entrance",
@@ -1098,7 +1296,9 @@
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FuchsiaCity_SafariZone_Office",
@@ -1109,7 +1309,9 @@
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "FuchsiaCity_WardensHouse",
@@ -1120,7 +1322,9 @@
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "IndigoPlateau_Exterior",
@@ -1131,7 +1335,9 @@
    "music": "MUS_VICTORY_ROAD",
    "map_type": "MAP_TYPE_TOWN",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "IndigoPlateau_PokemonCenter_1F",
@@ -1142,7 +1348,9 @@
    "music": "MUS_GYM",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "IndigoPlateau_PokemonCenter_2F",
@@ -1153,7 +1361,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "LavenderTown",
@@ -1164,7 +1374,9 @@
    "music": "MUS_LAVENDER",
    "map_type": "MAP_TYPE_TOWN",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "LavenderTown_House1",
@@ -1175,7 +1387,9 @@
    "music": "MUS_LAVENDER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "LavenderTown_House2",
@@ -1186,7 +1400,9 @@
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "LavenderTown_Mart",
@@ -1197,7 +1413,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "LavenderTown_PokemonCenter_1F",
@@ -1208,7 +1426,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "LavenderTown_PokemonCenter_2F",
@@ -1219,7 +1439,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "LavenderTown_VolunteerPokemonHouse",
@@ -1230,7 +1452,9 @@
    "music": "MUS_LAVENDER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "MtEmber_Exterior",
@@ -1241,7 +1465,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "MtEmber_RubyPath_1F",
@@ -1252,7 +1478,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "MtEmber_RubyPath_B1F",
@@ -1263,7 +1491,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "MtEmber_RubyPath_B1F_Stairs",
@@ -1274,7 +1504,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "MtEmber_RubyPath_B2F",
@@ -1285,7 +1517,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "MtEmber_RubyPath_B2F_Stairs",
@@ -1296,7 +1530,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "MtEmber_RubyPath_B3F",
@@ -1307,7 +1543,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "MtEmber_RubyPath_B4F",
@@ -1318,7 +1556,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "MtEmber_RubyPath_B5F",
@@ -1329,7 +1569,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "MtEmber_Summit",
@@ -1340,7 +1582,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "MtEmber_SummitPath_1F",
@@ -1351,7 +1595,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "MtEmber_SummitPath_2F",
@@ -1362,7 +1608,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "MtEmber_SummitPath_3F",
@@ -1373,7 +1621,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "MtMoon_1F",
@@ -1384,7 +1634,9 @@
    "music": "MUS_MT_MOON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "MtMoon_B1F",
@@ -1395,7 +1647,9 @@
    "music": "MUS_MT_MOON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "MtMoon_B2F",
@@ -1406,7 +1660,9 @@
    "music": "MUS_MT_MOON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "NavelRock_1F",
@@ -1417,7 +1673,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "NavelRock_B1F",
@@ -1428,7 +1686,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "NavelRock_Base",
@@ -1439,7 +1699,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "NavelRock_BasePath_B10F",
@@ -1450,7 +1712,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "NavelRock_BasePath_B11F",
@@ -1461,7 +1725,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "NavelRock_BasePath_B1F",
@@ -1472,7 +1738,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "NavelRock_BasePath_B2F",
@@ -1483,7 +1751,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "NavelRock_BasePath_B3F",
@@ -1494,7 +1764,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "NavelRock_BasePath_B4F",
@@ -1505,7 +1777,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "NavelRock_BasePath_B5F",
@@ -1516,7 +1790,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "NavelRock_BasePath_B6F",
@@ -1527,7 +1803,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "NavelRock_BasePath_B7F",
@@ -1538,7 +1816,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "NavelRock_BasePath_B8F",
@@ -1549,7 +1829,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "NavelRock_BasePath_B9F",
@@ -1560,7 +1842,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "NavelRock_Exterior",
@@ -1571,7 +1855,9 @@
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "NavelRock_Fork",
@@ -1582,7 +1868,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "NavelRock_Harbor",
@@ -1593,7 +1881,9 @@
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "NavelRock_Summit",
@@ -1604,7 +1894,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "NavelRock_SummitPath_2F",
@@ -1615,7 +1907,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "NavelRock_SummitPath_3F",
@@ -1626,7 +1920,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "NavelRock_SummitPath_4F",
@@ -1637,7 +1933,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "NavelRock_SummitPath_5F",
@@ -1648,7 +1946,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "OneIsland",
@@ -1659,7 +1959,9 @@
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_TOWN",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "OneIsland_Harbor",
@@ -1670,7 +1972,9 @@
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "OneIsland_House1",
@@ -1681,7 +1985,9 @@
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "OneIsland_House2",
@@ -1692,7 +1998,9 @@
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "OneIsland_KindleRoad",
@@ -1703,7 +2011,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "OneIsland_KindleRoad_EmberSpa",
@@ -1714,7 +2024,9 @@
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "OneIsland_PokemonCenter_1F",
@@ -1725,7 +2037,9 @@
    "music": "MUS_NET_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "OneIsland_PokemonCenter_2F",
@@ -1736,7 +2050,9 @@
    "music": "MUS_NET_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "OneIsland_TreasureBeach",
@@ -1747,7 +2063,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "PalletTown",
@@ -1758,7 +2076,9 @@
    "music": "MUS_PALLET",
    "map_type": "MAP_TYPE_TOWN",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "PalletTown_PlayersHouse_1F",
@@ -1769,7 +2089,9 @@
    "music": "MUS_PALLET",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PalletTown_PlayersHouse_2F",
@@ -1780,7 +2102,9 @@
    "music": "MUS_PALLET",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PalletTown_ProfessorOaksLab",
@@ -1791,7 +2115,9 @@
    "music": "MUS_OAK_LAB",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PalletTown_RivalsHouse",
@@ -1802,7 +2128,9 @@
    "music": "MUS_PALLET",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PewterCity",
@@ -1813,7 +2141,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_TOWN",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "PewterCity_Gym",
@@ -1824,7 +2154,9 @@
    "music": "MUS_GYM",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PewterCity_House1",
@@ -1835,7 +2167,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PewterCity_House2",
@@ -1846,7 +2180,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PewterCity_Mart",
@@ -1857,7 +2193,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PewterCity_Museum_1F",
@@ -1868,7 +2206,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PewterCity_Museum_2F",
@@ -1879,7 +2219,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PewterCity_PokemonCenter_1F",
@@ -1890,7 +2232,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PewterCity_PokemonCenter_2F",
@@ -1901,7 +2245,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PokemonLeague_AgathasRoom",
@@ -1912,7 +2258,9 @@
    "music": "MUS_POKE_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_AGATHA",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PokemonLeague_BrunosRoom",
@@ -1923,7 +2271,9 @@
    "music": "MUS_ROCKET_HIDEOUT",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_BRUNO",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PokemonLeague_ChampionsRoom",
@@ -1934,7 +2284,9 @@
    "music": "MUS_VICTORY_ROAD",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PokemonLeague_HallOfFame",
@@ -1945,7 +2297,9 @@
    "music": "MUS_SLOW_PALLET",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PokemonLeague_LancesRoom",
@@ -1956,7 +2310,9 @@
    "music": "MUS_VICTORY_ROAD",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_LANCE",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PokemonLeague_LoreleisRoom",
@@ -1967,7 +2323,9 @@
    "music": "MUS_GYM",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_LORELEI",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PokemonMansion_1F",
@@ -1978,7 +2336,9 @@
    "music": "MUS_POKE_MANSION",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "PokemonMansion_2F",
@@ -1989,7 +2349,9 @@
    "music": "MUS_POKE_MANSION",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "PokemonMansion_3F",
@@ -2000,7 +2362,9 @@
    "music": "MUS_POKE_MANSION",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "PokemonMansion_B1F",
@@ -2011,7 +2375,9 @@
    "music": "MUS_POKE_MANSION",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "PokemonTower_1F",
@@ -2022,7 +2388,9 @@
    "music": "MUS_POKE_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PokemonTower_2F",
@@ -2033,7 +2401,9 @@
    "music": "MUS_POKE_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PokemonTower_3F",
@@ -2044,7 +2414,9 @@
    "music": "MUS_POKE_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PokemonTower_4F",
@@ -2055,7 +2427,9 @@
    "music": "MUS_POKE_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PokemonTower_5F",
@@ -2066,7 +2440,9 @@
    "music": "MUS_POKE_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PokemonTower_6F",
@@ -2077,7 +2453,9 @@
    "music": "MUS_POKE_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PokemonTower_7F",
@@ -2088,7 +2466,9 @@
    "music": "MUS_POKE_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "PowerPlant",
@@ -2099,7 +2479,9 @@
    "music": "MUS_POKE_MANSION",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "Prototype_SeviiIsle_6",
@@ -2110,7 +2492,9 @@
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Prototype_SeviiIsle_7",
@@ -2121,7 +2505,9 @@
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Prototype_SeviiIsle_8",
@@ -2132,7 +2518,9 @@
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Prototype_SeviiIsle_9",
@@ -2143,7 +2531,9 @@
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "RecordCorner",
@@ -2154,7 +2544,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "RockTunnel_1F",
@@ -2165,7 +2557,9 @@
    "music": "MUS_MT_MOON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "RockTunnel_B1F",
@@ -2176,7 +2570,9 @@
    "music": "MUS_MT_MOON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "RocketHideout_B1F",
@@ -2187,7 +2583,9 @@
    "music": "MUS_ROCKET_HIDEOUT",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "RocketHideout_B2F",
@@ -2198,7 +2596,9 @@
    "music": "MUS_ROCKET_HIDEOUT",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "RocketHideout_B3F",
@@ -2209,7 +2609,9 @@
    "music": "MUS_ROCKET_HIDEOUT",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "RocketHideout_B4F",
@@ -2220,7 +2622,9 @@
    "music": "MUS_ROCKET_HIDEOUT",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "RocketHideout_Elevator",
@@ -2231,7 +2635,9 @@
    "music": "MUS_ROCKET_HIDEOUT",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "Route1",
@@ -2242,7 +2648,9 @@
    "music": "MUS_ROUTE1",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route10",
@@ -2253,7 +2661,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route10_PokemonCenter_1F",
@@ -2264,7 +2674,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "Route10_PokemonCenter_2F",
@@ -2275,7 +2687,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "Route11",
@@ -2286,7 +2700,9 @@
    "music": "MUS_ROUTE11",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route11_EastEntrance_1F",
@@ -2297,7 +2713,9 @@
    "music": "MUS_VERMILLION",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route11_EastEntrance_2F",
@@ -2308,7 +2726,9 @@
    "music": "MUS_VERMILLION",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "Route12",
@@ -2319,7 +2739,9 @@
    "music": "MUS_ROUTE11",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route12_FishingHouse",
@@ -2330,7 +2752,9 @@
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "Route12_NorthEntrance_1F",
@@ -2341,7 +2765,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route12_NorthEntrance_2F",
@@ -2352,7 +2778,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "Route13",
@@ -2363,7 +2791,9 @@
    "music": "MUS_ROUTE11",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route14",
@@ -2374,7 +2804,9 @@
    "music": "MUS_ROUTE11",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route15",
@@ -2385,7 +2817,9 @@
    "music": "MUS_ROUTE11",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route15_WestEntrance_1F",
@@ -2396,7 +2830,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route15_WestEntrance_2F",
@@ -2407,7 +2843,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "Route16",
@@ -2418,7 +2856,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route16_House",
@@ -2429,7 +2869,9 @@
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "Route16_NorthEntrance_1F",
@@ -2440,7 +2882,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route16_NorthEntrance_2F",
@@ -2451,7 +2895,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "Route17",
@@ -2462,7 +2908,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route18",
@@ -2473,7 +2921,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route18_EastEntrance_1F",
@@ -2484,7 +2934,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route18_EastEntrance_2F",
@@ -2495,7 +2947,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "Route19",
@@ -2506,7 +2960,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route19_UnusedHouse",
@@ -2517,7 +2973,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "Route2",
@@ -2528,7 +2986,9 @@
    "music": "MUS_ROUTE1",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route20",
@@ -2539,7 +2999,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route21_North",
@@ -2550,7 +3012,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route21_South",
@@ -2561,7 +3025,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route22",
@@ -2572,7 +3038,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route22_NorthEntrance",
@@ -2583,7 +3051,9 @@
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "Route23",
@@ -2594,7 +3064,9 @@
    "music": "MUS_VICTORY_ROAD",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route23_UnusedHouse",
@@ -2605,7 +3077,9 @@
    "music": "MUS_VICTORY_ROAD",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "Route24",
@@ -2616,7 +3090,9 @@
    "music": "MUS_ROUTE24",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route25",
@@ -2627,7 +3103,9 @@
    "music": "MUS_ROUTE24",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route25_SeaCottage",
@@ -2638,7 +3116,9 @@
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "Route2_EastBuilding",
@@ -2649,7 +3129,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route2_House",
@@ -2660,7 +3142,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "Route2_ViridianForest_NorthEntrance",
@@ -2671,7 +3155,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route2_ViridianForest_SouthEntrance",
@@ -2682,7 +3168,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route3",
@@ -2693,7 +3181,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route4",
@@ -2704,7 +3194,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route4_PokemonCenter_1F",
@@ -2715,7 +3207,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "Route4_PokemonCenter_2F",
@@ -2726,7 +3220,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "Route5",
@@ -2737,7 +3233,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route5_PokemonDayCare",
@@ -2748,7 +3246,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "Route5_SouthEntrance",
@@ -2759,7 +3259,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route6",
@@ -2770,7 +3272,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route6_NorthEntrance",
@@ -2781,7 +3285,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route6_UnusedHouse",
@@ -2792,7 +3298,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "Route7",
@@ -2803,7 +3311,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route7_EastEntrance",
@@ -2814,7 +3324,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route8",
@@ -2825,7 +3337,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route8_WestEntrance",
@@ -2836,7 +3350,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "Route9",
@@ -2847,7 +3363,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SSAnne_1F_Corridor",
@@ -2858,7 +3376,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_1F_Room1",
@@ -2869,7 +3389,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_1F_Room2",
@@ -2880,7 +3402,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_1F_Room3",
@@ -2891,7 +3415,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_1F_Room4",
@@ -2902,7 +3428,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_1F_Room5",
@@ -2913,7 +3441,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_1F_Room6",
@@ -2924,7 +3454,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_1F_Room7",
@@ -2935,7 +3467,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_2F_Corridor",
@@ -2946,7 +3480,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_2F_Room1",
@@ -2957,7 +3493,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_2F_Room2",
@@ -2968,7 +3506,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_2F_Room3",
@@ -2979,7 +3519,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_2F_Room4",
@@ -2990,7 +3532,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_2F_Room5",
@@ -3001,7 +3545,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_2F_Room6",
@@ -3012,7 +3558,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_3F_Corridor",
@@ -3023,7 +3571,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_B1F_Corridor",
@@ -3034,7 +3584,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_B1F_Room1",
@@ -3045,7 +3597,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_B1F_Room2",
@@ -3056,7 +3610,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_B1F_Room3",
@@ -3067,7 +3623,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_B1F_Room4",
@@ -3078,7 +3636,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_B1F_Room5",
@@ -3089,7 +3649,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_CaptainsOffice",
@@ -3100,7 +3662,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_Deck",
@@ -3111,7 +3675,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_Exterior",
@@ -3122,7 +3688,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SSAnne_Kitchen",
@@ -3133,7 +3701,9 @@
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SafariZone_Center",
@@ -3144,7 +3714,9 @@
    "music": "MUS_EVOLUTION",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SafariZone_Center_RestHouse",
@@ -3155,7 +3727,9 @@
    "music": "MUS_EVOLUTION",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SafariZone_East",
@@ -3166,7 +3740,9 @@
    "music": "MUS_EVOLUTION",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SafariZone_East_RestHouse",
@@ -3177,7 +3753,9 @@
    "music": "MUS_EVOLUTION",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SafariZone_North",
@@ -3188,7 +3766,9 @@
    "music": "MUS_EVOLUTION",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SafariZone_North_RestHouse",
@@ -3199,7 +3779,9 @@
    "music": "MUS_EVOLUTION",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SafariZone_SecretHouse",
@@ -3210,7 +3792,9 @@
    "music": "MUS_EVOLUTION",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SafariZone_West",
@@ -3221,7 +3805,9 @@
    "music": "MUS_EVOLUTION",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SafariZone_West_RestHouse",
@@ -3232,7 +3818,9 @@
    "music": "MUS_EVOLUTION",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SaffronCity",
@@ -3243,7 +3831,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_TOWN",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SaffronCity_Connection",
@@ -3254,7 +3844,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_TOWN",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SaffronCity_CopycatsHouse_1F",
@@ -3265,7 +3857,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SaffronCity_CopycatsHouse_2F",
@@ -3276,7 +3870,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SaffronCity_Dojo",
@@ -3287,7 +3883,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SaffronCity_Gym",
@@ -3298,7 +3896,9 @@
    "music": "MUS_GYM",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SaffronCity_House",
@@ -3309,7 +3909,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SaffronCity_Mart",
@@ -3320,7 +3922,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SaffronCity_MrPsychicsHouse",
@@ -3331,7 +3935,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SaffronCity_PokemonCenter_1F",
@@ -3342,7 +3948,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SaffronCity_PokemonCenter_2F",
@@ -3353,7 +3961,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SaffronCity_PokemonTrainerFanClub",
@@ -3364,7 +3974,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SeafoamIslands_1F",
@@ -3375,7 +3987,9 @@
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SeafoamIslands_B1F",
@@ -3386,7 +4000,9 @@
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SeafoamIslands_B2F",
@@ -3397,7 +4013,9 @@
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SeafoamIslands_B3F",
@@ -3408,7 +4026,9 @@
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SeafoamIslands_B4F",
@@ -3419,7 +4039,9 @@
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SevenIsland",
@@ -3430,7 +4052,9 @@
    "music": "MUS_SEVII_67",
    "map_type": "MAP_TYPE_TOWN",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SevenIsland_Harbor",
@@ -3441,7 +4065,9 @@
    "music": "MUS_SEVII_67",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SevenIsland_House_Room1",
@@ -3452,7 +4078,9 @@
    "music": "MUS_SEVII_67",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SevenIsland_House_Room2",
@@ -3463,7 +4091,9 @@
    "music": "MUS_SEVII_67",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SevenIsland_Mart",
@@ -3474,7 +4104,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SevenIsland_PokemonCenter_1F",
@@ -3485,7 +4117,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SevenIsland_PokemonCenter_2F",
@@ -3496,7 +4130,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SevenIsland_SevaultCanyon",
@@ -3507,7 +4143,9 @@
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SevenIsland_SevaultCanyon_Entrance",
@@ -3518,7 +4156,9 @@
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SevenIsland_SevaultCanyon_House",
@@ -3529,7 +4169,9 @@
    "music": "MUS_SEVII_67",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SevenIsland_SevaultCanyon_TanobyKey",
@@ -3540,7 +4182,9 @@
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SevenIsland_TanobyRuins",
@@ -3551,7 +4195,9 @@
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SevenIsland_TanobyRuins_DilfordChamber",
@@ -3562,7 +4208,9 @@
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SevenIsland_TanobyRuins_LiptooChamber",
@@ -3573,7 +4221,9 @@
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SevenIsland_TanobyRuins_MoneanChamber",
@@ -3584,7 +4234,9 @@
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SevenIsland_TanobyRuins_RixyChamber",
@@ -3595,7 +4247,9 @@
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SevenIsland_TanobyRuins_ScufibChamber",
@@ -3606,7 +4260,9 @@
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SevenIsland_TanobyRuins_ViapoisChamber",
@@ -3617,7 +4273,9 @@
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SevenIsland_TanobyRuins_WeepthChamber",
@@ -3628,7 +4286,9 @@
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SevenIsland_TrainerTower",
@@ -3639,7 +4299,9 @@
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SevenIsland_UnusedHouse",
@@ -3650,7 +4312,9 @@
    "music": "MUS_SEVII_67",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SilphCo_10F",
@@ -3661,7 +4325,9 @@
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SilphCo_11F",
@@ -3672,7 +4338,9 @@
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SilphCo_1F",
@@ -3683,7 +4351,9 @@
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SilphCo_2F",
@@ -3694,7 +4364,9 @@
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SilphCo_3F",
@@ -3705,7 +4377,9 @@
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SilphCo_4F",
@@ -3716,7 +4390,9 @@
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SilphCo_5F",
@@ -3727,7 +4403,9 @@
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SilphCo_6F",
@@ -3738,7 +4416,9 @@
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SilphCo_7F",
@@ -3749,7 +4429,9 @@
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SilphCo_8F",
@@ -3760,7 +4442,9 @@
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SilphCo_9F",
@@ -3771,7 +4455,9 @@
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SilphCo_Elevator",
@@ -3782,7 +4468,9 @@
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "SixIsland",
@@ -3793,7 +4481,9 @@
    "music": "MUS_SEVII_67",
    "map_type": "MAP_TYPE_TOWN",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SixIsland_AlteringCave",
@@ -3804,7 +4494,9 @@
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SixIsland_DottedHole_1F",
@@ -3815,7 +4507,9 @@
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SixIsland_DottedHole_B1F",
@@ -3826,7 +4520,9 @@
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SixIsland_DottedHole_B2F",
@@ -3837,7 +4533,9 @@
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SixIsland_DottedHole_B3F",
@@ -3848,7 +4546,9 @@
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SixIsland_DottedHole_B4F",
@@ -3859,7 +4559,9 @@
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SixIsland_DottedHole_SapphireRoom",
@@ -3870,7 +4572,9 @@
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SixIsland_GreenPath",
@@ -3881,7 +4585,9 @@
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SixIsland_Harbor",
@@ -3892,7 +4598,9 @@
    "music": "MUS_SEVII_67",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SixIsland_House",
@@ -3903,7 +4611,9 @@
    "music": "MUS_SEVII_67",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SixIsland_Mart",
@@ -3914,7 +4624,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SixIsland_OutcastIsland",
@@ -3925,7 +4637,9 @@
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SixIsland_PatternBush",
@@ -3936,7 +4650,9 @@
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SixIsland_PokemonCenter_1F",
@@ -3947,7 +4663,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SixIsland_PokemonCenter_2F",
@@ -3958,7 +4676,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SixIsland_RuinValley",
@@ -3969,7 +4689,9 @@
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SixIsland_WaterPath",
@@ -3980,7 +4702,9 @@
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "SixIsland_WaterPath_House1",
@@ -3991,7 +4715,9 @@
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "SixIsland_WaterPath_House2",
@@ -4002,7 +4728,9 @@
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "ThreeIsland",
@@ -4013,7 +4741,9 @@
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_TOWN",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "ThreeIsland_BerryForest",
@@ -4024,7 +4754,9 @@
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "ThreeIsland_BondBridge",
@@ -4035,7 +4767,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "ThreeIsland_DunsparceTunnel",
@@ -4046,7 +4780,9 @@
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "ThreeIsland_Harbor",
@@ -4057,7 +4793,9 @@
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "ThreeIsland_House1",
@@ -4068,7 +4806,9 @@
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "ThreeIsland_House2",
@@ -4079,7 +4819,9 @@
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "ThreeIsland_House3",
@@ -4090,7 +4832,9 @@
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "ThreeIsland_House4",
@@ -4101,7 +4845,9 @@
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "ThreeIsland_House5",
@@ -4112,7 +4858,9 @@
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "ThreeIsland_Mart",
@@ -4123,7 +4871,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "ThreeIsland_PokemonCenter_1F",
@@ -4134,7 +4884,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "ThreeIsland_PokemonCenter_2F",
@@ -4145,7 +4897,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "ThreeIsland_Port",
@@ -4156,7 +4910,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "TradeCenter",
@@ -4167,7 +4923,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "TrainerTower_1F",
@@ -4178,7 +4936,9 @@
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "TrainerTower_2F",
@@ -4189,7 +4949,9 @@
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "TrainerTower_3F",
@@ -4200,7 +4962,9 @@
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "TrainerTower_4F",
@@ -4211,7 +4975,9 @@
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "TrainerTower_5F",
@@ -4222,7 +4988,9 @@
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "TrainerTower_6F",
@@ -4233,7 +5001,9 @@
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "TrainerTower_7F",
@@ -4244,7 +5014,9 @@
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "TrainerTower_8F",
@@ -4255,7 +5027,9 @@
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "TrainerTower_Elevator",
@@ -4266,7 +5040,9 @@
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "TrainerTower_Lobby",
@@ -4277,7 +5053,9 @@
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "TrainerTower_Roof",
@@ -4288,7 +5066,9 @@
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "TwoIsland",
@@ -4299,7 +5079,9 @@
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_TOWN",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "TwoIsland_CapeBrink",
@@ -4310,7 +5092,9 @@
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "TwoIsland_CapeBrink_House",
@@ -4321,7 +5105,9 @@
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "TwoIsland_Harbor",
@@ -4332,7 +5118,9 @@
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "TwoIsland_House",
@@ -4343,7 +5131,9 @@
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "TwoIsland_JoyfulGameCorner",
@@ -4354,7 +5144,9 @@
    "music": "MUS_GAME_CORNER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "TwoIsland_PokemonCenter_1F",
@@ -4365,7 +5157,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "TwoIsland_PokemonCenter_2F",
@@ -4376,7 +5170,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "UndergroundPath_EastEntrance",
@@ -4387,7 +5183,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "UndergroundPath_EastWestTunnel",
@@ -4398,7 +5196,9 @@
    "music": "MUS_ROUTE1",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "UndergroundPath_NorthEntrance",
@@ -4409,7 +5209,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "UndergroundPath_NorthSouthTunnel",
@@ -4420,7 +5222,9 @@
    "music": "MUS_ROUTE1",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "UndergroundPath_SouthEntrance",
@@ -4431,7 +5235,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "UndergroundPath_WestEntrance",
@@ -4442,7 +5248,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": false
   },
   {
    "name": "UnionRoom",
@@ -4453,7 +5261,9 @@
    "music": "MUS_UNION_ROOM",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_LINK",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "VermilionCity",
@@ -4464,7 +5274,9 @@
    "music": "MUS_VERMILLION",
    "map_type": "MAP_TYPE_TOWN",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "VermilionCity_Gym",
@@ -4475,7 +5287,9 @@
    "music": "MUS_GYM",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "VermilionCity_House1",
@@ -4486,7 +5300,9 @@
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "VermilionCity_House2",
@@ -4497,7 +5313,9 @@
    "music": "MUS_VERMILLION",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "VermilionCity_House3",
@@ -4508,7 +5326,9 @@
    "music": "MUS_VERMILLION",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "VermilionCity_Mart",
@@ -4519,7 +5339,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "VermilionCity_PokemonCenter_1F",
@@ -4530,7 +5352,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "VermilionCity_PokemonCenter_2F",
@@ -4541,7 +5365,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "VermilionCity_PokemonFanClub",
@@ -4552,7 +5378,9 @@
    "music": "MUS_VERMILLION",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "VictoryRoad_1F",
@@ -4563,7 +5391,9 @@
    "music": "MUS_MT_MOON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "VictoryRoad_2F",
@@ -4574,7 +5404,9 @@
    "music": "MUS_MT_MOON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "VictoryRoad_3F",
@@ -4585,7 +5417,9 @@
    "music": "MUS_MT_MOON",
    "map_type": "MAP_TYPE_UNDERGROUND",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "ViridianCity",
@@ -4596,7 +5430,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_TOWN",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   },
   {
    "name": "ViridianCity_Gym",
@@ -4607,7 +5443,9 @@
    "music": "MUS_GYM",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "ViridianCity_House",
@@ -4618,7 +5456,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "ViridianCity_Mart",
@@ -4629,7 +5469,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "ViridianCity_PokemonCenter_1F",
@@ -4640,7 +5482,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "ViridianCity_PokemonCenter_2F",
@@ -4651,7 +5495,9 @@
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "ViridianCity_School",
@@ -4662,7 +5508,9 @@
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": false
+   "show_map_name": false,
+   "allow_running": false,
+   "allow_cycling": false
   },
   {
    "name": "ViridianForest",
@@ -4673,7 +5521,9 @@
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_ROUTE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
-   "show_map_name": true
+   "show_map_name": true,
+   "allow_running": true,
+   "allow_cycling": true
   }
  ]
 }
