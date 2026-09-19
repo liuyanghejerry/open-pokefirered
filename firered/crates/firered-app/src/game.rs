@@ -1033,6 +1033,26 @@ fn hatch_put(fb: &mut FrameBuffer, x: i32, y: i32, c: [u8; 3]) {
     }
 }
 
+/// `fadescreen`'s own state (`ScrCmd_fadescreen` → `FadeScreen`,
+/// src/field_weather.c:691-757): `gPaletteFade`'s 16-step blend toward black or
+/// white. `UpdatePaletteFade` (src/palette.c:396-430) alternates the BG and OBJ
+/// palettes, so one step lands every two frames at the default speed (`delay`
+/// adds that many frames per step, which `fadescreenspeed` uses), and the
+/// script is held until the blend is done.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ScreenFade {
+    /// `FADE_*` (include/constants/field_weather.h:19-22): 0 from black,
+    /// 1 to black, 2 from white, 3 to white.
+    pub mode: u8,
+    /// `gPaletteFade.y`: the blend, 0..=16 sixteenths.
+    pub y: u8,
+    /// Frames until the next step (one countdown frame plus the speed bonus:
+    /// a step lands every two frames, the BG/OBJ alternation).
+    pub frames: u8,
+    /// `gPaletteFade_delay`: `fadescreenspeed`'s extra frames per step.
+    pub speed: u8,
+}
+
 /// `BeginNormalPaletteFade(PALETTES_ALL, …, target)`: the frame blended
 /// `fade`/16 of the way to the target colour (black, or white through the
 /// shatter flash).
@@ -1049,6 +1069,64 @@ fn hatch_fade(fb: &mut FrameBuffer, fade: u8, white: bool) {
             let mix = |v: u8| (v as i32 + (t - v as i32) * fade as i32 / 16).clamp(0, 255) as u8;
             fb.set_pixel(x, y, Rgba::rgb(mix(c.r), mix(c.g), mix(c.b)));
         }
+    }
+}
+
+impl FireRedGame {
+    /// `FadeScreen` (src/field_weather.c:691-757): the mode picks the direction
+    /// and the colour, the step starts at the near end (0 when fading in, 16
+    /// when fading out), and `delay` is `fadescreenspeed`'s frames-per-step
+    /// bonus. An unknown mode is the ROM's own no-op.
+    fn start_screen_fade(&mut self, mode: &str, delay: u8) {
+        let (code, fade_out, white) = match mode {
+            "FADE_FROM_BLACK" => (0u8, false, false),
+            "FADE_TO_BLACK" => (1, true, false),
+            "FADE_FROM_WHITE" => (2, false, true),
+            "FADE_TO_WHITE" => (3, true, true),
+            // A bare mode (`fadeout`, or a numeric the extractor could not
+            // name): `FadeScreen`'s own default arm does nothing, but the port's
+            // `fadeout` spelling has always meant "to black".
+            _ => (1, true, false),
+        };
+        self.fade_color = if white { (1.0, 1.0, 1.0) } else { (0.0, 0.0, 0.0) };
+        // `FadeScreen`'s `BeginNormalPaletteFade(…, startY, targetY, …)`: a
+        // fade-in starts at 16 (a black screen) and counts down to 0.
+        let y = if fade_out { 0 } else { 16 };
+        self.fade_level = y as f32 / 16.0;
+        self.screen_fade = Some(ScreenFade { mode: code, y, frames: 1 + delay, speed: delay });
+    }
+
+    /// One frame of that blend, driving the game's `fade_level` / `fade_color`
+    /// — the same pair the warp and battle fades use, so the field draw needs
+    /// nothing new.
+    fn tick_screen_fade(&mut self) {
+        let Some(mut fade) = self.screen_fade.take() else {
+            return;
+        };
+        if fade.frames > 0 {
+            fade.frames -= 1;
+            self.screen_fade = Some(fade);
+            return;
+        }
+        // `FADE_TO_*` (1, 3) blend up to a solid screen, `FADE_FROM_*` (0, 2)
+        // back toward the picture.
+        let fade_out = matches!(fade.mode, 1 | 3);
+        fade.y = if fade_out {
+            (fade.y + 1).min(16)
+        } else {
+            fade.y.saturating_sub(1)
+        };
+        self.fade_level = fade.y as f32 / 16.0;
+        if (fade_out && fade.y == 16) || (!fade_out && fade.y == 0) {
+            // The blend landed: `gPaletteFade.active` goes false and the script
+            // held on it resumes.
+            if !fade_out {
+                self.fade_level = 0.0;
+            }
+            return;
+        }
+        fade.frames = 1 + fade.speed;
+        self.screen_fade = Some(fade);
     }
 }
 
@@ -8776,6 +8854,9 @@ pub struct FireRedGame {
     fade_level: f32,
     /// Fade target color channels (0,0,0) black / (g,g,g) battle intro.
     fade_color: (f32, f32, f32),
+    /// `fadescreen`'s own blend (`gPaletteFade`, src/palette.c:400-430): the
+    /// mode, the 0..=16 step and the frames left in this step (M761).
+    screen_fade: Option<ScreenFade>,
     /// Trainer sight ritual in progress (see [`SightAnim`]).
     sight_anim: Option<SightAnim>,
     /// The wild encounter's own opening (`CreateBattleStartTask(
@@ -9180,6 +9261,7 @@ money: 3000,
             bump_frames: 0,
             fade_level: 0.0,
             fade_color: (0.0, 0.0, 0.0),
+            screen_fade: None,
             encounter_intro: None,
             trainer_intro: None,
             sight_anim: None,
@@ -13502,6 +13584,13 @@ money: 3000,
                 }
                 run.wait = ScriptWait::None;
             }
+            ScriptWait::Fade => {
+                if self.screen_fade.is_some() {
+                    self.script_run = Some(run);
+                    return;
+                }
+                run.wait = ScriptWait::None;
+            }
             ScriptWait::Battle(tid) => {
                 // The battle owns the frames until it resolves; a sight ritual
                 // or a double battle counts as still fighting.
@@ -15584,7 +15673,25 @@ money: 3000,
                 run.wait = ScriptWait::Battle(stage);
                 return ScriptFlow::Wait;
             }
-            "fadeout" | "fadescreen" => {}
+            // `ScrCmd_fadescreen` / `fadescreenspeed` (src/scrcmd.c:626-641) →
+            // `FadeScreen` (src/field_weather.c:691-757): the whole palette
+            // blends to or from black/white, and the script is held until the
+            // blend lands (`SetupNativeScript(ctx, IsPaletteNotActive)`).
+            "fadescreen" | "fadeout" => {
+                self.start_screen_fade(arg(0), 0);
+                if self.screen_fade.is_some() {
+                    run.wait = ScriptWait::Fade;
+                    return ScriptFlow::Wait;
+                }
+            }
+            "fadescreenspeed" => {
+                let speed: u8 = arg(1).parse().unwrap_or(0);
+                self.start_screen_fade(arg(0), speed);
+                if self.screen_fade.is_some() {
+                    run.wait = ScriptWait::Fade;
+                    return ScriptFlow::Wait;
+                }
+            }
             _ => return ScriptFlow::Done,
         }
         ScriptFlow::Continue
@@ -21525,6 +21632,11 @@ money: 3000,
         // (the Seafoam ride below is one).
         let from_map = self.map.name().to_string();
         self.bike_riding = false;
+        // A map load drops any `fadescreen` blend still running: the ROM's
+        // loader resets the palette fade, and the scenes that fade and then
+        // warp (the credits, the Hall of Fame) fade the new map in themselves
+        // (M761).
+        self.screen_fade = None;
         let mut map = self.registry.get(map_name).clone();
         // Seafoam current-stop first (CheckStoppedCurrent): a just-completed
         // drain pair swaps this load's layout to calm water.
@@ -30114,9 +30226,16 @@ mod tests {
         until_multichoice(&mut g);
         press(&mut g, GbButton::A); // YES is the first row
         idle_frames(&mut g, 1);
-        for _ in 0..12 {
+        for _ in 0..200 {
             if g.profile_chat.is_some() {
                 break;
+            }
+            // `Common_ShowEasyChatScreen` fades to black first
+            // (`fadescreen FADE_TO_BLACK`, M761): the picker only opens once
+            // that blend lands, and the fade holds the script meanwhile.
+            if g.screen_fade.is_some() {
+                idle_frames(&mut g, 2);
+                continue;
             }
             press(&mut g, GbButton::A);
             idle_frames(&mut g, 1);
@@ -30384,6 +30503,90 @@ mod tests {
             1,
             "the Rare Candy behind the boulder is reachable"
         );
+    }
+
+    /// `fadescreen`（`ScrCmd_fadescreen` → `FadeScreen`，src/field_weather.c:
+    /// 691-757）：整屏 16 步混向黑或白，每两步走一格（`UpdatePaletteFade` 交替
+    /// BG/OBJ 调色板，src/palette.c:396-430），脚本被
+    /// `SetupNativeScript(ctx, IsPaletteNotActive)` 按到混完（M761）。
+    #[test]
+    fn fadescreen_blends_the_whole_screen_and_holds_the_script() {
+        let mut g = game_on("PalletTown", 8, 9);
+        // 机制：FADE_TO_BLACK 从 0 数到 16，32 帧走完，颜色是黑。
+        g.start_screen_fade("FADE_TO_BLACK", 0);
+        assert_eq!(g.screen_fade.map(|f| (f.mode, f.y)), Some((1, 0)));
+        // 每两步走一格：`gPaletteFade_delay` 数一帧，第二步落下。
+        idle_frames(&mut g, 2);
+        assert_eq!(
+            g.screen_fade.map(|f| f.y),
+            Some(1),
+            "one step every two frames"
+        );
+        assert_eq!(g.fade_level, 1.0 / 16.0, "the field blend follows");
+        assert_eq!(g.fade_color, (0.0, 0.0, 0.0));
+        idle_frames(&mut g, 32);
+        assert!(g.screen_fade.is_none(), "the blend landed");
+        assert_eq!(g.fade_level, 1.0, "a fully black screen");
+        // 白场与反方向：FADE_FROM_WHITE 从 16 数回 0，颜色是白。
+        g.start_screen_fade("FADE_FROM_WHITE", 0);
+        assert_eq!(g.screen_fade.map(|f| (f.mode, f.y)), Some((2, 16)));
+        assert_eq!(g.fade_color, (1.0, 1.0, 1.0));
+        idle_frames(&mut g, 32);
+        assert!(g.screen_fade.is_none(), "the fade-in landed");
+        assert_eq!(g.fade_level, 0.0, "and the picture is back");
+
+        // 场景：5F 净化区的脚本（`PokemonTower_5F_EventScript_PurifiedZone`）
+        // 是 fadescreen FADE_TO_WHITE → 疗伤 → FADE_FROM_WHITE → 台词，脚本在
+        // 两次混色里各被按住一次。
+        let mut g2 = game_on("PokemonTower_5F", 10, 4);
+        g2.party[0].hp = 1;
+        assert!(g2.start_script("PokemonTower_5F_EventScript_PurifiedZone", None));
+        assert!(
+            matches!(g2.script_run.as_ref().map(|r| r.wait.clone()), Some(ScriptWait::Fade)),
+            "held on the fade"
+        );
+        assert_eq!(g2.fade_color, (1.0, 1.0, 1.0), "FADE_TO_WHITE");
+        // 16 步 × 2 帧混白，脚本全程被按着（`IsPaletteNotActive`）。
+        for _ in 0..48 {
+            if g2.fade_level >= 1.0 {
+                break;
+            }
+            idle_frames(&mut g2, 1);
+        }
+        assert_eq!(g2.fade_level, 1.0, "white-out");
+        assert!(
+            matches!(g2.script_run.as_ref().map(|r| r.wait.clone()), Some(ScriptWait::Fade)),
+            "still held while the palette blends"
+        );
+        // 混回画面；`special HealPlayerParty` 就在这一段的开头跑。
+        for _ in 0..120 {
+            if g2.fade_level == 0.0 && g2.screen_fade.is_none() && g2.party[0].hp == g2.party[0].max_hp
+            {
+                break;
+            }
+            idle_frames(&mut g2, 1);
+        }
+        assert_eq!(g2.fade_level, 0.0, "the field is back");
+        assert_eq!(g2.party[0].hp, g2.party[0].max_hp, "HealPlayerParty ran");
+        for _ in 0..80 {
+            if g2.dialogue.is_some() {
+                break;
+            }
+            idle_frames(&mut g2, 1);
+        }
+        assert!(g2.dialogue.is_some(), "the zone's own line is up");
+        // `setvar VAR_TEMP_1, 1` 在台词之后（它是重新武装那一格的标记）。
+        for _ in 0..80 {
+            if g2.script_run.is_none() && g2.dialogue.is_none() {
+                break;
+            }
+            if g2.dialogue.is_some() {
+                press(&mut g2, GbButton::A);
+            } else {
+                idle_frames(&mut g2, 1);
+            }
+        }
+        assert_eq!(g2.vars.get("VAR_TEMP_1"), 1, "and its own re-arm var");
     }
 
     /// `special SpawnCameraObject` / `RemoveCameraObject`
@@ -40078,7 +40281,8 @@ mod tests {
 
     /// Pokémon Tower 5F purified zone: stepping into the 3x3 heals the
     /// party once; leaving across the exit ring re-arms it (VAR_TEMP_1), so
-    /// every crossing heals again.
+    /// every crossing heals again. The zone's own script fades to white and
+    /// back (M761), so the box only comes up after the two blends.
     #[test]
     fn tower_5f_purified_zone_heals() {
         // Row 9: the Channeler stands at (12,8) blocking that tile.
@@ -40086,6 +40290,7 @@ mod tests {
         g.party[0].hp = 1;
         step(&mut g, GbButton::Left, STEP); // into the zone at (12,9)
         assert_eq!(g.actor.tile(), (12, 9));
+        until_dialogue(&mut g, 120);
         assert!(g.dialogue.is_some(), "purified-zone message");
         while g.dialogue.is_some() {
             press(&mut g, GbButton::A);
@@ -40095,6 +40300,7 @@ mod tests {
         step(&mut g, GbButton::Right, STEP); // (13,9) ring — re-arms
         g.party[0].hp = 1;
         step(&mut g, GbButton::Left, STEP); // back into the zone
+        until_dialogue(&mut g, 120);
         while g.dialogue.is_some() {
             press(&mut g, GbButton::A);
         }
@@ -41401,7 +41607,7 @@ mod tests {
         // press gets a settle frame: a press in the frame a script *ends* would
         // start the woman again instead (the field's own A handling).
         let mut said: Vec<String> = Vec::new();
-        for _ in 0..12 {
+        for _ in 0..200 {
             if let Some(d) = g.dialogue.as_ref() {
                 let t = d.text().to_string();
                 if said.last() != Some(&t) {
@@ -41410,6 +41616,12 @@ mod tests {
             }
             if g.script_run.is_none() && g.dialogue.is_none() {
                 break;
+            }
+            // The screen's teardown fades back in before her next line
+            // (`Common_ShowEasyChatScreen`'s second `fadescreen`, M761).
+            if g.screen_fade.is_some() {
+                idle_frames(&mut g, 2);
+                continue;
             }
             press(&mut g, GbButton::A);
             idle_frames(&mut g, 1);
@@ -53051,6 +53263,8 @@ impl FireRedGame {
         // (`CreateTask` at priority 0, `Task_DrawTeleporterHousing` /
         // `…Cable`) while the script that started it walks on.
         self.tick_teleporter_anim();
+        // `fadescreen`'s palette blend steps here too (M761).
+        self.tick_screen_fade();
         // Tower run clock: every frame of play advances the timer, except
         // while the run is parked at the owner (`GetOwnerState` disables the
         // VBlank counter, `TrainerTowerResumeTimer` only re-arms it while
@@ -58375,6 +58589,10 @@ enum ScriptWait {
     Overlay,
     /// `waitdooranim`: the script's own door animation (M578).
     Door,
+    /// `fadescreen`: the palette fade is still running
+    /// (`SetupNativeScript(ctx, IsPaletteNotActive)` — the script resumes the
+    /// frame the blend reaches its target, M761).
+    Fade,
     /// `special ShakeScreen` / `AnimateElevator` (M580): the camera-shake task
     /// holds the script until its own last frame (`ScriptContext_Enable`
     /// in `Task_EndScreenShake`, src/field_specials.c:497-501).
