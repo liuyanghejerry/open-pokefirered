@@ -470,6 +470,20 @@ pub fn decode(pcm: &'static [u8]) -> Option<&'static [i16]> {
         Some(w) => (w.bits, w.pcm),
         None => (16, pcm),
     };
+    if bits == 6 {
+        // The BFP middle rung (M798): the WAV's `bits` field is the marker and
+        // the payload is `bfp.py`'s blocks, one lane at a time.
+        let (channels, frames) = match &parsed {
+            Some(w) => (w.channels.max(1) as usize, w.samples as usize),
+            None => return None,
+        };
+        let decoded = firered_data::sfx::decode_bfp(payload, channels, frames);
+        let leaked: &'static [i16] = Box::leak(decoded.into_boxed_slice());
+        if let Ok(mut cache) = CACHE.lock() {
+            cache.push((key, leaked));
+        }
+        return Some(leaked);
+    }
     let mut buf = Vec::with_capacity(payload.len());
     if bits == 8 {
         // The cries are the GBA's own 8-bit unsigned samples: 128 is zero.
