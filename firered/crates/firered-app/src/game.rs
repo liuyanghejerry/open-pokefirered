@@ -1764,6 +1764,12 @@ struct Npc {
     /// Frames into a bow (`nurse_joy_bow`, M707): `Some(t)` while the sprite
     /// plays `sAnim_NurseBow`'s three beats, then cleared.
     bow: Option<u32>,
+    /// Frames into an obstacle's removal (`cut_tree` / `rock_smash_break`,
+    /// M808): `Some((t, pic_frames))` while `ANIM_REMOVE_OBSTACLE`'s four
+    /// pictures and its blink run — the count each picture is held differs
+    /// between the tree (6) and the rock (8) — then the sprite stays invisible
+    /// (`MovementAction_CutTree_Step2`).
+    obstacle: Option<(u32, u32)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -8162,6 +8168,18 @@ impl MovementTask {
         }
         match instr {
             Instruction::Face(d) => Self::set_facing(game, self.target, facing(d)),
+            Instruction::ObstacleBreak { pic_frames } => {
+                // `MovementAction_CutTree_Step0` / `…RockSmashBreak_Step0`
+                // (src/event_object_movement.c:7136-7168): start the removal
+                // animation; the action lives until the anim and its blink are
+                // over, and the object ends up invisible (`Step2`'s
+                // `invisible = TRUE`, the script's `removeobject` follows).
+                if let Some(i) = self.target {
+                    if let Some(n) = game.npcs.get_mut(i) {
+                        n.obstacle = Some((0, pic_frames));
+                    }
+                }
+            }
             Instruction::NurseBow => {
                 // `MovementAction_NurseJoyBowDown_Step0`
                 // (src/event_object_movement.c:7020-7024): face south and play
@@ -11300,6 +11318,11 @@ money: 3000,
 
     /// Fell the cut tree at NPC `i`: requires a party mon knowing CUT; the
     /// tree disappears and the cut persists through save/load.
+    ///
+    /// The port's own path, kept for a tree whose label the corpus does not
+    /// carry (M808): every tree the port ships has `EventScript_CutTree` and
+    /// runs the ROM's scene instead — this one has none of its gates (no
+    /// badge, no YES/NO, no fall animation).
     fn try_cut_tree(&mut self, i: usize) {
         if !self.party.iter().any(|m| m.moves.iter().any(|(n, _)| n == "CUT")) {
             self.notice = Some("You can't cut this tree without a mon that knows CUT!".into());
@@ -23595,6 +23618,7 @@ money: 3000,
                 script_step: false,
                 jump_z: 0,
                 bow: None,
+                obstacle: None,
             });
         }
         (sprites, npcs, parked_flags)
@@ -25119,6 +25143,14 @@ money: 3000,
                     + firered_data::movement::NURSE_BOW_DOWN_FRAMES;
                 npc.bow = (t + 1 < done).then_some(t + 1);
             }
+            // An obstacle's removal (M808): the four removal pictures at the
+            // obstacle's own beat, then the 32-frame blink. The clock stops at
+            // the end — `objectEvent->invisible` stays TRUE until the script's
+            // `removeobject` takes the object away (`MovementAction_…_Step2`).
+            if let Some((t, pic)) = npc.obstacle {
+                let done = pic * 4 + firered_data::movement::OBSTACLE_BLINK_FRAMES;
+                npc.obstacle = Some(((t + 1).min(done), pic));
+            }
         }
         // The wander AI's clock: a counter that always moves (the ROM rolls a
         // random direction — the port keeps it deterministic, but a direction
@@ -25691,6 +25723,10 @@ money: 3000,
                 continue;
             };
             let (frame, hflip) = self.npc_sheet_frame(npc, sheet);
+            if frame == usize::MAX {
+                // An obstacle on a blink's off frame draws nothing (M808).
+                continue;
+            }
             // A jump lifts the sprite (`sprite->y2`) without moving its tile.
             let z = npc.jump_z as f32;
             self.draw_actor(fb, sheet, frame, hflip, npc.px, npc.py - z, cam_x, cam_y);
@@ -25714,6 +25750,25 @@ money: 3000,
             let (idle, _, _, flip) = facing_frames(npc.facing);
             frame = idle;
             hflip = flip;
+        }
+        // An obstacle's removal (M808): the sheet's four removal pictures at
+        // the obstacle's own beat (`sAnim_TreeCut` 6, `sAnim_RockBreak` 8),
+        // then a 32-frame blink — the object is invisible on the odd frames and
+        // stays so once the delay runs out (`MovementAction_CutTree_Step2`).
+        if let Some((t, pic)) = npc.obstacle {
+            let anim = pic * 4;
+            if t < anim {
+                let frame = (t / pic) as usize;
+                let last = sheet.frames().saturating_sub(1);
+                return (frame.min(last), false);
+            }
+            if t - anim >= firered_data::movement::OBSTACLE_BLINK_FRAMES
+                || (t - anim) % 2 == 1
+            {
+                // `objectEvent->invisible ^= TRUE`'s off frames (`:7182`) and
+                // the `invisible = TRUE` the delay's last frame leaves behind.
+                return (usize::MAX, false);
+            }
         }
         // `sAnim_NurseBow` (M707): 8 frames on the standing frame, 32 on the
         // *bow* image — the nurse's pic 9, her sheet's last frame
@@ -33475,22 +33530,49 @@ mod tests {
     /// next map load, because the tree's own `FLAG_TEMP_1x` is what the cut
     /// sets (`EventScript_CutTree` → `removeobject`) and every map loader wipes
     /// the temp block (`ClearTempFieldEventData`, M567).
+    ///
+    /// Since M808 the tree is driven by the corpus script itself (the boulder's
+    /// shape from M773): the badge gate, the party check, the YES/NO, the
+    /// "used CUT" line, the fall and the `removeobject` are all
+    /// `EventScript_CutTree`'s (data/scripts/field_moves.inc:1-41).
     #[test]
     fn cut_tree_falls_with_cut() {
         let mut g = game_on("CeruleanCity", 26, 33);
         // Without CUT: blocked and refused.
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.actor.tile(), (26, 33), "tree blocks");
+        // The script's own badge gate: no BOULDERBADGE, no question — the hint
+        // box (`EventScript_CantCutTree`), not a cut.
         press(&mut g, GbButton::A);
-        assert!(g.notice.as_deref().unwrap_or("").contains("can't cut"));
-        // Give the lead CUT (the S.S. Anne captain scenario).
+        let hint = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(
+            hint.contains("looks like it can be CUT"),
+            "the badge gate answers: {hint:?}"
+        );
+        assert!(g.script_run.is_some(), "the corpus script is the one running");
+        close_dialogue(&mut g);
+        assert_ne!(g.flags.get("FLAG_TEMP_13"), Some(true), "no badge, no fall");
+        // Give the lead CUT (the S.S. Anne captain scenario) and the badge the
+        // gate wants.
         g.party[0].moves.push(("CUT".to_string(), 10));
+        g.set_flag("FLAG_BADGE02_GET");
         press(&mut g, GbButton::A);
-        assert!(g.notice.as_deref().unwrap_or("").contains("cut down"));
+        let ask = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(ask.contains("Would you like to CUT it?"), "the YES/NO asks: {ask:?}");
+        // The whole scene: YES → "… used CUT!" → the fall → `removeobject`.
+        let lines = page_out(&mut g, 400);
+        assert!(
+            lines.iter().any(|l| l.contains("used CUT!")),
+            "the buffer commands wrote the mon and the move: {lines:?}"
+        );
         assert_eq!(
             g.flags.get("FLAG_TEMP_13"),
             Some(true),
             "the tree's own flag is up"
+        );
+        assert!(
+            !on_field(&g).any(|n| n.is_cut_tree && n.tile() == (26, 32)),
+            "`removeobject` took the tree off the map"
         );
         // Tree gone: walk through.
         step(&mut g, GbButton::Up, STEP);
@@ -33503,6 +33585,70 @@ mod tests {
             on_field(&g).any(|n| n.is_cut_tree && n.tile() == (26, 32)),
             "the tree grew back with the map"
         );
+    }
+
+    /// M808：树/石倒下的那段动画是原作指令自己的（`cut_tree` =
+    /// `MOVEMENT_ACTION_CUT_TREE`，src/event_object_movement.c:7163-7189）：
+    /// `ANIM_REMOVE_OBSTACLE` 的四张消失图各 6 帧（`sAnim_TreeCut`，
+    /// src/data/object_events/object_event_anims.h:869-875），随后 32 帧闪烁
+    /// （`SetMovementDelay(sprite, 32)`，每帧翻转 `invisible`），闪完保持不可见。
+    /// 对照：ROCK SMASH 的石头同一套动作，只有每张图的帧数不同（8，`:861-867`）。
+    #[test]
+    fn the_obstacle_plays_the_roms_removal_animation() {
+        let mut g = game_on("CeruleanCity", 26, 33);
+        let tree = on_field(&g)
+            .position(|n| n.is_cut_tree && n.tile() == (26, 32))
+            .expect("the tree is on the map");
+        let frame_of = |g: &FireRedGame, i: usize| -> usize {
+            let npc = &g.npcs[i];
+            let (_, sheet) = g
+                .sprites
+                .iter()
+                .find(|(name, _)| *name == npc.sprite_name)
+                .expect("the tree's sheet");
+            g.npc_sheet_frame(npc, sheet).0
+        };
+        // Standing still before the sequence: the sheet's own still.
+        assert_eq!(frame_of(&g, tree), 0, "the tree's standing picture");
+        // The mapping the clock drives, sampled over the whole sequence: each
+        // removal picture holds six frames (`sAnim_TreeCut`), then the blink
+        // toggles `invisible` every frame and ends on "gone".
+        let pic = firered_data::movement::CUT_TREE_PIC_FRAMES;
+        for t in 0..(pic * 4 + 32) {
+            g.npcs[tree].obstacle = Some((t, pic));
+            let frame = frame_of(&g, tree);
+            if t < pic * 4 {
+                assert_eq!(frame, (t / pic) as usize, "`ANIMCMD_FRAME(t / 6, 6)` at t={t}");
+            } else {
+                assert_eq!(
+                    frame == usize::MAX,
+                    (t - pic * 4) % 2 == 1,
+                    "the blink's own frame at t={t}"
+                );
+            }
+        }
+        for t in (pic * 4 + 32)..(pic * 4 + 40) {
+            g.npcs[tree].obstacle = Some((t, pic));
+            assert_eq!(frame_of(&g, tree), usize::MAX, "gone for good at t={t}");
+        }
+        // `applymovement VAR_LAST_TALKED, Movement_CutTreeDown` — the script's
+        // own instruction, run off the movement asset — is what starts the
+        // clock, and the instruction's own length is the whole action.
+        g.npcs[tree].obstacle = None;
+        g.start_movement(Some("EventScript_CutTree"), "Movement_CutTreeDown");
+        pump_frames(&mut g, 1);
+        assert_eq!(
+            g.npcs[tree].obstacle.map(|(_, pic)| pic),
+            Some(pic),
+            "`MovementAction_CutTree_Step0` started `ANIM_REMOVE_OBSTACLE`"
+        );
+        pump_frames(&mut g, 56);
+        assert_eq!(
+            g.npcs[tree].obstacle.map(|(t, _)| t),
+            Some(pic * 4 + 32),
+            "the clock ran out and stopped there"
+        );
+        assert_eq!(frame_of(&g, tree), usize::MAX, "and the tree is gone");
     }
 
     /// M567：对象在场与否由它自己的 `flag` 决定（原作 `TrySpawnObjectEvents`，
@@ -39992,14 +40138,11 @@ mod tests {
                 g.rng.next(1600);
             }
             press(&mut g, GbButton::Right); // face the rock
+            press(&mut g, GbButton::A); // talk: the script comes up
             // The corpus script (M773) asks first (`Use Rock Smash?` YES/NO),
-            // prints `{mon} used {move}!`, plays the break and then rolls.
-            for _ in 0..6 {
-                press(&mut g, GbButton::A);
-                if g.battle.is_some() || g.pending_encounter.is_some() {
-                    break;
-                }
-            }
+            // prints `{mon} used {move}!`, plays the break (M808: the ROM's own
+            // 64-frame `Movement_BreakRock`) and then rolls.
+            page_out(&mut g, 400);
             // The encounter starts through the usual intro (the test helper
             // pumps it), so the battle is what proves the roll landed.
             if g.battle.is_some() || g.pending_encounter.is_some() {
@@ -40073,16 +40216,18 @@ mod tests {
         // rock breaks, and the flag its own map template carries
         // (`FLAG_TEMP_1x`) is what keeps it gone
         // (`EventScript_RockSmash` → `removeobject`, M567).
-        g.dialogue = None;
+        close_dialogue(&mut g); // page the refusal box out
         g.set_flag("FLAG_BADGE06_GET");
         g.party[0].moves.push(("ROCK_SMASH".to_string(), 15));
         press(&mut g, GbButton::A); // YES
-        for _ in 0..6 {
-            press(&mut g, GbButton::A);
-            if !on_field(&g).any(|n| n.sprite_name == "rock_smash_rock" && n.tile() == (37, 1)) {
-                break;
-            }
-        }
+        // The rest of the scene: `{mon} used ROCK SMASH!`, the break — the
+        // ROM's own 64-frame action now that `Movement_BreakRock` is in the
+        // movement asset (M808) — and the `removeobject`.
+        let lines = page_out(&mut g, 400);
+        assert!(
+            lines.iter().any(|l| l.contains("used ROCK SMASH!")),
+            "the buffer commands wrote the mon and the move: {lines:?}"
+        );
         assert!(
             !on_field(&g).any(|n| n.sprite_name == "rock_smash_rock" && n.tile() == (37, 1)),
             "that rock smashed"
@@ -59224,8 +59369,22 @@ impl FireRedGame {
                     }
                     return;
                 }
-                // Cut tree: fell it if a party mon knows CUT.
+                // Cut tree: the corpus script fells it (M808) — the same shape
+                // the boulder took in M773. `EventScript_CutTree` is the badge
+                // gate, the party check, the YES/NO, the "used CUT" line, the
+                // `dofieldeffect`, the fall movement and the `removeobject`.
                 if self.npcs[i].is_cut_tree {
+                    let label = self.npcs[i].script.clone();
+                    if firered_data::object_scripts::is_runnable(&label) {
+                        // The script is the authority. A start that *fails*
+                        // means another script owns the field (the press is
+                        // re-read next frame) — never a silent instant cut,
+                        // which would skip the badge gate.
+                        self.start_object_script(&label, Some(i));
+                        return;
+                    }
+                    // A tree whose label the corpus does not carry keeps the
+                    // port's own path.
                     self.try_cut_tree(i);
                     return;
                 }

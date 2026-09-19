@@ -73,12 +73,18 @@ KNOWN_PREFIXES = (
     "face_original_direction", "face_player", "face_away_player", "slide_",
     "player_run_", "disable_anim", "restore_anim",
     "nurse_joy_bow", "reveal_trainer", "shake_head_or_walk_in_place",
+    # …and the two HM obstacles' own removal (M808): `cut_tree`
+    # (`MOVEMENT_ACTION_CUT_TREE`) and `rock_smash_break`
+    # (`MOVEMENT_ACTION_ROCK_SMASH_BREAK`), the fall the field-move scripts
+    # put between `dofieldeffect` and `removeobject`
+    # (data/scripts/field_moves.inc:33-35, :98-100).
+    "cut_tree", "rock_smash_break",
 )
 # …but not the bike-acrobatics / water-current / affine families.
 UNSUPPORTED = (
     "acro_", "ride_water_current", "init_affine", "clear_affine", "walk_down_affine",
     "walk_down_start_affine", "glide_", "spin_", "fly_", "raise_hand",
-    "jump_special_with_effect", "rock_smash_break", "cut_tree",
+    "jump_special_with_effect",
     "enable_jump_landing_ground_effect", "disable_jump_landing_ground_effect",
     "set_fixed_priority", "clear_fixed_priority",
     "reveal_trainer", "shake_head_or_walk_in_place", "start_anim_in_direction",

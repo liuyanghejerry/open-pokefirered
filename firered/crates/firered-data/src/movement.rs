@@ -125,6 +125,18 @@ pub enum Instruction {
     /// standing, [`NURSE_BOW_DOWN_FRAMES`] bowing, then standing again
     /// (src/data/object_events/object_event_anims.h:854-859).
     NurseBow,
+    /// `cut_tree` / `rock_smash_break` (`MOVEMENT_ACTION_CUT_TREE` /
+    /// `MOVEMENT_ACTION_ROCK_SMASH_BREAK`, src/event_object_movement.c:
+    /// 7136-7189): the obstacle plays `ANIM_REMOVE_OBSTACLE`'s four removal
+    /// frames (six each for the tree's `sAnim_TreeCut`, eight each for the
+    /// rock's `sAnim_RockBreak`), then blinks for
+    /// [`OBSTACLE_BLINK_FRAMES`] frames and stays invisible
+    /// (`MovementAction_…_Step2`; the script's own `removeobject` then takes it
+    /// out of the object list).
+    ObstacleBreak {
+        /// Frames each removal picture is held (`ANIMCMD_FRAME(…, n)`).
+        pic_frames: u32,
+    },
     /// `step_end`: the sequence is over.
     StepEnd,
 }
@@ -199,6 +211,10 @@ impl Instruction {
     /// How many frames this instruction takes. A walk is one tile at the
     /// instruction's speed, everything else is instant except the delays.
     pub fn frames(self) -> u32 {
+        if let Self::ObstacleBreak { pic_frames } = self {
+            // The obstacle's anim (four pictures) plus the blink.
+            return pic_frames * 4 + OBSTACLE_BLINK_FRAMES;
+        }
         match self {
             Instruction::Walk { speed, .. } => speed.frames(),
             Instruction::WalkInPlace { speed, .. } => speed.in_place_frames(),
@@ -271,6 +287,15 @@ impl Instruction {
         }
         if name == "nurse_joy_bow" {
             return Some(NurseBow);
+        }
+        if name == "cut_tree" {
+            // `sAnim_TreeCut`: four pictures, six frames each
+            // (src/data/object_events/object_event_anims.h:869-875).
+            return Some(ObstacleBreak { pic_frames: CUT_TREE_PIC_FRAMES });
+        }
+        if name == "rock_smash_break" {
+            // `sAnim_RockBreak`: four pictures, eight frames each (…:861-867).
+            return Some(ObstacleBreak { pic_frames: ROCK_SMASH_PIC_FRAMES });
         }
         // The arc families (asm/macros/movement.inc:27, 83-92): the paired
         // in-place ones turn at the top of the arc (`DoJumpInPlaceAnim`,
@@ -472,6 +497,20 @@ mod tests {
             "the nurse's bow (`Movement_Bow`, data/scripts/pkmn_center_nurse.inc:63-66)"
         );
         assert_eq!(Instruction::parse("nurse_joy_bow").map(|i| i.frames()), Some(48));
+        // The two HM obstacles' fall (M808): `sAnim_TreeCut`'s four pictures at
+        // six frames and `sAnim_RockBreak`'s at eight, then the 32-frame blink.
+        assert_eq!(
+            Instruction::parse("cut_tree"),
+            Some(ObstacleBreak { pic_frames: CUT_TREE_PIC_FRAMES }),
+            "`Movement_CutTreeDown` (data/scripts/field_moves.inc:33-35)"
+        );
+        assert_eq!(Instruction::parse("cut_tree").map(|i| i.frames()), Some(24 + 32));
+        assert_eq!(
+            Instruction::parse("rock_smash_break"),
+            Some(ObstacleBreak { pic_frames: ROCK_SMASH_PIC_FRAMES }),
+            "`Movement_BreakRock` (data/scripts/field_moves.inc:98-100)"
+        );
+        assert_eq!(Instruction::parse("rock_smash_break").map(|i| i.frames()), Some(32 + 32));
         assert_eq!(Instruction::parse("step_end"), Some(StepEnd));
         assert_eq!(Instruction::parse("acro_wheelie_face_down"), None, "unsupported family");
     }
@@ -581,6 +620,7 @@ mod tests {
     /// 滑落（`disable_anim` 夹着九条 `slide_down`）、教招 NPC 的四种原地跳。
     #[test]
     fn the_table_carries_the_new_families() {
+        use Instruction::*;
         let set = MovementSet::shared();
         let ledge = set
             .sequence("ViridianCity", "ViridianCity_Movement_JumpDownLedge")
@@ -627,5 +667,28 @@ mod tests {
                 "{label}"
             );
         }
+        // The field-move scripts' two obstacle falls (M808) are in the table
+        // now too — `data/scripts/field_moves.inc` is one of the shared files
+        // the extractor reads, and it keeps these once the registry knows the
+        // action.
+        assert_eq!(
+            set.sequence("CeruleanCity", "Movement_CutTreeDown"),
+            Some([ObstacleBreak { pic_frames: CUT_TREE_PIC_FRAMES }, Instruction::StepEnd].as_slice())
+        );
+        assert_eq!(
+            set.sequence("CeruleanCity", "Movement_BreakRock"),
+            Some([ObstacleBreak { pic_frames: ROCK_SMASH_PIC_FRAMES }, Instruction::StepEnd].as_slice())
+        );
     }
 }
+
+/// `ANIM_REMOVE_OBSTACLE`'s own beat for a cut tree: `sAnim_TreeCut` is four
+/// removal pictures, six frames each (src/data/object_events/object_event_anims.h:869-875).
+pub const CUT_TREE_PIC_FRAMES: u32 = 6;
+/// …and for a smashed rock: `sAnim_RockBreak`, four pictures, eight frames each
+/// (…:861-867). The two obstacles share the action and differ here.
+pub const ROCK_SMASH_PIC_FRAMES: u32 = 8;
+/// The blink `MovementAction_CutTree_Step2` / `…RockSmashBreak_Step2` sets
+/// before the obstacle goes (`SetMovementDelay(sprite, 32)`,
+/// src/event_object_movement.c:7174).
+pub const OBSTACLE_BLINK_FRAMES: u32 = 32;
