@@ -15662,6 +15662,32 @@ money: 3000,
                 "DoPokemonLeagueLightingEffect" => {
                     self.start_league_lighting();
                 }
+                // `RockSmashWildEncounter` (src/wild_encounter.c:446-462,
+                // M773): the boulder's own roll. No smash table on the map, a
+                // failed rate test, or a level the REPEL holds back each
+                // answer FALSE and the script just releases the field; a pass
+                // starts the battle and answers TRUE, which is what the
+                // script's `waitstate` waits on. `TryGenerateWildMon(…,
+                // WILD_AREA_ROCKS, WILD_CHECK_REPEL)` is the plain encounter
+                // path's own order (rate → slot → level → repel), and the
+                // roamer is *not* consulted (only `DoWildEncounter` does).
+                "RockSmashWildEncounter" => {
+                    self.vars.set("VAR_RESULT", 0);
+                    let map_name = self.map.name().to_string();
+                    if let Some((species, level)) =
+                        self.encounters.roll_rock_smash(&map_name, &mut self.rng)
+                    {
+                        let allowed = self.repel_steps == 0
+                            || self.party.first().map(|m| m.level).unwrap_or(0) <= level;
+                        if allowed {
+                            self.dex_see(&species);
+                            self.pending_encounter = Some((species, level));
+                            self.vars.set("VAR_RESULT", 1);
+                            run.wait = ScriptWait::Battle(String::new());
+                            return ScriptFlow::Wait;
+                        }
+                    }
+                }
                 // `EnterColosseumPlayerSpot` (src/cable_club.c:964-972): seats
                 // the player on the Colosseum's own spot and hands the frame
                 // to the cable-club battle setup (`CreateTask_EnterCableClubSeat`
@@ -34074,6 +34100,9 @@ mod tests {
             // M771: the move deleter's own summary (`SelectMoveDeleterMove`)
             // opens an overlay too.
             "SelectMoveDeleterMove",
+            // M773: the boulder's own encounter roll (it parks the run on the
+            // battle, so it is an inline special like `StartOldManTutorialBattle`).
+            "RockSmashWildEncounter",
             "CreateInGameTradePokemon",
             "DoInGameTradeScene",
             "DrawSeagallopDestinationMenu",
@@ -39019,12 +39048,20 @@ mod tests {
         // forward between attempts.
         for i in 0..48u32 {
             let mut g = game_on("CeruleanCave_B1F", 36, 1);
+            g.set_flag("FLAG_BADGE06_GET"); // the script's own gate
             g.party[0].moves.push(("ROCK_SMASH".to_string(), 15));
             for _ in 0..i {
                 g.rng.next(1600);
             }
             press(&mut g, GbButton::Right); // face the rock
-            press(&mut g, GbButton::A);
+            // The corpus script (M773) asks first (`Use Rock Smash?` YES/NO),
+            // prints `{mon} used {move}!`, plays the break and then rolls.
+            for _ in 0..6 {
+                press(&mut g, GbButton::A);
+                if g.battle.is_some() || g.pending_encounter.is_some() {
+                    break;
+                }
+            }
             // The encounter starts through the usual intro (the test helper
             // pumps it), so the battle is what proves the roll landed.
             if g.battle.is_some() || g.pending_encounter.is_some() {
@@ -39064,16 +39101,50 @@ mod tests {
             on_field(&g).any(|n| n.sprite_name == "rock_smash_rock"),
             "rock holds without ROCK SMASH"
         );
+        // The corpus script's own line (`CantSmashRock` → `Text_MonMaySmashRock`)
+        // instead of the old hand-written notice (M773).
         assert!(
-            g.notice.as_deref().unwrap_or("").contains("ROCK SMASH"),
-            "hint shown: {:?}",
-            g.notice
+            g.dialogue
+                .as_ref()
+                .map(|d| d.text().contains("may be able to smash"))
+                .unwrap_or(false),
+            "the corpus refusal: {:?}",
+            g.dialogue.as_ref().map(|d| d.text())
         );
-        // Teach ROCK SMASH to the lead: the rock breaks, and the flag its own
-        // map template carries (`FLAG_TEMP_1x`) is what keeps it gone
+        // With the move but **no** badge the script still refuses
+        // (`goto_if_unset FLAG_BADGE06_GET`, the ROM's own gate the
+        // hand-written branch never had).
+        let mut no_badge = game_on("CeruleanCave_B1F", 36, 1);
+        no_badge.party[0].moves.push(("ROCK_SMASH".to_string(), 15));
+        press(&mut no_badge, GbButton::Right);
+        press(&mut no_badge, GbButton::A);
+        assert!(
+            on_field(&no_badge).any(|n| n.sprite_name == "rock_smash_rock"),
+            "no badge, no smash"
+        );
+        assert!(
+            no_badge
+                .dialogue
+                .as_ref()
+                .map(|d| d.text().contains("may be able to smash"))
+                .unwrap_or(false),
+            "the badge gate's line: {:?}",
+            no_badge.dialogue.as_ref().map(|d| d.text())
+        );
+        // Teach ROCK SMASH to the lead and clear the script's badge gate: the
+        // rock breaks, and the flag its own map template carries
+        // (`FLAG_TEMP_1x`) is what keeps it gone
         // (`EventScript_RockSmash` → `removeobject`, M567).
+        g.dialogue = None;
+        g.set_flag("FLAG_BADGE06_GET");
         g.party[0].moves.push(("ROCK_SMASH".to_string(), 15));
-        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A); // YES
+        for _ in 0..6 {
+            press(&mut g, GbButton::A);
+            if !on_field(&g).any(|n| n.sprite_name == "rock_smash_rock" && n.tile() == (37, 1)) {
+                break;
+            }
+        }
         assert!(
             !on_field(&g).any(|n| n.sprite_name == "rock_smash_rock" && n.tile() == (37, 1)),
             "that rock smashed"
@@ -57668,6 +57739,14 @@ impl FireRedGame {
                 }
                 // Rock Smash rock: break it with a mon knowing ROCK SMASH.
                 if self.npcs[i].sprite_name == "rock_smash_rock" {
+                    // The corpus script drives the boulder now (M773:
+                    // `EventScript_RockSmash` — the badge gate, the party
+                    // check, the message, the break movement and the
+                    // encounter roll); the hand-written branch below stays as
+                    // the corpus-missing fallback.
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     if self
                         .party
                         .iter()

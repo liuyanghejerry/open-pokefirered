@@ -232,6 +232,7 @@ SPECIALS = frozenset(
     StoreSelectedPokemonInDaycare
     TakePokemonFromDaycare
     ShowDaycareLevelMenu
+    RockSmashWildEncounter
     IsMonOTIDNotPlayers
     IsMonOTNameNotPlayers
     NameRaterWasNicknameChanged
