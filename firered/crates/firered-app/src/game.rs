@@ -17854,6 +17854,22 @@ money: 3000,
         {
             return self.start_script(script, None);
         }
+        // The two Cycling Road gate houses run from the compiled table now
+        // (M786): their five counter rows per house (`setvar VAR_0x8008, 0..4`,
+        // then `…_NeedBikeTrigger`: the "Excuse me! Wait up!" box, the walk up
+        // to the counter for that row, "No pedestrians on CYCLING ROAD!" and
+        // `Movement_WalkRight` back out) and the `Set{Entering,Exiting}
+        // CyclingRoad` rows that move `VAR_MAP_SCENE_ROUTE16`. The rows are
+        // armed through `VAR_TEMP_1`, which OnTransition clears while the
+        // bicycle is in hand (see enter_map). The hand-written pair below stays
+        // as the fallback.
+        if matches!(
+            self.map.name(),
+            "Route16_NorthEntrance_1F" | "Route18_EastEntrance_1F"
+        ) && firered_data::object_scripts::is_trigger_runnable(script)
+        {
+            return self.start_script(script, None);
+        }
         // "No pedestrians on CYCLING ROAD": the gate houses' counter row
         // (`Route16_NorthEntrance_1F/scripts.inc:18-64`; OnTransition disarms
         // the row once the bicycle is in hand, which the coord gate applies
@@ -37931,14 +37947,24 @@ mod tests {
     /// player away; with it the counter approach stays quiet.
     #[test]
     fn cycling_road_needs_bike() {
+        // The row's own scene (M786): "Excuse me! Wait up, please!", the walk
+        // up to the counter for that row, "No pedestrians on CYCLING ROAD!"
+        // and `Movement_WalkRight` back out.
         let mut g = game_on("Route16_NorthEntrance_1F", 6, 15);
         step(&mut g, GbButton::Up, STEP); // onto (6,14)
-        let d = g.dialogue.as_ref().expect("attendant stops you");
-        assert!(d.text().contains("No pedestrians"), "{}", d.text());
-        assert_eq!(g.actor.tile(), (6, 15), "pushed back to the door");
-        // With the bike (FLAG_GOT_BICYCLE): pass through.
+        let said = drive_scene(&mut g, 900);
+        let all = said.join(" | ");
+        assert!(all.contains("Excuse me!"), "{all}");
+        assert!(all.contains("No pedestrians"), "{all}");
+        // The bottom row's own path: up to the counter (6,10) and then right.
+        assert_eq!(g.actor.tile(), (7, 10), "walked to the counter and back out");
+        // With the bike the row is disarmed by the house's own OnTransition
+        // (`call_if_set FLAG_GOT_BICYCLE, …_DisableNeedBikeTrigger` →
+        // `VAR_TEMP_1 = 1`), which is what the coord gate reads.
         let mut g2 = game_on("Route16_NorthEntrance_1F", 6, 15);
-        g2.got_bike = true;
+        g2.set_flag("FLAG_GOT_BICYCLE");
+        g2.enter_map("Route16_NorthEntrance_1F", 6, 15);
+        assert_eq!(g2.vars.get("VAR_TEMP_1"), 1, "the row is disarmed");
         step(&mut g2, GbButton::Up, STEP);
         assert!(g2.dialogue.is_none(), "bikes pass");
     }
@@ -47245,9 +47271,12 @@ mod tests {
         // the old hand-written x==6/y10..14 test never reached.
         let mut g2 = game_on("Route18_EastEntrance_1F", 6, 9);
         step(&mut g2, GbButton::Up, STEP); // (6,8)
-        let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("No pedestrians"), "{text}");
-        assert_eq!(g2.actor.tile(), (6, 9), "pushed back");
+        let said = drive_scene(&mut g2, 900);
+        let all = said.join(" | ");
+        // Route 18's house has its own line ("You need a BICYCLE to go out on
+        // CYCLING ROAD!") — the two gate houses do *not* share their text.
+        assert!(all.contains("You need a BICYCLE"), "{all}");
+        assert_ne!(g2.actor.tile(), (6, 8), "walked off the counter row");
         // With the bicycle the row is disarmed by the gate house's own
         // OnTransition (`call_if_set FLAG_GOT_BICYCLE,
         // …_DisableNeedBikeTrigger` → `VAR_TEMP_1 = 1`, M759).
