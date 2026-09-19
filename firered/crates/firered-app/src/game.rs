@@ -7128,8 +7128,13 @@ fn counter_stage_name(stage: CounterStage) -> &'static str {
 }
 
 pub(crate) struct MovementTask {
-    /// Index into `FireRedGame::npcs`; `None` drives the player.
+    /// Index into `FireRedGame::npcs`; `None` drives the player — or, with
+    /// `camera`, the scene's own camera object.
     target: Option<usize>,
+    /// `applymovement LOCALID_CAMERA`: the run drives `FireRedGame::camera_object`
+    /// (a position and nothing else — no sprite, no facing, no collision), which
+    /// is what `SpawnCameraObject`'s pans are (M757).
+    camera: bool,
     seq: Vec<firered_data::movement::Instruction>,
     cursor: usize,
     /// Frames the current instruction still needs (walks and delays).
@@ -7148,7 +7153,25 @@ pub(crate) struct MovementTask {
 
 impl MovementTask {
     fn new(target: Option<usize>, seq: Vec<firered_data::movement::Instruction>) -> Self {
-        Self { target, seq, cursor: 0, timer: 0, lerp: None, started: false, waited: false, jump: None }
+        Self {
+            target,
+            camera: false,
+            seq,
+            cursor: 0,
+            timer: 0,
+            lerp: None,
+            started: false,
+            waited: false,
+            jump: None,
+        }
+    }
+
+    /// A run against the scene's camera object (`applymovement
+    /// LOCALID_CAMERA`, `SpawnCameraObject`).
+    fn camera(seq: Vec<firered_data::movement::Instruction>) -> Self {
+        let mut task = Self::new(None, seq);
+        task.camera = true;
+        task
     }
 
     /// One tile of a walk / slide / run: the NPC is interpolated by the task
@@ -7170,6 +7193,20 @@ impl MovementTask {
             Dir::Left => Direction::Left,
             Dir::Right => Direction::Right,
         };
+        if self.camera {
+            // The camera object crosses tiles like any other object; only its
+            // position exists (no sprite to animate, no facing).
+            let (fx, fy) = game.camera_object.unwrap_or((game.actor.px(), game.actor.py()));
+            self.lerp = Some((
+                fx,
+                fy,
+                fx + (dx * MT) as f32,
+                fy + (dy * MT) as f32,
+                frames,
+                0,
+            ));
+            return;
+        }
         match self.target {
             Some(i) => {
                 let (x, y) = Self::tile_of(game, Some(i));
@@ -7247,6 +7284,16 @@ impl MovementTask {
             Dir::Left => Direction::Left,
             Dir::Right => Direction::Right,
         };
+        if self.camera {
+            // `SpawnCameraObject` spawns an **invisible** object event
+            // (`OBJ_EVENT_GFX_YOUNGSTER` + `invisible = TRUE`): a pan is a run
+            // of `walk_*` steps and everything else — faces, sprites, emotes —
+            // is a no-op that still spends its frames.
+            if let Instruction::Walk { dir, speed } = instr {
+                self.start_step(game, dir, speed.frames(), false);
+            }
+            return;
+        }
         match instr {
             Instruction::Face(d) => Self::set_facing(game, self.target, facing(d)),
             Instruction::NurseBow => {
@@ -7437,7 +7484,9 @@ impl MovementTask {
                     *elapsed += 1;
                     let t = *elapsed as f32 / (*total).max(1) as f32;
                     let (px, py) = (*fx + (*tx - *fx) * t, *fy + (*ty - *fy) * t);
-                    if let Some(i) = self.target {
+                    if self.camera {
+                        game.camera_object = Some((px, py));
+                    } else if let Some(i) = self.target {
                         if let Some(n) = game.npcs.get_mut(i) {
                             n.px = px;
                             n.py = py;
@@ -7509,6 +7558,11 @@ impl MovementTask {
                             n.script_step = false; // back to the still frame
                             n.jump_z = 0; // and back on the ground
                         }
+                    }
+                    None if self.camera => {
+                        // The camera object lands on the tile the pan reached;
+                        // nobody else moves (M757).
+                        game.camera_object = Some((tx, ty));
                     }
                     None => {
                         // A jumped player lands on the tile the arc reached.
@@ -8483,6 +8537,17 @@ pub struct FireRedGame {
     /// `special SpawnCameraObject` (src/overworld.c): the field camera stops
     /// following the player for the rest of the scene.
     pub camera_locked: bool,
+    /// The scene's own camera object: `SpawnCameraObject` spawns an invisible
+    /// object event at the player's tile and points the camera at it
+    /// (src/field_specials.c:318-323), so `applymovement LOCALID_CAMERA, …`
+    /// pans the view. Held as the object's pixel position; `None` while no
+    /// scene has spawned one (M757).
+    pub camera_object: Option<(f32, f32)>,
+    /// The Sea Cottage's teleporter animation task
+    /// (`AnimateTeleporterHousing` / `AnimateTeleporterCable`,
+    /// src/special_field_anim.c:223-345): which tiles are being redrawn and how
+    /// far the task has come (M757).
+    pub teleporter_anim: Option<TeleporterAnim>,
     /// Frames a `CutsceneStep::Delay` still owes.
     pub cutscene_delay: u32,
     /// `gDisableMapMusicChangeOnMapLoad = 2` (src/hall_of_fame.c:703): the next
@@ -9080,6 +9145,8 @@ money: 3000,
             ledge_hop: None,
             scene_door: None,
             camera_locked: false,
+            camera_object: None,
+            teleporter_anim: None,
             cutscene_delay: 0,
             keep_music_on_map_load: false,
             ledges_hopped: 0,
@@ -13914,6 +13981,15 @@ money: 3000,
                 let label = arg(1).to_string();
                 match who {
                     ScriptObject::Player => self.start_movement(None, &label),
+                    ScriptObject::Camera => {
+                        let seq = firered_data::movement::MovementSet::shared()
+                            .sequence(&self.map.name().to_string(), &label)
+                            .map(|s| s.to_vec());
+                        match seq {
+                            Some(seq) => self.movements.push(MovementTask::camera(seq)),
+                            None => self.note_script_gap(&label),
+                        }
+                    }
                     ScriptObject::Npc(i) => {
                         let seq = firered_data::movement::MovementSet::shared()
                             .sequence(&self.map.name().to_string(), &label)
@@ -14715,6 +14791,24 @@ money: 3000,
                 // `CloseLink` (M578), there is nothing for it to open: the
                 // scripts that call it run on and the world is untouched.
                 "EnterColosseumPlayerSpot" => {}
+                // `SpawnCameraObject` / `RemoveCameraObject`
+                // (src/field_specials.c:318-332): the scene's camera object —
+                // `SpawnSpecialObjectEventParameterized(OBJ_EVENT_GFX_YOUNGSTER,
+                // 8, LOCALID_CAMERA, …)` with `invisible = TRUE`, then
+                // `CameraObjectSetFollowedObjectId` — becomes what the field
+                // camera follows, so `applymovement LOCALID_CAMERA, …` pans the
+                // view; `RemoveCameraObject` hands it back to the player and
+                // deletes the object (M757).
+                "SpawnCameraObject" => self.spawn_camera_object(),
+                "RemoveCameraObject" => self.remove_camera_object(),
+                // `AnimateTeleporterHousing` / `AnimateTeleporterCable`
+                // (src/special_field_anim.c:223-345): the Sea Cottage's two
+                // teleporters, redrawn tile by tile with
+                // `MapGridSetMetatileIdAt` — the housing alternates its light
+                // and door every 16 frames for 13 states, the cable walks a
+                // ball four tiles left (M757).
+                "AnimateTeleporterHousing" => self.start_teleporter_anim(false),
+                "AnimateTeleporterCable" => self.start_teleporter_anim(true),
                 // The names that only answer a value (M576): `special X`
                 // runs them too, the value is just thrown away.
                 name => {
@@ -16285,6 +16379,11 @@ money: 3000,
         if token == "LOCALID_PLAYER" {
             return ScriptObject::Player;
         }
+        // `LOCALID_CAMERA` (`include/constants/event_objects.h`): the invisible
+        // object `SpawnCameraObject` spawns; its runs pan the view.
+        if token == "LOCALID_CAMERA" {
+            return ScriptObject::Camera;
+        }
         if token == "VAR_LAST_TALKED" || token.is_empty() {
             return match owner {
                 Some(i) => ScriptObject::Npc(i),
@@ -17290,7 +17389,11 @@ money: 3000,
             CutsceneStep::Door { x, y, open } => {
                 self.scene_door = Some(SceneDoor { x, y, opening: open, frame: 0, hold: false });
             }
-            CutsceneStep::CameraLock(on) => self.camera_locked = on,
+            // The port's own scenes lock the camera the same way the scripts do
+            // (`special SpawnCameraObject` / `RemoveCameraObject`, M757): the
+            // object appears on the player's tile and the camera follows it.
+            CutsceneStep::CameraLock(true) => self.spawn_camera_object(),
+            CutsceneStep::CameraLock(false) => self.remove_camera_object(),
             CutsceneStep::Add(handle) => {
                 if let Some(i) = self.scene_object(&handle) {
                     // `addobject` spawns the object on its own template tile
@@ -18743,11 +18846,13 @@ money: 3000,
 
     /// The Cell Separation System (Route25_SeaCottage_EventScript_Computer →
     /// RunCellSeparator): frees BILL and swaps the POKéMON-shaped sprite for
-    /// the human one. The PC's own script is one the corpus does not carry yet
-    /// (`special SpawnCameraObject` and the teleporter animation are the gap),
-    /// so this scene stays hand-written — but it stops where that script does
-    /// (M754): the S.S. TICKET and BILL's thanks belong to his
-    /// `BillGiveSSTicket` branch, which runs when the player talks to him next.
+    /// the human one. The PC's own script runs the scene since M757 — the
+    /// camera pan (`special SpawnCameraObject` + `applymovement
+    /// LOCALID_CAMERA`), the teleporter task and Bill's walk-out are all in it —
+    /// so this hand-written version is the fallback for a corpus that does not
+    /// carry it. Like that script it stops at the separator (M754): the S.S.
+    /// TICKET and BILL's thanks belong to his `BillGiveSSTicket` branch, which
+    /// runs when the player talks to him next.
     fn bill_pc_interact(&mut self) {
         // `Route25_SeaCottage/scripts.inc:144-151`: with the S.S. TICKET in
         // hand the PC opens BILL's favorite-mon list
@@ -23130,18 +23235,108 @@ money: 3000,
     }
 
     fn center_camera(&mut self) {
-        // `SpawnCameraObject` parks the field camera for the scene: the
-        // credits push the player out of the doorway without the map
-        // scrolling (`special SpawnCameraObject` / `RemoveCameraObject`,
-        // src/overworld.c).
-        if self.camera_locked {
+        // Whose foot tile the camera centres: the scene's own camera object
+        // while one is spawned (`SpawnCameraObject`; its pans are
+        // `applymovement LOCALID_CAMERA` runs, M757), otherwise the player —
+        // and while the camera is locked with no object (the port's own
+        // scenes), it stays where it is.
+        let (px, py) = match self.camera_object {
+            // The object only means anything while the camera is locked:
+            // `RemoveCameraObject` clears both, and a scene that unlocks the
+            // camera by hand gets the player back.
+            Some((px, py)) if self.camera_locked => (px, py),
+            _ if self.camera_locked => return,
+            _ => (self.actor.px(), self.actor.py()),
+        };
+        self.camera.follow_target(Vec2::new(
+            px + (MT / 2) as f32 - HALF_W,
+            py + (MT / 2) as f32 - HALF_H,
+        ));
+    }
+
+    /// `special SpawnCameraObject` (src/field_specials.c:318-323): the invisible
+    /// camera object appears on the player's tile and the field camera follows
+    /// it, so the scene can pan without the player moving.
+    fn spawn_camera_object(&mut self) {
+        self.camera_object = Some((self.actor.px(), self.actor.py()));
+        self.camera_locked = true;
+    }
+
+    /// `special RemoveCameraObject` (:325-330): the camera follows the player
+    /// again and the object event is deleted.
+    fn remove_camera_object(&mut self) {
+        self.camera_object = None;
+        self.camera_locked = false;
+        self.center_camera();
+    }
+
+    /// `AnimateTeleporterHousing` / `AnimateTeleporterCable`
+    /// (src/special_field_anim.c:223-345): `PlayerGetDestCoords` plus the
+    /// special's own offset picks the machine — the right teleporter sits
+    /// `+6, -5` from the player, the left one `-1, -5` (`gSpecialVar_0x8004`
+    /// picks), and the cable's ball starts `+4, -5`.
+    fn start_teleporter_anim(&mut self, cable: bool) {
+        let (px, py) = self.actor.tile();
+        let (x, y) = if cable {
+            (px + 4, py - 5)
+        } else if self.vars.get("VAR_0x8004") == 0 {
+            (px + 6, py - 5)
+        } else {
+            (px - 1, py - 5)
+        };
+        self.teleporter_anim = Some(TeleporterAnim { x, y, timer: 0, state: 0, cable });
+    }
+
+    /// One frame of that task. `MapGridSetMetatileIdAt` keeps the block's
+    /// elevation and sets both collision bits, which is what the machine's own
+    /// tiles carry.
+    fn tick_teleporter_anim(&mut self) {
+        fn set(game: &mut FireRedGame, x: i32, y: i32, id: u16) {
+            let old = game.map.block_at(x, y);
+            game.map.set_block(x, y, (id & 0x3FF) | (old & 0xF000) | 0xC00);
+        }
+        let Some(mut anim) = self.teleporter_anim.take() else {
+            return;
+        };
+        if anim.timer == 0 {
+            if anim.cable {
+                if anim.state != 0 {
+                    // The tile the ball just left goes back to plain cable.
+                    set(self, anim.x, anim.y, METATILE_TELEPORTER_CABLE_TOP);
+                    set(self, anim.x, anim.y + 1, METATILE_TELEPORTER_CABLE_BOTTOM);
+                    if anim.state == 4 {
+                        return; // `DestroyTask`: four tiles is the cable's run
+                    }
+                    anim.x -= 1;
+                }
+                set(self, anim.x, anim.y, METATILE_TELEPORTER_CABLEBALL_TOP);
+                set(self, anim.x, anim.y + 1, METATILE_TELEPORTER_CABLEBALL_BOTTOM);
+            } else if anim.state & 1 == 0 {
+                set(self, anim.x, anim.y, METATILE_TELEPORTER_LIGHT_YELLOW);
+                set(self, anim.x, anim.y + 2, METATILE_TELEPORTER_DOOR_HALF_GLOWING);
+            } else {
+                set(self, anim.x, anim.y, METATILE_TELEPORTER_LIGHT_RED);
+                set(self, anim.x, anim.y + 2, METATILE_TELEPORTER_DOOR_FULL_GLOWING);
+            }
+        }
+        anim.timer += 1;
+        if anim.timer < 16 {
+            self.teleporter_anim = Some(anim);
             return;
         }
-        // Centre the player's foot-tile centre on the screen.
-        let cx = self.actor.px() + (MT / 2) as f32;
-        let cy = self.actor.py() + (MT / 2) as f32;
-        self.camera
-            .follow_target(Vec2::new(cx - HALF_W, cy - HALF_H));
+        anim.timer = 0;
+        anim.state += 1;
+        if anim.cable {
+            self.teleporter_anim = Some(anim);
+            return;
+        }
+        if anim.state == 13 {
+            // The settled machine: green light, plain door.
+            set(self, anim.x, anim.y, METATILE_TELEPORTER_LIGHT_GREEN);
+            set(self, anim.x, anim.y + 2, METATILE_TELEPORTER_DOOR);
+            return; // `DestroyTask`
+        }
+        self.teleporter_anim = Some(anim);
     }
 
     fn held_direction(input: &InputState) -> Option<Direction> {
@@ -30241,6 +30436,87 @@ mod tests {
         );
     }
 
+    /// `special SpawnCameraObject` / `RemoveCameraObject`
+    /// (src/field_specials.c:318-332) + `applymovement LOCALID_CAMERA`: the
+    /// camera follows the scene's invisible object, so a pan moves the view
+    /// while the player stands still — and `RemoveCameraObject` hands the view
+    /// back to the player (M757).
+    #[test]
+    fn the_camera_object_pans_the_view() {
+        let mut g = game_on("Route25_SeaCottage", 4, 6);
+        g.spawn_camera_object();
+        assert!(g.camera_locked, "SpawnCameraObject parks the camera");
+        assert_eq!(
+            g.camera_object.map(|(px, py)| (px as i32 / MT, py as i32 / MT)),
+            Some((4, 6)),
+            "the object spawns on the player's tile"
+        );
+        let before = (g.camera.position.x, g.camera.position.y);
+        let seq = firered_data::movement::MovementSet::shared()
+            .sequence("Route25_SeaCottage", "Route25_SeaCottage_Movement_CameraPanToTeleporters")
+            .expect("the pan's own movement label")
+            .to_vec();
+        g.movements.push(MovementTask::camera(seq));
+        idle_frames(&mut g, 16 * 8);
+        let after = (g.camera.position.x, g.camera.position.y);
+        assert_ne!(after, before, "the view panned");
+        assert_eq!(
+            g.camera_object.map(|(px, py)| (px as i32 / MT, py as i32 / MT)),
+            Some((6, 4)),
+            "two tiles up and two right of the player"
+        );
+        assert_eq!(g.actor.tile(), (4, 6), "the player never moved");
+        // Handing the view back: the camera follows the player again.
+        g.remove_camera_object();
+        assert!(g.camera_object.is_none() && !g.camera_locked);
+        g.teleport(8, 8);
+        idle_frames(&mut g, 8);
+        assert_ne!(
+            (g.camera.position.x, g.camera.position.y),
+            after,
+            "the player has the camera again"
+        );
+    }
+
+    /// `special AnimateTeleporterHousing` / `AnimateTeleporterCable`
+    /// (src/special_field_anim.c:223-345): the machine's light and door are
+    /// redrawn every 16 frames — 13 states for the housing, ending on the
+    /// settled green light and plain door (the metatiles the map itself
+    /// carries) — and the cable walks its ball four tiles left (M757).
+    #[test]
+    fn the_teleporter_task_redraws_its_tiles() {
+        let mut g = game_on("Route25_SeaCottage", 4, 6);
+        // The right machine is `+6, -5` from the player (`VAR_0x8004 == 0`).
+        g.vars.set("VAR_0x8004", 0);
+        g.start_teleporter_anim(false);
+        let anim = g.teleporter_anim.expect("the task is armed");
+        assert_eq!((anim.x, anim.y), (10, 1), "the right machine's light tile");
+        idle_frames(&mut g, 1);
+        assert_eq!(g.map.block_at(10, 1) & 0x3FF, 0x2B5, "the yellow light");
+        assert_eq!(g.map.block_at(10, 3) & 0x3FF, 0x2B7, "the half-glowing door");
+        idle_frames(&mut g, 16);
+        assert_eq!(g.map.block_at(10, 1) & 0x3FF, 0x2B6, "the red light, next state");
+        assert_eq!(g.map.block_at(10, 3) & 0x3FF, 0x2B8, "the full-glowing door");
+        // Thirteen states later the machine settles and the task destroys
+        // itself (green light, plain door — the tiles the map carries).
+        idle_frames(&mut g, 16 * 12 + 4);
+        assert!(g.teleporter_anim.is_none(), "the task destroyed itself");
+        assert_eq!(g.map.block_at(10, 1) & 0x3FF, 0x28A, "the green light");
+        assert_eq!(g.map.block_at(10, 3) & 0x3FF, 0x296, "and the plain door");
+        // The cable (`+4, -5`) leaves plain cable behind as the ball walks
+        // its four tiles left.
+        g.vars.set("VAR_0x8004", 0);
+        g.start_teleporter_anim(true);
+        let anim = g.teleporter_anim.expect("the cable task is armed");
+        assert_eq!((anim.x, anim.y), (8, 1), "the ball starts at the machine");
+        idle_frames(&mut g, 1);
+        assert_eq!(g.map.block_at(8, 1) & 0x3FF, 0x2B9, "the cable ball's top half");
+        assert_eq!(g.map.block_at(8, 2) & 0x3FF, 0x2BA, "…and its bottom half");
+        idle_frames(&mut g, 16 * 6);
+        assert!(g.teleporter_anim.is_none(), "four tiles is the cable's run");
+        assert_eq!(g.map.block_at(8, 1) & 0x3FF, 0x285, "plain cable behind it");
+    }
+
     /// BILL's Sea Cottage scene (Route25_SeaCottage_EventScript_Bill and
     /// …_Computer): the POKéMON-shaped BILL asks for help and walks into the
     /// teleporter, the Cell Separation System at his PC frees him, and the
@@ -30273,10 +30549,16 @@ mod tests {
             g.has_flag("FLAG_TEMP_2"),
             "agreement sends him into the teleporter"
         );
-        // Run the Cell Separation System at his PC (4,5).
+        // Run the Cell Separation System at his PC (4,5). The PC's own script
+        // runs the scene since M757 — the separator box, the camera pan
+        // (`SpawnCameraObject` + `applymovement LOCALID_CAMERA`), the
+        // teleporter task, BILL's walk-out and `RemoveCameraObject` — so drive
+        // the whole run out (a few hundred frames of delays, beeps and
+        // animations).
         g.teleport(4, 6);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
+        let said = drive_scene_pressing(&mut g, 4000);
         assert!(
             g.has_flag("FLAG_HELPED_BILL_IN_SEA_COTTAGE"),
             "he is out"
@@ -30287,14 +30569,18 @@ mod tests {
             0,
             "the PC's own scene stops at the separator (RunCellSeparator, :152-200)"
         );
-        if let Some(d) = &g.dialogue {
-            assert!(d.text().contains("Cell\nSeparation System"), "{}", d.text());
-        }
         assert!(
-            g.has_flag("FLAG_HIDE_NUGGET_BRIDGE_ROCKET"),
-            "the Nugget Bridge rocket clears out (FLAG_HIDE_NUGGET_BRIDGE_ROCKET)"
+            said.iter().any(|t| t.contains("Cell Separator")),
+            "the separator's own line: {said:?}"
         );
-        close_dialogue(&mut g);
+        assert!(
+            g.camera_object.is_none() && !g.camera_locked,
+            "RemoveCameraObject gives the view back"
+        );
+        assert!(
+            g.teleporter_anim.is_none(),
+            "the teleporter task finished (13 states / the cable's four tiles)"
+        );
         // Re-entering the map swaps the sprites …
         g.enter_map("Route25_SeaCottage", 7, 6);
         assert!(
@@ -30316,6 +30602,13 @@ mod tests {
             "his thanks carry it: {said:?}"
         );
         assert_eq!(g.bag.count("SS_TICKET"), 1, "no second copy");
+        // The Nugget Bridge rocket clears out with the ticket, not with the
+        // separator: `FLAG_HIDE_NUGGET_BRIDGE_ROCKET` is set in
+        // `BillGiveSSTicket`'s own block (scripts.inc:102-105).
+        assert!(
+            g.has_flag("FLAG_HIDE_NUGGET_BRIDGE_ROCKET"),
+            "the Nugget Bridge rocket clears out with the ticket"
+        );
     }
 
     /// The nine quiz doors seal Blaine off: BFS from the gym entrance (24,23)
@@ -48186,14 +48479,21 @@ mod tests {
     }
 
     /// BILL's PC once the S.S. TICKET is in hand (`Route25_SeaCottage/
-    /// scripts.inc:97-105`): it opens his favorite-mon list instead of
+    /// scripts.inc:144-151`): it opens his favorite-mon list instead of
     /// showing the teleporter.
     #[test]
     fn bills_pc_opens_the_favorite_mon_list() {
         let mut g = game_on("Route25_SeaCottage", 4, 6);
-        g.story_flags.push("got_ss_ticket".into());
+        g.set_flag("FLAG_GOT_SS_TICKET");
+        // `RETURN_AFTER_SS_TICKET` is `FLAG_TEMP_3`, and the cottage's own
+        // OnTransition is what sets it (`call_if_set FLAG_GOT_SS_TICKET,
+        // …_SetReturnedAfterSSTicket`, scripts.inc:14-17) — the map has to be
+        // entered for the PC to answer with the list (M757).
+        g.enter_map("Route25_SeaCottage", 4, 6);
+        assert!(g.has_flag("FLAG_TEMP_3"), "the cottage armed the return flag");
         press(&mut g, GbButton::Up); // the PC (a background event) at (4,5)
         press(&mut g, GbButton::A);
+        until_dialogue(&mut g, 60);
         let line = g.dialogue.as_ref().unwrap().text();
         assert!(line.contains("BILL's favorite POKéMON list!"), "{line}");
     }
@@ -52774,6 +53074,10 @@ impl FireRedGame {
         // The Pokémon League lighting task (M587) steps every frame it is
         // armed, like `Task_RunPokemonLeagueLightingEffect`.
         self.tick_league_lighting();
+        // The Sea Cottage's teleporter task runs on the field's own frames
+        // (`CreateTask` at priority 0, `Task_DrawTeleporterHousing` /
+        // `…Cable`) while the script that started it walks on.
+        self.tick_teleporter_anim();
         // Tower run clock: every frame of play advances the timer, except
         // while the run is parked at the owner (`GetOwnerState` disables the
         // VBlank counter, `TrainerTowerResumeTimer` only re-arms it while
@@ -56704,9 +57008,15 @@ impl FireRedGame {
                 }
             }
             // BILL's PC (Route25_SeaCottage_EventScript_Computer): the Cell
-            // Separation System frees the POKéMON-shaped BILL.
+            // Separation System frees the POKéMON-shaped BILL. The row is a
+            // compiled script of its own since M757 — the camera object, the
+            // teleporter task and Bill's walk-out are all in it; the
+            // hand-written scene stays for a corpus that does not carry it.
             if let Some(sign) = self.events.bg_at(fx, fy) {
                 if sign.script == "Route25_SeaCottage_EventScript_Computer" {
+                    if self.start_script("Route25_SeaCottage_EventScript_Computer", None) {
+                        return;
+                    }
                     self.bill_pc_interact();
                     return;
                 }
@@ -58059,6 +58369,9 @@ enum ScriptFlow {
 enum ScriptObject<'a> {
     Player,
     Npc(usize),
+    /// `LOCALID_CAMERA`: the scene's own camera object (`SpawnCameraObject`),
+    /// which exists only as a position (M757).
+    Camera,
     None,
     #[allow(dead_code)]
     Other(&'a str),
@@ -58140,6 +58453,40 @@ const SCRIPT_SANITY_CMDS: usize = 256;
 /// "Take good care of …" once the partner's has arrived.
 const TRADE_SCENE_FRAMES: u16 = 260;
 const TRADE_PARTNER_AT: u16 = 120;
+
+/// `METATILE_SeaCottage_Teleporter_*` (include/constants/metatile_labels.h:
+/// 176-185). The values are the ROM's own — the port's map data carries the
+/// same metatile ids (the Sea Cottage's two machines sit at 0x28A/0x296 today,
+/// which is exactly the settled pair the animation ends on).
+const METATILE_TELEPORTER_CABLE_TOP: u16 = 0x285;
+const METATILE_TELEPORTER_CABLE_BOTTOM: u16 = 0x2B4;
+const METATILE_TELEPORTER_CABLEBALL_TOP: u16 = 0x2B9;
+const METATILE_TELEPORTER_CABLEBALL_BOTTOM: u16 = 0x2BA;
+const METATILE_TELEPORTER_DOOR: u16 = 0x296;
+const METATILE_TELEPORTER_DOOR_FULL_GLOWING: u16 = 0x2B8;
+const METATILE_TELEPORTER_DOOR_HALF_GLOWING: u16 = 0x2B7;
+const METATILE_TELEPORTER_LIGHT_GREEN: u16 = 0x28A;
+const METATILE_TELEPORTER_LIGHT_RED: u16 = 0x2B6;
+const METATILE_TELEPORTER_LIGHT_YELLOW: u16 = 0x2B5;
+
+/// The Sea Cottage's teleporter task (`Task_DrawTeleporterHousing` /
+/// `Task_DrawTeleporterCable`, src/special_field_anim.c:243-345): a 16-frame
+/// state machine over two tiles — the housing alternates its light and door
+/// for 13 states and settles green, the cable walks its ball four tiles left
+/// and ends. `special` starts it and the script runs on (the writes are the
+/// task's own).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TeleporterAnim {
+    /// The tile the task draws at (`tX`, `tY` in the reference).
+    pub x: i32,
+    pub y: i32,
+    /// Frames spent in this state (`tTimer`, 0..16).
+    pub timer: u8,
+    /// States drawn so far (`tState`).
+    pub state: u8,
+    /// `AnimateTeleporterCable` instead of the housing.
+    pub cable: bool,
+}
 
 /// A door animation with **no warp** behind it: `opendoor` / `closedoor` /
 /// `waitdooranim` (src/scrcmd.c:2119-2160) run the same `field_door.c` frame
