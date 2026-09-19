@@ -397,7 +397,7 @@
  },
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1228,
+ "runnable": 1229,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "gap": null,
@@ -47856,8 +47856,8 @@
    }
   },
   "LavenderTown_House2_EventScript_NameRater": {
-   "gap": "special IsMonOTIDNotPlayers",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "EventScript_ChangePokemonNickname": [
      [

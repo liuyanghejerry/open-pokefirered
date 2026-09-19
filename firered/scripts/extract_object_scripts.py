@@ -231,6 +231,9 @@ SPECIALS = frozenset(
     StoreSelectedPokemonInDaycare
     TakePokemonFromDaycare
     ShowDaycareLevelMenu
+    IsMonOTIDNotPlayers
+    IsMonOTNameNotPlayers
+    NameRaterWasNicknameChanged
     EnterColosseumPlayerSpot
     GetPlayerFacingDirection
     """.split()

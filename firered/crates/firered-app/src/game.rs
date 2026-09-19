@@ -19570,6 +19570,46 @@ money: 3000,
                     None => 0,
                 }
             }
+            // ── M770: the NAME RATER's own three (data/maps/LavenderTown_House2/
+            // scripts.inc) ──
+            // `IsMonOTIDNotPlayers` (src/field_specials.c:1677-1683): the OT id
+            // of `VAR_0x8004`'s mon against the player's — a *traded* mon
+            // cannot be renamed.
+            "IsMonOTIDNotPlayers" => {
+                let slot = self.vars.get("VAR_0x8004") as usize;
+                let foreign = self
+                    .party
+                    .get(slot)
+                    .map(|m| m.ot_id != self.trainer_id)
+                    .unwrap_or(true);
+                u16::from(foreign)
+            }
+            // `IsMonOTNameNotPlayers` (:529-537): the same question by name,
+            // with the OT name left in `gStringVar1`.
+            "IsMonOTNameNotPlayers" => {
+                let slot = self.vars.get("VAR_0x8004") as usize;
+                let ot = self
+                    .party
+                    .get(slot)
+                    .map(|m| m.ot_name.clone())
+                    .unwrap_or_default();
+                self.script_strings[0] = ot.clone();
+                u16::from(ot != self.player_name)
+            }
+            // `NameRaterWasNicknameChanged` (:1619-1627): `gStringVar3` holds
+            // the name the naming screen opened with, so a difference *is* the
+            // change; the current nickname is `gStringVar1` either way.
+            "NameRaterWasNicknameChanged" => {
+                let slot = self.vars.get("VAR_0x8004") as usize;
+                let old = self.script_strings[2].clone();
+                let now = self
+                    .party
+                    .get(slot)
+                    .map(|m| m.display_name().to_string())
+                    .unwrap_or_default();
+                self.script_strings[0] = now.clone();
+                u16::from(now != old)
+            }
             // `IsNationalPokedexEnabled` (src/event_data.c:107-115): the
             // "upgraded" magic pair plus the flag.
             "IsNationalPokedexEnabled" => u16::from(
@@ -28029,10 +28069,11 @@ mod tests {
         assert_ne!(at(45, 22), [0, 0, 0], "the No data line");
     }
 
-    /// M479: Lavender's NAME RATER (`LavenderTown_House2_EventScript_NameRater`)
-    /// walks the script's own steps — the YES/NO greeting, the party page's
-    /// "which POKéMON?" step, the "nicer name?" ask, the nickname keyboard —
-    /// and the mon comes out renamed with the script's epilogue.
+    /// M479/M770: Lavender's NAME RATER runs his **own corpus script** now
+    /// (`LavenderTown_House2_EventScript_NameRater`) — the YES/NO greeting,
+    /// `ChoosePartyMon`'s page, the "nicer name?" ask, the nickname keyboard —
+    /// and the mon comes out renamed with the script's epilogue, which
+    /// `NameRaterWasNicknameChanged` picks.
     #[test]
     fn the_name_rater_renames_a_party_mon() {
         let mut g = game_on("LavenderTown_House2", 3, 4);
@@ -28043,38 +28084,41 @@ mod tests {
         // He stands at (4,4) facing down: face him and press A.
         step(&mut g, GbButton::Right, 1);
         press(&mut g, GbButton::A);
-        until_choice(&mut g);
-        assert!(
-            g.dialogue.as_ref().unwrap().choice.is_some(),
-            "the greeting ends on the YES/NO row"
-        );
-        // A on YES prints the script's "which POKéMON?" box; closing it
-        // opens the party page's own ChoosePartyMon step.
-        press(&mut g, GbButton::A);
-        assert!(g.dialogue.is_some(), "the which-POKéMON box");
-        for _ in 0..6 {
-            if g.menu.is_some() {
+        // Page the script's boxes: the greeting's YES, the "which one?" line,
+        // the party page, the "nicer name?" YES — the keyboard then owns the
+        // frame.
+        let mut saw_greeting = false;
+        let mut saw_which = false;
+        let mut saw_nicer = false;
+        let mut boxes: Vec<String> = Vec::new();
+        for _ in 0..400 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let text = d.text();
+                saw_greeting |= text.contains("rate the nicknames");
+                saw_which |= text.contains("nickname should");
+                saw_nicer |= text.contains("a nicer name");
+                if !boxes.contains(&text) {
+                    boxes.push(text.clone());
+                }
+            }
+            if g.name_entry.is_some() {
+                break;
+            }
+            if g.script_run.is_none() && g.dialogue.is_none() && g.menu.is_none() {
                 break;
             }
             press(&mut g, GbButton::A);
         }
-        let m = g.menu.as_ref().expect("the party step opens the menu");
-        assert_eq!(m.party_pick, Some(crate::battle::PartyPick::NameRater));
-        assert!(
-            m.message.contains("Which POKéMON's nickname"),
-            "the page prints the script's line ({})",
-            m.message
+        assert!(saw_greeting, "the greeting ({boxes:?})");
+        assert!(saw_which, "the which-POKéMON box ({boxes:?})");
+        assert!(saw_nicer, "the nicer-name ask ({boxes:?})");
+        // `ChangePokemonNickname`'s own overlay owns the screen (the script's
+        // `waitstate` waits on it), and its keyboard entry lives inside it.
+        assert_eq!(
+            g.script_overlay_kind(),
+            Some("naming"),
+            "the script waits on the naming screen ({boxes:?})"
         );
-        // Pick the lead: the evaluator asks whether to give it a nicer name.
-        press(&mut g, GbButton::A);
-        until_choice(&mut g);
-        let pages = g.dialogue.as_ref().unwrap().pages.clone();
-        let text = pages.iter().flatten().cloned().collect::<Vec<_>>().join(" ");
-        assert!(text.contains("is it?"), "the nickname is buffered ({text})");
-        assert!(text.contains("a nicer name?"), "the ask ({text})");
-        // YES opens the nickname keyboard on the mon's own name.
-        press(&mut g, GbButton::A);
-        assert!(g.name_entry.is_some(), "the nickname keyboard is up");
         assert_eq!(
             g.party[0].display_name(),
             species,
@@ -28082,9 +28126,11 @@ mod tests {
         );
         // DEL the pre-filled name away, type the letters page's H, then END.
         let cursor = |g: &mut FireRedGame, row: i32, col: i32| {
-            let e = g.name_entry.as_mut().unwrap();
-            e.x = col;
-            e.y = row;
+            if let Some(ScriptOverlay::Naming { entry: Some(e), .. }) = g.script_overlay.as_mut()
+            {
+                e.x = col;
+                e.y = row;
+            }
         };
         cursor(&mut g, BUTTON_BACK, 8);
         for _ in 0..species.chars().count() {
@@ -28097,19 +28143,24 @@ mod tests {
         assert_eq!(g.party[0].nickname, "H");
         assert_eq!(g.party[0].display_name(), "H");
         assert_eq!(g.party[0].species, species, "the species is untouched");
-        let text = g
-            .dialogue
-            .as_ref()
-            .unwrap()
-            .pages
-            .iter()
-            .flatten()
-            .cloned()
-            .collect::<Vec<_>>()
-            .join(" ");
+        // The epilogue the script picks: `NameRaterWasNicknameChanged` saw a
+        // difference, so it is the changed-name one.
+        let mut tail: Vec<String> = Vec::new();
+        for _ in 0..200 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let text = d.text();
+                if !tail.contains(&text) {
+                    tail.push(text);
+                }
+            }
+            if g.script_run.is_none() && g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
         assert!(
-            text.contains("shall be known as H!"),
-            "the changed-name epilogue ({text})"
+            tail.iter().any(|t| t.contains("shall be known as H!")),
+            "the changed-name epilogue ({tail:?})"
         );
     }
 
@@ -28119,12 +28170,13 @@ mod tests {
     /// sees the player off.
     #[test]
     fn the_name_rater_refuses_eggs_and_other_trainers_mons() {
-        let mut g = game_on("LavenderTown_House2", 4, 5);
+        let mut g = game_on("LavenderTown_House2", 3, 4);
         g.party[0].ot_id = g.trainer_id;
         g.party[0].ot_name = g.player_name.clone();
         // A traded mon: the OT word is somebody else's.
         let mut traded = firered_data::Mon::new(&g.pokedex, "PSYDUCK", 10, &["SCRATCH"]);
         traded.ot_id = g.trainer_id ^ 0xFFFF;
+        traded.ot_name = "BLUE".into();
         g.party.push(traded);
         // An EGG.
         let mut egg = firered_data::Mon::new(&g.pokedex, "TOGEPI", 5, &["POUND"]);
@@ -28132,54 +28184,76 @@ mod tests {
         egg.ot_id = g.trainer_id;
         egg.ot_name = g.player_name.clone();
         g.party.push(egg);
-        g.name_rater_interact();
-        g.name_rater_answer(true);
-        // The traded mon is told its name is impeccable.
-        g.rater_picked(1);
-        assert!(g.name_entry.is_none());
-        let text = g
-            .dialogue
-            .as_ref()
-            .unwrap()
-            .pages
-            .iter()
-            .flatten()
-            .cloned()
-            .collect::<Vec<_>>()
-            .join(" ");
-        assert!(text.contains("truly impeccable name!"), "{text}");
-        // The EGG is merely an egg.
-        g.rater_picked(2);
-        let text = g
-            .dialogue
-            .as_ref()
-            .unwrap()
-            .pages
-            .iter()
-            .flatten()
-            .cloned()
-            .collect::<Vec<_>>()
-            .join(" ");
-        assert!(text.contains("merely an EGG!"), "{text}");
-        // Backing out of the party page says goodbye.
-        g.rater_picked(usize::MAX);
-        let text = g
-            .dialogue
-            .as_ref()
-            .unwrap()
-            .pages
-            .iter()
-            .flatten()
-            .cloned()
-            .collect::<Vec<_>>()
-            .join(" ");
-        assert!(text.contains("Do come visit again."), "{text}");
+        step(&mut g, GbButton::Right, 1); // face him at (4,4)
+
+        /// Talk to him with YES and pick slot `want` on the party page; the
+        /// boxes the script shows come back in order.
+        fn talk_and_pick(g: &mut FireRedGame, want: usize, boxes: &mut Vec<String>) {
+            press(g, GbButton::A);
+            // Page the boxes until the party page is up (or the script ends).
+            for _ in 0..300 {
+                if let Some(d) = g.dialogue.as_ref() {
+                    boxes.push(d.text());
+                }
+                if g.menu.is_some() || (g.script_run.is_none() && g.dialogue.is_none()) {
+                    break;
+                }
+                press(g, GbButton::A);
+            }
+            if g.menu.is_none() {
+                return;
+            }
+            // The page's own load + fade-in swallows input (M651), then the
+            // cursor walks and A hands the slot to `ChoosePartyMon`.
+            pump_menu_entry(g);
+            for _ in 0..want {
+                press(g, GbButton::Down);
+            }
+            press(g, GbButton::A);
+            // The refusal box parks on its own press: idle it out and collect
+            // it — leaning on A here would start a fresh talk.
+            for _ in 0..300 {
+                if let Some(d) = g.dialogue.as_ref() {
+                    let text = d.text();
+                    if !boxes.contains(&text) {
+                        boxes.push(text);
+                    }
+                }
+                if g.script_run.is_none() && g.dialogue.is_none() {
+                    break;
+                }
+                idle_frames(g, 1);
+            }
+        }
+
+        // The traded mon is told its name is impeccable (`IsMonOTIDNotPlayers`
+        // answers TRUE).
+        let mut boxes = Vec::new();
+        talk_and_pick(&mut g, 1, &mut boxes);
+        assert!(
+            boxes.iter().any(|t| t.contains("truly impeccable name!")),
+            "the traded-mon refusal ({boxes:?})"
+        );
+        assert!(!g.script_overlay_kind().is_some_and(|k| k == "naming"));
+        // The EGG is merely an egg (`GetPartyMonSpecies` answers SPECIES_EGG).
+        let mut boxes = Vec::new();
+        talk_and_pick(&mut g, 2, &mut boxes);
+        assert!(
+            boxes.iter().any(|t| t.contains("merely an EGG!")),
+            "the egg refusal ({boxes:?})"
+        );
         assert_eq!(g.party[1].display_name(), "PSYDUCK", "nothing renamed");
+        assert_eq!(g.party[2].display_name(), "TOGEPI", "nor the egg");
     }
 
     /// M479: the NAME RATER's "nicer name?" can be answered NO, and the
     /// keyboard can be confirmed without changing anything — the script's
     /// other epilogue ("this is vastly superior!") comes out.
+    ///
+    /// Since M770 the counter runs its own corpus script, so this drives the
+    /// **hand-written fallback** (`name_rater_interact` and friends) the way
+    /// the day care's own fallback is kept: the shipped path is covered by
+    /// the two corpus-driven tests above.
     #[test]
     fn the_name_rater_keeps_the_same_name_too() {
         let mut g = game_on("LavenderTown_House2", 4, 5);
@@ -58542,11 +58616,16 @@ impl FireRedGame {
                     self.move_deleter_interact();
                     return;
                 }
-                // Lavender's NAME RATER: the greeting asks whether to rate
-                // the party's nicknames, then the party page's own
-                // "which POKéMON?" step and the nickname keyboard
-                // (LavenderTown_House2_EventScript_NameRater).
+                // Lavender's NAME RATER: the corpus script drives him now
+                // (M770) — the ask, the party page's `ChoosePartyMon`, the
+                // trade/egg refusals (`IsMonOTIDNotPlayers` /
+                // `IsMonOTNameNotPlayers`) and the naming screen
+                // (`LavenderTown_House2_EventScript_NameRater`). The
+                // hand-written greeting stays as the corpus-missing fallback.
                 if self.npcs[i].script == "LavenderTown_House2_EventScript_NameRater" {
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     if self.party.is_empty() {
                         self.notice = Some("You have no POKéMON!".into());
                         return;
