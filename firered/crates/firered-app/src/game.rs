@@ -21658,16 +21658,16 @@ money: 3000,
         {
             self.vars.set("VAR_TEMP_1", 1);
         }
-        // PalletTown's OnTransition: once the START menu has been opened (and
-        // her scene hasn't run) the sign lady walks over to the route entrance
-        // and her trigger tile is armed — `SIGN_LADY_READY` is VAR_TEMP_2,
-        // which the map load just wiped (PalletTown/scripts.inc:10-35).
-        if map_name == "PalletTown"
-            && self.start_menu_opened
-            && self.vars.get("VAR_MAP_SCENE_PALLET_TOWN_SIGN_LADY") == 0
-        {
-            self.vars.set("VAR_TEMP_2", 1);
-        }
+        // PalletTown's sign lady is the map's own OnTransition's business
+        // (`PalletTown/OnTransition` → `…_SetSignLadyPos` /
+        // `…_MoveSignLadyToRouteEntrance`, scripts.inc:10-35): the starter's
+        // `setflag FLAG_PALLET_LADY_NOT_BLOCKING_SIGN` (Oak's lab,
+        // `…_ChoseStarter`) sends her to the route entrance with
+        // `setobjectxyperm` + `setobjectmovementtype` and `VAR_TEMP_2 = TRUE`
+        // arms her tile; before that she stands by the sign at `(5, 15)`. The
+        // port used to mirror that here off its own `start_menu_opened` — the
+        // ROM arms her off the *starter*, and the mirror could put the tile up
+        // while she was still across town (M758).
         // Tileset animations restart with the map (InitTilesetAnim_*).
         self.tileset_anim_counters.clear();
         // Vermilion Gym: OnTransition (InitTrashCans) re-rolls which two cans
@@ -21735,21 +21735,11 @@ money: 3000,
         }
         self.sprites = sprites;
         self.npcs = npcs;
-        // `setobjectxyperm LOCALID_PALLET_SIGN_LADY, 12, 2` — with her trigger
-        // armed the sign lady stands by the route entrance facing down
-        // (PalletTown/scripts.inc:31-35).
-        if map_name == "PalletTown" && self.vars.get("VAR_TEMP_2") == 1 {
-            for n in self.npcs.iter_mut() {
-                if n.script == "PalletTown_EventScript_SignLady" {
-                    n.px = (12 * MT) as f32;
-                    n.py = (2 * MT) as f32;
-                    n.home = (12, 2);
-                    n.facing = Direction::Down;
-                    // She stands still while waiting (MOVEMENT_TYPE_FACE_DOWN).
-                    n.movement = NpcMovement::Fixed;
-                }
-            }
-        }
+        // The sign lady's own `setobjectxyperm` / `setobjectmovementtype`
+        // writes ride the template (`PalletTown_EventScript_SetSignLadyPos` /
+        // `…_MoveSignLadyToRouteEntrance`, scripts.inc:24-35): the spawn reads
+        // whatever this load's OnTransition wrote, the way the ROM's does
+        // (M758 — the port used to move her here by hand).
         self.apply_tower_floor_npcs();
         // `RunOnLoadMapScript` (src/fieldmap.c:93/:100) and
         // `RunOnResumeMapScript` (src/overworld.c:783/:2122/:2447): both run
@@ -45290,20 +45280,34 @@ mod tests {
         assert_eq!(g.actor.facing(), Direction::Up, "the player faces him");
     }
 
-    /// The sign lady's lesson (PalletTown/scripts.inc:419-433): she only
-    /// stands by the route entrance once the START menu has been opened
-    /// (OnTransition, `:10-35`), and walking onto her tile runs the scene once.
+    /// The sign lady's lesson (PalletTown/scripts.inc:10-35, :419-442). She is
+    /// the map's own OnTransition's business: the starter's `setflag
+    /// FLAG_PALLET_LADY_NOT_BLOCKING_SIGN` (Oak's lab, `…_ChoseStarter`) sends
+    /// her to the route entrance with `setobjectxyperm 12,2` +
+    /// `setobjectmovementtype FACE_DOWN` + `VAR_TEMP_2 = TRUE`, and until then
+    /// she stands by the sign at (5,15) and her tile is dead. Her scene is what
+    /// *sets* `FLAG_OPENED_START_MENU` — the START-menu lesson itself.
     #[test]
     fn sign_lady_arms_after_the_start_menu() {
-        // Fresh save, no START menu yet: her trigger is not armed.
+        // Fresh save, no starter yet: her trigger is not armed (VAR_TEMP_2 is
+        // 0, which is the tile's own arming value) and she is by the sign.
         let mut g = game_on("PalletTown", 13, 3);
+        // The placement is the map's own OnTransition, so the map has to be
+        // *entered* for it (the constructor does not run it).
+        g.enter_map("PalletTown", 13, 3);
         step(&mut g, GbButton::Up, STEP); // onto (13,2)
-        assert!(g.dialogue.is_none(), "no scene before the menu was opened");
+        assert!(g.dialogue.is_none(), "no scene before the starter");
         assert_eq!(g.vars.get("VAR_MAP_SCENE_PALLET_TOWN_SIGN_LADY"), 0);
-        // Open the START menu, then leave and come back: she moves to (12,2).
-        press(&mut g, GbButton::Start);
-        assert!(g.start_menu_opened);
-        press(&mut g, GbButton::B);
+        assert_eq!(
+            g.npcs
+                .iter()
+                .find(|n| n.script == "PalletTown_EventScript_SignLady")
+                .map(|n| n.tile()),
+            Some((5, 15)),
+            "the OnTransition parks her by the sign"
+        );
+        // The starter's own flag is what sends her over on the next load.
+        g.set_flag("FLAG_PALLET_LADY_NOT_BLOCKING_SIGN");
         g.enter_map("PalletTown", 13, 3);
         let lady = g
             .npcs
@@ -45311,6 +45315,7 @@ mod tests {
             .find(|n| n.script == "PalletTown_EventScript_SignLady")
             .map(|n| n.tile());
         assert_eq!(lady, Some((12, 2)), "she waits by the route entrance");
+        assert_eq!(g.vars.get("VAR_TEMP_2"), 1, "SIGN_LADY_READY arms her tile");
         step(&mut g, GbButton::Up, STEP);
         until_dialogue(&mut g, 60);
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
@@ -45369,7 +45374,8 @@ mod tests {
     #[test]
     fn the_sign_lady_scene_turns_the_pair_before_the_line() {
         let mut g = game_on("PalletTown", 13, 3);
-        g.start_menu_opened = true;
+        // The starter's own flag is what arms her tile (see the test above).
+        g.set_flag("FLAG_PALLET_LADY_NOT_BLOCKING_SIGN");
         g.enter_map("PalletTown", 13, 3);
         assert!(g.run_coord_script("PalletTown_EventScript_SignLadyTrigger"));
         // The corpus scene's two `applymovement`s run before the line: the box
