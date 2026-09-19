@@ -56,6 +56,55 @@ const MB_CAVE_DOOR: u16 = 0x60;
 const MB_ICE: u16 = 0x23;
 /// Floor button a Strength boulder presses (Victory Road switches).
 const MB_STRENGTH_BUTTON: u16 = 0x20;
+/// How long the player's own walk-in-place runs while a boulder is pushed
+/// (`GetWalkInPlaceNormalMovementAction`, src/field_player_avatar.c:1434 —
+/// the same sixteen frames a `walk_in_place_*_normal` step takes).
+const PLAYER_WALK_IN_PLACE_FRAMES: u32 = 16;
+
+/// `FldEff_Dust` (src/field_effect_helpers.c:1112-1128): the puff a Strength
+/// push leaves on the tile the boulder is leaving. `sPicTable_
+/// GroundImpactDust`'s three 16x8 pictures run eight frames each
+/// (`ANIMCMD_FRAME(i, 8)`, src/data/field_effects/field_effect_objects.h:
+/// 288-301), so the sprite is gone after 24, and it is drawn 8px right and
+/// 12px down from the tile's top-left (`SetSpritePosToOffsetMapCoords(&x, &y,
+/// 8, 12)`).
+#[derive(Debug, Clone, Copy)]
+struct DustPuff {
+    tx: i32,
+    ty: i32,
+    /// Frames since the puff started.
+    frame: u32,
+}
+
+/// One Strength push in flight (`Task_BumpBoulder`,
+/// src/field_player_avatar.c:1400-1456): the boulder steps one tile at
+/// `MOVE_SPEED_SLOWER` while the player walks in place, and the landing runs
+/// when the step is over (`DoBoulderFinish`).
+#[derive(Debug, Clone)]
+struct BoulderPush {
+    /// The boulder's NPC.
+    npc: usize,
+    /// The map the push started on (a `ScriptContext`-style guard: the
+    /// bookkeeping only lands where the boulder lives).
+    map: String,
+    /// The tile it is leaving, and the one it is stepping onto.
+    fx: i32,
+    fy: i32,
+    nx: i32,
+    ny: i32,
+    /// The destination is a `MB_FALL_WARP` hole.
+    fall: bool,
+    /// …or a Victory Road floor button.
+    switch: bool,
+}
+
+/// `sAnim_GroundImpactDust`'s own length: three pictures at eight frames each
+/// (src/data/field_effects/field_effect_objects.h:295-301).
+const DUST_FRAMES: u32 = 24;
+/// The puff's picture is 16x8; its file holds three of them back to back
+/// (0x40 bytes each).
+const DUST_FRAME_BYTES: usize = 0x40;
+
 /// Northward water current (Seafoam B4F): sweeps the surfer one tile north
 /// per step while the current runs (ForcedMovement_Current).
 const MB_NORTHWARD_CURRENT: u16 = 0x52;
@@ -9330,6 +9379,14 @@ pub struct FireRedGame {
     pub dynamic_warp_origin: Option<(String, i32, i32)>,
     /// Pushed Strength boulders (persisted; spawn-time overrides).
     pub boulder_moves: Vec<firered_data::BoulderMove>,
+    /// The push in flight (M810): the boulder is mid-step, the landing has not
+    /// happened yet. Transient like the ROM's task.
+    boulder_push: Option<BoulderPush>,
+    /// The ground-impact dust puff a push leaves (`FLDEFF_DUST`, M810).
+    dust: Option<DustPuff>,
+    /// The player's walk-in-place while a boulder is pushed (M810): the
+    /// direction it faces and the frames left.
+    player_in_place: Option<(Direction, u32)>,
     /// Rock-Smashed rocks ("map:x:y" keys, persisted).
     /// Vermilion Gym trash-can puzzle: the (SWITCH1_ID, SWITCH2_ID) can
     /// indices for the current visit (decomp SetVermilionTrashCans,
@@ -10029,6 +10086,9 @@ money: 3000,
             spin_push: false,
             dynamic_warp_origin: None,
             boulder_moves: Vec::new(),
+            boulder_push: None,
+            dust: None,
+            player_in_place: None,
             // Placeholder pair: the gym rolls its own on entry
             // (SetVermilionTrashCans never runs outside the gym).
             vermilion_switches: (1, 2),
@@ -22348,19 +22408,73 @@ money: 3000,
         if !passable {
             return;
         }
-        self.npcs[i].px = (nx * MT) as f32;
-        self.npcs[i].py = (ny * MT) as f32;
-        self.npcs[i].home = (nx, ny);
-        self.boulder_moves
-            .retain(|b| !(b.map == self.map.name() && b.x == fx && b.y == fy));
-        self.boulder_moves.push(firered_data::BoulderMove {
+        // `Task_BumpBoulder` (src/field_player_avatar.c:1400-1456): the push is
+        // a little scene, not a teleport. `DoBoulderDust` starts the *player's*
+        // walk-in-place (16 frames, `GetWalkInPlaceNormalMovementAction`) and
+        // the **boulder's** own one-tile step at `MOVE_SPEED_SLOWER` (24),
+        // drops a `FLDEFF_DUST` puff on the tile it is leaving and plays
+        // `SE_M_STRENGTH`; `DoBoulderFinish` does the bookkeeping once both
+        // movements are over — the persisted move, the fall through a hole and
+        // the Victory Road switch.
+        self.movements.push(MovementTask::new(
+            Some(i),
+            vec![
+                firered_data::movement::Instruction::Walk {
+                    dir: match dir {
+                        Direction::Down => firered_data::movement::Dir::Down,
+                        Direction::Up => firered_data::movement::Dir::Up,
+                        Direction::Left => firered_data::movement::Dir::Left,
+                        Direction::Right => firered_data::movement::Dir::Right,
+                    },
+                    speed: firered_data::movement::Speed::Slower,
+                },
+                firered_data::movement::Instruction::StepEnd,
+            ],
+        ));
+        self.player_in_place = Some((dir, PLAYER_WALK_IN_PLACE_FRAMES));
+        self.dust = Some(DustPuff { tx: fx, ty: fy, frame: 0 });
+        self.sfx.play(firered_data::sfx::SE_M_STRENGTH);
+        self.boulder_push = Some(BoulderPush {
+            npc: i,
             map: self.map.name().to_string(),
-            x: fx,
-            y: fy,
+            fx,
+            fy,
             nx,
             ny,
+            fall: beh == MB_FALL_WARP,
+            switch: beh == MB_STRENGTH_BUTTON,
         });
-        if beh == MB_FALL_WARP {
+    }
+
+    /// `DoBoulderFinish` (src/field_player_avatar.c:1445-1456): the push's
+    /// landing — the persisted one-tile move, a fall through a hole (the
+    /// boulder leaves this floor and its flagged twin appears on the one
+    /// below), and the Victory Road floor switch the boulder presses.
+    fn finish_boulder_push(&mut self) {
+        let Some(p) = self.boulder_push.take() else {
+            return;
+        };
+        // Anything that took the boulder away mid-step (a map change) leaves
+        // the bookkeeping to the map the push happened on.
+        if self.map.name() != p.map {
+            return;
+        }
+        if let Some(npc) = self.npcs.get_mut(p.npc) {
+            npc.home = (p.nx, p.ny);
+        }
+        self.boulder_moves
+            .retain(|b| !(b.map == p.map && b.x == p.fx && b.y == p.fy));
+        self.boulder_moves.push(firered_data::BoulderMove {
+            map: p.map.clone(),
+            x: p.fx,
+            y: p.fy,
+            nx: p.nx,
+            ny: p.ny,
+        });
+        let (fx, fy) = (p.fx, p.fy);
+        let (nx, ny) = (p.nx, p.ny);
+        let i = p.npc;
+        if p.fall {
             // The boulder drops through the hole: gone from this floor, and
             // its flagged twin appears on the floor below. Identify the
             // source object by walking the push chain back to its spawn.
@@ -22385,16 +22499,18 @@ money: 3000,
             if let Some(reveal) = reveal {
                 self.clear_flag(&reveal);
             }
-            self.npcs.remove(i);
+            if i < self.npcs.len() {
+                self.npcs.remove(i);
+            }
             self.boulder_moves
-                .retain(|b| !(b.map == self.map.name() && b.nx == nx && b.ny == ny));
+                .retain(|b| !(b.map == p.map && b.nx == nx && b.ny == ny));
             self.refresh_seafoam_currents();
             return;
         }
         // Victory Road floor switch (HandleBoulderActivateVictoryRoadSwitch):
         // the boulder landing on MB_STRENGTH_BUTTON presses it, swapping the
         // rock barrier for the open Floor_Ledge passage (per-floor script).
-        if beh == MB_STRENGTH_BUTTON {
+        if p.switch {
             if let Some(s) = Self::VR_SWITCHES
                 .iter()
                 .find(|s| s.0 == self.map.name() && s.1 == nx && s.2 == ny)
@@ -25566,6 +25682,13 @@ money: 3000,
                 return if w.frame < 8 { walk_a } else { idle };
             }
         }
+        // The push's walk in place (M810): `GetWalkInPlaceNormalMovementAction`
+        // is the same sixteen-frame step the field's own walk plays, without
+        // moving a tile — the legs lead with the same frame the walk does.
+        if let Some((_, left)) = self.player_in_place {
+            let elapsed = PLAYER_WALK_IN_PLACE_FRAMES.saturating_sub(left);
+            return if elapsed < 8 { walk_a } else { idle };
+        }
         if !self.actor.is_moving() {
             return idle;
         }
@@ -25815,6 +25938,44 @@ money: 3000,
                     continue;
                 }
                 fb.set_pixel(px as u32, py as u32, c);
+            }
+        }
+    }
+
+    /// The ground-impact dust (`FldEff_Dust`, M810): three 16x8 pictures on an
+    /// eight-frame beat, drawn 8px right and 12px down from the top-left of the
+    /// tile the boulder is leaving (`SetSpritePosToOffsetMapCoords(&x, &y, 8,
+    /// 12)`), in the shared `gFieldEffectObjectPalette0`.
+    fn draw_dust(&self, fb: &mut FrameBuffer, cam_x: i32, cam_y: i32) {
+        let Some(d) = self.dust.as_ref() else {
+            return;
+        };
+        let gfx = firered_data::field_effects_gen::DUST_GFX;
+        let pal = firered_data::field_effects_gen::DUST_PALETTE;
+        let base = ((d.frame / 8) as usize).min(2) * DUST_FRAME_BYTES;
+        let x0 = d.tx * MT + 8 - cam_x;
+        let y0 = d.ty * MT + 12 - cam_y;
+        for gy in 0..8i32 {
+            let py = y0 + gy;
+            if py < 0 || py >= SCREEN_H {
+                continue;
+            }
+            for gx in 0..16i32 {
+                let px = x0 + gx;
+                if px < 0 || px >= SCREEN_W {
+                    continue;
+                }
+                let o = base + (gy as usize * 16 + gx as usize) / 2;
+                if o >= gfx.len() {
+                    break;
+                }
+                let b = gfx[o];
+                let v = if gx % 2 == 0 { b >> 4 } else { b & 0xF };
+                if v == 0 {
+                    continue;
+                }
+                let c = pal[v as usize];
+                fb.set_pixel(px as u32, py as u32, Rgba::rgb(c[0], c[1], c[2]));
             }
         }
     }
@@ -27459,6 +27620,20 @@ mod tests {
             input.begin_frame();
             g.update(&input);
         }
+    }
+
+    /// See a strength push's own scene out (`Task_BumpBoulder`, M810): the
+    /// boulder's step runs 24 frames and the landing (`DoBoulderFinish`) lands
+    /// the frame after — a test that only holds the direction sees the boulder
+    /// still in place.
+    fn wait_for_the_push(g: &mut FireRedGame) {
+        for _ in 0..80 {
+            if g.boulder_push.is_none() {
+                return;
+            }
+            pump_frames(g, 1);
+        }
+        panic!("the push never landed");
     }
 
     /// M592 探针：地图边缘之外的动态 tile 动吗？
@@ -32920,7 +33095,8 @@ mod tests {
         press(&mut g, GbButton::A);
         page_out(&mut g, 200);
         assert_eq!(g.flags.get("FLAG_SYS_USE_STRENGTH"), Some(true));
-        step(&mut g, GbButton::Right, STEP);
+        step(&mut g, GbButton::Right, 3); // the push starts (M810)
+        wait_for_the_push(&mut g);
         assert!(
             !on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (11, 6)),
             "the boulder moved east out of the doorway"
@@ -33851,6 +34027,68 @@ mod tests {
         assert_ne!(g.flags.get("FLAG_TEMP_14"), Some(true), "the first tree's flag");
     }
 
+    /// M810：推石头那一幕是原作的小场景（`Task_BumpBoulder`，
+    /// src/field_player_avatar.c:1400-1456），不是瞬移——玩家原地踏步 16 帧
+    /// （`GetWalkInPlaceNormalMovementAction`），**石头自己**按 `MOVE_SPEED_SLOWER`
+    /// 走一格（24 帧），它离开的那格冒一团 `FLDEFF_DUST` 尘土（三张 16x8、每张
+    /// 8 帧）并响 `SE_M_STRENGTH`；落点结算（持久化、落洞、开关）在动作结束后
+    /// （`DoBoulderFinish`）。
+    #[test]
+    fn the_push_is_the_roms_own_little_scene() {
+        let mut g = game_on("MtEmber_Exterior", 21, 45);
+        g.party[0].moves.push(("STRENGTH".to_string(), 10));
+        g.set_flag("FLAG_SYS_USE_STRENGTH");
+        step(&mut g, GbButton::Right, 3); // the push starts
+        let push = g.boulder_push.clone().expect("the push is in flight");
+        let i = push.npc;
+        assert_eq!((push.fx, push.fy, push.nx, push.ny), (22, 45, 23, 45));
+        // The boulder is *mid-step*: past the tile it left, short of the one it
+        // is heading for (the ROM's own 24-frame walk), and the landing's
+        // bookkeeping has not happened yet.
+        let px = g.npcs[i].px;
+        assert!(
+            px > 22.0 * MT as f32 && px < 23.0 * MT as f32,
+            "the boulder slides one tile at MOVE_SPEED_SLOWER: {px}"
+        );
+        assert!(g.boulder_moves.is_empty(), "the landing waits for the step");
+        // The dust puff is up on the tile the boulder is leaving, at the ROM's
+        // own offset (8px right, 12px down) and on its first picture.
+        let dust = g.dust.expect("`FldEff_Dust` goes off with the push");
+        assert_eq!((dust.tx, dust.ty), (22, 45));
+        assert!(dust.frame < 8, "the first of the three pictures: {}", dust.frame);
+        // …the player walks in place for sixteen frames, and the cue is the
+        // strength one.
+        assert!(g.player_in_place.is_some(), "the player walks in place");
+        assert_eq!(
+            g.player_in_place.map(|(d, _)| d),
+            Some(Direction::Right),
+            "facing the boulder"
+        );
+        assert!(
+            g.sfx.se_busy_until().is_some(),
+            "`PlaySE(SE_M_STRENGTH)` is on the bus"
+        );
+        // Eight frames a picture, three of them, then the sprite goes; the
+        // player's own sixteen-frame step ends before the boulder's 24.
+        pump_frames(&mut g, 8);
+        assert_eq!(
+            g.dust.map(|d| d.frame / 8),
+            Some(1),
+            "the second picture at eight frames"
+        );
+        pump_frames(&mut g, 8);
+        assert!(g.player_in_place.is_none(), "`DoBoulderDust` is sixteen frames");
+        assert!(g.dust.is_some(), "the puff outlives the player's step");
+        pump_frames(&mut g, 10);
+        assert!(g.dust.is_none(), "twenty-four frames and the puff is gone");
+        // The landing comes with the last frame of the boulder's own step.
+        wait_for_the_push(&mut g);
+        assert_eq!(g.npcs[i].home, (23, 45), "the boulder sits on the new tile");
+        assert!(g.boulder_moves.iter().any(|b| {
+            b.map == "MtEmber_Exterior" && (b.x, b.y, b.nx, b.ny) == (22, 45, 23, 45)
+        }));
+    }
+
     /// M809 的另一半：STRENGTH 从队伍菜单用出来之后，**推石头**才开始能动。
     /// 原作的门是 `FLAG_SYS_USE_STRENGTH`（`TryPushBoulder`，
     /// src/field_player_avatar.c:623-626），而那个旗标正是用 STRENGTH 时置起来的
@@ -33883,9 +34121,11 @@ mod tests {
             "`Text_MonUsedStrengthCanMoveBoulders`: {lines:?}"
         );
         assert_eq!(g.flags.get("FLAG_SYS_USE_STRENGTH"), Some(true));
-        // 现在推得动：一帧一次，正好一格。
+        // 现在推得动：原作那一幕（M810）——石头按 MOVE_SPEED_SLOWER 自己走一格，
+        // 玩家原地踏步，落点结算在动作之后。
         press(&mut g, GbButton::Right);
-        step(&mut g, GbButton::Right, STEP);
+        step(&mut g, GbButton::Right, 3);
+        wait_for_the_push(&mut g);
         assert!(
             boulders(&g).contains(&(23, 45)),
             "the boulder moved one tile: {:?}",
@@ -43425,13 +43665,15 @@ mod tests {
         // M809: the ROM's own gate — `FLAG_SYS_USE_STRENGTH`, the flag using
         // STRENGTH sets (`TryPushBoulder`, src/field_player_avatar.c:623-626).
         g.set_flag("FLAG_SYS_USE_STRENGTH");
-        step(&mut g, GbButton::Down, STEP);
+        step(&mut g, GbButton::Down, 3); // the push starts (M810)
+        wait_for_the_push(&mut g);
         // The one-tile push landed on the hole at (6,18): the boulder fell
-        // through and left this floor; the player stepped in behind.
+        // through and left this floor; the player steps in behind.
         assert!(
             !on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (6, 18)),
             "boulder fell through the hole"
         );
+        step(&mut g, GbButton::Down, STEP); // into the tile it left
         assert_eq!(g.actor.tile(), (6, 17));
         assert_eq!(
             g.flags.get("FLAG_HIDE_SEAFOAM_B3F_BOULDER_3"),
@@ -43472,7 +43714,8 @@ mod tests {
         // M809: the ROM's own gate — `FLAG_SYS_USE_STRENGTH`, the flag using
         // STRENGTH sets (`TryPushBoulder`, src/field_player_avatar.c:623-626).
         g.set_flag("FLAG_SYS_USE_STRENGTH");
-        step(&mut g, GbButton::Right, STEP);
+        step(&mut g, GbButton::Right, 3); // the push starts (M810)
+        wait_for_the_push(&mut g);
         assert!(
             on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (23, 45)),
             "boulder moved exactly one tile"
@@ -43506,7 +43749,8 @@ mod tests {
         // M809: the ROM's own gate — `FLAG_SYS_USE_STRENGTH`, the flag using
         // STRENGTH sets (`TryPushBoulder`, src/field_player_avatar.c:623-626).
         g.set_flag("FLAG_SYS_USE_STRENGTH");
-        step(&mut g, GbButton::Left, STEP);
+        step(&mut g, GbButton::Left, 3); // the push starts (M810)
+        wait_for_the_push(&mut g);
         assert!(
             on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (32, 18)),
             "boulder moved exactly one tile"
@@ -43540,7 +43784,8 @@ mod tests {
         // M809: the ROM's own gate — `FLAG_SYS_USE_STRENGTH`, the flag using
         // STRENGTH sets (`TryPushBoulder`, src/field_player_avatar.c:623-626).
         g.set_flag("FLAG_SYS_USE_STRENGTH");
-        step(&mut g, GbButton::Right, STEP);
+        step(&mut g, GbButton::Right, 3); // the push starts (M810)
+        wait_for_the_push(&mut g);
         assert!(
             g.vars.get("VAR_MAP_SCENE_VICTORY_ROAD_1F") == 100,
             "switch pressed"
@@ -43633,7 +43878,8 @@ mod tests {
         // M809: the ROM's own gate — `FLAG_SYS_USE_STRENGTH`, the flag using
         // STRENGTH sets (`TryPushBoulder`, src/field_player_avatar.c:623-626).
         g.set_flag("FLAG_SYS_USE_STRENGTH");
-        step(&mut g, GbButton::Down, STEP); // boulder into the hole
+        step(&mut g, GbButton::Down, 3); // the push starts (M810)
+        wait_for_the_push(&mut g); // boulder into the hole
         assert_ne!(
             g.flags.get("FLAG_HIDE_SEAFOAM_B4F_BOULDER_1"),
             Some(true),
@@ -57278,6 +57524,13 @@ impl FireRedGame {
             running.retain_mut(|task| task.tick(self));
             self.movements = running;
         }
+        // A Strength push's landing (`DoBoulderFinish`,
+        // src/field_player_avatar.c:1445-1456): the boulder's own step is over,
+        // so the persisted move — and a fall through a hole or a Victory Road
+        // switch — lands now.
+        if self.boulder_push.is_some() && self.movements.is_empty() {
+            self.finish_boulder_push();
+        }
         self.tick_cutscene();
         // A `special`'s overlay (M576) is polled **before** the script context,
         // the order the ROM's own frame has (`RunTasks()` runs its menu tasks
@@ -61592,6 +61845,21 @@ impl FireRedGame {
 
         // NPCs wander while the player is free to move.
         self.tick_npcs();
+        // The push's own clocks (M810): the dust puff runs eight frames a
+        // picture (`sAnim_GroundImpactDust`) and the player's walk-in-place is
+        // sixteen frames (`DoBoulderDust`).
+        if let Some(d) = self.dust.as_mut() {
+            d.frame += 1;
+            if d.frame >= DUST_FRAMES {
+                self.dust = None;
+            }
+        }
+        if let Some((_, left)) = self.player_in_place.as_mut() {
+            *left = left.saturating_sub(1);
+            if *left == 0 {
+                self.player_in_place = None;
+            }
+        }
 
         // The bicycle has no field shortcut: the ROM's only way onto it is the
         // bag's USE (`FieldUseFunc_Bike`), the registered item and the Cycling
@@ -61655,7 +61923,11 @@ impl FireRedGame {
         // touches (`sLockFieldControls` stops the pad, src/field_control_avatar.c).
         let forced_step = self.player_script_dir.is_some();
         let hopping = airborne || self.ledge_hop.is_some();
-        let buttons_off = hopping || self.script_lock;
+        // `DoBoulderDust` locks the field for the push's own 16 frames
+        // (`gPlayerAvatar.preventStep = TRUE` + `LockPlayerFieldControls`,
+        // src/field_player_avatar.c:1424-1425): the pad is dead while the
+        // player walks in place.
+        let buttons_off = hopping || self.script_lock || self.player_in_place.is_some();
         let held = if buttons_off {
             None
         } else {
@@ -62001,6 +62273,10 @@ impl FireRedGame {
         // Pass 2: NPCs and the player (drawn back-to-front by y so sprites
         // overlap correctly).
         self.draw_npcs(fb, cam_x, cam_y);
+        // The push's dust sits on the tile the boulder left, under the player
+        // (`UpdateJumpImpactEffect` → `SetObjectSubpriorityByElevation`, so it
+        // rides the objects' own ordering).
+        self.draw_dust(fb, cam_x, cam_y);
         let player_hidden = self.warp_anim.as_ref().is_some_and(|w| w.player_hidden());
         if !player_hidden {
             self.draw_player(fb, cam_x, cam_y);
