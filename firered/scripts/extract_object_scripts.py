@@ -134,6 +134,7 @@ SPECIALS = frozenset(
     BackupHelpContext
     RestoreHelpContext
     Script_SetHelpContext
+    SetHelpContextForMap
     SetUsedPkmnCenterQuestLogEvent
     IsPlayerNotInTrainerTowerLobby
     BufferUnionRoomPlayerName
@@ -166,6 +167,10 @@ SPECIALS = frozenset(
     UpdatePickStateFromSpecialVar8005
     SpawnCameraObject
     RemoveCameraObject
+    AnimatePcTurnOn
+    AnimatePcTurnOff
+    BedroomPC
+    PlayerPC
     AnimateTeleporterHousing
     AnimateTeleporterCable
     ChangePokemonNickname

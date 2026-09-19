@@ -1073,6 +1073,70 @@ fn hatch_fade(fb: &mut FrameBuffer, fade: u8, white: bool) {
 }
 
 impl FireRedGame {
+    /// The tile the PC sits on: the one the player faces
+    /// (`PcTurnOnUpdateMetatileId`'s switch, src/field_specials.c:243-281) —
+    /// north is `(0, -1)`, west `(-1, -1)`, east `(+1, -1)`, and the ROM's
+    /// switch has no south case, so that direction leaves the tile as it is.
+    fn pc_screen_tile(&self) -> (i32, i32) {
+        let (x, y) = self.actor.tile();
+        match self.actor.facing() {
+            Direction::Up => (x, y - 1),
+            Direction::Left => (x - 1, y - 1),
+            Direction::Right => (x + 1, y - 1),
+            Direction::Down => (x, y),
+        }
+    }
+
+    /// `METATILE_*_PC{On,Off}`: `gSpecialVar_0x8004` 0 is the generic machine,
+    /// 1/2 the player's own.
+    fn pc_metatile(&self, on: bool) -> u16 {
+        match (self.vars.get("VAR_0x8004"), on) {
+            (0, false) => 0x062,
+            (0, true) => 0x063,
+            (_, false) => 0x28F,
+            (_, true) => 0x28A,
+        }
+    }
+
+    /// `MapGridSetMetatileIdAt(…, id | MAPGRID_COLLISION_MASK)`: the screen's
+    /// tile keeps its elevation and is solid either way.
+    fn write_pc_screen(&mut self, on: bool) {
+        let (x, y) = self.pc_screen_tile();
+        let old = self.map.block_at(x, y);
+        let id = self.pc_metatile(on);
+        self.map.set_block(x, y, (id & 0x3FF) | (old & 0xF000) | 0xC00);
+    }
+
+    /// `special AnimatePcTurnOn` (src/field_specials.c:212-222).
+    fn start_pc_turn_on(&mut self) {
+        if self.pc_anim.is_none() {
+            self.pc_anim = Some((0, 0));
+        }
+    }
+
+    /// `special AnimatePcTurnOff` (:281-330): a single write, no task.
+    fn animate_pc_turn_off(&mut self) {
+        self.write_pc_screen(false);
+    }
+
+    /// One frame of `Task_AnimatePcTurnOn` (:225-240): every six frames the
+    /// screen flips — state 0 lights it, 1 darkens it, … and state 4 leaves it
+    /// lit before the task destroys itself.
+    fn tick_pc_anim(&mut self) {
+        let Some((mut state, mut timer)) = self.pc_anim.take() else {
+            return;
+        };
+        if timer == 6 {
+            self.write_pc_screen(state & 1 == 0);
+            timer = 0;
+            state += 1;
+            if state == 5 {
+                return; // `DestroyTask`
+            }
+        }
+        self.pc_anim = Some((state, timer + 1));
+    }
+
     /// `FadeScreen` (src/field_weather.c:691-757): the mode picks the direction
     /// and the colour, the step starts at the near end (0 when fading in, 16
     /// when fading out), and `delay` is `fadescreenspeed`'s frames-per-step
@@ -8961,6 +9025,10 @@ pub struct FireRedGame {
     /// `fadescreen`'s own blend (`gPaletteFade`, src/palette.c:400-430): the
     /// mode, the 0..=16 step and the frames left in this step (M761).
     screen_fade: Option<ScreenFade>,
+    /// `special AnimatePcTurnOn`'s task (`Task_AnimatePcTurnOn`,
+    /// src/field_specials.c:212-240): the PC's screen flickers on/off every six
+    /// frames for five states, ending lit (M763).
+    pc_anim: Option<(u8, u8)>,
     /// Trainer sight ritual in progress (see [`SightAnim`]).
     sight_anim: Option<SightAnim>,
     /// The wild encounter's own opening (`CreateBattleStartTask(
@@ -9366,6 +9434,7 @@ money: 3000,
             fade_level: 0.0,
             fade_color: (0.0, 0.0, 0.0),
             screen_fade: None,
+            pc_anim: None,
             encounter_intro: None,
             trainer_intro: None,
             sight_anim: None,
@@ -13779,7 +13848,10 @@ money: 3000,
             ScriptWait::Overlay => {
                 // The overlay's own exit callback is what resumes the script
                 // (`ScriptContext_Enable`, M576).
-                if self.script_overlay.is_some() || self.menu.is_some() {
+                if self.script_overlay.is_some()
+                    || self.menu.is_some()
+                    || self.pc_menu.is_some()
+                {
                     self.script_run = Some(run);
                     return;
                 }
@@ -14430,10 +14502,16 @@ money: 3000,
                     // sets three GCN-link flags — the port has no GCN link, so
                     // there is nothing to unlock.
                 }
-                "BackupHelpContext" | "RestoreHelpContext" | "Script_SetHelpContext" => {
-                    // The help system's context stack (`HELPCONTEXT_PC_MISC`):
-                    // the port has no in-game help viewer, so the rating
-                    // scene's context juggling is a no-op.
+                "BackupHelpContext"
+                | "RestoreHelpContext"
+                | "Script_SetHelpContext"
+                | "SetHelpContextForMap" => {
+                    // The help system's context stack (`HELPCONTEXT_PC_MISC`,
+                    // `HELPCONTEXT_BEDROOM_PC`): the port has no in-game help
+                    // viewer, so the rating scene's and the PC's context
+                    // juggling is a no-op (`SetHelpContextForMap` =
+                    // `SetHelpContext(MapHeader_GetHelpContext)`,
+                    // src/help_system.c, M763).
                 }
                 "EnableNationalPokedex" => {
                     // `EnableNationalPokedex` (src/event_data.c:99-104): the
@@ -14983,6 +15061,21 @@ money: 3000,
                 // `CloseLink` (M578), there is nothing for it to open: the
                 // scripts that call it run on and the world is untouched.
                 "EnterColosseumPlayerSpot" => {}
+                // The PC's screen (`special AnimatePcTurnOn` /
+                // `AnimatePcTurnOff`, src/field_specials.c:212-330): the tile
+                // the player faces takes the PC's own metatile — the player's
+                // own machine for `gSpecialVar_0x8004` 1/2, the plain one for
+                // 0 (include/constants/metatile_labels.h:5-6,74-75).
+                "AnimatePcTurnOn" => self.start_pc_turn_on(),
+                "AnimatePcTurnOff" => self.animate_pc_turn_off(),
+                // `BedroomPC` / `PlayerPC` (src/player_pc.c:151-170): the item
+                // storage screen (`CreatePCMenu`), which the script waits on
+                // (`waitstate`).
+                "BedroomPC" | "PlayerPC" => {
+                    self.pc_menu = Some(PcMenu::new());
+                    run.wait = ScriptWait::Overlay;
+                    return ScriptFlow::Wait;
+                }
                 // `SpawnCameraObject` / `RemoveCameraObject`
                 // (src/field_specials.c:318-332): the scene's camera object —
                 // `SpawnSpecialObjectEventParameterized(OBJ_EVENT_GFX_YOUNGSTER,
@@ -30629,6 +30722,64 @@ mod tests {
         );
     }
 
+    /// 玩家房间那台 PC（`PalletTown_PlayersHouse_2F_EventScript_PC`）：
+    /// `special AnimatePcTurnOn`（`Task_AnimatePcTurnOn`，src/field_specials.c:
+    /// 212-240）每 6 帧把屏幕翻一次、五个状态后停在**亮**，`playse SE_PC_ON` +
+    /// 一句"开机了"，然后 `special BedroomPC`（src/player_pc.c:151-161）开物品存储
+    /// 屏，`waitstate` 等它关掉（M763）。
+    #[test]
+    fn the_bedroom_pc_flickers_on_and_opens_the_storage() {
+        let mut g = game_on("PalletTown_PlayersHouse_2F", 1, 2);
+        // 地图自己那块是"灭"的玩家 PC（`PlayersPCOff` 0x28F + 碰撞位），动画在它
+        // 与 `PlayersPCOn`（0x28A）之间闪。
+        assert_eq!(g.map.block_at(1, 1) & 0x3FF, 0x28F, "the PC starts off");
+        press(&mut g, GbButton::Up); // the PC at (1,1)
+        press(&mut g, GbButton::A);
+        assert!(g.pc_anim.is_some(), "the flicker task started");
+        assert_eq!(g.vars.get("VAR_0x8004"), 1, "the player's own machine");
+        // 第一次闪（第 7 帧左右）先把屏幕点亮。
+        idle_frames(&mut g, 8);
+        assert_eq!(g.map.block_at(1, 1) & 0x3FF, 0x28A, "lit on the first state");
+        assert_ne!(g.map.block_at(1, 1) & 0xC00, 0, "and solid");
+        // 五次之后任务自毁，屏幕停在亮的那块。
+        idle_frames(&mut g, 40);
+        assert!(g.pc_anim.is_none(), "five states is the whole flicker");
+        assert_eq!(g.map.block_at(1, 1) & 0x3FF, 0x28A, "and it ends lit");
+        // 开机那句之后 `BedroomPC` 开存储屏，脚本被 `waitstate` 按住。
+        until_dialogue(&mut g, 120);
+        let said = drive_scene_pressing(&mut g, 400);
+        assert!(
+            said.iter().any(|t| t.contains("booted up")),
+            "the boot line: {said:?}"
+        );
+        assert!(g.pc_menu.is_some(), "the item storage screen is up");
+        assert!(
+            matches!(g.script_run.as_ref().map(|r| r.wait.clone()), Some(ScriptWait::Overlay)),
+            "the script waits on it"
+        );
+        // 关掉菜单：B 问「继续吗」→ Down + A 选 NO（离开）→ 关机链跑完
+        // （`FieldTask_ReturnToPcMenu`，M654 记的那 87 帧）。
+        press(&mut g, GbButton::B);
+        assert_eq!(g.pc_menu.as_ref().unwrap().leaving, Some(0), "the prompt asks");
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A);
+        for _ in 0..400 {
+            if g.pc_menu.is_none() {
+                break;
+            }
+            // 关机链自己走帧，B 在这段里被吞掉（参考 M654 的用例）。
+            press(&mut g, GbButton::B);
+        }
+        assert!(g.pc_menu.is_none(), "the storage screen closed");
+        for _ in 0..60 {
+            if g.script_run.is_none() {
+                break;
+            }
+            idle_frames(&mut g, 1);
+        }
+        assert!(g.script_run.is_none(), "the PC's own script ends");
+    }
+
     /// 常磐市学校的黑板（`ViridianCity_School_EventScript_Blackboard`）：
     /// `multichoicegrid 7, 1, MULTICHOICE_TRAINER_SCHOOL_WHITEBOARD, 3, FALSE`
     /// 把六条状态说明排成 3 列 2 行（`ScriptMenu_MultichoiceGrid`，
@@ -32661,6 +32812,7 @@ mod tests {
             "BackupHelpContext",
             "RestoreHelpContext",
             "Script_SetHelpContext",
+            "SetHelpContextForMap",
             "GetProfOaksRatingMessage",
             // `specialvar VAR_RESULT, HasAllMons` — handled in the
             // `specialvar` arm, listed here for the same audit.
@@ -53480,6 +53632,8 @@ impl FireRedGame {
         self.tick_teleporter_anim();
         // `fadescreen`'s palette blend steps here too (M761).
         self.tick_screen_fade();
+        // The PC's own turn-on flicker (`Task_AnimatePcTurnOn`, M763).
+        self.tick_pc_anim();
         // Tower run clock: every frame of play advances the timer, except
         // while the run is parked at the owner (`GetOwnerState` disables the
         // VBlank counter, `TrainerTowerResumeTimer` only re-arms it while

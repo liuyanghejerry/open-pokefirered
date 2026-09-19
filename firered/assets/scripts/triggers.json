@@ -1,6 +1,6 @@
 {
  "compiled": 491,
- "runnable": 472,
+ "runnable": 473,
  "scripts": {
   "BattleColosseum_2P_EventScript_PlayerSpot0": {
    "gap": null,
@@ -20803,8 +20803,8 @@
    }
   },
   "PalletTown_PlayersHouse_2F_EventScript_PC": {
-   "gap": "special AnimatePcTurnOn",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
