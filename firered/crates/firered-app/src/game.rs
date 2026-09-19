@@ -14863,15 +14863,19 @@ money: 3000,
             }
             "playmoncry" => {
                 // `playmoncry SPECIES, CRY_MODE`: the port's bus takes the
-                // species' name and the mode (`cries::cry` is the table).
-                let species = arg(0);
-                if firered_data::cries::cry(species).is_some() {
+                // species' name and the mode (`cries::cry` is the table). The
+                // species may also arrive as a number or a var — the Route 5
+                // day care's lines play the cry of `VAR_0x8005`, which
+                // `GetSelectedMonNicknameAndSpecies` answered with a species id
+                // (M768) — so the token goes through `species_token`.
+                let species = self.species_token(arg(0));
+                if firered_data::cries::cry(&species).is_some() {
                     let mode = match arg(1) {
                         "CRY_MODE_WEAK" => firered_data::cries::CryMode::Weak,
                         "CRY_MODE_FAINT" => firered_data::cries::CryMode::Faint,
                         _ => firered_data::cries::CryMode::Normal,
                     };
-                    self.sfx.cry(species, mode, 0);
+                    self.sfx.cry(&species, mode, 0);
                 }
             }
             "special" => match arg(0) {
@@ -15309,6 +15313,17 @@ money: 3000,
                     self.open_party_pick(
                         crate::battle::PartyPick::ScriptChooseMon,
                         "Choose a POKéMON.",
+                    );
+                    self.script_overlay = Some(ScriptOverlay::PartyPick);
+                }
+                // `ChooseSendDaycareMon` (src/daycare.c:1556-1560 →
+                // `ChooseMonForDaycare`): the day care's own "which one?"
+                // page — the same machinery, and the chosen slot is what
+                // `PutMonInRoute5Daycare` reads out of VAR_0x8004 (M768).
+                "ChooseSendDaycareMon" => {
+                    self.open_party_pick(
+                        crate::battle::PartyPick::ScriptChooseMon,
+                        "Which POKéMON should I raise?",
                     );
                     self.script_overlay = Some(ScriptOverlay::PartyPick);
                 }
@@ -19151,6 +19166,122 @@ money: 3000,
             }
             // `CalculatePlayerPartyCount` (src/pokemon.c:3743-3752).
             "CalculatePlayerPartyCount" => self.party.len() as u16,
+            // ── M768: the Route 5 day care's own specials
+            // (data/scripts/day_care.inc) ──
+            // `CountPartyNonEggMons` (src/pokemon.c): the deposit asks for one
+            // mon to spare, so the gate counts everything but the eggs.
+            "CountPartyNonEggMons" => self.party.iter().filter(|m| !m.is_egg).count() as u16,
+            // `CountPartyAliveNonEggMons_IgnoreVar0x8004Slot`
+            // (src/pokemon_storage_system_menu.c:171-174 →
+            // `CountPartyAliveNonEggMonsExcept(gSpecialVar_0x8004)`): the
+            // "what will you battle with?" guard — the mon being handed over
+            // does not count towards the party's survivors.
+            "CountPartyAliveNonEggMons_IgnoreVar0x8004Slot" => {
+                let skip = self.vars.get("VAR_0x8004") as usize;
+                self.party
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, m)| *i != skip && !m.is_egg && m.hp > 0)
+                    .count() as u16
+            }
+            // `IsThereMonInRoute5Daycare` (src/daycare.c:1575-1581): the
+            // counter's own "is a mon boarded?" read.
+            "IsThereMonInRoute5Daycare" => u16::from(self.daycare.is_some()),
+            // `GetSelectedMonNicknameAndSpecies` (src/daycare.c:1216-1220):
+            // the cry cue before the hand-over — the chosen slot's nickname
+            // into `gStringVar1`, and the *species id* is the answer
+            // (`playmoncry VAR_0x8005` plays it).
+            "GetSelectedMonNicknameAndSpecies" => {
+                let slot = self.vars.get("VAR_0x8004") as usize;
+                let mon = self.party.get(slot).cloned();
+                self.script_strings[0] =
+                    mon.as_ref().map(|m| m.display_name().to_string()).unwrap_or_default();
+                mon.as_ref()
+                    .and_then(|m| self.pokedex.national_no(&m.species))
+                    .unwrap_or(0)
+            }
+            // `PutMonInRoute5Daycare` (src/daycare.c:1563-1567 →
+            // `StorePokemonInDaycare`, :425-447): the mon leaves the party
+            // for the slot and its steps reset. (The ROM moves the mail into
+            // the slot's own mailbox because a boxed mon cannot hold it; the
+            // port's slot keeps the whole mon, so the mail rides along.)
+            "PutMonInRoute5Daycare" => {
+                let slot = self.vars.get("VAR_0x8004") as usize;
+                if slot < self.party.len() {
+                    let mon = self.party.remove(slot);
+                    self.daycare = Some(firered_data::DaycareSlot { mon, steps: 0 });
+                }
+                0
+            }
+            // `GetNumLevelsGainedForRoute5DaycareMon` (src/daycare.c:1583-1586
+            // → `GetNumLevelsGainedForDaycareMon`, :570-576): the level count
+            // is the answer and the two strings the lines read come with it
+            // (`gStringVar1` nickname, `gStringVar2` the count).
+            "GetNumLevelsGainedForRoute5DaycareMon" => {
+                let (levels, nick) = match self.daycare.clone() {
+                    Some(slot) => (self.daycare_levels_gained(&slot), slot.mon.display_name().to_string()),
+                    None => (0, String::new()),
+                };
+                self.script_strings[0] = nick;
+                self.script_strings[1] = levels.to_string();
+                levels as u16
+            }
+            // `GetCostToWithdrawRoute5DaycareMon` (src/daycare.c:1569-1573 →
+            // `GetDaycareCostForSelectedMon`, :578-587): `100 + 100 * levels`
+            // into `gSpecialVar_0x8005`, with the same two strings.
+            "GetCostToWithdrawRoute5DaycareMon" => {
+                let (cost, nick) = match self.daycare.clone() {
+                    Some(slot) => (
+                        100 + 100 * self.daycare_levels_gained(&slot),
+                        slot.mon.display_name().to_string(),
+                    ),
+                    None => (100, String::new()),
+                };
+                self.vars.set("VAR_0x8005", cost as u16);
+                self.script_strings[0] = nick;
+                self.script_strings[1] = cost.to_string();
+                0
+            }
+            // `IsEnoughForCostInVar0x8005` (src/money.c:63-66).
+            "IsEnoughForCostInVar0x8005" => {
+                u16::from(self.money >= self.vars.get("VAR_0x8005") as u32)
+            }
+            // `SubtractMoneyFromVar0x8005` (src/money.c:68-71).
+            "SubtractMoneyFromVar0x8005" => {
+                let cost = self.vars.get("VAR_0x8005") as u32;
+                self.money = self.money.saturating_sub(cost);
+                0
+            }
+            // `TakePokemonFromRoute5Daycare` (src/daycare.c:1588-1591 →
+            // `TakeSelectedPokemonFromDaycare`, :508-536): the steps become
+            // exp, the mon lands in the party and its *species* is the answer
+            // (the scripts feed it to `playmoncry`). The fee is the script's
+            // own business — it asked the cost and took the money before this
+            // special runs.
+            "TakePokemonFromRoute5Daycare" => match self.daycare.take() {
+                Some(slot) => {
+                    let species = self.pokedex.national_no(&slot.mon.species).unwrap_or(0);
+                    let growth = firered_data::Growth::load();
+                    let before = slot.mon.level;
+                    let mut mon = slot.mon;
+                    mon.exp = mon.exp.saturating_add(slot.steps);
+                    let mut target = before;
+                    while target < 100
+                        && growth.exp_for_level(&mon.species, target + 1) <= mon.exp
+                    {
+                        target += 1;
+                    }
+                    if target > before {
+                        growth.apply_level_up(&mut mon, &self.pokedex, target);
+                    }
+                    self.script_strings[0] = mon.display_name().to_string();
+                    self.party.push(mon);
+                    species
+                }
+                // Nothing boarded: the script never asks, and the answer
+                // nobody reads is SPECIES_NONE.
+                None => 0,
+            },
             // `IsNationalPokedexEnabled` (src/event_data.c:107-115): the
             // "upgraded" magic pair plus the flag.
             "IsNationalPokedexEnabled" => u16::from(
@@ -19790,9 +19921,25 @@ money: 3000,
         self.notice = Some("Deposited at the Day-Care! (¥100 per level)".into());
     }
 
+    /// `GetNumLevelsGainedFromSteps` (src/daycare.c:556-568): the boarded mon's
+    /// `steps` are exp (`TakeSelectedPokemonFromDaycare`'s own
+    /// `exp + daycareMon->steps`, :520), and the answer is the level that exp
+    /// buys. `None` when nothing is boarded.
+    fn daycare_levels_gained(&self, slot: &firered_data::DaycareSlot) -> u32 {
+        let growth = firered_data::Growth::load();
+        let before = slot.mon.level;
+        let exp = slot.mon.exp.saturating_add(slot.steps);
+        let mut target = before;
+        while target < 100 && growth.exp_for_level(&slot.mon.species, target + 1) <= exp {
+            target += 1;
+        }
+        (target - before) as u32
+    }
+
     /// Settle a pickup: steps → exp (daycare.c:520), level from that exp
-    /// (GetLevelAfterDaycareSteps), fee ¥100 per gained level. Err hands
-    /// the slot back untouched when the fee can't be paid.
+    /// (`GetLevelAfterDaycareSteps`), fee `100 + 100 * levels`
+    /// (`GetDaycareCostForSelectedMon`, :578-587). Err hands the slot back
+    /// untouched when the fee can't be paid.
     fn settle_pickup_with_fee(
         &mut self,
         mut slot: firered_data::DaycareSlot,
@@ -19807,8 +19954,8 @@ money: 3000,
             target += 1;
         }
         let levels = target - before;
-        let fee = levels as u32 * 100;
-        if fee > 0 && self.money < fee {
+        let fee = 100 + 100 * levels as u32;
+        if self.money < fee {
             self.notice = Some(format!("Fee is ¥{} — not enough!", fee));
             return Err(slot);
         }
@@ -33386,6 +33533,9 @@ mod tests {
             "DisableMsgBoxWalkaway",
             "ChoosePartyMon",
             "ChooseMonForMoveTutor",
+            // M768: the day care's own party page (its value-answering half
+            // lives in `value_special`).
+            "ChooseSendDaycareMon",
             "CreateInGameTradePokemon",
             "DoInGameTradeScene",
             "DrawSeagallopDestinationMenu",
@@ -43718,6 +43868,90 @@ mod tests {
         assert!(!g.double_battle.as_ref().unwrap().messages.is_empty());
     }
 
+    /// M768: the Route 5 counter runs its corpus script now
+    /// (`Route5_PokemonDayCare_EventScript_DaycareMan`, data/scripts/
+    /// day_care.inc) — the ask, `ChooseSendDaycareMon`'s own party page, the
+    /// cry, `PutMonInRoute5Daycare`, and on the way back the "grew by N
+    /// levels" lines, the `100 + 100 * levels` fee, `SubtractMoneyFromVar0x8005`
+    /// and `TakePokemonFromRoute5Daycare`.
+    #[test]
+    fn route5_daycare_runs_from_the_corpus() {
+        let mut g = game_on("Route5_PokemonDayCare", 4, 5);
+        // One mon to spare: the deposit's own guard wants two, and the party
+        // page opens on the lead, which is the one the test hands over.
+        g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 8, &["TACKLE"]));
+        let lead = g.party[0].clone();
+        press(&mut g, GbButton::Up); // face the man at (4,4)
+        press(&mut g, GbButton::A); // his script starts
+        let mut saw_ask = false;
+        let mut saw_which = false;
+        let mut chose = false;
+        for _ in 0..600 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let text = d.text();
+                saw_ask |= text.contains("Would you like me to raise");
+                saw_which |= text.contains("Which POKéMON should I raise");
+                press(&mut g, GbButton::A);
+                continue;
+            }
+            if g.menu.is_some() {
+                // `ChooseSendDaycareMon`'s page: A takes the lead.
+                press(&mut g, GbButton::A);
+                chose = true;
+                continue;
+            }
+            if g.script_run.is_none() {
+                break;
+            }
+            idle_frames(&mut g, 1);
+        }
+        assert!(saw_ask, "the corpus ask is the box");
+        assert!(saw_which, "the corpus pick line");
+        assert!(chose, "the party page ran");
+        assert_eq!(g.party.len(), 1, "the mon left the party");
+        let slot = g.daycare.as_ref().expect("boarded");
+        assert_eq!(slot.mon.species, lead.species, "the page's own pick");
+        assert_eq!(slot.mon.nickname, lead.nickname);
+        assert_eq!(slot.steps, 0, "the slot's own counter starts at zero");
+        assert_eq!(g.game_stats.get("GAME_STAT_USED_DAYCARE"), 1, "incrementgamestat");
+        // Steps become exp: let the mon grow, then pick it up.
+        for _ in 0..5000 {
+            g.daycare_step_tick();
+        }
+        let levels = g.daycare_levels_gained(g.daycare.as_ref().unwrap());
+        assert!(levels >= 1, "the boarded mon grew ({levels})");
+        let fee = 100 + 100 * levels as u32;
+        let money_before = g.money;
+        press(&mut g, GbButton::A); // the check-on-mon branch
+        let mut saw_grown = false;
+        let mut saw_fee = false;
+        for _ in 0..600 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let text = d.text();
+                // Both lines ride the specials' own string buffers: the level
+                // line's `{STR_VAR_2}` is the count, the fee line's is the cost.
+                saw_grown |= text.contains(&format!("grown by {levels}"));
+                saw_fee |= text.contains(&format!("You owe me ¥{fee}"));
+                press(&mut g, GbButton::A);
+                continue;
+            }
+            if g.script_run.is_none() {
+                break;
+            }
+            idle_frames(&mut g, 1);
+        }
+        assert!(saw_grown, "the \"grew by N levels\" line");
+        assert!(saw_fee, "the fee line, with {fee} in it");
+        assert!(g.daycare.is_none(), "the mon came back");
+        assert_eq!(g.party.len(), 2, "and it is in the party again");
+        assert_eq!(
+            g.party.last().unwrap().level,
+            lead.level + levels as u8,
+            "the steps' exp landed on its level"
+        );
+        assert_eq!(g.money, money_before - fee, "the fee is 100 + 100 * levels");
+    }
+
     /// M321: the breeding chain end-to-end — two mons board at the Four
     /// Island day-care, steps roll compatibility for an egg (0/20/50/70
     /// score vs rand%100), the egg lands in the party and hatches after
@@ -47525,42 +47759,43 @@ mod tests {
     }
 
     /// Day-Care: deposit the last mon, steps become EXP on pickup
-    /// (daycare.c:520), fee ¥100 per level gained.
+    /// (daycare.c:520), fee `100 + 100 * levels` (`GetDaycareCostForSelectedMon`,
+    /// :578-587). Route 5's corpus script has its own test (M768); this one
+    /// drives the **hand-written** counter routine the Four Island day care
+    /// still falls back on.
     #[test]
     fn daycare_deposit_levels_and_pickup() {
-        let mut g = game_on("Route5_PokemonDayCare", 4, 5);
-        // Need a second mon to deposit (the daycare keeps one slot).
+        let mut g = game_on("FourIsland_PokemonDayCare", 6, 6);
+        // Need a second mon to deposit (the day care keeps one slot).
         g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]));
-        // Deposit the last party mon.
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
+        g.daycare_interact(); // deposit the last party mon
         assert!(g.daycare.is_some(), "mon deposited");
         assert_eq!(g.party.len(), 1, "last mon boarded");
         let species = g.daycare.as_ref().unwrap().mon.species.clone();
         // Every completed step stores one potential EXP point.
-        step(&mut g, GbButton::Down, STEP);
-        step(&mut g, GbButton::Up, STEP);
+        g.daycare_step_tick();
+        g.daycare_step_tick();
         assert_eq!(g.daycare.as_ref().unwrap().steps, 2);
         // Force 250 stored steps: exp 135 + 250 = 385 → level 8 for a
         // MEDIUM_SLOW Pidgey (lv8 needs 314, lv9 needs 419): 3 levels,
-        // ¥300 fee.
+        // 100 + 100 * 3 = ¥400.
         g.daycare.as_mut().unwrap().steps = 250;
-        press(&mut g, GbButton::A);
+        g.daycare_interact();
         assert!(g.daycare.is_none(), "picked up");
         assert_eq!(g.party.len(), 2);
-        assert_eq!(g.money, 3000 - 300, "300 fee for 3 levels");
+        assert_eq!(g.money, 3000 - 400, "100 + 100 * 3 levels");
         let mon = g.party.last().unwrap();
         assert_eq!(mon.species, species);
         assert_eq!(mon.level, 8, "3 levels from 5");
         assert_eq!(mon.exp, 385, "steps carried into exp");
         // Save/load keeps the day-care slot.
-        let mut g2 = game_on("Route5_PokemonDayCare", 4, 5);
+        let mut g2 = game_on("FourIsland_PokemonDayCare", 6, 6);
         g2.daycare = Some(firered_data::DaycareSlot {
             mon: firered_data::Mon::new(&g2.pokedex, "PIDGEY", 5, &["TACKLE"]),
             steps: 12,
         });
         let save = g2.to_save();
-        let mut g3 = FireRedGame::new("Route5_PokemonDayCare").unwrap();
+        let mut g3 = FireRedGame::new("FourIsland_PokemonDayCare").unwrap();
         g3.load_save(&save);
         assert_eq!(g3.daycare.as_ref().unwrap().steps, 12);
     }
@@ -57880,7 +58115,17 @@ impl FireRedGame {
                 // `ttower_checkfinaltime` themselves. The compiled scripts run
                 // through `start_object_script` below.
                 // Day-Care man: deposit / pick up the boarded mon.
+                // Day-Care man: the corpus script drives the Route 5 counter
+                // now (M768) — the ask, the party page's own chooser, the cry,
+                // the "grew by N levels" lines, the fee
+                // (`data/scripts/day_care.inc`). Four Island's woman still has
+                // her own gaps (`IsEnoughForCostInVar0x8005` now lands, but her
+                // two-slot lines need `GetDaycareMonNicknames`), so the
+                // hand-written routine stays as that fallback.
                 if self.npcs[i].is_daycare_man {
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     self.daycare_interact();
                     return;
                 }

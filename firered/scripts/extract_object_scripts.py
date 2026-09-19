@@ -209,6 +209,17 @@ SPECIALS = frozenset(
     StartOldManTutorialBattle
     DoPokemonLeagueLightingEffect
     ForcePlayerOntoBike
+    CountPartyNonEggMons
+    CountPartyAliveNonEggMons_IgnoreVar0x8004Slot
+    ChooseSendDaycareMon
+    GetSelectedMonNicknameAndSpecies
+    IsThereMonInRoute5Daycare
+    PutMonInRoute5Daycare
+    GetNumLevelsGainedForRoute5DaycareMon
+    GetCostToWithdrawRoute5DaycareMon
+    IsEnoughForCostInVar0x8005
+    SubtractMoneyFromVar0x8005
+    TakePokemonFromRoute5Daycare
     EnterColosseumPlayerSpot
     GetPlayerFacingDirection
     """.split()
