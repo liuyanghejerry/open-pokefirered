@@ -17935,6 +17935,16 @@ money: 3000,
             self.museum_ticket_ask();
             return true;
         }
+        // The ship and tower rival rows run from the compiled table now (M782):
+        // `SSAnne_2F_Corridor`'s three tiles (`setvar VAR_TEMP_1`, `playse
+        // SE_EXIT`, `addobject`, the walk-in and the `VAR_STARTER_MON` battle,
+        // `MUS_RIVAL_EXIT` and the leave) and `PokemonTower_2F`'s two (the
+        // exclamation + `Delay48` pair, the same battle shape).
+        if matches!(self.map.name(), "SSAnne_2F_Corridor" | "PokemonTower_2F")
+            && firered_data::object_scripts::is_trigger_runnable(script)
+        {
+            return self.start_script(script, None);
+        }
         // The rival's walk-on challenges on the ship, in the tower and at
         // Silph Co (`SSAnne_2F_Corridor/scripts.inc:4-22`,
         // `PokemonTower_2F/scripts.inc:8-20`, `SilphCo_7F/scripts.inc:20-33`,
@@ -22169,7 +22179,6 @@ money: 3000,
         // The ship rival (scriptless object) stands on the captain's door
         // facing a wall; in FRLG his challenge steps you as you climb the
         // cabin stairs — face him down the approach corridor.
-        ("SSAnne_2F_Corridor", 30, 2, "RIVAL_SS_ANNE_CHARMANDER", Direction::Down, 2),
         // League champion (scriptless): Blue waits at the top of the tower.
         ("PokemonLeague_ChampionsRoom", 6, 8, "CHAMPION_FIRST_CHARMANDER", Direction::Down, 2),
         // Rocket Hideout B4F Giovanni (script bound): the Silph Scope lands
@@ -22182,7 +22191,6 @@ money: 3000,
         ("SilphCo_7F", 2, 6, "RIVAL_SILPH_CHARMANDER", Direction::Up, 2),
         // Pokémon Tower 2F rival (scriptless, trigger tiles (16,6)/(17,5)
         // around his spot at (16,5); FRLG RivalTriggerDown/Right).
-        ("PokemonTower_2F", 16, 5, "RIVAL_POKEMON_TOWER_CHARMANDER", Direction::Down, 2),
         // Three Island bike gang (FRLG BikerArgumentScene): goons ×3 then
         // Paxton, all talk-triggered (trainerbattle_no_intro); the whole
         // gang leaves town once the four fall (see bikers_gone).
@@ -32787,14 +32795,18 @@ mod tests {
         // 1F (3,8) up-stair -> 2F corridor.
         g.teleport(3, 9);
         step(&mut g, GbButton::Up, STEP);
-        // Rival Blue guards the captain's door at (30,2); his sight looks
-        // down the cabin stairs: standing at (30,4) triggers the challenge.
-        g.teleport(30, 4);
+        // Rival Blue waits behind the captain's door at (30,2); his own row at
+        // (30,6) walks him in (M782), so step onto it and drive the scene.
         let mut input = InputState::new();
-        input.begin_frame();
-        g.update(&input);
-        pump_sight(&mut g);
-        g.battle.as_ref().expect("rival sight battle on the ship");
+        g.teleport(30, 7);
+        step(&mut g, GbButton::Up, STEP); // onto (30,6)
+        for _ in 0..900 {
+            if g.battle.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        g.battle.as_ref().expect("the ship rival's row starts his battle");
         assert_eq!(
             g.battle.as_ref().unwrap().trainer_id.as_deref(),
             Some("RIVAL_SS_ANNE_CHARMANDER")
@@ -32819,6 +32831,10 @@ mod tests {
             }
         }
         assert!(g.battle.is_none(), "rival battle must finish");
+        // The row's tail still holds the field (`lockall` from the trigger
+        // waits for its own `releaseall`, M782): his post-battle box, the
+        // `MUS_RIVAL_EXIT` walk and the `removeobject`.
+        let _ = drive_scene(&mut g, 900);
         // Blue left: the door at (30,2) is walkable now.
         g.teleport(30, 3);
         step(&mut g, GbButton::Up, STEP);
@@ -37811,17 +37827,18 @@ mod tests {
         assert!(g2.dialogue.is_none(), "bikes pass");
     }
 
-    /// Pokémon Tower 2F rival: walking into his sight (the trigger tiles by
-    /// the stairs) starts the tower battle.
+    /// Pokémon Tower 2F rival: his own row by the stairs (M782) — the
+    /// exclamation, the walk-in and the intro box — starts the tower battle.
     #[test]
     fn tower_rival_battles() {
         let mut g = game_on("PokemonTower_2F", 16, 8);
         step(&mut g, GbButton::Up, STEP); // (16,7)
-        step(&mut g, GbButton::Up, STEP); // (16,6) — trigger tile / sight line
-        let started = g.battle.is_some()
-            || g.pending_encounter.is_some();
-        if !started {
-            step(&mut g, GbButton::Up, STEP); // one more tile into his sight
+        step(&mut g, GbButton::Up, STEP); // (16,6) — the trigger tile
+        for _ in 0..900 {
+            if g.battle.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
         }
         assert!(
             g.battle.as_ref()
@@ -47380,40 +47397,46 @@ mod tests {
 
 
 
-    /// The rival walk-on rows on the ship, in the tower and at Silph Co: the
-    /// same battle the object script starts on A, triggered by the approach
-    /// tiles (`SSAnne_2F_Corridor/scripts.inc:4-22` and friends).
+    /// The rival walk-on rows on the ship and in the tower: their own trigger
+    /// rows now (M782) — the walk-in, the intro box and the `VAR_STARTER_MON`
+    /// battle all come from the compiled table.
     #[test]
     fn rival_walk_on_rows_start_the_same_battles() {
         let mut g = game_on("SSAnne_2F_Corridor", 30, 7);
         step(&mut g, GbButton::Up, STEP); // onto the rival's row at (30,6)
-        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("Long time no see!"), "{text}");
-        for _ in 0..30 {
+        let mut said: Vec<String> = Vec::new();
+        for _ in 0..900 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text().to_string();
+                if said.last() != Some(&t) {
+                    said.push(t);
+                }
+            }
             if g.battle.is_some() {
                 break;
             }
             press(&mut g, GbButton::A);
         }
+        let all = said.join(" | ");
+        assert!(all.contains("Bonjour!"), "{all}");
+        assert!(all.contains("Humph! At least you're raising"), "the tail: {all}");
         assert_eq!(
             g.battle.as_ref().and_then(|b| b.trainer_id.clone()).as_deref(),
             Some("RIVAL_SS_ANNE_CHARMANDER")
         );
-        // The tower's rival row likewise.
+        // The tower's rival row likewise: his `Common_Movement_ExclamationMark`
+        // + `Delay48` pair runs before the intro box.
         let mut g2 = game_on("PokemonTower_2F", 16, 7);
         step(&mut g2, GbButton::Up, STEP); // onto his row at (16,6)
-        for _ in 0..30 {
+        for _ in 0..900 {
             if g2.battle.is_some() {
                 break;
             }
-            if g2.dialogue.is_some() {
-                press(&mut g2, GbButton::A);
-            } else {
-                break;
-            }
+            press(&mut g2, GbButton::A);
         }
-        assert!(
-            g2.battle.is_some() || g2.pending_encounter.is_some(),
+        assert_eq!(
+            g2.battle.as_ref().and_then(|b| b.trainer_id.clone()).as_deref(),
+            Some("RIVAL_POKEMON_TOWER_CHARMANDER"),
             "the tower rival is reachable from his row too"
         );
     }
