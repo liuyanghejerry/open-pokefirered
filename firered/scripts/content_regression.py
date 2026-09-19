@@ -130,6 +130,15 @@ class Session:
             else:
                 self.g.step(3)
         require(self.g.st()["mode"] != "dialog", "the pickup box never closed")
+        # The scene hands the field back on its own `releaseall`, one
+        # `waitfanfare` (a *delay*) after the last box — a caller that walks
+        # straight into the next pickup would press into a locked field and see
+        # its `face` dropped (M795). Settle first.
+        for _ in range(120):
+            st = self.g.st()
+            if st["mode"] == "overworld" and not st.get("locked") and not st.get("script"):
+                break
+            self.g.step(4)
         return " ".join(" ".join(boxes).split()) if boxes else self.g.st().get("notice", "")
 
 
@@ -181,6 +190,26 @@ def ss_anne_departure(s):
     require("The ship set sail." in said,
             f"the harbour still boards? said {said!r}")
     s.observe("the pier answers the seagallop row")
+
+
+@case("ss-anne-cabin-items")
+def ss_anne_cabin_items(s):
+    """The S.S. ANNE's cabin items (M795): the item balls the m13 leg walks
+    past — 1F Room 2's TM31 (on the room's own bottom row: the approach is from
+    above), 2F Room 4's X_ATTACK and the kitchen's GREAT_BALL (both from below).
+    Each is the ROM's own `finditem` scene, and each sprite is gone afterwards
+    (its `FLAG_HIDE_*`)."""
+    g = s.g
+    for map_name, x, y, item, approach in (
+        ("SSAnne_1F_Room2", 5, 7, "TM31", "down"),
+        ("SSAnne_2F_Room4", 2, 4, "X_ATTACK", "up"),
+        ("SSAnne_Kitchen", 1, 10, "GREAT_BALL", "up"),
+    ):
+        said = s.take_itemball(map_name, x, y, item, approach=approach)
+        require(s.qty(item) >= 1, f"{item} was not picked up: {g.st()['bag']} ({said!r})")
+        require(not [n for n in g.d.npcs() if n.get("item") == item],
+                f"the {item} ball is still on the ground")
+        s.observe(f"{item} taken")
 
 
 @case("pallet-npc-dialogue-parity")
