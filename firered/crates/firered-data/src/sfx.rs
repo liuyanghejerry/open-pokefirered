@@ -607,7 +607,13 @@ pub fn parse_wav(bytes: &'static [u8]) -> Option<Wav> {
     // `samples` counts *frames* (one frame = one sample per channel, and a
     // sample is `bits / 8` bytes: SE/BGM renders are 16-bit, the cries the
     // GBA's own 8-bit samples).
-    let frames = pcm.len() / (bits.max(8) as usize / 8) / channels.max(1) as usize;
+    // A frame is `bits / 8` bytes a channel — except on the BFP rung (M798),
+    // whose payload is 13 bytes a 16-frame block a channel.
+    let frames = if bits == 6 {
+        pcm.len() / (13 * channels.max(1) as usize) * 16
+    } else {
+        pcm.len() / (bits.max(8) as usize / 8) / channels.max(1) as usize
+    };
     Some(Wav {
         channels,
         bits,
