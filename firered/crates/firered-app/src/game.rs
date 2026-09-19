@@ -9456,6 +9456,13 @@ pub struct FireRedGame {
     pub dynamic_warp_origin: Option<(String, i32, i32)>,
     /// Pushed Strength boulders (persisted; spawn-time overrides).
     pub boulder_moves: Vec<firered_data::BoulderMove>,
+    /// A just-caught species that is new to the Pokédex (M816): the
+    /// "Data added to the Pokédex!" line the ball script prints, held until the
+    /// battle's own messages are out.
+    pending_dex_line: bool,
+    /// …and the line `givecaughtmon` prints when the caught mon went to the PC
+    /// instead of the party (`gCaughtMonStringIds`, src/battle_message.c:1245).
+    pending_pc_line: Option<String>,
     /// The push in flight (M810): the boulder is mid-step, the landing has not
     /// happened yet. Transient like the ROM's task.
     boulder_push: Option<BoulderPush>,
@@ -10165,6 +10172,8 @@ money: 3000,
             spin_push: false,
             dynamic_warp_origin: None,
             boulder_moves: Vec::new(),
+            pending_dex_line: false,
+            pending_pc_line: None,
             boulder_push: None,
             dust: None,
             player_in_place: None,
@@ -12027,6 +12036,38 @@ money: 3000,
         };
         let name = name.clone();
         self.use_bag_item_on_mon(&name, mon)
+    }
+
+    /// `SendMonToPC` (src/pokemon.c:3708-3740): a caught mon that does not fit
+    /// the party goes to the current box; a full box moves the search on and
+    /// wraps around, and only a completely full PC refuses (`MON_CANT_GIVE`).
+    /// The line is `gCaughtMonStringIds`' — "Someone's PC", or "BILL'S PC" once
+    /// `FLAG_SYS_NOT_SOMEONES_PC` is up.
+    fn send_caught_mon_to_pc(&mut self, mon: firered_data::pokedex::Mon) -> String {
+        use firered_data::save::{PC_BOX_CAPACITY, TOTAL_PC_BOXES};
+        let who = mon.display_name().to_string();
+        let boxes = self.pc_boxes.len().min(TOTAL_PC_BOXES).max(1);
+        for step in 0..boxes {
+            let b = (self.pc_box_cursor + step) % boxes;
+            if self.pc_boxes[b].mons.len() < PC_BOX_CAPACITY {
+                let name = self.pc_boxes[b].name.clone();
+                self.pc_boxes[b].mons.push(mon);
+                self.pc_box_cursor = b;
+                let pc = if self.flags.get("FLAG_SYS_NOT_SOMEONES_PC") == Some(true) {
+                    "BILL'S PC"
+                } else {
+                    "Someone's PC"
+                };
+                // Text_MonSentToBoxInSomeonesPC / …InBillsPC (data/text/
+                // pc_transfer.inc:1-8): the ROM's `\p` is a second box, and the
+                // port's own post-battle banner takes it as another line.
+                return format!(
+                    "{who} was transferred to\n{pc}.\nIt was placed in\nBOX \u{201C}{name}.\u{201D}"
+                );
+            }
+        }
+        // Every box full (`MON_CANT_GIVE`): say so instead of pretending.
+        format!("{who} could not be sent to the PC!\nThe PC is full!")
     }
 
     /// Take a member's held item back into the bag (party menu ITEM → take;
@@ -30449,6 +30490,57 @@ mod tests {
             "capture registers the dex"
         );
         assert_eq!(g.party[0].exp, lead_exp, "no exp from a catch");
+    }
+
+    /// M816：捕获得手之后的账（`BattleScript_SuccessBallThrow`，
+    /// data/battle_scripts_2.s:72-95）：`incrementgamestat
+    /// GAME_STAT_POKEMON_CAPTURES` 记一次、新物种印 "…的资料被加入图鉴。"、队伍
+    /// 满员时 `givecaughtmon` 把它送进电脑（`SendMonToPC`，src/pokemon.c:3708-3740）
+    /// 并印那条"送到电脑"的话——修掉此前"队伍满就把宝可梦悄悄丢掉"的行为。
+    #[test]
+    fn a_full_party_sends_the_caught_mon_to_the_pc() {
+        let mut g = game_on("Route1", 10, 6);
+        while g.party.len() < 6 {
+            let filler = firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]);
+            g.party.push(filler);
+        }
+        let before: usize = g.pc_boxes.iter().map(|b| b.mons.len()).sum();
+        let captures = g.game_stats.get("GAME_STAT_POKEMON_CAPTURES");
+        g.pending_encounter = Some(("RATTATA".to_string(), 2));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        if let Some(b) = g.battle.as_mut() {
+            b.debug_set_enemy_status(firered_data::StatusCondition::Sleep(5));
+            b.enemy.hp = 2;
+        }
+        battle_bag_use(&mut g, "POKE_BALL");
+        finish_turn(&mut g);
+        if g.battle.is_some() {
+            run_battle_to_completion(&mut g);
+        }
+        assert_eq!(g.party.len(), 6, "the party stays at six");
+        let after: usize = g.pc_boxes.iter().map(|b| b.mons.len()).sum();
+        assert_eq!(after, before + 1, "the caught mon went to a box");
+        assert!(
+            g.pc_boxes
+                .iter()
+                .any(|b| b.mons.iter().any(|m| m.species == "RATTATA")),
+            "and it is the RATTATA that was caught"
+        );
+        let note = g.notice.clone().unwrap_or_default();
+        assert!(note.contains("was transferred to"), "the transfer line: {note:?}");
+        assert!(note.contains("BOX \u{201C}"), "naming the box: {note:?}");
+        assert!(
+            note.contains("data was\nadded to the POKéDEX"),
+            "and the new-dex line comes first: {note:?}"
+        );
+        assert_eq!(
+            g.game_stats.get("GAME_STAT_POKEMON_CAPTURES"),
+            captures + 1,
+            "`incrementgamestat GAME_STAT_POKEMON_CAPTURES`"
+        );
     }
 
     /// The full extended core loop, headless, single run:
@@ -58983,6 +59075,28 @@ impl FireRedGame {
                     self.stamp_mon_origin(&mut caught);
                     self.party.push(caught);
                 }
+                // `BattleScript_SuccessBallThrow`'s own bookkeeping
+                // (data/battle_scripts_2.s:72-95), in its own order:
+                //   incrementgamestat GAME_STAT_POKEMON_CAPTURES (skipped for
+                //   the SAFARI BALL), the new-dex register line, then
+                //   `givecaughtmon` — the party, or the PC when it is full.
+                if let Some(sp) = &caught_species {
+                    if !b.caught_in_safari {
+                        self.game_stats.increment("GAME_STAT_POKEMON_CAPTURES");
+                    }
+                    if !self.dex_caught.contains(sp) {
+                        // `trysetcaughtmondexflags` falls through to
+                        // `displaydexinfo` only for a species that is new.
+                        self.pending_dex_line = true;
+                    }
+                }
+                if b.caught_to_pc {
+                    if let Some(mut caught) = b.caught.clone() {
+                        self.stamp_mon_origin(&mut caught);
+                        let transferred = self.send_caught_mon_to_pc(caught);
+                        self.pending_pc_line = Some(transferred);
+                    }
+                }
                 // UpdateRoamerHPStatus + SetRoamerInactive: a roamer battle
                 // syncs the beast's HP/status, relocates it, and deactivates
                 // it on a win or a catch. Runs before the whiteout return —
@@ -59037,6 +59151,17 @@ impl FireRedGame {
                         }
                     } else if let Some(sp) = &caught_species {
                         self.dex_catch(sp);
+                        if self.pending_dex_line || self.pending_pc_line.is_some() {
+                            let mut lines: Vec<String> = Vec::new();
+                            if self.pending_dex_line {
+                                lines.push(format!("{sp}'s data was\nadded to the POKéDEX."));
+                                self.pending_dex_line = false;
+                            }
+                            if let Some(line) = self.pending_pc_line.take() {
+                                lines.push(line);
+                            }
+                            self.notice = Some(lines.join("\n"));
+                        }
                     } else {
                         self.grant_exp_from_foes(&foes, is_trainer);
                     }
@@ -59095,6 +59220,21 @@ impl FireRedGame {
                 }
                 if let Some(sp) = &caught_species {
                     self.dex_catch(sp);
+                    // `BattleScript_SuccessBallThrow`'s own two lines
+                    // (data/battle_scripts_2.s:78-95): the new-dex register
+                    // first, then the PC transfer when the party was full.
+                    let mut lines: Vec<String> = Vec::new();
+                    if self.pending_dex_line {
+                        // `sText_PkmnDataAddedToDex` (src/battle_message.c:481).
+                        lines.push(format!("{sp}'s data was\nadded to the POKéDEX."));
+                        self.pending_dex_line = false;
+                    }
+                    if let Some(line) = self.pending_pc_line.take() {
+                        lines.push(line);
+                    }
+                    if !lines.is_empty() {
+                        self.notice = Some(lines.join("\n"));
+                    }
                 } else {
                     self.grant_exp_from_foes(&foes, is_trainer);
                 }
