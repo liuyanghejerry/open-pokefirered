@@ -6573,6 +6573,11 @@ pub(crate) enum ScriptOverlay {
     /// `playslotmachine` (M580): `CB2_RunSlotMachine` owns the screen until
     /// the player stands up, which is what resumes the script.
     Slots,
+    /// `ShowDaycareLevelMenu` (src/daycare.c:1531-1549, M769): the small
+    /// "which POKéMON?" list over the field — the two boarded mons and EXIT,
+    /// its answer in `gSpecialVar_Result` (the slot, or
+    /// `DAYCARE_EXITED_LEVEL_MENU` 2 when the row or B backs out).
+    DaycareLevel { cursor: usize },
 }
 
 /// Whose nickname the naming screen is editing (M577).
@@ -8988,6 +8993,12 @@ pub struct FireRedGame {
     pub daycare: Option<firered_data::DaycareSlot>,
     /// Second Day-Care slot (Four Island breeding, DAYCARE_MON_COUNT=2).
     pub daycare2: Option<firered_data::DaycareSlot>,
+    /// The egg waiting at the counter (`daycare->offspringPersonality != 0`,
+    /// daycare.c:1192-1195): the roll `TryProduceOrHatchEgg` passes builds the
+    /// egg and *holds* it — `VisitDaycareMan`'s own `GiveEggFromDaycare` is
+    /// what hands it to the party (`_GiveEggFromDaycare`, :1063-1085), and
+    /// `RejectEggFromDayCare` throws it away (:982-985).
+    pub daycare_egg: Option<firered_data::Mon>,
     /// Party-egg hatch cadence counter (daycare.c stepCounter, 255).
     pub egg_step_counter: u8,
     /// Last heal point (map, x, y) — the whiteout respawn target.
@@ -9711,6 +9722,7 @@ money: 3000,
             blocked_gates: Vec::new(),
             daycare: None,
             daycare2: None,
+            daycare_egg: None,
             egg_step_counter: 0,
             last_heal: Some(("PalletTown_PlayersHouse_1F".into(), 4, 6)),
             total_steps: 0,
@@ -10864,6 +10876,7 @@ money: 3000,
             coins: self.coins,
             daycare: self.daycare.clone(),
             daycare2: self.daycare2.clone(),
+            daycare_egg: self.daycare_egg.clone(),
             tower_records: self.tower_records.clone(),
             last_heal: self.last_heal.clone(),
             total_steps: self.total_steps,
@@ -10912,6 +10925,7 @@ money: 3000,
         self.berry_speeds = s.berry_pressing_speeds;
         self.daycare = s.daycare.clone();
         self.daycare2 = s.daycare2.clone();
+        self.daycare_egg = s.daycare_egg.clone();
         self.tower_records = s.tower_records.clone();
         self.last_heal = s.last_heal.clone();
         self.total_steps = s.total_steps;
@@ -12529,6 +12543,33 @@ money: 3000,
                 }
                 false
             }
+            // `Task_HandleDaycareLevelMenuInput` (src/daycare.c:1498-1529): the
+            // list's three rows (the two boarded mons, then EXIT at id 5);
+            // A answers with the row, the EXIT row and B both answer
+            // `DAYCARE_EXITED_LEVEL_MENU` (2), and the answer lands in
+            // `gSpecialVar_Result` before `ScriptContext_Enable` wakes the
+            // script's `waitstate`.
+            ScriptOverlay::DaycareLevel { mut cursor } => {
+                const EXIT: usize = 2;
+                let mut answer: Option<u16> = None;
+                if input.is_just_pressed(GbButton::B) || input.is_just_pressed(GbButton::Start) {
+                    answer = Some(2);
+                } else if input.is_just_pressed(GbButton::Up) {
+                    cursor = if cursor == 0 { EXIT } else { cursor - 1 };
+                } else if input.is_just_pressed(GbButton::Down) {
+                    cursor = if cursor >= EXIT { 0 } else { cursor + 1 };
+                } else if input.is_just_pressed(GbButton::A) {
+                    answer = Some(if cursor == EXIT { 2 } else { cursor as u16 });
+                }
+                if let Some(v) = answer {
+                    self.sfx.play(firered_data::sfx::SE_SELECT);
+                    self.vars.set("VAR_RESULT", v);
+                    self.script_overlay = None;
+                } else {
+                    self.script_overlay = Some(ScriptOverlay::DaycareLevel { cursor });
+                }
+                true
+            }
             // `ShowResultsBoard` (M579): the board stays up until a
             // `CloseResultsBoard` (or the script it belongs to ends). The ROM
             // has no input of its own here — the window is chrome.
@@ -12656,6 +12697,48 @@ money: 3000,
         if top + spec.shown < labels.len() {
             crate::battle::draw_scroll_arrow(fb, wx + ww - 12, wy + wh - 16, 1, 0, -1);
         }
+    }
+
+    /// `ShowDaycareLevelMenu`'s own window (src/daycare.c:86-95, :1486-1496):
+    /// a 17x5-tile window at tile (12, 1) — px (96, 8) — with one row per
+    /// `sLevelMenuItems` entry: the boarded mon's nickname at window x 8 plus
+    /// its would-be level (`DaycarePrintMonLvl`, `"Lv"` + the level, :1467-
+    /// 1484, right-aligned at x 132), then `gOtherText_Exit`'s "EXIT" row.
+    /// The cursor sits at window x 0 (`cursor_X = 0`).
+    fn draw_daycare_level_menu(&self, fb: &mut FrameBuffer, cursor: usize) {
+        let (wx, wy) = (12 * 8, 1 * 8);
+        let (ww, wh) = (17 * 8, 5 * 8);
+        let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
+        let border = Rgba::rgb(0x40, 0x40, 0x40);
+        let ink = Rgba::rgb(0x58, 0x58, 0x58);
+        crate::battle::draw_panel(fb, wx, wy, ww, wh, panel, border);
+        let width_of = |s: &str| -> i32 {
+            firered_data::LatinFont::expand_codes(s)
+                .iter()
+                .map(|c| firered_data::LatinFont::width(*c) as i32)
+                .sum()
+        };
+        for (i, slot) in [self.daycare.as_ref(), self.daycare2.as_ref()].iter().enumerate() {
+            let y = wy + 4 + i as i32 * 13;
+            let Some(slot) = slot else { continue };
+            let nick = slot.mon.display_name().to_string();
+            let level = slot.mon.level as u32 + self.daycare_levels_gained(slot);
+            let lv = format!("Lv{level}");
+            crate::battle::draw_text_shadow_ls(fb, wx + 8, y, &nick, ink, ink, 0);
+            crate::battle::draw_text_shadow_ls(
+                fb,
+                wx + 132 - width_of(&lv),
+                y,
+                &lv,
+                ink,
+                ink,
+                0,
+            );
+        }
+        let exit_y = wy + 4 + 2 * 13;
+        crate::battle::draw_text_shadow_ls(fb, wx + 8, exit_y, "EXIT", ink, ink, 0);
+        let cursor_y = wy + 4 + cursor.min(2) as i32 * 13;
+        crate::battle::draw_cursor(fb, wx, cursor_y);
     }
 
     /// `DrawPlayerPowderAmount` (`src/berry_powder.c:101-106`): the vendor's
@@ -15327,6 +15410,13 @@ money: 3000,
                     );
                     self.script_overlay = Some(ScriptOverlay::PartyPick);
                 }
+                // `ShowDaycareLevelMenu` (src/daycare.c:1531-1549, M769): the
+                // 17x5 window at (12, 1) listing the boarded pair (nickname +
+                // the level their steps would buy) and EXIT; the answer rides
+                // VAR_RESULT and the script's `waitstate` picks it up.
+                "ShowDaycareLevelMenu" => {
+                    self.script_overlay = Some(ScriptOverlay::DaycareLevel { cursor: 0 });
+                }
                 // `src/party_menu.c:5793-5812` with `VAR_0x8005` = the tutor
                 // id: the same page tells the chosen mon the move.
                 "ChooseMonForMoveTutor" => {
@@ -16711,6 +16801,15 @@ money: 3000,
             // `checkpartymove` writes either a party slot or `PARTY_SIZE`, and
             // the scripts compare against both (`data/scripts/field_moves.inc:8`).
             "PARTY_SIZE" => 6,
+            // `DAYCARE_*` (include/constants/daycare.h:10-14, :26-27): what
+            // `GetDaycareState` answers and what the level menu's own rows
+            // report — the counters' scripts switch on all of them (M769).
+            "DAYCARE_NO_MONS" => 0,
+            "DAYCARE_EGG_WAITING" => 1,
+            "DAYCARE_ONE_MON" => 2,
+            "DAYCARE_TWO_MONS" => 3,
+            "DAYCARE_LEVEL_MENU_EXIT" => 5,
+            "DAYCARE_EXITED_LEVEL_MENU" => 2,
             // `FANCLUB_MEMBER1..8` (include/constants/trainer_fan_club.h:4-11)
             // and the member count the fan club scripts compare against (M577).
             "FANCLUB_MEMBER1" => 0,
@@ -19282,6 +19381,195 @@ money: 3000,
                 // nobody reads is SPECIES_NONE.
                 None => 0,
             },
+            // ── M769: the Four Island counter's own batch (`day_care`'s other
+            // half: the two-slot deposit/withdraw, the egg the man hands over,
+            // and the compatibility chatter) ──
+            // `GetDaycareMonNicknames` (src/daycare.c:1215 → `_GetDaycareMonNicknames`,
+            // :1197-1214): `gStringVar1`/`gStringVar2` are the two boarded
+            // mons' nicknames and `gStringVar3` the first one's OT name — the
+            // pair the ladies' lines ({STR_VAR_1}/{STR_VAR_2}) print.
+            "GetDaycareMonNicknames" => {
+                self.script_strings[0] = self
+                    .daycare
+                    .as_ref()
+                    .map(|s| s.mon.display_name().to_string())
+                    .unwrap_or_default();
+                self.script_strings[1] = self
+                    .daycare2
+                    .as_ref()
+                    .map(|s| s.mon.display_name().to_string())
+                    .unwrap_or_default();
+                self.script_strings[2] = self
+                    .daycare
+                    .as_ref()
+                    .map(|s| s.mon.ot_name.clone())
+                    .unwrap_or_default();
+                0
+            }
+            // `GetDaycareState` (src/daycare.c:1227-1242): the waiting egg
+            // first, then the slot count + 1 (`DAYCARE_ONE_MON` 2,
+            // `DAYCARE_TWO_MONS` 3), else `DAYCARE_NO_MONS` (0).
+            "GetDaycareState" => {
+                if self.daycare_egg.is_some() {
+                    1
+                } else {
+                    let mons = u16::from(self.daycare.is_some())
+                        + u16::from(self.daycare2.is_some());
+                    if mons > 0 {
+                        mons + 1
+                    } else {
+                        0
+                    }
+                }
+            }
+            // `GiveEggFromDaycare` (src/daycare.c:1133-1136 →
+            // `_GiveEggFromDaycare`, :1063-1085): the held egg lands in the
+            // party (the script has already checked the room) and
+            // `RemoveEggFromDayCare` clears the pending pair — the marker and
+            // the hatch counter.
+            "GiveEggFromDaycare" => {
+                if let Some(egg) = self.daycare_egg.take() {
+                    if self.party.len() < 6 {
+                        self.party.push(egg);
+                    }
+                }
+                self.clear_flag("FLAG_PENDING_DAYCARE_EGG");
+                0
+            }
+            // `RejectEggFromDayCare` (src/daycare.c:982-985): the same
+            // `RemoveEggFromDayCare`, without the hand-over.
+            "RejectEggFromDayCare" => {
+                self.daycare_egg = None;
+                self.clear_flag("FLAG_PENDING_DAYCARE_EGG");
+                0
+            }
+            // `SetDaycareCompatibilityString` (src/daycare.c:1338-1355): the
+            // score bucket picks one of `sCompatibilityMessages` (:126-132)
+            // into `gStringVar4`, which `ShowFieldMessageStringVar4` then
+            // shows — the "The two seem to get along very well." chatter the
+            // man recites about a boarded pair.
+            "SetDaycareCompatibilityString" => {
+                let score = match (self.daycare.as_ref(), self.daycare2.as_ref()) {
+                    (Some(a), Some(b)) => {
+                        firered_data::daycare::compatibility(&a.mon, &b.mon, &self.pokedex)
+                    }
+                    _ => firered_data::daycare::PARENTS_INCOMPATIBLE,
+                };
+                let label = match score {
+                    firered_data::daycare::PARENTS_INCOMPATIBLE => "gDaycareText_PlayOther",
+                    firered_data::daycare::PARENTS_LOW_COMPATIBILITY => {
+                        "gDaycareText_DontLikeOther"
+                    }
+                    firered_data::daycare::PARENTS_MED_COMPATIBILITY => "gDaycareText_GetAlong",
+                    _ => "gDaycareText_GetAlongVeryWell",
+                };
+                self.string_var4 =
+                    firered_data::text_lines::line(label).unwrap_or("").to_string();
+                0
+            }
+            // `ShowFieldMessageStringVar4` (src/field_specials.c:120-123):
+            // `ShowFieldMessage(gStringVar4)` — the box the script's own
+            // `waitmessage` + `waitbuttonpress` pair then waits on.
+            "ShowFieldMessageStringVar4" => {
+                self.dialogue = Some(Dialogue::new(&self.string_var4.clone()));
+                0
+            }
+            // `GetNumLevelsGainedFromDaycare` (src/daycare.c:606-613): the
+            // slot `VAR_0x8004` names, with the same two strings
+            // `GetNumLevelsGainedForDaycareMon` (:570-576) fills.
+            "GetNumLevelsGainedFromDaycare" => {
+                let slot = self.daycare_slot(self.vars.get("VAR_0x8004"));
+                let (levels, nick) = match slot {
+                    Some(slot) => (
+                        self.daycare_levels_gained(&slot),
+                        slot.mon.display_name().to_string(),
+                    ),
+                    None => (0, String::new()),
+                };
+                self.script_strings[0] = nick;
+                self.script_strings[1] = levels.to_string();
+                levels as u16
+            }
+            // `GetDaycareCost` (src/daycare.c:594-597 → `GetDaycareCostForMon`,
+            // :589-592): the same `100 + 100 * levels` the Route 5 counter
+            // charges, for the slot `VAR_0x8004` names.
+            "GetDaycareCost" => {
+                let slot = self.daycare_slot(self.vars.get("VAR_0x8004"));
+                let (cost, nick) = match slot {
+                    Some(slot) => (
+                        100 + 100 * self.daycare_levels_gained(&slot),
+                        slot.mon.display_name().to_string(),
+                    ),
+                    None => (100, String::new()),
+                };
+                self.vars.set("VAR_0x8005", cost as u16);
+                self.script_strings[0] = nick;
+                self.script_strings[1] = cost.to_string();
+                0
+            }
+            // `StoreSelectedPokemonInDaycare` (src/daycare.c:455-459 →
+            // `StorePokemonInEmptyDaycareSlot`, :450-454): the picked mon goes
+            // into the first empty slot (`Daycare_FindEmptySpot`).
+            "StoreSelectedPokemonInDaycare" => {
+                let slot = self.vars.get("VAR_0x8004") as usize;
+                if slot < self.party.len() {
+                    let mon = self.party.remove(slot);
+                    let entry = firered_data::DaycareSlot { mon, steps: 0 };
+                    if self.daycare.is_none() {
+                        self.daycare = Some(entry);
+                    } else if self.daycare2.is_none() {
+                        self.daycare2 = Some(entry);
+                    } else {
+                        // Both slots full: the mon goes back rather than
+                        // vanishing (the script never asks when they are).
+                        let mon = entry.mon;
+                        self.party.push(mon);
+                    }
+                }
+                0
+            }
+            // `TakePokemonFromDaycare` (src/daycare.c:546-549 →
+            // `TakeSelectedPokemonMonFromDaycareShiftSlots`, :538-544): the
+            // `VAR_0x8004` slot comes back, and taking slot 0 with slot 1
+            // still boarded shifts the second one down (`ShiftDaycareSlots`,
+            // :461-470). The answer is the species, like the Route 5 pair.
+            "TakePokemonFromDaycare" => {
+                let want = self.vars.get("VAR_0x8004");
+                let taken = if want == 0 {
+                    self.daycare.take()
+                } else {
+                    self.daycare2.take()
+                };
+                // `ShiftDaycareSlots` (src/daycare.c:461-470): taking the
+                // first slot while the second is still boarded moves it down
+                // — which is how the counter reads `DAYCARE_ONE_MON`
+                // afterwards and asks about the other one.
+                if want == 0 && self.daycare.is_none() {
+                    self.daycare = self.daycare2.take();
+                }
+                match taken {
+                    Some(slot) => {
+                        let species = self.pokedex.national_no(&slot.mon.species).unwrap_or(0);
+                        let growth = firered_data::Growth::load();
+                        let before = slot.mon.level;
+                        let mut mon = slot.mon;
+                        mon.exp = mon.exp.saturating_add(slot.steps);
+                        let mut target = before;
+                        while target < 100
+                            && growth.exp_for_level(&mon.species, target + 1) <= mon.exp
+                        {
+                            target += 1;
+                        }
+                        if target > before {
+                            growth.apply_level_up(&mut mon, &self.pokedex, target);
+                        }
+                        self.script_strings[0] = mon.display_name().to_string();
+                        self.party.push(mon);
+                        species
+                    }
+                    None => 0,
+                }
+            }
             // `IsNationalPokedexEnabled` (src/event_data.c:107-115): the
             // "upgraded" magic pair plus the flag.
             "IsNationalPokedexEnabled" => u16::from(
@@ -19354,8 +19642,8 @@ money: 3000,
     }
 
     /// What the running script's overlay is, for tests (and the debug dump):
-    /// "party", "list_menu", "seagallop", "ferry", "trade", "naming" or
-    /// "tower_board".
+    /// "party", "list_menu", "seagallop", "ferry", "trade", "naming",
+    /// "tower_board", "slots" or "daycare_level".
     pub fn script_overlay_kind(&self) -> Option<&'static str> {
         match &self.script_overlay {
             Some(ScriptOverlay::PartyPick) => Some("party"),
@@ -19366,6 +19654,7 @@ money: 3000,
             Some(ScriptOverlay::Naming { .. }) => Some("naming"),
             Some(ScriptOverlay::TowerBoard) => Some("tower_board"),
             Some(ScriptOverlay::Slots) => Some("slots"),
+            Some(ScriptOverlay::DaycareLevel { .. }) => Some("daycare_level"),
             None => None,
         }
     }
@@ -19921,6 +20210,17 @@ money: 3000,
         self.notice = Some("Deposited at the Day-Care! (¥100 per level)".into());
     }
 
+    /// The boarded mon a special's `VAR_0x8004` names: 0 is the first slot, 1
+    /// the second (`daycare->mons[slotId]`). Cloned so the caller can mutate
+    /// the game while holding it.
+    fn daycare_slot(&self, which: u16) -> Option<firered_data::DaycareSlot> {
+        if which == 0 {
+            self.daycare.clone()
+        } else {
+            self.daycare2.clone()
+        }
+    }
+
     /// `GetNumLevelsGainedFromSteps` (src/daycare.c:556-568): the boarded mon's
     /// `steps` are exp (`TakeSelectedPokemonFromDaycare`'s own
     /// `exp + daycareMon->steps`, :520), and the answer is the level that exp
@@ -19983,7 +20283,13 @@ money: 3000,
             .as_ref()
             .map(|s| s.steps & 0xFF == 0xFF)
             .unwrap_or(false);
-        if ready && self.party.len() < 6 && self.daycare.is_some() {
+        // `TryProduceOrHatchEgg` (src/daycare.c:1149-1154): the roll only runs
+        // while no egg is waiting (`offspringPersonality == 0`), and what it
+        // does on a pass is `TriggerPendingDaycareEgg` — the egg is built and
+        // **held at the counter**, not handed over. The man's own
+        // `GiveEggFromDaycare` is what puts it in the party (M769); the party
+        // having room is his check to make, not this one's.
+        if ready && self.daycare_egg.is_none() && self.daycare.is_some() {
             let a = self.daycare.as_ref().unwrap().mon.clone();
             let b = self.daycare2.as_ref().unwrap().mon.clone();
             let score = firered_data::daycare::compatibility(&a, &b, &self.pokedex);
@@ -19996,10 +20302,10 @@ money: 3000,
                     &b,
                     &mut self.rng,
                 ) {
-                    // The skeleton hands the egg straight to the party
-                    // (the decomp holds it at the Day-Care for pickup).
-                    self.notice = Some("An EGG was found at the DAY-CARE!".into());
-                    self.party.push(egg);
+                    // `TriggerPendingDaycareEgg` sets the flag the scripts
+                    // read (`FLAG_PENDING_DAYCARE_EGG`, daycare.c:760-763).
+                    self.daycare_egg = Some(egg);
+                    self.set_flag("FLAG_PENDING_DAYCARE_EGG");
                 }
             }
         }
@@ -33536,6 +33842,9 @@ mod tests {
             // M768: the day care's own party page (its value-answering half
             // lives in `value_special`).
             "ChooseSendDaycareMon",
+            // M769: the counter's "which POKéMON?" list (the window's own
+            // overlay, so it is not a value-answering special).
+            "ShowDaycareLevelMenu",
             "CreateInGameTradePokemon",
             "DoInGameTradeScene",
             "DrawSeagallopDestinationMenu",
@@ -34874,6 +35183,7 @@ mod tests {
             trainer_id: 0,
             flash_active: false,
             daycare2: None,
+            daycare_egg: None,
             tower_records: Vec::new(),
             map: "FuchsiaCity".into(),
             x: 24,
@@ -43972,16 +44282,27 @@ mod tests {
         g.daycare_interact();
         g.daycare_interact();
         assert!(g.daycare.is_some() && g.daycare2.is_some(), "two boarded");
-        // Production: roll every 256 steps; at 70% it lands fast.
-        let mut eggs = 0;
+        // Production: roll every 256 steps; at 70% it lands fast. The egg is
+        // *held* at the counter (`TriggerPendingDaycareEgg`, M769) — the party
+        // does not see it until the man hands it over.
+        let mut pending = false;
         for _ in 0..2000 {
             g.daycare_step_tick();
-            eggs = g.party.iter().filter(|mon| mon.is_egg).count();
-            if eggs > 0 {
+            if g.daycare_egg.is_some() {
+                pending = true;
                 break;
             }
         }
-        assert_eq!(eggs, 1, "egg produced into the party");
+        assert!(pending, "the counter holds an egg");
+        assert_eq!(g.party.iter().filter(|m| m.is_egg).count(), 0, "not in the party yet");
+        assert!(g.has_flag("FLAG_PENDING_DAYCARE_EGG"), "and the flag is up");
+        assert_eq!(g.value_special("GetDaycareState"), Some(1), "DAYCARE_EGG_WAITING");
+        // The man hands it over (`GiveEggFromDaycare` = `_GiveEggFromDaycare`
+        // + `RemoveEggFromDayCare`).
+        g.value_special("GiveEggFromDaycare");
+        assert!(g.daycare_egg.is_none(), "handed over");
+        assert!(!g.has_flag("FLAG_PENDING_DAYCARE_EGG"), "the flag comes down");
+        assert_eq!(g.party.iter().filter(|m| m.is_egg).count(), 1, "egg in the party");
         assert_eq!(g.party.last().unwrap().species, "RATTATA");
         // Hatch: set the counter to its last tick — the step tick starts the
         // hatch cutscene and drops the shell (M477).
@@ -43994,6 +44315,163 @@ mod tests {
         let sc = g.egg_hatch.as_ref().expect("the hatch cutscene is up");
         assert_eq!(sc.species, "RATTATA");
         assert_eq!(sc.idx, g.party.len() - 1, "the scene knows which egg hatched");
+    }
+
+    /// The Four Island man's own script (M769): the breeding roll's egg waits
+    /// at the counter (`TriggerPendingDaycareEgg`) and he hands it over on YES
+    /// (`GiveEggFromDaycare`); the pair boarded, his next line is the
+    /// compatibility the score picks (`SetDaycareCompatibilityString` +
+    /// `ShowFieldMessageStringVar4`).
+    #[test]
+    fn four_island_daycare_man_hands_over_the_egg() {
+        let mut g = game_on("FourIsland", 16, 14);
+        let mut a = firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]);
+        a.female = Some(true);
+        let mut b = firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]);
+        b.female = Some(false);
+        b.ot_id = 2; // another trainer's mon → the best score (70)
+        g.daycare = Some(firered_data::DaycareSlot { mon: a, steps: 0 });
+        g.daycare2 = Some(firered_data::DaycareSlot { mon: b, steps: 0 });
+        // The breeding roll's own product: an egg mon (`make_egg` sets both
+        // fields) held at the counter.
+        let mut held = firered_data::Mon::new(&g.pokedex, "RATTATA", 5, &["TACKLE"]);
+        held.is_egg = true;
+        held.egg_steps = 20;
+        g.daycare_egg = Some(held);
+        g.set_flag("FLAG_PENDING_DAYCARE_EGG");
+        assert_eq!(g.value_special("GetDaycareState"), Some(1), "EGG_WAITING");
+
+        press(&mut g, GbButton::Up); // face him at (16, 13)
+        press(&mut g, GbButton::A);
+        let mut saw_offer = false;
+        let mut seen: Vec<String> = Vec::new();
+        for _ in 0..600 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let text = d.text();
+                saw_offer |= text.contains("had an EGG");
+                if !seen.contains(&text) {
+                    seen.push(text);
+                }
+            }
+            if g.script_run.is_none() && g.dialogue.is_none() {
+                break;
+            }
+            // Lean on A: it pages every box, answers the YES/NO and satisfies
+            // the scene's own `waitbuttonpress` (`waitfanfare` in between runs
+            // on the sound bus).
+            press(&mut g, GbButton::A);
+        }
+        assert!(saw_offer, "the corpus offer line");
+        assert!(g.daycare_egg.is_none(), "handed over — the boxes were {seen:?}");
+        assert!(!g.has_flag("FLAG_PENDING_DAYCARE_EGG"), "the flag comes down");
+        assert!(g.party.iter().any(|m| m.is_egg), "the egg is in the party");
+
+        // The counter is no longer egg-waiting: the pair check recites the
+        // compatibility the score picks.
+        press(&mut g, GbButton::A);
+        let mut saw_pair = false;
+        let mut saw_match = false;
+        let mut pair_boxes: Vec<String> = Vec::new();
+        for _ in 0..600 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let text = d.text();
+                saw_pair |= text.contains("are doing fine");
+                saw_match |= text.contains("get along very well");
+                if !pair_boxes.contains(&text) {
+                    pair_boxes.push(text);
+                }
+            }
+            if g.script_run.is_none() && g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(saw_pair, "the pair line — the boxes were {pair_boxes:?}");
+        assert!(saw_match, "the compatibility line (score 70) — {pair_boxes:?}");
+    }
+
+    /// The Four Island counter's own script (M769): with a pair boarded, the
+    /// "which one?" list (`ShowDaycareLevelMenu`) picks the slot, the cost line
+    /// reads it back (`GetDaycareCost`), and the hand-over runs
+    /// `TakePokemonFromDaycare` + `SubtractMoneyFromVar0x8005` — with the
+    /// second slot shifting down behind it (`ShiftDaycareSlots`), so the
+    /// counter then asks about that one too.
+    #[test]
+    fn four_island_counter_level_menu_picks_and_charges() {
+        let mut g = game_on("FourIsland_PokemonDayCare", 2, 3);
+        let mut a = firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]);
+        a.female = Some(true);
+        let mut b = firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]);
+        b.female = Some(false);
+        g.daycare = Some(firered_data::DaycareSlot { mon: a, steps: 0 });
+        g.daycare2 = Some(firered_data::DaycareSlot { mon: b, steps: 0 });
+        // Banked steps: the levels the fee is built from (`100 + 100 * levels`).
+        g.daycare.as_mut().unwrap().steps = 3000;
+        let levels = g.daycare_levels_gained(g.daycare.as_ref().unwrap());
+        assert!(levels >= 1, "the boarded mon would grow ({levels})");
+        let fee = 100 + 100 * levels as u32;
+        let money_before = g.money;
+
+        press(&mut g, GbButton::Up); // face her at (2, 2)
+        press(&mut g, GbButton::A);
+        let mut saw_menu = false;
+        let mut picked = false;
+        let mut saw_cost = false;
+        let mut done = false;
+        let mut boxes: Vec<String> = Vec::new();
+        for _ in 0..900 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let text = d.text();
+                if !boxes.contains(&text) {
+                    boxes.push(text.clone());
+                }
+                saw_cost |= text.contains(&format!("cost ¥{fee}"));
+                // The retrieve's own scene is over by the time the counter
+                // asks about the second mon: stop there (the test is about the
+                // first hand-over — answering on would board the lead instead).
+                if text.contains("take back the other one") {
+                    done = true;
+                }
+            }
+            if done {
+                break;
+            }
+            if g.script_overlay_kind() == Some("daycare_level") {
+                saw_menu = true;
+                if !picked {
+                    // The list opens on row 0: A takes the first slot.
+                    press(&mut g, GbButton::A);
+                    picked = true;
+                    continue;
+                }
+            }
+            if g.script_run.is_none() && g.dialogue.is_none() && g.script_overlay.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(saw_menu, "the level menu came up — {boxes:?}");
+        assert!(saw_cost, "the cost line with ¥{fee} — {boxes:?}");
+        assert!(
+            g.daycare2.is_none(),
+            "the second slot shifted down — slot 0 {:?}, slot 1 {:?}, party {}, money {} ({boxes:?})",
+            g.daycare.as_ref().map(|s| s.mon.species.clone()),
+            g.daycare2.as_ref().map(|s| s.mon.species.clone()),
+            g.party.len(),
+            g.money,
+        );
+        assert_eq!(
+            g.daycare.as_ref().map(|s| s.mon.species.clone()),
+            Some("RATTATA".to_string()),
+            "the other one is still boarded"
+        );
+        assert_eq!(g.party.len(), 2, "the first mon is back");
+        assert_eq!(
+            g.party.last().unwrap().level,
+            20 + levels as u8,
+            "the steps' exp landed on its level"
+        );
+        assert_eq!(g.money, money_before - fee, "100 + 100 * levels");
     }
 
     /// Incompatible parents never produce: same-gender RATTATA (score 0)
@@ -59776,6 +60254,10 @@ impl FireRedGame {
                 if let Some(e) = entry {
                     e.draw(fb);
                 }
+            }
+            // `ShowDaycareLevelMenu`'s window (M769).
+            Some(ScriptOverlay::DaycareLevel { cursor }) => {
+                self.draw_daycare_level_menu(fb, *cursor);
             }
             _ => {}
         }

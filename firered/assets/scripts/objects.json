@@ -397,7 +397,7 @@
  },
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1226,
+ "runnable": 1228,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "gap": null,
@@ -37453,8 +37453,8 @@
    }
   },
   "FourIsland_EventScript_DaycareMan": {
-   "gap": "special GetDaycareMonNicknames",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -43314,8 +43314,8 @@
    }
   },
   "FourIsland_PokemonDayCare_EventScript_DaycareWoman": {
-   "gap": "special GetDaycareCost",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [

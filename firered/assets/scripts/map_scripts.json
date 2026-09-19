@@ -17658,7 +17658,7 @@
    }
   },
   "SevenIsland_House_Room2_OnFrame": {
-   "gap": "special ShowFieldMessageStringVar4",
+   "gap": "special BufferEReaderTrainerGreeting",
    "runnable": false,
    "stmts": {
     "SevenIsland_House_Room2_EventScript_BattleLost": [

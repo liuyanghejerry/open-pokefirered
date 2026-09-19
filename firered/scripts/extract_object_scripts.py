@@ -220,6 +220,17 @@ SPECIALS = frozenset(
     IsEnoughForCostInVar0x8005
     SubtractMoneyFromVar0x8005
     TakePokemonFromRoute5Daycare
+    GetDaycareMonNicknames
+    GetDaycareState
+    GiveEggFromDaycare
+    RejectEggFromDayCare
+    SetDaycareCompatibilityString
+    ShowFieldMessageStringVar4
+    GetNumLevelsGainedFromDaycare
+    GetDaycareCost
+    StoreSelectedPokemonInDaycare
+    TakePokemonFromDaycare
+    ShowDaycareLevelMenu
     EnterColosseumPlayerSpot
     GetPlayerFacingDirection
     """.split()
