@@ -15715,23 +15715,21 @@ money: 3000,
                 "AnimateTeleporterCable" => self.start_teleporter_anim(true),
                 // The names that only answer a value (M576): `special X` runs
                 // them too. The ROM's own function is what stores the answer,
-                // and a handful of them store it in `gSpecialVar_Result`
-                // themselves — `IsMonOTIDNotPlayers` (src/field_specials.c:
-                // 1677-1683), `IsSelectedMonEgg` and `GetNumMovesSelectedMonHas`
-                // (src/party_menu_specials.c:51-59, :102-108) — so a plain
-                // `special` has to write it there too (M771). The rest either
-                // answer through `specialvar VAR, X`, or write strings and
-                // other vars themselves (`BufferMonNickname`, the day care's
-                // `GetDaycareCost`), and must *not* touch VAR_RESULT.
+                // and the ones whose C code assigns `gSpecialVar_Result`
+                // (`IsMonOTIDNotPlayers`, `IsSelectedMonEgg`,
+                // `GetNumMovesSelectedMonHas`, …) have to write it on a plain
+                // `special` as well — the table behind
+                // `special_writes_result` is that very assignment list,
+                // scanned out of the decomp (M771/M772). The rest either
+                // answer through `specialvar VAR, X` or fill strings and other
+                // vars (`BufferMonNickname`, the day care's `GetDaycareCost`)
+                // and must *not* touch VAR_RESULT.
                 name => {
                     let value = match self.value_special(name) {
                         Some(v) => v,
                         None => return ScriptFlow::Done,
                     };
-                    if matches!(
-                        name,
-                        "IsMonOTIDNotPlayers" | "IsSelectedMonEgg" | "GetNumMovesSelectedMonHas"
-                    ) {
+                    if firered_data::object_scripts::special_writes_result(name) {
                         self.vars.set("VAR_RESULT", value);
                     }
                 }

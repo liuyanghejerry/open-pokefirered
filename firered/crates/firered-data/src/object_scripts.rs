@@ -127,6 +127,25 @@ fn tables() -> &'static Tables {
     })
 }
 
+/// The specials whose own C function stores its answer in
+/// `gSpecialVar_Result` (`assets/scripts/specials.json` — the decomp's
+/// `src/*.c` scanned for that assignment, M772). `ScrCmd_special` itself
+/// stores nothing (src/scrcmd.c:1350-1360), so a **plain** `special X` has to
+/// write VAR_RESULT for these names; the ones that only fill strings or other
+/// vars (`BufferMonNickname`, `GetDaycareCost`) must not touch it.
+pub fn special_writes_result(name: &str) -> bool {
+    #[derive(serde::Deserialize)]
+    struct Raw {
+        specials: Vec<String>,
+    }
+    static TABLE: OnceLock<Raw> = OnceLock::new();
+    let table = TABLE.get_or_init(|| {
+        serde_json::from_str(include_str!("../../../assets/scripts/specials.json"))
+            .expect("specials parse")
+    });
+    table.specials.iter().any(|s| s == name)
+}
+
 /// The compiled script behind an object event's label.
 pub fn get(label: &str) -> Option<&'static Script> {
     tables().scripts.get(label)
@@ -561,6 +580,27 @@ mod tests {
         // The rematch family *is* supported since M566.
         assert!(supported().contains(&"trainerbattle_rematch"));
         assert!(supported().contains(&"trainerbattle_rematch_double"));
+    }
+
+    /// The `gSpecialVar_Result` writer table (M772) holds exactly the shape
+    /// the scripts depend on: the three the port's own counters read after a
+    /// *plain* `special`, and none of the string/other-var fillers.
+    #[test]
+    fn the_special_result_table_matches_the_scripts_conventions() {
+        for name in ["IsMonOTIDNotPlayers", "IsSelectedMonEgg", "GetNumMovesSelectedMonHas"] {
+            assert!(special_writes_result(name), "{name} writes gSpecialVar_Result");
+        }
+        for name in [
+            "BufferMonNickname",
+            "GetDaycareCost",
+            "GetDaycareMonNicknames",
+            "MoveDeleterForgetMove",
+            "BufferMoveDeleterNicknameAndMove",
+            "GiveEggFromDaycare",
+            "ForcePlayerOntoBike",
+        ] {
+            assert!(!special_writes_result(name), "{name} does not touch VAR_RESULT");
+        }
     }
 
     /// The closure really is followed: a `call` target's statements are in the

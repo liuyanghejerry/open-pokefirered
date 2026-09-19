@@ -379,6 +379,13 @@ def main():
         )
     )
     print("text labels in the corpus: %d" % numbers["text_labels"])
+    # The `gSpecialVar_Result` writer table (M772): the specials a *plain*
+    # `special` must write VAR_RESULT for, scanned out of the decomp's src/*.c
+    # by the extractor.
+    specials_path = ROOT / "assets" / "scripts" / "specials.json"
+    if specials_path.exists():
+        specials = json.loads(specials_path.read_text(encoding="utf-8")).get("specials", [])
+        print("specials that write gSpecialVar_Result: %d" % len(specials))
     print(
         "runnable scripts reach %d text labels; %d of the runnable scripts are "
         "already answered by hand in game.rs"

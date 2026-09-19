@@ -44,6 +44,7 @@ INDEX = OUT / "objects.json"
 TRIGGERS = OUT / "triggers.json"
 MAP_SCRIPTS = OUT / "map_scripts.json"
 REFERENCES = OUT / "map_references.json"
+SPECIALS_RESULT = OUT / "specials.json"
 DEFAULT_DECOMP = "/Users/liuyanghe02/develop/pokefirered"
 
 # The commands the runtime implements. Anything else makes a script fall back.
@@ -633,6 +634,25 @@ def control_targets(cmd: str, args):
     return []
 
 
+# The specials whose own C function stores its answer in `gSpecialVar_Result`
+# (`IsSelectedMonEgg`, `IsMonOTIDNotPlayers`, `GetNumMovesSelectedMonHas`, …):
+# a *plain* `special X` has to write VAR_RESULT for those, while the ones that
+# only fill strings or other vars (`BufferMonNickname`, `GetDaycareCost`) must
+# not touch it (`ScrCmd_special` itself stores nothing — src/scrcmd.c:1350-1360).
+def special_result_writers(decomp: Path):
+    names = []
+    for path in sorted((decomp / "src").glob("*.c")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        current = None
+        for line in text.split("\n"):
+            m = re.match(r"^[A-Za-z_][\w \*]*\b(\w+)\s*\(", line)
+            if m and "{" not in line and not line.startswith(" "):
+                current = m.group(1)
+            if current and "gSpecialVar_Result" in line and "=" in line:
+                names.append(current)
+    return sorted(set(names))
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     decomp = Path(args[0] if args else DEFAULT_DECOMP)
@@ -850,6 +870,16 @@ def main():
         sort_keys=True,
     )
 
+    specials_text = json.dumps(
+        {
+            "source": "pret/pokefirered src/*.c — functions that assign gSpecialVar_Result",
+            "specials": special_result_writers(decomp),
+        },
+        indent=1,
+        ensure_ascii=False,
+        sort_keys=True,
+    )
+
     if "--check" in sys.argv:
         have = INDEX.read_text(encoding="utf-8") if INDEX.exists() else ""
         if have.strip() != text.strip():
@@ -867,6 +897,10 @@ def main():
         if have_m.strip() != map_text.strip():
             print("map scripts are stale — re-run without --check")
             return 1
+        have_s = SPECIALS_RESULT.read_text(encoding="utf-8") if SPECIALS_RESULT.exists() else ""
+        if have_s.strip() != specials_text.strip():
+            print("special-result table is stale — re-run without --check")
+            return 1
         print("object scripts are up to date")
         return 0
     OUT.mkdir(parents=True, exist_ok=True)
@@ -874,6 +908,7 @@ def main():
     TRIGGERS.write_text(trigger_text + "\n", encoding="utf-8")
     MAP_SCRIPTS.write_text(map_text + "\n", encoding="utf-8")
     REFERENCES.write_text(refs_text + "\n", encoding="utf-8")
+    SPECIALS_RESULT.write_text(specials_text + "\n", encoding="utf-8")
     print(
         "wrote %s: %d object scripts, %d runnable (%d compiled labels, "
         "%d scripts declined for out-of-table call/goto targets)"
