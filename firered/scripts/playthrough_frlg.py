@@ -501,6 +501,14 @@ def fight(g, move=None, max_iters=900, item=None, floor=0.45, moves=None):
         mode = st["mode"]
         if mode in ("battle", "dbattle"):
             b = st.get("battle") or {}
+            if b.get("phase") == "nickname_ask":
+                # `trygivecaughtmonnick` (M817): the runner keeps the species
+                # name — row 0 is YES, so step down to NO and take it.
+                g.d.press("down")
+                g.step(4)
+                g.d.press("a")
+                g.step(4)
+                continue
             msg = b.get("msg", "")
             if b.get("phase") != "moves":
                 retry = 0
@@ -555,13 +563,18 @@ def fight(g, move=None, max_iters=900, item=None, floor=0.45, moves=None):
 
 
 def clear_prompts(g):
-    """Back out of a field menu (the level-up "learn this move?" prompt) and
-    page a dialogue out — the two screens that stop a walk without being a
-    battle. Returns True when it did something."""
+    """Back out of a field menu (the level-up "learn this move?" prompt), a
+    naming screen (the caught mon's own, M817) and a dialogue — the screens
+    that stop a walk without being a battle. Returns True when it did
+    something."""
     st = g.st()
     if st["mode"] == "menu":
         g.d.press("b")
         g.step(6)
+        return True
+    if st["mode"] == "name":
+        g.d.press("b")
+        g.step(8)
         return True
     if st["mode"] == "dialog":
         g.interact()

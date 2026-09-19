@@ -537,6 +537,15 @@ class Game:
                     return "caught"
                 if not b:
                     return "ended"
+                if b.get("phase") == "nickname_ask":
+                    # `trygivecaughtmonnick` (M817): keep the species name —
+                    # row 0 is YES, so step down to NO and take it (the naming
+                    # keyboard would take the run somewhere else).
+                    self.d.press("down")
+                    self.step(4)
+                    self.d.press("a")
+                    self.step(4)
+                    continue
                 if b.get("phase") == "menu":
                     break                 # it broke free: try the next ball
                 self.tap("a")
@@ -898,6 +907,13 @@ class Game:
                 # is one): a player backs out with B and walks on.
                 self.d.press("b")
                 self.step(6)
+                continue
+            if s["mode"] == "name":
+                # The naming screen owns the field (`ScriptOverlay::Naming`):
+                # a player cancels it with B and walks on (the caught mon's own
+                # ask is answered NO in `fight`, so this is the safety net).
+                self.d.press("b")
+                self.step(8)
                 continue
             if s["mode"] == "warp":
                 # a door/stairs animation owns the frames: let it finish
