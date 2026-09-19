@@ -1847,6 +1847,22 @@ impl Npc {
     }
 }
 
+/// Which of the two table-driven field effects a run is. Both ride the same
+/// ball chain (`CreateGlowingPokeballsEffect`) and the same flash, and differ
+/// exactly where the ROM's two task tables differ
+/// (`sPokecenterHealEffectFuncs` vs `sHallOfFameRecordEffectFuncs`,
+/// src/field_effect.c:772-777 vs :711-716).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HealEffect {
+    /// `FldEff_PokecenterHeal` (:756-769).
+    Pokecenter,
+    /// `FldEff_HallOfFameRecord` (:809-820): the champion team's induction —
+    /// the balls land at (117, 60) instead, no `MUS_HEAL` plays, and the
+    /// record's own 16x16 screen appears at (120, 25) once the balls are
+    /// placed.
+    HallOfFame,
+}
+
 /// `FldEff_PokecenterHeal`'s own task and the sprite it drives
 /// (`Task_PokecenterHeal` / `SpriteCB_PokeballGlowEffect`,
 /// src/field_effect.c:756-769, :886-1015): the glowing balls land one every 25
@@ -1859,6 +1875,16 @@ impl Npc {
 /// holds until the fanfare is over (`PokeballGlowEffect_WaitForSound`, :998 —
 /// `IsFanfareTaskInactive`).
 ///
+/// The Hall of Fame's record (`FldEff_HallOfFameRecord` :809-820,
+/// `HallOfFameRecordEffect_*` :829-859) is the same machine with its own three
+/// constants: balls at (117, 60), `playHealSe` FALSE, and a *visible* 16x16
+/// screen created at (120, 25) when the balls are placed
+/// (`HallOfFameRecordEffect_WaitForBallPlacement`, :836-844) instead of an
+/// invisible 32x16 one from the start. Its `WaitForSoundAndEnd` (:852-860)
+/// ends the effect one state earlier than the Center's, because
+/// `PokeballGlowEffect_WaitForSound` (:998) does not wait when `playHealSe` is
+/// FALSE.
+///
 /// Every beat below is measured from the frame the *last* ball lands on: that
 /// is the frame `PlaceBalls` sets `sTimer = 32` on, and the frame the flash
 /// sequence counts its own states from.
@@ -1870,6 +1896,8 @@ pub struct PokeHeal {
     pub placed: usize,
     /// The party size the chain handed over (`CalculatePlayerPartyCount`).
     pub total: usize,
+    /// Which of the two effects this run is.
+    pub kind: HealEffect,
 }
 
 impl PokeHeal {
@@ -1888,9 +1916,14 @@ impl PokeHeal {
     /// engine draws from `centerToCornerVec`, src/sprite.c:141-161,
     /// :339-355 — (-4, -4) for 8x8).
     pub const BALL_ORIGIN: (i32, i32) = (93, 36);
+    /// `FldEff_HallOfFameRecord`'s own anchor (:815-816).
+    pub const HOF_BALL_ORIGIN: (i32, i32) = (117, 60);
     /// `tMonitorX` / `tMonitorY` (:766-767), the screen centre of the
     /// monitor's 32x16 sprite (its own `centerToCornerVec` is (-16, -8)).
     pub const MONITOR_AT: (i32, i32) = (128, 24);
+    /// `CreateHofMonitorSprite(120, 25)` (:840): a 16x16 sprite, so its own
+    /// centre offset is (-8, -8).
+    pub const HOF_MONITOR_AT: (i32, i32) = (120, 25);
     /// `sPokeballGlowReds` / `sPokeballGlowGreens` / `sPokeballGlowBlues`
     /// (:900-902): how far each channel is pushed toward 31, in sixteenths
     /// (the blues are all 0). Index = the flash's own phase.
@@ -1912,6 +1945,25 @@ impl PokeHeal {
     pub const MONITOR_LOOPS: u32 = 4;
     /// One loop of `sAnim_Flicker`.
     const MONITOR_LOOP: u32 = 32;
+    /// `sAnim_HofMonitor` (:309-320): `FRAME(3,8) FRAME(2,8) FRAME(1,8)
+    /// FRAME(0,8) FRAME(1,8) FRAME(2,8) ANIMCMD_LOOP(2)` — a 48-frame body
+    /// three times over — then `FRAME(1,8) FRAME(0,8) ANIMCMD_END`. These are
+    /// the body's four pictures and how long each holds.
+    pub const HOF_MONITOR_STEPS: [(usize, u32); 6] =
+        [(3, 8), (2, 8), (1, 8), (0, 8), (1, 8), (2, 8)];
+    /// The two closing frames after the loop.
+    pub const HOF_MONITOR_TAIL: [(usize, u32); 2] = [(1, 8), (0, 8)];
+    /// `ANIMCMD_LOOP(2)`'s own count: the body runs **three** passes, because
+    /// `AnimCmd_loop` counts the passes after the first and
+    /// `JumpToTopOfAnimLoop` walks back to the top of this table (it has no
+    /// earlier `LOOP` command to stop at, src/sprite.c:1024-1060).
+    pub const HOF_MONITOR_PASSES: u32 = 3;
+    /// One pass of the body: 6 pictures x 8 frames.
+    const HOF_MONITOR_BODY: u32 = 48;
+    /// The monitor's whole life — three passes plus the 16-frame tail. After
+    /// the `ANIMCMD_END` sets `animEnded`,
+    /// `SpriteCB_HallOfFameMonitor` (:1054-1058) frees the sprite.
+    pub const HOF_MONITOR_LIFE: u32 = Self::HOF_MONITOR_BODY * Self::HOF_MONITOR_PASSES + 16;
     /// `FlashFirstThree`'s three rotations of four 8-frame phases.
     const FLASH_ROTATIONS: u32 = 3;
     /// Where `WaitAfterFlash` leaves the glow sprite: 30 frames after the
@@ -1927,6 +1979,21 @@ impl PokeHeal {
     /// long and the ROM would read past it).
     fn n_mons(&self) -> u32 {
         self.total.clamp(1, 6) as u32
+    }
+
+    /// `tFirstBallX` / `tFirstBallY` — the screen centre of the first ball
+    /// (:766-767 for the Center, :815-816 for the record).
+    pub fn ball_origin(&self) -> (i32, i32) {
+        match self.kind {
+            HealEffect::Pokecenter => Self::BALL_ORIGIN,
+            HealEffect::HallOfFame => Self::HOF_BALL_ORIGIN,
+        }
+    }
+
+    /// `playHealSe` — the fourth argument of `CreateGlowingPokeballsEffect`
+    /// (:871-885), FALSE for the Hall of Fame's record.
+    pub fn plays_fanfare(&self) -> bool {
+        self.kind == HealEffect::Pokecenter
     }
 
     /// The frame the last ball lands on.
@@ -1976,22 +2043,72 @@ impl PokeHeal {
         self.since_last_ball() < Self::BALLS_GONE
     }
 
-    /// The monitor's picture this frame (`sAnim_Flicker`'s own frame index),
-    /// `None` while it is invisible or its three loops are spent.
+    /// Whether the effect is still on the ROM's active list
+    /// (`FieldEffectActiveListContains`) — what `waitfieldeffect` tests.
+    ///
+    /// The record's monitor sprite is *not* part of its task: the task leaves
+    /// the list when the glow sprite passes state 6 (:852-860) and the monitor
+    /// keeps animating on its own clock until `SpriteCB_HallOfFameMonitor`
+    /// sees `animEnded` (:1054-1058). That is why "the state is alive" and
+    /// "the effect is active" are not the same question for the record.
+    pub fn effect_active(&self) -> bool {
+        match self.kind {
+            // The Center's state is retired on the very frame the effect leaves
+            // the list: `PokeballGlowEffect_WaitForSound` (:998) only advances
+            // past state 6 once the fanfare is inactive, and the tick below
+            // retires on that same condition.
+            HealEffect::Pokecenter => true,
+            HealEffect::HallOfFame => self.since_last_ball() < Self::SOUND_WAIT + 1,
+        }
+    }
+
+    /// The monitor's picture this frame (`sAnim_Flicker`'s or
+    /// `sAnim_HofMonitor`'s own frame index), `None` while it is invisible or
+    /// its animation has ended.
     pub fn monitor_art(&self) -> Option<usize> {
         let t = self.since_last_ball();
-        if !(Self::BEAT + 1..=Self::BEAT + Self::MONITOR_LOOP * Self::MONITOR_LOOPS).contains(&t)
-        {
+        if t <= Self::BEAT {
             return None;
         }
-        let mut u = (t - Self::BEAT - 1) % Self::MONITOR_LOOP;
-        for (frame, len) in Self::MONITOR_STEPS {
-            if u < len {
-                return Some(frame);
+        // Both tables show their first picture on the frame after the beat:
+        // the Center's invisible monitor is told to flash and the record's is
+        // created on that same frame (`sStartFlash++` /
+        // `CreateHofMonitorSprite`, :793-800 / :836-844; the ROM frame dumps in
+        // docs/regression-m649 pin the Center's to t = 33).
+        let u = t - Self::BEAT - 1;
+        match self.kind {
+            HealEffect::Pokecenter => {
+                if u >= Self::MONITOR_LOOP * Self::MONITOR_LOOPS {
+                    return None;
+                }
+                let mut v = u % Self::MONITOR_LOOP;
+                for (frame, len) in Self::MONITOR_STEPS {
+                    if v < len {
+                        return Some(frame);
+                    }
+                    v -= len;
+                }
+                Some(0)
             }
-            u -= len;
+            HealEffect::HallOfFame => {
+                if u >= Self::HOF_MONITOR_LIFE {
+                    return None;
+                }
+                let body = Self::HOF_MONITOR_BODY * Self::HOF_MONITOR_PASSES;
+                let mut v = if u < body {
+                    u % Self::HOF_MONITOR_BODY
+                } else {
+                    u - body + Self::HOF_MONITOR_BODY
+                };
+                for (frame, len) in Self::HOF_MONITOR_STEPS.iter().chain(&Self::HOF_MONITOR_TAIL) {
+                    if v < *len {
+                        return Some(*frame);
+                    }
+                    v -= len;
+                }
+                None
+            }
         }
-        Some(0)
     }
 }
 
@@ -13997,14 +14114,6 @@ money: 3000,
         ("PokemonLeague_AgathasRoom", "同上"),
         ("PokemonLeague_LancesRoom", "同上"),
         (
-            "PokemonLeague_HallOfFame",
-            "the entry row is runnable in the data (M789: cleartrainerflag + \
-             the fan-club special + EnterHallOfFame), but its scene turns on \
-             `dofieldeffect FLDEFF_HALL_OF_FAME_RECORD` — the record screens \
-             the port has not built — so the hand-written greeting/record \
-             scene stays the authority until that effect lands",
-        ),
-        (
             "TrainerTower_Lobby",
             "the tower lobby's own OnLoad/OnFrame ride the tower's port-side state machine",
         ),
@@ -14395,7 +14504,7 @@ money: 3000,
                 run.wait = ScriptWait::None;
             }
             ScriptWait::FieldEffect => {
-                if self.poke_heal.is_some() {
+                if self.poke_heal.is_some_and(|h| h.effect_active()) {
                     self.script_run = Some(run);
                     return;
                 }
@@ -14962,8 +15071,9 @@ money: 3000,
             "waitfieldeffect" => {
                 // `ScrCmd_waitfieldeffect` (src/scrcmd.c): the field effect's
                 // task is over — for the heal that is the fanfare's own end
-                // (`PokeballGlowEffect_WaitForSound`).
-                if self.poke_heal.is_some() {
+                // (`PokeballGlowEffect_WaitForSound`), and for the Hall of
+                // Fame's record the same wait without a fanfare to hold it.
+                if self.poke_heal.is_some_and(|h| h.effect_active()) {
                     run.wait = ScriptWait::FieldEffect;
                     return ScriptFlow::Wait;
                 }
@@ -17428,13 +17538,21 @@ money: 3000,
     /// `dofieldeffect` for the effects the port actually plays. False = this
     /// one is not implemented, and the caller ends the run (no half-effect).
     fn run_field_effect(&mut self, effect: &str) -> bool {
-        if effect == "FLDEFF_POKECENTER_HEAL" {
-            // `FldEff_PokecenterHeal`: `CalculatePlayerPartyCount` balls, then
-            // the animation owns the field until its fanfare is over.
+        if effect == "FLDEFF_POKECENTER_HEAL" || effect == "FLDEFF_HALL_OF_FAME_RECORD" {
+            // `FldEff_PokecenterHeal` (:756-769) and
+            // `FldEff_HallOfFameRecord` (:809-820): `CalculatePlayerPartyCount`
+            // balls, then the animation owns the field until its own end. The
+            // record's three own constants are the kind (`HealEffect`).
+            let kind = if effect == "FLDEFF_HALL_OF_FAME_RECORD" {
+                HealEffect::HallOfFame
+            } else {
+                HealEffect::Pokecenter
+            };
             self.poke_heal = Some(PokeHeal {
                 frame: 0,
                 placed: 0,
                 total: self.party.len().min(6),
+                kind,
             });
             return true;
         }
@@ -21043,28 +21161,6 @@ money: 3000,
             n.py = (y * MT) as f32;
             n.facing = facing;
         }
-    }
-
-    /// Hall of Fame readout: the latest champion run's party, or a gentle
-    /// empty-hall line.
-    fn hall_of_fame_text(&self) -> String {
-        if self.hall_of_fame.is_empty() {
-            return "The Hall of Fame is empty...\nBe the champion, and come back!".into();
-        }
-        // FRLG's recorder replays every champion team in order ("CHAMPION
-        // No.N" per entry) — one dialogue page per team via \p.
-        let mut out = String::new();
-        for (i, record) in self.hall_of_fame.iter().enumerate() {
-            if i > 0 {
-                out.push_str("\\p");
-            }
-            let names: Vec<String> = record
-                .iter()
-                .map(|(s, l)| format!("{} Lv{}", s, l))
-                .collect();
-            out.push_str(&format!("CHAMPION No.{}\n{}", i + 1, names.join(", ")));
-        }
-        out
     }
 
     /// Badge gates: some doors refuse until the right number of leaders is
@@ -29623,6 +29719,10 @@ mod tests {
         //    five `clearflag FLAG_DEFEATED_*`, six `cleartrainerflag
         //    TRAINER_CHAMPION_*` and the League's own scene var.
         let mut g = game_on("PokemonLeague_HallOfFame", 6, 5);
+        // The room is entered once per save: `VAR_TEMP_1` is 0 on a first
+        // entry and the room's own row would then own the field (M790 wired
+        // it), so this label-driving test marks the room as *visited*.
+        g.vars.set("VAR_TEMP_1", 1);
         g.defeated_trainers.push("ELITE_FOUR_LORELEI".into());
         g.defeated_trainers.push("CHAMPION_FIRST_CHARMANDER".into());
         g.vars.set("VAR_MAP_SCENE_POKEMON_LEAGUE", 2);
@@ -40939,6 +41039,78 @@ mod tests {
         assert_eq!(last, 216, "the effect ends with the fanfare, 57 + 160 frames in");
     }
 
+    /// The Hall of Fame's record (M790): `FldEff_HallOfFameRecord` is the
+    /// Poké Center's machine with its own three constants — the balls land at
+    /// (117, 60), `playHealSe` is FALSE (no `MUS_HEAL`), and a *visible* 16x16
+    /// screen appears at (120, 25) when the balls are placed, playing
+    /// `sAnim_HofMonitor`: three 48-frame passes of six pictures, then
+    /// `FRAME(1,8) FRAME(0,8)` and the `ANIMCMD_END` that frees it.
+    #[test]
+    fn the_hall_of_fame_record_runs_its_own_ball_chain() {
+        let mut g = game_on("PokemonLeague_HallOfFame", 6, 5);
+        g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]));
+        assert!(g.run_field_effect("FLDEFF_HALL_OF_FAME_RECORD"), "the record runs");
+        let h = g.poke_heal.expect("the animation is up");
+        assert_eq!(h.kind, HealEffect::HallOfFame);
+        assert_eq!(h.ball_origin(), (117, 60), "`tFirstBallX`/`tFirstBallY`");
+        assert!(!h.plays_fanfare(), "playHealSe is FALSE");
+        assert_eq!(h.total, 2, "one ball per party member");
+        let mut input = InputState::new();
+        let mut advance = |g: &mut FireRedGame, input: &mut InputState, to: u32| {
+            while g.poke_heal.is_some_and(|h| h.frame < to) {
+                input.begin_frame();
+                g.update(input);
+            }
+        };
+        advance(&mut g, &mut input, 1);
+        assert_eq!(g.poke_heal.unwrap().placed, 1, "the first ball lands at once");
+        advance(&mut g, &mut input, 25);
+        assert_eq!(g.poke_heal.unwrap().placed, 2, "ball two 25 frames later");
+        assert_eq!(g.poke_heal.unwrap().fanfare_frame(), 57, "the same beat from the last ball");
+        // The beat passes without a fanfare: `TryPlaySe` still advances the
+        // glow sprite (`sPlayHealSe` only decides the sound).
+        advance(&mut g, &mut input, 57);
+        assert!(
+            g.sfx.fanfare_busy_until().is_none(),
+            "no MUS_HEAL for the record"
+        );
+        assert_eq!(g.poke_heal.unwrap().monitor_art(), None, "the beat is still running at t = 32");
+        // `CreateHofMonitorSprite(120, 25)` lands the frame the Center's
+        // monitor would start flickering, and `sAnim_HofMonitor` holds picture
+        // 3 for 8 frames first.
+        advance(&mut g, &mut input, 58);
+        assert_eq!(g.poke_heal.unwrap().monitor_art(), Some(3), "picture 3 at t = 33");
+        advance(&mut g, &mut input, 66);
+        assert_eq!(g.poke_heal.unwrap().monitor_art(), Some(2), "8 frames a picture");
+        advance(&mut g, &mut input, 74);
+        assert_eq!(g.poke_heal.unwrap().monitor_art(), Some(1));
+        advance(&mut g, &mut input, 82);
+        assert_eq!(g.poke_heal.unwrap().monitor_art(), Some(0));
+        advance(&mut g, &mut input, 90);
+        assert_eq!(g.poke_heal.unwrap().monitor_art(), Some(1), "back up the body");
+        advance(&mut g, &mut input, 98);
+        assert_eq!(g.poke_heal.unwrap().monitor_art(), Some(2));
+        // `ANIMCMD_LOOP(2)` loops back to the *top* of the table (no earlier
+        // LOOP to stop at), so pass two starts on picture 3 again 48 frames in.
+        advance(&mut g, &mut input, 106);
+        assert_eq!(g.poke_heal.unwrap().monitor_art(), Some(3), "pass two at t = 81");
+        // Three passes end at t = 176; the two closing frames follow —
+        // `FRAME(1,8)` from t = 177, `FRAME(0,8)` from t = 185, which is also
+        // the frame the task leaves the active list (the balls are done and
+        // there is no fanfare to wait for). The monitor is its own sprite and
+        // keeps its last picture up for those 8 frames.
+        advance(&mut g, &mut input, 202);
+        assert_eq!(g.poke_heal.unwrap().monitor_art(), Some(1), "the closing FRAME(1,8)");
+        advance(&mut g, &mut input, 210);
+        let h = g.poke_heal.expect("the monitor outlives the task");
+        assert_eq!(h.monitor_art(), Some(0), "the closing FRAME(0,8)");
+        assert!(!h.effect_active(), "…and the effect is off the active list at t = 185");
+        advance(&mut g, &mut input, 217);
+        assert_eq!(g.poke_heal.unwrap().monitor_art(), Some(0), "its last frame is t = 192");
+        advance(&mut g, &mut input, 218);
+        assert!(g.poke_heal.is_none(), "`animEnded` frees the screen at t = 193");
+    }
+
     /// A step must never ask a sheet for art it does not hold (M652): the
     /// nurse's sheet is four stills and the ROM's pic table sends her walk
     /// pictures to her west still, so the walk-in-place shows that still —
@@ -51895,51 +52067,83 @@ mod tests {
         assert!(line.contains("BILL's favorite POKéMON list!"), "{line}");
     }
 
-    /// Hall of Fame room: Oak reads the champion record (or the empty line).
+    /// The Hall of Fame room's Oak has **no script** (`events.json`'s
+    /// `script: 0x0`, exactly like the ROM's), so talking to him opens
+    /// nothing: the room's record is read from a PC's own HALL OF FAME row
+    /// (`data/scripts/pc.inc:74-86`), not from him. The port used to invent a
+    /// greeting/record dialogue here; M790 removed it.
     #[test]
-    fn hall_of_fame_room_displays_record() {
+    fn the_hall_of_fame_room_oaks_script_is_empty() {
         let mut g = game_on("PokemonLeague_HallOfFame", 6, 5);
-        press(&mut g, GbButton::Up);
+        // The room is entered once per save (`VAR_TEMP_1`), and the entry row
+        // owns the field otherwise — sidestep it the way a revisit does.
+        g.vars.set("VAR_TEMP_1", 1);
+        g.hall_of_fame = vec![vec![("CHARMANDER".into(), 59)]];
+        press(&mut g, GbButton::Up); // face Oak at (6,4)
         press(&mut g, GbButton::A);
-        assert!(g.dialogue.is_some());
-        if let Some(d) = &g.dialogue {
-            assert!(d.text().contains("empty"), "{}", d.text());
-        }
-        g.dialogue = None;
-        g.hall_of_fame = vec![vec![
-            ("CHARMANDER".into(), 59),
-            ("PIDGEOT".into(), 61),
-        ]];
-        press(&mut g, GbButton::A);
-        if let Some(d) = &g.dialogue {
-            let t = d.text();
-            assert!(t.contains("CHARMANDER Lv59"), "{t}");
-            assert!(t.contains("PIDGEOT Lv61"), "{t}");
-        } else {
-            panic!("record dialogue must show");
-        }
+        idle_frames(&mut g, 4);
+        assert!(g.dialogue.is_none(), "no invented record readout");
+        assert!(g.script_run.is_none(), "and no script of his own");
     }
 
-    /// FRLG's recorder replays every champion team — each team becomes its
-    /// own dialogue page (\p), numbered in induction order.
+    /// The Hall of Fame room's own entry row (M790): with the record effect in
+    /// place the whole scene runs from the ROM's own script —
+    /// `PokemonLeague_HallOfFame_EventScript_EnterRoom` walks the player in,
+    /// turns Oak and the player, prints his congratulations, plays
+    /// `FLDEFF_HALL_OF_FAME_RECORD` on the champion team, then hands over to
+    /// `special EnterHallOfFame` (the flag reset, the ribbons, the credits
+    /// warp).
     #[test]
-    fn hall_of_fame_replays_every_team() {
-        let mut g = game_on("PokemonLeague_HallOfFame", 6, 5);
-        g.hall_of_fame = vec![
-            vec![("CHARMANDER".into(), 59)],
-            vec![("VENUSAUR".into(), 66), ("PIDGEOT".into(), 63)],
-        ];
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
-        let d = g.dialogue.as_ref().expect("dialogue");
-        assert_eq!(d.pages.len(), 2, "one page per team");
-        let p0 = d.pages[0].join(" ");
-        let p1 = d.pages[1].join(" ");
-        assert!(p0.contains("CHAMPION No.1") && p0.contains("CHARMANDER Lv59"), "{p0}");
+    fn the_hall_of_fame_room_scene_runs_from_its_own_script() {
         assert!(
-            p1.contains("CHAMPION No.2") && p1.contains("VENUSAUR Lv66, PIDGEOT Lv63"),
-            "{p1}"
+            FireRedGame::map_script_wired("PokemonLeague_HallOfFame", "on_frame"),
+            "the room's own OnFrame is wireable now that the record effect exists"
         );
+        let mut g = game_on("PokemonLeague_HallOfFame", 5, 12);
+        g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]));
+        g.defeated_trainers.push("ELITE_FOUR_LORELEI".into());
+        // The row starts on the first frame the field is free (`try_run_on_frame`
+        // _map_script) and walks the player north eight tiles.
+        until_dialogue(&mut g, 300);
+        let line = g.dialogue.as_ref().unwrap().text().to_string();
+        assert!(line.contains("This floor is the POKéMON HALL OF"), "{line}");
+        assert!(line.contains("HALL OF FAMERS!"), "Oak's own speech: {line}");
+        close_box(&mut g);
+        // The scene's own `delay 20` and then the record: the balls land on the
+        // room's floor and the champion team's screen follows.
+        for _ in 0..120 {
+            if g.poke_heal.is_some() {
+                break;
+            }
+            idle_frames(&mut g, 1);
+        }
+        let h = g.poke_heal.expect("`dofieldeffect FLDEFF_HALL_OF_FAME_RECORD` ran");
+        assert_eq!(h.kind, HealEffect::HallOfFame);
+        assert_eq!(h.total, 2, "one ball per party member");
+        assert_eq!(h.ball_origin(), (117, 60));
+        // `waitfieldeffect` holds the script for the effect's whole life; the
+        // scene then runs `EventScript_SetDefeatedEliteFourFlagsVars`,
+        // `setrespawn`, the fade and `special EnterHallOfFame`, which warps the
+        // player back to the League's door for the credits.
+        for _ in 0..1400 {
+            if g.map.name() != "PokemonLeague_HallOfFame" {
+                break;
+            }
+            idle_frames(&mut g, 1);
+        }
+        assert_eq!(
+            g.map.name(),
+            "IndigoPlateau_Exterior",
+            "`special EnterHallOfFame` warped the player out"
+        );
+        assert!(!g.defeated_trainers.iter().any(|t| t == "ELITE_FOUR_LORELEI"), "the Elite Four were reset");
+        assert_eq!(g.last_heal.as_ref().map(|(m, ..)| m.as_str()), Some("PalletTown"));
+        assert!(g.has_flag("FLAG_SYS_GAME_CLEAR"));
+        assert_eq!(g.hall_of_fame.len(), 1, "the record is written");
+        // The row's own `setvar VAR_TEMP_1, 1` is what stops the scene from
+        // running again — but the warp cleared the temp vars on the way in
+        // (`ClearTempFieldEventData` clears `TEMP_VARS_START`.., src/event_data.c:49-58),
+        // so the proof is that the scene ran to its end at all.
     }
 
     /// Trainer AI picks the scored best move instead of the first slot.
@@ -56441,12 +56645,18 @@ impl FireRedGame {
                 h.placed += 1;
                 self.sfx.play(firered_data::sfx::SE_BALL);
             }
-            if h.frame == h.fanfare_frame() {
+            // `playHealSe` is the record's only audio difference
+            // (`CreateGlowingPokeballsEffect`'s fourth argument, :871-885).
+            if h.plays_fanfare() && h.frame == h.fanfare_frame() {
                 self.sfx.fanfare(firered_data::sfx::MUS_HEAL);
             }
             let sound_over =
                 self.sfx.fanfare_busy_until().is_none_or(|end| end <= self.sfx.frame());
-            let over = h.since_last_ball() >= PokeHeal::SOUND_WAIT + 1 && sound_over;
+            let effect_over = h.since_last_ball() >= PokeHeal::SOUND_WAIT + 1 && sound_over;
+            // The record's monitor outlives the effect (`effect_active`), so the
+            // state is only dropped once its last picture has been drawn — for
+            // the Center that is already true by the time the fanfare ends.
+            let over = effect_over && h.monitor_art().is_none();
             self.poke_heal = if over { None } else { Some(h) };
         }
         // The emote bubble's own clock (`MovementAction_Emote*`: the field
@@ -58387,21 +58597,14 @@ impl FireRedGame {
                     return;
                 }
             }
-            // Hall of Fame: Professor Oak greets you and reads the record.
-            if self.map.name() == "PokemonLeague_HallOfFame" {
-                let (tx, ty) = self.actor.tile();
-                let facing = self.actor.facing();
-                let (dx, dy) = match facing {
-                    Direction::Down => (0, 1),
-                    Direction::Up => (0, -1),
-                    Direction::Left => (-1, 0),
-                    Direction::Right => (1, 0),
-                };
-                if (tx + dx, ty + dy) == (6, 4) {
-                    self.dialogue = Some(Dialogue::new(&self.hall_of_fame_text()));
-                    return;
-                }
-            }
+            // Hall of Fame: Professor Oak has **no script** in the room
+            // (`PokemonLeague_HallOfFame/events.json`: `script: 0x0`, and the
+            // ROM's `TryStartInteractionScript` ignores an object with no
+            // script), so talking to him does nothing — as in the original.
+            // The record the room is named for is read from a PC's own HALL OF
+            // FAME row (`data/scripts/pc.inc:74-86` → `special
+            // HallOfFamePCBeginFade`, src/hall_of_fame.c), which the port has
+            // not built (docs/regression-m790).
             let facing = self.actor.facing();
             let (dx, dy) = match facing {
                 Direction::Down => (0, 1),
@@ -61318,17 +61521,18 @@ impl FireRedGame {
         // actions raise (`FieldEffectStart(FLDEFF_EXCLAMATION_MARK_ICON)`,
         // src/trainer_see.c:298-299), drawn further down this function.
 
-        // The Center heal's balls and monitor (M647/M649): `FldEff_PokecenterHeal`
-        // places them at (93, 36) / (128, 24) with `coordOffsetEnabled` left
-        // FALSE, so `UpdateOamCoords` draws them in *screen* space — they do
-        // not ride the camera (src/sprite.c:339-355), and the anchors are the
-        // sprites' centres, half a sprite in from their top-left corners
-        // (`centerToCornerVec`, :141-161 — (-4, -4) for 8x8, (-16, -8) for
-        // 32x16). The ROM's own frames put the ball's first pixel at (92, 33)
-        // and the monitor's at (115, 20), with the camera wherever the player
-        // left it (docs/regression-m649).
+        // The heal/record effect's balls and monitor (M647/M649, M790):
+        // `FldEff_PokecenterHeal` places them at (93, 36) / (128, 24) and
+        // `FldEff_HallOfFameRecord` at (117, 60) / (120, 25), all with
+        // `coordOffsetEnabled` left FALSE, so `UpdateOamCoords` draws them in
+        // *screen* space — they do not ride the camera (src/sprite.c:339-355),
+        // and the anchors are the sprites' centres, half a sprite in from their
+        // top-left corners (`centerToCornerVec`, :141-161 — (-4, -4) for 8x8,
+        // (-16, -8) for 32x16, (-8, -8) for 16x16). The ROM's own frames put
+        // the ball's first pixel at (92, 33) and the Center monitor's at
+        // (115, 20), with the camera wherever the player left it
+        // (docs/regression-m649).
         if let Some(h) = &self.poke_heal {
-            let gfx = firered_data::field_effects_gen::POKECENTER_GFX;
             let pal = firered_data::field_effects_gen::POKECENTER_PALETTE;
             // `MultiplyInvertedPaletteRGBComponents` (src/field_effect.c:640-661):
             // each channel is pushed `frac/16` of the way toward 31, in 5-bit
@@ -61342,6 +61546,8 @@ impl FireRedGame {
                 Rgba::rgb(ch(c[0]), ch(c[1]), ch(c[2]))
             };
             let blit = |fb: &mut FrameBuffer,
+                        gfx: &[u8],
+                        pal: &[[u8; 3]; 16],
                         base: usize,
                         w: usize,
                         hh: usize,
@@ -61371,31 +61577,45 @@ impl FireRedGame {
                 }
             };
             if h.balls_visible() {
+                // The ball sprites share one palette (tag 4103) and one 8x8
+                // picture, at offset 0 of the Pokécenter file, for both kinds.
+                let ball_gfx = firered_data::field_effects_gen::POKECENTER_GFX;
+                let (bx, by) = h.ball_origin();
                 for i in 0..h.placed {
                     let (ox, oy) = PokeHeal::BALL_OFFSETS[i % 6];
-                    blit(
-                        fb,
-                        0,
-                        8,
-                        8,
-                        PokeHeal::BALL_ORIGIN.0 + ox - 4,
-                        PokeHeal::BALL_ORIGIN.1 + oy - 4,
-                        true,
-                    );
+                    blit(fb, ball_gfx, &pal, 0, 8, 8, bx + ox - 4, by + oy - 4, true);
                 }
             }
-            // The monitor: invisible until the fanfare's own frame, then
-            // `sAnim_Flicker` (32 frames a loop, three loops) and gone.
+            // The monitor: the Center's is invisible until the fanfare's own
+            // frame (`sAnim_Flicker`, 32 frames a loop, four passes), the
+            // record's is *created* then (`CreateHofMonitorSprite`) and plays
+            // `sAnim_HofMonitor` — its own 16x16 pictures and its own palette
+            // (tag 4112).
             if let Some(frame) = h.monitor_art() {
-                blit(
-                    fb,
-                    32 + frame * 0x100,
-                    32,
-                    16,
-                    PokeHeal::MONITOR_AT.0 - 16,
-                    PokeHeal::MONITOR_AT.1 - 8,
-                    false,
-                );
+                match h.kind {
+                    HealEffect::Pokecenter => blit(
+                        fb,
+                        firered_data::field_effects_gen::POKECENTER_GFX,
+                        &pal,
+                        32 + frame * 0x100,
+                        32,
+                        16,
+                        PokeHeal::MONITOR_AT.0 - 16,
+                        PokeHeal::MONITOR_AT.1 - 8,
+                        false,
+                    ),
+                    HealEffect::HallOfFame => blit(
+                        fb,
+                        firered_data::field_effects_gen::HOF_MONITOR_GFX,
+                        &firered_data::field_effects_gen::HOF_MONITOR_PALETTE,
+                        frame * 0x80,
+                        16,
+                        16,
+                        PokeHeal::HOF_MONITOR_AT.0 - 8,
+                        PokeHeal::HOF_MONITOR_AT.1 - 8,
+                        false,
+                    ),
+                }
             }
         }
 
