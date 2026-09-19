@@ -64,7 +64,7 @@ SUPPORTED = frozenset(
     giveitem giveitem_msg finditem checkitemspace
     trainerbattle_single trainerbattle_double trainerbattle_no_intro
     trainerbattle_rematch trainerbattle_rematch_double
-    waitstate fadeout fadescreen
+    waitstate fadeout fadescreen fadescreenspeed
     random
     checkplayergender copyobjectxytoperm setwildbattle dowildbattle
     addobject removeobject

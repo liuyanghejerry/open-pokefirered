@@ -182410,6 +182410,7 @@
   "fadeout",
   "fadeoutbgm",
   "fadescreen",
+  "fadescreenspeed",
   "finditem",
   "getbraillestringwidth",
   "getgamestat",
