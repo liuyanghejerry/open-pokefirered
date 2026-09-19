@@ -12656,15 +12656,18 @@ money: 3000,
     /// BILL's conversation in the Sea Cottage (Route25_SeaCottage_
     /// EventScript_Bill): he is stuck in the teleporter at first and asks for
     /// help; running the Cell Separation System at his PC frees him and he
-    /// hands over the S.S. TICKET.
+    /// hands over the S.S. TICKET. His own script runs this now (M754); what
+    /// stays here is the fallback for a corpus that does not carry it, keyed on
+    /// the same two flags the script sets (`FLAG_HELPED_BILL_IN_SEA_COTTAGE`,
+    /// and `BILL_IN_TELEPORTER` = `FLAG_TEMP_2`, scripts.inc:1).
     fn bill_interact(&mut self) {
-        if self.story_flags.iter().any(|f| f == "helped_bill") {
+        if self.has_flag("FLAG_HELPED_BILL_IN_SEA_COTTAGE") {
             self.dialogue = Some(Dialogue::new(
                 "BILL: Feel like checking out some\nof my rare POKéMON on my PC?\\pGo on, check out my PC.",
             ));
             return;
         }
-        if self.story_flags.iter().any(|f| f == "bill_in_teleporter") {
+        if self.has_flag("FLAG_TEMP_2") {
             self.dialogue = Some(Dialogue::new(
                 "Wait till I get inside the\nTELEPORTER.\\pWhen I do, go to my PC and run\nthe Cell Separation System.",
             ));
@@ -12681,7 +12684,7 @@ money: 3000,
     /// runs the separator); refusing gets his "don't be so cold" plea.
     fn bill_answer(&mut self, yes: bool) {
         if yes {
-            self.story_flags.push("bill_in_teleporter".into());
+            self.set_flag("FLAG_TEMP_2");
             self.dialogue = Some(Dialogue::new(
                 "Wait till I get inside the\nTELEPORTER.\\pWhen I do, go to my PC and run\nthe Cell Separation System.",
             ));
@@ -15684,6 +15687,29 @@ money: 3000,
         {
             self.story_flags.push("beat_rival_in_oaks_lab".into());
         }
+        // The tutorial's own marker: the old man's lesson ends with
+        // `setvar VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN, 2` (its
+        // `…_ThatWasEducationalTakeThis` row), and the port's spelling is what
+        // the woman by the road (`story_text`) and the old man's own lines
+        // ask for.
+        if name == "VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN"
+            && value >= 2
+            && !self
+                .story_flags
+                .iter()
+                .any(|f| f == "old_man_tutorial_done")
+        {
+            self.story_flags.push("old_man_tutorial_done".into());
+        }
+        // Nugget Bridge's rocket is a one-shot: `…_BattleRocket` pushes
+        // VAR_MAP_SCENE_ROUTE24 to 1 right after the fight
+        // (Route24/scripts.inc:59), and the port's own marker rides it.
+        if name == "VAR_MAP_SCENE_ROUTE24"
+            && value >= 1
+            && !self.story_flags.iter().any(|f| f == "route24_nugget")
+        {
+            self.story_flags.push("route24_nugget".into());
+        }
         if name != "VAR_STARTER_MON" {
             return;
         }
@@ -15945,6 +15971,28 @@ money: 3000,
                 return true;
             }
         }
+        // A gym leader's badge is one win spelled twice: the ROM sets
+        // `FLAG_BADGE0N_GET` from the leader's own script right after the
+        // battle (`setflag FLAG_BADGE01_GET`, PewterCity_Gym/scripts.inc:28),
+        // while `defeated_trainers` is the port's own record of that same
+        // battle. The gates that ask for a badge are the scripts' own now
+        // (M754: `…_TryUnlockGym` wants all seven), so both spellings have to
+        // answer the same — `BADGE_CHECKPOINTS` is already the badge-order
+        // leader table.
+        if let Some(no) = flag
+            .strip_prefix("FLAG_BADGE0")
+            .and_then(|rest| rest.strip_suffix("_GET"))
+            .and_then(|digits| digits.parse::<usize>().ok())
+        {
+            if let Some((_, leader)) = no
+                .checked_sub(1)
+                .and_then(|i| Self::BADGE_CHECKPOINTS.get(i))
+            {
+                if self.defeated_trainers.iter().any(|t| t == leader) {
+                    return true;
+                }
+            }
+        }
         if let Some(rest) = flag.strip_prefix("FLAG_") {
             let lower = rest.to_lowercase();
             if self.story_flags.iter().any(|f| *f == lower) {
@@ -15978,6 +16026,21 @@ money: 3000,
             && !self.story_flags.iter().any(|f| f == "got_old_amber")
         {
             self.story_flags.push("got_old_amber".into());
+        }
+        // The Sea Cottage's pair (M754): BILL's own script sets both in its
+        // `BillGiveSSTicket` row, and the port's spellings are what the
+        // cottage's PC scene and Cerulean's little boy ask for
+        // (`got_ss_ticket` also gates the favorite-mon list row in
+        // `story_text`).
+        if flag == "FLAG_HELPED_BILL_IN_SEA_COTTAGE"
+            && !self.story_flags.iter().any(|f| f == "helped_bill")
+        {
+            self.story_flags.push("helped_bill".into());
+        }
+        if flag == "FLAG_GOT_SS_TICKET"
+            && !self.story_flags.iter().any(|f| f == "got_ss_ticket")
+        {
+            self.story_flags.push("got_ss_ticket".into());
         }
     }
 
@@ -16550,73 +16613,21 @@ money: 3000,
         }
         // The lab's south row is the corpus's own now (see the
         // `PalletTown_ProfessorOaksLab` gate above, M719).
-        // Viridian City's three street rows. `RoadBlocked` is the old man
-        // waving you off the grass (ViridianCity/scripts.inc:188-196,
-        // armed while VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN == 0), the gym door
-        // hint is `:39-48`, and the two tutorial tiles start the catching
-        // lesson once the dex is in hand (`:202-224`, armed on the var == 1).
-        if script == "ViridianCity_EventScript_RoadBlocked" {
-            self.dialogue = Some(Dialogue::new(
-                "This is private property!\nYou can't come in here!",
-            ));
-            // The old man shoos the player back off the row: once the box is
-            // closed the player walks down a tile
-            // (`ViridianCity_Movement_WalkDown` + `waitmovement 0`,
-            // ViridianCity/scripts.inc:188-199).
-            self.start_cutscene(vec![CutsceneStep::Move {
-                who: None,
-                label: "ViridianCity_Movement_WalkDown",
-                wait: true,
-            }]);
-            return true;
-        }
-        if script == "ViridianCity_EventScript_GymDoorLocked" {
-            let others = self
-                .defeated_trainers
-                .iter()
-                .filter(|t| t.starts_with("LEADER_") && *t != "LEADER_GIOVANNI")
-                .count();
-            if others >= 7 {
-                // The door opens for good: the decomp keeps the old man's
-                // "the LEADER returned" line behind this same var
-                // (ViridianCity/scripts.inc:168-175).
-                self.vars.set("VAR_MAP_SCENE_VIRIDIAN_CITY_GYM_DOOR", 1);
-                return false; // the warp's own gate takes over
-            }
-            // The doorstep scene (`ViridianCity_EventScript_GymDoorLocked`,
-            // ViridianCity/scripts.inc:43-53): the player faces the doors,
-            // reads the sign, and hops back down the ledge (`jump_2_down` —
-            // two tiles in 32 frames, `DoJumpSpriteMovement`,
-            // src/event_object_movement.c:9089-9121).
-            self.start_cutscene(vec![
-                CutsceneStep::Move {
-                    who: None,
-                    label: "Common_Movement_WalkInPlaceFasterUp",
-                    wait: true,
-                },
-                CutsceneStep::Say("VIRIDIAN GYM's doors are locked..."),
-                CutsceneStep::Move {
-                    who: None,
-                    label: "ViridianCity_Movement_JumpDownLedge",
-                    wait: true,
-                },
-            ]);
-            return true;
-        }
-        if script.starts_with("ViridianCity_EventScript_TutorialTrigger") {
-            if self.story_flags.iter().any(|f| f == "old_man_tutorial_done")
-                || !self.story_flags.iter().any(|f| f == "got_pokedex")
-            {
-                return false;
-            }
-            self.story_flags.push("old_man_tutorial_done".into());
-            self.vars.set("VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN", 2);
-            self.bag.add("TEACHY_TV", 1);
-            self.story_flags.push("got_teachy_tv".into());
-            self.dialogue = Some(Dialogue::new(
-                "Well, now, I've had my coffee, and\\nthat's what I need to get going!\\pHm?\\nWhat is that red box you have?\\pAh, so you're working on your\\nPOKéDEX.\\pThen let me give you a word of\\nadvice.\\pWhenever you catch a POKéMON,\\nthe POKéDEX automatically updates\\lits data.\\p...You don't know how to catch\\na POKéMON?\\pI suppose I had better show you\\nthen!",
-            ));
-            return true;
+        // Viridian City's three street rows are the corpus's own too (M754).
+        // The sleepy old man waves you off the south road
+        // (`ViridianCity_EventScript_RoadBlocked` — he lies there while
+        // VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN reads 0), the gym doors answer
+        // with the doorstep scene (`…_GymDoorLocked`, armed while its own var
+        // reads 0; the map's OnTransition unlocks it at seven badges through
+        // `…_TryUnlockGym`), and the route-22 side lane starts the catching
+        // lesson (`…_TutorialTrigger{Left,Right}` at var 1 — the two walk-ins,
+        // the `special StartOldManTutorialBattle` WEEDLE, and the TEACHY TV
+        // the lesson hands over). Each tile is armed by its own coord event
+        // (`coord_armed`), so the var is the whole gate.
+        if self.map.name() == "ViridianCity"
+            && firered_data::object_scripts::is_trigger_runnable(script)
+        {
+            return self.start_script(script, None);
         }
         // Pallet Town's grass intercept is the corpus's own now (see the
         // PalletTown gate above, M720).
@@ -18812,41 +18823,41 @@ money: 3000,
     }
 
     /// The Cell Separation System (Route25_SeaCottage_EventScript_Computer →
-    /// RunCellSeparator): frees BILL, swaps the POKéMON-shaped sprite for the
-    /// human one and hands over the S.S. TICKET (with FLAG_HIDE_NUGGET_BRIDGE_
-    /// ROCKET / FLAG_SYS_NOT_SOMEONES_PC alongside it).
+    /// RunCellSeparator): frees BILL and swaps the POKéMON-shaped sprite for
+    /// the human one. The PC's own script is one the corpus does not carry yet
+    /// (`special SpawnCameraObject` and the teleporter animation are the gap),
+    /// so this scene stays hand-written — but it stops where that script does
+    /// (M754): the S.S. TICKET and BILL's thanks belong to his
+    /// `BillGiveSSTicket` branch, which runs when the player talks to him next.
     fn bill_pc_interact(&mut self) {
-        // `Route25_SeaCottage/scripts.inc:97-105`: with the S.S. TICKET in
+        // `Route25_SeaCottage/scripts.inc:144-151`: with the S.S. TICKET in
         // hand the PC opens BILL's favorite-mon list
-        // (`…_Text_BillsFavoriteMonList`, row in `story_text`); while he is
-        // stuck in the teleporter the separator runs; before that the machine
-        // just shows the teleporter.
-        if self.story_flags.iter().any(|f| f == "got_ss_ticket") {
+        // (`…_Text_BillsFavoriteMonList`, row in `story_text`); with
+        // `BILL_IN_TELEPORTER` up (`FLAG_TEMP_2`, scripts.inc:1) the separator
+        // runs; before that the machine just shows the teleporter.
+        if self.has_flag("FLAG_GOT_SS_TICKET") {
             self.dialogue = Some(Dialogue::new("BILL's favorite POKéMON list!"));
             return;
         }
-        if !self.story_flags.iter().any(|f| f == "bill_in_teleporter") {
+        if !self.has_flag("FLAG_TEMP_2") {
             self.dialogue = Some(Dialogue::new("A teleporter is displayed."));
             return;
         }
-        self.story_flags.retain(|f| f != "bill_in_teleporter");
-        self.story_flags.push("helped_bill".into());
-        self.story_flags.push("nugget_bridge_rocket_gone".into());
+        // `RunCellSeparator`'s own head: `clearflag BILL_IN_TELEPORTER`,
+        // `setflag FLAG_HELPED_BILL_IN_SEA_COTTAGE`, then the sprite swap —
+        // and no ticket (that is `BillGiveSSTicket`'s own row).
+        self.clear_flag("FLAG_TEMP_2");
         // The map's own scripts read the ROM's flags (M586): its OnTransition
         // re-shows the POKéMON-shaped BILL while `FLAG_HELPED_BILL_IN_SEA_
         // COTTAGE` is down, and swaps his pose once `FLAG_GOT_SS_TICKET` is up
         // (Route25_SeaCottage/scripts.inc:14-17).
         self.set_flag("FLAG_HELPED_BILL_IN_SEA_COTTAGE");
-        self.set_flag("FLAG_GOT_SS_TICKET");
-        // `BillGiveSSTicket` in the reference: the Cell Separation System run
-        // swaps BILL's two shapes and clears the Nugget Bridge rocket out.
         self.clear_flag("FLAG_HIDE_BILL_HUMAN_SEA_COTTAGE");
         self.set_flag("FLAG_HIDE_BILL_CLEFAIRY");
         self.set_flag("FLAG_HIDE_NUGGET_BRIDGE_ROCKET");
-        let text = "Initiated the TELEPORTER's Cell\nSeparation System!\\pBILL: Yeehah!\nThanks, bud! I owe you one!\\pSo, did you come to see my\nPOKéMON collection?\\pYou didn't?\nThat's a bummer.\\pI've got to thank you…\nOh, here, maybe this'll do.\\p{P} received an S.S. TICKET\nfrom BILL.\\pBILL: That cruise ship S.S. ANNE is in\nVERMILION CITY.\\pI hear there are lots of TRAINERS\non board, too.\\pThey invited me to their party, but\nI can't stand fancy do's.\\pWhy don't you go instead of me?\nGo on and have a good time.";
-        self.dialogue = Some(Dialogue::new(&text.replace("{P}", &self.player_name)));
-        self.bag.add("SS_TICKET", 1);
-        self.story_flags.push("got_ss_ticket".into());
+        self.dialogue = Some(Dialogue::new(
+            "Initiated the TELEPORTER's Cell\nSeparation System!",
+        ));
     }
 
     /// The quiz number of a Cinnabar Gym door script — the decomp's own
@@ -22497,56 +22508,9 @@ money: 3000,
 
         // Oak's grass intercept runs from the map's own trigger table now
         // (M720, see `run_coord_script`).
-        // Viridian City coord triggers (FRLG): the sleepy old man blocks the
-        // south road pre-tutorial ("This is private property!"), the gym
-        // doors are locked until Giovanni's return, and the route-22 side
-        // path fires the catch tutorial once.
-        if self.map.name() == "ViridianCity" {
-            let tutorial_done = self.story_flags.iter().any(|f| f == "old_man_tutorial_done");
-            // RoadBlocked: stepping onto the south road tile pre-dex.
-            if matches!((x, y), (22, 11))
-                && !self.story_flags.iter().any(|f| f == "got_pokedex")
-                && !tutorial_done
-            {
-                // Walk-down pushback + the line.
-                self.actor.set_facing(Direction::Down);
-                self.dialogue = Some(Dialogue::new(
-                    "I absolutely forbid you from\\ngoing through here!\\pThis is private property!",
-                ));
-                return;
-            }
-            // GymDoorLocked: the gym doorstep pre-badges.
-            if matches!((x, y), (36, 11))
-                && !self
-                    .defeated_trainers
-                    .iter()
-                    .any(|t| t.starts_with("LEADER_") && *t != "LEADER_GIOVANNI")
-            {
-                self.dialogue = Some(Dialogue::new(
-                    "VIRIDIAN GYM's doors are locked...",
-                ));
-                return;
-            }
-            // Tutorial triggers on the route-22 side lane post-dex.
-            if matches!((x, y), (20, 8) | (22, 8))
-                && self.story_flags.iter().any(|f| f == "got_pokedex")
-                && !tutorial_done
-            {
-                self.story_flags.push("old_man_tutorial_done".into());
-                // VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN: 0 blocked / 1 ready /
-                // 2 done (ViridianCity/scripts.inc:7-9, set to 2 at :234); the
-                // woman by the road branches on the 0 side (scripts.inc:171).
-                self.vars.set("VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN", 2);
-                // The tutorial reward (giveitem ITEM_TEACHY_TV after the
-                // StartOldManTutorialBattle scene): one-time, on the spot.
-                self.bag.add("TEACHY_TV", 1);
-                self.story_flags.push("got_teachy_tv".into());
-                self.dialogue = Some(Dialogue::new(
-                    "Well, now, I've had my coffee, and\\nthat's what I need to get going!\\pHm?\\nWhat is that red box you have?\\pAh, so you're working on your\\nPOKéDEX.\\pThen let me give you a word of\\nadvice.\\pWhenever you catch a POKéMON,\\nthe POKéDEX automatically updates\\lits data.\\p...You don't know how to catch\\na POKéMON?\\pI suppose I had better show you\\nthen!",
-                ));
-                return;
-            }
-        }
+        // Viridian City's four tiles go the same way since M754 (see the same
+        // gate): their coord events carry the arming vars and the scripts are
+        // runnable, so there is nothing left to repeat here.
 
         // Cerulean City rival ambush (FRLG RivalTrigger*, (22..24,6)): the
         // rival stops the player north of the gym square, battles, and
@@ -30329,9 +30293,10 @@ mod tests {
     }
 
     /// BILL's Sea Cottage scene (Route25_SeaCottage_EventScript_Bill and
-    /// …_Computer): the POKéMON-shaped BILL asks for help, the Cell
-    /// Separation System frees him and he hands over the S.S. TICKET — after
-    /// which the human sprite replaces the CLEFAIRY one on the map.
+    /// …_Computer): the POKéMON-shaped BILL asks for help and walks into the
+    /// teleporter, the Cell Separation System at his PC frees him, and the
+    /// S.S. TICKET comes from his own `BillGiveSSTicket` branch on the next
+    /// talk (M754) — after which the human sprite replaces the CLEFAIRY one.
     #[test]
     fn bill_hands_over_the_ss_ticket() {
         let mut g = game_on("Route25_SeaCottage", 10, 7);
@@ -30351,29 +30316,37 @@ mod tests {
             "BILL asks for help"
         );
         press(&mut g, GbButton::A); // YES
+        // The agreement's own scene (scripts.inc:43-62): his walk into the
+        // teleporter, the door animation and the SE, then `setflag
+        // BILL_IN_TELEPORTER` — which is `FLAG_TEMP_2` (scripts.inc:1).
+        drive_scene(&mut g, 4000);
         assert!(
-            g.story_flags.iter().any(|f| f == "bill_in_teleporter"),
+            g.has_flag("FLAG_TEMP_2"),
             "agreement sends him into the teleporter"
         );
-        close_dialogue(&mut g);
         // Run the Cell Separation System at his PC (4,5).
         g.teleport(4, 6);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
-        assert!(g.story_flags.iter().any(|f| f == "helped_bill"), "he is out");
         assert!(
-            !g.story_flags.iter().any(|f| f == "bill_in_teleporter"),
-            "the teleporter flag clears"
+            g.has_flag("FLAG_HELPED_BILL_IN_SEA_COTTAGE"),
+            "he is out"
         );
-        assert_eq!(g.bag.count("SS_TICKET"), 1, "the S.S. TICKET is in the bag");
+        assert!(!g.has_flag("FLAG_TEMP_2"), "the teleporter flag clears");
+        assert_eq!(
+            g.bag.count("SS_TICKET"),
+            0,
+            "the PC's own scene stops at the separator (RunCellSeparator, :152-200)"
+        );
         if let Some(d) = &g.dialogue {
-            assert!(d.text().contains("S.S. TICKET"), "{}", d.text());
+            assert!(d.text().contains("Cell\nSeparation System"), "{}", d.text());
         }
         assert!(
-            g.story_flags.iter().any(|f| f == "nugget_bridge_rocket_gone"),
+            g.has_flag("FLAG_HIDE_NUGGET_BRIDGE_ROCKET"),
             "the Nugget Bridge rocket clears out (FLAG_HIDE_NUGGET_BRIDGE_ROCKET)"
         );
-        // Re-entering the map swaps the sprites.
+        close_dialogue(&mut g);
+        // Re-entering the map swaps the sprites …
         g.enter_map("Route25_SeaCottage", 7, 6);
         assert!(
             on_field(&g).any(|n| n.tile() == (7, 5)),
@@ -30383,6 +30356,17 @@ mod tests {
             !on_field(&g).any(|n| n.tile() == (10, 6)),
             "the POKéMON-shaped BILL is gone"
         );
+        // …and the ticket comes from BILL's own `BillGiveSSTicket` row.
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        let said = drive_scene(&mut g, 4000);
+        assert!(g.has_flag("FLAG_GOT_SS_TICKET"), "the script's own flag");
+        assert_eq!(g.bag.count("SS_TICKET"), 1, "the S.S. TICKET is in the bag");
+        assert!(
+            said.iter().any(|t| t.contains("S.S. TICKET")),
+            "his thanks carry it: {said:?}"
+        );
+        assert_eq!(g.bag.count("SS_TICKET"), 1, "no second copy");
     }
 
     /// The nine quiz doors seal Blaine off: BFS from the gym entrance (24,23)
@@ -34793,25 +34777,85 @@ mod tests {
         idle_frames(&mut g, 36); // the two-tile hop down
         assert_eq!(g.actor.tile(), (36, 13), "back down the ledge");
         assert_eq!(g.player_jump_z, 0, "and back on the ground");
-        // With the seven badges the doorstep stays quiet.
+        // With the seven badges the doorstep stays quiet: the map's own
+        // OnTransition has disarmed the tile by then (`…_TryUnlockGym` reads
+        // the seven badge flags and pushes the var to 1,
+        // ViridianCity/scripts.inc:10 and :30-37), so the coord event's var no
+        // longer matches and the tile never fires.
         let mut g2 = game_on("ViridianCity", 36, 10);
-        for l in ["LEADER_BROCK","LEADER_MISTY","LEADER_LT_SURGE","LEADER_ERIKA",
-                  "LEADER_KOGA","LEADER_SABRINA","LEADER_BLAINE"] {
-            g2.defeated_trainers.push(l.into());
+        for (leader, badge) in [
+            ("LEADER_BROCK", "FLAG_BADGE01_GET"),
+            ("LEADER_MISTY", "FLAG_BADGE02_GET"),
+            ("LEADER_LT_SURGE", "FLAG_BADGE03_GET"),
+            ("LEADER_ERIKA", "FLAG_BADGE04_GET"),
+            ("LEADER_KOGA", "FLAG_BADGE05_GET"),
+            ("LEADER_SABRINA", "FLAG_BADGE06_GET"),
+            ("LEADER_BLAINE", "FLAG_BADGE07_GET"),
+        ] {
+            g2.defeated_trainers.push(leader.into());
+            g2.set_flag(badge);
         }
+        // The next load is what runs that scene script.
+        g2.enter_map("ViridianCity", 36, 10);
+        assert_eq!(
+            g2.vars.get("VAR_MAP_SCENE_VIRIDIAN_CITY_GYM_DOOR"),
+            1,
+            "the door var is up"
+        );
         step(&mut g2, GbButton::Down, STEP);
         assert!(g2.dialogue.is_none(), "gym open with seven badges");
-        // Tutorial lane: post-dex the old man scene fires once.
+        // Tutorial lane: with the dex in hand the map var reads 1 and the
+        // lane's own trigger runs the lesson — the two walk-ins, the
+        // `ShowYouHowToCatchMons` box right after, `special
+        // StartOldManTutorialBattle` (WEEDLE L5) and the TEACHY TV the run
+        // hands over (ViridianCity/scripts.inc:202-241).
         let mut g3 = game_on("ViridianCity", 20, 7);
-        g3.story_flags.push("got_pokedex".into());
+        g3.vars.set("VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN", 1);
         step(&mut g3, GbButton::Down, STEP); // onto (20,8)
+        until_dialogue(&mut g3, 120);
         let d = g3.dialogue.as_ref().expect("tutorial");
         assert!(d.text().contains("I've had my coffee"), "{}", d.text());
-        assert!(g3.story_flags.iter().any(|f| f == "old_man_tutorial_done"));
-        // Second pass: silent.
+        assert_eq!(
+            g3.vars.get("VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN"),
+            1,
+            "the lesson is not over until the battle is"
+        );
+        for _ in 0..600 {
+            if g3.battle.is_some() {
+                break;
+            }
+            press(&mut g3, GbButton::A);
+        }
+        assert_eq!(
+            g3.battle.as_ref().map(|b| b.enemy.species.as_str()),
+            Some("WEEDLE"),
+            "the old man's own catch lesson"
+        );
+        run_battle_to_completion(&mut g3);
+        for _ in 0..800 {
+            if g3.script_run.is_none() && g3.dialogue.is_none() {
+                break;
+            }
+            if g3.dialogue.is_some() {
+                press(&mut g3, GbButton::A);
+            } else {
+                idle_frames(&mut g3, 1);
+            }
+        }
+        assert_eq!(
+            g3.vars.get("VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN"),
+            2,
+            "the lesson's own `setvar` ran"
+        );
+        assert!(
+            g3.story_flags.iter().any(|f| f == "old_man_tutorial_done"),
+            "…and the port's marker with it"
+        );
+        assert!(g3.bag.count("TEACHY_TV") >= 1, "the lesson's reward");
+        // Second pass: silent — the var is past 1, which is the tile's arming
+        // value.
         let mut g4 = game_on("ViridianCity", 20, 7);
-        g4.story_flags.push("got_pokedex".into());
-        g4.story_flags.push("old_man_tutorial_done".into());
+        g4.vars.set("VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN", 2);
         step(&mut g4, GbButton::Down, STEP);
         assert!(g4.dialogue.is_none(), "tutorial fires once");
     }
@@ -39384,9 +39428,33 @@ mod tests {
         let mut g = game_on("Route24", 12, 16);
         press(&mut g, GbButton::Up); // face the mystery trainer (12,15)
         press(&mut g, GbButton::A);
+        // His own script runs the exchange now (M754): the prize line, the
+        // `checkitemspace`/`giveitem_msg` pair that hands the NUGGET over, the
+        // TEAM ROCKET pitch under `playbgm MUS_ENCOUNTER_ROCKET`, and then
+        // `trainerbattle_no_intro` — all in one go.
+        let mut said: Vec<String> = Vec::new();
+        for _ in 0..900 {
+            if let Some(d) = &g.dialogue {
+                let t = d.text().to_string();
+                if said.last() != Some(&t) {
+                    said.push(t);
+                }
+            }
+            if g.battle.is_some() {
+                break;
+            }
+            // A press does double duty: it closes the boxes and it is what the
+            // run's own `waitbuttonpress` (between the pitch and the battle)
+            // is waiting for.
+            press(&mut g, GbButton::A);
+        }
         let b = g.battle.as_ref().expect("rocket fight after the nugget");
         assert_eq!(b.trainer_id.as_deref(), Some("TEAM_ROCKET_GRUNT_6"));
         assert!(g.bag.count("NUGGET") == 1, "nugget given before the fight");
+        let all = said.join("\n");
+        assert!(all.contains("fabulous prize"), "{all}");
+        assert!(all.contains("NUGGET"), "the hand-over box: {all}");
+        assert!(all.contains("TEAM ROCKET"), "the pitch: {all}");
         if let Some(b) = g.battle.as_mut() {
             b.player.level = 20;
             b.player.max_hp = 70;
@@ -39409,16 +39477,22 @@ mod tests {
             }
         }
         assert!(g.battle.is_none(), "rocket battle must finish");
-        assert!(g.story_flags.iter().any(|f| f == "route24_nugget"));
-        // The rocket stays but changes its pitch post-battle (decomp
-        // VAR_MAP_SCENE_ROUTE24=1 -> Route24_Text_YoudBecomeTopRocketLeader).
-        press(&mut g, GbButton::A);
-        assert!(
-            g.battle.is_none() && g.dialogue.is_some(),
-            "post-battle dialogue, no rematch"
+        // The run picks itself back up after the battle: the post-battle line,
+        // then `…_BattleRocket`'s own `setvar VAR_MAP_SCENE_ROUTE24, 1` — and
+        // from then on the rocket's first `goto_if_eq VAR_MAP_SCENE_ROUTE24, 1`
+        // sends him down the `…_RocketPostBattle` arm instead of a rematch.
+        let said = drive_scene(&mut g, 600);
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_ROUTE24"),
+            1,
+            "…_BattleRocket's own `setvar` ran"
         );
-        let t = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(t.contains("top leader"), "post-battle line: {}", t);
+        assert!(g.story_flags.iter().any(|f| f == "route24_nugget"));
+        assert!(g.battle.is_none(), "no rematch");
+        assert!(
+            said.iter().any(|t| t.contains("top leader")),
+            "post-battle line: {said:?}"
+        );
         assert!(g.bag.count("NUGGET") == 1, "no second nugget");
         // POKé FLUTE: wakes the sleeping lead without consuming.
         let mut g2 = game_on("Route1", 12, 6);
@@ -43313,10 +43387,10 @@ mod tests {
         assert!(text.contains("LEADER: GIOVANNI"), "{text}");
     }
 
-    /// Oak's four AIDES hand their reward over only once the POKéDEX holds
-    /// enough species — 20 EVERSTONE / 30 ITEMFINDER / 40 AMULET COIN /
-    /// 50 EXP. SHARE (`Route10_PokemonCenter_1F/scripts.inc:1,34-51` and the
-    /// three siblings); the ask is the script's own YES/NO box.
+    /// Oak's five AIDES hand their reward over only once the POKéDEX holds
+    /// enough caught species — 10 HM05 / 20 EVERSTONE / 30 ITEMFINDER /
+    /// 40 AMULET COIN / 50 EXP. SHARE (`Route10_PokemonCenter_1F/scripts.inc:1,
+    /// 34-51` and the four siblings); the ask is the script's own YES/NO box.
     #[test]
     fn oaks_aides_hand_over_dex_rewards() {
         let aides: [(&str, i32, i32, usize, &str, &str); 5] = [
@@ -43337,17 +43411,31 @@ mod tests {
             until_choice(&mut g);
             press(&mut g, GbButton::A); // YES
             assert_eq!(g.bag.count(item), 0, "{map}: no reward yet");
+            until_dialogue(&mut g, 200);
             let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+            assert!(text.contains("Uh-oh"), "the shortfall line: {text}");
             assert!(text.contains(&format!("You need {need} kinds")), "{text}");
-            // Enough species: the item lands and the flag sticks.
+            // Enough species: the item lands and the flag sticks. The count
+            // comes from `specialvar … GetPokedexCount`, which reads real
+            // species (`dex_caught` entries it can resolve a number for).
             let mut g2 = game_on(map, x, y);
-            for i in 0..need {
-                g2.dex_caught.push(format!("FILLER{i}"));
+            for name in firered_data::Pokedex::load()
+                .species_names()
+                .iter()
+                .skip(1)
+                .take(need)
+            {
+                g2.dex_caught.push(name.clone());
             }
             press(&mut g2, GbButton::Up);
             press(&mut g2, GbButton::A);
             until_choice(&mut g2);
             press(&mut g2, GbButton::A); // YES
+            let said = drive_scene(&mut g2, 900);
+            assert!(
+                said.iter().any(|t| t.contains("Congratulations")),
+                "{map}: the script's own hand-over box: {said:?}"
+            );
             assert_eq!(g2.bag.count(item), 1, "{map}: {item} handed over");
             assert!(g2.story_flags.iter().any(|f| f == flag), "{map}: {flag}");
             // HM05 is the one that matters mechanically: it is the machine
@@ -43368,9 +43456,10 @@ mod tests {
                 );
                 assert!(mon.moves.iter().any(|(n, _)| n == "FLASH"));
             }
-            // A repeat visit re-reads the EXPLAIN text instead.
-            g2.dialogue = None;
+            // A repeat visit re-reads the EXPLAIN text instead (the script's
+            // `goto_if_set FLAG_GOT_*` arm).
             press(&mut g2, GbButton::A);
+            until_dialogue(&mut g2, 120);
             assert_eq!(g2.bag.count(item), 1, "{map}: no second copy");
             assert!(
                 g2.dialogue.as_ref().is_some_and(|d| !d.awaiting_choice()),
@@ -43461,7 +43550,13 @@ mod tests {
             .any(|f| f == "FLAG_TALKED_TO_OAKS_AIDE_IN_VERMILION"));
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("ROUTE 2"), "{text}");
-        // …and he leaves for good.
+        // …and he leaves for good: the map's own OnTransition hides him once
+        // that flag is up (`…_HideOaksAide`,
+        // VermilionCity/scripts.inc:25-30). The box has to be closed first —
+        // the ROM cannot reload a map mid-message either.
+        // Drive his run out first: its `msgbox` is still the script's stop
+        // when the box closes, and a map load cannot start while a run is on.
+        drive_scene(&mut g, 200);
         g.enter_map(&map, 25, 8);
         assert!(!on_field(&g).any(|n| n.script == "VermilionCity_EventScript_OaksAide"));
     }
@@ -44683,13 +44778,23 @@ mod tests {
         let mut g = game_on("PalletTown_PlayersHouse_1F", 8, 5);
         press(&mut g, GbButton::Up); // Mom at (8,4)
         press(&mut g, GbButton::A);
-        let before = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        g.dialogue = None;
-        g.story_flags.push("beat_rival_in_oaks_lab".into());
+        let said = drive_scene(&mut g, 200);
+        let before = said.first().cloned().unwrap_or_default();
+        assert!(before.contains("PROF. OAK"), "her pointer to the lab: {before}");
+        // The other arm is `MomHeal` (`goto_if_set FLAG_BEAT_RIVAL_IN_OAKS_LAB`,
+        // PalletTown_PlayersHouse_1F/scripts.inc:7 → :25-31), whose
+        // `call EventScript_OutOfCenterPartyHeal` heals the party.
+        g.party[0].hp = 1;
+        g.set_flag("FLAG_BEAT_RIVAL_IN_OAKS_LAB");
         press(&mut g, GbButton::A);
-        let after = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        let said2 = drive_scene(&mut g, 400);
+        let after = said2.first().cloned().unwrap_or_default();
         assert_ne!(before, after);
-        assert!(after.contains("quick rest") || after.contains("MOM"), "{after}");
+        assert!(after.contains("quick rest"), "{after}");
+        assert_eq!(
+            g.party[0].hp, g.party[0].max_hp,
+            "MomHeal's `HealPlayerParty` ran"
+        );
         // Silph Co 9F's nurse once the rockets have gone.
         let mut g2 = game_on("SilphCo_9F", 2, 17);
         press(&mut g2, GbButton::Up); // heal woman at (2,16)
@@ -48005,32 +48110,53 @@ mod tests {
         assert_eq!(g.bag.count("TM29"), 1, "no second TM");
     }
 
-    /// Viridian's TEACHY TV man once the BOULDER BADGE is his
-    /// (`ViridianCity/scripts.inc:262-283`): the badge ask replaces every
-    /// tutorial line, and its two replies are the `VAR_RESULT` rows.
+    /// Viridian's TEACHY TV man: at the map var's 0 he is the sleeping road
+    /// block and turns you back (`…_TutorialNotReady`), at 2 he repeats the
+    /// weakening advice, and with the BOULDER BADGE he only asks about the TV
+    /// (`ViridianCity/scripts.inc:97-121`) — the ask and both replies are the
+    /// script's own rows.
     #[test]
     fn viridian_teachy_tv_man_asks_after_the_badge() {
-        let mut g = game_on("ViridianCity", 21, 7);
-        // Before the badge his tutorial line plays as before.
+        // Var 0: the OnTransition has lain him in front of the road at
+        // (21,11) (`…_SetOldManBlockingRoad`), and talking to him is the
+        // private-property line.
+        let mut g = game_on("ViridianCity", 21, 12);
+        // The placement is the map's own OnTransition (`…_SetOldManBlockingRoad`
+        // writes his template tile), so the map has to be *entered* for it.
+        g.enter_map("ViridianCity", 21, 12);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        until_dialogue(&mut g, 60);
+        let before = g.dialogue.as_ref().unwrap().text();
+        assert!(before.contains("private property"), "{before}");
+        drive_scene(&mut g, 200);
+        // Var 2: back at his own tile (events.json), the weakening advice.
+        g.vars.set("VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN", 2);
+        g.enter_map("ViridianCity", 21, 7);
         press(&mut g, GbButton::Up); // the old man at (21,6)
         press(&mut g, GbButton::A);
-        let before = g.dialogue.as_ref().unwrap().text();
-        assert!(before.contains("TEACHY TV") || before.contains("POKéDEX"), "{before}");
-        close_dialogue(&mut g);
+        until_dialogue(&mut g, 60);
+        let done = g.dialogue.as_ref().unwrap().text();
+        assert!(done.contains("weakening the POKéMON"), "{done}");
+        drive_scene(&mut g, 200);
         // With the badge he only asks about the TV.
-        g.defeated_trainers.push("LEADER_BROCK".into());
+        g.set_flag("FLAG_BADGE01_GET");
         press(&mut g, GbButton::A);
         until_choice(&mut g);
         let ask = g.dialogue.as_ref().unwrap().text();
         assert!(ask.contains("is my old TEACHY TV"), "{ask}");
         press(&mut g, GbButton::A); // YES
+        until_dialogue(&mut g, 60);
         let yes = g.dialogue.as_ref().unwrap().text();
         assert!(yes.contains("It's my grandson on the show!"), "{yes}");
-        close_dialogue(&mut g);
+        // The run ends with its own `release`/`end`, which a bare box close
+        // does not wait for (the next talk would be refused mid-run).
+        drive_scene(&mut g, 200);
         press(&mut g, GbButton::A);
         until_choice(&mut g);
         press(&mut g, GbButton::Down); // cursor to NO
         press(&mut g, GbButton::A);
+        until_dialogue(&mut g, 60);
         let no = g.dialogue.as_ref().unwrap().text();
         assert!(no.contains("too busy to not even"), "{no}");
     }
@@ -50041,18 +50167,31 @@ mod tests {
     }
 
 
-    /// Teachy TV: the tutorial old man hands it over post-tutorial
-    /// (decomp giveitem ITEM_TEACHY_TV); the key item teaches battle basics.
+    /// Teachy TV: the old man's lesson hands it over once the catching battle
+    /// is over (`giveitem ITEM_TEACHY_TV` inside the lesson's own run,
+    /// ViridianCity/scripts.inc:232-236); the key item teaches battle basics.
     #[test]
     fn teachy_tv_granted_after_tutorial() {
         let mut g = game_on("ViridianCity", 20, 7); // the tutorial lane tile
-        g.story_flags.push("got_pokedex".into());
+        g.vars.set("VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN", 1);
         step(&mut g, GbButton::Down, STEP); // the scene fires on the lane
-        for _ in 0..8 {
-            if g.dialogue.is_none() {
+        for _ in 0..600 {
+            if g.battle.is_some() {
                 break;
             }
             press(&mut g, GbButton::A);
+        }
+        assert!(g.battle.is_some(), "the lesson's WEEDLE battle");
+        run_battle_to_completion(&mut g);
+        for _ in 0..800 {
+            if g.script_run.is_none() && g.dialogue.is_none() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 1);
+            }
         }
         assert!(g.story_flags.iter().any(|f| f == "old_man_tutorial_done"));
         assert!(g.bag.count("TEACHY_TV") == 1, "teachy tv granted once");
@@ -51497,8 +51636,12 @@ mod tests {
             Some("LEADER_BROCK")
         );
         win_current_battle(&mut g);
+        // Wait on the *last* write of the macro's event script — the scene var.
+        // The badge flag alone would go true one statement early: `has_flag`
+        // folds a defeated leader into `FLAG_BADGE0N_GET` (M754), and the
+        // defeat lands with the win, before the script's own `setflag`.
         for _ in 0..40 {
-            if g.has_flag("FLAG_BADGE01_GET") {
+            if g.vars.get("VAR_MAP_SCENE_PEWTER_CITY") == 1 {
                 break;
             }
             if g.dialogue.is_some() {
@@ -54640,12 +54783,20 @@ impl FireRedGame {
                     self.mtmoon_fossil_ask(dome);
                     return;
                 }
-                // Oak's four AIDES (one per gate house): the POKéDEX-count
-                // reward, asked with the script's own first line.
+                // Oak's five AIDES (one per gate house): the POKéDEX-count
+                // reward runs off the aide's own script now (M754) — the
+                // `call …_EventScript_GetAideRequestInfo` string buffers, the
+                // `specialvar … GetPokedexCount` behind the `goto_if_lt` rows,
+                // the `checkitemspace`/`giveitem_msg` pair and the flag. The
+                // hand-written ask/answer below stays for a corpus that does
+                // not carry it.
                 if let Some(idx) = Self::OAKS_AIDES
                     .iter()
                     .position(|(s, ..)| *s == self.npcs[i].script)
                 {
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     let ask = self.npcs[i].text.clone();
                     self.oaks_aide_interact(idx, ask);
                     return;
@@ -54659,8 +54810,13 @@ impl FireRedGame {
                 // Vermilion's Oak AIDE points you at the ROUTE 2 package and
                 // then leaves for good (`VermilionCity/scripts.inc:222-227`
                 // setflag FLAG_TALKED_TO_OAKS_AIDE_IN_VERMILION; the map's
-                // OnTransition hides him from then on).
+                // OnTransition hides him from then on). His script runs it now
+                // (M754); the hand-written pair below stays for a corpus that
+                // does not carry it.
                 if self.npcs[i].script == "VermilionCity_EventScript_OaksAide" {
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     if !self
                         .story_flags
                         .iter()
@@ -55367,8 +55523,16 @@ impl FireRedGame {
                 // challenges from the row-8 trigger, not from a talk.
                 // Mom: before the lab rival is beaten she points to Prof. Oak
                 // (FRLG Text_AllBoysLeaveOakLookingForYou); afterwards she
-                // heals the party (MomHeal: rest + LookingGreatTakeCare).
+                // heals the party (MomHeal: rest + LookingGreatTakeCare). Her
+                // script runs both arms now (M754) — the
+                // `goto_if_set FLAG_BEAT_RIVAL_IN_OAKS_LAB` row, the
+                // `checkplayergender` pair, and `MomHeal`'s
+                // `call EventScript_OutOfCenterPartyHeal`. The hand-written
+                // pair below stays for a corpus that does not carry it.
                 if self.npcs[i].script == "PalletTown_PlayersHouse_1F_EventScript_Mom" {
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     if self.story_flags.iter().any(|f| f == "beat_rival_in_oaks_lab") {
                         self.heal_party();
                         // Home is the default heal location.
@@ -55518,9 +55682,17 @@ impl FireRedGame {
                     return;
                 }
                 // Viridian tutorial old man (FRLG EventScript_TutorialOldMan):
-                // pre-dex he stands by the road; post-tutorial he repeats the
-                // weakening advice.
+                // pre-dex he lies in front of the road ("This is private
+                // property!"), post-dex the lesson runs, and post-tutorial he
+                // repeats the weakening advice. His script decides now (M754)
+                // — the `goto_if_set FLAG_BADGE01_GET` row first, then the map
+                // var's three arms (1 is the lesson itself, `special
+                // StartOldManTutorialBattle`); the hand-written scene below
+                // stays for a corpus that does not carry it.
                 if self.npcs[i].script == "ViridianCity_EventScript_TutorialOldMan" {
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     // `goto_if_set FLAG_BADGE01_GET, …_AskIfTeachyTVHelpful`
                     // comes first (ViridianCity/scripts.inc:262-267): with the
                     // BOULDER BADGE in hand he only asks about the TEACHY TV,
@@ -55892,8 +56064,16 @@ impl FireRedGame {
                     return;
                 }
                 // Route 24 mystery trainer: NUGGET first, then the fight
-                // (FRLG Route24_EventScript_Rocket: giveitem then battle).
+                // (FRLG Route24_EventScript_Rocket: giveitem then battle). His
+                // script runs the whole exchange now (M754) — the ask, the
+                // `checkitemspace` refusal, `giveitem_msg`, the
+                // `playbgm MUS_ENCOUNTER_ROCKET`, `trainerbattle_no_intro` and
+                // the post-battle line in the same run; the hand-written pair
+                // below stays for a corpus that does not carry it.
                 if self.npcs[i].script == "Route24_EventScript_Rocket" {
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     if self.story_flags.iter().any(|f| f == "route24_nugget") {
                         // Post-battle line (`goto_if_eq VAR_MAP_SCENE_ROUTE24,
                         // 1, …_RocketPostBattle`, Route24/scripts.inc:7 and
@@ -55933,6 +56113,15 @@ impl FireRedGame {
                     return;
                 }
                 if self.npcs[i].script == "Route25_SeaCottage_EventScript_Bill" {
+                    // BILL's whole scene runs off his own script now (M754):
+                    // the help request with its two replies, the four-way walk
+                    // into the teleporter with the door animation and the SE,
+                    // and the `BillGiveSSTicket` branch — which is where the
+                    // S.S. TICKET and his thanks live. The hand-written pair
+                    // below stays for a corpus that does not carry it.
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     self.bill_interact();
                     return;
                 }

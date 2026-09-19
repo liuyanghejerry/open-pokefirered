@@ -190,8 +190,19 @@ def mom_heal(g):
         direction = "up"
     g.face(direction)
     g.d.press("a")
-    g.step(6)
-    g.interact()
+    # Let the press land *and* the scene start: a state poll taken before the
+    # next frame shows neither (`script`/`mode` still read the field), and
+    # `page_scene` would return at once — leaving the queued A press to open
+    # the box under the next walk (that is how m03 first stalled at (8,5)).
+    wait_for(g, lambda st: st["mode"] == "dialog" or st.get("script"), frames=120,
+             what="Mom's scene to start")
+    # Her scene is the script's own now (M754): the `goto_if_set
+    # FLAG_BEAT_RIVAL_IN_OAKS_LAB` row, `…_MomHeal`'s two boxes with
+    # `EventScript_OutOfCenterPartyHeal` between them, and a
+    # `applymovement …FaceOriginalDirection` before `release`. The `lock` holds
+    # the field until that release, so page the whole run out instead of
+    # walking away once the heal has landed.
+    page_scene(g)
     require(g.st()["party"][0]["hp"] == g.st()["party"][0]["max"], "Mom heal failed")
 
 
@@ -440,15 +451,25 @@ def nurse_heal(g, center_map, stand=(7, 4), nurse_dir="up"):
         else:
             g.step(6)
     require(healed, f"the nurse did not heal: {g.st()['party']}")
-    # the re-offered greeting: answer NO and page the goodbye out
-    for _ in range(8):
+    # The heal lands *mid-scene* (`special HealPlayerParty` inside
+    # `EventScript_PkmnCenterNurse_TakeAndHealPkmn`), so the HP check above
+    # breaks while the nurse's own run still has the bow, the goodbye box and
+    # its `release` to go. Walking off here is what froze `m07` at (7,4): the
+    # run holds `lock` with no box up, every press is dropped, and the next
+    # `nav_to` burns its replans. Page the boxes (the re-offered greeting takes
+    # a NO) and wait the run out.
+    for _ in range(400):
         st = g.st()
-        if st["mode"] != "dialog" and not st.get("mchoice"):
-            break
-        g.d.press("down")
-        g.step(4)
-        g.tap("a")
-        g.step(6)
+        if st["mode"] == "dialog" or st.get("mchoice"):
+            g.d.press("down")
+            g.step(4)
+            g.tap("a")
+            g.step(6)
+            continue
+        if st.get("script") or st.get("locked"):
+            g.step(4)
+            continue
+        break
     require(g.st()["mode"] == "overworld", "the nurse's goodbye did not close")
     st = g.st()
     require(st.get("lastheal") == map_id(center_map),
@@ -554,6 +575,15 @@ def leave_center(g):
     box — so clear it and retry until the map actually changes."""
     for _ in range(4):
         clear_prompts(g)
+        # A scene can hold the field with no box up (the nurse's bow, a heal
+        # line's tail): wait it out — `nav_to` would idle too, but it spends
+        # its own budget doing that and then marks the neighbours as refusals.
+        for _ in range(200):
+            st = g.st()
+            if not (st.get("script") or st.get("locked")):
+                break
+            clear_prompts(g)
+            g.step(4)
         g.nav_to(7, 7)
         g.d.press("down")
         g.step(20)
