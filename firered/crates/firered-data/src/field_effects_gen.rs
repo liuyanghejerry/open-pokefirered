@@ -24,3 +24,29 @@ pub const POKECENTER_PALETTE: [[u8; 3]; 16] = [
     [156, 189, 214],
     [90, 132, 181],
 ];
+
+/// The Hall of Fame record's screen: `sHofMonitor_Gfx`'s four 16x16
+/// frames (`sPicTable_HofMonitor`, src/field_effect.c:207-212), 0x80
+/// bytes each.
+pub const HOF_MONITOR_GFX: &[u8] = include_bytes!("../../../assets/field_effects/hof_monitor.bin");
+
+/// Its palette (`sHofMonitor_Pal`, the Hall of Fame effect's own sprite
+/// palette tag 4112 — a separate load from the balls' 4103).
+pub const HOF_MONITOR_PALETTE: [[u8; 3]; 16] = [
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [82, 82, 107],
+    [115, 255, 255],
+    [99, 198, 206],
+    [90, 140, 156],
+    [66, 115, 140],
+];
