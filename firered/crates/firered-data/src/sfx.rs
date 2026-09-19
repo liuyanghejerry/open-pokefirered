@@ -1069,3 +1069,101 @@ mod tests {
         assert_eq!(music_for(id_of("MUS_VS_WILD").unwrap()).unwrap().label, "mus_vs_wild");
     }
 }
+
+/// The BGM middle rung's codec (M798): block floating point, a 4-bit exponent
+/// per 16-sample block and 6-bit mantissas — 13 bytes a block (6.5 bits a
+/// sample) at 32-33 dB, which the measurement in `docs/regression-m797` put
+/// above 8-bit PCM's 30 dB for the same bytes. The encoder is
+/// `tools/firered-asset-converter/bfp.py`; every step here is integer-only so
+/// the two agree bit for bit (see the fixture test below).
+pub fn decode_bfp(payload: &[u8], channels: usize, frames: usize) -> Vec<i16> {
+    const BLOCK: usize = 16;
+    const MANT_BITS: usize = 6;
+    const MANT_MAX: i32 = 31;
+    let per_lane = frames.div_ceil(BLOCK);
+    let mut lanes: Vec<Vec<i16>> = Vec::with_capacity(channels);
+    let mut pos = 0usize;
+    for _ in 0..channels {
+        let mut out: Vec<i16> = Vec::with_capacity(per_lane * BLOCK);
+        for _ in 0..per_lane {
+            if pos >= payload.len() {
+                out.resize(out.len() + BLOCK, 0);
+                continue;
+            }
+            let e = (payload[pos] & 0x0F) as i32;
+            pos += 1;
+            let mut codes: Vec<i32> = Vec::with_capacity(BLOCK);
+            let mut pending: u32 = 0;
+            let mut bits = 0usize;
+            while codes.len() < BLOCK && pos < payload.len() {
+                pending = (pending << 8) | payload[pos] as u32;
+                pos += 1;
+                bits += 8;
+                while bits >= MANT_BITS && codes.len() < BLOCK {
+                    bits -= MANT_BITS;
+                    let raw = (pending >> bits) & ((1 << MANT_BITS) - 1);
+                    let mut q = raw as i32;
+                    if q > MANT_MAX {
+                        q -= 1 << MANT_BITS;
+                    }
+                    codes.push(q);
+                }
+            }
+            while codes.len() < BLOCK {
+                codes.push(0);
+            }
+            for q in codes {
+                let v = (q << e).clamp(-32768, 32767);
+                out.push(v as i16);
+            }
+        }
+        lanes.push(out);
+        pos += per_lane * 13; // 1 exponent byte + 12 mantissa bytes a block
+    }
+    let mut out = Vec::with_capacity(frames * channels);
+    for i in 0..frames {
+        for lane in &lanes {
+            out.push(lane.get(i).copied().unwrap_or(0));
+        }
+    }
+    out
+}
+
+
+#[cfg(test)]
+mod bfp_tests {
+    /// The block-floating-point codec's cross-language contract (M798):
+    /// `tools/firered-asset-converter/bfp.py` encoded a deterministic signal
+    /// (two tones plus noise) into `bfp_fixture.enc`, and wrote both the
+    /// samples it fed in (`bfp_fixture.raw`) and what its own decoder produced
+    /// (`bfp_fixture.expected`). This side reproduces `expected` bit for bit —
+    /// both are integer-only.
+    #[test]
+    fn the_bfp_codec_matches_the_encoder_bit_for_bit() {
+        const ENC: &[u8] = include_bytes!("../../../assets/bgm/bfp_fixture.enc");
+        const RAW: &[u8] = include_bytes!("../../../assets/bgm/bfp_fixture.raw");
+        const EXPECTED: &[u8] = include_bytes!("../../../assets/bgm/bfp_fixture.expected");
+        let frames = RAW.len() / 2;
+        let decoded = super::decode_bfp(ENC, 1, frames);
+        assert_eq!(decoded.len(), frames, "one sample a frame");
+        for (i, v) in decoded.iter().enumerate() {
+            let want = i16::from_le_bytes([EXPECTED[i * 2], EXPECTED[i * 2 + 1]]);
+            assert_eq!(*v, want, "sample {i}");
+        }
+        // …and the quality the rung is chosen for: above 8-bit PCM's ~30 dB at
+        // 6.5 bits a sample (docs/regression-m797).
+        let source: Vec<i16> = RAW
+            .chunks_exact(2)
+            .map(|c| i16::from_le_bytes([c[0], c[1]]))
+            .collect();
+        let sig: f64 = source.iter().map(|s| (*s as f64) * (*s as f64)).sum();
+        let err: f64 = source
+            .iter()
+            .zip(decoded.iter())
+            .map(|(a, b)| ((*a as f64) - (*b as f64)).powi(2))
+            .sum();
+        let snr = 10.0 * (sig / err).log10();
+        assert!(snr > 30.0, "the codec's SNR is {snr:.1} dB");
+        assert_eq!(ENC.len() * 8 / frames, 6, "6.5 bits a sample, rounded down");
+    }
+}
