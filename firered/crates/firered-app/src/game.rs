@@ -9628,6 +9628,10 @@ money: 3000,
             "name"
         } else if self.pc_menu.is_some() {
             "pc"
+        } else if self.berry_rankings {
+            // `special ShowBerryCrushRankings`'s table (M764): A or B takes it
+            // down, the field stays locked while it is up.
+            "berry"
         } else if self.elevator_menu.is_some() {
             "elevator"
         } else if self.easy_chat.is_some() || self.profile_chat.is_some() {

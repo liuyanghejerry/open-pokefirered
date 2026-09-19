@@ -1369,6 +1369,142 @@ def cut_tree_grows_back(s):
     s.observe("tree back")
 
 
+@case("bedroom-pc-flickers-on-and-opens-the-storage")
+def bedroom_pc(s):
+    """The player's bedroom PC (`PalletTown_PlayersHouse_2F_EventScript_PC`,
+    M763): `special AnimatePcTurnOn` runs the five-state flicker, the boot line
+    comes up, and `special BedroomPC` opens the item storage the script's
+    `waitstate` waits on. B → "Continue BOX?" → NO runs the turn-off and the
+    scene hands the field back."""
+    g = s.g
+    g.cmd(cmd="warp", map="PalletTown_PlayersHouse_2F", x=1, y=2)
+    g.step(20)
+    g.wait("control_ready", 300)
+    g.face("up")  # the PC's bg event sits at (1,1)
+    g.d.press("a")
+    seen = []
+    for _ in range(600):
+        st = g.st()
+        if st["mode"] == "pc":
+            break
+        if st["mode"] == "dialog":
+            text = g.interact()
+            if text and text not in seen:
+                seen.append(text)
+            continue
+        g.step(2)
+    st = g.st()
+    require(st["mode"] == "pc", f"the storage never opened: {st['mode']} {seen}")
+    require(any("booted up" in t for t in seen), f"no boot line: {seen}")
+    s.observe("storage open")
+    # The prompt's NO leaves: DOWN + A, then the turn-off chain runs itself.
+    g.d.press("b")
+    g.step(6)
+    g.d.press("down")
+    g.step(6)
+    g.d.press("a")
+    for _ in range(600):
+        if g.st().get("mode") == "overworld":
+            break
+        g.d.press("b")  # swallowed while the screen turns off
+    require(g.st()["mode"] == "overworld", f"the PC never closed: {g.st()['mode']}")
+    s.observe("back on the field")
+
+
+@case("school-blackboard-grid-menu")
+def school_blackboard(s):
+    """Viridian City's school blackboard (`multichoicegrid 7, 1,
+    MULTICHOICE_TRAINER_SCHOOL_WHITEBOARD, 3, FALSE`, M762): the six status
+    topics come up as a three-column grid (`mchoice`), the cursor walks it
+    clamped, a topic reads out and the list returns, and B cancels."""
+    g = s.g
+    g.cmd(cmd="warp", map="ViridianCity_School", x=5, y=2)
+    g.step(20)
+    g.wait("control_ready", 300)
+    g.face("up")  # the blackboard's bg event at (5,1)
+    g.d.press("a")
+    # Page the two opening boxes by hand: the grid rides `mode == "dialog"`
+    # (the question box stays up under it), so `interact` — which waits for
+    # control — cannot be used once the grid is up.
+    for _ in range(300):
+        st = g.st()
+        if st.get("mchoice"):
+            break
+        if st["mode"] == "dialog":
+            g.tap("a")
+        else:
+            g.step(2)
+    mc = g.st().get("mchoice")
+    require(mc is not None, "the topic grid never opened")
+    require(mc["rows"] == 6, f"six topics: {mc}")
+    require(mc["cursor"] == 0, f"the cursor opens on SLP: {mc}")
+    s.observe("grid open")
+    # The grid's own cursor: RIGHT moves a column, DOWN a row (three per row).
+    g.d.press("right")
+    g.step(4)
+    require(g.st()["mchoice"]["cursor"] == 1, f"RIGHT: {g.st()['mchoice']}")
+    g.d.press("down")
+    g.step(4)
+    require(g.st()["mchoice"]["cursor"] == 4, f"DOWN lands under PSN: {g.st()['mchoice']}")
+    s.observe("cursor walked")
+    # A on FRZ reads that topic out; the list comes back after the box.
+    g.d.press("a")
+    # The grid closes on the answer's own frame; the topic's box follows.
+    for _ in range(120):
+        if not g.st().get("mchoice"):
+            break
+        g.step(2)
+    said = []
+    for _ in range(300):
+        st = g.st()
+        if st.get("mchoice"):
+            break
+        if st["mode"] == "dialog":
+            for t in st.get("dtext") or []:
+                if t not in said:
+                    said.append(t)
+            g.tap("a")
+            continue
+        g.step(2)
+    require(any("frozen" in t for t in said), f"the FRZ topic read out: {said}")
+    s.observe("topic read")
+    # B cancels (SCR_MENU_CANCEL): the script's own exit closes everything.
+    g.d.press("b")
+    for _ in range(300):
+        st = g.st()
+        if st["mode"] == "overworld" and not st.get("mchoice"):
+            break
+        g.step(2)
+    require(not g.st().get("mchoice"), "B closed the grid")
+    s.observe("blackboard closed")
+
+
+@case("berry-crush-rankings-screen")
+def berry_crush_rankings(s):
+    """Cerulean's Berry Crush house board (`special ShowBerryCrushRankings`,
+    M764): the rankings screen takes the field (mode "berry"), A takes it down
+    and the script's `waitstate` lets the scene finish."""
+    g = s.g
+    g.cmd(cmd="warp", map="CeruleanCity_House5", x=3, y=2)
+    g.step(20)
+    g.wait("control_ready", 300)
+    g.face("up")  # the board's bg event at (3,1)
+    g.d.press("a")
+    for _ in range(300):
+        if g.st().get("mode") == "berry":
+            break
+        g.step(2)
+    require(g.st().get("mode") == "berry", f"the rankings never opened: {g.st()['mode']}")
+    s.observe("rankings up")
+    g.d.press("a")
+    for _ in range(300):
+        if g.st().get("mode") == "overworld":
+            break
+        g.step(2)
+    require(g.st()["mode"] == "overworld", f"the screen never closed: {g.st()['mode']}")
+    s.observe("back on the field")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--only", help="comma-separated case IDs")
