@@ -910,11 +910,15 @@ class Game:
                 # A scene that is not showing a box (Pallet Town's sign lady
                 # turning the player around, a trigger's `applymovement`) owns
                 # the field: idle it out and re-plan — the presses would be
-                # dropped anyway. Bounded, so a script that never releases the
-                # field (the tower lobby's own state machine) still gets its
+                # dropped anyway. One spin is one *replan*, and `tries` counts
+                # replans, so the chunk has to be long enough to cover the
+                # longest scripted walk a row can replay (Pewter's gym guide
+                # leads the player ~20 tiles = ~320 frames, plus the boxes on
+                # either side, M784). Bounded, so a script that never releases
+                # the field (the tower lobby's own state machine) still gets its
                 # walk (M719).
                 idle_spins += 1
-                self.step(4)
+                self.step(40)
                 continue
             idle_spins = 0
             grid = self.grid()

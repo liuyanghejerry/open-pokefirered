@@ -17919,6 +17919,20 @@ money: 3000,
             )));
             return true;
         }
+        // Pewter's own rows run from the compiled table now (M784): the gym
+        // guide's four walk-on tiles (`VAR_MAP_SCENE_PEWTER_CITY` 0: his
+        // `Follow me!` box, `MUS_FOLLOW_ME`, the three-way lead walk to the gym
+        // door, `Go take on BROCK!` and his exit with `clearflag
+        // FLAG_HIDE_PEWTER_CITY_GYM_GUIDE`), the running-shoes aide's three at
+        // var 1 (the `AideNoticePlayer` run-up and the whole gift scene) and
+        // the museum counter's three (`VAR_MAP_SCENE_PEWTER_CITY_MUSEUM_1F` 0:
+        // the ¥50 ask and its own walk). The hand-written scenes below stay as
+        // the fallback.
+        if matches!(self.map.name(), "PewterCity" | "PewterCity_Museum_1F")
+            && firered_data::object_scripts::is_trigger_runnable(script)
+        {
+            return self.start_script(script, None);
+        }
         // The museum's three counter tiles (PewterCity_Museum_1F/scripts.inc:
         // 34-56): the ¥50 ask, gated on VAR_MAP_SCENE_PEWTER_CITY_MUSEUM_1F.
         // Each doorway's own label stashes which tile it was
@@ -29401,9 +29415,17 @@ mod tests {
     fn the_museum_counter_turns_the_player_before_the_ask() {
         let mut g = game_on("PewterCity_Museum_1F", 13, 6);
         g.run_coord_script("PewterCity_Museum_1F_EventScript_EntranceTriggerMid");
-        idle_frames(&mut g, 1); // the walk-in-place step is begun
+        // The row's own order (M784): `setvar VAR_TEMP_1, 1`, the
+        // `WalkInPlaceFasterRight` turn and its `waitmovement 0` — the script
+        // parks on the movement wait, so the ¥50 box is still to come.
         assert_eq!(g.vars.get("VAR_TEMP_1"), 1, "the middle doorway's own row");
-        assert!(g.movements.iter().any(|t| t.waited), "the turn is waited on");
+        assert!(!g.movements.is_empty(), "the turn is in flight");
+        assert!(
+            g.script_run
+                .as_ref()
+                .is_some_and(|r| matches!(r.wait, ScriptWait::Movement)),
+            "the turn is waited on"
+        );
         assert!(g.dialogue.is_none(), "the box waits for the turn");
         idle_frames(&mut g, 8);
         assert_eq!(g.actor.facing(), Direction::Right, "turned to the counter");
@@ -46466,15 +46488,25 @@ mod tests {
         until_choice(&mut g);
         let money = g.money;
         press(&mut g, GbButton::A); // YES
+        // The row's own order: `checkmoney 50`, the doorway's counter walk
+        // (`VAR_TEMP_1` says which; the middle one walks right one tile),
+        // `playse SE_SHOP`, `removemoney 50` + `updatemoneybox`, then the line.
+        for _ in 0..600 {
+            if g.money < money {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
         assert_eq!(g.money, money - 50, "the ticket costs ¥50");
-        assert_eq!(g.vars.get("VAR_MAP_SCENE_PEWTER_CITY_MUSEUM_1F"), 1);
-        // The counter walk runs before the clerk's line (VAR_TEMP_1 says
-        // which doorway was used: the middle one walks right one tile).
-        until_dialogue(&mut g, 60);
-        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("Right, ¥50!"), "{text}");
         assert_eq!(g.actor.tile(), (14, 5), "walked up to the counter");
         assert!(g.movements.is_empty(), "and stopped there");
+        let said = drive_scene(&mut g, 600);
+        assert!(
+            said.iter().any(|t| t.contains("Right, ¥50!")),
+            "the clerk's line: {said:?}"
+        );
+        // The row's `setvar` comes after the thank-you line.
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_PEWTER_CITY_MUSEUM_1F"), 1);
         // Paid once: walking the tile again is free and silent.
         let mut g2 = game_on("PewterCity_Museum_1F", 13, 6);
         g2.money = 10;
@@ -46482,11 +46514,13 @@ mod tests {
         until_choice(&mut g2);
         press(&mut g2, GbButton::A); // YES, but the wallet is short
         assert_eq!(g2.money, 10, "no money taken");
-        let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("You don't have enough money"), "{text}");
-        assert_eq!(g2.actor.tile(), (13, 5), "still on the counter row");
-        close_box(&mut g2);
-        idle_frames(&mut g2, 20); // the exit walk
+        // The row's own order here: the refusal line, then `ForcePlayerExit`
+        // walks the player back down off the counter tile.
+        let said = drive_scene(&mut g2, 600);
+        assert!(
+            said.iter().any(|t| t.contains("You don't have enough money")),
+            "{said:?}"
+        );
         assert_eq!(g2.actor.tile(), (13, 6), "walked back down and out");
         // A refusal is `…_Text_ComeAgain`.
         let mut g3 = game_on("PewterCity_Museum_1F", 14, 6);
@@ -46494,10 +46528,28 @@ mod tests {
         until_choice(&mut g3);
         press(&mut g3, GbButton::Down);
         press(&mut g3, GbButton::A); // NO
-        let text = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("Come again!"), "{text}");
-        close_box(&mut g3);
-        idle_frames(&mut g3, 20);
+        // The row's refusal (`Come again!`) and its own exit walk.
+        let mut said: Vec<String> = Vec::new();
+        for _ in 0..600 {
+            if let Some(d) = g3.dialogue.as_ref() {
+                let t = d.text().to_string();
+                if said.last() != Some(&t) {
+                    said.push(t);
+                }
+            }
+            if g3.script_run.is_none() && g3.dialogue.is_none() {
+                break;
+            }
+            if g3.dialogue.is_some() {
+                press(&mut g3, GbButton::A);
+            } else {
+                idle_frames(&mut g3, 1);
+            }
+        }
+        assert!(
+            said.iter().any(|t| t.contains("Come again!")),
+            "{said:?}"
+        );
         assert_eq!(g3.actor.tile(), (14, 6), "walked back down and out");
     }
 
@@ -48032,37 +48084,46 @@ mod tests {
     }
 
     /// Pewter City's two walk-on lanes share VAR_MAP_SCENE_PEWTER_CITY: the
-    /// gym guide's row runs at 0 and moves it to 1
-    /// (`PewterCity/scripts.inc:256-282`), which is exactly what arms the
-    /// running-shoes aide's row (`:662-681`).
+    /// gym guide's row is armed at 0 (`PewterCity/scripts.inc:256-282`) and
+    /// **BROCK's own defeat script** moves the var to 1
+    /// (`PewterCity_Gym/scripts.inc:12-21`), which is what arms the
+    /// running-shoes aide's row (`PewterCity/scripts.inc:662-681`). The guide's
+    /// row itself never touches that var.
     #[test]
     fn pewter_guide_then_aide_arm_each_other() {
         let mut g = game_on("PewterCity", 42, 24);
         step(&mut g, GbButton::Up, STEP); // onto (42,23) — the guide's row
-        idle_frames(&mut g, 2); // the cutscene's first box (M560)
+        until_dialogue(&mut g, 240); // the walk-in box (`Follow me!`)
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("BROCK's looking for new"), "{text}");
-        assert_eq!(g.vars.get("VAR_MAP_SCENE_PEWTER_CITY"), 1, "scene moves on");
-        // The aide's row is on the same lane one column east. He notices the
-        // player first (`!` + `Common_Movement_Delay48`, scripts.inc:684-690),
-        // so the first box lands ~110 frames in (M564).
+        // His own row leads the player to the gym door and leaves; the lane's
+        // var is Brock's business, not his.
+        let said = drive_scene(&mut g, 3000);
+        assert!(
+            said.iter().any(|t| t.contains("go take on BROCK!")),
+            "the lead scene's tail: {said:?}"
+        );
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_PEWTER_CITY"),
+            0,
+            "the guide's row leaves the var alone"
+        );
+        assert!(!on_field(&g).any(|n| n.script.contains("GymGuide")));
+        // The aide's row is on the same lane one column east, armed by Brock's
+        // win. He notices the player first (`!` + `Common_Movement_Delay48`),
+        // so the first box lands a while in.
         let mut g2 = game_on("PewterCity", 46, 24);
         g2.vars.set("VAR_MAP_SCENE_PEWTER_CITY", 1);
         step(&mut g2, GbButton::Up, STEP); // onto (46,23)
-        assert!(g2.cutscene.is_some(), "the scene is a step queue now");
         until_dialogue(&mut g2, 600);
         let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("caught up to you"), "{text}");
-        // Page the scene through: the shoes, then his exit walk.
-        let mut frames = 0;
-        while (g2.cutscene.is_some() || g2.dialogue.is_some()) && frames < 4000 {
-            if g2.dialogue.is_some() {
-                press(&mut g2, GbButton::A);
-            } else {
-                idle_frames(&mut g2, 1);
-            }
-            frames += 1;
-        }
+        assert!(text.contains("Oh, RED!"), "his own `OhPlayer` box: {text}");
+        // Page the scene through: the note, the shoes and his exit walk.
+        let said = drive_scene(&mut g2, 4000);
+        let all = said.join(" | ");
+        assert!(all.contains("I'm glad I caught up to you"), "{all}");
+        assert!(all.contains("RUNNING SHOES from the AIDE"), "{all}");
+        assert!(all.contains("Don't ever give up!"), "Mom's letter: {all}");
         assert!(g2.running_shoes, "the shoes are handed over");
         assert!(g2.story_flags.iter().any(|f| f == "FLAG_SYS_B_DASH"));
         assert_eq!(g2.vars.get("VAR_MAP_SCENE_PEWTER_CITY"), 2, "the lane is done");
