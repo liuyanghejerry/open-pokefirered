@@ -680,6 +680,9 @@ pub enum BattlePhase {
     SwitchMenu,
     /// Executing one exchange this turn.
     Resolving { t: u32 },
+    /// The captured mon's own YES/NO (`trygivecaughtmonnick`): Up/Down move
+    /// the cursor, A confirms (row 0 = YES), B is a NO.
+    NicknameAsk { cursor: usize },
 }
 
 /// The capture roll result waiting for the ball animation to land.
@@ -1001,6 +1004,11 @@ pub enum Step {
     /// carries its own line break (`{TRAINER}\nused {ITEM}!`, the item-use
     /// pages: data/battle_scripts_2.s:134-172). Both rows print together.
     ShowTextPage(String, String),
+    /// `trygivecaughtmonnick` (src/battle_script_commands.c:9789-9850): the
+    /// YES/NO window under `sText_GiveNicknameCaptured`
+    /// ("Give a nickname to the\ncaptured {mon}?") — YES hands the caught mon
+    /// to the field's naming screen once the battle is over.
+    NicknameAsk,
     /// Battle ends.
     End(BattleOutcome),
 }
@@ -1809,6 +1817,17 @@ pub struct Battle {
     /// gLastUsedItem, ITEM_SAFARI_BALL`, data/battle_scripts_2.s:73-77): the
     /// capture counter skips it.
     pub caught_in_safari: bool,
+    /// The caught species is new to the Pokédex (`trysetcaughtmondexflags`):
+    /// the ball script prints "…data was added to the POKéDEX." only then.
+    pub caught_new_dex: bool,
+    /// The line `givecaughtmon` prints when the caught mon cannot fit the
+    /// party: the *caller* owns the PC boxes, so it composes the whole
+    /// sentence ahead of time (`gCaughtMonStringIds`,
+    /// src/battle_message.c:1245-1251 + data/text/pc_transfer.inc:1-8).
+    pub transfer_line: Option<String>,
+    /// The player answered YES to the nickname ask: the field opens the naming
+    /// screen for the caught mon.
+    pub nicknaming: bool,
     /// The TYPE_STEEL type id (set from the dex on update; MAGNET_PULL
     /// escape screen).
     pub steel_type_id: u8,
@@ -2018,6 +2037,9 @@ impl Battle {
             caught: None,
             caught_to_pc: false,
             caught_in_safari: false,
+            caught_new_dex: false,
+            transfer_line: None,
+            nicknaming: false,
             steel_type_id: 255,
             player,
             enemy,
@@ -2324,6 +2346,7 @@ impl Battle {
             BattlePhase::BagMenu => "bag",
             BattlePhase::SwitchMenu => "switch",
             BattlePhase::Resolving { .. } => "resolving",
+            BattlePhase::NicknameAsk { .. } => "nickname_ask",
         }
     }
 
@@ -3409,6 +3432,48 @@ impl Battle {
                     self.phase = BattlePhase::Resolving { t: t + 1 };
                 }
             }
+            // `trygivecaughtmonnick`'s own YES/NO (battle_script_commands.c:
+            // 9789-9850): row 0 is YES (`BattleCreateYesNoCursorAt`), A takes
+            // the row, B is a NO, and both play SE_SELECT.
+            BattlePhase::NicknameAsk { cursor } => {
+                let mut cursor = *cursor;
+                let mut cue = false;
+                if input.is_just_pressed(GbButton::Up) && cursor != 0 {
+                    cursor = 0;
+                    cue = true;
+                }
+                if input.is_just_pressed(GbButton::Down) && cursor == 0 {
+                    cursor = 1;
+                    cue = true;
+                }
+                let answered = if input.is_just_pressed(GbButton::A) {
+                    cue = true;
+                    Some(cursor == 0)
+                } else if input.is_just_pressed(GbButton::B) {
+                    cue = true;
+                    Some(false)
+                } else {
+                    None
+                };
+                if cue {
+                    self.pending_sfx
+                        .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
+                }
+                match answered {
+                    Some(yes) => {
+                        self.nicknaming = yes;
+                        self.script_pos += 1;
+                        if self.script_pos >= self.script.len() {
+                            self.prompt();
+                            self.phase = BattlePhase::Menu;
+                        } else {
+                            self.phase = BattlePhase::Resolving { t: 0 };
+                            self.apply_step_text();
+                        }
+                    }
+                    None => self.phase = BattlePhase::NicknameAsk { cursor },
+                }
+            }
         }
     }
 
@@ -3857,6 +3922,15 @@ impl Battle {
             }
             Step::ShowTextPage(first, second) => {
                 self.message = vec![first.clone(), second.clone()];
+            }
+            Step::NicknameAsk => {
+                // `sText_GiveNicknameCaptured` (src/battle_message.c:477).
+                let who = self.enemy.display_name().to_string();
+                self.message = vec![
+                    format!("Give a nickname to the"),
+                    format!("captured {who}?"),
+                ];
+                self.phase = BattlePhase::NicknameAsk { cursor: 0 };
             }
             Step::End(o) => {
                 // A trainer win's own lines come first (M693): splice them in
@@ -11592,23 +11666,28 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                 let caught = self.enemy.clone();
                 self.caught = Some(caught);
                 self.caught_in_safari = pending.safari;
-                if pending.safari {
-                    self.script = vec![
-                        Step::ShowText(format!(
-                            "Gotcha!\n{} was caught!",
-                            self.enemy.display_name()
-                        )),
-                        Step::End(BattleOutcome::Won),
-                    ];
-                } else {
-                    self.script = vec![
-                        Step::ShowText(format!(
-                            "Gotcha!\n{} was caught!",
-                            self.enemy.display_name()
-                        )),
-                        Step::End(BattleOutcome::Won),
-                    ];
+                // `BattleScript_SuccessBallThrow` (data/battle_scripts_2.s:
+                // 72-95): the caught line, the new-dex line, the nickname ask,
+                // then `givecaughtmon`'s own line when the mon went to the PC.
+                let who = self.enemy.display_name().to_string();
+                let mut script = vec![Step::ShowText(format!("Gotcha!\n{who} was caught!"))];
+                if self.caught_new_dex {
+                    // `sText_PkmnDataAddedToDex` (src/battle_message.c:481).
+                    script.push(Step::ShowText(format!(
+                        "{who}'s data was\nadded to the POKéDEX."
+                    )));
                 }
+                // The ask is skipped for the SAFARI BALL, whose catch script
+                // ends at the caught line (`BattleScript_SafariNoIncGameStat`
+                // shares the head only up to the stat).
+                if !pending.safari {
+                    script.push(Step::NicknameAsk);
+                }
+                if let Some(line) = self.transfer_line.clone() {
+                    script.push(Step::ShowText(line));
+                }
+                script.push(Step::End(BattleOutcome::Won));
+                self.script = script;
                 self.script_pos = 0;
                 self.phase = BattlePhase::Resolving { t: 0 };
                 self.apply_step_text();

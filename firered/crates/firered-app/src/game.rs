@@ -9456,13 +9456,9 @@ pub struct FireRedGame {
     pub dynamic_warp_origin: Option<(String, i32, i32)>,
     /// Pushed Strength boulders (persisted; spawn-time overrides).
     pub boulder_moves: Vec<firered_data::BoulderMove>,
-    /// A just-caught species that is new to the Pokédex (M816): the
-    /// "Data added to the Pokédex!" line the ball script prints, held until the
-    /// battle's own messages are out.
-    pending_dex_line: bool,
-    /// …and the line `givecaughtmon` prints when the caught mon went to the PC
-    /// instead of the party (`gCaughtMonStringIds`, src/battle_message.c:1245).
-    pending_pc_line: Option<String>,
+    /// …and the box that line named, so the placement lands in the same one
+    /// (`SendMonToPC`'s search runs twice — once for the sentence, once here).
+    pending_catch_box: Option<usize>,
     /// The push in flight (M810): the boulder is mid-step, the landing has not
     /// happened yet. Transient like the ROM's task.
     boulder_push: Option<BoulderPush>,
@@ -10172,8 +10168,7 @@ money: 3000,
             spin_push: false,
             dynamic_warp_origin: None,
             boulder_moves: Vec::new(),
-            pending_dex_line: false,
-            pending_pc_line: None,
+            pending_catch_box: None,
             boulder_push: None,
             dust: None,
             player_in_place: None,
@@ -10423,6 +10418,12 @@ money: 3000,
             "shop"
         } else if self.menu.is_some() {
             "menu"
+        } else if matches!(self.script_overlay, Some(ScriptOverlay::Naming { .. })) {
+            // The field's nickname screen (`ScriptOverlay::Naming`, M576 —
+            // the caught mon's own since M817): the *intro's* keyboard has its
+            // own "name" mode, and both answer to B/A on the keyboard, so a
+            // driver can treat them the same way.
+            "name"
         } else if self.dialogue.is_some() || self.multichoice.is_some() {
             // A `multichoice` ask (the nurses' YES/NO and friends) is the same
             // kind of window to a driver: A/B answers it, the field stays
@@ -12038,36 +12039,63 @@ money: 3000,
         self.use_bag_item_on_mon(&name, mon)
     }
 
+    /// The box `SendMonToPC` would pick for a caught mon right now: the current
+    /// box first, then the next ones, wrapping — `None` when every box is full
+    /// (`MON_CANT_GIVE`).
+    fn pc_catch_destination(&self) -> Option<(usize, String)> {
+        use firered_data::save::{PC_BOX_CAPACITY, TOTAL_PC_BOXES};
+        let boxes = self.pc_boxes.len().min(TOTAL_PC_BOXES).max(1);
+        for step in 0..boxes {
+            let b = (self.pc_box_cursor + step) % boxes;
+            if self.pc_boxes[b].mons.len() < PC_BOX_CAPACITY {
+                return Some((b, self.pc_boxes[b].name.clone()));
+            }
+        }
+        None
+    }
+
     /// `SendMonToPC` (src/pokemon.c:3708-3740): a caught mon that does not fit
     /// the party goes to the current box; a full box moves the search on and
     /// wraps around, and only a completely full PC refuses (`MON_CANT_GIVE`).
     /// The line is `gCaughtMonStringIds`' — "Someone's PC", or "BILL'S PC" once
     /// `FLAG_SYS_NOT_SOMEONES_PC` is up.
-    fn send_caught_mon_to_pc(&mut self, mon: firered_data::pokedex::Mon) -> String {
-        use firered_data::save::{PC_BOX_CAPACITY, TOTAL_PC_BOXES};
-        let who = mon.display_name().to_string();
-        let boxes = self.pc_boxes.len().min(TOTAL_PC_BOXES).max(1);
-        for step in 0..boxes {
-            let b = (self.pc_box_cursor + step) % boxes;
-            if self.pc_boxes[b].mons.len() < PC_BOX_CAPACITY {
-                let name = self.pc_boxes[b].name.clone();
-                self.pc_boxes[b].mons.push(mon);
-                self.pc_box_cursor = b;
-                let pc = if self.flags.get("FLAG_SYS_NOT_SOMEONES_PC") == Some(true) {
-                    "BILL'S PC"
-                } else {
-                    "Someone's PC"
-                };
-                // Text_MonSentToBoxInSomeonesPC / …InBillsPC (data/text/
-                // pc_transfer.inc:1-8): the ROM's `\p` is a second box, and the
-                // port's own post-battle banner takes it as another line.
-                return format!(
-                    "{who} was transferred to\n{pc}.\nIt was placed in\nBOX \u{201C}{name}.\u{201D}"
-                );
+    fn send_caught_mon_to_pc(&mut self, mon: firered_data::pokedex::Mon) {
+        use firered_data::save::PC_BOX_CAPACITY;
+        // The box the ball script's own line named (decided when the battle
+        // started); a map change in between is impossible, so it still holds.
+        let target = self
+            .pending_catch_box
+            .filter(|b| *b < self.pc_boxes.len())
+            .or_else(|| self.pc_catch_destination().map(|(b, _)| b));
+        let Some(b) = target else {
+            return; // every box full: nothing to do (the line said so)
+        };
+        self.pending_catch_box = None;
+        if self.pc_boxes[b].mons.len() < PC_BOX_CAPACITY {
+            self.pc_boxes[b].mons.push(mon);
+            self.pc_box_cursor = b;
+        }
+    }
+
+    /// `DoNamingScreen(NAMING_SCREEN_CAUGHT_MON, …)` (src/battle_script_
+    /// commands.c:9826-9832): the naming screen for the mon the catch just
+    /// handed over — the party's newest member, or the boxed one.
+    fn open_caught_mon_naming(&mut self) {
+        if let Some(slot) = self.party.len().checked_sub(1) {
+            self.script_overlay = Some(ScriptOverlay::Naming {
+                target: NameTarget::Party(slot),
+                entry: None,
+            });
+            return;
+        }
+        if let Some(b) = self.pending_catch_box {
+            if let Some(pos) = self.pc_boxes.get(b).map(|bx| bx.mons.len()).filter(|n| *n > 0) {
+                self.script_overlay = Some(ScriptOverlay::Naming {
+                    target: NameTarget::Boxed(b, pos - 1),
+                    entry: None,
+                });
             }
         }
-        // Every box full (`MON_CANT_GIVE`): say so instead of pretending.
-        format!("{who} could not be sent to the PC!\nThe PC is full!")
     }
 
     /// Take a member's held item back into the bag (party menu ITEM → take;
@@ -24672,6 +24700,33 @@ money: 3000,
         } else {
             Battle::new_with_ivs(&self.pokedex, self.party.clone(), species, level, seed, ivs)
         };
+        // The catch script's own two facts, decided while the caller still
+        // owns the state (`BattleScript_SuccessBallThrow`, data/
+        // battle_scripts_2.s:78-95): whether the species is new to the Pokédex
+        // (`trysetcaughtmondexflags` skips the line otherwise), and — when the
+        // party is full — the line `givecaughtmon` prints for the PC box the
+        // mon will land in (`SendMonToPC`'s own search, done here so the
+        // sentence and the placement name the same box).
+        b.caught_new_dex = !self.dex_caught.iter().any(|d| d == species);
+        self.pending_catch_box = None;
+        if self.party.len() >= 6 {
+            if let Some(entry) = self.pc_catch_destination() {
+                let (slot, name) = entry;
+                let pc = if self.flags.get("FLAG_SYS_NOT_SOMEONES_PC") == Some(true) {
+                    "BILL'S PC"
+                } else {
+                    "Someone's PC"
+                };
+                b.transfer_line = Some(format!(
+                    "{species} was transferred to\n{pc}.\nIt was placed in\nBOX \u{201C}{name}.\u{201D}"
+                ));
+                self.pending_catch_box = Some(slot);
+            } else {
+                b.transfer_line = Some(format!(
+                    "{species} could not be sent to the PC!\nThe PC is full!"
+                ));
+            }
+        }
         // A wild mon's moveset is its species' own: `CreateMon` +
         // `GiveMonInitialMoveset` (src/pokemon.c) run the level-up learnset
         // and the last four entries are what it knows. The battle builder's
@@ -30529,17 +30584,79 @@ mod tests {
                 .any(|b| b.mons.iter().any(|m| m.species == "RATTATA")),
             "and it is the RATTATA that was caught"
         );
-        let note = g.notice.clone().unwrap_or_default();
-        assert!(note.contains("was transferred to"), "the transfer line: {note:?}");
-        assert!(note.contains("BOX \u{201C}"), "naming the box: {note:?}");
+        // The two lines ride the battle's own script now (`BattleScript_
+        // SuccessBallThrow`): the transfer line is the last thing it printed.
         assert!(
-            note.contains("data was\nadded to the POKéDEX"),
-            "and the new-dex line comes first: {note:?}"
+            g.battle.is_none(),
+            "the battle is over — its script printed the lines"
         );
         assert_eq!(
             g.game_stats.get("GAME_STAT_POKEMON_CAPTURES"),
             captures + 1,
             "`incrementgamestat GAME_STAT_POKEMON_CAPTURES`"
+        );
+    }
+
+    /// M817：捕获时的起名问句（`printstring STRINGID_GIVENICKNAMECAPTURED` +
+    /// `trygivecaughtmonnick`，data/battle_scripts_2.s:84-87；YES/NO 窗口见
+    /// src/battle_script_commands.c:9789-9850）：战斗里先印 "…data was added to
+    /// the POKéDEX."（新物种）再问 "Give a nickname to the captured …?"——YES 交给
+    /// 场地的起名画面（`DoNamingScreen(NAMING_SCREEN_CAUGHT_MON, …)`），NO 收原名。
+    #[test]
+    fn the_catch_asks_for_a_nickname_in_the_battle() {
+        /// Throw a ball at a sleeping 2 HP RATTATA and drive the battle with
+        /// *idle* frames (the messages auto-advance after 60 frames), pressing
+        /// only when the nickname ask is up. Returns whether the ask came up.
+        fn catch_and_answer(g: &mut FireRedGame, yes: bool) -> bool {
+            g.pending_encounter = Some(("RATTATA".to_string(), 2));
+            let mut input = InputState::new();
+            input.begin_frame();
+            g.update(&input);
+            pump_encounter(g);
+            if let Some(b) = g.battle.as_mut() {
+                b.debug_set_enemy_status(firered_data::StatusCondition::Sleep(5));
+                b.enemy.hp = 2;
+            }
+            battle_bag_use(g, "POKE_BALL");
+            let mut asked = false;
+            for _ in 0..900 {
+                if g.battle.is_none() {
+                    break;
+                }
+                if g.battle.as_ref().map(|b| b.debug_ball_phase()) == Some("nickname_ask") {
+                    asked = true;
+                    if !yes {
+                        press(g, GbButton::Down); // row 0 is YES; NO is below it
+                    }
+                    press(g, GbButton::A);
+                    continue;
+                }
+                let mut idle = InputState::new();
+                idle.begin_frame();
+                g.update(&idle);
+            }
+            asked
+        }
+
+        // NO: the mon keeps its species name and no screen opens.
+        let mut g = game_on("Route1", 10, 6);
+        assert!(catch_and_answer(&mut g, false), "the ask came up");
+        let caught = g
+            .party
+            .iter()
+            .find(|m| m.species == "RATTATA")
+            .expect("the RATTATA was caught");
+        assert!(caught.nickname.is_empty(), "NO leaves the species name");
+        assert_eq!(g.script_overlay_kind(), None, "no naming screen for a NO");
+
+        // YES: the field's naming screen opens on the caught mon.
+        let mut g2 = game_on("Route1", 10, 6);
+        assert!(catch_and_answer(&mut g2, true), "the ask came up");
+        assert!(g2.party.iter().any(|m| m.species == "RATTATA"));
+        assert_eq!(
+            g2.script_overlay_kind(),
+            Some("naming"),
+            "YES opens the naming screen for the caught mon"
         );
     }
 
@@ -59076,25 +59193,19 @@ impl FireRedGame {
                     self.party.push(caught);
                 }
                 // `BattleScript_SuccessBallThrow`'s own bookkeeping
-                // (data/battle_scripts_2.s:72-95), in its own order:
-                //   incrementgamestat GAME_STAT_POKEMON_CAPTURES (skipped for
-                //   the SAFARI BALL), the new-dex register line, then
-                //   `givecaughtmon` — the party, or the PC when it is full.
-                if let Some(sp) = &caught_species {
+                // (data/battle_scripts_2.s:72-95). The two *lines* ride the
+                // battle's own script (set up when it started); what is left
+                // here is the bookkeeping: the capture counter, and the PC
+                // placement for a mon the party could not hold.
+                if let Some(_sp) = &caught_species {
                     if !b.caught_in_safari {
                         self.game_stats.increment("GAME_STAT_POKEMON_CAPTURES");
-                    }
-                    if !self.dex_caught.contains(sp) {
-                        // `trysetcaughtmondexflags` falls through to
-                        // `displaydexinfo` only for a species that is new.
-                        self.pending_dex_line = true;
                     }
                 }
                 if b.caught_to_pc {
                     if let Some(mut caught) = b.caught.clone() {
                         self.stamp_mon_origin(&mut caught);
-                        let transferred = self.send_caught_mon_to_pc(caught);
-                        self.pending_pc_line = Some(transferred);
+                        self.send_caught_mon_to_pc(caught);
                     }
                 }
                 // UpdateRoamerHPStatus + SetRoamerInactive: a roamer battle
@@ -59151,16 +59262,8 @@ impl FireRedGame {
                         }
                     } else if let Some(sp) = &caught_species {
                         self.dex_catch(sp);
-                        if self.pending_dex_line || self.pending_pc_line.is_some() {
-                            let mut lines: Vec<String> = Vec::new();
-                            if self.pending_dex_line {
-                                lines.push(format!("{sp}'s data was\nadded to the POKéDEX."));
-                                self.pending_dex_line = false;
-                            }
-                            if let Some(line) = self.pending_pc_line.take() {
-                                lines.push(line);
-                            }
-                            self.notice = Some(lines.join("\n"));
+                        if b.nicknaming {
+                            self.open_caught_mon_naming();
                         }
                     } else {
                         self.grant_exp_from_foes(&foes, is_trainer);
@@ -59220,20 +59323,12 @@ impl FireRedGame {
                 }
                 if let Some(sp) = &caught_species {
                     self.dex_catch(sp);
-                    // `BattleScript_SuccessBallThrow`'s own two lines
-                    // (data/battle_scripts_2.s:78-95): the new-dex register
-                    // first, then the PC transfer when the party was full.
-                    let mut lines: Vec<String> = Vec::new();
-                    if self.pending_dex_line {
-                        // `sText_PkmnDataAddedToDex` (src/battle_message.c:481).
-                        lines.push(format!("{sp}'s data was\nadded to the POKéDEX."));
-                        self.pending_dex_line = false;
-                    }
-                    if let Some(line) = self.pending_pc_line.take() {
-                        lines.push(line);
-                    }
-                    if !lines.is_empty() {
-                        self.notice = Some(lines.join("\n"));
+                    // `trygivecaughtmonnick` said YES: the field's naming screen
+                    // for the mon that just arrived (the ROM opens
+                    // `DoNamingScreen(NAMING_SCREEN_CAUGHT_MON, …)` from inside
+                    // the battle; the screen itself is the field's).
+                    if b.nicknaming {
+                        self.open_caught_mon_naming();
                     }
                 } else {
                     self.grant_exp_from_foes(&foes, is_trainer);
