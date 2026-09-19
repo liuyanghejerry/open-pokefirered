@@ -866,6 +866,11 @@ class Game:
                     if s["mode"] == "menu":
                         self.d.press("b")     # B backs the page out
                         self.step(6)
+                    elif s["mode"] == "evolution":
+                        # A level-up evolution owed by the win (M822): the
+                        # scene runs its own ~570 frames and A takes the
+                        # confirm; the field comes back after it.
+                        self.tap("a")
                     elif s["mode"] == "dialog":
                         self.interact()
                     elif self.in_battle_chain(s):
@@ -920,6 +925,12 @@ class Game:
                 # ask is answered NO in `fight`, so this is the safety net).
                 self.d.press("b")
                 self.step(8)
+                continue
+            if s["mode"] == "evolution":
+                # The evolution cutscene (M822): the field is a screen of its
+                # own until the mon's new form is in. A confirms it (B would
+                # stop a level-up one), which is what a player does.
+                self.tap("a")
                 continue
             if s["mode"] == "warp":
                 # a door/stairs animation owns the frames: let it finish
