@@ -107,3 +107,30 @@ pub const STREAKS_PALETTE: [[u8; 3]; 16] = [
     [0, 0, 0],
     [0, 0, 0],
 ];
+
+/// The indoor variant the banner slides in (`sFieldMoveStreaksIndoors_Gfx`,
+/// src/field_effect.c:71): an 8x32 sheet, four 4bpp tiles.
+pub const STREAKS_INDOORS_GFX: &[u8] = include_bytes!("../../../assets/field_effects/field_move_streaks_indoors.bin");
+
+/// …and its 10x32 tilemap (`sFieldMoveStreaksIndoors_Tilemap`, :72).
+pub const STREAKS_INDOORS_MAP: &[u8] = include_bytes!("../../../assets/field_effects/field_move_streaks_indoors_map.bin");
+
+/// Its palette (`sFieldMoveStreaksIndoors_Pal`).
+pub const STREAKS_INDOORS_PALETTE: [[u8; 3]; 16] = [
+    [0, 140, 57],
+    [0, 0, 0],
+    [148, 148, 148],
+    [198, 198, 198],
+    [255, 255, 255],
+    [123, 156, 231],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+];
