@@ -130,6 +130,56 @@ class Session:
         return " ".join(" ".join(boxes).split()) if boxes else self.g.st().get("notice", "")
 
 
+@case("ss-anne-departs-after-hm01")
+def ss_anne_departure(s):
+    """The S.S. ANNE's departure chain (M792): with HM01 in hand the deck's own
+    `SSAnne_Exterior_OnFrame` row (`VAR_MAP_SCENE_VERMILION_CITY == 1`, the
+    captain's own `setvar`) plays `fadenewbgm MUS_SURF` → `delay 50` →
+    `special DoSSAnneDepartureCutscene` → `waitstate` → `removeobject
+    LOCALID_SS_ANNE` → the walk back up and the warp to (23,34); the harbour's
+    `VermilionCity_OnFrame` then takes the var to 3, where the pier's row answers
+    `The ship set sail.` and walks the player back up instead of the ticket
+    check."""
+    g = s.g
+    g.cmd(cmd="set_flag", name="FLAG_GOT_HM01", value=True)
+    g.cmd(cmd="set_var", name="VAR_MAP_SCENE_VERMILION_CITY", value=1)
+    g.cmd(cmd="warp", map="SSAnne_Exterior", x=33, y=6)
+    require(any(n.get("sprite") == "ss_anne" for n in g.d.npcs()),
+            "the hull sprite is on the deck")
+    # The cutscene's clock is ~11 s of game time (50 + 1100 + 40 frames); the
+    # scene's own boxes are paged while it runs.
+    for _ in range(2600):
+        st = g.st()
+        if st["map"] == "VermilionCity":
+            break
+        if st["mode"] == "dialog":
+            g.interact()
+        else:
+            g.step(4)
+    require(g.st()["map"] == "VermilionCity", f"the ship never left: {g.pos()}")
+    require(not any(n.get("sprite") == "ss_anne" for n in g.d.npcs()),
+            "the hull is still drawn after `removeobject LOCALID_SS_ANNE`")
+    s.observe("the ship left the harbour")
+    # …and the pier's row is the seagallop branch now.
+    g.nav_to(22, 32, tries=600)
+    g.face("down")
+    g.d.press("down")
+    g.step(24)
+    said = ""
+    for _ in range(60):
+        st = g.st()
+        if st["mode"] == "dialog":
+            said += (st.get("dtext") or [""])[-1]
+            g.interact()
+            continue
+        if st["mode"] == "overworld" and not st.get("locked"):
+            break
+        g.step(6)
+    require("The ship set sail." in said,
+            f"the harbour still boards? said {said!r}")
+    s.observe("the pier answers the seagallop row")
+
+
 @case("pallet-npc-dialogue-parity")
 def pallet_npc(s):
     """PalletTown FatMan dialogue must match the pinned decomp text
