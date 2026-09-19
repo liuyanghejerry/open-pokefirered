@@ -285,6 +285,14 @@
    "delay_4",
    "step_end"
   ],
+  "Movement_BreakRock": [
+   "rock_smash_break",
+   "step_end"
+  ],
+  "Movement_CutTreeDown": [
+   "cut_tree",
+   "step_end"
+  ],
   "Movement_JumpInPlaceDown": [
    "jump_in_place_down",
    "step_end"

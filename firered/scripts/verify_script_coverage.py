@@ -51,20 +51,17 @@ GAME = ROOT / "crates" / "firered-app" / "src" / "game.rs"
 # every other early-game script. The mechanism stays for the next one.
 EARLY_KNOWN_GAPS: dict = {}
 
-# Movement labels the movement asset deliberately does not carry: the
-# sequence's own instructions are the ones the *port* plays through another
-# path (a field effect), so the label is a recorded decision rather than a
-# missing scene. Since M748 the check runs over every map, so this table is
+# Movement labels the movement asset deliberately does not carry, each with the
+# port's own path that plays the scene instead — a recorded decision rather than
+# a missing scene. Since M748 the check runs over every map, so this table is
 # not early-game-only any more.
-HAND_MOVEMENTS = {
-    "Movement_CutTreeDown":
-        "`cut_tree` + `step_end` (data/scripts/field_moves.inc:33): the tree's "
-        "fall is the field effect the port runs itself (FLDEFF_CUT_TREE), not a "
-        "walking sequence",
-    "Movement_BreakRock":
-        "`rock_smash_break` + `step_end` (data/scripts/field_moves.inc:98): the "
-        "same, for ROCK SMASH's boulder",
-}
+#
+# Empty as of M808: the two it ever held, `Movement_CutTreeDown` and
+# `Movement_BreakRock` (`data/scripts/field_moves.inc:33`, :98), are in the
+# asset now — the obstacle's own removal is an instruction the executor runs
+# (`Instruction::ObstacleBreak`), not a field effect the port fakes. The
+# mechanism stays for the next one.
+HAND_MOVEMENTS: dict = {}
 
 EARLY_OUT_OF_SCOPE = {
     "CableClub_OnResume": "the Union Room's wireless init (no link play in the port)",

@@ -1592,19 +1592,48 @@ def cut_tree_grows_back(s):
     """HM obstacles are `FLAG_TEMP_1x` objects (M567): cutting one sets its own
     flag, and every map load wipes the temp block
     (`ClearTempFieldEventData`, src/event_data.c:49-56) — so the tree is back
-    the next visit, the way the ROM regrows them."""
+    the next visit, the way the ROM regrows them.
+
+    Since M808 the cut itself is the ROM's own script (`EventScript_CutTree`,
+    data/scripts/field_moves.inc:1-41), the shape the boulder took in M773: the
+    badge gate, the party check, the YES/NO, the "… used CUT!" line, the fall
+    movement and the `removeobject` are all the corpus'."""
     g = s.g
     g.cmd(cmd="warp", map="CeruleanCity", x=26, y=33)
     g.step(20)
     g.wait("control_ready", 300)
     g.cmd(cmd="give_pokemon", species="CHARMANDER", level=20, moves=["CUT", "SCRATCH"])
     g.step(4)
-    # Without CUT the tree refuses; with it, the tree falls.
+    tree = [n for n in g.d.npcs()
+            if n["sprite"] == "cut_tree" and (n["x"], n["y"]) == (26, 32)]
+    require(tree, "the tree stands on Cerulean's east edge")
+    # The badge gate (`goto_if_unset FLAG_BADGE02_GET → EventScript_CantCutTree`):
+    # CUT in the party is not enough without BOULDERBADGE, and the tree stays.
     g.face("up")
     g.d.press("a")
     g.step(6)
-    notice = g.st().get("notice", "")
-    require("cut down" in notice, f"the tree did not fall: {notice!r}")
+    hint = g.interact()
+    require("looks like it can be CUT" in hint, f"the gate's own line: {hint!r}")
+    require(
+        [n for n in g.d.npcs() if n["sprite"] == "cut_tree" and (n["x"], n["y"]) == (26, 32)],
+        "no badge, no fall",
+    )
+    # With the badge the question comes up; A takes the default YES, the mon's
+    # own line follows, and the fall runs on the field after that.
+    g.cmd(cmd="set_flag", name="FLAG_BADGE02_GET", value=True)
+    g.step(4)
+    g.face("up")
+    g.d.press("a")
+    g.step(6)
+    said = g.interact()
+    require("used CUT" in said, f"the buffer commands wrote the mon: {said!r}")
+    # The fall movement (`Movement_CutTreeDown`) is 56 frames; the script's
+    # `removeobject` lands after it.
+    g.step(90)
+    require(
+        not [n for n in g.d.npcs() if n["sprite"] == "cut_tree" and (n["x"], n["y"]) == (26, 32)],
+        "the tree fell",
+    )
     s.observe("tree cut")
     # Walk through the tile it used to hold.
     g.d.drive(["up"], frames=24)
