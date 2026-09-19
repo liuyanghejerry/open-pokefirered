@@ -303,6 +303,53 @@ def daycare_errand(s):
     s.observe(f"withdrawn L{lead['lv']} -> L{back[0]['lv']}, money {money0} -> {st['money']}")
 
 
+@case("cerulean-ingame-trade-zynx")
+def cerulean_trade(s):
+    """The in-game trade in Cerulean (M805): Dontae's own script is the
+    authority now — `msgbox ... MSGBOX_YESNO` ("Would you agree to a trade for my
+    JYNX?"), `EventScript_ChooseMonForInGameTrade`'s party page, then
+    `EventScript_DoInGameTrade`'s scene — and the player ends up with ZYNX the
+    JYNX at the offered mon's level. Before M805 the port's instant hand-written
+    trade fired first: no ask, no page, no scene."""
+    g = s.g
+    g.cmd(cmd="give_pokemon", species="POLIWHIRL", level=20)
+    g.cmd(cmd="warp", map="CeruleanCity_House3", x=2, y=3)
+    g.step(20)
+    g.wait("control_ready", 300)
+    lead = g.st()["party"][0]
+    require(lead["sp"] == "POLIWHIRL", f"the fixture: {lead}")
+    g.face("up")
+    for _ in range(400):
+        st = g.st()
+        if any(m["sp"] == "JYNX" for m in st["party"]):
+            break
+        if st["mode"] == "dialog":
+            if st.get("dchoice"):
+                g.d.press("a")  # the cursor opens on YES
+                g.step(10)
+                continue
+            g.interact()
+            continue
+        if st["mode"] == "menu":
+            g.tap("a")  # the party page: take the lead
+            g.step(10)
+            continue
+        if st["mode"] == "overworld" and not st.get("locked"):
+            g.tap("a")
+            g.step(10)
+            continue
+        g.step(8)
+    st = g.st()
+    require(any(m["sp"] == "JYNX" for m in st["party"]),
+            f"the trade never happened (mode {st['mode']}): {st['party']}")
+    require(not any(m["sp"] == "POLIWHIRL" for m in st["party"]),
+            f"the POLIWHIRL stayed: {st['party']}")
+    back = [m for m in st["party"] if m["sp"] == "JYNX"][0]
+    require(back["lv"] == lead["lv"],
+            f"the level should carry over: {lead['lv']} -> {back['lv']}")
+    s.observe(f"traded POLIWHIRL L{lead['lv']} for JYNX L{back['lv']}")
+
+
 @case("pallet-npc-dialogue-parity")
 def pallet_npc(s):
     """PalletTown FatMan dialogue must match the pinned decomp text

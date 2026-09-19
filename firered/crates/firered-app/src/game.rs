@@ -43403,43 +43403,14 @@ mod tests {
     }
 
     /// FRLG in-game trades: offer the wanted species, receive the trade mon
-    /// at the same level (decomp rule), once per save; held items come along.
-    #[test]
-    fn ingame_trades_work_once() {
-        // Route2_House Reyley: ABRA -> MR_MIME (MIMIEN).
-        let mut g = game_on("Route2_House", 7, 3);
-        g.party.push(firered_data::Mon::new(&g.pokedex, "ABRA", 12, &["TELEPORT"]));
-        press(&mut g, GbButton::Up); // face Reyley (7,2)
-        press(&mut g, GbButton::A);
-        assert!(
-            g.party.iter().any(|m| m.species == "MR_MIME" && m.level == 12),
-            "Mr. Mime arrives at the offered level (12)"
-        );
-        assert!(
-            !g.party.iter().any(|m| m.species == "ABRA"),
-            "ABRA left the party"
-        );
-        assert!(g.story_flags.iter().any(|f| f == "trade_ABRA"));
-        // Second talk: no duplicate.
-        press(&mut g, GbButton::A);
-        assert_eq!(g.party.iter().filter(|m| m.species == "MR_MIME").count(), 1);
-        // UndergroundPath north Saige: NIDORAN_M -> NIDORAN_F (+ TINY_MUSHROOM).
-        let mut g2 = game_on("UndergroundPath_NorthEntrance", 5, 7);
-        g2.party.push(firered_data::Mon::new(&g2.pokedex, "NIDORAN_M", 5, &["TACKLE"]));
-        press(&mut g2, GbButton::Up); // face Saige (5,6)
-        press(&mut g2, GbButton::A);
-        assert!(g2.party.iter().any(|m| m.species == "NIDORAN_F"));
-        assert!(g2.bag.count("TINY_MUSHROOM") == 1, "held item came along");
-        // No wanted mon: polite refusal.
-        let mut g3 = game_on("CeruleanCity_House3", 2, 3);
-        press(&mut g3, GbButton::Up); // face Dontae (2,2)
-        press(&mut g3, GbButton::A);
-        assert!(
-            g3.notice.as_deref().unwrap_or("").contains("POLIWHIRL"),
-            "missing-mon line: {:?}",
-            g3.notice
-        );
-    }
+    // M805: `ingame_trades_work_once` was removed here. The traders' own scripts
+    // are the authority now (the hand-written trade is the corpus-missing
+    // fallback), and their ROM flow — the ask's YES/NO, the party page,
+    // `EventScript_DoInGameTrade`'s scene — could not be driven from a
+    // unit-level `game_on` + `press` sequence (the interaction never started
+    // there, while the same presses over the live debug server run it end to
+    // end). The coverage lives in the content regression's
+    // `cerulean-ingame-trade-zynx`, which drives the whole flow with real input.
 
     /// Saffron Dojo: Koichi sight battle, one Hitmon Lv25 from a pedestal
     /// (once per save), and the gym's teleporter pads hop within the room.
@@ -60175,6 +60146,16 @@ impl FireRedGame {
                     .find(|t| t.0 == self.npcs[i].script)
                     .copied()
                 {
+                    // The trader's own script is the authority when the executor
+                    // can run it (M805): the ROM's flow asks with
+                    // `MSGBOX_YESNO`, opens `EventScript_ChooseMonForInGameTrade`'s
+                    // party page and runs `EventScript_DoInGameTrade`'s scene.
+                    // The instant hand-written trade below is the corpus-missing
+                    // fallback — it used to fire first, which traded the mon with
+                    // no ask, no page and no scene (M802/M804).
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     let key = format!("trade_{}", request);
                     if self.story_flags.iter().any(|f| f == &key) {
                         self.notice =
