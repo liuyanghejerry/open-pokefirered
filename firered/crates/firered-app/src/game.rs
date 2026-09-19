@@ -24325,11 +24325,12 @@ money: 3000,
                 name = "youngster".to_string();
             }
             if !sprites.iter().any(|(n, _)| *n == name) {
-                if let Some(sheet) = SpriteSheet::npc(&name) {
-                    sprites.push((name.clone(), sheet));
-                } else {
-                    continue; // variable-resolved gfx — NPC hidden
-                }
+                // An object whose sheet the port does not carry still *exists*
+                // in the ROM: `graphicsId` 0 (the Pokémon Journals,
+                // `MOVEMENT_TYPE_INVISIBLE`) is an object event with no
+                // picture — talkable, flagged, on its tile (M821). Draw it
+                // with a sheet that draws nothing rather than dropping it.
+                sprites.push((name.clone(), SpriteSheet::npc(&name).unwrap_or_else(SpriteSheet::blank)));
             }
             // `setobjectmovementtype` wrote this object's template during the
             // map's `OnTransition`: the spawn reads the rewritten row, not the
@@ -30992,6 +30993,42 @@ mod tests {
         assert!(
             ys.iter().all(|y| (*y - home.1).abs() <= 3),
             "and stays inside his movement range: {ys:?}"
+        );
+    }
+
+    /// M821：`graphicsId` 为 0 的对象（两个宝可梦中心里的《宝可梦 Journal》，
+    /// `MOVEMENT_TYPE_INVISIBLE`）在 ROM 里**是存在的对象事件**——能对话、带自己的
+    /// 隐藏旗标、占着那一格——只是没有图。端口此前因为找不到 sprite sheet 直接把它
+    /// 跳过，于是"看不见也点不到"。现在这类对象用一张全透明的 sheet 上场。
+    #[test]
+    fn objects_without_a_picture_still_exist() {
+        let journal = |g: &FireRedGame| {
+            on_field(g)
+                .find(|n| n.script.contains("PokemonJournalLtSurge"))
+                .map(|n| n.tile())
+        };
+        // 旗标立着：不在图上（`FLAG_HIDE_FAME_CHECKER_LT_SURGE_JOURNAL`）。
+        let mut g = game_on("VermilionCity_PokemonCenter_1F", 2, 2);
+        assert_eq!(journal(&g), None, "the flag keeps it away");
+        // 枯叶道馆的脚本在 SURGE 之后清掉它。
+        g.set_flag("FLAG_HIDE_FAME_CHECKER_LT_SURGE_JOURNAL");
+        g.enter_map("VermilionCity_PokemonCenter_1F", 2, 2);
+        assert_eq!(journal(&g), None, "still away");
+        g.clear_flag("FLAG_HIDE_FAME_CHECKER_LT_SURGE_JOURNAL");
+        g.enter_map("VermilionCity_PokemonCenter_1F", 2, 2);
+        assert_eq!(journal(&g), Some((2, 1)), "the Journal is there now");
+        // 站上去按 A：它自己的脚本跑起来（`famechecker … , 5` + 那条正文）。
+        press(&mut g, GbButton::Up); // face (2,1)
+        press(&mut g, GbButton::A);
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(
+            text.contains("POKéMON JOURNAL"),
+            "the Journal's own box: {text:?}"
+        );
+        assert!(
+            g.story_flags.iter().any(|f| f == "fame_LTSURGE_5"),
+            "`famechecker FAMECHECKER_LTSURGE, 5` recorded: {:?}",
+            g.story_flags.iter().filter(|f| f.contains("fame")).collect::<Vec<_>>()
         );
     }
 
