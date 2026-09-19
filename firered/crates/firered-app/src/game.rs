@@ -1874,6 +1874,11 @@ struct Npc {
     /// How far up the screen a jump has the sprite (`sprite->y2`,
     /// `sJumpY_*`); 0 on the ground.
     jump_z: i32,
+    /// A `MOVEMENT_TYPE_WALK_*_AND_*` object's current leg (M820): it walks
+    /// this way until something blocks it, then turns around, and turns back
+    /// to the initial leg once it is home again
+    /// (`MovementType_WalkBackAndForth_Step1/2`).
+    back_forth_leg: Option<Direction>,
     /// Frames into a bow (`nurse_joy_bow`, M707): `Some(t)` while the sprite
     /// plays `sAnim_NurseBow`'s three beats, then cleared.
     bow: Option<u32>,
@@ -1892,9 +1897,16 @@ enum NpcMovement {
     WanderAround,
     WanderVertical,
     WanderHorizontal,
-    /// Stand still, alternating between two facings (FACE_DOWN_AND_UP / ...).
-    FaceDownUp,
-    FaceLeftRight,
+    /// Stand still, cycling through facings (`MOVEMENT_TYPE_FACE_*_AND_*`):
+    /// the ROM picks the next one at random out of the type's own pair/trio
+    /// (`MovementType_FaceDownAndLeft_Step4`'s `directions[Random() & 1]`), the
+    /// port walks the list in order so a test can follow it.
+    FaceCycle(&'static [Direction]),
+    /// Walk back and forth over the tiles around its home
+    /// (`MovementType_WalkBackAndForth`, src/event_object_movement.c:3842-3900):
+    /// the payload is the *initial* leg (`gInitialMovementTypeFacingDirections`
+    /// — WALK_UP_AND_DOWN is north, WALK_DOWN_AND_UP south, …).
+    BackAndForth(Direction),
     /// Walk a fixed loop (WALK_SEQUENCE_*): the dir list is stored on the
     /// Npc as `route`.
     Route,
@@ -1914,11 +1926,61 @@ impl NpcMovement {
             "MOVEMENT_TYPE_FACE_LEFT" => (NpcMovement::Fixed, Direction::Left),
             "MOVEMENT_TYPE_FACE_RIGHT" => (NpcMovement::Fixed, Direction::Right),
             "MOVEMENT_TYPE_FACE_DOWN" => (NpcMovement::Fixed, Direction::Down),
-            "MOVEMENT_TYPE_FACE_DOWN_AND_UP" | "MOVEMENT_TYPE_FACE_UP_AND_DOWN" => {
-                (NpcMovement::FaceDownUp, Direction::Down)
+            "MOVEMENT_TYPE_FACE_DOWN_AND_UP" | "MOVEMENT_TYPE_FACE_UP_AND_DOWN" => (
+                NpcMovement::FaceCycle(&[Direction::Down, Direction::Up]),
+                Direction::Down,
+            ),
+            "MOVEMENT_TYPE_FACE_LEFT_AND_RIGHT" | "MOVEMENT_TYPE_FACE_RIGHT_AND_LEFT" => (
+                NpcMovement::FaceCycle(&[Direction::Left, Direction::Right]),
+                Direction::Left,
+            ),
+            // The diagonals and the trios: the tables' own initial facings
+            // (`gInitialMovementTypeFacingDirections`, :359-400).
+            "MOVEMENT_TYPE_FACE_UP_AND_LEFT" => (
+                NpcMovement::FaceCycle(&[Direction::Up, Direction::Left]),
+                Direction::Up,
+            ),
+            "MOVEMENT_TYPE_FACE_UP_AND_RIGHT" => (
+                NpcMovement::FaceCycle(&[Direction::Up, Direction::Right]),
+                Direction::Up,
+            ),
+            "MOVEMENT_TYPE_FACE_DOWN_AND_LEFT" => (
+                NpcMovement::FaceCycle(&[Direction::Down, Direction::Left]),
+                Direction::Down,
+            ),
+            "MOVEMENT_TYPE_FACE_DOWN_AND_RIGHT" => (
+                NpcMovement::FaceCycle(&[Direction::Down, Direction::Right]),
+                Direction::Down,
+            ),
+            "MOVEMENT_TYPE_FACE_DOWN_UP_AND_LEFT" => (
+                NpcMovement::FaceCycle(&[Direction::Down, Direction::Up, Direction::Left]),
+                Direction::Down,
+            ),
+            "MOVEMENT_TYPE_FACE_DOWN_UP_AND_RIGHT" => (
+                NpcMovement::FaceCycle(&[Direction::Down, Direction::Up, Direction::Right]),
+                Direction::Down,
+            ),
+            "MOVEMENT_TYPE_FACE_UP_LEFT_AND_RIGHT" => (
+                NpcMovement::FaceCycle(&[Direction::Up, Direction::Left, Direction::Right]),
+                Direction::Up,
+            ),
+            "MOVEMENT_TYPE_FACE_DOWN_LEFT_AND_RIGHT" => (
+                NpcMovement::FaceCycle(&[Direction::Down, Direction::Left, Direction::Right]),
+                Direction::Down,
+            ),
+            // The walk-back-and-forth family (`MovementType_WalkBackAndForth`):
+            // the initial leg is the type's own facing.
+            "MOVEMENT_TYPE_WALK_UP_AND_DOWN" => {
+                (NpcMovement::BackAndForth(Direction::Up), Direction::Up)
             }
-            "MOVEMENT_TYPE_FACE_LEFT_AND_RIGHT" | "MOVEMENT_TYPE_FACE_RIGHT_AND_LEFT" => {
-                (NpcMovement::FaceLeftRight, Direction::Left)
+            "MOVEMENT_TYPE_WALK_DOWN_AND_UP" => {
+                (NpcMovement::BackAndForth(Direction::Down), Direction::Down)
+            }
+            "MOVEMENT_TYPE_WALK_LEFT_AND_RIGHT" => {
+                (NpcMovement::BackAndForth(Direction::Left), Direction::Left)
+            }
+            "MOVEMENT_TYPE_WALK_RIGHT_AND_LEFT" => {
+                (NpcMovement::BackAndForth(Direction::Right), Direction::Right)
             }
             "MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_RIGHT_UP_LEFT"
             | "MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_LEFT_UP_RIGHT"
@@ -1930,7 +1992,21 @@ impl NpcMovement {
             | "MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_UP_RIGHT"
             | "MOVEMENT_TYPE_WALK_SEQUENCE_RIGHT_DOWN_LEFT"
             | "MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_LEFT"
-            | "MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_RIGHT" => {
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_RIGHT"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_DOWN_RIGHT_UP"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_RIGHT_LEFT_DOWN_UP"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_UP_RIGHT_LEFT_DOWN"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_RIGHT_UP_LEFT_DOWN"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_UP_LEFT_DOWN_RIGHT"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_UP_DOWN_RIGHT"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_UP_LEFT_RIGHT"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_UP_DOWN_RIGHT_LEFT"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_RIGHT_LEFT_UP_DOWN"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_RIGHT_LEFT_UP"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_RIGHT_UP_DOWN"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_UP_DOWN_LEFT_RIGHT"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_RIGHT_UP_DOWN_LEFT"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_LEFT_RIGHT_UP" => {
                 (NpcMovement::Route, Direction::Down)
             }
             _ => (NpcMovement::Fixed, Direction::Down),
@@ -24376,6 +24452,7 @@ money: 3000,
                 walk_parity: false,
                 script_step: false,
                 jump_z: 0,
+                back_forth_leg: None,
                 bow: None,
                 obstacle: None,
             });
@@ -26012,21 +26089,60 @@ money: 3000,
                     npc.set_facing([Direction::Down, Direction::Up, Direction::Left, Direction::Right][k as usize]);
                     continue; // just turn this tick
                 }
-                NpcMovement::FaceDownUp => {
-                    npc.set_facing(if npc.facing == Direction::Down {
-                        Direction::Up
-                    } else {
-                        Direction::Down
-                    });
-                    continue;
+                // `MovementType_Face*And*`: stand still and turn to the next
+                // facing of the cycle (the ROM picks at random, the port walks
+                // the list — deterministic for the tests).
+                NpcMovement::FaceCycle(dirs) => {
+                    let next = dirs
+                        .iter()
+                        .position(|d| *d == npc.facing)
+                        .map(|k| dirs[(k + 1) % dirs.len()])
+                        .unwrap_or(dirs[0]);
+                    npc.set_facing(next);
+                    continue; // just turn this tick
                 }
-                NpcMovement::FaceLeftRight => {
-                    npc.set_facing(if npc.facing == Direction::Left {
-                        Direction::Right
-                    } else {
-                        Direction::Left
-                    });
-                    continue;
+                // `MovementType_WalkBackAndForth_Step1/2`: one leg at a time.
+                // Home reached on the way *back* flips the leg to the initial
+                // one; a blocked tile ahead flips it as well (the ROM turns
+                // around and steps the other way in the same action).
+                NpcMovement::BackAndForth(initial) => {
+                    if npc.back_forth_leg.is_none() {
+                        npc.back_forth_leg = Some(initial);
+                    }
+                    let leg = npc.back_forth_leg.unwrap_or(initial);
+                    if leg != initial && npc.tile() == npc.home {
+                        npc.back_forth_leg = Some(initial);
+                        npc.set_facing(initial);
+                        continue;
+                    }
+                    let (dx, dy) = match leg {
+                        Direction::Down => (0, 1),
+                        Direction::Up => (0, -1),
+                        Direction::Left => (-1, 0),
+                        Direction::Right => (1, 0),
+                    };
+                    let (tx, ty) = (npc.tile().0 + dx, npc.tile().1 + dy);
+                    if self.map.is_blocked(tx, ty)
+                        || occupied.contains(&(tx, ty))
+                        || (tx, ty) == (ptx, pty)
+                    {
+                        // Blocked: turn around and try the other way next
+                        // tick (the ROM's own `directionSequenceIndex++`).
+                        npc.back_forth_leg = Some(if leg == initial {
+                            match leg {
+                                Direction::Down => Direction::Up,
+                                Direction::Up => Direction::Down,
+                                Direction::Left => Direction::Right,
+                                Direction::Right => Direction::Left,
+                            }
+                        } else {
+                            initial
+                        });
+                        npc.set_facing(npc.back_forth_leg.unwrap_or(leg));
+                        npc.cooldown = 16 + (i as u32 * 29) % 32;
+                        continue;
+                    }
+                    leg
                 }
                 NpcMovement::Route => {
                     if npc.route.is_empty() {
@@ -30816,6 +30932,67 @@ mod tests {
         let idx = town.bag.slots.iter().position(|(n, _)| n == "BICYCLE").unwrap();
         assert!(town.use_bag_item_on(idx, 0).is_empty());
         assert!(town.bike_riding, "a town's header allows it");
+    }
+
+    /// M820：早期地图里还在走兜底（`_ => Fixed, Down`）的移动类型——原作
+    /// `MovementType_WalkBackAndForth`（src/event_object_movement.c:3842-3900）与
+    /// `MovementType_Face{Down,Up}And{Left,Right}`（:3415-3540）：
+    ///
+    /// * `WALK_DOWN_AND_UP` 那四个：沿着初始方向走，撞到就掉头，回到老家且走的是
+    ///   "回程腿"时换回初始腿；
+    /// * `FACE_DOWN_AND_LEFT` / `FACE_UP_AND_LEFT`（以及它们的右/三向兄弟）：站着
+    ///   在两个朝向之间来回转。
+    #[test]
+    fn the_walking_and_facing_movement_types_are_handled() {
+        // Route 9 的 JEREMY 与枯叶的老爷爷用 `FACE_*_AND_LEFT`：不再落到兜底。
+        for t in [
+            "MOVEMENT_TYPE_FACE_UP_AND_LEFT",
+            "MOVEMENT_TYPE_FACE_DOWN_AND_LEFT",
+            "MOVEMENT_TYPE_FACE_UP_AND_RIGHT",
+            "MOVEMENT_TYPE_FACE_DOWN_AND_RIGHT",
+            "MOVEMENT_TYPE_FACE_DOWN_UP_AND_LEFT",
+            "MOVEMENT_TYPE_WALK_DOWN_AND_UP",
+            "MOVEMENT_TYPE_WALK_UP_AND_DOWN",
+            "MOVEMENT_TYPE_WALK_LEFT_AND_RIGHT",
+            "MOVEMENT_TYPE_WALK_RIGHT_AND_LEFT",
+            "MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_DOWN_RIGHT_UP",
+        ] {
+            let (m, _) = NpcMovement::parse(t);
+            assert_ne!(m, NpcMovement::Fixed, "{t} still falls through");
+        }
+        // 朝向循环按列表走一圈（`{UP, LEFT}` → UP → LEFT → UP）。
+        let (m, facing) = NpcMovement::parse("MOVEMENT_TYPE_FACE_UP_AND_LEFT");
+        assert_eq!(facing, Direction::Up, "the table's own initial facing");
+        let NpcMovement::FaceCycle(dirs) = m else {
+            panic!("not a cycle");
+        };
+        assert_eq!(dirs, [Direction::Up, Direction::Left]);
+
+        // 来回走：Route 25 的 CHAD（`Route25_EventScript_Chad`，地图数据里写的是
+        // `MOVEMENT_TYPE_WALK_DOWN_AND_UP`、range y=3）。让他走一会儿：应当真的
+        // 在动，而且不离开老家附近（range 之内）。
+        let mut g = game_on("Route25", 15, 8);
+        let chad = |g: &FireRedGame| {
+            on_field(g)
+                .find(|n| n.script == "Route25_EventScript_Chad")
+                .map(|n| n.tile())
+        };
+        let home = chad(&g).expect("CHAD is on the map");
+        let mut ys: Vec<i32> = vec![home.1];
+        for _ in 0..80 {
+            pump_frames(&mut g, 12);
+            if let Some((_, y)) = chad(&g) {
+                ys.push(y);
+            }
+        }
+        assert!(
+            ys.iter().any(|y| *y != home.1),
+            "he walks back and forth now: {ys:?}"
+        );
+        assert!(
+            ys.iter().all(|y| (*y - home.1).abs() <= 3),
+            "and stays inside his movement range: {ys:?}"
+        );
     }
 
     /// The full extended core loop, headless, single run:
