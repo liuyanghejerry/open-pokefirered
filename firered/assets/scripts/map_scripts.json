@@ -654,7 +654,7 @@
   }
  },
  "maps_seen": 163,
- "runnable": 182,
+ "runnable": 183,
  "scripts": {
   "BirthIsland_Exterior_OnResume": {
    "gap": null,
@@ -15380,8 +15380,8 @@
    }
   },
   "SSAnne_Exterior_OnFrame": {
-   "gap": "command fadenewbgm",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "SSAnne_Exterior_ExitSSAnne": [
      [

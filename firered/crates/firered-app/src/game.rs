@@ -2112,6 +2112,85 @@ impl PokeHeal {
     }
 }
 
+/// `DoSSAnneDepartureCutscene` (src/ss_anne.c:82-158): the S.S. ANNE's
+/// departure once the captain has handed HM01 over — `SE_SS_ANNE_HORN`, a
+/// 50-frame hold, then the hull slides left at one pixel per five frames
+/// (`x2 = -(data[2] / 5)`) with a wake sprite riding its stern and a smoke puff
+/// every 70 frames, until the hull is 120 px off screen; a second horn, then a
+/// 40-frame tail before the script's `waitstate` resumes
+/// (`ScriptContext_Enable`, :138).
+#[derive(Debug, Clone)]
+pub struct SsAnneDeparture {
+    /// `data[0]` before the slide, `data[3]` after it: the frames left in the
+    /// current hold.
+    pub hold: u32,
+    /// `data[2]`: the slide clock.
+    pub slide: u32,
+    /// `data[1]`: the smoke cadence.
+    pub smoke: u32,
+    /// The wake sprite's own `data[0]` — one drift pixel every 6 frames, 22 of
+    /// them (`:169-171`).
+    pub wake: u32,
+    /// `Task_SSAnneFinish` is up: the slide is over and the tail is running.
+    pub finishing: bool,
+    /// The smoke puffs alight, each one's own age in frames.
+    pub puffs: Vec<u32>,
+    /// The hull's map pixel x when the cutscene started (the slide is an
+    /// offset from it), or `None` when the map has no hull sprite to slide.
+    pub boat_px: Option<f32>,
+}
+
+impl SsAnneDeparture {
+    /// `Task_SSAnneInit`'s own `data[0] = 50` (:86).
+    pub const HOLD: u32 = 50;
+    /// `Task_SSAnneFinish`'s 40-frame tail (:131).
+    pub const TAIL: u32 = 40;
+    /// The smoke cadence (`data[1] == 70`, :118).
+    pub const SMOKE_EVERY: u32 = 70;
+    /// Where the slide stops (`x + x2 < -120`, :117).
+    pub const OFF_SCREEN: f32 = -120.0;
+    /// The wake's own drift cap (`sprite->data[0] / 6 < 22`, :169).
+    pub const WAKE_STEPS: u32 = 22;
+    /// `sSmokeAnim` (:57-62): the four frames and how long each holds.
+    pub const SMOKE_STEPS: [(usize, u32); 4] = [(0, 10), (1, 20), (2, 20), (3, 30)];
+    /// A puff is gone when its animation ends (`animEnded`, :195).
+    pub const SMOKE_LIFE: u32 = 10 + 20 + 20 + 30;
+
+    /// The hull's own render offset (`x2 = -(data[2] / 5)`, :128). The slide
+    /// clock only advances once the hold is spent, so this is 0 through it.
+    pub fn boat_x2(&self) -> f32 {
+        -(self.slide as f32 / 5.0)
+    }
+
+    /// The wake's drift (`data[0] / 6`, capped at 22).
+    pub fn wake_x2(&self) -> f32 {
+        (self.wake / 6).min(Self::WAKE_STEPS) as f32
+    }
+
+    /// A puff's own drift (`data[0] / 4`, :193).
+    pub fn puff_x2(age: u32) -> f32 {
+        (age / 4) as f32
+    }
+
+    /// The puff's picture this frame, or `None` once its `ANIMCMD_END` hit.
+    pub fn puff_art(age: u32) -> Option<usize> {
+        let mut u = age;
+        for (frame, len) in Self::SMOKE_STEPS {
+            if u < len {
+                return Some(frame);
+            }
+            u -= len;
+        }
+        None
+    }
+
+    /// The wake's picture: `ANIMCMD_FRAME(0, 12)` / `(8, 12)` / `JUMP(0)` —
+    /// sprite images 0 and 8, twelve frames each.
+    pub fn wake_art(&self) -> usize {
+        ((self.wake / 12) % 2) as usize
+    }
+}
+
 /// Pokémon Center PC terminal: root + two pages (boxed monsters, item
 /// storage). A deposits / withdraws; B backs out.
 /// The PC storage screen's own turn-on (M654), frame for frame from the ROM
@@ -9295,6 +9374,9 @@ pub struct FireRedGame {
     pub pc_menu: Option<PcMenu>,
     /// The Poké Center's healing animation, when it is running.
     pub poke_heal: Option<PokeHeal>,
+
+    /// `DoSSAnneDepartureCutscene`'s own task (M792).
+    pub ss_anne: Option<SsAnneDeparture>,
     /// Open Game Corner prize counter, if any.
     pub prize_menu: Option<PrizeMenu>,
     /// Open Game Corner coin counter, if any (`…_EventScript_CoinsClerk`).
@@ -9953,6 +10035,7 @@ money: 3000,
             egg_hatch: None,
             pc_menu: None,
             poke_heal: None,
+            ss_anne: None,
             prize_menu: None,
             coin_counter: None,
             vending: None,
@@ -14527,6 +14610,15 @@ money: 3000,
                 }
                 run.wait = ScriptWait::None;
             }
+            ScriptWait::SsAnne => {
+                // `ScriptContext_Enable` in `Task_SSAnneFinish` (src/ss_anne.c:
+                // 137-138): the task's destruction is what resumes the script.
+                if self.ss_anne.is_some() {
+                    self.script_run = Some(run);
+                    return;
+                }
+                run.wait = ScriptWait::None;
+            }
             ScriptWait::Overlay => {
                 // The overlay's own exit callback is what resumes the script
                 // (`ScriptContext_Enable`, M576).
@@ -15349,6 +15441,14 @@ money: 3000,
                         run.wait = ScriptWait::Shake;
                         return ScriptFlow::Wait;
                     }
+                }
+                // `DoSSAnneDepartureCutscene` (src/ss_anne.c:82-158): the task
+                // that slides the hull out of the harbour; the script's
+                // `waitstate` is held until its 40-frame tail is spent.
+                "DoSSAnneDepartureCutscene" => {
+                    self.start_ss_anne_departure();
+                    run.wait = ScriptWait::SsAnne;
+                    return ScriptFlow::Wait;
                 }
                 // `SetVermilionTrashCans` (:552-605): roll this visit's two
                 // hidden switches — SWITCH1 in VAR_0x8004, its neighbour
@@ -16214,6 +16314,18 @@ money: 3000,
                 let (x, y) = self.actor.tile();
                 self.vars.set(arg(0), x as u16);
                 self.vars.set(arg(1), y as u16);
+            }
+            "fadenewbgm" => {
+                // `ScrCmd_fadenewbgm` (src/scrcmd.c:947-954) →
+                // `Overworld_ChangeMusicTo` (src/overworld.c:1096-1101): if the
+                // song actually changes, it fades out (speed 8) and the new one
+                // starts — the same path the map loads' own music uses. The
+                // command does not block.
+                let id = firered_data::sfx::id_of(arg(0)).unwrap_or(0);
+                if self.sfx.current_bgm() != Some(id) {
+                    self.sfx.fade_music(32, false);
+                    self.sfx.bgm(id);
+                }
             }
             "fadedefaultbgm" => {
                 // `ScrCmd_fadedefaultbgm` (src/scrcmd.c:939-945):
@@ -18911,6 +19023,27 @@ money: 3000,
         self.keep_music_on_map_load = true;
         self.enter_map("IndigoPlateau_Exterior", 11, 6);
         self.start_credits_scene();
+    }
+
+    /// `DoSSAnneDepartureCutscene` (src/ss_anne.c:82-88): the horn and the
+    /// task; the boat is the map's own `LOCALID_SS_ANNE` sprite
+    /// (`OBJ_EVENT_GFX_SS_ANNE`, `SSAnne_Exterior`'s only object).
+    fn start_ss_anne_departure(&mut self) {
+        self.sfx.play(firered_data::sfx::SE_SS_ANNE_HORN);
+        let boat_px = self
+            .npcs
+            .iter()
+            .find(|n| n.sprite_name == "ss_anne")
+            .map(|n| n.px);
+        self.ss_anne = Some(SsAnneDeparture {
+            hold: SsAnneDeparture::HOLD,
+            slide: 0,
+            smoke: 0,
+            wake: 0,
+            finishing: false,
+            puffs: Vec::new(),
+            boat_px,
+        });
     }
 
     /// (data/scripts/hall_of_fame.inc:4) the moment the player enters the
@@ -34705,6 +34838,7 @@ mod tests {
         // The names the executor handles inline (the rest must answer through
         // `value_special`).
         const INLINE: &[&str] = &[
+            "DoSSAnneDepartureCutscene",
             "ShouldTryRematchBattle",
             "CloseLink",
             "HelpSystem_Enable",
@@ -52192,6 +52326,108 @@ mod tests {
         // so the proof is that the scene ran to its end at all.
     }
 
+    /// The S.S. ANNE's departure (M792): `fadenewbgm` — the command that kept
+    /// `SSAnne_Exterior_OnFrame` out of the runnable set — and the cutscene's
+    /// own clock: the 50-frame hold, the hull's slide at 1 px per 5 frames, a
+    /// smoke puff every 70 frames, and the art clocks of the wake (two 12-frame
+    /// pictures) and a puff (`sSmokeAnim`'s 10/20/20/30 then `ANIMCMD_END`).
+    #[test]
+    fn the_ss_anne_departs_on_its_own_clock() {
+        let mut g = game_on("PalletTown", 4, 8);
+        // `fadenewbgm MUS_SURF`: the song actually changes, so it fades out and
+        // the new one starts (src/overworld.c:1096-1101). A second call for the
+        // song already playing is a no-op (`currentMusic != newMusic`, :1099).
+        let before = g.sfx.current_bgm();
+        g.run_stmt_stub("fadenewbgm", vec!["MUS_SURF"]);
+        assert_ne!(g.sfx.current_bgm(), before, "the song changed");
+        assert_eq!(
+            g.sfx.current_bgm(),
+            firered_data::sfx::id_of("MUS_SURF"),
+            "…to the one the script named"
+        );
+        let surge = g.sfx.current_bgm();
+        g.run_stmt_stub("fadenewbgm", vec!["MUS_SURF"]);
+        assert_eq!(g.sfx.current_bgm(), surge, "the same song does not restart");
+
+        // The scene's own `special DoSSAnneDepartureCutscene` parks the run on
+        // its task; the script resumes only when the task is destroyed.
+        g.start_ss_anne_departure();
+        assert!(g.ss_anne.is_some(), "the task is up");
+        g.script_run = Some(ScriptRun {
+            label: "SSAnne_Exterior_OnFrame".to_string(),
+            owner: None,
+            frames: vec![("SSAnne_Exterior_ExitSSAnne".to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::SsAnne,
+            delay: 0,
+        });
+        let mut input = InputState::new();
+        let mut slide_first = None;
+        for i in 0..200 {
+            input.begin_frame();
+            g.update(&input);
+            if slide_first.is_none() {
+                if let Some(d) = g.ss_anne.as_ref() {
+                    if d.slide > 0 {
+                        slide_first = Some(i);
+                    }
+                }
+            }
+            if slide_first.is_some() {
+                break;
+            }
+        }
+        assert_eq!(slide_first, Some(50), "the 50-frame hold runs first");
+        assert!(g.script_run.is_some(), "the script is still parked");
+        // Ten frames into the slide the hull is 2 px along (`data[2] / 5`).
+        for _ in 0..9 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        let d = g.ss_anne.as_ref().expect("sliding");
+        assert_eq!(d.slide, 10);
+        assert_eq!(d.boat_x2(), -2.0, "one pixel per five frames");
+        assert_eq!(d.wake_x2(), 1.0, "the wake drifts 1 px per 6 frames");
+        assert_eq!(d.puffs.len(), 0, "the first puff is at frame 70");
+
+        // The art clocks.
+        let wake_at = |wake: u32| {
+            SsAnneDeparture {
+                hold: 0,
+                slide: 0,
+                smoke: 0,
+                wake,
+                finishing: false,
+                puffs: Vec::new(),
+                boat_px: None,
+            }
+            .wake_art()
+        };
+        assert_eq!((wake_at(0), wake_at(11), wake_at(12), wake_at(24)), (0, 0, 1, 0));
+        assert_eq!(SsAnneDeparture::puff_art(0), Some(0));
+        assert_eq!(SsAnneDeparture::puff_art(10), Some(1));
+        assert_eq!(SsAnneDeparture::puff_art(30), Some(2));
+        assert_eq!(SsAnneDeparture::puff_art(50), Some(3));
+        assert_eq!(SsAnneDeparture::puff_art(80), None, "ANIMCMD_END frees it");
+        assert_eq!(SsAnneDeparture::SMOKE_LIFE, 80);
+        // …and the tail: forty frames after the second horn the task is gone
+        // and the script's `waitstate` resumes (`ScriptContext_Enable`, :138).
+        for _ in 0..1400 {
+            input.begin_frame();
+            g.update(&input);
+            if g.ss_anne.is_none() {
+                break;
+            }
+        }
+        assert!(g.ss_anne.is_none(), "the task ends");
+        for _ in 0..4 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert!(g.script_run.is_none() || g.script_run.as_ref().is_some_and(|r| r.wait != ScriptWait::SsAnne),
+                "the script resumed");
+    }
+
     /// Trainer AI picks the scored best move instead of the first slot.
     #[test]
     fn trainer_ai_picks_better_move() {
@@ -56705,6 +56941,65 @@ impl FireRedGame {
             let over = effect_over && h.monitor_art().is_none();
             self.poke_heal = if over { None } else { Some(h) };
         }
+        // The S.S. ANNE's departure (`DoSSAnneDepartureCutscene`, src/ss_anne.c:
+        // 82-158): the 50-frame hold, the hull's slide at 1 px per 5 frames, a
+        // smoke puff every 70 frames and the wake riding the stern; the second
+        // horn when the hull is off screen, then the 40-frame tail.
+        if let Some(mut d) = self.ss_anne.take() {
+            if !d.finishing {
+                if d.hold > 0 {
+                    d.hold -= 1;
+                    self.ss_anne = Some(d);
+                } else {
+                    d.slide += 1;
+                    d.wake += 1;
+                    d.smoke += 1;
+                    if d.smoke >= SsAnneDeparture::SMOKE_EVERY {
+                        d.smoke = 0;
+                        d.puffs.push(0);
+                    }
+                    for age in d.puffs.iter_mut() {
+                        *age += 1;
+                    }
+                    d.puffs.retain(|age| *age < SsAnneDeparture::SMOKE_LIFE);
+                    // `gSprites[boat].x + gSprites[boat].x2 < -120` (:117): the
+                    // hull's own screen x is its map px minus the camera.
+                    // `x + x2 < -120` (:117), in the port's screen space: the
+                    // hull's own px minus the camera. A map without the hull
+                    // sprite falls back to the slide's own distance — the same
+                    // 220 px the off-screen check amounts to.
+                    let off_screen = match d.boat_px {
+                        Some(px) => {
+                            px + d.slide as f32 * -0.2 - self.camera.position.x.round()
+                                < SsAnneDeparture::OFF_SCREEN
+                        }
+                        None => d.slide >= 1100,
+                    };
+                    if off_screen {
+                        self.sfx.play(firered_data::sfx::SE_SS_ANNE_HORN);
+                        d.finishing = true;
+                        d.hold = SsAnneDeparture::TAIL;
+                    }
+                    // The hull's own `x2` (`gSprites[boat].x2 = -x`, :128):
+                    // the port carries it as the object's own pixel x.
+                    if let Some(px) = d.boat_px {
+                        let x2 = d.boat_x2();
+                        for n in self.npcs.iter_mut() {
+                            if n.sprite_name == "ss_anne" {
+                                n.px = px + x2;
+                            }
+                        }
+                    }
+                    self.ss_anne = Some(d);
+                }
+            } else if d.hold > 0 {
+                d.hold -= 1;
+                self.ss_anne = Some(d);
+            }
+            // `ScriptContext_Enable` (the script's `waitstate` resumes) once
+            // the tail is spent and the task destroyed.
+        }
+
         // The emote bubble's own clock (`MovementAction_Emote*`: the field
         // effect's 4/4/52 animation, `src/trainer_see.c:604-638`).
         if let Some((who, emote, t)) = self.npc_emote.take() {
@@ -61665,6 +61960,60 @@ impl FireRedGame {
             }
         }
 
+        // The S.S. ANNE's departure (M792): the wake sprite riding the hull's
+        // stern — 16x32 at `boat.x + x2 + 80`, y = 109 (:151-153), its own
+        // two-picture animation and a 22-step drift — and the smoke puffs at
+        // `boat.x + x2 + 49`, y = 78, one every 70 frames (:181-190). The ROM's
+        // sprites leave `coordOffsetEnabled` FALSE, so both are *screen*
+        // coordinates like the heal's balls.
+        if let Some(d) = self.ss_anne.as_ref() {
+            let hull = d.boat_px.unwrap_or(0.0) + d.boat_x2()
+                - self.camera.position.x.round();
+            let sheet = firered_data::ss_anne_gen::WAKE_TILES;
+            let pal = firered_data::ss_anne_gen::WAKE_PALETTE;
+            let base = d.wake_art() * 0x200;
+            let wx = hull as i32 + 80 + d.wake_x2() as i32;
+            for gy in 0..32i32 {
+                for gx in 0..16i32 {
+                    let o = base + (gy as usize * 16 + gx as usize) / 2;
+                    let b = sheet[o];
+                    let v = if gx % 2 == 0 { b >> 4 } else { b & 0xF };
+                    if v == 0 {
+                        continue;
+                    }
+                    let c = pal[v as usize];
+                    let (px, py) = (wx + gx, 109 + gy);
+                    if (0..SCREEN_W as i32).contains(&px) && (0..SCREEN_H as i32).contains(&py) {
+                        fb.set_pixel(px as u32, py as u32, Rgba::rgb(c[0], c[1], c[2]));
+                    }
+                }
+            }
+            let sm = firered_data::ss_anne_gen::SMOKE_TILES;
+            let spal = firered_data::ss_anne_gen::SMOKE_PALETTE;
+            for age in &d.puffs {
+                let Some(frame) = SsAnneDeparture::puff_art(*age) else {
+                    continue;
+                };
+                let sx = hull as i32 + 49 + SsAnneDeparture::puff_x2(*age) as i32;
+                for gy in 0..16i32 {
+                    for gx in 0..16i32 {
+                        let o = frame * 0x80 + (gy as usize * 16 + gx as usize) / 2;
+                        let b = sm[o];
+                        let v = if gx % 2 == 0 { b >> 4 } else { b & 0xF };
+                        if v == 0 {
+                            continue;
+                        }
+                        let c = spal[v as usize];
+                        let (px, py) = (sx + gx, 78 + gy);
+                        if (0..SCREEN_W as i32).contains(&px) && (0..SCREEN_H as i32).contains(&py)
+                        {
+                            fb.set_pixel(px as u32, py as u32, Rgba::rgb(c[0], c[1], c[2]));
+                        }
+                    }
+                }
+            }
+        }
+
         // An emote bubble (`MovementAction_Emote*` → `FLDEFF_*_ICON`): the
         // ROM's own 16x16 icon over the object, following its 4/4/52
         // animation (`src/trainer_see.c:604-638`). The field effect hovers
@@ -62143,6 +62492,9 @@ enum ScriptWait {
     Cue,
     /// `waitfieldeffect`: the effect's own task is still running.
     FieldEffect,
+    /// `special DoSSAnneDepartureCutscene`: the ship's own departure task
+    /// (M792).
+    SsAnne,
     /// `waitbuttonpress`: the next button edge (M574).
     Button,
     /// `pokemart`: the shop menu owns the field until it closes (M574).

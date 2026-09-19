@@ -253,6 +253,9 @@ pub const SE_SHOP: u16 = 248;
 /// (`…_EventScript_TryBuyDrink`'s `playse SE_VEND`, CeladonCity_
 /// DepartmentStore_Roof/scripts.inc:255).
 pub const SE_VEND: u16 = 99;
+/// `SE_SS_ANNE_HORN` (include/constants/songs.h): the departure cutscene's two
+/// blasts (`PlaySE(SE_SS_ANNE_HORN)`, src/ss_anne.c:85/:123).
+pub const SE_SS_ANNE_HORN: u16 = 249;
 pub const SE_WALL_HIT: u16 = 7;
 /// `SE_M_STRENGTH` (include/constants/songs.h:212): `ShakeScreen`'s own cue
 /// (`PlaySE(SE_M_STRENGTH)`, src/field_specials.c:476).

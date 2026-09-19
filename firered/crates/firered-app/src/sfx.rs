@@ -254,6 +254,9 @@ pub struct SfxBus {
     /// `{PAUSE_MUSIC}` stopped the BGM player (`m4aMPlayStop`): the song is
     /// still loaded, just silent (`{RESUME_MUSIC}` continues it).
     music_paused: bool,
+    /// The song the last BGM request started (`GetCurrentMapMusic`'s own
+    /// reading for `Overworld_ChangeMusicTo`, src/overworld.c:1098).
+    current_bgm: Option<u16>,
     /// The output backend (M512). `None` in every build without the `audio`
     /// feature, and until [`Self::enable_audio`] opens a device — the bus
     /// itself works identically either way.
@@ -374,6 +377,11 @@ impl SfxBus {
         event
     }
 
+    /// The song the last BGM request named (`None` before any request).
+    pub fn current_bgm(&self) -> Option<u16> {
+        self.current_bgm
+    }
+
     /// `PlayBGM(id)`: `MUS_NONE` becomes `mus_dummy` (id 0) and
     /// `gDisableMusic` silences the request entirely (src/sound.c:568-575).
     pub fn bgm(&mut self, id: u16) -> Option<SfxEvent> {
@@ -388,6 +396,7 @@ impl SfxBus {
     /// src/sound.c:568-575).
     pub fn bgm_request(&mut self, id: u16) -> SfxEvent {
         let id = if id == sfx::MUS_NONE { sfx::MUS_DUMMY } else { id };
+        self.current_bgm = Some(id);
         // A new song replaces the stopped one (`MPlayStart` on the same
         // player), so the pause no longer applies.
         self.music_paused = false;

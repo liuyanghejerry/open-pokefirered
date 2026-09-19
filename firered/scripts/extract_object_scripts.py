@@ -105,7 +105,7 @@ SUPPORTED = frozenset(
     setweather
     doweather
     call_if_lt call_if_gt
-    fadeoutbgm fadeinbgm
+    fadeoutbgm fadeinbgm fadenewbgm
     multichoicedefault
     """.split()
 )
@@ -116,6 +116,7 @@ SUPPORTED = frozenset(
 SPECIALS = frozenset(
     """
     ShowEasyChatScreen
+    DoSSAnneDepartureCutscene
     ShowEasyChatMessage
     BufferTMHMMoveName
     Script_FacePlayer
