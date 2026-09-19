@@ -260,6 +260,12 @@ pub const SE_WALL_HIT: u16 = 7;
 /// `SE_M_STRENGTH` (include/constants/songs.h:212): `ShakeScreen`'s own cue
 /// (`PlaySE(SE_M_STRENGTH)`, src/field_specials.c:476).
 pub const SE_M_STRENGTH: u16 = 207;
+/// `SE_M_REFLECT` (include/constants/songs.h:205): what lighting a cave with
+/// FLASH plays (`PlaySE(SE_M_REFLECT)`, src/fldeff_flash.c:193).
+pub const SE_M_REFLECT: u16 = 200;
+/// `SE_M_SWEET_SCENT` (include/constants/songs.h:234): SWEET SCENT's own cue
+/// (`PlaySE(SE_M_SWEET_SCENT)`, src/fldeff_sweetscent.c:77).
+pub const SE_M_SWEET_SCENT: u16 = 229;
 /// `SE_ELEVATOR` (include/constants/songs.h:86): the car's rumble
 /// (`AnimateElevator`, src/field_specials.c:1089).
 pub const SE_ELEVATOR: u16 = 82;

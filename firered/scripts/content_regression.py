@@ -1701,6 +1701,36 @@ def party_menu_cut(s):
     require((st["x"], st["y"]) == (26, 32), f"the tree still blocks: {st['x']},{st['y']}")
 
 
+@case("party-menu-teleport-goes-back-to-the-heal-spot")
+def party_menu_teleport(s):
+    """秘传技从队伍菜单用出来（M809/M811）：TELEPORT 先按
+    `gText_ReturnToHealingSpot` 问一句、句子里带地名，YES 才回上一次的回复点
+    （`FieldCallback_Teleport`，src/fldeff_teleport.c:23-28）。全程真按键：
+    START → POKéMON → TELEPORT。"""
+    g = s.g
+    g.cmd(cmd="warp", map="Route1", x=10, y=6)
+    g.step(20)
+    g.wait("control_ready", 300)
+    g.cmd(cmd="give_pokemon", species="CHARMANDER", level=20, moves=["TELEPORT", "SCRATCH"])
+    g.step(4)
+    pick_field_move(g, "TELEPORT")
+    st = g.st()
+    require(st["mode"] == "dialog", f"the row hands over to the ask: {st['mode']}")
+    page = " ".join(st.get("dtext") or [])
+    require("healing spot" in page, f"the ask's own wording: {page!r}")
+    require("PALLET TOWN" in page.upper(), f"and it names the place: {page!r}")
+    s.observe("teleport ask")
+    g.interact()  # the default cursor is YES
+    for _ in range(300):
+        if g.st()["map"] == "PalletTown_PlayersHouse_1F":
+            break
+        g.step(4)
+    require(
+        g.st()["map"] == "PalletTown_PlayersHouse_1F",
+        f"the warp landed on the heal spot, not {g.st()['map']}",
+    )
+
+
 def pick_field_move(g, move, tries=60):
     """START → POKéMON → the lead's action window → the `move` row → A. The
     rows are the ROM's own (`SetPartyMonFieldSelectionActions`): SUMMARY, then
