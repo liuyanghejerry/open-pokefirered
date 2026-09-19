@@ -6480,6 +6480,13 @@ impl ScriptMultichoice {
         self.menu.rows.iter().map(|r| r.label.as_str()).collect()
     }
 
+    /// The `{CLEAR_TO}`/`{FONT_SMALL}` tail of each row — the price column the
+    /// bike shop and the vending machines print to the right of their label.
+    #[cfg(test)]
+    pub(crate) fn row_tails(&self) -> Vec<&str> {
+        self.menu.rows.iter().map(|r| r.tail.as_str()).collect()
+    }
+
     #[cfg(test)]
     pub(crate) fn cursor(&self) -> usize {
         self.menu.cursor
@@ -17139,6 +17146,21 @@ money: 3000,
             && !self.story_flags.iter().any(|f| f == "got_old_amber")
         {
             self.story_flags.push("got_old_amber".into());
+        }
+        // The bike shop's own (M777): the clerk's corpus script sets
+        // `FLAG_GOT_BICYCLE` as it hands the MACH BIKE over, and the port's
+        // field code reads its `got_bike` copy (the B button mount, the
+        // Cycling Road gates), so the two move together.
+        if flag == "FLAG_GOT_BICYCLE" {
+            self.got_bike = true;
+            if !self.story_flags.iter().any(|f| f == "got_bicycle") {
+                self.story_flags.push("got_bicycle".into());
+            }
+        }
+        // …and the tea lady's: `FLAG_GOT_TEA` is what Saffron's gate guards
+        // ask for, and the port's own hand-written branch reads `got_tea`.
+        if flag == "FLAG_GOT_TEA" && !self.story_flags.iter().any(|f| f == "got_tea") {
+            self.story_flags.push("got_tea".into());
         }
         // The Sea Cottage's pair (M754): BILL's own script sets both in its
         // `BillGiveSSTicket` row, and the port's spellings are what the
@@ -37616,15 +37638,14 @@ mod tests {
         g.update(&input);
         input.release(GbButton::Up);
         press(&mut g, GbButton::A);
+        // Her own script (M777): "You shouldn't spend all your money on
+        // drinks…", then `setflag FLAG_GOT_TEA` + `giveitem ITEM_TEA`, then
+        // "Nothing beats thirst like some hot TEA."
+        let all = page_out(&mut g, 200).join(" | ");
         assert_eq!(g.bag.count("TEA"), 1, "tea granted");
-        let d = g.dialogue.as_ref().expect("tea text");
-        assert!(d.text().contains("Try this instead"), "{}", d.text());
-        for _ in 0..20 {
-            if g.dialogue.is_none() {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
+        assert!(all.contains("Try this instead"), "{all}");
+        assert!(all.contains("Nothing beats thirst"), "{all}");
+        assert!(g.story_flags.iter().any(|f| f == "got_tea"));
         // Second talk: the after-tea line, no second TEA.
         press(&mut g, GbButton::A);
         assert_eq!(g.bag.count("TEA"), 1);
@@ -46986,17 +47007,18 @@ mod tests {
     #[test]
     fn bicycle_mounts_from_the_bag_and_the_gates_force_it() {
         let mut g = game_on("Route16", 5, 5);
-        // The bike the shop hands out is `MACH_BIKE`; the gate houses read the
-        // `FLAG_GOT_BICYCLE` story flag and the field code reads `got_bike`.
+        // The bike the shop hands out is the ROM's `ITEM_BICYCLE`; the gate
+        // houses read the `FLAG_GOT_BICYCLE` story flag and the field code
+        // reads `got_bike`.
         g.got_bike = true;
         g.set_flag("FLAG_GOT_BICYCLE");
-        g.bag.add("MACH_BIKE", 1);
+        g.bag.add("BICYCLE", 1);
         // B on the field is the running shoes' dash, never a mount: the ROM's
         // `GetOnOffBike` has exactly one caller, the bag's USE (src/item_use.c).
         press(&mut g, GbButton::B);
         assert!(!g.bike_riding, "B does not mount the bike");
         // The bag's USE mounts it: the bell, the song, and no line at all.
-        let idx = g.bag.slots.iter().position(|(n, _)| n == "MACH_BIKE").unwrap();
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "BICYCLE").unwrap();
         let msg = g.use_bag_item_on(idx, 0);
         assert!(msg.is_empty(), "mounting prints nothing: {msg:?}");
         assert!(g.bike_riding, "mounted");
@@ -49469,10 +49491,10 @@ mod tests {
     }
 
     /// Bicycle chain: fan-club chairman asks about his POKéMON, tells the
-    /// story, gives the voucher; the Cerulean clerk exchanges it for the MACH
-    /// BIKE; B toggles riding at run speed.
+    /// story, gives the voucher; the Cerulean clerk exchanges it for the
+    /// ROM's own `ITEM_BICYCLE`; the bag's USE mounts it at run speed.
     #[test]
-    fn bike_voucher_to_mach_bike() {
+    fn bike_voucher_to_the_bicycle() {
         let mut g = game_on("VermilionCity_PokemonFanClub", 5, 5);
         press(&mut g, GbButton::Up); // chairman at (5,4)
         press(&mut g, GbButton::A);
@@ -49491,16 +49513,14 @@ mod tests {
         assert_eq!(g.bag.count("BIKE_VOUCHER"), 1, "voucher carried over");
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
+        // His own script: the "Oh! A BIKE VOUCHER!" line, then the exchange
+        // (`msgreceiveditem` + `setflag FLAG_GOT_BICYCLE` + `additem` +
+        // `removeitem`), then "Thank you, come again!".
+        page_out(&mut g, 200);
         assert!(g.got_bike, "bike received");
         assert_eq!(g.bag.count("BIKE_VOUCHER"), 0, "voucher spent");
-        assert_eq!(g.bag.count("MACH_BIKE"), 1);
-        // Close the clerk's speech and ride the bike out in Pallet Town.
-        for _ in 0..10 {
-            press(&mut g, GbButton::A);
-            if g.dialogue.is_none() {
-                break;
-            }
-        }
+        assert_eq!(g.bag.count("BICYCLE"), 1, "the ROM's own ITEM_BICYCLE");
+        assert!(g.story_flags.iter().any(|f| f == "got_bicycle"));
         let mut s2 = g.to_save();
         s2.map = "PalletTown".into();
         s2.x = 4;
@@ -49510,7 +49530,7 @@ mod tests {
         assert!(g.got_bike, "bike persisted");
         // Riding starts from the bag's USE (`FieldUseFunc_Bike`): there is no
         // field shortcut (M767 — the port used to toggle it on B).
-        let idx = g.bag.slots.iter().position(|(n, _)| n == "MACH_BIKE").unwrap();
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "BICYCLE").unwrap();
         assert!(g.use_bag_item_on(idx, 0).is_empty(), "mounting prints nothing");
         assert!(g.bike_riding, "mounted");
         let mut inp = InputState::new();
@@ -49530,6 +49550,47 @@ mod tests {
         g2.load_save(&save);
         assert!(g2.got_bike);
         assert!(!g2.bike_riding, "parked after entering a map");
+    }
+
+    /// Without the voucher the clerk runs his own script
+    /// (`CeruleanCity_BikeShop/scripts.inc:8-25`): `showmoneybox 0, 0`, the
+    /// welcome line, then `multichoice MULTICHOICE_BIKE_SHOP`. The bike row is
+    /// the ¥1,000,000 one — the price is never actually checked, so it always
+    /// answers with "Sorry, you can't afford it!" — and both rows end in
+    /// `ThankYouComeAgain` + `hidemoneybox`.
+    #[test]
+    fn the_bike_shop_shows_its_million_yen_row() {
+        let mut g = game_on("CeruleanCity_BikeShop", 9, 4);
+        press(&mut g, GbButton::Up); // clerk at (9,3)
+        press(&mut g, GbButton::A);
+        // `message` + `waitmessage` (asm/macros/event.inc's `msgbox` is the
+        // same pair): the wait is `IsFieldMessageBoxHidden`, which the box's
+        // own task flips once the *printer* is done — so a two-page greeting
+        // is paged through with A before the list comes up.
+        for _ in 0..240 {
+            if g.multichoice.is_some() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 1);
+            }
+        }
+        assert_eq!(g.money_box, Some((0, 0)), "`showmoneybox 0, 0`");
+        let menu = g.multichoice.as_ref().expect("his list is up");
+        assert_eq!(menu.rows(), ["BICYCLE", "NO THANKS"]);
+        assert!(
+            menu.row_tails()[0].contains("1,000,000"),
+            "the price rides the {{CLEAR_TO}} column: {:?}",
+            menu.row_tails()
+        );
+        press(&mut g, GbButton::A); // the bicycle row
+        let all = page_out(&mut g, 200).join(" | ");
+        assert!(all.contains("can't afford"), "{all}");
+        assert!(all.contains("Come back again"), "{all}");
+        assert_eq!(g.bag.count("BICYCLE"), 0, "the price is never taken");
+        assert!(g.money_box.is_none(), "`hidemoneybox`");
     }
 
     /// Fan-club chairman (`VermilionCity_PokemonFanClub/scripts.inc:7-35`):
@@ -58714,13 +58775,22 @@ impl FireRedGame {
                 // Bike shop clerk: exchange the voucher for the MACH BIKE
                 // (FRLG CeruleanCity_BikeShop).
                 if self.npcs[i].script == "CeruleanCity_BikeShop_EventScript_Clerk" {
+                    // The corpus script drives him now (M777): the money box +
+                    // `multichoice MULTICHOICE_BIKE_SHOP`, the "you can't
+                    // afford it" row and the voucher exchange
+                    // (`msgreceiveditem` + `setflag FLAG_GOT_BICYCLE` +
+                    // `additem` + `removeitem`). The hand-written branch below
+                    // stays as the fallback.
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     if self.got_bike {
                         self.dialogue = Some(Dialogue::new(
                             "CLERK: How do you like the new bicycle? \nWear that helmet and ride safely!",
                         ));
                     } else if self.bag.count("BIKE_VOUCHER") > 0 {
                         self.bag.take("BIKE_VOUCHER");
-                        self.bag.add("MACH_BIKE", 1);
+                        self.bag.add("BICYCLE", 1);
                         self.got_bike = true;
                         // FLAG_GOT_BICYCLE: the shop youngster and the Cycling
                         // Road gates branch on it (CeruleanCity_BikeShop/
@@ -58747,6 +58817,13 @@ impl FireRedGame {
                 // Celadon Condominiums tea lady (FRLG EventScript_TeaWoman):
                 // she hands over the TEA that opens Saffron's gate guards.
                 if self.npcs[i].script == "CeladonCity_Condominiums_1F_EventScript_TeaWoman" {
+                    // Her own script runs now (M777): the three gates
+                    // (`FLAG_TALKED_TO_TEA_LADY_AFTER_HOF`, `FLAG_SYS_GAME_CLEAR`
+                    // for the Daisy hint, `FLAG_GOT_TEA`), the `giveitem`
+                    // ITEM_TEA and its `EventScript_BagIsFull` row.
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     if self.bag.count("TEA") > 0
                         || self.story_flags.iter().any(|f| f == "got_tea")
                     {
