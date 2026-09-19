@@ -508,6 +508,15 @@ impl SpriteSheet {
         Self::from_rgba(RAW, PLAYER_SHEET_W, PLAYER_SHEET_H, PLAYER_FRAME_W, PLAYER_FRAME_H)
     }
 
+    /// A sheet that draws nothing (M821): the ROM's objects whose
+    /// `graphicsId` is 0 (the Pokémon Journals, `MOVEMENT_TYPE_INVISIBLE`)
+    /// still exist as object events — they can be talked to, hold a flag and
+    /// stand on a tile — they simply have no picture. 16x32, one frame.
+    pub fn blank() -> Self {
+        const RAW: &[u8] = &[0u8; 16 * 32 * 4];
+        Self::from_rgba(RAW, 16, 32, 16, 32)
+    }
+
     /// The player's field-move poses (`assets/sprites/player_field_move.bin`,
     /// M814): five 16x32 pictures, `sAnim_FieldMove`'s 4+4+4+4+8 frames.
     pub fn player_field_move() -> Self {
