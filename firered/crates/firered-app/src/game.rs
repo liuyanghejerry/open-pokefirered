@@ -17888,8 +17888,20 @@ money: 3000,
         }
         // Pallet Town's grass intercept is the corpus's own now (see the
         // PalletTown gate above, M720).
+        // …and by the rival ambush's three rows (M781): `setvar VAR_TEMP_1`
+        // with the two `setobjectxyperm` variants, the `RivalEnter` walk-in,
+        // the intro box, the `VAR_STARTER_MON` battle, `famechecker
+        // FAMECHECKER_BILL`, and the FAME CHECKER present (the "little present
+        // as a favor" pair with its own `setflag FLAG_GOT_FAME_CHECKER` +
+        // `giveitem` + explanation) before his exit walk.
+        if self.map.name() == "CeruleanCity"
+            && firered_data::object_scripts::is_trigger_runnable(script)
+        {
+            return self.start_script(script, None);
+        }
         // Cerulean City's rival ambush (`CeruleanCity/scripts.inc:16-44`): the
-        // three approach tiles all hand over to the same scene.
+        // three approach tiles all hand over to the same scene. The
+        // hand-written reconstruction below stays as the fallback.
         if script.starts_with("CeruleanCity_EventScript_RivalTrigger") {
             if self.story_flags.iter().any(|f| f == "cerulean_rival_done") || self.party.is_empty() {
                 return false;
@@ -18113,14 +18125,6 @@ money: 3000,
         // hand-over with its `fadescreen` + `removeobject` +
         // `setflag FLAG_GOT_TM28_FROM_ROCKET`. The hand-written walk-on below
         // stays as the fallback.
-        if matches!(
-            script,
-            "CeruleanCity_EventScript_GruntTriggerTop"
-                | "CeruleanCity_EventScript_GruntTriggerBottom"
-        ) && firered_data::object_scripts::is_trigger_runnable(script)
-        {
-            return self.start_script(script, None);
-        }
         if script.starts_with("CeruleanCity_EventScript_GruntTrigger") {
             if self.vars.get("VAR_MAP_SCENE_CERULEAN_CITY_ROCKET") != 0 {
                 return false;
@@ -24119,6 +24123,7 @@ money: 3000,
         if self.map.name() == "CeruleanCity"
             && y == 6
             && (22..=24).contains(&x)
+            && self.vars.get("VAR_MAP_SCENE_CERULEAN_CITY_RIVAL") == 0
             && !self.story_flags.iter().any(|f| f == "cerulean_rival_done")
             && !self.party.is_empty()
         {
@@ -37537,11 +37542,14 @@ mod tests {
         g.player_name = "RED".into();
         g.rival_name = "BLUE".into();
         step(&mut g, GbButton::Up, STEP); // onto (22,6)
+        // His own trigger row now (M781): `addobject` + the `RivalEnter` walk
+        // come first, then the intro box.
+        until_dialogue(&mut g, 240);
         let d = g.dialogue.as_ref().expect("rival intro");
         assert!(d.text().contains("Yo! RED!"), "{}", d.text());
-        // Page through the intro: the battle starts.
-        for _ in 0..30 {
-            if g.dialogue.is_none() {
+        // Page the intro out and let the row run to its battle.
+        for _ in 0..600 {
+            if g.battle.is_some() {
                 break;
             }
             press(&mut g, GbButton::A);
@@ -37559,19 +37567,53 @@ mod tests {
             b.player.moves = vec![("TACKLE".to_string(), 35)];
             b.debug_weaken_enemies(1);
         }
-        for _ in 0..3000 {
+        // Fight it out and keep paging: the row's tail is the script's own —
+        // the post-battle brag, the "little present as a favor" pair with its
+        // `giveitem ITEM_FAME_CHECKER` and the exit walk.
+        let mut said: Vec<String> = Vec::new();
+        for _ in 0..6000 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text().to_string();
+                if said.last() != Some(&t) {
+                    said.push(t);
+                }
+            }
             press(&mut g, GbButton::A);
-            if g.battle.is_none() {
+            if g.battle.is_none() && g.script_run.is_none() && g.dialogue.is_none() {
                 break;
             }
         }
-        assert!(g.story_flags.iter().any(|f| f == "cerulean_rival_done"));
+        assert!(
+            said.iter().any(|t| t.contains("little present as a favor")),
+            "the present box: {said:?}"
+        );
         assert_eq!(g.bag.count("FAME_CHECKER"), 1, "fame checker granted");
+        assert!(g.has_flag("FLAG_GOT_FAME_CHECKER"));
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_CERULEAN_CITY_RIVAL"),
+            1,
+            "the row's own `setvar` disarms the ambush"
+        );
+        assert!(g.script_run.is_none(), "the row is over");
         // The lane stays quiet afterwards.
         let mut g2 = game_on("CeruleanCity", 22, 7);
-        g2.story_flags.push("cerulean_rival_done".into());
+        g2.vars.set("VAR_MAP_SCENE_CERULEAN_CITY_RIVAL", 1);
         step(&mut g2, GbButton::Up, STEP);
         assert!(g2.dialogue.is_none(), "ambush fires once");
+        // The middle row walks him in from the north edge too.
+        let mut g3 = game_on("CeruleanCity", 23, 7);
+        step(&mut g3, GbButton::Up, STEP); // onto (23,6)
+        for _ in 0..600 {
+            if g3.battle.is_some() {
+                break;
+            }
+            press(&mut g3, GbButton::A);
+        }
+        assert_eq!(
+            g3.battle.as_ref().and_then(|b| b.trainer_id.clone()).as_deref(),
+            Some("RIVAL_CERULEAN_CHARMANDER"),
+            "the middle row's own walk-in"
+        );
     }
 
     /// Cerulean robbed yard: approaching the grunt's fence triggers his
@@ -56809,14 +56851,21 @@ impl FireRedGame {
                         && !self.story_flags.iter().any(|f| f == "cerulean_rival_done")
                     {
                         self.story_flags.push("cerulean_rival_done".into());
-                        self.bag.add("FAME_CHECKER", 1);
-                        let p = self.player_name.clone();
-                        let r = self.rival_name.clone();
-                        self.notice = Some(format!(
-                            "{R}: Hey, guess what?\nI went to BILL's and got him to\nshow me his rare POKéMON.\n...\nOh, yeah, right. I feel sorry for you.\nSo here, I'll give you a little\npresent as a favor.\n{P} received the FAME CHECKER!",
-                            R = r,
-                            P = p,
-                        ));
+                        // The FAME CHECKER is the *script's* present when the
+                        // ambush's own row ran it (M781: `giveitem
+                        // ITEM_FAME_CHECKER` sits in `…_Rival` after the
+                        // battle), so the hook only stands in for the port's
+                        // own walk-on — the one with no script run behind it.
+                        if self.script_run.is_none() {
+                            self.bag.add("FAME_CHECKER", 1);
+                            let p = self.player_name.clone();
+                            let r = self.rival_name.clone();
+                            self.notice = Some(format!(
+                                "{R}: Hey, guess what?\nI went to BILL's and got him to\nshow me his rare POKéMON.\n...\nOh, yeah, right. I feel sorry for you.\nSo here, I'll give you a little\npresent as a favor.\n{P} received the FAME CHECKER!",
+                                R = r,
+                                P = p,
+                            ));
+                        }
                     }
                     // Oak's-lab rival defeat needs nothing here any more (M719):
                     // the battle comes from the row-8 trigger's

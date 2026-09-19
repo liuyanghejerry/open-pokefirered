@@ -1570,7 +1570,18 @@ def m11_rival(g, ev):
             g.face("up")
             g.d.press("up")
             g.step(24)
-            g.wait("control_ready", 600, must=False)
+            # The tile's own row plays first (M781): `lockall`, the rival's
+            # walk-in from the north edge and the intro box, and only then the
+            # battle — so drive that instead of waiting for a clean field (the
+            # field is *not* clean: the row holds it until its `releaseall`).
+            for _ in range(900):
+                st = g.st()
+                if g.in_battle_chain(st) or "cerulean_rival_done" in st["flags"]:
+                    break
+                if st["mode"] == "dialog":
+                    g.interact()
+                    continue
+                g.step(2)
             for _ in range(6):
                 st = g.st()
                 if "cerulean_rival_done" in st["flags"]:
@@ -1619,6 +1630,17 @@ def m11_rival(g, ev):
             print(f"  [rival] attempt {attempt}/{attempts}: {e}", flush=True)
     st = g.st()
     require("cerulean_rival_done" in st["flags"], "the rival was not beaten")
+    # His own row's tail still owns the field (the trigger `lockall`s it and
+    # only the script's `releaseall` hands it back, M781): the "little present
+    # as a favor" pair — which is where the FAME CHECKER itself lands — and his
+    # exit walk. Page it out before the bag check and the next leg's walk.
+    for _ in range(600):
+        st = g.st()
+        if not (st.get("script") or st.get("locked") or st["mode"] == "dialog"):
+            break
+        clear_prompts(g)
+        g.step(4)
+    st = g.st()
     require(g.bag_count("FAME_CHECKER") == 1, f"the FAME CHECKER: {st['bag']}")
     require(st["money"] > money0, f"the prize did not land: {st['money']}")
     require(st["map"] == "CeruleanCity", f"off the ambush tile: {g.pos()}")
