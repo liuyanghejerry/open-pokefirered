@@ -94,6 +94,23 @@ class Session:
         self.g.step(4)
         return self.g.interact()
 
+    def talk_until_menu(self, budget=90):
+        """Talk to the object ahead (A) and page its boxes until its own menu
+        (a party page, a list) is up — the shape the Day-Care man's deposit
+        wants (`ChooseSendDaycareMon`'s overlay). Returns the last state."""
+        self.g.face("up")
+        self.g.d.press("a")
+        self.g.step(6)
+        for _ in range(budget):
+            st = self.g.st()
+            if st["mode"] == "dialog":
+                self.g.interact()
+                continue
+            if st["mode"] == "menu":
+                return st
+            self.g.step(4)
+        return self.g.st()
+
     def take_itemball(self, map_name, x, y, item, approach="up"):
         """Stand on the `approach` side of the item ball at (x, y), face it,
         press A, and page the pickup scene out. Since M749 that scene is the
@@ -210,6 +227,80 @@ def ss_anne_cabin_items(s):
         require(not [n for n in g.d.npcs() if n.get("item") == item],
                 f"the {item} ball is still on the ground")
         s.observe(f"{item} taken")
+
+
+@case("route5-daycare-deposit-steps-withdraw")
+def daycare_errand(s):
+    """The Route 5 Day-Care's whole errand (M801): the man's own script — the
+    ask, the "which POKéMON" line and `ChooseSendDaycareMon`'s party page (which
+    opens on the lead) — then `daycare_step` walks the counter past the level-up
+    threshold, and the return visit pays `100 + 100 x levels` and hands the mon
+    back with the level it grew (`Route5_PokemonDayCare_EventScript_DaycareMan`,
+    src/daycare.c)."""
+    g = s.g
+    # Two mons: the deposit's own guard wants at least one left behind.
+    g.cmd(cmd="give_pokemon", species="PIDGEY", level=10)
+    g.cmd(cmd="give_pokemon", species="RATTATA", level=9)
+    g.cmd(cmd="warp", map="Route5_PokemonDayCare", x=4, y=5)
+    g.step(20)
+    g.wait("control_ready", 300)
+    lead = g.st()["party"][0]
+    money0 = g.st()["money"]
+    levels_path = 3000
+    # 1. the deposit: his boxes, then the party page's default row (the lead).
+    st = s.talk_until_menu()
+    require(st["mode"] == "menu", f"the party page never opened: {st['mode']}")
+    # A *tap*: the page's own edge trigger ignores a button that was already
+    # held when it opened.
+    g.tap("a")
+    g.step(8)
+    for _ in range(90):
+        st = g.st()
+        if st["mode"] == "dialog":
+            g.interact()
+            continue
+        if st["mode"] == "menu":
+            # The page's own confirm (it opens on the lead) and the boxes its
+            # choice opens behind it.
+            g.tap("a")
+            g.step(8)
+            continue
+        if st.get("daycare"):
+            break
+        g.step(6)
+    st = g.st()
+    require(st.get("daycare"), "the deposit never landed")
+    require(len(st["party"]) == 1, f"the mon left the party: {st['party']}")
+    s.observe(f"{lead['sp']} deposited")
+    # 2. steps: the counter the Day-Care reads.
+    g.cmd(cmd="daycare_step", count=levels_path)
+    st = g.st()
+    require(st["daycare"]["steps"] >= levels_path,
+            f"the counter did not move: {st['daycare']}")
+    s.observe(f"{levels_path} steps walked")
+    # 3. the return visit: his level/fee lines, then the mon back.
+    for _ in range(240):
+        st = g.st()
+        if st["mode"] == "dialog":
+            g.interact()
+            continue
+        if st["mode"] == "menu":
+            g.d.press("a")
+            g.step(6)
+            continue
+        if not st.get("daycare") and len(st["party"]) >= 2:
+            break
+        g.tap("a")
+        g.step(8)
+    st = g.st()
+    require(not st.get("daycare"), "the mon was never handed back")
+    require(len(st["party"]) >= 2, f"the mon is not back: {st['party']}")
+    back = [m for m in st["party"] if m["sp"] == lead["sp"]]
+    require(back, f"a different mon came back: {st['party']}")
+    require(back[0]["lv"] > lead["lv"],
+            f"the steps' exp never landed: {back[0]} (was {lead})")
+    require(st["money"] < money0, f"the fee never came out: {money0} -> {st['money']}")
+    s.observe(f"withdrawn L{lead['lv']} -> L{back[0]['lv']}, money {money0} -> {st['money']}")
 
 
 @case("pallet-npc-dialogue-parity")
