@@ -94,18 +94,21 @@ class Session:
         self.g.step(4)
         return self.g.interact()
 
-    def take_itemball(self, map_name, x, y, item):
-        """Stand below the item ball at (x, y), face it, press A, and page the
-        pickup scene out. Since M749 that scene is the ROM's own
-        (`finditem` → `Std_FindItem` → `EventScript_PickUpItem`): its fanfare's
-        wait is a *delay*, so leaning on A alone is not enough — the loop below
-        idles between presses. Returns the dialogue text when one opened
-        (`Text_FoundOneItem` / `Text_ObtainedTheX` / `Text_TooBadBagFull`…),
-        else the notice banner a hand-written scene would leave."""
-        self.g.cmd(cmd="warp", map=map_name, x=x, y=y + 1)
+    def take_itemball(self, map_name, x, y, item, approach="up"):
+        """Stand on the `approach` side of the item ball at (x, y), face it,
+        press A, and page the pickup scene out. Since M749 that scene is the
+        ROM's own (`finditem` → `Std_FindItem` → `EventScript_PickUpItem`): its
+        fanfare's wait is a *delay*, so leaning on A alone is not enough — the
+        loop below idles between presses. Returns the dialogue text when one
+        opened (`Text_FoundOneItem` / `Text_ObtainedTheX` /
+        `Text_TooBadBagFull`…), else the notice banner a hand-written scene
+        would leave. `approach="down"` is for a ball on the room's own bottom
+        row (Ship cabins), where there is no tile below to stand on."""
+        below = approach == "up"
+        self.g.cmd(cmd="warp", map=map_name, x=x, y=y + (1 if below else -1))
         self.g.step(20)
         self.g.wait("control_ready", 300)
-        self.g.face("up")
+        self.g.face("up" if below else "down")
         self.g.d.press("a")
         self.g.step(6)
         # Every box the scene shows is collected, not just the last one: the
