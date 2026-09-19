@@ -17158,12 +17158,16 @@ money: 3000,
         // The gym's own lock flag: the cans' scripts set
         // `FLAG_FOUND_BOTH_VERMILION_GYM_SWITCHES` (M760), and
         // `vermilion_solved` reads the port's spelling alongside it.
-        // The size recorders (M774): the corpus scripts set their own flag
-        // names (`FLAG_GOT_SUPER_ROD`, `FLAG_GOT_RECORD_SETTING_MAGIKARP`,
+        // The rod givers and the size recorders (M774/M775): the corpus
+        // scripts set their own flag names (`FLAG_GOT_OLD_ROD`,
+        // `FLAG_GOT_GOOD_ROD`, `FLAG_GOT_SUPER_ROD`,
+        // `FLAG_GOT_RECORD_SETTING_MAGIKARP`,
         // `FLAG_GOT_NEST_BALL_FROM_WATER_PATH_HOUSE_1`) while the port's
         // hand-written paths and the wall charts read the lowercase spellings
         // — the two have to move together.
         for (upper, lower) in [
+            ("FLAG_GOT_OLD_ROD", "rod_old"),
+            ("FLAG_GOT_GOOD_ROD", "rod_good"),
             ("FLAG_GOT_SUPER_ROD", "rod_super"),
             ("FLAG_GOT_RECORD_SETTING_MAGIKARP", "got_record_setting_magikarp"),
             (
@@ -30409,6 +30413,22 @@ mod tests {
         panic!("the message box never closed");
     }
 
+    /// Page a whole corpus scene out: press A on every box, idle while the
+    /// script is between statements, and stop once nothing is running. The
+    /// tests that care about the *end* of a scene (its `setflag`/`additem`
+    /// land after the boxes) drive it this way.
+    fn page_out(g: &mut FireRedGame, frames: usize) {
+        for _ in 0..frames {
+            if g.dialogue.is_some() {
+                press(g, GbButton::A);
+            } else if g.script_run.is_some() || g.menu.is_some() {
+                idle_frames(g, 1);
+            } else {
+                return;
+            }
+        }
+    }
+
     /// Page a message box through until its YES/NO row goes live (the
     /// typewriter has to finish first).
     /// Tap A until the box moves on: one tap finishes the typewriter, the next
@@ -38704,19 +38724,48 @@ mod tests {
     /// water (a bite queues a real encounter).
     #[test]
     fn fishing_rods_and_bite() {
-        // Old Rod from the Vermilion Fishing Guru.
+        // Old Rod from the Vermilion Fishing Guru. All three givers run their
+        // own corpus script now (M775): each asks "Do you like to fish?"
+        // (`MSGBOX_YESNO`) before handing the rod over.
         let mut g = game_on("VermilionCity_House1", 4, 6);
         press(&mut g, GbButton::Up); // face the guru (4,5)
         press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        assert!(
+            g.dialogue
+                .as_ref()
+                .is_some_and(|d| d.text().contains("FISHING GURU")),
+            "his own question opens"
+        );
+        press(&mut g, GbButton::Down); // the cursor starts on YES
+        press(&mut g, GbButton::A); // NO
+        idle_frames(&mut g, 1);
+        assert_eq!(g.bag.count("OLD_ROD"), 0, "NO keeps the rod");
+        let refusal = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(refusal.contains("disappointing"), "{refusal}");
+        close_dialogue(&mut g);
+        // …and YES hands it over.
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        // Page his "take this" pair out: `setflag FLAG_GOT_OLD_ROD` comes
+        // after `msgreceiveditem`, so it lands a few boxes later.
+        page_out(&mut g, 60);
         assert!(g.bag.count("OLD_ROD") == 1, "old rod granted");
         assert!(g.story_flags.iter().any(|f| f == "rod_old"));
+        assert!(g.has_flag("FLAG_GOT_OLD_ROD"));
         press(&mut g, GbButton::A);
         assert!(g.bag.count("OLD_ROD") == 1, "no second rod");
         // Good Rod from Fuchsia's Fishing Guru's brother.
         let mut g1 = game_on("FuchsiaCity_House2", 6, 6);
         press(&mut g1, GbButton::Up);
         press(&mut g1, GbButton::A);
+        until_choice(&mut g1);
+        press(&mut g1, GbButton::A); // YES
+        page_out(&mut g1, 60);
         assert!(g1.bag.count("GOOD_ROD") == 1);
+        assert!(g1.story_flags.iter().any(|f| f == "rod_good"));
+        assert!(g1.has_flag("FLAG_GOT_GOOD_ROD"));
         // Super Rod from the Route 12 fishing house — his corpus script asks
         // "Do you like to fish?" (`MSGBOX_YESNO`) before handing it over.
         let mut g2 = game_on("Route12_FishingHouse", 4, 5);
@@ -38726,6 +38775,25 @@ mod tests {
         press(&mut g2, GbButton::A); // YES
         idle_frames(&mut g2, 1); // the branch lands the rod on the next frame
         assert!(g2.bag.count("SUPER_ROD") == 1);
+        // A full KEY ITEMS pocket: the guru's own `checkitemspace` row refuses
+        // (src/item.c:167-199) and the rod stays out of the bag.
+        let mut g4 = game_on("VermilionCity_House1", 4, 6);
+        let keys: Vec<String> = firered_data::ItemDb::shared()
+            .iter()
+            .filter(|i| i.pocket.as_deref() == Some("KEY_ITEMS") && i.name != "OLD_ROD")
+            .map(|i| i.name.clone())
+            .collect();
+        for name in keys.iter().take(firered_data::items::BAG_KEYITEMS_COUNT) {
+            assert!(g4.bag.add(name, 1), "{name} fits");
+        }
+        press(&mut g4, GbButton::Up);
+        press(&mut g4, GbButton::A);
+        until_choice(&mut g4);
+        press(&mut g4, GbButton::A); // YES
+        idle_frames(&mut g4, 1);
+        let full = g4.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(full.contains("no room"), "{full}");
+        assert_eq!(g4.bag.count("OLD_ROD"), 0, "no room, no rod");
         // Fish off the Vermilion dock: land (1,1), open water below (1,2).
         // The rod is a bag action, though — A on the water is not a cast
         // (`FieldUseFunc_Rod`), so the encounter only comes from the task the
@@ -47553,17 +47621,22 @@ mod tests {
     /// visit reads the follow-up line (the second `msgbox` of their script).
     #[test]
     fn item_givers_and_clerks_change_their_line_after_the_gift() {
-        // Old Rod guru (VermilionCity_House1/scripts.inc:4-20).
+        // Old Rod guru (VermilionCity_House1/scripts.inc:4-20): the first talk
+        // is his own question, and once `FLAG_GOT_OLD_ROD` is up the repeat
+        // visit reads `AlreadyGotOldRod`.
         let mut g = game_on("VermilionCity_House1", 4, 6);
         press(&mut g, GbButton::Up); // guru at (4,5)
         press(&mut g, GbButton::A);
+        until_choice(&mut g);
         let before = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        g.dialogue = None;
-        g.story_flags.push("rod_old".into());
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A); // NO
+        page_out(&mut g, 40);
+        g.set_flag("FLAG_GOT_OLD_ROD");
         press(&mut g, GbButton::A);
         let after = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert_ne!(before, after, "the rod switches his line");
-        assert!(after.contains("fish") || after.contains("biting"), "{after}");
+        assert!(after.contains("biting"), "{after}");
         // Viridian's mart clerk (ViridianCity_Mart/scripts.inc:43-56): while
         // `VAR_MAP_SCENE_VIRIDIAN_CITY_MART` is 1 (the errand is out) he only
         // says hi; otherwise he opens the mart.
@@ -58914,8 +58987,16 @@ impl FireRedGame {
                     return;
                 }
                 // Fishing rod givers (one-time, FRLG): Guru gives the Old
-                // Rod, his brothers the Good/Super rods.
+                // Rod, his brothers the Good/Super rods. All three run from
+                // the corpus now (M775): his own script asks "Do you like to
+                // fish?" before handing the rod over, checks the bag has room
+                // and sets `FLAG_GOT_OLD_ROD`; the brother's is the same shape
+                // with `giveitem_msg` for the GOOD ROD. The hand-written
+                // branches below stay as the fallback.
                 if self.npcs[i].script == "VermilionCity_House1_EventScript_FishingGuru" {
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     if !self.story_flags.iter().any(|f| f == "rod_old") {
                         self.bag.add("OLD_ROD", 1);
                         self.story_flags.push("rod_old".into());
@@ -58926,6 +59007,9 @@ impl FireRedGame {
                     return;
                 }
                 if self.npcs[i].script == "FuchsiaCity_House2_EventScript_FishingGurusBrother" {
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     if !self.story_flags.iter().any(|f| f == "rod_good") {
                         self.bag.add("GOOD_ROD", 1);
                         self.story_flags.push("rod_good".into());
