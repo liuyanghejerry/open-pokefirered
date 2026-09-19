@@ -955,9 +955,11 @@ mod tests {
             if m.bits == 16 {
                 assert_eq!(m.rate, 8000, "{}: 16-bit only lives on the top rung", m.label);
             } else {
-                // Same bytes as the 16-bit rung it replaced: `rate * (bits/8)`
-                // is what the cap pays for either way.
-                let bytes = m.loop_seconds * m.rate as f32 * (f32::from(m.bits) / 8.0) * 2.0;
+                // The BFP middle rung (M800): 13 bytes a 16-frame block a
+                // channel — 1.625 bytes a frame, not `bits/8 * 2`'s 1.5, which
+                // is what the cap pays for. The index says which codec a row is.
+                assert_eq!(m.bits, 6, "{}: the middle rung is six-bit BFP", m.label);
+                let bytes = m.loop_seconds * m.rate as f32 * 1.625;
                 assert!(
                     bytes <= cap as f32,
                     "{}: {bytes} bytes over its cap",
@@ -1089,9 +1091,15 @@ pub fn decode_bfp(payload: &[u8], channels: usize, frames: usize) -> Vec<i16> {
     let per_lane = frames.div_ceil(BLOCK);
     let mut lanes: Vec<Vec<i16>> = Vec::with_capacity(channels);
     let mut pos = 0usize;
-    for _ in 0..channels {
-        let mut out: Vec<i16> = Vec::with_capacity(per_lane * BLOCK);
-        for _ in 0..per_lane {
+    // Block-interleaved: lane 0's first block, lane 1's first block, lane 0's
+    // second, … — the layout `bfp.py` writes (a lane-major reader swaps the
+    // channels' blocks from the second one on, M800).
+    for _ in 0..per_lane {
+        for lane in 0..channels {
+            while lanes.len() <= lane {
+                lanes.push(Vec::with_capacity(per_lane * BLOCK));
+            }
+            let out = &mut lanes[lane];
             if pos >= payload.len() {
                 out.resize(out.len() + BLOCK, 0);
                 continue;
@@ -1123,8 +1131,6 @@ pub fn decode_bfp(payload: &[u8], channels: usize, frames: usize) -> Vec<i16> {
                 out.push(v as i16);
             }
         }
-        lanes.push(out);
-        pos += per_lane * 13; // 1 exponent byte + 12 mantissa bytes a block
     }
     let mut out = Vec::with_capacity(frames * channels);
     for i in 0..frames {
@@ -1149,9 +1155,9 @@ mod bfp_tests {
         const ENC: &[u8] = include_bytes!("../../../assets/bgm/bfp_fixture.enc");
         const RAW: &[u8] = include_bytes!("../../../assets/bgm/bfp_fixture.raw");
         const EXPECTED: &[u8] = include_bytes!("../../../assets/bgm/bfp_fixture.expected");
-        let frames = RAW.len() / 2;
-        let decoded = super::decode_bfp(ENC, 1, frames);
-        assert_eq!(decoded.len(), frames, "one sample a frame");
+        let frames = RAW.len() / 4; // stereo: two samples a frame
+        let decoded = super::decode_bfp(ENC, 2, frames);
+        assert_eq!(decoded.len(), frames * 2, "two samples a frame");
         for (i, v) in decoded.iter().enumerate() {
             let want = i16::from_le_bytes([EXPECTED[i * 2], EXPECTED[i * 2 + 1]]);
             assert_eq!(*v, want, "sample {i}");
@@ -1170,6 +1176,6 @@ mod bfp_tests {
             .sum();
         let snr = 10.0 * (sig / err).log10();
         assert!(snr > 30.0, "the codec's SNR is {snr:.1} dB");
-        assert_eq!(ENC.len() * 8 / frames, 6, "6.5 bits a sample, rounded down");
+        assert_eq!(ENC.len() * 8 / (frames * 2), 6, "6.5 bits a sample, floored");
     }
 }
