@@ -23,7 +23,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from frlg import ROOT, Game, boot_fresh, pocket_of, require
+from frlg import FIELD_MOVES, ROOT, Game, boot_fresh, pocket_of, require
 
 FIXTURES = Path(__file__).resolve().parent / "oracle_fixtures"
 ORACLE_COMMIT = "5fda11b"  # reference pokefirered snapshot these files were pinned from
@@ -1655,6 +1655,107 @@ def cut_tree_grows_back(s):
     st = g.st()
     require((st["x"], st["y"]) == (26, 33), f"the regrown tree blocks: {st['x']},{st['y']}")
     s.observe("tree back")
+
+
+@case("party-menu-cut-runs-the-field-move")
+def party_menu_cut(s):
+    """秘传技从队伍菜单用出来（M809，原作 `CursorCB_FieldMove`，
+    src/party_menu.c:3905-3990）：门是**徽章**（`FLAG_BADGE01_GET + 招式下标`），
+    然后 `SetUpFieldMove_Cut` 看眼前有没有树 —— 有就跑原作的
+    `EventScript_FldEffCut`（`dofieldeffect` + `waitstate` + 倒下 + `removeobject`）。
+    这一幕全程真按键：START → POKéMON → 那只能学 CUT 的 → 动作窗里的 CUT 行。"""
+    g = s.g
+    g.cmd(cmd="warp", map="CeruleanCity", x=26, y=33)
+    g.step(20)
+    g.wait("control_ready", 300)
+    g.cmd(cmd="give_pokemon", species="CHARMANDER", level=20, moves=["CUT", "SCRATCH"])
+    g.step(4)
+    tree = lambda: [n for n in g.d.npcs()
+                    if n["sprite"] == "cut_tree" and (n["x"], n["y"]) == (26, 32)]
+    require(tree(), "the tree stands on Cerulean's east edge")
+    # 没徽章：队伍页留在原地，树不动（原作那行是
+    # `gText_CantUseUntilNewBadge`，端口的状态不发布页面消息，所以这里看行为）。
+    g.face("up")
+    pick_field_move(g, "CUT")
+    require(g.st()["mode"] == "menu", "the page stays up when the badge is missing")
+    require(tree(), "no badge, no fall")
+    back_to_field(g)
+    # 有徽章（第二枚，`FLAG_BADGE01_GET + 1`）：这一选就交给原作脚本。
+    g.cmd(cmd="set_flag", name="FLAG_BADGE02_GET", value=True)
+    g.step(4)
+    g.face("up")
+    pick_field_move(g, "CUT")
+    for _ in range(240):
+        st = g.st()
+        if st["mode"] == "overworld" and not st["script"] and not st["locked"]:
+            break
+        if st["mode"] == "dialog":
+            g.interact()
+            continue
+        g.step(4)
+    require(not tree(), "`EventScript_FldEffCut` → `EventScript_CutTreeDown` felled it")
+    s.observe("cut from the party page")
+    # 走过头顶那一格：路真的开了。
+    g.d.drive(["up"], frames=24)
+    st = g.st()
+    require((st["x"], st["y"]) == (26, 32), f"the tree still blocks: {st['x']},{st['y']}")
+
+
+def pick_field_move(g, move, tries=60):
+    """START → POKéMON → the lead's action window → the `move` row → A. The
+    rows are the ROM's own (`SetPartyMonFieldSelectionActions`): SUMMARY, then
+    the mon's field moves in slot order."""
+    for _ in range(tries):
+        st = g.st()
+        menu = st.get("menu") or {}
+        state = menu.get("state")
+        if state is None:
+            if st["mode"] == "overworld":
+                g.tap("start")
+                g.step(8)
+                continue
+            if st["mode"] == "dialog":
+                g.interact()
+                continue
+            raise AssertionError(f"the party page never opened: {st['mode']}")
+        if state == "root":
+            for _ in range(8):          # pin the cursor, then POKéMON (row 1)
+                g.d.press("up")
+                g.step(2)
+            g.d.press("down")
+            g.step(2)
+            g.tap("a")
+            g.step(6)
+            continue
+        if state == "party":
+            g.tap("a")                  # the mon's action window
+            g.step(6)
+            continue
+        if state == "other":
+            mon = st["party"][0]
+            rows = ["SUMMARY"] + [m for m in mon["moves"] if m in FIELD_MOVES]
+            want = rows.index(move)     # the case gives the mon `move`
+            for _ in range(8):          # pin, then walk to the row
+                g.d.press("up")
+                g.step(2)
+            for _ in range(want):
+                g.d.press("down")
+                g.step(2)
+            g.tap("a")
+            g.step(6)
+            return
+        raise AssertionError(f"unexpected menu state {state}")
+
+
+def back_to_field(g, tries=40):
+    """B out of whatever page is up, until the field owns the input again."""
+    for _ in range(tries):
+        st = g.st()
+        if st["mode"] == "overworld" and not st.get("menu") and not st["script"]:
+            return st
+        g.d.press("b")
+        g.step(6)
+    raise AssertionError(f"the field never came back: {g.st()['mode']}")
 
 
 @case("bedroom-pc-flickers-on-and-opens-the-storage")

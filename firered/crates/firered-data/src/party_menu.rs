@@ -334,6 +334,39 @@ pub const FIELD_MOVES: [&str; 12] = [
     "SWEET_SCENT",
 ];
 
+/// A field move's index in [`FIELD_MOVES`] — the ROM's own `fieldMove`
+/// (`sPartyMenuInternal->actions[…] - CURSOR_OPTION_FIELD_MOVES`).
+pub fn field_move_index(name: &str) -> Option<usize> {
+    FIELD_MOVES.iter().position(|m| *m == name)
+}
+
+/// "All field moves before WATERFALL are HMs" (`CursorCB_FieldMove`,
+/// src/party_menu.c:3924): the seven whose use is gated on a badge —
+/// `FLAG_BADGE01_GET + fieldMove`.
+pub const HM_FIELD_MOVES: usize = 7;
+
+/// The badge flag one of those seven wants (`CursorCB_FieldMove`,
+/// src/party_menu.c:3924-3928): FLASH → BADGE01, CUT → BADGE02, FLY →
+/// BADGE03, STRENGTH → BADGE04, SURF → BADGE05, ROCK SMASH → BADGE06,
+/// WATERFALL → BADGE07.
+pub fn field_move_badge(move_index: usize) -> Option<String> {
+    (move_index < HM_FIELD_MOVES).then(|| format!("FLAG_BADGE{:02}_GET", move_index + 1))
+}
+
+/// `gText_CantUseUntilNewBadge` (src/strings.c:262) — the line a field move
+/// prints while its badge is missing. The ROM appends `{PAUSE_UNTIL_PRESS}`;
+/// the port's party page waits for the button the same way.
+pub const CANT_USE_UNTIL_BADGE: &str = "This can't be used until a new\nBADGE is obtained.";
+
+/// `PARTY_MSG_NOTHING_TO_CUT` → `gText_NothingToCut` (src/strings.c:315):
+/// CUT's own "no tree in front" line.
+pub const NOTHING_TO_CUT: &str = "There's nothing to CUT.";
+
+/// `PARTY_MSG_CANT_USE_HERE` → `gText_CantUseHere` (src/strings.c:318): what
+/// the other field moves print when their own setup refuses
+/// (`sFieldMoveCursorCallbacks`, src/data/party_menu.h:1168-1182).
+pub const CANT_USE_HERE: &str = "Can't use that here.";
+
 /// The action window's content rect as (left, top, width, height) in pixels
 /// for `rows` actions (`DisplaySelectionWindow`: the (19, 19 - 2n) window of
 /// 10 x 2n tiles on BG2).
