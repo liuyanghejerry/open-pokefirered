@@ -43,14 +43,18 @@ SSAnne_Exterior_OnFrame -> command fadenewbgm
 ## 四、电池
 
 - app lib **1224 passed / 0 failed / 5 ignored**（+1 新用例）
-- data lib **306 passed**；内容回归 **29/29**；通流程回归 **13/13**（500.7 s）
+- data lib **306 passed**；内容回归 **30/30**（+1：离港过场）；通流程回归 **13/13**（500.7 s）
 - 审计：`object scripts 1233 runnable（146 supported commands）`、
   **map scripts 183 runnable（182 → 183，少的正是这条 `fadenewbgm`）**、
   非可跑 gap 17 条、story_text 0 problems、校准 4/4
 
 ## 五、留着的差距
 
-1. 这条过场还没有「真实按键」的端到端场景：通流程 m13 停在船长室，没有走回甲板
-   （下一步 m14 可以顺路把它走掉，并接上枯叶道馆的垃圾桶谜题）。
+1. ~~这条过场还没有「真实按键」的端到端场景~~ —— **已补**：内容回归新增
+   `ss-anne-departs-after-hm01`（30/30）：装好 `FLAG_GOT_HM01` +
+   `VAR_MAP_SCENE_VERMILION_CITY = 1`、落在甲板 (33,6)，过场自己跑完（50 + 1100
+   + 40 帧）、`removeobject` 让船消失、玩家被自己的 `warp` 送回枯叶港 (23,34)，
+   再验证港口那一格答的是 `The ship set sail.`（var 3 的海鸥号分支）而不是船票闸。
+   这一步**不进通流程**：徽章链按既定口径停在第二枚，过场的验收由内容回归承担。
 2. 尾迹/白烟的调色板取的是 PNG 自带的那份（= 地图 OBJ bank 10 的副本），端口没有
    单独提取 tileset 的 OBJ 调色板；逐像素对照要等有 ROM savestate 时再核。
