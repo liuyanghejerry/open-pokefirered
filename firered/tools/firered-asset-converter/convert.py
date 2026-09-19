@@ -6270,6 +6270,12 @@ BGM_RATE_LADDER = [8000, 6000, 5000, 4000, 3000, 2500, 2000]
 # noise the reference itself does not have.
 BGM_RATE_LADDER_8BIT = [13379, 12000, 10000, 8000, 6000, 5000, 4000]
 BGM_SONG_BYTES_CAP = int(1.0 * 1024 * 1024)
+# The BFP middle rung (M797/M798/M800): a 4-bit exponent a 16-sample block plus
+# 6-bit mantissas = 13 bytes a block a channel (6.5 bits a sample), measured at
+# 32-33 dB — above 8-bit PCM's 30 dB for the same bytes, and ~1.23x the rate of
+# the 8-bit rung it replaces.
+BGM_BFP_BITS = 6
+BGM_BFP_BYTES_PER_FRAME = 2 * 13 / 16
 # (M555 added ~14 MB on top of M554's 20.9 MB; M556 added the last 35 songs'
 # ~17 MB; M573 adds the credits' 7.6 MB, so the cap on the whole directory sits
 # at 64 MB — the *round's* own guardrail is 25 MB of new material, which the
@@ -6291,8 +6297,8 @@ def plan_bgm_format(loop_seconds: float, cap: int) -> tuple[int, int]:
                 return candidate, 16
             break
     for candidate in BGM_RATE_LADDER_8BIT:
-        if loop_seconds * candidate * 2 + 44 <= cap:
-            return candidate, 8
+        if loop_seconds * candidate * BGM_BFP_BYTES_PER_FRAME + 44 <= cap:
+            return candidate, BGM_BFP_BITS
     return BGM_RATE_LADDER[-1], 16
 
 
@@ -6341,10 +6347,14 @@ def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None,
             # 4 kHz/8-bit are the same size), so the planned rate and depth are
             # part of the key too (M747).
             and old.get("rate") == rate
-            and old.get("bits", 16) == bits
+            # A row from before the `bits` field existed (M747) is re-rendered
+            # rather than trusted: its real depth is unknown, and the plan may
+            # have changed since (M799/M800).
+            and old.get("bits") == bits
         ):
             index.append(old)
             total += old["bytes"]
+            _write_bgm_index(dest, index, total)
             continue
         pcm, info = render_music(ref, label, e["volume"], e["voicegroup"], rate=rate)
         if total + len(pcm) > BGM_TOTAL_BYTES_CAP:
@@ -6353,18 +6363,42 @@ def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None,
                 f"(cap {BGM_TOTAL_BYTES_CAP / 1024 / 1024:.0f})"
             )
         path = dest / f"{label}.wav"
-        with wave.open(str(path), "wb") as w:
-            w.setnchannels(2)
-            w.setsampwidth(bits // 8)
-            w.setframerate(info["rate"])
-            if bits == 8:
-                # 16-bit little-endian in -> unsigned 8-bit out: the top byte,
-                # biased by 128 (the port's own decoder reads an 8-bit WAV
-                # that way, the same one the cries use).
-                samples = struct.unpack("<%dh" % (len(pcm) // 2), pcm)
-                w.writeframes(bytes(((s >> 8) + 128) & 0xFF for s in samples))
-            else:
-                w.writeframes(pcm)
+        if bits == BGM_BFP_BITS:
+            # The BFP rung (M798): the payload is the codec's own blocks and the
+            # WAV's `bits_per_sample` is the marker — which `wave` cannot write
+            # (it derives that field from `sampwidth`), so the 44-byte header is
+            # hand-written.
+            import bfp as _bfp
+
+            samples = list(struct.unpack("<%dh" % (len(pcm) // 2), pcm))
+            coded = _bfp.encode(samples, 2)
+            header = b"RIFF" + struct.pack("<I", 36 + len(coded)) + b"WAVE"
+            header += b"fmt " + struct.pack(
+                "<IHHIIHH", 16, 1, 2, info["rate"], info["rate"] * 2, 2, BGM_BFP_BITS
+            )
+            header += b"data" + struct.pack("<I", len(coded))
+            path.write_bytes(header + coded)
+            info["codec"] = "bfp"
+            # The payload is a whole number of 16-frame blocks a channel, so the
+            # file itself carries the *padded* count — the index records that
+            # (the WAV's data size is what `parse_wav` divides, M800).
+            info["frames"] = -(-len(samples) // 2 // 16) * 16
+            info["snr_db"] = round(
+                _bfp.snr_db(samples, _bfp.decode(coded, 2, len(samples) // 2)), 2
+            )
+        else:
+            with wave.open(str(path), "wb") as w:
+                w.setnchannels(2)
+                w.setsampwidth(bits // 8)
+                w.setframerate(info["rate"])
+                if bits == 8:
+                    # 16-bit little-endian in -> unsigned 8-bit out: the top
+                    # byte, biased by 128 (the port's own decoder reads an
+                    # 8-bit WAV that way, the same one the cries use).
+                    samples = struct.unpack("<%dh" % (len(pcm) // 2), pcm)
+                    w.writeframes(bytes(((s >> 8) + 128) & 0xFF for s in samples))
+                else:
+                    w.writeframes(pcm)
         total += path.stat().st_size
         info.update({"name": e["name"], "id": e["id"], "voicegroup": e["voicegroup"],
                      "volume": e["volume"], "bytes": path.stat().st_size,
@@ -6372,12 +6406,21 @@ def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None,
                      "rate_capped": rate != BGM_RATE_LADDER[0],
                      "song_bytes_cap": cap})
         index.append(info)
+        # Written after *every* song (M800): a re-render of the whole set takes
+        # tens of minutes, and an interrupted run must leave the index and the
+        # WAVs agreeing — that is what the data battery reads.
+        _write_bgm_index(dest, index, total)
         print(
             f"bgm: {path.name} {info['bytes']} bytes, {info['seconds']} s @{rate} Hz"
             f"{' (rate capped for size)' if info['rate_capped'] else ''} "
             f"(loop {info['loop_start_tick']}..{info['loop_end_tick']} ticks, "
             f"{info['tracks']} tracks, {info['notes']} notes)"
         )
+    _write_bgm_index(dest, index, total)
+
+
+def _write_bgm_index(dest: Path, index: list, total: int) -> None:
+    """The BGM set's index on disk (`songs` in journey order)."""
     (dest / "index.json").write_text(
         json.dumps(
             {

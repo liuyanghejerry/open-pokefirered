@@ -105,13 +105,17 @@ def decode_channel(payload: bytes, blocks: int):
 
 
 def decode(payload: bytes, channels: int, frames: int):
+    """The inverse. The blocks are **interleaved block by block** (lane 0's
+    first block, lane 1's first block, lane 0's second, …) — the layout
+    `encode` writes; a lane-major reader would swap the channels' blocks from
+    the second one on (found by the stereo SNR test, M800)."""
     per_lane = (frames + BLOCK - 1) // BLOCK
-    lanes = []
+    lanes = [[] for _ in range(channels)]
     pos = 0
-    for _ in range(channels):
-        size = per_lane * 13
-        lanes.append(decode_channel(payload[pos : pos + size], per_lane)[:frames])
-        pos += size
+    for _ in range(per_lane):
+        for lane in lanes:
+            lane.extend(decode_channel(payload[pos : pos + 13], 1))
+            pos += 13
     out = []
     for i in range(frames):
         for lane in lanes:
