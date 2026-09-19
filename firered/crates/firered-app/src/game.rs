@@ -17945,6 +17945,17 @@ money: 3000,
         {
             return self.start_script(script, None);
         }
+        // Silph Co's two floors go the same way (M783): 7F's rival rows (the
+        // exclamation + the walk-in, `RivalWhatKeptYou`/`RivalIntro`, the
+        // `VAR_STARTER_MON` battle, `SE_WARP_IN` and his warp-out) and 11F's
+        // Giovanni rows (`WalkInPlaceFasterDown`, `delay 25`, his intro, the
+        // `BOSS_GIOVANNI_2` fight and the `fadescreen` sweep of him and his two
+        // grunts with `FLAG_HIDE_SAFFRON_ROCKETS`/`FLAG_HIDE_SAFFRON_CIVILIANS`).
+        if matches!(self.map.name(), "SilphCo_7F" | "SilphCo_11F")
+            && firered_data::object_scripts::is_trigger_runnable(script)
+        {
+            return self.start_script(script, None);
+        }
         // The rival's walk-on challenges on the ship, in the tower and at
         // Silph Co (`SSAnne_2F_Corridor/scripts.inc:4-22`,
         // `PokemonTower_2F/scripts.inc:8-20`, `SilphCo_7F/scripts.inc:20-33`,
@@ -22186,9 +22197,7 @@ money: 3000,
         ("RocketHideout_B4F", 19, 4, "BOSS_GIOVANNI", Direction::Down, 2),
         // Silph Co 11F Giovanni (scriptless): his walk-on trigger tiles are
         // (5,15)/(6,15) — face him down that corridor to reproduce the scene.
-        ("SilphCo_11F", 6, 11, "BOSS_GIOVANNI_2", Direction::Down, 4),
         // Silph Co 7F rival (scriptless, trigger tiles (2,4)/(2,5) north of him).
-        ("SilphCo_7F", 2, 6, "RIVAL_SILPH_CHARMANDER", Direction::Up, 2),
         // Pokémon Tower 2F rival (scriptless, trigger tiles (16,6)/(17,5)
         // around his spot at (16,5); FRLG RivalTriggerDown/Right).
         // Three Island bike gang (FRLG BikerArgumentScene): goons ×3 then
@@ -35857,13 +35866,18 @@ mod tests {
         g.teleport(13, 15);
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.map.name(), "SilphCo_7F");
-        // Rival sight battle: stand on his trigger tile (2,5).
-        g.teleport(2, 5);
+        // His own rows at (2,4)/(2,5) run the scene now (M783): the
+        // exclamation, the walk-in and the intro box come first.
         let mut input = InputState::new();
-        input.begin_frame();
-        g.update(&input);
-        pump_sight(&mut g);
-        let b = g.battle.as_ref().expect("Silph rival sight battle on 7F");
+        g.teleport(2, 6);
+        step(&mut g, GbButton::Up, STEP); // onto (2,5)
+        for _ in 0..900 {
+            if g.battle.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        let b = g.battle.as_ref().expect("the 7F rival's row starts his battle");
         assert_eq!(b.trainer_id.as_deref(), Some("RIVAL_SILPH_CHARMANDER"));
         if let Some(b) = g.battle.as_mut() {
             b.player.level = 45;
@@ -35884,6 +35898,9 @@ mod tests {
             }
         }
         assert!(g.battle.is_none(), "rival battle must finish");
+        // The row's tail: his post-battle box, `SE_WARP_IN` and the warp-out
+        // (`removeobject`), which is what hands the field back.
+        let _ = drive_scene(&mut g, 900);
         assert!(g.defeated_trainers.iter().any(|t| t == "RIVAL_SILPH_CHARMANDER"));
         assert!(!on_field(&g).any(|n| n.sprite_name == "blue"), "rival left");
         dismiss_learn_prompt(&mut g);
@@ -35913,12 +35930,18 @@ mod tests {
     /// once; story flags survive save/load.
     #[test]
     fn silphco_giovanni_master_ball() {
-        let mut g = game_on("SilphCo_11F", 6, 12);
+        let mut g = game_on("SilphCo_11F", 6, 16);
         let mut input = InputState::new();
-        input.begin_frame();
-        g.update(&input);
-        pump_sight(&mut g);
-        let b = g.battle.as_ref().expect("SilphCo 11F Giovanni sight battle");
+        // His own rows at (5,15)/(6,15) (M783): the turn, `delay 25` and his
+        // intro box come before the battle.
+        step(&mut g, GbButton::Up, STEP); // onto (6,15)
+        for _ in 0..900 {
+            if g.battle.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        let b = g.battle.as_ref().expect("the Giovanni row starts his battle");
         assert_eq!(b.trainer_id.as_deref(), Some("BOSS_GIOVANNI_2"));
         if let Some(b) = g.battle.as_mut() {
             b.player.level = 50;
@@ -35939,6 +35962,9 @@ mod tests {
             }
         }
         assert!(g.battle.is_none(), "Giovanni battle must finish");
+        // The row's tail (`msgbox`, `fadescreen`, the three `removeobject`s and
+        // the Saffron flags) still holds the field — drive it out first.
+        let _ = drive_scene(&mut g, 900);
         assert!(g.defeated_trainers.iter().any(|t| t == "BOSS_GIOVANNI_2"));
         assert!(!on_field(&g).any(|n| n.sprite_name == "giovanni"), "Giovanni left");
         // The Saffron rockets scattered flag is set by the victory.
