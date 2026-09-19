@@ -642,6 +642,10 @@ def league_endgame(s):
                 # The win's own message box (a TM hand-over, the champion's
                 # record line): read it out, then look again.
                 g.tap("a")
+            elif mode == "evolution":
+                # A level-up evolution owed by the win (M822): A takes the
+                # confirm and the field comes back after the scene.
+                g.tap("a")
             else:
                 # A win can hand off straight to the credits roll (the
                 # champion's fall sets SetWarpsToRollCredits), which is not

@@ -551,6 +551,10 @@ def fight(g, move=None, max_iters=900, item=None, floor=0.45, moves=None):
                 retry += 1
         elif mode in ("encounter", "sight", "trainer_intro"):
             g.wait("battle", 600)
+        elif mode == "evolution":
+            # The level-up evolution the win owes (M822): A takes the confirm
+            # and the field comes back after the scene.
+            g.tap("a")
         elif mode == "dialog":
             g.tap("a")
         else:
@@ -564,9 +568,9 @@ def fight(g, move=None, max_iters=900, item=None, floor=0.45, moves=None):
 
 def clear_prompts(g):
     """Back out of a field menu (the level-up "learn this move?" prompt), a
-    naming screen (the caught mon's own, M817) and a dialogue — the screens
-    that stop a walk without being a battle. Returns True when it did
-    something."""
+    naming screen (the caught mon's own, M817), a dialogue and the evolution
+    cutscene a level-up win owes (M822) — the screens that stop a walk without
+    being a battle. Returns True when it did something."""
     st = g.st()
     if st["mode"] == "menu":
         g.d.press("b")
@@ -578,6 +582,12 @@ def clear_prompts(g):
         return True
     if st["mode"] == "dialog":
         g.interact()
+        return True
+    if st["mode"] == "evolution":
+        # A takes the confirm partway into the scene (~570 frames all told);
+        # B would stop a level-up one, leaving the old form.
+        g.d.press("a")
+        g.step(12)
         return True
     if st["mode"] == "warp":
         g.step(10)              # a door/stairs animation owns the frames

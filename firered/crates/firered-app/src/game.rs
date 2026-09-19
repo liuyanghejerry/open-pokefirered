@@ -9879,6 +9879,12 @@ pub struct FireRedGame {
     /// evolution_scene.c): pending stone/Rare-Candy evolution with its
     /// cancel window. Transient.
     pub evolution_scene: Option<EvolutionScene>,
+    /// Level-up evolutions banked by the battle (`gLeveledUpInBattle` →
+    /// `TryEvolvePokemon`, src/battle_main.c:3882-3903): (party index,
+    /// pre-evolution species, target species). The scenes play one at a time
+    /// once the field is back, and the field waits on each
+    /// (`WaitForEvoSceneToFinish`). Transient.
+    pub pending_evolutions: Vec<(usize, String, String)>,
     /// Egg-hatch cutscene in progress (decomp daycare.c's CB2_EggHatch_1):
     /// a party egg's last step starts it from the Day-Care tick. Transient.
     pub egg_hatch: Option<EggHatchScene>,
@@ -9900,8 +9906,8 @@ pub struct FireRedGame {
     /// Badge-gated tiles that refused a crossing (runtime only; cleared when
     /// the badge count changes).
     blocked_gates: Vec<(String, i32, i32)>,
-    /// Last growth notice ("Learned EMBER!" / "Evolved into ..."), shown as a
-    /// banner on the overworld after a battle.
+    /// Last growth notice ("Learned EMBER!"), shown as a banner on the
+    /// overworld after a battle.
     pub notice: Option<String>,
     /// Region-name banner (text, frames since entry) on map entry. The
     /// hardware Task_MapNamePopup slides in 12 frames (2px/frame, 24px),
@@ -10290,6 +10296,7 @@ money: 3000,
             pc_box_cursor: 0,
             pc_items: firered_data::Bag::default(),
             evolution_scene: None,
+            pending_evolutions: Vec::new(),
             egg_hatch: None,
             pc_menu: None,
             poke_heal: None,
@@ -10464,6 +10471,12 @@ money: 3000,
         // UI priority mirrors update(): the screen that owns input this frame.
         let mode = if self.egg_hatch.is_some() {
             "hatch"
+        } else if self.evolution_scene.is_some() {
+            // The evolution cutscene (decomp evolution_scene.c): a screen of
+            // its own, entered by the bag's stones/Rare Candy and — since
+            // M822 — by a level-up on the way back from a battle. A confirms
+            // it; B stops a level-up one inside its window.
+            "evolution"
         } else if self.sight_anim.is_some() {
             "sight"
         } else if self.encounter_intro.is_some() {
@@ -23231,17 +23244,19 @@ money: 3000,
     }
 
     /// Level-up / move / evolution pipeline for one mon with `gained` exp;
-    /// returns (last notice, Nincada→Ninjask shell bonus due).
+    /// returns (last notice, Nincada→Ninjask shell bonus due, queued
+    /// level-up learns, evolution target owed a scene).
     fn apply_exp(
         mon: &mut firered_data::Mon,
         gained: u32,
         g: &firered_data::Growth,
         dex: &Pokedex,
-    ) -> (Option<String>, bool, Vec<String>) {
+    ) -> (Option<String>, bool, Vec<String>, Option<String>) {
         mon.exp = mon.exp.saturating_add(gained);
         let mut notice = None;
         let mut shell = false;
         let mut pending = Vec::new();
+        let mut evo = None;
         while mon.level < 100 {
             let next_needed = g.exp_for_level(&mon.species, mon.level + 1);
             if mon.exp < next_needed {
@@ -23270,11 +23285,14 @@ money: 3000,
                 // The shell bonus rides a NINCADA evolving into NINJASK
                 // (CreateShedinja: the evolved mon is copied as SHEDINJA).
                 shell = mon.species == "NINCADA" && evolved == "NINJASK";
-                g.evolve_to(mon, dex, &evolved);
-                notice = Some(format!("Evolved into {}!", evolved));
+                // Not evolved here: `gLeveledUpInBattle` only banks the bit,
+                // and the scene plays after the battle (`TryEvolvePokemon`,
+                // src/battle_main.c:3882-3903). The species stays put until
+                // the scene confirms, so a B-cancel keeps the old form.
+                evo = Some(evolved);
             }
         }
-        (notice, shell, pending)
+        (notice, shell, pending, evo)
     }
 
     /// The full Cmd_getexp economy (battle_script_commands.c:3113), replayed
@@ -23349,7 +23367,8 @@ money: 3000,
                     mon.held_item.as_deref() == Some("MACHO_BRACE"),
                 );
                 let before_level = mon.level;
-                let (note, shell, asks) = Self::apply_exp(mon, value, &g, dex);
+                let before_species = mon.species.clone();
+                let (note, shell, asks, evo) = Self::apply_exp(mon, value, &g, dex);
                 if mon.level > before_level {
                     // `fanfare MUS_LEVEL_UP` (data/battle_scripts_1.s:3114).
                     self.sfx.fanfare(firered_data::sfx::MUS_LEVEL_UP);
@@ -23359,6 +23378,14 @@ money: 3000,
                 }
                 for ask in asks {
                     pending.push((i, ask));
+                }
+                if let Some(to) = evo {
+                    // `gLeveledUpInBattle |= gBitTable[i]`: the bit is what
+                    // `TryEvolvePokemon` walks after the battle, one scene per
+                    // leveled-up mon, in party order.
+                    if !self.pending_evolutions.iter().any(|(who, _, _)| *who == i) {
+                        self.pending_evolutions.push((i, before_species, to));
+                    }
                 }
                 if shell {
                     shell_mon = Some(i);
@@ -28829,6 +28856,57 @@ mod tests {
         }
     }
 
+    /// Run the field frames until every level-up evolution a battle banked has
+    /// played out (M822): the scene owns the frame while it is up, and the
+    /// field (scripts, walking, warps) only moves afterwards —
+    /// `WaitForEvoSceneToFinish`, src/battle_main.c:3904-3909. A takes the
+    /// confirm once the window is open, like a player watching it through; a
+    /// level-up learn prompt in the way is backed out first (B), since the ROM
+    /// settles it before the scene starts.
+    fn drain_evolutions(g: &mut FireRedGame) {
+        let mut input = InputState::new();
+        for _ in 0..4000 {
+            if g.evolution_scene.is_none() && g.pending_evolutions.is_empty() {
+                return;
+            }
+            if g
+                .menu
+                .as_ref()
+                .map(|m| m.move_select.is_some())
+                .unwrap_or(false)
+            {
+                dismiss_learn_prompt(g);
+                continue;
+            }
+            input.begin_frame();
+            if g.evolution_scene.is_some() {
+                input.press(GbButton::A);
+            }
+            g.update(&input);
+            input.release(GbButton::A);
+        }
+        panic!("the level-up evolutions never finished");
+    }
+
+    /// The field after a battle, ready to walk: the banked evolutions play out
+    /// (M822) and any box the post-battle script opened is paged away — the
+    /// scene now sits between the battle and the script, so a test that walks
+    /// straight afterwards has to let both through.
+    fn settle_field(g: &mut FireRedGame) {
+        for _ in 0..200 {
+            drain_evolutions(g);
+            if g.dialogue.is_none() && g.script_run.is_none() {
+                return;
+            }
+            if g.dialogue.is_some() {
+                press(g, GbButton::A);
+            } else {
+                idle_frames(g, 4);
+            }
+        }
+        panic!("the field never came back after the battle");
+    }
+
     /// Move the start menu cursor onto `item` (FRLG order, `sStartMenuOrder`)
     /// with real presses — the tests name the row instead of counting downs, so
     /// a reorder can't silently retarget them.
@@ -28936,6 +29014,10 @@ mod tests {
             }
             run_battle_to_completion(g);
         }
+        // A win that leveled a mon into an evolution owes its scene — and the
+        // post-battle script its own box — before the field is anybody's again
+        // (M822).
+        settle_field(g);
     }
 
     #[test]
@@ -30679,11 +30761,21 @@ mod tests {
         nincada.exp = gr.exp_for_level("NINCADA", 20) - 1;
         g.party[0] = nincada;
         g.grant_exp_from_foes(&[("RATTATA".into(), 3, vec![0usize])], false);
-        assert_eq!(g.party[0].species, "NINJASK", "nincada evolves at 20");
+        // The evolution itself is only banked by the battle (M822): the
+        // species is still NINCADA until the scene after the fight confirms.
+        assert_eq!(g.party[0].species, "NINCADA", "the scene has not run yet");
+        assert_eq!(
+            g.pending_evolutions,
+            vec![(0usize, "NINCADA".into(), "NINJASK".into())],
+            "the level-up banked the evolution"
+        );
         assert_eq!(g.party.len(), 2, "the shell joins");
         assert_eq!(g.party[1].species, "SHEDINJA");
-        // The shell copies the evolved body then recomputes (Wonder Guard
-        // comes with the species; held item cleared by CreateShedinja).
+        // The shell is copied from the leveled-up body and recomputed as
+        // SHEDINJA (Wonder Guard comes with the species; the held item is
+        // cleared by CreateShedinja). It joins before the scene runs — the
+        // ROM's CreateShedinja fires from inside the scene itself, a
+        // post-early-game ordering difference the port keeps for now.
         assert_eq!(g.party[1].level, 20);
         assert_eq!(g.party[1].held_item, None);
         // The NINJASK's own level-up learn waits for the player (the summary's
@@ -30705,6 +30797,16 @@ mod tests {
             "{:?}",
             g.notice
         );
+        // With the queue drained the scene takes the field and the species
+        // flips when it confirms.
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        assert!(g.evolution_scene.is_some(), "the banked scene starts");
+        assert_eq!(g.party[0].species, "NINCADA", "still the old form");
+        finish_evolution(&mut g);
+        assert_eq!(g.party[0].species, "NINJASK", "nincada evolves at 20");
+        assert!(g.pending_evolutions.is_empty(), "nothing left owed");
         // Full party: no shell.
         let mut g2 = game_on("Route1", 10, 6);
         let mut n2 = firered_data::Mon::new(&g2.pokedex, "NINCADA", 19, &["SCRATCH"]);
@@ -30716,6 +30818,86 @@ mod tests {
         g2.grant_exp_from_foes(&[("RATTATA".into(), 3, vec![0usize])], false);
         assert_eq!(g2.party.len(), 6, "party stays full");
         assert!(g2.party.iter().all(|m| m.species != "SHEDINJA"));
+    }
+
+    /// M822: an evolution owed by a level-up plays its own scene *after* the
+    /// battle (`gLeveledUpInBattle` → `TryEvolvePokemon`,
+    /// src/battle_main.c:3861-3903) instead of a silent species swap — the
+    /// field waits on the scene, and the species flips only when it confirms.
+    #[test]
+    fn battle_level_up_evolution_plays_after_the_fight() {
+        let mut g = game_on("Route1", 10, 6);
+        let gr = firered_data::Growth::load();
+        // CHARMANDER evolves at 16; park it one exp point below 17.
+        let mut mon =
+            firered_data::Mon::new(&g.pokedex, "CHARMANDER", 16, &["SCRATCH"]);
+        mon.exp = gr.exp_for_level("CHARMANDER", 17) - 1;
+        g.party[0] = mon;
+        g.grant_exp_from_foes(&[("RATTATA".into(), 20, vec![0usize])], false);
+        assert_eq!(g.party[0].level, 17, "the level came through");
+        assert_eq!(g.party[0].species, "CHARMANDER", "not evolved in place");
+        assert_eq!(
+            g.pending_evolutions,
+            vec![(0usize, "CHARMANDER".into(), "CHARMELEON".into())],
+            "the battle banked the evolution"
+        );
+        // The field hands the frame over on the next update.
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        assert!(g.evolution_scene.is_some(), "the scene took the field");
+        assert_eq!(g.party[0].species, "CHARMANDER", "still the old form");
+        assert!(
+            g.pending_evolutions.is_empty(),
+            "the bit is spent when the scene starts"
+        );
+        finish_evolution(&mut g);
+        assert_eq!(g.party[0].species, "CHARMELEON", "the scene did the swap");
+        assert!(g.dex_caught.iter().any(|s| s == "CHARMELEON"), "dex logs it");
+        assert!(
+            g.notice.as_deref().unwrap_or("").contains("Congratulations!"),
+            "{:?}",
+            g.notice
+        );
+    }
+
+    /// …and `0x81` really is the cancelable kind: a B press after the window
+    /// opens leaves the old form (`EvolutionScene(..., 0x81, i)` — `canStopEvo`
+    /// is nonzero, and the check only fires inside
+    /// `EVOSTATE_WAIT_CYCLE_MON_SPRITE`, src/evolution_scene.c:655-667).
+    #[test]
+    fn battle_level_up_evolution_can_be_stopped() {
+        let mut g = game_on("Route1", 10, 6);
+        let gr = firered_data::Growth::load();
+        let mut mon =
+            firered_data::Mon::new(&g.pokedex, "CHARMANDER", 16, &["SCRATCH"]);
+        mon.exp = gr.exp_for_level("CHARMANDER", 17) - 1;
+        g.party[0] = mon;
+        g.grant_exp_from_foes(&[("RATTATA".into(), 20, vec![0usize])], false);
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        let scene = g.evolution_scene.as_ref().expect("the scene started");
+        assert!(!scene.force, "a level-up evolution is the stopable kind");
+        // The intro runs, then the window opens 60 frames into the spin.
+        let idle_input = InputState::new();
+        for _ in 0..220 {
+            g.tick_evolution(&idle_input);
+        }
+        assert!(g.evolution_scene.is_some(), "still spinning");
+        init_keys();
+        input.begin_frame();
+        input.press(GbButton::B);
+        read_keys(&input);
+        g.tick_evolution(&input);
+        assert!(g.evolution_scene.is_none(), "the scene ended");
+        assert_eq!(g.party[0].species, "CHARMANDER", "the form stayed");
+        assert!(g.pending_evolutions.is_empty(), "the bit was spent");
+        assert!(
+            g.notice.as_deref().unwrap_or("").contains("stopped evolving"),
+            "{:?}",
+            g.notice
+        );
     }
 
     /// A mid-battle capture registers the Pokédex (the caught check reads
@@ -38458,7 +38640,7 @@ mod tests {
         }
         assert!(g.battle.is_none(), "Blaine battle must finish");
         assert!(g.defeated_trainers.iter().any(|t| t == "LEADER_BLAINE"));
-        dismiss_learn_prompt(&mut g);
+        settle_field(&mut g);
         // M588: his own event script runs after the battle now
         // (`CinnabarIsland_Gym_EventScript_DefeatedBlaine` → badge + `GiveTM38`),
         // so page its boxes out before walking away.
@@ -38617,10 +38799,11 @@ mod tests {
         assert!(g.battle.is_none(), "rival battle must finish");
         // The row's tail: his post-battle box, `SE_WARP_IN` and the warp-out
         // (`removeobject`), which is what hands the field back.
+        settle_field(&mut g);
         let _ = drive_scene(&mut g, 900);
         assert!(g.defeated_trainers.iter().any(|t| t == "RIVAL_SILPH_CHARMANDER"));
         assert!(!on_field(&g).any(|n| n.sprite_name == "blue"), "rival left");
-        dismiss_learn_prompt(&mut g);
+        settle_field(&mut g);
         // Silph employee at (0,7): one-time LAPRAS Lv25.
         g.teleport(1, 7);
         press(&mut g, GbButton::Left);
@@ -38680,7 +38863,9 @@ mod tests {
         }
         assert!(g.battle.is_none(), "Giovanni battle must finish");
         // The row's tail (`msgbox`, `fadescreen`, the three `removeobject`s and
-        // the Saffron flags) still holds the field — drive it out first.
+        // the Saffron flags) still holds the field — drive it out first, after
+        // any evolution the win banked (M822) and its own box paged out.
+        settle_field(&mut g);
         let _ = drive_scene(&mut g, 900);
         assert!(g.defeated_trainers.iter().any(|t| t == "BOSS_GIOVANNI_2"));
         assert!(!on_field(&g).any(|n| n.sprite_name == "giovanni"), "Giovanni left");
@@ -45984,6 +46169,7 @@ mod tests {
                 }
             }
             assert!(g.battle.is_none(), "{tid} battle finishes");
+            settle_field(&mut g);
         }
         assert!(
             g.story_flags.iter().any(|f| f == "bikers_gone"),
@@ -48460,7 +48646,7 @@ mod tests {
             }
         }
         assert!(g.battle.is_none(), "Lorelei battle must finish");
-        dismiss_learn_prompt(&mut g);
+        settle_field(&mut g);
         // North ladder (6,2): Bruno room.
         g.teleport(6, 3);
         step(&mut g, GbButton::Up, STEP);
@@ -59113,6 +59299,37 @@ impl FireRedGame {
         // Egg-hatch cutscene owns the frame (daycare.c's CB2_EggHatch_1).
         if self.egg_hatch.is_some() && self.tick_egg_hatch(input) {
             return;
+        }
+
+        // `TryEvolvePokemon` (src/battle_main.c:3882-3903): after the battle's
+        // fade — and after any level-up learn the battle still owed the
+        // player — each mon that leveled up and has an evolution plays its own
+        // scene, one at a time, with the field waiting on each
+        // (`WaitForEvoSceneToFinish`). The bit is only set on a *won* battle.
+        if self.evolution_scene.is_none()
+            && self.battle.is_none()
+            && self.double_battle.is_none()
+            && self.pending_learns.is_empty()
+            && !self.pending_evolutions.is_empty()
+        {
+            let (idx, from, to) = self.pending_evolutions.remove(0);
+            // The mon is looked up again: a trade or a release between the
+            // battle and the scene would have taken it away.
+            if self.party.get(idx).map(|m| m.species == from).unwrap_or(false) {
+                self.evolution_scene = Some(EvolutionScene {
+                    idx,
+                    from,
+                    to,
+                    // `EvolutionScene(&gPlayerParty[i], species, 0x81, i)`:
+                    // the third argument is `canStopEvo`, and 0x81 is nonzero
+                    // — a battle level-up can still be stopped with B.
+                    force: false,
+                    consume_item: None,
+                    pre_text: None,
+                    phase: 0,
+                    t: 0,
+                });
+            }
         }
 
         // Evolution cutscene owns the frame (evolution_scene.c).
