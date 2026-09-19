@@ -17158,6 +17158,23 @@ money: 3000,
         // The gym's own lock flag: the cans' scripts set
         // `FLAG_FOUND_BOTH_VERMILION_GYM_SWITCHES` (M760), and
         // `vermilion_solved` reads the port's spelling alongside it.
+        // The size recorders (M774): the corpus scripts set their own flag
+        // names (`FLAG_GOT_SUPER_ROD`, `FLAG_GOT_RECORD_SETTING_MAGIKARP`,
+        // `FLAG_GOT_NEST_BALL_FROM_WATER_PATH_HOUSE_1`) while the port's
+        // hand-written paths and the wall charts read the lowercase spellings
+        // — the two have to move together.
+        for (upper, lower) in [
+            ("FLAG_GOT_SUPER_ROD", "rod_super"),
+            ("FLAG_GOT_RECORD_SETTING_MAGIKARP", "got_record_setting_magikarp"),
+            (
+                "FLAG_GOT_NEST_BALL_FROM_WATER_PATH_HOUSE_1",
+                "got_nest_ball_from_water_path_house_1",
+            ),
+        ] {
+            if flag == upper && !self.story_flags.iter().any(|f| f == lower) {
+                self.story_flags.push(lower.into());
+            }
+        }
         if flag == "FLAG_FOUND_BOTH_VERMILION_GYM_SWITCHES"
             && !self
                 .story_flags
@@ -19715,6 +19732,61 @@ money: 3000,
                     .unwrap_or_default();
                 self.script_strings[0] = now.clone();
                 u16::from(now != old)
+            }
+            // ── M774: the size recorders' own batch (src/pokemon_size_record.c)
+            // ──
+            // `CompareMagikarpSize` / `CompareHeracrossSize` (:186-191,
+            // :167-172): the mon `gSpecialVar_Result` names — the script's own
+            // `copyvar VAR_RESULT, VAR_0x8004` after `ChoosePartyMon` — against
+            // the record var, answered in the scripts' own numbering
+            // (`CompareMonSize`, :104-144): 0 = the slot is out of range,
+            // 1 = wrong species or an egg, 2 = smaller, 3 = a new record
+            // (which also writes the record back), 4 = a tie.
+            "CompareMagikarpSize" | "CompareHeracrossSize" => {
+                let keeper = if name == "CompareHeracrossSize" {
+                    firered_data::size_record::HERACROSS_KEEPER
+                } else {
+                    firered_data::size_record::MAGIKARP_KEEPER
+                };
+                let slot = self.vars.get("VAR_RESULT") as usize;
+                let Some(member) = self.party.get(slot).cloned() else {
+                    // `CompareMonSize`'s own `slot >= PARTY_SIZE` arm.
+                    return Some(0);
+                };
+                let record = self.vars.get(keeper.record_var);
+                let (verdict, stored, new_text, old_text) =
+                    firered_data::size_record::compare(keeper, &member, record);
+                if verdict == firered_data::size_record::Verdict::NewRecord {
+                    self.vars.set(keeper.record_var, stored);
+                }
+                // `CompareMonSize`'s own two prints (:127-128): `gStringVar3`
+                // is the *old* size and `gStringVar2` the new one — the boxes
+                // behind it read both (`…_WhoaXInchesTakeThis` prints
+                // `{STR_VAR_2}`, the tie and "smaller" lines print either).
+                self.script_strings[1] = new_text;
+                self.script_strings[2] = old_text;
+                match verdict {
+                    firered_data::size_record::Verdict::WrongMon => 1,
+                    firered_data::size_record::Verdict::Smaller => 2,
+                    firered_data::size_record::Verdict::NewRecord => 3,
+                    firered_data::size_record::Verdict::Tie => 4,
+                }
+            }
+            // `GetMagikarpSizeRecordInfo` / `GetHeracrossSizeRecordInfo`
+            // (:179-184, :160-165 → `GetMonSizeRecordInfo`, :147-153):
+            // `gStringVar1` = the species' own name and `gStringVar3` = the
+            // record's size text, which is what the greeting reads.
+            "GetMagikarpSizeRecordInfo" | "GetHeracrossSizeRecordInfo" => {
+                let keeper = if name == "GetHeracrossSizeRecordInfo" {
+                    firered_data::size_record::HERACROSS_KEEPER
+                } else {
+                    firered_data::size_record::MAGIKARP_KEEPER
+                };
+                let record = self.vars.get(keeper.record_var);
+                self.script_strings[0] = keeper.species.to_string();
+                self.script_strings[2] =
+                    firered_data::size_record::record_size_text(keeper, record);
+                0
             }
             // ── M771: the MOVE DELETER's own batch (data/maps/FuchsiaCity_House3/
             // scripts.inc) ──
@@ -34103,6 +34175,10 @@ mod tests {
             // M773: the boulder's own encounter roll (it parks the run on the
             // battle, so it is an inline special like `StartOldManTutorialBattle`).
             "RockSmashWildEncounter",
+            // M774: the size recorders' four (`CompareMagikarpSize` and
+            // friends answer through `value_special`).
+            "GetMagikarpSizeRecordInfo",
+            "GetHeracrossSizeRecordInfo",
             "CreateInGameTradePokemon",
             "DoInGameTradeScene",
             "DrawSeagallopDestinationMenu",
@@ -38641,10 +38717,14 @@ mod tests {
         press(&mut g1, GbButton::Up);
         press(&mut g1, GbButton::A);
         assert!(g1.bag.count("GOOD_ROD") == 1);
-        // Super Rod from the Route 12 fishing house.
+        // Super Rod from the Route 12 fishing house — his corpus script asks
+        // "Do you like to fish?" (`MSGBOX_YESNO`) before handing it over.
         let mut g2 = game_on("Route12_FishingHouse", 4, 5);
         press(&mut g2, GbButton::Up);
         press(&mut g2, GbButton::A);
+        until_choice(&mut g2);
+        press(&mut g2, GbButton::A); // YES
+        idle_frames(&mut g2, 1); // the branch lands the rod on the next frame
         assert!(g2.bag.count("SUPER_ROD") == 1);
         // Fish off the Vermilion dock: land (1,1), open water below (1,2).
         // The rod is a bag action, though — A on the water is not a cast
@@ -49947,15 +50027,16 @@ mod tests {
         assert_eq!(g.berry_powder, 0, "no Berry Crush in this world");
     }
 
-    /// The Route 12 fishing house (`Route12_FishingHouse/scripts.inc:30-100`):
-    /// the FISHING GURU's brother measures the party's MAGIKARP
-    /// (`CompareMagikarpSize`, src/pokemon_size_record.c:104-144), keeps the
-    /// biggest one in `VAR_MAGIKARP_SIZE_RECORD` and pays a NET BALL for a
-    /// new record; the chart on the wall prints it.
+    /// The Route 12 fishing house (`Route12_FishingHouse/scripts.inc:30-100`)
+    /// runs from the corpus now (M774): the FISHING GURU's brother measures
+    /// the party's MAGIKARP (`GetMagikarpSizeRecordInfo` + `ChoosePartyMon` +
+    /// `CompareMagikarpSize`), keeps the biggest one in
+    /// `VAR_MAGIKARP_SIZE_RECORD` and pays a NET BALL for a new record; the
+    /// chart on the wall prints it.
     #[test]
     fn magikarp_size_record_flow() {
         let mut g = game_on("Route12_FishingHouse", 4, 5);
-        g.story_flags.push("rod_super".into());
+        g.set_flag("FLAG_GOT_SUPER_ROD"); // the corpus flag the script reads
 
         // The chart starts blank (`…_MagikarpRecordSign`).
         g.teleport(9, 2);
@@ -49965,13 +50046,55 @@ mod tests {
         assert!(blank.contains("It's a blank chart of some sort."), "{blank}");
         close_dialogue(&mut g);
 
+        /// Talk to him with the party as it stands, walk the measuring page
+        /// onto `want` and page the whole scene out; every box is collected.
+        fn measure(g: &mut FireRedGame, want: usize, boxes: &mut Vec<String>) {
+            press(g, GbButton::A);
+            let mut on_page = false;
+            let mut picked = false;
+            for _ in 0..600 {
+                if let Some(d) = g.dialogue.as_ref() {
+                    let text = d.text();
+                    if !boxes.contains(&text) {
+                        boxes.push(text);
+                    }
+                }
+                if g.menu.is_some() {
+                    if !on_page {
+                        on_page = true;
+                        pump_menu_entry(g);
+                        continue;
+                    }
+                    if !picked {
+                        if g.menu.as_ref().is_some_and(|m| m.party_cursor != want) {
+                            press(g, GbButton::Down);
+                            continue;
+                        }
+                        picked = true;
+                        press(g, GbButton::A);
+                        continue;
+                    }
+                }
+                if g.script_run.is_none() && g.dialogue.is_none() && g.menu.is_none() {
+                    break;
+                }
+                if g.dialogue.is_some() {
+                    press(g, GbButton::A);
+                } else {
+                    idle_frames(g, 1);
+                }
+            }
+        }
+
         // No MAGIKARP in the party: he asks for one.
         g.teleport(4, 5);
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
-        let none = g.dialogue.as_ref().unwrap().text();
-        assert!(none.contains("Try fishing with the SUPER ROD"), "{none}");
-        close_dialogue(&mut g);
+        press(&mut g, GbButton::Up); // face him at (4,4)
+        let mut boxes = Vec::new();
+        measure(&mut g, 0, &mut boxes);
+        assert!(
+            boxes.iter().any(|t| t.contains("Try fishing with the SUPER ROD")),
+            "{boxes:?}"
+        );
 
         // A big MAGIKARP: personality 0x1234, perfect IVs → hash 0x3412 =
         // 13,330 → 30.3 inches. A new record, and the NET BALL with it.
@@ -49980,17 +50103,14 @@ mod tests {
         karp.ivs = [15; 6];
         karp.hp = karp.max_hp;
         g.party = vec![karp];
-        press(&mut g, GbButton::A);
-        // The measuring greeting rides the party screen's own message
-        // (`special ChoosePartyMon`), with {PLAYER} expanded.
-        let greet = g.menu.as_ref().expect("the party pick").message.clone();
-        assert!(greet.contains("Allow me to see it, quick!"), "{greet}");
-        assert!(greet.contains("RED"), "the {{PLAYER}} token expands: {greet}");
-        press(&mut g, GbButton::A); // pick the lead
-        let whoa = g.dialogue.as_ref().unwrap().text();
-        assert!(whoa.contains("Whoa!"), "{whoa}");
-        assert!(whoa.contains("30.3 inches!"), "{whoa}");
-        assert!(whoa.contains("look forward to seeing greater"), "{whoa}");
+        let mut boxes = Vec::new();
+        measure(&mut g, 0, &mut boxes);
+        let all = boxes.join(" | ");
+        assert!(all.contains("Allow me to see it, quick!"), "{all}");
+        assert!(all.contains("RED"), "the {{PLAYER}} token expands: {all}");
+        assert!(all.contains("Whoa!"), "{all}");
+        assert!(all.contains("30.3 inches!"), "{all}");
+        assert!(all.contains("look forward to seeing greater"), "{all}");
         assert_eq!(g.bag.count("NET_BALL"), 1, "a new record pays");
         assert_eq!(
             g.vars.get(firered_data::size_record::MAGIKARP_RECORD_VAR),
@@ -49998,16 +50118,14 @@ mod tests {
             "the record var keeps the hash, not the size"
         );
         assert!(g.story_flags.iter().any(|f| f == "got_record_setting_magikarp"));
-        close_dialogue(&mut g);
 
         // The same monster again: the tie line, no second reward.
-        press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A);
-        let tie = g.dialogue.as_ref().unwrap().text();
-        assert!(tie.contains("This is the same size as the one"), "{tie}");
-        assert!(tie.contains("30.3 inches?"), "{tie}");
+        let mut boxes = Vec::new();
+        measure(&mut g, 0, &mut boxes);
+        let all = boxes.join(" | ");
+        assert!(all.contains("This is the same size as the one"), "{all}");
+        assert!(all.contains("30.3 inches?"), "{all}");
         assert_eq!(g.bag.count("NET_BALL"), 1, "no second NET BALL");
-        close_dialogue(&mut g);
 
         // A small one (hash 0 → 10.2 inches) does not measure up.
         let mut small = firered_data::Mon::new(&g.pokedex, "MAGIKARP", 20, &["SPLASH"]);
@@ -50015,28 +50133,24 @@ mod tests {
         small.ivs = [0; 6];
         small.hp = small.max_hp;
         g.party = vec![small];
-        press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A);
-        let small_line = g.dialogue.as_ref().unwrap().text();
-        assert!(small_line.contains("This one is 10.2 inches long"), "{small_line}");
-        assert!(small_line.contains("30.3-inch one you brought before"), "{small_line}");
-        close_dialogue(&mut g);
+        let mut boxes = Vec::new();
+        measure(&mut g, 0, &mut boxes);
+        let all = boxes.join(" | ");
+        assert!(all.contains("This one is 10.2 inches long"), "{all}");
+        assert!(all.contains("30.3-inch one you brought before"), "{all}");
 
-        // A party with a MAGIKARP in it opens the measuring screen, and
-        // picking something else is turned away (`…_NotMagikarp`).
+        // Picking something that is not a MAGIKARP is turned away
+        // (`…_NotMagikarp`): the party page's second row.
         g.party.push(firered_data::Mon::new(
             &g.pokedex,
             "CHARMANDER",
             5,
             &["SCRATCH"],
         ));
-        press(&mut g, GbButton::A);
-        assert_eq!(g.menu.as_ref().unwrap().party_cursor, 0);
-        press(&mut g, GbButton::Down); // the CHARMANDER in slot 2
-        press(&mut g, GbButton::A);
-        let wrong = g.dialogue.as_ref().unwrap().text();
-        assert!(wrong.contains("doesn't look much like"), "{wrong}");
-        close_dialogue(&mut g);
+        let mut boxes = Vec::new();
+        measure(&mut g, 1, &mut boxes);
+        let all = boxes.join(" | ");
+        assert!(all.contains("doesn't look much like"), "{all}");
 
         // …and the chart now carries the record.
         g.teleport(9, 2);
@@ -50053,29 +50167,97 @@ mod tests {
     #[test]
     fn heracross_size_record_flow() {
         let mut g = game_on("SixIsland_WaterPath_House1", 3, 5);
-        press(&mut g, GbButton::Up); // the BEAUTY at (3,4)
-        press(&mut g, GbButton::A);
-        let none = g.dialogue.as_ref().unwrap().text();
-        assert!(none.contains("Love it, need it, HERACROSS!"), "{none}");
-        close_dialogue(&mut g);
 
+        /// Same page-walking driver as the MAGIKARP scene above: talk, walk
+        /// the measuring page onto `want`, then page the whole scene out.
+        fn measure(g: &mut FireRedGame, want: usize, boxes: &mut Vec<String>) {
+            press(g, GbButton::A);
+            let mut on_page = false;
+            let mut picked = false;
+            for _ in 0..600 {
+                if let Some(d) = g.dialogue.as_ref() {
+                    let text = d.text();
+                    if !boxes.contains(&text) {
+                        boxes.push(text);
+                    }
+                }
+                if g.menu.is_some() {
+                    if !on_page {
+                        on_page = true;
+                        pump_menu_entry(g);
+                        continue;
+                    }
+                    if !picked {
+                        if g.menu.as_ref().is_some_and(|m| m.party_cursor != want) {
+                            press(g, GbButton::Down);
+                            continue;
+                        }
+                        picked = true;
+                        press(g, GbButton::A);
+                        continue;
+                    }
+                }
+                if g.script_run.is_none() && g.dialogue.is_none() && g.menu.is_none() {
+                    break;
+                }
+                if g.dialogue.is_some() {
+                    press(g, GbButton::A);
+                } else {
+                    idle_frames(g, 1);
+                }
+            }
+        }
+
+        press(&mut g, GbButton::Up); // the BEAUTY at (3,4)
+        let mut boxes = Vec::new();
+        measure(&mut g, 0, &mut boxes);
+        assert!(
+            boxes
+                .iter()
+                .any(|t| t.contains("Love it, need it, HERACROSS!")),
+            "{boxes:?}"
+        );
+
+        // A big HERACROSS: personality 0x1234, perfect IVs → hash 0x3412 =
+        // 13,330 → 50.5 inches. A new record, and the NEST BALL with it.
         let mut bug = firered_data::Mon::new(&g.pokedex, "HERACROSS", 20, &["TACKLE"]);
         bug.personality = 0x1234;
         bug.ivs = [15; 6];
         bug.hp = bug.max_hp;
         g.party = vec![bug];
-        press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A);
-        let line = g.dialogue.as_ref().unwrap().text();
-        assert!(line.contains("Eeeek, it's 50.5 inches!"), "{line}");
-        assert!(line.contains("You deserve a reward!"), "{line}");
-        assert!(line.contains("much, much bigger"), "{line}");
-        assert_eq!(g.bag.count("NEST_BALL"), 1);
+        let mut boxes = Vec::new();
+        measure(&mut g, 0, &mut boxes);
+        let all = boxes.join(" | ");
+        assert!(all.contains("That's a HERACROSS!"), "{all}");
+        assert!(all.contains("may I measure how"), "{all}");
+        assert!(all.contains("Eeeek, it's 50.5 inches!"), "{all}");
+        assert!(all.contains("You deserve a reward!"), "{all}");
+        assert!(all.contains("much, much bigger"), "{all}");
+        assert_eq!(g.bag.count("NEST_BALL"), 1, "a new record pays");
         assert_eq!(
             g.vars.get(firered_data::size_record::HERACROSS_RECORD_VAR),
-            13_330
+            13_330,
+            "the record var keeps the hash, not the size"
         );
-        close_dialogue(&mut g);
+        assert!(
+            g.story_flags
+                .iter()
+                .any(|f| f == "got_nest_ball_from_water_path_house_1")
+        );
+
+        // A smaller one afterwards prints both numbers and pays nothing
+        // (`…_ItsXInchesYInchesWasBiggest`).
+        let mut tiny = firered_data::Mon::new(&g.pokedex, "HERACROSS", 20, &["TACKLE"]);
+        tiny.personality = 0;
+        tiny.ivs = [0; 6];
+        tiny.hp = tiny.max_hp;
+        g.party = vec![tiny];
+        let mut boxes = Vec::new();
+        measure(&mut g, 0, &mut boxes);
+        let all = boxes.join(" | ");
+        assert!(all.contains("Oh, it's just 17.1 inches"), "{all}");
+        assert!(all.contains("It was 50.5 inches, the biggest"), "{all}");
+        assert_eq!(g.bag.count("NEST_BALL"), 1, "no second NEST BALL");
 
         // The wall chart follows the same flag.
         g.teleport(9, 2);
@@ -58754,6 +58936,13 @@ impl FireRedGame {
                     return;
                 }
                 if self.npcs[i].script == "Route12_FishingHouse_EventScript_FishingGuruBrother" {
+                    // The corpus script drives him now (M774: the SUPER ROD
+                    // gift, `GetMagikarpSizeRecordInfo`, `ChoosePartyMon`,
+                    // `CompareMagikarpSize` and the NET BALL for a record);
+                    // the hand-written branch below stays as the fallback.
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     if !self.story_flags.iter().any(|f| f == "rod_super") {
                         if !self.give_item_or(
                             "SUPER_ROD",
@@ -58786,6 +58975,11 @@ impl FireRedGame {
                 // (`SixIsland_WaterPath_House1/scripts.inc:3-31`): the same
                 // measuring scene, with a NEST BALL for a new record.
                 if self.npcs[i].script == "SixIsland_WaterPath_House1_EventScript_Beauty" {
+                    // The corpus script drives her too (M774); the hand-written
+                    // branch below stays as the fallback.
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     if !self.party.iter().any(|m| m.species == "HERACROSS") {
                         self.vars.set("VAR_TEMP_1", 0);
                         self.say_branch_line("SixIsland_WaterPath_House1_EventScript_NoHeracrossInParty");
