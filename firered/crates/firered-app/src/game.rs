@@ -18147,9 +18147,19 @@ money: 3000,
         if script.starts_with("Route24_EventScript_RocketTrigger") {
             return self.rocket_bridge_walk_on();
         }
-        // Route 22's rival (`Route22/scripts.inc:4-45`): the early one waits
-        // while VAR_MAP_SCENE_ROUTE22 reads 1, the late (post-Giovanni) one at
-        // 3; both walk in, fight and set the var forward.
+        // Route 22's rival (`Route22/scripts.inc:4-45` early, :155-198 late):
+        // the six approach rows — the early three while VAR_MAP_SCENE_ROUTE22
+        // reads 1, the late three at 3 — run from the compiled trigger table
+        // now (M780). Each row's `setobjectxyperm` + `addobject` bring him on,
+        // the `VAR_TEMP_1` pick chooses his walk-in, `VAR_STARTER_MON` picks the
+        // battle (`trainerbattle_earlyrival`), and the exit movement +
+        // `setvar VAR_MAP_SCENE_ROUTE22, 2/4` closes the scene. The
+        // hand-written pair below stays as the fallback.
+        if self.map.name() == "Route22"
+            && firered_data::object_scripts::is_trigger_runnable(script)
+        {
+            return self.start_script(script, None);
+        }
         if script.starts_with("Route22_EventScript_EarlyRivalTrigger") {
             return self.route22_rival_walk_on(false);
         }
@@ -22156,8 +22166,6 @@ money: 3000,
         // facing a wall; in FRLG his challenge steps you as you climb the
         // cabin stairs — face him down the approach corridor.
         ("SSAnne_2F_Corridor", 30, 2, "RIVAL_SS_ANNE_CHARMANDER", Direction::Down, 2),
-        // Route 22 rival (scriptless): watches Route 2 from the north edge.
-        ("Route22", 25, 4, "RIVAL_ROUTE22_EARLY_CHARMANDER", Direction::Down, 2),
         // League champion (scriptless): Blue waits at the top of the tower.
         ("PokemonLeague_ChampionsRoom", 6, 8, "CHAMPION_FIRST_CHARMANDER", Direction::Down, 2),
         // Rocket Hideout B4F Giovanni (script bound): the Silph Scope lands
@@ -35738,13 +35746,20 @@ mod tests {
     /// Route 22 rival battle + Viridian Gym Giovanni fight.
     #[test]
     fn route22_rival_and_giovanni() {
-        // Rival on Route 22 (story binding, leaves after defeat).
-        let mut g = game_on("Route22", 25, 6);
+        // Rival on Route 22: his own trigger row now (M780) walks him in —
+        // `addobject` + the approach movement + the intro box — and the battle
+        // comes from the script's own `VAR_STARTER_MON` branch.
+        let mut g = game_on("Route22", 33, 7);
         let mut input = InputState::new();
-        input.begin_frame();
-        g.update(&input);
-        pump_sight(&mut g);
-        let b = g.battle.as_ref().expect("rival sight battle on Route22");
+        g.vars.set("VAR_MAP_SCENE_ROUTE22", 1);
+        step(&mut g, GbButton::Up, STEP); // onto the (33,6) row
+        for _ in 0..600 {
+            if g.battle.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        let b = g.battle.as_ref().expect("the rival's row starts his battle");
         assert_eq!(b.trainer_id.as_deref(), Some("RIVAL_ROUTE22_EARLY_CHARMANDER"));
         if let Some(b) = g.battle.as_mut() {
             b.player.level = 15;
@@ -35764,6 +35779,9 @@ mod tests {
             }
         }
         assert!(g.battle.is_none(), "rival battle must finish");
+        // The row's tail: his post-battle box, the exit walk (`MUS_RIVAL_EXIT`)
+        // and the `removeobject`.
+        let _ = drive_scene(&mut g, 900);
         assert!(!on_field(&g).any(|n| n.sprite_name == "blue"), "rival left");
         // Viridian Gym: Giovanni (badge gate: preseed the other seven wins).
         let mut g2 = game_on("ViridianCity", 36, 11);
@@ -47187,19 +47205,70 @@ mod tests {
         assert!(g.battle.is_none());
         g.vars.set("VAR_MAP_SCENE_ROUTE22", 1);
         step(&mut g, GbButton::Up, STEP); // onto (33,6)
-        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("challenged"), "{text}");
-        for _ in 0..30 {
+        // His own trigger row now (M780): `playbgm` + `addobject` + the walk-in
+        // run before the intro box, and the battle comes from
+        // `trainerbattle_earlyrival`'s `VAR_STARTER_MON` branch.
+        let mut said: Vec<String> = Vec::new();
+        for _ in 0..600 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text().to_string();
+                if said.last() != Some(&t) {
+                    said.push(t);
+                }
+            }
             if g.battle.is_some() {
                 break;
             }
             press(&mut g, GbButton::A);
         }
+        let all = said.join(" | ");
+        assert!(all.contains("You're off to the POKéMON LEAGUE"), "{all}");
+        assert!(all.contains("did your POKéMON get"), "{all}");
         assert!(g
             .battle
             .as_ref()
             .and_then(|b| b.trainer_id.clone())
             .is_some_and(|t| t.starts_with("RIVAL_ROUTE22_EARLY")), "early rival battles");
+        // Win it and let the row finish: his exit walk, the `removeobject` and
+        // `setvar VAR_MAP_SCENE_ROUTE22, 2` all belong to the script.
+        if let Some(b) = g.battle.as_mut() {
+            b.enemy.hp = 1;
+            b.player.level = 30;
+            b.player.max_hp = 90;
+            b.player.hp = 90;
+            b.player.attack = 90;
+            b.player.speed = 90;
+            b.debug_weaken_enemies(1);
+        }
+        for _ in 0..3000 {
+            press(&mut g, GbButton::A);
+            if g.battle.is_none() {
+                break;
+            }
+        }
+        assert!(g.battle.is_none(), "the early rival battle ends");
+        let _ = drive_scene(&mut g, 900);
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_ROUTE22"),
+            2,
+            "the row's own `setvar` ran"
+        );
+        assert!(g.script_run.is_none(), "the row is over");
+        // The late row (after GIOVANNI's fall) is the same scene off var 3.
+        let mut g2 = game_on("Route22", 33, 7);
+        g2.vars.set("VAR_MAP_SCENE_ROUTE22", 3);
+        step(&mut g2, GbButton::Up, STEP); // onto (33,6)
+        for i in 0..600 {
+            if g2.battle.is_some() {
+                break;
+            }
+            press(&mut g2, GbButton::A);
+        }
+        assert_eq!(
+            g2.battle.as_ref().and_then(|b| b.trainer_id.clone()).as_deref(),
+            Some("RIVAL_ROUTE22_LATE_CHARMANDER"),
+            "the late row's own `VAR_STARTER_MON` branch"
+        );
         // Cerulean's grunt steps out of the yard — his own trigger row now
         // (M779), so the turn-in-place pair runs before the intro box.
         let mut g2 = game_on("CeruleanCity", 33, 8);
