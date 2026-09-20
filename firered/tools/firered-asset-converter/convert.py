@@ -3642,6 +3642,76 @@ def extract_gf_scene(ref: Path, dest: Path) -> None:
     )
     extract_scene1(ref, dest)
     extract_scene2(ref, dest)
+    extract_scene3(ref, dest)
+
+
+def _jasc_palette(path: Path) -> list:
+    """A JASC-PAL file -> 16-colour-or-longer list of *shown* colours: the build
+    truncates each channel to five bits (`gbagfx`) and the LCD expands it back."""
+    lines = [l.strip() for l in path.read_text().splitlines() if l.strip()]
+    n = int(lines[2])
+    out = []
+    for line in lines[3:3 + n]:
+        r, g, b = (int(v) for v in line.split())
+        out.append(tuple(((v >> 3) << 3) | ((v >> 3) >> 2) for v in (r, g, b)))
+    return out
+
+
+def _png_palette(path: Path) -> list:
+    """A sheet's own palette, through the same 8 -> 5 -> 8 bit round trip."""
+    img = Image.open(path)
+    raw = img.getpalette() or []
+    return [tuple(((v >> 3) << 3) | ((v >> 3) >> 2) for v in raw[i * 3:i * 3 + 3])
+            for i in range(len(raw) // 3)]
+
+
+def _paletted_strip(img: Image.Image, tilemap: bytes, width: int, height: int,
+                    banks: dict, tw: int) -> bytes:
+    """A tilemap's rows 0..height-1 as a `width`-wide RGBA strip. Each entry's
+    palette bank picks its 16-colour palette out of `banks`; index 0 stays
+    transparent (the layer behind shows through)."""
+    out = bytearray(width * height * 4)
+    for ty in range(height // 8):
+        for tx in range(width // 8):
+            i = (ty * 32 + tx) * 2
+            if i + 2 > len(tilemap):
+                continue
+            e = int.from_bytes(tilemap[i:i + 2], "little")
+            idx = e & 0x3FF
+            hf, vf = e & 0x400, e & 0x800
+            pal = banks.get((e >> 12) & 0xF)
+            if pal is None:
+                continue
+            sx, sy = (idx % tw) * 8, (idx // tw) * 8
+            if sy + 8 > img.height or sx + 8 > img.width:
+                continue
+            for y in range(8):
+                yy = ty * 8 + y
+                for x in range(8):
+                    v = img.getpixel((sx + (7 - x if hf else x), sy + (7 - y if vf else y)))
+                    o = (yy * width + tx * 8 + x) * 4
+                    if v == 0:
+                        continue
+                    r, g, b = pal[v]
+                    out[o:o + 4] = bytes((r, g, b, 255))
+    return bytes(out)
+
+
+def _sprite_sheet(path: Path, pal: list, fw: int, fh: int, frames: int) -> bytes:
+    """A sprite sheet's `frames` animation frames (stacked vertically) -> one
+    RGBA sheet of the same shape, index 0 transparent."""
+    img = Image.open(path)
+    out = bytearray(img.width * img.height * 4)
+    for y in range(img.height):
+        for x in range(img.width):
+            v = img.getpixel((x, y))
+            o = (y * img.width + x) * 4
+            if v == 0:
+                continue
+            r, g, b = pal[v]
+            out[o:o + 4] = bytes((r, g, b, 255))
+    assert (fw, fh * frames) == (img.width, img.height), (path, img.size)
+    return bytes(out)
 
 
 def extract_scene2(ref: Path, dest: Path) -> None:
@@ -3678,9 +3748,7 @@ def extract_scene2(ref: Path, dest: Path) -> None:
         return tuple(((v >> 3) << 3) | ((v >> 3) >> 2) for v in c)
 
     def jasc(path: Path) -> list:
-        lines = [l.strip() for l in path.read_text().splitlines() if l.strip()]
-        n = int(lines[2])
-        return [gba8(tuple(int(v) for v in l.split())) for l in lines[3:3 + n]]
+        return _jasc_palette(path)
 
     gf_bg_pal = jasc(intro / "game_freak" / "bg.pal")
     # `scene_2/bg.pal` is *three* palettes: `LoadPalette(sScene2_Bg_Pal,
@@ -3697,36 +3765,8 @@ def extract_scene2(ref: Path, dest: Path) -> None:
 
     def strip(name: str, rows: int, width: int = 256) -> bytes:
         img = Image.open(base / f"{name}.png")
-        pal_by_bank = banks[name]
-        tw = img.width // 8
-        tilemap = (base / f"{name}.bin").read_bytes()
-        out = bytearray(width * rows * 4)
-        for ty in range(rows // 8):
-            for tx in range(width // 8):
-                i = (ty * 32 + tx) * 2
-                if i + 2 > len(tilemap):
-                    continue
-                e = int.from_bytes(tilemap[i:i + 2], "little")
-                idx = e & 0x3FF
-                hf, vf = e & 0x400, e & 0x800
-                pal = pal_by_bank.get((e >> 12) & 0xF)
-                if pal is None:
-                    continue
-                sx, sy = (idx % tw) * 8, (idx // tw) * 8
-                if sy + 8 > img.height or sx + 8 > img.width:
-                    continue
-                for y in range(8):
-                    yy = ty * 8 + y
-                    for x in range(8):
-                        v = img.getpixel(
-                            (sx + (7 - x if hf else x), sy + (7 - y if vf else y))
-                        )
-                        o = (yy * width + tx * 8 + x) * 4
-                        if v == 0:
-                            continue
-                        r, g, b = pal[v]
-                        out[o:o + 4] = bytes((r, g, b, 255))
-        return bytes(out)
+        return _paletted_strip(img, (base / f"{name}.bin").read_bytes(), width, rows,
+                               banks[name], img.width // 8)
 
     (dest / "gf_s2_bg.bin").write_bytes(strip("bg", 512))
     (dest / "gf_s2_plants.bin").write_bytes(strip("plants", 256))
@@ -7112,6 +7152,64 @@ def write_cry_gen(gen_dir: Path, out_root: Path) -> None:
     lines += ["];", ""]
     (gen_dir / "cries_gen.rs").write_text("\n".join(lines))
 
+
+
+def extract_scene3(ref: Path, dest: Path) -> None:
+    """The opening movie's third shot (src/intro.c's `IntroCB_Scene3_Entrance`
+    and `IntroCB_Scene3_Fight`) -> assets/boot/.
+
+      gf_s3_bg.bin       the forest (`scene_3/bg.png` through `bg.bin`'s 32x20
+                         tilemap, 256x160): `Scene3_Task_BgScroll` pans it by
+                         0x400 a frame while the two slide on, 0x20 after.
+      gf_s3_gengar.bin   the animated Gengar layer (`gengar_anim.bin`, 256x512 —
+                         `BG_SCENE3_GENGAR`, which the enum puts on *BG0*): its
+                         X runs from 0x1800 up (+0x400 a frame) and
+                         `Scene3_Task_GengarBounce` flips its Y between
+                         0x1F000 and 0x1F000 + 0x8000 every thirty frames.
+      gf_s3_nidorino.bin the five 64x64 animation frames of `nidorino.png`
+                         (normal / cry / crouch / hop / attack), stacked.
+      gf_s3_grass.bin    `grass.png`'s two 64x32 frames (static / rustle).
+      gf_s3_gengar_back.bin  `gengar_static.png`'s three 64x64 frames — the four
+                         back sprites the fight builds out of them.
+      gf_s3_swipe.bin    `swipe.png`'s five 32x32 frames (the claw swipe).
+      gf_s3_recoil.bin   `recoil_dust.png`'s four 16x16 frames.
+
+    `scene_3/bg.pal` is two palettes (BG slots 1 and 2); the Gengar layer's
+    tilemap is all bank 5 (`gengar.pal`, loaded into slot 5).
+    """
+    base = ref / "graphics" / "intro" / "scene_3"
+    intro = ref / "graphics" / "intro"
+
+    s3 = _jasc_palette(base / "bg.pal")
+    bg_banks = {
+        0: _jasc_palette(intro / "game_freak" / "bg.pal"),
+        1: s3[0:16],
+        2: s3[16:32],
+    }
+    (dest / "gf_s3_bg.bin").write_bytes(
+        _paletted_strip(Image.open(base / "bg.png"), (base / "bg.bin").read_bytes(), 256, 160,
+                        bg_banks, 3)
+    )
+    (dest / "gf_s3_gengar.bin").write_bytes(
+        _paletted_strip(Image.open(base / "gengar_anim.png"),
+                        (base / "gengar_anim.bin").read_bytes(), 256, 512,
+                        {5: _jasc_palette(intro / "gengar.pal")}, 9)
+    )
+    (dest / "gf_s3_nidorino.bin").write_bytes(
+        _sprite_sheet(base / "nidorino.png", _png_palette(intro / "scene_3" / "nidorino.png"), 64, 64, 5)
+    )
+    (dest / "gf_s3_grass.bin").write_bytes(
+        _sprite_sheet(base / "grass.png", _png_palette(base / "grass.png"), 64, 32, 2)
+    )
+    (dest / "gf_s3_gengar_back.bin").write_bytes(
+        _sprite_sheet(base / "gengar_static.png", _png_palette(intro / "scene_3" / "gengar_static.png"), 64, 64, 3)
+    )
+    (dest / "gf_s3_swipe.bin").write_bytes(
+        _sprite_sheet(base / "swipe.png", _png_palette(base / "swipe.png"), 32, 32, 5)
+    )
+    (dest / "gf_s3_recoil.bin").write_bytes(
+        _sprite_sheet(base / "recoil_dust.png", _png_palette(base / "recoil_dust.png"), 16, 16, 4)
+    )
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)

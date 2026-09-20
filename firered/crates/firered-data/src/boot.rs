@@ -73,6 +73,35 @@ pub const S2_MON_H: usize = 64;
 pub static S2_GENGAR_RGBA: &[u8] = include_bytes!("../../../assets/boot/gf_s2_gengar.bin");
 pub static S2_NIDORINO_RGBA: &[u8] = include_bytes!("../../../assets/boot/gf_s2_nidorino.bin");
 
+/// The opening movie's third shot (`IntroCB_Scene3_Entrance` / `_Fight`): the
+/// fight scene's forest (`scene_3/bg.png` through its 32x20 tilemap), panned by
+/// `Scene3_Task_BgScroll` — 0x400 a frame while the two slide on, 0x20 after.
+pub const S3_BG_W: usize = 256;
+pub const S3_BG_H: usize = 160;
+pub static S3_BG_RGBA: &[u8] = include_bytes!("../../../assets/boot/gf_s3_bg.bin");
+/// The animated Gengar layer (`BG_SCENE3_GENGAR`, which the enum puts on BG0),
+/// 256x512: its X runs from 0x1800 up and `Scene3_Task_GengarBounce` flips its
+/// Y between 0x1F000 and 0x1F000 + 0x8000 every thirty frames.
+pub const S3_GENGAR_H: usize = 512;
+pub static S3_GENGAR_RGBA: &[u8] = include_bytes!("../../../assets/boot/gf_s3_gengar.bin");
+/// Nidorino's five 64x64 animation frames (normal / cry / crouch / hop /
+/// attack), stacked.
+pub const S3_MON_W: usize = 64;
+pub const S3_MON_H: usize = 64;
+pub const S3_NIDORINO_FRAMES: usize = 5;
+pub static S3_NIDORINO_RGBA: &[u8] = include_bytes!("../../../assets/boot/gf_s3_nidorino.bin");
+/// The two 64x32 frames of the foreground grass clump.
+pub const S3_GRASS_H: usize = 32;
+pub static S3_GRASS_RGBA: &[u8] = include_bytes!("../../../assets/boot/gf_s3_grass.bin");
+/// The three 64x64 frames the fight's four Gengar back sprites are cut from.
+pub static S3_GENGAR_BACK_RGBA: &[u8] =
+    include_bytes!("../../../assets/boot/gf_s3_gengar_back.bin");
+/// The five 32x32 frames of the claw swipe and the four 16x16 of its dust.
+pub const S3_SWIPE_W: usize = 32;
+pub const S3_RECOIL_W: usize = 16;
+pub static S3_SWIPE_RGBA: &[u8] = include_bytes!("../../../assets/boot/gf_s3_swipe.bin");
+pub static S3_RECOIL_RGBA: &[u8] = include_bytes!("../../../assets/boot/gf_s3_recoil.bin");
+
 /// The backdrop behind the boot chain's pictures: BG palette 0's own entry,
 /// which `CB2_SetUpIntro` loaded from the logo scene's `bg.pal` and scene 1
 /// never replaces — the gaps in its layered grass show this colour.
