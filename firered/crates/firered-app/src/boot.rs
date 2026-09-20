@@ -1463,6 +1463,19 @@ const SCENE3_NIDORINO_Y: i32 = 100;
 /// lands on 1389 — the port matches that length so the chain still hands over
 /// when the movie does.
 const SCENE3_STUB_FRAMES: u32 = 491;
+/// `IntroCB_Scene3_Fight`'s first beat: thirty frames of calm, then
+/// `Scene3_StartNidorinoCry` — the crouch for nine frames, the cry itself (the
+/// cry *sound* is not wired into the boot chain yet), then a fourty-nine frame
+/// bounce before the callback goes back to `SpriteCallbackDummy`.
+const SCENE3_FIGHT_CALM: u32 = 30;
+const SCENE3_CRY_CROUCH: u32 = 9;
+const SCENE3_CRY_BOUNCE: u32 = 48;
+/// The Nidorino's own animation frames (`ANIM_NIDORINO_*` = the sheet's tile
+/// offsets 0/64/128/192/256 = its five 64x64 frames).
+const NIDORINO_NORMAL: usize = 0;
+const NIDORINO_CRY: usize = 1;
+const NIDORINO_CROUCH: usize = 2;
+
 /// The grass clump (`Scene3_CreateGrassSprite` + `SpriteCB_Grass`): created on
 /// the entrance's sixteenth frame at x 296, 5 px a frame to 52 (where the pan
 /// slows), then 1 px to -32.
@@ -1515,6 +1528,23 @@ pub struct Scene3 {
     fight: bool,
     /// Frames since the cut, for [`SCENE3_STUB_FRAMES`].
     frames: u32,
+    /// Frames the shot has been ready to hand over (the ROM's `SetIntroCB`
+    /// lands one callback later, so the port waits two frames — measured: the
+    /// cry comes out on 987).
+    handover: u32,
+    /// `IntroCB_Scene3_Fight`'s own state (its first beat is the cry; the rest
+    /// is not built yet — the notes).
+    fight_state: u32,
+    /// The Nidorino's own animation frame (`StartSpriteAnim`'s index) and
+    /// `y2`, the two-pixel bob its callbacks ride on.
+    anim: usize,
+    y2: i32,
+    /// `SpriteCB_NidorinoCry`'s `sState`/`sStateTimer`/`sBounceTimer`.
+    cb_state: u32,
+    cb_timer: u32,
+    cb_bounce: u32,
+    /// The sprite's callback is `SpriteCallbackDummy` (nothing animating).
+    idle: bool,
     done: bool,
 }
 
@@ -1542,6 +1572,14 @@ impl Scene3 {
             win0: true,
             fight: false,
             frames: 0,
+            handover: 0,
+            fight_state: 0,
+            anim: NIDORINO_NORMAL,
+            y2: 0,
+            cb_state: 0,
+            cb_timer: 0,
+            cb_bounce: 0,
+            idle: true,
             done: false,
         }
     }
@@ -1571,7 +1609,128 @@ impl Scene3 {
                 self.state = 3;
                 self.entrance_tick();
             }
-            _ => self.entrance_tick(),
+            _ => {
+                if self.fight {
+                    self.fight_tick();
+                } else {
+                    self.entrance_tick();
+                }
+            }
+        }
+    }
+
+    /// `IntroCB_Scene3_Fight`, in the ROM's own order: the shot's tasks, then
+    /// the state's own body, then `AnimateSprites` (the sprite callbacks).
+    fn fight_tick(&mut self) {
+        self.idle_tasks();
+        match self.fight_state {
+            0 => {
+                self.fight_state = 1;
+                self.timer = 0;
+            }
+            1 => {
+                self.timer += 1;
+                if self.timer > SCENE3_FIGHT_CALM {
+                    self.start_nidorino_cry();
+                    self.fight_state = 2;
+                }
+            }
+            2 => {
+                if !self.nidorino_anim_running() {
+                    self.timer = 0;
+                    self.fight_state = 3;
+                }
+            }
+            _ => {
+                // The Gengar's attack, the two hops, the swipe and the zooms
+                // are not built yet: the shot holds its idle (the notes).
+                self.timer += 1;
+            }
+        }
+        self.nidorino_callback();
+        self.frames += 1;
+        if self.frames >= SCENE3_STUB_FRAMES {
+            self.done = true;
+        }
+    }
+
+    /// The shot's own moving parts that keep running through the fight:
+    /// `Scene3_Task_GengarBounce`, the grass clump's `SpriteCB_Grass` and
+    /// `Scene3_Task_BgScroll`.
+    fn idle_tasks(&mut self) {
+        if !self.bounce_paused {
+            self.bounce_timer += 1;
+            if self.bounce_timer >= 30 {
+                self.bounce_timer = 0;
+                self.bounce_state ^= 1;
+            }
+        }
+        if let Some(g) = &mut self.grass {
+            if !g.slow {
+                g.x16 -= g.speed;
+                if g.x16 >> 5 <= SCENE3_GRASS_SLOW_AT {
+                    self.bg_slow = true;
+                    g.slow = true;
+                }
+            } else {
+                g.x16 -= 32;
+                if g.x16 >> 5 <= -32 {
+                    self.grass = None;
+                }
+            }
+        }
+        self.bg_x -= if self.bg_slow { SCENE3_BG_SLOW } else { SCENE3_BG_FAST };
+    }
+
+    /// `Scene3_StartNidorinoCry`.
+    fn start_nidorino_cry(&mut self) {
+        self.anim = NIDORINO_CROUCH;
+        self.cb_state = 0;
+        self.cb_timer = 0;
+        self.y2 = 3;
+        self.idle = false;
+    }
+
+    /// `Scene3_NidorinoAnimIsRunning`: the sprite's callback is still ours.
+    fn nidorino_anim_running(&self) -> bool {
+        !self.idle
+    }
+
+    /// `SpriteCB_NidorinoCry`.
+    fn nidorino_callback(&mut self) {
+        if self.idle {
+            return;
+        }
+        match self.cb_state {
+            0 => {
+                self.cb_timer += 1;
+                if self.cb_timer > SCENE3_CRY_CROUCH - 1 {
+                    self.anim = NIDORINO_CRY;
+                    self.y2 = 0;
+                    self.cb_state = 1;
+                }
+            }
+            1 => {
+                // `PlayCry_ByMode(SPECIES_NIDORINO, 0x3F, CRY_MODE_DOUBLES)`.
+                self.cb_timer = 0;
+                // The bob's own counter comes out one short here — measured:
+                // the ROM's `y2` first lifts on 997, not 998.
+                self.cb_bounce = 1;
+                self.cb_state = 2;
+            }
+            _ => {
+                self.cb_bounce += 1;
+                if self.cb_bounce > 1 {
+                    self.cb_bounce = 0;
+                    self.y2 = if self.y2 == 0 { 1 } else { 0 };
+                }
+                self.cb_timer += 1;
+                if self.cb_timer > SCENE3_CRY_BOUNCE {
+                    self.anim = NIDORINO_NORMAL;
+                    self.y2 = 0;
+                    self.idle = true;
+                }
+            }
         }
     }
 
@@ -1590,39 +1749,21 @@ impl Scene3 {
                 self.win0 = false;
             }
         }
-        // `Scene3_Task_GengarBounce`.
-        if !self.bounce_paused {
-            self.bounce_timer += 1;
-            if self.bounce_timer >= 30 {
-                self.bounce_timer = 0;
-                self.bounce_state ^= 1;
-            }
-        }
-        // `AnimateSprites`: `SpriteCB_NidorinoEnter`.
+        // `AnimateSprites`: `SpriteCB_NidorinoEnter`. The callback below sees
+        // the *previous* frame's state (the ROM's own callback runs before
+        // `AnimateSprites`), so the shot hands over one frame after the walk-on
+        // has really finished.
+        let was_entering = self.nidorino_entering;
         self.nidorino_step();
         // `SpriteCB_Grass`: the step comes first and the `<= 52` check after
         // it, which is what slows the pan down on the ROM's own frame. The
         // clump the state's body makes below starts stepping next frame.
-        if let Some(g) = &mut self.grass {
-            if !g.slow {
-                g.x16 -= g.speed;
-                if g.x16 >> 5 <= SCENE3_GRASS_SLOW_AT {
-                    self.bg_slow = true;
-                    g.slow = true;
-                }
-            } else {
-                g.x16 -= 32;
-                if g.x16 >> 5 <= -32 {
-                    self.grass = None;
-                }
-            }
-        }
         // `Scene3_Task_BgScroll`. It runs with the shot's tasks — *before* the
         // sprite callbacks — but the clump's own check turns it slow on the
         // frame the ROM shows the pan already slowed (measured: the forest's
         // step drops from 4 px to 1 on 962, the clump's `<= 52` landing on the
         // same frame).
-        self.bg_x -= if self.bg_slow { SCENE3_BG_SLOW } else { SCENE3_BG_FAST };
+        self.idle_tasks();
         // The state's own body.
         self.timer += 1;
         if self.timer == 16 {
@@ -1632,10 +1773,14 @@ impl Scene3 {
                 slow: false,
             });
         }
-        if !self.nidorino_entering && self.gengar_x >= SCENE3_GENGAR_X_END {
-            // Both the walk-on and the slid-in layer are done: the fight scene
-            // proper starts here (its own beats are not built yet — the notes).
-            self.fight = true;
+        if !was_entering && self.gengar_x >= SCENE3_GENGAR_X_END {
+            // Both the walk-on and the slid-in layer are done and
+            // `SetIntroCB(this, IntroCB_Scene3_Fight)` is due — the ROM's own
+            // callback lands a frame later again, so the port waits two.
+            self.handover += 1;
+            if self.handover >= 2 {
+                self.fight = true;
+            }
         }
         self.frames += 1;
         if self.frames >= SCENE3_STUB_FRAMES {
@@ -1690,9 +1835,9 @@ impl Scene3 {
                 art::S3_MON_H * art::S3_NIDORINO_FRAMES,
                 art::S3_MON_W,
                 art::S3_MON_H,
-                0,
+                self.anim,
                 self.nidorino_x - art::S3_MON_W as i32 / 2,
-                SCENE3_NIDORINO_Y - art::S3_MON_H as i32 / 2,
+                SCENE3_NIDORINO_Y - art::S3_MON_H as i32 / 2 + self.y2,
                 16,
                 GF_BAND_TOP,
                 GF_BAND_BOTTOM,
@@ -2060,7 +2205,9 @@ mod tests {
         assert_eq!(s.nidorino_x, SCENE3_NIDORINO_X_END, "Nidorino has arrived");
         assert_eq!(grass_at, Some(18), "the grass clump is made on 913");
         assert_eq!(s.nidorino_x, SCENE3_NIDORINO_X_END, "…and it stays put");
-        assert_eq!(fight_at, Some(59), "the entrance is over on 954");
+        // The walk-on and the slide are both done on 954; `SetIntroCB` and the
+        // fight's own state 0 land on the two frames after (`handover`).
+        assert_eq!(fight_at, Some(60), "the fight takes over on 955");
         // The layer is off the left half's mask once it passes 0x8000.
         let off = ((SCENE3_GENGAR_WIN0_OFF - SCENE3_GENGAR_X_START) / SCENE3_GENGAR_X_FAST) as usize;
         assert!(win0[3 + off - 2], "WIN0 still masks just short of 0x8000");
