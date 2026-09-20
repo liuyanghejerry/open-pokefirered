@@ -8597,6 +8597,7 @@ impl DoubleBattle {
                             cursor: *cursor,
                         }
                     }),
+                    field_move_desc: None,
                 },
             );
             return;
