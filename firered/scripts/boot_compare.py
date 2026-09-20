@@ -60,15 +60,25 @@ def main():
     ap.add_argument("--output", type=Path, default=Path("/tmp/boot-cmp"))
     ap.add_argument(
         "--frames",
-        default="90,130",
-        help="boot frames to compare (inside the © notice's hold)",
+        default="90,130,200,206,500,700",
+        help=(
+            "boot frames to compare: inside the © notice's hold (90/130) and "
+            "inside the GAME FREAK scene (200/206 the window opening, 500 and "
+            "700 the text/logo beats — the frames the port matches exactly)"
+        ),
+    )
+    ap.add_argument(
+        "--tolerance",
+        type=int,
+        default=0,
+        help="differing pixels allowed per frame before the verdict fails",
     )
     args = ap.parse_args()
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
     frames = [int(f) for f in str(args.frames).split(",") if f.strip()]
 
-    report = {"frames": {}, "verdict": "pass"}
+    report = {"frames": {}, "verdict": "pass", "tolerance": args.tolerance}
     for frame in frames:
         rom_png = out / f"rom_boot_{frame}.png"
         ours_png = out / f"ours_boot_{frame}.png"
@@ -90,7 +100,7 @@ def main():
         require(ours_png.exists(), f"no port frame at {frame}")
         n = diff_px(q(rom_png), q(ours_png))
         report["frames"][str(frame)] = {"diff_px": n}
-        if n != 0:
+        if n > args.tolerance:
             report["verdict"] = "fail"
         panel = Image.new("RGB", (240 * 3 + 20, 160), (24, 24, 24))
         panel.paste(Image.open(rom_png).convert("RGB"), (0, 0))
