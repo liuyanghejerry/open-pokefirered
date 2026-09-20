@@ -33,12 +33,21 @@ const COPYRIGHT_SETUP_FRAMES: u32 = 12;
 /// six frames before the window has finished opening.
 const SETUP_FRAMES: u32 = 24;
 
-/// `IntroCB_Scene1`'s own setup: its states 0-2 wait on the tile copies
+/// `IntroCB_Scene1`'s own setup: its states 0-1 wait on the tile copies
 /// (`FreeTempTileDataBuffersIfPossible`, the grass' `DecompressAndCopyTileData
-/// ToVram`). The count is measured: the ROM's white lead-in comes up on frame
-/// 708 and wipes out by 715; this port's logo scene runs a few frames long
-/// (notes/regression-m828), so the setup carries the difference.
-const SCENE1_SETUP_FRAMES: u32 = 1;
+/// ToVram`). Measured off the ROM: three black frames (705-707, the shot's
+/// backgrounds not up yet) and then the white lead-in on 708.
+const SCENE1_SETUP_FRAMES: u32 = 2;
+/// The grass task's own two-frame lag (`Scene1_Task_AnimateGrass`'s
+/// `ChangeBgY` is one of the ROM's buffered register writes, and the shot's
+/// frames are *displayed* frames): the task is created with the lead-in on
+/// 708, and the cycle's first change lands on 716.
+const SCENE1_GRASS_DELAY: u32 = 2;
+/// The fade's tail before the shot's own clock starts (`UpdatePaletteFade`'s
+/// `softwareFadeFinishing` counter plus the buffered writes' lag): the picture
+/// clears on 718, the clock's first tick is 726, and its 20/30 marks land on
+/// 745 (`Scene1_Task_BgZoom` + the grass scroll) and 755 (the white wipe).
+const SCENE1_FADE_TAIL: u32 = 7;
 /// The letterbox band the logo scene shows through (`WIN1V` after
 /// `IntroCB_GF_OpenWindow` grows it: `DISPLAY_HEIGHT/2 ± 48`).
 const GF_BAND_HALF: i32 = 48;
@@ -886,7 +895,16 @@ pub struct Scene1 {
     state: u32,
     timer: u32,
     grass_timer: u32,
+    /// Frames left before the grass task starts ticking (its `ChangeBgY` is a
+    /// buffered write, so the shot shows the change two frames after the tick).
+    grass_delay: u32,
     grass_frame: i32,
+    /// `sGpuBgConfigs2[BG_SCENE1_GRASS].bg_y`, 8.8. `ChangeBgY(…, tFrame << 15,
+    /// SET)` resets it on a cadence frame, and the exit's `ChangeBgY(…,
+    /// tScroll, BG_COORD_SUB)` keeps subtracting the *cumulative* scroll from
+    /// whatever it holds — the "stutter" the ROM's own comment mentions
+    /// (src/intro.c:1393-1395).
+    grass_reg: i32,
     /// 8.8 fixed point, `tScroll += 0x120` per frame once it exits.
     grass_scroll: i32,
     exiting: bool,
@@ -906,13 +924,15 @@ impl Scene1 {
             state: 0,
             timer: 0,
             grass_timer: 0,
+            grass_delay: 0,
             grass_frame: 0,
+            grass_reg: 0,
             grass_scroll: 0,
             exiting: false,
             bg_timer: 0,
             bg_frame: 0,
-            // The setup frames show the band's own backdrop; the white lead-in
-            // comes up with `IntroCB_Scene1`'s state 2.
+            // The setup frames are black (the shot's backgrounds are still
+            // being copied in); the white lead-in comes up with state 2.
             white: 0,
             white_toggle: false,
             done: false,
@@ -933,12 +953,17 @@ impl Scene1 {
             }
             1 => {
                 // `CreateTask(Scene1_Task_AnimateGrass)` and the white lead-in:
-                // `BlendPalettes(…, 16, RGB_WHITE)` puts it up at once, and the
-                // grass' own animation clock starts with the task.
+                // `BeginNormalPaletteFade` writes the white palette straight to
+                // the hardware, so the shot is up the frame it is entered.
                 self.white = 16;
                 self.grass_timer = 0;
+                self.grass_delay = SCENE1_GRASS_DELAY;
                 self.timer = 0;
                 self.state = 2;
+                // `CreateTask` inside the callback: the task list's walker has
+                // already passed the new task's slot, so it first runs next
+                // frame.
+                return;
             }
             2 => {
                 // The lead-in sits fully white while `BeginNormalPaletteFade`
@@ -968,12 +993,18 @@ impl Scene1 {
                 }
             }
             _ => {
+                // `IntroCB_Scene1` case 4, after the fade's own tail (the ROM
+                // only reaches it once `gPaletteFade.active` has cleared).
                 self.timer += 1;
-                if self.timer == 20 {
+                if self.timer <= SCENE1_FADE_TAIL {
+                    return self.tick_tasks();
+                }
+                let t = self.timer - SCENE1_FADE_TAIL;
+                if t == 20 {
                     // `CreateTask(Scene1_Task_BgZoom)` + the grass scroll.
                     self.exiting = true;
                 }
-                if self.timer >= 30 {
+                if t >= 30 {
                     // `BlendPalettes(PALETTES_ALL & ~1, 16, RGB_WHITE)`: an
                     // instant white wipe into the second shot.
                     self.white = 16;
@@ -981,14 +1012,29 @@ impl Scene1 {
                 }
             }
         }
-        // `Scene1_Task_AnimateGrass`: every six frames the next frame.
-        self.grass_timer += 1;
-        if self.grass_timer > 5 {
-            self.grass_timer = 0;
-            self.grass_frame = (self.grass_frame + 1) % 3;
+        self.tick_tasks();
+    }
+
+    /// The shot's tasks (`Scene1_Task_AnimateGrass`, `Scene1_Task_BgZoom`).
+    fn tick_tasks(&mut self) {
+        // The grass task only exists once the lead-in has created it, and its
+        // changes show two frames after its own tick.
+        if self.state >= 2 {
+            if self.grass_delay > 0 {
+                self.grass_delay -= 1;
+            } else {
+                // `Scene1_Task_AnimateGrass`: every six frames the next frame.
+                self.grass_timer += 1;
+                if self.grass_timer > 5 {
+                    self.grass_timer = 0;
+                    self.grass_frame = (self.grass_frame + 1) % 3;
+                    self.grass_reg = self.grass_frame << 15;
+                }
+            }
         }
         if self.exiting {
             self.grass_scroll += 0x120;
+            self.grass_reg -= self.grass_scroll;
         }
         // `Scene1_Task_BgZoom`: every four frames, up to the third frame.
         if self.exiting {
@@ -1004,6 +1050,11 @@ impl Scene1 {
 
     fn draw(&self, fb: &mut FrameBuffer) {
         fill(fb, Rgba::BLACK);
+        if self.state < 2 {
+            // The shot's own setup: `IntroCB_Scene1`'s tile copies are still
+            // running, so the band is black (measured on the ROM's 705-707).
+            return;
+        }
         // The letterbox band is still the one `IntroCB_GF_OpenWindow` opened
         // (`DISPCNT`'s WIN1 is never turned off), and behind the picture sits
         // the same backdrop the logo scene loaded (BG palette 0, the dark
@@ -1017,8 +1068,11 @@ impl Scene1 {
         // BG1: the light (`ChangeBgY(BG_SCENE1_BACKGROUND, tFrame << 15, SET)`).
         let bg_y = self.bg_frame * art::S1_FRAME_STEP;
         blit_window(fb, art::S1_BG_RGBA, art::S1_STRIP_W, art::S1_STRIP_H, bg_y);
-        // BG0: the grass, over it, minus the exit scroll.
-        let grass_y = self.grass_frame * art::S1_FRAME_STEP - self.grass_scroll / 256;
+        // BG0: the grass, over it. Both of its writes go through the same 8.8
+        // register — `ChangeBgY(…, tFrame << 15, SET)`, then the exit's
+        // `ChangeBgY(…, tScroll, BG_COORD_SUB)` — so what is shown is the
+        // register's own value, not the frame's base minus a scroll.
+        let grass_y = self.grass_reg >> 8;
         blit_window(fb, art::S1_GRASS_RGBA, art::S1_STRIP_W, art::S1_STRIP_H, grass_y);
         if self.white > 0 {
             // The white fade lives on the scene's own palettes (`BlendPalette`'s
@@ -1226,43 +1280,69 @@ impl dotzuki_renderer::window::GameLoop for Root {
 mod tests {
     use super::*;
 
-    /// The first shot's own beats (`IntroCB_Scene1`): the white lead-in wipes
-    /// in over eight frames, the grass cycles its three frames every six, and
-    /// at thirty frames the shot is over (its white wipe hands over to the
-    /// second one, which is not built yet).
+    /// The first shot's own beats, frame by frame — the numbers are measured
+    /// off the ROM (`tools/mgba` captures of the boot chain, M830/M831): three
+    /// black frames while the tile copies run, the white lead-in on 708, its
+    /// four-unit steps every other frame from 712, the grass' six-frame cycle
+    /// whose first change lands on 716, and the shot's own clock (745 the
+    /// zoom and the scroll, 755 the white wipe into the second one).
     #[test]
     fn the_first_shot_runs_the_rom_beats() {
         let mut s = Scene1::new();
-        for _ in 0..(SCENE1_SETUP_FRAMES + 4) {
-            s.tick();
-            if s.white == 16 && s.state == 3 {
-                break;
+        // The scene is created on frame 705 and its first tick is 706, so the
+        // offset here is `absolute - 705`.
+        let mut white = Vec::new();
+        let mut grass = Vec::new();
+        let mut exiting_at = None;
+        let mut done_at = None;
+        for i in 0..=50 {
+            white.push(s.white);
+            grass.push(s.grass_frame);
+            if s.exiting && exiting_at.is_none() {
+                exiting_at = Some(i);
             }
-        }
-        assert_eq!(s.state, 3, "the lead-in is up");
-        assert_eq!(s.white, 16, "…fully white");
-        // Eight frames of two units wipe it out.
-        for _ in 0..8 {
-            s.tick();
-        }
-        assert_eq!(s.white, 0, "the picture is clear");
-        assert_eq!(s.state, 4, "the shot's own clock starts");
-        // The grass cycles every six frames.
-        let mut seen = std::collections::BTreeSet::new();
-        for _ in 0..18 {
-            s.tick();
-            seen.insert(s.grass_frame);
-        }
-        assert!(seen.len() >= 3, "all three grass frames showed: {seen:?}");
-        // …and the shot ends thirty frames in.
-        for _ in 0..60 {
-            s.tick();
-            if s.done {
-                break;
+            if s.done && done_at.is_none() {
+                done_at = Some(i);
             }
+            s.tick();
         }
-        assert!(s.done, "the shot hands over");
-        assert_eq!(s.white, 16, "on a white wipe");
+        let want_white = [
+            (0, 0),
+            (3, 16),
+            (4, 16),
+            (6, 16),
+            (7, 12),
+            (8, 12),
+            (9, 8),
+            (10, 8),
+            (11, 4),
+            (12, 4),
+            (13, 0),
+            (39, 0),
+            (40, 0),
+        ];
+        for (i, w) in want_white {
+            assert_eq!(white[i], w, "white on frame {}", 705 + i);
+        }
+        assert_eq!(white[50], 16, "the wipe is up on 755");
+        let want_grass = [
+            (0, 0),
+            (10, 0),
+            (11, 1),
+            (16, 1),
+            (17, 2),
+            (22, 2),
+            (23, 0),
+            (28, 0),
+            (29, 1),
+            (34, 1),
+            (35, 2),
+        ];
+        for (i, g) in want_grass {
+            assert_eq!(grass[i], g, "grass on frame {}", 705 + i);
+        }
+        assert_eq!(exiting_at, Some(40), "the zoom starts on 745");
+        assert_eq!(done_at, Some(50), "the wipe hands over on 755");
     }
 
     fn boot() -> BootScreens {
