@@ -303,6 +303,19 @@ def sprite_step(m, env):
             m[1] -= 1
             return True
         return False
+    if k == "linear":
+        # StartAnimLinearTranslation's `AnimTranslateLinear_WithFollowup`: the
+        # call that finds data[0] empty only installs the callback stored in
+        # data[6] (`SetCallbackToStoredInData6`), so the sprite is on screen
+        # for that frame too and goes on the next call (M857: the ROM's own
+        # needle dump shows data[0] = 0 for two frames).
+        if m[1] > 0:
+            m[1] -= 1
+            return True
+        if m[1] == 0:
+            m[1] = -1
+            return True
+        return False
     if k == "lunge":
         if m[2] > 0:
             m[2] -= 1
@@ -471,6 +484,22 @@ def sprite_machine(env, template, argv):
                     "gTealAlertSpriteTemplate", "gWeatherBallDownSpriteTemplate"):
         m = ["count", arg(2)]
         # init chains the first step (counters only; it reads no live state)
+        if m[1] > 0:
+            m[1] -= 1
+        return m
+    if template in ("gLinearStingerSpriteTemplate", "gWaterGunDropletSpriteTemplate"):
+        # AnimTranslateStinger / AnimWaterGunDroplet hand their flight to
+        # StartAnimLinearTranslation with data[0] = args[4]: the spawn frame's
+        # chained call runs the first step, and the call that finds data[0]
+        # empty only swaps the stored destroy in.
+        m = ["linear", arg(4)]
+        if m[1] > 0:
+            m[1] -= 1
+        return m
+    if template == "gWaterGunProjectileSpriteTemplate":
+        # AnimThrowProjectile → TranslateAnimHorizontalArc: a plain countdown
+        # of args[4], first step chained (`spawned`).
+        m = ["count", arg(4)]
         if m[1] > 0:
             m[1] -= 1
         return m

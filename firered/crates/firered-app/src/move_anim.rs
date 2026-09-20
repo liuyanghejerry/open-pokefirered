@@ -484,6 +484,197 @@ fn wavy_note_velocity(dx: i32, dy: i32, speed_factor: i32) -> (i32, i32) {
     (x2 / time, (dy * 256) / time)
 }
 
+/// `ArcTan2Neg(a, b)` (battle_anim_mons.c:1281-1285): the BIOS's `ArcTan2` —
+/// the vector's own angle in the hardware's 1/65536 turns, screen-down
+/// positive — with the sign flipped.  The port takes the angle in floating
+/// point because the only consumer is the OAM rotation, and the hardware reads
+/// that through `rot >> 8`: 256 buckets of 1.4°, so the bucket is the whole
+/// requirement (M857 checked it against the ROM's own needle frame).
+fn arc_tan2_neg(dx: i32, dy: i32) -> u16 {
+    if dx == 0 && dy == 0 {
+        return 0;
+    }
+    let turns = (dy as f64).atan2(dx as f64) / std::f64::consts::TAU;
+    (-(turns * 65536.0).round() as i32) as u16
+}
+
+/// The decomp's shared linear-translation state (`sTransl_*` on `data[0..4]`,
+/// include/battle_anim.h:70-76): `data[0]` is the speed, counted down a call,
+/// `data[1]`/`data[2]` are the per-frame deltas of `InitAnimLinearTranslation`
+/// (8.8, with bit 0 carrying the direction) and `data[3]`/`data[4]` the
+/// accumulators whose `>> 8` is what `x2`/`y2` show.  `AnimTranslateStinger`
+/// and `AnimWaterGunDroplet` both hand their flight to
+/// `StartAnimLinearTranslation`; `AnimThrowProjectile` adds the arc on top.
+#[derive(Debug, Clone, Copy, Default)]
+struct LinearFlight {
+    /// The sprite's own anchor-relative x/y *after* its init callback placed
+    /// it: `InitSpritePosToAnimAttacker`/`…Target` + `SetAnimSpriteInitialXOffset`.
+    /// The renderer adds this to the anchor instead of the raw createsprite
+    /// argv (the two differ whenever the attacker sits right of its target).
+    init: (i16, i16),
+    /// data[0]: the speed, which is also the flight's own length.
+    left: i32,
+    /// data[1]/data[2]: the per-frame deltas (`|d| << 8 / speed`, bit 0 = sign).
+    dx: i32,
+    dy: i32,
+    /// data[3]/data[4]: the accumulators (`x2 = ±(data[3] >> 8)`).
+    acc_x: i32,
+    acc_y: i32,
+    /// The live `sprite->x2`/`y2` the renderer reads.
+    x2: i32,
+    y2: i32,
+    /// The sprite's OAM rotation, for the one callback that sets one by hand
+    /// (`TrySetSpriteRotScale` in AnimTranslateStinger); the renderer samples
+    /// the sheet through the hardware's affine matrix instead of blitting it
+    /// square.
+    rot: Option<u16>,
+}
+
+impl LinearFlight {
+    /// InitAnimLinearTranslation (battle_anim_mons.c:988-1014): the deltas are
+    /// `(|destination - start| << 8) / speed`, both truncations the ROM's own
+    /// (the shifted value is a u16 and the quotient lands back in one), and the
+    /// accumulator halves start empty.  `start` is where the sprite's init
+    /// callback left it.
+    fn new(speed: i32, start: (i32, i32), dest: (i32, i32)) -> LinearFlight {
+        let speed = (speed as i16) as i32;
+        let mut f = LinearFlight {
+            left: speed,
+            ..Default::default()
+        };
+        f.dx = linear_delta(dest.0 - start.0, speed);
+        f.dy = linear_delta(dest.1 - start.1, speed);
+        f
+    }
+
+    /// The moving half of `AnimTranslateLinear`: the accumulators take the
+    /// deltas, x2/y2 follow their `>> 8`, and the speed counts down.
+    fn advance(&mut self) {
+        self.acc_x = (self.acc_x + self.dx) & 0xFFFF;
+        self.acc_y = (self.acc_y + self.dy) & 0xFFFF;
+        self.x2 = if self.dx & 1 != 0 {
+            -(self.acc_x >> 8)
+        } else {
+            self.acc_x >> 8
+        };
+        self.y2 = if self.dy & 1 != 0 {
+            -(self.acc_y >> 8)
+        } else {
+            self.acc_y >> 8
+        };
+        self.left -= 1;
+    }
+
+    /// `AnimTranslateLinear_WithFollowup`'s call — what
+    /// `StartAnimLinearTranslation` installs: the call that finds data[0]
+    /// empty only swaps the callback stored in data[6] in
+    /// (`SetCallbackToStoredInData6`), so the sprite is still on screen for
+    /// that frame and the destroy lands on the *next* call.  The ROM's own
+    /// needle dump shows it: data[0] reads 0 for two frames, x2/y2 frozen
+    /// (docs/regression-m857).
+    fn step(&mut self) -> bool {
+        if self.left < 0 {
+            return false;
+        }
+        if self.left == 0 {
+            self.left = -1;
+            return true;
+        }
+        self.advance();
+        true
+    }
+
+    /// The same call from a caller that destroys the sprite itself
+    /// (`TranslateAnimHorizontalArc`): there is no stored callback, so the
+    /// call that finds data[0] empty is already the last one.
+    fn step_direct(&mut self) -> bool {
+        if self.left <= 0 {
+            return false;
+        }
+        self.advance();
+        true
+    }
+
+    /// The sprite's placement plus the spawn frame's chained callback call:
+    /// `CreateSpriteAndAnimate` runs the init callback and then one
+    /// `AnimateSprite`, which is the call that lands on
+    /// `StartAnimLinearTranslation` and its own immediate step
+    /// (src/sprite.c:598-601).
+    fn spawned(mut self, init: (i16, i16)) -> LinearFlight {
+        self.init = init;
+        self.step();
+        self
+    }
+}
+
+/// AnimThrowProjectile's state (battle_anim_mons.c:1463-1480): the linear
+/// flight plus `TranslateAnimHorizontalArc`'s own angle and sine.
+#[derive(Debug, Clone, Copy, Default)]
+struct ArcFlight {
+    flight: LinearFlight,
+    /// data[5]: the arc's amplitude in pixels (negative arcs upward).
+    amplitude: i32,
+    /// data[6]: `0x8000 / speed`, the per-call angle advance.
+    angle_step: i32,
+    /// data[7]: the running angle, s16 like the ROM's own field.
+    angle: i32,
+}
+
+impl ArcFlight {
+    fn new(
+        speed: i32,
+        init: (i16, i16),
+        start: (i32, i32),
+        dest: (i32, i32),
+        amplitude: i32,
+    ) -> ArcFlight {
+        let flight = LinearFlight::new(speed, start, dest);
+        ArcFlight {
+            flight,
+            amplitude,
+            angle_step: 0x8000 / speed.max(1),
+            angle: 0,
+        }
+        .spawned(init)
+    }
+
+    /// InitAnimArcTranslation's own two words (`data[6] = 0x8000 / speed`,
+    /// `data[7] = 0`) hold from the start: `AnimThrowProjectile` sets them
+    /// before the spawn frame's chained step runs.
+    fn spawned(mut self, init: (i16, i16)) -> ArcFlight {
+        self.flight.init = init;
+        self.step();
+        self
+    }
+
+    /// One `AnimThrowProjectile_Step` call: `TranslateAnimHorizontalArc` runs
+    /// the linear half first — whose "done" destroys the sprite with no arc
+    /// update — then advances the angle and adds the sine to y2.
+    fn step(&mut self) -> bool {
+        if !self.flight.step_direct() {
+            return false;
+        }
+        self.angle = (self.angle as i16).wrapping_add(self.angle_step as i16) as i32;
+        let sine = firered_data::trig::sin_scaled((self.angle >> 8) as u8, self.amplitude);
+        self.flight.y2 = (self.flight.y2 as i16).wrapping_add(sine as i16) as i32;
+        true
+    }
+}
+
+/// `InitAnimLinearTranslation`'s `u16 xDelta = abs(x) << 8; xDelta /= speed;`
+/// then `if (movingLeft) xDelta |= 1` (battle_anim_mons.c:994-1008) — both
+/// truncations matter, the low bit is the direction, not precision.
+fn linear_delta(delta: i32, speed: i32) -> i32 {
+    let shifted = ((delta.abs() << 8) as u16) as i32;
+    let quotient = if speed == 0 { 0 } else { shifted / speed };
+    let quotient = (quotient as u16) as i32;
+    if delta < 0 {
+        quotient | 1
+    } else {
+        quotient & !1
+    }
+}
+
 /// Sprite destroy-decision machines (decomp sprite callback ports).
 /// `step()` is one callback invocation; it runs once per frame starting the
 /// frame after spawn (CreateSpriteAndAnimate runs the init callback and
@@ -545,6 +736,14 @@ enum SpriteMachine {
         y2: i32,
         left: u32,
     },
+    /// `StartAnimLinearTranslation`'s own flight (AnimTranslateStinger,
+    /// AnimWaterGunDroplet): the sprite walks `data[0]` calls of its deltas
+    /// to the destination its init callback parked in data[2]/data[4] and
+    /// then runs the callback stored in data[6] (`DestroyAnimSprite`).
+    LinearFlight(LinearFlight),
+    /// AnimThrowProjectile (battle_anim_mons.c:1463-1480): the linear flight
+    /// above plus `TranslateAnimHorizontalArc`'s own sine.
+    ArcFlight(ArcFlight),
     /// AnimFlyingSandCrescent (battle_anim_rock.c:484-523): the crescent
     /// crosses the screen at args[1]/256 px a frame (dropping args[2]/256)
     /// and dies at x + x2 outside [-32, DISPLAY_WIDTH + 32].
@@ -677,6 +876,8 @@ impl SpriteMachine {
                     px <= DISPLAY_WIDTH + 32
                 }
             }
+            SpriteMachine::LinearFlight(flight) => flight.step(),
+            SpriteMachine::ArcFlight(arc) => arc.step(),
             SpriteMachine::VoltBolt { left } => {
                 if *left > 0 {
                     *left -= 1;
@@ -688,6 +889,19 @@ impl SpriteMachine {
                     true
                 }
             }
+        }
+    }
+
+    /// The sprite's own anchor-relative x/y when its init callback re-places
+    /// it (`SetAnimSpriteInitialXOffset` / `InitSpritePosToAnimTarget`): the
+    /// raw createsprite argv are only the *caller's* offsets, and the ROM's
+    /// `sprite->x` is what the flight and the renderer both start from.
+    /// None = the argv already are the placement.
+    fn init_offsets(&self) -> Option<(i16, i16)> {
+        match self {
+            SpriteMachine::LinearFlight(flight) => Some(flight.init),
+            SpriteMachine::ArcFlight(arc) => Some(arc.flight.init),
+            _ => None,
         }
     }
 }
@@ -1443,7 +1657,23 @@ impl<'a> MoveAnim<'a> {
         match &sp.machine {
             SpriteMachine::NoiseLine { x2, y2, .. } => (*x2, *y2),
             SpriteMachine::FlyingSand { x, x2, .. } => (*x + *x2, 0),
+            SpriteMachine::LinearFlight(flight) | SpriteMachine::ArcFlight(ArcFlight { flight, .. }) => {
+                (flight.x2, flight.y2)
+            }
             _ => (0, 0),
+        }
+    }
+
+    /// The sprite's own OAM rotation for the templates whose init callback
+    /// calls `TrySetSpriteRotScale` — the renderer samples their sheet through
+    /// the hardware's affine matrix instead of blitting it square.  Only
+    /// `AnimTranslateStinger` sets one of the ported templates (M857); the
+    /// droplet's own wobble is an *affine anim* (its sheet entry's
+    /// `gAffineAnims_Droplet`), not a fixed rotation.
+    pub fn sprite_rot(sp: &AnimSprite) -> Option<u16> {
+        match &sp.machine {
+            SpriteMachine::LinearFlight(flight) => flight.rot,
+            _ => None,
         }
     }
 
@@ -1969,19 +2199,34 @@ impl<'a> MoveAnim<'a> {
         let argv: Vec<i32> = cmd.args()[3..].iter().map(|o| o.num()).collect();
         let kind = sprite_kind(&template);
         // AnimHitSplatBasic & friends: args[2] selects the anchor (0 =
-        // attacker, else target); args[3] picks the affine variant.
-        let anchor_override = match kind {
-            // AnimSpriteOnMonPos (the hit splats, gScratchSpriteTemplate …)
-            // picks its mon from args[2]: 0 = the attacker, anything else the
-            // target (battle_anim_mons.c:1409-1430).
-            SpriteKind::HitSplat => match argv.get(2).copied() {
-                Some(0) => Some(ANIM_ATTACKER),
-                Some(n) if n != 0 => Some(ANIM_TARGET),
+        // attacker, else target); args[3] picks the affine variant.  Two
+        // templates ignore the script side outright: AnimTranslateStinger
+        // places its needle on the *attacker* although Poison Sting's script
+        // names ANIM_TARGET for the subpriority (battle_anim_bug.c:369), and
+        // AnimWaterGunDroplet sits on the *target* although Water Gun's
+        // createsprite flags the attacker (battle_anim_water.c:771).
+        let anchor_override = match template.as_str() {
+            "gLinearStingerSpriteTemplate" => Some(ANIM_ATTACKER),
+            "gWaterGunDropletSpriteTemplate" => Some(ANIM_TARGET),
+            _ => match kind {
+                // AnimSpriteOnMonPos (the hit splats, gScratchSpriteTemplate …)
+                // picks its mon from args[2]: 0 = the attacker, anything else the
+                // target (battle_anim_mons.c:1409-1430).
+                SpriteKind::HitSplat => match argv.get(2).copied() {
+                    Some(0) => Some(ANIM_ATTACKER),
+                    Some(n) if n != 0 => Some(ANIM_TARGET),
+                    _ => None,
+                },
                 _ => None,
             },
-            _ => None,
         };
         let machine = self.sprite_machine(&template, &argv);
+        // The init callbacks that re-place their sprite leave the argv behind:
+        // `sprite->x` is what both the flight and the renderer start from.
+        let (init_x, init_y) = machine.init_offsets().unwrap_or((
+            argv.first().copied().unwrap_or(0) as i16,
+            argv.get(1).copied().unwrap_or(0) as i16,
+        ));
         let default_lifetime = self.last_sprite_default;
         self.spawn_log.push(SpawnRecord {
             kind: "sprite",
@@ -1992,8 +2237,8 @@ impl<'a> MoveAnim<'a> {
             template,
             kind,
             side,
-            x: argv.first().copied().unwrap_or(0) as i16,
-            y: argv.get(1).copied().unwrap_or(0) as i16,
+            x: init_x,
+            y: init_y,
             anchor_override,
             tag: self.cur_tag,
             variant: self.last_sprite_variant,
@@ -2008,6 +2253,20 @@ impl<'a> MoveAnim<'a> {
             self.args[i] = *v;
         }
         self.pc += 1;
+    }
+
+    /// SetAnimSpriteInitialXOffset (battle_anim_mons.c:735-757): a positive
+    /// offset runs *toward* the other battler, so it flips sign when the
+    /// attacker sits right of its target, and a same-column pair falls back on
+    /// the attacker's own side.
+    fn initial_x_offset(&self, offset: i32) -> i32 {
+        let attacker_x = self.anchor(ANIM_ATTACKER).coord_x();
+        let target_x = self.anchor(ANIM_TARGET).coord_x();
+        if attacker_x > target_x || (attacker_x == target_x && !self.attacker_is_player) {
+            -offset
+        } else {
+            offset
+        }
     }
 
     /// Sprite destroy-decision machine by decomp template callback, driven
@@ -2063,14 +2322,82 @@ impl<'a> MoveAnim<'a> {
                 m
             }
             // AnimBlackSmoke_Step (data[1] = args[4]).
-            "gBlackSmokeSpriteTemplate" => SpriteMachine::Countdown { left: arg(4) },
-            // TranslateSpriteLinearFixedPoint / ByIdFixedPoint (args[4]).
+            "gBlackSmokeSpriteTemplate" => SpriteMachine::Countdown { left: arg(4) },            // TranslateSpriteLinearFixedPoint / ByIdFixedPoint (args[4]).
             "gFireSpreadSpriteTemplate" | "gSlideMonToOffsetSpriteTemplate" => {
                 SpriteMachine::Countdown { left: arg(4) }
             }
             // SlideMonToOriginalPos_Step (data[0] = args[2]).
             "gSlideMonToOriginalPosSpriteTemplate" => {
                 SpriteMachine::Countdown { left: arg(2) }
+            }
+            // AnimTranslateStinger (battle_anim_bug.c:350-388): Poison Sting's
+            // needle.  args[1..3] mirror for an enemy attacker (:355-360; the
+            // contest and same-side blocks under them never fire in a battle);
+            // the init puts the needle on the attacker's own anchor (args[0]
+            // through SetAnimSpriteInitialXOffset), aims it at the target's
+            // centre + args[2]/args[3], rotates it onto that line and hands
+            // the flight to StartAnimLinearTranslation, whose data[0] = args[4]
+            // is the speed.
+            "gLinearStingerSpriteTemplate" => {
+                let (a1, a2, a3) = if self.attacker_is_player {
+                    (arg(1), arg(2), arg(3))
+                } else {
+                    (-arg(1), -arg(2), -arg(3))
+                };
+                let x0 = self.initial_x_offset(arg(0));
+                let start = (
+                    self.anchor(ANIM_ATTACKER).coord_x() + x0,
+                    self.pic_offset_y_side(ANIM_ATTACKER) + a1,
+                );
+                let dest = (
+                    self.anchor(ANIM_TARGET).coord_x() + a2,
+                    self.pic_offset_y_side(ANIM_TARGET) + a3,
+                );
+                let rot =
+                    arc_tan2_neg(dest.0 - start.0, dest.1 - start.1).wrapping_add(0xC000);
+                let mut flight = LinearFlight::new(arg(4), start, dest);
+                flight.rot = Some(rot);
+                SpriteMachine::LinearFlight(flight.spawned((x0 as i16, a1 as i16)))
+            }
+            // AnimWaterGunDroplet (battle_anim_water.c:769-777): the droplet
+            // starts on the *target* — `InitSpritePosToAnimTarget` keeps the
+            // CreateSprite coordinates when `respectMonPicOffsets` is set — and
+            // walks to that same spot shifted by args[2] and **args[4]**: the
+            // decomp reads data[4] there rather than args[3], so Water Gun's
+            // three droplets carry their duration as the y offset too.
+            "gWaterGunDropletSpriteTemplate" => {
+                let x0 = self.initial_x_offset(arg(0));
+                let start = (
+                    self.anchor(ANIM_TARGET).coord_x() + x0,
+                    self.pic_offset_y_side(ANIM_TARGET) + arg(1),
+                );
+                let dest = (start.0 + arg(2), start.1 + arg(4));
+                let flight = LinearFlight::new(arg(4), start, dest);
+                SpriteMachine::LinearFlight(flight.spawned((x0 as i16, arg(1) as i16)))
+            }
+            // AnimThrowProjectile (battle_anim_mons.c:1463-1480): Water Gun's
+            // projectile leaves the attacker (args[0]/args[1], with args[2] of
+            // the target offsets mirrored for an enemy attacker) for the
+            // target's centre + args[3] at args[4] frames a flight, arcing by
+            // args[5] through TranslateAnimHorizontalArc's own sine.
+            "gWaterGunProjectileSpriteTemplate" => {
+                let a2 = if self.attacker_is_player { arg(2) } else { -arg(2) };
+                let x0 = self.initial_x_offset(arg(0));
+                let start = (
+                    self.anchor(ANIM_ATTACKER).coord_x() + x0,
+                    self.pic_offset_y_side(ANIM_ATTACKER) + arg(1),
+                );
+                let dest = (
+                    self.anchor(ANIM_TARGET).coord_x() + a2,
+                    self.pic_offset_y_side(ANIM_TARGET) + arg(3),
+                );
+                SpriteMachine::ArcFlight(ArcFlight::new(
+                    arg(4),
+                    (x0 as i16, arg(1) as i16),
+                    start,
+                    dest,
+                    arg(5),
+                ))
             }
             // DoHorizontalLunge/DoVerticalDip (args[0] per leg; the decomp
             // moves the attacker's mon for Lunge, args[2]-selected side for
@@ -3467,6 +3794,118 @@ mod tests {
             r#"["createsprite","gWavyMusicNotesSpriteTemplate",1,2,7,1,0]"#,
         );
         assert_eq!(frames, 75, "x = (72 << 4) + 40n > 256 << 4 at n = 74");
+    }
+
+    /// M857 / AnimTranslateStinger (battle_anim_bug.c:350-388): Poison Sting's
+    /// needle is placed on the *attacker's* anchor — the script's ANIM_TARGET
+    /// operand only picks the subpriority — aimed at the target's centre plus
+    /// its own args[2]/args[3], rotated onto that line, and flown there over
+    /// args[4] callbacks of `StartAnimLinearTranslation`.
+    #[test]
+    fn poison_stings_needle_flies_from_the_attacker_to_the_target() {
+        let d = db(r#"{"E":[["createsprite","gLinearStingerSpriteTemplate",1,2,20,0,-8,0,20],
+                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        // The scene's own battle: a Lv5 CHARMANDER against the rival's
+        // SQUIRTLE, whose picture offsets place the anchors at (72, 98) and
+        // (176, 52) — the two coordinates the ROM's own needle dump carries.
+        a.species = ["CHARMANDER".to_string(), "SQUIRTLE".to_string()];
+        let mut path = Vec::new();
+        for _ in 0..25 {
+            a.tick();
+            path.push(a.sprites().first().map(|sp| {
+                (sp.x, sp.y, MoveAnim::offset(sp), MoveAnim::sprite_rot(sp), sp.anchor_override)
+            }));
+        }
+        assert!(!a.spawn_log[0].default_lifetime, "the audit must see a ported callback");
+        let up = path[0].unwrap();
+        assert_eq!((up.0, up.1), (20, 0));
+        assert_eq!(up.4, Some(ANIM_ATTACKER), "the script flags ANIM_TARGET");
+        assert_eq!(up.2, (3, -2), "972/589 in 8.8, floored, on the chained call");
+        // The rotation the hardware reads is `rot >> 8` — 0xD6 is 300.9°, and
+        // the needle's own art (a vertical 2x14 bar) then points along the
+        // flight vector (76, -46).
+        assert_eq!(up.3.map(|r| r >> 8), Some(0xD6));
+        // The whole flight is the ROM's own needle dump, frame for frame
+        // (tools/mgba/stinger_probe.lua: x2/y2 of ANIM_TAG_NEEDLE in
+        // gSprites, frames 24205-24225 of the docs/regression-m857 run), and
+        // it ends with the swap frame the stored callback costs.
+        assert_eq!(
+            path[..21].iter().map(|p| p.unwrap().2).collect::<Vec<_>>(),
+            [
+                (3, -2), (7, -4), (11, -6), (15, -9), (18, -11), (22, -13),
+                (26, -16), (30, -18), (34, -20), (37, -23), (41, -25), (45, -27),
+                (49, -29), (53, -32), (56, -34), (60, -36), (64, -39), (68, -41),
+                (72, -43), (75, -46), (75, -46)
+            ]
+        );
+        assert!(path[21].is_none(), "destroyed on the twenty-second call");
+        assert_eq!(spawn_end_frame(
+            r#"["createsprite","gLinearStingerSpriteTemplate",1,2,20,0,-8,0,20]"#), 22);
+    }
+
+    /// M857 / AnimWaterGunDroplet (battle_anim_water.c:769-777): the droplet
+    /// starts on the *target* (its init is `InitSpritePosToAnimTarget`, which
+    /// keeps CreateSprite's own coordinates) and falls to `args[2]`/`args[4]`
+    /// away — the decomp reads data[4] twice, so Water Gun's three droplets
+    /// carry their duration as the y offset as well.
+    #[test]
+    fn water_gun_droplets_fall_from_the_target() {
+        let d = db(r#"{"E":[["createsprite","gWaterGunDropletSpriteTemplate",0,2,0,-15,0,15,55],
+                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut path = Vec::new();
+        for _ in 0..60 {
+            a.tick();
+            path.push(a.sprites().first().map(|sp| {
+                (sp.x, sp.y, MoveAnim::offset(sp), sp.anchor_override)
+            }));
+        }
+        assert!(!a.spawn_log[0].default_lifetime);
+        let up = path[0].unwrap();
+        // The target's centre (176, 40) with args[0]/args[1] on top; the
+        // createsprite flags the attacker, the callback overrules it.
+        assert_eq!((up.0, up.1), (0, -15));
+        assert_eq!(up.3, Some(ANIM_TARGET));
+        // 256 in 8.8 a frame: one pixel down a call for each of the 55 the
+        // speed names, then the swap frame the stored callback costs.
+        assert_eq!(up.2, (0, 1));
+        assert_eq!(path[9].unwrap().2, (0, 10));
+        assert_eq!(path[53].unwrap().2, (0, 54));
+        assert_eq!(path[54].unwrap().2, (0, 55), "the args[4]th call arrives");
+        assert_eq!(path[55].unwrap().2, (0, 55), "the swap frame holds it");
+        assert!(path[56].is_none(), "…and the next call destroys it");
+        assert_eq!(spawn_end_frame(
+            r#"["createsprite","gWaterGunDropletSpriteTemplate",0,2,0,-15,0,15,55]"#), 57);
+    }
+
+    /// M857 / AnimThrowProjectile (battle_anim_mons.c:1463-1480): Water Gun's
+    /// projectile leaves the attacker for the target's centre over args[4]
+    /// frames, riding `TranslateAnimHorizontalArc`'s sine of args[5] (negative
+    /// arcs upward).
+    #[test]
+    fn water_guns_projectile_arcs_to_the_target() {
+        let d = db(r#"{"E":[["createsprite","gWaterGunProjectileSpriteTemplate",0,2,20,0,0,0,40,-25],
+                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut path = Vec::new();
+        for _ in 0..45 {
+            a.tick();
+            path.push(a.sprites().first().map(|sp| (sp.x, sp.y, MoveAnim::offset(sp))));
+        }
+        assert!(!a.spawn_log[0].default_lifetime);
+        let up = path[0].unwrap();
+        assert_eq!((up.0, up.1), (20, 0), "the attacker's anchor, 20px right");
+        // 537/307 in 8.8 a call, and the arc's first sine already pulls two
+        // more pixels up (data[7] = 819 -> index 3 of the ROM's table).
+        assert_eq!(up.2, (2, -3));
+        assert_eq!(path[1].unwrap().2, (4, -6));
+        // Twenty calls in the angle passes the sine's quarter turn: the arc
+        // peaks at args[5] = -25px over the linear path.
+        assert_eq!(path[19].unwrap().2.1, -25 + -23);
+        assert!(path[40].is_none(), "destroyed on the forty-first call");
+        assert_eq!(spawn_end_frame(
+            r#"["createsprite","gWaterGunProjectileSpriteTemplate",0,2,20,0,0,0,40,-25]"#), 41);
     }
 
     /// The M571 regression: with the note sprites modelled, GRASS_WHISTLE's

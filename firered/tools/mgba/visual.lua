@@ -6,7 +6,7 @@
 -- to observe the game. The visual oracle treats the real ROM as a rendering
 -- oracle only; state alignment is by savestate.
 --
--- Four commands write (setup drives only): `bag_item <itemId> <qty>`
+-- Five commands write (setup drives only): `bag_item <itemId> <qty>`
 -- puts an item in the BAG's ITEMS pocket, so a scene can open something the
 -- ROM's own new game never hands out (the MAIL scene — the ROM has no mail
 -- in Pallet Town). It is the ROM-side twin of the debug server's
@@ -29,6 +29,11 @@
 -- of the map's own. That is how the DOUBLE BATTLE scene reaches Route 12
 -- without a hundred hours of driving: Pallet Town's house door is one tile
 -- from the outdoor savestate, and the warp it fires is rewritten in flight.
+--
+-- `set_move <slot> <moveId> <pp>` rewrites a party mon's first move slot
+-- (decrypting and re-checksumming the secure block, see the function), which
+-- is how a scene gets a move the new-game drive never hands out: Poison
+-- Sting on the lab battle's Lv5 CHARMANDER.
 --
 -- HOW TO RUN (headless, see tools/mgba/headless.c):
 --   /tmp/mgba-headless <rom.gba> tools/mgba/visual.lua   (cwd = tools/mgba)
@@ -153,6 +158,64 @@ local PARTY_SLOT0 = 0x02024284
 -- struct into gSaveBlock1Ptr->location.
 local WARP_DESTINATION = 0x02031DBC
 
+-- GetSubstruct's own order (src/pokemon.c:2869-2893): the row for
+-- `personality % 24` lists, per substruct *type*, which of the four 12-byte
+-- slots holds it — `SUBSTRUCT_CASE(17,3,2,0,1)` reads "growth in slot 3,
+-- attacks in slot 2, EVs in slot 0, misc in slot 1" (the macro indexes its
+-- arguments by type: `substructs<type>[v<type>]`).
+local SUBSTRUCT_ORDER = {
+  {0,1,2,3},{0,1,3,2},{0,2,1,3},{0,3,1,2},{0,2,3,1},{0,3,2,1},
+  {1,0,2,3},{1,0,3,2},{2,0,1,3},{3,0,1,2},{2,0,3,1},{3,0,2,1},
+  {1,2,0,3},{1,3,0,2},{2,1,0,3},{3,1,0,2},{2,3,0,1},{3,2,0,1},
+  {1,2,3,0},{1,3,2,0},{2,1,3,0},{3,1,2,0},{2,3,1,0},{3,2,1,0},
+}
+
+-- `set_move <slot> <moveId> <pp>` rewrites a party mon's first move.  A
+-- Gen-3 mon's moves live in the *encrypted* secure block: four 12-byte
+-- substructs shuffled by `personality % 24`, XORed with `personality ^ otId`,
+-- and covered by the checksum at +0x1C — so the fixture has to decrypt,
+-- rewrite the attacks substruct, re-encrypt and re-checksum, all of which
+-- src/pokemon.c's GetSubstruct/DecryptBoxMon spell out.  The ROM-side twin of
+-- the debug server's `give_pokemon … moves`: the scenes that need a move the
+-- new-game drive never hands out (Poison Sting on a Lv5 CHARMANDER) patch one
+-- in and let the game's own battle copy pick it up.
+local function set_move(slot, move_spec, pp_spec)
+  local slot_i = tonumber(slot) or error("set_move: slot required")
+  local move = tonumber(move_spec) or error("set_move: move id required")
+  local pp = tonumber(pp_spec) or 0
+  local base = PARTY_SLOT0 + slot_i * 0x64
+  local key = read32(base) ~ read32(base + 4)
+  local words = {}
+  for i = 0, 11 do
+    words[i] = read32(base + 0x20 + i * 4) ~ key
+  end
+  local at = SUBSTRUCT_ORDER[(read32(base) % 24) + 1][2] * 3
+  local function get_byte(off)
+    return (words[at + off // 4] >> ((off % 4) * 8)) & 0xFF
+  end
+  local function set_byte(off, v)
+    local i = at + off // 4
+    local shift = (off % 4) * 8
+    local mask = 0xFF << shift
+    words[i] = (words[i] & ~mask) | ((v & 0xFF) << shift)
+  end
+  local before = get_byte(0) | (get_byte(1) << 8)
+  set_byte(0, move & 0xFF)
+  set_byte(1, (move >> 8) & 0xFF)
+  set_byte(8, pp & 0xFF)
+  for i = 0, 11 do
+    emu:write32(base + 0x20 + i * 4, words[i] ~ key)
+  end
+  local sum = 0
+  for i = 0, 11 do
+    local w = words[i]
+    sum = (sum + (w & 0xFFFF) + ((w >> 16) & 0xFFFF)) & 0xFFFF
+  end
+  emu:write16(base + 0x1C, sum)
+  emit(string.format("set_move slot %d move %d -> %d (PP %d, checksum %04X)",
+                     slot_i, before, move, pp, sum))
+end
+
 local function party_copy()
   local lv = read8(PARTY_SLOT0 + 0x54)
   local hp = read16(PARTY_SLOT0 + 0x56)
@@ -237,6 +300,8 @@ for line in f:lines() do
       bag_item(a, b)
     elseif cmd == "party_copy" then
       party_copy()
+    elseif cmd == "set_move" then
+      set_move(a, b, parts[4])
     elseif cmd == "set_dex" then
       set_dex({ table.unpack(parts, 2) })
     elseif cmd == "stamp_warp" then

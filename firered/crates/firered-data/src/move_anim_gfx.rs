@@ -41,6 +41,13 @@ pub struct TemplateGfx {
     /// OAM pixel size (8/16/32/64).
     pub w: u32,
     pub h: u32,
+    /// `objMode = ST_OAM_OBJ_BLEND`: the hardware alpha-blends this sprite
+    /// against what is behind it at the live BLDALPHA coefficients, while an
+    /// `ST_OAM_OBJ_NORMAL` one draws opaque — `setalpha`'s own `12, 8` only
+    /// sets those coefficients (Cmd_setalpha), so the OAM mode is what says
+    /// who mixes with the background.
+    #[serde(default)]
+    pub blend: bool,
     /// Animation variants (index = StartSpriteAnim argument).
     pub variants: Vec<Vec<AnimFrame>>,
     #[serde(rename = "loop", default)]

@@ -86,6 +86,27 @@ def oam_size(sym):
     return (int(m.group(1)), int(m.group(2))) if m else (32, 32)
 
 
+def oam_blend(sym, cache={}):
+    """Whether a template's OAM is in the hardware's semi-transparent mode
+    (`objMode = ST_OAM_OBJ_BLEND`): those sprites are alpha-blended against
+    what is behind them at the live BLDALPHA coefficients, while
+    `ST_OAM_OBJ_NORMAL` ones draw opaque.  `setalpha 12, 8` only *sets* those
+    coefficients (Cmd_setalpha writes BLDCNT's second target and the blend
+    effect, leaving the first target empty), so the OAM mode is what decides
+    who mixes with the background — M857 measured it on the ROM's own needle
+    (ObjNormal, raw palette pixels) against SCRATCH's slash (ObjBlend,
+    mixed)."""
+    if sym is None:
+        return False
+    if sym in cache:
+        return cache[sym]
+    text = (DECOMP / "src" / "data" / "battle_anim.h").read_text()
+    m = re.search(re.escape(sym) + r"\s*=\s*\{(.*?)\n\};", text, re.S)
+    blend = bool(m) and "ST_OAM_OBJ_BLEND" in m.group(1)
+    cache[sym] = blend
+    return blend
+
+
 def resolve_anim_table(sym, cache):
     """anim-table symbol -> (variants, loops); variant = list of frame dicts."""
     if sym is None:
@@ -203,7 +224,14 @@ def main():
         if tag not in tag_png:
             missing_tag.append((name, tag))
             continue
-        out_templates[name] = {"tag": tag, "w": w, "h": h, "variants": variants, "loop": loops}
+        out_templates[name] = {
+            "tag": tag,
+            "w": w,
+            "h": h,
+            "blend": oam_blend(info["oam"]),
+            "variants": variants,
+            "loop": loops,
+        }
         needed_tags.setdefault(tag, tag_png[tag])
 
     # encode: per-tag linear 8x8 tile array (indices) + 16-color palette.
