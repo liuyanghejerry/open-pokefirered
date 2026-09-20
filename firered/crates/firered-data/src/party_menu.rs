@@ -372,6 +372,47 @@ pub const CANT_USE_HERE: &str = "Can't use that here.";
 /// (`DisplayCantUseFlashMessage`, src/party_menu.c:4047-4053).
 pub const ALREADY_IN_USE: &str = "This is in use already.";
 
+/// `sFieldMoveDescriptionTable` (src/data/party_menu.h:648-661) — the line the
+/// party page shows in its own little window while the action list's cursor
+/// sits on a field move (`ToggleFieldMoveDescriptionWindow`,
+/// src/party_menu.c:2620-2646, called on every cursor move from
+/// `Task_HandleSelectionMenuInput`, :3070-3077). Indexed by the move's
+/// [`FIELD_MOVES`] position, exactly like the table.
+pub const FIELD_MOVE_DESCRIPTIONS: [&str; 12] = [
+    "Light up darkness.",        // gText_LightUpDarkness (strings.c:341)
+    "Cut a tree or grass.",      // gText_CutATreeOrGrass
+    "Fly to a known town.",      // gText_FlyToAKnownTown
+    "Move heavy boulders.",      // gText_MoveHeavyBoulders
+    "Travel on water.",          // gText_TravelOnWater (strings.c:349)
+    "Shatter a cracked rock.",   // gText_ShatterACrackedRock
+    "Climb a waterfall.",        // gText_ClimbAWaterfall
+    "Return to a healing spot.", // gText_ReturnToAHealingSpot
+    "Escape from here.",         // gText_EscapeFromHere
+    "Share HP.",                 // gText_ShareHp (MILK DRINK)
+    "Share HP.",                 // gText_ShareHp (SOFT BOILED)
+    "Lure wild POKéMON.",        // gText_LureWildPokemon
+];
+
+/// The description of the field-move row labelled `label` — the ROM keys the
+/// window on the *action* the cursor is on (`action - CURSOR_OPTION_FIELD_MOVES`
+/// is the [`FIELD_MOVES`] index); the port's rows carry the move's own name,
+/// which is the same thing.
+pub fn field_move_description(label: &str) -> Option<&'static str> {
+    field_move_index(label).map(|i| FIELD_MOVE_DESCRIPTIONS[i])
+}
+
+/// The description window (`sFieldMoveDescriptionWindowTemplate`, src/data/
+/// party_menu.h:541-550: bg 2, tiles (0, 13), 18 x 3, palette 12) as
+/// (left, top, width, height) in pixels — the help band's own art drawn 144
+/// wide and 24 tall at the page's left edge.
+pub const DESC_WINDOW: (i32, i32, i32, i32) = (0, 104, 144, 24);
+
+/// The description text's offset inside that window (`AddTextPrinterParameterized4(
+/// …, 3, 6, …)`, src/party_menu.c:2641) — drawn in `sFontColorTable[5]`'s
+/// colours, which is white ink over the band's grey shadow.
+pub const DESC_TEXT: (i32, i32) = (3, 6);
+
+
 /// `PARTY_MSG_CANT_SURF_HERE` → `gText_CantSurfHere` (src/strings.c:316):
 /// SURF's own last fallback (`DisplayCantUseSurfMessage`,
 /// src/party_menu.c:4079-4096).

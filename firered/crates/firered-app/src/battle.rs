@@ -13039,7 +13039,9 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                                 cursor: *mv,
                             }
                         }),
-                    },
+                    
+                    field_move_desc: None,
+                },
                 );
                 return;
             }
@@ -13072,7 +13074,9 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                     message: &msg,
                     action_menu: None,
                     move_window: None,
-                },
+                
+                field_move_desc: None,
+            },
             );
             return;
         }
@@ -18607,6 +18611,14 @@ pub struct StartMenu {
     pub(crate) move_choice_mon: Option<usize>,
     /// A bag slot awaiting a target mon (bag use → party chooser).
     pub(crate) target_bag_slot: Option<usize>,
+    /// The party page's own clock, for the cursor's bouncing icon
+    /// (`SpriteCB_BouncePartyMonIcon` over `UpdateMonIconFrame`: 7 frames at
+    /// one pose, 8 at the other). The START menu's `age` only runs on the
+    /// root page, and the ROM's icon sprite is created when the party page
+    /// opens and ticks from then on — so this restarts on every entry.
+    pub(crate) party_age: u32,
+    /// Whether the page above was up last frame (the restart's own edge).
+    party_page_open: bool,
     /// TOWN MAP fly cursor: index into fly_sections(); None = just viewing.
     pub fly_cursor: usize,
     /// The party page's own band is showing a *refusal* that waits for A or B
@@ -18621,6 +18633,11 @@ pub struct StartMenu {
     /// (`CB2_ReturnToPartyMenuFromFlyMap`, :4109-4112) instead of the START
     /// menu the TOWN MAP item returns to.
     pub(crate) fly_map_from_party: bool,
+    /// The player's own region-map section, held while the party page's exit
+    /// fade runs: the FLY row hands the fly map the section its cursor starts
+    /// on (`Task_ClosePartyMenuAndSetCB2` → `CB2_OpenFlyMap`,
+    /// src/party_menu.c:3969-3972).
+    pub(crate) fly_after_fade: Option<Option<&'static str>>,
     /// FAME CHECKER cursor: which person is highlighted.
     pub fame_cursor: usize,
     /// FAME CHECKER detail page (0-5) of the highlighted person.
@@ -18864,8 +18881,11 @@ impl StartMenu {
             move_choice_mon: None,
             target_bag_slot: None,
             fly_cursor: 0,
+            party_age: 0,
+            party_page_open: false,
             party_msg_ack: false,
             fly_map_from_party: false,
+            fly_after_fade: None,
             fame_cursor: 0,
             fame_page: 0,
             bag_pocket: 0,
@@ -18969,6 +18989,21 @@ impl StartMenu {
         } else {
             self.age = 0; // returning to Root restarts the draw ritual
         }
+        // The party page's own clock (the bouncing icon above all): the ROM's
+        // sprite is created with the page (`CreatePartyMonIconSprite`) and the
+        // bounce runs off its animation counter from there on, so this
+        // restarts whenever the page comes up.
+        let on_party_page = matches!(
+            self.state,
+            MenuState::Party | MenuState::MonMenu | MenuState::MailMenu { .. } | MenuState::PartyItem
+        );
+        if on_party_page {
+            if !self.party_page_open {
+                self.party_age = 0;
+            }
+            self.party_age = self.party_age.wrapping_add(1);
+        }
+        self.party_page_open = on_party_page;
         // A page's own load (M650 party, M651 bag): the START menu dims to
         // black, the page's loaders hold it there, then the page fades in.
         // Nothing else gets to run until it lands — the ROM's own input gate
@@ -19653,7 +19688,14 @@ impl StartMenu {
                 if self.fade_closing {
                     if !self.fade.active {
                         self.fade_closing = false;
-                        self.state = MenuState::Root;
+                        match self.fly_after_fade.take() {
+                            // `CursorCB_FieldMove`'s FLY arm hands over after
+                            // the fade: `Task_ClosePartyMenuAndSetCB2` →
+                            // `CB2_OpenFlyMap` (src/party_menu.c:3969-3972,
+                            // :1088-1106).
+                            Some(current) => self.open_fly_map_from_party(current),
+                            None => self.state = MenuState::Root,
+                        }
                     }
                     return true;
                 }
@@ -19851,6 +19893,9 @@ impl StartMenu {
                 }
             }
             MenuState::TownMap => {
+                // The map's own fade-in from black (`Task_FlyMap`'s first
+                // states, src/region_map.c:3879-3905).
+                self.fade.tick();
                 let fly_list: Vec<&'static str> =
                     firered_data::region_map::fly_sections().map(|s| s.id).collect();
                 if input.is_just_pressed(GbButton::B)
@@ -20215,6 +20260,14 @@ impl StartMenu {
     /// (src/party_menu.c:611): the page stays up, dimming, and only hands
     /// back to the START menu once it lands.
     fn close_party(&mut self) {
+        self.begin_exit_fade();
+    }
+
+    /// `Task_ClosePartyMenu`'s own first act (src/party_menu.c:1088-1092) and
+    /// `ExitPartyMenu`'s (:609-614) are the same call:
+    /// `BeginNormalPaletteFade(PALETTES_ALL, -2, 0, 16, RGB_BLACK)` — the page
+    /// stays up and dims to black before anything takes over.
+    pub(crate) fn begin_exit_fade(&mut self) {
         self.fade = crate::game::PaletteFade::begin_with_delay(0, 16, -2);
         self.fade_closing = true;
     }
@@ -20238,6 +20291,11 @@ impl StartMenu {
         self.fly_map_from_party = true;
         // A fresh page: whatever the party page was saying is gone with it.
         self.message.clear();
+        // …and the map fades *in* from the black the page's exit left
+        // (`Task_FlyMap`'s first state: `BeginNormalPaletteFade(PALETTES_ALL,
+        // 0, 16, 0, RGB_BLACK)`, src/region_map.c:3879-3897).
+        self.fade = crate::game::PaletteFade::begin(16, 0);
+        self.fade_closing = false;
         self.state = MenuState::TownMap;
     }
 
@@ -20879,11 +20937,13 @@ impl StartMenu {
                         party: &refs,
                         slot_id: Some(self.party_cursor),
                         on_field: &[],
-                        age: self.age,
+                        age: self.party_age,
                         message: prompt,
                         action_menu: None,
                     move_window: None,
-                    },
+                    
+                    field_move_desc: None,
+                },
                 );
                 // The grab interaction's hint rides the window's second line.
                 if self.party_grab.is_some() {
@@ -20942,6 +21002,8 @@ impl StartMenu {
                     draw_text(fb, 172, 152, &format!("+{} more", list.len() - 14), Rgba::rgb(0x80, 0x80, 0x80));
                 }
                 draw_text(fb, 4, 150, "A:FLY B:back", ink);
+                // The map's fade-in from black.
+                crate::game::apply_black_fade(fb, self.fade.y());
             }
             MenuState::Fame => {
                 for py in 0..SCREEN_H {
@@ -21084,13 +21146,19 @@ impl StartMenu {
                         party: &refs,
                         slot_id: Some(self.party_cursor),
                         on_field: &[],
-                        age: self.age,
+                        age: self.party_age,
                         message: "",
                         action_menu: Some(crate::party_menu::ActionMenu::rows(
                             &labels,
                             self.sub_cursor,
                         )),
                         move_window: None,
+                        // The field-move band (`ToggleFieldMoveDescription
+                        // Window`): the row's own line while the cursor is on
+                        // a field move, nothing otherwise.
+                        field_move_desc: labels
+                            .get(self.sub_cursor)
+                            .and_then(|l| firered_data::party_menu::field_move_description(l)),
                     },
                 );
             }
@@ -21107,7 +21175,7 @@ impl StartMenu {
                         party: &refs,
                         slot_id: Some(self.party_cursor),
                         on_field: &[],
-                        age: self.age,
+                        age: self.party_age,
                         message: "",
                         action_menu: Some(crate::party_menu::ActionMenu {
                             items: &MAIL_ROWS,
@@ -21116,6 +21184,7 @@ impl StartMenu {
                             message: Some(MAIL_MSG),
                         }),
                         move_window: None,
+                        field_move_desc: None,
                     },
                 );
             }

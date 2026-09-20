@@ -12054,9 +12054,22 @@ money: 3000,
                 if !Self::map_allows_teleport_and_fly(self.map.name()) {
                     return Some(firered_data::party_menu::CANT_USE_HERE.into());
                 }
-                let current = firered_data::region_map::section_of_map(self.map.name()).map(|s| s.id);
+                let current =
+                    firered_data::region_map::section_of_map(self.map.name()).map(|s| s.id);
                 if let Some(m) = self.menu.as_mut() {
-                    m.open_fly_map_from_party(current);
+                    // `gPartyMenu.exitCallback = CB2_OpenFlyMap` +
+                    // `Task_ClosePartyMenu` (src/party_menu.c:3969-3972): the
+                    // page folds away through `ExitPartyMenu`'s own fade
+                    // (`BeginNormalPaletteFade(PALETTES_ALL, -2, 0, 16,
+                    // RGB_BLACK)`, :611) and the fly map comes up when it
+                    // lands (:1088-1106).
+                    // `CursorCB_FieldMove` removed both of its windows
+                    // before this point, so the fade runs over the bare page
+                    // (src/party_menu.c:3929-3940).
+                    m.state = crate::battle::MenuState::Party;
+                    m.message.clear();
+                    m.fly_after_fade = Some(current);
+                    m.begin_exit_fade();
                 }
                 return None;
             }
@@ -57397,6 +57410,10 @@ mod tests {
         fly.set_flag("FLAG_BADGE03_GET");
         open_mon_menu(&mut fly);
         pick_mon_row(&mut fly, "FLY");
+        // `Task_ClosePartyMenu` 先让页面自己淡黑（`BeginNormalPaletteFade(
+        // PALETTES_ALL, -2, 0, 16, RGB_BLACK)`，16 步、每帧 2），落地才换页
+        // ——那 8 帧的淡出由 `scripts/field_move_compare.py` 逐帧量。
+        idle_frames(&mut fly, 12);
         let want = firered_data::region_map::fly_sections()
             .position(|sec| sec.id == "CERULEAN_CITY")
             .unwrap();
@@ -57446,6 +57463,205 @@ mod tests {
         open_mon_menu(&mut w);
         assert_eq!(pick_mon_row(&mut w, "WATERFALL"), None, "the page closes onto the climb");
         assert_eq!(w.actor.tile(), (17, 13), "the ledge above the column");
+    }
+
+    /// 队伍页上的**场地技说明条**（`ToggleFieldMoveDescriptionWindow`，
+    /// src/party_menu.c:2620-2646）：动作窗的光标停在场地技那一行时，页面左边那
+    /// 条 144x24 的"帮助条"（`sFieldMoveDescriptionWindowTemplate`，(0,13) 18×3）
+    /// 印出该招式的 `sFieldMoveDescriptionTable` 一行；光标回到 SUMMARY / ITEM /
+    /// CANCEL 就收掉。M848 的逐帧对照先在真机上抓到了它（M847 漏了）。
+    #[test]
+    fn the_action_window_shows_the_field_move_band() {
+        let mut g = game_on("PalletTown_ProfessorOaksLab", 5, 5);
+        g.party[0].moves.push(("SURF".to_string(), 15));
+        g.party[0].moves.push(("FLY".to_string(), 15));
+        g.set_flag("FLAG_BADGE03_GET");
+        g.set_flag("FLAG_BADGE05_GET");
+        open_mon_menu(&mut g);
+        // The rows are the ROM's: SUMMARY, SURF, FLY, ITEM, CANCEL.
+        let rows = {
+            let party: Vec<&firered_data::pokedex::Mon> = g.party.iter().collect();
+            g.menu
+                .as_ref()
+                .map(|m| m.field_party_actions(&party))
+                .unwrap_or_default()
+        };
+        let labels: Vec<&str> = rows.iter().map(|(l, _)| l.as_str()).collect();
+        assert_eq!(labels, vec!["SUMMARY", "SURF", "FLY", "ITEM", "CANCEL"]);
+        // The band's own lines come from the ROM's table, keyed by the row.
+        assert_eq!(
+            firered_data::party_menu::field_move_description("SURF"),
+            Some("Travel on water.")
+        );
+        assert_eq!(
+            firered_data::party_menu::field_move_description("FLY"),
+            Some("Fly to a known town.")
+        );
+        assert_eq!(
+            firered_data::party_menu::field_move_description("SUMMARY"),
+            None,
+            "a non-move row has no band"
+        );
+        assert_eq!(
+            firered_data::party_menu::field_move_description("CANCEL"),
+            None
+        );
+    }
+
+    /// Dump the field-move party page's frames for the ROM comparison
+    /// (`python3 scripts/field_move_compare.py`; writes /tmp/m848, ignored by
+    /// default): `cargo test -p firered-app -- --ignored field_move_frame_dump`.
+    ///
+    /// The state is the ROM capture's own (`tools/mgba/field_move_probe.lua`,
+    /// run from the oracle's `mail_text.ss1`): Oak's lab, one CHARMANDER Lv6 at
+    /// 22/22 HP holding an ORANGE MAIL — the savestate's own fixture mail, the
+    /// same mon the `field_party`/`summary_info` scenes pin (IVs, RASH, male,
+    /// OT 11291, exp 205) — with the fixture's four move slots
+    /// (SURF/FLY/WATERFALL/TACKLE, so the action window's rows come out
+    /// SUMMARY, SURF, FLY, WATERFALL, MAIL, CANCEL) and the three badges those
+    /// rows are gated on.
+    ///
+    /// One beat per logged marker: the party page, the action window, the
+    /// cursor walked onto SURF (the description band appears), the refusal that
+    /// row gives indoors, and the page again once B takes the refusal away.
+    #[test]
+    #[ignore]
+    fn field_move_frame_dump() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let dir = &std::env::var("M848_DIR").unwrap_or_else(|_| "/tmp/m848".to_string());
+        std::fs::create_dir_all(dir).unwrap();
+        let dex = firered_data::Pokedex::load();
+        let mut g = game_on("PalletTown_ProfessorOaksLab", 5, 5);
+        let mut mon =
+            firered_data::Mon::new(&dex, "CHARMANDER", 6, &["SURF", "FLY", "WATERFALL", "TACKLE"]);
+        // The ROM mon's own numbers (the visual oracle's own fixture,
+        // docs/regression-m453): 22/22 HP, the IVs that give its stats under
+        // RASH, male, its OT, met data and exp.
+        mon.ivs = [22, 13, 14, 20, 6, 22];
+        mon.nature = 19;
+        mon.personality = 0x0000_0080;
+        firered_data::Growth::load().recalc_stats(&mut mon, &dex);
+        assert_eq!(mon.max_hp, 22, "the ROM mon's max HP");
+        mon.hp = mon.max_hp;
+        mon.ot_name = "AAAAAAA".into();
+        mon.ot_id = 11291;
+        mon.met_place = "PALLET TOWN".into();
+        mon.met_level = 5;
+        mon.exp = 205;
+        mon.female = Some(false);
+        mon.held_item = Some("ORANGE_MAIL".into());
+        g.party = vec![mon];
+        for flag in ["FLAG_BADGE03_GET", "FLAG_BADGE05_GET", "FLAG_BADGE07_GET"] {
+            g.set_flag(flag);
+        }
+
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        let mut log = String::new();
+        let mut frame = 0u32;
+        // One beat: `n` frames drawn and written, the marker in the log.
+        let mut shoot =
+            |g: &mut FireRedGame, fb: &mut FrameBuffer, log: &mut String, tag: &str| {
+            let lo = frame;
+            for _ in 0..30 {
+                g.draw(fb);
+                std::fs::write(format!("{dir}/port_{frame:05}.rgba"), &fb.data).unwrap();
+                frame += 1;
+                // The beats run on a live game: the page's own animations (the
+                // cursor's bouncing icon above all) keep ticking, exactly as
+                // they do on the hardware between two presses.
+                idle_frames(g, 1);
+            }
+            log.push_str(&format!("{tag} {lo}..{}\n", frame - 1));
+        };
+
+        // START → POKéMON → the party page (its own entry ladder runs first).
+        press(&mut g, GbButton::Start);
+        pump_menu(&mut g);
+        idle_frames(&mut g, 40);
+        menu_cursor_to(&mut g, "POKéMON");
+        press(&mut g, GbButton::A);
+        pump_menu_entry(&mut g);
+        idle_frames(&mut g, 40);
+        shoot(&mut g, &mut fb, &mut log, "page");
+        // A opens the action window.
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 40);
+        shoot(&mut g, &mut fb, &mut log, "menu");
+        // DOWN onto SURF: the description band comes up.
+        press(&mut g, GbButton::Down);
+        idle_frames(&mut g, 40);
+        shoot(&mut g, &mut fb, &mut log, "cursor_surf");
+        // A on SURF: indoors the row refuses with the page's own line.
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 40);
+        shoot(&mut g, &mut fb, &mut log, "surf_refusal");
+        // B clears it (`Task_CancelAfterAorBPress`).
+        press(&mut g, GbButton::B);
+        idle_frames(&mut g, 40);
+        shoot(&mut g, &mut fb, &mut log, "cleared");
+        // …the same window again, on to FLY (row 3): its own band, its own
+        // refusal (`Overworld_MapTypeAllowsTeleportAndFly` says no indoors).
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 40);
+        press(&mut g, GbButton::Down);
+        idle_frames(&mut g, 10);
+        press(&mut g, GbButton::Down);
+        idle_frames(&mut g, 40);
+        shoot(&mut g, &mut fb, &mut log, "cursor_fly");
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 40);
+        shoot(&mut g, &mut fb, &mut log, "fly_refusal");
+        press(&mut g, GbButton::B);
+        idle_frames(&mut g, 40);
+        // …and once more onto WATERFALL (row 4), the third of the three rows.
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 40);
+        for _ in 0..3 {
+            press(&mut g, GbButton::Down);
+            idle_frames(&mut g, 10);
+        }
+        idle_frames(&mut g, 30);
+        shoot(&mut g, &mut fb, &mut log, "cursor_waterfall");
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 40);
+        shoot(&mut g, &mut fb, &mut log, "waterfall_refusal");
+
+        // The FLY hand-over needs a map that allows it (`Overworld_MapType
+        // AllowsTeleportAndFly`): out of the lab and into Pallet Town — the
+        // ROM's own drive walks out of the door and lands on (16, 14), the
+        // tile below the lab's entrance.
+        idle_frames(&mut g, 20);
+        g.debug_warp_to("PalletTown", 16, 14).unwrap();
+        idle_frames(&mut g, 40);
+        press(&mut g, GbButton::Start);
+        pump_menu(&mut g);
+        idle_frames(&mut g, 40);
+        menu_cursor_to(&mut g, "POKéMON");
+        press(&mut g, GbButton::A);
+        pump_menu_entry(&mut g);
+        idle_frames(&mut g, 40);
+        shoot(&mut g, &mut fb, &mut log, "town_page");
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 40);
+        for _ in 0..2 {
+            press(&mut g, GbButton::Down);
+            idle_frames(&mut g, 10);
+        }
+        idle_frames(&mut g, 20);
+        shoot(&mut g, &mut fb, &mut log, "town_cursor_fly");
+        // A takes the row: `Task_ClosePartyMenu`'s own fade, then the fly map.
+        press(&mut g, GbButton::A);
+        shoot(&mut g, &mut fb, &mut log, "fly_handover");
+        idle_frames(&mut g, 120);
+        shoot(&mut g, &mut fb, &mut log, "fly_map");
+        // B comes back to the party page (`CB2_ReturnToPartyMenuFromFlyMap`).
+        press(&mut g, GbButton::B);
+        idle_frames(&mut g, 120);
+        shoot(&mut g, &mut fb, &mut log, "fly_back");
+        std::fs::write(format!("{dir}/port_frames.log"), log).unwrap();
     }
 
     /// WATERFALL (`EventScript_Waterfall` through `GetInteractedWaterScript`,

@@ -13,6 +13,12 @@ const TILE: i32 = 8;
 /// A mon icon is a 32x32 sprite: its coordinate is the centre, so the art
 /// starts half a sprite earlier (`sCenterToCornerVecTable`).
 const ICON_HALF: i32 = 16;
+/// The selected icon's bounce: `SpriteCB_BouncePartyMonIcon` holds one pose
+/// for [`BOUNCE_HOLD`] frames and the other for the rest of
+/// [`BOUNCE_CYCLE`] (`UpdateMonIconFrame`'s counter plus the loop's JUMP —
+/// measured off the ROM's frames, docs/regression-m848).
+const BOUNCE_CYCLE: u32 = 15;
+const BOUNCE_HOLD: u32 = 7;
 
 /// One party screen's own data: the party as the screen needs it (the app's
 /// `Mon` carries everything), the cursor and the box states.
@@ -39,6 +45,13 @@ pub struct PartyScreen<'a> {
     /// (`ShowMoveSelectWindow`, party_menu.c:4548-4571): the mon's four move
     /// names in their own window, "Restore which move?" in the message band.
     pub move_window: Option<MoveWindow<'a>>,
+    /// The field-move description band (`ToggleFieldMoveDescriptionWindow`,
+    /// src/party_menu.c:2620-2646): while the *action window's* cursor sits on
+    /// a field-move row, the page shows that move's own line in
+    /// `sFieldMoveDescriptionWindowTemplate`'s window — (0, 13) 18x3, the
+    /// 144x24 help band at the page's left edge. It goes away the moment the
+    /// cursor leaves the field-move rows (or a row is chosen).
+    pub field_move_desc: Option<&'a str>,
 }
 
 /// The party screen's move list: `sMoveSelectWindowTemplate`'s window with
@@ -319,11 +332,18 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
         // AnimateSelectedPartyIcon: an unselected slot's icon sits four
         // pixels in from its sprite coords (the left column's boxes ride
         // `y2 = -4`, the rows `x2 = -4`); the cursor's slot flips between the
-        // icon's two poses on a 12-frame cycle (`sMonIconAnim_Fast`: six
-        // frames each) and rides `y2 = -3` / `+1` with them
+        // icon's two poses and rides `y2 = -3` / `+1` with them
         // (`SpriteCB_BouncePartyMonIcon`).
+        //
+        // The cadence is `UpdateMonIconFrame`'s, not the anim's own 6 frames
+        // (docs/regression-m848, measured off the ROM's frames): a pose is
+        // *issued* when its delay counter runs out, the counter burns one
+        // frame running 1 → 0, and the loop's `ANIMCMD_JUMP` costs another
+        // frame with no pose — so the icon holds **7 frames at `-3`, then 8
+        // at `+1`** (a 15-frame cycle), which is what the ROM's own frames
+        // alternate with.
         let (ix, iy, frame) = if screen.slot_id == Some(slot) {
-            let phase = (screen.age / 6) % 2;
+            let phase = if screen.age % BOUNCE_CYCLE < BOUNCE_HOLD { 0 } else { 1 };
             (
                 coords[0],
                 coords[1] + if phase == 0 { -3 } else { 1 },
@@ -541,6 +561,12 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
                 0,
             );
             draw_action_window(fb, menu);
+            // The field-move band sits under the page's boxes and above the
+            // message window while the cursor is on a field-move row
+            // (`ToggleFieldMoveDescriptionWindow`).
+            if let Some(desc) = screen.field_move_desc {
+                draw_field_move_desc(fb, desc);
+            }
         }
         None => {
             draw_message_window(fb, 2, 130, 181, 157);
@@ -570,22 +596,29 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
 /// 0x4F/13 palette the ROM draws it with — a purple-grey box with a lilac
 /// inner line, a highlight along the top/left and a shadow along the
 /// bottom/right (measured off the ROM's own frame, docs/regression-m452).
+///
+/// A **field move's row prints in its own colours** — `DisplaySelectionWindow`
+/// picks `sFontColorTable[4]` (TEXT_COLOR_BLUE over LIGHT_BLUE) for
+/// `action >= CURSOR_OPTION_FIELD_MOVES` and `[3]` (DARK_GRAY over LIGHT_GRAY)
+/// for everything else (:2558-2563, `sFontColorTable` in src/data/
+/// party_menu.h:114-122). The frame comparison found this in M848: the port
+/// drew every row grey.
 fn draw_action_window(fb: &mut FrameBuffer, menu: &ActionMenu) {
     let (cx, cy, cw, ch) = menu
         .rect
         .unwrap_or_else(|| pm::action_window_rect(menu.items.len()));
     crate::battle::draw_user_window(fb, cx, cy, cw, ch);
+    let pal = firered_data::text_codes::WINDOW_PALETTE;
+    let blue = Rgba::new(pal[8][0], pal[8][1], pal[8][2], 255); // TEXT_COLOR_BLUE
+    let light_blue = Rgba::new(pal[9][0], pal[9][1], pal[9][2], 255); // LIGHT_BLUE
     for (i, label) in menu.items.iter().enumerate() {
         let row = cy + i as i32 * 16;
-        crate::battle::draw_text_shadow_ls(
-            fb,
-            cx + 8,
-            row + 2,
-            label,
-            crate::battle::ROOT_INK,
-            crate::battle::MENU_INK_SHADOW,
-            0,
-        );
+        let (ink, shadow) = if pm::field_move_index(label).is_some() {
+            (blue, light_blue)
+        } else {
+            (crate::battle::ROOT_INK, crate::battle::MENU_INK_SHADOW)
+        };
+        crate::battle::draw_text_shadow_ls(fb, cx + 8, row + 2, label, ink, shadow, 0);
         if i == menu.cursor {
             crate::battle::draw_field_menu_cursor(
                 fb,
@@ -626,6 +659,46 @@ fn draw_move_window(fb: &mut FrameBuffer, moves: &MoveWindow) {
             );
         }
     }
+}
+
+/// The field-move description band (`ToggleFieldMoveDescriptionWindow`): the
+/// help band's art in `sFieldMoveDescriptionWindowTemplate`'s 18x3 window at
+/// (0, 13) — measured off the ROM's own frame (docs/regression-m848): two
+/// dark rows, one light row, the fill, then a shade and two dark rows, with
+/// the text at the window's (3, 6) in the ROM's white-over-grey.
+fn draw_field_move_desc(fb: &mut FrameBuffer, text: &str) {
+    let (x0, y0, w, h) = pm::DESC_WINDOW;
+    let dark = Rgba::new(0, 82, 115, 255);
+    let light = Rgba::new(16, 173, 222, 255);
+    let fill = Rgba::new(0, 123, 198, 255);
+    let shade = Rgba::new(0, 115, 140, 255);
+    let mut rows: Vec<(i32, Rgba)> = vec![(0, dark), (1, dark), (2, light)];
+    rows.extend((3..h - 3).map(|y| (y, fill)));
+    rows.push((h - 3, shade));
+    rows.push((h - 2, dark));
+    rows.push((h - 1, dark));
+    for y in 0..h {
+        let colour = rows
+            .iter()
+            .find(|(dy, _)| *dy == y)
+            .map(|(_, c)| *c)
+            .unwrap_or(fill);
+        for x in 0..w {
+            if (0..SCREEN_W).contains(&(x0 + x)) && (0..SCREEN_H).contains(&(y0 + y)) {
+                fb.set_pixel((x0 + x) as u32, (y0 + y) as u32, colour);
+            }
+        }
+    }
+    let (tx, ty) = pm::DESC_TEXT;
+    crate::battle::draw_text_shadow_ls(
+        fb,
+        x0 + tx,
+        y0 + ty,
+        text,
+        Rgba::new(255, 255, 255, 255),
+        Rgba::new(99, 99, 99, 255),
+        0,
+    );
 }
 
 /// The party message window's standard frame (`DrawStdFrameWithCustomTile
@@ -707,7 +780,9 @@ mod tests {
             message: "Choose a POKéMON.",
             action_menu: None,
                     move_window: None,
-        }
+        
+        field_move_desc: None,
+    }
     }
 
     fn px(fb: &FrameBuffer, x: i32, y: i32) -> [u8; 3] {
@@ -827,7 +902,9 @@ mod tests {
             message: "Choose a POKéMON.",
             action_menu: None,
                     move_window: None,
-        };
+        
+        field_move_desc: None,
+    };
         draw(&mut fb, pm::Layout::Single, &screen);
         // The ball mark: slot 0's is the *open* frame (the cursor is on it,
         // `PartyMenuStartSpriteAnim(spriteId, animNum)`), the row's the closed
@@ -895,7 +972,9 @@ mod tests {
             message: "Choose a POKéMON.",
             action_menu: None,
                     move_window: None,
-        };
+        
+        field_move_desc: None,
+    };
         draw(&mut fb2, pm::Layout::Single, &screen2);
         let changed = (136..152)
             .flat_map(|y| (184..240).map(move |x| (x, y)))
@@ -925,7 +1004,9 @@ mod tests {
             message: "Choose a POKéMON.",
             action_menu: None,
                     move_window: None,
-        };
+        
+        field_move_desc: None,
+    };
         draw(&mut fb, pm::Layout::Double, &screen);
         // The swapped slots carry nibbles 4/5/6 (bank A) and 1/7/8 (bank B);
         // nibble 5 is the box art's most common one.
@@ -985,16 +1066,31 @@ mod tests {
                 message: "Choose a POKéMON.",
                 action_menu: None,
                     move_window: None,
-            };
+            
+            field_move_desc: None,
+        };
             draw(&mut fb, pm::Layout::Single, &screen);
             fb
         };
-        let (a, b, c) = (shot(0), shot(6), shot(12));
+        // The cadence is `UpdateMonIconFrame`'s, measured off the ROM's own
+        // frames in M848: a pose holds BOUNCE_HOLD frames and the other the
+        // rest of BOUNCE_CYCLE (7 then 8 — the anim's 6-frame delay plus the
+        // counter's own frame and the loop's JUMP), so the cycle is 15.
+        assert_eq!((BOUNCE_HOLD, BOUNCE_CYCLE), (7, 15));
+        let (a, b, c) = (shot(0), shot(BOUNCE_HOLD), shot(BOUNCE_CYCLE));
         let diff = |x: &FrameBuffer, y: &FrameBuffer| {
             x.data.iter().zip(&y.data).filter(|(p, q)| p != q).count()
         };
         assert!(diff(&a, &b) > 100, "the two phases differ ({} px)", diff(&a, &b));
-        assert_eq!(diff(&a, &c), 0, "the cycle repeats after 12 frames");
+        assert_eq!(
+            diff(&a, &c),
+            0,
+            "the cycle repeats after {} frames",
+            BOUNCE_CYCLE
+        );
+        // …and the pose flips exactly at that boundary: the frame before it
+        // still matches the first phase.
+        assert_eq!(diff(&a, &shot(BOUNCE_HOLD - 1)), 0, "the hold is seven frames");
     }
 
     /// Capture the party screen to a PNG (inspection aid). Run with:
@@ -1042,7 +1138,9 @@ mod tests {
             message: "Choose a POKéMON.",
             action_menu: None,
                     move_window: None,
-        };
+        
+        field_move_desc: None,
+    };
         draw(&mut fb, pm::Layout::Double, &screen);
         fb.save_png(&dir.join("party_double.png")).unwrap();
         // A refusal line in the message window.
@@ -1055,7 +1153,9 @@ mod tests {
             message: "PIKACHU has no energy\nleft to battle!",
             action_menu: None,
                     move_window: None,
-        };
+        
+        field_move_desc: None,
+    };
         draw(&mut fb, pm::Layout::Double, &screen);
         fb.save_png(&dir.join("party_double_msg.png")).unwrap();
         // The cursor on the CANCEL button (its palette swaps).
@@ -1068,7 +1168,9 @@ mod tests {
             message: "Choose a POKéMON.",
             action_menu: None,
                     move_window: None,
-        };
+        
+        field_move_desc: None,
+    };
         draw(&mut fb, pm::Layout::Double, &screen);
         fb.save_png(&dir.join("party_cancel.png")).unwrap();
     }
