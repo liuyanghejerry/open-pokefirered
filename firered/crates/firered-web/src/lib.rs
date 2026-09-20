@@ -28,17 +28,40 @@ const SCALE: u32 = 3;
 
 /// Newtype so this crate (not the orphan rule) implements dotzuki-web's
 /// [`GameLoop`] for the shared title+overworld flow.
-struct WebGame(TitleScreen);
+///
+/// The web build has no boot chain of its own (it starts on the title screen),
+/// but the ROM's `TITLESCREENSCENE_RESTART` — the screen's 2700-frame timer —
+/// hands the callback back to `CB2_InitCopyrightScreenAfterTitleScreen`
+/// (`SetUpCopyrightScreen`), so from there on the boot chain runs here too.
+enum WebGame {
+    Title(TitleScreen),
+    Boot(firered_app::boot::BootScreens),
+}
 
 impl GameLoop for WebGame {
     type Fb = FrameBuffer;
 
     fn update(&mut self, input: &InputState) {
-        self.0.update(input);
+        match self {
+            WebGame::Title(t) => {
+                t.update(input);
+                if let Some(game) = t.take_boot_restart() {
+                    *self = WebGame::Boot(firered_app::boot::BootScreens::after_title(game));
+                }
+            }
+            WebGame::Boot(b) => {
+                if let Some(game) = b.update(input) {
+                    *self = WebGame::Title(TitleScreen::new(game));
+                }
+            }
+        }
     }
 
     fn draw(&mut self, fb: &mut FrameBuffer) {
-        self.0.draw(fb);
+        match self {
+            WebGame::Title(t) => t.draw(fb),
+            WebGame::Boot(b) => b.draw(fb),
+        }
     }
 
     // No audio backend yet (the port's `sfx` is a sound-event bus; the
@@ -92,7 +115,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     // The native windowed CLI boots into PalletTown as well; the web build
     // has no CLI flags, so the default map it is.
     let game = FireRedGame::new("PalletTown")?;
-    let game = Rc::new(RefCell::new(WebGame(TitleScreen::new(game))));
+    let game = Rc::new(RefCell::new(WebGame::Title(TitleScreen::new(game))));
 
     run_game(config, game).await?;
     Ok(())

@@ -724,8 +724,16 @@ fn main() {
                 input.set_from_bitmask(taps.at(frame));
                 if let Some(ts) = &mut title {
                     ts.update(&input);
-                } else if let Some(game) = boot.update(&input) {
-                    title = Some(TitleScreen::new(game));
+                }
+                // RESTART 的 case 4 把屏幕交回开机链（版权页起）—— 这一帧还是标题屏
+                // 自己的最后一帧，下一帧才是版权页。
+                if let Some(game) = title.as_mut().and_then(|ts| ts.take_boot_restart()) {
+                    boot = firered_app::boot::BootScreens::after_title(game);
+                    title = None;
+                } else if title.is_none() {
+                    if let Some(game) = boot.update(&input) {
+                        title = Some(TitleScreen::new(game));
+                    }
                 }
             }
             let mut fb = FrameBuffer::new(
@@ -758,16 +766,38 @@ fn main() {
                 None => BootInput { frames: Vec::new() },
             };
             let mut input = InputState::new();
+            // `--title` 从标题屏的交棒帧起算。RESTART（2700 帧）之后屏幕同样交回
+            // 开机链（`BootScreens::after_title`），这里要接着把它推下去 ——
+            // 否则第 2700 帧往后就停在黑屏上。
+            let mut ts: Option<TitleScreen> = Some(ts);
+            let mut boot = None;
             for frame in 1..=cli.frames {
                 input.begin_frame();
                 input.set_from_bitmask(taps.at(frame));
-                ts.update(&input);
+                if let Some(t) = &mut ts {
+                    t.update(&input);
+                }
+                // 交棒那一帧：换成开机链，由它画这一帧（`inherited_frame` ——
+                // 上一屏的最后一张，与 `--boot` 那条路一致）。
+                if let Some(game) = ts.as_mut().and_then(|t| t.take_boot_restart()) {
+                    boot = Some(firered_app::boot::BootScreens::after_title(game));
+                    ts = None;
+                } else if let Some(b) = &mut boot {
+                    if let Some(game) = b.update(&input) {
+                        ts = Some(TitleScreen::new(game));
+                        boot = None;
+                    }
+                }
             }
             let mut fb = FrameBuffer::new(
                 RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
                 Rgba::BLACK,
             );
-            ts.draw(&mut fb);
+            match (&mut boot, &mut ts) {
+                (Some(b), _) => b.draw(&mut fb),
+                (None, Some(t)) => t.draw(&mut fb),
+                (None, None) => {}
+            }
             return finish_screenshot(&path, &fb);
         }
         screenshot(
