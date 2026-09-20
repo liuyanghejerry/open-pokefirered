@@ -557,6 +557,23 @@ impl MainMenu {
         }
     }
 
+    /// 菜单的调色板缓冲这一帧有没有被搬进 PAL RAM（`VBlankCB_MainMenu` 装上了没）
+    /// —— 交棒给 `Task_NewGameScene` 时它决定"上一屏留在 PAL RAM 里的 `PLTT[0]`
+    /// 是哪一份"（无存档那条路走不到 `Task_WaitDma3AndFadeIn`，所以是 CRY 留下的
+    /// 陈旧白）。
+    pub(crate) fn palette_live(&self) -> bool {
+        self.shown.pal_live
+    }
+
+    /// `StartNewGameScene`（src/oak_speech.c:686-692）的
+    /// `gPlttBufferUnfaded[0] = RGB_BLACK; gPlttBufferFaded[0] = RGB_BLACK;`：
+    /// 菜单的调色板缓冲第 0 项变黑，下一次搬运（这一帧的 VBlank）之后画出来的
+    /// 菜单底色就是黑的 —— 那是交棒那一帧的菜单。
+    pub(crate) fn start_new_game_backdrop_black(&mut self) {
+        self.live.bg_pal[0] = RGB_BLACK;
+        self.shown.bg_pal[0] = RGB_BLACK;
+    }
+
     fn frame_type(&self) -> usize {
         self.save.as_ref().map(|s| s.frame_type as usize).unwrap_or(0) % 10
     }

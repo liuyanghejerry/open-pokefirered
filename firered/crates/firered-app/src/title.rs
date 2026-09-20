@@ -57,6 +57,9 @@ pub struct TitleScreen {
     cry: Option<CryScene>,
     /// `CB2_InitMainMenu`：CRY 演完之后的主菜单。
     menu: Option<crate::main_menu::MainMenu>,
+    /// 菜单交棒之后还画菜单的那一帧（帧号 ≤ 它的都画菜单）：`StartNewGameScene`
+    /// 只是换了回调，画面上的 VRAM/调色板是下一帧才变的。
+    menu_draw_until: u32,
 }
 
 /// `Task_TitleScreen_BlinkPressStart` (src/title_screen.c:815-857): sixty
@@ -1347,6 +1350,7 @@ impl TitleScreen {
             drawn_slash: Slash::new(),
             cry: None,
             menu: None,
+            menu_draw_until: 0,
         }
     }
 
@@ -1368,6 +1372,7 @@ impl TitleScreen {
         self.drawn_slash = Slash::new();
         self.cry = None;
         self.menu = None;
+        self.menu_draw_until = 0;
     }
 
     /// The startup's own frame, while it lasts (the ROM's
@@ -1516,8 +1521,24 @@ impl TitleScreen {
                     self.started = true;
                 }
                 Some(crate::main_menu::MenuExit::NewGame) => {
-                    self.game.start_intro();
+                    // `Task_ExecuteMainMenuSelection` 的 NEWGAME 那一支：
+                    // `StartNewGameScene()`（src/oak_speech.c:686-692）——
+                    // `CreateTask(Task_NewGameScene, 0)` + 换回调，屏幕从下一帧
+                    // 起是那 11 格。
+                    //
+                    // 底色：`gPlttBufferUnfaded[0] = RGB_BLACK` 要等下一次
+                    // `TransferPlttBuffer` 才落到 PAL RAM，而菜单的 VBlank 回调
+                    // 只有走到 `Task_WaitDma3AndFadeIn` 才装上 —— 无存档那条路
+                    // 走不到，PAL RAM 里还是 CRY 那一拍留下的陈旧白。
+                    let stale = !self.menu.as_ref().map(|m| m.palette_live()).unwrap_or(false);
+                    self.game.start_intro_with_backdrop(if stale { RGB_WHITE } else { RGB_BLACK });
+                    if let Some(menu) = &mut self.menu {
+                        menu.start_new_game_backdrop_black();
+                    }
                     self.started = true;
+                    // 交棒那一帧（和它的下帧）画面上还是菜单：VRAM 要到
+                    // `Task_NewGameScene` 的 case 0 才清，调色板也还没搬。
+                    self.menu_draw_until = self.frame + 1;
                 }
                 Some(crate::main_menu::MenuExit::BackToTitle) => self.restart_title(),
             }
@@ -1561,12 +1582,13 @@ impl TitleScreen {
     /// and, unchanged, the settled title), the embers over them, the main menu
     /// once the CRY beat has handed over, or the live game once started.
     pub fn draw(&mut self, fb: &mut FrameBuffer) {
-        if self.started {
+        if self.started && self.frame > self.menu_draw_until {
             self.game.draw(fb);
             return;
         }
         if let Some(menu) = &self.menu {
             // `CB2_MainMenu`：整屏就是那条 BG0（菜单自己的 tilemap + char 数据）。
+            // 交棒之后的那一两帧也走这里 —— 回调换了，画面还没换。
             menu.draw(fb);
             return;
         }
