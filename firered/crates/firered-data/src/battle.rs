@@ -1175,9 +1175,8 @@ pub struct ExpAward {
 /// nothing, and a missing recipient (`gPlayerParty[i]` empty) is skipped by
 /// the caller's own party length.
 ///
-/// Both engines share this: the port's field-side settlement (the doubles
-/// battles still run it after the fight) and the singles battle's own faint
-/// step.
+/// Both engines share this: the singles battle's faint step and the doubles
+/// session's own `grant_faint_exp` (M824/M825).
 pub fn exp_awards(
     party: &[Mon],
     base: u32,

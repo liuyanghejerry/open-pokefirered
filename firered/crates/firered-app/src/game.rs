@@ -22209,7 +22209,7 @@ money: 3000,
     /// Close the doubles session: write the actives back, then the
     /// victory/loss bookkeeping (defeat record, exp per fainted foe with
     /// the two actives as participants, prize money or whiteout).
-    fn finish_double(&mut self, db: DoubleBattle) {
+    fn finish_double(&mut self, mut db: DoubleBattle) {
         // `gBattleOutcome` for the doubles session too (M576): the trainer
         // script behind it reads `GetBattleOutcome` after the battle.
         self.battle_outcome = match db.outcome {
@@ -22234,6 +22234,21 @@ money: 3000,
             self.party[i].status = mon.status.clone();
             self.party[i].held_item = mon.held_item.clone();
             crate::battle::sync_battle_pp(&mut self.party[i], &mon.moves);
+            // The exp the session handed out at each faint (M825) lives on
+            // these rows already; its level-ups changed the stats and the
+            // moveset there, so they come across too.
+            self.party[i].exp = mon.exp;
+            self.party[i].level = mon.level;
+            self.party[i].max_hp = mon.max_hp;
+            self.party[i].attack = mon.attack;
+            self.party[i].defense = mon.defense;
+            self.party[i].speed = mon.speed;
+            self.party[i].sp_atk = mon.sp_atk;
+            self.party[i].sp_def = mon.sp_def;
+            self.party[i].evs = mon.evs;
+            self.party[i].friendship = mon.friendship;
+            self.party[i].moves = mon.moves.clone();
+            self.party[i].known_moves = mon.known_moves.clone();
         }
         for slot in 0..2 {
             let idx = db.slot_party_index[slot];
@@ -22296,16 +22311,18 @@ money: 3000,
                     self.blocked_gates.clear();
                 }
             }
-            let participants = db.slot_party_index.to_vec();
-            for (sp, lv) in &db.fainted_foes {
-                self.grant_exp_from_foes(
-                    &[(sp.clone(), *lv, participants.clone())],
-                    true,
-                );
-            }
             // The battle's own pages named the prize (`getmoneyreward`'s win
             // half, M713); the field just pays it, like the singles' M693.
-            self.money += db.prize();
+            let prize = db.prize();
+            self.money += prize;
+            // The exp landed at each faint (`Cmd_getexp`, M825): what is
+            // left is the learn asks, the evolutions and the shell.
+            let (learns, evolutions, shell) = (
+                std::mem::take(&mut db.exp_learns),
+                std::mem::take(&mut db.exp_evolutions),
+                db.exp_shell.take(),
+            );
+            self.take_exp_bank(learns, evolutions, shell, true);
         } else {
             self.whiteout();
         }
@@ -23296,8 +23313,23 @@ money: 3000,
     /// only on a won battle: `gBattleOutcome != B_OUTCOME_WON` skips them,
     /// src/battle_main.c:3861-3903), and CreateShedinja's shell clone.
     fn take_battle_exp(&mut self, b: &mut crate::battle::Battle, won: bool) {
+        let learns = std::mem::take(&mut b.exp_learns);
+        let evolutions = std::mem::take(&mut b.exp_evolutions);
+        let shell = b.exp_shell.take();
+        self.take_exp_bank(learns, evolutions, shell, won);
+    }
+
+    /// The shared half of [`Self::take_battle_exp`] — the doubles session
+    /// keeps the same three things in its own struct (M825).
+    fn take_exp_bank(
+        &mut self,
+        learns: Vec<(usize, String)>,
+        evolutions: Vec<(usize, String, String)>,
+        shell: Option<usize>,
+        won: bool,
+    ) {
         let g = firered_data::Growth::load();
-        if let Some(i) = b.exp_shell.take().filter(|_| won) {
+        if let Some(i) = shell.filter(|_| won) {
             if self.party.len() < 6 {
                 let mut shed = self.party[i].clone();
                 g.evolve_to(&mut shed, &self.pokedex, "SHEDINJA");
@@ -23308,16 +23340,12 @@ money: 3000,
             }
         }
         if won {
-            for (idx, from, to) in b.exp_evolutions.drain(..) {
+            for (idx, from, to) in evolutions {
                 if !self.pending_evolutions.iter().any(|(who, _, _)| *who == idx) {
                     self.pending_evolutions.push((idx, from, to));
                 }
             }
-        } else {
-            // A loss banks nothing: the bits die with the battle.
-            b.exp_evolutions.clear();
         }
-        let learns = std::mem::take(&mut b.exp_learns);
         let announce_first = self.pending_learns.is_empty();
         for (n, (who, name)) in learns.into_iter().enumerate() {
             self.pending_learns.push((who, name.clone()));
@@ -23328,15 +23356,18 @@ money: 3000,
     }
 
     /// The full Cmd_getexp economy (battle_script_commands.c:3113), replayed
-    /// per fainted foe — the *doubles* battles still run it here, after the
-    /// fight (the singles engine grants the exp at each faint itself,
-    /// `Battle::grant_faint_exp`, M824). Base `expYield*level/7`, split over
+    /// per fainted foe. **Test-only since M824/M825**: both engines now grant
+    /// the exp at each faint (`Battle::grant_faint_exp`, the doubles
+    /// session's own `grant_faint_exp`), so this field-side replay is what the
+    /// tests drive the shared settlement through without a battle.
+    /// Base `expYield*level/7`, split over
     /// the ALIVE sent-in participants; while any EXP_SHARE holder exists the
     /// participant slice halves ((base/2)/participants) and every holder
     /// additionally earns (base/2)/holders even sitting out; then a LUCKY_EGG
     /// holder's take is ×1.5, a trainer battle ×1.5, a traded mon ×1.5 —
     /// each step truncating (case 2). Fainted, level-100, non-participating
     /// non-holders earn nothing. Catching skips exp entirely in Gen 3.
+    #[cfg(test)]
     pub fn grant_exp_from_foes(
         &mut self,
         foes: &[(String, u8, Vec<usize>)],
@@ -47840,6 +47871,55 @@ mod tests {
             db.intro_pages,
             db.messages
         );
+    }
+
+    /// M825: the doubles session settles exp at each foe's faint, like the
+    /// singles battle — the row is credited while the other foe still stands,
+    /// and the ROM's own line rides the session's page queue.
+    #[test]
+    fn double_battle_exp_lands_at_the_faint() {
+        let mut g = game_on("Route12", 19, 65);
+        g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]));
+        let mut lead = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 20, &["SCRATCH"]);
+        lead.speed = 200;
+        g.party[0] = lead;
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert!(g.double_battle.is_some());
+        for _ in 0..4 {
+            press(&mut g, GbButton::A); // the send-out's pages
+        }
+        let before = g.double_battle.as_ref().unwrap().player_party[0].exp;
+        // Only the first foe goes down.
+        {
+            let db = g.double_battle.as_mut().unwrap();
+            db.enemy[0].mon.hp = 1;
+        }
+        let c = firered_data::TypeChart::load();
+        {
+            let d = &g.pokedex;
+            let db = g.double_battle.as_mut().unwrap();
+            db.choose_action(d, &c, 0, "SCRATCH", 0);
+            db.choose_action(d, &c, 1, "TACKLE", 0);
+        }
+        let db = g.double_battle.as_ref().unwrap();
+        assert_eq!(db.fainted_foes.len(), 1, "one foe down so far");
+        assert!(
+            db.player_party[0].exp > before,
+            "the row was credited at the faint"
+        );
+        assert!(
+            db.messages.iter().any(|m| m.contains("EXP. Points!")),
+            "the ROM's own line is on the page queue: {:?}",
+            db.messages
+        );
+        assert!(db.enemy[1].mon.hp > 0, "the other foe still stands");
+        // The session writes the credited row back when it closes.
+        let credited = db.player_party[0].exp;
+        let mut db = g.double_battle.take().unwrap();
+        db.outcome = Some(crate::battle::BattleOutcome::Ran);
+        g.finish_double(db);
+        assert_eq!(g.party[0].exp, credited, "the exp reaches the field's party");
     }
 
     /// M319: a full doubles session — headless action picks through a win,
