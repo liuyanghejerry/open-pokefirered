@@ -193,6 +193,12 @@ struct Cli {
     #[arg(long)]
     boot: bool,
 
+    /// With --boot: tap buttons on the boot clock — "1750:A,2060:DOWN,2120:A"
+    /// (a tap is one frame held, so it reads as the ROM's `JOY_NEW`). Several
+    /// buttons on one frame join with '+', e.g. "1750:A+START".
+    #[arg(long, value_name = "FRAME:KEY,...")]
+    boot_input: Option<String>,
+
     /// With --screenshot: start the new-game cut-scene (controls guide +
     /// Pikachu pages + Oak speech) instead of the overworld.
     #[arg(long)]
@@ -704,8 +710,18 @@ fn main() {
             };
             let mut boot = firered_app::boot::BootScreens::new(game);
             let mut title: Option<TitleScreen> = None;
-            let input = InputState::new();
-            for _ in 0..cli.frames {
+            // `--boot-input` 的按键：帧号 → 该帧按住哪些键。和 `--frames` 共
+            // 用一个开机帧时钟（1 起数：第 1 帧就是开机后第一次 update）。
+            let taps = match cli.boot_input.as_deref() {
+                Some(spec) => parse_boot_input(spec),
+                None => BootInput { frames: Vec::new() },
+            };
+            let mut input = InputState::new();
+            for frame in 1..=cli.frames {
+                // 一帧的 `JOY_NEW`：这一帧按住、下一帧松开（`begin_frame` 把
+                // 上一帧的按下变成 previous，正是 `is_just_pressed` 要的）。
+                input.begin_frame();
+                input.set_from_bitmask(taps.at(frame));
                 if let Some(ts) = &mut title {
                     ts.update(&input);
                 } else if let Some(game) = boot.update(&input) {
@@ -736,8 +752,15 @@ fn main() {
                 }
             };
             let mut ts = TitleScreen::new(game);
-            let input = InputState::new();
-            for _ in 0..cli.frames {
+            // `--boot-input` 在这条路上也照用（帧号是标题屏自己的）。
+            let taps = match cli.boot_input.as_deref() {
+                Some(spec) => parse_boot_input(spec),
+                None => BootInput { frames: Vec::new() },
+            };
+            let mut input = InputState::new();
+            for frame in 1..=cli.frames {
+                input.begin_frame();
+                input.set_from_bitmask(taps.at(frame));
                 ts.update(&input);
             }
             let mut fb = FrameBuffer::new(
@@ -1368,6 +1391,67 @@ fn screenshot(
         println!("wrote {}", out.display());
     }
     finish_screenshot(path, &fb);
+}
+
+/// `--boot-input` 的排班表：每个开机帧按住哪些键。
+struct BootInput {
+    /// 长度 = 最后一个按键帧 + 1；`mask` 是 `GbButton::bit_mask` 的或。
+    frames: Vec<u8>,
+}
+
+impl BootInput {
+    fn at(&self, frame: u32) -> u8 {
+        self.frames.get(frame as usize).copied().unwrap_or(0)
+    }
+}
+
+/// `"1750:A,2060:DOWN,2120:A"` → 排班表。同一帧多个键用 `+` 连
+/// （`"1750:A+START"`）。空串 = 什么都不按；任何一格读不出来就报错退出（和
+/// CLI 其它参数一个风格）。
+fn parse_boot_input(spec: &str) -> BootInput {
+    let mut frames: Vec<u8> = Vec::new();
+    for item in spec.split(',') {
+        let item = item.trim();
+        if item.is_empty() {
+            continue;
+        }
+        let Some((frame, keys)) = item.split_once(':') else {
+            eprintln!("--boot-input: '{item}' is not FRAME:KEY (e.g. 1750:A).");
+            std::process::exit(1);
+        };
+        let Ok(frame) = frame.trim().parse::<usize>() else {
+            eprintln!("--boot-input: '{frame}' is not a frame number.");
+            std::process::exit(1);
+        };
+        if frame == 0 {
+            eprintln!("--boot-input: frames are 1-based; '{item}' asks for frame 0.");
+            std::process::exit(1);
+        }
+        let mut mask = 0u8;
+        for key in keys.split('+') {
+            let key = key.trim().to_ascii_uppercase();
+            let button = match key.as_str() {
+                "A" => GbButton::A,
+                "B" => GbButton::B,
+                "SELECT" => GbButton::Select,
+                "START" => GbButton::Start,
+                "RIGHT" => GbButton::Right,
+                "LEFT" => GbButton::Left,
+                "UP" => GbButton::Up,
+                "DOWN" => GbButton::Down,
+                other => {
+                    eprintln!("--boot-input: unknown button '{other}' (A/B/SELECT/START/UP/DOWN/LEFT/RIGHT).");
+                    std::process::exit(1);
+                }
+            };
+            mask |= button.bit_mask();
+        }
+        if frames.len() <= frame {
+            frames.resize(frame + 1, 0);
+        }
+        frames[frame] = mask;
+    }
+    BootInput { frames }
 }
 
 fn finish_screenshot(path: &PathBuf, fb: &FrameBuffer) {
