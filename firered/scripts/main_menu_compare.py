@@ -70,6 +70,17 @@ PORT_DOWN_FRAME = 1950
 # ROM 1846/1848/…），栅格不跟它错开。
 NOSAVE_WAIT_AFTER_TAP = 87
 NOSAVE_SAMPLES = 45
+# M856: the white fade's steps are gated, not just reported. The port's *work*
+# frames line up with the ROM's frame for frame (that is what this file's (d)
+# layer and title_compare's tiers show), but the ROM's scan index skips a frame
+# every ~19 (M855: the sprite callbacks do not run on it) — five of them fall
+# between the tap and the fade, so every step lands 5 labels earlier in the
+# port. Measure: the first step is ROM 1849 / port 1844 and all eight keep the
+# same -5 (`--rom-sav` runs reproducibly; the skips are deterministic).
+NOSAVE_STEP_OFFSET = -5
+# The burst the gated comparison runs on: the first step sits at ~1844-1850,
+# the last at ~1858-1864.
+NOSAVE_BURST = (1838, 1872)
 # 白淡出每一格的主色（`BlendPalette(0, RGB_WHITE, y)` 的 8bit 展开，y = 2,4,…,16）。
 FADE_STEPS = [24, 57, 90, 123, 156, 189, 222, 255]
 # 菜单第一帧的整屏色：CRY 留在 PAL RAM 里的陈旧白（0x7FFF）被 `BLDY = 7` 压暗，
@@ -550,6 +561,79 @@ def main() -> int:
 
         rom_steps = {s: step_frame(rom_ramp, s) for s in FADE_STEPS}
         ours_steps = {s: step_frame(ours_ramp, s) for s in FADE_STEPS}
+        # 逐帧连拍（两边各一遍），把每一格第一次出现的那一帧量准 —— 栅格量不出
+        # 奇偶，门控就落在这里。
+        blo, bhi = NOSAVE_BURST
+        rom_burst_pngs = [out / f"rom_nosave_burst_{L}.png" for L in range(blo, bhi + 1)]
+        if not all(p.exists() for p in rom_burst_pngs):
+            lines = [f"wait {TAP_FRAME}", "tap A", f"wait {blo - TAP_FRAME - 2}"]
+            for png in rom_burst_pngs:
+                lines += ["wait 0", f"shot {png}"]
+            run_rom(out, rom_ns, lines, "nosave_burst")
+        require(
+            all(p.exists() for p in rom_burst_pngs),
+            "无存档那一路的白淡出连拍没抓全",
+        )
+        rom_frame_ramp = {
+            L: dominant(p) for L, p in zip(range(blo, bhi + 1), rom_burst_pngs)
+        }
+        burst_dir = out / "port_nosave_burst"
+        burst_dir.mkdir(parents=True, exist_ok=True)
+        ours_frame_ramp = {}
+        for L in range(blo, bhi + 1):
+            png = burst_dir / f"ours_{L}.png"
+            if not png.exists():
+                port_shot(burst_dir, png, L, f"{TAP_FRAME}:A")
+            ours_frame_ramp[L] = dominant(png)
+        rom_frame_steps = {s: step_frame(rom_frame_ramp, s) for s in FADE_STEPS}
+        ours_frame_steps = {s: step_frame(ours_frame_ramp, s) for s in FADE_STEPS}
+        step_offsets = {
+            s: (ours_frame_steps[s] - rom_frame_steps[s])
+            for s in FADE_STEPS
+            if rom_frame_steps[s] is not None and ours_frame_steps[s] is not None
+        }
+        # ROM 的扫描索引在这段里吞掉的帧：白淡出每一格停两帧，所以"与前后都相同"
+        # 的那一帧就是被吞掉的（M855：那一帧精灵回调没跑）。扣掉它们才是**工作帧**，
+        # 端口那条时钟与它逐格同帧 —— 这才是门控要断言的东西。
+        # 只在**白淡出的爬升段之内**找被吞的帧：那里每一格停两帧是铁的，出现三帧
+        # 就是多出来的一帧；爬升段之外的静态（全白那几帧、开场的静止）分不出来，
+        # 也不需要 —— 它们要么在起跳之前（被 NOSAVE_STEP_OFFSET 那个常数吸收），
+        # 要么在两个基准之间。
+        ramp_lo = min(v for v in rom_frame_steps.values() if v is not None)
+        ramp_hi = max(v for v in rom_frame_steps.values() if v is not None)
+        rom_skips = [
+            L
+            for L in range(ramp_lo + 1, ramp_hi)
+            if rom_frame_ramp[L] == rom_frame_ramp[L - 1] == rom_frame_ramp[L + 1]
+        ]
+
+        def work(L):
+            return L - sum(1 for sk in rom_skips if sk < L)
+
+        if len(step_offsets) == len(FADE_STEPS):
+            first = FADE_STEPS[0]
+            rom_w = work(rom_frame_steps[first])
+            ours_w = ours_frame_steps[first]
+            work_steps = {}
+            bad = {}
+            for step in FADE_STEPS:
+                got = ours_frame_steps[step] - ours_w
+                want = work(rom_frame_steps[step]) - rom_w
+                work_steps[str(step)] = {"rom_work": want, "ours_work": got}
+                if got != want:
+                    bad[str(step)] = {"rom_work": want, "ours_work": got}
+            if bad:
+                failures += 1
+                print(f"no_save gate: 工作帧上逐格不对：{bad}（ROM 吞帧 {rom_skips}）")
+            if step_offsets[first] != NOSAVE_STEP_OFFSET:
+                failures += 1
+                print(
+                    f"no_save gate: 起跳那一格的扫描标号差不是 {NOSAVE_STEP_OFFSET}"
+                    f"（量到 {step_offsets[first]}）"
+                )
+        else:
+            failures += 1
+            print("no_save gate: 连拍的窗口里没量全八格")
         # 第一格（灰阶 24）前后逐帧各扫一遍：这才是"起跳差"的准确值。
         first = FADE_STEPS[0]
         rom_start = rom_steps.get(first)
@@ -609,6 +693,12 @@ def main() -> int:
             "rom_intervals": rom_intervals,
             "ours_intervals": ours_intervals,
             "port_early_by_grid": start_delta,
+            "step_offset": NOSAVE_STEP_OFFSET,
+            "rom_skips": rom_skips,
+            "work_steps": work_steps,
+            "rom_frame_steps": {str(k): v for k, v in rom_frame_steps.items()},
+            "ours_frame_steps": {str(k): v for k, v in ours_frame_steps.items()},
+            "step_offsets": {str(k): v for k, v in step_offsets.items()},
             **refine,
             "rom_ramp": {str(k): v for k, v in sorted(rom_ramp.items())},
             "ours_ramp": {str(k): v for k, v in sorted(ours_ramp.items())},
