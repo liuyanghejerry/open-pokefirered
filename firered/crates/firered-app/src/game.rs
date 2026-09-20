@@ -9479,6 +9479,14 @@ pub struct FireRedGame {
     /// FLASH lit the cave chain (FLAG_SYS_FLASH_ACTIVE): requires_flash
     /// maps render dark until this is set.
     pub flash_active: bool,
+    /// `PLAYER_AVATAR_FLAG_SURFING` (src/field_player_avatar.c): the player
+    /// is on the water. The ROM raises it in `FldEff_UseSurf`/`StartSurfing`
+    /// and drops it in `CreateStopSurfingTask` when the surfer steps back onto
+    /// land; the port's water entry is its walk (M370), so the flag follows
+    /// the tile the player arrives on. SURF's "You're already SURFING."
+    /// (`PartyHasMonWithSurf` is FALSE while surfing) and WATERFALL's
+    /// `IsPlayerSurfingNorth` both read it.
+    pub surfing: bool,
     /// OPTION text speed (0 SLOW / 1 MID / 2 FAST).
     pub text_speed: u8,
     /// The colour the open dialogue prints in — the speaker's own, from its
@@ -10246,6 +10254,7 @@ money: 3000,
             running_shoes: false,
             start_menu_opened: false,
             flash_active: false,
+            surfing: false,
             text_speed: 1,
             frame_type: 0,
             speaker_color: firered_data::SpeakerColor::Neutral,
@@ -11471,6 +11480,10 @@ money: 3000,
         self.rival_name = s.rival_name.clone();
         self.got_bike = s.got_bike;
         self.bike_riding = false;
+        // The avatar does not survive a load either (`GetInitialPlayerAvatar
+        // State` reads the tile the player lands on, src/overworld.c:877);
+        // `enter_map` sets this for real once he is placed.
+        self.surfing = false;
         // Old saves keep mons in the flat legacy box: migrate into box 0
         // (new saves carry pc_boxes directly).
         self.pc_boxes = if s.pc_boxes.is_empty() && !s.pc_mons.is_empty() {
@@ -11928,14 +11941,15 @@ money: 3000,
     /// The ROM's order is the badge gate first — every field move before
     /// WATERFALL is an HM, and their badge is `FLAG_BADGE01_GET + the move's
     /// index` — then the move's own `SetUpFieldMove_*`, which looks at what the
-    /// player is facing. The port builds that for the three HM obstacles it can
-    /// run (CUT, ROCK SMASH, STRENGTH, M808/M809): each starts the corpus' own
+    /// player is facing. All twelve rows are built now: the three HM obstacles
+    /// (CUT, ROCK SMASH, STRENGTH, M808/M809) run the corpus' own
     /// `EventScript_FldEff*` with the obstacle as the script's owner, which is
     /// the ROM's `gSpecialVar_LastTalked = the object's localId`
-    /// (`CheckObjectGraphicsInFrontOfPlayer`, src/fldeff_rocksmash.c:21-32).
-    /// The rest of the table (FLY / SURF / WATERFALL / TELEPORT / DIG /
-    /// SWEET_SCENT / SOFTBOILED / FLASH) is still to build: those rows stay a
-    /// no-op rather than print a refusal the ROM's own setup would not give.
+    /// (`CheckObjectGraphicsInFrontOfPlayer`, src/fldeff_rocksmash.c:21-32);
+    /// the six that need no obstacle (FLASH / TELEPORT / DIG / SWEET SCENT /
+    /// SOFT BOILED / MILK DRINK, M811/M812) and the three water-and-sky ones
+    /// (FLY / SURF / WATERFALL, M847) each follow their own setup and hand
+    /// over to the effect the port has for it.
     fn field_move_from_party(&mut self, name: &str, mon: usize) -> Option<String> {
         let index = firered_data::party_menu::field_move_index(name)?;
         // `CursorCB_FieldMove`'s badge gate (src/party_menu.c:3924-3928).
@@ -12029,6 +12043,52 @@ money: 3000,
                 );
                 return None;
             }
+            // `SetUpFieldMove_Fly` (src/party_menu.c:4099-4107): the map type
+            // alone decides (`Overworld_MapTypeAllowsTeleportAndFly`), and the
+            // success arm is `gPartyMenu.exitCallback = CB2_OpenFlyMap` +
+            // `Task_ClosePartyMenu` — the page folds away and the fly map
+            // (`InitRegionMap(REGIONMAP_TYPE_FLY)`, src/region_map.c:3873-3875)
+            // takes over. The port's fly page is its own TOWN MAP screen; B
+            // there comes back to this page (`CB2_ReturnToPartyMenuFromFlyMap`).
+            "FLY" => {
+                if !Self::map_allows_teleport_and_fly(self.map.name()) {
+                    return Some(firered_data::party_menu::CANT_USE_HERE.into());
+                }
+                let current = firered_data::region_map::section_of_map(self.map.name()).map(|s| s.id);
+                if let Some(m) = self.menu.as_mut() {
+                    m.open_fly_map_from_party(current);
+                }
+                return None;
+            }
+            // `SetUpFieldMove_Surf` (src/party_menu.c:4061-4076) — the one
+            // field move whose setup checks the *party* instead of what the
+            // page's own mon knows: a current in front is out; `PartyHasMon
+            // WithSurf` must be TRUE (it is FALSE while the player already
+            // rides the water) and the tile in front has to be water he can
+            // step down onto (`IsPlayerFacingSurfableFishableWater`).
+            "SURF" => {
+                let (fx, fy) = self.facing_tile();
+                if self.map.behavior_at(fx, fy) == firered_data::battle_bg::behavior::FAST_WATER
+                    || !(self.party_has_mon_with_surf() && self.facing_surfable_fishable_water())
+                {
+                    return Some(self.cant_use_surf_message().into());
+                }
+                self.menu = None;
+                self.surf_from_party();
+                return None;
+            }
+            // `SetUpFieldMove_Waterfall` (src/party_menu.c:4118-4129): a
+            // waterfall in front *and* the player surfing north
+            // (`IsPlayerSurfingNorth`) — the current pushes him out otherwise.
+            "WATERFALL" => {
+                let (fx, fy) = self.facing_tile();
+                if self.map.behavior_at(fx, fy) != MB_WATERFALL || !self.surfing_north() {
+                    return Some(firered_data::party_menu::CANT_USE_HERE.into());
+                }
+                self.menu = None;
+                self.climb_waterfall();
+                return None;
+            }
             _ => {}
         }
         let ahead = self.object_in_front();
@@ -12119,16 +12179,21 @@ money: 3000,
     /// (`CheckObjectGraphicsInFrontOfPlayer`, src/fldeff_rocksmash.c:21-32):
     /// whatever stands on the facing tile, whatever its elevation.
     fn object_in_front(&self) -> Option<usize> {
-        let (dx, dy) = match self.actor.facing() {
-            Direction::Down => (0, 1),
-            Direction::Up => (0, -1),
-            Direction::Left => (-1, 0),
-            Direction::Right => (1, 0),
-        };
-        let (tx, ty) = self.actor.tile();
+        let (fx, fy) = self.facing_tile();
         self.npcs
             .iter()
-            .position(|n| !n.hidden && n.tile() == (tx + dx, ty + dy))
+            .position(|n| !n.hidden && n.tile() == (fx, fy))
+    }
+
+    /// The tile the player faces (one step along the facing direction).
+    fn facing_tile(&self) -> (i32, i32) {
+        let (tx, ty) = self.actor.tile();
+        match self.actor.facing() {
+            Direction::Down => (tx, ty + 1),
+            Direction::Up => (tx, ty - 1),
+            Direction::Left => (tx - 1, ty),
+            Direction::Right => (tx + 1, ty),
+        }
     }
 
     fn use_bag_item_on(&mut self, index: usize, mon: usize) -> String {
@@ -13937,6 +14002,142 @@ money: 3000,
     /// Any party mon knows SURF (deep water becomes walkable).
     fn has_surf(&self) -> bool {
         self.party.iter().any(|m| m.moves.iter().any(|(n, _)| n == "SURF"))
+    }
+
+    /// `PartyHasMonWithSurf` (src/field_player_avatar.c:1184-1198): nobody can
+    /// be sent out to SURF while the player already is on the water, so this
+    /// is FALSE for a surfer whatever the party knows.
+    fn party_has_mon_with_surf(&self) -> bool {
+        !self.surfing && self.has_surf()
+    }
+
+    /// The tile under the avatar is surfable water — the ROM's own reading of
+    /// `PLAYER_AVATAR_FLAG_SURFING` after a load
+    /// (`GetAdjustedInitialTransitionFlags`, src/overworld.c:877-898), with
+    /// the two Seafoam current floors on foot
+    /// (`MetatileBehavior_IsSurfableInSeafoamIslands`, :896-897 — their water
+    /// tiles are the ones the current sweeps the player across).
+    fn on_water_tile(&self) -> bool {
+        if matches!(self.map.name(), "SeafoamIslands_B3F" | "SeafoamIslands_B4F") {
+            return false;
+        }
+        let (tx, ty) = self.actor.tile();
+        firered_data::battle_bg::is_surfable(self.map.behavior_at(tx, ty))
+    }
+
+    /// `IsPlayerSurfingNorth` (src/field_player_avatar.c:1201-1207): facing
+    /// north *while surfing* is WATERFALL's own gate.
+    fn surfing_north(&self) -> bool {
+        self.surfing && self.actor.facing() == Direction::Up
+    }
+
+    /// Keep [`Self::surfing`] in step with the tile the player has just
+    /// arrived on — the port's water entry is the walk itself (M370), where
+    /// the ROM raises the flag in `FldEff_UseSurf` and drops it in
+    /// `CreateStopSurfingTask` (src/field_player_avatar.c:1573-1590) as the
+    /// surfer steps back onto land. Returns TRUE when it changed.
+    fn update_surfing(&mut self) -> bool {
+        let on_water = self.on_water_tile();
+        if on_water == self.surfing {
+            return false;
+        }
+        self.surfing = on_water;
+        if on_water {
+            self.start_surf_music();
+        } else {
+            // `CreateStopSurfingTask` → `Overworld_ChangeMusicToDefault`.
+            self.play_map_music();
+        }
+        true
+    }
+
+    /// `FldEff_UseSurf`'s own hand-over (src/field_effect.c:2986-2988):
+    /// `Overworld_ClearSavedMusic`, then `Overworld_ChangeMusicTo(MUS_SURF)`
+    /// when the section lets it (`Overworld_MusicCanOverrideMapMusic`).
+    fn start_surf_music(&mut self) {
+        self.saved_bgm = None;
+        if self.music_can_override(firered_data::sfx::MUS_SURF) {
+            self.sfx.bgm(firered_data::sfx::MUS_SURF);
+        }
+    }
+
+    /// The move WATERFALL climbs with — the port's stand-in for
+    /// `FLDEFF_USE_WATERFALL` (`Task_UseWaterfall`, src/field_effect.c:
+    /// 1636-1682): the ROM walks the player one tile north at a time
+    /// (`GetWalkSlowerMovementAction(DIR_NORTH)`) for as long as the tile
+    /// under him is a waterfall, and stops on the first one that is not. The
+    /// port places him at the top of the column in one go (M303). TRUE when
+    /// there was somewhere to climb to.
+    fn climb_waterfall(&mut self) -> bool {
+        let (tx, ty) = self.actor.tile();
+        let (fx, fy) = (tx, ty - 1);
+        let mut y = fy;
+        while self.map.behavior_at(fx, y) == MB_WATERFALL {
+            y -= 1;
+        }
+        if y < 0 || self.map.is_blocked(fx, y) {
+            return false;
+        }
+        self.actor.place(fx, y, Direction::Up);
+        self.on_arrive(fx, y);
+        true
+    }
+
+    /// `DisplayCantUseSurfMessage` (src/party_menu.c:4079-4096) — SURF's own
+    /// four-way refusal, in the ROM's order.
+    fn cant_use_surf_message(&self) -> &'static str {
+        use firered_data::party_menu as pm;
+        if self.surfing {
+            // `TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_SURFING)`.
+            return pm::ALREADY_SURFING;
+        }
+        // `DisplayCantUseSurfMessage`'s second branch: the tile in front is a
+        // current (`MetatileBehavior_IsFastWater`).
+        let (fx, fy) = self.facing_tile();
+        if self.map.behavior_at(fx, fy) == firered_data::battle_bg::behavior::FAST_WATER {
+            return pm::CURRENT_TOO_FAST;
+        }
+        // The cycling road (:4086-4088): `MAP_GROUP(MAP_ROUTE17)` with the
+        // map number of Route 17 or Route 18 — both live in the same group
+        // (data/maps/map_groups.json), so this is simply the two maps.
+        if matches!(self.map.name(), "Route17" | "Route18") {
+            return pm::ENJOY_CYCLING;
+        }
+        pm::CANT_SURF_HERE
+    }
+
+    /// `IsPlayerFacingSurfableFishableWater` (src/field_player_avatar.c:
+    /// 1209-1222): the tile in front is a water tile *and* its elevation
+    /// differs from the player's (`COLLISION_ELEVATION_MISMATCH`) while the
+    /// player stands at elevation 3 — the Kanto shore's own step down onto the
+    /// water (`IsElevationMismatchAt`, src/event_object_movement.c:8346).
+    fn facing_surfable_fishable_water(&self) -> bool {
+        let (tx, ty) = self.actor.tile();
+        let (fx, fy) = self.facing_tile();
+        let here = self.map.elevation_at(tx, ty);
+        let there = self.map.elevation_at(fx, fy);
+        let mismatch = here != 0 && there != 0 && there != 15 && there != here;
+        here == 3 && mismatch && is_water_behavior(self.map.behavior_at(fx, fy))
+    }
+
+    /// `FieldCallback_Surf` (src/party_menu.c:4056-4059) → `FldEff_UseSurf`
+    /// (src/field_effect.c:2982-3068). **The effect itself is not built**: the
+    /// port has no surfing avatar state — no surfer's sprite, no
+    /// `FLDEFF_SURF_BLOB`, no `Task_ShowMon_Outdoors` beat, no jump onto the
+    /// water. What stands in for it is the port's own water entry (M370): the
+    /// player ends on the water tile in front — the tile `UseSurfEffect_1`
+    /// resolves and `_4` jumps him onto — marked as surfing
+    /// (`SetPlayerAvatarStateMask(PLAYER_AVATAR_FLAG_SURFING)`, :3002) with the
+    /// ROM's own song hand-over. The step is the port's normal arrival, so the
+    /// tile's own encounter roll and triggers fire as they do when he walks
+    /// in.
+    fn surf_from_party(&mut self) {
+        let (fx, fy) = self.facing_tile();
+        let facing = self.actor.facing();
+        self.start_surf_music();
+        self.actor.place(fx, fy, facing);
+        self.surfing = true;
+        self.on_arrive(fx, fy);
     }
 
     fn has_waterfall(&self) -> bool {
@@ -17482,7 +17683,9 @@ money: 3000,
 
     /// `Overworld_PlaySpecialMapMusic` (src/overworld.c:1014-1046): the song
     /// the *field* comes back to — the `savebgm` slot when one is set, else
-    /// the map's own song. Every battle's end hands the field back through
+    /// the map's own song, else the surfer's (`GetCurrLocationDefaultMusic`
+    /// hands `MUS_SURF` to anyone riding the water, :1041-1042). Every battle's
+    /// end hands the field back through
     /// `CB2_ReturnToFieldContinueScriptPlayMapMusic`, which is where the ROM
     /// calls this (src/battle_setup.c:422/:444/:922), and the ferry scenes
     /// save a song (`savebgm MUS_FOLLOW_ME`) exactly so it keeps playing
@@ -17492,6 +17695,9 @@ money: 3000,
             Some(id) => {
                 self.sfx.bgm(id);
             }
+            None if self.surfing && self.music_can_override(firered_data::sfx::MUS_SURF) => {
+                self.sfx.bgm(firered_data::sfx::MUS_SURF);
+            }
             None => self.play_map_music(),
         }
     }
@@ -17500,10 +17706,9 @@ money: 3000,
     /// bike's and surf's songs are held back over the three sections around
     /// Indigo Plateau — Victory Road, Route 23 and the plateau itself
     /// (`MAPSEC_KANTO_VICTORY_ROAD` / `MAPSEC_ROUTE_23` /
-    /// `MAPSEC_INDIGO_PLATEAU`, data/maps/*/map.json). Only the bike's song can
-    /// arrive here today: the port has no surf state to save `MUS_SURF` from.
+    /// `MAPSEC_INDIGO_PLATEAU`, data/maps/*/map.json).
     fn music_can_override(&self, music: u16) -> bool {
-        if music != firered_data::sfx::MUS_CYCLING {
+        if music != firered_data::sfx::MUS_CYCLING && music != firered_data::sfx::MUS_SURF {
             return true;
         }
         !matches!(
@@ -20197,6 +20402,7 @@ money: 3000,
             m.state = crate::battle::MenuState::Party;
             m.party_pick = Some(kind);
             m.message = message.to_string();
+            m.party_msg_ack = false;
             m.party_cursor = 0;
             // `ChoosePartyMon` (:884-892) → `InitPartyMenu` → the same
             // `ShowPartyMenu` ladder as the START menu's row
@@ -24843,6 +25049,12 @@ money: 3000,
         }
         self.center_camera();
         self.camera.update(0.0);
+        // The avatar the load left the player with is the tile under him
+        // (`GetInitialPlayerAvatarState` → `GetAdjustedInitialTransitionFlags`,
+        // src/overworld.c:877-898): a connection walk over water keeps the
+        // surfer, and the song below hands `MUS_SURF` back to him
+        // (`GetCurrLocationDefaultMusic`, :1041-1042).
+        self.surfing = self.on_water_tile();
 
         // Map music: the header's own `music` field, requested on entry
         // (`Overworld_PlaySpecialMapMusic` → `GetCurrLocationDefaultMusic` →
@@ -25688,6 +25900,11 @@ money: 3000,
                 return;
             }
         }
+
+        // The avatar's own state follows the tile just arrived on
+        // (`PLAYER_AVATAR_FLAG_SURFING`): the port's water entry is the walk
+        // itself (M370), and with it comes the surfer's song.
+        self.update_surfing();
 
         // Wild encounter: stepping onto a land-encounter tile (tall grass).
         // With no POKéMON, wild encounters are suppressed (a pre-starter
@@ -35711,6 +35928,15 @@ mod tests {
             on_field(&g).any(|n| n.is_cut_tree && n.tile() == (26, 32)),
             "no badge, no cut"
         );
+        // 拒绝之后页面留在原地，但**动作窗已经收掉**（M847：原作在那里
+        // `PartyMenuRemoveWindow` 两扇窗、句子印在页面自己的条上，等 A 或 B
+        // ——`Task_CancelAfterAorBPress`）；A 收走那句话，再进一次动作窗。
+        assert!(matches!(
+            g.menu.as_ref().map(|m| m.state.clone()),
+            Some(crate::battle::MenuState::Party)
+        ));
+        press(&mut g, GbButton::A);
+        assert!(g.menu.as_ref().map(|m| m.message.is_empty()).unwrap_or(false));
         // 有徽章但眼前没有树：CUT 自己的那行（`gText_NothingToCut`）。
         g.set_flag("FLAG_BADGE02_GET");
         let mut away = game_on("CeruleanCity", 20, 20);
@@ -35720,6 +35946,7 @@ mod tests {
         assert_eq!(pick_mon_row(&mut away, "CUT").as_deref(), Some("There's nothing to CUT."));
         // 有徽章、眼前有树：整段走原作脚本 (`EventScript_FldEffCut` →
         // `dofieldeffect` + `waitstate` + `EventScript_CutTreeDown`)。
+        open_mon_menu(&mut g); // the refusal's page folded its window away (M847)
         assert_eq!(pick_mon_row(&mut g, "CUT"), None, "the page closes and the scene runs");
         assert!(g.menu.is_none(), "`Task_ClosePartyMenu`");
         let lines = page_out(&mut g, 400);
@@ -57073,24 +57300,186 @@ mod tests {
         );
     }
 
-    /// WATERFALL (EventScript_Waterfall): facing a waterfall wall with a
-    /// mon knowing WATERFALL climbs to the top; without it, refusal.
+    /// M847：队伍页上剩下的三行 —— FLY / SURF / WATERFALL（原作
+    /// `CursorCB_FieldMove` 的三个 arm + 各自的 `SetUpFieldMove_*`，
+    /// src/party_menu.c:3929-3990 / 4061-4129）。拒绝语是 `sFieldMoveCursor
+    /// Callbacks` 与 `DisplayCantUseSurfMessage` 的那几句，成功就是各自的交接：
+    /// 队伍页关掉、飞行图上屏、或者玩家真的上了眼前那格水/爬上山柱。
+    #[test]
+    fn the_party_page_flies_surfs_and_climbs() {
+        // ── SURF ──
+        // 眼前没有水（PalletTown 的 (7,16) 朝北是一片草地）：`PARTY_MSG_CANT_SURF_HERE`。
+        let mut g = game_on("PalletTown", 7, 16);
+        g.party[0].moves.push(("SURF".to_string(), 15));
+        g.set_flag("FLAG_BADGE05_GET"); // SURF 是下标 4，第 5 枚徽章
+        g.actor.set_facing(Direction::Up); // face inland
+        open_mon_menu(&mut g);
+        assert_eq!(pick_mon_row(&mut g, "SURF").as_deref(), Some("No SURFING here!"));
+        assert_eq!(g.actor.tile(), (7, 16), "the page stayed up and nothing moved");
+        // 拒绝的样子是原作那套（M847）：动作窗收掉、句子印在页面自己的条上，
+        // A 或 B 把它收走（`Task_CancelAfterAorBPress` → `CursorCB_Cancel1`）。
+        assert!(matches!(
+            g.menu.as_ref().map(|m| m.state.clone()),
+            Some(crate::battle::MenuState::Party)
+        ));
+        press(&mut g, GbButton::A);
+        assert!(g.menu.as_ref().map(|m| m.message.is_empty()).unwrap_or(false));
+        // 眼前是急流（双子岛 B4F 的 (11,13) 是 `MB_FAST_WATER`）：
+        // `PARTY_MSG_CURRENT_TOO_FAST`。
+        let mut f = game_on("SeafoamIslands_B4F", 11, 14);
+        f.party[0].moves.push(("SURF".to_string(), 15));
+        f.set_flag("FLAG_BADGE05_GET");
+        f.actor.set_facing(Direction::Up); // the fast water is (11,13)
+        open_mon_menu(&mut f);
+        assert_eq!(
+            pick_mon_row(&mut f, "SURF").as_deref(),
+            Some("The current is much too fast!")
+        );
+        // 自行车道（17/18 号路）：`PARTY_MSG_ENJOY_CYCLING`。
+        let mut cyc = game_on("Route17", 10, 10);
+        cyc.party[0].moves.push(("SURF".to_string(), 15));
+        cyc.set_flag("FLAG_BADGE05_GET");
+        open_mon_menu(&mut cyc);
+        assert_eq!(pick_mon_row(&mut cyc, "SURF").as_deref(), Some("Let's enjoy cycling!"));
+        // 已经在水上：`PartyHasMonWithSurf` 这时是 FALSE（原作）→
+        // `PARTY_MSG_ALREADY_SURFING`。
+        let mut s = game_on("PalletTown", 7, 16);
+        s.party[0].moves.push(("SURF".to_string(), 15));
+        s.set_flag("FLAG_BADGE05_GET");
+        step(&mut s, GbButton::Down, STEP); // 走进 (7,17) 的海面
+        s.pending_encounter = None; // 水上那一步可能掷出遭遇，先清掉
+        assert!(s.surfing, "`PLAYER_AVATAR_FLAG_SURFING` follows the water tile");
+        open_mon_menu(&mut s);
+        assert_eq!(pick_mon_row(&mut s, "SURF").as_deref(), Some("You're already SURFING."));
+        // 成了：`FieldCallback_Surf`。端口没有冲浪精灵/水花/blob 那一套（见
+        // `surf_from_party` 的说明），交接就是"玩家上了眼前那格水"——与走进水里
+        // 同一份状态，外加原作那一首 `MUS_SURF`。
+        let mut ok = game_on("PalletTown", 7, 16);
+        ok.party[0].moves.push(("SURF".to_string(), 15));
+        ok.set_flag("FLAG_BADGE05_GET");
+        ok.actor.set_facing(Direction::Down); // face the ocean tile (7,17)
+        open_mon_menu(&mut ok);
+        assert_eq!(pick_mon_row(&mut ok, "SURF"), None, "the page closes onto the water");
+        ok.pending_encounter = None;
+        assert_eq!(ok.actor.tile(), (7, 17), "`UseSurfEffect_1/4`'s tile in front");
+        assert!(ok.surfing, "the surfer's own flag");
+        assert_eq!(
+            ok.sfx.current_bgm(),
+            Some(firered_data::sfx::MUS_SURF),
+            "`FldEff_UseSurf` hands the music over"
+        );
+        assert!(!ok.party_has_mon_with_surf(), "nobody can be sent out while surfing");
+        // 走回岸上：`CreateStopSurfingTask` 的两件事——旗标落了、地图自己的歌回来
+        // （`Overworld_ChangeMusicToDefault`），于是又肯用 SURF 了。
+        step(&mut ok, GbButton::Up, STEP);
+        assert_eq!(ok.actor.tile(), (7, 16), "back on the beach");
+        assert!(!ok.surfing, "the surfer's flag drops on land");
+        assert_ne!(
+            ok.sfx.current_bgm(),
+            Some(firered_data::sfx::MUS_SURF),
+            "and the map's own song comes back"
+        );
+        assert!(ok.party_has_mon_with_surf(), "SURF is usable again");
+
+        // ── FLY ──
+        // 洞窟里：`Overworld_MapTypeAllowsTeleportAndFly` 不成 →
+        // `PARTY_MSG_CANT_USE_HERE`。
+        let mut cave = game_on("MtMoon_1F", 5, 5);
+        cave.party[0].moves.push(("FLY".to_string(), 15));
+        cave.set_flag("FLAG_BADGE03_GET"); // FLY 是下标 2，第 3 枚徽章
+        open_mon_menu(&mut cave);
+        assert_eq!(pick_mon_row(&mut cave, "FLY").as_deref(), Some("Can't use that here."));
+        // 城镇里：页面交给飞行图（原作的 `CB2_OpenFlyMap`），光标落在玩家自己
+        // 所在的分区上（`CreateMapCursor` 起手就查 `GetPlayerPositionOn
+        // RegionMap`）。
+        let mut fly = game_on("CeruleanCity", 10, 10);
+        fly.party[0].moves.push(("FLY".to_string(), 15));
+        fly.set_flag("FLAG_BADGE03_GET");
+        open_mon_menu(&mut fly);
+        pick_mon_row(&mut fly, "FLY");
+        let want = firered_data::region_map::fly_sections()
+            .position(|sec| sec.id == "CERULEAN_CITY")
+            .unwrap();
+        {
+            let m = fly.menu.as_ref().expect("the fly map rides the same menu handle");
+            assert!(matches!(m.state, crate::battle::MenuState::TownMap));
+            assert_eq!(m.fly_cursor, want, "the cursor starts on the player's own section");
+        }
+        // B 退回队伍页：光标还在原来那只身上，页面重新印
+        // `PARTY_MSG_CHOOSE_MON`（`CB2_ReturnToPartyMenuFromFlyMap` 的
+        // `keepCursorPos` + 新的 InitPartyMenu）。
+        press(&mut fly, GbButton::B);
+        pump_menu(&mut fly);
+        {
+            let m = fly.menu.as_ref().expect("back on the party page");
+            assert!(matches!(m.state, crate::battle::MenuState::Party));
+            assert_eq!(m.party_cursor, 0, "`keepCursorPos`");
+            assert!(m.message.is_empty(), "the page's own line is back");
+        }
+        // 再进一次，把光标走到 PEWTER CITY 的落点再确认（列表按地区图的
+        // 格子排序，`fly_sections`）。
+        open_mon_menu(&mut fly);
+        pick_mon_row(&mut fly, "FLY");
+        let target = firered_data::region_map::fly_sections()
+            .position(|sec| sec.id == "PEWTER_CITY")
+            .unwrap();
+        while fly.menu.as_ref().map(|m| m.fly_cursor).unwrap_or(target) < target {
+            press(&mut fly, GbButton::Down);
+        }
+        press(&mut fly, GbButton::A);
+        assert!(fly.menu.is_none(), "the destination closes the page");
+        assert_eq!(fly.map.name(), "PewterCity", "landed on the section's own warp");
+        assert_eq!(fly.actor.tile(), (17, 26), "`sMapFlyDestinations`' heal point");
+
+        // ── WATERFALL ──
+        // 站在地上（没在冲浪）：`SetUpFieldMove_Waterfall` 的
+        // `IsPlayerSurfingNorth` 不成 → `PARTY_MSG_CANT_USE_HERE`。
+        let mut w = game_on("FourIsland_IcefallCave_Entrance", 17, 21);
+        w.party[0].moves.push(("WATERFALL".to_string(), 15));
+        w.set_flag("FLAG_BADGE07_GET"); // WATERFALL 是下标 6，第 7 枚徽章
+        press(&mut w, GbButton::Up); // face the column (x=17, y=14..20)
+        open_mon_menu(&mut w);
+        assert_eq!(pick_mon_row(&mut w, "WATERFALL").as_deref(), Some("Can't use that here."));
+        // 冲浪朝北、有徽章、队里有会 WATERFALL 的：页面关掉，人到了柱子顶
+        // （端口的 `FLDEFF_USE_WATERFALL` 替身，见 `climb_waterfall`）。
+        w.surfing = true;
+        open_mon_menu(&mut w);
+        assert_eq!(pick_mon_row(&mut w, "WATERFALL"), None, "the page closes onto the climb");
+        assert_eq!(w.actor.tile(), (17, 13), "the ledge above the column");
+    }
+
+    /// WATERFALL (`EventScript_Waterfall` through `GetInteractedWaterScript`,
+    /// src/field_control_avatar.c:606-613): facing a waterfall column while
+    /// surfing north climbs it — and the gates are the ROM's own ladder:
+    /// `FLAG_BADGE07_GET` **and** `IsPlayerSurfingNorth` to get the script at
+    /// all, then a mon that knows WATERFALL, and any miss prints the one
+    /// `EventScript_CantUseWaterfall` line (M847).
     #[test]
     fn waterfall_climbs_with_move() {
         // Icefall Cave Entrance: waterfall column x=17 spans y=14..20, ledges
         // at 13 (top) and 21 (base).
         let mut g = game_on("FourIsland_IcefallCave_Entrance", 17, 21);
         g.actor.set_facing(crate::game::Direction::Up);
-        // Without the move: refusal, no movement.
+        // On foot: `IsPlayerSurfingNorth` is FALSE, so the wall crashes down.
+        press(&mut g, GbButton::A);
+        assert_eq!((g.actor.tile().0, g.actor.tile().1), (17, 21), "no climb on foot");
+        assert_eq!(
+            g.notice.as_deref(),
+            Some("A wall of water is crashing down\nwith a mighty roar."),
+        );
+        // A surfer, but no VOLCANOBADGE: the same line (`GetInteractedWater
+        // Script` checks the badge before it hands the script over).
+        g.surfing = true;
+        press(&mut g, GbButton::A);
+        assert_eq!((g.actor.tile().0, g.actor.tile().1), (17, 21), "no climb without the badge");
+        // Badge but no mon that knows WATERFALL: the script's own
+        // `checkpartymove` jumps to the crashing-wall line too.
+        g.set_flag("FLAG_BADGE07_GET");
         press(&mut g, GbButton::A);
         assert_eq!((g.actor.tile().0, g.actor.tile().1), (17, 21), "no climb without the move");
-        assert!(
-            g.notice
-                .as_deref()
-                .map(|n| n.contains("crashing down"))
-                .unwrap_or(false),
-            "{:?}",
-            g.notice
+        assert_eq!(
+            g.notice.as_deref(),
+            Some("A wall of water is crashing down\nwith a mighty roar."),
         );
         // Teach WATERFALL to the lead and climb.
         g.party[0].moves.push(("WATERFALL".to_string(), 15));
@@ -61397,7 +61786,15 @@ impl FireRedGame {
                             Some(self.use_bag_item_on(i, mon))
                         }
                         Some(crate::battle::MenuAction::FieldMove(name, mon)) => {
-                            self.field_move_from_party(&name, mon)
+                            // A refusal lands on the page itself (the action
+                            // window is gone by the time the line prints) and
+                            // waits for A or B; a move that runs closes the page
+                            // and owns the field.
+                            let msg = self.field_move_from_party(&name, mon);
+                            if let (Some(text), Some(m)) = (msg.as_ref(), self.menu.as_mut()) {
+                                m.show_party_refusal(text.clone());
+                            }
+                            None
                         }
                         Some(crate::battle::MenuAction::PartyTakeItem(mon)) => {
                             Some(self.take_held_item(mon))
@@ -61972,31 +62369,39 @@ impl FireRedGame {
                 Direction::Left => (-1, 0),
                 Direction::Right => (1, 0),
             };
-                // Waterfall wall (EventScript_Waterfall): facing the base of
-                // a waterfall with a mon knowing WATERFALL climbs tile by
-                // tile up the column; without it, the wall crashes down.
+                // `GetInteractedWaterScript` (src/field_control_avatar.c:
+                // 599-613): a waterfall in front answers through the badge and
+                // the surf — `FLAG_BADGE07_GET` **and** `IsPlayerSurfingNorth`
+                // start `EventScript_Waterfall` (which needs a mon that knows
+                // WATERFALL and asks "Would you like to use WATERFALL?"), and
+                // everything else gets `EventScript_CantUseWaterfall`'s line.
+                // The corpus script is outside the executor (its
+                // `dofieldeffect FLDEFF_USE_WATERFALL` is not one of the
+                // accepted ones), so the port climbs on its own for the first
+                // case and prints the script's own line for the refusal.
                 if self.actor.facing() == Direction::Up {
-                    let (tx, ty) = self.actor.tile();
-                    let (fx, fy) = (tx, ty - 1);
+                    let (fx, fy) = self.facing_tile();
                     if self.map.behavior_at(fx, fy) == MB_WATERFALL {
-                        if self.has_waterfall() {
-                            // Climb: walk up the waterfall column to the
-                            // first non-waterfall, walkable tile.
-                            let mut y = fy;
-                            while self.map.behavior_at(fx, y) == MB_WATERFALL {
-                                y -= 1;
-                            }
-                            if y >= 0 && !self.map.is_blocked(fx, y) {
-                                self.actor.place(fx, y, Direction::Up);
-                                self.on_arrive(fx, y);
-                                self.notice = Some("Crashing down the wall of water...".into());
-                                return;
-                            }
+                        if self.has_flag("FLAG_BADGE07_GET")
+                            && self.surfing_north()
+                            && self.has_waterfall()
+                            && self.climb_waterfall()
+                        {
+                            self.notice = Some("Crashing down the wall of water...".into());
                         } else {
-                            self.notice =
-                                Some("A wall of water is crashing down...".into());
-                            return;
+                            // `EventScript_CantUseWaterfall` — and the script's
+                            // own `checkpartymove MOVE_WATERFALL` jump to
+                            // `EventScript_WaterCrashingDown`, the same line.
+                            // `Text_WallOfWaterCrashingDown`'s `\n` is the
+                            // printer's code; the port's notice band wants a
+                            // real line break.
+                            let text =
+                                firered_data::text_lines::line("Text_WallOfWaterCrashingDown")
+                                    .unwrap_or("A wall of water is crashing down.")
+                                    .replace("\\n", "\n");
+                            self.notice = Some(text);
                         }
+                        return;
                     }
                 }
             let (tx, ty) = self.actor.tile();

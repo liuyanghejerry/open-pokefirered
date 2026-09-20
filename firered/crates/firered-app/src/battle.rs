@@ -18609,6 +18609,18 @@ pub struct StartMenu {
     pub(crate) target_bag_slot: Option<usize>,
     /// TOWN MAP fly cursor: index into fly_sections(); None = just viewing.
     pub fly_cursor: usize,
+    /// The party page's own band is showing a *refusal* that waits for A or B
+    /// (`Task_CancelAfterAorBPress`, src/party_menu.c:3985-3989): either
+    /// button takes it back to the page's cursor handler with
+    /// `PARTY_MSG_CHOOSE_MON` (`CursorCB_Cancel1` → `Task_DisplayChooseMon
+    /// MessageAndReturnToCursor`).
+    pub(crate) party_msg_ack: bool,
+    /// The fly map was opened by the party page's FLY row
+    /// (`CursorCB_FieldMove`'s `exitCallback = CB2_OpenFlyMap`,
+    /// src/party_menu.c:3970-3972): B there goes back to the party page
+    /// (`CB2_ReturnToPartyMenuFromFlyMap`, :4109-4112) instead of the START
+    /// menu the TOWN MAP item returns to.
+    pub(crate) fly_map_from_party: bool,
     /// FAME CHECKER cursor: which person is highlighted.
     pub fame_cursor: usize,
     /// FAME CHECKER detail page (0-5) of the highlighted person.
@@ -18852,6 +18864,8 @@ impl StartMenu {
             move_choice_mon: None,
             target_bag_slot: None,
             fly_cursor: 0,
+            party_msg_ack: false,
+            fly_map_from_party: false,
             fame_cursor: 0,
             fame_page: 0,
             bag_pocket: 0,
@@ -19643,6 +19657,20 @@ impl StartMenu {
                     }
                     return true;
                 }
+                // A refusal the field-move row printed waits for A or B, and
+                // either of them hands the page its own "Choose a POKéMON."
+                // line back (`Task_CancelAfterAorBPress` → `CursorCB_Cancel1`
+                // → `Task_DisplayChooseMonMessageAndReturnToCursor`,
+                // src/party_menu.c:3985-3989 / :1240-1246). The action window
+                // is already gone by then: `CursorCB_FieldMove` removes both
+                // its windows before it prints.
+                if self.party_msg_ack {
+                    if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+                        self.party_msg_ack = false;
+                        self.message.clear();
+                    }
+                    return true;
+                }
                 // A script's "which POKéMON?" step (`ChoosePartyMon`): A
                 // hands the cursor's mon to the script, B backs out. The
                 // purpose stays put until the answer does (`PartyPick` is no
@@ -19828,7 +19856,16 @@ impl StartMenu {
                 if input.is_just_pressed(GbButton::B)
                     || input.is_just_pressed(GbButton::Start)
                 {
-                    self.state = MenuState::Root;
+                    // `FreeFlyMap` without a destination: `CB2_OpenFlyMap`'s
+                    // own way back is the party page it was opened from
+                    // (`CB2_ReturnToPartyMenuFromFlyMap` re-inits it with the
+                    // cursor kept and `PARTY_MSG_CHOOSE_MON`); the TOWN MAP
+                    // item's page goes back to the START menu it came from.
+                    self.state = if std::mem::take(&mut self.fly_map_from_party) {
+                        MenuState::Party
+                    } else {
+                        MenuState::Root
+                    };
                     return true;
                 }
                 if input.is_just_pressed(GbButton::Up) && self.fly_cursor > 0 {
@@ -20163,12 +20200,45 @@ impl StartMenu {
         true
     }
 
+    /// `CursorCB_FieldMove`'s own refusal shape (src/party_menu.c:3929-3940,
+    /// :3980-3990): the two windows are removed *before* the line prints
+    /// (`PartyMenuRemoveWindow(&windowId[0])` — the action list's — and
+    /// `[1]`), so what stays is the page with the refusal in its own message
+    /// band, waiting for A or B (`Task_CancelAfterAorBPress`).
+    pub(crate) fn show_party_refusal(&mut self, text: String) {
+        self.state = MenuState::Party;
+        self.message = text;
+        self.party_msg_ack = true;
+    }
+
     /// Leave the party page through `ExitPartyMenu`'s own fade
     /// (src/party_menu.c:611): the page stays up, dimming, and only hands
     /// back to the START menu once it lands.
     fn close_party(&mut self) {
         self.fade = crate::game::PaletteFade::begin_with_delay(0, 16, -2);
         self.fade_closing = true;
+    }
+
+    /// `CursorCB_FieldMove`'s FLY arm (src/party_menu.c:3969-3972):
+    /// `gPartyMenu.exitCallback = CB2_OpenFlyMap` + `Task_ClosePartyMenu` —
+    /// the page folds away and the fly map comes up
+    /// (`CB2_OpenFlyMap` → `InitRegionMap(REGIONMAP_TYPE_FLY)`,
+    /// src/region_map.c:3873-3875). The port's fly map is its own TOWN MAP
+    /// page on the same menu handle, opened with its cursor on the player's
+    /// own section (`CreateMapCursor` starts from
+    /// `GetPlayerPositionOnRegionMap`, src/region_map.c:2695-2698); its B
+    /// lands back on this page, the way `CB2_ReturnToPartyMenuFromFlyMap`
+    /// re-inits it with the cursor kept and the page's own
+    /// `PARTY_MSG_CHOOSE_MON` line.
+    pub(crate) fn open_fly_map_from_party(&mut self, current_section: Option<&str>) {
+        let list: Vec<&str> = firered_data::region_map::fly_sections().map(|s| s.id).collect();
+        self.fly_cursor = current_section
+            .and_then(|id| list.iter().position(|s| *s == id))
+            .unwrap_or(0);
+        self.fly_map_from_party = true;
+        // A fresh page: whatever the party page was saying is gone with it.
+        self.message.clear();
+        self.state = MenuState::TownMap;
     }
 
     /// The OPTION screen's FRAME row value — `BufferOptionMenuString`'s own

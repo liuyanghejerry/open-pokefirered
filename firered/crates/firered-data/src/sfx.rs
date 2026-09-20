@@ -364,6 +364,10 @@ pub const MUS_ROUTE1: u16 = 291;
 /// `GetOnOffBike` saves it into the `savebgm` slot while riding
 /// (src/bike.c:314-332).
 pub const MUS_CYCLING: u16 = 282;
+/// `MUS_SURF` (include/constants/songs.h:313, `MUS_NAMINORI`): the surfer's
+/// own song — `FldEff_UseSurf` hands the music to it
+/// (src/field_effect.c:2986-2988).
+pub const MUS_SURF: u16 = 305;
 pub const MUS_DUMMY: u16 = 0;
 
 // ── the offline-rendered SEs (M511, widened by M555) ───────────────
@@ -775,6 +779,7 @@ mod tests {
             (MUS_POKE_CENTER, "MUS_POKE_CENTER"),
             (MUS_ROUTE1, "MUS_ROUTE1"),
             (MUS_CYCLING, "MUS_CYCLING"),
+            (MUS_SURF, "MUS_SURF"),
             (MUS_DUMMY, "MUS_DUMMY"),
         ] {
             assert_eq!(name_of(id), name, "id {id} is {name}");
