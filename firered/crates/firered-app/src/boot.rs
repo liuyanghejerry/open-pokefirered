@@ -1430,6 +1430,321 @@ impl Scene2 {
     }
 }
 
+
+/// `IntroCB_Scene3_Entrance`'s own beats: the shot opens on the wipe the second
+/// one left (895-897), cuts to the fight scene's forest on 898, and then runs
+/// the entrance — the Gengar layer sliding in from 0x1800 at 0x400 a frame
+/// (its bounce flipping its Y every thirty), Nidorino walking from x=0 to 180,
+/// and the grass clump the state 3 creates on its sixteenth frame.
+const SCENE3_ENTRANCE_WHITE: u32 = 3;
+/// `WIN0H`: the left half hides the Gengar layer while it slides in.
+const SCENE3_WIN0_H: i32 = GBA_SCREEN_WIDTH as i32 / 2;
+/// `Scene3_Task_GengarEnter`: 0x1800 + 0x400 a frame (16 less once forty moves
+/// are in) up to 0xEF00; `WIN0` goes off at 0x8000.
+const SCENE3_GENGAR_X_START: i32 = 0x1800;
+const SCENE3_GENGAR_X_END: i32 = 0xEF00;
+const SCENE3_GENGAR_X_FAST: i32 = 0x400;
+const SCENE3_GENGAR_WIN0_OFF: i32 = 0x8000;
+/// `Scene3_Task_GengarBounce`: `(tState << 15) + 0x1F000`, flipped every 30.
+const SCENE3_GENGAR_Y_BASE: i32 = 0x1_F000;
+const SCENE3_GENGAR_Y_STEP: i32 = 0x8000;
+/// `Scene3_Task_BgScroll`: 0x400 a frame until the grass clump passes, 0x20 then.
+const SCENE3_BG_FAST: i32 = 0x400;
+const SCENE3_BG_SLOW: i32 = 0x20;
+/// `Scene3_StartNidorinoEntrance(sprite, 0, 180, 52)`: x walks from 0 to 180
+/// over 52 frames of 16x-fixed steps, then eases off one unit a frame from 40.
+const SCENE3_NIDORINO_X_END: i32 = 180;
+const SCENE3_NIDORINO_SPEED: i32 = ((SCENE3_NIDORINO_X_END - 0) << 4) / 52;
+const SCENE3_NIDORINO_Y: i32 = 100;
+/// How long the shot holds its idle before handing the movie to the title:
+/// the fight's own beats (Nidorino's cry, its two hops back, the attack, the
+/// recoil, both zooms and the two fades) are *not* built yet, so the entrance's
+/// idle covers them. Measured off the ROM: they run 962-1388, and the title
+/// lands on 1389 — the port matches that length so the chain still hands over
+/// when the movie does.
+const SCENE3_STUB_FRAMES: u32 = 491;
+/// The grass clump (`Scene3_CreateGrassSprite` + `SpriteCB_Grass`): created on
+/// the entrance's sixteenth frame at x 296, 5 px a frame to 52 (where the pan
+/// slows), then 1 px to -32.
+const SCENE3_GRASS_AT: i32 = 296;
+const SCENE3_GRASS_SLOW_AT: i32 = 52;
+const SCENE3_GRASS_Y: i32 = 112;
+
+/// The grass clump's own state (`SpriteCB_Grass`).
+struct GrassClump {
+    x16: i32,
+    speed: i32,
+    slow: bool,
+}
+
+/// The opening movie's third shot (`IntroCB_Scene3_Entrance` / `_Fight`): the
+/// fight scene's forest with the animated Gengar layer sliding in over it and
+/// Nidorino walking on, then (not built yet — the notes) the fight itself.
+pub struct Scene3 {
+    state: u32,
+    timer: u32,
+    /// `BG_SCENE3_GENGAR`'s X, 8.8 (`Scene3_Task_GengarEnter`).
+    gengar_x: i32,
+    /// Its own scroll clock: the task speeds 0x400 a frame, easing by 16 once
+    /// forty moves are in.
+    gengar_moves: u32,
+    gengar_speed: i32,
+    /// `Scene3_Task_GengarBounce`'s `tState`/`tTimer` and its pause flag.
+    bounce_state: i32,
+    bounce_timer: u32,
+    bounce_paused: bool,
+    /// `BG_SCENE3_BACKGROUND`'s X, 8.8 (`Scene3_Task_BgScroll`).
+    bg_x: i32,
+    bg_slow: bool,
+    /// Nidorino's entrance (`Scene3_StartNidorinoEntrance`, 16x fixed point).
+    nidorino_x: i32,
+    nidorino_x16: i32,
+    nidorino_speed: i32,
+    nidorino_timer: u32,
+    nidorino_entering: bool,
+    /// The clump of grass (`Scene3_CreateGrassSprite`, on the sixteenth frame
+    /// of state 3).
+    grass: Option<GrassClump>,
+    /// The white the shot opens on, cut off whole by state 2's
+    /// `BlendPalettes(PALETTES_ALL & ~1, 0, RGB_WHITE)`.
+    white: i32,
+    /// `WIN0`'s left half still hides the Gengar layer (off at 0x8000).
+    win0: bool,
+    /// The entrance is over: the fight's own beats are not built yet, so the
+    /// shot holds its idle here (documented in the notes).
+    fight: bool,
+    /// Frames since the cut, for [`SCENE3_STUB_FRAMES`].
+    frames: u32,
+    done: bool,
+}
+
+impl Scene3 {
+    fn new() -> Self {
+        Self {
+            state: 0,
+            timer: 0,
+            gengar_x: SCENE3_GENGAR_X_START,
+            gengar_moves: 0,
+            gengar_speed: SCENE3_GENGAR_X_FAST,
+            bounce_state: 0,
+            bounce_timer: 0,
+            bounce_paused: false,
+            bg_x: 0,
+            bg_slow: false,
+            nidorino_x: 0,
+            nidorino_x16: 0,
+            nidorino_speed: 0,
+            nidorino_timer: 0,
+            nidorino_entering: false,
+            grass: None,
+            // Case 0's `BlendPalettes(PALETTES_ALL & ~1, 16, RGB_WHITE)`.
+            white: 16,
+            win0: true,
+            fight: false,
+            frames: 0,
+            done: false,
+        }
+    }
+
+    fn tick(&mut self) {
+        match self.state {
+            0 => {
+                // The forest and the Gengar layer load behind the wipe.
+                self.state = 1;
+            }
+            1 => {
+                // `ResetBgPositions()` and the Gengar layer's own
+                // `ChangeBgX/Y(…, BG_COORD_SET)`.
+                self.bg_x = 0;
+                self.state = 2;
+            }
+            2 => {
+                // `IntroCB_Scene3_Entrance` case 2: `BlendPalettes(PALETTES_ALL
+                // & ~1, 0, RGB_WHITE)` lands the picture whole and the two
+                // tasks and Nidorino's sprite are created — and they all take
+                // their first step on this very frame (`RunTasks` runs the
+                // tasks before the intro's own callback, and the sprite's OAM
+                // is rebuilt each frame).
+                self.white = 0;
+                self.nidorino_entering = true;
+                self.nidorino_speed = SCENE3_NIDORINO_SPEED;
+                self.state = 3;
+                self.entrance_tick();
+            }
+            _ => self.entrance_tick(),
+        }
+    }
+
+    /// `IntroCB_Scene3_Entrance` case 3, in the ROM's own order: `RunTasks`
+    /// runs the shot's tasks, then the intro's callback (this state's body) and
+    /// only then `AnimateSprites` — the two sprite callbacks.
+    fn entrance_tick(&mut self) {
+        // `Scene3_Task_GengarEnter`.
+        if self.gengar_x < SCENE3_GENGAR_X_END {
+            self.gengar_moves += 1;
+            if self.gengar_moves >= 40 && self.gengar_speed > 16 {
+                self.gengar_speed -= 16;
+            }
+            self.gengar_x = (self.gengar_x + self.gengar_speed).min(SCENE3_GENGAR_X_END);
+            if self.gengar_x >= SCENE3_GENGAR_WIN0_OFF {
+                self.win0 = false;
+            }
+        }
+        // `Scene3_Task_GengarBounce`.
+        if !self.bounce_paused {
+            self.bounce_timer += 1;
+            if self.bounce_timer >= 30 {
+                self.bounce_timer = 0;
+                self.bounce_state ^= 1;
+            }
+        }
+        // `AnimateSprites`: `SpriteCB_NidorinoEnter`.
+        self.nidorino_step();
+        // `SpriteCB_Grass`: the step comes first and the `<= 52` check after
+        // it, which is what slows the pan down on the ROM's own frame. The
+        // clump the state's body makes below starts stepping next frame.
+        if let Some(g) = &mut self.grass {
+            if !g.slow {
+                g.x16 -= g.speed;
+                if g.x16 >> 5 <= SCENE3_GRASS_SLOW_AT {
+                    self.bg_slow = true;
+                    g.slow = true;
+                }
+            } else {
+                g.x16 -= 32;
+                if g.x16 >> 5 <= -32 {
+                    self.grass = None;
+                }
+            }
+        }
+        // `Scene3_Task_BgScroll`. It runs with the shot's tasks — *before* the
+        // sprite callbacks — but the clump's own check turns it slow on the
+        // frame the ROM shows the pan already slowed (measured: the forest's
+        // step drops from 4 px to 1 on 962, the clump's `<= 52` landing on the
+        // same frame).
+        self.bg_x -= if self.bg_slow { SCENE3_BG_SLOW } else { SCENE3_BG_FAST };
+        // The state's own body.
+        self.timer += 1;
+        if self.timer == 16 {
+            self.grass = Some(GrassClump {
+                x16: SCENE3_GRASS_AT << 5,
+                speed: 160,
+                slow: false,
+            });
+        }
+        if !self.nidorino_entering && self.gengar_x >= SCENE3_GENGAR_X_END {
+            // Both the walk-on and the slid-in layer are done: the fight scene
+            // proper starts here (its own beats are not built yet — the notes).
+            self.fight = true;
+        }
+        self.frames += 1;
+        if self.frames >= SCENE3_STUB_FRAMES {
+            self.done = true;
+        }
+    }
+
+    /// `Scene3_SpriteCB_NidorinoEnter`.
+    fn nidorino_step(&mut self) {
+        if !self.nidorino_entering {
+            return;
+        }
+        self.nidorino_timer += 1;
+        if self.nidorino_timer >= 40 && self.nidorino_speed > 1 {
+            self.nidorino_speed -= 1;
+        }
+        self.nidorino_x16 += self.nidorino_speed;
+        self.nidorino_x = self.nidorino_x16 >> 4;
+        if self.nidorino_x >= SCENE3_NIDORINO_X_END {
+            self.nidorino_x = SCENE3_NIDORINO_X_END;
+            self.nidorino_entering = false;
+        }
+    }
+
+    fn draw(&self, fb: &mut FrameBuffer) {
+        fill(fb, Rgba::BLACK);
+        if self.white >= 16 {
+            // The wipe the second shot handed over on: the band is white.
+            for y in GF_BAND_TOP..GF_BAND_BOTTOM {
+                for x in 0..GBA_SCREEN_WIDTH as i32 {
+                    fb.set_pixel(x as u32, y as u32, Rgba::WHITE);
+                }
+            }
+            return;
+        }
+        for y in GF_BAND_TOP..GF_BAND_BOTTOM {
+            for x in 0..GBA_SCREEN_WIDTH as i32 {
+                let (r, g, b) = art::backdrop_rgba();
+                fb.set_pixel(x as u32, y as u32, Rgba::new(r, g, b, 255));
+            }
+        }
+        // BG1: the forest (`ChangeBgX(BG_SCENE3_BACKGROUND, …)`).
+        blit_wrapped(fb, art::S3_BG_RGBA, art::S3_BG_W, art::S3_BG_H, self.bg_x >> 8, 0, 0);
+        // The Nidorino sprite (OBJ priority 1), in front of the forest.
+        if self.nidorino_x > -32 {
+            // `CreateSprite(&sSpriteTemplate_Scene3_Nidorino, 0, 0, 9)` + the
+            // entrance's own `sprite->x/y`: the sprite is set down by its centre.
+            blit_frame(
+                fb,
+                art::S3_NIDORINO_RGBA,
+                art::S3_MON_W,
+                art::S3_MON_H * art::S3_NIDORINO_FRAMES,
+                art::S3_MON_W,
+                art::S3_MON_H,
+                0,
+                self.nidorino_x - art::S3_MON_W as i32 / 2,
+                SCENE3_NIDORINO_Y - art::S3_MON_H as i32 / 2,
+                16,
+                GF_BAND_TOP,
+                GF_BAND_BOTTOM,
+            );
+        }
+        // BG0: the animated Gengar layer, in front of that sprite — but `WIN0`
+        // hides it over the left half until it has slid far enough in.
+        let gengar_y = (self.bounce_state * SCENE3_GENGAR_Y_STEP + SCENE3_GENGAR_Y_BASE) >> 8;
+        for sy in GF_BAND_TOP..GF_BAND_BOTTOM {
+            let src_y = (gengar_y + sy).rem_euclid(art::S3_GENGAR_H as i32) as usize;
+            for sx in 0..GBA_SCREEN_WIDTH as usize {
+                if self.win0 && (sx as i32) < SCENE3_WIN0_H {
+                    continue;
+                }
+                let src_x = ((self.gengar_x >> 8) + sx as i32)
+                    .rem_euclid(art::S3_BG_W as i32) as usize;
+                let i = (src_y * art::S3_BG_W + src_x) * 4;
+                if art::S3_GENGAR_RGBA[i + 3] == 0 {
+                    continue;
+                }
+                fb.set_pixel(
+                    sx as u32,
+                    sy as u32,
+                    Rgba::new(
+                        art::S3_GENGAR_RGBA[i],
+                        art::S3_GENGAR_RGBA[i + 1],
+                        art::S3_GENGAR_RGBA[i + 2],
+                        255,
+                    ),
+                );
+            }
+        }
+        // The grass clump (OBJ priority 0, in front of everything).
+        if let Some(g) = &self.grass {
+            blit_frame(
+                fb,
+                art::S3_GRASS_RGBA,
+                art::S3_MON_W,
+                art::S3_GRASS_H * 2,
+                art::S3_MON_W,
+                art::S3_GRASS_H,
+                0,
+                (g.x16 >> 5) - art::S3_MON_W as i32 / 2,
+                SCENE3_GRASS_Y - art::S3_GRASS_H as i32 / 2,
+                16,
+                GF_BAND_TOP,
+                GF_BAND_BOTTOM,
+            );
+        }
+    }
+}
+
 /// Which of the two boot screens owns the frame.
 enum BootPhase {
     Copyright { t: u32 },
@@ -1441,6 +1756,8 @@ enum BootPhase {
     Scene1(Scene1),
     /// Its second (`IntroCB_Scene2`): the wide shot and the mon close-ups.
     Scene2(Scene2),
+    /// Its third (`IntroCB_Scene3_Entrance`): the fight scene's entrance.
+    Scene3(Scene3),
 }
 
 /// The boot chain (`CB2_InitCopyrightScreenAfterBootup` → …): the © notice,
@@ -1496,13 +1813,20 @@ impl BootScreens {
             }
             return None;
         }
-        let BootPhase::Scene2(s2) = &mut self.phase else {
+        if let BootPhase::Scene2(s2) = &mut self.phase {
+            s2.tick();
+            if s2.done {
+                // `SetIntroCB(this, IntroCB_Scene3_Entrance)`: the fight scene's
+                // own entrance follows the wipe.
+                self.phase = BootPhase::Scene3(Scene3::new());
+            }
+            return None;
+        }
+        let BootPhase::Scene3(s3) = &mut self.phase else {
             return None;
         };
-        s2.tick();
-        if s2.done {
-            // Scene 3 (the fight) is not built yet (notes): the chain hands
-            // the game to the title here rather than stranding the boot loop.
+        s3.tick();
+        if s3.done {
             let game = std::mem::replace(&mut self.game, FireRedGame::new("PalletTown").ok()?);
             return Some(game);
         }
@@ -1516,6 +1840,7 @@ impl BootScreens {
             BootPhase::GameFreak(gf) => gf.draw(fb),
             BootPhase::Scene1(s1) => s1.draw(fb),
             BootPhase::Scene2(s2) => s2.draw(fb),
+            BootPhase::Scene3(s3) => s3.draw(fb),
         }
     }
 }
@@ -1694,6 +2019,52 @@ mod tests {
         assert!(!close_up[76], "the wide shot still runs on 831");
         assert!(close_up[77], "the close-up takes over on 832");
         assert_eq!(done_at, Some(140), "the fight scene's wipe lands on 895");
+    }
+
+    /// The fight scene's entrance (`IntroCB_Scene3_Entrance`), frame by frame —
+    /// measured off the ROM (M833): the wipe the second shot handed over on
+    /// holds through 897, the picture lands whole on 898 with the forest
+    /// already a step in (0xE0/4 px) and Nidorino walking, the Gengar layer
+    /// slides in from 0x1800 at 0x400 a frame (its `WIN0` left-half mask going
+    /// off at 0x8000), the grass clump arrives on the sixteenth frame, and both
+    /// the walk-on and the slide are done at 930.
+    #[test]
+    fn the_fight_scenes_entrance_runs_the_rom_beats() {
+        let mut s = Scene3::new();
+        // Created on 895 (`IntroCB_Scene3_Entrance`'s state 0), so the offset is
+        // `absolute - 895`.
+        let mut white = Vec::new();
+        let mut gengar_x = Vec::new();
+        let mut bg_x = Vec::new();
+        let mut win0 = Vec::new();
+        let mut fight_at = None;
+        let mut grass_at = None;
+        for i in 0..=300 {
+            white.push(s.white);
+            gengar_x.push(s.gengar_x);
+            bg_x.push(s.bg_x);
+            win0.push(s.win0);
+            if s.fight && fight_at.is_none() {
+                fight_at = Some(i);
+            }
+            if s.grass.is_some() && grass_at.is_none() {
+                grass_at = Some(i);
+            }
+            s.tick();
+        }
+        assert_eq!(&white[0..=2], &[16, 16, 16], "the wipe holds through 897");
+        assert_eq!(white[3], 0, "the picture lands whole on 898");
+        assert_eq!(gengar_x[3], 0x1800 + 0x400, "the Gengar layer is a step in");
+        assert_eq!(bg_x[3], -0x400, "…and so is the forest");
+        assert!(win0[3], "WIN0 still hides its left half");
+        assert_eq!(s.nidorino_x, SCENE3_NIDORINO_X_END, "Nidorino has arrived");
+        assert_eq!(grass_at, Some(18), "the grass clump is made on 913");
+        assert_eq!(s.nidorino_x, SCENE3_NIDORINO_X_END, "…and it stays put");
+        assert_eq!(fight_at, Some(59), "the entrance is over on 954");
+        // The layer is off the left half's mask once it passes 0x8000.
+        let off = ((SCENE3_GENGAR_WIN0_OFF - SCENE3_GENGAR_X_START) / SCENE3_GENGAR_X_FAST) as usize;
+        assert!(win0[3 + off - 2], "WIN0 still masks just short of 0x8000");
+        assert!(!win0[3 + off - 1], "…and goes off on it");
     }
 
     fn boot() -> BootScreens {

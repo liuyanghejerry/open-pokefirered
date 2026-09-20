@@ -62,7 +62,7 @@ def main():
         "--frames",
         default=(
             "90,130,158,170,200,206,500,700,705,708,712,716,722,728,740,745,750,755,759,"
-            "760,766,780,800,820,830,833,850,880,894"
+            "760,766,780,800,820,830,833,850,880,894,898,910,930,950,962,970,980,986"
         ),
         help=(
             "boot frames to compare: inside the © notice's hold (90/130) and "
@@ -72,8 +72,11 @@ def main():
             "722/728/740 the grass cycle, 745/750 the zoom and the scroll, "
             "755/759 the wipe) and the second one (760/766 its lead-in's steps, "
             "780/800/820/830 the forest pan, 833/850/880 the close-up's, 894 "
-            "the last frame before the fight scene's wipe) — the frames the "
-            "port matches exactly"
+            "the last frame before the fight scene's wipe) and its third's "
+            "entrance (898 where the picture lands, 910/930 Nidorino walking "
+            "in and the Gengar layer sliding, 950/962 the grass clump and the "
+            "pan slowing, 970/980/986 up to the frame before the cry) — the "
+            "frames the port matches exactly"
         ),
     )
     ap.add_argument(
