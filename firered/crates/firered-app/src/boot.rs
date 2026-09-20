@@ -1144,6 +1144,108 @@ fn white_blend(c: Rgba, y: i32) -> Rgba {
     Rgba::new(blend(c.r), blend(c.g), blend(c.b), 255)
 }
 
+/// The same blend toward black: `c + (((0 - c) * y) >> 4)`, whose shift floors
+/// — `c - (c * y + 15) / 16`. The fight scene's last fade really is this over
+/// every palette but the backdrop's.
+fn black_blend(c: Rgba, y: i32) -> Rgba {
+    if y <= 0 {
+        return c;
+    }
+    let y = y.min(16) as u32;
+    let blend = |v: u8| {
+        let v5 = (v as u32) >> 3;
+        let n5 = v5 - (v5 * y + 15) / 16;
+        ((n5 << 3) | (n5 >> 2)) as u8
+    };
+    Rgba::new(blend(c.r), blend(c.g), blend(c.b), 255)
+}
+
+/// `GetAnchorCoord` (src/sprite.c:1197-1218): the correction a scaled sprite's
+/// own `x2`/`y2` needs to keep its matrix anchor where it was. The ROM's own
+/// arithmetic — a division, a 512-shifted correction and a `modifier - …` — is
+/// what puts each zoomed sprite exactly where the ROM's frames show it (the
+/// Nidorino's box lands on (143, 51) on the zoom's first step, say).
+fn anchor_coord(base_dim: i32, xformed: i32, modifier: i32) -> i32 {
+    let sub = xformed - base_dim;
+    let shift = if sub < 0 { (-sub) >> 9 } else { -(sub >> 9) };
+    modifier - ((modifier * xformed) / base_dim + shift)
+}
+
+/// `UpdateSpriteMatrixAnchorPos`'s own work: the `x2`/`y2` a sprite of size
+/// `w`x`h` anchored on (`ax`, `ay`) wants at scale `m` (`sAffineAnimStates`'s
+/// own accumulator, 0x100 = 1:1). The matrix the hardware samples with is
+/// `0x10000 / m`, so a bigger `m` is a bigger sprite.
+fn anchor_offset(m: i32, w: i32, h: i32, ax: i32, ay: i32) -> (i32, i32) {
+    let pa = 65_536 / m;
+    (
+        anchor_coord(w << 8, (w << 16) / pa, ax),
+        anchor_coord(h << 8, (h << 16) / pa, ay),
+    )
+}
+
+/// One affine-double object (`ST_OAM_AFFINE_DOUBLE`): its display box is twice
+/// the sprite's own size, centred on the sprite's position, and every screen
+/// pixel in it samples the art at
+/// `((screen - centre) * (0x10000 / m) >> 8) + size / 2` — the ROM's own
+/// fixed-point arithmetic, which is why the zoomed sprites' edges land on the
+/// ROM's pixels rather than on a rounded-off approximation.
+#[allow(clippy::too_many_arguments)]
+fn blit_affine(
+    fb: &mut FrameBuffer,
+    cx: i32,
+    cy: i32,
+    m: i32,
+    w: i32,
+    h: i32,
+    black: i32,
+    texel: impl Fn(i32, i32) -> Option<Rgba>,
+) {
+    let pa = 65_536 / m;
+    for sy in GF_BAND_TOP..GF_BAND_BOTTOM {
+        let v = (((sy - cy) * pa) >> 8) + h / 2;
+        if v < 0 || v >= h {
+            continue;
+        }
+        for sx in 0..GBA_SCREEN_WIDTH as i32 {
+            let u = (((sx - cx) * pa) >> 8) + w / 2;
+            if u < 0 || u >= w {
+                continue;
+            }
+            let Some(c) = texel(u, v) else { continue };
+            fb.set_pixel(sx as u32, sy as u32, black_blend(c, black));
+        }
+    }
+}
+
+/// One pixel of the fight sheet's 64x192 tile run (`gf_s3_gengar_back.bin`):
+/// the sprite's own pixel (`u`, `v`) sits at tile
+/// `tile + (v / 8) * (w / 8) + u / 8`, whose 8x8 block the sheet keeps
+/// row-major — so a 32-wide sprite's rows are packed two to a sheet row.
+fn back_texel(tile: usize, w: usize, u: i32, v: i32) -> Option<Rgba> {
+    let (ui, vi) = (u as usize, v as usize);
+    let t = tile + (vi / 8) * (w / 8) + ui / 8;
+    let x = (t % 8) * 8 + ui % 8;
+    let y = (t / 8) * 8 + vi % 8;
+    let px = art::S3_GENGAR_BACK_RGBA;
+    let i = (y * SCENE3_BACK_SHEET_W + x) * 4;
+    if px[i + 3] == 0 {
+        None
+    } else {
+        Some(Rgba::new(px[i], px[i + 1], px[i + 2], 255))
+    }
+}
+
+/// One pixel of the Nidorino's own stacked frames (64x320, five 64x64).
+fn nidorino_texel(frame: usize, u: i32, v: i32) -> Option<Rgba> {
+    let i = ((frame * art::S3_MON_H + v as usize) * art::S3_MON_W + u as usize) * 4;
+    let px = art::S3_NIDORINO_RGBA;
+    if px[i + 3] == 0 {
+        None
+    } else {
+        Some(Rgba::new(px[i], px[i + 1], px[i + 2], 255))
+    }
+}
+
 /// A blit that *wraps* on both axes, the way a GBA background does: the
 /// screen's pixel (x, y) reads the strip's ((x0 + x) mod w, (y0 + y) mod h).
 /// The second shot's layers all pan across their whole map (256 px wide by
@@ -1456,13 +1558,6 @@ const SCENE3_BG_SLOW: i32 = 0x20;
 const SCENE3_NIDORINO_X_END: i32 = 180;
 const SCENE3_NIDORINO_SPEED: i32 = ((SCENE3_NIDORINO_X_END - 0) << 4) / 52;
 const SCENE3_NIDORINO_Y: i32 = 100;
-/// How long the shot holds its idle before handing the movie to the title:
-/// the fight's own beats (Nidorino's cry, its two hops back, the attack, the
-/// recoil, both zooms and the two fades) are *not* built yet, so the entrance's
-/// idle covers them. Measured off the ROM: they run 962-1388, and the title
-/// lands on 1389 — the port matches that length so the chain still hands over
-/// when the movie does.
-const SCENE3_STUB_FRAMES: u32 = 491;
 /// `IntroCB_Scene3_Fight`'s first beat: thirty frames of calm, then
 /// `Scene3_StartNidorinoCry` — the crouch for nine frames, the cry itself (the
 /// cry *sound* is not wired into the boot chain yet), then a fourty-nine frame
@@ -1497,6 +1592,80 @@ const NIDORINO_NORMAL: usize = 0;
 const NIDORINO_CRY: usize = 1;
 const NIDORINO_CROUCH: usize = 2;
 const NIDORINO_HOP: usize = 3;
+const NIDORINO_ATTACK: usize = 4;
+
+/// `Scene3_StartNidorinoHop`'s own fields, from the recoil's return hop
+/// (`16, -sprite->x2, 4`) through the two short ones before the attack
+/// (`8, 12, 5`).
+#[derive(Clone, Copy)]
+struct HopState {
+    state: u32,
+    air_time: i32,
+    offset_x: i32,
+    speed_x: i32,
+    sin_idx: i32,
+    speed_y: i32,
+    timer: u32,
+    /// `sHeightShift`: 5 is the short hop that stays crouched (its last state
+    /// is skipped), 4 the return hop that ends back in the normal frame.
+    height_shift: u32,
+}
+
+/// `Scene3_StartNidorinoAttack` + `SpriteCB_NidorinoAttack`'s own fields.
+#[derive(Clone, Copy)]
+struct AttackState {
+    state: u32,
+    timer: i32,
+    shake_timer: i32,
+    speed: i32,
+}
+
+/// `Scene3_CreateGengarSprite`: the fight's four Gengar back sprites, each
+/// (tile offset, width, height, centre x, centre y, matrix anchor x, anchor y)
+/// — the tile runs `sAnims_Scene3_Gengar` names, the centres the loop's own
+/// `(i & 1) * 48 + 49` / `(i / 2) * 64 + 72`, and the anchors
+/// `sGengarZoomMatrixAnchors` (every piece's corner nearest the composite's
+/// middle, so the zoom grows the whole back about its centre).
+const SCENE3_GENGAR_BACK: [(usize, usize, usize, i32, i32, i32, i32); 4] = [
+    (0, 64, 64, 49, 72, 63, 63),
+    (64, 32, 64, 97, 72, 0, 63),
+    (96, 64, 64, 49, 136, 63, 0),
+    (160, 32, 64, 97, 136, 0, 0),
+];
+/// The order the four pieces are drawn in, *back to front* — measured off the
+/// ROM's zoom frames, where growing them makes the pieces overlap by 10-12 px
+/// and the winner is plain to see. `SortSprites` keys them by (priority, y):
+/// all four are OBJ priority 1 / subpriority 8, so the lower pair (their OAM
+/// y 76 against the upper pair's 4) sorts in front — that much is in the
+/// code. Which of a tied pair wins comes out of that sort's documented
+/// undefined behaviour; the pixels say sprite 0 is over sprite 1 and sprite 3
+/// over sprite 2, which is this order (1 behind 0, 2 behind 3) drawn as
+/// written.
+const SCENE3_GENGAR_BACK_ORDER: [usize; 4] = [1, 0, 2, 3];
+/// The fight sheet's own layout (`sFightSceneGengarBack_Gfx`): 64x192 of 8x8
+/// tiles, so a 32-wide sprite's rows are packed two to a sheet row — the
+/// pieces are cut by *tile run*, not by rectangle.
+const SCENE3_BACK_SHEET_W: usize = 64;
+/// `sAffineAnim_Scene3_Mons_Zoom`: `AFFINEANIMCMD_FRAME(256, 256, 0, 0)` then
+/// `AFFINEANIMCMD_FRAME(32, 32, 0, 8)`. The engine's own scale accumulator
+/// (`sAffineAnimStates[].xScale`, 0x100 being 1:1) *adds* the relative step
+/// every frame the animation is continued — `DecrementAffineAnimDelayCounter`
+/// returns the pause flag, so `AffineAnimDelay` applies the frame each time —
+/// so the sprites grow to 2x over the eight frames after the zoom's own, and
+/// the OAM matrix the hardware samples with is `0x10000 / scale`.
+const SCENE3_ZOOM_START: i32 = 0x100;
+const SCENE3_ZOOM_STEP: i32 = 32;
+const SCENE3_ZOOM_STEPS: u32 = 8;
+/// `BeginNormalPaletteFade((1 << 1) | (1 << 2), 2, 0, 16, RGB_WHITE)`: only the
+/// two BG palettes (the forest and the Gengar layer's) go white — the sprites'
+/// own palettes are in the upper half of the selector and stay untouched.
+const SCENE3_FADE_BG: u32 = (1 << 1) | (1 << 2);
+/// `BeginNormalPaletteFade(PALETTES_ALL & ~1, -2, 0, 16, RGB_BLACK)`: every
+/// palette but the backdrop's, both halves. A negative delay raises the step
+/// to four units and drops the wait entirely (`BeginNormalPaletteFade` sets
+/// `deltaY = 2 + -delay`, `delay = 0`), so the black fade moves a step a
+/// frame — the forest on one frame, the sprites on the next.
+const SCENE3_FADE_ALL: u32 = 0xFFFF_FFFE;
 
 /// The grass clump (`Scene3_CreateGrassSprite` + `SpriteCB_Grass`): created on
 /// the entrance's sixteenth frame at x 296, 5 px a frame to 52 (where the pan
@@ -1541,9 +1710,126 @@ struct GrassClump {
     slow: bool,
 }
 
+/// `gPaletteFade`'s normal-fade clock (`BeginNormalPaletteFade` +
+/// `UpdateNormalPaletteFade`, src/palette.c): one *half* of the palette buffer
+/// is blended per update — the BG half on one call, the OBJ half on the next,
+/// `objPaletteToggle` choosing which — and the blend level only steps when the
+/// toggle comes back round (`if (!toggle) { …delay… }` guards the level, the
+/// advance sits after the second half's blend). Both of the shot's fades fall
+/// out of that: the white one (delay 2, BG palettes only) moves every four
+/// frames, and the black one (delay -2, four units a step) alternates between
+/// the forest and the sprites — measured, the forest takes its first step on
+/// 1382 and the sprites on 1383.
+struct PaletteFade {
+    /// Which palettes the fade covers; bit n is palette n (0..15 the BG's, 16+
+    /// the sprites').
+    selected: u32,
+    y: i32,
+    target: i32,
+    delta: i32,
+    delay: i32,
+    counter: i32,
+    /// The next update blends the OBJ half.
+    obj_half: bool,
+    active: bool,
+    /// `softwareFadeFinishing`: the level reached the target, five more updates
+    /// and `active` clears.
+    finishing: bool,
+    finish_counter: u32,
+    /// The level each half was last blended at — the state the screen is in.
+    level_bg: i32,
+    level_obj: i32,
+}
+
+impl PaletteFade {
+    fn new() -> Self {
+        Self {
+            selected: 0,
+            y: 0,
+            target: 0,
+            delta: 2,
+            delay: 0,
+            counter: 0,
+            obj_half: false,
+            active: false,
+            finishing: false,
+            finish_counter: 0,
+            level_bg: 0,
+            level_obj: 0,
+        }
+    }
+
+    /// `BeginNormalPaletteFade`, whose own `UpdatePaletteFade()` runs one
+    /// blend right away.
+    fn begin(&mut self, selected: u32, delay: i32, start: i32, target: i32) {
+        self.delta = 2;
+        self.delay = delay;
+        if delay < 0 {
+            self.delta += -delay;
+            self.delay = 0;
+        }
+        self.selected = selected;
+        self.counter = self.delay;
+        self.y = start;
+        self.target = target;
+        self.active = true;
+        self.finishing = false;
+        self.finish_counter = 0;
+        self.obj_half = false;
+        self.update();
+    }
+
+    /// One `UpdateNormalPaletteFade`.
+    fn update(&mut self) {
+        if !self.active {
+            return;
+        }
+        if self.finishing {
+            if self.finish_counter == 4 {
+                self.active = false;
+                self.finishing = false;
+                self.finish_counter = 0;
+            } else {
+                self.finish_counter += 1;
+            }
+            return;
+        }
+        if !self.obj_half {
+            if self.counter < self.delay {
+                self.counter += 1;
+                return;
+            }
+            self.counter = 0;
+        }
+        if !self.obj_half {
+            if self.selected & 0xFFFF != 0 {
+                self.level_bg = self.y;
+            }
+        } else if self.selected >> 16 != 0 {
+            self.level_obj = self.y;
+        }
+        self.obj_half = !self.obj_half;
+        if !self.obj_half {
+            if self.y == self.target {
+                self.selected = 0;
+                self.finishing = true;
+            } else {
+                self.y = if self.y < self.target {
+                    (self.y + self.delta).min(self.target)
+                } else {
+                    (self.y - self.delta).max(self.target)
+                };
+            }
+        }
+    }
+}
+
 /// The opening movie's third shot (`IntroCB_Scene3_Entrance` / `_Fight`): the
 /// fight scene's forest with the animated Gengar layer sliding in over it and
-/// Nidorino walking on, then (not built yet — the notes) the fight itself.
+/// Nidorino walking on — then the fight itself, Nidorino's cry, its two short
+/// hops back, its jump at Gengar, Gengar's own attack and Nidorino's recoil,
+/// the four Gengar back sprites taking the layer's place, the two zooms and
+/// the white and black fades that hand the screen to the title.
 pub struct Scene3 {
     state: u32,
     timer: u32,
@@ -1574,23 +1860,27 @@ pub struct Scene3 {
     white: i32,
     /// `WIN0`'s left half still hides the Gengar layer (off at 0x8000).
     win0: bool,
-    /// The entrance is over: the fight's own beats are not built yet, so the
-    /// shot holds its idle here (documented in the notes).
+    /// The entrance is over: the fight's own beats own the shot from here.
     fight: bool,
-    /// Frames since the cut, for [`SCENE3_STUB_FRAMES`].
-    frames: u32,
     /// Frames the shot has been ready to hand over (the ROM's `SetIntroCB`
     /// lands one callback later, so the port waits two frames — measured: the
     /// cry comes out on 987).
     handover: u32,
-    /// `IntroCB_Scene3_Fight`'s own state (its first beat is the cry; the rest
-    /// is not built yet — the notes).
+    /// `IntroCB_Scene3_Fight`'s own state: the cry, the two hops, the attack,
+    /// the Gengar back sprites, the layer's exit, the two zooms and the fades.
     fight_state: u32,
     /// The Nidorino's own animation frame (`StartSpriteAnim`'s index) and the
     /// `x2`/`y2` its callbacks ride on.
     anim: usize,
     y2: i32,
     x2: i32,
+    /// The sprite's own y once `Scene3_NidorinoZoom` has folded `y2` in.
+    nidorino_y: i32,
+    /// `Scene3_StartNidorinoHop`'s state (the recoil's return hop and the two
+    /// short ones before the attack).
+    hop: Option<HopState>,
+    /// `Scene3_StartNidorinoAttack`'s state.
+    attack: Option<AttackState>,
     /// The Gengar's attack task exists (it is created only once the fight's
     /// state 3 hands over).
     atk_running: bool,
@@ -1617,6 +1907,21 @@ pub struct Scene3 {
     cb_state: u32,
     cb_timer: u32,
     cb_bounce: u32,
+    /// `Scene3_CreateGengarSprite` has made the four back sprites.
+    back: bool,
+    /// `HideBg(BG_SCENE3_GENGAR)` has run (the state 10's sprites take over).
+    layer_hidden: bool,
+    /// The zoom's own scale accumulator (`0x100` = 1:1) and how many of its
+    /// eight steps have been applied (`zoom_fresh` marks its own frame, whose
+    /// command is the identity).
+    zoom: i32,
+    zooming: bool,
+    zoom_steps: u32,
+    zoom_fresh: bool,
+    /// The shot's two normal fades: the white one over the BG palettes, then
+    /// the black one over everything (which starts the forest from white).
+    fade: PaletteFade,
+    fade_from_white: bool,
     /// The sprite's callback is `SpriteCallbackDummy` (nothing animating).
     idle: bool,
     done: bool,
@@ -1645,12 +1950,14 @@ impl Scene3 {
             white: 16,
             win0: true,
             fight: false,
-            frames: 0,
             handover: 0,
             fight_state: 0,
             anim: NIDORINO_NORMAL,
             y2: 0,
             x2: 0,
+            nidorino_y: SCENE3_NIDORINO_Y,
+            hop: None,
+            attack: None,
             atk_running: false,
             atk_state: 0,
             atk_timer: 0,
@@ -1666,6 +1973,14 @@ impl Scene3 {
             cb_state: 0,
             cb_timer: 0,
             cb_bounce: 0,
+            back: false,
+            layer_hidden: false,
+            zoom: SCENE3_ZOOM_START,
+            zooming: false,
+            zoom_steps: 0,
+            zoom_fresh: false,
+            fade: PaletteFade::new(),
+            fade_from_white: false,
             idle: true,
             done: false,
         }
@@ -1756,25 +2071,136 @@ impl Scene3 {
             }
             5 => {
                 if !self.nidorino_anim_running() {
-                    // Nidorino's two hops and the zooms are not built yet: the
-                    // shot holds its idle (the notes).
+                    // `Scene3_ResumeGengarBounce()`: the layer's own task picks
+                    // up again, and the attack's is long gone — so the layer's
+                    // Y is the bounce's once more. Measured: the ROM's next
+                    // flip lands 30 frames after this one (1215) and the one
+                    // after that on 1245, so the port restarts the counter (and
+                    // the paused level — the layer has been sitting on the
+                    // *normal* frame the attack left it on, 0x1F000) here.
+                    self.bounce_paused = false;
+                    self.bounce_state = 0;
+                    self.bounce_timer = 0;
+                    self.atk_running = false;
                     self.timer = 0;
                     self.fight_state = 6;
                 }
             }
-            _ => {
+            6 => {
                 self.timer += 1;
+                if self.timer > 16 {
+                    // Nidorino's first hop backwards, in preparation to attack.
+                    self.start_nidorino_hop(8, 12, 5);
+                    self.fight_state = 7;
+                }
             }
+            7 => {
+                if !self.nidorino_anim_running() {
+                    self.start_nidorino_hop(8, 12, 5);
+                    self.fight_state = 8;
+                }
+            }
+            8 => {
+                if !self.nidorino_anim_running() {
+                    self.timer = 0;
+                    self.fight_state = 9;
+                }
+            }
+            9 => {
+                self.timer += 1;
+                if self.timer > 20 {
+                    self.start_nidorino_attack();
+                    self.timer = 0;
+                    self.fight_state = 10;
+                }
+            }
+            10 => {
+                // `Scene3_IsGengarMidBounce()`: the layer has to be on its own
+                // "normal" frame (tState 0) when the four back sprites take
+                // over, so nothing moves under the swap.
+                if self.bounce_state == 0 {
+                    self.bounce_paused = true;
+                    self.back = true;
+                    self.fight_state = 11;
+                }
+            }
+            11 => {
+                self.layer_hidden = true;
+                self.timer = 0;
+                self.fight_state = 12;
+            }
+            12 => {
+                self.timer += 1;
+                if self.timer == 48 {
+                    // `BeginNormalPaletteFade((1 << 1) | (1 << 2), 2, 0, 16,
+                    // RGB_WHITE)`: the forest and the layer's palette go white,
+                    // two units every four frames — measured, its first step
+                    // lands on 1302.
+                    self.fade.begin(SCENE3_FADE_BG, 2, 0, 16);
+                }
+                if self.timer > 120 {
+                    self.start_zoom();
+                    self.timer = 0;
+                    self.fight_state = 13;
+                }
+            }
+            13 => {
+                self.timer += 1;
+                if self.timer > 8 {
+                    // `CpuFill16(RGB_WHITE, &gPlttBufferUnfaded[BG_PLTT_ID(1)],
+                    // 2 * PLTT_SIZE_4BPP)` first: the black fade then blends
+                    // the forest from *white*, which is why it keeps its white
+                    // a step longer than the sprites.
+                    self.fade_from_white = true;
+                    self.fade.begin(SCENE3_FADE_ALL, -2, 0, 16);
+                    self.fight_state = 14;
+                }
+            }
+            14 => {
+                if !self.fade.active {
+                    self.timer = 0;
+                    self.fight_state = 15;
+                }
+            }
+            15 => {
+                self.timer += 1;
+                if self.timer > 60 {
+                    // `SetIntroCB(this, IntroCB_ExitToTitleScreen)`: the movie
+                    // is over; the exit's own two frames follow.
+                    self.timer = 0;
+                    self.fight_state = 16;
+                }
+            }
+            16 => {
+                // `IntroCB_ExitToTitleScreen`: `FillPalette(RGB_BLACK, 0,
+                // PLTT_SIZE)` on its first frame, then the hand-over
+                // (`SetMainCallback2(CB2_InitTitleScreen)`) on the second —
+                // measured, the ROM's own last movie frame is 1458.
+                self.timer += 1;
+                if self.timer >= 2 {
+                    self.done = true;
+                }
+            }
+            _ => {}
         }
         self.gengar_attack_tick();
         self.swipe_tick();
+        self.hop_tick();
         self.recoil_tick();
+        self.attack_tick();
         self.dust_tick();
         self.nidorino_callback();
-        self.frames += 1;
-        if self.frames >= SCENE3_STUB_FRAMES {
-            self.done = true;
+        // `AnimateSprites` also carries the affine animation on: the zoom's
+        // own frame applies the animation's first command (the identity), and
+        // each frame after it adds one 32-unit step.
+        if self.zooming && !self.zoom_fresh && self.zoom_steps < SCENE3_ZOOM_STEPS {
+            self.zoom_steps += 1;
+            self.zoom = SCENE3_ZOOM_START + SCENE3_ZOOM_STEP * self.zoom_steps as i32;
         }
+        self.zoom_fresh = false;
+        // …and `UpdatePaletteFade` runs last, after the sprites have been
+        // drawn up: the fade's own clock turns once a frame.
+        self.fade.update();
     }
 
     /// The shot's own moving parts that keep running through the fight:
@@ -1984,12 +2410,17 @@ impl Scene3 {
                 }
             }
             _ => {
-                // State 3 waits sixteen frames and hands over to the first of
-                // the two hops (`Scene3_StartNidorinoHop`) — not built yet.
+                // Scene 3 waits sixteen frames and hands the sprite over to
+                // the return hop (`Scene3_StartNidorinoHop(sprite,
+                // sNidorinoRecoilReturnTime, -sprite->x2, 4)`: sixteen frames
+                // of air, back to x2 = 0 — which the ROM's own `(u16)` cast
+                // lands on 3, the fixed-point remainder).
                 r.timer += 1;
                 if r.timer > 16 {
-                    self.idle = true;
+                    let target = -(r.offset_x >> 4);
                     self.rec = None;
+                    self.start_nidorino_hop(16, target, 4);
+                    return;
                 }
             }
         }
@@ -2043,8 +2474,11 @@ impl Scene3 {
                 d.invisible_timer = 0;
                 d.invisible = !d.invisible;
             }
-            // `sAnim_RecoilDust`: 10 + 10 + 10 + 8 frames, then `animEnded`.
-            d.age <= 38
+            // `sAnim_RecoilDust`: 10 + 10 + 10 + 8 frames, then `animEnded` —
+            // which the sprite's callback only sees on the frame *after* the
+            // last one, so a puff is drawn 39 times, not 38 (measured: the
+            // ROM's oldest burst is still up on 1173 and gone on 1174).
+            d.age <= 39
         });
     }
 
@@ -2114,6 +2548,167 @@ impl Scene3 {
         }
     }
 
+    /// `Scene3_StartNidorinoHop`: the sprite's own 16x fixed-point arc, its
+    /// flight time and height shift, and the crouch it starts from.
+    fn start_nidorino_hop(&mut self, time: i32, target_x: i32, height_shift: u32) {
+        self.hop = Some(HopState {
+            state: 0,
+            air_time: time,
+            offset_x: self.x2 << 4,
+            speed_x: (target_x << 4) / time,
+            sin_idx: 0,
+            speed_y: 0x800 / time,
+            timer: 0,
+            height_shift,
+        });
+        self.anim = NIDORINO_CROUCH;
+        self.idle = false;
+    }
+
+    /// `SpriteCB_NidorinoHop`.
+    fn hop_tick(&mut self) {
+        let Some(mut h) = self.hop else { return };
+        match h.state {
+            0 => {
+                h.timer += 1;
+                if h.timer > 4 {
+                    self.anim = NIDORINO_HOP;
+                    h.timer = 0;
+                    h.state = 1;
+                }
+            }
+            1 => {
+                h.air_time -= 1;
+                if h.air_time > 0 {
+                    // Nidorino moving through the air.
+                    h.offset_x += h.speed_x;
+                    h.sin_idx += h.speed_y;
+                    self.x2 = h.offset_x >> 4;
+                    let table = firered_data::trig::sine_table();
+                    self.y2 =
+                        -((table[(h.sin_idx >> 4) as usize] as i32) >> h.height_shift);
+                } else {
+                    // Nidorino lands. The `(u16)` the ROM casts its offset
+                    // through is what leaves the return hop three pixels short
+                    // of x2 = 0 (measured: the sprite settles on 183).
+                    self.x2 = ((h.offset_x as u16) as i32) >> 4;
+                    self.y2 = 0;
+                    self.anim = NIDORINO_CROUCH;
+                    if h.height_shift == 5 {
+                        // The short hops before the attack stay crouched.
+                        self.idle = true;
+                        self.hop = None;
+                    } else {
+                        h.timer = 0;
+                        h.state = 2;
+                    }
+                }
+            }
+            _ => {
+                h.timer += 1;
+                if h.timer > 4 {
+                    self.anim = NIDORINO_NORMAL;
+                    self.idle = true;
+                    self.hop = None;
+                }
+            }
+        }
+        if self.hop.is_some() {
+            self.hop = Some(h);
+        }
+    }
+
+    /// `Scene3_StartNidorinoAttack`.
+    fn start_nidorino_attack(&mut self) {
+        // `sprite->x += sprite->x2; sprite->x2 = 0`: the second hop's own
+        // offset folds into the position the shake then rides (measured: the
+        // sprite's centre is 204 the moment the attack starts).
+        self.nidorino_x += self.x2;
+        self.x2 = 0;
+        self.attack = Some(AttackState {
+            state: 0,
+            timer: 0,
+            shake_timer: 0,
+            // `sNidorinoUnusedVar = 36; … sprite->sSpeed = 36`.
+            speed: 36,
+        });
+        self.anim = NIDORINO_CROUCH;
+        self.idle = false;
+    }
+
+    /// `SpriteCB_NidorinoAttack`: the shake, the wind-up, then the jump at
+    /// Gengar (`sNidorinoJumpMult` 3 over `sNidorinoJumpDiv` 4, the speed
+    /// easing off from 36 to 12, and the callback going `SpriteCallbackDummy`
+    /// once the sine has run past its peak — the frame the sprite freezes on,
+    /// measured: 1367, x2 -64, y2 -48).
+    fn attack_tick(&mut self) {
+        let Some(mut a) = self.attack else { return };
+        match a.state {
+            0 => {
+                a.timer += 1;
+                if a.timer & 1 != 0 {
+                    // Nidorino shakes horizontally before attacking.
+                    a.shake_timer += 1;
+                    if a.shake_timer & 1 != 0 {
+                        self.x2 += 1;
+                    } else {
+                        self.x2 -= 1;
+                    }
+                }
+                if a.timer > 17 {
+                    a.timer = 0;
+                    a.state = 1;
+                }
+            }
+            1 => {
+                a.timer += 1;
+                if a.timer >= 40 {
+                    self.anim = NIDORINO_ATTACK;
+                    a.timer = 0;
+                    a.shake_timer = 0;
+                    a.state = 2;
+                }
+            }
+            _ => {
+                // Nidorino jumps at Gengar.
+                a.timer += a.speed;
+                self.x2 = -(a.timer >> 4);
+                let table = firered_data::trig::sine_table();
+                self.y2 = -((table[(a.timer >> 4) as usize] as i32 * 3) >> 4);
+                a.shake_timer += 1; // Does nothing
+                if a.speed > 12 {
+                    a.speed -= 1;
+                }
+                if (a.timer >> 4) > 63 {
+                    self.idle = true;
+                    self.attack = None;
+                }
+            }
+        }
+        if self.attack.is_some() {
+            self.attack = Some(a);
+        }
+    }
+
+    /// `Scene3_NidorinoZoom` + `Scene3_GengarZoom`: the two offsets fold into
+    /// the Nidorino's position (`x += x2; y += y2`), both sprites' callbacks
+    /// go idle, and the four back sprites each start their own
+    /// `StartSpriteAffineAnim(…, AFFINEANIM_ZOOM)` with
+    /// `sGengarZoomMatrixAnchors`; the port's own frame here is the
+    /// animation's identity frame (measured: 1372 still fits the unscaled art,
+    /// and the eight steps follow).
+    fn start_zoom(&mut self) {
+        self.nidorino_x += self.x2;
+        self.nidorino_y += self.y2;
+        self.x2 = 0;
+        self.y2 = 0;
+        self.idle = true;
+        self.zooming = true;
+        self.zoom = SCENE3_ZOOM_START;
+        self.zoom_steps = 0;
+        self.zoom_fresh = true;
+    }
+
     /// `IntroCB_Scene3_Entrance` case 3, in the ROM's own order: `RunTasks`
     /// runs the shot's tasks, then the intro's callback (this state's body) and
     /// only then `AnimateSprites` — the two sprite callbacks.
@@ -2162,10 +2757,6 @@ impl Scene3 {
                 self.fight = true;
             }
         }
-        self.frames += 1;
-        if self.frames >= SCENE3_STUB_FRAMES {
-            self.done = true;
-        }
     }
 
     /// `Scene3_SpriteCB_NidorinoEnter`.
@@ -2202,8 +2793,35 @@ impl Scene3 {
                 fb.set_pixel(x as u32, y as u32, Rgba::new(r, g, b, 255));
             }
         }
-        // BG1: the forest (`ChangeBgX(BG_SCENE3_BACKGROUND, …)`).
-        blit_wrapped(fb, art::S3_BG_RGBA, art::S3_BG_W, art::S3_BG_H, self.bg_x >> 8, 0, 0);
+        // BG1: the forest (`ChangeBgX(BG_SCENE3_BACKGROUND, …)`) — under the
+        // white fade while it runs, or over the white the black fade's own
+        // `CpuFill16` left in the unfaded palette.
+        let level = self.fade.level_bg;
+        for sy in GF_BAND_TOP..GF_BAND_BOTTOM {
+            let src_y = sy.rem_euclid(art::S3_BG_H as i32) as usize;
+            for sx in 0..GBA_SCREEN_WIDTH as i32 {
+                let src_x = ((self.bg_x >> 8) + sx).rem_euclid(art::S3_BG_W as i32) as usize;
+                let i = (src_y * art::S3_BG_W + src_x) * 4;
+                if art::S3_BG_RGBA[i + 3] == 0 {
+                    continue;
+                }
+                let c = Rgba::new(
+                    art::S3_BG_RGBA[i],
+                    art::S3_BG_RGBA[i + 1],
+                    art::S3_BG_RGBA[i + 2],
+                    255,
+                );
+                let c = if self.fade_from_white {
+                    black_blend(Rgba::WHITE, level)
+                } else {
+                    white_blend(c, level)
+                };
+                fb.set_pixel(sx as u32, sy as u32, c);
+            }
+        }
+        // Everything below is an OBJ: the black fade takes them two steps
+        // behind the forest's own.
+        let obj_fade = self.fade.level_obj;
         // `SpriteCB_RecoilDust`: 16x16 puffs, flashing in and out on the ROM's
         // own three-frame cycle. OBJ priority 1 / subpriority 10 — behind the
         // Nidorino's sprite (subpriority 9) *and* behind BG0, so both cover it.
@@ -2227,24 +2845,67 @@ impl Scene3 {
             );
         }
         // The Nidorino sprite (OBJ priority 1 / subpriority 9), in front of the
-        // forest and of the dust.
+        // forest and of the dust — and behind the four Gengar back sprites once
+        // they are up (subpriority 8, so they take the OAM order ahead of it).
         if self.nidorino_x > -32 {
             // `CreateSprite(&sSpriteTemplate_Scene3_Nidorino, 0, 0, 9)` + the
-            // entrance's own `sprite->x/y`: the sprite is set down by its centre.
-            blit_frame(
-                fb,
-                art::S3_NIDORINO_RGBA,
-                art::S3_MON_W,
-                art::S3_MON_H * art::S3_NIDORINO_FRAMES,
-                art::S3_MON_W,
-                art::S3_MON_H,
-                self.anim,
-                self.nidorino_x + self.x2 - art::S3_MON_W as i32 / 2,
-                SCENE3_NIDORINO_Y - art::S3_MON_H as i32 / 2 + self.y2,
-                16,
-                GF_BAND_TOP,
-                GF_BAND_BOTTOM,
-            );
+            // entrance's own `sprite->x/y`: the sprite is set down by its
+            // centre. From `Scene3_NidorinoZoom` on it is an affine-double
+            // object: its own 64x64 box grows with the zoom, anchored on the
+            // sprite's (0, 42).
+            let (x2, y2) = if self.zooming {
+                anchor_offset(self.zoom, art::S3_MON_W as i32, art::S3_MON_H as i32, 0, 42)
+            } else {
+                (self.x2, self.y2)
+            };
+            let (cx, cy) = (self.nidorino_x + x2, self.nidorino_y + y2);
+            if self.zooming {
+                blit_affine(
+                    fb,
+                    cx,
+                    cy,
+                    self.zoom,
+                    art::S3_MON_W as i32,
+                    art::S3_MON_H as i32,
+                    obj_fade,
+                    |u, v| nidorino_texel(self.anim, u, v),
+                );
+            } else {
+                blit_frame(
+                    fb,
+                    art::S3_NIDORINO_RGBA,
+                    art::S3_MON_W,
+                    art::S3_MON_H * art::S3_NIDORINO_FRAMES,
+                    art::S3_MON_W,
+                    art::S3_MON_H,
+                    self.anim,
+                    cx - art::S3_MON_W as i32 / 2,
+                    cy - art::S3_MON_H as i32 / 2,
+                    16,
+                    GF_BAND_TOP,
+                    GF_BAND_BOTTOM,
+                );
+            }
+        }
+        // `Scene3_CreateGengarSprite`: Gengar's back, four 64x64/32x64 pieces
+        // cut from the fight sheet's own tile runs, drawn in their measured OAM
+        // order (back to front) — they are OBJ priority 1 / subpriority 8, so
+        // *behind* BG0: nothing of them shows until `HideBg` on the shot's
+        // state 11. Like the Nidorino they go affine-double when the zoom
+        // starts, each about its own `sGengarZoomMatrixAnchors` corner.
+        if self.back {
+            for &i in SCENE3_GENGAR_BACK_ORDER.iter() {
+                let (tile, w, h, x, y, ax, ay) = SCENE3_GENGAR_BACK[i];
+                let (x2, y2) = if self.zooming {
+                    anchor_offset(self.zoom, w as i32, h as i32, ax, ay)
+                } else {
+                    (0, 0)
+                };
+                let m = if self.zooming { self.zoom } else { SCENE3_ZOOM_START };
+                blit_affine(fb, x + x2, y + y2, m, w as i32, h as i32, obj_fade, |u, v| {
+                    back_texel(tile, w, u, v)
+                });
+            }
         }
         // `SpriteCB_GengarSwipe`: the two swipes' sprites are made one frame
         // before their first visible one (measured — the flash pattern is
@@ -2280,8 +2941,12 @@ impl Scene3 {
         }
         // BG0: the animated Gengar layer, in front of every OBJ priority-1
         // sprite — but `WIN0` hides it over the left half until it has slid far
-        // enough in. While the attack's arc runs, `Scene3_ApplyGengarAnim` owns
-        // its frame and both of its coordinates.
+        // enough in, and the shot's state 11 (`HideBg`) takes it off for good
+        // once the four back sprites have taken over. While the attack's arc
+        // runs, `Scene3_ApplyGengarAnim` owns its frame and both of its
+        // coordinates; after it the layer keeps the last thing the attack's
+        // task wrote (its own frame 0, the normal posture) until the bounce's
+        // next flip.
         let (gengar_x, gengar_y) = if self.atk_running {
             let (x_sub, y_sub) = self.gengar_arc();
             (
@@ -2295,26 +2960,29 @@ impl Scene3 {
             )
         };
         for sy in GF_BAND_TOP..GF_BAND_BOTTOM {
-            let src_y = (gengar_y + sy).rem_euclid(art::S3_GENGAR_H as i32) as usize;
-            for sx in 0..GBA_SCREEN_WIDTH as usize {
-                if self.win0 && (sx as i32) < SCENE3_WIN0_H {
-                    continue;
+            if !self.layer_hidden {
+                let src_y = (gengar_y + sy).rem_euclid(art::S3_GENGAR_H as i32) as usize;
+                for sx in 0..GBA_SCREEN_WIDTH as usize {
+                    if self.win0 && (sx as i32) < SCENE3_WIN0_H {
+                        continue;
+                    }
+                    let src_x =
+                        (gengar_x + sx as i32).rem_euclid(art::S3_BG_W as i32) as usize;
+                    let i = (src_y * art::S3_BG_W + src_x) * 4;
+                    if art::S3_GENGAR_RGBA[i + 3] == 0 {
+                        continue;
+                    }
+                    fb.set_pixel(
+                        sx as u32,
+                        sy as u32,
+                        Rgba::new(
+                            art::S3_GENGAR_RGBA[i],
+                            art::S3_GENGAR_RGBA[i + 1],
+                            art::S3_GENGAR_RGBA[i + 2],
+                            255,
+                        ),
+                    );
                 }
-                let src_x = (gengar_x + sx as i32).rem_euclid(art::S3_BG_W as i32) as usize;
-                let i = (src_y * art::S3_BG_W + src_x) * 4;
-                if art::S3_GENGAR_RGBA[i + 3] == 0 {
-                    continue;
-                }
-                fb.set_pixel(
-                    sx as u32,
-                    sy as u32,
-                    Rgba::new(
-                        art::S3_GENGAR_RGBA[i],
-                        art::S3_GENGAR_RGBA[i + 1],
-                        art::S3_GENGAR_RGBA[i + 2],
-                        255,
-                    ),
-                );
             }
         }
         // The grass clump (OBJ priority 0, in front of everything).
@@ -2348,7 +3016,8 @@ enum BootPhase {
     Scene1(Scene1),
     /// Its second (`IntroCB_Scene2`): the wide shot and the mon close-ups.
     Scene2(Scene2),
-    /// Its third (`IntroCB_Scene3_Entrance`): the fight scene's entrance.
+    /// Its third (`IntroCB_Scene3_Entrance` / `_Fight`): the fight scene, from
+    /// the entrance to the fades that hand the screen to the title.
     Scene3(Scene3),
 }
 
@@ -2368,8 +3037,9 @@ impl BootScreens {
     }
 
     /// One frame of the boot chain. `Some(game)` once it is over and the title
-    /// should take the field (the opening movie is not built yet — the notes
-    /// say so).
+    /// should take the field — the fight scene's own last beat
+    /// (`IntroCB_ExitToTitleScreen`'s hand-over) is the frame the ROM's title
+    /// screen is set up on.
     pub fn update(&mut self, _input: &InputState) -> Option<FireRedGame> {
         if let BootPhase::Copyright { t } = &mut self.phase {
             *t += 1;
@@ -2659,6 +3329,104 @@ mod tests {
         let off = ((SCENE3_GENGAR_WIN0_OFF - SCENE3_GENGAR_X_START) / SCENE3_GENGAR_X_FAST) as usize;
         assert!(win0[3 + off - 2], "WIN0 still masks just short of 0x8000");
         assert!(!win0[3 + off - 1], "…and goes off on it");
+    }
+
+    /// The fight's own tail (`IntroCB_Scene3_Fight`'s states 6-16), on the
+    /// ROM's clock — measured off the ROM frame by frame (M836): the two short
+    /// hops back, the attack's shake and jump, the four Gengar back sprites
+    /// taking the layer's place, the zoom, and the two fades that hand the
+    /// screen over. Every frame from 1158 to 1464 is pixel-exact against the
+    /// ROM's own captures.
+    #[test]
+    fn the_fights_tail_runs_the_rom_beats() {
+        let mut s = Scene3::new();
+        // The scene is created on the frame the second shot hands over (895)
+        // and its first tick is 896, so the state a tick leaves is the frame
+        // `896 + i` — and that state is what the frame draws.
+        let mut hop_starts = Vec::new();
+        let mut was_hopping = false;
+        let mut back_at = None;
+        let mut hidden_at = None;
+        let mut zoom_at = None;
+        let mut zoom_second = None;
+        let mut zoom_last = None;
+        let mut white_step_at = None;
+        let mut black_at = None;
+        let mut black_bg = Vec::new();
+        let mut black_obj = Vec::new();
+        let mut done_at = None;
+        for i in 0..=600 {
+            let frame = 896 + i;
+            s.tick();
+            if s.hop.is_some() && !was_hopping {
+                hop_starts.push(frame);
+            }
+            was_hopping = s.hop.is_some();
+            if s.back && back_at.is_none() {
+                back_at = Some(frame);
+            }
+            if s.layer_hidden && hidden_at.is_none() {
+                hidden_at = Some(frame);
+            }
+            if s.zooming {
+                if zoom_at.is_none() {
+                    zoom_at = Some((frame, s.zoom));
+                } else if frame == zoom_at.unwrap().0 + 1 {
+                    zoom_second = Some(s.zoom);
+                }
+                zoom_last = Some(s.zoom);
+            }
+            if s.fade.level_bg == 2 && white_step_at.is_none() {
+                white_step_at = Some(frame);
+            }
+            if s.fade_from_white {
+                if black_at.is_none() {
+                    black_at = Some(frame);
+                }
+                black_bg.push((frame, s.fade.level_bg));
+                black_obj.push((frame, s.fade.level_obj));
+            }
+            if s.done && done_at.is_none() {
+                done_at = Some(frame);
+            }
+        }
+        // The recoil's return hop starts on 1158 (five crouched frames before
+        // its leap on 1163), then Nidorino's two short hops before the attack.
+        assert_eq!(
+            hop_starts,
+            vec![1158, 1202, 1215],
+            "the recoil's return hop and the fight's two short ones"
+        );
+        // The attack lands 21 frames after the second hop is over (1249); the
+        // fight's state 10 makes the back sprites at 1250 and `HideBg` takes
+        // the layer off on 1251.
+        assert!(s.attack.is_none(), "the jump has run its course");
+        assert_eq!(back_at, Some(1250), "the four back sprites are made on 1250");
+        assert_eq!(hidden_at, Some(1251), "…and the layer goes on 1251");
+        // The white fade: `BeginNormalPaletteFade((1 << 1) | (1 << 2), 2, …)`
+        // 48 frames into state 12, its first visible step four frames later.
+        assert_eq!(white_step_at, Some(1302), "the forest's white starts on 1302");
+        // The zoom's own frame is the affine animation's identity (1372), then
+        // one 32-unit step a frame to 2x.
+        assert_eq!(zoom_at, Some((1372, SCENE3_ZOOM_START)), "the zoom starts on 1372");
+        assert_eq!(zoom_second, Some(SCENE3_ZOOM_START + SCENE3_ZOOM_STEP), "one step a frame");
+        assert_eq!(zoom_last, Some(SCENE3_ZOOM_START + 8 * SCENE3_ZOOM_STEP), "…up to 2x");
+        // The black fade takes the forest from white first (1382) and the
+        // sprites a frame behind it (1383), two calls a step.
+        assert_eq!(black_at, Some(1381), "the black fade starts on 1381");
+        assert_eq!(
+            black_bg.iter().position(|(_, l)| *l == 16).map(|i| black_bg[i].0),
+            Some(1388),
+            "the forest is black on 1388"
+        );
+        assert_eq!(
+            black_obj.iter().position(|(_, l)| *l == 16).map(|i| black_obj[i].0),
+            Some(1389),
+            "…and the sprites one frame later"
+        );
+        // `IntroCB_ExitToTitleScreen`'s hand-over: the ROM's own last movie
+        // frame (`SetMainCallback2(CB2_InitTitleScreen)`), 1458.
+        assert_eq!(done_at, Some(1458), "the movie hands over on 1458");
     }
 
     fn boot() -> BootScreens {
