@@ -36,11 +36,17 @@ from frlg import ROOT, require
 MGBA = Path("/tmp/mgba-headless")
 ROM_BIN = Path("/Users/liuyanghe02/develop/open-pokefirered/assets/1636 - Pokemon Fire Red (U)(Squirrels).gba")
 # Boot frames of the startup the port must match frame for frame: the flash's
-# first and last visible rows, the black stretch, and one frame either side of
-# each of the fade's eleven-frame steps.
+# first and last visible rows, the black stretch, one frame either side of each
+# of the fade's eleven-frame steps, and the window's whole sweep — the border's
+# 24-px reveal (1643-1652), the ten-frame hold, the copyright line's slide
+# (1663-1673) and the frames either side of both. The frame the run scene takes
+# over on (1726) is the last of them: from there the settled plate and its
+# embers are the settled tier's business.
 STARTUP_FRAMES = [
     1465, 1470, 1476, 1480, 1484, 1488, 1489, 1500, 1510, 1520, 1521, 1526, 1532, 1537, 1543,
-    1548, 1554, 1559, 1565, 1570, 1576, 1581, 1587, 1592, 1598, 1603, 1610, 1620,
+    1548, 1554, 1559, 1565, 1570, 1576, 1581, 1587, 1592, 1598, 1603, 1610, 1620, 1630, 1642,
+    1643, 1645, 1648, 1652, 1655, 1660, 1662, 1663, 1664, 1666, 1668, 1670, 1672, 1673, 1674,
+    1680, 1690, 1694, 1700, 1710, 1720, 1726,
 ]
 
 

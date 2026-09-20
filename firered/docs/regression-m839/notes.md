@@ -96,23 +96,111 @@
 | 1489–1520 | 全黑（亮带已出屏、淡入还没走） |
 | 1521、1532、…、1598 | 淡入的八档：`y` = 14、12、…、0（盒绘灰逐档 1/16 亮起来） |
 | 1599–1641 | 灰到顶后的静置（36 帧等待在其中） |
-| 1642–1690 | 三趟 sweep（`BlendPalettesGradually` 的 1→16→0 循环） |
-| 1690 | `ShowBg(0)` + 整幕淡入 + 盒绘换回原色 |
+| 1642–1690 | 三趟 sweep（`BlendPalettesGradually` 的 1→16→0 循环）+ 窗口扫过 |
+| 1690 | `ShowBg(0)` + 整幕淡入（逐槽）+ 盒绘换回原色 |
+| 1726 | `TITLESCREENSCENE_RUN`（端口这一帧开始画定妆 plate） |
+
+# M841 — 标题屏启动（续）：窗口扫过、四层合成与逐槽淡入
+
+## 缺口
+
+M839 之后 1465–1620 已经全 0，但 1643 起还是每帧差 2000–21000 px：`FadeIn` 第三拍
+起 `Task_TitleScreen_SlideWin0` 用一个窗口把 **BG2（PRESS START 与 © 行，槽 15）**
+和 **BG3（青底与红条，槽 14）** 扫出来，端口那时只画 BG1（盒绘）。
+
+## ROM 的做法
+
+- `Task_TitleScreen_SlideWin0`（src/title_screen.c:756-812）：`WIN0` 是整屏高的一条
+  横带，`WININ = WIN0_ALL`；`WINOUT` 决定窗外还看得见哪几层。
+  0 拍 `WINOUT = BG0|BG1|BG2`（不含 BG3）→ 1 拍窗口右缘每帧 +24 px 长到 240 →
+  2 拍等 10 帧 → 3 拍 `WINOUT = BG0|BG1|BG3`（不含 BG2）、窗口挪到右缘、BG2 的槽
+  用零系数混合还原 → 4 拍窗口左缘每帧 -24 px 走回 0，同时 BG2 跟着左移
+  （`ChangeBgX(2, …, 0)`，**op 0 = `BG_COORD_SET`**，见 include/bg.h:42-46：每拍
+  把寄存器**置成**窗口左缘的负值，不是累加）→ 5 拍关掉 `DISPCNT` 的 WIN0。
+- `SetTitleScreenScene_Init` 里 `HideBg(0)`：BG0（logo）在第八拍 `ShowBg(0)` 之前
+  **不画**——它的遮罩那一片是青底露出来的地方，不画才对。
+- 第八拍是**逐槽**的：槽 0–12（logo）`BlendPalettes(16, RGB(30,30,31))` 之后
+  `BeginNormalPaletteFade(…, 1, 16, 0, RGB(30,30,31))`；槽 13（盒绘）换回原色后
+  自己的 `BlendPalettesGradually(1<<13, 1, 15, 0, …)`；槽 14/15 早亮着、不再动。
+
+## 素材（`convert.py::extract_title_layers` → `assets/`）
+
+四层各一张 256×160 的索引图（0 = 透明）+ 各自的调色板：
+
+| 文件 | 层 | 槽 | 来源 |
+|---|---|---|---|
+| `title_box_art.bin` / `title_box_pal.bin` | BG1 盒绘 | 13 | `firered/box_art_mon.{png,bin,pal}` |
+| `title_copy_art.bin` | BG2 © 行 + PRESS START | 15 | `copyright_press_start.{png,bin}` |
+| `title_field_art.bin` | BG3 边框（青底/黑/红条） | 14 | `firered/border_bg.bin` 图块表 + **ROM 的图块** |
+| `title_logo_art.bin` / `title_logo_pal.bin` | BG0 wordmark | 0–12 | `firered/game_title_logo.{png,bin,pal}` |
+
+两处**参考仓的素材是错的**，用别处的真值补上了：
+
+1. `border_bg.png` 是一张过期的灰度图（它给的是索引 4/9），而 ROM 自己的
+   `border_bg.4bpp.lz`（零售卡带 offset 3929484）里四个图块是 15 / 6 / 6+11 / 11
+   —— 也就是红条、黑框、青底。索引写在 `BORDER_TILE_INDICES` 里，图块表
+   （`firered/border_bg.bin`）与 ROM 的逐字节相同，所以只换图块即可。
+2. `copyright_press_start.4bpp.lz`（offset 15392948）的字节与参考仓 PNG 的打包顺序
+   不同（索引直方图、图块表都一致，渲染也对），端口用参考仓那份 —— 两者在成片里
+   等价，验证见下。
+
+盒绘那一层的**索引**现在是原文，`TintPalette_GrayScale2` 挪回端口在第八拍前的那
+一帧真跑（原来是把灰度预烤进素材）；这样第八拍换回原色时端口也有原色可用。
+
+## 端口
+
+- `SlideWin0`：`Task_TitleScreen_SlideWin0` 的五个状态、`WINOUT` 的层位、`WIN0` 的
+  左右缘与 BG2 的横移寄存器（**SET 语义**）。
+- `Startup::draw`：按 BG 优先级从低到高合成四层——BG3 边框、BG2（按窗口与横移取
+  像素）、BG1 盒绘（闪光带或自己的调色板）、BG0 logo（黑色直到第八拍，之后
+  `blend(logo_pal[i], RGB(30,30,31), y)`）——窗口决定 BG2/BG3 在哪儿可见，
+  `HideBg(0)` 决定 logo 画不画。
+- `PaletteFade` 现在按**选择位**分派：`1 << 13` 走盒绘那一槽，`0x1FFF` 记下 logo
+  的 `y`；槽 14/15 是"亮/不亮"两个布尔（零系数混合 = 还原）。
+- 第八拍的 `BlendPalettesGradually` 也在创建那一帧跑一次体（ROM 的
+  `BlendPalettesGradually` 结尾就调 `func(taskId)`）。
+
+## 验收：逐帧对 ROM
+
+`/tmp/m840` 的 `portdiff.py`（156 帧的窗口），boot 1643–1740：
+
+| 窗口 | 改前（M839 的构建） | 改后 |
+|---|---|---|
+| 1643–1730 | 总差 **1737804 px**，只有 1621–1642 是 0 | 总差 **18312 px**，**98 帧里 83 帧全 0** |
+| 1643–1692 | 每帧 1968–21000 px | **全 0** |
+| 1693 | — | 5969 px（见下） |
+| 1694–1726 | — | **全 0**（含逐槽淡入与整幕淡入） |
+| 1727–1740 | 4000 px/帧（余烬相位） | 224–1433 px/帧（余烬相位） |
+
+`python3 scripts/title_compare.py --output /tmp/title-cmp-m841`：startup 档 **54 帧
+全 0**（1465–1726，含整个窗口扫过），settled 档中位数 2324 / 单帧 2462 px（余烬与
+斩击的相位，只报不判），`verdict: pass`。
+`python3 scripts/boot_compare.py --output /tmp/boot-cmp-m841`：54 帧全 0，pass。
+`cargo test -p firered-app --lib`：**1250 passed, 0 failed**（两条标题测试：启动节拍
+含窗口时间线，以及逐帧画出来的像素）。
+
+## 量出来的锚点（开机帧，端口与 ROM 逐帧一致）
+
+| 帧 | 内容 |
+|---|---|
+| 1642 | 窗口建立（`WIN0H = [0,0)`），BG3 的槽还原 |
+| 1643–1652 | 窗口右缘 24 px/帧长到 240，青底逐帧露出来（1968、3936、…、16116 px） |
+| 1653–1662 | 窗口全开，等 10 帧 |
+| 1663 | `WINOUT` 去掉 BG2、窗口挪到右缘、BG2 槽还原、BG2 置到 -240 px |
+| 1664–1673 | 窗口左缘 216→0，BG2 跟着走：© 行从右边滑进来 |
+| 1674 | 关掉 WIN0（之后各层全开） |
+| 1690–1694 | 第八拍：整幕淡入 + `ShowBg(0)` + 盒绘原色 |
 | 1726 | `TITLESCREENSCENE_RUN`（端口这一帧开始画定妆 plate） |
 
 ## 还差的（下一轮）
 
-1. **1643–1700 的 sweep**：`Task_TitleScreen_SlideWin0` 的窗口一帧长 24 px，把
-   **BG2（青底 + PRESS START + © 行，槽 15）** 和 **BG3（红条，槽 14）** 露出来
-   ——`BlendPalettes(1 << 14, 0, RGB_BLACK)` 那种零系数混合就是"把槽还原"。
-   端口只画 BG1，所以这段每帧差 2000–21000 px。补法：再把这两层（以及 logo 的
-   遮罩）bake 成图，加上窗口与 `ChangeBgX(2, …)` 的横移。
-2. **1690–1726 的整幕淡入**：ROM 是逐槽的（槽 14/15 早就亮着，槽 0–12 与 13 各有
-   自己的淡入），端口用定妆 plate 走同一个 `gPaletteFade`，于是这 30 帧差 2–4 万 px。
-   补法同上：有了各层遮罩就能按层取不同的系数。
-3. **余烬/斩击精灵**：`Task_FlameSpawner` 与 `SpriteCallback_Slash` 的相位。端口
-   的 RNG 种子（30840）与调用顺序都跟 ROM 一致，理论上可以逐像素对上（RUN 帧现在
-   也对齐了），实测仍有 4000–5700 px 差；试过把生成器的第一拍（`TitleScreen_srand`
-   那一拍，不生成）补上，没有改善，先回退、留作下一轮。
-4. **计时任务与 RESTART/CRY 分支**：`Task_TitleScreenTimer`（2700 帧后重开）没做；
+1. **1693 那一帧（5969 px）**：第三趟 sweep 的最后一档（系数 16）在 ROM 上是 1693
+   可见、端口晚一帧（1694）。两边的其余各档（1691 = 57、1692 = 123）都对得上，所以
+   是这一趟 `BlendPalettesGradually` 的相位差一帧，不是调色板算错 —— 下一轮按
+   "第三趟的第一拍落在哪一帧"量一次再改。
+2. **余烬/斩击精灵**：`Task_FlameSpawner` 与 `SpriteCallback_Slash` 的相位，1727
+   起每帧 200–1400 px（随时间增长）。端口 RNG 种子与调用顺序都跟 ROM 一致、RUN
+   帧也对齐了，但实测对不上：先量"第一粒余烬出现在哪一帧"（两边都数），再决定是
+   相位、坐标还是绘制顺序的差。
+3. **计时任务与 RESTART/CRY 分支**：`Task_TitleScreenTimer`（2700 帧后重开）没做；
    ROM 里 A/START 是先进 CRY 再进主菜单，端口仍是自己的 CONTINUE/NEW GAME 页。

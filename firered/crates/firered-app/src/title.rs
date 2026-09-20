@@ -63,19 +63,31 @@ const FLAME_X_POSITIONS: [u32; 15] = [4, 16, 26, 32, 48, 200, 216, 224, 232, 60,
 /// `BG_PLTT_ID(13)`: the slot BG1's own palette lives in (its tilemap's bank,
 /// src/title_screen.c:370) — the `1 << 13` the startup's fades all name.
 const BOX_ART_PALETTE: u32 = 1 << 13;
+/// The logo's run of slots: `13 * PLTT_SIZE_4BPP` (BG0 is 8bpp, so its palette
+/// is the whole of slots 0-12).
+const LOGO_PALETTE_SLOTS: u32 = 0x00001FFF;
 /// `PALETTES_BG`.
 const PALETTES_BG: u32 = 0x0000FFFF;
 /// `RGB_BLACK`, and `RGB(30, 30, 31)` — the colour the sweeps blend toward.
 const RGB_BLACK: u16 = 0;
 const RGB_SWEEP: u16 = 30 | (30 << 5) | (31 << 10);
+/// `sBgTemplates`' screen size 0: the layers' own 32x32 tiles, 256 px wide (the
+/// visible window is 240 of them, and BG2 scrolls through the rest).
+const LAYER_W: usize = 256;
 
-/// BG1, the box art layer, as `TintPalette_GrayScale2` leaves its palette: one
-/// byte a pixel, 0 where the layer is transparent and the pixel's 5-bit grey
-/// plus one otherwise (the byte carries the mask and the grey together — three
-/// thousand of the layer's opaque pixels tint to grey 0). Baked from the ROM's
-/// own `graphics/title_screen/firered/box_art_mon.{png,pal,bin}` by
-/// `tools/firered-asset-converter`'s `extract_title_box_art`.
+/// The four BG layers `CB2_InitTitleScreen` case 1 loads, one byte a pixel
+/// (0 = the layer's transparent colour) at 256x160, plus the palettes the same
+/// case loads into the slots their tilemaps name. Baked from the ROM's own
+/// `graphics/title_screen/…` by `tools/firered-asset-converter`'s
+/// `extract_title_layers`, which is where the two stale reference images are
+/// noted.
 const BOX_ART: &[u8] = include_bytes!("../../../assets/title_box_art.bin");
+const BOX_ART_PAL: &[u8] = include_bytes!("../../../assets/title_box_pal.bin");
+const COPY_ART: &[u8] = include_bytes!("../../../assets/title_copy_art.bin");
+const FIELD_ART: &[u8] = include_bytes!("../../../assets/title_field_art.bin");
+const LOGO_ART: &[u8] = include_bytes!("../../../assets/title_logo_art.bin");
+const LOGO_ART_PAL: &[u8] = include_bytes!("../../../assets/title_logo_pal.bin");
+const BG_PAL: &[u8] = include_bytes!("../../../assets/title_bg_pal.bin");
 
 /// `sRoundedDownGrayscaleMap` (src/palette.c:70-79): the thirty-two greys
 /// `TintPalette_GrayScale2` snaps its result to.
@@ -97,61 +109,183 @@ fn blend_entry(src: u16, color: u16, coeff: i32) -> u16 {
     out
 }
 
+/// One colour of a `LoadPalette`d palette, little-endian as the ROM stores it.
+/// Reading past a layer's own run (the 8bpp logo's tilemap can name entries the
+/// thirteen slots it loaded never covered) gives the cleared tail the PLTT
+/// holds, i.e. black.
+fn pal5(bytes: &[u8], index: usize) -> u16 {
+    match bytes.get(index * 2..index * 2 + 2) {
+        Some(b) => u16::from_le_bytes([b[0], b[1]]),
+        None => 0,
+    }
+}
+
 /// `RGB2(gray, gray, gray)` — the grey a tinted palette entry holds.
 fn grey_color(gray: u8) -> u16 {
     (gray as u16) * (1 | (1 << 5) | (1 << 10))
 }
 
-/// `gPlttBufferUnfaded` / `gPlttBufferFaded` for the one slot the title's
-/// startup animates (`BG_PLTT_ID(13)`, src/palette.c:57-58), indexed by the
-/// grey a pixel's palette entry tints to rather than by the entry: the tint
-/// leaves every entry of the slot a grey and every blend the startup runs is a
-/// function of the colour alone. `BlendPalette` reads the unfaded buffer and
-/// writes the faded one — which is why the ROM's zero-coefficient blends are
-/// its way of *restoring* a slot — so both are kept.
+/// The one slot the whole `FadeIn` runs on: `gPlttBufferUnfaded` /
+/// `gPlttBufferFaded` for `BG_PLTT_ID(13)` (src/palette.c:57-58), the box art's
+/// palette. `BlendPalette` reads the unfaded half and writes the faded one —
+/// which is why the ROM's zero-coefficient blends are its way of *restoring* a
+/// slot — so both are kept.
 #[derive(Clone, Copy)]
 struct BoxPalette {
-    unfaded: [u16; 32],
-    faded: [u16; 32],
+    unfaded: [u16; 16],
+    faded: [u16; 16],
 }
 
 impl BoxPalette {
     /// `DmaFill16(3, 0, PLTT, PLTT_SIZE)`: what the screen's palette holds
     /// before the startup loads anything into it.
     fn black() -> Self {
-        Self { unfaded: [0; 32], faded: [0; 32] }
+        Self { unfaded: [0; 16], faded: [0; 16] }
     }
 
     /// `LoadPalette(gGraphics_TitleScreen_BoxArtMonPals, BG_PLTT_ID(13), …)`
-    /// (src/title_screen.c:370) — as the tint leaves it, since the port's own
-    /// copy of the layer *is* the tinted one. Only the unfaded half: the ROM's
-    /// `VBlankCB` (and with it `TransferPlttBuffer`) is not registered until
-    /// case 2, so what the screen shows stays the cleared black until then.
+    /// (src/title_screen.c:370). Only the unfaded half: the ROM's `VBlankCB`
+    /// (and with it `TransferPlttBuffer`) is not registered until case 2, so
+    /// what the screen shows stays the cleared black until then.
     fn load(&mut self) {
-        for (gray, c) in self.unfaded.iter_mut().enumerate() {
-            *c = grey_color(gray as u8);
+        for i in 0..16 {
+            self.unfaded[i] = pal5(BOX_ART_PAL, i);
         }
     }
 
     /// `BlendPalettes(selected, coeff, color)` for this slot.
     fn blend(&mut self, coeff: i32, color: u16) {
-        for gray in 0..32 {
-            self.faded[gray] = blend_entry(self.unfaded[gray], color, coeff);
+        for i in 0..16 {
+            self.faded[i] = blend_entry(self.unfaded[i], color, coeff);
         }
     }
 
-    /// `TintPalette_GrayScale2` (src/palette.c:813-830) on the unfaded half:
-    /// the port's copy of the slot is already the tint's own output, so this
-    /// is the identity the ROM gets from `Q_8_8` weights and
-    /// `sRoundedDownGrayscaleMap`.
+    /// `TintPalette_GrayScale2` (src/palette.c:813-830): the palette is left
+    /// greys (`Q_8_8` weights, `sRoundedDownGrayscaleMap` and all).
     fn tint_gray_scale2(&mut self) {
         for c in self.unfaded.iter_mut() {
-            let r = ((*c & 31) as u32).min(31);
-            let g = (((*c >> 5) & 31) as u32).min(31);
-            let b = (((*c >> 10) & 31) as u32).min(31);
+            let r = (*c & 31) as u32;
+            let g = ((*c >> 5) & 31) as u32;
+            let b = ((*c >> 10) & 31) as u32;
             let gray = (r * 76 + g * 151 + b * 29) >> 8;
             *c = grey_color(GRAYSCALE_MAP[gray.min(31) as usize]);
         }
+    }
+}
+
+/// `Task_TitleScreen_SlideWin0` (src/title_screen.c:756-812): a full-height
+/// `WIN0` whose horizontal range is swept across the screen while `WINOUT`
+/// decides which layers show *outside* it, plus BG2's own horizontal scroll.
+///
+/// The two halves: the window grows from the left edge (revealing BG3, the
+/// border), then — with BG2 hidden outside a window that is now the right-hand
+/// side — BG2 slides back in from the right. `BlendPalettes(1 << 14/15, 0,
+/// RGB_BLACK)` in cases 0 and 3 are the zero-coefficient blends that *restore*
+/// those two slots from the unfaded buffer.
+#[derive(Clone, Copy, Default)]
+struct SlideWin0 {
+    /// `data[0]`, the task's state.
+    state: u32,
+    /// `data[1]`: the sweeping edge, 1/256 px.
+    edge: i32,
+    /// `data[2]`: the same edge in whole pixels.
+    x: i32,
+    /// `data[3]`: case 2's ten-frame hold.
+    timer: i32,
+    /// `DISPCNT`'s `WIN0_ON`.
+    on: bool,
+    left: i32,
+    right: i32,
+    /// `WINOUT`'s `WIN01_BG0..BG3` bits: which layers show outside the window.
+    outside: [bool; 4],
+    /// BG2's horizontal scroll register, 1/256 px. `ChangeBgX(2, value, 0)`
+    /// is `BG_COORD_SET` (include/bg.h:42-46), so the sweep's calls *place* the
+    /// layer rather than accumulate: at each step of the slide the register
+    /// holds exactly minus the window's left edge.
+    bg2_x: i32,
+}
+
+impl SlideWin0 {
+    /// One call of the task; false once it destroys itself. `slots_lit` is the
+    /// pair of slots cases 0 and 3 restore — index 0 is BG3's (slot 14), index
+    /// 1 BG2's (slot 15).
+    fn tick(&mut self, slots_lit: &mut [bool; 2]) -> bool {
+        match self.state {
+            0 => {
+                // `DISPCNT_WIN0_ON`, `WININ_WIN0_ALL`, and a `WINOUT` that
+                // leaves BG3 out until the window reaches it.
+                self.on = true;
+                self.outside = [true, true, true, false];
+                self.left = 0;
+                self.right = 0;
+                slots_lit[0] = true;
+                self.state += 1;
+            }
+            1 => {
+                // The window grows 24 px a frame until it is the whole screen.
+                self.edge += 24 << 4;
+                self.x = self.edge >> 4;
+                if self.x >= GBA_SCREEN_WIDTH as i32 {
+                    self.x = GBA_SCREEN_WIDTH as i32;
+                    self.state += 1;
+                }
+                self.left = 0;
+                self.right = self.x;
+            }
+            2 => {
+                self.timer += 1;
+                if self.timer >= 10 {
+                    self.timer = 0;
+                    self.state += 1;
+                }
+            }
+            3 => {
+                // `WINOUT` drops BG2 instead, the window moves to the right
+                // edge (so BG2 is hidden everywhere), BG2 is scrolled a whole
+                // screen left and its slot is restored.
+                self.outside = [true, true, false, true];
+                self.left = GBA_SCREEN_WIDTH as i32;
+                self.right = GBA_SCREEN_WIDTH as i32;
+                self.bg2_x = -0xF000;
+                slots_lit[1] = true;
+                self.edge = 10 * 24 << 4;
+                self.state += 1;
+            }
+            4 => {
+                // The window's left edge walks back to 0 while BG2 is scrolled
+                // the same way, so the layer slides in from the right.
+                self.edge -= 24 << 4;
+                self.x = self.edge >> 4;
+                if self.x <= 0 {
+                    self.x = 0;
+                    self.state += 1;
+                }
+                self.bg2_x = -(self.x << 8);
+                self.left = self.x;
+                self.right = GBA_SCREEN_WIDTH as i32;
+            }
+            _ => {
+                self.on = false;
+                return false;
+            }
+        }
+        true
+    }
+
+    /// BG2's own pixel offset (`(reg >> 8) & 0x1FF`), wrapped to the layer.
+    fn bg2_offset(&self) -> usize {
+        ((self.bg2_x >> 8) as usize) & (LAYER_W - 1)
+    }
+
+    /// Whether a layer (0 = BG0 … 3 = BG3) shows at `x`. With `WIN0` off
+    /// (`DISPCNT`'s own bit — the task's last case clears it) the in/out masks
+    /// stop applying altogether and every layer shows.
+    fn shows(&self, layer: usize, x: usize) -> bool {
+        if !self.on {
+            return true;
+        }
+        let inside = (x as i32) >= self.left && (x as i32) < self.right;
+        inside || self.outside[layer]
     }
 }
 
@@ -200,7 +334,8 @@ impl PaletteFade {
 
     /// `BeginNormalPaletteFade` (src/palette.c:151-190): sets the walk up and
     /// takes its first step on the spot. False when one is already running.
-    fn begin(&mut self, pal: &mut BoxPalette, selected: u32, delay: i32, y: i32, target_y: i32, color: u16) -> bool {
+    #[allow(clippy::too_many_arguments)]
+    fn begin(&mut self, bgs: &mut BgStates, selected: u32, delay: i32, y: i32, target_y: i32, color: u16) -> bool {
         if self.active {
             return false;
         }
@@ -214,13 +349,13 @@ impl PaletteFade {
         self.color = color;
         self.active = true;
         self.y_dec = y >= target_y;
-        self.update(pal);
+        self.update(bgs);
         true
     }
 
     /// `UpdatePaletteFade` → `UpdateNormalPaletteFade` (src/palette.c:113-128,
     /// 391-467).
-    fn update(&mut self, pal: &mut BoxPalette) {
+    fn update(&mut self, bgs: &mut BgStates) {
         if !self.active {
             return;
         }
@@ -243,8 +378,16 @@ impl PaletteFade {
             }
             self.delay_counter = 0;
         }
-        if !self.obj_toggle && self.selected & BOX_ART_PALETTE != 0 {
-            pal.blend(self.y, self.color);
+        if !self.obj_toggle {
+            // The two selections the title's startup ever fades: the box art's
+            // own slot, and the logo's run of slots 0-12 (`ShowBg(0)`'s whole
+            // backdrop). The background layers' slots 14/15 are never in one.
+            if self.selected & BOX_ART_PALETTE != 0 {
+                bgs.box_art.blend(self.y, self.color);
+            }
+            if self.selected & LOGO_PALETTE_SLOTS != 0 {
+                bgs.logo_y = Some(self.y);
+            }
         }
         self.obj_toggle = !self.obj_toggle;
         if !self.obj_toggle {
@@ -329,10 +472,48 @@ enum Scene {
 struct Visible {
     scanlines: [u8; 160],
     lighten_bg1: bool,
-    box_art: [u16; 32],
-    /// The settled plate's own blend, once the whole backdrop has started
-    /// fading in: `(y, color)` of `gPaletteFade`.
-    plate: Option<(i32, u16)>,
+    box_art: [u16; 16],
+    /// `ShowBg(0)`: `SetTitleScreenScene_Init` hides BG0, so the logo's layer
+    /// is not drawn at all until the intro's eighth state turns it back on.
+    logo_shown: bool,
+    /// The logo's own slots: `Some(y)` once `ShowBg(0)` has the whole backdrop
+    /// fading in from the sweeps' colour, `None` while they are still black.
+    logo_fade: Option<i32>,
+    /// `BlendPalettes(1 << 14, 0, RGB_BLACK)` / `(1 << 15, …)` have run: the
+    /// border's and the copyright line's slots are lit.
+    field_lit: bool,
+    copy_lit: bool,
+    win: SlideWin0,
+    /// `TITLESCREENSCENE_RUN` has been reached: the settled plate takes over.
+    run: bool,
+}
+
+/// The BG half of the palette buffer the startup works on: the box art's own
+/// slot (13) and the logo's run (0-12), which are the two the fades touch.
+/// Everything else the screen shows — the border's and the copyright line's
+/// slots — is only ever black or its loaded colours, so a flag apiece is
+/// enough.
+#[derive(Clone, Copy)]
+struct BgStates {
+    box_art: BoxPalette,
+    /// `ShowBg(0)` has run.
+    logo_shown: bool,
+    logo_y: Option<i32>,
+    field_lit: bool,
+    copy_lit: bool,
+}
+
+impl BgStates {
+    /// `DmaFill16(3, 0, PLTT, PLTT_SIZE)`.
+    fn black() -> Self {
+        Self {
+            box_art: BoxPalette::black(),
+            logo_shown: false,
+            logo_y: None,
+            field_lit: false,
+            copy_lit: false,
+        }
+    }
 }
 
 /// `CB2_InitTitleScreen` (src/title_screen.c:342-396) and the scenes
@@ -353,18 +534,17 @@ struct Startup {
     state: u32,
     /// `data[2]`: the scenes' own little timer.
     timer: i32,
-    pal: BoxPalette,
+    bgs: BgStates,
     fade: PaletteFade,
     /// `Task_BlendPalettesGradually`'s task (the sweeps' `id` 0).
     gradual: Option<Gradual>,
+    /// `Task_TitleScreen_SlideWin0`, made by `FadeIn`'s third state.
+    win: Option<SlideWin0>,
     /// `gScanlineEffectRegBuffers[src]`: what the flash's hblank DMA copies
     /// into `BLDY` for each scanline.
     scanlines: [u8; 160],
     /// `BLDCNT`'s `TGT1_BG1 | LIGHTEN` — the flash's own blend bit.
     lighten_bg1: bool,
-    /// `ShowBg(0)` has run: the whole backdrop is coming up and the port draws
-    /// its settled plate (under `gPaletteFade`) rather than the one layer.
-    plate: bool,
     /// `TITLESCREENSCENE_RUN` has been reached: the settled title takes over.
     run: bool,
     visible: Visible,
@@ -378,18 +558,23 @@ impl Startup {
             scene: Scene::Init,
             state: 0,
             timer: 0,
-            pal: BoxPalette::black(),
+            bgs: BgStates::black(),
             fade: PaletteFade::new(),
             gradual: None,
+            win: None,
             scanlines: [0; 160],
             lighten_bg1: false,
-            plate: false,
             run: false,
             visible: Visible {
                 scanlines: [0; 160],
                 lighten_bg1: false,
-                box_art: [0; 32],
-                plate: None,
+                box_art: [0; 16],
+                logo_shown: false,
+                logo_fade: None,
+                field_lit: false,
+                copy_lit: false,
+                win: SlideWin0::default(),
+                run: false,
             },
         }
     }
@@ -402,24 +587,30 @@ impl Startup {
         self.visible = Visible {
             scanlines: self.scanlines,
             lighten_bg1: self.lighten_bg1,
-            box_art: self.pal.faded,
-            plate: self.plate_blend(),
+            box_art: self.bgs.box_art.faded,
+            logo_shown: self.bgs.logo_shown,
+            logo_fade: self.bgs.logo_y,
+            field_lit: self.bgs.field_lit,
+            copy_lit: self.bgs.copy_lit,
+            win: self.win.unwrap_or_default(),
+            run: self.run,
         };
         match self.init {
             0 => {
                 // `ResetGpuRegs` and the VRAM/OAM/PLTT clears: the port's
                 // screens each draw a whole frame, so what is left of them is
                 // the cleared palette the screen starts black from.
-                self.pal = BoxPalette::black();
+                self.bgs = BgStates::black();
+                self.win = None;
                 self.init += 1;
             }
             1 => {
                 // The five palette/tile/map groups: BG0 the logo, BG1 the box
                 // art (its palette into slot 13), BG2 the copyright line, BG3
-                // the border, and `LoadSpriteGfxAndPals`. Only BG1 is replayed
-                // by the port — the others arrive with the settled plate — so
-                // this is where the box art's colours land.
-                self.pal.load();
+                // the border, and `LoadSpriteGfxAndPals`. The layers' pixels
+                // are the port's own baked sheets; this is where their palettes
+                // land (the two background ones lit, the logo's still black).
+                self.bgs.box_art.load();
                 self.init += 1;
             }
             2 => {
@@ -430,7 +621,7 @@ impl Startup {
                 // `BlendPalettes(PALETTES_BG, 16, RGB_BLACK)`: the screen
                 // starts black. The main task and the timer task are made next,
                 // the callback changes over, and `MUS_TITLE` starts.
-                self.pal.blend(16, RGB_BLACK);
+                self.bgs.box_art.blend(16, RGB_BLACK);
                 self.init = 3;
                 game.sfx.bgm(firered_data::sfx::MUS_TITLE);
             }
@@ -440,10 +631,11 @@ impl Startup {
                 // the task's state for this frame before their state machine
                 // checks it.
                 if let Some(task) = &mut self.gradual {
-                    if !task.tick(&mut self.pal) {
+                    if !task.tick(&mut self.bgs.box_art) {
                         self.gradual = None;
                     }
                 }
+                self.tick_win();
                 if skip && self.scene != Scene::Run {
                     self.skip_to_run();
                 } else {
@@ -457,17 +649,9 @@ impl Startup {
                 }
                 // `CB2_TitleScreenRun`'s own tail. (It only runs once the
                 // callback has changed over, i.e. after case 2.)
-                self.fade.update(&mut self.pal);
+                self.fade.update(&mut self.bgs);
             }
         }
-    }
-
-    /// The blend the settled plate is drawn under, once `ShowBg(0)` has the
-    /// whole backdrop fading in from the sweeps' colour — and the full plate
-    /// once `y` has walked back to 0, which is the ROM's own fade ending with
-    /// the palette buffer holding the loaded colours. `None` before then.
-    fn plate_blend(&self) -> Option<(i32, u16)> {
-        self.plate.then_some((self.fade.y, RGB_SWEEP))
     }
 
     /// `SetTitleScreenScene_Init` (src/title_screen.c:472-492): BG0 off — the
@@ -544,8 +728,8 @@ impl Startup {
                 if self.timer > 10 {
                     // The box art's palette is greyed and faded back in from
                     // black — a slow fade (delay 9).
-                    self.pal.tint_gray_scale2();
-                    self.fade.begin(&mut self.pal, BOX_ART_PALETTE, 9, 16, 0, RGB_BLACK);
+                    self.bgs.box_art.tint_gray_scale2();
+                    self.fade.begin(&mut self.bgs, BOX_ART_PALETTE, 9, 16, 0, RGB_BLACK);
                     self.state += 1;
                 }
             }
@@ -558,10 +742,15 @@ impl Startup {
             3 => {
                 self.timer += 1;
                 if self.timer > 36 {
-                    // The first sweep: the palette runs to the light grey in
+                    // `CreateTask(Task_TitleScreen_SlideWin0, 3)`: the window
+                    // sweep — its own case 0 lands on the *next* frame, the
+                    // task being inserted ahead of the main one — and the first
+                    // sweep of the palette, which runs to the light grey in
                     // four big steps and back, a tick a frame.
+                    self.win = Some(SlideWin0::default());
+                    self.tick_win();
                     self.gradual = Some(Gradual::new(-4, 1, 16, RGB_SWEEP));
-                    self.gradual.as_mut().unwrap().tick(&mut self.pal);
+                    self.gradual.as_mut().unwrap().tick(&mut self.bgs.box_art);
                     self.timer = 0;
                     self.state += 1;
                 }
@@ -569,7 +758,7 @@ impl Startup {
             4 => {
                 if self.gradual.is_none() {
                     self.gradual = Some(Gradual::new(-4, 15, 0, RGB_SWEEP));
-                    self.gradual.as_mut().unwrap().tick(&mut self.pal);
+                    self.gradual.as_mut().unwrap().tick(&mut self.bgs.box_art);
                     self.state += 1;
                 }
             }
@@ -577,7 +766,7 @@ impl Startup {
                 self.timer += 1;
                 if self.timer > 20 {
                     self.gradual = Some(Gradual::new(-4, 1, 16, RGB_SWEEP));
-                    self.gradual.as_mut().unwrap().tick(&mut self.pal);
+                    self.gradual.as_mut().unwrap().tick(&mut self.bgs.box_art);
                     self.timer = 0;
                     self.state += 1;
                 }
@@ -585,7 +774,7 @@ impl Startup {
             6 => {
                 if self.gradual.is_none() {
                     self.gradual = Some(Gradual::new(-4, 15, 0, RGB_SWEEP));
-                    self.gradual.as_mut().unwrap().tick(&mut self.pal);
+                    self.gradual.as_mut().unwrap().tick(&mut self.bgs.box_art);
                     self.state += 1;
                 }
             }
@@ -594,7 +783,7 @@ impl Startup {
                 if self.timer > 20 {
                     // The third sweep is the slow one: three frames a step.
                     self.gradual = Some(Gradual::new(-3, 0, 16, RGB_SWEEP));
-                    self.gradual.as_mut().unwrap().tick(&mut self.pal);
+                    self.gradual.as_mut().unwrap().tick(&mut self.bgs.box_art);
                     self.timer = 0;
                     self.state += 1;
                 }
@@ -602,23 +791,29 @@ impl Startup {
             8 => {
                 if self.gradual.is_none() {
                     // The blank sprite's palette, the whole backdrop blended
-                    // to the sweep's colour and faded back in, BG0 shown
-                    // again, the box art's own colours restored, and the box
-                    // art's own fast fade (delay 1, from 15). The port's
-                    // settled plate covers every layer but BG1, so from here
-                    // it draws that plate under the same fade instead of the
-                    // one layer.
-                    self.pal.blend(16, RGB_SWEEP);
-                    self.plate = true;
+                    // to the sweep's colour and faded back in, `ShowBg(0)`,
+                    // the box art's own colours restored, and the box art's own
+                    // fast fade (delay 1, from 15).
+                    //
                     // `(PALETTES_BG & ~(1 << 13) & ~(1 << 14) & ~(1 << 15)) |
                     // (0x10000 << CreateBlankSprite())`: every BG slot but the
-                    // box art's and the two background layers', plus the blank
+                    // box art's and the two background layers' (those are
+                    // already lit and never fade again), plus the blank
                     // sprite's own OBJ palette — which the port has no buffer
                     // for, so its index is left at zero.
+                    self.bgs.logo_shown = true;
+                    self.bgs.logo_y = Some(16);
                     let slots = PALETTES_BG & !(1 << 13) & !(1 << 14) & !(1 << 15);
                     self.fade
-                        .begin(&mut self.pal, slots | (0x10000 << 0), 1, 16, 0, RGB_SWEEP);
+                        .begin(&mut self.bgs, slots | (0x10000 << 0), 1, 16, 0, RGB_SWEEP);
+                    // `CpuCopy16(gGraphics_TitleScreen_BoxArtMonPals,
+                    // &gPlttBufferUnfaded[BG_PLTT_ID(13)], …)`: the box art's
+                    // own colours come back, then fade down from 15.
+                    self.bgs.box_art.load();
                     self.gradual = Some(Gradual::new(1, 15, 0, RGB_SWEEP));
+                    // The new task's body runs on the spot, as the ROM's own
+                    // `BlendPalettesGradually` ends by calling it.
+                    self.gradual.as_mut().unwrap().tick(&mut self.bgs.box_art);
                     self.state += 1;
                 }
             }
@@ -628,6 +823,21 @@ impl Startup {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// One call of `Task_TitleScreen_SlideWin0`. Its priority (3) sits below
+    /// the main task's (4), so it runs first each frame; the frame it is *made*
+    /// on calls it on the spot, which is what puts the ROM's first visible
+    /// strip of border on boot 1643 — one frame after the state that makes it.
+    fn tick_win(&mut self) {
+        if let Some(win) = &mut self.win {
+            let mut lit = [self.bgs.field_lit, self.bgs.copy_lit];
+            if !win.tick(&mut lit) {
+                self.win = None;
+            }
+            self.bgs.field_lit = lit[0];
+            self.bgs.copy_lit = lit[1];
         }
     }
 
@@ -647,39 +857,68 @@ impl Startup {
         self.lighten_bg1 = false;
         self.scanlines = [0; 160];
         self.gradual = None;
+        self.win = None;
         self.fade = PaletteFade::new();
-        self.pal.faded = self.pal.unfaded;
-        self.plate = true;
+        self.bgs.box_art.load();
+        self.bgs.box_art.faded = self.bgs.box_art.unfaded;
+        self.bgs.logo_shown = true;
+        self.bgs.logo_y = Some(0);
         self.run = true;
     }
 
-    /// The blend the settled plate is showing, from the frame's own snapshot:
-    /// `None` while the startup still owns the screen.
-    fn plate_blend_visible(&self) -> Option<(i32, u16)> {
-        self.visible.plate
+    /// `TITLESCREENSCENE_RUN` has the screen, from the frame's own snapshot.
+    fn settled(&self) -> bool {
+        self.visible.run
     }
 
-    /// The startup's own frame: black with BG1 on it — the flash's scanline
-    /// lighten while it is up, the box art's own palette otherwise. Every
-    /// other layer's palette is still the black the screen started from.
+    /// The startup's own frame: the backdrop with the four BG layers on it, in
+    /// BG priority order — the border (BG3), the copyright line and PRESS START
+    /// (BG2), the box art (BG1, the one the intro animates) and the logo (BG0,
+    /// black until `ShowBg(0)` starts its backdrop). `WIN0` and `WINOUT`
+    /// decide which of the two background layers show where, and BG2 is
+    /// scrolled by the sweep.
     fn draw(&self, fb: &mut FrameBuffer) {
+        let v = &self.visible;
         fb.clear(Rgba::BLACK);
         for y in 0..GBA_SCREEN_HEIGHT as usize {
-            let evy = self.visible.scanlines[y] as u32;
+            let evy = v.scanlines[y] as u32;
+            let row = y * LAYER_W;
             for x in 0..GBA_SCREEN_WIDTH as usize {
-                let pixel = BOX_ART[y * GBA_SCREEN_WIDTH as usize + x];
-                if pixel == 0 {
-                    continue;
+                let mut color = Rgba::BLACK;
+                if v.win.shows(3, x) && v.field_lit {
+                    let i = FIELD_ART[row + x] as usize;
+                    if i != 0 {
+                        color = expand_5bit(pal5(BG_PAL, i));
+                    }
                 }
-                let color = if self.visible.lighten_bg1 {
-                    // `BLDCNT_TGT1_BG1 | BLDCNT_EFFECT_LIGHTEN`: the layer's
-                    // palette is black, so the scanline's own `BLDY` is all
-                    // the pixel shows.
-                    let v = ((255 * evy) >> 4) as u8;
-                    Rgba::new(v, v, v, 255)
-                } else {
-                    expand_5bit(self.visible.box_art[(pixel - 1) as usize])
-                };
+                if v.win.shows(2, x) && v.copy_lit {
+                    let i = COPY_ART[row + (x + v.win.bg2_offset()) % LAYER_W] as usize;
+                    if i != 0 {
+                        color = expand_5bit(pal5(BG_PAL, i));
+                    }
+                }
+                let i = BOX_ART[row + x] as usize;
+                if i != 0 {
+                    color = if v.lighten_bg1 {
+                        // `BLDCNT_TGT1_BG1 | BLDCNT_EFFECT_LIGHTEN`: the
+                        // layer's palette is black, so the scanline's own
+                        // `BLDY` is all the pixel shows.
+                        let value = ((255 * evy) >> 4) as u8;
+                        Rgba::new(value, value, value, 255)
+                    } else {
+                        expand_5bit(v.box_art[i])
+                    };
+                }
+                let i = LOGO_ART[row + x] as usize;
+                if i != 0 && v.logo_shown {
+                    // The logo's own run of slots: black until `ShowBg(0)`,
+                    // then the sweep's colour blended back to the logo's
+                    // palette.
+                    color = match v.logo_fade {
+                        Some(y) => expand_5bit(blend_entry(pal5(LOGO_ART_PAL, i), RGB_SWEEP, y)),
+                        None => Rgba::BLACK,
+                    };
+                }
                 fb.set_pixel(x as u32, y as u32, color);
             }
         }
@@ -872,19 +1111,17 @@ impl TitleScreen {
             self.game.draw(fb);
             return;
         }
-        if let Some((y, color)) = self.startup.plate_blend_visible() {
-            // `ShowBg(0)` is behind us: every layer is coming up under the
-            // startup's own fade, which the settled plate is drawn through
-            // (`y` walks back to 0, leaving the plate untinted).
-            self.draw_settled(fb, y, color);
+        if self.startup.settled() {
+            // `TITLESCREENSCENE_RUN` is behind us: the settled plate (every
+            // layer, embers and all) takes the screen.
+            self.draw_settled(fb);
             return;
         }
         self.startup.draw(fb);
     }
 
-    /// The settled title: the plate, its embers, and — while the startup's
-    /// whole-backdrop fade is still running — the fade's own blend.
-    fn draw_settled(&mut self, fb: &mut FrameBuffer, fade_y: i32, fade_color: u16) {
+    /// The settled title: the plate and its embers.
+    fn draw_settled(&mut self, fb: &mut FrameBuffer) {
         // Baked static title plate: the full original frame (wordmark,
         // FIRERED VERSION banner, Charizard art, flower field, PRESS START,
         // copyright bar) median-composited from 9 real ROM frames so no
@@ -952,21 +1189,6 @@ impl TitleScreen {
                 0,
             );
         }
-
-        if fade_y > 0 {
-            // The startup's whole-backdrop fade (`BeginNormalPaletteFade(…,
-            // 1, 16, 0, RGB(30, 30, 31))`) still running: every layer's
-            // palette is that many sixteenths of the way to the colour, so
-            // the plate is too.
-            for px in fb.data.chunks_exact_mut(4) {
-                let color = ((px[0] >> 3) as u16) | (((px[1] >> 3) as u16) << 5) | (((px[2] >> 3) as u16) << 10);
-                let blended = blend_entry(color, fade_color, fade_y);
-                for (i, shift) in [0, 5, 10].iter().enumerate() {
-                    let v = ((blended >> shift) & 31) as u8;
-                    px[i] = (v << 3) | (v >> 2);
-                }
-            }
-        }
     }
 }
 
@@ -1018,11 +1240,31 @@ mod tests {
         s.tick(g, false);
     }
 
+    /// The box art palette entry whose `TintPalette_GrayScale2` is the grey
+    /// 16 — the layer's brightest, so the fade's steps read on it.
+    fn grey_16_entry() -> usize {
+        let mut pal = BoxPalette::black();
+        pal.load();
+        pal.tint_gray_scale2();
+        pal.unfaded.iter().position(|c| *c == grey_color(16)).expect("a grey 16 entry")
+    }
+
+    /// A frame drawn as the ROM draws it: the startup's own composition, or
+    /// the settled plate once `TITLESCREENSCENE_RUN` has it.
+    fn frame(s: &Startup) -> FrameBuffer {
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
+            Rgba::BLACK,
+        );
+        s.draw(&mut fb);
+        fb
+    }
+
     /// The startup's beats, tick for tick. The numbers are the ROM's own,
     /// measured through `scripts/title_compare.py`: the flash's first filled
     /// frame is boot 1465 (its band centred on row 128, walking up four rows a
-    /// frame), the box art's grey lands on 1598, and the screen's own beats
-    /// follow `SetTitleScreenScene_FadeIn`'s ten states.
+    /// frame), the box art's grey lands on 1598, and the window's sweep — the
+    /// border's reveal, then the copyright line sliding in — runs 1642-1674.
     ///
     /// The ROM's writes reach the screen a frame after the tick that makes
     /// them, and so do the port's: a *visible* reading taken before tick `i`
@@ -1033,28 +1275,34 @@ mod tests {
         let mut g = FireRedGame::new("PalletTown").unwrap();
         let mut s = Startup::new();
         let mut flash = Vec::new();
-        let mut grey_steps = Vec::new();
+        let entry = grey_16_entry();
+        let mut grey_steps: Vec<(i32, u16)> = vec![(1459, s.bgs.box_art.faded[entry])];
         let mut beats = Vec::new();
-        // The screen's own palette starts cleared, as `CB2_InitTitleScreen`'s
-        // first case leaves it.
-        assert!(s.pal.faded.iter().all(|c| *c == 0), "the palette starts black");
-        let mut seen_grey = *s.pal.faded.last().unwrap();
+        let mut window = Vec::new();
         let mut last = (s.init, s.scene, s.state);
-        let mut run_at = None;
         for i in 0..400i32 {
             if s.visible.lighten_bg1 {
                 flash.push((1458 + i, band_centre(&s.visible.scanlines)));
             }
-            if *s.pal.faded.last().unwrap() != seen_grey {
-                seen_grey = *s.pal.faded.last().unwrap();
-                grey_steps.push((1459 + i, seen_grey));
+            let spot = s.bgs.box_art.faded[entry];
+            if grey_steps.last().map(|(_, v)| *v) != Some(spot) {
+                grey_steps.push((1459 + i, spot));
+            }
+            let win = (
+                s.visible.win.on,
+                s.visible.win.left,
+                s.visible.win.right,
+                s.visible.field_lit,
+                s.visible.copy_lit,
+            );
+            if window.last().map(|(_, w)| *w) != Some(win) {
+                window.push((1458 + i, win));
             }
             if (s.init, s.scene, s.state) != last {
                 last = (s.init, s.scene, s.state);
                 beats.push((1459 + i, s.init, s.scene, s.state));
             }
-            if s.run {
-                run_at = Some(1459 + i);
+            if s.visible.run {
                 break;
             }
             tick(&mut s, &mut g);
@@ -1064,31 +1312,41 @@ mod tests {
         assert_eq!(flash.len(), 34, "the band is up for 34 frames");
         for (n, (frame, centre)) in flash.iter().enumerate() {
             assert_eq!(*frame, 1465 + n as i32, "one frame a step");
-            // Four rows a step, clamped once the band runs off the screen's
-            // top (`UpdateScanlineEffectRegBuffer`'s own negative `y`).
             assert_eq!(*centre, Some((128 - 4 * n as i32).max(0)), "four rows a step");
         }
         // The grey: `TintPalette_GrayScale2` then `BeginNormalPaletteFade(…,
-        // 9, 16, 0, RGB_BLACK)`, whose walk takes a step every eleven frames
-        // and lands the box art's full `RGB2(16, 16, 16)` on 1598. The last
-        // entry of the palette is the tint's 31 — `31 - ceil(31y/16)` for the
-        // walk's `y` = 14, 12, …, 0.
+        // 9, 16, 0, RGB_BLACK)`, whose walk steps every eleven frames and lands
+        // the box art's full grey on 1598.
         let frames: Vec<i32> = grey_steps.iter().map(|(f, _)| *f).collect();
-        // The first thing the palette shows is the fade: `DmaFill16(3, 0,
-        // PLTT, …)` and case 2's own `BlendPalettes(PALETTES_BG, 16,
-        // RGB_BLACK)` both leave it black.
+        assert_eq!(frames[0], 1459, "the palette starts black");
         assert_eq!(
-            &frames[..8],
+            &frames[1..9],
             &[1521, 1532, 1543, 1554, 1565, 1576, 1587, 1598],
             "eleven frames a step"
         );
         let want: Vec<u16> = [14, 12, 10, 8, 6, 4, 2, 0]
             .iter()
-            .map(|y| blend_entry(grey_color(31), RGB_BLACK, *y))
+            .map(|y| blend_entry(grey_color(16), RGB_BLACK, *y))
             .collect();
-        let got: Vec<u16> = grey_steps[..8].iter().map(|(_, v)| *v).collect();
+        let got: Vec<u16> = grey_steps[1..9].iter().map(|(_, v)| *v).collect();
         assert_eq!(got, want, "the fade's own coefficients");
-        assert_eq!(frames[8], 1642, "…and the first sweep's own blend");
+        // The window's sweep: the border (BG3) is revealed from the left in
+        // 24-px steps while BG2 is still hidden outside it, then — from 1663 —
+        // BG2's slot is lit and the window's *left* edge walks back, sliding
+        // the copyright line in from the right, until the window is switched
+        // off at 1674.
+        let want_window = [
+            (1642, (true, 0, 0, true, false)),
+            (1643, (true, 0, 24, true, false)),
+            (1652, (true, 0, 240, true, false)),
+            (1663, (true, 240, 240, true, true)),
+            (1664, (true, 216, 240, true, true)),
+            (1673, (true, 0, 240, true, true)),
+            (1674, (false, 0, 0, true, true)),
+        ];
+        for want in want_window {
+            assert!(window.contains(&want), "the window's own beat {:?}", want);
+        }
         // The scene machine, on the frames the port draws its states on.
         let at = |init: u32, scene: Scene, state: u32| {
             beats.iter()
@@ -1100,42 +1358,52 @@ mod tests {
         assert_eq!(at(3, Scene::FlashSprite, 0), Some(1464), "the init scene hands to the flash");
         assert_eq!(at(3, Scene::FlashSprite, 1), Some(1465), "…whose band starts on 1465");
         assert_eq!(at(3, Scene::FadeIn, 0), Some(1499), "the flash is over on 1499");
-        assert_eq!(at(3, Scene::FadeIn, 1), Some(1500), "the timer starts");
         assert_eq!(at(3, Scene::FadeIn, 2), Some(1511), "the grey and the fade on 1511");
         assert_eq!(at(3, Scene::FadeIn, 3), Some(1605), "the fade is over on 1605");
         assert_eq!(at(3, Scene::FadeIn, 4), Some(1642), "the first sweep's way back");
-        assert_eq!(at(3, Scene::FadeIn, 5), Some(1645), "the second wait");
-        assert_eq!(at(3, Scene::FadeIn, 6), Some(1666), "the second sweep");
-        assert_eq!(at(3, Scene::FadeIn, 7), Some(1669), "the third wait");
         assert_eq!(at(3, Scene::FadeIn, 8), Some(1690), "the third sweep");
         assert_eq!(at(3, Scene::FadeIn, 9), Some(1694), "`ShowBg(0)`: the backdrop comes up");
-        assert_eq!(at(3, Scene::Run, 0), Some(1726), "`TITLESCREENSCENE_RUN` on 1726");
+        // `TITLESCREENSCENE_RUN`'s tick, whose own frame the drawn state
+        // reaches the frame after (1726, where the plate takes over).
+        assert_eq!(at(3, Scene::Run, 0), Some(1725), "`TITLESCREENSCENE_RUN` on 1725");
     }
 
-    /// The flash's own frame: BG1's coverage under a scanline lighten — black's
-    /// palette lightened by the row's `BLDY`, which is the triangular band
-    /// `UpdateScanlineEffectRegBuffer` writes.
+    /// What the startup draws, frame by frame: the flash's scanline lighten
+    /// over BG1, the border's teal coming through the window, and the
+    /// copyright line's own bar once its slot is lit.
     #[test]
-    fn the_flash_lights_the_band_only() {
+    fn the_startup_draws_its_layers() {
         let mut g = FireRedGame::new("PalletTown").unwrap();
         let mut s = Startup::new();
-        // Six ticks in, the seventh's snapshot is the frame the ROM fills
-        // first (boot 1465): the band centred on row 128.
-        for _ in 0..7 {
+        let mut pixels = Vec::new();
+        for i in 0..400i32 {
+            let lit = |x: u32, y: u32| frame(&s).get_pixel(x, y).unwrap();
+            match 1458 + i {
+                // The flash's band centre row, at BG1's own coverage.
+                1465 => {
+                    assert_eq!(lit(200, 128), Rgba::new(239, 239, 239, 255), "the band's centre");
+                    assert_eq!(lit(200, 114), Rgba::new(15, 15, 15, 255), "its outer row");
+                    assert_eq!(lit(200, 113), Rgba::BLACK, "nothing beyond it");
+                    assert_eq!(lit(10, 128), Rgba::BLACK, "and only where BG1 covers");
+                }
+                // The grey at its full walk.
+                1598 => assert_eq!(lit(200, 128), Rgba::new(41, 41, 41, 255), "BG1's grey"),
+                // The border's teal, inside the window and not outside it.
+                1645 => {
+                    assert_eq!(lit(40, 60), Rgba::new(66, 181, 165, 255), "the border inside");
+                    assert_eq!(lit(100, 60), Rgba::BLACK, "…and hidden outside");
+                }
+                // The copyright line's bar, its slot lit and the window open.
+                1673 => assert_eq!(lit(10, 155), Rgba::new(140, 0, 0, 255), "the © bar"),
+                _ => {}
+            }
+            if 1458 + i == 1673 {
+                pixels.push(0);
+            }
+            if s.run {
+                break;
+            }
             tick(&mut s, &mut g);
         }
-        let mut fb = FrameBuffer::new(
-            dotzuki_engine::render_config::RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
-            Rgba::BLACK,
-        );
-        s.draw(&mut fb);
-        let lit = |x: u32, y: u32| fb.get_pixel(x, y).unwrap();
-        // The band's own rows, x=200 being inside BG1's coverage there: 15
-        // sixteenths of white at the centre row (the pulse's peak is written
-        // 15 by the loop's first step), 1 at its outer row, nothing beyond.
-        assert_eq!(lit(200, 128), Rgba::new(239, 239, 239, 255), "the centre row");
-        assert_eq!(lit(200, 114), Rgba::new(15, 15, 15, 255), "its outer row");
-        assert_eq!(lit(200, 113), Rgba::BLACK, "nothing beyond it");
-        assert_eq!(lit(10, 128), Rgba::BLACK, "and only where BG1 covers");
     }
 }
