@@ -22,6 +22,7 @@ pub mod easy_chat;
 pub mod game;
 pub mod learn_move;
 pub mod mail_view;
+pub mod main_menu;
 pub mod move_anim;
 pub mod party_menu;
 pub mod sfx;

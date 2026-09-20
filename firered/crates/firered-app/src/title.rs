@@ -11,7 +11,7 @@
 
 use crate::game::FireRedGame;
 use dotzuki_engine::render::{FrameBuffer, Rgba};
-use firered_data::{GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH};
+use firered_data::{GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH, SaveState};
 use dotzuki_renderer::input::{GbButton, InputState};
 #[cfg(not(target_arch = "wasm32"))]
 use dotzuki_renderer::window::GameLoop;
@@ -25,10 +25,7 @@ use dotzuki_renderer::window::GameLoop;
 /// `TITLESCREENSCENE_RUN`.
 pub struct TitleScreen {
     game: FireRedGame,
-    cursor: usize,
-    has_save: bool,
     started: bool,
-    menu_open: bool,
     frame: u32,
     /// `CB2_InitTitleScreen` and the startup's own scenes, then the settled
     /// title.
@@ -56,6 +53,10 @@ pub struct TitleScreen {
     /// The slash as the frame being drawn sees it (the same one-frame OAM lag
     /// `drawn_embers` has).
     drawn_slash: Slash,
+    /// `TITLESCREENSCENE_CRY`：按 A/START 之后那一拍。
+    cry: Option<CryScene>,
+    /// `CB2_InitMainMenu`：CRY 演完之后的主菜单。
+    menu: Option<crate::main_menu::MainMenu>,
 }
 
 /// `Task_TitleScreen_BlinkPressStart` (src/title_screen.c:815-857): sixty
@@ -86,10 +87,14 @@ struct Slash {
     y: i32,
     /// `sTimer`.
     timer: i32,
-    /// `sState`: 0 waiting, 1 sweeping.
+    /// `sState`: 0 waiting, 1 sweeping, 2 deactivated.
     state: u32,
     /// `invisible`.
     invisible: bool,
+    /// `sDeactivate` —— `DeactivateSlashSprite`（src/title_screen.c:1256-1260）
+    /// 打的那一笔：精灵回调下一次跑的时候就把自己停掉（state 0 当场停、state 1
+    /// 等这一轮扫完）。
+    deactivate: bool,
 }
 
 /// `sSlash_Gfx` (`graphics/title_screen/slash.png`): the window's mask, one
@@ -104,7 +109,23 @@ impl Slash {
             timer: 540,
             state: 0,
             invisible: false,
+            deactivate: false,
         }
+    }
+
+    /// `DeactivateSlashSprite`（src/title_screen.c:1256-1260）。
+    fn deactivate(&mut self) {
+        self.deactivate = true;
+    }
+
+    /// "这个窗口精灵已经停用了"。原作的检查写成了双重否定：`IsSlashSpriteDeactivated`
+    /// （src/title_screen.c:1262-1268）返回的是 `sState ^ 2`，也就是 **sState != 2
+    /// 时返回 TRUE** —— 名字和返回值反着来；`SetTitleScreenScene_Cry` 那句
+    /// `else if (!IsSlashSpriteDeactivated(id))` 要的正是"sState == 2"。port 这边
+    /// 用直白的读法：停用 = `sState == 2`。（精灵不在时原作返回 FALSE，于是
+    /// `!…` 为真、CRY 照样往下走；port 的精灵一直在，用不上那一支。）
+    fn is_deactivated(&self) -> bool {
+        self.state == 2
     }
 
     /// SpriteCallback_Slash. `CreateSprite` leaves `invisible` clear, and the
@@ -113,6 +134,13 @@ impl Slash {
     fn tick(&mut self) {
         match self.state {
             0 => {
+                // 停用**不是**当场 return：这一格下面照样走 timer，原作也是
+                // 这样写的（`sDeactivate` 那段后面没有 break，src/title_screen.c:
+                // 1270-1285）。
+                if self.deactivate {
+                    self.invisible = true;
+                    self.state = 2;
+                }
                 self.timer -= 1;
                 if self.timer == 0 {
                     self.invisible = false;
@@ -129,13 +157,16 @@ impl Slash {
                 }
                 if self.x > GBA_SCREEN_WIDTH as i32 + 32 {
                     self.invisible = true;
-                    self.x = -32;
-                    self.timer = 540;
-                    self.state = 0;
+                    if self.deactivate {
+                        self.state = 2;
+                    } else {
+                        self.x = -32;
+                        self.timer = 540;
+                        self.state = 0;
+                    }
                 }
             }
-            // `sState` 2: deactivated, which only the save-clear path asks
-            // for.
+            // `sState` 2：停用之后回调什么也不做。
             _ => {}
         }
     }
@@ -164,6 +195,26 @@ fn lighten(c: Rgba, evy: u32) -> Rgba {
         (v + (255 - v) * evy / 16) as u8
     };
     Rgba::new(ch(c.r), ch(c.g), ch(c.b), 255)
+}
+
+/// `BLDCNT_EFFECT_DARKEN` at `BLDY` = `evy` —— 主菜单窗口外那层压暗
+/// （`Task_SetWin0BldRegsAndCheckSaveFile` 的 `BLDY = 7`，src/main_menu.c:231）。
+///
+/// 三个通道的算法**不一样**，这是 mGBA 的实现细节
+/// （src/gba/renderers/software-private.h:250-273，`_darken`：掩码是 0xFF/0xFF00/
+/// 0xFF0000 的 32bit `mColor` 分支）：R 是 `a - (a*y)/16` 就地算，G/B 先把
+/// 通道抬到高位再整除，于是等于 `floor(c*9/16)` —— R 用 floor(7c/16) 减、
+/// G/B 用 floor(9c/16)，两者的差只在余数上，但真机像素就是这么差一格。
+/// 真人真事：`(140,140,206)` 在 `BLDY = 7` 下是 `(79,78,115)`（R 79、G 78），
+/// `(255,255,255)` 是 `(144,143,143)`（ROM 主菜单首帧的整屏色，见
+/// docs/regression-m851）。
+pub(crate) fn darken(c: Rgba, evy: u32) -> Rgba {
+    let r = {
+        let v = c.r as u32;
+        v - v * evy / 16
+    };
+    let gb = |v: u8| (v as u32) * (16 - evy) / 16;
+    Rgba::new(r as u8, gb(c.g) as u8, gb(c.b) as u8, 255)
 }
 
 /// One drifting ember on the title screen — the decomp's
@@ -200,7 +251,9 @@ const LOGO_PALETTE_SLOTS: u32 = 0x00001FFF;
 /// `PALETTES_BG`.
 const PALETTES_BG: u32 = 0x0000FFFF;
 /// `RGB_BLACK`, and `RGB(30, 30, 31)` — the colour the sweeps blend toward.
-const RGB_BLACK: u16 = 0;
+pub(crate) const RGB_BLACK: u16 = 0;
+/// `RGB_WHITE` —— `SetTitleScreenScene_Cry` 的白淡出目标（:724）。
+pub(crate) const RGB_WHITE: u16 = 0x7FFF;
 const RGB_SWEEP: u16 = 30 | (30 << 5) | (31 << 10);
 /// `sBgTemplates`' screen size 0: the layers' own 32x32 tiles, 256 px wide (the
 /// visible window is 240 of them, and BG2 scrolls through the rest).
@@ -230,7 +283,7 @@ const GRAYSCALE_MAP: [u8; 32] = [
 /// `BlendPalette` (src/blend_palette.c:5-20): `coeff` sixteenths of the way
 /// from the unfaded colour to `color`, channel by channel. The ROM's channels
 /// are `s8`s, so the difference is signed and its `>> 4` floors a negative one.
-fn blend_entry(src: u16, color: u16, coeff: i32) -> u16 {
+pub(crate) fn blend_entry(src: u16, color: u16, coeff: i32) -> u16 {
     let mut out = 0u16;
     for shift in [0, 5, 10] {
         let c = ((src >> shift) & 31) as i32;
@@ -428,8 +481,8 @@ impl SlideWin0 {
 /// title's visible fade steps eleven frames apart, so it is modelled call for
 /// call.
 #[derive(Clone, Copy)]
-struct PaletteFade {
-    active: bool,
+pub(crate) struct PaletteFade {
+    pub(crate) active: bool,
     y: i32,
     target_y: i32,
     y_dec: bool,
@@ -446,7 +499,7 @@ struct PaletteFade {
 }
 
 impl PaletteFade {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             active: false,
             y: 0,
@@ -467,6 +520,19 @@ impl PaletteFade {
     /// takes its first step on the spot. False when one is already running.
     #[allow(clippy::too_many_arguments)]
     fn begin(&mut self, bgs: &mut BgStates, selected: u32, delay: i32, y: i32, target_y: i32, color: u16) -> bool {
+        if !self.arm(selected, delay, y, target_y, color) {
+            return false;
+        }
+        if let Some((y, color, selected)) = self.step() {
+            Self::blend_slots(bgs, selected, y, color);
+        }
+        true
+    }
+
+    /// The same, for a screen whose palette store is not [`BgStates`] (the main
+    /// menu keeps its three slots itself): the walk's state is set up here and
+    /// the caller drives it with [`PaletteFade::step`].
+    pub(crate) fn arm(&mut self, selected: u32, delay: i32, y: i32, target_y: i32, color: u16) -> bool {
         if self.active {
             return false;
         }
@@ -480,15 +546,38 @@ impl PaletteFade {
         self.color = color;
         self.active = true;
         self.y_dec = y >= target_y;
-        self.update(bgs);
         true
     }
 
     /// `UpdatePaletteFade` → `UpdateNormalPaletteFade` (src/palette.c:113-128,
     /// 391-467).
     fn update(&mut self, bgs: &mut BgStates) {
+        if let Some((y, color, selected)) = self.step() {
+            Self::blend_slots(bgs, selected, y, color);
+        }
+    }
+
+    /// The one apply of the walk's own `(y, color)` — 5-bit, the domain
+    /// `BlendPalette` works in.
+    fn blend_slots(bgs: &mut BgStates, selected: u32, y: i32, color: u16) {
+        // The selections the title's startup fades: the box art's own slot, and
+        // the logo's run of slots 0-12 (`ShowBg(0)`'s whole backdrop). The
+        // background layers' slots 14/15 are only ever in the CRY scene's
+        // `PALETTES_ALL` fade, which the screen applies per pixel instead.
+        if selected & BOX_ART_PALETTE != 0 {
+            bgs.box_art.blend(y, color);
+        }
+        if selected & LOGO_PALETTE_SLOTS != 0 {
+            bgs.logo_y = Some(y);
+        }
+    }
+
+    /// One call of the walk: `Some((y, color, selected))` when this call is one
+    /// of the apply halves — the caller blends that `(y, color)` into whatever
+    /// slots `selected` names.
+    pub(crate) fn step(&mut self) -> Option<(i32, u16, u32)> {
         if !self.active {
-            return;
+            return None;
         }
         if self.finishing {
             // `IsSoftwarePaletteFadeFinishing` (src/palette.c:757-777): four
@@ -500,26 +589,20 @@ impl PaletteFade {
             } else {
                 self.finishing_counter += 1;
             }
-            return;
+            return None;
         }
         if !self.obj_toggle {
             if self.delay_counter < self.delay {
                 self.delay_counter += 1;
-                return;
+                return None;
             }
             self.delay_counter = 0;
         }
-        if !self.obj_toggle {
-            // The two selections the title's startup ever fades: the box art's
-            // own slot, and the logo's run of slots 0-12 (`ShowBg(0)`'s whole
-            // backdrop). The background layers' slots 14/15 are never in one.
-            if self.selected & BOX_ART_PALETTE != 0 {
-                bgs.box_art.blend(self.y, self.color);
-            }
-            if self.selected & LOGO_PALETTE_SLOTS != 0 {
-                bgs.logo_y = Some(self.y);
-            }
-        }
+        let applied = if self.obj_toggle {
+            None
+        } else {
+            Some((self.y, self.color, self.selected))
+        };
         self.obj_toggle = !self.obj_toggle;
         if !self.obj_toggle {
             if self.y == self.target_y {
@@ -531,6 +614,7 @@ impl PaletteFade {
                 self.y = (self.y + self.delta_y).min(self.target_y);
             }
         }
+        applied
     }
 }
 
@@ -617,6 +701,13 @@ struct Visible {
     /// Slot 15's colours as of the frame being drawn.
     copy_pal: [u16; 16],
     win: SlideWin0,
+    /// `SetTitleScreenScene_Cry`'s white fade (src/title_screen.c:720-727): the
+    /// whole screen is blended `Some(y)` sixteenths of the way to **white**
+    /// before it is drawn — `BeginNormalPaletteFade(… & ~(1 << 0x1C) … 0x1F,
+    /// 0, 0, 16, RGB_WHITE)`, which covers every BG slot *and* the OBJ slots the
+    /// flames use, so it rides on the finished pixel rather than on
+    /// [`BgStates`]' two slots.
+    cry_y: Option<i32>,
 }
 
 /// The BG half of the palette buffer the startup works on: the box art's own
@@ -715,6 +806,7 @@ impl Startup {
                 copy_lit: false,
                 copy_pal: [0; 16],
                 win: SlideWin0::default(),
+                cry_y: None,
             },
         }
     }
@@ -734,6 +826,9 @@ impl Startup {
             copy_lit: self.bgs.copy_lit,
             copy_pal: self.bgs.copy_pal,
             win: self.win.unwrap_or_default(),
+            // 标题屏自己的那几拍没有白淡出（CRY 那一拍才有），由
+            // `TitleScreen::update` 在拍子开头填。
+            cry_y: self.visible.cry_y,
         };
         match self.init {
             0 => {
@@ -1022,26 +1117,39 @@ impl Startup {
     /// through the gaps between them.
     fn draw(&self, fb: &mut FrameBuffer, embers: &[Option<Rgba>], slash: &Slash) {
         let v = &self.visible;
+        // `SetTitleScreenScene_Cry` 的白淡出（:720-727）把**每一槽**都往白里
+        // 混，所以它落在每个像素上、且在展开之前 —— `BlendPalette` 是在 5bit
+        // 域里算的。系数 0（没有这一拍）时 `blend_entry` 是恒等，老路径一字
+        // 不改。
+        let cry = |c5: u16| blend_entry(c5, RGB_WHITE, v.cry_y.unwrap_or(0));
         fb.clear(Rgba::BLACK);
         for y in 0..GBA_SCREEN_HEIGHT as usize {
             let evy = v.scanlines[y] as u32;
             let row = y * LAYER_W;
             let screen = y * GBA_SCREEN_WIDTH as usize;
             for x in 0..GBA_SCREEN_WIDTH as usize {
-                let mut color = Rgba::BLACK;
+                // 底色：`PLTT[0]`。这几拍里它是黑的（
+                // `BlendPalettes(PALETTES_BG, 16, RGB_BLACK)` 之后没人把它点亮）。
+                let mut color = expand_5bit(cry(0));
                 if v.win.shows(3, x) && v.field_lit {
                     let i = FIELD_ART[row + x] as usize;
                     if i != 0 {
-                        color = expand_5bit(pal5(BG_PAL, i));
+                        color = expand_5bit(cry(pal5(BG_PAL, i)));
                     }
                 }
                 if let Some(c) = embers[screen + x] {
-                    color = c;
+                    // 火焰是 OBJ 精灵，它的调色板槽同样在 `PALETTES_ALL` 里
+                    // （那张掩码只排除 OBJ 槽 12-15），所以也过白淡出 —— 精灵
+                    // 调色板是 5bit，得先折回来再混，没淡出时原样用。
+                    color = match v.cry_y {
+                        Some(y) => expand_5bit(blend_entry(rgb5(c), RGB_WHITE, y)),
+                        None => c,
+                    };
                 }
                 if v.win.shows(2, x) && v.copy_lit {
                     let i = COPY_ART[row + (x + v.win.bg2_offset()) % LAYER_W] as usize;
                     if i != 0 {
-                        color = expand_5bit(v.copy_pal[i]);
+                        color = expand_5bit(cry(v.copy_pal[i]));
                     }
                 }
                 let i = BOX_ART[row + x] as usize;
@@ -1053,7 +1161,7 @@ impl Startup {
                         let value = ((255 * evy) >> 4) as u8;
                         Rgba::new(value, value, value, 255)
                     } else {
-                        expand_5bit(v.box_art[i])
+                        expand_5bit(cry(v.box_art[i]))
                     };
                 }
                 let i = LOGO_ART[row + x] as usize;
@@ -1061,10 +1169,11 @@ impl Startup {
                     // The logo's own run of slots: black until `ShowBg(0)`,
                     // then the sweep's colour blended back to the logo's
                     // palette.
-                    color = match v.logo_fade {
-                        Some(y) => expand_5bit(blend_entry(pal5(LOGO_ART_PAL, i), RGB_SWEEP, y)),
-                        None => Rgba::BLACK,
+                    let src = match v.logo_fade {
+                        Some(y) => blend_entry(pal5(LOGO_ART_PAL, i), RGB_SWEEP, y),
+                        None => 0,
                     };
+                    color = expand_5bit(cry(src));
                     if slash.covers(x as i32, y as i32) {
                         color = lighten(color, 13);
                     }
@@ -1077,7 +1186,7 @@ impl Startup {
 
 /// A 5-bit channel as the ROM's own output has it (mgba's expansion, which is
 /// how the port's baked plates are stored too).
-fn expand_5bit(color: u16) -> Rgba {
+pub(crate) fn expand_5bit(color: u16) -> Rgba {
     let mut out = [0u8; 3];
     for (i, shift) in [0, 5, 10].iter().enumerate() {
         let v = ((color >> shift) & 31) as u8;
@@ -1086,21 +1195,144 @@ fn expand_5bit(color: u16) -> Rgba {
     Rgba::new(out[0], out[1], out[2], 255)
 }
 
+/// [`expand_5bit`] 的逆：把展开过的 8bit 颜色折回 5bit 槽位。精灵图（火焰、
+/// 图标那些）是以 8bit 展开值存的，而 `BlendPalette` 在 5bit 域里算，所以要
+/// 淡出的精灵像素得先折回来。
+pub(crate) fn rgb5(c: Rgba) -> u16 {
+    let v = |k: u8| (k >> 3) as u16;
+    v(c.r) | (v(c.g) << 5) | (v(c.b) << 10)
+}
+
+/// `SetTitleScreenScene_Cry`（src/title_screen.c:708-745）——标题屏安定之后按
+/// A/START 的那一拍：喷火龙叫一声、斩击窗口停用、数 90 帧、整屏淡到**白**，
+/// 然后 `LoadGameSave` + `CB2_InitMainMenu`。
+///
+/// 三个 state 各自对应原作的一个 case：
+/// * 0（:710-719）：等 `gPaletteFade` 静下来 → `PlayCry_Normal(TITLE_SPECIES, 0)`
+///   → `DeactivateSlashSprite` → `data[2] = 0`；
+/// * 1（:720-727）：`data[2]` 数到 **90**，再等 `!IsSlashSpriteDeactivated`（也
+///   就是 `sState == 2`）→ `BeginNormalPaletteFade(PALETTES_ALL & ~(1 << 0x1C)
+///   & ~(1 << 0x1D) & ~(1 << 0x1E) & ~(1 << 0x1F), 0, 0, 16, RGB_WHITE)` +
+///   `FadeOutBGM(4)`；
+/// * 2（:728-745）：等淡出结束 → `LoadGameSave(SAVE_NORMAL)`（port 就是读
+///   `save.json`）→ `SetMainCallback2(CB2_InitMainMenu)`。
+///
+/// ROM 的 `LoadGameSave` 要按扇区读一遍 flash，白屏比淡出本身长一截（带存档
+/// 时量到 38 帧、空存档 13 帧，docs/regression-m851）；port 读文件是瞬时的，这
+/// 一段留白没建模，见 notes 的"还欠的"。
+struct CryScene {
+    /// `tState`。
+    state: u32,
+    /// `data[2]`：case 1 那个 90 帧计数。
+    timer: i32,
+    /// `gPaletteFade`。
+    fade: PaletteFade,
+    /// 上一帧真写进缓冲的系数 —— 画的是上一帧的缓冲，所以要和 `fade.y` 分开记
+    /// （`y` 会在 apply 之后的那次调用里先走一步）。
+    applied_y: Option<i32>,
+    /// case 2 的 `LoadGameSave` 结果。
+    save: Option<Option<Result<SaveState, String>>>,
+    /// `LoadGameSave` 那几帧的倒计时（见 [`SAVE_LOAD_FRAMES_EMPTY`]）。
+    load_hold: u32,
+    /// case 2 已经起过表。
+    loading: bool,
+}
+
+impl CryScene {
+    fn new() -> Self {
+        Self {
+            state: 0,
+            timer: 0,
+            fade: PaletteFade::new(),
+            applied_y: None,
+            save: None,
+            load_hold: 0,
+            loading: false,
+        }
+    }
+
+    /// 一帧（`Task_TitleScreenMain` 走到 `SetTitleScreenScene_Cry`）。返回
+    /// `true` = case 2 的手续办完，`CB2_InitMainMenu` 该上了。
+    fn tick(&mut self, game: &mut FireRedGame, slash: &mut Slash) -> bool {
+        match self.state {
+            0 => {
+                if !self.fade.active {
+                    // `PlayCry_Normal(TITLE_SPECIES, 0)`：`TITLE_SPECIES` 在
+                    // FireRed 里是 CHARIZARD（:31）。
+                    game.sfx.cry("CHARIZARD", firered_data::cries::CryMode::Normal, 0);
+                    slash.deactivate();
+                    self.timer = 0;
+                    self.state += 1;
+                }
+            }
+            1 => {
+                if self.timer < 90 {
+                    self.timer += 1;
+                } else if slash.is_deactivated() {
+                    self.fade.arm(PALETTES_ALL, 0, 0, 16, RGB_WHITE);
+                    if let Some((y, _c, _s)) = self.fade.step() {
+                        self.applied_y = Some(y);
+                    }
+                    // `FadeOutBGM(4)`（:725）。
+                    game.sfx.fade_music(4, false);
+                    self.state += 1;
+                }
+            }
+            _ => {
+                if !self.fade.active {
+                    if !self.loading {
+                        // `LoadGameSave(SAVE_NORMAL)`：读存档 + `Sav2_ClearSetDefault()`
+                        // （空存档时把 SaveBlock2 还原成默认值）。flash 那一段的
+                        // 白屏用实测帧数补。
+                        self.save = Some(crate::storage::read_save().map(|raw| {
+                            raw.and_then(|raw| {
+                                SaveState::from_json(&raw).map_err(|e| e.to_string())
+                            })
+                        }));
+                        // 空 flash 上签名一读就挂，整份存档要读 + 校验，两者差几帧。
+                        self.load_hold = if crate::storage::has_save() {
+                            SAVE_LOAD_FRAMES_OK
+                        } else {
+                            SAVE_LOAD_FRAMES_EMPTY
+                        };
+                        self.loading = true;
+                    }
+                    if self.load_hold == 0 {
+                        return true;
+                    }
+                    self.load_hold -= 1;
+                }
+            }
+        }
+        false
+    }
+}
+
+/// `PALETTES_ALL`（include/palette.h）：`(1 << 16) - 1` 个 BG 槽加 OBJ 槽。
+const PALETTES_ALL: u32 = 0xFFFFFFFF;
+
+/// `LoadGameSave(SAVE_NORMAL)`（src/load_save.c）要按扇区把 flash 扫一遍 ——
+/// 读 4KB、验签名、算校验和 —— 这一段在 ROM 里就是**几帧的白屏**（`SetMainCallback2(
+/// CB2_InitMainMenu)` 要等它回来）。port 读的是 `save.json`，瞬时完成，这里用
+/// mGBA 上量出来的帧数补上（`scripts/title_compare.py` 的同款标法）：
+///
+/// * 空存档（flash 全 0xFF）：扇区签名一读就挂，22 帧；
+/// * 有效存档：整份读 + 校验，30 帧。
+///
+/// 量法：CRY 的白淡出走完（`gPaletteFade.active` 落下的那一帧）到主菜单第一帧
+/// 的暗屏（`Task_SetWin0BldRegsAndCheckSaveFile` 的 `BLDY = 7` 落地）之间的白
+/// 帧数 —— 见 docs/regression-m851 的对照表。
+const SAVE_LOAD_FRAMES_EMPTY: u32 = 22;
+const SAVE_LOAD_FRAMES_OK: u32 = 30;
+
 impl TitleScreen {
-    pub fn new(mut game: FireRedGame) -> Self {
-        // The set piece's own monster cry (`PlayCry_Normal(TITLE_SPECIES, 0)`,
-        // src/title_screen.c:708-716; `TITLE_SPECIES` is CHARIZARD in FireRed,
-        // src/title_screen.c:31). `MUS_TITLE` is the startup's own cue
-        // (`m4aSongNumStart(MUS_TITLE)`, src/title_screen.c:389).
-        game.sfx
-            .cry("CHARIZARD", firered_data::cries::CryMode::Normal, 0);
-        let has_save = crate::storage::has_save();
+    pub fn new(game: FireRedGame) -> Self {
+        // `MUS_TITLE` 是启动那一拍自己的曲子（`m4aSongNumStart(MUS_TITLE)`，
+        // src/title_screen.c:389）。喷火龙的叫喊**不在这里**：原作是在
+        // `TITLESCREENSCENE_CRY` 的 case 0（:710-716）才播的，见 [`CryScene`]。
         Self {
             game,
-            cursor: 0,
-            has_save,
             started: false,
-            menu_open: false,
             frame: 0,
             startup: Startup::new(),
             rng: 30840,
@@ -1113,7 +1345,29 @@ impl TitleScreen {
             blink: None,
             slash: Slash::new(),
             drawn_slash: Slash::new(),
+            cry: None,
+            menu: None,
         }
+    }
+
+    /// `CB2_InitTitleScreen`：菜单那边按 B（`Task_ReturnToTileScreen`）回来的
+    /// 时候把整条启动链重来一遍 —— `ResetTasks` / `ResetSpriteData` /
+    /// `DmaFill16(…, PLTT, …)` / `Task_FlameSpawner` 的 `TitleScreen_srand(
+    /// taskId, tOff_Seed, 30840)` 全都从零开始。
+    fn restart_title(&mut self) {
+        self.startup = Startup::new();
+        self.rng = 30840;
+        self.spawn_timer = 0;
+        self.spawn_delay = 0;
+        self.spawn_seeded = false;
+        self.spawn_offset = 0;
+        self.embers.clear();
+        self.drawn_embers.clear();
+        self.blink = None;
+        self.slash = Slash::new();
+        self.drawn_slash = Slash::new();
+        self.cry = None;
+        self.menu = None;
     }
 
     /// The startup's own frame, while it lasts (the ROM's
@@ -1214,14 +1468,16 @@ impl TitleScreen {
             self.game.update(input);
             return;
         }
+        let mut skipped = false;
         if !self.startup.run {
             // `CB2_InitTitleScreen` and the scenes it hands to. The ROM's
-            // `Task_TitleScreenMain` lets A/B/START cut the intro short — the
-            // port's own menu input below does the same, one frame on.
-            let skip = input.is_just_pressed(GbButton::A)
+            // `Task_TitleScreenMain` lets A/B/START cut the intro short (its
+            // `if`/`else` means the press cannot also start the CRY that
+            // frame).
+            skipped = input.is_just_pressed(GbButton::A)
                 || input.is_just_pressed(GbButton::B)
                 || input.is_just_pressed(GbButton::Start);
-            self.startup.tick(&mut self.game, skip);
+            self.startup.tick(&mut self.game, skipped);
             if !self.startup.run {
                 return;
             }
@@ -1247,92 +1503,75 @@ impl TitleScreen {
         }
         self.spawn_timer += 1;
         self.update_embers();
-        if !self.has_save {
-            // No save: START/A goes straight into the new game (the
-            // original never shows a menu without a CONTINUE entry).
-            if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::Start) {
-                // Leaving the title fades its own music out:
-                // `FadeOutBGM(4)` (src/title_screen.c:722-730).
-                self.game.sfx.fade_music(4, false);
-                self.game.start_intro();
-                self.started = true;
+
+        // ---- `TITLESCREENSCENE_CRY`（:708-745）与它递过去的 CB2_InitMainMenu ----
+        if self.menu.is_some() {
+            // `CB2_MainMenu`：菜单自己的任务链。
+            let input = input.clone();
+            let exit = self.menu.as_mut().unwrap().tick(&input);
+            match exit {
+                None => {}
+                Some(crate::main_menu::MenuExit::Continue(state)) => {
+                    self.game.load_save(&state);
+                    self.started = true;
+                }
+                Some(crate::main_menu::MenuExit::NewGame) => {
+                    self.game.start_intro();
+                    self.started = true;
+                }
+                Some(crate::main_menu::MenuExit::BackToTitle) => self.restart_title(),
             }
             return;
         }
-        if !self.menu_open {
-            // Title art + steady PRESS START. START/A opens the full-screen
-            // CONTINUE/NEW GAME page (decomp Task_TitleScreen menu).
-            if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::Start) {
-                self.menu_open = true;
-                self.cursor = 0; // CONTINUE preselected
-            }
-            return;
-        }
-        if input.is_just_pressed(GbButton::B) {
-            self.menu_open = false;
-            return;
-        }
-        let entries = if self.has_save { 2 } else { 1 };
-        if input.is_just_pressed(GbButton::Up) || input.is_just_pressed(GbButton::Down) {
-            self.cursor = (self.cursor + 1) % entries;
-        }
-        if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::Start) {
-            if self.cursor == 0 {
-                // CONTINUE: carry the saved state into the overworld.
-                match crate::storage::read_save() {
-                    Some(Ok(raw)) => match firered_data::SaveState::from_json(&raw) {
-                        Ok(state) => {
-                            self.game.load_save(&state);
-                            self.started = true;
-                            return;
-                        }
-                        Err(e) => {
-                            log::error!("save invalid: {e}");
-                        }
-                    },
-                    Some(Err(e)) => {
-                        log::error!("save unreadable: {e}");
-                    }
-                    None => {
-                        log::warn!("CONTINUE with no save present");
-                    }
+        if let Some(cry) = &mut self.cry {
+            // 画的是上一帧写进缓冲的系数（`CB2_TitleScreenRun` 的尾巴每帧走
+            // 一步 `UpdatePaletteFade`）。
+            self.startup.visible.cry_y = cry.applied_y;
+            let done = cry.tick(&mut self.game, &mut self.slash);
+            if let Some((y, _c, _s)) = cry.fade.step() {
+                if let Some(c) = self.cry.as_mut() {
+                    c.applied_y = Some(y);
                 }
             }
-            // NEW GAME (or a failed CONTINUE load): the intro runs first;
-            // the bedroom loads when it ends.
-            self.game.start_intro();
-            self.started = true;
+            if done {
+                // `LoadGameSave(SAVE_NORMAL)` 的结果：`gSaveFileStatus` 的三档。
+                let status = self.cry.as_mut().and_then(|c| c.save.take());
+                let status = match status {
+                    None | Some(None) => crate::main_menu::SaveFileStatus::Empty,
+                    Some(Some(Ok(state))) => crate::main_menu::SaveFileStatus::Ok(Box::new(state)),
+                    Some(Some(Err(_))) => crate::main_menu::SaveFileStatus::Invalid,
+                };
+                self.menu = Some(crate::main_menu::MainMenu::new(status));
+                self.cry = None;
+            }
+            return;
+        }
+        // `SetTitleScreenScene_Run` 的 case 1（:647-653）：`JOY_NEW(A | START)`
+        // 进 CRY 那一拍。原作那一格写的是 if/else —— 启动幕里被"跳过"吃掉的
+        // 那一下不会顺手把 CRY 也点了，所以这里要挡掉打过跳过的这一帧。
+        if skipped {
+            return;
+        }
+        if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::Start) {
+            self.cry = Some(CryScene::new());
         }
     }
 
     /// Draw the current screen: the four BG layers (the startup's own frames
-    /// and, unchanged, the settled title), the embers over them, the
-    /// CONTINUE/NEW GAME menu page, or the live game once started.
+    /// and, unchanged, the settled title), the embers over them, the main menu
+    /// once the CRY beat has handed over, or the live game once started.
     pub fn draw(&mut self, fb: &mut FrameBuffer) {
         if self.started {
             self.game.draw(fb);
             return;
         }
+        if let Some(menu) = &self.menu {
+            // `CB2_MainMenu`：整屏就是那条 BG0（菜单自己的 tilemap + char 数据）。
+            menu.draw(fb);
+            return;
+        }
         let embers = self.ember_layer();
         self.startup.draw(fb, &embers, &self.drawn_slash);
-        if self.menu_open {
-            // Full-screen menu page, captured from the original: the
-            // CONTINUE page carries the save summary panel, the NEW GAME
-            // page the gray button — selection is the page styling itself.
-            let page = if self.cursor == 0 {
-                include_bytes!("../../../assets/title_menu_continue.bin")
-            } else {
-                include_bytes!("../../../assets/title_menu_new.bin")
-            };
-            blit_rgba(
-                fb,
-                page,
-                GBA_SCREEN_WIDTH as usize,
-                GBA_SCREEN_HEIGHT as usize,
-                0,
-                0,
-            );
-        }
     }
 
     /// Drifting ember particles (`Task_FlameSpawner`) as the OBJ layer's own
@@ -1374,20 +1613,6 @@ impl TitleScreen {
             }
         }
         out
-    }
-}
-
-/// Blit an opaque RGBA buffer 1:1 into the frame buffer.
-fn blit_rgba(fb: &mut FrameBuffer, data: &[u8], w: usize, h: usize, ox: usize, oy: usize) {
-    for y in 0..h {
-        for x in 0..w {
-            let i = (y * w + x) * 4;
-            let px = ox + x;
-            let py = oy + y;
-            if px < GBA_SCREEN_WIDTH as usize && py < GBA_SCREEN_HEIGHT as usize {
-                fb.set_pixel(px as u32, py as u32, Rgba::new(data[i], data[i + 1], data[i + 2], 255));
-            }
-        }
     }
 }
 
@@ -1735,5 +1960,175 @@ mod tests {
             s.tick();
         }
         assert_eq!((s.x, s.state, s.timer), (-32, 0, 540), "past the right edge, park again");
+    }
+    /// 最近的喷火龙叫喊事件（`SfxEvent::name` 对 cry 就是种族名）。
+    fn cries(t: &TitleScreen) -> Vec<&'static str> {
+        t.game
+            .sfx
+            .recent()
+            .iter()
+            .filter(|e| e.source == crate::sfx::SfxSource::Cry)
+            .filter(|e| e.name == "CHARIZARD")
+            .map(|e| e.name)
+            .collect()
+    }
+
+    /// `SetTitleScreenScene_Cry`（src/title_screen.c:708-745）—— 按 A/START 之后
+    /// 的那一拍：**叫喊发生在 case 0**（`PlayCry_Normal(TITLE_SPECIES, 0)`，
+    /// `TITLE_SPECIES` 是 CHARIZARD）、斩击窗口先停用、`data[2]` 数满 90 帧才起
+    /// 白淡出（淡到白、16 步），淡完才把屏幕交给 `CB2_InitMainMenu`。
+    #[test]
+    fn the_cry_beat_plays_between_the_title_and_the_menu() {
+        let g = FireRedGame::new("PalletTown").unwrap();
+        let mut t = TitleScreen::new(g);
+        // 启动幕已经跑完（不然按 A 会被"跳过"吃掉）。
+        t.startup.run = true;
+        // 按 A 之前一声都不叫：原作只在 CRY 那一拍的 case 0 播
+        // （`TitleScreen::new` 从前那一声是放错位置的）。
+        assert_eq!(cries(&t), Vec::<&str>::new(), "the title screen itself never cries");
+        let mut input = InputState::new();
+        input.press(GbButton::A);
+        t.update(&input);
+        assert!(t.cry.is_some(), "A opens TITLESCREENSCENE_CRY");
+        assert_eq!(cries(&t).len(), 0, "…and the RUN case only sets the scene");
+        input.release(GbButton::A);
+        // case 0：叫喊 + 斩击停用 + `data[2] = 0`。
+        t.update(&input);
+        let c = t.cry.as_ref().unwrap();
+        assert_eq!((c.state, c.timer), (1, 0), "case 0 hands to case 1 with data[2] = 0");
+        assert_eq!(cries(&t).len(), 1, "the cry rings out in case 0");
+        assert!(t.slash.deactivate, "DeactivateSlashSprite");
+        // 精灵回调在 port 里这一帧已经走过了（`update` 先跑精灵再跑场景；原作
+        // 是 `RunTasks` 在前、`AnimateSprites` 在后，所以它的 sState 同一帧就
+        // 变 2）。停着不动的精灵一格像素都不盖，差这一帧看不见。
+        t.slash.tick();
+        assert!(t.slash.is_deactivated(), "…and sState becomes 2");
+        // case 1：数满 90 帧期间不淡出。
+        let mut steps: Vec<i32> = Vec::new();
+        let mut fade_at = None;
+        let mut menu_at = None;
+        for i in 2..400 {
+            let before = t.cry.as_ref().map(|c| c.state);
+            t.update(&input);
+            let after = t.cry.as_ref().map(|c| c.state);
+            if after == Some(2) && before == Some(1) {
+                fade_at = Some(i);
+            }
+            if let Some(c) = &t.cry {
+                if let Some(y) = c.applied_y {
+                    if steps.last() != Some(&y) {
+                        steps.push(y);
+                    }
+                }
+            }
+            if t.menu.is_some() {
+                menu_at = Some(i);
+                break;
+            }
+        }
+        // 按 A 是 tick 0，case 0 是 tick 1，case 1 的计数是 tick 2..91：
+        // 90 帧数满之后的那一帧（tick 92）才起白淡出。
+        assert_eq!(fade_at, Some(92), "data[2] counts 90 frames before the fade");
+        // 白淡出：`BeginNormalPaletteFade(…, 0, 0, 16, RGB_WHITE)` —— 系数
+        // 每两帧一步，`BeginNormalPaletteFade` 自己走的那一步（系数 0）算在起跳
+        // 那一帧上。
+        assert_eq!(steps, vec![0, 2, 4, 6, 8, 10, 12, 14, 16], "sixteen steps to white");
+        // 淡完之后还要等 `LoadGameSave` 那一小段（flash 扫描）才轮到主菜单。
+        let menu_at = menu_at.expect("CB2_InitMainMenu");
+        assert!(
+            menu_at >= 92 + 9 * 2 + SAVE_LOAD_FRAMES_EMPTY as usize,
+            "the menu opens after the flash read, not on the fade's last step: {menu_at}"
+        );
+        assert!(t.cry.is_none());
+        // 白淡出那一拍画出来是白的（系数 16 = 整屏白）。
+        let white = steps.last().copied().unwrap();
+        assert_eq!(white, 16);
+    }
+
+    /// `SpriteCallback_Slash` 的 `sDeactivate` 两支（src/title_screen.c:1270-1310）：
+    /// 停在第 0 格（等着）时当场变成 `sState = 2`；正在扫（第 1 格）时要等这一轮
+    /// 飞出屏幕右边才停。
+    #[test]
+    fn the_slash_deactivates_wherever_it_stands() {
+        // 第 0 格：立刻停。
+        let mut s = Slash::new();
+        s.deactivate();
+        s.tick();
+        assert_eq!((s.state, s.invisible), (2, true), "parked: state 2 at once");
+        assert!(s.is_deactivated());
+        // 第 1 格：等飞出去。
+        let mut s = Slash::new();
+        s.timer = 1;
+        s.tick();
+        assert_eq!(s.state, 1, "the sweep is on");
+        s.deactivate();
+        let mut frames = 0;
+        while s.state == 1 {
+            s.tick();
+            frames += 1;
+            assert!(frames < 64, "the sweep ends");
+        }
+        assert_eq!(s.state, 2, "deactivated when it leaves the right edge");
+        assert!(s.invisible);
+        // 没停用的精灵扫完是回左边重来，不是停。
+        let mut s = Slash::new();
+        s.timer = 1;
+        s.tick();
+        while s.state == 1 {
+            s.tick();
+        }
+        assert_eq!((s.state, s.x, s.timer), (0, -32, 540), "…back to the park");
+    }
+
+    /// 主菜单按 B：`Task_ReturnToTileScreen`（src/main_menu.c:525-532）→
+    /// `SetMainCallback2(CB2_InitTitleScreen)` —— 标题屏整条启动链重来一遍
+    /// （`Startup` 回到 init 0、余烬 / 斩击 / PRESS START 全清、
+    /// `TitleScreen_srand(taskId, tOff_Seed, 30840)` 的种子也从零开始）。
+    #[test]
+    fn b_from_the_menu_restarts_the_title_startup() {
+        let g = FireRedGame::new("PalletTown").unwrap();
+        let mut t = TitleScreen::new(g);
+        t.startup.run = true;
+        // A 进 CRY 那一拍，一路跑到主菜单能收输入为止。
+        let mut input = InputState::new();
+        input.press(GbButton::A);
+        t.update(&input);
+        input.release(GbButton::A);
+        for _ in 0..400 {
+            t.update(&input);
+            if t.menu.is_some() {
+                break;
+            }
+        }
+        assert!(t.menu.is_some(), "the menu opens");
+        for _ in 0..40 {
+            t.update(&input);
+        }
+        // B 回标题屏。
+        let mut b = InputState::new();
+        b.press(GbButton::B);
+        t.update(&b);
+        let idle = InputState::new();
+        let mut restarted = false;
+        for _ in 0..60 {
+            t.update(&idle);
+            if t.menu.is_none() {
+                restarted = true;
+                break;
+            }
+        }
+        assert!(restarted, "B hands back to CB2_InitTitleScreen");
+        assert_eq!(
+            (t.startup.init, t.startup.scene, t.startup.state, t.startup.run),
+            (0, Scene::Init, 0, false),
+            "…with the startup from the top"
+        );
+        assert!(t.blink.is_none() && t.embers.is_empty(), "…and the run scene's bits cleared");
+        assert_eq!(t.rng, 30840, "TitleScreen_srand(…, 30840)");
+        // 再跑几十帧：新的启动幕自己会往前走（`gMain.state` 递增）。
+        for _ in 0..12 {
+            t.update(&idle);
+        }
+        assert!(t.startup.init > 0, "the fresh startup ticks");
     }
 }
