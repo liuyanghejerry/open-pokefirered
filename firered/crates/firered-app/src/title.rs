@@ -55,6 +55,17 @@ pub struct TitleScreen {
     drawn_slash: Slash,
     /// `TITLESCREENSCENE_CRY`：按 A/START 之后那一拍。
     cry: Option<CryScene>,
+    /// `TITLESCREENSCENE_RESTART`：计时任务到点之后的五格（`SetTitleScreenScene_Restart`）。
+    restart: Option<RestartScene>,
+    /// `Task_TitleScreenTimer` 的 `data[0]`（`sTitleScreenTimerTaskId != TASK_NONE`
+    /// 时每帧 +1 —— 见 [`TITLE_TIMER_FRAMES`]）。
+    timer: u32,
+    /// 计时任务还在（`sTitleScreenTimerTaskId != TASK_NONE`）。`CB2_InitTitleScreen`
+    /// 的 case 0 把它清掉、case 2 再造一个；到 2700 它自己把 id 清掉。
+    timer_alive: bool,
+    /// RESTART 的 case 4 已经落下：屏幕该交给开机链了（调用方看
+    /// [`TitleScreen::take_boot_restart`]）。
+    boot_restart: bool,
     /// `CB2_InitMainMenu`：CRY 演完之后的主菜单。
     menu: Option<crate::main_menu::MainMenu>,
     /// 菜单交棒之后还画菜单的那一帧（帧号 ≤ 它的都画菜单）：`StartNewGameScene`
@@ -71,6 +82,10 @@ struct BlinkPressStart {
     counter: i32,
     /// `data[1]`: the phase, which also picks the period.
     phase: bool,
+    /// `data[15]`（`:859-863`）：CRY 与 RESTART 各自在淡出开始那一格打上它。
+    end_signal: bool,
+    /// `data[14]`：淡出进行中看到 `data[15]` 就置上，等淡出结束自毁（:819-822）。
+    ending: bool,
 }
 
 /// `SpriteCallback_Slash` (src/title_screen.c:1245-1281): the 64x64 sprite
@@ -711,6 +726,12 @@ struct Visible {
     /// flames use, so it rides on the finished pixel rather than on
     /// [`BgStates`]' two slots.
     cry_y: Option<i32>,
+    /// `SetTitleScreenScene_Restart`'s fade the other way: the same `PALETTES_ALL`
+    /// treatment toward **black** (`BeginNormalPaletteFade(PALETTES_ALL, 3, 0,
+    /// 0x10, RGB_BLACK)`, src/title_screen.c:679). The two are mutually
+    /// exclusive — CRY is entered from the run scene's input, RESTART from the
+    /// timer running out.
+    restart_y: Option<i32>,
 }
 
 /// The BG half of the palette buffer the startup works on: the box art's own
@@ -810,6 +831,7 @@ impl Startup {
                 copy_pal: [0; 16],
                 win: SlideWin0::default(),
                 cry_y: None,
+                restart_y: None,
             },
         }
     }
@@ -829,9 +851,10 @@ impl Startup {
             copy_lit: self.bgs.copy_lit,
             copy_pal: self.bgs.copy_pal,
             win: self.win.unwrap_or_default(),
-            // 标题屏自己的那几拍没有白淡出（CRY 那一拍才有），由
-            // `TitleScreen::update` 在拍子开头填。
+            // 标题屏自己的那几拍没有整屏淡出（CRY 的白、RESTART 的黑才有），
+            // 由 `TitleScreen::update` 在拍子开头填。
             cry_y: self.visible.cry_y,
+            restart_y: self.visible.restart_y,
         };
         match self.init {
             0 => {
@@ -1120,11 +1143,16 @@ impl Startup {
     /// through the gaps between them.
     fn draw(&self, fb: &mut FrameBuffer, embers: &[Option<Rgba>], slash: &Slash) {
         let v = &self.visible;
-        // `SetTitleScreenScene_Cry` 的白淡出（:720-727）把**每一槽**都往白里
-        // 混，所以它落在每个像素上、且在展开之前 —— `BlendPalette` 是在 5bit
-        // 域里算的。系数 0（没有这一拍）时 `blend_entry` 是恒等，老路径一字
-        // 不改。
-        let cry = |c5: u16| blend_entry(c5, RGB_WHITE, v.cry_y.unwrap_or(0));
+        // 场景级的那两种整屏混合：`SetTitleScreenScene_Cry` 往**白**（:720-727）、
+        // `SetTitleScreenScene_Restart` 往**黑**（:679）。两者都是 `PALETTES_ALL`、
+        // 落在每一槽（BG 与 OBJ 都在内）、在 5bit 域里算（`BlendPalette`）。
+        // 没有这一拍时系数 0，`blend_entry` 是恒等，老路径一字不改。
+        let (blend_to, blend_y) = match (v.cry_y, v.restart_y) {
+            (Some(y), _) => (RGB_WHITE, y),
+            (None, Some(y)) => (RGB_BLACK, y),
+            (None, None) => (RGB_BLACK, 0),
+        };
+        let cry = |c5: u16| blend_entry(c5, blend_to, blend_y);
         fb.clear(Rgba::BLACK);
         for y in 0..GBA_SCREEN_HEIGHT as usize {
             let evy = v.scanlines[y] as u32;
@@ -1142,11 +1170,12 @@ impl Startup {
                 }
                 if let Some(c) = embers[screen + x] {
                     // 火焰是 OBJ 精灵，它的调色板槽同样在 `PALETTES_ALL` 里
-                    // （那张掩码只排除 OBJ 槽 12-15），所以也过白淡出 —— 精灵
+                    // （CRY 那张掩码只排除 OBJ 槽 12-15），所以也过整屏混合 —— 精灵
                     // 调色板是 5bit，得先折回来再混，没淡出时原样用。
-                    color = match v.cry_y {
-                        Some(y) => expand_5bit(blend_entry(rgb5(c), RGB_WHITE, y)),
-                        None => c,
+                    color = match (v.cry_y, v.restart_y) {
+                        (Some(y), _) => expand_5bit(blend_entry(rgb5(c), RGB_WHITE, y)),
+                        (None, Some(y)) => expand_5bit(blend_entry(rgb5(c), RGB_BLACK, y)),
+                        (None, None) => c,
                     };
                 }
                 if v.win.shows(2, x) && v.copy_lit {
@@ -1239,6 +1268,9 @@ struct CryScene {
     load_hold: u32,
     /// case 2 已经起过表。
     loading: bool,
+    /// `SignalEndTitleScreenPaletteSomethingTask()` 已经打过（`TitleScreen::update`
+    /// 取走，交给闪动任务）。
+    signalled: bool,
 }
 
 impl CryScene {
@@ -1251,6 +1283,7 @@ impl CryScene {
             save: None,
             load_hold: 0,
             loading: false,
+            signalled: false,
         }
     }
 
@@ -1278,6 +1311,7 @@ impl CryScene {
                     }
                     // `FadeOutBGM(4)`（:725）。
                     game.sfx.fade_music(4, false);
+                    self.signalled = true;
                     self.state += 1;
                 }
             }
@@ -1311,6 +1345,110 @@ impl CryScene {
     }
 }
 
+/// `SetTitleScreenScene_Restart`（src/title_screen.c:667-706）——标题屏静置
+/// `TITLE_TIMER_FRAMES` 之后的那一拍：停掉斩击、整屏淡到**黑**、等 BGM 停、再数
+/// 20 帧，然后 `SetMainCallback2(CB2_InitCopyrightScreenAfterTitleScreen)` 把屏幕
+/// 交回开机链（`SetUpCopyrightScreen()`，src/intro.c:1013-1016）—— 版权页 → GF 幕
+/// → 开场电影 → 标题屏，真机的"演示循环"。
+///
+/// 和 CRY 那一拍的三处不同：淡出往**黑**、`delay = 3`（CRY 是 0）、等的是
+/// `IsNotWaitingForBGMStop()` 而不是 90 帧。
+struct RestartScene {
+    /// `tState`。
+    state: u32,
+    /// `data[2]`：case 3 的 20 帧计数。
+    timer: i32,
+    /// `gPaletteFade`（`BeginNormalPaletteFade(PALETTES_ALL, 3, 0, 0x10, RGB_BLACK)`）。
+    fade: PaletteFade,
+    /// 上一帧真写进缓冲的系数 —— 画的是上一帧的缓冲，所以要和 `fade.y` 分开记
+    /// （`y` 会在 apply 之后的那次调用里先走一步）。
+    applied_y: Option<i32>,
+    /// `FadeOutMapMusic(10)` 之后还剩几帧 `IsNotWaitingForBGMStop()` 才为真
+    /// （见 [`BGM_FADE_STEPS`]）。`None` = 还没起 fade。
+    bgm_stop: Option<u32>,
+    /// `SignalEndTitleScreenPaletteSomethingTask()` 已经打过（`TitleScreen::update`
+    /// 取走，交给闪动任务）。
+    signalled: bool,
+}
+
+impl RestartScene {
+    fn new() -> Self {
+        Self {
+            state: 0,
+            timer: 0,
+            fade: PaletteFade::new(),
+            applied_y: None,
+            bgm_stop: None,
+            signalled: false,
+        }
+    }
+
+    /// `IsNotWaitingForBGMStop()`（src/sound.c:179-190）：`sMapMusicState` 5/6/7
+    /// 都是"还在等 BGM 停"。RESTART 只碰 5 那一条（`FadeOutMapMusic` 写的）。
+    fn bgm_stopped(&self) -> bool {
+        self.bgm_stop.is_none_or(|left| left == 0)
+    }
+
+    /// 一帧（`Task_TitleScreenMain` 走到 `SetTitleScreenScene_Restart`）。返回
+    /// `true` = case 4 办完，`CB2_InitCopyrightScreenAfterTitleScreen` 该上了。
+    fn tick(&mut self, game: &mut FireRedGame, slash: &mut Slash) -> bool {
+        // BGM 的淡出自己数它那 16 × speed 帧（`FadeOutBody` 挂在 VBlank 上）。
+        if let Some(left) = &mut self.bgm_stop {
+            *left = left.saturating_sub(1);
+        }
+        match self.state {
+            0 => {
+                slash.deactivate();
+                self.state += 1;
+            }
+            1 => {
+                if !self.fade.active && slash.is_deactivated() {
+                    // `FadeOutMapMusic(10)`（src/sound.c:143-150）：先把地图音乐
+                    // 淡掉（`sMapMusicState = 5`），`IsNotWaitingForBGMStop()` 到
+                    // BGM 真停下为止都是假。
+                    game.sfx.fade_music(10, false);
+                    self.bgm_stop =
+                        Some(BGM_FADE_STEPS * 10 + MAP_MUSIC_STATE_DELAY);
+                    // `BeginNormalPaletteFade(PALETTES_ALL, 3, 0, 0x10, RGB_BLACK)`
+                    // （:679）：`delay = 3`，所以第一次 apply 要等 4 帧
+                    // （`UpdateNormalPaletteFade` 的 `delayCounter`），整趟 8 步 × 5 帧。
+                    self.fade.arm(PALETTES_ALL, 3, 0, 16, RGB_BLACK);
+                    if let Some((y, _c, _s)) = self.fade.step() {
+                        self.applied_y = Some(y);
+                    }
+                    // `SignalEndTitleScreenPaletteSomethingTask()`（:680、:859-863）：
+                    // 闪动任务在淡出结束之后自毁。
+                    self.signalled = true;
+                    self.state += 1;
+                }
+            }
+            2 => {
+                if self.bgm_stopped() && !self.fade.active {
+                    self.state += 1;
+                }
+            }
+            3 => {
+                // `data[2]` 数到 20（:692-698）。原作在这一格和 case 2 各
+                // `DestroyTask(FindTaskIdByFunc(Task_TitleScreen_BlinkPressStart))`
+                // 一次 —— 端口那只闪动任务在自己的 `data[14]` 上早就自毁了（淡出
+                // 一结束，见 `tick_blink`），这里不用再伸手。
+                self.timer += 1;
+                if self.timer >= 20 {
+                    self.state += 1;
+                }
+            }
+            _ => {
+                // case 4（:700-705）：`HelpSystem_Disable()`、销毁主任务、
+                // `SetMainCallback2(CB2_InitCopyrightScreenAfterTitleScreen)`。
+                // 端口的帮助系统没有可关的开关，主任务就是 `TitleScreen` 自己 ——
+                // 交棒由调用方做（`TitleScreen::take_boot_restart`）。
+                return true;
+            }
+        }
+        false
+    }
+}
+
 /// `PALETTES_ALL`（include/palette.h）：`(1 << 16) - 1` 个 BG 槽加 OBJ 槽。
 const PALETTES_ALL: u32 = 0xFFFFFFFF;
 
@@ -1327,6 +1465,26 @@ const PALETTES_ALL: u32 = 0xFFFFFFFF;
 /// 帧数 —— 见 docs/regression-m851 的对照表。
 const SAVE_LOAD_FRAMES_EMPTY: u32 = 22;
 const SAVE_LOAD_FRAMES_OK: u32 = 30;
+
+/// `Task_TitleScreenTimer`（src/title_screen.c:431-438）：`VBlankCB` 每帧给它的
+/// `data[0]++`（:427-428），到 **2700** 就把 `sTitleScreenTimerTaskId` 清成
+/// `TASK_NONE` 并自毁。`Task_TitleScreenMain`（优先级 4，排在它 2 后面）的
+/// `SetTitleScreenScene_Run` case 1 看见它没了 —— 同一帧 —— 就切
+/// `TITLESCREENSCENE_RESTART`（:651-653）。
+const TITLE_TIMER_FRAMES: u32 = 2700;
+
+/// `FadeOutMapMusic(speed)` → `FadeOutBGM(speed)` → `m4aMPlayFadeOut(&gMPlayInfo_BGM,
+/// speed)`（src/sound.c:143-150、:307-310，src/m4a.c:202-205）之后，BGM 要几帧
+/// 才真的停下来（`IsBGMStopped()`，src/m4a.c:692-760 的 `FadeOutBody`）：
+/// `fadeOV` 从 64 个单位起，每 `speed` 帧降 4 个 ⇒ **16 × speed** 帧之后轨道全停、
+/// 状态位落成 `MUSICPLAYER_STATUS_PAUSE`。speed 10 ⇒ 160 帧 —— RESTART 这一段
+/// 真正的长杆（淡黑的 40 帧早走完了）。
+const BGM_FADE_STEPS: u32 = 64 / 4;
+
+/// `MapMusicMain`（src/sound.c:83-110）挂在主循环的尾巴上、**在 callback2 之后**：
+/// `sMapMusicState` 5 → 0 要等下一帧的任务才看得见 ⇒ `IsNotWaitingForBGMStop()`
+/// 比 BGM 停下来的那一帧再晚一帧。
+const MAP_MUSIC_STATE_DELAY: u32 = 1;
 
 impl TitleScreen {
     pub fn new(game: FireRedGame) -> Self {
@@ -1349,6 +1507,10 @@ impl TitleScreen {
             slash: Slash::new(),
             drawn_slash: Slash::new(),
             cry: None,
+            restart: None,
+            timer: 0,
+            timer_alive: false,
+            boot_restart: false,
             menu: None,
             menu_draw_until: 0,
         }
@@ -1371,8 +1533,34 @@ impl TitleScreen {
         self.slash = Slash::new();
         self.drawn_slash = Slash::new();
         self.cry = None;
+        self.restart = None;
+        self.timer = 0;
+        self.timer_alive = false;
         self.menu = None;
         self.menu_draw_until = 0;
+    }
+
+    /// 把游戏本体交给开机链：调用方拿到就建一份新的
+    /// [`crate::boot::BootScreens`]（从版权页起，且**不做**开机那次的
+    /// `LoadGameSave` / `Sav2_ClearSetDefault` —— 那条路是
+    /// `CB2_InitCopyrightScreenAfterBootup` 才有的，src/intro.c:1002-1010）。
+    /// 这里给 `TitleScreen` 换上一份 `PalletTown` 的空壳：交棒之后调用方立刻把它
+    /// 丢掉，这份壳不会再跑一帧（和 `BootScreens::update` 交出去时同一个写法）。
+    pub fn take_boot_restart(&mut self) -> Option<FireRedGame> {
+        if !self.boot_restart {
+            return None;
+        }
+        self.boot_restart = false;
+        let placeholder = FireRedGame::new("PalletTown").ok()?;
+        Some(std::mem::replace(&mut self.game, placeholder))
+    }
+
+    /// `SignalEndTitleScreenPaletteSomethingTask()`（src/title_screen.c:859-863）：
+    /// 给闪动任务打上 `data[15]` —— 它在淡出结束之后自毁。
+    fn signal_blink_end(&mut self) {
+        if let Some(blink) = self.blink.as_mut() {
+            blink.end_signal = true;
+        }
     }
 
     /// The startup's own frame, while it lasts (the ROM's
@@ -1434,10 +1622,24 @@ impl TitleScreen {
     /// and, when the count reaches the phase's period, flips the text black or
     /// back. Only slot 15 is touched — the layer that carries the copyright
     /// line and the PRESS START text.
-    fn tick_blink(&mut self) {
+    ///
+    /// `fade_active` is `gPaletteFade.active`: once `end_signal` is up (the CRY
+    /// or RESTART beat's `SignalEndTitleScreenPaletteSomethingTask`) the task
+    /// dies with the fade (`if (data[14] && !gPaletteFade.active) DestroyTask`,
+    /// :819-822) — the ROM also re-blends slot 15 by the fade's own `y` when a
+    /// flip lands mid-fade (:851-854); the port does that blend per pixel at
+    /// draw time, so nothing to do here.
+    fn tick_blink(&mut self, fade_active: bool) {
         let Some(blink) = self.blink.as_mut() else {
             return;
         };
+        if blink.end_signal && fade_active {
+            blink.ending = true;
+        }
+        if blink.ending && !fade_active {
+            self.blink = None;
+            return;
+        }
         let period = if blink.phase { 30 } else { 60 };
         blink.counter += 1;
         if blink.counter < period {
@@ -1462,6 +1664,19 @@ impl TitleScreen {
     /// then the overworld takes over.
     pub fn update(&mut self, input: &InputState) {
         self.frame = self.frame.wrapping_add(1);
+        // `VBlankCB` 的 `if (sTitleScreenTimerTaskId != TASK_NONE) data[0]++`
+        // （src/title_screen.c:427-428）：VBlank 在每帧末尾跑，等于下一帧的帧首。
+        // 计时任务造出来的那一帧末尾也要 +1（那一帧的帧首它还不存在）。
+        if self.timer_alive {
+            self.timer += 1;
+            if self.timer >= TITLE_TIMER_FRAMES {
+                // `Task_TitleScreenTimer` 自己：到点就把 id 清成 `TASK_NONE` 并自毁
+                // （:431-438）。它排在主任务（优先级 4）前面，所以主任务**同一帧**就
+                // 看得见 —— 切不切场景由主任务那一格决定（见 `SetTitleScreenScene_Run`
+                // 的 case 1）。
+                self.timer_alive = false;
+            }
+        }
         self.drawn_embers.clear();
         self.drawn_embers.extend_from_slice(&self.embers);
         self.drawn_slash = self.slash;
@@ -1483,17 +1698,61 @@ impl TitleScreen {
                 || input.is_just_pressed(GbButton::B)
                 || input.is_just_pressed(GbButton::Start);
             self.startup.tick(&mut self.game, skipped);
+            // `CreateTask(Task_TitleScreenTimer, 2)`（src/title_screen.c:386）：
+            // case 2 办完的那一帧把计时任务造出来（和主任务同格）。`gMain.state`
+            // 到 3 就是那一格。
+            if self.startup.init >= 3 && !self.timer_alive {
+                self.timer = 0;
+                self.timer_alive = true;
+            }
             if !self.startup.run {
                 return;
             }
         }
         // `SetTitleScreenScene_Run`'s case 0 makes the blink task, and a task
-        // made there ticks for the first time on the frame after.
+        // made there ticks for the first time on the frame after. The blink is
+        // priority 0, so it runs *before* the scene (`Task_TitleScreenMain`, 4)
+        // — including its `gPaletteFade.active` view, which is the one the
+        // previous frame's `UpdatePaletteFade` left behind.
+        let fade_active = self
+            .restart
+            .as_ref()
+            .is_some_and(|r| r.fade.active)
+            || self.cry.as_ref().is_some_and(|c| c.fade.active);
         if self.blink.is_none() {
             self.blink = Some(BlinkPressStart::default());
             self.slash = Slash::new();
         } else {
-            self.tick_blink();
+            self.tick_blink(fade_active);
+        }
+        // ---- `TITLESCREENSCENE_RESTART`（src/title_screen.c:667-706）----
+        // 主任务是 `RunTasks` 里优先级 4 的那只（闪动任务 0 在它前面），而 slash 是
+        // **精灵**、回调跑在 `AnimateSprites`（所有任务之后）—— 所以 case 0 的
+        // `DeactivateSlashSprite` 得挨着同一帧的 `slash.tick()`、并且排在它前面：
+        // case 1 下一帧就问 `IsSlashSpriteDeactivated`。（CRY 那一拍同样晚一帧也
+        // 看不出来 —— 它的 case 1 先等 90 帧。）
+        if self.restart.is_some() {
+            // 画的是上一帧写进缓冲的系数（`CB2_TitleScreenRun` 的尾巴每帧走一步
+            // `UpdatePaletteFade`）。
+            self.startup.visible.restart_y = self.restart.as_ref().and_then(|r| r.applied_y);
+            let handover = {
+                let restart = self.restart.as_mut().unwrap();
+                restart.tick(&mut self.game, &mut self.slash)
+            };
+            let applied = self.restart.as_mut().unwrap().fade.step();
+            if let Some((y, _c, _s)) = applied {
+                self.restart.as_mut().unwrap().applied_y = Some(y);
+            }
+            if handover {
+                // `SetMainCallback2(CB2_InitCopyrightScreenAfterTitleScreen)`
+                // （:703）：屏幕从下一帧起归开机链（版权页那一屏）。这一帧还是
+                // 标题屏自己的最后一帧（已经全黑）。
+                self.boot_restart = true;
+            }
+            if self.restart.as_ref().is_some_and(|r| r.signalled) {
+                self.restart.as_mut().unwrap().signalled = false;
+                self.signal_blink_end();
+            }
         }
         // The slash is a sprite, not a task: `CreateSprite`'s own frame is
         // the first its callback runs on, so it ticks on its first frame too.
@@ -1554,6 +1813,10 @@ impl TitleScreen {
                     c.applied_y = Some(y);
                 }
             }
+            if self.cry.as_ref().is_some_and(|c| c.signalled) {
+                self.cry.as_mut().unwrap().signalled = false;
+                self.signal_blink_end();
+            }
             if done {
                 // `LoadGameSave(SAVE_NORMAL)` 的结果：`gSaveFileStatus` 的三档。
                 let status = self.cry.as_mut().and_then(|c| c.save.take());
@@ -1567,14 +1830,24 @@ impl TitleScreen {
             }
             return;
         }
-        // `SetTitleScreenScene_Run` 的 case 1（:647-653）：`JOY_NEW(A | START)`
-        // 进 CRY 那一拍。原作那一格写的是 if/else —— 启动幕里被"跳过"吃掉的
-        // 那一下不会顺手把 CRY 也点了，所以这里要挡掉打过跳过的这一帧。
+        // 启动幕里被"跳过"吃掉的那一下不会顺手把 CRY 也点了（原作那一格的 if/else）,
+        // 所以要挡掉打过跳过的这一帧。
         if skipped {
             return;
         }
+        // 这一帧的场景就是 RESTART（上面已经走过它那五格），`SetTitleScreenScene_Run`
+        // 的 case 1 不再跑 —— 原作那边 `sSceneFuncs[tSceneNum]` 只认一个。
+        if self.restart.is_some() {
+            return;
+        }
+        // `SetTitleScreenScene_Run` 的 case 1（:647-653）—— 原作那一格是 if/else 链,
+        // 顺序照抄：先 `JOY_NEW(A | START)` 进 CRY，**否则**才看计时任务在不在
+        // （`!FuncIsActiveTask(Task_TitleScreenTimer)`；它到点就把 id 清成
+        // `TASK_NONE`，见 `update` 的开头，主任务同一帧就看得见）。
         if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::Start) {
             self.cry = Some(CryScene::new());
+        } else if !self.timer_alive && self.timer >= TITLE_TIMER_FRAMES {
+            self.restart = Some(RestartScene::new());
         }
     }
 
@@ -1898,19 +2171,19 @@ mod tests {
         let text: Vec<u16> = (1..=5).map(|i| t.startup.bgs.copy_pal[i]).collect();
         assert_eq!(text, lit, "the text starts lit");
         for _ in 0..59 {
-            t.tick_blink();
+            t.tick_blink(false);
         }
         let text: Vec<u16> = (1..=5).map(|i| t.startup.bgs.copy_pal[i]).collect();
         assert_eq!(text, lit, "fifty-nine ticks are still the lit half");
-        t.tick_blink();
+        t.tick_blink(false);
         let text: Vec<u16> = (1..=5).map(|i| t.startup.bgs.copy_pal[i]).collect();
         assert_eq!(text, vec![black; 5], "the sixtieth blanks it");
         for _ in 0..29 {
-            t.tick_blink();
+            t.tick_blink(false);
         }
         let text: Vec<u16> = (1..=5).map(|i| t.startup.bgs.copy_pal[i]).collect();
         assert_eq!(text, vec![black; 5], "the black half runs thirty");
-        t.tick_blink();
+        t.tick_blink(false);
         let text: Vec<u16> = (1..=5).map(|i| t.startup.bgs.copy_pal[i]).collect();
         assert_eq!(text, lit, "…and it comes back at the thirtieth's end");
         // Only the text's own five entries move: the layer's other colours —
@@ -2146,11 +2419,140 @@ mod tests {
             "…with the startup from the top"
         );
         assert!(t.blink.is_none() && t.embers.is_empty(), "…and the run scene's bits cleared");
+        assert!(
+            !t.timer_alive && t.timer == 0 && t.restart.is_none(),
+            "…计时任务也从 CB2_InitTitleScreen 的 case 0 起（`sTitleScreenTimerTaskId = TASK_NONE`）"
+        );
         assert_eq!(t.rng, 30840, "TitleScreen_srand(…, 30840)");
         // 再跑几十帧：新的启动幕自己会往前走（`gMain.state` 递增）。
         for _ in 0..12 {
             t.update(&idle);
         }
         assert!(t.startup.init > 0, "the fresh startup ticks");
+    }
+
+    /// M854：`Task_TitleScreenTimer` 数 VBlank，到 **2700** 就把 id 清掉、自毁；
+    /// `Task_TitleScreenMain` 的 `SetTitleScreenScene_Run` case 1 在**同一帧**看见
+    /// 它没了（计时任务优先级 2 排在主任务 4 前面），切到 `TITLESCREENSCENE_RESTART`。
+    /// 端口的钟从 `CB2_InitTitleScreen` 的 case 2 起（那一帧的末尾 +1）。
+    #[test]
+    fn the_title_timer_hands_over_to_the_restart_at_2700() {
+        let game = FireRedGame::new("PalletTown").unwrap();
+        let mut t = TitleScreen::new(game);
+        t.startup.run = true;
+        t.startup.init = 3;
+        t.blink = Some(BlinkPressStart::default());
+        t.timer_alive = true;
+        t.timer = 0;
+        let idle = InputState::new();
+        for expected in 1..TITLE_TIMER_FRAMES {
+            t.update(&idle);
+            assert_eq!(t.timer, expected, "VBlank 每帧 +1");
+            assert!(t.restart.is_none(), "没到点就不切");
+        }
+        assert!(t.timer_alive, "`sTitleScreenTimerTaskId != TASK_NONE`");
+        t.update(&idle);
+        assert_eq!(t.timer, TITLE_TIMER_FRAMES);
+        assert!(!t.timer_alive, "到点它自己把 id 清掉");
+        assert!(t.restart.is_some(), "主任务同一帧切到 RESTART");
+        assert!(t.cry.is_none(), "不是 CRY 那一拍");
+        assert!(!t.boot_restart && t.take_boot_restart().is_none(), "case 4 还没走完");
+    }
+
+    /// M854：原作那一格是 if/else —— 计时到点那一帧要是按了 A，走的是 CRY
+    /// （`JOY_NEW(A|START)` 那个 `else if` 在 `!FuncIsActiveTask(Task_TitleScreenTimer)`
+    /// 前面，:651-653），RESTART 不会进来。
+    #[test]
+    fn a_press_beats_the_restart_on_the_timers_own_frame() {
+        let game = FireRedGame::new("PalletTown").unwrap();
+        let mut t = TitleScreen::new(game);
+        t.startup.run = true;
+        t.startup.init = 3;
+        t.blink = Some(BlinkPressStart::default());
+        t.timer_alive = true;
+        t.timer = TITLE_TIMER_FRAMES - 1;
+        let mut input = InputState::new();
+        input.press(GbButton::A);
+        t.update(&input);
+        assert_eq!(t.timer, TITLE_TIMER_FRAMES, "计时还是数到了 2700");
+        assert!(!t.timer_alive, "计时任务自己也死了");
+        assert!(t.cry.is_some(), "但这一格走的是 CRY");
+        assert!(t.restart.is_none(), "RESTART 没进来");
+    }
+
+    /// M854：`SetTitleScreenScene_Restart`（src/title_screen.c:667-706）的五格 ——
+    /// 停斩击、`BeginNormalPaletteFade(PALETTES_ALL, 3, 0, 0x10, RGB_BLACK)`（`delay = 3`
+    /// ⇒ 前三帧只数 `delayCounter`、八格每格 5 帧）、`FadeOutMapMusic(10)` 之后等
+    /// BGM 真停（16 × 10 帧 + `MapMusicMain` 那一帧）、`data[2]` 数 20 帧、交棒。
+    #[test]
+    fn the_restart_scene_walks_its_five_states() {
+        use firered_data::cries::CryMode;
+        let _ = CryMode::Normal;
+        let mut game = FireRedGame::new("PalletTown").unwrap();
+        let mut slash = Slash::new();
+        let mut r = RestartScene::new();
+        // case 0：`DeactivateSlashSprite(tSlashSpriteId)`。
+        assert!(!r.tick(&mut game, &mut slash));
+        assert!(slash.deactivate, "case 0 打上停用");
+        assert_eq!(r.state, 1);
+        // 精灵的回调在 `AnimateSprites`（所有任务之后）—— 同一帧的后半段，case 1
+        // 下一帧就问它。
+        slash.tick();
+        assert!(slash.is_deactivated(), "下一帧斩击落在 sState 2");
+        // case 1：起 fade（第一次 apply 还在 `delayCounter` 里）。
+        assert!(!r.tick(&mut game, &mut slash));
+        assert_eq!(r.state, 2);
+        assert!(r.fade.active);
+        assert!(r.signalled, "SignalEndTitleScreenPaletteSomethingTask");
+        assert_eq!(
+            r.bgm_stop,
+            Some(BGM_FADE_STEPS * 10 + MAP_MUSIC_STATE_DELAY),
+            "FadeOutMapMusic(10) 之后 BGM 要 16 × 10 帧才停"
+        );
+        // case 1 那一帧就走了一次 apply（y = 0，屏幕上还看不出来）。
+        assert_eq!(r.applied_y, Some(0), "第一次 apply 的 y 是 0");
+        // 之后每帧一次 `step()`（`CB2_TitleScreenRun` 尾巴的 `UpdatePaletteFade`），
+        // `delay = 3` ⇒ 每 5 帧一格，第五格到 16（整屏黑）。
+        let mut ys = Vec::new();
+        for frame in 0..60 {
+            if let Some((y, _c, _s)) = r.fade.step() {
+                ys.push((frame, y));
+            }
+        }
+        assert_eq!(
+            ys,
+            vec![
+                (4, 2),
+                (9, 4),
+                (14, 6),
+                (19, 8),
+                (24, 10),
+                (29, 12),
+                (34, 14),
+                (39, 16)
+            ],
+            "delay = 3 ⇒ 每 5 帧一格；y 到 16 就是整屏黑"
+        );
+        // case 2：等 `IsNotWaitingForBGMStop() && !gPaletteFade.active`。
+        let mut frames = 0;
+        while r.state == 2 {
+            assert!(!r.tick(&mut game, &mut slash));
+            r.fade.step();
+            frames += 1;
+            assert!(frames < 400, "卡在 case 2");
+        }
+        assert_eq!(frames, BGM_FADE_STEPS * 10 + MAP_MUSIC_STATE_DELAY, "161：BGM 停下的下一帧");
+        assert_eq!(r.state, 3);
+        // case 3：`data[2]` 数 20 帧。
+        let mut n = 0;
+        while r.state == 3 {
+            assert!(!r.tick(&mut game, &mut slash));
+            n += 1;
+            assert!(n <= 20, "case 3 只数 20 帧");
+        }
+        assert_eq!(n, 20, "二十帧");
+        assert_eq!(r.state, 4);
+        // case 4：`SetMainCallback2(CB2_InitCopyrightScreenAfterTitleScreen)`。
+        assert!(r.tick(&mut game, &mut slash), "case 4 交棒");
     }
 }

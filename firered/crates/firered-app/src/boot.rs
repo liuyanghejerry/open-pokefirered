@@ -20,12 +20,24 @@ const FADE_FRAMES: u32 = 16;
 /// 154→170 (its brightness curve is this port's shifted by two frames when the
 /// port starts it at 156).
 const HOLD_UNTIL: u32 = 154;
-/// The screen sits *white* while the notice's graphics load (the ROM's own
-/// frames: fully white through frame 12), and the fade from white runs the
-/// sixteen frames after that — `BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0,
-/// RGB_WHITEALPHA)` in this revision (`REVISION < 0xA`, src/intro.c:936-947),
-/// one unit a frame with the OBJ half carrying the step.
-const COPYRIGHT_SETUP_FRAMES: u32 = 12;
+/// 开机那一路在版权页之前的那一段：`AgbMain` 的初始化（堆、`InitMainCallbacks`、
+/// 声音引擎……），屏幕上还是 `PLTT[0]` 的白。量出来的：真机开局第 1..14 帧全白，
+/// 第 15 帧起才是版权页的淡入 —— 版权页自己的白占 3 帧（见下），所以这一段是 11。
+///
+/// RESTART 那一路**没有**它：`CB2_InitCopyrightScreenAfterTitleScreen()`
+/// （src/intro.c:1013-1016）= `SetUpCopyrightScreen()`，第一帧就是版权页自己的
+/// 第 1 帧（真机 4348 白、4351 就是系数 14）。
+const BOOTUP_FRAMES: u32 = 11;
+/// 版权页自己的"整片白"：`SetUpCopyrightScreen` 的 case 0 把 `PLTT[0]` 写成
+/// `RGB_WHITE`（`REVISION < 0xA` 这一支，src/intro.c:926-937）、VRAM 清 0 ——
+/// 每个像素都是 index 0，白；`LoadCopyrightGraphics` 的调色板（entry 0 = 黑）要
+/// 下一帧才画出来。真机的 RESTART 上白三帧（4348-4350），上一路（开机）白到 14。
+const COPYRIGHT_WHITE_FRAMES: u32 = 3;
+/// 白之后 `BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_WHITEALPHA)` 的
+/// 系数从 16 起，**每两帧降 2**（`UpdateNormalPaletteFade` 的 `objPaletteToggle`：
+/// 一帧 BG、一帧 OBJ，`y` 在 OBJ 那趟之后才步进）⇒ 14、12、…、0 各两帧，共 16 帧。
+/// 真机开局的 15/16 → 223、17/18 → 191、… 就是这个。
+const COPYRIGHT_DESCENT_FRAMES: u32 = 16;
 /// The black beat between the notice and the logo scene: the ROM's
 /// `CB2_SetUpIntro` states (the background, logo and text loads with their
 /// `FreeTempTileDataBuffersIfPossible`/DMA waits) plus `IntroCB_Init`. The
@@ -3038,6 +3050,9 @@ impl Scene3 {
 
 /// Which of the two boot screens owns the frame.
 enum BootPhase {
+    /// `AgbMain` 的初始化那几帧：屏幕上还是 `PLTT[0]` 的白（`BOOTUP_FRAMES`）。
+    /// 开机那一路才有；RESTART 从 [`BootPhase::Copyright`] 直接开始。
+    Bootup { t: u32 },
     Copyright { t: u32 },
     /// `CB2_WaitFadeBeforeSetUpIntro` → `CB2_SetUpIntro` → `IntroCB_Init`: the
     /// screen stays black while the scene's own graphics load.
@@ -3057,13 +3072,29 @@ enum BootPhase {
 pub struct BootScreens {
     game: FireRedGame,
     phase: BootPhase,
+    /// 交棒那一帧画的是**上一屏**的最后一帧：`SetMainCallback2` 只是换回调，
+    /// 屏幕要下一帧才变。RESTART 交出来时上一帧正好是全黑的标题屏（淡黑早就走完
+    /// 了），所以这一帧就是一片黑 —— 真机上 4345（标题屏）之后的 4346 才是版权页。
+    inherited_frame: bool,
 }
 
 impl BootScreens {
     pub fn new(game: FireRedGame) -> Self {
+        Self { game, phase: BootPhase::Bootup { t: 0 }, inherited_frame: false }
+    }
+
+    /// `CB2_InitCopyrightScreenAfterTitleScreen()`（src/intro.c:1013-1016）：
+    /// 标题屏的 `TITLESCREENSCENE_RESTART` 走到 case 4 之后，屏幕从这里重来 ——
+    /// 就是 `SetUpCopyrightScreen()` 本身，**不做**开机那次的
+    /// `ResetMenuAndMonGlobals` / `Save_ResetSaveCounters` / `LoadGameSave` /
+    /// `Sav2_ClearSetDefault` / `SetPokemonCryStereo`（那些在
+    /// `CB2_InitCopyrightScreenAfterBootup` 里，:1002-1010），也没有开机初始化
+    /// 那 11 帧 —— 版权页自己的钟从第 1 帧起。
+    pub fn after_title(game: FireRedGame) -> Self {
         Self {
             game,
-            phase: BootPhase::Copyright { t: 0 },
+            phase: BootPhase::Copyright { t: BOOTUP_FRAMES },
+            inherited_frame: true,
         }
     }
 
@@ -3072,6 +3103,14 @@ impl BootScreens {
     /// (`IntroCB_ExitToTitleScreen`'s hand-over) is the frame the ROM's title
     /// screen is set up on.
     pub fn update(&mut self, _input: &InputState) -> Option<FireRedGame> {
+        self.inherited_frame = false;
+        if let BootPhase::Bootup { t } = &mut self.phase {
+            *t += 1;
+            if *t >= BOOTUP_FRAMES {
+                self.phase = BootPhase::Copyright { t: *t };
+            }
+            return None;
+        }
         if let BootPhase::Copyright { t } = &mut self.phase {
             *t += 1;
             // `case 141` waits the fade out *and then* ends the screen: the
@@ -3161,7 +3200,13 @@ impl BootScreens {
     }
 
     pub fn draw(&self, fb: &mut FrameBuffer) {
+        if self.inherited_frame {
+            // 交棒那一帧：屏幕还是上一屏的（标题屏淡黑之后的黑）。
+            fill(fb, Rgba::BLACK);
+            return;
+        }
         match &self.phase {
+            BootPhase::Bootup { .. } => fill(fb, Rgba::WHITE),
             BootPhase::Copyright { t } => draw_copyright(fb, *t),
             BootPhase::Setup { .. } => fill(fb, Rgba::BLACK),
             BootPhase::GameFreak(gf) => gf.draw(fb),
@@ -3173,6 +3218,10 @@ impl BootScreens {
 }
 
 /// The © notice with the ROM's fade (`SetUpCopyrightScreen`).
+///
+/// `t` 是**开机那一路的帧号**（`BootScreens::new` 的第 1 帧是 1）：版权页自己的钟
+/// 从 `BOOTUP_FRAMES` 之后算，RESTART 那一路（`BootScreens::after_title`）就是
+/// 从版权页自己的第 1 帧起的。
 fn draw_copyright(fb: &mut FrameBuffer, t: u32) {
     fill(fb, Rgba::BLACK);
     let px = art::COPYRIGHT_RGBA;
@@ -3185,24 +3234,29 @@ fn draw_copyright(fb: &mut FrameBuffer, t: u32) {
             fb.set_pixel(x as u32, y as u32, Rgba::new(px[i], px[i + 1], px[i + 2], 255));
         }
     }
+    // 版权页自己的钟。
+    let t = t.saturating_sub(BOOTUP_FRAMES);
     // The palette blend: sixteen units in (t 0..16), a hold, then sixteen out —
     // `BlendPalette`'s own 5-bit white blend (this revision's copyright fade is
     // `RGB_WHITEALPHA`, src/intro.c:936-947).
-    if t <= COPYRIGHT_SETUP_FRAMES {
-        // The screen is white while the notice's graphics load.
+    if t <= COPYRIGHT_WHITE_FRAMES {
+        // The screen is white while the notice's own palette has not landed
+        // yet (`PLTT[0]` = `RGB_WHITE`): every pixel is index 0.
         crate::game::apply_white_fade(fb, FADE_FRAMES as i32);
         return;
     }
-    if t < COPYRIGHT_SETUP_FRAMES + FADE_FRAMES {
-        // …then fades in from that white.
-        crate::game::apply_white_fade(fb, (COPYRIGHT_SETUP_FRAMES + FADE_FRAMES - t) as i32);
+    if t <= COPYRIGHT_WHITE_FRAMES + COPYRIGHT_DESCENT_FRAMES {
+        // …then steps back out of that white, two units every two frames.
+        let step = (t - COPYRIGHT_WHITE_FRAMES + 1) / 2;
+        crate::game::apply_white_fade(fb, (16 - 2 * step) as i32);
         return;
     }
-    if t >= HOLD_UNTIL {
+    if t >= HOLD_UNTIL - BOOTUP_FRAMES {
         // The way out is `BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16,
         // RGB_BLACK)` (`case 140`, src/intro.c:966-970) — *black*, whatever the
         // lead-in's colour was.
-        crate::game::apply_black_fade(fb, ((t - HOLD_UNTIL) as i32).min(FADE_FRAMES as i32));
+        let out = (t - (HOLD_UNTIL - BOOTUP_FRAMES)) as i32;
+        crate::game::apply_black_fade(fb, out.min(FADE_FRAMES as i32));
     }
 }
 
@@ -3233,6 +3287,13 @@ impl dotzuki_renderer::window::GameLoop for Root {
         }
         if let Root::Title(t) = self {
             t.update(input);
+            // `SetTitleScreenScene_Restart` 的 case 4：`SetMainCallback2(
+            // CB2_InitCopyrightScreenAfterTitleScreen)` —— 屏幕从下一帧起从版权页
+            // 重来一遍（`SetUpCopyrightScreen`，不做开机那次的存档手续）。
+            let game = t.take_boot_restart();
+            if let Some(game) = game {
+                *self = Root::Boot(BootScreens::after_title(game));
+            }
         }
     }
 
@@ -3522,7 +3583,17 @@ mod tests {
     fn the_copyright_screen_holds_the_rom_timeline() {
         let mut b = boot();
         let input = InputState::new();
-        for frame in 1..=HOLD_UNTIL + FADE_FRAMES {
+        // `BOOTUP_FRAMES` 帧的开机初始化（屏幕全白）都在 `Bootup` 上，版权页自己
+        // 的钟从它之后算 —— 第 `BOOTUP_FRAMES` 帧的 `update` 就把状态交给版权页
+        // 了（M854：RESTART 那一路没有这一段）。
+        for frame in 1..=BOOTUP_FRAMES - 1 {
+            b.update(&input);
+            assert!(
+                matches!(b.phase, BootPhase::Bootup { .. }),
+                "frame {frame} is still the bootup beats"
+            );
+        }
+        for frame in BOOTUP_FRAMES..=(HOLD_UNTIL + FADE_FRAMES) {
             b.update(&input);
             assert!(
                 matches!(b.phase, BootPhase::Copyright { .. }),
@@ -3535,6 +3606,34 @@ mod tests {
             b.update(&input);
         }
         assert!(matches!(b.phase, BootPhase::GameFreak(_)), "the logo scene");
+    }
+
+    /// M854: RESTART hands back to `CB2_InitCopyrightScreenAfterTitleScreen`
+    /// (`SetUpCopyrightScreen` only) — no bootup beats, no save load. The
+    /// hand-over frame is still the last title frame (black), then the notice's
+    /// own three white frames and the descent out of them, two units a frame
+    /// every other frame: the ROM's 4346/4347-4349/4350.
+    #[test]
+    fn the_restart_boot_starts_on_the_copyright_screen() {
+        let game = FireRedGame::new("PalletTown").unwrap();
+        let mut b = BootScreens::after_title(game);
+        let input = InputState::new();
+        let mut fb = new_fb();
+        b.draw(&mut fb);
+        assert!(all_black(&fb), "the hand-over frame is still the title's");
+        let mut means = Vec::new();
+        for _ in 0..7 {
+            b.update(&input);
+            b.draw(&mut fb);
+            means.push(fb.get_pixel(120, 80).unwrap());
+        }
+        assert_eq!(&means[..3], &[Rgba::WHITE; 3], "three frames of flat white");
+        // 5bit 域里 `0 + ((31 - 0) * 14 >> 4)` = 27，展开就是 222：真机同一个系数
+        // 下整屏均值量到 223.0（`scripts/title_compare.py` 的 restart 层）。
+        assert_eq!(means[3], Rgba::rgb(0xDE, 0xDE, 0xDE), "then the coefficient 14");
+        assert_eq!(means[4], means[3], "each level holds two frames");
+        assert_eq!(means[5], Rgba::rgb(0xBD, 0xBD, 0xBD), "then 12");
+        assert_eq!(means[6], means[5]);
     }
 
     /// The picture is the ROM's own: the © lines' pixels are there, and the

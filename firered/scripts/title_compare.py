@@ -11,6 +11,17 @@ is no checked-in reference frame.
   filled frame, the flash's own; the box art's palette lands its full grey on
   1598). The port is captured with `--boot --frames`, which addresses the whole
   chain by boot frame, and every one of these must match exactly;
+* restart tier — **gated**. `Task_TitleScreenTimer` (src/title_screen.c:431-438)
+  counts 2700 frames of VBlank and then hands the screen to
+  `TITLESCREENSCENE_RESTART` — fade to black, BGM stop, twenty frames, and
+  `CB2_InitCopyrightScreenAfterTitleScreen` from the notice again. The ROM is
+  captured as one burst from `RESTART_SCAN`, the port one CLI run a frame. The
+  ember field is alive until the fade, and the ROM's scan drifts there (M843:
+  a repeated index every ~19 frames), so each side finds *its own* X (the fade's
+  first step) and W (the copyright's first frame) and the frames from W on are
+  compared one by one and must match; the fade's own steps are reported (their
+  levels and their five-frame spacing) rather than gated (the embers' phase is
+  the settled tier's business);
 * settled tier — the drifting ember particles and the slash sprite are a field
   whose phase the port does not reproduce, so single frames are compared as
   medians of nine frames (which is also how the port's baked plate was made)
@@ -48,6 +59,24 @@ STARTUP_FRAMES = [
     1643, 1645, 1648, 1652, 1655, 1660, 1662, 1663, 1664, 1666, 1668, 1670, 1672, 1673, 1674,
     1680, 1690, 1694, 1700, 1710, 1720, 1726,
 ]
+# (restart) 计时到点那一段的扫描窗口：真机的淡黑第一格在 4169、版权页第一帧 4348
+# （量出来的），两端各留一截。
+RESTART_SCAN = (4090, 4400)
+# (restart) 从版权页第一帧起逐帧门控的帧数：那一段没有精灵（`SetUpCopyrightScreen`
+# 的 `ResetSpriteData` 把余烬清了），所以可以要求 0 像素。
+RESTART_GATED_FRAMES = 24
+# (restart) 判"淡黑起跳"的落差：整屏均值掉这么多算一格（真机每格掉 ~10）。
+RESTART_STEP_DROP = 4.0
+# (restart) "版权页第一帧"的整屏均值下限（版权页起手是整片白）。
+RESTART_WHITE_MEAN = 250.0
+# (restart) 端口侧"第二遍 == 第一遍"采样的开机帧：版权页（含淡入淡出）、GF 幕、
+# 开场电影的头尾、标题屏启动幕的头尾与安定之后的几帧（余烬也在内）。
+RESTART_REPLAY_FRAMES = [
+    12, 20, 40, 90, 130, 158, 170, 175, 200, 260, 300, 500, 600, 700, 706, 750,
+    900, 1100, 1300, 1450, 1466, 1476, 1600, 1726, 1800, 2200,
+]
+# 开机那一路在版权页之前的那几帧（`BOOTUP_FRAMES`，屏幕上还是 `PLTT[0]` 的白）。
+BOOTUP_FRAMES = 11
 
 
 def q(path):
@@ -100,6 +129,78 @@ def port_shot(frame, png):
     require(png.exists(), f"no port frame at {frame}")
 
 
+def rom_burst(lo, hi, out, tag, rom):
+    """`wait lo` then one `wait 0; shot` a frame to `hi` — one mGBA run for a
+    whole window (`shot` walks a frame itself, so each shot is the label after
+    the last)."""
+    pngs = [out / f"rom_{tag}_{L}.png" for L in range(lo, hi + 1)]
+    if all(p.exists() for p in pngs):
+        return pngs
+    if not rom.exists():
+        import shutil
+
+        shutil.copy(ROM_BIN, rom)
+    sidecar = ROOT / "tools" / "mgba" / "visual_script.txt"
+    script = out / f"{tag}.txt"
+    log = out / f"{tag}.log"
+    lines = [f"wait {lo}"]
+    for p in pngs:
+        lines += ["wait 0", f"shot {p}"]
+    script.write_text("\n".join(lines) + "\n")
+    sidecar.write_text(f"{script}\n{log}\n")
+    subprocess.run(
+        [str(MGBA), str(rom), "visual.lua"],
+        cwd=str(ROOT / "tools" / "mgba"),
+        check=True,
+        capture_output=True,
+        timeout=900,
+    )
+    require(all(p.exists() for p in pngs), f"the {tag} burst is incomplete")
+    return pngs
+
+
+def frame_mean(png):
+    """The frame's whole-screen mean luma: enough to see a fade step land."""
+    im = Image.open(png).convert("RGB")
+    px = im.get_flattened_data()
+    return sum(sum(c) for c in px) / (len(px) * 3)
+
+
+def fade_start(means):
+    """The first label whose screen dimmed: `RESTART` 的淡黑第一格
+    (`BeginNormalPaletteFade(PALETTES_ALL, 3, 0, 0x10, RGB_BLACK)`)."""
+    labels = sorted(means)
+    for L in labels:
+        if L - 1 in means and means[L - 1] - means[L] >= RESTART_STEP_DROP:
+            return L
+    return None
+
+
+def first_white(means, after):
+    """The copyright's first frame: the screen comes up as a flat white
+    (`PLTT[0] = RGB_WHITE` until `LoadCopyrightGraphics`' palette lands)."""
+    for L in sorted(means):
+        if L > after and means[L] >= RESTART_WHITE_MEAN:
+            return L
+    return None
+
+
+def fade_steps(means, start):
+    """淡黑的八格：从 `start`（第一格）起、到整屏全黑为止，每帧落差 ≥ 4 的那些帧，
+    连同落地后的均值 —— `BeginNormalPaletteFade(PALETTES_ALL, 3, 0, 0x10, RGB_BLACK)`
+    （每格 5 帧：`delay = 3` 的 `delayCounter` 三帧 + `objPaletteToggle` 的两趟）。
+    版权页那一头的白→灰不在这里（它在全黑之后）。"""
+    steps = []
+    for L in sorted(means):
+        if L < start:
+            continue
+        if L - 1 in means and means[L - 1] - means[L] >= RESTART_STEP_DROP:
+            steps.append((L, round(means[L], 1)))
+            if means[L] < 2.0:
+                break
+    return steps
+
+
 def median_image(paths):
     """Per-pixel median of same-sized RGB frames (the ember field cancels)."""
     ims = [q(p) for p in paths]
@@ -123,6 +224,7 @@ def main():
                     help="boot frames of the startup to compare frame for frame")
     ap.add_argument("--skip-startup", action="store_true")
     ap.add_argument("--skip-settled", action="store_true")
+    ap.add_argument("--skip-restart", action="store_true")
     args = ap.parse_args()
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
@@ -155,6 +257,132 @@ def main():
             )
         report["tiers"]["startup"] = startup
         print(json.dumps({"startup": startup}))
+
+    if not args.skip_restart:
+        # 标题屏静置 2700 帧之后的"演示循环"（`TITLESCREENSCENE_RESTART` →
+        # `CB2_InitCopyrightScreenAfterTitleScreen`）。这一段要横跨余烬期，ROM 的
+        # 扫描索引在那儿会漂（M843），所以两侧各自找自己的 X（淡黑第一格）与
+        # W（版权页第一帧），从 W 起逐帧门控；淡黑那八格只报数。
+        lo, hi = RESTART_SCAN
+        rom_pngs = rom_burst(lo, hi, out, "restart", out / "rom.gba")
+        rom_means = {L: frame_mean(p) for L, p in zip(range(lo, hi + 1), rom_pngs)}
+        port_dir = out / "port_restart"
+        port_dir.mkdir(parents=True, exist_ok=True)
+        port_means = {}
+        for L in range(lo, hi + 1):
+            png = port_dir / f"ours_{L}.png"
+            if not png.exists():
+                port_shot(L, png)
+            port_means[L] = frame_mean(png)
+
+        rom_x = fade_start(rom_means)
+        ours_x = fade_start(port_means)
+        require(rom_x is not None, "ROM 侧没找到淡黑的第一格（看看 rom_restart.log）")
+        require(ours_x is not None, "端口侧没找到淡黑的第一格")
+        rom_w = first_white(rom_means, rom_x)
+        ours_w = first_white(port_means, ours_x)
+        require(
+            rom_w is not None and ours_w is not None,
+            "两端没找到版权页的白屏（淡黑之后整屏转白的那一帧）",
+        )
+        rom_steps = fade_steps(rom_means, rom_x)
+        ours_steps = fade_steps(port_means, ours_x)
+        tier = {
+            "rom_x": rom_x,
+            "ours_x": ours_x,
+            "rom_white": rom_w,
+            "ours_white": ours_w,
+            "label_drift": rom_w - ours_w,
+            "rom_fade_to_white": rom_w - rom_x,
+            "ours_fade_to_white": ours_w - ours_x,
+            "rom_steps": rom_steps,
+            "ours_steps": ours_steps,
+            "note": "ROM 的扫描索引在余烬期会漂（M843：每 ~19 帧吞一帧），"
+            "所以淡黑第一格/版权页首帧两端各记各的；`label_drift` = 版权页那一头的"
+            "标号差，也就是这一段累计的重复索引数",
+        }
+        # 淡黑那八格：两边的**帧距**都该是 5（`delay = 3` 的 4 帧 + `objPaletteToggle`
+        # 的另一半），谁多一帧就是相位错。电平（均值）逐格报出来。
+        rom_gaps = [b[0] - a[0] for a, b in zip(rom_steps, rom_steps[1:])]
+        ours_gaps = [b[0] - a[0] for a, b in zip(ours_steps, ours_steps[1:])]
+        tier["rom_step_gaps"] = rom_gaps
+        tier["ours_step_gaps"] = ours_gaps
+        require(
+            len(rom_steps) == len(ours_steps) == 8,
+            f"淡黑的格子数不对：ROM {len(rom_steps)}、端口 {len(ours_steps)}",
+        )
+        require(
+            all(g == 5 for g in ours_gaps),
+            f"端口那八格不是每 5 帧一格：{ours_gaps}",
+        )
+        require(
+            all(5 <= g <= 7 for g in rom_gaps),
+            f"ROM 那八格的帧距超出 5..7（漂移之外的差）：{rom_gaps}",
+        )
+        # 从版权页第一帧起逐帧门控 —— 这一段没有精灵（`ResetSpriteData`）。
+        for k in range(RESTART_GATED_FRAMES):
+            rom_png = out / f"rom_restart_{rom_w + k}.png"
+            ours_png = port_dir / f"ours_{ours_w + k}.png"
+            require(rom_png.exists() and ours_png.exists(), f"第 {k} 帧的两边截图缺一张")
+            n = diff_px(q(rom_png), q(ours_png))
+            tier[str(k)] = {"rom_label": rom_w + k, "ours_frame": ours_w + k, "diff_px": n}
+            if n:
+                failures += 1
+            if k < 4:
+                panel = Image.new("RGB", (240 * 3 + 20, 160), (24, 24, 24))
+                panel.paste(Image.open(rom_png).convert("RGB"), (0, 0))
+                panel.paste(Image.open(ours_png).convert("RGB"), (250, 0))
+                heat = ImageChops.difference(q(rom_png), q(ours_png)).convert("L")
+                panel.paste(
+                    Image.merge("RGB", (heat, Image.new("L", heat.size, 0), Image.new("L", heat.size, 0))),
+                    (500, 0),
+                )
+                panel.resize((panel.width * 2, panel.height * 2), Image.NEAREST).save(
+                    out / f"cmp_restart_{k:02d}.png"
+                )
+        # 第二遍 == 第一遍（端口侧）：`SetMainCallback2` 会把 `gMain.state` 归零，
+        # 每一屏都从自己的状态 0 重来 —— 版权页、GF 幕、开场电影、标题屏的启动幕
+        # 与安定的标题（含余烬：`TitleScreen_srand(…, 30840)` 也是新造的）都该和
+        # 开机那一路一模一样。位移 = 两侧版权页第一帧之差：开机那一路版权页自己
+        # 的第 1 帧是第 12 帧（前面 `BOOTUP_FRAMES` = 11 帧开机初始化）。
+        shift = ours_w - (BOOTUP_FRAMES + 1)
+        replay = {}
+        for f in RESTART_REPLAY_FRAMES:
+            a = out / f"ours_boot_{f}.png"
+            if not a.exists():
+                port_shot(f, a)
+            b = port_dir / f"ours_{f + shift}.png"
+            if not b.exists():
+                port_shot(f + shift, b)
+            n = diff_px(q(a), q(b))
+            replay[str(f)] = n
+            if n:
+                failures += 1
+        tier["replay"] = replay
+        tier["replay_shift"] = shift
+        report["tiers"]["restart"] = tier
+        print(
+            json.dumps(
+                {
+                    "restart": {
+                        "rom_x": rom_x,
+                        "ours_x": ours_x,
+                        "rom_white": rom_w,
+                        "ours_white": ours_w,
+                        "label_drift": rom_w - ours_w,
+                        "fade_to_white": [rom_w - rom_x, ours_w - ours_x],
+                        "steps": [len(rom_steps), len(ours_steps)],
+                        "step_gaps": [rom_gaps, ours_gaps],
+                        "step_means": [[s[1] for s in rom_steps], [s[1] for s in ours_steps]],
+                        "worst_frame_diff": max(
+                            tier[str(k)]["diff_px"] for k in range(RESTART_GATED_FRAMES)
+                        ),
+                        "replay_shift": shift,
+                        "replay_worst": max(replay.values()),
+                    }
+                }
+            )
+        )
 
     if not args.skip_settled:
         # The settled title, embers and all: nine frames a side, medianed.
