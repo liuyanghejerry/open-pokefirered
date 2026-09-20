@@ -1794,6 +1794,98 @@ def back_to_field(g, tries=40):
     raise AssertionError(f"the field never came back: {g.st()['mode']}")
 
 
+@case("party-menu-surf-carries-the-player-onto-the-water")
+def party_menu_surf(s):
+    """秘传技 SURF 从队伍菜单用出来（M847，原作 `SetUpFieldMove_Surf` +
+    `FieldCallback_Surf`，src/party_menu.c:4061-4076 / :4056-4059）：门是
+    「眼前不是急流 + `PartyHasMonWithSurf` + 眼前是能下去的水」
+    （`IsPlayerFacingSurfableFishableWater`），成了就交给 `FldEff_UseSurf`。
+    全程真按键：START → POKéMON → SURF。端口那套冲浪精灵/blob 没建（见
+    `surf_from_party` 的说明），交接就是玩家真的上了眼前那格水；上去以后
+    SURF 那行照原作拒绝（`PartyHasMonWithSurf` 在冲浪时是 FALSE）。"""
+    g = s.g
+    g.cmd(cmd="warp", map="PalletTown", x=7, y=16)
+    g.step(20)
+    g.wait("control_ready", 300)
+    g.cmd(cmd="give_pokemon", species="SQUIRTLE", level=20, moves=["SURF", "TACKLE"])
+    g.cmd(cmd="set_flag", name="FLAG_BADGE05_GET", value=True)  # 第 5 枚（下标 4）
+    g.step(4)
+    # 出生朝向就是南 —— 眼前 (7,17) 是华蓝海岸外的海水（elevation 3 -> 1）。
+    st = g.st()
+    require(st["dir"] == "down", f"the spawn faces the water: {st['dir']}")
+    pick_field_move(g, "SURF")
+    st = g.st()
+    require(st["mode"] == "overworld", f"the page closed onto the water: {st['mode']}")
+    require(
+        (st["x"], st["y"]) == (7, 17),
+        f"`UseSurfEffect_1/4`'s tile in front: {st['x']},{st['y']}",
+    )
+    s.observe("surfed onto the pond")
+    # 已经在冲浪：那行留着页面、人不动（原作 `PARTY_MSG_ALREADY_SURFING`）。
+    pick_field_move(g, "SURF")
+    st = g.st()
+    require(st["mode"] == "menu", f"the surfer keeps the page up: {st['mode']}")
+    require((st["x"], st["y"]) == (7, 17), "and nothing moved")
+    s.observe("already surfing")
+    back_to_field(g)
+    # 走回岸上：`PLAYER_AVATAR_FLAG_SURFING` 落地就清
+    # （`CreateStopSurfingTask`；那条由 game.rs 的单测盯着，这里只量人回到了岸上）。
+    g.d.drive(["up"], frames=24)
+    st = g.st()
+    require((st["x"], st["y"]) == (7, 16), f"back on the beach: {st['x']},{st['y']}")
+    s.observe("back on the beach")
+
+
+@case("party-menu-fly-opens-the-map")
+def party_menu_fly(s):
+    """FLY 从队伍菜单用出来（M847，原作 `SetUpFieldMove_Fly` +
+    `gPartyMenu.exitCallback = CB2_OpenFlyMap`，src/party_menu.c:4099-4107 /
+    :3969-3972）：门只有地图类型（`Overworld_MapTypeAllowsTeleportAndFly`
+    的四种），成了就把页面交给飞行图；在飞行图上 B 回到队伍页
+    （`CB2_ReturnToPartyMenuFromFlyMap` 的 `keepCursorPos`），A 选一个落点
+    就真的飞过去（`SetFlyWarpDestination`）。"""
+    g = s.g
+    g.cmd(cmd="warp", map="MtMoon_1F", x=5, y=5)
+    g.step(20)
+    g.wait("control_ready", 300)
+    g.cmd(cmd="give_pokemon", species="PIDGEY", level=20, moves=["FLY", "TACKLE"])
+    g.cmd(cmd="set_flag", name="FLAG_BADGE03_GET", value=True)  # 第 3 枚（下标 2）
+    g.step(4)
+    # 地下（`MAP_TYPE_UNDERGROUND`）：那行拒绝，页面留着。
+    pick_field_move(g, "FLY")
+    st = g.st()
+    require(st["mode"] == "menu", f"FLY stays refused underground: {st['mode']}")
+    back_to_field(g)
+    # 城镇里：页面交给飞行图。
+    g.cmd(cmd="warp", map="CeruleanCity", x=10, y=10)
+    g.step(20)
+    g.wait("control_ready", 300)
+    pick_field_move(g, "FLY")
+    s.observe("the fly map is up")
+    # B 退回队伍页（`CB2_ReturnToPartyMenuFromFlyMap`），再选一次落点。
+    g.d.press("b")
+    g.step(8)
+    st = g.st()
+    require(
+        (st.get("menu") or {}).get("state") == "party",
+        f"B comes back to the party page: {(st.get('menu') or {}).get('state')}",
+    )
+    g.d.press("b")
+    g.step(8)
+    back_to_field(g)
+    pick_field_move(g, "FLY")
+    # 飞行图上的方向键挪光标（原作的地区图光标），A 确认 = 真的换图。
+    g.d.press("down")
+    g.step(4)
+    g.tap("a")
+    st = g.st()
+    require(
+        st["map"] != "CeruleanCity",
+        f"the destination really warps: still {st['map']}",
+    )
+    s.observe(f"flew to {st['map']}")
+
+
 @case("bedroom-pc-flickers-on-and-opens-the-storage")
 def bedroom_pc(s):
     """The player's bedroom PC (`PalletTown_PlayersHouse_2F_EventScript_PC`,

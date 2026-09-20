@@ -372,6 +372,24 @@ pub const CANT_USE_HERE: &str = "Can't use that here.";
 /// (`DisplayCantUseFlashMessage`, src/party_menu.c:4047-4053).
 pub const ALREADY_IN_USE: &str = "This is in use already.";
 
+/// `PARTY_MSG_CANT_SURF_HERE` → `gText_CantSurfHere` (src/strings.c:316):
+/// SURF's own last fallback (`DisplayCantUseSurfMessage`,
+/// src/party_menu.c:4079-4096).
+pub const CANT_SURF_HERE: &str = "No SURFING here!";
+
+/// `PARTY_MSG_ALREADY_SURFING` → `gText_AlreadySurfing` (src/strings.c:317):
+/// `DisplayCantUseSurfMessage`'s first branch — the player already is on the
+/// water (`TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_SURFING)`).
+pub const ALREADY_SURFING: &str = "You're already SURFING.";
+
+/// `PARTY_MSG_CURRENT_TOO_FAST` → `gText_CurrentIsTooFast` (src/strings.c:328):
+/// the tile in front is `MB_FAST_WATER` — a current, which SURF refuses.
+pub const CURRENT_TOO_FAST: &str = "The current is much too fast!";
+
+/// `PARTY_MSG_ENJOY_CYCLING` → `gText_EnjoyCycling` (src/strings.c:333): the
+/// cycling road's own line (Route 17 / Route 18, `DisplayCantUseSurfMessage`).
+pub const ENJOY_CYCLING: &str = "Let's enjoy cycling!";
+
 /// `gText_ReturnToHealingSpot` (src/strings.c:360, TELEPORT's ask) with the
 /// place filled in — the ROM's `{STR_VAR_1}` is the heal spot's region-map
 /// section name (`GetMapNameGeneric(gStringVar1, mapHeader->regionMapSectionId)`,
