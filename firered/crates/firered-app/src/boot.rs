@@ -172,7 +172,6 @@ pub struct GameFreakScene {
     /// is part of the window's own layer now.
     logo_in_window: bool,
     text_shown: bool,
-    presents: bool,
     band: i32,
     done: bool,
 }
@@ -191,7 +190,6 @@ impl GameFreakScene {
             obj_blend: None,
             logo_in_window: false,
             text_shown: false,
-            presents: false,
             band: 0,
             done: false,
         }
@@ -566,9 +564,12 @@ impl GameFreakScene {
                 }
                 3 => {
                     // The sprite is destroyed and the window's own copy takes
-                    // over; PRESENTS comes up with it.
+                    // over. `GFScene_CreatePresentsSprite()` is
+                    // `#if REVISION >= 1` (src/intro.c:1247-1249): the port's
+                    // target ROM is the 1.0 USA build, and the ROM frames bear
+                    // that out — nothing is drawn between the logo's own beat
+                    // and scene 1's grass (measured at frames 660-760).
                     self.obj_alpha = 0;
-                    self.presents = true;
                     *timer = 0;
                     *state = 4;
                 }
@@ -595,7 +596,6 @@ impl GameFreakScene {
                 6 => {
                     // `ResetSpriteData()`: the sparkles go with it.
                     self.sprites.clear();
-                    self.presents = false;
                     *timer = 0;
                     *state = 7;
                 }
@@ -697,7 +697,10 @@ impl GameFreakScene {
                     }
                 }
                 Sprite::NameSparkle { x, y, anim, anim_t, .. } => {
-                    let frame = ((*anim * 4 + *anim_t / 4).min(7)) as usize;
+                    // Both of the sprite's anims walk the same four 8x8
+                    // frames: the ONCE one stops at the end (the callback
+                    // restarts it), the LOOP one wraps (`sAnim_SparklesSmall_*`).
+                    let frame = ((*anim_t / 4) % 4) as usize;
                     blit_frame(
                         fb,
                         art::GF_SPARKLES_SMALL_RGBA,
@@ -733,30 +736,6 @@ impl GameFreakScene {
                     }
                 }
             }
-        }
-        if self.presents {
-            blit_alpha(
-                fb,
-                art::GF_PRESENTS_RGBA,
-                32,
-                8,
-                88,
-                104,
-                16,
-                top,
-                bottom,
-            );
-            blit_alpha(
-                fb,
-                &art::GF_PRESENTS_RGBA[32 * 4..],
-                32,
-                8,
-                120,
-                104,
-                16,
-                top,
-                bottom,
-            );
         }
     }
 }

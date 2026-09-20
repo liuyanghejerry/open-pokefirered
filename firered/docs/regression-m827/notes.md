@@ -74,3 +74,22 @@ M826 做了版权页，后面照原作是 GAME FREAK 标志那一幕（`src/intr
   打斗），所以现在这一幕演完直接交标题；`Root` 那个 enum 就是给它们留的位置。
 - 标志那一幕的 `MUS_GAME_FREAK` 还没起（`firered_data::sfx` 里没有这条 id 常量，
   音频那条链要先补 id 表）。
+
+
+## 追加（同一轮的收尾核实）
+
+按像素把这一幕的后半段逐帧核了一遍，发现两件事并改掉：
+
+1. **PRESENTS 在这个 ROM 里根本没有**。`GFScene_CreatePresentsSprite()` 是
+   `#if REVISION >= 1`（src/intro.c:1247-1249），端口对照的是 1.0 USA 那版
+   （`firered.sha1`，REVISION 0）。帧证据：第 660 帧 ROM 只剩淡出的字与标志、
+   700 帧带子空着、720 帧直接进第一幕（草的近景）——中间没有任何 PRESENTS。
+   端口的 `presents` 那一路删掉了（代码里留了出处与量测的注释）。
+2. **闪光的两处小错**：名字闪光切到 LOOP 动画后我按"帧号 4..7"取图，超出了那张
+   16x16 四帧表；LOOP 用的是同一组四帧（`sAnim_SparklesSmall_*`）。改掉后
+   第 580/620 帧的残差从 341px 掉到 48px。
+
+改完之后逐帧残差：**200/206/500/700 仍是 0**，580/620 = 48px，420/460/540 约
+660–730px（闪光粒子细节），660/680 约 1300px（标志与文字淡出的最后一拍）。
+下一步：闪光粒子的逐帧核对（`SpriteCB_SparklesSmall_Star/Name`、
+`SpriteCB_SparklesBig`）与标志淡出的最后一拍，然后是开场电影三幕。
