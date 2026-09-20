@@ -1470,6 +1470,17 @@ const SCENE3_STUB_FRAMES: u32 = 491;
 const SCENE3_FIGHT_CALM: u32 = 30;
 const SCENE3_CRY_CROUCH: u32 = 9;
 const SCENE3_CRY_BOUNCE: u32 = 48;
+/// `Scene3_Task_GengarAttack`: the Gengar layer's own arc — `tSinIdx` starts at
+/// 64 and steps back over state 1 (sixteen frames), pauses (state 2, its 14th
+/// frame flags `gengarAttackLanded`), swings forward over state 3 (eight
+/// frames, the swipe sprites and the third animation frame on its 4th) and
+/// returns over state 4 (four frames).
+/// `swipe.png`'s own height (it holds the two 32x64/32x16 blocks the swipe
+/// anims name).
+const SCENE3_SWIPE_SHEET_H: usize = 160;
+const GENGAR_FRAME_NORMAL: i32 = 0;
+const GENGAR_FRAME_ARM_UP: i32 = 2;
+const GENGAR_FRAME_SWIPE: i32 = 3;
 /// The Nidorino's own animation frames (`ANIM_NIDORINO_*` = the sheet's tile
 /// offsets 0/64/128/192/256 = its five 64x64 frames).
 const NIDORINO_NORMAL: usize = 0;
@@ -1539,6 +1550,23 @@ pub struct Scene3 {
     /// `y2`, the two-pixel bob its callbacks ride on.
     anim: usize,
     y2: i32,
+    /// The Gengar's attack task exists (it is created only once the fight's
+    /// state 3 hands over).
+    atk_running: bool,
+    /// `Scene3_Task_GengarAttack`'s own state machine and its sine arc.
+    atk_state: u32,
+    atk_timer: u32,
+    atk_sin: i32,
+    atk_frame: i32,
+    atk_mult_y: i32,
+    atk_mult_x: i32,
+    atk_base_x: i32,
+    /// The two swipe sprites it makes (`CreateGengarSwipeSprites`): their own
+    /// countdowns, the flicker and the anims. Index 0 is the top one.
+    swipe: [Option<(u32, u32)>; 2],
+    /// `gengarAttackLanded`, the flag that hands the fight on to Nidorino's
+    /// recoil.
+    attack_landed: bool,
     /// `SpriteCB_NidorinoCry`'s `sState`/`sStateTimer`/`sBounceTimer`.
     cb_state: u32,
     cb_timer: u32,
@@ -1576,6 +1604,16 @@ impl Scene3 {
             fight_state: 0,
             anim: NIDORINO_NORMAL,
             y2: 0,
+            atk_running: false,
+            atk_state: 0,
+            atk_timer: 0,
+            atk_sin: 64,
+            atk_frame: GENGAR_FRAME_NORMAL,
+            atk_mult_y: 0,
+            atk_mult_x: 0,
+            atk_base_x: 0,
+            swipe: [None, None],
+            attack_landed: false,
             cb_state: 0,
             cb_timer: 0,
             cb_bounce: 0,
@@ -1641,12 +1679,24 @@ impl Scene3 {
                     self.fight_state = 3;
                 }
             }
+            3 => {
+                self.timer += 1;
+                if self.timer > SCENE3_FIGHT_CALM {
+                    // `Scene3_PauseGengarBounce` + `Scene3_StartGengarAttack`.
+                    self.bounce_paused = true;
+                    self.start_gengar_attack();
+                    self.timer = 0;
+                    self.fight_state = 4;
+                }
+            }
             _ => {
-                // The Gengar's attack, the two hops, the swipe and the zooms
-                // are not built yet: the shot holds its idle (the notes).
+                // Nidorino's recoil, its two hops and the zooms are not built
+                // yet: the shot holds its idle (the notes).
                 self.timer += 1;
             }
         }
+        self.gengar_attack_tick();
+        self.swipe_tick();
         self.nidorino_callback();
         self.frames += 1;
         if self.frames >= SCENE3_STUB_FRAMES {
@@ -1680,6 +1730,106 @@ impl Scene3 {
             }
         }
         self.bg_x -= if self.bg_slow { SCENE3_BG_SLOW } else { SCENE3_BG_FAST };
+    }
+
+    /// `Scene3_StartGengarAttack`.
+    fn start_gengar_attack(&mut self) {
+        self.attack_landed = false;
+        self.atk_running = true;
+        self.atk_state = 0;
+        self.atk_timer = 0;
+        self.atk_sin = 64;
+        self.atk_base_x = self.gengar_x;
+    }
+
+    /// `Scene3_Task_GengarAttack` + `Scene3_ApplyGengarAnim`.
+    fn gengar_attack_tick(&mut self) {
+        if !self.atk_running || self.atk_state == 5 {
+            return;
+        }
+        match self.atk_state {
+            0 => {
+                self.atk_frame = GENGAR_FRAME_ARM_UP;
+                self.atk_timer = 0;
+                self.atk_mult_y = 6;
+                self.atk_mult_x = 32;
+                self.atk_state = 1;
+            }
+            1 => {
+                self.atk_sin -= 2;
+                self.atk_timer += 1;
+                if self.atk_timer > 15 {
+                    self.atk_timer = 0;
+                    self.atk_state = 2;
+                }
+            }
+            2 => {
+                self.atk_timer += 1;
+                if self.atk_timer == 14 {
+                    self.attack_landed = true;
+                }
+                if self.atk_timer > 15 {
+                    self.atk_timer = 0;
+                    self.atk_state = 3;
+                }
+            }
+            3 => {
+                self.atk_sin += 8;
+                self.atk_timer += 1;
+                if self.atk_timer == 4 {
+                    self.create_gengar_swipe_sprites();
+                    self.atk_mult_y = 32;
+                    self.atk_mult_x = 48;
+                    self.atk_frame = GENGAR_FRAME_SWIPE;
+                }
+                if self.atk_timer > 7 {
+                    self.atk_timer = 0;
+                    self.atk_state = 4;
+                }
+            }
+            4 => {
+                self.atk_sin -= 8;
+                self.atk_timer += 1;
+                if self.atk_timer > 3 {
+                    self.atk_frame = GENGAR_FRAME_NORMAL;
+                    self.atk_sin = 64;
+                    self.atk_timer = 0;
+                    self.atk_state = 5;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The arc's own X/Y offsets (`Scene3_ApplyGengarAnim`): `xSub` and `ySub`
+    /// in pixels, off the layer's base X and the frame's own Y.
+    fn gengar_arc(&self) -> (i32, i32) {
+        let table = firered_data::trig::sine_table();
+        let x_sub = -((table[(self.atk_sin + 64) as usize] as i32 * self.atk_mult_x) >> 8);
+        let y_sub = self.atk_mult_y
+            - ((table[self.atk_sin as usize] as i32 * self.atk_mult_y) >> 8);
+        (x_sub, y_sub)
+    }
+
+    /// `Scene3_CreateGengarSwipeSprites`: the two swipes at (132, 78) and
+    /// (132, 118), the lower one on its own animation — and `SpriteCB_GengarSwipe`
+    /// keeps flickering each of them until its anim runs out.
+    fn create_gengar_swipe_sprites(&mut self) {
+        self.swipe = [Some((0, 0)), Some((0, 1))];
+    }
+
+    fn swipe_tick(&mut self) {
+        for slot in self.swipe.iter_mut() {
+            let Some((age, _)) = *slot else { continue };
+            let age = age + 1;
+            // `ANIMCMD_FRAME(0, 8), ANIMCMD_FRAME(32, 4), END`: twelve frames.
+            if age > 12 {
+                *slot = None;
+                continue;
+            }
+            let frame = if age <= 8 { 0 } else { 1 };
+            *slot = Some((age, frame));
+        }
     }
 
     /// `Scene3_StartNidorinoCry`.
@@ -1844,16 +1994,28 @@ impl Scene3 {
             );
         }
         // BG0: the animated Gengar layer, in front of that sprite — but `WIN0`
-        // hides it over the left half until it has slid far enough in.
-        let gengar_y = (self.bounce_state * SCENE3_GENGAR_Y_STEP + SCENE3_GENGAR_Y_BASE) >> 8;
+        // hides it over the left half until it has slid far enough in. While
+        // the attack's arc runs, `Scene3_ApplyGengarAnim` owns its frame and
+        // both of its coordinates.
+        let (gengar_x, gengar_y) = if self.atk_running {
+            let (x_sub, y_sub) = self.gengar_arc();
+            (
+                (self.atk_base_x - (x_sub << 8)) >> 8,
+                (((self.atk_frame << 15) + SCENE3_GENGAR_Y_BASE - (y_sub << 8)) >> 8),
+            )
+        } else {
+            (
+                self.gengar_x >> 8,
+                (self.bounce_state * SCENE3_GENGAR_Y_STEP + SCENE3_GENGAR_Y_BASE) >> 8,
+            )
+        };
         for sy in GF_BAND_TOP..GF_BAND_BOTTOM {
             let src_y = (gengar_y + sy).rem_euclid(art::S3_GENGAR_H as i32) as usize;
             for sx in 0..GBA_SCREEN_WIDTH as usize {
                 if self.win0 && (sx as i32) < SCENE3_WIN0_H {
                     continue;
                 }
-                let src_x = ((self.gengar_x >> 8) + sx as i32)
-                    .rem_euclid(art::S3_BG_W as i32) as usize;
+                let src_x = (gengar_x + sx as i32).rem_euclid(art::S3_BG_W as i32) as usize;
                 let i = (src_y * art::S3_BG_W + src_x) * 4;
                 if art::S3_GENGAR_RGBA[i + 3] == 0 {
                     continue;
@@ -1869,6 +2031,34 @@ impl Scene3 {
                     ),
                 );
             }
+        }
+        // `SpriteCB_GengarSwipe`: the two swipes flicker every other frame and
+        // vanish when their anims run out.
+        for (i, slot) in self.swipe.iter().enumerate() {
+            let Some((age, frame)) = *slot else { continue };
+            if age % 2 == 0 {
+                continue;
+            }
+            let (y, fh, sheet_frame) = if i == 0 {
+                (78, 64, frame as usize)
+            } else {
+                // The lower sprite is a 32x16: the sheet's own rows 128 and 144.
+                (118, 16, 8 + frame as usize)
+            };
+            blit_frame(
+                fb,
+                art::S3_SWIPE_RGBA,
+                art::S3_SWIPE_W,
+                SCENE3_SWIPE_SHEET_H,
+                art::S3_SWIPE_W,
+                fh,
+                sheet_frame,
+                132 - art::S3_SWIPE_W as i32 / 2,
+                y - fh as i32 / 2,
+                16,
+                GF_BAND_TOP,
+                GF_BAND_BOTTOM,
+            );
         }
         // The grass clump (OBJ priority 0, in front of everything).
         if let Some(g) = &self.grass {
