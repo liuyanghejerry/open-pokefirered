@@ -163,15 +163,35 @@ struct ShowMonEffect {
 
 /// The toss `UseSurfEffect_2` plays before the show-mon beat
 /// (`MOVEMENT_ACTION_START_ANIM_IN_DIRECTION` over `sAnim_FieldMove`:
-/// 4+4+4+4+8 = 24 frames, the same pose the beat's own init replays).
+/// 4+4+4+4+8 = 24 frames — the beat itself replays nothing here, its own
+/// `CreateFieldEffectShowMon` toss is for the *other* field moves).
 const SURF_TOSS_FRAMES: u32 = 24;
+
+/// The field's own black hold between the page's exit fade and
+/// `FadeInFromBlack` (measured: the ROM is black from +9 to +29 with the
+/// fade-in on +30..+45; the port's page fade ends black at +9 too, so this is
+/// the rest of it).
+const SURF_BLACK_HOLD_FRAMES: u32 = 16;
+
+/// `UseSurfEffect_2`'s wait before the toss — the ROM stands seven frames
+/// (the movement's own settle) before `sAnim_FieldMove` starts.
+const SURF_SETTLE_FRAMES: u32 = 7;
 
 /// `FLDEFF_USE_SURF`'s task (`Task_FldEffUseSurf`, src/field_effect.c:
 /// 2992-3068): the five `UseSurfEffect_*` steps, one a frame.
 struct SurfFieldEffect {
     /// `task->data[0]`: which `UseSurfEffect_*` is running.
     step: u8,
-    /// `UseSurfEffect_2`'s toss still to play.
+    /// The field's own black hold before `FadeInFromBlack` starts: the ROM is
+    /// black from the page's fade-out to frame +29 and its fade-in runs
+    /// +30..+45 (`field_move_probe.lua`'s capture); the port's `Task_Close
+    /// PartyMenu` fade leaves the screen black five frames in, so the rest is
+    /// spelled out here.
+    hold: u32,
+    /// `UseSurfEffect_2`'s wait for the player's movement before the toss
+    /// starts — measured: the ROM stands seven frames, then tosses.
+    wait: u32,
+    /// `UseSurfEffect_2`'s toss still to play (`sAnim_FieldMove`: 4+4+4+4+8).
     toss: u32,
     /// `task->data[15]`: the party slot the page's row named.
     mon: usize,
@@ -182,6 +202,40 @@ struct SurfFieldEffect {
     jump: u32,
     /// `FadeInFromBlack`'s own clock, before the effect proper starts.
     fade: u32,
+}
+
+/// `GetWalkSlowerMovementAction`'s own clock: `UpdateWalkSlowerAnim`
+/// (src/event_object_movement.c:8959-8973) steps one pixel every *other* frame
+/// until `tStepNo > 15` — sixteen pixels over 32 frames, the slowest walk the
+/// ROM has (`sSpeedSlowestStepFuncs`).
+const WATERFALL_STEP_FRAMES: u32 = 32;
+
+/// `FLDEFF_USE_WATERFALL` in flight (`Task_UseWaterfall`, src/field_effect.c:
+/// 1605-1665): the show-mon beat first, then one slow northward step a tile
+/// while the player stands on `MB_WATERFALL`.
+struct WaterfallClimb {
+    /// `task->data[0]`: 0 = `waterfall_1`'s beat, 1 = waiting it out, 2 = the
+    /// walk (`waterfall_3`/`_4`).
+    step: u8,
+    /// Frames left in the current step (`waterfall_4`'s wait).
+    left: u32,
+    /// `task->data[1]`: the party slot `waterfall_1` hands the beat.
+    mon: usize,
+}
+
+/// `CreateStopSurfingTask` (src/field_player_avatar.c:1573-1640): the hop off
+/// the water onto land. `Task_StopSurfingInit` starts
+/// `GetJumpSpecialWithEffectMovementAction(direction)` — the same 32-frame
+/// high-arc jump the ride's mount uses — and `Task_WaitStopSurfing` waits it
+/// out, then swaps the avatar back to the walking sheet, destroys the blob
+/// (`DestroySprite(fieldEffectSpriteId)`) and unlocks the field.
+struct StopSurf {
+    /// `DoJumpSpecialSpriteMovement`'s own countdown (32 frames).
+    left: u32,
+    /// The direction hopped.
+    dir: Direction,
+    /// The land tile the hop lands on.
+    dest: (i32, i32),
 }
 
 /// The water blob (`FLDEFF_SURF_BLOB`, `FldEff_SurfBlob` /
@@ -7018,6 +7072,10 @@ pub(crate) enum ScriptOverlay {
     /// the blob. The field is locked for the whole chain
     /// (`LockPlayerFieldControls` + `FreezeObjectEvents` in `UseSurfEffect_1`).
     Surf,
+    /// `FLDEFF_USE_WATERFALL` (M850): `Task_UseWaterfall` (src/field_effect.c:
+    /// 1605-1665) — the show-mon beat, then one slow walk north a tile for as
+    /// long as the player stands on `MB_WATERFALL`.
+    Waterfall,
     /// `ShowDaycareLevelMenu` (src/daycare.c:1531-1549, M769): the small
     /// "which POKéMON?" list over the field — the two boarded mons and EXIT,
     /// its answer in `gSpecialVar_Result` (the slot, or
@@ -9540,6 +9598,10 @@ pub struct FireRedGame {
     /// `FLDEFF_SURF_BLOB`'s sprite: the foam the surfer rides on, pinned to
     /// the tile the player is standing on once the effect is through.
     pub surf_blob: Option<SurfBlob>,
+    /// `CreateStopSurfingTask`: the hop off the water, in flight.
+    stop_surf: Option<StopSurf>,
+    /// `FLDEFF_USE_WATERFALL`'s own task, in flight.
+    waterfall: Option<WaterfallClimb>,
     /// OPTION text speed (0 SLOW / 1 MID / 2 FAST).
     pub text_speed: u8,
     /// The colour the open dialogue prints in — the speaker's own, from its
@@ -10311,6 +10373,8 @@ money: 3000,
             surf_effect: None,
             player_riding: false,
             surf_blob: None,
+            stop_surf: None,
+            waterfall: None,
             text_speed: 1,
             frame_type: 0,
             speaker_color: firered_data::SpeakerColor::Neutral,
@@ -12164,7 +12228,9 @@ money: 3000,
                 }
                 // `FieldCallback_Waterfall` (`gPostMenuFieldCallback`,
                 // src/party_menu.c:4111-4115): the climb runs once the page's
-                // exit fade has landed.
+                // exit fade has landed, and `gFieldEffectArguments[0]` carries
+                // the slot the row named (the beat's own mon).
+                self.field_effect_args.insert(0, mon as u16);
                 if let Some(m) = self.menu.as_mut() {
                     m.state = crate::battle::MenuState::Party;
                     m.message.clear();
@@ -12277,6 +12343,17 @@ money: 3000,
             Direction::Up => (tx, ty - 1),
             Direction::Left => (tx - 1, ty),
             Direction::Right => (tx + 1, ty),
+        }
+    }
+
+    /// The facing's own `(dx, dy)` — the jumps' one-pixel-per-other-frame
+    /// slides (`DoJumpSpecialSpriteMovement`) nudge by this.
+    fn facing_delta(&self) -> (i32, i32) {
+        match self.actor.facing() {
+            Direction::Down => (0, 1),
+            Direction::Up => (0, -1),
+            Direction::Left => (-1, 0),
+            Direction::Right => (1, 0),
         }
     }
 
@@ -13506,6 +13583,19 @@ money: 3000,
                 }
                 false
             }
+            ScriptOverlay::Waterfall => {
+                // `Task_UseWaterfall` (src/field_effect.c:1613-1665): the beat
+                // runs inside it too, then the crawl's own steps.
+                if self.show_mon.is_some() {
+                    self.tick_show_mon();
+                }
+                let running = self.tick_waterfall();
+                if running || self.show_mon.is_some() {
+                    self.script_overlay = Some(ScriptOverlay::Waterfall);
+                    return true;
+                }
+                false
+            }
             // `Task_HandleDaycareLevelMenuInput` (src/daycare.c:1498-1529): the
             // list's three rows (the two boarded mons, then EXIT at id 5);
             // A answers with the row, the EXIT row and B both answer
@@ -14178,25 +14268,86 @@ money: 3000,
         }
     }
 
-    /// The move WATERFALL climbs with — the port's stand-in for
-    /// `FLDEFF_USE_WATERFALL` (`Task_UseWaterfall`, src/field_effect.c:
-    /// 1636-1682): the ROM walks the player one tile north at a time
-    /// (`GetWalkSlowerMovementAction(DIR_NORTH)`) for as long as the tile
-    /// under him is a waterfall, and stops on the first one that is not. The
-    /// port places him at the top of the column in one go (M303). TRUE when
-    /// there was somewhere to climb to.
-    fn climb_waterfall(&mut self) -> bool {
-        let (tx, ty) = self.actor.tile();
-        let (fx, fy) = (tx, ty - 1);
-        let mut y = fy;
-        while self.map.behavior_at(fx, y) == MB_WATERFALL {
-            y -= 1;
-        }
-        if y < 0 || self.map.is_blocked(fx, y) {
+    /// `FldEff_UseWaterfall`'s creation half (`Task_UseWaterfall`,
+    /// src/field_effect.c:1605-1617): the task takes the party slot the move
+    /// named (`waterfall_1` hands it to the show-mon beat) and the chain runs
+    /// on `[`WaterfallClimb`]`.
+    fn start_waterfall_climb(&mut self) -> bool {
+        if self.waterfall.is_some() {
             return false;
         }
-        self.actor.place(fx, y, Direction::Up);
-        self.on_arrive(fx, y);
+        let slot = self
+            .field_effect_args
+            .get(&0)
+            .copied()
+            .map(usize::from)
+            .unwrap_or(0)
+            .min(self.party.len().saturating_sub(1));
+        self.waterfall = Some(WaterfallClimb {
+            step: 0,
+            left: 0,
+            mon: slot,
+        });
+        self.script_overlay = Some(ScriptOverlay::Waterfall);
+        true
+    }
+
+    /// One frame of `sUseWaterfallFieldEffectFuncs`; `true` while the climb is
+    /// running. `waterfall_0_setup` locks the field, `waterfall_1` starts the
+    /// show-mon beat (the *init* effect — no player toss, unlike `CreateField
+    /// EffectShowMon`'s own), `waterfall_2` waits it out, and `waterfall_3/_4`
+    /// walk one `GetWalkSlowerMovementAction(DIR_NORTH)` step per tile for as
+    /// long as `MetatileBehavior_IsWaterfall` holds under the player — the
+    /// first tile that is not ends it (`UnlockPlayerFieldControls`).
+    fn tick_waterfall(&mut self) -> bool {
+        let Some(mut w) = self.waterfall.take() else {
+            return false;
+        };
+        match w.step {
+            0 => {
+                self.field_effect_args.insert(0, w.mon as u16);
+                self.start_show_mon(None);
+                if let Some(s) = self.show_mon.as_mut() {
+                    // `waterfall_1` starts `FLDEFF_FIELD_MOVE_SHOW_MON_INIT`.
+                    s.toss = 0;
+                }
+                self.script_overlay = Some(ScriptOverlay::Waterfall);
+                w.step = 1;
+            }
+            1 => {
+                // `waterfall_2`: the beat's own frames first.
+                if self.show_mon.is_none() {
+                    w.left = WATERFALL_STEP_FRAMES;
+                    w.step = 2;
+                }
+            }
+            2 => {
+                // `waterfall_3` + `waterfall_4`: `UpdateWalkSlowerAnim` steps
+                // one pixel every other frame — 32 frames a tile — and the
+                // check on arrival decides whether to take another.
+                let elapsed = WATERFALL_STEP_FRAMES - w.left;
+                if elapsed % 2 == 0 {
+                    self.actor.nudge(0.0, -1.0);
+                }
+                w.left -= 1;
+                if w.left == 0 {
+                    // `UpdateWalkSlowerAnim`'s own end: `ShiftStillObjectEvent
+                    // Coords` moves the object onto the tile its pixels
+                    // reached, and `waterfall_4` checks *that* metatile.
+                    let (tx, ty) = self.actor.tile();
+                    self.actor.place(tx, ty - 1, Direction::Up);
+                    if self.map.behavior_at(tx, ty - 1) == MB_WATERFALL {
+                        w.left = WATERFALL_STEP_FRAMES;
+                    } else {
+                        self.waterfall = None;
+                        self.on_arrive(tx, ty - 1);
+                        return false;
+                    }
+                }
+            }
+            _ => {}
+        }
+        self.waterfall = Some(w);
         true
     }
 
@@ -14277,28 +14428,36 @@ money: 3000,
             // in front (`PlayerGetDestCoords` + `MoveCoords`) — the tile the
             // blob is born on and the jump lands on.
             0 => {
-                // `Task_FieldMoveWaitForFade`: `FadeInFromBlack`'s blend — y
-                // runs 16 → 0 two steps every other frame (the ROM's
-                // BG/OBJ alternation), sixteen frames — and then the effect
-                // proper starts.
-                let y = 16 - (e.fade / 2) * 2;
-                self.fade_level = y as f32 / 16.0;
-                e.fade += 1;
-                if y == 0 {
-                    self.fade_level = 0.0;
-                    self.surfing = true;
-                    let (fx, fy) = self.facing_tile();
-                    e.dest = (fx, fy);
-                    e.step = 1;
+                if e.hold > 0 {
+                    // The field is back but the screen is still black: the
+                    // ROM holds it there before `FadeInFromBlack`'s first step.
+                    e.hold -= 1;
+                    self.fade_level = 1.0;
+                } else {
+                    // `Task_FieldMoveWaitForFade`: `FadeInFromBlack`'s blend —
+                    // y runs 16 → 0 two steps every other frame (the ROM's
+                    // BG/OBJ alternation), sixteen frames — and then the effect
+                    // proper starts.
+                    let y = 16 - (e.fade / 2) * 2;
+                    self.fade_level = y as f32 / 16.0;
+                    e.fade += 1;
+                    if y == 0 {
+                        self.fade_level = 0.0;
+                        self.surfing = true;
+                        let (fx, fy) = self.facing_tile();
+                        e.dest = (fx, fy);
+                        e.step = 1;
+                    }
                 }
             }
-            // `UseSurfEffect_2`: the player's toss — `StartPlayerAvatar
-            // SummonMonForFieldMoveAnim` + `MOVEMENT_ACTION_START_ANIM_IN_
-            // DIRECTION`, the same 24 frames the show-mon beat opens with
-            // (`sAnim_FieldMove`). The show-mon beat plays its *own* toss
-            // after this one, so the ROM holds the pose twice in a row.
+            // `UseSurfEffect_2`: a beat of standing (`UseSurfEffect_1` and
+            // this step's wait for the movement), then the player's toss —
+            // `StartPlayerAvatarSummonMonForFieldMoveAnim` + `MOVEMENT_
+            // ACTION_START_ANIM_IN_DIRECTION`, `sAnim_FieldMove`'s 24 frames.
             1 => {
-                if e.toss > 0 {
+                if e.wait > 0 {
+                    e.wait -= 1;
+                } else if e.toss > 0 {
                     e.toss -= 1;
                 } else {
                     e.step = 2;
@@ -14310,6 +14469,12 @@ money: 3000,
                 let slot = e.mon as u16;
                 self.field_effect_args.insert(0, slot);
                 self.start_show_mon(None);
+                // `UseSurfEffect_3` starts the beat's *init* effect, not
+                // `CreateFieldEffectShowMon`: this chain's own toss (the step
+                // above) is the only one, so the beat must not replay it.
+                if let Some(s) = self.show_mon.as_mut() {
+                    s.toss = 0;
+                }
                 // The beat is *inside* this task (`UseSurfEffect_3` waits for
                 // it to leave the active list) — the overlay goes straight
                 // back so the chain keeps running it.
@@ -14324,18 +14489,29 @@ money: 3000,
                     // — the get-on picture with the high arc) and the blob is
                     // created on the destination tile.
                     self.player_riding = true;
-                    e.jump = firered_data::movement::JumpDistance::Normal.frames();
+                    e.jump = firered_data::movement::JumpDistance::Normal.special_frames();
                     self.surf_blob = Some(SurfBlob { tile: e.dest, t: 0 });
                     e.step = 4;
                 }
             }
             4 => {
-                // The jump: one tile down the arc's 16 frames, then the
-                // player owns the tile (`UseSurfEffect_5`'s face-direction).
-                let total = firered_data::movement::JumpDistance::Normal.frames();
+                // The jump (`DoJumpSpecialSpriteMovement`): 32 frames, one
+                // pixel every *other* frame, the high arc read at half speed —
+                // and then the player owns the tile (`UseSurfEffect_5`'s
+                // face-direction).
+                let total = firered_data::movement::JumpDistance::Normal.special_frames();
+                let elapsed = total - e.jump;
+                if elapsed % 2 == 0 {
+                    // `!(sprite->sTimer & 1)` → `Step1`: one pixel every other
+                    // frame (the ROM's `InitJump` puts the *coords* on the
+                    // destination and slides the sprite, which is the same
+                    // screen motion the nudge + camera makes here).
+                    let (dx, dy) = self.facing_delta();
+                    self.actor.nudge(dx as f32, dy as f32);
+                }
+                self.player_jump_z =
+                    firered_data::movement::JumpDistance::Normal.arc_y_special(elapsed);
                 e.jump = e.jump.saturating_sub(1);
-                self.player_jump_z = firered_data::movement::JumpDistance::Normal
-                    .arc_y_high(total - e.jump);
                 if e.jump == 0 {
                     self.player_jump_z = 0;
                     self.actor.place(e.dest.0, e.dest.1, self.actor.facing());
@@ -14368,6 +14544,8 @@ money: 3000,
             .min(self.party.len().saturating_sub(1));
         self.surf_effect = Some(SurfFieldEffect {
             step: 0,
+            hold: SURF_BLACK_HOLD_FRAMES,
+            wait: SURF_SETTLE_FRAMES,
             toss: SURF_TOSS_FRAMES,
             mon: slot,
             dest: self.facing_tile(),
@@ -14456,11 +14634,97 @@ money: 3000,
     /// the player rides one pixel lower while the blob shows the *second*
     /// picture of its pair (`surfBlobSprite->animCmdIndex != 0`); the blob
     /// itself never moves (`sBobDirection` starts at 0 and stays there, the
-    /// ROM's own quirk).
+    /// ROM's own quirk). The stop-surfing hop sets the blob to `BOB_MON_ONLY`
+    /// (`Task_StopSurfingInit`), which leaves the player still.
     fn surf_blob_bob(&self) -> i32 {
+        if self.stop_surf.is_some() {
+            return 0;
+        }
         self.surf_blob
             .as_ref()
             .map_or(0, |b| ((b.t / 48) % 2) as i32)
+    }
+
+    /// `CanStopSurfing` (src/field_player_avatar.c:597-611): surfing, the tile
+    /// one step `dir` away at elevation 3, and nobody standing there — the
+    /// shore's own step up (`COLLISION_STOP_SURFING`).
+    fn can_stop_surfing(&self, dir: Direction) -> bool {
+        if !self.surfing {
+            return false;
+        }
+        let (tx, ty) = self.actor.tile();
+        let (dx, dy) = match dir {
+            Direction::Down => (0, 1),
+            Direction::Up => (0, -1),
+            Direction::Left => (-1, 0),
+            Direction::Right => (1, 0),
+        };
+        let (fx, fy) = (tx + dx, ty + dy);
+        self.map.elevation_at(fx, fy) == 3
+            && !self
+                .npcs
+                .iter()
+                .any(|n| !n.hidden && n.tile() == (fx, fy))
+    }
+
+    /// `CreateStopSurfingTask`: the map's own song comes back, `PLAYER_AVATAR_
+    /// FLAG_SURFING` goes off (on foot instead) and the hop starts — the
+    /// avatar keeps the riding pictures until it lands.
+    fn start_stop_surf(&mut self, dir: Direction) {
+        if !self.can_stop_surfing(dir) {
+            return;
+        }
+        self.surfing = false;
+        self.play_map_music();
+        let (tx, ty) = self.actor.tile();
+        let (dx, dy) = match dir {
+            Direction::Down => (0, 1),
+            Direction::Up => (0, -1),
+            Direction::Left => (-1, 0),
+            Direction::Right => (1, 0),
+        };
+        self.actor.set_facing(dir);
+        self.stop_surf = Some(StopSurf {
+            left: firered_data::movement::JumpDistance::Normal.special_frames(),
+            dir,
+            dest: (tx + dx, ty + dy),
+        });
+    }
+
+    /// One frame of the hop; `true` while it is in flight. The field stays
+    /// locked until the landing (`Task_WaitStopSurfing` unlocks it, swaps the
+    /// avatar back to `PLAYER_AVATAR_GFX_NORMAL` and destroys the blob).
+    fn tick_stop_surf(&mut self) -> bool {
+        let Some(mut s) = self.stop_surf.take() else {
+            return false;
+        };
+        let total = firered_data::movement::JumpDistance::Normal.special_frames();
+        let elapsed = total - s.left;
+        if elapsed % 2 == 0 {
+            // `GetJumpSpecialWithEffectMovementAction` = `InitJumpSpecial` +
+            // `DoJumpSpecialAnim`: the sprite slides a pixel every other frame
+            // while `InitJump`'s own coords shift waits for the landing.
+            let (dx, dy) = match s.dir {
+                Direction::Down => (0, 1),
+                Direction::Up => (0, -1),
+                Direction::Left => (-1, 0),
+                Direction::Right => (1, 0),
+            };
+            self.actor.nudge(dx as f32, dy as f32);
+        }
+        self.player_jump_z =
+            firered_data::movement::JumpDistance::Normal.arc_y_special(elapsed);
+        s.left -= 1;
+        if s.left == 0 {
+            self.player_jump_z = 0;
+            self.player_riding = false;
+            self.surf_blob = None;
+            self.actor.place(s.dest.0, s.dest.1, s.dir);
+            self.on_arrive(s.dest.0, s.dest.1);
+            return false;
+        }
+        self.stop_surf = Some(s);
+        true
     }
 
     /// The player's own picture while riding the water: `sAnimTable_RedGreen
@@ -14483,6 +14747,17 @@ money: 3000,
         self.party
             .iter()
             .any(|m| m.moves.iter().any(|(n, _)| n == "WATERFALL"))
+    }
+
+    /// `checkpartymove MOVE_WATERFALL`'s answer (`ScrCmd_checkpartymove`,
+    /// src/scrcmd.c): the first slot whose moves include it, or `PARTY_SIZE`
+    /// (6) when nobody does — the same reading `checkpartymove` itself uses.
+    fn waterfall_mon_slot(&self) -> u16 {
+        self.party
+            .iter()
+            .position(|m| m.moves.iter().any(|(n, _)| n == "WATERFALL"))
+            .map(|i| i as u16)
+            .unwrap_or(6)
     }
 
     /// SetDefaultFlashLevel (overworld.c:956): a requires_flash map
@@ -21867,6 +22142,7 @@ money: 3000,
             Some(ScriptOverlay::Slots) => Some("slots"),
             Some(ScriptOverlay::ShowMon) => Some("show_mon"),
             Some(ScriptOverlay::Surf) => Some("surf"),
+            Some(ScriptOverlay::Waterfall) => Some("waterfall"),
             Some(ScriptOverlay::DaycareLevel { .. }) => Some("daycare_level"),
             Some(ScriptOverlay::DeleterSummary) => Some("deleter_summary"),
             None => None,
@@ -27224,7 +27500,7 @@ money: 3000,
             let (frame, hflip) = self.ride_frames();
             let sheet = firered_data::maps::SpriteSheet::player_surf();
             let screen_x = self.actor.px().round() as i32 - cam_x;
-            let screen_y = self.actor.py().round() as i32 - cam_y - MT - self.player_jump_z + bob;
+            let screen_y = self.actor.py().round() as i32 - cam_y - MT + self.player_jump_z + bob;
             for fy in 0..PLAYER_FRAME_H {
                 let py = screen_y + fy as i32;
                 if py < 0 || py >= SCREEN_H {
@@ -27259,7 +27535,7 @@ money: 3000,
         // 16×32 sprite: the lower 16px sits on the foot tile, the head extends
         // one tile up. Foot tile renders at (pos - cam); sprite top-left is 16px up.
         let screen_x = self.actor.px().round() as i32 - cam_x;
-        let screen_y = self.actor.py().round() as i32 - cam_y - MT - self.player_jump_z;
+        let screen_y = self.actor.py().round() as i32 - cam_y - MT + self.player_jump_z;
         for fy in 0..PLAYER_FRAME_H {
             let py = screen_y + fy as i32;
             if py < 0 || py >= SCREEN_H {
@@ -27477,7 +27753,7 @@ money: 3000,
             }
             // A jump lifts the sprite (`sprite->y2`) without moving its tile.
             let z = npc.jump_z as f32;
-            self.draw_actor(fb, sheet, frame, hflip, npc.px, npc.py - z, cam_x, cam_y);
+            self.draw_actor(fb, sheet, frame, hflip, npc.px, npc.py + z, cam_x, cam_y);
         }
     }
 
@@ -57738,14 +58014,30 @@ mod tests {
         );
         assert!(!ok.party_has_mon_with_surf(), "nobody can be sent out while surfing");
         // 走回岸上：`CreateStopSurfingTask` 的两件事——旗标落了、地图自己的歌回来
-        // （`Overworld_ChangeMusicToDefault`），于是又肯用 SURF 了。
+        // （`Overworld_ChangeMusicToDefault`），于是又肯用 SURF 了。上去那一下是
+        // `GetJumpSpecialWithEffectMovementAction` 的高弧跳（32 帧，见
+        // `the_stop_surfing_hop_lands_the_walker`）。
         step(&mut ok, GbButton::Up, STEP);
-        assert_eq!(ok.actor.tile(), (7, 16), "back on the beach");
-        assert!(!ok.surfing, "the surfer's flag drops on land");
+        assert!(
+            ok.player_riding && ok.surf_blob.is_some(),
+            "the hop keeps the ride's own art while it is in the air"
+        );
+        assert!(!ok.surfing, "the surfer's flag drops as the hop starts");
         assert_ne!(
             ok.sfx.current_bgm(),
             Some(firered_data::sfx::MUS_SURF),
-            "and the map's own song comes back"
+            "and the map's own song comes back right away"
+        );
+        for _ in 0..60 {
+            if ok.stop_surf.is_none() {
+                break;
+            }
+            idle_frames(&mut ok, 1);
+        }
+        assert_eq!(ok.actor.tile(), (7, 16), "back on the beach");
+        assert!(
+            !ok.player_riding && ok.surf_blob.is_none(),
+            "`Task_WaitStopSurfing`: the walking sheet and `DestroySprite`"
         );
         assert!(ok.party_has_mon_with_surf(), "SURF is usable again");
 
@@ -57812,13 +58104,20 @@ mod tests {
         press(&mut w, GbButton::Up); // face the column (x=17, y=14..20)
         open_mon_menu(&mut w);
         assert_eq!(pick_mon_row(&mut w, "WATERFALL").as_deref(), Some("Can't use that here."));
-        // 冲浪朝北、有徽章、队里有会 WATERFALL 的：页面关掉，人到了柱子顶
-        // （端口的 `FLDEFF_USE_WATERFALL` 替身，见 `climb_waterfall`）。
+        // 冲浪朝北、有徽章、队里有会 WATERFALL 的：页面关掉，`FldEff_UseWater
+        // fall` 的爬升自己走完（放宠那一拍 + 一格 32 帧，见
+        // `waterfall_climbs_with_move`）。
         w.surfing = true;
         open_mon_menu(&mut w);
         pick_mon_row(&mut w, "WATERFALL"); // the row takes over: the page fades first
-        idle_frames(&mut w, 20);
-        assert_eq!(w.actor.tile(), (17, 13), "the ledge above the column");
+        for _ in 0..900 {
+            if w.waterfall.is_none() && w.show_mon.is_none() && w.menu.is_none() {
+                break;
+            }
+            idle_frames(&mut w, 1);
+        }
+        assert_eq!(w.actor.tile(), (17, 13), "the pool above the column");
+        assert!(w.waterfall.is_none(), "the crawl is over");
     }
 
     /// 队伍页上的**场地技说明条**（`ToggleFieldMoveDescriptionWindow`，
@@ -58049,6 +58348,22 @@ mod tests {
         for tag in ["surf_a", "surf_b", "surf_c", "surf_d"] {
             shoot_n(&mut g, &mut fb, &mut log, tag, 61);
         }
+        // `CreateStopSurfingTask` (M850): holding up off the water hops the
+        // player back onto the shore — the ROM's capture holds the key down
+        // and takes 45 + 25 frames from there.
+        let mut held_up = InputState::new();
+        held_up.press(GbButton::Up);
+        for tag in [("stop_surf_a", 45u32), ("stop_surf_b", 25)] {
+            let lo = frame;
+            for _ in 0..tag.1 {
+                held_up.begin_frame();
+                g.update(&held_up);
+                g.draw(&mut fb);
+                std::fs::write(format!("{dir}/port_{frame:05}.rgba"), &fb.data).unwrap();
+                frame += 1;
+            }
+            log.push_str(&format!("{} {lo}..{}\n", tag.0, frame - 1));
+        }
         std::fs::write(format!("{dir}/port_frames.log"), log).unwrap();
     }
 
@@ -58076,12 +58391,26 @@ mod tests {
         }
         assert!(faded, "the page folds away through its own fade");
         let mut toss = 0;
+        let mut settle = 0;
         let mut window = 0;
         let mut ride_from = None;
+        let mut beat_frame = 0;
         for f in 0..400 {
             idle_frames(&mut g, 1);
-            if g.surf_effect.as_ref().is_some_and(|e| e.step == 1) {
-                toss += 1;
+            if let Some(e) = g.surf_effect.as_ref() {
+                if e.step == 1 {
+                    if e.wait > 0 {
+                        settle += 1;
+                    } else if e.toss > 0 {
+                        toss += 1;
+                    }
+                }
+                // `UseSurfEffect_3` starts the beat's *init* effect: the surf
+                // chain's show-mon beat must not replay the player's toss
+                // (`CreateFieldEffectShowMon`'s is for the other field moves).
+                if e.step >= 2 && g.show_mon.as_ref().is_some_and(|s| s.toss > 0) {
+                    beat_frame += 1;
+                }
             }
             if g.show_mon.as_ref().is_some_and(|e| e.open) {
                 window += 1;
@@ -58091,6 +58420,8 @@ mod tests {
             }
         }
         assert!((24..=25).contains(&toss), "`UseSurfEffect_2`'s own toss: {toss}");
+        assert!((7..=8).contains(&settle), "`UseSurfEffect_2`'s own wait: {settle}");
+        assert_eq!(beat_frame, 0, "the beat replays no toss on the surf chain");
         assert!(window > 40, "the show-mon window opened for {window} frames");
         assert!(ride_from.is_some(), "the avatar became the surfer");
         assert_eq!(g.actor.tile(), (7, 17), "the tile in front");
@@ -58150,11 +58481,106 @@ mod tests {
             g.notice.as_deref(),
             Some("A wall of water is crashing down\nwith a mighty roar."),
         );
-        // Teach WATERFALL to the lead and climb.
+        // Teach WATERFALL to the lead: the script's own
+        // `setfieldeffectargument 0, VAR_RESULT` + `msgbox Text_MonUsedWater
+        // fall` + `dofieldeffect FLDEFF_USE_WATERFALL` — the crawl is
+        // `waterfall_3/_4`'s own 32-frame steps, one tile at a time.
         g.party[0].moves.push(("WATERFALL".to_string(), 15));
         press(&mut g, GbButton::A);
-        assert_eq!((g.actor.tile().0, g.actor.tile().1), (17, 13), "climbed to the ledge");
-        assert!(g.notice.as_deref().map(|n| n.contains("Crashing")).unwrap_or(false));
+        assert_eq!(
+            g.notice.as_deref(),
+            Some(format!("{} used WATERFALL.", g.party[0].display_name()).as_str()),
+            "`Text_MonUsedWaterfall`"
+        );
+        assert!(g.waterfall.is_some(), "`Task_UseWaterfall` owns the field");
+        // The beat first (`waterfall_1`/`_2`), then one step a tile: nothing
+        // moves while the beat runs.
+        idle_frames(&mut g, 1);
+        assert!(g.script_overlay_kind() == Some("waterfall"), "the field is locked");
+        assert!(g.show_mon.is_some(), "`waterfall_1` starts the beat");
+        assert_eq!(
+            g.show_mon.as_ref().unwrap().toss,
+            0,
+            "`FLDEFF_FIELD_MOVE_SHOW_MON_INIT` takes no player toss"
+        );
+        let mut tiles = Vec::new();
+        let mut last = g.actor.tile();
+        for f in 0..900 {
+            idle_frames(&mut g, 1);
+            if g.actor.tile() != last {
+                last = g.actor.tile();
+                tiles.push((f, last));
+            }
+            if g.waterfall.is_none() {
+                break;
+            }
+        }
+        // Eight steps: y=21 -> 20 (the column's base) -> … -> 13 (the pool
+        // above), each 32 frames, so the gaps between the tiles are the
+        // cadence (`WATERFALL_STEP_FRAMES`).
+        assert_eq!(
+            tiles.iter().map(|(_, t)| *t).collect::<Vec<_>>(),
+            (13..=20).rev().map(|y| (17, y)).collect::<Vec<_>>(),
+            "one slow tile at a time up the column"
+        );
+        let gaps: Vec<i32> = tiles.windows(2).map(|w| (w[1].0 - w[0].0) as i32).collect();
+        assert!(
+            gaps.iter().all(|g| (31..=33).contains(g)),
+            "`GetWalkSlowerMovementAction`'s own 32 frames a tile: {gaps:?}"
+        );
+        assert_eq!(g.actor.tile(), (17, 13), "stopped above the column");
+        assert!(g.waterfall.is_none() && g.script_overlay_kind().is_none(), "the task ended");
+    }
+
+    /// M850：冲浪下水那一下（`CreateStopSurfingTask`，src/field_player_avatar.c:
+    /// 1573-1640）——`GetJumpSpecialWithEffectMovementAction` 的高弧跳（32 帧、
+    /// 每两帧走 1 像素），落地时换回走路的图、水花销毁、场地解锁。
+    #[test]
+    fn the_stop_surfing_hop_lands_the_walker() {
+        let mut g = game_on("PalletTown", 7, 17);
+        g.party[0].moves.push(("SURF".to_string(), 15));
+        g.set_flag("FLAG_BADGE05_GET");
+        g.surfing = true;
+        g.player_riding = true;
+        g.surf_blob = Some(SurfBlob { tile: (7, 17), t: 0 });
+        g.actor.set_facing(Direction::Down);
+        // A land tile in front (elevation 3) is `CanStopSurfing`'s gate.
+        press(&mut g, GbButton::Up);
+        assert!(g.stop_surf.is_some(), "the hop started instead of a walk");
+        assert!(!g.surfing, "`PLAYER_AVATAR_FLAG_SURFING` goes off at once");
+        assert!(!g.actor.is_moving(), "no walk: the hop replaces the step");
+        let total = firered_data::movement::JumpDistance::Normal.special_frames();
+        assert!(
+            g.stop_surf.as_ref().unwrap().left >= total - 2,
+            "the press' own frames ran, no more: {}",
+            g.stop_surf.as_ref().unwrap().left
+        );
+        // The arc: the high table at half speed, up 4 then 12 then down.
+        // The arc's own samples: every frame the hop is in the air.
+        let mut zs = Vec::new();
+        let mut frames = 0;
+        while g.stop_surf.is_some() {
+            idle_frames(&mut g, 1);
+            frames += 1;
+            zs.push(g.player_jump_z);
+            assert!(frames < 64, "the hop is 32 frames");
+        }
+        assert!((total..=total + 1).contains(&frames), "the hop's own clock: {frames}");
+        assert_eq!(zs[0], -4, "`sJumpY_High`'s first step");
+        assert!(
+            zs.iter().take(16).all(|z| *z <= -4),
+            "the high arc's rise reads the table at half speed: {zs:?}"
+        );
+        assert!(zs.iter().any(|z| *z == -12), "the high arc's apex is -12");
+        assert_eq!(*zs.last().unwrap(), 0, "the last frame is back on the ground");
+        assert_eq!(g.actor.tile(), (7, 16), "landed on the shore");
+        assert!(!g.player_riding, "the walking sheet is back");
+        assert!(g.surf_blob.is_none(), "`DestroySprite(fieldEffectSpriteId)`");
+        assert_ne!(
+            g.sfx.current_bgm(),
+            Some(firered_data::sfx::MUS_SURF),
+            "`Overworld_ChangeMusicToDefault`"
+        );
     }
 
     /// ESCAPE ROPE / DIG: an outdoor->indoor warp records the escape warp
@@ -62340,7 +62766,10 @@ impl FireRedGame {
                                 self.surf_from_party();
                             }
                             crate::battle::MenuAction::WaterfallEffect => {
-                                self.climb_waterfall();
+                                // `FieldCallback_Waterfall` (src/party_menu.c:
+                                // 4112-4115) starts `FLDEFF_USE_WATERFALL` —
+                                // no text at all on this path.
+                                self.start_waterfall_climb();
                             }
                             crate::battle::MenuAction::Save => {
                                 // `StartMenuSaveCallback` → `Task_SaveDialog`
@@ -63062,17 +63491,29 @@ impl FireRedGame {
                 // everything else gets `EventScript_CantUseWaterfall`'s line.
                 // The corpus script is outside the executor (its
                 // `dofieldeffect FLDEFF_USE_WATERFALL` is not one of the
-                // accepted ones), so the port climbs on its own for the first
-                // case and prints the script's own line for the refusal.
+                // accepted ones), so the port hands the effect the slot the
+                // script would have (`setfieldeffectargument 0, VAR_RESULT`)
+                // and prints the script's own "<mon> used WATERFALL." for the
+                // first case, plus the refusal's line for everything else.
                 if self.actor.facing() == Direction::Up {
                     let (fx, fy) = self.facing_tile();
                     if self.map.behavior_at(fx, fy) == MB_WATERFALL {
                         if self.has_flag("FLAG_BADGE07_GET")
                             && self.surfing_north()
                             && self.has_waterfall()
-                            && self.climb_waterfall()
                         {
-                            self.notice = Some("Crashing down the wall of water...".into());
+                            // `setfieldeffectargument 0, VAR_RESULT` — the mon
+                            // `checkpartymove` named, and `Text_MonUsedWater
+                            // fall`'s own line ("{STR_VAR_1} used WATERFALL.").
+                            let slot = self.waterfall_mon_slot();
+                            self.field_effect_args.insert(0, slot);
+                            self.start_waterfall_climb();
+                            let name = self
+                                .party
+                                .get(slot as usize)
+                                .map(|m| m.display_name().to_string())
+                                .unwrap_or_else(|| self.player_name.clone());
+                            self.notice = Some(format!("{name} used WATERFALL."));
                         } else {
                             // `EventScript_CantUseWaterfall` — and the script's
                             // own `checkpartymove MOVE_WATERFALL` jump to
@@ -65355,13 +65796,25 @@ impl FireRedGame {
             }
             None => false,
         };
+        // The stop-surfing hop is the same shape: `CreateStopSurfingTask` locks
+        // the field, so its frames take the step the walk would have had.
+        let stop_surfing = if self.stop_surf.is_some() {
+            self.tick_stop_surf()
+        } else {
+            false
+        };
         // Ledges (M563): `CheckForPlayerAvatarCollision` resolves a held step
         // into a `MB_JUMP_*` tile as `COLLISION_LEDGE_JUMP`, and
         // `PlayerNotOnBikeMoving` answers it with `PlayerJumpLedge(direction)`
         // instead of a walk (src/field_player_avatar.c:478-495, 568-576).
         // Not on the bike: the acro-bike ledge hop is a different path and
         // stays out (`BikeInputHandler`, src/bike.c:170-210).
-        if !airborne && self.movements.is_empty() && !self.bike_riding && !self.actor.is_moving()
+        if !airborne
+            && !stop_surfing
+            && self.stop_surf.is_none()
+            && self.movements.is_empty()
+            && !self.bike_riding
+            && !self.actor.is_moving()
         {
             if let Some(d) = self
                 .player_script_dir
@@ -65369,11 +65822,18 @@ impl FireRedGame {
             {
                 if let Some(land) = self.ledge_hop_landing(self.actor.tile(), d) {
                     self.start_ledge_hop(d, land);
+                } else if self.can_stop_surfing(d) {
+                    // `CheckForObjectEventCollision` resolves the shore's own
+                    // elevation step as `COLLISION_STOP_SURFING`, and
+                    // `PlayerNotOnBikeMoving` answers it with the hopping
+                    // movement instead of a walk (`CanStopSurfing` creates the
+                    // task right there).
+                    self.start_stop_surf(d);
                 }
             }
         }
         // Airborne (the starting frame included): the buttons are off until
-        // the landing.
+        // the landing — the stop-surfing hop locks them the same way.
         // A script that asked for it holds the player too — `lock`/`lockall`,
         // not merely "a script is running": the map's `ON_FRAME` checks and
         // the record signs run while the player keeps walking (M656).
@@ -65381,7 +65841,10 @@ impl FireRedGame {
         // moves the player through the object-event system, which a lock never
         // touches (`sLockFieldControls` stops the pad, src/field_control_avatar.c).
         let forced_step = self.player_script_dir.is_some();
-        let hopping = airborne || self.ledge_hop.is_some();
+        let hopping = airborne
+            || stop_surfing
+            || self.ledge_hop.is_some()
+            || self.stop_surf.is_some();
         // `DoBoulderDust` locks the field for the push's own 16 frames
         // (`gPlayerAvatar.preventStep = TRUE` + `LockPlayerFieldControls`,
         // src/field_player_avatar.c:1424-1425): the pad is dead while the

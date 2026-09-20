@@ -182,6 +182,25 @@ impl JumpDistance {
         }
     }
 
+    /// `DoJumpSpecialSpriteMovement`'s own clock (src/event_object_movement.c:
+    /// 9123-9150): the *special* jump — the one `InitJumpSpecial` sets up,
+    /// which the surf ride's hop onto the water and `CreateStopSurfingTask`'s
+    /// hop back onto land both use — is twice as long as the regular one
+    /// (`duration[] = {0x20, 0x20, 0x40}`) and moves one pixel every *other*
+    /// frame, with the arc read at half speed (`shifts[] = {1, 1, 2}`).
+    pub fn special_frames(self) -> u32 {
+        match self {
+            JumpDistance::Far => 64,
+            _ => 32,
+        }
+    }
+
+    /// The special jump's arc, `i` frames in: the high table, one step every
+    /// other frame (`sprite->sTimer >> 1`, `:9135`).
+    pub fn arc_y_special(self, i: u32) -> i32 {
+        HIGH_ARC[(i >> 1).min(15) as usize]
+    }
+
     /// How many tiles the object crosses. `sJumpInitDisplacements` shifts the
     /// coords one tile when the jump *starts* (`InitJump`,
     /// src/event_object_movement.c:5716-5739), and `sJumpDisplacements`

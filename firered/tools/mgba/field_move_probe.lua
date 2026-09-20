@@ -238,6 +238,37 @@ local function stamp(k, n, g, m, x, y)
   emu:clearKey(k)
 end
 
+-- The overworld camera: BG2's scroll (`REG_BG2HOFS/BG2VOFS`) follows the
+-- avatar one pixel per pixel, and the player's own tile is a fixed point of
+-- that scroll — so a drive can measure *how far* it has walked instead of
+-- guessing frames. (`gSaveBlock1Ptr->pos` is the warp record, not the live
+-- position: a stamped warp leaves it stale.)
+local function cam()
+  return r16(0x04000018) & 0x1FF, r16(0x0400001A) & 0x1FF
+end
+
+local function delta(a, b)
+  local d = (a - b) & 0x1FF
+  if d > 256 then d = d - 512 end
+  return d
+end
+
+-- Hold `key` until the camera has moved `tiles` tiles along `axis` (or `limit`
+-- frames pass), then let the avatar settle.
+local function walk_tiles(key, axis, tiles, limit)
+  local x0, y0 = cam()
+  emu:addKey(key)
+  for _ = 1, (limit or 400) do
+    emu:runFrame()
+    local x, y = cam()
+    local d = (axis == "x") and delta(x, x0) or delta(y, y0)
+    local fwd = (key == C.GBA_KEY.RIGHT or key == C.GBA_KEY.DOWN)
+    if (fwd and d >= tiles * 16) or (not fwd and d <= -tiles * 16) then break end
+  end
+  emu:clearKey(key)
+  frames(12)
+end
+
 local function set_flags(sb1, ids)
   for _, id in ipairs(ids) do
     local a = sb1 + 0xEE0 + math.floor(id / 8)
@@ -420,10 +451,104 @@ local function capture_pass()
   shoot("surf_c", 60)
   shoot("surf_d", 60)
   emit("surf effect done")
+
+  -- 5. `CreateStopSurfingTask`（M850）：从水上跳回岸上那一下。玩家此刻骑在
+  -- (7,17)（水），岸在 (7,16)——按住上，把整段跳拍下来。
+  emit("walk back onto the shore")
+  emu:addKey(C.GBA_KEY.UP)
+  shoot("stop_surf_a", 44)
+  emu:clearKey(C.GBA_KEY.UP)
+  shoot("stop_surf_b", 24)
+  emit("stop surfing done")
+end
+
+-- `M850_MODE=cave`：`FLDEFF_USE_WATERFALL` 的爬升。冰瀑洞入口
+-- （FourIsland_IcefallCave_Entrance，group 1 num 0x6E）的水池在 y=21..25，
+-- 瀑布柱在 x=15..19 / y=14..20，柱脚的水面 (15..19,21) 正对柱子。
+-- 驱动器：从研究所门垫 stamp 到洞里海滩 (10,23) -> 走到水边 -> 队伍页
+-- SURF 行 -> 游到柱子脚下 -> 按 A（`EventScript_Waterfall` 的 YES/NO +
+-- "<mon> used WATERFALL."）-> 整段爬升。
+local function cave_pass()
+  emu:loadStateFile(STATE)
+  frames(60)
+  for _ = 1, 5 do hold(C.GBA_KEY.B, 4); frames(60) end
+  local sb1 = save_block1()
+  local wanted = moves_wanted()
+  local d0 = decode_slot(P)
+  inject_moves(P, wanted)
+  set_flags(sb1, flag_ids())
+  -- 洞外的草地与水面都有野生遭遇（GOLBAT Lv45 逮住过这条驱动）：
+  -- `VAR_REPEL_STEP_COUNT`（0x4020）非零 + 队首等级压过野怪就不会遇敌
+  -- （`IsWildLevelAllowedByRepel`，src/wild_encounter.c:601-621）。
+  emu:write16(sb1 + 0x1000 + 0x4020 * 2, 999)
+  emu:write8(P + 0x54, 100)
+  emu:write16(P + 0x56, 400)
+  emu:write16(P + 0x58, 400)
+  emit("cave fixture: moves + badges + repel (lead lv100)")
+  frames(30)
+  -- 出门：门口的门垫 (16,13) 是 warp 砖，边走边把 warp 记录改写成洞里的
+  -- 海滩 (10,23)。
+  for _ = 1, 10 do stamp(C.GBA_KEY.DOWN, 20, 3, 0, 16, 14) end
+  frames(120)
+  emit("out of the lab")
+  shoot("cave_out", 4)
+  -- 直接落在池子西边的海滩 (12,22)：正东 (13,22) 就是水，冲浪一步就上水面。
+  stamp(C.GBA_KEY.UP, 24, 1, 0x6E, 12, 22)
+  frames(150)
+  emit("at the icefall cave beach")
+  shoot("cave_landing", 8)
+  local cx, cy = cam()
+  emit(string.format("at the water's edge (cam %d,%d)", cx, cy))
+  shoot("cave_shore", 10)
+  -- 野外的 A 就是 `EventScript_UseSurf`："The water is dyed a deep blue…
+  -- Would you like to SURF?"（YES/NO，默认 YES）——比队伍页那条路更直接。
+  emu:addKey(C.GBA_KEY.A); frames(1); emu:clearKey(C.GBA_KEY.A)
+  emit("cave surf ask")
+  shoot("cave_surf_ask", 70)
+  hold(C.GBA_KEY.A, 4); frames(30)          -- YES -> "<mon> used SURF."
+  hold(C.GBA_KEY.A, 4); frames(20)          -- 收掉那条 used 文本
+  emit("cave surf effect")
+  shoot("cave_surf_a", 60)
+  shoot("cave_surf_b", 60)
+  shoot("cave_surf_c", 60)
+  -- 游到柱脚 + 按 A。整段每帧都拍、每帧都记相机，格子就是相机位移算出来的
+  -- （`walk_tiles` 那种按帧数猜的走法在这张图上会走错）。
+  -- 从 (13,22) 冲浪东 3 格到 (16,22)，再北 1 格到 (16,21)：柱子 (16,20)
+  -- 就在眼前。冲浪是 `PlayerWalkFast`（8 帧/格）。
+  emit("navigate")
+  hold(C.GBA_KEY.RIGHT, 26); frames(16)     -- 东 3 格
+  hold(C.GBA_KEY.UP, 10); frames(16)        -- 北 1 格
+  -- A #1 开问句，A #2 = YES，A #3 收掉 "<mon> used WATERFALL."。
+  emu:addKey(C.GBA_KEY.A); frames(1); emu:clearKey(C.GBA_KEY.A)
+  frames(40)
+  hold(C.GBA_KEY.A, 4); frames(30)
+  hold(C.GBA_KEY.A, 4); frames(20)
+  emit("waterfall ask answered")
+  shoot("cave_nav", 20)
+  emit("at the waterfall's foot")
+  shoot("waterfall_ask", 40)
+  -- 整段爬升（8 格 × 32 帧）。
+  emit("waterfall crawl")
+  shoot("waterfall_a", 90)
+  shoot("waterfall_b", 90)
+  shoot("waterfall_c", 90)
+  shoot("waterfall_d", 90)
+  -- 整段爬升（~7 格 × 32 帧）：每 8 帧记一次位置，帧数就是节拍。
+  emit("waterfall crawl")
+  local c0x, c0y = cam()
+  for i = 0, 44 do
+    cx, cy = cam()
+    emit(string.format("  crawl +%d cam-y %d (dy %d)", i * 8, cy, -delta(cy, c0y)))
+    shoot("waterfall_f", 8)
+  end
+  emit("waterfall done")
+  shoot("waterfall_top", 20)
 end
 
 if MODE == "info" then
   info_pass()
+elseif MODE == "cave" then
+  cave_pass()
 else
   capture_pass()
 end
