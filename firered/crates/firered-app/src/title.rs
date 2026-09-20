@@ -49,6 +49,121 @@ pub struct TitleScreen {
     /// runs at the VBlank, before the frame's own updates), the same lag the
     /// BG layers' buffers have.
     drawn_embers: Vec<TitleEmber>,
+    /// `Task_TitleScreen_BlinkPressStart`, made with the run scene.
+    blink: Option<BlinkPressStart>,
+    /// `CreateSlashSprite`'s own sprite, made with the run scene too.
+    slash: Slash,
+    /// The slash as the frame being drawn sees it (the same one-frame OAM lag
+    /// `drawn_embers` has).
+    drawn_slash: Slash,
+}
+
+/// `Task_TitleScreen_BlinkPressStart` (src/title_screen.c:815-857): sixty
+/// frames lit and thirty black, the text flipped by overwriting palette slot
+/// 15's entries 1-5 — with the text's own colours, or `BackgroundPals[6]`.
+#[derive(Default)]
+struct BlinkPressStart {
+    /// `data[0]`.
+    counter: i32,
+    /// `data[1]`: the phase, which also picks the period.
+    phase: bool,
+}
+
+/// `SpriteCallback_Slash` (src/title_screen.c:1245-1281): the 64x64 sprite
+/// `CreateSlashSprite` parks at (-32, 27) and leaves alone for 540 frames.
+///
+/// It is never *drawn*: its OAM mode is `ST_OAM_OBJ_WINDOW`, and
+/// `SetGpuRegsForTitleScreenRun` turns the OBJ window on. The window is what
+/// the run scene's `WINOUT` uses — `WINOUT_WIN01_*` outside it has no
+/// colour-effect bit, `WINOUT_WINOBJ_ALL` inside has — so `BLDCNT`'s
+/// `TGT1_BG0 | LIGHTEN`, `BLDY` 13, lights the wordmark only where the slash
+/// is. Its sweep is what the run scene's own "slash" looks like.
+#[derive(Clone, Copy)]
+struct Slash {
+    /// The sprite's own position: the box's *centre* (a 64x64 square's
+    /// `centerToCornerVec` is (-32, -32)).
+    x: i32,
+    y: i32,
+    /// `sTimer`.
+    timer: i32,
+    /// `sState`: 0 waiting, 1 sweeping.
+    state: u32,
+    /// `invisible`.
+    invisible: bool,
+}
+
+/// `sSlash_Gfx` (`graphics/title_screen/slash.png`): the window's mask, one
+/// byte a pixel, 1 where the sprite has a pixel.
+const SLASH_MASK: &[u8] = include_bytes!("../../../assets/title_slash_mask.bin");
+
+impl Slash {
+    fn new() -> Self {
+        Self {
+            x: -32,
+            y: 27,
+            timer: 540,
+            state: 0,
+            invisible: false,
+        }
+    }
+
+    /// SpriteCallback_Slash. `CreateSprite` leaves `invisible` clear, and the
+    /// parked sprite is off screen anyway — its box is x -64..-1 until the
+    /// timer runs out.
+    fn tick(&mut self) {
+        match self.state {
+            0 => {
+                self.timer -= 1;
+                if self.timer == 0 {
+                    self.invisible = false;
+                    self.state = 1;
+                }
+            }
+            1 => {
+                self.x += 9;
+                if self.x == 67 {
+                    self.y -= 7;
+                }
+                if self.x == 148 {
+                    self.y += 7;
+                }
+                if self.x > GBA_SCREEN_WIDTH as i32 + 32 {
+                    self.invisible = true;
+                    self.x = -32;
+                    self.timer = 540;
+                    self.state = 0;
+                }
+            }
+            // `sState` 2: deactivated, which only the save-clear path asks
+            // for.
+            _ => {}
+        }
+    }
+
+    /// Whether the window covers this screen pixel: the mask's own pixel, in
+    /// a 64x64 box centred on the sprite's position.
+    fn covers(&self, x: i32, y: i32) -> bool {
+        if self.invisible {
+            return false;
+        }
+        let (rx, ry) = (x - (self.x - 32), y - (self.y - 32));
+        if !(0..64).contains(&rx) || !(0..64).contains(&ry) {
+            return false;
+        }
+        SLASH_MASK[(ry * 64 + rx) as usize] != 0
+    }
+}
+
+/// `BLDCNT_EFFECT_LIGHTEN` at `BLDY` = `evy`: every channel rises by `evy`/16
+/// of its distance to white. The registers carry five bits but the increment
+/// is not snapped to them — the ROM's own pixels are the eight-bit result
+/// (`lighten(0) = 207` at `BLDY` 13).
+fn lighten(c: Rgba, evy: u32) -> Rgba {
+    let ch = |v: u8| {
+        let v = v as u32;
+        (v + (255 - v) * evy / 16) as u8
+    };
+    Rgba::new(ch(c.r), ch(c.g), ch(c.b), 255)
 }
 
 /// One drifting ember on the title screen — the decomp's
@@ -64,8 +179,14 @@ struct TitleEmber {
 }
 
 /// Per-frame anim indices of sSpriteAnim_Flame (FIRERED): frame 0 for
-/// 3 frames, then frames 1..9 for 6 frames each.
+/// 3 frames, then frames 1..9 for 6 frames each. `ANIMCMD_FRAME`'s duration
+/// is stored as `duration - 1` and the frame only changes once the counter
+/// has run out, so the frame whose command starts at age `n` is the one on
+/// screen for ages `n + 1 ..` — the indices are the last age *before* the
+/// frame, not the first age of it.
 const EMBER_ANIM_START: [u32; 10] = [0, 3, 9, 15, 21, 27, 33, 39, 45, 51];
+/// The sprite's own life: `ANIMCMD_END` after frame 9's six, so the last
+/// frame it is on screen for is age 57.
 const EMBER_LIFE: u32 = 57;
 /// sFlameXPositions (title_screen.c) — the 15 follower spawn columns.
 const FLAME_X_POSITIONS: [u32; 15] = [4, 16, 26, 32, 48, 200, 216, 224, 232, 60, 76, 92, 108, 128, 144];
@@ -493,6 +614,8 @@ struct Visible {
     /// border's and the copyright line's slots are lit.
     field_lit: bool,
     copy_lit: bool,
+    /// Slot 15's colours as of the frame being drawn.
+    copy_pal: [u16; 16],
     win: SlideWin0,
 }
 
@@ -504,6 +627,10 @@ struct Visible {
 #[derive(Clone, Copy)]
 struct BgStates {
     box_art: BoxPalette,
+    /// Slot 15's colours — `background.pal`, except that
+    /// `Task_TitleScreen_BlinkPressStart` overwrites entries 1-5 to blink the
+    /// PRESS START text.
+    copy_pal: [u16; 16],
     /// `ShowBg(0)` has run.
     logo_shown: bool,
     logo_y: Option<i32>,
@@ -514,8 +641,13 @@ struct BgStates {
 impl BgStates {
     /// `DmaFill16(3, 0, PLTT, PLTT_SIZE)`.
     fn black() -> Self {
+        let mut copy_pal = [0u16; 16];
+        for (i, c) in copy_pal.iter_mut().enumerate() {
+            *c = pal5(BG_PAL, i);
+        }
         Self {
             box_art: BoxPalette::black(),
+            copy_pal,
             logo_shown: false,
             logo_y: None,
             field_lit: false,
@@ -581,6 +713,7 @@ impl Startup {
                 logo_fade: None,
                 field_lit: false,
                 copy_lit: false,
+                copy_pal: [0; 16],
                 win: SlideWin0::default(),
             },
         }
@@ -599,6 +732,7 @@ impl Startup {
             logo_fade: self.bgs.logo_y,
             field_lit: self.bgs.field_lit,
             copy_lit: self.bgs.copy_lit,
+            copy_pal: self.bgs.copy_pal,
             win: self.win.unwrap_or_default(),
         };
         match self.init {
@@ -805,13 +939,14 @@ impl Startup {
                     // (0x10000 << CreateBlankSprite())`: every BG slot but the
                     // box art's and the two background layers' (those are
                     // already lit and never fade again), plus the blank
-                    // sprite's own OBJ palette — which the port has no buffer
-                    // for, so its index is left at zero.
+                    // sprite's own OBJ palette (`IndexOfSpritePaletteTag(
+                    // PAL_TAG_SLASH)` — the second `sSpritePals` entry, index
+                    // 1), which the port has no buffer for.
                     self.bgs.logo_shown = true;
                     self.bgs.logo_y = Some(16);
                     let slots = PALETTES_BG & !(1 << 13) & !(1 << 14) & !(1 << 15);
                     self.fade
-                        .begin(&mut self.bgs, slots | (0x10000 << 0), 1, 16, 0, RGB_SWEEP);
+                        .begin(&mut self.bgs, slots | (0x10000 << 1), 1, 16, 0, RGB_SWEEP);
                     // `CpuCopy16(gGraphics_TitleScreen_BoxArtMonPals,
                     // &gPlttBufferUnfaded[BG_PLTT_ID(13)], …)`: the box art's
                     // own colours come back, then fade down from 15.
@@ -885,7 +1020,7 @@ impl Startup {
     /// (BG3 is priority 3 too and the OBJ wins the tie) and are hidden by
     /// BG2, BG1 and BG0 — which is why the settled screen's flames only show
     /// through the gaps between them.
-    fn draw(&self, fb: &mut FrameBuffer, embers: &[Option<Rgba>]) {
+    fn draw(&self, fb: &mut FrameBuffer, embers: &[Option<Rgba>], slash: &Slash) {
         let v = &self.visible;
         fb.clear(Rgba::BLACK);
         for y in 0..GBA_SCREEN_HEIGHT as usize {
@@ -906,7 +1041,7 @@ impl Startup {
                 if v.win.shows(2, x) && v.copy_lit {
                     let i = COPY_ART[row + (x + v.win.bg2_offset()) % LAYER_W] as usize;
                     if i != 0 {
-                        color = expand_5bit(pal5(BG_PAL, i));
+                        color = expand_5bit(v.copy_pal[i]);
                     }
                 }
                 let i = BOX_ART[row + x] as usize;
@@ -930,6 +1065,9 @@ impl Startup {
                         Some(y) => expand_5bit(blend_entry(pal5(LOGO_ART_PAL, i), RGB_SWEEP, y)),
                         None => Rgba::BLACK,
                     };
+                    if slash.covers(x as i32, y as i32) {
+                        color = lighten(color, 13);
+                    }
                 }
                 fb.set_pixel(x as u32, y as u32, color);
             }
@@ -972,6 +1110,9 @@ impl TitleScreen {
             spawn_offset: 0,
             embers: Vec::new(),
             drawn_embers: Vec::new(),
+            blink: None,
+            slash: Slash::new(),
+            drawn_slash: Slash::new(),
         }
     }
 
@@ -1023,11 +1164,36 @@ impl TitleScreen {
             e.sy += e.vy;
         }
         self.embers.retain(|e| {
-            e.age < EMBER_LIFE
+            e.age <= EMBER_LIFE
                 && (e.sx >> 4) >= -8
                 && (e.sy >> 4) >= 16
                 && (e.sy >> 4) <= 200
         });
+    }
+
+    /// `Task_TitleScreen_BlinkPressStart`'s own body. The task counts frames
+    /// and, when the count reaches the phase's period, flips the text black or
+    /// back. Only slot 15 is touched — the layer that carries the copyright
+    /// line and the PRESS START text.
+    fn tick_blink(&mut self) {
+        let Some(blink) = self.blink.as_mut() else {
+            return;
+        };
+        let period = if blink.phase { 30 } else { 60 };
+        blink.counter += 1;
+        if blink.counter < period {
+            return;
+        }
+        blink.counter = 0;
+        blink.phase = !blink.phase;
+        let black = blink.phase;
+        for i in 0..5 {
+            self.startup.bgs.copy_pal[1 + i] = if black {
+                pal5(BG_PAL, 6)
+            } else {
+                pal5(BG_PAL, 1 + i)
+            };
+        }
     }
 }
 
@@ -1039,6 +1205,11 @@ impl TitleScreen {
         self.frame = self.frame.wrapping_add(1);
         self.drawn_embers.clear();
         self.drawn_embers.extend_from_slice(&self.embers);
+        self.drawn_slash = self.slash;
+        // The palette buffer's own snapshot: a write lands in the frame after
+        // the tick that made it. `Startup::tick` takes it while the startup is
+        // running; after the handover the only writer left is the blink task.
+        self.startup.visible.copy_pal = self.startup.bgs.copy_pal;
         if self.started {
             self.game.update(input);
             return;
@@ -1055,6 +1226,17 @@ impl TitleScreen {
                 return;
             }
         }
+        // `SetTitleScreenScene_Run`'s case 0 makes the blink task, and a task
+        // made there ticks for the first time on the frame after.
+        if self.blink.is_none() {
+            self.blink = Some(BlinkPressStart::default());
+            self.slash = Slash::new();
+        } else {
+            self.tick_blink();
+        }
+        // The slash is a sprite, not a task: `CreateSprite`'s own frame is
+        // the first its callback runs on, so it ticks on its first frame too.
+        self.slash.tick();
         if self.spawn_timer >= self.spawn_delay {
             self.spawn_timer = 0;
             if self.spawn_seeded {
@@ -1132,7 +1314,7 @@ impl TitleScreen {
             return;
         }
         let embers = self.ember_layer();
-        self.startup.draw(fb, &embers);
+        self.startup.draw(fb, &embers, &self.drawn_slash);
         if self.menu_open {
             // Full-screen menu page, captured from the original: the
             // CONTINUE page carries the save summary panel, the NEW GAME
@@ -1160,10 +1342,15 @@ impl TitleScreen {
         const S: usize = 16;
         let mut out = vec![None; GBA_SCREEN_WIDTH as usize * GBA_SCREEN_HEIGHT as usize];
         for e in &self.drawn_embers {
-            let (gx, gy) = (e.sx >> 4, e.sy >> 4);
+            // `sprite->x`/`y` are the sprite's *centre*: `UpdateOamCoords`
+            // writes `oam.x = x + x2 + centerToCornerVecX`, and
+            // `sCenterToCornerVecTable` gives a 16x16 square (-8, -8), so the
+            // box starts eight pixels left of and above the callback's own
+            // position.
+            let (gx, gy) = ((e.sx >> 4) - 8, (e.sy >> 4) - 8);
             let mut fi = 0usize;
             for (i, start) in EMBER_ANIM_START.iter().enumerate() {
-                if e.age >= *start {
+                if e.age > *start {
                     fi = i;
                 }
             }
@@ -1244,7 +1431,11 @@ mod tests {
             dotzuki_engine::render_config::RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
             Rgba::BLACK,
         );
-        s.draw(&mut fb, &vec![None; GBA_SCREEN_WIDTH as usize * GBA_SCREEN_HEIGHT as usize]);
+        s.draw(
+            &mut fb,
+            &vec![None; GBA_SCREEN_WIDTH as usize * GBA_SCREEN_HEIGHT as usize],
+            &Slash::new(),
+        );
         fb
     }
 
@@ -1430,7 +1621,7 @@ mod tests {
             dotzuki_engine::render_config::RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
             Rgba::BLACK,
         );
-        s.draw(&mut fb, &embers);
+        s.draw(&mut fb, &embers, &Slash::new());
         assert_eq!(checked, 2);
         assert_eq!(
             fb.get_pixel(10, 60).unwrap(),
@@ -1442,5 +1633,107 @@ mod tests {
             Rgba::new(140, 0, 0, 255),
             "the copyright line does"
         );
+    }
+
+    /// `Task_TitleScreen_BlinkPressStart` (src/title_screen.c:815-857): the
+    /// run scene's case 0 makes it, its first tick is the frame after, and it
+    /// flips the PRESS START text through palette slot 15 — sixty frames lit,
+    /// thirty black, black being `gGraphics_TitleScreen_BackgroundPals[6]`.
+    #[test]
+    fn the_press_start_text_blinks_on_the_roms_period() {
+        let game = FireRedGame::new("PalletTown").unwrap();
+        let mut t = TitleScreen::new(game);
+        t.startup.run = true;
+        t.blink = Some(BlinkPressStart::default());
+        let lit: Vec<u16> = (1..=5).map(|i| pal5(BG_PAL, i)).collect();
+        let black = pal5(BG_PAL, 6);
+        assert_eq!(black, RGB_BLACK, "the text's black is the palette's own zero");
+        let text: Vec<u16> = (1..=5).map(|i| t.startup.bgs.copy_pal[i]).collect();
+        assert_eq!(text, lit, "the text starts lit");
+        for _ in 0..59 {
+            t.tick_blink();
+        }
+        let text: Vec<u16> = (1..=5).map(|i| t.startup.bgs.copy_pal[i]).collect();
+        assert_eq!(text, lit, "fifty-nine ticks are still the lit half");
+        t.tick_blink();
+        let text: Vec<u16> = (1..=5).map(|i| t.startup.bgs.copy_pal[i]).collect();
+        assert_eq!(text, vec![black; 5], "the sixtieth blanks it");
+        for _ in 0..29 {
+            t.tick_blink();
+        }
+        let text: Vec<u16> = (1..=5).map(|i| t.startup.bgs.copy_pal[i]).collect();
+        assert_eq!(text, vec![black; 5], "the black half runs thirty");
+        t.tick_blink();
+        let text: Vec<u16> = (1..=5).map(|i| t.startup.bgs.copy_pal[i]).collect();
+        assert_eq!(text, lit, "…and it comes back at the thirtieth's end");
+        // Only the text's own five entries move: the layer's other colours —
+        // the black band's zero and the copyright line's own — are untouched.
+        assert_eq!(t.startup.bgs.copy_pal[0], pal5(BG_PAL, 0));
+        assert_eq!(t.startup.bgs.copy_pal[6], pal5(BG_PAL, 6));
+    }
+
+    /// `SpriteCallback_Slash` (src/title_screen.c:1245-1281): 540 frames
+    /// parked off screen, then +9 a frame with a seven-pixel step down at x 67
+    /// and back up at 148, and a wrap once it is past the right edge. The
+    /// window's own box is a 64x64 square centred on the position, so nothing
+    /// on screen is covered while it is parked.
+    #[test]
+    fn the_slash_waits_and_then_sweeps_the_roms_path() {
+        let covered = |s: &Slash| {
+            (0..GBA_SCREEN_WIDTH as i32)
+                .flat_map(|x| (0..GBA_SCREEN_HEIGHT as i32).map(move |y| (x, y)))
+                .filter(|(x, y)| s.covers(*x, *y))
+                .count()
+        };
+        let mut s = Slash::new();
+        assert_eq!((s.x, s.y, s.timer, s.state), (-32, 27, 540, 0));
+        assert_eq!(covered(&s), 0, "parked at -32, its box is x -64..-1");
+        for _ in 0..539 {
+            s.tick();
+        }
+        assert_eq!((s.timer, s.state), (1, 0), "the timer counts on the creation frame");
+        s.tick();
+        assert_eq!((s.timer, s.state, s.invisible), (0, 1, false), "540 frames of waiting");
+        assert_eq!((s.x, s.y), (-32, 27), "the sweep's own frame is still x -32");
+        assert_eq!(covered(&s), 0, "and still off screen");
+        // The sweep. The box enters the screen three steps in, and it is four
+        // steps in that it first covers a *wordmark* pixel — which is the
+        // frame the ROM's captures first show the lighten on: its scan 2296 is
+        // the port's drawn 2269, i.e. this frame.
+        let on_logo = |x: i32, y: i32| {
+            (0..GBA_SCREEN_WIDTH as i32)
+                .flat_map(|px| (0..GBA_SCREEN_HEIGHT as i32).map(move |py| (px, py)))
+                .filter(|(px, py)| LOGO_ART[(*py as usize) * LAYER_W + *px as usize] != 0)
+                .filter(|(px, py)| {
+                    let (rx, ry) = (px - (x - 32), py - (y - 32));
+                    (0..64).contains(&rx) && (0..64).contains(&ry)
+                        && SLASH_MASK[(ry * 64 + rx) as usize] != 0
+                })
+                .count()
+        };
+        let mut seen = Vec::new();
+        let mut logo_seen = Vec::new();
+        for _ in 0..4 {
+            s.tick();
+            seen.push(covered(&s));
+            logo_seen.push(on_logo(s.x, s.y));
+        }
+        assert_eq!(s.x, 4, "four steps of nine");
+        assert_eq!(seen, vec![0, 0, 120, 459], "the window's own sweep");
+        assert_eq!(logo_seen[..2], [0, 0], "nothing of the wordmark yet");
+        assert_eq!(logo_seen[2], 0, "…nor three steps in");
+        assert_eq!(logo_seen[3], 54, "the fourth is the ROM's own first frame");
+        for _ in 0..7 {
+            s.tick();
+        }
+        assert_eq!((s.x, s.y), (67, 20), "the first step down");
+        for _ in 0..9 {
+            s.tick();
+        }
+        assert_eq!((s.x, s.y), (148, 27), "the second step back");
+        for _ in 0..14 {
+            s.tick();
+        }
+        assert_eq!((s.x, s.state, s.timer), (-32, 0, 540), "past the right edge, park again");
     }
 }
