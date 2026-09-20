@@ -26,7 +26,15 @@ is no checked-in reference frame.
   whose phase the port does not reproduce, so single frames are compared as
   medians of nine frames (which is also how the port's baked plate was made)
   and the residue is *reported* rather than gated, as the plate's own milestone
-  did. The settled art under it is the plate, unchanged.
+  did. The settled art under it is the plate, unchanged;
+* settled_frames tier — **gated**. The ember field itself, frame by frame: the
+  ROM's scan index swallows a frame every ~19 (M843's drift; M855's memory
+  probe shows the sprite callbacks do not run on it), so each side drops the
+  frames identical to their predecessor and the two content timelines are
+  compared one for one. The gate is the window's total difference against
+  `SETTLED_MAX_PER_FRAME` (the reference is ~9 px a frame; a wrong draw order
+  is 28 and a one-frame misalignment 4100), with every non-zero frame listed
+  in the report.
 
   python3 scripts/title_compare.py --output /tmp/title-cmp
   python3 scripts/title_compare.py --output /tmp/title-cmp --rom-boot 2200
@@ -67,6 +75,22 @@ RESTART_SCAN = (4090, 4400)
 RESTART_GATED_FRAMES = 24
 # (restart) 判"淡黑起跳"的落差：整屏均值掉这么多算一格（真机每格掉 ~10）。
 RESTART_STEP_DROP = 4.0
+# (settled) 余烬期的扫描窗口与对齐：ROM 的扫描索引每隔 ~19 帧会吞掉一帧（M843 的
+# "漂移"；M855 用内存探针证实那一帧里**精灵回调没跑**，是 ROM 自己慢了半拍），所以
+# 两端各自把"与上一帧完全相同"的帧去掉，剩下的内容帧逐帧比。锚点是 M851 那条
+# 整链的 -2（端口帧 = ROM 标签 - 2），门控的是整段**总差**。
+# 窗口挑在**余烬期之内**（第一条焰苗之外）：那里每一帧的内容都在动，所以"与上一帧
+# 完全相同"只可能是 ROM 吞掉的那一帧 —— 开机那几拍的静态 dwell 也是完全相同的帧，
+# 但它们**照样在工作**，混进来会把两端的内容序号错开。1740 起、1860 止：多抓几拍
+# 覆盖两次吞帧。
+SETTLED_SCAN = (1740, 1860)
+SETTLED_ANCHOR = -2
+# 定标（M855，窗口 1740..1860）：对齐之后每帧平均 ~9 px（整段 1074/116），残差集中在
+# 每次 ROM 吞帧之后的那两三帧（精灵回调比任务慢一拍，端口只有一个时钟）与闪烁/斩击
+# 的单帧事件上；而**画错顺序**（M855 修掉的那个 bug）是 28 px/帧、**错一帧**是
+# 4100 px/帧 —— 12 px/帧 这个界把"对"和"错"分开一到两个数量级。单帧残差逐条列在
+# report 的 non_zero 里，不藏。
+SETTLED_MAX_PER_FRAME = 12
 # (restart) "版权页第一帧"的整屏均值下限（版权页起手是整片白）。
 RESTART_WHITE_MEAN = 250.0
 # (restart) 端口侧"第二遍 == 第一遍"采样的开机帧：版权页（含淡入淡出）、GF 幕、
@@ -224,6 +248,8 @@ def main():
                     help="boot frames of the startup to compare frame for frame")
     ap.add_argument("--skip-startup", action="store_true")
     ap.add_argument("--skip-settled", action="store_true")
+    ap.add_argument("--skip-settled-frames", action="store_true",
+                    help="跳过余烬期的逐帧门控（那一段要抓 130 帧两边）")
     ap.add_argument("--skip-restart", action="store_true")
     args = ap.parse_args()
     out = args.output
@@ -383,6 +409,79 @@ def main():
                 }
             )
         )
+
+    if not args.skip_settled_frames:
+        # 余烬期逐帧门控：先把两端的"重复帧"去掉（ROM 的漂移帧 + 两边的静态段），
+        # 再逐帧比。ROM 一发连拍、端口一帧一次 CLI。
+        lo, hi = SETTLED_SCAN
+        rom_pngs = rom_burst(lo, hi, out, "settled_frames", out / "rom.gba")
+        port_dir = out / "port_settled"
+        port_dir.mkdir(parents=True, exist_ok=True)
+
+        def distinct(pngs):
+            seq, prev = [], None
+            for p in pngs:
+                im = Image.open(p).convert("RGB")
+                if prev is None or ImageChops.difference(im, prev).getbbox() is not None:
+                    seq.append(p)
+                prev = im
+            return seq
+
+        rom_seq = distinct(rom_pngs)
+        # 端口帧 = ROM 标签 + 某个常数（M851 那条整链的 -2），但"哪一帧是内容帧"
+        # 两端各数各的，所以锚点由**内容**定：在 SETTLED_ANCHOR 附近找那一帧，谁的
+        # 差是 0 谁就是 X（只许找 ±3，找不到就报错 —— 这一层不吞相位错）。
+        anchor, first = None, None
+        for off in range(SETTLED_ANCHOR - 1, SETTLED_ANCHOR + 4):
+            cand = port_dir / f"ours_{lo + off}.png"
+            if not cand.exists():
+                port_shot(lo + off, cand)
+            d = diff_px(q(rom_seq[0]), q(cand))
+            if d == 0:
+                anchor, first = off, cand
+                break
+        require(
+            anchor is not None,
+            "锚点那一帧两边找不到同一张图（±3 内没有 0 像素的端口帧）—— "
+            "这一段的对齐假设不成立了",
+        )
+        for L in range(lo, hi + 1):
+            png = port_dir / f"ours_{L + anchor}.png"
+            if not png.exists():
+                port_shot(L + anchor, png)
+        port_seq = distinct(
+            [port_dir / f"ours_{L + anchor}.png" for L in range(lo, hi + 1)]
+        )
+        n = min(len(rom_seq), len(port_seq))
+        require(n >= 60, f"内容帧太少：ROM {len(rom_seq)}、端口 {len(port_seq)}")
+        total, worst, bad = 0, 0, []
+        for i in range(n):
+            d = diff_px(q(rom_seq[i]), q(port_seq[i]))
+            total += d
+            worst = max(worst, d)
+            if d:
+                bad.append(
+                    {
+                        "rom": rom_seq[i].stem.split("_")[-1],
+                        "ours": port_seq[i].stem.split("_")[-1],
+                        "diff_px": d,
+                    }
+                )
+        report["tiers"]["settled_frames"] = {
+            "rom_scan": [lo, hi],
+            "anchor_offset": anchor,
+            "rom_dupes": len(rom_pngs) - len(rom_seq),
+            "ours_dupes": (hi - lo + 1) - len(port_seq),
+            "frames_compared": n,
+            "total_diff_px": total,
+            "worst_frame_px": worst,
+            "non_zero": bad,
+            "note": "两端的重复帧（ROM 的漂移帧与静态段）先去掉再逐帧比；"
+            "门控的是整段总差，单帧残差逐条列在 non_zero 里",
+        }
+        if total > SETTLED_MAX_PER_FRAME * n:
+            failures += 1
+        print(json.dumps({"settled_frames": report["tiers"]["settled_frames"]}))
 
     if not args.skip_settled:
         # The settled title, embers and all: nine frames a side, medianed.
