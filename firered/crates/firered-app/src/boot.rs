@@ -23,6 +23,12 @@ const HOLD_UNTIL: u32 = 140;
 /// six frames before the window has finished opening.
 const SETUP_FRAMES: u32 = 38;
 
+/// `IntroCB_Scene1`'s own setup: its states 0-2 wait on the tile copies
+/// (`FreeTempTileDataBuffersIfPossible`, the grass' `DecompressAndCopyTileData
+/// ToVram`). The count is measured: the ROM's white lead-in comes up on frame
+/// 708 and wipes out by 715; this port's logo scene runs a few frames long
+/// (notes/regression-m828), so the setup carries the difference.
+const SCENE1_SETUP_FRAMES: u32 = 3;
 /// The letterbox band the logo scene shows through (`WIN1V` after
 /// `IntroCB_GF_OpenWindow` grows it: `DISPLAY_HEIGHT/2 ± 48`).
 const GF_BAND_HALF: i32 = 48;
@@ -861,6 +867,187 @@ fn blit_band(fb: &mut FrameBuffer, px: &[u8], w: usize, h: usize, top: i32, bott
     }
 }
 
+/// The opening movie's first shot (`IntroCB_Scene1`, src/intro.c): the grass
+/// close-up with the white light behind it — the grass cycles its three
+/// animation frames every six frames, then the "zoom" (the background's own
+/// three frames, every four) and the grass scrolling off as the second shot
+/// takes over.
+pub struct Scene1 {
+    state: u32,
+    timer: u32,
+    grass_timer: u32,
+    grass_frame: i32,
+    /// 8.8 fixed point, `tScroll += 0x120` per frame once it exits.
+    grass_scroll: i32,
+    exiting: bool,
+    bg_timer: u32,
+    bg_frame: i32,
+    /// The white blend: 16 at `BeginNormalPaletteFade(…, -2, 16, 0, RGB_WHITE)`
+    /// and back to 16 on the way out (`BlendPalettes(…, 16, RGB_WHITE)`).
+    white: i32,
+    done: bool,
+}
+
+impl Scene1 {
+    fn new() -> Self {
+        Self {
+            state: 0,
+            timer: 0,
+            grass_timer: 0,
+            grass_frame: 0,
+            grass_scroll: 0,
+            exiting: false,
+            bg_timer: 0,
+            bg_frame: 0,
+            // The setup frames show the band's own backdrop; the white lead-in
+            // comes up with `IntroCB_Scene1`'s state 2.
+            white: 0,
+            done: false,
+        }
+    }
+
+    /// One frame: the setup beats, then the grass task and the zoom task.
+    fn tick(&mut self) {
+        match self.state {
+            0 => {
+                // `IntroCB_Scene1` case 0/1/2: the background and grass tiles
+                // load (each state waits for its copy), then the fade begins.
+                self.timer += 1;
+                if self.timer >= SCENE1_SETUP_FRAMES {
+                    self.timer = 0;
+                    self.state = 1;
+                }
+            }
+            1 => {
+                // `CreateTask(Scene1_Task_AnimateGrass)` and the white lead-in:
+                // `BlendPalettes(…, 16, RGB_WHITE)` puts it up at once, and
+                // `BeginNormalPaletteFade` runs one update itself with the OBJ
+                // half carrying the first step — so the picture sits fully
+                // white for two frames before the wipe starts (measured off the
+                // ROM: white at 708 and 710, ramping from 712).
+                self.white = 16;
+                self.timer = 0;
+                self.state = 2;
+            }
+            2 => {
+                // The wipe's own first step lands on the frame after this one
+                // (`BeginNormalPaletteFade`'s toggle); the ROM's own frames
+                // show the picture fully white for two frames and ramping from
+                // the third — the port is one frame behind that, noted.
+                self.state = 3;
+            }
+            3 => {
+                // `BeginNormalPaletteFade(…, -2, 16, 0, RGB_WHITE)`: `deltaY`
+                // 4 with the OBJ half carrying the step, so the visible ramp is
+                // two units a frame. Measured off the ROM: 0.725 at frame 712,
+                // 0.486 at 714, 0.207 at 716, clear at 718.
+                self.white = (self.white - 2).max(0);
+                if self.white == 0 {
+                    // `m4aSongNumStart(MUS_INTRO_FIGHT)`; the id table for the
+                    // intro's music is not built yet (notes).
+                    self.timer = 0;
+                    self.state = 4;
+                }
+            }
+            _ => {
+                self.timer += 1;
+                if self.timer == 20 {
+                    // `CreateTask(Scene1_Task_BgZoom)` + the grass scroll.
+                    self.exiting = true;
+                }
+                if self.timer >= 30 {
+                    // `BlendPalettes(PALETTES_ALL & ~1, 16, RGB_WHITE)`: an
+                    // instant white wipe into the second shot.
+                    self.white = 16;
+                    self.done = true;
+                }
+            }
+        }
+        // `Scene1_Task_AnimateGrass`: every six frames the next frame.
+        self.grass_timer += 1;
+        if self.grass_timer > 5 {
+            self.grass_timer = 0;
+            self.grass_frame = (self.grass_frame + 1) % 3;
+        }
+        if self.exiting {
+            self.grass_scroll += 0x120;
+        }
+        // `Scene1_Task_BgZoom`: every four frames, up to the third frame.
+        if self.exiting {
+            self.bg_timer += 1;
+            if self.bg_timer > 3 {
+                self.bg_timer = 0;
+                if self.bg_frame < 2 {
+                    self.bg_frame += 1;
+                }
+            }
+        }
+    }
+
+    fn draw(&self, fb: &mut FrameBuffer) {
+        fill(fb, Rgba::BLACK);
+        // The letterbox band is still the one `IntroCB_GF_OpenWindow` opened
+        // (`DISPCNT`'s WIN1 is never turned off), and behind the picture sits
+        // the same backdrop the logo scene loaded (BG palette 0, the dark
+        // blue): the layers' own gaps show it.
+        for y in GF_BAND_TOP..GF_BAND_BOTTOM {
+            for x in 0..GBA_SCREEN_WIDTH as i32 {
+                let (r, g, b) = art::backdrop_rgba();
+                fb.set_pixel(x as u32, y as u32, Rgba::new(r, g, b, 255));
+            }
+        }
+        // BG1: the light (`ChangeBgY(BG_SCENE1_BACKGROUND, tFrame << 15, SET)`).
+        let bg_y = self.bg_frame * art::S1_FRAME_STEP;
+        blit_window(fb, art::S1_BG_RGBA, art::S1_STRIP_W, art::S1_STRIP_H, bg_y);
+        // BG0: the grass, over it, minus the exit scroll.
+        let grass_y = self.grass_frame * art::S1_FRAME_STEP - self.grass_scroll / 256;
+        blit_window(fb, art::S1_GRASS_RGBA, art::S1_STRIP_W, art::S1_STRIP_H, grass_y);
+        if self.white > 0 {
+            // The white fade lives on the scene's own palettes, so it wipes the
+            // *band* only (the letterbox stays black).
+            let l = (self.white.clamp(0, 16) as u32) * 16;
+            for y in GF_BAND_TOP..GF_BAND_BOTTOM {
+                for x in 0..GBA_SCREEN_WIDTH as u32 {
+                    if let Some(c) = fb.get_pixel(x, y as u32) {
+                        fb.set_pixel(
+                            x,
+                            y as u32,
+                            Rgba::new(
+                                ((c.r as u32 * (256 - l) + 255 * l) / 256) as u8,
+                                ((c.g as u32 * (256 - l) + 255 * l) / 256) as u8,
+                                ((c.b as u32 * (256 - l) + 255 * l) / 256) as u8,
+                                255,
+                            ),
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// One 240x160 window out of a strip, at `y` (clamped: the ROM's backgrounds
+/// stop at their own edges).
+fn blit_window(fb: &mut FrameBuffer, px: &[u8], w: usize, h: usize, y: i32) {
+    for sy in GF_BAND_TOP..GF_BAND_BOTTOM {
+        let src_y = y + sy;
+        if src_y < 0 || src_y >= h as i32 {
+            continue;
+        }
+        for sx in 0..GBA_SCREEN_WIDTH as usize {
+            let i = (src_y as usize * w + sx) * 4;
+            if px[i + 3] == 0 {
+                continue;
+            }
+            fb.set_pixel(
+                sx as u32,
+                sy as u32,
+                Rgba::new(px[i], px[i + 1], px[i + 2], 255),
+            );
+        }
+    }
+}
+
 /// Which of the two boot screens owns the frame.
 enum BootPhase {
     Copyright { t: u32 },
@@ -868,6 +1055,8 @@ enum BootPhase {
     /// screen stays black while the scene's own graphics load.
     Setup { t: u32 },
     GameFreak(GameFreakScene),
+    /// The first shot of the movie (`IntroCB_Scene1`).
+    Scene1(Scene1),
 }
 
 /// The boot chain (`CB2_InitCopyrightScreenAfterBootup` → …): the © notice,
@@ -905,11 +1094,22 @@ impl BootScreens {
             }
             return None;
         }
-        let BootPhase::GameFreak(gf) = &mut self.phase else {
+        if let BootPhase::GameFreak(gf) = &mut self.phase {
+            gf.tick();
+            if gf.done {
+                // `SetIntroCB(this, IntroCB_Scene1)`: the first shot of the
+                // movie follows the logo scene.
+                self.phase = BootPhase::Scene1(Scene1::new());
+            }
+            return None;
+        }
+        let BootPhase::Scene1(s1) = &mut self.phase else {
             return None;
         };
-        gf.tick();
-        if gf.done {
+        s1.tick();
+        if s1.done {
+            // Scene 2 is not built yet (notes): the chain hands the game to
+            // the title here rather than stranding the boot loop.
             let game = std::mem::replace(&mut self.game, FireRedGame::new("PalletTown").ok()?);
             return Some(game);
         }
@@ -921,6 +1121,7 @@ impl BootScreens {
             BootPhase::Copyright { t } => draw_copyright(fb, *t),
             BootPhase::Setup { .. } => fill(fb, Rgba::BLACK),
             BootPhase::GameFreak(gf) => gf.draw(fb),
+            BootPhase::Scene1(s1) => s1.draw(fb),
         }
     }
 }
@@ -997,6 +1198,45 @@ impl dotzuki_renderer::window::GameLoop for Root {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The first shot's own beats (`IntroCB_Scene1`): the white lead-in wipes
+    /// in over eight frames, the grass cycles its three frames every six, and
+    /// at thirty frames the shot is over (its white wipe hands over to the
+    /// second one, which is not built yet).
+    #[test]
+    fn the_first_shot_runs_the_rom_beats() {
+        let mut s = Scene1::new();
+        for _ in 0..(SCENE1_SETUP_FRAMES + 4) {
+            s.tick();
+            if s.white == 16 && s.state == 3 {
+                break;
+            }
+        }
+        assert_eq!(s.state, 3, "the lead-in is up");
+        assert_eq!(s.white, 16, "…fully white");
+        // Eight frames of two units wipe it out.
+        for _ in 0..8 {
+            s.tick();
+        }
+        assert_eq!(s.white, 0, "the picture is clear");
+        assert_eq!(s.state, 4, "the shot's own clock starts");
+        // The grass cycles every six frames.
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..18 {
+            s.tick();
+            seen.insert(s.grass_frame);
+        }
+        assert!(seen.len() >= 3, "all three grass frames showed: {seen:?}");
+        // …and the shot ends thirty frames in.
+        for _ in 0..60 {
+            s.tick();
+            if s.done {
+                break;
+            }
+        }
+        assert!(s.done, "the shot hands over");
+        assert_eq!(s.white, 16, "on a white wipe");
+    }
 
     fn boot() -> BootScreens {
         BootScreens::new(FireRedGame::new("PalletTown").unwrap())
