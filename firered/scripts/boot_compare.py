@@ -60,15 +60,20 @@ def main():
     ap.add_argument("--output", type=Path, default=Path("/tmp/boot-cmp"))
     ap.add_argument(
         "--frames",
-        default="90,130,158,170,200,206,500,700,705,708,712,716,722,728,740,745,750,755,759",
+        default=(
+            "90,130,158,170,200,206,500,700,705,708,712,716,722,728,740,745,750,755,759,"
+            "760,766,780,800,820,830,833,850,880,894"
+        ),
         help=(
             "boot frames to compare: inside the © notice's hold (90/130) and "
             "its fade-out (158/170), the GAME FREAK scene (200/206 the window "
-            "opening, 500/700 the text/logo beats) and the first shot (705 the "
+            "opening, 500/700 the text/logo beats), the first shot (705 the "
             "black setup frames, 708/712/716 its white lead-in and steps, "
             "722/728/740 the grass cycle, 745/750 the zoom and the scroll, "
-            "755/759 the wipe before the second one) — the frames the port "
-            "matches exactly"
+            "755/759 the wipe) and the second one (760/766 its lead-in's steps, "
+            "780/800/820/830 the forest pan, 833/850/880 the close-up's, 894 "
+            "the last frame before the fight scene's wipe) — the frames the "
+            "port matches exactly"
         ),
     )
     ap.add_argument(
