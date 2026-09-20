@@ -31,6 +31,23 @@
   试跑时该文件不存在（默认路径下的 vo-shots 目录不在了），mGBA 侧直接非零退出——
   下一轮跑之前要先给 `--reference` 或补上那张参考图。
 
+## 淡入本身：`SetTitleScreenScene_FadeIn` 的十拍
+
+`Task_TitleScreenMain` 的启动场景是 `TITLESCREENSCENE_FADEIN`，即
+`SetTitleScreenScene_FadeIn`，它自己的 `tState` 有十拍（`data[2]` 是它的小计时器）：
+
+| 拍 | 内容 |
+|---|---|
+| 0–1 | 空转；`data[2] > 10` 时把 **BG 槽 13**（盒绘精灵调色板）`TintPalette_GrayScale2` 后 `BeginNormalPaletteFade(1 << 13, 9, 16, 0, RGB_BLACK)`（delay 9 → 从黑淡入得很慢）|
+| 2 | 等这次淡入结束 |
+| 3–4 | 等 36 帧 → `CreateTask(Task_TitleScreen_SlideWin0, 3)` + `BlendPalettesGradually(1 << 13, -4, 1, 16, RGB(30,30,31))`（一档 4 帧，一个来回）|
+| 5–6 | 再等 20 帧 + 第二次来回 |
+| 7–8 | 再等 20 帧 + `BlendPalettesGradually(1 << 13, -3, 0, 16, RGB(30,30,31))`（一档 3 帧）：到位后建一个空精灵、`BlendPalettes` + `BeginNormalPaletteFade`（delay 1）淡入整个背景、`ShowBg(0)`、把盒绘调色板换回原色、再起一次 `BlendPalettesGradually(1 << 13, 1, 15, 0, …)` |
+| 9 | 等两条渐变都结束 → `SetTitleScreenScene(data, TITLESCREENSCENE_RUN)`（进入常规标题画面）|
+
+也就是说标题屏的"亮起来"是**盒绘（BG 槽 13）先黑白、再分层渐亮**的一段动画，
+不是一次简单淡入；`MUS_TITLE` 在 `CB2_InitTitleScreen` 的 case 2 就已经起了。
+
 ## 下一轮
 
 1. 给 `title.rs` 补启动三拍：清屏/装载/`BlendPalettes(PALETTES_BG, 16, RGB_BLACK)`
