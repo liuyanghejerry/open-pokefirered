@@ -14,6 +14,21 @@ pub const SIGNPOST_TILES: &[u8] = include_bytes!("../../../assets/text_window/si
 /// source x = 0, 16, 32, 16 (`sDownArrowYCoords`).
 pub const DOWN_ARROW_TILES: &[u8] = include_bytes!("../../../assets/text_window/down_arrows.bin");
 
+/// `sDoubleArrowTiles1`: `graphics/fonts/down_arrow_3.png` as one 16x16
+/// 4bpp cell — the text-**cursor sprite**'s own art (`CreateTextCursorSprite`
+/// → `LoadSpriteSheet(sSpriteSheets_TextCursor[sheetId & 1])`, src/text.c:52-57,
+/// :1313-1323). The sprite's box is its centre plus `centerToCornerVec`
+/// (-8, -8); `SpriteCB_TextCursor` (:1284-1311) bobs it through `y2`
+/// (0, 1, 2, 1 — one step every 9 callbacks). Colours are
+/// `gStandardMenuPalette` = `text_codes::WINDOW_PALETTE`.
+pub const TEXT_CURSOR_TILES: &[u8] = include_bytes!("../../../assets/text_window/down_arrow_3.bin");
+
+/// `sDoubleArrowTiles2`: `graphics/fonts/down_arrow_4.png` — the same
+/// arrow in the alternate palette. **The reference never loads it**: all
+/// three `CreateTextCursorSprite` call sites pass sheetId 0, so the port
+/// has no drawing for it; the asset is kept so the pair stays together.
+pub const TEXT_CURSOR_ALT_TILES: &[u8] = include_bytes!("../../../assets/text_window/down_arrow_4.bin");
+
 /// `gStdTextWindow_Gfx`: `graphics/text_window/std.png` as 9 8x8 4bpp
 /// tiles — the map-name popup's own frame (`LoadStdWindowTiles`).
 /// Indices are stdpal_3's: 0 transparent, 1 white, 11 the light ring

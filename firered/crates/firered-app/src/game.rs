@@ -869,17 +869,82 @@ pub(crate) fn text_window_shadow() -> Rgba {
     Rgba::rgb(c[0], c[1], c[2])
 }
 
-/// `SpriteCB_TextCursor` — the sprite's callback (src/text.c:1305-1340):
+/// `SpriteCB_TextCursor` — the sprite's callback (src/text.c:1284-1311):
 /// unlike the *tile* arrow, the cursor sprite never changes frames, it *bobs*.
-/// `y2` steps 0, 1, 2, 1, a step every `CURSOR_DELAY` = 8 frames, and the
-/// first step lands one delay after creation (`CreateTextCursorSprite` sets
-/// `sDelay = CURSOR_DELAY`, src/text.c:1321), so the first 16 frames hold at 0.
+/// `CreateTextCursorSprite` sets `sDelay = CURSOR_DELAY` = 8 (:11, :1321), and
+/// the callback only *steps* `y2` once that countdown has run out — the counter
+/// is refilled *when* it steps, so a step is the sprite's 9th callback and the
+/// next one its 18th. The first step writes 0 (where `y2` already is), the
+/// second lifts it to 1; from there `y2` runs 1, 2, 1, 0 on a 36-frame cycle.
+///
+/// `frames` is the port's own clock (`IntroScene::guide_frames` /
+/// `pika_frames`): one tick a frame from the hand-over that created the scene,
+/// and the head start (`NEW_GAME_GUIDE_HEAD_START`) puts it one ahead of the
+/// callbacks whose result is being drawn — a sprite lands on screen a frame
+/// after the callback runs, the same one-frame lag the rest of the scene models
+/// for registers and palettes — hence 19, not 18. Measured off the ROM: the
+/// arrow's ink holds on rows 148-153 through label 1922 and lifts to 149-154 at
+/// 1923, and label 1923 is the port's tick 1921, `guide_frames` 19
+/// (docs/regression-m853).
 fn text_cursor_y2(frames: u32) -> i32 {
-    let t = frames as i32 - 17;
+    let t = frames as i32 - 19;
     if t < 0 {
         return 0;
     }
-    [1, 2, 1, 0][((t / 8) % 4) as usize]
+    [1, 2, 1, 0][((t / 9) % 4) as usize]
+}
+
+/// A sprite `CreateTextCursorSprite` makes (src/text.c:1313-1323): sheet 0 is
+/// `sDoubleArrowTiles1` = graphics/fonts/down_arrow_3.4bpp (:53), a 16x16 cell
+/// whose arrow fills rows 3-8, red over its dark-grey shadow, and the palette
+/// `sSpritePalettes_TextCursor[0]` is `gStandardMenuPalette`
+/// (src/new_menu_helpers.c:25) — the port's `WINDOW_PALETTE`, index 0
+/// transparent. `(box_x, box_y)` is the cell's top-left: `CreateSprite` is
+/// handed the centre (`x + 3, y + 4`) so the box is that less the 16x16 half —
+/// (225,145) for the guide's `(0, 230, 149, 0, 0)`, (221,141) for the Pikachu
+/// pages' `(0, 226, 145, 0, 0)` — and `y2` slides it down a pixel at a time.
+///
+/// `pika_fade`/`entry` are the fade coefficients the *sprite's* palette carries
+/// this frame: the OBJ half of a palette fade runs a frame behind the BG half
+/// (`gPaletteFade.objPaletteToggle`, src/palette.c:393-440), so the caller
+/// hands over what the background was drawn with a frame ago. Both are applied
+/// the way `IntroScene::draw` dims the whole screen, in the same order and in
+/// 5-bit space (`<< 3 | >> 2` back out), so a pixel here is the pixel the
+/// post-pass would leave if the sprite really had its own palette.
+fn draw_text_cursor(
+    fb: &mut FrameBuffer,
+    box_x: i32,
+    box_y: i32,
+    y2: i32,
+    pika_fade: u8,
+    entry: u8,
+) {
+    const SHEET: &[u8] = firered_data::text_window_gen::TEXT_CURSOR_TILES;
+    // `down_arrow_3.png` is one 16x16 cell.
+    const SHEET_W: usize = 16;
+    let pal = firered_data::text_codes::WINDOW_PALETTE;
+    let keep = 16 - pika_fade as u32;
+    for dy in 0..16usize {
+        for dx in 0..16usize {
+            let v = sheet_pixel(SHEET, SHEET_W, dx, dy);
+            if v == 0 {
+                continue;
+            }
+            let c = pal[v as usize];
+            let mut rgb = [0u8; 3];
+            for i in 0..3 {
+                let v5 = (c[i] as u32) >> 3;
+                let n5 = (v5 * keep) >> 4;
+                let n5 = blend_entry(n5 as u16, 0, entry as i32);
+                rgb[i] = ((n5 << 3) | (n5 >> 2)) as u8;
+            }
+            fb.set_pixel(
+                (box_x + dx as i32) as u32,
+                (box_y + y2 + dy as i32) as u32,
+                Rgba::rgb(rgb[0], rgb[1], rgb[2]),
+            );
+        }
+    }
 }
 
 /// One keypad icon cell from the sheet (`DrawKeypadIcon`): `(ox, oy)` is the
@@ -4144,6 +4209,14 @@ pub(crate) struct IntroScene {
     pika_body: SpriteAnim,
     pika_ears: SpriteAnim,
     pika_eyes: SpriteAnim,
+    /// 精灵那一半的调色板：`UpdateNormalPaletteFade` 一帧只混一半 —— 偶数趟走
+    /// BG、奇数趟走 OBJ，`y` 在 OBJ 那一趟之后才步进（`gPaletteFade.objPaletteToggle`，
+    /// src/palette.c:393-440）—— 所以每一格淡入淡出，**精灵的调色板比背景慢一帧**。
+    /// 端口把 fade 当整屏后期处理（`draw` 里那两遍），这两位存的就是"上一帧背景用的
+    /// 系数"：画那颗 OBJ 光标时用它。量出来的差：不补的话每两步里有一帧整支箭偏
+    /// 一格（40 px），docs/regression-m853。
+    pika_fade_prev: u8,
+    guide_entry_prev: u8,
 }
 
 /// Page texts in play order — the reference's `gControlsGuide_Text_*`,
@@ -4344,6 +4417,8 @@ impl IntroScene {
             pika_body: SpriteAnim::new(),
             pika_ears: SpriteAnim::new(),
             pika_eyes: SpriteAnim::new(),
+            pika_fade_prev: 0,
+            guide_entry_prev: 0,
         }
     }
 
@@ -4407,6 +4482,10 @@ impl IntroScene {
         player_name: &mut String,
         rival_name: &mut String,
     ) -> Option<(String, String, bool)> {
+        // 精灵那一半的调色板拿的是**上一帧**背景的系数（`objPaletteToggle`，
+        // 见字段注释）：这两位在改动之前先留一份底。
+        self.pika_fade_prev = self.pika_fade;
+        self.guide_entry_prev = self.guide_entry_shown;
         // 入场淡入（`Task_NewGameScene` case 10 的 `BeginNormalPaletteFade(…,
         // 0, 16, 0, RGB_BLACK)`，src/oak_speech.c:783）：系数每两帧降 2，
         // 16 = 整屏黑。屏幕上看到的是慢一帧的那一份（ROM 的调色板写在下一帧的
@@ -4669,6 +4748,22 @@ impl IntroScene {
         })
     }
 
+    /// The page's own text cursor, when it has one: `CreateTextCursorSprite`'s
+    /// OBJ — the guide's at (225,145) (`(0, 230, 149, 0, 0)`,
+    /// src/oak_speech.c:779) and the Pikachu pages' at (221,141)
+    /// (`(0, 226, 145, 0, 0)`, :968) — with its `y2` off its own clock. The Oak
+    /// speech's pages (`CreateTextCursorSprite` is not called for them) have
+    /// none, and the braille panel's sprite is not drawn yet (M853's gap).
+    fn text_cursor(&self) -> Option<(i32, i32, i32)> {
+        if self.page < GUIDE_PAGES {
+            Some((225, 145, text_cursor_y2(self.guide_frames)))
+        } else if (Self::oak_speech_start() - 3..Self::oak_speech_start()).contains(&self.page) {
+            Some((221, 141, text_cursor_y2(self.pika_frames)))
+        } else {
+            None
+        }
+    }
+
     fn draw(&self, fb: &mut FrameBuffer, player_name: &str, rival_name: &str) {
         // Naming screen overlays the scene.
         if let Some(entry) = &self.name_entry {
@@ -4733,6 +4828,11 @@ impl IntroScene {
                     px[c] = ((n5 << 3) | (n5 >> 2)) as u8;
                 }
             }
+        }
+        // 那颗文字光标精灵最后画：它的调色板是 OBJ 那一半，两层 fade 都比背景慢
+        // 一帧（`pika_fade_prev` / `guide_entry_prev`），所以它不在上面两遍里。
+        if let Some((x, y, y2)) = self.text_cursor() {
+            draw_text_cursor(fb, x, y, y2, self.pika_fade_prev, self.guide_entry_prev);
         }
     }
 
@@ -4827,8 +4927,8 @@ impl IntroScene {
             }
         }
         // The page's own cursor sprite (`CreateTextCursorSprite(0, 230, 149,
-        // 0, 0)`, src/oak_speech.c:779): centre (233,153), cell (225,145).
-        draw_down_arrow(fb, 225, 145 + text_cursor_y2(self.guide_frames), 0);
+        // 0, 0)`, src/oak_speech.c:779): centre (233,153), cell (225,145) — an
+        // OBJ, so it is drawn after the fades (`IntroScene::draw`), not here.
     }
 
     /// The Pikachu pages' screen (`Task_PikachuIntro_LoadPage1`,
@@ -4848,8 +4948,8 @@ impl IntroScene {
         // The page's own cursor (`CreateTextCursorSprite(0, 226, 145, 0, 0)`,
         // src/oak_speech.c:968): a 16x16 OBJ at centre (229,149) — its cell's
         // top-left is (221,141) — which only bobs (`text_cursor_y2`), from the
-        // same page clock the pieces run on.
-        draw_down_arrow(fb, 221, 141 + text_cursor_y2(self.pika_frames), 0);
+        // same page clock the pieces run on. Drawn after the fades, like the
+        // guide's (`IntroScene::draw`).
         // BG0: the top bar. Page 1 prints `gText_ABUTTONNext` alone; pages 2
         // and 3 add the B ("ⒷBACK") — `TopBarWindowPrintString`
         // (src/oak_speech.c:954, :1035).
@@ -17221,9 +17321,11 @@ money: 3000,
                 }
                 // `BrailleCursorToggle` (:2478-2492): the blinking cursor
                 // sprite over the braille box (VAR_0x8004 + 27, VAR_0x8005;
-                // VAR_0x8006 0 = create, 1 = delete). The port's box has no
-                // cursor sprite, and the flags have nothing else to drive —
-                // a no-op with its reason on the line (M580).
+                // VAR_0x8006 0 = create, 1 = delete) — `CreateTextCursorSprite`'s
+                // own OBJ, the one M853 landed for the guide and Pikachu pages
+                // (`draw_text_cursor`). The port's box has no cursor sprite, and
+                // the flags have nothing else to drive — a no-op with its reason
+                // on the line (M580).
                 "BrailleCursorToggle" => {}
                 "BufferUnionRoomPlayerName" => self.vars.set("VAR_RESULT", 0),
                 "SetUsedPkmnCenterQuestLogEvent" => {}
@@ -34707,16 +34809,79 @@ mod tests {
         }
     }
 
-    /// M605: the Pikachu pages' cursor is an OBJ that only bobs —
-    /// `SpriteCB_TextCursor` steps `y2` 0,1,2,1 every `CURSOR_DELAY` = 8 frames,
-    /// the first step one delay after creation.
+    /// M853: the cursor is an OBJ that only *bobs* — `SpriteCB_TextCursor`
+    /// refills `sDelay` as it steps, so the steps are the sprite's 9th, 18th,
+    /// … callback rather than every 8 frames: `y2` runs 1, 2, 1, 0 on a 36-frame
+    /// cycle, and the first frame that lifts it is the clock's 19th tick (the
+    /// port's clock is one ahead of the callbacks it draws — a sprite lands the
+    /// frame after the callback, docs/regression-m853).
     #[test]
     fn the_text_cursor_bobs_on_its_own_clock() {
-        let y2: Vec<i32> = [1u32, 8, 16, 17, 24, 25, 32, 33, 40, 41, 48, 49]
-            .iter()
-            .map(|f| text_cursor_y2(*f))
-            .collect();
-        assert_eq!(y2, vec![0, 0, 0, 1, 1, 2, 2, 1, 1, 0, 0, 1]);
+        let y2: Vec<i32> = (0u32..55).map(text_cursor_y2).collect();
+        assert!(y2[..19].iter().all(|v| *v == 0), "held at 0 through tick 18");
+        assert_eq!(y2[19], 1, "the first lifted frame");
+        assert_eq!(y2[27], 1, "a step is 9 frames, not 8");
+        assert_eq!(y2[28], 2);
+        assert_eq!(y2[36], 2);
+        assert_eq!(y2[37], 1);
+        assert_eq!(y2[45], 1);
+        assert_eq!(y2[46], 0);
+        assert_eq!(y2[54], 0);
+        for f in 19u32..55 {
+            assert_eq!(text_cursor_y2(f), text_cursor_y2(f + 36), "a 36-frame cycle");
+        }
+    }
+
+    /// M853: the cursor sprite is the ROM's own art — `down_arrow_3.4bpp`'s
+    /// 16x16 cell, its arrow on rows 3-8, red (4) over its dark-grey (2) shadow
+    /// — blitted at the cell's top-left, which is the centre `CreateSprite` is
+    /// handed less the 16x16 half: (225,145) on the guide, (221,141) on the
+    /// Pikachu pages. `y2` slides it down a pixel at a time.
+    #[test]
+    fn the_text_cursor_sprite_lands_on_the_roms_box() {
+        fn ink(fb: &FrameBuffer) -> (u32, u32, u32, u32) {
+            let mut b = (u32::MAX, u32::MAX, 0, 0);
+            for y in 0..SCREEN_H as u32 {
+                for x in 0..SCREEN_W as u32 {
+                    if fb.get_pixel(x, y).unwrap() != Rgba::BLACK {
+                        b = (b.0.min(x), b.1.min(y), b.2.max(x), b.3.max(y));
+                    }
+                }
+            }
+            b
+        }
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::BLACK,
+        );
+        draw_text_cursor(&mut fb, 225, 145, 0, 0, 0);
+        assert_eq!(ink(&fb), (225, 148, 234, 153), "the guide's cell, arrow rows 3-8");
+        let red = firered_data::text_codes::WINDOW_PALETTE[4];
+        let grey = firered_data::text_codes::WINDOW_PALETTE[2];
+        assert_eq!(
+            fb.get_pixel(225, 148),
+            Some(Rgba::rgb(red[0], red[1], red[2])),
+            "the arrow's body is the palette's red"
+        );
+        assert_eq!(
+            fb.get_pixel(234, 148),
+            Some(Rgba::rgb(grey[0], grey[1], grey[2])),
+            "and its shadow the dark grey"
+        );
+
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::BLACK,
+        );
+        draw_text_cursor(&mut fb, 225, 145, 2, 0, 0);
+        assert_eq!(ink(&fb), (225, 150, 234, 155), "`y2` slides the whole cell");
+
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::BLACK,
+        );
+        draw_text_cursor(&mut fb, 221, 141, 0, 0, 0);
+        assert_eq!(ink(&fb), (221, 144, 230, 149), "the Pikachu pages' cell");
     }
 
     /// M611: the Oak speech's printer parks at every `\p` — the message is
@@ -61855,6 +62020,10 @@ impl FireRedGame {
                 intro.guide_frames = NEW_GAME_GUIDE_HEAD_START;
                 intro.guide_entry = 16;
                 intro.guide_entry_shown = 16;
+                // 精灵的调色板这一帧是 case 7 那次 `BlendPalettes(PALETTES_ALL,
+                // 16, RGB_BLACK)` 留下的：和上一屏一样是黑（`objPaletteToggle` 要
+                // 等下一帧的 OBJ 那一趟才轮到它，src/palette.c:393-440）。
+                intro.guide_entry_prev = 16;
                 self.intro = Some(intro);
             } else if let Some(ng) = &mut self.new_game {
                 ng.tick(&mut self.sfx);
