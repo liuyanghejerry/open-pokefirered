@@ -76,6 +76,25 @@ DMA 瞬态），其余全 0 px。
 
 - 第三幕（打斗：`IntroCB_Scene3_Entrance` / `_Fight`，含 swipe、recoil_dust 与
   尼多力诺的叫喊/跳跃/攻击动画）还没做；`Root` 里第二幕演完仍直接交标题。
+  下一轮开工前已经摸清的部分（帧号与结构都对着 ROM 核过）：
+
+  * 图层：`BG_SCENE3_GENGAR` 其实是 **BG0**（枚举从 0 起），`BG_SCENE3_BACKGROUND`
+    是 BG1——所以窗口里写的是"BG1 | OBJ，清掉 BG0"，即**藏的是耿鬼层**、森林与精灵照常。
+  * 两层的优先级：耿鬼层 0（在前）、森林 1；`sBgTemplates_Scene3` 的 screenSize 分别是
+    2（耿鬼，256×512）与 0（森林，256×256，地图只有 32×20）。
+  * 窗口：`WIN0V` = 32..128（band）、`WIN0H` = 0..120（左半），`WININ` 加上 BG1|OBJ、
+    清掉 BG0；耿鬼层的 X 从 0x1800 起每帧 +0x400，到了 0x8000（约 923 帧）就
+    `ClearGpuRegBits(DISPCNT, WIN0_ON)`，到 0xEF00 停（约 952 帧）。
+    实测 900 帧：左半只有森林 + 走进来的尼多力诺，耿鬼层只在右半可见；
+    952 帧 WIN0 已关，耿鬼铺满全屏——与上面完全自洽。
+  * 入口的三个 task/精灵：`Scene3_Task_GengarBounce`（每 30 帧在 `tState<<15` 与
+    0x1F000 之间切耿鬼层的 Y）、`Scene3_CreateNidorinoSprite` +
+    `Scene3_StartNidorinoEntrance(0, 180, 52)`（x 从 0 走到 180，40 帧后每帧减速 1，
+    16 倍定点）、`Scene3_CreateGrassSprite`（入口第 16 帧创建，296→52 每帧 5 px，
+    到 52 之后把背景滚动从 0x400 降到 0x20 并继续滑出屏幕）。
+  * 素材：`scene_3/bg.png`+`bg.bin`（256×160）、`gengar_anim.png`+`bin`（256×512）、
+    `nidorino.png`（64×320 = 5 帧 64×64，入口用第 0 帧）、`grass.png`（64×64）、
+    以及第四幕才用到的 `swipe.png`（32×160）与 `recoil_dust.png`（16×64）。
 - 开场音乐 id 表（`MUS_GAME_FREAK` / `MUS_INTRO_FIGHT`）未补。
 - GF 幕里带闪光的帧仍有小残差（210 帧 11px、240 帧 104px、300 帧 248px）。
 
