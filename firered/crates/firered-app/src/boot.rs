@@ -1126,6 +1126,310 @@ fn blit_window(fb: &mut FrameBuffer, px: &[u8], w: usize, h: usize, y: i32) {
     }
 }
 
+/// `BlendPalette`'s own five-bit blend (src/blend_palette.c:5-20) for a single
+/// colour: `c + (((31 - c) * y) >> 4)`. The second shot's palette fade reaches
+/// its layers through their *palettes* rather than one overlay, and the
+/// objects' palettes are one `UpdatePaletteFade` call behind the backgrounds'
+/// (`gPaletteFade.objPaletteToggle` writes only one half each call).
+fn white_blend(c: Rgba, y: i32) -> Rgba {
+    if y <= 0 {
+        return c;
+    }
+    let y = y.min(16) as u32;
+    let blend = |v: u8| {
+        let v5 = (v as u32) >> 3;
+        let n5 = v5 + (((31 - v5) * y) >> 4);
+        ((n5 << 3) | (n5 >> 2)) as u8
+    };
+    Rgba::new(blend(c.r), blend(c.g), blend(c.b), 255)
+}
+
+/// A blit that *wraps* on both axes, the way a GBA background does: the
+/// screen's pixel (x, y) reads the strip's ((x0 + x) mod w, (y0 + y) mod h).
+/// The second shot's layers all pan across their whole map (256 px wide by
+/// 256 or 512 tall — `screenSize` 0 and 2 in `sBgTemplates_Scene2`).
+fn blit_wrapped(fb: &mut FrameBuffer, px: &[u8], w: usize, h: usize, x0: i32, y0: i32, white: i32) {
+    for sy in GF_BAND_TOP..GF_BAND_BOTTOM {
+        let src_y = (y0 + sy).rem_euclid(h as i32) as usize;
+        for sx in 0..GBA_SCREEN_WIDTH as usize {
+            let src_x = (x0 + sx as i32).rem_euclid(w as i32) as usize;
+            let i = (src_y * w + src_x) * 4;
+            if px[i + 3] == 0 {
+                continue;
+            }
+            let c = Rgba::new(px[i], px[i + 1], px[i + 2], 255);
+            fb.set_pixel(sx as u32, sy as u32, white_blend(c, white));
+        }
+    }
+}
+
+/// One 64x64 object set down by its *centre* (`CreateSprite`'s convention:
+/// the OAM position is the sprite's centre).
+fn blit_sprite(fb: &mut FrameBuffer, px: &[u8], w: usize, h: usize, cx: i32, cy: i32, white: i32) {
+    let x0 = cx - w as i32 / 2;
+    let y0 = cy - h as i32 / 2;
+    for y in 0..h as i32 {
+        let sy = y0 + y;
+        if sy < GF_BAND_TOP || sy >= GF_BAND_BOTTOM {
+            continue;
+        }
+        for x in 0..w as i32 {
+            let sx = x0 + x;
+            if sx < 0 || sx >= GBA_SCREEN_WIDTH as i32 {
+                continue;
+            }
+            let i = ((y * w as i32 + x) * 4) as usize;
+            if px[i + 3] == 0 {
+                continue;
+            }
+            let c = Rgba::new(px[i], px[i + 1], px[i + 2], 255);
+            fb.set_pixel(sx as u32, sy as u32, white_blend(c, white));
+        }
+    }
+}
+
+/// `IntroCB_Scene2`'s own beats: the lead-in's white comes up the frame the
+/// shot is entered (756) and steps out over 760/762/764/766 — the first shot's
+/// own clock, shifted by 48. The shot's two phases then run the ROM's sixty
+/// frames each, but their clocks start a few frames into them (the fade's
+/// `softwareFadeFinishing` tail, the layer reveals' own buffered-write lag and
+/// — for the close-up — the DMA wait `IntroCB_Scene2` case 5 does): measured,
+/// the cut lands on 832 and the wipe onto scene 3 on 896.
+const SCENE2_FADE_TAIL: u32 = 6;
+const SCENE2_CUT_TAIL: u32 = 3;
+const SCENE2_WIDE_FRAMES: u32 = 60;
+const SCENE2_CLOSE_FRAMES: u32 = 60;
+/// The wide shot's two pan tasks first show one frame after their own script
+/// starts (the register writes are buffered): the forest starts moving on 758.
+const SCENE2_PAN_DELAY: u32 = 1;
+/// `CreateSprite(&sSpriteTemplate_Scene2_Gengar, 72, 80, …)` and Nidorino's
+/// 168: the wide shot's two objects, by centre.
+const SCENE2_GENGAR_AT: (i32, i32) = (72, 80);
+const SCENE2_NIDORINO_AT: (i32, i32) = (168, 80);
+
+/// The opening movie's second shot (`IntroCB_Scene2`, src/intro.c): the forest
+/// pans behind the plants while Gengar and Nidorino stand in the wide shot,
+/// then the shot cuts to their close-ups and pans those (`Scene2_Task_PanMons`)
+/// before the fight scene takes over.
+pub struct Scene2 {
+    state: u32,
+    timer: u32,
+    /// `BG_SCENE2_BACKGROUND`'s X, 8.8 (`Scene2_Task_PanForest`'s
+    /// `ChangeBgX(…, 0x0E0, BG_COORD_SUB)`).
+    bg_x: i32,
+    /// `BG_SCENE2_PLANTS`'s X, 8.8 (`…, 0x110, BG_COORD_ADD`).
+    plants_x: i32,
+    /// `BG_SCENE2_BACKGROUND`'s Y, 8.8: 0 for the wide shot (its map's upper
+    /// half), `0x10000` once the close-up takes over.
+    bg_y: i32,
+    /// The close-ups' own Y registers, 8.8: `ChangeBgY(…, 0x1CE00, SET)` and
+    /// `ChangeBgY(…, 0x2800, SET)`, then ±0x20 / 0x24 per frame.
+    gengar_y: i32,
+    nidorino_y: i32,
+    /// The close-up is on (the sprites are gone, the mon backgrounds shown).
+    close_up: bool,
+    /// Frames of the current phase's own tail before its clock starts (the
+    /// fade's finishing at first, the DMA wait at the cut).
+    tail: u32,
+    /// Frames left before the pan tasks first run (see `SCENE2_PAN_DELAY`).
+    pan_delay: u32,
+    white: i32,
+    /// The objects' own palette step — one call behind (see [`white_blend`]).
+    white_obj: i32,
+    white_toggle: bool,
+    done: bool,
+}
+
+impl Scene2 {
+    fn new() -> Self {
+        Self {
+            // `IntroCB_Scene2`'s state 0 has already run by the frame the movie
+            // hands over: this shot's first *tick* is the lead-in the wipe
+            // hides.
+            state: 1,
+            timer: 0,
+            bg_x: 0,
+            plants_x: 0,
+            bg_y: 0,
+            gengar_y: 0x1_CE00,
+            nidorino_y: 0x2800,
+            close_up: false,
+            tail: SCENE2_FADE_TAIL,
+            pan_delay: SCENE2_PAN_DELAY,
+            // `IntroCB_Scene2` case 0's `BlendPalettes(PALETTES_ALL & ~1, 16,
+            // RGB_WHITE)`: the shot opens white, right where the first one's
+            // own wipe left it.
+            white: 16,
+            white_obj: 16,
+            white_toggle: false,
+            done: false,
+        }
+    }
+
+    /// One frame: the lead-in's fade, the wide shot's sixty, the close-up's.
+    fn tick(&mut self) {
+        // The objects' palettes get their write one `UpdatePaletteFade` call
+        // after the backgrounds': they always show the *previous* frame's step.
+        self.white_obj = self.white;
+        match self.state {
+            1 => {
+                // Case 2: `BeginNormalPaletteFade(PALETTES_ALL & ~1, -2, 16, 0,
+                // RGB_WHITE)` — the same four-unit, two-frame steps as the
+                // first shot, and `CreateTask(Scene2_Task_PanForest)` with the
+                // two sprite creations happen on this very frame. The task's
+                // own first tick is the next frame (the walker has already
+                // passed its slot).
+                self.white = 16;
+                self.timer = 0;
+                self.state = 2;
+                self.pan_delay = SCENE2_PAN_DELAY;
+                return;
+            }
+            2 => {
+                // The lead-in holds for four frames (756-759).
+                self.timer += 1;
+                if self.timer >= 3 {
+                    self.timer = 0;
+                    self.state = 3;
+                }
+            }
+            3 => {
+                self.white_toggle = !self.white_toggle;
+                if self.white_toggle {
+                    self.white = (self.white - 4).max(0);
+                }
+                if self.white == 0 && self.white_toggle {
+                    self.timer = 0;
+                    self.state = 4;
+                }
+            }
+            _ => {
+                self.timer += 1;
+                if self.timer <= self.tail {
+                    return self.tick_tasks();
+                }
+                let t = self.timer - self.tail;
+                if self.close_up {
+                    if t >= SCENE2_CLOSE_FRAMES {
+                        // `SetIntroCB(this, IntroCB_Scene3_Entrance)`: the white
+                        // wipe the fight scene opens on.
+                        self.white = 16;
+                        self.done = true;
+                    }
+                } else if t >= SCENE2_WIDE_FRAMES {
+                    // Case 4's own cut: the pan task and the sprites go, the
+                    // close-up's task starts and the background drops to its
+                    // lower half. `Scene2_Task_PanMons` first runs next frame.
+                    self.close_up = true;
+                    self.bg_y = 0x1_0000;
+                    self.timer = 0;
+                    self.tail = SCENE2_CUT_TAIL;
+                    return;
+                }
+            }
+        }
+        self.tick_tasks();
+    }
+
+    /// `Scene2_Task_PanForest` / `Scene2_Task_PanMons`.
+    fn tick_tasks(&mut self) {
+        if self.close_up {
+            // `Scene2_Task_PanMons`: Gengar up, Nidorino down, ~1/8 px a frame.
+            self.gengar_y += 0x20;
+            self.nidorino_y -= 0x24;
+        } else if self.state >= 2 {
+            if self.pan_delay > 0 {
+                self.pan_delay -= 1;
+                return;
+            }
+            // `Scene2_Task_PanForest`: the forest left, the plants right.
+            self.bg_x -= 0x0E0;
+            self.plants_x += 0x110;
+        }
+    }
+
+    fn draw(&self, fb: &mut FrameBuffer) {
+        fill(fb, Rgba::BLACK);
+        for y in GF_BAND_TOP..GF_BAND_BOTTOM {
+            for x in 0..GBA_SCREEN_WIDTH as i32 {
+                let (r, g, b) = art::backdrop_rgba();
+                fb.set_pixel(x as u32, y as u32, Rgba::new(r, g, b, 255));
+            }
+        }
+        let bg_y = self.bg_y >> 8;
+        if !self.close_up {
+            // The wide shot: the forest, its two objects, the plants over both.
+            blit_wrapped(
+                fb,
+                art::S2_BG_RGBA,
+                art::S2_BG_W,
+                art::S2_BG_H,
+                self.bg_x >> 8,
+                bg_y,
+                self.white,
+            );
+            blit_sprite(
+                fb,
+                art::S2_GENGAR_RGBA,
+                art::S2_MON_W,
+                art::S2_MON_H,
+                SCENE2_GENGAR_AT.0,
+                SCENE2_GENGAR_AT.1,
+                self.white_obj,
+            );
+            blit_sprite(
+                fb,
+                art::S2_NIDORINO_RGBA,
+                art::S2_MON_W,
+                art::S2_MON_H,
+                SCENE2_NIDORINO_AT.0,
+                SCENE2_NIDORINO_AT.1,
+                self.white_obj,
+            );
+            blit_wrapped(
+                fb,
+                art::S2_PLANTS_RGBA,
+                art::S2_BG_W,
+                art::S2_BG_W,
+                self.plants_x >> 8,
+                0,
+                self.white,
+            );
+        } else {
+            // The close-up: the background's lower half, then Gengar (behind)
+            // and Nidorino (in front of it, `sBgTemplates_Scene2`'s priorities
+            // 2 and 1).
+            blit_wrapped(
+                fb,
+                art::S2_BG_RGBA,
+                art::S2_BG_W,
+                art::S2_BG_H,
+                self.bg_x >> 8,
+                bg_y,
+                self.white,
+            );
+            blit_wrapped(
+                fb,
+                art::S2_GENGAR_CLOSE_RGBA,
+                art::S2_BG_W,
+                art::S2_BG_W,
+                0,
+                self.gengar_y >> 8,
+                self.white,
+            );
+            blit_wrapped(
+                fb,
+                art::S2_NIDORINO_CLOSE_RGBA,
+                art::S2_BG_W,
+                art::S2_BG_W,
+                0,
+                self.nidorino_y >> 8,
+                self.white,
+            );
+        }
+    }
+}
+
 /// Which of the two boot screens owns the frame.
 enum BootPhase {
     Copyright { t: u32 },
@@ -1135,6 +1439,8 @@ enum BootPhase {
     GameFreak(GameFreakScene),
     /// The first shot of the movie (`IntroCB_Scene1`).
     Scene1(Scene1),
+    /// Its second (`IntroCB_Scene2`): the wide shot and the mon close-ups.
+    Scene2(Scene2),
 }
 
 /// The boot chain (`CB2_InitCopyrightScreenAfterBootup` → …): the © notice,
@@ -1181,13 +1487,22 @@ impl BootScreens {
             }
             return None;
         }
-        let BootPhase::Scene1(s1) = &mut self.phase else {
+        if let BootPhase::Scene1(s1) = &mut self.phase {
+            s1.tick();
+            if s1.done {
+                // `SetIntroCB(this, IntroCB_Scene2)`: the wide shot follows the
+                // first one's wipe.
+                self.phase = BootPhase::Scene2(Scene2::new());
+            }
+            return None;
+        }
+        let BootPhase::Scene2(s2) = &mut self.phase else {
             return None;
         };
-        s1.tick();
-        if s1.done {
-            // Scene 2 is not built yet (notes): the chain hands the game to
-            // the title here rather than stranding the boot loop.
+        s2.tick();
+        if s2.done {
+            // Scene 3 (the fight) is not built yet (notes): the chain hands
+            // the game to the title here rather than stranding the boot loop.
             let game = std::mem::replace(&mut self.game, FireRedGame::new("PalletTown").ok()?);
             return Some(game);
         }
@@ -1200,6 +1515,7 @@ impl BootScreens {
             BootPhase::Setup { .. } => fill(fb, Rgba::BLACK),
             BootPhase::GameFreak(gf) => gf.draw(fb),
             BootPhase::Scene1(s1) => s1.draw(fb),
+            BootPhase::Scene2(s2) => s2.draw(fb),
         }
     }
 }
@@ -1343,6 +1659,41 @@ mod tests {
         }
         assert_eq!(exiting_at, Some(40), "the zoom starts on 745");
         assert_eq!(done_at, Some(50), "the wipe hands over on 755");
+    }
+
+    /// The second shot's beats (`IntroCB_Scene2`), frame by frame: the wipe
+    /// holds through 759, the lead-in steps out on 760/762/764/766, the forest
+    /// starts panning on 758 and the forest/mon cut lands on 832 (with the
+    /// wipe onto the fight scene on 896). Measured off the ROM (M832).
+    #[test]
+    fn the_second_shot_runs_the_rom_beats() {
+        let mut s = Scene2::new();
+        // The scene is created on frame 755 (`IntroCB_Scene2` already entered)
+        // and its first tick is 756, so the offset here is `absolute - 755`.
+        let mut white = Vec::new();
+        let mut bg_x = Vec::new();
+        let mut close_up = Vec::new();
+        let mut done_at = None;
+        for i in 0..=141 {
+            white.push(s.white);
+            bg_x.push(s.bg_x);
+            close_up.push(s.close_up);
+            if s.done && done_at.is_none() {
+                done_at = Some(i);
+            }
+            s.tick();
+        }
+        for (i, w) in [(0, 16), (1, 16), (4, 16), (5, 12), (6, 12), (7, 8), (9, 4), (11, 0), (139, 0), (140, 16)] {
+            assert_eq!(white[i], w, "white on frame {}", 755 + i);
+        }
+        assert_eq!(white[140], 16, "the wipe onto the fight scene is up on 895");
+        assert_eq!(bg_x[2], 0, "the forest stands still until 757");
+        assert_eq!(bg_x[3], -0x0E0, "…and starts panning on 758");
+        assert_eq!(bg_x[76], -0x0E0 * 74, "one 0xE0 step a frame up to the cut");
+        assert_eq!(bg_x[80], -0x0E0 * 74, "…and the pan task dies with it");
+        assert!(!close_up[76], "the wide shot still runs on 831");
+        assert!(close_up[77], "the close-up takes over on 832");
+        assert_eq!(done_at, Some(140), "the fight scene's wipe lands on 895");
     }
 
     fn boot() -> BootScreens {

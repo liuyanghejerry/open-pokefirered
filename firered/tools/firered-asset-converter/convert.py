@@ -3641,6 +3641,113 @@ def extract_gf_scene(ref: Path, dest: Path) -> None:
         rgba_of(Image.open(base / "sparkles_big.png"), pal_of("sparkles_big.png"))
     )
     extract_scene1(ref, dest)
+    extract_scene2(ref, dest)
+
+
+def extract_scene2(ref: Path, dest: Path) -> None:
+    """The opening movie's second shot (src/intro.c's `IntroCB_Scene2`) ->
+    assets/boot/ (RGBA, index 0 transparent — the layers' own gaps show the
+    backdrop the logo scene left in BG palette 0).
+
+      gf_s2_bg.bin              the forest (`scene_2/bg.png` through `bg.bin`'s
+                                32x64 tilemap): the wide shot is its upper half
+                                and the close-up's backdrop the lower one
+                                (`ChangeBgY(BG_SCENE2_BACKGROUND, 0x10000, SET)`),
+                                panned by `Scene2_Task_PanForest`'s 0xE0/frame.
+      gf_s2_plants.bin          the foreground plants (`plants.bin`, 32x20), the
+                                wide shot's other half of that pan (+0x110).
+      gf_s2_gengar_close.bin    Gengar's close-up (`gengar_close.bin`, 256 tall;
+                                `ChangeBgY(…, 0x1CE00, SET)` + 0x20/frame up).
+      gf_s2_nidorino_close.bin  Nidorino's close-up (`nidorino_close.bin`;
+                                0x2800 + 0x24/frame down).
+      gf_s2_gengar.bin          the wide shot's two sprites (`gengar.png` /
+      gf_s2_nidorino.bin        `nidorino.png`, 64x64, their own palettes).
+
+    A tilemap entry's palette bank picks the BG slot, and the shot's slots are
+    what the *earlier* screens left loaded: 0 the GF backdrop, 1 scene 2's own
+    (`LoadPalette(sScene2_Bg_Pal, BG_PLTT_ID(1))`), 2 scene 1's (never
+    replaced), 3 still black (`SetUpCopyrightScreen`'s `DmaFill16` zeroes every
+    slot but the first), 5 gengar.pal, 6 nidorino_close.pal.
+    """
+    base = ref / "graphics" / "intro" / "scene_2"
+    intro = ref / "graphics" / "intro"
+
+    def gba8(c: tuple) -> tuple:
+        """The build's 8-bit → 5-bit → shown-as-8-bit round trip (`gbagfx`
+        truncates each channel to five bits and the LCD expands it back)."""
+        return tuple(((v >> 3) << 3) | ((v >> 3) >> 2) for v in c)
+
+    def jasc(path: Path) -> list:
+        lines = [l.strip() for l in path.read_text().splitlines() if l.strip()]
+        n = int(lines[2])
+        return [gba8(tuple(int(v) for v in l.split())) for l in lines[3:3 + n]]
+
+    gf_bg_pal = jasc(intro / "game_freak" / "bg.pal")
+    # `scene_2/bg.pal` is *three* palettes: `LoadPalette(sScene2_Bg_Pal,
+    # BG_PLTT_ID(1), sizeof(sScene2_Bg_Pal))` fills the BG slots 1, 2 and 3, and
+    # the shot's tilemaps name all three of them.
+    s2 = jasc(base / "bg.pal")
+    s2_bg_pal, s2_bg_pal2, s2_bg_pal3 = s2[0:16], s2[16:32], s2[32:48]
+    banks = {
+        "bg": {0: gf_bg_pal, 1: s2_bg_pal, 2: s2_bg_pal2, 3: s2_bg_pal3},
+        "plants": {0: gf_bg_pal, 1: s2_bg_pal},
+        "gengar_close": {5: jasc(intro / "gengar.pal")},
+        "nidorino_close": {6: jasc(base / "nidorino_close.pal")},
+    }
+
+    def strip(name: str, rows: int, width: int = 256) -> bytes:
+        img = Image.open(base / f"{name}.png")
+        pal_by_bank = banks[name]
+        tw = img.width // 8
+        tilemap = (base / f"{name}.bin").read_bytes()
+        out = bytearray(width * rows * 4)
+        for ty in range(rows // 8):
+            for tx in range(width // 8):
+                i = (ty * 32 + tx) * 2
+                if i + 2 > len(tilemap):
+                    continue
+                e = int.from_bytes(tilemap[i:i + 2], "little")
+                idx = e & 0x3FF
+                hf, vf = e & 0x400, e & 0x800
+                pal = pal_by_bank.get((e >> 12) & 0xF)
+                if pal is None:
+                    continue
+                sx, sy = (idx % tw) * 8, (idx // tw) * 8
+                if sy + 8 > img.height or sx + 8 > img.width:
+                    continue
+                for y in range(8):
+                    yy = ty * 8 + y
+                    for x in range(8):
+                        v = img.getpixel(
+                            (sx + (7 - x if hf else x), sy + (7 - y if vf else y))
+                        )
+                        o = (yy * width + tx * 8 + x) * 4
+                        if v == 0:
+                            continue
+                        r, g, b = pal[v]
+                        out[o:o + 4] = bytes((r, g, b, 255))
+        return bytes(out)
+
+    (dest / "gf_s2_bg.bin").write_bytes(strip("bg", 512))
+    (dest / "gf_s2_plants.bin").write_bytes(strip("plants", 256))
+    (dest / "gf_s2_gengar_close.bin").write_bytes(strip("gengar_close", 256))
+    (dest / "gf_s2_nidorino_close.bin").write_bytes(strip("nidorino_close", 256))
+
+    # The wide shot's sprites: 64x64, one OAM tile, their own palettes.
+    for name, pal_name in (("gengar", "gengar.pal"), ("nidorino", "nidorino.pal")):
+        img = Image.open(base / f"{name}.png")
+        pal = jasc(intro / pal_name)
+        w, h = img.size
+        out = bytearray(w * h * 4)
+        for y in range(h):
+            for x in range(w):
+                v = img.getpixel((x, y))
+                o = (y * w + x) * 4
+                if v == 0:
+                    continue
+                r, g, b = pal[v]
+                out[o:o + 4] = bytes((r, g, b, 255))
+        (dest / f"gf_s2_{name}.bin").write_bytes(bytes(out))
 
 
 def extract_scene1(ref: Path, dest: Path) -> None:

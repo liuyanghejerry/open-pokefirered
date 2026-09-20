@@ -47,6 +47,32 @@ pub static S1_GRASS_RGBA: &[u8] = include_bytes!("../../../assets/boot/gf_s1_gra
 /// The white light behind the grass (the "zoom", `Scene1_Task_BgZoom`).
 pub static S1_BG_RGBA: &[u8] = include_bytes!("../../../assets/boot/gf_s1_bg.bin");
 
+/// The opening movie's second shot (src/intro.c's `IntroCB_Scene2`): the
+/// forest panorama (`scene_2/bg.png` through `bg.bin`'s 32x64 tilemap). Its
+/// upper half is the wide shot and the lower half the close-up's backdrop
+/// (`ChangeBgY(BG_SCENE2_BACKGROUND, 0x10000, SET)`), and it pans by 0xE0 per
+/// frame.
+pub const S2_BG_W: usize = 256;
+pub const S2_BG_H: usize = 512;
+pub static S2_BG_RGBA: &[u8] = include_bytes!("../../../assets/boot/gf_s2_bg.bin");
+/// The wide shot's foreground plants (`plants.bin`, 32x20) — the other half of
+/// that pan, +0x110 per frame.
+pub static S2_PLANTS_RGBA: &[u8] = include_bytes!("../../../assets/boot/gf_s2_plants.bin");
+/// Gengar's close-up (`gengar_close.bin`, 256 tall): `ChangeBgY(…, 0x1CE00,
+/// SET)` and +0x20 per frame while the close-up pans.
+pub static S2_GENGAR_CLOSE_RGBA: &[u8] =
+    include_bytes!("../../../assets/boot/gf_s2_gengar_close.bin");
+/// Nidorino's close-up (`nidorino_close.bin`): `ChangeBgY(…, 0x2800, SET)` and
+/// -0x24 per frame.
+pub static S2_NIDORINO_CLOSE_RGBA: &[u8] =
+    include_bytes!("../../../assets/boot/gf_s2_nidorino_close.bin");
+/// The wide shot's two sprites (64x64, one OAM tile each) in their own
+/// palettes (`gengar.pal` / `nidorino.pal`).
+pub const S2_MON_W: usize = 64;
+pub const S2_MON_H: usize = 64;
+pub static S2_GENGAR_RGBA: &[u8] = include_bytes!("../../../assets/boot/gf_s2_gengar.bin");
+pub static S2_NIDORINO_RGBA: &[u8] = include_bytes!("../../../assets/boot/gf_s2_nidorino.bin");
+
 /// The backdrop behind the boot chain's pictures: BG palette 0's own entry,
 /// which `CB2_SetUpIntro` loaded from the logo scene's `bg.pal` and scene 1
 /// never replaces — the gaps in its layered grass show this colour.
