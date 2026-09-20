@@ -691,7 +691,10 @@ fn main() {
         }
         if cli.boot {
             // The boot chain's headless capture: the same frame the windowed
-            // run shows at startup, `--frames` into the © notice.
+            // run shows at startup. `--frames` addresses boot frames — the
+            // chain up to the movie's hand-over (1458), then the title's own
+            // startup, which is what the ROM's title screen spends its first
+            // frames on.
             let game = match FireRedGame::new(&cli.map) {
                 Ok(g) => g,
                 Err(e) => {
@@ -700,24 +703,31 @@ fn main() {
                 }
             };
             let mut boot = firered_app::boot::BootScreens::new(game);
+            let mut title: Option<TitleScreen> = None;
             let input = InputState::new();
             for _ in 0..cli.frames {
-                if boot.update(&input).is_some() {
-                    break;
+                if let Some(ts) = &mut title {
+                    ts.update(&input);
+                } else if let Some(game) = boot.update(&input) {
+                    title = Some(TitleScreen::new(game));
                 }
             }
             let mut fb = FrameBuffer::new(
                 RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
                 Rgba::BLACK,
             );
-            boot.draw(&mut fb);
+            match &mut title {
+                Some(ts) => ts.draw(&mut fb),
+                None => boot.draw(&mut fb),
+            }
             return finish_screenshot(&path, &fb);
         }
         if cli.title {
             // Headless title-screen render: the same frame the windowed TUI
             // shows at startup, before NEW GAME/CONTINUE is confirmed.
-            // --frames advances the title first (ember particles + blink
-            // phase), so captures can be aligned with the ROM's timeline.
+            // --frames counts the title's own frames from the hand-over, so
+            // the startup's first visible frame (the sprite flash) is 7 and
+            // the settled title is a few hundred in.
             let game = match FireRedGame::new(&cli.map) {
                 Ok(g) => g,
                 Err(e) => {

@@ -804,6 +804,69 @@ def extract_title_logo(ref: Path, out_root: Path) -> None:
     (out_root / "title_logo.bin").write_bytes(img.tobytes())
 
 
+# `sRoundedDownGrayscaleMap` (src/palette.c:70-79): `TintPalette_GrayScale2`
+# snaps its grey to these thirty-two values.
+GRAYSCALE_MAP = [0] * 5 + [5] * 5 + [11] * 5 + [16] * 5 + [21] * 5 + [27] * 5 + [31] * 2
+
+
+def extract_title_box_art(ref: Path, out_root: Path) -> None:
+    """BG1, the title's box-art layer, as its startup sees it -> one byte a
+    pixel in assets/title_box_art.bin (240x160): 0 where BG1 is transparent and
+    the pixel's grey *plus one* otherwise — the layer's own `TintPalette_GrayScale2`
+    grey, which is 0 for three thousand of its pixels too, so the byte carries
+    the mask and the grey in one.
+
+    `CB2_InitTitleScreen` loads
+    `graphics/title_screen/firered/box_art_mon.{4bpp,bin}` into BG1 with
+    box_art_mon.pal in BG palette slot 13 (src/title_screen.c:370-372), and the
+    startup's `SetTitleScreenScene_FadeIn` greys that slot with
+    `TintPalette_GrayScale2` before fading it back in. The tint runs *once*, on
+    the palette, and everything after it (`BlendPalette`'s blends toward
+    `RGB(30,30,31)`, the software fade, and the sprite flash's scanline lighten
+    that lights the layer's coverage whatever its colour) is a function of that
+    grey — so the byte is all the port needs to replay the startup exactly.
+
+    The tilemap is 32x20 entries with the layer's palette bank in bits 12-15
+    (13 here, which is where the slot comes from); only the top-left 240x160
+    reaches the screen.
+    """
+    from PIL import Image
+
+    src = ref / "graphics" / "title_screen" / "firered"
+    img = Image.open(src / "box_art_mon.png")
+    if img.mode != "P":
+        raise ValueError(f"box_art_mon.png: expected indexed PNG, got {img.mode}")
+    raw = img.tobytes()
+    tiles_w = img.width // TILE
+    pal = parse_jasc_pal(src / "box_art_mon.pal")
+    tilemap = (src / "box_art_mon.bin").read_bytes()
+
+    def tinted(colour: tuple[int, int, int]) -> int:
+        # `gray = (r * Q_8_8(0.3) + g * Q_8_8(0.59) + b * Q_8_8(0.1133)) >> 8`
+        # on the 5-bit channels (src/palette.c:820-827).
+        r, g, b = (v >> 3 for v in colour)
+        gray = (r * int(0.3 * 256) + g * int(0.59 * 256) + b * int(0.1133 * 256)) >> 8
+        return GRAYSCALE_MAP[min(gray, 31)]
+
+    greys = [0] + [tinted(c) + 1 for c in pal[1:]]
+    out = bytearray(240 * 160)
+    for ty in range(20):
+        for tx in range(32):
+            e = int.from_bytes(tilemap[(ty * 32 + tx) * 2 : (ty * 32 + tx) * 2 + 2], "little")
+            tile, hflip, vflip = e & 0x3FF, e & 0x400, e & 0x800
+            for y in range(TILE):
+                gy = ty * TILE + (TILE - 1 - y if vflip else y)
+                if gy >= 160:
+                    continue
+                for x in range(TILE):
+                    gx = tx * TILE + (TILE - 1 - x if hflip else x)
+                    if gx >= 240:
+                        continue
+                    o = (tile // tiles_w * TILE + y) * img.width + tile % tiles_w * TILE + x
+                    out[gy * 240 + gx] = greys[raw[o]]
+    (out_root / "title_box_art.bin").write_bytes(bytes(out))
+
+
 def extract_pokedex_entries(ref: Path, out_root: Path) -> None:
     """pokedex_entries.h (species -> category/description pointer) + the
     FR text blocks -> assets/pokedex_entries.json {SPECIES: {cat, desc}}."""
