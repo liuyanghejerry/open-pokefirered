@@ -59,7 +59,7 @@ enum { BG_SCENE3_GENGAR, BG_SCENE3_BACKGROUND, ... }   // 从 0 起
 * **弹跳的计数器差一**：ROM 的 `y2` 第一次抬起是 997 而不是 998——进 state 2 时把
   `cb_bounce` 置 1。
 
-## 五、耿鬼的挥爪：做了一半
+## 五、耿鬼的挥爪：弧线对了，抬臂边还差 1–2 px
 
 这一轮把 `Scene3_Task_GengarAttack` 的**状态机**接上了：挥爪前的 31 帧、抬臂帧
 （`GENGAR_FRAME_ARM_UP`）、后摆 16 帧、停顿 16 帧（第 14 帧置 `gengarAttackLanded`）、
@@ -95,7 +95,24 @@ sinIdx 当成了 ROM 的，两边差一帧就套错了区间（`gSineTable[i]`�
 下一轮：把 1080–1108 的差按像素分类（是层偏移还是帧不同），据此定 `atk_sin` 的相位；
 ROM 那侧先在 1074–1078 找一个"层开始动"的帧当锚。
 
-## 六、受击、后跳、zoom、淡出还没做：一段有说明的桩
+## 六、尼多力诺的受击（打斗段第二拍）
+
+`IntroCB_Scene3_Fight` 的 state 4 看 `gengarAttackLanded`，触发
+`Scene3_StartNidorinoRecoil`：蹲 5 帧 → 后跳（`sSpeedX` 从 40 每帧减 1，`sOffsetX`
+走 16 倍定点，`y2 = -((gSineTable[sSinIdx]*3)>>5)`）→ 落地（`sRandSeed = 0x4757`、
+`sSpeedX = 28`）→ 贴地滑行，每 7 帧放一对尘土（`CreateNidorinoRecoilDustSprites` 用
+固定种子 ×`RAND_MULT`，所以每次开场都一样）→ 回正常帧等 16 帧。尘土是 16x16 的
+`sAnim_RecoilDust`（10/10/10/8 帧）且**隔帧闪烁**。
+
+端口把这套接上之后：
+
+```
+1115/1120: 尼多力诺区(x155-240) 差 0   ← 受击的精灵完全对
+1125/1130: 整帧 0
+1160:      999 px（尘土相位还差一点）
+```
+
+## 七、后跳、反攻、zoom、淡出还没做：一段有说明的桩
 
 受击、两次后跳、挥爪、两次 zoom、白/黑两段淡出**没有实现**。为了不让开机链卡住，
 端口在叫喊之后保持 idle（耿鬼层的呼吸 + 慢速平移），并让整部电影的**总时长与 ROM
