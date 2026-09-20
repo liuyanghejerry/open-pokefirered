@@ -10962,7 +10962,12 @@ money: 3000,
             "trainer_intro"
         } else if self.warp_anim.is_some() {
             "warp"
-        } else if self.intro.is_some() {
+        } else if self.new_game.is_some() || self.intro.is_some() {
+            // M852：`StartNewGameScene` 之后那 11 格（`Task_NewGameScene`）也是
+            // "新游戏过场自己的屏幕" —— 它在 `update()` 里就把这一帧拿走、把输入
+            // 吞掉（src/oak_speech.c:708-795），所以这里要一起报 `intro`，否则
+            // 抓状态的人会看到 11 帧假的"已经回到场地"（`newgame` 的驱动会在
+            // 那 11 帧上误判）。
             "intro"
         } else if self.battle.is_some() {
             "battle"
@@ -35080,6 +35085,17 @@ mod tests {
             "第三拍起往 Controls Guide 的蓝里走"
         );
         assert!(g.new_game.is_none(), "状态机交棒之后就撤了");
+        // 那 11 格**也是过场自己的屏幕**：它把这一帧从 `update()` 里拿走、输入
+        // 吞掉，所以 `debug_state()` 的 `mode` 必须报 `intro` —— 否则抓状态的
+        // 驱动（`playthrough_frlg.py` 的 m01）会在这 11 帧上看到假的"已回到场地"
+        // 而提前收工（M852 的回归，M853 后补）。
+        let mut g2 = FireRedGame::new("PalletTown").unwrap();
+        g2.start_intro();
+        for _ in 0..3 {
+            let mut input = InputState::default();
+            g2.update(&mut input);
+            assert_eq!(g2.debug_state()["mode"], "intro", "11 格里的 mode");
+        }
         let intro = g.intro.as_ref().unwrap();
         assert_eq!(
             intro.guide_frames,
