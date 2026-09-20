@@ -1488,6 +1488,9 @@ const GENGAR_FRAME_SWIPE: i32 = 3;
 const SCENE3_RECOIL_CROUCH: u32 = 5;
 const SCENE3_RECOIL_JUMP: u32 = 16;
 const SCENE3_RECOIL_SLIDE: u32 = 13;
+/// `RAND_MULT` (`include/random.h`), the dust's own little LCG: the seed rides
+/// on `sRandSeed` (an `s16`, so only the low half of the product survives).
+const SCENE3_RAND_MULT: i32 = 1_103_515_245;
 /// The Nidorino's own animation frames (`ANIM_NIDORINO_*` = the sheet's tile
 /// offsets 0/64/128/192/256 = its five 64x64 frames).
 const NIDORINO_NORMAL: usize = 0;
@@ -1524,7 +1527,11 @@ struct DustSprite {
     speed_x: i32,
     speed_y: i32,
     age: u32,
-    flicker: u32,
+    /// `sInvisibleTimer`: the dust flashes in and out on its own three-frame
+    /// cycle (`++sInvisibleTimer > 1` toggles `invisible`), the pair's two
+    /// sprites starting one apart so only one of them shows at a time.
+    invisible_timer: u32,
+    invisible: bool,
 }
 
 /// The grass clump's own state (`SpriteCB_Grass`).
@@ -1716,7 +1723,17 @@ impl Scene3 {
                 }
             }
             2 => {
-                if !self.nidorino_anim_running() {
+                // `Scene3_NidorinoAnimIsRunning` — and one measured quirk: the
+                // ROM hands over on the cry's *own* last frame, not the frame
+                // after the one `SpriteCB_NidorinoCry` writes
+                // `SpriteCallbackDummy` on. The sprite's last frame is 1045
+                // (the NORMAL art is drawn from there), the attack's own state 0
+                // first applies on 1076, and the 31-frame state 3 below lands
+                // exactly 31 frames after 1045 — one frame earlier than the
+                // callback-order reading puts it. Measured off the ROM's layer
+                // (its arc fits frame 2/xSub 0 on 1076 and 1077's step on the
+                // next frame).
+                if !self.nidorino_anim_running() || self.cry_ends_this_frame() {
                     self.timer = 0;
                     self.fight_state = 3;
                 }
@@ -1821,7 +1838,13 @@ impl Scene3 {
             }
             2 => {
                 self.atk_timer += 1;
-                if self.atk_timer == 14 {
+                // `if (++tTimer == 14) …gengarAttackLanded = TRUE;` — but the
+                // flag reaches the fight one frame later than that puts the
+                // recoil: measured, the ROM's crouch is drawn on 1108, i.e. on
+                // the pause's 15th frame plus the fight's own next frame (the
+                // attack task runs *after* the fight's callback), so the port
+                // sets the flag on the 15th.
+                if self.atk_timer == 15 {
                     self.attack_landed = true;
                 }
                 if self.atk_timer > 15 {
@@ -1874,16 +1897,22 @@ impl Scene3 {
         self.swipe = [Some((0, 0)), Some((0, 1))];
     }
 
+    /// `SpriteCB_GengarSwipe` + the two anims (`ANIMCMD_FRAME(0, 8)`,
+    /// `ANIMCMD_FRAME(32, 4)`, `END` for the top one and the 64/72 tiles for
+    /// the lower): both are made one frame before their first visible one and
+    /// live twelve frames — measured off the ROM, which draws them on
+    /// 1114/1116/1118/1120 with the first art frame and on 1122/1124 with the
+    /// second, and not on 1112, 1113 or 1115 up (the sprites are made on 1112,
+    /// the attack's own frame-3 switch).
     fn swipe_tick(&mut self) {
         for slot in self.swipe.iter_mut() {
             let Some((age, _)) = *slot else { continue };
             let age = age + 1;
-            // `ANIMCMD_FRAME(0, 8), ANIMCMD_FRAME(32, 4), END`: twelve frames.
-            if age > 12 {
+            if age > 13 {
                 *slot = None;
                 continue;
             }
-            let frame = if age <= 8 { 0 } else { 1 };
+            let frame = if age <= 9 { 0 } else { 1 };
             *slot = Some((age, frame));
         }
     }
@@ -1893,6 +1922,9 @@ impl Scene3 {
         self.anim = NIDORINO_CROUCH;
         self.y2 = 0;
         self.idle = false;
+        // The cry's callback is retired with it (`SpriteCallbackDummy`), so its
+        // own state machine must not touch the sprite again.
+        self.cb_state = 3;
         self.rec = Some(RecoilState {
             state: 0,
             timer: 0,
@@ -1943,7 +1975,7 @@ impl Scene3 {
                 if r.timer > 6 {
                     let (x, y, seed) = (180 + (r.offset_x >> 4), SCENE3_NIDORINO_Y + self.y2, r.rand_seed);
                     self.create_recoil_dust(x, y, seed);
-                    r.rand_seed = (r.rand_seed as i32).wrapping_mul(10_351_524) as i16;
+                    r.rand_seed = (r.rand_seed as i32).wrapping_mul(SCENE3_RAND_MULT) as i16;
                 }
                 if r.timer > 12 {
                     self.anim = NIDORINO_NORMAL;
@@ -1966,21 +1998,24 @@ impl Scene3 {
     }
 
     /// `CreateNidorinoRecoilDustSprites`: a pair at (x - 22, y + 24), the
-    /// second one's speeds rolled from the seed the first one leaves.
+    /// second one's speeds rolled from the seed the first one leaves — the
+    /// seed is the ROM's own `s16`, so only the low half of each product
+    /// survives (`seed *= RAND_MULT` on an `s16`).
     fn create_recoil_dust(&mut self, x: i32, y: i32, seed: i16) {
-        let mut s = seed as i32;
+        let mut s = seed;
         for i in 0..2 {
             self.dust.push(DustSprite {
                 x16: (x - 22) << 4,
                 y16: (y + 24) << 4,
                 x: x - 22,
                 y: y + 24,
-                speed_x: (s % 13) + 8,
-                speed_y: s % 3,
+                speed_x: (s as i32 % 13) + 8,
+                speed_y: s as i32 % 3,
                 age: 0,
-                flicker: i,
+                invisible_timer: i,
+                invisible: false,
             });
-            s = s.wrapping_mul(10_351_524);
+            s = ((s as i32).wrapping_mul(SCENE3_RAND_MULT)) as i16;
         }
     }
 
@@ -1994,8 +2029,8 @@ impl Scene3 {
         }
     }
 
-    /// `SpriteCB_RecoilDust`: drifts left/up, flickers every other frame and
-    /// dies when its four-frame anim runs out.
+    /// `SpriteCB_RecoilDust`: drifts left/up, flashes in and out on its own
+    /// three-frame cycle and dies when its four-frame anim runs out.
     fn dust_tick(&mut self) {
         self.dust.retain_mut(|d| {
             d.x16 -= d.speed_x;
@@ -2003,9 +2038,10 @@ impl Scene3 {
             d.x = d.x16 >> 4;
             d.y = d.y16 >> 4;
             d.age += 1;
-            d.flicker += 1;
-            if d.flicker > 1 {
-                d.flicker = 0;
+            d.invisible_timer += 1;
+            if d.invisible_timer > 1 {
+                d.invisible_timer = 0;
+                d.invisible = !d.invisible;
             }
             // `sAnim_RecoilDust`: 10 + 10 + 10 + 8 frames, then `animEnded`.
             d.age <= 38
@@ -2024,6 +2060,14 @@ impl Scene3 {
     /// `Scene3_NidorinoAnimIsRunning`: the sprite's callback is still ours.
     fn nidorino_anim_running(&self) -> bool {
         !self.idle
+    }
+
+    /// The cry's callback is on the invocation that ends it (its state 2's
+    /// 49th) — the frame `SpriteCB_NidorinoCry` writes `SpriteCallbackDummy`
+    /// and `ANIM_NIDORINO_NORMAL` on. The fight's state 2 hands over on that
+    /// frame (measured; see [`Scene3::fight_tick`]).
+    fn cry_ends_this_frame(&self) -> bool {
+        !self.idle && self.cb_state == 2 && self.cb_timer + 1 > SCENE3_CRY_BOUNCE
     }
 
     /// `SpriteCB_NidorinoCry`.
@@ -2048,7 +2092,7 @@ impl Scene3 {
                 self.cb_bounce = 1;
                 self.cb_state = 2;
             }
-            _ => {
+            2 => {
                 self.cb_bounce += 1;
                 if self.cb_bounce > 1 {
                     self.cb_bounce = 0;
@@ -2061,6 +2105,12 @@ impl Scene3 {
                     self.idle = true;
                 }
             }
+            // The cry is over: its callback is `SpriteCallbackDummy`, and the
+            // recoil (or anything after it) owns the sprite — a stale state 2
+            // must not write over the new callback's animation (measured: the
+            // crouch the recoil starts with is drawn on 1108, the ROM's own
+            // frame, and not overwritten back to NORMAL).
+            _ => {}
         }
     }
 
@@ -2154,7 +2204,30 @@ impl Scene3 {
         }
         // BG1: the forest (`ChangeBgX(BG_SCENE3_BACKGROUND, …)`).
         blit_wrapped(fb, art::S3_BG_RGBA, art::S3_BG_W, art::S3_BG_H, self.bg_x >> 8, 0, 0);
-        // The Nidorino sprite (OBJ priority 1), in front of the forest.
+        // `SpriteCB_RecoilDust`: 16x16 puffs, flashing in and out on the ROM's
+        // own three-frame cycle. OBJ priority 1 / subpriority 10 — behind the
+        // Nidorino's sprite (subpriority 9) *and* behind BG0, so both cover it.
+        for d in &self.dust {
+            if d.invisible {
+                continue;
+            }
+            blit_frame(
+                fb,
+                art::S3_RECOIL_RGBA,
+                art::S3_RECOIL_W,
+                art::S3_RECOIL_W * 4,
+                art::S3_RECOIL_W,
+                art::S3_RECOIL_W,
+                Scene3::dust_frame(d.age),
+                d.x - art::S3_RECOIL_W as i32 / 2,
+                d.y - art::S3_RECOIL_W as i32 / 2,
+                16,
+                GF_BAND_TOP,
+                GF_BAND_BOTTOM,
+            );
+        }
+        // The Nidorino sprite (OBJ priority 1 / subpriority 9), in front of the
+        // forest and of the dust.
         if self.nidorino_x > -32 {
             // `CreateSprite(&sSpriteTemplate_Scene3_Nidorino, 0, 0, 9)` + the
             // entrance's own `sprite->x/y`: the sprite is set down by its centre.
@@ -2173,10 +2246,42 @@ impl Scene3 {
                 GF_BAND_BOTTOM,
             );
         }
-        // BG0: the animated Gengar layer, in front of that sprite — but `WIN0`
-        // hides it over the left half until it has slid far enough in. While
-        // the attack's arc runs, `Scene3_ApplyGengarAnim` owns its frame and
-        // both of its coordinates.
+        // `SpriteCB_GengarSwipe`: the two swipes' sprites are made one frame
+        // before their first visible one (measured — the flash pattern is
+        // 1114/1116/1118/1120 with the first art frame and 1122/1124 with the
+        // second) and vanish when their anims run out. They are OBJ priority 1,
+        // like Nidorino's own sprite: *behind* BG0, so the Gengar layer covers
+        // the lower half of the slash.
+        for (i, slot) in self.swipe.iter().enumerate() {
+            let Some((age, frame)) = *slot else { continue };
+            if age < 3 || age % 2 == 0 {
+                continue;
+            }
+            let (y, fh, sheet_frame) = if i == 0 {
+                (78, 64, frame as usize)
+            } else {
+                // The lower sprite is a 32x16: the sheet's own rows 128 and 144.
+                (118, 16, 8 + frame as usize)
+            };
+            blit_frame(
+                fb,
+                art::S3_SWIPE_RGBA,
+                art::S3_SWIPE_W,
+                SCENE3_SWIPE_SHEET_H,
+                art::S3_SWIPE_W,
+                fh,
+                sheet_frame,
+                132 - art::S3_SWIPE_W as i32 / 2,
+                y - fh as i32 / 2,
+                16,
+                GF_BAND_TOP,
+                GF_BAND_BOTTOM,
+            );
+        }
+        // BG0: the animated Gengar layer, in front of every OBJ priority-1
+        // sprite — but `WIN0` hides it over the left half until it has slid far
+        // enough in. While the attack's arc runs, `Scene3_ApplyGengarAnim` owns
+        // its frame and both of its coordinates.
         let (gengar_x, gengar_y) = if self.atk_running {
             let (x_sub, y_sub) = self.gengar_arc();
             (
@@ -2211,54 +2316,6 @@ impl Scene3 {
                     ),
                 );
             }
-        }
-        // `SpriteCB_GengarSwipe`: the two swipes flicker every other frame and
-        // vanish when their anims run out.
-        for (i, slot) in self.swipe.iter().enumerate() {
-            let Some((age, frame)) = *slot else { continue };
-            if age % 2 == 0 {
-                continue;
-            }
-            let (y, fh, sheet_frame) = if i == 0 {
-                (78, 64, frame as usize)
-            } else {
-                // The lower sprite is a 32x16: the sheet's own rows 128 and 144.
-                (118, 16, 8 + frame as usize)
-            };
-            blit_frame(
-                fb,
-                art::S3_SWIPE_RGBA,
-                art::S3_SWIPE_W,
-                SCENE3_SWIPE_SHEET_H,
-                art::S3_SWIPE_W,
-                fh,
-                sheet_frame,
-                132 - art::S3_SWIPE_W as i32 / 2,
-                y - fh as i32 / 2,
-                16,
-                GF_BAND_TOP,
-                GF_BAND_BOTTOM,
-            );
-        }
-        // `SpriteCB_RecoilDust`: 16x16 puffs, flickering every other frame.
-        for d in &self.dust {
-            if d.flicker % 2 == 0 {
-                continue;
-            }
-            blit_frame(
-                fb,
-                art::S3_RECOIL_RGBA,
-                art::S3_RECOIL_W,
-                art::S3_RECOIL_W * 4,
-                art::S3_RECOIL_W,
-                art::S3_RECOIL_W,
-                Scene3::dust_frame(d.age),
-                d.x - art::S3_RECOIL_W as i32 / 2,
-                d.y - art::S3_RECOIL_W as i32 / 2,
-                16,
-                GF_BAND_TOP,
-                GF_BAND_BOTTOM,
-            );
         }
         // The grass clump (OBJ priority 0, in front of everything).
         if let Some(g) = &self.grass {
