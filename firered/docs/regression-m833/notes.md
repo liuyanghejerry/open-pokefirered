@@ -59,7 +59,21 @@ enum { BG_SCENE3_GENGAR, BG_SCENE3_BACKGROUND, ... }   // 从 0 起
 * **弹跳的计数器差一**：ROM 的 `y2` 第一次抬起是 997 而不是 998——进 state 2 时把
   `cb_bounce` 置 1。
 
-## 五、打斗段其余部分还没做：一段有说明的桩
+## 五、耿鬼的挥爪：做了一半
+
+这一轮把 `Scene3_Task_GengarAttack` 的**状态机**接上了：挥爪前的 31 帧、抬臂帧
+（`GENGAR_FRAME_ARM_UP`）、后摆 16 帧、停顿 16 帧（第 14 帧置 `gengarAttackLanded`）、
+前挥 8 帧（第 4 帧起两个 swipe 精灵 + `GENGAR_FRAME_SWIPE`）、收回 4 帧，
+`Scene3_ApplyGengarAnim` 的 X/Y 用 `gSineTable` 算（`xSub = -((sin[i+64]*multX)>>8)`、
+`ySub = multY - ((sin[i]*multY)>>8)`）。两片 swipe（32x64 在 (132,78)、32x16 在
+(132,118)，都会隔帧闪烁）也画了。
+
+**但只对到 1075**：1076–1108 每帧还差 1.1–3.4k（闪烁相位与弧线各差一点），1109 起
+是还没做的受击/后跳/zoom/淡出。这一段要接着量：先定 swipe 的闪烁相位（ROM 的
+`invisible ^= 1` 在 `SpriteCB_GengarSwipe` 里，和动画帧的推进谁先谁后），再核
+`gSineTable` 的取整方向（C 的 `>>` 对负数是向下取整）。
+
+## 六、受击、后跳、zoom、淡出还没做：一段有说明的桩
 
 受击、两次后跳、挥爪、两次 zoom、白/黑两段淡出**没有实现**。为了不让开机链卡住，
 端口在叫喊之后保持 idle（耿鬼层的呼吸 + 慢速平移），并让整部电影的**总时长与 ROM
@@ -79,8 +93,8 @@ enum { BG_SCENE3_GENGAR, BG_SCENE3_BACKGROUND, ... }   // 从 0 起
  "990":0,"1010":0,"1030":0,"1046":0,"1050":0}   verdict: pass
 ```
 
-四十三帧全 0 px。入口段 + 叫喊段 **898–1050 逐帧扫过，153 帧全 0**（1044 之后是打斗段
-其余部分，桩）。
+四十三帧全 0 px。入口段 + 叫喊段 **898–1075 逐帧扫过，178 帧全 0**；1076–1108（挥爪
+进行中）每帧还差 1.1–3.4k，1109 起是桩。
 
 单元测试新增 `the_fight_scenes_entrance_runs_the_rom_beats`：断言白擦三帧、898 整块
 落地（森林 -0x400、耿鬼层 0x1C00）、WIN0 在 0x8000 那帧关、草从第 18 帧（913）出现、
