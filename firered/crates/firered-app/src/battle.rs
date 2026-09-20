@@ -4384,7 +4384,10 @@ impl Battle {
                         _ => {}
                     }
                     let _ = damage;
-                    self.message = vec![format!("{} used", name), format!("{}! {}", move_name, extra)];
+                    // The box prints the move's own name (`gMoveNames`), not
+                    // the identifier the engine carries: "used POISON STING!".
+                    let shown = firered_data::easy_chat::move_display_name(move_name);
+                    self.message = vec![format!("{} used", name), format!("{}! {}", shown, extra)];
                 }
             }
             Step::StatChange { is_player_target, text } => {
@@ -17548,8 +17551,11 @@ pub(crate) fn draw_move_list(
         let y = 122 + row * 16;
         // The move names use FONT_SMALL (sBattleWindowTemplates
         // [B_WIN_MOVE_NAME_1..4].fontId) — the ROM's "SCRATCH" spans
-        // x 16..49, 5 px per glyph, ink rows 125..132.
-        draw_text_small(fb, x - 1, y - 1, name, MENU_INK, MENU_INK_SHADOW);
+        // x 16..49, 5 px per glyph, ink rows 125..132.  The printed name is
+        // `gMoveNames`' own ("POISON STING"), not the identifier the engine
+        // carries.
+        let shown = firered_data::easy_chat::move_display_name(name);
+        draw_text_small(fb, x - 1, y - 1, shown, MENU_INK, MENU_INK_SHADOW);
         // A four-pixel PP bar under the name (full at full PP), one
         // ink row plus its shadow row (ROM frame: x 16..19, y 144) — with the
         // bar's own drop shadow running one pixel past its right end, so the
@@ -31079,12 +31085,37 @@ pub(crate) fn draw_anim_sprite_blended(
     };
     let (w, h) = (tg.w as i32, tg.h as i32);
     let tw = tg.w / 8;
+    // Only the semi-transparent OAM templates take the animation layer's
+    // BLDALPHA coefficients: an `ST_OAM_OBJ_NORMAL` sprite draws its palette
+    // outright, whether or not a `setalpha` is in force (M857: the ROM's own
+    // needle frame carries the raw palette values while SCRATCH's slash, an
+    // ObjBlend sheet, is visibly mixed).
+    let blend = if tg.blend { blend } else { None };
     let (left, top) = (x - w / 2, y - h / 2);
+    // AnimTranslateStinger rotates its needle onto the flight path with
+    // `TrySetSpriteRotScale`: the OAM's affine matrix makes every pixel of the
+    // sprite's own box sample the sheet at `((a*dx + b*dy) >> 8) + w/2` with
+    // dx/dy taken from the box's centre — which is the pivot `CalcCenterToCornerVec`
+    // gives the sprite (battle_anim_mons.c:1244-1267 + the hardware's own
+    // sampling).  Every other ported template carries no rotation.
+    let matrix = crate::move_anim::MoveAnim::sprite_rot(sp).map(obj_affine_matrix);
     for ry in 0..h {
         for rx in 0..w {
+            let (bx, by) = match matrix {
+                Some((a, b, c, d)) => {
+                    let (dx, dy) = (rx - w / 2, ry - h / 2);
+                    let sx = ((a * dx + b * dy) >> 8) + w / 2;
+                    let sy = ((c * dx + d * dy) >> 8) + h / 2;
+                    if !(0..w).contains(&sx) || !(0..h).contains(&sy) {
+                        continue;
+                    }
+                    (sx, sy)
+                }
+                None => (rx, ry),
+            };
             // The sprite's own `hFlip`/`vFlip` compose with the frame's.
-            let sx = if frame.hf ^ sp.flip.0 { w - 1 - rx } else { rx };
-            let sy = if frame.vf ^ sp.flip.1 { h - 1 - ry } else { ry };
+            let sx = if frame.hf ^ sp.flip.0 { w - 1 - bx } else { bx };
+            let sy = if frame.vf ^ sp.flip.1 { h - 1 - by } else { by };
             let tile = (frame.off + (sy / 8) * tw as i32 + sx / 8) as usize;
             let Some(tdata) = gfx.tile(&tg.tag, tile) else {
                 continue;
@@ -31123,6 +31154,25 @@ pub(crate) fn draw_anim_sprite_blended(
         }
     }
     true
+}
+
+/// The OAM affine matrix `ObjAffineSet` leaves for a sprite's rotation (BIOS
+/// SWI 0Fh): `(cos, -sin, sin, cos) * scale / 0x100`, the ROM's own sine table
+/// (`trig.c`'s gSineTable) indexed by the rotation's *high* byte — the
+/// hardware only ever reads `rot >> 8`, so 256 quarter-percent-free buckets of
+/// 1.41° are the whole resolution.  `scale` is 8.8 (`0x100` = 1:1).
+fn obj_affine_matrix(rot: u16) -> (i32, i32, i32, i32) {
+    let table = firered_data::trig::sine_table();
+    let index = (rot >> 8) as usize & 0xFF;
+    let sin = table[index] as i32;
+    let cos = table[(index + 64) & 0xFF] as i32;
+    let scale = 0x100;
+    (
+        (cos * scale) >> 8,
+        (-sin * scale) >> 8,
+        (sin * scale) >> 8,
+        (cos * scale) >> 8,
+    )
 }
 
 /// Particle colour keyed by the loadspritegfx tag.  Exact per-tag palettes

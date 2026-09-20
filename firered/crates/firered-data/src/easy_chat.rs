@@ -77,6 +77,39 @@ pub fn window() -> &'static [u8] {
     WINDOW
 }
 
+/// The move's own printed name (`gMoveNames`, src/data/text/move_names.h) for
+/// a `MOVE_*`-style identifier — the string the battle log, the move list and
+/// the summary print.  It is *not* the identifier with its underscores turned
+/// into spaces: the ROM writes `POISON STING` but also `DOUBLESLAP`,
+/// `THUNDERPUNCH`, `SAND-ATTACK` and `X-SCISSOR`.
+///
+/// The port has the table's contents in the easy-chat MOVE groups
+/// (`sEasyChatGroup_Move_1/_2` are generated from the same names), so the
+/// lookup strips the separators from both sides and hands back the ROM's own
+/// spelling; an unknown identifier comes back unchanged.
+pub fn move_display_name(identifier: &str) -> &str {
+    static MAP: std::sync::OnceLock<std::collections::HashMap<String, String>> =
+        std::sync::OnceLock::new();
+    let map = MAP.get_or_init(|| {
+        let db = WordDb::load();
+        let mut map = std::collections::HashMap::new();
+        for group in ["MOVE_1", "MOVE_2"] {
+            for word in db.group(group).map(|g| g.words.as_slice()).unwrap_or(&[]) {
+                map.insert(move_key(word), word.clone());
+            }
+        }
+        map
+    });
+    map.get(&move_key(identifier)).map(String::as_str).unwrap_or(identifier)
+}
+
+/// Both spellings minus their separators (`POISON_STING`/`POISON STING` ->
+/// `POISONSTING`) — the only difference between the identifier and the printed
+/// name is where the separators sit (`WILL-O-WISP` vs `WILL_O_WISP`).
+fn move_key(name: &str) -> String {
+    name.chars().filter(|c| !matches!(c, '_' | ' ' | '-')).collect()
+}
+
 /// The phrase frame art (`sTextInputFrame_Gfx` in the orange palette), 32x24
 /// RGBA with palette index 0 transparent — the ROM rings the field window
 /// with it (`DrawECFrameInTilemapBuffer`).
@@ -147,5 +180,28 @@ mod tests {
         assert!(db.group("MOVE_1").unwrap().words.contains(&"AEROBLAST".to_string()));
         assert!(db.group("MOVE_2").unwrap().words.contains(&"AERIAL ACE".to_string()));
         assert_eq!(TEXT_PAL[TEXT_COLOR_RED], [65, 139, 74]);
+    }
+
+    /// M857: every move's printed name is the ROM's own spelling — not the
+    /// identifier with its underscores spaced out (`DOUBLESLAP`, `SOLARBEAM`,
+    /// `SAND-ATTACK`, `X-SCISSOR` all differ from that).
+    #[test]
+    fn move_names_print_the_roms_own_spelling() {
+        assert_eq!(move_display_name("POISON_STING"), "POISON STING");
+        assert_eq!(move_display_name("DOUBLE_SLAP"), "DOUBLESLAP");
+        assert_eq!(move_display_name("SOLAR_BEAM"), "SOLARBEAM");
+        assert_eq!(move_display_name("SAND_ATTACK"), "SAND-ATTACK");
+        assert_eq!(move_display_name("WILL_O_WISP"), "WILL-O-WISP");
+        assert_eq!(move_display_name("SCRATCH"), "SCRATCH", "unchanged");
+        assert_eq!(move_display_name("NOT_A_MOVE"), "NOT_A_MOVE", "pass-through");
+        // Every move the battle tables carry resolves to a printed name (a
+        // pass-through would keep the identifier, whose own key matches).
+        let dex = crate::pokedex::Pokedex::load();
+        let unresolved: Vec<&str> = dex
+            .all_moves()
+            .map(|m| m.name.as_str())
+            .filter(|n| *n != "NONE" && move_key(move_display_name(n)) != move_key(n))
+            .collect();
+        assert!(unresolved.is_empty(), "unresolved: {unresolved:?}");
     }
 }

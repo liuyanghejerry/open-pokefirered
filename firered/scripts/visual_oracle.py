@@ -103,7 +103,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen"]
 # The move-animation scene's anchor: the running script's own frame (see
 # rom_move_anim_scene_lines). Frame 12 of SCRATCH is mid-lunge on the ROM —
@@ -119,6 +119,27 @@ MOVE_ANIM2_SCENE = "battle_move_anim_growl"
 MOVE_ANIM2_LABEL = "Move_GROWL"
 MOVE_ANIM2_FRAME = 20
 MOVE_ANIM2_PRESS_OFFSET = 102
+# M857's third move: POISON STING, which the savestate's Lv5 CHARMANDER does
+# not know, so both sides have it patched into the party's first move slot
+# (ROM: the `set_move` fixture; port: `give_pokemon`'s own `moves`).  Its
+# message is five characters longer than SCRATCH's, and the animation's first
+# script frame sits 137 frames after the move-select press begins (measured on
+# the ROM with tools/mgba/stinger_probe.lua: `gAnimScriptActive` first reads 1
+# on the press+137th frame, and the needle — ANIM_TAG_NEEDLE in `gSprites`,
+# whose `data[0]` counts 19..0 — spawns nine frames into the script, the three
+# `loadspritegfx` costing three frames each).
+#
+# The scene shoots the needle mid-flight (the port's own frame 19, i.e. the
+# state the ROM's `wait 152` frame ends on: the port's tick N is the ROM's
+# animation frame N, and the ROM's own screenshot trails its frame counter by
+# one — SCRATCH's scene pairs `110 + N` with the same tick N off its 115-frame
+# offset).  There the needle is the only thing on screen the port did not
+# already draw for SCRATCH.
+MOVE_ANIM3_SCENE = "battle_move_anim_sting"
+MOVE_ANIM3_LABEL = "Move_POISON_STING"
+MOVE_ANIM3_FRAME = 19
+MOVE_ANIM3_PRESS_OFFSET = 133
+MOVE_ANIM3_MOVES = ["POISON_STING", "GROWL"]
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
@@ -692,6 +713,29 @@ def rom_battle_scene_lines(state, png, png_stability):
         # later must be identical — a desynced drive lands in an animation.
         "wait 30",
         "shot " + str(png_stability),
+    ]
+
+
+def rom_move_anim_sting_scene_lines(state, png, anim_frame):
+    """M857's Poison Sting frame: the move-list drive with the party's first
+    move patched to POISON STING (`set_move` — the ROM savestate's Charmander
+    knows SCRATCH/GROWL only), then the A that picks it and the wait that
+    lands on the animation's own frame `anim_frame`.
+
+    The animation's first script frame sits 137 frames after the press begins
+    (the probe that also read the needle's own `data[0]`; SCRATCH's is 115,
+    and five more letters of message cost twenty frames), and the emulator's
+    framebuffer trails its own frame counter by one — the wait that lands on
+    the state the port calls `anim.frame == N` is `133 + N` (SCRATCH's scene
+    pairs `110 + N` with the same counter off its 115-frame offset)."""
+    lines = rom_moves_scene_lines(state, png, png)[:-4]
+    # The patch has to come *after* the state load (a savestate restores the
+    # party) and *before* the battle starts (the engine copies the party into
+    # gBattleMons once, when the battle begins — the move list reads that).
+    return lines[:1] + ["set_move 0 40 35"] + lines[1:] + [
+        "hold A 4",                  # pick the first move (POISON STING)
+        f"wait {MOVE_ANIM3_PRESS_OFFSET + anim_frame}",
+        "shot " + str(png),
     ]
 
 
@@ -1401,6 +1445,10 @@ def rom_scene(work, shots, scene, mgba):
         run_rom_script(work, rom_move_anim_growl_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
             MOVE_ANIM2_FRAME), f"rom_{scene}", mgba)
+    elif scene == "battle_move_anim_sting":
+        run_rom_script(work, rom_move_anim_sting_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", png,
+            MOVE_ANIM3_FRAME), f"rom_{scene}", mgba)
     elif scene == "battle_sendout":
         run_rom_script(work, rom_sendout_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
@@ -1449,13 +1497,18 @@ def rom_scene(work, shots, scene, mgba):
 
 # ── Rust side ───────────────────────────────────────────────────────────
 
-def rust_enter_rival_battle(g, shots, pngs, capture_sendout):
+def rust_enter_rival_battle(g, shots, pngs, capture_sendout, moves=None):
     """Drive a *fresh* battle to the rival's action menu (M583/M584): the
-    documented setup injection (warp + give_pokemon + the flag the real
-    Oak-lab chain would have set) then real inputs — talk to the rival and
-    page the intro down to the menu.  Each move-animation scene gets its own
-    battle so both start from the savestate's state (full HP); running them
-    as consecutive turns of one battle would compare different HP bars."""
+    documented setup injection (warp + the two story vars + give_pokemon)
+    then the lab's own walk-on trigger row and real inputs, paging the intro
+    down to the menu.  Each move-animation scene gets its own battle so both
+    start from the savestate's state (full HP); running them as consecutive
+    turns of one battle would compare different HP bars.
+
+    `moves` overrides the starter's level-up moveset: the ROM-side twin of it
+    is the `set_move` fixture, which rewrites the party slot's own attacks
+    substruct (Poison Sting is not in a Lv5 CHARMANDER's learnset on either
+    side)."""
     # The savestate's starter is a Lv5 CHARMANDER with 20 max HP and a
     # male gender — both rolled at gift time (ScriptGiveMon leaves the
     # IVs at 0 but rolls the personality, so HP/IV and gender are RNG
@@ -1470,16 +1523,41 @@ def rust_enter_rival_battle(g, shots, pngs, capture_sendout):
     # the roster row's own (battle_message.c:2074: the rival classes
     # expand PLACEHOLDER_ID_RIVAL), so ours has to carry it too.
     g.cmd(cmd="set_name", who="rival", value="AAAAAAA")
-    g.cmd(cmd="warp", map="PalletTown_ProfessorOaksLab", x=5, y=5)
-    g.cmd(
+    # The savestate is the lab *with the starter already chosen*: the real
+    # starter scene writes `VAR_STARTER_MON` (2 = CHARMANDER) and the lab's
+    # own `VAR_MAP_SCENE_… = 3`, and the rival's battle is that map's walk-on
+    # row — stepping onto (6,8) runs `…_RivalBattleTriggerMid` → `…_RivalBattle`
+    # → `trainerbattle_earlyrival` (data/maps/PalletTown_ProfessorOaksLab/
+    # scripts.inc:270-333).  The port reads the same corpus scripts, so the
+    # injection stands in for the scene's two vars and then walks the row like
+    # the ROM's own drive does; talking to the rival is the "Gramps isn't
+    # around" row unless both of those say otherwise.
+    g.cmd(cmd="set_var", name="VAR_STARTER_MON", value=2)
+    g.cmd(cmd="set_var", name="VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", value=3)
+    g.cmd(cmd="warp", map="PalletTown_ProfessorOaksLab", x=6, y=7)
+    give = dict(
         cmd="give_pokemon",
         species="CHARMANDER",
         level=5,
         ivs=[31, 31, 31, 31, 31, 31],
     )
+    if moves is not None:
+        give["moves"] = moves
+    g.cmd(**give)
     g.cmd(cmd="set_flag", name="starter_chosen", value=True)
-    g.face("up")
-    g.d.press("a")
+    g.step(30)
+    g.d.press("down")
+    g.step(18)               # onto (6,8), the trigger row
+    # The row's own boxes page with A (the rival's line, then the battle's
+    # lead-in); the battle screen itself is what everything below drives.
+    for _ in range(40):
+        s = g.st()
+        if s["mode"] in ("battle", "dbattle"):
+            break
+        if s["mode"] == "dialog":
+            g.tap("a")
+        else:
+            g.step(10)
     g.wait("battle", 300)
     # Indoor terrain (battle_bg.c: gym/lab interiors share the
     # indoor background) — pinned so a terrain regression is loud.
@@ -2673,6 +2751,32 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             pngs["battle_move_anim_growl"] = png
         finally:
             g2.close()
+    if "battle_move_anim_sting" in scenes:
+        # M857's Poison Sting frame, on its own fresh battle like GROWL's: the
+        # starter is handed POISON STING in slot 1 (the ROM-side twin is the
+        # `set_move` fixture), the A picks that slot, and the capture is the
+        # animation's own frame — the needle is mid-flight there.
+        g3 = Game()
+        try:
+            rust_enter_rival_battle(g3, shots, pngs, False, moves=MOVE_ANIM3_MOVES)
+            g3.tap("a")          # FIGHT
+            g3.step(81)          # the ROM's own 94-frame list gap
+            g3.tap("a")          # the list's first entry (POISON STING)
+            for _ in range(600):
+                st = g3.st()
+                anim = (st.get("battle") or {}).get("anim")
+                if anim and anim["frame"] >= MOVE_ANIM3_FRAME:
+                    break
+                g3.step(1)
+            else:
+                raise AssertionError(
+                    "battle_move_anim_sting: never reached "
+                    f"{MOVE_ANIM3_LABEL} frame {MOVE_ANIM3_FRAME}")
+            png = shots / "ours_battle_move_anim_sting.png"
+            g3.cmd(cmd="capture_frame", path=str(png))
+            pngs["battle_move_anim_sting"] = png
+        finally:
+            g3.close()
     return pngs
 
 

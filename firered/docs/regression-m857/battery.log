@@ -1,0 +1,44 @@
+=== app tests ===
+
+test result: ok. 1285 passed; 0 failed; 8 ignored; 0 measured; 0 filtered out; finished in 47.20s
+
+=== data tests ===
+
+test result: ok. 312 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.82s
+
+=== move_animation_differential ===
+regenerating Rust audit at /tmp/move_anim_audit.json ...
+LAYER1 cross-check FAIL (6 moves):
+   POISON_STING: frames rust=101 python=105
+   POISON_STING: sfx rust=[(10, 153, -64), (31, 159, 63), (40, 141, 63), (48, 141, 63), (56, 141, 63), (64, 141, 63), (72, 141, 63), (80, 141, 63)] python=[(10, 153, -64), (35, 159, 63), (44, 141, 63), (52, 141, 63), (60, 141, 63), (68, 141, 63), (76, 141, 63), (84, 141, 63)]
+   SPIKE_CANNON: frames rust=55 python=59
+   SPIKE_CANNON: sfx rust=[(21, 153, -64), (27, 153, -64), (33, 153, -64), (42, 159, 63), (48, 159, 63), (54, 159, 63)] python=[(21, 153, -64), (27, 153, -64), (33, 153, -64), (46, 159, 63), (52, 159, 63), (58, 159, 63)]
+   WATER_GUN: frames rust=117 python=81
+   WATER_GUN: sfx rust=[(7, 117, -64), (47, 135, 63), (59, 135, 63), (71, 135, 63)] python=[(7, 117, -64), (32, 135, 63), (44, 135, 63), (56, 135, 63)]
+LAYER2 decomp fidelity PASS: 30 sampled moves match the .s source
+LAYER3 SFX sanity PASS: all song ids defined (347 ids in songs.h)
+
+FAILURES — see above
+=== boot ===
+  return sum(1 for p in d.getdata() if p != (0, 0, 0))
+{"90": {"diff_px": 0}, "130": {"diff_px": 0}, "158": {"diff_px": 0}, "170": {"diff_px": 0}, "200": {"diff_px": 0}, "206": {"diff_px": 0}, "500": {"diff_px": 0}, "700": {"diff_px": 0}, "705": {"diff_px": 0}, "708": {"diff_px": 0}, "712": {"diff_px": 0}, "716": {"diff_px": 0}, "722": {"diff_px": 0}, "728": {"diff_px": 0}, "740": {"diff_px": 0}, "745": {"diff_px": 0}, "750": {"diff_px": 0}, "755": {"diff_px": 0}, "759": {"diff_px": 0}, "760": {"diff_px": 0}, "766": {"diff_px": 0}, "780": {"diff_px": 0}, "800": {"diff_px": 0}, "820": {"diff_px": 0}, "830": {"diff_px": 0}, "833": {"diff_px": 0}, "850": {"diff_px": 0}, "880": {"diff_px": 0}, "894": {"diff_px": 0}, "898": {"diff_px": 0}, "910": {"diff_px": 0}, "930": {"diff_px": 0}, "950": {"diff_px": 0}, "962": {"diff_px": 0}, "970": {"diff_px": 0}, "980": {"diff_px": 0}, "986": {"diff_px": 0}, "990": {"diff_px": 0}, "1010": {"diff_px": 0}, "1030": {"diff_px": 0}, "1046": {"diff_px": 0}, "1050": {"diff_px": 0}, "1158": {"diff_px": 0}, "1202": {"diff_px": 0}, "1215": {"diff_px": 0}, "1250": {"diff_px": 0}, "1251": {"diff_px": 0}, "1302": {"diff_px": 0}, "1330": {"diff_px": 0}, "1372": {"diff_px": 0}, "1380": {"diff_px": 0}, "1385": {"diff_px": 0}, "1389": {"diff_px": 0}, "1458": {"diff_px": 0}}
+verdict: pass
+=== title ===
+{"settled_frames": {"rom_scan": [1740, 1860], "anchor_offset": 0, "rom_dupes": 5, "ours_dupes": 0, "frames_compared": 116, "total_diff_px": 1074, "worst_frame_px": 227, "non_zero": [{"rom": "1768", "ours": "1768", "diff_px": 32}, {"rom": "1769", "ours": "1769", "diff_px": 32}, {"rom": "1770", "ours": "1770", "diff_px": 26}, {"rom": "1771", "ours": "1771", "diff_px": 26}, {"rom": "1785", "ours": "1784", "diff_px": 205}, {"rom": "1801", "ours": "1799", "diff_px": 1}, {"rom": "1802", "ours": "1800", "diff_px": 21}, {"rom": "1803", "ours": "1801", "diff_px": 20}, {"rom": "1804", "ours": "1802", "diff_px": 152}, {"rom": "1810", "ours": "1808", "diff_px": 37}, {"rom": "1811", "ours": "1809", "diff_px": 37}, {"rom": "1820", "ours": "1817", "diff_px": 4}, {"rom": "1821", "ours": "1818", "diff_px": 4}, {"rom": "1822", "ours": "1819", "diff_px": 4}, {"rom": "1823", "ours": "1820", "diff_px": 227}, {"rom": "1839", "ours": "1835", "diff_px": 1}, {"rom": "1840", "ours": "1836", "diff_px": 2}, {"rom": "1842", "ours": "1838", "diff_px": 163}, {"rom": "1843", "ours": "1839", "diff_px": 1}, {"rom": "1844", "ours": "1840", "diff_px": 12}, {"rom": "1845", "ours": "1841", "diff_px": 15}, {"rom": "1846", "ours": "1842", "diff_px": 2}, {"rom": "1847", "ours": "1843", "diff_px": 2}, {"rom": "1849", "ours": "1845", "diff_px": 22}, {"rom": "1858", "ours": "1853", "diff_px": 10}, {"rom": "1859", "ours": "1854", "diff_px": 12}, {"rom": "1860", "ours": "1855", "diff_px": 4}], "note": "\u4e24\u7aef\u7684\u91cd\u590d\u5e27\uff08ROM \u7684\u6f02\u79fb\u5e27\u4e0e\u9759\u6001\u6bb5\uff09\u5148\u53bb\u6389\u518d\u9010\u5e27\u6bd4\uff1b\u95e8\u63a7\u7684\u662f\u6574\u6bb5\u603b\u5dee\uff0c\u5355\u5e27\u6b8b\u5dee\u9010\u6761\u5217\u5728 non_zero \u91cc"}}
+{"settled": {"median_frames": 9, "diff_px": 2189, "note": "the settling frames' own ember/slash phase; reported, not gated"}, "settled_single_frame": {"boot": 2200, "diff_px": 2906, "note": "the ember field's own phase; reported, not gated"}}
+verdict: pass
+=== menu ===
+{"menu": {"rom_sav": "/tmp/m857-menu/rom_fixture.sav", "continue": {"boot_frame": 1952, "port_boot_input": "1750:A", "diff_px": 0, "full_frame": true}, "new_game": {"boot_frame": 1995, "port_boot_input": "1750:A,1950:DOWN", "diff_px": 0, "full_frame": true}}}
+{"no_save": {"rom_gray_steps": {"24": 1850, "57": 1852, "90": 1854, "123": 1856, "156": 1858, "189": 1860, "222": 1862, "255": 1864}, "ours_gray_steps": {"24": 1844, "57": 1846, "90": 1848, "123": 1850, "156": 1852, "189": 1854, "222": 1856, "255": 1858}, "rom_intervals": [2, 2, 2, 2, 2, 2, 2], "ours_intervals": [2, 2, 2, 2, 2, 2, 2], "port_early_by_grid": -6, "rom_first_step": 1849, "ours_first_step": 1844, "port_early_by_exact": -5, "rom_menu_first_grey": 1890, "ours_menu_first_grey": 1888}}
+{"handover": {"rom_x": 1891, "ours_x": 1889, "offset": -2, "worst_frame_diff": 0}}
+verdict: pass
+=== content ===
+== cycling-road-gate-forces-the-bike attempt 1
+{"id": "cycling-road-gate-forces-the-bike", "attempt": 1, "status": "pass", "wall_seconds": 0.349}
+Report: /var/folders/d2/2fv86m890m34_13rn_t3d79w0000gn/T/frlg-content-varpff9c/report.json
+=== playthrough ===
+[ok] m10 at CeruleanCity_Gym (8,7) t=480.2s
+[ok] m12 at Route25_SeaCottage (7,6) t=490.6s
+[ok] m13 at SSAnne_CaptainsOffice (5,5) t=505.6s
+(the protocol trace was dropped: the run passed)
+{"status": "pass", "error": null, "reached": ["m01", "m02", "m03", "m04", "m05", "m06", "m07", "m08", "m09", "m11", "m10", "m12", "m13"], "milestones_total": 13, "battles": 467, "whiteouts": 6, "wall_seconds": 505.6}
