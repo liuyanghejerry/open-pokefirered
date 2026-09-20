@@ -1838,11 +1838,18 @@ def party_menu_surf(s):
     require((st["x"], st["y"]) == (7, 17), "and nothing moved")
     s.observe("already surfing")
     back_to_field(g)
-    # 走回岸上：`PLAYER_AVATAR_FLAG_SURFING` 落地就清
-    # （`CreateStopSurfingTask`；那条由 game.rs 的单测盯着，这里只量人回到了岸上）。
-    g.d.drive(["up"], frames=24)
+    # 走回岸上：`CreateStopSurfingTask` 的 32 帧高弧跳（M850，落地才换回走路的图、
+    # 水花销毁、旗标与歌都回去；那条由 game.rs 的单测盯着，这里量到人回到岸上）。
+    g.d.drive(["up"], frames=40)
     st = g.st()
-    require((st["x"], st["y"]) == (7, 16), f"back on the beach: {st['x']},{st['y']}")
+    require(
+        (st["x"], st["y"]) == (7, 16),
+        f"the hop lands on the beach ({st['x']},{st['y']}, {g.st()['mode']})",
+    )
+    # 再走一格：现在走的是走路的腿，不是冲浪的那套。
+    g.d.drive(["left"], frames=24)
+    st = g.st()
+    require((st["x"], st["y"]) == (6, 16), f"walking again: {st['x']},{st['y']}")
     s.observe("back on the beach")
 
 

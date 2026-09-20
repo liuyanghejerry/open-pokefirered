@@ -98,6 +98,10 @@ BEATS = [
     ("surf_b", False),
     ("surf_c", False),
     ("surf_d", False),
+    # M850: the hop back onto land (`CreateStopSurfingTask`) — the ROM's drive
+    # holds Up from the ride, the port's dump does the same.
+    ("stop_surf_a", False),
+    ("stop_surf_b", False),
 ]
 # The shore scene's own exclusions (M849): the pond's tiles animate (the
 # port's tileset-animation phase is its own subject — visual_oracle docks it
@@ -108,7 +112,8 @@ SHORE_EXCLUDE = [(80, 0, 176, 160), (176, 32, 240, 120)]
 # for. `surf_refusal` — the row's own refusal, back indoors — is *not* one:
 # it stays gated like the rest of the page (`tag.startswith("surf_")` would
 # have swallowed it).
-SURF_EFFECT_BEATS = ("surf_a", "surf_b", "surf_c", "surf_d")
+SURF_EFFECT_BEATS = ("surf_a", "surf_b", "surf_c", "surf_d",
+                     "stop_surf_a", "stop_surf_b")
 # The effect's own subjects (M849), checked *positively* — the shore's
 # exclusions cover the pond, and the surfer rides inside it, so the beats
 # above cannot see the sprite at all. Each entry matches the asset's pictures
@@ -322,13 +327,23 @@ def main() -> int:
             best = None
             for off in range(-20, 41):
                 total = 0
+                complete = True
                 for i in range(0, n):
                     p = port_png(plo + i + off)
                     if p is None:
-                        continue
+                        # The port's dump has to cover the whole beat at this
+                        # offset, or the "difference" is an empty sum.
+                        complete = False
+                        break
                     total += diff_kept(rom_png(tag, rlo + i), p)
+                if not complete:
+                    continue
                 if best is None or total < best[1]:
                     best = (off, total)
+            if best is None:
+                print(f"{tag:<20} {n:>6} {'':>6} {'no phase':>7} {'':>6} {'':>6}"
+                      "   (not gated: the dump is too short)")
+                continue
             worst = 0
             for i in range(0, n):
                 p = port_png(plo + i + best[0])
