@@ -524,6 +524,29 @@ impl SpriteSheet {
         Self::from_rgba(RAW, 80, PLAYER_FRAME_H, PLAYER_FRAME_W, PLAYER_FRAME_H)
     }
 
+    /// The riding avatar's own pictures (`assets/sprites/player_surf.bin`,
+    /// M849): three 16x32, red_surf_run.png's 0,1,2 — `sPicTable_RedSurf` is
+    /// twelve `overworld_frame`s over exactly those three
+    /// (src/data/object_events/object_event_pic_tables.h:71-84), and
+    /// `sAnimTable_RedGreenSurf` reads picture 0 facing south, 1 north, 2 west
+    /// (east is 2 flipped) *and* 9/10/11 for the `ANIM_GET_ON_OFF_POKEMON_*`
+    /// hop, which that table maps to the same three
+    /// (src/data/object_events/object_event_anims.h:1173-1198).
+    pub fn player_surf() -> Self {
+        const RAW: &[u8] = include_bytes!("../../../assets/sprites/player_surf.bin");
+        Self::from_rgba(RAW, 3 * PLAYER_FRAME_W, PLAYER_FRAME_H, PLAYER_FRAME_W, PLAYER_FRAME_H)
+    }
+
+    /// The water blob (`assets/sprites/surf_blob.bin`, M849): `gObjectEvent
+    /// Pic_SurfBlob`'s six 32x32 pictures — south 0/1, north 2/3, west 4/5
+    /// (east is west flipped), 48 frames a picture
+    /// (`sSurfBlobAnim_FaceSouth` …, src/data/field_effects/
+    /// field_effect_objects.h:174-215).
+    pub fn surf_blob() -> Self {
+        const RAW: &[u8] = include_bytes!("../../../assets/sprites/surf_blob.bin");
+        Self::from_rgba(RAW, 6 * 32, 32, 32, 32)
+    }
+
     pub fn from_rgba(raw: &[u8], width: usize, height: usize, frame_w: usize, frame_h: usize) -> Self {
         debug_assert_eq!(raw.len(), width * height * 4);
         Self {
@@ -748,6 +771,28 @@ mod tests {
             .filter(|i| sheet.pixel(0, i % PLAYER_FRAME_W, i / PLAYER_FRAME_W).a != 0)
             .count();
         assert!(opaque > 0);
+    }
+
+    /// The field-move art (M814/M849): the toss's five 16x32 pictures and the
+    /// riding avatar's three. Their geometry and their weight — a picture the
+    /// converter sliced out of a row-major sheet instead of cropping it comes
+    /// out clipped (109-117 opaque pixels instead of 190-220), and the
+    /// riding pictures' own sheet carries ~154 where `red_surf_run.png`'s
+    /// carry ~200, so the count catches both mistakes.
+    #[test]
+    fn field_move_sheets_load() {
+        for (sheet, frames, what) in [
+            (SpriteSheet::player_field_move(), 5, "toss"),
+            (SpriteSheet::player_surf(), 3, "ride"),
+        ] {
+            assert_eq!(sheet.frame_size(), (PLAYER_FRAME_W, PLAYER_FRAME_H));
+            for frame in 0..frames {
+                let opaque = (0..PLAYER_FRAME_W * PLAYER_FRAME_H)
+                    .filter(|i| sheet.pixel(frame, i % PLAYER_FRAME_W, i / PLAYER_FRAME_W).a != 0)
+                    .count();
+                assert!(opaque > 180, "{what} picture {frame}: {opaque} opaque pixels");
+            }
+        }
     }
 
     /// Door anim sheets (field_door.c sDoorGraphics): the Pallet door (1x1)

@@ -389,6 +389,37 @@ local function capture_pass()
   hold(C.GBA_KEY.B, 4); frames(120)
   emit("back from the fly map")
   shoot("fly_back", SPAN)
+
+  -- 4. `FLDEFF_USE_SURF`（M849）：先走回海边。Pallet Town 的水在南边
+  -- y=17 那一排，岸上 (7,16) 正对 (7,17)（elevation 3 -> 1）。
+  for _ = 1, 4 do hold(C.GBA_KEY.B, 4); frames(30) end
+  hold(C.GBA_KEY.A, 4); frames(30)       -- 收掉可能开着的路牌框
+  -- 走一格踩上门垫、同时把 warp 记录改写成同图的岸边 (7,16)：Pallet Town
+  -- 的水在南边 y=17，(7,16) 正对 (7,17)。
+  for _ = 1, 6 do
+    stamp(C.GBA_KEY.UP, 20, 3, 0, 7, 16)
+    frames(20)
+  end
+  frames(180)
+  emit("warped to the shore")
+  shoot("shore", 4)
+  -- 队伍页 -> SURF 那一行 -> A：整段效果
+  hold(C.GBA_KEY.START, 4); frames(30)
+  hold(C.GBA_KEY.A, 4); frames(60)
+  emit("party page at the shore")
+  shoot("shore_page", SPAN)
+  hold(C.GBA_KEY.A, 4); frames(30)
+  hold(C.GBA_KEY.DOWN, 4); frames(30)
+  emit("cursor on SURF at the shore")
+  shoot("shore_cursor_surf", SPAN)
+  -- 一帧的 A，然后一路拍：投掷姿势 -> 放宠 -> 换冲浪精灵 -> 跳上水面 -> 水花
+  emu:addKey(C.GBA_KEY.A); frames(1); emu:clearKey(C.GBA_KEY.A)
+  emit("SURF effect starts")
+  shoot("surf_a", 60)
+  shoot("surf_b", 60)
+  shoot("surf_c", 60)
+  shoot("surf_d", 60)
+  emit("surf effect done")
 end
 
 if MODE == "info" then
