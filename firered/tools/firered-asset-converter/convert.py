@@ -882,6 +882,7 @@ def extract_title_layers(ref: Path, out_root: Path) -> None:
       title_bg_pal.bin    background.pal, which both of those slots hold
       title_logo_art.bin  BG0, the wordmark (8bpp, slots 0-12)
       title_logo_pal.bin  its 13 slots of colours
+      title_slash_mask.bin  the 64x64 OBJ window `SpriteCallback_Slash` sweeps
 
     The port replays the startup's own palette work on these (the grey tint,
     the fades, the sweeps and the per-slot blends), so the indices — not
@@ -912,6 +913,16 @@ def extract_title_layers(ref: Path, out_root: Path) -> None:
     (out_root / "title_bg_pal.bin").write_bytes(_u16_pal(parse_jasc_pal(fr / "background.pal")))
     (out_root / "title_logo_pal.bin").write_bytes(
         _u16_pal(read_jasc_pal_all(fr / "game_title_logo.pal"))
+    )
+    # The slash (sSlashSpriteTemplate, objMode ST_OAM_OBJ_WINDOW): it is never
+    # drawn — no colour reaches the screen through it — it is the OAM window
+    # the run scene turns on (`DISPCNT_OBJWIN_ON`) and `WINOUT` gives its
+    # inside the colour effect, so `BLDCNT`'s lighten of BG0 only lights the
+    # wordmark where this mask is. One byte a pixel, 1 = the sprite's own
+    # non-transparent pixels.
+    slash = Image.open(src / "slash.png").convert("P")
+    (out_root / "title_slash_mask.bin").write_bytes(
+        bytes(1 if slash.getpixel((x, y)) else 0 for y in range(64) for x in range(64))
     )
 
 
