@@ -200,7 +200,7 @@ pub struct GameFreakScene {
     band: i32,
     /// `IntroCB_GF_Star` case 0's `PlaySE(MUS_GAME_FREAK)`, for the boot chain
     /// to hand to the game's own sound engine.
-    pub cue: Option<u16>,
+    pub cue: Option<BootCue>,
     done: bool,
 }
 
@@ -502,7 +502,7 @@ impl GameFreakScene {
                         rng: STAR_RNG_SEED,
                     });
                     // `IntroCB_GF_Star` case 0's `PlaySE(MUS_GAME_FREAK)`.
-                    self.cue = Some(firered_data::sfx::MUS_GAME_FREAK);
+                    self.cue = Some(BootCue::Se(firered_data::sfx::MUS_GAME_FREAK));
                     *timer = 0;
                     *state = 1;
                 }
@@ -900,7 +900,7 @@ fn blit_band(fb: &mut FrameBuffer, px: &[u8], w: usize, h: usize, top: i32, bott
 pub struct Scene1 {
     /// The song this shot starts, for the boot chain to play (`None` once it
     /// has been handed over).
-    pub cue: Option<u16>,
+    pub cue: Option<BootCue>,
     state: u32,
     timer: u32,
     grass_timer: u32,
@@ -997,7 +997,7 @@ impl Scene1 {
                 }
                 if self.white == 0 && self.white_toggle {
                     // `m4aSongNumStart(MUS_INTRO_FIGHT)`.
-                    self.cue = Some(firered_data::sfx::MUS_INTRO_FIGHT);
+                    self.cue = Some(BootCue::Music(firered_data::sfx::MUS_INTRO_FIGHT));
                     self.timer = 0;
                     self.state = 4;
                 }
@@ -1713,6 +1713,19 @@ struct DustSprite {
     invisible: bool,
 }
 
+/// A sound the boot chain's own beats start, handed to the game's engine
+/// (`BootScreens` plays it): the ROM reaches for `m4aSongNumStart` /
+/// `PlaySE` / `PlayCry_ByMode` from inside the movie's callbacks, which do not
+/// own a sound engine of their own here.
+pub enum BootCue {
+    /// `m4aSongNumStart` (a BGM request).
+    Music(u16),
+    /// `PlaySE` — the logo scene starts `MUS_GAME_FREAK` this way.
+    Se(u16),
+    /// `PlayCry_ByMode(species, pan, mode)`.
+    Cry { species: &'static str, mode: firered_data::cries::CryMode },
+}
+
 /// The grass clump's own state (`SpriteCB_Grass`).
 struct GrassClump {
     x16: i32,
@@ -1934,6 +1947,9 @@ pub struct Scene3 {
     fade_from_white: bool,
     /// The sprite's callback is `SpriteCallbackDummy` (nothing animating).
     idle: bool,
+    /// `SpriteCB_NidorinoCry`'s `PlayCry_ByMode(SPECIES_NIDORINO, 0x3F,
+    /// CRY_MODE_DOUBLES)`, for the boot chain to play.
+    pub cue: Option<BootCue>,
     done: bool,
 }
 
@@ -1992,6 +2008,7 @@ impl Scene3 {
             fade: PaletteFade::new(),
             fade_from_white: false,
             idle: true,
+            cue: None,
             done: false,
         }
     }
@@ -2530,6 +2547,10 @@ impl Scene3 {
             }
             1 => {
                 // `PlayCry_ByMode(SPECIES_NIDORINO, 0x3F, CRY_MODE_DOUBLES)`.
+                self.cue = Some(BootCue::Cry {
+                    species: "NIDORINO",
+                    mode: firered_data::cries::CryMode::Doubles,
+                });
                 self.cb_timer = 0;
                 // The bob's own counter comes out one short here — measured:
                 // the ROM's `y2` first lifts on 997, not 998.
@@ -3069,25 +3090,27 @@ impl BootScreens {
         }
         if let BootPhase::GameFreak(gf) = &mut self.phase {
             gf.tick();
-            if let Some(id) = gf.cue.take() {
-                self.game.sfx.play(id);
-            }
+            let cue = gf.cue.take();
             if gf.done {
                 // `SetIntroCB(this, IntroCB_Scene1)`: the first shot of the
                 // movie follows the logo scene.
                 self.phase = BootPhase::Scene1(Scene1::new());
             }
+            if let Some(cue) = cue {
+                self.play_cue(cue);
+            }
             return None;
         }
         if let BootPhase::Scene1(s1) = &mut self.phase {
             s1.tick();
-            if let Some(id) = s1.cue.take() {
-                self.game.sfx.bgm(id);
-            }
+            let cue = s1.cue.take();
             if s1.done {
                 // `SetIntroCB(this, IntroCB_Scene2)`: the wide shot follows the
                 // first one's wipe.
                 self.phase = BootPhase::Scene2(Scene2::new());
+            }
+            if let Some(cue) = cue {
+                self.play_cue(cue);
             }
             return None;
         }
@@ -3104,11 +3127,37 @@ impl BootScreens {
             return None;
         };
         s3.tick();
+        let cue = s3.cue.take();
         if s3.done {
+            let game = std::mem::replace(&mut self.game, FireRedGame::new("PalletTown").ok()?);
+            if let Some(cue) = cue {
+                self.play_cue(cue);
+            }
+            return Some(game);
+        }
+        if let Some(cue) = cue {
+            self.play_cue(cue);
+        }
+        if false {
             let game = std::mem::replace(&mut self.game, FireRedGame::new("PalletTown").ok()?);
             return Some(game);
         }
         None
+    }
+
+    /// Hands one of the movie's own cues to the game's sound engine.
+    fn play_cue(&mut self, cue: BootCue) {
+        match cue {
+            BootCue::Music(id) => {
+                self.game.sfx.bgm(id);
+            }
+            BootCue::Se(id) => {
+                self.game.sfx.play(id);
+            }
+            BootCue::Cry { species, mode } => {
+                self.game.sfx.cry(species, mode, 0);
+            }
+        }
     }
 
     pub fn draw(&self, fb: &mut FrameBuffer) {
@@ -3325,6 +3374,7 @@ mod tests {
         let mut win0 = Vec::new();
         let mut fight_at = None;
         let mut grass_at = None;
+        let mut cry_at = None;
         for i in 0..=300 {
             white.push(s.white);
             gengar_x.push(s.gengar_x);
@@ -3335,6 +3385,10 @@ mod tests {
             }
             if s.grass.is_some() && grass_at.is_none() {
                 grass_at = Some(i);
+            }
+            if s.cue.is_some() && cry_at.is_none() {
+                cry_at = Some(i);
+                s.cue = None;
             }
             s.tick();
         }
@@ -3349,6 +3403,10 @@ mod tests {
         // The walk-on and the slide are both done on 954; `SetIntroCB` and the
         // fight's own state 0 land on the two frames after (`handover`).
         assert_eq!(fight_at, Some(60), "the fight takes over on 955");
+        // `PlayCry_ByMode(SPECIES_NIDORINO, 0x3F, CRY_MODE_DOUBLES)`: the
+        // crouch switches to the cry art on 995 and the call itself is the
+        // callback's *next* state, 996 (the offset 101).
+        assert_eq!(cry_at, Some(101), "the cry rings out on 996");
         // The layer is off the left half's mask once it passes 0x8000.
         let off = ((SCENE3_GENGAR_WIN0_OFF - SCENE3_GENGAR_X_START) / SCENE3_GENGAR_X_FAST) as usize;
         assert!(win0[3 + off - 2], "WIN0 still masks just short of 0x8000");
