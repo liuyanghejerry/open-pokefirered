@@ -353,6 +353,10 @@ pub const MUS_GAME_FREAK: u16 = 321;
 /// movie's own tune, `m4aSongNumStart`ed the frame the first shot's white
 /// lead-in has wiped out (src/intro.c:1341).
 pub const MUS_INTRO_FIGHT: u16 = 277;
+/// `MUS_NEW_GAME_INSTRUCT` (include/constants/songs.h:331): the new-game
+/// cut-scene's own tune — the Controls Guide starts it at `Task_NewGameScene`
+/// case 10 (`PlayBGM(MUS_NEW_GAME_INSTRUCT)`, src/oak_speech.c:788).
+pub const MUS_NEW_GAME_INSTRUCT: u16 = 323;
 pub const MUS_CAUGHT: u16 = 322;
 pub const MUS_HALL_OF_FAME: u16 = 286;
 pub const MUS_CREDITS: u16 = 290;

@@ -13,6 +13,9 @@ use web_time::Instant;
 
 use crate::battle::Battle;
 use crate::sprite_anim::SpriteAnim;
+// `BlendPalette` 与 `BLDCNT_EFFECT_DARKEN` 那两个小工具住在 title.rs（M851 把
+// 标题屏那几拍量出来的时候落的），主菜单与新游戏那 11 格都用同一套。
+use crate::title::{blend_entry, darken, expand_5bit, RGB_BLACK};
 use firered_data::text_codes::Control;
 use firered_data::TextWindow;
 use firered_data::{
@@ -3892,6 +3895,185 @@ impl DiplomaScreen {
     }
 }
 
+/// `Task_NewGameScene`（src/oak_speech.c:708-795）：`StartNewGameScene`（:686-692）
+/// 之后那台 `gMain.state` 状态机 —— 主菜单交棒到 Controls Guide 之间的 11 格，
+/// **每帧一格**（第 6 格等背景图的 LZ 解压，多停几帧）。
+///
+/// 这一段的画面在真机上几乎全是"空的"：case 0 把 VRAM 清干净、case 4 起
+/// `gPaletteFade.bufferTransferDisabled = TRUE`、VBlank 回调也在 case 0 卸掉了，
+/// 所以直到 case 10 的 `SetVBlankCallback(VBlankCB_NewGameScene)`（第一次
+/// `TransferPlttBuffer`）之前，屏幕上只有底色：`PLTT[0]`。
+///
+/// 那个底色是**上一屏留下的**：`StartNewGameScene` 把 `gPlttBufferUnfaded[0]` /
+/// `Faded[0]` 写成黑，但缓冲要等下一次搬运才落到 PAL RAM —— 主菜单那条路
+/// （有存档）的 VBlank 回调早就装上了，所以底色变成黑；无存档那条路菜单自己
+/// 都没装回调（`Task_WaitDma3AndFadeIn` 没跑到），PAL RAM 里还是 CRY 那一拍
+/// 留下的**陈旧白**（0x7FFF）。主菜单的 `BLDY = 7` 也还挂着（case 2 才清），
+/// 所以无存档那条路先看到的是白被压暗的 (144,143,143)，case 2 之后才是白。
+///
+/// case 7 的 `BlendPalettes(PALETTES_ALL, 16, RGB_BLACK)` 把**缓冲**压黑，
+/// 但那一帧仍然没有搬运 —— 所以画面从白变黑是在 case 10 之后一帧，不是 case 7。
+pub(crate) struct NewGameScene {
+    /// `gMain.state`。
+    pub(crate) state: u32,
+    /// case 6 等 `FreeTempTileDataBuffersIfPossible` 的那几帧：`bg_tiles.4bpp.lz`
+    /// 的解压。量出来的（见 docs/regression-m852）。
+    copy_hold: u32,
+    /// PAL RAM 里 `PLTT[0]` 的那份底色（5bit）：起步是上一屏留下的（`NewGameScene::new`
+    /// 的入参），case 7 之后缓冲里是黑。
+    backdrop_buffered: u16,
+    /// 已经搬进 PAL RAM、画在屏幕上的那份。
+    backdrop_shown: u16,
+    /// case 10 的 `SetVBlankCallback(VBlankCB_NewGameScene)`：缓冲下一次
+    /// `TransferPlttBuffer`（下一帧的 VBlank）就落到 PAL RAM。
+    transfer_pending: bool,
+    /// `BLDCNT`/`BLDY` 里那层压暗的**缓冲**值（上一屏留下的，case 2 清掉）。
+    darken_buffered: bool,
+    /// 画出来的那份 —— ROM 的寄存器写在这一帧、下一帧才画出来。
+    darken_shown: bool,
+    /// case 10 办完（`gTasks[taskId].func = Task_ControlsGuide_HandleInput`）——
+    /// 屏幕从下一帧起归 Controls Guide。
+    pub(crate) handed_over: bool,
+}
+
+/// case 6 的那几帧：`DecompressAndCopyTileDataToVram(1, sControlsGuide_PikachuIntro_
+/// Background_Tiles, …)`（case 5 起）解压完之前 `FreeTempTileDataBuffersIfPossible`
+/// 一直返回真。量法：ROM 的 case 2 写在 1894 那一帧（1895 起是白）、case 10 的
+/// 第一次搬运在 1907（1908 起是黑），中间 3..10 共 8 格占 13 帧 —— 多出来的 5 帧
+/// 全在 case 6 上（docs/regression-m852）。
+const NEW_GAME_TILE_COPY_FRAMES: u32 = 5;
+
+/// Controls Guide 那一屏的起步偏移：ROM 在 case 7 就 `ControlsGuide_LoadPage1()`
+/// 并把光标精灵造出来（src/oak_speech.c:773-779），也就是文字光标/闪动的时钟比
+/// case 10 的交棒早 **3 帧**（case 7、8、9）。port 的 `IntroScene` 是在交棒那一
+/// 帧才建的，所以把这三帧补进它的 `guide_frames`。
+const NEW_GAME_GUIDE_HEAD_START: u32 = 3;
+
+impl NewGameScene {
+    /// `StartNewGameScene`（:686-692）的那两行 `gPlttBufferUnfaded[0]` /
+    /// `gPlttBufferFaded[0] = RGB_BLACK` 之后，主菜单留下的东西。`backdrop` 是
+    /// PAL RAM 里 `PLTT[0]` 的**当前值**（无存档那条路是陈旧的白，带存档那条路
+    /// 是搬运过的黑 —— 主菜单知道自己是哪一种）。
+    pub(crate) fn new(backdrop: u16) -> Self {
+        Self {
+            state: 0,
+            copy_hold: 0,
+            backdrop_buffered: backdrop,
+            backdrop_shown: backdrop,
+            transfer_pending: false,
+            // 主菜单的 `Task_SetWin0BldRegsAndCheckSaveFile` 写的 `BLDY = 7`
+            // 还在（case 2 才 `SetGpuReg(REG_OFFSET_BLDCNT, 0)`）。
+            darken_buffered: true,
+            darken_shown: true,
+            handed_over: false,
+        }
+    }
+
+    /// 一帧。`sfx` 只用来起 case 10 的 `MUS_NEW_GAME_INSTRUCT`。
+    pub(crate) fn tick(&mut self, sfx: &mut crate::sfx::SfxBus) {
+        // 寄存器/调色板的写在 ROM 里是这一帧落下、下一帧才画出来：先把上一帧的
+        // 账结掉（和 `title.rs` 的 `Visible`、`main_menu.rs` 的 `shown` 同一套）。
+        self.darken_shown = self.darken_buffered;
+        if self.transfer_pending {
+            self.transfer_pending = false;
+            self.backdrop_shown = self.backdrop_buffered;
+        }
+        match self.state {
+            0 => {
+                // `SetVBlankCallback(NULL)` / `SetHBlankCallback(NULL)`、清
+                // VRAM/OAM/`PLTT + 2`、`ResetPaletteFade`、`ScanlineEffect_Stop`、
+                // `ResetSpriteData`、`FreeAllSpritePalettes`、
+                // `ResetTempTileDataBuffers`、`SetHelpContext(HELPCONTEXT_NEW_GAME)`
+                // —— port 的屏幕是一帧一画的，"清空"在这里就等于"底色还是
+                // 上一层留下的那份"，没有别的东西要清。
+                // 注意 `PLTT + 2` 起被清掉：`PLTT[0]` 是唯一留下的那一项。
+            }
+            1 => {
+                // `AllocZeroed(sOakSpeechResources)` + `CreateMonSpritesGfxManager(1, 1)`
+                // —— port 的等价物是 `IntroScene` 自己的字段，等交棒那一帧建。
+            }
+            2 => {
+                // WIN0H/WIN0V/WIN1H/WIN1V/WININ/WINOUT/BLDCNT/BLDALPHA/BLDY 全 0。
+                // 只有 `BLDCNT`/`BLDY` 在画面上有账：菜单那层压暗到这一帧为止
+                // （写在这一帧、下一帧才画出来）。
+                self.darken_buffered = false;
+            }
+            3 => {
+                // `ResetBgsAndClearDma3BusyFlags(0)` + `InitBgsFromTemplates(1,
+                // sBgTemplates, 3)`（BG0 charBase2/mapBase31/prio0、BG1
+                // charBase0/mapBase30/prio2、BG2 charBase0/mapBase28/
+                // screenSize 1/paletteMode 1/prio1，:141-167）+ 两块 tilemap
+                // buffer + `ChangeBgX/Y(…, BG_COORD_SET)` + `gSpriteCoordOffset* = 0`
+                // —— port 的 Controls Guide 是烤好的整屏图，没有这一层。
+            }
+            4 => {
+                // `gPaletteFade.bufferTransferDisabled = TRUE` +
+                // `InitStandardTextBoxWindows` / `InitTextBoxGfxAndPrinters` +
+                // `Menu_LoadStdPalAt(BG_PLTT_ID(13))` +
+                // `LoadPalette(sOakSpeech_Background_Pals, BG_PLTT_ID(0))` +
+                // `LoadPalette(GetTextWindowPalette(2) + 15, BG_PLTT_ID(0))`：
+                // **缓冲**改了，但 `bufferTransferDisabled` 挡着不搬 —— 画面上
+                // 什么都没变。
+            }
+            5 => {
+                // `sOakSpeechResources->textSpeed = GetTextSpeedSetting()` +
+                // `gTextFlags.canABSpeedUpPrint = TRUE` +
+                // `DecompressAndCopyTileDataToVram(1, sControlsGuide_PikachuIntro_
+                // Background_Tiles, 0, 0, 0)`：背景图的解压从这里开始，case 6
+                // 等它。
+            }
+            6 => {
+                // `if (FreeTempTileDataBuffersIfPossible()) return;` —— 解压没完
+                // 就一直退回，`gMain.state` 不动。
+                if self.copy_hold < NEW_GAME_TILE_COPY_FRAMES {
+                    self.copy_hold += 1;
+                    return;
+                }
+                // `ClearDialogWindowAndFrame(WIN_INTRO_TEXTBOX, TRUE)` +
+                // `FillBgTilemapBufferRect_Palette0(1, 0, 0, 0, 32, 32)` +
+                // `CopyBgTilemapBufferToVram(1)`：BG1 的 tilemap 清成 0。
+            }
+            7 => {
+                // `CreateTopBarWindowLoadPalette(0, 30, 0, 13, 0x1C4)`、BG1 的三条
+                // 横带（0xD00F 0,0,30,2 / 0xD002 0,2,30,1 / 0xD00E 0,19,30,1）、
+                // `ControlsGuide_LoadPage1()`、`bufferTransferDisabled = FALSE`、
+                // `CreateTextCursorSprite(0, 230, 149, 0, 0)`、
+                // `BlendPalettes(PALETTES_ALL, 16, RGB_BLACK)`。
+                //
+                // 整屏压黑的是**缓冲**；VBlank 回调要到 case 10 才装回来，所以
+                // 这一帧画面上还是白的。
+                self.backdrop_buffered = RGB_BLACK;
+            }
+            8 | 9 => {
+                // 原作的 switch 里没有这两格 —— 什么都不做，只 `gMain.state++`。
+            }
+            10 => {
+                // `BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK)`（从黑
+                // 淡入，交给 Controls Guide 的 `guide_entry`）、
+                // `SetGpuReg(DISPCNT, …)`、`ShowBg(0)` / `ShowBg(1)`、
+                // `SetVBlankCallback(VBlankCB_NewGameScene)`、
+                // `PlayBGM(MUS_NEW_GAME_INSTRUCT)`（= 323，include/constants/songs.h:331）、
+                // `gTasks[taskId].func = Task_ControlsGuide_HandleInput`、
+                // `gMain.state = 0`，然后 `return`（**不再 ++**）。
+                self.transfer_pending = true; // 下一帧的 VBlank 第一次 TransferPlttBuffer
+                sfx.bgm(firered_data::sfx::MUS_NEW_GAME_INSTRUCT);
+                self.handed_over = true;
+                self.state = 0;
+                return;
+            }
+            _ => {}
+        }
+        self.state += 1;
+    }
+
+    /// 这一帧的屏幕：只有底色（VRAM 空着、`PLTT[0]` 是唯一画得出来的东西），
+    /// 再叠主菜单留下的那层压暗。整整一屏一个颜色。
+    pub(crate) fn draw(&self, fb: &mut FrameBuffer) {
+        let colour = expand_5bit(self.backdrop_shown);
+        fb.clear(if self.darken_shown { darken(colour, 7) } else { colour });
+    }
+}
+
 /// New-game cut-scene (decomp `oak_speech.c` scene chain): the controls
 /// guide, the Pikachu intro pages, Oak's speech, and both naming screens
 /// run on a dedicated screen (their own background art in the original).
@@ -3929,6 +4111,16 @@ pub(crate) struct IntroScene {
     /// Frames since the guide's own cursor sprite was created
     /// (`CreateTextCursorSprite`, src/oak_speech.c:779) — its blink clock.
     guide_frames: u32,
+    /// Controls Guide 那一屏的入场淡入：`Task_NewGameScene` 的 case 10
+    /// （`BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK)`，
+    /// src/oak_speech.c:783）从系数 16（整屏黑）走回 0。步长 2、每两帧一步
+    /// （delay 0），量出来的落点见 docs/regression-m852。
+    guide_entry: u8,
+    /// 同上，但**画出来的**那一份 —— ROM 的调色板写在下一帧的 VBlank 才搬进
+    /// PAL RAM，所以屏幕上看到的系数慢一帧。
+    guide_entry_shown: u8,
+    /// 入场淡入的两帧一步的计数器。
+    guide_entry_acc: u8,
     /// The Pikachu section's entry fade: the screen comes up from black over
     /// 32 frames (`BeginNormalPaletteFade(PALETTES_ALL, 2, 16, 0, 0)`,
     /// src/oak_speech.c:972). Measured one frame at a time off the ROM: the
@@ -4142,6 +4334,9 @@ impl IntroScene {
             player_female: false,
             guide_flip: None,
             guide_frames: 0,
+            guide_entry: 0,
+            guide_entry_shown: 0,
+            guide_entry_acc: 0,
             pika_frames: 0,
             pika_fade: 0,
             pika_fade_acc: 0,
@@ -4212,6 +4407,18 @@ impl IntroScene {
         player_name: &mut String,
         rival_name: &mut String,
     ) -> Option<(String, String, bool)> {
+        // 入场淡入（`Task_NewGameScene` case 10 的 `BeginNormalPaletteFade(…,
+        // 0, 16, 0, RGB_BLACK)`，src/oak_speech.c:783）：系数每两帧降 2，
+        // 16 = 整屏黑。屏幕上看到的是慢一帧的那一份（ROM 的调色板写在下一帧的
+        // VBlank 才搬进 PAL RAM）。
+        self.guide_entry_shown = self.guide_entry;
+        if self.guide_entry > 0 {
+            self.guide_entry_acc += 1;
+            if self.guide_entry_acc >= 2 {
+                self.guide_entry_acc = 0;
+                self.guide_entry = self.guide_entry.saturating_sub(2);
+            }
+        }
         let texts = Self::page_texts();
         let n = texts.len();
         let pika_first = Self::oak_speech_start() - 3;
@@ -4511,6 +4718,18 @@ impl IntroScene {
                 for c in 0..3 {
                     let v5 = (px[c] as u32) >> 3;
                     let n5 = (v5 * keep) >> 4;
+                    px[c] = ((n5 << 3) | (n5 >> 2)) as u8;
+                }
+            }
+        }
+        // 入场淡入：`BlendPalette(slot, RGB_BLACK, coeff)` —— 5bit 域里往黑里
+        // 混 `coeff` 个十六分之一。`guide_entry_shown` = 16 时整屏黑。
+        if self.guide_entry_shown > 0 {
+            let coeff = self.guide_entry_shown as i32;
+            for px in fb.data.chunks_exact_mut(4) {
+                for c in 0..3 {
+                    let v5 = ((px[c] as u32) >> 3) as u16;
+                    let n5 = blend_entry(v5, 0, coeff);
                     px[c] = ((n5 << 3) | (n5 >> 2)) as u8;
                 }
             }
@@ -10023,6 +10242,10 @@ pub struct FireRedGame {
     /// index being named plus the name it had, so the script can tell the
     /// two epilogues apart (`NameRaterWasNicknameChanged`).
     pub nickname_target: Option<(usize, String)>,
+    /// `Task_NewGameScene`（src/oak_speech.c:708-795）：菜单交棒之后、Controls
+    /// Guide 起来之前那 11 格。它自己画不了几帧（整屏只有底色），交棒之后才轮到
+    /// [`Self::intro`]。
+    pub(crate) new_game: Option<NewGameScene>,
     /// New-game cut-scene (controls guide + Pikachu pages + Oak speech +
     /// naming), drawn instead of the world until it finishes.
     pub intro: Option<IntroScene>,
@@ -10488,6 +10711,7 @@ money: 3000,
             pc_anim: None,
             encounter_intro: None,
             trainer_intro: None,
+            new_game: None,
             sight_anim: None,
             legendary_battle: false,
             pending_encounter: None,
@@ -10567,7 +10791,29 @@ money: 3000,
         for flag in Self::FAN_CLUB_HIDE_FLAGS {
             self.set_flag(flag);
         }
-        self.intro = Some(IntroScene::new());
+        self.start_intro_with_backdrop(RGB_BLACK);
+    }
+
+    /// 与 `start_intro` 一样，只是把"上一屏留在 PAL RAM 里的 `PLTT[0]`"喂进来
+    /// —— `Task_NewGameScene` 的前 9 格画的就是它。主菜单知道自己是哪一种：
+    /// 无存档那条路菜单自己的 VBlank 回调没装上，PAL RAM 里还是 CRY 留下的陈旧
+    /// 白（`RGB_WHITE`）；带存档那条路回调装好了，`StartNewGameScene` 写的黑
+    /// 已经搬进去了（`RGB_BLACK`）。
+    pub(crate) fn start_intro_with_backdrop(&mut self, backdrop: u16) {
+        for flag in firered_data::flags::Flags::shared().new_game_set() {
+            if !self.story_flags.iter().any(|f| f == *flag) {
+                self.story_flags.push((*flag).to_string());
+            }
+        }
+        // The four fan-club members the Hall of Fame puts on the map start
+        // set (data/event_scripts.s:1033-1036) and
+        // `Script_UpdateTrainerFanClubGameClear` clears them.
+        for flag in Self::FAN_CLUB_HIDE_FLAGS {
+            self.set_flag(flag);
+        }
+        // `StartNewGameScene`（:686-692）：`CreateTask(Task_NewGameScene, 0)` +
+        // `SetMainCallback2(CB2_NewGameScene)` —— 屏幕从下一帧起是那 11 格。
+        self.new_game = Some(NewGameScene::new(backdrop));
     }
 
     /// Place the player on a metatile (debug/testing helper).
@@ -34580,6 +34826,103 @@ mod tests {
         assert_eq!(frames[11], (None, 1, 0), "input comes back clean");
     }
 
+    /// `Task_NewGameScene`（src/oak_speech.c:708-795）：`StartNewGameScene` 之后
+    /// 的 11 格，每帧一格（case 6 等背景图的 LZ 解压，多停 5 帧）。这一屏在
+    /// case 10 的 `VBlankCB_NewGameScene`（第一次 `TransferPlttBuffer`）之前
+    /// 只有底色 —— 上一屏留下的那份，再叠主菜单还没清掉的 `BLDY = 7`。
+    ///
+    /// 无存档那条路（PAL RAM 里是 CRY 留下的陈旧白）：灰 3 帧（白被压暗）→
+    /// 白 12 帧 → case 10 的搬运 → 黑（交棒给 Controls Guide）→ 从黑 8 步淡入。
+    #[test]
+    fn the_new_game_scene_runs_its_eleven_states() {
+        let mut g = FireRedGame::new("PalletTown").unwrap();
+        g.start_intro_with_backdrop(crate::title::RGB_WHITE); // 无存档那条路的陈旧白
+        let mut ng = g.new_game.take().unwrap();
+
+        // 一格一格走：记下每帧画出来的那个颜色（整屏一个色）。
+        let mut screens = Vec::new();
+        let mut states = Vec::new();
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(240, 160),
+            Rgba::BLACK,
+        );
+        for _ in 0..16 {
+            let before = ng.state;
+            ng.tick(&mut g.sfx);
+            states.push((before, ng.state));
+            fb.clear(Rgba::BLACK);
+            ng.draw(&mut fb);
+            screens.push(fb.get_pixel(120, 80).unwrap());
+            if ng.handed_over {
+                break;
+            }
+        }
+        // 格序：0..6 每帧一格，case 6 停 6 帧（`FreeTempTileDataBuffersIfPossible`），
+        // 7/8/9/10 再各一帧。
+        let want: Vec<(u32, u32)> = vec![
+            (0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6),
+            (6, 6), (6, 6), (6, 6), (6, 6), (6, 6),
+            (6, 7), (7, 8), (8, 9), (9, 10), (10, 0),
+        ];
+        assert_eq!(states, want, "gMain.state 一格一格走");
+        assert!(ng.handed_over, "case 10 办完（gTasks[func] = Task_ControlsGuide_HandleInput）");
+        assert_eq!(ng.state, 0, "case 10 把 gMain.state 归零");
+        assert_eq!(
+            (ng.backdrop_buffered, ng.backdrop_shown),
+            (RGB_BLACK, crate::title::RGB_WHITE),
+            "case 7 压黑的是缓冲（搬运要等 case 10 的 VBlank，下一帧才落到 PAL RAM）"
+        );
+        assert!(
+            g.sfx.names_on(g.sfx.frame()).iter().any(|n| *n == "MUS_NEW_GAME_INSTRUCT"),
+            "case 10 起 MUS_NEW_GAME_INSTRUCT"
+        );
+
+        // 屏幕：灰 3 帧（陈旧白 + 主菜单留下的 BLDY 7）→ 白 12 帧（case 2 清了
+        // BLDCNT；case 7 只压黑了调色板缓冲，搬运要等 case 10）。
+        let grey = Rgba::new(144, 143, 143, 255);
+        assert_eq!(&screens[0..3], &[grey, grey, grey], "菜单那层压暗到 case 2 之后");
+        assert!(
+            screens[3..16].iter().all(|c| *c == Rgba::WHITE),
+            "白 13 帧：case 2 清了 BLDCNT 之后，到 case 10 的搬运之前"
+        );
+
+        // 交棒：把办完的状态机交回游戏，下一帧它走 `handed` 那一支 —— 建
+        // Controls Guide、入场淡入从系数 16（整屏黑）起，每两帧降 2；屏幕上
+        // 看到的那份慢一帧（ROM 的调色板写在下一帧的 VBlank 才搬）。
+        g.new_game = Some(ng);
+        let mut shown = Vec::new();
+        let mut screens_after = Vec::new();
+        for _ in 0..8 {
+            let mut input = InputState::default();
+            g.update(&mut input);
+            let mut fb = FrameBuffer::new(
+                dotzuki_engine::render_config::RenderConfig::new(240, 160),
+                Rgba::BLACK,
+            );
+            g.draw(&mut fb);
+            screens_after.push(fb.get_pixel(120, 80).unwrap());
+            shown.push(g.intro.as_ref().map(|i| i.guide_entry_shown));
+        }
+        assert_eq!(
+            shown,
+            vec![Some(16), Some(16), Some(14), Some(14), Some(12), Some(12), Some(10), Some(10)],
+            "从黑 8 步淡入"
+        );
+        assert_eq!(screens_after[0], Rgba::BLACK, "第一帧整屏黑");
+        assert_eq!(screens_after[1], Rgba::BLACK, "第二帧还是");
+        assert!(
+            screens_after[4].b > screens_after[3].b,
+            "第三拍起往 Controls Guide 的蓝里走"
+        );
+        assert!(g.new_game.is_none(), "状态机交棒之后就撤了");
+        let intro = g.intro.as_ref().unwrap();
+        assert_eq!(
+            intro.guide_frames,
+            NEW_GAME_GUIDE_HEAD_START + 8,
+            "光标/闪动的时钟从 case 7 就在走（起步偏移）"
+        );
+    }
+
     /// M608: the controls guide's and the Pikachu pages' text is printed with
     /// `speed = 0` (`AddTextPrinterParameterized4(…, 0, …)`,
     /// src/oak_speech.c:803/967/1026): the whole message is rendered in the
@@ -56785,6 +57128,19 @@ mod tests {
         assert!(non_blank > 0, "dex row icon drawn (non_blank={})", non_blank);
     }
 
+    /// 走到 `Task_NewGameScene`（src/oak_speech.c:708-795）那 11 格交完棒 ——
+    /// `start_intro()` 之后屏幕先归它，Controls Guide 要到 case 10 才起来。
+    fn skip_new_game_scene(g: &mut FireRedGame) {
+        let idle = InputState::new();
+        for _ in 0..40 {
+            if g.intro.is_some() {
+                return;
+            }
+            g.update(&idle);
+        }
+        panic!("Task_NewGameScene 没交棒（case 10 之后 intro 就该在了）");
+    }
+
     /// New-game cut-scene: NEW GAME starts the controls-guide + Pikachu +
     /// Oak-speech scene on its own screen (no map behind it); the world
     /// loads into the bedroom only when it finishes.
@@ -56792,6 +57148,8 @@ mod tests {
     fn new_game_intro_scene_flow() {
         let mut g = fresh_game("PalletTown", 6, 8); // any map: the scene covers it
         g.start_intro();
+        // 先让 `Task_NewGameScene` 的那 11 格跑完（它自己那几帧整屏只有底色）。
+        skip_new_game_scene(&mut g);
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
@@ -56980,6 +57338,7 @@ mod tests {
     fn the_symbols_page_types_its_glyphs() {
         let mut g = fresh_game("PalletTown", 6, 8);
         g.start_intro();
+        skip_new_game_scene(&mut g);
         for _ in 0..400 {
             press(&mut g, GbButton::A);
             if g.intro.as_ref().unwrap().name_entry.is_some() {
@@ -57057,6 +57416,7 @@ mod tests {
     fn name_entry_page_and_del() {
         let mut g = fresh_game("PalletTown", 6, 8);
         g.start_intro();
+        skip_new_game_scene(&mut g);
         // Page through to the player naming screen.
         for _ in 0..400 {
             press(&mut g, GbButton::A);
@@ -61476,6 +61836,29 @@ impl FireRedGame {
         if let Some(tw) = &mut self.tower {
             if !tw.spoke_to_owner {
                 tw.tick(1);
+            }
+        }
+
+        // `Task_NewGameScene`（src/oak_speech.c:708-795）：菜单交棒之后那 11 格。
+        // 每帧一格（case 6 等背景图解压），case 10 把屏幕交给 Controls Guide。
+        {
+            let handed = self.new_game.as_ref().map(|n| n.handed_over).unwrap_or(false);
+            if handed {
+                // case 10 办完的下一帧：`gTasks[taskId].func =
+                // Task_ControlsGuide_HandleInput` —— 屏幕归 Controls Guide，
+                // 入场淡入从黑开始（系数 16，`Task_NewGameScene` 的 case 10 起
+                // 的 `BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK)`）。
+                self.new_game = None;
+                let mut intro = IntroScene::new();
+                // 文字光标/闪动的时钟从 case 7 就在走（`ControlsGuide_LoadPage1`
+                // 与 `CreateTextCursorSprite` 都在那一格，src/oak_speech.c:773-779）。
+                intro.guide_frames = NEW_GAME_GUIDE_HEAD_START;
+                intro.guide_entry = 16;
+                intro.guide_entry_shown = 16;
+                self.intro = Some(intro);
+            } else if let Some(ng) = &mut self.new_game {
+                ng.tick(&mut self.sfx);
+                return; // 这一帧还是那 11 格自己的屏幕
             }
         }
 
@@ -66033,6 +66416,11 @@ impl FireRedGame {
         // Evolution cutscene replaces the world screen.
         if let Some(ev) = &self.evolution_scene {
             self.draw_evolution(fb, ev);
+            return;
+        }
+        // `Task_NewGameScene` 的那一屏：整屏只有底色（VRAM 空着）。
+        if let Some(ng) = &self.new_game {
+            ng.draw(fb);
             return;
         }
         // New-game cut-scene replaces the world screen.
