@@ -1283,9 +1283,30 @@ fn screenshot(
     }
 
     if levelup {
-        let foes = vec![("PIDGEY".to_string(), 30u8, vec![0usize])];
-        game.grant_exp_from_foes(&foes, false);
-        game.grant_exp_from_foes(&foes, false);
+        // The level-up capture: a fainted PIDGEY's exp, granted the way a
+        // battle's own `Cmd_getexp` does it (M824 shares the settlement with
+        // the battle engines) — twice, so the levels stack for the shot.
+        let dex = firered_data::Pokedex::load();
+        let growth = firered_data::Growth::load();
+        let yield_ = dex.species("PIDGEY").map(|s| s.ev_yield).unwrap_or([0; 6]);
+        let base = dex
+            .species("PIDGEY")
+            .map(|s| growth.exp_gain(s.exp_yield, 30))
+            .unwrap_or(0);
+        for _ in 0..2 {
+            let awards = firered_data::battle::exp_awards(
+                &game.party,
+                base,
+                &[0usize],
+                false,
+            );
+            for award in awards {
+                let macho =
+                    game.party[award.slot].held_item.as_deref() == Some("MACHO_BRACE");
+                firered_data::growth::gain_evs(&mut game.party[award.slot].evs, &yield_, macho);
+                let _ = growth.grant_exp(&mut game.party[award.slot], award.gained, &dex);
+            }
+        }
     }
 
     if let Some(sp) = save_to {

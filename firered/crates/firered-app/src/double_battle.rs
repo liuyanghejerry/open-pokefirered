@@ -393,6 +393,16 @@ pub struct DoubleBattle {
     /// party index so results write back to the right mon.
     pub player_party: Vec<Mon>,
     pub slot_party_index: [usize; 2],
+    /// Which party rows have entered the field (`gSentPokesToOpponent`): the
+    /// exp split counts them, and a mon that never came out earns nothing
+    /// (M825, `Cmd_getexp` case 1).
+    pub sent_in: Vec<bool>,
+    /// The moves a full set could not take, and the evolutions a level-up
+    /// opened — handed to the field when the session closes (M825, the same
+    /// bank the singles engine keeps).
+    pub exp_learns: Vec<(usize, String)>,
+    pub exp_evolutions: Vec<(usize, String, String)>,
+    pub exp_shell: Option<usize>,
     pub trainer_name: String,
     pub trainer_id: Option<String>,
     /// The trainer's battle item tray (`gTrainers[].items` →
@@ -618,6 +628,19 @@ impl DoubleBattle {
             enemy_bench: bench,
             player_party: player_party.to_vec(),
             slot_party_index: [0, 1],
+            sent_in: {
+                let mut sent = vec![false; player_party.len()];
+                if !sent.is_empty() {
+                    sent[0] = true;
+                }
+                if sent.len() > 1 {
+                    sent[1] = true;
+                }
+                sent
+            },
+            exp_learns: Vec::new(),
+            exp_evolutions: Vec::new(),
+            exp_shell: None,
             trainer_name: trainer_name.to_string(),
             trainer_id: Some(trainer_id.to_string()),
             // The roster's own `.items` list (the ROM copies it at battle
@@ -2130,6 +2153,7 @@ impl DoubleBattle {
                     let name = mon.display_name().to_string();
                     self.player[action.slot] = DoubleBattler::new(mon);
                     self.slot_party_index[action.slot] = idx;
+                    self.mark_sent_in(idx);
                     self.messages.push(format!("Come back, {old}!"));
                     self.messages.push(format!("Go, {name}!"));
                     self.spikes_bill(Side::Player, action.slot, dex);
@@ -4593,6 +4617,7 @@ impl DoubleBattle {
                 let mon = self.player_party[pick].clone();
                 let name = mon.display_name().to_string();
                 self.slot_party_index[slot] = pick;
+                self.mark_sent_in(pick);
                 self.player[slot] = DoubleBattler::new(mon);
                 self.messages.push(format!("Go, {name}!"));
                 self.spikes_bill(Side::Player, slot, dex);
@@ -4668,6 +4693,7 @@ impl DoubleBattle {
                 let mon = self.player_party[i].clone();
                 let name = mon.display_name().to_string();
                 self.slot_party_index[slot] = i;
+                self.mark_sent_in(i);
                 self.player[slot] = DoubleBattler::new(mon);
                 self.messages.push(format!("Go, {name}!"));
                 self.spikes_bill(Side::Player, slot, dex);
@@ -5713,6 +5739,92 @@ impl DoubleBattle {
         }
     }
 
+    /// `Cmd_getexp` (src/battle_script_commands.c:3113-3230) for one fainted
+    /// foe: the exp lands on the party rows (`player_party` is the record the
+    /// session writes back), the ROM's own lines go on the page queue, and a
+    /// level-up refreshes the *active* battler that earned it (level, exp, HP
+    /// and max HP — the port leaves its five stats alone the way the singles
+    /// engine does, M824). The learn asks and the evolutions the level-up
+    /// opened are banked for the field, which takes them up when the session
+    /// closes (and only on a win).
+    fn grant_faint_exp(&mut self, dex: &Pokedex, species: &str, level: u8) {
+        let Some(sp) = dex.species(species) else { return };
+        let g = firered_data::Growth::load();
+        let participants: Vec<usize> = (0..self.player_party.len())
+            .filter(|i| self.sent_in.get(*i).copied().unwrap_or(false))
+            .collect();
+        let base = g.exp_gain(sp.exp_yield, level);
+        let awards = firered_data::battle::exp_awards(
+            &self.player_party,
+            base,
+            &participants,
+            true,
+        );
+        for award in awards {
+            let idx = award.slot;
+            let macho = self.player_party[idx].held_item.as_deref() == Some("MACHO_BRACE");
+            let ev_yield = sp.ev_yield;
+            firered_data::growth::gain_evs(
+                &mut self.player_party[idx].evs,
+                &ev_yield,
+                macho,
+            );
+            let name = self.player_party[idx].display_name().to_string();
+            let result = g.grant_exp(&mut self.player_party[idx], award.gained, dex);
+            // An active that earned the exp catches up (the ROM's
+            // `gBattleMons` refresh block).
+            if let Some(slot) = (0..2).find(|&s| self.slot_party_index[s] == idx) {
+                if self.player[slot].mon.hp > 0 {
+                    let (lvl, exp, hp, max_hp) = {
+                        let row = &self.player_party[idx];
+                        (row.level, row.exp, row.hp, row.max_hp)
+                    };
+                    let live = &mut self.player[slot].mon;
+                    live.level = lvl;
+                    live.exp = exp;
+                    if max_hp > live.max_hp {
+                        let gain = max_hp - live.max_hp;
+                        live.max_hp = max_hp;
+                        live.hp = (live.hp + gain).min(live.max_hp);
+                    }
+                    self.player_party[idx].hp = live.hp;
+                }
+            }
+            self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_EXP));
+            let word = if award.boosted { "gained a boosted" } else { "gained" };
+            self.messages
+                .push(format!("{name} {word}\n{} EXP. Points!", award.gained));
+            if result.levels > 0 {
+                self.pending_sfx
+                    .push(crate::sfx::SfxRequest::fanfare(firered_data::sfx::MUS_LEVEL_UP));
+                self.messages
+                    .push(format!("{name} grew to level {}!", result.level));
+            }
+            for mv in result.asks {
+                self.exp_learns.push((idx, mv));
+            }
+            if let Some(to) = result.evolves_to {
+                let from = self.player_party[idx].species.clone();
+                if from != to {
+                    if from == "NINCADA" && to == "NINJASK" {
+                        self.exp_shell = Some(idx);
+                    }
+                    if !self.exp_evolutions.iter().any(|(who, _, _)| *who == idx) {
+                        self.exp_evolutions.push((idx, from, to));
+                    }
+                }
+            }
+        }
+    }
+
+    /// `gSentPokesToOpponent |= gBitTable[i]`: a row that came out is an exp
+    /// participant for the rest of the battle (M825).
+    fn mark_sent_in(&mut self, idx: usize) {
+        if let Some(flag) = self.sent_in.get_mut(idx) {
+            *flag = true;
+        }
+    }
+
     /// Copy the live battler's row back into its party slot: the session's
     /// `player_party` is what it writes back to the save, and the live
     /// `DoubleBattler` is the only copy that sees damage, status, spent PP
@@ -5751,7 +5863,12 @@ impl DoubleBattle {
             self.enemy[slot].fainted = true;
             let species = self.enemy[slot].mon.species.clone();
             let level = self.enemy[slot].mon.level;
-            self.fainted_foes.push((species, level));
+            self.fainted_foes.push((species.clone(), level));
+            // `Cmd_getexp` runs at the faint, inside the battle (M825): the
+            // exp lands on the party rows now, with this moment's
+            // participants (`gSentPokesToOpponent`), and the level-up's own
+            // messages ride the session's page queue.
+            self.grant_faint_exp(dex, &species, level);
             let bench = self
                 .enemy_bench
                 .iter()
@@ -5788,6 +5905,7 @@ impl DoubleBattle {
                 let mon = self.player_party[i].clone();
                 let name = mon.display_name().to_string();
                 self.slot_party_index[slot] = i;
+                self.mark_sent_in(i);
                 self.player[slot] = DoubleBattler::new(mon);
                 self.messages.push(format!("Go, {name}!"));
                 self.spikes_bill(Side::Player, slot, dex);
