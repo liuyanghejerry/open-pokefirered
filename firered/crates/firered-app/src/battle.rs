@@ -701,6 +701,156 @@ pub const EXP_BAR_PIXELS: i32 = 64;
 /// over — before the first `MoveBattleBar`.
 pub const EXP_BAR_HOLD: u32 = 13;
 
+/// The level-up's own flash — the ROM's `B_ANIM_LVL_UP`
+/// (`Special_LevelUp`, data/battle_anim_scripts.s:11034-11041), which is
+/// `AnimTask_LoadHealthboxPalsForLevelUp` +
+/// `AnimTask_FlashHealthboxOnLevelUp` (src/battle_anim_special.c:530-608):
+/// one colour of the healthbox sprite's palette — entry 6, the box's frame —
+/// is blended toward `RGB(20, 27, 31)` in the ROM's 5-bit space, stepped by
+/// 2 every frame up to 16 and back down, then the palettes are freed and the
+/// healthbox redrawn with the new level.
+///
+/// Measured off the ROM's own frames (Oak's lab: the bar's crawl lands at
+/// 27479) — the blend's own frames are 27484..27499, and the redraw lands 23
+/// frames after the landing:
+///
+/// ```text
+///   L+0..L+4   no colour yet (the animation's own setup: SE_EXP_MAX, the
+///              healthbox palettes, the flash task)
+///   L+5..L+12  coefficient 2, 4, 6, 8, 10, 12, 14, 16   (the peak)
+///   L+13..L+20 14, 12, 10, 8, 6, 4, 2, 0
+///   L+21..L+22 nothing
+///   L+23       the redrawn healthbox (`Task_UpdateLvlInHealthbox`) — the
+///              level's number and the reset bar
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LevelFlash {
+    /// Frames since the pass's bar landed.
+    pub t: u32,
+}
+
+impl LevelFlash {
+    /// The ROM redraws the healthbox on this frame after the landing
+    /// (`Task_UpdateLvlInHealthbox` — the flash's task is gone by then).
+    pub const END: u32 = 23;
+    /// The colour the flash blends toward: `RGB(20, 27, 31)` in the ROM's
+    /// 5-bit channels.
+    pub const TARGET: [u8; 3] = [20, 27, 31];
+
+    pub fn start() -> Self {
+        Self { t: 0 }
+    }
+
+    /// `AnimTask_FlashHealthboxOnLevelUp_Step`'s `data[2]`: the blend
+    /// coefficient, `0` while nothing is drawn.
+    pub fn coeff(&self) -> u8 {
+        match self.t {
+            5..=12 => ((self.t - 4) * 2) as u8,
+            13..=20 => ((20 - self.t) * 2) as u8,
+            _ => 0,
+        }
+    }
+
+    pub fn tick(&mut self) {
+        self.t += 1;
+    }
+
+    /// The redraw's frame has come: the flash is over.
+    pub fn done(&self) -> bool {
+        self.t >= Self::END
+    }
+}
+
+/// `BlendPalette`'s own arithmetic (src/palette.c): every 5-bit channel
+/// moves `coeff/16` of the way to the target, truncated. `from` is the port's
+/// 8-bit art colour, `to5` the ROM's own 5-bit channel value
+/// (`LevelFlash::TARGET`).
+pub fn blend5(from: u8, to5: u8, coeff: u8) -> u8 {
+    let (f, t) = ((from >> 3) as i32, to5 as i32);
+    let v = f + ((t - f) * coeff as i32) / 16;
+    // Back to 8-bit the way the port's own art carries its channels
+    // (`v * 255 / 31`), which is what the ROM's frames read back as.
+    (v.clamp(0, 31) * 255 / 31) as u8
+}
+
+/// The healthbox palette entry the flash moves: `LoadHealthboxPalsForLevelUp`
+/// allocates the healthbox's own palette and `AnimTask_FlashHealthboxOnLevelUp`
+/// blends `OBJ_PLTT_ID(paletteNum) + 6` — entry 6, which in the port's baked
+/// healthbox art is this colour (5-bit 10/13/12).
+pub const LEVEL_FLASH_BASE: [u8; 3] = [82, 106, 98];
+
+/// The "grew to level N" box — `Cmd_drawlvlupbox`'s states 3-10
+/// (src/battle_script_commands.c:5695-5765). The mon that got the exp is in
+/// battle, so the sliding banner is skipped (`IsMonGettingExpSentOut`,
+/// :5667-5676) and what is left is:
+///
+/// * the user-frame window at `HandleBattleWindow(18, 7, 29, 19, WINDOW_BG1)`
+///   — the frame ring at tiles (18,7)..(29,19) with the window's own field at
+///   tiles (19,8)..(28,18) = screen (152, 64) 80x88 (`sStandardBattleWindow`
+///   Templates[B_WIN_LEVEL_UP_BOX], src/battle_bg.c:251-259), drawn in the
+///   *terrain* palette bank 1 for the frame and bank 5 for the text (the
+///   four dynamic slots `LoadBattleMenuWindowGfx` writes,
+///   src/battle_bg.c:692-700: 12/13 = RGB(9,9,9), 14 = RGB(31,31,31),
+///   15 = RGB(26,25,25));
+/// * page 1, the six stat rows as `before → after` deltas (`DrawLevelUpWindowPg1`,
+///   src/pokemon_special_anim_scene.c:1495-1526): the name at x 0, the sign
+///   at x 56, the number at x 68 (one digit) or 62 (two), each row 15 px
+///   apart;
+/// * page 2, the same rows with the new values (`DrawLevelUpWindowPg2`,
+///   :1528-1560): the value right-aligned at x 74 / 68 / 62 by its width;
+/// * a press flips the page (`SE_SELECT`), the next closes the box
+///   (`Cmd_drawlvlupbox` states 6 and 8), and the script carries on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LevelUpBox {
+    /// One row per stat in the box's own order — MAX. HP, ATTACK, DEFENSE,
+    /// SP. ATK, SP. DEF, SPEED — carrying `after - before` and `after`
+    /// (`GetMonLevelUpWindowStats`' stat order with the SP. ATK/SP. DEF/
+    /// SPEED shuffle the draw functions do).
+    pub rows: [(i16, u16); 6],
+    /// 1 = the deltas, 2 = the new values.
+    pub page: u8,
+    /// Frames since the page came up (for tests and the port's own clock).
+    pub t: u32,
+}
+
+impl LevelUpBox {
+    pub fn new(rows: [(i16, u16); 6]) -> Self {
+        Self { rows, page: 1, t: 0 }
+    }
+}
+
+/// The window's field — `HandleBattleWindow(18, 7, 29, 19)` around it.
+pub const LEVEL_BOX_X: i32 = 152;
+pub const LEVEL_BOX_Y: i32 = 64;
+pub const LEVEL_BOX_W: i32 = 80;
+pub const LEVEL_BOX_H: i32 = 88;
+/// The six rows' names, in the box's order. MAX. HP is the odd one: its
+/// "MAX." prints in the *small* font and " HP" in FONT_NORMAL
+/// (`gText_LevelUp_MaxHP` = `{FONT_SMALL}MAX.{FONT_NORMAL} HP`,
+/// src/strings.c:914).
+pub const LEVEL_BOX_ROWS: [&str; 6] = ["MAX.", "ATTACK", "DEFENSE", "SP. ATK", "SP. DEF", "SPEED"];
+
+/// `GetMonLevelUpWindowStats`' own order (src/pokemon_special_anim.c:696-703):
+/// max HP, attack, defense, **speed, sp. atk, sp. def** — the last three are
+/// what the draw functions shuffle into the box's SP. ATK / SP. DEF / SPEED
+/// rows.
+pub fn level_box_stats(mon: &firered_data::Mon) -> [u16; 6] {
+    [mon.max_hp, mon.attack, mon.defense, mon.speed, mon.sp_atk, mon.sp_def]
+}
+
+/// `DrawLevelUpWindowPg1`'s own shuffle (src/pokemon_special_anim_scene.c:
+/// 1505-1512, page 2's `statsRearrange` at :1540-1547 the same): the box's
+/// rows read MAX. HP, ATTACK, DEFENSE, SP. ATK, SP. DEF, SPEED, so stats 4
+/// and 5 come before 3. Each row carries the delta and the new value.
+pub fn level_box_rows(before: [u16; 6], after: [u16; 6]) -> [(i16, u16); 6] {
+    let order = [0usize, 1, 2, 4, 5, 3];
+    let mut rows = [(0i16, 0u16); 6];
+    for (i, &s) in order.iter().enumerate() {
+        rows[i] = (after[s] as i16 - before[s] as i16, after[s]);
+    }
+    rows
+}
+
 /// One pass of the exp bar's crawl, exactly as `battleBars[battlerId]`'s exp
 /// half holds it (src/battle_interface.c:581-588): `SetBattleBarStruct`'s
 /// three values plus the level the healthbox prints while the pass runs.
@@ -716,6 +866,16 @@ pub struct ExpPass {
     /// The level in the healthbox — the ROM redraws the level together with
     /// the bar (`Task_UpdateLvlInHealthbox`), so the pass owns it.
     pub level: u8,
+    /// The pass runs into the level's own end (`currExp + gainedExp >=
+    /// expOnNextLvl`): its landing is what launches `BattleScript_LevelUp` —
+    /// the healthbox flash first, then the redrawn box and the line.
+    pub levels_up: bool,
+    /// The HP and max HP the healthbox prints while the pass runs. The ROM's
+    /// box follows the record, which `Task_GiveExpWithExpBar` only brings up
+    /// to date on the pass's landing frame (`SetMonData` + `CalculateMonStats`
+    /// at the −1), so a levelling pass shows the *old* numbers all the way
+    /// through the crawl and the flash and the new ones from the redraw on.
+    pub hp: (u16, u16),
 }
 
 /// One pass of the exp bar's crawl: the two player-controller tasks that
@@ -811,6 +971,22 @@ impl ExpBar {
     /// The level the healthbox prints while this bar is up.
     pub fn level(&self) -> u8 {
         self.pass.level
+    }
+
+    /// Whether this pass runs into the level's own end — its landing is what
+    /// launches the level-up (`LevelFlash`, `BattleScript_LevelUp`).
+    pub fn levels_up(&self) -> bool {
+        self.pass.levels_up
+    }
+
+    /// The HP and max HP the healthbox prints while this pass is up.
+    pub fn hp(&self) -> (u16, u16) {
+        self.pass.hp
+    }
+
+    /// The max HP the HP bar's fill is measured against.
+    pub fn max_hp(&self) -> u16 {
+        self.pass.hp.1
     }
 
     /// The pass's end (`newValue = oldValue - receivedValue`, clamped) — the
@@ -1277,6 +1453,13 @@ pub enum Step {
         /// (`BattleScript_LevelUp`, data/battle_scripts_1.s:3114).
         level_up: bool,
     },
+    /// `drawlvlupbox`'s own box (`Cmd_drawlvlupbox`, src/battle_script_
+    /// commands.c:5665-5765): the six stat rows over the healthbox, the
+    /// deltas on page 1 and the new values on page 2, a press per page.
+    LevelUpBox {
+        /// The rows the box draws (`[after - before, after]` per stat).
+        rows: [(i16, u16); 6],
+    },
     /// Battle ends.
     End(BattleOutcome),
 }
@@ -1716,6 +1899,14 @@ pub struct Battle {
     /// 1092-1131). A gain walks the bar once per level it passes through:
     /// fill to the end, the level-up's own beat, then the new level's range.
     pub exp_bar: Option<ExpBar>,
+    /// The level-up's flash on the player's healthbox (`B_ANIM_LVL_UP`),
+    /// running from the frame the bar's crawl landed until the ROM redraws
+    /// the box (`LevelFlash`). The script waits it out — `Task_LaunchLvlUpAnim`
+    /// keeps the battler until the redraw (`Task_UpdateLvlInHealthbox`).
+    pub level_flash: Option<LevelFlash>,
+    /// `drawlvlupbox`'s box while it is up: the pages sit on the player's
+    /// healthbox and a press walks them (`Cmd_drawlvlupbox` states 6/8).
+    pub level_box: Option<LevelUpBox>,
     /// Battle-side move chooser for Ether/PP-Up (FRLG opens the move
     /// selection menu in battle too): the bag item awaiting a slot pick.
     pp_choice: Option<String>,
@@ -2291,6 +2482,8 @@ impl Battle {
             strike_show_side: None,
             pending_hit: None,
             exp_bar: None,
+            level_flash: None,
+            level_box: None,
             player_move_info,
             pp_choice: None,
             sfx_log: Vec::new(),
@@ -3023,6 +3216,10 @@ impl Battle {
         self.tick_hp_scroll();
         // The exp strip crawls on its own clock (`Task_GiveExpWithExpBar`
         // runs off `gTasks`, src/battle_controller_player.c:1092).
+        // The level-up's flash is ticked *first*: the frame the bar lands
+        // creates it at `t = 0` (the ROM's landing frame), so its own frames
+        // sit where the ROM's do.
+        self.tick_level_flash();
         self.tick_exp_bar();
         // The low-HP beep follows the player's healthbar every frame
         // (`HandleLowHpMusicChange` runs off the bar's own animation).
@@ -3720,28 +3917,61 @@ impl Battle {
             }
             BattlePhase::Resolving { t } => {
                 let t = *t;
-                // The exp bar's crawl is not skippable: `PlayerHandleExpUpdate`
-                // leaves the exp task owning the battler, so the script sits
-                // where it is until `Task_GiveExpWithExpBar` sees −1
-                // (src/battle_controller_player.c:1092-1131). Presses still
-                // count the beat's own clock — the ROM's line waits for one —
-                // they just cannot cut the bar short.
-                let crawling = matches!(&self.exp_bar, Some(bar) if !bar.done);
-                if !crawling
-                    && (input.is_just_pressed(GbButton::A)
-                        || input.is_just_pressed(GbButton::B)
-                        || t > 60)
-                {
-                    self.script_pos += 1;
-                    if self.script_pos >= self.script.len() {
-                        self.prompt();
-                        self.phase = BattlePhase::Menu;
-                    } else {
-                        self.phase = BattlePhase::Resolving { t: 0 };
-                        self.apply_step_text();
+                // The level-up box's own pages: `Cmd_drawlvlupbox` states 6
+                // and 8 wait for `gMain.newKeys` — a press flips to page 2
+                // (`SE_SELECT`), the next closes the box — and the script
+                // only carries on afterwards. The port's 60-frame clock does
+                // not apply while the box is up.
+                if let Some(up_box) = &mut self.level_box {
+                    if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+                        self.pending_sfx
+                            .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
+                        if up_box.page == 1 {
+                            up_box.page = 2;
+                        } else {
+                            self.level_box = None;
+                        }
                     }
-                } else {
                     self.phase = BattlePhase::Resolving { t: t + 1 };
+                } else {
+                    // The exp bar's crawl is not skippable: `PlayerHandleExpUpdate`
+                    // leaves the exp task owning the battler, so the script sits
+                    // where it is until `Task_GiveExpWithExpBar` sees −1
+                    // (src/battle_controller_player.c:1092-1131), and the
+                    // level-up's flash owns it until the redraw
+                    // (`Task_UpdateLvlInHealthbox`). Presses still count the
+                    // beat's own clock — the ROM's line waits for one — they
+                    // just cannot cut either animation short.
+                    //
+                    // A *pass's* own beat is nothing but those animations
+                    // (`Cmd_getexp` case 3 hands the battler over and takes it
+                    // back when they end), so it advances as soon as they are
+                    // done instead of sitting out the port's 60-frame
+                    // press-wait; the ROM's print of the next line lands on
+                    // that same frame.
+                    let pass_beat = matches!(
+                        self.script.get(self.script_pos),
+                        Some(Step::ExpBar { pass: Some(p), .. }) if p.gained > 0
+                    );
+                    let animated = matches!(&self.exp_bar, Some(bar) if !bar.done)
+                        || self.level_flash.is_some();
+                    if !animated
+                        && (pass_beat
+                            || input.is_just_pressed(GbButton::A)
+                            || input.is_just_pressed(GbButton::B)
+                            || t > 60)
+                    {
+                        self.script_pos += 1;
+                        if self.script_pos >= self.script.len() {
+                            self.prompt();
+                            self.phase = BattlePhase::Menu;
+                        } else {
+                            self.phase = BattlePhase::Resolving { t: 0 };
+                            self.apply_step_text();
+                        }
+                    } else {
+                        self.phase = BattlePhase::Resolving { t: t + 1 };
+                    }
                 }
             }
             // `trygivecaughtmonnick`'s own YES/NO (battle_script_commands.c:
@@ -4256,7 +4486,12 @@ impl Battle {
             }
             Step::ExpBar { text, pass, level_up } => {
                 if let Some(text) = text {
-                    self.message = vec![text.clone(), String::new()];
+                    // Both of the ROM's own lines carry their break
+                    // (`sText_PkmnGainedEXP` = "{mon} gained\n{n} EXP.
+                    // Points!", `sText_PkmnGrewToLv` = "{mon} grew to\nLV.
+                    // {n}!"), so the box takes one row per line.
+                    self.message = text.split('\n').map(str::to_string).collect();
+                    self.message.resize(2, String::new());
                 }
                 if let Some(pass) = pass {
                     self.exp_bar = Some(ExpBar::start(*pass));
@@ -4272,7 +4507,23 @@ impl Battle {
                     self.pending_sfx.push(crate::sfx::SfxRequest::fanfare(
                         firered_data::sfx::MUS_LEVEL_UP,
                     ));
+                    // A mon that is *not* on screen (an EXP SHARE award to the
+                    // bench) still gets the level-up animation on the healthbox
+                    // that is up — `Task_GiveExpToMon`'s first branch reaches
+                    // `Task_LaunchLvlUpAnim` with the same battler — but it has
+                    // no bar of its own whose landing could start it, so its
+                    // beat starts the flash.
+                    if pass.is_none() {
+                        self.level_flash = Some(LevelFlash::start());
+                        self.pending_sfx
+                            .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_EXP_MAX));
+                    }
                 }
+            }
+            Step::LevelUpBox { rows } => {
+                // `Cmd_drawlvlupbox`: the line is already up; the box sits on
+                // the healthbox with page 1 and waits for presses.
+                self.level_box = Some(LevelUpBox::new(*rows));
             }
             Step::NicknameAsk => {
                 // `sText_GiveNicknameCaptured` (src/battle_message.c:477).
@@ -4441,6 +4692,14 @@ impl Battle {
             // award (the EXP SHARE case) is given with the line alone
             // (`Task_GiveExpToMon`'s first branch).
             let bar_owner = slot == 0;
+            // The level-up box reads the record's six stats *before* the pass
+            // and *after* it (`gBattleResources->beforeLvlUp->stats`, filled
+            // in `Cmd_getexp` case 3, vs `GetMonLevelUpWindowStats` when the
+            // box is drawn, src/pokemon_special_anim.c:696-703). The grant's
+            // own `grant_exp` only runs at the end of this loop, so the
+            // "after" side is taken from a scratch copy levelled the same
+            // way (`recalc_stats` is the same function the grant uses).
+            let mut box_mon = self.party[slot].clone();
             let mut beats = Vec::new();
             let mut award_line = Some(format!("{name} {word}\n{} EXP. Points!", award.gained));
             let species = self.party[slot].species.clone();
@@ -4460,6 +4719,10 @@ impl Battle {
                     gained: chunk,
                     max,
                     level,
+                    levels_up: chunk == next.saturating_sub(exp),
+                    // The box's own numbers: the record as it stands (this
+                    // pass has not landed yet).
+                    hp: (box_mon.hp, box_mon.max_hp),
                 };
                 // The gain's first pass goes up on the strip the moment the
                 // exp is banked: the ROM's healthbox is still the pre-gain
@@ -4485,16 +4748,33 @@ impl Battle {
                 // just redrawn — the bar back at zero in the new level's range
                 // (`SetBattleBarStruct` with the level's length and nothing
                 // banked, which `MoveBattleBar` answers −1 on).
+                let before = level_box_stats(&box_mon);
                 level += 1;
+                box_mon.level = level;
+                box_mon.exp = next;
+                g.recalc_stats(&mut box_mon, dex);
+                let after = level_box_stats(&box_mon);
                 let level_max = g
                     .exp_for_level(&species, level + 1)
                     .saturating_sub(g.exp_for_level(&species, level));
                 beats.push(Step::ExpBar {
-                    text: Some(format!("{name} grew to level {level}!")),
-                    pass: bar_owner
-                        .then_some(ExpPass { old: 0, gained: 0, max: level_max, level }),
+                    // `sText_PkmnGrewToLv` (src/battle_message.c:56).
+                    text: Some(format!("{name} grew to\nLV. {level}!")),
+                    pass: bar_owner.then_some(ExpPass {
+                        old: 0,
+                        gained: 0,
+                        max: level_max,
+                        level,
+                        levels_up: false,
+                        // The redraw's own numbers: `CalculateMonStats` has
+                        // taken the box's HP and max HP up with the level.
+                        hp: (box_mon.hp, box_mon.max_hp),
+                    }),
                     level_up: true,
                 });
+                // …and the box itself (`drawlvlupbox`, its page 1 and 2)
+                // follows the line.
+                beats.push(Step::LevelUpBox { rows: level_box_rows(before, after) });
             }
             // A record with no room to walk (already past its level's own end,
             // or a level with no range) still gets the ROM's line.
@@ -12135,9 +12415,38 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
     /// src/battle_controller_player.c:1105). The finished bar stays up — it is
     /// what the healthbox shows until the next beat replaces it or the strip
     /// goes back to the live record.
+    /// The HP the healthbox prints: the running pass's own numbers while a
+    /// bar is up (`ExpPass::hp`), else the live record's.
+    fn player_hp_shown(&self) -> u16 {
+        self.exp_bar.as_ref().map(|b| b.hp().0).unwrap_or(self.player.hp)
+    }
+
     fn tick_exp_bar(&mut self) {
-        if let Some(bar) = &mut self.exp_bar {
-            bar.tick();
+        let Some(bar) = &mut self.exp_bar else { return };
+        let was_done = bar.done;
+        bar.tick();
+        // The pass's landing is what launches the level-up's own animation
+        // (`Task_LaunchLvlUpAnim` → `InitAndLaunchSpecialAnimation(...,
+        // B_ANIM_LVL_UP)`, src/battle_controller_player.c:1144-1151): the
+        // healthbox flash, with `SE_EXP_MAX` for its cue
+        // (data/battle_anim_scripts.s:11035), and the script waits it out —
+        // the redraw ends it (`LevelFlash::END`).
+        if !was_done && bar.done && bar.levels_up() {
+            self.level_flash = Some(LevelFlash::start());
+            self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_EXP_MAX));
+        }
+    }
+
+    /// One frame of the level-up's flash (`LevelFlash`).
+    fn tick_level_flash(&mut self) {
+        if let Some(flash) = &mut self.level_flash {
+            flash.tick();
+            if flash.done() {
+                self.level_flash = None;
+            }
+        }
+        if let Some(up_box) = &mut self.level_box {
+            up_box.t = up_box.t.saturating_add(1);
         }
     }
 
@@ -13447,8 +13756,8 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         // HP bar: the 48-px strip starts at x 52; the ROM frame puts its top
         // at y 30 (= the box sprite's y). The "HP" label is the bar sprite's
         // first two tiles, drawn to the left of the strip (x-16).
-        draw_hp_bar(fb, 52 + enemy_dx, 30, 48, enemy_shown, self.enemy.max_hp);
-        blit_element(fb, "hp_bar_hp_text", 36 + enemy_dx, 30);
+        draw_hp_bar(fb, 52 + enemy_dx, 30, 48, enemy_shown, self.enemy.max_hp, None);
+        blit_element(fb, "hp_bar_hp_text", 36 + enemy_dx, 30, None);
 
         // Player info panel (bottom-right above message box). In Safari Zone
         // battles the player's mon is on the sidelines: the decomp's safari
@@ -13474,13 +13783,16 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             // Player healthbox: 128x64 art, top-left (126, 72) — centre
             // (158, 88) minus the sprite's vector (-32, -16); the right 14
             // columns fall off the 240-px screen exactly like the ROM.
-            blit_rgba(
+            blit_rgba_tinted(
                 fb,
                 firered_data::battle_bg::healthbox_player(),
                 firered_data::battle_bg::HEALTHBOX_W as i32,
                 firered_data::battle_bg::HEALTHBOX_PLAYER_H as i32,
                 PLAYER_BOX.0 + player_dx + player_hit_x + player_dash_x,
                 player_box_y + player_hit_y,
+                // The level-up's flash blends the box's frame colour in
+                // place (`B_ANIM_LVL_UP`).
+                self.level_flash.map(|f| f.coeff()),
             );
             // Every field inside the box follows the art (the ROM moves the
             // whole box, text included, when the FIGHT list opens).
@@ -13505,16 +13817,31 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                 // Badge slot: art 16..40 x 24..32 -> screen (142, 96).
                 draw_status_badge(fb, 142 + player_dx, 96 + dy, &self.player_status);
             }
-            let player_shown = self
-                .hp_anim
-                .filter(|(e, _, _)| !*e)
-                .map(|(_, s, _)| s as u16)
-                .or(self.hp_show[0])
-                .unwrap_or(self.player.hp);
+            // While a gain's bar is up the box's numbers are the pass's own
+            // (`ExpPass::hp`) — the ROM's record only catches up on the
+            // landing, and the port's strike holds (M583's `hp_show`) belong
+            // to a different window.
+            let player_shown = if let Some(bar) = &self.exp_bar {
+                bar.hp().0
+            } else {
+                self.hp_anim
+                    .filter(|(e, _, _)| !*e)
+                    .map(|(_, s, _)| s as u16)
+                    .or(self.hp_show[0])
+                    .unwrap_or(self.player.hp)
+            };
             // Bar strip: the ROM frame puts its top at y 89; the "HP" label
             // sits 16 px to the left.
-            draw_hp_bar(fb, 174 + player_dx, 89 + dy, 48, player_shown, self.player.max_hp);
-            blit_element(fb, "hp_bar_hp_text", 158 + player_dx, 89 + dy);
+            // The level-up's flash covers the whole healthbox palette, so
+            // the HP bar's frame moves with it too.
+            let flash = self.level_flash.map(|f| f.coeff());
+            let player_max_shown = self
+                .exp_bar
+                .as_ref()
+                .map(|b| b.max_hp())
+                .unwrap_or(self.player.max_hp);
+            draw_hp_bar(fb, 174 + player_dx, 89 + dy, 48, player_shown, player_max_shown, flash);
+            blit_element(fb, "hp_bar_hp_text", 158 + player_dx, 89 + dy, flash);
             // HP numbers strip (player-only). `UpdateHpTextInHealthbox` prints
             // the current HP as a three-char right-aligned field with the "/"
             // appended (window x 4) and the max HP as its own three-char field
@@ -13533,7 +13860,7 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                 fb,
                 206 + player_dx,
                 94 + dy,
-                &format!("{:>3}", self.player.max_hp),
+                &format!("{:>3}", player_max_shown),
                 ink,
                 ink_shadow,
             );
@@ -13557,7 +13884,7 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                     )
                 }
             };
-            draw_exp_bar(fb, 158 + player_dx, 105 + dy, EXP_BAR_PIXELS, filled);
+            draw_exp_bar(fb, 158 + player_dx, 105 + dy, EXP_BAR_PIXELS, filled, flash);
         }
 
         // The thrown ball itself (SpriteCB_ThrowBall_* positions).
@@ -13650,6 +13977,14 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                     put(10 - r, r, false);
                 }
             }
+        }
+
+        // `drawlvlupbox`'s stat box rides in front of the message box: it is
+        // BG1 (priority 0) against the message window's BG0 (priority 1), and
+        // the ROM raises BG1 the moment the box opens (`Cmd_drawlvlupbox`
+        // state 3).
+        if let Some(up_box) = self.level_box {
+            draw_level_up_box(fb, up_box);
         }
 
         // Action menu: FIGHT / BAG / POKéMON / RUN as the ROM's 2x2 menu
@@ -13762,6 +14097,23 @@ pub(crate) fn mix_silhouette(px: &[u8], a: u32) -> Rgba {
 /// Blit an RGBA sheet (transparent pixels skipped) at (x, y), clipped to the
 /// screen.
 pub(crate) fn blit_rgba(fb: &mut FrameBuffer, pixels: &[u8], w: i32, h: i32, x: i32, y: i32) {
+    blit_rgba_tinted(fb, pixels, w, h, x, y, None)
+}
+
+/// `blit_rgba` with the level-up flash's recolour: every pixel whose colour is
+/// `LEVEL_FLASH_BASE` — the healthbox palette's entry 6, the one
+/// `AnimTask_FlashHealthboxOnLevelUp` blends (`BlendPalette(… + 6, 1, coeff,
+/// RGB(20,27,31))`, src/battle_anim_special.c:590-606) — is drawn blended
+/// toward that target in the ROM's 5-bit space.
+pub(crate) fn blit_rgba_tinted(
+    fb: &mut FrameBuffer,
+    pixels: &[u8],
+    w: i32,
+    h: i32,
+    x: i32,
+    y: i32,
+    flash: Option<u8>,
+) {
     for py in 0..h {
         for px in 0..w {
             let i = ((py * w + px) as usize) * 4;
@@ -13769,13 +14121,18 @@ pub(crate) fn blit_rgba(fb: &mut FrameBuffer, pixels: &[u8], w: i32, h: i32, x: 
                 continue;
             }
             let (dx, dy) = (x + px, y + py);
-            if (0..SCREEN_W).contains(&dx) && (0..SCREEN_H).contains(&dy) {
-                fb.set_pixel(
-                    dx as u32,
-                    dy as u32,
-                    Rgba::new(pixels[i], pixels[i + 1], pixels[i + 2], 255),
-                );
+            if !(0..SCREEN_W).contains(&dx) || !(0..SCREEN_H).contains(&dy) {
+                continue;
             }
+            let mut c = [pixels[i], pixels[i + 1], pixels[i + 2]];
+            if let Some(coeff) = flash {
+                if c == LEVEL_FLASH_BASE {
+                    for k in 0..3 {
+                        c[k] = blend5(c[k], LevelFlash::TARGET[k], coeff);
+                    }
+                }
+            }
+            fb.set_pixel(dx as u32, dy as u32, Rgba::new(c[0], c[1], c[2], 255));
         }
     }
 }
@@ -16397,7 +16754,15 @@ pub(crate) fn draw_glyph_run(
 /// element art, where tile `k` of an element is one bar tile filled `k`
 /// pixels from the left (src/battle_interface.c MoveBattleBarGraphically).
 /// The fill level picks the element (green > 50%, yellow > 20%, red else).
-pub(crate) fn draw_hp_bar(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, hp: u16, max: u16) {
+pub(crate) fn draw_hp_bar(
+    fb: &mut FrameBuffer,
+    x: i32,
+    y: i32,
+    w: i32,
+    hp: u16,
+    max: u16,
+    flash: Option<u8>,
+) {
     let frac = if max == 0 { 0.0 } else { hp as f32 / max as f32 };
     let element_name = if frac > 0.5 {
         "hp_bar_green"
@@ -16426,9 +16791,20 @@ pub(crate) fn draw_hp_bar(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, hp: u16,
         }
         return;
     };
-    // Tiles are 8x8; the bar is a whole number of them.
+    // Tiles are 8x8; the bar is a whole number of them. `CalcBarFilledPixels`
+    // counts `currValue * totalPixels / maxValue` in integers, with its floor
+    // for a bar that is not empty but has no whole pixel yet.
     let tiles = (w / 8).max(1);
-    let filled = (w as f32 * frac).round() as i32;
+    let filled = if max == 0 {
+        0
+    } else {
+        let n = (w as u32 * hp as u32 / max as u32) as i32;
+        if n == 0 && hp > 0 {
+            1
+        } else {
+            n
+        }
+    };
     for t in 0..tiles {
         let tile_fill = (filled - t * 8).clamp(0, 8) as usize;
         let tile = element.tile(tile_fill);
@@ -16441,7 +16817,7 @@ pub(crate) fn draw_hp_bar(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, hp: u16,
                 fb.set_pixel(
                     (x + t * 8 + px) as u32,
                     (y + py) as u32,
-                    Rgba::new(tile[i], tile[i + 1], tile[i + 2], 255),
+                    flash_px(&tile[i..i + 4], flash),
                 );
             }
         }
@@ -16963,6 +17339,61 @@ fn blit_user_frame_tile(
     }
 }
 
+/// `drawlvlupbox`'s box (`Cmd_drawlvlupbox` states 3-8,
+/// src/battle_script_commands.c:5695-5760): the user window at tiles
+/// (18,7)..(29,19) — its field at (19,8) 10x11 = screen (152, 64) 80x88 — and
+/// the six stat rows inside it.
+///
+/// The rows are `DrawLevelUpWindowPg1/Pg2`
+/// (src/pokemon_special_anim_scene.c:1495-1560): each row is 15 px below the
+/// last, the name at the field's left edge, and the number right of it —
+/// page 1 carries the delta (`+`/`-` at x 56, the number at x 68 for one
+/// digit and 62 for two), page 2 the new value right-aligned by its own width
+/// (x 74 / 68 / 62). The colours are the four dynamic slots
+/// `LoadBattleMenuWindowGfx` fills (src/battle_bg.c:696-700): the ink is
+/// `RGB(9,9,9)`, the shadow `RGB(26,26,25)`, on the window's own white field.
+pub(crate) fn draw_level_up_box(fb: &mut FrameBuffer, up_box: LevelUpBox) {
+    draw_user_window(fb, LEVEL_BOX_X, LEVEL_BOX_Y, LEVEL_BOX_W, LEVEL_BOX_H);
+    let ink = Rgba::rgb(74, 74, 74);
+    let shadow = Rgba::rgb(214, 214, 206);
+    for i in 0..up_box.rows.len() {
+        let row_y = LEVEL_BOX_Y + i as i32 * 15;
+        let name = LEVEL_BOX_ROWS[i];
+        if i == 0 {
+            // `{FONT_SMALL}MAX.{FONT_NORMAL} HP` (src/strings.c:914).
+            draw_text_small(fb, LEVEL_BOX_X, row_y, name, ink, shadow);
+            let w = firered_data::SmallFont::text_width(name);
+            draw_text_shadow_ls(fb, LEVEL_BOX_X + w, row_y, " HP", ink, shadow, 0);
+            continue;
+        }
+        draw_text_shadow_ls(fb, LEVEL_BOX_X, row_y, name, ink, shadow, 0);
+    }
+    for (i, &(delta, value)) in up_box.rows.iter().enumerate() {
+        let row_y = LEVEL_BOX_Y + i as i32 * 15;
+        if up_box.page == 1 {
+            let sign = if delta >= 0 { "+" } else { "-" };
+            draw_text_small(fb, LEVEL_BOX_X + 56, row_y, sign, ink, shadow);
+            // `textbuf[0] = CHAR_SPACE;` then the digits at `textbuf + 1`,
+            // printed from x 68 (one digit) or 62 (two) — so the numbers line
+            // up on their right edge (`DrawLevelUpWindowPg1`, :1519-1524).
+            let mag = delta.unsigned_abs();
+            let text = format!(" {mag}");
+            let x = if mag < 10 { 68 } else { 62 };
+            draw_text_shadow_ls(fb, LEVEL_BOX_X + x, row_y, &text, ink, shadow, 0);
+        } else {
+            let digits = if value >= 100 {
+                3
+            } else if value >= 10 {
+                2
+            } else {
+                1
+            };
+            let x = 6 * (4 - digits as i32);
+            draw_text_shadow_ls(fb, LEVEL_BOX_X + 56 + x, row_y, &value.to_string(), ink, shadow, 0);
+        }
+    }
+}
+
 /// A "user window" — the frame the player picks in the OPTION screen — drawn
 /// as `DrawTextBorderOuter` (src/text_window.c:107) lays it out: the chosen
 /// design's 3x3 tile set (0-2 across the top, 3/5 the sides, 6-8 the bottom,
@@ -17093,7 +17524,22 @@ fn draw_cursor_runs(fb: &mut FrameBuffer, x: i32, y: i32, arrow: Rgba, shadow: R
 }
 
 /// Blit an 8x8-tile element strip at (x, y), tiles left to right.
-pub(crate) fn blit_element(fb: &mut FrameBuffer, name: &str, x: i32, y: i32) {
+/// One element-tile pixel with the level-up flash applied: the ROM blends the
+/// healthbox palette in place, so every strip drawn from it — the HP bar's
+/// frame, the exp bar's, the badge's — moves with it.
+fn flash_px(px: &[u8], flash: Option<u8>) -> Rgba {
+    let mut c = [px[0], px[1], px[2]];
+    if let Some(coeff) = flash {
+        if c == LEVEL_FLASH_BASE {
+            for k in 0..3 {
+                c[k] = blend5(c[k], LevelFlash::TARGET[k], coeff);
+            }
+        }
+    }
+    Rgba::new(c[0], c[1], c[2], 255)
+}
+
+pub(crate) fn blit_element(fb: &mut FrameBuffer, name: &str, x: i32, y: i32, flash: Option<u8>) {
     let Some(element) = firered_data::battle_bg::element(name) else { return };
     for t in 0..element.tiles() {
         let tile = element.tile(t);
@@ -17106,7 +17552,7 @@ pub(crate) fn blit_element(fb: &mut FrameBuffer, name: &str, x: i32, y: i32) {
                 let dx = x + t as i32 * 8 + px;
                 let dy = y + py;
                 if (0..SCREEN_W).contains(&dx) && (0..SCREEN_H).contains(&dy) {
-                    fb.set_pixel(dx as u32, dy as u32, Rgba::new(tile[i], tile[i + 1], tile[i + 2], 255));
+                    fb.set_pixel(dx as u32, dy as u32, flash_px(&tile[i..i + 4], flash));
                 }
             }
         }
@@ -17120,7 +17566,14 @@ pub(crate) fn blit_element(fb: &mut FrameBuffer, name: &str, x: i32, y: i32) {
 /// UpdateHealthboxAttribute's HEALTHBOX_EXP_BAR). `filled_px` is what
 /// `CalcBarFilledPixels` worked out — the record's own fill at rest
 /// (`exp_bar_rest_pixels`) or the running bar's (`ExpBar::filled_pixels`).
-pub(crate) fn draw_exp_bar(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, filled_px: i32) {
+pub(crate) fn draw_exp_bar(
+    fb: &mut FrameBuffer,
+    x: i32,
+    y: i32,
+    w: i32,
+    filled_px: i32,
+    flash: Option<u8>,
+) {
     let Some(element) = firered_data::battle_bg::element("exp_bar") else { return };
     let tiles = (w / 8).max(1);
     for t in 0..tiles {
@@ -17135,7 +17588,7 @@ pub(crate) fn draw_exp_bar(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, filled_
                 let dx = x + t * 8 + px;
                 let dy = y + py;
                 if (0..SCREEN_W).contains(&dx) && (0..SCREEN_H).contains(&dy) {
-                    fb.set_pixel(dx as u32, dy as u32, Rgba::new(tile[i], tile[i + 1], tile[i + 2], 255));
+                    fb.set_pixel(dx as u32, dy as u32, flash_px(&tile[i..i + 4], flash));
                 }
             }
         }
@@ -28158,6 +28611,159 @@ mod tests {
         let _ = png;
     }
 
+    /// M845: `drawlvlupbox`'s box — the ROM's own rows and its two pages.
+    /// The mon is the ROM's save's Charmander (the dump test below has the
+    /// same fixture): level 5 with the stats its frames show, so the level-up
+    /// to 6 reads MAX. HP + 2, ATTACK + 1, … and the new values exactly as
+    /// the ROM's box does (the box's own frames match pixel for pixel —
+    /// docs/regression-m845).
+    #[test]
+    fn level_up_box_shows_the_roms_own_rows() {
+        let d = dex();
+        let c = chart();
+        let g = firered_data::Growth::load();
+        let mut mon = Mon::new(&d, "CHARMANDER", 5, &["SCRATCH"]);
+        mon.ivs = [22, 5, 15, 20, 20, 17];
+        mon.nature = 4; // Naughty: +Attack, -Sp. Def
+        mon.personality = 0x0000_0080;
+        g.recalc_stats(&mut mon, &d);
+        mon.hp = 8;
+        let mut b = Battle::new_trainer(
+            &d,
+            vec![mon],
+            vec![Mon::new(&d, "SQUIRTLE", 5, &["TACKLE"])],
+            "RIVAL".into(),
+            3,
+        );
+        b.terrain = firered_data::battle::TERRAIN_BUILDING;
+        settle_intro(&mut b, &d, &c);
+        b.party[0].hp = 8;
+        b.player.hp = 8;
+        b.enemy.hp = 1;
+        b.player.speed = 999;
+        let steps = b.plan_turn(&d, &c, "SCRATCH");
+        let box_beat = steps
+            .iter()
+            .position(|s| matches!(s, Step::LevelUpBox { .. }))
+            .expect("the level-up's box");
+        let rows = match steps[box_beat] {
+            Step::LevelUpBox { rows } => rows,
+            _ => unreachable!(),
+        };
+        assert_eq!(
+            rows,
+            [(2, 22), (1, 12), (1, 11), (1, 13), (1, 10), (2, 14)],
+            "the ROM's own deltas and values (its frame shows +2/+1/+1/+1/+1/+2 \
+             and 22/12/11/13/10/14)"
+        );
+        b.script = steps;
+        b.script_pos = 0;
+        b.phase = BattlePhase::Resolving { t: 0 };
+        b.apply_step_text();
+        let mut input = InputState::new();
+        let mut pages = Vec::new();
+        for _ in 0..400 {
+            input.begin_frame();
+            if b.level_box.is_some() {
+                input.press(GbButton::A);
+            }
+            b.update(&d, &c, &input);
+            input.release(GbButton::A);
+            pages.push(b.level_box.map(|x| x.page).unwrap_or(0));
+        }
+        // Page 1 while the line is up, page 2 on the first press, gone on the
+        // next (`Cmd_drawlvlupbox` states 6 and 8).
+        assert!(pages.contains(&1) && pages.contains(&2), "both pages come up: {pages:?}");
+        let p1 = pages.iter().position(|p| *p == 1).unwrap();
+        let p2 = pages.iter().position(|p| *p == 2).unwrap();
+        assert!(p2 > p1, "page 2 follows page 1");
+        assert!(
+            pages[p2 + 1..].iter().all(|p| *p == 0),
+            "the second press closes it: {:?}",
+            &pages[p2..p2 + 4]
+        );
+    }
+
+    /// Dump the level-up's own frames — the healthbox flash and the box —
+    /// for the ROM comparison (writes /tmp, ignored by default):
+    /// `cargo test -p firered-app -- --ignored level_up_frame_dump`.
+    ///
+    /// The battle is the ROM's own first one, matched down to the mon:
+    /// CHARMANDER at level 5 with the six stats the ROM's save shows
+    /// (20/11/10/12/9/12, so the level-up's box reads +2/+1/+1/+1/+1/+2 and
+    /// 22/12/11/13/10/14), 8 HP of 20 (it took two Tackles), exp at the
+    /// level's own entry (135) and a SQUIRTLE at level 5 for the foe — the
+    /// 70-exp award the ROM's frame prints comes out of that by itself.
+    #[test]
+    #[ignore]
+    fn level_up_frame_dump() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let c = chart();
+        let mut mon = Mon::new(&d, "CHARMANDER", 5, &["SCRATCH"]);
+        // Naughty (+Atk, -SpD) with the IVs that land the ROM's two sets.
+        mon.ivs = [22, 5, 15, 20, 20, 17];
+        mon.nature = 4;
+        mon.personality = 0x0000_0080; // male (`GenderFromSpeciesAndPersonality`)
+        firered_data::Growth::load().recalc_stats(&mut mon, &d);
+        assert_eq!(
+            (mon.max_hp, mon.attack, mon.defense, mon.sp_atk, mon.sp_def, mon.speed),
+            (20, 11, 10, 12, 9, 12),
+            "the ROM's own level-5 stats (its box's deltas come out of these)"
+        );
+        mon.hp = 8; // two Tackles in
+        let mut b = Battle::new_trainer(&d, vec![mon], vec![Mon::new(&d, "SQUIRTLE", 5, &["TACKLE"])], "RIVAL".into(), 3);
+        // Oak's lab is the building terrain.
+        b.terrain = firered_data::battle::TERRAIN_BUILDING; // Oak's lab
+        settle_intro(&mut b, &d, &c);
+        b.party[0].hp = 8;
+        b.player.hp = 8;
+        assert_eq!(b.player.max_hp, 20, "level 5's max HP");
+        b.enemy.hp = 1;
+        b.player.speed = 999;
+        let steps = b.plan_turn(&d, &c, "SCRATCH");
+        let first_beat = steps.iter().position(|s| matches!(s, Step::ExpBar { .. })).unwrap();
+        b.script = steps;
+        b.script_pos = 0;
+        b.phase = BattlePhase::Resolving { t: 0 };
+        b.apply_step_text();
+        let mut input = InputState::new();
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        let mut log = String::new();
+        let mut n = 0usize;
+        for f in 0..1400 {
+            input.begin_frame();
+            if b.level_box.is_some() {
+                input.press(GbButton::A);
+            }
+            b.update(&d, &c, &input);
+            input.release(GbButton::A);
+            b.draw(&mut fb);
+            // Only the level-up's own windows: from the exp beat until the
+            // box is gone again.
+            if b.script_pos >= first_beat {
+                std::fs::write(format!("/tmp/m845/port_{f:04}.rgba"), &fb.data).unwrap();
+                log.push_str(&format!(
+                    "{f} pos={} flash={} box={} strip_level={:?} hp={}\n",
+                    b.script_pos,
+                    b.level_flash.map(|x| x.t).unwrap_or(9999),
+                    b.level_box.map(|x| x.page).unwrap_or(0),
+                    b.exp_bar.as_ref().map(|x| x.level()),
+                    b.player.hp,
+                ));
+                n += 1;
+            }
+            if b.level_box.is_none() && b.script_pos > first_beat + 3 {
+                break;
+            }
+        }
+        std::fs::write("/tmp/m845/port_frames.log", log).unwrap();
+        eprintln!("dumped {n} frames");
+    }
+
     /// M412: the player's side shows the trainer's back picture until the
     /// send-out swaps in the mon's back sprite (`PlayerHandleDrawTrainerPic`,
     /// sliding in from x2 = 240 at 2 px per frame), and a Safari Zone battle
@@ -28805,7 +29411,7 @@ mod tests {
         let green = firered_data::battle_bg::element("hp_bar_green").unwrap();
         let red = firered_data::battle_bg::element("hp_bar_red").unwrap();
         // A full bar is six copies of the green element's filled tile.
-        draw_hp_bar(&mut fb, 10, 10, 48, 100, 100);
+        draw_hp_bar(&mut fb, 10, 10, 48, 100, 100, None);
         let mut full_ok = 0;
         for t in 0..6usize {
             let tile = green.tile(8);
@@ -28821,7 +29427,7 @@ mod tests {
         }
         assert_eq!(full_ok, 6 * 64, "a full bar is the green element");
         // 10% HP switches to the red element and leaves most tiles empty.
-        draw_hp_bar(&mut fb, 10, 10, 48, 10, 100);
+        draw_hp_bar(&mut fb, 10, 10, 48, 10, 100, None);
         let mut filled_tiles = 0;
         for t in 0..6usize {
             let full = red.tile(8);
@@ -28913,7 +29519,7 @@ mod tests {
     /// first one instead, and the last step lands on the same 8 px.
     #[test]
     fn exp_bar_holds_thirteen_frames_then_crawls_a_pixel_a_frame() {
-        let mut bar = ExpBar::start(ExpPass { old: 0, gained: 39, max: 288, level: 12 });
+        let mut bar = ExpBar::start(ExpPass { old: 0, gained: 39, max: 288, level: 12, levels_up: false, hp: (0, 0) });
         let mut seen = Vec::new();
         for _ in 0..24 {
             bar.tick();
@@ -28948,13 +29554,13 @@ mod tests {
     /// zero in the *new* level's range.
     #[test]
     fn exp_bar_at_rest_is_done_at_once() {
-        let bar = ExpBar::start(ExpPass { old: 0, gained: 0, max: 351, level: 13 });
+        let bar = ExpBar::start(ExpPass { old: 0, gained: 0, max: 351, level: 13, levels_up: false, hp: (0, 0) });
         assert!(bar.done, "nothing to move");
         assert_eq!(bar.filled_pixels(), 0, "the new range's empty bar");
         assert_eq!(bar.level(), 13);
         // A level shorter than the strip takes the ROM's fractional branch,
         // and its first call answers −1 the same way.
-        let small = ExpBar::start(ExpPass { old: 0, gained: 0, max: 19, level: 2 });
+        let small = ExpBar::start(ExpPass { old: 0, gained: 0, max: 19, level: 2, levels_up: false, hp: (0, 0) });
         assert!(small.done);
         assert_eq!(small.filled_pixels(), 0);
     }
@@ -28998,7 +29604,7 @@ mod tests {
                 // The level lands: `BattleScript_LevelUp`'s line, and the
                 // healthbox redrawn with the bar empty in level 13's range
                 // (1261 -> 1612 = 351).
-                (13, 0, 0, 351, true, Some("CHARMANDER grew to level 13!")),
+                (13, 0, 0, 351, true, Some("CHARMANDER grew to\nLV. 13!")),
                 // What is left walks the new range, with the same line up.
                 (13, 0, 38, 351, false, None),
             ],
@@ -29040,9 +29646,15 @@ mod tests {
         let mut strip = Vec::new();
         let mut levels = Vec::new();
         let mut pos = Vec::new();
-        for _ in 0..400 {
+        for _ in 0..700 {
             idle.begin_frame();
+            // The level-up box's own pages wait for presses (`Cmd_drawlvlupbox`
+            // states 6/8) — nothing else in the script does.
+            if b.level_box.is_some() {
+                idle.press(GbButton::A);
+            }
             b.update(&d, &c, &idle);
+            idle.release(GbButton::A);
             b.draw(&mut fb);
             // The element's fill colour covers two pixel rows of each lit
             // column, so the count is the strip's own pixels × 2.
@@ -29125,7 +29737,7 @@ mod tests {
             beats,
             vec![
                 (5, 0, 44, 44, false, Some("CHARMANDER gained\n70 EXP. Points!")),
-                (6, 0, 0, 57, true, Some("CHARMANDER grew to level 6!")),
+                (6, 0, 0, 57, true, Some("CHARMANDER grew to\nLV. 6!")),
                 (6, 0, 26, 57, false, None),
             ],
             "the ROM's own award and the levels it walks"
@@ -29164,12 +29776,23 @@ mod tests {
             .unwrap();
         let mut strip = Vec::new();
         let mut pos = Vec::new();
-        for _ in 0..600 {
+        let mut flash = Vec::new();
+        let mut box_corner = Vec::new();
+        for _ in 0..1400 {
             idle.begin_frame();
+            // The level-up box's own pages wait for presses, like the ROM's;
+            // the rest of the script does not.
+            if b.level_box.is_some() {
+                idle.press(GbButton::A);
+            }
             b.update(&d, &c, &idle);
+            idle.release(GbButton::A);
             b.draw(&mut fb);
             strip.push(count(&fb) / 2);
             pos.push(b.script_pos);
+            flash.push(b.level_flash.map(|f| f.coeff()).unwrap_or(0));
+            let i = ((107 * SCREEN_W + 160) as usize) * 4;
+            box_corner.push(fb.data[i..i + 3] == [255, 255, 255]);
             if b.script_pos >= b.script.len() {
                 break;
             }
@@ -29199,15 +29822,31 @@ mod tests {
             &(1..=64i32).collect::<Vec<_>>()[..],
             "one pixel a frame into the level's end"
         );
-        // The level-up's beat: the strip back at zero in the new range. (The
-        // ROM spends 23 more frames on the mon's level-up animation before
-        // its redraw; this port has no such animation yet, so its beat comes
-        // with the step clock — what matters is the reset order.)
+        // The landing frame launches the level-up's flash (`B_ANIM_LVL_UP`) —
+        // the ROM's 27479..27501: 4 frames of setup, 8 up to the peak's
+        // coefficient 16, 8 back down to 0, then 2 frames of nothing before
+        // the redraw. The strip does not move through any of it.
+        let land = beat + 78;
+        assert_eq!(
+            &flash[land..land + 23],
+            &[0, 0, 0, 0, 0, 2, 4, 6, 8, 10, 12, 14, 16, 14, 12, 10, 8, 6, 4, 2, 0, 0, 0],
+            "the flash's own frames"
+        );
+        assert!(
+            strip[land..land + 23].iter().all(|&p| p == 64),
+            "the bar holds at the level's end through the flash"
+        );
+        // The level-up's beat: the strip back at zero in the new range, 23
+        // frames after the landing — the ROM's redraw
+        // (`Task_UpdateLvlInHealthbox`), which the script's next line follows
+        // (the ROM's print lands at 27508, the redraw at 27502, with the
+        // fanfare and print commands in between).
         let level_beat = frame_of(first_beat + 1);
         assert_eq!(
             level_beat,
-            beat + 78,
-            "13 hold + 64 steps + the −1 frame, the ROM's 27401 -> 27479"
+            beat + 101,
+            "13 hold + 64 steps + the −1 frame + the 23-frame flash: \
+             the ROM's 27401 -> 27479 -> 27502"
         );
         assert_eq!(strip[level_beat], 0, "the new range starts empty");
         let beat_level = |i: usize| match &b.script[i] {
@@ -29219,15 +29858,36 @@ mod tests {
         assert_eq!(
             beat_level(first_beat + 1),
             (
-                Some("CHARMANDER grew to level 6!".to_string()),
-                Some(ExpPass { old: 0, gained: 0, max: 57, level: 6 }),
+                Some("CHARMANDER grew to\nLV. 6!".to_string()),
+                // This test's mon sits at full HP 20 and its IVs leave the
+                // level-6 max at 20 too, so the redraw shows 20/20 (the
+                // ROM-matching mon's 8/20 -> 10/22 is the dump test's).
+                Some(ExpPass { old: 0, gained: 0, max: 57, level: 6, levels_up: false, hp: (20, 20) }),
                 true,
             ),
             "the redraw's own beat"
         );
+        // The box sits between the level-up's line and the rest of the award
+        // (`drawlvlupbox`), so the second pass's own beat is one step further
+        // on: page 1, page 2 on a press, close on the next, then the bar.
+        let box_beat = first_beat + 2;
+        assert!(
+            matches!(b.script[box_beat], Step::LevelUpBox { .. }),
+            "the box's own beat"
+        );
+        // The box covers the strip's end of the healthbox (it is BG1 in front
+        // of everything there), so the marker is its white field where the
+        // strip's own pixels sat.
+        let box_frame = frame_of(box_beat);
+        assert!(box_corner[box_frame], "the box's frame is drawn");
+        assert!(
+            !box_corner[box_frame - 1] && !box_corner[box_frame + 3],
+            "and only while the box is up: {:?}",
+            &box_corner[box_frame - 1..box_frame + 4]
+        );
         // The second pass: 26 of level 6's 57 exp — the ROM's own 29 pixels,
         // one a frame (27789..27817).
-        let second_beat = frame_of(first_beat + 2);
+        let second_beat = frame_of(first_beat + 3);
         assert_eq!(
             &strip[second_beat + 14..second_beat + 43],
             &(1..=29i32).collect::<Vec<_>>()[..],

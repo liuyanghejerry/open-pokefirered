@@ -3142,7 +3142,7 @@ impl PcMenu {
                     if let Some(m) = target {
                         crate::battle::draw_text(fb, 16, 16, &m.species, ink);
                         crate::battle::draw_text(fb, 16, 30, &format!("Lv{}", m.level), ink);
-                        crate::battle::draw_hp_bar(fb, 60, 34, 90, m.hp, m.max_hp);
+                        crate::battle::draw_hp_bar(fb, 60, 34, 90, m.hp, m.max_hp, None);
                         crate::battle::draw_text(
                             fb,
                             16,

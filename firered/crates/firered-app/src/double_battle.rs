@@ -8533,8 +8533,8 @@ impl DoubleBattle {
             if let Some(status) = &status {
                 crate::battle::draw_status_badge(fb, ox + stat_x, oy + 16, status);
             }
-            crate::battle::draw_hp_bar(fb, ox + bar_x, oy + 16, 48, mon.hp, mon.max_hp);
-            crate::battle::blit_element(fb, "hp_bar_hp_text", ox + hp_label_x, oy + 16);
+            crate::battle::draw_hp_bar(fb, ox + bar_x, oy + 16, 48, mon.hp, mon.max_hp, None);
+            crate::battle::blit_element(fb, "hp_bar_hp_text", ox + hp_label_x, oy + 16, None);
         }
     }
 
