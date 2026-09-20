@@ -3658,6 +3658,13 @@ def extract_scene1(ref: Path, dest: Path) -> None:
     """
     base = ref / "graphics" / "intro" / "scene_1"
 
+    # The tilemap entries carry the flip bits and a palette bank. The grass
+    # layer's own tiles are bank 1 (`PALSLOT_SCENE1_GRASS`), but 608 of them
+    # are bank 0 — the *backdrop* palette the logo scene left loaded
+    # (`game_freak/bg.pal`), which is where the shot's dark blue comes from.
+    back_raw = Image.open(ref / "graphics" / "intro" / "game_freak" / "bg.png").getpalette() or []
+    back_pal = [tuple(back_raw[i * 3:i * 3 + 3]) for i in range(16)]
+
     def strip(name: str, rows: int) -> bytes:
         img = Image.open(base / f"{name}.png")
         raw = img.getpalette() or []
@@ -3672,20 +3679,29 @@ def extract_scene1(ref: Path, dest: Path) -> None:
                     continue
                 e = int.from_bytes(tilemap[i:i + 2], "little")
                 idx = e & 0x3FF
-                if idx == 0:
-                    continue
+                hf, vf = e & 0x400, e & 0x800
+                bank = (e >> 12) & 0xF
+                use = back_pal if bank == 0 else pal
                 sx, sy = (idx % tw) * 8, (idx // tw) * 8
+                if sy + 8 > img.height or sx + 8 > img.width:
+                    continue
                 for y in range(8):
                     yy = ty * 8 + y
                     if yy >= rows:
                         continue
                     for x in range(8):
-                        v = img.getpixel((sx + x, sy + y))
+                        v = img.getpixel(
+                            (sx + (7 - x if hf else x), sy + (7 - y if vf else y))
+                        )
                         o = (yy * 240 + tx * 8 + x) * 4
                         if v == 0:
+                            # Index 0 is the sheet's cut-out: the layer behind
+                            # shows through — the grass' gaps read the light's
+                            # own field, whose dark blue is the backdrop
+                            # palette's entry 14.
                             out[o:o + 4] = bytes((0, 0, 0, 0))
                             continue
-                        r, g, b = pal[v]
+                        r, g, b = use[v]
                         out[o:o + 4] = bytes((r, g, b, 255))
         return bytes(out)
 

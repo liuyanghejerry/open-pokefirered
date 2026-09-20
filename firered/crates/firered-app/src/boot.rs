@@ -920,20 +920,18 @@ impl Scene1 {
             }
             1 => {
                 // `CreateTask(Scene1_Task_AnimateGrass)` and the white lead-in:
-                // `BlendPalettes(…, 16, RGB_WHITE)` puts it up at once, and
-                // `BeginNormalPaletteFade` runs one update itself with the OBJ
-                // half carrying the first step — so the picture sits fully
-                // white for two frames before the wipe starts (measured off the
-                // ROM: white at 708 and 710, ramping from 712).
+                // `BlendPalettes(…, 16, RGB_WHITE)` puts it up at once, and the
+                // grass' own animation clock starts with the task.
                 self.white = 16;
+                self.grass_timer = 0;
                 self.timer = 0;
                 self.state = 2;
             }
             2 => {
-                // The wipe's own first step lands on the frame after this one
-                // (`BeginNormalPaletteFade`'s toggle); the ROM's own frames
-                // show the picture fully white for two frames and ramping from
-                // the third — the port is one frame behind that, noted.
+                // `BeginNormalPaletteFade`'s own first update lands with the
+                // OBJ half, so the wipe's first step takes the next frame; the
+                // ROM's frames show one frame more of full white than the port
+                // (white at 708 *and* 710), noted in the regression notes.
                 self.state = 3;
             }
             3 => {
