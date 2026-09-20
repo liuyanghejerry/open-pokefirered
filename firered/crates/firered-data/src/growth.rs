@@ -46,6 +46,24 @@ impl EvolutionEntry {
     }
 }
 
+/// What one recipient's exp did (`Cmd_getexp` cases 3-4, src/battle_script_commands.c:
+/// 3238-3353 + the level-up pipeline).
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct ExpResult {
+    /// Levels gained (0 = the exp only filled the bar).
+    pub levels: u8,
+    /// The mon's level after the gain.
+    pub level: u8,
+    /// "Learned EMBER!" rows for the moves that fit a free slot.
+    pub learned: Vec<String>,
+    /// Moves a full moveset could not take: the caller asks the player
+    /// through the summary's `PSS_MODE_SELECT_MOVE`.
+    pub asks: Vec<String>,
+    /// The species the new level opens: the caller plays the evolution scene
+    /// (`TryEvolvePokemon`'s own gate is a *won* battle).
+    pub evolves_to: Option<String>,
+}
+
 pub struct Growth {
     learnsets: std::collections::BTreeMap<String, Vec<(u8, String)>>,
     evolutions: std::collections::BTreeMap<String, Vec<EvolutionEntry>>,
@@ -163,6 +181,7 @@ impl Growth {
     /// DEOXYS battle-ready mons use the FRLG ATTACK forme (GetDeoxysStat,
     /// same rule as Mon::new_with_ivs).
     pub fn recalc_stats(&self, mon: &mut Mon, dex: &Pokedex) {
+        let old_max_hp = mon.max_hp;
         let s = dex.species(&mon.species).unwrap(); // exists by construction
         if s.base_hp > 0 {
             let (b_hp, b_atk, b_def, b_spe, b_spa, b_spd) = if mon.species == "DEOXYS" {
@@ -183,6 +202,13 @@ impl Growth {
                 stat_hp_full(b_hp, mon.level, mon.ivs[0], mon.evs[0])
             };
             mon.max_hp = max_hp;
+            // `CalculateMonStats`'s own HP rule (src/pokemon.c:2167-2178):
+            // the current HP rises with the max it just gained — the level-up
+            // "you gain N HP" every player knows — while a fainted mon stays
+            // down and SHEDINJA keeps its one HP.
+            if mon.hp > 0 && mon.max_hp > old_max_hp {
+                mon.hp = (mon.hp + (mon.max_hp - old_max_hp)).min(mon.max_hp);
+            }
             if mon.hp > mon.max_hp {
                 mon.hp = max_hp;
             }
@@ -254,6 +280,50 @@ impl Growth {
             .get(species)
             .and_then(|entries| entries.iter().find(|e| e.is_item(item_id)))
             .map(|e| e.to.clone())
+    }
+
+    /// One recipient's share of a battle's exp, applied to the party record
+    /// (`gPlayerParty[i]` is what `Cmd_getexp` writes,
+    /// src/battle_script_commands.c:3242-3353): the exp, the level-ups it buys
+    /// with their stat recompute and friendship growth, the moves a level
+    /// owes, and the evolution the new level opens (`GetEvolutionTargetSpecies`
+    /// — the scene itself belongs to the caller, `TryEvolvePokemon`).
+    pub fn grant_exp(&self, mon: &mut Mon, gained: u32, dex: &Pokedex) -> ExpResult {
+        mon.exp = mon.exp.saturating_add(gained);
+        let start_level = mon.level;
+        let mut learned = Vec::new();
+        let mut asks = Vec::new();
+        let mut evolves_to = None;
+        while mon.level < 100 {
+            let next_needed = self.exp_for_level(&mon.species, mon.level + 1);
+            if mon.exp < next_needed {
+                break;
+            }
+            let (l, a) = self.apply_level_up_asking(mon, dex, mon.level + 1);
+            learned.extend(l);
+            asks.extend(a);
+            // `AdjustFriendship(&gPlayerParty[...], FRIENDSHIP_EVENT_GROW_LEVEL)`
+            // once per level gained: +5 below 100, +3 below 200, +2 above.
+            mon.friendship = (mon.friendship
+                + if mon.friendship < 100 {
+                    5
+                } else if mon.friendship < 200 {
+                    3
+                } else {
+                    2
+                })
+            .min(255);
+            if let Some(evolved) = self.evolve_normal_target(mon) {
+                evolves_to = Some(evolved);
+            }
+        }
+        ExpResult {
+            levels: mon.level - start_level,
+            level: mon.level,
+            learned,
+            asks,
+            evolves_to,
+        }
     }
 
     /// Level a mon up to `new_level`, recomputing stats and learning moves.
@@ -803,6 +873,35 @@ mod tests {
         assert!(learned.is_empty());
         assert_eq!(asks, vec!["HARDEN".to_string()]);
         assert!(!f.moves.iter().any(|(n, _)| n == "HARDEN"), "nothing placed yet");
+    }
+
+    /// `CalculateMonStats`'s HP rule (src/pokemon.c:2167-2178): a level-up
+    /// raises the current HP by the max the level bought — the "you gain N HP"
+    /// every player knows — while a fainted mon stays down.
+    #[test]
+    fn a_level_up_adds_the_hp_the_level_bought() {
+        let g = Growth::load();
+        let d = Pokedex::load();
+        let mut m = Mon::new(&d, "CHARMANDER", 10, &[]);
+        m.hp = 10;
+        let before_max = m.max_hp;
+        g.apply_level_up(&mut m, &d, 20);
+        assert!(m.max_hp > before_max, "the level raised the max");
+        assert_eq!(
+            m.hp,
+            10 + (m.max_hp - before_max),
+            "the level's HP rides along"
+        );
+        // A fainted mon does not get up from the level-up.
+        let mut f = Mon::new(&d, "CHARMANDER", 10, &[]);
+        f.hp = 0;
+        g.apply_level_up(&mut f, &d, 20);
+        assert_eq!(f.hp, 0);
+        // …and a mon at full HP stays at full.
+        let mut full = Mon::new(&d, "CHARMANDER", 10, &[]);
+        full.hp = full.max_hp;
+        g.apply_level_up(&mut full, &d, 11);
+        assert_eq!(full.hp, full.max_hp);
     }
 
     #[test]

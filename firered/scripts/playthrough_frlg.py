@@ -435,7 +435,13 @@ def nurse_heal(g, center_map, stand=(7, 4), nurse_dir="up"):
     retry ladders land back here instead of Pallet Town."""
     require(g.st()["map"] == center_map,
             f"not inside {center_map}: {g.pos()}")
-    g.nav_to(*stand)
+    try:
+        g.nav_to(*stand)
+    except Whiteout as e:
+        # The walk to the counter can be cut short by a faint (the field-poison
+        # chain finishing on the way): the wake-up stands the player on the
+        # counter tile already, which is where this walk was headed.
+        print(f"  [heal] {e}", flush=True)
     g.face(nurse_dir)
     g.d.press("a")
     g.step(8)
@@ -481,8 +487,16 @@ def nurse_heal(g, center_map, stand=(7, 4), nurse_dir="up"):
 
 
 def heal_at_center(g, warp_tile, direction, center_map, stand=(7, 4), nurse_dir="up"):
-    """Walk into a Poké Center and take the nurse's heal (see `nurse_heal`)."""
-    enter_warp(g, warp_tile, direction, expect_map=center_map)
+    """Walk into a Poké Center and take the nurse's heal (see `nurse_heal`).
+
+    A faint on the way in (a poisoned mon falling on the road) is the errand's
+    own destination, not a failure: the wake-up leaves the player *in* a Centre
+    with the party already healed. `nurse_heal`'s own `require` still has to
+    find the right one, so a wake-up at some other Centre fails loudly."""
+    try:
+        enter_warp(g, warp_tile, direction, expect_map=center_map)
+    except Whiteout as e:
+        print(f"  [heal] {e}", flush=True)
     nurse_heal(g, center_map, stand, nurse_dir)
 
 
