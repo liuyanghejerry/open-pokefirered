@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Boot-chain comparison (M826) — the ROM's © notice vs the port's.
+
+The copyright screen is a static picture once its fade-in is over: capture the
+ROM at a boot frame inside the hold (the default 90) and the port at the same
+frame, quantize both to the GBA's 5-bit channels and require zero differing
+pixels. The fade's own frames (0..16 in, 140..156 out) are reported, never
+gated — the ROM's boot counter and the port's own clock start a few frames
+apart.
+
+  python3 scripts/boot_compare.py --output /tmp/boot-cmp [--frames 90,130]
+
+Exit 1 only when a held frame differs or a capture fails.
+"""
+import argparse
+import json
+import subprocess
+from pathlib import Path
+
+from PIL import Image, ImageChops
+
+from frlg import ROOT, require
+
+ROM_BIN = ROOT.parent / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
+MGBA = Path("/tmp/mgba-headless")
+
+
+def q(path):
+    return Image.open(path).convert("RGB").point(lambda v: (v >> 3) << 3)
+
+
+def diff_px(a, b):
+    d = ImageChops.difference(a, b)
+    return sum(1 for p in d.getdata() if p != (0, 0, 0))
+
+
+def rom_shot(frame, png):
+    """One ROM frame through the headless driver (`wait` + `shot`)."""
+    sidecar = ROOT / "tools" / "mgba" / "visual_script.txt"
+    script = png.with_suffix(".txt")
+    script.write_text(f"wait {frame}\nshot {png}\n")
+    sidecar.write_text(f"{script}\n{png.with_suffix('.log')}\n")
+    # The headless driver wants a `.gba` path it can hand to libmgba.
+    rom = png.parent / "rom.gba"
+    if not rom.exists():
+        import shutil
+        shutil.copy(ROM_BIN, rom)
+    subprocess.run(
+        [str(MGBA), str(rom), "visual.lua"],
+        cwd=str(ROOT / "tools" / "mgba"),
+        check=True,
+        capture_output=True,
+        timeout=300,
+    )
+    require(png.exists(), f"no ROM frame at {frame}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--output", type=Path, default=Path("/tmp/boot-cmp"))
+    ap.add_argument(
+        "--frames",
+        default="90,130",
+        help="boot frames to compare (inside the © notice's hold)",
+    )
+    args = ap.parse_args()
+    out = args.output
+    out.mkdir(parents=True, exist_ok=True)
+    frames = [int(f) for f in str(args.frames).split(",") if f.strip()]
+
+    report = {"frames": {}, "verdict": "pass"}
+    for frame in frames:
+        rom_png = out / f"rom_boot_{frame}.png"
+        ours_png = out / f"ours_boot_{frame}.png"
+        rom_shot(frame, rom_png)
+        subprocess.run(
+            [
+                str(ROOT / "target" / "release" / "firered-app"),
+                "--screenshot",
+                str(ours_png),
+                "--boot",
+                "--frames",
+                str(frame),
+            ],
+            cwd=str(ROOT),
+            check=True,
+            capture_output=True,
+            timeout=120,
+        )
+        require(ours_png.exists(), f"no port frame at {frame}")
+        n = diff_px(q(rom_png), q(ours_png))
+        report["frames"][str(frame)] = {"diff_px": n}
+        if n != 0:
+            report["verdict"] = "fail"
+        panel = Image.new("RGB", (240 * 3 + 20, 160), (24, 24, 24))
+        panel.paste(Image.open(rom_png).convert("RGB"), (0, 0))
+        panel.paste(Image.open(ours_png).convert("RGB"), (250, 0))
+        heat = ImageChops.difference(q(rom_png), q(ours_png)).convert("L")
+        panel.paste(
+            Image.merge("RGB", (heat, Image.new("L", heat.size, 0), Image.new("L", heat.size, 0))),
+            (500, 0),
+        )
+        panel.resize((panel.width * 2, panel.height * 2), Image.NEAREST).save(
+            out / f"cmp_boot_{frame}.png"
+        )
+
+    (out / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+    print(json.dumps(report["frames"]))
+    print(f"verdict: {report['verdict']}")
+    return int(report["verdict"] != "pass")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

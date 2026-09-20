@@ -188,6 +188,11 @@ struct Cli {
     #[arg(long)]
     title: bool,
 
+    /// With --screenshot: render the boot chain's own screens (the © notice,
+    /// src/intro.c) instead of the map.
+    #[arg(long)]
+    boot: bool,
+
     /// With --screenshot: start the new-game cut-scene (controls guide +
     /// Pikachu pages + Oak speech) instead of the overworld.
     #[arg(long)]
@@ -684,6 +689,30 @@ fn main() {
                 }
             }
         }
+        if cli.boot {
+            // The boot chain's headless capture: the same frame the windowed
+            // run shows at startup, `--frames` into the © notice.
+            let game = match FireRedGame::new(&cli.map) {
+                Ok(g) => g,
+                Err(e) => {
+                    eprintln!("Unknown map '{}': {}.", cli.map, e);
+                    std::process::exit(1);
+                }
+            };
+            let mut boot = firered_app::boot::BootScreens::new(game);
+            let input = InputState::new();
+            for _ in 0..cli.frames {
+                if boot.update(&input).is_some() {
+                    break;
+                }
+            }
+            let mut fb = FrameBuffer::new(
+                RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
+                Rgba::BLACK,
+            );
+            boot.draw(&mut fb);
+            return finish_screenshot(&path, &fb);
+        }
         if cli.title {
             // Headless title-screen render: the same frame the windowed TUI
             // shows at startup, before NEW GAME/CONTINUE is confirmed.
@@ -767,7 +796,7 @@ fn main() {
     #[cfg(feature = "audio")]
     println!("audio: {}", game.enable_audio());
 
-    match run(config, TitleScreen::new(game)) {
+    match run(config, firered_app::boot::Root::new(game)) {
         Ok(()) => println!("FireRed overworld exited normally"),
         Err(e) => eprintln!("Error: {}", e),
     }

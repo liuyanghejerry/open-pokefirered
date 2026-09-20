@@ -13,6 +13,7 @@ pub mod bag_use;
 pub mod ball_anim;
 pub mod battle;
 pub mod berry_pouch;
+pub mod boot;
 pub mod debug_proto;
 #[cfg(feature = "debug-server")]
 pub mod debug_srv;

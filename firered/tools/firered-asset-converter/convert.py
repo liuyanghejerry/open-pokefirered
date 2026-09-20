@@ -3514,6 +3514,40 @@ def extract_intro(ref: Path, out_root: Path) -> None:
     print(f"intro: oak_bg {len(out)} bytes")
 
 
+def extract_boot_screens(ref: Path, out_root: Path) -> None:
+    """The boot chain's own screens -> assets/boot/ (RGBA).
+
+      copyright.bin  the (c) notice (src/intro.c's `SetUpCopyrightScreen`):
+                     `graphics/intro/copyright.png`'s 4bpp tiles composed
+                     through `copyright.bin`'s 32x32 tilemap (all palette bank
+                     0, `LoadCopyrightGraphics` puts `sCopyright_Pal` at
+                     BG_PLT_ID(0)) and cropped to the 240x160 the screen shows.
+    """
+    dest = out_root / "boot"
+    dest.mkdir(parents=True, exist_ok=True)
+    img = Image.open(ref / "graphics" / "intro" / "copyright.png")
+    raw = img.getpalette() or []
+    pal = [tuple(raw[i * 3:i * 3 + 3]) for i in range(16)]
+    tw = img.width // 8
+    tilemap = (ref / "graphics" / "intro" / "copyright.bin").read_bytes()
+    out = bytearray(240 * 160 * 4)
+    for ty in range(20):
+        for tx in range(30):
+            i = (ty * 32 + tx) * 2
+            entry = int.from_bytes(tilemap[i:i + 2], "little")
+            idx = entry & 0x3FF
+            if idx == 0:
+                continue
+            sx, sy = (idx % tw) * 8, (idx // tw) * 8
+            for y in range(8):
+                for x in range(8):
+                    v = img.getpixel((sx + x, sy + y))
+                    r, g, b = pal[v]
+                    o = ((ty * 8 + y) * 240 + (tx * 8 + x)) * 4
+                    out[o:o + 4] = bytes((r, g, b, 255))
+    (dest / "copyright.bin").write_bytes(bytes(out))
+
+
 def extract_intro_more(ref: Path, out_root: Path) -> None:
     """The controls guide's and the Pikachu pages' art -> assets/intro/ (RGBA).
 
@@ -6816,16 +6850,28 @@ def main() -> None:
     ap.add_argument("--ref", required=True, type=Path, help="pokefirered checkout (read-only)")
     ap.add_argument("--out", required=True, type=Path, help="assets output root")
     ap.add_argument("--gen-src", type=Path, help="generated Rust table (maps_gen.rs)")
-    ap.add_argument("maps", nargs="+", help="map directory names under data/maps/")
+    ap.add_argument("maps", nargs="*", help="map directory names under data/maps/")
+    ap.add_argument(
+        "--boot-only",
+        action="store_true",
+        help="extract just the boot screens (assets/boot/) and exit",
+    )
     args = ap.parse_args()
 
+    if args.boot_only:
+        extract_boot_screens(args.ref, args.out)
+        print(f"boot screens -> {args.out / 'boot'}")
+        return
+    require_maps = args.maps
+    if not require_maps:
+        ap.error("give at least one map, or --boot-only")
     layouts = load_layouts(args.ref)
     map_ids = load_map_ids(args.ref)
     # Warps/connections into maps outside the converted set are unusable at
     # runtime — emit null for those so the engine skips them.
-    converted = set(args.maps)
+    converted = set(require_maps)
     metas = []
-    for m in args.maps:
+    for m in require_maps:
         meta = convert_map(args.ref, args.out, m, layouts, map_ids)
         ev_path = args.out / "maps" / m / "events.json"
         ev = json.loads(ev_path.read_text())
