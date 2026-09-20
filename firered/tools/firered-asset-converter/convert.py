@@ -3546,6 +3546,100 @@ def extract_boot_screens(ref: Path, out_root: Path) -> None:
                     o = ((ty * 8 + y) * 240 + (tx * 8 + x)) * 4
                     out[o:o + 4] = bytes((r, g, b, 255))
     (dest / "copyright.bin").write_bytes(bytes(out))
+    extract_gf_scene(ref, dest)
+
+
+def extract_gf_scene(ref: Path, dest: Path) -> None:
+    """The GAME FREAK logo scene's own art (src/intro.c's `IntroCB_Init` and
+    friends) -> assets/boot/ (RGBA, frames stacked the way the ROM's sheets
+    are):
+
+      gf_bg.bin             the letterbox backdrop: `bg.png`'s three 8x8 tiles
+                            composed through `bg.bin`'s 32x20 tilemap (palette
+                            bank 0) and cropped to the visible 240x160.
+      gf_text.bin           "GAME FREAK inc." (`game_freak.png`, 144x16, whose
+                            pixel values are the 4bpp indices times 17) in the
+                            logo scene's shared palette (`logo.png`'s own).
+      gf_logo.bin           the bird logo (`logo.png`, 32x64) in that palette.
+      gf_presents.bin       "PRESENTS" (`presents.png`, 64x8 = two 32x8
+                            sprites side by side).
+      gf_star.bin           the flying star (16x16).
+      gf_sparkles_small.bin the four 8x8 frames of `sparkles_small.png`
+                            (16x16 sheet, quadrants in order 0..3).
+      gf_sparkles_big.bin   the four 32x32 frames of `sparkles_big.png`
+                            (32x128, stacked).
+    """
+    base = ref / "graphics" / "intro" / "game_freak"
+
+    def pal_of(name: str) -> list:
+        img = Image.open(base / name)
+        raw = img.getpalette() or []
+        return [tuple(raw[i * 3:i * 3 + 3]) for i in range(len(raw) // 3)]
+
+    def rgba_of(img: Image.Image, pal: list, box=None) -> bytes:
+        src = img.crop(box) if box else img
+        w, h = src.size
+        out = bytearray(w * h * 4)
+        for y in range(h):
+            for x in range(w):
+                v = src.getpixel((x, y))
+                r, g, b = pal[v]
+                o = (y * w + x) * 4
+                out[o:o + 4] = bytes((r, g, b, 255 if v else 0))
+        return bytes(out)
+
+    # The logo scene's shared palette (BG_PLT_ID(13) holds `logo.gbapal`).
+    logo_pal = pal_of("logo.png")
+    # The backdrop: tiles through the 32x20 tilemap, top-left 240x160.
+    bg_img = Image.open(base / "bg.png")
+    bg_pal = pal_of("bg.png")
+    tw = bg_img.width // 8
+    tilemap = (base / "bg.bin").read_bytes()
+    out = bytearray(240 * 160 * 4)
+    for ty in range(20):
+        for tx in range(30):
+            e = int.from_bytes(tilemap[(ty * 32 + tx) * 2:(ty * 32 + tx) * 2 + 2], "little")
+            idx = e & 0x3FF
+            if idx == 0:
+                continue
+            sx, sy = (idx % tw) * 8, (idx // tw) * 8
+            for y in range(8):
+                for x in range(8):
+                    v = bg_img.getpixel((sx + x, sy + y))
+                    r, g, b = bg_pal[v]
+                    o = ((ty * 8 + y) * 240 + (tx * 8 + x)) * 4
+                    out[o:o + 4] = bytes((r, g, b, 255 if v else 0))
+    (dest / "gf_bg.bin").write_bytes(bytes(out))
+    # The text: `game_freak.png` is a mode-L sheet whose *dark* pixels are the
+    # letters — gbagfx turns it into 4bpp with the ramp inverted (luminance
+    # 255 -> index 0, 0 -> index 15), which is why the glyph body is palette
+    # entry 15 (white) and the sheet's background is entry 0 — the same dark
+    # blue the window is filled with (`FillWindowPixelBuffer(…, PIXEL_FILL(0))`),
+    # so the window melts into the backdrop.
+    text = Image.open(base / "game_freak.png").convert("L")
+    tw_, th_ = text.size
+    tout = bytearray(tw_ * th_ * 4)
+    for y in range(th_):
+        for x in range(tw_):
+            idx = 15 - text.getpixel((x, y)) // 17
+            r, g, b = logo_pal[idx]
+            o = (y * tw_ + x) * 4
+            tout[o:o + 4] = bytes((r, g, b, 255 if idx else 0))
+    (dest / "gf_text.bin").write_bytes(bytes(tout))
+    (dest / "gf_logo.bin").write_bytes(rgba_of(Image.open(base / "logo.png"), logo_pal))
+    (dest / "gf_presents.bin").write_bytes(
+        rgba_of(Image.open(base / "presents.png"), logo_pal)
+    )
+    (dest / "gf_star.bin").write_bytes(
+        rgba_of(Image.open(base / "star.png"), pal_of("star.png"))
+    )
+    sparkles_pal = pal_of("sparkles_small.png")
+    (dest / "gf_sparkles_small.bin").write_bytes(
+        rgba_of(Image.open(base / "sparkles_small.png"), sparkles_pal)
+    )
+    (dest / "gf_sparkles_big.bin").write_bytes(
+        rgba_of(Image.open(base / "sparkles_big.png"), pal_of("sparkles_big.png"))
+    )
 
 
 def extract_intro_more(ref: Path, out_root: Path) -> None:
