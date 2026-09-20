@@ -35,6 +35,25 @@ pub static GF_SPARKLES_SMALL_RGBA: &[u8] =
 pub static GF_SPARKLES_BIG_RGBA: &[u8] =
     include_bytes!("../../../assets/boot/gf_sparkles_big.bin");
 
+/// The opening movie's first shot: the grass strip (`scene_1/grass.png`
+/// through its tilemap), the tilemap's rows 0..415 — three animation frames
+/// 128 px apart (`Scene1_Task_AnimateGrass`'s `tFrame << 15`), so a 160-tall
+/// window reaches into the next one.
+pub const S1_STRIP_W: usize = 240;
+pub const S1_STRIP_H: usize = 416;
+/// 8.8 fixed point: the animation frames sit 128 px apart.
+pub const S1_FRAME_STEP: i32 = 128;
+pub static S1_GRASS_RGBA: &[u8] = include_bytes!("../../../assets/boot/gf_s1_grass.bin");
+/// The white light behind the grass (the "zoom", `Scene1_Task_BgZoom`).
+pub static S1_BG_RGBA: &[u8] = include_bytes!("../../../assets/boot/gf_s1_bg.bin");
+
+/// The backdrop behind the boot chain's pictures: BG palette 0's own entry,
+/// which `CB2_SetUpIntro` loaded from the logo scene's `bg.pal` and scene 1
+/// never replaces — the gaps in its layered grass show this colour.
+pub fn backdrop_rgba() -> (u8, u8, u8) {
+    (24, 41, 74)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -60,11 +60,13 @@ def main():
     ap.add_argument("--output", type=Path, default=Path("/tmp/boot-cmp"))
     ap.add_argument(
         "--frames",
-        default="90,130,200,206,500,700",
+        default="90,130,200,206,500,700,710,756",
         help=(
-            "boot frames to compare: inside the © notice's hold (90/130) and "
+            "boot frames to compare: inside the © notice's hold (90/130), "
             "inside the GAME FREAK scene (200/206 the window opening, 500 and "
-            "700 the text/logo beats — the frames the port matches exactly)"
+            "700 the text/logo beats) and the first shot's white lead-in and "
+            "wipe (710 the picture still white, 756 the wipe onto scene 2) — "
+            "the frames the port matches exactly"
         ),
     )
     ap.add_argument(

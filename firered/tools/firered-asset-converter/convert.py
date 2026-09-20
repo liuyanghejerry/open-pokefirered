@@ -3640,6 +3640,57 @@ def extract_gf_scene(ref: Path, dest: Path) -> None:
     (dest / "gf_sparkles_big.bin").write_bytes(
         rgba_of(Image.open(base / "sparkles_big.png"), pal_of("sparkles_big.png"))
     )
+    extract_scene1(ref, dest)
+
+
+def extract_scene1(ref: Path, dest: Path) -> None:
+    """The opening movie's first shot (src/intro.c's `IntroCB_Scene1`) ->
+    assets/boot/ (RGBA strips, index 0 transparent).
+
+      gf_s1_grass.bin  `scene_1/grass.png` through `grass.bin`, the tilemap's
+                       rows 0..415 as a 240-wide strip: three animation frames
+                       128 px apart (`Scene1_Task_AnimateGrass` sets the BG's Y
+                       to `tFrame << 15` in 8.8), so the 160-tall screen
+                       reaches into the next one.
+      gf_s1_bg.bin     the same for `scene_1/bg.png`: the zoom frames
+                       (`Scene1_Task_BgZoom`, 128 px apart), the white light
+                       behind the grass.
+    """
+    base = ref / "graphics" / "intro" / "scene_1"
+
+    def strip(name: str, rows: int) -> bytes:
+        img = Image.open(base / f"{name}.png")
+        raw = img.getpalette() or []
+        pal = [tuple(raw[i * 3:i * 3 + 3]) for i in range(len(raw) // 3)]
+        tw = img.width // 8
+        tilemap = (base / f"{name}.bin").read_bytes()
+        out = bytearray(240 * rows * 4)
+        for ty in range(rows // 8 + 1):
+            for tx in range(30):
+                i = (ty * 32 + tx) * 2
+                if i + 2 > len(tilemap):
+                    continue
+                e = int.from_bytes(tilemap[i:i + 2], "little")
+                idx = e & 0x3FF
+                if idx == 0:
+                    continue
+                sx, sy = (idx % tw) * 8, (idx // tw) * 8
+                for y in range(8):
+                    yy = ty * 8 + y
+                    if yy >= rows:
+                        continue
+                    for x in range(8):
+                        v = img.getpixel((sx + x, sy + y))
+                        o = (yy * 240 + tx * 8 + x) * 4
+                        if v == 0:
+                            out[o:o + 4] = bytes((0, 0, 0, 0))
+                            continue
+                        r, g, b = pal[v]
+                        out[o:o + 4] = bytes((r, g, b, 255))
+        return bytes(out)
+
+    (dest / "gf_s1_grass.bin").write_bytes(strip("grass", 416))
+    (dest / "gf_s1_bg.bin").write_bytes(strip("bg", 416))
 
 
 def extract_intro_more(ref: Path, out_root: Path) -> None:
