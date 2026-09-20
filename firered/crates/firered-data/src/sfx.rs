@@ -300,6 +300,14 @@ pub const SE_BALL_BOUNCE_4: u16 = 52;
 pub const SE_BALL_TRADE: u16 = 53;
 pub const SE_BALL_THROW: u16 = 54;
 pub const SE_EXP: u16 = 27;
+/// `SE_EXP_MAX` (include/constants/songs.h:84): the level-up's own cue
+/// (`playsewithpan SE_EXP_MAX, 0` heads the level-up's special animation,
+/// data/battle_anim_scripts.s:11035). Neither it nor `SE_EXP` loops —
+/// `se_exp.mid`/`se_exp_max.mid` carry no `[`/`]` markers, so mid2agb's
+/// `GOTO` never lands in them (only `se_low_health` loops) — which is why the
+/// ROM's `m4aSongNumStop(SE_EXP)` at the bar's landing
+/// (src/battle_controller_player.c:1120) finds it long finished.
+pub const SE_EXP_MAX: u16 = 84;
 /// `SE_PIN` (include/constants/songs.h:25): the slot machine's coin drop
 /// (`MainTask_WinHandlePayout`, src/slot_machine.c:1210).
 pub const SE_PIN: u16 = 21;
