@@ -17233,6 +17233,11 @@ pub struct StartMenu {
     /// window only moves when the cursor leaves it (Menu_InitCursor), so the
     /// window stays put while the cursor walks inside it.
     pub root_first: usize,
+    /// Frames this screen still ignores input after being put up: the ROM's
+    /// own prompts wait for a *fresh* press, so the button that opened a
+    /// screen must not answer it too (M823 — the evolution scene's confirming
+    /// A would otherwise pick the learn prompt's first slot).
+    pub(crate) swallow_input: u8,
 }
 
 impl StartMenu {
@@ -17414,6 +17419,7 @@ impl StartMenu {
             dex_list: false,
             dex_age: 0,
             age: 0,
+            swallow_input: 0,
         }
     }
 
@@ -17466,6 +17472,15 @@ impl StartMenu {
         sfx: &mut crate::sfx::SfxBus,
     ) -> bool {
         self.frame = self.frame.wrapping_add(1);
+        // A screen that was just put up takes its first input on the frame
+        // *after* the one it opened on: the ROM's prompts (`WaitForAButtonPress`
+        // and friends) watch for a new press, so the button that opened a
+        // screen cannot also answer it (M823: the evolution scene's confirming
+        // A used to land on the learn prompt it then opened).
+        if self.swallow_input > 0 {
+            self.swallow_input -= 1;
+            return true;
+        }
         if self.state == MenuState::Dex && !self.dex_list && self.menu_entry.is_none() {
             self.dex_age = self.dex_age.wrapping_add(1);
         }
