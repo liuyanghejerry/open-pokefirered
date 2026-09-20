@@ -18044,6 +18044,19 @@ pub(crate) fn draw_status_badge(
     }
 }
 
+/// What the party page hands over to once its exit fade lands (M849):
+/// [`AfterFade::FlyMap`] carries the section the fly map's cursor starts on,
+/// the other two the field effect the row armed.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum AfterFade {
+    /// `CB2_OpenFlyMap` (src/party_menu.c:3969-3972).
+    FlyMap(Option<&'static str>),
+    /// `FieldCallback_Surf` → `FLDEFF_USE_SURF` (:4056-4059).
+    Surf,
+    /// `FieldCallback_Waterfall` → `FLDEFF_USE_WATERFALL` (:4111-4115).
+    Waterfall,
+}
+
 /// Start-menu: POKéMON / BAG / POKéDEX / TRAINER CARD / SAVE / LOAD /
 /// OPTION / EXIT.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -18107,6 +18120,11 @@ pub enum MenuAction {
     PartyMove(usize, usize),
     /// FLY to the map section id (the A confirm on the TOWN MAP).
     FlyTo(&'static str),
+    /// The party page folded away onto the surf effect (`FieldCallback_Surf`,
+    /// src/party_menu.c:4056-4059): the field runs `FLDEFF_USE_SURF`.
+    SurfEffect,
+    /// …and onto the waterfall climb (`FieldCallback_Waterfall`, :4111-4115).
+    WaterfallEffect,
     /// The field party page's own field-move row (`CursorCB_FieldMove`,
     /// src/party_menu.c:3905-3990): the move's name and the member whose page
     /// it came from. The field owns the badge gate and the move's setup; a
@@ -18633,11 +18651,13 @@ pub struct StartMenu {
     /// (`CB2_ReturnToPartyMenuFromFlyMap`, :4109-4112) instead of the START
     /// menu the TOWN MAP item returns to.
     pub(crate) fly_map_from_party: bool,
-    /// The player's own region-map section, held while the party page's exit
-    /// fade runs: the FLY row hands the fly map the section its cursor starts
-    /// on (`Task_ClosePartyMenuAndSetCB2` → `CB2_OpenFlyMap`,
-    /// src/party_menu.c:3969-3972).
-    pub(crate) fly_after_fade: Option<Option<&'static str>>,
+    /// What the party page's exit fade hands over to when it lands
+    /// (`Task_ClosePartyMenuAndSetCB2`, src/party_menu.c:1094-1106): FLY opens
+    /// the fly map with the section its cursor starts on (`CB2_OpenFlyMap`,
+    /// :3969-3972) and SURF/WATERFALL start the field effect their
+    /// `SetUpFieldMove_*` armed (`gPartyMenu.exitCallback = CB2_ReturnToField`
+    /// — the effect's own `FieldEffectStart` runs on the field).
+    pub(crate) after_fade: Option<AfterFade>,
     /// FAME CHECKER cursor: which person is highlighted.
     pub fame_cursor: usize,
     /// FAME CHECKER detail page (0-5) of the highlighted person.
@@ -18885,7 +18905,7 @@ impl StartMenu {
             party_page_open: false,
             party_msg_ack: false,
             fly_map_from_party: false,
-            fly_after_fade: None,
+            after_fade: None,
             fame_cursor: 0,
             fame_page: 0,
             bag_pocket: 0,
@@ -19688,12 +19708,27 @@ impl StartMenu {
                 if self.fade_closing {
                     if !self.fade.active {
                         self.fade_closing = false;
-                        match self.fly_after_fade.take() {
+                        match self.after_fade.take() {
                             // `CursorCB_FieldMove`'s FLY arm hands over after
                             // the fade: `Task_ClosePartyMenuAndSetCB2` →
                             // `CB2_OpenFlyMap` (src/party_menu.c:3969-3972,
                             // :1088-1106).
-                            Some(current) => self.open_fly_map_from_party(current),
+                            Some(AfterFade::FlyMap(current)) => {
+                                self.open_fly_map_from_party(current)
+                            }
+                            // SURF / WATERFALL: the page folds away and the
+                            // field's own effect takes the frame
+                            // (`gPartyMenu.exitCallback = CB2_ReturnToField` —
+                            // the effect's `FieldEffectStart` runs on the
+                            // field, with the page gone).
+                            Some(AfterFade::Surf) => {
+                                self.pending = Some(MenuAction::SurfEffect);
+                                return false;
+                            }
+                            Some(AfterFade::Waterfall) => {
+                                self.pending = Some(MenuAction::WaterfallEffect);
+                                return false;
+                            }
                             None => self.state = MenuState::Root,
                         }
                     }

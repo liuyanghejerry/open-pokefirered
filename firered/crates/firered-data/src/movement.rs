@@ -158,6 +158,12 @@ pub enum JumpDistance {
     Far,
 }
 
+/// `sJumpY_High` — the arc a `JUMP_TYPE_HIGH` jump reads (16 steps, twice
+/// for a far jump).
+const HIGH_ARC: [i32; 16] = [-4, -6, -8, -10, -11, -12, -12, -12, -11, -10, -9, -8, -6, -4, 0, 0];
+/// `sJumpY_Normal`.
+const NORMAL_ARC: [i32; 16] = [-2, -4, -6, -8, -9, -10, -10, -10, -9, -8, -6, -5, -3, -2, 0, 0];
+
 impl JumpDistance {
     /// `distanceToTime` (src/event_object_movement.c:9091-9095). A far jump's
     /// 32 frames are read into 16 arc steps (`distanceToShift`, `:9096-9100`).
@@ -195,15 +201,19 @@ impl JumpDistance {
     /// one-tile jump the normal one (`InitJumpRegular(…, JUMP_TYPE_*)`,
     /// `:5816-5878` and `:6810-6876`).
     pub fn arc_y(self, i: u32) -> i32 {
-        const HIGH: [i32; 16] =
-            [-4, -6, -8, -10, -11, -12, -12, -12, -11, -10, -9, -8, -6, -4, 0, 0];
-        const NORMAL: [i32; 16] =
-            [-2, -4, -6, -8, -9, -10, -10, -10, -9, -8, -6, -5, -3, -2, 0, 0];
         let table = match self {
-            JumpDistance::Normal => NORMAL,
-            _ => HIGH,
+            JumpDistance::Normal => NORMAL_ARC,
+            _ => HIGH_ARC,
         };
         table[(i >> self.shift()).min(15) as usize]
+    }
+
+    /// The same table with the *type* named instead of the distance: the
+    /// field effects' own jumps call `InitJump(…, JUMP_TYPE_HIGH)` whatever
+    /// their distance (`InitJumpSpecial`, src/event_object_movement.c:6635-6638
+    /// — the surf ride's hop onto the water is a one-tile `JUMP_TYPE_HIGH`).
+    pub fn arc_y_high(self, i: u32) -> i32 {
+        HIGH_ARC[(i >> self.shift()).min(15) as usize]
     }
 }
 

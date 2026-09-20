@@ -30,6 +30,18 @@ What is compared:
            `Task_ClosePartyMenu`'s `BeginNormalPaletteFade(PALETTES_ALL, -2, 0,
            16, RGB_BLACK)` on both sides — the mean luminance per frame gives
            the fade's own length, which must agree.
+  surf     the shore, where the SURF row's own effect runs (`shore_page` /
+           `shore_cursor_surf` are the page again, gated like the rest;
+           `surf_a..d` are the effect's own 244 frames). Those four are
+           reported rather than gated, docked on the count of differing pixels
+           *outside* `SHORE_EXCLUDE` (see below), with the worst single frame
+           printed next to the total: the shore's own pond animates and the NPC
+           beside it walks on both sides' RNG, so they are docked like
+           `visual_oracle`'s `pallet_outdoor` does. Those exclusions cover the
+           pond, and the surfer rides *inside* it — so each of the four beats
+           also gets a *positive* line (`SURF_SUBJECTS`): the riding pictures
+           are matched against the frame pixel by pixel, which is what says
+           the sprite itself is right.
 
 Not comparable, and reported instead of gated: the fly map itself (the port's
 fly page is its own schematic TOWN MAP screen, a documented stand-in — the
@@ -76,6 +88,41 @@ BEATS = [
     ("fly_handover", False),
     ("fly_map", False),
     ("fly_back", True),
+    # M849: the shore, where the SURF row's own effect runs
+    # (`FLDEFF_USE_SURF`: the toss, the show-mon beat, the jump and the blob).
+    # The first two are the party page again (gated); the effect's own beats
+    # are reported rather than gated — see SHORE_EXCLUDE and the notes.
+    ("shore_page", True),
+    ("shore_cursor_surf", True),
+    ("surf_a", False),
+    ("surf_b", False),
+    ("surf_c", False),
+    ("surf_d", False),
+]
+# The shore scene's own exclusions (M849): the pond's tiles animate (the
+# port's tileset-animation phase is its own subject — visual_oracle docks it
+# the same way for `pallet_outdoor`) and the NPC right of the pond walks on
+# both sides' RNG.
+SHORE_EXCLUDE = [(80, 0, 176, 160), (176, 32, 240, 120)]
+# The effect's own beats (`surf_a..d`), the ones the shore's exclusions are
+# for. `surf_refusal` — the row's own refusal, back indoors — is *not* one:
+# it stays gated like the rest of the page (`tag.startswith("surf_")` would
+# have swallowed it).
+SURF_EFFECT_BEATS = ("surf_a", "surf_b", "surf_c", "surf_d")
+# The effect's own subjects (M849), checked *positively* — the shore's
+# exclusions cover the pond, and the surfer rides inside it, so the beats
+# above cannot see the sprite at all. Each entry matches the asset's pictures
+# against the frame wherever they sit (`sheet width, frame w, frame h,
+# frames, search box`). The ROM's side of the ride is `red_surf_run.png`'s
+# pictures 0,1,2 (`sPicTable_RedSurf`, which is also where
+# `ANIM_GET_ON_OFF_POKEMON_*`'s 9/10/11 land) and the six blob pictures.
+# The blob's own check is the same test minus the surfer: the player is drawn
+# over it, so its best match is 46 pixels off on *both* sides (exactly the
+# overlap), which is a report of the overlap rather than of the picture — the
+# notes carry that number instead.
+SURF_SUBJECTS = [
+    ("surfer", ROOT / "assets/sprites/player_surf.bin", 48, 16, 32, 3,
+     ("surf_d",), (96, 40, 140, 100), 112),
 ]
 # The cursor slot's own icon box on the single layout (its sprite coords are
 # (16, 40) with the 5-pixel bounce): excluded from the gate, reported.
@@ -151,6 +198,54 @@ def diff_outside(a: Image.Image, b: Image.Image, box) -> int:
                if not (x0 <= x < x1 and y0 <= y < y1) and pa[x, y] != pb[x, y])
 
 
+def sheet_frames(path: Path, width: int, fw: int, fh: int, frames: int):
+    """(picture, pixel access, opaque pixels) of a row-major RGBA sheet —
+    the same layout `SpriteSheet::from_rgba` reads (`pixel(frame, x, y)` is
+    `y * width + frame * fw + x`) — quantized like the captures."""
+    raw = path.read_bytes()
+    out = []
+    for k in range(frames):
+        pixels = {}
+        opaque = []
+        for y in range(fh):
+            for x in range(fw):
+                o = (y * width + k * fw + x) * 4
+                rgba = (raw[o], raw[o + 1], raw[o + 2], raw[o + 3])
+                if rgba[3] != 0:
+                    opaque.append((x, y))
+                pixels[(x, y)] = tuple((c >> 3) << 3 for c in rgba[:3])
+        out.append((k, pixels, opaque))
+    return out
+
+
+def subject_match(img, sheet, box):
+    """The best (picture, x, y, differing pixels) of `sheet` inside `box`."""
+    px = img.load()
+    x0, y0, x1, y1 = box
+    best = None
+    for k, pixels, opaque in sheet:
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                n = sum(1 for (sx, sy) in opaque if px[x + sx, y + sy] != pixels[(sx, sy)])
+                if best is None or n < best[3]:
+                    best = (k, x, y, n)
+    return best
+
+
+def diff_kept(a: Image.Image, b: Image.Image) -> int:
+    """Differing pixels outside *all* of `SHORE_EXCLUDE` — one count, unioned.
+
+    The surf beats are the only ones with more than one exclusion (the pond
+    that animates and the NPC that walks), and summing `diff_outside` per box
+    would count the same pixel once per box and could exceed the frame.
+    """
+    pa, pb = a.load(), b.load()
+    return sum(1 for y in range(160) for x in range(240)
+               if not any(x0 <= x < x1 and y0 <= y < y1
+                          for x0, y0, x1, y1 in SHORE_EXCLUDE)
+               and pa[x, y] != pb[x, y])
+
+
 def luminance(img: Image.Image) -> float:
     px = img.load()
     x0, y0, x1, y1 = PAGE_BOX
@@ -217,6 +312,75 @@ def main() -> int:
             print("    port luminance: " + " ".join(f"{l:5.0f}" for l in port_lum[:12]))
             if not ok:
                 failures.append(f"{tag}: fade ends at {r_first} (rom) vs {p_first} (port)")
+            continue
+        if tag in SURF_EFFECT_BEATS:
+            # The effect's own beats: reported, phase-docked, with the shore's
+            # two animated/RNG strips left out (they are not the effect). The
+            # window is wider than the page beats' — the effect's hand-over
+            # (the exit fade, the field's own fade-in) is where the two sides
+            # come apart, so the dock can sit further out.
+            best = None
+            for off in range(-20, 41):
+                total = 0
+                for i in range(0, n):
+                    p = port_png(plo + i + off)
+                    if p is None:
+                        continue
+                    total += diff_kept(rom_png(tag, rlo + i), p)
+                if best is None or total < best[1]:
+                    best = (off, total)
+            worst = 0
+            for i in range(0, n):
+                p = port_png(plo + i + best[0])
+                if p is None:
+                    continue
+                worst = max(worst, diff_kept(rom_png(tag, rlo + i), p))
+            print(f"{tag:<20} {n:>6} {best[0]:>+6} {best[1]:>7} {worst:>6} {'':>6}"
+                  "   (not gated)")
+            # …and the effect's own subjects, matched positively: the shore
+            # exclusions cover the pond, and the surfer rides *inside* it, so
+            # the numbers above cannot see the sprite at all. Reported, not
+            # gated (the sprite's own y rides the jump's arc and the blob's
+            # bob).
+            for name, path, width, fw, fh, frames, beats, box, x_guess in SURF_SUBJECTS:
+                if tag not in beats:
+                    continue
+                if not path.exists():
+                    print(f"    {name:<6} asset missing: {path}")
+                    continue
+                sheet = sheet_frames(path, width, fw, fh, frames)
+                get = {
+                    "rom": lambda i: rom_png(tag, rlo + i),
+                    "port": lambda i: port_png(plo + i + best[0]),
+                }
+                for side in ("rom", "port"):
+                    # The sprite's column never moves in these beats (the
+                    # camera is still), so the search runs over y only — the
+                    # bob and the jump's arc are all the movement there is.
+                    # Frames that find nothing (the hand-over's fade, mostly)
+                    # re-anchor with the whole box.
+                    probe = subject_match(get[side](n // 2), sheet,
+                                          (x_guess - 2, box[1], x_guess + 3, box[3]))
+                    x0, y0 = probe[1], probe[2]
+                    worst_m, exact, seen = None, 0, 0
+                    for i in range(0, n):
+                        img = get[side](i)
+                        if img is None:
+                            continue
+                        m = subject_match(img, sheet, (x0, y0 - 4, x0 + 1, y0 + 4))
+                        if m[3] > 60:
+                            m = subject_match(img, sheet, (x0, box[1], x0 + 1, box[3]))
+                        x0, y0 = m[1], m[2]
+                        seen += 1
+                        exact += m[3] == 0
+                        if worst_m is None or m[3] > worst_m[3]:
+                            worst_m = m
+                    if worst_m is None:
+                        print(f"    {name:<6} {side:<4} no frames")
+                        continue
+                    print(f"    {name:<6} {side:<4} worst {worst_m[3]:4d}px "
+                          f"(picture {worst_m[0]} at {worst_m[1]},{worst_m[2]}), "
+                          f"exact frames {exact}/{seen}")
             continue
         # Frames every offset can reach, so the totals are comparable.
         i0 = max(0, 15 - plo)

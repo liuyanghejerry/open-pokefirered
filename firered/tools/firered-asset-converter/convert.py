@@ -2794,7 +2794,10 @@ def extract_pokedex(ref: Path, out_root: Path) -> None:
 
 
 def extract_player_field_move(ref: Path, out_root: Path) -> None:
-    """The player's own field-move poses -> assets/sprites/player_field_move.bin.
+    """The player's own field-move art -> assets/sprites/.
+
+    `player_field_move.bin` is the toss, `player_surf.bin` the riding avatar
+    (`FLDEFF_USE_SURF`) and `surf_blob.bin` the foam it rides on.
 
     `sAnim_FieldMove` (src/data/object_events/object_event_anims.h:633-640) is
     `ANIMCMD_FRAME(0..3, 4)` then `ANIMCMD_FRAME(4, 8)` — the 24 frames the
@@ -2805,11 +2808,36 @@ def extract_player_field_move(ref: Path, out_root: Path) -> None:
     """
     dest = out_root / "sprites"
     dest.mkdir(parents=True, exist_ok=True)
+    # The sheet's first five 16x32 pictures, i.e. the PNG *cropped* to them —
+    # the RGBA buffer is row-major, so its head is not a run of frames.
     img = Image.open(ref / "graphics" / "object_events" / "pics" / "people" / "red_item.png")
-    rgba = indexed_png_to_rgba(img)
-    frame = 16 * 32 * 4
-    (dest / "player_field_move.bin").write_bytes(rgba[: 5 * frame])
+    (dest / "player_field_move.bin").write_bytes(indexed_png_to_rgba(img.crop((0, 0, 5 * 16, 32))))
     print(f"player_field_move: 5 frames of 16x32 ({(dest / 'player_field_move.bin').stat().st_size} bytes)")
+
+    # The surfer and the water blob. The riding avatar
+    # (`OBJ_EVENT_GFX_RED_SURF`) draws from `gObjectEventPic_RedSurfRun`, not
+    # from `gObjectEventPic_RedSurf`: `sPicTable_RedSurf` (src/data/object_
+    # events/object_event_pic_tables.h:71-84) is twelve entries over
+    # red_surf_run.png's pictures 0,1,2 — `sAnimTable_RedGreenSurf`'s facing
+    # pictures (south 0, north 1, west 2, east 2 flipped) and its get-on/off
+    # ones (9/10/11, which that table maps to the *same* three, so the hop's
+    # `ANIM_GET_ON_OFF_POKEMON_*` shows the riding picture).
+    # red_surf.png carries `gObjectEventPic_RedSurf`, which nothing references.
+    # Only those three pictures are kept. The blob is `gObjectEventPic_SurfBlob`
+    # (graphics/object_events/pics/misc/surf_blob.png, 192x32 = six 32x32
+    # pictures, `sPicTable_SurfBlob`'s six frames). Both ride the player's own
+    # OBJ palette, and the PNGs carry it (`surf_blob.png`'s entry for entry).
+    surf = indexed_png_to_rgba(
+        Image.open(ref / "graphics" / "object_events" / "pics" / "people" / "red_surf_run.png")
+        .crop((0, 0, 3 * 16, 32))
+    )
+    (dest / "player_surf.bin").write_bytes(surf)
+    print(f"player_surf: 3 frames of 16x32 ({(dest / 'player_surf.bin').stat().st_size} bytes)")
+    blob = indexed_png_to_rgba(
+        Image.open(ref / "graphics" / "object_events" / "pics" / "misc" / "surf_blob.png")
+    )
+    (dest / "surf_blob.bin").write_bytes(blob)
+    print(f"surf_blob: 6 frames of 32x32 ({(dest / 'surf_blob.bin').stat().st_size} bytes)")
 
 
 def extract_field_effects(ref: Path, out_root: Path) -> None:
@@ -7393,6 +7421,7 @@ def main() -> None:
     extract_text_window(args.ref, args.out)
     extract_museum_fossil_pics(args.ref, args.out)
     extract_field_effects(args.ref, args.out)
+    extract_player_field_move(args.ref, args.out)
     extract_ss_anne(args.ref, args.out)
     extract_intro(args.ref, args.out)
     extract_intro_more(args.ref, args.out)

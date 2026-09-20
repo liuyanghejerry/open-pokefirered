@@ -161,6 +161,43 @@ struct ShowMonEffect {
     after: Option<ShowMonAfter>,
 }
 
+/// The toss `UseSurfEffect_2` plays before the show-mon beat
+/// (`MOVEMENT_ACTION_START_ANIM_IN_DIRECTION` over `sAnim_FieldMove`:
+/// 4+4+4+4+8 = 24 frames, the same pose the beat's own init replays).
+const SURF_TOSS_FRAMES: u32 = 24;
+
+/// `FLDEFF_USE_SURF`'s task (`Task_FldEffUseSurf`, src/field_effect.c:
+/// 2992-3068): the five `UseSurfEffect_*` steps, one a frame.
+struct SurfFieldEffect {
+    /// `task->data[0]`: which `UseSurfEffect_*` is running.
+    step: u8,
+    /// `UseSurfEffect_2`'s toss still to play.
+    toss: u32,
+    /// `task->data[15]`: the party slot the page's row named.
+    mon: usize,
+    /// `task->data[1..3]`: the tile in front (`PlayerGetDestCoords` +
+    /// `MoveCoords`) — where the blob is born and the jump lands.
+    dest: (i32, i32),
+    /// The jump's own countdown (`GetJumpSpecialMovementAction`).
+    jump: u32,
+    /// `FadeInFromBlack`'s own clock, before the effect proper starts.
+    fade: u32,
+}
+
+/// The water blob (`FLDEFF_SURF_BLOB`, `FldEff_SurfBlob` /
+/// `UpdateSurfBlobFieldEffect`, src/field_effect_helpers.c:944-1060): a 32x32
+/// sprite centred on the tile the player rides — six pictures, two per
+/// direction, holding 48 frames each, and the player one pixel lower while
+/// the second of a pair shows (`CreateBobbingEffect`).
+#[derive(Clone, Copy)]
+pub struct SurfBlob {
+    /// The tile it is pinned to (`SynchroniseSurfPosition` follows the
+    /// player's coords; while riding that is the same tile).
+    pub tile: (i32, i32),
+    /// Frames since it was created: the animation's own clock.
+    pub t: u32,
+}
+
 /// Northward water current (Seafoam B4F): sweeps the surfer one tile north
 /// per step while the current runs (ForcedMovement_Current).
 const MB_NORTHWARD_CURRENT: u16 = 0x52;
@@ -6975,6 +7012,12 @@ pub(crate) enum ScriptOverlay {
     /// owns the frames until its own task ends (`ScriptContext_Enable` from the
     /// effect's cleanup), which is what the script's `waitstate` waits for.
     ShowMon,
+    /// `FLDEFF_USE_SURF` (M849): the party page's SURF row hands the field this
+    /// task (`FldEff_UseSurf`, src/field_effect.c:2982-3068) — the toss, the
+    /// show-mon beat (which ticks *inside* it), the jump onto the water and
+    /// the blob. The field is locked for the whole chain
+    /// (`LockPlayerFieldControls` + `FreezeObjectEvents` in `UseSurfEffect_1`).
+    Surf,
     /// `ShowDaycareLevelMenu` (src/daycare.c:1531-1549, M769): the small
     /// "which POKéMON?" list over the field — the two boarded mons and EXIT,
     /// its answer in `gSpecialVar_Result` (the slot, or
@@ -9487,6 +9530,16 @@ pub struct FireRedGame {
     /// (`PartyHasMonWithSurf` is FALSE while surfing) and WATERFALL's
     /// `IsPlayerSurfingNorth` both read it.
     pub surfing: bool,
+    /// `FLDEFF_USE_SURF` in flight (M849): the toss, the show-mon beat and
+    /// the jump onto the water, one `UseSurfEffect_*` step a frame.
+    surf_effect: Option<SurfFieldEffect>,
+    /// The avatar is the surfer (`PLAYER_AVATAR_GFX_RIDE`): while it is up the
+    /// player draws from `player_surf`'s riding pictures instead of the
+    /// walking sheet.
+    pub player_riding: bool,
+    /// `FLDEFF_SURF_BLOB`'s sprite: the foam the surfer rides on, pinned to
+    /// the tile the player is standing on once the effect is through.
+    pub surf_blob: Option<SurfBlob>,
     /// OPTION text speed (0 SLOW / 1 MID / 2 FAST).
     pub text_speed: u8,
     /// The colour the open dialogue prints in — the speaker's own, from its
@@ -10255,6 +10308,9 @@ money: 3000,
             start_menu_opened: false,
             flash_active: false,
             surfing: false,
+            surf_effect: None,
+            player_riding: false,
+            surf_blob: None,
             text_speed: 1,
             frame_type: 0,
             speaker_color: firered_data::SpeakerColor::Neutral,
@@ -12068,7 +12124,7 @@ money: 3000,
                     // (src/party_menu.c:3929-3940).
                     m.state = crate::battle::MenuState::Party;
                     m.message.clear();
-                    m.fly_after_fade = Some(current);
+                    m.after_fade = Some(crate::battle::AfterFade::FlyMap(current));
                     m.begin_exit_fade();
                 }
                 return None;
@@ -12086,8 +12142,16 @@ money: 3000,
                 {
                     return Some(self.cant_use_surf_message().into());
                 }
-                self.menu = None;
-                self.surf_from_party();
+                // `FieldCallback_Surf` arms `gPostMenuFieldCallback`; the
+                // field runs it once the page's exit fade has landed
+                // (`Task_FieldMoveWaitForFade` → `FldEff_UseSurf`).
+                self.field_effect_args.insert(0, mon as u16);
+                if let Some(m) = self.menu.as_mut() {
+                    m.state = crate::battle::MenuState::Party;
+                    m.message.clear();
+                    m.after_fade = Some(crate::battle::AfterFade::Surf);
+                    m.begin_exit_fade();
+                }
                 return None;
             }
             // `SetUpFieldMove_Waterfall` (src/party_menu.c:4118-4129): a
@@ -12098,8 +12162,15 @@ money: 3000,
                 if self.map.behavior_at(fx, fy) != MB_WATERFALL || !self.surfing_north() {
                     return Some(firered_data::party_menu::CANT_USE_HERE.into());
                 }
-                self.menu = None;
-                self.climb_waterfall();
+                // `FieldCallback_Waterfall` (`gPostMenuFieldCallback`,
+                // src/party_menu.c:4111-4115): the climb runs once the page's
+                // exit fade has landed.
+                if let Some(m) = self.menu.as_mut() {
+                    m.state = crate::battle::MenuState::Party;
+                    m.message.clear();
+                    m.after_fade = Some(crate::battle::AfterFade::Waterfall);
+                    m.begin_exit_fade();
+                }
                 return None;
             }
             _ => {}
@@ -13417,6 +13488,24 @@ money: 3000,
                 }
                 true
             }
+            ScriptOverlay::Surf => {
+                // `Task_FldEffUseSurf` (src/field_effect.c:2992-3068): its own
+                // steps, with the show-mon beat running *inside* them (the
+                // overlay stays this one across the beat, so the chain can go
+                // on to the jump and the blob).
+                if self.surf_blob.is_some() {
+                    self.tick_surf_blob();
+                }
+                if self.show_mon.is_some() {
+                    self.tick_show_mon();
+                }
+                let running = self.tick_surf_effect();
+                if running || self.show_mon.is_some() {
+                    self.script_overlay = Some(ScriptOverlay::Surf);
+                    return true;
+                }
+                false
+            }
             // `Task_HandleDaycareLevelMenuInput` (src/daycare.c:1498-1529): the
             // list's three rows (the two boarded mons, then EXIT at id 5);
             // A answers with the row, the EXIT row and B both answer
@@ -14052,13 +14141,28 @@ money: 3000,
     fn update_surfing(&mut self) -> bool {
         let on_water = self.on_water_tile();
         if on_water == self.surfing {
+            if on_water && self.surf_blob.is_none() {
+                // A ride the walk rather than the effect entered (M370): the
+                // blob is the effect's own sprite, so it comes with the ride.
+                self.player_riding = true;
+                self.surf_blob = Some(SurfBlob { tile: self.actor.tile(), t: 0 });
+            } else if let Some(b) = self.surf_blob.as_mut() {
+                // `SynchroniseSurfPosition`: the blob rides with the player.
+                b.tile = self.actor.tile();
+            }
             return false;
         }
         self.surfing = on_water;
         if on_water {
             self.start_surf_music();
+            self.player_riding = true;
+            self.surf_blob = Some(SurfBlob { tile: self.actor.tile(), t: 0 });
         } else {
-            // `CreateStopSurfingTask` → `Overworld_ChangeMusicToDefault`.
+            // `CreateStopSurfingTask`: `PLAYER_AVATAR_FLAG_SURFING` off, the
+            // avatar back on foot and the map's own song back
+            // (`Overworld_ChangeMusicToDefault`).
+            self.player_riding = false;
+            self.surf_blob = None;
             self.play_map_music();
         }
         true
@@ -14134,23 +14238,245 @@ money: 3000,
     }
 
     /// `FieldCallback_Surf` (src/party_menu.c:4056-4059) → `FldEff_UseSurf`
-    /// (src/field_effect.c:2982-3068). **The effect itself is not built**: the
-    /// port has no surfing avatar state — no surfer's sprite, no
-    /// `FLDEFF_SURF_BLOB`, no `Task_ShowMon_Outdoors` beat, no jump onto the
-    /// water. What stands in for it is the port's own water entry (M370): the
-    /// player ends on the water tile in front — the tile `UseSurfEffect_1`
-    /// resolves and `_4` jumps him onto — marked as surfing
-    /// (`SetPlayerAvatarStateMask(PLAYER_AVATAR_FLAG_SURFING)`, :3002) with the
-    /// ROM's own song hand-over. The step is the port's normal arrival, so the
-    /// tile's own encounter roll and triggers fire as they do when he walks
-    /// in.
+    /// (src/field_effect.c:2982-3068): the field's own task, the one the M847
+    /// stub stood in for. It runs on `surf_effect` (see [`SurfFieldEffect`]):
+    /// the toss, the show-mon beat, the ride's jump and the blob — the song
+    /// goes over right away (`FldEff_UseSurf`'s first act, :2986-2988).
     fn surf_from_party(&mut self) {
-        let (fx, fy) = self.facing_tile();
-        let facing = self.actor.facing();
         self.start_surf_music();
-        self.actor.place(fx, fy, facing);
-        self.surfing = true;
-        self.on_arrive(fx, fy);
+        // `FieldCallback_PrepareFadeInFromMenu` (src/party_menu.c:4003-4013):
+        // the field fades in from the black the page's exit left
+        // (`FadeInFromBlack` = `BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0,
+        // RGB_BLACK)`, sixteen frames), and `Task_FieldMoveWaitForFade` hands
+        // the work to the effect once it lands (`gPostMenuFieldCallback` =
+        // `FieldCallback_Surf`). The effect's own first step drives that
+        // blend, so it is exact whether or not the frame is otherwise busy.
+        self.fade_level = 1.0;
+        self.fade_color = (0.0, 0.0, 0.0);
+        self.start_surf_effect();
+    }
+
+    /// The blob's own clock (`sSurfBlobAnim_*`'s `ANIMCMD_FRAME(x, 48)`): one
+    /// frame a frame while the player rides.
+    fn tick_surf_blob(&mut self) {
+        if let Some(b) = self.surf_blob.as_mut() {
+            b.t = b.t.wrapping_add(1);
+        }
+    }
+
+    /// `FldEff_UseSurf`'s own task (`Task_FldEffUseSurf`, src/field_effect.c:
+    /// 2992-3068), one frame a frame. `false` once it is over (the ROM's
+    /// `FieldEffectActiveListRemove` + `DestroyTask`).
+    fn tick_surf_effect(&mut self) -> bool {
+        let Some(mut e) = self.surf_effect.take() else {
+            return false;
+        };
+        match e.step {
+            // `UseSurfEffect_1`: lock the field, freeze the objects, prevent
+            // steps, raise `PLAYER_AVATAR_FLAG_SURFING` and resolve the tile
+            // in front (`PlayerGetDestCoords` + `MoveCoords`) — the tile the
+            // blob is born on and the jump lands on.
+            0 => {
+                // `Task_FieldMoveWaitForFade`: `FadeInFromBlack`'s blend — y
+                // runs 16 → 0 two steps every other frame (the ROM's
+                // BG/OBJ alternation), sixteen frames — and then the effect
+                // proper starts.
+                let y = 16 - (e.fade / 2) * 2;
+                self.fade_level = y as f32 / 16.0;
+                e.fade += 1;
+                if y == 0 {
+                    self.fade_level = 0.0;
+                    self.surfing = true;
+                    let (fx, fy) = self.facing_tile();
+                    e.dest = (fx, fy);
+                    e.step = 1;
+                }
+            }
+            // `UseSurfEffect_2`: the player's toss — `StartPlayerAvatar
+            // SummonMonForFieldMoveAnim` + `MOVEMENT_ACTION_START_ANIM_IN_
+            // DIRECTION`, the same 24 frames the show-mon beat opens with
+            // (`sAnim_FieldMove`). The show-mon beat plays its *own* toss
+            // after this one, so the ROM holds the pose twice in a row.
+            1 => {
+                if e.toss > 0 {
+                    e.toss -= 1;
+                } else {
+                    e.step = 2;
+                }
+            }
+            // `UseSurfEffect_3` + `_4`'s first half: `FLDEFF_FIELD_MOVE_SHOW_
+            // MON_INIT` with the slot | 0x80000000, then wait the beat out.
+            2 => {
+                let slot = e.mon as u16;
+                self.field_effect_args.insert(0, slot);
+                self.start_show_mon(None);
+                // The beat is *inside* this task (`UseSurfEffect_3` waits for
+                // it to leave the active list) — the overlay goes straight
+                // back so the chain keeps running it.
+                self.script_overlay = Some(ScriptOverlay::Surf);
+                e.step = 3;
+            }
+            3 => {
+                if self.show_mon.is_none() {
+                    // `UseSurfEffect_4`: the avatar becomes the surfer
+                    // (`GetPlayerAvatarGraphicsIdByStateId(PLAYER_AVATAR_GFX_
+                    // RIDE)`), the jump starts (`GetJumpSpecialMovementAction`
+                    // — the get-on picture with the high arc) and the blob is
+                    // created on the destination tile.
+                    self.player_riding = true;
+                    e.jump = firered_data::movement::JumpDistance::Normal.frames();
+                    self.surf_blob = Some(SurfBlob { tile: e.dest, t: 0 });
+                    e.step = 4;
+                }
+            }
+            4 => {
+                // The jump: one tile down the arc's 16 frames, then the
+                // player owns the tile (`UseSurfEffect_5`'s face-direction).
+                let total = firered_data::movement::JumpDistance::Normal.frames();
+                e.jump = e.jump.saturating_sub(1);
+                self.player_jump_z = firered_data::movement::JumpDistance::Normal
+                    .arc_y_high(total - e.jump);
+                if e.jump == 0 {
+                    self.player_jump_z = 0;
+                    self.actor.place(e.dest.0, e.dest.1, self.actor.facing());
+                    e.step = 5;
+                }
+            }
+            // `UseSurfEffect_5`'s tail: the bob state goes on, the field
+            // unlocks and the help context becomes the surfing one.
+            _ => {
+                self.player_jump_z = 0;
+                self.surf_effect = None;
+                self.on_arrive(e.dest.0, e.dest.1);
+                return false;
+            }
+        }
+        self.surf_effect = Some(e);
+        true
+    }
+
+    /// `FldEff_UseSurf`'s creation half: `gTasks[taskId].data[15] =
+    /// gFieldEffectArguments[0]` (the slot the page's row named) and the
+    /// task's step 0.
+    fn start_surf_effect(&mut self) {
+        let slot = self
+            .field_effect_args
+            .get(&0)
+            .copied()
+            .map(usize::from)
+            .unwrap_or(0)
+            .min(self.party.len().saturating_sub(1));
+        self.surf_effect = Some(SurfFieldEffect {
+            step: 0,
+            toss: SURF_TOSS_FRAMES,
+            mon: slot,
+            dest: self.facing_tile(),
+            jump: 0,
+            fade: 0,
+        });
+        self.script_overlay = Some(ScriptOverlay::Surf);
+    }
+
+    /// `FLDEFF_SURF_BLOB`'s sprite at `blob`'s tile: `FldEff_SurfBlob` puts it
+    /// at the tile's own coords + (8, 8) (`SetSpritePosToOffsetMapCoords`),
+    /// which for the 32x32 art is the tile's centre; the animation follows the
+    /// player's movement direction (`SynchroniseSurfAnim`: south 0/1, north
+    /// 2/3, west 4/5, east = west flipped) with 48 frames a picture, and while
+    /// a picture's *second* frame shows the player rides one pixel lower
+    /// (`CreateBobbingEffect`'s `if (surfBlobSprite->animCmdIndex != 0)
+    /// playerSprite->y2++`).
+    fn draw_surf_blob(&self, fb: &mut FrameBuffer, cam_x: i32, cam_y: i32, blob: &SurfBlob) {
+        let facing = self.actor.facing();
+        let flip = facing == Direction::Right;
+        let pair = match facing {
+            Direction::Down => 0,
+            Direction::Up => 2,
+            Direction::Left | Direction::Right => 4,
+        };
+        // 48 frames a picture, then its partner (the anims' `ANIMCMD_FRAME(x, 48)`).
+        let frame = pair + ((blob.t / 48) % 2) as usize;
+        let sheet = firered_data::maps::SpriteSheet::surf_blob();
+        let cx = blob.tile.0 * MT + MT / 2 - cam_x;
+        let cy = blob.tile.1 * MT + MT / 2 - cam_y;
+        for fy in 0..32 {
+            let py = cy - 16 + fy as i32;
+            if py < 0 || py >= SCREEN_H {
+                continue;
+            }
+            for fx in 0..32 {
+                let src_fx = if flip { 31 - fx } else { fx };
+                let c = sheet.pixel(frame, src_fx, fy);
+                if c.a == 0 {
+                    continue;
+                }
+                let px = cx - 16 + fx as i32;
+                if px < 0 || px >= SCREEN_W {
+                    continue;
+                }
+                fb.set_pixel(px as u32, py as u32, c);
+            }
+        }
+    }
+
+    /// `sAnim_FieldMove` (src/data/object_events/object_event_anims.h:633-640,
+    /// `ANIMCMD_FRAME(0..3, 4)` then `ANIMCMD_FRAME(4, 8)`): the 24 frames the
+    /// player holds while a field move is summoned, drawn with `toss` frames
+    /// still to run.
+    fn draw_field_move_toss(&self, fb: &mut FrameBuffer, cam_x: i32, cam_y: i32, toss: u32) {
+        let frame = match 24 - toss {
+            0..=3 => 0,
+            4..=7 => 1,
+            8..=11 => 2,
+            12..=15 => 3,
+            _ => 4,
+        };
+        let sheet = firered_data::maps::SpriteSheet::player_field_move();
+        let screen_x = self.actor.px().round() as i32 - cam_x;
+        let screen_y = self.actor.py().round() as i32 - cam_y - MT;
+        for fy in 0..PLAYER_FRAME_H {
+            let py = screen_y + fy as i32;
+            if py < 0 || py >= SCREEN_H {
+                continue;
+            }
+            for fx in 0..PLAYER_FRAME_W {
+                let c = sheet.pixel(frame, fx, fy);
+                if c.a == 0 {
+                    continue;
+                }
+                let px = screen_x + fx as i32;
+                if px < 0 || px >= SCREEN_W {
+                    continue;
+                }
+                fb.set_pixel(px as u32, py as u32, c);
+            }
+        }
+    }
+
+    /// `CreateBobbingEffect`'s own pixel (src/field_effect_helpers.c:1041-1060):
+    /// the player rides one pixel lower while the blob shows the *second*
+    /// picture of its pair (`surfBlobSprite->animCmdIndex != 0`); the blob
+    /// itself never moves (`sBobDirection` starts at 0 and stays there, the
+    /// ROM's own quirk).
+    fn surf_blob_bob(&self) -> i32 {
+        self.surf_blob
+            .as_ref()
+            .map_or(0, |b| ((b.t / 48) % 2) as i32)
+    }
+
+    /// The player's own picture while riding the water: `sAnimTable_RedGreen
+    /// Surf`'s facing pictures — south 0, north 1, west 2 (east is 2 flipped).
+    /// The hop's `ANIM_GET_ON_OFF_POKEMON_*` pictures (9/10/11) are the *same*
+    /// three through `sPicTable_RedSurf`, so the jump needs no picture of its
+    /// own.
+    fn ride_frames(&self) -> (usize, bool) {
+        let facing = self.actor.facing();
+        let flip = facing == Direction::Right;
+        let frame = match facing {
+            Direction::Down => 0,
+            Direction::Up => 1,
+            Direction::Left | Direction::Right => 2,
+        };
+        (frame, flip)
     }
 
     fn has_waterfall(&self) -> bool {
@@ -21528,7 +21854,7 @@ money: 3000,
 
     /// What the running script's overlay is, for tests (and the debug dump):
     /// "party", "list_menu", "seagallop", "ferry", "trade", "naming",
-    /// "tower_board", "slots", "show_mon" or "daycare_level".
+    /// "tower_board", "slots", "show_mon", "daycare_level" or "surf".
     pub fn script_overlay_kind(&self) -> Option<&'static str> {
         match &self.script_overlay {
             Some(ScriptOverlay::PartyPick) => Some("party"),
@@ -21540,6 +21866,7 @@ money: 3000,
             Some(ScriptOverlay::TowerBoard) => Some("tower_board"),
             Some(ScriptOverlay::Slots) => Some("slots"),
             Some(ScriptOverlay::ShowMon) => Some("show_mon"),
+            Some(ScriptOverlay::Surf) => Some("surf"),
             Some(ScriptOverlay::DaycareLevel { .. }) => Some("daycare_level"),
             Some(ScriptOverlay::DeleterSummary) => Some("deleter_summary"),
             None => None,
@@ -26885,41 +27212,48 @@ money: 3000,
     }
 
     fn draw_player(&self, fb: &mut FrameBuffer, cam_x: i32, cam_y: i32) {
-        // The field move's own toss (`MOVEMENT_ACTION_START_ANIM_IN_DIRECTION`,
-        // M814): `sAnim_FieldMove`'s 4+4+4+4+8 frames from the player's
-        // field-move pictures.
-        if let Some(e) = self.show_mon.as_ref() {
-            if e.toss > 0 {
-                let elapsed = 24 - e.toss;
-                let frame = match elapsed {
-                    0..=3 => 0,
-                    4..=7 => 1,
-                    8..=11 => 2,
-                    12..=15 => 3,
-                    _ => 4,
-                };
-                let sheet = firered_data::maps::SpriteSheet::player_field_move();
-                let screen_x = self.actor.px().round() as i32 - cam_x;
-                let screen_y = self.actor.py().round() as i32 - cam_y - MT;
-                for fy in 0..PLAYER_FRAME_H {
-                    let py = screen_y + fy as i32;
-                    if py < 0 || py >= SCREEN_H {
+        // The surfer (`PLAYER_AVATAR_GFX_RIDE`, M849): the riding pictures
+        // (east is west flipped — the hop's own `ANIM_GET_ON_OFF_POKEMON_*`
+        // pictures are the same three) and the blob drawn underneath first
+        // (`FLDEFF_SURF_BLOB`, its sprite priority is the player's).
+        if self.player_riding {
+            let bob = self.surf_blob_bob();
+            if let Some(blob) = self.surf_blob.as_ref() {
+                self.draw_surf_blob(fb, cam_x, cam_y, blob);
+            }
+            let (frame, hflip) = self.ride_frames();
+            let sheet = firered_data::maps::SpriteSheet::player_surf();
+            let screen_x = self.actor.px().round() as i32 - cam_x;
+            let screen_y = self.actor.py().round() as i32 - cam_y - MT - self.player_jump_z + bob;
+            for fy in 0..PLAYER_FRAME_H {
+                let py = screen_y + fy as i32;
+                if py < 0 || py >= SCREEN_H {
+                    continue;
+                }
+                for fx in 0..PLAYER_FRAME_W {
+                    let src_fx = if hflip { PLAYER_FRAME_W - 1 - fx } else { fx };
+                    let c = sheet.pixel(frame, src_fx, fy);
+                    if c.a == 0 {
                         continue;
                     }
-                    for fx in 0..PLAYER_FRAME_W {
-                        let c = sheet.pixel(frame, fx, fy);
-                        if c.a == 0 {
-                            continue;
-                        }
-                        let px = screen_x + fx as i32;
-                        if px < 0 || px >= SCREEN_W {
-                            continue;
-                        }
-                        fb.set_pixel(px as u32, py as u32, c);
+                    let px = screen_x + fx as i32;
+                    if px < 0 || px >= SCREEN_W {
+                        continue;
                     }
+                    fb.set_pixel(px as u32, py as u32, c);
                 }
-                return;
             }
+            return;
+        }
+        // The toss (`MOVEMENT_ACTION_START_ANIM_IN_DIRECTION` over
+        // `sAnim_FieldMove`, M814). It is the show-mon beat that draws it:
+        // `UseSurfEffect_2`'s own 24 frames run *before* that beat, and the
+        // beat's replay of the picture lands on the ROM's toss within a frame
+        // (measured: the port's toss on +54, the ROM's on +53), so the surf
+        // effect's step 1 must not draw a second one.
+        if let Some(e) = self.show_mon.as_ref().filter(|e| e.toss > 0) {
+            self.draw_field_move_toss(fb, cam_x, cam_y, e.toss);
+            return;
         }
         let (frame, hflip) = self.player_frame();
         // 16×32 sprite: the lower 16px sits on the foot tile, the head extends
@@ -27034,6 +27368,16 @@ money: 3000,
             let shown = e.banner * MT;
             left = (SCREEN_W - shown).max(0);
             right = SCREEN_W - 1;
+        }
+        // The window masks the field inside its band: the ROM's WIN0 keeps
+        // only BG0 (the streaks) and the backdrop, so everything the streaks
+        // do not cover reads black there (`Task_ShowMon_Outdoors` clears BG0
+        // otherwise; the ROM's own frames are (0,0,0) across the band). Found
+        // by the M849 surf comparison, which runs the same beat.
+        for y in top.max(0)..=bottom.min(SCREEN_H - 1) {
+            for x in left.max(0)..=right.min(SCREEN_W - 1) {
+                fb.set_pixel(x as u32, y as u32, Rgba::rgb(0, 0, 0));
+            }
         }
         if e.open {
             let (gfx, map, pal) = if e.indoor {
@@ -57372,10 +57716,21 @@ mod tests {
         ok.set_flag("FLAG_BADGE05_GET");
         ok.actor.set_facing(Direction::Down); // face the ocean tile (7,17)
         open_mon_menu(&mut ok);
-        assert_eq!(pick_mon_row(&mut ok, "SURF"), None, "the page closes onto the water");
+        pick_mon_row(&mut ok, "SURF"); // the row takes over: the page fades first
+        // `Task_ClosePartyMenu`'s fade, then `FLDEFF_USE_SURF`'s own chain: the
+        // toss, the show-mon beat, the ride's jump and the blob (M849).
+        for _ in 0..260 {
+            if ok.surf_effect.is_none() && ok.show_mon.is_none() && ok.menu.is_none() {
+                break;
+            }
+            idle_frames(&mut ok, 1);
+        }
         ok.pending_encounter = None;
+        assert!(ok.surf_effect.is_none(), "the effect ran itself out");
         assert_eq!(ok.actor.tile(), (7, 17), "`UseSurfEffect_1/4`'s tile in front");
         assert!(ok.surfing, "the surfer's own flag");
+        assert!(ok.player_riding, "`PLAYER_AVATAR_GFX_RIDE`");
+        assert!(ok.surf_blob.is_some(), "`FLDEFF_SURF_BLOB` is on the water");
         assert_eq!(
             ok.sfx.current_bgm(),
             Some(firered_data::sfx::MUS_SURF),
@@ -57461,7 +57816,8 @@ mod tests {
         // （端口的 `FLDEFF_USE_WATERFALL` 替身，见 `climb_waterfall`）。
         w.surfing = true;
         open_mon_menu(&mut w);
-        assert_eq!(pick_mon_row(&mut w, "WATERFALL"), None, "the page closes onto the climb");
+        pick_mon_row(&mut w, "WATERFALL"); // the row takes over: the page fades first
+        idle_frames(&mut w, 20);
         assert_eq!(w.actor.tile(), (17, 13), "the ledge above the column");
     }
 
@@ -57562,10 +57918,10 @@ mod tests {
         let mut log = String::new();
         let mut frame = 0u32;
         // One beat: `n` frames drawn and written, the marker in the log.
-        let mut shoot =
-            |g: &mut FireRedGame, fb: &mut FrameBuffer, log: &mut String, tag: &str| {
+        let mut shoot_n =
+            |g: &mut FireRedGame, fb: &mut FrameBuffer, log: &mut String, tag: &str, n: u32| {
             let lo = frame;
-            for _ in 0..30 {
+            for _ in 0..n {
                 g.draw(fb);
                 std::fs::write(format!("{dir}/port_{frame:05}.rgba"), &fb.data).unwrap();
                 frame += 1;
@@ -57576,6 +57932,10 @@ mod tests {
             }
             log.push_str(&format!("{tag} {lo}..{}\n", frame - 1));
         };
+        let mut shoot =
+            |g: &mut FireRedGame, fb: &mut FrameBuffer, log: &mut String, tag: &str| {
+                shoot_n(g, fb, log, tag, 30)
+            };
 
         // START → POKéMON → the party page (its own entry ladder runs first).
         press(&mut g, GbButton::Start);
@@ -57661,7 +58021,100 @@ mod tests {
         press(&mut g, GbButton::B);
         idle_frames(&mut g, 120);
         shoot(&mut g, &mut fb, &mut log, "fly_back");
+
+        // `FLDEFF_USE_SURF` (M849): back to the shore — the ROM's own drive
+        // walks into the lab's door mat with the warp record stamped to
+        // Pallet Town's shore, the tile the party page then surfs from.
+        idle_frames(&mut g, 20);
+        g.debug_warp_to("PalletTown", 7, 16).unwrap();
+        idle_frames(&mut g, 40);
+        press(&mut g, GbButton::Start);
+        pump_menu(&mut g);
+        idle_frames(&mut g, 40);
+        menu_cursor_to(&mut g, "POKéMON");
+        press(&mut g, GbButton::A);
+        pump_menu_entry(&mut g);
+        idle_frames(&mut g, 40);
+        shoot(&mut g, &mut fb, &mut log, "shore_page");
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 40);
+        press(&mut g, GbButton::Down);
+        idle_frames(&mut g, 40);
+        shoot(&mut g, &mut fb, &mut log, "shore_cursor_surf");
+        // A takes the row: `Task_ClosePartyMenu`'s fade, then the effect's own
+        // chain — the toss, the show-mon beat, the jump and the blob.
+        press(&mut g, GbButton::A);
+        // …and the effect's own frames, contiguous — the ROM's capture is one
+        // run of 61-frame beats from the press, so the port's is too.
+        for tag in ["surf_a", "surf_b", "surf_c", "surf_d"] {
+            shoot_n(&mut g, &mut fb, &mut log, tag, 61);
+        }
         std::fs::write(format!("{dir}/port_frames.log"), log).unwrap();
+    }
+
+    /// M849：`FLDEFF_USE_SURF` 的整条链（`Task_FldEffUseSurf`，
+    /// src/field_effect.c:2982-3068）——队伍页那一行按下之后：页面自己的淡出
+    /// （`Task_ClosePartyMenu`）→ 投掷姿势（`UseSurfEffect_2`，24 帧）→
+    /// "放出宝可梦"那一拍（`FLDEFF_FIELD_MOVE_SHOW_MON_INIT`，端口既有的
+    /// `ShowMonEffect`）→ 换冲浪精灵 + 跳上水面 + 水花精灵
+    /// （`UseSurfEffect_4`），最后玩家站在水面上骑浪（`player_riding` +
+    /// `surf_blob`）。
+    #[test]
+    fn the_surf_effect_plays_the_roms_beats() {
+        let mut g = game_on("PalletTown", 7, 16);
+        g.party[0].moves.push(("SURF".to_string(), 15));
+        g.set_flag("FLAG_BADGE05_GET");
+        g.actor.set_facing(Direction::Down);
+        open_mon_menu(&mut g);
+        pick_mon_row(&mut g, "SURF");
+        // The page fades first (`Task_ClosePartyMenu`) — the request is
+        // answered the frame after the press, like every menu row.
+        let mut faded = false;
+        for _ in 0..4 {
+            idle_frames(&mut g, 1);
+            faded |= g.menu.as_ref().map(|m| m.fade_y()).unwrap_or(0) > 0;
+        }
+        assert!(faded, "the page folds away through its own fade");
+        let mut toss = 0;
+        let mut window = 0;
+        let mut ride_from = None;
+        for f in 0..400 {
+            idle_frames(&mut g, 1);
+            if g.surf_effect.as_ref().is_some_and(|e| e.step == 1) {
+                toss += 1;
+            }
+            if g.show_mon.as_ref().is_some_and(|e| e.open) {
+                window += 1;
+            }
+            if g.player_riding && ride_from.is_none() {
+                ride_from = Some(f);
+            }
+        }
+        assert!((24..=25).contains(&toss), "`UseSurfEffect_2`'s own toss: {toss}");
+        assert!(window > 40, "the show-mon window opened for {window} frames");
+        assert!(ride_from.is_some(), "the avatar became the surfer");
+        assert_eq!(g.actor.tile(), (7, 17), "the tile in front");
+        assert!(g.surf_blob.is_some(), "`FLDEFF_SURF_BLOB`");
+        assert!(g.surf_effect.is_none() && g.show_mon.is_none(), "the chain ended");
+        // The blob's own clock, 48 frames a picture (`ANIMCMD_FRAME(x, 48)`),
+        // and the player's bob while the pair's *second* picture shows
+        // (`CreateBobbingEffect`).
+        let t = g.surf_blob.as_ref().unwrap().t;
+        assert_eq!(g.surf_blob_bob(), ((t / 48) % 2) as i32, "bob at t={t}");
+        for (elapsed, want) in [(0, 0), (47, 0), (48, 1), (95, 1), (96, 0)] {
+            g.surf_blob = Some(SurfBlob { tile: (7, 17), t: elapsed });
+            assert_eq!(g.surf_blob_bob(), want, "bob at t={elapsed}");
+        }
+        // The riding pictures: south 0, north 1, west 2, east 2 flipped.
+        for (facing, want) in [
+            (Direction::Down, (0, false)),
+            (Direction::Up, (1, false)),
+            (Direction::Left, (2, false)),
+            (Direction::Right, (2, true)),
+        ] {
+            g.actor.set_facing(facing);
+            assert_eq!(g.ride_frames(), want, "riding picture facing {facing:?}");
+        }
     }
 
     /// WATERFALL (`EventScript_Waterfall` through `GetInteractedWaterScript`,
@@ -60422,6 +60875,13 @@ impl FireRedGame {
             self.finish_boulder_push();
         }
         self.tick_cutscene();
+        // The blob's own clock (M849) runs with the ride, once the effect is
+        // through: its animation is a sprite the ROM keeps on the field
+        // (`FLDEFF_SURF_BLOB` stays in the active list while the player is on
+        // the water).
+        if self.surf_blob.is_some() && self.script_overlay.is_none() {
+            self.tick_surf_blob();
+        }
         // A `special`'s overlay (M576) is polled **before** the script context,
         // the order the ROM's own frame has (`RunTasks()` runs its menu tasks
         // before the main callback the script context ticks in): an overlay the
@@ -61873,6 +62333,15 @@ impl FireRedGame {
                     self.menu = None;
                     if let Some(a) = action {
                         match a {
+                            // `FieldCallback_Surf` / `FieldCallback_Waterfall`
+                            // (M849): the party page's exit fade has landed and
+                            // the field's own effect takes the frame.
+                            crate::battle::MenuAction::SurfEffect => {
+                                self.surf_from_party();
+                            }
+                            crate::battle::MenuAction::WaterfallEffect => {
+                                self.climb_waterfall();
+                            }
                             crate::battle::MenuAction::Save => {
                                 // `StartMenuSaveCallback` → `Task_SaveDialog`
                                 // (src/start_menu.c:709-723): the stats window

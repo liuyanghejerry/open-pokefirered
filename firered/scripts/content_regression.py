@@ -1800,9 +1800,10 @@ def party_menu_surf(s):
     `FieldCallback_Surf`，src/party_menu.c:4061-4076 / :4056-4059）：门是
     「眼前不是急流 + `PartyHasMonWithSurf` + 眼前是能下去的水」
     （`IsPlayerFacingSurfableFishableWater`），成了就交给 `FldEff_UseSurf`。
-    全程真按键：START → POKéMON → SURF。端口那套冲浪精灵/blob 没建（见
-    `surf_from_party` 的说明），交接就是玩家真的上了眼前那格水；上去以后
-    SURF 那行照原作拒绝（`PartyHasMonWithSurf` 在冲浪时是 FALSE）。"""
+    全程真按键：START → POKéMON → SURF。M849 起那条链整条照原作演完（页面淡出
+    → 从黑淡入 → 投掷 → 放宠 → 跳上水面，`game.rs` 的 `SurfFieldEffect`），
+    所以落点是等出来的、不是按下就到；上去以后 SURF 那行照原作拒绝
+    （`PartyHasMonWithSurf` 在冲浪时是 FALSE）。"""
     g = s.g
     g.cmd(cmd="warp", map="PalletTown", x=7, y=16)
     g.step(20)
@@ -1814,6 +1815,15 @@ def party_menu_surf(s):
     st = g.st()
     require(st["dir"] == "down", f"the spawn faces the water: {st['dir']}")
     pick_field_move(g, "SURF")
+    # `FldEff_UseSurf` 是任务链，不是瞬移：等它把玩家送到 `UseSurfEffect_1`
+    # 记下的那一格（投掷 24 帧 → 放宠 → 跳 16 帧 → 落在水上），再多走两帧
+    # 让 `UseSurfEffect_5` 放开场地。
+    for _ in range(200):
+        st = g.st()
+        if st["mode"] == "overworld" and (st["x"], st["y"]) == (7, 17):
+            break
+        g.step(2)
+    g.step(2)
     st = g.st()
     require(st["mode"] == "overworld", f"the page closed onto the water: {st['mode']}")
     require(
