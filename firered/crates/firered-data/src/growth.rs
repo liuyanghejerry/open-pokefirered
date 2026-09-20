@@ -207,6 +207,21 @@ impl Growth {
             .unwrap_or_default()
     }
 
+    /// The rows a species' table lists for exactly `level` (the evolution
+    /// scene's learn step, `MonTryLearningNewMove`'s `(lv << 9) == level << 9`
+    /// scan, src/pokemon.c:2298-2307).
+    pub fn moves_at_exact_level(&self, species: &str, level: u8) -> Vec<String> {
+        self.learnsets
+            .get(species)
+            .map(|v| {
+                v.iter()
+                    .filter(|(lv, _)| *lv == level)
+                    .map(|(_, m)| m.clone())
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     /// The MOVE MANIAC's list for a mon (`GetMoveRelearnerMoves`,
     /// pokemon.c:5741): every level-up move the species learns at or below
     /// the mon's level that the mon does NOT currently know, in learnset
@@ -269,39 +284,94 @@ impl Growth {
         new_level: u8,
         replace_oldest: bool,
     ) -> (Vec<String>, Vec<String>) {
-        let mut learned = Vec::new();
-        let mut pending = Vec::new();
         let old = mon.level;
         mon.level = new_level;
         // Recompute stats at the new level from the mon's identity.
         self.recalc_stats(mon, dex);
         // Learn any new moves between old+1..new_level.
-        for lv in (old + 1)..=new_level {
-            for mv in self.moves_at_level(&mon.species, lv) {
-                if !mon.moves.iter().any(|(n, _)| n == mv)
-                    && mon.moves.iter().any(|(_, pp)| *pp > 0 || mon.moves.len() < 4)
-                {
-                    // Learning overrides an exhausted move slot only when full.
-                    let name = mv.to_string();
-                    if mon.moves.len() < 4 {
-                        mon.moves.push((name.clone(), dex.move_(&name).map(|m| m.pp).unwrap_or(0)));
-                    } else if replace_oldest {
-                        // Replace the oldest move; remember it for relearners.
-                        let old_name = mon.moves[0].0.clone();
-                        if !mon.known_moves.iter().any(|k| k == &old_name) {
-                            mon.known_moves.push(old_name);
-                        }
-                        mon.moves[0] = (name.clone(), dex.move_(&name).map(|m| m.pp).unwrap_or(0));
-                    } else {
-                        // Full: the move waits for the player's slot pick.
-                        pending.push(name);
-                        continue;
-                    }
-                    learned.push(name);
-                }
+        self.learn_moves_in_range(mon, dex, old + 1, new_level, replace_oldest)
+    }
+
+    /// The evolution scene's own learn step
+    /// (`MonTryLearningNewMove(mon, TRUE)`, src/evolution_scene.c:781-831):
+    /// once the species has flipped, the *new* species' table is consulted
+    /// again at the level the mon already has — which is where a Caterpie
+    /// that became Butterfree at 10 picks up CONFUSION. A full moveset comes
+    /// back in the second list for the player's slot pick, exactly like a
+    /// level-up learn.
+    pub fn learn_moves_at_current_level(
+        &self,
+        mon: &mut Mon,
+        dex: &Pokedex,
+    ) -> (Vec<String>, Vec<String>) {
+        let level = mon.level;
+        // Exactly this level's rows: `MonTryLearningNewMove`'s scan matches
+        // `(lv << 9) == level << 9` (src/pokemon.c:2298-2307), so a move from
+        // an earlier level that was once declined is NOT offered again here.
+        let rows: Vec<String> = self.moves_at_exact_level(&mon.species, level);
+        let (mut learned, mut pending) = (Vec::new(), Vec::new());
+        for mv in &rows {
+            Self::place_level_move(mon, dex, mv, false, &mut learned, &mut pending);
+        }
+        (learned, pending)
+    }
+
+    fn learn_moves_in_range(
+        &self,
+        mon: &mut Mon,
+        dex: &Pokedex,
+        from: u8,
+        to: u8,
+        replace_oldest: bool,
+    ) -> (Vec<String>, Vec<String>) {
+        let mut learned = Vec::new();
+        let mut pending = Vec::new();
+        for lv in from..=to {
+            // "Everything the species knows by lv", the port's reading of the
+            // learnset table; the already-knows check makes the repeats cheap.
+            let rows: Vec<String> =
+                self.moves_at_level(&mon.species, lv).iter().map(|m| m.to_string()).collect();
+            for mv in &rows {
+                Self::place_level_move(mon, dex, mv, replace_oldest, &mut learned, &mut pending);
             }
         }
         (learned, pending)
+    }
+
+    /// One level-up move the mon is owed: a free slot takes it, a full set
+    /// either replaces the oldest slot or comes back in `pending` for the
+    /// player's pick. A move it already knows is dropped (the ROM's
+    /// MON_ALREADY_KNOWS_MOVE).
+    fn place_level_move(
+        mon: &mut Mon,
+        dex: &Pokedex,
+        name: &str,
+        replace_oldest: bool,
+        learned: &mut Vec<String>,
+        pending: &mut Vec<String>,
+    ) {
+        if mon.moves.iter().any(|(n, _)| n == name) {
+            return;
+        }
+        // Learning overrides an exhausted move slot only when full.
+        if !mon.moves.iter().any(|(_, pp)| *pp > 0 || mon.moves.len() < 4) {
+            return;
+        }
+        if mon.moves.len() < 4 {
+            mon.moves.push((name.to_string(), dex.move_(name).map(|m| m.pp).unwrap_or(0)));
+        } else if replace_oldest {
+            // Replace the oldest move; remember it for relearners.
+            let old_name = mon.moves[0].0.clone();
+            if !mon.known_moves.iter().any(|k| k == &old_name) {
+                mon.known_moves.push(old_name);
+            }
+            mon.moves[0] = (name.to_string(), dex.move_(name).map(|m| m.pp).unwrap_or(0));
+        } else {
+            // Full: the move waits for the player's slot pick.
+            pending.push(name.to_string());
+            return;
+        }
+        learned.push(name.to_string());
     }
 
     /// Trigger evolution at level-up; returns the new species when it happens.
@@ -691,6 +761,48 @@ mod tests {
         let evolved = g.evolve(&mut evo_mon, &d);
         assert_eq!(evolved.as_deref(), Some("CHARMELEON"));
         assert_eq!(evo_mon.species, "CHARMELEON");
+    }
+
+    /// The evolution scene's own learn step
+    /// (`MonTryLearningNewMove(mon, TRUE)`, src/evolution_scene.c:781-831):
+    /// with the species already flipped, the *new* species' table is consulted
+    /// again at the level the mon has. METAPOD's L7 row is HARDEN — the move a
+    /// Caterpie that evolved at 7 is owed (its own row has nothing at 7) —
+    /// and BUTTERFREE's L10 row is CONFUSION for the next step. A full moveset
+    /// comes back as an ask instead, like any level-up learn.
+    #[test]
+    fn evolution_scene_learns_the_new_species_level_move() {
+        let g = Growth::load();
+        let d = Pokedex::load();
+        // Caterpie -> Metapod at 7: HARDEN (nothing from Caterpie's own row).
+        let mut m = Mon::new(&d, "CATERPIE", 7, &["TACKLE", "STRING_SHOT"]);
+        assert!(g.moves_at_exact_level("CATERPIE", 7).is_empty());
+        g.evolve_to(&mut m, &d, "METAPOD");
+        let (learned, asks) = g.learn_moves_at_current_level(&mut m, &d);
+        assert_eq!(learned, vec!["HARDEN".to_string()]);
+        assert!(asks.is_empty());
+        assert!(m.moves.iter().any(|(n, _)| n == "HARDEN"));
+        // Metapod -> Butterfree at 10: CONFUSION.
+        let mut b = Mon::new(&d, "METAPOD", 10, &["TACKLE", "HARDEN"]);
+        g.evolve_to(&mut b, &d, "BUTTERFREE");
+        let (learned, _) = g.learn_moves_at_current_level(&mut b, &d);
+        assert_eq!(learned, vec!["CONFUSION".to_string()]);
+        // …but a level with no row of its own learns nothing (Charmeleon has
+        // no L16 entry), and an already-known move is not re-taught.
+        let mut c = Mon::new(&d, "CHARMANDER", 16, &["SCRATCH"]);
+        g.evolve_to(&mut c, &d, "CHARMELEON");
+        assert!(g.learn_moves_at_current_level(&mut c, &d).0.is_empty());
+        let mut k = Mon::new(&d, "CATERPIE", 7, &["TACKLE", "STRING_SHOT", "HARDEN", "SNORE"]);
+        g.evolve_to(&mut k, &d, "METAPOD");
+        let (learned, asks) = g.learn_moves_at_current_level(&mut k, &d);
+        assert!(learned.is_empty() && asks.is_empty(), "already knows it");
+        // Full moveset without the move: the ask comes back for the summary.
+        let mut f = Mon::new(&d, "CATERPIE", 7, &["TACKLE", "STRING_SHOT", "SNORE", "SWIFT"]);
+        g.evolve_to(&mut f, &d, "METAPOD");
+        let (learned, asks) = g.learn_moves_at_current_level(&mut f, &d);
+        assert!(learned.is_empty());
+        assert_eq!(asks, vec!["HARDEN".to_string()]);
+        assert!(!f.moves.iter().any(|(n, _)| n == "HARDEN"), "nothing placed yet");
     }
 
     #[test]

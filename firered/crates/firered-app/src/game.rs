@@ -12792,10 +12792,22 @@ money: 3000,
                 if ev.force || ev.t > 420 || input.is_just_pressed(GbButton::A) && ev.t > 60 {
                     let EvolutionScene { idx, from, to, consume_item, .. } = ev;
                     let growth = firered_data::Growth::load();
-                    if let Some(mon) = self.party.get_mut(idx) {
+                    // The species swap happens here (EVOSTATE_SET_MON_EVOLVED,
+                    // src/evolution_scene.c:772-785), and the scene's own learn
+                    // step follows it: the *new* species' table is consulted
+                    // again at the level the mon already has
+                    // (`MonTryLearningNewMove(mon, TRUE)`, :781-831), which is
+                    // where a Caterpie-turned-Butterfree picks up CONFUSION.
+                    let (learned, asks) = if let Some(mon) = self.party.get_mut(idx) {
                         growth.evolve_to(mon, &self.pokedex, &to);
-                    }
+                        growth.learn_moves_at_current_level(mon, &self.pokedex)
+                    } else {
+                        (Vec::new(), Vec::new())
+                    };
                     self.dex_catch(&to);
+                    // `IncrementGameStat(GAME_STAT_EVOLVED_POKEMON)` rides the
+                    // species swap itself (src/evolution_scene.c:784).
+                    self.game_stats.increment("GAME_STAT_EVOLVED_POKEMON");
                     if let Some(item) = consume_item {
                         self.bag.take(&item);
                     }
@@ -12805,6 +12817,15 @@ money: 3000,
                     self.sfx.fanfare(firered_data::sfx::MUS_EVOLVED);
                     self.sfx.cry(&to, firered_data::cries::CryMode::Normal, 0);
                     self.notice = Some(format!("Congratulations! Your {} evolved into {}!", from, to));
+                    // A move that fit a free slot is the scene's own "learned"
+                    // line; a full set asks through the summary, one move at a
+                    // time (`MVSTATE_INTRO_MSG_1` -> the replace flow, :795-831).
+                    if let Some(mv) = learned.last() {
+                        self.notice = Some(format!("Learned {}!", mv));
+                    }
+                    for name in asks {
+                        self.ask_learn_move(idx, name);
+                    }
                     return false;
                 }
                 self.evolution_scene = Some(ev);
@@ -23407,24 +23428,47 @@ money: 3000,
         // A level-up learn with four moves full asks through the summary
         // (`ShowSelectMovePokemonSummaryScreen`), one queued move at a time.
         if !pending.is_empty() {
+            let (who, name) = pending[0].clone();
             self.pending_learns = pending;
-            let (who, name) = self.pending_learns[0].clone();
-            let species = self
-                .party
-                .get(who)
-                .map(|m| m.species.clone())
-                .unwrap_or_default();
-            self.notice = Some(format!(
-                "{species} wants to learn {name}!\nBut {species} already knows\nfour moves."
-            ));
-            if self.menu.is_none() {
-                self.menu = Some(crate::battle::StartMenu::new(
-                    self.text_speed,
-                    self.battle_anim,
-                ));
-            }
-            self.open_select_move_summary(who, name);
+            self.announce_learn_ask(who, name);
         }
+    }
+
+    /// The full-moveset learn ask (`gText_PkmnNeedsToReplaceMove` →
+    /// `ShowSelectMovePokemonSummaryScreen`): the mon has no room, so the
+    /// incoming move waits on the queue and the summary's
+    /// `PSS_MODE_SELECT_MOVE` takes the slot pick. The caller has already put
+    /// the move on `pending_learns`. Shared by the battle's exp pipeline and
+    /// the evolution scene's own learn step (M823).
+    fn announce_learn_ask(&mut self, who: usize, name: String) {
+        let species = self
+            .party
+            .get(who)
+            .map(|m| m.species.clone())
+            .unwrap_or_default();
+        self.notice = Some(format!(
+            "{species} wants to learn {name}!\nBut {species} already knows\nfour moves."
+        ));
+        if self.menu.is_none() {
+            self.menu = Some(crate::battle::StartMenu::new(
+                self.text_speed,
+                self.battle_anim,
+            ));
+        }
+        // The button that opened this ask (the battle's own exp step, or the
+        // evolution scene's confirm) must not answer it: the ROM's prompt
+        // waits for a fresh press (M823).
+        if let Some(m) = self.menu.as_mut() {
+            m.swallow_input = 1;
+        }
+        self.open_select_move_summary(who, name);
+    }
+
+    /// Queue a full-moveset learn and put its ask on screen (the evolution
+    /// scene's own caller).
+    fn ask_learn_move(&mut self, who: usize, name: String) {
+        self.pending_learns.push((who, name.clone()));
+        self.announce_learn_ask(who, name);
     }
 
     /// The summary in `PSS_MODE_SELECT_MOVE` for a level-up learn (no bag
@@ -28859,9 +28903,11 @@ mod tests {
     /// Run the field frames until every level-up evolution a battle banked has
     /// played out (M822): the scene owns the frame while it is up, and the
     /// field (scripts, walking, warps) only moves afterwards —
-    /// `WaitForEvoSceneToFinish`, src/battle_main.c:3904-3909. A takes the
-    /// confirm once the window is open, like a player watching it through; a
-    /// level-up learn prompt in the way is backed out first (B), since the ROM
+    /// `WaitForEvoSceneToFinish`, src/battle_main.c:3904-3909. No buttons: the
+    /// scene runs its own length out (the ROM's cycle, which A does not skip —
+    /// only B stops it), and pressing A on the frame it confirms would land on
+    /// the learn prompt the scene itself then opens. A level-up learn prompt
+    /// in the way of the *next* scene is backed out first (B), since the ROM
     /// settles it before the scene starts.
     fn drain_evolutions(g: &mut FireRedGame) {
         let mut input = InputState::new();
@@ -28879,26 +28925,31 @@ mod tests {
                 continue;
             }
             input.begin_frame();
-            if g.evolution_scene.is_some() {
-                input.press(GbButton::A);
-            }
             g.update(&input);
-            input.release(GbButton::A);
         }
         panic!("the level-up evolutions never finished");
     }
 
     /// The field after a battle, ready to walk: the banked evolutions play out
-    /// (M822) and any box the post-battle script opened is paged away — the
-    /// scene now sits between the battle and the script, so a test that walks
-    /// straight afterwards has to let both through.
+    /// (M822), any box the post-battle script opened is paged away and a
+    /// level-up / evolution learn prompt is backed out — the scene now sits
+    /// between the battle and the script, so a test that walks straight
+    /// afterwards has to let all of it through.
     fn settle_field(g: &mut FireRedGame) {
-        for _ in 0..200 {
-            drain_evolutions(g);
-            if g.dialogue.is_none() && g.script_run.is_none() {
+        for _ in 0..400 {
+            if g.evolution_scene.is_none()
+                && g.pending_evolutions.is_empty()
+                && g.dialogue.is_none()
+                && g.script_run.is_none()
+                && g.menu.is_none()
+            {
                 return;
             }
-            if g.dialogue.is_some() {
+            if g.menu.is_some() {
+                // A learn prompt (the battle's or the scene's own, M823): a
+                // player backs it out with B and walks on.
+                press(g, GbButton::B);
+            } else if g.dialogue.is_some() {
                 press(g, GbButton::A);
             } else {
                 idle_frames(g, 4);
@@ -30594,7 +30645,12 @@ mod tests {
             Some("EMBER")
         );
         assert_eq!(g.pending_learns.len(), 1, "one queued learn");
-        // The cursor starts on slot 0; A takes it and the screen closes.
+        // The cursor starts on slot 0; A takes it and the screen closes. The
+        // screen's first frame is swallowed (the prompt waits for a fresh
+        // press, M823's `swallow_input`), so the first tap only lands on the
+        // frame after the screen went up.
+        press(&mut g, GbButton::A);
+        assert!(g.pending_learns.len() == 1, "the opening frame swallowed it");
         press(&mut g, GbButton::A);
         assert_eq!(g.party[0].moves[0].0, "EMBER", "EMBER replaced slot 0");
         assert_eq!(g.party[0].moves.len(), 4, "still four moves");
@@ -30897,6 +30953,117 @@ mod tests {
             g.notice.as_deref().unwrap_or("").contains("stopped evolving"),
             "{:?}",
             g.notice
+        );
+    }
+
+    /// M823: the evolution scene's own learn step
+    /// (`MonTryLearningNewMove(mon, TRUE)`, src/evolution_scene.c:781-831) —
+    /// with the species already flipped, the *new* species' table is consulted
+    /// at the level the mon has, which is where a Caterpie-turned-Metapod
+    /// picks up HARDEN (Caterpie's own L7 row is empty).
+    #[test]
+    fn evolution_scene_teaches_the_new_species_move() {
+        let mut g = game_on("Route1", 10, 6);
+        let gr = firered_data::Growth::load();
+        let mut mon = firered_data::Mon::new(
+            &g.pokedex,
+            "CATERPIE",
+            6,
+            &["TACKLE", "STRING_SHOT"],
+        );
+        mon.exp = gr.exp_for_level("CATERPIE", 7) - 1;
+        g.party[0] = mon;
+        g.grant_exp_from_foes(&[("RATTATA".into(), 20, vec![0usize])], false);
+        assert_eq!(g.party[0].level, 7, "the level came through");
+        assert!(
+            !g.party[0].moves.iter().any(|(n, _)| n == "HARDEN"),
+            "Caterpie's own row has nothing at 7"
+        );
+        assert_eq!(
+            g.pending_evolutions,
+            vec![(0usize, "CATERPIE".into(), "METAPOD".into())]
+        );
+        drain_evolutions(&mut g);
+        assert_eq!(g.party[0].species, "METAPOD");
+        assert!(
+            g.party[0].moves.iter().any(|(n, _)| n == "HARDEN"),
+            "the scene taught the new species' L7 move: {:?}",
+            g.party[0].moves
+        );
+        assert!(
+            g.notice.as_deref().unwrap_or("").contains("Learned HARDEN!"),
+            "{:?}",
+            g.notice
+        );
+        // The scene's own stat ride-along (evolution_scene.c:784).
+        assert_eq!(g.game_stats.get("GAME_STAT_EVOLVED_POKEMON"), 1);
+        // A full moveset instead: the move waits on the queue and the ask is
+        // the summary's own `PSS_MODE_SELECT_MOVE` page.
+        let mut g2 = game_on("Route1", 10, 6);
+        let mut full = firered_data::Mon::new(
+            &g2.pokedex,
+            "CATERPIE",
+            6,
+            &["TACKLE", "STRING_SHOT", "SNORE", "SWIFT"],
+        );
+        full.exp = gr.exp_for_level("CATERPIE", 7) - 1;
+        g2.party[0] = full;
+        g2.grant_exp_from_foes(&[("RATTATA".into(), 20, vec![0usize])], false);
+        drain_evolutions(&mut g2);
+        assert_eq!(g2.party[0].species, "METAPOD");
+        assert_eq!(
+            g2.pending_learns,
+            vec![(0usize, "HARDEN".to_string())],
+            "the scene's learn ask queued"
+        );
+        let m = g2.menu.as_ref().expect("the summary page is up");
+        assert_eq!(m.move_select.as_ref().map(|s| s.name.as_str()), Some("HARDEN"));
+        assert!(g2.party[0].moves.iter().all(|(n, _)| n != "HARDEN"), "not placed yet");
+        // …and it resolves like any other learn ask: A takes slot 0.
+        press(&mut g2, GbButton::A);
+        assert_eq!(g2.party[0].moves[0].0, "HARDEN", "the pick replaced slot 0");
+        assert!(g2.pending_learns.is_empty(), "the queue drained");
+        assert!(g2.menu.is_none(), "the summary closed");
+    }
+
+    /// …and the A that confirms the scene must not *also* answer the ask the
+    /// scene opens (M823): the ROM's prompt waits for a fresh press, so the
+    /// port's screen swallows the frame it goes up on — otherwise a player
+    /// mashing A watches the incoming move eat slot 0 unasked.
+    #[test]
+    fn evolution_scene_learn_ask_ignores_the_confirming_press() {
+        let mut g = game_on("Route1", 10, 6);
+        let gr = firered_data::Growth::load();
+        let mut mon = firered_data::Mon::new(
+            &g.pokedex,
+            "CATERPIE",
+            6,
+            &["TACKLE", "STRING_SHOT", "SNORE", "SWIFT"],
+        );
+        mon.exp = gr.exp_for_level("CATERPIE", 7) - 1;
+        g.party[0] = mon;
+        g.grant_exp_from_foes(&[("RATTATA".into(), 20, vec![0usize])], false);
+        // Mash A from the moment the scene is up, like a player does.
+        let mut input = InputState::new();
+        for _ in 0..900 {
+            input.begin_frame();
+            input.press(GbButton::A);
+            g.update(&input);
+            input.release(GbButton::A);
+            if g.evolution_scene.is_none() {
+                break;
+            }
+        }
+        assert_eq!(g.party[0].species, "METAPOD");
+        assert!(
+            g.party[0].moves.iter().all(|(n, _)| n != "HARDEN"),
+            "the confirming A picked a slot: {:?}",
+            g.party[0].moves
+        );
+        assert_eq!(
+            g.pending_learns,
+            vec![(0usize, "HARDEN".to_string())],
+            "the ask is still waiting"
         );
     }
 
