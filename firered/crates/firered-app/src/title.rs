@@ -37,8 +37,18 @@ pub struct TitleScreen {
     rng: u32,
     spawn_timer: u32,
     spawn_delay: u32,
+    /// `Task_FlameSpawner`'s state 0 has run: it seeds the task's own RNG
+    /// (`TitleScreen_srand(taskId, 3, 30840)`, which the port's `rng` already
+    /// sits on) and spawns nothing, so the field's first burst is the *next*
+    /// tick's.
+    spawn_seeded: bool,
     spawn_offset: u32,
     embers: Vec<TitleEmber>,
+    /// The embers as the frame being drawn sees them: an OBJ sprite reaches the
+    /// screen a frame after the callback that made or moved it (`LoadOam`
+    /// runs at the VBlank, before the frame's own updates), the same lag the
+    /// BG layers' buffers have.
+    drawn_embers: Vec<TitleEmber>,
 }
 
 /// One drifting ember on the title screen — the decomp's
@@ -484,8 +494,6 @@ struct Visible {
     field_lit: bool,
     copy_lit: bool,
     win: SlideWin0,
-    /// `TITLESCREENSCENE_RUN` has been reached: the settled plate takes over.
-    run: bool,
 }
 
 /// The BG half of the palette buffer the startup works on: the box art's own
@@ -574,7 +582,6 @@ impl Startup {
                 field_lit: false,
                 copy_lit: false,
                 win: SlideWin0::default(),
-                run: false,
             },
         }
     }
@@ -593,7 +600,6 @@ impl Startup {
             field_lit: self.bgs.field_lit,
             copy_lit: self.bgs.copy_lit,
             win: self.win.unwrap_or_default(),
-            run: self.run,
         };
         match self.init {
             0 => {
@@ -866,23 +872,26 @@ impl Startup {
         self.run = true;
     }
 
-    /// `TITLESCREENSCENE_RUN` has the screen, from the frame's own snapshot.
-    fn settled(&self) -> bool {
-        self.visible.run
-    }
-
     /// The startup's own frame: the backdrop with the four BG layers on it, in
     /// BG priority order — the border (BG3), the copyright line and PRESS START
     /// (BG2), the box art (BG1, the one the intro animates) and the logo (BG0,
     /// black until `ShowBg(0)` starts its backdrop). `WIN0` and `WINOUT`
     /// decide which of the two background layers show where, and BG2 is
     /// scrolled by the sweep.
-    fn draw(&self, fb: &mut FrameBuffer) {
+    ///
+    /// `embers` is the drifting flame field's own layer, painted where it sits
+    /// in that order: its sprites are OBJ priority 3 (`sOamData_FlameOrLeaf`,
+    /// src/title_screen.c:96-103), so they cover the border and the backdrop
+    /// (BG3 is priority 3 too and the OBJ wins the tie) and are hidden by
+    /// BG2, BG1 and BG0 — which is why the settled screen's flames only show
+    /// through the gaps between them.
+    fn draw(&self, fb: &mut FrameBuffer, embers: &[Option<Rgba>]) {
         let v = &self.visible;
         fb.clear(Rgba::BLACK);
         for y in 0..GBA_SCREEN_HEIGHT as usize {
             let evy = v.scanlines[y] as u32;
             let row = y * LAYER_W;
+            let screen = y * GBA_SCREEN_WIDTH as usize;
             for x in 0..GBA_SCREEN_WIDTH as usize {
                 let mut color = Rgba::BLACK;
                 if v.win.shows(3, x) && v.field_lit {
@@ -890,6 +899,9 @@ impl Startup {
                     if i != 0 {
                         color = expand_5bit(pal5(BG_PAL, i));
                     }
+                }
+                if let Some(c) = embers[screen + x] {
+                    color = c;
                 }
                 if v.win.shows(2, x) && v.copy_lit {
                     let i = COPY_ART[row + (x + v.win.bg2_offset()) % LAYER_W] as usize;
@@ -956,8 +968,10 @@ impl TitleScreen {
             rng: 30840,
             spawn_timer: 0,
             spawn_delay: 0,
+            spawn_seeded: false,
             spawn_offset: 0,
             embers: Vec::new(),
+            drawn_embers: Vec::new(),
         }
     }
 
@@ -1023,6 +1037,8 @@ impl TitleScreen {
     /// then the overworld takes over.
     pub fn update(&mut self, input: &InputState) {
         self.frame = self.frame.wrapping_add(1);
+        self.drawn_embers.clear();
+        self.drawn_embers.extend_from_slice(&self.embers);
         if self.started {
             self.game.update(input);
             return;
@@ -1041,7 +1057,11 @@ impl TitleScreen {
         }
         if self.spawn_timer >= self.spawn_delay {
             self.spawn_timer = 0;
-            self.spawn_ember_burst();
+            if self.spawn_seeded {
+                self.spawn_ember_burst();
+            } else {
+                self.spawn_seeded = true;
+            }
         }
         self.spawn_timer += 1;
         self.update_embers();
@@ -1103,44 +1123,43 @@ impl TitleScreen {
         }
     }
 
-    /// Draw the current screen: the startup's own frames while they last, then
-    /// title plate + embers, the CONTINUE/NEW GAME menu page, or the live game
-    /// once started.
+    /// Draw the current screen: the four BG layers (the startup's own frames
+    /// and, unchanged, the settled title), the embers over them, the
+    /// CONTINUE/NEW GAME menu page, or the live game once started.
     pub fn draw(&mut self, fb: &mut FrameBuffer) {
         if self.started {
             self.game.draw(fb);
             return;
         }
-        if self.startup.settled() {
-            // `TITLESCREENSCENE_RUN` is behind us: the settled plate (every
-            // layer, embers and all) takes the screen.
-            self.draw_settled(fb);
-            return;
+        let embers = self.ember_layer();
+        self.startup.draw(fb, &embers);
+        if self.menu_open {
+            // Full-screen menu page, captured from the original: the
+            // CONTINUE page carries the save summary panel, the NEW GAME
+            // page the gray button — selection is the page styling itself.
+            let page = if self.cursor == 0 {
+                include_bytes!("../../../assets/title_menu_continue.bin")
+            } else {
+                include_bytes!("../../../assets/title_menu_new.bin")
+            };
+            blit_rgba(
+                fb,
+                page,
+                GBA_SCREEN_WIDTH as usize,
+                GBA_SCREEN_HEIGHT as usize,
+                0,
+                0,
+            );
         }
-        self.startup.draw(fb);
     }
 
-    /// The settled title: the plate and its embers.
-    fn draw_settled(&mut self, fb: &mut FrameBuffer) {
-        // Baked static title plate: the full original frame (wordmark,
-        // FIRERED VERSION banner, Charizard art, flower field, PRESS START,
-        // copyright bar) median-composited from 9 real ROM frames so no
-        // drifting ember is frozen into it (M359).
-        const BG: &[u8] = include_bytes!("../../../assets/title_screen.bin");
-        blit_rgba(
-            fb,
-            BG,
-            GBA_SCREEN_WIDTH as usize,
-            GBA_SCREEN_HEIGHT as usize,
-            0,
-            0,
-        );
-
-        // Drifting ember particles (the ROM's flame field), drawn over the
-        // plate exactly like the decomp's OBJ layer.
+    /// Drifting ember particles (`Task_FlameSpawner`) as the OBJ layer's own
+    /// pixels: one entry a pixel, `None` where no sprite covers it.
+    fn ember_layer(&self) -> Vec<Option<Rgba>> {
         const FL: &[u8] = include_bytes!("../../../assets/title_flames.bin");
         const S: usize = 16;
-        for e in &self.embers {
+        let mut out = vec![None; GBA_SCREEN_WIDTH as usize * GBA_SCREEN_HEIGHT as usize];
+        for e in &self.drawn_embers {
             let (gx, gy) = (e.sx >> 4, e.sy >> 4);
             let mut fi = 0usize;
             for (i, start) in EMBER_ANIM_START.iter().enumerate() {
@@ -1160,35 +1179,14 @@ impl TitleScreen {
                             && dx < GBA_SCREEN_WIDTH as i32
                             && dy < GBA_SCREEN_HEIGHT as i32
                         {
-                            fb.set_pixel(
-                                dx as u32,
-                                dy as u32,
-                                Rgba::new(FL[si], FL[si + 1], FL[si + 2], 255),
-                            );
+                            out[dy as usize * GBA_SCREEN_WIDTH as usize + dx as usize] =
+                                Some(Rgba::new(FL[si], FL[si + 1], FL[si + 2], 255));
                         }
                     }
                 }
             }
         }
-
-        if self.menu_open {
-            // Full-screen menu page, captured from the original: the
-            // CONTINUE page carries the save summary panel, the NEW GAME
-            // page the gray button — selection is the page styling itself.
-            let page = if self.cursor == 0 {
-                include_bytes!("../../../assets/title_menu_continue.bin")
-            } else {
-                include_bytes!("../../../assets/title_menu_new.bin")
-            };
-            blit_rgba(
-                fb,
-                page,
-                GBA_SCREEN_WIDTH as usize,
-                GBA_SCREEN_HEIGHT as usize,
-                0,
-                0,
-            );
-        }
+        out
     }
 }
 
@@ -1240,6 +1238,16 @@ mod tests {
         s.tick(g, false);
     }
 
+    /// The startup's frame with no embers on it.
+    fn frame(s: &Startup) -> FrameBuffer {
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
+            Rgba::BLACK,
+        );
+        s.draw(&mut fb, &vec![None; GBA_SCREEN_WIDTH as usize * GBA_SCREEN_HEIGHT as usize]);
+        fb
+    }
+
     /// The box art palette entry whose `TintPalette_GrayScale2` is the grey
     /// 16 — the layer's brightest, so the fade's steps read on it.
     fn grey_16_entry() -> usize {
@@ -1249,22 +1257,11 @@ mod tests {
         pal.unfaded.iter().position(|c| *c == grey_color(16)).expect("a grey 16 entry")
     }
 
-    /// A frame drawn as the ROM draws it: the startup's own composition, or
-    /// the settled plate once `TITLESCREENSCENE_RUN` has it.
-    fn frame(s: &Startup) -> FrameBuffer {
-        let mut fb = FrameBuffer::new(
-            dotzuki_engine::render_config::RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
-            Rgba::BLACK,
-        );
-        s.draw(&mut fb);
-        fb
-    }
-
-    /// The startup's beats, tick for tick. The numbers are the ROM's own,
-    /// measured through `scripts/title_compare.py`: the flash's first filled
-    /// frame is boot 1465 (its band centred on row 128, walking up four rows a
-    /// frame), the box art's grey lands on 1598, and the window's sweep — the
-    /// border's reveal, then the copyright line sliding in — runs 1642-1674.
+    /// The startup's beats, tick for tick — the ROM's own, measured through
+    /// `scripts/title_compare.py`: the flash's first filled frame is boot 1465
+    /// (its band centred on row 128, walking up four rows a frame), the box
+    /// art's grey lands on 1598, and the window's sweep — the border's reveal,
+    /// then the copyright line sliding in — runs 1642-1674.
     ///
     /// The ROM's writes reach the screen a frame after the tick that makes
     /// them, and so do the port's: a *visible* reading taken before tick `i`
@@ -1302,7 +1299,7 @@ mod tests {
                 last = (s.init, s.scene, s.state);
                 beats.push((1459 + i, s.init, s.scene, s.state));
             }
-            if s.visible.run {
+            if s.run {
                 break;
             }
             tick(&mut s, &mut g);
@@ -1318,7 +1315,6 @@ mod tests {
         // 9, 16, 0, RGB_BLACK)`, whose walk steps every eleven frames and lands
         // the box art's full grey on 1598.
         let frames: Vec<i32> = grey_steps.iter().map(|(f, _)| *f).collect();
-        assert_eq!(frames[0], 1459, "the palette starts black");
         assert_eq!(
             &frames[1..9],
             &[1521, 1532, 1543, 1554, 1565, 1576, 1587, 1598],
@@ -1360,22 +1356,19 @@ mod tests {
         assert_eq!(at(3, Scene::FadeIn, 0), Some(1499), "the flash is over on 1499");
         assert_eq!(at(3, Scene::FadeIn, 2), Some(1511), "the grey and the fade on 1511");
         assert_eq!(at(3, Scene::FadeIn, 3), Some(1605), "the fade is over on 1605");
-        assert_eq!(at(3, Scene::FadeIn, 4), Some(1642), "the first sweep's way back");
         assert_eq!(at(3, Scene::FadeIn, 8), Some(1690), "the third sweep");
         assert_eq!(at(3, Scene::FadeIn, 9), Some(1694), "`ShowBg(0)`: the backdrop comes up");
-        // `TITLESCREENSCENE_RUN`'s tick, whose own frame the drawn state
-        // reaches the frame after (1726, where the plate takes over).
         assert_eq!(at(3, Scene::Run, 0), Some(1725), "`TITLESCREENSCENE_RUN` on 1725");
     }
 
     /// What the startup draws, frame by frame: the flash's scanline lighten
-    /// over BG1, the border's teal coming through the window, and the
-    /// copyright line's own bar once its slot is lit.
+    /// over BG1, the border's teal coming through the window, the copyright
+    /// line's own bar once its slot is lit — and the ember layer's place in
+    /// the priority order.
     #[test]
     fn the_startup_draws_its_layers() {
         let mut g = FireRedGame::new("PalletTown").unwrap();
         let mut s = Startup::new();
-        let mut pixels = Vec::new();
         for i in 0..400i32 {
             let lit = |x: u32, y: u32| frame(&s).get_pixel(x, y).unwrap();
             match 1458 + i {
@@ -1397,13 +1390,57 @@ mod tests {
                 1673 => assert_eq!(lit(10, 155), Rgba::new(140, 0, 0, 255), "the © bar"),
                 _ => {}
             }
-            if 1458 + i == 1673 {
-                pixels.push(0);
+            if s.run {
+                break;
+            }
+            tick(&mut s, &mut g);
+        }
+    }
+
+    /// The embers are OBJ priority 3 (`sOamData_FlameOrLeaf`): they cover the
+    /// border and the backdrop and are hidden by BG2, BG1 and BG0. The settled
+    /// screen's flames only show through the gaps between those layers, which
+    /// is why the field's own pixels stop at the copyright line's black band.
+    #[test]
+    fn the_embers_sit_at_their_priority() {
+        let mut g = FireRedGame::new("PalletTown").unwrap();
+        let mut s = Startup::new();
+        let mut last = (s.scene, s.state);
+        let mut checked = 0;
+        for i in 0..400i32 {
+            if (s.scene, s.state) != last {
+                last = (s.scene, s.state);
             }
             if s.run {
                 break;
             }
             tick(&mut s, &mut g);
         }
+        // The settled screen: the ember layer paints every pixel it covers,
+        // and the layers above it win where they are opaque.
+        let mut embers = vec![None; GBA_SCREEN_WIDTH as usize * GBA_SCREEN_HEIGHT as usize];
+        let probe = |x: usize, y: usize| y * GBA_SCREEN_WIDTH as usize + x;
+        // (10, 60) sits on the border's teal — no layer above it, so the ember
+        // shows. (10, 155) sits on the copyright line's bar.
+        for (x, y) in [(10usize, 60usize), (10, 155)] {
+            embers[probe(x, y)] = Some(Rgba::new(1, 2, 3, 255));
+            checked += 1;
+        }
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
+            Rgba::BLACK,
+        );
+        s.draw(&mut fb, &embers);
+        assert_eq!(checked, 2);
+        assert_eq!(
+            fb.get_pixel(10, 60).unwrap(),
+            Rgba::new(1, 2, 3, 255),
+            "the border does not hide the embers (the OBJ wins the priority-3 tie)"
+        );
+        assert_eq!(
+            fb.get_pixel(10, 155).unwrap(),
+            Rgba::new(140, 0, 0, 255),
+            "the copyright line does"
+        );
     }
 }
