@@ -692,6 +692,256 @@ pub struct PendingBall {
     pub safari: bool,
 }
 
+/// `B_EXPBAR_NUM_TILES * 8` (src/battle_interface.c:1851-1852): the exp strip
+/// is eight 8-px tiles wide.
+pub const EXP_BAR_PIXELS: i32 = 64;
+
+/// `Task_GiveExpWithExpBar`'s hold (src/battle_controller_player.c:1094-1097):
+/// the bar sits still for `tExpTask_frames < 13` — the beat `SE_EXP` plays
+/// over — before the first `MoveBattleBar`.
+pub const EXP_BAR_HOLD: u32 = 13;
+
+/// One pass of the exp bar's crawl, exactly as `battleBars[battlerId]`'s exp
+/// half holds it (src/battle_interface.c:581-588): `SetBattleBarStruct`'s
+/// three values plus the level the healthbox prints while the pass runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ExpPass {
+    /// `battleBars[].oldValue`: the exp already banked inside `level`.
+    pub old: u32,
+    /// `−battleBars[].receivedValue`: the exp this pass hands over (a
+    /// positive value fills the bar to the right).
+    pub gained: u32,
+    /// `battleBars[].maxValue`: the whole level's length in exp.
+    pub max: u32,
+    /// The level in the healthbox — the ROM redraws the level together with
+    /// the bar (`Task_UpdateLvlInHealthbox`), so the pass owns it.
+    pub level: u8,
+}
+
+/// One pass of the exp bar's crawl: the two player-controller tasks that
+/// drive `battleBars[battlerId]` (`Task_PrepareToGiveExpWithExpBar` /
+/// `Task_GiveExpWithExpBar`, src/battle_controller_player.c:1073-1131).
+///
+/// `MoveBattleBar` turns the pass into an increment —
+/// `increment = gained / (pixels the pass has to cover)`, so about one pixel
+/// per frame — and `CalcNewBarValue` walks `currValue` by it every frame until
+/// it reaches the pass's end, where the next call answers −1 (the task's own
+/// stop signal, and the frame the script's controller hands the battler back).
+/// A level shorter than the strip (`maxValue < 64`) takes the ROM's fractional
+/// branch instead, with `currValue` in Q_24_8.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExpBar {
+    pass: ExpPass,
+    /// `battleBars[].currValue` — exp, Q_24_8 while `max < 64`.
+    curr: i64,
+    /// `MoveBattleBar`'s own increment: exp points per frame.
+    increment: i64,
+    /// `tExpTask_frames`.
+    frames: u32,
+    /// `MoveBattleBar` has run at least once: the strip is the bar's own now.
+    /// Until then the healthbox still shows what it was showing when the pass
+    /// was banked — `SetBattleBarStruct` alone does not draw.
+    stepped: bool,
+    /// A gain banks its first pass before its own beat arrives (the record is
+    /// already settled, M824): the strip shows that pass from then on, and
+    /// nothing crawls until the beat replaces this with a ticking bar.
+    armed: bool,
+    /// `CalcNewBarValue` answered −1: the pass is over and the strip sits at
+    /// what it drew last.
+    pub done: bool,
+}
+
+impl ExpBar {
+    /// The gain's first pass, put up the moment the exp is banked
+    /// (`Cmd_getexp` case 2/3): the ROM's healthbox still shows the *pre-gain*
+    /// strip while the faint's own lines are up, so the bar holds that pass's
+    /// start — level included — until its beat arrives.
+    pub fn bank(pass: ExpPass) -> Self {
+        let mut bar = Self::start(pass);
+        bar.armed = true;
+        bar.done = true;
+        bar
+    }
+
+    /// Whether this bar is waiting for its own beat (`bank`).
+    pub fn armed(&self) -> bool {
+        self.armed
+    }
+
+    /// `Task_PrepareToGiveExpWithExpBar` + `MoveBattleBar`'s exp branch
+    /// (src/battle_controller_player.c:1073-1090,
+    /// src/battle_interface.c:1857-1876): `SetBattleBarStruct(max, old,
+    /// -gained)` and the increment the task then walks the bar by.
+    pub fn start(pass: ExpPass) -> Self {
+        let max = pass.max.max(1);
+        let old = pass.old.min(max);
+        let target = old.saturating_add(pass.gained).min(max);
+        // `GetReceivedValueInPixels` (:2135-2152): the pass's span in pixels.
+        let px = |v: u32| (v as i64 * EXP_BAR_PIXELS as i64) / max as i64;
+        let mut spent = (px(old) - px(target)).abs();
+        if spent == 0 {
+            spent = 1;
+        }
+        // `increment = abs(receivedValue / increment)` — truncating division
+        // like the ROM's `s32 / u16`.
+        let increment = (pass.gained as i64 / spent).abs();
+        // `CalcNewBarValue`'s `currValue == -32768` seeding (:1962-1968): the
+        // bar starts where the record is.
+        let curr = q_seed(max, old);
+        // …and its very first call already answers −1 when the pass has
+        // nowhere to go, which is the redraw `Task_UpdateLvlInHealthbox` runs
+        // after a level-up (`SetBattleBarStruct(max, 0, 0)`, drawn once and
+        // done) just as much as a bar that is somehow already full.
+        let done = if max < EXP_BAR_PIXELS as u32 {
+            target as i64 == (curr >> 8) && (curr & 0xFF) == 0
+        } else {
+            target as i64 == curr
+        };
+        Self {
+            pass,
+            curr,
+            increment,
+            frames: 0,
+            stepped: false,
+            armed: false,
+            done,
+        }
+    }
+
+    /// The level the healthbox prints while this bar is up.
+    pub fn level(&self) -> u8 {
+        self.pass.level
+    }
+
+    /// The pass's end (`newValue = oldValue - receivedValue`, clamped) — the
+    /// value the bar crawls to.
+    pub fn target(&self) -> u32 {
+        self.pass.old.saturating_add(self.pass.gained).min(self.pass.max)
+    }
+
+    /// One frame of `Task_GiveExpWithExpBar` (:1092-1131): hold 13 frames,
+    /// then `MoveBattleBar` once per frame.
+    pub fn tick(&mut self) {
+        if self.done {
+            return;
+        }
+        if self.frames < EXP_BAR_HOLD {
+            self.frames += 1;
+            return;
+        }
+        self.stepped = true;
+        if self.step() == -1 {
+            self.done = true;
+        }
+    }
+
+    /// `CalcNewBarValue` (src/battle_interface.c:1960-2032) — the exp bar
+    /// always fills to the right (`receivedValue < 0`), so only that half of
+    /// each branch is reachable. Returns the ROM's own value: −1 once the bar
+    /// has reached the pass's end, otherwise the value it just moved to.
+    fn step(&mut self) -> i64 {
+        let target = self.target() as i64;
+        if self.pass.max < EXP_BAR_PIXELS as u32 {
+            if target == (self.curr >> 8) && (self.curr & 0xFF) == 0 {
+                return -1;
+            }
+            // `incrementInQ = Q_24_8(maxValue) / totalPixels`.
+            let increment_in_q = ((self.pass.max as i64) << 8) / EXP_BAR_PIXELS as i64;
+            self.curr += increment_in_q;
+            let mut ret = self.curr >> 8;
+            if ret >= target {
+                self.curr = target << 8;
+                ret = target;
+            }
+            ret
+        } else {
+            if target == self.curr {
+                return -1;
+            }
+            self.curr += self.increment;
+            if self.curr > target {
+                self.curr = target;
+            }
+            self.curr
+        }
+    }
+
+    /// `CalcBarFilledPixels` (:2034-2078) plus `MoveBattleBarGraphically`'s
+    /// MAX_LEVEL rule (:1930-1938): how many of the strip's 64 pixels the bar
+    /// lights right now. Before the task's first `MoveBattleBar` the strip is
+    /// still the one the healthbox was drawn with, so the value it is heading
+    /// for must not colour it yet (the "at least one pixel" floor belongs to
+    /// the move, not to the banked pass).
+    pub fn filled_pixels(&self) -> i32 {
+        let target = if self.stepped { self.target() } else { self.pass.old };
+        filled_pixels(
+            self.pass.max,
+            self.curr,
+            target,
+            self.pass.level >= 100,
+        )
+    }
+}
+
+/// `CalcNewBarValue`'s `currValue == -32768` seeding (:1962-1968): the bar's
+/// value lives in Q_24_8 while the level is shorter than the strip and in
+/// plain exp otherwise.
+fn q_seed(max: u32, value: u32) -> i64 {
+    if max < EXP_BAR_PIXELS as u32 {
+        (value as i64) << 8
+    } else {
+        value as i64
+    }
+}
+
+/// `CalcBarFilledPixels` (:2034-2078): `currValue * totalPixels / maxValue`
+/// in the ROM's own integer arithmetic (Q_24_8 first while the level is
+/// shorter than the strip), with its floor — a bar that is heading somewhere
+/// but has not covered a whole pixel yet still lights the strip's first one
+/// (`if (numPixelsToFill == 0 && newValue > 0) filledPixels[0] = 1`).
+/// `curr` is the seeded bar value (`q_seed`), `target` the value it is
+/// heading for.
+///
+/// `MoveBattleBarGraphically` then blanks the whole strip at MAX_LEVEL
+/// (`if (level == MAX_LEVEL) filledPixels[i] = 0`), which the `max_level`
+/// flag carries.
+fn filled_pixels(max: u32, curr: i64, target: u32, max_level: bool) -> i32 {
+    if max_level {
+        return 0;
+    }
+    let max = max.max(1) as i64;
+    let left = if max < EXP_BAR_PIXELS as i64 {
+        (curr * EXP_BAR_PIXELS as i64 / max) >> 8
+    } else {
+        curr * EXP_BAR_PIXELS as i64 / max
+    };
+    if left == 0 && target > 0 {
+        return 1;
+    }
+    left.clamp(0, EXP_BAR_PIXELS as i64) as i32
+}
+
+/// The strip the healthbox shows when no gain is playing out:
+/// `UpdateHealthboxAttribute`'s HEALTHBOX_EXP_BAR block
+/// (src/battle_interface.c:1801-1812) banks `SetBattleBarStruct(maxExpBarValue,
+/// exp - currLevelExp, 0)` and `MoveBattleBar` answers −1 on its first call,
+/// leaving the record's own fill in the strip.
+pub fn exp_bar_rest_pixels(
+    growth: &firered_data::Growth,
+    species: &str,
+    level: u8,
+    exp: u32,
+) -> i32 {
+    if level >= 100 {
+        return 0;
+    }
+    let base = growth.exp_for_level(species, level);
+    let next = growth.exp_for_level(species, level + 1);
+    let max = next.saturating_sub(base);
+    let old = exp.saturating_sub(base);
+    filled_pixels(max, q_seed(max, old), old, false)
+}
+
 /// Which of the party-summary ball's four tiles a slot shows
 /// (CreatePartyStatusSummarySprites adds 0..3 to the gfx pointer): the plain
 /// ball, the empty slot, the statused ball and the fainted ball.
@@ -1009,6 +1259,24 @@ pub enum Step {
     /// ("Give a nickname to the\ncaptured {mon}?") — YES hands the caught mon
     /// to the field's naming screen once the battle is over.
     NicknameAsk,
+    /// One beat of the exp bar's own timeline (`MoveBattleBar`'s exp half with
+    /// the tasks around it): a pass of the crawl, the healthbox redraw a
+    /// level-up brings, or — for a mon that is not the one on screen — the
+    /// line alone.
+    ExpBar {
+        /// The line this beat prints, when the ROM prints one —
+        /// `sText_PkmnGainedEXP` with the award's first pass,
+        /// `STRINGID_PKMNGREWTOLV` with a level-up. `None` keeps the line that
+        /// is already up: the award prints once however many passes it takes.
+        text: Option<String>,
+        /// The pass the beat runs. `None` = no bar to move: a bench mon's
+        /// award is given silently (`Task_GiveExpToMon`'s first branch,
+        /// src/battle_controller_player.c:1032).
+        pass: Option<ExpPass>,
+        /// A level-up's beat: `playfanfare MUS_LEVEL_UP` rides it
+        /// (`BattleScript_LevelUp`, data/battle_scripts_1.s:3114).
+        level_up: bool,
+    },
     /// Battle ends.
     End(BattleOutcome),
 }
@@ -1440,6 +1708,14 @@ pub struct Battle {
     /// effectiveness tint) is armed when the step applies and starts when the
     /// strike's animation ends — the same beat the damage lands on.
     pending_hit: Option<(u32, bool)>,
+    /// The player's exp strip while a gain is playing out (`battleBars[]`,
+    /// src/battle_interface.c:1857-1884). `None` = the healthbox draws the
+    /// live record's own fill; `Some` = the drawn strip is the animation's,
+    /// and no press moves the script on until it lands
+    /// (`Task_GiveExpWithExpBar` owns the battler, battle_controller_player.c:
+    /// 1092-1131). A gain walks the bar once per level it passes through:
+    /// fill to the end, the level-up's own beat, then the new level's range.
+    pub exp_bar: Option<ExpBar>,
     /// Battle-side move chooser for Ether/PP-Up (FRLG opens the move
     /// selection menu in battle too): the bag item awaiting a slot pick.
     pp_choice: Option<String>,
@@ -2014,6 +2290,7 @@ impl Battle {
             hp_show: [None, None],
             strike_show_side: None,
             pending_hit: None,
+            exp_bar: None,
             player_move_info,
             pp_choice: None,
             sfx_log: Vec::new(),
@@ -2744,6 +3021,9 @@ impl Battle {
             return;
         }
         self.tick_hp_scroll();
+        // The exp strip crawls on its own clock (`Task_GiveExpWithExpBar`
+        // runs off `gTasks`, src/battle_controller_player.c:1092).
+        self.tick_exp_bar();
         // The low-HP beep follows the player's healthbar every frame
         // (`HandleLowHpMusicChange` runs off the bar's own animation).
         self.sync_low_hp_sound();
@@ -3440,9 +3720,17 @@ impl Battle {
             }
             BattlePhase::Resolving { t } => {
                 let t = *t;
-                if input.is_just_pressed(GbButton::A)
-                    || input.is_just_pressed(GbButton::B)
-                    || t > 60
+                // The exp bar's crawl is not skippable: `PlayerHandleExpUpdate`
+                // leaves the exp task owning the battler, so the script sits
+                // where it is until `Task_GiveExpWithExpBar` sees −1
+                // (src/battle_controller_player.c:1092-1131). Presses still
+                // count the beat's own clock — the ROM's line waits for one —
+                // they just cannot cut the bar short.
+                let crawling = matches!(&self.exp_bar, Some(bar) if !bar.done);
+                if !crawling
+                    && (input.is_just_pressed(GbButton::A)
+                        || input.is_just_pressed(GbButton::B)
+                        || t > 60)
                 {
                     self.script_pos += 1;
                     if self.script_pos >= self.script.len() {
@@ -3766,6 +4054,25 @@ impl Battle {
             }
         };
         let step = self.script[self.script_pos].clone();
+        // The exp strip belongs to the gain's own beats: every other step
+        // hands it back to the live record — the ROM redraws the whole
+        // healthbox on a switch, a send-out and whenever another element
+        // changes, and a bench mon's award has no bar of its own (`pass: None`
+        // beats count for nothing here). Two things keep it: the beat that is
+        // on screen, and a bar the gain has banked but not yet reached the beat
+        // of (`ExpBar::bank` — the record is already settled, M824, while the
+        // ROM's strip still shows the pass's own start under the faint's
+        // lines). Both only while a bar beat is really still to come, so a
+        // plan that never reaches its beats cannot leave one stuck up.
+        let beats_ahead = self.script[self.script_pos..]
+            .iter()
+            .any(|s| matches!(s, Step::ExpBar { pass: Some(_), .. }));
+        let keeps_bar = beats_ahead
+            && (matches!(step, Step::ExpBar { pass: Some(_), .. })
+                || self.exp_bar.as_ref().is_some_and(ExpBar::armed));
+        if !keeps_bar {
+            self.exp_bar = None;
+        }
         match &step {
             Step::Immobile { is_player, reason } => {
                 self.message = vec![who(*is_player, self), format!("{}!", reason)];
@@ -3947,6 +4254,26 @@ impl Battle {
             Step::ShowTextPage(first, second) => {
                 self.message = vec![first.clone(), second.clone()];
             }
+            Step::ExpBar { text, pass, level_up } => {
+                if let Some(text) = text {
+                    self.message = vec![text.clone(), String::new()];
+                }
+                if let Some(pass) = pass {
+                    self.exp_bar = Some(ExpBar::start(*pass));
+                    // `Task_PrepareToGiveExpWithExpBar` plays `SE_EXP` as it
+                    // banks the pass (src/battle_controller_player.c:1086-1088);
+                    // it is stopped again when the bar lands (`m4aSongNumStop`,
+                    // :1120).
+                    self.pending_sfx
+                        .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_EXP));
+                }
+                if *level_up {
+                    // `playfanfare MUS_LEVEL_UP` (data/battle_scripts_1.s:3114).
+                    self.pending_sfx.push(crate::sfx::SfxRequest::fanfare(
+                        firered_data::sfx::MUS_LEVEL_UP,
+                    ));
+                }
+            }
             Step::NicknameAsk => {
                 // `sText_GiveNicknameCaptured` (src/battle_message.c:477).
                 let who = self.enemy.display_name().to_string();
@@ -4099,6 +4426,82 @@ impl Battle {
             let macho = self.party[slot].held_item.as_deref() == Some("MACHO_BRACE");
             firered_data::growth::gain_evs(&mut self.party[slot].evs, &sp.ev_yield, macho);
             let name = self.party[slot].display_name().to_string();
+            let word = if award.boosted { "gained a boosted" } else { "gained" };
+            // `Cmd_getexp` case 3/4/5 with the controller's own tasks: the
+            // gain walks the party record a level at a time
+            // (`Task_GiveExpToMon` → `Task_PrepareToGiveExpWithExpBar` →
+            // `Task_GiveExpWithExpBar`, src/battle_controller_player.c:
+            // 1028-1131) — the bar runs to the end of the level the mon is in,
+            // `BattleScript_LevelUp` gets its own beat, and whatever is left
+            // starts the bar over at zero in the new range. The beats are
+            // built from the record as it stands *before* the grant, since
+            // that is what each pass's own `SetBattleBarStruct` reads.
+            //
+            // Only the mon that is actually out moves the bar: a bench mon's
+            // award (the EXP SHARE case) is given with the line alone
+            // (`Task_GiveExpToMon`'s first branch).
+            let bar_owner = slot == 0;
+            let mut beats = Vec::new();
+            let mut award_line = Some(format!("{name} {word}\n{} EXP. Points!", award.gained));
+            let species = self.party[slot].species.clone();
+            let mut level = self.party[slot].level;
+            let mut exp = self.party[slot].exp;
+            let mut remaining = award.gained;
+            while remaining > 0 && level < 100 {
+                let base = g.exp_for_level(&species, level);
+                let next = g.exp_for_level(&species, level + 1);
+                let max = next.saturating_sub(base);
+                let chunk = remaining.min(next.saturating_sub(exp));
+                if max == 0 || chunk == 0 {
+                    break;
+                }
+                let pass = ExpPass {
+                    old: exp.saturating_sub(base),
+                    gained: chunk,
+                    max,
+                    level,
+                };
+                // The gain's first pass goes up on the strip the moment the
+                // exp is banked: the ROM's healthbox is still the pre-gain
+                // one while the faint's own lines print, and this port settles
+                // the record at the faint (M824).
+                if bar_owner && beats.is_empty() {
+                    self.exp_bar = Some(ExpBar::bank(pass));
+                }
+                // The line goes up with the award's first pass (case 2 prints
+                // it, case 3 hands the bar over) and is not reprinted.
+                beats.push(Step::ExpBar {
+                    text: award_line.take(),
+                    pass: bar_owner.then_some(pass),
+                    level_up: false,
+                });
+                remaining -= chunk;
+                exp += chunk;
+                if exp < next {
+                    break;
+                }
+                // The level's own end (case 4, :3319-3324): the fanfare and
+                // the line, over the healthbox `Task_UpdateLvlInHealthbox` has
+                // just redrawn — the bar back at zero in the new level's range
+                // (`SetBattleBarStruct` with the level's length and nothing
+                // banked, which `MoveBattleBar` answers −1 on).
+                level += 1;
+                let level_max = g
+                    .exp_for_level(&species, level + 1)
+                    .saturating_sub(g.exp_for_level(&species, level));
+                beats.push(Step::ExpBar {
+                    text: Some(format!("{name} grew to level {level}!")),
+                    pass: bar_owner
+                        .then_some(ExpPass { old: 0, gained: 0, max: level_max, level }),
+                    level_up: true,
+                });
+            }
+            // A record with no room to walk (already past its level's own end,
+            // or a level with no range) still gets the ROM's line.
+            if let Some(t) = award_line {
+                beats.push(Step::ShowText(t));
+            }
+            steps.extend(beats);
             let result = g.grant_exp(&mut self.party[slot], award.gained, dex);
             if slot == 0 && self.player.hp > 0 {
                 // The active mon catches up with the record the way case 4's
@@ -4119,25 +4522,6 @@ impl Battle {
                     self.player.hp = (self.player.hp + gain).min(self.player.max_hp);
                 }
                 self.party[0].hp = self.player.hp;
-            }
-            // `PlaySE(SE_EXP)` rides the exp update (case 3's
-            // `BtlController_EmitExpUpdate`, src/battle_controller_player.c:1088).
-            self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_EXP));
-            let word = if award.boosted { "gained a boosted" } else { "gained" };
-            steps.push(Step::ShowText(format!(
-                "{name} {word}\n{} EXP. Points!",
-                award.gained
-            )));
-            if result.levels > 0 {
-                // `BattleScript_LevelUp`'s own line (:3319-3324) and the level
-                // fanfare (`playfanfare MUS_LEVEL_UP`, data/battle_scripts_1.s:3114).
-                self.pending_sfx.push(crate::sfx::SfxRequest::fanfare(
-                    firered_data::sfx::MUS_LEVEL_UP,
-                ));
-                steps.push(Step::ShowText(format!(
-                    "{name} grew to level {}!",
-                    result.level
-                )));
             }
             for mv in result.asks {
                 self.exp_learns.push((game_slot, mv));
@@ -11746,6 +12130,17 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         }
     }
 
+    /// One frame of the exp bar's crawl (`MoveBattleBar`'s exp branch, called
+    /// once per frame from `Task_GiveExpWithExpBar`,
+    /// src/battle_controller_player.c:1105). The finished bar stays up — it is
+    /// what the healthbox shows until the next beat replaces it or the strip
+    /// goes back to the live record.
+    fn tick_exp_bar(&mut self) {
+        if let Some(bar) = &mut self.exp_bar {
+            bar.tick();
+        }
+    }
+
     /// A consumed battle item burns the turn: the enemy strikes after.
     /// The item's own message stays up for the first resolving screen —
     /// apply_step_text only runs once the step advances (the decomp
@@ -13098,7 +13493,11 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                 draw_glyph_small(fb, 142 + player_dx + w, 76 + dy, code, gender_ink(code), ink_shadow);
             }
             // Same level field as the enemy (art 72..96 -> screen 198..222).
-            let lv = self.player.level.to_string();
+            // A gain's own beats carry the level the bar belongs to — the ROM
+            // redraws the level with the bar's reset
+            // (`Task_UpdateLvlInHealthbox` → `UpdateHealthboxAttribute`).
+            let level_shown = self.exp_bar.as_ref().map(|b| b.level()).unwrap_or(self.player.level);
+            let lv = level_shown.to_string();
             let lv_x = 198 + 5 * (3 - lv.len() as i32);
             draw_glyph_small(fb, lv_x + player_dx, 76 + dy, CHAR_LV_2, ink, ink_shadow);
             draw_text_small(fb, lv_x + 8 + player_dx, 76 + dy, &lv, ink, ink_shadow);
@@ -13139,19 +13538,26 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                 ink_shadow,
             );
             // EXP bar: art rows 32..40 -> screen y 104, x 158..222 (64 px).
-            // fill = (exp - expForLevel(level)) / (expForLevel(level+1) - ...)
-            // (UpdateHealthboxAttribute, battle_interface.c:1806-1812).
-            let growth = firered_data::Growth::load();
-            let level = self.player.level;
-            if level < 100 {
-                let base = growth.exp_for_level(&self.player.species, level);
-                let next = growth.exp_for_level(&self.player.species, level + 1);
-                if next > base {
-                    let frac = (self.player.exp.saturating_sub(base)) as f32 / (next - base) as f32;
-                    let filled = (64.0 * frac).round().clamp(0.0, 64.0) as i32;
-                    draw_exp_bar(fb, 158 + player_dx, 105 + dy, 64, filled);
+            // While a gain is playing out the strip is the animation's own
+            // value (`battleBars[]`, `MoveBattleBarGraphically`); otherwise it
+            // is the record's own fill of the level it is in
+            // (`UpdateHealthboxAttribute`'s HEALTHBOX_EXP_BAR block,
+            // battle_interface.c:1801-1812). Both go through the ROM's integer
+            // arithmetic (`CalcBarFilledPixels`), and both blank the strip at
+            // MAX_LEVEL.
+            let filled = match &self.exp_bar {
+                Some(bar) => bar.filled_pixels(),
+                None => {
+                    let growth = firered_data::Growth::load();
+                    exp_bar_rest_pixels(
+                        &growth,
+                        &self.player.species,
+                        self.player.level,
+                        self.player.exp,
+                    )
                 }
-            }
+            };
+            draw_exp_bar(fb, 158 + player_dx, 105 + dy, EXP_BAR_PIXELS, filled);
         }
 
         // The thrown ball itself (SpriteCB_ThrowBall_* positions).
@@ -16707,9 +17113,13 @@ pub(crate) fn blit_element(fb: &mut FrameBuffer, name: &str, x: i32, y: i32) {
     }
 }
 
-/// The player's EXP bar (singles only): 64 px = 8 tiles of the `exp_bar`
-/// element, each tile the segment filled k pixels from the left
-/// (B_EXPBAR_NUM_TILES, UpdateHealthboxAttribute's HEALTHBOX_EXP_BAR).
+/// The player's EXP bar (singles only — `UpdateHealthboxAttribute` skips
+/// HEALTHBOX_EXP_BAR whenever `IsDoubleBattle()`, and both doubles healthboxes
+/// are drawn without a strip): 64 px = 8 tiles of the `exp_bar` element, each
+/// tile the segment filled k pixels from the left (B_EXPBAR_NUM_TILES,
+/// UpdateHealthboxAttribute's HEALTHBOX_EXP_BAR). `filled_px` is what
+/// `CalcBarFilledPixels` worked out — the record's own fill at rest
+/// (`exp_bar_rest_pixels`) or the running bar's (`ExpBar::filled_pixels`).
 pub(crate) fn draw_exp_bar(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, filled_px: i32) {
     let Some(element) = firered_data::battle_bg::element("exp_bar") else { return };
     let tiles = (w / 8).max(1);
@@ -28483,6 +28893,441 @@ mod tests {
         assert!(
             halfway > at_level_start + 40,
             "halfway exp draws more bar ({halfway} vs {at_level_start})"
+        );
+    }
+
+    /// M844: the exp bar's own clock (`Task_GiveExpWithExpBar`,
+    /// src/battle_controller_player.c:1092-1131 over `MoveBattleBar`'s exp
+    /// branch, src/battle_interface.c:1857-1884): the strip sits still for
+    /// 13 frames — the beat `SE_EXP` plays over — and then crawls
+    /// `increment = gained / (pixels the pass covers)` exp points a frame,
+    /// which is the ROM's about-one-pixel-a-frame.
+    ///
+    /// Numbers pinned by hand for CHARMANDER's level 12 -> 13 (medium-slow:
+    /// 973 -> 1261, so the strip's 64 px span 288 exp) and the 39-exp award a
+    /// level-5 PIDGEY pays: `px(0) = 0` and `px(39) = 39 * 64 / 288 = 8`, so
+    /// `increment = 39 / 8 = 4`, ten steps to 39, and the strip lights
+    /// 0,0,0,0,0,0,0,0,0,0,0,0,0, 1,1,2,3,4,5,6,7,8,8 — the first step's `4`
+    /// exp is too little for a pixel of its own, so `CalcBarFilledPixels`'
+    /// floor (`numPixelsToFill == 0 && newValue > 0`) lights the strip's
+    /// first one instead, and the last step lands on the same 8 px.
+    #[test]
+    fn exp_bar_holds_thirteen_frames_then_crawls_a_pixel_a_frame() {
+        let mut bar = ExpBar::start(ExpPass { old: 0, gained: 39, max: 288, level: 12 });
+        let mut seen = Vec::new();
+        for _ in 0..24 {
+            bar.tick();
+            seen.push((bar.filled_pixels(), bar.done));
+        }
+        // 13 frames of hold, nothing drawn differently.
+        assert!(
+            seen[..13].iter().all(|&(px, done)| px == 0 && !done),
+            "the 13-frame hold: {:?}",
+            &seen[..13]
+        );
+        // …then one step a frame, the detect frame included.
+        assert_eq!(
+            &seen[13..],
+            &[
+                (1, false), (1, false), (2, false), (3, false), (4, false),
+                (5, false), (6, false), (7, false), (8, false), (8, false),
+                (8, true),
+            ],
+            "the crawl's own frames"
+        );
+        // A 14th call never comes: the task hands the battler back on the
+        // frame it sees −1.
+        bar.tick();
+        assert_eq!((bar.filled_pixels(), bar.done), (8, true));
+    }
+
+    /// M844: a pass that has nowhere to go is over on `MoveBattleBar`'s very
+    /// first call — that is the healthbox redraw a level-up gets
+    /// (`Task_UpdateLvlInHealthbox` → `UpdateHealthboxAttribute(HEALTHBOX_ALL)`
+    /// → `SetBattleBarStruct(maxExpBarValue, 0, 0)`), where the bar lands at
+    /// zero in the *new* level's range.
+    #[test]
+    fn exp_bar_at_rest_is_done_at_once() {
+        let bar = ExpBar::start(ExpPass { old: 0, gained: 0, max: 351, level: 13 });
+        assert!(bar.done, "nothing to move");
+        assert_eq!(bar.filled_pixels(), 0, "the new range's empty bar");
+        assert_eq!(bar.level(), 13);
+        // A level shorter than the strip takes the ROM's fractional branch,
+        // and its first call answers −1 the same way.
+        let small = ExpBar::start(ExpPass { old: 0, gained: 0, max: 19, level: 2 });
+        assert!(small.done);
+        assert_eq!(small.filled_pixels(), 0);
+    }
+
+    /// M844: the drawn strip is the animation's while a gain plays out, and
+    /// the gain walks the bar through a level-up the way the ROM does — the
+    /// message and the first pass together, the level-up's own beat with the
+    /// bar reset into the new range, then the rest of the award in it.
+    #[test]
+    fn exp_gain_walks_the_bar_through_a_level_up() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let c = chart();
+        let g = firered_data::Growth::load();
+        let party = vec![Mon::new(&d, "CHARMANDER", 12, &["SCRATCH"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 5, 3);
+        settle_intro(&mut b, &d, &c);
+        // One exp short of level 13, so the 39-exp award levels up and has 38
+        // to spare — the second pass, in the new level's range.
+        b.party[0].exp = g.exp_for_level("CHARMANDER", 13) - 1;
+        b.player.exp = b.party[0].exp;
+        b.enemy.hp = 1;
+        b.player.speed = 999; // the strike lands first
+        let steps = b.plan_turn(&d, &c, "SCRATCH");
+        let beats: Vec<(u8, u32, u32, u32, bool, Option<&str>)> = steps
+            .iter()
+            .filter_map(|s| match s {
+                Step::ExpBar { text, pass, level_up } => {
+                    let p = pass.expect("the mon on screen moves the bar");
+                    Some((p.level, p.old, p.gained, p.max, *level_up, text.as_deref()))
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            beats,
+            vec![
+                // `Task_PrepareToGiveExpWithExpBar` banks the last exp of
+                // level 12 (287 of 288) with the award's own line.
+                (12, 287, 1, 288, false, Some("CHARMANDER gained\n39 EXP. Points!")),
+                // The level lands: `BattleScript_LevelUp`'s line, and the
+                // healthbox redrawn with the bar empty in level 13's range
+                // (1261 -> 1612 = 351).
+                (13, 0, 0, 351, true, Some("CHARMANDER grew to level 13!")),
+                // What is left walks the new range, with the same line up.
+                (13, 0, 38, 351, false, None),
+            ],
+            "the award's own beats"
+        );
+        // The strip the healthbox draws, frame by frame (the beats are
+        // applied by the ordinary step clock; the important part here is what
+        // the bar itself does under them).
+        let element = firered_data::battle_bg::element("exp_bar").unwrap();
+        let full = element.tile(8);
+        let mid = (3 * 8) * 4;
+        let fill = [full[mid], full[mid + 1], full[mid + 2]];
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        let count = |fb: &FrameBuffer| {
+            let mut n = 0;
+            for y in 104..112 {
+                for x in 158..222 {
+                    let i = (y * SCREEN_W + x) as usize * 4;
+                    if fb.data[i..i + 3] == fill {
+                        n += 1;
+                    }
+                }
+            }
+            n
+        };
+        b.script = steps;
+        b.script_pos = 0;
+        b.phase = BattlePhase::Resolving { t: 0 };
+        b.apply_step_text();
+        let mut idle = InputState::new();
+        let first = b
+            .script
+            .iter()
+            .position(|s| matches!(s, Step::ExpBar { .. }))
+            .unwrap();
+        let mut strip = Vec::new();
+        let mut levels = Vec::new();
+        let mut pos = Vec::new();
+        for _ in 0..400 {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+            b.draw(&mut fb);
+            // The element's fill colour covers two pixel rows of each lit
+            // column, so the count is the strip's own pixels × 2.
+            strip.push(count(&fb) / 2);
+            levels.push(b.exp_bar.as_ref().map(|x| x.level()));
+            pos.push(b.script_pos);
+            if b.script_pos >= b.script.len() {
+                break;
+            }
+        }
+        let frame_of = |want: usize| pos.iter().position(|&p| p == want).expect("a step's frame");
+        // The strip is the pass's own start (287 of 288 exp -> 63 px) from the
+        // moment the gain is banked, and the beat's 13-frame hold leaves it
+        // there — the single exp the pass hands over takes it to 64 on the
+        // first step.
+        let beat = frame_of(first);
+        assert!(strip[..beat].iter().all(|&p| p == 63), "the pre-gain strip is the pass's start");
+        assert_eq!(levels[beat - 1], Some(12), "the level the pass belongs to");
+        assert!(
+            strip[beat..beat + 14].iter().all(|&p| p == 63),
+            "the hold: {:?}",
+            &strip[beat..beat + 14]
+        );
+        assert_eq!(strip[beat + 14], 64, "one pixel a frame into the last one");
+        // …and the level-up's beat: the bar back at zero, in level 13's range.
+        let level_beat = frame_of(first + 1);
+        assert_eq!(strip[level_beat], 0, "the new range starts empty");
+        assert_eq!(levels[level_beat], Some(13), "the level came with it");
+        let reset = level_beat;
+        // The second pass crawls 38 of 351 exp — 38 * 64 / 351 = 6 px — and
+        // the strip lands there (the steps' own clock keeps it up).
+        let last = strip[reset..].iter().copied().max().unwrap();
+        assert_eq!(last, 6, "the rest of the award: {:?}", &strip[reset..]);
+    }
+
+    /// M844: frame-for-frame against the ROM's own first battle. The capture
+    /// (/tmp/m844, an mGBA drive of Oak's lab from the saved action menu, a
+    /// screenshot a frame) reads the strip's fill straight off the frames:
+    ///
+    /// - the exp gain's beat at 27401, the strip still 0 px;
+    /// - 13 frames of nothing (27402-27414) — `Task_GiveExpWithExpBar`'s hold;
+    /// - 27415..27478: exactly one pixel a frame, 1 px to 64 px;
+    /// - 27479: the mon's level byte flips 5 -> 6 (the pass's −1 frame);
+    /// - 27502: the strip drops back to 0 — the redraw after the level-up's
+    ///   23-frame animation;
+    /// - 27789..27817: the leftover exp crawls 1 px .. 29 px, one a frame.
+    ///
+    /// The award is the ROM's own 70 ("CHARMANDER gained 70 EXP. Points!" on
+    /// the frame): SQUIRTLE's FRLG `expYield` is 66, so 66 * 5 / 7 = 47, and
+    /// a trainer battle's ×1.5 makes 70. CHARMANDER at level 5 holds 135 exp
+    /// of the level's 44 (135 -> 179), so the award fills the bar exactly once
+    /// and leaves 26 of level 6's 57.
+    #[test]
+    fn exp_bar_matches_the_roms_own_frames() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let c = chart();
+        let g = firered_data::Growth::load();
+        // The lab's starter: level 5, at the level's own entry.
+        let party = vec![Mon::new(&d, "CHARMANDER", 5, &["SCRATCH"])];
+        assert_eq!(g.exp_for_level("CHARMANDER", 5), 135);
+        assert_eq!(party[0].exp, 135);
+        let foe = Mon::new(&d, "SQUIRTLE", 5, &["TACKLE"]);
+        let mut b = Battle::new_trainer(&d, party, vec![foe], "RIVAL".into(), 3);
+        settle_intro(&mut b, &d, &c);
+        b.enemy.hp = 1;
+        b.player.speed = 999;
+        let steps = b.plan_turn(&d, &c, "SCRATCH");
+        let beats: Vec<(u8, u32, u32, u32, bool, Option<&str>)> = steps
+            .iter()
+            .filter_map(|s| match s {
+                Step::ExpBar { text, pass, level_up } => {
+                    let p = pass.expect("the mon on screen moves the bar");
+                    Some((p.level, p.old, p.gained, p.max, *level_up, text.as_deref()))
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            beats,
+            vec![
+                (5, 0, 44, 44, false, Some("CHARMANDER gained\n70 EXP. Points!")),
+                (6, 0, 0, 57, true, Some("CHARMANDER grew to level 6!")),
+                (6, 0, 26, 57, false, None),
+            ],
+            "the ROM's own award and the levels it walks"
+        );
+        let element = firered_data::battle_bg::element("exp_bar").unwrap();
+        let full = element.tile(8);
+        let mid = (3 * 8) * 4;
+        let fill = [full[mid], full[mid + 1], full[mid + 2]];
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        let count = |fb: &FrameBuffer| {
+            let mut n = 0;
+            for y in 104..112 {
+                for x in 158..222 {
+                    let i = (y * SCREEN_W + x) as usize * 4;
+                    if fb.data[i..i + 3] == fill {
+                        n += 1;
+                    }
+                }
+            }
+            n
+        };
+        b.script = steps;
+        b.script_pos = 0;
+        b.phase = BattlePhase::Resolving { t: 0 };
+        b.apply_step_text();
+        let mut idle = InputState::new();
+        // One frame at a time: the strip's own pixels, the step the script is
+        // parked on, and the level the box prints.
+        let first_beat = b
+            .script
+            .iter()
+            .position(|s| matches!(s, Step::ExpBar { .. }))
+            .unwrap();
+        let mut strip = Vec::new();
+        let mut pos = Vec::new();
+        for _ in 0..600 {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+            b.draw(&mut fb);
+            strip.push(count(&fb) / 2);
+            pos.push(b.script_pos);
+            if b.script_pos >= b.script.len() {
+                break;
+            }
+        }
+        let frame_of = |want: usize| pos.iter().position(|&p| p == want).expect("a step's frame");
+        // The strip is still the pre-gain one — empty — while the faint's own
+        // lines print (the ROM's own 27380..27400 read 0 px).
+        let beat = frame_of(first_beat);
+        assert!(
+            strip[..beat].iter().all(|&p| p == 0),
+            "nothing before the exp message: {:?}",
+            &strip[..beat]
+        );
+        // The beat applies: the message, and 13 frames of hold — the ROM's
+        // 27402..27414 — before the first pixel.
+        assert!(beat > 0, "the faint's lines come first");
+        assert_eq!(strip[beat], 0, "the banked pass starts where the record is");
+        assert_eq!(
+            &strip[beat + 1..beat + 14],
+            &[0i32; 13],
+            "the 13-frame hold"
+        );
+        // …then exactly one pixel a frame to the far end: the ROM's
+        // 27415..27478, one line.
+        assert_eq!(
+            &strip[beat + 14..beat + 78],
+            &(1..=64i32).collect::<Vec<_>>()[..],
+            "one pixel a frame into the level's end"
+        );
+        // The level-up's beat: the strip back at zero in the new range. (The
+        // ROM spends 23 more frames on the mon's level-up animation before
+        // its redraw; this port has no such animation yet, so its beat comes
+        // with the step clock — what matters is the reset order.)
+        let level_beat = frame_of(first_beat + 1);
+        assert_eq!(
+            level_beat,
+            beat + 78,
+            "13 hold + 64 steps + the −1 frame, the ROM's 27401 -> 27479"
+        );
+        assert_eq!(strip[level_beat], 0, "the new range starts empty");
+        let beat_level = |i: usize| match &b.script[i] {
+            Step::ExpBar { text, pass, level_up } => {
+                (text.clone(), *pass, *level_up)
+            }
+            _ => panic!("step {i} is not an exp beat"),
+        };
+        assert_eq!(
+            beat_level(first_beat + 1),
+            (
+                Some("CHARMANDER grew to level 6!".to_string()),
+                Some(ExpPass { old: 0, gained: 0, max: 57, level: 6 }),
+                true,
+            ),
+            "the redraw's own beat"
+        );
+        // The second pass: 26 of level 6's 57 exp — the ROM's own 29 pixels,
+        // one a frame (27789..27817).
+        let second_beat = frame_of(first_beat + 2);
+        assert_eq!(
+            &strip[second_beat + 14..second_beat + 43],
+            &(1..=29i32).collect::<Vec<_>>()[..],
+            "the leftover exp's crawl {:?}",
+            &strip[second_beat..second_beat + 45]
+        );
+        assert_eq!(strip[second_beat + 43], 29, "…and it lands on the ROM's 29 px");
+    }
+
+    /// M844: a press cannot cut the bar short — the ROM's exp task owns the
+    /// battler until `Task_GiveExpWithExpBar` sees −1
+    /// (src/battle_controller_player.c:1092-1131), so the script waits for the
+    /// strip however hard A is mashed.
+    #[test]
+    fn exp_bar_is_not_skippable() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 12, &["SCRATCH"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 5, 3);
+        settle_intro(&mut b, &d, &c);
+        b.enemy.hp = 1;
+        b.player.speed = 999;
+        let steps = b.plan_turn(&d, &c, "SCRATCH");
+        b.script = steps;
+        b.script_pos = 0;
+        b.phase = BattlePhase::Resolving { t: 0 };
+        b.apply_step_text();
+        let mut input = InputState::new();
+        let mut a = InputState::new();
+        let mut frames = 0;
+        while !matches!(b.script[b.script_pos], Step::ExpBar { .. }) {
+            input.begin_frame();
+            b.update(&d, &c, &input);
+            frames += 1;
+            assert!(frames < 1000, "the win's lines never got to the exp");
+        }
+        assert_eq!(b.exp_bar.as_ref().map(|bar| bar.done), Some(false));
+        // Mash A for the whole crawl: the step must not move on until the bar
+        // has landed, and the bar must not lose a frame of its hold.
+        let pos = b.script_pos;
+        let mut ticks = 0;
+        while matches!(b.script[b.script_pos], Step::ExpBar { .. }) {
+            a.begin_frame();
+            a.press(GbButton::A);
+            b.update(&d, &c, &a);
+            a.release(GbButton::A);
+            ticks += 1;
+            assert!(ticks < 2000, "the bar never landed");
+            if let Some(bar) = &b.exp_bar {
+                // 13 frames of hold + one ExpBar tick each: the crawl's own
+                // clock ignores the presses.
+                if ticks > 40 {
+                    assert!(bar.done, "still crawling after {ticks} mashed frames");
+                }
+            }
+        }
+        assert!(b.script_pos > pos);
+        assert!(b.exp_bar.is_none(), "the next beat hands the strip back");
+    }
+
+    /// M844: only the mon that is actually out moves the bar. An EXP SHARE
+    /// award to the bench is given without touching the strip —
+    /// `Task_GiveExpToMon`'s first branch ("Give exp without moving the
+    /// expbar", src/battle_controller_player.c:1032-1067) — while the line
+    /// prints like any other and a level it buys still gets its own beat.
+    #[test]
+    fn exp_share_award_moves_no_bar() {
+        let d = dex();
+        let c = chart();
+        let mut party = vec![Mon::new(&d, "CHARMANDER", 12, &["SCRATCH"])];
+        let mut bench = Mon::new(&d, "RATTATA", 5, &["TACKLE"]);
+        bench.held_item = Some("EXP_SHARE".into());
+        party.push(bench);
+        let mut b = Battle::new(&d, party, "PIDGEY", 5, 3);
+        settle_intro(&mut b, &d, &c);
+        b.enemy.hp = 1;
+        b.player.speed = 999;
+        let steps = b.plan_turn(&d, &c, "SCRATCH");
+        let lines: Vec<String> = steps
+            .iter()
+            .filter_map(|s| match s {
+                Step::ExpBar { text: Some(t), .. } if t.contains("EXP. Points!") => Some(t.clone()),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            lines.iter().any(|t| t.contains("RATTATA")),
+            "the share's own line: {lines:?}"
+        );
+        let bars: Vec<Option<u8>> = steps
+            .iter()
+            .filter_map(|s| match s {
+                Step::ExpBar { pass, .. } => Some(pass.map(|p| p.level)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            bars,
+            vec![Some(12), None],
+            "the bench's award carries no pass (the active mon's own does)"
         );
     }
 
