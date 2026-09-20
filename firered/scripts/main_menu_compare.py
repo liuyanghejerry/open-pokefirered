@@ -86,11 +86,6 @@ GREY_WINDOW = (34, 56)
 # 才是白，所以白屏的第一帧是 X+4），再从 X 起逐帧比 35 帧。
 HANDOVER_SCAN = (1885, 1932)
 HANDOVER_FRAMES = 35
-# 下箭头光标那 10x12（16x16）的框：port 画的是**下箭头 tile 素材**
-# （`down_arrows` 的第一格），原作那颗是**精灵**素材（`sDoubleArrowTiles1` =
-# graphics/fonts/down_arrow_3.4bpp，src/text.c:53、:1316）——形状/相位差几像素，
-# 是 M593 那一层的老账（M851-B 也比出过 51 px）。这一层把它排除、另外报数。
-CURSOR_BOX = (222, 138, 240, 160)
 
 # flash 存档：4KiB 一扇区，页脚里 id/checksum/signature/counter。
 SECTOR_SIZE = 0x1000
@@ -637,7 +632,7 @@ def main() -> int:
             )
         )
 
-    # ── (d) 交棒那一段（门控，光标框除外）────────────────────────────────
+    # ── (d) 交棒那一段（门控）───────────────────────────────────────────
     if not args.skip_handover:
         lo, hi = HANDOVER_SCAN
         # 这一段走的是**无存档**那条路（菜单立刻执行 `StartNewGameScene`）：
@@ -685,9 +680,6 @@ def main() -> int:
             "rom_x": rom_x,
             "ours_x": ours_x,
             "frames_gated": HANDOVER_FRAMES,
-            "cursor_box_excluded": list(CURSOR_BOX),
-            "cursor_note": "Controls Guide 那颗下箭头：port 用 tile 素材、原作是精灵素材 "
-            "(down_arrow_3.4bpp)，形状差几像素（M593 的老账）",
             "rom_white_start": rom_white,
             "ours_white_start": ours_white,
         }
@@ -697,25 +689,18 @@ def main() -> int:
             require(rom_png.exists() and ours_png.exists(), f"第 {k} 帧的两边截图缺一张")
             a, b = q(rom_png), q(ours_png)
             d = ImageChops.difference(a, b)
-            x0, y0, x1, y1 = CURSOR_BOX
+            # 整屏门控 —— 文字光标那颗精灵也在里面（M853 换成了原作的
+            # `down_arrow_3.4bpp` 素材，相位与 OBJ 那一半的调色板都对齐了）。
             n = sum(
                 1
                 for y in range(160)
                 for x in range(240)
-                if (x < x0 or x >= x1 or y < y0 or y >= y1)
-                and d.getpixel((x, y)) != (0, 0, 0)
-            )
-            cursor = sum(
-                1
-                for y in range(y0, y1)
-                for x in range(x0, x1)
                 if d.getpixel((x, y)) != (0, 0, 0)
             )
             tier[str(k)] = {
                 "rom_label": rom_x + k,
                 "ours_frame": ours_x + k,
                 "diff_px": n,
-                "cursor_box_diff_px": cursor,
             }
             if n:
                 failures += 1
@@ -729,9 +714,6 @@ def main() -> int:
                         "ours_x": ours_x,
                         "offset": ours_x - rom_x,
                         "worst_frame_diff": max(tier[str(k)]["diff_px"] for k in range(HANDOVER_FRAMES)),
-                        "cursor_box_total": sum(
-                            tier[str(k)]["cursor_box_diff_px"] for k in range(HANDOVER_FRAMES)
-                        ),
                     }
                 }
             )

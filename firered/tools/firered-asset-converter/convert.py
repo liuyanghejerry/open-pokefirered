@@ -2587,6 +2587,20 @@ def extract_text_window(ref: Path, out_root: Path) -> None:
                   blits a 10x12 rect at source x = `sDownArrowYCoords[idx]`
                   (0, 16, 32, 16 — src/text.c:35) to the printer's pen, so the
                   four phases are the cells at x = 0, 16 and 32.
+      down_arrow_3.bin / down_arrow_4.bin
+                  the text-cursor *sprite*'s two sheets (`sDoubleArrowTiles1/2`,
+                  src/text.c:32-33 — graphics/fonts/down_arrow_3.png and
+                  down_arrow_4.png, one 16x16 4bpp cell each).
+                  `CreateTextCursorSprite` (:1313-1323) loads
+                  `sSpriteSheets_TextCursor[sheetId & 1]`, and all three call
+                  sites in the reference pass sheetId 0 (oak_speech.c:779 the
+                  Controls Guide, :968 the Pikachu page, field_specials.c:2488
+                  the braille slab) — **down_arrow_4 is never loaded**. Its
+                  colours are `gStandardMenuPalette` (src/new_menu_helpers.c:25)
+                  = the port's `text_codes::WINDOW_PALETTE`; the *shape* differs
+                  from the printer's `down_arrows` cells: this arrow sits on
+                  rows 3-8 of the 16x16 cell (the printer's 10x12 rects carry
+                  their own bob), and the sprite's `y2` is what moves it.
       std.bin     the *standard* window tiles (`gStdTextWindow_Gfx`,
                   src/text_window_graphics.c:31 — graphics/text_window/std.png,
                   24x24 = 9 8x8 4bpp tiles). `LoadStdWindowTiles` (:690) loads
@@ -2604,6 +2618,12 @@ def extract_text_window(ref: Path, out_root: Path) -> None:
     (dest / "signpost.bin").write_bytes(signpost)
     arrows = _png_4bpp(Image.open(ref / "graphics" / "fonts" / "down_arrows.png"))
     (dest / "down_arrows.bin").write_bytes(arrows)
+    # The text-cursor sprite's two sheets (see the docstring): 16x16 4bpp,
+    # one cell each. Sheet 1 is never loaded by the reference but is stored so
+    # the pair stays together.
+    for name in ("down_arrow_3", "down_arrow_4"):
+        cursor = _png_4bpp(Image.open(ref / "graphics" / "fonts" / f"{name}.png"))
+        (dest / f"{name}.bin").write_bytes(cursor)
     std = _png_4bpp(Image.open(ref / "graphics" / "text_window" / "std.png"))
     (dest / "std.bin").write_bytes(std)
     # The player's ten frame designs (`gUserFrames`, src/text_window_graphics.c:42):
@@ -3525,6 +3545,21 @@ def write_text_window_gen(gen_dir: Path, out_root: Path) -> None:
         "/// 4bpp cells. The waiting cursor's four phases take the 10x12 rect at",
         "/// source x = 0, 16, 32, 16 (`sDownArrowYCoords`).",
         f"pub const DOWN_ARROW_TILES: &[u8] = include_bytes!(\"{rel}/down_arrows.bin\");",
+        "",
+        "/// `sDoubleArrowTiles1`: `graphics/fonts/down_arrow_3.png` as one 16x16",
+        "/// 4bpp cell — the text-**cursor sprite**'s own art (`CreateTextCursorSprite`",
+        "/// → `LoadSpriteSheet(sSpriteSheets_TextCursor[sheetId & 1])`, src/text.c:52-57,",
+        "/// :1313-1323). The sprite's box is its centre plus `centerToCornerVec`",
+        "/// (-8, -8); `SpriteCB_TextCursor` (:1284-1311) bobs it through `y2`",
+        "/// (0, 1, 2, 1 — one step every 9 callbacks). Colours are",
+        "/// `gStandardMenuPalette` = `text_codes::WINDOW_PALETTE`.",
+        f"pub const TEXT_CURSOR_TILES: &[u8] = include_bytes!(\"{rel}/down_arrow_3.bin\");",
+        "",
+        "/// `sDoubleArrowTiles2`: `graphics/fonts/down_arrow_4.png` — the same",
+        "/// arrow in the alternate palette. **The reference never loads it**: all",
+        "/// three `CreateTextCursorSprite` call sites pass sheetId 0, so the port",
+        "/// has no drawing for it; the asset is kept so the pair stays together.",
+        f"pub const TEXT_CURSOR_ALT_TILES: &[u8] = include_bytes!(\"{rel}/down_arrow_4.bin\");",
         "",
         "/// `gStdTextWindow_Gfx`: `graphics/text_window/std.png` as 9 8x8 4bpp",
         "/// tiles — the map-name popup's own frame (`LoadStdWindowTiles`).",
