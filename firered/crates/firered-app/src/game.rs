@@ -23266,58 +23266,71 @@ money: 3000,
 
     /// Level-up / move / evolution pipeline for one mon with `gained` exp;
     /// returns (last notice, Nincada→Ninjask shell bonus due, queued
-    /// level-up learns, evolution target owed a scene).
+    /// level-up learns, evolution target owed a scene). The exp math itself
+    /// is shared with the battle's own faint step
+    /// (`Growth::grant_exp`, M824).
     fn apply_exp(
         mon: &mut firered_data::Mon,
         gained: u32,
         g: &firered_data::Growth,
         dex: &Pokedex,
     ) -> (Option<String>, bool, Vec<String>, Option<String>) {
-        mon.exp = mon.exp.saturating_add(gained);
-        let mut notice = None;
-        let mut shell = false;
-        let mut pending = Vec::new();
-        let mut evo = None;
-        while mon.level < 100 {
-            let next_needed = g.exp_for_level(&mon.species, mon.level + 1);
-            if mon.exp < next_needed {
-                break;
-            }
-            // A full moveset leaves the incoming move for the player
-            // (`gText_PkmnNeedsToReplaceMove` → the summary's
-            // `PSS_MODE_SELECT_MOVE`).
-            let (learned, asks) = g.apply_level_up_asking(mon, dex, mon.level + 1);
-            pending.extend(asks);
-            // FRLG friendship growth, once per level gained: +5 below 100,
-            // +3 below 200, +2 above (AdjustFriendship FRIENDSHIP_EVENT_*).
-            mon.friendship = (mon.friendship
-                + if mon.friendship < 100 {
-                    5
-                } else if mon.friendship < 200 {
-                    3
-                } else {
-                    2
-                })
-            .min(255);
-            if let Some(mv) = learned.last() {
-                notice = Some(format!("Learned {}!", mv));
-            }
-            if let Some(evolved) = g.evolve_normal_target(mon) {
-                // The shell bonus rides a NINCADA evolving into NINJASK
-                // (CreateShedinja: the evolved mon is copied as SHEDINJA).
-                shell = mon.species == "NINCADA" && evolved == "NINJASK";
-                // Not evolved here: `gLeveledUpInBattle` only banks the bit,
-                // and the scene plays after the battle (`TryEvolvePokemon`,
-                // src/battle_main.c:3882-3903). The species stays put until
-                // the scene confirms, so a B-cancel keeps the old form.
-                evo = Some(evolved);
+        let before = mon.species.clone();
+        let r = g.grant_exp(mon, gained, dex);
+        let notice = r.learned.last().map(|mv| format!("Learned {}!", mv));
+        // The shell bonus rides a NINCADA evolving into NINJASK
+        // (CreateShedinja: the evolved mon is copied as SHEDINJA).
+        let shell = before == "NINCADA" && r.evolves_to.as_deref() == Some("NINJASK");
+        // Not evolved here: `gLeveledUpInBattle` only banks the bit, and the
+        // scene plays after the battle (`TryEvolvePokemon`,
+        // src/battle_main.c:3882-3903). The species stays put until the scene
+        // confirms, so a B-cancel keeps the old form.
+        (notice, shell, r.asks, r.evolves_to)
+    }
+
+    /// Take up what a battle's own exp steps still owe (M824). The exp
+    /// itself landed at each faint — `Cmd_getexp` runs *inside* the battle,
+    /// which is why a lost fight keeps what was already earned — so what is
+    /// left is: the learn asks a full moveset could not take, the evolutions
+    /// the level-ups opened (`gLeveledUpInBattle` → `TryEvolvePokemon`, and
+    /// only on a won battle: `gBattleOutcome != B_OUTCOME_WON` skips them,
+    /// src/battle_main.c:3861-3903), and CreateShedinja's shell clone.
+    fn take_battle_exp(&mut self, b: &mut crate::battle::Battle, won: bool) {
+        let g = firered_data::Growth::load();
+        if let Some(i) = b.exp_shell.take().filter(|_| won) {
+            if self.party.len() < 6 {
+                let mut shed = self.party[i].clone();
+                g.evolve_to(&mut shed, &self.pokedex, "SHEDINJA");
+                shed.held_item = None;
+                self.party.push(shed);
+                self.notice =
+                    Some("An empty shell crumbled away! SHEDINJA joined the party!".into());
             }
         }
-        (notice, shell, pending, evo)
+        if won {
+            for (idx, from, to) in b.exp_evolutions.drain(..) {
+                if !self.pending_evolutions.iter().any(|(who, _, _)| *who == idx) {
+                    self.pending_evolutions.push((idx, from, to));
+                }
+            }
+        } else {
+            // A loss banks nothing: the bits die with the battle.
+            b.exp_evolutions.clear();
+        }
+        let learns = std::mem::take(&mut b.exp_learns);
+        let announce_first = self.pending_learns.is_empty();
+        for (n, (who, name)) in learns.into_iter().enumerate() {
+            self.pending_learns.push((who, name.clone()));
+            if announce_first && n == 0 {
+                self.announce_learn_ask(who, name);
+            }
+        }
     }
 
     /// The full Cmd_getexp economy (battle_script_commands.c:3113), replayed
-    /// per fainted foe after the battle: base `expYield*level/7`, split over
+    /// per fainted foe — the *doubles* battles still run it here, after the
+    /// fight (the singles engine grants the exp at each faint itself,
+    /// `Battle::grant_faint_exp`, M824). Base `expYield*level/7`, split over
     /// the ALIVE sent-in participants; while any EXP_SHARE holder exists the
     /// participant slice halves ((base/2)/participants) and every holder
     /// additionally earns (base/2)/holders even sitting out; then a LUCKY_EGG
@@ -23342,44 +23355,12 @@ money: 3000,
             // (src/battle_controller_player.c:1088).
             self.sfx.play(firered_data::sfx::SE_EXP);
             let base = g.exp_gain(sp.exp_yield, *level);
-            // Case 1: count alive participants and share holders.
-            let alive: Vec<usize> =
-                (0..self.party.len()).filter(|&i| self.party[i].hp > 0).collect();
-            let via_sent_in = alive
-                .iter()
-                .filter(|i| sent.contains(i))
-                .count()
-                .max(1);
-            let share_holders = alive
-                .iter()
-                .copied()
-                .filter(|&i| self.party[i].held_item.as_deref() == Some("EXP_SHARE"))
-                .collect::<Vec<_>>();
-            let (part_exp, share_exp) = if !share_holders.is_empty() {
-                ((base / 2 / via_sent_in as u32).max(1), (base / 2 / share_holders.len() as u32).max(1))
-            } else {
-                ((base / via_sent_in as u32).max(1), 0)
-            };
-            // Case 2: per recipient — participant slice + share slice, then
-            // the three ×150/100 boosts in decomp order.
+            let awards =
+                firered_data::battle::exp_awards(&self.party, base, sent, is_trainer);
             let mut shell_mon = None;
-            for (i, mon) in self.party.iter_mut().enumerate() {
-                let participant = sent.contains(&i);
-                let shares = mon.held_item.as_deref() == Some("EXP_SHARE");
-                if (!participant && !shares) || mon.hp == 0 || mon.level >= 100 {
-                    continue;
-                }
-                let mut value = if participant { part_exp } else { 0 }
-                    + if shares { share_exp } else { 0 };
-                if mon.held_item.as_deref() == Some("LUCKY_EGG") {
-                    value = value * 150 / 100;
-                }
-                if is_trainer {
-                    value = value * 150 / 100;
-                }
-                if mon.traded {
-                    value = value * 150 / 100;
-                }
+            for award in awards {
+                let i = award.slot;
+                let mon = &mut self.party[i];
                 // MonGainEVs runs at the exp message (case 2), before the
                 // level-up: this battle's EVs count toward its level-ups.
                 firered_data::growth::gain_evs(
@@ -23389,7 +23370,7 @@ money: 3000,
                 );
                 let before_level = mon.level;
                 let before_species = mon.species.clone();
-                let (note, shell, asks, evo) = Self::apply_exp(mon, value, &g, dex);
+                let (note, shell, asks, evo) = Self::apply_exp(mon, award.gained, &g, dex);
                 if mon.level > before_level {
                     // `fanfare MUS_LEVEL_UP` (data/battle_scripts_1.s:3114).
                     self.sfx.fanfare(firered_data::sfx::MUS_LEVEL_UP);
@@ -56244,6 +56225,181 @@ mod tests {
         assert!(g.bag.count("HP_UP") == 1, "not consumed");
     }
 
+    /// M824: `Cmd_getexp` runs at the *faint*, inside the battle — a trainer
+    /// fight's first mon pays out while the second is still to come, and the
+    /// message is the ROM's own line ("X gained N EXP. Points!").
+    #[test]
+    fn battle_exp_lands_at_the_faint() {
+        let mut g = game_on("Route1", 10, 6);
+        let gr = firered_data::Growth::load();
+        let before = g.party[0].exp;
+        // BUG_CATCHER_RICK fields WEEDLE 6 + CATERPIE 6.
+        g.start_trainer_battle("BUG_CATCHER_RICK");
+        assert!(g.battle.is_some(), "the fight starts");
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        // Drop the first foe and let the turn play out one step at a time.
+        if let Some(b) = g.battle.as_mut() {
+            b.debug_weaken_enemies(1);
+        }
+        choose_move(&mut g, 0);
+        let mut exp_msg = None;
+        for _ in 0..400 {
+            input.begin_frame();
+            input.press(GbButton::A);
+            g.update(&input);
+            input.release(GbButton::A);
+            if let Some(b) = g.battle.as_ref() {
+                if b.message.iter().any(|m| m.contains("EXP. Points!")) {
+                    exp_msg = Some(b.message.clone());
+                    break;
+                }
+            } else {
+                break;
+            }
+        }
+        let exp_msg = exp_msg.expect("the exp message shows in the battle's own box");
+        let expected = gr.exp_gain(g.pokedex.species("WEEDLE").unwrap().exp_yield, 6) * 150 / 100;
+        let b = g.battle.as_ref().unwrap();
+        assert_eq!(
+            b.debug_party_exp(0) - before,
+            expected,
+            "the exp is already on the battle's own record: {:?}",
+            exp_msg
+        );
+        assert!(
+            exp_msg[0].contains("gained") || exp_msg[1].contains("gained"),
+            "the ROM's own line: {exp_msg:?}"
+        );
+        // …and the second foe is still there: the fight goes on.
+        assert!(
+            g.battle.as_ref().map(|b| b.enemy.species.as_str()) == Some("CATERPIE"),
+            "the next mon is out"
+        );
+        run_battle_to_completion(&mut g);
+    }
+
+    /// …and a *lost* battle keeps what was already earned: the exp landed at
+    /// the faint, so only the evolutions wait for a won battle
+    /// (`TryEvolvePokemon`'s `gBattleOutcome != B_OUTCOME_WON` gate).
+    #[test]
+    fn a_lost_battle_keeps_the_exp_it_earned() {
+        let mut g = game_on("Route1", 10, 6);
+        let before = g.party[0].exp;
+        g.start_trainer_battle("BUG_CATCHER_RICK");
+        assert!(g.battle.is_some(), "the fight starts");
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        if let Some(b) = g.battle.as_mut() {
+            // Only the *first* foe is on its last legs: the second one has to
+            // be able to finish the player off.
+            b.enemy.hp = 1;
+        }
+        // Mash through the win's boxes until the second mon is out: the exp
+        // for the first is already banked.
+        let mut gained = 0;
+        for _ in 0..400 {
+            input.begin_frame();
+            input.press(GbButton::A);
+            g.update(&input);
+            input.release(GbButton::A);
+            let Some(b) = g.battle.as_ref() else { break };
+            gained = b.debug_party_exp(0) - before;
+            if gained > 0 && b.enemy.species == "CATERPIE" {
+                break;
+            }
+        }
+        assert!(gained > 0, "the first foe paid out");
+        // Hand the rest to the foe: a one-HP, slow lead against a foe that
+        // cannot be knocked out in one hit and hits back far too hard — with
+        // no backup behind it (the starter is the whole party), the fight is
+        // lost.
+        if let Some(b) = g.battle.as_mut() {
+            b.enemy.max_hp = 300;
+            b.enemy.hp = 300;
+            b.enemy.attack = 200;
+            b.player.hp = 1;
+            b.player.speed = 1;
+        }
+        run_battle_to_completion(&mut g);
+        assert_eq!(g.battle_outcome, 2, "the fight was lost");
+        assert_eq!(
+            g.party[0].exp,
+            before + gained,
+            "a loss keeps the exp already earned"
+        );
+    }
+
+    /// M824: a level-up *inside* the battle banks what the field still owes —
+    /// the evolution (`gLeveledUpInBattle` → `TryEvolvePokemon`, and only on a
+    /// won battle) and the move a full moveset could not take.
+    #[test]
+    fn battle_level_ups_bank_the_evolution_and_the_learn_ask() {
+        let gr = firered_data::Growth::load();
+        // (a) CHARMANDER crosses its level-16 evolution mid-fight.
+        let mut g = game_on("Route1", 10, 6);
+        let mut mon = firered_data::Mon::new(
+            &g.pokedex,
+            "CHARMANDER",
+            15,
+            &["SCRATCH", "GROWL", "EMBER", "METAL_CLAW"],
+        );
+        mon.exp = gr.exp_for_level("CHARMANDER", 16) - 1;
+        g.party[0] = mon;
+        g.start_trainer_battle("BUG_CATCHER_RICK");
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        if let Some(b) = g.battle.as_mut() {
+            b.debug_weaken_enemies(1);
+        }
+        run_battle_to_completion(&mut g);
+        assert_eq!(g.party[0].level, 16, "the level came in the battle");
+        assert_eq!(
+            g.pending_evolutions,
+            vec![(0usize, "CHARMANDER".into(), "CHARMELEON".into())],
+            "the win banked the evolution"
+        );
+        drain_evolutions(&mut g);
+        assert_eq!(g.party[0].species, "CHARMELEON", "the scene played it out");
+
+        // (b) …and the move a full set cannot take waits for the summary.
+        let mut g2 = game_on("Route1", 10, 6);
+        let mut mon = firered_data::Mon::new(
+            &g2.pokedex,
+            "CHARMANDER",
+            18,
+            &["SCRATCH", "GROWL", "EMBER", "METAL_CLAW"],
+        );
+        mon.exp = gr.exp_for_level("CHARMANDER", 19) - 1;
+        g2.party[0] = mon;
+        g2.start_trainer_battle("BUG_CATCHER_RICK");
+        let mut input = InputState::new();
+        input.begin_frame();
+        g2.update(&input);
+        if let Some(b) = g2.battle.as_mut() {
+            b.debug_weaken_enemies(1);
+        }
+        run_battle_to_completion(&mut g2);
+        assert_eq!(g2.party[0].level, 19, "the level came in the battle");
+        assert_eq!(
+            g2.pending_learns,
+            vec![(0usize, "SMOKESCREEN".to_string())],
+            "the full moveset's move waits for the summary"
+        );
+        let m = g2.menu.as_ref().expect("the summary page is up");
+        assert_eq!(
+            m.move_select.as_ref().map(|s| s.name.as_str()),
+            Some("SMOKESCREEN")
+        );
+        assert!(
+            g2.party[0].moves.iter().all(|(n, _)| n != "SMOKESCREEN"),
+            "nothing placed yet"
+        );
+    }
+
     /// Winning a wild battle grants the defeated species' effortYield to
     /// every exp receiver (MonGainEVs) — RATTATA yields 1 SPEED.
     #[test]
@@ -59915,7 +60071,6 @@ impl FireRedGame {
                 // species first (wild catches skip exp entirely in Gen 3 —
                 // the ball scripts never run Cmd_getexp).
                 let caught_species = b.caught.as_ref().map(|c| c.species.clone());
-                let foes = b.fainted_enemies.clone();
                 let is_trainer = b.trainer_id.is_some();
                 // `gBattleOutcome` (battle_main.c: `gBattleOutcome = B_OUTCOME_*`
                 // when the battle resolves): the scripts' `GetBattleOutcome`
@@ -60025,7 +60180,7 @@ impl FireRedGame {
                             self.open_caught_mon_naming();
                         }
                     } else {
-                        self.grant_exp_from_foes(&foes, is_trainer);
+                        self.take_battle_exp(&mut b, self.battle_outcome == 1);
                     }
                     return;
                 }
@@ -60093,7 +60248,9 @@ impl FireRedGame {
                         self.open_caught_mon_naming();
                     }
                 } else {
-                    self.grant_exp_from_foes(&foes, is_trainer);
+                    // The exp landed at each faint (`Cmd_getexp`, M824): the
+                    // field takes up the learns, the evolutions and the shell.
+                    self.take_battle_exp(&mut b, self.battle_outcome == 1);
                 }
                 // The victory theme: `PlayBGM(MUS_VICTORY_WILD)` on the wild
                 // win (src/battle_script_commands.c:3219) and

@@ -1837,8 +1837,18 @@ pub struct Battle {
     /// sent_in[battle slot]: the mon entered battle (exp participants).
     pub sent_in: Vec<bool>,
     /// Every fainted enemy as (species, level, sent-in game slots snapshot)
-    /// — Cmd_getexp runs per faint; the overworld replays the exp per foe.
+    /// — Cmd_getexp runs per faint (M824: the exp lands here, in the battle).
     pub fainted_enemies: Vec<(String, u8, Vec<usize>)>,
+    /// A full moveset could not take the level-up move: the ask waits for the
+    /// field (`(game slot, move)`, the summary's `PSS_MODE_SELECT_MOVE`).
+    pub exp_learns: Vec<(usize, String)>,
+    /// The evolutions the level-ups opened, `(game slot, from, to)`: the
+    /// field plays them after the battle (`TryEvolvePokemon`) and only on a
+    /// win.
+    pub exp_evolutions: Vec<(usize, String, String)>,
+    /// The game slot a NINCADA→NINJASK evolution rode (CreateShedinja's shell
+    /// clone, granted by the field on a won battle).
+    pub exp_shell: Option<usize>,
 }
 
 /// The running ball animation's choreography + SFX plan, for the
@@ -2172,6 +2182,9 @@ impl Battle {
             origin: Vec::new(),
             sent_in: Vec::new(),
             fainted_enemies: Vec::new(),
+            exp_learns: Vec::new(),
+            exp_evolutions: Vec::new(),
+            exp_shell: None,
             weather: 0,
             weather_turns: 0,
             weather_permanent: false,
@@ -2295,6 +2308,17 @@ impl Battle {
     #[cfg(test)]
     pub fn debug_party_backup_hp(&self) -> u16 {
         self.party.get(1).map(|m| m.hp).unwrap_or(0)
+    }
+
+    /// The battle copy's own party record (the exp lands there, M824).
+    #[cfg(test)]
+    pub fn debug_party_exp(&self, slot: usize) -> u32 {
+        self.party.get(slot).map(|m| m.exp).unwrap_or(0)
+    }
+
+    #[cfg(test)]
+    pub fn debug_party_level(&self, slot: usize) -> u8 {
+        self.party.get(slot).map(|m| m.level).unwrap_or(0)
     }
 
     #[cfg(test)]
@@ -4020,10 +4044,9 @@ impl Battle {
         }
     }
 
-    /// Record a fainted enemy for the post-battle exp replay (Cmd_getexp
-    /// runs per faint): species, level, and which game slots had entered
-    /// battle by this point. Called at plan time before any queue refill
-    /// replaces `enemy`.
+    /// Record a fainted enemy: species, level, and which game slots had
+    /// entered battle by this point. Called at plan time before any queue
+    /// refill replaces `enemy`.
     fn note_enemy_fainted(&mut self) {
         let sent: Vec<usize> = (0..self.party.len())
             .filter(|s| self.sent_in[*s])
@@ -4031,6 +4054,114 @@ impl Battle {
             .collect();
         self.fainted_enemies
             .push((self.enemy.species.clone(), self.enemy.level, sent));
+    }
+
+    /// `Cmd_getexp` (src/battle_script_commands.c:3113-3230) at the faint: the
+    /// exp lands *inside* the battle, on the party record
+    /// (`gPlayerParty[i]`, the same object the overworld owns), one recipient
+    /// at a time, each with the ROM's own line. A level-up refreshes the
+    /// battle mon's copy from the party record the way case 4's block does
+    /// (`gBattleMons[0]`, :3319-3337: level, HP, max HP and the five stats) so
+    /// the rest of the fight sees the new numbers.
+    ///
+    /// A level-up also banks what the field still owes: the evolution bits
+    /// (`gLeveledUpInBattle` — `TryEvolvePokemon` plays them after the battle
+    /// and only on a win) and the moves a full moveset could not take. Returns
+    /// the message steps (the ROM prints them through the battle's own boxes).
+    fn grant_faint_exp(&mut self, dex: &Pokedex) -> Vec<Step> {
+        let mut steps = Vec::new();
+        let Some((species, level, _)) = self.fainted_enemies.last().cloned() else {
+            return steps;
+        };
+        let Some(sp) = dex.species(&species) else { return steps };
+        let g = firered_data::Growth::load();
+        // `sent_in` is per battle slot; the awards come back in the same space.
+        let sent_slots: Vec<usize> =
+            (0..self.party.len()).filter(|s| self.sent_in[*s]).collect();
+        let base = g.exp_gain(sp.exp_yield, level);
+        let awards = firered_data::battle::exp_awards(
+            &self.party,
+            base,
+            &sent_slots,
+            self.is_trainer,
+        );
+        for award in awards {
+            let slot = award.slot;
+            let game_slot = self.origin.get(slot).copied().unwrap_or(slot);
+            // The active slot's battle copy is the live one (the party row
+            // only catches up on a switch or at the end): bring it down first
+            // so the exp lands on current HP.
+            if slot == 0 {
+                self.party[0].hp = self.player.hp;
+                self.party[0].status = Some(self.player_status);
+            }
+            // `MonGainEVs` rides the exp message (case 2, :3213).
+            let macho = self.party[slot].held_item.as_deref() == Some("MACHO_BRACE");
+            firered_data::growth::gain_evs(&mut self.party[slot].evs, &sp.ev_yield, macho);
+            let name = self.party[slot].display_name().to_string();
+            let result = g.grant_exp(&mut self.party[slot], award.gained, dex);
+            if slot == 0 && self.player.hp > 0 {
+                // The active mon catches up with the record the way case 4's
+                // own block does (`gBattleMons[0]`, :3319-3337): the new
+                // level, the fresh HP and the max-HP gain.
+                //
+                // Its five *stats* are deliberately left alone: the ROM keeps
+                // one object per mon, while this port's battle mon is a copy
+                // the debug tooling and the tests boost (a refresh would wipe
+                // those), so the stat gains take effect at the battle's end
+                // when `finish` writes the record back. The level and the HP
+                // gain — what a mid-battle level-up is felt as — do land here.
+                self.player.level = self.party[0].level;
+                self.player.exp = self.party[0].exp;
+                if self.party[0].max_hp > self.player.max_hp {
+                    let gain = self.party[0].max_hp - self.player.max_hp;
+                    self.player.max_hp = self.party[0].max_hp;
+                    self.player.hp = (self.player.hp + gain).min(self.player.max_hp);
+                }
+                self.party[0].hp = self.player.hp;
+            }
+            // `PlaySE(SE_EXP)` rides the exp update (case 3's
+            // `BtlController_EmitExpUpdate`, src/battle_controller_player.c:1088).
+            self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_EXP));
+            let word = if award.boosted { "gained a boosted" } else { "gained" };
+            steps.push(Step::ShowText(format!(
+                "{name} {word}\n{} EXP. Points!",
+                award.gained
+            )));
+            if result.levels > 0 {
+                // `BattleScript_LevelUp`'s own line (:3319-3324) and the level
+                // fanfare (`playfanfare MUS_LEVEL_UP`, data/battle_scripts_1.s:3114).
+                self.pending_sfx.push(crate::sfx::SfxRequest::fanfare(
+                    firered_data::sfx::MUS_LEVEL_UP,
+                ));
+                steps.push(Step::ShowText(format!(
+                    "{name} grew to level {}!",
+                    result.level
+                )));
+            }
+            for mv in result.asks {
+                self.exp_learns.push((game_slot, mv));
+            }
+            if let Some(to) = result.evolves_to {
+                let from = if self.party[slot].species != to {
+                    self.party[slot].species.clone()
+                } else {
+                    String::new()
+                };
+                // `gLeveledUpInBattle |= gBitTable[i]` — the bit is what
+                // `TryEvolvePokemon` walks, one scene per leveled-up mon.
+                if !self.exp_evolutions.iter().any(|(who, _, _)| *who == game_slot) {
+                    if !from.is_empty() {
+                        // CreateShedinja rides a NINCADA becoming NINJASK.
+                        if from == "NINCADA" && to == "NINJASK" {
+                            self.exp_shell = Some(game_slot);
+                        }
+                        self.exp_evolutions.push((game_slot, from, to));
+                    }
+                }
+            }
+        }
+        steps
     }
 
     pub fn try_switch_with(&mut self, idx: usize, keep_buffs: bool) -> Result<(), String> {
@@ -8147,6 +8278,8 @@ impl Battle {
                     b.enemy.hp = 0;
                     b.note_enemy_fainted();
                     steps.push(Step::Faint { enemy_fainted: true });
+                    // `Cmd_getexp` runs at the faint, inside the battle (M824).
+                    steps.extend(b.grant_faint_exp(pokedex));
                     steps.push(Step::End(BattleOutcome::Won));
                 }
                 return;
@@ -8908,6 +9041,8 @@ impl Battle {
                             if b.enemy.hp == 0 {
                                 b.note_enemy_fainted();
                                 steps.push(Step::Faint { enemy_fainted: true });
+                                // `Cmd_getexp` runs at the faint, inside the battle (M824).
+                                steps.extend(b.grant_faint_exp(pokedex));
                                 steps.push(Step::End(BattleOutcome::Won));
                             }
                         } else {
@@ -8956,6 +9091,8 @@ impl Battle {
                             if b.enemy.hp == 0 {
                                 b.note_enemy_fainted();
                                 steps.push(Step::Faint { enemy_fainted: true });
+                                // `Cmd_getexp` runs at the faint, inside the battle (M824).
+                                steps.extend(b.grant_faint_exp(pokedex));
                                 steps.push(Step::End(BattleOutcome::Won));
                             }
                         } else {
@@ -9007,6 +9144,8 @@ impl Battle {
                             if b.enemy.hp == 0 {
                                 b.note_enemy_fainted();
                                 steps.push(Step::Faint { enemy_fainted: true });
+                                // `Cmd_getexp` runs at the faint, inside the battle (M824).
+                                steps.extend(b.grant_faint_exp(pokedex));
                                 steps.push(Step::End(BattleOutcome::Won));
                             }
                             riders.push(Step::ShowText("The bide attack returned!".into()));
@@ -9194,6 +9333,8 @@ impl Battle {
                                 } else {
                                     b.note_enemy_fainted();
                                     steps.push(Step::Faint { enemy_fainted: true });
+                                    // `Cmd_getexp` runs at the faint, inside the battle (M824).
+                                    steps.extend(b.grant_faint_exp(pokedex));
                                     steps.push(Step::End(BattleOutcome::Won));
                                 }
                             }
@@ -10027,6 +10168,8 @@ impl Battle {
                     if b.enemy.hp == 0 {
                         b.note_enemy_fainted();
                         steps.push(Step::Faint { enemy_fainted: true });
+                        // `Cmd_getexp` runs at the faint, inside the battle (M824).
+                        steps.extend(b.grant_faint_exp(pokedex));
                         if b.is_trainer && !b.enemy_queue.is_empty() {
                             let next = b.enemy_queue.remove(0);
                             let name = next.display_name().to_string();
@@ -10155,6 +10298,8 @@ impl Battle {
                         steps.push(Step::ShowText("The player's mon took its attacker with it!".into()));
                         b.note_enemy_fainted();
                         steps.push(Step::Faint { enemy_fainted: true });
+                        // `Cmd_getexp` runs at the faint, inside the battle (M824).
+                        steps.extend(b.grant_faint_exp(pokedex));
                         steps.push(Step::End(BattleOutcome::Won));
                     }
                     if b.player.hp == 0 {
@@ -10238,6 +10383,8 @@ impl Battle {
                         b.enemy.hp = 0;
                         b.note_enemy_fainted();
                         steps.push(Step::Faint { enemy_fainted: true });
+                        // `Cmd_getexp` runs at the faint, inside the battle (M824).
+                        steps.extend(b.grant_faint_exp(pokedex));
                         steps.push(Step::End(BattleOutcome::Won));
                     }
                     steps.push(Step::ShowText("It blew itself up!".into()));
@@ -10291,6 +10438,8 @@ impl Battle {
                         if b.enemy.hp == 0 {
                             b.note_enemy_fainted();
                             steps.push(Step::Faint { enemy_fainted: true });
+                            // `Cmd_getexp` runs at the faint, inside the battle (M824).
+                            steps.extend(b.grant_faint_exp(pokedex));
                             steps.push(Step::End(BattleOutcome::Won));
                         }
                     }
@@ -10626,7 +10775,7 @@ if rooted {
     }
 
     /// HandleWishPerishSongOnTurnEnd (battle_util.c:1063-1140) — the PERISH song runs out.
-    fn ent_perish(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+    fn ent_perish(&mut self, pokedex: &Pokedex, is_player: bool, steps: &mut Vec<Step>) {
         // `HandleWishPerishSongOnTurnEnd` skips absent battlers
         // (src/battle_util.c:1087-1092, both passes): a mon that is already
         // down keeps its counter and prints no second faint
@@ -10659,6 +10808,8 @@ if *t > 0 {
             self.enemy.hp = 0;
             self.note_enemy_fainted();
             steps.push(Step::Faint { enemy_fainted: true });
+            // `Cmd_getexp` runs at the faint, inside the battle (M824).
+            steps.extend(self.grant_faint_exp(pokedex));
             if self.is_trainer && !self.enemy_queue.is_empty() {
                 let next = self.enemy_queue.remove(0);
                 let name = next.display_name().to_string();
@@ -11309,8 +11460,8 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             self.ent_items(is_player, true, steps); // ENDTURN_ITEMS2
         }
         // ── HandleWishPerishSongOnTurnEnd (:1063) ──
-        self.ent_perish(false, steps);
-        self.ent_perish(true, steps);
+        self.ent_perish(pokedex, false, steps);
+        self.ent_perish(pokedex, true, steps);
     }
 
     /// Use an item from the bag on the lead mon, or throw a ball. Consumes
@@ -11947,6 +12098,29 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                     dst.status = src.status;
                     sync_battle_pp(dst, &src.moves);
                     dst.held_item = src.held_item.clone();
+                    // The exp the battle handed out (M824) lives on the
+                    // party record already, but its level-ups changed the
+                    // stats and the moveset there: carry them across (the
+                    // ROM's record and the battle mon are one object, its
+                    // level-up block refreshes `gBattleMons` from it,
+                    // battle_script_commands.c:3319-3337).
+                    dst.exp = src.exp;
+                    dst.level = src.level;
+                    dst.max_hp = src.max_hp;
+                    dst.attack = src.attack;
+                    dst.defense = src.defense;
+                    dst.speed = src.speed;
+                    dst.sp_atk = src.sp_atk;
+                    dst.sp_def = src.sp_def;
+                    dst.friendship = src.friendship;
+                    // `MonGainEVs` runs with the exp message.
+                    dst.evs = src.evs;
+                    // A TRANSFORM clone's moveset is dropped with the battle
+                    // mon (the party keeps its own), like the PP sync above.
+                    if !(s == 0 && self.player_transformed) {
+                        dst.moves = src.moves.clone();
+                        dst.known_moves = src.known_moves.clone();
+                    }
                     // SKETCH is the one move change that outlives the battle
                     // (`copymovepermanently` writes MON_DATA_MOVE1 + pos on the
                     // party record); it belongs to the mon that used it, which

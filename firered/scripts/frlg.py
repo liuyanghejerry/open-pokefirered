@@ -156,17 +156,26 @@ class Game:
         require(r.get("ok"), f"protocol error {kw}: {r}")
         return r.get("data")
 
-    def st(self):
-        s = self.cmd(cmd="get_state")
+    def _sync_whiteout(self, s):
         count = s.get("whiteouts")
         if isinstance(count, int) and count > self.whiteouts:
             self.whiteouts = count
             self.last_whiteout = (s["map"], s["x"], s["y"])
+
+    def st(self):
+        s = self.cmd(cmd="get_state")
+        self._sync_whiteout(s)
         if s.get("whiteout") or s.get("whiteout_pending") or s.get("whiteout_blackout"):
             # `CB2_WhiteOut`'s black hold (M712), the wake-up scene (M705/M706)
             # or the field-poison chain that runs *before* the warp (M710) —
             # all three hold the field and have to be waited through.
             self.settle_whiteout()
+            # The counter itself bumps as `do_whiteout` runs — which the settle
+            # above just waited through — so it has to be re-read: a caller
+            # that takes its mark from this reading would otherwise blame the
+            # next walk for a faint that was already over.
+            s = self.cmd(cmd="get_state")
+            self._sync_whiteout(s)
         return s
 
     def settle_whiteout(self, budget=300):
@@ -895,9 +904,15 @@ class Game:
         drop_npcs = False
         settle = 0
         idle_spins = 0
-        mark = self.whiteouts
+        # The mark is taken *after* the first fresh state read: a faint whose
+        # counter bump has not been observed yet (the caller may not have
+        # looked since) belongs to the walk before this one, and blaming it on
+        # this hop raised a Whiteout out of a caller that has no ladder for it.
+        mark = None
         for _ in range(tries):
             s = self.st()
+            if mark is None:
+                mark = self.whiteouts
             if self.whiteouts > mark:
                 # the party fainted while walking: the game moved the player
                 # to the last heal point, so this hop is over (M589)

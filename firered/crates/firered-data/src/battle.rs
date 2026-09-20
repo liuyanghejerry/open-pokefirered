@@ -1154,6 +1154,79 @@ pub fn try_run(player: &Mon, enemy: &Mon, run_tries: u8, rand256: u32, player_is
     speed_var > rand256
 }
 
+/// One recipient's share of one fainted foe's exp — `Cmd_getexp`'s own
+/// redistribution (src/battle_script_commands.c:3113-3187).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExpAward {
+    /// Index into the party given to [`exp_awards`].
+    pub slot: usize,
+    pub gained: u32,
+    /// `IsTradedMon(mon)`: the message says "gained a boosted" instead of
+    /// "gained" (STRINGID_ABOOSTED, :3279-3286).
+    pub boosted: bool,
+}
+
+/// `Cmd_getexp` case 1/2: `base = expYield * level / 7` is split over the
+/// ALIVE participants sent in; while any EXP_SHARE holder is alive the
+/// participant slice halves (`(base/2)/participants`) and every holder
+/// additionally earns `(base/2)/holders` even sitting out. Then a LUCKY_EGG
+/// holder's take is ×1.5, a trainer battle ×1.5 and a traded mon ×1.5 — each
+/// step truncating. Fainted, level-100 and non-participating non-holders earn
+/// nothing, and a missing recipient (`gPlayerParty[i]` empty) is skipped by
+/// the caller's own party length.
+///
+/// Both engines share this: the port's field-side settlement (the doubles
+/// battles still run it after the fight) and the singles battle's own faint
+/// step.
+pub fn exp_awards(
+    party: &[Mon],
+    base: u32,
+    participants: &[usize],
+    is_trainer: bool,
+) -> Vec<ExpAward> {
+    let alive: Vec<usize> = (0..party.len()).filter(|&i| party[i].hp > 0).collect();
+    let via_sent_in = alive
+        .iter()
+        .filter(|i| participants.contains(i))
+        .count()
+        .max(1);
+    let share_holders = alive
+        .iter()
+        .copied()
+        .filter(|&i| party[i].held_item.as_deref() == Some("EXP_SHARE"))
+        .collect::<Vec<_>>();
+    let (part_exp, share_exp) = if !share_holders.is_empty() {
+        (
+            (base / 2 / via_sent_in as u32).max(1),
+            (base / 2 / share_holders.len() as u32).max(1),
+        )
+    } else {
+        ((base / via_sent_in as u32).max(1), 0)
+    };
+    let mut out = Vec::new();
+    for (i, mon) in party.iter().enumerate() {
+        let participant = participants.contains(&i);
+        let shares = mon.held_item.as_deref() == Some("EXP_SHARE");
+        if (!participant && !shares) || mon.hp == 0 || mon.level >= 100 {
+            continue;
+        }
+        let mut value =
+            if participant { part_exp } else { 0 } + if shares { share_exp } else { 0 };
+        if mon.held_item.as_deref() == Some("LUCKY_EGG") {
+            value = value * 150 / 100;
+        }
+        if is_trainer {
+            value = value * 150 / 100;
+        }
+        let boosted = mon.traded;
+        if boosted {
+            value = value * 150 / 100;
+        }
+        out.push(ExpAward { slot: i, gained: value, boosted });
+    }
+    out
+}
+
 /// WONDER_GUARD (battle_main.c IsTypesWonderGuardImmune): only SUPER
 /// EFFECTIVE hits land. Everything else — including status moves and
 /// weather — is blocked (the decomp checks the type effectiveness of the
