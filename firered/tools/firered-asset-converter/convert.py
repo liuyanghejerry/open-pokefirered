@@ -804,67 +804,115 @@ def extract_title_logo(ref: Path, out_root: Path) -> None:
     (out_root / "title_logo.bin").write_bytes(img.tobytes())
 
 
-# `sRoundedDownGrayscaleMap` (src/palette.c:70-79): `TintPalette_GrayScale2`
-# snaps its grey to these thirty-two values.
+# `sRoundedDownGrayscaleMap` (src/palette.c:70-79): the thirty-two greys
+# `TintPalette_GrayScale2` snaps its result to. Only the port needs it — the
+# tint itself is applied at runtime, at the frame the ROM applies it.
 GRAYSCALE_MAP = [0] * 5 + [5] * 5 + [11] * 5 + [16] * 5 + [21] * 5 + [27] * 5 + [31] * 2
 
+# `sBorderBgTiles` (`graphics/title_screen/border_bg.4bpp.lz`): four 8x8 tiles,
+# 32 bytes each, of solid palette indices — 15 (the bars' orange) on tile 0, 6
+# (black) on tile 1, teal-grey rows on tile 2 and 11 (the teal field) on tile
+# 3. The reference repo's `border_bg.png` is a *stale* greyscale rendition
+# (it offers indices 4/9 where the ROM's tiles carry 6/11/15), so the indices
+# are written out here; the ROM's own blob for the layered look is at file
+# offset 3929484 of the retail cartridge, and the map it goes with matches the
+# repo's `firered/border_bg.bin` byte for byte.
+BORDER_TILE_INDICES = [
+    [15] * 8,
+    [6] * 8,
+    [6] * 6 + [11] * 2,
+    [11] * 8,
+]
 
-def extract_title_box_art(ref: Path, out_root: Path) -> None:
-    """BG1, the title's box-art layer, as its startup sees it -> one byte a
-    pixel in assets/title_box_art.bin (240x160): 0 where BG1 is transparent and
-    the pixel's grey *plus one* otherwise — the layer's own `TintPalette_GrayScale2`
-    grey, which is 0 for three thousand of its pixels too, so the byte carries
-    the mask and the grey in one.
+TITLE_LAYER_W, TITLE_LAYER_H = 256, 160
 
-    `CB2_InitTitleScreen` loads
-    `graphics/title_screen/firered/box_art_mon.{4bpp,bin}` into BG1 with
-    box_art_mon.pal in BG palette slot 13 (src/title_screen.c:370-372), and the
-    startup's `SetTitleScreenScene_FadeIn` greys that slot with
-    `TintPalette_GrayScale2` before fading it back in. The tint runs *once*, on
-    the palette, and everything after it (`BlendPalette`'s blends toward
-    `RGB(30,30,31)`, the software fade, and the sprite flash's scanline lighten
-    that lights the layer's coverage whatever its colour) is a function of that
-    grey — so the byte is all the port needs to replay the startup exactly.
 
-    The tilemap is 32x20 entries with the layer's palette bank in bits 12-15
-    (13 here, which is where the slot comes from); only the top-left 240x160
-    reaches the screen.
-    """
+def _layer_tiles(png: Path, bpp: int) -> bytes:
+    """A tile sheet as index nibbles/bytes: one byte a pixel, tile-major."""
     from PIL import Image
 
-    src = ref / "graphics" / "title_screen" / "firered"
-    img = Image.open(src / "box_art_mon.png")
-    if img.mode != "P":
-        raise ValueError(f"box_art_mon.png: expected indexed PNG, got {img.mode}")
+    img = Image.open(png)
+    if img.mode not in ("P", "L"):
+        raise ValueError(f"{png}: expected indexed or greyscale, got {img.mode}")
     raw = img.tobytes()
-    tiles_w = img.width // TILE
-    pal = parse_jasc_pal(src / "box_art_mon.pal")
-    tilemap = (src / "box_art_mon.bin").read_bytes()
+    if img.mode == "L":
+        raw = bytes(v // 17 for v in raw)
+    out = bytearray()
+    for ty in range(img.height // TILE):
+        for tx in range(img.width // TILE):
+            for y in range(TILE):
+                o = (ty * TILE + y) * img.width + tx * TILE
+                out += raw[o : o + TILE]
+    return bytes(out)
 
-    def tinted(colour: tuple[int, int, int]) -> int:
-        # `gray = (r * Q_8_8(0.3) + g * Q_8_8(0.59) + b * Q_8_8(0.1133)) >> 8`
-        # on the 5-bit channels (src/palette.c:820-827).
-        r, g, b = (v >> 3 for v in colour)
-        gray = (r * int(0.3 * 256) + g * int(0.59 * 256) + b * int(0.1133 * 256)) >> 8
-        return GRAYSCALE_MAP[min(gray, 31)]
 
-    greys = [0] + [tinted(c) + 1 for c in pal[1:]]
-    out = bytearray(240 * 160)
+def _tile_map(bin_path: Path, tiles: bytes, out: bytearray, bpp: int) -> None:
+    """Paint a 32x20 tilemap's tiles into a 256x160 index image."""
+    tilemap = Path(bin_path).read_bytes()
+    per_tile = TILE * TILE
     for ty in range(20):
         for tx in range(32):
             e = int.from_bytes(tilemap[(ty * 32 + tx) * 2 : (ty * 32 + tx) * 2 + 2], "little")
             tile, hflip, vflip = e & 0x3FF, e & 0x400, e & 0x800
+            if (tile + 1) * per_tile > len(tiles):
+                continue
             for y in range(TILE):
-                gy = ty * TILE + (TILE - 1 - y if vflip else y)
-                if gy >= 160:
-                    continue
                 for x in range(TILE):
                     gx = tx * TILE + (TILE - 1 - x if hflip else x)
-                    if gx >= 240:
-                        continue
-                    o = (tile // tiles_w * TILE + y) * img.width + tile % tiles_w * TILE + x
-                    out[gy * 240 + gx] = greys[raw[o]]
-    (out_root / "title_box_art.bin").write_bytes(bytes(out))
+                    gy = ty * TILE + (TILE - 1 - y if vflip else y)
+                    out[gy * TITLE_LAYER_W + gx] = tiles[tile * per_tile + y * TILE + x]
+
+
+def _u16_pal(colours: list[tuple[int, int, int]]) -> bytes:
+    return b"".join(
+        ((r >> 3) | ((g >> 3) << 5) | ((b >> 3) << 10)).to_bytes(2, "little")
+        for r, g, b in colours
+    )
+
+
+def extract_title_layers(ref: Path, out_root: Path) -> None:
+    """The four BG layers `CB2_InitTitleScreen` case 1 loads, as index images
+    (one byte a pixel, 0 = transparent — a BG layer's colour 0 is its
+    transparent one) plus each layer's palette:
+
+      title_box_art.bin   BG1, the box art (4bpp, palette slot 13)
+      title_box_pal.bin   its 16 colours (box_art_mon.pal)
+      title_copy_art.bin  BG2, the copyright line and PRESS START (slot 15)
+      title_field_art.bin BG3, the border — the teal field and its bars (slot 14)
+      title_bg_pal.bin    background.pal, which both of those slots hold
+      title_logo_art.bin  BG0, the wordmark (8bpp, slots 0-12)
+      title_logo_pal.bin  its 13 slots of colours
+
+    The port replays the startup's own palette work on these (the grey tint,
+    the fades, the sweeps and the per-slot blends), so the indices — not
+    pre-blended pixels — are what has to be right. They are: the box art's and
+    the logo's match the cartridge's compressed blobs byte for byte, the
+    copyright layer's index histogram does, and the border's stale PNG is
+    replaced by the ROM's own tile indices (see BORDER_TILE_INDICES).
+    """
+    src = ref / "graphics" / "title_screen"
+    fr = src / "firered"
+    box = bytearray(TITLE_LAYER_W * TITLE_LAYER_H)
+    logo = bytearray(TITLE_LAYER_W * TITLE_LAYER_H)
+    copy = bytearray(TITLE_LAYER_W * TITLE_LAYER_H)
+    field = bytearray(TITLE_LAYER_W * TITLE_LAYER_H)
+    _tile_map(fr / "box_art_mon.bin", _layer_tiles(fr / "box_art_mon.png", 4), box, 4)
+    _tile_map(fr / "game_title_logo.bin", _layer_tiles(fr / "game_title_logo.png", 8), logo, 8)
+    _tile_map(src / "copyright_press_start.bin",
+              _layer_tiles(src / "copyright_press_start.png", 4), copy, 4)
+    border_tiles = bytes(
+        index for rows in BORDER_TILE_INDICES for row in rows for index in [row] * TILE
+    )
+    _tile_map(fr / "border_bg.bin", border_tiles, field, 4)
+    (out_root / "title_box_art.bin").write_bytes(bytes(box))
+    (out_root / "title_copy_art.bin").write_bytes(bytes(copy))
+    (out_root / "title_field_art.bin").write_bytes(bytes(field))
+    (out_root / "title_logo_art.bin").write_bytes(bytes(logo))
+    (out_root / "title_box_pal.bin").write_bytes(_u16_pal(parse_jasc_pal(fr / "box_art_mon.pal")))
+    (out_root / "title_bg_pal.bin").write_bytes(_u16_pal(parse_jasc_pal(fr / "background.pal")))
+    (out_root / "title_logo_pal.bin").write_bytes(
+        _u16_pal(read_jasc_pal_all(fr / "game_title_logo.pal"))
+    )
 
 
 def extract_pokedex_entries(ref: Path, out_root: Path) -> None:
@@ -7319,6 +7367,7 @@ def main() -> None:
     extract_prizes(args.ref, args.out, metas)
     extract_pokedex_entries(args.ref, args.out)
     extract_title_logo(args.ref, args.out)
+    extract_title_layers(args.ref, args.out)
     extract_icons(args.ref, args.out)
     extract_footprints(args.ref, args.out)
     extract_wild_encounters(args.ref, args.out, metas, map_ids)
