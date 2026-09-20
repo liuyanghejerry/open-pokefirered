@@ -1481,11 +1481,19 @@ const SCENE3_SWIPE_SHEET_H: usize = 160;
 const GENGAR_FRAME_NORMAL: i32 = 0;
 const GENGAR_FRAME_ARM_UP: i32 = 2;
 const GENGAR_FRAME_SWIPE: i32 = 3;
+/// `SpriteCB_NidorinoRecoil`: crouch for five frames, then the backward jump
+/// (`sSpeedX` from 40 easing off, the sine riding `sOffsetX`), the landing and
+/// the ground slide with a dust burst every seventh frame (two sprites a burst,
+/// from a *fixed* seed so the intro plays the same every time).
+const SCENE3_RECOIL_CROUCH: u32 = 5;
+const SCENE3_RECOIL_JUMP: u32 = 16;
+const SCENE3_RECOIL_SLIDE: u32 = 13;
 /// The Nidorino's own animation frames (`ANIM_NIDORINO_*` = the sheet's tile
 /// offsets 0/64/128/192/256 = its five 64x64 frames).
 const NIDORINO_NORMAL: usize = 0;
 const NIDORINO_CRY: usize = 1;
 const NIDORINO_CROUCH: usize = 2;
+const NIDORINO_HOP: usize = 3;
 
 /// The grass clump (`Scene3_CreateGrassSprite` + `SpriteCB_Grass`): created on
 /// the entrance's sixteenth frame at x 296, 5 px a frame to 52 (where the pan
@@ -1493,6 +1501,31 @@ const NIDORINO_CROUCH: usize = 2;
 const SCENE3_GRASS_AT: i32 = 296;
 const SCENE3_GRASS_SLOW_AT: i32 = 52;
 const SCENE3_GRASS_Y: i32 = 112;
+
+/// `SpriteCB_NidorinoRecoil`'s own fields.
+#[derive(Clone, Copy)]
+struct RecoilState {
+    state: u32,
+    timer: u32,
+    offset_x: i32,
+    sin_idx: i32,
+    land_timer: u32,
+    slowdown_timer: u32,
+    rand_seed: i16,
+    speed_x: i32,
+}
+
+/// One recoil dust puff (`CreateNidorinoRecoilDustSprites`).
+struct DustSprite {
+    x16: i32,
+    y16: i32,
+    x: i32,
+    y: i32,
+    speed_x: i32,
+    speed_y: i32,
+    age: u32,
+    flicker: u32,
+}
 
 /// The grass clump's own state (`SpriteCB_Grass`).
 struct GrassClump {
@@ -1546,10 +1579,11 @@ pub struct Scene3 {
     /// `IntroCB_Scene3_Fight`'s own state (its first beat is the cry; the rest
     /// is not built yet — the notes).
     fight_state: u32,
-    /// The Nidorino's own animation frame (`StartSpriteAnim`'s index) and
-    /// `y2`, the two-pixel bob its callbacks ride on.
+    /// The Nidorino's own animation frame (`StartSpriteAnim`'s index) and the
+    /// `x2`/`y2` its callbacks ride on.
     anim: usize,
     y2: i32,
+    x2: i32,
     /// The Gengar's attack task exists (it is created only once the fight's
     /// state 3 hands over).
     atk_running: bool,
@@ -1567,6 +1601,11 @@ pub struct Scene3 {
     /// `gengarAttackLanded`, the flag that hands the fight on to Nidorino's
     /// recoil.
     attack_landed: bool,
+    /// `SpriteCB_NidorinoRecoil`'s own state and its fields.
+    rec: Option<RecoilState>,
+    /// The dust sprites (`CreateNidorinoRecoilDustSprites` + `SpriteCB_RecoilDust`):
+    /// each is (x16, y16, x, y, speed_x, speed_y, age, flicker).
+    dust: Vec<DustSprite>,
     /// `SpriteCB_NidorinoCry`'s `sState`/`sStateTimer`/`sBounceTimer`.
     cb_state: u32,
     cb_timer: u32,
@@ -1604,6 +1643,7 @@ impl Scene3 {
             fight_state: 0,
             anim: NIDORINO_NORMAL,
             y2: 0,
+            x2: 0,
             atk_running: false,
             atk_state: 0,
             atk_timer: 0,
@@ -1614,6 +1654,8 @@ impl Scene3 {
             atk_base_x: 0,
             swipe: [None, None],
             attack_landed: false,
+            rec: None,
+            dust: Vec::new(),
             cb_state: 0,
             cb_timer: 0,
             cb_bounce: 0,
@@ -1689,14 +1731,28 @@ impl Scene3 {
                     self.fight_state = 4;
                 }
             }
+            4 => {
+                if self.attack_landed {
+                    self.start_nidorino_recoil();
+                    self.fight_state = 5;
+                }
+            }
+            5 => {
+                if !self.nidorino_anim_running() {
+                    // Nidorino's two hops and the zooms are not built yet: the
+                    // shot holds its idle (the notes).
+                    self.timer = 0;
+                    self.fight_state = 6;
+                }
+            }
             _ => {
-                // Nidorino's recoil, its two hops and the zooms are not built
-                // yet: the shot holds its idle (the notes).
                 self.timer += 1;
             }
         }
         self.gengar_attack_tick();
         self.swipe_tick();
+        self.recoil_tick();
+        self.dust_tick();
         self.nidorino_callback();
         self.frames += 1;
         if self.frames >= SCENE3_STUB_FRAMES {
@@ -1830,6 +1886,130 @@ impl Scene3 {
             let frame = if age <= 8 { 0 } else { 1 };
             *slot = Some((age, frame));
         }
+    }
+
+    /// `Scene3_StartNidorinoRecoil`.
+    fn start_nidorino_recoil(&mut self) {
+        self.anim = NIDORINO_CROUCH;
+        self.y2 = 0;
+        self.idle = false;
+        self.rec = Some(RecoilState {
+            state: 0,
+            timer: 0,
+            offset_x: 0,
+            sin_idx: 0,
+            land_timer: 0,
+            slowdown_timer: 0,
+            rand_seed: 0,
+            speed_x: 40,
+        });
+    }
+
+    /// `SpriteCB_NidorinoRecoil`.
+    fn recoil_tick(&mut self) {
+        let Some(mut r) = self.rec else { return };
+        match r.state {
+            0 => {
+                r.timer += 1;
+                if r.timer > SCENE3_RECOIL_CROUCH - 1 {
+                    self.anim = NIDORINO_HOP;
+                    r.state = 1;
+                }
+            }
+            1 => {
+                r.offset_x += r.speed_x;
+                r.sin_idx += 8;
+                r.land_timer += 1;
+                if r.land_timer > SCENE3_RECOIL_JUMP - 1 {
+                    // Nidorino hits the ground.
+                    self.anim = NIDORINO_CROUCH;
+                    r.timer = 0;
+                    r.rand_seed = 0x4757;
+                    r.speed_x = 28;
+                    r.state = 2;
+                } else {
+                    r.slowdown_timer += 1;
+                    if r.slowdown_timer > 0 {
+                        r.slowdown_timer = 0;
+                        r.speed_x -= 1;
+                    }
+                }
+                let table = firered_data::trig::sine_table();
+                self.y2 = -((table[r.sin_idx as usize] as i32 * 3) >> 5);
+            }
+            2 => {
+                r.offset_x += r.speed_x;
+                r.timer += 1;
+                if r.timer > 6 {
+                    let (x, y, seed) = (180 + (r.offset_x >> 4), SCENE3_NIDORINO_Y + self.y2, r.rand_seed);
+                    self.create_recoil_dust(x, y, seed);
+                    r.rand_seed = (r.rand_seed as i32).wrapping_mul(10_351_524) as i16;
+                }
+                if r.timer > 12 {
+                    self.anim = NIDORINO_NORMAL;
+                    r.state = 3;
+                    r.timer = 0;
+                }
+            }
+            _ => {
+                // State 3 waits sixteen frames and hands over to the first of
+                // the two hops (`Scene3_StartNidorinoHop`) — not built yet.
+                r.timer += 1;
+                if r.timer > 16 {
+                    self.idle = true;
+                    self.rec = None;
+                }
+            }
+        }
+        self.x2 = r.offset_x >> 4;
+        self.rec = Some(r);
+    }
+
+    /// `CreateNidorinoRecoilDustSprites`: a pair at (x - 22, y + 24), the
+    /// second one's speeds rolled from the seed the first one leaves.
+    fn create_recoil_dust(&mut self, x: i32, y: i32, seed: i16) {
+        let mut s = seed as i32;
+        for i in 0..2 {
+            self.dust.push(DustSprite {
+                x16: (x - 22) << 4,
+                y16: (y + 24) << 4,
+                x: x - 22,
+                y: y + 24,
+                speed_x: (s % 13) + 8,
+                speed_y: s % 3,
+                age: 0,
+                flicker: i,
+            });
+            s = s.wrapping_mul(10_351_524);
+        }
+    }
+
+    /// The dust's anim frame (`sAnim_RecoilDust`'s 10/10/10/8).
+    fn dust_frame(age: u32) -> usize {
+        match age {
+            0..=10 => 0,
+            11..=20 => 1,
+            21..=30 => 2,
+            _ => 3,
+        }
+    }
+
+    /// `SpriteCB_RecoilDust`: drifts left/up, flickers every other frame and
+    /// dies when its four-frame anim runs out.
+    fn dust_tick(&mut self) {
+        self.dust.retain_mut(|d| {
+            d.x16 -= d.speed_x;
+            d.y16 += d.speed_y;
+            d.x = d.x16 >> 4;
+            d.y = d.y16 >> 4;
+            d.age += 1;
+            d.flicker += 1;
+            if d.flicker > 1 {
+                d.flicker = 0;
+            }
+            // `sAnim_RecoilDust`: 10 + 10 + 10 + 8 frames, then `animEnded`.
+            d.age <= 38
+        });
     }
 
     /// `Scene3_StartNidorinoCry`.
@@ -1986,7 +2166,7 @@ impl Scene3 {
                 art::S3_MON_W,
                 art::S3_MON_H,
                 self.anim,
-                self.nidorino_x - art::S3_MON_W as i32 / 2,
+                self.nidorino_x + self.x2 - art::S3_MON_W as i32 / 2,
                 SCENE3_NIDORINO_Y - art::S3_MON_H as i32 / 2 + self.y2,
                 16,
                 GF_BAND_TOP,
@@ -2055,6 +2235,26 @@ impl Scene3 {
                 sheet_frame,
                 132 - art::S3_SWIPE_W as i32 / 2,
                 y - fh as i32 / 2,
+                16,
+                GF_BAND_TOP,
+                GF_BAND_BOTTOM,
+            );
+        }
+        // `SpriteCB_RecoilDust`: 16x16 puffs, flickering every other frame.
+        for d in &self.dust {
+            if d.flicker % 2 == 0 {
+                continue;
+            }
+            blit_frame(
+                fb,
+                art::S3_RECOIL_RGBA,
+                art::S3_RECOIL_W,
+                art::S3_RECOIL_W * 4,
+                art::S3_RECOIL_W,
+                art::S3_RECOIL_W,
+                Scene3::dust_frame(d.age),
+                d.x - art::S3_RECOIL_W as i32 / 2,
+                d.y - art::S3_RECOIL_W as i32 / 2,
                 16,
                 GF_BAND_TOP,
                 GF_BAND_BOTTOM,
