@@ -198,6 +198,9 @@ pub struct GameFreakScene {
     logo_in_window: bool,
     text_shown: bool,
     band: i32,
+    /// `IntroCB_GF_Star` case 0's `PlaySE(MUS_GAME_FREAK)`, for the boot chain
+    /// to hand to the game's own sound engine.
+    pub cue: Option<u16>,
     done: bool,
 }
 
@@ -216,6 +219,7 @@ impl GameFreakScene {
             logo_in_window: false,
             text_shown: false,
             band: 0,
+            cue: None,
             done: false,
         }
     }
@@ -497,6 +501,8 @@ impl GameFreakScene {
                         sparkle_timer: 0,
                         rng: STAR_RNG_SEED,
                     });
+                    // `IntroCB_GF_Star` case 0's `PlaySE(MUS_GAME_FREAK)`.
+                    self.cue = Some(firered_data::sfx::MUS_GAME_FREAK);
                     *timer = 0;
                     *state = 1;
                 }
@@ -892,6 +898,9 @@ fn blit_band(fb: &mut FrameBuffer, px: &[u8], w: usize, h: usize, top: i32, bott
 /// three frames, every four) and the grass scrolling off as the second shot
 /// takes over.
 pub struct Scene1 {
+    /// The song this shot starts, for the boot chain to play (`None` once it
+    /// has been handed over).
+    pub cue: Option<u16>,
     state: u32,
     timer: u32,
     grass_timer: u32,
@@ -921,6 +930,7 @@ pub struct Scene1 {
 impl Scene1 {
     fn new() -> Self {
         Self {
+            cue: None,
             state: 0,
             timer: 0,
             grass_timer: 0,
@@ -986,8 +996,8 @@ impl Scene1 {
                     self.white = (self.white - 4).max(0);
                 }
                 if self.white == 0 && self.white_toggle {
-                    // `m4aSongNumStart(MUS_INTRO_FIGHT)`; the id table for the
-                    // intro's music is not built yet (notes).
+                    // `m4aSongNumStart(MUS_INTRO_FIGHT)`.
+                    self.cue = Some(firered_data::sfx::MUS_INTRO_FIGHT);
                     self.timer = 0;
                     self.state = 4;
                 }
@@ -3059,6 +3069,9 @@ impl BootScreens {
         }
         if let BootPhase::GameFreak(gf) = &mut self.phase {
             gf.tick();
+            if let Some(id) = gf.cue.take() {
+                self.game.sfx.play(id);
+            }
             if gf.done {
                 // `SetIntroCB(this, IntroCB_Scene1)`: the first shot of the
                 // movie follows the logo scene.
@@ -3068,6 +3081,9 @@ impl BootScreens {
         }
         if let BootPhase::Scene1(s1) = &mut self.phase {
             s1.tick();
+            if let Some(id) = s1.cue.take() {
+                self.game.sfx.bgm(id);
+            }
             if s1.done {
                 // `SetIntroCB(this, IntroCB_Scene2)`: the wide shot follows the
                 // first one's wipe.
@@ -3194,6 +3210,7 @@ mod tests {
         let mut s = Scene1::new();
         // The scene is created on frame 705 and its first tick is 706, so the
         // offset here is `absolute - 705`.
+        let mut cue_at = None;
         let mut white = Vec::new();
         let mut grass = Vec::new();
         let mut exiting_at = None;
@@ -3206,6 +3223,10 @@ mod tests {
             }
             if s.done && done_at.is_none() {
                 done_at = Some(i);
+            }
+            if s.cue.is_some() && cue_at.is_none() {
+                cue_at = Some(i);
+                s.cue = None;
             }
             s.tick();
         }
@@ -3246,6 +3267,9 @@ mod tests {
         }
         assert_eq!(exiting_at, Some(40), "the zoom starts on 745");
         assert_eq!(done_at, Some(50), "the wipe hands over on 755");
+        // `m4aSongNumStart(MUS_INTRO_FIGHT)` lands the frame the lead-in
+        // clears — 718, i.e. the offset 13.
+        assert_eq!(cue_at, Some(13), "the movie's own tune starts on 718");
     }
 
     /// The second shot's beats (`IntroCB_Scene2`), frame by frame: the wipe

@@ -338,6 +338,13 @@ pub const MUS_VS_CHAMPION: u16 = 299;
 pub const MUS_VICTORY_WILD: u16 = 311;
 pub const MUS_VICTORY_TRAINER: u16 = 310;
 pub const MUS_VICTORY_GYM_LEADER: u16 = 312;
+/// `MUS_GAME_FREAK` (include/constants/songs.h:329, `MUS_TITLEROG`): the logo
+/// scene starts it through `PlaySE` as the star is made (src/intro.c:1174).
+pub const MUS_GAME_FREAK: u16 = 321;
+/// `MUS_INTRO_FIGHT` (include/constants/songs.h:285, `MUS_DEMO`): the opening
+/// movie's own tune, `m4aSongNumStart`ed the frame the first shot's white
+/// lead-in has wiped out (src/intro.c:1341).
+pub const MUS_INTRO_FIGHT: u16 = 277;
 pub const MUS_CAUGHT: u16 = 322;
 pub const MUS_HALL_OF_FAME: u16 = 286;
 pub const MUS_CREDITS: u16 = 290;
