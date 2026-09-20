@@ -14,21 +14,31 @@ use firered_data::{GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH};
 /// `BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK)` at setup and
 /// its 0→16 twin at state 140: one unit per frame, so sixteen frames each way.
 const FADE_FRAMES: u32 = 16;
-/// `SetUpCopyrightScreen`'s own `case 140`: the notice holds until then.
-const HOLD_UNTIL: u32 = 140;
+/// `SetUpCopyrightScreen`'s own `case 140`: the notice holds until then. The
+/// ROM's `gMain.state` lags the absolute frame counter by fourteen frames (its
+/// own boot + state 0's setup): the measurement pins the ROM's fade-out to
+/// 154→170 (its brightness curve is this port's shifted by two frames when the
+/// port starts it at 156).
+const HOLD_UNTIL: u32 = 154;
+/// The screen sits *white* while the notice's graphics load (the ROM's own
+/// frames: fully white through frame 12), and the fade from white runs the
+/// sixteen frames after that — `BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0,
+/// RGB_WHITEALPHA)` in this revision (`REVISION < 0xA`, src/intro.c:936-947),
+/// one unit a frame with the OBJ half carrying the step.
+const COPYRIGHT_SETUP_FRAMES: u32 = 12;
 /// The black beat between the notice and the logo scene: the ROM's
 /// `CB2_SetUpIntro` states (the background, logo and text loads with their
 /// `FreeTempTileDataBuffersIfPossible`/DMA waits) plus `IntroCB_Init`. The
 /// count is *measured* off the ROM — its band's first row shows on frame 200,
 /// six frames before the window has finished opening.
-const SETUP_FRAMES: u32 = 38;
+const SETUP_FRAMES: u32 = 24;
 
 /// `IntroCB_Scene1`'s own setup: its states 0-2 wait on the tile copies
 /// (`FreeTempTileDataBuffersIfPossible`, the grass' `DecompressAndCopyTileData
 /// ToVram`). The count is measured: the ROM's white lead-in comes up on frame
 /// 708 and wipes out by 715; this port's logo scene runs a few frames long
 /// (notes/regression-m828), so the setup carries the difference.
-const SCENE1_SETUP_FRAMES: u32 = 3;
+const SCENE1_SETUP_FRAMES: u32 = 1;
 /// The letterbox band the logo scene shows through (`WIN1V` after
 /// `IntroCB_GF_OpenWindow` grows it: `DISPLAY_HEIGHT/2 ± 48`).
 const GF_BAND_HALF: i32 = 48;
@@ -885,6 +895,8 @@ pub struct Scene1 {
     /// The white blend: 16 at `BeginNormalPaletteFade(…, -2, 16, 0, RGB_WHITE)`
     /// and back to 16 on the way out (`BlendPalettes(…, 16, RGB_WHITE)`).
     white: i32,
+    /// `gPaletteFade.objPaletteToggle`: only every other frame carries a step.
+    white_toggle: bool,
     done: bool,
 }
 
@@ -902,6 +914,7 @@ impl Scene1 {
             // The setup frames show the band's own backdrop; the white lead-in
             // comes up with `IntroCB_Scene1`'s state 2.
             white: 0,
+            white_toggle: false,
             done: false,
         }
     }
@@ -928,19 +941,26 @@ impl Scene1 {
                 self.state = 2;
             }
             2 => {
-                // `BeginNormalPaletteFade`'s own first update lands with the
-                // OBJ half, so the wipe's first step takes the next frame; the
-                // ROM's frames show one frame more of full white than the port
-                // (white at 708 *and* 710), noted in the regression notes.
-                self.state = 3;
+                // The lead-in sits fully white while `BeginNormalPaletteFade`
+                // runs its own first update: the ROM's frames hold it for four
+                // (708-711).
+                self.timer += 1;
+                if self.timer >= 3 {
+                    self.timer = 0;
+                    self.state = 3;
+                }
             }
             3 => {
-                // `BeginNormalPaletteFade(…, -2, 16, 0, RGB_WHITE)`: `deltaY`
-                // 4 with the OBJ half carrying the step, so the visible ramp is
-                // two units a frame. Measured off the ROM: 0.725 at frame 712,
-                // 0.486 at 714, 0.207 at 716, clear at 718.
-                self.white = (self.white - 2).max(0);
-                if self.white == 0 {
+                // `BeginNormalPaletteFade(…, -2, 16, 0, RGB_WHITE)`: `deltaY` 4
+                // and `objPaletteToggle` puts the step on every *other* frame,
+                // so the picture drops four units every two frames. Measured
+                // off the ROM: 0.725 at 712/713, 0.486 at 714/715, 0.207 at
+                // 716/717, clear at 718.
+                self.white_toggle = !self.white_toggle;
+                if self.white_toggle {
+                    self.white = (self.white - 4).max(0);
+                }
+                if self.white == 0 && self.white_toggle {
                     // `m4aSongNumStart(MUS_INTRO_FIGHT)`; the id table for the
                     // intro's music is not built yet (notes).
                     self.timer = 0;
@@ -1001,22 +1021,28 @@ impl Scene1 {
         let grass_y = self.grass_frame * art::S1_FRAME_STEP - self.grass_scroll / 256;
         blit_window(fb, art::S1_GRASS_RGBA, art::S1_STRIP_W, art::S1_STRIP_H, grass_y);
         if self.white > 0 {
-            // The white fade lives on the scene's own palettes, so it wipes the
-            // *band* only (the letterbox stays black).
-            let l = (self.white.clamp(0, 16) as u32) * 16;
-            for y in GF_BAND_TOP..GF_BAND_BOTTOM {
+            // The white fade lives on the scene's own palettes (`BlendPalette`'s
+            // 5-bit blend, `src/blend_palette.c:5-20`), so it wipes the *band*
+            // only — the letterbox stays black.
+            let mut band = FrameBuffer::new(
+                dotzuki_engine::render_config::RenderConfig::new(
+                    GBA_SCREEN_WIDTH as u32,
+                    (GF_BAND_BOTTOM - GF_BAND_TOP) as u32,
+                ),
+                Rgba::BLACK,
+            );
+            for y in 0..(GF_BAND_BOTTOM - GF_BAND_TOP) as u32 {
                 for x in 0..GBA_SCREEN_WIDTH as u32 {
-                    if let Some(c) = fb.get_pixel(x, y as u32) {
-                        fb.set_pixel(
-                            x,
-                            y as u32,
-                            Rgba::new(
-                                ((c.r as u32 * (256 - l) + 255 * l) / 256) as u8,
-                                ((c.g as u32 * (256 - l) + 255 * l) / 256) as u8,
-                                ((c.b as u32 * (256 - l) + 255 * l) / 256) as u8,
-                                255,
-                            ),
-                        );
+                    if let Some(c) = fb.get_pixel(x, (GF_BAND_TOP as u32) + y) {
+                        band.set_pixel(x, y, c);
+                    }
+                }
+            }
+            crate::game::apply_white_fade(&mut band, self.white);
+            for y in 0..(GF_BAND_BOTTOM - GF_BAND_TOP) as u32 {
+                for x in 0..GBA_SCREEN_WIDTH as u32 {
+                    if let Some(c) = band.get_pixel(x, y) {
+                        fb.set_pixel(x, (GF_BAND_TOP as u32) + y, c);
                     }
                 }
             }
@@ -1137,21 +1163,24 @@ fn draw_copyright(fb: &mut FrameBuffer, t: u32) {
             fb.set_pixel(x as u32, y as u32, Rgba::new(px[i], px[i + 1], px[i + 2], 255));
         }
     }
-    // The palette blend: 16 units in (t 0..16), a hold, then 16 out.
-    let level = if t < FADE_FRAMES {
-        (FADE_FRAMES - t) as f32 / FADE_FRAMES as f32
-    } else if t >= HOLD_UNTIL {
-        ((t - HOLD_UNTIL) as f32 / FADE_FRAMES as f32).min(1.0)
-    } else {
-        0.0
-    };
-    if level > 0.0 {
-        let keep = ((1.0 - level) * 256.0) as u32;
-        for p in fb.data.chunks_exact_mut(4) {
-            p[0] = (p[0] as u32 * keep / 256) as u8;
-            p[1] = (p[1] as u32 * keep / 256) as u8;
-            p[2] = (p[2] as u32 * keep / 256) as u8;
-        }
+    // The palette blend: sixteen units in (t 0..16), a hold, then sixteen out —
+    // `BlendPalette`'s own 5-bit white blend (this revision's copyright fade is
+    // `RGB_WHITEALPHA`, src/intro.c:936-947).
+    if t <= COPYRIGHT_SETUP_FRAMES {
+        // The screen is white while the notice's graphics load.
+        crate::game::apply_white_fade(fb, FADE_FRAMES as i32);
+        return;
+    }
+    if t < COPYRIGHT_SETUP_FRAMES + FADE_FRAMES {
+        // …then fades in from that white.
+        crate::game::apply_white_fade(fb, (COPYRIGHT_SETUP_FRAMES + FADE_FRAMES - t) as i32);
+        return;
+    }
+    if t >= HOLD_UNTIL {
+        // The way out is `BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16,
+        // RGB_BLACK)` (`case 140`, src/intro.c:966-970) — *black*, whatever the
+        // lead-in's colour was.
+        crate::game::apply_black_fade(fb, ((t - HOLD_UNTIL) as i32).min(FADE_FRAMES as i32));
     }
 }
 
@@ -1271,7 +1300,9 @@ mod tests {
         let input = InputState::new();
         let mut fb = new_fb();
         b.draw(&mut fb);
-        assert!(all_black(&fb));
+        // The screen starts *white*: this revision fades in from
+        // `RGB_WHITEALPHA`, and the ROM's first twelve frames measure 255.
+        assert!(all_white(&fb), "the lead-in is white");
         for _ in 0..60 {
             b.update(&input);
         }
@@ -1282,6 +1313,7 @@ mod tests {
             .filter(|p| p[0] > 0x80 && p[1] > 0x80 && p[2] > 0x80)
             .count();
         assert!(lit > 800, "the © lines are drawn: {lit} bright pixels");
+        // …and it goes back to black on the way out (`case 140`'s RGB_BLACK).
         for _ in 0..(HOLD_UNTIL + FADE_FRAMES - 60) {
             b.update(&input);
         }
@@ -1374,5 +1406,9 @@ mod tests {
 
     fn all_black(fb: &FrameBuffer) -> bool {
         fb.data.chunks_exact(4).all(|p| p[0] == 0 && p[1] == 0 && p[2] == 0)
+    }
+
+    fn all_white(fb: &FrameBuffer) -> bool {
+        fb.data.chunks_exact(4).all(|p| p[0] == 0xFF && p[1] == 0xFF && p[2] == 0xFF)
     }
 }

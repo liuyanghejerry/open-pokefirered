@@ -59366,6 +59366,24 @@ fn big_pokeball(fb: &mut FrameBuffer, ball: &firered_data::battle_transition::Bi
     }
 }
 
+/// `BlendPalette(_, 16, y, RGB_WHITE)` over a whole frame — the other half of
+/// the ROM's software fade (`src/blend_palette.c:5-20`: `c + ((31 - c) * y) >> 4`
+/// in 5-bit, then the GBA's own expansion). The intro's white lead-ins are this
+/// blend, and doing it in 8-bit instead leaves every pixel a unit or two off.
+pub(crate) fn apply_white_fade(fb: &mut FrameBuffer, y: i32) {
+    if y <= 0 {
+        return;
+    }
+    let y = y.min(16) as u32;
+    for px in fb.data.chunks_exact_mut(4) {
+        for c in 0..3 {
+            let v5 = (px[c] as u32) >> 3;
+            let n5 = v5 + (((31 - v5) * y) >> 4);
+            px[c] = ((n5 << 3) | (n5 >> 2)) as u8;
+        }
+    }
+}
+
 pub(crate) fn apply_black_fade(fb: &mut FrameBuffer, y: i32) {
     if y <= 0 {
         return;
