@@ -15480,6 +15480,347 @@ pub(crate) fn page_icon_coords(num_slots: usize, slot: usize) -> (usize, usize, 
     table[slot.min(table.len() - 1)]
 }
 
+/// The Pokédex's own registration screen (`DexScreen_RegisterMonToPokedex` →
+/// `Task_DexScreen_RegisterMonToPokedex`, src/pokedex_screen.c:3306-3432): the
+/// page the catch chain puts up for a species the dex had never seen. The
+/// battle whites out, the habitat page carrying the new plate fades in from
+/// white with its selection cursor on that plate, then the mon's own page
+/// zooms open out of the plate and the page waits for A or B — either one
+/// closes the whole screen (`case 11`, no data/area detour).
+///
+/// The frames are the ROM's own, measured off a real ROM run of the whole
+/// catch chain (`tools/mgba/dex_registration_capture.lua`; the table and the
+/// captured frames are in docs/regression-m846/notes.md). `t` counts from the
+/// frame `Cmd_displaydexinfo` case 0 starts the fade toward white on:
+///
+/// | t | ROM |
+/// |---|---|
+/// | 0..16 | `Cmd_displaydexinfo` case 0's `BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_WHITE)`: the first frame starts the fade (`y` 0), sixteen steps land, the last already white |
+/// | 17..37 | held white: the dex screen loads its own resources (`DexScreen_LoadResources` behind `CB2_PokedexScreen`) |
+/// | 38..51 | `case 4`'s `BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, 0xffff)` back in — fourteen of the ROM's sixteen steps land visibly before the page is at its own colours |
+/// | 52..68 | `case 5`'s cursor (`data[0] = 30`) — visible from the frame the page is unblended on (the ROM's own thirty frames start running *under* the fade: `CB2_PokedexScreen` lets tasks through while a DMA copy is in flight) |
+/// | 82 | `case 8`'s `DexScreen_DrawMonDexPage(TRUE)`: only window 1 shows through the box, i.e. the `{A}NEXT` band |
+/// | 83 | `case 9`'s frame (`data[0] = 0`, `data[1] = 0`, the fallthrough's first `data[0]--`): nothing moves |
+/// | 84..89 | `case 10`'s `DexScreen_DexPageZoomEffectFrame(0, 0..5)` scales |
+/// | 90 | `case 10`'s tail: the box cleared and `PlayCry_NormalNoDucking` |
+///
+/// `case 11` takes A or B from the frame after that (the ROM's `ReadKeys` an
+/// edge of the frame it runs on), so every button before it is swallowed —
+/// the frames a driver mashing A has to wait out.
+pub(crate) struct DexRegistration {
+    /// The habitat (`sPokedexScreenData->category`) and page the new plate is
+    /// on, and its slot in that page.
+    pub category: usize,
+    pub page: usize,
+    pub slot: usize,
+    /// The species being registered (`sPokedexScreenData->dexSpecies`).
+    pub species: String,
+    /// Frames since the dex screen took the frame over — the task's own clock,
+    /// 0 on the frame the white-out is started on.
+    pub t: u32,
+}
+
+impl DexRegistration {
+    /// The fade toward white's own sixteen steps (`case 0`).
+    pub const WHITE_OUT: u32 = 16;
+    /// Held white: the dex screen's resource load (`DexScreen_LoadResources`).
+    pub const WHITE_HOLD: u32 = 21;
+    /// `case 4`'s fade back in, as far as the page's own colours: the ROM's
+    /// fade is sixteen steps of `y` and the first two leave the screen white,
+    /// so fourteen land visibly.
+    pub const FADE_IN: u32 = 14;
+    /// Frames the cursor's outline is *visible* for. The ROM's own count is
+    /// thirty (`case 5`'s `data[0] = 30`), but its first fourteen run while
+    /// the page is still white or still blending.
+    pub const CURSOR_VISIBLE: u32 = 17;
+    /// `case 10`'s six zoom scales.
+    pub const ZOOM: u32 = 6;
+
+    /// The frame the page itself first shows under the fade (`case 3/4` draws
+    /// it while the screen is still white).
+    pub const PAGE_AT: u32 = Self::WHITE_OUT + Self::WHITE_HOLD + 1;
+    /// The frame the page's own colours arrive on: the cursor's first frame.
+    pub const FADE_IN_END: u32 = Self::PAGE_AT + Self::FADE_IN;
+    /// The last frame the cursor's outline is up on; `case 6`'s own removal
+    /// frame takes it down.
+    pub const CURSOR_END: u32 = Self::FADE_IN_END + Self::CURSOR_VISIBLE;
+    /// The frame `case 8` draws the mon page on (still under the box).
+    pub const MON_PAGE_AT: u32 = 82;
+    /// The frame `case 10`'s first scale lands on (`case 9` is the one
+    /// between, with nothing to show for it).
+    pub const ZOOM_AT: u32 = Self::MON_PAGE_AT + 2;
+    /// The frame the box is cleared, the cry plays and input comes alive.
+    pub const CRY_AT: u32 = Self::ZOOM_AT + Self::ZOOM;
+
+    /// The blend toward white this frame's screen carries, 0..=16 with 16 the
+    /// whole screen white (`gPaletteFade.y`): the fade is *started* on frame 0
+    /// (so it still shows the screen it was started over), sixteen steps land,
+    /// the white holds while the dex screen loads, and the sixteen steps back
+    /// run down to the page's own colours.
+    pub fn white(&self) -> u8 {
+        let t = self.t;
+        if t <= Self::WHITE_OUT {
+            t as u8
+        } else if t <= Self::WHITE_OUT + Self::WHITE_HOLD {
+            16
+        } else if t < Self::FADE_IN_END {
+            (Self::FADE_IN_END - t) as u8
+        } else {
+            0
+        }
+    }
+
+    /// The zoom's own scale for this frame, if the box is up: `case 10` draws
+    /// one scale a frame, 0 first.
+    pub fn zoom(&self) -> Option<u8> {
+        self.t
+            .checked_sub(Self::ZOOM_AT)
+            .filter(|s| *s < Self::ZOOM)
+            .map(|s| s as u8)
+    }
+
+    /// Whether the mon page has been *drawn* (`case 8`; all of it but the
+    /// control band is hidden under the growing box until `case 10` clears it).
+    pub fn mon_page(&self) -> bool {
+        self.t >= Self::MON_PAGE_AT
+    }
+
+    /// Whether the mon page is what the screen *shows*: the box's own frame
+    /// (`case 10`'s tail) clears it and the pane comes out.
+    pub fn mon_page_shown(&self) -> bool {
+        self.t >= Self::CRY_AT
+    }
+
+    /// Whether the page takes input yet. `case 11` is entered on `case 10`'s
+    /// own frame (the one the box is cleared and the cry plays on) and the
+    /// task only reads the keys the frame *after* that, so the frame the mon
+    /// page first shows swallows its buttons too — the ROM's `ReadKeys` an
+    /// edge of the frame it runs on.
+    pub fn ready(&self) -> bool {
+        self.t > Self::CRY_AT
+    }
+
+    /// Whether the cursor object is up: `case 5` adds it and `case 6` takes it
+    /// down, both under the fade's own tail.
+    pub fn cursor_up(&self) -> bool {
+        self.t >= Self::FADE_IN_END && self.t < Self::CURSOR_END
+    }
+
+    /// The pulse's own phase: `DexScreen_CreateCategoryPageSelectionCursor`
+    /// reads `categoryPageSelectionCursorTimer >> 2`, and the ROM's own
+    /// palette changes land on t 53, 57, 61 and 65 — so the timer is at 15
+    /// (pair 3) on the page's first frame, walks 0, 1, 2 and back to 3 four
+    /// frames at a time, and *stops* there: `case 6` takes the cursor down on
+    /// t 69 and the plate keeps the pair its last write left, which is what
+    /// the ROM's capture shows from then on.
+    pub fn cursor_pal(&self) -> usize {
+        let tick = self.t.saturating_sub(Self::FADE_IN_END) as usize;
+        if tick == 0 {
+            3
+        } else if tick < Self::CURSOR_VISIBLE as usize {
+            ((tick - 1) / 4) % 4
+        } else {
+            3
+        }
+    }
+}
+
+/// `DexScreen_DexPageZoomEffectFrame` (src/pokedex_screen.c:2607-2670): the
+/// dex page's panel — the box the mon page's own pane is, drawn on BG0 in
+/// `DexScreen_DrawMonDexPage` at scale 6 and *grown* out of the newly
+/// registered plate's name plate by `Task_DexScreen_RegisterMonToPokedex`'s
+/// `case 10`. The plate's own tile position comes in, the box's width/height
+/// and left/top are the decomp's own arithmetic (4 tiles wide and 2 tall a
+/// scale, the interior's divider half way down, everything clamped to the
+/// bands), and the eleven edge/interior tiles are `sKantoDexTiles` 4/5/6/7/8/
+/// 9/10/11 with 1 and 2 for the interior's two halves.
+fn draw_dex_page_zoom(fb: &mut FrameBuffer, scale: u8, tile_left: usize, tile_top: usize) {
+    let scale = scale as i32;
+    let mut width = 6 + scale * 4;
+    let mut height = 3 + scale * 2;
+    if width >= 28 {
+        width = 28;
+    }
+    if height >= 14 {
+        height = 14;
+    }
+    let mut left = tile_left as i32 - (scale * 4) / 2;
+    let mut top = tile_top as i32 - (scale * 2) / 2;
+    if left + width + 2 >= 30 {
+        left -= (left + width + 2) - 30;
+    } else if left < 0 {
+        left = 0;
+    }
+    if top + height + 2 >= 18 {
+        top -= (top + height + 2) - 18;
+    } else if top < 2 {
+        top = 2;
+    }
+    let div_y = (top + 1) + ((height / 2) + 1);
+    let (l, t, w, h) = (left as usize, top as usize, width as usize, height as usize);
+    let d = div_y as usize;
+    // Top edge: 4, a run of 5, then a mirrored 4.
+    blit_dex_tile(fb, 4, l, t, false);
+    for x in l + 1..l + 1 + w {
+        blit_dex_tile(fb, 5, x, t, false);
+    }
+    blit_dex_tile(fb, 4, l + 1 + w, t, true);
+    // Bottom edge: 10 / 11 / mirrored 10.
+    blit_dex_tile(fb, 10, l, t + 1 + h, false);
+    for x in l + 1..l + 1 + w {
+        blit_dex_tile(fb, 11, x, t + 1 + h, false);
+    }
+    blit_dex_tile(fb, 10, l + 1 + w, t + 1 + h, true);
+    // Left edge: 6 above the divider, 7 at it, 9 below.
+    for y in t + 1..d {
+        blit_dex_tile(fb, 6, l, y, false);
+    }
+    blit_dex_tile(fb, 7, l, d, false);
+    for y in d + 1..=t + h {
+        blit_dex_tile(fb, 9, l, y, false);
+    }
+    // Right edge: the same three, mirrored.
+    for y in t + 1..d {
+        blit_dex_tile(fb, 6, l + 1 + w, y, true);
+    }
+    blit_dex_tile(fb, 7, l + 1 + w, d, true);
+    for y in d + 1..=t + h {
+        blit_dex_tile(fb, 9, l + 1 + w, y, true);
+    }
+    // Interior: the panel's two halves (1 above the divider, 2 below) with the
+    // divider row itself (8) between them.
+    for x in l + 1..l + 1 + w {
+        for y in t + 1..d {
+            blit_dex_tile(fb, 1, x, y, false);
+        }
+        blit_dex_tile(fb, 8, x, d, false);
+        for y in d + 1..=t + h {
+            blit_dex_tile(fb, 2, x, y, false);
+        }
+    }
+}
+
+/// `BlendPalette(color, coeff)`'s own mix toward `RGB_WHITE` with the 5-bit
+/// arithmetic the ROM's `gPaletteFade` uses (`y` of 16 = every palette entry
+/// white): what the registration screen's white-out, hold and fade back in
+/// are. The port draws its frames as pixels, so the blend runs over the
+/// finished picture — the ROM blends the palettes under it.
+fn blend_toward_white(fb: &mut FrameBuffer, y: u8) {
+    let y = y.min(16) as u32;
+    if y == 0 {
+        return;
+    }
+    for py in 0..SCREEN_H as u32 {
+        for px in 0..SCREEN_W as u32 {
+            let Some(c) = fb.get_pixel(px, py) else { continue };
+            let mix = |v: u8| -> u8 {
+                let v5 = (v as u32) >> 3;
+                let n5 = (v5 * (16 - y) + 31 * y + 8) / 16;
+                ((n5 << 3) | (n5 >> 2)) as u8
+            };
+            fb.set_pixel(px, py, Rgba::rgb(mix(c.r), mix(c.g), mix(c.b)));
+        }
+    }
+}
+
+/// The registration screen's picture over the beats of [`DexRegistration`]
+/// (M846): the habitat page carrying the new plate (with the selection cursor
+/// from `case 5` on), the mon page (`case 8`) and — between them — the panel
+/// box growing out of the new plate's name plate (`case 10`'s six
+/// `DexScreen_DexPageZoomEffectFrame(0, 0..5)` scales). The white of the
+/// opening beats goes over whatever the frame already carries: the ROM blends
+/// the *battle* away under it, the port the scene the catch left behind.
+fn draw_dex_registration(
+    fb: &mut FrameBuffer,
+    reg: &DexRegistration,
+    dex_seen: &[String],
+    dex_caught: &[String],
+    dex_entries: &firered_data::DexEntries,
+    footprints: &firered_data::Footprints,
+    icons: &firered_data::IconDb,
+) {
+    let label = firered_data::dex_categories_gen::DEX_CATEGORIES
+        .get(reg.category)
+        .map(|(label, _)| *label)
+        .unwrap_or("");
+    let header = format!("{} POKéMON", label);
+    // `case 8` draws the mon page on BG3 while BG0 still carries the habitat
+    // page's own surface, and the growing box hides the pane until `case 10`
+    // clears it — so the *picture* only becomes the mon page once the box is
+    // gone, and until then the habitat page (and its cursor) stays up.
+    let show_mon = reg.mon_page_shown();
+    if reg.t >= DexRegistration::PAGE_AT {
+        if show_mon {
+            let caught = dex_caught.iter().any(|s| s == &reg.species);
+            let front = if reg.species.as_str() == "UNOWN" {
+                firered_data::icons::IconDb::unown_front(0)
+            } else {
+                icons.front(&reg.species)
+            };
+            draw_dex_mon_page(
+                fb,
+                &reg.species,
+                firered_data::Pokedex::shared()
+                    .national_no(&reg.species)
+                    .unwrap_or(0),
+                caught,
+                dex_entries.get(&reg.species),
+                footprints.get(&reg.species),
+                front,
+                &header,
+                true,
+            );
+        } else {
+            let slots =
+                StartMenu::category_page_slots(reg.category, reg.page, dex_seen, dex_caught);
+            draw_dex_category_page(
+                fb,
+                &DexCategoryPage {
+                    label,
+                    page: reg.page,
+                    page_count: 1,
+                    slots: &slots,
+                    cursor: reg.slot,
+                    // `case 3`'s `DexScreen_CreateCategoryPageSelectionCursor
+                    // (0xFF)` leaves every plate unselected until the page's
+                    // own colours arrive; from then on the selected plate
+                    // carries the cursor's pair — and it *keeps* it after
+                    // `case 6` takes the cursor's object down, because the
+                    // palette the last write left is what stays loaded.
+                    show_cursor: reg.t >= DexRegistration::FADE_IN_END,
+                    outline: reg.cursor_up(),
+                    // The pulse's own phase: `cursor_pal` is the palette pair
+                    // the ROM's `categoryPageSelectionCursorTimer >> 2` picks,
+                    // and the helper reads `tick / 4 % 4`.
+                    tick: reg.cursor_pal() as u32 * 4,
+                    // The registration page has no scroll arrows and prints no
+                    // page counter (`AddScrollIndicatorArrowPair` is never
+                    // called for it).
+                    first_page: None,
+                    last_page: 0,
+                    just_registered: true,
+                },
+                icons,
+            );
+            // Window 1 is the *same* window the mon page prints into, and the
+            // ROM's `case 8` changes it the frame it draws the pane — so the
+            // `{A}NEXT` band is up two frames before the box starts growing.
+            if reg.mon_page() {
+                draw_dex_mon_page_band(fb, true);
+            }
+        }
+    }
+    if let Some(scale) = reg.zoom() {
+        // `case 10`'s box: it grows out of the *name plate's* own tiles
+        // (`sPageIconCoords_*[cursorPosInPage][2..3]`), which is how the mon
+        // page's pane appears to unfold out of the plate.
+        let slots = StartMenu::category_page_slots(reg.category, reg.page, dex_seen, dex_caught);
+        let (_, _, ix, iy) = page_icon_coords(slots.len().max(1), reg.slot);
+        draw_dex_page_zoom(fb, scale, ix, iy);
+    }
+    blend_toward_white(fb, reg.white());
+}
+
 /// The habitat page's page flip (`DexScreen_FlipCategoryPageInDirection`,
 /// src/pokedex_screen.c:2506, M672), whose two directions are *not* symmetric:
 ///
@@ -15538,10 +15879,15 @@ pub(crate) struct DexCategoryPage<'a> {
     /// The page's own species and whether each has been caught.
     pub slots: &'a [(String, bool)],
     pub cursor: usize,
-    /// Whether the selection cursor is up at all: the flip takes it down
-    /// (`DexScreen_CreateCategoryPageSelectionCursor(0xFF)`), which leaves
-    /// every plate on its unselected tone.
+    /// Whether the selected plate carries the cursor's own colour
+    /// (`DexScreen_CreateCategoryPageSelectionCursor`): the flip takes it down
+    /// (`0xFF`), which leaves every plate on its unselected tone.
     pub show_cursor: bool,
+    /// Whether the red outline object is drawn around the selected plate's
+    /// name plate (`ListMenuAddCursorObjectInternal`). It is up for as long as
+    /// the page's `show_cursor` on every page but the registration one, whose
+    /// `case 6` takes the object down while the plate keeps its colour.
+    pub outline: bool,
     /// The selection cursor's own 16-frame pulse (`categoryPageSelectionCursorTimer`).
     pub tick: u32,
     /// The category's first and last *unlocked* page indices, for the flip
@@ -15549,6 +15895,11 @@ pub(crate) struct DexCategoryPage<'a> {
     /// `fullyUpThreshold`/`fullyDownThreshold`).
     pub first_page: Option<usize>,
     pub last_page: usize,
+    /// `DexScreen_CreateCategoryListGfx(TRUE)` — the registration page's own
+    /// variant: the header band carries only the category's name, *centred*
+    /// (`DexScreen_PrintStringWithAlignment(…, TEXT_CENTER)`), with no page
+    /// counter, and the control band is left empty.
+    pub just_registered: bool,
 }
 
 pub(crate) fn draw_dex_category_page(
@@ -15724,7 +16075,7 @@ pub(crate) fn draw_dex_category_page(
     // (`ListMenuAddRedOutlineCursorObject`, cursorKind 0 — an OBJ outline of
     // `sCursorStruct_CategoryPage`'s own 64x40, its eight pieces out of
     // `sSelectorOutlineGfx`).
-    if page.show_cursor && page.slots.get(page.cursor).is_some() {
+    if page.outline && page.slots.get(page.cursor).is_some() {
         let (_, _, ix, iy) = page_icon_coords(num, page.cursor);
         let (ox, oy) = (ix as i32 * 8, iy as i32 * 8);
         let art = firered_data::pokedex_gen::SELECTOR_OUTLINE;
@@ -15775,6 +16126,24 @@ pub(crate) fn draw_dex_category_page(
     // `PrintStringWithAlignment(sDexCategoryNamePtrs[category], TEXT_LEFT)`
     // leaves the band's own left margin in place (x 8).
     let title = format!("{} POKéMON", page.label);
+    if page.just_registered {
+        // The registration page centres the name and prints no page counter
+        // (`DexScreen_CreateCategoryListGfx(TRUE)` takes the `TEXT_CENTER`
+        // arm and skips `DexScreen_PrintCategoryPageNumbers`).
+        let tw: i32 = title
+            .chars()
+            .map(|ch| {
+                firered_data::LatinFont::code_char(ch)
+                    .map(|code| firered_data::LatinFont::width(code) as i32)
+                    .unwrap_or(6)
+            })
+            .sum();
+        draw_text_shadow_ls(fb, (SCREEN_W as i32 - tw) / 2, 2, &title, band_ink, band_shadow, 0);
+        // `FillWindowPixelBuffer(1, PIXEL_FILL(15))` and nothing printed: the
+        // control band is the bare window fill, which the bands' own draw
+        // already lays down.
+        return;
+    }
     draw_text_shadow_ls(fb, 8, 2, &title, band_ink, band_shadow, 0);
     // `DexScreen_PrintCategoryPageNumbers`: `gText_Page` then the two numbers
     // right-aligned in two characters each, the whole string right-aligned in
@@ -16202,6 +16571,53 @@ fn marker_shape(name: &str) -> Option<(usize, i32, i32)> {
         .map(|(_, off, w, h)| (*off, *w, *h))
 }
 
+/// The mon page's control band (window 1) — `DexScreen_PrintControlInfo`'s
+/// own line: `{START_BUTTON}CRY` at (8,2) in colorIdx 4 (white ink, grey
+/// shadow) and `gText_NextDataCancel` right-aligned at 236, or `gText_Next`
+/// (`{A_BUTTON}NEXT`) alone on the registration page, whose window starts
+/// from its bare fill. Window 1 is the *same* window both pages use, so the
+/// registration screen can change it while the habitat page is still up —
+/// exactly what the ROM's `case 8` does (docs/regression-m846).
+fn draw_dex_mon_page_band(fb: &mut FrameBuffer, just_registered: bool) {
+    let pal = &firered_data::pokedex_gen::DEX_PALETTE;
+    let c = |slot: usize| {
+        let p = pal[slot];
+        Rgba::rgb(p[0], p[1], p[2])
+    };
+    let band_ink = c(15 * 16 + 1);
+    let band_shadow = c(15 * 16 + 2);
+    let band_pal = &firered_data::pokedex_gen::DEX_PALETTE[15 * 16..16 * 16];
+    let small_width = |s: &str| -> i32 {
+        s.chars()
+            .map(|ch| {
+                firered_data::SmallFont::code_char(ch)
+                    .map(|code| firered_data::SmallFont::width(code) as i32)
+                    .unwrap_or(5)
+            })
+            .sum()
+    };
+    if just_registered {
+        let next = "NEXT";
+        let mut pen = 236 - (8 + small_width(next));
+        draw_keypad_icon(fb, 0, pen, 146, band_pal);
+        pen += 8;
+        draw_text_small(fb, pen, 146, next, band_ink, band_shadow);
+    } else {
+        draw_keypad_icon(fb, 4, 8, 146, band_pal);
+        draw_text_small(fb, 8 + 24, 146, "CRY", band_ink, band_shadow);
+        let (next, cancel) = ("NEXT DATA ", "CANCEL");
+        let w = 8 + small_width(next) + 8 + small_width(cancel);
+        let mut pen = 236 - w;
+        draw_keypad_icon(fb, 0, pen, 146, band_pal);
+        pen += 8;
+        draw_text_small(fb, pen, 146, next, band_ink, band_shadow);
+        pen += small_width(next);
+        draw_keypad_icon(fb, 1, pen, 146, band_pal);
+        pen += 8;
+        draw_text_small(fb, pen, 146, cancel, band_ink, band_shadow);
+    }
+}
+
 /// The Pokédex's mon page (`DexScreen_DrawMonDexPage`, src/pokedex_screen.c:2924)
 /// — what the NUMERICAL MODE list's A opens.
 ///
@@ -16228,6 +16644,15 @@ fn marker_shape(name: &str) -> Option<(usize, i32, i32)> {
 /// | footprint | … | (88,40) → (104,64) |
 /// | dex text | FlavorText (0,11) | (0,8) → (0,96), centred on its longest line |
 /// | front pic | MonPic (19,3) | 64x64 at (152,24) |
+///
+/// The header band is *not* this page's: `DexScreen_DrawMonDexPage` clears
+/// BG0 only from row 2 down, so window 0 keeps whatever put it there — the
+/// mon list's own `gText_PokedexList` when the page was opened from the list
+/// (the port's `POKéMON LIST`), and the newly registered habitat's name when
+/// `DexScreen_RegisterMonToPokedex` walked in from the category page —
+/// `header` is that line either way. `just_registered` is the rest of
+/// `DexScreen_DrawMonDexPage(TRUE)`'s difference: window 1 prints only
+/// `gText_Next` and skips the `{START_BUTTON}CRY` label.
 pub(crate) fn draw_dex_mon_page(
     fb: &mut FrameBuffer,
     species: &str,
@@ -16236,6 +16661,8 @@ pub(crate) fn draw_dex_mon_page(
     entry: Option<&firered_data::pokedex_entries::DexEntryText>,
     footprint: Option<&[u8]>,
     front: Option<&[u8]>,
+    header: &str,
+    just_registered: bool,
 ) {
     draw_pokedex_toc_bg(fb);
     let pal = &firered_data::pokedex_gen::DEX_PALETTE;
@@ -16248,7 +16675,18 @@ pub(crate) fn draw_dex_mon_page(
     // Window 0/1 carry palette 15: slot 1 is white, slot 2 the dark grey.
     let band_ink = c(15 * 16 + 1);
     let band_shadow = c(15 * 16 + 2);
-    let band_pal = &firered_data::pokedex_gen::DEX_PALETTE[15 * 16..16 * 16];
+    // The stat lines below advance by the small font's own width table, icons
+    // included (`DexScreen_PrintMonCategory`'s `" POKéMON"` and the height and
+    // weight values).
+    let small_width = |s: &str| -> i32 {
+        s.chars()
+            .map(|ch| {
+                firered_data::SmallFont::code_char(ch)
+                    .map(|code| firered_data::SmallFont::width(code) as i32)
+                    .unwrap_or(5)
+            })
+            .sum()
+    };
 
     // BG3's panel: `DexScreen_DexPageZoomEffectFrame(3, 6)` with the mon
     // page's own tile (row 0 of the mode list), which sizes to width 28
@@ -16269,9 +16707,11 @@ pub(crate) fn draw_dex_mon_page(
         blit_dex_tile(fb, right, 29, row, true);
     }
 
-    // The header band's line, still the list's (`DexScreen_DrawMonDexPage`
-    // clears BG0 only from row 2 down, so window 0 keeps what it had).
-    let title = "POKéMON LIST";
+    // The header band's line, from whoever put it there (`DexScreen_DrawMon
+    // DexPage` clears BG0 only from row 2 down, so window 0 keeps what it
+    // had): the list's own title normally, the habitat's name when the
+    // registration screen walked in from a category page.
+    let title = header;
     let tw: i32 = title
         .chars()
         .map(|ch| {
@@ -16282,29 +16722,7 @@ pub(crate) fn draw_dex_mon_page(
         .sum();
     draw_text_shadow_ls(fb, (SCREEN_W as i32 - tw) / 2, 2, title, band_ink, band_shadow, 0);
 
-    // The bottom band: `{START_BUTTON}CRY` at (8,2) in colorIdx 4 (white ink,
-    // grey shadow) and `gText_NextDataCancel` right-aligned at 236.
-    let small_width = |s: &str| -> i32 {
-        s.chars()
-            .map(|ch| {
-                firered_data::SmallFont::code_char(ch)
-                    .map(|code| firered_data::SmallFont::width(code) as i32)
-                    .unwrap_or(5)
-            })
-            .sum()
-    };
-    draw_keypad_icon(fb, 4, 8, 146, band_pal);
-    draw_text_small(fb, 8 + 24, 146, "CRY", band_ink, band_shadow);
-    let (next, cancel) = ("NEXT DATA ", "CANCEL");
-    let w = 8 + small_width(next) + 8 + small_width(cancel);
-    let mut pen = 236 - w;
-    draw_keypad_icon(fb, 0, pen, 146, band_pal);
-    pen += 8;
-    draw_text_small(fb, pen, 146, next, band_ink, band_shadow);
-    pen += small_width(next);
-    draw_keypad_icon(fb, 1, pen, 146, band_pal);
-    pen += 8;
-    draw_text_small(fb, pen, 146, cancel, band_ink, band_shadow);
+    draw_dex_mon_page_band(fb, just_registered);
 
     // The stats window: `DexScreen_PrintMonDexNo` prints the `{NO}` ligature
     // and the three-digit number 9 px later, then the name at x 28.
@@ -18223,6 +18641,11 @@ pub struct StartMenu {
     pub(crate) dex_slot: usize,
     /// The habitat page's flip animation, while it runs (M672).
     pub(crate) dex_flip: Option<DexFlip>,
+    /// The registration screen (`Task_DexScreen_RegisterMonToPokedex`): the
+    /// beats the catch chain's new species walks through, M846. While it is
+    /// up the habitat page's own navigation is dead — the ROM's task only
+    /// reads A or B, and only once the mon page is up.
+    pub(crate) dex_registration: Option<DexRegistration>,
     /// OPTION page values (the game copies these back each frame).
     pub text_speed: u8,
     pub battle_anim: bool,
@@ -18443,6 +18866,7 @@ impl StartMenu {
             dex_page: 0,
             dex_slot: 0,
             dex_flip: None,
+            dex_registration: None,
             text_speed,
             battle_anim,
             battle_style_set: false,
@@ -18901,6 +19325,31 @@ impl StartMenu {
                     if let Some(sp) = self.detail_species.as_deref() {
                         sfx.cry(sp, firered_data::cries::CryMode::Normal, 0);
                     }
+                }
+            }
+            MenuState::DexCategory if self.dex_registration.is_some() => {
+                // The registration screen's own clock (`Task_DexScreen_
+                // RegisterMonToPokedex`). Its beats run themselves: every
+                // button is swallowed until the mon page is up (`case 11` is
+                // the task's only input state), and then A or B — nothing else
+                // — closes the whole screen (`case 2`'s `DoClosePokedex`), so
+                // B does *not* back out to the table of contents here.
+                let reg = self.dex_registration.as_mut().expect("just checked");
+                reg.t = reg.t.saturating_add(1);
+                let ready = reg.ready();
+                let cry_at = reg.t == DexRegistration::CRY_AT;
+                let species = reg.species.clone();
+                if ready
+                    && (input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B))
+                {
+                    self.dex_registration = None;
+                    return false;
+                }
+                if cry_at {
+                    // `case 10`'s tail, on the frame the box is cleared:
+                    // `PlayCry_NormalNoDucking(dexSpecies, 0, CRY_VOLUME_RS,
+                    // CRY_PRIORITY_NORMAL)`.
+                    sfx.cry(&species, firered_data::cries::CryMode::Normal, 0);
                 }
             }
             MenuState::DexCategory => {
@@ -20048,8 +20497,26 @@ impl StartMenu {
                         dex_entries.get(sp),
                         footprints.get(sp),
                         front,
+                        "POKéMON LIST",
+                        false,
                     );
                 }
+            }
+            MenuState::DexCategory if self.dex_registration.is_some() => {
+                // The registration screen (`Task_DexScreen_RegisterMonTo
+                // Pokedex`): the habitat page that carries the new plate, its
+                // cursor, the mon page and the box growing out of the plate
+                // between them — each on its own frame of the task's clock.
+                let reg = self.dex_registration.as_ref().expect("just matched");
+                draw_dex_registration(
+                    fb,
+                    reg,
+                    dex_seen,
+                    dex_caught,
+                    dex_entries,
+                    footprints,
+                    icons,
+                );
             }
             MenuState::DexCategory => {
                 // The habitat pages (`DexScreen_CreateCategoryListGfx`, M671):
@@ -20098,9 +20565,11 @@ impl StartMenu {
                                 slots: &slots,
                                 cursor: self.dex_slot,
                                 show_cursor: true,
+                                outline: true,
                                 tick: self.frame,
                                 first_page: pages.first().copied(),
                                 last_page: pages.last().copied().unwrap_or(0),
+                                just_registered: false,
                             },
                             icons,
                         );
@@ -20139,9 +20608,11 @@ impl StartMenu {
                                 slots: &src_slots,
                                 cursor: 0,
                                 show_cursor: false,
+                                outline: false,
                                 tick: self.frame,
                                 first_page: pages.first().copied(),
                                 last_page: pages.last().copied().unwrap_or(0),
+                                just_registered: false,
                             },
                             icons,
                         );
@@ -30756,6 +31227,113 @@ mod tests569errata {
 
     fn dex_mon(species: &str, level: u8) -> Mon {
         Mon::new(&dex(), species, level, &[])
+    }
+
+    /// M846：登记页的节拍表（`Task_DexScreen_RegisterMonToPokedex` 的钟）。
+    /// 帧号来自真 ROM 自己跑一遍的逐帧抓取（docs/regression-m846/notes.md）：
+    /// 闪白 16 步 → 白里 21 帧（图鉴屏装载）→ 淡入 14 帧 → 光标 17 帧（原作
+    /// 那 30 帧的头 13 帧压在淡入里）→ 条目页那一帧（只有底栏的 `{A}NEXT`
+    /// 露出来）→ 空转一帧 → 面板六帧长出来 → 清框那一帧放叫声、此后才认 A/B。
+    #[test]
+    fn dex_registration_runs_the_roms_beats() {
+        let reg = |t| DexRegistration {
+            category: 1,
+            page: 0,
+            slot: 0,
+            species: "PIDGEY".to_string(),
+            t,
+        };
+        // The ROM's own constants and the frame each one lands on.
+        assert_eq!(
+            (
+                DexRegistration::WHITE_OUT,
+                DexRegistration::WHITE_HOLD,
+                DexRegistration::FADE_IN,
+                DexRegistration::CURSOR_VISIBLE,
+                DexRegistration::ZOOM
+            ),
+            (16, 21, 14, 17, 6)
+        );
+        assert_eq!(DexRegistration::PAGE_AT, 38, "the page comes back in");
+        assert_eq!(DexRegistration::FADE_IN_END, 52, "its own colours arrive");
+        assert_eq!(DexRegistration::CURSOR_END, 69, "the outline leaves");
+        assert_eq!(DexRegistration::MON_PAGE_AT, 82, "`case 8`'s draw");
+        assert_eq!(DexRegistration::ZOOM_AT, 84, "`case 10`'s first scale");
+        assert_eq!(DexRegistration::CRY_AT, 90, "the box clears, the cry plays");
+
+        // The white: the fade is *started* on frame 0, sixteen steps land (the
+        // last already white), it holds while the dex screen loads and comes
+        // back over the page.
+        let curve: Vec<u8> = (0..70).map(|t| reg(t).white()).collect();
+        assert_eq!(curve[0], 0, "frame 0 still shows the screen it started on");
+        assert_eq!(curve[1..=16], (1..=16).collect::<Vec<u8>>()[..]);
+        assert!(curve[17..=37].iter().all(|y| *y == 16), "held white");
+        assert_eq!(
+            curve[38..52],
+            (1..=14).rev().collect::<Vec<u8>>()[..],
+            "back in"
+        );
+        assert!(curve[52..].iter().all(|y| *y == 0), "the page itself");
+
+        // The cursor: `case 5`'s object, visible on the page's own frames.
+        assert!((0..52).all(|t| !reg(t).cursor_up()));
+        assert!((52..69).all(|t| reg(t).cursor_up()));
+        assert!((69..=120).all(|t| !reg(t).cursor_up()));
+        // Its palette pair: the ROM's timer is at 15 when the page's colours
+        // arrive (pair 3) and walks 0, 1, 2, 3 four frames at a time — the
+        // ROM's own palette changes land on t 53, 57, 61 and 65 — then stops
+        // with `case 6`, leaving the plate on pair 3.
+        assert_eq!(
+            (52..70).map(|t| reg(t).cursor_pal()).collect::<Vec<_>>(),
+            vec![3, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3]
+        );
+
+        // The zoom: six scales, one a frame, and only then input.
+        assert!((0..84).all(|t| reg(t).zoom().is_none()));
+        assert_eq!(
+            (84..90).map(|t| reg(t).zoom().unwrap()).collect::<Vec<_>>(),
+            vec![0, 1, 2, 3, 4, 5]
+        );
+        assert!((90..=120).all(|t| reg(t).zoom().is_none()));
+        assert!((0..=90).all(|t| !reg(t).ready()), "everything swallowed");
+        assert!(reg(91).ready(), "`case 11` takes A or B the frame after");
+        // The mon page is drawn on `case 8`'s frame — two before the zoom.
+        assert!(!reg(81).mon_page() && reg(82).mon_page());
+        assert!(!reg(89).mon_page_shown() && reg(90).mon_page_shown());
+    }
+
+    /// M846：面板从名牌里长出来（`DexScreen_DexPageZoomEffectFrame`）的落点。
+    /// 一格页的普通情形：名牌在 (11,11)，于是左 11 − 2s、上 11 − s，宽 6 + 4s、
+    /// 高 3 + 2s，尽头按屏幕夹住 —— 六帧里框的左缘每帧走 16 px。
+    #[test]
+    fn the_registration_zoom_grows_out_of_the_name_plate() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        // The field colour the box is drawn over (`sKantoDexTiles`' slot 3).
+        let pal = &firered_data::pokedex_gen::DEX_PALETTE;
+        let field = pal[2 * 16 + 3];
+        let field = Rgba::rgb(field[0], field[1], field[2]);
+        for y in 0..SCREEN_H as u32 {
+            for x in 0..SCREEN_W as u32 {
+                fb.set_pixel(x, y, field);
+            }
+        }
+        let mut edges = Vec::new();
+        for scale in 0..6u8 {
+            draw_dex_page_zoom(&mut fb, scale, 11, 11);
+            // The box's own left edge on its top row: the first pixel that is
+            // no longer the field.
+            let top = (11 - scale as i32).max(2) as u32;
+            let row = top * 8 + 4;
+            let left = (0..SCREEN_W as u32)
+                .find(|x| fb.get_pixel(*x, row).map(|c| c != field).unwrap_or(false))
+                .expect("the box's top edge is somewhere");
+            edges.push(left / 8);
+        }
+        assert_eq!(edges, vec![11, 9, 7, 5, 3, 1], "two tiles a scale");
     }
 }
 

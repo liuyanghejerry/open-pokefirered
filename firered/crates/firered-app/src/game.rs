@@ -12204,9 +12204,13 @@ money: 3000,
     /// `DexScreen_RegisterMonToPokedex` (src/pokedex_screen.c:3306-3324): a
     /// species that was not in the Pokédex opens the habitat page that carries
     /// it, with the selection cursor on the new plate (`DexScreen_CreateCategory
-    /// ListGfx` + `DexScreen_CreateCategoryPageSelectionCursor`). The port opens
-    /// its own Pokédex menu there — the player backs out with B exactly like the
-    /// Pokédex from the START menu — and closes it again once the page is up.
+    /// ListGfx(TRUE)` + `DexScreen_CreateCategoryPageSelectionCursor`) — and
+    /// then walks the screen itself through the task's own beats (M846): the
+    /// white-out `displaydexinfo` faded the battle into, the page coming back
+    /// out of the white, thirty frames of cursor on the new plate, the mon
+    /// page, the panel zooming open out of that plate and the cry. A or B
+    /// closes the whole screen once the mon page is up — there is no START-menu
+    /// ladder to walk, and B does not back out to the table of contents.
     fn open_dex_entry(&mut self, species: &str) {
         use firered_data::dex_categories_gen as cats;
         let Some((category, page, slot)) = cats::DEX_CATEGORY_PAGES
@@ -12229,11 +12233,17 @@ money: 3000,
             m.dex_category = category;
             m.dex_page = page;
             m.dex_slot = slot;
-            // `DexScreen_RegisterMonToPokedex` swaps the page straight in
-            // behind the battle's own white flash — there is no START-menu
-            // ladder to walk, so the page is simply there.
             m.menu_entry = None;
-            m.state = crate::battle::MenuState::DexCategory;
+            // The beats swallow their own buttons (`case 11` is the task's only
+            // input state), so nothing else may sit in front of them.
+            m.swallow_input = 0;
+            m.dex_registration = Some(crate::battle::DexRegistration {
+                category,
+                page,
+                slot,
+                species: species.to_string(),
+                t: 0,
+            });
         }
         self.dex_entry_open = true;
     }
@@ -31202,9 +31212,12 @@ mod tests {
         }
 
         /// Back out of the field menu (the new species' Pokédex page) until
-        /// the field owns the input again.
+        /// the field owns the input again. The registration page swallows
+        /// every button until its mon page is up (M846: ninety frames of beats
+        /// before `case 11` takes input), so the presses have to run one a
+        /// frame rather than one a screen.
         fn close_dex_page(g: &mut FireRedGame) {
-            for _ in 0..40 {
+            for _ in 0..200 {
                 if g.menu.is_none() {
                     return;
                 }
@@ -31243,6 +31256,283 @@ mod tests {
             Some("naming"),
             "YES opens the naming screen once the page is closed"
         );
+    }
+
+    /// M846：登记页的节拍（`Task_DexScreen_RegisterMonToPokedex`）逐帧读屏。
+    /// 原作把新物种的页面**演**出来：战斗闪白 16 步 → 白里 21 帧（图鉴屏装载）
+    /// → 淡入 14 帧 → 光标停在新那一格 17 帧（原作那 30 帧的头 13 帧压在淡入
+    /// 里）→ 条目页那一帧只露出底栏的 `{A}NEXT` → 空转一帧 → 面板六帧从名牌里
+    /// 长出来 → 清框那一帧放叫声、此后才认 A/B（帧号见
+    /// `docs/regression-m846/notes.md` 的真机抓取）。这里把这段在场地上一帧
+    /// 一帧走完，并逐帧看屏上的颜色。
+    #[test]
+    fn the_registration_page_plays_its_beats_on_the_field() {
+        use crate::battle::{DexRegistration as R, MenuState};
+        use dotzuki_engine::render_config::RenderConfig;
+
+        /// Catch a species the dex has never seen (the M818 chain: a sleeping
+        /// 2 HP RATTATA, a POKé BALL, the ask answered NO) — its registration
+        /// page comes up when the battle hands the field back.
+        fn catch_new_species(g: &mut FireRedGame) {
+            g.pending_encounter = Some(("RATTATA".to_string(), 2));
+            let mut input = InputState::new();
+            input.begin_frame();
+            g.update(&input);
+            pump_encounter(g);
+            if let Some(b) = g.battle.as_mut() {
+                b.debug_set_enemy_status(firered_data::StatusCondition::Sleep(5));
+                b.enemy.hp = 2;
+            }
+            battle_bag_use(g, "POKE_BALL");
+            for _ in 0..900 {
+                if g.battle.is_none() {
+                    break;
+                }
+                if g.battle.as_ref().map(|b| b.debug_ball_phase()) == Some("nickname_ask") {
+                    press(g, GbButton::Down); // row 0 is YES; NO is below it
+                    press(g, GbButton::A);
+                    continue;
+                }
+                let mut idle = InputState::new();
+                idle.begin_frame();
+                g.update(&idle);
+            }
+        }
+
+        let mut g = game_on("Route1", 10, 6);
+        catch_new_species(&mut g);
+        assert!(g.dex_entry_open, "the new species' page is up");
+        {
+            let m = g.menu.as_ref().expect("the page's own menu");
+            assert!(matches!(m.state, MenuState::DexCategory));
+            let reg = m.dex_registration.as_ref().expect("the registration screen");
+            assert_eq!(reg.t, 0, "the white-out starts on the frame it opens");
+            assert_eq!(reg.species, "RATTATA");
+            assert!(R::CRY_AT == 90 && R::MON_PAGE_AT == 82 && R::ZOOM_AT == 84);
+        }
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        let px = |fb: &FrameBuffer, x: u32, y: u32| {
+            fb.get_pixel(x, y).map(|c| (c.r, c.g, c.b))
+        };
+        // The page's own colours: the cream field (`sKantoDexTiles` slot 3)
+        // and the bands' own tile (window 0/1's palette 15).
+        const FIELD: (u8, u8, u8) = (231, 222, 198);
+        const BAND: (u8, u8, u8) = (198, 181, 140);
+        let white_frames = |fb: &FrameBuffer| {
+            let mut all = true;
+            for y in 0..SCREEN_H as u32 {
+                for x in 0..SCREEN_W as u32 {
+                    if px(fb, x, y) != Some((255, 255, 255)) {
+                        all = false;
+                    }
+                }
+            }
+            all
+        };
+
+        // The beats, one frame at a time. The screen is only read from the
+        // fade-in on (before that the white covers everything, and the ROM
+        // has its battle under it where the port has the field).
+        let mut zoom_lefts: Vec<u32> = Vec::new();
+        let mut saw_page = false;
+        for f in 0..=R::CRY_AT {
+            let t = g
+                .menu
+                .as_ref()
+                .and_then(|m| m.dex_registration.as_ref())
+                .map(|r| r.t)
+                .expect("the registration screen is still up");
+            assert_eq!(t, f, "the clock is the frame index");
+            g.draw(&mut fb);
+            if (R::WHITE_OUT + 1..=R::WHITE_OUT + R::WHITE_HOLD).contains(&t) {
+                assert!(white_frames(&fb), "frame {t} is held white");
+            }
+            if t == R::WHITE_OUT {
+                // The sixteenth step of the white-out lands the whole screen
+                // on `RGB_WHITE` (`y` 16 of the blend) — the hold's first
+                // frame, which the capture sees as the white run starting.
+                assert!(white_frames(&fb), "frame {t} is white");
+            }
+            if (0..R::WHITE_OUT).contains(&t) {
+                assert!(!white_frames(&fb), "frame {t} is still fading out");
+            }
+            if t == R::FADE_IN_END - 1 {
+                // The last blended frame: the page shows through the white,
+                // but not yet in its own colours.
+                assert_ne!(px(&fb, 4, 4), Some(BAND));
+                assert_ne!(px(&fb, 4, 4), Some((255, 255, 255)));
+            }
+            if (R::FADE_IN_END..R::CRY_AT).contains(&t) {
+                // The page's own colours, and still no band text: `case 8`'s
+                // `{A}NEXT` only lands on `MON_PAGE_AT`. The pulse keeps the
+                // plate's own colour on its first frame, so the field and the
+                // bands all read exactly.
+                // Fully unblended, and still the habitat page: its own cream
+                // field with the two bands over the ends.
+                assert_eq!(px(&fb, 4, 20), Some(FIELD), "frame {t}'s field");
+                assert_eq!(px(&fb, 4, 150), Some(BAND), "frame {t}'s bands");
+                assert_eq!(px(&fb, 4, 4), Some(BAND), "frame {t}'s header band");
+                saw_page = true;
+            }
+            if t == R::CRY_AT {
+                // The box's own frame: the mon page's pane is out, so the
+                // field's place at the panel's left edge is taken by the panel
+                // (`DexScreen_DexPageZoomEffectFrame(3, 6)`'s tile 6).
+                assert_eq!(px(&fb, 4, 20), Some(BAND), "the mon page's panel edge");
+            }
+            if t == R::FADE_IN_END {
+                // The registration variant's header: the category's own name
+                // *centred* (`DexScreen_PrintStringWithAlignment(…, TEXT_CENTER)`)
+                // with no page counter — the band's first white pixel sits well
+                // right of the band's own left margin, and nothing prints in
+                // the counter's corner.
+                let first_white = (0..SCREEN_W as u32)
+                    .find(|x| px(&fb, *x, 8) == Some((255, 255, 255)))
+                    .expect("the centred name");
+                assert!(first_white > 16, "centred, not at the margin: {first_white}");
+                assert!(
+                    (200..232).all(|x| px(&fb, x, 8) != Some((255, 255, 255))),
+                    "no page counter on the registration page"
+                );
+            }
+            if t == R::MON_PAGE_AT {
+                // `case 8`: the mon page is drawn and window 1 — which the
+                // habitat page shares — takes its `{A}NEXT` line, while the
+                // rest of the pane is still hidden under the box.
+                assert!(
+                    (209..236).any(|x| px(&fb, x, 152) == Some((255, 255, 255))),
+                    "the A+NEXT band is up"
+                );
+            }
+            if t == R::MON_PAGE_AT - 1 {
+                // `case 8`'s frame is the last of the habitat page's: the mon
+                // page is drawn but the box has not started growing.
+                assert!(!g
+                    .menu
+                    .as_ref()
+                    .unwrap()
+                    .dex_registration
+                    .as_ref()
+                    .unwrap()
+                    .zoom()
+                    .is_some());
+            }
+            if let Some(scale) = g
+                .menu
+                .as_ref()
+                .unwrap()
+                .dex_registration
+                .as_ref()
+                .unwrap()
+                .zoom()
+            {
+                // The box grows out of the new plate's name plate: its left
+                // edge walks two tiles a scale (the decomp's `scale * 4 / 2`),
+                // so the divider row's first non-field pixel moves left.
+                let div_row = 14 * 8 + 4;
+                let left = (0..SCREEN_W as u32)
+                    .find(|x| px(&fb, *x, div_row).is_some_and(|c| c != FIELD))
+                    .expect("the box's edge");
+                assert_eq!(scale as usize, zoom_lefts.len(), "one scale a frame");
+                zoom_lefts.push(left);
+            }
+            if t == R::CRY_AT {
+                // The last frame: the box is cleared, the mon page shows and
+                // the cry has gone out (`PlayCry_NormalNoDucking`).
+                assert!(
+                    g.sfx
+                        .recent()
+                        .iter()
+                        .any(|e| e.name == "RATTATA" && e.cry_mode == Some("normal")),
+                    "the mon page's own cry: {:?}",
+                    g.sfx.recent().iter().map(|e| (e.name, e.cry_mode)).collect::<Vec<_>>()
+                );
+                // The registration variant's control band: `{A}NEXT` alone —
+                // no `{START}CRY` label at the left.
+                assert_eq!(
+                    px(&fb, 12, 152),
+                    Some(BAND),
+                    "the CRY label's own spot is bare"
+                );
+            }
+            if f < R::CRY_AT {
+                // Every button before the mon page is up is swallowed: press A
+                // and B (and START) on the way through and the page stays.
+                let mut input = InputState::new();
+                input.begin_frame();
+                input.press(GbButton::A);
+                input.press(GbButton::B);
+                input.press(GbButton::Start);
+                g.update(&input);
+                assert!(
+                    g.menu
+                        .as_ref()
+                        .is_some_and(|m| m.dex_registration.is_some()),
+                    "frame {t}: the beats own the frame, not the buttons"
+                );
+            }
+        }
+        assert!(saw_page, "the habitat page came up");
+        assert_eq!(zoom_lefts.len(), R::ZOOM as usize, "six zoom frames");
+        assert!(
+            zoom_lefts[0] > zoom_lefts[R::ZOOM as usize - 1] + 32,
+            "the box really grows: {zoom_lefts:?}"
+        );
+        assert!(
+            zoom_lefts.windows(2).all(|w| w[1] <= w[0]),
+            "and never goes back: {zoom_lefts:?}"
+        );
+
+        // `case 11`: A or B closes the whole screen — the mon page is up, so
+        // the next press lands.
+        assert!(g.menu.as_ref().unwrap().dex_registration.is_some());
+        press(&mut g, GbButton::A);
+        assert!(g.menu.is_none(), "A closes the registration screen");
+        pump_frames(&mut g, 2); // the hand-back runs on the field's next frame
+        assert!(!g.dex_entry_open, "and the field has the input back");
+    }
+
+    /// Dump the registration screen's own frames for the ROM comparison
+    /// (`python3 scripts/dex_registration_compare.py`; writes /tmp, ignored by
+    /// default): `cargo test -p firered-app -- --ignored dex_registration_frame_dump`.
+    ///
+    /// The state is the ROM capture's own: the dex has seen exactly one species
+    /// — PIDGEY, the Forest habitat's first page, one plate — and it has just
+    /// been registered, so the screen runs its beats over a page layout
+    /// identical to the ROM's frame (`rom_39861.png` onwards).
+    #[test]
+    #[ignore]
+    fn dex_registration_frame_dump() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let dir = "/tmp/m846";
+        std::fs::create_dir_all(dir).unwrap();
+        let mut g = game_on("Route1", 10, 6);
+        g.dex_seen = vec!["PIDGEY".to_string()];
+        g.dex_caught = vec!["PIDGEY".to_string()];
+        g.open_dex_entry("PIDGEY");
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        let mut log = String::new();
+        for f in 0..=110u32 {
+            let t = g
+                .menu
+                .as_ref()
+                .and_then(|m| m.dex_registration.as_ref())
+                .map(|r| r.t)
+                .unwrap_or(f);
+            g.draw(&mut fb);
+            std::fs::write(format!("{dir}/port_{t:04}.rgba"), &fb.data).unwrap();
+            log.push_str(&format!("{t}\n"));
+            let mut input = InputState::new();
+            input.begin_frame();
+            g.update(&input);
+        }
+        std::fs::write(format!("{dir}/port_frames.log"), log).unwrap();
     }
 
     /// M819：跑鞋与自行车都要看**地图自己的许可**（原作的
