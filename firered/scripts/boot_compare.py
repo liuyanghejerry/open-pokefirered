@@ -62,7 +62,8 @@ def main():
         "--frames",
         default=(
             "90,130,158,170,200,206,500,700,705,708,712,716,722,728,740,745,750,755,759,"
-            "760,766,780,800,820,830,833,850,880,894,898,910,930,950,962,970,980,986,990,1010,1030,1046,1050"
+            "760,766,780,800,820,830,833,850,880,894,898,910,930,950,962,970,980,986,990,1010,1030,1046,1050,"
+            "1158,1202,1215,1250,1251,1302,1330,1372,1380,1385,1389,1458"
         ),
         help=(
             "boot frames to compare: inside the © notice's hold (90/130) and "
@@ -75,8 +76,14 @@ def main():
             "the last frame before the fight scene's wipe) and its third's "
             "entrance (898 where the picture lands, 910/930 Nidorino walking "
             "in and the Gengar layer sliding, 950/962 the grass clump and the "
-            "pan slowing, 970/980/986 up to the frame before the cry) — the "
-            "frames the port matches exactly"
+            "pan slowing, 970/980/986 up to the frame before the cry), its "
+            "fight's two earlier beats (990/1010/1030 the cry, 1046/1050 up to "
+            "the handover) and the whole of its tail (1158 the recoil's return "
+            "hop, 1202/1215 the two short ones, 1250/1251 the four Gengar back "
+            "sprites and `HideBg`, 1302/1330 the white fade's first and last "
+            "steps, 1372/1380 the zoom's identity frame and its 2x, "
+            "1385/1389 the black fade's two halves, 1458 the hand-over to the "
+            "title) — the frames the port matches exactly"
         ),
     )
     ap.add_argument(
