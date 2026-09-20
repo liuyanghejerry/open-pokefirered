@@ -238,6 +238,18 @@ pub(crate) fn darken(c: Rgba, evy: u32) -> Rgba {
 /// One drifting ember on the title screen — the decomp's
 /// SpriteCallback_TitleScreenFlame: fixed-point position (<<4), constant
 /// velocity, ~57-frame life (the flame anim runs 3+6*9 frames).
+///
+/// `slot` is the `gSprites[]` entry it lives in, and it decides the sprite's
+/// Z order: every flame's OAM priority is 3 (`sOamData_FlameOrLeaf`), so the
+/// OAM buffer keeps them in slot order and the *lowest* slot is drawn first
+/// (under the others). `CreateSprite` hands out the **lowest free** slot and
+/// `DestroySprite` frees it again (`src/sprite.c`), so the order is not the
+/// creation order — a burst can land in slots an older burst just left.
+///
+/// `blank` is `data[6]` = 0: `CreateFlameSprite` then used
+/// `sSpriteTemplate_BlankFlame`, whose tiles (`blank_flames.4bpp`) are all
+/// zero — a sprite that is really there (it takes a slot, moves, ages) and
+/// never draws a pixel. The port keeps it for the slot bookkeeping only.
 #[derive(Clone, Copy)]
 struct TitleEmber {
     sx: i32,
@@ -245,7 +257,20 @@ struct TitleEmber {
     vx: i32,
     vy: i32,
     age: u32,
+    slot: usize,
+    blank: bool,
 }
+
+/// `MAX_SPRITES` (include/constants/... , src/sprite.c): the sprite array the
+/// embers share with everything else on the screen.
+const TITLE_SPRITES: usize = 64;
+/// The two slots the title screen's *other* sprites hold: the blank sprite
+/// `CreateBlankSprite` parks at (24,144) and the slash `CreateSlashSprite`.
+/// Read out of the ROM's `gSprites` at boot 2300 (with the array's base at
+/// 0x02020284 — the flames' first slot is 16 there): they sit in slots 14 and
+/// 15, and every ember the ROM has ever made lives in 16..63.
+const BLANK_SPRITE_SLOT: usize = 14;
+const SLASH_SPRITE_SLOT: usize = 15;
 
 /// Per-frame anim indices of sSpriteAnim_Flame (FIRERED): frame 0 for
 /// 3 frames, then frames 1..9 for 6 frames each. `ANIMCMD_FRAME`'s duration
@@ -1575,6 +1600,17 @@ impl TitleScreen {
         self.rng >> 16
     }
 
+    /// `CreateSprite` (src/sprite.c): the **lowest free** slot — the same walk
+    /// the ROM's flame callback goes through, so the embers' Z order and the
+    /// 64-slot ceiling come out identical.
+    fn free_ember_slot(&self) -> Option<usize> {
+        (0..TITLE_SPRITES).find(|slot| {
+            *slot != BLANK_SPRITE_SLOT
+                && *slot != SLASH_SPRITE_SLOT
+                && !self.embers.iter().any(|e| e.slot == *slot)
+        })
+    }
+
     /// Task_FlameSpawner case 1: one spawn burst every `spawn_delay`
     /// frames (0 on the first call — the decomp's tDelay starts at 0),
     /// a lead flame at a random column plus 15 followers on the
@@ -1586,21 +1622,31 @@ impl TitleScreen {
         let mut vy = (self.title_rand() % 8) as i32 - 16;
         let y = (self.title_rand() % 3 + 116) as i32;
         let x = (self.title_rand() % 240) as i32;
-        if self.title_rand() % 16 >= 8 {
-            self.embers.push(TitleEmber { sx: x * 16, sy: y * 16, vx, vy, age: 0 });
-        }
+        let blank = self.title_rand() % 16 < 8;
+        self.spawn_ember(x * 16, y * 16, vx, vy, blank);
         for &dx in &FLAME_X_POSITIONS {
-            self.embers.push(TitleEmber {
-                sx: (self.spawn_offset as i32 + dx as i32) * 16,
-                sy: y * 16,
+            self.spawn_ember(
+                (self.spawn_offset as i32 + dx as i32) * 16,
+                y * 16,
                 vx,
                 vy,
-                age: 0,
-            });
+                false,
+            );
             vx = (self.title_rand() % 4) as i32 - 2;
             vy = (self.title_rand() % 8) as i32 - 16;
         }
         self.spawn_offset = (self.spawn_offset + 1) % 4;
+    }
+
+    /// `CreateFlameSprite`: the sprite, or nothing at all when `gSprites` has
+    /// no free slot (`CreateSprite` returns `MAX_SPRITES` and the ROM skips
+    /// the write). The blank flames are created exactly like the visible ones
+    /// — they take a slot and keep it for their whole life.
+    fn spawn_ember(&mut self, sx: i32, sy: i32, vx: i32, vy: i32, blank: bool) {
+        let Some(slot) = self.free_ember_slot() else {
+            return;
+        };
+        self.embers.push(TitleEmber { sx, sy, vx, vy, age: 0, slot, blank });
     }
 
     /// SpriteCallback_TitleScreenFlame + anim aging.
@@ -1875,7 +1921,17 @@ impl TitleScreen {
         const FL: &[u8] = include_bytes!("../../../assets/title_flames.bin");
         const S: usize = 16;
         let mut out = vec![None; GBA_SCREEN_WIDTH as usize * GBA_SCREEN_HEIGHT as usize];
-        for e in &self.drawn_embers {
+        // 火焰的 OAM 优先级都是 3、subpriority 都是 0（`sOamData_FlameOrLeaf`、
+        // `CreateFlameSprite` 的 `CreateSprite(…, 0)`），所以绘制顺序由
+        // `BuildSpritePriorities` + `SortSprites`（src/sprite.c:357-415）决定：
+        // 优先级相同就按 **`oam.y` 大的在前**（`sprite1Y < sprite2Y` 时才交换 ⇒
+        // 排序结果是 y 降序），而 GBA 上同一优先级里 **OAM 靠前的画在上面** ——
+        // 于是 y 越大越靠前，同 y 时保持 `gSpriteOrder` 的初始次序（槽位升序）。
+        // 端口是画家算法（后画的在上），所以按 **y 升序**铺、同 y 时**槽位降序**
+        // （反过来就是 OAM 的次序）。空焰（`blank_flames` 全透明）不落像素。
+        let mut layers: Vec<&TitleEmber> = self.drawn_embers.iter().filter(|e| !e.blank).collect();
+        layers.sort_by_key(|e| ((e.sy >> 4), std::cmp::Reverse(e.slot)));
+        for e in layers {
             // `sprite->x`/`y` are the sprite's *centre*: `UpdateOamCoords`
             // writes `oam.x = x + x2 + centerToCornerVecX`, and
             // `sCenterToCornerVecTable` gives a 16x16 square (-8, -8), so the
@@ -2554,5 +2610,83 @@ mod tests {
         assert_eq!(r.state, 4);
         // case 4：`SetMainCallback2(CB2_InitCopyrightScreenAfterTitleScreen)`。
         assert!(r.tick(&mut game, &mut slash), "case 4 交棒");
+    }
+
+    /// M855：焰苗按 `CreateSprite` 的**最低空位**拿 `gSprites[]` 槽位（空焰也占
+    /// 一格），绘制顺序则是 `SortSprites` 的那条：优先级相同看 `oam.y`，y 大的
+    /// 排在 OAM 前面 ⇒ 画在上面；同 y 时保持槽位升序 ⇒ 槽位小的在上面。
+    #[test]
+    fn the_embers_take_slots_and_paint_by_y() {
+        let game = FireRedGame::new("PalletTown").unwrap();
+        let mut t = TitleScreen::new(game);
+        t.spawn_ember_burst();
+        assert_eq!(t.embers.len(), 16, "一发 16 颗");
+        let mut slots: Vec<usize> = t.embers.iter().map(|e| e.slot).collect();
+        slots.sort_unstable();
+        let mut want: Vec<usize> = (0..14).collect();
+        want.extend([16, 17]);
+        assert_eq!(slots, want, "最低空位；空精灵（slot 14）与斩击（slot 15）的槽留着");
+        assert_eq!(
+            t.embers.iter().filter(|e| e.blank).count(),
+            1,
+            "领队那一颗按 `(rand % 16) < 8` 抽空焰（这一把抽中）"
+        );
+        assert!(t.embers[0].blank, "空焰就是领队（最先创建、拿最低的槽）");
+        // 满场之后不再创建（`CreateSprite` 返回 MAX_SPRITES）。
+        t.embers.clear();
+        for slot in 0..TITLE_SPRITES {
+            if slot != BLANK_SPRITE_SLOT && slot != SLASH_SPRITE_SLOT {
+                t.embers.push(TitleEmber {
+                    sx: 0, sy: 0, vx: 0, vy: 0, age: 0, slot, blank: false,
+                });
+            }
+        }
+        t.spawn_ember(0, 0, 0, -10, false);
+        assert_eq!(t.embers.len(), TITLE_SPRITES - 2, "没有空位就不再生成");
+
+        // 绘制顺序：同一位置、不同动画帧的两颗 —— 槽位小的在上面（`SortSprites`
+        // 同优先级时保持 `gSpriteOrder` 的升序，OAM 靠前的画在上面）。
+        let solo = |e: &TitleEmber| {
+            let mut one = TitleScreen::new(FireRedGame::new("PalletTown").unwrap());
+            one.drawn_embers = vec![*e];
+            one.ember_layer()
+        };
+        let pair = |a: &TitleEmber, b: &TitleEmber| {
+            let mut two = TitleScreen::new(FireRedGame::new("PalletTown").unwrap());
+            two.drawn_embers = vec![*a, *b];
+            two.ember_layer()
+        };
+        let lower = TitleEmber { sx: 100 * 16, sy: 50 * 16, vx: 0, vy: 0, age: 0, slot: 30, blank: false };
+        let upper = TitleEmber { sx: 100 * 16, sy: 50 * 16, vx: 0, vy: 0, age: 20, slot: 20, blank: false };
+        let (a, b) = (solo(&lower), solo(&upper));
+        let both = pair(&lower, &upper);
+        let mut checked = 0;
+        for i in 0..both.len() {
+            if let (Some(pa), Some(pb)) = (a[i], b[i]) {
+                if pa != pb {
+                    assert_eq!(both[i], Some(pb), "像素 {i}：槽位小的在上面");
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked > 10, "两颗叠在一起该有重叠像素（{checked} 处）");
+
+        // y 大的排在 OAM 前面 ⇒ 画在上面（`SortSprites` 只在 `sprite1Y < sprite2Y`
+        // 时交换），哪怕它的槽位更大。
+        let mut below = upper;
+        below.sy = (50 + 4) * 16;
+        below.slot = 30;
+        let c = solo(&below);
+        let both = pair(&lower, &below);
+        let mut checked = 0;
+        for i in 0..both.len() {
+            if let (Some(pa), Some(pc)) = (a[i], c[i]) {
+                if pa != pc {
+                    assert_eq!(both[i], Some(pc), "像素 {i}：y 大的在上面");
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked > 10, "错开四行之后该有重叠像素（{checked} 处）");
     }
 }
