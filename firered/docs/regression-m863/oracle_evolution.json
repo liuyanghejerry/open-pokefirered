@@ -1,0 +1,51 @@
+{
+ "comparisons": {
+  "bedroom": {
+   "diff_pixels": 0,
+   "diff_pct": 0.0,
+   "best_offset": [
+    0,
+    0
+   ],
+   "bbox": null,
+   "verdict": "pass",
+   "diff_pixels_no_exclude": 0,
+   "diff_pct_no_exclude": 0.0
+  },
+  "evolution": {
+   "diff_pixels": 0,
+   "diff_pct": 0.0,
+   "best_offset": [
+    0,
+    0
+   ],
+   "bbox": null,
+   "phase_frame": 0,
+   "verdict": "pass",
+   "diff_pixels_no_exclude": 0,
+   "diff_pct_no_exclude": 0.0
+  }
+ },
+ "calibration": {
+  "rom_self_zero": {
+   "diff_pixels": 0,
+   "ok": true
+  },
+  "ours_self_zero": {
+   "diff_pixels": 0,
+   "ok": true
+  },
+  "injection_detected": {
+   "diff_pixels": 64,
+   "ok": true,
+   "bbox": [
+    100,
+    70,
+    108,
+    78
+   ]
+  }
+ },
+ "strict_ok": true,
+ "wall_seconds": 45.2
+}

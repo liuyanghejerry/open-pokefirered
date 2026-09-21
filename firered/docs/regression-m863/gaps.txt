@@ -1,0 +1,3 @@
+phase 0 (pre-text) vs the ROM's intro page: 38081 px of 38400
+phase 1 (spin) vs the ROM's spin: 36910 px of 38400
+phase 1 (spin) vs the ROM's white flash: 11540 px of 38400

@@ -36,6 +36,10 @@
 -- is how a scene gets a move the new-game drive never hands out: Poison
 -- Sting on the lab battle's Lv5 CHARMANDER.
 --
+-- `set_level <slot> <level> <exp>` parks a party mon one level-up short of an
+-- evolution (the same decrypt/re-encrypt dance; the EVOLUTION scene's own
+-- fixture, M863).
+--
 -- HOW TO RUN (headless, see tools/mgba/headless.c):
 --   /tmp/mgba-headless <rom.gba> tools/mgba/visual.lua   (cwd = tools/mgba)
 -- Sidecar `visual_script.txt` (cwd): line 1 = scenario script path,
@@ -222,6 +226,53 @@ local function set_move(slot, move_spec, pp_spec, which_spec)
                      slot_i, which + 1, before, move, pp, sum))
 end
 
+-- `set_level <slot> <level> <exp>` parks a party mon one level below an
+-- evolution: the exp lives in the growth substruct's `experience` field (its
+-- first four bytes are species and held item, include/pokemon.h's
+-- `struct PokemonSubstruct0`), so the same decrypt/rewrite/re-encrypt dance as
+-- `set_move` runs, and the party block's level byte (+0x54) is written to
+-- match. The scene that needs it (M863's EVOLUTION) starts from a mon the
+-- new-game drive hands out at level 5 and needs it at 15.
+local function set_level(slot, level_spec, exp_spec)
+  local slot_i = tonumber(slot) or error("set_level: slot required")
+  local level = tonumber(level_spec) or error("set_level: level required")
+  local exp = tonumber(exp_spec) or error("set_level: exp required")
+  local base = PARTY_SLOT0 + slot_i * 0x64
+  local key = read32(base) ~ read32(base + 4)
+  local words = {}
+  for i = 0, 11 do
+    words[i] = read32(base + 0x20 + i * 4) ~ key
+  end
+  local at = SUBSTRUCT_ORDER[(read32(base) % 24) + 1][1] * 3  -- growth
+  local function get_byte(off)
+    return (words[at + off // 4] >> ((off % 4) * 8)) & 0xFF
+  end
+  local function set_byte(off, v)
+    local i = at + off // 4
+    local shift = (off % 4) * 8
+    local mask = 0xFF << shift
+    words[i] = (words[i] & ~mask) | ((v & 0xFF) << shift)
+  end
+  local species = get_byte(0) | (get_byte(1) << 8)
+  local before = get_byte(4) | (get_byte(5) << 8) | (get_byte(6) << 16) | (get_byte(7) << 24)
+  for i = 0, 3 do
+    set_byte(4 + i, (exp >> (i * 8)) & 0xFF)
+  end
+  for i = 0, 11 do
+    emu:write32(base + 0x20 + i * 4, words[i] ~ key)
+  end
+  local sum = 0
+  for i = 0, 11 do
+    local w = words[i]
+    sum = (sum + (w & 0xFFFF) + ((w >> 16) & 0xFFFF)) & 0xFFFF
+  end
+  emu:write16(base + 0x1C, sum)
+  emu:write8(base + 0x54, level)
+  emit(string.format(
+    "set_level slot %d species %d lv %d exp %d -> %d (substruct %d, checksum %04X)",
+    slot_i, species, level, before, exp, at / 3, sum))
+end
+
 local function party_copy()
   local lv = read8(PARTY_SLOT0 + 0x54)
   local hp = read16(PARTY_SLOT0 + 0x56)
@@ -308,6 +359,8 @@ for line in f:lines() do
       party_copy()
     elseif cmd == "set_move" then
       set_move(a, b, parts[4], parts[5])
+    elseif cmd == "set_level" then
+      set_level(a, b, parts[4])
     elseif cmd == "set_dex" then
       set_dex({ table.unpack(parts, 2) })
     elseif cmd == "stamp_warp" then

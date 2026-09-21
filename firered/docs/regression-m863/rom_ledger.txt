@@ -1,0 +1,15 @@
+frame  kind      black%  white%  terrain%
+21600  swirl       0      1       0
+22130  black      98      0       0
+22143  swirl       3      0       0
+22157  terrain     0     18      81
+22391  swirl       0      0       0
+22433  black      96      0       0
+22515  swirl      79      0       0
+23162  black      93      5       0
+23165  swirl       0      5       0
+23179  white       0    100       0
+23214  swirl       0      9       0
+23340  black      94      0       0
+23350  swirl       0      0       5
+23364  terrain     0     18      87

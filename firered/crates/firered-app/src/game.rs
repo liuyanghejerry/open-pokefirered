@@ -67,6 +67,13 @@ const MB_RUNNING_DISALLOWED: u16 = 0x0A;
 /// the same sixteen frames a `walk_in_place_*_normal` step takes).
 const PLAYER_WALK_IN_PLACE_FRAMES: u32 = 16;
 
+/// How fast the evolution scene's closing page types: one glyph every four
+/// frames, the speed the ROM's own printer runs at on the live scene (57
+/// characters over 224 frames, docs/regression-m863). It is
+/// `gText_CongratsPkmnEvolved`'s own rate, and the same as the battle
+/// message box's (`TYPED_FRAMES_PER_CHAR` in battle.rs).
+const CONGRATS_FRAMES_PER_CHAR: u32 = 4;
+
 /// `FldEff_Dust` (src/field_effect_helpers.c:1112-1128): the puff a Strength
 /// push leaves on the tile the boulder is leaving. `sPicTable_
 /// GroundImpactDust`'s three 16x8 pictures run eight frames each
@@ -432,9 +439,53 @@ pub struct EvolutionScene {
     pub consume_item: Option<String>,
     /// Optional message shown before "What? ... is evolving!".
     pub pre_text: Option<String>,
-    /// 0 = pre-text, 1 = evolving spin (input window), 2 = cancel message.
+    /// 0 = pre-text, 1 = evolving spin (input window), 2 = the post-evolution
+    /// "Congratulations!" page (decomp `EVOSTATE_SET_MON_EVOLVED`, which the
+    /// scene sits on until the box's press-wait is answered), 3 = cancel
+    /// message.
     pub phase: u8,
     pub t: u32,
+    /// The page's own line ("Congratulations! Your {nick}\nevolved into
+    /// {species}!", battle_message.c:1275's `gText_CongratsPkmnEvolved` with
+    /// the nickname `gStringVar1` and the new species `gStringVar2`), set when
+    /// the species swap happens and empty before it.
+    pub congrats: String,
+}
+
+impl EvolutionScene {
+    /// How many glyphs the closing page has revealed: the printer runs one
+    /// glyph every [`CONGRATS_FRAMES_PER_CHAR`] frames.
+    pub fn congrats_revealed(&self) -> usize {
+        (self.t / CONGRATS_FRAMES_PER_CHAR) as usize
+    }
+
+    /// The page's printed line, cut where the printer has reached.
+    pub fn congrats_shown(&self) -> String {
+        let mut left = self.congrats_revealed();
+        let mut out = String::new();
+        for (i, line) in self.congrats.split('\n').enumerate() {
+            if i > 0 {
+                if left == 0 {
+                    break;
+                }
+                out.push('\n');
+            }
+            let take = left.min(line.chars().count());
+            out.extend(line.chars().take(take));
+            left = left.saturating_sub(line.chars().count());
+        }
+        out
+    }
+
+    /// Whether the printer has run out of glyphs and parked on its waiting
+    /// cursor (the text's own trailing `\p`): the page takes an A from there.
+    pub fn congrats_waiting(&self) -> bool {
+        if self.phase < 2 || self.congrats.is_empty() {
+            return false;
+        }
+        let typed = self.congrats.chars().count() as u32 * CONGRATS_FRAMES_PER_CHAR;
+        self.t >= typed + 8
+    }
 }
 
 /// One egg-shell shard in flight (decomp `SpriteCB_EggShard`): the sprite's
@@ -11050,6 +11101,17 @@ money: 3000,
             "locked": self.script_lock,
             "locked_all": self.script_lock_all,
             "mode": mode,
+            // The evolution cutscene's own state while it holds the screen
+            // (drivers wait for its closing page instead of guessing frame
+            // counts): `phase` 0 pre-text, 1 the spin, 2 the congratulations
+            // page, and `waiting` the page's printer parked on its cursor.
+            "evo": self.evolution_scene.as_ref().map(|s| json!({
+                "phase": s.phase,
+                "t": s.t,
+                "from": s.from,
+                "to": s.to,
+                "waiting": s.congrats_waiting(),
+            })),
             "money": self.money,
             "coins": self.coins,
             "party": self.party.iter().map(|m| json!({
@@ -13348,6 +13410,7 @@ money: 3000,
                     pre_text,
                     phase: 0,
                     t: 0,
+                    congrats: String::new(),
                 });
                 String::new()
             }
@@ -13391,8 +13454,18 @@ money: 3000,
                     return false; // scene ends, item kept
                 }
                 if ev.force || ev.t > 420 || input.is_just_pressed(GbButton::A) && ev.t > 60 {
-                    let EvolutionScene { idx, from, to, consume_item, .. } = ev;
+                    let (idx, to) = (ev.idx, ev.to.clone());
                     let growth = firered_data::Growth::load();
+                    // The page names the mon by the nickname it had *before*
+                    // the swap: `StringCopy_Nickname(gStringVar1, name)` is
+                    // read when the scene opens (src/evolution_scene.c:255),
+                    // and `EvolutionRenameMon` (:781) may rewrite the nickname
+                    // during the swap itself.
+                    let nick = self
+                        .party
+                        .get(idx)
+                        .map(|m| m.display_name().to_string())
+                        .unwrap_or_else(|| ev.from.clone());
                     // The species swap happens here (EVOSTATE_SET_MON_EVOLVED,
                     // src/evolution_scene.c:772-785), and the scene's own learn
                     // step follows it: the *new* species' table is consulted
@@ -13409,7 +13482,7 @@ money: 3000,
                     // `IncrementGameStat(GAME_STAT_EVOLVED_POKEMON)` rides the
                     // species swap itself (src/evolution_scene.c:784).
                     self.game_stats.increment("GAME_STAT_EVOLVED_POKEMON");
-                    if let Some(item) = consume_item {
+                    if let Some(item) = ev.consume_item.clone() {
                         self.bag.take(&item);
                     }
                     // The "evolved!" fanfare (evolution_scene.c:777) and the
@@ -13417,7 +13490,13 @@ money: 3000,
                     // src/evolution_scene.c:768).
                     self.sfx.fanfare(firered_data::sfx::MUS_EVOLVED);
                     self.sfx.cry(&to, firered_data::cries::CryMode::Normal, 0);
-                    self.notice = Some(format!("Congratulations! Your {} evolved into {}!", from, to));
+                    // The scene is not over: `EVOSTATE_SET_MON_EVOLVED` prints
+                    // the page and the scene holds it until the box's
+                    // press-wait is answered (the text ends in `\p`,
+                    // battle_message.c:1275).
+                    ev.congrats = format!("Congratulations! Your {}\nevolved into {}!", nick, to);
+                    ev.phase = 2;
+                    ev.t = 0;
                     // A move that fit a free slot is the scene's own "learned"
                     // line; a full set asks through the summary, one move at a
                     // time (`MVSTATE_INTRO_MSG_1` -> the replace flow, :795-831).
@@ -13427,17 +13506,38 @@ money: 3000,
                     for name in asks {
                         self.ask_learn_move(idx, name);
                     }
-                    return false;
+                    self.evolution_scene = Some(ev);
+                    return true;
                 }
                 self.evolution_scene = Some(ev);
+                true
+            }
+            2 => {
+                // The "Congratulations!" page (`EVOSTATE_SET_MON_EVOLVED` and
+                // its own `\p` wait): the text types out over
+                // `TYPED_FRAMES_PER_CHAR` a character — the ROM's own printer
+                // speed, measured off the live scene (4 frames a glyph) — and
+                // the page then waits for A before `EVOSTATE_END` fades the
+                // field back in. The scene also auto-confirms after a while so
+                // scripted runs proceed.
+                let typed = ev.congrats.chars().count() as u32 * CONGRATS_FRAMES_PER_CHAR;
+                let done = ev.t > typed + 8;
+                if done && (input.is_just_pressed(GbButton::A) || ev.t > typed + 240) {
+                    return false;
+                }                self.evolution_scene = Some(ev);
                 true
             }
             _ => false,
         }
     }
 
-    /// Render the evolution cutscene: white wash + the transforming mon.
+    /// Render the evolution cutscene: the spin's white wash and transforming
+    /// mon, or the post-evolution page the scene ends on.
     fn draw_evolution(&self, fb: &mut FrameBuffer, ev: &EvolutionScene) {
+        if ev.phase == 2 {
+            self.draw_evolution_congrats(fb, ev);
+            return;
+        }
         let white = Rgba::rgb(0xF8, 0xF8, 0xF8);
         fb.clear(white);
         // The silhouette flicker: the mon sprite alternates with a solid
@@ -13486,6 +13586,109 @@ money: 3000,
         }
         if ev.phase == 1 && !ev.force && ev.t > 60 {
             crate::battle::draw_text(fb, SCREEN_W - 90, SCREEN_H - 12, "B:cancel", ink);
+        }
+    }
+
+    /// The scene's last page (decomp `EVOSTATE_SET_MON_EVOLVED` →
+    /// `EVOSTATE_TRY_LEARN_MOVE` → `EVOSTATE_END`): the battle screen comes
+    /// back — `EVOSTATE_RESTORE_SCREEN` puts the saved BG palettes back and
+    /// `RestoreBgAfterAnim` re-enables BG3, which is the terrain the scene
+    /// forces on itself (`gBattleTerrain = BATTLE_TERRAIN_PLAIN`,
+    /// src/evolution_scene.c:241) at the scene's own `gBattle_BG3_X = 256`
+    /// (:238) — with the *new* form's front picture at the sprite's own
+    /// (120, 64) (`CreateSprite(&gMultiuseSpriteTemplate, 120, 64, 30)`, :286)
+    /// and the message box printing `gText_CongratsPkmnEvolved`
+    /// ("Congratulations! Your {nick}\nevolved into {species}!{WAIT_SE}\p",
+    /// battle_message.c:1275) a glyph every four frames, then parked on the
+    /// printer's waiting cursor.
+    fn draw_evolution_congrats(&self, fb: &mut FrameBuffer, ev: &EvolutionScene) {
+        use firered_data::battle_bg::{
+            evolution_terrain, textbox_color, textbox_frame, TEXTBOX_INK, TEXTBOX_INK_SHADOW,
+        };
+        // BG3 at the scene's own scroll (M863's asset: the map's second screen
+        // block, which is what the ROM's frames show).
+        crate::battle::blit_rgba(fb, evolution_terrain(), SCREEN_W, SCREEN_H, 0, 0);
+        // The mon: the front picture centred on (120, 64), i.e. drawn from
+        // (88, 32) — the same art and the same place the ROM's own frame shows
+        // (measured off the live scene, docs/regression-m863).
+        let icons = firered_data::icons::IconDb::shared();
+        if let Some(icon) = icons.front_for(&ev.to, 0) {
+            crate::battle::blit_rgba(fb, icon, 64, 64, 88, 32);
+        }
+        // Message box: BG0's frame graphic, then the two typed lines, then the
+        // waiting cursor once the printer has run out of glyphs.
+        let frame = textbox_frame();
+        for py in 0..SCREEN_H as usize {
+            for px in 0..SCREEN_W as usize {
+                let i = (py * SCREEN_W as usize + px) * 4;
+                if frame[i + 3] == 0 {
+                    continue;
+                }
+                fb.set_pixel(
+                    px as u32,
+                    py as u32,
+                    Rgba::new(frame[i], frame[i + 1], frame[i + 2], 255),
+                );
+            }
+        }
+        let ink_c = textbox_color(TEXTBOX_INK);
+        let shadow_c = textbox_color(TEXTBOX_INK_SHADOW);
+        let ink = Rgba::new(ink_c[0], ink_c[1], ink_c[2], 255);
+        let shadow = Rgba::new(shadow_c[0], shadow_c[1], shadow_c[2], 255);
+        let lines: Vec<&str> = ev.congrats.split('\n').collect();
+        let mut budget = ev.congrats_revealed();
+        for (i, line) in lines.iter().take(2).enumerate() {
+            let chars = line.chars().count();
+            let shown: String = if budget >= chars {
+                line.chars().collect()
+            } else {
+                line.chars().take(budget).collect()
+            };
+            crate::battle::draw_text_shadow_ls(fb, 10, 122 + i as i32 * 16, &shown, ink, shadow, 0);
+            budget = budget.saturating_sub(chars);
+        }
+        // `TextPrinterWaitWithDownArrow`: the 9x5 triangle blitted one pixel
+        // right of the last line's glyphs, bobbing 0/-1/0/+1 on nine-frame
+        // phases once the printer has finished (`\p` is the text's own last
+        // control code).
+        if ev.congrats_waiting() {
+            let typed = ev.congrats.chars().count() as u32 * CONGRATS_FRAMES_PER_CHAR;
+            let line = lines.last().copied().unwrap_or("");
+            let mut pen_x = 10;
+            for ch in line.chars() {
+                if let Some(code) = firered_data::LatinFont::code_char(ch) {
+                    pen_x += firered_data::LatinFont::width(code) as i32;
+                } else {
+                    pen_x += 8;
+                }
+            }
+            let dy = [0i32, -1, 0, 1][((ev.t - (typed + 8)) / 9 % 4) as usize];
+            let top = 122 + (lines.len().min(2) as i32 - 1) * 16 + 3 + dy;
+            let mut put = |dx: i32, dy: i32, arrow: bool| {
+                let (px, py) = (pen_x + dx, top + dy);
+                if (0..SCREEN_W as i32).contains(&px) && (0..SCREEN_H as i32).contains(&py) {
+                    let c = if arrow {
+                        Rgba::new(255, 0, 0, 255)
+                    } else {
+                        Rgba::new(41, 49, 49, 255)
+                    };
+                    fb.set_pixel(px as u32, py as u32, c);
+                }
+            };
+            for r in 0..6i32 {
+                if r <= 4 {
+                    for dx in r..=(8 - r) {
+                        put(dx, r, true);
+                    }
+                }
+                if r >= 1 {
+                    put(r - 1, r, false);
+                }
+                put(9 - r, r, false);
+                if r >= 1 {
+                    put(10 - r, r, false);
+                }
+            }
         }
     }
 
@@ -30258,12 +30461,33 @@ mod tests {
     /// only B stops it), and pressing A on the frame it confirms would land on
     /// the learn prompt the scene itself then opens. A level-up learn prompt
     /// in the way of the *next* scene is backed out first (B), since the ROM
-    /// settles it before the scene starts.
+    /// settles it before the scene starts. The scene's own closing page
+    /// (`EVOSTATE_SET_MON_EVOLVED`) is ticked through with no buttons as well
+    /// — its own press-wait runs out — so that the press a test makes next
+    /// lands on the learn prompt the scene opened, not on the page in front of
+    /// it.
     fn drain_evolutions(g: &mut FireRedGame) {
         let mut input = InputState::new();
+        let mut page_seen = false;
         for _ in 0..4000 {
             if g.evolution_scene.is_none() && g.pending_evolutions.is_empty() {
+                if page_seen {
+                    // The closing page has handed the field back: one field
+                    // frame so whatever the scene left behind (its own learn
+                    // prompt, still drawing itself in) starts ticking.
+                    input.begin_frame();
+                    g.update(&input);
+                }
                 return;
+            }
+            // The scene's closing page is paged through on its own (its own
+            // press-wait runs out), so the press the *next* assertion makes
+            // lands on the learn prompt the scene opened rather than on the
+            // page standing in front of it.
+            if g.evolution_scene.as_ref().map(|s| s.phase >= 2).unwrap_or(false) {
+                page_seen = true;
+                g.tick_evolution(&input);
+                continue;
             }
             if g
                 .menu
@@ -30286,7 +30510,7 @@ mod tests {
     /// between the battle and the script, so a test that walks straight
     /// afterwards has to let all of it through.
     fn settle_field(g: &mut FireRedGame) {
-        for _ in 0..400 {
+        for _ in 0..1200 {
             if g.evolution_scene.is_none()
                 && g.pending_evolutions.is_empty()
                 && g.dialogue.is_none()
@@ -32263,14 +32487,235 @@ mod tests {
             g.pending_evolutions.is_empty(),
             "the bit is spent when the scene starts"
         );
-        finish_evolution(&mut g);
+        let page = finish_evolution(&mut g);
         assert_eq!(g.party[0].species, "CHARMELEON", "the scene did the swap");
         assert!(g.dex_caught.iter().any(|s| s == "CHARMELEON"), "dex logs it");
+        // The line lives on the scene's closing page now
+        // (`gText_CongratsPkmnEvolved`), not in the field's notice banner:
+        // `{STR_VAR_1}` is the nickname and `{STR_VAR_2}` the new species.
+        assert_eq!(
+            page,
+            "Congratulations! Your CHARMANDER\nevolved into CHARMELEON!",
+            "the page's own line"
+        );
         assert!(
-            g.notice.as_deref().unwrap_or("").contains("Congratulations!"),
-            "{:?}",
+            !g.notice
+                .as_deref()
+                .unwrap_or("")
+                .contains("Congratulations"),
+            "the congrats line is the scene's own page, not the banner: {:?}",
             g.notice
         );
+    }
+
+    /// The closing page's own shape (M863): the scene does not hand the field
+    /// back on the confirm — `EVOSTATE_SET_MON_EVOLVED` prints
+    /// `gText_CongratsPkmnEvolved` over the battle screen the scene restores
+    /// (the PLAIN terrain, :241; the new form's front picture at the sprite's
+    /// own (120, 64), :286; the message box) and holds it on the printer's
+    /// waiting cursor (`\p`, battle_message.c:1275) until an A answers it.
+    #[test]
+    fn evolution_scene_ends_on_the_congrats_page() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("Route1", 10, 6);
+        let gr = firered_data::Growth::load();
+        let mut mon = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 15, &["SCRATCH"]);
+        // One point below the level-16 evolution.
+        mon.exp = gr.exp_for_level("CHARMANDER", 16) - 1;
+        g.party[0] = mon;
+        g.bag.add("RARE_CANDY", 1);
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "RARE_CANDY").unwrap();
+        let _ = g.use_bag_item_on_lead(idx);
+        assert!(g.evolution_scene.is_some(), "the candy opens the scene");
+        // The spin's own confirm swaps the species and puts the page up.
+        let idle = InputState::new();
+        for _ in 0..300 {
+            let phase = g.evolution_scene.as_ref().map(|s| s.phase).unwrap_or(9);
+            if phase == 2 {
+                break;
+            }
+            if phase == 1 {
+                init_keys();
+                let mut input = InputState::new();
+                input.begin_frame();
+                input.press(GbButton::A);
+                read_keys(&input);
+                g.tick_evolution(&input);
+                continue;
+            }
+            g.tick_evolution(&idle);
+        }
+        assert_eq!(g.party[0].species, "CHARMELEON", "the confirm did the swap");
+        {
+            let scene = g.evolution_scene.as_ref().expect("the page holds the scene");
+            assert_eq!(scene.phase, 2, "the closing page");
+            assert_eq!(
+                scene.congrats,
+                "Congratulations! Your CHARMANDER\nevolved into CHARMELEON!"
+            );
+            assert_eq!(scene.t, 0, "the page opens on its first frame");
+        }
+        // The printer's beat: one glyph every four frames (`\n` costs nothing,
+        // like the ROM's own line break), so five glyphs by t = 20…
+        g.evolution_scene.as_mut().unwrap().t = 20;
+        assert_eq!(
+            g.evolution_scene.as_ref().unwrap().congrats_shown(),
+            "Congr"
+        );
+        assert!(
+            !g.evolution_scene.as_ref().unwrap().congrats_waiting(),
+            "the printer is still running"
+        );
+        // …and the whole line at 57 * 4 frames, where the printer parks and
+        // the waiting cursor comes up eight frames later.
+        g.evolution_scene.as_mut().unwrap().t = 57 * CONGRATS_FRAMES_PER_CHAR;
+        assert_eq!(
+            g.evolution_scene.as_ref().unwrap().congrats_shown(),
+            "Congratulations! Your CHARMANDER\nevolved into CHARMELEON!"
+        );
+        assert!(
+            !g.evolution_scene.as_ref().unwrap().congrats_waiting(),
+            "the printer's own delay still runs"
+        );
+        g.evolution_scene.as_mut().unwrap().t = 57 * CONGRATS_FRAMES_PER_CHAR + 8;
+        assert!(g.evolution_scene.as_ref().unwrap().congrats_waiting());
+        // A press *before* the printer parks does not page it away.
+        init_keys();
+        let mut early = InputState::new();
+        early.begin_frame();
+        early.press(GbButton::A);
+        read_keys(&early);
+        g.evolution_scene.as_mut().unwrap().t = 10;
+        g.tick_evolution(&early);
+        assert!(g.evolution_scene.is_some(), "still printing");
+        // The page itself draws the ROM's battle screen: the plain terrain
+        // underneath, the box's own art over it.
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        {
+            let scene = g.evolution_scene.as_ref().unwrap();
+            g.draw_evolution(&mut fb, scene);
+        }
+        let px = |x: usize, y: usize| {
+            let i = (y * SCREEN_W as usize + x) * 4;
+            (fb.data[i], fb.data[i + 1], fb.data[i + 2])
+        };
+        let terrain = firered_data::battle_bg::evolution_terrain();
+        let at = |buf: &[u8], x: usize, y: usize| {
+            let i = (y * 240 + x) * 4;
+            (buf[i], buf[i + 1], buf[i + 2])
+        };
+        assert_eq!(
+            px(0, 0),
+            at(terrain, 0, 0),
+            "the scene's own BG3 view (scroll 256) is the backdrop"
+        );
+        // …and it is *not* the battle view of the same terrain: the platform
+        // the battle shows sits on the map's first screen block, which the
+        // scene's 256-px scroll walks past (M863's finding). (200, 60) is
+        // inside the platform.
+        let battle_view = firered_data::BattleTerrain::Plain.image().unwrap();
+        assert_eq!(px(200, 60), at(terrain, 200, 60), "the page's own pixel");
+        assert_ne!(
+            px(200, 60),
+            at(battle_view.pixels, 200, 60),
+            "the scene scrolls past the battle's own view"
+        );
+        let fill = firered_data::battle_bg::textbox_color(15);
+        assert_eq!(
+            px(120, 130),
+            (fill[0], fill[1], fill[2]),
+            "the message box's own fill sits over it"
+        );
+        // The page's own A pages it away and the field comes back.
+        let mut done = InputState::new();
+        for _ in 0..400 {
+            if g.evolution_scene.is_none() {
+                break;
+            }
+            g.evolution_scene.as_mut().unwrap().t = 300;
+            init_keys();
+            let mut input = InputState::new();
+            input.begin_frame();
+            input.press(GbButton::A);
+            read_keys(&input);
+            g.tick_evolution(&input);
+        }
+        assert!(g.evolution_scene.is_none(), "the page hands the field back");
+    }
+
+    /// Dump the evolution scene's closing page for the ROM comparison
+    /// (`M863`): `cargo test -p firered-app -- --ignored evolution_congrats_frame_dump`
+    /// writes raw RGBA frames to /tmp/m863 alongside the page's own beats.
+    #[test]
+    #[ignore]
+    fn evolution_congrats_frame_dump() {
+        use dotzuki_engine::render_config::RenderConfig;
+        std::fs::create_dir_all("/tmp/m863").unwrap();
+        let mut g = game_on("Route1", 10, 6);
+        let gr = firered_data::Growth::load();
+        let mut mon = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 15, &["SCRATCH"]);
+        mon.exp = gr.exp_for_level("CHARMANDER", 16) - 1;
+        g.party[0] = mon;
+        g.bag.add("RARE_CANDY", 1);
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "RARE_CANDY").unwrap();
+        let _ = g.use_bag_item_on_lead(idx);
+        let idle = InputState::new();
+        for _ in 0..300 {
+            let phase = g.evolution_scene.as_ref().map(|s| s.phase).unwrap_or(9);
+            if phase == 2 {
+                break;
+            }
+            if phase == 1 {
+                init_keys();
+                let mut input = InputState::new();
+                input.begin_frame();
+                input.press(GbButton::A);
+                read_keys(&input);
+                g.tick_evolution(&input);
+                continue;
+            }
+            g.tick_evolution(&idle);
+        }
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        let mut log = String::new();
+        // The page's own beats: the printer's start, the line's end, the
+        // waiting cursor's four phases (nine frames apart).
+        for t in [0u32, 40, 160, 228, 236, 245, 254, 263, 272, 300] {
+            {
+                let scene = g.evolution_scene.as_mut().unwrap();
+                scene.t = t;
+            }
+            let scene = g.evolution_scene.as_ref().unwrap();
+            fb.clear(Rgba::rgb(0, 0, 0));
+            g.draw_evolution(&mut fb, scene);
+            std::fs::write(format!("/tmp/m863/port_congrats_{t:03}.rgba"), &fb.data).unwrap();
+            log.push_str(&format!(
+                "t={t} waiting={} shown={:?}\n",
+                scene.congrats_waiting(),
+                scene.congrats_shown()
+            ));
+        }
+        std::fs::write("/tmp/m863/port_congrats.log", log).unwrap();
+        // …and the two pages the port *does not* model, so the notes can carry
+        // their own numbers: the pre-text page (the ROM's "What? …is evolving!"
+        // over the terrain) and the spin (the ROM's moving background and
+        // sparkles).
+        for (phase, t) in [(0u8, 100u32), (1, 100), (1, 300)] {
+            let scene = g.evolution_scene.as_mut().unwrap();
+            scene.phase = phase;
+            scene.t = t;
+            let scene = g.evolution_scene.as_ref().unwrap();
+            fb.clear(Rgba::rgb(0, 0, 0));
+            g.draw_evolution(&mut fb, scene);
+            std::fs::write(format!("/tmp/m863/port_phase{phase}_t{t:03}.rgba"), &fb.data).unwrap();
+        }
+        eprintln!("dumped the closing page's frames to /tmp/m863");
     }
 
     /// …and `0x81` really is the cancelable kind: a B press after the window
@@ -43839,11 +44284,19 @@ mod tests {
 
     /// Drive the evolution cutscene until it finishes (forced scenes
     /// auto-confirm; B-cancel scenes keep the mon).
-    fn finish_evolution(g: &mut FireRedGame) {
+    /// Drive the evolution scene to its end: the pre-text and the spin, the
+    /// spin's own confirm, then the closing "Congratulations!" page — which
+    /// waits for a press on the ROM (`\p`) and auto-confirms here — and the
+    /// field comes back. Returns the closing page's own line.
+    fn finish_evolution(g: &mut FireRedGame) -> String {
         let input = InputState::new();
-        for _ in 0..600 {
+        let mut page = String::new();
+        for _ in 0..4000 {
             if g.evolution_scene.is_none() {
-                return;
+                return page;
+            }
+            if let Some(scene) = g.evolution_scene.as_ref() {
+                page = scene.congrats.clone();
             }
             g.tick_evolution(&input);
         }
@@ -62560,6 +63013,7 @@ impl FireRedGame {
                     pre_text: None,
                     phase: 0,
                     t: 0,
+                    congrats: String::new(),
                 });
             }
         }
