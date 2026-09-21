@@ -1,0 +1,23 @@
+命中火花的外接框，量在探针的逐帧 PNG 上（`/tmp/m872/rom/f####.png`，
+`M857_MOVE=26 M857_TAG=10135 M857_SHOT=…` 那一跑）。比的是"火花前"的 f0142
+与窗口里的几帧 —— 差异框就是火花自己的像素（星芒是 ObjBlend 画的，只算真的变了
+色的那些）。脚本：
+
+    from PIL import Image, ImageChops
+    def load(i): return Image.open(f'rom/f{i:04}.png').convert('RGB')
+    def q(im): return im.point(lambda v: (v >> 3) << 3)
+    def d(a, b):
+        x = ImageChops.difference(q(load(a)), q(load(b)))
+        n = sum(1 for p in x.getdata() if p != (0, 0, 0))
+        return x.getbbox(), n
+    for pair in [(142, 143), (142, 148), (142, 153), (153, 154)]:
+        print(pair, d(*pair))
+
+输出（2026-09-22，端口侧的同一跑见 `oracle_splat*.json`）：
+
+    f142 vs f143: bbox=(162, 40, 188, 65) pixels=382    ← 火花第一帧（在册 143）
+    f142 vs f148: bbox=(162, 39, 190, 66) pixels=510    ← 窗口中间，外接框 28x27
+    f142 vs f153: bbox=(162, 39, 190, 66) pixels=510    ← 窗口最后一帧（= 帧 33）
+    f153 vs f154: bbox=(160, 36, 203, 72) pixels=911    ← 下一帧没了（连同受击抖动）
+
+28x27 < 32x32：`args[3] = 1` 的 0.84 倍缩放（0 号变体是 1.0，会占满 32x32）。
