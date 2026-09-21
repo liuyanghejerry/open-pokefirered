@@ -187,6 +187,16 @@ impl AffineAnim {
         }
     }
 
+    /// The sprite is created already beginning `anim_num` — what
+    /// `AnimHitSplatBasic`'s `StartSpriteAffineAnim(sprite, args[3])`
+    /// (battle_anim_normal.c:911-919) leaves behind, with the chained
+    /// `AnimateSprite` still to run (`cmd_createsprite` does that tick itself).
+    pub fn new_variant(ops: Vec<firered_data::move_anim_gfx::AffineOp>, anim_num: usize) -> Self {
+        let mut anim = Self::new(ops);
+        anim.anim_num = anim_num;
+        anim
+    }
+
     /// `StartSpriteAffineAnim(sprite, animNum)` (:1363-1369):
     /// `AffineAnimStateStartAnim` resets the cursor, the counters and the
     /// three accumulated values, and the sprite is marked as beginning.
@@ -1013,11 +1023,27 @@ enum SpriteMachine {
         /// enemy attacker's flipped copy, left (dies off x = -32).
         leftward: bool,
     },
+    /// `RunStoredCallbackWhenAffineAnimEnds` (battle_anim_mons.c:701-705) with
+    /// `DestroyAnimSprite` stored: AnimHitSplatBasic / AnimHitSplatHandleInvert
+    /// (battle_anim_normal.c:911-941) leave the sprite's life to its own affine
+    /// animation, whose variant `args[3]` picked at creation.  The call that
+    /// finds `affineAnimEnded` only installs the stored callback, so the
+    /// destroy lands one call later.
+    SplatAffine {
+        swapped: bool,
+        /// `InitSpritePosToAnimAttacker`/`…Target(sprite, TRUE)`'s placement
+        /// (args[0] through `SetAnimSpriteInitialXOffset`, args[1] on top).
+        init: (i16, i16),
+    },
 }
 
 impl SpriteMachine {
     /// Runs one callback step; returns false when DestroyAnimSprite fired.
-    fn step(&mut self, ctx: &mut AnimCtx) -> bool {
+    /// `affine_ended` is the sprite's own affine runner's flag as of the *start*
+    /// of this frame (the ROM's `AnimateSprites` calls the callback before
+    /// `AnimateSprite`, so a callback only ever sees the previous frame's
+    /// result).
+    fn step(&mut self, ctx: &mut AnimCtx, affine_ended: bool) -> bool {
         match self {
             SpriteMachine::Countdown { left } => {
                 if *left > 0 {
@@ -1105,6 +1131,17 @@ impl SpriteMachine {
                     }
                     false
                 }
+            }
+            SpriteMachine::SplatAffine { swapped, .. } => {
+                if *swapped {
+                    return false;
+                }
+                if affine_ended {
+                    // RunStoredCallbackWhenAffineAnimEnds: install the stored
+                    // DestroyAnimSprite and stay up this frame.
+                    *swapped = true;
+                }
+                true
             }
             SpriteMachine::Fixed { total, age } => {
                 *age += 1;
@@ -1210,6 +1247,7 @@ impl SpriteMachine {
             SpriteMachine::LinearFlight(flight) => Some(flight.init),
             SpriteMachine::ArcFlight(arc) => Some(arc.flight.init),
             SpriteMachine::Endure { init, .. } => Some(*init),
+            SpriteMachine::SplatAffine { init, .. } => Some(*init),
             _ => None,
         }
     }
@@ -2090,7 +2128,11 @@ impl<'a> MoveAnim<'a> {
                 target_slot,
             };
             self.sprites.retain_mut(|s| {
-                let alive = s.machine.step(&mut ctx);
+                // The callback runs first and sees the affine runner's flag as
+                // of the previous frame (`AnimateSprites` calls them in that
+                // order, src/sprite.c:304-318).
+                let affine_ended = s.affine.as_ref().is_some_and(|a| a.ended);
+                let alive = s.machine.step(&mut ctx, affine_ended);
                 if alive {
                     // `AnimateSprites` runs the sprite's callback and then
                     // `AnimateSprite` — the frame walk *and* the affine
@@ -2587,10 +2629,37 @@ impl<'a> MoveAnim<'a> {
         });
         // A template with a real `affineAnims` table starts its runner here
         // (`CreateSprite` marks the sprite as beginning, src/sprite.c:540).
+        // Two of them start on a *chosen* variant instead of the first one,
+        // because their init callback calls `StartSpriteAffineAnim` itself —
+        // the hit splat family, whose `args[3]` is that variant
+        // (battle_anim_normal.c:911-941) — and for those the chained
+        // `AnimateSprite` that `CreateSpriteAndAnimate` runs right after the
+        // init callback is what begins the animation, on the creation frame
+        // (`cmd_createsprite` ticks it once, the way the flight machines'
+        // `spawned()` does).
+        let splat = matches!(
+            template.as_str(),
+            "gBasicHitSplatSpriteTemplate"
+                | "gWaterHitSplatSpriteTemplate"
+                | "gHandleInvertHitSplatSpriteTemplate"
+        );
         let affine = firered_data::move_anim_gfx::MoveAnimGfx::shared()
             .template(&template)
             .and_then(|t| t.affine.as_ref())
-            .and_then(|a| a.variants.first().cloned().map(AffineAnim::new));
+            .and_then(|a| {
+                let index = if splat {
+                    (argv.get(3).copied().unwrap_or(0).max(0) as usize)
+                        .min(a.variants.len().saturating_sub(1))
+                } else {
+                    0
+                };
+                let ops = a.variants.get(index).or_else(|| a.variants.first())?.clone();
+                let mut anim = AffineAnim::new_variant(ops, index);
+                if splat {
+                    anim.tick();
+                }
+                Some(anim)
+            });
         self.sprites.push(AnimSprite {
             template,
             kind,
@@ -2638,10 +2707,28 @@ impl<'a> MoveAnim<'a> {
         self.last_sprite_variant = 0;
         self.last_sprite_flip = (false, false);
         match template {
-            // Affine-anims_HitSplat (8 delay units, all variants).
-            "gBasicHitSplatSpriteTemplate" | "gWaterHitSplatSpriteTemplate" => {
-                SpriteMachine::Fixed { total: 8, age: 0 }
-            }
+            // AnimHitSplatBasic / AnimHitSplatHandleInvert
+            // (battle_anim_normal.c:911-941): the affine variant came from
+            // args[3] at creation, the placement is `args[2]`'s battler through
+            // the anchor_override, and the sprite lives exactly as long as its
+            // affine animation plus the two calls the stored callback costs
+            // (`RunStoredCallbackWhenAffineAnimEnds` swaps, then
+            // `DestroyAnimSprite`).  HandleInvert negates args[1] for an enemy
+            // attacker (:937-941) before forwarding to Basic.
+            "gBasicHitSplatSpriteTemplate" | "gWaterHitSplatSpriteTemplate"
+            | "gHandleInvertHitSplatSpriteTemplate" => SpriteMachine::SplatAffine {
+                swapped: false,
+                init: (
+                    self.initial_x_offset(arg(0)) as i16,
+                    if template == "gHandleInvertHitSplatSpriteTemplate"
+                        && !self.attacker_is_player
+                    {
+                        -arg(1) as i16
+                    } else {
+                        arg(1) as i16
+                    },
+                ),
+            },
             // AnimFlashingHitSplat_Step: destroy when data[0]++ > 12.
             "gFlashingHitSplatSpriteTemplate" => SpriteMachine::Fixed { total: 13, age: 0 },
             // AnimSimplePaletteBlend: bound to the fade singleton.
@@ -3734,18 +3821,99 @@ mod tests {
         assert_eq!(sfx, vec![(1, 42, 63)]);
     }
 
+    /// M872 / AnimHitSplatBasic (battle_anim_normal.c:911-919): the splat's
+    /// life is its *affine* animation's — `StartSpriteAffineAnim(args[3])`
+    /// picks the variant at creation and `RunStoredCallbackWhenAffineAnimEnds`
+    /// hands the sprite to `DestroyAnimSprite` one call after the table's
+    /// `AFFINEANIMCMD_END`.
+    ///
+    /// `sAffineAnims_HitSplat` (:137-163) carries four variants: 0 is a single
+    /// `FRAME(0,0,0,8)` (eight frames held at 1.0), 1/2/3 a duration-less
+    /// `FRAME(216,216,0,0)` / `(176,…)` / `(128,…)` that *sets* the scale
+    /// (0.84 / 0.69 / 0.5) ahead of the same eight-frame hold — and that extra
+    /// command is one extra frame of life (the ROM's own dump has the splat on
+    /// screen for eleven frames where JUMP KICK's `args[3] = 1` asks for it).
+    #[test]
+    fn hit_splat_lives_for_its_affine_animation() {
+        // (variant, the scale the creation frame leaves, visible frames, the
+        // trailing SE's frame = the destroy call).
+        for (variant, scale, life, end) in
+            [(0, 0x100, 10, 11), (1, 216, 11, 12), (2, 176, 11, 12), (3, 128, 11, 12)]
+        {
+            let d = db(&format!(
+                r#"{{"E":[["createsprite","gBasicHitSplatSpriteTemplate",0,2,0,0,1,{variant}],
+                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}}"#));
+            let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+            let mut scales = Vec::new();
+            let mut life_seen = 0;
+            for _ in 0..20 {
+                a.tick();
+                if let Some(sp) = a.sprites().first() {
+                    life_seen += 1;
+                    scales.push(sp.affine.as_ref().expect("the splat's affine runner").x_scale);
+                }
+            }
+            assert!(!a.spawn_log[0].default_lifetime,
+                    "the audit must see a ported callback");
+            assert_eq!(life_seen, life, "variant {variant} visible frames");
+            assert_eq!(scales[0], scale, "variant {variant} sets its scale at once");
+            assert!(scales.iter().all(|s| *s == scale),
+                    "no growth: every frame of the variant holds that scale");
+            assert_eq!(spawn_end_frame(&format!(
+                r#"["createsprite","gBasicHitSplatSpriteTemplate",0,2,0,0,1,{variant}]"#)),
+                end, "variant {variant} dies on the call after its END");
+        }
+    }
+
+    /// AnimHitSplatBasic's own placement: `args[2]` picks the battler
+    /// (`InitSpritePosToAnimAttacker`/`…Target(sprite, TRUE)` — the anchor
+    /// override), `args[0]` runs through `SetAnimSpriteInitialXOffset` and
+    /// `args[1]` sits on top.  `gHandleInvertHitSplatSpriteTemplate` forwards
+    /// to Basic with args[1] negated for an enemy attacker
+    /// (battle_anim_normal.c:937-941).
+    #[test]
+    fn hit_splat_anchor_offsets_and_invert() {
+        let d = db(r#"{"E":[["createsprite","gBasicHitSplatSpriteTemplate",0,2,-8,4,0,1],
+                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        a.tick();
+        let sp = a.sprites().first().expect("up at once").clone();
+        assert_eq!(sp.anchor_override, Some(ANIM_ATTACKER), "args[2] = 0");
+        assert_eq!((sp.x, sp.y), (-8, 4), "args[0] (attacker left of target) and args[1]");
+        assert_eq!(sp.kind, SpriteKind::HitSplat);
+
+        // args[2] != 0 moves it onto the target.
+        let d = db(r#"{"E":[["createsprite","gBasicHitSplatSpriteTemplate",0,2,0,0,1,1],
+                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        a.tick();
+        assert_eq!(a.sprites().first().unwrap().anchor_override, Some(ANIM_TARGET));
+
+        // The invert template with an enemy attacker: args[1] flips.
+        let d = db(r#"{"E":[["createsprite","gHandleInvertHitSplatSpriteTemplate",0,2,0,7,1,1],
+                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", false, true, 0).unwrap();
+        a.tick();
+        let sp = a.sprites().first().expect("up at once").clone();
+        assert_eq!((sp.x, sp.y), (0, -7), "HandleInvert negates args[1] for a foe");
+        // …and leaves it alone when the player attacks.
+        let mut b = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        b.tick();
+        assert_eq!(b.sprites().first().unwrap().y, 7);
+    }
+
     #[test]
     fn waitforvisualfinish_polls_until_tasks_clear() {
-        // One hit splat (8-frame lifetime) spawned at frame 1.
-        // Createsprite increments gAnimVisualTaskCount too, so the poll
-        // covers the splat's 8-frame lifetime.
+        // One hit splat spawned at frame 1: `args[3] = 0` is the eight-frame
+        // hold plus the END call and the stored callback's swap, so the poll
+        // covers ten frames of it.
         let d = db(
             r#"{"E":[["createsprite","gBasicHitSplatSpriteTemplate",0,2,0,0],["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#,
         );
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 100);
-        assert_eq!(sfx, vec![(9, 100, 63)], "splat spawned at 1, gone at 9");
-        assert_eq!(frames, 9);
+        assert_eq!(sfx, vec![(11, 100, 63)], "splat spawned at 1, gone at 11");
+        assert_eq!(frames, 11);
     }
 
     #[test]

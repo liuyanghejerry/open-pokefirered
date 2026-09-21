@@ -1,7 +1,7 @@
 {
   "meta": {
     "definition": "model_share = (frames - no_default_frames) / frames, where no_default_frames runs the same script with every fallback lifetime zeroed; per-template covered_frames zeroes that one fallback only",
-    "fallback_names": 373,
+    "fallback_names": 372,
     "model_dominated_gt50": 16,
     "moves_total": 356,
     "purpose": "how much of each move's planned duration is owned by the declared default lifetimes (un-ported sprite/task callbacks)"
@@ -519,11 +519,11 @@
       "no_default_frames": 49
     },
     {
-      "frames": 93,
+      "frames": 96,
       "model_frames": 24,
-      "model_share": 0.258,
+      "model_share": 0.25,
       "move": "TWISTER",
-      "no_default_frames": 69
+      "no_default_frames": 72
     },
     {
       "frames": 68,
@@ -680,13 +680,6 @@
       "no_default_frames": 62
     },
     {
-      "frames": 162,
-      "model_frames": 17,
-      "model_share": 0.105,
-      "move": "WATERFALL",
-      "no_default_frames": 145
-    },
-    {
       "frames": 218,
       "model_frames": 15,
       "model_share": 0.069,
@@ -727,6 +720,13 @@
       "model_share": 0.105,
       "move": "SWALLOW",
       "no_default_frames": 119
+    },
+    {
+      "frames": 162,
+      "model_frames": 14,
+      "model_share": 0.086,
+      "move": "WATERFALL",
+      "no_default_frames": 148
     },
     {
       "frames": 108,
@@ -785,13 +785,6 @@
       "no_default_frames": 17
     },
     {
-      "frames": 175,
-      "model_frames": 11,
-      "model_share": 0.063,
-      "move": "MEGAHORN",
-      "no_default_frames": 164
-    },
-    {
       "frames": 80,
       "model_frames": 10,
       "model_share": 0.125,
@@ -825,6 +818,13 @@
       "model_share": 0.029,
       "move": "ATTRACT",
       "no_default_frames": 299
+    },
+    {
+      "frames": 175,
+      "model_frames": 9,
+      "model_share": 0.051,
+      "move": "MEGAHORN",
+      "no_default_frames": 166
     },
     {
       "frames": 92,
@@ -918,20 +918,6 @@
       "no_default_frames": 204
     },
     {
-      "frames": 32,
-      "model_frames": 5,
-      "model_share": 0.156,
-      "move": "VICE_GRIP",
-      "no_default_frames": 27
-    },
-    {
-      "frames": 32,
-      "model_frames": 4,
-      "model_share": 0.125,
-      "move": "CLAMP",
-      "no_default_frames": 28
-    },
-    {
       "frames": 55,
       "model_frames": 4,
       "model_share": 0.073,
@@ -989,10 +975,10 @@
     },
     {
       "frames": 32,
-      "model_frames": 2,
-      "model_share": 0.063,
-      "move": "BONE_RUSH",
-      "no_default_frames": 30
+      "model_frames": 3,
+      "model_share": 0.094,
+      "move": "VICE_GRIP",
+      "no_default_frames": 29
     },
     {
       "frames": 204,
@@ -1000,6 +986,13 @@
       "model_share": 0.01,
       "move": "CHARGE",
       "no_default_frames": 202
+    },
+    {
+      "frames": 32,
+      "model_frames": 2,
+      "model_share": 0.063,
+      "move": "CLAMP",
+      "no_default_frames": 30
     },
     {
       "frames": 133,
@@ -1016,18 +1009,11 @@
       "no_default_frames": 59
     },
     {
-      "frames": 40,
-      "model_frames": 2,
-      "model_share": 0.05,
-      "move": "TWINEEDLE",
-      "no_default_frames": 38
-    },
-    {
-      "frames": 209,
+      "frames": 211,
       "model_frames": 1,
       "model_share": 0.005,
       "move": "AEROBLAST",
-      "no_default_frames": 208
+      "no_default_frames": 210
     },
     {
       "frames": 152,
@@ -1149,11 +1135,11 @@
       "no_default_frames": 83
     },
     {
-      "frames": 96,
+      "frames": 98,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "BODY_SLAM",
-      "no_default_frames": 96
+      "no_default_frames": 98
     },
     {
       "frames": 62,
@@ -1168,6 +1154,13 @@
       "model_share": 0.0,
       "move": "BONE_CLUB",
       "no_default_frames": 33
+    },
+    {
+      "frames": 32,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "BONE_RUSH",
+      "no_default_frames": 32
     },
     {
       "frames": 124,
@@ -1303,11 +1296,11 @@
       "no_default_frames": 68
     },
     {
-      "frames": 121,
+      "frames": 123,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "DOUBLE_EDGE",
-      "no_default_frames": 121
+      "no_default_frames": 123
     },
     {
       "frames": 15,
@@ -1660,18 +1653,18 @@
       "no_default_frames": 163
     },
     {
-      "frames": 157,
+      "frames": 159,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "ICE_PUNCH",
-      "no_default_frames": 157
+      "no_default_frames": 159
     },
     {
-      "frames": 71,
+      "frames": 74,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "ICICLE_SPEAR",
-      "no_default_frames": 71
+      "no_default_frames": 74
     },
     {
       "frames": 97,
@@ -1926,11 +1919,11 @@
       "no_default_frames": 236
     },
     {
-      "frames": 71,
+      "frames": 74,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "PIN_MISSILE",
-      "no_default_frames": 71
+      "no_default_frames": 74
     },
     {
       "frames": 110,
@@ -1947,11 +1940,11 @@
       "no_default_frames": 228
     },
     {
-      "frames": 101,
+      "frames": 103,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "POISON_STING",
-      "no_default_frames": 101
+      "no_default_frames": 103
     },
     {
       "frames": 183,
@@ -2059,11 +2052,11 @@
       "no_default_frames": 115
     },
     {
-      "frames": 37,
+      "frames": 39,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "ROCK_SMASH",
-      "no_default_frames": 37
+      "no_default_frames": 39
     },
     {
       "frames": 128,
@@ -2262,11 +2255,11 @@
       "no_default_frames": 174
     },
     {
-      "frames": 168,
+      "frames": 171,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "STEEL_WING",
-      "no_default_frames": 168
+      "no_default_frames": 171
     },
     {
       "frames": 45,
@@ -2367,11 +2360,11 @@
       "no_default_frames": 64
     },
     {
-      "frames": 89,
+      "frames": 91,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "TAKE_DOWN",
-      "no_default_frames": 89
+      "no_default_frames": 91
     },
     {
       "frames": 90,
@@ -2451,11 +2444,18 @@
       "no_default_frames": 224
     },
     {
-      "frames": 108,
+      "frames": 43,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "TWINEEDLE",
+      "no_default_frames": 43
+    },
+    {
+      "frames": 111,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "VITAL_THROW",
-      "no_default_frames": 108
+      "no_default_frames": 111
     },
     {
       "frames": 117,
@@ -2486,11 +2486,11 @@
       "no_default_frames": 64
     },
     {
-      "frames": 72,
+      "frames": 75,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "WING_ATTACK",
-      "no_default_frames": 72
+      "no_default_frames": 75
     },
     {
       "frames": 37,
@@ -3093,13 +3093,6 @@
       "covered_frames": 17,
       "kind": "sprite",
       "moves_touched": 1,
-      "name": "gSmallDriftingBubblesSpriteTemplate",
-      "spawns": 18
-    },
-    {
-      "covered_frames": 17,
-      "kind": "sprite",
-      "moves_touched": 1,
       "name": "gSparkElectricityFlashingSpriteTemplate",
       "spawns": 16
     },
@@ -3151,6 +3144,13 @@
       "moves_touched": 1,
       "name": "gFistFootRandomPosSpriteTemplate",
       "spawns": 4
+    },
+    {
+      "covered_frames": 14,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gSmallDriftingBubblesSpriteTemplate",
+      "spawns": 18
     },
     {
       "covered_frames": 14,
@@ -3244,13 +3244,6 @@
       "spawns": 1
     },
     {
-      "covered_frames": 11,
-      "kind": "sprite",
-      "moves_touched": 1,
-      "name": "gMegahornHornSpriteTemplate",
-      "spawns": 1
-    },
-    {
       "covered_frames": 10,
       "kind": "task",
       "moves_touched": 1,
@@ -3270,6 +3263,13 @@
       "moves_touched": 1,
       "name": "gThunderWaveSpriteTemplate",
       "spawns": 3
+    },
+    {
+      "covered_frames": 9,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gMegahornHornSpriteTemplate",
+      "spawns": 1
     },
     {
       "covered_frames": 9,
@@ -3377,25 +3377,11 @@
       "spawns": 9
     },
     {
-      "covered_frames": 5,
-      "kind": "sprite",
-      "moves_touched": 1,
-      "name": "gViceGripSpriteTemplate",
-      "spawns": 2
-    },
-    {
       "covered_frames": 4,
       "kind": "task",
       "moves_touched": 1,
       "name": "AnimTask_VoltTackleAttackerReappear",
       "spawns": 1
-    },
-    {
-      "covered_frames": 4,
-      "kind": "sprite",
-      "moves_touched": 1,
-      "name": "gClampJawSpriteTemplate",
-      "spawns": 2
     },
     {
       "covered_frames": 4,
@@ -3461,6 +3447,13 @@
       "spawns": 12
     },
     {
+      "covered_frames": 3,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gViceGripSpriteTemplate",
+      "spawns": 2
+    },
+    {
       "covered_frames": 2,
       "kind": "task",
       "moves_touched": 2,
@@ -3471,15 +3464,15 @@
       "covered_frames": 2,
       "kind": "sprite",
       "moves_touched": 1,
-      "name": "gFallingRockSpriteTemplate",
-      "spawns": 25
+      "name": "gClampJawSpriteTemplate",
+      "spawns": 2
     },
     {
       "covered_frames": 2,
       "kind": "sprite",
       "moves_touched": 1,
-      "name": "gHandleInvertHitSplatSpriteTemplate",
-      "spawns": 5
+      "name": "gFallingRockSpriteTemplate",
+      "spawns": 25
     },
     {
       "covered_frames": 2,
@@ -3494,13 +3487,6 @@
       "moves_touched": 1,
       "name": "gSilverWindSmallSparkSpriteTemplate",
       "spawns": 6
-    },
-    {
-      "covered_frames": 2,
-      "kind": "sprite",
-      "moves_touched": 1,
-      "name": "gSpinningBoneSpriteTemplate",
-      "spawns": 2
     },
     {
       "covered_frames": 1,
@@ -4915,6 +4901,13 @@
       "moves_touched": 0,
       "name": "gSpikesSpriteTemplate",
       "spawns": 3
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSpinningBoneSpriteTemplate",
+      "spawns": 2
     },
     {
       "covered_frames": 0,

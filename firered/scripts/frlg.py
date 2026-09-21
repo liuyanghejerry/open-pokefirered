@@ -22,26 +22,38 @@ TAP_GAP = 12
 # ── headless mGBA 驱动 ──────────────────────────────────────────────────
 # 每个跑真机的对照脚本都要这份二进制（`tools/mgba/headless.c`），而它传统上
 # 躺在 `/tmp` 里 —— 换机器或清了 /tmp 就没了。M871 起统一走 `ensure_mgba()`：
-# 缺失（或源码比二进制新）就照 headless.c 头注释那条 clang 命令现编，编不出来
-# 报出完整命令与编译器尾部输出，绝不静默跳过。
+# 缺失（或"驱动那一半"比二进制新）就照 headless.c 头注释那条 clang 命令现编，
+# 编不出来报出完整命令与编译器尾部输出，绝不静默跳过。
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 MGBA_SOURCE = ROOT / "tools" / "mgba" / "headless.c"
+# Lua 侧不会被编进二进制，但它和二进制是同一套 harness：`tools/mgba/*.lua`
+# 动过之后，二进制就是"比驱动旧"（M872）。mtime 粗略，但保守方向是对的：
+# 多编一次两秒钟，少编一次就是拿着旧 harness 读新脚本。
+MGBA_LUA = sorted((ROOT / "tools" / "mgba").glob("*.lua"))
+
+
+def _mgba_is_stale(mgba: Path) -> bool:
+    """二进制是不是比驱动那一半（`headless.c` + `tools/mgba/*.lua`）旧。"""
+    if not mgba.exists():
+        return False
+    when = mgba.stat().st_mtime
+    return any(p.exists() and p.stat().st_mtime > when
+               for p in [MGBA_SOURCE, *MGBA_LUA])
 
 
 def ensure_mgba(path=None) -> Path:
     """headless mGBA 二进制的路径：`path`（各脚本的 `--mgba` 覆盖）或默认
-    `/tmp/mgba-headless`。不存在就现编；源文件比它新也重编（重编失败退回旧
-    二进制并警告——旧的总比没有强，但会说出来）。"""
+    `/tmp/mgba-headless`。不存在就现编；`headless.c` 或任一 `tools/mgba/*.lua`
+    比它新也重编（重编失败退回旧二进制并警告——旧的总比没有强，但会说出来）。"""
     mgba = Path(path) if path is not None else MGBA_HEADLESS
     have = mgba.exists() and os.access(mgba, os.X_OK)
-    stale = have and MGBA_SOURCE.exists() and \
-        MGBA_SOURCE.stat().st_mtime > mgba.stat().st_mtime
+    stale = have and _mgba_is_stale(mgba)
     if have and not stale:
         return mgba
     cmd = ["clang", str(MGBA_SOURCE), "-o", str(mgba),
            "-I/opt/homebrew/include", "-L/opt/homebrew/lib", "-lmgba"]
     print(f"[ensure_mgba] {mgba} "
-          f"{'比 headless.c 旧，重编' if have else '不存在，编译'}："
+          f"{'比驱动源码旧，重编' if have else '不存在，编译'}："
           f"{' '.join(cmd)}", flush=True)
     if not MGBA_SOURCE.exists():
         raise RuntimeError(f"缺少 mGBA 驱动源码 {MGBA_SOURCE}")

@@ -99,6 +99,7 @@ Exit 0 = experiment ran and calibration passed (NOT a parity verdict —
 per-scene diffs live in report.json).
 """
 import argparse
+import hashlib
 import json
 import shutil
 import subprocess
@@ -116,8 +117,12 @@ VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
 # 真机 savestate 的共享缓存（`build_rom_states` 的产物）：`level_up` /
 # `dex_registration` / `field_move` 这几个阶段要的 `battle_oaks_lab_rival.ss1`
 # 与 `mail_text.ss1` 都出自这一套驱动。各脚本 `--state` 的默认路径若在就用
-# 那份，不在就查这里，都没有才跑一次 setup（~90 秒）补上 —— 见 `ensure_rom_state`。
+# 那份，不在就查这里，都没有才跑一次 setup（~30 秒）补上 —— 见 `ensure_rom_state`。
 ROM_STATES_CACHE = Path("/tmp/vo-states/states")
+# 缓存指纹（M872）：这一套 savestate 是"哪份驱动 + 哪份 ROM"造出来的，落在
+# `<cache>/.fingerprint`；对不上就重造（照 `scripts/.debug-binary-sha` 的做法，
+# 免得驱动或 ROM 改过之后大家还在吃旧帧）。
+ROM_STATES_STAMP = ROM_STATES_CACHE.parent / ".fingerprint"
 SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
@@ -661,14 +666,31 @@ def rom_setup_states(work, shots, mgba):
     return run_rom_script(work, lines, "rom_setup", mgba)
 
 
+def rom_states_fingerprint() -> str:
+    """造这套 savestate 的输入指纹（M872）：驱动代码（本文件 —— `rom_setup_states`
+    与它调用的每一段都在这里）、真机侧执行脚本那一半（`tools/mgba/visual.lua`）、
+    以及 ROM 与它旁边的 `.sav` 的大小/mtime。缓存指纹是它，对不上说明这套
+    savestate 已经不是"当前代码 + 当前 ROM"的产物，该重造。"""
+    h = hashlib.sha256()
+    for p in (Path(__file__).resolve(), ROOT / "tools" / "mgba" / "visual.lua"):
+        h.update(p.read_bytes())
+        h.update(b"\0")
+    for p in (ROM_SRC, ROM_SRC.with_suffix(".sav")):
+        if p.exists():
+            st = p.stat()
+            h.update(f"{p.name}:{st.st_size}:{st.st_mtime_ns}\0".encode())
+    return h.hexdigest()[:16]
+
+
 def build_rom_states(work: Path, mgba: Path, log=print) -> str:
     """把这一套 setup 驱动跑进 `work`（缺 ROM 拷贝就现拷一份）并返回它的
     `rom_setup` 日志尾巴。`work/states/` 里落的就是全部 savestate ——
-    `battle_oaks_lab_rival.ss1`、`mail_text.ss1`、`bedroom.ss1` … 都在。
+    `battle_oaks_lab_rival.ss1`、`mail_text.ss1`、`bedroom.ss1` … 都在，
+    跑完把输入指纹写进 `work/.fingerprint`。
 
     M871：这也是 `level_up` / `dex_registration` / `field_move` 自己补 savestate
     的路（`ensure_rom_state`），所以它不写任何临时目录以外的东西，失败就把
-    日志尾巴抛出去。约 90 秒。"""
+    日志尾巴抛出去。约 30 秒。"""
     work = Path(work)
     shots = work / "shots"
     (work / "states").mkdir(parents=True, exist_ok=True)
@@ -678,11 +700,12 @@ def build_rom_states(work: Path, mgba: Path, log=print) -> str:
     if not rom_copy.exists():
         shutil.copy(ROM_SRC, rom_copy)
     log("[setup] driving the ROM new-game intro + the Oak-lab chain "
-        "(one-time, ~90s)...")
+        "(one-time, ~30s)...")
     text = rom_setup_states(work, shots, mgba)
     require((work / "states" / "battle_oaks_lab_rival.ss1").exists(),
             "setup missed battle_oaks_lab_rival.ss1 — setup log tail:\n"
             + "\n".join(text.strip().splitlines()[-6:]))
+    (work / ".fingerprint").write_text(rom_states_fingerprint())
     return text
 
 
@@ -691,9 +714,12 @@ def ensure_rom_state(name: str, state: Path | None = None,
                      log=print) -> Path:
     """某个 savestate 的可用路径，按"调用方给的 → 共享缓存 → 现造"三级来：
 
-    1. `state`（各脚本 `--state` 的默认路径）存在就直接用它；
-    2. 否则看 `ROM_STATES_CACHE / name`；
-    3. 都没有就跑一次 `build_rom_states` 进缓存（约 90 秒，一次凑齐整套），
+    1. `state`（各脚本 `--state` 的默认路径）存在就直接用它（那份是调用方
+       自己的，指纹管不着）；
+    2. 否则看 `ROM_STATES_CACHE / name` —— 但缓存整体要过 `ROM_STATES_STAMP`
+       那一关：指纹（驱动 + `visual.lua` + ROM/`.sav`）对不上就当没有，
+       重造一遍（M872）；
+    3. 都没有就跑一次 `build_rom_states` 进缓存（约 30 秒，一次凑齐整套），
        再把这一份拷进 `out_dir/states/`（给了 `out_dir` 时）当证据。
 
     造不出来就抛 RuntimeError（**不静默跳过**）—— 电池宁可红，也不要拿旧帧
@@ -701,7 +727,12 @@ def ensure_rom_state(name: str, state: Path | None = None,
     if state is not None and Path(state).exists():
         return Path(state)
     cached = ROM_STATES_CACHE / name
-    if not cached.exists():
+    stamp_ok = (ROM_STATES_STAMP.exists()
+                and ROM_STATES_STAMP.read_text().strip() == rom_states_fingerprint())
+    if cached.exists() and not stamp_ok:
+        log(f"[states] {ROM_STATES_CACHE} 的指纹对不上（驱动或 ROM 变过），"
+            f"重造这套 savestate…")
+    if not cached.exists() or not stamp_ok:
         mgba = ensure_mgba(mgba)
         build_rom_states(ROM_STATES_CACHE.parent, mgba, log=log)
         if not cached.exists():
