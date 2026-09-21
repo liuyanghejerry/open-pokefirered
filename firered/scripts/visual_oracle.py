@@ -123,7 +123,7 @@ ROM_STATES_CACHE = Path("/tmp/vo-states/states")
 # `<cache>/.fingerprint`；对不上就重造（照 `scripts/.debug-binary-sha` 的做法，
 # 免得驱动或 ROM 改过之后大家还在吃旧帧）。
 ROM_STATES_STAMP = ROM_STATES_CACHE.parent / ".fingerprint"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -208,6 +208,25 @@ MOVE_ANIM5_LABEL = "Move_JUMP_KICK"
 MOVE_ANIM5_FRAME = 17
 MOVE_ANIM5_PRESS_OFFSET = 119
 MOVE_ANIM5_MOVES = ["JUMP_KICK", "GROWL"]
+# M875's String Shot: the move whose script opens with
+# `createsprite gSimplePaletteBlendSpriteTemplate, ANIM_ATTACKER, 5, F_PAL_BG,
+# 2, 0, 9, RGB_BLACK` — a *software palette fade* over the battle background
+# that holds the field dimmed to 9/16 for the bulk of the animation and only
+# blends it back at the very end.  That fade is what the scene gates.
+# MOVE_ANIM6_FRAME lands in the strings' own stretch: `AnimStringWrap` blinks
+# its sheet every third call (`invisible ^= 1`) and the three strings run four
+# calls apart, so the whole screen there is the darkened field, the two mons,
+# the two boxes and the message box — no anim sprite is drawn at all.  The
+# ROM's own per-frame dump (tools/mgba/stinger_probe.lua with `M857_SHOT`,
+# `M857_MOVE=81 M857_PP=40`) is what says so: its field is at y=9 from script
+# frame 29 on, its three strings are hidden across frames 138..140, and the
+# press offset the same probe measures (`M857_TAG=10179`,
+# ANIM_SPRITES_START + 179) is its first `anim=1` frame, index 127.
+MOVE_ANIM6_SCENE = "battle_move_anim_stringshot"
+MOVE_ANIM6_LABEL = "Move_STRING_SHOT"
+MOVE_ANIM6_FRAME = 138
+MOVE_ANIM6_PRESS_OFFSET = 127
+MOVE_ANIM6_MOVES = ["STRING_SHOT", "GROWL"]
 # M868's in-battle item scene: the battle BAG -> SUPER POTION -> USE -> the
 # party screen's own "Use on which POKéMON?" -> the mon -> the box's HP crawl
 # (`Task_PartyMenuModifyHP`, one point a frame) -> "…'s HP was restored by
@@ -953,6 +972,26 @@ def rom_move_anim_jumpkick_scene_lines(state, png, anim_frame):
     return lines[:1] + ["set_move 0 26 25"] + lines[1:] + [
         "hold A 4",                  # pick the first move (JUMP KICK)
         f"wait {MOVE_ANIM5_PRESS_OFFSET + anim_frame}",
+        "shot " + str(png),
+    ]
+
+
+def rom_move_anim_stringshot_scene_lines(state, png, anim_frame):
+    """M875's String Shot frame: the same move-list drive with the party's
+    first move patched to STRING SHOT (`set_move 0 81 40`), then the A that
+    picks it and the wait that lands on the animation's own frame
+    `anim_frame`.
+
+    The animation's first script frame sits 127 frames after the press (the
+    probe's own `gAnimScriptActive` counter, drained with `M857_MOVE=81`); the
+    wait is `PRESS_OFFSET + anim_frame` like the other four move scenes."""
+    lines = rom_moves_scene_lines(state, png, png)[:-4]
+    # The patch has to come *after* the state load (a savestate restores the
+    # party) and *before* the battle starts (the engine copies the party into
+    # gBattleMons once, when the battle begins — the move list reads that).
+    return lines[:1] + ["set_move 0 81 40"] + lines[1:] + [
+        "hold A 4",                  # pick the first move (STRING SHOT)
+        f"wait {MOVE_ANIM6_PRESS_OFFSET + anim_frame}",
         "shot " + str(png),
     ]
 
@@ -1771,6 +1810,10 @@ def rom_scene(work, shots, scene, mgba):
         run_rom_script(work, rom_move_anim_jumpkick_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
             MOVE_ANIM5_FRAME), f"rom_{scene}", mgba)
+    elif scene == "battle_move_anim_stringshot":
+        run_rom_script(work, rom_move_anim_stringshot_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", png,
+            MOVE_ANIM6_FRAME), f"rom_{scene}", mgba)
     elif scene == "battle_move_anim_sting":
         run_rom_script(work, rom_move_anim_sting_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
@@ -3344,6 +3387,39 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             pngs["battle_move_anim_jumpkick"] = png
         finally:
             g7.close()
+    if "battle_move_anim_stringshot" in scenes:
+        # M875's String Shot frame, on its own fresh battle like the other four
+        # move scenes: the starter is handed STRING SHOT in slot 1 (the ROM-side
+        # twin is the `set_move` fixture) and the A picks that slot.  The
+        # capture is MOVE_ANIM6_FRAME: the field carries the script's own
+        # palette fade (9/16 toward black) and the two strings that are up are
+        # in their blink-off stretch, so the frame is the darkened background
+        # under the mons, the boxes and the message box — nothing else is
+        # drawn.  The label is checked too, so a drive that reached the frame
+        # with someone else's animation up must fail rather than compare the
+        # wrong thing.
+        g8 = Game()
+        try:
+            rust_enter_rival_battle(g8, shots, pngs, False, moves=MOVE_ANIM6_MOVES)
+            g8.tap("a")          # FIGHT
+            g8.step(81)          # the ROM's own 94-frame list gap
+            g8.tap("a")          # the list's first entry (STRING SHOT)
+            for _ in range(900):
+                st = g8.st()
+                anim = (st.get("battle") or {}).get("anim")
+                if (anim and anim["frame"] >= MOVE_ANIM6_FRAME
+                        and anim.get("label") == MOVE_ANIM6_LABEL):
+                    break
+                g8.step(1)
+            else:
+                raise AssertionError(
+                    "battle_move_anim_stringshot: never reached "
+                    f"{MOVE_ANIM6_LABEL} frame {MOVE_ANIM6_FRAME}")
+            png = shots / "ours_battle_move_anim_stringshot.png"
+            g8.cmd(cmd="capture_frame", path=str(png))
+            pngs["battle_move_anim_stringshot"] = png
+        finally:
+            g8.close()
     if "summary_moves_twoword" in scenes:
         # M858: the KNOWN MOVES page of a mon whose second slot holds a
         # two-word move.  Its own fresh session — the other summary scenes

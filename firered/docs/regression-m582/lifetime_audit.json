@@ -8,13 +8,6 @@
   },
   "moves": [
     {
-      "frames": 267,
-      "model_frames": 48,
-      "model_share": 0.18,
-      "move": "AROMATHERAPY",
-      "no_default_frames": 219
-    },
-    {
       "frames": 111,
       "model_frames": 48,
       "model_share": 0.432,
@@ -71,6 +64,13 @@
       "no_default_frames": 184
     },
     {
+      "frames": 191,
+      "model_frames": 39,
+      "model_share": 0.204,
+      "move": "WISH",
+      "no_default_frames": 152
+    },
+    {
       "frames": 57,
       "model_frames": 38,
       "model_share": 0.667,
@@ -92,13 +92,6 @@
       "no_default_frames": 39
     },
     {
-      "frames": 161,
-      "model_frames": 26,
-      "model_share": 0.161,
-      "move": "WISH",
-      "no_default_frames": 135
-    },
-    {
       "frames": 89,
       "model_frames": 25,
       "model_share": 0.281,
@@ -111,6 +104,13 @@
       "model_share": 0.828,
       "move": "ACID_ARMOR",
       "no_default_frames": 5
+    },
+    {
+      "frames": 273,
+      "model_frames": 24,
+      "model_share": 0.088,
+      "move": "AROMATHERAPY",
+      "no_default_frames": 249
     },
     {
       "frames": 45,
@@ -274,11 +274,11 @@
       "no_default_frames": 19
     },
     {
-      "frames": 220,
+      "frames": 237,
       "model_frames": 24,
-      "model_share": 0.109,
+      "model_share": 0.101,
       "move": "LEECH_LIFE",
-      "no_default_frames": 196
+      "no_default_frames": 213
     },
     {
       "frames": 107,
@@ -449,11 +449,11 @@
       "no_default_frames": 88
     },
     {
-      "frames": 146,
+      "frames": 171,
       "model_frames": 24,
-      "model_share": 0.164,
+      "model_share": 0.14,
       "move": "SPIDER_WEB",
-      "no_default_frames": 122
+      "no_default_frames": 147
     },
     {
       "frames": 26,
@@ -533,11 +533,11 @@
       "no_default_frames": 59
     },
     {
-      "frames": 109,
+      "frames": 126,
       "model_frames": 23,
-      "model_share": 0.211,
+      "model_share": 0.183,
       "move": "WATER_PULSE",
-      "no_default_frames": 86
+      "no_default_frames": 103
     },
     {
       "frames": 93,
@@ -582,11 +582,11 @@
       "no_default_frames": 245
     },
     {
-      "frames": 206,
+      "frames": 217,
       "model_frames": 20,
-      "model_share": 0.097,
+      "model_share": 0.092,
       "move": "POWDER_SNOW",
-      "no_default_frames": 186
+      "no_default_frames": 197
     },
     {
       "frames": 52,
@@ -594,6 +594,13 @@
       "model_share": 0.385,
       "move": "ROCK_BLAST",
       "no_default_frames": 32
+    },
+    {
+      "frames": 221,
+      "model_frames": 19,
+      "model_share": 0.086,
+      "move": "CHARGE",
+      "no_default_frames": 202
     },
     {
       "frames": 71,
@@ -617,11 +624,11 @@
       "no_default_frames": 82
     },
     {
-      "frames": 184,
+      "frames": 217,
       "model_frames": 18,
-      "model_share": 0.098,
+      "model_share": 0.083,
       "move": "OVERHEAT",
-      "no_default_frames": 166
+      "no_default_frames": 199
     },
     {
       "frames": 184,
@@ -757,11 +764,11 @@
       "no_default_frames": 17
     },
     {
-      "frames": 80,
+      "frames": 91,
       "model_frames": 10,
-      "model_share": 0.125,
+      "model_share": 0.11,
       "move": "DOOM_DESIRE",
-      "no_default_frames": 70
+      "no_default_frames": 81
     },
     {
       "frames": 177,
@@ -911,11 +918,11 @@
       "no_default_frames": 45
     },
     {
-      "frames": 75,
+      "frames": 92,
       "model_frames": 4,
-      "model_share": 0.053,
+      "model_share": 0.043,
       "move": "STOCKPILE",
-      "no_default_frames": 71
+      "no_default_frames": 88
     },
     {
       "frames": 60,
@@ -932,11 +939,11 @@
       "no_default_frames": 53
     },
     {
-      "frames": 162,
+      "frames": 192,
       "model_frames": 3,
-      "model_share": 0.019,
+      "model_share": 0.016,
       "move": "ICE_BEAM",
-      "no_default_frames": 159
+      "no_default_frames": 189
     },
     {
       "frames": 32,
@@ -944,13 +951,6 @@
       "model_share": 0.094,
       "move": "VICE_GRIP",
       "no_default_frames": 29
-    },
-    {
-      "frames": 204,
-      "model_frames": 2,
-      "model_share": 0.01,
-      "move": "CHARGE",
-      "no_default_frames": 202
     },
     {
       "frames": 32,
@@ -1009,11 +1009,11 @@
       "no_default_frames": 146
     },
     {
-      "frames": 185,
+      "frames": 196,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "ABSORB",
-      "no_default_frames": 185
+      "no_default_frames": 196
     },
     {
       "frames": 30,
@@ -1128,11 +1128,11 @@
       "no_default_frames": 32
     },
     {
-      "frames": 124,
+      "frames": 141,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "BRICK_BREAK",
-      "no_default_frames": 124
+      "no_default_frames": 141
     },
     {
       "frames": 187,
@@ -1268,11 +1268,11 @@
       "no_default_frames": 68
     },
     {
-      "frames": 123,
+      "frames": 138,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "DOUBLE_EDGE",
-      "no_default_frames": 123
+      "no_default_frames": 138
     },
     {
       "frames": 15,
@@ -1429,11 +1429,11 @@
       "no_default_frames": 184
     },
     {
-      "frames": 128,
+      "frames": 145,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "FRENZY_PLANT",
-      "no_default_frames": 128
+      "no_default_frames": 145
     },
     {
       "frames": 219,
@@ -1464,18 +1464,18 @@
       "no_default_frames": 107
     },
     {
-      "frames": 197,
+      "frames": 220,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "GIGA_DRAIN",
-      "no_default_frames": 197
+      "no_default_frames": 220
     },
     {
-      "frames": 163,
+      "frames": 180,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "GRASS_WHISTLE",
-      "no_default_frames": 163
+      "no_default_frames": 180
     },
     {
       "frames": 95,
@@ -1597,11 +1597,11 @@
       "no_default_frames": 106
     },
     {
-      "frames": 224,
+      "frames": 277,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "HYPER_BEAM",
-      "no_default_frames": 224
+      "no_default_frames": 277
     },
     {
       "frames": 105,
@@ -1625,11 +1625,11 @@
       "no_default_frames": 163
     },
     {
-      "frames": 159,
+      "frames": 172,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "ICE_PUNCH",
-      "no_default_frames": 159
+      "no_default_frames": 172
     },
     {
       "frames": 74,
@@ -1716,18 +1716,18 @@
       "no_default_frames": 165
     },
     {
-      "frames": 158,
+      "frames": 164,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "MEAN_LOOK",
-      "no_default_frames": 158
+      "no_default_frames": 164
     },
     {
-      "frames": 191,
+      "frames": 208,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "MEGA_DRAIN",
-      "no_default_frames": 191
+      "no_default_frames": 208
     },
     {
       "frames": 150,
@@ -1877,11 +1877,11 @@
       "no_default_frames": 82
     },
     {
-      "frames": 211,
+      "frames": 256,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "PERISH_SONG",
-      "no_default_frames": 211
+      "no_default_frames": 256
     },
     {
       "frames": 236,
@@ -2052,18 +2052,18 @@
       "no_default_frames": 48
     },
     {
-      "frames": 101,
+      "frames": 122,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "SAND_TOMB",
-      "no_default_frames": 101
+      "no_default_frames": 122
     },
     {
-      "frames": 118,
+      "frames": 144,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "SCARY_FACE",
-      "no_default_frames": 118
+      "no_default_frames": 144
     },
     {
       "frames": 25,
@@ -2262,11 +2262,11 @@
       "no_default_frames": 91
     },
     {
-      "frames": 195,
+      "frames": 220,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "STRING_SHOT",
-      "no_default_frames": 195
+      "no_default_frames": 220
     },
     {
       "frames": 77,
@@ -2388,25 +2388,25 @@
       "no_default_frames": 98
     },
     {
-      "frames": 240,
+      "frames": 255,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "THUNDER",
-      "no_default_frames": 240
+      "no_default_frames": 255
     },
     {
-      "frames": 96,
+      "frames": 108,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "THUNDER_PUNCH",
-      "no_default_frames": 96
+      "no_default_frames": 108
     },
     {
-      "frames": 147,
+      "frames": 168,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "TICKLE",
-      "no_default_frames": 147
+      "no_default_frames": 168
     },
     {
       "frames": 225,
@@ -2437,11 +2437,11 @@
       "no_default_frames": 28
     },
     {
-      "frames": 224,
+      "frames": 245,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "TRI_ATTACK",
-      "no_default_frames": 224
+      "no_default_frames": 245
     },
     {
       "frames": 43,
@@ -2472,11 +2472,11 @@
       "no_default_frames": 152
     },
     {
-      "frames": 105,
+      "frames": 114,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "WHIRLPOOL",
-      "no_default_frames": 105
+      "no_default_frames": 114
     },
     {
       "frames": 64,
@@ -2501,6 +2501,20 @@
     }
   ],
   "templates": [
+    {
+      "covered_frames": 31,
+      "kind": "sprite",
+      "moves_touched": 2,
+      "name": "gElectricPuffSpriteTemplate",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 30,
+      "kind": "sprite",
+      "moves_touched": 2,
+      "name": "gGrantingStarsSpriteTemplate",
+      "spawns": 8
+    },
     {
       "covered_frames": 24,
       "kind": "task",
@@ -2689,13 +2703,6 @@
       "moves_touched": 1,
       "name": "gBlackBallSpriteTemplate",
       "spawns": 1
-    },
-    {
-      "covered_frames": 24,
-      "kind": "sprite",
-      "moves_touched": 1,
-      "name": "gBlendThinRingExpandingSpriteTemplate",
-      "spawns": 2
     },
     {
       "covered_frames": 24,
@@ -3036,13 +3043,6 @@
     {
       "covered_frames": 17,
       "kind": "sprite",
-      "moves_touched": 2,
-      "name": "gGrantingStarsSpriteTemplate",
-      "spawns": 8
-    },
-    {
-      "covered_frames": 17,
-      "kind": "sprite",
       "moves_touched": 1,
       "name": "gPowerAbsorptionOrbSpriteTemplate",
       "spawns": 35
@@ -3095,13 +3095,6 @@
       "moves_touched": 1,
       "name": "gAuroraBeamRingSpriteTemplate",
       "spawns": 40
-    },
-    {
-      "covered_frames": 14,
-      "kind": "sprite",
-      "moves_touched": 2,
-      "name": "gElectricPuffSpriteTemplate",
-      "spawns": 6
     },
     {
       "covered_frames": 14,
@@ -4082,6 +4075,13 @@
       "moves_touched": 0,
       "name": "gBentSpoonSpriteTemplate",
       "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gBlendThinRingExpandingSpriteTemplate",
+      "spawns": 2
     },
     {
       "covered_frames": 0,

@@ -52,14 +52,22 @@ pub fn blend5(v: u8, target5: i32, coeff: u8) -> u8 {
 
 /// The same for one pixel, toward `color`'s target.
 pub fn blend_rgb(c: Rgba, color: FadeColor, coeff: u8) -> Rgba {
+    blend_rgb_target(c, color.target5(), coeff)
+}
+
+/// The same for one pixel, toward an explicit 5-bit RGB555 target: the move
+/// animation scripts hand `BeginNormalPaletteFade` a raw RGB555 `blendColor`
+/// (`gSimplePaletteBlendSpriteTemplate`'s arg 4, the scripts' own `RGB_BLACK`),
+/// not one of the screen fades' three names, so whoever renders those fades
+/// mixes toward the triple itself (M875).
+pub fn blend_rgb_target(c: Rgba, target5: [i32; 3], coeff: u8) -> Rgba {
     if coeff == 0 {
         return c;
     }
-    let t = color.target5();
     Rgba::new(
-        blend5(c.r, t[0], coeff),
-        blend5(c.g, t[1], coeff),
-        blend5(c.b, t[2], coeff),
+        blend5(c.r, target5[0], coeff),
+        blend5(c.g, target5[1], coeff),
+        blend5(c.b, target5[2], coeff),
         c.a,
     )
 }
@@ -88,11 +96,19 @@ pub struct PaletteFade {
     bg_shown: u8,
     obj_shown: u8,
     color: FadeColor,
+    /// The 5-bit target the walk mixes toward: `color`'s own three names for
+    /// every fade that came in through [`PaletteFade::begin`]; the raw RGB555
+    /// `blendColor` of a move animation script for
+    /// [`PaletteFade::begin_target5`] (which keeps `color` at `Black` — the
+    /// walk itself never reads either, only the caller's renderer does).
+    target5: [i32; 3],
     /// The bank the *next* call blends — `gPaletteFade.objPaletteToggle`'s
     /// inverse, so the walk alternates BG, OBJ, BG…
     next: FadeBank,
-    /// `gPaletteFade.softwareFadeFinishing`: four calls of grace after the
-    /// walk lands (`IsSoftwarePaletteFadeFinishing`, src/palette.c:757-777).
+    /// `gPaletteFade.softwareFadeFinishing`: five calls of grace after the
+    /// walk lands (`IsSoftwarePaletteFadeFinishing`, src/palette.c:757-777 —
+    /// the landing pass sets the flag with the counter at 0 and the call that
+    /// finds it at 4 clears the fade).
     finishing: u8,
     active: bool,
 }
@@ -109,6 +125,30 @@ impl PaletteFade {
     /// (the registration screen's white-out opens on the BG half, its close's
     /// fade to black on the OBJ one — docs/regression-m862/notes.md).
     pub fn begin(delay: i32, y: u8, target: u8, color: FadeColor, obj_first: bool) -> Self {
+        Self::start(delay, y, target, color.target5(), color, obj_first)
+    }
+
+    /// `BeginNormalPaletteFade` where the caller carries the colour itself:
+    /// the move animation scripts' `blendColor` is a raw RGB555 word (M875),
+    /// and the walk only ever needed the coefficient.
+    pub fn begin_target5(
+        delay: i32,
+        y: u8,
+        target: u8,
+        target5: [i32; 3],
+        obj_first: bool,
+    ) -> Self {
+        Self::start(delay, y, target, target5, FadeColor::Black, obj_first)
+    }
+
+    fn start(
+        delay: i32,
+        y: u8,
+        target: u8,
+        target5: [i32; 3],
+        color: FadeColor,
+        obj_first: bool,
+    ) -> Self {
         let mut delta = 2u8;
         let mut delay = delay;
         if delay < 0 {
@@ -124,6 +164,7 @@ impl PaletteFade {
             bg_shown: y,
             obj_shown: y,
             color,
+            target5,
             next: if obj_first { FadeBank::Obj } else { FadeBank::Bg },
             finishing: 0,
             active: true,
@@ -139,9 +180,12 @@ impl PaletteFade {
             return None;
         }
         if self.finishing > 0 {
-            // `IsSoftwarePaletteFadeFinishing`: four calls, then the fade is
-            // done.
-            if self.finishing >= 4 {
+            // `IsSoftwarePaletteFadeFinishing`: the landing pass *set* the
+            // flag, and the counter it reads runs 0 → 4 across the calls
+            // after it — so five of them pass before `active` clears (the
+            // sixth call's `counter == 4` branch). `finishing` here counts
+            // from 1 on the landing pass itself, hence the `5`.
+            if self.finishing >= 5 {
                 self.active = false;
             } else {
                 self.finishing += 1;
@@ -194,6 +238,19 @@ impl PaletteFade {
     /// The walk's own `y` (`gPaletteFade.y`).
     pub fn y(&self) -> u8 {
         self.y
+    }
+
+    /// The 5-bit target `BlendPalette` mixes toward.
+    pub fn target5(&self) -> [i32; 3] {
+        self.target5
+    }
+
+    /// Whether the *next* call blends the BG half: `gPaletteFade
+    /// .objPaletteToggle` is a ROM-wide singleton, so a fade that begins
+    /// while an earlier one is done opens on whatever half that one's last
+    /// pass left (M875 threads that through one animation's own fades).
+    pub fn next_is_bg(&self) -> bool {
+        self.next == FadeBank::Bg
     }
 
     pub fn target(&self) -> u8 {
@@ -284,7 +341,7 @@ mod tests {
     }
 
     /// `y` lands on the target, the *next* OBJ pass flips the walk into its
-    /// four-call finishing tail (`IsSoftwarePaletteFadeFinishing`), and only
+    /// five-call finishing tail (`IsSoftwarePaletteFadeFinishing`), and only
     /// then does it go inactive.
     #[test]
     fn the_walk_lands_and_finishes() {
@@ -302,7 +359,7 @@ mod tests {
             tail += 1;
             assert!(tail < 8, "the finishing tail never ran out");
         }
-        assert_eq!(tail, 4, "four calls of grace (src/palette.c:757-777)");
+        assert_eq!(tail, 5, "five calls of grace (src/palette.c:757-777)");
     }
 
     /// The delay counter runs on the BG half only, and it *slows* the walk
@@ -351,5 +408,50 @@ mod tests {
         let white = Rgba::new(200, 100, 50, 255);
         let mixed = blend_rgb(white, FadeColor::White, 16);
         assert_eq!((mixed.r, mixed.g, mixed.b), (255, 255, 255));
+    }
+
+    /// M875: a move animation script hands the walk a raw RGB555 `blendColor`
+    /// (`gSimplePaletteBlendSpriteTemplate`'s arg 4 — the scripts' own
+    /// `RGB_BLACK` / `RGB_WHITE`), and the renderer mixes toward those 5-bit
+    /// channels with `BlendPalette`'s own arithmetic.  `FadeColor`'s three
+    /// names are the same call with their own target triple.
+    #[test]
+    fn a_raw_rgb555_target_mixes_like_the_named_ones() {
+        let c = Rgba::new(200, 100, 50, 255);
+        assert_eq!(
+            blend_rgb_target(c, [0, 0, 0], 16),
+            Rgba::new(0, 0, 0, 255),
+            "coefficient 16 is the target itself"
+        );
+        let white = blend_rgb_target(c, [31, 31, 31], 16);
+        assert_eq!((white.r, white.g, white.b), (255, 255, 255));
+        // Toward black at 1/16: 5-bit 26 → 24, floor (−26 >> 4 = −2).
+        assert_eq!(
+            blend_rgb_target(Rgba::new(26 << 3, 0, 0, 255), [0, 0, 0], 1).r,
+            (24 << 3) | (24 >> 2)
+        );
+        // A coefficient of 0 is the pixel itself, whatever the target.
+        assert_eq!(blend_rgb_target(c, [31, 0, 31], 0), c);
+        // The named path *is* the raw one.
+        assert_eq!(
+            blend_rgb(c, FadeColor::Black, 5),
+            blend_rgb_target(c, FadeColor::Black.target5(), 5)
+        );
+    }
+
+    /// M875: `BeginNormalPaletteFade` with a raw target carries it as 5-bit
+    /// channels, and the walk's own `y`/`obj_first` are the same as the named
+    /// path's.
+    #[test]
+    fn begin_target5_carries_the_raw_colour() {
+        let f = PaletteFade::begin_target5(2, 0, 9, [0, 0, 0], false);
+        assert_eq!(f.target5(), [0, 0, 0]);
+        assert_eq!(f.y(), 0, "the walk opens where it was armed");
+        // `begin` took the fade's first call on the spot, and that call was
+        // the BG half (obj_first = false), so the *next* one is the OBJ's.
+        assert!(!f.next_is_bg(), "the Begin's own call took the BG half");
+        assert!(f.active());
+        let g = PaletteFade::begin_target5(2, 0, 9, [0, 0, 0], true);
+        assert!(g.next_is_bg(), "obj_first = true leaves the BG half next");
     }
 }
