@@ -1054,6 +1054,44 @@ enum SpriteMachine {
         left: i32,
         init: (i16, i16),
     },
+    /// `AnimMovePowderParticle` / `_Step` (battle_anim_effects_1.c:2227-2261):
+    /// Sleep Powder, Stun Spore and Poison Powder share this one particle.  It
+    /// keeps the position `Cmd_createsprite` gave it (the target's own origin)
+    /// plus args[0]/args[1], falls by `data[2] >> 8` a call while `data[2]`
+    /// takes args[3] (a sub-pixel speed, s16 like the ROM's own `data[]`), and
+    /// waves on `Sin(data[5], args[4])` with the angle advancing args[5] a call
+    /// (`& 0xFF`) — the amplitude goes *negative* when the attacker is on the
+    /// enemy side.  `data[0] = args[2]` counts the calls down; the call that
+    /// finds it 0 destroys the sprite.
+    PowderParticle {
+        left: i32,
+        speed: i32,
+        /// data[2]: the sub-pixel y accumulator (s16).
+        acc: i32,
+        /// data[3]: `args[4]`, mirrored by the attacker's side.
+        amplitude: i32,
+        /// data[4]: the per-call angle step (`args[5]`).
+        wave: i32,
+        /// data[5]: the running angle, 0..255.
+        angle: i32,
+        /// The last reported `sprite->x2` / `sprite->y2` (the ROM writes both
+        /// *before* stepping their own state).
+        x2: i32,
+        y2: i32,
+    },
+    /// `AnimStringWrap` / `_Step` (battle_anim_bug.c:283-307): String Shot's
+    /// string ball sits on the target (`SetAverageBattlerPositions(target, 0,
+    /// …)`, i.e. `BATTLER_COORD_X`/`Y` — the *centre* — with args[0] mirrored
+    /// by the attacker's side, args[1] and 8 more for a player target), blinks
+    /// (every third call flips `invisible`) and dies on its 51st call.
+    StringWrap {
+        /// data[0]: the blink counter (`++ … == 3`).
+        blink: i32,
+        /// data[1]: the call counter (`++ … == 51` destroys).
+        age: i32,
+        hidden: bool,
+        init: (i16, i16),
+    },
 }
 
 impl SpriteMachine {
@@ -1189,6 +1227,45 @@ impl SpriteMachine {
                     false
                 }
             }
+            SpriteMachine::PowderParticle {
+                left,
+                speed,
+                acc,
+                amplitude,
+                wave,
+                angle,
+                x2,
+                y2,
+            } => {
+                if *left > 0 {
+                    *left -= 1;
+                    // The ROM writes the two offsets *first*, from the state as
+                    // it stands, and only then advances the accumulator and the
+                    // angle (`data[2] += data[1]`, `data[5] = (data[5] +
+                    // data[4]) & 0xFF`).
+                    *y2 = ((*acc as i16) >> 8) as i32;
+                    *acc = (*acc as i16).wrapping_add(*speed as i16) as i32;
+                    *x2 = firered_data::trig::sin_scaled((*angle & 0xFF) as u8, *amplitude);
+                    *angle = (*angle + *wave) & 0xFF;
+                    true
+                } else {
+                    false
+                }
+            }
+            SpriteMachine::StringWrap {
+                blink,
+                age,
+                hidden,
+                ..
+            } => {
+                *blink += 1;
+                if *blink == 3 {
+                    *blink = 0;
+                    *hidden = !*hidden;
+                }
+                *age += 1;
+                *age != 51
+            }
             SpriteMachine::Fixed { total, age } => {
                 *age += 1;
                 *age < *total
@@ -1295,6 +1372,7 @@ impl SpriteMachine {
             SpriteMachine::Endure { init, .. } => Some(*init),
             SpriteMachine::SplatAffine { init, .. } => Some(*init),
             SpriteMachine::CrossImpact { init, .. } => Some(*init),
+            SpriteMachine::StringWrap { init, .. } => Some(*init),
             _ => None,
         }
     }
@@ -2011,6 +2089,14 @@ impl<'a> MoveAnim<'a> {
         )
     }
 
+    /// `sprite->invisible` for the templates whose own callback flips it
+    /// (`AnimStringWrap_Step`'s blink): the renderer skips those sprites, while
+    /// the ROM keeps them in `gSprites` all the same — so the lifetime and the
+    /// `waitforvisualfinish` count do not change.
+    pub fn sprite_hidden(sp: &AnimSprite) -> bool {
+        matches!(&sp.machine, SpriteMachine::StringWrap { hidden: true, .. })
+    }
+
     /// The running script's label (the move's own, e.g. `Move_SCRATCH`).
     pub fn script_label(&self) -> &str {
         &self.entry_name
@@ -2072,6 +2158,7 @@ impl<'a> MoveAnim<'a> {
             SpriteMachine::FlyingSand { x, x2, .. } => (*x + *x2, 0),
             SpriteMachine::Endure { dy, .. } => (0, *dy),
             SpriteMachine::SplatAffine { jitter, .. } => (jitter.0 as i32, jitter.1 as i32),
+            SpriteMachine::PowderParticle { x2, y2, .. } => (*x2, *y2),
             SpriteMachine::LinearFlight(flight) | SpriteMachine::ArcFlight(ArcFlight { flight, .. }) => {
                 (flight.x2, flight.y2)
             }
@@ -2890,6 +2977,52 @@ impl<'a> MoveAnim<'a> {
             "gCrossImpactSpriteTemplate" => SpriteMachine::CrossImpact {
                 left: arg(3),
                 init: (self.initial_x_offset(arg(0)) as i16, arg(1) as i16),
+            },
+            // AnimMovePowderParticle / _Step (battle_anim_effects_1.c:2227-2261):
+            // Sleep Powder, Stun Spore and Poison Powder's shared particle —
+            // same callback, three tags.  The placement is the raw argv (the
+            // init only adds args[0]/args[1] to `Cmd_createsprite`'s own
+            // position, the target's origin), the wave's amplitude flips for an
+            // enemy attacker (`GetBattlerSide(gBattleAnimAttacker)` is the
+            // side, 0 = the player's).
+            "gSleepPowderParticleSpriteTemplate"
+            | "gStunSporeParticleSpriteTemplate"
+            | "gPoisonPowderParticleSpriteTemplate" => {
+                let (duration, speed, wave) = (arg(2), arg(3), arg(5));
+                SpriteMachine::PowderParticle {
+                    // One step is already in: the ROM's own dump has the
+                    // particle's `data[0]` decremented (116 for a 117-frame
+                    // particle) and `data[2]` at one speed on the very frame it
+                    // appears, so the creation frame carries a callback call —
+                    // `CreateSpriteAndAnimate` chains one after the init
+                    // (docs/regression-m874 §2).
+                    left: duration - 1,
+                    speed,
+                    acc: speed,
+                    amplitude: if self.attacker_is_player { arg(4) } else { -arg(4) },
+                    wave,
+                    angle: wave & 0xFF,
+                    x2: 0,
+                    y2: 0,
+                }
+            }
+            // AnimStringWrap / _Step (battle_anim_bug.c:283-307): the string
+            // ball hangs on the *target*'s centre (`SetAverageBattlerPositions
+            // (gBattleAnimTarget, 0, …)`), x mirrored by the attacker's side,
+            // y plus 8 when the target is the player's own mon.
+            "gStringWrapSpriteTemplate" => SpriteMachine::StringWrap {
+                // The same creation-frame call the powder's dump shows: the
+                // two counters are already at 1 when the sprite appears.
+                blink: 1,
+                age: 1,
+                hidden: false,
+                init: (
+                    (if self.attacker_is_player { arg(0) } else { -arg(0) }) as i16,
+                    (self.anchor(ANIM_TARGET).coord_y()
+                        - self.pic_offset_y_side(ANIM_TARGET)
+                        + arg(1)
+                        + if self.target_is_player { 8 } else { 0 }) as i16,
+                ),
             },
             // AnimFlashingHitSplat_Step: destroy when data[0]++ > 12.
             "gFlashingHitSplatSpriteTemplate" => SpriteMachine::Fixed { total: 13, age: 0 },
@@ -4230,6 +4363,121 @@ mod tests {
         assert_eq!(sp.anchor_override, Some(ANIM_TARGET));
         assert_eq!(sp.kind, SpriteKind::HitSplat, "real art, not a mote");
         assert!(sp.affine.is_none(), "gDummySpriteAffineAnimTable");
+    }
+
+    /// M874 / AnimMovePowderParticle (battle_anim_effects_1.c:2227-2261): the
+    /// particle Sleep Powder / Stun Spore / Poison Powder share.  It keeps the
+    /// createsprite position plus args[0]/args[1], falls `args[3]/256` px a
+    /// call (a s16 accumulator, so the shift floors a negative speed) and
+    /// waves on `Sin(data[5], args[4])` with `data[5]` advancing args[5] a call.
+    #[test]
+    fn powder_particles_fall_wave_and_expire() {
+        // amp 64 / wave 64: the wave is a quarter turn a call, so the reported
+        // x2 walks 0, 64, 0, -64 …; speed 512 = 2 px a call.
+        let d = db(r#"{"E":[["createsprite","gSleepPowderParticleSpriteTemplate",1,2,-30,-22,6,512,64,64],
+                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut offsets = Vec::new();
+        for _ in 0..8 {
+            a.tick();
+            offsets.push(a.sprites().first().map(MoveAnim::offset));
+        }
+        assert!(!a.spawn_log[0].default_lifetime, "not a fallback");
+        // Frame 1 is the spawn, with the creation frame's own call already
+        // in: x2/y2 are still 0 there (the wave is at angle 0 and the
+        // accumulator at 0) and the steps follow.
+        assert_eq!(offsets[0], Some((0, 0)));
+        assert_eq!(
+            offsets[1..6].to_vec(),
+            [Some((64, 2)), Some((0, 4)), Some((-64, 6)), Some((0, 8)), Some((64, 10))],
+            "the wave turns a quarter a call and y2 falls 2 px a call: {offsets:?}"
+        );
+        assert!(offsets[6].is_none(), "a six-frame particle is gone by frame 7");
+        // The placement is the raw args[0]/args[1], on the target's origin.
+        let mut b = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        b.tick();
+        let sp = b.sprites().first().expect("up at once").clone();
+        assert_eq!((sp.x, sp.y), (-30, -22), "the raw args[0]/args[1]");
+        assert_eq!(sp.side, ANIM_TARGET, "the script flags ANIM_TARGET");
+        assert_eq!(sp.kind, SpriteKind::Particle);
+        // `args[2] = 6` calls in all — the creation frame's own included — and
+        // then the call that finds the counter 0 destroys it: the SE lands on
+        // frame 7.
+        assert_eq!(spawn_end_frame(
+            r#"["createsprite","gSleepPowderParticleSpriteTemplate",1,2,-30,-22,6,512,64,64]"#), 7);
+
+        // A negative speed floors through the s16 shift (the ROM's `>> 8`).
+        let d = db(r#"{"E":[["createsprite","gPoisonPowderParticleSpriteTemplate",1,2,0,0,4,-512,64,64],
+                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut ys = Vec::new();
+        for _ in 0..5 {
+            a.tick();
+            ys.push(a.sprites().first().map(|sp| MoveAnim::offset(sp).1));
+        }
+        assert_eq!(ys[1..4], [Some(-2), Some(-4), Some(-6)], "the s16 shift floors");
+
+        // The amplitude is mirrored for an enemy attacker
+        // (`GetBattlerSide(gBattleAnimAttacker) ? -args[4] : args[4]`).
+        let d = db(r#"{"E":[["createsprite","gStunSporeParticleSpriteTemplate",1,2,0,0,4,0,64,64],
+                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut player_wave = Vec::new();
+        for _ in 0..4 {
+            a.tick();
+            player_wave.push(a.sprites().first().map(|sp| MoveAnim::offset(sp).0));
+        }
+        let mut b = MoveAnim::new(&d, "TEST", false, true, 0).unwrap();
+        let mut foe_wave = Vec::new();
+        for _ in 0..4 {
+            b.tick();
+            foe_wave.push(b.sprites().first().map(|sp| MoveAnim::offset(sp).0));
+        }
+        assert_eq!(player_wave, [Some(0), Some(64), Some(0), Some(-64)]);
+        assert_eq!(foe_wave, [Some(0), Some(-64), Some(0), Some(64)]);
+    }
+
+    /// M874 / AnimStringWrap (battle_anim_bug.c:283-307): String Shot's string
+    /// ball hangs on the *target*'s centre, blinks every third call
+    /// (`invisible ^= 1` — the renderer skips a hidden sprite, the ROM keeps it
+    /// in `gSprites`) and dies on its 51st call.
+    #[test]
+    fn string_wrap_blinks_and_expires() {
+        let d = db(r#"{"E":[["createsprite","gStringWrapSpriteTemplate",1,2,6,10],
+                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        a.species = ["CHARMANDER".to_string(), "SQUIRTLE".to_string()];
+        // The expected placement, through the same helpers the machine uses:
+        // `SetAverageBattlerPositions(target, 0, …)` is the target's *centre*,
+        // and the sprite renders from its picture-offset origin.
+        let expected = (
+            6i16,
+            (a.anchor(ANIM_TARGET).coord_y() - a.pic_offset_y_side(ANIM_TARGET) + 10) as i16,
+        );
+        let mut seen = Vec::new();
+        for _ in 0..54 {
+            a.tick();
+            seen.push(
+                a.sprites()
+                    .first()
+                    .map(|sp| (MoveAnim::sprite_hidden(sp), sp.x, sp.y, MoveAnim::offset(sp))),
+            );
+        }
+        assert!(!a.spawn_log[0].default_lifetime, "not a fallback");
+        let (_, x, y, offset) = seen[0].expect("up at once");
+        assert_eq!((x, y), expected, "the target's centre + args, in render coordinates");
+        assert_eq!(offset, (0, 0), "the string does not move");
+        // Every third call flips `invisible`, the creation frame's own call
+        // being the first: the toggles land on frames 3, 6, 9 …
+        let flags: Vec<bool> = seen.iter().take(10).map(|s| s.unwrap().0).collect();
+        assert_eq!(
+            flags,
+            [false, false, true, true, true, false, false, false, true, true]
+        );
+        assert!(seen[49].is_some(), "up on its 50th frame");
+        assert!(seen[50].is_none(), "the 51st call destroys it");
+        assert_eq!(spawn_end_frame(
+            r#"["createsprite","gStringWrapSpriteTemplate",1,2,6,10]"#), 51);
     }
 
     #[test]

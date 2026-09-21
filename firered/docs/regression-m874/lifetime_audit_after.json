@@ -1,0 +1,5053 @@
+{
+  "meta": {
+    "definition": "model_share = (frames - no_default_frames) / frames, where no_default_frames runs the same script with every fallback lifetime zeroed; per-template covered_frames zeroes that one fallback only",
+    "fallback_names": 364,
+    "model_dominated_gt50": 16,
+    "moves_total": 356,
+    "purpose": "how much of each move's planned duration is owned by the declared default lifetimes (un-ported sprite/task callbacks)"
+  },
+  "moves": [
+    {
+      "frames": 267,
+      "model_frames": 48,
+      "model_share": 0.18,
+      "move": "AROMATHERAPY",
+      "no_default_frames": 219
+    },
+    {
+      "frames": 111,
+      "model_frames": 48,
+      "model_share": 0.432,
+      "move": "CAMOUFLAGE",
+      "no_default_frames": 63
+    },
+    {
+      "frames": 250,
+      "model_frames": 48,
+      "model_share": 0.192,
+      "move": "COSMIC_POWER",
+      "no_default_frames": 202
+    },
+    {
+      "frames": 60,
+      "model_frames": 48,
+      "model_share": 0.8,
+      "move": "DIVE",
+      "no_default_frames": 12
+    },
+    {
+      "frames": 57,
+      "model_frames": 48,
+      "model_share": 0.842,
+      "move": "LOVELY_KISS",
+      "no_default_frames": 9
+    },
+    {
+      "frames": 147,
+      "model_frames": 41,
+      "model_share": 0.279,
+      "move": "REVENGE",
+      "no_default_frames": 106
+    },
+    {
+      "frames": 159,
+      "model_frames": 41,
+      "model_share": 0.258,
+      "move": "SACRED_FIRE",
+      "no_default_frames": 118
+    },
+    {
+      "frames": 114,
+      "model_frames": 41,
+      "model_share": 0.36,
+      "move": "WEATHER_BALL",
+      "no_default_frames": 73
+    },
+    {
+      "frames": 224,
+      "model_frames": 40,
+      "model_share": 0.179,
+      "move": "VOLT_TACKLE",
+      "no_default_frames": 184
+    },
+    {
+      "frames": 57,
+      "model_frames": 38,
+      "model_share": 0.667,
+      "move": "PAY_DAY",
+      "no_default_frames": 19
+    },
+    {
+      "frames": 190,
+      "model_frames": 35,
+      "model_share": 0.184,
+      "move": "SHOCK_WAVE",
+      "no_default_frames": 155
+    },
+    {
+      "frames": 66,
+      "model_frames": 27,
+      "model_share": 0.409,
+      "move": "AIR_CUTTER",
+      "no_default_frames": 39
+    },
+    {
+      "frames": 161,
+      "model_frames": 26,
+      "model_share": 0.161,
+      "move": "WISH",
+      "no_default_frames": 135
+    },
+    {
+      "frames": 89,
+      "model_frames": 25,
+      "model_share": 0.281,
+      "move": "GLARE",
+      "no_default_frames": 64
+    },
+    {
+      "frames": 29,
+      "model_frames": 24,
+      "model_share": 0.828,
+      "move": "ACID_ARMOR",
+      "no_default_frames": 5
+    },
+    {
+      "frames": 45,
+      "model_frames": 24,
+      "model_share": 0.533,
+      "move": "ASSIST",
+      "no_default_frames": 21
+    },
+    {
+      "frames": 29,
+      "model_frames": 24,
+      "model_share": 0.828,
+      "move": "BLOCK",
+      "no_default_frames": 5
+    },
+    {
+      "frames": 32,
+      "model_frames": 24,
+      "model_share": 0.75,
+      "move": "BOUNCE",
+      "no_default_frames": 8
+    },
+    {
+      "frames": 223,
+      "model_frames": 24,
+      "model_share": 0.108,
+      "move": "CONFUSE_RAY",
+      "no_default_frames": 199
+    },
+    {
+      "frames": 139,
+      "model_frames": 24,
+      "model_share": 0.173,
+      "move": "CONVERSION",
+      "no_default_frames": 115
+    },
+    {
+      "frames": 271,
+      "model_frames": 24,
+      "model_share": 0.089,
+      "move": "CURSE",
+      "no_default_frames": 247
+    },
+    {
+      "frames": 216,
+      "model_frames": 24,
+      "model_share": 0.111,
+      "move": "DIG",
+      "no_default_frames": 192
+    },
+    {
+      "frames": 170,
+      "model_frames": 24,
+      "model_share": 0.141,
+      "move": "DRAGON_RAGE",
+      "no_default_frames": 146
+    },
+    {
+      "frames": 73,
+      "model_frames": 24,
+      "model_share": 0.329,
+      "move": "EGG_BOMB",
+      "no_default_frames": 49
+    },
+    {
+      "frames": 196,
+      "model_frames": 24,
+      "model_share": 0.122,
+      "move": "EXTRASENSORY",
+      "no_default_frames": 172
+    },
+    {
+      "frames": 193,
+      "model_frames": 24,
+      "model_share": 0.124,
+      "move": "EXTREME_SPEED",
+      "no_default_frames": 169
+    },
+    {
+      "frames": 94,
+      "model_frames": 24,
+      "model_share": 0.255,
+      "move": "FAKE_OUT",
+      "no_default_frames": 70
+    },
+    {
+      "frames": 76,
+      "model_frames": 24,
+      "model_share": 0.316,
+      "move": "FAKE_TEARS",
+      "no_default_frames": 52
+    },
+    {
+      "frames": 63,
+      "model_frames": 24,
+      "model_share": 0.381,
+      "move": "FEATHER_DANCE",
+      "no_default_frames": 39
+    },
+    {
+      "frames": 198,
+      "model_frames": 24,
+      "model_share": 0.121,
+      "move": "FIRE_BLAST",
+      "no_default_frames": 174
+    },
+    {
+      "frames": 89,
+      "model_frames": 24,
+      "model_share": 0.27,
+      "move": "FLAIL",
+      "no_default_frames": 65
+    },
+    {
+      "frames": 108,
+      "model_frames": 24,
+      "model_share": 0.222,
+      "move": "FLAME_WHEEL",
+      "no_default_frames": 84
+    },
+    {
+      "frames": 26,
+      "model_frames": 24,
+      "model_share": 0.923,
+      "move": "FLASH",
+      "no_default_frames": 2
+    },
+    {
+      "frames": 32,
+      "model_frames": 24,
+      "model_share": 0.75,
+      "move": "FLY",
+      "no_default_frames": 8
+    },
+    {
+      "frames": 45,
+      "model_frames": 24,
+      "model_share": 0.533,
+      "move": "GUST",
+      "no_default_frames": 21
+    },
+    {
+      "frames": 62,
+      "model_frames": 24,
+      "model_share": 0.387,
+      "move": "ICE_BALL",
+      "no_default_frames": 38
+    },
+    {
+      "frames": 266,
+      "model_frames": 24,
+      "model_share": 0.09,
+      "move": "ICY_WIND",
+      "no_default_frames": 242
+    },
+    {
+      "frames": 43,
+      "model_frames": 24,
+      "model_share": 0.558,
+      "move": "KARATE_CHOP",
+      "no_default_frames": 19
+    },
+    {
+      "frames": 220,
+      "model_frames": 24,
+      "model_share": 0.109,
+      "move": "LEECH_LIFE",
+      "no_default_frames": 196
+    },
+    {
+      "frames": 107,
+      "model_frames": 24,
+      "model_share": 0.224,
+      "move": "MAGNITUDE",
+      "no_default_frames": 83
+    },
+    {
+      "frames": 105,
+      "model_frames": 24,
+      "model_share": 0.229,
+      "move": "MEMENTO",
+      "no_default_frames": 81
+    },
+    {
+      "frames": 168,
+      "model_frames": 24,
+      "model_share": 0.143,
+      "move": "MIST_BALL",
+      "no_default_frames": 144
+    },
+    {
+      "frames": 296,
+      "model_frames": 24,
+      "model_share": 0.081,
+      "move": "MOONLIGHT",
+      "no_default_frames": 272
+    },
+    {
+      "frames": 26,
+      "model_frames": 24,
+      "model_share": 0.923,
+      "move": "MUDDY_WATER",
+      "no_default_frames": 2
+    },
+    {
+      "frames": 60,
+      "model_frames": 24,
+      "model_share": 0.4,
+      "move": "OCTAZOOKA",
+      "no_default_frames": 36
+    },
+    {
+      "frames": 89,
+      "model_frames": 24,
+      "model_share": 0.27,
+      "move": "RAPID_SPIN",
+      "no_default_frames": 65
+    },
+    {
+      "frames": 29,
+      "model_frames": 24,
+      "model_share": 0.828,
+      "move": "RAZOR_WIND",
+      "no_default_frames": 5
+    },
+    {
+      "frames": 108,
+      "model_frames": 24,
+      "model_share": 0.222,
+      "move": "RECYCLE",
+      "no_default_frames": 84
+    },
+    {
+      "frames": 75,
+      "model_frames": 24,
+      "model_share": 0.32,
+      "move": "REFLECT",
+      "no_default_frames": 51
+    },
+    {
+      "frames": 73,
+      "model_frames": 24,
+      "model_share": 0.329,
+      "move": "REST",
+      "no_default_frames": 49
+    },
+    {
+      "frames": 167,
+      "model_frames": 24,
+      "model_share": 0.144,
+      "move": "ROCK_TOMB",
+      "no_default_frames": 143
+    },
+    {
+      "frames": 126,
+      "model_frames": 24,
+      "model_share": 0.19,
+      "move": "ROLE_PLAY",
+      "no_default_frames": 102
+    },
+    {
+      "frames": 95,
+      "model_frames": 24,
+      "model_share": 0.253,
+      "move": "ROLLOUT",
+      "no_default_frames": 71
+    },
+    {
+      "frames": 73,
+      "model_frames": 24,
+      "model_share": 0.329,
+      "move": "SAFEGUARD",
+      "no_default_frames": 49
+    },
+    {
+      "frames": 133,
+      "model_frames": 24,
+      "model_share": 0.18,
+      "move": "SHADOW_BALL",
+      "no_default_frames": 109
+    },
+    {
+      "frames": 29,
+      "model_frames": 24,
+      "model_share": 0.828,
+      "move": "SHARPEN",
+      "no_default_frames": 5
+    },
+    {
+      "frames": 101,
+      "model_frames": 24,
+      "model_share": 0.238,
+      "move": "SHEER_COLD",
+      "no_default_frames": 77
+    },
+    {
+      "frames": 123,
+      "model_frames": 24,
+      "model_share": 0.195,
+      "move": "SILVER_WIND",
+      "no_default_frames": 99
+    },
+    {
+      "frames": 68,
+      "model_frames": 24,
+      "model_share": 0.353,
+      "move": "SKETCH",
+      "no_default_frames": 44
+    },
+    {
+      "frames": 143,
+      "model_frames": 24,
+      "model_share": 0.168,
+      "move": "SLEEP_TALK",
+      "no_default_frames": 119
+    },
+    {
+      "frames": 90,
+      "model_frames": 24,
+      "model_share": 0.267,
+      "move": "SLUDGE",
+      "no_default_frames": 66
+    },
+    {
+      "frames": 106,
+      "model_frames": 24,
+      "model_share": 0.226,
+      "move": "SMELLING_SALT",
+      "no_default_frames": 82
+    },
+    {
+      "frames": 112,
+      "model_frames": 24,
+      "model_share": 0.214,
+      "move": "SMOKESCREEN",
+      "no_default_frames": 88
+    },
+    {
+      "frames": 146,
+      "model_frames": 24,
+      "model_share": 0.164,
+      "move": "SPIDER_WEB",
+      "no_default_frames": 122
+    },
+    {
+      "frames": 26,
+      "model_frames": 24,
+      "model_share": 0.923,
+      "move": "SUBSTITUTE",
+      "no_default_frames": 2
+    },
+    {
+      "frames": 56,
+      "model_frames": 24,
+      "model_share": 0.429,
+      "move": "SWORDS_DANCE",
+      "no_default_frames": 32
+    },
+    {
+      "frames": 136,
+      "model_frames": 24,
+      "model_share": 0.176,
+      "move": "TEETER_DANCE",
+      "no_default_frames": 112
+    },
+    {
+      "frames": 73,
+      "model_frames": 24,
+      "model_share": 0.329,
+      "move": "TORMENT",
+      "no_default_frames": 49
+    },
+    {
+      "frames": 96,
+      "model_frames": 24,
+      "model_share": 0.25,
+      "move": "TWISTER",
+      "no_default_frames": 72
+    },
+    {
+      "frames": 68,
+      "model_frames": 24,
+      "model_share": 0.353,
+      "move": "UPROAR",
+      "no_default_frames": 44
+    },
+    {
+      "frames": 96,
+      "model_frames": 24,
+      "model_share": 0.25,
+      "move": "WATER_SPOUT",
+      "no_default_frames": 72
+    },
+    {
+      "frames": 114,
+      "model_frames": 24,
+      "model_share": 0.211,
+      "move": "WILL_O_WISP",
+      "no_default_frames": 90
+    },
+    {
+      "frames": 26,
+      "model_frames": 24,
+      "model_share": 0.923,
+      "move": "WITHDRAW",
+      "no_default_frames": 2
+    },
+    {
+      "frames": 171,
+      "model_frames": 24,
+      "model_share": 0.14,
+      "move": "YAWN",
+      "no_default_frames": 147
+    },
+    {
+      "frames": 83,
+      "model_frames": 24,
+      "model_share": 0.289,
+      "move": "ZAP_CANNON",
+      "no_default_frames": 59
+    },
+    {
+      "frames": 109,
+      "model_frames": 23,
+      "model_share": 0.211,
+      "move": "WATER_PULSE",
+      "no_default_frames": 86
+    },
+    {
+      "frames": 93,
+      "model_frames": 22,
+      "model_share": 0.237,
+      "move": "BELLY_DRUM",
+      "no_default_frames": 71
+    },
+    {
+      "frames": 57,
+      "model_frames": 21,
+      "model_share": 0.368,
+      "move": "ARM_THRUST",
+      "no_default_frames": 36
+    },
+    {
+      "frames": 81,
+      "model_frames": 21,
+      "model_share": 0.259,
+      "move": "FALSE_SWIPE",
+      "no_default_frames": 60
+    },
+    {
+      "frames": 43,
+      "model_frames": 21,
+      "model_share": 0.488,
+      "move": "METAL_SOUND",
+      "no_default_frames": 22
+    },
+    {
+      "frames": 49,
+      "model_frames": 21,
+      "model_share": 0.429,
+      "move": "SUPERSONIC",
+      "no_default_frames": 28
+    },
+    {
+      "frames": 265,
+      "model_frames": 20,
+      "model_share": 0.075,
+      "move": "BLIZZARD",
+      "no_default_frames": 245
+    },
+    {
+      "frames": 206,
+      "model_frames": 20,
+      "model_share": 0.097,
+      "move": "POWDER_SNOW",
+      "no_default_frames": 186
+    },
+    {
+      "frames": 52,
+      "model_frames": 20,
+      "model_share": 0.385,
+      "move": "ROCK_BLAST",
+      "no_default_frames": 32
+    },
+    {
+      "frames": 71,
+      "model_frames": 19,
+      "model_share": 0.268,
+      "move": "EMBER",
+      "no_default_frames": 52
+    },
+    {
+      "frames": 109,
+      "model_frames": 19,
+      "model_share": 0.174,
+      "move": "SIGNAL_BEAM",
+      "no_default_frames": 90
+    },
+    {
+      "frames": 101,
+      "model_frames": 19,
+      "model_share": 0.188,
+      "move": "TAUNT",
+      "no_default_frames": 82
+    },
+    {
+      "frames": 184,
+      "model_frames": 18,
+      "model_share": 0.098,
+      "move": "OVERHEAT",
+      "no_default_frames": 166
+    },
+    {
+      "frames": 184,
+      "model_frames": 17,
+      "model_share": 0.092,
+      "move": "RECOVER",
+      "no_default_frames": 167
+    },
+    {
+      "frames": 127,
+      "model_frames": 17,
+      "model_share": 0.134,
+      "move": "SPARK",
+      "no_default_frames": 110
+    },
+    {
+      "frames": 79,
+      "model_frames": 17,
+      "model_share": 0.215,
+      "move": "SUNNY_DAY",
+      "no_default_frames": 62
+    },
+    {
+      "frames": 218,
+      "model_frames": 15,
+      "model_share": 0.069,
+      "move": "AURORA_BEAM",
+      "no_default_frames": 203
+    },
+    {
+      "frames": 110,
+      "model_frames": 15,
+      "model_share": 0.136,
+      "move": "IMPRISON",
+      "no_default_frames": 95
+    },
+    {
+      "frames": 143,
+      "model_frames": 15,
+      "model_share": 0.105,
+      "move": "METAL_CLAW",
+      "no_default_frames": 128
+    },
+    {
+      "frames": 193,
+      "model_frames": 15,
+      "model_share": 0.078,
+      "move": "REFRESH",
+      "no_default_frames": 178
+    },
+    {
+      "frames": 32,
+      "model_frames": 14,
+      "model_share": 0.438,
+      "move": "DOUBLE_KICK",
+      "no_default_frames": 18
+    },
+    {
+      "frames": 301,
+      "model_frames": 14,
+      "model_share": 0.047,
+      "move": "LUSTER_PURGE",
+      "no_default_frames": 287
+    },
+    {
+      "frames": 133,
+      "model_frames": 14,
+      "model_share": 0.105,
+      "move": "SWALLOW",
+      "no_default_frames": 119
+    },
+    {
+      "frames": 162,
+      "model_frames": 14,
+      "model_share": 0.086,
+      "move": "WATERFALL",
+      "no_default_frames": 148
+    },
+    {
+      "frames": 108,
+      "model_frames": 13,
+      "model_share": 0.12,
+      "move": "ACID",
+      "no_default_frames": 95
+    },
+    {
+      "frames": 138,
+      "model_frames": 13,
+      "model_share": 0.094,
+      "move": "INGRAIN",
+      "no_default_frames": 125
+    },
+    {
+      "frames": 82,
+      "model_frames": 13,
+      "model_share": 0.159,
+      "move": "MIMIC",
+      "no_default_frames": 69
+    },
+    {
+      "frames": 32,
+      "model_frames": 12,
+      "model_share": 0.375,
+      "move": "BARRIER",
+      "no_default_frames": 20
+    },
+    {
+      "frames": 88,
+      "model_frames": 12,
+      "model_share": 0.136,
+      "move": "DRAGON_BREATH",
+      "no_default_frames": 76
+    },
+    {
+      "frames": 53,
+      "model_frames": 12,
+      "model_share": 0.226,
+      "move": "FURY_SWIPES",
+      "no_default_frames": 41
+    },
+    {
+      "frames": 32,
+      "model_frames": 12,
+      "model_share": 0.375,
+      "move": "MAGIC_COAT",
+      "no_default_frames": 20
+    },
+    {
+      "frames": 29,
+      "model_frames": 12,
+      "model_share": 0.414,
+      "move": "PECK",
+      "no_default_frames": 17
+    },
+    {
+      "frames": 80,
+      "model_frames": 10,
+      "model_share": 0.125,
+      "move": "DOOM_DESIRE",
+      "no_default_frames": 70
+    },
+    {
+      "frames": 177,
+      "model_frames": 10,
+      "model_share": 0.056,
+      "move": "MUD_SPORT",
+      "no_default_frames": 167
+    },
+    {
+      "frames": 61,
+      "model_frames": 10,
+      "model_share": 0.164,
+      "move": "SNORE",
+      "no_default_frames": 51
+    },
+    {
+      "frames": 93,
+      "model_frames": 10,
+      "model_share": 0.108,
+      "move": "THUNDER_WAVE",
+      "no_default_frames": 83
+    },
+    {
+      "frames": 308,
+      "model_frames": 9,
+      "model_share": 0.029,
+      "move": "ATTRACT",
+      "no_default_frames": 299
+    },
+    {
+      "frames": 175,
+      "model_frames": 9,
+      "model_share": 0.051,
+      "move": "MEGAHORN",
+      "no_default_frames": 166
+    },
+    {
+      "frames": 92,
+      "model_frames": 8,
+      "model_share": 0.087,
+      "move": "BULLET_SEED",
+      "no_default_frames": 84
+    },
+    {
+      "frames": 29,
+      "model_frames": 8,
+      "model_share": 0.276,
+      "move": "PROTECT",
+      "no_default_frames": 21
+    },
+    {
+      "frames": 164,
+      "model_frames": 8,
+      "model_share": 0.049,
+      "move": "PSYBEAM",
+      "no_default_frames": 156
+    },
+    {
+      "frames": 29,
+      "model_frames": 8,
+      "model_share": 0.276,
+      "move": "QUICK_ATTACK",
+      "no_default_frames": 21
+    },
+    {
+      "frames": 98,
+      "model_frames": 7,
+      "model_share": 0.071,
+      "move": "MEDITATE",
+      "no_default_frames": 91
+    },
+    {
+      "frames": 56,
+      "model_frames": 7,
+      "model_share": 0.125,
+      "move": "ROLLING_KICK",
+      "no_default_frames": 49
+    },
+    {
+      "frames": 148,
+      "model_frames": 6,
+      "model_share": 0.041,
+      "move": "HYDRO_CANNON",
+      "no_default_frames": 142
+    },
+    {
+      "frames": 37,
+      "model_frames": 6,
+      "model_share": 0.162,
+      "move": "LOW_KICK",
+      "no_default_frames": 31
+    },
+    {
+      "frames": 106,
+      "model_frames": 6,
+      "model_share": 0.057,
+      "move": "MACH_PUNCH",
+      "no_default_frames": 100
+    },
+    {
+      "frames": 104,
+      "model_frames": 6,
+      "model_share": 0.058,
+      "move": "SHADOW_PUNCH",
+      "no_default_frames": 98
+    },
+    {
+      "frames": 37,
+      "model_frames": 6,
+      "model_share": 0.162,
+      "move": "VINE_WHIP",
+      "no_default_frames": 31
+    },
+    {
+      "frames": 209,
+      "model_frames": 5,
+      "model_share": 0.024,
+      "move": "FAINT_ATTACK",
+      "no_default_frames": 204
+    },
+    {
+      "frames": 55,
+      "model_frames": 4,
+      "model_share": 0.073,
+      "move": "CRUSH_CLAW",
+      "no_default_frames": 51
+    },
+    {
+      "frames": 63,
+      "model_frames": 4,
+      "model_share": 0.063,
+      "move": "DIZZY_PUNCH",
+      "no_default_frames": 59
+    },
+    {
+      "frames": 61,
+      "model_frames": 4,
+      "model_share": 0.066,
+      "move": "LEER",
+      "no_default_frames": 57
+    },
+    {
+      "frames": 49,
+      "model_frames": 4,
+      "model_share": 0.082,
+      "move": "SLAM",
+      "no_default_frames": 45
+    },
+    {
+      "frames": 75,
+      "model_frames": 4,
+      "model_share": 0.053,
+      "move": "STOCKPILE",
+      "no_default_frames": 71
+    },
+    {
+      "frames": 60,
+      "model_frames": 4,
+      "model_share": 0.067,
+      "move": "SWIFT",
+      "no_default_frames": 56
+    },
+    {
+      "frames": 56,
+      "model_frames": 3,
+      "model_share": 0.054,
+      "move": "ASTONISH",
+      "no_default_frames": 53
+    },
+    {
+      "frames": 162,
+      "model_frames": 3,
+      "model_share": 0.019,
+      "move": "ICE_BEAM",
+      "no_default_frames": 159
+    },
+    {
+      "frames": 32,
+      "model_frames": 3,
+      "model_share": 0.094,
+      "move": "VICE_GRIP",
+      "no_default_frames": 29
+    },
+    {
+      "frames": 204,
+      "model_frames": 2,
+      "model_share": 0.01,
+      "move": "CHARGE",
+      "no_default_frames": 202
+    },
+    {
+      "frames": 32,
+      "model_frames": 2,
+      "model_share": 0.063,
+      "move": "CLAMP",
+      "no_default_frames": 30
+    },
+    {
+      "frames": 133,
+      "model_frames": 2,
+      "model_share": 0.015,
+      "move": "CRUNCH",
+      "no_default_frames": 131
+    },
+    {
+      "frames": 61,
+      "model_frames": 2,
+      "model_share": 0.033,
+      "move": "ROCK_THROW",
+      "no_default_frames": 59
+    },
+    {
+      "frames": 211,
+      "model_frames": 1,
+      "model_share": 0.005,
+      "move": "AEROBLAST",
+      "no_default_frames": 210
+    },
+    {
+      "frames": 152,
+      "model_frames": 1,
+      "model_share": 0.007,
+      "move": "BUBBLE",
+      "no_default_frames": 151
+    },
+    {
+      "frames": 139,
+      "model_frames": 1,
+      "model_share": 0.007,
+      "move": "FLATTER",
+      "no_default_frames": 138
+    },
+    {
+      "frames": 217,
+      "model_frames": 1,
+      "model_share": 0.005,
+      "move": "THUNDERBOLT",
+      "no_default_frames": 216
+    },
+    {
+      "frames": 147,
+      "model_frames": 1,
+      "model_share": 0.007,
+      "move": "THUNDER_SHOCK",
+      "no_default_frames": 146
+    },
+    {
+      "frames": 185,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "ABSORB",
+      "no_default_frames": 185
+    },
+    {
+      "frames": 30,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "AERIAL_ACE",
+      "no_default_frames": 30
+    },
+    {
+      "frames": 74,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "AGILITY",
+      "no_default_frames": 74
+    },
+    {
+      "frames": 142,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "AMNESIA",
+      "no_default_frames": 142
+    },
+    {
+      "frames": 90,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "ANCIENT_POWER",
+      "no_default_frames": 90
+    },
+    {
+      "frames": 69,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "BARRAGE",
+      "no_default_frames": 69
+    },
+    {
+      "frames": 52,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "BATON_PASS",
+      "no_default_frames": 52
+    },
+    {
+      "frames": 28,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "BEAT_UP",
+      "no_default_frames": 28
+    },
+    {
+      "frames": 64,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "BIDE",
+      "no_default_frames": 64
+    },
+    {
+      "frames": 41,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "BIND",
+      "no_default_frames": 41
+    },
+    {
+      "frames": 35,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "BITE",
+      "no_default_frames": 35
+    },
+    {
+      "frames": 100,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "BLAST_BURN",
+      "no_default_frames": 100
+    },
+    {
+      "frames": 83,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "BLAZE_KICK",
+      "no_default_frames": 83
+    },
+    {
+      "frames": 98,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "BODY_SLAM",
+      "no_default_frames": 98
+    },
+    {
+      "frames": 62,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "BONEMERANG",
+      "no_default_frames": 62
+    },
+    {
+      "frames": 33,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "BONE_CLUB",
+      "no_default_frames": 33
+    },
+    {
+      "frames": 32,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "BONE_RUSH",
+      "no_default_frames": 32
+    },
+    {
+      "frames": 124,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "BRICK_BREAK",
+      "no_default_frames": 124
+    },
+    {
+      "frames": 187,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "BUBBLE_BEAM",
+      "no_default_frames": 187
+    },
+    {
+      "frames": 106,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "BULK_UP",
+      "no_default_frames": 106
+    },
+    {
+      "frames": 129,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "CALM_MIND",
+      "no_default_frames": 129
+    },
+    {
+      "frames": 98,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "CHARM",
+      "no_default_frames": 98
+    },
+    {
+      "frames": 18,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "COMET_PUNCH",
+      "no_default_frames": 18
+    },
+    {
+      "frames": 135,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "CONFUSION",
+      "no_default_frames": 135
+    },
+    {
+      "frames": 54,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "CONSTRICT",
+      "no_default_frames": 54
+    },
+    {
+      "frames": 152,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "CONVERSION_2",
+      "no_default_frames": 152
+    },
+    {
+      "frames": 175,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "COTTON_SPORE",
+      "no_default_frames": 175
+    },
+    {
+      "frames": 15,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "COUNT",
+      "no_default_frames": 15
+    },
+    {
+      "frames": 80,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "COUNTER",
+      "no_default_frames": 80
+    },
+    {
+      "frames": 116,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "COVET",
+      "no_default_frames": 116
+    },
+    {
+      "frames": 96,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "CRABHAMMER",
+      "no_default_frames": 96
+    },
+    {
+      "frames": 70,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "CROSS_CHOP",
+      "no_default_frames": 70
+    },
+    {
+      "frames": 30,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "CUT",
+      "no_default_frames": 30
+    },
+    {
+      "frames": 65,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "DEFENSE_CURL",
+      "no_default_frames": 65
+    },
+    {
+      "frames": 177,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "DESTINY_BOND",
+      "no_default_frames": 177
+    },
+    {
+      "frames": 107,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "DETECT",
+      "no_default_frames": 107
+    },
+    {
+      "frames": 68,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "DISABLE",
+      "no_default_frames": 68
+    },
+    {
+      "frames": 123,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "DOUBLE_EDGE",
+      "no_default_frames": 123
+    },
+    {
+      "frames": 15,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "DOUBLE_SLAP",
+      "no_default_frames": 15
+    },
+    {
+      "frames": 132,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "DOUBLE_TEAM",
+      "no_default_frames": 132
+    },
+    {
+      "frames": 143,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "DRAGON_CLAW",
+      "no_default_frames": 143
+    },
+    {
+      "frames": 84,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "DRAGON_DANCE",
+      "no_default_frames": 84
+    },
+    {
+      "frames": 257,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "DREAM_EATER",
+      "no_default_frames": 257
+    },
+    {
+      "frames": 83,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "DRILL_PECK",
+      "no_default_frames": 83
+    },
+    {
+      "frames": 74,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "DYNAMIC_PUNCH",
+      "no_default_frames": 74
+    },
+    {
+      "frames": 39,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "EARTHQUAKE",
+      "no_default_frames": 39
+    },
+    {
+      "frames": 216,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "ENCORE",
+      "no_default_frames": 216
+    },
+    {
+      "frames": 104,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "ENDEAVOR",
+      "no_default_frames": 104
+    },
+    {
+      "frames": 121,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "ENDURE",
+      "no_default_frames": 121
+    },
+    {
+      "frames": 419,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "ERUPTION",
+      "no_default_frames": 419
+    },
+    {
+      "frames": 216,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "EXPLOSION",
+      "no_default_frames": 216
+    },
+    {
+      "frames": 54,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "FACADE",
+      "no_default_frames": 54
+    },
+    {
+      "frames": 89,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "FIRE_PUNCH",
+      "no_default_frames": 89
+    },
+    {
+      "frames": 97,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "FIRE_SPIN",
+      "no_default_frames": 97
+    },
+    {
+      "frames": 248,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "FISSURE",
+      "no_default_frames": 248
+    },
+    {
+      "frames": 121,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "FLAMETHROWER",
+      "no_default_frames": 121
+    },
+    {
+      "frames": 121,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "FOCUS_ENERGY",
+      "no_default_frames": 121
+    },
+    {
+      "frames": 141,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "FOCUS_PUNCH",
+      "no_default_frames": 141
+    },
+    {
+      "frames": 143,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "FOLLOW_ME",
+      "no_default_frames": 143
+    },
+    {
+      "frames": 184,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "FORESIGHT",
+      "no_default_frames": 184
+    },
+    {
+      "frames": 128,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "FRENZY_PLANT",
+      "no_default_frames": 128
+    },
+    {
+      "frames": 219,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "FRUSTRATION",
+      "no_default_frames": 219
+    },
+    {
+      "frames": 30,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "FURY_ATTACK",
+      "no_default_frames": 30
+    },
+    {
+      "frames": 30,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "FURY_CUTTER",
+      "no_default_frames": 30
+    },
+    {
+      "frames": 107,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "FUTURE_SIGHT",
+      "no_default_frames": 107
+    },
+    {
+      "frames": 197,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "GIGA_DRAIN",
+      "no_default_frames": 197
+    },
+    {
+      "frames": 163,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "GRASS_WHISTLE",
+      "no_default_frames": 163
+    },
+    {
+      "frames": 95,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "GROWL",
+      "no_default_frames": 95
+    },
+    {
+      "frames": 67,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "GROWTH",
+      "no_default_frames": 67
+    },
+    {
+      "frames": 170,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "GRUDGE",
+      "no_default_frames": 170
+    },
+    {
+      "frames": 153,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "GUILLOTINE",
+      "no_default_frames": 153
+    },
+    {
+      "frames": 115,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "HAIL",
+      "no_default_frames": 115
+    },
+    {
+      "frames": 97,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "HARDEN",
+      "no_default_frames": 97
+    },
+    {
+      "frames": 158,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "HAZE",
+      "no_default_frames": 158
+    },
+    {
+      "frames": 41,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "HEADBUTT",
+      "no_default_frames": 41
+    },
+    {
+      "frames": 285,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "HEAL_BELL",
+      "no_default_frames": 285
+    },
+    {
+      "frames": 130,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "HEAT_WAVE",
+      "no_default_frames": 130
+    },
+    {
+      "frames": 112,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "HELPING_HAND",
+      "no_default_frames": 112
+    },
+    {
+      "frames": 204,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "HIDDEN_POWER",
+      "no_default_frames": 204
+    },
+    {
+      "frames": 83,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "HI_JUMP_KICK",
+      "no_default_frames": 83
+    },
+    {
+      "frames": 47,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "HORN_ATTACK",
+      "no_default_frames": 47
+    },
+    {
+      "frames": 187,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "HORN_DRILL",
+      "no_default_frames": 187
+    },
+    {
+      "frames": 101,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "HOWL",
+      "no_default_frames": 101
+    },
+    {
+      "frames": 106,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "HYDRO_PUMP",
+      "no_default_frames": 106
+    },
+    {
+      "frames": 224,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "HYPER_BEAM",
+      "no_default_frames": 224
+    },
+    {
+      "frames": 105,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "HYPER_FANG",
+      "no_default_frames": 105
+    },
+    {
+      "frames": 104,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "HYPER_VOICE",
+      "no_default_frames": 104
+    },
+    {
+      "frames": 163,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "HYPNOSIS",
+      "no_default_frames": 163
+    },
+    {
+      "frames": 159,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "ICE_PUNCH",
+      "no_default_frames": 159
+    },
+    {
+      "frames": 74,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "ICICLE_SPEAR",
+      "no_default_frames": 74
+    },
+    {
+      "frames": 97,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "IRON_DEFENSE",
+      "no_default_frames": 97
+    },
+    {
+      "frames": 119,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "IRON_TAIL",
+      "no_default_frames": 119
+    },
+    {
+      "frames": 36,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "JUMP_KICK",
+      "no_default_frames": 36
+    },
+    {
+      "frames": 245,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "KINESIS",
+      "no_default_frames": 245
+    },
+    {
+      "frames": 47,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "KNOCK_OFF",
+      "no_default_frames": 47
+    },
+    {
+      "frames": 181,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "LEAF_BLADE",
+      "no_default_frames": 181
+    },
+    {
+      "frames": 115,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "LEECH_SEED",
+      "no_default_frames": 115
+    },
+    {
+      "frames": 52,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "LICK",
+      "no_default_frames": 52
+    },
+    {
+      "frames": 83,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "LIGHT_SCREEN",
+      "no_default_frames": 83
+    },
+    {
+      "frames": 126,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "LOCK_ON",
+      "no_default_frames": 126
+    },
+    {
+      "frames": 165,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "MAGICAL_LEAF",
+      "no_default_frames": 165
+    },
+    {
+      "frames": 158,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "MEAN_LOOK",
+      "no_default_frames": 158
+    },
+    {
+      "frames": 191,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "MEGA_DRAIN",
+      "no_default_frames": 191
+    },
+    {
+      "frames": 150,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "MEGA_KICK",
+      "no_default_frames": 150
+    },
+    {
+      "frames": 150,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "MEGA_PUNCH",
+      "no_default_frames": 150
+    },
+    {
+      "frames": 209,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "METEOR_MASH",
+      "no_default_frames": 209
+    },
+    {
+      "frames": 87,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "METRONOME",
+      "no_default_frames": 87
+    },
+    {
+      "frames": 198,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "MILK_DRINK",
+      "no_default_frames": 198
+    },
+    {
+      "frames": 99,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "MIND_READER",
+      "no_default_frames": 99
+    },
+    {
+      "frames": 71,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "MINIMIZE",
+      "no_default_frames": 71
+    },
+    {
+      "frames": 83,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "MIRROR_COAT",
+      "no_default_frames": 83
+    },
+    {
+      "frames": 15,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "MIRROR_MOVE",
+      "no_default_frames": 15
+    },
+    {
+      "frames": 298,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "MIST",
+      "no_default_frames": 298
+    },
+    {
+      "frames": 238,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "MORNING_SUN",
+      "no_default_frames": 238
+    },
+    {
+      "frames": 121,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "MUD_SHOT",
+      "no_default_frames": 121
+    },
+    {
+      "frames": 48,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "MUD_SLAP",
+      "no_default_frames": 48
+    },
+    {
+      "frames": 90,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "NATURE_POWER",
+      "no_default_frames": 90
+    },
+    {
+      "frames": 106,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "NEEDLE_ARM",
+      "no_default_frames": 106
+    },
+    {
+      "frames": 152,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "NIGHTMARE",
+      "no_default_frames": 152
+    },
+    {
+      "frames": 200,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "NIGHT_SHADE",
+      "no_default_frames": 200
+    },
+    {
+      "frames": 15,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "NONE",
+      "no_default_frames": 15
+    },
+    {
+      "frames": 54,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "ODOR_SLEUTH",
+      "no_default_frames": 54
+    },
+    {
+      "frames": 94,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "OUTRAGE",
+      "no_default_frames": 94
+    },
+    {
+      "frames": 82,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "PAIN_SPLIT",
+      "no_default_frames": 82
+    },
+    {
+      "frames": 211,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "PERISH_SONG",
+      "no_default_frames": 211
+    },
+    {
+      "frames": 236,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "PETAL_DANCE",
+      "no_default_frames": 236
+    },
+    {
+      "frames": 74,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "PIN_MISSILE",
+      "no_default_frames": 74
+    },
+    {
+      "frames": 110,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "POISON_FANG",
+      "no_default_frames": 110
+    },
+    {
+      "frames": 228,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "POISON_GAS",
+      "no_default_frames": 228
+    },
+    {
+      "frames": 195,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "POISON_POWDER",
+      "no_default_frames": 195
+    },
+    {
+      "frames": 103,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "POISON_STING",
+      "no_default_frames": 103
+    },
+    {
+      "frames": 183,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "POISON_TAIL",
+      "no_default_frames": 183
+    },
+    {
+      "frames": 15,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "POUND",
+      "no_default_frames": 15
+    },
+    {
+      "frames": 114,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "PRESENT",
+      "no_default_frames": 114
+    },
+    {
+      "frames": 135,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "PSYCHIC",
+      "no_default_frames": 135
+    },
+    {
+      "frames": 384,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "PSYCHO_BOOST",
+      "no_default_frames": 384
+    },
+    {
+      "frames": 171,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "PSYCH_UP",
+      "no_default_frames": 171
+    },
+    {
+      "frames": 199,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "PSYWAVE",
+      "no_default_frames": 199
+    },
+    {
+      "frames": 92,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "PURSUIT",
+      "no_default_frames": 92
+    },
+    {
+      "frames": 74,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "RAGE",
+      "no_default_frames": 74
+    },
+    {
+      "frames": 186,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "RAIN_DANCE",
+      "no_default_frames": 186
+    },
+    {
+      "frames": 148,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "RAZOR_LEAF",
+      "no_default_frames": 148
+    },
+    {
+      "frames": 76,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "RETURN",
+      "no_default_frames": 76
+    },
+    {
+      "frames": 168,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "REVERSAL",
+      "no_default_frames": 168
+    },
+    {
+      "frames": 137,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "ROAR",
+      "no_default_frames": 137
+    },
+    {
+      "frames": 115,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "ROCK_SLIDE",
+      "no_default_frames": 115
+    },
+    {
+      "frames": 39,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "ROCK_SMASH",
+      "no_default_frames": 39
+    },
+    {
+      "frames": 128,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SANDSTORM",
+      "no_default_frames": 128
+    },
+    {
+      "frames": 48,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SAND_ATTACK",
+      "no_default_frames": 48
+    },
+    {
+      "frames": 101,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SAND_TOMB",
+      "no_default_frames": 101
+    },
+    {
+      "frames": 118,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SCARY_FACE",
+      "no_default_frames": 118
+    },
+    {
+      "frames": 25,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SCRATCH",
+      "no_default_frames": 25
+    },
+    {
+      "frames": 63,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SCREECH",
+      "no_default_frames": 63
+    },
+    {
+      "frames": 106,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SECRET_POWER",
+      "no_default_frames": 106
+    },
+    {
+      "frames": 203,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SEISMIC_TOSS",
+      "no_default_frames": 203
+    },
+    {
+      "frames": 116,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SELF_DESTRUCT",
+      "no_default_frames": 116
+    },
+    {
+      "frames": 148,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SING",
+      "no_default_frames": 148
+    },
+    {
+      "frames": 191,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SKILL_SWAP",
+      "no_default_frames": 191
+    },
+    {
+      "frames": 115,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SKULL_BASH",
+      "no_default_frames": 115
+    },
+    {
+      "frames": 110,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SKY_ATTACK",
+      "no_default_frames": 110
+    },
+    {
+      "frames": 178,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SKY_UPPERCUT",
+      "no_default_frames": 178
+    },
+    {
+      "frames": 110,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SLACK_OFF",
+      "no_default_frames": 110
+    },
+    {
+      "frames": 45,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SLASH",
+      "no_default_frames": 45
+    },
+    {
+      "frames": 192,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SLEEP_POWDER",
+      "no_default_frames": 192
+    },
+    {
+      "frames": 163,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SLUDGE_BOMB",
+      "no_default_frames": 163
+    },
+    {
+      "frames": 249,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SMOG",
+      "no_default_frames": 249
+    },
+    {
+      "frames": 27,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SNATCH",
+      "no_default_frames": 27
+    },
+    {
+      "frames": 262,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SOFT_BOILED",
+      "no_default_frames": 262
+    },
+    {
+      "frames": 100,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SOLAR_BEAM",
+      "no_default_frames": 100
+    },
+    {
+      "frames": 44,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SONIC_BOOM",
+      "no_default_frames": 44
+    },
+    {
+      "frames": 57,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SPIKES",
+      "no_default_frames": 57
+    },
+    {
+      "frames": 55,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SPIKE_CANNON",
+      "no_default_frames": 55
+    },
+    {
+      "frames": 205,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SPITE",
+      "no_default_frames": 205
+    },
+    {
+      "frames": 93,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SPIT_UP",
+      "no_default_frames": 93
+    },
+    {
+      "frames": 89,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SPLASH",
+      "no_default_frames": 89
+    },
+    {
+      "frames": 174,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SPORE",
+      "no_default_frames": 174
+    },
+    {
+      "frames": 171,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "STEEL_WING",
+      "no_default_frames": 171
+    },
+    {
+      "frames": 45,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "STOMP",
+      "no_default_frames": 45
+    },
+    {
+      "frames": 91,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "STRENGTH",
+      "no_default_frames": 91
+    },
+    {
+      "frames": 195,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "STRING_SHOT",
+      "no_default_frames": 195
+    },
+    {
+      "frames": 77,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "STRUGGLE",
+      "no_default_frames": 77
+    },
+    {
+      "frames": 192,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "STUN_SPORE",
+      "no_default_frames": 192
+    },
+    {
+      "frames": 99,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SUBMISSION",
+      "no_default_frames": 99
+    },
+    {
+      "frames": 242,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SUPERPOWER",
+      "no_default_frames": 242
+    },
+    {
+      "frames": 225,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SUPER_FANG",
+      "no_default_frames": 225
+    },
+    {
+      "frames": 27,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SURF",
+      "no_default_frames": 27
+    },
+    {
+      "frames": 166,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SWAGGER",
+      "no_default_frames": 166
+    },
+    {
+      "frames": 98,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SWEET_KISS",
+      "no_default_frames": 98
+    },
+    {
+      "frames": 174,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SWEET_SCENT",
+      "no_default_frames": 174
+    },
+    {
+      "frames": 132,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SYNTHESIS",
+      "no_default_frames": 132
+    },
+    {
+      "frames": 23,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "TACKLE",
+      "no_default_frames": 23
+    },
+    {
+      "frames": 123,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "TAIL_GLOW",
+      "no_default_frames": 123
+    },
+    {
+      "frames": 64,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "TAIL_WHIP",
+      "no_default_frames": 64
+    },
+    {
+      "frames": 91,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "TAKE_DOWN",
+      "no_default_frames": 91
+    },
+    {
+      "frames": 90,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "TELEPORT",
+      "no_default_frames": 90
+    },
+    {
+      "frames": 124,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "THIEF",
+      "no_default_frames": 124
+    },
+    {
+      "frames": 98,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "THRASH",
+      "no_default_frames": 98
+    },
+    {
+      "frames": 240,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "THUNDER",
+      "no_default_frames": 240
+    },
+    {
+      "frames": 96,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "THUNDER_PUNCH",
+      "no_default_frames": 96
+    },
+    {
+      "frames": 147,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "TICKLE",
+      "no_default_frames": 147
+    },
+    {
+      "frames": 225,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "TOXIC",
+      "no_default_frames": 225
+    },
+    {
+      "frames": 50,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "TRANSFORM",
+      "no_default_frames": 50
+    },
+    {
+      "frames": 193,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "TRICK",
+      "no_default_frames": 193
+    },
+    {
+      "frames": 28,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "TRIPLE_KICK",
+      "no_default_frames": 28
+    },
+    {
+      "frames": 224,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "TRI_ATTACK",
+      "no_default_frames": 224
+    },
+    {
+      "frames": 43,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "TWINEEDLE",
+      "no_default_frames": 43
+    },
+    {
+      "frames": 111,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "VITAL_THROW",
+      "no_default_frames": 111
+    },
+    {
+      "frames": 117,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "WATER_GUN",
+      "no_default_frames": 117
+    },
+    {
+      "frames": 152,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "WATER_SPORT",
+      "no_default_frames": 152
+    },
+    {
+      "frames": 105,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "WHIRLPOOL",
+      "no_default_frames": 105
+    },
+    {
+      "frames": 64,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "WHIRLWIND",
+      "no_default_frames": 64
+    },
+    {
+      "frames": 75,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "WING_ATTACK",
+      "no_default_frames": 75
+    },
+    {
+      "frames": 37,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "WRAP",
+      "no_default_frames": 37
+    }
+  ],
+  "templates": [
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_AcidArmor",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_AirCutterProjectile",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_BlendNonAttackerPalettes",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_CreateSurfWave",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_CurseStretchingBlackBg",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_DigDownMovement",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_FakeOut",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_FlailMovement",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_Flash",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_FlashAnimTagWithColor",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_FrozenIceCube",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_GetRolloutCounter",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_GlareEyeDots",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_IsPowerOver99",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_MonToSubstitute",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_RolePlaySilhouette",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_Rollout",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_SetCamouflageBlend",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_ShakeBattleTerrain",
+      "spawns": 9
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_ShockWaveLightning",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_SmellingSaltsSquish",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_TormentAttacker",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_WaterSpoutRain",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_Withdraw",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "SoundTask_AdjustPanningVar",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gAssistPawprintSpriteTemplate",
+      "spawns": 5
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gBlackBallSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gBlendThinRingExpandingSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gBlockXSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gBounceBallShrinkSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gCoinThrowSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gConfuseRayBallSpiralSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gDevilSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gDiveBallSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gDragonRageFireSpitSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gEggThrowSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gFallingFeatherSpriteTemplate",
+      "spawns": 8
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gFastFlyingMusicNotesSpriteTemplate",
+      "spawns": 5
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gFireBlastCrossSpriteTemplate",
+      "spawns": 45
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gFireSpiralOutwardSpriteTemplate",
+      "spawns": 7
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gFlyBallUpSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gGuardRingSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gIceGroundSpikeSpriteTemplate",
+      "spawns": 13
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gKarateChopSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gLeechLifeNeedleSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gLetterZSpriteTemplate",
+      "spawns": 9
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gMistBallSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gOctazookaBallSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gPinkHeartSpriteTemplate",
+      "spawns": 4
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gRazorWindTornadoSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gRecycleSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gReflectSparkleSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gRevengeSmallScratchSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gShadowBallSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gSharpenSphereSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gSleepLetterZSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gSludgeProjectileSpriteTemplate",
+      "spawns": 11
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gSpiderWebSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gTearDropSpriteTemplate",
+      "spawns": 8
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gVoltTackleOrbSlideSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gWishStarSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 24,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gYawnCloudSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 23,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gWaterPulseBubbleSpriteTemplate",
+      "spawns": 5
+    },
+    {
+      "covered_frames": 22,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_MoonlightEndFade",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 22,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gFirePlumeSpriteTemplate",
+      "spawns": 32
+    },
+    {
+      "covered_frames": 21,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gArmThrustHandSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 21,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gFalseSwipePositionedSliceSpriteTemplate",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 21,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gMetalSoundSpriteTemplate",
+      "spawns": 4
+    },
+    {
+      "covered_frames": 21,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gSupersonicRingSpriteTemplate",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 20,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gPowderSnowSnowballSpriteTemplate",
+      "spawns": 14
+    },
+    {
+      "covered_frames": 20,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gRockBlastRockSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 19,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gEmberFlareSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 19,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gLargeFlameSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 18,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_AttackerFadeToInvisible",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 18,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gOverheatFlameSpriteTemplate",
+      "spawns": 24
+    },
+    {
+      "covered_frames": 17,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_MoveTargetMementoShadow",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 17,
+      "kind": "sprite",
+      "moves_touched": 2,
+      "name": "gGrantingStarsSpriteTemplate",
+      "spawns": 8
+    },
+    {
+      "covered_frames": 17,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gPowerAbsorptionOrbSpriteTemplate",
+      "spawns": 35
+    },
+    {
+      "covered_frames": 17,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gRevengeBigScratchSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 17,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gSparkElectricityFlashingSpriteTemplate",
+      "spawns": 16
+    },
+    {
+      "covered_frames": 17,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gSunlightRaySpriteTemplate",
+      "spawns": 4
+    },
+    {
+      "covered_frames": 17,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gWeatherBallUpSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 15,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_ImprisonOrbs",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 15,
+      "kind": "task",
+      "moves_touched": 2,
+      "name": "SoundTask_PlaySE1WithPanning",
+      "spawns": 12
+    },
+    {
+      "covered_frames": 15,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gAuroraBeamRingSpriteTemplate",
+      "spawns": 40
+    },
+    {
+      "covered_frames": 14,
+      "kind": "sprite",
+      "moves_touched": 2,
+      "name": "gElectricPuffSpriteTemplate",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 14,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gFallingCoinSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 14,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gFistFootRandomPosSpriteTemplate",
+      "spawns": 4
+    },
+    {
+      "covered_frames": 14,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gSmallDriftingBubblesSpriteTemplate",
+      "spawns": 18
+    },
+    {
+      "covered_frames": 14,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gSwallowBlueOrbSpriteTemplate",
+      "spawns": 5
+    },
+    {
+      "covered_frames": 13,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gAcidPoisonDropletSpriteTemplate",
+      "spawns": 5
+    },
+    {
+      "covered_frames": 13,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gIngrainOrbSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 13,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gMimicOrbSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 13,
+      "kind": "sprite",
+      "moves_touched": 2,
+      "name": "gSlidingKickSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 12,
+      "kind": "task",
+      "moves_touched": 2,
+      "name": "AnimTask_AttackerPunchWithTrace",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 12,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_ExtremeSpeedMonReappear",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 12,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_RotateMonToSideAndRestore",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 12,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gBarrierWallSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 12,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gDragonBreathFireSpriteTemplate",
+      "spawns": 11
+    },
+    {
+      "covered_frames": 12,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gFurySwipesSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 12,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gMagicCoatWallSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 11,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_ShockWaveProgressingBolt",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 10,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "GetIsDoomDesireHitTurn",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 10,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gMudsportMudSpriteTemplate",
+      "spawns": 16
+    },
+    {
+      "covered_frames": 10,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gThunderWaveSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 9,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gMegahornHornSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 9,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gRedHeartProjectileSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 8,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_ConversionAlphaBlend",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 8,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_TraceMonBlended",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 8,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gBulletSeedSpriteTemplate",
+      "spawns": 10
+    },
+    {
+      "covered_frames": 8,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gGoldRingSpriteTemplate",
+      "spawns": 17
+    },
+    {
+      "covered_frames": 8,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gProtectSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 8,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gTauntFingerSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 7,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_MeditateStretchAttacker",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 6,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gHydroCannonBeamSpriteTemplate",
+      "spawns": 30
+    },
+    {
+      "covered_frames": 6,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gVineWhipSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 6,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gWeatherBallNormalDownSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 5,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_SetAttackerInvisibleWaitForSignal",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 5,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gTwisterLeafSpriteTemplate",
+      "spawns": 9
+    },
+    {
+      "covered_frames": 4,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_VoltTackleAttackerReappear",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 4,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gClawSlashSpriteTemplate",
+      "spawns": 12
+    },
+    {
+      "covered_frames": 4,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gDizzyPunchDuckSpriteTemplate",
+      "spawns": 12
+    },
+    {
+      "covered_frames": 4,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gLeerSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 4,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gSlamHitSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 4,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gStockpileAbsorptionOrbSpriteTemplate",
+      "spawns": 16
+    },
+    {
+      "covered_frames": 4,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gSwiftStarSpriteTemplate",
+      "spawns": 5
+    },
+    {
+      "covered_frames": 3,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gAirCutterSliceSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 3,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gIceBeamInnerCrystalSpriteTemplate",
+      "spawns": 13
+    },
+    {
+      "covered_frames": 3,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gSprayWaterDropletSpriteTemplate",
+      "spawns": 12
+    },
+    {
+      "covered_frames": 3,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gViceGripSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 2,
+      "kind": "task",
+      "moves_touched": 2,
+      "name": "AnimTask_ElectricBolt",
+      "spawns": 5
+    },
+    {
+      "covered_frames": 2,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gClampJawSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 2,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gFallingRockSpriteTemplate",
+      "spawns": 25
+    },
+    {
+      "covered_frames": 2,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gSharpTeethSpriteTemplate",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 2,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gSilverWindSmallSparkSpriteTemplate",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 1,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_ScaryFace",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 1,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gAirWaveCrescentSpriteTemplate",
+      "spawns": 40
+    },
+    {
+      "covered_frames": 1,
+      "kind": "sprite",
+      "moves_touched": 1,
+      "name": "gWaterBubbleProjectileSpriteTemplate",
+      "spawns": 24
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_AlphaFadeIn",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_AnimateGustTornadoPalette",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_BarrageBall",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_BlendBackground",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_BlendPalInAndOutByTag",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_Conversion2AlphaBlend",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_CopyPalFadedToUnfaded",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_CopyPalUnfadedToBackup",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_CreateRaindrops",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_CreateSpotlight",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_CycleMagicalLeafPal",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_DestinyBondWhiteShadow",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_DoubleTeam",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_DragonDanceWaver",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_DrillPeckHitSplats",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_ElectricChargingParticles",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_ExtrasensoryDistortion",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_ExtremeSpeedImpact",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_FacadeColorBlend",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_FadeScreenToWhite",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_GetBattleTerrain",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_GetFrustrationPowerLevel",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_GetFuryCutterHitCount",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_GetReturnPowerLevel",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_GetSeismicTossDamageLevel",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_GetTargetIsAttackerPartner",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_GetTargetSide",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_GetWeather",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_GrowAndGrayscale",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_GrudgeFlames",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_Hail",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_HazeScrollingFog",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_HeartsBackground",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_HelpingHandAttackerMovement",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_InitAttackerFadeFromInvisible",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_InitMementoShadow",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_IsFuryCutterHitRight",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_IsHealingMove",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_LeafBlade",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_LoadMusicNotesPals",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_LoadSandstormBackground",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_MementoHandleBg",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_Minimize",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_MistBallFog",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_MorningSunLightBeam",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_MoveAttackerMementoShadow",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_MoveHeatWaveTargets",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_MoveSkyUppercutBg",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_NightShadeClone",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_NightmareClone",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_OdorSleuthMovement",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_PositionFissureBgOnBattler",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_RapinSpinMonElevation",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_RockMonBackAndForth",
+      "spawns": 4
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_RotateAuroraRingColors",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_SeismicTossBgAccelerateDownAtEnd",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_ShrinkTargetCopy",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_SketchDrawMon",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_SkillSwap",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_SmokescreenImpact",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_SpeedDust",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_SpitUpDeformMon",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_SpiteTargetShadow",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_Splash",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_SporeDoubleBattle",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_SquishAndSweatDroplets",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_StartSinAnimTimer",
+      "spawns": 5
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_StockpileDeformMon",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_StretchAttackerUp",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_SwallowDeformMon",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_TeeterDanceMovement",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_Teleport",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_ThrashMoveMonHorizontal",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_ThrashMoveMonVertical",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_TransformMon",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_TransparentCloneGrowAndShrink",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_UproarDistortion",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_WaterSport",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "AnimTask_WaterSpoutLaunch",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "task",
+      "moves_touched": 0,
+      "name": "SoundTask_PlaySE2WithPanning",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gAcidPoisonBubbleSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gAncientPowerRockSpriteTemplate",
+      "spawns": 20
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gAngelSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gAromatherapyBigFlowerSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gAromatherapySmallFlowerSpriteTemplate",
+      "spawns": 7
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gBatonPassPokeballSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gBellyDrumHandSpriteTemplate",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gBentSpoonSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gBlizzardIceCrystalSpriteTemplate",
+      "spawns": 14
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gBonemerangSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gClappingHand2SpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gClappingHandSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gConfuseRayBallBounceSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gConstrictBindingSpriteTemplate",
+      "spawns": 4
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gConversion2SpriteTemplate",
+      "spawns": 16
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gConversionSpriteTemplate",
+      "spawns": 16
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gCrossChopHandSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gCurseGhostSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gCurseNailSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gCuttingSliceSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gDirtMoundSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gDirtPlumeSpriteTemplate",
+      "spawns": 32
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gDiveWaterSplashSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gDragonDanceOrbSpriteTemplate",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gDragonRageFirePlumeSpriteTemplate",
+      "spawns": 8
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gEllipticalGustSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gEmberSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gEruptionFallingRockSpriteTemplate",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gFalseSwipeSliceSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gFangSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gFireBlastRingSpriteTemplate",
+      "spawns": 15
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gFireSpinSpriteTemplate",
+      "spawns": 42
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gFireSpiralInwardSpriteTemplate",
+      "spawns": 4
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gFlamethrowerFlameSpriteTemplate",
+      "spawns": 22
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gFlatterSpotlightSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gFocusPunchFistSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gFollowMeFingerSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gForesightMagnifyingGlassSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gFrenzyPlantRootSpriteTemplate",
+      "spawns": 9
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gGreenStarSpriteTemplate",
+      "spawns": 15
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gGrowingChargeOrbSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gGrowingShockWaveOrbSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gGuillotineSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gGustToTargetSpriteTemplate",
+      "spawns": 4
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gHealBellMusicNoteSpriteTemplate",
+      "spawns": 12
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gHelpingHandClapSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gHiddenPowerOrbScatterSpriteTemplate",
+      "spawns": 8
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gHiddenPowerOrbSpriteTemplate",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gHydroCannonChargeSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gHydroPumpOrbSpriteTemplate",
+      "spawns": 44
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gHyperBeamOrbSpriteTemplate",
+      "spawns": 52
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gHyperVoiceRingSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gIceBallChunkSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gIceBeamOuterCrystalSpriteTemplate",
+      "spawns": 24
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gIceCrystalSpiralInwardLarge",
+      "spawns": 4
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gIceCrystalSpiralInwardSmall",
+      "spawns": 4
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gIcicleSpearSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gIngrainRootSpriteTemplate",
+      "spawns": 4
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gJaggedMusicNoteSpriteTemplate",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gKinesisZapEnergySpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gKnockOffStrikeSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gLeechSeedSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gLickSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gLightScreenWallSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gLightningSpriteTemplate",
+      "spawns": 18
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gLockOnMoveTargetSpriteTemplate",
+      "spawns": 4
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gLockOnTargetSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gMeanLookEyeSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gMegaPunchKickSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gMeteorMashStarSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gMetronomeFingerSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gMilkBottleSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gMirrorCoatWallSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gMistCloudSpriteTemplate",
+      "spawns": 7
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gMoonSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gMoonlightSparkleSpriteTemplate",
+      "spawns": 5
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gMovementWavesSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gMudShotOrbSpriteTemplate",
+      "spawns": 22
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gOutrageFlameSpriteTemplate",
+      "spawns": 23
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gPainSplitProjectileSpriteTemplate",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gPencilSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gPerishSongMusicNote2SpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gPerishSongMusicNoteSpriteTemplate",
+      "spawns": 16
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gPetalDanceBigFlowerSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gPetalDanceSmallFlowerSpriteTemplate",
+      "spawns": 10
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gPinMissileSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gPoisonGasCloudSpriteTemplate",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gPresentSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gPsychoBoostOrbSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gPsywaveRingSpriteTemplate",
+      "spawns": 12
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gQuestionMarkSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gRapidSpinSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gRazorLeafCutterSpriteTemplate",
+      "spawns": 4
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gRazorLeafParticleSpriteTemplate",
+      "spawns": 20
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gRedHeartRisingSpriteTemplate",
+      "spawns": 8
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gRedXSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gReflectWallSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gReversalOrbSpriteTemplate",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gRockScatterSpriteTemplate",
+      "spawns": 8
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gRockTombRockSpriteTemplate",
+      "spawns": 4
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gScreechRingSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gShakeMonOrTerrainSpriteTemplate",
+      "spawns": 12
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSignalBeamGreenOrbSpriteTemplate",
+      "spawns": 23
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSignalBeamRedOrbSpriteTemplate",
+      "spawns": 23
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSilverWindBigSparkSpriteTemplate",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSilverWindMediumSparkSpriteTemplate",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSlashSliceSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSlowFlyingMusicNotesSpriteTemplate",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSludgeBombHitParticleSpriteTemplate",
+      "spawns": 12
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSmellingSaltExclamationSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSmellingSaltsHandSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSmogCloudSpriteTemplate",
+      "spawns": 7
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSnoreZSpriteTemplate",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSoftBoiledEggSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSonicBoomSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSparkElectricitySpriteTemplate",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSpikesSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSpinningBoneSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSpinningHandOrFootSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSpitUpOrbSpriteTemplate",
+      "spawns": 8
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSporeParticleSpriteTemplate",
+      "spawns": 18
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSpotlightSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gStompFootSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSuperFangSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSuperpowerFireballSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSuperpowerOrbSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSuperpowerRockSpriteTemplate",
+      "spawns": 5
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSweetScentPetalSpriteTemplate",
+      "spawns": 24
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSwirlingDirtSpriteTemplate",
+      "spawns": 18
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSwirlingSnowballSpriteTemplate",
+      "spawns": 24
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gSwordsDanceBladeSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gTailGlowOrbSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gThoughtBubbleSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gThunderboltOrbSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gTriAttackTriangleSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gTrickBagSpriteTemplate",
+      "spawns": 2
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gTwisterRockSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gUproarRingSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gWaterPulseRingSpriteTemplate",
+      "spawns": 3
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gWhirlpoolSpriteTemplate",
+      "spawns": 18
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gWhirlwindLineSpriteTemplate",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gWhiteHaloSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gWillOWispFireSpriteTemplate",
+      "spawns": 6
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gWillOWispOrbSpriteTemplate",
+      "spawns": 4
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gZapCannonBallSpriteTemplate",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 0,
+      "kind": "sprite",
+      "moves_touched": 0,
+      "name": "gZapCannonSparkSpriteTemplate",
+      "spawns": 8
+    }
+  ]
+}

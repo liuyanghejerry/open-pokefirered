@@ -1,0 +1,71 @@
+{
+  "scenes": [
+    "bedroom",
+    "battle_move_anim_sleeppowder"
+  ],
+  "started": "2026-09-22 04:35:53",
+  "setup": {
+    "stability_diff_pixels": 0,
+    "log_tail": [
+      "f=15872 wait 300",
+      "f=15873 shot /tmp/m874/oracle3/shots/setup_shop.png",
+      "f=15873 save /tmp/m874/oracle3/states/shop.ss1"
+    ]
+  },
+  "comparisons": {
+    "bedroom": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "battle_move_anim_sleeppowder": {
+      "diff_pixels": 109,
+      "diff_pct": 0.2839,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": [
+        97,
+        33,
+        188,
+        52
+      ],
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 109,
+      "diff_pct_no_exclude": 0.2839
+    }
+  },
+  "calibration": {
+    "rom_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "ours_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "injection_detected": {
+      "diff_pixels": 64,
+      "ok": true,
+      "bbox": [
+        100,
+        70,
+        108,
+        78
+      ]
+    }
+  },
+  "calibration_ok": true,
+  "wall_seconds": 50.9,
+  "strict": true,
+  "needs_review": [],
+  "strict_ok": true
+}
