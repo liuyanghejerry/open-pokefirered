@@ -1,0 +1,7 @@
+frame 70 exit 0
+[compare] battle_move_anim_watergun: 0.2943% (113px) offset=[0, 0] bbox=[171, 37, 196, 69] -> pass
+frame 99 exit 0
+[compare] battle_move_anim_watergun: 0.0729% (28px) offset=[0, 0] bbox=[158, 63, 195, 74] -> pass
+frame 101 exit 0
+[compare] battle_move_anim_watergun: 0.0495% (19px) offset=[0, 0] bbox=[158, 66, 194, 74] -> pass
+DONE

@@ -217,10 +217,10 @@ def press_through(g, direction, presses=6):
         g.d.press(direction)
         g.step(18)
         if g.in_battle_chain():
-            g.battle_loop(max_iters=400)
+            g.battle_loop(max_iters=5000)
         if g.st()["map"] != "Route1":
             return
-    g.battle_loop(max_iters=400)
+    g.battle_loop(max_iters=5000)
 
 
 def cross_route1(g, direction="north", max_attempts=4):
@@ -267,7 +267,7 @@ def cross_route1(g, direction="north", max_attempts=4):
                     g.d.press("up")
                     g.step(18)
                     if g.in_battle_chain():
-                        g.battle_loop(max_iters=400)
+                        g.battle_loop(max_iters=5000)
                     if g.st()["map"] != "PalletTown":
                         break
                 require(g.st()["map"] == "Route1", f"entry: {g.pos()}")
@@ -279,7 +279,7 @@ def cross_route1(g, direction="north", max_attempts=4):
                     g.d.press("down")
                     g.step(18)
                     if g.in_battle_chain():
-                        g.battle_loop(max_iters=400)
+                        g.battle_loop(max_iters=5000)
                     if g.st()["map"] != "ViridianCity":
                         break
                 require(g.st()["map"] == "Route1", f"entry: {g.pos()}")
@@ -407,7 +407,7 @@ def walk_to_map(g, direction, target, presses=12):
         if st["map"] == target:
             return st
         if g.in_battle_chain():
-            g.battle_loop(max_iters=600, item=item)
+            g.battle_loop(max_iters=6000, item=item)
             continue
         if clear_prompts(g):
             continue
@@ -786,7 +786,12 @@ def grind_lead(g, target, patch, map_name, recover, heal=None, max_battles=90,
             recover(g)
             continue
         if g.in_battle_chain():
-            g.battle_loop(max_iters=600)
+            # A wild battle against the very mon being trained (ODDISH vs
+            # ODDISH: POISON POWDER cannot poison a Poison type and ABSORB
+            # heals as fast as it damages) can run a long time; a turn is now
+            # both strikes' own chains (M867), so the budget is frames, not
+            # message beats.
+            g.battle_loop(max_iters=6000)
         if g.battles > before:
             battles += 1
     return battles
@@ -1089,10 +1094,10 @@ def catch_partner(g, patch=((34, 12), (44, 12)), tries=40, balls=4, heal=None,
                     g.wait("battle", 600, must=False)
                     b = g.battle_state()
                 if not b or b.get("trainer"):
-                    g.battle_loop(max_iters=900)     # a sight on the way
+                    g.battle_loop(max_iters=5000)     # a sight on the way
                 elif species is not None and b.get("foe") != species:
                     if not run_from_others:
-                        g.battle_loop(max_iters=900)
+                        g.battle_loop(max_iters=5000)
                     else:
                         # the wrong mon: Run (a failed escape just costs the
                         # turn — the loop comes back for another try)
@@ -1508,7 +1513,7 @@ def train_by_switch(g, slot, target, patch, map_name, recover=None, heal=None,
                         except AssertionError as e:
                             print(f"  [train] {e}", flush=True)
                     battles += 1
-                g.battle_loop(max_iters=600, item=item)
+                g.battle_loop(max_iters=6000, item=item)
                 continue
             if heal is not None and any(m["hp"] * 2 <= m["max"] for m in st["party"]):
                 heal()

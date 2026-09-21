@@ -827,7 +827,7 @@ class Game:
         s = s or self.st()
         return s["mode"] in ("battle", "dbattle", "encounter", "sight", "trainer_intro")
 
-    def battle_loop(self, max_iters=200, item=None, floor=0.55, potions=2):
+    def battle_loop(self, max_iters=700, item=None, floor=0.55, potions=2):
         """Play through an active battle by mashing A: FIGHT is the default
         cursor and the first move the default pick, exactly like the
         reference's shift-less flow. With `item` (a potion name) the loop
@@ -942,7 +942,7 @@ class Game:
             if self.in_battle_chain(s):
                 if not fight:
                     return s
-                self.battle_loop(item=item, max_iters=600)
+                self.battle_loop(item=item, max_iters=6000)
                 continue
             # A coord event can stop the walk with a box (the badge gates, the
             # lab's own south row): page it out like a player and re-plan.
@@ -1044,7 +1044,7 @@ class Game:
                     if not fight:
                         # the caller wanted this encounter (the catch errand)
                         return self.st()
-                    self.battle_loop(item=item, max_iters=600)
+                    self.battle_loop(item=item, max_iters=6000)
             after = (self.st()["x"], self.st()["y"])
             if after == before:
                 # the next tile refused the step (hidden NPC, edge case):

@@ -1796,6 +1796,25 @@ pub mod ai_item_flags {
     pub const DIRE_HIT: u8 = 0x80;
 }
 
+/// M867: the beats of a strike's own battle-script chain
+/// (`BattleScript_HitFromAtkString`).  `attackstring` is the step's own
+/// message; this walks what follows it, one beat per frame.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum StrikeBeat {
+    /// `attackanimation` + `waitanimation`: the move's anim script is still
+    /// running, and the script sits here until it ends (the ROM's
+    /// `gBattleControllerExecFlags` clearing).
+    Anim,
+    /// `hitanimation`/`waitstate` + `healthbarupdate`/`datahpupdate`: the
+    /// victim's own shake and the healthbox bar crawling to the new HP.  The
+    /// next line waits for both (the ROM's `waitstate` and the bar task the
+    /// controller exec flag covers).
+    Bar,
+    /// `resultmessage` is up (or there was nothing to print, on a plain
+    /// effective hit): the ordinary message beat carries the script on.
+    Printed,
+}
+
 pub struct Battle {
     pub player: Mon,
     /// (max PP, `TYPE_*`) per player move, captured at construction (the
@@ -1897,6 +1916,19 @@ pub struct Battle {
     /// effectiveness tint) is armed when the step applies and starts when the
     /// strike's animation ends — the same beat the damage lands on.
     pending_hit: Option<(u32, bool)>,
+    /// M867: the strike's own chain (`BattleScript_HitFromAtkString`,
+    /// data/battle_scripts_1.s:253-272) — `attackstring` is the message that
+    /// comes up with the step, and this tracks the beats *after* it:
+    /// `waitanimation` (the move's anim script is still running), then the
+    /// damage beats (`hitanimation`/`waitstate` + `healthbarupdate`/
+    /// `datahpupdate`, the victim's shake and its bar), then `resultmessage`.
+    /// `None` outside a strike.
+    strike: Option<StrikeBeat>,
+    /// `resultmessage`'s own line (`sText_NotVeryEffective` and friends),
+    /// printed once the animation and the bar have landed.  `None` for a plain
+    /// effective hit: the ROM prints nothing there and leaves the "used MOVE!"
+    /// line up (`Cmd_resultmessage`'s `MSG_DISPLAY = 0`).
+    strike_result: Option<Vec<String>>,
     /// The player's exp strip while a gain is playing out (`battleBars[]`,
     /// src/battle_interface.c:1857-1884). `None` = the healthbox draws the
     /// live record's own fill; `Some` = the drawn strip is the animation's,
@@ -2490,6 +2522,8 @@ impl Battle {
             hp_show: [None, None],
             strike_show_side: None,
             pending_hit: None,
+            strike: None,
+            strike_result: None,
             exp_bar: None,
             level_flash: None,
             level_box: None,
@@ -4060,9 +4094,54 @@ impl Battle {
                         self.script.get(self.script_pos),
                         Some(Step::ExpBar { pass: Some(p), .. }) if p.gained > 0
                     );
+                    // M867: a strike's own chain runs before the beat clock —
+                    // `waitanimation` (the move's anim script), then the damage
+                    // beats (the victim's shake and its bar), and then
+                    // `resultmessage`.  It owns the step until the result line
+                    // is up; from there the ordinary beat (a press or the
+                    // 60-frame clock) carries the script on.
+                    let mut strike_printed = false;
+                    let strike_holding = match self.strike {
+                        None | Some(StrikeBeat::Printed) => false,
+                        Some(StrikeBeat::Anim) => {
+                            if self.move_anim.is_some() {
+                                true
+                            } else {
+                                self.strike = Some(StrikeBeat::Bar);
+                                true
+                            }
+                        }
+                        Some(StrikeBeat::Bar) => {
+                            // `hitanimation`/`waitstate` (the victim's jitter)
+                            // then `healthbarupdate`/`datahpupdate` (the bar —
+                            // `Cmd_datahpupdate` blocks on the controller's own
+                            // exec flag, so the next line waits for it).
+                            if self.hp_anim.is_some() || self.hit_anim.is_some() {
+                                true
+                            } else {
+                                if let Some(text) = self.strike_result.take() {
+                                    self.message = text;
+                                    self.typed_frames = 0;
+                                }
+                                self.strike = Some(StrikeBeat::Printed);
+                                strike_printed = true;
+                                false
+                            }
+                        }
+                    };
                     let animated = matches!(&self.exp_bar, Some(bar) if !bar.done)
                         || self.level_flash.is_some();
-                    if !animated
+                    if strike_holding {
+                        // The chain's own beats do not take presses: the ROM's
+                        // `waitanimation` and the bar's `waitstate` are blocked
+                        // on the battler's controller, not on `gMain.newKeys`.
+                        self.phase = BattlePhase::Resolving { t: t + 1 };
+                    } else if strike_printed {
+                        // `resultmessage` has just landed: its line starts its
+                        // own printer beat and its own wait (`waitmessage
+                        // B_WAIT_TIME_LONG`).
+                        self.phase = BattlePhase::Resolving { t: 0 };
+                    } else if !animated
                         && (pass_beat
                             || input.is_just_pressed(GbButton::A)
                             || input.is_just_pressed(GbButton::B)
@@ -4391,6 +4470,11 @@ impl Battle {
             }
         };
         let step = self.script[self.script_pos].clone();
+        // A new step means the last strike's chain is over (the attack step is
+        // the only one that sets them, and the script only gets here once that
+        // chain has landed — M867's `strike`).
+        self.strike = None;
+        self.strike_result = None;
         // The exp strip belongs to the gain's own beats: every other step
         // hands it back to the live record — the ROM redraws the whole
         // healthbox on a switch, a send-out and whenever another element
@@ -4477,33 +4561,40 @@ impl Battle {
                 }
                 // `sText_AttackerUsedX` = "{B_ATK_NAME_WITH_PREFIX} used\n
                 // {B_BUFF2}" (src/battle_message.c:421) — the attacker's name
-                // carries the wild/foe prefix (M709).
+                // carries the wild/foe prefix (M709), and `{B_BUFF2}` is the
+                // move's own name (`gMoveNames`) with its "!": the line carries
+                // *nothing* else.  The effectiveness/miss words are the ROM's
+                // `resultmessage`, a separate string printed once the animation
+                // and the bar have landed (M867; `strike` walks those beats).
                 let name = if *attacker_is_player {
                     self.player.display_name().to_string()
                 } else {
                     self.foe_name()
                 };
-                if *missed {
-                    self.message = vec![format!("{}'s", name), "attack missed!".into()];
+                let _ = damage;
+                self.message = vec![format!("{} used", name), format!("{}!", move_label(move_name))];
+                // `Cmd_resultmessage` (src/battle_script_commands.c:1930-2017)
+                // picks its string from the move's result flags: a miss and a
+                // no-effect hit answer with `gMissStringIds` / `sText_
+                // ItDoesntAffect` (whose `{B_DEF_NAME_WITH_PREFIX}` is the
+                // *defender*, the one the strike failed to touch), a super- or
+                // not-very-effective one with its own line, and a plain hit
+                // leaves the "used MOVE!" box up untouched.
+                self.strike_result = if *missed {
+                    Some(vec![format!("{}'s", name), "attack missed!".into()])
                 } else if *eff_x10 == 0 {
-                    self.message = vec!["It doesn't affect".into(), format!("{}...", name)];
+                    let defender = if *attacker_is_player { self.foe_name() } else { self.player.display_name().to_string() };
+                    Some(vec!["It doesn't affect".into(), format!("{}…", defender)])
                 } else {
-                    let mut extra = match *eff_x10 {
-                        5 => "It's not very".to_string(),
-                        20 => "It's super".to_string(),
-                        _ => String::new(),
-                    };
                     match *eff_x10 {
-                        5 => extra = format!("{} effective!", extra),
-                        20 => extra = format!("{} effective!", extra),
-                        _ => {}
+                        5 => Some(vec!["It's not very effective…".into()]),
+                        20 => Some(vec!["It's super effective!".into()]),
+                        _ => None,
                     }
-                    let _ = damage;
-                    // The box prints the move's own name (`gMoveNames`), not
-                    // the identifier the engine carries: "used POISON STING!".
-                    self.message =
-                        vec![format!("{} used", name), format!("{}! {}", move_label(move_name), extra)];
-                }
+                };
+                // The chain this step now runs (`waitanimation` → the damage
+                // beats → `resultmessage`).
+                self.strike = Some(StrikeBeat::Anim);
             }
             Step::StatChange { is_player_target, text } => {
                 let name = who(*is_player_target, self);
@@ -28724,7 +28815,10 @@ mod tests {
         b.script_pos = 0;
         b.phase = BattlePhase::Resolving { t: 0 };
         let mut input = InputState::new();
-        for _ in 0..6 {
+        // The plan runs a whole turn before its `AutoSwitchBackup` step — both
+        // strikes' own chains included (M867: each waits its animation out),
+        // so the budget is a turn's, not a handful of frames.
+        for _ in 0..600 {
             input.begin_frame();
             input.press(GbButton::A);
             b.update(&d, &c, &input);
@@ -28734,6 +28828,159 @@ mod tests {
         assert_eq!(b.debug_player_species(), "PIDGEY", "backup out");
         let chansey = b.party.iter().find(|m| m.species == "CHANSEY").unwrap();
         assert_eq!(chansey.status, None, "chi: natural cure shed");
+    }
+
+    /// A battle with `move` in the lead's first slot, ready to be driven from
+    /// a script the test writes itself (M867's own chain tests).
+    fn strike_battle(move_name: &str) -> Battle {
+        let d = dex();
+        let party = vec![Mon::new(&d, "CHARMELEON", 30, &[move_name])];
+        let mut b = Battle::new(&d, party, "PIDGEOT", 28, 7);
+        b.enemy.hp = 200;
+        b.enemy.max_hp = 200;
+        b
+    }
+
+    /// The strike's own line is `sText_AttackerUsedX` — "{attacker} used" and
+    /// the move's name, nothing else (src/battle_message.c:421).  The
+    /// effectiveness words are `resultmessage`'s own line, which lands after
+    /// the animation (`Cmd_resultmessage`, battle_script_commands.c:1930-2017;
+    /// the tests below).
+    #[test]
+    fn the_attack_line_names_only_the_move() {
+        let mut b = strike_battle("EMBER");
+        b.script = vec![Step::Attack {
+            attacker_is_player: true,
+            move_name: "EMBER".into(),
+            damage: 12,
+            eff_x10: 5,
+            missed: false,
+        }];
+        b.script_pos = 0;
+        b.phase = BattlePhase::Resolving { t: 0 };
+        b.apply_step_text();
+        let name = b.player.display_name().to_string();
+        assert_eq!(b.message, vec![format!("{name} used"), "EMBER!".to_string()]);
+        assert_eq!(
+            b.strike_result.as_ref().map(|v| v.join(" ")),
+            Some("It's not very effective…".to_string()),
+            "the result line is parked for after the animation"
+        );
+    }
+
+    /// `waitanimation` (data/battle_scripts_1.s:258): the script sits on the
+    /// strike's own step until the move's anim script ends — a press does not
+    /// cut it short — and `resultmessage` only prints after that and the bar
+    /// have landed.  The next step's text must not appear while the animation
+    /// is up: that is what used to cut Water Gun's droplets off at frame 62.
+    #[test]
+    fn the_result_line_waits_for_the_animation() {
+        let d = dex();
+        let c = chart();
+        let mut b = strike_battle("EMBER");
+        b.script = vec![
+            Step::Attack {
+                attacker_is_player: true,
+                move_name: "EMBER".into(),
+                damage: 12,
+                eff_x10: 5,
+                missed: false,
+            },
+            Step::ShowText("after".into()),
+        ];
+        b.script_pos = 0;
+        b.phase = BattlePhase::Resolving { t: 0 };
+        b.apply_step_text();
+        assert_eq!(
+            b.move_anim.as_ref().map(|a| a.script_label().to_string()),
+            Some("Move_EMBER".to_string()),
+            "the move's own anim script is running"
+        );
+        // Five frames with A held: the chain's beats do not take presses.
+        let mut input = InputState::new();
+        for _ in 0..5 {
+            input.begin_frame();
+            input.press(GbButton::A);
+            b.update(&d, &c, &input);
+            input.release(GbButton::A);
+        }
+        assert_eq!(b.script_pos, 0, "the script is parked on the strike");
+        assert_eq!(b.message[1], "EMBER!", "and the result line is not up yet");
+        // Run it out: the animation, then the bar, then `resultmessage`.
+        for _ in 0..400 {
+            if b.message.iter().any(|l| l.contains("not very effective")) {
+                break;
+            }
+            input.begin_frame();
+            b.update(&d, &c, &input);
+        }
+        assert_eq!(
+            b.message,
+            vec!["It's not very effective…".to_string()],
+            "the effectiveness line is its own message"
+        );
+        assert_eq!(b.script_pos, 0, "and it is still the same step");
+        // `waitmessage B_WAIT_TIME_LONG` after it: a press carries the script on.
+        input.begin_frame();
+        input.press(GbButton::A);
+        b.update(&d, &c, &input);
+        input.release(GbButton::A);
+        assert_eq!(b.script_pos, 1, "the next step is up");
+        assert_eq!(b.message, vec!["after".to_string(), String::new()]);
+    }
+
+    /// The other half of the same rule: a second strike does not replace the
+    /// first one's animation.  The script only reaches the second step once
+    /// the first chain has landed (its animation, the bar and its own line),
+    /// so the second move's anim never appears while the first step is up.
+    #[test]
+    fn a_second_strike_waits_for_the_first_animation() {
+        let d = dex();
+        let c = chart();
+        let mut b = strike_battle("EMBER");
+        let attack = |player: bool, mv: &str| Step::Attack {
+            attacker_is_player: player,
+            move_name: mv.into(),
+            damage: 8,
+            eff_x10: 10,
+            missed: false,
+        };
+        b.script = vec![attack(true, "EMBER"), attack(false, "TACKLE")];
+        b.script_pos = 0;
+        b.phase = BattlePhase::Resolving { t: 0 };
+        b.apply_step_text();
+        // Mash A through the first strike: the only animation up while the
+        // script still sits on step 0 is the player's own, and the foe's
+        // TACKLE only starts after the step has moved on.
+        let mut input = InputState::new();
+        let mut early_tackle = 0;
+        let mut late_ember = 0;
+        let mut moved = false;
+        for _ in 0..400 {
+            input.begin_frame();
+            input.press(GbButton::A);
+            b.update(&d, &c, &input);
+            input.release(GbButton::A);
+            // The step the script is on *now* (the advance and its
+            // `apply_step_text` happen inside the same update).
+            let on_step = b.script_pos;
+            let label = b.move_anim.as_ref().map(|a| a.script_label().to_string());
+            if label.as_deref() == Some("Move_TACKLE") && on_step == 0 {
+                early_tackle += 1;
+            }
+            if label.as_deref() == Some("Move_EMBER") && on_step >= 1 {
+                late_ember += 1;
+            }
+            if on_step >= 1 {
+                moved = true;
+            }
+            if moved && b.move_anim.is_none() {
+                break;
+            }
+        }
+        assert_eq!(early_tackle, 0, "the first strike's animation was never cut");
+        assert_eq!(late_ember, 0, "and it does not outlive its own step");
+        assert!(moved, "the script did move on to the second strike");
     }
 
     /// SYNCHRONIZE: a statused defender mirrors poison/burn/paralysis
