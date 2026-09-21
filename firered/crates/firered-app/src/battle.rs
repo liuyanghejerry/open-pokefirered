@@ -3511,7 +3511,12 @@ impl Battle {
             }
             if done {
                 // This animation belonged to the strike whose *victim* now
-                // catches up (the other side's strike may still be waiting).
+                // catches up (the other side's strike may still be waiting) —
+                // and, on the same beat, the *attacker's* own box catches up
+                // too when its recoil armed it: the ROM's healthbarupdate for
+                // "… is hit by recoil!" sits in the same turn step (M875 —
+                // STRING SHOT's foe is out of moves, so its Struggle's recoil
+                // is what a scene without this arm would show too early).
                 let victim_enemy = self
                     .move_anim
                     .as_ref()
@@ -3519,11 +3524,16 @@ impl Battle {
                     .unwrap_or(self.strike_show_side.unwrap_or(false));
                 self.move_anim = None;
                 self.strike_show_side = None;
-                let i = usize::from(victim_enemy);
-                if let Some(old) = self.hp_show[i].take() {
-                    let real = if victim_enemy { self.enemy.hp } else { self.player.hp };
-                    if old != real {
-                        self.hp_anim = Some((victim_enemy, old as i32, real));
+                // The victim first: `hp_anim` is one slot, so a turn whose
+                // *both* boxes changed creeps the victim and lets the
+                // attacker's jump (the ROM creeps the two at once).
+                for enemy in [victim_enemy, !victim_enemy] {
+                    let Some(old) = self.hp_show[usize::from(enemy)].take() else {
+                        continue;
+                    };
+                    let real = if enemy { self.enemy.hp } else { self.player.hp };
+                    if old != real && self.hp_anim.is_none() {
+                        self.hp_anim = Some((enemy, old as i32, real));
                     }
                 }
                 if let Some(hit) = self.pending_hit.take() {
@@ -11434,6 +11444,15 @@ impl Battle {
                 if let Some(frac) = recoil_frac {
                     let rec = (damage as u32 / frac).max(1) as u16;
                     if attacker_is_player {
+                        // The recoiling side's *own* box holds the value it had
+                        // before the recoil while the animation plays and
+                        // catches up at its end, exactly like a strike's
+                        // victim (M875: the port used to apply the recoil up
+                        // front with nothing holding the box back, which
+                        // showed on STRING SHOT's frame — its foe is out of
+                        // moves, so the turn carries a Struggle whose recoil
+                        // is the only HP change there).
+                        b.hp_show[0].get_or_insert(b.player.hp);
                         b.player.hp = b.player.hp.saturating_sub(rec);
                         if b.player.hp == 0 {
                             steps.push(Step::Faint { enemy_fainted: false });
@@ -11460,6 +11479,9 @@ impl Battle {
                             }
                         }
                     } else {
+                        // The same arm on the foe's side (its own box holds
+                        // the pre-recoil HP until the animation ends, M875).
+                        b.hp_show[1].get_or_insert(b.enemy.hp);
                         b.enemy.hp = b.enemy.hp.saturating_sub(rec);
                         if b.enemy.hp == 0 {
                             b.note_enemy_fainted();
@@ -13464,6 +13486,43 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         };
         let bg_mix = |c: Rgba| crate::fade::blend_rgb(c, fade_color, fade_bg);
         let obj_mix = |c: Rgba| crate::fade::blend_rgb(c, fade_color, fade_obj);
+        // M875: the running move animation's own palette fade — a script's
+        // `gSimplePaletteBlendSpriteTemplate` over `gPaletteFade`. Unlike the
+        // registration screen's whole-screen fade it names its palettes
+        // (`UnpackSelectedBattlePalettes`), so only the layers whose own
+        // palettes it selected move: the field is BG palettes 1-3
+        // (`F_PAL_BG`'s 0xE), the effect background's plates are BG palettes
+        // 8/9 (`F_PAL_ANIM_1/2`), and the two mon pictures are OBJ palettes 16
+        // and 17. Everything else — the message box, both healthboxes, their
+        // texts, the badges and every anim sprite — is outside the mask and
+        // keeps its own colours, which is what the ROM's own String Shot
+        // frame shows (docs/regression-m875 §4). The two fades never run at
+        // once (a registration screen is not a move animation), so a script
+        // fade simply takes the field's mix over.
+        let script_fade = self.move_anim.as_ref().and_then(|ma| ma.script_fade());
+        let field_mix = |c: Rgba| match script_fade {
+            Some(f) => crate::fade::blend_rgb_target(c, f.target5(), f.field_coeff()),
+            None => bg_mix(c),
+        };
+        let plates_mix = |c: Rgba| match script_fade {
+            Some(f) => crate::fade::blend_rgb_target(c, f.target5(), f.plates_coeff()),
+            None => bg_mix(c),
+        };
+        // A script fade leaves the objects it did not name alone (its OBJ
+        // bits are the two *battler* palettes), so the boxes and their ink
+        // read straight through it.
+        let bg_mix = |c: Rgba| match script_fade {
+            Some(_) => c,
+            None => bg_mix(c),
+        };
+        let obj_mix = |c: Rgba| match script_fade {
+            Some(_) => c,
+            None => obj_mix(c),
+        };
+        let mon_mix = |c: Rgba, battler: usize| match script_fade {
+            Some(f) => crate::fade::blend_rgb_target(c, f.target5(), f.battler_coeff(battler)),
+            None => obj_mix(c),
+        };
         // The healthbox texts and their glyphs ride the boxes' own palette
         // (the ROM draws them into the box sprite), so they take the OBJ half
         // with the boxes.
@@ -13473,7 +13532,8 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         let blit_bg = |fb: &mut FrameBuffer,
                        pixels: &[u8],
                        width: usize,
-                       height: usize| {
+                       height: usize,
+                       mix: &dyn Fn(Rgba) -> Rgba| {
             for y in 0..height.min(SCREEN_H as usize) {
                 for x in 0..width.min(SCREEN_W as usize) {
                     let i = (y * width + x) * 4;
@@ -13483,15 +13543,15 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                     fb.set_pixel(
                         x as u32,
                         y as u32,
-                        bg_mix(Rgba::new(pixels[i], pixels[i + 1], pixels[i + 2], 255)),
+                        mix(Rgba::new(pixels[i], pixels[i + 1], pixels[i + 2], 255)),
                     );
                 }
             }
         };
         if let Some(bgimg) = effect_bg.as_ref() {
-            blit_bg(fb, bgimg.pixels, bgimg.width, bgimg.height);
+            blit_bg(fb, bgimg.pixels, bgimg.width, bgimg.height, &plates_mix);
         } else if let Some(img) = terrain.image() {
-            blit_bg(fb, img.pixels, img.width, img.height);
+            blit_bg(fb, img.pixels, img.width, img.height, &field_mix);
         }
         // The send-out's burst: ten frames of white wash over the field, the
         // player's from t=81 and the foe's from t=33 of its own throw
@@ -13749,8 +13809,13 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                                 None => Rgba::new(px[0], px[1], px[2], 255),
                             };
                             // The mon pictures are objects (`CreateMonPicSprite`):
-                            // the OBJ half of the fade.
-                            fb.set_pixel((ex + x) as u32, (ey + y) as u32, obj_mix(c));
+                            // the OBJ half of the fade — the foe is battler 1,
+                            // so its picture is OBJ palette 17 (M875).
+                            fb.set_pixel(
+                                (ex + x) as u32,
+                                (ey + y) as u32,
+                                mon_mix(c, 1),
+                            );
                         }
                     }
                 }
@@ -13856,11 +13921,13 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                             Some(a) => mix_silhouette(px, a),
                             None => Rgba::new(px[0], px[1], px[2], 255),
                         };
-                        // The mon pictures are objects: the OBJ half (M862).
+                        // The mon pictures are objects: the OBJ half (M862) —
+                        // the player is battler 0, so its picture is OBJ
+                        // palette 16 (M875).
                         fb.set_pixel(
                             (ox + x - player_dash_x) as u32,
                             (oy + y + player_bob) as u32,
-                            obj_mix(c),
+                            mon_mix(c, 0),
                         );
                     }
                 }

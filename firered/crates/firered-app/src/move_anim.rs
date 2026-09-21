@@ -416,78 +416,176 @@ pub struct SpawnRecord {
     pub default_lifetime: bool,
 }
 
-/// Port of the decomp's software palette fade singleton
-/// (palette.c BeginNormalPaletteFade / UpdateNormalPaletteFade).
-/// `update()` is one UpdatePaletteFade call: the engine runs it once per
-/// frame; Begin itself runs the first call immediately.
-struct PaletteFade {
-    delay: i32,
-    delay_counter: i32,
-    y: i32,
-    target: i32,
-    delta_y: i32,
-    obj_toggle: bool,
-    finishing: bool,
-    finishing_counter: i32,
-    active: bool,
+/// `F_PAL_*` (include/constants/battle_anim.h:423-431): the selector a
+/// script's `AnimSimplePaletteBlend` / `AnimTask_BlendColorCycle` hands
+/// `UnpackSelectedBattlePalettes`.  The two partner bits are listed for the
+/// record only — a single battle never selects anything with them.
+pub const F_PAL_BG: i32 = 1 << 0;
+pub const F_PAL_ATTACKER: i32 = 1 << 1;
+pub const F_PAL_TARGET: i32 = 1 << 2;
+pub const F_PAL_ATK_PARTNER: i32 = 1 << 3;
+pub const F_PAL_DEF_PARTNER: i32 = 1 << 4;
+pub const F_PAL_ANIM_1: i32 = 1 << 5;
+pub const F_PAL_ANIM_2: i32 = 1 << 6;
+
+/// The anim background plates' own BG palettes (battle_anim_mons.c:865-866).
+const BG_ANIM_PAL_1: u32 = 8;
+const BG_ANIM_PAL_2: u32 = 9;
+
+/// `UnpackSelectedBattlePalettes` (battle_anim_normal.c:320-330) on top of
+/// `GetBattlePalettesMask` (battle_anim_mons.c:1315-1355): the selector's
+/// bits name BG palettes 1-3, each battler's own OBJ palette, and the two
+/// anim background plates' BG palettes 8/9.  The partner bits ask
+/// `IsBattlerSpriteVisible` about a partner who does not exist in a single
+/// battle — the port has no doubles animation at all, so they select nothing
+/// (docs/regression-m875 §8).
+pub fn unpack_selected_palettes(selector: i32, attacker: u8, target: u8) -> u32 {
+    let mut mask = 0u32;
+    if selector & F_PAL_BG != 0 {
+        // "Palettes 1, 2, and 3"
+        mask |= 0xE;
+    }
+    if selector & F_PAL_ATTACKER != 0 {
+        mask |= 1 << (16 + attacker as u32);
+    }
+    if selector & F_PAL_TARGET != 0 {
+        mask |= 1 << (16 + target as u32);
+    }
+    if selector & F_PAL_ANIM_1 != 0 {
+        mask |= 1 << BG_ANIM_PAL_1;
+    }
+    if selector & F_PAL_ANIM_2 != 0 {
+        mask |= 1 << BG_ANIM_PAL_2;
+    }
+    mask
 }
 
-impl PaletteFade {
-    /// BeginNormalPaletteFade (including its immediate UpdatePaletteFade).
-    fn new(delay: i32, start: i32, target: i32) -> PaletteFade {
-        let mut delta_y = 2i32;
-        let mut delay = delay;
-        if delay < 0 {
-            delta_y += -delay;
-            delay = 0;
+/// A script's `blendColor` as the 5-bit channels `BlendPalette` mixes toward:
+/// `gPaletteFade.blendColor` is a raw RGB555 word, the scripts' own
+/// `RGB_BLACK` / `RGB_WHITE` and everything between.
+fn rgb555_target(color: i32) -> [i32; 3] {
+    let c = color as u32 & 0x7FFF;
+    [
+        (c & 0x1F) as i32,
+        ((c >> 5) & 0x1F) as i32,
+        ((c >> 10) & 0x1F) as i32,
+    ]
+}
+
+/// The animation scripts' own `gPaletteFade` (M875): M862's walk — the two
+/// banks a frame apart, which is what a renderer reads — plus the two things
+/// only a *script's* `BeginNormalPaletteFade` carries, the palette mask
+/// `UnpackSelectedBattlePalettes` unpacked from the sprite's arg 0 and the
+/// RGB555 `blendColor` of its arg 4.
+#[derive(Clone, Copy, Debug)]
+pub struct ScriptFade {
+    walk: crate::fade::PaletteFade,
+    /// `gPaletteFade_selectedPalettes`: bits 0-15 are the BG palettes, bits
+    /// 16+ the OBJ ones (`GetBattlePalettesMask`).
+    mask: u32,
+    /// The raw `blendColor` as 5-bit channels.
+    target5: [i32; 3],
+    /// The `F_PAL_*` selector itself, for the debug state and the notes.
+    pub selector: i32,
+}
+
+impl ScriptFade {
+    fn begin(
+        selector: i32,
+        delay: i32,
+        start: i32,
+        target: i32,
+        color: i32,
+        obj_first: bool,
+        attacker_is_player: bool,
+    ) -> ScriptFade {
+        let attacker = if attacker_is_player { 0 } else { 1 };
+        let target5 = rgb555_target(color);
+        ScriptFade {
+            walk: crate::fade::PaletteFade::begin_target5(
+                delay,
+                start.clamp(0, 16) as u8,
+                target.clamp(0, 16) as u8,
+                target5,
+                obj_first,
+            ),
+            mask: unpack_selected_palettes(selector, attacker, 1 - attacker),
+            target5,
+            selector,
         }
-        let mut f = PaletteFade {
-            delay,
-            delay_counter: delay,
-            y: start,
-            target,
-            delta_y,
-            obj_toggle: false,
-            finishing: false,
-            finishing_counter: 0,
-            active: true,
-        };
-        f.update();
-        f
     }
 
-    fn update(&mut self) {
-        if !self.active {
-            return;
-        }
-        if self.finishing {
-            // IsSoftwarePaletteFadeFinishing: 5 calls later active clears.
-            if self.finishing_counter == 4 {
-                self.active = false;
-            } else {
-                self.finishing_counter += 1;
-            }
-            return;
-        }
-        if !self.obj_toggle {
-            if self.delay_counter < self.delay {
-                self.delay_counter += 1;
-                return;
-            }
-            self.delay_counter = 0;
-        }
-        self.obj_toggle = !self.obj_toggle;
-        if !self.obj_toggle {
-            // y steps only on the pass after the OBJ one, by delta_y units.
-            if self.y == self.target {
-                self.finishing = true;
-            } else if self.y < self.target {
-                self.y = (self.y + self.delta_y).min(self.target);
-            } else {
-                self.y = (self.y - self.delta_y).max(self.target);
-            }
+    fn active(&self) -> bool {
+        self.walk.active()
+    }
+
+    /// What the **battle background**'s own palettes carry (BG 1-3, the `0xE`
+    /// `F_PAL_BG` selects); 0 when the script did not name them.
+    pub fn field_coeff(&self) -> u8 {
+        if self.mask & 0xE != 0 {
+            self.walk.bg_coeff()
+        } else {
+            0
         }
     }
+
+    /// What the **anim background plates** carry (BG palettes 8/9, the
+    /// `F_PAL_ANIM_1` / `F_PAL_ANIM_2` bits).
+    pub fn plates_coeff(&self) -> u8 {
+        if self.mask & ((1 << BG_ANIM_PAL_1) | (1 << BG_ANIM_PAL_2)) != 0 {
+            self.walk.bg_coeff()
+        } else {
+            0
+        }
+    }
+
+    /// What a **battler's own mon picture** carries: OBJ palette 16 + the
+    /// battler's id (0 = the player's, 1 = the foe's).
+    pub fn battler_coeff(&self, battler: usize) -> u8 {
+        if self.mask & (1 << (16 + battler.min(3) as u32)) != 0 {
+            self.walk.obj_coeff()
+        } else {
+            0
+        }
+    }
+
+    /// The 5-bit colour the fade mixes toward.
+    pub fn target5(&self) -> [i32; 3] {
+        self.target5
+    }
+}
+
+/// The scripts' `BeginNormalPaletteFade` (M875): the ROM's own
+/// `gPaletteFade` singleton, so a begin while one is already active is a
+/// no-op — `palette.c:151-190` returns `FALSE` and whoever asked keeps
+/// waiting on the fade that is already running.
+fn begin_script_fade(
+    slot: &mut Option<ScriptFade>,
+    selector: i32,
+    delay: i32,
+    start: i32,
+    target: i32,
+    color: i32,
+    attacker_is_player: bool,
+) {
+    if slot.as_ref().is_some_and(|f| f.active()) {
+        return;
+    }
+    // `gPaletteFade.objPaletteToggle` is a ROM-wide singleton: a fade that
+    // begins after an earlier one is done opens on the half that one's last
+    // pass left (`PaletteFade::next_is_bg`).  The animation's *first* fade
+    // opens on the BG half — the ROM's own String Shot frames say so (the
+    // field takes its first step on the BG pass, docs/regression-m875 §3).
+    let obj_first = slot.is_some_and(|f| !f.walk.next_is_bg());
+    *slot = Some(ScriptFade::begin(
+        selector,
+        delay,
+        start,
+        target,
+        color,
+        obj_first,
+        attacker_is_player,
+    ));
 }
 
 /// Task_FadeToBg: a hardware fade to black (16 units), the bg swap, a fade
@@ -665,7 +763,7 @@ impl BattlerAnchor {
 /// singleton, the two battler anchors, and the sprite list a task creates
 /// into (decomp tasks call `CreateSprite` mid-life).
 struct AnimCtx<'a> {
-    fade: &'a mut Option<PaletteFade>,
+    fade: &'a mut Option<ScriptFade>,
     /// The hardware fade singleton (a second slot: no animation drives both
     /// at once, and the decomp's `mode` field would be the only difference).
     hw_fade: &'a mut Option<HwFade>,
@@ -682,7 +780,7 @@ struct AnimCtx<'a> {
 
 impl AnimCtx<'_> {
     fn fade_active(&self) -> bool {
-        self.fade.as_ref().is_some_and(|f| f.active)
+        self.fade.as_ref().is_some_and(|f| f.active())
     }
 
     /// The anchor a script-side id names (ANIM_ATTACKER / ANIM_TARGET).
@@ -1613,6 +1711,10 @@ enum TaskMachine {
         initial: i32,
         target: i32,
         delay: i32,
+        /// The `F_PAL_*` selector and `blendColor` every cycle's
+        /// `BeginNormalPaletteFade` carries (M875).
+        selector: i32,
+        color: i32,
     },
     Fixed { total: u32, age: u32 },
     /// AnimTask_SlideOffScreen: slides args[0]'s battler by `speed` px a
@@ -1774,6 +1876,8 @@ impl TaskMachine {
                 initial,
                 target,
                 delay,
+                selector,
+                color,
             } => {
                 if ctx.fade_active() {
                     return true;
@@ -1787,7 +1891,15 @@ impl TaskMachine {
                     (*initial, *target)
                 };
                 let to = if *cycles_left == 1 { 0 } else { to };
-                *ctx.fade = Some(PaletteFade::new(*delay, from, to));
+                begin_script_fade(
+                    ctx.fade,
+                    *selector,
+                    *delay,
+                    from,
+                    to,
+                    *color,
+                    ctx.attacker_slot == 0,
+                );
                 *restore = !*restore;
                 *cycles_left -= 1;
                 true
@@ -1863,8 +1975,9 @@ pub struct MoveAnim<'a> {
     target_is_player: bool,
     /// Most recent loadspritegfx tag (sprite colour keying).
     cur_tag: i32,
-    /// The gPaletteFade singleton; software blends bind to it.
-    palette_fade: Option<PaletteFade>,
+    /// The gPaletteFade singleton; software blends bind to it (and, from
+    /// M875, the battle's draw reads its mask and coefficient off it).
+    palette_fade: Option<ScriptFade>,
     /// `gPaletteFade` with mode HARDWARE_FADE (AnimTask_HardwarePaletteFade).
     pub hw_fade: Option<HwFade>,
     /// The two battlers' species, [player, enemy] — what the anchor model's
@@ -2047,6 +2160,16 @@ impl<'a> MoveAnim<'a> {
     /// `invisible`/`visible` state per battler: (enemy, player).
     pub fn mon_hidden(&self) -> (bool, bool) {
         (self.hidden[0], self.hidden[1])
+    }
+
+    /// The animation's own palette fade while a script has one up (M875):
+    /// the battle draw reads the mask and the two banks' coefficients off it
+    /// (`ScriptFade::field_coeff` / `plates_coeff` / `battler_coeff`).  The
+    /// fade stays up — and keeps the last coefficient the walk carried —
+    /// until the script begins another one, exactly as `gPlttBufferFaded`
+    /// does in the ROM.
+    pub fn script_fade(&self) -> Option<ScriptFade> {
+        self.palette_fade
     }
 
     /// Whether an `invisible`/`visible` argument (ANIM_ATTACKER/ANIM_TARGET)
@@ -2251,7 +2374,7 @@ impl<'a> MoveAnim<'a> {
     fn tick_tasks(&mut self) {
         // gPaletteFade singleton (UpdatePaletteFade, once per frame).
         if let Some(f) = &mut self.palette_fade {
-            f.update();
+            f.walk.tick();
         }
         // The hardware fade advances on its own schedule (see HwFade::tick).
         if let Some(f) = &mut self.hw_fade {
@@ -3028,11 +3151,17 @@ impl<'a> MoveAnim<'a> {
             "gFlashingHitSplatSpriteTemplate" => SpriteMachine::Fixed { total: 13, age: 0 },
             // AnimSimplePaletteBlend: bound to the fade singleton.
             "gSimplePaletteBlendSpriteTemplate" => {
-                if self.palette_fade.is_none() {
-                    // BeginNormalPaletteFade (returns FALSE when busy —
-                    // the sprite then binds to the ongoing fade).
-                    self.palette_fade = Some(PaletteFade::new(arg(1), arg(2), arg(3)));
-                }
+                // BeginNormalPaletteFade (returns FALSE when busy — the
+                // sprite then binds to the ongoing fade).
+                begin_script_fade(
+                    &mut self.palette_fade,
+                    arg(0),
+                    arg(1),
+                    arg(2),
+                    arg(3),
+                    arg(4),
+                    self.attacker_is_player,
+                );
                 SpriteMachine::FadeBound
             }
             // AnimComplexPaletteBlend: delay/numBlends toggle machine.
@@ -3549,10 +3678,19 @@ impl<'a> MoveAnim<'a> {
         } else if name.starts_with("AnimTask_BlendColorCycle") {
             // Init ran Begin(0→target) and set tRestoreBlend; the loop
             // begins the remaining cycles, the last one targeting 0.
+            // `BlendColorCycle` unpacks args[0] itself and hands
+            // args[1]/args[3]/args[4]/args[5] over as the fade's own
+            // (battle_anim_normal.c:434-445).
             let cycles = arg(2).max(0) as u32;
-            if self.palette_fade.as_ref().is_none_or(|f| !f.active) {
-                self.palette_fade = Some(PaletteFade::new(arg(1), 0, arg(4)));
-            }
+            begin_script_fade(
+                &mut self.palette_fade,
+                arg(0),
+                arg(1),
+                0,
+                arg(4),
+                arg(5),
+                self.attacker_is_player,
+            );
             (
                 TaskMachine::ColorCycle {
                     cycles_left: cycles.saturating_sub(1),
@@ -3560,6 +3698,8 @@ impl<'a> MoveAnim<'a> {
                     initial: arg(3),
                     target: arg(4),
                     delay: arg(1),
+                    selector: arg(0),
+                    color: arg(5),
                 },
                 0,
             )
@@ -4508,6 +4648,126 @@ mod tests {
         assert_eq!(frames, 15);
     }
 
+    /// M875 / `UnpackSelectedBattlePalettes` (battle_anim_normal.c:320-330):
+    /// the selector's bits name BG palettes 1-3, each battler's *own* OBJ
+    /// palette (16 + the battler's id) and the two anim background plates'
+    /// BG palettes 8/9.  The two partner bits select nothing at all: what
+    /// they ask is `IsBattlerSpriteVisible(partner)` about a partner a single
+    /// battle does not have.
+    #[test]
+    fn unpack_selected_palettes_is_the_decomps_bitfield() {
+        assert_eq!(unpack_selected_palettes(F_PAL_BG, 0, 1), 0xE, "palettes 1-3");
+        // The battler bits follow the *script's* attacker/target, not a fixed
+        // side: the same selector names a different OBJ palette when the foe
+        // is the one attacking.
+        assert_eq!(unpack_selected_palettes(F_PAL_ATTACKER, 0, 1), 1 << 16);
+        assert_eq!(unpack_selected_palettes(F_PAL_ATTACKER, 1, 0), 1 << 17);
+        assert_eq!(unpack_selected_palettes(F_PAL_TARGET, 0, 1), 1 << 17);
+        assert_eq!(unpack_selected_palettes(F_PAL_TARGET, 1, 0), 1 << 16);
+        assert_eq!(unpack_selected_palettes(F_PAL_ANIM_1, 0, 1), 1 << 8);
+        assert_eq!(unpack_selected_palettes(F_PAL_ANIM_2, 0, 1), 1 << 9);
+        assert_eq!(
+            unpack_selected_palettes(F_PAL_ATK_PARTNER | F_PAL_DEF_PARTNER, 0, 1),
+            0,
+            "a single battle has no partner to show"
+        );
+        assert_eq!(
+            unpack_selected_palettes(
+                F_PAL_BG | F_PAL_ATTACKER | F_PAL_TARGET | F_PAL_ANIM_1 | F_PAL_ANIM_2,
+                0,
+                1
+            ),
+            0xE | (1 << 16) | (1 << 17) | (1 << 8) | (1 << 9)
+        );
+    }
+
+    /// M875: what a script's fade does once it is up.  The selector decides
+    /// *which* layers move (String Shot's `F_PAL_BG` alone leaves the mon
+    /// pictures and every object alone), and the coefficient that lands
+    /// *stays* — the ROM's `gPlttBufferFaded` is not restored when the walk
+    /// ends, it is what the field carries until the script's next
+    /// `BeginNormalPaletteFade` blends it back.
+    #[test]
+    fn a_script_fade_names_its_layers_and_keeps_its_coefficient() {
+        // F_PAL_TARGET with the player attacking: the foe's own OBJ palette.
+        let d = db(
+            r#"{"E":[["createsprite","gSimplePaletteBlendSpriteTemplate",0,5,4,2,0,16,0],["waitforvisualfinish"],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut most = 0;
+        let mut frames = 0;
+        while !a.is_done() && frames < 200 {
+            a.tick();
+            frames += 1;
+            let Some(f) = a.script_fade() else { continue };
+            assert_eq!(f.field_coeff(), 0, "F_PAL_TARGET does not name BG 1-3");
+            assert_eq!(f.plates_coeff(), 0, "nor the anim plates");
+            assert_eq!(f.battler_coeff(0), 0, "nor the player's own palette");
+            assert_eq!(f.target5(), [0, 0, 0], "RGB_BLACK is the scripts' 0");
+            most = most.max(f.battler_coeff(1));
+        }
+        assert_eq!(most, 16, "the foe's picture takes the whole blend");
+        // The script is held by the fade-binding sprite until the walk lands,
+        // and the sprite's death does not take the coefficient with it: the
+        // battle reads the *last* pass off the singleton afterwards.
+        let f = a.script_fade().expect("the singleton outlives its sprite");
+        assert!(!f.active());
+        assert_eq!(f.battler_coeff(1), 16, "the blend stays where it landed");
+        assert!(a.is_done());
+    }
+
+    /// M875: the script fade's own cadence, which is the ROM's own String
+    /// Shot frames (docs/regression-m875: a `M857_SHOT` per-frame dump shows
+    /// the field at 2, 4, 6, 8 and 9 exactly four frames apart).  The walk
+    /// takes its first call from `BeginNormalPaletteFade` itself, the BG
+    /// bank steps a unit every fourth call with delay 2, and the OBJ bank
+    /// trails the BG one step behind (`PaletteFade::obj_coeff`).
+    #[test]
+    fn a_script_fade_steps_its_bg_bank_every_fourth_call() {
+        // delay 2, 0 → 9, RGB_BLACK, F_PAL_BG | F_PAL_TARGET (so both banks
+        // are readable at once).
+        let d = db(
+            r#"{"E":[["createsprite","gSimplePaletteBlendSpriteTemplate",0,5,5,2,0,9,0],["waitforvisualfinish"],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut series: Vec<(u32, u8, u8)> = Vec::new();
+        while !a.is_done() && a.frame < 200 {
+            a.tick();
+            if let Some(f) = a.script_fade() {
+                series.push((a.frame, f.field_coeff(), f.battler_coeff(1)));
+            }
+        }
+        // Every coefficient change of the BG bank, relative to the first one.
+        let mut changes: Vec<(u32, u8)> = Vec::new();
+        let mut last = None;
+        for (frame, bg, _) in &series {
+            if Some(*bg) != last {
+                changes.push((*frame, *bg));
+                last = Some(*bg);
+            }
+        }
+        let start = changes[0].0;
+        let spread: Vec<(u32, u8)> = changes
+            .iter()
+            .map(|(frame, coeff)| (frame - start, *coeff))
+            .collect();
+        assert_eq!(
+            spread,
+            vec![(0, 0), (4, 2), (8, 4), (12, 6), (16, 8), (20, 9)],
+            "the BG bank steps two units every fourth call and lands on 9"
+        );
+        // The OBJ bank never leads the BG one and never trails by more than
+        // one step (the same relationship M862's own tests pin).
+        assert!(
+            series.iter().any(|(_, bg, obj)| bg > obj),
+            "the two banks are one step apart in between"
+        );
+        for (_, bg, obj) in &series {
+            assert!(bg >= obj, "the OBJ bank never leads: {series:?}");
+            assert!(bg - obj <= 2, "and never trails by more than a step");
+        }
+    }
+
     #[test]
     fn bg_fade_does_not_block_visual_finish_but_blocks_waitbg() {
         // Task_FadeToBg is outside gAnimVisualTaskCount: waitforvisualfinish
@@ -5417,12 +5677,21 @@ mod tests {
     /// twelve notes hold the animation to 163 frames (the instant rainbow
     /// tasks alone had left it at 114 while the notes' 25-frame default
     /// could not reach the ROM's 220).
+    ///
+    /// M875: 180 now — the script's *closing* fade-back
+    /// (`createsprite gSimplePaletteBlendSpriteTemplate … F_PAL_BG, 4, 4, 0`)
+    /// used to be ignored (the port only began a fade when the singleton had
+    /// never been used, so the reverse blend found the slot filled and the
+    /// sprite that bound to it died at once); with the singleton modelled the
+    /// way `BeginNormalPaletteFade` works — a begin is a no-op only while a
+    /// fade is *active* — the close runs and `waitforvisualfinish` waits it
+    /// out, which is what the ROM's own script does.
     #[test]
     fn grass_whistle_runs_its_notes_out() {
         let db = MoveAnimsDb::shared();
         let mut anim = MoveAnim::new(db, "GRASS_WHISTLE", true, false, 0).unwrap();
         let (frames, _) = run(&mut anim, 2000);
-        assert_eq!(frames, 163);
+        assert_eq!(frames, 180);
         assert!(
             anim.sprites.is_empty(),
             "every note must have flown off screen"
