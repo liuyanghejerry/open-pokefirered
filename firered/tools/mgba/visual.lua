@@ -40,6 +40,11 @@
 -- evolution (the same decrypt/re-encrypt dance; the EVOLUTION scene's own
 -- fixture, M863).
 --
+-- `set_hp <slot> <hp>` writes a party mon's *current* HP (the unencrypted
+-- half of the party struct, +0x56; `gPlayerParty` = 0x02024284).  The ITEM
+-- scene's fixture (M868): the lab battle never hurts CHARMANDER (the
+-- tutorial's own guards), so a healing item would have nothing to heal.
+--
 -- HOW TO RUN (headless, see tools/mgba/headless.c):
 --   /tmp/mgba-headless <rom.gba> tools/mgba/visual.lua   (cwd = tools/mgba)
 -- Sidecar `visual_script.txt` (cwd): line 1 = scenario script path,
@@ -100,6 +105,17 @@ local function save_block1()
     end
   end
   error("bag_item: no plausible gSaveBlock1Ptr (see visual_oracle.py's ROM setup)")
+end
+
+local function set_hp(slot, hp)
+  local s = tonumber(slot) or error("set_hp: slot required")
+  local v = tonumber(hp) or error("set_hp: hp required")
+  local base = 0x02024284 + s * 0x64
+  local max = read16(base + 0x58)
+  if v > max then v = max end
+  local before = read16(base + 0x56)
+  emu:write16(base + 0x56, v)
+  emit(string.format("set_hp slot %d %d -> %d (max %d)", s, before, v, max))
 end
 
 local function bag_item(spec, qty)
@@ -355,6 +371,8 @@ for line in f:lines() do
       emit(trimmed)
     elseif cmd == "bag_item" then
       bag_item(a, b)
+    elseif cmd == "set_hp" then
+      set_hp(a, b)
     elseif cmd == "party_copy" then
       party_copy()
     elseif cmd == "set_move" then

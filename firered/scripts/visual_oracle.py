@@ -179,6 +179,36 @@ MOVE_ANIM4_LABEL = "Move_WATER_GUN"
 MOVE_ANIM4_FRAME = 44
 MOVE_ANIM4_PRESS_OFFSET = 119
 MOVE_ANIM4_MOVES = ["WATER_GUN", "GROWL"]
+# M868's in-battle item scene: the battle BAG -> SUPER POTION -> USE -> the
+# party screen's own "Use on which POKéMON?" -> the mon -> the box's HP crawl
+# (`Task_PartyMenuModifyHP`, one point a frame) -> "…'s HP was restored by
+# {n} point(s)."  The ROM's fixture is `bag_item 22 5` (a SUPER POTION: the
+# lab battle's tutorial prints its own Oak line for a *POTION* —
+# `CompleteWhenChoseItem`'s ITEM_POTION branch, battle_controller_oak_old_man.c:
+# 389-395) plus `set_hp 0 8`: the tutorial keeps CHARMANDER untouched (its
+# `accuracycheck`/`critcalc` guards, battle_script_commands.c:1007-1014), so
+# without the poke a healing item would find nothing to heal.  The port's
+# twins are `give_item` + `give_pokemon`'s own `hp` field.
+# The scene is *wired* (`rom_use_potion_scene_lines` + the port drive below)
+# but **not registered**: the two drives land on different states (the ROM's
+# 12-tap page walks past the restore line into the foe's turn; the port's is
+# still on the action menu), and converging them — the party screen's Oak
+# voiceover page, the crawl's frame alignment, the band's typed line — did not
+# fit this round.  docs/regression-m868/notes.md carries the ROM's own frame
+# map (the party screen, the 1 HP/frame crawl, the restored-HP line) and the
+# numbers from this first pairing.
+MOVE_ITEM_SCENE = "battle_use_potion"
+MOVE_ITEM_LABEL = "SUPER_POTION"
+# ITEM_SUPER_POTION (include/constants/items.h:26).
+MOVE_ITEM_ID = 22
+MOVE_ITEM_HP = 8
+# The ROM's own framing: the drive walks the action menu to BAG, the row's
+# menu to USE and the party screen's Oak voiceover out (eleven A taps at the
+# printer's own cadence, then the pick), and the shot waits the crawl + the
+# restored-HP line out — the state both sides can hold still (the line waits
+# for a press, `Task_ClosePartyMenuAfterText`).
+MOVE_ITEM_PICK_TAPS = 12
+MOVE_ITEM_SETTLE = 200
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
@@ -795,6 +825,35 @@ def rom_move_anim_watergun_scene_lines(state, png, anim_frame):
     return lines[:1] + ["set_move 0 55 25"] + lines[1:] + [
         "hold A 4",                  # pick the first move (WATER GUN)
         f"wait {MOVE_ANIM4_PRESS_OFFSET + anim_frame}",
+        "shot " + str(png),
+    ]
+
+
+def rom_use_potion_scene_lines(state, png):
+    """M868's in-battle item chain: the battle drive (the cut-scene paged to
+    the action menu) plus the fixtures, then RIGHT into BAG, the row's A menu
+    ("SUPER POTION is selected." over USE/CANCEL), USE, the party screen (the
+    tutorial's Oak voiceover is *first* there — `EnterPartyFromItemMenuInBattle`
+    sets `FIRST_BATTLE_MSG_FLAG_PARTY_MENU` after it, so this is a one-time
+    page), the pick, and the heal: the box's HP crawls a point a frame and the
+    restored-HP line follows.  The shot waits both out, on the state the line
+    parks in (`{PAUSE_UNTIL_PRESS}`)."""
+    lines = rom_battle_scene_lines(state, png, png)[:-4]
+    # Fixtures come after the state load (a savestate restores the party and
+    # the bag) and before the battle starts (the engine copies the party into
+    # gBattleMons once, when the battle begins).
+    return lines[:1] + [
+        f"bag_item {MOVE_ITEM_ID} 5",
+        f"set_hp 0 {MOVE_ITEM_HP}",
+    ] + lines[1:] + [
+        "hold RIGHT 4", "wait 30",        # the action menu: FIGHT -> BAG
+        "hold A 4", "wait 90",            # the bag page
+        "hold A 4", "wait 40",            # the row's menu (USE / CANCEL)
+        "hold A 4", "wait 150",           # USE -> the party screen + voiceover
+        *[x for _ in range(MOVE_ITEM_PICK_TAPS - 1)
+          for x in ("hold A 4", "wait 120")],
+        "hold A 4",                       # the pick (the mon's own row)
+        f"wait {MOVE_ITEM_SETTLE}",
         "shot " + str(png),
     ]
 
@@ -1572,6 +1631,9 @@ def rom_scene(work, shots, scene, mgba):
         run_rom_script(work, rom_move_anim_growl_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
             MOVE_ANIM2_FRAME), f"rom_{scene}", mgba)
+    elif scene == "battle_use_potion":
+        run_rom_script(work, rom_use_potion_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", png), f"rom_{scene}", mgba)
     elif scene == "battle_move_anim_watergun":
         run_rom_script(work, rom_move_anim_watergun_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
@@ -1669,7 +1731,7 @@ def wait_party_icon_age(g, age=PARTY_ICON_CAPTURE_AGE, max_frames=400):
     raise AssertionError(f"the party page never reached icon age {age}")
 
 
-def rust_walk_into_rival_battle(g, moves=None):
+def rust_walk_into_rival_battle(g, moves=None, hp=None):
     """The Oak's-lab rival battle's own way in (M857, shared by M859): the
     savestate's story state as two var writes — the real starter scene's
     `VAR_STARTER_MON` (2 = CHARMANDER) and the lab's own
@@ -1713,6 +1775,10 @@ def rust_walk_into_rival_battle(g, moves=None):
     )
     if moves is not None:
         give["moves"] = moves
+    if hp is not None:
+        # M868's item scene: the starter is handed out hurt so a healing item
+        # has something to heal (the ROM's twin is the `set_hp` fixture).
+        give["hp"] = hp
     g.cmd(**give)
     g.cmd(cmd="set_flag", name="starter_chosen", value=True)
     g.step(30)
@@ -1731,14 +1797,14 @@ def rust_walk_into_rival_battle(g, moves=None):
     g.wait("battle", 300)
 
 
-def rust_enter_rival_battle(g, shots, pngs, capture_sendout, moves=None):
+def rust_enter_rival_battle(g, shots, pngs, capture_sendout, moves=None, hp=None):
     """Drive a *fresh* battle to the rival's action menu (M583/M584):
     `rust_walk_into_rival_battle`'s injection and walk-on row, then real
     inputs paging the intro down to the menu.  Each move-animation scene gets
     its own battle so both start from the savestate's state (full HP);
     running them as consecutive turns of one battle would compare different
     HP bars."""
-    rust_walk_into_rival_battle(g, moves=moves)
+    rust_walk_into_rival_battle(g, moves=moves, hp=hp)
     # Indoor terrain (battle_bg.c: gym/lab interiors share the
     # indoor background) — pinned so a terrain regression is loud.
     require(g.st()["battle"]["terrain"] == BATTLE_TERRAIN_INDOOR,
@@ -3037,6 +3103,42 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             pngs["battle_move_anim_sting"] = png
         finally:
             g3.close()
+    if "battle_use_potion" in scenes:
+        # M868's in-battle item chain on the port: the same battle, a SUPER
+        # POTION in the bag (`give_item`, the twin of the ROM's `bag_item`) and
+        # the Charmander hurt the same way (`give_pokemon`'s own `hp`).  The
+        # drive walks BAG -> the row's A menu -> USE -> the party screen's
+        # "Use on which POKéMON?" -> the mon; the shot waits the HP crawl out
+        # (the party row is the debug state's own `party`) plus the port's beat
+        # for the restored-HP line.
+        g6 = Game()
+        try:
+            rust_enter_rival_battle(g6, shots, pngs, False, hp=MOVE_ITEM_HP)
+            g6.cmd(cmd="give_item", item=MOVE_ITEM_LABEL, qty=5)
+            g6.tap("right")       # the action menu: FIGHT -> BAG
+            g6.step(20)
+            g6.tap("a")           # open the bag
+            g6.step(40)
+            g6.tap("a")           # the row's A menu
+            g6.step(20)
+            g6.tap("a")           # USE
+            g6.step(60)
+            g6.tap("a")           # the mon on the party screen
+            # Wait the crawl out: the lead's HP reaching its max is the cue the
+            # restored-HP line follows.
+            for _ in range(600):
+                st = g6.st()
+                b = st.get("battle") or {}
+                lead = (st.get("party") or [{}])[0]
+                if b.get("phase") == "bag" and lead.get("hp") == lead.get("max"):
+                    break
+                g6.step(1)
+            g6.step(120)
+            png = shots / "ours_battle_use_potion.png"
+            g6.cmd(cmd="capture_frame", path=str(png))
+            pngs["battle_use_potion"] = png
+        finally:
+            g6.close()
     if "battle_move_anim_watergun" in scenes:
         # M866's Water Gun frame, on its own fresh battle like the other two
         # move scenes: the starter is handed WATER GUN in slot 1 (the ROM-side

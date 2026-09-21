@@ -11494,7 +11494,14 @@ money: 3000,
                 "trainer": b.trainer_name,
                 "terrain": b.terrain,
                 "pic": b.trainer_pic.clone(),
-                "msg": b.message.join(" | "),
+                // The box's line(s) flattened for the harness's own checks
+                // (M868: the item party screen's band line is the box while it
+                // is up, so the heal's "…restored by {n} point(s)." shows here
+                // too).
+                "msg": b
+                    .item_party_line
+                    .clone()
+                    .unwrap_or_else(|| b.message.join(" | ")),
                 // The send-out's clock (docs/regression-m420): null until the
                 // greeting is paged, then the frame count of its timeline.
                 "sendout": b.sendout_t,
@@ -11508,8 +11515,14 @@ money: 3000,
                 })),
                 // The message box's current page (the battle's own text), so a
                 // scene can see *when* it is up relative to the animation
-                // (docs/regression-m685).
-                "message": b.message,
+                // (docs/regression-m685).  While the item's party screen is up
+                // its own band line is what the box shows instead (M868: the
+                // heal's "…'s HP was restored by {n} point(s)." lives there).
+                "message": b
+                    .item_party_line
+                    .clone()
+                    .map(|line| vec![line])
+                    .unwrap_or_else(|| b.message.clone()),
             });
         }
         if let Some(d) = &self.double_battle {
@@ -12060,6 +12073,9 @@ money: 3000,
                 mon
             }
         };
+        if let Some(hp) = meta.hp {
+            mon.hp = hp.min(mon.max_hp);
+        }
         if meta.egg {
             mon.is_egg = true;
             mon.egg_steps = meta
@@ -31262,6 +31278,7 @@ mod tests {
             met_level: Some(5),
             ot_id: Some(11291),
             exp: None,
+            hp: None,
         };
         let ivs = Some(vec![22, 13, 14, 20, 6, 22]);
         g.debug_give_pokemon("CHARMANDER", 6, None, ivs, meta)
@@ -31381,6 +31398,14 @@ mod tests {
     fn run_battle_to_completion(g: &mut FireRedGame) {
         let mut input = InputState::new();
         for i in 0..2000 {
+            if i % 250 == 0 {
+                if let Some(b) = g.battle.as_ref() {
+                    eprintln!(
+                        "frame {i}: over={} enemy={}/{} player={}/{}",
+                        b.is_over(), b.enemy.hp, b.enemy.max_hp, b.player.hp, b.player.max_hp
+                    );
+                }
+            }
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -31979,6 +32004,14 @@ mod tests {
         let hp_before = g.battle.as_ref().map(|b| b.player.hp).unwrap_or(999);
         assert_eq!(g.bag.count("POTION"), 3);
         battle_bag_use(&mut g, "POTION");
+        // M868: the battle bag hands the item to the party screen, which asks
+        // which mon; the pick then crawls the box's HP one point a frame
+        // (`Task_PartyMenuModifyHP`, party_menu.c:1674-1690) and leaves the
+        // restored-HP line up for a press.
+        press(&mut g, GbButton::A);              // pick the lead
+        for _ in 0..40 {
+            idle_frames(&mut g, 1);              // the crawl lands
+        }
         finish_turn(&mut g);
         let hp_after = g.battle.as_ref().map(|b| b.player.hp).unwrap_or(999);
         assert!(hp_after > hp_before, "potion must heal ({hp_before} -> {hp_after})");

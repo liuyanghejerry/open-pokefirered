@@ -309,6 +309,9 @@ pub struct MonMeta {
     pub egg: bool,
     /// The egg's remaining cycles (the species' eggCycles by default).
     pub egg_cycles_left: Option<u16>,
+    /// M868: start the mon hurt — the item scene's fixture (the lab battle
+    /// never hurts CHARMANDER, so a healing item would have nothing to heal).
+    pub hp: Option<u16>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]

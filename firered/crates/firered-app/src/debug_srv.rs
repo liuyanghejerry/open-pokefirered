@@ -74,6 +74,11 @@ pub enum GameDebugCommand {
         /// the level's own band start.
         #[serde(default)]
         exp: Option<u32>,
+        /// M868: hand the mon out hurt (the item scene's fixture — the lab
+        /// battle never hurts CHARMANDER, so a healing item would have
+        /// nothing to heal). `None` = full HP.
+        #[serde(default)]
+        hp: Option<u16>,
         /// Mint an unhatched EGG (`MON_DATA_IS_EGG`) instead of a live mon:
         /// the summary shows its own page and it hatches after
         /// `MON_DATA_EGG_CYCLE_COUNTER` steps. `cycles_left` seeds that
@@ -379,6 +384,7 @@ impl FireRedGame {
                 exp,
                 egg,
                 egg_cycles_left,
+                hp,
             }) => {
                 let meta = firered_data::pokedex::MonMeta {
                     ot_name,
@@ -388,6 +394,7 @@ impl FireRedGame {
                     exp,
                     egg: egg.unwrap_or(false),
                     egg_cycles_left,
+                    hp,
                 };
                 match self.debug_give_pokemon(&species, level, moves, ivs, meta) {
                     Ok(()) => DebugResponse::ok_with_data(self.debug_server_state()),
