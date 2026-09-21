@@ -35,6 +35,34 @@ pub struct AnimFrame {
     pub vf: bool,
 }
 
+/// One command of an `union AffineAnimCmd` table (include/sprite.h:117-124).
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(tag = "op", rename_all = "lowercase")]
+pub enum AffineOp {
+    /// `AFFINEANIMCMD_FRAME(x, y, rot, dur)`: `dur != 0` adds the scales and
+    /// the rotation to the running state, `dur == 0` *sets* them
+    /// (`ApplyAffineAnimFrame`, src/sprite.c:1327-1340).
+    Frame { x: i32, y: i32, rot: i32, dur: i32 },
+    /// `AFFINEANIMCMD_JUMP(target)`: move the cursor, then apply the frame it
+    /// lands on (`AffineAnimCmd_jump`, :1159-1168).
+    Jump { target: i32 },
+    /// `AFFINEANIMCMD_LOOP(count)`: jump back to this command `count` times
+    /// (`AffineAnimCmd_loop`, :1113-1157).
+    Loop { count: i32 },
+    /// `AFFINEANIMCMD_END`: the table stops (its own `sprite->affineAnimEnded`).
+    End,
+}
+
+/// A template's `.affineAnims`: the decomp table's symbol plus its variants
+/// (one command list each).
+#[derive(Deserialize)]
+pub struct AffineGfx {
+    /// The ROM's table symbol (`gAffineAnims_Droplet`), for the notes and for
+    /// spotting templates that share one.
+    pub table: String,
+    pub variants: Vec<Vec<AffineOp>>,
+}
+
 #[derive(Deserialize)]
 pub struct TemplateGfx {
     pub tag: String,
@@ -52,6 +80,12 @@ pub struct TemplateGfx {
     pub variants: Vec<Vec<AnimFrame>>,
     #[serde(rename = "loop", default)]
     pub loops: bool,
+    /// `affineAnims`: `None` for `gDummySpriteAffineAnimTable` (a one-command
+    /// table whose only command is END — `BeginAffineAnim` refuses those,
+    /// src/sprite.c:1053-1058). Present for the 115 emitted templates whose
+    /// sprites really scale/rotate.
+    #[serde(default)]
+    pub affine: Option<AffineGfx>,
 }
 
 #[derive(Deserialize)]

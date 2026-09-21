@@ -12,10 +12,15 @@ Inputs (DECOMP):
 Outputs (this repo):
   assets/move_anim_gfx.bin      per-tag indexed pixels (1 byte/px, row-major).
   assets/move_anim_sprites.json tag offsets+palettes and per-template
-                                {oam size, anim variants} metadata.
+                                {oam size, anim variants, affine table} metadata.
 
 The Rust side (firered-data::move_anim_gfx) include_bytes!/include_str!s
 both files; battle.rs draws real tiles for AnimSprite instead of motes.
+
+M866 added the `affine` field: each template's `.affineAnims` table — its
+symbol plus the command lists (frame/jump/loop/end), or `null` for
+`gDummySpriteAffineAnimTable` (no affine animation). `--check` re-derives the
+assets and diffs them against the ones on disk instead of writing.
 """
 
 import json
@@ -77,6 +82,7 @@ def parse_templates():
                 "paletteTag": field("paletteTag"),
                 "oam": field("oam"),
                 "anims": field("anims"),
+                "affineAnims": field("affineAnims"),
             }
     return templates
 
@@ -167,7 +173,74 @@ def resolve_anim_table(sym, cache):
     return cache[sym]
 
 
-def main():
+def resolve_affine_table(sym, cache):
+    """affine-table symbol -> (table name, variants) or (None, None) for the
+    dummy table.
+
+    Each variant is the decomp's own command list — `{"op": "frame", x, y,
+    rot, dur}` / `{"op": "jump", target}` / `{"op": "loop", count}` /
+    `{"op": "end"}` — because the runner (`RunSpriteAffineAnim`'s port,
+    crates/firered-app/src/move_anim.rs) walks them command by command:
+    `duration != 0` adds the scales, `duration == 0` *sets* them, `jump`
+    moves the cursor, `loop` jumps back to the matching `loop` command.
+
+    `gDummySpriteAffineAnimTable` is the no-op table (`{ &sDummyAffineAnim }`,
+    whose one command is `AFFINEANIMCMD_END`, src/sprite.c:183): the template
+    answers `None`, which is what keeps "no affine animation" apart from "a
+    one-command one".
+    """
+    if sym is None or "Dummy" in sym:
+        return (None, None)
+    if sym in cache:
+        return cache[sym]
+    files = [f for f in sorted((DECOMP / "src").glob("*.c")) if sym in f.read_text()]
+    for fn in files:
+        text = fn.read_text()
+        m = re.search(
+            re.escape(sym) + r"\[\]\s*=\s*\{(.*?)\n\};", text, re.S)
+        if not m:
+            continue
+        variants = []
+        for ptr in [p.strip().rstrip(",") for p in m.group(1).split("\n")]:
+            ptr = ptr.strip()
+            if not ptr or ptr.startswith("//") or ptr in ("{}", "NULL"):
+                continue
+            ptr = ptr.lstrip("&")
+            vm = re.search(re.escape(ptr) + r"\[\]\s*=\s*\{(.*?)\n\};", text, re.S)
+            if not vm:
+                continue
+            ops = []
+            # `AFFINEANIMCMD_END` is the one command that takes no argument
+            # (its macro is a bare `{.type = AFFINEANIMCMDTYPE_END}`,
+            # include/sprite.h:136), so it needs its own branch: 187 of the
+            # source's tables end with it and dropping them would make the
+            # runner run off the list's end instead of stopping where the
+            # decomp says (`AffineAnimCmd_end`, src/sprite.c:1164-1170).
+            for cm in re.finditer(
+                    r"AFFINEANIMCMD_(FRAME|JUMP|LOOP)\(([^)]*)\)|AFFINEANIMCMD_END\b",
+                    vm.group(1)):
+                kind = cm.group(1)
+                if kind is None:
+                    ops.append({"op": "end"})
+                    break
+                args = [a.strip() for a in cm.group(2).split(",")]
+                if kind == "FRAME":
+                    ops.append({"op": "frame", "x": int(args[0], 0),
+                                "y": int(args[1], 0), "rot": int(args[2], 0),
+                                "dur": int(args[3], 0) if len(args) > 3 else 0})
+                elif kind == "JUMP":
+                    ops.append({"op": "jump", "target": int(args[0], 0)})
+                elif kind == "LOOP":
+                    ops.append({"op": "loop", "count": int(args[0], 0) if args else 0})
+            variants.append(ops)
+        if variants:
+            cache[sym] = (sym, variants)
+            return cache[sym]
+    cache[sym] = (None, None)
+    return cache[sym]
+
+
+def main(check=False):
     used = set()
     db = json.load(open(ROOT / "assets/move_anims.json"))
     labels = db["labels"]
@@ -207,9 +280,10 @@ def main():
         sys.exit("pic table parse failed")
 
     anim_cache = {}
+    affine_cache = {}
     out_templates = {}
     needed_tags = {}
-    missing_tpl, missing_tag, dummy_anims = [], [], 0
+    missing_tpl, missing_tag, dummy_anims, dummy_affine = [], [], 0, 0
     for name in sorted(used):
         info = templates.get(name)
         if info is None or info["tileTag"] is None:
@@ -220,7 +294,9 @@ def main():
         variants, loops = resolve_anim_table(info["anims"], anim_cache)
         if variants is None:
             variants = [[{"off": 0, "dur": 1, "hf": False, "vf": False}]]
-            dummy_anims += 1
+        aff_name, aff_variants = resolve_affine_table(info.get("affineAnims"), affine_cache)
+        if aff_variants is None:
+            dummy_affine += 1
         if tag not in tag_png:
             missing_tag.append((name, tag))
             continue
@@ -231,6 +307,11 @@ def main():
             "blend": oam_blend(info["oam"]),
             "variants": variants,
             "loop": loops,
+            # `affineAnims`: the table's symbol and its command lists, or
+            # `null` for `gDummySpriteAffineAnimTable` (no affine animation at
+            # all — see resolve_affine_table).
+            "affine": (None if aff_variants is None
+                       else {"table": aff_name, "variants": aff_variants}),
         }
         needed_tags.setdefault(tag, tag_png[tag])
 
@@ -273,12 +354,25 @@ def main():
                          "pal": [list(pal[i:i + 3])[:3] for i in range(0, min(len(pal), 16 * 3), 3)]}
         blob += flat
 
-    (ROOT / "assets/move_anim_gfx.bin").write_bytes(bytes(blob))
     meta = {"tile_w": TILE_W, "tags": tags_out, "templates": out_templates}
-    (ROOT / "assets/move_anim_sprites.json").write_text(json.dumps(meta, separators=(",", ":")))
+    payload = (bytes(blob), json.dumps(meta, separators=(",", ":")))
+    if check:
+        bad = 0
+        for path, want in ((ROOT / "assets/move_anim_gfx.bin", payload[0]),
+                           (ROOT / "assets/move_anim_sprites.json",
+                            payload[1].encode())):
+            got = path.read_bytes()
+            if got != want:
+                print(f"DIFF {path}: {len(want)} bytes expected, {len(got)} on disk")
+                bad += 1
+        print("checked" if not bad else f"{bad} differing")
+        return 1 if bad else 0
+    (ROOT / "assets/move_anim_gfx.bin").write_bytes(payload[0])
+    (ROOT / "assets/move_anim_sprites.json").write_text(payload[1])
     print(f"templates emitted: {len(out_templates)}; tags: {len(tags_out)}; "
           f"gfx blob: {len(blob)} bytes")
-    print(f"dummy-anim fallbacks: {dummy_anims}")
+    print(f"dummy-anim fallbacks: {dummy_anims}; templates with no affine "
+          f"animation (gDummySpriteAffineAnimTable): {dummy_affine}")
     if missing_tpl:
         print("missing template structs:", missing_tpl)
     if missing_tag:
@@ -286,4 +380,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main(check="--check" in sys.argv[1:]))
