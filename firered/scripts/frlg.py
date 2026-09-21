@@ -471,6 +471,19 @@ class Game:
             self.step(6)
         raise AssertionError(f"{want} never became the lead: {self.st()['party']}")
 
+    def clear_evolution(self, tries=400):
+        """The evolution cutscene owns the field until it runs out: from M864
+        it plays the ROM's own `EVOSTATE_*` chain (the intro page, the two
+        cries, the moving background with its sparkle tasks, the silhouette
+        cycle, the flash and the closing page), a good deal longer than the
+        two-page stand-in it replaced, and its closing page waits for a press.
+        A player taps A until the field is back; B would stop a level-up one."""
+        for _ in range(tries):
+            if self.st()["mode"] != "evolution":
+                return True
+            self.tap("a")
+        return self.st()["mode"] != "evolution"
+
     def bag_use(self, item, tries=140):
         """The battle bag is open: switch to the item's pocket tab, walk the
         cursor onto its row and pick USE (its only A-menu row in battle)."""
@@ -886,9 +899,9 @@ class Game:
                         self.step(6)
                     elif s["mode"] == "evolution":
                         # A level-up evolution owed by the win (M822): the
-                        # scene runs its own ~570 frames and A takes the
-                        # confirm; the field comes back after it.
-                        self.tap("a")
+                        # scene runs its own length and A takes its closing
+                        # page; the field comes back after it (M864).
+                        self.clear_evolution()
                     elif s["mode"] == "dialog":
                         self.interact()
                     elif self.in_battle_chain(s):
@@ -951,10 +964,11 @@ class Game:
                 self.step(8)
                 continue
             if s["mode"] == "evolution":
-                # The evolution cutscene (M822): the field is a screen of its
-                # own until the mon's new form is in. A confirms it (B would
-                # stop a level-up one), which is what a player does.
-                self.tap("a")
+                # The evolution cutscene (M822): the field is a screen of
+                # its own until the mon's new form is in. A takes its closing
+                # page (B would stop a level-up one), which is what a player
+                # does (M864).
+                self.clear_evolution()
                 continue
             if s["mode"] == "warp":
                 # a door/stairs animation owns the frames: let it finish

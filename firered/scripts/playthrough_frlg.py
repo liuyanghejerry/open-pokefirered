@@ -598,10 +598,10 @@ def clear_prompts(g):
         g.interact()
         return True
     if st["mode"] == "evolution":
-        # A takes the confirm partway into the scene (~570 frames all told);
-        # B would stop a level-up one, leaving the old form.
-        g.d.press("a")
-        g.step(12)
+        # A takes the closing page (M864: the scene plays the ROM's own chain
+        # now, ~1600 frames all told); B would stop a level-up one, leaving
+        # the old form.
+        g.clear_evolution()
         return True
     if st["mode"] == "warp":
         g.step(10)              # a door/stairs animation owns the frames
