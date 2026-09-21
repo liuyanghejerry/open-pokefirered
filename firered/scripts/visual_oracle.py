@@ -103,7 +103,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen"]
 # The move-animation scene's anchor: the running script's own frame (see
 # rom_move_anim_scene_lines). Frame 12 of SCRATCH is mid-lunge on the ROM —
@@ -1279,6 +1279,35 @@ def rom_summary_moves_scene_lines(state, png, png_stability):
     ]
 
 
+# M858's two-word fixture: the summary savestate's mon knows SCRATCH and
+# GROWL, so the KNOWN MOVES page can never show a name with a space in it.  The
+# scene patches slot 1 (GROWL -> TAIL WHIP, the move SQUIRTLE leads with) with
+# the `set_move` fixture from the M857 needle probe, and *not* slot 0: the ROM
+# drive leads the tutorial battle with the first move, so patching slot 0 would
+# change the battle that sets the mon's level and exp up.
+MOVE_TWOWORD_SCENE = "summary_moves_twoword"
+MOVE_TWOWORD_ID = 39      # MOVE_TAIL_WHIP
+MOVE_TWOWORD_PP = 30
+MOVE_TWOWORD_MOVES = ["SCRATCH", "TAIL_WHIP"]
+
+
+def rom_summary_moves_twoword_scene_lines(state, png, png_stability):
+    """The KNOWN MOVES drive with slot 1 patched to a two-word move: the page
+    prints `gMoveNames`, so the row reads "TAIL WHIP" rather than the
+    identifier's run-together `TAILWHIP` (the font has no `_` glyph at all).
+
+    The patch goes in right after the state load and before the battle: the
+    party is what the summary reads, and the battle the drive plays out first
+    is the one that sets the mon's level and exp up."""
+    lines = rom_summary_moves_scene_lines(state, png, png_stability)
+    # Slot 2 of the party's mon (the `set_move` fixture's own move index).
+    return (
+        lines[:1]
+        + [f"set_move 0 {MOVE_TWOWORD_ID} {MOVE_TWOWORD_PP} 1"]
+        + lines[1:]
+    )
+
+
 def rom_summary_moves_info_scene_lines(state, png, png_stability):
     """The KNOWN MOVES drive plus an A: the summary opens the selected move's
     own page (PSS_PAGE_MOVES_INFO)."""
@@ -1346,6 +1375,10 @@ def rom_scene(work, shots, scene, mgba):
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
     elif scene == "summary_moves_info":
         run_rom_script(work, rom_summary_moves_info_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", png,
+            shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
+    elif scene == "summary_moves_twoword":
+        run_rom_script(work, rom_summary_moves_twoword_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
     elif scene == "summary_flip":
@@ -1497,41 +1530,77 @@ def rom_scene(work, shots, scene, mgba):
 
 # ── Rust side ───────────────────────────────────────────────────────────
 
-def rust_enter_rival_battle(g, shots, pngs, capture_sendout, moves=None):
-    """Drive a *fresh* battle to the rival's action menu (M583/M584): the
-    documented setup injection (warp + the two story vars + give_pokemon)
-    then the lab's own walk-on trigger row and real inputs, paging the intro
-    down to the menu.  Each move-animation scene gets its own battle so both
-    start from the savestate's state (full HP); running them as consecutive
-    turns of one battle would compare different HP bars.
+# The party page's bouncing icon (M859).  The ROM's icon is a sprite whose
+# `SpriteCB_BouncePartyMonIcon` reads `UpdateMonIconFrame`: the raised pose
+# (`y2 = -3`, the sheet's first frame) holds 7 frames and the lowered one
+# (`+1`, the second frame) 8, a 15-frame cycle starting on the page's *first*
+# animated frame — the one where `CB2_UpdatePartyMenu` takes over, i.e. the
+# fade-in's own first frame (tools/mgba/party_probe.lua: the icon's first
+# bounce lands on frame 30790, and its flips run 30797/30805/30812/… — a
+# rock-steady 8-7 lattice with no lost frames).  The port's `party_age` counts
+# from that same frame, so the scene anchors its capture on the icon's clock:
+# the savestate's shot is 200 frames past the first bounce (frame 30990), and
+# 200 % 15 = 5 — five frames into the raised hold, which is where the ROM's own
+# frame sits too.
+#
+# The action window's capture is 103 frames later (`party_age` 303, 303 % 15 =
+# 3): the raised hold again, and its 7 frames are one still image, so the two
+# captures cannot tell 3 from 5.  The ROM's *own* second press stalls its icon
+# 5 frames — the probe with the press reaches frame 31084 on the lattice
+# 31080 + 15k, the free-running one puts the same frame at 31080 + 9 (the
+# lowered hold) — so the port, which keeps counting, is 5 frames ahead of the
+# ROM on that screen.  Both sit inside the hold, which is why the scene is
+# 0 px; the stall is recorded here rather than modelled, and a future milestone
+# that wants the window's own animation should start from this measurement.
+PARTY_ICON_CAPTURE_AGE = 200
+
+
+def wait_party_icon_age(g, age=PARTY_ICON_CAPTURE_AGE, max_frames=400):
+    """Step until the party page's own clock (`menu.party_age`) passes `age`.
+    The two drives reach the page at different frame counts — the ROM's menu
+    fade and party construction are its own — so a fixed `step` on this side
+    lands on a different *icon phase*, which is 276 px of the sprite."""
+    for _ in range(max_frames):
+        menu = g.st().get("menu") or {}
+        if menu.get("state") == "party" and menu.get("party_age", 0) >= age:
+            return
+        g.step(1)
+    raise AssertionError(f"the party page never reached icon age {age}")
+
+
+def rust_walk_into_rival_battle(g, moves=None):
+    """The Oak's-lab rival battle's own way in (M857, shared by M859): the
+    savestate's story state as two var writes — the real starter scene's
+    `VAR_STARTER_MON` (2 = CHARMANDER) and the lab's own
+    `VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB = 3` — a warp to (6,7), then
+    the map's walk-on trigger row.
+
+    Talking to the rival is *not* how the battle starts: his script only
+    branches on that map var ("Gramps isn't around" / "My POKéMON looks
+    tougher"), and it is stepping onto (6,8) that runs
+    `…_RivalBattleTriggerMid` → `…_RivalBattle` → `trainerbattle_earlyrival`
+    (data/maps/PalletTown_ProfessorOaksLab/scripts.inc:270-333).  The port
+    reads the same corpus scripts, so the injection stands in for the scene's
+    two vars and walks the row like the ROM's own drive does.
+
+    The savestate's starter is a Lv5 CHARMANDER with 20 max HP and a male
+    gender — both rolled at gift time (ScriptGiveMon leaves the IVs at 0 but
+    rolls the personality, so HP/IV and gender are RNG on the ROM side).
+    Feeding IVs pins our side's observable state to the same values (HP IV >=
+    24 → 20 HP; the derived personality's low byte >= Charmander's 31 gender
+    ratio → male) so the frame diff measures rendering, not the two RNG
+    rolls. If the ROM setup script ever changes, these freeze with it.
+
+    The savestate's rival was named "AAAAAAA" (seven A's) when the harness
+    recorded it, and the greeting prints that name rather than the roster
+    row's own (battle_message.c:2074: the rival classes expand
+    PLACEHOLDER_ID_RIVAL), so ours has to carry it too.
 
     `moves` overrides the starter's level-up moveset: the ROM-side twin of it
     is the `set_move` fixture, which rewrites the party slot's own attacks
     substruct (Poison Sting is not in a Lv5 CHARMANDER's learnset on either
     side)."""
-    # The savestate's starter is a Lv5 CHARMANDER with 20 max HP and a
-    # male gender — both rolled at gift time (ScriptGiveMon leaves the
-    # IVs at 0 but rolls the personality, so HP/IV and gender are RNG
-    # on the ROM side). Feeding IVs pins our side's observable state to
-    # the same values (HP IV >= 24 → 20 HP; the derived personality's
-    # low byte >= Charmander's 31 gender ratio → male) so the frame
-    # diff measures rendering, not the two RNG rolls. If the ROM setup
-    # script ever changes, these freeze with it.
-    #
-    # The savestate's rival was named "AAAAAAA" (seven A's) when the
-    # harness recorded it, and the greeting prints that name rather than
-    # the roster row's own (battle_message.c:2074: the rival classes
-    # expand PLACEHOLDER_ID_RIVAL), so ours has to carry it too.
     g.cmd(cmd="set_name", who="rival", value="AAAAAAA")
-    # The savestate is the lab *with the starter already chosen*: the real
-    # starter scene writes `VAR_STARTER_MON` (2 = CHARMANDER) and the lab's
-    # own `VAR_MAP_SCENE_… = 3`, and the rival's battle is that map's walk-on
-    # row — stepping onto (6,8) runs `…_RivalBattleTriggerMid` → `…_RivalBattle`
-    # → `trainerbattle_earlyrival` (data/maps/PalletTown_ProfessorOaksLab/
-    # scripts.inc:270-333).  The port reads the same corpus scripts, so the
-    # injection stands in for the scene's two vars and then walks the row like
-    # the ROM's own drive does; talking to the rival is the "Gramps isn't
-    # around" row unless both of those say otherwise.
     g.cmd(cmd="set_var", name="VAR_STARTER_MON", value=2)
     g.cmd(cmd="set_var", name="VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", value=3)
     g.cmd(cmd="warp", map="PalletTown_ProfessorOaksLab", x=6, y=7)
@@ -1549,7 +1618,7 @@ def rust_enter_rival_battle(g, shots, pngs, capture_sendout, moves=None):
     g.d.press("down")
     g.step(18)               # onto (6,8), the trigger row
     # The row's own boxes page with A (the rival's line, then the battle's
-    # lead-in); the battle screen itself is what everything below drives.
+    # lead-in); the battle screen itself is what the caller drives.
     for _ in range(40):
         s = g.st()
         if s["mode"] in ("battle", "dbattle"):
@@ -1559,6 +1628,16 @@ def rust_enter_rival_battle(g, shots, pngs, capture_sendout, moves=None):
         else:
             g.step(10)
     g.wait("battle", 300)
+
+
+def rust_enter_rival_battle(g, shots, pngs, capture_sendout, moves=None):
+    """Drive a *fresh* battle to the rival's action menu (M583/M584):
+    `rust_walk_into_rival_battle`'s injection and walk-on row, then real
+    inputs paging the intro down to the menu.  Each move-animation scene gets
+    its own battle so both start from the savestate's state (full HP);
+    running them as consecutive turns of one battle would compare different
+    HP bars."""
+    rust_walk_into_rival_battle(g, moves=moves)
     # Indoor terrain (battle_bg.c: gym/lab interiors share the
     # indoor background) — pinned so a terrain regression is loud.
     require(g.st()["battle"]["terrain"] == BATTLE_TERRAIN_INDOOR,
@@ -1623,27 +1702,22 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             if not booted:
                 m01_boot(g)
                 booted = True
-            # The same setup, stopped at our frame 338 = the tray's age 218 —
-            # the ROM's own age at its capture (docs/regression-m419: the
-            # drive's frame numbering puts the tray's first draw at frame 737
-            # and the shot at 955; the greeting types from that same frame at
-            # four frames a character, so 218 frames in it is long complete and
-            # the cursor is up). Our battle screen appears without the ROM's
-            # lead-in, so our clock is the ROM's tray clock + 120
-            # (docs/regression-m415). The rival's name rides the savestate's
-            # ("AAAAAAA" — the greeting prints it, battle_message.c:2074).
-            g.cmd(cmd="set_name", who="rival", value="AAAAAAA")
-            g.cmd(cmd="warp", map="PalletTown_ProfessorOaksLab", x=5, y=5)
-            g.cmd(
-                cmd="give_pokemon",
-                species="CHARMANDER",
-                level=5,
-                ivs=[31, 31, 31, 31, 31, 31],
-            )
-            g.cmd(cmd="set_flag", name="starter_chosen", value=True)
-            g.face("up")
-            g.d.press("a")
-            g.wait("battle", 300)
+            # M859: the way in is `rust_walk_into_rival_battle` — the lab's own
+            # two vars and its walk-on trigger row, the same injection the
+            # other battle scenes use. It used to warp to (5,5) and talk to the
+            # rival, which that map's script no longer answers with a battle
+            # (the talk row only branches on `VAR_MAP_SCENE_…`; the battle is
+            # the (6,8) trigger row, scripts.inc:270-333). The scene stopped
+            # reaching its battle at M719 and the oracle was not run as a whole
+            # between then and now, which is why it only showed up here.
+            rust_walk_into_rival_battle(g)
+            # Stopped at our frame 338 = the tray's age 218 — the ROM's own
+            # age at its capture (docs/regression-m419: the drive's frame
+            # numbering puts the tray's first draw at frame 737 and the shot at
+            # 955; the greeting types from that same frame at four frames a
+            # character, so 218 frames in it is long complete and the cursor is
+            # up). Our battle screen appears without the ROM's lead-in, so our
+            # clock is the ROM's tray clock + 120 (docs/regression-m415).
             g.step(338)
             st = g.st()
             require(st["battle"]["phase"] == "intro",
@@ -1786,7 +1860,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.tap("down")
             g.step(20)
             g.tap("a")
-            g.step(180)
+            wait_party_icon_age(g)
             png = shots / "ours_field_party.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["field_party"] = png
@@ -2691,18 +2765,33 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.nav_to(12, 9)
             g.nav_to(12, 2)
             g.d.press("up")
-            g.step(20)
-            require(g.mode() == "dialog", f"starter scene: Oak never fired ({g.pos()})")
-            g.interact()             # Oak's pages, then the walk into the lab
-            g.step(30)
-            # The lab's own entry scene (`ChooseStarterScene`): Oak walks in,
-            # the player follows to the ball row, and the rival's four boxes
-            # run (M627).
-            g.interact()
-            # The entry scene runs in parts (`ChooseStarterScene` re-arms): page
-            # the rest of it out before walking off (M652's in-place lengths
-            # moved the scene's boxes relative to fixed frame counts).
-            g.settle_scene()
+            # Oak's intercept (`…_EventScript_OakTrigger`: the trigger row at
+            # (12,1), `textcolor`, `delay 30`, `playbgm`, `message`): a fixed
+            # count cannot land on it — the box is up 30 frames after the
+            # trigger fires, which is itself the end of the step, so the old
+            # `step(20)` + require here died 28 frames early (M859; the scene
+            # had not run since M683, when the oracle was last run whole).
+            g.wait("dialogue_open", 300)
+            g.interact()             # Oak's first box ("Don't go out!")
+            # The rest of the scene is long and mostly movement: Oak walks in,
+            # the two of them walk the length of Pallet Town into the lab, and
+            # the lab's own entry scene (`ChooseStarterScene`, M627) walks the
+            # player to the ball row while its boxes run in parts (M652). The
+            # walk alone is ~500 frames — more than `interact()`'s own budget
+            # (`step(30)` + one more `interact()` + `settle_scene()` covered
+            # ~20 frames of it, M859), so the drive waits for the settled ball
+            # row instead of counting frames: page a box while one is up, step
+            # otherwise, and stop when the field is quiet on (6,4).
+            for _ in range(140):
+                s = g.st()
+                if (s["map"] == "PalletTown_ProfessorOaksLab"
+                        and (s["x"], s["y"]) == (6, 4)
+                        and s["mode"] == "overworld" and not s.get("script")):
+                    break
+                if s["mode"] == "dialog":
+                    g.tap("a")
+                else:
+                    g.step(12)
             require(g.pos() == ("PalletTown_ProfessorOaksLab", 6, 4),
                     f"starter scene: not on the ball row ({g.pos()})")
             g.nav_to(10, 5)
@@ -2777,6 +2866,42 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             pngs["battle_move_anim_sting"] = png
         finally:
             g3.close()
+    if "summary_moves_twoword" in scenes:
+        # M858: the KNOWN MOVES page of a mon whose second slot holds a
+        # two-word move.  Its own fresh session — the other summary scenes
+        # share the SCRATCH/GROWL fixture — with the same mon the savestate
+        # carries (Lv6, 22/22 HP, the SKILLS page's numbers, exp 205) and the
+        # slot patched the way the ROM's `set_move` fixture patches it.
+        g4 = Game()
+        try:
+            g4.cmd(cmd="reset_party")
+            g4.cmd(cmd="warp", map="PalletTown_ProfessorOaksLab", x=5, y=5)
+            g4.cmd(cmd="give_pokemon", species="CHARMANDER", level=6,
+                   ivs=[22, 13, 14, 20, 6, 22], exp=205,
+                   moves=list(MOVE_TWOWORD_MOVES),
+                   ot_name="AAAAAAA", met_place="PALLET TOWN", met_level=5,
+                   ot_id=11291)
+            g4.step(20)
+            g4.wait("control_ready", 300)
+            g4.tap("start")
+            g4.step(90)
+            g4.tap("down")           # POKéMON below POKéDEX
+            g4.step(20)
+            g4.tap("a")
+            g4.step(180)
+            g4.tap("a")              # the action window
+            g4.step(90)
+            g4.tap("a")              # SUMMARY (the INFO page)
+            g4.step(100)
+            g4.tap("right")          # the SKILLS page
+            g4.step(100)
+            g4.tap("right")          # the KNOWN MOVES page
+            g4.step(100)
+            png = shots / "ours_summary_moves_twoword.png"
+            g4.cmd(cmd="capture_frame", path=str(png))
+            pngs["summary_moves_twoword"] = png
+        finally:
+            g4.close()
     return pngs
 
 

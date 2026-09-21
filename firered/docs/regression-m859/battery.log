@@ -1,0 +1,74 @@
+=== FULL ORACLE (all scenes) ===
+...
+172 |     default_lifetime: bool,
+    |     ^^^^^^^^^^^^^^^^
+    |
+    = note: `AnimSprite` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: fields `lifetime`, `name`, and `default_lifetime` are never read
+    --> crates/firered-app/src/move_anim.rs:1328:5
+     |
+1325 | struct LiveTask {
+     |        -------- fields in this struct
+...
+1328 |     lifetime: u32,
+     |     ^^^^^^^^
+1329 |     /// The `createvisualtask` symbol this task came from.
+1330 |     name: String,
+     |     ^^^^
+1331 |     /// Its lifetime came from the declared fallback constant.
+1332 |     default_lifetime: bool,
+     |     ^^^^^^^^^^^^^^^^
+
+warning: `firered-app` (lib) generated 69 warnings (run `cargo fix --lib -p firered-app` to apply 18 suggestions)
+warning: variable does not need to be mutable
+   --> crates/firered-app/src/main.rs:762:17
+    |
+762 |             let mut ts = TitleScreen::new(game);
+    |                 ----^^
+    |                 |
+    |                 help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: `firered-app` (bin "firered-app") generated 1 warning (run `cargo fix --bin "firered-app" -p firered-app` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 15.46s
+Traceback (most recent call last):
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/visual_oracle.py", line 3088, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/visual_oracle.py", line 3003, in main
+    ours_pngs.update(rust_scenes(work, shots, [sc], save_name=f"ours-{sc}.json"))
+                     ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/visual_oracle.py", line 1706, in rust_scenes
+    g.wait("battle", 300)
+    ~~~~~~^^^^^^^^^^^^^^^
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/frlg.py", line 241, in wait
+    require(r["reached"], f"condition '{condition}' not reached in {max_frames} frames")
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/frlg.py", line 68, in require
+    raise AssertionError(message)
+AssertionError: condition 'battle' not reached in 300 frames
+oracle exit: 0
+=== move_animation_differential ===
+LAYER1 cross-check PASS: 356 moves, frames + SFX identical
+LAYER2 decomp fidelity PASS: 30 sampled moves match the .s source
+LAYER3 SFX sanity PASS: all song ids defined (347 ids in songs.h)
+
+ALL PASS
+=== boot ===
+{"90": {"diff_px": 0}, "130": {"diff_px": 0}, "158": {"diff_px": 0}, "170": {"diff_px": 0}, "200": {"diff_px": 0}, "206": {"diff_px": 0}, "500": {"diff_px": 0}, "700": {"diff_px": 0}, "705": {"diff_px": 0}, "708": {"diff_px": 0}, "712": {"diff_px": 0}, "716": {"diff_px": 0}, "722": {"diff_px": 0}, "728": {"diff_px": 0}, "740": {"diff_px": 0}, "745": {"diff_px": 0}, "750": {"diff_px": 0}, "755": {"diff_px": 0}, "759": {"diff_px": 0}, "760": {"diff_px": 0}, "766": {"diff_px": 0}, "780": {"diff_px": 0}, "800": {"diff_px": 0}, "820": {"diff_px": 0}, "830": {"diff_px": 0}, "833": {"diff_px": 0}, "850": {"diff_px": 0}, "880": {"diff_px": 0}, "894": {"diff_px": 0}, "898": {"diff_px": 0}, "910": {"diff_px": 0}, "930": {"diff_px": 0}, "950": {"diff_px": 0}, "962": {"diff_px": 0}, "970": {"diff_px": 0}, "980": {"diff_px": 0}, "986": {"diff_px": 0}, "990": {"diff_px": 0}, "1010": {"diff_px": 0}, "1030": {"diff_px": 0}, "1046": {"diff_px": 0}, "1050": {"diff_px": 0}, "1158": {"diff_px": 0}, "1202": {"diff_px": 0}, "1215": {"diff_px": 0}, "1250": {"diff_px": 0}, "1251": {"diff_px": 0}, "1302": {"diff_px": 0}, "1330": {"diff_px": 0}, "1372": {"diff_px": 0}, "1380": {"diff_px": 0}, "1385": {"diff_px": 0}, "1389": {"diff_px": 0}, "1458": {"diff_px": 0}}
+verdict: pass
+=== title ===
+{"settled": {"median_frames": 9, "diff_px": 2189, "note": "the settling frames' own ember/slash phase; reported, not gated"}, "settled_single_frame": {"boot": 2200, "diff_px": 2906, "note": "the ember field's own phase; reported, not gated"}}
+verdict: pass
+=== menu ===
+{"handover": {"rom_x": 1891, "ours_x": 1889, "offset": -2, "worst_frame_diff": 0}}
+verdict: pass
+=== content ===
+{"id": "cycling-road-gate-forces-the-bike", "attempt": 1, "status": "pass", "wall_seconds": 0.353}
+Report: /var/folders/d2/2fv86m890m34_13rn_t3d79w0000gn/T/frlg-content-p6tmpvy3/report.json
+=== playthrough ===
+[ok] m13 at SSAnne_CaptainsOffice (5,5) t=501.4s
+(the protocol trace was dropped: the run passed)
+{"status": "pass", "error": null, "reached": ["m01", "m02", "m03", "m04", "m05", "m06", "m07", "m08", "m09", "m11", "m10", "m12", "m13"], "milestones_total": 13, "battles": 467, "whiteouts": 6, "wall_seconds": 501.4}

@@ -640,11 +640,13 @@ fn draw_move_window(fb: &mut FrameBuffer, moves: &MoveWindow) {
     crate::battle::draw_user_window(fb, cx, cy, cw, ch);
     for (i, name) in moves.moves.iter().enumerate() {
         let row = cy + i as i32 * 16;
+        // The window prints the ROM's own move names (`gMoveNames`); the
+        // engine hands it identifiers (`USE_SUNNY_DAY` → "SUNNY DAY").
         crate::battle::draw_text_shadow_ls(
             fb,
             cx + 8,
             row + 2,
-            name,
+            crate::battle::move_label(name),
             crate::battle::ROOT_INK,
             crate::battle::MENU_INK_SHADOW,
             0,
@@ -783,6 +785,57 @@ mod tests {
         
         field_move_desc: None,
     }
+    }
+
+    /// M858: the move chooser's window (`ShowMoveSelectWindow`) prints the
+    /// ROM's own move names (`gMoveNames`), not the engine's identifiers — the
+    /// font has no `_` glyph, so `TAIL_WHIP` would come out `TAILWHIP`.  The
+    /// window's own band is the test: the identifier and the printed name must
+    /// render to the same pixels, and two different names must not.
+    #[test]
+    fn the_move_window_prints_the_roms_move_names() {
+        fn window_frame(name: &str) -> FrameBuffer {
+            let party = party();
+            let refs: Vec<&Mon> = party.iter().collect();
+            let moves: Vec<&str> = vec![name];
+            let mut screen = screen(&refs, Some(0));
+            screen.move_window = Some(MoveWindow {
+                moves: &moves,
+                cursor: 0,
+            });
+            let mut fb = frame();
+            draw(&mut fb, pm::Layout::Single, &screen);
+            fb
+        }
+        fn window_diff(a: &FrameBuffer, b: &FrameBuffer) -> usize {
+            let (cx, cy, cw, ch) = pm::MOVE_SELECT_WINDOW;
+            let mut n = 0;
+            for y in cy..cy + ch {
+                for x in cx..cx + cw {
+                    let o = (y * SCREEN_W as i32 + x) as usize * 4;
+                    if a.data[o..o + 4] != b.data[o..o + 4] {
+                        n += 1;
+                    }
+                }
+            }
+            n
+        }
+        for (identifier, printed) in [
+            ("TAIL_WHIP", "TAIL WHIP"),
+            ("CONVERSION_2", "CONVERSION 2"),
+            ("DOUBLE_EDGE", "DOUBLE-EDGE"),
+            ("WILL_O_WISP", "WILL-O-WISP"),
+        ] {
+            assert_eq!(
+                window_diff(&window_frame(identifier), &window_frame(printed)),
+                0,
+                "{identifier} prints as {printed}"
+            );
+        }
+        assert!(
+            window_diff(&window_frame("TAIL_WHIP"), &window_frame("TAILXWHIP")) > 0,
+            "different names still differ"
+        );
     }
 
     fn px(fb: &FrameBuffer, x: i32, y: i32) -> [u8; 3] {

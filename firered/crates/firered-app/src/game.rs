@@ -3624,7 +3624,9 @@ impl PcMenu {
                             .filter(|i| i.pocket.as_deref() == Some("TM_CASE"))
                             .and_then(|i| i.teach.clone());
                         match teaches {
-                            Some(mv) => mv.replace('_', " "),
+                            // The line names the move the machine teaches:
+                            // the ROM's own spelling (`gMoveNames`).
+                            Some(mv) => crate::battle::move_label(&mv).to_string(),
                             None => db.description(name).unwrap_or("").to_string(),
                         }
                     }
@@ -6828,9 +6830,11 @@ impl ShopMenu {
                         .items
                         .get(n)
                         .and_then(|d| d.teach.clone())
-                        .unwrap_or_default()
-                        .replace('_', " ");
-                    (format!("No.{}", no.trim_start_matches('0')), mv)
+                        .unwrap_or_default();
+                    (
+                        format!("No.{}", no.trim_start_matches('0')),
+                        crate::battle::move_label(&mv).to_string(),
+                    )
                 }
                 None => ("---".to_string(), "-------".to_string()),
             };
@@ -8156,8 +8160,8 @@ impl PrizeMenu {
                     let mv = firered_data::ItemDb::shared()
                         .get(&key)
                         .and_then(|d| d.teach.clone())
-                        .unwrap_or_default()
-                        .replace('_', " ");
+                        .unwrap_or_default();
+                    let mv = crate::battle::move_label(&mv);
                     format!("Okay, a TM of {mv}\\nis what you want?")
                 }
             };
@@ -9928,6 +9932,11 @@ pub struct FireRedGame {
     /// menu_helpers.c:237-243, then `AddTextPrinterDiffStyle`'s palette table,
     /// new_menu_helpers.c:422-437). Signs and scripted scenes stay neutral.
     speaker_color: firered_data::SpeakerColor,
+    /// `VAR_TEXT_COLOR` (`gSpecialVar_TextColor`) as `textcolor` left it: the
+    /// colour a script asked for, which `ContextNpcGetTextColor` returns
+    /// *before* it looks at the speaker's sprite (field_specials.c:1548-1570).
+    /// `None` is the ROM's `NPC_TEXT_COLOR_DEFAULT`.
+    text_color: Option<firered_data::SpeakerColor>,
     /// `sMsgIsSignpost` (src/script.c:39): the message box in front of the
     /// player is a *sign*'s, so `WindowFunc_DrawDialogueFrame` draws the grey
     /// plaque (`signpost` tiles in `SIGNPOST_PALETTE`) instead of the blue
@@ -10701,6 +10710,7 @@ money: 3000,
             text_speed: 1,
             frame_type: 0,
             speaker_color: firered_data::SpeakerColor::Neutral,
+            text_color: None,
             msg_signpost: false,
             msgbox_cancelable: false,
             walkaway_inhibit: 0,
@@ -11144,6 +11154,10 @@ money: 3000,
             v["menu"] = json!({
                 "age": m.root_age(),
                 "locked": m.root_locked(),
+                // The party page's own clock (M859): the bouncing icon's pose
+                // is `party_age % 15` (0..6 → the raised frame), so a scene can
+                // line the two sides' phases up instead of guessing.
+                "party_age": m.party_age,
                 // The bag page's own tab and cursor (the harness drives the
                 // BERRY POUCH through it).
                 "pocket": m.bag_pocket,
@@ -13408,7 +13422,7 @@ money: 3000,
                     // line; a full set asks through the summary, one move at a
                     // time (`MVSTATE_INTRO_MSG_1` -> the replace flow, :795-831).
                     if let Some(mv) = learned.last() {
-                        self.notice = Some(format!("Learned {}!", mv));
+                        self.notice = Some(format!("Learned {}!", crate::battle::move_label(mv)));
                     }
                     for name in asks {
                         self.ask_learn_move(idx, name);
@@ -16599,7 +16613,22 @@ money: 3000,
             }
             // `ScrCmd_closemessage` (:1307-1311) hides the box outright.
             "closemessage" => self.dialogue = None,
-            "textcolor" => {}
+            // `ScrCmd_textcolor` (src/scrcmd.c:1257-1262) writes the id into
+            // `VAR_TEXT_COLOR`; `ContextNpcGetTextColor`
+            // (src/field_specials.c:1548-1570) returns it before it looks at
+            // the speaker's own sprite, so the boxes this script prints from
+            // here on print in it (`AddTextPrinterDiffStyle`,
+            // new_menu_helpers.c:422-437). The port used to drop the command,
+            // which is the whole of the starter scene's blue text (M859). The
+            // corpus only ever names MALE / FEMALE / NEUTRAL — no
+            // `NPC_TEXT_COLOR_DEFAULT` — so `None` here only has to mean
+            // "keep what the interaction already decided".
+            "textcolor" => {
+                self.text_color = firered_data::SpeakerColor::from_script_name(arg(0));
+                if let Some(c) = self.text_color {
+                    self.speaker_color = c;
+                }
+            }
             // `MsgSetSignpost` / `MsgSetNotSignpost` (src/script.c:280-288):
             // from here on the box is drawn with the signpost plaque — the
             // sign lady's own scene shows the TRAINER TIPS sign mid-script
@@ -17776,10 +17805,12 @@ money: 3000,
                             .and_then(|d| d.teach.clone());
                         match teach {
                             Some(mv) => {
+                                // `gStringVar1` is the move's *name* — the
+                                // pickup line is "found a TM09! It contains
+                                // SCRATCH." (M858: this used to put the move's
+                                // *description* there).
                                 self.script_strings[0] =
-                                    firered_data::summary::move_text(&mv)
-                                        .unwrap_or(mv.as_str())
-                                        .to_string();
+                                    crate::battle::move_label(&mv).to_string();
                                 1
                             }
                             None => 0,
@@ -19378,7 +19409,10 @@ money: 3000,
                 args.get(1)
                     .and_then(|token| self.table_id(token, "MOVE_", &names))
                     .and_then(|id| names.get(id as usize).cloned())
-                    .map(|n| n.replace('_', " "))
+                    // `ScrCmd_buffermovename` puts the move's *own* name into
+                    // the string var — every script line that prints one
+                    // through `{STR_VAR_n}` reads it from here.
+                    .map(|n| crate::battle::move_label(&n).to_string())
                     .unwrap_or_default()
             }
             "bufferboxname" => {
@@ -20767,6 +20801,47 @@ money: 3000,
         }
     }
 
+    /// `TrySpawnObjectEvents` (src/event_object_movement.c:1792-1813): a camera
+    /// update spawns every template inside the view whose flag is clear — the
+    /// other half of the map-load spawn, and the half `removeobject` leans on
+    /// being there. The lab's `…_ChooseStarterScene` is the pair in the wild:
+    /// `removeobject LOCALID_OAKS_LAB_PROF_OAK` takes Oak off the field *and*
+    /// raises his `FLAG_HIDE_OAK_IN_HIS_LAB`, and the `clearflag` two
+    /// statements later hands him back — the ROM has him standing at (6,3) by
+    /// the time the ball's confirm box is up (M859; the port used to lose him
+    /// for the rest of the scene, which is 194 px of the starter scene's
+    /// frame). The port runs the rule where the flag falls rather than on the
+    /// next step: what comes back is a fresh template object with no scene
+    /// state of its own, and the ROM's own camera update is anyway a step away
+    /// in every scene that clears such a flag mid-scene.
+    fn respawn_objects(&mut self) {
+        let state = self.spawn_state(self.actor.tile(), false);
+        let (sprites, npcs, parked) = Self::spawn_npcs(self.map.name(), &self.events, &state);
+        for flag in parked {
+            self.set_flag(&flag);
+        }
+        for sheet in sprites {
+            if !self.sprites.iter().any(|s| s.0 == sheet.0) {
+                self.sprites.push(sheet);
+            }
+        }
+        for npc in npcs {
+            // A `removeobject` takes the object out of `self.npcs` altogether;
+            // everything else the field already carries stays exactly as it is
+            // (a scene's facings and in-flight movements included), so only
+            // the missing template is put back. The match is on the script
+            // label and the sprite — a wanderer is *on the field* at a tile
+            // its template never named, and the tile would read as "missing".
+            let known = self
+                .npcs
+                .iter()
+                .any(|n| n.script == npc.script && n.sprite_name == npc.sprite_name);
+            if !known {
+                self.npcs.push(npc);
+            }
+        }
+    }
+
     /// The cutscene clock: the next step runs once the field is quiet again
     /// (no movement in flight, no box up) — `waitmovement` + `closemessage`.
     fn tick_cutscene(&mut self) {
@@ -21293,7 +21368,9 @@ money: 3000,
             .find(|n| n.script == script)
             .map(|n| n.sprite_name.clone())
         {
-            self.speaker_color = firered_data::npc_text_color(&gfx);
+            self.speaker_color = self
+                .text_color
+                .unwrap_or_else(|| firered_data::npc_text_color(&gfx));
         }
         match self.branch_line(script) {
             Some(line) => {
@@ -21473,7 +21550,11 @@ money: 3000,
         self.pending_delete = Some((mon, slot));
         self.pending_choice = Some(ChoiceAction::MoveDeleterConfirm);
         self.dialogue = Some(Dialogue::with_choice(
-            &format!("Hm! {species}'s {name}?\nThat move should be forgotten?", species = m.display_name()),
+            &format!(
+                "Hm! {species}'s {move_name}?\nThat move should be forgotten?",
+                species = m.display_name(),
+                move_name = crate::battle::move_label(&name),
+            ),
             &["YES", "NO"],
         ));
         None
@@ -21501,7 +21582,8 @@ money: 3000,
         }
         let species = m.species.clone();
         self.dialogue = Some(Dialogue::new(&format!(
-            "It worked to perfection!\\p{species} has forgotten\n{name} completely."
+            "It worked to perfection!\\p{species} has forgotten\n{label} completely.",
+            label = crate::battle::move_label(&name)
         )));
     }
 
@@ -21789,8 +21871,10 @@ money: 3000,
                 crate::battle::PartyPick::ScriptTutor(tutor),
                 "Teach which POKéMON?",
             );
-            self.dialogue =
-                Some(Dialogue::new(&format!("{name} already knows\n{move_name}!")));
+            self.dialogue = Some(Dialogue::new(&format!(
+                "{name} already knows\n{move}!",
+                move = crate::battle::move_label(&move_name)
+            )));
             return None;
         }
         if !full {
@@ -21804,7 +21888,10 @@ money: 3000,
             self.menu = None;
             self.script_overlay = None;
             self.vars.set("VAR_RESULT", 1);
-            self.notice = Some(format!("{name} learned {move_name}!"));
+            self.notice = Some(format!(
+                "{name} learned {move}!",
+                move = crate::battle::move_label(&move_name)
+            ));
             return None;
         }
         // Four moves: the summary's select-move page picks the one that
@@ -22367,7 +22454,13 @@ money: 3000,
                 let (nick, mv) = match self.party.get(slot) {
                     Some(m) => (
                         m.display_name().to_string(),
-                        m.moves.get(move_slot).map(|(n, _)| n.clone()).unwrap_or_default(),
+                        // The confirmation line prints the ROM's own name
+                        // (`gMoveNames`), so a two-word move keeps its space —
+                        // the font has no `_` glyph (M858).
+                        m.moves
+                            .get(move_slot)
+                            .map(|(n, _)| crate::battle::move_label(n).to_string())
+                            .unwrap_or_default(),
                     ),
                     None => (String::new(), String::new()),
                 };
@@ -22625,7 +22718,10 @@ money: 3000,
             return;
         };
         self.pending_choice = Some(ChoiceAction::ManiacTeach);
-        self.dialogue = Some(Dialogue::with_choice(&format!("Teach {mv}?"), &["YES", "NO"]));
+        self.dialogue = Some(Dialogue::with_choice(
+            &format!("Teach {move}?", move = crate::battle::move_label(&mv)),
+            &["YES", "NO"],
+        ));
     }
 
     /// The answer to "Teach {MOVE}?": a mon with room learns it straight away
@@ -22653,7 +22749,10 @@ money: 3000,
             None => return,
         };
         self.pending_maniac = None;
-        let text = format!("{name} learned\\n{mv}.");
+        let text = format!(
+            "{name} learned\\n{move}.",
+            move = crate::battle::move_label(&mv)
+        );
         self.maniac_finish(mon, mv, text);
     }
 
@@ -22672,7 +22771,8 @@ money: 3000,
         self.pending_choice = Some(ChoiceAction::ManiacDelete);
         self.dialogue = Some(Dialogue::with_choice(
             &format!(
-                "{name} is trying to learn\\n{mv}.\\pBut {name} can't learn more\\nthan four moves.\\pDelete an older move to make\\nroom for {mv}?"
+                "{name} is trying to learn\\n{move}.\\pBut {name} can't learn more\\nthan four moves.\\pDelete an older move to make\\nroom for {move}?",
+                move = crate::battle::move_label(&mv)
             ),
             &["YES", "NO"],
         ));
@@ -22690,8 +22790,10 @@ money: 3000,
                 return;
             };
             self.pending_choice = Some(ChoiceAction::ManiacStop);
-            self.dialogue =
-                Some(Dialogue::with_choice(&format!("Stop learning {mv}?"), &["YES", "NO"]));
+            self.dialogue = Some(Dialogue::with_choice(
+                &format!("Stop learning {move}?", move = crate::battle::move_label(&mv)),
+                &["YES", "NO"],
+            ));
         }
     }
 
@@ -24644,7 +24746,8 @@ money: 3000,
             .map(|m| m.species.clone())
             .unwrap_or_default();
         self.notice = Some(format!(
-            "{species} wants to learn {name}!\nBut {species} already knows\nfour moves."
+            "{species} wants to learn {learn}!\nBut {species} already knows\nfour moves.",
+            learn = crate::battle::move_label(&name)
         ));
         if self.menu.is_none() {
             self.menu = Some(crate::battle::StartMenu::new(
@@ -24698,7 +24801,11 @@ money: 3000,
                         m.known_moves.push(old_name);
                     }
                     m.moves[slot] = (name.clone(), pp);
-                    message = Some(format!("{} learned {}!", m.display_name(), name));
+                    message = Some(format!(
+                        "{} learned {}!",
+                        m.display_name(),
+                        crate::battle::move_label(&name)
+                    ));
                 }
             }
         }
@@ -26687,6 +26794,24 @@ money: 3000,
                 self.enter_map(&name, nx, ny);
             }
             return;
+        }
+
+        // The camera moved with the step: `UpdateObjectEventsForCameraUpdate`
+        // → `TrySpawnObjectEvents` (src/event_object_movement.c:2351-2352,
+        // :1792-1813) — the half of the spawn rule the map load does not
+        // cover, and the reason a `removeobject` + `clearflag` pair puts the
+        // object back (the lab's `…_ChooseStarterScene` removes Oak and clears
+        // his flag two statements later; by the time the ball's confirm box is
+        // up the ROM has him standing at (6,3) again, M859).
+        // …but only while a scene is driving (M859): the ROM runs this for
+        // the player's own free steps too, and the port did at first — the
+        // walker in `playthrough_frlg.py` then wedged against an NPC a scene
+        // had put back (reproducible at m07_boulder, A/B: with the free-step
+        // half off the run is 13/13). The half the scenes need is the one
+        // under a script, which is where the lab's `ChooseStarterScene` asks
+        // for it, so that is the half the port runs.
+        if self.script_run.is_some() {
+            self.respawn_objects();
         }
 
         // Route 23's badge checkpoints (data/scripts/route23.inc:115-143):
@@ -31585,11 +31710,13 @@ mod tests {
     #[test]
     fn the_move_deleter_forgets_a_move() {
         let mut g = game_on("FuchsiaCity_House3", 3, 4);
+        // Slot 0 is a two-word move: the deleter's own lines print its name
+        // (M858), and the font has no `_` glyph.
         let mut mon = firered_data::Mon::new(
             &g.pokedex,
             "CHARMANDER",
             20,
-            &["SCRATCH", "GROWL", "EMBER"],
+            &["TAIL_WHIP", "GROWL", "EMBER"],
         );
         mon.hp = mon.max_hp;
         g.party[0] = mon;
@@ -31604,7 +31731,7 @@ mod tests {
         press(&mut g, GbButton::A);
         // Page the script: the greeting's YES, the "which POKéMON?" line, the
         // party page, then the summary — A on its move row picks slot 0
-        // (SCRATCH) and the script's own confirmation follows.
+        // (TAIL WHIP) and the script's own confirmation follows.
         let mut boxes: Vec<String> = Vec::new();
         let mut saw_summary = false;
         let mut picked = false;
@@ -31665,14 +31792,18 @@ mod tests {
             "the confirmation ({boxes:?})"
         );
         assert!(
-            boxes.iter().any(|t| t.contains("has forgotten SCRATCH completely")),
+            boxes.iter().any(|t| t.contains("Hm! CHARMANDER's TAIL WHIP?")),
+            "the confirmation names the move the ROM's way ({boxes:?})"
+        );
+        assert!(
+            boxes.iter().any(|t| t.contains("has forgotten TAIL WHIP completely")),
             "the farewell line ({boxes:?})"
         );
-        assert!(!g.party[0].moves.iter().any(|(n, _)| n == "SCRATCH"), "SCRATCH forgotten");
+        assert!(!g.party[0].moves.iter().any(|(n, _)| n == "TAIL_WHIP"), "TAIL WHIP forgotten");
         assert_eq!(g.party[0].moves.len(), 2);
         assert_eq!(g.party[0].moves[0].0, "GROWL", "the later moves shifted down");
         assert!(
-            g.party[0].known_moves.iter().any(|k| k == "SCRATCH"),
+            g.party[0].known_moves.iter().any(|k| k == "TAIL_WHIP"),
             "the forgotten move is remembered for the MANIAC"
         );
     }
@@ -32074,7 +32205,7 @@ mod tests {
         );
         // The learn prompt owns the notice line (`gText_PkmnNeedsToReplaceMove`).
         assert!(
-            g.notice.as_deref().unwrap_or("").contains("wants to learn FURY_SWIPES"),
+            g.notice.as_deref().unwrap_or("").contains("wants to learn FURY SWIPES"),
             "{:?}",
             g.notice
         );
@@ -35821,6 +35952,50 @@ mod tests {
         );
     }
 
+    /// M859: `textcolor` — the colour a script asks for wins over the
+    /// speaker's own sprite (`ContextNpcGetTextColor`'s first branch,
+    /// src/field_specials.c:1551-1554). Pallet Town's Oak intercept names MALE
+    /// right before its box (`…_EventScript_OakTrigger`, scripts.inc:201); the
+    /// port used to drop the command and drew the line in the neutral grey.
+    #[test]
+    fn a_script_names_the_colour_its_boxes_print_in() {
+        let mut g = game_on("PalletTown", 12, 3);
+        assert!(g.start_script("PalletTown_EventScript_OakTriggerLeft", None));
+        // The script's own `delay 30` runs between the command and the box.
+        for _ in 0..120 {
+            if g.dialogue.is_some() {
+                break;
+            }
+            idle_frames(&mut g, 1);
+        }
+        assert!(g.dialogue.is_some(), "the intercept's box is up");
+        assert_eq!(
+            g.speaker_color,
+            firered_data::SpeakerColor::Male,
+            "`textcolor NPC_TEXT_COLOR_MALE` is the box's colour"
+        );
+        press(&mut g, GbButton::A);
+        let pixels = box_pixels(&g, g.dialogue.as_ref().unwrap());
+        assert!(
+            pixels.iter().any(|p| *p == [49, 82, 206]),
+            "MALE prints in TEXT_COLOR_BLUE"
+        );
+        assert!(
+            !pixels.iter().any(|p| *p == [99, 99, 99]),
+            "and not in the neutral grey"
+        );
+        // The next interaction drops it again (`ResetContextNpcTextColor`,
+        // field_specials.c:1542-1546).
+        g.dialogue = None;
+        g.script_run = None;
+        press(&mut g, GbButton::A);
+        assert_eq!(
+            g.speaker_color,
+            firered_data::SpeakerColor::Neutral,
+            "a fresh interaction decides the colour anew"
+        );
+    }
+
     /// Run idle frames until a message box is up (a cutscene's own playback,
     /// M560): the movements and the steps between them take real frames.
     fn until_dialogue(g: &mut FireRedGame, budget: u32) {
@@ -37577,9 +37752,14 @@ mod tests {
         press(&mut g, GbButton::A);
         let mut banners: Vec<i32> = Vec::new();
         let mut windows: Vec<(i32, i32, i32, i32)> = Vec::new();
+        let mut said: Vec<String> = Vec::new();
         let mut drew = false;
         for _ in 0..400 {
-            if g.dialogue.is_some() {
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text().to_string();
+                if said.last() != Some(&t) {
+                    said.push(t);
+                }
                 press(&mut g, GbButton::A); // the ask, then "used ROCK SMASH!"
             } else {
                 pump_frames(&mut g, 1);
@@ -37621,12 +37801,88 @@ mod tests {
             windows.iter().all(|w| *w == (0, 0x28, 0xF0, 0x78)),
             "indoors the band is fixed: {windows:?}"
         );
+        // The banner's "used {MOVE}!" line buffers the move through
+        // `buffermovename` (the script's own `{STR_VAR_2}`), so a two-word
+        // field move keeps its space rather than losing the separator the font
+        // has no glyph for (M858).
+        assert!(
+            said.iter().any(|t| t.contains("used ROCK SMASH!")),
+            "the banner names the move the ROM's way: {said:?}"
+        );
         assert!(drew, "the banner is drawn while it slides");
         assert!(
             !on_field(&g).any(|n| n.sprite_name == "rock_smash_rock" && n.tile() == (37, 1)),
             "the rock broke after the beat"
         );
         assert_eq!(g.game_stats.get("GAME_STAT_USED_ROCK_SMASH"), 1);
+    }
+
+    /// M859: the party page's bouncing icon runs off `party_age`, and that
+    /// clock's *zero* is the page's own first frame — the frame the fade-in
+    /// starts, which is also where the ROM's icon takes its first
+    /// `SpriteCB_BouncePartyMonIcon` call (tools/mgba/party_probe.lua: the
+    /// savestate's page lands 44 frames after the A press and the icon's first
+    /// bounce is that frame).  The frame that takes the POKéMON row is not it.
+    #[test]
+    fn the_party_icons_clock_starts_with_the_page() {
+        let mut g = game_on("PalletTown", 10, 10);
+        press(&mut g, GbButton::Start);
+        pump_menu(&mut g);
+        menu_cursor_to(&mut g, "POKéMON");
+        // The A that takes the row: one frame, no pumps (the page's own entry
+        // is what follows), and the clock has not started.
+        let mut pressing = InputState::new();
+        pressing.begin_frame();
+        pressing.press(GbButton::A);
+        g.update(&pressing);
+        assert_eq!(g.menu.as_ref().unwrap().party_age, 0, "not before the page");
+        // The entry runs locked; the frame it lands on is age 0.
+        let mut idle = InputState::new();
+        let mut landed = None;
+        for _ in 0..90 {
+            idle.begin_frame();
+            g.update(&idle);
+            let m = g.menu.as_ref().expect("the menu");
+            if m.state == crate::battle::MenuState::Party {
+                landed = Some(m.party_age);
+                break;
+            }
+        }
+        assert_eq!(landed, Some(0), "the page's own first frame is age 0");
+        // …and it counts one a frame from there.
+        idle.begin_frame();
+        g.update(&idle);
+        assert_eq!(g.menu.as_ref().unwrap().party_age, 1);
+        pump_frames(&mut g, 6);
+        assert_eq!(g.menu.as_ref().unwrap().party_age, 7, "seven frames, one a frame");
+        // The page's own entry (its fade-in) still owns the input: wait it out
+        // before pressing anything (`MenuEntry::FadeIn` swallows the frames).
+        pump_menu_entry(&mut g);
+        // …and the clock starts over when the page comes up again: back out to
+        // the field and walk in the same way.
+        press(&mut g, GbButton::B);   // the party page -> the START menu
+        pump_frames(&mut g, 20);
+        press(&mut g, GbButton::B);   // the START menu -> the field
+        pump_frames(&mut g, 20);
+        assert!(g.menu.is_none(), "the field again");
+        press(&mut g, GbButton::Start);
+        pump_menu(&mut g);
+        menu_cursor_to(&mut g, "POKéMON");
+        let mut pressing = InputState::new();
+        pressing.begin_frame();
+        pressing.press(GbButton::A);
+        g.update(&pressing);
+        let mut again = None;
+        for _ in 0..90 {
+            idle.begin_frame();
+            g.update(&idle);
+            let m = g.menu.as_ref().expect("the menu");
+            if m.state == crate::battle::MenuState::Party {
+                again = Some(m.party_age);
+                break;
+            }
+        }
+        assert_eq!(again, Some(0), "the page coming up again restarts the clock");
     }
 
     /// Start → POKéMON → A: the field's own party page with `mon`'s action
@@ -38191,6 +38447,13 @@ mod tests {
         g.vars.set("VAR_0x8004", 1234);
         fill(&mut g, "buffernumberstring", &["STR_VAR_3", "VAR_0x8004"]);
         assert_eq!(g.script_strings[2], "1234");
+        // Move (`ScrCmd_buffermovename`, M858): the ROM's own spelling goes
+        // into the string var, so a script line that prints `{STR_VAR_n}`
+        // shows "TAIL WHIP" rather than the identifier's run-together form.
+        fill(&mut g, "buffermovename", &["STR_VAR_1", "MOVE_TAIL_WHIP"]);
+        assert_eq!(g.script_strings[0], "TAIL WHIP");
+        fill(&mut g, "buffermovename", &["STR_VAR_1", "MOVE_DOUBLE_EDGE"]);
+        assert_eq!(g.script_strings[0], "DOUBLE-EDGE");
         // Party nickname (`GetMonNickname`).
         fill(&mut g, "bufferpartymonnick", &["STR_VAR_1", "0"]);
         assert_eq!(g.script_strings[0], "LIZZY");
@@ -38746,6 +39009,11 @@ mod tests {
             g.party[0].moves
         );
         assert_eq!(g.vars.get("VAR_RESULT"), 1, "the lesson answers TRUE");
+        assert!(
+            g.notice.as_deref().unwrap_or("").contains("learned MEGA PUNCH!"),
+            "the lesson's line prints the move's own name (M858): {:?}",
+            g.notice
+        );
         assert!(g.menu.is_none(), "the page closed");
     }
 
@@ -48936,6 +49204,49 @@ mod tests {
     /// `EventScript_NoRoomToPickUpItem` shows "Too bad! The BAG is full…" and
     /// clears `VAR_RESULT`, which is what leaves the ball on the ground.
     #[test]
+    /// M858: a TM's pickup line prints the move the machine holds *by name* —
+    /// `Std_FindItem`'s "Text_FoundTMHMContainsMove" is "{PLAYER} found a
+    /// {STR_VAR_2}!\nIt contains {STR_VAR_1}.", and `BufferTMHMMoveName`
+    /// fills `gStringVar1` from `gMoveNames` (the *name*, not the move's
+    /// description: that slot used to hold the description, so the line read
+    /// "It contains …" with the flavour text).
+    #[test]
+    fn a_tm_pickup_prints_the_move_name() {
+        let root = "MtMoon_1F_EventScript_ItemTM09";
+        let mut g = game_on("PalletTown", 10, 10);
+        g.bag = firered_data::Bag::default();
+        g.script_run = Some(ScriptRun {
+            label: root.to_string(),
+            owner: None,
+            frames: vec![(root.to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        let mut said: Vec<String> = Vec::new();
+        for _ in 0..600 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text().to_string();
+                if said.last() != Some(&t) {
+                    said.push(t);
+                }
+            }
+            if g.script_run.is_none() && g.dialogue.is_none() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 1);
+            }
+        }
+        assert_eq!(g.bag.count("TM09"), 1, "the TM landed in the bag");
+        assert!(
+            said.iter().any(|t| t.contains("It contains BULLET SEED.")),
+            "the machine's move prints by name ({said:?})"
+        );
+    }
+
     fn finditem_runs_the_roms_own_pickup_scene() {
         // A root whose own table carries the std closure — every script that
         // calls the macro has it compiled in (M745), so the stub can reach it.
@@ -53540,11 +53851,23 @@ mod tests {
             2,
             "the scene hands the map over to the ball choice"
         );
-        assert!(
-            !g.npcs
-                .iter()
-                .any(|n| n.local_id.as_deref() == Some("LOCALID_OAKS_LAB_PROF_OAK")),
-            "`removeobject` took OAK off the floor"
+        // `removeobject` takes him off the field *and* raises his
+        // `FLAG_HIDE_OAK_IN_HIS_LAB`; the scene's own `clearflag` two
+        // statements later clears it again, and the camera update that comes
+        // with the scene's `applymovement LOCALID_PLAYER` re-runs the spawn
+        // rule (`TrySpawnObjectEvents`, src/event_object_movement.c:1792-1813)
+        // — so the ROM has him standing on his new template tile by the end
+        // (M859: the port used to lose him here, and the starter scene's
+        // frame showed it).
+        let oak = g
+            .npcs
+            .iter()
+            .find(|n| n.local_id.as_deref() == Some("LOCALID_OAKS_LAB_PROF_OAK"))
+            .expect("the `clearflag` handed OAK back to the field");
+        assert_eq!(
+            (oak.tile().0, oak.tile().1),
+            (6, 3),
+            "…at the tile the scene's `setobjectxyperm` named"
         );
         assert!(
             lines.iter().any(|l| l.contains("fed up with waiting")),
@@ -64010,7 +64333,9 @@ impl FireRedGame {
             // `ResetFacingNpcOrSignpostVars` (src/script.c:298-302): the box's
             // colour and its frame are decided per interaction — the speaker's
             // own from its sprite, and the signpost plaque from the metatile
-            // the player faces.
+            // the player faces. `ResetContextNpcTextColor` also drops the
+            // colour a previous script asked for (field_specials.c:1542-1546).
+            self.text_color = None;
             self.speaker_color = firered_data::SpeakerColor::Neutral;
             self.msg_signpost = self.faced_signpost();
             // Elevator maps: A on the pad runs the pad's **own** script — the
@@ -64124,8 +64449,12 @@ impl FireRedGame {
             {
                 // The speaker's colour rides its sprite (`sTextColorTable`) —
                 // the English release's stand-in for the Japanese fonts.
-                self.speaker_color =
-                    firered_data::npc_text_color(&self.npcs[i].sprite_name);
+                // A `textcolor` a script left behind still wins until the next
+                // interaction clears it (`ContextNpcGetTextColor`'s first
+                // branch, field_specials.c:1551-1554).
+                self.speaker_color = self
+                    .text_color
+                    .unwrap_or_else(|| firered_data::npc_text_color(&self.npcs[i].sprite_name));
                 // NPC turns to face the player, and the player's own facing
                 // lands in VAR_FACING (`Cmd_faceplayer` writes
                 // `gSpecialVar_Facing`): DIR_SOUTH 1 / DIR_NORTH 2 /
@@ -65242,8 +65571,10 @@ impl FireRedGame {
                     }
                     let lead = &mut self.party[0];
                     if lead.moves.iter().any(|(n, _)| n == mv) {
-                        self.notice =
-                            Some(format!("The lead POKéMON already knows {}!", mv));
+                        self.notice = Some(format!(
+                            "The lead POKéMON already knows {}!",
+                            crate::battle::move_label(&mv)
+                        ));
                         return;
                     }
                     // He hops on the spot facing the player, then asks
@@ -65260,7 +65591,7 @@ impl FireRedGame {
                         Direction::Right => "Movement_JumpInPlaceLeft",
                     };
                     let species = self.party[0].species.clone();
-                    let pretty = mv.replace('_', " ");
+                    let pretty = crate::battle::move_label(&mv).to_string();
                     self.pending_cape_brink = Some(mv.to_string());
                     self.start_cutscene(vec![
                         CutsceneStep::Move { who: Some(tutor), label: jump, wait: true },
@@ -65285,8 +65616,10 @@ impl FireRedGame {
                     }
                     let lead = &mut self.party[0];
                     if lead.moves.iter().any(|(n, _)| n == mv) {
-                        self.notice =
-                            Some(format!("The lead POKéMON already knows {}!", mv));
+                        self.notice = Some(format!(
+                            "The lead POKéMON already knows {}!",
+                            crate::battle::move_label(&mv)
+                        ));
                     } else {
                         let pp = self.pokedex.move_(mv).map(|m| m.pp).unwrap_or(10);
                         if lead.moves.len() >= 4 {

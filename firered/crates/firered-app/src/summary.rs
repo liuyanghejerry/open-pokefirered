@@ -765,7 +765,18 @@ fn draw_move_rows(fb: &mut FrameBuffer, text: &PageText) {
         if row.type_id != 255 {
             draw_type_chip(fb, row.type_id, 123, y);
         }
-        crate::battle::draw_text_filled(fb, 163, y, &row.name, ink, shadow, 0, None);
+        // The row's own name is an engine identifier; the page prints the
+        // ROM's `gMoveNames` spelling (`TAIL WHIP`, not `TAILWHIP`).
+        crate::battle::draw_text_filled(
+            fb,
+            163,
+            y,
+            crate::battle::move_label(&row.name),
+            ink,
+            shadow,
+            0,
+            None,
+        );
         if row.max_pp == 0 {
             // An empty slot still prints "PP--", but one pixel left of the
             // two-digit column: `BufferMonMoveI` gives an empty slot the
@@ -1320,6 +1331,55 @@ mod tests {
         fb
     }
 
+    /// M858: the KNOWN MOVES page prints the ROM's own move names
+    /// (`gMoveNames`) — the identifier the engine carries at that slot would
+    /// come out without its separators, since the font has no `_` glyph.  Each
+    /// row's own band is the test: the identifier and the printed name must
+    /// render to the same pixels, and two different names must not.
+    #[test]
+    fn the_moves_page_prints_the_roms_move_names() {
+        fn render_row(name: &str) -> FrameBuffer {
+            let mut text = page_text();
+            text.moves[0].name = name.to_string();
+            let mut fb = FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::BLACK,
+            );
+            draw(&mut fb, "CHARMANDER", 0, &text, Page::Moves);
+            fb
+        }
+        fn row_diff(a: &FrameBuffer, b: &FrameBuffer) -> usize {
+            // The first row sits at (163, 21) and is 14 px tall; the PP figures
+            // are on the row band's second half and do not move.
+            let mut n = 0;
+            for y in 21..31usize {
+                for x in 163..SCREEN_W as usize {
+                    let o = (y * SCREEN_W as usize + x) * 4;
+                    if a.data[o..o + 4] != b.data[o..o + 4] {
+                        n += 1;
+                    }
+                }
+            }
+            n
+        }
+        for (identifier, printed) in [
+            ("TAIL_WHIP", "TAIL WHIP"),
+            ("CONVERSION_2", "CONVERSION 2"),
+            ("DOUBLE_EDGE", "DOUBLE-EDGE"),
+            ("SAND_ATTACK", "SAND-ATTACK"),
+        ] {
+            assert_eq!(
+                row_diff(&render_row(identifier), &render_row(printed)),
+                0,
+                "{identifier} prints as {printed}"
+            );
+        }
+        assert!(
+            row_diff(&render_row("TAIL_WHIP"), &render_row("TAILXWHIP")) > 0,
+            "different names still differ"
+        );
+    }
+
     fn px(fb: &FrameBuffer, x: i32, y: i32) -> [u8; 3] {
         let o = (y * SCREEN_W as i32 + x) as usize * 4;
         [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
@@ -1396,6 +1456,61 @@ mod tests {
         assert_eq!(flip_phase(13), FlipPhase::Slide(4), "the outgoing page is off");
         assert_eq!(flip_phase(20), FlipPhase::Slide(4));
         assert_eq!(FLIP_FRAMES, 21, "the windows print on the 22nd frame");
+    }
+
+    /// M858: the picked-move page's fifth row ("the move being learned") goes
+    /// through the same name printer as the four slots — the ROM's own
+    /// spelling, so a two-word move keeps its space.  The row at (163, 133) is
+    /// the test; the CANCEL row's place is taken by the move here.
+    #[test]
+    fn the_select_move_page_prints_the_roms_move_names() {
+        fn row_frame(name: &str) -> FrameBuffer {
+            let mut text = page_text();
+            text.extra_move = Some(MoveRow {
+                name: name.to_string(),
+                cur_pp: 30,
+                max_pp: 30,
+                type_id: 0,
+                power: 0,
+                accuracy: 100,
+                desc: String::new(),
+            });
+            text.move_cursor_row = 4;
+            text.move_cursor_visible = false;
+            let mut fb = FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::BLACK,
+            );
+            draw(&mut fb, "CHARMANDER", 0, &text, Page::MovesInfo);
+            fb
+        }
+        fn row_diff(a: &FrameBuffer, b: &FrameBuffer) -> usize {
+            let mut n = 0;
+            for y in 133..143usize {
+                for x in 163..SCREEN_W as usize {
+                    let o = (y * SCREEN_W as usize + x) * 4;
+                    if a.data[o..o + 4] != b.data[o..o + 4] {
+                        n += 1;
+                    }
+                }
+            }
+            n
+        }
+        for (identifier, printed) in [
+            ("TAIL_WHIP", "TAIL WHIP"),
+            ("CONVERSION_2", "CONVERSION 2"),
+            ("DOUBLE_EDGE", "DOUBLE-EDGE"),
+        ] {
+            assert_eq!(
+                row_diff(&row_frame(identifier), &row_frame(printed)),
+                0,
+                "{identifier} prints as {printed}"
+            );
+        }
+        assert!(
+            row_diff(&row_frame("TAIL_WHIP"), &row_frame("TAILXWHIP")) > 0,
+            "different names still differ"
+        );
     }
 
     /// M470: `PSS_MODE_SELECT_MOVE` prints the move being learned in the

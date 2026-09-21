@@ -24,6 +24,7 @@
 //! intentional route, so a newly added special case cannot silently fall
 //! through to Oak's refusal.
 
+use crate::battle::move_label;
 use firered_data::battle::StatusCondition;
 use firered_data::growth::{Growth, EV_ITEM_RAISE_LIMIT};
 use firered_data::items::ItemDb;
@@ -519,14 +520,20 @@ pub fn apply_item_to_pokemon(
             return ItemApplyOutcome::NoEffect {
                 message: format!(
                     "{} and {}\nare not compatible.\n{} can't be\nlearned.",
-                    mon.display_name(), mv, mv
+                    mon.display_name(),
+                    move_label(&mv),
+                    move_label(&mv)
                 ),
             };
         }
         if mon.moves.iter().any(|(n, _)| n == &mv) {
             // gText_PkmnAlreadyKnows (src/strings.c:286).
             return ItemApplyOutcome::NoEffect {
-                message: format!("{} already knows\n{}.", mon.display_name(), mv),
+                message: format!(
+                    "{} already knows\n{}.",
+                    mon.display_name(),
+                    move_label(&mv)
+                ),
             };
         }
         if mon.moves.len() >= 4 {
@@ -538,7 +545,14 @@ pub fn apply_item_to_pokemon(
         let pp = dex.move_(&mv).map(|m| m.pp).unwrap_or(10);
         mon.moves.push((mv.clone(), pp));
         // TMs are consumed, HMs are not (party_menu.c:4307-4309).
-        return used(format!("{} learned\n{}!", mon.display_name(), mv), !item_name.starts_with("HM"));
+        return used(
+            format!(
+                "{} learned\n{}!",
+                mon.display_name(),
+                move_label(&mv)
+            ),
+            !item_name.starts_with("HM"),
+        );
     }
     no_effect()
 }
@@ -637,7 +651,9 @@ pub fn finish_move_choice(
     used(
         format!(
             "1, 2 and... poof!\n{} forgot {}...\nand learned {}!",
-            mon.display_name(), old_name, mv
+            mon.display_name(),
+            move_label(&old_name),
+            move_label(&mv)
         ),
         // TMs are consumed, HMs are not (party_menu.c:4307-4309).
         !item_name.starts_with("HM"),
@@ -1048,7 +1064,11 @@ mod tests {
         match apply_item_to_pokemon("TM01", &mut m, &growth, &dex) {
             ItemApplyOutcome::Used { consume, message, .. } => {
                 assert!(consume, "TMs are consumed (party_menu.c:4307)");
+                // The line prints the ROM's own move name (`gMoveNames`), so
+                // a two-word move keeps its space (M858).
                 assert!(message.contains("learned"), "{message}");
+                assert!(message.contains("FOCUS PUNCH!"), "{message}");
+                assert!(!message.contains("FOCUS_PUNCH"), "{message}");
             }
             other => panic!("expected Used, got {other:?}"),
         }
@@ -1064,6 +1084,7 @@ mod tests {
         match apply_item_to_pokemon("TM01", &mut m, &growth, &dex) {
             ItemApplyOutcome::NoEffect { message } => {
                 assert!(message.contains("not compatible"), "{message}");
+                assert!(message.contains("FOCUS PUNCH can't be"), "{message}");
             }
             other => panic!("expected NoEffect, got {other:?}"),
         }
@@ -1089,7 +1110,12 @@ mod tests {
         match finish_move_choice("TM01", &mut m, 0, &dex) {
             ItemApplyOutcome::Used { consume, message, .. } => {
                 assert!(consume);
-                assert!(message.contains("forgot"), "{message}");
+                // Both halves of the line name moves the ROM's way (M858).
+                assert!(
+                    message.contains("forgot TELEPORT..."),
+                    "{message}"
+                );
+                assert!(message.contains("learned FOCUS PUNCH!"), "{message}");
             }
             other => panic!("expected Used, got {other:?}"),
         }

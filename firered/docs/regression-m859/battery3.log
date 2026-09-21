@@ -1,0 +1,13 @@
+=== move_animation_differential ===
+
+ALL PASS
+=== boot ===
+verdict: pass
+=== title ===
+verdict: pass
+=== menu ===
+verdict: pass
+=== content ===
+Report: /var/folders/d2/2fv86m890m34_13rn_t3d79w0000gn/T/frlg-content-_5sgghyr/report.json
+=== playthrough (final binary, 2026-09-21) ===
+{"status": "pass", "error": null, "reached": ["m01","m02","m03","m04","m05","m06","m07","m08","m09","m11","m10","m12","m13"], "milestones_total": 13, "battles": 467, "whiteouts": 6, "wall_seconds": 505.7}

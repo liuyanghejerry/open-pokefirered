@@ -372,6 +372,24 @@ impl SpeakerColor {
             SpeakerColor::Neutral => color::DARK_GRAY,
         }
     }
+
+    /// The colour a script names with `textcolor` — `ScrCmd_textcolor`
+    /// (src/scrcmd.c:1257-1262) writes the id into `VAR_TEXT_COLOR`
+    /// (`gSpecialVar_TextColor`), and `ContextNpcGetTextColor`
+    /// (src/field_specials.c:1548-1570) returns it while it is not
+    /// `NPC_TEXT_COLOR_DEFAULT`. The ids are include/constants/vars.h:336-343:
+    /// MALE 0 (blue, `FONT_MALE`), FEMALE 1 (red), MON 2 and NEUTRAL 3 (both
+    /// the dark grey, `AddTextPrinterDiffStyle`, new_menu_helpers.c:422-437).
+    /// `NPC_TEXT_COLOR_DEFAULT` — and anything the corpus spells oddly — means
+    /// "no explicit colour": the speaker's own sprite decides (`None`).
+    pub fn from_script_name(name: &str) -> Option<Self> {
+        match name {
+            "NPC_TEXT_COLOR_MALE" => Some(SpeakerColor::Male),
+            "NPC_TEXT_COLOR_FEMALE" => Some(SpeakerColor::Female),
+            "NPC_TEXT_COLOR_MON" | "NPC_TEXT_COLOR_NEUTRAL" => Some(SpeakerColor::Neutral),
+            _ => None,
+        }
+    }
 }
 
 /// `npc_text_colors.json`: which `SpeakerColor` each `OBJ_EVENT_GFX_*` sprite
@@ -429,6 +447,32 @@ mod tests {
         assert_eq!(SpeakerColor::Male.color(), color::BLUE);
         assert_eq!(SpeakerColor::Female.color(), color::RED);
         assert!(npc_text_colors().len() > 100, "the whole table came over");
+    }
+
+    /// M859: `textcolor`'s own ids (include/constants/vars.h:336-343) as the
+    /// corpus spells them, with `DEFAULT` (and anything unknown) meaning "no
+    /// explicit colour".
+    #[test]
+    fn a_script_names_the_colour_it_wants() {
+        assert_eq!(
+            SpeakerColor::from_script_name("NPC_TEXT_COLOR_MALE"),
+            Some(SpeakerColor::Male)
+        );
+        assert_eq!(
+            SpeakerColor::from_script_name("NPC_TEXT_COLOR_FEMALE"),
+            Some(SpeakerColor::Female)
+        );
+        assert_eq!(
+            SpeakerColor::from_script_name("NPC_TEXT_COLOR_MON"),
+            Some(SpeakerColor::Neutral),
+            "MON prints the same dark grey"
+        );
+        assert_eq!(
+            SpeakerColor::from_script_name("NPC_TEXT_COLOR_NEUTRAL"),
+            Some(SpeakerColor::Neutral)
+        );
+        assert_eq!(SpeakerColor::from_script_name("NPC_TEXT_COLOR_DEFAULT"), None);
+        assert_eq!(SpeakerColor::from_script_name("nonsense"), None);
     }
 
     /// The palette is the dialog window's own (`stdpal_0.pal`), drawn with the
