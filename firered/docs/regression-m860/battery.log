@@ -1,0 +1,52 @@
+== M860 常规电池 ==
+输出目录: /tmp/m860-battery
+阶段: 20 个，预计 25 分 5 秒
+（main_menu_compare --rom-sav /private/tmp/m851b/rom.sav）
+
+app_tests          PASS      48s  firered-app 单测（基线 1293 passed / 0 failed / 8 ignored）
+data_tests         PASS       2s  firered-data 单测（基线 313 passed）
+web_check          PASS       1s  firered-web 编译检查
+content            PASS      38s  内容回归（37/37）
+oracle             PASS     245s  视觉 oracle：全 43 场景，严格模式
+playthrough        PASS     508s  主线里程碑通关（13/13）
+boot               PASS      23s  开机画面逐帧对照
+title              PASS      69s  标题屏对照（settled/settled_single_frame 是报表，不门控）
+menu               PASS      39s  主菜单对照（no_save 报表层不门控）
+field_move         PASS     287s  野外招式对照
+level_up           PASS      10s  升级画面对照
+dex                PASS      11s  图鉴登记对照
+coverage           PASS       1s  语料覆盖核对（verify_script_coverage.py）
+coverage_calibrate PASS       7s  语料覆盖核对 --calibrate（注入缺口必须被检出）
+story_text         PASS       0s  剧情文本核对
+pokemon_data       PASS       0s  宝可梦数据核对
+trainers_data      PASS       0s  训练家数据核对
+field_moves_table  PASS       0s  野外招式表核对
+move_anim          PASS       0s  招式动画差分自检（三层）
+blocking           REPORT     0s  阻塞依赖报表（只产出，不当闸门）
+
+== 汇总 ==
+阶段              结果      耗时  说明
+app_tests          PASS      48s  firered-app 单测（基线 1293 passed / 0 failed / 8 ignored）
+data_tests         PASS       2s  firered-data 单测（基线 313 passed）
+web_check          PASS       1s  firered-web 编译检查
+content            PASS      38s  内容回归（37/37）
+oracle             PASS     245s  视觉 oracle：全 43 场景，严格模式
+playthrough        PASS     508s  主线里程碑通关（13/13）
+boot               PASS      23s  开机画面逐帧对照
+title              PASS      69s  标题屏对照（settled/settled_single_frame 是报表，不门控）
+menu               PASS      39s  主菜单对照（no_save 报表层不门控）
+field_move         PASS     287s  野外招式对照
+level_up           PASS      10s  升级画面对照
+dex                PASS      11s  图鉴登记对照
+coverage           PASS       1s  语料覆盖核对（verify_script_coverage.py）
+coverage_calibrate PASS       7s  语料覆盖核对 --calibrate（注入缺口必须被检出）
+story_text         PASS       0s  剧情文本核对
+pokemon_data       PASS       0s  宝可梦数据核对
+trainers_data      PASS       0s  训练家数据核对
+field_moves_table  PASS       0s  野外招式表核对
+move_anim          PASS       0s  招式动画差分自检（三层）
+blocking           REPORT     0s  阻塞依赖报表（只产出，不当闸门）
+
+总时长 21 分 29 秒
+PASS: 全部阶段通过（证据在 /tmp/m860-battery/）
+battery exit: 0
