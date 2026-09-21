@@ -1,0 +1,237 @@
+#!/bin/bash
+# M860 — the routine battery: every gate this repo has, one command.
+#
+#   bash scripts/battery.sh                        # the whole sweep, ~20 min
+#   bash scripts/battery.sh --quick                # the fast loop, ~3 min
+#   bash scripts/battery.sh --only oracle,content  # a few stages
+#   bash scripts/battery.sh --out /tmp/mine --rom-sav /tmp/m851b/rom.sav
+#
+# Why one command: M859 ran `visual_oracle.py` whole for the first time since
+# M683 and four scenes came back red — two of them (`field_party`,
+# `field_party_menu`) had been red since M848, and the three others were stale
+# drivers nobody had re-run (docs/regression-m859/notes.md).  The routine
+# battery only ever ran a subset, so nothing caught them.  This is the whole
+# set, with an exit code that means something.
+#
+# Three rules it keeps:
+#
+#   * stages run SERIAL.  The mGBA side shares one `tools/mgba/visual_script.txt`
+#     (the headless driver reads the script from that fixed path), so two
+#     emulator stages at once would overwrite each other's script.
+#   * every stage gets its own freshly emptied subdirectory of --out: the
+#     oracle, content and playthrough drivers refuse a non-empty one (they
+#     never overwrite evidence).
+#   * a stage's PASS/FAIL is the stage's OWN exit code.  Never
+#     `python3 … | tail`: that reports tail's status, which is how M859's
+#     battery log came back reading "oracle exit: 0" on a run that had died
+#     (docs/regression-m859/notes.md §4).
+#
+# Stage ids for --only: app_tests data_tests web_check content oracle
+#   playthrough boot title menu field_move level_up dex coverage
+#   coverage_calibrate story_text pokemon_data trainers_data
+#   field_moves_table move_anim blocking
+
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 1
+
+OUT=${OUT:-/tmp/battery}
+QUICK=0
+ONLY=""
+ROM_SAV=""
+
+usage() {
+    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --quick) QUICK=1 ;;
+        --only) ONLY=${2:-}; shift ;;
+        --only=*) ONLY=${1#*=} ;;
+        --out) OUT=${2:-}; shift ;;
+        --out=*) OUT=${1#*=} ;;
+        --rom-sav) ROM_SAV=${2:-}; shift ;;
+        --rom-sav=*) ROM_SAV=${1#*=} ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "battery: unknown argument '$1' (try --help)" >&2; exit 2 ;;
+    esac
+    shift
+done
+
+# The full order.  The emulator stages are the slow ones and are kept apart;
+# the corpus verifications are all read-only and quick.
+STAGES="app_tests data_tests web_check content oracle playthrough boot title \
+menu field_move level_up dex coverage coverage_calibrate story_text \
+pokemon_data trainers_data field_moves_table move_anim blocking"
+
+# --quick drops the three long ones (oracle ~7 min, playthrough ~8.5 min,
+# field_move ~2 min) — the loop for working on something, not the gate.
+QUICK_SKIP="oracle playthrough field_move"
+
+desc_for() {
+    case "$1" in
+        app_tests)  echo "firered-app 单测（基线 1293 passed / 0 failed / 8 ignored）" ;;
+        data_tests) echo "firered-data 单测（基线 313 passed）" ;;
+        web_check)  echo "firered-web 编译检查" ;;
+        content)    echo "内容回归（37/37）" ;;
+        oracle)     echo "视觉 oracle：全 43 场景，严格模式" ;;
+        playthrough) echo "主线里程碑通关（13/13）" ;;
+        boot)       echo "开机画面逐帧对照" ;;
+        title)      echo "标题屏对照（settled/settled_single_frame 是报表，不门控）" ;;
+        menu)       echo "主菜单对照（no_save 报表层不门控）" ;;
+        field_move) echo "野外招式对照" ;;
+        level_up)   echo "升级画面对照" ;;
+        dex)        echo "图鉴登记对照" ;;
+        coverage)   echo "语料覆盖核对（verify_script_coverage.py）" ;;
+        coverage_calibrate) echo "语料覆盖核对 --calibrate（注入缺口必须被检出）" ;;
+        story_text) echo "剧情文本核对" ;;
+        pokemon_data) echo "宝可梦数据核对" ;;
+        trainers_data) echo "训练家数据核对" ;;
+        field_moves_table) echo "野外招式表核对" ;;
+        move_anim)  echo "招式动画差分自检（三层）" ;;
+        blocking)   echo "阻塞依赖报表（只产出，不当闸门）" ;;
+        *) echo "?" ;;
+    esac
+}
+
+est_for() {
+    case "$1" in
+        app_tests)  echo 60 ;;
+        data_tests) echo 5 ;;
+        web_check)  echo 20 ;;
+        content)    echo 60 ;;
+        oracle)     echo 420 ;;
+        playthrough) echo 510 ;;
+        boot)       echo 30 ;;
+        title)      echo 40 ;;
+        menu)       echo 60 ;;
+        field_move) echo 290 ;;
+        level_up)   echo 30 ;;
+        dex)        echo 30 ;;
+        coverage | coverage_calibrate | story_text | pokemon_data \
+            | trainers_data | field_moves_table) echo 15 ;;
+        move_anim)  echo 20 ;;
+        blocking)   echo 10 ;;
+        *) echo 0 ;;
+    esac
+}
+
+run_stage() {
+    local id=$1
+    case "$id" in
+        app_tests)   cargo test -p firered-app --lib ;;
+        data_tests)  cargo test -p firered-data --lib ;;
+        web_check)   cargo check -p firered-web ;;
+        content)     python3 scripts/content_regression.py --output "$OUT/content" ;;
+        oracle)      python3 scripts/visual_oracle.py --output "$OUT/oracle" ;;
+        playthrough) python3 scripts/playthrough_frlg.py --output "$OUT/playthrough" ;;
+        boot)        python3 scripts/boot_compare.py --output "$OUT/boot" ;;
+        title)       python3 scripts/title_compare.py --output "$OUT/title" ;;
+        menu)
+            if [ -n "$ROM_SAV" ]; then
+                python3 scripts/main_menu_compare.py --output "$OUT/menu" --rom-sav "$ROM_SAV"
+            else
+                python3 scripts/main_menu_compare.py --output "$OUT/menu"
+            fi ;;
+        field_move)  python3 scripts/field_move_compare.py --output "$OUT/field_move" ;;
+        level_up)    python3 scripts/level_up_compare.py --output "$OUT/level_up" ;;
+        dex)         python3 scripts/dex_registration_compare.py --output "$OUT/dex" ;;
+        coverage)    python3 scripts/verify_script_coverage.py ;;
+        coverage_calibrate) python3 scripts/verify_script_coverage.py --calibrate ;;
+        story_text)  python3 scripts/verify_story_text.py ;;
+        pokemon_data) python3 scripts/verify_pokemon_data.py ;;
+        trainers_data) python3 scripts/verify_trainers_data.py ;;
+        field_moves_table) python3 scripts/verify_field_moves_table.py ;;
+        move_anim)   python3 scripts/move_animation_differential.py --selftest ;;
+        # A report, not a gate: it lists what still blocks what, and its own
+        # exit code says nothing about the tree.
+        blocking)    python3 scripts/blocking_dependencies.py --out "$OUT/blocking_dependencies.md" ;;
+        *) echo "battery: no such stage '$id'" >&2; return 2 ;;
+    esac
+}
+
+is_gate() { [ "$1" != "blocking" ]; }
+
+# ── selection ───────────────────────────────────────────────────────────
+SELECTED=""
+if [ -n "$ONLY" ]; then
+    for want in $(echo "$ONLY" | tr ',' ' '); do
+        found=0
+        for id in $STAGES; do
+            [ "$id" = "$want" ] && found=1
+        done
+        if [ "$found" = 0 ]; then
+            echo "battery: unknown stage '$want' in --only" >&2
+            echo "battery: known ids: $STAGES" >&2
+            exit 2
+        fi
+        SELECTED="$SELECTED $want"
+    done
+else
+    for id in $STAGES; do
+        if [ "$QUICK" = 1 ]; then
+            skip=0
+            for q in $QUICK_SKIP; do
+                [ "$id" = "$q" ] && skip=1
+            done
+            [ "$skip" = 1 ] && continue
+        fi
+        SELECTED="$SELECTED $id"
+    done
+fi
+
+TOTAL_EST=0
+for id in $SELECTED; do
+    TOTAL_EST=$((TOTAL_EST + $(est_for "$id")))
+done
+
+mkdir -p "$OUT"
+echo "== M860 常规电池 =="
+echo "输出目录: $OUT"
+echo "阶段: $(echo $SELECTED | wc -w | tr -d ' ') 个，预计 $((TOTAL_EST / 60)) 分 $((TOTAL_EST % 60)) 秒"
+[ "$QUICK" = 1 ] && echo "（--quick：跳过 ${QUICK_SKIP}）"
+[ -n "$ROM_SAV" ] && echo "（main_menu_compare --rom-sav ${ROM_SAV}）"
+echo
+
+START=$(date +%s)
+FAILED=""
+ROWS=""
+for id in $SELECTED; do
+    rm -rf "$OUT/$id"
+    log="$OUT/$id.log"
+    t0=$(date +%s)
+    run_stage "$id" > "$log" 2>&1
+    rc=$?
+    t1=$(date +%s)
+    secs=$((t1 - t0))
+
+    verdict=PASS
+    if is_gate "$id"; then
+        [ "$rc" != 0 ] && { verdict=FAIL; FAILED="$FAILED $id"; }
+    else
+        verdict=REPORT
+    fi
+    printf '%-18s %-6s %5ss  %s\n' "$id" "$verdict" "$secs" "$(desc_for "$id")"
+    if [ "$verdict" = FAIL ]; then
+        echo "---- $id failed (exit $rc), last lines of $log:"
+        tail -15 "$log" | sed 's/^/     /'
+    fi
+    ROWS="$ROWS$(printf '%-18s %-6s %5ss  %s' "$id" "$verdict" "$secs" "$(desc_for "$id")")
+"
+done
+END=$(date +%s)
+TOTAL=$((END - START))
+
+echo
+echo "== 汇总 =="
+echo "阶段              结果      耗时  说明"
+printf '%s' "$ROWS"
+echo
+printf '总时长 %d 分 %d 秒\n' $((TOTAL / 60)) $((TOTAL % 60))
+
+if [ -n "$FAILED" ]; then
+    echo "FAIL:$(echo $FAILED)"
+    exit 1
+fi
+echo "PASS: 全部阶段通过（证据在 $OUT/）"
+exit 0

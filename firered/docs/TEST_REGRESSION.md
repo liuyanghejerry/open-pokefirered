@@ -23,6 +23,53 @@ python3 scripts/content_regression.py --probes         # 已知缺口探针(预�
 python3 scripts/playthrough_frlg.py --output /tmp/frlg-first-clear
 ```
 
+## 0.5 常规电池(M860):一条命令跑完全部门控
+
+```bash
+bash scripts/battery.sh                                  # 全量,~25 分钟
+bash scripts/battery.sh --quick                          # 快环,~3 分钟
+bash scripts/battery.sh --only oracle,content            # 只跑指定阶段
+bash scripts/battery.sh --out /tmp/mine --rom-sav /tmp/m851b/rom.sav
+```
+
+`scripts/battery.sh` 是本仓库**唯一的常规电池**(M860 起;M590 时代的
+`scripts/battery_m590.sh` 已删——它只覆盖了当时的一半门控,也没有退出码汇总)。
+一个阶段一行 `PASS`/`FAIL` + 耗时,最后一张汇总表,**任一阶段失败 exit 1**。
+
+* **`--quick` 是快环**:跳过三个最慢的(`oracle` ~7 分钟、`playthrough`
+  ~8.5 分钟、`field_move` ~2 分钟),改一行代码时跑它。
+* **提交前跑全量**。这条规矩是从 M859 的账上来的:全量 oracle 从 M683 起
+  没人整跑过,`field_party` / `field_party_menu` 两个场景红了八个里程碑
+  (M848 之后)才被发现,另外三处红也是那一次才浮出来的
+  (`docs/regression-m859/notes.md`)。平时的电池只跑子集,红就藏得住。
+* 阶段全部**串行**:mGBA 那一侧共用一个 `tools/mgba/visual_script.txt`,两个
+  模拟器阶段同时跑会互相覆盖脚本。
+* 每个阶段用 `--out` 下**自己的空子目录**(oracle / content / playthrough
+  三个驱动器都拒绝非空目录,它们不覆盖旧证据),每个阶段的完整输出落在
+  `<out>/<阶段>.log`。
+* PASS/FAIL 取的是**阶段自己的退出码**。别写 `python3 … | tail`,那拿到的是
+  `tail` 的状态——M859 的电池日志就因此把一次已经死掉的 oracle 记成了
+  `oracle exit: 0`。
+* `title_compare.py` / `main_menu_compare.py` 里的"只报不门控"档
+  (settled / no_save 报表)由脚本自己按各自退出码处理,不需要电池特殊对待。
+* `blocking_dependencies.py` 只产报表(`<out>/blocking_dependencies.md`),
+  永远算 `REPORT`,不参与 exit code。
+
+阶段清单(也是 `--only` 的合法 id):
+
+| id | 门控 |
+|---|---|
+| `app_tests` / `data_tests` | `cargo test -p firered-app --lib`(1293 passed)/ `-p firered-data --lib`(313 passed) |
+| `web_check` | `cargo check -p firered-web` |
+| `content` | `content_regression.py`(37/37) |
+| `oracle` | `visual_oracle.py` **全 43 场景**、严格模式 |
+| `playthrough` | `playthrough_frlg.py`(13/13) |
+| `boot` / `title` / `menu` / `field_move` / `level_up` / `dex` | 六个 ROM 逐帧对照 |
+| `coverage` / `coverage_calibrate` | `verify_script_coverage.py`(含 `--calibrate`) |
+| `story_text` / `pokemon_data` / `trainers_data` / `field_moves_table` | 四份语料/数据核对 |
+| `move_anim` | `move_animation_differential.py --selftest`(三层) |
+| `blocking` | `blocking_dependencies.py --out <out>/blocking_dependencies.md`(报表) |
+
 ## 1. 架构:命令驱动的 TCP debug server
 
 对齐 pokered 的 `debug-server` feature,底座同为 `dotzuki_app::debug_server`
