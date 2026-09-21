@@ -19,10 +19,12 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
-from frlg import ROOT, require
+from frlg import MGBA_HEADLESS, ROOT, ensure_mgba, require
 
 ROM_BIN = ROOT.parent / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
-MGBA = Path("/tmp/mgba-headless")
+# 默认值；`main()` 里会过一遍 `frlg.ensure_mgba()`（缺了就照
+# tools/mgba/headless.c 现编，编不出来报错退出）。
+MGBA = MGBA_HEADLESS
 
 
 def q(path):
@@ -93,6 +95,9 @@ def main():
         help="differing pixels allowed per frame before the verdict fails",
     )
     args = ap.parse_args()
+    # M871: /tmp 里的 mGBA 驱动缺失就现编（`frlg.ensure_mgba`）。
+    global MGBA
+    MGBA = ensure_mgba()
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
     frames = [int(f) for f in str(args.frames).split(",") if f.strip()]

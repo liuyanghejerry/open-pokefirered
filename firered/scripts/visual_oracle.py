@@ -107,12 +107,17 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw
 
-from frlg import ROOT, Game, m01_boot, require
+from frlg import ROOT, Game, ensure_mgba, m01_boot, require
 
 REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
+# 真机 savestate 的共享缓存（`build_rom_states` 的产物）：`level_up` /
+# `dex_registration` / `field_move` 这几个阶段要的 `battle_oaks_lab_rival.ss1`
+# 与 `mail_text.ss1` 都出自这一套驱动。各脚本 `--state` 的默认路径若在就用
+# 那份，不在就查这里，都没有才跑一次 setup（~90 秒）补上 —— 见 `ensure_rom_state`。
+ROM_STATES_CACHE = Path("/tmp/vo-states/states")
 SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
@@ -654,6 +659,60 @@ def rom_setup_states(work, shots, mgba):
     lines += rom_setup_shop_lines(work, shots)
     lines += rom_setup_pewter_shop_lines(work, shots)
     return run_rom_script(work, lines, "rom_setup", mgba)
+
+
+def build_rom_states(work: Path, mgba: Path, log=print) -> str:
+    """把这一套 setup 驱动跑进 `work`（缺 ROM 拷贝就现拷一份）并返回它的
+    `rom_setup` 日志尾巴。`work/states/` 里落的就是全部 savestate ——
+    `battle_oaks_lab_rival.ss1`、`mail_text.ss1`、`bedroom.ss1` … 都在。
+
+    M871：这也是 `level_up` / `dex_registration` / `field_move` 自己补 savestate
+    的路（`ensure_rom_state`），所以它不写任何临时目录以外的东西，失败就把
+    日志尾巴抛出去。约 90 秒。"""
+    work = Path(work)
+    shots = work / "shots"
+    (work / "states").mkdir(parents=True, exist_ok=True)
+    shots.mkdir(parents=True, exist_ok=True)
+    require(ROM_SRC.exists(), f"missing ROM {ROM_SRC}")
+    rom_copy = work / "rom.gba"
+    if not rom_copy.exists():
+        shutil.copy(ROM_SRC, rom_copy)
+    log("[setup] driving the ROM new-game intro + the Oak-lab chain "
+        "(one-time, ~90s)...")
+    text = rom_setup_states(work, shots, mgba)
+    require((work / "states" / "battle_oaks_lab_rival.ss1").exists(),
+            "setup missed battle_oaks_lab_rival.ss1 — setup log tail:\n"
+            + "\n".join(text.strip().splitlines()[-6:]))
+    return text
+
+
+def ensure_rom_state(name: str, state: Path | None = None,
+                     mgba: Path | None = None, out_dir: Path | None = None,
+                     log=print) -> Path:
+    """某个 savestate 的可用路径，按"调用方给的 → 共享缓存 → 现造"三级来：
+
+    1. `state`（各脚本 `--state` 的默认路径）存在就直接用它；
+    2. 否则看 `ROM_STATES_CACHE / name`；
+    3. 都没有就跑一次 `build_rom_states` 进缓存（约 90 秒，一次凑齐整套），
+       再把这一份拷进 `out_dir/states/`（给了 `out_dir` 时）当证据。
+
+    造不出来就抛 RuntimeError（**不静默跳过**）—— 电池宁可红，也不要拿旧帧
+    比对。"""
+    if state is not None and Path(state).exists():
+        return Path(state)
+    cached = ROM_STATES_CACHE / name
+    if not cached.exists():
+        mgba = ensure_mgba(mgba)
+        build_rom_states(ROM_STATES_CACHE.parent, mgba, log=log)
+        if not cached.exists():
+            raise RuntimeError(
+                f"setup 驱动跑完了却没有 {cached} —— 见 "
+                f"{ROM_STATES_CACHE.parent}/rom_setup.log")
+    if out_dir is not None:
+        dst = Path(out_dir) / "states"
+        dst.mkdir(parents=True, exist_ok=True)
+        shutil.copy(cached, dst / name)
+    return cached
 
 
 def rom_setup_viridian_lines(work, shots):
@@ -3345,11 +3404,7 @@ def main():
                          "(the pre-M681 behaviour)")
     args = ap.parse_args()
 
-    mgba = args.mgba
-    require(mgba.exists(), f"missing {mgba} — build with clang "
-                           f"tools/mgba/headless.c -o {mgba} "
-                           f"-I$(brew --prefix)/include "
-                           f"-L$(brew --prefix)/lib -lmgba")
+    mgba = ensure_mgba(args.mgba)
     require(ROM_SRC.exists(), f"missing ROM {ROM_SRC}")
 
     scenes = [s for s in args.scenes.split(",") if s]
@@ -3368,21 +3423,17 @@ def main():
     shots.mkdir(parents=True, exist_ok=True)
     states.mkdir(parents=True, exist_ok=True)
 
-    # Isolated ROM copy: no battery file next to it, so the setup drive can
-    # never touch the real-progress .sav that ships in assets/.
-    rom_copy = output / "rom.gba"
-    shutil.copy(ROM_SRC, rom_copy)
-    work = output  # scripts+logs live here; cwd for the sidecar is tools/mgba
+    # The setup's isolated ROM copy (no battery file next to it, so the drive
+    # can never touch the real-progress .sav in assets/) is `build_rom_states`'
+    # own job; scripts+logs live in the output dir, and cwd for the sidecar is
+    # tools/mgba.
+    work = output
 
     report = {"scenes": scenes, "started": time.strftime("%Y-%m-%d %H:%M:%S")}
     started = time.monotonic()
 
     if not (states / "bedroom.ss1").exists() or args.setup_only:
-        print("[setup] driving the ROM new-game intro + the Oak-lab chain "
-              "(one-time, ~90s)...", flush=True)
-        log = rom_setup_states(work, shots, mgba)
-        require((states / "battle_oaks_lab_rival.ss1").exists(),
-                "setup missed a savestate")
+        log = build_rom_states(work, mgba)
         st = diff_stats(load(shots / "setup_bedroom.png"),
                         load(shots / "setup_bedroom_stability.png"))
         report["setup"] = {"stability_diff_pixels": st["diff_pixels"],

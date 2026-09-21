@@ -1,0 +1,16 @@
+[ensure_mgba] /tmp/mgba-headless 不存在，编译：clang /Users/liuyanghe02/develop/open-pokefirered/firered/tools/mgba/headless.c -o /tmp/mgba-headless -I/opt/homebrew/include -L/opt/homebrew/lib -lmgba
+[setup] driving the ROM new-game intro + the Oak-lab chain (one-time, ~90s)...
+{
+ "flash": {
+  "diff_px": 29,
+  "by_frame": {
+   "22": 29
+  },
+  "of": 83736
+ },
+ "box": {
+  "page1": 0,
+  "page2": 0
+ }
+}
+verdict: pass

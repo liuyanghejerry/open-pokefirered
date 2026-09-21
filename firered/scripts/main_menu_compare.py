@@ -42,10 +42,12 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
-from frlg import ROOT, require
+from frlg import MGBA_HEADLESS, ROOT, ensure_mgba, require
 
 ROM_FILE = ROOT.parent / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
-MGBA = Path("/tmp/mgba-headless")
+# 默认值；`main()` 里会过一遍 `frlg.ensure_mgba()`（缺了就照
+# tools/mgba/headless.c 现编，编不出来报错退出）。
+MGBA = MGBA_HEADLESS
 PORT_BIN = ROOT / "target" / "release" / "firered-app"
 # 端口侧 `save.json` 的模板（仓库里跟踪着的那份，测试跑出来的完整存档）。
 SAVE_TEMPLATE = ROOT / "crates" / "firered-app" / "save.json"
@@ -423,6 +425,9 @@ def main() -> int:
     ap.add_argument("--skip-no-save", action="store_true", help="跳过 (c) 无存档那条路")
     ap.add_argument("--skip-handover", action="store_true", help="跳过 (d) 交棒那一段")
     args = ap.parse_args()
+    # M871: /tmp 里的 mGBA 驱动缺失就现编（`frlg.ensure_mgba`）。
+    global MGBA
+    MGBA = ensure_mgba()
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
     require(PORT_BIN.exists(), f"没有端口二进制 {PORT_BIN}（先 cargo build -p firered-app --release）")

@@ -5,6 +5,7 @@ closed-loop navigation, battle handling and dialogue capture.
 Modeled on open-pokered's playthrough.py. Python stdlib only.
 """
 import json
+import os
 import shutil
 import socket
 import subprocess
@@ -17,6 +18,50 @@ from debug_drive import DebugClient
 ROOT = Path(__file__).resolve().parent.parent
 BIN = ROOT / "target" / "release" / "firered-app"
 TAP_GAP = 12
+
+# ── headless mGBA 驱动 ──────────────────────────────────────────────────
+# 每个跑真机的对照脚本都要这份二进制（`tools/mgba/headless.c`），而它传统上
+# 躺在 `/tmp` 里 —— 换机器或清了 /tmp 就没了。M871 起统一走 `ensure_mgba()`：
+# 缺失（或源码比二进制新）就照 headless.c 头注释那条 clang 命令现编，编不出来
+# 报出完整命令与编译器尾部输出，绝不静默跳过。
+MGBA_HEADLESS = Path("/tmp/mgba-headless")
+MGBA_SOURCE = ROOT / "tools" / "mgba" / "headless.c"
+
+
+def ensure_mgba(path=None) -> Path:
+    """headless mGBA 二进制的路径：`path`（各脚本的 `--mgba` 覆盖）或默认
+    `/tmp/mgba-headless`。不存在就现编；源文件比它新也重编（重编失败退回旧
+    二进制并警告——旧的总比没有强，但会说出来）。"""
+    mgba = Path(path) if path is not None else MGBA_HEADLESS
+    have = mgba.exists() and os.access(mgba, os.X_OK)
+    stale = have and MGBA_SOURCE.exists() and \
+        MGBA_SOURCE.stat().st_mtime > mgba.stat().st_mtime
+    if have and not stale:
+        return mgba
+    cmd = ["clang", str(MGBA_SOURCE), "-o", str(mgba),
+           "-I/opt/homebrew/include", "-L/opt/homebrew/lib", "-lmgba"]
+    print(f"[ensure_mgba] {mgba} "
+          f"{'比 headless.c 旧，重编' if have else '不存在，编译'}："
+          f"{' '.join(cmd)}", flush=True)
+    if not MGBA_SOURCE.exists():
+        raise RuntimeError(f"缺少 mGBA 驱动源码 {MGBA_SOURCE}")
+    try:
+        mgba.parent.mkdir(parents=True, exist_ok=True)
+        proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
+    except FileNotFoundError:
+        raise RuntimeError(
+            f"编译 headless mGBA 失败：找不到 clang。装 Xcode 命令行工具后重跑\n"
+            f"  {' '.join(cmd)}") from None
+    if proc.returncode != 0 or not (mgba.exists() and os.access(mgba, os.X_OK)):
+        tail = "\n".join((proc.stderr or proc.stdout).strip().splitlines()[-8:])
+        if have:
+            print(f"[ensure_mgba] 重编失败，继续用现有 {mgba}：\n{tail}", flush=True)
+            return mgba
+        raise RuntimeError(
+            f"编译 headless mGBA 失败（{' '.join(cmd)}）——它需要 Homebrew 的 "
+            f"libmgba（`brew install mgba`）与 Xcode 命令行工具，或者你自己编一份"
+            f"再用 `--mgba` 指过来。编译器尾部输出：\n{tail}")
+    return mgba
 
 # Grid characters that block BFS pathing (from debug_map_snapshot).
 NAV_BLOCKED = set("#lwa~")

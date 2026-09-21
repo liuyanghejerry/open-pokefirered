@@ -54,6 +54,16 @@ bash scripts/battery.sh --out /tmp/mine --rom-sav /tmp/m851b/rom.sav
   (settled / no_save 报表)由脚本自己按各自退出码处理,不需要电池特殊对待。
 * `blocking_dependencies.py` 只产报表(`<out>/blocking_dependencies.md`),
   永远算 `REPORT`,不参与 exit code。
+* **ROM 侧输入从哪来(M871)**:跑真机的脚本一共要三样 `/tmp` 里的东西——mGBA
+  驱动 `/tmp/mgba-headless`、几个 savestate(`/tmp/vo-states` 缓存,或各脚本
+  `--state` 的默认路径)、进化阶段的 ROM 逐帧 PNG(`/tmp/m863-rom`)。三样**都能
+  自供**:驱动照 `tools/mgba/headless.c` 头注释那条 clang 命令现编
+  (`frlg.ensure_mgba()`,编不出来报出完整命令);savestate 由 oracle 那套 setup
+  驱动现驱一遍(~30 秒,一次凑齐整套,之后走缓存;`visual_oracle.ensure_rom_state()`);
+  进化阶段的探针帧由 `evolution_compare.py --capture` 现抓(电池里默认带这个开关,
+  探针的截图窗口让它只写要读的那 ~1900 帧,实测 **27 秒**;不带的默认行为是
+  exit 1 + 可照抄的完整命令)。也就是说,清了 `/tmp` 的机器上跑电池应当**全绿**,
+  代价是那条一次性的 setup + 一次探针(合计 ~1 分钟)。
 
 阶段清单(也是 `--only` 的合法 id):
 
@@ -65,7 +75,8 @@ bash scripts/battery.sh --out /tmp/mine --rom-sav /tmp/m851b/rom.sav
 | `oracle` | `visual_oracle.py` **全 47 场景**、严格模式 |
 | `playthrough` | `playthrough_frlg.py`(13/13) |
 | `boot` / `title` / `menu` / `field_move` / `level_up` / `dex` | 六个 ROM 逐帧对照 |
-| `evolution` | `evolution_compare.py`(M865):进化过场**全场景**逐帧对照(入口 16 帧 + "What? …is evolving!" 页 + 白闪保持段 + 收尾页 = 0 px 门控;旋转段精灵面的相位差只报)。需要 M863/M864 探针的 ROM 帧(`--rom`,默认 `/tmp/m863-rom`,可用 `$EVO_ROM` 覆盖),**缺了报错不跳过** |
+| `evolution` | `evolution_compare.py`(M865):进化过场**全场景**逐帧对照(入口 16 帧 + "What? …is evolving!" 页 + 白闪保持段 + 收尾页 = 0 px 门控;旋转段精灵面的相位差只报)。用 M863/M864 探针的 ROM 帧(`--rom`,默认 `/tmp/m863-rom`,可用 `$EVO_ROM` 覆盖);电池带 `--capture`,缺帧就现抓一次(~27 秒,见上)|
+
 | `coverage` / `coverage_calibrate` | `verify_script_coverage.py`(含 `--calibrate`) |
 | `story_text` / `pokemon_data` / `trainers_data` / `field_moves_table` | 四份语料/数据核对 |
 | `move_anim` | `move_animation_differential.py --selftest`(三层) |

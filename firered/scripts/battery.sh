@@ -146,8 +146,12 @@ run_stage() {
         dex)         python3 scripts/dex_registration_compare.py --output "$OUT/dex" ;;
         evolution)
             # Its own empty subdirectory (the driver refuses a non-empty one)
-            # and the ROM frames the M863/M864 probe wrote.
-            python3 scripts/evolution_compare.py --rom "$EVO_ROM" --out "$OUT/evolution" ;;
+            # and the ROM frames the M863/M864 probe wrote.  M871: `--capture`
+            # makes a machine whose /tmp has never held those frames run the
+            # probe itself (~30 s with the probe's own shot window; every later
+            # run reads the cache at $EVO_ROM).
+            python3 scripts/evolution_compare.py --rom "$EVO_ROM" --capture \
+                --out "$OUT/evolution" ;;
         coverage)    python3 scripts/verify_script_coverage.py ;;
         coverage_calibrate) python3 scripts/verify_script_coverage.py --calibrate ;;
         story_text)  python3 scripts/verify_story_text.py ;;

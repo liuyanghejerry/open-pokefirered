@@ -50,9 +50,11 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
-from frlg import ROOT, require
+from frlg import MGBA_HEADLESS, ROOT, ensure_mgba, require
 
-MGBA = Path("/tmp/mgba-headless")
+# 默认值；`main()` 里会过一遍 `frlg.ensure_mgba()`（缺了就照
+# tools/mgba/headless.c 现编，编不出来报错退出）。
+MGBA = MGBA_HEADLESS
 ROM_BIN = Path("/Users/liuyanghe02/develop/open-pokefirered/assets/1636 - Pokemon Fire Red (U)(Squirrels).gba")
 # Boot frames of the startup the port must match frame for frame: the flash's
 # first and last visible rows, the black stretch, one frame either side of each
@@ -252,6 +254,9 @@ def main():
                     help="跳过余烬期的逐帧门控（那一段要抓 130 帧两边）")
     ap.add_argument("--skip-restart", action="store_true")
     args = ap.parse_args()
+    # M871: /tmp 里的 mGBA 驱动缺失就现编（`frlg.ensure_mgba`）。
+    global MGBA
+    MGBA = ensure_mgba()
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
 

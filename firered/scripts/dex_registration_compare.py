@@ -56,12 +56,16 @@ from pathlib import Path
 
 from PIL import Image
 
-from frlg import ROOT
+from frlg import MGBA_HEADLESS, ROOT, ensure_mgba
 
 ROM = ROOT.parent / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
-MGBA = Path("/tmp/mgba-headless")
+# 默认值；`main()` 里会过一遍 `frlg.ensure_mgba()`（缺了就照
+# tools/mgba/headless.c 现编，编不出来报错退出）。
+MGBA = MGBA_HEADLESS
 CAPTURE_LUA = ROOT / "tools" / "mgba" / "dex_registration_capture.lua"
 DEFAULT_STATE = Path("/private/tmp/vo-m698b/states/mail_text.ss1")
+# 这一页的那份 savestate：`visual_oracle.ensure_rom_state` 认这个名字。
+STATE_NAME = "mail_text.ss1"
 WORK = Path("/tmp/m846")
 
 # The screen's own beats, in the ROM's own frames (`DexRegistration`), from
@@ -106,12 +110,12 @@ def quant(img):
     return img.convert("RGB").point(q)
 
 
-def run_rom_capture(state: Path, out: Path) -> int:
+def run_rom_capture(mgba: Path, state: Path, out: Path) -> int:
     """Probe for the white-out's first frame, then capture the beats."""
     out.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, M846_STATE=str(state), M846_OUT=str(out),
                M846_MODE="probe", M846_LOG=str(out / "dex_registration_probe.log"))
-    subprocess.run([str(MGBA), str(ROM), str(CAPTURE_LUA)], cwd=str(ROOT / "tools" / "mgba"),
+    subprocess.run([str(mgba), str(ROM), str(CAPTURE_LUA)], cwd=str(ROOT / "tools" / "mgba"),
                    check=True, capture_output=True, timeout=1800, env=env)
     probe = (out / "dex_registration_probe.log").read_text()
     m = re.search(r"white run starts at (\d+) \(t0=(\d+)\)", probe)
@@ -121,7 +125,7 @@ def run_rom_capture(state: Path, out: Path) -> int:
     env = dict(os.environ, M846_STATE=str(state), M846_OUT=str(out),
                M846_MODE="capture", M846_T0=str(t0),
                M846_LOG=str(out / "dex_registration_capture.log"))
-    subprocess.run([str(MGBA), str(ROM), str(CAPTURE_LUA)], cwd=str(ROOT / "tools" / "mgba"),
+    subprocess.run([str(mgba), str(ROM), str(CAPTURE_LUA)], cwd=str(ROOT / "tools" / "mgba"),
                    check=True, capture_output=True, timeout=1800, env=env)
     return t0
 
@@ -232,13 +236,18 @@ def main() -> int:
     ap.add_argument("--output", type=Path, default=WORK)
     ap.add_argument("--no-rom", action="store_true",
                     help="reuse /tmp/m846's rom_*.png instead of capturing again")
+    ap.add_argument("--mgba", type=Path, default=None,
+                    help="mGBA headless 驱动（默认 /tmp/mgba-headless，缺了就现编）")
     args = ap.parse_args()
 
     rom_dir = args.output / "rom"
     if not args.no_rom:
-        if not args.state.exists():
-            raise SystemExit(f"the savestate is missing: {args.state}")
-        t0 = run_rom_capture(args.state, rom_dir)
+        mgba = ensure_mgba(args.mgba)
+        # 缺 savestate 就自己造（visual_oracle 的 setup 驱动，~90 秒，之后走缓存）。
+        from visual_oracle import ensure_rom_state
+        state = ensure_rom_state(STATE_NAME, args.state, mgba,
+                                 out_dir=args.output)
+        t0 = run_rom_capture(mgba, state, rom_dir)
         print(f"ROM capture: t0 = {t0} ({rom_dir}/rom_*.png)")
     rom = rom_frames(rom_dir)
     if not rom:
