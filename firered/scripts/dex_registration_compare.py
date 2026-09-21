@@ -25,18 +25,24 @@ What is compared:
   zoom    the box's own left edge, one measurement a frame, must step two
           tiles a frame in both.
 
-The *white run's* own length is reported but not gated: the ROM's very first
-white frame still carries 6952 off-white pixels where the dex screen has
-already written its window (the ROM blends palettes under a screen that is
-being set up), so its run reads one frame shorter than the port's, whose
-blend is over a finished picture. What is gated is the white run's *end*
-relative to the page's own colours (`white_to_page`, the frame the page is at
-its own colours minus the last white one) — fifteen on both sides.
+The page, the white-out and the close are all compared frame by frame now
+(M861: the registration page is the *battle's* own screen — `Cmd_displaydexinfo`
+— so the port has the same battle under it as the ROM):
 
-The white-out and fade frames themselves are *not* compared pixel by pixel:
-the ROM has the battle under them and the port the field the catch left
-behind. The port's blend curve is pinned by its own unit test, and the frames
-where the page covers the screen are the ones this script checks.
+  page       t 52..90, one frame each, pixel-exact;
+  white-out  the frame the fade is started on (t 0 = the ROM's 39809, the same
+             battle under it, unblended) and the held-white run (t 17..37);
+  close      `DoClosePokedex`'s own fade to black and the cleared screen
+             (close 0..27 = the ROM's 39909..39936), pixel-exact.
+
+Two runs are reported rather than gated, and the numbers are printed: the
+ROM's palette fade alternates its BG and OBJ banks (`UpdatePaletteFade`), so
+its *fading* frames carry the two at different `y` (measured off the capture:
+BG `2·floor(k/2)`, OBJ `2·floor((k-1)/2)`), while the port blends the finished
+picture with one coefficient — its fading frames (t 1..16) and the close's
+fade back in (close 28..42, where the rebuilt battle's own OBJ palettes lag one
+step) disagree on the sprite pixels only. Everything those frames show in the
+background matches.
 
   python3 scripts/dex_registration_compare.py [--state /path/to/mail_text.ss1]
                                              [--output /tmp/m846] [--no-rom]
@@ -79,6 +85,19 @@ CRY_AT = ZOOM_AT + BEATS["zoom"]                                # 90
 
 BAND = (198, 181, 140)  # the header/control bands' own colour
 FIELD = (231, 222, 198)  # the habitat page's cream field
+
+# The close's own anchors, in the ROM's own frames. The capture holds A on
+# t0+95..t0+99; the page takes it on t0+100 — the frame its own fade to black
+# starts on (the five frames before that are still the page, `DoClosePokedex`'s
+# own latency, reported by `close_a_latency` the way M856's NOSAVE_STEP_OFFSET
+# is). `close 0` is that frame, so the ROM's own frame for a close `c` is
+# `t0 + 100 + c`.
+CLOSE_A_AT = 100
+CLOSE_DIM = 14          # the page dimming: 39910..39923
+CLOSE_BLACK = 13        # the cleared screen: 39924..39936
+CLOSE_BACK_IN = 15      # the rebuilt battle coming back: 39937..39951
+CLOSE_END = CLOSE_DIM + CLOSE_BLACK + CLOSE_BACK_IN
+WHITE_OUT = 16          # the fade toward white's own frames (t 0..16)
 
 
 def q(v):
@@ -131,13 +150,24 @@ def phase(img: Image.Image) -> str:
     return "zoom" if any(c != FIELD for c in div) else "page"
 
 
-def beats_of(frames: dict[int, Image.Image]) -> tuple[dict[str, int], int]:
+def beats_of(frames: dict[int, Image.Image], anchor: int | None = None) -> tuple[dict[str, int], int]:
     """The screen's phases as run lengths *relative to* the frame the page's
     own colours arrive on (`page0`, the alignment anchor), plus that frame in
     the sequence's own numbering."""
     order = sorted(frames)
     seq = [(f, phase(frames[f])) for f in order]
-    page0 = next(f for f, ph in seq if ph in ("page", "zoom", "mon"))
+    if anchor is not None:
+        # The port's own clock also says which frames are the page *under the
+        # fade* (`DexRegistration::PAGE_AT..FADE_IN_END`): the classifier
+        # reads the fade's last one or two as the page itself, its blend being
+        # a single quantisation step away.
+        lo = anchor - BEATS["fade_in"]
+        seq = [(f, "fading" if lo <= f < anchor else ph) for f, ph in seq]
+    # The port's own clock says where its page's colours arrive (`DexRegistration
+    # ::FADE_IN_END`); the classifier would take the fade's last frame for it
+    # too (its colours are one quantisation step from the page's), so the port
+    # is anchored on its clock and the ROM on the classifier.
+    page0 = anchor if anchor is not None else next(f for f, ph in seq if ph in ("page", "zoom", "mon"))
     white0 = next(f for f, ph in seq if ph == "white")
     counts = {"white_run": 0, "fade_in": 0}
     for f, ph in seq:
@@ -174,18 +204,28 @@ def zoom_lefts(frames: dict[int, Image.Image], page0: int, zoom_at: int) -> list
     return lefts
 
 
-def dump_port() -> dict[int, Image.Image]:
+def dump_port() -> tuple[dict[int, Image.Image], dict[int, int], dict[int, int]]:
+    """The port's own frames plus the clock each was drawn on: `port_<f>.rgba`
+    with `<f>` the dump's frame index, and `port_frames.log` mapping it to the
+    screen's `t` and the close's own `c` (None while the page is up)."""
     subprocess.run(["cargo", "test", "-p", "firered-app", "--lib", "--", "--ignored",
                     "dex_registration_frame_dump"],
                    cwd=str(ROOT), check=True, capture_output=True, timeout=900)
-    frames = {}
-    for p in sorted(WORK.glob("port_*.rgba")):
-        t = int(p.stem.split("_")[1])
-        raw = p.read_bytes()
-        frames[t] = Image.frombytes("RGBA", (240, 160), raw).convert("RGB")
+    frames, by_t, by_close = {}, {}, {}
+    for line in (WORK / "port_frames.log").read_text().splitlines():
+        parts = dict(kv.split("=") for kv in line.split()[1:])
+        f = int(line.split()[0])
+        raw = (WORK / f"port_{f:04}.rgba").read_bytes()
+        frames[f] = Image.frombytes("RGBA", (240, 160), raw).convert("RGB")
+        t = int(parts["t"])
+        if t != 2 ** 32 - 1:
+            by_t.setdefault(t, f)
+        close = parts["close"]
+        if close.startswith("Some"):
+            by_close.setdefault(int(close[5:-1]), f)
     if not frames:
         raise SystemExit("the port dumped no frames")
-    return frames
+    return frames, by_t, by_close
 
 
 def main() -> int:
@@ -207,8 +247,9 @@ def main() -> int:
         raise SystemExit(f"no ROM frames in {rom_dir}")
 
     rom_counts, rom_page0 = beats_of(rom)
-    port = dump_port()
-    port_counts, port_page0 = beats_of(port)
+    port_all, by_t, by_close = dump_port()
+    port = {t: port_all[f] for t, f in by_t.items()}
+    port_counts, port_page0 = beats_of(port, anchor=FADE_IN_END)
 
     print(f"ROM page anchor {rom_page0}; port anchor {port_page0}")
     print(f"{'beat':16s} {'ROM':>5s} {'port':>5s}   {'port is':>8s}")
@@ -253,6 +294,84 @@ def main() -> int:
         print(f"  t={t}: {n} px")
     if bad:
         ok = False
+
+    # The white-out: the frame the fade is started on and the held-white run.
+    # The fading frames are reported (see the docstring): the ROM's two
+    # palette banks carry different `y` there, the port blends the finished
+    # picture with one.
+    def compare(a: Image.Image, b: Image.Image) -> int:
+        n = 0
+        da, db = quant(a).load(), quant(b).load()
+        for y in range(160):
+            for x in range(240):
+                if da[x, y] != db[x, y]:
+                    n += 1
+        return n
+
+    # The ROM's own frame for the port's `t` is the page-anchored one (the
+    # alignment `beats_of` found): `page0 + t - FADE_IN_END`, which is
+    # `39809 + t` on this capture.
+    def rom_at(t: int):
+        return rom.get(rom_page0 + t - FADE_IN_END)
+
+    print(f"\nROM page anchor {rom_page0}; the close's own anchor is "
+          f"{rom_page0 + CLOSE_A_AT - FADE_IN_END} (the A the page takes)")
+    gated = [("white_out t=0", 0, by_t.get(0))]
+    # The fading frames are reported, not gated (see the docstring): the ROM's
+    # two palette banks carry different `y` on every one of them, the port
+    # blends the finished picture with a single one.
+    for t in range(1, WHITE_OUT + 1):
+        r = rom_at(t)
+        p = port.get(t)
+        if r is None or p is None:
+            continue
+        n = compare(r, p)
+        print(f"  white-out t={t:2d}: {n:6d} px (reported: the palette banks' own phases)")
+    # The held white: every frame is the same picture on both sides.
+    hold = [t for t in range(WHITE_OUT + 1, PAGE_AT)]
+    for t in hold:
+        r, p = rom_at(t), port.get(t)
+        if r is None or p is None:
+            continue
+        n = compare(r, p)
+        if n:
+            print(f"  white hold t={t}: {n} px")
+            ok = False
+    print(f"  white hold t={hold[0]}..{hold[-1]}: pixel-exact (all white)")
+    for label, t, pf in gated:
+        r, p = rom_at(t), port.get(pf) if pf is not None else None
+        if r is None or p is None:
+            print(f"  {label}: missing frame"); ok = False; continue
+        n = compare(r, p)
+        print(f"  {label}: {n} px")
+        if n:
+            ok = False
+
+    # The close: the page's own fade to black and the cleared screen are
+    # pixel-exact; the fade back in is reported (its sprites are the ROM's
+    # OBJ palettes one step behind again).
+    worst_back_in = 0
+    for c in range(CLOSE_END + 1):
+        rf = rom_page0 + CLOSE_A_AT + c - FADE_IN_END
+        pf = by_close.get(c)
+        if rf not in rom or pf is None:
+            continue
+        r, p = rom[rf], port_all[pf]
+        n = compare(r, p)
+        if c == 0:
+            print(f"  close c=0 (rom {rf}, the page untouched by the A): {n} px")
+            if n:
+                ok = False
+        elif c <= CLOSE_DIM + CLOSE_BLACK:
+            if n:
+                print(f"  close c={c:2d} (rom {rf}): {n} px")
+                ok = False
+        else:
+            worst_back_in = max(worst_back_in, n)
+    print(f"  close 0..{CLOSE_DIM + CLOSE_BLACK}: pixel-exact (the page's fade to black "
+          f"and the cleared screen)")
+    print(f"  close {CLOSE_DIM + CLOSE_BLACK + 1}..{CLOSE_END} (rebuild fade back in): "
+          f"worst {worst_back_in} px (reported: the rebuilt battle's own OBJ palettes)")
 
     print("verdict:", "pass" if ok else "FAIL")
     return 0 if ok else 1

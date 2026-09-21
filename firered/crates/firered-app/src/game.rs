@@ -32514,7 +32514,7 @@ mod tests {
         /// Throw a ball at a sleeping 2 HP RATTATA and drive the battle with
         /// *idle* frames (the messages auto-advance after 60 frames), pressing
         /// only when the nickname ask is up. Returns whether the ask came up.
-        fn catch_and_answer(g: &mut FireRedGame, yes: bool) -> bool {
+        fn catch_and_answer(g: &mut FireRedGame, yes: bool) -> (bool, bool) {
             g.pending_encounter = Some(("RATTATA".to_string(), 2));
             let mut input = InputState::new();
             input.begin_frame();
@@ -32526,9 +32526,21 @@ mod tests {
             }
             battle_bag_use(g, "POKE_BALL");
             let mut asked = false;
+            let mut page = false;
             for _ in 0..900 {
                 if g.battle.is_none() {
                     break;
+                }
+                // The registration page runs *before* the ask and the battle is
+                // still there underneath it (M861): the page owns its beats and
+                // then takes a press (`case 11`), so the driver gives it one.
+                let info = g.battle.as_ref().and_then(|b| b.dex_info.as_ref());
+                if let Some(info) = info {
+                    page = true;
+                    if info.close.is_none() && info.screen.ready() {
+                        press(g, GbButton::A);
+                        continue;
+                    }
                 }
                 if g.battle.as_ref().map(|b| b.debug_ball_phase()) == Some("nickname_ask") {
                     asked = true;
@@ -32542,48 +32554,40 @@ mod tests {
                 idle.begin_frame();
                 g.update(&idle);
             }
-            asked
+            (page, asked)
         }
 
-        /// Back out of the field menu (the new species' Pokédex page) until
-        /// the field owns the input again. The registration page swallows
-        /// every button until its mon page is up (M846: ninety frames of beats
-        /// before `case 11` takes input), so the presses have to run one a
-        /// frame rather than one a screen.
-        fn close_dex_page(g: &mut FireRedGame) {
-            for _ in 0..200 {
-                if g.menu.is_none() {
-                    return;
-                }
-                press(g, GbButton::B);
-            }
-            panic!("the Pokédex page never closed");
-        }
 
         // NO: the mon keeps its species name. The new-species page still comes
         // up (`displaydexinfo` runs whatever the answer was), and backing out
         // of it opens no naming screen.
         let mut g = game_on("Route1", 10, 6);
-        assert!(catch_and_answer(&mut g, false), "the ask came up");
+        let (page, asked) = catch_and_answer(&mut g, false);
+        assert!(page, "the new species' page came up inside the battle");
+        assert!(asked, "the ask came up");
         let caught = g
             .party
             .iter()
             .find(|m| m.species == "RATTATA")
             .expect("the RATTATA was caught");
         assert!(caught.nickname.is_empty(), "NO leaves the species name");
-        assert!(g.dex_entry_open, "`displaydexinfo` opens the new page");
-        close_dex_page(&mut g);
+        assert!(
+            !g.dex_entry_open,
+            "the page is the battle's own now (`Cmd_displaydexinfo`, M861)"
+        );
         assert_eq!(g.script_overlay_kind(), None, "no naming screen for a NO");
 
         // YES: the page comes up first, and the naming screen the ask promised
         // opens once it is closed (the ROM's own order: `displaydexinfo` before
         // `trygivecaughtmonnick`).
         let mut g2 = game_on("Route1", 10, 6);
-        assert!(catch_and_answer(&mut g2, true), "the ask came up");
+        let (page2, asked2) = catch_and_answer(&mut g2, true);
+        assert!(page2 && asked2, "the page came up and the ask came after it");
         assert!(g2.party.iter().any(|m| m.species == "RATTATA"));
-        assert!(g2.dex_entry_open, "the new page is up");
-        assert_eq!(g2.script_overlay_kind(), None, "the naming screen waits for it");
-        close_dex_page(&mut g2);
+        assert!(
+            !g2.dex_entry_open,
+            "the page ran inside the battle, not on the field"
+        );
         pump_frames(&mut g2, 2); // the hand-off runs on the field's next frame
         assert_eq!(
             g2.script_overlay_kind(),
@@ -32600,7 +32604,7 @@ mod tests {
     /// `docs/regression-m846/notes.md` 的真机抓取）。这里把这段在场地上一帧
     /// 一帧走完，并逐帧看屏上的颜色。
     #[test]
-    fn the_registration_page_plays_its_beats_on_the_field() {
+    fn the_registration_page_plays_its_beats_over_the_battle() {
         use crate::battle::{DexRegistration as R, MenuState};
         use dotzuki_engine::render_config::RenderConfig;
 
@@ -32619,27 +32623,33 @@ mod tests {
             }
             battle_bag_use(g, "POKE_BALL");
             for _ in 0..900 {
+                // The page's own first frame is where this test takes over: the
+                // beats after it are read one frame at a time below (M861 — the
+                // page rides over the battle now).
+                if g.battle.as_ref().and_then(|b| b.dex_info.as_ref()).is_some() {
+                    return;
+                }
                 if g.battle.is_none() {
                     break;
-                }
-                if g.battle.as_ref().map(|b| b.debug_ball_phase()) == Some("nickname_ask") {
-                    press(g, GbButton::Down); // row 0 is YES; NO is below it
-                    press(g, GbButton::A);
-                    continue;
                 }
                 let mut idle = InputState::new();
                 idle.begin_frame();
                 g.update(&idle);
             }
+            panic!("the registration page never came up");
         }
 
         let mut g = game_on("Route1", 10, 6);
         catch_new_species(&mut g);
-        assert!(g.dex_entry_open, "the new species' page is up");
+        assert!(g.battle.is_some(), "the battle is still there under the page");
         {
-            let m = g.menu.as_ref().expect("the page's own menu");
-            assert!(matches!(m.state, MenuState::DexCategory));
-            let reg = m.dex_registration.as_ref().expect("the registration screen");
+            let info = g
+                .battle
+                .as_ref()
+                .and_then(|b| b.dex_info.as_ref())
+                .expect("the registration screen, inside the battle");
+            assert!(info.close.is_none(), "the page is up");
+            let reg = &info.screen;
             assert_eq!(reg.t, 0, "the white-out starts on the frame it opens");
             assert_eq!(reg.species, "RATTATA");
             assert!(R::CRY_AT == 90 && R::MON_PAGE_AT == 82 && R::ZOOM_AT == 84);
@@ -32674,10 +32684,11 @@ mod tests {
         let mut saw_page = false;
         for f in 0..=R::CRY_AT {
             let t = g
-                .menu
+                .battle
                 .as_ref()
-                .and_then(|m| m.dex_registration.as_ref())
-                .map(|r| r.t)
+                .and_then(|b| b.dex_info.as_ref())
+                .filter(|i| i.close.is_none())
+                .map(|i| i.screen.t)
                 .expect("the registration screen is still up");
             assert_eq!(t, f, "the clock is the frame index");
             g.draw(&mut fb);
@@ -32693,9 +32704,12 @@ mod tests {
             if (0..R::WHITE_OUT).contains(&t) {
                 assert!(!white_frames(&fb), "frame {t} is still fading out");
             }
-            if t == R::FADE_IN_END - 1 {
-                // The last blended frame: the page shows through the white,
-                // but not yet in its own colours.
+            if t == R::FADE_IN_END - 2 {
+                // The last frame the blend really moves: the page shows
+                // through the white, but not yet in its own colours. (One
+                // frame later `BlendPalette`'s own floor leaves the page's
+                // values untouched — `c + (((31 - c) * 1) >> 4)` is `c` for
+                // every 5-bit value, the ROM's arithmetic too.)
                 assert_ne!(px(&fb, 4, 4), Some(BAND));
                 assert_ne!(px(&fb, 4, 4), Some((255, 255, 255)));
             }
@@ -32745,22 +32759,20 @@ mod tests {
                 // `case 8`'s frame is the last of the habitat page's: the mon
                 // page is drawn but the box has not started growing.
                 assert!(!g
-                    .menu
+                    .battle
                     .as_ref()
-                    .unwrap()
-                    .dex_registration
-                    .as_ref()
-                    .unwrap()
+                    .and_then(|b| b.dex_info.as_ref())
+                    .expect("the page")
+                    .screen
                     .zoom()
                     .is_some());
             }
             if let Some(scale) = g
-                .menu
+                .battle
                 .as_ref()
-                .unwrap()
-                .dex_registration
-                .as_ref()
-                .unwrap()
+                .and_then(|b| b.dex_info.as_ref())
+                .expect("the page")
+                .screen
                 .zoom()
             {
                 // The box grows out of the new plate's name plate: its left
@@ -32802,9 +32814,9 @@ mod tests {
                 input.press(GbButton::Start);
                 g.update(&input);
                 assert!(
-                    g.menu
+                    g.battle
                         .as_ref()
-                        .is_some_and(|m| m.dex_registration.is_some()),
+                        .is_some_and(|b| b.dex_info.as_ref().is_some_and(|i| i.close.is_none())),
                     "frame {t}: the beats own the frame, not the buttons"
                 );
             }
@@ -32820,13 +32832,52 @@ mod tests {
             "and never goes back: {zoom_lefts:?}"
         );
 
-        // `case 11`: A or B closes the whole screen — the mon page is up, so
-        // the next press lands.
-        assert!(g.menu.as_ref().unwrap().dex_registration.is_some());
+        // `case 11`: A or B closes the page — and the close is
+        // `Cmd_displaydexinfo` cases 2/3/4 (M861): the page dims to black, the
+        // screen is cleared, and the battle comes back out of the black with
+        // the script still sitting on it.
         press(&mut g, GbButton::A);
-        assert!(g.menu.is_none(), "A closes the registration screen");
-        pump_frames(&mut g, 2); // the hand-back runs on the field's next frame
-        assert!(!g.dex_entry_open, "and the field has the input back");
+        let mut saw_dim = false;
+        let mut saw_cleared = false;
+        let mut saw_battle_again = false;
+        for _ in 0..(crate::battle::DexInfo::CLOSE_END + 4) {
+            // The frame's own readings, taken before the draw's borrow.
+            let (c, black, cleared, rebuilt) = {
+                let Some(info) = g.battle.as_ref().and_then(|b| b.dex_info.as_ref()) else {
+                    break;
+                };
+                (
+                    info.close.expect("the close's clock"),
+                    info.black(),
+                    info.black_screen(),
+                    info.rebuilt(),
+                )
+            };
+            g.draw(&mut fb);
+            if c > 0 && c <= crate::battle::DexInfo::DIM {
+                saw_dim = true;
+                assert!(black > 0, "frame {c} dims the page");
+            }
+            if cleared {
+                saw_cleared = true;
+                assert_eq!(px(&fb, 4, 20), Some((0, 0, 0)), "the cleared screen");
+            }
+            if rebuilt {
+                saw_battle_again = true;
+            }
+            let mut idle = InputState::new();
+            idle.begin_frame();
+            g.update(&idle);
+        }
+        assert!(saw_dim, "the page dims to black");
+        assert!(saw_cleared, "the screen is cleared");
+        assert!(saw_battle_again, "the battle is rebuilt under the fade");
+        assert!(g.battle.is_some(), "the battle was never torn down");
+        assert_eq!(
+            g.battle.as_ref().map(|b| b.debug_ball_phase()),
+            Some("nickname_ask"),
+            "`case 5` let the script run on to the ask"
+        );
     }
 
     /// Dump the registration screen's own frames for the ROM comparison
@@ -32844,26 +32895,78 @@ mod tests {
         let dir = "/tmp/m846";
         std::fs::create_dir_all(dir).unwrap();
         let mut g = game_on("Route1", 10, 6);
-        g.dex_seen = vec!["PIDGEY".to_string()];
-        g.dex_caught = vec!["PIDGEY".to_string()];
-        g.open_dex_entry("PIDGEY");
+        // The page is the battle's own since M861 (`Cmd_displaydexinfo`), so
+        // the dump drives a real catch of the ROM capture's own shape (a
+        // Lv4 wild PIDGEY, a POKé BALL, the new-dex step) and reads the battle
+        // screen the page is over, frame by frame, close included.
+        // The ROM's own battle, so the frames the page is over are the same
+        // picture: its savestate's CHARMANDER (Lv6, 19/22, exp 205 — the M846
+        // capture's mon, the visual oracle's own fixture) against the Route 1
+        // PIDGEY the drive's ball caught (Lv3, female, full bar — what the
+        // ROM's own frames carry).
+        let dex = firered_data::Pokedex::load();
+        let mut lead = firered_data::Mon::new(&dex, "CHARMANDER", 6, &["SCRATCH", "GROWL"]);
+        lead.ivs = [22, 13, 14, 20, 6, 22];
+        lead.nature = 19;
+        lead.personality = 0x0000_0080;
+        firered_data::Growth::load().recalc_stats(&mut lead, &dex);
+        lead.hp = 19;
+        lead.exp = 205;
+        g.party = vec![lead];
+        g.pending_encounter = Some(("PIDGEY".to_string(), 3));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        if let Some(b) = g.battle.as_mut() {
+            // The gender rides the personality word (`GetGenderFromSpeciesAnd
+            // Personality`): PIDGEY's ratio is 127, so 0x10 is female.
+            b.enemy.personality = 0x0000_0010;
+            b.enemy.female = Some(true);
+            b.enemy.hp = b.enemy.max_hp;
+        }
+        battle_bag_use(&mut g, "POKE_BALL");
+        for _ in 0..900 {
+            if g.battle.as_ref().and_then(|b| b.dex_info.as_ref()).is_some() {
+                break;
+            }
+            let mut idle = InputState::new();
+            idle.begin_frame();
+            g.update(&idle);
+        }
         let mut fb = FrameBuffer::new(
             RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
             Rgba::rgb(0, 0, 0),
         );
         let mut log = String::new();
-        for f in 0..=110u32 {
-            let t = g
-                .menu
-                .as_ref()
-                .and_then(|m| m.dex_registration.as_ref())
-                .map(|r| r.t)
-                .unwrap_or(f);
+        // The page's own 91 frames, then the close's 43 (`DexInfo`), then a
+        // few of the battle the script runs on in.
+        for f in 0..=200u32 {
+            let clock = {
+                let info = g.battle.as_ref().and_then(|b| b.dex_info.as_ref());
+                match info {
+                    Some(i) => (i.screen.t, i.close, i.black(), i.rebuilt()),
+                    None => (u32::MAX, None, 0, false),
+                }
+            };
+            let (t, close, black, rebuilt) = clock;
             g.draw(&mut fb);
-            std::fs::write(format!("{dir}/port_{t:04}.rgba"), &fb.data).unwrap();
-            log.push_str(&format!("{t}\n"));
+            std::fs::write(format!("{dir}/port_{f:04}.rgba"), &fb.data).unwrap();
+            log.push_str(&format!(
+                "{f} t={t} close={close:?} black={black} rebuilt={rebuilt} battle={}\n",
+                g.battle.is_some()
+            ));
+            let mut press_a = false;
+            if let Some(info) = g.battle.as_ref().and_then(|b| b.dex_info.as_ref()) {
+                if info.close.is_none() && info.screen.ready() {
+                    press_a = true;
+                }
+            }
             let mut input = InputState::new();
             input.begin_frame();
+            if press_a {
+                input.press(GbButton::A);
+            }
             g.update(&input);
         }
         std::fs::write(format!("{dir}/port_frames.log"), log).unwrap();
@@ -62795,6 +62898,20 @@ impl FireRedGame {
             return;
         }
 
+        // `trysetcaughtmondexflags` runs *before* `displaydexinfo`
+        // (src/battle_script_commands.c:9780-9786), so the page's own plate
+        // carries the Poké Ball marker from its first frame; the battle cannot
+        // touch the field's dex, so the field registers the species the frame
+        // the page comes up — on the battle's own update path, which is the one
+        // that runs while it is up (M861).
+        if let Some(species) = self
+            .battle
+            .as_ref()
+            .and_then(|b| b.dex_info.as_ref())
+            .map(|i| i.screen.species.clone())
+        {
+            self.dex_catch(&species);
+        }
         // Battle takes over input until it ends.
         if let Some(b) = self.battle.as_mut() {
             b.update(&self.pokedex, &self.chart, input);
@@ -62943,11 +63060,17 @@ impl FireRedGame {
                         }
                     } else if let Some(sp) = &caught_species {
                         self.dex_catch(sp);
-                        if b.caught_new_dex {
-                            self.pending_nickname = b.nicknaming;
-                            self.open_dex_entry(sp);
-                        } else if b.nicknaming {
-                            self.open_caught_mon_naming();
+                        // The registration page is the *battle's* now (M861:
+                        // `Cmd_displaydexinfo` is a battle script command): it
+                        // has already run, over the battle, before the script
+                        // reached its end. What is left for the field is the
+                        // naming screen the ask promised.
+                        if b.nicknaming {
+                            if b.caught_new_dex {
+                                self.pending_nickname = true;
+                            } else {
+                                self.open_caught_mon_naming();
+                            }
                         }
                     } else {
                         self.take_battle_exp(&mut b, self.battle_outcome == 1);
@@ -63009,13 +63132,16 @@ impl FireRedGame {
                     self.dex_catch(sp);
                     // `displaydexinfo` (src/battle_script_commands.c:9662-9700):
                     // a species that was new opens the Pokédex's own page for
-                    // it (`DexScreen_RegisterMonToPokedex`), and the naming
-                    // screen the ask promised waits until that page is closed.
-                    if b.caught_new_dex {
-                        self.pending_nickname = b.nicknaming;
-                        self.open_dex_entry(sp);
-                    } else if b.nicknaming {
-                        self.open_caught_mon_naming();
+                    // it (`DexScreen_RegisterMonToPokedex`), but the page
+                    // itself is the battle's own (`Cmd_displaydexinfo`, M861)
+                    // and has run before this point; the field only owes the
+                    // naming screen the ask promised.
+                    if b.nicknaming {
+                        if b.caught_new_dex {
+                            self.pending_nickname = true;
+                        } else {
+                            self.open_caught_mon_naming();
+                        }
                     }
                 } else {
                     // The exp landed at each faint (`Cmd_getexp`, M824): the
@@ -66627,12 +66753,20 @@ impl FireRedGame {
             }
         }
 
-        // The registration screen's hand-off (M818): once the player backs
-        // out of the new species' Pokédex page, the naming screen the catch's
-        // own ask promised comes up.
-        if self.dex_entry_open && self.menu.is_none() {
-            self.dex_entry_open = false;
-            if std::mem::take(&mut self.pending_nickname) {
+        // The registration screen's hand-off: once the player backs out of the
+        // new species' Pokédex page, the naming screen the catch's own ask
+        // promised comes up. The page is the *battle's* own since M861
+        // (`Cmd_displaydexinfo`), so the field only has to be free of the
+        // battle; the field-side `open_dex_entry` page is kept for the scenes
+        // and tests that still use it.
+        if (self.dex_entry_open || self.pending_nickname)
+            && self.battle.is_none()
+            && (self.menu.is_none() || !self.dex_entry_open)
+        {
+            if self.dex_entry_open && self.menu.is_none() {
+                self.dex_entry_open = false;
+            }
+            if !self.dex_entry_open && std::mem::take(&mut self.pending_nickname) {
                 self.open_caught_mon_naming();
             }
         }
@@ -66965,12 +67099,27 @@ impl FireRedGame {
         // (`BeginFastPaletteFade(3)`, M715). While a trainer battle's own
         // opening plays the battle is already built but must not draw yet: the
         // field keeps the frame (M728).
-        if self.trainer_intro.is_none() {
+        if self.trainer_intro.is_none() && self.battle.is_some() {
             if let Some(b) = self.battle.as_mut() {
                 b.draw(fb);
-                self.apply_palette_fade(fb);
-                return;
             }
+            // `Cmd_displaydexinfo`'s registration page rides *over* the battle
+            // (M861): the battle has not ended while it is up, and the screen
+            // the close rebuilds is this same battle. The page's own beats,
+            // white-out blend and clear are the overlay's (battle.rs).
+            if let Some(info) = self.battle.as_ref().and_then(|b| b.dex_info.as_ref()) {
+                crate::battle::draw_dex_info_overlay(
+                    fb,
+                    info,
+                    &self.dex_seen,
+                    &self.dex_caught,
+                    &self.dex_entries,
+                    &self.footprints,
+                    &self.icons,
+                );
+            }
+            self.apply_palette_fade(fb);
+            return;
         }
         // Name-entry overlay covers the screen.
         if let Some(entry) = &self.name_entry {

@@ -1430,6 +1430,12 @@ pub enum Step {
     /// carries its own line break (`{TRAINER}\nused {ITEM}!`, the item-use
     /// pages: data/battle_scripts_2.s:134-172). Both rows print together.
     ShowTextPage(String, String),
+    /// `displaydexinfo` (src/battle_script_commands.c:9662-9723): the dex's
+    /// own registration page over the battle, and the screen the battle is
+    /// rebuilt into under it. The battle is **not** over while it runs — the
+    /// caught line is this same script's earlier step and the nickname ask is
+    /// its next one (M861).
+    DexInfo { species: String },
     /// `trygivecaughtmonnick` (src/battle_script_commands.c:9789-9850): the
     /// YES/NO window under `sText_GiveNicknameCaptured`
     /// ("Give a nickname to the\ncaptured {mon}?") — YES hands the caught mon
@@ -2295,6 +2301,9 @@ pub struct Battle {
     /// The player answered YES to the nickname ask: the field opens the naming
     /// screen for the caught mon.
     pub nicknaming: bool,
+    /// `Cmd_displaydexinfo`'s page while the catch script is sitting on it
+    /// (M861): the battle is still here, the page is an overlay over it.
+    pub dex_info: Option<DexInfo>,
     /// The TYPE_STEEL type id (set from the dex on update; MAGNET_PULL
     /// escape screen).
     pub steel_type_id: u8,
@@ -2520,6 +2529,7 @@ impl Battle {
             caught_new_dex: false,
             transfer_line: None,
             nicknaming: false,
+            dex_info: None,
             steel_type_id: 255,
             player,
             enemy,
@@ -3922,7 +3932,53 @@ impl Battle {
                 // (`SE_SELECT`), the next closes the box — and the script
                 // only carries on afterwards. The port's 60-frame clock does
                 // not apply while the box is up.
-                if let Some(up_box) = &mut self.level_box {
+                if self.dex_info.is_some() {
+                    // The page owns the frame (`Cmd_displaydexinfo` cases 0..5):
+                    // the script sits on the step until the close's fade back
+                    // in has landed, so "Gotcha!" and the nickname ask are one
+                    // battle either side of it (M861).
+                    let mut cry: Option<String> = None;
+                    let done = {
+                        let info = self.dex_info.as_mut().expect("just checked");
+                        match info.close {
+                            None => {
+                                info.screen.t = info.screen.t.saturating_add(1);
+                                if info.screen.t == DexRegistration::CRY_AT {
+                                    // `case 10`'s tail: `PlayCry_NormalNoDucking`.
+                                    cry = Some(info.screen.species.clone());
+                                }
+                                if info.screen.ready()
+                                    && (input.is_just_pressed(GbButton::A)
+                                        || input.is_just_pressed(GbButton::B))
+                                {
+                                    info.close = Some(0);
+                                }
+                                false
+                            }
+                            Some(c) => {
+                                let c = c + 1;
+                                info.close = Some(c);
+                                c > DexInfo::CLOSE_END
+                            }
+                        }
+                    };
+                    if let Some(species) = cry {
+                        self.queue_cry(&species, firered_data::cries::CryMode::Normal, 0);
+                    }
+                    if done {
+                        self.dex_info = None;
+                        self.script_pos += 1;
+                        if self.script_pos >= self.script.len() {
+                            self.prompt();
+                            self.phase = BattlePhase::Menu;
+                        } else {
+                            self.phase = BattlePhase::Resolving { t: 0 };
+                            self.apply_step_text();
+                        }
+                    } else {
+                        self.phase = BattlePhase::Resolving { t: t + 1 };
+                    }
+                } else if let Some(up_box) = &mut self.level_box {
                     if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
                         self.pending_sfx
                             .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
@@ -4304,6 +4360,14 @@ impl Battle {
             self.exp_bar = None;
         }
         match &step {
+            Step::DexInfo { species } => {
+                // `case 0` starts the fade on this frame (it still shows the
+                // battle it was started over) and case 1 starts the page: the
+                // box goes empty under the page, which is what the ROM's own
+                // screen carries by then (M861).
+                self.dex_info = DexInfo::for_species(species);
+                self.message = Vec::new();
+            }
             Step::Immobile { is_player, reason } => {
                 self.message = vec![who(*is_player, self), format!("{}!", reason)];
             }
@@ -12534,6 +12598,10 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                     script.push(Step::ShowText(format!(
                         "{who}'s data was\nadded to the POKéDEX."
                     )));
+                    // `displaydexinfo` (data/battle_scripts_2.s:82), between
+                    // that line and the nickname ask: the page, then the
+                    // battle rebuilt under it (M861).
+                    script.push(Step::DexInfo { species: who.clone() });
                 }
                 // The ask is skipped for the SAFARI BALL, whose catch script
                 // ends at the caught line (`BattleScript_SafariNoIncGameStat`
@@ -13236,7 +13304,14 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         // Ball flow: the pull-in shrinks the target sprite into the ball
         // (SpriteCB_ThrowBall_ShrinkMon); a scale of 0 hides it.
         let ball_frame = self.ball_anim.as_ref().map(|b| b.frame());
-        let mon_scale = ball_frame.map(|f| f.mon_scale).unwrap_or(1.0);
+        // A caught mon is *in* the ball (`BattleScript_SuccessBallThrow`): the
+        // ROM stops drawing it the moment the catch lands, so the screen the
+        // registration page is over carries no PIDGEY (M861).
+        let mon_scale = if self.caught.is_some() {
+            0.0
+        } else {
+            ball_frame.map(|f| f.mon_scale).unwrap_or(1.0)
+        };
         // Trainer intro (OpponentHandleDrawTrainerPic / SpriteCB_TrainerSlideIn):
         // while "X wants to battle!" is on screen the enemy slot holds the
         // trainer's portrait; the mon only appears once the battle starts.
@@ -13938,7 +14013,9 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         // — four nine-frame phases, 0/-1/0/+1 px (measured off the intro,
         // docs/regression-m419). The tile's arrow art starts three rows into
         // its cell, one pixel right of the line's last glyph.
-        if self.message_waits_for_a() {
+        // An empty box has no cursor: the ROM's own registration frames carry
+        // the "…data was added to the POKéDEX." line already paged away (M861).
+        if self.message_waits_for_a() && !self.message.is_empty() {
             let line_idx = self.message.len().saturating_sub(1).min(1);
             let line = self.message.get(line_idx).cloned().unwrap_or_default();
             let mut pen_x = 10;
@@ -14077,6 +14154,56 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                                     x,
                                     y,
                                     Rgba::new(f(c.r), f(c.g), f(c.b), 255),
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // `Cmd_displaydexinfo` case 3/4's rebuilt screen (M861): the ROM's
+        // `InitBattleBgsVideo` + `LoadBattleTextboxAndBackground` put the
+        // *background* back and `CreateMonPicSprite_HandleDeoxys(species, …,
+        // TRUE, 120, 64, …)` adds the caught mon's own picture — the
+        // healthboxes and the player's sprite are not back yet, and the ROM's
+        // frames after the black show exactly that screen. The picture window
+        // is the top 112 pixels; the textbox below keeps what the box draw put
+        // there (the empty box the script is still sitting on).
+        if self.dex_info.as_ref().is_some_and(|i| i.rebuilt()) {
+            // The rebuilt background is the tileset's own first rows, not the
+            // terrain's: the ROM's frames carry the sky with its cloud band at
+            // the top and the sky repeated below it (the mounds are gone until
+            // the battle redraws its own bg).
+            if let Some(img) = terrain.image() {
+                let w = img.width as usize;
+                let sky_row = 32usize; // the first sky row under the band
+                for y in 0..112usize {
+                    for x in 0..w {
+                        let src_y = if y < sky_row { y } else { sky_row + (y - sky_row) % 8 };
+                        let i = (src_y * w + x) * 4;
+                        fb.set_pixel(
+                            x as u32,
+                            y as u32,
+                            Rgba::new(img.pixels[i], img.pixels[i + 1], img.pixels[i + 2], 255),
+                        );
+                    }
+                }
+            }
+            if let Some(caught) = self.caught.as_ref() {
+                if let Some(front) = icons.front_for(&caught.species, caught.personality) {
+                    // `CreateMonPicSprite_HandleDeoxys(…, 120, 64, …)`: the
+                    // sprite's *centre* is (120, 64), so the 64x64 picture
+                    // starts 32 up and left of it.
+                    for y in 0..64 {
+                        for x in 0..64 {
+                            let i = (y * 64 + x) * 4;
+                            let px = &front[i..i + 4];
+                            if px[3] != 0 {
+                                fb.set_pixel(
+                                    (88 + x) as u32,
+                                    (32 + y) as u32,
+                                    Rgba::new(px[0], px[1], px[2], 255),
                                 );
                             }
                         }
@@ -15643,6 +15770,95 @@ impl DexRegistration {
     }
 }
 
+/// `Cmd_displaydexinfo`'s own state machine (src/battle_script_commands.c:
+/// 9662-9723) for the frames the port spends on the registration page (M861).
+/// The page is laid **over the battle**: case 0 fades the battle toward white,
+/// case 1 starts the page, and the close — `DoClosePokedex` (src/pokedex_screen.c:
+/// 949-975: a fade to black, then the screen's own data and buffers go) and
+/// cases 2/3/4 — clears the screen (`CpuFill32(0, VRAM, VRAM_SIZE)`), rebuilds
+/// the battle's own video (`InitBattleBgsVideo` + `LoadBattleTextboxAndBackground`
+/// + the mon pic sprite) and fades it back in from black. Case 5 lets the
+/// script run on, so the whole catch stays one battle from "Gotcha!" to the
+/// last line.
+pub struct DexInfo {
+    /// The page's own beats ([`DexRegistration`]).
+    pub screen: DexRegistration,
+    /// The close's own clock, from the frame A or B took the page: `None`
+    /// while the page is up. The three runs are the ROM's own frames around
+    /// the A the capture presses at t0+95 — the page dimming to black
+    /// (39910..39923), the cleared screen (39924..39936) and the rebuilt
+    /// battle coming back (39937..39951) — see docs/regression-m861/notes.md.
+    pub close: Option<u32>,
+}
+
+impl DexInfo {
+    /// The page's fade to black: a step every two frames, like every other
+    /// palette fade (`DoClosePokedex` case 0 starts it with `y` 0, so the
+    /// frame the button is taken still shows the page).
+    pub const DIM: u32 = 14;
+    /// The cleared screen: `case 2`'s `CpuFill32` and `case 3`'s
+    /// `InitBattleBgsVideo` + `LoadBattleTextboxAndBackground`.
+    pub const BLACK: u32 = 13;
+    /// `case 4`'s fade back in (`y` 16 → 0).
+    pub const BACK_IN: u32 = 15;
+    /// The close's last frame.
+    pub const CLOSE_END: u32 = Self::DIM + Self::BLACK + Self::BACK_IN;
+
+    /// The registration a species needs: the habitat page that carries its
+    /// plate and the slot on that page — `DexScreen_RegisterMonToPokedex`'s
+    /// own lookup (src/pokedex_screen.c:3306-3324).
+    pub fn for_species(species: &str) -> Option<DexInfo> {
+        use firered_data::dex_categories_gen as cats;
+        let (category, page, slot) = cats::DEX_CATEGORY_PAGES.iter().enumerate().find_map(
+            |(c, pages)| {
+                pages.iter().enumerate().find_map(|(p, mons)| {
+                    mons.iter().position(|m| *m == species).map(|s| (c, p, s))
+                })
+            },
+        )?;
+        Some(DexInfo {
+            screen: DexRegistration {
+                category,
+                page,
+                slot,
+                species: species.to_string(),
+                t: 0,
+            },
+            close: None,
+        })
+    }
+
+    /// The blend toward black this frame carries, 0..=16: the page dimming
+    /// (`DIM`) and the rebuilt battle coming back (`BACK_IN`). The frame the
+    /// button is taken on is still the page's own (`y` 0).
+    pub fn black(&self) -> u8 {
+        let Some(c) = self.close else { return 0 };
+        if c == 0 {
+            0
+        } else if c <= Self::DIM {
+            (2 * ((c - 1) / 2 + 1)).min(16) as u8
+        } else if c <= Self::DIM + Self::BLACK {
+            16
+        } else if c <= Self::CLOSE_END {
+            (16 - 2 * ((c - Self::DIM - Self::BLACK - 1) / 2 + 1)) as u8
+        } else {
+            0
+        }
+    }
+
+    /// Whether the cleared screen is what the frame shows (the black run
+    /// between the page's fade and the battle's rebuild).
+    pub fn black_screen(&self) -> bool {
+        matches!(self.close, Some(c) if c > Self::DIM && c <= Self::DIM + Self::BLACK)
+    }
+
+    /// Whether the frame is the *rebuilt* battle: `case 4` on, so the battle
+    /// screen is what the fade back in is over.
+    pub fn rebuilt(&self) -> bool {
+        matches!(self.close, Some(c) if c > Self::DIM + Self::BLACK)
+    }
+}
+
 /// `DexScreen_DexPageZoomEffectFrame` (src/pokedex_screen.c:2607-2670): the
 /// dex page's panel — the box the mon page's own pane is, drawn on BG0 in
 /// `DexScreen_DrawMonDexPage` at scale 6 and *grown* out of the newly
@@ -15731,14 +15947,73 @@ fn blend_toward_white(fb: &mut FrameBuffer, y: u8) {
     for py in 0..SCREEN_H as u32 {
         for px in 0..SCREEN_W as u32 {
             let Some(c) = fb.get_pixel(px, py) else { continue };
+            // `BlendPalette`'s own arithmetic (src/blend_palette.c:5-24):
+            // `c + (((target - c) * coeff) >> 4)`, an arithmetic shift (it
+            // floors toward −inf, which is what a fade *down* needs).
             let mix = |v: u8| -> u8 {
-                let v5 = (v as u32) >> 3;
-                let n5 = (v5 * (16 - y) + 31 * y + 8) / 16;
+                let v5 = (v as i32) >> 3;
+                let n5 = v5 + (((31 - v5) * y as i32) >> 4);
+                (((n5 << 3) | (n5 >> 2)) as u8)
+            };
+            fb.set_pixel(px, py, Rgba::rgb(mix(c.r), mix(c.g), mix(c.b)));
+        }
+    }
+}
+
+/// `BlendPalette(color, coeff)`'s own mix toward black — the same 5-bit
+/// arithmetic as [`blend_toward_white`] with `y` of 16 every palette entry
+/// black. `DoClosePokedex`'s fade (`case 0`'s `BeginNormalPaletteFade` with
+/// `RGB_BLACK`) and `case 4`'s fade back in are these two.
+fn blend_toward_black(fb: &mut FrameBuffer, y: u8) {
+    let y = y.min(16) as u32;
+    if y == 0 {
+        return;
+    }
+    for py in 0..SCREEN_H as u32 {
+        for px in 0..SCREEN_W as u32 {
+            let Some(c) = fb.get_pixel(px, py) else { continue };
+            // The same `BlendPalette` (src/blend_palette.c) toward black.
+            let mix = |v: u8| -> u8 {
+                let v5 = (v as i32) >> 3;
+                let n5 = v5 + ((0 - v5) * y as i32 >> 4);
                 ((n5 << 3) | (n5 >> 2)) as u8
             };
             fb.set_pixel(px, py, Rgba::rgb(mix(c.r), mix(c.g), mix(c.b)));
         }
     }
+}
+
+/// The registration page's overlay while the catch script is on it (M861):
+/// the page over the battle it was faded out of, the cleared black screen, and
+/// the rebuilt battle fading back in. The battle underneath is the battle's
+/// own draw — this runs after it, `Cmd_displaydexinfo`'s cases in order.
+pub fn draw_dex_info_overlay(
+    fb: &mut FrameBuffer,
+    info: &DexInfo,
+    dex_seen: &[String],
+    dex_caught: &[String],
+    dex_entries: &firered_data::DexEntries,
+    footprints: &firered_data::Footprints,
+    icons: &firered_data::IconDb,
+) {
+    if info.black_screen() {
+        // `case 2`'s `CpuFill32(0, VRAM, VRAM_SIZE)`: nothing of the screen
+        // that was there survives (the battle comes back in case 3/4).
+        fb.clear(Rgba::rgb(0, 0, 0));
+        return;
+    }
+    if !info.rebuilt() {
+        draw_dex_registration(
+            fb,
+            &info.screen,
+            dex_seen,
+            dex_caught,
+            dex_entries,
+            footprints,
+            icons,
+        );
+    }
+    blend_toward_black(fb, info.black());
 }
 
 /// The registration screen's picture over the beats of [`DexRegistration`]
