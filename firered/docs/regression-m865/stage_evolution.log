@@ -1,0 +1,411 @@
+{
+ "entrance": {
+  "fade_anchor": 152,
+  "fade_frames": {
+   "0": 0,
+   "1": 0,
+   "2": 0,
+   "3": 0,
+   "4": 0,
+   "5": 0,
+   "6": 0,
+   "7": 0,
+   "8": 0,
+   "9": 0,
+   "10": 0,
+   "11": 0,
+   "12": 0,
+   "13": 0,
+   "14": 0,
+   "15": 0
+  },
+  "fade_worst": 0,
+  "rom_page_frame": 22280,
+  "port_page_frame": 286,
+  "page_diff": 0
+ },
+ "background": {
+  "frames": {
+   "22530": {
+    "port_frame": 1296,
+    "diff": 3933,
+    "pixels": 33288
+   },
+   "22540": {
+    "port_frame": 1296,
+    "diff": 11891,
+    "pixels": 33288
+   },
+   "22550": {
+    "port_frame": 634,
+    "diff": 12814,
+    "pixels": 33288
+   },
+   "22560": {
+    "port_frame": 638,
+    "diff": 5655,
+    "pixels": 33288
+   },
+   "22570": {
+    "port_frame": 647,
+    "diff": 3719,
+    "pixels": 33288
+   },
+   "22580": {
+    "port_frame": 659,
+    "diff": 6892,
+    "pixels": 33288
+   },
+   "22590": {
+    "port_frame": 667,
+    "diff": 8068,
+    "pixels": 33288
+   },
+   "22600": {
+    "port_frame": 679,
+    "diff": 9366,
+    "pixels": 33288
+   },
+   "22610": {
+    "port_frame": 784,
+    "diff": 7219,
+    "pixels": 33288
+   },
+   "22620": {
+    "port_frame": 899,
+    "diff": 2442,
+    "pixels": 33288
+   },
+   "22630": {
+    "port_frame": 915,
+    "diff": 5978,
+    "pixels": 33288
+   },
+   "22640": {
+    "port_frame": 626,
+    "diff": 7403,
+    "pixels": 33288
+   },
+   "22650": {
+    "port_frame": 866,
+    "diff": 6551,
+    "pixels": 33288
+   },
+   "22660": {
+    "port_frame": 691,
+    "diff": 5953,
+    "pixels": 33288
+   },
+   "22670": {
+    "port_frame": 655,
+    "diff": 9179,
+    "pixels": 33288
+   },
+   "22680": {
+    "port_frame": 737,
+    "diff": 10640,
+    "pixels": 33288
+   },
+   "22690": {
+    "port_frame": 761,
+    "diff": 7764,
+    "pixels": 33288
+   },
+   "22700": {
+    "port_frame": 774,
+    "diff": 6879,
+    "pixels": 33288
+   },
+   "22710": {
+    "port_frame": 891,
+    "diff": 5936,
+    "pixels": 33288
+   },
+   "22720": {
+    "port_frame": 907,
+    "diff": 7408,
+    "pixels": 33288
+   },
+   "22730": {
+    "port_frame": 842,
+    "diff": 7031,
+    "pixels": 33288
+   },
+   "22740": {
+    "port_frame": 447,
+    "diff": 6135,
+    "pixels": 33288
+   },
+   "22750": {
+    "port_frame": 460,
+    "diff": 3818,
+    "pixels": 33288
+   },
+   "22760": {
+    "port_frame": 468,
+    "diff": 7653,
+    "pixels": 33288
+   },
+   "22770": {
+    "port_frame": 738,
+    "diff": 7991,
+    "pixels": 33288
+   },
+   "22780": {
+    "port_frame": 751,
+    "diff": 5772,
+    "pixels": 33288
+   },
+   "22790": {
+    "port_frame": 499,
+    "diff": 9933,
+    "pixels": 33288
+   },
+   "22800": {
+    "port_frame": 508,
+    "diff": 8713,
+    "pixels": 33288
+   },
+   "22810": {
+    "port_frame": 520,
+    "diff": 5464,
+    "pixels": 33288
+   },
+   "22820": {
+    "port_frame": 528,
+    "diff": 5148,
+    "pixels": 33288
+   },
+   "22830": {
+    "port_frame": 853,
+    "diff": 0,
+    "pixels": 33288
+   },
+   "22840": {
+    "port_frame": 452,
+    "diff": 130,
+    "pixels": 33288
+   },
+   "22850": {
+    "port_frame": 462,
+    "diff": 874,
+    "pixels": 33288
+   },
+   "22860": {
+    "port_frame": 729,
+    "diff": 4007,
+    "pixels": 33288
+   },
+   "22870": {
+    "port_frame": 740,
+    "diff": 5733,
+    "pixels": 33288
+   },
+   "22880": {
+    "port_frame": 493,
+    "diff": 6372,
+    "pixels": 33288
+   },
+   "22890": {
+    "port_frame": 503,
+    "diff": 4641,
+    "pixels": 33288
+   },
+   "22900": {
+    "port_frame": 515,
+    "diff": 2309,
+    "pixels": 33288
+   },
+   "22910": {
+    "port_frame": 522,
+    "diff": 66,
+    "pixels": 33288
+   },
+   "22920": {
+    "port_frame": 533,
+    "diff": 16,
+    "pixels": 33288
+   },
+   "22930": {
+    "port_frame": 543,
+    "diff": 20,
+    "pixels": 33288
+   },
+   "22940": {
+    "port_frame": 706,
+    "diff": 840,
+    "pixels": 33288
+   },
+   "22950": {
+    "port_frame": 716,
+    "diff": 2619,
+    "pixels": 33288
+   },
+   "22960": {
+    "port_frame": 574,
+    "diff": 5831,
+    "pixels": 33288
+   },
+   "22970": {
+    "port_frame": 583,
+    "diff": 6195,
+    "pixels": 33288
+   },
+   "22980": {
+    "port_frame": 594,
+    "diff": 4872,
+    "pixels": 33288
+   },
+   "22990": {
+    "port_frame": 603,
+    "diff": 2830,
+    "pixels": 33288
+   },
+   "23000": {
+    "port_frame": 919,
+    "diff": 0,
+    "pixels": 33288
+   },
+   "23010": {
+    "port_frame": 623,
+    "diff": 430,
+    "pixels": 33288
+   },
+   "23020": {
+    "port_frame": 634,
+    "diff": 202,
+    "pixels": 33288
+   },
+   "23030": {
+    "port_frame": 644,
+    "diff": 138,
+    "pixels": 33288
+   },
+   "23040": {
+    "port_frame": 652,
+    "diff": 1726,
+    "pixels": 33288
+   },
+   "23050": {
+    "port_frame": 663,
+    "diff": 4935,
+    "pixels": 33288
+   },
+   "23060": {
+    "port_frame": 673,
+    "diff": 6209,
+    "pixels": 33288
+   },
+   "23070": {
+    "port_frame": 683,
+    "diff": 6593,
+    "pixels": 33288
+   },
+   "23080": {
+    "port_frame": 793,
+    "diff": 5901,
+    "pixels": 33288
+   },
+   "23090": {
+    "port_frame": 602,
+    "diff": 2830,
+    "pixels": 33288
+   },
+   "23100": {
+    "port_frame": 609,
+    "diff": 4472,
+    "pixels": 33288
+   },
+   "23110": {
+    "port_frame": 825,
+    "diff": 0,
+    "pixels": 33288
+   },
+   "23120": {
+    "port_frame": 528,
+    "diff": 570,
+    "pixels": 33288
+   },
+   "23130": {
+    "port_frame": 842,
+    "diff": 3950,
+    "pixels": 33288
+   },
+   "23140": {
+    "port_frame": 944,
+    "diff": 6503,
+    "pixels": 33288
+   }
+  },
+  "worst": 12814,
+  "of": 33288
+ },
+ "flash": {
+  "frames": {
+   "0": {
+    "port_frame": 1198,
+    "diff": 256
+   },
+   "1": {
+    "port_frame": 1198,
+    "diff": 0
+   },
+   "2": {
+    "port_frame": 1198,
+    "diff": 0
+   },
+   "3": {
+    "port_frame": 1198,
+    "diff": 0
+   },
+   "4": {
+    "port_frame": 1198,
+    "diff": 0
+   },
+   "5": {
+    "port_frame": 1198,
+    "diff": 0
+   },
+   "6": {
+    "port_frame": 1198,
+    "diff": 0
+   },
+   "7": {
+    "port_frame": 1198,
+    "diff": 0
+   },
+   "8": {
+    "port_frame": 1198,
+    "diff": 0
+   },
+   "9": {
+    "port_frame": 1198,
+    "diff": 0
+   },
+   "10": {
+    "port_frame": 1198,
+    "diff": 0
+   },
+   "11": {
+    "port_frame": 1198,
+    "diff": 0
+   }
+  },
+  "worst": 256,
+  "of": 38400
+ },
+ "closing": {
+  "port_frame": 1574,
+  "diff": 0,
+  "of": 38400
+ },
+ "spin_report": {
+  "note": "the sprite plane's own clock (silhouettes + sparkles) sits at a different offset from the background; the background layers themselves were pinned exactly (notes \u00a72)",
+  "frames": 62,
+  "exact_frames": 3,
+  "median": 5733,
+  "worst": 12814,
+  "of": 33288
+ }
+}
+verdict: pass

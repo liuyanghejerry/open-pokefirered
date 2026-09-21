@@ -33049,12 +33049,16 @@ mod tests {
 
     /// Dump the evolution cutscene frame by frame for the ROM comparison
     /// (`M864`): `cargo test -p firered-app -- --ignored evolution_anim_frame_dump`
-    /// writes /tmp/m864/port_%04u.rgba plus a log of the states.
+    /// writes `port_%04u.rgba` plus a log of the states — into
+    /// `$EVOLUTION_DUMP_DIR` when a driver sets one (`scripts/evolution_compare.py`
+    /// gives the comparison its own directory), /tmp/m864 otherwise.
     #[test]
     #[ignore]
     fn evolution_anim_frame_dump() {
         use dotzuki_engine::render_config::RenderConfig;
-        std::fs::create_dir_all("/tmp/m864").unwrap();
+        let dir = std::env::var("EVOLUTION_DUMP_DIR")
+            .unwrap_or_else(|_| "/tmp/m864".to_string());
+        std::fs::create_dir_all(&dir).unwrap();
         let mut g = game_on("Route1", 10, 6);
         let gr = firered_data::Growth::load();
         let mut mon = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 15, &["SCRATCH"]);
@@ -33081,7 +33085,7 @@ mod tests {
                 let scene = g.evolution_scene.as_ref().unwrap();
                 g.draw_evolution(&mut fb, scene);
             }
-            std::fs::write(format!("/tmp/m864/port_{f:04}.rgba"), &fb.data).unwrap();
+            std::fs::write(format!("{dir}/port_{f:04}.rgba"), &fb.data).unwrap();
             if f == 708 {
                 let count = |fb: &FrameBuffer| {
                     fb.data
@@ -33136,8 +33140,8 @@ mod tests {
                 g.tick_evolution(&idle);
             }
         }
-        std::fs::write("/tmp/m864/port.log", log).unwrap();
-        eprintln!("dumped the scene's frames to /tmp/m864");
+        std::fs::write(format!("{dir}/port.log"), log).unwrap();
+        eprintln!("dumped the scene's frames to {dir}");
     }
 
     /// Dump the evolution scene's closing page for the ROM comparison
