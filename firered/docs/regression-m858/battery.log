@@ -1,0 +1,39 @@
+=== app tests ===
+
+test result: ok. 1291 passed; 0 failed; 8 ignored; 0 measured; 0 filtered out; finished in 46.62s
+
+=== oracle: summary scenes + the new one ===
+[compare] bedroom: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] field_party: 0.7188% (276px) offset=[0, 0] bbox=[6, 32, 27, 54] -> needs_review
+[compare] field_party_menu: 0.7188% (276px) offset=[0, 0] bbox=[6, 32, 27, 54] -> needs_review
+[compare] summary_info: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_skills: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_moves: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_moves_info: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_flip: 0.0677% (26px) offset=[0, 0] bbox=[60, 32, 184, 160] -> pass
+[compare] summary_moves_twoword: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[calibration] running...
+Report: /tmp/m858-final/report.json
+[strict] 2 scene(s) need review: field_party (0.7188%), field_party_menu (0.7188%)
+=== move_animation_differential ===
+LAYER1 cross-check PASS: 356 moves, frames + SFX identical
+LAYER2 decomp fidelity PASS: 30 sampled moves match the .s source
+LAYER3 SFX sanity PASS: all song ids defined (347 ids in songs.h)
+
+ALL PASS
+=== boot ===
+{"90": {"diff_px": 0}, "130": {"diff_px": 0}, "158": {"diff_px": 0}, "170": {"diff_px": 0}, "200": {"diff_px": 0}, "206": {"diff_px": 0}, "500": {"diff_px": 0}, "700": {"diff_px": 0}, "705": {"diff_px": 0}, "708": {"diff_px": 0}, "712": {"diff_px": 0}, "716": {"diff_px": 0}, "722": {"diff_px": 0}, "728": {"diff_px": 0}, "740": {"diff_px": 0}, "745": {"diff_px": 0}, "750": {"diff_px": 0}, "755": {"diff_px": 0}, "759": {"diff_px": 0}, "760": {"diff_px": 0}, "766": {"diff_px": 0}, "780": {"diff_px": 0}, "800": {"diff_px": 0}, "820": {"diff_px": 0}, "830": {"diff_px": 0}, "833": {"diff_px": 0}, "850": {"diff_px": 0}, "880": {"diff_px": 0}, "894": {"diff_px": 0}, "898": {"diff_px": 0}, "910": {"diff_px": 0}, "930": {"diff_px": 0}, "950": {"diff_px": 0}, "962": {"diff_px": 0}, "970": {"diff_px": 0}, "980": {"diff_px": 0}, "986": {"diff_px": 0}, "990": {"diff_px": 0}, "1010": {"diff_px": 0}, "1030": {"diff_px": 0}, "1046": {"diff_px": 0}, "1050": {"diff_px": 0}, "1158": {"diff_px": 0}, "1202": {"diff_px": 0}, "1215": {"diff_px": 0}, "1250": {"diff_px": 0}, "1251": {"diff_px": 0}, "1302": {"diff_px": 0}, "1330": {"diff_px": 0}, "1372": {"diff_px": 0}, "1380": {"diff_px": 0}, "1385": {"diff_px": 0}, "1389": {"diff_px": 0}, "1458": {"diff_px": 0}}
+verdict: pass
+=== title ===
+{"settled": {"median_frames": 9, "diff_px": 2189, "note": "the settling frames' own ember/slash phase; reported, not gated"}, "settled_single_frame": {"boot": 2200, "diff_px": 2906, "note": "the ember field's own phase; reported, not gated"}}
+verdict: pass
+=== menu ===
+{"handover": {"rom_x": 1891, "ours_x": 1889, "offset": -2, "worst_frame_diff": 0}}
+verdict: pass
+=== content ===
+{"id": "cycling-road-gate-forces-the-bike", "attempt": 1, "status": "pass", "wall_seconds": 0.357}
+Report: /var/folders/d2/2fv86m890m34_13rn_t3d79w0000gn/T/frlg-content-khibxyx7/report.json
+=== playthrough ===
+[ok] m13 at SSAnne_CaptainsOffice (5,5) t=462.9s
+(the protocol trace was dropped: the run passed)
+{"status": "pass", "error": null, "reached": ["m01", "m02", "m03", "m04", "m05", "m06", "m07", "m08", "m09", "m11", "m10", "m12", "m13"], "milestones_total": 13, "battles": 467, "whiteouts": 6, "wall_seconds": 462.9}

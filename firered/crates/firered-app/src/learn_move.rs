@@ -179,7 +179,9 @@ pub fn draw(fb: &mut FrameBuffer, screen: &LearnMoveScreen) {
         if i == screen.cursor {
             battle::draw_cursor(fb, 152, y + 2);
         }
-        battle::draw_text(fb, 160, y, row, ink);
+        // The list carries engine identifiers; the ROM's own names print
+        // here (`gMoveNames`), so `TAIL WHIP` does not come out `TAILWHIP`.
+        battle::draw_text(fb, 160, y, battle::move_label(row), ink);
     }
     // The two scroll indicators (`SpawnListMenuScrollIndicatorSprites`: 16x8
     // sprites at (200, 4) and (200, 108), i.e. the art at (192, 0) and
@@ -312,5 +314,42 @@ mod tests {
         let mut ff = frame();
         draw(&mut ff, &screen(&five, 0, 16));
         assert_eq!(ink_diff(&fe, &ff, 192, 104), 0, "no indicator on a short list");
+    }
+
+    /// M858: the list prints the ROM's own move names (`gMoveNames`), not the
+    /// engine's identifiers — the font has no glyph for `_`, so `TAIL_WHIP`
+    /// used to come out `TAILWHIP`.  Rendering the row from the identifier is
+    /// the same picture as rendering it from the printed name, and two
+    /// different names still render differently.
+    #[test]
+    fn the_list_prints_the_roms_move_names() {
+        /// The first row's own ink: how many pixels it covers and how far
+        /// right it reaches (the row sits at (160, 8), FONT_NORMAL's 14-px
+        /// pitch).
+        fn row_ink(name: &str) -> (usize, usize) {
+            let mut fb = frame();
+            draw(&mut fb, &screen(&[name.to_string()], 0, 0));
+            let (mut n, mut last) = (0usize, 0usize);
+            for y in 8..18usize {
+                for x in 160..240usize {
+                    let i = (y * 240 + x) * 4;
+                    if fb.data[i..i + 4] != [0, 0, 0, 255] {
+                        n += 1;
+                        last = last.max(x);
+                    }
+                }
+            }
+            (n, last)
+        }
+        for (identifier, printed) in [
+            ("TAIL_WHIP", "TAIL WHIP"),
+            ("CONVERSION_2", "CONVERSION 2"),
+            ("DOUBLE_EDGE", "DOUBLE-EDGE"),
+            ("SAND_ATTACK", "SAND-ATTACK"),
+            ("WILL_O_WISP", "WILL-O-WISP"),
+        ] {
+            assert_eq!(row_ink(identifier), row_ink(printed), "{identifier}");
+        }
+        assert_ne!(row_ink("TAIL_WHIP"), row_ink("TAILXWHIP"), "different names");
     }
 }

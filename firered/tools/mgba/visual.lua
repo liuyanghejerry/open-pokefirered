@@ -30,7 +30,8 @@
 -- without a hundred hours of driving: Pallet Town's house door is one tile
 -- from the outdoor savestate, and the warp it fires is rewritten in flight.
 --
--- `set_move <slot> <moveId> <pp>` rewrites a party mon's first move slot
+-- `set_move <slot> <moveId> <pp> [moveIndex]` rewrites one of a party mon's
+-- move slots (the first unless `moveIndex` says otherwise)
 -- (decrypting and re-checksumming the secure block, see the function), which
 -- is how a scene gets a move the new-game drive never hands out: Poison
 -- Sting on the lab battle's Lv5 CHARMANDER.
@@ -179,10 +180,15 @@ local SUBSTRUCT_ORDER = {
 -- the debug server's `give_pokemon … moves`: the scenes that need a move the
 -- new-game drive never hands out (Poison Sting on a Lv5 CHARMANDER) patch one
 -- in and let the game's own battle copy pick it up.
-local function set_move(slot, move_spec, pp_spec)
+local function set_move(slot, move_spec, pp_spec, which_spec)
   local slot_i = tonumber(slot) or error("set_move: slot required")
   local move = tonumber(move_spec) or error("set_move: move id required")
   local pp = tonumber(pp_spec) or 0
+  -- Which of the mon's four moves to rewrite (default 0, the first one).
+  -- Scene fixtures that must not disturb the battle the drive plays out patch
+  -- a later slot: the ROM's own battle leads with move 1.
+  local which = tonumber(which_spec) or 0
+  if which < 0 or which > 3 then error("set_move: move index out of range") end
   local base = PARTY_SLOT0 + slot_i * 0x64
   local key = read32(base) ~ read32(base + 4)
   local words = {}
@@ -199,10 +205,10 @@ local function set_move(slot, move_spec, pp_spec)
     local mask = 0xFF << shift
     words[i] = (words[i] & ~mask) | ((v & 0xFF) << shift)
   end
-  local before = get_byte(0) | (get_byte(1) << 8)
-  set_byte(0, move & 0xFF)
-  set_byte(1, (move >> 8) & 0xFF)
-  set_byte(8, pp & 0xFF)
+  local before = get_byte(which * 2) | (get_byte(which * 2 + 1) << 8)
+  set_byte(which * 2, move & 0xFF)
+  set_byte(which * 2 + 1, (move >> 8) & 0xFF)
+  set_byte(8 + which, pp & 0xFF)
   for i = 0, 11 do
     emu:write32(base + 0x20 + i * 4, words[i] ~ key)
   end
@@ -212,8 +218,8 @@ local function set_move(slot, move_spec, pp_spec)
     sum = (sum + (w & 0xFFFF) + ((w >> 16) & 0xFFFF)) & 0xFFFF
   end
   emu:write16(base + 0x1C, sum)
-  emit(string.format("set_move slot %d move %d -> %d (PP %d, checksum %04X)",
-                     slot_i, before, move, pp, sum))
+  emit(string.format("set_move slot %d move#%d %d -> %d (PP %d, checksum %04X)",
+                     slot_i, which + 1, before, move, pp, sum))
 end
 
 local function party_copy()
@@ -301,7 +307,7 @@ for line in f:lines() do
     elseif cmd == "party_copy" then
       party_copy()
     elseif cmd == "set_move" then
-      set_move(a, b, parts[4])
+      set_move(a, b, parts[4], parts[5])
     elseif cmd == "set_dex" then
       set_dex({ table.unpack(parts, 2) })
     elseif cmd == "stamp_warp" then

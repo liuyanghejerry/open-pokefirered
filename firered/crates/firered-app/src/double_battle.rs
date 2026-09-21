@@ -2414,7 +2414,10 @@ impl DoubleBattle {
             if let Some((m, _)) = &locked {
                 if *m == action.move_name {
                     self.messages
-                        .push(format!("{actor_name}'s {} is disabled!", action.move_name));
+                        .push(format!(
+                            "{actor_name}'s {} is disabled!",
+                            crate::battle::move_label(&action.move_name)
+                        ));
                     return;
                 }
             }
@@ -2582,7 +2585,10 @@ impl DoubleBattle {
         let mv = &mv;
         if !rebound {
             self.messages
-                .push(format!("{actor_name} used {}!", action.move_name));
+                .push(format!(
+                    "{actor_name} used {}!",
+                    crate::battle::move_label(&action.move_name)
+                ));
         }
         // NATURE_POWER: the move becomes the terrain's attack (decomp
         // sNaturePowerMoves + Cmd_callterrainattack) — the called move
@@ -3715,8 +3721,10 @@ impl DoubleBattle {
                     b.sketched = Some((slot, copy.clone(), pp));
                 }
             }
-            self.messages
-                .push(format!("{actor_name} learned {copy}!"));
+            self.messages.push(format!(
+                "{actor_name} learned {}!",
+                crate::battle::move_label(&copy)
+            ));
             return;
         }
 
@@ -4409,7 +4417,7 @@ impl DoubleBattle {
                 Some(mv) => {
                     d.disabled = Some((mv.clone(), 3));
                     self.messages
-                        .push(format!("{dname}'s {mv} was disabled!"));
+                        .push(format!("{dname}'s {} was disabled!", crate::battle::move_label(&mv)));
                 }
                 None => self.messages.push("But it failed!".into()),
             }
@@ -4439,7 +4447,10 @@ impl DoubleBattle {
                 d.wrap_move = Some(action.move_name.clone());
                 let dname = d.mon.display_name().to_string();
                 self.messages
-                    .push(format!("{dname} was bound by {}!", action.move_name));
+                    .push(format!(
+                        "{dname} was bound by {}!",
+                        crate::battle::move_label(&action.move_name)
+                    ));
             }
             return;
         }
@@ -6863,7 +6874,7 @@ mod tests {
             .filter(|m| m.contains(" used "))
             .collect();
         assert_eq!(used.len(), 4, "four actions resolved: {used:?}");
-        assert!(used[0].contains("CHARMANDER used QUICK_ATTACK"), "{used:?}");
+        assert!(used[0].contains("CHARMANDER used QUICK ATTACK"), "{used:?}");
         assert!(used[1].contains("SQUIRTLE used TACKLE"), "{used:?}");
     }
 
@@ -10543,7 +10554,9 @@ mod tests330 {
         let _ = dealt;
         assert!(b.messages.iter().any(|m| m.contains("began charging")));
         assert_eq!(b.player[0].charging, true, "prepared");
-        assert!(b.messages.iter().any(|m| m.contains("SKULL_BASH")));
+        // The message prints the move's own name (`gMoveNames`), not the
+        // identifier the engine carries.
+        assert!(b.messages.iter().any(|m| m.contains("SKULL BASH")));
         // Second consecutive SKULL_BASH releases the stored hit.
         b.phase = crate::double_battle::DPhase::Choose { slot: 0 };
         while matches!(b.phase, crate::double_battle::DPhase::Resolve) {

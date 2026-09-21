@@ -4386,8 +4386,8 @@ impl Battle {
                     let _ = damage;
                     // The box prints the move's own name (`gMoveNames`), not
                     // the identifier the engine carries: "used POISON STING!".
-                    let shown = firered_data::easy_chat::move_display_name(move_name);
-                    self.message = vec![format!("{} used", name), format!("{}! {}", shown, extra)];
+                    self.message =
+                        vec![format!("{} used", name), format!("{}! {}", move_label(move_name), extra)];
                 }
             }
             Step::StatChange { is_player_target, text } => {
@@ -14260,6 +14260,17 @@ pub(crate) fn draw_text(fb: &mut FrameBuffer, x: i32, y: i32, s: &str, ink: Rgba
     draw_text_shadow(fb, x, y, s, ink, Rgba::rgb(0x58, 0x58, 0x58));
 }
 
+/// The move's own printed name for an engine identifier (`gMoveNames`, read
+/// through the easy-chat MOVE groups — see `firered_data::easy_chat::
+/// move_display_name`): every screen that shows a move goes through here, so
+/// the ROM's spelling comes out (`POISON STING`, `DOUBLE-EDGE`, `SOLARBEAM`,
+/// `X-SCISSOR`) instead of the identifier's underscores, which the font has no
+/// glyph for at all.  M858 wired the rest of the screens up; the two battle
+/// sites (the "used X!" box and the move list) came first in M857.
+pub(crate) fn move_label(name: &str) -> &str {
+    firered_data::easy_chat::move_display_name(name)
+}
+
 /// Draw one `FONT_SMALL` glyph by char code (the gender symbols are codes
 /// 0xB5/0xB6 — CHAR_MALE / CHAR_FEMALE in include/characters.h).
 pub(crate) fn draw_glyph_small(
@@ -17554,8 +17565,7 @@ pub(crate) fn draw_move_list(
         // x 16..49, 5 px per glyph, ink rows 125..132.  The printed name is
         // `gMoveNames`' own ("POISON STING"), not the identifier the engine
         // carries.
-        let shown = firered_data::easy_chat::move_display_name(name);
-        draw_text_small(fb, x - 1, y - 1, shown, MENU_INK, MENU_INK_SHADOW);
+        draw_text_small(fb, x - 1, y - 1, move_label(name), MENU_INK, MENU_INK_SHADOW);
         // A four-pixel PP bar under the name (full at full PP), one
         // ink row plus its shadow row (ROM frame: x 16..19, y 144) — with the
         // bar's own drop shadow running one pixel past its right end, so the
@@ -21156,15 +21166,16 @@ impl StartMenu {
                         draw_cursor(fb, x + 5, cy);
                     }
                     if !self.move_choice_list.is_empty() {
-                        match self.move_choice_list.get(i) {
-                            Some(name) => draw_text(fb, x + 16, cy, name, ink),
-                            None => {}
+                        // The relearner's rows carry engine identifiers; the
+                        // window prints the ROM's own names (M858).
+                        if let Some(name) = self.move_choice_list.get(i) {
+                            draw_text(fb, x + 16, cy, move_label(name), ink);
                         }
                         continue;
                     }
                     match moves.get(i) {
                         Some((name, pp)) => {
-                            draw_text(fb, x + 16, cy, name, ink);
+                            draw_text(fb, x + 16, cy, move_label(name), ink);
                             draw_text(fb, x + 96, cy, &format!("{pp}"), Rgba::rgb(0xA8, 0xA8, 0xA8));
                         }
                         None => {
@@ -21546,6 +21557,69 @@ mod tests {
         let d = dex();
         let party = vec![Mon::new(&d, "CHARMELEON", 30, &["SLASH", "TACKLE"])];
         Battle::new(&d, party, "PIDGEOT", 28, seed)
+    }
+
+    /// M858: the battle prints the ROM's own move names (`gMoveNames`), not
+    /// the engine's identifiers — the font has no `_` glyph, so `TAIL_WHIP`
+    /// used to come out `TAILWHIP` in both the "used X!" box and the FIGHT
+    /// list.  The list is rendered twice and the two spellings must land on
+    /// the same pixels.
+    #[test]
+    fn the_battle_writes_the_roms_move_names() {
+        // The FIGHT list's own band: the four rows' windows span y 113..158,
+        // the names sit at (17, 122) and (89, 122) with FONT_SMALL.
+        fn list_frame(name: &str) -> FrameBuffer {
+            use dotzuki_engine::render_config::RenderConfig;
+            let mut fb = FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::BLACK,
+            );
+            draw_move_list(&mut fb, &[(name.to_string(), 30)], &[(30, "TYPE_NORMAL".into())], 0);
+            fb
+        }
+        fn list_diff(a: &FrameBuffer, b: &FrameBuffer) -> usize {
+            let mut n = 0;
+            for y in 120..138usize {
+                for x in 16..80usize {
+                    let o = (y * SCREEN_W as usize + x) * 4;
+                    if a.data[o..o + 4] != b.data[o..o + 4] {
+                        n += 1;
+                    }
+                }
+            }
+            n
+        }
+        assert_eq!(
+            list_diff(&list_frame("TAIL_WHIP"), &list_frame("TAIL WHIP")),
+            0,
+            "the FIGHT list prints TAIL WHIP"
+        );
+        assert!(
+            list_diff(&list_frame("TAIL_WHIP"), &list_frame("TAILXWHIP")) > 0,
+            "different names still differ"
+        );
+
+        // …and the "used X!" box goes through the same name: run a turn with
+        // the two-word move and read the pages it printed.
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 12, &["TAIL_WHIP"])];
+        let mut b = Battle::new(&d, party, "RATTATA", 5, 7);
+        b.script = b.plan_turn(&d, &c, "TAIL_WHIP");
+        b.script_pos = 0;
+        let mut pages: Vec<String> = Vec::new();
+        for _ in 0..12 {
+            if b.script_pos >= b.script.len() {
+                break;
+            }
+            b.apply_step_text();
+            pages.push(b.message.join(" "));
+            b.script_pos += 1;
+        }
+        assert!(
+            pages.iter().any(|p| p.contains("used TAIL WHIP!")),
+            "{pages:?}"
+        );
     }
 
     /// M686: the move list's cursor is the ROM's two-bit grid cursor
