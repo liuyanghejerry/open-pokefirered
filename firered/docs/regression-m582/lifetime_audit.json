@@ -1,7 +1,7 @@
 {
   "meta": {
     "definition": "model_share = (frames - no_default_frames) / frames, where no_default_frames runs the same script with every fallback lifetime zeroed; per-template covered_frames zeroes that one fallback only",
-    "fallback_names": 372,
+    "fallback_names": 368,
     "model_dominated_gt50": 16,
     "moves_total": 356,
     "purpose": "how much of each move's planned duration is owned by the declared default lifetimes (un-ported sprite/task callbacks)"
@@ -43,11 +43,11 @@
       "no_default_frames": 9
     },
     {
-      "frames": 137,
+      "frames": 147,
       "model_frames": 41,
-      "model_share": 0.299,
+      "model_share": 0.279,
       "move": "REVENGE",
-      "no_default_frames": 96
+      "no_default_frames": 106
     },
     {
       "frames": 159,
@@ -83,13 +83,6 @@
       "model_share": 0.184,
       "move": "SHOCK_WAVE",
       "no_default_frames": 155
-    },
-    {
-      "frames": 190,
-      "model_frames": 31,
-      "model_share": 0.163,
-      "move": "EXTREME_SPEED",
-      "no_default_frames": 159
     },
     {
       "frames": 66,
@@ -190,6 +183,13 @@
       "no_default_frames": 172
     },
     {
+      "frames": 193,
+      "model_frames": 24,
+      "model_share": 0.124,
+      "move": "EXTREME_SPEED",
+      "no_default_frames": 169
+    },
+    {
       "frames": 94,
       "model_frames": 24,
       "model_share": 0.255,
@@ -279,13 +279,6 @@
       "model_share": 0.109,
       "move": "LEECH_LIFE",
       "no_default_frames": 196
-    },
-    {
-      "frames": 301,
-      "model_frames": 24,
-      "model_share": 0.08,
-      "move": "LUSTER_PURGE",
-      "no_default_frames": 277
     },
     {
       "frames": 107,
@@ -715,6 +708,13 @@
       "no_default_frames": 18
     },
     {
+      "frames": 301,
+      "model_frames": 14,
+      "model_share": 0.047,
+      "move": "LUSTER_PURGE",
+      "no_default_frames": 287
+    },
+    {
       "frames": 133,
       "model_frames": 14,
       "model_share": 0.105,
@@ -832,13 +832,6 @@
       "model_share": 0.087,
       "move": "BULLET_SEED",
       "no_default_frames": 84
-    },
-    {
-      "frames": 74,
-      "model_frames": 8,
-      "model_share": 0.108,
-      "move": "CROSS_CHOP",
-      "no_default_frames": 66
     },
     {
       "frames": 29,
@@ -1259,6 +1252,13 @@
       "model_share": 0.0,
       "move": "CRABHAMMER",
       "no_default_frames": 96
+    },
+    {
+      "frames": 70,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "CROSS_CHOP",
+      "no_default_frames": 70
     },
     {
       "frames": 30,
@@ -1702,11 +1702,11 @@
       "no_default_frames": 47
     },
     {
-      "frames": 179,
+      "frames": 181,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "LEAF_BLADE",
-      "no_default_frames": 179
+      "no_default_frames": 181
     },
     {
       "frames": 115,
@@ -3049,13 +3049,6 @@
     },
     {
       "covered_frames": 18,
-      "kind": "task",
-      "moves_touched": 2,
-      "name": "SoundTask_PlaySE1WithPanning",
-      "spawns": 12
-    },
-    {
-      "covered_frames": 18,
       "kind": "sprite",
       "moves_touched": 1,
       "name": "gOverheatFlameSpriteTemplate",
@@ -3116,6 +3109,13 @@
       "moves_touched": 1,
       "name": "AnimTask_ImprisonOrbs",
       "spawns": 1
+    },
+    {
+      "covered_frames": 15,
+      "kind": "task",
+      "moves_touched": 2,
+      "name": "SoundTask_PlaySE1WithPanning",
+      "spawns": 12
     },
     {
       "covered_frames": 15,
@@ -3303,13 +3303,6 @@
       "covered_frames": 8,
       "kind": "sprite",
       "moves_touched": 1,
-      "name": "gCrossImpactSpriteTemplate",
-      "spawns": 2
-    },
-    {
-      "covered_frames": 8,
-      "kind": "sprite",
-      "moves_touched": 1,
       "name": "gGoldRingSpriteTemplate",
       "spawns": 17
     },
@@ -3333,13 +3326,6 @@
       "moves_touched": 1,
       "name": "AnimTask_MeditateStretchAttacker",
       "spawns": 1
-    },
-    {
-      "covered_frames": 7,
-      "kind": "sprite",
-      "moves_touched": 1,
-      "name": "gMonEdgeHitSplatSpriteTemplate",
-      "spawns": 3
     },
     {
       "covered_frames": 6,
@@ -4654,13 +4640,6 @@
       "covered_frames": 0,
       "kind": "sprite",
       "moves_touched": 0,
-      "name": "gPersistHitSplatSpriteTemplate",
-      "spawns": 2
-    },
-    {
-      "covered_frames": 0,
-      "kind": "sprite",
-      "moves_touched": 0,
       "name": "gPetalDanceBigFlowerSpriteTemplate",
       "spawns": 3
     },
@@ -4712,13 +4691,6 @@
       "moves_touched": 0,
       "name": "gQuestionMarkSpriteTemplate",
       "spawns": 1
-    },
-    {
-      "covered_frames": 0,
-      "kind": "sprite",
-      "moves_touched": 0,
-      "name": "gRandomPosHitSplatSpriteTemplate",
-      "spawns": 9
     },
     {
       "covered_frames": 0,

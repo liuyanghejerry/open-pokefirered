@@ -1024,15 +1024,34 @@ enum SpriteMachine {
         leftward: bool,
     },
     /// `RunStoredCallbackWhenAffineAnimEnds` (battle_anim_mons.c:701-705) with
-    /// `DestroyAnimSprite` stored: AnimHitSplatBasic / AnimHitSplatHandleInvert
-    /// (battle_anim_normal.c:911-941) leave the sprite's life to its own affine
-    /// animation, whose variant `args[3]` picked at creation.  The call that
+    /// a stored destroy: the hit-splat family's four affine-driven callbacks
+    /// (battle_anim_normal.c:911-969) leave the sprite's life to its own affine
+    /// animation, whose variant an argument picked at creation.  The call that
     /// finds `affineAnimEnded` only installs the stored callback, so the
-    /// destroy lands one call later.
+    /// destroy lands one call later — or `timer` calls later for
+    /// `AnimHitSplatPersistent`'s `DestroyAnimSpriteAfterTimer`.
     SplatAffine {
         swapped: bool,
-        /// `InitSpritePosToAnimAttacker`/`…Target(sprite, TRUE)`'s placement
-        /// (args[0] through `SetAnimSpriteInitialXOffset`, args[1] on top).
+        /// `InitSpritePosToAnimAttacker`/`…Target`'s placement (args[0]
+        /// through `SetAnimSpriteInitialXOffset`, args[1] on top) relative to
+        /// the anchor the sprite renders from.
+        init: (i16, i16),
+        /// `AnimHitSplatRandom`'s own `x2`/`y2` (`Random() % 48 - 24` and
+        /// `Random() % 24 - 12`): the sprite's `offset()`.  Zero for the other
+        /// three.
+        jitter: (i16, i16),
+        /// `AnimHitSplatPersistent`'s `data[0]` (`args[4]`): with the timer
+        /// stored, `DestroyAnimSpriteAfterTimer` (battle_anim_flying.c:533-545)
+        /// destroys on the call that finds it `<= 0`.
+        timer: Option<i32>,
+    },
+    /// AnimCrossImpact (battle_anim_normal.c:971-981): the cross-impact art is
+    /// placed like a splat and then hands the sprite to `WaitAnimForDuration`
+    /// with `data[0] = args[3]` — destroyed on the call that finds the counter
+    /// 0, like `Countdown`, but it carries the placement its own init callback
+    /// left.
+    CrossImpact {
+        left: i32,
         init: (i16, i16),
     },
 }
@@ -1132,16 +1151,43 @@ impl SpriteMachine {
                     false
                 }
             }
-            SpriteMachine::SplatAffine { swapped, .. } => {
+            SpriteMachine::SplatAffine { swapped, timer, .. } => {
                 if *swapped {
-                    return false;
+                    // The stored callback is in place: `DestroyAnimSprite`
+                    // (Basic/Random/OnMonEdge) or `DestroyAnimSpriteAfterTimer`
+                    // (Persistent — `if (sprite->data[0]-- <= 0)`), whose
+                    // post-decrement means the call that finds the counter 0 is
+                    // the one that destroys the sprite.
+                    return match timer {
+                        None => false,
+                        Some(left) => {
+                            if *left <= 0 {
+                                false
+                            } else {
+                                *left -= 1;
+                                true
+                            }
+                        }
+                    };
                 }
                 if affine_ended {
                     // RunStoredCallbackWhenAffineAnimEnds: install the stored
-                    // DestroyAnimSprite and stay up this frame.
+                    // callback and stay up this frame.
                     *swapped = true;
                 }
                 true
+            }
+            // AnimCrossImpact: `WaitAnimForDuration` with `data[0] = args[3]`,
+            // destroyed on the call that finds the counter 0 — the same
+            // machine as `Countdown`, but its init callback left the sprite at
+            // `InitSpritePosToAnim…(sprite, TRUE)`'s placement.
+            SpriteMachine::CrossImpact { left, .. } => {
+                if *left > 0 {
+                    *left -= 1;
+                    true
+                } else {
+                    false
+                }
             }
             SpriteMachine::Fixed { total, age } => {
                 *age += 1;
@@ -1248,6 +1294,7 @@ impl SpriteMachine {
             SpriteMachine::ArcFlight(arc) => Some(arc.flight.init),
             SpriteMachine::Endure { init, .. } => Some(*init),
             SpriteMachine::SplatAffine { init, .. } => Some(*init),
+            SpriteMachine::CrossImpact { init, .. } => Some(*init),
             _ => None,
         }
     }
@@ -1726,6 +1773,14 @@ pub struct MoveAnim<'a> {
     args: [i32; 16],
     /// gAnimMoveTurn (choosetwoturnanim / jumpifmoveturn).
     turn: u32,
+    /// `Random()`'s own stream (src/random.c:1103515245 * gRngValue + 24691,
+    /// returning the high halfword).  The port cannot sit where the ROM's
+    /// stream sits — that depends on the whole play history — so this is the
+    /// same *shape* of stream from a fixed per-move seed: the two things a
+    /// port can be faithful about are the ranges (`Random() % 48 - 24`) and
+    /// the low bits (`Random() & 3`), which is what `AnimHitSplatRandom`'s
+    /// variant choice and jitter draw need.
+    rng: u32,
     attacker_is_player: bool,
     target_is_player: bool,
     /// Most recent loadspritegfx tag (sprite colour keying).
@@ -1819,6 +1874,15 @@ impl<'a> MoveAnim<'a> {
             active: true,
             args: [0; 16],
             turn,
+            rng: {
+                // A fixed seed mixed with the move's own name: deterministic
+                // (scenes replay identically) and different per move.
+                let mut seed = 0x9E37_79B9u32 ^ turn.wrapping_mul(2_654_435_761);
+                for b in move_name.bytes() {
+                    seed = seed.wrapping_mul(31).wrapping_add(b as u32);
+                }
+                seed
+            },
             attacker_is_player,
             target_is_player,
             cur_tag: 0,
@@ -2007,6 +2071,7 @@ impl<'a> MoveAnim<'a> {
             SpriteMachine::NoiseLine { x2, y2, .. } => (*x2, *y2),
             SpriteMachine::FlyingSand { x, x2, .. } => (*x + *x2, 0),
             SpriteMachine::Endure { dy, .. } => (0, *dy),
+            SpriteMachine::SplatAffine { jitter, .. } => (jitter.0 as i32, jitter.1 as i32),
             SpriteMachine::LinearFlight(flight) | SpriteMachine::ArcFlight(ArcFlight { flight, .. }) => {
                 (flight.x2, flight.y2)
             }
@@ -2602,6 +2667,17 @@ impl<'a> MoveAnim<'a> {
             } else {
                 ANIM_TARGET
             }),
+            // These two name their battler in args[0] — AnimHitSplatRandom's
+            // `args[0] == ANIM_ATTACKER` and AnimHitSplatOnMonEdge's
+            // `GetAnimBattlerSpriteId(args[0])` (battle_anim_normal.c:944-969) —
+            // so they cannot take the hit splat family's args[2] rule below.
+            "gRandomPosHitSplatSpriteTemplate" | "gMonEdgeHitSplatSpriteTemplate" => {
+                Some(if argv.first() == Some(&0) {
+                    ANIM_ATTACKER
+                } else {
+                    ANIM_TARGET
+                })
+            }
             _ => match kind {
                 // AnimSpriteOnMonPos (the hit splats, gScratchSpriteTemplate …)
                 // picks its mon from args[2]: 0 = the attacker, anything else the
@@ -2642,14 +2718,24 @@ impl<'a> MoveAnim<'a> {
             "gBasicHitSplatSpriteTemplate"
                 | "gWaterHitSplatSpriteTemplate"
                 | "gHandleInvertHitSplatSpriteTemplate"
+                | "gPersistHitSplatSpriteTemplate"
+                | "gMonEdgeHitSplatSpriteTemplate"
+                | "gRandomPosHitSplatSpriteTemplate"
         );
+        // `AnimHitSplatRandom`'s variant is `args[1]` (already drawn when it was
+        // -1, `sprite_machine` leaves it in `last_sprite_variant`); the other
+        // four take `args[3]`.
+        let splat_index = if template == "gRandomPosHitSplatSpriteTemplate" {
+            self.last_sprite_variant
+        } else {
+            argv.get(3).copied().unwrap_or(0).max(0) as usize
+        };
         let affine = firered_data::move_anim_gfx::MoveAnimGfx::shared()
             .template(&template)
             .and_then(|t| t.affine.as_ref())
             .and_then(|a| {
                 let index = if splat {
-                    (argv.get(3).copied().unwrap_or(0).max(0) as usize)
-                        .min(a.variants.len().saturating_sub(1))
+                    splat_index.min(a.variants.len().saturating_sub(1))
                 } else {
                     0
                 };
@@ -2681,6 +2767,15 @@ impl<'a> MoveAnim<'a> {
             self.args[i] = *v;
         }
         self.pc += 1;
+    }
+
+    /// `Random()` (src/random.c:10-14): the global LCG's high halfword, in
+    /// `[0, 0xFFFF]` — never negative, which is what makes
+    /// `Random() % 48 - 24` land in `[-24, 23]` (`AnimHitSplatRandom`'s own
+    /// jitter).
+    fn random(&mut self) -> i32 {
+        self.rng = self.rng.wrapping_mul(1_103_515_245).wrapping_add(24_691);
+        ((self.rng >> 16) & 0xFFFF) as i32
     }
 
     /// SetAnimSpriteInitialXOffset (battle_anim_mons.c:735-757): a positive
@@ -2728,6 +2823,73 @@ impl<'a> MoveAnim<'a> {
                         arg(1) as i16
                     },
                 ),
+                jitter: (0, 0),
+                timer: None,
+            },
+            // AnimHitSplatPersistent (battle_anim_normal.c:922-933): Basic's
+            // first three steps plus `data[0] = args[4]`, handed to
+            // `DestroyAnimSpriteAfterTimer` (:923-933 stores it; the callback
+            // itself is battle_anim_flying.c:533-545) once the affine ends —
+            // the splat stays up for that many more calls.
+            "gPersistHitSplatSpriteTemplate" => SpriteMachine::SplatAffine {
+                swapped: false,
+                init: (self.initial_x_offset(arg(0)) as i16, arg(1) as i16),
+                jitter: (0, 0),
+                timer: Some(arg(4)),
+            },
+            // AnimHitSplatRandom (battle_anim_normal.c:944-957): the variant is
+            // `args[1]` (or `Random() & 3` when it is -1 — drawn here so the
+            // two jitter draws below stay in the ROM's order), the placement
+            // asks for the battler's *centre* (`InitSpritePosToAnim…
+            // (sprite, FALSE)`), and two more `Random()` draws become the
+            // sprite's own x2/y2.
+            "gRandomPosHitSplatSpriteTemplate" => {
+                // `if (gBattleAnimArgs[1] == -1) gBattleAnimArgs[1] = Random()
+                // & 3;` — the ROM *overwrites* the argument, so the placement's
+                // `y += args[1]` is the variant itself.
+                let variant = if arg(1) == -1 {
+                    self.random() & 3
+                } else {
+                    arg(1)
+                };
+                self.last_sprite_variant = variant.max(0) as usize;
+                let side = if arg(0) == ANIM_ATTACKER { ANIM_ATTACKER } else { ANIM_TARGET };
+                let jitter = (
+                    (self.random() % 48 - 24) as i16,
+                    (self.random() % 24 - 12) as i16,
+                );
+                SpriteMachine::SplatAffine {
+                    swapped: false,
+                    // BATTLER_COORD_X/…_Y (the centre), not the picture-offset
+                    // origin the renderer hangs sprites on.
+                    init: (
+                        self.initial_x_offset(arg(0)) as i16,
+                        (self.anchor(side).coord_y() - self.pic_offset_y_side(side)
+                            + variant) as i16,
+                    ),
+                    jitter,
+                    timer: None,
+                }
+            }
+            // AnimHitSplatOnMonEdge (battle_anim_normal.c:959-969): the splat
+            // is planted on the *battler sprite's* own position — its live
+            // displacement included — and its x2/y2 are args[1]/args[2].
+            "gMonEdgeHitSplatSpriteTemplate" => {
+                let side = if arg(0) == ANIM_ATTACKER { ANIM_ATTACKER } else { ANIM_TARGET };
+                let anchor = *self.anchor(side);
+                SpriteMachine::SplatAffine {
+                    swapped: false,
+                    init: (anchor.x2 as i16, anchor.y2 as i16),
+                    jitter: (arg(1) as i16, arg(2) as i16),
+                    timer: None,
+                }
+            }
+            // AnimCrossImpact (battle_anim_normal.c:971-981): placed like a
+            // splat (`InitSpritePosToAnim…(sprite, TRUE)`, args[2] picking the
+            // battler) and then `WaitAnimForDuration` with `data[0] = args[3]`.
+            "gCrossImpactSpriteTemplate" => SpriteMachine::CrossImpact {
+                left: arg(3),
+                init: (self.initial_x_offset(arg(0)) as i16, arg(1) as i16),
             },
             // AnimFlashingHitSplat_Step: destroy when data[0]++ > 12.
             "gFlashingHitSplatSpriteTemplate" => SpriteMachine::Fixed { total: 13, age: 0 },
@@ -3551,8 +3713,13 @@ impl<'a> MoveAnim<'a> {
 }
 
 fn sprite_kind(template: &str) -> SpriteKind {
-    if template.contains("HitSplat") || template.contains("Splat")
+    if template.contains("HitSplat")
+        || template.contains("Splat")
         || template == "gScratchSpriteTemplate"
+        // `gCrossImpactSpriteTemplate` carries ANIM_TAG_CROSS_IMPACT's own art
+        // and sits on a battler like the hit splats do (battle_anim_normal.c:
+        // 971-981); without this it fell into the mote path.
+        || template == "gCrossImpactSpriteTemplate"
     {
         SpriteKind::HitSplat
     } else if template.contains("Lunge")
@@ -3900,6 +4067,169 @@ mod tests {
         let mut b = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         b.tick();
         assert_eq!(b.sprites().first().unwrap().y, 7);
+    }
+
+    /// M873 / AnimHitSplatRandom (battle_anim_normal.c:944-957): the variant is
+    /// `args[1]` — or `Random() & 3` when the script passes -1 — the battler
+    /// comes from `args[0]` (`InitSpritePosToAnim…(sprite, FALSE)`, so the
+    /// *centre* coordinates), and two `Random()` draws become the sprite's own
+    /// `x2`/`y2`: `Random() % 48 - 24` ∈ [-24, 23] and `% 24 - 12` ∈ [-12, 11]
+    /// (`Random()` never returns a negative, so the modulo is the plain
+    /// non-negative one — `% n` on a negative would have flipped the range).
+    #[test]
+    fn random_pos_splat_variant_anchor_and_jitter() {
+        // A script with six splats: the draws land on different values, so
+        // the ranges can be checked over more than one sample.
+        let spawns: Vec<String> = (0..6)
+            .map(|_| r#"["createsprite","gRandomPosHitSplatSpriteTemplate",0,3,1,3]"#.to_string())
+            .collect();
+        let d = db(&format!(r#"{{"E":[{},["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}}"#,
+                            spawns.join(",")));
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut seen = Vec::new();
+        for _ in 0..60 {
+            a.tick();
+            for sp in a.sprites() {
+                let (jx, jy) = MoveAnim::offset(sp);
+                assert!((-24..=23).contains(&jx), "x2 jitter {jx} out of [-24, 23]");
+                assert!((-12..=11).contains(&jy), "y2 jitter {jy} out of [-12, 11]");
+                seen.push((jx, jy));
+            }
+        }
+        assert!(seen.len() >= 6, "every splat reported: {seen:?}");
+        assert!(a.spawn_log.iter().all(|s| !s.default_lifetime));
+        // Deterministic: the same script again draws the same jitters (the
+        // port's own stream, not the ROM's — see the field's doc).
+        let mut b = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut again = Vec::new();
+        for _ in 0..60 {
+            b.tick();
+            for sp in b.sprites() {
+                again.push(MoveAnim::offset(sp));
+            }
+        }
+        assert_eq!(seen, again, "the draws replay identically");
+
+        // `args[1] == 2` starts the third affine variant…
+        let d = db(r#"{"E":[["createsprite","gRandomPosHitSplatSpriteTemplate",0,3,1,2],
+                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        a.tick();
+        let sp = a.sprites().first().expect("up at once").clone();
+        assert_eq!(sp.affine.as_ref().unwrap().x_scale, 176, "variant 2 = 0xB0");
+        assert_eq!(sp.anchor_override, Some(ANIM_TARGET), "args[0] = 1");
+        assert_eq!(sp.kind, SpriteKind::HitSplat);
+        // …and -1 draws it instead (`Random() & 3` is one of the four).
+        let d = db(r#"{"E":[["createsprite","gRandomPosHitSplatSpriteTemplate",0,3,0,-1],
+                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        a.tick();
+        let sp = a.sprites().first().expect("up at once").clone();
+        assert!(sp.affine.as_ref().unwrap().anim_num <= 3, "Random() & 3");
+        assert_eq!(sp.anchor_override, Some(ANIM_ATTACKER), "args[0] = 0");
+        // The placement is the battler's *centre* (`BATTLER_COORD_Y`, what
+        // `respectMonPicOffsets = FALSE` asks for), which is not the
+        // picture-offset origin the renderer hangs sprites on — and the y
+        // offset is the *variant* the `-1` branch just drew (the ROM overwrites
+        // `gBattleAnimArgs[1]` with it).
+        let variant = sp.affine.as_ref().unwrap().anim_num as i32;
+        let centre_y = a.anchor(ANIM_ATTACKER).coord_y()
+            - a.pic_offset_y_side(ANIM_ATTACKER)
+            + variant;
+        assert_eq!(sp.y as i32, centre_y, "centre + the drawn variant");
+        assert_ne!(sp.y as i32, variant, "…and the two origins really differ");
+    }
+
+    /// M873 / AnimHitSplatOnMonEdge (battle_anim_normal.c:959-969): the splat
+    /// is planted on the *battler sprite's* own position — its live
+    /// displacement included — with `args[1]`/`args[2]` as its x2/y2.
+    #[test]
+    fn mon_edge_splat_follows_the_battler() {
+        // Two lunges move the attacker's own anchor (4 frames each, +2 a
+        // frame), then the splat on that same battler.
+        let d = db(r#"{"E":[["createsprite","gHorizontalLungeSpriteTemplate",0,2,2,2],
+                              ["createsprite","gHorizontalLungeSpriteTemplate",0,2,2,2],
+                              ["createsprite","gMonEdgeHitSplatSpriteTemplate",0,2,0,5,-7,1],
+                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        for _ in 0..4 {
+            a.tick();
+        }
+        let (x2, _, _, _) = a.mon_sprite_offsets();
+        let sp = a
+            .sprites()
+            .iter()
+            .find(|s| s.template == "gMonEdgeHitSplatSpriteTemplate")
+            .expect("the splat is up")
+            .clone();
+        assert_eq!(sp.anchor_override, Some(ANIM_ATTACKER), "args[0] = 0");
+        assert_eq!(sp.x as i32, x2, "planted where the battler stands");
+        assert_eq!(MoveAnim::offset(&sp), (5, -7), "args[1]/args[2] are its x2/y2");
+        assert_eq!(sp.affine.as_ref().unwrap().anim_num, 1, "args[3] = 1");
+        assert!(!a.spawn_log.last().unwrap().default_lifetime);
+    }
+
+    /// M873 / AnimHitSplatPersistent (battle_anim_normal.c:922-933): Basic's
+    /// life plus `data[0] = args[4]` counted down by
+    /// `DestroyAnimSpriteAfterTimer` (battle_anim_flying.c:533-545) — the call
+    /// that finds it 0 is the one that dissolves the splat, so `args[4] = 0`
+    /// is exactly Basic's own last frame.
+    #[test]
+    fn persistent_splat_stays_up_for_args4() {
+        // Variant 0's affine is ten frames (eight held + the END call), the
+        // swap is one more, then the timer's `args[4]` calls.
+        for (timer, end) in [(0, 11), (1, 12), (8, 19)] {
+            let d = db(&format!(
+                r#"{{"E":[["createsprite","gPersistHitSplatSpriteTemplate",0,2,-10,-8,1,0,{timer}],
+                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}}"#));
+            let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+            let (frames, sfx) = run(&mut a, 100);
+            assert_eq!(sfx, vec![(end, 100, 63)], "args[4] = {timer}");
+            assert_eq!(frames, end);
+            assert!(!a.spawn_log[0].default_lifetime);
+        }
+        // The placement is Basic's (args[2]'s battler, args[0]/args[1]).
+        let d = db(r#"{"E":[["createsprite","gPersistHitSplatSpriteTemplate",0,2,-10,-8,1,0,8],
+                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        a.tick();
+        let sp = a.sprites().first().unwrap().clone();
+        assert_eq!(sp.anchor_override, Some(ANIM_TARGET), "args[2] = 1");
+        assert_eq!((sp.x, sp.y), (-10, -8));
+    }
+
+    /// M873 / AnimCrossImpact (battle_anim_normal.c:971-981): the cross-impact
+    /// art sits on `args[2]`'s battler like a splat (its own template has no
+    /// affine table) and counts `args[3]` down in `WaitAnimForDuration` — up
+    /// for exactly that many frames, then destroyed on the call that finds the
+    /// counter 0.
+    #[test]
+    fn cross_impact_frames_and_placement() {
+        let d = db(r#"{"E":[["createsprite","gCrossImpactSpriteTemplate",0,3,0,0,1,20],
+                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut up = Vec::new();
+        for _ in 0..25 {
+            a.tick();
+            up.push(!a.sprites().is_empty());
+        }
+        // `WaitAnimForDuration(data[0] = 20)` counts down from the first call
+        // (the frame after the spawn), so the sprite is up on frames 1..21 and
+        // dies on the call that finds the counter 0 — the same N + 2 the
+        // fist/foot's own count pins.
+        assert!(up[..21].iter().all(|u| *u), "up while the counter runs");
+        assert!(!up[21], "gone on the call that finds it 0");
+        assert!(a.sprites().is_empty());
+        assert!(!a.spawn_log[0].default_lifetime, "not a fallback any more");
+        assert_eq!(spawn_end_frame(
+            r#"["createsprite","gCrossImpactSpriteTemplate",0,3,0,0,1,20]"#), 22);
+        // args[2] picks the battler and the art is the cross impact's own.
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        a.tick();
+        let sp = a.sprites().first().expect("up at once").clone();
+        assert_eq!(sp.anchor_override, Some(ANIM_TARGET));
+        assert_eq!(sp.kind, SpriteKind::HitSplat, "real art, not a mote");
+        assert!(sp.affine.is_none(), "gDummySpriteAffineAnimTable");
     }
 
     #[test]
