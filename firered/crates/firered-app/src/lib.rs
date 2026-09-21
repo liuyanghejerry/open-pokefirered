@@ -19,6 +19,7 @@ pub mod debug_proto;
 pub mod debug_srv;
 pub mod double_battle;
 pub mod easy_chat;
+pub mod evolution;
 pub mod fade;
 pub mod game;
 pub mod learn_move;

@@ -2804,17 +2804,19 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                     break
                 g.d.press("a")
                 g.step(30)
-            # The scene's own frames: the pre-text page, the spin (which
-            # auto-confirms), and the closing page's printer (57 glyphs at
-            # four frames each, then the cursor). Step to the page's own
-            # waiting cursor rather than counting the frames.
-            for _ in range(400):
+            # The scene's own frames — from M864 it runs the ROM's whole
+            # `EVOSTATE_*` chain (the fade-up, the intro line, the two cries,
+            # the moving background with its sparkle tasks, the silhouette
+            # cycle, the flash and the restore), and `phase` counts that chain:
+            # 15 is `EVOSTATE_SET_MON_EVOLVED`, the closing page. Step to the
+            # page's own waiting cursor rather than counting the frames.
+            for _ in range(700):
                 evo = g.st().get("evo") or {}
-                if evo.get("phase") == 2 and evo.get("waiting"):
+                if evo.get("phase") == 15 and evo.get("waiting"):
                     break
                 g.step(6)
             evo = g.st().get("evo") or {}
-            require(evo.get("phase") == 2, f"the closing page never came up: {evo}")
+            require(evo.get("phase") == 15, f"the closing page never came up: {evo}")
             require(evo.get("to") == "CHARMELEON", f"the wrong evolution: {evo}")
             # One capture per frame of the cursor's own bob (nine-frame
             # phases), so the comparison can dock it.

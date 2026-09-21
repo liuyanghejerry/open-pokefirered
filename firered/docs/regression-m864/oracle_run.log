@@ -1,0 +1,7 @@
+[setup] driving the ROM new-game intro + the Oak-lab chain (one-time, ~90s)...
+[setup] done, stability diff 0px
+[compare] bedroom: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] evolution: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[calibration] running...
+Report: /tmp/m864-ev2/report.json
+oracle exit: 0

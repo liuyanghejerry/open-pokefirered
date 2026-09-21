@@ -28,7 +28,7 @@
 -- page). `M863_DUMP=1` prints the page's BG registers, the terrain palettes
 -- and BG3's tilemap once the window is up, and `M863_CHARS=1` writes the whole
 -- VRAM (0x06000000..0x06018000) and the 16 BG palettes into
--- /tmp/m863-dump/: that dump is what showed the page's terrain sitting on the
+-- /tmp/m864-dump/: that dump is what showed the page's terrain sitting on the
 -- map's *second* screen block, which is now the port's
 -- `battle_terrain/plain_evolution.bin`.
 --
@@ -254,15 +254,45 @@ if STATE ~= "" then
     dump_vram()
   end
   if os.getenv("M863_CHARS") == "1" then
-    frames(600)
-    local f = assert(io.open("/tmp/m863-dump/vram.bin", "wb"))
+    local wait = tonumber(os.getenv("M863_CHARS_WAIT") or "600")
+    if wait > 0 then frames(wait) end
+    local f = assert(io.open("/tmp/m864-dump/vram.bin", "wb"))
     f:write(emu:readRange(0x06000000, 0x18000))
     f:close()
-    local g = assert(io.open("/tmp/m863-dump/pal.bin", "wb"))
+    local g = assert(io.open("/tmp/m864-dump/pal.bin", "wb"))
     g:write(emu:readRange(0x05000000, 0x200))
     g:close()
-    emit(string.format("vram dumped (bg3cnt %04X bg3hofs %04X bg3vofs %04X)",
-                       read16(0x0400000E), read16(0x0400001C), read16(0x0400001E)))
+    -- The scroll registers, byte by byte: mGBA's read16 on the I/O block
+    -- returns the high byte only (measured), so the pair is read as two 8-bit
+    -- reads.
+    local regs = {}
+    for i, name in ipairs({ "BG0HOFS", "BG0VOFS", "BG1HOFS", "BG1VOFS",
+                            "BG2HOFS", "BG2VOFS", "BG3HOFS", "BG3VOFS" }) do
+      local a = 0x04000010 + (i - 1) * 2
+      regs[#regs + 1] = string.format("%s=%d", name,
+                                      read8(a) | (read8(a + 1) << 8))
+    end
+    emit("scroll " .. table.concat(regs, " "))
+    emit(string.format("counters bg0cnt %04X bg1cnt %04X bg2cnt %04X bg3cnt %04X bldcnt %04X bldalpha %04X dispcnt %04X",
+                       read16(0x04000008), read16(0x0400000A), read16(0x0400000C),
+                       read16(0x0400000E), read16(0x04000050), read16(0x04000052),
+                       read16(0x04000000)))
+  end
+  -- The moving background's own palette, once a frame: BG_PLTT_ID(10)'s 16
+  -- colours, which is what Task_UpdateBgPalette cycles (M864's port side has
+  -- to reproduce this timeline frame for frame).
+  local TRACE = tonumber(os.getenv("M863_PAL_TRACE") or "0")
+  if TRACE > 0 then
+    for _ = 1, TRACE do
+      local cols = {}
+      for i = 0, 15 do
+        cols[#cols + 1] = string.format("%04X", read16(0x05000000 + 10 * 32 + i * 2))
+      end
+      out:write(string.format("f=%d pal10 %s\n", emu:currentFrame(),
+                              table.concat(cols, " ")))
+      out:flush()
+      emu:runFrame()
+    end
   end
 end
 
