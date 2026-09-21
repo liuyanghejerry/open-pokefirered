@@ -547,7 +547,16 @@ class Game:
                 st = self.st()
                 b = st.get("battle") or {}
                 if st["dex"][1] > caught0:
-                    # a wild catch ends the battle: let the field come back
+                    # A wild catch ends the battle — but the catch's own
+                    # screens are *inside* it: `trysetcaughtmondexflags` writes
+                    # the dex flag before `displaydexinfo` (so the count moves
+                    # while the battle is still up), and the registration page
+                    # plus the nickname ask run before it hands the field back
+                    # (M861). A pages them, then the field comes back.
+                    for _ in range(600):
+                        if self.battle_state() is None:
+                            break
+                        self.tap("a")
                     self.wait("control_ready", 900, must=False)
                     return "caught"
                 if not b:
