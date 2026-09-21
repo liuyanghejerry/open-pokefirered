@@ -1,7 +1,7 @@
 #!/bin/bash
 # M860 — the routine battery: every gate this repo has, one command.
 #
-#   bash scripts/battery.sh                        # the whole sweep, ~20 min
+#   bash scripts/battery.sh                        # the whole sweep, ~23 min
 #   bash scripts/battery.sh --quick                # the fast loop, ~3 min
 #   bash scripts/battery.sh --only oracle,content  # a few stages
 #   bash scripts/battery.sh --out /tmp/mine --rom-sav /tmp/m851b/rom.sav
@@ -27,9 +27,14 @@
 #     (docs/regression-m859/notes.md §4).
 #
 # Stage ids for --only: app_tests data_tests web_check content oracle
-#   playthrough boot title menu field_move level_up dex coverage
+#   playthrough boot title menu field_move level_up dex evolution coverage
 #   coverage_calibrate story_text pokemon_data trainers_data
 #   field_moves_table move_anim blocking
+#
+# `evolution` (M865) is `scripts/evolution_compare.py`: the evolution
+# cutscene's own frame-by-frame comparison.  It needs the ROM probe's PNGs
+# (`--rom`, default /tmp/m863-rom — the M863/M864 run); a missing directory
+# fails the stage rather than skipping it (`$EVO_ROM` overrides the path).
 
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
@@ -38,6 +43,7 @@ OUT=${OUT:-/tmp/battery}
 QUICK=0
 ONLY=""
 ROM_SAV=""
+EVO_ROM=${EVO_ROM:-/tmp/m863-rom}
 
 usage() {
     sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
@@ -61,12 +67,12 @@ done
 # The full order.  The emulator stages are the slow ones and are kept apart;
 # the corpus verifications are all read-only and quick.
 STAGES="app_tests data_tests web_check content oracle playthrough boot title \
-menu field_move level_up dex coverage coverage_calibrate story_text \
+menu field_move level_up dex evolution coverage coverage_calibrate story_text \
 pokemon_data trainers_data field_moves_table move_anim blocking"
 
 # --quick drops the three long ones (oracle ~7 min, playthrough ~8.5 min,
 # field_move ~2 min) — the loop for working on something, not the gate.
-QUICK_SKIP="oracle playthrough field_move"
+QUICK_SKIP="oracle playthrough field_move evolution"
 
 desc_for() {
     case "$1" in
@@ -82,6 +88,7 @@ desc_for() {
         field_move) echo "野外招式对照" ;;
         level_up)   echo "升级画面对照" ;;
         dex)        echo "图鉴登记对照" ;;
+        evolution)  echo "进化过场逐帧对照（M864 全场景）" ;;
         coverage)   echo "语料覆盖核对（verify_script_coverage.py）" ;;
         coverage_calibrate) echo "语料覆盖核对 --calibrate（注入缺口必须被检出）" ;;
         story_text) echo "剧情文本核对" ;;
@@ -108,6 +115,7 @@ est_for() {
         field_move) echo 290 ;;
         level_up)   echo 30 ;;
         dex)        echo 30 ;;
+        evolution)  echo 60 ;;
         coverage | coverage_calibrate | story_text | pokemon_data \
             | trainers_data | field_moves_table) echo 15 ;;
         move_anim)  echo 20 ;;
@@ -136,6 +144,10 @@ run_stage() {
         field_move)  python3 scripts/field_move_compare.py --output "$OUT/field_move" ;;
         level_up)    python3 scripts/level_up_compare.py --output "$OUT/level_up" ;;
         dex)         python3 scripts/dex_registration_compare.py --output "$OUT/dex" ;;
+        evolution)
+            # Its own empty subdirectory (the driver refuses a non-empty one)
+            # and the ROM frames the M863/M864 probe wrote.
+            python3 scripts/evolution_compare.py --rom "$EVO_ROM" --out "$OUT/evolution" ;;
         coverage)    python3 scripts/verify_script_coverage.py ;;
         coverage_calibrate) python3 scripts/verify_script_coverage.py --calibrate ;;
         story_text)  python3 scripts/verify_story_text.py ;;

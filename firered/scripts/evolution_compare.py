@@ -38,13 +38,30 @@ Reported, with their numbers (the spin's sprite plane):
                 than the port's model, so the cycle and the sparkle tasks sit
                 at a different offset from the background.
 
+Speed (M865): the comparison used to spend ~22 minutes because every
+candidate pair went through `Image.getpixel` and every candidate frame was
+re-decoded. Both are gone: the frames are quantized **once** into `bytes` (a
+`FrameCache`), and the pixel diff is one XOR of two big integers plus the
+standard "which byte is non-zero" reduction, counted with `int.bit_count()`
+— ~0.45 ms a pair against the old ~24 ms, with identical counts (the M865
+notes carry the equivalence check). A clean run is ~1 minute, the dump test
+included.
+
+The ROM's frames are a *dependency*: `--rom` defaults to `/tmp/m863-rom`
+(the M863/M864 probe run's PNGs). Nothing re-captures them — a missing
+directory is an error, not a skip:
+
+  M863_STATE=… M863_DIR=… M863_POST_A=8 … /tmp/mgba-headless <rom.gba> \
+      tools/mgba/evolution_probe.lua        # cwd = tools/mgba, ~15 minutes
+
 Usage:
   python3 scripts/evolution_compare.py [--rom /tmp/m863-rom] [--out /tmp/m864]
                                       [--skip-dump]
-Exit 1 when a gated segment misses.
+Exit 1 when a gated segment misses (or the ROM frames are missing).
 """
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -67,25 +84,71 @@ ROM_CLOSING = 24000          # the closing page, line printed
 MON_BOX = (84, 28, 156, 99)
 
 
-def load_rom(path):
-    img = Image.open(path).convert("RGB")
-    return q(img)
+W, H = 240, 160
+# One bit a pixel, at its first byte's position: what the reduction below
+# masks out to count differing pixels.
+ONE_PER_PIXEL = int.from_bytes(b"\x01\x00\x00" * (W * H), "little")
 
 
-def load_port(path):
-    return q(Image.frombytes("RGBA", (240, 160), path.read_bytes()).convert("RGB"))
+def quantized(path):
+    """A captured frame as 5-bit-quantized RGB bytes (the GBA's own colour
+    space, which both sides are compared in)."""
+    if path.suffix == ".png":
+        img = Image.open(path).convert("RGB")
+    else:
+        img = Image.frombytes("RGBA", (W, H), path.read_bytes()).convert("RGB")
+    return img.point(lambda v: (v >> 3) << 3).tobytes()
 
 
-def diff(a, b, box=None, skip=None):
-    d = 0
-    x0, y0, x1, y1 = box or (0, 0, 240, 160)
+class FrameCache:
+    """Every capture read, quantized and turned into one big integer **once**
+    (the old implementation paid a decode per *candidate pair* — 62 ROM frames
+    x 853 port frames — and the first cut of this cache still converted the
+    two operands on every comparison; the profile put 18.5 of the 26 seconds
+    in `int.from_bytes` alone). Cached as the integer `diff` XORs, not as
+    bytes: ~130 KB a frame."""
+
+    def __init__(self):
+        self.rom = {}
+        self.port = {}
+
+    def get(self, store, path):
+        got = store.get(path.name)
+        if got is None:
+            got = int.from_bytes(quantized(path), "little")
+            store[path.name] = got
+        return got
+
+
+def skip_mask(box):
+    """0xFF over the bytes of every pixel *outside* `box` — the mask the
+    pixel count applies so the mons' own rectangle is left out of the
+    background comparison."""
+    out = bytearray(b"\xff" * (W * H * 3))
+    x0, y0, x1, y1 = box
     for y in range(y0, y1):
-        for x in range(x0, x1):
-            if skip and skip[0] <= x < skip[2] and skip[1] <= y < skip[3]:
-                continue
-            if a.getpixel((x, y)) != b.getpixel((x, y)):
-                d += 1
-    return d
+        start = (y * W + x0) * 3
+        out[start : start + (x1 - x0) * 3] = b"\x00" * ((x1 - x0) * 3)
+    return int.from_bytes(bytes(out), "little")
+
+
+def diff(a: int, b: int, mask: int | None = None) -> int:
+    """The number of different pixels between two quantized frames (both the
+    integers `FrameCache` holds).
+
+    `x = a xor b` leaves a byte non-zero exactly where the frames differ;
+    `y` collapses every byte to its lowest bit (the OR of its eight), and `w`
+    ORs each pixel's three bytes together, so the lowest bit of every third
+    byte says whether *that pixel* differs. `bit_count()` then counts them —
+    all in C, and with the same numbers the per-pixel walk produced
+    (docs/regression-m865).
+    """
+    x = a ^ b
+    if mask is not None:
+        x &= mask
+    y = x | (x >> 1) | (x >> 2) | (x >> 3) | (x >> 4) | (x >> 5) | (x >> 6) | (x >> 7)
+    w = y | (y >> 8) | (y >> 16)
+    return (w & ONE_PER_PIXEL).bit_count()
 
 
 def empty_box(box):
@@ -118,14 +181,19 @@ def port_states(out):
     return states
 
 
-def best_match(rom, rom_frames, out, states, lo, hi, box=None, skip=None):
-    """The port frame closest to `rom`, over the port's own frame range."""
+def best_match(rom_bytes, out, lo, hi, cache, mask=None):
+    """The port frame closest to the ROM one, over the port's own frame range.
+
+    `cache` holds every port frame already quantized, so the scan is a loop of
+    big-integer XORs and nothing else. Ties keep the *first* frame, the way
+    the per-pixel walk did (`d < best`).
+    """
     best = None
     for n in range(lo, hi):
-        p = out / f"port_{n:04}.rgba"
-        if not p.exists():
+        path = out / f"port_{n:04}.rgba"
+        if not path.exists():
             continue
-        d = diff(rom, load_port(p), box, skip)
+        d = diff(rom_bytes, cache.get(cache.port, path), mask)
         if best is None or d < best[1]:
             best = (n, d)
     return best
@@ -142,18 +210,38 @@ def main():
     args = ap.parse_args()
 
     if not args.skip_dump:
+        # The dump test writes into `--out` (the driver's own empty directory
+        # when the battery runs this); /tmp/m864 is the test's own default.
+        args.out.mkdir(parents=True, exist_ok=True)
+        env = dict(os.environ, EVOLUTION_DUMP_DIR=str(args.out))
         subprocess.run(
             ["cargo", "test", "-p", "firered-app", "--lib", "--", "--ignored",
              "evolution_anim_frame_dump"],
-            cwd=str(ROOT), check=True, capture_output=True, timeout=1800,
+            cwd=str(ROOT), check=True, capture_output=True, timeout=1800, env=env,
         )
+    if not args.rom.is_dir() or not any(args.rom.glob("f*.png")):
+        print(f"{args.rom} holds no ROM frames — the comparison needs the "
+              f"probe run's PNGs (see the module docstring)")
+        return 1
     states = port_states(args.out)
     if not states:
         print(f"{args.out}/port.log is missing — run the dump test first")
         return 1
 
-    rom_of = lambda n: load_rom(args.rom / f"f{n}.png")
-    port_of = lambda n: load_port(args.out / f"port_{n:04}.rgba")
+    cache = FrameCache()
+    mon_mask = skip_mask(MON_BOX)
+
+    def rom_of(n):
+        path = args.rom / f"f{n}.png"
+        if not path.exists():
+            print(f"missing ROM frame {path} — the comparison needs the "
+                  f"probe run's PNGs (see the module docstring)")
+            raise SystemExit(2)
+        return cache.get(cache.rom, path)
+
+    def port_of(n):
+        return cache.get(cache.port, args.out / f"port_{n:04}.rgba")
+
     report = {}
 
     # ── the entrance ──────────────────────────────────────────────
@@ -165,9 +253,10 @@ def main():
     # the fade-up is a 16-frame ramp, and the anchor is the port's frame whose
     # diff against the ROM's first faded frame is smallest.
     fade_first = ROM_FADE_IN
+    fade_rom = rom_of(fade_first)
     anchor = min(
         (n for n in range(140, 200) if (args.out / f"port_{n:04}.rgba").exists()),
-        key=lambda n: diff(rom_of(fade_first), port_of(n)),
+        key=lambda n: diff(fade_rom, port_of(n)),
     )
     entrance = {}
     for i in range(16):
@@ -198,8 +287,7 @@ def main():
     for r in range(ROM_SPIN_FIRST, ROM_SPIN_LAST + 1, 10):
         if not (args.rom / f"f{r}.png").exists():
             continue
-        rom = rom_of(r)
-        best = best_match(rom, None, args.out, states, 447, 1300, skip=MON_BOX)
+        best = best_match(rom_of(r), args.out, 447, 1300, cache, mon_mask)
         if best:
             bg[r] = {"port_frame": best[0], "diff": best[1],
                      "pixels": empty_box((0, 0, 240, 160)) - empty_box(MON_BOX)}
@@ -215,7 +303,7 @@ def main():
         r = ROM_FLASH + i
         if not (args.rom / f"f{r}.png").exists():
             continue
-        best = best_match(rom_of(r), None, args.out, states, 1150, 1320)
+        best = best_match(rom_of(r), args.out, 1150, 1320, cache)
         if best:
             flash[i] = {"port_frame": best[0], "diff": best[1]}
     report["flash"] = {
@@ -225,11 +313,12 @@ def main():
     }
 
     # ── the closing page (the oracle scene's own frame) ───────────
+    closing_rom = rom_of(ROM_CLOSING)
     close = None
     for n in range(1330, 1600):
         if not (args.out / f"port_{n:04}.rgba").exists():
             continue
-        d = diff(rom_of(ROM_CLOSING), port_of(n))
+        d = diff(closing_rom, port_of(n))
         if close is None or d < close[1]:
             close = (n, d)
     report["closing"] = {"port_frame": close[0], "diff": close[1], "of": 240 * 160}

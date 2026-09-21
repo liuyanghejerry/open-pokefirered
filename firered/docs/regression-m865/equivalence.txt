@@ -1,0 +1,4 @@
+M865 equivalence check: the optimized `evolution_compare.py` against the
+M864 archive (docs/regression-m864/compare_report.txt), section by section.
+
+identical: the two reports are byte-for-byte equal
