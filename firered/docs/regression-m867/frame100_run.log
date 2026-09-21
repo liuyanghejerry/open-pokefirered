@@ -1,0 +1,7 @@
+[setup] driving the ROM new-game intro + the Oak-lab chain (one-time, ~90s)...
+[setup] done, stability diff 0px
+[compare] bedroom: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_move_anim_watergun: 0.0677% (26px) offset=[0, 0] bbox=[158, 63, 195, 74] -> pass
+[calibration] running...
+Report: /tmp/m867-oracle100/report.json
+EXIT=0

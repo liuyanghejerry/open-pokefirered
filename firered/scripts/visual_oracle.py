@@ -113,25 +113,19 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
-# M866's Water Gun scene is *wired* (`rom_move_anim_watergun_scene_lines` +
-# the port drive below) but **not registered**, and the reason is not the
-# affine work: with `draw_anim_sprite_blended`'s mGBA-way operand expansion the
-# droplet frame's own field compares **0 px** (all three of the registered
-# move-anim scenes stayed green, and SCRATCH's slash even dropped 191 -> 182
-# px).  What is left is the *message box*: 549 px of the box's second line,
-# because the port prints "used MOVE!" and the effectiveness text as one line
-# (`self.message = vec![…, format!("{}! {}", …)]`, battle.rs:4505) while the
-# ROM prints "used MOVE!" alone and, after `waitanimation` + the damage beats,
-# a separate `resultmessage` ("It's not very effective…", Cmd_resultmessage,
-# src/battle_script_commands.c:1930-2017).  The same missing wait is why the port's
-# live animation dies at ~62 frames (Move_WATER_GUN -> Move_STRUGGLE in the
-# drive's own log) while the ROM's is still moving at frame 88 and the port's
-# own script is 117 frames long.  Registering the scene before that battle-flow
-# gap is closed would turn strict mode red; docs/regression-m866/notes.md
-# carries the numbers and the two frames.
+# M867's Water Gun scene: the message chain it used to be held back by is in
+# place (`attackstring` prints "CHARMANDER used\nWATER GUN!" alone, the script
+# waits the animation out — `waitanimation` — and `resultmessage` prints the
+# effectiveness line afterwards), so the scene is registered.  It captures
+# MOVE_ANIM4_FRAME, the frame the ROM's own probe dump and the port's drive
+# agree on; the frame's whole box and field compare 0 px.  A sweep of later
+# frames (docs/regression-m867) shows the *message box* still matching
+# everywhere, with a small residue on the droplets' own pixels (113 px at
+# frame 70, 19-28 px around 100) that is the affine wobble's sampling rather
+# than this chain — it is not part of the gated frame.
 # The move-animation scene's anchor: the running script's own frame (see
 # rom_move_anim_scene_lines). Frame 12 of SCRATCH is mid-lunge on the ROM —
 # the slash sprite and the attacker's displacement are both up.
@@ -177,10 +171,9 @@ MOVE_ANIM3_MOVES = ["POISON_STING", "GROWL"]
 # dump's first `anim=1` frame is index 119, and the probe's index is the
 # scene's own press offset — the same run for Poison Sting reads 133, which is
 # the M857 scene's constant (`docs/regression-m866`).  The captured frame is
-# the ROM's own frame 163, i.e. animation frame 44: the first droplet is
-# mid-flight and mid-wobble there, and it is as late as the *port* can go — its
-# live animation is cut at ~62 frames (see the note above SCENES), not at the
-# 117 its own script runs.
+# the ROM's own frame 163, i.e. animation frame 44: the water sprite is
+# mid-flight there and the box reads "CHARMANDER used\nWATER GUN!" — the two
+# things M866 and M867 each brought onto the gate.
 MOVE_ANIM4_SCENE = "battle_move_anim_watergun"
 MOVE_ANIM4_LABEL = "Move_WATER_GUN"
 MOVE_ANIM4_FRAME = 44

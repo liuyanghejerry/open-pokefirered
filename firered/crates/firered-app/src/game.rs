@@ -31835,9 +31835,13 @@ mod tests {
     /// once back at the action menu — no runaway turn-chaining).
     fn finish_turn(g: &mut FireRedGame) {
         let mut input = InputState::new();
-        // 80: a turn's animation plus the battle's own exit fade
-        // (`BeginFastPaletteFade`, 16 frames — M715).
-        for _ in 0..80 {
+        // A turn is both sides' strikes, and each one now runs its own chain
+        // (M867: `attackstring` → `waitanimation` → the damage beats →
+        // `resultmessage`, so the animation is *waited out* rather than cut by
+        // the message clock) plus the battle's own exit fade
+        // (`BeginFastPaletteFade`, 16 frames — M715). 600 is a turn's worth
+        // with the longest ported move animations in it.
+        for _ in 0..600 {
             if let Some(b) = g.battle.as_ref() {
                 // A battle that already has its outcome is on its way out (the
                 // exit fade, M715) — step until it is gone rather than
@@ -41946,7 +41950,7 @@ mod tests {
             b.player.speed = 120;
             b.debug_weaken_enemies(1);
         }
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g2.update(&input);
@@ -42000,7 +42004,7 @@ mod tests {
             b.player.speed = 120;
             b.debug_weaken_enemies(1);
         }
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -42065,7 +42069,7 @@ mod tests {
             b.player.speed = 130;
             b.debug_weaken_enemies(1);
         }
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -49068,7 +49072,7 @@ mod tests {
             b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -49762,7 +49766,7 @@ mod tests {
         // field again (the first one's lock is not re-entrant).
         g.start_trainer_battle("LEADER_BROCK");
         pump_trainer_intro(&mut g);
-        for _ in 0..400 {
+        for _ in 0..3000 {
             press(&mut g, GbButton::A);
             if g.battle.is_none() {
                 break;
@@ -51969,7 +51973,7 @@ mod tests {
             b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -54882,7 +54886,9 @@ mod tests {
         }
         choose_move(&mut g, 0);
         let mut saw_fade = None;
-        for _ in 0..80 {
+        // A strike now waits its animation out (M867), so a turn is the sum
+        // of both sides' chains rather than a message-clock beat.
+        for _ in 0..600 {
             press(&mut g, GbButton::A);
             if g.battle_exit_fade.is_some() {
                 saw_fade = Some(g.battle_exit_fade.unwrap());
@@ -55644,7 +55650,9 @@ mod tests {
             b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
-        for _ in 0..3000 {
+        // Both sides' strikes run their own chains now (M867), so a turn costs
+        // the animation rather than the message beat.
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -55690,7 +55698,11 @@ mod tests {
             b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
-        for _ in 0..3000 {
+        // The champion carries a full team at 1 HP each (`debug_weaken_enemies`)
+        // and CHARMANDER's own level-ups page on A, so the budget is a whole
+        // fight's — and every turn now runs both strikes' chains to their end
+        // (M867's `waitanimation` and the bar), not the message clock's beat.
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -58098,7 +58110,9 @@ mod tests {
         // Observe the chosen move via the turn message.
         choose_move(&mut g, 0);
         let mut saw_tackle = false;
-        for _ in 0..40 {
+        // The first turn's own chain runs before the foe's second one
+        // (`waitanimation`, M867): the budget has to clear both.
+        for _ in 0..600 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -61910,7 +61924,7 @@ mod tests {
         choose_move(&mut g, 0);
         // The animation needs its own frames: idling lets the script play
         // out (the turn's steps advance on their own 60-frame timer).
-        pump_frames(&mut g, 90);
+        pump_frames(&mut g, 400);
         let cue = g
             .sfx
             .recent()
@@ -61959,7 +61973,7 @@ mod tests {
         pump_encounter(&mut g);
         g.sfx.clear();
         choose_move(&mut g, 0);
-        pump_frames(&mut g, 120);
+        pump_frames(&mut g, 400);
         let high = cry_of(&g, "high-pitch");
         assert_eq!(high.len(), 1, "Howl's one cry: {:?}", g.sfx.recent().len());
         assert_eq!(high[0], ("CHARMANDER".to_string(), crate::sfx::SOUND_PAN_ATTACKER));
@@ -61973,7 +61987,7 @@ mod tests {
         pump_encounter(&mut g);
         g.sfx.clear();
         choose_move(&mut g, 0);
-        pump_frames(&mut g, 120);
+        pump_frames(&mut g, 400);
         let first = cry_of(&g, "growl-1");
         let second = cry_of(&g, "growl-2");
         assert_eq!(

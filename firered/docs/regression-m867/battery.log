@@ -1,0 +1,54 @@
+== M860 常规电池 ==
+输出目录: /tmp/m867-battery
+阶段: 21 个，预计 28 分 55 秒
+（main_menu_compare --rom-sav /private/tmp/m851b/rom.sav）
+
+app_tests          PASS      49s  firered-app 单测（0 failed 是硬要求；M862 时 1299 passed / 8 ignored）
+data_tests         PASS       2s  firered-data 单测（0 failed 是硬要求；M862 时 313 passed）
+web_check          PASS       0s  firered-web 编译检查
+content            PASS      47s  内容回归（37/37）
+oracle             PASS     255s  视觉 oracle：全 45 场景，严格模式
+playthrough        PASS     796s  主线里程碑通关（13/13）
+boot               PASS      24s  开机画面逐帧对照
+title              PASS      69s  标题屏对照（settled/settled_single_frame 是报表，不门控）
+menu               PASS      40s  主菜单对照（no_save 报表层不门控）
+field_move         PASS     289s  野外招式对照
+level_up           PASS      10s  升级画面对照
+dex                PASS      13s  图鉴登记对照
+evolution          PASS      21s  进化过场逐帧对照（M864 全场景）
+coverage           PASS       2s  语料覆盖核对（verify_script_coverage.py）
+coverage_calibrate PASS       6s  语料覆盖核对 --calibrate（注入缺口必须被检出）
+story_text         PASS       1s  剧情文本核对
+pokemon_data       PASS       0s  宝可梦数据核对
+trainers_data      PASS       0s  训练家数据核对
+field_moves_table  PASS       0s  野外招式表核对
+move_anim          PASS       0s  招式动画差分自检（三层）
+blocking           REPORT     0s  阻塞依赖报表（只产出，不当闸门）
+
+== 汇总 ==
+阶段              结果      耗时  说明
+app_tests          PASS      49s  firered-app 单测（0 failed 是硬要求；M862 时 1299 passed / 8 ignored）
+data_tests         PASS       2s  firered-data 单测（0 failed 是硬要求；M862 时 313 passed）
+web_check          PASS       0s  firered-web 编译检查
+content            PASS      47s  内容回归（37/37）
+oracle             PASS     255s  视觉 oracle：全 45 场景，严格模式
+playthrough        PASS     796s  主线里程碑通关（13/13）
+boot               PASS      24s  开机画面逐帧对照
+title              PASS      69s  标题屏对照（settled/settled_single_frame 是报表，不门控）
+menu               PASS      40s  主菜单对照（no_save 报表层不门控）
+field_move         PASS     289s  野外招式对照
+level_up           PASS      10s  升级画面对照
+dex                PASS      13s  图鉴登记对照
+evolution          PASS      21s  进化过场逐帧对照（M864 全场景）
+coverage           PASS       2s  语料覆盖核对（verify_script_coverage.py）
+coverage_calibrate PASS       6s  语料覆盖核对 --calibrate（注入缺口必须被检出）
+story_text         PASS       1s  剧情文本核对
+pokemon_data       PASS       0s  宝可梦数据核对
+trainers_data      PASS       0s  训练家数据核对
+field_moves_table  PASS       0s  野外招式表核对
+move_anim          PASS       0s  招式动画差分自检（三层）
+blocking           REPORT     0s  阻塞依赖报表（只产出，不当闸门）
+
+总时长 27 分 4 秒
+PASS: 全部阶段通过（证据在 /tmp/m867-battery/）
+BATTERY_EXIT=0

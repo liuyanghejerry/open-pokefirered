@@ -1180,7 +1180,7 @@ def credits_cutscene(s):
     # then the walk-up), which is what starts the fight.
     g.wait("battle", 900)
     s.observe("champion battle")
-    g.battle_loop(max_iters=400)
+    g.battle_loop(max_iters=900)
     require(g.st()["mode"] == "overworld", f"stuck in {g.st()['mode']}")
     s.observe("champion beaten")
     # The ending scene: ~1560 frames of beats and delays, then the roll.
@@ -2176,7 +2176,7 @@ def fishing_old_rod(s):
             require((species, level) == ("MAGIKARP", 5),
                     f"the old rod pulled {species} Lv{level} off the dock")
             s.observe("hooked")
-            g.battle_loop(max_iters=200)
+            g.battle_loop(max_iters=700)
             require(g.st()["mode"] == "overworld",
                     f"the battle did not end: {g.st()['mode']}")
             require(g.st().get("fishing") is None, "the task outlived its hook")
