@@ -113,7 +113,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -179,6 +179,25 @@ MOVE_ANIM4_LABEL = "Move_WATER_GUN"
 MOVE_ANIM4_FRAME = 44
 MOVE_ANIM4_PRESS_OFFSET = 119
 MOVE_ANIM4_MOVES = ["WATER_GUN", "GROWL"]
+# M870's Jump Kick: `gJumpKickSpriteTemplate`'s hand/foot (32x32, the tag
+# ANIM_TAG_HANDS_AND_FEET) is `AnimJumpKick` -> `AnimSlideHandOrFootToTarget`
+# -> `AnimTravelDiagonally` (src/battle_anim_fight.c:416-436,
+# src/battle_anim_mons.c:1482-1510): it is parked on the *target* — the
+# script's args[5] names it, the createsprite's own byte names the attacker —
+# and flies to that battler's own X_2/Y_PIC_OFFSET over args[4] = 10
+# callbacks.  The press offset is measured with tools/mgba/stinger_probe.lua
+# (`M857_MOVE=26 M857_PP=25 M857_TAG=10143`, ANIM_SPRITES_START + 143): its
+# dump's first `anim=1` frame is index 119 — the same press offset WATER GUN
+# measures, the two names being the same nine letters — and the sprite itself
+# shows up twelve script frames later at x=144 y=68 with x2/y2 walking
+# (3, -1) → (31, -15) over the ten callbacks of its flight
+# (docs/regression-m870).  MOVE_ANIM5_FRAME is mid-flight there: the port's
+# tick 17 is the state the ROM's `wait 136` frame ends on.
+MOVE_ANIM5_SCENE = "battle_move_anim_jumpkick"
+MOVE_ANIM5_LABEL = "Move_JUMP_KICK"
+MOVE_ANIM5_FRAME = 17
+MOVE_ANIM5_PRESS_OFFSET = 119
+MOVE_ANIM5_MOVES = ["JUMP_KICK", "GROWL"]
 # M868's in-battle item scene: the battle BAG -> SUPER POTION -> USE -> the
 # party screen's own "Use on which POKéMON?" -> the mon -> the box's HP crawl
 # (`Task_PartyMenuModifyHP`, one point a frame) -> "…'s HP was restored by
@@ -825,6 +844,25 @@ def rom_move_anim_watergun_scene_lines(state, png, anim_frame):
     return lines[:1] + ["set_move 0 55 25"] + lines[1:] + [
         "hold A 4",                  # pick the first move (WATER GUN)
         f"wait {MOVE_ANIM4_PRESS_OFFSET + anim_frame}",
+        "shot " + str(png),
+    ]
+
+
+def rom_move_anim_jumpkick_scene_lines(state, png, anim_frame):
+    """M870's Jump Kick frame: the same move-list drive with the party's first
+    move patched to JUMP KICK (`set_move 0 26 25`), then the A that picks it
+    and the wait that lands on the animation's own frame `anim_frame`.
+
+    The animation's first script frame sits 119 frames after the press (the
+    probe's own `gAnimScriptActive` counter, drained with `M857_MOVE=26`); the
+    wait is `PRESS_OFFSET + anim_frame` like the other three move scenes."""
+    lines = rom_moves_scene_lines(state, png, png)[:-4]
+    # The patch has to come *after* the state load (a savestate restores the
+    # party) and *before* the battle starts (the engine copies the party into
+    # gBattleMons once, when the battle begins — the move list reads that).
+    return lines[:1] + ["set_move 0 26 25"] + lines[1:] + [
+        "hold A 4",                  # pick the first move (JUMP KICK)
+        f"wait {MOVE_ANIM5_PRESS_OFFSET + anim_frame}",
         "shot " + str(png),
     ]
 
@@ -1639,6 +1677,10 @@ def rom_scene(work, shots, scene, mgba):
         run_rom_script(work, rom_move_anim_watergun_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
             MOVE_ANIM4_FRAME), f"rom_{scene}", mgba)
+    elif scene == "battle_move_anim_jumpkick":
+        run_rom_script(work, rom_move_anim_jumpkick_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", png,
+            MOVE_ANIM5_FRAME), f"rom_{scene}", mgba)
     elif scene == "battle_move_anim_sting":
         run_rom_script(work, rom_move_anim_sting_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
@@ -3181,6 +3223,37 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             pngs["battle_move_anim_watergun"] = png
         finally:
             g5.close()
+    if "battle_move_anim_jumpkick" in scenes:
+        # M870's Jump Kick frame, on its own fresh battle like the other three
+        # move scenes: the starter is handed JUMP KICK in slot 1 (the ROM-side
+        # twin is the `set_move` fixture) and the A picks that slot.  The
+        # capture is MOVE_ANIM5_FRAME, mid-flight between the target's own
+        # origin and the target's anchor: `AnimTravelDiagonally` walks its 8.8
+        # accumulator (3, -1) → (31, -15) over ten callbacks there.  The label
+        # is checked too, so a drive that reached the frame with someone else's
+        # animation up must fail rather than compare the wrong thing.
+        g7 = Game()
+        try:
+            rust_enter_rival_battle(g7, shots, pngs, False, moves=MOVE_ANIM5_MOVES)
+            g7.tap("a")          # FIGHT
+            g7.step(81)          # the ROM's own 94-frame list gap
+            g7.tap("a")          # the list's first entry (JUMP KICK)
+            for _ in range(900):
+                st = g7.st()
+                anim = (st.get("battle") or {}).get("anim")
+                if (anim and anim["frame"] >= MOVE_ANIM5_FRAME
+                        and anim.get("label") == MOVE_ANIM5_LABEL):
+                    break
+                g7.step(1)
+            else:
+                raise AssertionError(
+                    "battle_move_anim_jumpkick: never reached "
+                    f"{MOVE_ANIM5_LABEL} frame {MOVE_ANIM5_FRAME}")
+            png = shots / "ours_battle_move_anim_jumpkick.png"
+            g7.cmd(cmd="capture_frame", path=str(png))
+            pngs["battle_move_anim_jumpkick"] = png
+        finally:
+            g7.close()
     if "summary_moves_twoword" in scenes:
         # M858: the KNOWN MOVES page of a mon whose second slot holds a
         # two-word move.  Its own fresh session — the other summary scenes

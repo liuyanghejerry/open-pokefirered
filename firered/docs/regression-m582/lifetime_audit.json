@@ -1,8 +1,8 @@
 {
   "meta": {
     "definition": "model_share = (frames - no_default_frames) / frames, where no_default_frames runs the same script with every fallback lifetime zeroed; per-template covered_frames zeroes that one fallback only",
-    "fallback_names": 380,
-    "model_dominated_gt50": 17,
+    "fallback_names": 373,
+    "model_dominated_gt50": 16,
     "moves_total": 356,
     "purpose": "how much of each move's planned duration is owned by the declared default lifetimes (un-ported sprite/task callbacks)"
   },
@@ -41,13 +41,6 @@
       "model_share": 0.842,
       "move": "LOVELY_KISS",
       "no_default_frames": 9
-    },
-    {
-      "frames": 81,
-      "model_frames": 48,
-      "model_share": 0.593,
-      "move": "WATER_GUN",
-      "no_default_frames": 33
     },
     {
       "frames": 137,
@@ -90,13 +83,6 @@
       "model_share": 0.184,
       "move": "SHOCK_WAVE",
       "no_default_frames": 155
-    },
-    {
-      "frames": 103,
-      "model_frames": 32,
-      "model_share": 0.311,
-      "move": "SKULL_BASH",
-      "no_default_frames": 71
     },
     {
       "frames": 190,
@@ -267,13 +253,6 @@
       "no_default_frames": 21
     },
     {
-      "frames": 97,
-      "model_frames": 24,
-      "model_share": 0.247,
-      "move": "HI_JUMP_KICK",
-      "no_default_frames": 73
-    },
-    {
       "frames": 62,
       "model_frames": 24,
       "model_share": 0.387,
@@ -356,13 +335,6 @@
       "model_share": 0.233,
       "move": "POISON_POWDER",
       "no_default_frames": 79
-    },
-    {
-      "frames": 105,
-      "model_frames": 24,
-      "model_share": 0.229,
-      "move": "POISON_STING",
-      "no_default_frames": 81
     },
     {
       "frames": 89,
@@ -645,27 +617,6 @@
       "no_default_frames": 245
     },
     {
-      "frames": 121,
-      "model_frames": 20,
-      "model_share": 0.165,
-      "move": "ENDURE",
-      "no_default_frames": 101
-    },
-    {
-      "frames": 121,
-      "model_frames": 20,
-      "model_share": 0.165,
-      "move": "FOCUS_ENERGY",
-      "no_default_frames": 101
-    },
-    {
-      "frames": 50,
-      "model_frames": 20,
-      "model_share": 0.4,
-      "move": "JUMP_KICK",
-      "no_default_frames": 30
-    },
-    {
       "frames": 206,
       "model_frames": 20,
       "model_share": 0.097,
@@ -692,13 +643,6 @@
       "model_share": 0.174,
       "move": "SIGNAL_BEAM",
       "no_default_frames": 90
-    },
-    {
-      "frames": 59,
-      "model_frames": 19,
-      "model_share": 0.322,
-      "move": "SPIKE_CANNON",
-      "no_default_frames": 40
     },
     {
       "frames": 101,
@@ -1436,6 +1380,13 @@
       "no_default_frames": 104
     },
     {
+      "frames": 121,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "ENDURE",
+      "no_default_frames": 121
+    },
+    {
       "frames": 419,
       "model_frames": 0,
       "model_share": 0.0,
@@ -1482,6 +1433,13 @@
       "model_frames": 0,
       "model_share": 0.0,
       "move": "FLAMETHROWER",
+      "no_default_frames": 121
+    },
+    {
+      "frames": 121,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "FOCUS_ENERGY",
       "no_default_frames": 121
     },
     {
@@ -1639,6 +1597,13 @@
       "no_default_frames": 204
     },
     {
+      "frames": 83,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "HI_JUMP_KICK",
+      "no_default_frames": 83
+    },
+    {
       "frames": 47,
       "model_frames": 0,
       "model_share": 0.0,
@@ -1721,6 +1686,13 @@
       "model_share": 0.0,
       "move": "IRON_TAIL",
       "no_default_frames": 119
+    },
+    {
+      "frames": 36,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "JUMP_KICK",
+      "no_default_frames": 36
     },
     {
       "frames": 245,
@@ -1975,6 +1947,13 @@
       "no_default_frames": 228
     },
     {
+      "frames": 101,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "POISON_STING",
+      "no_default_frames": 101
+    },
+    {
       "frames": 183,
       "model_frames": 0,
       "model_share": 0.0,
@@ -2164,6 +2143,13 @@
       "no_default_frames": 191
     },
     {
+      "frames": 115,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SKULL_BASH",
+      "no_default_frames": 115
+    },
+    {
       "frames": 110,
       "model_frames": 0,
       "model_share": 0.0,
@@ -2239,6 +2225,13 @@
       "model_share": 0.0,
       "move": "SPIKES",
       "no_default_frames": 57
+    },
+    {
+      "frames": 55,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SPIKE_CANNON",
+      "no_default_frames": 55
     },
     {
       "frames": 205,
@@ -2465,6 +2458,13 @@
       "no_default_frames": 108
     },
     {
+      "frames": 117,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "WATER_GUN",
+      "no_default_frames": 117
+    },
+    {
       "frames": 152,
       "model_frames": 0,
       "model_share": 0.0,
@@ -2501,34 +2501,6 @@
     }
   ],
   "templates": [
-    {
-      "covered_frames": 44,
-      "kind": "sprite",
-      "moves_touched": 2,
-      "name": "gJumpKickSpriteTemplate",
-      "spawns": 2
-    },
-    {
-      "covered_frames": 43,
-      "kind": "sprite",
-      "moves_touched": 2,
-      "name": "gLinearStingerSpriteTemplate",
-      "spawns": 6
-    },
-    {
-      "covered_frames": 40,
-      "kind": "sprite",
-      "moves_touched": 2,
-      "name": "gEndureEnergySpriteTemplate",
-      "spawns": 30
-    },
-    {
-      "covered_frames": 32,
-      "kind": "sprite",
-      "moves_touched": 1,
-      "name": "gSlideMonToOffsetAndBackSpriteTemplate",
-      "spawns": 4
-    },
     {
       "covered_frames": 24,
       "kind": "task",
@@ -2975,20 +2947,6 @@
       "kind": "sprite",
       "moves_touched": 1,
       "name": "gVoltTackleOrbSlideSpriteTemplate",
-      "spawns": 1
-    },
-    {
-      "covered_frames": 24,
-      "kind": "sprite",
-      "moves_touched": 1,
-      "name": "gWaterGunDropletSpriteTemplate",
-      "spawns": 3
-    },
-    {
-      "covered_frames": 24,
-      "kind": "sprite",
-      "moves_touched": 1,
-      "name": "gWaterGunProjectileSpriteTemplate",
       "spawns": 1
     },
     {
@@ -4824,13 +4782,6 @@
       "moves_touched": 0,
       "name": "gReversalOrbSpriteTemplate",
       "spawns": 6
-    },
-    {
-      "covered_frames": 0,
-      "kind": "sprite",
-      "moves_touched": 0,
-      "name": "gRoarNoiseLineSpriteTemplate",
-      "spawns": 18
     },
     {
       "covered_frames": 0,

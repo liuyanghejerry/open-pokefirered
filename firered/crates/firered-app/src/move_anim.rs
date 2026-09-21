@@ -968,6 +968,37 @@ enum SpriteMachine {
     /// AnimThrowProjectile (battle_anim_mons.c:1463-1480): the linear flight
     /// above plus `TranslateAnimHorizontalArc`'s own sine.
     ArcFlight(ArcFlight),
+    /// AnimEndureEnergy_Step (battle_anim_effects_1.c:4827-4840): the Endure
+    /// spark sits on its battler and rises — `data[0]` counts frames, resets
+    /// once it passes `data[1]` (= args[3]) and drops the base a pixel, and
+    /// the sprite dies once its own anim table has ended (24 frames plus the
+    /// `ANIMCMD_END` call, :1652-1659).  `dy` is the pixels it has risen (the
+    /// ROM moves `sprite->y`).
+    Endure {
+        count: i32,
+        period: i32,
+        dy: i32,
+        anim_left: u32,
+        /// The placement its init callback left (`sprite->x/y`).
+        init: (i16, i16),
+    },
+    /// SlideMonToOffsetAndBack (battle_anim_mon_movement.c:529-556): the
+    /// invisible utility sprite slides its *battler* to where it stood plus
+    /// args[1]/args[2] over args[4] frames (`TranslateSpriteLinearByIdFixed
+    /// Point`) and, when args[5] is set, snaps the battler's sub-pixel back to
+    /// the start on the end call (`SlideMonToOffsetAndBack_End`, :558-566).
+    /// The accumulator is the ROM's: `data[3]` starts at the battler's own
+    /// `x2 << 8` and takes `(args[1] << 8) / args[4]` a frame, s16 like the
+    /// ROM's own `data[]`.
+    SlideMonBack {
+        side: i32,
+        left: i32,
+        dx: i32,
+        dy: i32,
+        acc_x: i32,
+        acc_y: i32,
+        back: bool,
+    },
     /// AnimFlyingSandCrescent (battle_anim_rock.c:484-523): the crescent
     /// crosses the screen at args[1]/256 px a frame (dropping args[2]/256)
     /// and dies at x + x2 outside [-32, DISPLAY_WIDTH + 32].
@@ -1019,6 +1050,59 @@ impl SpriteMachine {
                     *vel = -*vel;
                     true
                 } else {
+                    false
+                }
+            }
+            SpriteMachine::Endure {
+                count,
+                period,
+                dy,
+                anim_left,
+                ..
+            } => {
+                *count += 1;
+                if *count > *period {
+                    *count = 0;
+                    *dy -= 1;
+                }
+                *dy -= *count;
+                *anim_left = anim_left.saturating_sub(1);
+                *anim_left > 0
+            }
+            SpriteMachine::SlideMonBack {
+                side,
+                left,
+                dx,
+                dy,
+                acc_x,
+                acc_y,
+                back,
+            } => {
+                if *left > 0 {
+                    *left -= 1;
+                    // s16 accumulators (`s16 data[8]`), so the additions wrap
+                    // and `>> 8` is an arithmetic shift that keeps the sign.
+                    *acc_x = (*acc_x + *dx) as i16 as i32;
+                    *acc_y = (*acc_y + *dy) as i16 as i32;
+                    let anchor = ctx.anchor_mut(*side);
+                    anchor.x2 = *acc_x >> 8;
+                    anchor.y2 = *acc_y >> 8;
+                    true
+                } else if *left == 0 {
+                    // TranslateSpriteLinearByIdFixedPoint's own else branch:
+                    // the call that finds data[0] empty only installs the
+                    // stored callback (`SetCallbackToStoredInData6`), so the
+                    // end — and the mon's snap back — still wait a frame.
+                    *left = -1;
+                    true
+                } else {
+                    if *back {
+                        // SlideMonToOffsetAndBack_End: the battler returns to
+                        // its resting sub-pixel.
+                        let anchor = ctx.anchor_mut(*side);
+                        anchor.x2 = 0;
+                        anchor.y2 = 0;
+                    }
                     false
                 }
             }
@@ -1125,6 +1209,7 @@ impl SpriteMachine {
         match self {
             SpriteMachine::LinearFlight(flight) => Some(flight.init),
             SpriteMachine::ArcFlight(arc) => Some(arc.flight.init),
+            SpriteMachine::Endure { init, .. } => Some(*init),
             _ => None,
         }
     }
@@ -1883,6 +1968,7 @@ impl<'a> MoveAnim<'a> {
         match &sp.machine {
             SpriteMachine::NoiseLine { x2, y2, .. } => (*x2, *y2),
             SpriteMachine::FlyingSand { x, x2, .. } => (*x + *x2, 0),
+            SpriteMachine::Endure { dy, .. } => (0, *dy),
             SpriteMachine::LinearFlight(flight) | SpriteMachine::ArcFlight(ArcFlight { flight, .. }) => {
                 (flight.x2, flight.y2)
             }
@@ -2460,6 +2546,20 @@ impl<'a> MoveAnim<'a> {
         let anchor_override = match template.as_str() {
             "gLinearStingerSpriteTemplate" => Some(ANIM_ATTACKER),
             "gWaterGunDropletSpriteTemplate" => Some(ANIM_TARGET),
+            // AnimEndureEnergy places its sprite on args[0]'s battler
+            // (battle_anim_effects_1.c:4812-4826).
+            "gEndureEnergySpriteTemplate" => Some(if argv.first() == Some(&0) {
+                ANIM_ATTACKER
+            } else {
+                ANIM_TARGET
+            }),
+            // AnimTravelDiagonally's own init calls park the hand/foot on
+            // args[5]'s battler (battle_anim_mons.c:1493-1505).
+            "gJumpKickSpriteTemplate" => Some(if argv.get(5) == Some(&0) {
+                ANIM_ATTACKER
+            } else {
+                ANIM_TARGET
+            }),
             _ => match kind {
                 // AnimSpriteOnMonPos (the hit splats, gScratchSpriteTemplate …)
                 // picks its mon from args[2]: 0 = the attacker, anything else the
@@ -2588,6 +2688,109 @@ impl<'a> MoveAnim<'a> {
             // SlideMonToOriginalPos_Step (data[0] = args[2]).
             "gSlideMonToOriginalPosSpriteTemplate" => {
                 SpriteMachine::Countdown { left: arg(2) }
+            }
+            // AnimJumpKick → AnimSlideHandOrFootToTarget → AnimTravelDiagonally
+            // (battle_anim_fight.c:428-436, :416-426,
+            // battle_anim_mons.c:1482-1510): the hand/foot sits on args[5]'s
+            // battler and flies from there to that same battler's anchor.
+            // args: 0/1 the placement offsets, 2/3 the aim's own, 4 the speed,
+            // 5 which battler both are (0 attacker), 6 the anim frame
+            // (`StartSpriteAnim`), 7 the y-flip gate.  args[6] is zeroed before
+            // the flight runs, which is what picks the
+            // `respectMonPicOffsets = TRUE` arm of both init calls.
+            "gJumpKickSpriteTemplate" => {
+                self.last_sprite_variant = arg(6).max(0) as usize;
+                // AnimSlideHandOrFootToTarget flips the *y* offsets for an
+                // enemy attacker (:418-422), AnimTravelDiagonally the aim's x
+                // (:1507-1508).
+                let flip = arg(7) == 1 && !self.attacker_is_player;
+                let a1 = if flip { -arg(1) } else { arg(1) };
+                let a3 = if flip { -arg(3) } else { arg(3) };
+                let a2 = if self.attacker_is_player { arg(2) } else { -arg(2) };
+                let side = if arg(5) == 0 { ANIM_ATTACKER } else { ANIM_TARGET };
+                // `InitSpritePosToAnimAttacker`/`…Target(sprite, TRUE)` leaves
+                // the sprite on that battler's X_2 / Y_PIC_OFFSET + args[0]/
+                // args[1], and the unconditional second
+                // `InitSpritePosToAnimTarget` (:1506) adds both once more.
+                let x0 = self.initial_x_offset(arg(0));
+                let start = (
+                    self.anchor(side).coord_x() + 2 * x0,
+                    self.pic_offset_y_side(side) + 2 * a1,
+                );
+                let dest = (
+                    self.anchor(side).coord_x() + a2,
+                    self.pic_offset_y_side(side) + a3,
+                );
+                SpriteMachine::LinearFlight(
+                    LinearFlight::new(arg(4), start, dest)
+                        .spawned(((2 * x0) as i16, (2 * a1) as i16)),
+                )
+            }
+            // AnimEndureEnergy / AnimEndureEnergy_Step
+            // (battle_anim_effects_1.c:4812-4840): the spark sits on args[0]'s
+            // battler at args[1]/args[2] and rises for as long as its 24-frame
+            // table runs (args[3] is the rise's own period).
+            "gEndureEnergySpriteTemplate" => {
+                let side = if arg(0) == 0 { ANIM_ATTACKER } else { ANIM_TARGET };
+                // 24 frames of table plus the ANIMCMD_END call that sets
+                // `animEnded` (BeginAnim/ContinueAnim's own step): the callback
+                // one frame after that is the one that finds it.
+                let total = firered_data::move_anim_gfx::MoveAnimGfx::shared()
+                    .template("gEndureEnergySpriteTemplate")
+                    .and_then(|t| t.variants.first())
+                    .map(|frames| frames.iter().map(|f| f.dur.max(0) as u32).sum())
+                    .unwrap_or(24)
+                    + 1;
+                // The init places it at the battler's *centre* + args[1]/args[2]
+                // (`BATTLER_COORD_X` / `Y`), while the port's sprites are
+                // offsets from the picture-offset origin.
+                let init = (
+                    arg(1) as i16,
+                    (self.anchor(side).coord_y() - self.pic_offset_y_side(side) + arg(2)) as i16,
+                );
+                SpriteMachine::Endure {
+                    count: 0,
+                    period: arg(3),
+                    dy: 0,
+                    anim_left: total,
+                    init,
+                }
+            }
+            // SlideMonToOffsetAndBack (battle_anim_mon_movement.c:529-556):
+            // args[0] names the battler it slides (ANIM_ATTACKER / anything
+            // else = the target), args[1]/args[2] the offset (mirrored for a
+            // foe's battler, and args[2] again when args[3] is set), args[4]
+            // the frames and args[5] the "and back" flag.  The utility sprite
+            // is invisible: what moves is the mon sprite in `data[5]`, which
+            // the port carries as its anchor's x2/y2 (`Lunge`'s channel).
+            "gSlideMonToOffsetAndBackSpriteTemplate" => {
+                let side = if arg(0) == ANIM_ATTACKER { ANIM_ATTACKER } else { ANIM_TARGET };
+                let foe_battler = (side == ANIM_TARGET) == self.attacker_is_player;
+                let (mut dx, mut dy) = (arg(1), arg(2));
+                if foe_battler {
+                    dx = -dx;
+                    if arg(3) == 1 {
+                        dy = -dy;
+                    }
+                }
+                let frames = arg(4).max(1);
+                let anchor = self.anchor(side);
+                // InitSpriteDataForLinearTranslation (battle_anim_mons.c:977-987)
+                // is the *signed* s16 flavour: `s16 x = (dest - start) << 8;
+                // data[1] = x / data[0]`, and the caller then seeds the
+                // accumulators with the mon's own `x2 << 8` / `y2 << 8`
+                // (:553-554).  `TranslateSpriteLinearByIdFixedPoint` adds those
+                // deltas to the accumulators and takes `>> 8` back out.
+                let step = |delta: i32| ((delta << 8) as i16 as i32) / frames;
+                SpriteMachine::SlideMonBack {
+                    side,
+                    left: frames,
+                    dx: step(dx),
+                    dy: step(dy),
+                    acc_x: ((anchor.x2 << 8) as i16) as i32,
+                    acc_y: ((anchor.y2 << 8) as i16) as i32,
+                    back: arg(5) != 0,
+                }
             }
             // AnimTranslateStinger (battle_anim_bug.c:350-388): Poison Sting's
             // needle.  args[1..3] mirror for an enemy attacker (:355-360; the
@@ -4290,6 +4493,149 @@ mod tests {
         assert!(path[56].is_none(), "…and the next call destroys it");
         assert_eq!(spawn_end_frame(
             r#"["createsprite","gWaterGunDropletSpriteTemplate",0,2,0,-15,0,15,55]"#), 57);
+    }
+
+    /// M870 / AnimJumpKick → AnimSlideHandOrFootToTarget → AnimTravelDiagonally
+    /// (battle_anim_fight.c:428-436, :416-426, battle_anim_mons.c:1482-1510):
+    /// JUMP KICK's hand/foot sits on args[5]'s battler — the script names the
+    /// *target*, whatever the createsprite's own anim_battler byte says — and
+    /// flies to that same battler's anchor over args[4] callbacks.
+    /// `AnimTravelDiagonally` runs its init twice (:1496-1506), so args[0]/
+    /// args[1] land twice, and args[6] is zeroed before the flight so both
+    /// calls take the `respectMonPicOffsets = TRUE` arm.
+    #[test]
+    fn jump_kicks_hand_and_foot_flies_onto_the_target() {
+        let d = db(r#"{"E":[["createsprite","gJumpKickSpriteTemplate",0,2,-16,8,0,0,10,1,1,1],
+                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut path = Vec::new();
+        for _ in 0..13 {
+            a.tick();
+            path.push(a.sprites().first().map(|sp| {
+                (sp.x, sp.y, MoveAnim::offset(sp), sp.variant, sp.anchor_override)
+            }));
+        }
+        assert!(!a.spawn_log[0].default_lifetime, "the audit must see a ported callback");
+        let up = path[0].unwrap();
+        // The target's own origin, args[0]/args[1] twice: x = 2 * -16 (the
+        // attacker stands left of the target, so the offset keeps its sign)
+        // and y = 2 * 8.
+        assert_eq!((up.0, up.1), (-32, 16));
+        assert_eq!(up.3, 1, "StartSpriteAnim(args[6]) — the foot's frame");
+        assert_eq!(up.4, Some(ANIM_TARGET), "args[5] parks it on the target");
+        // |32| << 8 / 10 = 819 and |16| << 8 / 10 = 409 a call (the y one's
+        // low bit carries its sign), floored by `>> 8` — the same 8.8
+        // accumulator Poison Sting's needle uses, then the stored callback's
+        // own swap frame.
+        assert_eq!(
+            path[..11].iter().map(|p| p.unwrap().2).collect::<Vec<_>>(),
+            [(3, -1), (6, -3), (9, -4), (12, -6), (15, -7),
+             (19, -9), (22, -11), (25, -12), (28, -14), (31, -15), (31, -15)]
+        );
+        assert!(path[11].is_none(), "destroyed on the twelfth call");
+        assert_eq!(spawn_end_frame(
+            r#"["createsprite","gJumpKickSpriteTemplate",0,2,-16,8,0,0,10,1,1,1]"#), 12);
+    }
+
+    /// M870 / AnimEndureEnergy (battle_anim_effects_1.c:4812-4840): ENDURE's
+    /// spark sits on args[0]'s battler (`BATTLER_COORD_X`/`Y` + args[1]/
+    /// args[2]) and rises while its 24-frame table runs: data[0] counts
+    /// callbacks, resets once it passes args[3] and drops the base a pixel,
+    /// and the sprite dies on the callback after the table's `ANIMCMD_END`.
+    #[test]
+    fn endure_sparks_rise_for_their_anim_table() {
+        let d = db(r#"{"E":[["createsprite","gEndureEnergySpriteTemplate",0,2,0,-24,26,2],
+                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut path = Vec::new();
+        for _ in 0..27 {
+            a.tick();
+            path.push(a.sprites().first().map(|sp| {
+                (sp.x, sp.y, MoveAnim::offset(sp), sp.anchor_override)
+            }));
+        }
+        assert!(!a.spawn_log[0].default_lifetime, "the audit must see a ported callback");
+        let up = path[0].unwrap();
+        // The attacker is the player, so the spark hangs off its back
+        // picture's origin: x = 72 - 24 and y = 88 - 96 + 26 (the 8 px the
+        // back picture sits below the mon's own centre).
+        assert_eq!((up.0, up.1), (-24, 18));
+        assert_eq!(up.3, Some(ANIM_ATTACKER));
+        assert_eq!(up.2, (0, 0), "no rise before its first callback");
+        // Four pixels every three callbacks — 1, 2, then the reset's 1.
+        let rise: Vec<i32> = path[1..25].iter().map(|p| p.unwrap().2 .1).collect();
+        assert_eq!(
+            rise,
+            [-1, -3, -4, -5, -7, -8, -9, -11, -12, -13, -15, -16, -17, -19, -20,
+             -21, -23, -24, -25, -27, -28, -29, -31, -32]
+        );
+        assert!(path[25].is_none(), "the END's own callback is the one that finds it");
+        assert_eq!(spawn_end_frame(
+            r#"["createsprite","gEndureEnergySpriteTemplate",0,2,0,-24,26,2]"#), 26);
+    }
+
+    /// M870 / SlideMonToOffsetAndBack (battle_anim_mon_movement.c:529-566):
+    /// SKULL BASH's setup slides a *battler* — here the attacker's own mon —
+    /// by args[1] over args[4] callbacks through
+    /// `TranslateSpriteLinearByIdFixedPoint`, spends one more callback on the
+    /// stored-callback swap, and snaps the mon's sub-pixel back to zero in
+    /// `SlideMonToOffsetAndBack_End` only when args[5] asks for it.
+    #[test]
+    fn skull_bashes_setup_slides_the_attacker_and_back() {
+        // The script's own pair: out to -24 (no snap back — the offset is
+        // kept), then the +24 leg whose args[5] = 1 does snap it to zero.
+        let d = db(r#"{"E":[["createsprite","gSlideMonToOffsetAndBackSpriteTemplate",0,2,0,-24,0,0,10,0],
+                              ["waitforvisualfinish"],["delay",4],
+                              ["createsprite","gSlideMonToOffsetAndBackSpriteTemplate",0,2,0,24,0,0,10,1],
+                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut xs = Vec::new();
+        for _ in 0..40 {
+            a.tick();
+            // mon_sprite_offsets is (enemy, player); the attacker is the
+            // player here, so the third field is the mon that slides.
+            xs.push(a.mon_sprite_offsets().2);
+        }
+        assert_eq!(a.spawn_log.len(), 2);
+        assert!(a.spawn_log.iter().all(|s| !s.default_lifetime));
+        // The ROM's own arithmetic: (-24 << 8) / 10 = -614 a callback, so the
+        // accumulator walks 6140 down and `>> 8` floors to -24 — then the
+        // swap frame holds it and args[5] = 0 leaves it there.
+        assert_eq!(
+            &xs[..13],
+            &[0, -3, -5, -8, -10, -12, -15, -17, -20, -22, -24, -24, -24]
+        );
+        // The second leg re-seeds its accumulator from the *pixel* offset the
+        // first left (the ROM's own `data[3] = x2 << 8`, :553-554), so
+        // -24 << 8 = -6144 with +614 a callback lands on -4 — `>> 8` floors
+        // that to -1, and `SlideMonToOffsetAndBack_End` is what puts the tail
+        // pixel back.
+        let s = xs
+            .iter()
+            .enumerate()
+            .skip(13)
+            .find(|(_, v)| **v > -24)
+            .map(|(i, _)| i)
+            .expect("the +24 leg runs");
+        assert_eq!(&xs[s..s + 10], &[-22, -20, -17, -15, -13, -10, -8, -5, -3, -1]);
+        assert_eq!(xs[s + 10], -1, "the swap frame holds it");
+        assert_eq!(xs[s + 11], 0, "…and the end call snaps the sub-pixel back");
+
+        // A leg that cannot land exactly on args[1] — (100 << 8) / 7 = 3657 a
+        // callback, 25599 after the seventh — ends on 99, and that is the
+        // frame SlideMonToOffsetAndBack_End puts back to 0.
+        let d = db(r#"{"E":[["createsprite","gSlideMonToOffsetAndBackSpriteTemplate",0,2,0,100,0,0,7,1],
+                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+        let mut b = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut ys = Vec::new();
+        for _ in 0..12 {
+            b.tick();
+            ys.push(b.mon_sprite_offsets().2);
+        }
+        assert_eq!(&ys[..9], &[0, 14, 28, 42, 57, 71, 85, 99, 99]);
+        assert_eq!(ys[9], 0, "the end call snaps the sub-pixel back");
+        assert_eq!(spawn_end_frame(
+            r#"["createsprite","gSlideMonToOffsetAndBackSpriteTemplate",0,2,0,100,0,0,7,1]"#), 10);
     }
 
     /// M857 / AnimThrowProjectile (battle_anim_mons.c:1463-1480): Water Gun's
