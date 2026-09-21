@@ -3940,9 +3940,31 @@ impl Battle {
                     let mut cry: Option<String> = None;
                     let done = {
                         let info = self.dex_info.as_mut().expect("just checked");
+                        // One `UpdatePaletteFade` call a frame, whatever the
+                        // beat (`gPaletteFade.active` is checked by the frame
+                        // that runs it, src/palette.c:373-389).
+                        info.fade.tick();
                         match info.close {
                             None => {
+                                let before = info.screen.t;
                                 info.screen.t = info.screen.t.saturating_add(1);
+                                // The walk is a y-unit a frame (a two-unit
+                                // step every other call), so the fade back
+                                // from white has to open two frames before the
+                                // page's own colours arrive on `FADE_IN_END`.
+                                if info.screen.t == DexRegistration::PAGE_AT - 2 {
+                                    // `case 4`: `BeginNormalPaletteFade(
+                                    // PALETTES_ALL, 0, 16, 0, 0xffff)` — the
+                                    // page comes back out of the white.
+                                    info.fade = crate::fade::PaletteFade::begin(
+                                        0,
+                                        16,
+                                        0,
+                                        crate::fade::FadeColor::White,
+                                        false,
+                                    );
+                                }
+                                let _ = before;
                                 if info.screen.t == DexRegistration::CRY_AT {
                                     // `case 10`'s tail: `PlayCry_NormalNoDucking`.
                                     cry = Some(info.screen.species.clone());
@@ -3952,12 +3974,41 @@ impl Battle {
                                         || input.is_just_pressed(GbButton::B))
                                 {
                                     info.close = Some(0);
+                                    // `DoClosePokedex` case 0's own fade to
+                                    // black. The capture's frames open this one
+                                    // on the OBJ half (the page itself is BG,
+                                    // and it dims a frame later).
+                                    info.fade = crate::fade::PaletteFade::begin(
+                                        0,
+                                        0,
+                                        16,
+                                        crate::fade::FadeColor::Black,
+                                        true,
+                                    );
                                 }
                                 false
                             }
                             Some(c) => {
                                 let c = c + 1;
                                 info.close = Some(c);
+                                // The fade's own two invisible frames: its
+                                // begin (the BG pass at 16) and the OBJ pass
+                                // that steps it to 14 both land under the
+                                // black, so the rebuilt screen's first visible
+                                // frame is `DIM + BLACK + 1` — which is where
+                                // the capture's own means lift.
+                                if c == DexInfo::DIM + DexInfo::BLACK - 1 {
+                                    // `case 4`: `BeginNormalPaletteFade(0x1FFFF,
+                                    // 0, 16, 0, RGB_BLACK)` — the rebuilt battle
+                                    // comes back out of the black.
+                                    info.fade = crate::fade::PaletteFade::begin(
+                                        0,
+                                        16,
+                                        0,
+                                        crate::fade::FadeColor::Black,
+                                        false,
+                                    );
+                                }
                                 c > DexInfo::CLOSE_END
                             }
                         }
@@ -13185,6 +13236,24 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             .filter(|id| *id != 0)
             .and_then(firered_data::battle_bg::move_anim_bg);
         let terrain = firered_data::BattleTerrain::from_id(self.terrain);
+        // M862: the palette fade's two banks, when the registration screen's
+        // `displaydexinfo` has one up. The backdrop, the windows and the
+        // message box are the BG half; the sprites, the party tray and both
+        // healthboxes are objects in the ROM (`gHealthboxSpriteIds`, the mon
+        // pics) and carry the OBJ half — one step behind on the frames the BG
+        // half has just taken (`PaletteFade::obj_coeff`).
+        let (fade_color, fade_bg, fade_obj) = match self.dex_info.as_ref() {
+            Some(info) => (info.fade_color(), info.bg_coeff(), info.obj_coeff()),
+            None => (crate::fade::FadeColor::White, 0, 0),
+        };
+        let bg_mix = |c: Rgba| crate::fade::blend_rgb(c, fade_color, fade_bg);
+        let obj_mix = |c: Rgba| crate::fade::blend_rgb(c, fade_color, fade_obj);
+        // The healthbox texts and their glyphs ride the boxes' own palette
+        // (the ROM draws them into the box sprite), so they take the OBJ half
+        // with the boxes.
+        let ink = obj_mix(ink);
+        let ink_shadow = obj_mix(ink_shadow);
+
         let blit_bg = |fb: &mut FrameBuffer,
                        pixels: &[u8],
                        width: usize,
@@ -13198,7 +13267,7 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                     fb.set_pixel(
                         x as u32,
                         y as u32,
-                        Rgba::new(pixels[i], pixels[i + 1], pixels[i + 2], 255),
+                        bg_mix(Rgba::new(pixels[i], pixels[i + 1], pixels[i + 2], 255)),
                     );
                 }
             }
@@ -13463,7 +13532,9 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                                 Some(a) => mix_silhouette(px, a),
                                 None => Rgba::new(px[0], px[1], px[2], 255),
                             };
-                            fb.set_pixel((ex + x) as u32, (ey + y) as u32, c);
+                            // The mon pictures are objects (`CreateMonPicSprite`):
+                            // the OBJ half of the fade.
+                            fb.set_pixel((ex + x) as u32, (ey + y) as u32, obj_mix(c));
                         }
                     }
                 }
@@ -13569,10 +13640,11 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                             Some(a) => mix_silhouette(px, a),
                             None => Rgba::new(px[0], px[1], px[2], 255),
                         };
+                        // The mon pictures are objects: the OBJ half (M862).
                         fb.set_pixel(
                             (ox + x - player_dash_x) as u32,
                             (oy + y + player_bob) as u32,
-                            c,
+                            obj_mix(c),
                         );
                     }
                 }
@@ -13796,13 +13868,14 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         // saw it as a static one-row difference between the two oracle frames;
         // it is the same sine the mon sprite rides).
         let player_box_y = PLAYER_BOX.1 + self.bounce_off(false);
-        blit_rgba(
+        blit_rgba_faded(
             fb,
             firered_data::battle_bg::healthbox_opponent(),
             firered_data::battle_bg::HEALTHBOX_W as i32,
             firered_data::battle_bg::HEALTHBOX_OPPONENT_H as i32,
             OPPONENT_BOX.0 + enemy_dx + enemy_hit_x + enemy_dash_x,
             OPPONENT_BOX.1 + enemy_hit_y,
+            obj_mix,
         );
         let foe_label = firered_data::unown::display_suffix(
             &self.enemy.species,
@@ -13815,7 +13888,14 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         draw_text_small(fb, 20 + enemy_dx, 17, &foe_label, ink, ink_shadow);
         if let Some(code) = gender_symbol(&self.enemy) {
             let w = firered_data::SmallFont::text_width(&foe_label);
-            draw_glyph_small(fb, 20 + enemy_dx + w, 17, code, gender_ink(code), ink_shadow);
+            draw_glyph_small(
+                fb,
+                20 + enemy_dx + w,
+                17,
+                code,
+                obj_mix(gender_ink(code)),
+                ink_shadow,
+            );
         }
         // Level: `UpdateLvlInHealthbox` prints "{LV_2}" — one 8-px ligature
         // glyph (small-font code 0x105) — followed by the digits, the pair
@@ -13827,7 +13907,7 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         draw_text_small(fb, lv_x + 8 + enemy_dx, 17, &lv, ink, ink_shadow);
         if !self.enemy_status.is_none() {
             // Status badge slot: art 8..32 x 16..24 -> screen (20, 30).
-            draw_status_badge(fb, 20 + enemy_dx, 30, &self.enemy_status);
+            draw_status_badge_faded(fb, 20 + enemy_dx, 30, &self.enemy_status, obj_mix);
         }
         let enemy_shown = self
             .hp_anim
@@ -13838,8 +13918,8 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         // HP bar: the 48-px strip starts at x 52; the ROM frame puts its top
         // at y 30 (= the box sprite's y). The "HP" label is the bar sprite's
         // first two tiles, drawn to the left of the strip (x-16).
-        draw_hp_bar(fb, 52 + enemy_dx, 30, 48, enemy_shown, self.enemy.max_hp, None);
-        blit_element(fb, "hp_bar_hp_text", 36 + enemy_dx, 30, None);
+        draw_hp_bar(fb, 52 + enemy_dx, 30, 48, enemy_shown, self.enemy.max_hp, None, obj_mix);
+        blit_element_faded(fb, "hp_bar_hp_text", 36 + enemy_dx, 30, None, obj_mix);
 
         // Player info panel (bottom-right above message box). In Safari Zone
         // battles the player's mon is on the sidelines: the decomp's safari
@@ -13875,6 +13955,8 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                 // The level-up's flash blends the box's frame colour in
                 // place (`B_ANIM_LVL_UP`).
                 self.level_flash.map(|f| f.coeff()),
+                // …and the palette fade's OBJ half, on top (M862).
+                obj_mix,
             );
             // Every field inside the box follows the art (the ROM moves the
             // whole box, text included, when the FIGHT list opens).
@@ -13884,7 +13966,14 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             draw_text_small(fb, 142 + player_dx, 76 + dy, self.player.display_name(), ink, ink_shadow);
             if let Some(code) = gender_symbol(&self.player) {
                 let w = firered_data::SmallFont::text_width(self.player.display_name());
-                draw_glyph_small(fb, 142 + player_dx + w, 76 + dy, code, gender_ink(code), ink_shadow);
+                draw_glyph_small(
+                    fb,
+                    142 + player_dx + w,
+                    76 + dy,
+                    code,
+                    obj_mix(gender_ink(code)),
+                    ink_shadow,
+                );
             }
             // Same level field as the enemy (art 72..96 -> screen 198..222).
             // A gain's own beats carry the level the bar belongs to — the ROM
@@ -13897,7 +13986,7 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             draw_text_small(fb, lv_x + 8 + player_dx, 76 + dy, &lv, ink, ink_shadow);
             if !self.player_status.is_none() {
                 // Badge slot: art 16..40 x 24..32 -> screen (142, 96).
-                draw_status_badge(fb, 142 + player_dx, 96 + dy, &self.player_status);
+                draw_status_badge_faded(fb, 142 + player_dx, 96 + dy, &self.player_status, obj_mix);
             }
             // While a gain's bar is up the box's numbers are the pass's own
             // (`ExpPass::hp`) — the ROM's record only catches up on the
@@ -13922,8 +14011,17 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                 .as_ref()
                 .map(|b| b.max_hp())
                 .unwrap_or(self.player.max_hp);
-            draw_hp_bar(fb, 174 + player_dx, 89 + dy, 48, player_shown, player_max_shown, flash);
-            blit_element(fb, "hp_bar_hp_text", 158 + player_dx, 89 + dy, flash);
+            draw_hp_bar(
+                fb,
+                174 + player_dx,
+                89 + dy,
+                48,
+                player_shown,
+                player_max_shown,
+                flash,
+                obj_mix,
+            );
+            blit_element_faded(fb, "hp_bar_hp_text", 158 + player_dx, 89 + dy, flash, obj_mix);
             // HP numbers strip (player-only). `UpdateHpTextInHealthbox` prints
             // the current HP as a three-char right-aligned field with the "/"
             // appended (window x 4) and the max HP as its own three-char field
@@ -13966,7 +14064,15 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                     )
                 }
             };
-            draw_exp_bar(fb, 158 + player_dx, 105 + dy, EXP_BAR_PIXELS, filled, flash);
+            draw_exp_bar(
+                fb,
+                158 + player_dx,
+                105 + dy,
+                EXP_BAR_PIXELS,
+                filled,
+                flash,
+                obj_mix,
+            );
         }
 
         // The thrown ball itself (SpriteCB_ThrowBall_* positions).
@@ -13980,6 +14086,7 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         // Message box (bottom): BG0's frame graphic (textbox.png + .bin), the
         // drop shadow and border rows come straight from the ROM art.
         let frame = firered_data::battle_bg::textbox_frame();
+        // (the box is BG0's graphic: the fade's BG half covers it)
         for py in 0..SCREEN_H as usize {
             for px in 0..SCREEN_W as usize {
                 let i = (py * SCREEN_W as usize + px) * 4;
@@ -13989,7 +14096,7 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                 fb.set_pixel(
                     px as u32,
                     py as u32,
-                    Rgba::new(frame[i], frame[i + 1], frame[i + 2], 255),
+                    bg_mix(Rgba::new(frame[i], frame[i + 1], frame[i + 2], 255)),
                 );
             }
         }
@@ -14004,7 +14111,15 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             } else {
                 line.chars().take(budget).collect()
             };
-            draw_text_shadow_ls(fb, 10, 122 + i as i32 * 16, &shown, msg_ink, msg_shadow, 0);
+            draw_text_shadow_ls(
+                fb,
+                10,
+                122 + i as i32 * 16,
+                &shown,
+                bg_mix(msg_ink),
+                bg_mix(msg_shadow),
+                0,
+            );
             budget = budget.saturating_sub(chars);
         }
         // The waiting cursor: while the printer sits on a press-wait the ROM
@@ -14185,7 +14300,12 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                         fb.set_pixel(
                             x as u32,
                             y as u32,
-                            Rgba::new(img.pixels[i], img.pixels[i + 1], img.pixels[i + 2], 255),
+                            bg_mix(Rgba::new(
+                                img.pixels[i],
+                                img.pixels[i + 1],
+                                img.pixels[i + 2],
+                                255,
+                            )),
                         );
                     }
                 }
@@ -14203,7 +14323,7 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                                 fb.set_pixel(
                                     (88 + x) as u32,
                                     (32 + y) as u32,
-                                    Rgba::new(px[0], px[1], px[2], 255),
+                                    obj_mix(Rgba::new(px[0], px[1], px[2], 255)),
                                 );
                             }
                         }
@@ -14231,7 +14351,23 @@ pub(crate) fn mix_silhouette(px: &[u8], a: u32) -> Rgba {
 /// Blit an RGBA sheet (transparent pixels skipped) at (x, y), clipped to the
 /// screen.
 pub(crate) fn blit_rgba(fb: &mut FrameBuffer, pixels: &[u8], w: i32, h: i32, x: i32, y: i32) {
-    blit_rgba_tinted(fb, pixels, w, h, x, y, None)
+    blit_rgba_tinted(fb, pixels, w, h, x, y, None, |c| c)
+}
+
+/// `blit_rgba` under a palette fade (M862): every pixel goes through `mix`,
+/// which is that layer's own half of the fade — the healthboxes and the mon
+/// pictures are objects in the ROM (`gHealthboxSpriteIds`) and carry the OBJ
+/// coefficient, the backdrop and the windows the BG one.
+pub(crate) fn blit_rgba_faded(
+    fb: &mut FrameBuffer,
+    pixels: &[u8],
+    w: i32,
+    h: i32,
+    x: i32,
+    y: i32,
+    mix: impl Fn(Rgba) -> Rgba,
+) {
+    blit_rgba_tinted(fb, pixels, w, h, x, y, None, mix)
 }
 
 /// `blit_rgba` with the level-up flash's recolour: every pixel whose colour is
@@ -14247,6 +14383,7 @@ pub(crate) fn blit_rgba_tinted(
     x: i32,
     y: i32,
     flash: Option<u8>,
+    mix: impl Fn(Rgba) -> Rgba,
 ) {
     for py in 0..h {
         for px in 0..w {
@@ -14266,7 +14403,7 @@ pub(crate) fn blit_rgba_tinted(
                     }
                 }
             }
-            fb.set_pixel(dx as u32, dy as u32, Rgba::new(c[0], c[1], c[2], 255));
+            fb.set_pixel(dx as u32, dy as u32, mix(Rgba::new(c[0], c[1], c[2], 255)));
         }
     }
 }
@@ -15783,6 +15920,12 @@ impl DexRegistration {
 pub struct DexInfo {
     /// The page's own beats ([`DexRegistration`]).
     pub screen: DexRegistration,
+    /// The palette fade the current beat is running (`displaydexinfo` case 0
+    /// toward white, case 4 back from it, `DoClosePokedex`'s toward black and
+    /// case 4's second one back from that). M862: the ROM's own walk, with the
+    /// two banks a frame apart — the BG half covers this screen's backdrop and
+    /// its windows, the OBJ half the sprites and both healthboxes.
+    pub fade: crate::fade::PaletteFade,
     /// The close's own clock, from the frame A or B took the page: `None`
     /// while the page is up. The three runs are the ROM's own frames around
     /// the A the capture presses at t0+95 — the page dimming to black
@@ -15824,32 +15967,38 @@ impl DexInfo {
                 species: species.to_string(),
                 t: 0,
             },
+            // `displaydexinfo` case 0's own fade
+            // (`BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_WHITE)`):
+            // begun here, so its first call is this frame's and the frame
+            // still shows the battle it was started over. The capture's own
+            // frames open it on the BG half (the OBJ bank catches up a frame
+            // later), which is the `false`.
+            fade: crate::fade::PaletteFade::begin(
+                0,
+                0,
+                16,
+                crate::fade::FadeColor::White,
+                false,
+            ),
             close: None,
         })
     }
 
-    /// The blend toward black this frame carries, 0..=16: the page dimming
-    /// (`DIM`) and the rebuilt battle coming back (`BACK_IN`). The frame the
-    /// button is taken on is still the page's own (`y` 0).
-    pub fn black(&self) -> u8 {
-        let Some(c) = self.close else { return 0 };
-        if c == 0 {
-            0
-        } else if c <= Self::DIM {
-            (2 * ((c - 1) / 2 + 1)).min(16) as u8
-        } else if c <= Self::DIM + Self::BLACK {
-            16
-        } else if c <= Self::CLOSE_END {
-            (16 - 2 * ((c - Self::DIM - Self::BLACK - 1) / 2 + 1)) as u8
-        } else {
-            0
-        }
+    /// The fade's BG half: the page's own dimming (`DoClosePokedex` case 0's
+    /// `BeginNormalPaletteFade(…, RGB_BLACK)`) and the backdrop's coming back.
+    pub fn bg_coeff(&self) -> u8 {
+        self.fade.bg_coeff()
     }
 
-    /// Whether the cleared screen is what the frame shows (the black run
-    /// between the page's fade and the battle's rebuild).
-    pub fn black_screen(&self) -> bool {
-        matches!(self.close, Some(c) if c > Self::DIM && c <= Self::DIM + Self::BLACK)
+    /// The fade's OBJ half: one step behind on the frames the BG half has just
+    /// taken (`PaletteFade::obj_coeff`).
+    pub fn obj_coeff(&self) -> u8 {
+        self.fade.obj_coeff()
+    }
+
+    /// What the fade walks toward this frame.
+    pub fn fade_color(&self) -> crate::fade::FadeColor {
+        self.fade.color()
     }
 
     /// Whether the frame is the *rebuilt* battle: `case 4` on, so the battle
@@ -15940,22 +16089,19 @@ fn draw_dex_page_zoom(fb: &mut FrameBuffer, scale: u8, tile_left: usize, tile_to
 /// are. The port draws its frames as pixels, so the blend runs over the
 /// finished picture — the ROM blends the palettes under it.
 fn blend_toward_white(fb: &mut FrameBuffer, y: u8) {
-    let y = y.min(16) as u32;
-    if y == 0 {
+    blend_frame(fb, crate::fade::FadeColor::White, y)
+}
+
+/// One bank's blend over whatever the frame already carries — `BlendPalette`
+/// through [`crate::fade::blend_rgb`], the model's own arithmetic (M862).
+pub(crate) fn blend_frame(fb: &mut FrameBuffer, color: crate::fade::FadeColor, coeff: u8) {
+    if coeff == 0 {
         return;
     }
     for py in 0..SCREEN_H as u32 {
         for px in 0..SCREEN_W as u32 {
             let Some(c) = fb.get_pixel(px, py) else { continue };
-            // `BlendPalette`'s own arithmetic (src/blend_palette.c:5-24):
-            // `c + (((target - c) * coeff) >> 4)`, an arithmetic shift (it
-            // floors toward −inf, which is what a fade *down* needs).
-            let mix = |v: u8| -> u8 {
-                let v5 = (v as i32) >> 3;
-                let n5 = v5 + (((31 - v5) * y as i32) >> 4);
-                (((n5 << 3) | (n5 >> 2)) as u8)
-            };
-            fb.set_pixel(px, py, Rgba::rgb(mix(c.r), mix(c.g), mix(c.b)));
+            fb.set_pixel(px, py, crate::fade::blend_rgb(c, color, coeff));
         }
     }
 }
@@ -15965,22 +16111,7 @@ fn blend_toward_white(fb: &mut FrameBuffer, y: u8) {
 /// black. `DoClosePokedex`'s fade (`case 0`'s `BeginNormalPaletteFade` with
 /// `RGB_BLACK`) and `case 4`'s fade back in are these two.
 fn blend_toward_black(fb: &mut FrameBuffer, y: u8) {
-    let y = y.min(16) as u32;
-    if y == 0 {
-        return;
-    }
-    for py in 0..SCREEN_H as u32 {
-        for px in 0..SCREEN_W as u32 {
-            let Some(c) = fb.get_pixel(px, py) else { continue };
-            // The same `BlendPalette` (src/blend_palette.c) toward black.
-            let mix = |v: u8| -> u8 {
-                let v5 = (v as i32) >> 3;
-                let n5 = v5 + ((0 - v5) * y as i32 >> 4);
-                ((n5 << 3) | (n5 >> 2)) as u8
-            };
-            fb.set_pixel(px, py, Rgba::rgb(mix(c.r), mix(c.g), mix(c.b)));
-        }
-    }
+    blend_frame(fb, crate::fade::FadeColor::Black, y)
 }
 
 /// The registration page's overlay while the catch script is on it (M861):
@@ -15996,16 +16127,20 @@ pub fn draw_dex_info_overlay(
     footprints: &firered_data::Footprints,
     icons: &firered_data::IconDb,
 ) {
-    if info.black_screen() {
-        // `case 2`'s `CpuFill32(0, VRAM, VRAM_SIZE)`: nothing of the screen
-        // that was there survives (the battle comes back in case 3/4).
-        fb.clear(Rgba::rgb(0, 0, 0));
-        return;
-    }
-    if !info.rebuilt() {
+    // The cleared screen (`case 2`'s `CpuFill32(0, VRAM, VRAM_SIZE)`) and the
+    // rebuilt one (`case 3/4`) are the *battle's* own frames now: the draw
+    // blends each of its layers with its own bank of the fade (M862), so a
+    // `y` of 16 lands black on its own and the overlay adds only the page.
+    // The page only exists from `case 3/4` on (`PAGE_AT`): before it the
+    // battle is what the white-out is over — and the battle's own draw has
+    // already blended each of its layers with its own bank (M862), so nothing
+    // else may touch those pixels.
+    if info.screen.t >= DexRegistration::PAGE_AT && !info.rebuilt() {
         draw_dex_registration(
             fb,
             &info.screen,
+            info.fade_color(),
+            info.bg_coeff(),
             dex_seen,
             dex_caught,
             dex_entries,
@@ -16013,7 +16148,6 @@ pub fn draw_dex_info_overlay(
             icons,
         );
     }
-    blend_toward_black(fb, info.black());
 }
 
 /// The registration screen's picture over the beats of [`DexRegistration`]
@@ -16026,6 +16160,8 @@ pub fn draw_dex_info_overlay(
 fn draw_dex_registration(
     fb: &mut FrameBuffer,
     reg: &DexRegistration,
+    fade_color: crate::fade::FadeColor,
+    bg_coeff: u8,
     dex_seen: &[String],
     dex_caught: &[String],
     dex_entries: &firered_data::DexEntries,
@@ -16111,7 +16247,9 @@ fn draw_dex_registration(
         let (_, _, ix, iy) = page_icon_coords(slots.len().max(1), reg.slot);
         draw_dex_page_zoom(fb, scale, ix, iy);
     }
-    blend_toward_white(fb, reg.white());
+    // The page is a BG surface: the fade's BG half covers it (the ROM blends
+    // the palettes it is drawn from).
+    blend_frame(fb, fade_color, bg_coeff);
 }
 
 /// The habitat page's page flip (`DexScreen_FlipCategoryPageInDirection`,
@@ -17473,6 +17611,7 @@ pub(crate) fn draw_hp_bar(
     hp: u16,
     max: u16,
     flash: Option<u8>,
+    mix: impl Fn(Rgba) -> Rgba,
 ) {
     let frac = if max == 0 { 0.0 } else { hp as f32 / max as f32 };
     let element_name = if frac > 0.5 {
@@ -17493,11 +17632,11 @@ pub(crate) fn draw_hp_bar(
         };
         for px in x..x + w {
             for py in y..y + 8 {
-                fb.set_pixel(px as u32, py as u32, if px - x < (w as f32 * frac) as i32 {
+                fb.set_pixel(px as u32, py as u32, mix(if px - x < (w as f32 * frac) as i32 {
                     color
                 } else {
                     Rgba::rgb(0x80, 0x80, 0x80)
-                });
+                }));
             }
         }
         return;
@@ -17528,7 +17667,7 @@ pub(crate) fn draw_hp_bar(
                 fb.set_pixel(
                     (x + t * 8 + px) as u32,
                     (y + py) as u32,
-                    flash_px(&tile[i..i + 4], flash),
+                    mix(flash_px(&tile[i..i + 4], flash)),
                 );
             }
         }
@@ -18253,6 +18392,19 @@ fn flash_px(px: &[u8], flash: Option<u8>) -> Rgba {
 }
 
 pub(crate) fn blit_element(fb: &mut FrameBuffer, name: &str, x: i32, y: i32, flash: Option<u8>) {
+    blit_element_faded(fb, name, x, y, flash, |c| c)
+}
+
+/// `blit_element` with a palette fade's own coefficient (M862): the HUD's
+/// labels and bars are objects in the ROM, so they carry the OBJ half.
+pub(crate) fn blit_element_faded(
+    fb: &mut FrameBuffer,
+    name: &str,
+    x: i32,
+    y: i32,
+    flash: Option<u8>,
+    mix: impl Fn(Rgba) -> Rgba,
+) {
     let Some(element) = firered_data::battle_bg::element(name) else { return };
     for t in 0..element.tiles() {
         let tile = element.tile(t);
@@ -18265,7 +18417,7 @@ pub(crate) fn blit_element(fb: &mut FrameBuffer, name: &str, x: i32, y: i32, fla
                 let dx = x + t as i32 * 8 + px;
                 let dy = y + py;
                 if (0..SCREEN_W).contains(&dx) && (0..SCREEN_H).contains(&dy) {
-                    fb.set_pixel(dx as u32, dy as u32, flash_px(&tile[i..i + 4], flash));
+                    fb.set_pixel(dx as u32, dy as u32, mix(flash_px(&tile[i..i + 4], flash)));
                 }
             }
         }
@@ -18286,6 +18438,7 @@ pub(crate) fn draw_exp_bar(
     w: i32,
     filled_px: i32,
     flash: Option<u8>,
+    mix: impl Fn(Rgba) -> Rgba,
 ) {
     let Some(element) = firered_data::battle_bg::element("exp_bar") else { return };
     let tiles = (w / 8).max(1);
@@ -18301,7 +18454,7 @@ pub(crate) fn draw_exp_bar(
                 let dx = x + t * 8 + px;
                 let dy = y + py;
                 if (0..SCREEN_W).contains(&dx) && (0..SCREEN_H).contains(&dy) {
-                    fb.set_pixel(dx as u32, dy as u32, flash_px(&tile[i..i + 4], flash));
+                    fb.set_pixel(dx as u32, dy as u32, mix(flash_px(&tile[i..i + 4], flash)));
                 }
             }
         }
@@ -18314,6 +18467,20 @@ pub(crate) fn draw_status_badge(
     x: i32,
     y: i32,
     status: &firered_data::StatusCondition,
+) {
+    draw_status_badge_faded(fb, x, y, status, |c| c)
+}
+
+/// `draw_status_badge` under a palette fade (M862): the badge is drawn into
+/// the healthbox sprite in the ROM, so it carries the OBJ half. (The unit test
+/// that caught this one has a *sleeping* foe — the registration capture's own
+/// battle has no status, so the dex comparison could not see it.)
+pub(crate) fn draw_status_badge_faded(
+    fb: &mut FrameBuffer,
+    x: i32,
+    y: i32,
+    status: &firered_data::StatusCondition,
+    mix: impl Fn(Rgba) -> Rgba,
 ) {
     let Some(badge) = firered_data::battle_bg::status_badge(status) else { return };
     let tiles = badge.tiles();
@@ -18328,7 +18495,11 @@ pub(crate) fn draw_status_badge(
                 let dx = x + t as i32 * 8 + px;
                 let dy = y + py;
                 if (0..SCREEN_W).contains(&dx) && (0..SCREEN_H).contains(&dy) {
-                    fb.set_pixel(dx as u32, dy as u32, Rgba::new(tile[i], tile[i + 1], tile[i + 2], 255));
+                    fb.set_pixel(
+                        dx as u32,
+                        dy as u32,
+                        mix(Rgba::new(tile[i], tile[i + 1], tile[i + 2], 255)),
+                    );
                 }
             }
         }
@@ -20962,9 +21133,14 @@ impl StartMenu {
                 // cursor, the mon page and the box growing out of the plate
                 // between them — each on its own frame of the task's clock.
                 let reg = self.dex_registration.as_ref().expect("just matched");
+                // The field-side page (the `open_dex_entry` path the scenes and
+                // tests kept) has no `DexInfo` behind it: its own beat clock is
+                // the blend, as it was before M862.
                 draw_dex_registration(
                     fb,
                     reg,
+                    crate::fade::FadeColor::White,
+                    reg.white(),
                     dex_seen,
                     dex_caught,
                     dex_entries,
@@ -30411,7 +30587,7 @@ mod tests {
         let green = firered_data::battle_bg::element("hp_bar_green").unwrap();
         let red = firered_data::battle_bg::element("hp_bar_red").unwrap();
         // A full bar is six copies of the green element's filled tile.
-        draw_hp_bar(&mut fb, 10, 10, 48, 100, 100, None);
+        draw_hp_bar(&mut fb, 10, 10, 48, 100, 100, None, |c| c);
         let mut full_ok = 0;
         for t in 0..6usize {
             let tile = green.tile(8);
@@ -30427,7 +30603,7 @@ mod tests {
         }
         assert_eq!(full_ok, 6 * 64, "a full bar is the green element");
         // 10% HP switches to the red element and leaves most tiles empty.
-        draw_hp_bar(&mut fb, 10, 10, 48, 10, 100, None);
+        draw_hp_bar(&mut fb, 10, 10, 48, 10, 100, None, |c| c);
         let mut filled_tiles = 0;
         for t in 0..6usize {
             let full = red.tile(8);
