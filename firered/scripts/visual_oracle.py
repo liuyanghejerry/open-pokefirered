@@ -113,7 +113,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -189,25 +189,25 @@ MOVE_ANIM4_MOVES = ["WATER_GUN", "GROWL"]
 # `accuracycheck`/`critcalc` guards, battle_script_commands.c:1007-1014), so
 # without the poke a healing item would find nothing to heal.  The port's
 # twins are `give_item` + `give_pokemon`'s own `hp` field.
-# The scene is *wired* (`rom_use_potion_scene_lines` + the port drive below)
-# but **not registered**: the two drives land on different states (the ROM's
-# 12-tap page walks past the restore line into the foe's turn; the port's is
-# still on the action menu), and converging them — the party screen's Oak
-# voiceover page, the crawl's frame alignment, the band's typed line — did not
-# fit this round.  docs/regression-m868/notes.md carries the ROM's own frame
-# map (the party screen, the 1 HP/frame crawl, the restored-HP line) and the
-# numbers from this first pairing.
+# M869 converged the two drives and registered the scene (docs/regression-m869):
+# the ROM's page of the party screen's Oak voiceover is nine A taps and the
+# tenth is the pick, and the port waits for the party screen itself before it
+# presses anything.  The capture is the state the restore line parks in; both
+# sides compare 0 px.
 MOVE_ITEM_SCENE = "battle_use_potion"
 MOVE_ITEM_LABEL = "SUPER_POTION"
 # ITEM_SUPER_POTION (include/constants/items.h:26).
 MOVE_ITEM_ID = 22
 MOVE_ITEM_HP = 8
-# The ROM's own framing: the drive walks the action menu to BAG, the row's
-# menu to USE and the party screen's Oak voiceover out (eleven A taps at the
-# printer's own cadence, then the pick), and the shot waits the crawl + the
-# restored-HP line out — the state both sides can hold still (the line waits
-# for a press, `Task_ClosePartyMenuAfterText`).
-MOVE_ITEM_PICK_TAPS = 12
+# The ROM's own framing, measured beat by beat (docs/regression-m869/notes.md
+# has the filmstrip): the action menu takes one RIGHT + A, the bag page one A,
+# the row's menu one A, USE one A, and the party screen's Oak voiceover —
+# `FirstBattleEnterParty_*`, four printed pages, party_menu.c:2600-2620 — one
+# A each; the *next* A is the pick itself (`ItemUseCB_Medicine`), and the two
+# are the ones this count separates.  After the pick the box's HP crawls a
+# point a frame and the restored-HP line types out; the line then waits for a
+# press, so the shot just idles on it.
+MOVE_ITEM_VOICEOVER_TAPS = 9
 MOVE_ITEM_SETTLE = 200
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
@@ -850,9 +850,10 @@ def rom_use_potion_scene_lines(state, png):
         "hold A 4", "wait 90",            # the bag page
         "hold A 4", "wait 40",            # the row's menu (USE / CANCEL)
         "hold A 4", "wait 150",           # USE -> the party screen + voiceover
-        *[x for _ in range(MOVE_ITEM_PICK_TAPS - 1)
+        *[x for _ in range(MOVE_ITEM_VOICEOVER_TAPS)
           for x in ("hold A 4", "wait 120")],
         "hold A 4",                       # the pick (the mon's own row)
+        "wait 60",                        # the crawl (1 HP a frame) + typing
         f"wait {MOVE_ITEM_SETTLE}",
         "shot " + str(png),
     ]
@@ -3113,27 +3114,35 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
         # for the restored-HP line.
         g6 = Game()
         try:
-            rust_enter_rival_battle(g6, shots, pngs, False, hp=MOVE_ITEM_HP)
+            # The item has to be in the bag *before* the battle starts: the
+            # battle carries its own bag copy (`Battle::new`), so a `give_item`
+            # afterwards lands in the field's and the battle's stays empty.
             g6.cmd(cmd="give_item", item=MOVE_ITEM_LABEL, qty=5)
-            g6.tap("right")       # the action menu: FIGHT -> BAG
+            rust_enter_rival_battle(g6, shots, pngs, False, hp=MOVE_ITEM_HP)
+            # The harness's own item walk (`use_battle_item`'s two steps): the
+            # action grid onto BAG, then the bag page's row menu and USE.
+            g6.battle_action("BAG")
+            g6.bag_use(MOVE_ITEM_LABEL)
+            # The party screen is up now (`EnterPartyFromItemMenuInBattle`);
+            # its band asks "Use on which POKéMON?" and the A picks the lead —
+            # the port has no tutorial voiceover to page out first, so this is
+            # the same press the ROM's `MOVE_ITEM_VOICEOVER_TAPS` + 1 reaches.
+            for _ in range(200):
+                b = (g6.st().get("battle") or {})
+                if b.get("phase") == "bag":
+                    break
+                g6.step(1)
             g6.step(20)
-            g6.tap("a")           # open the bag
-            g6.step(40)
-            g6.tap("a")           # the row's A menu
-            g6.step(20)
-            g6.tap("a")           # USE
-            g6.step(60)
-            g6.tap("a")           # the mon on the party screen
+            g6.tap("a")
             # Wait the crawl out: the lead's HP reaching its max is the cue the
             # restored-HP line follows.
             for _ in range(600):
                 st = g6.st()
-                b = st.get("battle") or {}
                 lead = (st.get("party") or [{}])[0]
-                if b.get("phase") == "bag" and lead.get("hp") == lead.get("max"):
+                if lead.get("hp") == lead.get("max") and lead.get("max"):
                     break
                 g6.step(1)
-            g6.step(120)
+            g6.step(MOVE_ITEM_SETTLE)
             png = shots / "ours_battle_use_potion.png"
             g6.cmd(cmd="capture_frame", path=str(png))
             pngs["battle_use_potion"] = png

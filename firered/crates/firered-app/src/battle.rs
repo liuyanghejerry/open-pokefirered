@@ -13342,10 +13342,13 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                     } else {
                         firered_data::party_menu::RESTORE_WHICH_MOVE.to_string()
                     }
-                } else if let Some(line) = &self.item_party_line {
-                    // The item's own result line (`Task_DisplayHPRestoredMessage`
-                    // and the refusal both print in this band).
-                    line.clone()
+                } else if self.item_party_line.is_some() {
+                    // The item's own result line goes in the *standard* window
+                    // drawn after this screen (`draw_item_party_message`), not
+                    // in this band — the band keeps the party menu's own
+                    // "Use on which POKéMON?" under it (`DisplayPartyMenuMessage`
+                    // prints into window 6, party_menu.c:1519-1528).
+                    firered_data::party_menu::USE_ON_WHICH_MON.to_string()
                 } else {
                     firered_data::party_menu::USE_ON_WHICH_MON.to_string()
                 };
@@ -13369,6 +13372,15 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                     field_move_desc: None,
                 },
                 );
+                // The item's own result line prints in the *standard* window
+                // (`PartyMenuPrintText` draws window 6 with the standard frame,
+                // party_menu.c:2570-2576 — `sSinglePartyMenuWindowTemplate`'s
+                // 28x4 window at tile (1, 15)), not in the party screen's own
+                // "Use on which POKéMON?" band: it covers that band and the
+                // CANCEL button, which is what the ROM's own frame shows.
+                if let Some(line) = &self.item_party_line {
+                    draw_item_party_message(fb, line);
+                }
                 return;
             }
             draw_battle_bag(fb, &self.bag, &self.bag_state);
@@ -15023,6 +15035,84 @@ pub(crate) fn draw_bag_message(fb: &mut FrameBuffer, text: &str) {
     draw_std_window(fb, x - 6, y - 6, x + w + 5, y + h + 5);
     for (i, line) in text.split('\n').take(2).enumerate() {
         draw_text_shadow_ls(fb, x, y + 2 + i as i32 * 16, line, row_ink, row_shadow, 1);
+    }
+}
+
+/// The item party screen's own result line: window 6's standard frame with
+/// the line's two rows (`PartyMenuPrintText`, party_menu.c:2570-2576; the box
+/// geometry is measured off the ROM's own frame, docs/regression-m869).
+fn draw_item_party_message(fb: &mut FrameBuffer, line: &str) {
+    // The frame's own rings, measured off the ROM's frame: a dark ring, then
+    // the highlight (top/left) or the shadow (bottom/right), two more dark
+    // rings, a light ring, then the white field; the four corner pixels are
+    // the party screen showing through.
+    const DARK: [u8; 3] = [41, 49, 49];
+    const HILITE: [u8; 3] = [140, 140, 206];
+    const SHADOW: [u8; 3] = [74, 74, 107];
+    const RING2: [u8; 3] = [115, 107, 132];
+    const RING4: [u8; 3] = [222, 214, 222];
+    const CORNER_BLEND: [u8; 3] = [173, 189, 173];
+    let (x0, y0, x1, y1) = (1, 113, 238, 158);
+    for y in y0..=y1 {
+        for x in x0..=x1 {
+            if (x == x0 || x == x1) && (y == y0 || y == y1) {
+                continue;
+            }
+            let d = (x - x0).min(x1 - x).min(y - y0).min(y1 - y);
+            // The four corners' own art (the std frame's rounded corner): the
+            // ring's diagonal pixel is the shadow, the fourth ring's is the
+            // inner ring, and the two pixels beside it are a blend of the ring
+            // and the field (measured off the ROM's frame — the port's other
+            // window art is calibrated the same way, docs/regression-m869).
+            let (dx, dy) = ((x - x0).min(x1 - x), (y - y0).min(y1 - y));
+            let top = y - y0 <= y1 - y;
+            let c = match (dx, dy, d, top) {
+                (1, 1, 1, true) => SHADOW,
+                // The bottom corners keep their dark pixel (the art's own
+                // asymmetry: the top ones turn the shadow's dial, the bottom
+                // ones stay dark and put the inner ring one pixel up).
+                (1, 1, 1, false) => DARK,
+                // The two diagonal corners carry the inner ring one pixel up
+                // (the top-right and the bottom-left — the art is not
+                // symmetric there).
+                (1, 2, 1, false) if x - x0 == 1 => RING2,
+                (1, 2, 1, true) if x1 - x == 1 => RING2,
+                (4, 4, 4, _) => RING2,
+                (5, 4, 4, _) | (4, 5, 4, _) => CORNER_BLEND,
+                _ => match d {
+                0 => DARK,
+                1 => {
+                    // The ring's far side is the highlight, its near side the
+                    // shadow (measured: (140,140,206) along the top/left,
+                    // (74,74,107) along the bottom/right).
+                    if x == x0 + 1 || y == y0 + 1 {
+                        HILITE
+                    } else {
+                        SHADOW
+                    }
+                }
+                2 | 3 => RING2,
+                4 => RING4,
+                _ => [255, 255, 255],
+            },
+            };
+            if (0..SCREEN_W).contains(&x) && (0..SCREEN_H).contains(&y) {
+                fb.set_pixel(x as u32, y as u32, Rgba::new(c[0], c[1], c[2], 255));
+            }
+        }
+    }
+    // `TEXT_COLOR_DARK_GRAY` ink with the light-grey outline and the
+    // printer's own (8, 124) window offset (`AddTextPrinterParameterized2`
+    // with window 6; measured off the ROM's frame).
+    let ink = Rgba::new(99, 99, 99, 255);
+    let shadow = Rgba::new(214, 214, 206, 255);
+    // The printer's own metrics here: the ink lands three rows below the
+    // window-relative y, and this window's line pitch is 14 (`PartyMenuPrint
+    // Text`'s `AddTextPrinterParameterized2` leaves the default spacing,
+    // party_menu.c:2570-2576; measured off the ROM's frame — the battle box's
+    // own printer uses 16).
+    for (i, row) in line.split('\n').take(2).enumerate() {
+        draw_text_shadow_ls(fb, 8, 121 + i as i32 * 15, row, ink, shadow, 0);
     }
 }
 
