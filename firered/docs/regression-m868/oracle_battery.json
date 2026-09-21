@@ -1,0 +1,980 @@
+{
+  "scenes": [
+    "bedroom",
+    "house_1f",
+    "pallet_outdoor",
+    "field_sign",
+    "field_furniture",
+    "intro_oak",
+    "intro_pikachu",
+    "intro_gender",
+    "battle_intro",
+    "battle_oaks_lab_rival",
+    "battle_moves",
+    "battle_sendout",
+    "battle_move_anim",
+    "battle_move_anim_growl",
+    "battle_move_anim_sting",
+    "battle_move_anim_watergun",
+    "menu_start",
+    "option_menu",
+    "option_menu_fade",
+    "bag_open",
+    "mail_read",
+    "mail_read_text",
+    "field_party",
+    "field_party_menu",
+    "summary_info",
+    "summary_skills",
+    "summary_moves",
+    "summary_moves_info",
+    "summary_moves_twoword",
+    "summary_flip",
+    "double_battle",
+    "field_dialogue",
+    "starter_yesno",
+    "map_banner",
+    "pokecenter",
+    "trainer_card",
+    "pokedex_toc",
+    "pokedex_list",
+    "pokedex_mon",
+    "pokedex_area",
+    "pokedex_atoz",
+    "pokedex_habitat",
+    "save_prompt",
+    "naming_screen",
+    "evolution"
+  ],
+  "started": "2026-09-21 23:30:39",
+  "setup": {
+    "stability_diff_pixels": 0,
+    "log_tail": [
+      "f=15872 wait 300",
+      "f=15873 shot /tmp/m868-battery/oracle/shots/setup_shop.png",
+      "f=15873 save /tmp/m868-battery/oracle/states/shop.ss1"
+    ]
+  },
+  "comparisons": {
+    "bedroom": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "house_1f": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "pallet_outdoor": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "excluded_bands": [
+        [
+          32,
+          96,
+          112,
+          160
+        ]
+      ],
+      "excluded_diff_pixels": 0,
+      "phase_frame": 0,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "field_sign": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "phase_frame": 18,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "field_furniture": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "intro_oak": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "phase_frame": 1,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "intro_pikachu": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "phase_frame": 26,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "intro_gender": {
+      "diff_pixels": 6,
+      "diff_pct": 0.0156,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": [
+        145,
+        75,
+        151,
+        85
+      ],
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 6,
+      "diff_pct_no_exclude": 0.0156
+    },
+    "battle_intro": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "battle_oaks_lab_rival": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "rom_stability_diff_pixels": 0,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "battle_moves": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "battle_sendout": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "battle_move_anim": {
+      "diff_pixels": 182,
+      "diff_pct": 0.474,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": [
+        161,
+        39,
+        191,
+        64
+      ],
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 182,
+      "diff_pct_no_exclude": 0.474
+    },
+    "battle_move_anim_growl": {
+      "diff_pixels": 9,
+      "diff_pct": 0.0234,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": [
+        97,
+        33,
+        100,
+        36
+      ],
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 9,
+      "diff_pct_no_exclude": 0.0234
+    },
+    "battle_move_anim_sting": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "battle_move_anim_watergun": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "menu_start": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "option_menu": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "option_menu_fade": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "bag_open": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "mail_read": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "mail_read_text": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "field_party": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "field_party_menu": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "summary_info": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "summary_skills": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "summary_moves": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "summary_moves_info": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "summary_moves_twoword": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "summary_flip": {
+      "diff_pixels": 26,
+      "diff_pct": 0.0677,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": [
+        60,
+        32,
+        184,
+        160
+      ],
+      "excluded_bands": [
+        [
+          150,
+          126,
+          240,
+          138
+        ]
+      ],
+      "excluded_diff_pixels": 0,
+      "worst_frame": 9,
+      "frames": [
+        {
+          "frame": 0,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 1,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 2,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 3,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 4,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 5,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 6,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 7,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 8,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 9,
+          "diff_pixels": 26,
+          "diff_pct": 0.0677,
+          "bbox": [
+            60,
+            32,
+            184,
+            160
+          ]
+        },
+        {
+          "frame": 10,
+          "diff_pixels": 1,
+          "diff_pct": 0.0026,
+          "bbox": [
+            120,
+            159,
+            121,
+            160
+          ]
+        },
+        {
+          "frame": 11,
+          "diff_pixels": 1,
+          "diff_pct": 0.0026,
+          "bbox": [
+            180,
+            128,
+            235,
+            160
+          ]
+        },
+        {
+          "frame": 12,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 13,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 14,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 15,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 16,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 17,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 18,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 19,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 20,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 21,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 22,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 23,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 24,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 25,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 26,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 27,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 28,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 29,
+          "diff_pixels": 2,
+          "diff_pct": 0.0052,
+          "bbox": [
+            25,
+            98,
+            181,
+            160
+          ]
+        },
+        {
+          "frame": 30,
+          "diff_pixels": 16,
+          "diff_pct": 0.0417,
+          "bbox": [
+            25,
+            18,
+            240,
+            160
+          ]
+        },
+        {
+          "frame": 31,
+          "diff_pixels": 16,
+          "diff_pct": 0.0417,
+          "bbox": [
+            25,
+            18,
+            180,
+            160
+          ]
+        },
+        {
+          "frame": 32,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 33,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 34,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 35,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 36,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 37,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 38,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 39,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        }
+      ],
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 26,
+      "diff_pct_no_exclude": 0.0677
+    },
+    "double_battle": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "phase_frame": 11,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "field_dialogue": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "phase_frame": 5,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "starter_yesno": {
+      "diff_pixels": 20,
+      "diff_pct": 0.0521,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": [
+        131,
+        157,
+        141,
+        160
+      ],
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 20,
+      "diff_pct_no_exclude": 0.0521
+    },
+    "map_banner": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "phase_frame": 0,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "pokecenter": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": [
+        17,
+        52,
+        63,
+        71
+      ],
+      "excluded_bands": [
+        [
+          16,
+          32,
+          64,
+          80
+        ]
+      ],
+      "excluded_diff_pixels": 358,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 358,
+      "diff_pct_no_exclude": 0.9323
+    },
+    "trainer_card": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "phase_frame": 5,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "pokedex_toc": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "phase_frame": 9,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "pokedex_list": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "phase_frame": 0,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "pokedex_mon": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "pokedex_area": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "pokedex_atoz": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "phase_frame": 15,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "pokedex_habitat": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "phase_frame": 4,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "save_prompt": {
+      "diff_pixels": 2,
+      "diff_pct": 0.0052,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": [
+        126,
+        74,
+        127,
+        77
+      ],
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 2,
+      "diff_pct_no_exclude": 0.0052
+    },
+    "naming_screen": {
+      "diff_pixels": 19,
+      "diff_pct": 0.0495,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": [
+        88,
+        52,
+        95,
+        60
+      ],
+      "phase_frame": 17,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 19,
+      "diff_pct_no_exclude": 0.0495
+    },
+    "evolution": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "phase_frame": 0,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    }
+  },
+  "calibration": {
+    "rom_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "ours_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "injection_detected": {
+      "diff_pixels": 64,
+      "ok": true,
+      "bbox": [
+        100,
+        70,
+        108,
+        78
+      ]
+    }
+  },
+  "calibration_ok": true,
+  "wall_seconds": 262.2,
+  "strict": true,
+  "needs_review": [],
+  "strict_ok": true
+}

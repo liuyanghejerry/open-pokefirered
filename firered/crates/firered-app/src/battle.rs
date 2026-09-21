@@ -2302,6 +2302,21 @@ pub struct Battle {
     /// The move chooser's own state: (item, party index, move cursor)
     /// (`ShowMoveSelectWindow` on the party screen, party_menu.c:4548-4571).
     item_move: Option<(String, usize, usize)>,
+    /// M868: the party screen's HP while an item heals it
+    /// (`Task_PartyMenuModifyHP`, party_menu.c:1674-1690 — one point a frame,
+    /// and it *writes the party mon* as it goes): (slot, shown, target,
+    /// recovered).
+    item_party_hp: Option<(usize, u16, u16, u16)>,
+    /// The line the party screen's band prints once that crawl lands
+    /// (`Task_DisplayHPRestoredMessage`, :4525-4537):
+    /// "{mon}'s HP was restored\nby {n} point(s)."  `None` = the usual
+    /// "Use on which POKéMON?" band.
+    pub(crate) item_party_line: Option<String>,
+    /// The line is a *spent* item's (a press closes the party screen and the
+    /// turn goes to the foe); a refusal's line just clears, the screen stays
+    /// up for another pick (`ItemUseCB_Medicine`'s no-effect path,
+    /// party_menu.c:4449-4455).
+    item_party_used: bool,
     /// Cursor in the switch list.
     switch_cursor: usize,
     /// The party screen's CANCEL-side cursor memory: the row the cursor came
@@ -2553,6 +2568,9 @@ impl Battle {
             bag_state: BattleBag::new(),
             item_party: None,
             item_move: None,
+            item_party_hp: None,
+            item_party_line: None,
+            item_party_used: false,
             switch_cursor: 0,
             switch_last_slot: 0,
             switch_msg: None,
@@ -3946,6 +3964,9 @@ impl Battle {
                 }
             }
             BattlePhase::BagMenu => {
+                // The party screen's own clock runs even when no input comes
+                // (`Task_PartyMenuModifyHP` is a task): the heal's crawl.
+                self.tick_item_party_hp();
                 if self.item_screen_input(pokedex, input) {
                     return;
                 }
@@ -4228,6 +4249,30 @@ impl Battle {
             return true;
         }
         if let Some((item, cursor, age)) = self.item_party.clone() {
+            // The result line is a `{PAUSE_UNTIL_PRESS}` page
+            // (`Task_ClosePartyMenuAfterText`): a press closes the screen and
+            // the item's own turn goes to the foe.
+            if self.item_party_hp.is_some() {
+                // The crawl owns the screen: `PartyMenuModifyHP`'s task has
+                // replaced the party menu's own handler (party_menu.c:1703),
+                // so nothing takes input until it lands.
+                return true;
+            }
+            if self.item_party_line.is_some() {
+                if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+                    let used = self.item_party_used;
+                    self.item_party_line = None;
+                    self.item_party_used = false;
+                    if used {
+                        // `Task_ClosePartyMenuAfterText` → the battle screen
+                        // comes back and the item's own turn goes to the foe.
+                        self.item_party = None;
+                        self.item_turn_to_enemy();
+                    }
+                    // A refusal only clears its line: the screen stays up.
+                }
+                return true;
+            }
             let len = self.party.len().min(6);
             if input.is_just_pressed(GbButton::Up) && cursor > 0 {
                 self.item_party = Some((item.clone(), cursor - 1, age));
@@ -4238,15 +4283,123 @@ impl Battle {
             if input.is_just_pressed(GbButton::B) {
                 // Back to the bag (`CB2_BagMenuFromBattle`).
                 self.item_party = None;
+                self.item_party_line = None;
             }
             if input.is_just_pressed(GbButton::A) {
-                // The mon's move chooser (`ItemUseCB_TryRestorePP`,
-                // party_menu.c:4591-4616).
-                self.item_move = Some((item, cursor, 0));
+                // Which function the item's own battle hook runs
+                // (`BattleUseFunc_*`, item_use.c): the Ether/PP-Up family
+                // opens the mon's move chooser (`ItemUseCB_TryRestorePP`,
+                // party_menu.c:4591-4616), the medicine family applies to the
+                // mon itself (`ItemUseCB_Medicine`, :4427-4462).
+                let is_pp = crate::bag_use::pp_up_kind(&item).is_some()
+                    || crate::bag_use::pp_restore(&item).is_some();
+                if is_pp {
+                    self.item_move = Some((item, cursor, 0));
+                } else {
+                    self.apply_medicine(pokedex, &item, cursor);
+                }
             }
             return true;
         }
         false
+    }
+
+    /// `ItemUseCB_Medicine` (party_menu.c:4427-4462): the item is used on the
+    /// mon the cursor picked.  A refusal keeps the item *and* the party screen
+    /// (`gText_WontHaveEffect` in its band); a use spends the item, crawls the
+    /// box's HP (`Task_PartyMenuModifyHP`) and prints the restored-HP line
+    /// when the crawl lands.
+    fn apply_medicine(&mut self, pokedex: &Pokedex, item: &str, idx: usize) {
+        let growth = firered_data::Growth::load();
+        let outcome = if idx == 0 {
+            // The battle's live copy is what a slot-0 heal has to touch — and
+            // the live *status* lives in the battle's own mirror until the mon
+            // switches out, so it is written onto the copy before the shared
+            // table reads it (otherwise a FULL_HEAL would refuse to cure what
+            // the battle itself inflicted).
+            let mut mon = self.player.clone();
+            mon.status = status_option(self.player_status);
+            let before = mon.hp;
+            let out = crate::bag_use::apply_item_to_pokemon(item, &mut mon, &growth, pokedex);
+            if matches!(out, crate::bag_use::ItemApplyOutcome::Used { .. }) {
+                self.player = mon;
+                self.player_status =
+                    self.player.status.clone().unwrap_or(StatusCondition::None);
+            }
+            (out, before, idx)
+        } else {
+            let Some(mon) = self.party.get_mut(idx) else { return };
+            let before = mon.hp;
+            let out = crate::bag_use::apply_item_to_pokemon(item, mon, &growth, pokedex);
+            (out, before, idx)
+        };
+        let (outcome, before, idx) = outcome;
+        match outcome {
+            crate::bag_use::ItemApplyOutcome::Used { message, consume, .. } => {
+                if consume && !self.bag.take(item) {
+                    return;
+                }
+                let after = if idx == 0 { self.player.hp } else { self.party[idx].hp };
+                // The crawl starts from the *old* HP the box was showing, not
+                // from the value the effect already wrote (`PartyMenuModifyHP`
+                // is handed the healed mon and walks the box to it).
+                if after != before {
+                    if let Some(m) = self.party.get_mut(idx) {
+                        m.hp = before;
+                    }
+                    if idx == 0 {
+                        self.player.hp = before;
+                    }
+                    self.item_party_hp = Some((idx, before, after, after.abs_diff(before)));
+                } else {
+                    self.item_party = None;
+                    self.item_party_line = Some(message);
+                    self.item_party_used = true;
+                }
+            }
+            crate::bag_use::ItemApplyOutcome::NoEffect { .. } => {
+                self.item_party_line = Some("It won't have any effect.".into());
+                self.item_party_used = false;
+            }
+            crate::bag_use::ItemApplyOutcome::OpenMoveChoice { item } => {
+                self.item_move = Some((item, idx, 0));
+            }
+            _ => {
+                self.item_party_line = Some("It won't have any effect.".into());
+            }
+        }
+    }
+
+    /// One frame of the party screen's HP crawl (`Task_PartyMenuModifyHP`):
+    /// the box's HP moves one point and the mon is written with it, and the
+    /// crawl lands on the target — where the restored-HP line goes up.
+    fn tick_item_party_hp(&mut self) {
+        let Some((slot, shown, target, recovered)) = self.item_party_hp else { return };
+        let next = if shown < target {
+            shown.saturating_add(1)
+        } else {
+            shown.saturating_sub(1)
+        };
+        if let Some(m) = self.party.get_mut(slot) {
+            m.hp = next;
+        }
+        if slot == 0 {
+            self.player.hp = next;
+        }
+        if next == target {
+            self.item_party_hp = None;
+            let name = self
+                .party
+                .get(slot)
+                .map(|m| m.display_name().to_string())
+                .unwrap_or_default();
+            self.item_party_line = Some(format!(
+                "{name}'s HP was restored\nby {recovered} point(s)."
+            ));
+            self.item_party_used = true;
+        } else {
+            self.item_party_hp = Some((slot, next, target, recovered));
+        }
     }
 
     /// The move chooser's A press: apply the PP item to that move
@@ -12538,62 +12691,18 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             return;
         }
 
-        // ---- Medicine family: route through the shared effect table
-        // (crate::bag_use) so battle and overworld semantics match.
-        // Failures NEVER consume (the original checks no-effect before
-        // RemoveBagItem). ----
-        let growth = firered_data::Growth::load();
-        let dex = Pokedex::load();
-        let mut mon = self.player.clone();
-        // The battle mirror carries the live status (a status caught mid-fight
-        // never reaches the party row until the mon switches out), so it is
-        // written onto the copy before the shared table reads it — otherwise a
-        // FULL_HEAL would refuse to cure what the battle itself inflicted.
-        mon.status = status_option(self.player_status);
-        let old_hp = mon.hp;
-        let outcome = crate::bag_use::apply_item_to_pokemon(name, &mut mon, &growth, &dex);
-        match outcome {
-            crate::bag_use::ItemApplyOutcome::Used { message, consume, sfx } => {
-                if consume && !self.bag.take(name) {
-                    return;
-                }
-                self.player = mon;
-                // Sync the battle-side status mirror.
-                self.player_status = self.player.status.clone().unwrap_or(StatusCondition::None);
-                let sfx = sfx.unwrap_or(crate::bag_use::ItemUseSfx::UseItem);
-                self.message = vec![
-                    format!("{} used\n{}!", self.player.display_name(), name),
-                    message,
-                ];
-                // HP scroll: the bar crawls from the old value to the new
-                // one (MoveHPBar, battle_interface.c). The fixed-amount
-                // clamp lives in the effect table already.
-                if crate::bag_use::hp_heal(name).is_some() && self.player.hp != old_hp {
-                    self.hp_anim = Some((false, old_hp as i32, self.player.hp));
-                }
-                let _ = sfx;
-                self.item_turn_to_enemy();
-            }
-            crate::bag_use::ItemApplyOutcome::NoEffect { message } => {
-                // gText_WontHaveEffect — the item stays in the bag.
-                let lines: Vec<String> = message.split('\n').map(|l| l.to_string()).collect();
-                self.message = lines;
-            }
-            crate::bag_use::ItemApplyOutcome::OpenMoveChoice { item } => {
-                // The PP items open the party menu and then the move chooser
-                // (`BattleUseFunc_Ether` → `ItemUseCB_TryRestorePP`,
-                // party_menu.c:4591-4616): the mon first, then "Restore which
-                // move?". B backs out of either without consuming.
-                self.item_party = Some((item, 0, 0));
-                self.item_move = None;
-            }
-            crate::bag_use::ItemApplyOutcome::NeedsMoveReplace { .. }
-            | crate::bag_use::ItemApplyOutcome::EvolutionPending { .. } => {
-                // The battle bag does not open overworld-only flows; the
-                // item is left untouched.
-                self.message = vec!["It won't have any".into(), "effect.".into()];
-            }
-        }
+        // ---- Medicine family: the battle bag hands over to the party menu
+        // (`BattleUseFunc_Medicine` → `ItemUse_SwitchToPartyMenuInBattle` →
+        // `EnterPartyFromItemMenuInBattle`, item_use.c:800-810,
+        // party_menu.c:5875-5900) and the effect runs when the mon is picked
+        // (`ItemUseCB_Medicine`, party_menu.c:4427-4462) — the shared effect
+        // table (crate::bag_use) is what `apply_medicine` calls, so battle and
+        // overworld semantics stay the same, and a refusal never consumes
+        // (the original checks no-effect before `RemoveBagItem`). ----
+        self.item_party = Some((name.to_string(), 0, 0));
+        self.item_move = None;
+        self.item_party_line = None;
+        self.item_party_hp = None;
     }
 
     /// Advance the HP-bar scroll one step (MoveHPBar: the bar crawls a
@@ -13233,6 +13342,10 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                     } else {
                         firered_data::party_menu::RESTORE_WHICH_MOVE.to_string()
                     }
+                } else if let Some(line) = &self.item_party_line {
+                    // The item's own result line (`Task_DisplayHPRestoredMessage`
+                    // and the refusal both print in this band).
+                    line.clone()
                 } else {
                     firered_data::party_menu::USE_ON_WHICH_MON.to_string()
                 };
@@ -31481,8 +31594,16 @@ mod tests {
         let mut b = Battle::new(&d, party, "RATTATA", 5, 2);
         b.bag.add("POTION", 1); // starter bag already holds 3
         b.use_item("POTION");
+        // M868: the battle bag now hands over to the party menu (the mon is
+        // picked there) and the refusal lands in *its* band.
+        assert!(b.item_party.is_some(), "the party screen opens first");
+        b.item_party_line = None;
+        b.apply_medicine(&d, "POTION", 0);
         assert_eq!(b.bag.count("POTION"), 4, "no-effect keeps the item");
-        assert_eq!(b.message.join(" "), "It won't have any effect.");
+        assert_eq!(
+            b.item_party_line.as_deref(),
+            Some("It won't have any effect.")
+        );
     }
 
     /// The escape message follows the shake count table
@@ -31587,9 +31708,55 @@ mod tests {
             b.player_status = status;
             b.bag.add("FULL_HEAL", 1);
             b.use_item("FULL_HEAL");
+            // M868: the party screen takes the mon first, then the item's own
+            // function runs (`ItemUseCB_Medicine`).
+            assert!(b.item_party.is_some(), "the party screen opens");
+            b.apply_medicine(&d, "FULL_HEAL", 0);
             assert_eq!(b.bag.count("FULL_HEAL"), 0, "consumed for {status:?}");
             assert_eq!(b.player_status, StatusCondition::None, "{status:?}");
+            assert!(
+                b.item_party_line.is_some() || b.item_party.is_none(),
+                "the screen leaves once its line is up"
+            );
         }
+    }
+
+    /// M868: the party screen's heal — `PartyMenuModifyHP`'s own beat (one
+    /// point a frame, the mon written as it goes, party_menu.c:1674-1690) and
+    /// the line that follows it (`Task_DisplayHPRestoredMessage`,
+    /// :4525-4537).  A spent item's line waits for a press and then hands the
+    /// turn over; a refusal's line just clears (the test above).
+    #[test]
+    fn the_party_screens_heal_crawls_a_point_a_frame() {
+        let d = dex();
+        let party = vec![Mon::new(&d, "CHARMANDER", 10, &["SCRATCH"])];
+        let mut b = Battle::new(&d, party, "RATTATA", 5, 2);
+        b.player.hp = 8;
+        b.party[0].hp = 8;
+        b.bag.add("SUPER_POTION", 1);
+        b.use_item("SUPER_POTION");
+        assert!(b.item_party.is_some(), "the party screen takes the mon first");
+        b.apply_medicine(&d, "SUPER_POTION", 0);
+        // A SUPER POTION heals 50, so 8 HP walks to this Lv10 CHARMANDER's
+        // 27 max: 19 points.
+        assert_eq!(
+            b.item_party_hp.map(|(_, shown, target, n)| (shown, target, n)),
+            Some((8, 27, 19))
+        );
+        for i in 1..19 {
+            b.tick_item_party_hp();
+            assert_eq!(b.party[0].hp, 8 + i, "one point a frame");
+            assert_eq!(b.player.hp, 8 + i, "and the battle's copy with it");
+            assert!(b.item_party_line.is_none(), "the line waits for the landing");
+        }
+        b.tick_item_party_hp();
+        assert_eq!(b.party[0].hp, 27, "it lands on the max");
+        assert!(b.item_party_hp.is_none());
+        assert_eq!(
+            b.item_party_line.as_deref(),
+            Some("CHARMANDER's HP was restored\nby 19 point(s).")
+        );
+        assert!(b.item_party_used, "a press after it closes the screen");
     }
 
     /// Ether opens the move chooser in battle too; picking a slot

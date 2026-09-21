@@ -1,0 +1,14 @@
+== M860 常规电池 ==
+输出目录: /tmp/m868-play3
+阶段: 1 个，预计 8 分 30 秒
+（main_menu_compare --rom-sav /private/tmp/m851b/rom.sav）
+
+playthrough        PASS     692s  主线里程碑通关（13/13）
+
+== 汇总 ==
+阶段              结果      耗时  说明
+playthrough        PASS     692s  主线里程碑通关（13/13）
+
+总时长 11 分 32 秒
+PASS: 全部阶段通过（证据在 /tmp/m868-play3/）
+PLAY_EXIT=0
