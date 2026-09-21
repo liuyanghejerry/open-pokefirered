@@ -76,6 +76,16 @@ Scenes (stable, NPC-free):
       typewriter finish; the sprite frames and the cursor's bob ride the
       32-frame capture window (`ANIMATED_SCENES` docks them).
 
+  evolution  the evolution cutscene's closing page (M863): the field BAG's
+      RARE CANDY on a party mon one level below its evolution (the ROM drives
+      the whole party-menu chain — "grew to LV. 16!", the stat pages — and the
+      scene's own spin; the port's bag goes straight into the scene). The
+      capture is the page the scene ends on: the PLAIN battle terrain at the
+      scene's own BG3 scroll, the new form's front picture and the message box
+      printing "Congratulations! Your {nick} evolved into {species}!" with the
+      printer's waiting cursor bobbing (so the comparison docks the cursor's
+      phase).
+
 Comparison: both frames are quantized to GBA 5-bit color per channel and
 compared exactly; an offset search (±8 px) separates camera drift from
 real diffs; a bounding box localizes them. Calibration (all must pass for
@@ -104,7 +114,8 @@ ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
 SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
-         "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen"]
+         "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
+         "evolution"]
 # The move-animation scene's anchor: the running script's own frame (see
 # rom_move_anim_scene_lines). Frame 12 of SCRATCH is mid-lunge on the ROM —
 # the slash sprite and the attacker's displacement are both up.
@@ -167,7 +178,7 @@ ANIMATED_SCENES = {"pallet_outdoor", "double_battle", "field_dialogue",
                    "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_atoz",
                    "pokedex_habitat",
                    "field_sign", "intro_oak", "intro_pikachu", "map_banner",
-                   "naming_screen"}
+                   "naming_screen", "evolution"}
 # How many phase frames a scene may capture (the comparison walks this many
 # and skips the ones the scene did not record).
 ANIMATED_FRAMES = 32
@@ -1320,6 +1331,40 @@ def rom_summary_moves_info_scene_lines(state, png, png_stability):
     ]
 
 
+def rom_evolution_scene_lines(state, png):
+    """The evolution cutscene's closing page (M863). The ROM has no way to
+    start one from the field but the BAG, so the drive is that whole chain:
+    park the lab starter one level below CHARMELEON (the `set_level` fixture —
+    CHARMANDER's MEDIUM_SLOW curve puts level 15 at 2035 exp), drop a RARE
+    CANDY in the ITEMS pocket, and walk START -> BAG -> the item's USE -> the
+    party chooser -> slot 0. The item's own pages follow ("CHARMANDER grew to
+    LV. 16!", the two stat pages) and then the scene itself: the "What? …
+    is evolving!" page, the spin (the moving background and the sparkles) and
+    the closing page the capture wants — the terrain back at the scene's own
+    BG3 scroll, the new form's picture and the box printing
+    "Congratulations! …" with its waiting cursor up.
+
+    Frame anchors measured with tools/mgba/evolution_probe.lua: the item lands
+    on the chooser's press + 300…540 (the stat pages), the scene's page fades
+    in about 550 frames after that, and the line is fully typed 240 frames
+    later, so the shot waits 1000 past the last press."""
+    return [
+        "load " + str(state),
+        "wait 30",
+        "set_level 0 15 2035",      # one level below CHARMELEON's 16
+        "bag_item 68 1",            # ITEM_RARE_CANDY (src/data/items.h)
+        "wait 4",
+        "hold START 4", "wait 90",  # the START menu (its cursor sits on POKéMON)
+        "hold DOWN 4", "wait 30",   # POKéMON -> BAG
+        "hold A 4", "wait 120",     # the bag page, ITEMS pocket, row 0
+        "hold A 4", "wait 90",      # USE -> the party chooser
+        "hold A 4", "wait 300",     # slot 0: the candy lands, "grew to LV. 16!"
+        *[x for _ in range(8) for x in ("hold A 4", "wait 240")],
+        "wait 1000",                # the page: the line typed, the cursor up
+        "shot " + str(png),
+    ]
+
+
 def rom_summary_flip_scene_lines(state, shots, frames=SEQUENCE_FRAMES):
     """The INFO page's drive, then one RIGHT press and a shot per frame — the
     page flip (`PokeSum_FlipPages`) runs its own frames and the incoming page
@@ -1515,6 +1560,9 @@ def rom_scene(work, shots, scene, mgba):
             "wait 180",
             "shot " + str(png),
         ], f"rom_{scene}", mgba)
+    elif scene == "evolution":
+        run_rom_script(work, rom_evolution_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", png), f"rom_{scene}", mgba)
     elif scene == "battle_oaks_lab_rival":
         run_rom_script(work, rom_battle_scene_lines(
             state, png, shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
@@ -2709,6 +2757,74 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             for _ in range(4):
                 g.tap("b")
             g.step(20)
+        if "evolution" in scenes:
+            # The evolution cutscene's closing page (M863), built the same way
+            # the ROM's own drive builds it: the bag's RARE CANDY on a party
+            # mon one level below its evolution. The mon is the ROM savestate's
+            # own lab starter (`rust_walk_into_rival_battle`'s CHARMANDER, given
+            # at level 15 with the MEDIUM_SLOW band's 2035 exp rather than 6),
+            # and the bag is walked like the `bag_open` scene: START, seven ups
+            # and two downs onto BAG, then the pocket's row, its context menu
+            # and USE. The ROM shows a party chooser there ("Use on which
+            # POKéMON?"); the port's does the same, and the press on slot 0
+            # lands the candy and opens the scene. What the two sides differ
+            # on is everything the ROM prints *before* the scene (the level-up
+            # pages, which the port's bag use does not model): the scene's own
+            # pages are the port's phase 0 pre-text, the spin, and the page
+            # this scene captures.
+            if not booted:
+                m01_boot(g)
+                booted = True
+            g.cmd(cmd="warp", map="PalletTown_PlayersHouse_2F", x=6, y=7)
+            g.step(30)
+            g.cmd(cmd="give_pokemon", species="CHARMANDER", level=15, exp=2035,
+                  ivs=[22, 5, 15, 20, 20, 17], ot_name="AAAAAAA",
+                  met_place="PALLET TOWN", met_level=5, ot_id=11291)
+            g.step(6)
+            g.cmd(cmd="give_item", item="RARE_CANDY", qty=1)
+            g.step(6)
+            g.d.press("start")
+            g.wait("menu_open", 600)
+            g.step(30)
+            for _ in range(7):
+                g.d.press("up")
+                g.step(6)
+            for _ in range(2):
+                g.d.press("down")
+                g.step(10)
+            g.d.press("a")           # BAG
+            g.step(60)
+            g.d.press("a")           # the row's context menu
+            g.step(30)
+            g.d.press("a")           # its first row: USE
+            g.step(40)
+            for _ in range(8):       # the chooser: slot 0 is the cursor
+                st = g.st()
+                if st["mode"] == "evolution":
+                    break
+                g.d.press("a")
+                g.step(30)
+            # The scene's own frames: the pre-text page, the spin (which
+            # auto-confirms), and the closing page's printer (57 glyphs at
+            # four frames each, then the cursor). Step to the page's own
+            # waiting cursor rather than counting the frames.
+            for _ in range(400):
+                evo = g.st().get("evo") or {}
+                if evo.get("phase") == 2 and evo.get("waiting"):
+                    break
+                g.step(6)
+            evo = g.st().get("evo") or {}
+            require(evo.get("phase") == 2, f"the closing page never came up: {evo}")
+            require(evo.get("to") == "CHARMELEON", f"the wrong evolution: {evo}")
+            # One capture per frame of the cursor's own bob (nine-frame
+            # phases), so the comparison can dock it.
+            for i in range(ANIMATED_FRAMES):
+                png = shots / f"ours_evolution_f{i:02d}.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs.setdefault("evolution", png)
+                pngs[f"evolution_f{i:02d}"] = png
+                if i + 1 < ANIMATED_FRAMES:
+                    g.step(2)
         if "map_banner" in scenes:
             # The map-name popup (M628): the ROM's savestate is the popup held
             # open over Pallet Town, the player on the doorstep tile the entry
@@ -3020,11 +3136,15 @@ def main():
     #                    overworld but the input goes to the battle menu
     #                    (measured: field_dialogue's first capture came back a
     #                    battle screen).
+    #   evolution        spends a candy and evolves the party's lead, and the
+    #                    shared server's party is what every earlier scene's
+    #                    drive was built around (`give_pokemon` alone would
+    #                    leave the extra mon behind for the scenes after it).
     # Each gets its own server/save.
     own_run = [sc for sc in ("battle_intro", "mail_read_text", "double_battle",
                              "field_dialogue", "field_sign", "field_furniture",
                              "intro_oak", "starter_yesno", "map_banner",
-                             "save_prompt", "naming_screen")
+                             "save_prompt", "naming_screen", "evolution")
                if sc in scenes]
     other = [sc for sc in scenes if sc not in own_run]
     ours_pngs = rust_scenes(work, shots, other) if other else {}

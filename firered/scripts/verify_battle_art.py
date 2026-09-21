@@ -64,8 +64,14 @@ def jasc(path):
     return [tuple(int(v) for v in lines[3 + i].split()) for i in range(count)]
 
 
-def compose(ref, gfx_dir, pal_rel):
-    """240x160 RGB of one battle background (PIL-image path)."""
+def compose(ref, gfx_dir, pal_rel, hofs=0):
+    """240x160 RGB of one battle background (PIL-image path).
+
+    `hofs` is the layer's own horizontal scroll in pixels: the terrain maps are
+    64x32 tiles (`gBattleBgTemplates`' BG3 screen size), so a scroll walks into
+    the map's *second* screen block rather than wrapping at 240 px. The
+    evolution scene runs BG3 at `gBattle_BG3_X = 256` (src/evolution_scene.c:238)
+    and its page is that view."""
     base = ref / "graphics" / "battle_terrain" / gfx_dir
     source = Image.open(base / "terrain.png")
     sheet = source.convert("RGB")  # indices resolved later from tobytes()
@@ -76,6 +82,9 @@ def compose(ref, gfx_dir, pal_rel):
         ref / "graphics" / "battle_interface" / "textbox2.pal"
     )
     tilemap = (base / "terrain.bin").read_bytes()
+    # 4096 bytes = the 64x32 screen's two 32x32 screen blocks, one after the
+    # other (`terrain.bin`'s own layout); a shorter file is a single block.
+    blocks = max(1, len(tilemap) // 0x800)
 
     def pixel(tile, gx, gy):
         tx, ty = tile % tiles_w, tile // tiles_w
@@ -85,17 +94,33 @@ def compose(ref, gfx_dir, pal_rel):
     px = out.load()
     for ty in range(SCREEN_H // TILE):
         for tx in range(SCREEN_W // TILE):
-            e = int.from_bytes(tilemap[(ty * 32 + tx) * 2 : (ty * 32 + tx) * 2 + 2], "little")
+            col = (tx * TILE + hofs) // TILE
+            blk, c = divmod(col, 32)
+            off = (blk % blocks) * 0x800 + (ty * 32 + c % 32) * 2
+            e = int.from_bytes(tilemap[off : off + 2], "little")
             tile, hf, vf, bank = e & 0x3FF, e & 0x400, e & 0x800, (e >> 12) & 0xF
             colors = pal[(bank - 2) * 16 : (bank - 1) * 16] if bank >= 2 else textbox[bank * 16 : (bank + 1) * 16]
             for y in range(TILE):
                 for x in range(TILE):
-                    gx = TILE - 1 - x if hf else x
+                    sx, sy = tx * TILE + x + hofs, ty * TILE + y
+                    gx = TILE - 1 - sx % TILE if hf else sx % TILE
                     gy = TILE - 1 - y if vf else y
                     pi = pixel(tile, gx, gy)
                     px[tx * TILE + x, ty * TILE + y] = colors[pi] if pi else (0, 0, 0)
     del sheet
     return out
+
+
+# The same backgrounds at a layer scroll the *screen* shows somewhere other than
+# (0, 0) — (asset name, tile dir, palette path, horizontal scroll).
+TERRAIN_VIEWS = [
+    # The evolution cutscene's page: `EvolutionScene` forces
+    # `gBattleTerrain = BATTLE_TERRAIN_PLAIN` and sets `gBattle_BG3_X = 256`
+    # (src/evolution_scene.c:238), and `RestoreBgAfterAnim` leaves BG3 at that
+    # scroll — so the page is the plain terrain seen 256 px in, over the map's
+    # second screen block.
+    ("plain_evolution", "building", "indoor/plain.pal", 256),
+]
 
 
 # src/battle_interface.c names the element strips in gBattleInterface_Gfx by
@@ -390,8 +415,9 @@ def main():
 
     # ── backgrounds ──
     index = json.loads((ASSETS / "battle_terrain" / "index.json").read_text())["terrains"]
-    if sorted(index) != sorted(name for name, _, _ in TERRAINS):
-        diffs.append(f"index.json terrain set {sorted(index)} != {sorted(n for n, _, _ in TERRAINS)}")
+    known = sorted(name for name, _, _ in TERRAINS)
+    if sorted(n for n in index if n in known) != known:
+        diffs.append(f"index.json terrain set {sorted(index)} != {known}")
     for name, gfx_dir, pal_rel in TERRAINS:
         want = (ASSETS / "battle_terrain" / f"{name}.bin").read_bytes()
         img = compose(ref, gfx_dir, pal_rel)
@@ -410,6 +436,19 @@ def main():
                 f"{name}.bin: {sum(1 for i in range(0, len(want), 4) if bytes(got[i:i+3]) != want[i:i+3])} px differ"
                 f" (first at {px % SCREEN_W},{px // SCREEN_W})"
             )
+    # …and the same art at the layer scrolls a screen of its own displays it at.
+    for name, gfx_dir, pal_rel, hofs in TERRAIN_VIEWS:
+        want = (ASSETS / "battle_terrain" / f"{name}.bin").read_bytes()
+        img = compose(ref, gfx_dir, pal_rel, hofs=hofs)
+        got = bytearray()
+        for y in range(SCREEN_H):
+            for x in range(SCREEN_W):
+                r, g, b = img.getpixel((x, y))
+                got += bytes((r, g, b, 255))
+        n = sum(1 for i in range(0, len(want), 4) if bytes(got[i : i + 3]) != want[i : i + 3])
+        print(f"{name}: bg scroll {hofs} ({n} px differ)")
+        if bytes(got) != want:
+            diffs.append(f"{name}.bin: {n} px differ at scroll {hofs}")
 
     # ── trainer portraits ──
     pics = json.loads((ASSETS / "trainer_pics" / "index.json").read_text())["pics"]

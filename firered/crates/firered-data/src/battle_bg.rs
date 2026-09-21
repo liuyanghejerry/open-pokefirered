@@ -112,6 +112,16 @@ pub fn battle_terrain_image(name: &str) -> Option<&'static BattleTerrainImage> {
     BATTLE_TERRAIN_IMAGES.iter().find(|t| t.name == name)
 }
 
+/// The evolution cutscene's own view of `BATTLE_TERRAIN_PLAIN` (M863): the
+/// scene forces that terrain on itself and sets `gBattle_BG3_X = 256`
+/// (src/evolution_scene.c:238, and `RestoreBgAfterAnim` never resets BG3), so
+/// its page shows the map's *second* screen block — the half the battle view's
+/// 240-px asset never reaches. Composed by scripts/verify_battle_art.py's
+/// `compose(..., hofs=256)` and verified against the decomp byte for byte.
+pub fn evolution_terrain() -> &'static [u8] {
+    include_bytes!("../../../assets/battle_terrain/plain_evolution.bin")
+}
+
 /// A trainer battle portrait by `TRAINER_PIC_*` name.
 pub fn trainer_pic(name: &str) -> Option<&'static TrainerPicImage> {
     TRAINER_PIC_IMAGES.iter().find(|p| p.name == name)
