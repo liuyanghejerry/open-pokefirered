@@ -62,12 +62,16 @@ from pathlib import Path
 
 from PIL import Image
 
-from frlg import ROOT
+from frlg import MGBA_HEADLESS, ROOT, ensure_mgba
 
 ROM_FILE = ROOT.parent / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
-MGBA = Path("/tmp/mgba-headless")
+# 默认值；`main()` 里会过一遍 `frlg.ensure_mgba()`（缺了就照
+# tools/mgba/headless.c 现编，编不出来报错退出）。
+MGBA = MGBA_HEADLESS
 CAPTURE_LUA = ROOT / "tools" / "mgba" / "field_move_probe.lua"
 DEFAULT_STATE = Path("/private/tmp/vo-m698b/states/mail_text.ss1")
+# 这一页的那份 savestate：`visual_oracle.ensure_rom_state` 认这个名字。
+STATE_NAME = "mail_text.ss1"
 PORT_DIR = Path("/tmp/m848")
 
 # The beats both drives share, in order: (tag, gated?).
@@ -141,10 +145,10 @@ def q(img):
     return img.convert("RGB").point(lambda v: (v >> 3) << 3)
 
 
-def rom_capture(state: Path, out: Path) -> None:
+def rom_capture(mgba: Path, state: Path, out: Path) -> None:
     env = dict(os.environ, M848_MODE="capture", M848_OUT=str(out),
                M848_STATE=str(state))
-    subprocess.run([str(MGBA), str(ROM_FILE), str(CAPTURE_LUA)],
+    subprocess.run([str(mgba), str(ROM_FILE), str(CAPTURE_LUA)],
                    cwd=str(ROOT / "tools" / "mgba"), check=True,
                    capture_output=True, timeout=1800, env=env)
 
@@ -267,6 +271,8 @@ def main() -> int:
                     help="an existing ROM capture tree to read (default: capture)")
     ap.add_argument("--no-rom", action="store_true",
                     help="use the capture already under --output")
+    ap.add_argument("--mgba", type=Path, default=None,
+                    help="mGBA headless 驱动（默认 /tmp/mgba-headless，缺了就现编）")
     args = ap.parse_args()
 
     globals()["PORT_DIR"] = args.output
@@ -278,8 +284,13 @@ def main() -> int:
             for f in rom_dir.glob("*.png"):
                 f.unlink()
         rom_dir.mkdir(parents=True, exist_ok=True)
-        print(f"ROM: capturing from {args.state} (tools/mgba/field_move_probe.lua)")
-        rom_capture(args.state, rom_dir)
+        mgba = ensure_mgba(args.mgba)
+        # 缺 savestate 就自己造（visual_oracle 的 setup 驱动，~90 秒，之后走缓存）。
+        from visual_oracle import ensure_rom_state
+        state = ensure_rom_state(STATE_NAME, args.state, mgba,
+                                 out_dir=args.output)
+        print(f"ROM: capturing from {state} (tools/mgba/field_move_probe.lua)")
+        rom_capture(mgba, state, rom_dir)
     print(f"port: dumping {PORT_DIR} frames (field_move_frame_dump)")
     dump_port_frames(PORT_DIR)
 

@@ -40,6 +40,14 @@ local OUT = os.getenv("M863_OUT") or "/tmp/m863-rom/rom.tsv"
 local FROM = tonumber(os.getenv("M863_FROM") or "0")
 local FRAMES = tonumber(os.getenv("M863_FRAMES") or "600")
 local SHOT_EVERY = tonumber(os.getenv("M863_SHOT_EVERY") or "1")
+-- M871: the shot window.  `SHOT_FROM`/`SHOT_TO` bound *which* frames get a PNG
+-- (0 = unbounded).  The comparison only reads the cutscene's own frames
+-- (22141 onward), and the menu walk before them costs thousands of
+-- screenshots — a self-capture with `M863_SHOT_FROM=22139` takes ~30 seconds
+-- instead of the old ~15 minutes, with the same frames (the emulation is
+-- unchanged; only the PNGs are skipped).
+local SHOT_FROM = tonumber(os.getenv("M863_SHOT_FROM") or "0")
+local SHOT_TO = tonumber(os.getenv("M863_SHOT_TO") or "0")
 local DRIVE = os.getenv("M863_DRIVE") or "candy"
 local LEVEL = tonumber(os.getenv("M863_LEVEL") or "15")
 local EXP = tonumber(os.getenv("M863_EXP") or "2035")
@@ -60,10 +68,14 @@ local function s16(v) if v >= 0x8000 then return v - 0x10000 end return v end
 
 -- Every SHOT_EVERYth frame of the whole run lands in DIR as a PNG (the drive
 -- included), so an exploratory pass can trace where the menu walk went.
+-- `M863_SHOT_FROM`/`M863_SHOT_TO` (M871) bound the window; the frames in
+-- between still run, they just are not written out.
 local shots = 0
 local function take_shot()
-  if DIR ~= "" and shots % SHOT_EVERY == 0 then
-    emu:screenshot(string.format("%s/f%05d.png", DIR, emu:currentFrame()))
+  local f = emu:currentFrame()
+  if DIR ~= "" and shots % SHOT_EVERY == 0
+     and f >= SHOT_FROM and (SHOT_TO == 0 or f <= SHOT_TO) then
+    emu:screenshot(string.format("%s/f%05d.png", DIR, f))
   end
   shots = shots + 1
 end

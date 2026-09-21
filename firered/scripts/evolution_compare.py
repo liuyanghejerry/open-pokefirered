@@ -48,29 +48,59 @@ notes carry the equivalence check). A clean run is ~1 minute, the dump test
 included.
 
 The ROM's frames are a *dependency*: `--rom` defaults to `/tmp/m863-rom`
-(the M863/M864 probe run's PNGs). Nothing re-captures them — a missing
-directory is an error, not a skip:
+(the M863/M864 probe run's PNGs). M871 made that dependency satisfyable from
+inside the script: `--capture` runs the probe itself into `--rom` (the drive's
+savestate comes from `visual_oracle.ensure_rom_state`, and the probe's own
+`M863_SHOT_FROM` keeps it to ~30 seconds by only writing the frames the
+comparison reads). Without `--capture`, a missing directory is an error, not a
+skip — the message carries the exact probe command:
 
-  M863_STATE=… M863_DIR=… M863_POST_A=8 … /tmp/mgba-headless <rom.gba> \
-      tools/mgba/evolution_probe.lua        # cwd = tools/mgba, ~15 minutes
+  python3 scripts/evolution_compare.py --capture --rom /tmp/m863-rom
+
+  # what --capture runs, by hand (cwd = tools/mgba):
+  M863_STATE=/tmp/vo-states/states/battle_oaks_lab_rival.ss1 \
+  M863_DIR=/tmp/m863-rom M863_OUT=/tmp/m863-rom/rom.tsv \
+  M863_FRAMES=24010 M863_SHOT_EVERY=1 M863_POST_A=8 \
+  M863_SHOT_FROM=22139 M863_SHOT_TO=24010 \
+  /tmp/mgba-headless /tmp/m863-rom/rom.gba evolution_probe.lua
+
+The battery passes `--capture` (M871): a machine whose `/tmp` has never held
+the probe's frames pays ~30 s for the probe the first time (the shot window
+keeps it from writing the menu walk's thousands of PNGs) and reads the cache
+afterwards.
 
 Usage:
   python3 scripts/evolution_compare.py [--rom /tmp/m863-rom] [--out /tmp/m864]
-                                      [--skip-dump]
+                                      [--skip-dump] [--capture]
 Exit 1 when a gated segment misses (or the ROM frames are missing).
 """
 import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 from PIL import Image
 
+from frlg import MGBA_HEADLESS, ensure_mgba
+
 ROOT = Path(__file__).resolve().parent.parent
+ROM_BIN = ROOT.parent / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 q = lambda im: im.point(lambda v: (v >> 3) << 3)
+
+# The probe run's own window (M863/M864).  Its script first walks the menu
+# (state load at frame ~20208, drive to ~23084 — the eight POST_A presses), then
+# loops a frame count the caller picks.  The comparison's own frames run
+# 22141..24000, so `--capture` needs a tail long enough to pass 24000 and no
+# shot outside the window it reads (M871 added M863_SHOT_FROM/TO for that:
+# without them every frame of the menu walk got a PNG, which is where the old
+# ~15 minutes went).
+PROBE_TAIL_FRAMES = 1500                 # the drive ends ~22844 → ~24344, past 24000
+PROBE_SHOT_FROM = 22139                  # ROM_FADE_IN - 2 (a frame of margin)
+PROBE_SHOT_TO = 24010                    # ROM_CLOSING + 10
 
 # The ROM's own frame numbers for each segment (tools/mgba/evolution_probe.lua's
 # run, docs/regression-m864/rom_ledger.txt).
@@ -199,6 +229,45 @@ def best_match(rom_bytes, out, lo, hi, cache, mask=None):
     return best
 
 
+def probe_capture(mgba: Path, state: Path, rom_dir: Path, tail_frames: int,
+                  log=print) -> None:
+    """跑一次 M863/M864 探针，把这一场进化过场的逐帧 PNG 抓进 `rom_dir`。
+
+    探针的驱动没变：它从 `battle_oaks_lab_rival.ss1` 起，`set_level 0 15 2035`
+    + 一颗 RARE CANDY 触发，然后按绝对帧号写 `f%05d.png`。M871 加的那两个开关
+    只收窄**截图窗口**（`M863_SHOT_FROM/TO`）—— 窗口外的帧照样跑（驱动的时间轴
+    不能动），只是不落盘，所以一次自抓是 ~30 秒而不是十几分钟。"""
+    rom_dir.mkdir(parents=True, exist_ok=True)
+    rom_copy = rom_dir / "rom.gba"
+    if not rom_copy.exists():
+        shutil.copy(ROM_BIN, rom_copy)
+    env = dict(os.environ,
+               M863_STATE=str(state), M863_DIR=str(rom_dir),
+               M863_OUT=str(rom_dir / "rom.tsv"), M863_FRAMES=str(tail_frames),
+               M863_SHOT_EVERY="1", M863_POST_A="8",
+               M863_SHOT_FROM=str(PROBE_SHOT_FROM),
+               M863_SHOT_TO=str(PROBE_SHOT_TO))
+    log(f"[capture] 抓 ROM 逐帧 PNG 进 {rom_dir}（M863 探针，约半分钟）…")
+    subprocess.run([str(mgba), str(rom_copy), "evolution_probe.lua"],
+                   cwd=str(ROOT / "tools" / "mgba"), check=True,
+                   capture_output=True, timeout=3600, env=env)
+    got = sorted(int(p.stem[1:]) for p in rom_dir.glob("f*.png"))
+    log(f"[capture] {len(got)} 帧（{got[0]}..{got[-1]}）" if got
+        else "[capture] 一帧都没抓到")
+
+
+def probe_command(mgba: Path, state: Path, rom_dir: Path,
+                  tail_frames: int) -> str:
+    """自抓那条命令的全文（报错时打给用户照抄）。"""
+    return (f"M863_STATE={state} M863_DIR={rom_dir} "
+            f"M863_OUT={rom_dir}/rom.tsv M863_FRAMES={tail_frames} "
+            f"M863_SHOT_EVERY=1 M863_POST_A=8 "
+            f"M863_SHOT_FROM={PROBE_SHOT_FROM} M863_SHOT_TO={PROBE_SHOT_TO} \\\n"
+            f"  {mgba} <rom copy> evolution_probe.lua     # cwd = tools/mgba\n"
+            f"或者直接：python3 scripts/evolution_compare.py --capture "
+            f"--rom {rom_dir}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--rom", type=Path, default=Path("/tmp/m863-rom"),
@@ -207,7 +276,42 @@ def main():
                     help="the port dump's directory")
     ap.add_argument("--skip-dump", action="store_true",
                     help="read an existing dump instead of re-running the test")
+    ap.add_argument("--capture", action="store_true",
+                    help="missing ROM frames: run the M863 probe into --rom "
+                         "(~30s with the probe's shot window, once) "
+                         "instead of erroring out")
+    ap.add_argument("--state", type=Path, default=None,
+                    help="the probe's savestate (default: "
+                         "visual_oracle.ensure_rom_state's cache/drive)")
+    ap.add_argument("--mgba", type=Path, default=None,
+                    help="mGBA headless 驱动（默认 /tmp/mgba-headless，缺了就现编）")
     args = ap.parse_args()
+
+    # The ROM side first: a missing capture is the one failure the caller can
+    # fix from here (`--capture`), and saying so before the port dump costs a
+    # minute less than saying it after.
+    have_rom_frames = args.rom.is_dir() and any(args.rom.glob("f*.png"))
+    if not have_rom_frames:
+        if not args.capture:
+            # M871: say exactly how to get them (the frames are the M863/M864
+            # probe's PNGs and nothing in this repo can conjure them without a
+            # mGBA run).
+            hint = Path(args.mgba) if args.mgba is not None else MGBA_HEADLESS
+            print(f"{args.rom} holds no ROM frames — the comparison needs the "
+                  f"M863/M864 probe's own PNGs.\n"
+                  f"Run it once (`--capture`, ~30 s) or point --rom at "
+                  f"an existing capture:\n\n"
+                  f"{probe_command(hint, '<state>', args.rom, PROBE_TAIL_FRAMES)}")
+            return 1
+        from visual_oracle import ensure_rom_state
+        mgba = ensure_mgba(args.mgba)
+        state = ensure_rom_state("battle_oaks_lab_rival.ss1", args.state, mgba,
+                                 out_dir=args.out)
+        probe_capture(mgba, state, args.rom, PROBE_TAIL_FRAMES)
+        if not args.rom.is_dir() or not any(args.rom.glob("f*.png")):
+            print(f"the probe run wrote no frames into {args.rom} — see "
+                  f"{args.rom}/rom.tsv")
+            return 1
 
     if not args.skip_dump:
         # The dump test writes into `--out` (the driver's own empty directory
@@ -219,10 +323,6 @@ def main():
              "evolution_anim_frame_dump"],
             cwd=str(ROOT), check=True, capture_output=True, timeout=1800, env=env,
         )
-    if not args.rom.is_dir() or not any(args.rom.glob("f*.png")):
-        print(f"{args.rom} holds no ROM frames — the comparison needs the "
-              f"probe run's PNGs (see the module docstring)")
-        return 1
     states = port_states(args.out)
     if not states:
         print(f"{args.out}/port.log is missing — run the dump test first")

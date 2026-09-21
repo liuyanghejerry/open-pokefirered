@@ -1,0 +1,18 @@
+== M860 常规电池 ==
+输出目录: /tmp/m871-fresh3
+阶段: 4 个，预计 6 分 50 秒
+
+level_up           PASS      40s  升级画面对照
+evolution          PASS      26s  进化过场逐帧对照（M864 全场景）
+dex                PASS      13s  图鉴登记对照
+field_move         PASS     298s  野外招式对照
+
+== 汇总 ==
+阶段              结果      耗时  说明
+level_up           PASS      40s  升级画面对照
+evolution          PASS      26s  进化过场逐帧对照（M864 全场景）
+dex                PASS      13s  图鉴登记对照
+field_move         PASS     298s  野外招式对照
+
+总时长 6 分 17 秒
+PASS: 全部阶段通过（证据在 /tmp/m871-fresh3/）
