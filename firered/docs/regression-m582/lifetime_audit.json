@@ -1,7 +1,7 @@
 {
   "meta": {
     "definition": "model_share = (frames - no_default_frames) / frames, where no_default_frames runs the same script with every fallback lifetime zeroed; per-template covered_frames zeroes that one fallback only",
-    "fallback_names": 368,
+    "fallback_names": 364,
     "model_dominated_gt50": 16,
     "moves_total": 356,
     "purpose": "how much of each move's planned duration is owned by the declared default lifetimes (un-ported sprite/task callbacks)"
@@ -323,13 +323,6 @@
       "no_default_frames": 36
     },
     {
-      "frames": 103,
-      "model_frames": 24,
-      "model_share": 0.233,
-      "move": "POISON_POWDER",
-      "no_default_frames": 79
-    },
-    {
       "frames": 89,
       "model_frames": 24,
       "model_share": 0.27,
@@ -428,13 +421,6 @@
       "no_default_frames": 44
     },
     {
-      "frames": 100,
-      "model_frames": 24,
-      "model_share": 0.24,
-      "move": "SLEEP_POWDER",
-      "no_default_frames": 76
-    },
-    {
       "frames": 143,
       "model_frames": 24,
       "model_share": 0.168,
@@ -468,20 +454,6 @@
       "model_share": 0.164,
       "move": "SPIDER_WEB",
       "no_default_frames": 122
-    },
-    {
-      "frames": 170,
-      "model_frames": 24,
-      "model_share": 0.141,
-      "move": "STRING_SHOT",
-      "no_default_frames": 146
-    },
-    {
-      "frames": 100,
-      "model_frames": 24,
-      "model_share": 0.24,
-      "move": "STUN_SPORE",
-      "no_default_frames": 76
     },
     {
       "frames": 26,
@@ -1940,6 +1912,13 @@
       "no_default_frames": 228
     },
     {
+      "frames": 195,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "POISON_POWDER",
+      "no_default_frames": 195
+    },
+    {
       "frames": 103,
       "model_frames": 0,
       "model_share": 0.0,
@@ -2171,6 +2150,13 @@
       "no_default_frames": 45
     },
     {
+      "frames": 192,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SLEEP_POWDER",
+      "no_default_frames": 192
+    },
+    {
       "frames": 163,
       "model_frames": 0,
       "model_share": 0.0,
@@ -2276,11 +2262,25 @@
       "no_default_frames": 91
     },
     {
+      "frames": 195,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "STRING_SHOT",
+      "no_default_frames": 195
+    },
+    {
       "frames": 77,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "STRUGGLE",
       "no_default_frames": 77
+    },
+    {
+      "frames": 192,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "STUN_SPORE",
+      "no_default_frames": 192
     },
     {
       "frames": 99,
@@ -2848,13 +2848,6 @@
       "covered_frames": 24,
       "kind": "sprite",
       "moves_touched": 1,
-      "name": "gPoisonPowderParticleSpriteTemplate",
-      "spawns": 15
-    },
-    {
-      "covered_frames": 24,
-      "kind": "sprite",
-      "moves_touched": 1,
       "name": "gRazorWindTornadoSpriteTemplate",
       "spawns": 3
     },
@@ -2904,13 +2897,6 @@
       "covered_frames": 24,
       "kind": "sprite",
       "moves_touched": 1,
-      "name": "gSleepPowderParticleSpriteTemplate",
-      "spawns": 15
-    },
-    {
-      "covered_frames": 24,
-      "kind": "sprite",
-      "moves_touched": 1,
       "name": "gSludgeProjectileSpriteTemplate",
       "spawns": 11
     },
@@ -2920,20 +2906,6 @@
       "moves_touched": 1,
       "name": "gSpiderWebSpriteTemplate",
       "spawns": 1
-    },
-    {
-      "covered_frames": 24,
-      "kind": "sprite",
-      "moves_touched": 1,
-      "name": "gStringWrapSpriteTemplate",
-      "spawns": 3
-    },
-    {
-      "covered_frames": 24,
-      "kind": "sprite",
-      "moves_touched": 1,
-      "name": "gStunSporeParticleSpriteTemplate",
-      "spawns": 15
     },
     {
       "covered_frames": 24,

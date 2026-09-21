@@ -13964,6 +13964,11 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             let attacker_is_player = !ma.enemy_is_attacker();
             let gfx = firered_data::move_anim_gfx::MoveAnimGfx::shared();
             for sp in ma.sprites() {
+                // `sprite->invisible` sprites (AnimStringWrap_Step's blink) are
+                // in `gSprites` but not on screen.
+                if crate::move_anim::MoveAnim::sprite_hidden(sp) {
+                    continue;
+                }
                 // Re-anchoring templates (hit splats) override their side
                 // from args[2]; others anchor to the createsprite side.
                 let side = sp.anchor_override.unwrap_or(sp.side);

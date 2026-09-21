@@ -1,0 +1,25 @@
+M874: gBattleAnimPaletteTable 的按-tag 取色（gen_move_anim_sprites.py）
+之前：palette 抄的是 PNG 自带的调色板；四个粉末 tag 共用 poison_powder.png，
+于是 sleep/stun/poison 三个 tag 都拿到同一份（洋红）——真机里 sleep=青绿、stun=黄。
+改动：tag -> gBattleAnimPaletteTable 的符号 -> graphics.c 的 INCBIN -> 源 .pal（JASC）。
+受影响 tag：20 个（templates 一个没变，gfx blob 逐字节相同）
+  ANIM_TAG_BLUE_LIGHT_WALL           before [82, 172, 0]  after [98, 90, 255]
+  ANIM_TAG_BLUE_ORB                  before [255, 255, 255]  after [139, 222, 255]
+  ANIM_TAG_BLUE_RING                 before [0, 0, 0]  after [0, 0, 0]
+  ANIM_TAG_BLUE_RING_2               before [0, 0, 0]  after [0, 0, 0]
+  ANIM_TAG_BROWN_ORB                 before [98, 90, 255]  after [131, 49, 0]
+  ANIM_TAG_GLOWY_GREEN_ORB           before [255, 148, 148]  after [205, 246, 197]
+  ANIM_TAG_GRAY_LIGHT_WALL           before [82, 172, 0]  after [123, 123, 123]
+  ANIM_TAG_ORANGE_LIGHT_WALL         before [82, 172, 0]  after [255, 205, 32]
+  ANIM_TAG_PINK_HEART                before [255, 255, 255]  after [255, 255, 255]
+  ANIM_TAG_PURPLE_GAS_CLOUD          before [98, 90, 255]  after [98, 90, 255]
+  ANIM_TAG_PURPLE_RING               before [0, 0, 0]  after [0, 0, 0]
+  ANIM_TAG_RED_HEART                 before [255, 255, 255]  after [255, 238, 205]
+  ANIM_TAG_RED_LIGHT_WALL            before [82, 172, 0]  after [255, 74, 106]
+  ANIM_TAG_RED_ORB_2                 before [255, 255, 255]  after [255, 172, 74]
+  ANIM_TAG_SLASH_2                   before [255, 255, 255]  after [255, 255, 255]
+  ANIM_TAG_SLEEP_POWDER              before [255, 255, 255]  after [255, 255, 255]
+  ANIM_TAG_SPARKLE_2                 before [255, 255, 255]  after [255, 255, 255]
+  ANIM_TAG_STUN_SPORE                before [255, 255, 255]  after [255, 255, 255]
+  ANIM_TAG_WHIP_HIT                  before [255, 255, 255]  after [255, 255, 255]
+  ANIM_TAG_WHITE_CIRCLE_OF_LIGHT     before [255, 255, 255]  after [246, 255, 246]

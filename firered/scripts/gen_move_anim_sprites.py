@@ -50,6 +50,18 @@ def parse_pic_and_pal_tables():
     return pic, pal
 
 
+def load_jasc_pal(path):
+    """A JASC-PAL text palette (the decomp's `*.pal` sources) as a flat
+    RGB list, the shape `Image.getpalette()` returns."""
+    lines = path.read_text().splitlines()
+    count = int(lines[2])
+    flat = []
+    for ln in lines[3:3 + count]:
+        r, g, b = (int(v) for v in ln.split()[:3])
+        flat += [r, g, b]
+    return flat
+
+
 def parse_incbin_map():
     sym2path = {}
     for fn in ["src/graphics.c"]:
@@ -261,9 +273,27 @@ def main(check=False):
         walk(meta["entry"], used)
     print(f"used templates: {len(used)}")
 
-    pic, _pal = parse_pic_and_pal_tables()
+    pic, pal = parse_pic_and_pal_tables()
     sym2path = parse_incbin_map()
     templates = parse_templates()
+
+    # tag -> palette source (`gBattleAnimPaletteTable`).  The pic table's PNG
+    # only carries the palette that shipped inside that *raster*, and several
+    # tags share one raster while their palettes differ — the three powders are
+    # all `poison_powder.png` (`gBattleAnimSpriteGfx_PoisonPowder`) but take
+    # `poison_powder.pal` / `sleep_powder.pal` / `stun_spore.pal` (M874 found
+    # the bug: all three came out poison-magenta).
+    tag_pal = {}
+    for tag, pal_sym in pal.items():
+        path = sym2path.get(pal_sym)
+        if path is None:
+            continue
+        for cand in (path.replace(".gbapal.lz", ".pal"),
+                     path.replace(".gbapal.lz", ".png")):
+            f = DECOMP / cand
+            if f.exists():
+                tag_pal[tag] = f
+                break
 
     # tag -> (gfxSymbol, png path, size)
     tag_png = {}
@@ -347,6 +377,9 @@ def main(check=False):
                 i += 1
             if not tiles:
                 raise FileNotFoundError(png)
+        pal_file = tag_pal.get(tag)
+        if pal_file is not None and pal_file.suffix == ".pal":
+            pal = load_jasc_pal(pal_file)
         flat = bytearray()
         for t in tiles:
             flat += bytes(v & 0x0F for v in t)
