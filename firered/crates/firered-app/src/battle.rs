@@ -29697,6 +29697,29 @@ mod tests {
         }
     }
 
+    /// M866: the OAM alpha blend's two operands are re-expanded from their
+    /// 5-bit channels mGBA's way before the sixteenths mix.  The droplet's own
+    /// pixels over Squirtle's body are the evidence — the ROM's frame reads
+    /// (238, 160, 203) where the port's reads (237, 159, 203), one 5-bit step
+    /// in the green, because gbagfx's `v * 255 / 31` (what the port's art
+    /// carries) and mGBA's `(v << 3) | (v >> 2)` differ by one 8-bit unit and
+    /// the truncating divide below can land on the far side of a bucket edge.
+    /// Every one of the eight pixels solves with these numbers
+    /// (docs/regression-m866/notes.md).
+    #[test]
+    fn anim_alpha_blend_expands_its_operands_mgbas_way() {
+        // Palette entry 5 of ANIM_TAG_SMALL_BUBBLES over the belly's green
+        // (49) at `setalpha 12, 8`: the re-expansion is the ROM's 160, the
+        // raw palette value its own 159.
+        assert_eq!(expand5(Rgba::rgb(180, 180, 255)), Rgba::rgb(181, 181, 255));
+        assert_eq!(blend_alpha(181, 49, 12, 8), 160, "the ROM's own green");
+        assert_eq!(blend_alpha(180, 49, 12, 8), 159, "what the raw value gives");
+        // The destination is re-expanded too: one unit on it moves the mix.
+        assert_eq!(blend_alpha(181, 48, 12, 8), 159);
+        // EVA + EVB over 16 clamps at the top, it does not wrap.
+        assert_eq!(blend_alpha(255, 255, 16, 16), 255);
+    }
+
     /// M410: the player's side bounces while a menu is up — the ROM's
     /// HandleInputChooseAction calls `DoBounceEffect(..., BOUNCE_HEALTHBOX/
     /// BOUNCE_MON, 7, 1)` every frame, so the healthbox and the mon ride
@@ -31623,7 +31646,9 @@ pub(crate) fn draw_anim_sprite_blended(
     // dx/dy taken from the box's centre — which is the pivot `CalcCenterToCornerVec`
     // gives the sprite (battle_anim_mons.c:1244-1267 + the hardware's own
     // sampling).  Every other ported template carries no rotation.
-    let matrix = crate::move_anim::MoveAnim::sprite_rot(sp).map(obj_affine_matrix);
+    // The sprite's OAM matrix: its affine animation's own per-frame scales and
+    // rotation (M866), or the fixed rotation a callback set.
+    let matrix = crate::move_anim::MoveAnim::sprite_matrix(sp);
     for ry in 0..h {
         for rx in 0..w {
             let (bx, by) = match matrix {
@@ -31662,13 +31687,27 @@ pub(crate) fn draw_anim_sprite_blended(
                         // space (so an EVA+EVB over 16 clamps, it does not
                         // wrap).
                         let (a, b) = (eva.min(16) as u32, evb.min(16) as u32);
+                        // Both operands are re-expanded from their 5-bit
+                        // channels the way mGBA — the oracle's own reference
+                        // renderer — expands a palette: `(v << 3) | (v >> 2)`.
+                        // The port's art carries gbagfx's `v * 255 / 31`, one
+                        // 8-bit unit lower for most values, which the oracle's
+                        // 5-bit quantization absorbs everywhere except where
+                        // this truncating divide lands on a bucket edge: M866's
+                        // droplet is 8 px red without the re-expansion and 0 px
+                        // with it (docs/regression-m866/notes.md has the
+                        // arithmetic, and every one of the 8 pixels solves).
+                        let src = expand5(src);
                         match fb.get_pixel(px as u32, py as u32) {
-                            Some(dst) => Rgba::new(
-                                (((src.r as u32 * a + dst.r as u32 * b) / 16).min(255)) as u8,
-                                (((src.g as u32 * a + dst.g as u32 * b) / 16).min(255)) as u8,
-                                (((src.b as u32 * a + dst.b as u32 * b) / 16).min(255)) as u8,
-                                255,
-                            ),
+                            Some(dst) => {
+                                let dst = expand5(dst);
+                                Rgba::new(
+                                    blend_alpha(src.r, dst.r, a, b),
+                                    blend_alpha(src.g, dst.g, a, b),
+                                    blend_alpha(src.b, dst.b, a, b),
+                                    255,
+                                )
+                            }
                             None => src,
                         }
                     }
@@ -31679,6 +31718,26 @@ pub(crate) fn draw_anim_sprite_blended(
         }
     }
     true
+}
+
+/// One channel of the OAM alpha blend: `EVA` sixteenths of the source plus
+/// `EVB` sixteenths of what is already on screen, truncated.  The hardware does
+/// the sum in 5-bit space (and so clamps at 31, which in this 8-bit model is
+/// the 255 floor no sum of two 8-bit operands can pass anyway).
+fn blend_alpha(src: u8, dst: u8, eva: u32, evb: u32) -> u8 {
+    ((src as u32 * eva + dst as u32 * evb) / 16).min(255) as u8
+}
+
+/// A colour whose channels are read back as the 5-bit values a GBA palette
+/// holds and expanded again the way mGBA does it, `(v << 3) | (v >> 2)` — the
+/// convention the oracle's ROM screenshots carry through a blend, where the
+/// port's own art carries gbagfx's `v * 255 / 31` (M866).
+fn expand5(c: Rgba) -> Rgba {
+    let e = |v: u8| -> u8 {
+        let v5 = ((v as u32 * 31 + 127) / 255) & 0x1F;
+        ((v5 << 3) | (v5 >> 2)) as u8
+    };
+    Rgba::new(e(c.r), e(c.g), e(c.b), c.a)
 }
 
 /// The OAM affine matrix `ObjAffineSet` leaves for a sprite's rotation (BIOS

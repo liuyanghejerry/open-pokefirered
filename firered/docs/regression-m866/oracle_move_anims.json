@@ -1,0 +1,122 @@
+{
+  "scenes": [
+    "bedroom",
+    "battle_move_anim",
+    "battle_move_anim_growl",
+    "battle_move_anim_sting",
+    "battle_move_anim_watergun"
+  ],
+  "started": "2026-09-21 18:47:05",
+  "setup": {
+    "stability_diff_pixels": 0,
+    "log_tail": [
+      "f=15872 wait 300",
+      "f=15873 shot /tmp/m866-oracle2/shots/setup_shop.png",
+      "f=15873 save /tmp/m866-oracle2/states/shop.ss1"
+    ]
+  },
+  "comparisons": {
+    "bedroom": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "battle_move_anim": {
+      "diff_pixels": 182,
+      "diff_pct": 0.474,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": [
+        161,
+        39,
+        191,
+        64
+      ],
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 182,
+      "diff_pct_no_exclude": 0.474
+    },
+    "battle_move_anim_growl": {
+      "diff_pixels": 9,
+      "diff_pct": 0.0234,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": [
+        97,
+        33,
+        100,
+        36
+      ],
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 9,
+      "diff_pct_no_exclude": 0.0234
+    },
+    "battle_move_anim_sting": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "battle_move_anim_watergun": {
+      "diff_pixels": 549,
+      "diff_pct": 1.4297,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": [
+        76,
+        138,
+        205,
+        152
+      ],
+      "verdict": "needs_review",
+      "diff_pixels_no_exclude": 549,
+      "diff_pct_no_exclude": 1.4297
+    }
+  },
+  "calibration": {
+    "rom_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "ours_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "injection_detected": {
+      "diff_pixels": 64,
+      "ok": true,
+      "bbox": [
+        100,
+        70,
+        108,
+        78
+      ]
+    }
+  },
+  "calibration_ok": true,
+  "wall_seconds": 64.4,
+  "strict": true,
+  "needs_review": [
+    "battle_move_anim_watergun"
+  ],
+  "strict_ok": false
+}

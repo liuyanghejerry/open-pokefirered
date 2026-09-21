@@ -145,6 +145,224 @@ pub enum SpriteKind {
     MonMove,
 }
 
+/// `sAffineAnimStates[matrixNum]` plus the `struct Sprite` flags the runner
+/// reads (`affineAnimBeginning` / `affineAnimEnded` / `affineAnimPaused`,
+/// src/sprite.c:899-903, 1053-1210).
+///
+/// The ROM keeps the scales as Q8.8 (`0x100` = 1.0) and the rotation in 8.8
+/// units of a 1/256 turn; the runner walks the command list one command a
+/// frame, honouring each frame's `duration`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AffineAnim {
+    pub anim_num: usize,
+    ops: Vec<firered_data::move_anim_gfx::AffineOp>,
+    cmd_index: i32,
+    delay: i32,
+    loop_counter: i32,
+    pub x_scale: i32,
+    pub y_scale: i32,
+    pub rotation: i32,
+    beginning: bool,
+    pub ended: bool,
+    pub paused: bool,
+}
+
+impl AffineAnim {
+    /// A sprite created by `CreateSprite` carries `affineAnimBeginning =
+    /// TRUE` (src/sprite.c:540), so its first `AnimateSprite` runs
+    /// `BeginAffineAnim` against variant 0.
+    pub fn new(ops: Vec<firered_data::move_anim_gfx::AffineOp>) -> Self {
+        Self {
+            anim_num: 0,
+            ops,
+            cmd_index: 0,
+            delay: 0,
+            loop_counter: 0,
+            x_scale: 0x100,
+            y_scale: 0x100,
+            rotation: 0,
+            beginning: true,
+            ended: false,
+            paused: false,
+        }
+    }
+
+    /// `StartSpriteAffineAnim(sprite, animNum)` (:1363-1369):
+    /// `AffineAnimStateStartAnim` resets the cursor, the counters and the
+    /// three accumulated values, and the sprite is marked as beginning.
+    pub fn start(&mut self, ops: Vec<firered_data::move_anim_gfx::AffineOp>, anim_num: usize) {
+        self.ops = ops;
+        self.anim_num = anim_num;
+        self.cmd_index = 0;
+        self.delay = 0;
+        self.loop_counter = 0;
+        self.x_scale = 0x100;
+        self.y_scale = 0x100;
+        self.rotation = 0;
+        self.beginning = true;
+        self.ended = false;
+    }
+
+    fn op(&self, index: i32) -> Option<firered_data::move_anim_gfx::AffineOp> {
+        if index < 0 {
+            return None;
+        }
+        self.ops.get(index as usize).copied()
+    }
+
+    /// `ApplyAffineAnimFrame` (:1327-1340): a frame with a duration *adds*
+    /// its scales (and rotation), a duration-less one *sets* them and then
+    /// re-derives the matrix.
+    fn apply_frame(&mut self, cmd: firered_data::move_anim_gfx::AffineOp) {
+        use firered_data::move_anim_gfx::AffineOp;
+        let AffineOp::Frame { x, y, rot, dur } = cmd else {
+            return;
+        };
+        if dur != 0 {
+            // `ApplyAffineAnimFrame` decrements its own copy of the duration
+            // and hands that *decremented* value to `delayCounter`: the frame
+            // is applied once here and once a frame for the rest of its
+            // duration (src/sprite.c:1327-1340, `AffineAnimCmd_frame`:1172-1178).
+            self.add_relative(x, y, rot);
+            self.delay = dur - 1;
+        } else {
+            self.x_scale = x;
+            self.y_scale = y;
+            self.rotation = rot << 8;
+            self.delay = 0;
+        }
+    }
+
+    /// `ApplyAffineAnimFrameRelativeAndUpdateMatrix` (:1289-1310): the scales
+    /// add, the rotation adds in the 8.8 domain with the low byte masked off,
+    /// and the matrix follows from `ConvertScaleParam`.
+    fn add_relative(&mut self, x: i32, y: i32, rot: i32) {
+        self.x_scale += x;
+        self.y_scale += y;
+        self.rotation = (self.rotation + (rot << 8)) & !0xFF;
+    }
+
+    /// `BeginAffineAnim` (:1053-1073).
+    fn begin(&mut self) {
+        self.cmd_index = 0;
+        self.delay = 0;
+        self.loop_counter = 0;
+        let Some(cmd) = self.op(0) else {
+            self.beginning = false;
+            self.ended = true;
+            return;
+        };
+        self.beginning = false;
+        self.ended = false;
+        self.apply_frame(cmd);
+    }
+
+    /// `ContinueAffineAnim` (:1075-1099) plus the three command handlers.
+    fn step(&mut self) {
+        if self.delay != 0 {
+            // `AffineAnimDelay` (:1101-1110): every delay frame steps the
+            // frame's own deltas (that is the interpolation) while the
+            // counter runs down; a paused sprite does neither.
+            if !self.paused {
+                self.delay -= 1;
+                if let Some(firered_data::move_anim_gfx::AffineOp::Frame { x, y, rot, .. }) =
+                    self.op(self.cmd_index)
+                {
+                    self.add_relative(x, y, rot);
+                }
+            }
+            return;
+        }
+        if self.paused {
+            return;
+        }
+        self.cmd_index += 1;
+        match self.op(self.cmd_index) {
+            // `AffineAnimCmd_frame` (:1172-1178).  The delay counter is the
+            // *decremented* duration `ApplyAffineAnimFrame` hands back — the
+            // frame is applied on arrival and then once a frame for the rest
+            // of its duration, `dur` in all (`apply_frame` arms it; arming the
+            // raw `dur` here would add a seventh step to every six-frame
+            // frame, which is the bug the droplet's own sequence test caught).
+            Some(cmd @ firered_data::move_anim_gfx::AffineOp::Frame { .. }) => {
+                self.apply_frame(cmd);
+            }
+            // `AffineAnimCmd_jump` (:1159-1168): the cursor moves, then the
+            // frame it lands on is applied and its own duration armed.
+            Some(firered_data::move_anim_gfx::AffineOp::Jump { target }) => {
+                self.cmd_index = target;
+                if let Some(cmd @ firered_data::move_anim_gfx::AffineOp::Frame { .. }) =
+                    self.op(self.cmd_index)
+                {
+                    self.apply_frame(cmd);
+                }
+            }
+            // `AffineAnimCmd_loop` (:1113-1157): the first pass arms the
+            // counter, later passes count down; either way the cursor jumps
+            // back to the matching loop command.
+            Some(firered_data::move_anim_gfx::AffineOp::Loop { count }) => {
+                if self.loop_counter != 0 {
+                    self.loop_counter -= 1;
+                } else {
+                    self.loop_counter = count;
+                }
+                self.jump_to_top_of_loop();
+                self.step();
+            }
+            // `AffineAnimCmd_end` (:1170): the table stops where it stands.
+            Some(firered_data::move_anim_gfx::AffineOp::End) | None => {
+                self.ended = true;
+                self.cmd_index -= 1;
+            }
+        }
+    }
+
+    /// `JumpToTopOfAffineAnimLoop` (:1144-1157): walk back to the *matching*
+    /// loop command (the previous `AFFINEANIMCMDTYPE_LOOP`, 0x7FFD) and stop
+    /// just before it — the `step` that follows moves on past it.
+    fn jump_to_top_of_loop(&mut self) {
+        use firered_data::move_anim_gfx::AffineOp;
+        if self.loop_counter == 0 {
+            return;
+        }
+        self.cmd_index -= 1;
+        while self.cmd_index > 0 {
+            match self.op(self.cmd_index - 1) {
+                Some(AffineOp::Loop { .. }) | None => break,
+                _ => self.cmd_index -= 1,
+            }
+        }
+        self.cmd_index -= 1;
+    }
+
+    fn tick(&mut self) {
+        if self.beginning {
+            self.begin();
+        } else {
+            self.step();
+        }
+    }
+
+    /// The OAM matrix the sprite's box is sampled through
+    /// (`ConvertScaleParam` + the BIOS's `ObjAffineSet`, :1218, :1289-1310):
+    /// the scales are Q8.8 and turn into `0x10000 / scale`, the rotation is
+    /// applied through the sine table a 1/256 turn a step.
+    pub fn matrix(&self) -> (i32, i32, i32, i32) {
+        let table = firered_data::trig::sine_table();
+        let index = (self.rotation >> 8) as usize & 0xFF;
+        let sin = table[index] as i32;
+        let cos = table[(index + 64) & 0xFF] as i32;
+        let sx = if self.x_scale != 0 { 0x10000 / self.x_scale } else { 0 };
+        let sy = if self.y_scale != 0 { 0x10000 / self.y_scale } else { 0 };
+        (
+            (cos * sx) >> 8,
+            (-sin * sx) >> 8,
+            (sin * sy) >> 8,
+            (cos * sy) >> 8,
+        )
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct AnimSprite {
     pub template: String,
@@ -170,6 +388,12 @@ pub struct AnimSprite {
     /// This sprite's lifetime came from the declared fallback constants
     /// rather than a ported callback (M571's audit ranks those).
     default_lifetime: bool,
+    /// `affineAnims`: the sprite's own scale/rotation runner (M866). `None`
+    /// for the templates whose table is the dummy one — those sprites never
+    /// change their OAM matrix (their sheet is drawn square, or a callback
+    /// like `AnimTranslateStinger` sets a fixed rotation through
+    /// `TrySetSpriteRotScale` instead).
+    pub affine: Option<AffineAnim>,
 }
 
 /// One entry of the spawn log the lifetime audit reads (M571): what was
@@ -1022,6 +1246,7 @@ fn spawn_eruption_rocks(ctx: &mut AnimCtx, attacker_is_player: bool) {
             age: 0,
             machine: SpriteMachine::EruptionRock(rock),
             default_lifetime: false,
+            affine: None,
         });
     }
 }
@@ -1053,6 +1278,7 @@ fn create_volt_tackle_bolt(
         age: 0,
         machine: SpriteMachine::VoltBolt { left: 13 },
         default_lifetime: false,
+        affine: None,
     });
     *phase += sign;
     if *phase < 0 {
@@ -1677,6 +1903,25 @@ impl<'a> MoveAnim<'a> {
         }
     }
 
+    /// The sprite's OAM matrix: its affine animation when the template has
+    /// one (M866 — the droplet's wobble and the rest of the 115 emitted
+    /// templates), otherwise the fixed rotation `TrySetSpriteRotScale` gave
+    /// the needle. `None` draws the sheet square.
+    pub fn sprite_matrix(sp: &AnimSprite) -> Option<(i32, i32, i32, i32)> {
+        if let Some(affine) = sp.affine.as_ref() {
+            return Some(affine.matrix());
+        }
+        // The needle's fixed rotation is the same maths with both scales at
+        // 1.0 and the angle taken from the flight.
+        Self::sprite_rot(sp).map(|rot| {
+            let table = firered_data::trig::sine_table();
+            let index = (rot >> 8) as usize & 0xFF;
+            let sin = table[index] as i32;
+            let cos = table[(index + 64) & 0xFF] as i32;
+            ((cos * 0x100) >> 8, (-sin * 0x100) >> 8, (sin * 0x100) >> 8, (cos * 0x100) >> 8)
+        })
+    }
+
     /// Advance exactly one display frame; returns false once `end` passed.
     pub fn tick(&mut self) -> bool {
         if !self.active {
@@ -1761,6 +2006,13 @@ impl<'a> MoveAnim<'a> {
             self.sprites.retain_mut(|s| {
                 let alive = s.machine.step(&mut ctx);
                 if alive {
+                    // `AnimateSprites` runs the sprite's callback and then
+                    // `AnimateSprite` — the frame walk *and* the affine
+                    // runner — in the same frame (src/sprite.c:304-318,
+                    // 897-903).
+                    if let Some(affine) = s.affine.as_mut() {
+                        affine.tick();
+                    }
                     s.age += 1;
                 }
                 alive
@@ -2233,6 +2485,12 @@ impl<'a> MoveAnim<'a> {
             name: template.clone(),
             default_lifetime,
         });
+        // A template with a real `affineAnims` table starts its runner here
+        // (`CreateSprite` marks the sprite as beginning, src/sprite.c:540).
+        let affine = firered_data::move_anim_gfx::MoveAnimGfx::shared()
+            .template(&template)
+            .and_then(|t| t.affine.as_ref())
+            .and_then(|a| a.variants.first().cloned().map(AffineAnim::new));
         self.sprites.push(AnimSprite {
             template,
             kind,
@@ -2246,6 +2504,7 @@ impl<'a> MoveAnim<'a> {
             age: 0,
             machine,
             default_lifetime,
+            affine,
         });
         // The decomp loads gBattleAnimArgs with the sprite's argv before
         // creating it; later jumpargeq reads see the same pollution.
@@ -3545,6 +3804,34 @@ mod tests {
         }
     }
 
+    /// M866: Water Gun's droplet (`gWaterGunDropletSpriteTemplate`) is a real
+    /// affine-anim sprite — the script spawns three of them over the impact —
+    /// so the run's own sprite log carries them and the animation lasts until
+    /// the last one's `args[4]` flight is over (the ROM's own timeline).
+    #[test]
+    fn water_gun_spawns_its_wobbling_droplets() {
+        let db = firered_data::move_anims::MoveAnimsDb::shared();
+        let mut a = MoveAnim::new(db, "WATER_GUN", true, false, 0).expect("script");
+        let mut guard = 0;
+        let mut droplets = 0;
+        let mut with_affine = 0;
+        while !a.is_done() && guard < 400 {
+            a.tick();
+            guard += 1;
+            for s in a.sprites.iter() {
+                if s.template == "gWaterGunDropletSpriteTemplate" && s.age == 0 {
+                    droplets += 1;
+                    if s.affine.is_some() {
+                        with_affine += 1;
+                    }
+                }
+            }
+        }
+        assert_eq!(droplets, 3, "the script's three droplets");
+        assert_eq!(with_affine, 3, "each carries its affine runner");
+        assert!(guard >= 100, "the animation runs past the droplets: {guard}");
+    }
+
     /// M571: spawn one sprite/task by itself, wait it out, and report the
     /// frame the trailing SE lands on — the ported lifetime plus the spawn
     /// frame.  Reverting a template to the declared default (`Fixed { total:
@@ -3628,6 +3915,132 @@ mod tests {
         let particle =
             spawn_end_frame(r#"["createvisualtask","AnimTask_BlendParticle",2,1,2,0,4,0]"#);
         assert_eq!((exclude, particle), (15, 15));
+    }
+
+    /// The runner's own clock (M866): a `duration`-carrying frame adds its
+    /// scales once a frame until it lands, a `duration`-less one *sets* them,
+    /// and `AFFINEANIMCMD_JUMP(0)` sends the cursor back to the top.
+    ///
+    /// The droplet's table (`sAffineAnim_AcidPoisonDroplet`,
+    /// src/battle_anim_poison.c:129-134) is the smallest real one:
+    /// `FRAME(-0x10, +0x10, 0, 6)`, `FRAME(+0x10, -0x10, 0, 6)`, `JUMP(0)`.
+    /// From 0x100/0x100 the first frame walks the scales down to 0x0A0/0x160
+    /// and the jump restarts them, so the wobble is ±0x60 around 1:1.
+    #[test]
+    fn affine_anim_frames_add_and_jump_restarts() {
+        use firered_data::move_anim_gfx::AffineOp;
+        let table = vec![
+            AffineOp::Frame { x: -0x10, y: 0x10, rot: 0, dur: 6 },
+            AffineOp::Frame { x: 0x10, y: -0x10, rot: 0, dur: 6 },
+            AffineOp::Jump { target: 0 },
+        ];
+        let mut anim = AffineAnim::new(table.clone());
+        anim.tick(); // BeginAffineAnim: the first frame is applied on the spot
+        assert_eq!((anim.x_scale, anim.y_scale), (0xF0, 0x110), "one step in");
+        assert_eq!(anim.delay, 5, "a duration-6 frame arms 6 - 1 delay frames");
+        anim.tick();
+        assert_eq!((anim.x_scale, anim.y_scale), (0xE0, 0x120), "one step a frame");
+        // The frame's six applications (one at the apply, five in the delay)
+        // leave it at 0xA0/0x160; the next tick moves to the second frame,
+        // which walks back up, and the jump restarts the first from wherever
+        // the second left it — the ROM's accumulate-then-jump behaviour.
+        let mut steps = Vec::new();
+        for _ in 0..40 {
+            anim.tick();
+            steps.push((anim.x_scale, anim.y_scale, anim.ended));
+        }
+        assert!(steps.contains(&(0xA0, 0x160, false)), "frame 0's last step");
+        assert!(steps.iter().any(|(x, _, _)| *x == 0x100), "it crosses 1:1 again");
+        assert!(!anim.ended, "a jump never ends the table");
+    }
+
+    /// The droplet's own table, straight out of the shipped assets: from 1:1
+    /// the first frame walks the scales one step a frame, the second walks
+    /// them back, and `JUMP(0)` restarts the first from wherever the second
+    /// left it — the ±0x10-a-step wobble the ROM's Water Gun droplets carry
+    /// across the whole flight (M866: the oracle scene's frame is one of
+    /// these; the matrix it feeds is `sprite_matrix`).
+    #[test]
+    fn droplet_affine_table_wobbles_the_scales() {
+        let gfx = firered_data::move_anim_gfx::MoveAnimGfx::shared();
+        let table = gfx
+            .template("gWaterGunDropletSpriteTemplate")
+            .and_then(|t| t.affine.as_ref())
+            .expect("the droplet's affine table")
+            .variants[0]
+            .clone();
+        let mut anim = AffineAnim::new(table);
+        let mut seq = Vec::new();
+        for _ in 0..25 {
+            anim.tick();
+            seq.push((anim.x_scale, anim.y_scale));
+        }
+        assert_eq!(seq[0], (0xF0, 0x110), "the first frame's own step");
+        assert_eq!(seq[5], (0xA0, 0x160), "its sixth step is the last");
+        assert_eq!(seq[11], (0x100, 0x100), "the second frame walks back to 1:1");
+        assert_eq!(seq[12], (0xF0, 0x110), "and the jump restarts it");
+        assert!(
+            seq.iter().all(|(x, y)| *x + *y == 0x200),
+            "the wobble only ever trades the two axes"
+        );
+        assert!(!anim.ended, "the table has no end command");
+    }
+
+    /// `duration == 0` means *absolute* (src/sprite.c:1327-1340): the frame
+    /// sets the scales outright instead of adding to them.
+    #[test]
+    fn affine_anim_zero_duration_sets_the_scales() {
+        use firered_data::move_anim_gfx::AffineOp;
+        let table = vec![
+            AffineOp::Frame { x: 0x180, y: 0x180, rot: 0, dur: 20 },
+            AffineOp::Frame { x: 0x80, y: 0x80, rot: 0, dur: 0 },
+            AffineOp::End,
+        ];
+        let mut anim = AffineAnim::new(table);
+        anim.tick();
+        assert_eq!((anim.x_scale, anim.y_scale), (0x280, 0x280), "the first adds");
+        // Twenty applications later the cursor reaches the zero-duration
+        // frame, which *sets* the scales outright; the End behind it stops
+        // the table on the following step.
+        for _ in 0..20 {
+            anim.tick();
+        }
+        assert_eq!((anim.x_scale, anim.y_scale), (0x80, 0x80), "absolute");
+        anim.tick();
+        assert!(anim.ended, "the end command stops it");
+    }
+
+    /// `sprite_matrix` is the OAM matrix the renderer samples through: 1:1 at
+    /// rest (`0x100, 0, 0, 0x100` in 8.8), with the scales divided out through
+    /// `ConvertScaleParam` and the rotation's own quarter-turn.
+    #[test]
+    fn affine_matrix_converts_scales_and_rotation() {
+        use firered_data::move_anim_gfx::AffineOp;
+        let table = vec![AffineOp::Frame { x: 0x200, y: 0x200, rot: 64, dur: 0 }];
+        let mut anim = AffineAnim::new(table);
+        // `BeginAffineAnim` applies frame 0 on the spot.
+        anim.tick();
+        let (a, b, c, d) = anim.matrix();
+        // A scale of 0x200 is half size: `0x10000 / 0x200 = 0x80`.
+        assert_eq!((a, d), (0, 0), "a quarter turn swaps the axes");
+        assert_eq!(b, -0x80);
+        assert_eq!(c, 0x80);
+    }
+
+    /// The droplet template's own table is the shared one the ROM's Water Gun
+    /// and Acid sprites both point at (`gAffineAnims_Droplet`), and the
+    /// templates with the dummy table answer `None`.
+    #[test]
+    fn droplet_templates_carry_the_shared_affine_table() {
+        let gfx = firered_data::move_anim_gfx::MoveAnimGfx::shared();
+        for name in ["gWaterGunDropletSpriteTemplate", "gAcidPoisonDropletSpriteTemplate"] {
+            let t = gfx.template(name).unwrap_or_else(|| panic!("{name} missing"));
+            let a = t.affine.as_ref().unwrap_or_else(|| panic!("{name}: no affine"));
+            assert_eq!(a.table, "gAffineAnims_Droplet");
+            assert_eq!(a.variants[0].len(), 3, "two frames and the jump");
+        }
+        let plain = gfx.template("gTauntFingerSpriteTemplate").expect("taunt finger");
+        assert!(plain.affine.is_none(), "the dummy table is not an animation");
     }
 
     /// sGrowAndShrinkAffineAnimCmds (src/battle_anim_effects_2.c:533-539):

@@ -116,6 +116,22 @@ VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
 SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
+# M866's Water Gun scene is *wired* (`rom_move_anim_watergun_scene_lines` +
+# the port drive below) but **not registered**, and the reason is not the
+# affine work: with `draw_anim_sprite_blended`'s mGBA-way operand expansion the
+# droplet frame's own field compares **0 px** (all three of the registered
+# move-anim scenes stayed green, and SCRATCH's slash even dropped 191 -> 182
+# px).  What is left is the *message box*: 549 px of the box's second line,
+# because the port prints "used MOVE!" and the effectiveness text as one line
+# (`self.message = vec![…, format!("{}! {}", …)]`, battle.rs:4505) while the
+# ROM prints "used MOVE!" alone and, after `waitanimation` + the damage beats,
+# a separate `resultmessage` ("It's not very effective…", Cmd_resultmessage,
+# src/battle_script_commands.c:1930-2017).  The same missing wait is why the port's
+# live animation dies at ~62 frames (Move_WATER_GUN -> Move_STRUGGLE in the
+# drive's own log) while the ROM's is still moving at frame 88 and the port's
+# own script is 117 frames long.  Registering the scene before that battle-flow
+# gap is closed would turn strict mode red; docs/regression-m866/notes.md
+# carries the numbers and the two frames.
 # The move-animation scene's anchor: the running script's own frame (see
 # rom_move_anim_scene_lines). Frame 12 of SCRATCH is mid-lunge on the ROM —
 # the slash sprite and the attacker's displacement are both up.
@@ -151,6 +167,25 @@ MOVE_ANIM3_LABEL = "Move_POISON_STING"
 MOVE_ANIM3_FRAME = 19
 MOVE_ANIM3_PRESS_OFFSET = 133
 MOVE_ANIM3_MOVES = ["POISON_STING", "GROWL"]
+# M866's Water Gun: the move's own droplet (`gWaterGunDropletSpriteTemplate`)
+# is the first sprite the port draws through a real `affineAnims` table — the
+# shared `gAffineAnims_Droplet`, `FRAME(-0x10, +0x10, 0, 6)` /
+# `FRAME(+0x10, -0x10, 0, 6)` / `JUMP(0)`, so the droplet wobbles ±0x10 around
+# 1:1 across its whole flight (src/battle_anim_water.c:336-345, the table in
+# src/battle_anim_poison.c:130-140).  The press offset is measured with
+# tools/mgba/stinger_probe.lua (`M857_MOVE=55 M857_PP=25 M857_TAG=10155`): its
+# dump's first `anim=1` frame is index 119, and the probe's index is the
+# scene's own press offset — the same run for Poison Sting reads 133, which is
+# the M857 scene's constant (`docs/regression-m866`).  The captured frame is
+# the ROM's own frame 163, i.e. animation frame 44: the first droplet is
+# mid-flight and mid-wobble there, and it is as late as the *port* can go — its
+# live animation is cut at ~62 frames (see the note above SCENES), not at the
+# 117 its own script runs.
+MOVE_ANIM4_SCENE = "battle_move_anim_watergun"
+MOVE_ANIM4_LABEL = "Move_WATER_GUN"
+MOVE_ANIM4_FRAME = 44
+MOVE_ANIM4_PRESS_OFFSET = 119
+MOVE_ANIM4_MOVES = ["WATER_GUN", "GROWL"]
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
@@ -746,6 +781,27 @@ def rom_move_anim_sting_scene_lines(state, png, anim_frame):
     return lines[:1] + ["set_move 0 40 35"] + lines[1:] + [
         "hold A 4",                  # pick the first move (POISON STING)
         f"wait {MOVE_ANIM3_PRESS_OFFSET + anim_frame}",
+        "shot " + str(png),
+    ]
+
+
+def rom_move_anim_watergun_scene_lines(state, png, anim_frame):
+    """M866's Water Gun frame: the move-list drive with the party's first move
+    patched to WATER GUN (`set_move 0 55 25` — the ROM savestate's Charmander
+    knows SCRATCH/GROWL only), then the A that picks it and the wait that
+    lands on the animation's own frame `anim_frame`.
+
+    The animation's first script frame sits 119 frames after the press (the
+    probe's own `gAnimScriptActive` counter, drained with M857_MOVE=55); the
+    wait is `PRESS_OFFSET + anim_frame` like the other two move scenes (the
+    `shot` command's own frame is the -1 the offsets already carry)."""
+    lines = rom_moves_scene_lines(state, png, png)[:-4]
+    # The patch has to come *after* the state load (a savestate restores the
+    # party) and *before* the battle starts (the engine copies the party into
+    # gBattleMons once, when the battle begins — the move list reads that).
+    return lines[:1] + ["set_move 0 55 25"] + lines[1:] + [
+        "hold A 4",                  # pick the first move (WATER GUN)
+        f"wait {MOVE_ANIM4_PRESS_OFFSET + anim_frame}",
         "shot " + str(png),
     ]
 
@@ -1523,6 +1579,10 @@ def rom_scene(work, shots, scene, mgba):
         run_rom_script(work, rom_move_anim_growl_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
             MOVE_ANIM2_FRAME), f"rom_{scene}", mgba)
+    elif scene == "battle_move_anim_watergun":
+        run_rom_script(work, rom_move_anim_watergun_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", png,
+            MOVE_ANIM4_FRAME), f"rom_{scene}", mgba)
     elif scene == "battle_move_anim_sting":
         run_rom_script(work, rom_move_anim_sting_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
@@ -2984,6 +3044,39 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             pngs["battle_move_anim_sting"] = png
         finally:
             g3.close()
+    if "battle_move_anim_watergun" in scenes:
+        # M866's Water Gun frame, on its own fresh battle like the other two
+        # move scenes: the starter is handed WATER GUN in slot 1 (the ROM-side
+        # twin is the `set_move` fixture) and the A picks that slot.  The
+        # capture is MOVE_ANIM4_FRAME: the first droplet is mid flight and mid
+        # wobble there, which is the frame the port's new affine runner has to
+        # land exactly — and the last one the port's live animation reaches
+        # before the foe's beat replaces it (the scene's own note above SCENES).
+        # The label is checked too: a drive that reached the frame with someone
+        # else's animation up (the stale `Move_STRUGGLE` fallback) must fail
+        # rather than compare the wrong thing.
+        g5 = Game()
+        try:
+            rust_enter_rival_battle(g5, shots, pngs, False, moves=MOVE_ANIM4_MOVES)
+            g5.tap("a")          # FIGHT
+            g5.step(81)          # the ROM's own 94-frame list gap
+            g5.tap("a")          # the list's first entry (WATER GUN)
+            for _ in range(900):
+                st = g5.st()
+                anim = (st.get("battle") or {}).get("anim")
+                if (anim and anim["frame"] >= MOVE_ANIM4_FRAME
+                        and anim.get("label") == MOVE_ANIM4_LABEL):
+                    break
+                g5.step(1)
+            else:
+                raise AssertionError(
+                    "battle_move_anim_watergun: never reached "
+                    f"{MOVE_ANIM4_LABEL} frame {MOVE_ANIM4_FRAME}")
+            png = shots / "ours_battle_move_anim_watergun.png"
+            g5.cmd(cmd="capture_frame", path=str(png))
+            pngs["battle_move_anim_watergun"] = png
+        finally:
+            g5.close()
     if "summary_moves_twoword" in scenes:
         # M858: the KNOWN MOVES page of a mon whose second slot holds a
         # two-word move.  Its own fresh session — the other summary scenes
