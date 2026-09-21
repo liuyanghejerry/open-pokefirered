@@ -35,14 +35,12 @@ The page, the white-out and the close are all compared frame by frame now
   close      `DoClosePokedex`'s own fade to black and the cleared screen
              (close 0..27 = the ROM's 39909..39936), pixel-exact.
 
-Two runs are reported rather than gated, and the numbers are printed: the
-ROM's palette fade alternates its BG and OBJ banks (`UpdatePaletteFade`), so
-its *fading* frames carry the two at different `y` (measured off the capture:
-BG `2·floor(k/2)`, OBJ `2·floor((k-1)/2)`), while the port blends the finished
-picture with one coefficient — its fading frames (t 1..16) and the close's
-fade back in (close 28..42, where the rebuilt battle's own OBJ palettes lag one
-step) disagree on the sprite pixels only. Everything those frames show in the
-background matches.
+Every fading frame is compared too, and pixel-exact: since M862 the port runs
+the ROM's own `UpdateNormalPaletteFade` (`fade::PaletteFade` — one bank a
+frame, `y` stepping after the OBJ pass, the two banks one step apart on the
+frames in between) and each layer of a screen takes its own bank's coefficient
+(the backdrop and the windows the BG half, the sprites, the mon pictures, the
+healthboxes and their bars the OBJ one).
 
   python3 scripts/dex_registration_compare.py [--state /path/to/mail_text.ss1]
                                              [--output /tmp/m846] [--no-rom]
@@ -316,17 +314,22 @@ def main() -> int:
 
     print(f"\nROM page anchor {rom_page0}; the close's own anchor is "
           f"{rom_page0 + CLOSE_A_AT - FADE_IN_END} (the A the page takes)")
-    gated = [("white_out t=0", 0, by_t.get(0))]
-    # The fading frames are reported, not gated (see the docstring): the ROM's
-    # two palette banks carry different `y` on every one of them, the port
-    # blends the finished picture with a single one.
-    for t in range(1, WHITE_OUT + 1):
-        r = rom_at(t)
-        p = port.get(t)
+    # The white-out's own frames, every one of them: the port carries the two
+    # banks apart exactly like the ROM now (`fade::PaletteFade`), so these are
+    # gated like any other frame.
+    worst_white = 0
+    for t in range(0, WHITE_OUT + 1):
+        r, p = rom_at(t), port.get(t)
         if r is None or p is None:
+            print(f"  white-out t={t}: missing frame")
+            ok = False
             continue
         n = compare(r, p)
-        print(f"  white-out t={t:2d}: {n:6d} px (reported: the palette banks' own phases)")
+        worst_white = max(worst_white, n)
+        if n:
+            print(f"  white-out t={t:2d}: {n} px")
+            ok = False
+    print(f"  white-out t=0..{WHITE_OUT}: worst {worst_white} px")
     # The held white: every frame is the same picture on both sides.
     hold = [t for t in range(WHITE_OUT + 1, PAGE_AT)]
     for t in hold:
@@ -338,14 +341,6 @@ def main() -> int:
             print(f"  white hold t={t}: {n} px")
             ok = False
     print(f"  white hold t={hold[0]}..{hold[-1]}: pixel-exact (all white)")
-    for label, t, pf in gated:
-        r, p = rom_at(t), port.get(pf) if pf is not None else None
-        if r is None or p is None:
-            print(f"  {label}: missing frame"); ok = False; continue
-        n = compare(r, p)
-        print(f"  {label}: {n} px")
-        if n:
-            ok = False
 
     # The close: the page's own fade to black and the cleared screen are
     # pixel-exact; the fade back in is reported (its sprites are the ROM's
@@ -368,10 +363,12 @@ def main() -> int:
                 ok = False
         else:
             worst_back_in = max(worst_back_in, n)
+            if n:
+                ok = False
     print(f"  close 0..{CLOSE_DIM + CLOSE_BLACK}: pixel-exact (the page's fade to black "
           f"and the cleared screen)")
     print(f"  close {CLOSE_DIM + CLOSE_BLACK + 1}..{CLOSE_END} (rebuild fade back in): "
-          f"worst {worst_back_in} px (reported: the rebuilt battle's own OBJ palettes)")
+          f"worst {worst_back_in} px")
 
     print("verdict:", "pass" if ok else "FAIL")
     return 0 if ok else 1

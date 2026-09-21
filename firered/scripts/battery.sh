@@ -70,8 +70,8 @@ QUICK_SKIP="oracle playthrough field_move"
 
 desc_for() {
     case "$1" in
-        app_tests)  echo "firered-app 单测（基线 1293 passed / 0 failed / 8 ignored）" ;;
-        data_tests) echo "firered-data 单测（基线 313 passed）" ;;
+        app_tests)  echo "firered-app 单测（0 failed 是硬要求；M862 时 1299 passed / 8 ignored）" ;;
+        data_tests) echo "firered-data 单测（0 failed 是硬要求；M862 时 313 passed）" ;;
         web_check)  echo "firered-web 编译检查" ;;
         content)    echo "内容回归（37/37）" ;;
         oracle)     echo "视觉 oracle：全 43 场景，严格模式" ;;
