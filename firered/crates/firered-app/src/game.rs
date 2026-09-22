@@ -2905,6 +2905,11 @@ pub(crate) struct PcMenu {
     move_mode: Option<usize>,
 }
 
+/// The terminal's own opening line (`PcMenu::new`): the screens that take the
+/// ROM's backdrop (M885's storage page) leave it undrawn, its own message
+/// window being empty there.
+const WELCOME_PC_LINE: &str = "Welcome to the POKéMON PC!";
+
 impl PcMenu {
     fn new() -> Self {
         Self {
@@ -2913,7 +2918,7 @@ impl PcMenu {
             exit: None,
             leaving: None,
             cursor: 0,
-            message: "Welcome to the POKéMON PC!".into(),
+            message: WELCOME_PC_LINE.into(),
             summary: false,
             submenu: None,
             give_item: None,
@@ -3583,56 +3588,37 @@ impl PcMenu {
                     );
                     return;
                 }
-                // Wallpaper fills the whole storage panel (FRLG box
-                // screen); the M336 sheet tiles across it.
-                if let Some(wp) = firered_data::wallpapers::wallpaper(pc_box_cursor as u8 % 16) {
-                    let pixels = firered_data::wallpapers::pixels(wp);
-                    for yy in 8..152 {
-                        for xx in 4..212 {
-                            let sx = (xx as usize) % wp.w as usize;
-                            let sy = ((yy - 8) as usize) % wp.h as usize;
-                            let i = (sy * wp.w as usize + sx) * 4;
-                            fb.set_pixel(xx as u32, yy as u32, Rgba::new(pixels[i], pixels[i + 1], pixels[i + 2], 255));
-                        }
+                // The screen's own backdrop (M885): the ROM's three BG layers
+                // — the scrolling bg, Box 1's Forest wallpaper and the
+                // `menu.png` interface with its PARTY POKéMON / CLOSE BOX
+                // panels.  `extract_pokemon_storage_screen` composes them from
+                // the decomp's art (docs/regression-m885/notes.md).
+                let screen = firered_data::battle_bg::pokemon_storage_screen();
+                for yy in 0..SCREEN_H as usize {
+                    for xx in 0..SCREEN_W as usize {
+                        let i = (yy * SCREEN_W as usize + xx) * 4;
+                        fb.set_pixel(
+                            xx as u32,
+                            yy as u32,
+                            Rgba::new(screen[i], screen[i + 1], screen[i + 2], 255),
+                        );
                     }
                 }
-                let band = Rgba::rgb(0x28, 0x28, 0x30);
-                // Header band carries the box name; footer band the message.
-                for yy in 8..24 {
-                    for xx in 4..212 {
-                        fb.set_pixel(xx as u32, yy as u32, band);
-                    }
-                }
-                for yy in 138..152 {
-                    for xx in 4..212 {
-                        fb.set_pixel(xx as u32, yy as u32, band);
-                    }
-                }
-                crate::battle::draw_text(
+                // The box's own title, centred on the wooden bar (`InitBoxTitle`
+                // / `CycleBoxTitleSprites`, pokemon_storage_system_graphics.c):
+                // white over the dark shadow, the bar's rows 26..37.
+                crate::battle::draw_text_shadow_ls(
                     fb,
-                    16,
-                    12,
-                    &format!(
-                        "{} {}/{}  <{}>",
-                        b.name,
-                        b.mons.len(),
-                        firered_data::save::PC_BOX_CAPACITY,
-                        pc_box_cursor + 1
-                    ),
-                    Rgba::rgb(0xF8, 0xF8, 0xF8),
+                    122,
+                    26,
+                    &b.name,
+                    Rgba::rgb(255, 255, 255),
+                    Rgba::rgb(57, 57, 57),
+                    0,
                 );
-                // Recessed 1px frames around all 30 storage slots (6x5)
-                // and the party slots (2x3).
-                let slot_frame = Rgba::rgb(0x40, 0x40, 0x48);
-                for idx in 0..firered_data::save::PC_BOX_CAPACITY {
-                    let (gx, gy) = Self::slot_pos(party.len() + idx, party.len());
-                    for p in 0..18 {
-                        fb.set_pixel((gx - 1 + p) as u32, (gy - 1) as u32, slot_frame);
-                        fb.set_pixel((gx - 1 + p) as u32, (gy + 16) as u32, slot_frame);
-                        fb.set_pixel((gx - 1) as u32, (gy - 1 + p) as u32, slot_frame);
-                        fb.set_pixel((gx + 16) as u32, (gy - 1 + p) as u32, slot_frame);
-                    }
-                }
+                // The slot grid's own frames are part of the backdrop now
+                // (the wallpaper carries the 6x5 marks, M885) — only the mons
+                // and the selection frame are drawn here.
                 // Half-sampled 16x16 mon icons (Unown picks its letter
                 // form, mirroring the party page).
                 let draw_icon = |fb: &mut FrameBuffer, m: &firered_data::Mon, gx: i32, gy: i32| {
@@ -3670,7 +3656,18 @@ impl PcMenu {
                     fb.set_pixel((cx - 1) as u32, (cy - 1 + p) as u32, sel);
                     fb.set_pixel((cx + 16) as u32, (cy - 1 + p) as u32, sel);
                 }
-                crate::battle::draw_text(fb, 16, 140, &self.message, Rgba::rgb(0xF8, 0xF8, 0xF8));
+                // The port's own notes ("Deposited PIDGEY!", the box-full
+                // lines) ride the bottom message window (BG0 window 1 at
+                // (11,17), 18x2) — the ROM's screen itself is quiet.
+                if !self.message.is_empty() && self.message != WELCOME_PC_LINE {
+                    crate::battle::draw_text(
+                        fb,
+                        90,
+                        138,
+                        &self.message,
+                        Rgba::rgb(0x28, 0x28, 0x30),
+                    );
+                }
             }
             2 => {
                 // The ROM's ITEM STORAGE submenu (`sMenuActions_ItemPc`): the
