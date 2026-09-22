@@ -1,0 +1,32 @@
+ROM FISSURE probe (stinger_probe.lua M857_MOVE=90 M857_PP=10, M882_PRE=3):
+  index  terrain  foe  player   (content shift vs index 110)
+    110     +0    +0     +0
+    111     +0    +0     +0
+    112     +0    +0     +0
+    113     +0    +0     +0
+    114     +0    +0     +0
+    115     +0    +0     +0
+    116     +0    +0     +0
+    117    -13    +0     +0
+    118    -13    +7     +0
+    119    +13    +7     +0
+    120    +13    -6     +0
+    121    -13    -6     +0
+    122    -13    +7     +0
+    123    +13    +7     +0
+    124    +13    -6     +0
+
+Port FISSURE frames (headless debug driver, one capture per animation frame):
+  frame  terrain  foe  player   ROM index that is 0 px away
+      1     +0    +0     +0   rom 110 (0 px)
+      2     +0    +0     +0   rom 110 (0 px)
+      3     +0    +0     +0   rom 110 (0 px)
+      4     +0    +0     +0   rom 110 (0 px)
+      5     +0    +0     +0   rom 110 (0 px)
+      6    -13    +0     +0   rom 117 (0 px)
+      7    -13    +7     +0   rom 118 (0 px)
+      8    +13    +7     +0   rom 119 (0 px)
+      9    +13    -6     +0   rom 120 (0 px)
+     10    -13    -6     +0   rom 121 (0 px)
+     11    -13    +7     +0   rom 118 (0 px)
+     12    +13    +7     +0   rom 119 (0 px)

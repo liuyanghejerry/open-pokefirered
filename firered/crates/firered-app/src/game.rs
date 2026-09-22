@@ -27458,7 +27458,11 @@ money: 3000,
         // had put back (reproducible at m07_boulder, A/B: with the free-step
         // half off the run is 13/13). The half the scenes need is the one
         // under a script, which is where the lab's `ChooseStarterScene` asks
-        // for it, so that is the half the port runs.
+        // for it, so that is the half the port runs. M882 re-read the ROM's
+        // call sites end to end (`CameraUpdate` → `UpdateObjectEventsForCameraUpdate`
+        // on every camera tile crossing, docs/regression-m882/notes.md §1) and
+        // pinned both halves: `free_steps_do_not_respawn_removed_objects` and
+        // the lab scene's own test.
         if self.script_run.is_some() {
             self.respawn_objects();
         }
@@ -55087,6 +55091,47 @@ mod tests {
 
     /// 踏进实验室的那一下由地图脚本接手，而不是手写重建：
     /// `PalletTown_ProfessorOaksLab_OnFrame` 看
+    /// M882：端口的"镜头更新重生成对象"**故意只做脚本那一半**（M859），这条
+    /// 单测把这件事钉住——自由走动不会让被 `removeobject` 拿掉的对象回来，
+    /// 而规则本身（`respawn_objects`）跑一次就会。
+    ///
+    /// 真机的调用点（M882 核实，见 `docs/regression-m882/notes.md`）：
+    /// `TrySpawnObjectEvents` 一共三处——进图两处（`InitObjectEventsLink`
+    /// src/overworld.c:2130、`InitObjectEventsLocal` :2147）与**镜头跨过 16 px 格**
+    /// 那一处（`UpdateObjectEventsForCameraUpdate` src/event_object_movement.c:2349,
+    /// 由 `CameraUpdate` src/field_camera.c:409-413 在 `deltaX/deltaY != 0` 时调，
+    /// 而 `CameraUpdate` 是 `OverworldBasic`（src/overworld.c:1465）每帧都跑的）。
+    /// 也就是说真机自由走动时**确实**会重跑这条规则（每走一格一次，不是每帧），
+    /// 端口为了行走器不收它（A/B 实测 m07 卡住）。
+    #[test]
+    fn free_steps_do_not_respawn_removed_objects() {
+        let mut g = game_on("MtMoon_B2F", 13, 12);
+        let tile = (13, 11);
+        assert!(on_field(&g).any(|n| n.tile() == tile), "MIGUEL stands there");
+        g.remove_object("LOCALID_MIGUEL");
+        // 他的 template 没有旗标（`removeobject` 也就没有旗子可立），所以真机
+        // 的 `TrySpawnObjectEvents` 下一次镜头更新就会把他放回来。
+        assert_eq!(g.flags.get("FLAG_HIDE_MIGUEL"), None, "no flag on the template");
+        // 走廊在 (13,12)…(13,16) 之间是通的，往下走再原路回来：这样"走动了"
+        // 这条断言在两种写法下都成立，红的一定是"他回来了"那一条。
+        for _ in 0..4 {
+            step(&mut g, GbButton::Down, STEP);
+            step(&mut g, GbButton::Up, STEP);
+        }
+        assert_eq!(g.actor.tile(), (13, 12), "the walk really ran");
+        assert!(
+            !on_field(&g).any(|n| n.local_id.as_deref() == Some("LOCALID_MIGUEL")),
+            "freely walking down the corridor does not bring him back"
+        );
+        // 规则本身没问题：`respawn_objects` 一跑他就回来（脚本那半的那条路在
+        // `lab_entry_scene_runs_the_onframe_choose_starter` 里）。
+        g.respawn_objects();
+        assert!(
+            on_field(&g).any(|n| n.tile() == tile),
+            "the rule puts the missing template back"
+        );
+    }
+
     /// `VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB` 是 1 就起
     /// `ChooseStarterScene` —— OAK 从里屋走到桌前、`removeobject` 退场，
     /// 玩家被 `applymovement LOCALID_PLAYER` 领到球排前，对手原地跺脚，

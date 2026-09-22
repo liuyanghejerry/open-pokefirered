@@ -359,5 +359,12 @@ echo "oracle exit: $?" >> /tmp/m859-full4.log      # -> 0
   的镜头更新上也会跑，端口现在只在 `script_run` 里跑。这一半没做的原因是它会卡住
   `playthrough_frlg.py` 的行走器（A/B 实测 m07）；要收它得先让行走器的重规划能应付
   "刚被放回来的 NPC"，那是另一件事。
+  *（**M882 核实**：这一步的判断**没错**——真机自由走动时确实会重跑那条规则，调用链
+  `OverworldBasic`（src/overworld.c:1465，每帧）→ `CameraUpdate`
+  （src/field_camera.c:357）→ 镜头跨过 16 px 格时 `UpdateObjectEventsForCameraUpdate`
+  （:409-413）→ `TrySpawnObjectEvents`（src/event_object_movement.c:2352）+
+  `RemoveObjectEventsOutsideView`（:2353）。口径要说准的是**每走一格一次，不是每帧**。
+  端口的偏离是**有意保留**的，现状由 `game.rs::free_steps_do_not_respawn_removed_objects`
+  钉住；完整的调用点清单见 `docs/regression-m882/notes.md` §1。）*
 * 之前那个"B 退回后重开页面不重置 `party_age`"的困惑，查明是 **B 之后页面淡出/
   进入淡入期间输入被 `MenuEntry::FadeIn` 吞掉**，不是模型 bug。
