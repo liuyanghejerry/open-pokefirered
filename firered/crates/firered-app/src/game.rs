@@ -1096,17 +1096,28 @@ fn draw_pc_main_menu(fb: &mut FrameBuffer, cursor: usize) {
         crate::battle::draw_text_shadow_ls(fb, 16, 10 + 16 * i as i32, label, ink, shadow, 0);
     }
     crate::battle::draw_list_cursor(fb, 9, 12 + 16 * cursor.min(PC_MAIN_MENU.len() - 1) as i32);
+    draw_pc_field_box(
+        fb,
+        &PC_MAIN_MENU[cursor.min(PC_MAIN_MENU.len() - 1)].1,
+    );
+}
+
+/// The field's own message window under the terminal's screens — window 0,
+/// `sStandardTextBox_WindowTemplates[0]`, white inside, lines 15 px apart from
+/// pen (16, 121).  Three things print into it: M889's per-row description,
+/// M890's "Which PC should be accessed?", and M891's `msgbox` pages (the boot
+/// line and the "Accessed…" ones), which is exactly how the ROM uses it —
+/// `DrawDialogueFrame(0, TRUE)` + `AddTextPrinterParameterized2(…, 0, …)`
+/// whose printer pen is (0, 1) of the window.
+fn draw_pc_field_box(fb: &mut FrameBuffer, text: &str) {
     draw_field_message_frame(fb, false);
     for y in 0..4 * 8i32 {
         for x in 0..26 * 8i32 {
             fb.set_pixel((16 + x) as u32, (120 + y) as u32, Rgba::rgb(255, 255, 255));
         }
     }
-    for (i, line) in PC_MAIN_MENU[cursor.min(PC_MAIN_MENU.len() - 1)]
-        .1
-        .split('\n')
-        .enumerate()
-    {
+    let (ink, shadow) = (text_window_ink(), text_window_shadow());
+    for (i, line) in text.split('\n').enumerate() {
         crate::battle::draw_text_shadow_ls(fb, 16, 121 + 15 * i as i32, line, ink, shadow, 0);
     }
 }
@@ -2915,6 +2926,19 @@ fn pc_crt_window(fb: &mut FrameBuffer, k: u32) {
     pc_black_outside_rows(fb, 20 * (k as i32 - 5));
 }
 
+/// What the field terminal runs once its `msgbox` pages are through (M891) —
+/// the script's own next beat after each `waitbuttonpress`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum PcAfter {
+    /// `EventScript_PCMainMenu`'s `special CreatePCMenu`: M890's selector.
+    Selector,
+    /// `EventScript_AccessPokemonStorage`'s `special
+    /// ShowPokemonStorageSystemPC`: M889's root menu.
+    StorageMenu,
+    /// `EventScript_AccessPlayersPC`'s `special PlayerPC`: M883's menu.
+    PlayerPc,
+}
+
 pub(crate) struct PcMenu {
     page: u8,
     /// The machine this terminal is (M889) — which root menu page 0 draws.
@@ -2934,6 +2958,14 @@ pub(crate) struct PcMenu {
     /// menu's own row, held while the boxes are up — `FieldTask_ReturnToPcMenu`
     /// (:362-370) hands it back as the cursor when the storage screen closes.
     box_option: usize,
+    /// The field terminal's `msgbox` pages (M891), the first one up: each is a
+    /// `Std_MsgboxDefault` of `EventScript_PC`'s chain — `message` +
+    /// `waitmessage` + `waitbuttonpress` — so A *or* B takes it down and the
+    /// next beat runs.  `EventScript_PC`:4's boot line is the first, the
+    /// "Accessed…" ones follow a row.
+    msgs: Vec<String>,
+    /// What runs when `msgs` runs out (`PcAfter`).
+    msg_after: PcAfter,
     /// The turn-on in flight (`M654`); `None` once the screen is up.
     enter: Option<PcEnter>,
     /// The turn-off in flight (`M654`); `None` when the screen is settled.
@@ -3077,22 +3109,13 @@ fn draw_pc_selector(fb: &mut FrameBuffer, rows: &[String], cursor: usize, width:
         crate::battle::draw_text_shadow_ls(fb, 16, 10 + 16 * i as i32, row, ink, shadow, 0);
     }
     crate::battle::draw_list_cursor(fb, 9, 12 + 16 * cursor.min(rows.len().saturating_sub(1)) as i32);
-    draw_field_message_frame(fb, false);
-    for y in 0..4 * 8i32 {
-        for x in 0..26 * 8i32 {
-            fb.set_pixel((16 + x) as u32, (120 + y) as u32, Rgba::rgb(255, 255, 255));
-        }
-    }
-    crate::battle::draw_text_shadow_ls(
-        fb,
-        16,
-        121,
-        "Which PC should be accessed?",
-        ink,
-        shadow,
-        0,
-    );
+    draw_pc_field_box(fb, PC_SELECT_PROMPT);
 }
+
+/// `ScriptMenu_DisplayPCStartupPrompt` / `EventScript_PCMainMenu`'s
+/// `message Text_AccessWhichPC` (data/text/pc.inc:6): the prompt the selector
+/// keeps up in the field's message window while its rows take the input.
+const PC_SELECT_PROMPT: &str = "Which PC should be accessed?";
 
 impl PcMenu {
     fn new(kind: PcKind) -> Self {
@@ -3104,6 +3127,8 @@ impl PcMenu {
             selecting: kind == PcKind::Field,
             nested: false,
             box_option: 0,
+            msgs: Vec::new(),
+            msg_after: PcAfter::Selector,
             enter: None,
             exit: None,
             leaving: None,
@@ -3144,6 +3169,36 @@ impl PcMenu {
             && self.page == 0
             && self.enter.is_none()
             && self.exit.is_none()
+    }
+
+    /// The beat after the last `msgbox` page (M891) — the script's own next
+    /// statement once `waitbuttonpress` lets it run on: another `EventScript_PC`
+    /// message, `CreatePCMenu`, or one of the two `special`s a selector row
+    /// starts.  (The selector's `waitstate` resumes here too: what it waited on
+    /// is the menu task that just finished.)
+    fn run_msg_after(&mut self) {
+        match self.msg_after {
+            PcAfter::Selector => {
+                self.kind = PcKind::Field;
+                self.nested = false;
+                self.selecting = true;
+                self.cursor = 0;
+            }
+            PcAfter::StorageMenu => {
+                self.kind = PcKind::Field;
+                self.nested = false;
+                self.selecting = false;
+                self.page = 0;
+                self.cursor = 0;
+            }
+            PcAfter::PlayerPc => {
+                self.kind = PcKind::Bedroom;
+                self.nested = true;
+                self.selecting = false;
+                self.page = 0;
+                self.cursor = 0;
+            }
+        }
     }
 
     /// `EventScript_PCMainMenu`'s loop (M890): a screen the selector opened
@@ -3285,6 +3340,18 @@ impl PcMenu {
             return true;
         }
         match self.page {
+            0 if self.kind == PcKind::Field && !self.msgs.is_empty() => {
+                // `Std_MsgboxDefault`'s `waitbuttonpress` →
+                // `WaitForAorBPress` (src/scrcmd.c:1313-1318): **A or B** ends
+                // the page, and the script's next beat runs — which is what
+                // `msg_after` holds.
+                if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+                    self.msgs.remove(0);
+                    if self.msgs.is_empty() {
+                        self.run_msg_after();
+                    }
+                }
+            }
             0 if self.kind == PcKind::Field && self.selecting => {
                 // `CreatePCMenuWindow`'s own input: `CreateMCMenuInputHandlerTask`
                 // (src/script_menu.c:787-843) over `Menu_ProcessInput`, whose
@@ -3328,21 +3395,29 @@ impl PcMenu {
                         game.sfx.play(firered_data::sfx::SE_SELECT);
                         return false;
                     }
+                    // Both paths open with `playse SE_PC_LOGIN`
+                    // (data/scripts/pc.inc:34, :50) and then a `msgbox` each —
+                    // M891 put those pages back: the storage one is
+                    // `Text_AccessedSomeoneSPC` / `Text_AccessedBillsPC`
+                    // followed by `Text_OpenedPkmnStorage`, the player PC one
+                    // `Text_AccessedPlayersPC`; only after the last
+                    // `waitbuttonpress` does the matching `special` run.
                     match self.cursor {
-                        // `EventScript_AccessPokemonStorage` and
-                        // `EventScript_AccessPlayersPC` both open with
-                        // `playse SE_PC_LOGIN` (data/scripts/pc.inc:34, :50).
                         0 => {
                             game.sfx.play(firered_data::sfx::SE_PC_LOGIN);
-                            self.selecting = false;
-                            self.cursor = 0;
+                            self.msgs.push(if game.has_flag("FLAG_SYS_NOT_SOMEONES_PC") {
+                                "Accessed BILL's PC.".to_string()
+                            } else {
+                                "Accessed Someone's PC.".to_string()
+                            });
+                            self.msgs
+                                .push("POKéMON Storage System opened.".to_string());
+                            self.msg_after = PcAfter::StorageMenu;
                         }
                         1 => {
                             game.sfx.play(firered_data::sfx::SE_PC_LOGIN);
-                            self.kind = PcKind::Bedroom;
-                            self.nested = true;
-                            self.selecting = false;
-                            self.cursor = 0;
+                            self.msgs.push(format!("Accessed {}'s PC.", game.player_name));
+                            self.msg_after = PcAfter::PlayerPc;
                         }
                         // PROF. OAK's PC and the HALL OF FAME: their rows are
                         // here (the flags decide), their screens are not —
@@ -3896,7 +3971,11 @@ impl PcMenu {
         // player PC — draws over the ROM's black (the panel below), so only
         // these draw themselves and return.
         if self.page == 0 && self.kind == PcKind::Field {
-            if self.selecting {
+            if let Some(line) = self.msgs.first() {
+                // A `msgbox` page of the chain (M891): the field's own box
+                // with that one line, nothing else on screen.
+                draw_pc_field_box(fb, line);
+            } else if self.selecting {
                 draw_pc_selector(fb, &selector.rows, self.cursor, selector.width);
             } else {
                 draw_pc_main_menu(fb, self.cursor);
@@ -12514,6 +12593,9 @@ money: 3000,
             // default (`row == 0`): a driver that only wants the field has to
             // answer it rather than press B again.
             obj.insert("pc_leaving".into(), json!(p.leaving));
+            // M891: the `msgbox` page that is up (the boot line, the
+            // "Accessed…" ones), if any — each is one A (or B).
+            obj.insert("pc_msg".into(), json!(p.msgs.first()));
         }
         if let Some(pouch) = &self.pouch {
             obj.insert(
@@ -30296,11 +30378,15 @@ mod tests {
         use dotzuki_engine::render_config::RenderConfig;
         init_keys();
         let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
+        // M891's chain to the boxes: the boot line, the selector, its row 0,
+        // `Accessed Someone's PC.`, `POKéMON Storage System opened.`, and then
+        // the root menu's own WITHDRAW row — the one that starts the turn-on.
         press(&mut g, GbButton::Up); // face the PC desk
         press(&mut g, GbButton::A);
         assert!(g.pc_menu.is_some(), "PC terminal opens");
-        press(&mut g, GbButton::A); // the selector's row 0 = SOMEONE'S PC (M890)
-        press(&mut g, GbButton::A); // POKéMON STORAGE is the root's first row
+        for _ in 0..5 {
+            press(&mut g, GbButton::A);
+        }
         let enter = |g: &FireRedGame| g.pc_menu.as_ref().and_then(|p| p.enter);
         assert!(enter(&g).is_some(), "the turn-on starts");
         let mut input = InputState::new();
@@ -31252,11 +31338,7 @@ mod tests {
         use dotzuki_engine::render_config::RenderConfig;
         init_keys();
         let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A); // the selector's row 0 = SOMEONE'S PC
-        press(&mut g, GbButton::A); // the root menu's row 0 = WITHDRAW POKéMON
-        pump_pc_entry(&mut g);
+        enter_pc_boxes(&mut g);
         assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "in the boxes");
         // YES (the prompt's default) keeps them up.
         press(&mut g, GbButton::B);
@@ -48299,10 +48381,12 @@ mod tests {
         press(&mut g, GbButton::Up); // face the terminal above (11,1)
         press(&mut g, GbButton::A);
         assert!(g.pc_menu.is_some(), "PC terminal opens");
-        press(&mut g, GbButton::A); // the selector's row 0 (M890)
-        // POKéMON STORAGE is the root's first row and is also what pokes the
-        // delay (ResetForPokeStorage).
-        press(&mut g, GbButton::A);
+        // M891: the boot line, the selector, its row 0, the two "Accessed…"
+        // pages — and then the root menu's own first row, which is what pokes
+        // the delay (ResetForPokeStorage).
+        for _ in 0..5 {
+            press(&mut g, GbButton::A);
+        }
         pump_pc_entry(&mut g); // the storage screen's 54-frame turn-on (M654)
         assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "the storage page");
         assert_eq!(
@@ -48346,8 +48430,9 @@ mod tests {
         press(&mut g, GbButton::Up); // face the terminal above (11,1)
         press(&mut g, GbButton::A);
         assert!(g.pc_menu.is_some(), "PC terminal opens");
-        press(&mut g, GbButton::A); // the selector's row 0 (M890)
-        press(&mut g, GbButton::A); // POKéMON STORAGE is the root's first row
+        for _ in 0..5 {
+            press(&mut g, GbButton::A); // M891's chain to the root menu's row 0
+        }
         pump_pc_entry(&mut g); // the storage screen's 54-frame turn-on (M654)
         assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "the storage page");
         assert_eq!(
@@ -48598,11 +48683,7 @@ mod tests {
         g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]));
         g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 4, &["TACKLE"]));
         // Open the PC and enter POKéMON STORAGE (action list → FIGHT).
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A); // the selector's row 0 = SOMEONE'S PC
-        press(&mut g, GbButton::A); // the root menu's row 0 = WITHDRAW POKéMON
-        pump_pc_entry(&mut g); // the storage screen's 54-frame turn-on (M654)
+        enter_pc_boxes(&mut g);
         let party_len = g.party.len();
         // Deposit the party mon under the cursor into BOX1.
         press(&mut g, GbButton::A);
@@ -48701,11 +48782,7 @@ mod tests {
         g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 4, &["TACKLE"]));
         g.party.push(firered_data::Mon::new(&g.pokedex, "SPEAROW", 6, &["PECK"]));
         g.party.push(firered_data::Mon::new(&g.pokedex, "CATERPIE", 3, &["TACKLE"]));
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A); // the selector's row 0 = SOMEONE'S PC
-        press(&mut g, GbButton::A); // the root menu's row 0 = WITHDRAW POKéMON
-        pump_pc_entry(&mut g); // the storage screen's 54-frame turn-on (M654)
+        enter_pc_boxes(&mut g);
         let party_len = g.party.len();
         let cur = |g: &mut FireRedGame| g.pc_menu.as_ref().unwrap().cursor;
         // Party block: Right moves a column, Down moves a row (+2).
@@ -48780,25 +48857,65 @@ mod tests {
     /// 开一扇关卡的（`MB_PC`）终端，停在 **M890 的选择器**上 —— `pc_menu_on_field`
     /// 再按一次 A 才走到 M889 的根菜单。镜头/背景由 `g.draw` 自己画，这里只要
     /// 菜单那一屏。
-    fn pc_menu_on_selector() -> FireRedGame {
+    fn pc_menu_on_boot_line() -> FireRedGame {
         let mut g = game_on("ViridianCity_PokemonCenter_1F", 11, 2);
         g.party.clear();
         g.actor.set_facing(crate::game::Direction::Up);
         press(&mut g, GbButton::A);
         let menu = g.pc_menu.as_ref().expect("the (11,1) terminal opens");
         assert_eq!(menu.kind, PcKind::Field, "the field machine's own root");
-        assert!(menu.selecting, "and it opens on CreatePCMenu's selector");
+        assert_eq!(
+            menu.msgs,
+            vec!["RED booted up the PC.".to_string()],
+            "…on `EventScript_PC`'s boot line (M891)"
+        );
+        assert_eq!(menu.msg_after, PcAfter::Selector);
+        g
+    }
+
+    /// 从 `MB_PC`（(11,1)，玩家站在 (11,2) 面朝上）摆到箱子页：M891 那条链
+    /// 一共六拍 —— #1 开机句、#2 选择器、#3 它的第 0 行、#4 `Accessed Someone's
+    /// PC.`、#5 `POKéMON Storage System opened.`、#6 根菜单第 0 行 = WITHDRAW。
+    fn enter_pc_boxes(g: &mut FireRedGame) {
+        press(g, GbButton::Up);
+        for _ in 0..6 {
+            press(g, GbButton::A);
+        }
+        pump_pc_entry(g); // the storage screen's 54-frame turn-on (M654)
+        assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "in the boxes");
+    }
+
+    /// 开机那句之后的**选择器**（M891 之后要两拍：第一句 + 它的
+    /// `waitbuttonpress`）。
+    fn pc_menu_on_selector() -> FireRedGame {
+        let mut g = pc_menu_on_boot_line();
+        press(&mut g, GbButton::A);
+        let menu = g.pc_menu.as_ref().unwrap();
+        assert!(menu.msgs.is_empty(), "the boot line is through");
+        assert!(menu.selecting, "and CreatePCMenu's selector is up");
         assert_eq!(menu.page, 0, "…which is page 0 as well");
         g
     }
 
-    /// 选择器的第 0 行（`SOMEONE'S PC`）—— M889 那三条单测的起点。
+    /// 选择器的第 0 行（`SOMEONE'S PC`）走完那句 `Accessed Someone's PC.` 与
+    /// `POKéMON Storage System opened.` 之后 —— M889 那几条单测的起点。
     fn pc_menu_on_field() -> FireRedGame {
         let mut g = pc_menu_on_selector();
+        press(&mut g, GbButton::A); // row 0
+        assert_eq!(
+            g.pc_menu.as_ref().unwrap().msgs,
+            vec![
+                "Accessed Someone's PC.".to_string(),
+                "POKéMON Storage System opened.".to_string()
+            ],
+            "the storage path's two pages"
+        );
+        press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
         let menu = g.pc_menu.as_ref().unwrap();
-        assert!(!menu.selecting, "row 0 closed the selector");
-        assert_eq!(menu.page, 0, "the storage root menu is up");
+        assert!(menu.msgs.is_empty(), "both pages are through");
+        assert!(!menu.selecting, "and the storage root menu is up");
+        assert_eq!(menu.page, 0);
         assert_eq!(menu.kind, PcKind::Field, "still the field machine");
         g
     }
@@ -49014,6 +49131,46 @@ mod tests {
         assert_eq!(at(17, 124), [214, 214, 206], "…and its shadow");
     }
 
+    /// M891：关卡终端那段"开机 → 文案 → 选择器"的小状态机按 `EventScript_PC`
+    /// 的拍子走。每一页都是 `Std_MsgboxDefault`（`message` + `waitmessage` +
+    /// `waitbuttonpress`）：显示、打完、然后 **A 或 B**
+    /// （`WaitForAorBPress`，src/scrcmd.c:1313-1318）翻页，翻完才跑下一拍。
+    /// 按 A 的**次数**能对上原作的每一屏：2 拍到选择器、5 拍到根菜单、
+    /// 6 拍进箱子。
+    #[test]
+    fn the_field_terminal_walks_the_scripts_message_beats() {
+        // 第一拍是开机句，B 也能翻（`waitbuttonpress` 收 A 和 B）。
+        let mut g = pc_menu_on_boot_line();
+        press(&mut g, GbButton::B);
+        assert!(g.pc_menu.as_ref().unwrap().selecting, "…and the selector is up");
+        // 一拍一拍数到根菜单。
+        let mut g = pc_menu_on_boot_line();
+        press(&mut g, GbButton::A); // #2
+        assert!(g.pc_menu.as_ref().unwrap().selecting, "2 A -> 选择器");
+        press(&mut g, GbButton::A); // #3 选择器第 0 行
+        assert!(g.pc_menu.as_ref().unwrap().msgs[0].starts_with("Accessed"));
+        press(&mut g, GbButton::A); // #4
+        assert_eq!(
+            g.pc_menu.as_ref().unwrap().msgs,
+            vec!["POKéMON Storage System opened.".to_string()]
+        );
+        press(&mut g, GbButton::A); // #5
+        let menu = g.pc_menu.as_ref().unwrap();
+        assert!(menu.msgs.is_empty() && !menu.selecting, "5 A -> 根菜单");
+        assert_eq!(menu.msg_after, PcAfter::StorageMenu);
+        press(&mut g, GbButton::A); // #6 根菜单第 0 行
+        pump_pc_entry(&mut g);
+        assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "6 A -> 箱子");
+        // `FLAG_SYS_NOT_SOMEONES_PC` 只换第 0 行那句话的名字。
+        let mut g = pc_menu_on_selector();
+        g.set_flag("FLAG_SYS_NOT_SOMEONES_PC");
+        press(&mut g, GbButton::A);
+        assert_eq!(
+            g.pc_menu.as_ref().unwrap().msgs[0],
+            "Accessed BILL's PC."
+        );
+    }
+
     /// M890：关卡的终端也照 `EventScript_PC` 点灯 —— `setvar VAR_0x8004, 0`
     /// 选**通用**那台机器的 metatile（`PcTurnOnUpdateMetatileId` 读的就是这个
     /// 变量，而卧室那台的脚本会把它留成 1），`AnimatePcTurnOn` 五个状态闪完
@@ -49034,7 +49191,12 @@ mod tests {
         idle_frames(&mut g, 40);
         assert!(g.pc_anim.is_none(), "five states is the whole flicker");
         assert_eq!(g.map.block_at(11, 1) & 0x3FF, 0x063, "and it ends lit");
-        // LOG OFF (`EventScript_TurnOffPC`) darkens it again.
+        // LOG OFF (`EventScript_TurnOffPC`) darkens it again: the boot line
+        // (M891) is one page, so it goes first, then the selector's B.
+        assert!(g.pc_menu.as_ref().unwrap().msgs.len() == 1, "the boot line");
+        press(&mut g, GbButton::B);
+        assert!(g.pc_menu.as_ref().is_some_and(|p| p.selecting));
+        assert_eq!(g.map.block_at(11, 1) & 0x3FF, 0x063, "still lit");
         press(&mut g, GbButton::B);
         assert!(g.pc_menu.is_none(), "the selector's B is the turn-off");
         assert_eq!(g.map.block_at(11, 1) & 0x3FF, 0x062, "the machine goes dark");
@@ -49047,9 +49209,17 @@ mod tests {
     /// `LOG OFF` / B 才关终端。
     #[test]
     fn the_pc_selector_opens_both_paths() {
-        // Row 0: the storage system.
+        // Row 0: the storage system — its two `msgbox` pages (M891) come
+        // first, and only their last `waitbuttonpress` runs the `special`.
         let mut g = pc_menu_on_selector();
         press(&mut g, GbButton::A);
+        assert!(
+            g.pc_menu.as_ref().unwrap().msgs.len() == 2,
+            "the storage path's two pages"
+        );
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
+        assert!(g.pc_menu.as_ref().unwrap().msgs.is_empty());
         assert!(!g.pc_menu.as_ref().unwrap().selecting, "storage root menu up");
         assert_eq!(g.pc_menu.as_ref().unwrap().kind, PcKind::Field);
         press(&mut g, GbButton::A); // WITHDRAW POKéMON
@@ -49066,7 +49236,14 @@ mod tests {
         // port's M883 menu, and its screens are the same ones the bedroom's
         // terminal opens.
         press(&mut g, GbButton::Down);
-        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A); // row 1 = the player's PC
+        assert_eq!(
+            g.pc_menu.as_ref().unwrap().msgs,
+            vec!["Accessed RED's PC.".to_string()],
+            "its own page"
+        );
+        assert_eq!(g.pc_menu.as_ref().unwrap().msg_after, PcAfter::PlayerPc);
+        press(&mut g, GbButton::A); // …its `waitbuttonpress`
         let menu = g.pc_menu.as_ref().unwrap();
         assert_eq!(menu.kind, PcKind::Bedroom, "the player PC's own menu");
         assert!(menu.nested, "…which the selector owns");
@@ -49093,8 +49270,6 @@ mod tests {
         let mut g = pc_menu_on_selector();
         press(&mut g, GbButton::Up); // the three rows do not wrap: UP stays put
         assert_eq!(g.pc_menu.as_ref().unwrap().cursor, 0);
-        press(&mut g, GbButton::A); // row 0, so walk to LOG OFF instead
-        press(&mut g, GbButton::B);
         press(&mut g, GbButton::Down);
         press(&mut g, GbButton::Down);
         assert_eq!(g.pc_menu.as_ref().unwrap().cursor, 2, "LOG OFF");
@@ -53253,11 +53428,7 @@ mod tests {
             )
         };
         let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A); // the selector's row 0 = SOMEONE'S PC
-        press(&mut g, GbButton::A); // the root menu's row 0 = WITHDRAW POKéMON
-        pump_pc_entry(&mut g); // the storage screen's 54-frame turn-on (M654)
+        enter_pc_boxes(&mut g);
         // Deposit the first party member into box slot 0.
         let m = g.party[0].clone();
         g.pc_boxes[0].mons.insert(0, m);
@@ -53327,11 +53498,7 @@ mod tests {
         }
         let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
         g.party.clear();
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A); // the selector's row 0 = SOMEONE'S PC
-        press(&mut g, GbButton::A); // the root menu's row 0 = WITHDRAW POKéMON
-        pump_pc_entry(&mut g);
+        enter_pc_boxes(&mut g);
         assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "the storage page");
         // Box slot 0 carries the mon and the cursor sits *on* it — the state
         // the scene captures (no RIGHT workaround any more).
@@ -53423,11 +53590,7 @@ mod tests {
         let icons = firered_data::icons::IconDb::load(&firered_data::Pokedex::load());
         let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
         g.party.clear();
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A); // the selector's row 0 = SOMEONE'S PC
-        press(&mut g, GbButton::A); // the root menu's row 0 = WITHDRAW POKéMON
-        pump_pc_entry(&mut g);
+        enter_pc_boxes(&mut g);
         assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "the storage page");
         // The cursor off cell 0 (the hand is 32x32 around the *slot's* own
         // centre, so it would sit on the cell under test).
@@ -63684,11 +63847,20 @@ mod tests {
         // Picking "someone's PC" is the storage screen's own cue — and since
         // M890 that row is the selector's row 0 (`CreatePCMenu`), which is
         // where the script's `playse SE_PC_LOGIN` lands; the root menu's own
-        // WITHDRAW row plays it again on the way into the boxes.
+        // WITHDRAW row plays it again on the way into the boxes.  M891's
+        // beats in between: the boot line, then the two `msgbox`es.
         let dbefore = g.sfx.total();
-        tap_frame(&mut g, GbButton::A);
+        assert!(
+            g.pc_menu.as_ref().unwrap().msgs.len() == 1,
+            "the boot line is the first beat"
+        );
+        tap_frame(&mut g, GbButton::A); // boot line -> the selector
+        assert!(g.pc_menu.as_ref().is_some_and(|p| p.selecting), "selector");
+        tap_frame(&mut g, GbButton::A); // row 0 = SOMEONE'S PC
+        tap_frame(&mut g, GbButton::A); // "Accessed Someone's PC."
+        tap_frame(&mut g, GbButton::A); // "POKéMON Storage System opened."
         assert!(g.pc_menu.as_ref().is_some_and(|p| !p.selecting), "root menu");
-        tap_frame(&mut g, GbButton::A);
+        tap_frame(&mut g, GbButton::A); // WITHDRAW POKéMON -> the boxes
         pump_pc_entry(&mut g); // the storage screen's 54-frame turn-on (M654)
         assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "storage page");
         let last = g.sfx.last().unwrap();
@@ -69537,7 +69709,15 @@ impl FireRedGame {
                 self.vars.set("VAR_0x8004", 0);
                 self.start_pc_turn_on();
                 self.sfx.play(firered_data::sfx::SE_PC_ON);
-                self.pc_menu = Some(PcMenu::new(PcKind::Field));
+                // `msgbox Text_BootedUpPC` (data/scripts/pc.inc:10): the boot
+                // line is the chain's first page — `Std_MsgboxDefault`, so it
+                // waits for A — and `EventScript_PCMainMenu`'s selector comes
+                // up when it is dismissed (M891).
+                let mut pc = PcMenu::new(PcKind::Field);
+                pc.msgs
+                    .push(format!("{} booted up the PC.", self.player_name));
+                pc.msg_after = PcAfter::Selector;
+                self.pc_menu = Some(pc);
                 return;
             }
             // Fishing is a bag action, not a field one: the rods are used from
