@@ -1,0 +1,52 @@
+[setup] driving the ROM new-game intro + the Oak-lab chain (one-time, ~30s)...
+[setup] done, stability diff 0px
+[compare] bedroom: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] house_1f: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] pallet_outdoor: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] field_sign: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] field_furniture: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_oak: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_pikachu: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_gender: 0.0156% (6px) offset=[0, 0] bbox=[145, 75, 151, 85] -> pass
+[compare] battle_intro: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_oaks_lab_rival: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_moves: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_sendout: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_move_anim: 0.474% (182px) offset=[0, 0] bbox=[161, 39, 191, 64] -> pass
+[compare] battle_move_anim_growl: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_move_anim_sting: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_move_anim_watergun: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_move_anim_jumpkick: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_move_anim_stringshot: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_use_potion: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] menu_start: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] option_menu: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] option_menu_fade: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] bag_open: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] mail_read: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] mail_read_text: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] field_party: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] field_party_menu: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_info: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_skills: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_moves: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_moves_info: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_moves_twoword: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_flip: 0.0677% (26px) offset=[0, 0] bbox=[60, 32, 184, 160] -> pass
+[compare] double_battle: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] field_dialogue: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] starter_yesno: 0.0521% (20px) offset=[0, 0] bbox=[131, 157, 141, 160] -> pass
+[compare] map_banner: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] pokecenter: 0.0% (0px) offset=[0, 0] bbox=[17, 52, 63, 71] -> pass
+[compare] trainer_card: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] pokedex_toc: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] pokedex_list: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] pokedex_mon: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] pokedex_area: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] pokedex_atoz: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] pokedex_habitat: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] save_prompt: 0.0052% (2px) offset=[0, 0] bbox=[126, 74, 127, 77] -> pass
+[compare] naming_screen: 0.0495% (19px) offset=[0, 0] bbox=[88, 52, 95, 60] -> pass
+[compare] evolution: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[calibration] running...
+Report: /tmp/m879/battery_sub/oracle/report.json
