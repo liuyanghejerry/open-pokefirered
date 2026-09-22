@@ -1,0 +1,84 @@
+== M860 常规电池 ==
+输出目录: /tmp/m876/battery
+阶段: 21 个，预计 28 分 55 秒
+
+app_tests          PASS      48s  firered-app 单测（0 failed 是硬要求；M862 时 1299 passed / 8 ignored）
+data_tests         PASS       2s  firered-data 单测（0 failed 是硬要求；M862 时 313 passed）
+web_check          PASS       2s  firered-web 编译检查
+content            PASS      48s  内容回归（37/37）
+oracle             FAIL     181s  视觉 oracle：全 48 场景，严格模式
+---- oracle failed (exit 1), last lines of /tmp/m876/battery/oracle.log:
+                  ~~~~~~~~~~~^^^^^^
+       File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/debug_drive.py", line 23, in __init__
+         self._connect(connect_timeout)
+         ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+       File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/debug_drive.py", line 34, in _connect
+         self.sock = socket.create_connection(
+                     ~~~~~~~~~~~~~~~~~~~~~~~~^
+             (self.host, self.port), timeout=5)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+       File "/opt/homebrew/Cellar/python@3.13/3.13.7/Frameworks/Python.framework/Versions/3.13/lib/python3.13/socket.py", line 864, in create_connection
+         raise exceptions[0]
+       File "/opt/homebrew/Cellar/python@3.13/3.13.7/Frameworks/Python.framework/Versions/3.13/lib/python3.13/socket.py", line 849, in create_connection
+         sock.connect(sa)
+         ~~~~~~~~~~~~^^^^
+     ConnectionRefusedError: [Errno 61] Connection refused
+playthrough        PASS     844s  主线里程碑通关（13/13）
+boot               PASS      23s  开机画面逐帧对照
+title              PASS      69s  标题屏对照（settled/settled_single_frame 是报表，不门控）
+menu               PASS      45s  主菜单对照（no_save 报表层不门控）
+field_move         PASS     288s  野外招式对照
+level_up           PASS      10s  升级画面对照
+dex                PASS      13s  图鉴登记对照
+evolution          PASS      22s  进化过场逐帧对照（M864 全场景）
+coverage           PASS       1s  语料覆盖核对（verify_script_coverage.py）
+coverage_calibrate PASS       7s  语料覆盖核对 --calibrate（注入缺口必须被检出）
+story_text         PASS       0s  剧情文本核对
+pokemon_data       PASS       0s  宝可梦数据核对
+trainers_data      PASS       0s  训练家数据核对
+field_moves_table  PASS       0s  野外招式表核对
+move_anim          FAIL       0s  招式动画差分自检（三层）
+---- move_anim failed (exit 1), last lines of /tmp/m876/battery/move_anim.log:
+        PIN_MISSILE: frames rust=74 python=73
+        POISON_STING: frames rust=103 python=102
+        POISON_STING: sfx rust=[(10, 153, -64), (31, 159, 63), (42, 141, 63), (50, 141, 63), (58, 141, 63), (66, 141, 63), (74, 141, 63), (82, 141, 63)] python=[(10, 153, -64), (31, 159, 63), (41, 141, 63), (49, 141, 63), (57, 141, 63), (65, 141, 63), (73, 141, 63), (81, 141, 63)]
+        ROCK_SMASH: frames rust=51 python=50
+        ROCK_SMASH: sfx rust=[(13, 116, 63), (24, 124, 63)] python=[(13, 116, 63), (23, 124, 63)]
+        SKULL_BASH: frames rust=115 python=103
+        SKULL_BASH: sfx rust=[(1, 145, -64), (58, 145, -64)] python=[(1, 145, -64), (52, 145, -64)]
+        STEEL_WING: frames rust=171 python=170
+        STRING_SHOT: frames rust=220 python=221
+        VITAL_THROW: frames rust=111 python=110
+        WING_ATTACK: frames rust=75 python=74
+     LAYER2 decomp fidelity PASS: 30 sampled moves match the .s source
+     LAYER3 SFX sanity PASS: all song ids defined (347 ids in songs.h)
+     
+     FAILURES — see above
+blocking           REPORT     0s  阻塞依赖报表（只产出，不当闸门）
+
+== 汇总 ==
+阶段              结果      耗时  说明
+app_tests          PASS      48s  firered-app 单测（0 failed 是硬要求；M862 时 1299 passed / 8 ignored）
+data_tests         PASS       2s  firered-data 单测（0 failed 是硬要求；M862 时 313 passed）
+web_check          PASS       2s  firered-web 编译检查
+content            PASS      48s  内容回归（37/37）
+oracle             FAIL     181s  视觉 oracle：全 48 场景，严格模式
+playthrough        PASS     844s  主线里程碑通关（13/13）
+boot               PASS      23s  开机画面逐帧对照
+title              PASS      69s  标题屏对照（settled/settled_single_frame 是报表，不门控）
+menu               PASS      45s  主菜单对照（no_save 报表层不门控）
+field_move         PASS     288s  野外招式对照
+level_up           PASS      10s  升级画面对照
+dex                PASS      13s  图鉴登记对照
+evolution          PASS      22s  进化过场逐帧对照（M864 全场景）
+coverage           PASS       1s  语料覆盖核对（verify_script_coverage.py）
+coverage_calibrate PASS       7s  语料覆盖核对 --calibrate（注入缺口必须被检出）
+story_text         PASS       0s  剧情文本核对
+pokemon_data       PASS       0s  宝可梦数据核对
+trainers_data      PASS       0s  训练家数据核对
+field_moves_table  PASS       0s  野外招式表核对
+move_anim          FAIL       0s  招式动画差分自检（三层）
+blocking           REPORT     0s  阻塞依赖报表（只产出，不当闸门）
+
+总时长 26 分 43 秒
+FAIL:oracle move_anim

@@ -6,10 +6,19 @@ Verification layers (--selftest):
 
 1. Cross-implementation differential: an independent Python re-computation
    of the interpreter math (delay/upload-frame callback hand-off,
-   waitforvisualfinish polling, SFX scheduling, sprite/task lifetime models)
-   runs every move's command stream from assets/move_anims.json and compares
-   frame totals + SFX frame stamps against the Rust interpreter's output
-   (`firered-app --move-anim-audit OUT.json`).
+   waitforvisualfinish polling, SE halves and the `Cmd_end` drain, sprite/task
+   lifetime models) runs every move's command stream from
+   assets/move_anims.json and compares frame totals + SFX frame stamps against
+   the Rust interpreter's output (`firered-app --move-anim-audit OUT.json`).
+
+   What the gate guarantees: the Rust side of the comparison is always the
+   *current* tree. `rust_audit()` rebuilds the release binary and keys its
+   cache on a fingerprint of the interpreter's sources + the generated assets
+   (`crates/firered-app/src/**`, `crates/firered-data/src/**` + the generated
+   `assets/move_anims.json` / `assets/move_anim_sprites.json`), so a stale
+   audit left in /tmp cannot make the layer pass against numbers the Rust side
+   no longer produces (that is exactly how M875's fade change slipped through:
+   the old code reused a fixed /tmp/move_anim_audit.json whenever it existed).
 
 2. Decomp source fidelity: randomly re-parses N move labels straight from
    the decomp's data/battle_anim_scripts.s and checks the command sequences
@@ -26,6 +35,7 @@ Exit code 0 = all layers PASS.
 """
 
 import argparse
+import hashlib
 import json
 import random
 import re
@@ -38,6 +48,40 @@ SCRIPTS = DECOMP / "data/battle_anim_scripts.s"
 SONGS = DECOMP / "include/constants/songs.h"
 
 # Model constants — MUST mirror firered-app/src/move_anim.rs.
+# M876: the rendered SE table — a cue's player (1/2 = gMPlayInfo_SE1/SE2,
+# the two `IsSEPlaying` watches) and its length in the 60 fps frames M585 uses
+# for cries. Loaded from the same assets/sfx/index.json the Rust port reads.
+SE_TABLE = {}
+_se_index = ROOT / "assets/sfx/index.json"
+if _se_index.exists():
+    for _se in json.loads(_se_index.read_text())["ses"]:
+        # `int(x + 0.5)` matches Rust's `f32::round` (half away from zero);
+        # Python's `round` is banker's rounding and disagreed on the .5s.
+        SE_TABLE[_se["id"]] = (_se["player"], int(_se["seconds"] * 60 + 0.5), _se["loops"])
+# `Cmd_end`/`Cmd_waitsound`'s own halt: the ROM waits at most 90 calls for the
+# SE to drain, then stops both players (src/battle_anim.c:479-490).
+SE_HALT_FRAMES = 90
+SE_NEVER_ENDS = 10 ** 9
+
+# The sprite tables the generated assets carry (tag/OAM/anim/affine), read by
+# the sprite machines below that have to follow an affine table's own length.
+SPRITE_TABLE = json.loads((ROOT / "assets/move_anim_sprites.json").read_text())["templates"]
+
+
+def affine_total_frames(template, variant):
+    """One affine table entry's own call count (RunAffineAnimFromTaskData):
+    a command with duration 0 still takes a call, and the closing `end` op one
+    more.  `None` when the template has no affine table."""
+    entry = SPRITE_TABLE.get(template, {})
+    table = entry.get("affine") or {}
+    variants = table.get("variants") or []
+    if not variants:
+        return None
+    ops = variants[min(variant, len(variants) - 1)]
+    # Only the `frame` commands run calls; the closing `end` op is what stops
+    # the runner, and a zero-duration frame still takes one.
+    return sum(max(int(op.get("dur") or 0), 1) for op in ops if op.get("op") == "frame")
+
 DEFAULT_SPRITE_LIFETIME = 25
 HIT_SPLAT_LIFETIME = 8
 MON_MOVE_LIFETIME = 9
@@ -91,6 +135,10 @@ class PaletteFade:
         if not self.active:
             return
         if self.finishing:
+            # IsSoftwarePaletteFadeFinishing: the landing pass sets the flag
+            # with the counter at 0 and the call that finds it at 4 clears the
+            # fade, so the tail is *five* calls (M875) — the same count the
+            # Rust `PaletteFade`'s pre-incremented `finishing` reaches.
             if self.finishing_counter == 4:
                 self.active = False
             else:
@@ -466,12 +514,30 @@ def sprite_machine(env, template, argv):
     def arg(i):
         return argv[i] if i < len(argv) else 0
 
-    if template in ("gBasicHitSplatSpriteTemplate", "gWaterHitSplatSpriteTemplate"):
-        return ["fixed", 8, 0]
+    if template in ("gBasicHitSplatSpriteTemplate", "gWaterHitSplatSpriteTemplate",
+                    "gHandleInvertHitSplatSpriteTemplate", "gMonEdgeHitSplatSpriteTemplate",
+                    "gRandomPosHitSplatSpriteTemplate", "gPersistHitSplatSpriteTemplate"):
+        # AnimHitSplat*: the OAM matrix plays the template's affine table variant
+        # (args[1] for AnimHitSplatRandom, which the init already drew, args[3]
+        # for the rest, M870), the sprite stays up for the call that ends it and
+        # the stored callback's own first call (RunStoredCallbackWhenAffineAnim
+        # Ends), then `DestroyAnimSprite`.
+        variant = arg(1) if template == "gRandomPosHitSplatSpriteTemplate" else arg(3)
+        total = affine_total_frames(template, max(variant, 0))
+        if total is None:
+            total = 8
+        total += 2
+        if template == "gPersistHitSplatSpriteTemplate":
+            # AnimHitSplatPersistent's own timer (args[4]) on top of that.
+            total += max(arg(4), 0)
+        return ["fixed", total, 0]
     if template == "gFlashingHitSplatSpriteTemplate":
         return ["fixed", 13, 0]
     if template == "gSimplePaletteBlendSpriteTemplate":
-        if fade[0] is None:
+        # BeginNormalPaletteFade returns FALSE while one is up, and is a fresh
+        # Begin once the previous walk is done (M875: the closing blend-back
+        # used to be swallowed by the `is None` test).
+        if fade[0] is None or not fade[0].active:
             fade[0] = PaletteFade(arg(1), arg(2), arg(3))
         return ["fadebound"]
     if template == "gComplexPaletteBlendSpriteTemplate":
@@ -554,6 +620,36 @@ def sprite_machine(env, template, argv):
         return ["fixed", 21, 0]
     if template == "gMagentaHeartSpriteTemplate":
         return ["fixed", 60, 0]
+    if template == "gJumpKickSpriteTemplate":
+        # AnimSlideHandOrFootToTarget → AnimTravelDiagonally: a linear flight
+        # of args[4] frames whose destination is the target's anchor (M870).
+        m = ["linear", arg(4)]
+        if m[1] > 0:
+            m[1] -= 1
+        return m
+    if template in ("gPoisonPowderParticleSpriteTemplate",
+                    "gSleepPowderParticleSpriteTemplate",
+                    "gStunSporeParticleSpriteTemplate"):
+        # AnimMovePowderParticle: args[2] frames of fall/wave, with the
+        # creation frame's own call already counted (M874).
+        return ["count", max(arg(2) - 1, 0)]
+    if template == "gCrossImpactSpriteTemplate":
+        # AnimCrossImpact hands the sprite to WaitAnimForDuration(args[3]).
+        return ["count", arg(3)]
+    if template == "gStringWrapSpriteTemplate":
+        # AnimStringWrap_Step: `++data[1] == 51` destroys — and the creation
+        # frame carries a callback call of its own (`data[1]` is already 1 when
+        # the sprite appears, M874), so 49 of the *stepped* calls are left.
+        return ["count", 49]
+    if template == "gWebThreadSpriteTemplate":
+        # AnimTranslateWebThread → StartAnimLinearTranslation with
+        # data[0] = (|dx| << 8) / args[2] (M857/M874): the threads fly from
+        # the attacker's edge to the target's centre.
+        a = anchor(env, 0)
+        t = anchor(env, 1)
+        init_x = a["x"] - arg(0) if a["x"] > t["x"] else a["x"] + arg(0)
+        duration = max(arg(2), 1)
+        return ["count", (abs(t["x"] - init_x) << 8) // duration]
     if template == "gNeedleArmSpikeSpriteTemplate":
         return ["count", arg(4)]
     if template == "gSmallBubblePairSpriteTemplate":
@@ -595,6 +691,13 @@ def sprite_machine(env, template, argv):
         return ["fixed", {0: 13, 1: 7, 2: 13}.get(arg(0), 1), 0]
     if template == "gAbsorptionOrbSpriteTemplate":
         return ["count", arg(3)]
+    if template == "gSlideMonToOffsetAndBackSpriteTemplate":
+        # InitSpriteDataForLinearTranslation + TranslateSpriteLinearByIdFixedPoint
+        # (battle_anim_mons.c:553-554, :977-987): `data[0] = args[4]` frames of
+        # travel, then the call that finds it empty installs the stored callback
+        # (`SetCallbackToStoredInData6`) and the one after that runs it — the
+        # battler's snap back — before the sprite goes.
+        return ["count", max(arg(4), 1) + 1]
     return ["fixed", sprite_lifetime(template), 0]
 
 
@@ -786,6 +889,8 @@ class PyInterpreter:
         visual_tasks = []  # [machine, lifetime_estimate]
         sound_tasks = []   # dicts: {next, interval, remaining}
         sfx = []
+        se_until = [0, 0]  # M876: gMPlayInfo_SE1/SE2, the frame each runs out
+        se_wait = 0        # sSoundAnimFramesToWait
         cur_tag = 0
         bargs = [0] * 16   # gBattleAnimArgs
         fade = [None]      # gPaletteFade singleton
@@ -812,6 +917,29 @@ class PyInterpreter:
             else:
                 active = False
 
+        def play_se(song, at):
+            nonlocal se_until
+            info = SE_TABLE.get(int(song))
+            if info is None:
+                return
+            player, frames, loops = info
+            if player not in (1, 2):
+                return
+            se_until[player - 1] = at + (SE_NEVER_ENDS if loops else frames)
+
+        def se_wait_step(tasks_done):
+            nonlocal se_wait, se_until
+            if not tasks_done:
+                se_wait = 0
+                return True
+            if any(u > frame for u in se_until):
+                se_wait += 1
+                if se_wait <= SE_HALT_FRAMES:
+                    return True
+                se_until = [0, 0]
+            se_wait = 0
+            return False
+
         def tick_tasks():
             nonlocal sprites, visual_tasks, sound_tasks, sfx
             if fade[0] is not None:
@@ -831,12 +959,13 @@ class PyInterpreter:
             for st in sound_tasks:
                 if st["remaining"] > 0 and st["next"] <= frame:
                     sfx.append((st["next"], st["song"], st["pan"]))
+                    play_se(st["song"], st["next"])
                     st["remaining"] -= 1
                     st["next"] += st["interval"]
             sound_tasks = [s for s in sound_tasks if s["remaining"] > 0]
 
         def exec_one():
-            nonlocal pc, wait, callback, active, cur_tag, entry_name, stream
+            nonlocal pc, wait, callback, active, cur_tag, entry_name, stream, se_wait, se_until
             if pc >= len(stream):
                 # linear script memory: fall through to the next label
                 idx = self.label_order.index(entry_name) if entry_name in self.label_order else -1
@@ -909,13 +1038,23 @@ class PyInterpreter:
                 else:
                     wait = 1
             elif op == "end":
-                if not visual_tasks and not sprites and not sound_tasks:
-                    active = False
-                else:
+                # Cmd_end: the task counts first, then the SE drain (M876).
+                if se_wait_step(not visual_tasks and not sprites and not sound_tasks):
                     wait = 1
+                else:
+                    active = False
+            elif op == "waitsound":
+                if se_wait_step(not sound_tasks):
+                    wait = 1
+                else:
+                    pc += 1
+            elif op == "stopsound":
+                se_until = [0, 0]
+                pc += 1
             elif op in ("playsewithpan", "playse", "panse", "panse_adjustnone",
                         "panse_adjustall"):
                 sfx.append((frame, args[0], 0 if op == "playse" else args[1]))
+                play_se(args[0], frame)
                 pc += 1
             elif op == "loopsewithpan":
                 sound_tasks.append({"next": frame, "interval": max(args[2], 0) + 1,
@@ -1098,10 +1237,85 @@ def layer3_sfx_sanity(db, audit):
     return True
 
 
+# ── the Rust audit the cross-check compares against ──────────────────────
+#
+# The gate is only worth anything if the audit it compares against came from
+# the *current* tree, so this never trusts a bare file path: the audit lives
+# next to a fingerprint of everything it is a function of (the release
+# binary's own bytes — which carry the interpreter's sources — and the two
+# generated assets the interpreter reads), and a mismatch forces a rebuild and
+# a re-run.  (M876: the old code reused /tmp/move_anim_audit.json whenever it
+# existed, so a stale file made the gate report "ALL PASS" against numbers the
+# Rust side no longer produced.)
+AUDIT_DIR = Path("/tmp/move-anim-audit")
+AUDIT_FILE = AUDIT_DIR / "audit.json"
+AUDIT_STAMP = AUDIT_DIR / ".fingerprint"
+
+
+def audit_inputs():
+    """Everything the Rust audit is a function of (paths, in the order fed to
+    the fingerprint): the interpreter's own sources, the data crate that feeds
+    them, and the two generated assets.  The release binary is deliberately
+    *not* hashed — cargo builds are not bit-reproducible, so that would miss
+    the cache on every run — but `rust_audit()` rebuilds it before the check,
+    which is what makes the sources the whole story."""
+    sources = sorted((ROOT / "crates/firered-app/src").rglob("*.rs"))
+    sources += sorted((ROOT / "crates/firered-data/src").rglob("*.rs"))
+    return sources + [
+        ROOT / "assets/move_anims.json",
+        ROOT / "assets/move_anim_sprites.json",
+        ROOT / "Cargo.toml",
+    ]
+
+
+def audit_fingerprint():
+    h = hashlib.sha256()
+    for path in audit_inputs():
+        h.update(str(path).encode())
+        h.update(path.read_bytes() if path.exists() else b"<missing>")
+    return h.hexdigest()
+
+
+def rust_audit(verbose=False):
+    """The Rust interpreter's own audit of every move, *guaranteed fresh*.
+
+    Guarantee: the returned dict was produced by the release binary built from
+    the current sources and the current `assets/move_anims.json` /
+    `assets/move_anim_sprites.json`.  The build is re-run (a no-op when it is
+    already current) and the fingerprint checked before any cache is believed;
+    on a mismatch the audit is regenerated into this script's own cache
+    directory.  A stale audit can therefore never turn the cross-check green.
+    """
+    import subprocess
+
+    subprocess.run(
+        ["cargo", "build", "-q", "-p", "firered-app", "--release"],
+        cwd=ROOT, check=True,
+    )
+    for path in audit_inputs():
+        if not path.exists():
+            raise SystemExit(f"move_animation_differential: missing {path}")
+    fingerprint = audit_fingerprint()
+    if (AUDIT_FILE.exists() and AUDIT_STAMP.exists()
+            and AUDIT_STAMP.read_text().strip() == fingerprint):
+        if verbose:
+            print(f"[audit] cache hit ({fingerprint[:12]})")
+        return json.loads(AUDIT_FILE.read_text())
+    AUDIT_DIR.mkdir(parents=True, exist_ok=True)
+    if verbose:
+        print(f"[audit] regenerating (fingerprint {fingerprint[:12]})")
+    subprocess.run(
+        [str(ROOT / "target/release/firered-app"),
+         "--move-anim-audit", str(AUDIT_FILE)],
+        cwd=ROOT, check=True,
+    )
+    AUDIT_STAMP.write_text(fingerprint + "\n")
+    return json.loads(AUDIT_FILE.read_text())
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--selftest", action="store_true")
-    ap.add_argument("--audit", default="/tmp/move_anim_audit.json")
     ap.add_argument("--sample", type=int, default=30)
     args = ap.parse_args()
     if not args.selftest:
@@ -1109,16 +1323,7 @@ def main():
                  "pixel differ is a documented gap, like the ball harness)")
 
     db = json.loads((ROOT / "assets/move_anims.json").read_text())
-    audit_path = Path(args.audit)
-    if not audit_path.exists():
-        print(f"regenerating Rust audit at {audit_path} ...")
-        import subprocess
-        subprocess.run(
-            ["cargo", "run", "-q", "-p", "firered-app", "--",
-             "--move-anim-audit", str(audit_path)],
-            cwd=ROOT, check=True,
-        )
-    audit = json.loads(audit_path.read_text())
+    audit = rust_audit(verbose=True)
 
     ok = True
     ok &= layer1_cross_check(db, audit, args.sample > 0)

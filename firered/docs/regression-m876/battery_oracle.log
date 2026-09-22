@@ -1,0 +1,12 @@
+== M860 常规电池 ==
+输出目录: /tmp/m876/battery_oracle
+阶段: 1 个，预计 7 分 0 秒
+
+oracle             PASS     268s  视觉 oracle：全 48 场景，严格模式
+
+== 汇总 ==
+阶段              结果      耗时  说明
+oracle             PASS     268s  视觉 oracle：全 48 场景，严格模式
+
+总时长 4 分 28 秒
+PASS: 全部阶段通过（证据在 /tmp/m876/battery_oracle/）

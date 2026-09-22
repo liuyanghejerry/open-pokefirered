@@ -1,0 +1,14 @@
+== M860 常规电池 ==
+输出目录: /tmp/m876/battery_gate
+阶段: 2 个，预计 7 分 20 秒
+
+move_anim          PASS       1s  招式动画差分自检（三层）
+oracle             PASS     283s  视觉 oracle：全 48 场景，严格模式
+
+== 汇总 ==
+阶段              结果      耗时  说明
+move_anim          PASS       1s  招式动画差分自检（三层）
+oracle             PASS     283s  视觉 oracle：全 48 场景，严格模式
+
+总时长 4 分 44 秒
+PASS: 全部阶段通过（证据在 /tmp/m876/battery_gate/）
