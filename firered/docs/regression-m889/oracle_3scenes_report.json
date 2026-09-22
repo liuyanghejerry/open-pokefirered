@@ -1,0 +1,79 @@
+{
+  "scenes": [
+    "bedroom",
+    "pc_storage_menu",
+    "pc_storage_menu_deposit"
+  ],
+  "started": "2026-09-22 22:58:41",
+  "setup": {
+    "stability_diff_pixels": 0,
+    "log_tail": [
+      "f=13438 boxes_base: storage boxes at 02029380 (names 020316C0)",
+      "f=13438 put_box_mon: box 0 pos 0 pid=290A9059 at 02029380",
+      "f=13438 save /tmp/vo-m889a/states/viridian_box.ss1"
+    ]
+  },
+  "comparisons": {
+    "bedroom": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "pc_storage_menu": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "pc_storage_menu_deposit": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    }
+  },
+  "calibration": {
+    "rom_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "ours_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "injection_detected": {
+      "diff_pixels": 64,
+      "ok": true,
+      "bbox": [
+        100,
+        70,
+        108,
+        78
+      ]
+    }
+  },
+  "calibration_ok": true,
+  "wall_seconds": 54.8,
+  "strict": true,
+  "needs_review": [],
+  "strict_ok": true
+}

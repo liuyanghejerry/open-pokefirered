@@ -1070,6 +1070,47 @@ fn draw_field_message_frame(fb: &mut FrameBuffer, signpost: bool) {
     }
 }
 
+/// The storage system's root menu (`Task_PCMainMenu`, M889) over the field:
+/// the 17x10-tile window `sWindowTemplate_MainMenu` puts at tilemap (1, 1) —
+/// px (8, 8), 136x80 — drawn in the player's own window frame
+/// (`LoadStdWindowFrameGfx` → `DrawStdWindowFrame`; the default frame is the
+/// blue-ringed one), its five rows and the message box under the cursor.
+///
+/// Row `i`'s text sits at pen (16, 10 + 16i): `PrintTextArray` (:454) prints
+/// each action at `left = GetMenuCursorDimensionByFont(FONT_NORMAL)` = 8 and
+/// `lineHeight * i + top = 16i + 2` *inside* the window, and the glyphs' own
+/// three-pixel top padding lands their first ink on the ROM's frame at
+/// (16, 13 + 16i) — the measured rows start at 13, 29, 45, 61 and 77.  The
+/// cursor is the text glyph `gText_SelectorArrow2` ("▶"), which
+/// `Menu_RedrawCursor` (:296) prints at (0, 2 + 16i) of the window: the same
+/// 10-row triangle the item PC's list uses, at px (9, 12 + 16i).
+///
+/// The box below is the field's own message window — `DrawDialogueFrame(0,
+/// FALSE)` over `sStandardTextBox_WindowTemplates[0]` — with the row's
+/// description printed from pen (16, 121), its lines 15 px apart, exactly as
+/// `draw_dialogue` prints an NPC's page.
+fn draw_pc_main_menu(fb: &mut FrameBuffer, cursor: usize) {
+    crate::battle::draw_user_window(fb, 8, 8, 17 * 8, 10 * 8);
+    let (ink, shadow) = (text_window_ink(), text_window_shadow());
+    for (i, (label, _)) in PC_MAIN_MENU.iter().enumerate() {
+        crate::battle::draw_text_shadow_ls(fb, 16, 10 + 16 * i as i32, label, ink, shadow, 0);
+    }
+    crate::battle::draw_list_cursor(fb, 9, 12 + 16 * cursor.min(PC_MAIN_MENU.len() - 1) as i32);
+    draw_field_message_frame(fb, false);
+    for y in 0..4 * 8i32 {
+        for x in 0..26 * 8i32 {
+            fb.set_pixel((16 + x) as u32, (120 + y) as u32, Rgba::rgb(255, 255, 255));
+        }
+    }
+    for (i, line) in PC_MAIN_MENU[cursor.min(PC_MAIN_MENU.len() - 1)]
+        .1
+        .split('\n')
+        .enumerate()
+    {
+        crate::battle::draw_text_shadow_ls(fb, 16, 121 + 15 * i as i32, line, ink, shadow, 0);
+    }
+}
+
 /// The printer's waiting cursor (`TextPrinterDrawDownArrow`, src/text.c:471):
 /// a 10x12 rect of `down_arrows.png` at source x = `sDownArrowYCoords[idx]`
 /// (:35 — 0, 16, 32, 16, one step every `CURSOR_DELAY` = 8 frames, :11),
@@ -2876,6 +2917,8 @@ fn pc_crt_window(fb: &mut FrameBuffer, k: u32) {
 
 pub(crate) struct PcMenu {
     page: u8,
+    /// The machine this terminal is (M889) — which root menu page 0 draws.
+    kind: PcKind,
     /// The turn-on in flight (`M654`); `None` once the screen is up.
     enter: Option<PcEnter>,
     /// The turn-off in flight (`M654`); `None` when the screen is settled.
@@ -2914,10 +2957,48 @@ pub(crate) struct PcMenu {
 /// window being empty there.
 const WELCOME_PC_LINE: &str = "Welcome to the POKéMON PC!";
 
+/// `sMainMenuTexts` (src/pokemon_storage_system_menu.c:36-45): the storage
+/// system's root menu — the five rows and the description each one prints in
+/// the message box under it (src/strings.c:672-681).  The ROM reaches it
+/// through `EventScript_PCMainMenu` → "SOMEONE'S PC" → `Task_PCMainMenu`;
+/// this port's field terminal opens straight on it (M889).
+const PC_MAIN_MENU: [(&str, &str); 5] = [
+    (
+        "WITHDRAW POKéMON",
+        "You can withdraw a POKéMON if you\nhave any in a BOX.",
+    ),
+    (
+        "DEPOSIT POKéMON",
+        "You can deposit your party\nPOKéMON in any BOX.",
+    ),
+    (
+        "MOVE POKéMON",
+        "You can move POKéMON that are\nstored in any BOX.",
+    ),
+    (
+        "MOVE ITEMS",
+        "You can move items held by any\nPOKéMON in a BOX or your party.",
+    ),
+    ("SEE YA!", "See you later!"),
+];
+
+/// Which machine a `PcMenu` is (M889).  The ROM's two terminals run different
+/// roots: the field's `MB_PC` tile (`EventScript_PC`) ends on `Task_PCMainMenu`
+/// — the storage system's five rows over the field — while the bedroom's own
+/// PC (`BedroomPC`, `PalletTown_PlayersHouse_2F`) opens the player PC's
+/// three-item menu, which this port still draws as M883's panel stand-in
+/// (`POKéMON STORAGE` / `ITEM STORAGE` / `HEAL POKéMON` / `CLOSE`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum PcKind {
+    Field,
+    Bedroom,
+}
+
 impl PcMenu {
-    fn new() -> Self {
+    fn new(kind: PcKind) -> Self {
         Self {
             page: 0,
+            kind,
             enter: None,
             exit: None,
             leaving: None,
@@ -2945,6 +3026,17 @@ impl PcMenu {
         let item = list.slots.remove(from);
         let at = if to > from { to - 1 } else { to };
         list.slots.insert(at.min(list.slots.len()), item);
+    }
+
+    /// Whether this frame is the field terminal's root menu *settled* on the
+    /// running map (M889) — the one PC frame the world shows through, so the
+    /// draw dispatch holds it back until the field has been drawn.  Its own
+    /// turn-on and turn-off still take the whole frame.
+    fn over_the_field(&self) -> bool {
+        self.kind == PcKind::Field
+            && self.page == 0
+            && self.enter.is_none()
+            && self.exit.is_none()
     }
 
     fn clamp_cursor(&mut self, rows: usize) {
@@ -3066,10 +3158,65 @@ impl PcMenu {
             return true;
         }
         match self.page {
+            0 if self.kind == PcKind::Field => {
+                // `Task_PCMainMenu`'s `STATE_HANDLE_INPUT`
+                // (pokemon_storage_system_menu.c:280-300): the two directions
+                // **wrap** (`--tNextOption < 0` → `OPTIONS_COUNT - 1`,
+                // `++tNextOption > OPTIONS_COUNT - 1` → 0), each move reprints
+                // the message box with the new row's description, and the keys
+                // are `JOY_NEW` — a plain press, no key repeat.
+                if input.is_just_pressed(GbButton::Up) {
+                    self.cursor = if self.cursor == 0 {
+                        PC_MAIN_MENU.len() - 1
+                    } else {
+                        self.cursor - 1
+                    };
+                    game.sfx.play(firered_data::sfx::SE_SELECT);
+                }
+                if input.is_just_pressed(GbButton::Down) {
+                    self.cursor = if self.cursor + 1 >= PC_MAIN_MENU.len() {
+                        0
+                    } else {
+                        self.cursor + 1
+                    };
+                    game.sfx.play(firered_data::sfx::SE_SELECT);
+                }
+                if input.is_just_pressed(GbButton::B) {
+                    // MENU_B_PRESSED: the two windows close and the script
+                    // context hands the field back.
+                    game.sfx.play(firered_data::sfx::SE_SELECT);
+                    return false;
+                }
+                if input.is_just_pressed(GbButton::A) {
+                    // `OPTION_EXIT` (SEE YA!) leaves the terminal too.
+                    if self.cursor == PC_MAIN_MENU.len() - 1 {
+                        game.sfx.play(firered_data::sfx::SE_SELECT);
+                        return false;
+                    }
+                    // Every other row opens the storage screen.  The ROM has a
+                    // screen of its own for each (`EnterPokeStorage(option)`:
+                    // the withdraw view, the deposit view with the party
+                    // column, the move view); this port's box page is M346's
+                    // mixed stand-in, so all three land on it — the same page
+                    // the POKéMON STORAGE row opened before M889.
+                    self.enter = Some(PcEnter::FadeOut(0));
+                    game.sfx.play(firered_data::sfx::SE_PC_LOGIN);
+                    // `ResetForPokeStorage` pokes the global itself
+                    // (`gKeyRepeatStartDelay = 20`,
+                    // pokemon_storage_system_tasks.c:469) and never
+                    // restores it — so the boxes repeat at 20 frames
+                    // for the rest of the session, exactly like the
+                    // naming screen's 16.
+                    set_key_repeat_start_delay(20);
+                    self.cursor = 0;
+                }
+            }
             0 => {
-                // The PC's own menus are `Menu_ProcessInput`-style rows with
-                // their own SE (src/player_pc.c:288-316: the item-storage
-                // submenu — SE_SELECT on a real move, on A and on B).
+                // The bedroom PC's own menu (M883's stand-in for
+                // `BedroomPC`'s three items).  Its menus are
+                // `Menu_ProcessInput`-style rows with their own SE
+                // (src/player_pc.c:288-316: the item-storage submenu —
+                // SE_SELECT on a real move, on A and on B).
                 if joy_rept(GbButton::Up) && self.cursor > 0 {
                     self.cursor -= 1;
                     game.sfx.play(firered_data::sfx::SE_SELECT);
@@ -3523,6 +3670,14 @@ impl PcMenu {
         let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
         let border = Rgba::rgb(0x40, 0x40, 0x40);
         let ink = Rgba::rgb(0x58, 0x58, 0x58);
+        // The field terminal's root is the ROM's own screen over the field
+        // (M889): two windows and nothing of the port's panel.  Every other
+        // page — and the bedroom's menu — draws over the ROM's black (the
+        // panel below), so only this one draws itself and returns.
+        if self.page == 0 && self.kind == PcKind::Field {
+            draw_pc_main_menu(fb, self.cursor);
+            return;
+        }
         crate::battle::draw_panel(fb, 4, 8, 208, 144, panel, border);
         match self.page {
             0 => {
@@ -18819,7 +18974,7 @@ money: 3000,
                     return ScriptFlow::Wait;
                 }
                 "BedroomPC" | "PlayerPC" => {
-                    self.pc_menu = Some(PcMenu::new());
+                    self.pc_menu = Some(PcMenu::new(PcKind::Bedroom));
                     run.wait = ScriptWait::Overlay;
                     return ScriptFlow::Wait;
                 }
@@ -29434,6 +29589,57 @@ money: 3000,
             for (i, line) in lines.iter().enumerate() {
                 crate::battle::draw_text(fb, 6, 1 + i as i32 * 14, line, Rgba::rgb(0xF8, 0xF8, 0xF8));
             }
+        }
+    }
+
+    /// The terminal's screen and its own two overlays (M654): the page
+    /// `PcMenu::draw` builds, then the turn-on's fade / black / CRT sweep and
+    /// the turn-off's reverse, then `Task_OnBPressed`'s 「Continue BOX?」.
+    /// The field terminal's root menu is the one page that is drawn *over*
+    /// the world instead (`PcMenu::over_the_field`), at the end of the field
+    /// frame — while its own turn-on or turn-off runs it takes the frame
+    /// like every other page, so the fade and the sweep cover the field.
+    fn draw_pc_overlay(&self, fb: &mut FrameBuffer) {
+        let Some(pc) = &self.pc_menu else { return };
+        pc.draw(
+            fb,
+            &self.party,
+            &self.bag,
+            &self.pc_boxes,
+            self.pc_box_cursor,
+            &self.pc_items,
+            &self.icons,
+        );
+        // Its own turn-on sits over what it drew (M654): the fade dims the
+        // root menu, the loaders hold black and the CRT sweep opens a
+        // window over the storage page. `y` steps two every other frame
+        // from the fourth, the ROM's own ladder (docs/regression-m653).
+        match pc.enter {
+            None => {}
+            Some(PcEnter::FadeOut(n)) => {
+                crate::game::apply_black_fade(fb, (2 * (n / 2)).min(16) as i32)
+            }
+            Some(PcEnter::Load(_)) => fb.clear(Rgba::BLACK),
+            Some(PcEnter::Crt(k)) => pc_crt_window(fb, k),
+        }
+        // …and the turn-off reverses it (M654): the window closes by rows,
+        // then the beam by columns, then the black the reload holds.
+        match pc.exit {
+            None => {}
+            Some(PcExit::TurnOffV(n)) => {
+                let half = 60 - 20 * n as i32;
+                pc_black_outside_rows(fb, half);
+            }
+            Some(PcExit::TurnOffH(n)) => pc_crt_beam(fb, 100 - 20 * n as i32),
+            Some(PcExit::Load(_)) => fb.clear(Rgba::BLACK),
+            Some(PcExit::Fade(n)) => {
+                crate::game::apply_black_fade(fb, 16 - (2 * (n / 2)).min(16) as i32)
+            }
+        }
+        if let Some(row) = pc.leaving {
+            // `DisplayYesNoMenuDefaultYes` over the page (the field's own
+            // box at (168, 72) rides the same 48x32 window).
+            crate::battle::draw_yes_no_at(fb, 168, 72, &["YES", "NO"], row);
         }
     }
 
@@ -45949,11 +46155,14 @@ mod tests {
 
     /// PC terminal gains a HEAL POKéMON row that restores the whole party,
     /// and the Pokédex page shows the badge count.
+    ///
+    /// The row is the port's own stand-in on the *bedroom* menu (M883's panel;
+    /// the ROM's own PC has no heal) — the field machine shows the storage
+    /// system's five rows since M889, which have no such row.
     #[test]
     fn pc_heal_and_badge_count() {
-        let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A); // terminal opens
+        let mut g = game_on("PalletTown_PlayersHouse_2F", 1, 2);
+        g.pc_menu = Some(PcMenu::new(PcKind::Bedroom));
         g.party[0].hp = 1;
         g.party[0].status = Some(firered_data::StatusCondition::Paralysis);
         g.defeated_trainers.push("LEADER_BROCK".into());
@@ -48045,12 +48254,17 @@ mod tests {
 
     /// Pokémon Center PC: box/withdraw a party mon, deposit/withdraw an
     /// item, and the storage survives save/load.
+    ///
+    /// The screen here is the **bedroom** terminal's menu (M883's four rows):
+    /// since M889 the field machine opens on the storage system's own root
+    /// (`WITHDRAW POKéMON` … `SEE YA!`), which has no ITEM STORAGE row — the
+    /// ROM reaches the player's own PC through the "Which PC should be
+    /// accessed?" selector this port does not model, so the two paths live on
+    /// the two machines it does (docs/regression-m889).
     #[test]
     fn pokemon_center_pc_storage() {
-        let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
-        press(&mut g, GbButton::Up); // face the terminal above (11,1)
-        press(&mut g, GbButton::A);
-        assert!(g.pc_menu.is_some(), "PC terminal opens");
+        let mut g = game_on("PalletTown_PlayersHouse_2F", 1, 2);
+        g.pc_menu = Some(PcMenu::new(PcKind::Bedroom));
         g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]));
         // Root -> POKéMON STORAGE.
         press(&mut g, GbButton::A);
@@ -48323,6 +48537,183 @@ mod tests {
         assert!(g.pc_menu.is_none(), "the counter aisle is not a terminal");
     }
 
+    /// 开一扇关卡的（`MB_PC`）终端，停在根菜单那一屏 —— M889 的四条单测共用
+    /// 的这个起点。镜头/背景由 `g.draw` 自己画，这里只要菜单那一屏。
+    fn pc_menu_on_field() -> FireRedGame {
+        let mut g = game_on("ViridianCity_PokemonCenter_1F", 11, 2);
+        g.party.clear();
+        g.actor.set_facing(crate::game::Direction::Up);
+        press(&mut g, GbButton::A);
+        let menu = g.pc_menu.as_ref().expect("the (11,1) terminal opens");
+        assert_eq!(menu.kind, PcKind::Field, "the field machine's own root");
+        assert_eq!(menu.page, 0, "and it opens on the menu, not the boxes");
+        g
+    }
+
+    /// 画一帧到干净的 framebuffer 上，返回取色用的闭包 —— M889 的菜单在屏幕
+    /// (0,0)–(152,96) 的窗口与 (8,112)–(232,152) 的野外对话框上，取色点都按
+    /// 真机那一帧（docs/regression-m889）量好的坐标。
+    #[test]
+    fn the_storage_root_menu_draws_the_rom_window_and_rows() {
+        let mut g = pc_menu_on_field();
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let at = |x: usize, y: usize| {
+            let i = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[i], fb.data[i + 1], fb.data[i + 2]]
+        };
+        // The window: `sWindowTemplate_MainMenu` is 17x10 tiles at tilemap
+        // (1,1) — px (8,8) 136x80 — in the player's own frame (type 1's ring
+        // colours) with `FillWindowPixelBuffer`'s white field inside it.
+        assert_eq!(at(2, 50), [140, 140, 206], "the frame's highlight ring");
+        assert_eq!(at(4, 4), [115, 107, 132], "…and its dark one");
+        assert_eq!(at(76, 94), [41, 49, 49], "the frame's outer shading");
+        assert_eq!(at(8, 50), [255, 255, 255], "the window's own field");
+        // `PrintTextArray`'s rows: pen (8, 2 + 16i) in window coordinates, so
+        // the glyph cells start at (16, 10 + 16i) and their first ink pixel
+        // lands one row down and one column in — measured on the ROM's frame
+        // as the five rows' first ink at (16, 13/29/45/61) and SEE YA!'s 'S'
+        // (16, 77) still white on its cap row.
+        for (i, y) in [13usize, 29, 45, 61].iter().enumerate() {
+            assert_eq!(at(16, *y), [99, 99, 99], "row {i}'s first ink");
+        }
+        assert_eq!(at(16, 77), [255, 255, 255], "SEE YA!'s cap row is clear");
+        assert_eq!(at(24, 77), [99, 99, 99], "…its ink starts a little in");
+        // The ▶ text cursor (`gText_SelectorArrow2`) `Menu_RedrawCursor`
+        // prints at (0, 2 + 16i) of the window: px (9, 12) with its shadow
+        // trailing at (10, 12) and (9, 21).
+        assert_eq!(at(9, 12), [99, 99, 99], "the cursor's first dark pixel");
+        assert_eq!(at(10, 12), [214, 214, 206], "…with its light shadow");
+        assert_eq!(at(9, 21), [214, 214, 206], "and its tail");
+        // The message box under it: the field's own frame (`DrawDialogueFrame`
+        // over window 0), white inside, the description's two lines at pen
+        // (16, 121) and (16, 136).
+        assert_eq!(at(223, 151), [255, 255, 255], "the box's own white");
+        assert_eq!(at(16, 124), [99, 99, 99], "the description's first ink");
+        assert_eq!(at(17, 124), [214, 214, 206], "…and its shadow");
+        assert_eq!(at(16, 139), [99, 99, 99], "the second line's");
+    }
+
+    /// M889：光标上下**环绕**（`Task_PCMainMenu` 的 `--tNextOption < 0` →
+    /// `OPTIONS_COUNT - 1`、`++tNextOption > OPTIONS_COUNT - 1` → 0），换行时
+    /// 底下的描述跟着换；`SEE YA!` 与 B 都收掉终端（`OPTION_EXIT` /
+    /// `MENU_B_PRESSED` 走同一条 `DestroyTask`）。
+    #[test]
+    fn the_storage_root_menu_wraps_and_leaves() {
+        let mut g = pc_menu_on_field();
+        let row = |g: &FireRedGame| g.pc_menu.as_ref().unwrap().cursor;
+        // UP off the top lands on SEE YA!, DOWN off the bottom back on row 0.
+        press(&mut g, GbButton::Up);
+        assert_eq!(row(&g), 4, "UP wraps to the last row");
+        press(&mut g, GbButton::Down);
+        assert_eq!(row(&g), 0, "DOWN wraps back to the first");
+        // One DOWN: the cursor and the message box both move.  The arrow is
+        // drawn at the new row and its old spot is white again; the
+        // description's own first glyph changes ("You can deposit…").
+        let draw = |g: &mut FireRedGame| {
+            let mut fb = FrameBuffer::new(
+                dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::rgb(0, 0, 0),
+            );
+            g.draw(&mut fb);
+            let mut out = Vec::new();
+            // (67, 124): the first pixel where the withdraw line's "withdraw"
+            // and the deposit line's "deposit" part (measured off the ROM's
+            // two frames).
+            for (x, y) in [(9, 12), (9, 28), (67, 124), (16, 124)] {
+                let i = (y * SCREEN_W as usize + x) * 4;
+                out.push([fb.data[i], fb.data[i + 1], fb.data[i + 2]]);
+            }
+            out
+        };
+        let before = draw(&mut g);
+        assert_eq!(before[0], [99, 99, 99], "the cursor starts on row 0");
+        press(&mut g, GbButton::Down);
+        let after = draw(&mut g);
+        assert_eq!(row(&g), 1);
+        assert_ne!(before[1], after[1], "the ▶ moved down a row");
+        assert_eq!(after[1], [99, 99, 99], "…onto DEPOSIT POKéMON");
+        assert_ne!(before[2], after[2], "the description reprints");
+        assert_eq!(before[3], after[3], "…from its own second word on");
+        // A on a row other than SEE YA! enters the storage screen (the port's
+        // box page is M346's mixed stand-in — the ROM's deposit and move views
+        // are not modelled).
+        press(&mut g, GbButton::Down); // MOVE POKéMON
+        press(&mut g, GbButton::A);
+        assert_eq!(g.pc_menu.as_ref().unwrap().enter, Some(PcEnter::FadeOut(0)));
+        assert_eq!(g.pc_menu.as_ref().unwrap().cursor, 0, "the box page's own cursor");
+        // SEE YA! leaves, and so does B (`OPTION_EXIT` / `MENU_B_PRESSED`).
+        let mut g = pc_menu_on_field();
+        for _ in 0..4 {
+            press(&mut g, GbButton::Down);
+        }
+        assert_eq!(g.pc_menu.as_ref().unwrap().cursor, 4);
+        press(&mut g, GbButton::A);
+        assert!(g.pc_menu.is_none(), "SEE YA! leaves the terminal");
+        let mut g = pc_menu_on_field();
+        press(&mut g, GbButton::B);
+        assert!(g.pc_menu.is_none(), "…and so does B");
+    }
+
+    /// M889：这一屏是画**在野外之上**的 —— `Task_PCMainMenu` 把两个窗口盖在正
+    /// 跑着的地图上（原作那个画面里能看到柜台、地板和角落里的 NPC），所以端口
+    /// 也在世界画完之后才落笔：两个窗口之外的那一圈像素必须与没开终端时一字
+    /// 不差。卧室那台 PC 不是这样（M883 的面板仍占据整屏）。
+    #[test]
+    fn the_storage_root_menu_rides_over_the_field() {
+        let mut g = pc_menu_on_field();
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let with_menu = fb.data.clone();
+        g.pc_menu = None;
+        g.draw(&mut fb);
+        let field = fb.data.clone();
+        let mut differing = 0;
+        for y in 0..SCREEN_H as usize {
+            for x in 0..SCREEN_W as usize {
+                let i = (y * SCREEN_W as usize + x) * 4;
+                if with_menu[i..i + 4] != field[i..i + 4] {
+                    differing += 1;
+                    // Everything that changed is inside the two windows: the
+                    // menu's own 136x80 field plus its 8-px frame (the
+                    // `sWindowTemplate_MainMenu` 17x10 grid and the border
+                    // `DrawStdWindowFrame` lays around it), and the message box
+                    // — the field's `sStandardTextBox_WindowTemplates[0]` at
+                    // (16, 120) 208x32 with `draw_field_message_frame`'s own
+                    // tiles, which reach two tiles left and one above it.
+                    let menu = (0..152).contains(&x) && (0..96).contains(&y);
+                    let box_ = (112..160).contains(&y);
+                    assert!(menu || box_, "({x}, {y}) is outside both windows");
+                }
+            }
+        }
+        assert!(differing > 1000, "the menu really is drawn ({differing} px)");
+        // The bedroom's terminal keeps M883's panel screen: it does *not* show
+        // the world through.
+        let mut b = game_on("PalletTown_PlayersHouse_2F", 1, 2);
+        b.pc_menu = Some(PcMenu::new(PcKind::Bedroom));
+        b.draw(&mut fb);
+        let panel = fb.data.clone();
+        b.pc_menu = None;
+        b.draw(&mut fb);
+        let mut outside = 0;
+        for y in 0..SCREEN_H as usize {
+            for x in 0..SCREEN_W as usize {
+                let i = (y * SCREEN_W as usize + x) * 4;
+                if panel[i..i + 4] != fb.data[i..i + 4] {
+                    outside += 1;
+                }
+            }
+        }
+        assert!(outside > differing, "the bedroom panel covers the screen");
+    }
+
     /// M883：新游戏的口袋 PC 里就有 1 个 POTION（`NewGameInitPCItems`，
     /// src/player_pc.c:129-137）——物品 PC 那一屏列的第一行就是它。端口原来
     /// 让 PC 空着，物品存储那一屏只剩 CANCEL 一行。
@@ -48345,7 +48736,7 @@ mod tests {
         // (0 root -> 2 the item submenu -> 3 the list).  The *entry* — the
         // bedroom script through `AnimatePcTurnOn`, the boot line and
         // `BedroomPC` — is the oracle scene's own end-to-end check.
-        g.pc_menu = Some(PcMenu::new());
+        g.pc_menu = Some(PcMenu::new(PcKind::Bedroom));
         press(&mut g, GbButton::Down); // ITEM STORAGE
         press(&mut g, GbButton::A); // -> the item submenu
         assert_eq!(g.pc_menu.as_ref().unwrap().page, 2, "the submenu");
@@ -48419,10 +48810,10 @@ mod tests {
     /// plain helper, so its icon has to sit at (8, 124) too.
     #[test]
     fn item_pc_icon_rides_the_item_menu_slot() {
-        let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
-        assert!(g.pc_menu.is_some(), "PC terminal opens");
+        // The bedroom's own menu (M883): the field machine's root is the
+        // storage system's five rows since M889, with no ITEM STORAGE row.
+        let mut g = game_on("PalletTown_PlayersHouse_2F", 1, 2);
+        g.pc_menu = Some(PcMenu::new(PcKind::Bedroom));
         g.bag.add("POTION", 3);
         press(&mut g, GbButton::Down); // ITEM STORAGE
         press(&mut g, GbButton::A); // -> WITHDRAW ITEM / DEPOSIT ITEM
@@ -48476,10 +48867,10 @@ mod tests {
     /// (`Task_ItemPcMain`'s `case -2`).
     #[test]
     fn item_pc_cancel_row_returns_to_the_pc() {
-        let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
-        assert!(g.pc_menu.is_some(), "PC terminal opens");
+        // The bedroom's own menu (M883): the field machine's root is the
+        // storage system's five rows since M889, with no ITEM STORAGE row.
+        let mut g = game_on("PalletTown_PlayersHouse_2F", 1, 2);
+        g.pc_menu = Some(PcMenu::new(PcKind::Bedroom));
         g.bag.add("POTION", 3);
         press(&mut g, GbButton::Down); // ITEM STORAGE
         press(&mut g, GbButton::A); // -> WITHDRAW ITEM / DEPOSIT ITEM
@@ -48507,10 +48898,10 @@ mod tests {
     /// it on its own slot (or the one below), just puts it back.
     #[test]
     fn item_pc_select_reorders_the_list() {
-        let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
-        assert!(g.pc_menu.is_some(), "PC terminal opens");
+        // The bedroom's own menu (M883) — see `item_pc_cancel_row_returns_to_
+        // the_pc` for why the field machine no longer offers this row.
+        let mut g = game_on("PalletTown_PlayersHouse_2F", 1, 2);
+        g.pc_menu = Some(PcMenu::new(PcKind::Bedroom));
         press(&mut g, GbButton::Down); // ITEM STORAGE
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
@@ -68650,7 +69041,9 @@ impl FireRedGame {
                 // `Task_ShowPokeStorage`, pokemon_storage_system_tasks.c:615)
                 // follows when the player picks "someone's PC".
                 self.sfx.play(firered_data::sfx::SE_PC_ON);
-                self.pc_menu = Some(PcMenu::new());
+                // The field machine is the storage system's own terminal
+                // (M889): its root menu is `Task_PCMainMenu`'s five rows.
+                self.pc_menu = Some(PcMenu::new(PcKind::Field));
                 return;
             }
             // Fishing is a bag action, not a field one: the rods are used from
@@ -69320,47 +69713,19 @@ impl FireRedGame {
             self.draw_berry_rankings(fb);
             return;
         }
-        if let Some(pc) = &self.pc_menu {
-            pc.draw(
-                fb,
-                &self.party,
-                &self.bag,
-                &self.pc_boxes,
-                self.pc_box_cursor,
-                &self.pc_items,
-                &self.icons,
-            );
-            // Its own turn-on sits over what it drew (M654): the fade dims the
-            // root menu, the loaders hold black and the CRT sweep opens a
-            // window over the storage page. `y` steps two every other frame
-            // from the fourth, the ROM's own ladder (docs/regression-m653).
-            match pc.enter {
-                None => {}
-                Some(PcEnter::FadeOut(n)) => {
-                    crate::game::apply_black_fade(fb, (2 * (n / 2)).min(16) as i32)
-                }
-                Some(PcEnter::Load(_)) => fb.clear(Rgba::BLACK),
-                Some(PcEnter::Crt(k)) => pc_crt_window(fb, k),
-            }
-            // …and the turn-off reverses it (M654): the window closes by rows,
-            // then the beam by columns, then the black the reload holds.
-            match pc.exit {
-                None => {}
-                Some(PcExit::TurnOffV(n)) => {
-                    let half = 60 - 20 * n as i32;
-                    pc_black_outside_rows(fb, half);
-                }
-                Some(PcExit::TurnOffH(n)) => pc_crt_beam(fb, 100 - 20 * n as i32),
-                Some(PcExit::Load(_)) => fb.clear(Rgba::BLACK),
-                Some(PcExit::Fade(n)) => {
-                    crate::game::apply_black_fade(fb, 16 - (2 * (n / 2)).min(16) as i32)
-                }
-            }
-            if let Some(row) = pc.leaving {
-                // `DisplayYesNoMenuDefaultYes` over the page (the field's own
-                // box at (168, 72) rides the same 48x32 window).
-                crate::battle::draw_yes_no_at(fb, 168, 72, &["YES", "NO"], row);
-            }
+        // The field terminal's root menu is drawn *over the field* (M889): the
+        // ROM's `Task_PCMainMenu` opens it on the running map, so this one
+        // waits for the world to be drawn (it is handled at the end of the
+        // field frame, where the start menu is).  Every other PC screen takes
+        // the whole frame — the bedroom's menu and the storage pages all draw
+        // over the black the turn-on leaves — and so does this one while the
+        // turn-on or the turn-off is in flight.
+        if self
+            .pc_menu
+            .as_ref()
+            .is_some_and(|p| !p.over_the_field())
+        {
+            self.draw_pc_overlay(fb);
             return;
         }
         // Elevator floor-select overlays the world.
@@ -69587,6 +69952,19 @@ impl FireRedGame {
         // `CB2_BagMenuFromStartMenu`, stepping aside reveals the bag again.
         if let Some(pouch) = &self.pouch {
             pouch.draw(fb, self);
+            return;
+        }
+
+        // The storage system's root menu over the field (M889): the ROM's
+        // `Task_PCMainMenu` opens its two windows on the running map (and
+        // locks the field's own controls), so like the start menu below it
+        // draws here — after the world — instead of taking the screen.
+        if self
+            .pc_menu
+            .as_ref()
+            .is_some_and(|p| p.over_the_field())
+        {
+            self.draw_pc_overlay(fb);
             return;
         }
 

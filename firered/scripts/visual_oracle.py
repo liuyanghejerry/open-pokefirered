@@ -205,7 +205,31 @@ PC_STORAGE_EMPTY_FRAMES = 96
 # so every combination of the three appears somewhere in the window.  The
 # 96-frame window M886 used only had to cover the plane and the hand.
 PC_STORAGE_FRAMES = 480
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+# M889's storage *root* menu — `Task_PCMainMenu` (src/pokemon_storage_system_menu.c),
+# the screen `EventScript_PCMainMenu` reaches through "SOMEONE'S PC": the five
+# rows WITHDRAW POKéMON / DEPOSIT POKéMON / MOVE POKéMON / MOVE ITEMS / SEE YA!
+# in a 17x10-tile window at (8, 8), with the row's own description in the
+# field's message box under it, drawn over the running map.  The A chain is
+# the one the three storage scenes drive (below, minus the press that enters
+# the boxes) — five presses land on the menu, the sixth opens the box screen.
+#
+# `PC_MENU_PRE_WAIT` parks the ROM's *wandering poses*: the Viridian Center's
+# LOOK_AROUND boy (4, 7) is on screen in the bottom-left corner, and the ROM
+# re-poses him — `MovementType_LookAround_Step4` picks a direction with
+# `directions[Random() & 3]` every `gMovementDelaysMedium[Random() & 3]`
+# frames — while this port's own stand-in holds one direction per object
+# (`NpcMovement::LookAround`, index % 4).  The `lockall` in `EventScript_PC`
+# freezes the objects at the first A press, so the wait before it decides
+# which pose is frozen into the frame; 420 lands on the one the port models
+# (measured: 0-200 frames there give a 66 px corner, 380-500 frames 0 px, and
+# 540 the next pose).  The port side's own look-around objects never re-pose,
+# so the two sides agree from then on.
+PC_MENU_SCENE = "pc_storage_menu"
+PC_MENU_DEPOSIT_SCENE = "pc_storage_menu_deposit"
+PC_MENU_A_PRESSES = 5
+PC_MENU_A_GAP = 200
+PC_MENU_PRE_WAIT = 420
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -1294,6 +1318,48 @@ def rom_pc_storage_empty_scene_lines(state, png):
     return lines
 
 
+def rom_pc_storage_menu_scene_lines(state, png, deposit=False):
+    """M889's storage *root* menu — the screen `Task_PCMainMenu` puts up.
+
+    The same `viridian.ss1` walk the three storage scenes drive (the Center's
+    counter, then up to the terminal at (11, 2) facing it), but stopped five A
+    presses in: after the boot line, "Which PC should be accessed?", "Accessed
+    someone's PC." and "POKéMON Storage System opened." the ROM opens the five
+    rows over the map — the sixth press is the one that enters the boxes.
+
+    `PC_MENU_PRE_WAIT` idle frames sit between the walk and the first A: they
+    park the corner boy's look-around pose, which `lockall` freezes at that
+    press (see the constant's note).  `deposit` adds the one DOWN that moves
+    the cursor to DEPOSIT POKéMON — and with it the message box's own line —
+    which is the second thing the scene gates."""
+    lines = [
+        "load " + str(state),
+        f"wait {SETTLE_FRAMES}",
+        "hold UP 96", "wait 30",
+        "hold LEFT 40", "wait 30",
+        "hold UP 64", "wait 30",
+        "hold RIGHT 400", "wait 30",
+        "hold LEFT 240", "wait 30",
+        "hold B 4", "wait 30",
+        "hold UP 32", "wait 240",
+        "wait 60",
+        "hold UP 64", "wait 60",     # the counter, (7,4)
+        "hold RIGHT 64", "wait 20",  # -> (11,4)
+        "hold UP 32", "wait 20",     # -> (11,2)
+        "hold UP 8", "wait 20",      # face the terminal (blocked above)
+        f"wait {PC_MENU_PRE_WAIT}",
+        *[
+            x
+            for _ in range(PC_MENU_A_PRESSES)
+            for x in ("hold A 4", f"wait {PC_MENU_A_GAP}")
+        ],
+    ]
+    if deposit:
+        lines += ["hold DOWN 4", "wait 60"]
+    lines += ["wait 30", "shot " + str(png)]
+    return lines
+
+
 def rom_use_potion_scene_lines(state, png):
     """M868's in-battle item chain: the battle drive (the cut-scene paged to
     the action menu) plus the fixtures, then RIGHT into BAG, the row's A menu
@@ -2036,6 +2102,16 @@ def rom_scene(work, shots, scene, mgba):
         # …and the same screen with the box still empty (M886's own state).
         run_rom_script(work, rom_pc_storage_empty_scene_lines(
             work / "states" / "viridian.ss1", png), f"rom_{scene}", mgba)
+    elif scene == PC_MENU_SCENE:
+        # The storage system's root menu over the field (M889) — the same
+        # walk and the same `viridian.ss1`, five A presses instead of six.
+        run_rom_script(work, rom_pc_storage_menu_scene_lines(
+            work / "states" / "viridian.ss1", png), f"rom_{scene}", mgba)
+    elif scene == PC_MENU_DEPOSIT_SCENE:
+        # …and one DOWN further (the cursor and the message box both move).
+        run_rom_script(work, rom_pc_storage_menu_scene_lines(
+            work / "states" / "viridian.ss1", png, deposit=True),
+            f"rom_{scene}", mgba)
     elif scene == "pokecenter":
         run_rom_script(work, rom_pokecenter_scene_lines(
             work / "states" / "viridian.ss1", png,
@@ -2991,6 +3067,66 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                     break
                 g.tap("b")
             g.step(60)
+        if PC_MENU_SCENE in scenes or PC_MENU_DEPOSIT_SCENE in scenes:
+            # The storage system's root menu (M889) — the screen the *field*
+            # terminal opens on, drawn over the world.  The ROM side walks the
+            # Viridian City Center's own counter to (11, 2); the port warps to
+            # the same map and square (`ViridianCity_PokemonCenter_1F`, not
+            # `Route4_PokemonCenter_1F`: the two Centers share the layout and
+            # the PC tiles, but their NPCs differ — and this screen shows the
+            # field, corner boy included).
+            if not booted:
+                m01_boot(g)
+                booted = True
+            g.cmd(cmd="warp", map="ViridianCity_PokemonCenter_1F", x=11, y=2)
+            g.step(20)
+            g.face("up")
+            # Let the corner object take its own pose first: the ROM's
+            # LOOK_AROUND delay (`gMovementDelaysMedium`, 16-64 frames) is what
+            # the port's own spawn cooldown stands in for, and the pose has to
+            # be settled *before* the A — `lockall` freezes it there, and the
+            # frame the ROM takes has the boy turned to the left.  150 frames
+            # is past the longest COOLDOWN the port gives an object
+            # (24 + 47).
+            g.step(150)
+            require(
+                any(n.get("d") == "left"
+                    for n in (g.st().get("npcs") or []) if n.get("y") == 112),
+                f"{PC_MENU_SCENE}: the corner boy never took his look-around pose")
+            g.step(6)
+            g.tap("a")               # the terminal's own boot (SE_PC_ON)
+            for _ in range(60):
+                if g.st().get("mode") == "pc":
+                    break
+                g.tap("a")
+            require(g.st().get("mode") == "pc",
+                    f"{PC_MENU_SCENE}: the terminal never opened")
+            require(g.st().get("pc_page") == 0,
+                    f"{PC_MENU_SCENE}: the root page is not up "
+                    f"({g.st().get('pc_page')})")
+            # The ROM's own clock: its frame is taken 420 idle frames after the
+            # walk and 5 x 200-frame A presses later, with the look-around pose
+            # frozen by then (`PC_MENU_PRE_WAIT`); the port's menu is up on the
+            # frame the A lands, and nothing on it moves.
+            g.step(30)
+            png = shots / f"ours_{PC_MENU_SCENE}.png"
+            g.cmd(cmd="capture_frame", path=str(png))
+            pngs[PC_MENU_SCENE] = png
+            if PC_MENU_DEPOSIT_SCENE in scenes:
+                g.tap("down")        # WITHDRAW POKéMON -> DEPOSIT POKéMON
+                g.step(30)
+                png = shots / f"ours_{PC_MENU_DEPOSIT_SCENE}.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs[PC_MENU_DEPOSIT_SCENE] = png
+                g.tap("up")          # back to the row the ROM drive shot last
+                g.step(10)
+            # Leave the field the way this block found it: B on the root page
+            # is `MENU_B_PRESSED` — the terminal's own close.
+            for _ in range(4):
+                if g.st().get("mode") != "pc":
+                    break
+                g.tap("b")
+                g.step(30)
         if PC_STORAGE_EMPTY_SCENE in scenes:
             # The same screen with the box still empty — M886's own state, now
             # its own scene (M888): the cursor opens on box slot 0, which holds
