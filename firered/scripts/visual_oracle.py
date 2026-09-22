@@ -123,7 +123,7 @@ ROM_STATES_CACHE = Path("/tmp/vo-states/states")
 # `<cache>/.fingerprint`；对不上就重造（照 `scripts/.debug-binary-sha` 的做法，
 # 免得驱动或 ROM 改过之后大家还在吃旧帧）。
 ROM_STATES_STAMP = ROM_STATES_CACHE.parent / ".fingerprint"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -266,6 +266,41 @@ MOVE_ANIM8_FRAME = 2
 MOVE_ANIM8_PRESS_OFFSET = 127
 MOVE_ANIM8_MOVES = ["EARTHQUAKE", "GROWL"]
 MOVE_ANIM8_TERRAIN_X = 13
+# M882's Fissure: the same two-task shake (`loadspritegfx ANIM_TAG_MUD_SAND`
+# then the terrain task at `args[1] = 10` and a *single-battler* task on
+# `ANIM_TARGET`, data/battle_anim_scripts.s:2666-2671), so the amplitude is the
+# same 13 — but only the foe rides the second write (the player stays put), and
+# the `loadspritegfx` costs its VRAM frame before the two tasks exist: the
+# animation's own first write is frame 6 after the script goes active, not 3.
+# The ROM dump (`tools/mgba/stinger_probe.lua M857_MOVE=90 M857_PP=10`, see
+# docs/regression-m882/rom_fissure_probe.tsv) puts the press-relative offset at
+# 111 and the compared frame — first write up, foe at +7, player still — at
+# index 118.
+#
+# One catch the fixture carries: Fissure is an OHKO move (`EFFECT_OHKO`,
+# accuracy 30), and `Cmd_tryKO`'s own `Random() % 100 < 30` roll decides
+# whether the move reaches `attackanimation` at all — a failed roll goes to
+# `BattleScript_KOFail` and the animation *never runs* (the probe's first run
+# over 240 frames had no `anim=1` at all; the screenshots show "…'s attack
+# missed!").  The roll's RNG value at that point moves with the drive, so the
+# probe's own drive needed three idle frames after the state load
+# (`M882_PRE=3` on the lua copy) before it landed on the KO half.
+#
+# The oracle's drive does *not*: it needed none — `pre_frames = 0` below.  The
+# two drives are not frame-for-frame identical (the probe's hardcoded preamble
+# is two frames and the oracle's `load` line costs its own few), so where their
+# `Random()` streams stand at the roll differs by a few frames; the sweep
+# (`/tmp/m882/pre_sweep.py`: 0,2,6,7,8 ran the animation, 1,3,4,5 did not) is
+# what pinned 0.  The frames follow only from the savestate and the drive, so a
+# *different* fixture would have to be re-swept — the scene's `shot` compares
+# the pre-animation screen and fails loudly if the roll ever flips.
+MOVE_ANIM9_SCENE = "battle_move_anim_fissure"
+MOVE_ANIM9_LABEL = "Move_FISSURE"
+MOVE_ANIM9_FRAME = 6
+MOVE_ANIM9_PRESS_OFFSET = 111
+MOVE_ANIM9_PRE_FRAMES = 0
+MOVE_ANIM9_MOVES = ["FISSURE", "GROWL"]
+MOVE_ANIM9_TERRAIN_X = 13
 # M868's in-battle item scene: the battle BAG -> SUPER POTION -> USE -> the
 # party screen's own "Use on which POKéMON?" -> the mon -> the box's HP crawl
 # (`Task_PartyMenuModifyHP`, one point a frame) -> "…'s HP was restored by
@@ -1052,6 +1087,30 @@ def rom_move_anim_earthquake_scene_lines(state, png, anim_frame,
     return lines[:1] + ["set_move 0 89 25"] + lines[1:] + [
         "hold A 4",                  # pick the first move (EARTHQUAKE)
         f"wait {press_offset + anim_frame}",
+        "shot " + str(png),
+    ]
+
+
+def rom_move_anim_fissure_scene_lines(state, png, anim_frame,
+                                      pre_frames=MOVE_ANIM9_PRE_FRAMES):
+    """M882's Fissure frame: the same move-list drive with slot 0 patched to
+    FISSURE (`set_move 0 90 10`), the A that picks it, and the wait that lands
+    on the shake's first write with the foe's half up.
+
+    `pre_frames` idle frames sit right after the state load: Fissure is an OHKO
+    move whose `Cmd_tryKO` roll decides whether `attackanimation` runs at all
+    (src/battle_script_commands.c:7104-7158, accuracy 30 + level difference),
+    and the roll depends on where the drive's `Random()` stream stands.  Three
+    frames is what the probe needed for the KO half
+    (`tools/mgba/stinger_probe.lua` with the same knob; see the MOVE_ANIM9_*
+    constants)."""
+    lines = rom_moves_scene_lines(state, png, png)[:-4]
+    return lines[:1] + [
+        f"wait {pre_frames}",
+        "set_move 0 90 10",
+    ] + lines[1:] + [
+        "hold A 4",                  # pick the first move (FISSURE)
+        f"wait {MOVE_ANIM9_PRESS_OFFSET + anim_frame}",
         "shot " + str(png),
     ]
 
@@ -1882,6 +1941,10 @@ def rom_scene(work, shots, scene, mgba):
         run_rom_script(work, rom_move_anim_earthquake_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
             MOVE_ANIM8_FRAME, MOVE_ANIM8_PRESS_OFFSET), f"rom_{scene}", mgba)
+    elif scene == "battle_move_anim_fissure":
+        run_rom_script(work, rom_move_anim_fissure_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", png,
+            MOVE_ANIM9_FRAME), f"rom_{scene}", mgba)
     elif scene == "battle_move_anim_sting":
         run_rom_script(work, rom_move_anim_sting_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
@@ -2099,40 +2162,39 @@ def rust_enter_rival_battle(g, shots, pngs, capture_sendout, moves=None, hp=None
             f"rust battle not on the menu: {st['battle']['phase']}")
 
 
-def rust_earthquake_anim_frame(shots, pngs, stop_frame):
-    """M881: one Earthquake frame, on its own fresh battle like the other move
-    scenes — the starter is handed EARTHQUAKE in slot 1 (the ROM-side twin is
-    the `set_move` fixture) and the A picks that slot.  The five move scenes
-    either side of this one all stop on their own *content*; these two stop on
-    the animation's own frame number instead, because the pair they compare is
-    exactly one frame apart: the frame the terrain's write lands on (the
-    battlers' own `x2` is still a frame behind, `MoveAnim::
-    drawn_mon_sprite_offsets`) and the one after it.
+def rust_shake_anim_frame(shots, pngs, move, stop_frame, terrain_x):
+    """M881/M882: one frame of a move whose animation shakes the terrain
+    (`AnimTask_HorizontalShake`), on its own fresh battle like the other move
+    scenes — the starter is handed the move in slot 1 (the ROM-side twin is the
+    `set_move` fixture) and the A picks that slot.  The move scenes either side
+    of these all stop on their own *content*; these stop on the animation's own
+    frame number instead, because the frames they compare are a frame apart: the
+    frame the terrain's write lands on (the battlers' own `x2` is still a frame
+    behind, `MoveAnim::drawn_mon_sprite_offsets`) and the one after it.
 
     The A that picks the move is driven *without* the usual idle gap and every
     following frame is read, so the animation's first frames are all seen —
     with `Game.tap`'s thirteen frames the drive would open on frame 12."""
+    label = "Move_" + move
     g = Game()
     try:
-        rust_enter_rival_battle(g, shots, pngs, False, moves=MOVE_ANIM7_MOVES)
+        rust_enter_rival_battle(g, shots, pngs, False, moves=[move, "GROWL"])
         g.tap("a")               # FIGHT
         g.step(81)               # the ROM's own 94-frame move-list gap
-        g.d.drive(["a"], frames=1)   # pick EARTHQUAKE, no idle gap after it
+        g.d.drive(["a"], frames=1)   # pick the move, no idle gap after it
         for _ in range(600):
             st = g.st()
             anim = (st.get("battle") or {}).get("anim") or {}
-            if (anim.get("label") == MOVE_ANIM7_LABEL
-                    and anim.get("frame") == stop_frame):
-                # Both of the pair's frames sit on the first write's stretch:
-                # a drive that landed on the wrong phase must not compare.
-                require(anim.get("terrain_x") == MOVE_ANIM7_TERRAIN_X,
-                        f"{MOVE_ANIM7_LABEL} frame {stop_frame}: "
+            if anim.get("label") == label and anim.get("frame") == stop_frame:
+                # The compared frames sit on the first write's stretch: a drive
+                # that landed on the wrong phase must not compare.
+                require(anim.get("terrain_x") == terrain_x,
+                        f"{label} frame {stop_frame}: "
                         f"gBattle_BG3_X = {anim.get('terrain_x')}")
                 return g
             g.step(1)
         raise AssertionError(
-            f"battle_move_anim_earthquake: never reached {MOVE_ANIM7_LABEL} "
-            f"frame {stop_frame}")
+            f"{label}: never reached frame {stop_frame}")
     except BaseException:
         g.close()
         raise
@@ -3531,7 +3593,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
         # M881's Earthquake frame: the move whose animation scrolls the
         # *terrain* itself, on the frame the shake's first write's stretch is
         # up with the battlers' half already showing (the ROM's own index 131).
-        g9 = rust_earthquake_anim_frame(shots, pngs, 4)
+        g9 = rust_shake_anim_frame(shots, pngs, "EARTHQUAKE", 4, MOVE_ANIM7_TERRAIN_X)
         try:
             png = shots / "ours_battle_move_anim_earthquake.png"
             g9.cmd(cmd="capture_frame", path=str(png))
@@ -3542,11 +3604,23 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
         # …and the frame before it: the field at +13 with both mon sprites
         # still at rest (the ROM's index 130) — the screen the port can only
         # reach with the battlers' half lagging the terrain's write.
-        g9 = rust_earthquake_anim_frame(shots, pngs, 3)
+        g9 = rust_shake_anim_frame(shots, pngs, "EARTHQUAKE", 3, MOVE_ANIM7_TERRAIN_X)
         try:
             png = shots / "ours_battle_move_anim_earthquake_terrain.png"
             g9.cmd(cmd="capture_frame", path=str(png))
             pngs["battle_move_anim_earthquake_terrain"] = png
+        finally:
+            g9.close()
+    if "battle_move_anim_fissure" in scenes:
+        # M882's Fissure frame: the shake's first write with the *single*
+        # battler half up — Fissure shakes only its target (`ANIM_TARGET`), so
+        # the foe rides the write and the player stays put (the ROM's own
+        # index 118).
+        g9 = rust_shake_anim_frame(shots, pngs, "FISSURE", 7, MOVE_ANIM9_TERRAIN_X)
+        try:
+            png = shots / "ours_battle_move_anim_fissure.png"
+            g9.cmd(cmd="capture_frame", path=str(png))
+            pngs["battle_move_anim_fissure"] = png
         finally:
             g9.close()
     if "summary_moves_twoword" in scenes:
