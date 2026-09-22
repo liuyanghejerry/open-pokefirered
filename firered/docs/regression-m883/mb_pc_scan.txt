@@ -1,3 +1,10 @@
+# ⚠️ M884 更正：这份扫描的结论是错的，见 docs/regression-m884/notes.md §1/§2。
+# 错因：属性是每 metatile 4 字节（行为 = a & 0x1FF），我按 2 字节读了；
+# 于是把 metatile 98/99 的字节当成了 196/198。按端口自己的解码重扫的结论：
+# 只有 gTileset_Building 的 **98/99** 带 MB_PC，承载它的是 **1F 中心 (11,1)**、
+# 2F 中心 (3,3)、Cinnabar 实验室、培育屋、SilphCo 11F、Indigo Plateau 1F、
+# 一岛 1F/2F、TrainerTower 大厅、二岛游戏角 —— **民宅反而没有**。
+
 # M883：MB_PC（0x83）在整份地图数据里的分布
 
 扫描方式：`data/layouts/layouts.json` 的每个 layout，读它的 `blockdata_filepath`

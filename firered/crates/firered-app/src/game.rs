@@ -54,6 +54,11 @@ const MB_WARP_DOOR: u16 = 0x69;
 /// (constants/metatile_behaviors.h:91; the counter rule lives in
 /// `GetInteractedObjectEventScript`, src/field_control_avatar.c:432-444).
 const MB_COUNTER: u16 = 0x80;
+/// The storage terminal (`MB_PC`, constants/metatile_behaviors.h:94): A facing
+/// one hands back `EventScript_PC` — the "which PC" menu over the storage
+/// screens (`MetatileBehavior_IsPC`, src/metatile_behavior.c:408-412).  The
+/// metatiles that carry it are listed in the trigger below.
+const MB_PC: u16 = 0x83;
 const MB_DEEP_WATER: u16 = 0x12;
 const MB_CAVE_DOOR: u16 = 0x60;
 const MB_ICE: u16 = 0x23;
@@ -29511,8 +29516,8 @@ mod tests {
     fn the_pc_storage_screen_turns_on_over_fifty_four_frames() {
         use dotzuki_engine::render_config::RenderConfig;
         init_keys();
-        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
-        press(&mut g, GbButton::Right); // face the PC desk
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
+        press(&mut g, GbButton::Up); // face the PC desk
         press(&mut g, GbButton::A);
         assert!(g.pc_menu.is_some(), "PC terminal opens");
         press(&mut g, GbButton::A); // POKéMON STORAGE is the root's first row
@@ -30466,8 +30471,8 @@ mod tests {
     fn leaving_the_pc_storage_runs_the_turn_off() {
         use dotzuki_engine::render_config::RenderConfig;
         init_keys();
-        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
-        press(&mut g, GbButton::Right);
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
+        press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
         pump_pc_entry(&mut g);
@@ -45606,8 +45611,8 @@ mod tests {
     /// and the Pokédex page shows the badge count.
     #[test]
     fn pc_heal_and_badge_count() {
-        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
-        press(&mut g, GbButton::Right);
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
+        press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A); // terminal opens
         g.party[0].hp = 1;
         g.party[0].status = Some(firered_data::StatusCondition::Paralysis);
@@ -46931,7 +46936,7 @@ mod tests {
     /// is over.
     #[test]
     fn the_center_heal_places_balls_then_plays_the_fanfare() {
-        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
+        let mut g = game_on("Route4_PokemonCenter_1F", 7, 4);
         g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]));
         assert!(g.run_field_effect("FLDEFF_POKECENTER_HEAL"), "the effect runs");
         let h = g.poke_heal.expect("the animation is up");
@@ -47318,7 +47323,7 @@ mod tests {
     #[test]
     fn the_center_heal_lays_out_six_balls() {
         use dotzuki_engine::render_config::RenderConfig;
-        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
+        let mut g = game_on("Route4_PokemonCenter_1F", 7, 4);
         for name in ["PIDGEY", "RATTATA", "CATERPIE", "WEEDLE", "SPEAROW"] {
             g.party.push(firered_data::Mon::new(&g.pokedex, name, 5, &["TACKLE"]));
         }
@@ -47437,7 +47442,7 @@ mod tests {
     /// rotates once every 32 frames, three times, before the lock-step flash.
     #[test]
     fn the_center_heal_flashes_its_five_palette_entries() {
-        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
+        let mut g = game_on("Route4_PokemonCenter_1F", 7, 4);
         assert!(g.run_field_effect("FLDEFF_POKECENTER_HEAL"), "the effect runs");
         let mut input = InputState::new();
         // One party member: the beat runs from *its* ball (frame 0), so the
@@ -47506,8 +47511,8 @@ mod tests {
     fn the_pc_storage_repeats_at_its_own_delay() {
         init_keys();
         assert_eq!(key_repeat_start_delay(), 40);
-        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
-        press(&mut g, GbButton::Right); // face the PC desk (12,7)
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
+        press(&mut g, GbButton::Up); // face the terminal above (11,1)
         press(&mut g, GbButton::A);
         assert!(g.pc_menu.is_some(), "PC terminal opens");
         // POKéMON STORAGE is the root's first row and is also what pokes the
@@ -47542,8 +47547,8 @@ mod tests {
     /// item, and the storage survives save/load.
     #[test]
     fn pokemon_center_pc_storage() {
-        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
-        press(&mut g, GbButton::Right); // face the PC desk (12,7)
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
+        press(&mut g, GbButton::Up); // face the terminal above (11,1)
         press(&mut g, GbButton::A);
         assert!(g.pc_menu.is_some(), "PC terminal opens");
         g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]));
@@ -47634,7 +47639,7 @@ mod tests {
     /// saves migrate into box 0.
     #[test]
     fn pc_storage_multi_box_and_release() {
-        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
         assert_eq!(g.pc_boxes.len(), firered_data::save::TOTAL_PC_BOXES);
         assert_eq!(g.pc_boxes[0].name, "BOX1");
         assert_eq!(g.pc_boxes[13].name, "BOX14");
@@ -47642,7 +47647,7 @@ mod tests {
         g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]));
         g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 4, &["TACKLE"]));
         // Open the PC and enter POKéMON STORAGE (action list → FIGHT).
-        press(&mut g, GbButton::Right);
+        press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
         pump_pc_entry(&mut g); // the storage screen's 54-frame turn-on (M654)
@@ -47738,12 +47743,12 @@ mod tests {
     #[test]
     fn pc_box_grid_navigation_and_summary() {
         use dotzuki_engine::render_config::RenderConfig;
-        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
         g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]));
         g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 4, &["TACKLE"]));
         g.party.push(firered_data::Mon::new(&g.pokedex, "SPEAROW", 6, &["PECK"]));
         g.party.push(firered_data::Mon::new(&g.pokedex, "CATERPIE", 3, &["TACKLE"]));
-        press(&mut g, GbButton::Right);
+        press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
         pump_pc_entry(&mut g); // the storage screen's 54-frame turn-on (M654)
@@ -47787,6 +47792,35 @@ mod tests {
             })
             .count();
         assert!(non_panel < 144, "summary panel covers the wallpaper");
+    }
+
+    /// M884：能开 storage 的是 **MB_PC** 的格子（`MetatileBehavior_IsPC` →
+    /// `EventScript_PC`），不是"宝可梦中心某张桌子"：
+    ///
+    /// * 1F 中心真正的终端在 **(11,1)**（`PokemonCenter_1F_Layout`，从 (11,2)
+    ///   面朝上）—— 它开的是 `PcMenu` 的根页（这一屏本身就是"Which PC"菜单的
+    ///   入口，端口把两张合并成了一张）；
+    /// * 端口原来硬编码的 **(12,7)** 桌子在原作里毫无反应，现在也不开；
+    /// * 同一张 layout 的**所有**中心都能开（这里抽 Route4 与 Viridian 各一）；
+    /// * 一张普通地板格（例如中心的 (7,4) 柜台前）也不开。
+    #[test]
+    fn only_mb_pc_tiles_open_the_storage() {
+        for map in ["Route4_PokemonCenter_1F", "ViridianCity_PokemonCenter_1F"] {
+            let mut g = game_on(map, 11, 2);
+            g.actor.set_facing(crate::game::Direction::Up);
+            press(&mut g, GbButton::A);
+            assert!(g.pc_menu.is_some(), "{map}: the (11,1) terminal opens");
+        }
+        // The tile the port used to hard-code.
+        let mut g = game_on("Route4_PokemonCenter_1F", 12, 8);
+        g.actor.set_facing(crate::game::Direction::Up);
+        press(&mut g, GbButton::A);
+        assert!(g.pc_menu.is_none(), "the old (12,7) desk is not a terminal");
+        // Plain floor.
+        let mut g = game_on("Route4_PokemonCenter_1F", 7, 4);
+        g.actor.set_facing(crate::game::Direction::Up);
+        press(&mut g, GbButton::A);
+        assert!(g.pc_menu.is_none(), "the counter aisle is not a terminal");
     }
 
     /// M883：新游戏的口袋 PC 里就有 1 个 POTION（`NewGameInitPCItems`，
@@ -47885,8 +47919,8 @@ mod tests {
     /// plain helper, so its icon has to sit at (8, 124) too.
     #[test]
     fn item_pc_icon_rides_the_item_menu_slot() {
-        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
-        press(&mut g, GbButton::Right);
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
+        press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
         assert!(g.pc_menu.is_some(), "PC terminal opens");
         g.bag.add("POTION", 3);
@@ -47942,8 +47976,8 @@ mod tests {
     /// (`Task_ItemPcMain`'s `case -2`).
     #[test]
     fn item_pc_cancel_row_returns_to_the_pc() {
-        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
-        press(&mut g, GbButton::Right);
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
+        press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
         assert!(g.pc_menu.is_some(), "PC terminal opens");
         g.bag.add("POTION", 3);
@@ -47973,8 +48007,8 @@ mod tests {
     /// it on its own slot (or the one below), just puts it back.
     #[test]
     fn item_pc_select_reorders_the_list() {
-        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
-        press(&mut g, GbButton::Right);
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
+        press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
         assert!(g.pc_menu.is_some(), "PC terminal opens");
         press(&mut g, GbButton::Down); // ITEM STORAGE
@@ -51817,8 +51851,8 @@ mod tests {
                 Rgba::rgb(0, 0, 0),
             )
         };
-        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
-        press(&mut g, GbButton::Right);
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
+        press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
         let mut fbs = fb();
@@ -51866,8 +51900,8 @@ mod tests {
                 Rgba::rgb(0, 0, 0),
             )
         };
-        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
-        press(&mut g, GbButton::Right);
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
+        press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
         pump_pc_entry(&mut g); // the storage screen's 54-frame turn-on (M654)
@@ -62067,7 +62101,7 @@ mod tests {
     #[test]
     fn the_pc_terminal_boots_with_its_own_cue() {
         use firered_data::sfx;
-        let mut g = game_on("ViridianCity_PokemonCenter_1F", 12, 8);
+        let mut g = game_on("ViridianCity_PokemonCenter_1F", 11, 2);
         g.actor.set_facing(crate::game::Direction::Up);
         g.sfx.clear();
         let f = tap_frame(&mut g, GbButton::A);
@@ -67881,9 +67915,22 @@ impl FireRedGame {
                 self.last_heal = Some((self.map.name().to_string(), tx, ty));
                 return;
             }
-            // Pokémon Center PC desk (right wall, tiles (12,7)): the storage
-            // terminal (FRLG). Bulks access for every _PokemonCenter_1F map.
-            if self.map.name().ends_with("_PokemonCenter_1F") && (fx, fy) == (12, 7) {
+            // The storage PC: `MetatileBehavior_IsPC` (src/metatile_behavior.c:
+            // 408-412 → `GetInteractedMetatileScript`, field_control_avatar.c:
+            // 517-518) hands back `EventScript_PC` for an **MB_PC** tile.  M884
+            // scanned every tileset with the attribute format this port itself
+            // decodes (4 bytes a metatile, behavior `a & 0x1FF`): only
+            // `gTileset_Building`'s ids **98/99** carry it, and the layouts
+            // that place them are the 1F Centers at (11,1) (`PokemonCenter_1F_
+            // Layout`, all seventeen of them), the 2F Centers at (3,3), the
+            // houses of `House5_Layout` (Celadon/Lavender/Saffron) and
+            // Copycat's, plus the Cinnabar lab, the day-cares, SilphCo 11F,
+            // Indigo Plateau's lobby and the two island corners — see
+            // docs/regression-m884/mb_pc_scan.txt.  The old
+            // `_PokemonCenter_1F && (12,7)` hard-code opened a terminal on a
+            // tile the ROM answers nothing on (the Center's real terminal is
+            // (11,1), reached from (11,2) facing up).
+            if self.map.behavior_at(fx, fy) == MB_PC {
                 // The terminal boots with `playse SE_PC_ON`
                 // (`EventScript_PC` after `AnimatePcTurnOn`, data/scripts/pc.inc:
                 // 7-9); the *storage* screen's own cue (SE_PC_LOGIN,
