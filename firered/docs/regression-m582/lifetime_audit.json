@@ -183,11 +183,11 @@
       "no_default_frames": 54
     },
     {
-      "frames": 130,
+      "frames": 143,
       "model_frames": 24,
-      "model_share": 0.185,
+      "model_share": 0.168,
       "move": "MAGNITUDE",
-      "no_default_frames": 106
+      "no_default_frames": 119
     },
     {
       "frames": 205,
@@ -456,6 +456,13 @@
       "no_default_frames": 203
     },
     {
+      "frames": 119,
+      "model_frames": 15,
+      "model_share": 0.126,
+      "move": "IMPRISON",
+      "no_default_frames": 104
+    },
+    {
       "frames": 193,
       "model_frames": 15,
       "model_share": 0.078,
@@ -477,11 +484,11 @@
       "no_default_frames": 62
     },
     {
-      "frames": 301,
+      "frames": 336,
       "model_frames": 14,
-      "model_share": 0.047,
+      "model_share": 0.042,
       "move": "LUSTER_PURGE",
-      "no_default_frames": 287
+      "no_default_frames": 322
     },
     {
       "frames": 135,
@@ -545,13 +552,6 @@
       "model_share": 0.079,
       "move": "FEATHER_DANCE",
       "no_default_frames": 129
-    },
-    {
-      "frames": 110,
-      "model_frames": 11,
-      "model_share": 0.1,
-      "move": "IMPRISON",
-      "no_default_frames": 99
     },
     {
       "frames": 138,
@@ -1198,11 +1198,11 @@
       "no_default_frames": 90
     },
     {
-      "frames": 129,
+      "frames": 208,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "EARTHQUAKE",
-      "no_default_frames": 129
+      "no_default_frames": 208
     },
     {
       "frames": 216,
@@ -2889,6 +2889,13 @@
     {
       "covered_frames": 15,
       "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_ImprisonOrbs",
+      "spawns": 1
+    },
+    {
+      "covered_frames": 15,
+      "kind": "task",
       "moves_touched": 2,
       "name": "SoundTask_PlaySE1WithPanning",
       "spawns": 12
@@ -2990,13 +2997,6 @@
       "moves_touched": 1,
       "name": "gFurySwipesSpriteTemplate",
       "spawns": 2
-    },
-    {
-      "covered_frames": 11,
-      "kind": "task",
-      "moves_touched": 1,
-      "name": "AnimTask_ImprisonOrbs",
-      "spawns": 1
     },
     {
       "covered_frames": 11,
