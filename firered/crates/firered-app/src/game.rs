@@ -2956,17 +2956,12 @@ impl PcMenu {
         }
     }
 
-    /// Pixel slot for a storage cursor (M346): party rows form a 2x3
-    /// block at the lower left (decomp storage layout), box slots a 6x5
-    /// grid on the right. Returns the top-left of the 16x16 icon cell.
-    fn slot_pos(cursor: usize, party_len: usize) -> (i32, i32) {
-        if cursor < party_len {
-            let i = cursor;
-            (10 + (i % 2) as i32 * 26, 78 + (i / 2) as i32 * 20)
-        } else {
-            let idx = (cursor - party_len).min(29);
-            (68 + (idx % 6) as i32 * 23, 32 + (idx / 6) as i32 * 22)
-        }
+    /// Pixel slot for a *party* row (M346): the 2x3 block at the lower left.
+    /// Returns the top-left of the 16x16 icon cell.  The box grid is drawn
+    /// straight from the ROM's own formula since M887 (`84 + 24c`, `28 + 24r`,
+    /// 32x32 icons), so this no longer carries a box branch.
+    fn party_slot_pos(i: usize) -> (i32, i32) {
+        (10 + (i % 2) as i32 * 26, 78 + (i / 2) as i32 * 20)
     }
 
     /// Returns false when the player closes the terminal.
@@ -3683,7 +3678,7 @@ impl PcMenu {
                         32 + 24 * ((self.cursor - party.len()) / 6) as i32,
                     )
                 } else {
-                    let (gx, gy) = Self::slot_pos(self.cursor, party.len());
+                    let (gx, gy) = Self::party_slot_pos(self.cursor);
                     (gx + 8, gy + 8)
                 };
                 let cursor = firered_data::battle_bg::pokemon_storage_cursor(
@@ -3723,12 +3718,42 @@ impl PcMenu {
                     }
                 };
                 for (i, m) in party.iter().enumerate() {
-                    let (gx, gy) = Self::slot_pos(i, party.len());
+                    let (gx, gy) = Self::party_slot_pos(i);
                     draw_icon(fb, m, gx, gy);
                 }
+                // The box's own mons the way the ROM draws them (M887):
+                // `InitBoxMonSprites` / `CreateBoxMonIconAtPos`
+                // (pokemon_storage_system_graphics.c:327-359) puts a **32x32**
+                // icon at the cell's center — `8 * (3 * column) + 100`,
+                // `8 * (3 * row) + 44`, so `(84 + 24c, 28 + 24r)` once the
+                // sprite's own half is off.  An egg prints the egg icon
+                // (`MON_DATA_SPECIES_OR_EGG` + `gMonIconTable[SPECIES_EGG]`),
+                // everything else its species' icon; the colours come out of
+                // the species' own `icon.png`, whose palette is the shared
+                // `gMonIconPalettes` bank `gMonIconPaletteIndices[species]`
+                // selection picks (so the asset is already right and no
+                // runtime palette switch is needed).
                 for (i, m) in b.mons.iter().enumerate() {
-                    let (gx, gy) = Self::slot_pos(party.len() + i, party.len());
-                    draw_icon(fb, m, gx, gy);
+                    let art = if m.is_egg {
+                        firered_data::icons::IconDb::egg_icon()
+                    } else {
+                        icons.icon_for(&m.species, m.personality)
+                    };
+                    let Some(icon) = art else { continue };
+                    let (gx, gy) = (84 + 24 * (i % 6) as i32, 28 + 24 * (i / 6) as i32);
+                    for y in 0..32i32 {
+                        for x in 0..32i32 {
+                            let i = ((y as usize) * 32 + x as usize) * 4;
+                            let px = &icon[i..i + 4];
+                            if px[3] != 0 {
+                                fb.set_pixel(
+                                    (gx + x) as u32,
+                                    (gy + y) as u32,
+                                    Rgba::new(px[0], px[1], px[2], 255),
+                                );
+                            }
+                        }
+                    }
                 }
                 // The ROM's own selection mark *is* the hand cursor drawn
                 // above; the port's yellow frame (M346) is gone with it.  The
@@ -12284,6 +12309,45 @@ money: 3000,
     #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
     pub(crate) fn debug_reset_party(&mut self) {
         self.party.clear();
+    }
+
+    /// Put a freshly minted mon straight into a storage box (the storage
+    /// scene's fixture, M887): the box screen only ever draws a box icon once
+    /// its box is not empty, and the party's own block is the port's layout,
+    /// so a scene that wants "a mon in the box" must not leave one in the
+    /// party.  The mon is minted through `debug_give_pokemon`'s own rules
+    /// (species, level, level-up moves, `stamp_mon_origin`) and then moved out
+    /// of the party — the port-side twin of the ROM driver's
+    /// `grab_box_mon`/`put_box_mon` pair, which carries the lab battle's
+    /// starter into the Viridian box.
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn debug_box_mon(
+        &mut self,
+        box_id: usize,
+        pos: usize,
+        species: &str,
+        level: u8,
+    ) -> Result<(), String> {
+        if box_id >= self.pc_boxes.len() {
+            return Err(format!(
+                "box {box_id} out of range (0..{})",
+                self.pc_boxes.len()
+            ));
+        }
+        let before = self.party.len();
+        self.debug_give_pokemon(species, level, None, None, Default::default())?;
+        let mon = self
+            .party
+            .pop()
+            .ok_or_else(|| format!("give_pokemon left no mon for {species}"))?;
+        debug_assert_eq!(self.party.len(), before);
+        let mons = &mut self.pc_boxes[box_id].mons;
+        if pos > mons.len() {
+            self.party.push(mon);
+            return Err(format!("box {box_id} has no slot {pos} (len {})", mons.len()));
+        }
+        mons.insert(pos, mon);
+        Ok(())
     }
 
     /// Debug party heal: full HP + status clear (Poké Center semantics).
@@ -52122,24 +52186,20 @@ mod tests {
         let _ = &mut fbs;
     }
 
-    /// M346: storage slot positions — party rows form a 2x3 block at the
-    /// lower left, box slots a 6x5 grid on the right.
+    /// M346: the party block's slot positions — 2 columns x 3 rows starting at
+    /// (10, 78).  The box grid is the ROM's own (M887), pinned by
+    /// `the_storage_box_icons_take_the_roms_cells`.
     #[test]
     fn pc_slot_positions() {
-        // Party block: 2 columns x 3 rows starting at (10, 78).
-        assert_eq!(PcMenu::slot_pos(0, 3), (10, 78));
-        assert_eq!(PcMenu::slot_pos(1, 3), (36, 78));
+        assert_eq!(PcMenu::party_slot_pos(0), (10, 78));
+        assert_eq!(PcMenu::party_slot_pos(1), (36, 78));
         // With a full party, cursor 5 is still the party block's last row.
-        assert_eq!(PcMenu::slot_pos(5, 6), (36, 118));
-        // Box grid: 6 columns x 5 rows starting at (68, 32).
-        assert_eq!(PcMenu::slot_pos(3, 3), (68, 32));
-        assert_eq!(PcMenu::slot_pos(8, 3), (183, 32));
-        assert_eq!(PcMenu::slot_pos(32, 3), (183, 120));
+        assert_eq!(PcMenu::party_slot_pos(5), (36, 118));
     }
 
-    /// M346: the storage page is a graphical box — wallpaper fills the
-    /// panel, box slots carry half-sampled mon icons, and the selection
-    /// frame sits on the mapped slot.
+    /// M346 + M887: the storage page is a graphical box — wallpaper fills the
+    /// panel, a box's mon draws as the ROM's own 32x32 cell icon, and the
+    /// selection mark is the hand cursor.
     #[test]
     fn pc_box_grid_renders() {
         use dotzuki_engine::render_config::RenderConfig;
@@ -52163,10 +52223,13 @@ mod tests {
         g.pc_boxes[0].mons.clear();
         let mut fb2 = fb();
         g.draw(&mut fb2);
-        // Slot 0 (68,32)..(84,48): the two frames differ inside it.
+        // The ROM's own cell (`InitBoxMonSprites`: the 32x32 icon's top-left
+        // is `(84 + 24c, 28 + 24r)`) — cell 0 is (84, 28)..(116, 60), and the
+        // two frames differ inside it (the hand sits on the same spot in both,
+        // so what differs is the icon around it).
         let mut diff = 0u32;
-        for y in 32..48usize {
-            for x in 68..84usize {
+        for y in 28..60usize {
+            for x in 84..116usize {
                 let i = (y * SCREEN_W as usize + x) * 4;
                 if fa.data[i..i + 4] != fb2.data[i..i + 4] {
                     diff += 1;
@@ -52184,10 +52247,10 @@ mod tests {
         );
         // The ROM's own selection mark is the hand cursor (M886): the page
         // opened on the party's first slot (this test's party is not empty),
-        // so the 32x32 frame's top-left is that slot's own center — `slot_pos`
-        // plus half a cell — minus (16, 16), and its first opaque pixel is the
-        // outline grey the ROM's own frame carries.
-        let (hx, hy) = PcMenu::slot_pos(0, 1);
+        // so the 32x32 frame's top-left is that slot's own center —
+        // `party_slot_pos` plus half a cell — minus (16, 16), and its first
+        // opaque pixel is the outline grey the ROM's own frame carries.
+        let (hx, hy) = PcMenu::party_slot_pos(0);
         let (cx, cy) = (hx + 8 - 16, hy + 8 - 16);
         let cursor = firered_data::battle_bg::pokemon_storage_cursor(0);
         let ci = (4 * 32 + 20) * 4; // the frame's first opaque pixel (20, 4)
@@ -52201,6 +52264,132 @@ mod tests {
             [fa.data[si], fa.data[si + 1], fa.data[si + 2]],
             [148, 148, 173],
             "…its own outline grey"
+        );
+    }
+
+    /// M887：箱子里的怪图标照 ROM 画 —— **32x32**（不是 M346 那套 16x16 半采样），
+    /// 落位 `(84 + 24c, 28 + 24r)`（`InitBoxMonSprites` /
+    /// `CreateBoxMonIconAtPos`，pokemon_storage_system_graphics.c:327-359：
+    /// 精灵坐标是中心，`8 * (3 * column) + 100` / `8 * (3 * row) + 44`），
+    /// 蛋画的是**蛋**图标（`MON_DATA_SPECIES_OR_EGG` → `gMonIconTable[SPECIES_EGG]`）
+    /// 而不是它孵出来的那只，空格什么都不画（壁纸自己的记号留在底图上）。
+    /// 颜色跟着物种走：每条 `icon.png` 自带的就是
+    /// `gMonIconPalettes[gMonIconPaletteIndices[species]]` 那一张共享色板
+    /// （M887 用真机帧核过，docs/regression-m887）。
+    #[test]
+    fn the_storage_box_icons_take_the_roms_cells() {
+        use dotzuki_engine::render_config::RenderConfig;
+        fn px(fb: &FrameBuffer, x: usize, y: usize) -> [u8; 3] {
+            let i = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[i], fb.data[i + 1], fb.data[i + 2]]
+        }
+        /// How many of `art`'s opaque pixels the cell's own top-left shows.
+        fn drawn(fb: &FrameBuffer, art: &[u8], gx: usize, gy: usize) -> (usize, usize) {
+            let (mut same, mut opaque) = (0, 0);
+            for y in 0..32usize {
+                for x in 0..32usize {
+                    let a = &art[(y * 32 + x) * 4..(y * 32 + x) * 4 + 4];
+                    if a[3] == 0 {
+                        continue;
+                    }
+                    opaque += 1;
+                    if px(fb, gx + x, gy + y) == [a[0], a[1], a[2]] {
+                        same += 1;
+                    }
+                }
+            }
+            (same, opaque)
+        }
+        let icons = firered_data::icons::IconDb::load(&firered_data::Pokedex::load());
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
+        g.party.clear();
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
+        pump_pc_entry(&mut g);
+        assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "the storage page");
+        // The cursor off cell 0 (the hand is 32x32 around the *slot's* own
+        // centre, so it would sit on the cell under test).
+        g.pc_menu.as_mut().unwrap().cursor = 2;
+        let render = |g: &mut FireRedGame| {
+            let mut fb = FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::rgb(0, 0, 0),
+            );
+            g.draw(&mut fb);
+            fb
+        };
+        // Cell 0 = `(84, 28)`, and it is the species' whole icon: every opaque
+        // pixel of the 32x32 sheet lands there (a half-sampled 16x16 blit
+        // would not), with the orange the ROM's own frame carries at (94, 40).
+        let charmander = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 5, &["SCRATCH"]);
+        g.pc_boxes[0].mons = vec![charmander.clone()];
+        let fb = render(&mut g);
+        let art = icons
+            .icon_for("CHARMANDER", charmander.personality)
+            .expect("charmander icon");
+        let (same, opaque) = drawn(&fb, art, 84, 28);
+        assert_eq!(same, opaque, "the whole 32x32 icon is drawn ({same}/{opaque})");
+        assert_eq!(px(&fb, 94, 40), [246, 148, 41], "…its own orange at (94, 40)");
+        // The colours come from the *shared* bank the species picks
+        // (`gMonIconPalettes[gMonIconPaletteIndices[species]]`): RATTATA is
+        // bank 2, whose (198, 165, 206) appears in neither bank 0 nor bank 1 —
+        // so this pixel can only be right if the species' own palette came
+        // along with its art (the `icon.png` the asset was cut from).
+        g.pc_boxes[0].mons =
+            vec![firered_data::Mon::new(&g.pokedex, "RATTATA", 5, &["TACKLE"])];
+        let fb5 = render(&mut g);
+        // 5-bit compare: the asset keeps the PNG's 8-bit value (197) where the
+        // GBA renders the palette's own 198 — the same sub-quantization ±1 the
+        // oracle's comparison quantizes away (docs/regression-m887).
+        let got = px(&fb5, 84 + 21, 28 + 11);
+        assert_eq!(
+            [got[0] >> 3, got[1] >> 3, got[2] >> 3],
+            [198 >> 3, 165 >> 3, 206 >> 3],
+            "RATTATA prints bank 2's own colour"
+        );
+        // The cells are a 24-pixel pitch with 32-pixel art, so a mon in the
+        // *next* column overlaps it — the ROM's own subpriority puts the
+        // higher column in front (`19 - column`), and so does the port: the
+        // icon at index 1 covers cell 0's last 8 columns.
+        let mut second =
+            firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]);
+        second.personality = 0x1234_5678;
+        g.pc_boxes[0].mons = vec![charmander.clone(), second.clone()];
+        let fb2 = render(&mut g);
+        let pidgey = icons
+            .icon_for("PIDGEY", second.personality)
+            .expect("pidgey icon");
+        let (same2, opaque2) = drawn(&fb2, pidgey, 108, 28);
+        assert_eq!(same2, opaque2, "the second cell's icon is drawn");
+        assert_eq!(
+            px(&fb2, 110, 40),
+            px(&fb2, 84 + 26, 28 + 12),
+            "…and it covers the first cell's overlap"
+        );
+        // An egg prints the EGG icon, not the PIDGEY it will hatch into.
+        let mut egg = firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]);
+        egg.is_egg = true;
+        g.pc_boxes[0].mons = vec![egg];
+        let fb3 = render(&mut g);
+        let egg_art = firered_data::icons::IconDb::egg_icon().expect("egg icon");
+        let pidgey_art = icons.icon("PIDGEY").expect("pidgey icon");
+        assert_ne!(egg_art, pidgey_art, "the egg has its own art");
+        let (egg_same, egg_opaque) = drawn(&fb3, egg_art, 84, 28);
+        assert_eq!(egg_same, egg_opaque, "the egg icon is drawn ({egg_same}/{egg_opaque})");
+        // An empty box is just the backdrop: the wallpaper's own grid marks
+        // (M885) show through, and nothing else is drawn there.
+        g.pc_boxes[0].mons.clear();
+        let fb4 = render(&mut g);
+        let screen = firered_data::battle_bg::pokemon_storage_screen();
+        // (100, 50) is inside cell 0 and covered by the wallpaper (the box
+        // window's own frame rows are the alpha-0 drifting plane, M886).
+        let i = (50 * SCREEN_W as usize + 100) * 4;
+        assert!(screen[i + 3] != 0, "the backdrop is opaque there");
+        assert_eq!(
+            px(&fb4, 100, 50),
+            [screen[i], screen[i + 1], screen[i + 2]],
+            "an empty slot is the backdrop"
         );
     }
 

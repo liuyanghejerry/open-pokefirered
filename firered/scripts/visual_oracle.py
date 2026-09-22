@@ -76,11 +76,15 @@ Scenes (stable, NPC-free):
       typewriter finish; the sprite frames and the cursor's bob ride the
       32-frame capture window (`ANIMATED_SCENES` docks them).
 
-  pc_pokemon_storage  the storage system's own box screen (M886), reached at
-      the Pokémon-Center terminal: the M884 chain (counter, (11, 2), face the
-      machine, seven A presses) lands on the box with the hand on slot 0.  Two
-      of its pieces never settle — `CB2_PokeStorage` drifts the BG3 plane half
-      a pixel a frame and the hand bounces 30 frames a pose — so the scene
+  pc_pokemon_storage  the storage system's own box screen (M886/M887), reached
+      at the Pokémon-Center terminal: the M884 chain (counter, (11, 2), face
+      the machine, six A presses) lands on the box, whose `viridian_box.ss1`
+      state carries the lab starter in box slot 0 — the box icon this scene
+      gates.  One RIGHT puts the hand on the empty slot beside it (and keeps
+      the PKMN DATA panel in its 「no display mon」 state — a mon *under* the
+      cursor swaps the panel to that mon's own copy, which is not modelled).
+      Two pieces never settle — `CB2_PokeStorage` drifts the BG3 plane half a
+      pixel a frame and the hand bounces 30 frames a pose — so the scene
       captures a 96-frame span and the comparison docks both (ANIMATED_SCENES).
 
   evolution  the evolution cutscene's closing page (M863): the field BAG's
@@ -165,8 +169,12 @@ PC_ITEM_A_GAP = 120
 # each of the plane's phases three visits, and each phase then shows both
 # cursor poses whatever the two clocks' relative offset is.
 PC_STORAGE_SCENE = "pc_pokemon_storage"
-# The ROM's own A-press chain into the storage screen (the M884/M885 probe).
-PC_STORAGE_A_PRESSES = 7
+# The ROM's own A-press chain into the storage screen (the M884/M885 probe) —
+# six presses here, not seven: the storage screen is up after the sixth, and
+# with a mon under the cursor the seventh would open its slot menu
+# (WITHDRAW/SUMMARY/…).  The scene's own state (`viridian_box.ss1`) carries
+# that mon in box 0 slot 0.
+PC_STORAGE_A_PRESSES = 6
 PC_STORAGE_A_GAP = 200
 # The port's capture window: 96 frames (see above).
 PC_STORAGE_FRAMES = 96
@@ -810,6 +818,21 @@ def rom_setup_states(work, shots, mgba):
     lines += rom_setup_viridian_lines(work, shots)
     lines += rom_setup_shop_lines(work, shots)
     lines += rom_setup_pewter_shop_lines(work, shots)
+    # The POKéMON STORAGE scene's own state: one mon *in* the box (M887).  The
+    # town chain never takes the starter, so the Viridian savestate's party is
+    # empty — the mon is carried out of the lab battle's party (its Lv5
+    # CHARMANDER) by `grab_box_mon` / `put_box_mon`, a writer pair because the
+    # mon and the destination live in different states.  Built last, like the
+    # mail fixture, so it cannot disturb the states the other scenes replay —
+    # and both writes happen between state loads, so the saved state costs the
+    # emulator no frames and matches `viridian.ss1` in everything but the box.
+    lines += [
+        "load " + str(work / "states" / "battle_oaks_lab_rival.ss1"),
+        "grab_box_mon 0",
+        "load " + str(work / "states" / "viridian.ss1"),
+        "put_box_mon 0 0",
+        "save " + str(work / "states" / "viridian_box.ss1"),
+    ]
     return run_rom_script(work, lines, "rom_setup", mgba)
 
 
@@ -1190,14 +1213,19 @@ def rom_pc_item_scene_lines(state, png):
 
 
 def rom_pc_pokemon_storage_scene_lines(state, png):
-    """M886's POKéMON STORAGE screen: the `viridian.ss1` state walked to the
-    Pokémon-Center counter, up to (11, 2) facing the terminal and paged
-    through the same A-press chain the M884 probe measured (the seventh press
-    lands on the box with the hand on slot 0).  Each press waits 200 frames —
-    well past the screen's own fade and the box menu's step — and the shot then
-    waits out nothing else: the two animated pieces (the drifting BG3 plane and
-    the bouncing hand) never settle, so the comparison docks their phases
-    (ANIMATED_SCENES)."""
+    """M886/M887's POKéMON STORAGE screen: the `viridian_box.ss1` state (the
+    Viridian savestate with the lab starter copied into box 0 slot 0) walked to
+    the Pokémon-Center counter, up to (11, 2) facing the terminal and paged
+    through the M884 probe's A-press chain — six presses, which is where the
+    box screen appears; the seventh would open the slot menu under the cursor
+    now that the slot is not empty.  One RIGHT then moves the hand off that
+    slot onto the empty one beside it, which is also what keeps the PKMN DATA
+    panel in its 「no display mon」 state (with the cursor *on* a mon the panel
+    swaps to that mon's own copy — a neighbour this scene does not model).
+    Each press waits 200 frames — well past the screen's own fade and the
+    cursor's slide — and the shot then waits out nothing else: the two animated
+    pieces (the drifting BG3 plane and the bouncing hand) never settle, so the
+    comparison docks their phases (ANIMATED_SCENES)."""
     return [
         "load " + str(state),
         f"wait {SETTLE_FRAMES}",
@@ -1218,6 +1246,8 @@ def rom_pc_pokemon_storage_scene_lines(state, png):
             for _ in range(PC_STORAGE_A_PRESSES)
             for x in ("hold A 4", f"wait {PC_STORAGE_A_GAP}")
         ],
+        "hold RIGHT 4", "wait 120",   # the hand off the mon, onto slot 1
+        "wait 120",
         "shot " + str(png),
     ]
 
@@ -1956,10 +1986,10 @@ def rom_scene(work, shots, scene, mgba):
         run_rom_script(work, rom_pc_item_scene_lines(
             work / "states" / "bedroom.ss1", png), f"rom_{scene}", mgba)
     elif scene == PC_STORAGE_SCENE:
-        # The Pokémon-Center terminal on the same Viridian state the
-        # `pokecenter` scene uses (M886).
+        # The Pokémon-Center terminal on the Viridian state the `pokecenter`
+        # scene uses, plus the boxed starter the setup copies in (M886/M887).
         run_rom_script(work, rom_pc_pokemon_storage_scene_lines(
-            work / "states" / "viridian.ss1", png), f"rom_{scene}", mgba)
+            work / "states" / "viridian_box.ss1", png), f"rom_{scene}", mgba)
     elif scene == "pokecenter":
         run_rom_script(work, rom_pokecenter_scene_lines(
             work / "states" / "viridian.ss1", png,
@@ -2937,6 +2967,19 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 g.tap("a")
             require(g.st().get("mode") == "pc",
                     f"{PC_STORAGE_SCENE}: the terminal never opened")
+            # The box's own mon, the port-side twin of the ROM driver's
+            # `grab_box_mon` / `put_box_mon` pair: a freshly minted CHARMANDER
+            # (the species the ROM copied out of the lab battle) straight into
+            # box 0 slot 0 — the party is left empty, which is what keeps the
+            # port's own party block (its layout; the ROM shows none in
+            # withdraw mode) out of the frame.
+            boxed = g.cmd(cmd="box_mon", box=0, pos=0, species="CHARMANDER",
+                          level=5)
+            require(boxed.get("ok") is not False,
+                    f"{PC_STORAGE_SCENE}: box_mon refused ({boxed})")
+            require(len(g.st().get("party", [])) == 0,
+                    f"{PC_STORAGE_SCENE}: the party should stay empty "
+                    f"({len(g.st().get('party', []))} mons)")
             g.step(70)
             g.tap("a")               # page 0 row 0 = POKéMON STORAGE
             for _ in range(200):
@@ -2946,7 +2989,11 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             require(g.st().get("pc_page") == 1,
                     f"{PC_STORAGE_SCENE}: the storage page is not up "
                     f"({g.st().get('pc_page')})")
+            # Off the mon's own slot, exactly like the ROM side: the hand
+            # lands on the empty slot beside it.
             g.step(20)
+            g.tap("right")
+            g.step(120)
             for i in range(PC_STORAGE_FRAMES):
                 png = shots / f"ours_{PC_STORAGE_SCENE}_f{i:02d}.png"
                 g.cmd(cmd="capture_frame", path=str(png))

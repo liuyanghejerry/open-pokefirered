@@ -88,6 +88,18 @@ pub enum GameDebugCommand {
         #[serde(default)]
         egg_cycles_left: Option<u16>,
     },
+    /// Put a freshly minted mon into a storage box slot (the storage
+    /// screen's own fixture, M887 — see `FireRedGame::debug_box_mon`).  It
+    /// mints the mon with `give_pokemon`'s rules and moves it out of the
+    /// party, so the party is left as it was.
+    BoxMon {
+        #[serde(default, rename = "box")]
+        box_id: Option<usize>,
+        #[serde(default)]
+        pos: Option<usize>,
+        species: String,
+        level: u8,
+    },
     /// Full-restore every party member (Poké Center semantics).
     HealParty,
     /// Empty the party (the visual oracle's scene isolation: a scene that
@@ -397,6 +409,22 @@ impl FireRedGame {
                     hp,
                 };
                 match self.debug_give_pokemon(&species, level, moves, ivs, meta) {
+                    Ok(()) => DebugResponse::ok_with_data(self.debug_server_state()),
+                    Err(e) => DebugResponse::err(e),
+                }
+            }
+            DebugCommand::Game(GameDebugCommand::BoxMon {
+                box_id,
+                pos,
+                species,
+                level,
+            }) => {
+                match self.debug_box_mon(
+                    box_id.unwrap_or(0),
+                    pos.unwrap_or(0),
+                    &species,
+                    level,
+                ) {
                     Ok(()) => DebugResponse::ok_with_data(self.debug_server_state()),
                     Err(e) => DebugResponse::err(e),
                 }

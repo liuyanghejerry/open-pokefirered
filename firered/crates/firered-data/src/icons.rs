@@ -19,6 +19,13 @@ pub const ICON_BYTES: usize = ICON_W * ICON_H * 4;
 /// laid out back to back.
 pub const ICON_STRIDE: usize = ICON_BYTES * 2;
 
+/// The egg's own icon (`graphics/pokemon/egg/icon.png`, the
+/// `gMonIconTable[SPECIES_EGG]` entry), two 32x32 frames like every other
+/// icon.  The egg carries no national dex number, so it is not part of the
+/// species-ordered sheet — and the ROM prints it for every unhatched mon
+/// (`MON_DATA_SPECIES_OR_EGG` hands the storage system `SPECIES_EGG`, M887).
+const EGG_ICON_BIN: &[u8] = include_bytes!("../../../assets/egg_icon.bin");
+
 /// Unown form icons: 28 letter variants (a..z, `!`, `?`) from the
 /// decomp's graphics/pokemon/unown/<letter>/icon.png top frame. Letter
 /// index matches crate::unown::letter_glyph (a=0 .. z=25, 26=`!`, 27=`?`).
@@ -151,6 +158,12 @@ impl IconDb {
         }
     }
 
+    /// The unhatched egg's icon (M887): 32x32 RGBA, frame 0 — what the ROM
+    /// prints for a mon whose `MON_DATA_SPECIES_OR_EGG` is `SPECIES_EGG`.
+    pub fn egg_icon() -> Option<&'static [u8]> {
+        EGG_ICON_BIN.get(..ICON_BYTES)
+    }
+
     /// Form-aware menu icon (M348) — the icon counterpart of front_for.
     pub fn icon_for(&self, species: &str, personality: u32) -> Option<&'static [u8]> {
         if species == "UNOWN" {
@@ -183,6 +196,11 @@ mod tests {
         assert_eq!(ic, IconDb::unown_icon(1).unwrap());
         let p = icons.icon_for("PIDGEY", 42).expect("pidgey icon");
         assert_eq!(p, icons.icon("PIDGEY").unwrap());
+        // M887: the egg is its own sheet (no dex number), and it is not any
+        // species' art.
+        let egg = IconDb::egg_icon().expect("egg icon");
+        assert_eq!(egg, &EGG_ICON_BIN[..ICON_BYTES]);
+        assert_ne!(egg, p, "the egg is not a PIDGEY");
     }
 
     /// M350: player-back getters — species sheets, the Unown letter
