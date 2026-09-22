@@ -123,7 +123,23 @@ ROM_STATES_CACHE = Path("/tmp/vo-states/states")
 # `<cache>/.fingerprint`；对不上就重造（照 `scripts/.debug-binary-sha` 的做法，
 # 免得驱动或 ROM 改过之后大家还在吃旧帧）。
 ROM_STATES_STAMP = ROM_STATES_CACHE.parent / ".fingerprint"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+# M883's item PC — the *bedroom* terminal (`PalletTown_PlayersHouse_2F`'s own
+# bg event at (1,1), `PalletTown_PlayersHouse_2F_EventScript_PC`): the A on it
+# runs `AnimatePcTurnOn`'s CRT flicker and the boot line ("PLAYER booted up the
+# PC."), then `special BedroomPC` puts up the three-item menu
+# (ITEM STORAGE / MAILBOX / TURN OFF over "What would you like to do?"), ITEM
+# STORAGE opens the submenu (WITHDRAW ITEM / DEPOSIT ITEM / CANCEL with "Take
+# out items from the PC."), and WITHDRAW ITEM lands on the item list itself —
+# the screen this scene takes: the orange plaque, the list window with POTION
+# x1 and CANCEL, and the blue description band with POTION's own description
+# and icon.  Four A presses with a 120-frame gap is what the sweep measured
+# (`p4` is the list; `p3` is still the top menu and `p5` already opens the
+# cursor row's WITHDRAW/GIVE/CANCEL menu) — each gap is well past a line's
+# four-frames-a-character, so no press can be eaten by the typing.
+PC_ITEM_SCENE = "pc_item_storage"
+PC_ITEM_A_PRESSES = 4
+PC_ITEM_A_GAP = 120
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -1115,6 +1131,26 @@ def rom_move_anim_fissure_scene_lines(state, png, anim_frame,
     ]
 
 
+def rom_pc_item_scene_lines(state, png):
+    """M883's item-storage screen: the bedroom savestate walked to the PC at
+    (1,1) and paged through its own chain (see the PC_ITEM_* constants).  The
+    two walks end on the room's west wall and the row-1 wall, so their lengths
+    cannot drift; the shot waits out the item screen's own fade-in."""
+    return [
+        "load " + str(state),
+        f"wait {SETTLE_FRAMES}",
+        "hold LEFT 200", "wait 30",   # the west wall stops it at column 1
+        "hold UP 200", "wait 30",     # up to row 2, facing the PC at (1,1)
+        *[
+            x
+            for _ in range(PC_ITEM_A_PRESSES)
+            for x in ("hold A 4", f"wait {PC_ITEM_A_GAP}")
+        ],
+        "wait 30",
+        "shot " + str(png),
+    ]
+
+
 def rom_use_potion_scene_lines(state, png):
     """M868's in-battle item chain: the battle drive (the cut-scene paged to
     the action menu) plus the fixtures, then RIGHT into BAG, the row's A menu
@@ -1844,6 +1880,10 @@ def rom_scene(work, shots, scene, mgba):
         run_rom_script(work, rom_option_menu_scene_lines(
             work / "states" / "bedroom.ss1", png,
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
+    elif scene == PC_ITEM_SCENE:
+        # The bedroom terminal: the savestate's own room, no extra state.
+        run_rom_script(work, rom_pc_item_scene_lines(
+            work / "states" / "bedroom.ss1", png), f"rom_{scene}", mgba)
     elif scene == "pokecenter":
         run_rom_script(work, rom_pokecenter_scene_lines(
             work / "states" / "viridian.ss1", png,
@@ -2759,6 +2799,46 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             png = shots / "ours_bag_open.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["bag_open"] = png
+        if PC_ITEM_SCENE in scenes:
+            # The bedroom terminal, reached with the debug warp and driven by
+            # the port's own pages: the boot line, then the root page's ITEM
+            # STORAGE row, then the item submenu's WITHDRAW row — the port's
+            # pages 0 -> 2 -> 3 (`PcMenu::page`).  The ROM's screens between
+            # them are its own menus; only the item screen is compared.
+            if not booted:
+                m01_boot(g)
+                booted = True
+            g.cmd(cmd="warp", map="PalletTown_PlayersHouse_2F", x=1, y=2)
+            g.step(20)
+            g.face("up")
+            g.step(6)
+            g.tap("a")
+            for _ in range(120):
+                if g.st().get("mode") == "pc":
+                    break
+                g.tap("a")
+            require(g.st().get("mode") == "pc",
+                    f"{PC_ITEM_SCENE}: the terminal never opened")
+            g.tap("down")            # page 0: POKéMON STORAGE -> ITEM STORAGE
+            g.tap("a")               # …which opens the item submenu (page 2)
+            require(g.st().get("pc_page") == 2,
+                    f"{PC_ITEM_SCENE}: the item submenu is not up "
+                    f"({g.st().get('pc_page')})")
+            g.tap("a")               # WITHDRAW ITEM (the submenu's row 0)
+            require(g.st().get("pc_page") == 3,
+                    f"{PC_ITEM_SCENE}: the withdraw list is not up "
+                    f"({g.st().get('pc_page')})")
+            png = shots / f"ours_{PC_ITEM_SCENE}.png"
+            g.cmd(cmd="capture_frame", path=str(png))
+            pngs[PC_ITEM_SCENE] = png
+            # Leave the field the way this block found it: the PC swallows
+            # every later scene's input (B on page 3 -> 2, on 2 -> 0, on 0
+            # closes the terminal), so page back out and let the turn-off run.
+            for _ in range(8):
+                if g.st().get("mode") != "pc":
+                    break
+                g.tap("b")
+            g.step(60)
         if "mail_read" in scenes:
             # Self-sufficient like bag_open: whatever the earlier scenes left
             # behind, stand in the bedroom on the savestate's own tile, hand

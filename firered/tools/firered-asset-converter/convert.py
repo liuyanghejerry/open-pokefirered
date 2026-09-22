@@ -2029,6 +2029,57 @@ def extract_bag_screen(ref: Path, out_root: Path) -> None:
     (dest / "bag_male.bin").write_bytes(bytes(sprite))
 
 
+def extract_item_pc_screen(ref: Path, out_root: Path) -> None:
+    """The item PC's own background (M883): `graphics/item_pc/bg.png` (the
+    tiles) + `bg.bin` (BG1's 32x32 tilemap) + the art's own 48-colour palette,
+    composed into a 240x160 RGBA image -> assets/item_pc/bg.bin.
+
+    The reference checkout has no `bg.pal` (the build generates `bg.gbapal`
+    from it), so the three palette banks come from the *PNG's* palette —
+    converted the way the GBA hands 5-bit channels back
+    (`(c >> 3) << 3 | (c >> 5)`), which is what `graphics/item_pc/bg.png`
+    carries.  Verified against the ROM's own frame (docs/regression-m883): the
+    composed screen is pixel-identical outside the text and the sprites the
+    ROM draws over it (the plaque's label, the list rows, the description).
+    """
+    dest = out_root / "item_pc"
+    dest.mkdir(parents=True, exist_ok=True)
+
+    art = Image.open(ref / "graphics" / "item_pc" / "bg.png")
+    if art.mode != "P":
+        raise ValueError("item_pc/bg.png: expected indexed PNG")
+    colours = art.getpalette()
+    pal = []
+    for i in range(len(colours) // 3):
+        r, g, b = (colours[i * 3 + c] >> 3 for c in range(3))
+        pal.append(((r << 3) | (r >> 2), (g << 3) | (g >> 2), (b << 3) | (b >> 2)))
+    apx = art.load()
+    tiles_w = art.width // TILE
+    tilemap = (ref / "graphics" / "item_pc" / "bg.bin").read_bytes()
+    out = bytearray(BATTLE_SCREEN_W * BATTLE_SCREEN_H * 4)
+    for ty in range(BATTLE_SCREEN_H // TILE):
+        for tx in range(BATTLE_SCREEN_W // TILE):
+            e = int.from_bytes(
+                tilemap[(ty * 32 + tx) * 2 : (ty * 32 + tx) * 2 + 2], "little"
+            )
+            idx, hf, vf, bank = e & 0x3FF, e & 0x400, e & 0x800, (e >> 12) & 0xF
+            ttx, tty = idx % tiles_w, idx // tiles_w
+            if ttx * TILE >= art.width or tty * TILE >= art.height:
+                continue
+            for y in range(TILE):
+                for x in range(TILE):
+                    sx = ttx * TILE + (TILE - 1 - x if hf else x)
+                    sy = tty * TILE + (TILE - 1 - y if vf else y)
+                    pi = apx[sx, sy]
+                    # The art's own indices are already the bank's, but the
+                    # tile's 4bpp index is the low nibble: the tilemap's bank
+                    # picks which palette bank that nibble reads through.
+                    r, g, b = pal[bank * 16 + (pi % 16)]
+                    o = ((ty * TILE + y) * BATTLE_SCREEN_W + tx * TILE + x) * 4
+                    out[o : o + 4] = bytes((r, g, b, 255))
+    (dest / "bg.bin").write_bytes(bytes(out))
+
+
 def extract_scroll_arrows(ref: Path, out_root: Path) -> None:
     """The list menus' scroll arrows (graphics/interface/red_arrow_other.png
     + red_arrow.pal): the sheet is two 16x16 cells — the top one the
@@ -5842,6 +5893,7 @@ def write_battle_gen(gen_dir: Path, out_root: Path) -> None:
         f"pub const BATTLE_IFACE_ELEMENTS_BIN: &[u8] = include_bytes!(\"{rel}/battle_interface/elements.bin\");",
         f"pub const TEXTBOX_FRAME: &[u8] = include_bytes!(\"{rel}/battle_interface/textbox_frame.bin\");",
         f"pub const BAG_BG: &[u8] = include_bytes!(\"{rel}/bag/bg.bin\");",
+        f"pub const ITEM_PC_BG: &[u8] = include_bytes!(\"{rel}/item_pc/bg.bin\");",
         f"pub const BAG_MALE: &[u8] = include_bytes!(\"{rel}/bag/bag_male.bin\");",
         f"pub const SCROLL_ARROWS: &[u8] = include_bytes!(\"{rel}/interface/scroll_arrows.bin\");",
         f"pub const BAG_SWAP: &[u8] = include_bytes!(\"{rel}/interface/bag_swap.bin\");",
@@ -7495,6 +7547,7 @@ def main() -> None:
     extract_naming_screen(args.ref, args.out)
     extract_berry_pouch(args.ref, args.out)
     extract_bag_screen(args.ref, args.out)
+    extract_item_pc_screen(args.ref, args.out)
     extract_tileset_anims(args.ref, args.out)
     extract_trainers(args.ref, args.out)
     extract_battle_terrain(args.ref, args.out)

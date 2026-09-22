@@ -380,6 +380,16 @@ pub fn bag_bg() -> &'static [u8] {
     crate::battle_gen::BAG_BG
 }
 
+/// The item PC's own background (M883): `graphics/item_pc/bg.png` + `bg.bin`
+/// composed into a 240x160 RGBA screen — the orange WITHDRAW/DEPOSIT plaque,
+/// the list window's frame and its lined paper, the scroll track and the
+/// description band.  `item_pc.c`'s windows are filled with index 0
+/// (`FillWindowPixelBuffer(i, 0x00)`, transparent), so this *is* the screen the
+/// ROM shows under the item rows and the description text.
+pub fn item_pc_bg() -> &'static [u8] {
+    crate::battle_gen::ITEM_PC_BG
+}
+
 /// One of the list menus' four 16x16 scroll-arrow frames (`red_arrow_other.png`
 /// + `red_arrow.pal`), in the anim order the ROM's
 /// `sSpriteAnimTable_ScrollArrowIndicator` uses: 0 the right-pointing triangle

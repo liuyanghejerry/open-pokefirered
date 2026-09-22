@@ -14853,6 +14853,40 @@ pub(crate) fn draw_cursor_colored(fb: &mut FrameBuffer, x: i32, y: i32, ink: Rgb
     }
 }
 
+/// The ListMenu's own ▶ cursor (M883): the ROM prints it as a *glyph* — ten
+/// rows, the triangle five wide at its middle — with the dark grey fg and the
+/// light grey shadow of `sTextColors[2]` (`cursorPal` 2 / `cursorShadowPal` 3
+/// in `item_pc.c`'s template; the shadow trails each row's end).  The item PC's
+/// screen is what pinned the shape: its frame's ▶ at (58, 12) carries
+/// 1,2,3,4,5,4,3,2,1,0 dark pixels per row over the `item_pc` art's striped
+/// paper.
+pub(crate) fn draw_list_cursor(fb: &mut FrameBuffer, x: i32, y: i32) {
+    const GLYPH: [&str; 10] = [
+        "DL....",
+        "DDL...",
+        "DDDL..",
+        "DDDDL.",
+        "DDDDDL",
+        "DDDDLL",
+        "DDDLL.",
+        "DDLL..",
+        "DLL...",
+        "LL....",
+    ];
+    let ink = Rgba::rgb(99, 99, 99);
+    let shadow = Rgba::rgb(214, 214, 206);
+    for (dy, row) in GLYPH.iter().enumerate() {
+        for (dx, ch) in row.bytes().enumerate() {
+            let c = match ch {
+                b'D' => ink,
+                b'L' => shadow,
+                _ => continue,
+            };
+            fb.set_pixel((x + dx as i32) as u32, (y + dy as i32) as u32, c);
+        }
+    }
+}
+
 pub(crate) fn draw_panel(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, h: i32, fill: Rgba, border: Rgba) {
     for py in y..y + h {
         for px in x..x + w {

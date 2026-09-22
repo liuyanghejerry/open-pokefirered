@@ -3720,17 +3720,54 @@ impl PcMenu {
                 // (19x12 tiles at (7,1) = (56,8) 152x96) whose rows ride
                 // `item_X = 9` / `cursor_X = 1` / `upText_Y = 2` at 16-px
                 // steps, the quantities print in the small font at the
-                // the list is window 0 (19x12 tiles at (7,1) = (56,8) 152x96)
-                // whose rows ride `item_X = 9` / `cursor_X = 1` / `upText_Y = 2`
-                // at 16-px steps, the quantities print in the small font at the
                 // window's x 110 (`gText_TimesStrVar1`) and the description
                 // window 1 (25x6 at (5,14) = (40,112)) prints at its (0,3) on
                 // 15-px lines — with a TM/HM's *move name* in place of its
                 // description (`ItemPc_MoveCursorFunc`). The item's icon rides
                 // `CreateItemMenuIcon`'s own slot at (8, 124) — `item_pc.c`
                 // uses the plain icon helper, not the Berry Pouch's.
+                //
+                // The whole backdrop — the orange WITHDRAW/DEPOSIT plaque, the
+                // list window's frame and its lined paper, the scroll track and
+                // the description band — is BG1 (`gItemPcTiles`/`gItemPcTilemap`
+                // via `extract_item_pc_screen`, M883): `ItemPc_InitWindows`
+                // fills every window with index 0 (`FillWindowPixelBuffer(i,
+                // 0x00)`), so those windows are transparent and this image *is*
+                // what the ROM shows under them.
                 let db = firered_data::ItemDb::shared();
-                crate::battle::draw_panel(fb, 56, 8, 152, 96, panel, border);
+                let bg = firered_data::battle_bg::item_pc_bg();
+                for py in 0..SCREEN_H as usize {
+                    for px in 0..SCREEN_W as usize {
+                        let i = (py * SCREEN_W as usize + px) * 4;
+                        fb.set_pixel(
+                            px as u32,
+                            py as u32,
+                            Rgba::new(bg[i], bg[i + 1], bg[i + 2], 255),
+                        );
+                    }
+                }
+                // The plaque's own label, window 2 at (1,1) — `FONT_SMALL` at
+                // its (0,1) with line spacing 1, white over the dark grey
+                // shadow (`sTextColors[0]`; `ItemPc_PrintWithdrawItem`,
+                // item_pc.c:578-581). The deposit screen centres the
+                // one-line `gText_DepositItem` in the same window
+                // (`bag.c:236-237`: x = (0x40 - width) / 2).
+                let plaque_ink = Rgba::rgb(255, 255, 255);
+                let plaque_shadow = Rgba::rgb(99, 99, 99);
+                if self.page == 3 {
+                    for (i, line) in ["WITHDRAW", "ITEM"].iter().enumerate() {
+                        crate::battle::draw_text_small(
+                            fb,
+                            8,
+                            9 + i as i32 * 14,
+                            line,
+                            plaque_ink,
+                            plaque_shadow,
+                        );
+                    }
+                } else {
+                    crate::battle::draw_text_small(fb, 8, 9, "DEPOSIT ITEM", plaque_ink, plaque_shadow);
+                }
                 // Page 3 lists the PC's items (withdraw), page 4 the bag's
                 // (deposit) — the ROM's two screens.
                 let rows: Vec<(String, u16, bool)> = if self.page == 3 {
@@ -3754,21 +3791,31 @@ impl PcMenu {
                     // …the cursor row shows the red arrow instead once an item
                     // is held (`cursorKind` 1 prints no ▶).
                     if j == self.cursor && self.move_mode.is_none() {
-                        crate::battle::draw_cursor(fb, 57, y);
+                        // The ListMenu's ▶ sits at the window's cursor_X 1 and
+                        // its own y (`ItemPc_MoveCursorFunc`): screen (58, y+2).
+                        crate::battle::draw_list_cursor(fb, 58, y + 2);
                     }
                     let label = if *from_bag {
                         format!("B {}", db.display_name(name))
                     } else {
                         db.display_name(name)
                     };
-                    crate::battle::draw_text(fb, 65, y, &label, ink);
+                    // The rows are the ListMenu's own text: the dark grey fg
+                    // with the light grey shadow (`sTextColors[1]`, one pixel
+                    // down — `cursorShadowPal` 3 is the cursor's).
+                    let row_ink = Rgba::rgb(99, 99, 99);
+                    let row_shadow = Rgba::rgb(214, 214, 206);
+                    crate::battle::draw_text_shadow_ls(fb, 65, y, &label, row_ink, row_shadow, 0);
+                    // `gText_TimesStrVar1` ("×{STR_VAR_1}") with the amount
+                    // right-aligned in three (`ConvertIntToDecimalStringN(…,
+                    // STR_CONV_MODE_RIGHT_ALIGN, 3)`, `ItemPc_ItemPrintFunc`).
                     crate::battle::draw_text_small(
                         fb,
                         166,
                         y,
-                        &format!("x{}", count),
-                        ink,
-                        ink,
+                        &format!("×{:>3}", count),
+                        row_ink,
+                        row_shadow,
                     );
                 }
                 // The trailing CANCEL row the ROM's build appends
@@ -3776,9 +3823,17 @@ impl PcMenu {
                 let cancel_y = 10 + (rows.len().saturating_sub(start)) as i32 * 16;
                 if rows.len() >= start && rows.len() < start + VISIBLE {
                     if self.cursor == rows.len() {
-                        crate::battle::draw_cursor(fb, 57, cancel_y);
+                        crate::battle::draw_list_cursor(fb, 58, cancel_y + 2);
                     }
-                    crate::battle::draw_text(fb, 65, cancel_y, "CANCEL", ink);
+                    crate::battle::draw_text_shadow_ls(
+                        fb,
+                        65,
+                        cancel_y,
+                        "CANCEL",
+                        Rgba::rgb(99, 99, 99),
+                        Rgba::rgb(214, 214, 206),
+                        0,
+                    );
                 }
                 // The list's own scroll arrows
                 // (`ItemPc_PlaceTopMenuScrollIndicatorArrows`: a 16x16 pair
@@ -3828,8 +3883,12 @@ impl PcMenu {
                 // showing the move it teaches — or, while an item is held, the
                 // ROM's own "Where should the {ITEM} be placed?" (`ItemPc_
                 // MoveItemModeInit` prints it once and the cursor function
-                // leaves it alone while `moveModeOrigPos` is set).
-                crate::battle::draw_panel(fb, 40, 112, 200, 48, panel, border);
+                // leaves it alone while `moveModeOrigPos` is set). All of it is
+                // `sTextColors[3]` — white over the dark grey shadow — printed
+                // at window 1's (0,3) with letter spacing 2 (`ItemPc_
+                // MoveCursorFunc`'s own call).
+                const DESC_INK: Rgba = Rgba::rgb(255, 255, 255);
+                const DESC_SHADOW: Rgba = Rgba::rgb(99, 99, 99);
                 let mut icon_name = None;
                 if let Some(from) = self.move_mode {
                     let name = rows
@@ -3838,12 +3897,14 @@ impl PcMenu {
                         .unwrap_or_default();
                     let held = format!("Where should the {name}\nbe placed?");
                     for (i, line) in held.split('\n').take(2).enumerate() {
-                        crate::battle::draw_text(
+                        crate::battle::draw_text_shadow_ls(
                             fb,
                             40,
-                            115 + i as i32 * 15,
+                            115 + i as i32 * 14,
                             line,
-                            ink,
+                            Rgba::rgb(255, 255, 255),
+                            Rgba::rgb(99, 99, 99),
+                            0,
                         );
                     }
                     return;
@@ -3869,10 +3930,26 @@ impl PcMenu {
                 // (the ROM's message box is the same piece of screen).
                 if self.message.is_empty() {
                     for (i, line) in desc.split('\n').take(3).enumerate() {
-                        crate::battle::draw_text(fb, 40, 115 + i as i32 * 15, line, ink);
+                        crate::battle::draw_text_shadow_ls(
+                            fb,
+                            40,
+                            115 + i as i32 * 14,
+                            line,
+                            DESC_INK,
+                            DESC_SHADOW,
+                            0,
+                        );
                     }
                 } else {
-                    crate::battle::draw_text(fb, 44, 120, &self.message, ink);
+                    crate::battle::draw_text_shadow_ls(
+                        fb,
+                        40,
+                        115,
+                        &self.message,
+                        DESC_INK,
+                        DESC_SHADOW,
+                        0,
+                    );
                 }
                 // The quantity prompt (`ItemPc_WithdrawMultipleInitWindow`):
                 // the subwindow at (6,15) 16x4 = (48,120) 128x32 with
@@ -10990,7 +11067,13 @@ money: 3000,
                     .collect()
             },
             pc_box_cursor: 0,
-            pc_items: firered_data::Bag::default(),
+            // `NewGameInitPCItems` (src/player_pc.c:129-137): a new game's own
+            // PC carries one POTION — the item the withdraw screen lists.
+            pc_items: {
+                let mut pc = firered_data::Bag::default();
+                pc.add("POTION", 1);
+                pc
+            },
             evolution_scene: None,
             pending_evolutions: Vec::new(),
             egg_hatch: None,
@@ -47495,7 +47578,9 @@ mod tests {
         press(&mut g, GbButton::Right); // +10 clamps to the stack's size
         assert_eq!(g.pc_menu.as_ref().unwrap().quantity.as_ref().unwrap().2, 3);
         press(&mut g, GbButton::A); // store all three
-        assert!(g.pc_items.count("POTION") == 3, "the whole stack moved");
+        // The PC already carries the new game's own POTION (`NewGameInitPCItems`,
+        // M883), so the three deposited ones land on top of it.
+        assert!(g.pc_items.count("POTION") == 4, "the whole stack moved");
         assert!(g.bag.count("POTION") == 0, "the bag's stack moved out");
         // Back to the submenu, then WITHDRAW ITEM -> the PC's list.
         press(&mut g, GbButton::B);
@@ -47508,10 +47593,14 @@ mod tests {
         press(&mut g, GbButton::A); // WITHDRAW -> `Withdraw how many?`
         assert!(g.pc_menu.as_ref().unwrap().quantity.is_some());
         press(&mut g, GbButton::Down); // down from 1 wraps to the stack's max
-        assert_eq!(g.pc_menu.as_ref().unwrap().quantity.as_ref().unwrap().2, 3);
+        assert_eq!(
+            g.pc_menu.as_ref().unwrap().quantity.as_ref().unwrap().2,
+            4,
+            "the PC's stack is the new game's own plus the three deposited"
+        );
         press(&mut g, GbButton::A);
-        assert!(g.pc_items.count("POTION") == 0);
-        assert!(g.bag.count("POTION") == 3, "the stack came back");
+        assert!(g.pc_items.count("POTION") == 0, "the PC's whole stack moved out");
+        assert!(g.bag.count("POTION") == 4, "…and the bag carries all four");
         // The GIVE branch hands a stored item to a party member
         // (`Task_ItemPcGive`): store one again and give it to the lead.
         g.bag.take("POTION");
@@ -47698,6 +47787,94 @@ mod tests {
             })
             .count();
         assert!(non_panel < 144, "summary panel covers the wallpaper");
+    }
+
+    /// M883：新游戏的口袋 PC 里就有 1 个 POTION（`NewGameInitPCItems`，
+    /// src/player_pc.c:129-137）——物品 PC 那一屏列的第一行就是它。端口原来
+    /// 让 PC 空着，物品存储那一屏只剩 CANCEL 一行。
+    #[test]
+    fn a_new_game_pc_carries_one_potion() {
+        let g = game_on("PalletTown_PlayersHouse_2F", 1, 2);
+        assert_eq!(g.pc_items.count("POTION"), 1, "the new game's own PC item");
+        assert_eq!(g.pc_items.slots.len(), 1, "and nothing else");
+    }
+
+    /// M883：物品 PC 那一屏的底子是 ROM 自己的 BG（`graphics/item_pc/bg.png`
+    /// + `bg.bin` 合成成 `item_pc_bg()`：橙色 WITHDRAW/DEPOSIT 牌 + 列表窗纸
+    /// + 绿滚动条 + 蓝描述带），光标是 ListMenu 的 ▶ 字形（10 行、深灰 + 浅灰
+    /// 影，屏幕 (58, y+2)），描述行是白字 + 深灰影。屏幕上的这几处都是照着
+    /// 真机那一帧量出来的（docs/regression-m883）。
+    #[test]
+    fn the_item_pc_screen_draws_the_rom_background() {
+        let mut g = game_on("PalletTown_PlayersHouse_2F", 1, 2);
+        // The screen itself: open the menu outright and walk its own pages
+        // (0 root -> 2 the item submenu -> 3 the list).  The *entry* — the
+        // bedroom script through `AnimatePcTurnOn`, the boot line and
+        // `BedroomPC` — is the oracle scene's own end-to-end check.
+        g.pc_menu = Some(PcMenu::new());
+        press(&mut g, GbButton::Down); // ITEM STORAGE
+        press(&mut g, GbButton::A); // -> the item submenu
+        assert_eq!(g.pc_menu.as_ref().unwrap().page, 2, "the submenu");
+        press(&mut g, GbButton::A); // WITHDRAW ITEM -> the list
+        assert_eq!(g.pc_menu.as_ref().unwrap().page, 3, "the withdraw list");
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(
+                SCREEN_W as u32,
+                SCREEN_H as u32,
+            ),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let at = |x: usize, y: usize| {
+            let i = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[i], fb.data[i + 1], fb.data[i + 2]]
+        };
+        // The plaque is the ROM's own orange, not a flat panel.
+        let bg = firered_data::battle_bg::item_pc_bg();
+        let o = (12 * SCREEN_W as usize + 20) * 4;
+        assert_eq!(at(20, 12), [bg[o], bg[o + 1], bg[o + 2]], "the plaque art");
+        assert_eq!(at(20, 12), [231, 132, 41], "…its own orange");
+        // The ▶ cursor's own two colours on its first row.
+        assert_eq!(at(58, 12), [99, 99, 99], "the cursor's dark pixel");
+        assert_eq!(at(59, 12), [214, 214, 206], "and its light shadow");
+        // The description band prints white over the dark shadow
+        // (`sTextColors[3]`) — no panel behind it.
+        let whites = (112..160usize)
+            .flat_map(|y| (40..240usize).map(move |x| (x, y)))
+            .filter(|&(x, y)| at(x, y) == [255, 255, 255])
+            .count();
+        assert!(whites > 200, "the description is printed ({whites} px)");
+        let darks = (112..160usize)
+            .flat_map(|y| (40..240usize).map(move |x| (x, y)))
+            .filter(|&(x, y)| at(x, y) == [99, 99, 99])
+            .count();
+        assert!(darks > 200, "…with its own shadow ({darks} px)");
+    }
+
+    /// M883：物品图标用的是真机的 5 位通道值（PNG 是 8 位，(132, 99, 173) 的
+    /// 原值 (131, 98, 172) 已经过 `(c >> 3) << 3 | (c >> 5)`）——物品 PC 那一
+    /// 帧里 POTION 瓶身就是这个颜色，端口原本差 1。
+    #[test]
+    fn item_icon_palettes_carry_the_gba_five_bit_values() {
+        let icon = firered_data::ItemDb::shared()
+            .icon("POTION")
+            .expect("POTION has a picture");
+        let mut colours = std::collections::HashSet::new();
+        for y in 0..24 {
+            for x in 0..24 {
+                if let Some(px) = icon.pixel(x, y) {
+                    colours.insert([px[0], px[1], px[2]]);
+                }
+            }
+        }
+        assert!(
+            colours.contains(&[132, 99, 173]),
+            "the ROM's own value, got {colours:?}"
+        );
+        assert!(
+            !colours.contains(&[131, 98, 172]),
+            "the raw PNG value is gone"
+        );
     }
 
     /// The item icon of every list (bag, mart, item PC) rides
