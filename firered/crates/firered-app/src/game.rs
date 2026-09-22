@@ -61342,10 +61342,38 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
+    /// Puts the default `save.json` back when the test ends (M879): the
+    /// menu's save writes the *repo's* own slot, so this test both leaves the
+    /// tree clean and keeps every concurrent reader (`title`'s
+    /// `LoadGameSave`) on the same complete, valid file. The restore is the
+    /// same temp-file + rename `storage::write_save_at` uses, so a reader can
+    /// never see a half-written save; a panic unwinds through `Drop` and puts
+    /// the bytes back too.
+    struct RestoreSaveFile(Option<Vec<u8>>);
+    impl RestoreSaveFile {
+        fn snapshot() -> Self {
+            Self(std::fs::read("save.json").ok())
+        }
+    }
+    impl Drop for RestoreSaveFile {
+        fn drop(&mut self) {
+            match &self.0 {
+                Some(bytes) => {
+                    let tmp = std::path::Path::new("save.json.tmp");
+                    if std::fs::write(tmp, bytes).is_ok() {
+                        let _ = std::fs::rename(tmp, "save.json");
+                    }
+                }
+                None => {
+                    let _ = std::fs::remove_file("save.json");
+                }
+            }
+        }
+    }
+
     #[test]
     fn menu_save_and_load_via_input() {
-        let path = std::path::Path::new("save_menu_test.json");
-        let _ = std::fs::remove_file(path);
+        let _restore = RestoreSaveFile::snapshot();
         // Game A: walk to a spot, then save from the menu.
         let mut g = game_on("Route1", 12, 10);
         step(&mut g, GbButton::Down, STEP);
@@ -61386,14 +61414,14 @@ mod tests {
 
         // Game B: start elsewhere, load via menu, position restored.
         let g2 = game_on("PalletTown", 8, 9);
-        // Save file is written next to the CWD for both; use the same path by
-        // moving a copy (menu hardcodes save.json, so just reopen the same).
+        // The menu's save hardcodes the default slot (`save.json` under the
+        // cwd), so the load below reads the very file the dialog wrote —
+        // `RestoreSaveFile` puts the repo's own bytes back on the way out.
         let _ = g2;
         let loaded = FireRedGame::load_from_file(std::path::Path::new("save.json"))
             .unwrap_or_else(|e| panic!("load from menu-default path: {e}"));
         assert_eq!(loaded.map.name(), "Route1");
         assert_eq!(loaded.actor.tile(), pos_a);
-        let _ = path;
     }
 
     #[test]
