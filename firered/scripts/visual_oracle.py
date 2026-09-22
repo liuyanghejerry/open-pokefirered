@@ -76,6 +76,13 @@ Scenes (stable, NPC-free):
       typewriter finish; the sprite frames and the cursor's bob ride the
       32-frame capture window (`ANIMATED_SCENES` docks them).
 
+  pc_pokemon_storage  the storage system's own box screen (M886), reached at
+      the Pokémon-Center terminal: the M884 chain (counter, (11, 2), face the
+      machine, seven A presses) lands on the box with the hand on slot 0.  Two
+      of its pieces never settle — `CB2_PokeStorage` drifts the BG3 plane half
+      a pixel a frame and the hand bounces 30 frames a pose — so the scene
+      captures a 96-frame span and the comparison docks both (ANIMATED_SCENES).
+
   evolution  the evolution cutscene's closing page (M863): the field BAG's
       RARE CANDY on a party mon one level below its evolution (the ROM drives
       the whole party-menu chain — "grew to LV. 16!", the stat pages — and the
@@ -139,7 +146,31 @@ ROM_STATES_STAMP = ROM_STATES_CACHE.parent / ".fingerprint"
 PC_ITEM_SCENE = "pc_item_storage"
 PC_ITEM_A_PRESSES = 4
 PC_ITEM_A_GAP = 120
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+# M886's storage system — the *Pokémon-Center* terminal (the M884 probe's own
+# chain off the `viridian.ss1` state): walk to the counter, step up to (11, 2)
+# facing it and press A seven times; the seventh lands on the storage screen
+# (the box with the hand on slot 0, no option menu up yet).  The screen is the
+# one with two moving pieces:
+#
+#   * `CB2_PokeStorage` runs `ScrollBackground()` every frame — BG3's pattern
+#     drifts half a pixel a frame (+x, -y), which a 16-colour BG shows as a
+#     whole pixel every *second* frame (the register is `bg_x >> 8`), so the
+#     plane's 32x32 patch cycles in 64 frames;
+#   * the hand cursor bounces: `sAnim_Cursor_Bouncing` holds tile 0 for 30
+#     frames, then tile 16 for 30 (a fresh screen opens on that anim — only a
+#     cursor *move* starts the still one).
+#
+# Their combination therefore repeats every 480 frames, so the port captures a
+# whole span that covers every pairing (see PC_STORAGE_FRAMES): 96 frames give
+# each of the plane's phases three visits, and each phase then shows both
+# cursor poses whatever the two clocks' relative offset is.
+PC_STORAGE_SCENE = "pc_pokemon_storage"
+# The ROM's own A-press chain into the storage screen (the M884/M885 probe).
+PC_STORAGE_A_PRESSES = 7
+PC_STORAGE_A_GAP = 200
+# The port's capture window: 96 frames (see above).
+PC_STORAGE_FRAMES = 96
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -374,10 +405,17 @@ ANIMATED_SCENES = {"pallet_outdoor", "double_battle", "field_dialogue",
                    "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_atoz",
                    "pokedex_habitat",
                    "field_sign", "intro_oak", "intro_pikachu", "map_banner",
-                   "naming_screen", "evolution"}
+                   "naming_screen", "evolution", PC_STORAGE_SCENE}
 # How many phase frames a scene may capture (the comparison walks this many
 # and skips the ones the scene did not record).
 ANIMATED_FRAMES = 32
+# Scenes whose own clocks need a longer window than one 32-frame cycle.  The
+# storage screen's plane drifts 0.5 px a frame (16 whole-pixel phases every 32
+# frames) while its hand bounces on the ROM's 30+30 — the pair only repeats
+# every 480 frames, so the capture has to span at least 3 plane cycles (96
+# frames) for every phase to be seen in both poses whatever the clocks'
+# relative offset (see PC_STORAGE_FRAMES).
+SCENE_ANIM_FRAMES = {PC_STORAGE_SCENE: PC_STORAGE_FRAMES}
 # Scenes captured as a per-frame sequence (the page flip's own frames): each
 # frame i is compared against the ROM's frame i in order, and the worst frame
 # is what gates — the animation must line up frame by frame, not just end up
@@ -1151,6 +1189,39 @@ def rom_pc_item_scene_lines(state, png):
     ]
 
 
+def rom_pc_pokemon_storage_scene_lines(state, png):
+    """M886's POKéMON STORAGE screen: the `viridian.ss1` state walked to the
+    Pokémon-Center counter, up to (11, 2) facing the terminal and paged
+    through the same A-press chain the M884 probe measured (the seventh press
+    lands on the box with the hand on slot 0).  Each press waits 200 frames —
+    well past the screen's own fade and the box menu's step — and the shot then
+    waits out nothing else: the two animated pieces (the drifting BG3 plane and
+    the bouncing hand) never settle, so the comparison docks their phases
+    (ANIMATED_SCENES)."""
+    return [
+        "load " + str(state),
+        f"wait {SETTLE_FRAMES}",
+        "hold UP 96", "wait 30",
+        "hold LEFT 40", "wait 30",
+        "hold UP 64", "wait 30",
+        "hold RIGHT 400", "wait 30",
+        "hold LEFT 240", "wait 30",
+        "hold B 4", "wait 30",
+        "hold UP 32", "wait 240",
+        "wait 60",
+        "hold UP 64", "wait 60",     # the counter, (7,4)
+        "hold RIGHT 64", "wait 20",  # -> (11,4)
+        "hold UP 32", "wait 20",     # -> (11,2)
+        "hold UP 8", "wait 20",      # face the terminal (blocked above)
+        *[
+            x
+            for _ in range(PC_STORAGE_A_PRESSES)
+            for x in ("hold A 4", f"wait {PC_STORAGE_A_GAP}")
+        ],
+        "shot " + str(png),
+    ]
+
+
 def rom_use_potion_scene_lines(state, png):
     """M868's in-battle item chain: the battle drive (the cut-scene paged to
     the action menu) plus the fixtures, then RIGHT into BAG, the row's A menu
@@ -1884,6 +1955,11 @@ def rom_scene(work, shots, scene, mgba):
         # The bedroom terminal: the savestate's own room, no extra state.
         run_rom_script(work, rom_pc_item_scene_lines(
             work / "states" / "bedroom.ss1", png), f"rom_{scene}", mgba)
+    elif scene == PC_STORAGE_SCENE:
+        # The Pokémon-Center terminal on the same Viridian state the
+        # `pokecenter` scene uses (M886).
+        run_rom_script(work, rom_pc_pokemon_storage_scene_lines(
+            work / "states" / "viridian.ss1", png), f"rom_{scene}", mgba)
     elif scene == "pokecenter":
         run_rom_script(work, rom_pokecenter_scene_lines(
             work / "states" / "viridian.ss1", png,
@@ -2839,6 +2915,57 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                     break
                 g.tap("b")
             g.step(60)
+        if PC_STORAGE_SCENE in scenes:
+            # The Pokémon-Center terminal (M884's `MB_PC` chain): warp onto the
+            # square the ROM's drive ends on, face the machine and open the
+            # terminal, then take the root page's first row (POKéMON STORAGE).
+            # The screen's two clocks — the drifting BG3 plane and the bouncing
+            # hand — start with the page and keep running, so the capture is a
+            # whole span of them and the comparison docks the phases
+            # (ANIMATED_SCENES).
+            if not booted:
+                m01_boot(g)
+                booted = True
+            g.cmd(cmd="warp", map="Route4_PokemonCenter_1F", x=11, y=2)
+            g.step(20)
+            g.face("up")
+            g.step(6)
+            g.tap("a")
+            for _ in range(60):
+                if g.st().get("mode") == "pc":
+                    break
+                g.tap("a")
+            require(g.st().get("mode") == "pc",
+                    f"{PC_STORAGE_SCENE}: the terminal never opened")
+            g.step(70)
+            g.tap("a")               # page 0 row 0 = POKéMON STORAGE
+            for _ in range(200):
+                if g.st().get("pc_page") == 1:
+                    break
+                g.step(2)
+            require(g.st().get("pc_page") == 1,
+                    f"{PC_STORAGE_SCENE}: the storage page is not up "
+                    f"({g.st().get('pc_page')})")
+            g.step(20)
+            for i in range(PC_STORAGE_FRAMES):
+                png = shots / f"ours_{PC_STORAGE_SCENE}_f{i:02d}.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs.setdefault(PC_STORAGE_SCENE, png)
+                pngs[f"{PC_STORAGE_SCENE}_f{i:02d}"] = png
+                g.step(1)
+            # Leave the field the way this block found it: B puts up the box's
+            # own 「Continue BOX?」 and DOWN + A answers NO (`leave = row == 1`
+            # on an A; B *cancels* the prompt), which runs the terminal's
+            # turn-off.  The next scene's drive needs the field back.
+            for _ in range(6):
+                if g.st().get("mode") != "pc":
+                    break
+                g.tap("b")
+                g.step(30)
+                g.tap("down")
+                g.step(6)
+                g.tap("a")
+                g.step(120)
         if "mail_read" in scenes:
             # Self-sufficient like bag_open: whatever the earlier scenes left
             # behind, stand in the bedroom on the savestate's own tile, hand
@@ -3888,7 +4015,7 @@ def main():
             st["frames"] = seq
         elif s in ANIMATED_SCENES:
             best = None
-            for i in range(ANIMATED_FRAMES):
+            for i in range(SCENE_ANIM_FRAMES.get(s, ANIMATED_FRAMES)):
                 cand = ours_pngs.get(f"{s}_f{i:02d}")
                 if cand is None:
                     continue

@@ -2900,6 +2900,10 @@ pub(crate) struct PcMenu {
     /// Frames since the screen opened — the scroll arrows' sine clock
     /// (`SpriteCallback_ScrollIndicatorArrow`).
     frame: u32,
+    /// Frames since the *storage* page came up (M886): the clock the ROM's
+    /// `CB2_PokeStorage` runs — the BG3 plane's `ScrollBackground()` offset and
+    /// the hand cursor's 30-frame bounce poses both hang off it.
+    storage_frame: u32,
     /// The item held in the SELECT move mode (`ItemPc_MoveItemModeInit`'s
     /// `data[1]`): the slot it came from, while the swap line is up.
     move_mode: Option<usize>,
@@ -2925,6 +2929,7 @@ impl PcMenu {
             quantity: None,
             renaming: None,
             frame: 0,
+            storage_frame: 0,
             move_mode: None,
         }
     }
@@ -2967,6 +2972,13 @@ impl PcMenu {
     /// Returns false when the player closes the terminal.
     fn update(&mut self, input: &InputState, game: &mut FireRedGame) -> bool {
         self.frame = self.frame.wrapping_add(1);
+        // The storage page runs the ROM's own per-frame clock `CB2_PokeStorage`
+        // keeps (`ScrollBackground` + `AnimateSprites`): it starts the moment
+        // the page's palettes swap in (`Page1` below), which is where the ROM
+        // initializes the storage screen (M886).
+        if self.page == 1 {
+            self.storage_frame = self.storage_frame.wrapping_add(1);
+        }
         // The turn-on owns the screen until it lands: the ROM's storage tasks
         // take no input while they are loading (`Task_InitPokeStorage`'s
         // states through `Task_PCScreenEffect_TurnOn`).
@@ -2982,8 +2994,10 @@ impl PcMenu {
                 PcEnter::Load(n) => {
                     if n + 1 >= PC_LOAD_FRAMES {
                         // The storage screen takes over here: its palettes swap
-                        // under the sweep's first (black) frame.
+                        // under the sweep's first (black) frame — and the
+                        // screen's own clock starts with them (M886).
                         self.page = 1;
+                        self.storage_frame = 0;
                         Some(PcEnter::Crt(0))
                     } else {
                         Some(PcEnter::Load(n + 1))
@@ -3588,37 +3602,106 @@ impl PcMenu {
                     );
                     return;
                 }
-                // The screen's own backdrop (M885): the ROM's three BG layers
-                // — the scrolling bg, Box 1's Forest wallpaper and the
-                // `menu.png` interface with its PARTY POKéMON / CLOSE BOX
-                // panels.  `extract_pokemon_storage_screen` composes them from
-                // the decomp's art (docs/regression-m885/notes.md).
+                // The drifting plane first (M886): the ROM's BG3 is not baked
+                // into the backdrop — `CB2_PokeStorage` scrolls it half a pixel
+                // a frame (+x, -y), so the tile is retiled here at that offset
+                // (`ScrollBackground`, pokemon_storage_system_tasks.c:2118-2122,
+                // run every frame from :405).  The accumulators are the 1/256-px
+                // pair `ChangeBgX(3, 128, 1)` / `ChangeBgY(3, 128, 2)` (src/bg.c:
+                // the register is `>> 8`), and the *sign* makes the two halves
+                // asymmetric: on an even frame the shift is `(k, -k)`, on an odd
+                // one `(k, -(k+1))` — the ROM's own frame is on either.
+                let pattern = firered_data::battle_bg::pokemon_storage_scroll_pattern();
+                let k = (self.storage_frame / 2) as i32;
+                let back = if self.storage_frame % 2 == 0 { k } else { k + 1 };
+                let (pox, poy) = (k.rem_euclid(32), (-back).rem_euclid(32));
+                for yy in 0..SCREEN_H as i32 {
+                    for xx in 0..SCREEN_W as i32 {
+                        let i = (((yy + poy).rem_euclid(32) * 32 + (xx + pox).rem_euclid(32))
+                            * 4) as usize;
+                        fb.set_pixel(
+                            xx as u32,
+                            yy as u32,
+                            Rgba::new(pattern[i], pattern[i + 1], pattern[i + 2], 255),
+                        );
+                    }
+                }
+                // The still backdrop over it (M885): Box 1's Forest wallpaper,
+                // the `menu.png` interface with its PARTY POKéMON / CLOSE BOX
+                // panels, the PKMN DATA panel, the waveform pair and the box
+                // scroll arrows.  `extract_pokemon_storage_screen` composes them
+                // from the decomp's art; the pixels it left with alpha 0 are the
+                // drifting plane's (docs/regression-m886/notes.md).
                 let screen = firered_data::battle_bg::pokemon_storage_screen();
                 for yy in 0..SCREEN_H as usize {
                     for xx in 0..SCREEN_W as usize {
                         let i = (yy * SCREEN_W as usize + xx) * 4;
-                        fb.set_pixel(
-                            xx as u32,
-                            yy as u32,
-                            Rgba::new(screen[i], screen[i + 1], screen[i + 2], 255),
-                        );
+                        if screen[i + 3] != 0 {
+                            fb.set_pixel(
+                                xx as u32,
+                                yy as u32,
+                                Rgba::new(screen[i], screen[i + 1], screen[i + 2], 255),
+                            );
+                        }
                     }
                 }
-                // The box's own title, centred on the wooden bar (`InitBoxTitle`
-                // / `CycleBoxTitleSprites`, pokemon_storage_system_graphics.c):
-                // white over the dark shadow, the bar's rows 26..37.
+                // The box's own title, centred on the bar the wallpaper carries
+                // (`InitBoxTitle`, pokemon_storage_system_graphics.c:1264-1303):
+                // the base x is `DISPLAY_WIDTH - 64 - GetStringWidth/2`, the
+                // 32x16 sprite pair's own left edge is one half-width back, and
+                // the text's window origin is (0, 2) inside it — white over
+                // TEXT_DYNAMIC_COLOR_5's dark shadow.
+                let tw: i32 = b
+                    .name
+                    .chars()
+                    .map(|ch| {
+                        firered_data::LatinFont::code_char(ch)
+                            .map(|code| firered_data::LatinFont::width(code) as i32)
+                            .unwrap_or(6)
+                    })
+                    .sum();
                 crate::battle::draw_text_shadow_ls(
                     fb,
-                    122,
-                    26,
+                    SCREEN_W as i32 - 80 - tw / 2,
+                    22,
                     &b.name,
                     Rgba::rgb(255, 255, 255),
                     Rgba::rgb(57, 57, 57),
                     0,
                 );
-                // The slot grid's own frames are part of the backdrop now
-                // (the wallpaper carries the 6x5 marks, M885) — only the mons
-                // and the selection frame are drawn here.
+                // The hand cursor and its shadow (`CreateCursorSprites` +
+                // `SpriteCB_CursorShadow`, pokemon_storage_system_data.c):
+                // sprite coordinates are centers, so the 32x32 frame's top-left
+                // is the slot's center minus (16, 16) and the shadow's is
+                // (8, 8) of `(x, y + 20)`.  The hand bounces while it sits
+                // still — `sAnim_Cursor_Bouncing` holds tile 0 for 30 frames
+                // then tile 16 — so the pose rides `storage_frame`.
+                let box_slot = self.cursor >= party.len();
+                let (cx, cy) = if box_slot {
+                    (
+                        100 + 24 * ((self.cursor - party.len()) % 6) as i32,
+                        32 + 24 * ((self.cursor - party.len()) / 6) as i32,
+                    )
+                } else {
+                    let (gx, gy) = Self::slot_pos(self.cursor, party.len());
+                    (gx + 8, gy + 8)
+                };
+                let cursor = firered_data::battle_bg::pokemon_storage_cursor(
+                    ((self.storage_frame / 30) % 2) as usize,
+                );
+                let shadow = firered_data::battle_bg::pokemon_storage_cursor_shadow();
+                for y in 0..16i32 {
+                    for x in 0..16i32 {
+                        let i = ((y as usize) * 16 + x as usize) * 4;
+                        if shadow[i + 3] != 0 {
+                            fb.set_pixel(
+                                (cx - 8 + x) as u32,
+                                (cy + 12 + y) as u32,
+                                Rgba::new(shadow[i], shadow[i + 1], shadow[i + 2], 255),
+                            );
+                        }
+                    }
+                }
                 // Half-sampled 16x16 mon icons (Unown picks its letter
                 // form, mirroring the party page).
                 let draw_icon = |fb: &mut FrameBuffer, m: &firered_data::Mon, gx: i32, gy: i32| {
@@ -3647,14 +3730,23 @@ impl PcMenu {
                     let (gx, gy) = Self::slot_pos(party.len() + i, party.len());
                     draw_icon(fb, m, gx, gy);
                 }
-                // Selection frame around the active slot.
-                let (cx, cy) = Self::slot_pos(self.cursor, party.len());
-                let sel = Rgba::rgb(0xF8, 0xD0, 0x20);
-                for p in 0..18 {
-                    fb.set_pixel((cx - 1 + p) as u32, (cy - 1) as u32, sel);
-                    fb.set_pixel((cx - 1 + p) as u32, (cy + 16) as u32, sel);
-                    fb.set_pixel((cx - 1) as u32, (cy - 1 + p) as u32, sel);
-                    fb.set_pixel((cx + 16) as u32, (cy - 1 + p) as u32, sel);
+                // The ROM's own selection mark *is* the hand cursor drawn
+                // above; the port's yellow frame (M346) is gone with it.  The
+                // hand itself rides the icons (its OAM priority is 1 against
+                // their 2 — `GetMonIconPriorityByCursorArea`,
+                // pokemon_storage_system_graphics.c:300-303), the shadow
+                // behind them (subpriority 21 against 19 - column).
+                for y in 0..32i32 {
+                    for x in 0..32i32 {
+                        let i = ((y as usize) * 32 + x as usize) * 4;
+                        if cursor[i + 3] != 0 {
+                            fb.set_pixel(
+                                (cx - 16 + x) as u32,
+                                (cy - 16 + y) as u32,
+                                Rgba::new(cursor[i], cursor[i + 1], cursor[i + 2], 255),
+                            );
+                        }
+                    }
                 }
                 // The port's own notes ("Deposited PIDGEY!", the box-full
                 // lines) ride the bottom message window (BG0 window 1 at
@@ -47540,6 +47632,166 @@ mod tests {
         init_keys();
     }
 
+    /// M886：存储屏底下那几件的落位与帧号 —— 每帧漂移半像素的底纹（`ScrollBackground`）、
+    /// 手形光标的两副 30 帧姿态、它的影子、箱子名的居中公式，以及底图里那几件
+    /// 静态件（波形的「off」两帧、两只箱子滚动箭头）。数值全部照真机那一帧核出来
+    /// （docs/regression-m886/notes.md）。
+    #[test]
+    fn the_storage_page_draws_the_drifting_plane_the_hand_and_the_name() {
+        fn px(fb: &FrameBuffer, x: usize, y: usize) -> [u8; 3] {
+            let i = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[i], fb.data[i + 1], fb.data[i + 2]]
+        }
+        init_keys();
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
+        // The scene's own state: an empty party, so the cursor opens on box
+        // slot 0 (`InitCursor`: withdraw mode puts the area in the box).
+        g.party.clear();
+        press(&mut g, GbButton::Up); // face the terminal above (11,1)
+        press(&mut g, GbButton::A);
+        assert!(g.pc_menu.is_some(), "PC terminal opens");
+        press(&mut g, GbButton::A); // POKéMON STORAGE is the root's first row
+        pump_pc_entry(&mut g); // the storage screen's 54-frame turn-on (M654)
+        assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "the storage page");
+        assert_eq!(
+            g.pc_menu.as_ref().unwrap().storage_frame,
+            PC_CRT_FRAMES,
+            "the screen's own clock starts with the page's palette swap and \
+             runs through the sweep"
+        );
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(
+                SCREEN_W as u32,
+                SCREEN_H as u32,
+            ),
+            Rgba::rgb(0, 0, 0),
+        );
+        // Drift 0: the plane's tile row 0 sits on the screen's row 0 (the
+        // backdrop is alpha 0 there — the plane shows through).
+        g.pc_menu.as_mut().unwrap().storage_frame = 0;
+        g.draw(&mut fb);
+        for x in 0..8usize {
+            assert_eq!(px(&fb, x, 0), [255, 222, 206], "the plane's row 0 at x {x}");
+        }
+        // Two frames in `ScrollBackground()` has added half a pixel twice: the
+        // 16-colour BG rounds that to one pixel of drift, +x and -y, which is
+        // the tile's row 31 shifted one column along.
+        let mut input = InputState::new();
+        for _ in 0..2 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert_eq!(g.pc_menu.as_ref().unwrap().storage_frame, 2, "two frames in");
+        g.draw(&mut fb);
+        let drifted = [
+            [255, 222, 206],
+            [255, 231, 214],
+            [255, 231, 214],
+            [255, 239, 231],
+            [255, 239, 231],
+            [255, 239, 231],
+            [255, 239, 231],
+            [255, 239, 231],
+        ];
+        for (x, want) in drifted.iter().enumerate() {
+            assert_eq!(px(&fb, x, 0), *want, "the drifted plane at x {x}");
+        }
+        // The next frame is an *odd* one: the x accumulator has not moved (it
+        // is still `k`), but the y subtraction's own truncation puts it one
+        // pixel further down — the tile's row 30 rather than 31.
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        assert_eq!(g.pc_menu.as_ref().unwrap().storage_frame, 3, "the odd frame");
+        g.draw(&mut fb);
+        let odd = [
+            [255, 231, 214],
+            [255, 239, 231],
+            [255, 239, 231],
+            [255, 231, 214],
+            [255, 231, 214],
+            [255, 231, 214],
+            [255, 231, 214],
+            [255, 231, 214],
+        ];
+        for (x, want) in odd.iter().enumerate() {
+            assert_eq!(px(&fb, x, 0), *want, "the odd frame's plane at x {x}");
+        }
+        // The hand cursor rests on box slot 0 — `GetCursorCoordsByPos`'s
+        // `(pos % 6) * 24 + 100`, `(pos / 6) * 24 + 32`, minus the 32x32
+        // frame's own half — in the bouncing anim's first pose (frame 0).
+        let cursor = firered_data::battle_bg::pokemon_storage_cursor(0);
+        let c = (4 * 32 + 20) * 4; // the frame's first opaque pixel (20, 4)
+        assert_eq!(px(&fb, 84 + 20, 16 + 4), [148, 148, 173], "the hand's outline");
+        assert_eq!(
+            px(&fb, 84 + 20, 16 + 4),
+            [cursor[c], cursor[c + 1], cursor[c + 2]],
+            "…its own art pixel"
+        );
+        assert_ne!(
+            px(&fb, 84 + 20, 16 + 4),
+            px(&fb, 84 + 20, 40 + 4),
+            "and the cursor's own art below it"
+        );
+        // The shadow sits at `(x, y + 20)`, 16x16 — its first opaque pixel is
+        // the dark grey the ROM's frame shows there.
+        assert_eq!(px(&fb, 92 + 6, 44 + 5), [82, 107, 123], "the hand's shadow");
+        // 30 frames in the pose flips (`sAnim_Cursor_Bouncing`'s second frame,
+        // tile 16 = the sheet's second frame).
+        while g.pc_menu.as_ref().unwrap().storage_frame < 30 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert_eq!(g.pc_menu.as_ref().unwrap().storage_frame, 30);
+        g.draw(&mut fb);
+        assert_eq!(px(&fb, 84 + 20, 16 + 5), [148, 148, 173], "the second pose");
+        assert_ne!(
+            px(&fb, 84 + 20, 16 + 5),
+            px(&fb, 84 + 20 + 30, 16 + 5),
+            "…which is not the first pose's pixel"
+        );
+        // The box name is centred at x 160 (`InitBoxTitle`'s
+        // `DISPLAY_WIDTH - 64 - GetStringWidth/2` puts the sprite pair's own
+        // left edge 16 back), printed at the window's (0, 2) inside the 32x16
+        // sprite whose centre is y 28.
+        let whites = (18..36usize)
+            .flat_map(|y| (140..180usize).map(move |x| (x, y)))
+            .filter(|&(x, y)| px(&fb, x, y) == [255, 255, 255])
+            .count();
+        assert!(whites > 40, "the box name is printed ({whites} px)");
+        assert_ne!(px(&fb, 148, 24), [255, 255, 255], "…starting at x 148");
+        assert_eq!(px(&fb, 148, 25), [255, 255, 255], "…its first inked row");
+        // The arrows and the waveform pair ride the still backdrop: the left
+        // arrow's own centre column (`CreateBoxScrollArrows` puts it at the
+        // sprite center (92, 28) — 8x16 frames, top-left (88, 20)) and the
+        // panel's cyan 「off」 waveform pixel at (8, 6).
+        let screen = firered_data::battle_bg::pokemon_storage_screen();
+        for (x, y) in [(92usize, 25usize), (8, 6)] {
+            let i = (y * SCREEN_W as usize + x) * 4;
+            assert_eq!(
+                px(&fb, x, y),
+                [screen[i], screen[i + 1], screen[i + 2]],
+                "the backdrop at ({x}, {y})"
+            );
+        }
+        assert_eq!(px(&fb, 92, 25), [115, 115, 123], "the left arrow's art");
+        assert_eq!(px(&fb, 8, 6), [90, 189, 239], "the waveform's cyan");
+        // The hand rides the *cell* it is on (`GetCursorCoordsByPos`: 24-px
+        // steps from (100, 32)): slot 6, the second row's first column, puts
+        // its top-left at (84, 40) with its shadow at (92, 68).
+        g.pc_menu.as_mut().unwrap().cursor = 6;
+        g.draw(&mut fb);
+        // (The pose is still the bouncing anim's second frame here — frame
+        // 1's first opaque pixel is (20, 5), one row below frame 0's.)
+        assert_eq!(
+            px(&fb, 84 + 20, 40 + 5),
+            [148, 148, 173],
+            "the hand on row 2's first slot"
+        );
+        assert_eq!(px(&fb, 92 + 6, 68 + 5), [82, 107, 123], "…and its shadow");
+        init_keys();
+    }
+
     /// Pokémon Center PC: box/withdraw a party mon, deposit/withdraw an
     /// item, and the storage survives save/load.
     #[test]
@@ -51930,12 +52182,25 @@ mod tests {
             px != [0x28, 0x28, 0x30] && px != [0, 0, 0],
             "wallpaper fills the panel ({px:?})"
         );
-        // Selection frame (yellow) on the party slot 0 at (10, 78).
-        let si = ((78 - 1) * SCREEN_W as usize + (10 - 1)) * 4;
+        // The ROM's own selection mark is the hand cursor (M886): the page
+        // opened on the party's first slot (this test's party is not empty),
+        // so the 32x32 frame's top-left is that slot's own center — `slot_pos`
+        // plus half a cell — minus (16, 16), and its first opaque pixel is the
+        // outline grey the ROM's own frame carries.
+        let (hx, hy) = PcMenu::slot_pos(0, 1);
+        let (cx, cy) = (hx + 8 - 16, hy + 8 - 16);
+        let cursor = firered_data::battle_bg::pokemon_storage_cursor(0);
+        let ci = (4 * 32 + 20) * 4; // the frame's first opaque pixel (20, 4)
+        let si = ((cy + 4) as usize * SCREEN_W as usize + (cx + 20) as usize) * 4;
         assert_eq!(
             [fa.data[si], fa.data[si + 1], fa.data[si + 2]],
-            [0xF8, 0xD0, 0x20],
-            "selection frame on the mapped slot"
+            [cursor[ci], cursor[ci + 1], cursor[ci + 2]],
+            "the hand cursor on the mapped slot"
+        );
+        assert_eq!(
+            [fa.data[si], fa.data[si + 1], fa.data[si + 2]],
+            [148, 148, 173],
+            "…its own outline grey"
         );
     }
 

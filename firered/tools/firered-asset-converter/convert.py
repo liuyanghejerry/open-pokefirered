@@ -2081,32 +2081,62 @@ def extract_item_pc_screen(ref: Path, out_root: Path) -> None:
 
 
 def extract_pokemon_storage_screen(ref: Path, out_root: Path) -> None:
-    """The storage screen's own backdrop (M885) -> assets/pokemon_storage/screen.bin.
+    """The storage screen's own backdrop (M885, corrected M886)
+    -> assets/pokemon_storage/screen.bin + assets/pokemon_storage/scroll_pattern.bin.
 
-    The screen is three BG layers plus two tilemap panels; all of it is static
-    (the texts, the cursor, the arrows and the mon icons are drawn over it):
+    Every pixel the ROM paints that is *still* while the cursor is on a box
+    slot (the texts, the cursor, the mon icons and the box name are drawn over
+    it):
 
     * **BG3** `graphics/pokemon_storage/scrolling_bg.{png,bin}` — the patterned
-      backdrop (priority 3, `SetScrollingBackground`, pokemon_storage_system_tasks.c:2107-2112);
+      backdrop (priority 3, `SetScrollingBackground`, pokemon_storage_system_tasks.c:2107-2112).
+      It is **not** baked into `screen.bin`: `CB2_PokeStorage` calls
+      `ScrollBackground()` every frame (`ChangeBgX(3, 128, 1)` /
+      `ChangeBgY(3, 128, 2)`, :2118-2122, :405), so the plane drifts half a
+      pixel a frame — +x, -y — which the 16-color BG rounds to a whole pixel
+      every second frame.  Those pixels come out of `screen.bin` with **alpha
+      0** and the port tiles `scroll_pattern.bin` under them instead (M886);
     * **BG2** the box's **wallpaper** — `wallpapers/<name>/{tiles.png,tilemap.bin}`
       copied as a 20x18-tile rect at tile (10,2)
       (`DrawWallpaper`, pokemon_storage_system_graphics.c:1225-1230; Box 1's
       default is `WALLPAPER_FOREST`, `SetBoxWallpaper(boxId, boxId % 4)`,
       pokemon_storage_system_menu.c:420).  Only Forest is extracted — the other
       fifteen are a follow-up (each is `tiles.png` ~0.7 KB + `tilemap.bin` 720 B,
-      see docs/regression-m885/notes.md);
+      see docs/regression-m885/notes.md).  Its art is one 32-colour palette for
+      both of its banks, so a pixel is read at its *global* index (M885) — and
+      an index whose **bank-local** value is 0 (0 and 16) is transparent, the
+      layer the drifting plane shows through (M886: those were painted white
+      before, which is what M885's "cream" residue was);
     * **BG1** the interface — `menu.{png,bin}` at its char base 256 + palette 0
       (`LoadPokeStorageMenuGfx` / `InitPalettesAndSprites`,
       pokemon_storage_system_tasks.c:2124-2151) with `interface.pal`;
+    * the **PKMN DATA panel** — `pkmn_data.bin`'s bottom half (its rows 2-3,
+      the 「no display mon」 copy of the same text tiles in palette bank 2 =
+      `interface_no_display_mon.pal`) written at tile (1,0)
+      (`TilemapUtil_SetTilemap(TILEMAP_PKMN_DATA, 1, …, 8, 4)` :472-473 +
+      `SetRect(…, 0, 2, 8, 2)` when nothing is displayed, `UpdateWaveformAnimation`
+      :2322-2333).  The port never displays a mon, so this is the copy it wants;
     * `party_menu.bin`'s **last two rows** (the 「PARTY POKéMON」 bar) at tile
       (10,0) and `close_box_button.bin`'s first two rows (「CLOSE BOX」) at tile
-      (21,0) — both drawn on BG1 (`TilemapUtil_SetPos`, :2343-2344).
+      (21,0) — both drawn on BG1 (`TilemapUtil_SetPos`, :2343-2344);
+    * the two **waveform** sprites (`waveform.png`, 16x8, `PALTAG_MISC_2` =
+      `misc2.pal`) at the centers (8, 9) and (71, 9) — with no mon displayed
+      they hold the 「off」 frames 0 and 4 (`AnimateWaveform`'s
+      `StartSpriteAnim(sprite, i * 2)`, :2322-2333).  They are sprites, but
+      nothing moves them while the panel shows no mon, so they are baked here
+      (the port draws no display mon either);
+    * the two **box scroll arrows** (box_scroll_arrow.png, 8x16) at the centers
+      `CreateBoxScrollArrows` puts them at — (92, 28) left in anim 0 and
+      (228, 28) right in anim 1, pokemon_storage_system_graphics.c:1405-1423.
+      They only bounce while the cursor is on the box title
+      (`AnimateBoxScrollArrows`, :1468), so they are baked too.
 
     The palettes come from the art's own PNGs / the `.pal` files the ROM loads
-    (`interface.pal`, `party_menu.pal`), expanded to the GBA's 5-bit channels;
-    the composition was verified against the ROM's own frame (docs/regression-
-    m885/notes.md): every pixel outside the texts, the cursor, the arrows and
-    the mon icons matches.
+    (`interface.pal`, `party_menu.pal`, `interface_no_display_mon.pal`,
+    `misc2.pal`), expanded to the GBA's 5-bit channels; the composition was
+    verified against the ROM's own frame (docs/regression-m886/notes.md): the
+    only pixels it leaves out are the box name, the cursor and its shadow —
+    all three drawn by the port.
     """
     dest = out_root / "pokemon_storage"
     dest.mkdir(parents=True, exist_ok=True)
@@ -2150,7 +2180,10 @@ def extract_pokemon_storage_screen(ref: Path, out_root: Path) -> None:
                         sx = ttx * TILE + (TILE - 1 - x if hf else x)
                         sy = tty * TILE + (TILE - 1 - y if vf else y)
                         pi = px[sx, sy]
-                        if pi == 0 and skip0:
+                        # Index 0 of *either* 16-colour bank is the transparent
+                        # one (the wallpaper's art is read at its global
+                        # index).
+                        if skip0 and pi % 16 == 0:
                             continue
                         j = (pi % 16) if org_fallback is None else pi
                         if j >= len(p):
@@ -2169,10 +2202,15 @@ def extract_pokemon_storage_screen(ref: Path, out_root: Path) -> None:
         2: jasc(gfx / "interface_no_display_mon.pal"),
     }
 
-    def panel(binp: Path, w: int, h: int, row0: int = 0):
+    def panel(binp: Path, w: int, h: int, row0: int = 0, rows=None):
+        """A `TilemapUtil_*` panel (tiles out of `menu.png`'s char base 256,
+        each entry's own palette bank).  `rows` picks the source rows the
+        utility's `SetRect` reveals; the row listed first lands on the
+        destination's own top row."""
         tm = binp.read_bytes()
         out = {}
-        for ty in range(row0, h):
+        src_rows = list(rows) if rows is not None else list(range(row0, h))
+        for ty in src_rows:
             for tx in range(w):
                 e = int.from_bytes(tm[(ty * w + tx) * 2 : (ty * w + tx) * 2 + 2], "little")
                 idx, hf, vf, bank = e & 0x3FF, e & 0x400, e & 0x800, (e >> 12) & 0xF
@@ -2190,32 +2228,135 @@ def extract_pokemon_storage_screen(ref: Path, out_root: Path) -> None:
                         pi = mpx[sx, sy]
                         if pi == 0 or pi % 16 >= len(pal):
                             continue
-                        out[(tx * TILE + x, (ty - row0) * TILE + y)] = pal[pi % 16]
+                        out[(tx * TILE + x, (ty - src_rows[0]) * TILE + y)] = pal[pi % 16]
+        return out
+
+    def sprite(png: Path, pal, w: int, h: int, frame: int):
+        """One `w`x`h` frame of an indexed sprite sheet, painted with its own
+        palette (the ROM's sprites use `PALTAG_MISC_2` = `misc2.pal`), index 0
+        transparent."""
+        src = Image.open(png)
+        px = src.load()
+        out = {}
+        for y in range(h):
+            for x in range(w):
+                pi = px[x, frame * h + y]
+                if pi:
+                    out[(x, y)] = pal[pi % 16]
         return out
 
     # The wallpaper's art is one 32-colour palette for both of its banks, so
     # its pixels are read at their *global* index (the same `org_fallback`
     # trick the item PC's icons need, M883).
     wall_pal = png_pal(Image.open(gfx / "wallpapers" / "forest" / "tiles.png"))
+    misc2 = jasc(gfx / "misc2.pal")
     layers = [
-        (lay(gfx / "scrolling_bg.png", gfx / "scrolling_bg.bin",
-             png_pal(Image.open(gfx / "scrolling_bg.png")), 30, 20, 0, 32, False), 0, 0),
         (lay(gfx / "wallpapers" / "forest" / "tiles.png",
              gfx / "wallpapers" / "forest" / "tilemap.bin",
-             wall_pal, 20, 18, 0, 20, False, org_fallback=wall_pal),
+             wall_pal, 20, 18, 0, 20, True, org_fallback=wall_pal),
          10 * TILE, 2 * TILE),
         (lay(gfx / "menu.png", gfx / "menu.bin", iface, 30, 20, 256, 32, True), 0, 0),
+        # PKMN DATA: the 「no display mon」 half of the panel (rows 2-3, bank 2)
+        # at tile (1,0) — `TilemapUtil_SetRect(…, 0, 2, 8, 2)`.
+        (panel(gfx / "pkmn_data.bin", 8, 4, rows=[2, 3]), TILE, 0),
         (panel(gfx / "party_menu.bin", 12, 22, row0=20), 10 * TILE, 0),
         (panel(gfx / "close_box_button.bin", 9, 2), 21 * TILE, 0),
+        # The waveform sprites' 「off」 pair (centers (8, 9) and (71, 9), 16x8).
+        (sprite(gfx / "waveform.png", misc2, 16, 8, 0), 0, 5),
+        (sprite(gfx / "waveform.png", misc2, 16, 8, 4), 63, 5),
+        # The box scroll arrows (centers (92, 28) and (228, 28), 8x16).
+        (sprite(gfx / "box_scroll_arrow.png", misc2, 8, 16, 0), 88, 20),
+        (sprite(gfx / "box_scroll_arrow.png", misc2, 8, 16, 1), 224, 20),
     ]
+    # The drifting plane goes down first with alpha 0: the port tiles
+    # `scroll_pattern.bin` under it at the frame's own offset (M886).  Its RGB
+    # is the phase-0 rendering, so the asset still looks like the screen.
+    bg3 = lay(gfx / "scrolling_bg.png", gfx / "scrolling_bg.bin",
+              png_pal(Image.open(gfx / "scrolling_bg.png")), 30, 20, 0, 32, False)
     out = bytearray(BATTLE_SCREEN_W * BATTLE_SCREEN_H * 4)
-    for cells, ox, oy in layers:
+
+    def blit(cells, ox, oy, alpha):
         for (x, y), c in cells.items():
             X, Y = ox + x, oy + y
             if 0 <= X < BATTLE_SCREEN_W and 0 <= Y < BATTLE_SCREEN_H:
                 o = (Y * BATTLE_SCREEN_W + X) * 4
-                out[o : o + 4] = bytes((c[0], c[1], c[2], 255))
+                out[o : o + 4] = bytes((c[0], c[1], c[2], alpha))
+
+    blit(bg3, 0, 0, 0)
+    for cells, ox, oy in layers:
+        blit(cells, ox, oy, 255)
     (dest / "screen.bin").write_bytes(bytes(out))
+
+    # The scrolling plane's own patch: the tilemap's first 32x32 pixels, which
+    # tile it exactly (its rows repeat every two tiles and its columns every
+    # four, and a 16-pixel step in y carries a 16-pixel step in x — M886).
+    sb = Image.open(gfx / "scrolling_bg.png")
+    sb_px = sb.load()
+    sb_pal = png_pal(sb)
+    sb_tw = sb.width // TILE
+    sb_tm = (gfx / "scrolling_bg.bin").read_bytes()
+    patch = bytearray(32 * 32 * 4)
+    for y in range(32):
+        for x in range(32):
+            e = int.from_bytes(
+                sb_tm[((y // TILE) * 32 + (x // TILE)) * 2 :][:2], "little")
+            idx = e & 0x3FF
+            ttx, tty = idx % sb_tw, idx // sb_tw
+            r, g, b = sb_pal[sb_px[ttx * TILE + x % TILE, tty * TILE + y % TILE]]
+            o = (y * 32 + x) * 4
+            patch[o : o + 4] = bytes((r, g, b, 255))
+    (dest / "scroll_pattern.bin").write_bytes(bytes(patch))
+
+
+def extract_pokemon_storage_sprites(ref: Path, out_root: Path) -> None:
+    """The storage screen's own sprites (M886) -> assets/pokemon_storage/
+    cursor.bin and assets/pokemon_storage/cursor_shadow.bin.
+
+    `cursor.png` is four 32x32 frames of the hand, `cursor_shadow.png` its
+    16x16 drop shadow; both are drawn with `PALTAG_MISC_2` (`misc2.pal`,
+    `CreateCursorSprites`, pokemon_storage_system_data.c:1861-1973).  The hand
+    bounces while it sits still — `sAnim_Cursor_Bouncing` holds tile 0 for 30
+    frames then tile 16 for 30, and a fresh screen opens with that anim because
+    only a *move* starts the still one (`StartSpriteAnim(cursorSprite, 1)`,
+    :279) — so both of those frames are what the port cycles.  32/48 are the
+    open hand and the fist the grab/place paths use.
+
+    The ROM places the hand at the slot's center (`GetCursorCoordsByPos`:
+    `(pos % 6) * 24 + 100`, `(pos / 6) * 24 + 32`, :95-99) — sprite coordinates
+    are centers, so the 32x32 frame's own top-left is center - (16, 16) — and
+    the shadow at `(x, y + 20)` of the same point (:1855-1858).
+    """
+    dest = out_root / "pokemon_storage"
+    dest.mkdir(parents=True, exist_ok=True)
+
+    def jasc(path: Path, n: int = 16):
+        out = []
+        for line in path.read_text().split("\n"):
+            parts = line.split()
+            if len(parts) == 3 and all(x.isdigit() for x in parts):
+                v = [int(x) for x in parts]
+                out.append(tuple((c >> 3) << 3 | (c >> 5) for c in v))
+        return out[:n]
+
+    gfx = ref / "graphics" / "pokemon_storage"
+    misc2 = jasc(gfx / "misc2.pal")
+
+    def sheet(png: Path, w: int, h: int, count: int) -> bytes:
+        src = Image.open(png)
+        px = src.load()
+        blob = bytearray(w * h * 4 * count)
+        for frame in range(count):
+            for y in range(h):
+                for x in range(w):
+                    pi = px[x, frame * h + y]
+                    if pi:
+                        r, g, b = misc2[pi % 16]
+                        o = frame * w * h * 4 + (y * w + x) * 4
+                        blob[o : o + 4] = bytes((r, g, b, 255))
+        return bytes(blob)
+
+    (dest / "cursor.bin").write_bytes(sheet(gfx / "cursor.png", 32, 32, 4))
+    (dest / "cursor_shadow.bin").write_bytes(sheet(gfx / "cursor_shadow.png", 16, 16, 1))
 
 
 def extract_scroll_arrows(ref: Path, out_root: Path) -> None:
@@ -6033,6 +6174,9 @@ def write_battle_gen(gen_dir: Path, out_root: Path) -> None:
         f"pub const BAG_BG: &[u8] = include_bytes!(\"{rel}/bag/bg.bin\");",
         f"pub const ITEM_PC_BG: &[u8] = include_bytes!(\"{rel}/item_pc/bg.bin\");",
         f"pub const POKEMON_STORAGE_SCREEN: &[u8] = include_bytes!(\"{rel}/pokemon_storage/screen.bin\");",
+        f"pub const POKEMON_STORAGE_SCROLL_PATTERN: &[u8] = include_bytes!(\"{rel}/pokemon_storage/scroll_pattern.bin\");",
+        f"pub const POKEMON_STORAGE_CURSOR: &[u8] = include_bytes!(\"{rel}/pokemon_storage/cursor.bin\");",
+        f"pub const POKEMON_STORAGE_CURSOR_SHADOW: &[u8] = include_bytes!(\"{rel}/pokemon_storage/cursor_shadow.bin\");",
         f"pub const BAG_MALE: &[u8] = include_bytes!(\"{rel}/bag/bag_male.bin\");",
         f"pub const SCROLL_ARROWS: &[u8] = include_bytes!(\"{rel}/interface/scroll_arrows.bin\");",
         f"pub const BAG_SWAP: &[u8] = include_bytes!(\"{rel}/interface/bag_swap.bin\");",
@@ -7688,6 +7832,7 @@ def main() -> None:
     extract_bag_screen(args.ref, args.out)
     extract_item_pc_screen(args.ref, args.out)
     extract_pokemon_storage_screen(args.ref, args.out)
+    extract_pokemon_storage_sprites(args.ref, args.out)
     extract_tileset_anims(args.ref, args.out)
     extract_trainers(args.ref, args.out)
     extract_battle_terrain(args.ref, args.out)

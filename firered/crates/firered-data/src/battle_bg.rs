@@ -390,14 +390,44 @@ pub fn item_pc_bg() -> &'static [u8] {
     crate::battle_gen::ITEM_PC_BG
 }
 
-/// The storage screen's own backdrop (M885): the three BG layers the ROM shows
-/// under everything else — `scrolling_bg` (BG3), Box 1's Forest wallpaper
-/// (BG2, `WALLPAPER_FOREST` = `SetBoxWallpaper(boxId, boxId % 4)`), the
-/// `menu.png` interface (BG1) and the two BG1 panels 「PARTY POKéMON」 /
-/// 「CLOSE BOX」 — composed by `extract_pokemon_storage_screen`.  The box name,
-/// the arrows, the cursor and the mon icons are drawn over it.
+/// The storage screen's own backdrop (M885/M886): everything the ROM shows
+/// under the box that is still while the cursor sits on a box slot — Box 1's
+/// Forest wallpaper (BG2, `WALLPAPER_FOREST` = `SetBoxWallpaper(boxId,
+/// boxId % 4)`), the `menu.png` interface (BG1), the PKMN DATA panel, the two
+/// BG1 panels 「PARTY POKéMON」 / 「CLOSE BOX」, the two static waveform sprites
+/// and the two box scroll arrows — composed by `extract_pokemon_storage_screen`.
+/// Pixels with **alpha 0** are the ROM's BG3, whose plane drifts every frame:
+/// tile [`pokemon_storage_scroll_pattern`] under them.  The box name and the
+/// cursor are drawn over it.
 pub fn pokemon_storage_screen() -> &'static [u8] {
     crate::battle_gen::POKEMON_STORAGE_SCREEN
+}
+
+/// The storage screen's drifting plane (BG3, `scrolling_bg`): the 32x32-pixel
+/// patch the ROM's tilemap repeats.  `CB2_PokeStorage` calls
+/// `ScrollBackground()` every frame — `ChangeBgX(3, 128, 1)` and
+/// `ChangeBgY(3, 128, 2)`, half a pixel each, so the 16-colour BG shows a whole
+/// pixel of drift every second frame, +x and -y — and the port tiles this patch
+/// at that offset (see `PcMenu`'s storage page).
+pub fn pokemon_storage_scroll_pattern() -> &'static [u8] {
+    crate::battle_gen::POKEMON_STORAGE_SCROLL_PATTERN
+}
+
+/// One 32x32 frame of the storage screen's hand cursor (`cursor.png` +
+/// `misc2.pal` = `PALTAG_MISC_2`): 0 and 1 are the two poses
+/// `sAnim_Cursor_Bouncing` alternates (30 frames each) while the hand sits
+/// still, 2 the open hand and 3 the fist the grab/place paths use.
+pub fn pokemon_storage_cursor(frame: usize) -> &'static [u8] {
+    let blob = crate::battle_gen::POKEMON_STORAGE_CURSOR;
+    let frame = frame.min(3);
+    &blob[frame * 32 * 32 * 4..(frame + 1) * 32 * 32 * 4]
+}
+
+/// The cursor's 16x16 drop shadow (`cursor_shadow.png`), drawn at
+/// `(cursor.x, cursor.y + 20)` (`SpriteCB_CursorShadow`,
+/// pokemon_storage_system_data.c:1855-1858).
+pub fn pokemon_storage_cursor_shadow() -> &'static [u8] {
+    crate::battle_gen::POKEMON_STORAGE_CURSOR_SHADOW
 }
 
 /// One of the list menus' four 16x16 scroll-arrow frames (`red_arrow_other.png`
