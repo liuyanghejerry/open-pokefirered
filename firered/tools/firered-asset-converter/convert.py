@@ -757,7 +757,13 @@ def extract_icons(ref: Path, out_root: Path) -> None:
     """graphics/pokemon/<species>/icon.png (32x64 4bpp colormap; two 32x32
     frames — the menu icon and its bounce pose) -> assets/pokemon_icons.bin
     in Pokedex species-table order (NONE at 0 stays zeroed): 2 * 32*32*4
-    RGBA each, frame 0 first."""
+    RGBA each, frame 0 first.
+
+    Also writes the **egg**'s icon (graphics/pokemon/egg/icon.png, the
+    `gMonIconTable[SPECIES_EGG]` entry) as assets/egg_icon.bin: the egg has no
+    national dex number, so it is not part of the species-ordered sheet, and
+    the storage system shows it for every unhatched mon
+    (`MON_DATA_SPECIES_OR_EGG`, M887)."""
     from PIL import Image
 
     dex = json.loads((out_root / "pokedex.json").read_text())
@@ -788,6 +794,14 @@ def extract_icons(ref: Path, out_root: Path) -> None:
         else:
             buf += img.crop((0, 0, 32, 32)).tobytes()
     (out_root / "pokemon_icons.bin").write_bytes(bytes(buf))
+    egg = ref / "graphics" / "pokemon" / "egg" / "icon.png"
+    if egg.is_file():
+        img = Image.open(egg).convert("RGBA")
+        buf = img.crop((0, 0, 32, 32)).tobytes()
+        buf += img.crop((0, 32, 32, 64)).tobytes() if img.size[1] >= 64 else img.crop((0, 0, 32, 32)).tobytes()
+        (out_root / "egg_icon.bin").write_bytes(buf)
+    else:
+        print("icons: no egg icon at graphics/pokemon/egg/icon.png")
     if missing:
         print(f"icons: skipped {len(missing)}: {', '.join(sorted(missing)[:20])}")
 

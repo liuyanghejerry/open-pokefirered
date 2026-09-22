@@ -19,6 +19,19 @@
 -- encrypted substructs and checksum included — and the party count is
 -- re-derived by CalculatePlayerPartyCount() from the array itself.
 --
+-- `grab_box_mon <partySlot>` / `put_box_mon <boxId> <pos>` carry a party
+-- mon's *BoxPokemon* (the party struct's own first 0x50 bytes, encrypted
+-- substructs and checksum included) into a storage box slot — the POKéMON
+-- STORAGE scene's fixture (M887: a screen whose box is empty never shows the
+-- box icons at all).  One BoxPokemon is 0x50 bytes, and the boxes are located
+-- by the *box-name* array (see `boxes_base` below): this ROM keeps its
+-- PokemonStorage somewhere `gSaveBlock1Ptr + 0x3D68` does not reach, so the
+-- pointer-derived formula `save_layout.lua` uses is not good enough here.  Two
+-- commands because the mon and the destination live in different savestates:
+-- the Viridian drive comes from the house chain and has no party, while the
+-- lab battle's does.  As with every other writer here they belong in a
+-- *setup* drive, never in a scene run.
+--
 -- `set_dex <species...>` grants the Pokédex and marks those national dex
 -- numbers seen and caught (four bit arrays, see the function), so the
 -- POKéDEX scenes can open a dex the new-game drive never fills.
@@ -304,6 +317,116 @@ local function party_copy()
                      lv, hp, maxhp, read32(PARTY_SLOT0)))
 end
 
+-- One `struct BoxPokemon` (0x50 bytes, `include/pokemon.h`).
+local BOX_MON_SIZE = 0x50
+
+-- The party hangs off SaveBlock1 (`playerParty` at +0x38, 0x64 bytes a slot).
+-- Two bases are probed: the block `save_block1()` scans out of the pointer
+-- slots, and the fixed `gPlayerParty` (0x02024284) the other writers use —
+-- the battle savestates' party answers there (the item scene's `set_hp`
+-- proves it), while other states' block pointer answers elsewhere.
+local function party_mon_addr(slot)
+  local sb1 = save_block1()
+  local candidates = { sb1 + 0x38 + slot * 0x64, PARTY_SLOT0 + slot * 0x64 }
+  for _, p in ipairs(candidates) do
+    local lv = read8(p + 0x54)
+    local hp = read16(p + 0x56)
+    local maxhp = read16(p + 0x58)
+    if lv >= 1 and lv <= 100 and hp >= 1 and maxhp >= hp then return p end
+  end
+  return candidates[1]
+end
+
+-- `grab_box_mon <partySlot>` stashes a party mon's BoxPokemon (the party
+-- struct's first 0x50 bytes) in the interpreter, and `put_box_mon <box> <pos>`
+-- writes it into a storage box slot.  The pair exists because the fixture a
+-- scene needs lives in a *different* state than the mon that carries it: the
+-- drive in Viridian comes from the house chain, which never takes the starter,
+-- so its party is empty — while `battle_oaks_lab_rival.ss1` (the lab, starter
+-- in hand) has one.  Both halves are setup-only writers, exactly like
+-- `bag_item`: the scene itself only loads the savestate they produced.
+local carried_box_mon = nil
+
+local function grab_box_mon(slot_spec)
+  local slot = tonumber(slot_spec) or 0
+  local src = party_mon_addr(slot)
+  local lv = read8(src + 0x54)
+  local hp = read16(src + 0x56)
+  local maxhp = read16(src + 0x58)
+  emit(string.format("grab_box_mon: sb1=%08X party slot %d at %08X",
+                     save_block1(), slot, src))
+  if lv < 1 or lv > 100 or hp < 1 or maxhp < hp then
+    error(string.format(
+      "grab_box_mon: party slot %d does not look like a mon (lv=%d hp=%d/%d)",
+      slot, lv, hp, maxhp))
+  end
+  -- The species: the growth substruct's first u16, decrypted with the same
+  -- `personality ^ otId` key the game's GetBoxMonDataAt uses (the substruct's
+  -- index comes from SUBSTRUCT_ORDER[personality % 24], the table
+  -- `set_move`/`set_level` read).
+  local key = read32(src) ~ read32(src + 4)
+  local growth = SUBSTRUCT_ORDER[(read32(src) % 24) + 1][1] * 3
+  local species = (read32(src + 0x20 + growth * 4) ~ key) & 0xFFFF
+  carried_box_mon = {}
+  for i = 0, BOX_MON_SIZE - 1 do
+    carried_box_mon[i] = read8(src + i)
+  end
+  emit(string.format("grab_box_mon: slot %d species %d lv=%d pid=%08X hp=%d/%d",
+                     slot, species, lv, read32(src), hp, maxhp))
+end
+
+-- The box-name array is what pins the storage's boxes: their distance is
+-- fixed by `struct PokemonStorage` (14 boxes x 30 mons x 80 bytes = 0x8340,
+-- `include/pokemon_storage_system.h`), whatever the struct's own base and
+-- alignment turn out to be.  Names are charmap text ("BOX1".."BOX14",
+-- 'B'='BC' etc. per charmap.txt, 0xFF terminated, 9 bytes apart) — the
+-- address of "BOX1" minus 0x8340 is the first box slot, which is all a fixture
+-- needs.  This is how the M887 scene's box mon is placed: the derived
+-- `gSaveBlock1Ptr + 0x3D68` `save_layout.lua` computes lands short on this ROM
+-- (verified by writing a box name at each candidate and reading the screen
+-- back, docs/regression-m887).
+local function boxes_base()
+  -- Two "BOX1..BOX14" arrays live in EWRAM on this ROM (the live storage and
+  -- its flash-staging copy): the storage's own is the one whose box slots are
+  -- empty, which is also the only state this fixture may write.
+  local fallback = nil
+  for p = 0x02000000, 0x02040000, 1 do
+    if read8(p) == 0xBC and read8(p + 1) == 0xC9 and read8(p + 2) == 0xD2
+       and read8(p + 3) == 0xA2 and read8(p + 9) == 0xBC
+       and read8(p + 10) == 0xC9 and read8(p + 11) == 0xD2 and read8(p + 12) == 0xA3 then
+      local base = p - 0x8340
+      if read32(base) == 0 and read32(base + BOX_MON_SIZE) == 0 then
+        emit(string.format("boxes_base: storage boxes at %08X (names %08X)", base, p))
+        return base
+      end
+      fallback = fallback or base
+    end
+  end
+  error(string.format(
+    "boxes_base: no empty storage box array in EWRAM (candidates: %s)",
+    fallback and string.format("%08X", fallback) or "none"))
+end
+
+local function put_box_mon(box_spec, pos_spec)
+  if carried_box_mon == nil then
+    error("put_box_mon: nothing carried (run grab_box_mon first)")
+  end
+  local box = tonumber(box_spec) or error("put_box_mon: box id required")
+  local pos = tonumber(pos_spec) or error("put_box_mon: position required")
+  if box < 0 or box > 13 then error("put_box_mon: box id out of range") end
+  if pos < 0 or pos > 29 then error("put_box_mon: position out of range") end
+  local dst = boxes_base() + (box * 30 + pos) * BOX_MON_SIZE
+  if read32(dst) ~= 0 then
+    error(string.format("put_box_mon: box %d position %d is not empty (pid=%08X)",
+                        box, pos, read32(dst)))
+  end
+  for i = 0, BOX_MON_SIZE - 1 do
+    emu:write8(dst + i, carried_box_mon[i])
+  end
+  emit(string.format("put_box_mon: box %d pos %d pid=%08X at %08X",
+                     box, pos, read32(dst), dst))
+end
+
 local function stamp_warp(lineno, kname, frames, group, num, x, y)
   local k = key_of(lineno, kname)
   local n = tonumber(frames) or error("stamp_warp: frame count required")
@@ -375,6 +498,10 @@ for line in f:lines() do
       set_hp(a, b)
     elseif cmd == "party_copy" then
       party_copy()
+    elseif cmd == "grab_box_mon" then
+      grab_box_mon(a)
+    elseif cmd == "put_box_mon" then
+      put_box_mon(a, b)
     elseif cmd == "set_move" then
       set_move(a, b, parts[4], parts[5])
     elseif cmd == "set_level" then
