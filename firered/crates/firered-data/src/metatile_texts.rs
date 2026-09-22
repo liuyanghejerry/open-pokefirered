@@ -21,7 +21,8 @@
 //! text (`MB_PC`, the cable-club monitors, the Trainer Tower monitor, the
 //! questionnaire and the battle records) are not here: they open screens this
 //! port has not built yet, and the field falls through as if the tile had no
-//! interaction.
+//! interaction.  (`MB_PC` is the one exception since M884 — it is handled in
+//! `game.rs`'s own interaction chain, which opens `PcMenu`.)
 
 /// One behavior's flavor text.
 pub struct MetatileText {
