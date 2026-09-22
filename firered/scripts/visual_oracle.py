@@ -244,7 +244,13 @@ PC_MENU_PRE_WAIT = 420
 # the storage root menu), which is what keeps the two scenes' presses in step.
 PC_SELECT_SCENE = "pc_selector"
 PC_SELECT_A_PRESSES = 2
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+# M891's boot line — `EventScript_PC`'s own `msgbox Text_BootedUpPC`
+# (data/scripts/pc.inc:10, "{PLAYER} booted up the PC."), the page that comes
+# up under the turn-on flicker and is dismissed with the next A
+# (`Std_MsgboxDefault`: `message` + `waitmessage` + `waitbuttonpress`).  One
+# press deep, so its ROM drive is the walk (with the pose wait) and a single A.
+PC_BOOT_SCENE = "pc_boot_message"
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -1375,19 +1381,12 @@ def rom_pc_storage_menu_scene_lines(state, png, deposit=False):
     return lines
 
 
-def rom_pc_selector_scene_lines(state, png):
-    """M890's "Which PC should be accessed?" selector: the same Viridian
-    Center walk the storage scenes drive, stopped **two** A presses in — the
-    first is the terminal's own boot (`AnimatePcTurnOn` + SE_PC_ON + the boot
-    line), the second closes that box and lets `EventScript_PCMainMenu` put
-    the selector up (`CreatePCMenu`), with "Which PC should be accessed?" in
-    the message box under it.  The savestate's flags are the row count: no
-    POKéDEX, no game-clear, `FLAG_SYS_NOT_SOMEONES_PC` clear, so three rows
-    (SOMEONE'S PC / PLAYER's PC / LOG OFF).
-
-    `PC_MENU_PRE_WAIT` parks the corner boy's look-around pose exactly as the
-    storage scenes' drives do (`lockall` freezes it at the first A)."""
-    lines = [
+def _pc_terminal_walk_lines(state):
+    """The walk every field-terminal scene shares: the Viridian savestate into
+    the Pokémon Center, to the terminal at (11, 2) facing it, then
+    `PC_MENU_PRE_WAIT` idle frames that park the corner boy's look-around pose
+    (`lockall` freezes it at the first A)."""
+    return [
         "load " + str(state),
         f"wait {SETTLE_FRAMES}",
         "hold UP 96", "wait 30",
@@ -1403,6 +1402,37 @@ def rom_pc_selector_scene_lines(state, png):
         "hold UP 32", "wait 20",     # -> (11,2)
         "hold UP 8", "wait 20",      # face the terminal (blocked above)
         f"wait {PC_MENU_PRE_WAIT}",
+    ]
+
+
+def rom_pc_boot_scene_lines(state, png):
+    """M891's boot line: the chain's very first page, one A press deep.
+
+    `EventScript_PC` (data/scripts/pc.inc:1-12) ends its opening with
+    `msgbox Text_BootedUpPC` — `Std_MsgboxDefault`, i.e. shown, typed out,
+    then `waitbuttonpress` — so the screen the A lands on is the field's
+    message box with "PLAYER" booted up the PC." and nothing else (the M884
+    probe's own `p2a`)."""
+    return _pc_terminal_walk_lines(state) + [
+        "hold A 4", f"wait {PC_MENU_A_GAP}",
+        "wait 30",
+        "shot " + str(png),
+    ]
+
+
+def rom_pc_selector_scene_lines(state, png):
+    """M890's "Which PC should be accessed?" selector: the same Viridian
+    Center walk the storage scenes drive, stopped **two** A presses in — the
+    first is the terminal's own boot (`AnimatePcTurnOn` + SE_PC_ON + the boot
+    line), the second closes that box and lets `EventScript_PCMainMenu` put
+    the selector up (`CreatePCMenu`), with "Which PC should be accessed?" in
+    the message box under it.  The savestate's flags are the row count: no
+    POKéDEX, no game-clear, `FLAG_SYS_NOT_SOMEONES_PC` clear, so three rows
+    (SOMEONE'S PC / PLAYER's PC / LOG OFF).
+
+    `PC_MENU_PRE_WAIT` parks the corner boy's look-around pose exactly as the
+    storage scenes' drives do (`lockall` freezes it at the first A)."""
+    return _pc_terminal_walk_lines(state) + [
         *[
             x
             for _ in range(PC_SELECT_A_PRESSES)
@@ -1411,7 +1441,6 @@ def rom_pc_selector_scene_lines(state, png):
         "wait 30",
         "shot " + str(png),
     ]
-    return lines
 
 
 def rom_use_potion_scene_lines(state, png):
@@ -2155,6 +2184,10 @@ def rom_scene(work, shots, scene, mgba):
     elif scene == PC_STORAGE_EMPTY_SCENE:
         # …and the same screen with the box still empty (M886's own state).
         run_rom_script(work, rom_pc_storage_empty_scene_lines(
+            work / "states" / "viridian.ss1", png), f"rom_{scene}", mgba)
+    elif scene == PC_BOOT_SCENE:
+        # The boot line `EventScript_PC` opens with (M891) — one A press in.
+        run_rom_script(work, rom_pc_boot_scene_lines(
             work / "states" / "viridian.ss1", png), f"rom_{scene}", mgba)
     elif scene == PC_SELECT_SCENE:
         # The selector `CreatePCMenu` puts up before either path (M890) — the
@@ -3149,16 +3182,23 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                     break
                 g.tap("b")
             g.step(60)
-        if (PC_SELECT_SCENE in scenes or PC_MENU_SCENE in scenes
-                or PC_MENU_DEPOSIT_SCENE in scenes):
-            # The field terminal's own screens (M889's storage root menu, and
-            # M890's selector before it), drawn over the world.  The ROM side
-            # walks the Viridian City Center's own counter to (11, 2); the port
-            # warps to the same map and square
+        if (PC_BOOT_SCENE in scenes or PC_SELECT_SCENE in scenes
+                or PC_MENU_SCENE in scenes or PC_MENU_DEPOSIT_SCENE in scenes):
+            # The field terminal's own screens — M891's boot line, M890's
+            # selector, M889's storage root menu — drawn over the world.  The
+            # ROM side walks the Viridian City Center's own counter to (11, 2);
+            # the port warps to the same map and square
             # (`ViridianCity_PokemonCenter_1F`, not
             # `Route4_PokemonCenter_1F`: the two Centers share the layout and
             # the PC tiles, but their NPCs differ — and these screens show the
             # field, corner boy included).
+            #
+            # The presses below are the script's own: `EventScript_PC`'s A
+            # (#1) brings the boot line up, its `waitbuttonpress` takes the
+            # next one (#2) and `EventScript_PCMainMenu` runs on to the
+            # selector; a row (#3) starts `EventScript_AccessPokemonStorage`,
+            # whose two `msgbox`es are #4 and #5; #6 is the root menu's
+            # WITHDRAW row, which is where the storage scenes start.
             if not booted:
                 m01_boot(g)
                 booted = True
@@ -3176,47 +3216,58 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             require(
                 any(n.get("d") == "left"
                     for n in (g.st().get("npcs") or []) if n.get("y") == 112),
-                f"{PC_SELECT_SCENE}: the corner boy never took his look-around pose")
+                f"{PC_BOOT_SCENE}: the corner boy never took his look-around pose")
             g.step(6)
-            g.tap("a")               # the terminal's own boot (SE_PC_ON)
-            for _ in range(60):
-                if g.st().get("mode") == "pc":
-                    break
-                g.tap("a")
-            require(g.st().get("mode") == "pc",
-                    f"{PC_SELECT_SCENE}: the terminal never opened")
-            # The selector is what the terminal opens on (M890) — the ROM
-            # spends its first press on the boot line, which this port does not
-            # draw, so both sides' *frames* are the same screen.
-            require(g.st().get("pc_page") == 0 and g.st().get("pc_select"),
-                    f"{PC_SELECT_SCENE}: the selector is not up "
-                    f"({g.st().get('pc_page')}, {g.st().get('pc_select')})")
-            if PC_SELECT_SCENE in scenes:
+            g.tap("a")               # `EventScript_PC`'s own A: the boot line
+            require(g.st().get("mode") == "pc"
+                    and "booted up the PC." in (g.st().get("pc_msg") or ""),
+                    f"{PC_BOOT_SCENE}: the boot line is not up "
+                    f"({g.st().get('mode')}, {g.st().get('pc_msg')!r})")
+            if PC_BOOT_SCENE in scenes:
                 # 60 frames, not 30: `AnimatePcTurnOn`'s flicker is five
                 # six-frame states (the last leaves the machine lit), and the
-                # ROM's frame is forty-odd frames past it — the storage scenes
-                # take the same wait before their first capture.
+                # ROM's frame is forty-odd frames past it — the other PC scenes
+                # take the same wait before their captures.
                 g.step(60)
+                png = shots / f"ours_{PC_BOOT_SCENE}.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs[PC_BOOT_SCENE] = png
+            g.tap("a")               # the boot line's `waitbuttonpress`
+            for _ in range(60):
+                if g.st().get("pc_select"):
+                    break
+                g.step(2)
+            require(g.st().get("pc_page") == 0 and g.st().get("pc_select")
+                    and g.st().get("pc_msg") is None,
+                    f"{PC_SELECT_SCENE}: the selector is not up "
+                    f"({g.st().get('pc_page')}, {g.st().get('pc_select')}, "
+                    f"{g.st().get('pc_msg')!r})")
+            if PC_SELECT_SCENE in scenes:
+                g.step(30)
                 png = shots / f"ours_{PC_SELECT_SCENE}.png"
                 g.cmd(cmd="capture_frame", path=str(png))
                 pngs[PC_SELECT_SCENE] = png
-            # Row 0 ("SOMEONE'S PC") opens the storage system's root menu: the
-            # ROM's own two "Accessed…" boxes in between are not drawn (M890's
-            # notes §5), so this is one press where the ROM spends three.
             if PC_MENU_SCENE in scenes or PC_MENU_DEPOSIT_SCENE in scenes:
-                g.tap("a")
+                g.tap("a")           # row 0 = SOMEONE'S PC
+                require("Accessed Someone's PC." == (g.st().get("pc_msg") or ""),
+                        f"{PC_MENU_SCENE}: `Accessed Someone's PC.` is not up "
+                        f"({g.st().get('pc_msg')!r})")
+                g.tap("a")           # …its own `waitbuttonpress`
+                require("POKéMON Storage System opened."
+                        == (g.st().get("pc_msg") or ""),
+                        f"{PC_MENU_SCENE}: the opened line is not up "
+                        f"({g.st().get('pc_msg')!r})")
+                g.tap("a")           # …and then `ShowPokemonStorageSystemPC`
                 for _ in range(60):
-                    if not g.st().get("pc_select"):
+                    if g.st().get("mode") == "pc" and not g.st().get("pc_select") \
+                            and g.st().get("pc_msg") is None:
                         break
                     g.step(2)
-                require(g.st().get("pc_page") == 0 and not g.st().get("pc_select"),
+                require(g.st().get("pc_page") == 0 and not g.st().get("pc_select")
+                        and g.st().get("pc_msg") is None,
                         f"{PC_MENU_SCENE}: the storage root menu is not up "
-                        f"({g.st().get('pc_page')}, {g.st().get('pc_select')})")
-                # The ROM's own clock: its frame is taken 420 idle frames after
-                # the walk and 5 x 200-frame A presses later, with the
-                # look-around pose frozen by then (`PC_MENU_PRE_WAIT`); the
-                # port's menu is up on the frame the A lands, and nothing on it
-                # moves.
+                        f"({g.st().get('pc_page')}, {g.st().get('pc_select')}, "
+                        f"{g.st().get('pc_msg')!r})")
                 g.step(30)
                 png = shots / f"ours_{PC_MENU_SCENE}.png"
                 g.cmd(cmd="capture_frame", path=str(png))
@@ -3259,20 +3310,37 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             require(g.st().get("mode") == "pc",
                     f"{PC_STORAGE_EMPTY_SCENE}: the terminal never opened")
             g.step(70)
-            # Two presses since M890: the terminal opens on `CreatePCMenu`'s
-            # selector (row 0 = SOMEONE'S PC) and the storage root menu under
-            # it is the five rows whose first one enters the boxes.  The ROM
-            # side's own press count is unchanged — it spends its extra ones on
-            # the boot line and the two "Accessed…" boxes this port skips.
-            g.tap("a")               # selector row 0 = SOMEONE'S PC
-            for _ in range(200):
-                if not g.st().get("pc_select"):
+            # The chain is the script's own (M891): #1 the boot line, #2 the
+            # selector, #3 its row 0, #4 `Accessed Someone's PC.`, #5 `POKéMON
+            # Storage System opened.`, #6 the root menu's WITHDRAW row — which
+            # is where the boxes come up.
+            # #1 is the tap that opened the terminal: the boot line.
+            require((g.st().get("pc_msg") or "").endswith("booted up the PC."),
+                    f"PC_STORAGE_EMPTY_SCENE: the boot line is not up "
+                    f"({g.st().get('pc_msg')!r})")
+            g.tap("a")               # #2 …its `waitbuttonpress` -> the selector
+            for _ in range(60):
+                if g.st().get("pc_select") and g.st().get("pc_msg") is None:
                     break
                 g.step(2)
-            require(not g.st().get("pc_select"),
-                    f"{PC_STORAGE_EMPTY_SCENE}: the storage root menu is not up "
-                    f"({g.st().get('pc_select')})")
-            g.tap("a")               # row 0 = WITHDRAW POKéMON -> the boxes
+            require(g.st().get("pc_select") and g.st().get("pc_msg") is None,
+                    f"PC_STORAGE_EMPTY_SCENE: the selector is not up "
+                    f"({g.st().get('pc_select')}, {g.st().get('pc_msg')!r})")
+            g.tap("a")               # #3 row 0 = SOMEONE'S PC
+            for _ in range(60):
+                if "Accessed" in (g.st().get("pc_msg") or ""):
+                    break
+                g.step(2)
+            g.tap("a")               # #4 …its `waitbuttonpress`
+            g.tap("a")               # #5 the opened line's
+            for _ in range(200):
+                if not g.st().get("pc_select") and g.st().get("pc_msg") is None:
+                    break
+                g.step(2)
+            require(not g.st().get("pc_select") and g.st().get("pc_msg") is None,
+                    f"PC_STORAGE_EMPTY_SCENE: the storage root menu is not up "
+                    f"({g.st().get('pc_select')}, {g.st().get('pc_msg')!r})")
+            g.tap("a")               # #6 WITHDRAW POKéMON -> the boxes
             for _ in range(200):
                 if g.st().get("pc_page") == 1:
                     break
@@ -3331,20 +3399,37 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                     f"{PC_STORAGE_SCENE}: the party should stay empty "
                     f"({len(g.st().get('party', []))} mons)")
             g.step(70)
-            # Two presses since M890: the terminal opens on `CreatePCMenu`'s
-            # selector (row 0 = SOMEONE'S PC) and the storage root menu under
-            # it is the five rows whose first one enters the boxes.  The ROM
-            # side's own press count is unchanged — it spends its extra ones on
-            # the boot line and the two "Accessed…" boxes this port skips.
-            g.tap("a")               # selector row 0 = SOMEONE'S PC
-            for _ in range(200):
-                if not g.st().get("pc_select"):
+            # The chain is the script's own (M891): #1 the boot line, #2 the
+            # selector, #3 its row 0, #4 `Accessed Someone's PC.`, #5 `POKéMON
+            # Storage System opened.`, #6 the root menu's WITHDRAW row — which
+            # is where the boxes come up.
+            # #1 is the tap that opened the terminal: the boot line.
+            require((g.st().get("pc_msg") or "").endswith("booted up the PC."),
+                    f"PC_STORAGE_SCENE: the boot line is not up "
+                    f"({g.st().get('pc_msg')!r})")
+            g.tap("a")               # #2 …its `waitbuttonpress` -> the selector
+            for _ in range(60):
+                if g.st().get("pc_select") and g.st().get("pc_msg") is None:
                     break
                 g.step(2)
-            require(not g.st().get("pc_select"),
-                    f"{PC_STORAGE_EMPTY_SCENE}: the storage root menu is not up "
-                    f"({g.st().get('pc_select')})")
-            g.tap("a")               # row 0 = WITHDRAW POKéMON -> the boxes
+            require(g.st().get("pc_select") and g.st().get("pc_msg") is None,
+                    f"PC_STORAGE_EMPTY_SCENE: the selector is not up "
+                    f"({g.st().get('pc_select')}, {g.st().get('pc_msg')!r})")
+            g.tap("a")               # #3 row 0 = SOMEONE'S PC
+            for _ in range(60):
+                if "Accessed" in (g.st().get("pc_msg") or ""):
+                    break
+                g.step(2)
+            g.tap("a")               # #4 …its `waitbuttonpress`
+            g.tap("a")               # #5 the opened line's
+            for _ in range(200):
+                if not g.st().get("pc_select") and g.st().get("pc_msg") is None:
+                    break
+                g.step(2)
+            require(not g.st().get("pc_select") and g.st().get("pc_msg") is None,
+                    f"PC_STORAGE_EMPTY_SCENE: the storage root menu is not up "
+                    f"({g.st().get('pc_select')}, {g.st().get('pc_msg')!r})")
+            g.tap("a")               # #6 WITHDRAW POKéMON -> the boxes
             for _ in range(200):
                 if g.st().get("pc_page") == 1:
                     break
