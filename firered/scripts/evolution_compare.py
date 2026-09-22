@@ -29,14 +29,20 @@ Reported, with their numbers (the spin's sprite plane):
 
   spin          every 10th frame of the moving background, the two white
                 silhouettes and the sparkle sprites, the mon sprites' own box
-                excluded. The *background layers* alone are exact — the
-                palette walk and the two scroll offsets were pinned against
-                the live ROM (docs/regression-m864 §2, the palette trace, and
-                a 0-px frame match with the sprite plane empty). What is left
-                is the sprites' own clock: the ROM's audio gates before the
-                spin (the cry + MUS_EVOLUTION_INTRO) are ~13 frames longer
-                than the port's model, so the cycle and the sparkle tasks sit
-                at a different offset from the background.
+                excluded. M878 fixed the *clock* this section used to blame:
+                the audio gates before the spin (the cry + MUS_EVOLUTION_INTRO)
+                now carry the ROM's own release tails (game.rs's
+                `EVO_CRY_RELEASE` / `EVO_SE_RELEASE`), and the moving
+                background starts where the ROM's `StartBgAnimation` runs (its
+                two tasks used to tick from the scene's first frame, and its
+                palette walk landed on the old stage's start palette at every
+                wrap — both measured against the live machine, see
+                docs/regression-m878 §3). The palette rows and the two angles
+                now match the ROM frame for frame; what is left is a
+                *per-pixel* composition difference (the ROM's frame for a state
+                is not reproducible by any port frame — one 5-bit step in the
+                blue channel on most differing pixels), so the section is still
+                reported, not gated (docs/regression-m878 §4).
 
 Speed (M865): the comparison used to spend ~22 minutes because every
 candidate pair went through `Image.getpixel` and every candidate frame was
@@ -426,9 +432,11 @@ def main():
     # ── reported, not gated ───────────────────────────────────────
     vals = [v["diff"] for v in bg.values()]
     report["spin_report"] = {
-        "note": "the sprite plane's own clock (silhouettes + sparkles) sits at "
-                "a different offset from the background; the background layers "
-                "themselves were pinned exactly (notes §2)",
+        "note": "the clock is aligned (M878: the palette rows and the two "
+                "angles match the ROM frame for frame); what is left is a "
+                "per-pixel composition difference — the ROM's frame for a "
+                "state is not reproducible by any port frame "
+                "(docs/regression-m878 §4)",
         "frames": len(vals),
         "exact_frames": sum(1 for v in vals if v == 0),
         "median": sorted(vals)[len(vals) // 2] if vals else None,

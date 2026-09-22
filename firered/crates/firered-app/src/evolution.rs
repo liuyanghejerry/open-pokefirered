@@ -102,12 +102,13 @@ pub struct MovingBg {
     pub angle: u8,
     /// `Task_AnimateBg`'s `data[1]`: `data[0] + 0x80`, the outer layer's angle.
     pub outer_angle: u8,
-    /// `Task_UpdateBgPalette`'s task data.
-    start_timer: u8,
-    cycle_timer: u8,
-    pal_stage: u8,
-    num_cycles: u8,
-    control_stage: u8,
+    /// `Task_UpdateBgPalette`'s task data (the frame dump in `game.rs` logs
+    /// these against the ROM's own `M863_BG_TRACE`).
+    pub(crate) start_timer: u8,
+    pub(crate) cycle_timer: u8,
+    pub(crate) pal_stage: u8,
+    pub(crate) num_cycles: u8,
+    pub(crate) control_stage: u8,
     /// `gPlttBufferFaded[BG_PLTT_ID(10)]`: the palette the two layers are drawn
     /// through right now.
     pub palette: [u16; 16],
@@ -120,9 +121,16 @@ pub struct MovingBg {
     /// The two layers' scroll offsets in pixels.
     pub inner: (i32, i32),
     pub outer: (i32, i32),
-    /// The first frame has no task step (a task created this frame runs the
-    /// next one).
-    first: bool,
+    /// `StartBgAnimation`'s own frame: the two tasks exist only from
+    /// `EVOSTATE_START_BG_AND_SPARKLE_SPIRAL` on (M878) — before it the port
+    /// must not tick them at all, or the palette walk and the two angles run
+    /// hundreds of frames ahead of the ROM's.
+    ///
+    /// Their *first* tick is that same frame (`CreateTask` lands them in slots
+    /// the frame's own `RunTasks` walk still reaches, so the ROM's angle is
+    /// already 5 there — measured against the ROM's `Task_AnimateBg` data,
+    /// docs/regression-m878).
+    started: bool,
 }
 
 impl MovingBg {
@@ -143,8 +151,14 @@ impl MovingBg {
             palette_task: true,
             inner: (0, 0),
             outer: (0, 0),
-            first: true,
+            started: false,
         }
+    }
+
+    /// `StartBgAnimation(FALSE)`'s two `CreateTask`s (:1674-1675): the walk and
+    /// the two angles start *here*, not when the scene opens.
+    pub fn start_bg(&mut self) {
+        self.started = true;
     }
 
     /// `IsMovingBackgroundTaskRunning()` (:1669): the spray pauses the walk and
@@ -164,8 +178,7 @@ impl MovingBg {
 
     /// One frame of both tasks.
     pub fn update(&mut self) {
-        if self.first {
-            self.first = false;
+        if !self.started {
             return;
         }
         self.update_palette_task();
@@ -195,7 +208,13 @@ impl MovingBg {
                     self.num_cycles = 0;
                     self.control_stage += 1;
                 }
-                self.pal_stage = stage[0];
+                // `tPalStage = START_PAL` (:1539) re-reads
+                // `sBgAnim_PaletteControl[tControlStage][0]` *after* the stage
+                // advanced (M878): the wrap lands on the **new** stage's start
+                // palette, not the old one's — the port used to walk stage 1
+                // from palette 0 and stage 3 from 13, 13 rows too many each.
+                let advanced = (self.control_stage as usize).min(3);
+                self.pal_stage = BG_ANIM_PALETTE_CONTROL[advanced][0];
             } else {
                 // `LoadPalette(&sBgAnimPal[tPalStage * 16], BG_PLTT_ID(10), …)`:
                 // the row the walk is *on* is the one loaded, then it steps on.
@@ -268,12 +287,16 @@ impl MovingBg {
 
     /// The palette index one layer shows at a screen pixel, or `None` where the
     /// tile is index 0 (transparent) or the map is out of the tile's bank.
+    ///
+    /// The two offsets wrap around the map (a 32x32-tile BG, M878): the GBA's
+    /// BG scroll is modulo its own size, so a pixel past an edge shows the
+    /// map's opposite column again. The port used to cut the layer off there
+    /// instead, which is wrong wherever `Cos`/`Sin` push the offset past 0 or
+    /// 255 (the fix is in place; it did not account for the spin window's own
+    /// residual — docs/regression-m878 §4).
     fn sample(&self, map: &[u8], off: (i32, i32), x: i32, y: i32) -> Option<u16> {
-        let sx = x + off.0;
-        let sy = y + off.1;
-        if !(0..256).contains(&sx) || !(0..256).contains(&sy) {
-            return None;
-        }
+        let sx = (x + off.0).rem_euclid(256);
+        let sy = (y + off.1).rem_euclid(256);
         let (tx, ty) = ((sx / 8) as usize, (sy / 8) as usize);
         let off = (ty * 32 + tx) * 2;
         if off + 2 > map.len() {
@@ -617,6 +640,10 @@ pub struct Anim {
     pub spray_running: bool,
     /// `CycleEvolutionMonSprite`'s task.
     pub cycle: Silhouette,
+    /// Whether that task exists yet (`EVOSTATE_CYCLE_MON_SPRITE`): the ROM
+    /// creates it there and only then shows the new form's sprite (M878) —
+    /// before that the scene shows the old form's sprite alone.
+    pub cycle_started: bool,
     /// The sparkle sprite sheet's palette walk (the matrices are fixed).
     pub started: bool,
     /// The spray's own `Random()` stream. The ROM takes those draws from the
@@ -651,6 +678,7 @@ impl Anim {
             spray: SprayState::default(),
             spray_running: false,
             cycle: Silhouette::new(),
+            cycle_started: false,
             started: false,
             spray_rng: 0x1F2E_3D4C,
         }
@@ -680,6 +708,7 @@ impl Anim {
     /// `CycleEvolutionMonSprite(...)`.
     pub fn start_cycle(&mut self) {
         self.cycle = Silhouette::new();
+        self.cycle_started = true;
     }
 
     /// One frame of every live task, in the ROM's order: the moving
@@ -777,8 +806,11 @@ impl Anim {
             }
         }
         // The sprites' callbacks run in the frame's `AnimateSprites` pass,
-        // before the tasks; the task only advances its own clocks.
-        self.cycle.update();
+        // before the tasks; the task only advances its own clocks. The cycle's
+        // own task does not exist until `EVOSTATE_CYCLE_MON_SPRITE` (M878).
+        if self.cycle_started {
+            self.cycle.update();
+        }
     }
 
     /// `AnimateSprites()`: every live sparkle sprite's own callback.
@@ -933,10 +965,18 @@ mod tests {
 
     /// The palette walk's stage table drives `sBgAnimPal` on `Task_UpdateBgPalette`'s
     /// clock: stage 0's `delay 6` steps every 8 frames, stage 1's `delay 2`
-    /// every 4 — the live ROM's own rhythm (docs/regression-m864).
+    /// every 4 — the live ROM's own rhythm (docs/regression-m864). The two
+    /// tasks do not exist before `StartBgAnimation` (M878).
     #[test]
     fn palette_walk_keeps_the_roms_step_rhythm() {
         let mut bg = MovingBg::new();
+        let mut early = MovingBg::new();
+        for _ in 0..40 {
+            early.update();
+        }
+        assert_eq!(early.angle, 0, "no task before StartBgAnimation");
+        assert_eq!(early.palette, assets::black_pal());
+        bg.start_bg();
         // The task's first 20 frames are its start delay.
         for _ in 0..20 {
             bg.update();
@@ -957,15 +997,41 @@ mod tests {
     }
 
     /// The two layers' offsets are `Cos(angle, 4) + 8` / `Sin(angle, 4) + 16`
-    /// (the port's trig tables), five degrees a frame.
+    /// (the port's trig tables), five degrees a frame — from the very frame
+    /// `StartBgAnimation` ran in (measured off the ROM's `Task_AnimateBg` data:
+    /// its angle is already 5 at state 5's first frame, docs/regression-m878).
     #[test]
     fn scroll_offsets_follow_the_rom_trig() {
         let mut bg = MovingBg::new();
-        bg.update(); // the creation frame does not step
+        bg.start_bg();
         bg.update();
         assert_eq!(bg.angle, 5);
         assert_eq!(bg.outer_angle, 5u8.wrapping_add(0x80));
         assert_eq!(bg.inner, (cos_scaled(5, 4) + 8, sin_scaled(5, 4) + 16));
+    }
+
+    /// The wrap lands on the **new** stage's start palette (`tPalStage =
+    /// START_PAL` re-reads `sBgAnim_PaletteControl[tControlStage][0]` after the
+    /// stage advanced, src/evolution_scene.c:1536-1541 — M878; the port used to
+    /// land on the old stage's start and walk 13 rows too many).
+    #[test]
+    fn palette_walk_wraps_to_the_new_stages_start() {
+        let mut bg = MovingBg::new();
+        bg.start_bg();
+        let mut seq = Vec::new();
+        for _ in 0..200 {
+            bg.update();
+            if seq.last() != Some(&bg.pal_stage) {
+                seq.push(bg.pal_stage);
+            }
+        }
+        // Stage 0 (`{0, 12, 1, 6}`) walks 0..12 once, and its wrap lands on
+        // stage 1's own START_PAL — 13, not back on 0.
+        assert_eq!(seq[0], 0);
+        assert_eq!(seq.iter().filter(|&&p| p == 0).count(), 1, "one pass");
+        let i = seq.iter().position(|&p| p == 13).expect("stage 1's start");
+        assert_eq!(seq[i - 1], 12, "the wrap lands on 13, not back on 0");
+        assert_eq!(seq[i + 1], 14, "and walks on from there");
     }
 
     /// The silhouette cycle walks the scales in opposite directions and ends
