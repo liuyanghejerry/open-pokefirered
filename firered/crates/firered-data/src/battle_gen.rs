@@ -1040,6 +1040,7 @@ pub const BATTLE_IFACE_ELEMENTS_BIN: &[u8] = include_bytes!("../../../assets/bat
 pub const TEXTBOX_FRAME: &[u8] = include_bytes!("../../../assets/battle_interface/textbox_frame.bin");
 pub const BAG_BG: &[u8] = include_bytes!("../../../assets/bag/bg.bin");
 pub const ITEM_PC_BG: &[u8] = include_bytes!("../../../assets/item_pc/bg.bin");
+pub const POKEMON_STORAGE_SCREEN: &[u8] = include_bytes!("../../../assets/pokemon_storage/screen.bin");
 pub const BAG_MALE: &[u8] = include_bytes!("../../../assets/bag/bag_male.bin");
 pub const SCROLL_ARROWS: &[u8] = include_bytes!("../../../assets/interface/scroll_arrows.bin");
 pub const BAG_SWAP: &[u8] = include_bytes!("../../../assets/interface/bag_swap.bin");

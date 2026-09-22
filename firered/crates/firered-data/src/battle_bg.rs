@@ -390,6 +390,16 @@ pub fn item_pc_bg() -> &'static [u8] {
     crate::battle_gen::ITEM_PC_BG
 }
 
+/// The storage screen's own backdrop (M885): the three BG layers the ROM shows
+/// under everything else — `scrolling_bg` (BG3), Box 1's Forest wallpaper
+/// (BG2, `WALLPAPER_FOREST` = `SetBoxWallpaper(boxId, boxId % 4)`), the
+/// `menu.png` interface (BG1) and the two BG1 panels 「PARTY POKéMON」 /
+/// 「CLOSE BOX」 — composed by `extract_pokemon_storage_screen`.  The box name,
+/// the arrows, the cursor and the mon icons are drawn over it.
+pub fn pokemon_storage_screen() -> &'static [u8] {
+    crate::battle_gen::POKEMON_STORAGE_SCREEN
+}
+
 /// One of the list menus' four 16x16 scroll-arrow frames (`red_arrow_other.png`
 /// + `red_arrow.pal`), in the anim order the ROM's
 /// `sSpriteAnimTable_ScrollArrowIndicator` uses: 0 the right-pointing triangle

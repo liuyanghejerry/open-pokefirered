@@ -2080,6 +2080,144 @@ def extract_item_pc_screen(ref: Path, out_root: Path) -> None:
     (dest / "bg.bin").write_bytes(bytes(out))
 
 
+def extract_pokemon_storage_screen(ref: Path, out_root: Path) -> None:
+    """The storage screen's own backdrop (M885) -> assets/pokemon_storage/screen.bin.
+
+    The screen is three BG layers plus two tilemap panels; all of it is static
+    (the texts, the cursor, the arrows and the mon icons are drawn over it):
+
+    * **BG3** `graphics/pokemon_storage/scrolling_bg.{png,bin}` — the patterned
+      backdrop (priority 3, `SetScrollingBackground`, pokemon_storage_system_tasks.c:2107-2112);
+    * **BG2** the box's **wallpaper** — `wallpapers/<name>/{tiles.png,tilemap.bin}`
+      copied as a 20x18-tile rect at tile (10,2)
+      (`DrawWallpaper`, pokemon_storage_system_graphics.c:1225-1230; Box 1's
+      default is `WALLPAPER_FOREST`, `SetBoxWallpaper(boxId, boxId % 4)`,
+      pokemon_storage_system_menu.c:420).  Only Forest is extracted — the other
+      fifteen are a follow-up (each is `tiles.png` ~0.7 KB + `tilemap.bin` 720 B,
+      see docs/regression-m885/notes.md);
+    * **BG1** the interface — `menu.{png,bin}` at its char base 256 + palette 0
+      (`LoadPokeStorageMenuGfx` / `InitPalettesAndSprites`,
+      pokemon_storage_system_tasks.c:2124-2151) with `interface.pal`;
+    * `party_menu.bin`'s **last two rows** (the 「PARTY POKéMON」 bar) at tile
+      (10,0) and `close_box_button.bin`'s first two rows (「CLOSE BOX」) at tile
+      (21,0) — both drawn on BG1 (`TilemapUtil_SetPos`, :2343-2344).
+
+    The palettes come from the art's own PNGs / the `.pal` files the ROM loads
+    (`interface.pal`, `party_menu.pal`), expanded to the GBA's 5-bit channels;
+    the composition was verified against the ROM's own frame (docs/regression-
+    m885/notes.md): every pixel outside the texts, the cursor, the arrows and
+    the mon icons matches.
+    """
+    dest = out_root / "pokemon_storage"
+    dest.mkdir(parents=True, exist_ok=True)
+
+    def jasc(path: Path, n: int = 16):
+        out = []
+        for line in path.read_text().split("\n"):
+            parts = line.split()
+            if len(parts) == 3 and all(x.isdigit() for x in parts):
+                v = [int(x) for x in parts]
+                out.append(tuple((c >> 3) << 3 | (c >> 5) for c in v))
+        return out[:n]
+
+    def png_pal(img, n: int = 32):
+        raw = img.getpalette() or []
+        return [
+            tuple((v >> 3) << 3 | (v >> 5) for v in raw[i * 3 : i * 3 + 3])
+            for i in range(min(n, len(raw) // 3))
+        ]
+
+    def lay(png: Path, binp: Path, pal, w: int, h: int, base: int, tmw: int,
+            skip0: bool, org_fallback=None):
+        src = Image.open(png)
+        px = src.load()
+        tw = src.width // TILE
+        tm = binp.read_bytes()
+        out = {}
+        for ty in range(h):
+            for tx in range(w):
+                e = int.from_bytes(tm[(ty * tmw + tx) * 2 : (ty * tmw + tx) * 2 + 2], "little")
+                idx, hf, vf, bank = e & 0x3FF, e & 0x400, e & 0x800, (e >> 12) & 0xF
+                local = idx - base
+                if local < 0:
+                    continue
+                ttx, tty = local % tw, local // tw
+                if ttx * TILE >= src.width or tty * TILE >= src.height:
+                    continue
+                p = pal if org_fallback is None else org_fallback
+                for y in range(TILE):
+                    for x in range(TILE):
+                        sx = ttx * TILE + (TILE - 1 - x if hf else x)
+                        sy = tty * TILE + (TILE - 1 - y if vf else y)
+                        pi = px[sx, sy]
+                        if pi == 0 and skip0:
+                            continue
+                        j = (pi % 16) if org_fallback is None else pi
+                        if j >= len(p):
+                            continue
+                        out[(tx * TILE + x, ty * TILE + y)] = p[j]
+        return out
+
+    gfx = ref / "graphics" / "pokemon_storage"
+    menu = Image.open(gfx / "menu.png")
+    mpx = menu.load()
+    mtw = menu.width // TILE
+    iface = jasc(gfx / "interface.pal")
+    banks = {
+        0: iface,
+        1: jasc(gfx / "party_menu.pal"),
+        2: jasc(gfx / "interface_no_display_mon.pal"),
+    }
+
+    def panel(binp: Path, w: int, h: int, row0: int = 0):
+        tm = binp.read_bytes()
+        out = {}
+        for ty in range(row0, h):
+            for tx in range(w):
+                e = int.from_bytes(tm[(ty * w + tx) * 2 : (ty * w + tx) * 2 + 2], "little")
+                idx, hf, vf, bank = e & 0x3FF, e & 0x400, e & 0x800, (e >> 12) & 0xF
+                local = idx - 256
+                if local < 0:
+                    continue
+                ttx, tty = local % mtw, local // mtw
+                if ttx * TILE >= menu.width or tty * TILE >= menu.height:
+                    continue
+                pal = banks.get(bank, banks[0])
+                for y in range(TILE):
+                    for x in range(TILE):
+                        sx = ttx * TILE + (TILE - 1 - x if hf else x)
+                        sy = tty * TILE + (TILE - 1 - y if vf else y)
+                        pi = mpx[sx, sy]
+                        if pi == 0 or pi % 16 >= len(pal):
+                            continue
+                        out[(tx * TILE + x, (ty - row0) * TILE + y)] = pal[pi % 16]
+        return out
+
+    # The wallpaper's art is one 32-colour palette for both of its banks, so
+    # its pixels are read at their *global* index (the same `org_fallback`
+    # trick the item PC's icons need, M883).
+    wall_pal = png_pal(Image.open(gfx / "wallpapers" / "forest" / "tiles.png"))
+    layers = [
+        (lay(gfx / "scrolling_bg.png", gfx / "scrolling_bg.bin",
+             png_pal(Image.open(gfx / "scrolling_bg.png")), 30, 20, 0, 32, False), 0, 0),
+        (lay(gfx / "wallpapers" / "forest" / "tiles.png",
+             gfx / "wallpapers" / "forest" / "tilemap.bin",
+             wall_pal, 20, 18, 0, 20, False, org_fallback=wall_pal),
+         10 * TILE, 2 * TILE),
+        (lay(gfx / "menu.png", gfx / "menu.bin", iface, 30, 20, 256, 32, True), 0, 0),
+        (panel(gfx / "party_menu.bin", 12, 22, row0=20), 10 * TILE, 0),
+        (panel(gfx / "close_box_button.bin", 9, 2), 21 * TILE, 0),
+    ]
+    out = bytearray(BATTLE_SCREEN_W * BATTLE_SCREEN_H * 4)
+    for cells, ox, oy in layers:
+        for (x, y), c in cells.items():
+            X, Y = ox + x, oy + y
+            if 0 <= X < BATTLE_SCREEN_W and 0 <= Y < BATTLE_SCREEN_H:
+                o = (Y * BATTLE_SCREEN_W + X) * 4
+                out[o : o + 4] = bytes((c[0], c[1], c[2], 255))
+    (dest / "screen.bin").write_bytes(bytes(out))
+
+
 def extract_scroll_arrows(ref: Path, out_root: Path) -> None:
     """The list menus' scroll arrows (graphics/interface/red_arrow_other.png
     + red_arrow.pal): the sheet is two 16x16 cells — the top one the
@@ -5894,6 +6032,7 @@ def write_battle_gen(gen_dir: Path, out_root: Path) -> None:
         f"pub const TEXTBOX_FRAME: &[u8] = include_bytes!(\"{rel}/battle_interface/textbox_frame.bin\");",
         f"pub const BAG_BG: &[u8] = include_bytes!(\"{rel}/bag/bg.bin\");",
         f"pub const ITEM_PC_BG: &[u8] = include_bytes!(\"{rel}/item_pc/bg.bin\");",
+        f"pub const POKEMON_STORAGE_SCREEN: &[u8] = include_bytes!(\"{rel}/pokemon_storage/screen.bin\");",
         f"pub const BAG_MALE: &[u8] = include_bytes!(\"{rel}/bag/bag_male.bin\");",
         f"pub const SCROLL_ARROWS: &[u8] = include_bytes!(\"{rel}/interface/scroll_arrows.bin\");",
         f"pub const BAG_SWAP: &[u8] = include_bytes!(\"{rel}/interface/bag_swap.bin\");",
@@ -7548,6 +7687,7 @@ def main() -> None:
     extract_berry_pouch(args.ref, args.out)
     extract_bag_screen(args.ref, args.out)
     extract_item_pc_screen(args.ref, args.out)
+    extract_pokemon_storage_screen(args.ref, args.out)
     extract_tileset_anims(args.ref, args.out)
     extract_trainers(args.ref, args.out)
     extract_battle_terrain(args.ref, args.out)
