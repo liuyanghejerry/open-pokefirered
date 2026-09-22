@@ -265,15 +265,7 @@ impl MovingBg {
                 let a = self.sample(assets::BG_MAP1, self.inner, x, y);
                 let b = self.sample(assets::BG_MAP2, self.outer, x, y);
                 let c = match (a, b) {
-                    (Some(a), Some(b)) => {
-                        let (a5, b5) = (rgb15_5(a), rgb15_5(b));
-                        // BLDALPHA 8/8: `(a * 8 + b * 8) >> 4`, truncated in
-                        // 5-bit space like the hardware.
-                        let v = ((a5[0] + b5[0]) >> 1) as u16
-                            | ((((a5[1] + b5[1]) >> 1) as u16) << 5)
-                            | ((((a5[2] + b5[2]) >> 1) as u16) << 10);
-                        Some(rgba15(v))
-                    }
+                    (Some(a), Some(b)) => Some(rgba15(blend_8_8(a, b))),
                     (Some(a), None) => Some(rgba15(a)),
                     (None, Some(b)) => Some(rgba15(b)),
                     (None, None) => None,
@@ -928,6 +920,26 @@ pub fn draw_mon(
     }
 }
 
+/// `BLDALPHA` at 8/8 between the two moving-background layers:
+/// `(a * 8 + b * 8) >> 4` per 5-bit channel, i.e. a truncating average.
+///
+/// M880 decoded the spin's remaining differences pixel by pixel and they are
+/// all these blends (both layers sample the map's BG-palette-10 entries; the
+/// bank-0 entries never carry a visible pixel in the window). What it found is
+/// that the ROM's frame is **not** one rule off the port's: most differing
+/// pixels sit one 5-bit step *above* this truncation, but only in the channels
+/// whose two values sum to an odd number — never the green — while the rest of
+/// the differing pixels on the very same frame need the truncation. Rounding
+/// here instead (`(a + b + 1) >> 1`) was tried and measured *worse* against
+/// the captures (15 → 2 exact frames of the spin), so the truncation stays;
+/// the residual is quantified in `docs/regression-m880/notes.md` §2-§3.
+pub fn blend_8_8(a: u16, b: u16) -> u16 {
+    let (a5, b5) = (rgb15_5(a), rgb15_5(b));
+    ((a5[0] + b5[0]) >> 1) as u16
+        | ((((a5[1] + b5[1]) >> 1) as u16) << 5)
+        | ((((a5[2] + b5[2]) >> 1) as u16) << 10)
+}
+
 /// One mon silhouette: the 64x64 front picture sampled through the cycle's
 /// matrix, drawn *white* (the ROM loads an all-white palette into OBJ palettes
 /// 1 and 2 — `CycleEvolutionMonSprite`'s own `palette[16] = RGB_WHITE`).
@@ -1008,6 +1020,22 @@ mod tests {
         assert_eq!(bg.angle, 5);
         assert_eq!(bg.outer_angle, 5u8.wrapping_add(0x80));
         assert_eq!(bg.inner, (cos_scaled(5, 4) + 8, sin_scaled(5, 4) + 16));
+    }
+
+    /// The two layers' `BLDALPHA` 8/8 blend (`mColorMix5Bit(8, a, 8, b)`):
+    /// a *truncating* per-channel average in 5-bit space. The worked example
+    /// is the pair the M880 decode kept running into — `sBgAnimPal` row 19's
+    /// entries 14 and 13 (`0x564E` and `0x4A0D`): the sums are 27, 34 and 39,
+    /// so the average is 13.5 / 17 / 19.5 and the port's blend gives
+    /// 13 / 17 / 19 — the ROM's own frame there reads 13 / 17 / **20**, the
+    /// one-step-up channel that `docs/regression-m880` §3 quantifies.
+    #[test]
+    fn bg_layers_blend_truncating() {
+        assert_eq!(blend_8_8(0x564E, 0x4A0D), 13 | (17 << 5) | (19 << 10));
+        // Exact sums stay exact whichever way the reader rounds.
+        assert_eq!(blend_8_8(0x7F55, 0x7313), 20 | (25 << 5) | (29 << 10));
+        // A single layer (the other transparent) is passed through untouched.
+        assert_eq!(rgb15_5(blend_8_8(0x5E90, 0x0000)), [8, 10, 11]);
     }
 
     /// The wrap lands on the **new** stage's start palette (`tPalStage =
