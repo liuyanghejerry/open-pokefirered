@@ -1,0 +1,411 @@
+{
+ "entrance": {
+  "fade_anchor": 152,
+  "fade_frames": {
+   "0": 0,
+   "1": 0,
+   "2": 0,
+   "3": 0,
+   "4": 0,
+   "5": 0,
+   "6": 0,
+   "7": 0,
+   "8": 0,
+   "9": 0,
+   "10": 0,
+   "11": 0,
+   "12": 0,
+   "13": 0,
+   "14": 0,
+   "15": 0
+  },
+  "fade_worst": 0,
+  "rom_page_frame": 22280,
+  "port_page_frame": 287,
+  "page_diff": 0
+ },
+ "background": {
+  "frames": {
+   "22530": {
+    "port_frame": 552,
+    "diff": 31,
+    "pixels": 33288
+   },
+   "22540": {
+    "port_frame": 563,
+    "diff": 35,
+    "pixels": 33288
+   },
+   "22550": {
+    "port_frame": 573,
+    "diff": 43,
+    "pixels": 33288
+   },
+   "22560": {
+    "port_frame": 582,
+    "diff": 27,
+    "pixels": 33288
+   },
+   "22570": {
+    "port_frame": 593,
+    "diff": 965,
+    "pixels": 33288
+   },
+   "22580": {
+    "port_frame": 603,
+    "diff": 3284,
+    "pixels": 33288
+   },
+   "22590": {
+    "port_frame": 612,
+    "diff": 5534,
+    "pixels": 33288
+   },
+   "22600": {
+    "port_frame": 623,
+    "diff": 6706,
+    "pixels": 33288
+   },
+   "22610": {
+    "port_frame": 633,
+    "diff": 5629,
+    "pixels": 33288
+   },
+   "22620": {
+    "port_frame": 643,
+    "diff": 2554,
+    "pixels": 33288
+   },
+   "22630": {
+    "port_frame": 652,
+    "diff": 48,
+    "pixels": 33288
+   },
+   "22640": {
+    "port_frame": 663,
+    "diff": 0,
+    "pixels": 33288
+   },
+   "22650": {
+    "port_frame": 673,
+    "diff": 0,
+    "pixels": 33288
+   },
+   "22660": {
+    "port_frame": 682,
+    "diff": 124,
+    "pixels": 33288
+   },
+   "22670": {
+    "port_frame": 693,
+    "diff": 2643,
+    "pixels": 33288
+   },
+   "22680": {
+    "port_frame": 701,
+    "diff": 4612,
+    "pixels": 33288
+   },
+   "22690": {
+    "port_frame": 713,
+    "diff": 5862,
+    "pixels": 33288
+   },
+   "22700": {
+    "port_frame": 723,
+    "diff": 6879,
+    "pixels": 33288
+   },
+   "22710": {
+    "port_frame": 733,
+    "diff": 3280,
+    "pixels": 33288
+   },
+   "22720": {
+    "port_frame": 742,
+    "diff": 1242,
+    "pixels": 33288
+   },
+   "22730": {
+    "port_frame": 753,
+    "diff": 0,
+    "pixels": 33288
+   },
+   "22740": {
+    "port_frame": 763,
+    "diff": 0,
+    "pixels": 33288
+   },
+   "22750": {
+    "port_frame": 773,
+    "diff": 126,
+    "pixels": 33288
+   },
+   "22760": {
+    "port_frame": 783,
+    "diff": 1988,
+    "pixels": 33288
+   },
+   "22770": {
+    "port_frame": 793,
+    "diff": 5085,
+    "pixels": 33288
+   },
+   "22780": {
+    "port_frame": 802,
+    "diff": 5772,
+    "pixels": 33288
+   },
+   "22790": {
+    "port_frame": 813,
+    "diff": 6148,
+    "pixels": 33288
+   },
+   "22800": {
+    "port_frame": 823,
+    "diff": 4396,
+    "pixels": 33288
+   },
+   "22810": {
+    "port_frame": 833,
+    "diff": 1216,
+    "pixels": 33288
+   },
+   "22820": {
+    "port_frame": 842,
+    "diff": 0,
+    "pixels": 33288
+   },
+   "22830": {
+    "port_frame": 853,
+    "diff": 0,
+    "pixels": 33288
+   },
+   "22840": {
+    "port_frame": 861,
+    "diff": 0,
+    "pixels": 33288
+   },
+   "22850": {
+    "port_frame": 872,
+    "diff": 830,
+    "pixels": 33288
+   },
+   "22860": {
+    "port_frame": 883,
+    "diff": 4007,
+    "pixels": 33288
+   },
+   "22870": {
+    "port_frame": 893,
+    "diff": 5733,
+    "pixels": 33288
+   },
+   "22880": {
+    "port_frame": 902,
+    "diff": 6268,
+    "pixels": 33288
+   },
+   "22890": {
+    "port_frame": 913,
+    "diff": 4562,
+    "pixels": 33288
+   },
+   "22900": {
+    "port_frame": 923,
+    "diff": 2248,
+    "pixels": 33288
+   },
+   "22910": {
+    "port_frame": 932,
+    "diff": 0,
+    "pixels": 33288
+   },
+   "22920": {
+    "port_frame": 943,
+    "diff": 0,
+    "pixels": 33288
+   },
+   "22930": {
+    "port_frame": 953,
+    "diff": 0,
+    "pixels": 33288
+   },
+   "22940": {
+    "port_frame": 963,
+    "diff": 840,
+    "pixels": 33288
+   },
+   "22950": {
+    "port_frame": 972,
+    "diff": 2619,
+    "pixels": 33288
+   },
+   "22960": {
+    "port_frame": 983,
+    "diff": 5826,
+    "pixels": 33288
+   },
+   "22970": {
+    "port_frame": 993,
+    "diff": 6181,
+    "pixels": 33288
+   },
+   "22980": {
+    "port_frame": 1003,
+    "diff": 4872,
+    "pixels": 33288
+   },
+   "22990": {
+    "port_frame": 1013,
+    "diff": 2830,
+    "pixels": 33288
+   },
+   "23000": {
+    "port_frame": 1023,
+    "diff": 0,
+    "pixels": 33288
+   },
+   "23010": {
+    "port_frame": 1033,
+    "diff": 0,
+    "pixels": 33288
+   },
+   "23020": {
+    "port_frame": 1043,
+    "diff": 0,
+    "pixels": 33288
+   },
+   "23030": {
+    "port_frame": 1053,
+    "diff": 138,
+    "pixels": 33288
+   },
+   "23040": {
+    "port_frame": 1062,
+    "diff": 1726,
+    "pixels": 33288
+   },
+   "23050": {
+    "port_frame": 1073,
+    "diff": 4935,
+    "pixels": 33288
+   },
+   "23060": {
+    "port_frame": 1083,
+    "diff": 6209,
+    "pixels": 33288
+   },
+   "23070": {
+    "port_frame": 1092,
+    "diff": 6593,
+    "pixels": 33288
+   },
+   "23080": {
+    "port_frame": 1103,
+    "diff": 4004,
+    "pixels": 33288
+   },
+   "23090": {
+    "port_frame": 1011,
+    "diff": 2830,
+    "pixels": 33288
+   },
+   "23100": {
+    "port_frame": 1122,
+    "diff": 2292,
+    "pixels": 33288
+   },
+   "23110": {
+    "port_frame": 1132,
+    "diff": 0,
+    "pixels": 33288
+   },
+   "23120": {
+    "port_frame": 1143,
+    "diff": 804,
+    "pixels": 33288
+   },
+   "23130": {
+    "port_frame": 1153,
+    "diff": 1228,
+    "pixels": 33288
+   },
+   "23140": {
+    "port_frame": 1162,
+    "diff": 0,
+    "pixels": 33288
+   }
+  },
+  "worst": 6879,
+  "of": 33288
+ },
+ "flash": {
+  "frames": {
+   "0": {
+    "port_frame": 1213,
+    "diff": 256
+   },
+   "1": {
+    "port_frame": 1213,
+    "diff": 0
+   },
+   "2": {
+    "port_frame": 1213,
+    "diff": 0
+   },
+   "3": {
+    "port_frame": 1213,
+    "diff": 0
+   },
+   "4": {
+    "port_frame": 1213,
+    "diff": 0
+   },
+   "5": {
+    "port_frame": 1213,
+    "diff": 0
+   },
+   "6": {
+    "port_frame": 1213,
+    "diff": 0
+   },
+   "7": {
+    "port_frame": 1213,
+    "diff": 0
+   },
+   "8": {
+    "port_frame": 1213,
+    "diff": 0
+   },
+   "9": {
+    "port_frame": 1213,
+    "diff": 0
+   },
+   "10": {
+    "port_frame": 1213,
+    "diff": 0
+   },
+   "11": {
+    "port_frame": 1213,
+    "diff": 0
+   }
+  },
+  "worst": 256,
+  "of": 38400
+ },
+ "closing": {
+  "port_frame": 1590,
+  "diff": 0,
+  "of": 38400
+ },
+ "spin_report": {
+  "note": "the clock is aligned (M878: the palette rows and the two angles match the ROM frame for frame); what is left is a per-pixel composition difference \u2014 the ROM's frame for a state is not reproducible by any port frame (docs/regression-m878 \u00a74)",
+  "frames": 62,
+  "exact_frames": 15,
+  "median": 1988,
+  "worst": 6879,
+  "of": 33288
+ }
+}
+verdict: pass

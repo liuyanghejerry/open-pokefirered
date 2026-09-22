@@ -1,0 +1,67 @@
+{
+  "scenes": [
+    "bedroom",
+    "evolution"
+  ],
+  "started": "2026-09-22 11:11:04",
+  "setup": {
+    "stability_diff_pixels": 0,
+    "log_tail": [
+      "f=15872 wait 300",
+      "f=15873 shot /tmp/m880/oracle/shots/setup_shop.png",
+      "f=15873 save /tmp/m880/oracle/states/shop.ss1"
+    ]
+  },
+  "comparisons": {
+    "bedroom": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "evolution": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "phase_frame": 0,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    }
+  },
+  "calibration": {
+    "rom_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "ours_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "injection_detected": {
+      "diff_pixels": 64,
+      "ok": true,
+      "bbox": [
+        100,
+        70,
+        108,
+        78
+      ]
+    }
+  },
+  "calibration_ok": true,
+  "wall_seconds": 59.4,
+  "strict": true,
+  "needs_review": [],
+  "strict_ok": true
+}
