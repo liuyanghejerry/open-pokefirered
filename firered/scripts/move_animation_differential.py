@@ -912,6 +912,15 @@ def task_machine(env, name, argv):
                 "AnimTask_InvertScreenColor", "AnimTask_AllocBackupPalBuffer",
                 "AnimTask_FreeBackupPalBuffer", "AnimTask_FreeMusicNotesPals"):
         return (None, 0)  # self-destroying: never queued
+    if name == "AnimTask_IsPowerOver99":
+        # `AnimTask_IsPowerOver99` (battle_anim_ground.c:713-717, M892): the
+        # one-frame query MAGNITUDE's script opens with.  It writes
+        # `gBattleAnimArgs[15] = gAnimMovePower > 99` — not the `ARG_RET_ID`
+        # slot the jumprettrue family reads — and destroys itself in the same
+        # callback, so the `waitforvisualfinish` right after it costs nothing
+        # and `jumpargeq 15, …` picks MagnitudeRegular / MagnitudeIntense.
+        power = env.get("move_power", 0)
+        return (["query_arg", 15, 1 if power > 99 else 0], 0)
     if name in ("AnimTask_IsTargetPlayerSide", "AnimTask_GetAttackerSide",
                 "AnimTask_IsContest", "AnimTask_IsTargetSameSide"):
         # writes gBattleAnimArgs[7] for the jumpret gates right after
@@ -1067,6 +1076,10 @@ class PyInterpreter:
                 machine, _life = task_machine(env, name, argv)
                 if machine is not None and machine[0] == "query":
                     bargs[7] = machine[1]
+                elif machine is not None and machine[0] == "query_arg":
+                    # A query that writes its own argument slot instead of
+                    # `ARG_RET_ID` (M892's `AnimTask_IsPowerOver99` -> args[15]).
+                    bargs[machine[1]] = machine[2]
                 elif machine is not None:
                     visual_tasks.append([machine, 0])
                 pc += 1

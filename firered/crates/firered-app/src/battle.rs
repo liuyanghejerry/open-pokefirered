@@ -1205,6 +1205,26 @@ const INTRO_LEAD_FRAMES: u32 = 120;
 /// option's four frames per character (docs/regression-m414).
 const TYPED_FRAMES_PER_CHAR: u32 = 4;
 
+/// MAGNITUDE's two pre-hit waits (M892): `BattleScript_EffectMagnitude`
+/// (data/battle_scripts_1.s:1679-1688) prints the attack string, sits
+/// `pause B_WAIT_TIME_SHORT` (32 frames, include/constants/battle.h:310),
+/// prints `STRINGID_MAGNITUDESTRENGTH` and then `waitmessage B_WAIT_TIME_LONG`
+/// (64, :308) before the hit chain runs `attackanimation`.  The port's
+/// `StrikeBeat::PreText` walks the same two beats.
+const MAGNITUDE_PAUSE_FRAMES: u32 = 32;
+const MAGNITUDE_WAIT_FRAMES: u32 = 64;
+
+/// MAGNITUDE's own line and the move it belongs to, held while
+/// `StrikeBeat::PreText` runs: the animation is created when the beats end.
+struct PendingMagnitude {
+    /// `STRINGID_MAGNITUDESTRENGTH`'s text: "MAGNITUDE {n}!".
+    line: String,
+    move_name: String,
+    attacker_is_player: bool,
+    /// `gDynamicBasePower` for the roll that is about to play.
+    power: u16,
+}
+
 /// The hide's blend runs 16 steps of two frames (BattleStart_1).
 const TRAY_FADE_FRAMES: u32 = 32;
 
@@ -1397,6 +1417,61 @@ pub enum BattleOutcome {
     Lost,
 }
 
+/// `gDynamicBasePower` for the move a step runs (M892): the moves whose
+/// damage comes from a roll or from the battlers' own state rather than the
+/// move table's `power`.  The writers in `battle_script_commands.c` are
+/// `Cmd_magnitudedamagecalculation` (:8284, MAGNITUDE), `Cmd_remaininghptopower`
+/// (:7928, FLAIL/REVERSAL), `Cmd_rolloutdamagecalculation` (:8161,
+/// ROLLOUT/ICE_BALL), `Cmd_furycuttercalc` (:8205), `Cmd_friendshiptodamagecalculation`
+/// (:8228, RETURN/FRUSTRATION), `Cmd_presentdamagecalculation` (:8240),
+/// `Cmd_scaledamagebyhealthratio` (:8988, ERUPTION/WATER_SPOUT) and
+/// `Cmd_weightdamagecalculation` (LOW_KICK).  The battle hands it to *both*
+/// the damage and the animation: `CalculateBaseDamage`'s `powerOverride` is
+/// what `gBattleMovePower` becomes (src/pokemon.c:2396-2401) and
+/// `Cmd_attackanimation` passes that into `BtlController_EmitMoveAnimation`
+/// (battle_script_commands.c:1688) — which is how MAGNITUDE's shake knows the
+/// power (M882 measured an amplitude of 12 = 90/10 + 3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DynPower {
+    /// `gDynamicBasePower` itself.
+    pub power: u16,
+    /// MAGNITUDE's own line, `STRINGID_MAGNITUDESTRENGTH` ("MAGNITUDE {n}!"),
+    /// prints the number 4..10 the roll picked.  `None` for the other moves:
+    /// their scripts print nothing extra.
+    pub magnitude: Option<u8>,
+}
+
+/// `Cmd_magnitudedamagecalculation`'s table (battle_script_commands.c:
+/// 8286-8321): the 0..99 roll picks base power 10/30/50/70/90/110/150 and the
+/// number the strength line prints (4/5/6/7/8/9/10 — 5, 10, 20, 30, 20, 10
+/// and 5 percent of the rolls).
+pub fn magnitude_power(roll: u32) -> (u16, u8) {
+    match roll % 100 {
+        0..=4 => (10, 4),
+        5..=14 => (30, 5),
+        15..=34 => (50, 6),
+        35..=64 => (70, 7),
+        65..=84 => (90, 8),
+        85..=94 => (110, 9),
+        _ => (150, 10),
+    }
+}
+
+/// The same table read backwards: the magnitude a *given* power stands for.
+/// The debug fixture pins a power (`gDynamicBasePower`), and the line still
+/// has to print the number that power means.
+pub fn magnitude_number(power: u16) -> u8 {
+    match power {
+        10 => 4,
+        30 => 5,
+        50 => 6,
+        70 => 7,
+        90 => 8,
+        110 => 9,
+        _ => 10,
+    }
+}
+
 #[derive(Clone)]
 pub enum Step {
     /// A mon is immobilized (sleep/freeze/paralysis) and loses its strike.
@@ -1408,6 +1483,9 @@ pub enum Step {
         damage: u16,
         eff_x10: u16,
         missed: bool,
+        /// `gDynamicBasePower` for this strike (M892); `None` = the move
+        /// table's own `power` is the whole story.
+        dyn_power: Option<DynPower>,
     },
     /// A stat stage changed ("ATTACK fell!").
     StatChange { is_player_target: bool, text: String },
@@ -1801,6 +1879,12 @@ pub mod ai_item_flags {
 /// message; this walks what follows it, one beat per frame.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum StrikeBeat {
+    /// MAGNITUDE's own two beats before the hit chain (M892):
+    /// `pause B_WAIT_TIME_SHORT` (32 frames with the attack string up) then
+    /// `printstring` + `waitmessage B_WAIT_TIME_LONG` ("MAGNITUDE {n}!" for 64
+    /// frames, or until a press).  The move's animation does not exist yet —
+    /// `pending_magnitude` holds it.
+    PreText { frames: u32 },
     /// `attackanimation` + `waitanimation`: the move's anim script is still
     /// running, and the script sits here until it ends (the ROM's
     /// `gBattleControllerExecFlags` clearing).
@@ -1840,6 +1924,12 @@ pub struct Battle {
     /// SKETCH's permanent slot change (`copymovepermanently`): `finish` writes
     /// it over the party row of the mon that sketched.
     pub sketched: Option<(usize, String, u8)>,
+    /// A pinned `gDynamicBasePower` for the *next* strike (M892's scene
+    /// fixture): the ROM's bucket is decided by its own RNG stream, which the
+    /// port's own stream cannot be made to follow, so the oracle drive asks
+    /// the battle for one specific bucket instead.  Taken (and cleared) by the
+    /// first strike whose move has a dynamic power.
+    pub forced_move_power: Option<u16>,
     /// Whether this is a trainer battle (no capture, no run).
     is_trainer: bool,
     /// The win's own lines were already spliced in (`Step::End` runs once).
@@ -1938,6 +2028,9 @@ pub struct Battle {
     /// `datahpupdate`, the victim's shake and its bar), then `resultmessage`.
     /// `None` outside a strike.
     strike: Option<StrikeBeat>,
+    /// MAGNITUDE's strength line and the move whose animation is waiting for
+    /// it (M892); `None` for every other strike.
+    pending_magnitude: Option<PendingMagnitude>,
     /// `resultmessage`'s own line (`sText_NotVeryEffective` and friends),
     /// printed once the animation and the bar have landed.  `None` for a plain
     /// effective hit: the ROM prints nothing there and leaves the "used MOVE!"
@@ -2521,6 +2614,7 @@ impl Battle {
             party: party.into_iter().collect::<Vec<_>>(),
             enemy_queue: Vec::new(),
             sketched: None,
+            forced_move_power: None,
             is_trainer: false,
             trainer_name: String::new(),
             trainer_name_only: String::new(),
@@ -2553,6 +2647,7 @@ impl Battle {
             pending_hit: None,
             strike: None,
             strike_result: None,
+            pending_magnitude: None,
             exp_bar: None,
             level_flash: None,
             level_box: None,
@@ -4148,6 +4243,48 @@ impl Battle {
                     let mut strike_printed = false;
                     let strike_holding = match self.strike {
                         None | Some(StrikeBeat::Printed) => false,
+                        Some(StrikeBeat::PreText { frames }) => {
+                            // MAGNITUDE's beats (M892).  `pause
+                            // B_WAIT_TIME_SHORT` only starts counting once the
+                            // attack string has finished printing (the ROM's
+                            // `gBattleControllerExecFlags == 0` gate), then
+                            // `printstring` puts the strength line up and
+                            // `waitmessage B_WAIT_TIME_LONG` holds it — 64
+                            // frames, or until a press (`Cmd_waitmessage`'s
+                            // early-out).  The move's animation is created when
+                            // both are through.
+                            let mut frames = frames;
+                            if frames < MAGNITUDE_PAUSE_FRAMES {
+                                if self.message_typed() {
+                                    frames += 1;
+                                }
+                                if frames >= MAGNITUDE_PAUSE_FRAMES {
+                                    if let Some(p) = self.pending_magnitude.as_ref() {
+                                        self.message = vec![p.line.clone()];
+                                        self.typed_frames = 0;
+                                    }
+                                }
+                            } else {
+                                frames += 1;
+                            }
+                            let done = frames >= MAGNITUDE_PAUSE_FRAMES + MAGNITUDE_WAIT_FRAMES
+                                || (frames > MAGNITUDE_PAUSE_FRAMES
+                                    && (input.is_just_pressed(GbButton::A)
+                                        || input.is_just_pressed(GbButton::B)));
+                            if done {
+                                if let Some(p) = self.pending_magnitude.take() {
+                                    self.start_move_anim(
+                                        &p.move_name,
+                                        p.attacker_is_player,
+                                        Some(p.power),
+                                    );
+                                }
+                                self.strike = Some(StrikeBeat::Anim);
+                            } else {
+                                self.strike = Some(StrikeBeat::PreText { frames });
+                            }
+                            true
+                        }
                         Some(StrikeBeat::Anim) => {
                             if self.move_anim.is_some() {
                                 true
@@ -4683,11 +4820,36 @@ impl Battle {
             Step::Immobile { is_player, reason } => {
                 self.message = vec![who(*is_player, self), format!("{}!", reason)];
             }
-            Step::Attack { attacker_is_player, move_name, damage, eff_x10, missed } => {
+            Step::Attack { attacker_is_player, move_name, damage, eff_x10, missed, dyn_power } => {
                 // The decomp plays the move's anim script regardless of
                 // hit/miss; a scripted move suppresses the generic dash
-                // (its lunge / ShakeMon tasks carry that role).
-                let scripted = self.start_move_anim(move_name, *attacker_is_player);
+                // (its lunge / ShakeMon tasks carry that role).  The power the
+                // anim is handed is `gBattleMovePower` — the dynamic one when
+                // this step has it (M892).
+                let power = dyn_power.map(|p| p.power);
+                // MAGNITUDE's script prints `STRINGID_MAGNITUDESTRENGTH`
+                // ("MAGNITUDE {n}!") between the attack string and the hit
+                // chain (`BattleScript_EffectMagnitude`,
+                // data/battle_scripts_1.s:1679-1688: `attackstring` →
+                // `magnitudedamagecalculation` → `pause B_WAIT_TIME_SHORT` →
+                // `printstring` → `waitmessage B_WAIT_TIME_LONG` →
+                // `BattleScript_HitsAll…`).  Those beats run first; the
+                // animation is created only once they are through, so the box
+                // shows the strength line for the whole animation.
+                let strength = dyn_power.and_then(|p| p.magnitude);
+                let scripted = if let Some(n) = strength {
+                    // The animation waits for the beats: `StrikeBeat::PreText`
+                    // owns the step until they are through and creates it then.
+                    self.pending_magnitude = Some(PendingMagnitude {
+                        line: format!("MAGNITUDE {n}!"),
+                        move_name: move_name.clone(),
+                        attacker_is_player: *attacker_is_player,
+                        power: power.unwrap_or(0),
+                    });
+                    true
+                } else {
+                    self.start_move_anim(move_name, *attacker_is_player, power)
+                };
                 // M583: the *victim's* healthbox catches up when this
                 // animation ends (the decomp's healthbarupdate beat).
                 self.strike_show_side = Some(!*attacker_is_player);
@@ -4770,8 +4932,13 @@ impl Battle {
                     }
                 };
                 // The chain this step now runs (`waitanimation` → the damage
-                // beats → `resultmessage`).
-                self.strike = Some(StrikeBeat::Anim);
+                // beats → `resultmessage`) — or, with a strength line to
+                // print first, the beats `PreText` walks (M892).
+                self.strike = Some(if strength.is_some() {
+                    StrikeBeat::PreText { frames: 0 }
+                } else {
+                    StrikeBeat::Anim
+                });
             }
             Step::StatChange { is_player_target, text } => {
                 let name = who(*is_player_target, self);
@@ -7953,6 +8120,7 @@ impl Battle {
                         damage: dmg,
                         eff_x10: e,
                         missed: e == 0,
+                        dyn_power: None,
                     });
                     if e > 0 {
                         self.player.hp = self.player.hp.saturating_sub(dmg);
@@ -8147,7 +8315,9 @@ impl Battle {
                 let asleep = matches!(attacker_status, StatusCondition::Sleep(_));
                 if snore_effect {
                     if !asleep {
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                            dyn_power: None,
+                        });
                         steps.push(Step::ShowText("But it failed!".into()));
                         return;
                     }
@@ -8179,14 +8349,18 @@ impl Battle {
                         b.enemy_recharging = false;
                         b.enemy_couldnt_move = true;
                     }
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText("It's recharging!".into()));
                     return;
                 }
                 // Infatuation: 50% chance to be stuck in love this turn.
                 let love = if attacker_is_player { b.player_love } else { b.enemy_love };
                 if love > 0 && b.rng.next(2) == 0 {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText(format!(
                         "{} is in love!",
                         if attacker_is_player { b.player.display_name().to_string() } else { b.enemy.display_name().to_string() }
@@ -8202,7 +8376,9 @@ impl Battle {
                     b.enemy.ability.as_deref() == Some("INNER_FOCUS")
                 };
                 if flinched && !inner_focus {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText(format!(
                         "{} flinched!",
                         if attacker_is_player { b.player.display_name().to_string() } else { b.enemy.display_name().to_string() }
@@ -8236,6 +8412,7 @@ impl Battle {
                         damage: dmg as u16,
                         eff_x10: 10,
                         missed: false,
+                        dyn_power: None,
                     });
                     steps.push(Step::ShowText("It hit itself in its confusion!".into()));
                     return;
@@ -8305,7 +8482,9 @@ impl Battle {
                         }
                     }
                     if pool.is_empty() {
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                            dyn_power: None,
+                        });
                         steps.push(Step::ShowText("But it failed!".into()));
                         return;
                     }
@@ -8347,7 +8526,9 @@ impl Battle {
                     b.enemy_last_move.clone()
                 };
                 if tormented_self && mv_name != "STRUGGLE" && last_move.as_deref() == Some(mv_name.as_str()) {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText("It can't repeat its previous move!".into()));
                     return;
                 }
@@ -8358,7 +8539,9 @@ impl Battle {
                     b.enemy_disabled.as_ref().and_then(|(n, _)| (n == &mv_name).then_some(()))
                 };
                 if disabled_self.is_some() {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText("It was disabled!".into()));
                     return;
                 }
@@ -8372,7 +8555,9 @@ impl Battle {
                             && b.enemy.moves.iter().any(|(n, _)| n == &mv_name)
                     };
                     if barred {
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                            dyn_power: None,
+                        });
                         steps.push(Step::ShowText("It was imprisoned!".into()));
                         return;
                     }
@@ -8395,7 +8580,9 @@ impl Battle {
                         } else {
                             b.player_snatch = false;
                         }
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                            dyn_power: None,
+                        });
                         steps.push(Step::ShowText(format!("{thief} SNATCHED {user}'s move!")));
                         let mut replay = Vec::new();
                         strike_inner(b, pokedex, chart, &mut replay, !attacker_is_player, mv_name.clone(), true);
@@ -8426,7 +8613,9 @@ impl Battle {
                         } else {
                             b.player_magic_coat = false;
                         }
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                            dyn_power: None,
+                        });
                         steps.push(Step::ShowText(format!(
                             "{user}'s {} was bounced back by MAGIC COAT!",
                             mv_name
@@ -8446,7 +8635,9 @@ impl Battle {
                 // moves while the timer runs (decomp tauntTimer check).
                 let taunted_self = if attacker_is_player { b.player_taunted > 0 } else { b.enemy_taunted > 0 };
                 if taunted_self && mv.power == 0 {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText("It can't use status moves while taunted!".into()));
                     return;
                 }
@@ -8471,7 +8662,9 @@ impl Battle {
                 } else {
                     b.enemy.hp = hp + healed;
                 }
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 steps.push(Step::ShowText("It regained health!".into()));
                 return;
             }
@@ -8486,7 +8679,9 @@ impl Battle {
                     b.enemy.hp = (b.enemy.hp + h).min(b.enemy.max_hp);
                     0
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 steps.push(Step::ShowText("Regained health!".into()));
                 return;
             }
@@ -8497,7 +8692,9 @@ impl Battle {
                     if b.invuln_phase == 2 {
                         b.invuln_lock = Some(mv_name.clone());
                         b.invuln_phase = 0;
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                            dyn_power: None,
+                        });
                         steps.push(Step::ShowText("The light was absorbed!".into()));
                         return;
                     }
@@ -8512,7 +8709,9 @@ impl Battle {
                 } else if b.invuln_phase == 2 {
                     b.invuln_lock = Some(mv_name.clone());
                     b.invuln_phase = 0;
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText("It vanished into the distance!".into()));
                     return;
                 }
@@ -8530,7 +8729,9 @@ impl Battle {
                     3 => "A sandstorm brewed!",
                     _ => "It started to hail!",
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 steps.push(Step::ShowText(name.into()));
                 return;
             }
@@ -8544,13 +8745,17 @@ impl Battle {
                 } else {
                     b.enemy_status = StatusCondition::None;
                 }
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 steps.push(Step::ShowText("A bell rang, curing statuses!".into()));
                 return;
             }
             // SPLASH: literally nothing happens.
             if matches!(move_effect(&mv), MoveEffect::Splash) {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 steps.push(Step::ShowText("But nothing happened!".into()));
                 return;
             }
@@ -8563,7 +8768,9 @@ impl Battle {
                 };
                 let subbed = if attacker_is_player { b.enemy_sub > 0 } else { b.player_sub > 0 };
                 if !sleeping || subbed {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText("It wasn't affected!".into()));
                     return;
                 }
@@ -8579,7 +8786,9 @@ impl Battle {
                     } else {
                         b.player_cursed
                     };
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     if target_cursed {
                         steps.push(Step::ShowText("But it failed!".into()));
                     } else {
@@ -8606,7 +8815,9 @@ impl Battle {
                     let speed_ok = stages_self.modify(StatKind::Speed, -1);
                     let atk_ok = stages_self.modify(StatKind::Attack, 1);
                     let def_ok = stages_self.modify(StatKind::Defense, 1);
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     if speed_ok || atk_ok || def_ok {
                         steps.push(Step::StatChange {
                             is_player_target: is_player_self,
@@ -8621,7 +8832,9 @@ impl Battle {
             // WISH: two turns later the side's mon heals half its max HP.
             if matches!(move_effect(&mv), MoveEffect::Wish) {
                 let t = if attacker_is_player { &mut b.player_wish } else { &mut b.enemy_wish };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if *t == 0 {
                     *t = 2;
                     steps.push(Step::ShowText("It made a wish!".into()));
@@ -8632,7 +8845,9 @@ impl Battle {
             }
             // SKILL_SWAP: swap the abilities (fails if either is NONE).
             if matches!(move_effect(&mv), MoveEffect::SkillSwap) {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if b.player.ability.is_some() && b.enemy.ability.is_some() {
                     std::mem::swap(&mut b.player.ability, &mut b.enemy.ability);
                     steps.push(Step::ShowText("The two mons swapped abilities!".into()));
@@ -8648,7 +8863,9 @@ impl Battle {
                 } else {
                     (b.enemy.ability.clone(), b.player.ability.clone())
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if target_ability.is_some() && target_ability != self_ability {
                     if attacker_is_player {
                         b.player.ability = target_ability;
@@ -8672,13 +8889,17 @@ impl Battle {
                     (b.player.ability.clone(), b.player.display_name().to_string())
                 };
                 if abilities::suction_cups(def_ability.as_deref()) {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText(format!(
                         "{def_name} anchors itself with SUCTION CUPS!"
                     )));
                     return;
                 }
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if !b.is_trainer {
                     steps.push(Step::ShowText("The foe fled from battle!".into()));
                     steps.push(Step::End(BattleOutcome::Ran));
@@ -8721,7 +8942,9 @@ impl Battle {
             // PERISH_SONG: both sides get a 3-turn countdown (SOUNDPROOF
             // sides are skipped; an already-sung side fails).
             if matches!(move_effect(&mv), MoveEffect::PerishSong) {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 let p_silent = b.player.ability.as_deref() == Some("SOUNDPROOF");
                 let e_silent = b.enemy.ability.as_deref() == Some("SOUNDPROOF");
                 let p_set = !p_silent && b.player_perish == 0;
@@ -8747,7 +8970,9 @@ impl Battle {
                     *charge = None; // release turn: fall through to damage
                 } else {
                     *charge = Some(mv_name.clone());
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     if mv.effect == "EFFECT_SKULL_BASH" {
                         let (stages_self, is_player_self) = if attacker_is_player {
                             (&mut b.player_stages, true)
@@ -8774,7 +8999,9 @@ impl Battle {
                 } else {
                     b.player.type_ids.clone()
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 let me = if attacker_is_player { &mut b.player } else { &mut b.enemy };
                 if !foe_types.is_empty() {
                     me.type_ids = foe_types;
@@ -8801,13 +9028,17 @@ impl Battle {
                         {
                             mv = copy_mv; // fall through and play it out
                         } else {
-                            steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                            steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                                dyn_power: None,
+                            });
                             steps.push(Step::ShowText("But it failed!".into()));
                             return;
                         }
                     }
                     _ => {
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                            dyn_power: None,
+                        });
                         steps.push(Step::ShowText("But it failed!".into()));
                         return;
                     }
@@ -8823,7 +9054,9 @@ impl Battle {
                 } else {
                     &mut b.enemy_water_sport
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if *t == 0 {
                     *t = 5;
                     steps.push(Step::ShowText(if electric {
@@ -8839,7 +9072,9 @@ impl Battle {
             // IMPRISON: the user's known moves are barred to the foe.
             if matches!(move_effect(&mv), MoveEffect::Imprison) {
                 let f = if attacker_is_player { &mut b.player_imprison } else { &mut b.enemy_imprison };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if !*f {
                     *f = true;
                     steps.push(Step::ShowText("It imprisoned the foe's moves!".into()));
@@ -8851,7 +9086,9 @@ impl Battle {
             // SNATCH: arm the steal for this turn.
             if matches!(move_effect(&mv), MoveEffect::Snatch) {
                 let c = if attacker_is_player { &mut b.player_snatch } else { &mut b.enemy_snatch };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if !*c {
                     *c = true;
                     steps.push(Step::ShowText("It waited for a move to SNATCH!".into()));
@@ -8863,7 +9100,9 @@ impl Battle {
             // MAGIC_COAT: arm the deflect for this turn.
             if matches!(move_effect(&mv), MoveEffect::MagicCoat) {
                 let c = if attacker_is_player { &mut b.player_magic_coat } else { &mut b.enemy_magic_coat };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if !*c {
                     *c = true;
                     steps.push(Step::ShowText("It prepared a MAGIC COAT!".into()));
@@ -8875,7 +9114,9 @@ impl Battle {
             // SPIKES: lay one layer on the user's side of the field.
             if matches!(move_effect(&mv), MoveEffect::Spikes) {
                 let l = if attacker_is_player { &mut b.player_spikes } else { &mut b.enemy_spikes };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if *l == 0 {
                     *l = 1;
                     steps.push(Step::ShowText("Spikes were scattered around the foe's side!".into()));
@@ -8887,7 +9128,9 @@ impl Battle {
             // TRICK: swap the held items (STICKY_HOLD blocks; a double
             // empty pair fails, decomp tryswapitems).
             if matches!(move_effect(&mv), MoveEffect::Trick) {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 let sticky = b.player.ability.as_deref() == Some("STICKY_HOLD")
                     || b.enemy.ability.as_deref() == Some("STICKY_HOLD");
                 if !sticky && (b.player.held_item.is_some() || b.enemy.held_item.is_some()) {
@@ -8932,7 +9175,9 @@ impl Battle {
             // RAGE: while raging, each hit taken raises Attack one stage.
             if matches!(move_effect(&mv), MoveEffect::Rage) {
                 let r = if attacker_is_player { &mut b.player_rage } else { &mut b.enemy_rage };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if !*r {
                     *r = true;
                     steps.push(Step::ShowText("It flew into a rage!".into()));
@@ -8944,7 +9189,9 @@ impl Battle {
             // REFRESH: cure own poison/burn/paralysis (fails when clean).
             if matches!(move_effect(&mv), MoveEffect::Refresh) {
                 let status = if attacker_is_player { b.player_status } else { b.enemy_status };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if matches!(status, StatusCondition::Poison | StatusCondition::Burn | StatusCondition::Paralysis) {
                     if attacker_is_player {
                         b.player_status = StatusCondition::None;
@@ -8960,7 +9207,9 @@ impl Battle {
             // INGRAIN: recover 1/16 max at each turn end (fail when rooted).
             if matches!(move_effect(&mv), MoveEffect::Ingrain) {
                 let root = if attacker_is_player { &mut b.player_ingrain } else { &mut b.enemy_ingrain };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if !*root {
                     *root = true;
                     steps.push(Step::ShowText("It planted its roots!".into()));
@@ -8977,7 +9226,9 @@ impl Battle {
                     StatusCondition::Sleep(_)
                 );
                 if !asleep {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText("But it failed!".into()));
                     return;
                 }
@@ -9006,7 +9257,9 @@ impl Battle {
                     })
                     .collect();
                 if usable.is_empty() {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText("But it failed!".into()));
                     return;
                 }
@@ -9035,21 +9288,27 @@ impl Battle {
                 } else {
                     b.enemy_charged = 2;
                 }
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 // STRINGID_PKMNCHARGINGPOWER = "{X} began charging power!"
                 steps.push(Step::ShowText(format!("{name} began charging power!")));
                 return;
             }
             // FAKE_OUT: first turn only (any later use fails).
             if mv.effect == "EFFECT_FAKE_OUT" && b.battle_turn > 1 {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 steps.push(Step::ShowText("But it failed!".into()));
                 return;
             }
             // TORMENT: the target may not repeat its previous move.
             if matches!(move_effect(&mv), MoveEffect::Torment) {
                 let t = if attacker_is_player { &mut b.enemy_tormented } else { &mut b.player_tormented };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if !*t {
                     *t = true;
                     steps.push(Step::ShowText("The foe was subjected to a torment!".into()));
@@ -9065,7 +9324,9 @@ impl Battle {
                 } else {
                     (b.player.moves.last().cloned(), &mut b.player_disabled)
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 match (last_move, slot.is_none()) {
                     (Some((name, pp)), true) if pp > 0 => {
                         *slot = Some((name, 2 + b.rng.next(4) as u8));
@@ -9083,7 +9344,9 @@ impl Battle {
                 } else {
                     (b.player.moves.last().cloned(), &mut b.player_encore)
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 match (last_move, slot.is_none()) {
                     (Some((name, pp)), true)
                         if pp > 0 && name != "ENCORE" && name != "MIRROR_MOVE" && name != "STRUGGLE" =>
@@ -9104,7 +9367,9 @@ impl Battle {
                 } else {
                     &mut b.enemy_reflect
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if *t == 0 {
                     *t = 5;
                     steps.push(Step::ShowText(
@@ -9124,7 +9389,9 @@ impl Battle {
                 } else {
                     (matches!(b.player_status, StatusCondition::Sleep(_)), b.player_sub > 0, b.player_nightmare)
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if sleeping && !subbed && !already {
                     if attacker_is_player {
                         b.enemy_nightmare = true;
@@ -9139,7 +9406,9 @@ impl Battle {
             }
             // TELEPORT: wild battles end in a run (trainer battles fail).
             if matches!(move_effect(&mv), MoveEffect::Teleport) {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 // Trainer battles refuse the escape (BATTLE_TYPE_TRAINER).
                 if b.is_trainer {
                     steps.push(Step::ShowText("But it failed!".into()));
@@ -9153,7 +9422,9 @@ impl Battle {
             if matches!(move_effect(&mv), MoveEffect::Haze) {
                 b.player_stages = StatStages::default();
                 b.enemy_stages = StatStages::default();
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 steps.push(Step::ShowText("All stat changes were eliminated!".into()));
                 return;
             }
@@ -9164,7 +9435,9 @@ impl Battle {
                 } else {
                     (&mut b.enemy_stages, &b.player_stages)
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if *mine != *theirs {
                     *mine = *theirs;
                     steps.push(Step::ShowText("It copied the foe's stat changes!".into()));
@@ -9178,7 +9451,9 @@ impl Battle {
             if mv.effect == "EFFECT_FOCUS_PUNCH"
                 && (if attacker_is_player { b.player_hurt_this_turn } else { b.enemy_hurt_this_turn })
             {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 steps.push(Step::ShowText("It lost its focus!".into()));
                 return;
             }
@@ -9190,7 +9465,9 @@ impl Battle {
                 } else {
                     (&mut b.enemy.held_item, &mut b.enemy_last_consumed)
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if held.is_none() && last.is_some() {
                     *held = last.take();
                     steps.push(Step::ShowText("It recycled the item!".into()));
@@ -9202,7 +9479,9 @@ impl Battle {
             // GRUDGE: arm the revenge flag (fails if already armed).
             if matches!(move_effect(&mv), MoveEffect::Grudge) {
                 let armed = if attacker_is_player { &mut b.player_grudge } else { &mut b.enemy_grudge };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if !*armed {
                     *armed = true;
                     steps.push(Step::ShowText("The foe wants to bear a grudge!".into()));
@@ -9214,7 +9493,9 @@ impl Battle {
             // DESTINY_BOND: arm the tandem flag.
             if matches!(move_effect(&mv), MoveEffect::DestinyBond) {
                 let armed = if attacker_is_player { &mut b.player_destiny } else { &mut b.enemy_destiny };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if !*armed {
                     *armed = true;
                     steps.push(Step::ShowText("The foe is trying to take its attacker with it!".into()));
@@ -9226,7 +9507,9 @@ impl Battle {
             // STOCKPILE: bank a charge (max 3).
             if matches!(move_effect(&mv), MoveEffect::Stockpile) {
                 let count = if attacker_is_player { &mut b.player_stockpile } else { &mut b.enemy_stockpile };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if *count < 3 {
                     *count += 1;
                     steps.push(Step::ShowText("It stockpiled!".into()));
@@ -9244,7 +9527,9 @@ impl Battle {
                 } else {
                     (&mut b.enemy.hp, b.enemy.max_hp)
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if *count == 0 || *hp >= max_hp {
                     *count = 0;
                     steps.push(Step::ShowText("But it failed!".into()));
@@ -9264,7 +9549,9 @@ impl Battle {
                 } else {
                     (b.player_status, b.player_yawn, b.player_safeguard > 0)
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if target_status.is_none() && target_yawned == 0 && !safeguarded {
                     if attacker_is_player {
                         b.enemy_yawn = 2;
@@ -9292,7 +9579,9 @@ impl Battle {
                 };
                 let a = guard.is_none() && target_stages.modify(StatKind::Attack, -2);
                 let s2 = guard.is_none() && target_stages.modify(StatKind::SpAtk, -2);
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if let Some(text) = guard {
                     steps.push(Step::ShowText(text));
                 } else if a || s2 {
@@ -9337,7 +9626,9 @@ impl Battle {
             // TAUNT: the target can't use non-damaging moves for 2 turns.
             if matches!(move_effect(&mv), MoveEffect::Taunt) {
                 let t = if attacker_is_player { &mut b.enemy_taunted } else { &mut b.player_taunted };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if *t == 0 {
                     *t = 2;
                     steps.push(Step::ShowText("The foe fell for the taunt!".into()));
@@ -9349,7 +9640,9 @@ impl Battle {
             // MIST: 5 turns of stat-drop protection for the user's side.
             if matches!(move_effect(&mv), MoveEffect::Mist) {
                 let t = if attacker_is_player { &mut b.player_mist } else { &mut b.enemy_mist };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if *t == 0 {
                     *t = 5;
                     steps.push(Step::ShowText("A mist shrouded the team!".into()));
@@ -9361,7 +9654,9 @@ impl Battle {
             // SAFEGUARD: 5 turns of status protection for the user's side.
             if matches!(move_effect(&mv), MoveEffect::Safeguard) {
                 let t = if attacker_is_player { &mut b.player_safeguard } else { &mut b.enemy_safeguard };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if *t == 0 {
                     *t = 5;
                     steps.push(Step::ShowText("The team became cloaked in a mystical veil!".into()));
@@ -9379,7 +9674,9 @@ impl Battle {
                     applied = reduced != *pp;
                     *pp = reduced;
                 }
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if applied {
                     steps.push(Step::ShowText("The foe's last move was PP-reduced!".into()));
                 } else {
@@ -9395,7 +9692,9 @@ impl Battle {
                 } else {
                     b.enemy_lock_player = 2;
                 }
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 steps.push(Step::ShowText("It took aim!".into()));
                 return;
             }
@@ -9406,7 +9705,9 @@ impl Battle {
             // Transformed, and the move must not already be on the moveset.
             // The copied PP is `min(the move's own PP, 5)`.
             if matches!(move_effect(&mv), MoveEffect::Mimic) {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 let last = if attacker_is_player {
                     b.enemy_last_move.clone()
                 } else {
@@ -9455,10 +9756,14 @@ impl Battle {
                     let avg = ((b.player.hp as u32 + b.enemy.hp as u32) / 2) as u16;
                     b.player.hp = avg;
                     b.enemy.hp = avg;
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText("The two mons shared their pain!".into()));
                 } else {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -9474,7 +9779,9 @@ impl Battle {
                     (&mut b.enemy.hp, b.enemy.max_hp, &mut b.enemy_stages, name)
                 };
                 let half = (max_hp / 2).max(1);
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 if *hp > half && stages.attack < 6 {
                     *hp -= half;
                     stages.attack = 6;
@@ -9503,7 +9810,9 @@ impl Battle {
                         b.enemy_status = StatusCondition::Sleep(2);
                     }
                 }
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 steps.push(Step::ShowText("Rested and regained health!".into()));
                 return;
             }
@@ -9513,7 +9822,9 @@ impl Battle {
             // already a transform copy or semi-invulnerable. DISABLE is
             // cleared with the moveset (gDisableStructs).
             if matches!(move_effect(&mv), MoveEffect::Transform) {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 let target_transformed =
                     if attacker_is_player { b.enemy_transformed } else { b.player_transformed };
                 let target_hidden =
@@ -9552,7 +9863,9 @@ impl Battle {
             // type (decomp Cmd_settypetoterrain + sTerrainToType); fails
             // if it already has it.
             if matches!(move_effect(&mv), MoveEffect::Camouflage) {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 let t = pokedex
                     .type_id(firered_data::battle::camouflage_type(b.terrain))
                     .unwrap_or(0);
@@ -9580,7 +9893,9 @@ impl Battle {
             // Cmd_settypetorandomresistance); fails if it has never been
             // hit or no resisting type is left.
             if matches!(move_effect(&mv), MoveEffect::Conversion2) {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 let incoming =
                     if attacker_is_player { b.player_last_hit_type } else { b.enemy_last_hit_type };
                 let owned =
@@ -9611,11 +9926,15 @@ impl Battle {
             }
             // Protect/Endure's own strike is a no-op (the phase handled it).
             if matches!(move_effect(&mv), MoveEffect::Endure) {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 return;
             }
             if matches!(move_effect(&mv), MoveEffect::Protect) {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
                 return;
             }
             // Semi-invulnerable (FLY/DIG/DIVE): a charging player evades —
@@ -9632,7 +9951,9 @@ impl Battle {
                 0
             };
             if !attacker_is_player && invuln_mult == 0 && invuln_active_for(b) && b.invuln_phase == 0 {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
+                    dyn_power: None,
+                });
                 steps.push(Step::ShowText("It missed because of evasiveness!".into()));
                 return;
             }
@@ -9687,7 +10008,9 @@ impl Battle {
                     b.player.ability.as_deref()
                 };
                 if !mv.target_user && is_sound_move(&mv_name) && defender_ability == Some("SOUNDPROOF") {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText("The soundproof blocked it!".into()));
                     return;
                 }
@@ -9714,7 +10037,9 @@ impl Battle {
                     None
                 };
                 if let Some(holder) = holder {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText(format!(
                         "{holder}'s DAMP prevents {atk_mon_name} from using {mv_name}!"
                     )));
@@ -9730,7 +10055,9 @@ impl Battle {
                     (b.player.ability.as_deref(), b.player.display_name().to_string())
                 };
                 if abilities::blocks_ohko(def_ability) {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText(format!("{def_name} was protected by STURDY!")));
                     return;
                 }
@@ -9741,7 +10068,9 @@ impl Battle {
             let defender_protected =
                 if attacker_is_player { b.enemy_protect } else { b.player_protect };
             if defender_protected && mv.protect_affected && !mv.target_user {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
+                    dyn_power: None,
+                });
                 steps.push(Step::ShowText("The attack was shielded!".into()));
                 return;
             }
@@ -9810,6 +10139,10 @@ impl Battle {
             };
             let stage = crit_stage(attacker_focus, move_high_crit(&mv.effect))
                 .saturating_add(held_crit).min(4);
+            // `gDynamicBasePower` for this strike (M892): the value the
+            // damage and the animation share.  Declared out here so the
+            // damage block below can fill it in and the step can carry it.
+            let mut dyn_power: Option<DynPower> = None;
             let (damage, eff_x10, missed, crit) = match move_effect(&mv) {
                 MoveEffect::StatStage { stat, stages: delta } => {
                     // Non-damaging stat move: accuracy roll, then apply.
@@ -9841,7 +10174,9 @@ impl Battle {
                             riders.push(Step::ShowText("The mist protected it!".into()));
                         }
                     } else {
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
+                            dyn_power: None,
+                        });
                     }
                     (0, 10, false, false)
                 }
@@ -9870,7 +10205,9 @@ impl Battle {
                             riders.push(Step::ShowText("But it failed!".into()));
                         }
                     } else {
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
+                            dyn_power: None,
+                        });
                     }
                     (0, 10, false, false)
                 }
@@ -9895,7 +10232,9 @@ impl Battle {
                             riders.push(Step::ShowText("But it failed!".into()));
                         }
                     } else {
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
+                            dyn_power: None,
+                        });
                     }
                     (0, 10, false, false)
                 }
@@ -9916,7 +10255,9 @@ impl Battle {
                             text: "is already pumped!".into(),
                         });
                     } else {
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
+                            dyn_power: None,
+                        });
                     }
                     (0, 10, false, false)
                 }
@@ -9984,7 +10325,9 @@ impl Battle {
                             }
                         }
                     } else {
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: !hit || immune });
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: !hit || immune,
+                            dyn_power: None,
+                        });
                         if immune {
                             riders.push(Step::ShowText("It's immune through OWN TEMPO!".into()));
                         } else if subbed {
@@ -10009,7 +10352,9 @@ impl Battle {
                         target_stages.modify(StatKind::Attack, 2);
                         riders.push(Step::StatChange { is_player_target, text: "ATTACK rose sharply!".into() });
                     } else {
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
+                            dyn_power: None,
+                        });
                     }
                     (0, 10, false, false)
                 }
@@ -10023,7 +10368,9 @@ impl Battle {
                         (b.player.ability.clone(), b.player.display_name().to_string())
                     };
                     if abilities::oblivious(def_ability.as_deref()) {
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                            dyn_power: None,
+                        });
                         steps.push(Step::ShowText(format!(
                             "{def_name}'s OBLIVIOUS prevents romance!"
                         )));
@@ -10041,7 +10388,9 @@ impl Battle {
                         riders.push(Step::StatusInflict { is_player_target, status: StatusCondition::Confusion(0) });
                         riders.push(Step::ShowText("It got infatuated!".into()));
                     } else {
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: !hit || !compatible });
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: !hit || !compatible,
+                            dyn_power: None,
+                        });
                     }
                     (0, 10, false, false)
                 }
@@ -10056,7 +10405,9 @@ impl Battle {
                             riders.push(Step::ShowText("You can't escape!".into()));
                         }
                     }
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: !hit });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: !hit,
+                        dyn_power: None,
+                    });
                     (0, 10, false, false)
                 }
                 MoveEffect::Foresight => {
@@ -10067,7 +10418,9 @@ impl Battle {
                         }
                         riders.push(Step::ShowText("The target lost its evasiveness!".into()));
                     }
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: !hit });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: !hit,
+                        dyn_power: None,
+                    });
                     (0, 10, false, false)
                 }
                 MoveEffect::FutureSight => {
@@ -10076,7 +10429,9 @@ impl Battle {
                         b.future_shot = Some((attacker_is_player, 2, 100));
                         riders.push(Step::ShowText("The future sight shot into view!".into()));
                     }
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: !hit });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: !hit,
+                        dyn_power: None,
+                    });
                     (0, 10, false, false)
                 }
                 MoveEffect::MirrorCoat => {
@@ -10126,7 +10481,9 @@ impl Battle {
                     } else {
                         riders.push(Step::ShowText("The mirror failed!".into()));
                     }
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     (0, 10, false, false)
                 }
                 MoveEffect::Counter => {
@@ -10176,7 +10533,9 @@ impl Battle {
                     } else {
                         riders.push(Step::ShowText("The counter failed!".into()));
                     }
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     (0, 10, false, false)
                 }
                 MoveEffect::Bide => {
@@ -10204,7 +10563,9 @@ impl Battle {
                             b.bide_lock = None;
                         }
                     } else {
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                            dyn_power: None,
+                        });
                     }
                     (0, 10, false, false)
                 }
@@ -10226,7 +10587,9 @@ impl Battle {
                     if ok {
                         riders.push(Step::ShowText("It put in a substitute!".into()));
                     } else {
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                            dyn_power: None,
+                        });
                         riders.push(Step::ShowText("It failed to make a substitute!".into()));
                     }
                     (0, 10, false, false)
@@ -10245,7 +10608,9 @@ impl Battle {
                         *target_seeded = true;
                         riders.push(Step::SeedPlant { is_player_target });
                     } else {
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: !hit });
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: !hit,
+                            dyn_power: None,
+                        });
                         if grass_immune {
                             riders.push(Step::ShowText("It doesn't affect the target!".into()));
                         }
@@ -10259,7 +10624,9 @@ impl Battle {
                     {
                         let def_mon = if attacker_is_player { &b.enemy } else { &b.player };
                         if firered_data::wonder_guard_blocks(pokedex, chart, &mv, def_mon) {
-                            steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 0, missed: false });
+                            steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 0, missed: false,
+                                dyn_power: None,
+                            });
                             steps.push(Step::ShowText(
                                 format!("{} can only be hit\nby super effective moves!", def_mon.display_name()),
                             ));
@@ -10301,7 +10668,9 @@ impl Battle {
                             && move_type == Some("TYPE_FIRE")
                             && mv.power != 0
                         {
-                            steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 0, missed: false });
+                            steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 0, missed: false,
+                                dyn_power: None,
+                            });
                             let armed = if attacker_is_player {
                                 let was = b.enemy_flash_fire;
                                 b.enemy_flash_fire = true;
@@ -10319,7 +10688,9 @@ impl Battle {
                             return;
                         }
                         if absorbed {
-                            steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 0, missed: false });
+                            steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 0, missed: false,
+                                dyn_power: None,
+                            });
                             let (d_hp, d_max, d_name) = if attacker_is_player {
                                 let name = b.enemy.display_name().to_string();
                                 (&mut b.enemy.hp, b.enemy.max_hp, name)
@@ -10337,6 +10708,21 @@ impl Battle {
                         }
                     }
                     // Damaging move (with possible stat/status rider).
+                    // `magnitudedamagecalculation` runs *before* the accuracy
+                    // check (data/battle_scripts_1.s:1679-1688 rolls and prints
+                    // the strength line, and only then falls into the hit
+                    // chain): the bucket it picks is `gDynamicBasePower`, which
+                    // the damage (as `CalculateBaseDamage`'s `powerOverride`)
+                    // and the animation (`gBattleMovePower`) both read.
+                    if matches!(move_effect(&mv), MoveEffect::Magnitude) {
+                        let (power, magnitude) = b
+                            .forced_move_power
+                            .take()
+                            .map(|p| (p, magnitude_number(p)))
+                            .unwrap_or_else(|| magnitude_power(b.rng.next(100)));
+                        mv.power = power as u8;
+                        dyn_power = Some(DynPower { power, magnitude: Some(magnitude) });
+                    }
                     let missed = !move_hits(acc_pct, b.rng.next(100));
                     if missed {
                         // FURY_CUTTER: a miss resets the consecutive-hit streak.
@@ -10518,23 +10904,12 @@ impl Battle {
                                 calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
                                                 def_mon, d_stages, &mv2)
                             }
+                            // MAGNITUDE rolls one bucket up (M892), so `mv`
+                            // already carries the power the script picked and
+                            // the plain path computes with it.
                             MoveEffect::Magnitude => {
-                                // decomp magnitudedamagecalculation: the
-                                // 100-roll picks base power 10/30/50/70/90/
-                                // 110/150 (magnitudes 4..10).
-                                let power = match b.rng.next(100) {
-                                    0..5 => 10,
-                                    5..15 => 30,
-                                    15..35 => 50,
-                                    35..65 => 70,
-                                    65..85 => 90,
-                                    85..95 => 110,
-                                    _ => 150,
-                                };
-                                let mut mv2 = mv.clone();
-                                mv2.power = power as u8;
                                 calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
-                                                def_mon, d_stages, &mv2)
+                                                def_mon, d_stages, &mv)
                             }
                             MoveEffect::Psywave => {
                                 // decomp psywavedamageeffect: re-roll until
@@ -11088,7 +11463,14 @@ impl Battle {
                 }
             };
 
-            steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage, eff_x10, missed });
+            steps.push(Step::Attack {
+                attacker_is_player,
+                move_name: mv_name.clone(),
+                damage,
+                eff_x10,
+                missed,
+                dyn_power,
+            });
             steps.extend(riders);
             let _ = crit;
 
@@ -12816,7 +13198,16 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
 
     /// Start the move's decomp animation script (move_anim.rs interpreter).
     /// Returns false when the move has no script (fallback to hit/dash).
-    pub fn start_move_anim(&mut self, move_name: &str, attacker_is_player: bool) -> bool {
+    /// `power` is the move's `gBattleMovePower` when the battle knows a
+    /// dynamic one for this strike (`gDynamicBasePower`, M892) — the ROM hands
+    /// `BtlController_EmitMoveAnimation` exactly that (battle_script_commands.c:
+    /// 1688).  `None` leaves `gAnimMovePower` at the move table's own power.
+    pub fn start_move_anim(
+        &mut self,
+        move_name: &str,
+        attacker_is_player: bool,
+        power: Option<u16>,
+    ) -> bool {
         let db = firered_data::move_anims::MoveAnimsDb::shared();
         match crate::move_anim::MoveAnim::new(db, move_name, attacker_is_player, !attacker_is_player, 0)
         {
@@ -12828,11 +13219,14 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                 ];
                 // `gAnimMovePower`: the scripts that shake with an amplitude
                 // of 0 fall back to the move's own power
-                // (battle_anim_ground.c:560-563).
-                anim.move_power = firered_data::pokedex::Pokedex::shared()
-                    .move_(move_name)
-                    .map(|m| m.power)
-                    .unwrap_or(0);
+                // (battle_anim_ground.c:560-563) — the *dynamic* one when the
+                // strike has it, the table's otherwise.
+                anim.move_power = power.map(|p| p.min(255) as u8).unwrap_or_else(|| {
+                    firered_data::pokedex::Pokedex::shared()
+                        .move_(move_name)
+                        .map(|m| m.power)
+                        .unwrap_or(0)
+                });
                 self.move_anim = Some(anim);
                 true
             }
@@ -13091,7 +13485,9 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             )
             / 100;
         if !move_hits(acc_pct, self.rng.next(100)) {
-            steps.push(Step::Attack { attacker_is_player: false, move_name: mv_name, damage: 0, eff_x10: 10, missed: true });
+            steps.push(Step::Attack { attacker_is_player: false, move_name: mv_name, damage: 0, eff_x10: 10, missed: true,
+                dyn_power: None,
+            });
             return steps;
         }
         let boost = held_type_boost(&self.enemy, &mv.move_type)
@@ -13112,7 +13508,9 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         if crit {
             out.push(Step::ShowText("A critical hit!".into()));
         }
-        out.push(Step::Attack { attacker_is_player: false, move_name: mv_name, damage: dmg, eff_x10: e, missed: false });
+        out.push(Step::Attack { attacker_is_player: false, move_name: mv_name, damage: dmg, eff_x10: e, missed: false,
+            dyn_power: None,
+        });
         if e > 0 && dmg > 0 {
             self.player.hp = self.player.hp.saturating_sub(dmg);
             if self.player.hp == 0 {
@@ -13262,7 +13660,9 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             self.caught = Some(caught);
             self.outcome = Some(BattleOutcome::Won);
             self.script = vec![
-                Step::Attack { attacker_is_player: false, move_name: "Gotcha!".into(), damage: 0, eff_x10: 10, missed: false },
+                Step::Attack { attacker_is_player: false, move_name: "Gotcha!".into(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                },
                 Step::End(BattleOutcome::Won),
             ];
             self.script_pos = 0;
@@ -13306,6 +13706,14 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
     /// Total characters across the message's lines.
     fn typed_total(&self) -> usize {
         self.message.iter().map(|l| l.chars().count()).sum()
+    }
+
+    /// Whether the current line has finished printing
+    /// (`RunTextPrinters_CheckPrinter0Active` going false) — the gate the
+    /// ROM's `pause` and `waitmessage` sit behind.
+    fn message_typed(&self) -> bool {
+        !self.typing
+            || self.typed_frames >= self.typed_total() as u32 * TYPED_FRAMES_PER_CHAR
     }
 
     /// Whether the message box sits on a press-wait — the printer has run out
@@ -22804,6 +23212,7 @@ mod tests {
             damage: 3,
             eff_x10: 10,
             missed: false,
+            dyn_power: None,
         }];
         wild.script_pos = 0;
         wild.apply_step_text();
@@ -22814,6 +23223,7 @@ mod tests {
             damage: 3,
             eff_x10: 10,
             missed: false,
+            dyn_power: None,
         }];
         trainer.script_pos = 0;
         trainer.apply_step_text();
@@ -29206,6 +29616,93 @@ mod tests {
         b
     }
 
+    /// M892 / MAGNITUDE：`magnitudedamagecalculation` 抽出来的
+    /// `gDynamicBasePower` 既进伤害（`CalculateBaseDamage` 的 `powerOverride`
+    /// → `gBattleMovePower`，src/pokemon.c:2396-2401）也进**动画**
+    /// （`Cmd_attackanimation` 的 `BtlController_EmitMoveAnimation`，
+    /// battle_script_commands.c:1688）；台词 `STRINGID_MAGNITUDESTRENGTH`
+    /// （"MAGNITUDE {n}!"）在攻击动画**之前**打（`pause 32` → 打印 →
+    /// `waitmessage 64` → 才进 hit chain），所以动画跑的那几十帧里消息框一直是
+    /// 那一句（M882 实测的真机那一帧就是 "MAGNITUDE 8!" + 振幅 12）。
+    #[test]
+    fn magnitude_carries_its_power_and_prints_the_strength_line() {
+        // 表：0..99 → 威力 10/30/50/70/90/110/150、magnitude 4..10。
+        for (roll, power, mag) in [
+            (0u32, 10u16, 4u8), (4, 10, 4), (5, 30, 5), (14, 30, 5),
+            (15, 50, 6), (34, 50, 6), (35, 70, 7), (64, 70, 7),
+            (65, 90, 8), (84, 90, 8), (85, 110, 9), (94, 110, 9),
+            (95, 150, 10), (99, 150, 10),
+        ] {
+            assert_eq!(magnitude_power(roll), (power, mag), "roll {roll}");
+            assert_eq!(magnitude_number(power), mag, "power {power}");
+        }
+        // 抽签钉死（M892 的固定装置）：与真机那一帧同桶 = magnitude 8。
+        // 对手不能用飞行系（MAGNITUDE 是地面招）。
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "MAROWAK", 30, &["MAGNITUDE"])];
+        let mut b = Battle::new(&d, party, "SNORLAX", 40, 7);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.forced_move_power = Some(90);
+        let steps = b.plan_turn(&dex(), &chart(), "MAGNITUDE");
+        let Some((damage, dynp)) = steps.iter().find_map(|st| match st {
+            Step::Attack { move_name, damage, dyn_power, .. } if move_name == "MAGNITUDE" => {
+                Some((*damage, *dyn_power))
+            }
+            _ => None,
+        }) else {
+            panic!("no MAGNITUDE step");
+        };
+        assert_eq!(dynp, Some(DynPower { power: 90, magnitude: Some(8) }));
+        assert!(damage > 0, "the pinned bucket dealt damage");
+        // 施放那一拍：先攻击词；动画要等那两句拍完才出现，出现时 move_power
+        // 已经是 90（摇晃振幅 = 90/10 + 3 = 12，M882 量的真机值）。
+        let party = vec![Mon::new(&d, "MAROWAK", 30, &["MAGNITUDE"])];
+        let mut b = Battle::new(&d, party, "SNORLAX", 40, 7);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.script = vec![Step::Attack {
+            attacker_is_player: true,
+            move_name: "MAGNITUDE".into(),
+            damage,
+            eff_x10: 10,
+            missed: false,
+            dyn_power: dynp,
+        }];
+        b.script_pos = 0;
+        b.phase = BattlePhase::Resolving { t: 0 };
+        b.apply_step_text();
+        let used = b.player.display_name().to_string();
+        assert_eq!(b.message, vec![format!("{used} used"), "MAGNITUDE!".to_string()]);
+        assert!(b.move_anim.is_none(), "the animation waits for the beats");
+        let mut input = InputState::new();
+        let mut saw_line = false;
+        for _ in 0..400 {
+            input.begin_frame();
+            b.update(&d, &c, &input);
+            if b.message == vec!["MAGNITUDE 8!".to_string()] {
+                saw_line = true;
+            }
+            if b.move_anim.is_some() {
+                break;
+            }
+        }
+        assert!(saw_line, "the strength line came up");
+        let anim = b.move_anim.as_ref().expect("the animation started");
+        assert_eq!(
+            anim.move_power, 90,
+            "`gAnimMovePower` = `gBattleMovePower` = `gDynamicBasePower`"
+        );
+        assert_eq!(
+            b.message,
+            vec!["MAGNITUDE 8!".to_string()],
+            "the line stays up for the whole animation"
+        );
+    }
+
     /// The strike's own line is `sText_AttackerUsedX` — "{attacker} used" and
     /// the move's name, nothing else (src/battle_message.c:421).  The
     /// effectiveness words are `resultmessage`'s own line, which lands after
@@ -29220,6 +29717,7 @@ mod tests {
             damage: 12,
             eff_x10: 5,
             missed: false,
+            dyn_power: None,
         }];
         b.script_pos = 0;
         b.phase = BattlePhase::Resolving { t: 0 };
@@ -29250,6 +29748,7 @@ mod tests {
                 damage: 12,
                 eff_x10: 5,
                 missed: false,
+                dyn_power: None,
             },
             Step::ShowText("after".into()),
         ];
@@ -29309,6 +29808,7 @@ mod tests {
             damage: 8,
             eff_x10: 10,
             missed: false,
+            dyn_power: None,
         };
         b.script = vec![attack(true, "EMBER"), attack(false, "TACKLE")];
         b.script_pos = 0;
@@ -31158,7 +31658,7 @@ mod tests {
         // the back sheet itself.
         b.phase = BattlePhase::Menu;
         b.sendout_t = None;
-        assert!(b.start_move_anim("EARTHQUAKE", true), "the script exists");
+        assert!(b.start_move_anim("EARTHQUAKE", true, None), "the script exists");
         let art = firered_data::icons::IconDb::shared()
             .back_for(&b.player.species, b.player.personality)
             .expect("CHARMANDER has a back sheet");

@@ -76,7 +76,7 @@ QUICK_SKIP="oracle playthrough field_move evolution"
 
 desc_for() {
     case "$1" in
-        app_tests)  echo "firered-app 单测（0 failed 是硬要求；M891 时 1361 passed / 10 ignored）" ;;
+        app_tests)  echo "firered-app 单测（0 failed 是硬要求；M892 时 1364 passed / 10 ignored）" ;;
         data_tests) echo "firered-data 单测（0 failed 是硬要求；M862 时 313 passed）" ;;
         web_check)  echo "firered-web 编译检查" ;;
         content)    echo "内容回归（37/37）" ;;

@@ -150,6 +150,15 @@ pub enum GameDebugCommand {
     /// stepping otherwise, and the egg-hatch cutscene needs to be reachable
     /// from a scripted run (docs/regression-m477).
     DaycareStep { count: u32 },
+    /// Pin `gDynamicBasePower` for the battle's next strike (M892's scene
+    /// fixture).  The ROM picks MAGNITUDE's bucket from its own RNG stream —
+    /// `Cmd_magnitudedamagecalculation`'s `Random() % 100` — which the port's
+    /// independent stream cannot be made to follow, so a driver that wants to
+    /// compare the two frames asks the battle for the same bucket the ROM's
+    /// drive rolled.  The value is taken (and cleared) by the first strike
+    /// whose move has a dynamic power; 0 leaves the roll alone.
+    #[serde(rename = "force_move_power")]
+    ForceMovePower { power: u16 },
 }
 
 /// Commands accepted on the wire: the engine core set first, then the
@@ -470,6 +479,12 @@ impl FireRedGame {
             }) => {
                 self.trainer_id = trainer_id;
                 self.play_frames = play_frames;
+                DebugResponse::ok_with_data(self.debug_server_state())
+            }
+            DebugCommand::Game(GameDebugCommand::ForceMovePower { power }) => {
+                if let Some(b) = self.battle.as_mut() {
+                    b.forced_move_power = if power == 0 { None } else { Some(power) };
+                }
                 DebugResponse::ok_with_data(self.debug_server_state())
             }
             DebugCommand::Game(GameDebugCommand::SetName { who, value }) => match who.as_str() {
