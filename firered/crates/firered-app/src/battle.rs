@@ -12812,6 +12812,13 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                     self.player.species.clone(),
                     self.enemy.species.clone(),
                 ];
+                // `gAnimMovePower`: the scripts that shake with an amplitude
+                // of 0 fall back to the move's own power
+                // (battle_anim_ground.c:560-563).
+                anim.move_power = firered_data::pokedex::Pokedex::shared()
+                    .move_(move_name)
+                    .map(|m| m.power)
+                    .unwrap_or(0);
                 self.move_anim = Some(anim);
                 true
             }
@@ -13529,14 +13536,29 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         let ink = obj_mix(ink);
         let ink_shadow = obj_mix(ink_shadow);
 
+        // The battle terrain is BG3, and `AnimTask_HorizontalShake` scrolls it
+        // (`gBattle_BG3_X`, battle_anim_ground.c:604-613) — Earthquake, Fissure
+        // and Magnitude's whole-screen shake (M877). The terrain assets carry a
+        // margin on either side of the 240-px view (index.json's width), so the
+        // shifted window is real map, not a wrap; at scroll 0 the blit is the
+        // view itself, pixel for pixel.
+        let terrain_scroll = self
+            .move_anim
+            .as_ref()
+            .map(|ma| ma.terrain_x())
+            .unwrap_or(0);
         let blit_bg = |fb: &mut FrameBuffer,
                        pixels: &[u8],
                        width: usize,
                        height: usize,
+                       margin: i32,
+                       dx: i32,
                        mix: &dyn Fn(Rgba) -> Rgba| {
+            let last = width as i32 - 1;
             for y in 0..height.min(SCREEN_H as usize) {
-                for x in 0..width.min(SCREEN_W as usize) {
-                    let i = (y * width + x) * 4;
+                for x in 0..SCREEN_W as usize {
+                    let sx = (margin + x as i32 + dx).clamp(0, last) as usize;
+                    let i = (y * width + sx) * 4;
                     if pixels[i + 3] == 0 {
                         continue;
                     }
@@ -13549,9 +13571,18 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             }
         };
         if let Some(bgimg) = effect_bg.as_ref() {
-            blit_bg(fb, bgimg.pixels, bgimg.width, bgimg.height, &plates_mix);
+            blit_bg(fb, bgimg.pixels, bgimg.width, bgimg.height, 0, 0, &plates_mix);
         } else if let Some(img) = terrain.image() {
-            blit_bg(fb, img.pixels, img.width, img.height, &field_mix);
+            let margin = (img.width as i32 - SCREEN_W) / 2;
+            blit_bg(
+                fb,
+                img.pixels,
+                img.width,
+                img.height,
+                margin,
+                terrain_scroll,
+                &field_mix,
+            );
         }
         // The send-out's burst: ten frames of white wash over the field, the
         // player's from t=81 and the foe's from t=33 of its own throw

@@ -67,6 +67,14 @@ SE_NEVER_ENDS = 10 ** 9
 # the sprite machines below that have to follow an affine table's own length.
 SPRITE_TABLE = json.loads((ROOT / "assets/move_anim_sprites.json").read_text())["templates"]
 
+# `gAnimMovePower`: the running move's own power, from the same move table the
+# Rust side reads *battle_moves.h* into (assets/pokedex.json).  Only the
+# scripts that shake with an amplitude of 0 need it (M877).
+MOVE_POWER = {
+    m["name"]: m.get("power", 0)
+    for m in json.loads((ROOT / "assets/pokedex.json").read_text())["moves"]
+}
+
 
 def affine_total_frames(template, variant):
     """One affine table entry's own call count (RunAffineAnimFromTaskData):
@@ -407,6 +415,38 @@ def task_step(m, env):
     """One task run; returns False when DestroyAnimVisualTask fired."""
     fade = env["fade"]
     k = m[0]
+    if k == "hshake":
+        sh = m[1]
+        state, delay, timer = sh["hstate"], sh["delay"], sh["timer"]
+        if state in (0, 1):
+            delay += 1
+            if delay > 1:
+                delay = 0
+                off = sh["init"] if state == 0 else sh["offset"]
+                if sh["terrain"]:
+                    sh["bg3_x"] = off if timer % 2 == 0 else -off
+                else:
+                    # SetBattlersXOffsetForShake: half, rounded up on the even
+                    # writes, the plain half negated on the odd ones.
+                    x = (off // 2) + (off % 2) if timer % 2 == 0 else -(off // 2)
+                    for slot in ((0, 1) if sh["all"] else (sh["side"],)):
+                        env["battlers"][slot]["x2"] = x
+                timer += 1
+                if (state == 0 and timer == sh["max"]) or (state == 1 and timer == 4):
+                    timer = 0
+                    sh["offset"] -= 1
+                    if state == 0:
+                        sh["hstate"] = 1
+                    elif sh["offset"] == 0:
+                        sh["hstate"] = 2
+            sh["delay"], sh["timer"] = delay, timer
+            return True
+        if sh["terrain"]:
+            sh["bg3_x"] = 0
+        else:
+            for slot in ((0, 1) if sh["all"] else (sh["side"],)):
+                env["battlers"][slot]["x2"] = 0
+        return False
     if k == "slide":
         a = anchor(env, m[1])
         a["x2"] += m[2]
@@ -774,9 +814,26 @@ def task_machine(env, name, argv):
     if name == "SoundTask_WaitForCry":
         total = CRY_HOLD_FRAMES if _CRY_SEEN[0] else 2
         return (["fixed", total, 0], total)
-    if name.startswith("AnimTask_ShakeMon") or name in (
-        "AnimTask_HorizontalShake", "AnimTask_ShakeMonInPlace"
-    ):
+    if name == "AnimTask_HorizontalShake":
+        # AnimTask_HorizontalShake (battle_anim_ground.c:555-640): args[0] picks
+        # the target — 5 the terrain, 4 every visible battler, 0-3 one battler
+        # (2/3 are the partner ids `GetAnimBattlerSpriteId` cannot resolve in a
+        # single battle, and the ROM destroys the task right there) — args[1]
+        # the amplitude (`args[1] + 3`, or `gAnimMovePower / 10 + 3` when 0) and
+        # args[2] the opening phase's length.
+        kind = arg(0)
+        if kind not in (0, 1, 4, 5):
+            return (["fixed", 1, 0], 1)
+        amp = arg(1) + 3 if arg(1) != 0 else (env["move_power"] // 10) + 3
+        max_time = max(arg(2), 0)
+        sh = {
+            "hstate": 0, "delay": 0, "timer": 0,
+            "offset": amp, "init": amp, "max": max_time,
+            "terrain": kind == 5, "all": kind == 4,
+            "side": 0 if kind == 0 else 1,
+        }
+        return (["hshake", sh], 2 * max_time + 8 * max(amp - 1, 0) + 1)
+    if name.startswith("AnimTask_ShakeMon") or name == "AnimTask_ShakeMonInPlace":
         repeats = max(arg(3), 0)
         interval = max(arg(4), 0)
         sh = {"repeats": repeats, "interval": interval, "phase": interval, "on": True}
@@ -899,6 +956,8 @@ class PyInterpreter:
         # single-battle harness the script's target is always the enemy.
         env = {
             "fade": fade,
+            # `gAnimMovePower`: the label's move (see `MOVE_POWER`).
+            "move_power": MOVE_POWER.get(entry.removeprefix("Move_"), 0),
             "battlers": new_battlers(),
             "attacker_is_player": attacker_is_player,
             "target_is_player": not attacker_is_player,

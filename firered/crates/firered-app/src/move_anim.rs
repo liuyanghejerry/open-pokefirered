@@ -1697,11 +1697,193 @@ const ERUPTION_ROCK_SPEEDS: [(i32, i32); 7] = [
 ];
 
 /// Visual-task machines.  `Fixed` covers args-derived counters whose whole
+/// `AnimTask_HorizontalShake` (battle_anim_ground.c:555-640): shakes the
+/// battle terrain (BG3) or the battler sprites back and forth horizontally.
+///
+/// The init reads three arguments: `args[0]` picks *what* shakes
+/// (`MAX_BATTLERS_COUNT + 1` = 5 the terrain, `MAX_BATTLERS_COUNT` = 4 every
+/// visible battler, 0-3 one battler — 2/3 name a partner `GetAnimBattlerSpriteId`
+/// cannot find in a single battle, and the ROM destroys the task on the spot),
+/// `args[1]` the amplitude (`args[1] + 3` pixels, or `gAnimMovePower / 10 + 3`
+/// when the script passes 0), and `args[2]` the opening phase's length.
+///
+/// Both halves then run the *same* state machine
+/// (`AnimTask_ShakeTerrain` :598 / `AnimTask_ShakeBattlers` :645): state 0
+/// writes the shake every second frame for `tMaxTime` writes, state 1 keeps
+/// writing in 4-write phases while `tHorizOffset` drops by one each phase, and
+/// state 2 puts the shaken thing back and destroys the task.  Only the writer
+/// differs — `gBattle_BG3_X` at the full amplitude for the terrain, each
+/// battler sprite's `x2` at half of it for the battlers.
+#[derive(Clone, Copy, Debug)]
+struct HorizontalShake {
+    kind: HShakeKind,
+    /// `tState`.
+    state: u8,
+    /// `tDelay` / `tTimer`: the every-second-frame gate and the phase counter.
+    delay: i32,
+    timer: i32,
+    /// `tHorizOffset` / `tInitHorizOffset`, in pixels.
+    offset: i32,
+    init_offset: i32,
+    /// `tMaxTime`: how many writes the opening phase lasts.
+    max_time: i32,
+    /// `tInitialX`: the scroll the terrain is put back to at the end.
+    initial_x: i32,
+    /// `gBattle_BG3_X` as this task left it (the terrain mode's own reading;
+    /// the ROM's is the global the BG3 layer scrolls by).
+    bg3_x: i32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum HShakeKind {
+    /// `MAX_BATTLERS_COUNT + 1`: `gBattle_BG3_X`.
+    Terrain,
+    /// `MAX_BATTLERS_COUNT` (every visible battler) or a single 0-3 argument.
+    Battlers { all: bool, side: i32 },
+}
+
+impl HorizontalShake {
+    /// The init (`AnimTask_HorizontalShake`): `CreateTask` does *not* run the
+    /// step function this frame — `Cmd_createvisualtask` only calls the init —
+    /// so the first write lands two frames later (`++tDelay > 1`).
+    fn new(kind: HShakeKind, initial_x: i32, amplitude: i32, max_time: i32) -> HorizontalShake {
+        HorizontalShake {
+            kind,
+            state: 0,
+            delay: 0,
+            timer: 0,
+            offset: amplitude,
+            init_offset: amplitude,
+            max_time,
+            initial_x,
+            bg3_x: initial_x,
+        }
+    }
+
+    /// The pixels the shaken thing is displaced by *this* frame — the terrain's
+    /// full amplitude, a battler's half (`SetBattlersXOffsetForShake`'s own
+    /// rounding: `(offset / 2) + (offset & 1)` on the even writes, the plain
+    /// half negated on the odd ones).
+    fn battler_offset(&self) -> i32 {
+        if self.timer & 1 == 0 {
+            (self.offset / 2) + (self.offset & 1)
+        } else {
+            -(self.offset / 2)
+        }
+    }
+
+    /// `tHorizOffset` the phase uses: the opening phase holds the initial
+    /// amplitude, the run-down phases the current one.
+    fn phase_offset(&self) -> i32 {
+        if self.state == 0 {
+            self.init_offset
+        } else {
+            self.offset
+        }
+    }
+
+    /// The terrain writer: `gBattle_BG3_X = tInitialX ± offset`.
+    fn terrain_x(&self) -> i32 {
+        let d = self.phase_offset();
+        if self.timer & 1 == 0 {
+            self.initial_x + d
+        } else {
+            self.initial_x - d
+        }
+    }
+
+    /// `AnimTask_ShakeTerrain` / `AnimTask_ShakeBattlers`: one step, `false`
+    /// when the task destroys itself.
+    fn step(&mut self, ctx: &mut AnimCtx) -> bool {
+        match self.state {
+            0 => {
+                self.delay += 1;
+                if self.delay > 1 {
+                    self.delay = 0;
+                    self.write(ctx);
+                    self.timer += 1;
+                    if self.timer == self.max_time {
+                        self.timer = 0;
+                        self.offset -= 1;
+                        self.state = 1;
+                    }
+                }
+                true
+            }
+            1 => {
+                self.delay += 1;
+                if self.delay > 1 {
+                    self.delay = 0;
+                    self.write(ctx);
+                    self.timer += 1;
+                    if self.timer == 4 {
+                        self.timer = 0;
+                        self.offset -= 1;
+                        if self.offset == 0 {
+                            self.state = 2;
+                        }
+                    }
+                }
+                true
+            }
+            _ => {
+                self.restore(ctx);
+                false
+            }
+        }
+    }
+
+    fn write(&mut self, ctx: &mut AnimCtx) {
+        match self.kind {
+            HShakeKind::Terrain => {
+                let x = self.terrain_x();
+                self.bg3_x = x;
+            }
+            HShakeKind::Battlers { all, side } => {
+                let x = self.battler_offset() as i16;
+                if all {
+                    for slot in 0..2 {
+                        ctx.battlers[slot].x2 = x as i32;
+                    }
+                } else {
+                    ctx.anchor_mut(side).x2 = x as i32;
+                }
+            }
+        }
+    }
+
+    fn restore(&mut self, ctx: &mut AnimCtx) {
+        match self.kind {
+            HShakeKind::Terrain => self.bg3_x = self.initial_x,
+            HShakeKind::Battlers { all, side } => {
+                if all {
+                    for slot in 0..2 {
+                        ctx.battlers[slot].x2 = 0;
+                    }
+                } else {
+                    ctx.anchor_mut(side).x2 = 0;
+                }
+            }
+        }
+    }
+
+    /// How many frames the task lives (`tMaxTime` writes every second frame,
+    /// then `tHorizOffset - 1` four-write phases, then the restoring frame) —
+    /// the audit's lifetime estimate.
+    fn lifetime(&self) -> u32 {
+        let writes = self.max_time.max(0) as u32 * 2;
+        let phases = (self.offset.max(1) as u32 - 1) * 8;
+        writes + phases + 1
+    }
+}
+
 /// life is known at spawn (BlendBattleAnimPal, ScaleMonAndRestore, SwayMon,
 /// RotateMonSpriteToSide, TranslateMonElliptical, BlendMonInAndOut) plus the
 /// fallback default; `ColorCycle` drives the fade singleton per cycle.
 enum TaskMachine {
     Shake(ShakeMon),
+    /// AnimTask_HorizontalShake: the terrain / battler shake (M877).
+    HorizontalShake(HorizontalShake),
     /// AnimTask_BlendColorCycle family: the init Begin(0→target) already
     /// ran; `cycles_left` loop begins alternate initial/target, the last
     /// one targeting 0 (tNumBlends == 1).
@@ -1761,6 +1943,7 @@ impl TaskMachine {
     fn step(&mut self, ctx: &mut AnimCtx) -> bool {
         match self {
             TaskMachine::Shake(shake) => shake.step(),
+            TaskMachine::HorizontalShake(shake) => shake.step(ctx),
             TaskMachine::EruptionLaunchRocks {
                 state,
                 t1,
@@ -1984,6 +2167,11 @@ pub struct MoveAnim<'a> {
     /// picture offsets need (`GetBattlerSpriteFinal_Y`'s `GetBattlerYDelta`).
     /// Empty until the battle tells us (M583).
     pub species: [String; 2],
+    /// `gAnimMovePower`: the running move's own power, which
+    /// `AnimTask_HorizontalShake` falls back to for its amplitude when a
+    /// script passes 0 (battle_anim_ground.c:560-563).  The battle fills it in
+    /// with the move's table entry (M877).
+    pub move_power: u8,
     /// Task_FadeToBg state (fadetobg/restorebg; polled by waitbgfade*).
     bg_fade: Option<BgFade>,
 
@@ -2091,6 +2279,7 @@ impl<'a> MoveAnim<'a> {
             palette_fade: None,
             hw_fade: None,
             species: [String::new(), String::new()],
+            move_power: 0,
             bg_fade: None,
             frame: 0,
             sfx_log: Vec::new(),
@@ -2142,6 +2331,24 @@ impl<'a> MoveAnim<'a> {
     /// what a `cry_log` cue's `side` resolves against.
     pub fn attacker_is_player(&self) -> bool {
         self.attacker_is_player
+    }
+
+    /// The battle terrain's horizontal scroll (`gBattle_BG3_X`) as the running
+    /// `AnimTask_HorizontalShake` left it: nonzero while the terrain half of
+    /// Earthquake/Fissure/Magnitude's shake is in its write states, and back to
+    /// the value the init captured at the end (M877).  The port's terrain
+    /// assets are the view at scroll 0, so this is the number of pixels the
+    /// field is shifted by.
+    pub fn terrain_x(&self) -> i32 {
+        let mut x = 0;
+        for t in &self.visual_tasks {
+            if let TaskMachine::HorizontalShake(shake) = &t.machine {
+                if shake.kind == HShakeKind::Terrain {
+                    x = shake.bg3_x;
+                }
+            }
+        }
+        x
     }
 
     /// Current ShakeMon offsets: (enemy_dx, enemy_dy, player_dx, player_dy)
@@ -3743,8 +3950,33 @@ impl<'a> MoveAnim<'a> {
         }
 
         self.last_task_default = false;
-        let task = if name.starts_with("AnimTask_ShakeMon")
-            || name == "AnimTask_HorizontalShake"
+        let task = if name == "AnimTask_HorizontalShake" {
+            // AnimTask_HorizontalShake (battle_anim_ground.c:555-640): the
+            // target is args[0] — 5 the terrain, 4 every visible battler, 0-3
+            // one battler — and the amplitude is args[1] + 3 pixels, or
+            // `gAnimMovePower / 10 + 3` when the script passes 0.  A single
+            // battler whose sprite `GetAnimBattlerSpriteId` cannot find (the
+            // partner ids 2/3, with no partner in a single battle) destroys
+            // the task on the spot, so nothing is pushed at all.
+            let kind = match arg(0) {
+                5 => Some(HShakeKind::Terrain),
+                4 => Some(HShakeKind::Battlers { all: true, side: ANIM_TARGET }),
+                0 | 1 => Some(HShakeKind::Battlers { all: false, side: arg(0) }),
+                _ => None,
+            };
+            let Some(kind) = kind else {
+                self.pc += 1;
+                return;
+            };
+            let amplitude = if arg(1) != 0 {
+                arg(1) + 3
+            } else {
+                (self.move_power as i32 / 10) + 3
+            };
+            let shake = HorizontalShake::new(kind, 0, amplitude, arg(2));
+            let lifetime = shake.lifetime();
+            (TaskMachine::HorizontalShake(shake), lifetime)
+        } else if name.starts_with("AnimTask_ShakeMon")
             || name == "AnimTask_ShakeMonInPlace"
         {
             let mut a = [0i32; 8];
@@ -4798,6 +5030,109 @@ mod tests {
         let (frames, sfx) = run(&mut a, 100);
         assert_eq!(sfx, vec![(11, 0, 63)], "splat spawned at 1, gone at 11");
         assert_eq!(frames, 11);
+    }
+
+    /// M877 / `AnimTask_HorizontalShake` (battle_anim_ground.c:555-640): the
+    /// terrain mode writes `gBattle_BG3_X` every second frame for `args[2]`
+    /// writes, then in 4-write phases with the amplitude dropping one a phase,
+    /// and puts the scroll back on the frame it destroys itself.
+    #[test]
+    fn horizontal_shake_scrolls_the_terrain_and_puts_it_back() {
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_HorizontalShake",5,5,10,50],
+                      ["waitforvisualfinish"],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut xs = Vec::new();
+        for _ in 0..6 {
+            a.tick();
+            xs.push(a.terrain_x());
+        }
+        // The init runs on the creation frame and the task's first step the
+        // frame after it, but the write waits for `++tDelay > 1`: the scroll
+        // is written every *second* frame, so it reads the same twice in a row
+        // (+13, +13, -13, -13, ...).
+        assert_eq!(xs, vec![0, 0, 13, 13, -13, -13]);
+        let (frames, _) = run(&mut a, 400);
+        // The task's own life: the frame it is created on, 2 frames per write
+        // of the 50-write opening phase, 8 frames per amplitude step (13 down
+        // to 0 is 12 of them — the opening phase's own `tHorizOffset--` is the
+        // first), and the restoring frame.  `waitforvisualfinish` and `end`
+        // ride the last one.
+        assert_eq!(frames, 1 + 100 + 96 + 1);
+        assert_eq!(a.terrain_x(), 0, "and the scroll is back where it started");
+    }
+
+    /// The battler modes: `MAX_BATTLERS_COUNT` (4) writes *both* battlers'
+    /// `x2` at half the amplitude (`(offset / 2) + (offset & 1)` on the even
+    /// writes, the negated half on the odd ones), a 0-3 argument only its own
+    /// side, and the partner ids 2/3 destroy the task on the spot
+    /// (`GetAnimBattlerSpriteId` finds no sprite for them).
+    #[test]
+    fn horizontal_shake_moves_battlers_by_half_the_amplitude() {
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_HorizontalShake",5,4,2,16],
+                      ["waitforvisualfinish"],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        for _ in 0..3 {
+            a.tick();
+        }
+        // args[1] = 2 -> a 5-px amplitude: 3 px on the even write.
+        let (edx, _, pdx, _) = a.mon_sprite_offsets();
+        assert_eq!((edx, pdx), (3, 3), "all visible battlers take the write");
+        for _ in 0..2 {
+            a.tick();
+        }
+        let (edx, _, pdx, _) = a.mon_sprite_offsets();
+        assert_eq!((edx, pdx), (-2, -2), "and the negated half on the odd one");
+
+        // A single battler argument moves just that side; `ANIM_TARGET` is the
+        // foe's sprite here.
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_HorizontalShake",5,1,2,16],
+                      ["waitforvisualfinish"],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        for _ in 0..3 {
+            a.tick();
+        }
+        let (edx, _, pdx, _) = a.mon_sprite_offsets();
+        assert_eq!((edx, pdx), (3, 0), "only the target's sprite shakes");
+
+        // The partner ids: no sprite to find, so nothing is created at all.
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_HorizontalShake",5,2,2,16],
+                      ["waitforvisualfinish"],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let (frames, _) = run(&mut a, 100);
+        assert_eq!(frames, 1, "the task is destroyed the frame it is made");
+        assert_eq!(a.mon_sprite_offsets().0, 0);
+    }
+
+    /// The amplitude's two sources (battle_anim_ground.c:560-563): a nonzero
+    /// `args[1]` is `args[1] + 3` pixels, a zero one is `gAnimMovePower / 10 +
+    /// 3` — the port's `move_power`, which the battle fills in from the move's
+    /// table entry (Magnitude is the script that passes 0).
+    #[test]
+    fn horizontal_shake_falls_back_to_the_move_power() {
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_HorizontalShake",5,5,0,50],
+                      ["waitforvisualfinish"],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        a.move_power = 100; // Earthquake's own power
+        for _ in 0..3 {
+            a.tick();
+        }
+        assert_eq!(a.terrain_x(), 13, "100 / 10 + 3");
+        // The same script without a power shakes by the floor of 3.
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        for _ in 0..3 {
+            a.tick();
+        }
+        assert_eq!(a.terrain_x(), 3, "0 / 10 + 3");
     }
 
     #[test]
