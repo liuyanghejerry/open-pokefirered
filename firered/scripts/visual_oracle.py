@@ -123,7 +123,7 @@ ROM_STATES_CACHE = Path("/tmp/vo-states/states")
 # `<cache>/.fingerprint`；对不上就重造（照 `scripts/.debug-binary-sha` 的做法，
 # 免得驱动或 ROM 改过之后大家还在吃旧帧）。
 ROM_STATES_STAMP = ROM_STATES_CACHE.parent / ".fingerprint"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -227,6 +227,45 @@ MOVE_ANIM6_LABEL = "Move_STRING_SHOT"
 MOVE_ANIM6_FRAME = 138
 MOVE_ANIM6_PRESS_OFFSET = 127
 MOVE_ANIM6_MOVES = ["STRING_SHOT", "GROWL"]
+# M881's Earthquake: the move whose animation scrolls the *terrain* itself —
+# `AnimTask_HorizontalShake` with `args[0] = MAX_BATTLERS_COUNT + 1` writes
+# `gBattle_BG3_X` every second frame for the opening phase (amplitude
+# `gAnimMovePower / 10 + 3` = 13 for Earthquake's 100 power, the sign flipping
+# per write), so the frame shows the BG3 map's own neighbouring columns.  The
+# terrain assets carry 16 px of margin on either side for exactly this (M881);
+# before that the port's blit could only clamp and the frame was unreachable.
+# The press offset is measured with tools/mgba/stinger_probe.lua
+# (`M857_MOVE=89 M857_PP=25`), whose dump's first `anim=1` frame is index 127;
+# the ROM shot at `wait PRESS_OFFSET + n` lands on probe index `n + 128` (both
+# frames below are also identified in the dump: index 130 = the field at +13
+# with both mon sprites at rest, index 131 = the same field with their half up
+# at +7, `gSprites[].x2` landing a frame behind the terrain's register write).
+MOVE_ANIM7_SCENE = "battle_move_anim_earthquake"
+MOVE_ANIM7_LABEL = "Move_EARTHQUAKE"
+# The ROM frame to shoot: the animation's own frame 4, i.e. the probe's index
+# 131 — the second frame of the first terrain write's stretch, with the
+# battlers' half of the shake already showing.  The port's driver stops on the
+# same animation frame (`rust_earthquake_anim_frame`, frame 4), which is the
+# frame its own screen carries that pair of offsets.
+MOVE_ANIM7_FRAME = 3
+MOVE_ANIM7_PRESS_OFFSET = 127
+MOVE_ANIM7_MOVES = ["EARTHQUAKE", "GROWL"]
+# The scroll the captured frame must carry: the shake's first write puts the
+# field at +amplitude (`tInitialX + 13`), which is what the port's own
+# `terrain_x` reads there — the scene checks it, so a drive that reached the
+# frame with the wrong phase fails instead of comparing the wrong thing.
+MOVE_ANIM7_TERRAIN_X = 13
+# …and the frame *before* the battlers' half lands on it: the ROM's index 130
+# (the animation's own frame 3), the field already at +13 with both mon
+# sprites still at rest.  The port's frame sequence carries the same lag
+# (`MoveAnim::drawn_mon_sprite_offsets`), so this is the screen a port without
+# it cannot draw — it would show the battlers a frame early.
+MOVE_ANIM8_SCENE = "battle_move_anim_earthquake_terrain"
+MOVE_ANIM8_LABEL = "Move_EARTHQUAKE"
+MOVE_ANIM8_FRAME = 2
+MOVE_ANIM8_PRESS_OFFSET = 127
+MOVE_ANIM8_MOVES = ["EARTHQUAKE", "GROWL"]
+MOVE_ANIM8_TERRAIN_X = 13
 # M868's in-battle item scene: the battle BAG -> SUPER POTION -> USE -> the
 # party screen's own "Use on which POKéMON?" -> the mon -> the box's HP crawl
 # (`Task_PartyMenuModifyHP`, one point a frame) -> "…'s HP was restored by
@@ -992,6 +1031,27 @@ def rom_move_anim_stringshot_scene_lines(state, png, anim_frame):
     return lines[:1] + ["set_move 0 81 40"] + lines[1:] + [
         "hold A 4",                  # pick the first move (STRING SHOT)
         f"wait {MOVE_ANIM6_PRESS_OFFSET + anim_frame}",
+        "shot " + str(png),
+    ]
+
+
+def rom_move_anim_earthquake_scene_lines(state, png, anim_frame,
+                                         press_offset=MOVE_ANIM7_PRESS_OFFSET):
+    """M881's Earthquake frames: the same move-list drive with the party's first
+    move patched to EARTHQUAKE (`set_move 0 89 25`), the A that picks it, and
+    the wait that lands on the animation's own frame `anim_frame` — the first
+    terrain write's stretch, where `gBattle_BG3_X` sits at +13.
+
+    The animation's first script frame sits 127 frames after the press (the
+    probe's own `gAnimScriptActive` counter, drained with `M857_MOVE=89`); the
+    wait is `PRESS_OFFSET + anim_frame` like the other move scenes."""
+    lines = rom_moves_scene_lines(state, png, png)[:-4]
+    # The patch has to come *after* the state load (a savestate restores the
+    # party) and *before* the battle starts (the engine copies the party into
+    # gBattleMons once, when the battle begins — the move list reads that).
+    return lines[:1] + ["set_move 0 89 25"] + lines[1:] + [
+        "hold A 4",                  # pick the first move (EARTHQUAKE)
+        f"wait {press_offset + anim_frame}",
         "shot " + str(png),
     ]
 
@@ -1814,6 +1874,14 @@ def rom_scene(work, shots, scene, mgba):
         run_rom_script(work, rom_move_anim_stringshot_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
             MOVE_ANIM6_FRAME), f"rom_{scene}", mgba)
+    elif scene == "battle_move_anim_earthquake":
+        run_rom_script(work, rom_move_anim_earthquake_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", png,
+            MOVE_ANIM7_FRAME), f"rom_{scene}", mgba)
+    elif scene == "battle_move_anim_earthquake_terrain":
+        run_rom_script(work, rom_move_anim_earthquake_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", png,
+            MOVE_ANIM8_FRAME, MOVE_ANIM8_PRESS_OFFSET), f"rom_{scene}", mgba)
     elif scene == "battle_move_anim_sting":
         run_rom_script(work, rom_move_anim_sting_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
@@ -2029,6 +2097,45 @@ def rust_enter_rival_battle(g, shots, pngs, capture_sendout, moves=None, hp=None
     st = g.st()
     require(st["battle"]["phase"] == "menu",
             f"rust battle not on the menu: {st['battle']['phase']}")
+
+
+def rust_earthquake_anim_frame(shots, pngs, stop_frame):
+    """M881: one Earthquake frame, on its own fresh battle like the other move
+    scenes — the starter is handed EARTHQUAKE in slot 1 (the ROM-side twin is
+    the `set_move` fixture) and the A picks that slot.  The five move scenes
+    either side of this one all stop on their own *content*; these two stop on
+    the animation's own frame number instead, because the pair they compare is
+    exactly one frame apart: the frame the terrain's write lands on (the
+    battlers' own `x2` is still a frame behind, `MoveAnim::
+    drawn_mon_sprite_offsets`) and the one after it.
+
+    The A that picks the move is driven *without* the usual idle gap and every
+    following frame is read, so the animation's first frames are all seen —
+    with `Game.tap`'s thirteen frames the drive would open on frame 12."""
+    g = Game()
+    try:
+        rust_enter_rival_battle(g, shots, pngs, False, moves=MOVE_ANIM7_MOVES)
+        g.tap("a")               # FIGHT
+        g.step(81)               # the ROM's own 94-frame move-list gap
+        g.d.drive(["a"], frames=1)   # pick EARTHQUAKE, no idle gap after it
+        for _ in range(600):
+            st = g.st()
+            anim = (st.get("battle") or {}).get("anim") or {}
+            if (anim.get("label") == MOVE_ANIM7_LABEL
+                    and anim.get("frame") == stop_frame):
+                # Both of the pair's frames sit on the first write's stretch:
+                # a drive that landed on the wrong phase must not compare.
+                require(anim.get("terrain_x") == MOVE_ANIM7_TERRAIN_X,
+                        f"{MOVE_ANIM7_LABEL} frame {stop_frame}: "
+                        f"gBattle_BG3_X = {anim.get('terrain_x')}")
+                return g
+            g.step(1)
+        raise AssertionError(
+            f"battle_move_anim_earthquake: never reached {MOVE_ANIM7_LABEL} "
+            f"frame {stop_frame}")
+    except BaseException:
+        g.close()
+        raise
 
 
 def rust_scenes(work, shots, scenes, save_name="ours.json"):
@@ -3420,6 +3527,28 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             pngs["battle_move_anim_stringshot"] = png
         finally:
             g8.close()
+    if "battle_move_anim_earthquake" in scenes:
+        # M881's Earthquake frame: the move whose animation scrolls the
+        # *terrain* itself, on the frame the shake's first write's stretch is
+        # up with the battlers' half already showing (the ROM's own index 131).
+        g9 = rust_earthquake_anim_frame(shots, pngs, 4)
+        try:
+            png = shots / "ours_battle_move_anim_earthquake.png"
+            g9.cmd(cmd="capture_frame", path=str(png))
+            pngs["battle_move_anim_earthquake"] = png
+        finally:
+            g9.close()
+    if "battle_move_anim_earthquake_terrain" in scenes:
+        # …and the frame before it: the field at +13 with both mon sprites
+        # still at rest (the ROM's index 130) — the screen the port can only
+        # reach with the battlers' half lagging the terrain's write.
+        g9 = rust_earthquake_anim_frame(shots, pngs, 3)
+        try:
+            png = shots / "ours_battle_move_anim_earthquake_terrain.png"
+            g9.cmd(cmd="capture_frame", path=str(png))
+            pngs["battle_move_anim_earthquake_terrain"] = png
+        finally:
+            g9.close()
     if "summary_moves_twoword" in scenes:
         # M858: the KNOWN MOVES page of a mon whose second slot holds a
         # two-word move.  Its own fresh session — the other summary scenes

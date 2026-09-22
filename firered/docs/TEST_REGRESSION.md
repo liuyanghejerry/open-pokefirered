@@ -69,10 +69,10 @@ bash scripts/battery.sh --out /tmp/mine --rom-sav /tmp/m851b/rom.sav
 
 | id | 门控 |
 |---|---|
-| `app_tests` / `data_tests` | `cargo test -p firered-app --lib`(1293 passed)/ `-p firered-data --lib`(313 passed) |
+| `app_tests` / `data_tests` | `cargo test -p firered-app --lib`(1344 passed)/ `-p firered-data --lib`(313 passed) |
 | `web_check` | `cargo check -p firered-web` |
 | `content` | `content_regression.py`(37/37) |
-| `oracle` | `visual_oracle.py` **全 48 场景**、严格模式 |
+| `oracle` | `visual_oracle.py` **全 50 场景**、严格模式 |
 | `playthrough` | `playthrough_frlg.py`(13/13) |
 | `boot` / `title` / `menu` / `field_move` / `level_up` / `dex` | 六个 ROM 逐帧对照 |
 | `evolution` | `evolution_compare.py`(M865):进化过场**全场景**逐帧对照(入口 16 帧 + "What? …is evolving!" 页 + 白闪保持段 + 收尾页 = 0 px 门控;旋转段精灵面的相位差只报)。用 M863/M864 探针的 ROM 帧(`--rom`,默认 `/tmp/m863-rom`,可用 `$EVO_ROM` 覆盖);电池带 `--capture`,缺帧就现抓一次(~27 秒,见上)|
@@ -340,7 +340,8 @@ python3 scripts/verify_battle_art.py /path/to/pokefirered
 ```
 
 - **独立性**：不复用 `convert.py` 的合成代码（它填的是扁平 RGBA 缓冲），
-  而是**用 PIL 图像路径重新合成** 20 张 240×160 战斗背景（tilemap 32×32 +
+  而是**用 PIL 图像路径重新合成** 20 张 272×160 战斗背景（240 px 视图 +
+  M881 的左右各 16 px 余量，`index.json` 的 `width` 一并核对；tilemap 32×32 +
   8 图块宽 4bpp 片 + 48 色 JASC-PAL + textbox 双 bank），逐字节比对；
   训练家立绘则从 `src/data/graphics/trainers.h` 的 INCBIN 路径、
   `front_pic_tables.h` 的 `TRAINER_SPRITE` 映射与 `trainers.h` 的

@@ -2202,6 +2202,15 @@ def extract_tileset_anims(ref: Path, out_root: Path) -> None:
 
 BATTLE_SCREEN_W = 240
 BATTLE_SCREEN_H = 160
+# M881: every battle background asset carries this many pixels of margin on
+# either side of the 240-px view. BG3 is a 64x32-tile map (512x256 px) and the
+# screen scrolls over it — `AnimTask_HorizontalShake` (Earthquake/Fissure/
+# Magnitude) walks `gBattle_BG3_X` by up to +/-13, and the frame then shows the
+# map's *real* neighbouring columns, not a clamp. `battle.rs`'s `blit_bg` takes
+# the margin as `(width - 240) / 2`, so the composition starts `BATTLE_MARGIN`
+# pixels to the left of the view (wrapping through the map's screen blocks).
+BATTLE_MARGIN = 16
+BATTLE_ASSET_W = BATTLE_SCREEN_W + 2 * BATTLE_MARGIN
 
 # src/battle_bg.c sBattleTerrainTable: asset name (the BATTLE_TERRAIN_*
 # constant lowercased) -> (tile graphic dir, palette file). Each tile dir holds
@@ -2241,8 +2250,9 @@ def jasc_pal_all(path: Path) -> list[tuple[int, int, int]]:
     return [tuple(int(v) for v in lines[3 + i].split()) for i in range(count)]
 
 
-def compose_battle_bg(ref: Path, gfx_dir: str, pal_rel: str) -> bytes:
-    """One 240x160 RGBA screen of a battle background (BG3 at offset 0).
+def compose_battle_bg(ref: Path, gfx_dir: str, pal_rel: str,
+                      width: int = BATTLE_SCREEN_W, hofs: int = 0) -> bytes:
+    """One `width` x 160 RGBA screen of a battle background.
 
     The 32x32 tilemap picks per 8x8 cell: a tile index into terrain.png, H/V
     flips and a palette bank. Banks 2..4 are the terrain palette
@@ -2250,6 +2260,12 @@ def compose_battle_bg(ref: Path, gfx_dir: str, pal_rel: str) -> bytes:
     render through the *textbox* palette (BG_PLT_ID(0), textbox1+textbox2) —
     those cells sit under the message box frame, and their index-0 pixels are
     transparent, falling through to the backdrop.
+
+    `hofs` is the map column the output's *left* edge shows, for the views that
+    are not the scroll-0 screen. The default asset is `BATTLE_ASSET_W` wide with
+    `hofs = -BATTLE_MARGIN`: column *c* of the asset is map column `c - 16`, and
+    the columns left of the map's origin wrap through its screen blocks (the
+    map is 32x32 tiles = one block, or 64x32 = two, `terrain.bin`'s own size).
     """
     base = ref / "graphics" / "battle_terrain"
     img = Image.open(base / gfx_dir / "terrain.png")
@@ -2263,10 +2279,13 @@ def compose_battle_bg(ref: Path, gfx_dir: str, pal_rel: str) -> bytes:
     textbox = jasc_pal_all(ref / "graphics" / "battle_interface" / "textbox1.pal") + \
         jasc_pal_all(ref / "graphics" / "battle_interface" / "textbox2.pal")
     tilemap = (base / gfx_dir / "terrain.bin").read_bytes()
-    out = bytearray(BATTLE_SCREEN_W * BATTLE_SCREEN_H * 4)
+    blocks = max(1, len(tilemap) // 0x800)
+    out = bytearray(width * BATTLE_SCREEN_H * 4)
     for ty in range(BATTLE_SCREEN_H // TILE):
-        for tx in range(BATTLE_SCREEN_W // TILE):
-            off = (ty * 32 + tx) * 2
+        for tx in range((width + TILE - 1) // TILE):
+            col = (tx * TILE + hofs) // TILE
+            blk, c = divmod(col, 32)
+            off = (blk % blocks) * 0x800 + (ty * 32 + c % 32) * 2
             e = int.from_bytes(tilemap[off:off + 2], "little")
             idx, hf, vf, bank = e & 0x3FF, e & 0x400, e & 0x800, (e >> 12) & 0xF
             if idx * 64 + 64 > len(tiles):
@@ -2274,13 +2293,17 @@ def compose_battle_bg(ref: Path, gfx_dir: str, pal_rel: str) -> bytes:
             colors = pal[(bank - 2) * 16:(bank - 1) * 16] if bank >= 2 else textbox[bank * 16:(bank + 1) * 16]
             for y in range(TILE):
                 for x in range(TILE):
-                    gx = TILE - 1 - x if hf else x
+                    ox = tx * TILE + x
+                    if ox >= width:
+                        break
+                    sx = ox + hofs
+                    gx = TILE - 1 - sx % TILE if hf else sx % TILE
                     gy = TILE - 1 - y if vf else y
                     pi = tiles[idx * 64 + gy * TILE + gx]
                     # BG palette index 0 is transparent: below the message box
                     # frame that shows the (black) battle backdrop.
                     r, g, b = colors[pi] if pi else (0, 0, 0)
-                    o = ((ty * TILE + y) * BATTLE_SCREEN_W + tx * TILE + x) * 4
+                    o = ((ty * TILE + y) * width + ox) * 4
                     out[o:o + 4] = bytes((r, g, b, 255))
     return bytes(out)
 
@@ -2288,17 +2311,21 @@ def compose_battle_bg(ref: Path, gfx_dir: str, pal_rel: str) -> bytes:
 def extract_battle_terrain(ref: Path, out_root: Path) -> None:
     """Compose every battle background screen -> assets/battle_terrain/.
 
-    One 240x160 RGBA frame per BATTLE_TERRAIN_* constant (the screen the ROM
-    shows with BG3 scrolled to 0,0), plus index.json naming the files.
+    One `BATTLE_ASSET_W` x 160 RGBA frame per BATTLE_TERRAIN_* constant — the
+    240-px view the ROM shows with BG3 scrolled to 0,0 plus `BATTLE_MARGIN`
+    pixels of the map's real neighbouring columns on either side (M881) — plus
+    index.json naming the files.
     """
     dest = out_root / "battle_terrain"
     dest.mkdir(parents=True, exist_ok=True)
     index = {}
     for name, gfx_dir, pal_rel in BATTLE_TERRAINS:
-        dest.joinpath(f"{name}.bin").write_bytes(compose_battle_bg(ref, gfx_dir, pal_rel))
+        dest.joinpath(f"{name}.bin").write_bytes(
+            compose_battle_bg(ref, gfx_dir, pal_rel, BATTLE_ASSET_W, -BATTLE_MARGIN)
+        )
         index[name] = {
             "file": f"{name}.bin",
-            "width": BATTLE_SCREEN_W,
+            "width": BATTLE_ASSET_W,
             "height": BATTLE_SCREEN_H,
             "tiles": gfx_dir,
             "palette": pal_rel,
@@ -5827,6 +5854,10 @@ def write_battle_gen(gen_dir: Path, out_root: Path) -> None:
         f"pub const HEALTHBOX_OPPONENT: &[u8] = include_bytes!(\"{rel}/battle_interface/healthbox_opponent.bin\");",
         f"pub const HEALTHBOX_PLAYER: &[u8] = include_bytes!(\"{rel}/battle_interface/healthbox_player.bin\");",
         f"pub const HEALTHBOX_SAFARI: &[u8] = include_bytes!(\"{rel}/battle_interface/healthbox_safari.bin\");",
+        # The doubles boxes (M535) were hand-added to the generated file until
+        # M881; the generator emits them now so a re-run keeps them.
+        f"pub const HEALTHBOX_DOUBLES_PLAYER: &[u8] = include_bytes!(\"{rel}/battle_interface/healthbox_doubles_player.bin\");",
+        f"pub const HEALTHBOX_DOUBLES_OPPONENT: &[u8] = include_bytes!(\"{rel}/battle_interface/healthbox_doubles_opponent.bin\");",
         f"pub const PARTY_SUMMARY_BAR: &[u8] = include_bytes!(\"{rel}/battle_interface/party_summary_bar.bin\");",
         "",
         "pub static BATTLE_IFACE_ELEMENTS: &[BattleIfaceElement] = &[",

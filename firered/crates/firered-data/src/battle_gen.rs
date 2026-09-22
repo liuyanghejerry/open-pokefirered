@@ -10,121 +10,121 @@ pub struct BattleTerrainImage {
 pub static BATTLE_TERRAIN_IMAGES: &[BattleTerrainImage] = &[
     BattleTerrainImage {
         name: "grass",
-        width: 240,
+        width: 272,
         height: 160,
         pixels: include_bytes!("../../../assets/battle_terrain/grass.bin"),
     },
     BattleTerrainImage {
         name: "long_grass",
-        width: 240,
+        width: 272,
         height: 160,
         pixels: include_bytes!("../../../assets/battle_terrain/long_grass.bin"),
     },
     BattleTerrainImage {
         name: "sand",
-        width: 240,
+        width: 272,
         height: 160,
         pixels: include_bytes!("../../../assets/battle_terrain/sand.bin"),
     },
     BattleTerrainImage {
         name: "underwater",
-        width: 240,
+        width: 272,
         height: 160,
         pixels: include_bytes!("../../../assets/battle_terrain/underwater.bin"),
     },
     BattleTerrainImage {
         name: "water",
-        width: 240,
+        width: 272,
         height: 160,
         pixels: include_bytes!("../../../assets/battle_terrain/water.bin"),
     },
     BattleTerrainImage {
         name: "pond",
-        width: 240,
+        width: 272,
         height: 160,
         pixels: include_bytes!("../../../assets/battle_terrain/pond.bin"),
     },
     BattleTerrainImage {
         name: "mountain",
-        width: 240,
+        width: 272,
         height: 160,
         pixels: include_bytes!("../../../assets/battle_terrain/mountain.bin"),
     },
     BattleTerrainImage {
         name: "cave",
-        width: 240,
+        width: 272,
         height: 160,
         pixels: include_bytes!("../../../assets/battle_terrain/cave.bin"),
     },
     BattleTerrainImage {
         name: "building",
-        width: 240,
+        width: 272,
         height: 160,
         pixels: include_bytes!("../../../assets/battle_terrain/building.bin"),
     },
     BattleTerrainImage {
         name: "plain",
-        width: 240,
+        width: 272,
         height: 160,
         pixels: include_bytes!("../../../assets/battle_terrain/plain.bin"),
     },
     BattleTerrainImage {
         name: "link",
-        width: 240,
+        width: 272,
         height: 160,
         pixels: include_bytes!("../../../assets/battle_terrain/link.bin"),
     },
     BattleTerrainImage {
         name: "gym",
-        width: 240,
+        width: 272,
         height: 160,
         pixels: include_bytes!("../../../assets/battle_terrain/gym.bin"),
     },
     BattleTerrainImage {
         name: "leader",
-        width: 240,
+        width: 272,
         height: 160,
         pixels: include_bytes!("../../../assets/battle_terrain/leader.bin"),
     },
     BattleTerrainImage {
         name: "indoor_2",
-        width: 240,
+        width: 272,
         height: 160,
         pixels: include_bytes!("../../../assets/battle_terrain/indoor_2.bin"),
     },
     BattleTerrainImage {
         name: "indoor_1",
-        width: 240,
+        width: 272,
         height: 160,
         pixels: include_bytes!("../../../assets/battle_terrain/indoor_1.bin"),
     },
     BattleTerrainImage {
         name: "lorelei",
-        width: 240,
+        width: 272,
         height: 160,
         pixels: include_bytes!("../../../assets/battle_terrain/lorelei.bin"),
     },
     BattleTerrainImage {
         name: "bruno",
-        width: 240,
+        width: 272,
         height: 160,
         pixels: include_bytes!("../../../assets/battle_terrain/bruno.bin"),
     },
     BattleTerrainImage {
         name: "agatha",
-        width: 240,
+        width: 272,
         height: 160,
         pixels: include_bytes!("../../../assets/battle_terrain/agatha.bin"),
     },
     BattleTerrainImage {
         name: "lance",
-        width: 240,
+        width: 272,
         height: 160,
         pixels: include_bytes!("../../../assets/battle_terrain/lance.bin"),
     },
     BattleTerrainImage {
         name: "champion",
-        width: 240,
+        width: 272,
         height: 160,
         pixels: include_bytes!("../../../assets/battle_terrain/champion.bin"),
     },
@@ -1050,9 +1050,9 @@ pub const ENEMY_MON_SHADOW: &[u8] = include_bytes!("../../../assets/battle_inter
 pub const HEALTHBOX_PALETTE: &[u8] = include_bytes!("../../../assets/battle_interface/palette.bin");
 pub const HEALTHBOX_OPPONENT: &[u8] = include_bytes!("../../../assets/battle_interface/healthbox_opponent.bin");
 pub const HEALTHBOX_PLAYER: &[u8] = include_bytes!("../../../assets/battle_interface/healthbox_player.bin");
+pub const HEALTHBOX_SAFARI: &[u8] = include_bytes!("../../../assets/battle_interface/healthbox_safari.bin");
 pub const HEALTHBOX_DOUBLES_PLAYER: &[u8] = include_bytes!("../../../assets/battle_interface/healthbox_doubles_player.bin");
 pub const HEALTHBOX_DOUBLES_OPPONENT: &[u8] = include_bytes!("../../../assets/battle_interface/healthbox_doubles_opponent.bin");
-pub const HEALTHBOX_SAFARI: &[u8] = include_bytes!("../../../assets/battle_interface/healthbox_safari.bin");
 pub const PARTY_SUMMARY_BAR: &[u8] = include_bytes!("../../../assets/battle_interface/party_summary_bar.bin");
 
 pub static BATTLE_IFACE_ELEMENTS: &[BattleIfaceElement] = &[

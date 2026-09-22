@@ -2163,6 +2163,9 @@ pub struct MoveAnim<'a> {
     palette_fade: Option<ScriptFade>,
     /// `gPaletteFade` with mode HARDWARE_FADE (AnimTask_HardwarePaletteFade).
     pub hw_fade: Option<HwFade>,
+    /// The battler sprite offsets as the screen shows them — see
+    /// [`MoveAnim::drawn_mon_sprite_offsets`].
+    drawn_offsets: (i32, i32, i32, i32),
     /// The two battlers' species, [player, enemy] — what the anchor model's
     /// picture offsets need (`GetBattlerSpriteFinal_Y`'s `GetBattlerYDelta`).
     /// Empty until the battle tells us (M583).
@@ -2278,6 +2281,7 @@ impl<'a> MoveAnim<'a> {
             cur_tag: 0,
             palette_fade: None,
             hw_fade: None,
+            drawn_offsets: (0, 0, 0, 0),
             species: [String::new(), String::new()],
             move_power: 0,
             bg_fade: None,
@@ -2337,8 +2341,10 @@ impl<'a> MoveAnim<'a> {
     /// `AnimTask_HorizontalShake` left it: nonzero while the terrain half of
     /// Earthquake/Fissure/Magnitude's shake is in its write states, and back to
     /// the value the init captured at the end (M877).  The port's terrain
-    /// assets are the view at scroll 0, so this is the number of pixels the
-    /// field is shifted by.
+    /// assets carry the margin a scroll needs (M881), so this is the number of
+    /// pixels the field is shifted by — on the frame it is written: the ROM's
+    /// own frames show this half leading the battlers' `x2` by one (see
+    /// [`MoveAnim::drawn_mon_sprite_offsets`] for that lag).
     pub fn terrain_x(&self) -> i32 {
         let mut x = 0;
         for t in &self.visual_tasks {
@@ -2488,6 +2494,16 @@ impl<'a> MoveAnim<'a> {
         )
     }
 
+    /// The same offsets **as the screen shows them**: the tasks write
+    /// `gSprites[].x2` and the OAM buffer is built in the next VBlank, so a
+    /// write lands a frame later — which is why the ROM's own frames show the
+    /// battlers' half of Earthquake's shake one frame *behind* the terrain's
+    /// (M881), the terrain's scroll being written straight into its register.
+    /// The renderer reads this; the drivers read the live values above.
+    pub fn drawn_mon_sprite_offsets(&self) -> (i32, i32, i32, i32) {
+        self.drawn_offsets
+    }
+
     /// `sprite->invisible` for the templates whose own callback flips it
     /// (`AnimStringWrap_Step`'s blink): the renderer skips those sprites, while
     /// the ROM keeps them in `gSprites` all the same — so the lifetime and the
@@ -2603,6 +2619,15 @@ impl<'a> MoveAnim<'a> {
             return false;
         }
         self.frame += 1;
+        // The battlers' `x2`/`y2` *as the screen shows them*: the write lands
+        // in the sprite's own state and the OAM buffer is built a frame later
+        // (M881's Earthquake oracle pins both halves against the ROM).
+        self.drawn_offsets = (
+            self.battlers[1].x2,
+            self.battlers[1].y2,
+            self.battlers[0].x2,
+            self.battlers[0].y2,
+        );
 
         // Cries the double-cry / echo tasks scheduled for a later frame.
         let frame = self.frame;
@@ -5053,6 +5078,10 @@ mod tests {
         // is written every *second* frame, so it reads the same twice in a row
         // (+13, +13, -13, -13, ...).
         assert_eq!(xs, vec![0, 0, 13, 13, -13, -13]);
+        // No second "drawn" reading here: unlike the battlers' `x2` (below),
+        // `gBattle_BG3_X` is up the frame it is written — the ROM's own frames
+        // show the terrain's half of the shake leading the battlers' by one
+        // (M881's Earthquake oracle pins the pair).
         let (frames, _) = run(&mut a, 400);
         // The task's own life: the frame it is created on, 2 frames per write
         // of the 50-write opening phase, 8 frames per amplitude step (13 down
@@ -5081,11 +5110,22 @@ mod tests {
         // args[1] = 2 -> a 5-px amplitude: 3 px on the even write.
         let (edx, _, pdx, _) = a.mon_sprite_offsets();
         assert_eq!((edx, pdx), (3, 3), "all visible battlers take the write");
-        for _ in 0..2 {
-            a.tick();
-        }
+        // M881: the screen trails the write by one frame (`x2` is baked into
+        // the OAM buffer the next VBlank), which is what the renderer reads.
+        assert_eq!(a.drawn_mon_sprite_offsets(), (0, 0, 0, 0), "not up yet");
+        a.tick();
+        let (edx, _, pdx, _) = a.drawn_mon_sprite_offsets();
+        assert_eq!((edx, pdx), (3, 3), "up on the next frame");
+        a.tick();
         let (edx, _, pdx, _) = a.mon_sprite_offsets();
         assert_eq!((edx, pdx), (-2, -2), "and the negated half on the odd one");
+        assert_eq!(
+            a.drawn_mon_sprite_offsets(),
+            (3, 0, 3, 0),
+            "which the screen has not taken yet"
+        );
+        a.tick();
+        assert_eq!(a.drawn_mon_sprite_offsets(), (-2, 0, -2, 0), "one frame on");
 
         // A single battler argument moves just that side; `ANIM_TARGET` is the
         // foe's sprite here.

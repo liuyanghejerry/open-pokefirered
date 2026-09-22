@@ -1815,6 +1815,20 @@ enum StrikeBeat {
     Printed,
 }
 
+/// The asset column `blit_bg` reads for screen column `x` at scroll `dx`
+/// (M881): the view's own column (`margin + x`) shifted by the scroll, clamped
+/// to the asset.
+///
+/// The terrain assets carry `margin` pixels of the map's real neighbouring
+/// columns on either side, so every scroll the port actually shows (the
+/// shake's `|dx| <= 13` for Earthquake/Fissure, `gBattle_BG3_X` in general)
+/// lands inside the art and the clamp never fires; wider scrolls run out of
+/// asset and clamp — the ROM would wrap through the map's screen blocks there,
+/// which the asset does not carry.
+fn terrain_column(margin: i32, width: usize, x: i32, dx: i32) -> usize {
+    (margin + x + dx).clamp(0, width as i32 - 1) as usize
+}
+
 pub struct Battle {
     pub player: Mon,
     /// (max PP, `TYPE_*`) per player move, captured at construction (the
@@ -13602,7 +13616,7 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         if burst {
             let key = terrain
                 .image()
-                .map(|img| (img.pixels[0], img.pixels[1], img.pixels[2]));
+                .map(|img| (img.view_pixel(0, 0)[0], img.view_pixel(0, 0)[1], img.view_pixel(0, 0)[2]));
             for y in 0..112u32 {
                 for x in 0..SCREEN_W as u32 {
                     let is_frame = key.is_some_and(|(r, g, b)| {
@@ -13666,7 +13680,12 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             enemy_shake_y += edy;
             player_shake_x += pdx;
             player_shake_y += pdy;
-            let (ldx, ldy, lpdx, lpdy) = ma.mon_sprite_offsets();
+            // `drawn_...`: a battler sprite's `x2` reaches the screen a frame
+            // after the write — the OAM buffer is built by the next VBlank,
+            // while `gBattle_BG3_X` goes straight into its register, which is
+            // why the ROM's own frames show Earthquake's terrain leading the
+            // battlers by one frame (M881's two oracle frames pin both).
+            let (ldx, ldy, lpdx, lpdy) = ma.drawn_mon_sprite_offsets();
             enemy_shake_x += ldx;
             enemy_shake_y += ldy;
             player_shake_x += lpdx;
@@ -13926,6 +13945,11 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             None => None,
         };
         let player_bob = self.bounce_off(true);
+        // The player's own `x2` rides along: `AnimTask_HorizontalShake` writes
+        // *both* battlers' (`SetBattlersXOffsetForShake`,
+        // battle_anim_ground.c:686), and the ROM's own frames show the two
+        // halves in step with each other (M881: Earthquake's player and foe
+        // both at +7, then both at -6) — `enemy_shake_x` above is the foe's.
         if player_hidden {
             // nothing: the script hid the player's sprite
         } else if let Some(back) = back {
@@ -13956,7 +13980,7 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                         // the player is battler 0, so its picture is OBJ
                         // palette 16 (M875).
                         fb.set_pixel(
-                            (ox + x - player_dash_x) as u32,
+                            (ox + x - player_dash_x + player_shake_x) as u32,
                             (oy + y + player_bob) as u32,
                             mon_mix(c, 0),
                         );
@@ -13971,7 +13995,7 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                         let px = &icon[i..i + 4];
                         if px[3] != 0 {
                             fb.set_pixel(
-                                (player_ox + 8 + x - player_dash_x) as u32,
+                                (player_ox + 8 + x - player_dash_x + player_shake_x) as u32,
                                 (player_oy + y + player_bob) as u32,
                                 Rgba::new(px[0], px[1], px[2], 255),
                             );
@@ -14611,11 +14635,12 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             // the battle redraws its own bg).
             if let Some(img) = terrain.image() {
                 let w = img.width as usize;
+                let margin = img.margin();
                 let sky_row = 32usize; // the first sky row under the band
                 for y in 0..112usize {
-                    for x in 0..w {
+                    for x in 0..SCREEN_W as usize {
                         let src_y = if y < sky_row { y } else { sky_row + (y - sky_row) % 8 };
-                        let i = (src_y * w + x) * 4;
+                        let i = (src_y * w + margin + x) * 4;
                         fb.set_pixel(
                             x as u32,
                             y as u32,
@@ -22298,8 +22323,8 @@ mod tests {
         // Sprite pixels are told apart from the terrain background (M379).
         let terrain = firered_data::BattleTerrain::from_id(b.terrain).image().unwrap();
         let bg_at = |x: usize, y: usize| {
-            let i = (y * terrain.width + x) * 4;
-            [terrain.pixels[i], terrain.pixels[i + 1], terrain.pixels[i + 2]]
+            let p = terrain.view_pixel(x, y);
+            [p[0], p[1], p[2]]
         };
         let mut fa = fb();
         b.draw(&mut fa);
@@ -31042,6 +31067,142 @@ mod tests {
         assert!(b.sendout_t.is_some_and(|t| t >= SEND_OUT_BOX_IN), "its throw ran");
         assert_eq!(b.box_slide_dx(false), 115, "the player's enters from the right");
     }
+    /// M881: `blit_bg` reads the terrain asset through its margin — at scroll
+    /// 0 the view is the asset's own middle (so those frames are unchanged),
+    /// and a shake scroll keeps to the margin instead of clamping.
+    #[test]
+    fn terrain_blit_uses_the_margin_then_clamps() {
+        use firered_data::BattleTerrain;
+        // Every asset is the 240-px view plus 16 px either side.
+        for t in [
+            BattleTerrain::Plain,
+            BattleTerrain::Grass,
+            BattleTerrain::Cave,
+            BattleTerrain::Indoor1,
+        ] {
+            let img = t.image().unwrap();
+            assert_eq!(img.margin(), 16, "{:?}", t);
+            assert_eq!(img.width, 240 + 2 * img.margin());
+            // The view's first pixel is the asset's column `margin`, not 0.
+            let a = img.view_pixel(0, 0);
+            let raw = &img.pixels[img.margin() * 4..img.margin() * 4 + 4];
+            assert_eq!(a, [raw[0], raw[1], raw[2], raw[3]]);
+            // …and the view's last column is the asset's `margin + 239`.
+            let b = img.view_pixel(239, 0);
+            let raw = &img.pixels[(img.margin() + 239) * 4..(img.margin() + 239) * 4 + 4];
+            assert_eq!(b, [raw[0], raw[1], raw[2], raw[3]]);
+        }
+        let (margin, width) = (16i32, 272usize);
+        // Scroll 0 reads the view itself, pixel for pixel.
+        for x in [0i32, 1, 119, 239] {
+            assert_eq!(terrain_column(margin, width, x, 0), (margin + x) as usize);
+        }
+        // The shake's whole range stays inside the margin — no clamping.
+        for dx in -13..=13 {
+            for x in [0i32, 239] {
+                assert_eq!(terrain_column(margin, width, x, dx), (margin + x + dx) as usize);
+            }
+        }
+        // Past the margin the art runs out and the read clamps to the edge.
+        assert_eq!(terrain_column(margin, width, 0, -17), 0);
+        assert_eq!(terrain_column(margin, width, 239, 17), width - 1);
+    }
+
+    /// M881: `AnimTask_HorizontalShake`'s battler mode writes *both* battlers'
+    /// `x2` (`SetBattlersXOffsetForShake`, battle_anim_ground.c:686), so the
+    /// player's own back sprite rides Earthquake's shake exactly like the
+    /// foe's — the ROM's frames show the two halves in step.  The oracle
+    /// scene pins the pair against the ROM; this pins the draw.
+    #[test]
+    fn the_player_sprite_rides_the_battler_shake() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 12, &["EARTHQUAKE"])];
+        let mut b = Battle::new(&d, party, "SQUIRTLE", 5, 3);
+        // Past the intro: the mon pictures are out, so the player's sprite is
+        // the back sheet itself.
+        b.phase = BattlePhase::Menu;
+        b.sendout_t = None;
+        assert!(b.start_move_anim("EARTHQUAKE", true), "the script exists");
+        let art = firered_data::icons::IconDb::shared()
+            .back_for(&b.player.species, b.player.personality)
+            .expect("CHARMANDER has a back sheet");
+        let (mx, my) = firered_data::battle_bg::player_pic_origin(&b.player.species);
+        // Where the sheet's own pixels really are: the shift that lands the
+        // most of them in the frame (the y search only absorbs the bounce).
+        let placed_at = |f: &FrameBuffer| {
+            let mut best = (0i32, 0usize);
+            for s in -16..=16i32 {
+                for dy in -3..=3i32 {
+                    let mut n = 0;
+                    for y in 0..64i32 {
+                        for x in 0..64i32 {
+                            let i = ((y * 64 + x) * 4) as usize;
+                            if art[i + 3] == 0 {
+                                continue;
+                            }
+                            let sx = mx + x + s;
+                            let sy = my + y + dy;
+                            if !(0..SCREEN_W as i32).contains(&sx)
+                                || !(0..SCREEN_H as i32).contains(&sy)
+                            {
+                                continue;
+                            }
+                            let o = ((sy * SCREEN_W as i32 + sx) * 4) as usize;
+                            if f.data[o..o + 3] == art[i..i + 3] {
+                                n += 1;
+                            }
+                        }
+                    }
+                    if n > best.1 {
+                        best = (s, n);
+                    }
+                }
+            }
+            best
+        };
+        let mut fb = || {
+            FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0))
+        };
+        let mut idle = InputState::new();
+        // Tick until the shake's first write is on screen (+7 for the 13-px
+        // amplitude Earthquake's power of 100 gives).
+        let mut want = 0;
+        let mut f = fb();
+        for _ in 0..40 {
+            f = fb();
+            b.draw(&mut f);
+            let pdx = b.move_anim.as_ref().unwrap().drawn_mon_sprite_offsets().2;
+            if pdx != 0 {
+                want = pdx;
+                break;
+            }
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
+        assert_eq!(want, 7, "the shake reached the battler sprites");
+        let (dx, matched) = placed_at(&f);
+        assert!(matched > 500, "the back sheet is on screen ({matched} px)");
+        assert_eq!(dx, 7, "the player's sprite rode it");
+        // …and the next write flips the sign (the task writes every second
+        // frame): -6, which the draw has to follow too.
+        for _ in 0..3 {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
+        assert_eq!(
+            b.move_anim.as_ref().unwrap().drawn_mon_sprite_offsets().2,
+            -6,
+            "the write's other polarity"
+        );
+        let mut f2 = fb();
+        b.draw(&mut f2);
+        let (dx, matched) = placed_at(&f2);
+        assert!(matched > 500, "still the sheet ({matched} px)");
+        assert_eq!(dx, -6, "and it followed the write back");
+    }
+
     /// M379: the battle background is the terrain screen composed from the
     /// ROM's battle_terrain art, not a flat colour — and the terrain the
     /// battle runs with picks the image.
@@ -31062,8 +31223,8 @@ mod tests {
             (0..8usize)
                 .flat_map(|y| (0..SCREEN_W as usize).map(move |x| (y, x)))
                 .filter(|&(y, x)| {
-                    let i = (y * 240 + x) * 4;
-                    f.data[i..i + 3] == img.pixels[i..i + 3]
+                    let i = (y * SCREEN_W as usize + x) * 4;
+                    f.data[i..i + 3] == img.view_pixel(x, y)[..3]
                 })
                 .count()
         };
