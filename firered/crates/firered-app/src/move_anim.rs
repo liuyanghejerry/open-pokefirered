@@ -4267,6 +4267,20 @@ impl<'a> MoveAnim<'a> {
             // frame.
             self.pc += 1;
             return;
+        } else if name == "AnimTask_IsPowerOver99" {
+            // `AnimTask_IsPowerOver99` (battle_anim_ground.c:713-717): the
+            // one-frame query MAGNITUDE's script opens with.  It writes
+            // **`gBattleAnimArgs[15]`** — not the `ARG_RET_ID` slot the
+            // jumprettrue family reads — and destroys itself in the same
+            // callback, so the `waitforvisualfinish` right after it passes
+            // immediately; `jumpargeq 15, …` then picks `MagnitudeRegular`
+            // (≤ 99) or `MagnitudeIntense`.  M882 measured what the fallback
+            // cost: the un-modelled task held the script for ~24 extra frames
+            // before the shake started (its own frame 28 instead of the ROM's
+            // 3).
+            self.args[15] = i32::from(self.move_power > 99);
+            self.pc += 1;
+            return;
         } else if name == "AnimTask_IsTargetPlayerSide"
             || name == "AnimTask_GetAttackerSide"
             || name == "AnimTask_IsContest"
@@ -5149,6 +5163,65 @@ mod tests {
         let (frames, _) = run(&mut a, 100);
         assert_eq!(frames, 1, "the task is destroyed the frame it is made");
         assert_eq!(a.mon_sprite_offsets().0, 0);
+    }
+
+    /// M892 / MAGNITUDE：`AnimTask_IsPowerOver99`（battle_anim_ground.c:713-717）
+    /// 只做一件事 —— 把 `gBattleAnimArgs[15] = gAnimMovePower > 99` 写进去，
+    /// **同一个回调里自毁**，所以紧跟着的 `waitforvisualfinish` 隔一帧就过
+    /// （M882 量过：没建模时它多等 ~24 帧，摇晃从"自己的第 28 帧"才起，真机
+    /// 是激活后第 3 帧）。它写的是 **args[15]**，不是 `jumprettrue` 家族的
+    /// `ARG_RET_ID`（7），所以脚本用 `jumpargeq 15, …` 读它。
+    #[test]
+    fn is_power_over99_is_a_one_frame_query() {
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_IsPowerOver99",2],
+                      ["waitforvisualfinish"],
+                      ["jumpargeq",15,1,"Intense"],
+                      ["jumpargeq",15,0,"Regular"],
+                      ["end"]],
+                "Intense":[["playsewithpan",1,63],["end"]],
+                "Regular":[["playsewithpan",2,63],["end"]]}"#,
+        );
+        // > 99 → MagnitudeIntense
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        a.move_power = 150;
+        let (_, sfx) = run(&mut a, 100);
+        assert_eq!(sfx, vec![(1, 1, 63)], "power 150 takes the intense branch");
+        assert_eq!(a.args[15], 1, "…which is what args[15] says");
+        // The query never becomes a visual task, so `waitforvisualfinish` has
+        // nothing to wait for (`run` 的帧数到这里是那个 SE 自己的尾巴，不是它)。
+        assert!(a.visual_tasks.is_empty(), "the query leaves no task behind");
+        // ≤ 99 → MagnitudeRegular
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        a.move_power = 90;
+        let (_, sfx) = run(&mut a, 100);
+        assert_eq!(sfx, vec![(1, 2, 63)], "power 90 takes the regular branch");
+        assert_eq!(a.args[15], 0);
+    }
+
+    /// M892：真机那一帧的摇晃 —— MAGNITUDE 的脚本传 `args[1] = 0`，所以振幅
+    /// 是 `gAnimMovePower / 10 + 3`；那一场抽到 magnitude 8（威力 90）⇒ 12。
+    #[test]
+    fn magnitude_shakes_by_the_dynamic_power() {
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_IsPowerOver99",2],
+                      ["waitforvisualfinish"],
+                      ["jumpargeq",15,1,"Intense"],
+                      ["goto","Regular"]],
+                "Regular":[["createvisualtask","AnimTask_HorizontalShake",5,5,0,50],
+                           ["waitforvisualfinish"],["end"]],
+                "Intense":[["createvisualtask","AnimTask_HorizontalShake",5,5,0,50],
+                           ["waitforvisualfinish"],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        a.move_power = 90; // gBattleMovePower = gDynamicBasePower (magnitude 8)
+        let mut frames = 0;
+        while a.terrain_x() == 0 && frames < 60 {
+            a.tick();
+            frames += 1;
+        }
+        assert!(frames <= 5, "the shake starts right away, not after a stint: {frames}");
+        assert_eq!(a.terrain_x(), 12, "90 / 10 + 3");
     }
 
     /// The amplitude's two sources (battle_anim_ground.c:560-563): a nonzero
