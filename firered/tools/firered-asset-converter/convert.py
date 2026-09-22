@@ -2321,6 +2321,63 @@ def extract_pokemon_storage_screen(ref: Path, out_root: Path) -> None:
             patch[o : o + 4] = bytes((r, g, b, 255))
     (dest / "scroll_pattern.bin").write_bytes(bytes(patch))
 
+    # The *display mon* state's own pieces (M888) — what the screen shows when
+    # the cursor sits on a slot that has a mon:
+    #
+    # * `pkmn_data_display.bin`: the PKMN DATA panel's **other half** — the
+    #   same 8x2 text tiles again, but written from `pkmn_data.bin`'s rows 0-1
+    #   (palette bank 0, `interface.pal`) instead of rows 2-3 (`SetRect(…, 0, 0,
+    #   8, 2)` while `displayMonSpecies != SPECIES_NONE`,
+    #   `UpdateWaveformAnimation` :2319-2333).  The port blits it over the
+    #   backdrop's no-display half — the tiles are the same art, so their
+    #   transparent pixels line up and the rest of the bar stays put;
+    # * `waveform.bin`: all seven 16x8 waveform frames (`waveform.png`, tiles
+    #   0..13, `PALTAG_MISC_2`).  With a mon displayed the two sprites run
+    #   `sAnim_Waveform_{Left,Right}On` — tiles 2/4/6 and 10/4/12, eight frames
+    #   each, looping — while the backdrop carries the static 「off」 pair
+    #   (frames 0/4) the no-display state uses;
+    # * `markings.bin`: the marking combo's 16 pre-composed 32x8 images
+    #   (`graphics/misc/mon_markings.{png,gbapal}`, one per marking nibble,
+    #   `UpdateMonMarkingTiles` copies image `markings` into the sprite's own
+    #   tiles, mon_markings.c:601-604).  The storage draws the combo at the
+    #   center (40, 150) with `PALTAG_MARKING_COMBO` = that palette
+    #   (`CreateMonMarkingComboSprite`, pokemon_storage_system_tasks.c:2185).
+    display_half = panel(gfx / "pkmn_data.bin", 8, 4, rows=[0, 1])
+    out = bytearray(64 * 16 * 4)
+    for (x, y), c in display_half.items():
+        if 0 <= x < 64 and 0 <= y < 16:
+            o = (y * 64 + x) * 4
+            out[o : o + 4] = bytes((c[0], c[1], c[2], 255))
+    (dest / "pkmn_data_display.bin").write_bytes(bytes(out))
+
+    wave = Image.open(gfx / "waveform.png")
+    wave_px = wave.load()
+    blob = bytearray(7 * 16 * 8 * 4)
+    for frame in range(7):
+        for y in range(8):
+            for x in range(16):
+                pi = wave_px[x, frame * 8 + y]
+                if pi:
+                    r, g, b = misc2[pi % 16]
+                    o = (frame * 16 * 8 + y * 16 + x) * 4
+                    blob[o : o + 4] = bytes((r, g, b, 255))
+    (dest / "waveform.bin").write_bytes(bytes(blob))
+
+    marks = Image.open(ref / "graphics" / "misc" / "mon_markings.png")
+    marks_px = marks.load()
+    marks_pal = png_pal(marks)
+    blob = bytearray(16 * 32 * 8 * 4)
+    for image in range(16):
+        for y in range(8):
+            for x in range(32):
+                pi = marks_px[x, image * 8 + y]
+                if pi == 0:
+                    continue
+                r, g, b = marks_pal[pi % 16]
+                o = (image * 32 * 8 + y * 32 + x) * 4
+                blob[o : o + 4] = bytes((r, g, b, 255))
+    (dest / "markings.bin").write_bytes(bytes(blob))
+
 
 def extract_pokemon_storage_sprites(ref: Path, out_root: Path) -> None:
     """The storage screen's own sprites (M886) -> assets/pokemon_storage/
@@ -6189,6 +6246,9 @@ def write_battle_gen(gen_dir: Path, out_root: Path) -> None:
         f"pub const ITEM_PC_BG: &[u8] = include_bytes!(\"{rel}/item_pc/bg.bin\");",
         f"pub const POKEMON_STORAGE_SCREEN: &[u8] = include_bytes!(\"{rel}/pokemon_storage/screen.bin\");",
         f"pub const POKEMON_STORAGE_SCROLL_PATTERN: &[u8] = include_bytes!(\"{rel}/pokemon_storage/scroll_pattern.bin\");",
+        f"pub const POKEMON_STORAGE_DISPLAY_PANEL: &[u8] = include_bytes!(\"{rel}/pokemon_storage/pkmn_data_display.bin\");",
+        f"pub const POKEMON_STORAGE_WAVEFORM: &[u8] = include_bytes!(\"{rel}/pokemon_storage/waveform.bin\");",
+        f"pub const MON_MARKINGS: &[u8] = include_bytes!(\"{rel}/pokemon_storage/markings.bin\");",
         f"pub const POKEMON_STORAGE_CURSOR: &[u8] = include_bytes!(\"{rel}/pokemon_storage/cursor.bin\");",
         f"pub const POKEMON_STORAGE_CURSOR_SHADOW: &[u8] = include_bytes!(\"{rel}/pokemon_storage/cursor_shadow.bin\");",
         f"pub const BAG_MALE: &[u8] = include_bytes!(\"{rel}/bag/bag_male.bin\");",
