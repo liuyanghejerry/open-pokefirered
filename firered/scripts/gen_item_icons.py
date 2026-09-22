@@ -122,8 +122,16 @@ def main() -> None:
         entry = {"tiles": len(bin_out)}
         bin_out.extend(packed)
         entry["pal"] = len(bin_out)
+        # The GBA hands a palette back through its 5-bit channels, so the
+        # 8-bit PNG values are re-expanded before they reach the OBJ palette
+        # (M883: the item PC's own frame shows POTION's icon at (132, 99, 173)
+        # where the raw PNG says (131, 98, 172) — every channel one short).
         bin_out.extend(
-            bytes(c for i in range(16) for c in (*pal[i * 3 : i * 3 + 3], 255))
+            bytes(
+                (v >> 3) << 3 | (v >> 5)
+                for i in range(16)
+                for v in (*pal[i * 3 : i * 3 + 3], 255)
+            )
         )
         index[name] = entry
         return entry

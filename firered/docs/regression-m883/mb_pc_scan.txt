@@ -1,0 +1,36 @@
+# M883：MB_PC（0x83）在整份地图数据里的分布
+
+扫描方式：`data/layouts/layouts.json` 的每个 layout，读它的 `blockdata_filepath`
+（每格 2 字节，低 10 位是 metatile id），再用对应 tileset 的
+`metatile_attributes.bin`（低字节 = behavior）取行为。
+
+## 结论
+
+* 只有 **primary tileset `gTileset_Building` 的 id 196 / 198** 带 `MB_PC`；
+* 用得到它们的 layout 只有民宅一类：
+
+```
+House5_Layout                      -> CeladonCity_House1, LavenderTown_House1,
+                                      LavenderTown_House2, SaffronCity_House,
+                                      SaffronCity_MrPsychicsHouse,
+                                      SaffronCity_CopycatsHouse_1F
+                                      MB_PC 格：(4,3)..(7,3), (4,4), (4,5)
+SaffronCity_CopycatsHouse_1F_Layout / _2F_Layout
+```
+
+* **没有任何宝可梦中心**有 `MB_PC`（`LAYOUT_POKEMON_CENTER_1F` 逐格解码：
+  MB_COUNTER (8,8)、MB_BOOKSHELF (7,0)/(11,0)/(7,3)、MB_UP_ESCALATOR (5,2)、
+  MB_WARP_DOOR (5,3)(6,3)(8,3)(9,3)、MB_SOUTH_ARROW_WARP (7,0)、MB_KITCHEN (11,1)、
+  MB_BATTLE_RECORDS (3,0)、MB_CABLE_CLUB_WIRELESS_MONITOR (3,1)）。
+
+## ROM 侧的实测
+
+从 `viridian.ss1` 走完 pokecenter 那条驱动到柜台 (7,4)，再
+DOWN 48 / RIGHT 16 / DOWN 16 / RIGHT 64 到 (12,8)，转身上，A 按 7 次
+（每次间隔 120 帧）——屏幕一直停在场上：没有开机语、没有 "Which PC" 菜单
+（截图 `/tmp/m883/rom_box/a*.png`，探针 `/tmp/m883/rom_box_probe.py`）。
+
+也就是说：端口里那个"宝可梦中心 (12,7) 桌子就是 PC"的硬编码
+（`game.rs` 的 `_PokemonCenter_1F` 分支）在原作里**没有对应物**；原作能开
+storage 的是民宅里那几个 `MB_PC` 格，而端口**完全没建** `MB_PC`
+（`crates/firered-data/src/metatile_texts.rs` 的注释里就写着这五行"not here"）。

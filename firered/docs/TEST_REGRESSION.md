@@ -69,10 +69,10 @@ bash scripts/battery.sh --out /tmp/mine --rom-sav /tmp/m851b/rom.sav
 
 | id | 门控 |
 |---|---|
-| `app_tests` / `data_tests` | `cargo test -p firered-app --lib`(1345 passed)/ `-p firered-data --lib`(313 passed) |
+| `app_tests` / `data_tests` | `cargo test -p firered-app --lib`(1348 passed)/ `-p firered-data --lib`(313 passed) |
 | `web_check` | `cargo check -p firered-web` |
 | `content` | `content_regression.py`(37/37) |
-| `oracle` | `visual_oracle.py` **全 51 场景**、严格模式 |
+| `oracle` | `visual_oracle.py` **全 52 场景**、严格模式 |
 | `playthrough` | `playthrough_frlg.py`(13/13) |
 | `boot` / `title` / `menu` / `field_move` / `level_up` / `dex` | 六个 ROM 逐帧对照 |
 | `evolution` | `evolution_compare.py`(M865):进化过场**全场景**逐帧对照(入口 16 帧 + "What? …is evolving!" 页 + 白闪保持段 + 收尾页 = 0 px 门控;旋转段精灵面的相位差只报)。用 M863/M864 探针的 ROM 帧(`--rom`,默认 `/tmp/m863-rom`,可用 `$EVO_ROM` 覆盖);电池带 `--capture`,缺帧就现抓一次(~27 秒,见上)|
