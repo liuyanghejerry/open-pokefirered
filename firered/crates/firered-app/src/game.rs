@@ -3640,6 +3640,194 @@ impl PcMenu {
                         }
                     }
                 }
+                // Which mon the display panel is showing (M888) — the cursor's
+                // own box slot, exactly what `TrySetDisplayMonData` hands
+                // `SetDisplayMonData` for `CURSOR_AREA_IN_BOX`:
+                // `GetBoxedMonPtr(StorageGetCurrentBox(), sCursorPosition)`
+                // (pokemon_storage_system_data.c:983-1008).  An empty slot
+                // reads back `SPECIES_NONE`, which is the 「no display mon」
+                // half the backdrop already carries — so everything below only
+                // paints when the slot is not empty.
+                let box_slot = self.cursor >= party.len();
+                let display = if box_slot {
+                    b.mons.get(self.cursor - party.len())
+                } else {
+                    None
+                };
+                if let Some(m) = display {
+                    // The panel's other half: the same 8x2 text tiles with
+                    // palette bank 0 (`SetRect(…, 0, 0, 8, 2)`).
+                    let panel = firered_data::battle_bg::pokemon_storage_display_panel();
+                    for y in 0..16usize {
+                        for x in 0..64usize {
+                            let i = (y * 64 + x) * 4;
+                            if panel[i + 3] != 0 {
+                                fb.set_pixel(
+                                    (8 + x) as u32,
+                                    y as u32,
+                                    Rgba::new(panel[i], panel[i + 1], panel[i + 2], 255),
+                                );
+                            }
+                        }
+                    }
+                    // `PrintDisplayMonInfo`'s window text (window 0 is BG1 at
+                    // tile (0,11) → screen (0, 88)): three FONT_NORMAL lines at
+                    // the printer's own (6, 0/14/28) — the level line indented
+                    // to x 10 — plus a FONT_SMALL item line at (6, 44).  The
+                    // window's palette is bank 3 (the scrolling bg's), whose
+                    // entries 1/2/3 are the blue-grey fill and the white/black
+                    // text pair, and whose TEXT_COLOR_RED/LIGHT_RED (4/5) are
+                    // the blue the male symbol prints in.
+                    let white = Rgba::rgb(255, 255, 255);
+                    let black = Rgba::rgb(0, 0, 0);
+                    let codes = |s: &str| -> Vec<u16> {
+                        s.chars()
+                            .map(|c| firered_data::LatinFont::code_char(c).unwrap_or(0))
+                            .collect()
+                    };
+                    // (`Mon::display_name` — the nickname the mon carries, or
+                    // its species name when it was never renamed, which is what
+                    // the ROM's own nickname buffer holds.)
+                    crate::battle::draw_glyph_run(
+                        fb,
+                        6,
+                        88,
+                        &codes(m.display_name()),
+                        white,
+                        black,
+                        0,
+                        None,
+                    );
+                    crate::battle::draw_glyph_run(
+                        fb,
+                        6,
+                        102,
+                        &codes(&format!("/{}", m.species)),
+                        white,
+                        black,
+                        0,
+                        None,
+                    );
+                    // The gender symbol carries its own colour pair
+                    // (`TEXT_COLOR_RED`/`LIGHT_RED` for male,
+                    // `GREEN`/`LIGHT_GREEN` for female; a genderless mon gets
+                    // `DARK_GRAY` on a space, i.e. nothing).
+                    let mut pen = 10;
+                    match m.female {
+                        Some(false) => {
+                            crate::battle::draw_glyph_run(
+                                fb,
+                                pen,
+                                116,
+                                &[crate::battle::CHAR_MALE],
+                                Rgba::rgb(123, 189, 255),
+                                Rgba::rgb(0, 123, 255),
+                                0,
+                                None,
+                            );
+                            pen += firered_data::LatinFont::width(crate::battle::CHAR_MALE) as i32;
+                        }
+                        Some(true) => {
+                            crate::battle::draw_glyph_run(
+                                fb,
+                                pen,
+                                116,
+                                &[crate::battle::CHAR_FEMALE],
+                                Rgba::rgb(255, 131, 131),
+                                Rgba::rgb(172, 24, 24),
+                                0,
+                                None,
+                            );
+                            pen += firered_data::LatinFont::width(crate::battle::CHAR_FEMALE) as i32;
+                        }
+                        None => {}
+                    }
+                    let mut level = vec![firered_data::LatinFont::code(b' ').unwrap_or(0)];
+                    level.push(firered_data::LV_GLYPH);
+                    level.extend(codes(&m.level.to_string()));
+                    crate::battle::draw_glyph_run(fb, pen, 116, &level, white, black, 0, None);
+                    // The 4th line: the held item's name in FONT_SMALL (spaces
+                    // — nothing — for a mon that holds none, which is every mon
+                    // this screen has carried so far).
+                    if let Some(item) = &m.held_item {
+                        crate::battle::draw_text_small(
+                            fb,
+                            6,
+                            134,
+                            item,
+                            white,
+                            black,
+                        );
+                    }
+                    // The two waveform sprites swap to their 「on」 anims while
+                    // a mon is displayed: `StartSpriteAnimIfDifferent(sprite,
+                    // i * 2 + 1)`, whose three frames run eight frames each and
+                    // loop.  `ANIMCMD_FRAME`'s argument is a *tile* number and a
+                    // frame is two tiles wide, so `FRAME(2/4/6)` is the sheet's
+                    // frames 1/2/3 (left) and `FRAME(10/4/12)` its 5/2/6
+                    // (right); the ROM's own frame at the scene's capture is
+                    // the first step of both.
+                    // The mon's own front picture: `CreateDisplayMonSprite`
+                    // builds a 64x64 sprite at (40, 48) — sprite coordinates
+                    // are centers, so its top-left is (8, 16) — filled by
+                    // `LoadDisplayMonGfx` from the species' front sheet and
+                    // palette (`HandleLoadSpecialPokePic` +
+                    // `GetMonSpritePalFromSpeciesAndPersonality`).  An egg
+                    // would print the egg's front here; the port's front sheets
+                    // have no EGG entry, so an egg draws none — no fixture
+                    // reaches that (the M887 box fixture is a CHARMANDER).
+                    if !m.is_egg {
+                        if let Some(front) = icons.front_for(&m.species, m.personality) {
+                            for y in 0..64usize {
+                                for x in 0..64usize {
+                                    let i = (y * 64 + x) * 4;
+                                    if front[i + 3] != 0 {
+                                        fb.set_pixel(
+                                            (8 + x) as u32,
+                                            (16 + y) as u32,
+                                            Rgba::new(front[i], front[i + 1], front[i + 2], 255),
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // The marking combo's own image for the mon's marks
+                    // (`UpdateMonMarkingTiles`), centered at (40, 150) — so its
+                    // 32x8 top-left is (24, 146).  A mon's `markings` byte is
+                    // not part of the port's mon model yet, and every mon the
+                    // scene's fixtures mint has none (the ROM's fresh mons are
+                    // 0), so the all-off image is what this screen can show.
+                    let marks = firered_data::battle_bg::mon_markings(0);
+                    for y in 0..8usize {
+                        for x in 0..32usize {
+                            let i = (y * 32 + x) * 4;
+                            if marks[i + 3] != 0 {
+                                fb.set_pixel(
+                                    (24 + x) as u32,
+                                    (146 + y) as u32,
+                                    Rgba::new(marks[i], marks[i + 1], marks[i + 2], 255),
+                                );
+                            }
+                        }
+                    }
+                    let step = (self.storage_frame / 8 % 3) as usize;
+                    for (frame, x) in [([1usize, 2, 3][step], 0usize), ([5usize, 2, 6][step], 63)] {
+                        let art = firered_data::battle_bg::pokemon_storage_waveform(frame);
+                        for y in 0..8usize {
+                            for xx in 0..16usize {
+                                let i = (y * 16 + xx) * 4;
+                                if art[i + 3] != 0 {
+                                    fb.set_pixel(
+                                        (x + xx) as u32,
+                                        (5 + y) as u32,
+                                        Rgba::new(art[i], art[i + 1], art[i + 2], 255),
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
                 // The box's own title, centred on the bar the wallpaper carries
                 // (`InitBoxTitle`, pokemon_storage_system_graphics.c:1264-1303):
                 // the base x is `DISPLAY_WIDTH - 64 - GetStringWidth/2`, the
@@ -3671,7 +3859,6 @@ impl PcMenu {
                 // (8, 8) of `(x, y + 20)`.  The hand bounces while it sits
                 // still — `sAnim_Cursor_Bouncing` holds tile 0 for 30 frames
                 // then tile 16 — so the pose rides `storage_frame`.
-                let box_slot = self.cursor >= party.len();
                 let (cx, cy) = if box_slot {
                     (
                         100 + 24 * ((self.cursor - party.len()) % 6) as i32,
@@ -52265,6 +52452,81 @@ mod tests {
             [148, 148, 173],
             "…its own outline grey"
         );
+    }
+
+    /// M888：光标停在**有怪的槽**上那一屏 —— 64x64 立绘、PKMN DATA 面板的另一半
+    /// （bank 0 的白字）、名字/种类/性别+等级三行、波形的「on」动画、标记组合；
+    /// 光标移开就整组消失（回到 M886 那一态）。落位与颜色都是照真机那一帧核出来的
+    /// （docs/regression-m888），锚点像素值也照抄那一帧。
+    #[test]
+    fn the_storage_display_mon_screen_carries_the_roms_pieces() {
+        use dotzuki_engine::render_config::RenderConfig;
+        fn px(fb: &FrameBuffer, x: usize, y: usize) -> [u8; 3] {
+            let i = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[i], fb.data[i + 1], fb.data[i + 2]]
+        }
+        fn q5(c: [u8; 3]) -> [u8; 3] {
+            [c[0] >> 3, c[1] >> 3, c[2] >> 3]
+        }
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 2);
+        g.party.clear();
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
+        pump_pc_entry(&mut g);
+        assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "the storage page");
+        // Box slot 0 carries the mon and the cursor sits *on* it — the state
+        // the scene captures (no RIGHT workaround any more).
+        g.pc_boxes[0].mons =
+            vec![firered_data::Mon::new(&g.pokedex, "CHARMANDER", 5, &["SCRATCH"])];
+        g.pc_menu.as_mut().unwrap().cursor = 0;
+        // The waveform's own clock: pin it to the step the ROM's frame shows
+        // (the anims' first frames — sheet frames 1 and 5).
+        g.pc_menu.as_mut().unwrap().storage_frame = 0;
+        let render = |g: &mut FireRedGame| {
+            let mut fb = FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::rgb(0, 0, 0),
+            );
+            g.draw(&mut fb);
+            fb
+        };
+        let fb = render(&mut g);
+        // The panel's *other* half: the 「PKMN DATA」 bar prints in bank 0's
+        // white where the backdrop's no-display half has bank 2's grey.
+        assert_eq!(px(&fb, 15, 5), [255, 255, 255], "the panel's display half");
+        // The three window lines (FONT_NORMAL at (6, 88)/(6, 102) and the level
+        // line at x 10, 14 pixels apart): the first inked pixels of each.
+        assert_eq!(px(&fb, 7, 91), [255, 255, 255], "the nickname's first ink");
+        assert_eq!(px(&fb, 10, 103), [255, 255, 255], "…the species line's");
+        // The gender symbol prints in `TEXT_COLOR_RED` — bank 3's entry 4, the
+        // blue FRLG's male symbols use — with entry 5 as its shadow.
+        assert_eq!(px(&fb, 12, 117), [123, 189, 255], "the male symbol");
+        assert_eq!(px(&fb, 32, 118), [255, 255, 255], "the level's first ink");
+        // The 64x64 front picture at (8, 16): a pixel of the mon's own art
+        // (5-bit compare — the asset keeps the PNG's 8-bit value).
+        assert_eq!(q5(px(&fb, 30, 30)), q5([255, 148, 66]), "the front picture");
+        // The waveform pair's 「on」 anims start on sheet frames 1 and 5
+        // (`ANIMCMD_FRAME(2)`/`(10)`, two tiles a frame) at (0, 5)/(63, 5).
+        assert_eq!(px(&fb, 8, 5), [82, 132, 165], "the left waveform, frame 1");
+        assert_eq!(px(&fb, 73, 6), [90, 165, 206], "…the right one, frame 5");
+        // The marking combo's all-off image at (24, 146).
+        assert_eq!(px(&fb, 26, 147), [156, 156, 156], "the marking combo");
+        // The cursor steps off the mon: everything above goes back to the
+        // backdrop's 「no display mon」 state.
+        g.pc_menu.as_mut().unwrap().cursor = 1;
+        let fb2 = render(&mut g);
+        let screen = firered_data::battle_bg::pokemon_storage_screen();
+        let at = |x: usize, y: usize| {
+            let i = (y * SCREEN_W as usize + x) * 4;
+            [screen[i], screen[i + 1], screen[i + 2]]
+        };
+        assert_eq!(px(&fb2, 15, 5), [181, 181, 181], "the no-display half is back");
+        assert_eq!(px(&fb2, 15, 5), at(15, 5), "…straight from the backdrop");
+        assert_eq!(px(&fb2, 12, 117), at(12, 117), "no gender symbol");
+        assert_eq!(px(&fb2, 30, 30), at(30, 30), "no front picture");
+        assert_eq!(px(&fb2, 8, 5), at(8, 5), "the waveform's 「off」 pair");
+        assert_eq!(px(&fb2, 26, 147), at(26, 147), "no marking combo");
     }
 
     /// M887：箱子里的怪图标照 ROM 画 —— **32x32**（不是 M346 那套 16x16 半采样），

@@ -413,6 +413,42 @@ pub fn pokemon_storage_scroll_pattern() -> &'static [u8] {
     crate::battle_gen::POKEMON_STORAGE_SCROLL_PATTERN
 }
 
+/// The PKMN DATA panel's **display-mon half** (M888): `pkmn_data.bin`'s rows
+/// 0-1 — the same 8x2 text tiles the backdrop carries, written with palette
+/// bank 0 (`interface.pal`) instead of bank 2 — a 64x16 RGBA block to blit at
+/// tile (1,0) over the backdrop's 「no display mon」 half
+/// (`TilemapUtil_SetRect(…, 0, 0, 8, 2)` while a mon is displayed,
+/// pokemon_storage_system_tasks.c:2319-2333).
+pub fn pokemon_storage_display_panel() -> &'static [u8] {
+    crate::battle_gen::POKEMON_STORAGE_DISPLAY_PANEL
+}
+
+/// The seven 16x8 waveform frames (`waveform.png`, tiles 0..13, `misc2.pal`),
+/// in anim order: 0 the left 「off」 pose and 4 the right one (the pair the
+/// backdrop carries) are what the no-display state shows
+/// (`StartSpriteAnim(sprite, i * 2)`), while a displayed mon runs
+/// `sAnim_Waveform_{Left,Right}On` — 2, 4, 6 and 10, 4, 12, eight frames a
+/// step, looping (`UpdateWaveformAnimation`, pokemon_storage_system_tasks.c:
+/// 2319-2333 and :356-380).
+pub fn pokemon_storage_waveform(frame: usize) -> &'static [u8] {
+    let blob = crate::battle_gen::POKEMON_STORAGE_WAVEFORM;
+    let frame = frame.min(6);
+    &blob[frame * 16 * 8 * 4..(frame + 1) * 16 * 8 * 4]
+}
+
+/// The marking combo's own image for a marking nibble (M888): 16 pre-composed
+/// 32x8 images, one per combination of the four marks
+/// (`graphics/misc/mon_markings.png` + `mon_markings.gbapal`, the palette
+/// `PALTAG_MARKING_COMBO` resolves to; `UpdateMonMarkingTiles` copies image
+/// `markings` into the sprite's tiles, mon_markings.c:601-604).  The storage
+/// screen draws it centered at (40, 150) (`CreateMarkingComboSprite`,
+/// pokemon_storage_system_tasks.c:2185).
+pub fn mon_markings(markings: u8) -> &'static [u8] {
+    let blob = crate::battle_gen::MON_MARKINGS;
+    let image = (markings & 0xF) as usize;
+    &blob[image * 32 * 8 * 4..(image + 1) * 32 * 8 * 4]
+}
+
 /// One 32x32 frame of the storage screen's hand cursor (`cursor.png` +
 /// `misc2.pal` = `PALTAG_MISC_2`): 0 and 1 are the two poses
 /// `sAnim_Cursor_Bouncing` alternates (30 frames each) while the hand sits

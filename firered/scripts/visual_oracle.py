@@ -76,16 +76,24 @@ Scenes (stable, NPC-free):
       typewriter finish; the sprite frames and the cursor's bob ride the
       32-frame capture window (`ANIMATED_SCENES` docks them).
 
-  pc_pokemon_storage  the storage system's own box screen (M886/M887), reached
+  pc_pokemon_storage  the storage system's own box screen (M886-M888), reached
       at the Pokémon-Center terminal: the M884 chain (counter, (11, 2), face
       the machine, six A presses) lands on the box, whose `viridian_box.ss1`
-      state carries the lab starter in box slot 0 — the box icon this scene
-      gates.  One RIGHT puts the hand on the empty slot beside it (and keeps
-      the PKMN DATA panel in its 「no display mon」 state — a mon *under* the
-      cursor swaps the panel to that mon's own copy, which is not modelled).
-      Two pieces never settle — `CB2_PokeStorage` drifts the BG3 plane half a
-      pixel a frame and the hand bounces 30 frames a pose — so the scene
-      captures a 96-frame span and the comparison docks both (ANIMATED_SCENES).
+      state carries the lab starter in box slot 0.  The cursor sits *on* that
+      mon, so the scene gates the whole display-mon state: the box icon, the
+      PKMN DATA panel's other half, the 64x64 front picture, the
+      nickname/species/gender-and-level lines, the waveform pair running its
+      「on」 anims and the marking combo.  Three clocks never settle — the BG3
+      plane drifts half a pixel a frame, the hand bounces 30 frames a pose and
+      the waveform steps every 8 — so the scene captures a 480-frame span (the
+      lcm of their 32/60/24-frame cycles) and the comparison docks them
+      (ANIMATED_SCENES).
+
+  pc_storage_empty  the same box screen with the box still empty (M888) — the
+      state `pc_pokemon_storage` itself gated before M888 moved that scene onto
+      the boxed mon: the cursor opens on box slot 0, nothing is there, so the
+      PKMN DATA panel keeps its 「no display mon」 half.  Only the plane and the
+      hand animate, so its capture window is the 96 frames the M886 scene used.
 
   evolution  the evolution cutscene's closing page (M863): the field BAG's
       RARE CANDY on a party mon one level below its evolution (the ROM drives
@@ -162,12 +170,18 @@ PC_ITEM_A_GAP = 120
 #     plane's 32x32 patch cycles in 64 frames;
 #   * the hand cursor bounces: `sAnim_Cursor_Bouncing` holds tile 0 for 30
 #     frames, then tile 16 for 30 (a fresh screen opens on that anim — only a
-#     cursor *move* starts the still one).
+#     cursor *move* starts the still one);
+#   * with a mon under the cursor the two waveform sprites run their 「on」
+#     anims, three frames of eight frames each (`sAnim_Waveform_LeftOn` /
+#     `RightOn`), so the panel's squiggles step every 8 frames too.
 #
 # Their combination therefore repeats every 480 frames, so the port captures a
 # whole span that covers every pairing (see PC_STORAGE_FRAMES): 96 frames give
 # each of the plane's phases three visits, and each phase then shows both
-# cursor poses whatever the two clocks' relative offset is.
+# cursor poses whatever the two clocks' relative offset is (M888 added the
+# waveform's 24-frame cycle to that set: with a mon under the cursor the panel
+# animates too, and 480 — the lcm of 32, 60 and 24 — is what covers all three
+# at once, see PC_STORAGE_FRAMES).
 PC_STORAGE_SCENE = "pc_pokemon_storage"
 # The ROM's own A-press chain into the storage screen (the M884/M885 probe) —
 # six presses here, not seven: the storage screen is up after the sixth, and
@@ -176,9 +190,22 @@ PC_STORAGE_SCENE = "pc_pokemon_storage"
 # that mon in box 0 slot 0.
 PC_STORAGE_A_PRESSES = 6
 PC_STORAGE_A_GAP = 200
-# The port's capture window: 96 frames (see above).
-PC_STORAGE_FRAMES = 96
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+# The M886-era state as its own scene (M888): the *empty* box — the cursor on
+# an empty slot, so the PKMN DATA panel shows its 「no display mon」 half and
+# none of the display-mon pieces are up.  It is the screen `pc_pokemon_storage`
+# used to gate before that scene moved onto the boxed mon, and its clocks are
+# only the plane and the hand (no waveform anim), so a 96-frame window covers
+# it (`PC_STORAGE_EMPTY_FRAMES`).
+PC_STORAGE_EMPTY_SCENE = "pc_storage_empty"
+PC_STORAGE_EMPTY_A_PRESSES = 7
+PC_STORAGE_EMPTY_FRAMES = 96
+# The port's capture window: 480 frames — one whole period of the three
+# clocks that run on this screen (the plane's 32-frame cycle, the hand's 60,
+# and, once a mon is under the cursor, the waveform's 24; their lcm is 480),
+# so every combination of the three appears somewhere in the window.  The
+# 96-frame window M886 used only had to cover the plane and the hand.
+PC_STORAGE_FRAMES = 480
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -413,7 +440,8 @@ ANIMATED_SCENES = {"pallet_outdoor", "double_battle", "field_dialogue",
                    "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_atoz",
                    "pokedex_habitat",
                    "field_sign", "intro_oak", "intro_pikachu", "map_banner",
-                   "naming_screen", "evolution", PC_STORAGE_SCENE}
+                   "naming_screen", "evolution", PC_STORAGE_SCENE,
+                   PC_STORAGE_EMPTY_SCENE}
 # How many phase frames a scene may capture (the comparison walks this many
 # and skips the ones the scene did not record).
 ANIMATED_FRAMES = 32
@@ -423,7 +451,8 @@ ANIMATED_FRAMES = 32
 # every 480 frames, so the capture has to span at least 3 plane cycles (96
 # frames) for every phase to be seen in both poses whatever the clocks'
 # relative offset (see PC_STORAGE_FRAMES).
-SCENE_ANIM_FRAMES = {PC_STORAGE_SCENE: PC_STORAGE_FRAMES}
+SCENE_ANIM_FRAMES = {PC_STORAGE_SCENE: PC_STORAGE_FRAMES,
+                    PC_STORAGE_EMPTY_SCENE: PC_STORAGE_EMPTY_FRAMES}
 # Scenes captured as a per-frame sequence (the page flip's own frames): each
 # frame i is compared against the ROM's frame i in order, and the worst frame
 # is what gates — the animation must line up frame by frame, not just end up
@@ -1246,10 +1275,23 @@ def rom_pc_pokemon_storage_scene_lines(state, png):
             for _ in range(PC_STORAGE_A_PRESSES)
             for x in ("hold A 4", f"wait {PC_STORAGE_A_GAP}")
         ],
-        "hold RIGHT 4", "wait 120",   # the hand off the mon, onto slot 1
         "wait 120",
         "shot " + str(png),
     ]
+
+
+def rom_pc_storage_empty_scene_lines(state, png):
+    """M886's screen as a scene of its own (M888): the plain `viridian.ss1`
+    box, seven A presses deep — the box is empty, so the seventh press (which
+    on `pc_pokemon_storage` would open the slot menu, and does not exist here)
+    is harmless, and the cursor sits on an empty slot: the PKMN DATA panel
+    keeps its 「no display mon」 half and none of the display-mon pieces are up.
+    Only the plane and the hand animate here."""
+    lines = rom_pc_pokemon_storage_scene_lines(state, png)
+    # `rom_pc_pokemon_storage_scene_lines` presses six times; the empty box
+    # wants the M884 probe's own seventh (a no-op on an empty slot).
+    lines = lines[:-2] + ["hold A 4", f"wait {PC_STORAGE_A_GAP}"] + lines[-2:]
+    return lines
 
 
 def rom_use_potion_scene_lines(state, png):
@@ -1987,9 +2029,13 @@ def rom_scene(work, shots, scene, mgba):
             work / "states" / "bedroom.ss1", png), f"rom_{scene}", mgba)
     elif scene == PC_STORAGE_SCENE:
         # The Pokémon-Center terminal on the Viridian state the `pokecenter`
-        # scene uses, plus the boxed starter the setup copies in (M886/M887).
+        # scene uses, plus the boxed starter the setup copies in (M886-M888).
         run_rom_script(work, rom_pc_pokemon_storage_scene_lines(
             work / "states" / "viridian_box.ss1", png), f"rom_{scene}", mgba)
+    elif scene == PC_STORAGE_EMPTY_SCENE:
+        # …and the same screen with the box still empty (M886's own state).
+        run_rom_script(work, rom_pc_storage_empty_scene_lines(
+            work / "states" / "viridian.ss1", png), f"rom_{scene}", mgba)
     elif scene == "pokecenter":
         run_rom_script(work, rom_pokecenter_scene_lines(
             work / "states" / "viridian.ss1", png,
@@ -2945,6 +2991,58 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                     break
                 g.tap("b")
             g.step(60)
+        if PC_STORAGE_EMPTY_SCENE in scenes:
+            # The same screen with the box still empty — M886's own state, now
+            # its own scene (M888): the cursor opens on box slot 0, which holds
+            # nothing, so the PKMN DATA panel keeps its 「no display mon」 half
+            # and none of the display-mon pieces are drawn.  Only the plane and
+            # the hand animate, hence the 96-frame window.
+            if not booted:
+                m01_boot(g)
+                booted = True
+            g.cmd(cmd="warp", map="Route4_PokemonCenter_1F", x=11, y=2)
+            g.step(20)
+            g.face("up")
+            g.step(6)
+            g.tap("a")
+            for _ in range(60):
+                if g.st().get("mode") == "pc":
+                    break
+                g.tap("a")
+            require(g.st().get("mode") == "pc",
+                    f"{PC_STORAGE_EMPTY_SCENE}: the terminal never opened")
+            g.step(70)
+            g.tap("a")               # page 0 row 0 = POKéMON STORAGE
+            for _ in range(200):
+                if g.st().get("pc_page") == 1:
+                    break
+                g.step(2)
+            require(g.st().get("pc_page") == 1,
+                    f"{PC_STORAGE_EMPTY_SCENE}: the storage page is not up "
+                    f"({g.st().get('pc_page')})")
+            # The box is empty because this block runs *before* the storage
+            # scene's `box_mon` (the port keeps one session for the scenes): if
+            # that ever flips, the frame stops matching the ROM's empty box.
+            require(len(g.st().get("party", [])) == 0,
+                    f"{PC_STORAGE_EMPTY_SCENE}: the party should stay empty")
+            g.step(20)
+            for i in range(PC_STORAGE_EMPTY_FRAMES):
+                png = shots / f"ours_{PC_STORAGE_EMPTY_SCENE}_f{i:02d}.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs.setdefault(PC_STORAGE_EMPTY_SCENE, png)
+                pngs[f"{PC_STORAGE_EMPTY_SCENE}_f{i:02d}"] = png
+                g.step(1)
+            # Leave the field the way this block found it (the same
+            # 「Continue BOX?」 dance as the storage scene).
+            for _ in range(6):
+                if g.st().get("mode") != "pc":
+                    break
+                g.tap("b")
+                g.step(30)
+                g.tap("down")
+                g.step(6)
+                g.tap("a")
+                g.step(120)
         if PC_STORAGE_SCENE in scenes:
             # The Pokémon-Center terminal (M884's `MB_PC` chain): warp onto the
             # square the ROM's drive ends on, face the machine and open the
@@ -2989,11 +3087,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             require(g.st().get("pc_page") == 1,
                     f"{PC_STORAGE_SCENE}: the storage page is not up "
                     f"({g.st().get('pc_page')})")
-            # Off the mon's own slot, exactly like the ROM side: the hand
-            # lands on the empty slot beside it.
             g.step(20)
-            g.tap("right")
-            g.step(120)
             for i in range(PC_STORAGE_FRAMES):
                 png = shots / f"ours_{PC_STORAGE_SCENE}_f{i:02d}.png"
                 g.cmd(cmd="capture_frame", path=str(png))
