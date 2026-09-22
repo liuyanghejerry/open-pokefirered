@@ -2022,6 +2022,17 @@ pub struct MoveAnim<'a> {
     pub sprites: Vec<AnimSprite>,
     visual_tasks: Vec<LiveTask>,
     sound_tasks: Vec<SoundTask>,
+    /// `gMPlayInfo_SE1` / `gMPlayInfo_SE2` (`IsSEPlaying`, src/sound.c:612-619):
+    /// the frame each player's current cue runs out of samples. The port reads
+    /// a cue's own length off the rendered SE table (`assets/sfx/index.json`'s
+    /// `samples`/`seconds` — the same 60 fps M585 gives cries); a *looping*
+    /// cue never runs out, which is what the ROM's 90-frame halt is for
+    /// (src/battle_anim.c:479-490).
+    se_until: [u32; 2],
+    /// `sSoundAnimFramesToWait`: how many `end`/`waitsound` calls have found
+    /// an SE still playing. The ROM resets it whenever the task counts are up
+    /// again and halts both players once it passes 90.
+    se_wait: u32,
     /// Every sprite/task spawned so far with its lifetime provenance — the
     /// M571 lifetime audit's input.
     pub spawn_log: Vec<SpawnRecord>,
@@ -2106,6 +2117,8 @@ impl<'a> MoveAnim<'a> {
             sprites: Vec::new(),
             visual_tasks: Vec::new(),
             sound_tasks: Vec::new(),
+            se_until: [0, 0],
+            se_wait: 0,
             spawn_log: Vec::new(),
             zero_all_defaults: false,
             zeroed: Vec::new(),
@@ -2170,6 +2183,62 @@ impl<'a> MoveAnim<'a> {
     /// does in the ROM.
     pub fn script_fade(&self) -> Option<ScriptFade> {
         self.palette_fade
+    }
+
+    /// Start one SE the way `PlaySE` / `PlaySE12WithPanning` do: on the player
+    /// its cue belongs to (`assets/sfx/index.json`'s `player` — 1 and 2 are
+    /// `gMPlayInfo_SE1`/`SE2`, the two `IsSEPlaying` watches; SE3 and the BGM
+    /// player's ids are outside it, src/sound.c:612-619) and for the cue's own
+    /// length. A *looping* cue (the low-HP beep's kind) never runs out: only
+    /// `stopsound` or the ROM's 90-frame halt ends it.
+    fn play_se(&mut self, id: i32, frame: u32) {
+        let Some(se) = firered_data::sfx::se_for(id as u16) else {
+            // A cue the converter did not render (any of the move sounds it
+            // skipped) has no length to hold the animation for and is silent
+            // in the port either way.
+            return;
+        };
+        let slot = match se.player {
+            1 => 0,
+            2 => 1,
+            _ => return,
+        };
+        let len = if se.loops {
+            u32::MAX
+        } else {
+            (se.seconds * 60.0).round() as u32
+        };
+        self.se_until[slot] = frame.saturating_add(len);
+    }
+
+    /// `IsSEPlaying()`: either player still has a cue with samples left.
+    fn se_playing(&self) -> bool {
+        self.se_until.iter().any(|&until| until > self.frame)
+    }
+
+    /// One `Cmd_end` / `Cmd_waitsound` call's decision (src/battle_anim.c:
+    /// 466-494 and :1526-1553): `true` = wait another frame with the command
+    /// re-run. `tasks_done` is the caller's own "the counts are zero" test —
+    /// `end` watches the visual tasks *and* the sound ones, `waitsound` only
+    /// the sound ones — and while they are not, the SE countdown is reset.
+    /// Once they are, a playing SE holds the script for up to 90 calls; the
+    /// 91st halts both players outright ("Wait 90 frames, then halt the sound
+    /// effect") and the command falls through the same call.
+    fn se_wait_step(&mut self, tasks_done: bool) -> bool {
+        if !tasks_done {
+            self.se_wait = 0;
+            return true;
+        }
+        if self.se_playing() {
+            self.se_wait += 1;
+            if self.se_wait <= 90 {
+                return true;
+            }
+            // m4aMPlayStop(&gMPlayInfo_SE1 / SE2).
+            self.se_until = [0, 0];
+        }
+        self.se_wait = 0;
+        false
     }
 
     /// Whether an `invisible`/`visible` argument (ANIM_ATTACKER/ANIM_TARGET)
@@ -2472,6 +2541,12 @@ impl<'a> MoveAnim<'a> {
                 None
             })
             .collect();
+        // The events a sound task just fired start their cues like any other
+        // SE (`Task_LoopAndPlaySE` / `Task_WaitAndPlaySE` call
+        // `PlaySE12WithPanning`), so the SE tail sees them too.
+        for ev in &due {
+            self.play_se(ev.song, ev.frame);
+        }
         self.sfx_log.extend(due);
         self.sound_tasks.retain(|st| !st.done());
     }
@@ -2547,16 +2622,19 @@ impl<'a> MoveAnim<'a> {
             }
             "nop" | "nop2" => self.pc += 1,
             "end" => {
-                if self.visual_tasks.is_empty()
+                // Cmd_end (src/battle_anim.c:466-500): the visual tasks and
+                // the sound ones first, then whatever SE is still playing.
+                let tasks_done = self.visual_tasks.is_empty()
                     && self.sprites.is_empty()
-                    && self.sound_tasks.is_empty()
-                {
-                    self.active = false;
-                } else {
+                    && self.sound_tasks.is_empty();
+                if self.se_wait_step(tasks_done) {
                     self.wait = 1;
+                } else {
+                    self.active = false;
                 }
             }
             "playse" => {
+                self.play_se(cmd.arg(0), self.frame);
                 self.sfx_log.push(SfxEvent {
                     frame: self.frame,
                     song: cmd.arg(0),
@@ -2565,6 +2643,7 @@ impl<'a> MoveAnim<'a> {
                 self.pc += 1;
             }
             "playsewithpan" => {
+                self.play_se(cmd.arg(0), self.frame);
                 self.sfx_log.push(SfxEvent {
                     frame: self.frame,
                     song: cmd.arg(0),
@@ -2599,6 +2678,7 @@ impl<'a> MoveAnim<'a> {
                 // Slide-pan task approximated as an immediate SE at the
                 // current pan (documented gap: the pan slide itself is not
                 // modelled).
+                self.play_se(cmd.arg(0), self.frame);
                 self.sfx_log.push(SfxEvent {
                     frame: self.frame,
                     song: cmd.arg(0),
@@ -2606,9 +2686,15 @@ impl<'a> MoveAnim<'a> {
                 });
                 self.pc += 1;
             }
+            "stopsound" => {
+                // Cmd_stopsound (src/battle_anim.c:1720-1725): both SE players
+                // are stopped outright, so an animation that asks for it can
+                // end without draining the cue (the low-HP beep's kind).
+                self.se_until = [0, 0];
+                self.pc += 1;
+            }
             "setpan"
             | "setbldcnt"
-            | "stopsound"
             | "splitbgprio"
             | "splitbgprio_all"
             | "splitbgprio_foes"
@@ -2772,10 +2858,12 @@ impl<'a> MoveAnim<'a> {
                 self.pc += 1;
             }
             "waitsound" => {
-                if self.sound_tasks.is_empty() {
-                    self.pc += 1;
-                } else {
+                // Cmd_waitsound (src/battle_anim.c:1526-1553): the *sound* task
+                // count first, then the same SE drain `end` does.
+                if self.se_wait_step(self.sound_tasks.is_empty()) {
                     self.wait = 1;
+                } else {
+                    self.pc += 1;
                 }
             }
             other => {
@@ -4162,10 +4250,10 @@ mod tests {
         // callback pointer back; the stream resumes on the next Run call:
         // delay 3 on frame T -> 3→2→1→0 across T+1..T+3, hand-back T+4,
         // execute T+5.
-        let d = db(r#"{"E":[["delay",3],["playsewithpan",100,63],["end"]]}"#);
+        let d = db(r#"{"E":[["delay",3],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 100);
-        assert_eq!(sfx, vec![(6, 100, 63)], "T=1 -> SE on T+5 = frame 6");
+        assert_eq!(sfx, vec![(6, 0, 63)], "T=1 -> SE on T+5 = frame 6");
         assert_eq!(frames, 6);
     }
 
@@ -4173,12 +4261,12 @@ mod tests {
     fn delay_zero_resumes_next_frame() {
         // delay 0 stores sAnimFramesToWait = -1, which WaitAnimFrameCount
         // treats as ready on the next frame.
-        let d = db(r#"{"E":[["delay",0],["playsewithpan",100,63],["end"]]}"#);
+        let d = db(r#"{"E":[["delay",0],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 100);
         assert_eq!(
             sfx,
-            vec![(3, 100, 63)],
+            vec![(3, 0, 63)],
             "wait=-1 hands back on T+2, runs T+3"
         );
         assert_eq!(frames, 3);
@@ -4186,36 +4274,110 @@ mod tests {
 
     #[test]
     fn loadspritegfx_blocks_the_upload_frame() {
-        let d = db(r#"{"E":[["loadspritegfx",10135],["playsewithpan",100,63],["end"]]}"#);
+        let d = db(r#"{"E":[["loadspritegfx",10135],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 100);
-        assert_eq!(sfx, vec![(4, 100, 63)], "upload frame blocks frames 2..3");
+        assert_eq!(sfx, vec![(4, 0, 63)], "upload frame blocks frames 2..3");
         assert_eq!(frames, 4);
     }
 
     #[test]
     fn loopse_pans_first_immediately_then_every_wait_plus_one() {
         // Task_LoopAndPlaySE: T, T+w+1, T+2(w+1).
-        let d = db(r#"{"E":[["loopsewithpan",200,63,10,3],["end"]]}"#);
+        let d = db(r#"{"E":[["loopsewithpan",0,63,10,3],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 200);
-        assert_eq!(sfx, vec![(1, 200, 63), (12, 200, 63), (23, 200, 63)]);
+        assert_eq!(sfx, vec![(1, 0, 63), (12, 0, 63), (23, 0, 63)]);
         assert_eq!(frames, 23, "end waits for the sound task to finish");
     }
 
     #[test]
     fn waitplayse_fires_on_wait_plus_one() {
-        let d = db(r#"{"E":[["waitplaysewithpan",200,-64,5],["end"]]}"#);
+        let d = db(r#"{"E":[["waitplaysewithpan",0,-64,5],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 200);
-        assert_eq!(sfx, vec![(7, 200, -64)]);
+        assert_eq!(sfx, vec![(7, 0, -64)]);
         assert_eq!(frames, 7);
+    }
+
+    /// M876 / `Cmd_end`'s SE tail (src/battle_anim.c:479-490): once the tasks
+    /// are done the script holds for what is left of the cue that is playing,
+    /// read off the rendered SE table (`assets/sfx/index.json` — `SE_M_JUMP_KICK`
+    /// is 0.232 s = 14 frames).  `end` re-runs the command every frame, so the
+    /// animation's total is the play's frame plus the cue's length.
+    #[test]
+    fn end_waits_the_playing_se_out() {
+        // playse id 136 = SE_M_JUMP_KICK, 14 frames.
+        let d = db(r#"{"E":[["playse",136],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let (frames, sfx) = run(&mut a, 200);
+        assert_eq!(sfx, vec![(1, 136, 0)]);
+        assert_eq!(frames, 15, "one frame of script, then the cue's 14");
+        // The same cue fired *later* drains only what is left of it: `delay 9`
+        // puts the play on frame 12, so the script ends 14 frames after that.
+        let d = db(r#"{"E":[["delay",9],["playse",136],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let (frames, _) = run(&mut a, 200);
+        assert_eq!(frames, 26, "play at 12, then its 14 frames");
+    }
+
+    /// The ROM's own halt: a cue longer than 90 frames holds the script for
+    /// exactly 90 of them and is then stopped outright
+    /// (`m4aMPlayStop(&gMPlayInfo_SE1/SE2)`).  `SE_M_EARTHQUAKE` is 3.45 s =
+    /// 207 frames — the anim ends 90 frames after the script did, not 207.
+    #[test]
+    fn a_long_se_is_halted_after_ninety_frames() {
+        let d = db(r#"{"E":[["playse",227],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let (frames, _) = run(&mut a, 400);
+        assert_eq!(frames, 91, "one frame of script, then the 90-frame halt");
+    }
+
+    /// `gAnimSoundTaskCount` and `IsSEPlaying` are two different gates and the
+    /// countdown only runs while the tasks are done: a task that outlives the
+    /// cue's first frames makes the 90-frame halt start *later*, so the anim
+    /// runs to the cue's own end instead (this is how the ROM's EARTHQUAKE
+    /// gets its 207 frames — its shake tasks live ~200, docs/regression-m876).
+    #[test]
+    fn a_running_task_restarts_the_se_countdown() {
+        // The eye sparkle lives 22 frames; the 207-frame earthquake cue runs
+        // past it, so the halt's 90 start once the sprite is gone.
+        let d = db(
+            r#"{"E":[["playse",227],["createsprite","gEyeSparkleSpriteTemplate",0,2,0,0],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let (frames, _) = run(&mut a, 400);
+        assert!(
+            frames > 91 && frames < 207,
+            "the halt is pushed past the plain 90 (got {frames})"
+        );
+        assert_eq!(frames, 112, "22 frames of sprite, then the 90-frame halt");
+    }
+
+    /// `Cmd_waitsound` (src/battle_anim.c:1526-1553) watches the *sound* task
+    /// count alone, then runs the same SE drain `end` does — so an SE fired
+    /// just before it holds the script there too, and `stopsound` is what ends
+    /// one early.
+    #[test]
+    fn waitsound_drains_the_se_and_stopsound_ends_it() {
+        // waitsound: the cue plays on frame 1 and holds the command until its
+        // 14 frames are out (so the next command runs on frame 15/16).
+        let d = db(r#"{"E":[["playse",136],["waitsound"],["playse",0],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let (frames, sfx) = run(&mut a, 200);
+        assert_eq!(sfx.len(), 2, "both plays fired: {sfx:?}");
+        assert_eq!(frames, 17, "the first cue drains, then the cue-less end");
+        // stopsound: the same cue cut short by `m4aMPlayStop` does not drain.
+        let d = db(r#"{"E":[["playse",136],["delay",1],["stopsound"],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let (frames, _) = run(&mut a, 200);
+        assert_eq!(frames, 4, "stopsound cuts the drain as m4aMPlayStop does");
     }
 
     #[test]
     fn enemy_attacker_flips_panning() {
         // BattleAnimAdjustPanning: enemy attacker + player target -> pan*-1.
-        let d = db(r#"{"E":[["playsewithpan",100,63],["end"]]}"#);
+        let d = db(r#"{"E":[["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", false, true, 0).unwrap();
         let (_, sfx) = run(&mut a, 100);
         assert_eq!(sfx[0].2, -63);
@@ -4227,38 +4389,42 @@ mod tests {
 
     #[test]
     fn call_return_and_goto() {
-        let d = db(r#"{"E":[["call","SUB"],["playsewithpan",2,63],["end"]],
-                "SUB":[["playsewithpan",1,63],["return"]]}"#);
+        // The two markers are the same cue-less id with *different pans*:
+        // M876's SE table would otherwise stretch the frame count.
+        let d = db(r#"{"E":[["call","SUB"],["playsewithpan",0,63],["end"]],
+                "SUB":[["playsewithpan",0,-64],["return"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (_, sfx) = run(&mut a, 100);
         assert_eq!(
             sfx,
-            vec![(1, 1, 63), (1, 2, 63)],
+            vec![(1, 0, -64), (1, 0, 63)],
             "same-frame call, return, continue"
         );
     }
 
     #[test]
     fn choosetwoturnanim_picks_by_turn_bit() {
-        for (turn, song) in [(0u32, 11i32), (1, 22)] {
+        // The two arms carry the same cue-less id and different pans, so the
+        // *pan* is what says which label the turn bit picked (M876).
+        for (turn, pan) in [(0u32, 63i32), (1, -64)] {
             let d = db(r#"{"E":[["choosetwoturnanim","L","R"],["end"]],
-                    "L":[["playsewithpan",11,63],["return"]],
-                    "R":[["playsewithpan",22,63],["return"]]}"#);
+                    "L":[["playsewithpan",0,63],["return"]],
+                    "R":[["playsewithpan",0,-64],["return"]]}"#);
             let mut a = MoveAnim::new(&d, "TEST", true, false, turn).unwrap();
             let (_, sfx) = run(&mut a, 100);
-            assert_eq!(sfx[0].1, song);
+            assert_eq!(sfx[0].2, pan);
         }
     }
 
     #[test]
     fn jumpargeq_reads_setarg() {
         let d = db(
-            r#"{"E":[["setarg",7,1],["jumprettrue","T"],["playsewithpan",99,63],["end"]],
-                "T":[["playsewithpan",42,63],["return"]]}"#,
+            r#"{"E":[["setarg",7,1],["jumprettrue","T"],["playsewithpan",0,63],["end"]],
+                "T":[["playsewithpan",0,63],["return"]]}"#,
         );
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (_, sfx) = run(&mut a, 100);
-        assert_eq!(sfx, vec![(1, 42, 63)]);
+        assert_eq!(sfx, vec![(1, 0, 63)]);
     }
 
     /// M872 / AnimHitSplatBasic (battle_anim_normal.c:911-919): the splat's
@@ -4282,7 +4448,7 @@ mod tests {
         {
             let d = db(&format!(
                 r#"{{"E":[["createsprite","gBasicHitSplatSpriteTemplate",0,2,0,0,1,{variant}],
-                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}}"#));
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}"#));
             let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
             let mut scales = Vec::new();
             let mut life_seen = 0;
@@ -4314,7 +4480,7 @@ mod tests {
     #[test]
     fn hit_splat_anchor_offsets_and_invert() {
         let d = db(r#"{"E":[["createsprite","gBasicHitSplatSpriteTemplate",0,2,-8,4,0,1],
-                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         a.tick();
         let sp = a.sprites().first().expect("up at once").clone();
@@ -4324,14 +4490,14 @@ mod tests {
 
         // args[2] != 0 moves it onto the target.
         let d = db(r#"{"E":[["createsprite","gBasicHitSplatSpriteTemplate",0,2,0,0,1,1],
-                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         a.tick();
         assert_eq!(a.sprites().first().unwrap().anchor_override, Some(ANIM_TARGET));
 
         // The invert template with an enemy attacker: args[1] flips.
         let d = db(r#"{"E":[["createsprite","gHandleInvertHitSplatSpriteTemplate",0,2,0,7,1,1],
-                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", false, true, 0).unwrap();
         a.tick();
         let sp = a.sprites().first().expect("up at once").clone();
@@ -4356,7 +4522,7 @@ mod tests {
         let spawns: Vec<String> = (0..6)
             .map(|_| r#"["createsprite","gRandomPosHitSplatSpriteTemplate",0,3,1,3]"#.to_string())
             .collect();
-        let d = db(&format!(r#"{{"E":[{},["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}}"#,
+        let d = db(&format!(r#"{{"E":[{},["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}"#,
                             spawns.join(",")));
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let mut seen = Vec::new();
@@ -4385,7 +4551,7 @@ mod tests {
 
         // `args[1] == 2` starts the third affine variant…
         let d = db(r#"{"E":[["createsprite","gRandomPosHitSplatSpriteTemplate",0,3,1,2],
-                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         a.tick();
         let sp = a.sprites().first().expect("up at once").clone();
@@ -4394,7 +4560,7 @@ mod tests {
         assert_eq!(sp.kind, SpriteKind::HitSplat);
         // …and -1 draws it instead (`Random() & 3` is one of the four).
         let d = db(r#"{"E":[["createsprite","gRandomPosHitSplatSpriteTemplate",0,3,0,-1],
-                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         a.tick();
         let sp = a.sprites().first().expect("up at once").clone();
@@ -4423,7 +4589,7 @@ mod tests {
         let d = db(r#"{"E":[["createsprite","gHorizontalLungeSpriteTemplate",0,2,2,2],
                               ["createsprite","gHorizontalLungeSpriteTemplate",0,2,2,2],
                               ["createsprite","gMonEdgeHitSplatSpriteTemplate",0,2,0,5,-7,1],
-                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         for _ in 0..4 {
             a.tick();
@@ -4454,16 +4620,16 @@ mod tests {
         for (timer, end) in [(0, 11), (1, 12), (8, 19)] {
             let d = db(&format!(
                 r#"{{"E":[["createsprite","gPersistHitSplatSpriteTemplate",0,2,-10,-8,1,0,{timer}],
-                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}}"#));
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}"#));
             let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
             let (frames, sfx) = run(&mut a, 100);
-            assert_eq!(sfx, vec![(end, 100, 63)], "args[4] = {timer}");
+            assert_eq!(sfx, vec![(end, 0, 63)], "args[4] = {timer}");
             assert_eq!(frames, end);
             assert!(!a.spawn_log[0].default_lifetime);
         }
         // The placement is Basic's (args[2]'s battler, args[0]/args[1]).
         let d = db(r#"{"E":[["createsprite","gPersistHitSplatSpriteTemplate",0,2,-10,-8,1,0,8],
-                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         a.tick();
         let sp = a.sprites().first().unwrap().clone();
@@ -4479,7 +4645,7 @@ mod tests {
     #[test]
     fn cross_impact_frames_and_placement() {
         let d = db(r#"{"E":[["createsprite","gCrossImpactSpriteTemplate",0,3,0,0,1,20],
-                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let mut up = Vec::new();
         for _ in 0..25 {
@@ -4515,7 +4681,7 @@ mod tests {
         // amp 64 / wave 64: the wave is a quarter turn a call, so the reported
         // x2 walks 0, 64, 0, -64 …; speed 512 = 2 px a call.
         let d = db(r#"{"E":[["createsprite","gSleepPowderParticleSpriteTemplate",1,2,-30,-22,6,512,64,64],
-                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let mut offsets = Vec::new();
         for _ in 0..8 {
@@ -4548,7 +4714,7 @@ mod tests {
 
         // A negative speed floors through the s16 shift (the ROM's `>> 8`).
         let d = db(r#"{"E":[["createsprite","gPoisonPowderParticleSpriteTemplate",1,2,0,0,4,-512,64,64],
-                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let mut ys = Vec::new();
         for _ in 0..5 {
@@ -4560,7 +4726,7 @@ mod tests {
         // The amplitude is mirrored for an enemy attacker
         // (`GetBattlerSide(gBattleAnimAttacker) ? -args[4] : args[4]`).
         let d = db(r#"{"E":[["createsprite","gStunSporeParticleSpriteTemplate",1,2,0,0,4,0,64,64],
-                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let mut player_wave = Vec::new();
         for _ in 0..4 {
@@ -4584,7 +4750,7 @@ mod tests {
     #[test]
     fn string_wrap_blinks_and_expires() {
         let d = db(r#"{"E":[["createsprite","gStringWrapSpriteTemplate",1,2,6,10],
-                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         a.species = ["CHARMANDER".to_string(), "SQUIRTLE".to_string()];
         // The expected placement, through the same helpers the machine uses:
@@ -4626,11 +4792,11 @@ mod tests {
         // hold plus the END call and the stored callback's swap, so the poll
         // covers ten frames of it.
         let d = db(
-            r#"{"E":[["createsprite","gBasicHitSplatSpriteTemplate",0,2,0,0],["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#,
+            r#"{"E":[["createsprite","gBasicHitSplatSpriteTemplate",0,2,0,0],["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#,
         );
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 100);
-        assert_eq!(sfx, vec![(11, 100, 63)], "splat spawned at 1, gone at 11");
+        assert_eq!(sfx, vec![(11, 0, 63)], "splat spawned at 1, gone at 11");
         assert_eq!(frames, 11);
     }
 
@@ -4640,7 +4806,7 @@ mod tests {
         // clears after 2*(8/2)+7 = 15 updates; the binding sprite dies on
         // its first step afterwards.
         let d = db(
-            r#"{"E":[["createsprite","gSimplePaletteBlendSpriteTemplate",0,0,0,0,0,8,0],["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#,
+            r#"{"E":[["createsprite","gSimplePaletteBlendSpriteTemplate",0,0,0,0,0,8,0],["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#,
         );
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 100);
@@ -4773,7 +4939,7 @@ mod tests {
         // Task_FadeToBg is outside gAnimVisualTaskCount: waitforvisualfinish
         // passes immediately; waitbgfadeout holds until the out-leg (T+18).
         let d = db(
-            r#"{"E":[["fadetobg",3],["waitforvisualfinish"],["playsewithpan",10,63],["waitbgfadeout"],["playsewithpan",11,63],["end"]]}"#,
+            r#"{"E":[["fadetobg",3],["waitforvisualfinish"],["playsewithpan",0,63],["waitbgfadeout"],["playsewithpan",0,63],["end"]]}"#,
         );
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 200);
@@ -4787,7 +4953,7 @@ mod tests {
         // DoHorizontalLunge(args[0]=8): 8 frames out, reversed, 8 back,
         // destroyed on the following step -> poll clears at T+18.
         let d = db(
-            r#"{"E":[["createsprite","gHorizontalLungeSpriteTemplate",0,0,8,2,0],["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#,
+            r#"{"E":[["createsprite","gHorizontalLungeSpriteTemplate",0,0,8,2,0],["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#,
         );
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 200);
@@ -4800,7 +4966,7 @@ mod tests {
         // AnimBasicFistOrFoot: WaitAnimForDuration(data[0]=args[2]=10) ->
         // destroyed on the step finding the counter 0 (T+11).
         let d = db(
-            r#"{"E":[["createsprite","gFistFootSpriteTemplate",0,2,0,0,10,1,0],["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#,
+            r#"{"E":[["createsprite","gFistFootSpriteTemplate",0,2,0,0,10,1,0],["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#,
         );
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 200);
@@ -4813,7 +4979,7 @@ mod tests {
         // delay args[1]=0, start args[2]=0, target args[3]=4: destroyed on
         // the step finding y == 4 (|4-0| frames after the init step).
         let d = db(
-            r#"{"E":[["createvisualtask","AnimTask_BlendBattleAnimPal",2,1,0,0,4,0],["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#,
+            r#"{"E":[["createvisualtask","AnimTask_BlendBattleAnimPal",2,1,0,0,4,0],["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#,
         );
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 200);
@@ -4825,11 +4991,11 @@ mod tests {
     fn instant_tasks_never_block() {
         // SetPsychicBackground decrements gAnimVisualTaskCount in its init.
         let d = db(
-            r#"{"E":[["createvisualtask","AnimTask_SetPsychicBackground",2],["playsewithpan",100,63],["end"]]}"#,
+            r#"{"E":[["createvisualtask","AnimTask_SetPsychicBackground",2],["playsewithpan",0,63],["end"]]}"#,
         );
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 100);
-        assert_eq!(sfx, vec![(1, 100, 63)], "the task is gone the same frame");
+        assert_eq!(sfx, vec![(1, 0, 63)], "the task is gone the same frame");
         assert_eq!(frames, 1);
     }
 
@@ -5048,7 +5214,7 @@ mod tests {
     /// undo-tripwire for that one port.
     fn spawn_end_frame(spawn: &str) -> u32 {
         let text = format!(
-            r#"{{"moves":{{"TEST":{{"id":1,"entry":"E"}}}},"labels":{{"E":[{spawn},["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}}}}"#
+            r#"{{"moves":{{"TEST":{{"id":1,"entry":"E"}}}},"labels":{{"E":[{spawn},["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}}}"#
         );
         let d: MoveAnimsDb = serde_json::from_str(&text).expect("test db");
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
@@ -5426,7 +5592,7 @@ mod tests {
     #[test]
     fn poison_stings_needle_flies_from_the_attacker_to_the_target() {
         let d = db(r#"{"E":[["createsprite","gLinearStingerSpriteTemplate",1,2,20,0,-8,0,20],
-                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         // The scene's own battle: a Lv5 CHARMANDER against the rival's
         // SQUIRTLE, whose picture offsets place the anchors at (72, 98) and
@@ -5474,7 +5640,7 @@ mod tests {
     #[test]
     fn water_gun_droplets_fall_from_the_target() {
         let d = db(r#"{"E":[["createsprite","gWaterGunDropletSpriteTemplate",0,2,0,-15,0,15,55],
-                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let mut path = Vec::new();
         for _ in 0..60 {
@@ -5512,7 +5678,7 @@ mod tests {
     #[test]
     fn jump_kicks_hand_and_foot_flies_onto_the_target() {
         let d = db(r#"{"E":[["createsprite","gJumpKickSpriteTemplate",0,2,-16,8,0,0,10,1,1,1],
-                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let mut path = Vec::new();
         for _ in 0..13 {
@@ -5551,7 +5717,7 @@ mod tests {
     #[test]
     fn endure_sparks_rise_for_their_anim_table() {
         let d = db(r#"{"E":[["createsprite","gEndureEnergySpriteTemplate",0,2,0,-24,26,2],
-                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let mut path = Vec::new();
         for _ in 0..27 {
@@ -5593,7 +5759,7 @@ mod tests {
         let d = db(r#"{"E":[["createsprite","gSlideMonToOffsetAndBackSpriteTemplate",0,2,0,-24,0,0,10,0],
                               ["waitforvisualfinish"],["delay",4],
                               ["createsprite","gSlideMonToOffsetAndBackSpriteTemplate",0,2,0,24,0,0,10,1],
-                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let mut xs = Vec::new();
         for _ in 0..40 {
@@ -5631,7 +5797,7 @@ mod tests {
         // callback, 25599 after the seventh — ends on 99, and that is the
         // frame SlideMonToOffsetAndBack_End puts back to 0.
         let d = db(r#"{"E":[["createsprite","gSlideMonToOffsetAndBackSpriteTemplate",0,2,0,100,0,0,7,1],
-                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
         let mut b = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let mut ys = Vec::new();
         for _ in 0..12 {
@@ -5651,7 +5817,7 @@ mod tests {
     #[test]
     fn water_guns_projectile_arcs_to_the_target() {
         let d = db(r#"{"E":[["createsprite","gWaterGunProjectileSpriteTemplate",0,2,20,0,0,0,40,-25],
-                              ["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#);
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let mut path = Vec::new();
         for _ in 0..45 {
@@ -5721,7 +5887,7 @@ mod tests {
     /// 79 steps before the trailing SE can play.
     #[test]
     fn eruption_launch_rocks_releases_seven_rocks() {
-        let text = r#"{"moves":{"TEST":{"id":1,"entry":"E"}},"labels":{"E":[["createvisualtask","AnimTask_EruptionLaunchRocks",2],["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}}"#;
+        let text = r#"{"moves":{"TEST":{"id":1,"entry":"E"}},"labels":{"E":[["createvisualtask","AnimTask_EruptionLaunchRocks",2],["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}"#;
         let d: MoveAnimsDb = serde_json::from_str(text).expect("test db");
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let mut most = 0;
@@ -5745,7 +5911,7 @@ mod tests {
     /// has lived its thirteen callbacks.
     #[test]
     fn volt_tackle_bolt_pairs_fly_until_the_last_one_dies() {
-        let text = r#"{"moves":{"TEST":{"id":1,"entry":"E"}},"labels":{"E":[["createvisualtask","AnimTask_VoltTackleBolt",5,0],["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}}"#;
+        let text = r#"{"moves":{"TEST":{"id":1,"entry":"E"}},"labels":{"E":[["createvisualtask","AnimTask_VoltTackleBolt",5,0],["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}"#;
         let d: MoveAnimsDb = serde_json::from_str(text).expect("test db");
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let mut most = 0;
