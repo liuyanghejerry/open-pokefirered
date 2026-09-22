@@ -76,11 +76,11 @@ QUICK_SKIP="oracle playthrough field_move evolution"
 
 desc_for() {
     case "$1" in
-        app_tests)  echo "firered-app 单测（0 failed 是硬要求；M889 时 1355 passed / 10 ignored）" ;;
+        app_tests)  echo "firered-app 单测（0 failed 是硬要求；M890 时 1360 passed / 10 ignored）" ;;
         data_tests) echo "firered-data 单测（0 failed 是硬要求；M862 时 313 passed）" ;;
         web_check)  echo "firered-web 编译检查" ;;
         content)    echo "内容回归（37/37）" ;;
-        oracle)     echo "视觉 oracle：全 56 场景，严格模式" ;;
+        oracle)     echo "视觉 oracle：全 57 场景，严格模式" ;;
         playthrough) echo "主线里程碑通关（13/13）" ;;
         boot)       echo "开机画面逐帧对照" ;;
         title)      echo "标题屏对照（settled/settled_single_frame 是报表，不门控）" ;;
