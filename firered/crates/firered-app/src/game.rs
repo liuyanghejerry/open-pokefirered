@@ -11519,10 +11519,14 @@ money: 3000,
                 "foe_sendout": b.foe_sendout_t,
                 // The running battle-anim script (M583): its label and how
                 // many frames it has run, so an oracle scene can shoot the
-                // same animation frame on both sides.
+                // same animation frame on both sides.  `terrain_x` is the
+                // background's own horizontal scroll while the script runs
+                // (`gBattle_BG3_X`, M877/M881) — a driver that wants the
+                // shake's extreme frame reads it instead of guessing.
                 "anim": b.move_anim.as_ref().map(|a| json!({
                     "label": a.script_label(),
                     "frame": a.frame,
+                    "terrain_x": a.terrain_x(),
                 })),
                 // The message box's current page (the battle's own text), so a
                 // scene can see *when* it is up relative to the animation
@@ -33086,10 +33090,11 @@ mod tests {
         // scene's 256-px scroll walks past (M863's finding). (200, 60) is
         // inside the platform.
         let battle_view = firered_data::BattleTerrain::Plain.image().unwrap();
+        let battle_px = battle_view.view_pixel(200, 60);
         assert_eq!(px(200, 60), at(terrain, 200, 60), "the page's own pixel");
         assert_ne!(
             px(200, 60),
-            at(battle_view.pixels, 200, 60),
+            (battle_px[0], battle_px[1], battle_px[2]),
             "the scene scrolls past the battle's own view"
         );
         let fill = firered_data::battle_bg::textbox_color(15);

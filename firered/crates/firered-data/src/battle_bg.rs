@@ -112,6 +112,38 @@ pub fn battle_terrain_image(name: &str) -> Option<&'static BattleTerrainImage> {
     BATTLE_TERRAIN_IMAGES.iter().find(|t| t.name == name)
 }
 
+/// The battle screen's width: the view inside a terrain asset.
+pub const TERRAIN_VIEW_W: usize = 240;
+
+impl BattleTerrainImage {
+    /// The asset's own left margin (M881): the battle *view* — the 240-px
+    /// screen the ROM shows at `gBattle_BG3_X = 0` — starts here, and the
+    /// pixels on either side are the map's real neighbouring columns, which a
+    /// non-zero `gBattle_BG3_X` (Earthquake's shake, `AnimTask_HorizontalShake`)
+    /// scrolls into view.
+    ///
+    /// `battle.rs`'s `blit_bg` takes the same `(width - 240) / 2`, so the two
+    /// stay in step; a renderer that draws the asset from column 0 would shift
+    /// the whole field by the margin.
+    pub fn margin(&self) -> usize {
+        self.width.saturating_sub(TERRAIN_VIEW_W) / 2
+    }
+
+    /// The RGBA of the *view-relative* pixel `(x, y)` — what the screen shows
+    /// there at scroll 0, alpha included (index-0 pixels are transparent).
+    pub fn view_pixel(&self, x: usize, y: usize) -> [u8; 4] {
+        let i = (y.min(self.height.saturating_sub(1)) * self.width
+            + (self.margin() + x).min(self.width.saturating_sub(1)))
+            * 4;
+        [
+            self.pixels[i],
+            self.pixels[i + 1],
+            self.pixels[i + 2],
+            self.pixels[i + 3],
+        ]
+    }
+}
+
 /// The evolution cutscene's own view of `BATTLE_TERRAIN_PLAIN` (M863): the
 /// scene forces that terrain on itself and sets `gBattle_BG3_X = 256`
 /// (src/evolution_scene.c:238, and `RestoreBgAfterAnim` never resets BG3), so
@@ -791,8 +823,11 @@ mod tests {
     fn every_terrain_has_a_screen() {
         for t in BattleTerrain::ALL {
             let img = t.image().unwrap_or_else(|| panic!("{t:?} has no background"));
-            assert_eq!((img.width, img.height), (240, 160), "{t:?}");
-            assert_eq!(img.pixels.len(), 240 * 160 * 4, "{t:?}");
+            // The asset is the 240-px view plus a margin on either side (M881):
+            // what the screen shows at scroll 0 is `view_pixel`.
+            assert_eq!(img.margin(), 16, "{t:?}");
+            assert_eq!((img.width, img.height), (240 + 2 * img.margin(), 160), "{t:?}");
+            assert_eq!(img.pixels.len(), img.width * img.height * 4, "{t:?}");
         }
     }
 

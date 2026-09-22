@@ -1,0 +1,7 @@
+plain_evolution: bg scroll 256 (0 px differ)
+shiny maps: 384 (384 checked against the baked fronts)
+mon coords: 440 species, 60 elevations
+small font: 512 glyphs, 512 widths
+terrains: 20  portraits: 148 (148 used by the roster)  interface elements: 12
+
+RESULT: 0 diffs — battle art matches the decompilation

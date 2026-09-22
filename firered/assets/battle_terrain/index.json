@@ -1,153 +1,144 @@
 {
-  "terrains": {
-    "grass": {
-      "file": "grass.bin",
-      "width": 240,
-      "height": 160,
-      "tiles": "grass",
-      "palette": "grass/terrain.pal"
-    },
-    "long_grass": {
-      "file": "long_grass.bin",
-      "width": 240,
-      "height": 160,
-      "tiles": "longgrass",
-      "palette": "longgrass/terrain.pal"
-    },
-    "sand": {
-      "file": "sand.bin",
-      "width": 240,
-      "height": 160,
-      "tiles": "sand",
-      "palette": "sand/terrain.pal"
-    },
-    "underwater": {
-      "file": "underwater.bin",
-      "width": 240,
-      "height": 160,
-      "tiles": "underwater",
-      "palette": "underwater/terrain.pal"
-    },
-    "water": {
-      "file": "water.bin",
-      "width": 240,
-      "height": 160,
-      "tiles": "water",
-      "palette": "water/terrain.pal"
-    },
-    "pond": {
-      "file": "pond.bin",
-      "width": 240,
-      "height": 160,
-      "tiles": "pond",
-      "palette": "pond/terrain.pal"
-    },
-    "mountain": {
-      "file": "mountain.bin",
-      "width": 240,
-      "height": 160,
-      "tiles": "mountain",
-      "palette": "mountain/terrain.pal"
-    },
-    "cave": {
-      "file": "cave.bin",
-      "width": 240,
-      "height": 160,
-      "tiles": "cave",
-      "palette": "cave/terrain.pal"
-    },
-    "building": {
-      "file": "building.bin",
-      "width": 240,
-      "height": 160,
-      "tiles": "building",
-      "palette": "building/terrain.pal"
-    },
-    "plain": {
-      "file": "plain.bin",
-      "width": 240,
-      "height": 160,
-      "tiles": "building",
-      "palette": "indoor/plain.pal"
-    },
-    "link": {
-      "file": "link.bin",
-      "width": 240,
-      "height": 160,
-      "tiles": "building",
-      "palette": "indoor/link.pal"
-    },
-    "gym": {
-      "file": "gym.bin",
-      "width": 240,
-      "height": 160,
-      "tiles": "building",
-      "palette": "indoor/gym.pal"
-    },
-    "leader": {
-      "file": "leader.bin",
-      "width": 240,
-      "height": 160,
-      "tiles": "building",
-      "palette": "indoor/leader.pal"
-    },
-    "indoor_2": {
-      "file": "indoor_2.bin",
-      "width": 240,
-      "height": 160,
-      "tiles": "indoor",
-      "palette": "indoor/2.pal"
-    },
-    "indoor_1": {
-      "file": "indoor_1.bin",
-      "width": 240,
-      "height": 160,
-      "tiles": "indoor",
-      "palette": "indoor/1.pal"
-    },
-    "lorelei": {
-      "file": "lorelei.bin",
-      "width": 240,
-      "height": 160,
-      "tiles": "indoor",
-      "palette": "indoor/lorelei.pal"
-    },
-    "bruno": {
-      "file": "bruno.bin",
-      "width": 240,
-      "height": 160,
-      "tiles": "indoor",
-      "palette": "indoor/bruno.pal"
-    },
-    "agatha": {
-      "file": "agatha.bin",
-      "width": 240,
-      "height": 160,
-      "tiles": "indoor",
-      "palette": "indoor/agatha.pal"
-    },
-    "lance": {
-      "file": "lance.bin",
-      "width": 240,
-      "height": 160,
-      "tiles": "indoor",
-      "palette": "indoor/lance.pal"
-    },
-    "champion": {
-      "file": "champion.bin",
-      "width": 240,
-      "height": 160,
-      "tiles": "indoor",
-      "palette": "indoor/champion.pal"
-    },
-    "plain_evolution": {
-      "file": "plain_evolution.bin",
-      "width": 240,
-      "height": 160,
-      "tiles": "building",
-      "palette": "indoor/plain.pal",
-      "scroll_x": 256,
-      "note": "the evolution cutscene's own view of BATTLE_TERRAIN_PLAIN: gBattle_BG3_X = 256 (src/evolution_scene.c:238), the map's second screen block"
-    }
+ "terrains": {
+  "grass": {
+   "file": "grass.bin",
+   "width": 272,
+   "height": 160,
+   "tiles": "grass",
+   "palette": "grass/terrain.pal"
+  },
+  "long_grass": {
+   "file": "long_grass.bin",
+   "width": 272,
+   "height": 160,
+   "tiles": "longgrass",
+   "palette": "longgrass/terrain.pal"
+  },
+  "sand": {
+   "file": "sand.bin",
+   "width": 272,
+   "height": 160,
+   "tiles": "sand",
+   "palette": "sand/terrain.pal"
+  },
+  "underwater": {
+   "file": "underwater.bin",
+   "width": 272,
+   "height": 160,
+   "tiles": "underwater",
+   "palette": "underwater/terrain.pal"
+  },
+  "water": {
+   "file": "water.bin",
+   "width": 272,
+   "height": 160,
+   "tiles": "water",
+   "palette": "water/terrain.pal"
+  },
+  "pond": {
+   "file": "pond.bin",
+   "width": 272,
+   "height": 160,
+   "tiles": "pond",
+   "palette": "pond/terrain.pal"
+  },
+  "mountain": {
+   "file": "mountain.bin",
+   "width": 272,
+   "height": 160,
+   "tiles": "mountain",
+   "palette": "mountain/terrain.pal"
+  },
+  "cave": {
+   "file": "cave.bin",
+   "width": 272,
+   "height": 160,
+   "tiles": "cave",
+   "palette": "cave/terrain.pal"
+  },
+  "building": {
+   "file": "building.bin",
+   "width": 272,
+   "height": 160,
+   "tiles": "building",
+   "palette": "building/terrain.pal"
+  },
+  "plain": {
+   "file": "plain.bin",
+   "width": 272,
+   "height": 160,
+   "tiles": "building",
+   "palette": "indoor/plain.pal"
+  },
+  "link": {
+   "file": "link.bin",
+   "width": 272,
+   "height": 160,
+   "tiles": "building",
+   "palette": "indoor/link.pal"
+  },
+  "gym": {
+   "file": "gym.bin",
+   "width": 272,
+   "height": 160,
+   "tiles": "building",
+   "palette": "indoor/gym.pal"
+  },
+  "leader": {
+   "file": "leader.bin",
+   "width": 272,
+   "height": 160,
+   "tiles": "building",
+   "palette": "indoor/leader.pal"
+  },
+  "indoor_2": {
+   "file": "indoor_2.bin",
+   "width": 272,
+   "height": 160,
+   "tiles": "indoor",
+   "palette": "indoor/2.pal"
+  },
+  "indoor_1": {
+   "file": "indoor_1.bin",
+   "width": 272,
+   "height": 160,
+   "tiles": "indoor",
+   "palette": "indoor/1.pal"
+  },
+  "lorelei": {
+   "file": "lorelei.bin",
+   "width": 272,
+   "height": 160,
+   "tiles": "indoor",
+   "palette": "indoor/lorelei.pal"
+  },
+  "bruno": {
+   "file": "bruno.bin",
+   "width": 272,
+   "height": 160,
+   "tiles": "indoor",
+   "palette": "indoor/bruno.pal"
+  },
+  "agatha": {
+   "file": "agatha.bin",
+   "width": 272,
+   "height": 160,
+   "tiles": "indoor",
+   "palette": "indoor/agatha.pal"
+  },
+  "lance": {
+   "file": "lance.bin",
+   "width": 272,
+   "height": 160,
+   "tiles": "indoor",
+   "palette": "indoor/lance.pal"
+  },
+  "champion": {
+   "file": "champion.bin",
+   "width": 272,
+   "height": 160,
+   "tiles": "indoor",
+   "palette": "indoor/champion.pal"
   }
+ }
 }

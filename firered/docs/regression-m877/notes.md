@@ -56,6 +56,11 @@
   图的摇晃不用改渲染代码**——`battle.rs` 早就把
   `MoveAnim::mon_sprite_offsets()` 加到两个 mon 图上了（`enemy_shake_x` /
   `player_shake_x`），血条盒**不跟着晃**（原作只写 `gBattlerSpriteIds` 的 `x2`）。
+  *（**M881 更正**：这句当时说错了两处。一是玩家背面图那半边根本没接 shake——
+  只有敌人精灵加了 `enemy_shake_x`，玩家的背面图与菜单图标都没加；二是这条摇晃要
+  **晚一帧**上屏（`x2` 等下一次 VBlank 才烘进 OAM，真机帧上地形领先 battler 一帧），
+  端口真正送到屏幕的是 `drawn_mon_sprite_offsets()` 那条通路，不是"当帧值"。
+  两处都在 M881 修掉了，见 `docs/regression-m881/notes.md` §5。）*
 * `args[0]` 为 2/3（搭档）时**什么都不创建**（原作当场销毁任务），`0/1` 只晃对应
   那一侧。
 * **`gAnimMovePower` 接上了**：`MoveAnim::move_power`，战斗在

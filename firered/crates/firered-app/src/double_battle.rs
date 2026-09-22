@@ -8292,9 +8292,12 @@ impl DoubleBattle {
     fn draw_field(&self, fb: &mut FrameBuffer) {
         let terrain = firered_data::BattleTerrain::from_id(self.terrain);
         if let Some(img) = terrain.image() {
+            // The asset's margin (M881): the view starts `margin` pixels in,
+            // the same way `battle.rs`'s `blit_bg` reads it.
+            let margin = img.margin();
             for y in 0..img.height.min(SCREEN_H as usize) {
-                for x in 0..img.width.min(SCREEN_W as usize) {
-                    let i = (y * img.width + x) * 4;
+                for x in 0..SCREEN_W as usize {
+                    let i = (y * img.width + margin + x) * 4;
                     if img.pixels[i + 3] == 0 {
                         continue;
                     }
@@ -8322,7 +8325,9 @@ impl DoubleBattle {
             })
         });
         if burst {
-            let key = terrain.image().map(|img| (img.pixels[0], img.pixels[1], img.pixels[2]));
+            let key = terrain
+                .image()
+                .map(|img| (img.view_pixel(0, 0)[0], img.view_pixel(0, 0)[1], img.view_pixel(0, 0)[2]));
             for y in 0..112u32 {
                 for x in 0..SCREEN_W as u32 {
                     let is_frame = key.is_some_and(|(r, g, b)| {
@@ -8935,16 +8940,13 @@ mod tests325 {
                     let tx = (x0 as usize + x).min(SCREEN_W as usize - 1);
                     let ty = (y0 as usize + y).min(SCREEN_H as usize - 1);
                     let o = (ty * SCREEN_W as usize + tx) * 4;
-                    let t = (ty.min(terrain.height - 1) * terrain.width
-                        + tx.min(terrain.width - 1))
-                        * 4;
-                    if terrain.pixels[t + 3] == 0 {
+                    // The asset's *view* pixel (M881): the margin's columns are
+                    // not what the screen shows at scroll 0.
+                    let t = terrain.view_pixel(tx, ty);
+                    if t[3] == 0 {
                         continue;
                     }
-                    if fb.data[o] != terrain.pixels[t]
-                        || fb.data[o + 1] != terrain.pixels[t + 1]
-                        || fb.data[o + 2] != terrain.pixels[t + 2]
-                    {
+                    if fb.data[o] != t[0] || fb.data[o + 1] != t[1] || fb.data[o + 2] != t[2] {
                         n += 1;
                     }
                 }
@@ -9426,17 +9428,12 @@ mod tests325 {
                     if ty >= 100 {
                         continue;
                     }
-                    let ti = ((ty.min(terrain.height - 1) * terrain.width
-                        + tx.min(terrain.width - 1))
-                        * 4) as usize;
                     let o = (ty * SCREEN_W as usize + tx) * 4;
-                    if terrain.pixels[ti + 3] == 0 {
+                    let t = terrain.view_pixel(tx, ty);
+                    if t[3] == 0 {
                         continue;
                     }
-                    if fb.data[o] != terrain.pixels[ti]
-                        || fb.data[o + 1] != terrain.pixels[ti + 1]
-                        || fb.data[o + 2] != terrain.pixels[ti + 2]
-                    {
+                    if fb.data[o] != t[0] || fb.data[o + 1] != t[1] || fb.data[o + 2] != t[2] {
                         n += 1;
                     }
                 }

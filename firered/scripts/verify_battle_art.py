@@ -29,6 +29,12 @@ WORKSPACE = Path(__file__).resolve().parent.parent
 ASSETS = WORKSPACE / "assets"
 DEFAULT_DECOMP_REPO = "/Users/liuyanghe02/develop/pokefirered"
 SCREEN_W, SCREEN_H = 240, 160
+# M881: the battle background assets carry a margin on either side of the view
+# (`convert.py`'s BATTLE_MARGIN): BG3 is a 64x32-tile map and the screen scrolls
+# over it, so a non-zero `gBattle_BG3_X` (Earthquake's shake) shows the map's
+# real neighbouring columns instead of a clamp.
+ASSET_MARGIN = 16
+ASSET_W = SCREEN_W + 2 * ASSET_MARGIN
 TILE = 8
 
 # src/battle_bg.c sBattleTerrainTable -> (asset name, tile dir, palette path).
@@ -64,14 +70,15 @@ def jasc(path):
     return [tuple(int(v) for v in lines[3 + i].split()) for i in range(count)]
 
 
-def compose(ref, gfx_dir, pal_rel, hofs=0):
-    """240x160 RGB of one battle background (PIL-image path).
+def compose(ref, gfx_dir, pal_rel, hofs=0, width=SCREEN_W):
+    """`width` x 160 RGB of one battle background (PIL-image path).
 
-    `hofs` is the layer's own horizontal scroll in pixels: the terrain maps are
+    `hofs` is the map column the output's left edge shows: the terrain maps are
     64x32 tiles (`gBattleBgTemplates`' BG3 screen size), so a scroll walks into
     the map's *second* screen block rather than wrapping at 240 px. The
     evolution scene runs BG3 at `gBattle_BG3_X = 256` (src/evolution_scene.c:238)
-    and its page is that view."""
+    and its page is that view; the battle assets are `ASSET_W` wide at
+    `hofs = -ASSET_MARGIN` (M881)."""
     base = ref / "graphics" / "battle_terrain" / gfx_dir
     source = Image.open(base / "terrain.png")
     sheet = source.convert("RGB")  # indices resolved later from tobytes()
@@ -90,10 +97,10 @@ def compose(ref, gfx_dir, pal_rel, hofs=0):
         tx, ty = tile % tiles_w, tile // tiles_w
         return sheet_px[(ty * TILE + gy) * source.width + tx * TILE + gx]
 
-    out = Image.new("RGB", (SCREEN_W, SCREEN_H))
+    out = Image.new("RGB", (width, SCREEN_H))
     px = out.load()
     for ty in range(SCREEN_H // TILE):
-        for tx in range(SCREEN_W // TILE):
+        for tx in range((width + TILE - 1) // TILE):
             col = (tx * TILE + hofs) // TILE
             blk, c = divmod(col, 32)
             off = (blk % blocks) * 0x800 + (ty * 32 + c % 32) * 2
@@ -102,11 +109,14 @@ def compose(ref, gfx_dir, pal_rel, hofs=0):
             colors = pal[(bank - 2) * 16 : (bank - 1) * 16] if bank >= 2 else textbox[bank * 16 : (bank + 1) * 16]
             for y in range(TILE):
                 for x in range(TILE):
-                    sx, sy = tx * TILE + x + hofs, ty * TILE + y
+                    ox = tx * TILE + x
+                    if ox >= width:
+                        break
+                    sx = ox + hofs
                     gx = TILE - 1 - sx % TILE if hf else sx % TILE
                     gy = TILE - 1 - y if vf else y
                     pi = pixel(tile, gx, gy)
-                    px[tx * TILE + x, ty * TILE + y] = colors[pi] if pi else (0, 0, 0)
+                    px[ox, ty * TILE + y] = colors[pi] if pi else (0, 0, 0)
     del sheet
     return out
 
@@ -420,10 +430,16 @@ def main():
         diffs.append(f"index.json terrain set {sorted(index)} != {known}")
     for name, gfx_dir, pal_rel in TERRAINS:
         want = (ASSETS / "battle_terrain" / f"{name}.bin").read_bytes()
-        img = compose(ref, gfx_dir, pal_rel)
+        meta = index[name]
+        width = meta["width"]
+        if width != ASSET_W or meta["height"] != SCREEN_H:
+            diffs.append(f"{name}: index.json says {width}x{meta['height']}, want {ASSET_W}x{SCREEN_H}")
+        # The whole asset, margin included: column c is map column c - 16
+        # (wrapping through the map's screen blocks).
+        img = compose(ref, gfx_dir, pal_rel, hofs=-ASSET_MARGIN, width=width)
         got = bytearray()
         for y in range(SCREEN_H):
-            for x in range(SCREEN_W):
+            for x in range(width):
                 r, g, b = img.getpixel((x, y))
                 got += bytes((r, g, b, 255))
         if bytes(got) != want:
@@ -434,7 +450,7 @@ def main():
             px = first // 4
             diffs.append(
                 f"{name}.bin: {sum(1 for i in range(0, len(want), 4) if bytes(got[i:i+3]) != want[i:i+3])} px differ"
-                f" (first at {px % SCREEN_W},{px // SCREEN_W})"
+                f" (first at {px % width},{px // width})"
             )
     # …and the same art at the layer scrolls a screen of its own displays it at.
     for name, gfx_dir, pal_rel, hofs in TERRAIN_VIEWS:
