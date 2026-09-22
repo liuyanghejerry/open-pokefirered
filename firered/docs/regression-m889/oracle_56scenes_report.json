@@ -1,0 +1,84 @@
+{
+ "calibration_ok": true,
+ "needs_review": [],
+ "strict": true,
+ "wall_seconds": 448.2,
+ "scenes": 56,
+ "menu": {
+  "pc_storage_menu": {
+   "diff_pixels": 0,
+   "diff_pct": 0.0,
+   "best_offset": [
+    0,
+    0
+   ],
+   "bbox": null,
+   "verdict": "pass"
+  },
+  "pc_storage_menu_deposit": {
+   "diff_pixels": 0,
+   "diff_pct": 0.0,
+   "best_offset": [
+    0,
+    0
+   ],
+   "bbox": null,
+   "verdict": "pass"
+  },
+  "pokecenter": {
+   "diff_pixels": 0,
+   "diff_pct": 0.0,
+   "best_offset": [
+    0,
+    0
+   ],
+   "bbox": [
+    17,
+    52,
+    63,
+    71
+   ],
+   "verdict": "pass"
+  },
+  "pc_pokemon_storage": {
+   "diff_pixels": 0,
+   "diff_pct": 0.0,
+   "best_offset": [
+    0,
+    0
+   ],
+   "bbox": null,
+   "verdict": "pass"
+  },
+  "pc_storage_empty": {
+   "diff_pixels": 0,
+   "diff_pct": 0.0,
+   "best_offset": [
+    0,
+    0
+   ],
+   "bbox": null,
+   "verdict": "pass"
+  },
+  "pc_item_storage": {
+   "diff_pixels": 0,
+   "diff_pct": 0.0,
+   "best_offset": [
+    0,
+    0
+   ],
+   "bbox": null,
+   "verdict": "pass"
+  },
+  "bedroom": {
+   "diff_pixels": 0,
+   "diff_pct": 0.0,
+   "best_offset": [
+    0,
+    0
+   ],
+   "bbox": null,
+   "verdict": "pass"
+  }
+ }
+}

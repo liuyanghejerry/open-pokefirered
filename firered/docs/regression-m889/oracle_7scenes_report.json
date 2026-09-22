@@ -1,0 +1,152 @@
+{
+  "scenes": [
+    "bedroom",
+    "pc_pokemon_storage",
+    "pc_storage_empty",
+    "pc_item_storage",
+    "pokecenter",
+    "pc_storage_menu",
+    "pc_storage_menu_deposit"
+  ],
+  "started": "2026-09-22 23:04:55",
+  "setup": {
+    "stability_diff_pixels": 0,
+    "log_tail": [
+      "f=13438 boxes_base: storage boxes at 02029380 (names 020316C0)",
+      "f=13438 put_box_mon: box 0 pos 0 pid=290A9059 at 02029380",
+      "f=13438 save /tmp/vo-m889risk/states/viridian_box.ss1"
+    ]
+  },
+  "comparisons": {
+    "bedroom": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "pc_pokemon_storage": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "phase_frame": 151,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "pc_storage_empty": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "phase_frame": 3,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "pc_item_storage": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "pokecenter": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "excluded_bands": [
+        [
+          16,
+          32,
+          64,
+          80
+        ]
+      ],
+      "excluded_diff_pixels": 0,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "pc_storage_menu": {
+      "diff_pixels": 66,
+      "diff_pct": 0.1719,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": [
+        1,
+        151,
+        14,
+        160
+      ],
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 66,
+      "diff_pct_no_exclude": 0.1719
+    },
+    "pc_storage_menu_deposit": {
+      "diff_pixels": 66,
+      "diff_pct": 0.1719,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": [
+        1,
+        151,
+        14,
+        160
+      ],
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 66,
+      "diff_pct_no_exclude": 0.1719
+    }
+  },
+  "calibration": {
+    "rom_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "ours_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "injection_detected": {
+      "diff_pixels": 64,
+      "ok": true,
+      "bbox": [
+        100,
+        70,
+        108,
+        78
+      ]
+    }
+  },
+  "calibration_ok": true,
+  "wall_seconds": 218.7,
+  "strict": true,
+  "needs_review": [],
+  "strict_ok": true
+}
