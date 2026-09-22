@@ -512,6 +512,17 @@ pub const PALETTES_FLASH_OUT: u32 = 0xFFF9_0F1C;
 /// `0xFFFF0F1C`: …and its way back.
 pub const PALETTES_FLASH_IN: u32 = 0xFFFF_0F1C;
 
+/// `IsCryFinished()` / `IsSEPlaying()` hold *past* the cue's own sample
+/// length: the m4a player keeps its track bit set while the last note's
+/// release rings out, so the ROM's gates are a little longer than
+/// `seconds × 60`.  Measured against the ROM's own frames (M878,
+/// docs/regression-m878): the evolution scene's post-evolution cry runs 43
+/// frames where the asset's length is 42, and `MUS_EVOLUTION_INTRO`'s SE
+/// holds 12 frames past its 60-frame song.  Only this scene's gates use them
+/// — the battle animations' `IsSEPlaying` (M876) is calibrated separately.
+const EVO_CRY_RELEASE: u32 = 1;
+const EVO_SE_RELEASE: u32 = 12;
+
 /// The scene's own SEs (their ids in the ROM's `gSongTable`, which
 /// `assets/sfx/index.json` carries): `PlaySE(SE_M_MEGA_KICK)` opens the
 /// spiral (evolution_graphics.c:275), `SE_M_BUBBLE_BEAM2` the arc (:316),
@@ -13617,12 +13628,16 @@ money: 3000,
         }
         // `UpdatePaletteFade`.
         ev.tick_fade();
-        // `RunTasks`: the animation's own tasks (the moving background, the
-        // sparkle creators, the silhouette cycle), then the scene's own state
-        // machine below. The spray's `Random()` draws are the animation's own
-        // stream — see `Anim::spray_rng` (the ROM shares `gRngValue` with
-        // everything else, and its state can never match the port's).
-        ev.anim.run_tasks();
+        // `RunTasks`: the scene's own state machine is the *first* task in the
+        // pass (the ROM's `Task_EvolutionScene` sits in slot 0), so it runs
+        // before the tasks it creates — `StartBgAnimation`'s two tasks and the
+        // sparkle/cycle tasks all tick in the frame they are created in
+        // (M878, measured against the ROM's own task data: `Task_AnimateBg`'s
+        // angle is already 5 at state 5's first frame). The animation's tasks
+        // run at the bottom of this function for that reason.
+        // The spray's `Random()` draws are the animation's own stream — see
+        // `Anim::spray_rng` (the ROM shares `gRngValue` with everything else,
+        // and its state can never match the port's).
         // The cancel window (`gMain.heldKeys == B_BUTTON', EVOSTATE_WAIT_CYCLE_MON_SPRITE
         // and TASK_BIT_CAN_STOP, :652-662).
         if ev.phase == EVO_WAIT_CYCLE_MON
@@ -13673,7 +13688,7 @@ money: 3000,
                     // `PlayCry_Normal(gTasks[taskId].tPreEvoSpecies, 0)` (:686).
                     self.sfx.cry(&ev.from, firered_data::cries::CryMode::Normal, 0);
                 }
-                if self.sfx.cry_busy_until().is_none() {
+                if self.sfx.cry_finished_after(EVO_CRY_RELEASE) {
                     ev.phase = EVO_INTRO_SOUND;
                     ev.t = 0;
                 }
@@ -13683,7 +13698,7 @@ money: 3000,
                     // `PlaySE(MUS_EVOLUTION_INTRO)` (:693).
                     self.sfx.play(firered_data::sfx::MUS_EVOLUTION_INTRO);
                 }
-                if self.sfx.se_busy_until().is_none() {
+                if !self.sfx.se_playing_after(EVO_SE_RELEASE) {
                     ev.phase = EVO_START_MUSIC;
                     ev.t = 0;
                 }
@@ -13705,7 +13720,10 @@ money: 3000,
                     // `StartBgAnimation(FALSE)` + `EvolutionSparkles_SpiralUpward(17)`
                     // (:709-711); the spiral's own init fades the two mon
                     // palettes to white (`BeginNormalPaletteFade(3 << 17, 10, 0, 16,
-                    // RGB_WHITE)`, evolution_graphics.c:273).
+                    // RGB_WHITE)`, evolution_graphics.c:273). The background's
+                    // own two tasks start *here* (M878) — the port used to run
+                    // them from the scene's first frame.
+                    ev.anim.bg.start_bg();
                     ev.anim.start_spiral();
                     ev.begin_fade(10, 0, 16, crate::fade::FadeColor::White, PALETTES_MON_OBJ, false);
                     self.sfx.play(SE_M_MEGA_KICK);
@@ -13807,7 +13825,7 @@ money: 3000,
                     // `PlayCry_Normal(postEvoSpecies, 0)` (:768).
                     self.sfx.cry(&ev.to, firered_data::cries::CryMode::Normal, 0);
                 }
-                if self.sfx.cry_busy_until().is_none() {
+                if self.sfx.cry_finished_after(EVO_CRY_RELEASE) {
                     ev.phase = EVO_SET_MON_EVOLVED;
                     ev.t = 0;
                 }
@@ -13837,6 +13855,10 @@ money: 3000,
             }
             _ => return false,
         }
+        // The animation's own tasks run last in the pass (the ROM's
+        // `RunTasks` order): the moving background, the sparkle creators and
+        // the silhouette cycle, all ticking in the frame their creator ran.
+        ev.anim.run_tasks();
         self.evolution_scene = Some(ev);
         true
     }
@@ -13943,7 +13965,14 @@ money: 3000,
                 // into the two OBJ banks, so both are white shapes whose sizes
                 // the cycle walks apart.
                 ev.anim.draw_sparkles(fb);
-                if !ev.anim.cycle.done || ev.anim.cycle.stopped {
+                if !ev.anim.cycle_started {
+                    // Before `CycleEvolutionMonSprite` the new form's sprite is
+                    // still `invisible = TRUE` (:287): the old form is alone on
+                    // screen, full size (M878).
+                    if let Some(icon) = icons.front_for(&ev.from, 0) {
+                        crate::evolution::draw_silhouette(fb, icon, 88, 32, 0x100);
+                    }
+                } else if !ev.anim.cycle.done {
                     if ev.anim.cycle.pre_visible {
                         if let Some(icon) = icons.front_for(&ev.from, 0) {
                             crate::evolution::draw_silhouette(
@@ -13967,6 +13996,8 @@ money: 3000,
                         }
                     }
                 } else if let Some(icon) = icons.front_for(&ev.to, 0) {
+                    // `PreEvoInvisible_PostEvoVisible_KillTask`: the new form
+                    // takes the screen at its own size (`affineMode = OFF`).
                     crate::evolution::draw_silhouette(fb, icon, 88, 32, 0x100);
                 }
             }
@@ -33084,6 +33115,50 @@ mod tests {
         assert!(g.evolution_scene.is_none(), "the page hands the field back");
     }
 
+    /// The scene's own audio gates, frame for frame (M878): the intro cry's
+    /// gate holds 43 frames, `MUS_EVOLUTION_INTRO`'s SE 73, and the
+    /// post-evolution cry 43 again.  The gate itself is what the ROM reads
+    /// (`IsCryFinished()` / `IsSEPlaying()`, holding past the samples through
+    /// the last note's release); the lengths are the live machine's own spans
+    /// (docs/regression-m878: the ROM's state 14→15 is 43 frames, and the
+    /// intro's two spans are what the port's `EVO_CRY_RELEASE` /
+    /// `EVO_SE_RELEASE` were calibrated against).
+    #[test]
+    fn evolution_audio_gates_hold_the_roms_lengths() {
+        let mut g = game_on("Route1", 10, 6);
+        let gr = firered_data::Growth::load();
+        let mut mon = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 15, &["SCRATCH"]);
+        mon.exp = gr.exp_for_level("CHARMANDER", 16) - 1;
+        g.party[0] = mon;
+        g.bag.add("RARE_CANDY", 1);
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "RARE_CANDY").unwrap();
+        let _ = g.use_bag_item_on_lead(idx);
+        assert!(g.evolution_scene.is_some(), "the candy opens the scene");
+        let idle = InputState::new();
+        let mut started: std::collections::HashMap<u8, u32> = std::collections::HashMap::new();
+        for f in 0..4000 {
+            let Some(scene) = g.evolution_scene.as_ref() else { break };
+            started.entry(scene.phase).or_insert(f);
+            if started.contains_key(&EVO_SET_MON_EVOLVED) {
+                break;
+            }
+            g.sfx.frame_tick();
+            g.tick_evolution(&idle);
+        }
+        let span = |a: u8, b: u8| started[&b] - started[&a];
+        assert_eq!(span(EVO_INTRO_MON_ANIM, EVO_INTRO_SOUND), 43, "the intro cry");
+        assert_eq!(span(EVO_INTRO_SOUND, EVO_START_MUSIC), 73, "the jingle");
+        assert_eq!(span(EVO_EVO_MON_ANIM, EVO_SET_MON_EVOLVED), 43, "the new cry");
+        // The silhouette cycle's own task (`CycleEvolutionMonSprite`) is 407
+        // ticks: sixty half-cycles of `ceil(240 / speed)` for the speeds
+        // 10..128, plus the init and the kill frame — the ROM's own length.
+        let cycle = span(EVO_CYCLE_MON, EVO_SPARKLE_CIRCLE);
+        assert!(
+            (407..=410).contains(&cycle),
+            "the cycle's own length plus the 3-frame poll: {cycle}"
+        );
+    }
+
     /// Dump the evolution cutscene frame by frame for the ROM comparison
     /// (`M864`): `cargo test -p firered-app -- --ignored evolution_anim_frame_dump`
     /// writes `port_%04u.rgba` plus a log of the states — into
@@ -33122,7 +33197,11 @@ mod tests {
                 let scene = g.evolution_scene.as_ref().unwrap();
                 g.draw_evolution(&mut fb, scene);
             }
-            std::fs::write(format!("{dir}/port_{f:04}.rgba"), &fb.data).unwrap();
+            // The frame dumps are ~150 KB each; a run that only wants the
+            // state log (`EVOLUTION_DUMP_RGBA=0`) skips them (M878).
+            if std::env::var("EVOLUTION_DUMP_RGBA").as_deref() != Ok("0") {
+                std::fs::write(format!("{dir}/port_{f:04}.rgba"), &fb.data).unwrap();
+            }
             if f == 708 {
                 let count = |fb: &FrameBuffer| {
                     fb.data
@@ -33161,8 +33240,36 @@ mod tests {
                 Some(sc) => (sc.anim.cycle.pre_matrix(), sc.anim.cycle.post_matrix()),
                 None => (0, 0),
             };
+            // M878: the moving background's own clock (the ROM's per-frame
+            // `M863_BG_TRACE` reads the same quantities off the live machine).
+            let bg = match g.evolution_scene.as_ref() {
+                Some(sc) => {
+                    let b = &sc.anim.bg;
+                    format!(
+                        "bg=(angle={},oa={},st={},ct={},ps={},nc={},cs={},paused={},task={},\
+                         ix={},iy={},ox={},oy={},p3={:04X},p6={:04X},p9={:04X})",
+                        b.angle,
+                        b.outer_angle,
+                        b.start_timer,
+                        b.cycle_timer,
+                        b.pal_stage,
+                        b.num_cycles,
+                        b.control_stage,
+                        b.paused as u8,
+                        b.palette_task as u8,
+                        b.inner.0,
+                        b.inner.1,
+                        b.outer.0,
+                        b.outer.1,
+                        b.palette[3],
+                        b.palette[6],
+                        b.palette[9]
+                    )
+                }
+                None => "bg=none".to_string(),
+            };
             log.push_str(&format!(
-                "{f} phase={phase} t={t} typed={typed} cycle=({cycle_pre},{cycle_post},{cycle_done}) sparkles={sparkles} spray={spray_t} white={white} m=({pre_m},{post_m})\n"
+                "{f} phase={phase} t={t} typed={typed} cycle=({cycle_pre},{cycle_post},{cycle_done}) sparkles={sparkles} spray={spray_t} white={white} m=({pre_m},{post_m}) {bg}\n"
             ));
             // The scene runs itself; the closing page wants a press.
             g.sfx.frame_tick();

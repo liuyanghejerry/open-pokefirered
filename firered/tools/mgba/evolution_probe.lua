@@ -52,6 +52,19 @@ local DRIVE = os.getenv("M863_DRIVE") or "candy"
 local LEVEL = tonumber(os.getenv("M863_LEVEL") or "15")
 local EXP = tonumber(os.getenv("M863_EXP") or "2035")
 local POST_A = tonumber(os.getenv("M863_POST_A") or "0")
+-- M878: dump the scene's own clock too.  `gTasks` is COMMON_DATA in IWRAM
+-- (src/task.c:7) — sixteen 0x28-byte records whose first word is a ROM
+-- callback and whose fifth byte is a 0/1 flag (the signature scan
+-- cry_probe.lua uses).  `Task_EvolutionScene`'s `data[1]` is the EVOSTATE_*
+-- number, so a per-frame dump of every active task's (index, func, data[0..3])
+-- is what measures each audio gate's real length.
+local STATES = os.getenv("M863_STATES") or "0"
+-- M878: the moving background's own clock, once a frame — BG palette 10's 16
+-- colours (what `Task_UpdateBgPalette` walks), the two layers' scroll
+-- registers (what `Task_AnimateBg` writes) and the two silhouette OAM
+-- matrices 30/31 (`SetOamMatrix`, i.e. `0x10000 / tPreEvoScale`).  This is
+-- what lines the port's `MovingBg` / `Silhouette` clocks up with the ROM's.
+local BG_TRACE = os.getenv("M863_BG_TRACE") or "0"
 
 local PARTY_SLOT0 = 0x02024284
 local GSPRITES = 0x02020284
@@ -182,6 +195,35 @@ local function hold(name, n, gap)
                                    read16(PARTY_SLOT0 + 0x58))))
 end
 
+local function find_tasks()
+  for o = 0, 0x8000 - 0x28 * 16, 4 do
+    local ok = true
+    for i = 0, 15 do
+      local a = 0x03000000 + o + i * 0x28
+      local f = read32(a)
+      if not (f >= 0x08000000 and f < 0x0A000000) then ok = false break end
+      local act = read8(a + 4)
+      if act ~= 0 and act ~= 1 then ok = false break end
+    end
+    if ok then return 0x03000000 + o end
+  end
+  return nil
+end
+
+local function dump_tasks(base)
+  local parts = {}
+  for i = 0, 15 do
+    local a = base + i * 0x28
+    if read8(a + 4) == 1 then
+      parts[#parts + 1] = string.format(
+        "%d:%08X|%d,%d,%d,%d", i, read32(a),
+        s16(read16(a + 0x08)), s16(read16(a + 0x0A)),
+        s16(read16(a + 0x0C)), s16(read16(a + 0x0E)))
+    end
+  end
+  return table.concat(parts, " ")
+end
+
 local function dump_slots()
   local parts = {}
   for i = 0, 63 do
@@ -208,10 +250,26 @@ local function dump_slots()
 end
 
 local function status()
-  return string.format(
+  local line = string.format(
     "lv=%d hp=%d/%d | sprites: %s",
     read8(PARTY_SLOT0 + 0x54), read16(PARTY_SLOT0 + 0x56),
     read16(PARTY_SLOT0 + 0x58), dump_slots())
+  if BG_TRACE == "1" then
+    local cols = {}
+    for i = 0, 15 do
+      cols[#cols + 1] = string.format("%04X", read16(0x05000000 + 10 * 32 + i * 2))
+    end
+    -- mGBA's read16 on the I/O block returns the high byte only (measured,
+    -- see `M863_CHARS`), so the scroll registers come in as two 8-bit reads.
+    local function reg(a) return read8(a) | (read8(a + 1) << 8) end
+    -- OAM's affine area: 0x07000400 + matrix * 32, PA at +0 and PD at +6.
+    local function mat(n) return read8(0x07000400 + n * 32) | (read8(0x07000401 + n * 32) << 8) end
+    line = line .. string.format(
+      " | pal10=%s bg1=%d,%d bg2=%d,%d m30=%d m31=%d",
+      table.concat(cols, ""), reg(0x04000014), reg(0x04000016),
+      reg(0x04000018), reg(0x0400001A), mat(30), mat(31))
+  end
+  return line
 end
 
 -- The page's own hardware state: the BG registers, the terrain's palette and
@@ -258,7 +316,10 @@ if STATE ~= "" then
     hold("A", 4, 90)          -- USE -> the party chooser
     hold("A", 4, 300)         -- slot 0: "grew to LV. 16!" + fanfare
     for _ = 1, POST_A do
-      hold("A", 4, 240)       -- the level-up pages, then the scene's presses
+      -- M878: the gap between the presses.  The default 240 lets each page
+      -- play out; a small one burns through them so the dump can start before
+      -- the cutscene itself (the scene's own states are timed, not A-gated).
+      hold("A", 4, tonumber(os.getenv("M863_POST_GAP") or "240"))
     end
   end
   if os.getenv("M863_DUMP") == "1" then
@@ -309,8 +370,15 @@ if STATE ~= "" then
 end
 
 if FROM > 0 then frames(FROM) end
+local TASKS = nil
+if STATES == "1" then
+  TASKS = find_tasks()
+  emit(string.format("gTasks %08X", TASKS or 0))
+end
 for i = 1, FRAMES do
-  emit(status())
+  local line = status()
+  if TASKS then line = line .. " | tasks: " .. dump_tasks(TASKS) end
+  emit(line)
   take_shot()
   emu:runFrame()
 end

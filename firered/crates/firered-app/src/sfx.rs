@@ -314,6 +314,25 @@ impl SfxBus {
         (self.cry_free_at > self.frame).then_some(self.cry_free_at)
     }
 
+    /// `IsCryFinished()` as the evolution scene reads it (M878): the ROM's cry
+    /// player keeps its track bit set while the last note's *release* rings, so
+    /// the gate opens `release` frames after the samples are done — a measured
+    /// tail, not `cry_busy_until`'s bare length.
+    pub fn cry_finished_after(&self, release: u32) -> bool {
+        self.cry_free_at.saturating_add(release) <= self.frame
+    }
+
+    /// `IsSEPlaying()` with the same release tail (M878): true while any SE
+    /// player is inside its cue's samples *or* the `release` frames after them.
+    pub fn se_playing_after(&self, release: u32) -> bool {
+        self.players.iter().any(|slot| {
+            matches!(
+                slot.source,
+                Some(SfxSource::PlaySe | SfxSource::PannedSe | SfxSource::LoopSe)
+            ) && slot.free_at.saturating_add(release) > self.frame
+        })
+    }
+
     /// The latest `free_at` among the players whose last request matches
     /// `want` — `None` when none of them is still busy.
     fn busy_until(&self, want: impl Fn(SfxSource) -> bool) -> Option<u32> {
@@ -1007,6 +1026,50 @@ mod tests {
         assert_eq!(e.source, SfxSource::Cry);
         assert_eq!(e.id, NO_CRY);
         assert_eq!(e.name, "UNKNOWN_SPECIES");
+    }
+
+    /// `MUS_EVOLUTION_INTRO`'s own SE id — the evolution scene's own cue.
+    fn evolution_intro_id() -> u16 {
+        firered_data::sfx::MUS_EVOLUTION_INTRO
+    }
+
+    /// The two gates the evolution scene reads (M878): `IsCryFinished()` and
+    /// `IsSEPlaying()` hold *past* the cue's samples, the way the ROM's m4a
+    /// player keeps its track bit set through the last note's release.  The
+    /// release tail is the scene's own measured constant
+    /// (docs/regression-m878): one frame for a cry, twelve for the jingle.
+    #[test]
+    fn evolution_gates_hold_past_the_samples() {
+        use firered_data::cries::CryMode;
+        let mut bus = SfxBus::new();
+        bus.cry("CHARMANDER", CryMode::Normal, 0);
+        let free = bus.cry_busy_until().expect("the cry's own length");
+        for _ in 0..free {
+            bus.frame_tick();
+        }
+        assert_eq!(bus.frame(), free, "the samples are done");
+        assert!(bus.cry_finished_after(0), "the bare length is over");
+        assert!(!bus.cry_finished_after(1), "the release still holds the gate");
+        bus.frame_tick();
+        assert!(bus.cry_finished_after(1), "one frame of release later");
+
+        let mut bus = SfxBus::new();
+        bus.play(evolution_intro_id());
+        let free = bus.se_busy_until().expect("the jingle's own length");
+        for _ in 0..free {
+            bus.frame_tick();
+        }
+        assert!(bus.se_playing_after(12), "the release still holds the gate");
+        for _ in 0..11 {
+            bus.frame_tick();
+        }
+        assert!(bus.se_playing_after(12), "one frame short of the tail");
+        bus.frame_tick();
+        assert!(
+            !bus.se_playing_after(12),
+            "the gate opens exactly at samples + release"
+        );
+        assert!(bus.se_busy_until().is_none(), "the bare length is long over");
     }
 
     /// `FadeOutBGM`/`FadeInBGM` are not sound requests: they never enter the
