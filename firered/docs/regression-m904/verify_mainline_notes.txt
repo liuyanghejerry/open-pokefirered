@@ -1,0 +1,7 @@
+# 主线收尾复核（M904）：最终树 md5 34e2e833e1876d8d6e94fc638d234640
+# 1) 八场 oracle（主线自跑）：exit 0，{"bedroom": 0, "intro_guide_turn": 0, "intro_guide_handoff": 0, "intro_handoff": 0, "intro_typing": 0, "intro_pikachu": 0, "intro_gender": 6, "intro_oak": 0}，strict_ok=True，needs_review=[]
+#    intro_guide_turn 46 帧逐帧 0 px（excluded=None：dock 已去掉）；intro_guide_handoff 120 帧逐帧 0 px（excluded=None）
+# 2) menu 那一档（主线自跑）：verdict=pass，handover rom_x=1891 ours_x=1889 worst_frame_diff=0
+# 3) 单测（主线在最终树重跑）：firered-app 1385 passed / 0 failed / 10 ignored；firered-data 313
+# 4) 全量电池是这一片自己跑的（battery.log：21 阶段 / 34 分 19 秒 / exit 0，oracle 67 场景严格模式）
+#    —— 主线抽了其中两个最关键的档（八场 oracle、menu）在**冻结的同一棵树**上复跑，读数一致。

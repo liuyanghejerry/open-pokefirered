@@ -1,0 +1,1 @@
+a29363d738ac3e587921cf997ee70cef  crates/firered-app/src/game.rs  (M904 baseline, before the change)

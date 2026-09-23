@@ -1,0 +1,232 @@
+{
+  "oracle_commit": "5fda11b",
+  "oracle_repository": "pret/pokefirered (local reference checkout /Users/liuyanghe02/develop/pokefirered)",
+  "engine_commit": "121f9b8c9b09ca7ecc0745e757179962e6c9726b",
+  "calibration": false,
+  "setup": "fresh headless overworld, documented debug setup (warp/give_item/set_money), real-input navigation and interaction",
+  "wall_seconds": 62.169,
+  "results": [
+    {
+      "id": "ss-anne-departs-after-hm01",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 18.894
+    },
+    {
+      "id": "ss-anne-cabin-items",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 2.381
+    },
+    {
+      "id": "route5-daycare-deposit-steps-withdraw",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.604
+    },
+    {
+      "id": "every-ingame-trade-swaps-the-requested-mon",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 2.678
+    },
+    {
+      "id": "pallet-npc-dialogue-parity",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.309
+    },
+    {
+      "id": "viridian-city-sign-parity",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.304
+    },
+    {
+      "id": "viridian-itemball-potion-once-reload",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 1.231
+    },
+    {
+      "id": "route2-itemball-ether-stack-merge-reload",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 1.219
+    },
+    {
+      "id": "full-bag-pickup-leaves-the-ball",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.367
+    },
+    {
+      "id": "mart-buy-potion-and-insufficient-funds",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.41
+    },
+    {
+      "id": "league-endgame-ladder",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 11.38
+    },
+    {
+      "id": "warden-hm04-gold-teeth-chain",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.343
+    },
+    {
+      "id": "cinnabar-gym-quiz-door",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.698
+    },
+    {
+      "id": "vermilion-gym-trash-can-puzzle",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 2.028
+    },
+    {
+      "id": "trainer-tower-single-floor",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 2.662
+    },
+    {
+      "id": "mt-ember-braille-slab",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.323
+    },
+    {
+      "id": "pewter-nidoran-call",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.335
+    },
+    {
+      "id": "bike-shop-flag-branch",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.496
+    },
+    {
+      "id": "credits-cutscene",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 1.966
+    },
+    {
+      "id": "route1-ledge-hop",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.283
+    },
+    {
+      "id": "route1-clerk-sample-potion",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.908
+    },
+    {
+      "id": "route14-twins-double-battle",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.71
+    },
+    {
+      "id": "game-corner-prize-counters",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.684
+    },
+    {
+      "id": "game-corner-coin-counter",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.615
+    },
+    {
+      "id": "pewter-fatman-famechecker-page",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.337
+    },
+    {
+      "id": "mt-moon-famechecker-page",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.312
+    },
+    {
+      "id": "flag-driven-object-visibility",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.296
+    },
+    {
+      "id": "cut-tree-grows-back-with-the-map",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.431
+    },
+    {
+      "id": "party-menu-cut-runs-the-field-move",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.951
+    },
+    {
+      "id": "party-menu-teleport-goes-back-to-the-heal-spot",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.617
+    },
+    {
+      "id": "party-menu-surf-carries-the-player-onto-the-water",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 1.22
+    },
+    {
+      "id": "party-menu-fly-opens-the-map",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.991
+    },
+    {
+      "id": "bedroom-pc-flickers-on-and-opens-the-storage",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.315
+    },
+    {
+      "id": "school-blackboard-grid-menu",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.433
+    },
+    {
+      "id": "berry-crush-rankings-screen",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.309
+    },
+    {
+      "id": "fishing-old-rod-cast-and-hook",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 3.769
+    },
+    {
+      "id": "cycling-road-gate-forces-the-bike",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.34
+    }
+  ]
+}
