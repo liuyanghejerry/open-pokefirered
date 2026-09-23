@@ -69,7 +69,7 @@ bash scripts/battery.sh --out /tmp/mine --rom-sav /tmp/m851b/rom.sav
 
 | id | 门控 |
 |---|---|
-| `app_tests` / `data_tests` | `cargo test -p firered-app --lib`(1364 passed)/ `-p firered-data --lib`(313 passed) |
+| `app_tests` / `data_tests` | `cargo test -p firered-app --lib`(1371 passed)/ `-p firered-data --lib`(313 passed) |
 | `web_check` | `cargo check -p firered-web` |
 | `content` | `content_regression.py`(37/37) |
 | `oracle` | `visual_oracle.py` **全 58 场景**、严格模式 |

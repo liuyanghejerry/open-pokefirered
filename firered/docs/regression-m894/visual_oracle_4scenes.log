@@ -1,0 +1,9 @@
+[setup] driving the ROM new-game intro + the Oak-lab chain (one-time, ~30s)...
+[setup] done, stability diff 0px
+[compare] bedroom: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_move_anim_sting: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_move_anim_jumpkick: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_move_anim_fissure: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[calibration] running...
+Report: /tmp/m894-oracle/report.json
+EXIT=0

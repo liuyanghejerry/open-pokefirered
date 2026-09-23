@@ -1,7 +1,7 @@
 {
   "meta": {
     "definition": "model_share = (frames - no_default_frames) / frames, where no_default_frames runs the same script with every fallback lifetime zeroed; per-template covered_frames zeroes that one fallback only",
-    "fallback_names": 364,
+    "fallback_names": 357,
     "model_dominated_gt50": 3,
     "moves_total": 356,
     "purpose": "how much of each move's planned duration is owned by the declared default lifetimes (un-ported sprite/task callbacks)"
@@ -13,13 +13,6 @@
       "model_share": 0.432,
       "move": "CAMOUFLAGE",
       "no_default_frames": 63
-    },
-    {
-      "frames": 250,
-      "model_frames": 46,
-      "model_share": 0.184,
-      "move": "COSMIC_POWER",
-      "no_default_frames": 204
     },
     {
       "frames": 149,
@@ -36,20 +29,6 @@
       "no_default_frames": 79
     },
     {
-      "frames": 224,
-      "model_frames": 39,
-      "model_share": 0.174,
-      "move": "VOLT_TACKLE",
-      "no_default_frames": 185
-    },
-    {
-      "frames": 191,
-      "model_frames": 39,
-      "model_share": 0.204,
-      "move": "WISH",
-      "no_default_frames": 152
-    },
-    {
       "frames": 190,
       "model_frames": 35,
       "model_share": 0.184,
@@ -62,6 +41,13 @@
       "model_share": 0.544,
       "move": "PAY_DAY",
       "no_default_frames": 26
+    },
+    {
+      "frames": 250,
+      "model_frames": 30,
+      "model_share": 0.12,
+      "move": "COSMIC_POWER",
+      "no_default_frames": 220
     },
     {
       "frames": 69,
@@ -183,13 +169,6 @@
       "no_default_frames": 54
     },
     {
-      "frames": 143,
-      "model_frames": 24,
-      "model_share": 0.168,
-      "move": "MAGNITUDE",
-      "no_default_frames": 119
-    },
-    {
       "frames": 205,
       "model_frames": 24,
       "model_share": 0.117,
@@ -223,13 +202,6 @@
       "model_share": 0.48,
       "move": "RAZOR_WIND",
       "no_default_frames": 26
-    },
-    {
-      "frames": 73,
-      "model_frames": 24,
-      "model_share": 0.329,
-      "move": "REST",
-      "no_default_frames": 49
     },
     {
       "frames": 167,
@@ -281,13 +253,6 @@
       "no_default_frames": 56
     },
     {
-      "frames": 90,
-      "model_frames": 24,
-      "model_share": 0.267,
-      "move": "SLUDGE",
-      "no_default_frames": 66
-    },
-    {
       "frames": 115,
       "model_frames": 24,
       "model_share": 0.209,
@@ -314,13 +279,6 @@
       "model_share": 0.171,
       "move": "WILL_O_WISP",
       "no_default_frames": 116
-    },
-    {
-      "frames": 171,
-      "model_frames": 24,
-      "model_share": 0.14,
-      "move": "YAWN",
-      "no_default_frames": 147
     },
     {
       "frames": 95,
@@ -463,18 +421,18 @@
       "no_default_frames": 104
     },
     {
-      "frames": 193,
-      "model_frames": 15,
-      "model_share": 0.078,
-      "move": "REFRESH",
-      "no_default_frames": 178
-    },
-    {
       "frames": 49,
       "model_frames": 15,
       "model_share": 0.306,
       "move": "SUPERSONIC",
       "no_default_frames": 34
+    },
+    {
+      "frames": 255,
+      "model_frames": 15,
+      "model_share": 0.059,
+      "move": "VOLT_TACKLE",
+      "no_default_frames": 240
     },
     {
       "frames": 76,
@@ -1625,6 +1583,13 @@
       "no_default_frames": 73
     },
     {
+      "frames": 118,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "MAGNITUDE",
+      "no_default_frames": 118
+    },
+    {
       "frames": 164,
       "model_frames": 0,
       "model_share": 0.0,
@@ -1947,6 +1912,20 @@
       "no_default_frames": 76
     },
     {
+      "frames": 229,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "REFRESH",
+      "no_default_frames": 229
+    },
+    {
+      "frames": 108,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "REST",
+      "no_default_frames": 108
+    },
+    {
       "frames": 76,
       "model_frames": 0,
       "model_share": 0.0,
@@ -2106,6 +2085,13 @@
       "model_share": 0.0,
       "move": "SLEEP_POWDER",
       "no_default_frames": 192
+    },
+    {
+      "frames": 105,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "SLUDGE",
+      "no_default_frames": 105
     },
     {
       "frames": 163,
@@ -2493,34 +2479,34 @@
       "no_default_frames": 75
     },
     {
+      "frames": 266,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "WISH",
+      "no_default_frames": 266
+    },
+    {
       "frames": 37,
       "model_frames": 0,
       "model_share": 0.0,
       "move": "WRAP",
       "no_default_frames": 37
+    },
+    {
+      "frames": 211,
+      "model_frames": 0,
+      "model_share": 0.0,
+      "move": "YAWN",
+      "no_default_frames": 211
     }
   ],
   "templates": [
-    {
-      "covered_frames": 30,
-      "kind": "sprite",
-      "moves_touched": 2,
-      "name": "gGrantingStarsSpriteTemplate",
-      "spawns": 8
-    },
     {
       "covered_frames": 24,
       "kind": "task",
       "moves_touched": 1,
       "name": "AnimTask_AirCutterProjectile",
       "spawns": 1
-    },
-    {
-      "covered_frames": 24,
-      "kind": "task",
-      "moves_touched": 1,
-      "name": "AnimTask_BlendNonAttackerPalettes",
-      "spawns": 2
     },
     {
       "covered_frames": 24,
@@ -2555,13 +2541,6 @@
       "kind": "task",
       "moves_touched": 1,
       "name": "AnimTask_GlareEyeDots",
-      "spawns": 1
-    },
-    {
-      "covered_frames": 24,
-      "kind": "task",
-      "moves_touched": 1,
-      "name": "AnimTask_IsPowerOver99",
       "spawns": 1
     },
     {
@@ -2738,41 +2717,6 @@
       "moves_touched": 1,
       "name": "gSharpenSphereSpriteTemplate",
       "spawns": 1
-    },
-    {
-      "covered_frames": 24,
-      "kind": "sprite",
-      "moves_touched": 1,
-      "name": "gSleepLetterZSpriteTemplate",
-      "spawns": 3
-    },
-    {
-      "covered_frames": 24,
-      "kind": "sprite",
-      "moves_touched": 1,
-      "name": "gSludgeProjectileSpriteTemplate",
-      "spawns": 11
-    },
-    {
-      "covered_frames": 24,
-      "kind": "sprite",
-      "moves_touched": 1,
-      "name": "gVoltTackleOrbSlideSpriteTemplate",
-      "spawns": 1
-    },
-    {
-      "covered_frames": 24,
-      "kind": "sprite",
-      "moves_touched": 1,
-      "name": "gWishStarSpriteTemplate",
-      "spawns": 1
-    },
-    {
-      "covered_frames": 24,
-      "kind": "sprite",
-      "moves_touched": 1,
-      "name": "gYawnCloudSpriteTemplate",
-      "spawns": 3
     },
     {
       "covered_frames": 23,
@@ -3088,6 +3032,13 @@
       "moves_touched": 1,
       "name": "gFallingCoinSpriteTemplate",
       "spawns": 1
+    },
+    {
+      "covered_frames": 6,
+      "kind": "task",
+      "moves_touched": 1,
+      "name": "AnimTask_BlendNonAttackerPalettes",
+      "spawns": 2
     },
     {
       "covered_frames": 6,

@@ -404,6 +404,11 @@ pub struct AnimSprite {
     /// like `AnimTranslateStinger` sets a fixed rotation through
     /// `TrySetSpriteRotScale` instead).
     pub affine: Option<AffineAnim>,
+    /// Whether `Cmd_createsprite` made this sprite, i.e. whether it added one
+    /// to `gAnimVisualTaskCount`.  A sprite a *callback* or task made with
+    /// `CreateSpriteAndAnimate` never does — `AnimWishStar_Step`'s mini
+    /// twinkling stars — so `waitforvisualfinish`/`end` cannot see them.
+    counted: bool,
 }
 
 /// One entry of the spawn log the lifetime audit reads (M571): what was
@@ -776,11 +781,19 @@ struct AnimCtx<'a> {
     /// Where the script's attacker / target live in `battlers`.
     attacker_slot: usize,
     target_slot: usize,
+    /// The global `Random()` stream, shared with the script side: a sprite
+    /// callback that draws random numbers moves the same LCG the scripts do.
+    rng: &'a mut u32,
 }
 
 impl AnimCtx<'_> {
     fn fade_active(&self) -> bool {
         self.fade.as_ref().is_some_and(|f| f.active())
+    }
+
+    /// `Random()` — see `lcg_random`.
+    fn random(&mut self) -> i32 {
+        lcg_random(self.rng)
     }
 
     /// The anchor a script-side id names (ANIM_ATTACKER / ANIM_TARGET).
@@ -993,6 +1006,27 @@ impl ArcFlight {
     }
 }
 
+/// C's integer division on s16 sprite data: it truncates toward zero, where
+/// Rust's `/` floors.  `AnimSleepLetterZ_Step`'s `data[4] / 10` is the ported
+/// caller (a foe attacker's Z walks `data[4]` down through the negatives).
+fn div_trunc(a: i32, b: i32) -> i32 {
+    let q = a.abs() / b.abs();
+    if (a < 0) == (b < 0) {
+        q
+    } else {
+        -q
+    }
+}
+
+/// `Random()` (src/random.c:10-14): the global LCG's high halfword.  Both the
+/// script side (`MoveAnim::random`) and the sprite callbacks (`AnimMiniTwinkling
+/// Star`'s two draws) take it from the same stream, so the state is shared —
+/// `AnimCtx::random` reaches the same word.
+fn lcg_random(state: &mut u32) -> i32 {
+    *state = state.wrapping_mul(1_103_515_245).wrapping_add(24_691);
+    ((*state >> 16) & 0xFFFF) as i32
+}
+
 /// `InitAnimLinearTranslation`'s `u16 xDelta = abs(x) << 8; xDelta /= speed;`
 /// then `if (movingLeft) xDelta |= 1` (battle_anim_mons.c:994-1008) — both
 /// truncations matter, the low bit is the direction, not precision.
@@ -1190,6 +1224,154 @@ enum SpriteMachine {
         hidden: bool,
         init: (i16, i16),
     },
+    /// `TranslateSpriteLinearFixedPoint` (battle_anim_mons.c:576-590) with the
+    /// state `AnimGrantingStars` leaves it (battle_anim_effects_1.c:4159-4171):
+    /// the star walks by a *constant* per-call delta — the delta came from
+    /// args[3]/args[4] into `data[1]`/`data[2]` (eighths of a pixel), so Cosmic
+    /// Power's two stars (`…, 0, 0, 32, 60`) only rise 1px every eight calls —
+    /// for `data[0]` = args[5] calls.  The call that finds the counter empty
+    /// installs the destroy `AnimGrantingStars` stored in `data[6]` and the one
+    /// after it runs: the sprite is on screen for one more call, the same
+    /// two-call tail `LinearFlight` has.
+    LinearFixedPoint {
+        /// data[0]: the calls left before the stored callback is installed.
+        left: i32,
+        /// data[1]/data[2]: the per-call deltas (s16, like the ROM's `data[]`).
+        vx: i32,
+        vy: i32,
+        /// data[3]/data[4]: the sub-pixel accumulators.
+        acc_x: i32,
+        acc_y: i32,
+        swapped: bool,
+        x2: i32,
+        y2: i32,
+        init: (i16, i16),
+    },
+    /// `AnimVoltTackleOrbSlide` / `_Step` (battle_anim_electric.c:900-926): Volt
+    /// Tackle's orb lands on the attacker (`BATTLER_COORD_X_2` /
+    /// `Y_PIC_OFFSET`) and grows in place — `case 0`'s `++data[1] > 40` — and
+    /// then slides `data[7]` = ±16px a call (the attacker's *own mon sprite*
+    /// slides with it, which the port carries as the anchor's `x2`), destroyed
+    /// the call `(u16)(x + 80) > 400`: the player's orb leaves the right edge at
+    /// +320, a foe's the left at -80.
+    VoltOrbSlide {
+        /// data[0]: 0 while the orb grows, 1 while it slides.
+        state: i32,
+        /// data[1]: the growth's counter.
+        gate: i32,
+        /// data[7]: the slide's step, negative for a foe attacker.
+        step: i32,
+        /// The orb's live x, starting on the attacker's `X_2`.
+        x: i32,
+        /// That starting x — the anchor the renderer adds to the sprite's own
+        /// offsets, so the drift is measured from here.
+        start_x: i32,
+    },
+    /// `AnimSleepLetterZ` / `_Step` (battle_anim_effects_1.c:4242-4273): REST's
+    /// letter Z is planted on the attacker (args[0] to the right for a player
+    /// attacker, to the left for a foe's, args[1] down) and drifts: `y2 =
+    /// -(data[0] / 40)` with `data[0]` accumulating `data[1]` = 1, 2, 3 … a call
+    /// (the Z rises, ever faster) and `x2 = data[4] / 10` with `data[4]` taking
+    /// `data[3] * 2` a call — +1 for a player attacker, -1 for a foe's, whose
+    /// copy also starts the mirrored affine anim.  `++data[1] > 60` destroys
+    /// the sprite on its 61st call.
+    SleepLetterZ {
+        /// data[0]: the rise accumulator (the call numbers' own run-sum).
+        rise: i32,
+        /// data[1]: the call counter.
+        age: i32,
+        /// data[3]: +1 (player attacker) or -1 (foe), the drift's direction.
+        drift: i32,
+        /// data[4]: the drift accumulator.
+        acc: i32,
+        x2: i32,
+        y2: i32,
+        /// `SetSpriteCoordsToAnimAttackerCoords` + args[0]/args[1]: the anchor
+        /// offset the two of them leave (args[0] flips for a foe attacker).
+        init: (i16, i16),
+    },
+    /// `AnimYawnCloud` / `_Step` (battle_anim_effects_3.c:3459-3486) over its
+    /// two position helpers (:3441-3457): the cloud starts on the *attacker*
+    /// and walks to the *target* — the spot `Cmd_createsprite` planted it on —
+    /// over a fixed 64 calls with `x`/`y` read back from the sixteenths-of-a-
+    /// pixel accumulators, while `y2 = Sin(angle, 8)` waves it (`angle =
+    /// data[0] * 8 & 0xFF`, an eight-pixel wave with a 32-call period).  Past
+    /// its 58th call it flashes: every second call bumps `data[2]`, sets
+    /// `invisible = data[2] & 1`, and the call that takes it past 3 destroys
+    /// the sprite.
+    YawnCloud {
+        /// data[0]: the call counter.
+        age: i32,
+        /// data[1]: the two-call gate the flash runs on.
+        flash: i32,
+        /// data[2]: the flash counter.
+        count: i32,
+        /// data[4]/data[5]: the position accumulators (1/16 px).
+        acc_x: i32,
+        acc_y: i32,
+        /// data[6]/data[7]: the per-call steps (`(dest - start) << 4 / 64`).
+        step_x: i32,
+        step_y: i32,
+        /// `sprite->x` / `y` as `UpdateYawnCloudPosition` leaves them.
+        x: i32,
+        y: i32,
+        y2: i32,
+        hidden: bool,
+        /// `InitYawnCloudPosition`'s startX/startY (the attacker's own coords),
+        /// the origin the renderer's anchor-relative placement is measured from.
+        start: (i16, i16),
+        /// The anchor-relative placement that start leaves (`start` minus the
+        /// anchor the sprite renders from).
+        init: (i16, i16),
+    },
+    /// `AnimWishStar` / `_Step` (battle_anim_effects_3.c:2077-2113): the star
+    /// enters from the edge *opposite* the attacker — `x = -16` for a foe
+    /// attacker, `DISPLAY_WIDTH + 16` for the player's — at y = 0, then flies
+    /// by `data[0] += 72` → `x2 = ∓(data[0] >> 4)` and `data[1] += 16` →
+    /// `y2 += data[1] >> 8`, dropping a mini twinkling star every third call,
+    /// and dies once `x + x2 + 32` leaves the screen.  That test is on a `u32`,
+    /// so the player's star — whose `x2` walks *past* the left edge — is
+    /// destroyed the call the sum goes negative, while a foe's crosses
+    /// `DISPLAY_WIDTH + 64` the ordinary way.
+    WishStar {
+        /// data[0]: the x accumulator (72 a call).
+        acc_x: i32,
+        /// data[1]: the y accumulator (16 a call).
+        acc_y: i32,
+        /// data[2]: the call counter (a mini star every third).
+        age: i32,
+        x2: i32,
+        y2: i32,
+        /// The sprite's own absolute x/y (`AnimWishStar`'s edge, and 0).
+        x: i32,
+        y: i32,
+        /// A foe attacker's star walks `x2` *positive* (in from the left
+        /// edge); the player's walks it negative, in from the right one.
+        mirrored: bool,
+        /// What the mini stars are born from: this sprite's own anchor-relative
+        /// placement, its side, and its sheet tag.
+        init: (i16, i16),
+        side: i32,
+        tag: i32,
+    },
+    /// `AnimMiniTwinklingStar` / `_Step` (battle_anim_effects_3.c:2115-2160):
+    /// the starlets `AnimWishStar_Step` drops every third call.  Their init
+    /// draws one of the gold-stars sheet's two 8x8 bottom tiles (`oam.tileNum
+    /// += 4`, or 5 unless `Random() & 3 == 0`) and sets `y2` to `Random() & 7`,
+    /// negated when that is above 3; the step blinks them every second call for
+    /// their first 30, flips the blink the other way through 30-60, and
+    /// `DestroySprite` — not `DestroyAnimSprite`: `CreateSpriteAndAnimate` never
+    /// counted them in `gAnimVisualTaskCount` — ends it on the 61st call.
+    MiniStar {
+        /// data[0]: the call counter.
+        age: i32,
+        /// data[1]: the blink's own counter.
+        blink: i32,
+        hidden: bool,
+        /// The `Random() & 7` (negated above 3) `AnimMiniTwinklingStar` parks
+        /// in `sprite->y2`.
+        y2: i32,
+    },
 }
 
 impl SpriteMachine {
@@ -1364,6 +1546,190 @@ impl SpriteMachine {
                 *age += 1;
                 *age != 51
             }
+            SpriteMachine::LinearFixedPoint {
+                left,
+                vx,
+                vy,
+                acc_x,
+                acc_y,
+                swapped,
+                x2,
+                y2,
+                ..
+            } => {
+                if *left > 0 {
+                    *left -= 1;
+                    // `data[3] += data[1]` on s16 fields, then `>> 8`: the
+                    // accumulators wrap like the ROM's own `data[]`.
+                    *acc_x = (*acc_x as i16).wrapping_add(*vx as i16) as i32;
+                    *acc_y = (*acc_y as i16).wrapping_add(*vy as i16) as i32;
+                    *x2 = *acc_x >> 8;
+                    *y2 = *acc_y >> 8;
+                    true
+                } else if !*swapped {
+                    // SetCallbackToStoredInData6 — the stored destroy runs on
+                    // the next call, so this one keeps the sprite up.
+                    *swapped = true;
+                    true
+                } else {
+                    false
+                }
+            }
+            SpriteMachine::VoltOrbSlide {
+                state,
+                gate,
+                step,
+                x,
+                ..
+            } => match *state {
+                0 => {
+                    *gate += 1;
+                    if *gate > 40 {
+                        *state += 1;
+                    }
+                    true
+                }
+                _ => {
+                    *x += *step;
+                    ctx.anchor_mut(ANIM_ATTACKER).x2 += *step;
+                    // `(u16)(sprite->x + 80) > 400`: the sum is truncated to a
+                    // u16 *before* the compare, so a foe's orb, whose x runs
+                    // negative, trips it on the wrap like the player's does on
+                    // the far edge.
+                    ((*x + 80) as u16) <= 400
+                }
+            },
+            SpriteMachine::SleepLetterZ {
+                rise,
+                age,
+                drift,
+                acc,
+                x2,
+                y2,
+                ..
+            } => {
+                // The ROM assigns both offsets from the state as it stands and
+                // only then advances it, and the divisions truncate toward zero
+                // (C's `/`, unlike Rust's `/` for negatives — `drift` is -1 for
+                // a foe attacker's Z).
+                *y2 = -div_trunc(*rise, 0x28);
+                *x2 = div_trunc(*acc, 10);
+                *acc += *drift * 2;
+                *rise += *age;
+                *age += 1;
+                *age <= 60
+            }
+            SpriteMachine::YawnCloud {
+                age,
+                flash,
+                count,
+                acc_x,
+                acc_y,
+                step_x,
+                step_y,
+                x,
+                y,
+                y2,
+                hidden,
+                ..
+            } => {
+                *age += 1;
+                let angle = (*age * 8) & 0xFF;
+                *acc_x = (*acc_x as i16).wrapping_add(*step_x as i16) as i32;
+                *acc_y = (*acc_y as i16).wrapping_add(*step_y as i16) as i32;
+                *x = *acc_x >> 4;
+                *y = *acc_y >> 4;
+                *y2 = firered_data::trig::sin_scaled(angle as u8, 8);
+                if *age > 58 {
+                    *flash += 1;
+                    if *flash > 1 {
+                        *flash = 0;
+                        *count += 1;
+                        *hidden = *count & 1 == 1;
+                        if *count > 3 {
+                            return false;
+                        }
+                    }
+                }
+                true
+            }
+            SpriteMachine::WishStar {
+                acc_x,
+                acc_y,
+                age,
+                x2,
+                y2,
+                x,
+                y,
+                mirrored,
+                init,
+                side,
+                tag,
+            } => {
+                *acc_x += 72;
+                *x2 = if *mirrored { *acc_x >> 4 } else { -(*acc_x >> 4) };
+                *acc_y += 16;
+                *y2 = (*y2 as i16).wrapping_add((*acc_y >> 8) as i16) as i32;
+                *age += 1;
+                if *age % 3 == 0 {
+                    // CreateSpriteAndAnimate(&gMiniTwinklingStarSpriteTemplate,
+                    // x + x2, y + y2, subpriority + 1) — the starlet is drawn
+                    // from the same anchor as this sprite, so its own
+                    // placement is this one's plus the drift.
+                    let rand = ctx.random() & 3;
+                    let mut y_jitter = ctx.random() & 7;
+                    if y_jitter > 3 {
+                        y_jitter = -y_jitter;
+                    }
+                    ctx.spawned.push(AnimSprite {
+                        template: "gMiniTwinklingStarSpriteTemplate".to_string(),
+                        kind: SpriteKind::Particle,
+                        side: *side,
+                        x: init.0 + *x2 as i16,
+                        y: init.1 + *y2 as i16,
+                        anchor_override: None,
+                        tag: *tag,
+                        // `oam.tileNum += 4`, or 5 unless `Random() & 3 == 0`
+                        // drew the first of the sheet's two 8x8 bottom tiles.
+                        variant: usize::from(rand != 0),
+                        flip: (false, false),
+                        age: 0,
+                        machine: SpriteMachine::MiniStar {
+                            age: 0,
+                            blink: 0,
+                            hidden: false,
+                            y2: y_jitter,
+                        },
+                        default_lifetime: false,
+                        affine: None,
+                        // `CreateSpriteAndAnimate` adds nothing to
+                        // `gAnimVisualTaskCount`, so no `waitforvisualfinish`
+                        // can see the starlets.
+                        counted: false,
+                    });
+                }
+                (*x + *x2 + 32) as u32 <= (DISPLAY_WIDTH + 64) as u32
+            }
+            SpriteMachine::MiniStar { age, blink, hidden, .. } => {
+                *age += 1;
+                if *age < 30 {
+                    *blink += 1;
+                    if *blink == 2 {
+                        *hidden = !*hidden;
+                        *blink = 0;
+                    }
+                } else {
+                    if *blink == 2 {
+                        *hidden = false;
+                    }
+                    if *blink == 3 {
+                        *hidden = true;
+                        *blink = -1;
+                    }
+                    *blink += 1;
+                }
+                *age <= 60
+            }
             SpriteMachine::Fixed { total, age } => {
                 *age += 1;
                 *age < *total
@@ -1471,6 +1837,10 @@ impl SpriteMachine {
             SpriteMachine::SplatAffine { init, .. } => Some(*init),
             SpriteMachine::CrossImpact { init, .. } => Some(*init),
             SpriteMachine::StringWrap { init, .. } => Some(*init),
+            SpriteMachine::LinearFixedPoint { init, .. } => Some(*init),
+            SpriteMachine::SleepLetterZ { init, .. } => Some(*init),
+            SpriteMachine::YawnCloud { init, .. } => Some(*init),
+            SpriteMachine::WishStar { init, .. } => Some(*init),
             _ => None,
         }
     }
@@ -1593,6 +1963,11 @@ fn spawn_eruption_rocks(ctx: &mut AnimCtx, attacker_is_player: bool) {
             machine: SpriteMachine::EruptionRock(rock),
             default_lifetime: false,
             affine: None,
+            // The ROM makes these with `CreateSprite`, not `Cmd_createsprite`,
+            // so they add nothing to `gAnimVisualTaskCount` — the port keeps
+            // counting them because their spawning task's own live-rock counter
+            // holds the very same `waitforvisualfinish` out (M894 notes §6).
+            counted: true,
         });
     }
 }
@@ -1625,6 +2000,8 @@ fn create_volt_tackle_bolt(
         machine: SpriteMachine::VoltBolt { left: 13 },
         default_lifetime: false,
         affine: None,
+        // See the eruption rocks above: the spawning task holds the wait.
+        counted: true,
     });
     *phase += sign;
     if *phase < 0 {
@@ -2509,7 +2886,12 @@ impl<'a> MoveAnim<'a> {
     /// the ROM keeps them in `gSprites` all the same — so the lifetime and the
     /// `waitforvisualfinish` count do not change.
     pub fn sprite_hidden(sp: &AnimSprite) -> bool {
-        matches!(&sp.machine, SpriteMachine::StringWrap { hidden: true, .. })
+        matches!(
+            &sp.machine,
+            SpriteMachine::StringWrap { hidden: true, .. }
+                | SpriteMachine::YawnCloud { hidden: true, .. }
+                | SpriteMachine::MiniStar { hidden: true, .. }
+        )
     }
 
     /// The running script's label (the move's own, e.g. `Move_SCRATCH`).
@@ -2563,6 +2945,15 @@ impl<'a> MoveAnim<'a> {
         &self.sprites
     }
 
+    /// `gAnimVisualTaskCount`'s sprite half: whether any sprite on screen is
+    /// one `Cmd_createsprite` made.  A sprite a *callback* made with
+    /// `CreateSpriteAndAnimate` — `AnimWishStar_Step`'s mini twinkling stars —
+    /// is in `gSprites` but never in the count, so `waitforvisualfinish` and
+    /// `end` cannot see it.
+    fn counted_sprite_alive(&self) -> bool {
+        self.sprites.iter().any(|sp| sp.counted)
+    }
+
     /// `sprite->x2` / `y2` as the sprite's own callback left them: several
     /// templates drift away from their anchor (`AnimRoarNoiseLine_Step`
     /// accumulates in data[6..7], the music notes and the flying sand keep
@@ -2574,6 +2965,18 @@ impl<'a> MoveAnim<'a> {
             SpriteMachine::Endure { dy, .. } => (0, *dy),
             SpriteMachine::SplatAffine { jitter, .. } => (jitter.0 as i32, jitter.1 as i32),
             SpriteMachine::PowderParticle { x2, y2, .. } => (*x2, *y2),
+            SpriteMachine::LinearFixedPoint { x2, y2, .. } => (*x2, *y2),
+            SpriteMachine::SleepLetterZ { x2, y2, .. } => (*x2, *y2),
+            SpriteMachine::WishStar { x2, y2, .. } => (*x2, *y2),
+            SpriteMachine::MiniStar { y2, .. } => (0, *y2),
+            // The orb walks its own absolute x (the sprite's `x` is the
+            // attacker's `X_2`, i.e. the anchor the renderer adds).
+            SpriteMachine::VoltOrbSlide { x, start_x, .. } => (*x - *start_x, 0),
+            // `UpdateYawnCloudPosition` writes `sprite->x`/`y` outright, on top
+            // of the wave's own `y2`.
+            SpriteMachine::YawnCloud { x, y, y2, start, .. } => {
+                (*x - start.0 as i32, *y - start.1 as i32 + *y2)
+            }
             SpriteMachine::LinearFlight(flight) | SpriteMachine::ArcFlight(ArcFlight { flight, .. }) => {
                 (flight.x2, flight.y2)
             }
@@ -2693,6 +3096,7 @@ impl<'a> MoveAnim<'a> {
         let mut battlers = self.battlers;
         let mut spawned: Vec<AnimSprite> = Vec::new();
         let mut awaited = self.awaited;
+        let mut rng = self.rng;
         {
             let mut ctx = AnimCtx {
                 fade: &mut fade,
@@ -2702,6 +3106,7 @@ impl<'a> MoveAnim<'a> {
                 awaited: &mut awaited,
                 attacker_slot,
                 target_slot,
+                rng: &mut rng,
             };
             self.sprites.retain_mut(|s| {
                 // The callback runs first and sees the affine runner's flag as
@@ -2749,6 +3154,7 @@ impl<'a> MoveAnim<'a> {
         self.hw_fade = hw_fade;
         self.battlers = battlers;
         self.awaited = awaited;
+        self.rng = rng;
         // Sprites a task created this frame first step next frame.
         self.sprites.append(&mut spawned);
 
@@ -2818,7 +3224,7 @@ impl<'a> MoveAnim<'a> {
                 self.pc += 1;
             }
             "waitforvisualfinish" => {
-                if self.visual_tasks.is_empty() && self.sprites.is_empty() {
+                if self.visual_tasks.is_empty() && !self.counted_sprite_alive() {
                     self.pc += 1;
                     self.wait = 0;
                 } else {
@@ -2857,7 +3263,7 @@ impl<'a> MoveAnim<'a> {
                 // Cmd_end (src/battle_anim.c:466-500): the visual tasks and
                 // the sound ones first, then whatever SE is still playing.
                 let tasks_done = self.visual_tasks.is_empty()
-                    && self.sprites.is_empty()
+                    && !self.counted_sprite_alive()
                     && self.sound_tasks.is_empty();
                 if self.se_wait_step(tasks_done) {
                     self.wait = 1;
@@ -3208,6 +3614,21 @@ impl<'a> MoveAnim<'a> {
                     ANIM_TARGET
                 })
             }
+            // `AnimGrantingStars` only overrides the createsprite placement when
+            // args[2] is 0, and then it is the attacker's own coords
+            // (battle_anim_effects_1.c:4159-4161).
+            "gGrantingStarsSpriteTemplate" => Some(if argv.get(2) == Some(&0) {
+                ANIM_ATTACKER
+            } else {
+                ANIM_TARGET
+            }),
+            // The two callbacks below always place their sprite on the
+            // *attacker* whatever side the script named: `AnimVoltTackleOrbSlide`
+            // (`GetBattlerSpriteCoord(gBattleAnimAttacker, …)`) and
+            // `AnimSludgeProjectile` (`InitSpritePosToAnimAttacker`).
+            "gVoltTackleOrbSlideSpriteTemplate" | "gSludgeProjectileSpriteTemplate" => {
+                Some(ANIM_ATTACKER)
+            }
             _ => match kind {
                 // AnimSpriteOnMonPos (the hit splats, gScratchSpriteTemplate …)
                 // picks its mon from args[2]: 0 = the attacker, anything else the
@@ -3220,7 +3641,7 @@ impl<'a> MoveAnim<'a> {
                 _ => None,
             },
         };
-        let machine = self.sprite_machine(&template, &argv);
+        let machine = self.sprite_machine(&template, &argv, anchor_override.unwrap_or(side));
         // The init callbacks that re-place their sprite leave the argv behind:
         // `sprite->x` is what both the flight and the renderer start from.
         let (init_x, init_y) = machine.init_offsets().unwrap_or((
@@ -3254,8 +3675,18 @@ impl<'a> MoveAnim<'a> {
         );
         // `AnimHitSplatRandom`'s variant is `args[1]` (already drawn when it was
         // -1, `sprite_machine` leaves it in `last_sprite_variant`); the other
-        // four take `args[3]`.
-        let splat_index = if template == "gRandomPosHitSplatSpriteTemplate" {
+        // four take `args[3]`.  Three more templates start on a variant their
+        // *own* init callback picked with `StartSpriteAffineAnim` —
+        // `AnimYawnCloud` (args[0]), `AnimVoltTackleOrbSlide` (1) and
+        // `AnimSleepLetterZ` (1 for a foe attacker's copy) — and leave it in
+        // the same field.
+        let init_variant = matches!(
+            template.as_str(),
+            "gYawnCloudSpriteTemplate"
+                | "gVoltTackleOrbSlideSpriteTemplate"
+                | "gSleepLetterZSpriteTemplate"
+        );
+        let splat_index = if template == "gRandomPosHitSplatSpriteTemplate" || init_variant {
             self.last_sprite_variant
         } else {
             argv.get(3).copied().unwrap_or(0).max(0) as usize
@@ -3264,7 +3695,7 @@ impl<'a> MoveAnim<'a> {
             .template(&template)
             .and_then(|t| t.affine.as_ref())
             .and_then(|a| {
-                let index = if splat {
+                let index = if splat || init_variant {
                     splat_index.min(a.variants.len().saturating_sub(1))
                 } else {
                     0
@@ -3290,6 +3721,7 @@ impl<'a> MoveAnim<'a> {
             machine,
             default_lifetime,
             affine,
+            counted: true,
         });
         // The decomp loads gBattleAnimArgs with the sprite's argv before
         // creating it; later jumpargeq reads see the same pollution.
@@ -3304,8 +3736,7 @@ impl<'a> MoveAnim<'a> {
     /// `Random() % 48 - 24` land in `[-24, 23]` (`AnimHitSplatRandom`'s own
     /// jitter).
     fn random(&mut self) -> i32 {
-        self.rng = self.rng.wrapping_mul(1_103_515_245).wrapping_add(24_691);
-        ((self.rng >> 16) & 0xFFFF) as i32
+        lcg_random(&mut self.rng)
     }
 
     /// SetAnimSpriteInitialXOffset (battle_anim_mons.c:735-757): a positive
@@ -3325,8 +3756,11 @@ impl<'a> MoveAnim<'a> {
     /// Sprite destroy-decision machine by decomp template callback, driven
     /// by the spawn argv (gBattleAnimArgs); unported templates fall back to
     /// the declared default lifetimes and set `last_sprite_default` so the
-    /// caller can log them for the M571 audit.
-    fn sprite_machine(&mut self, template: &str, argv: &[i32]) -> SpriteMachine {
+    /// caller can log them for the M571 audit.  `side` is the anchor the
+    /// renderer will hang the sprite on (`anchor_override` included), which the
+    /// callbacks that place a sprite in *absolute* screen coordinates need to
+    /// turn that placement back into an anchor-relative one.
+    fn sprite_machine(&mut self, template: &str, argv: &[i32], side: i32) -> SpriteMachine {
         let arg = |i: usize| argv.get(i).copied().unwrap_or(0);
         self.last_sprite_default = false;
         self.last_sprite_variant = 0;
@@ -3884,6 +4318,168 @@ impl<'a> MoveAnim<'a> {
                     y2: 0,
                     left: 14,
                 }
+            }
+            // AnimGrantingStars (battle_anim_effects_1.c:4159-4171): the star
+            // is moved to the *attacker's* own coords unless args[2] says
+            // otherwise (`SetSpriteCoordsToAnimAttackerCoords`), takes args[0]
+            // through `SetAnimSpriteInitialXOffset` and args[1] down, and then
+            // walks `TranslateSpriteLinearFixedPoint` for `data[0]` = args[5]
+            // calls with data[1]/data[2] = args[3]/args[4] (Cosmic Power's two
+            // stars pass 0/32: they only rise) into the stored
+            // `DestroyAnimSprite`.
+            "gGrantingStarsSpriteTemplate" => {
+                let x0 = self.initial_x_offset(arg(0));
+                let (vx, vy) = (arg(3), arg(4));
+                let left = arg(5);
+                // The creation frame's own `AnimateSprites` visit runs the
+                // first of those calls (the init callback left
+                // `TranslateSpriteLinearFixedPoint` installed and data[0] is
+                // one shorter for it): folded in here, like `spawned`.
+                let moved = left > 0;
+                SpriteMachine::LinearFixedPoint {
+                    left: if moved { left - 1 } else { 0 },
+                    vx,
+                    vy,
+                    acc_x: if moved { vx } else { 0 },
+                    acc_y: if moved { vy } else { 0 },
+                    swapped: !moved,
+                    x2: if moved { vx >> 8 } else { 0 },
+                    y2: if moved { vy >> 8 } else { 0 },
+                    init: (x0 as i16, arg(1) as i16),
+                }
+            }
+            // AnimVoltTackleOrbSlide (battle_anim_electric.c:900-926): the orb
+            // lands on the attacker's own coords, starts the sheet's second
+            // affine anim and grows for 41 calls before sliding ±16px a call.
+            "gVoltTackleOrbSlideSpriteTemplate" => {
+                let start_x = self.anchor(ANIM_ATTACKER).coord_x();
+                self.last_sprite_variant = 1; // StartSpriteAffineAnim(sprite, 1)
+                SpriteMachine::VoltOrbSlide {
+                    state: 0,
+                    // The creation frame's own `AnimateSprites` visit is the
+                    // first of the 41 growth calls: folded in.
+                    gate: 1,
+                    step: if self.attacker_is_player { 16 } else { -16 },
+                    x: start_x,
+                    start_x,
+                }
+            }
+            // AnimSleepLetterZ (battle_anim_effects_1.c:4242-4273): the Z sits
+            // on the attacker — args[0] to the right for a player attacker and
+            // to the left for a foe's, args[1] down — with `data[3]` = ±1 the
+            // drift's direction; a foe's copy also starts the mirrored affine
+            // anim.  The creation frame's own call is the first of the 61
+            // (data[0] += data[1] with data[1] still 0, so only the drift
+            // accumulator moves): folded in.
+            "gSleepLetterZSpriteTemplate" => {
+                let (x0, drift) = if self.attacker_is_player {
+                    (arg(0), 1)
+                } else {
+                    (-arg(0), -1)
+                };
+                if !self.attacker_is_player {
+                    self.last_sprite_variant = 1;
+                }
+                SpriteMachine::SleepLetterZ {
+                    rise: 0,
+                    age: 1,
+                    drift,
+                    acc: drift * 2,
+                    x2: 0,
+                    y2: 0,
+                    init: (x0 as i16, arg(1) as i16),
+                }
+            }
+            // AnimYawnCloud (battle_anim_effects_3.c:3459-3486): the cloud
+            // starts on the *attacker* and walks to the *target* — where
+            // `Cmd_createsprite` planted it — over 64 calls, args[0] picking
+            // the affine anim.  The creation frame's own call is the first of
+            // the 66 (`data[0]` reads 1 from then on): folded in.
+            "gYawnCloudSpriteTemplate" => {
+                let start = (
+                    self.anchor(ANIM_ATTACKER).coord_x(),
+                    self.pic_offset_y_side(ANIM_ATTACKER),
+                );
+                let dest = (
+                    self.anchor(side).coord_x(),
+                    self.pic_offset_y_side(side),
+                );
+                self.last_sprite_variant = arg(0).clamp(0, 2) as usize;
+                let step_x = ((dest.0 - start.0) << 4) / 64;
+                let step_y = ((dest.1 - start.1) << 4) / 64;
+                let acc_x = (start.0 << 4) + step_x;
+                let acc_y = (start.1 << 4) + step_y;
+                SpriteMachine::YawnCloud {
+                    age: 1,
+                    flash: 0,
+                    count: 0,
+                    acc_x,
+                    acc_y,
+                    step_x,
+                    step_y,
+                    x: acc_x >> 4,
+                    y: acc_y >> 4,
+                    y2: firered_data::trig::sin_scaled(8, 8),
+                    hidden: false,
+                    start: (start.0 as i16, start.1 as i16),
+                    init: (
+                        (start.0 - self.anchor(side).coord_x()) as i16,
+                        (start.1 - self.pic_offset_y_side(side)) as i16,
+                    ),
+                }
+            }
+            // AnimWishStar (battle_anim_effects_3.c:2077-2113): the star enters
+            // from the screen edge *opposite* the attacker at y = 0 — absolute
+            // coordinates, so the placement the renderer wants is that edge
+            // minus the anchor it hangs the sprite on.  The creation frame's own
+            // call is the first of the 65/68 (`age` reads 1, `x2` one step in):
+            // folded in, and no mini star falls on it (`age % 3 != 0`).
+            "gWishStarSpriteTemplate" => {
+                let mirrored = !self.attacker_is_player;
+                let x = if mirrored { -16 } else { DISPLAY_WIDTH + 16 };
+                let cx = self.anchor(side).coord_x();
+                let cy = self.pic_offset_y_side(side);
+                SpriteMachine::WishStar {
+                    acc_x: 72,
+                    acc_y: 16,
+                    age: 1,
+                    x2: if mirrored { 72 >> 4 } else { -(72 >> 4) },
+                    y2: 0,
+                    x,
+                    y: 0,
+                    mirrored,
+                    init: ((x - cx) as i16, -cy as i16),
+                    side,
+                    tag: self.cur_tag,
+                }
+            }
+            // AnimSludgeProjectile (battle_anim_poison.c:187-205): Sludge's
+            // blob leaves the *attacker* — args[0]/args[1] through
+            // `InitSpritePosToAnimAttacker(sprite, 1)`, so that battler's own
+            // X_2/Y_PIC_OFFSET, whatever side the script's createsprite named —
+            // for the target's own centre, at args[2] frames a flight and
+            // arcing by `data[5]` = -30 (upward): `InitAnimArcTranslation` +
+            // `TranslateAnimHorizontalArc`, the pair AnimThrowProjectile drives.
+            // args[3] == 0 also asks for the sheet's *third* animation
+            // (`StartSpriteAnim(sprite, 2)`) — a table the ROM's template
+            // overruns, the port keeps the first variant.
+            "gSludgeProjectileSpriteTemplate" => {
+                let x0 = self.initial_x_offset(arg(0));
+                let start = (
+                    self.anchor(ANIM_ATTACKER).coord_x() + x0,
+                    self.pic_offset_y_side(ANIM_ATTACKER) + arg(1),
+                );
+                let dest = (
+                    self.anchor(ANIM_TARGET).coord_x(),
+                    self.pic_offset_y_side(ANIM_TARGET),
+                );
+                SpriteMachine::ArcFlight(ArcFlight::new(
+                    arg(2),
+                    (x0 as i16, arg(1) as i16),
+                    start,
+                    dest,
+                    -30,
+                ))
             }
             other => {
                 let _ = other;
@@ -6490,5 +7086,321 @@ mod tests {
             let got = spawn_end_frame(spawn);
             assert_eq!(got, frames, "{spawn}");
         }
+    }
+
+    /// M894 / AnimGrantingStars (battle_anim_effects_1.c:4159-4171): Cosmic
+    /// Power's and Wish's star moves to the *attacker's* anchor (args[2] = 0),
+    /// takes args[0] through `SetAnimSpriteInitialXOffset` — -15 here, so 57 in
+    /// render coordinates — and then walks `TranslateSpriteLinearFixedPoint`:
+    /// args[3]/args[4] = 0/32 a call, 1px every eight calls, for args[5] calls.
+    #[test]
+    fn granting_stars_drift_up_and_expire() {
+        let s = r#"["createsprite","gGrantingStarsSpriteTemplate",0,2,-15,0,0,0,32,60]"#;
+        let d = db(&format!(
+            r#"{{"E":[{s},["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}"#
+        ));
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut path = Vec::new();
+        let mut anchor = None;
+        for _ in 0..64 {
+            a.tick();
+            path.push(a.sprites().first().map(|sp| (sp.x, MoveAnim::offset(sp))));
+            if anchor.is_none() {
+                anchor = a.sprites().first().map(|sp| sp.anchor_override);
+            }
+        }
+        assert!(!a.spawn_log[0].default_lifetime, "not a fallback any more");
+        assert_eq!(path[0].unwrap(), (-15, (0, 0)), "on the attacker, mid-frame");
+        // args[2] = 0 hands the placement to the attacker's own anchor, which
+        // is also where the renderer hangs it (`anchor_override`).
+        assert_eq!(anchor, Some(Some(ANIM_ATTACKER)));
+        assert_eq!(path[6].unwrap().1, (0, 0), "still under a pixel");
+        assert_eq!(path[7].unwrap().1, (0, 1), "1px up every eight calls");
+        assert_eq!(path[59].unwrap().1, (0, 7), "seven pixels by the sixtieth");
+        // data[0] counted 60 calls: the call that finds it empty only installs
+        // the stored destroy, so the sixty-second still draws the star and the
+        // one after it does not.
+        assert!(path[60].is_some(), "up on its sixty-first call");
+        assert!(path[61].is_none(), "the stored DestroyAnimSprite lands next");
+        assert_eq!(spawn_end_frame(s), 62);
+        // The same-args copy of a foe attacker walks the initial offset the
+        // other way — the sign is `SetAnimSpriteInitialXOffset`'s, not the
+        // argv's — while the sprite itself stays on the attacker's anchor.
+        let mut b = MoveAnim::new(&d, "TEST", false, true, 0).unwrap();
+        b.tick();
+        assert_eq!(b.sprites()[0].x, 15, "`SetAnimSpriteInitialXOffset` mirrors it");
+        assert_eq!(b.sprites()[0].side, ANIM_ATTACKER);
+    }
+
+    /// M894 / AnimSludgeProjectile (battle_anim_poison.c:187-205): Sludge's
+    /// blob leaves the *attacker* — `InitSpritePosToAnimAttacker(sprite, 1)`
+    /// with args[0]/args[1], whatever side the createsprite named — for the
+    /// target's centre, at args[2] = 40 frames a flight and arcing by -30
+    /// (upward), `InitAnimArcTranslation` + `TranslateAnimHorizontalArc`.
+    #[test]
+    fn sludge_projectile_arcs_from_the_attacker() {
+        let s = r#"["createsprite","gSludgeProjectileSpriteTemplate",1,2,20,0,40,0]"#;
+        let d = db(&format!(
+            r#"{{"E":[{s},["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}"#
+        ));
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        a.species = ["CHARMANDER".to_string(), "SQUIRTLE".to_string()];
+        let mut path = Vec::new();
+        let mut up = None;
+        for _ in 0..44 {
+            a.tick();
+            path.push(a.sprites().first().map(|sp| MoveAnim::offset(sp)));
+            if up.is_none() {
+                up = a.sprites().first().map(|sp| (sp.x, sp.y, sp.anchor_override));
+            }
+        }
+        assert!(!a.spawn_log[0].default_lifetime, "not a fallback");
+        // The sprite is anchored on the attacker although the script named the
+        // target (the subpriority operand), and args[0] reaches it first.
+        assert_eq!(up, Some((20, 0, Some(ANIM_ATTACKER))));
+        // `TranslateAnimHorizontalArc` overwrites y2 from the linear half and
+        // *then* adds this call's sine, so the first call already carries 2px
+        // of the -30 amplitude (data[7] = 0x8000 / 40 = 819, the table's
+        // index 3) on top of its 1px of rise.
+        assert_eq!(path[0].unwrap(), (2, -4));
+        // The sine's quarter turn lands on the twentieth call: the amplitude
+        // itself plus the linear half's own -23 (4px of climb in 20 calls).
+        assert_eq!(path[19].unwrap().1, -30 + -23);
+        // The x half walks the 84px gap at 537/256 a call, and the ROM's own
+        // truncation leaves the last of them off (536 * 40 >> 8 = 83).
+        assert_eq!(path[39].unwrap().0, 83);
+        assert!(path[39].is_some(), "still up on its fortieth call");
+        assert!(path[40].is_none(), "the call that finds data[0] empty destroys");
+        assert_eq!(spawn_end_frame(s), 41);
+    }
+
+    /// M894 / AnimVoltTackleOrbSlide (battle_anim_electric.c:900-926): the orb
+    /// grows on the attacker for 41 calls and then slides 16px a call — the
+    /// attacker's *own* mon sprite with it — dying once `(u16)(x + 80) > 400`.
+    #[test]
+    fn volt_tackle_orb_grows_then_slides_off() {
+        let d = db(r#"{"E":[["createsprite","gVoltTackleOrbSlideSpriteTemplate",0,1],
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut drift = Vec::new();
+        let mut mon = Vec::new();
+        for _ in 0..60 {
+            a.tick();
+            drift.push(a.sprites().first().map(|sp| MoveAnim::offset(sp).0));
+            // The attacker is the player here: `mon_sprite_offsets` is
+            // (enemy, player).
+            mon.push(a.mon_sprite_offsets().2);
+        }
+        assert!(!a.spawn_log[0].default_lifetime, "not a fallback");
+        assert_eq!(drift[0], Some(0), "the orb only grows at first");
+        assert_eq!(drift[40], Some(0), "41 calls of growth");
+        assert_eq!(drift[41], Some(16), "then 16px a call");
+        assert_eq!(mon[41], 16, "the attacker's own sprite slides with it");
+        // (u16)(72 + 16m + 80) > 400 on the sixteenth slide, i.e. call 57.
+        assert!(drift[55].is_some(), "up on its 56th call");
+        assert!(drift[56].is_none(), "destroyed on the 57th");
+        assert_eq!(spawn_end_frame(r#"["createsprite","gVoltTackleOrbSlideSpriteTemplate",0,1]"#), 57);
+        // A foe's orb slides the other way and dies off the *left* edge: its
+        // x wraps the u16 on the seventeenth slide (176 - 272 = -96).
+        let mut b = MoveAnim::new(&d, "TEST", false, true, 0).unwrap();
+        let mut off = Vec::new();
+        for _ in 0..60 {
+            b.tick();
+            off.push(b.sprites().first().map(|sp| MoveAnim::offset(sp).0));
+        }
+        assert!(off[56].is_some(), "up on its 57th call");
+        assert!(off[57].is_none(), "gone on the 58th");
+    }
+
+    /// M894 / AnimSleepLetterZ (battle_anim_effects_1.c:4242-4273): REST's Z
+    /// sits on the attacker (args[0] = 4 toward the *player's* side, args[1] =
+    /// -10 up), rises by `-(data[0] / 40)` with data[0] taking the call numbers
+    /// as its run-sum, leans by `data[4] / 10`, and dies on its 61st call.
+    #[test]
+    fn rest_letter_z_drifts_and_expires() {
+        let s = r#"["createsprite","gSleepLetterZSpriteTemplate",0,2,4,-10,16,0,0]"#;
+        let d = db(&format!(
+            r#"{{"E":[{s},["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}"#
+        ));
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut seen = Vec::new();
+        for _ in 0..64 {
+            a.tick();
+            seen.push(a.sprites().first().map(|sp| (sp.x, sp.y, MoveAnim::offset(sp))));
+        }
+        assert!(!a.spawn_log[0].default_lifetime, "not a fallback");
+        assert_eq!(seen[0].unwrap().0, 4, "args[0] to the right of the anchor");
+        assert_eq!(seen[0].unwrap().1, -10, "args[1] up");
+        // `data[0]` takes the call numbers as a run-sum — `data[0] += data[1]`
+        // with data[1] still 0 on the first call — so it reads 0, 0, 1, 3, 6,
+        // 10, 15, 21 … and `-(data[0] / 40)` first goes nonzero (its 45) on the
+        // eleventh call.
+        let ys: Vec<i32> = seen.iter().take(11).map(|s| s.unwrap().2 .1).collect();
+        assert_eq!(ys, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1]);
+        // The drift takes `data[3] * 2` a call into `data[4] / 10`, so the
+        // offsets step 0, 1, 2 … as the accumulator passes 10, 20 … — 1 on the
+        // sixth call, 2 on the eleventh (C division truncates toward zero).
+        let xs: Vec<i32> = seen.iter().take(12).map(|s| s.unwrap().2 .0).collect();
+        assert_eq!(&xs[..6], &[0, 0, 0, 0, 0, 1]);
+        assert_eq!(&xs[9..], &[1, 2, 2]);
+        assert!(seen[59].is_some(), "up on its sixtieth call");
+        assert!(seen[60].is_none(), "the 61st destroys it");
+        assert_eq!(spawn_end_frame(s), 61);
+    }
+
+    /// M894 / AnimYawnCloud (battle_anim_effects_3.c:3459-3486): the cloud
+    /// starts on the *attacker* and walks to the *target* — where
+    /// `Cmd_createsprite` planted it — over 64 calls, waving eight pixels with
+    /// a 32-call period, then flashes four times and dies on its 66th call.
+    #[test]
+    fn yawn_cloud_walks_to_the_target_and_flashes_out() {
+        let s = r#"["createsprite","gYawnCloudSpriteTemplate",1,5,2]"#;
+        let d = db(&format!(
+            r#"{{"E":[{s},["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}"#
+        ));
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        a.species = ["CHARMANDER".to_string(), "SQUIRTLE".to_string()];
+        let target = (
+            a.anchor(ANIM_TARGET).coord_x(),
+            a.pic_offset_y_side(ANIM_TARGET),
+        );
+        let mut seen = Vec::new();
+        for _ in 0..70 {
+            a.tick();
+            seen.push(
+                a.sprites()
+                    .first()
+                    .map(|sp| (MoveAnim::offset(sp), MoveAnim::sprite_hidden(sp))),
+            );
+        }
+        assert!(!a.spawn_log[0].default_lifetime, "not a fallback");
+        let (offset, hidden) = seen[0].expect("up at once");
+        // The first step's walk is folded in: one 64th of the way there.
+        // `InitYawnCloudPosition`'s own step is (176 - 72) << 4 / 64 = 26
+        // sixteenths of a pixel a call, so the first call moves it one pixel of
+        // the 104 it has to walk.
+        assert_eq!(offset.0, 1, "one pixel of the 104 to go");
+        assert!(!hidden, "not flashing yet");
+        // The walk lands on the target: 64 calls of a 1/16px accumulator.
+        let (at_target, _) = seen[63].expect("still up");
+        assert_eq!(at_target.0, target.0 - 72, "there on the 64th call — and past it");
+        assert_eq!(seen[64].unwrap().0 .0, target.0 - 72 + 1, "the accumulator keeps walking");
+        // The wave is `Sin((age * 8) & 0xFF, 8)` on top of the walk: the
+        // eighth call's angle (64) is its crest, so the -6 the walk has made by
+        // then shows as +2, and the sixteenth call's zero crossing (angle 128)
+        // leaves the walk's own -12.
+        assert_eq!(seen[7].unwrap(), ((13, 2), false));
+        assert_eq!(seen[15].unwrap().0 .1, -11);
+        // Past the 59th call it flashes every second call: invisible on the
+        // 60th, 62th … and destroyed by the fourth count on the 66th.
+        assert!(!seen[58].unwrap().1, "still solid on its 59th call");
+        assert!(seen[59].unwrap().1, "flashing on its 60th");
+        assert!(seen[60].unwrap().1, "and still on the 61st (the gate skips one)");
+        assert!(!seen[61].unwrap().1, "solid again on the 62nd");
+        assert!(seen[64].unwrap().1, "the third count leaves it invisible");
+        assert!(seen[64].is_some(), "up on its 65th call");
+        assert!(seen[65].is_none(), "destroyed on the 66th");
+        assert_eq!(spawn_end_frame(s), 66);
+    }
+
+    /// M894 / AnimWishStar (battle_anim_effects_3.c:2077-2113): the star enters
+    /// at the edge opposite the attacker (the player's at `DISPLAY_WIDTH + 16`)
+    /// and flies across, dropping a mini twinkling star every third call, until
+    /// `x + x2 + 32` leaves the u32 screen test — for the player's star that is
+    /// the call its x2 walks past the left edge and the sum goes negative.
+    #[test]
+    fn wish_star_crosses_the_screen_and_sheds_starlets() {
+        let s = r#"["createsprite","gWishStarSpriteTemplate",0,40]"#;
+        let d = db(&format!(
+            r#"{{"E":[{s},["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}"#
+        ));
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut seen = Vec::new();
+        let mut starlets = Vec::new();
+        for _ in 0..70 {
+            a.tick();
+            seen.push(
+                a.sprites()
+                    .iter()
+                    .filter(|sp| sp.template == "gWishStarSpriteTemplate")
+                    .map(|sp| (sp.x, MoveAnim::offset(sp)))
+                    .next(),
+            );
+            if starlets.len() < 12 {
+                starlets.push(
+                    a.sprites()
+                        .iter()
+                        .filter(|sp| sp.template == "gMiniTwinklingStarSpriteTemplate")
+                        .count(),
+                );
+            }
+        }
+        assert!(!a.spawn_log[0].default_lifetime, "not a fallback");
+        let (x0, offset) = seen[0].expect("up at once");
+        // The absolute edge minus the anchor the sprite renders from (72).
+        assert_eq!(x0, DISPLAY_WIDTH as i16 + 16 - 72);
+        assert_eq!(offset, (-4, 0), "the first 72 sixteenths are already in");
+        // 72 a call into x2 (1px every 16/72 ≈ 0.22 calls), 16 a call into y2.
+        assert_eq!(seen[9].unwrap().1 .0, -45, "72 * 10 >> 4");
+        // data[1] grows 16 a call and y2 takes its `>> 8`: nothing lands until
+        // the sixteenth call, whose own 1px is the first.
+        assert_eq!(seen[9].unwrap().1 .1, 0);
+        assert_eq!(seen[15].unwrap().1, (-72, 1));
+        // A mini star every third call: the starlet is in the list from its
+        // creation frame on, so ticks 1-2 carry the star alone and every third
+        // tick one more appears.
+        assert_eq!(starlets, [0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4]);
+        assert!(seen[63].is_some(), "up on its 64th call");
+        assert!(seen[64].is_none(), "destroyed on the 65th");
+        assert_eq!(spawn_end_frame(s), 65);
+        // A foe attacker's star enters from the left edge and crosses the
+        // *right* one: `16 + x2` passes 304 on the same sixty-fifth call the
+        // player's own sum wraps on.
+        let mut b = MoveAnim::new(&d, "TEST", false, true, 0).unwrap();
+        let mut foe = Vec::new();
+        for _ in 0..70 {
+            b.tick();
+            foe.push(b.sprites().iter().find(|sp| {
+                sp.template == "gWishStarSpriteTemplate"
+            }).map(|sp| MoveAnim::offset(sp)));
+        }
+        assert_eq!(foe[0].unwrap().0, 4, "in from the left, moving right");
+        assert!(foe[63].is_some(), "up on its 64th call");
+        assert!(foe[64].is_none(), "gone on the 65th — the same call");
+    }
+
+    /// M894 / AnimMiniTwinklingStar (battle_anim_effects_3.c:2115-2160): the
+    /// starlets the wish star sheds blink through their first 30 calls, blink
+    /// the other way through 60, and `DestroySprite` ends them on the 61st —
+    /// without touching `gAnimVisualTaskCount` (`CreateSpriteAndAnimate` never
+    /// counted them, so no `waitforvisualfinish` can see them).
+    #[test]
+    fn wish_stars_starlets_blink_and_fade_uncounted() {
+        let d = db(r#"{"E":[["createsprite","gWishStarSpriteTemplate",0,40],
+                              ["waitforvisualfinish"],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        // The starlet the third call sheds — always the *oldest* one on screen,
+        // so one entry per age of its own 61-call life.
+        let mut by_age: std::collections::BTreeMap<u32, bool> = Default::default();
+        for _ in 0..64 {
+            a.tick();
+            let oldest = a
+                .sprites()
+                .iter()
+                .filter(|sp| sp.template == "gMiniTwinklingStarSpriteTemplate")
+                .max_by_key(|sp| sp.age);
+            if let Some(sp) = oldest {
+                by_age.insert(sp.age, MoveAnim::sprite_hidden(sp));
+            }
+        }
+        assert_eq!(by_age.len(), 61, "ages 0..=60, one apiece");
+        assert_eq!(*by_age.keys().next().unwrap(), 0, "born on its creation frame");
+        assert_eq!(*by_age.keys().last().unwrap(), 60, "gone on the 61st call");
+        // `data[1]` hits 2 on every second call, so the blink is on/off …
+        let phase: Vec<bool> = (0..6).map(|age| by_age[&age]).collect();
+        assert_eq!(phase, [false, false, true, true, false, false]);
+        // … until it turns solid again and then winks out for good.
+        assert_eq!(by_age[&59], false);
+        assert_eq!(by_age[&60], true);
     }
 }
