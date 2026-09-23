@@ -1,0 +1,7 @@
+# 主线收尾复核（M905）：最终树 game.rs md5 907e23cda0560cf4d9c31ee81f579dc1 / visual_oracle.py 3e4657d1b7f2714deea0972a9b8f21bc
+# 1) 八场 oracle（主线自跑）：exit 0，{"bedroom": 0, "field_scroll": 0, "field_typing_nl": 0, "field_box": 0, "field_page": 0, "field_dialogue": 0, "intro_guide_turn": 0, "intro_handoff": 0}
+#    field_scroll: 18 帧、worst=0、非零帧=[]
+# 2) menu 那一档（主线自跑）：verdict=pass，handover worst_frame_diff=0
+# 3) 单测（主线在最终树重跑）：firered-app 1386 passed / 0 failed / 10 ignored；firered-data 313
+# 4) 全量电池（21 阶段 / 35 分 33 秒 / exit 0、oracle 全 68 场景严格模式）是这一片自己在最终树上跑的（battery.log）；
+#    主线抽了八场 oracle 与 menu 两档在**冻结的同一棵树**上复跑，读数一致。

@@ -11314,6 +11314,31 @@ struct Dialogue {
     scroll_px: i32,
     /// A `\l` scroll animation is in flight (RENDER_STATE_SCROLL).
     scroll_running: bool,
+    /// The frame the player pressed on to start a `\l` scroll
+    /// (`RENDER_STATE_SCROLL_START`, src/text.c:872-879): the line's height
+    /// (`maxLetterHeight + lineSpacing`) is installed as the scroll's distance
+    /// and the waiting cursor is cleared — but only into the window's
+    /// *buffer*: the copy that lifts that erase onto the screen is the next
+    /// frame's, and the first `ScrollWindow` step is the next frame's too
+    /// (`RENDER_STATE_SCROLL` only moves the window from there). The port
+    /// draws the moment the state changes, so this flag is the frame whose
+    /// screen is still the parked box — down arrow up, window unmoved.
+    /// Measured off the ROM frame by frame at MID: the press frame's screen is
+    /// the parked box, the erase is on the next frame and the first step on
+    /// the one after that (docs/regression-m905; m897's §1.4 read the same
+    /// one-frame lead off the pre-m905 port).
+    scroll_start: bool,
+    /// Frames the printer still owes after the scroll's last step before the
+    /// counter under it resumes. Two of the ROM's frames: the one whose screen
+    /// carries the last step (its `RENDER_STATE_SCROLL` frame, whose copy
+    /// lands a frame late — where the port's own drawing is immediate, so the
+    /// frame the scroll settles on is one of them) and the
+    /// `RENDER_STATE_SCROLL` re-entry with `scrollDistance == 0`, which only
+    /// moves the state machine back to the glyphs and produces no copy of its
+    /// own (src/text.c:896-898). Measured: the first glyph after the scroll
+    /// lands `per + 1` frames after the window settles — the press frame + 14
+    /// at MID, + 25 at SLOW and + 7 at FAST (docs/regression-m905).
+    scroll_settle: u8,
     /// MSGBOX_YESNO choices for the last page (decomp gText_YesNo "YES\nNO"
     /// in the 6x4-tile window at tilemap (21,9)). None = plain message box.
     choice: Option<Vec<String>>,
@@ -11388,6 +11413,8 @@ impl Dialogue {
             scrolls_done: 0,
             scroll_px: 0,
             scroll_running: false,
+            scroll_start: false,
+            scroll_settle: 0,
             choice: None,
             cursor: 0,
             pause: 0,
@@ -11578,7 +11605,26 @@ impl Dialogue {
     /// window `sWindowVerticalScrollSpeeds[textSpeed]` = 1/2/4 px per frame
     /// (src/text.c:36-40, 885-894) *every* frame, input or not, until the
     /// line's height is covered. Returns true while it is still moving.
+    ///
+    /// The two frames either side of that are frames of the chain too (and
+    /// the port draws on all of them, where the ROM copies a frame late):
+    /// the press frame installs the distance and clears the arrow into the
+    /// window's buffer without moving anything ([`Dialogue::scroll_start`]),
+    /// and the frame the distance runs out still owes the scroll's own last
+    /// frames below the counter ([`Dialogue::scroll_settle`]). The ROM's
+    /// last step is clamped to what is left of the line
+    /// (`scrollDistance < speed`); the port settles instead, which draws the
+    /// same screen — the window at the line's exact height.
     fn tick_scroll(&mut self, speed: i32) -> bool {
+        if self.scroll_start {
+            // `TextPrinterClearDownArrow` fills the arrow's cell in the
+            // window's *buffer* and the copy that lifts it onto the screen is
+            // the next frame's — the same frame the first step's copy lands
+            // on (src/text.c:873-879).
+            self.scroll_start = false;
+            self.scroll_running = true;
+            return true;
+        }
         if !self.scroll_running {
             return false;
         }
@@ -11587,6 +11633,7 @@ impl Dialogue {
             self.scroll_px = 0;
             self.scroll_running = false;
             self.scrolls_done += 1;
+            self.scroll_settle = 2;
             return false;
         }
         true
@@ -11637,6 +11684,8 @@ impl Dialogue {
         self.scrolls_done = 0;
         self.scroll_px = 0;
         self.scroll_running = false;
+        self.scroll_start = false;
+        self.scroll_settle = 0;
         self.controls_done = 0;
         self.apply_controls();
     }
@@ -11683,6 +11732,14 @@ impl Dialogue {
             // not on a glyph — the scroll runs, or it waits for the player's
             // press (src/text.c:859-862, :872-899).
             return false;
+        }
+        if self.scroll_settle > 0 {
+            // …and the scroll's own tail frames (see
+            // [`Dialogue::scroll_settle`]): the window is where it belongs,
+            // the counter under it has not started again yet. No glyph moves
+            // on these.
+            self.scroll_settle -= 1;
+            return true;
         }
         if !self.finished_page() {
             let per = frames_per_char.max(1) as u32;
@@ -11755,7 +11812,10 @@ impl Dialogue {
         } else if self.scroll_wait().is_some() {
             // `TextPrinterWaitWithDownArrow` returned true: the arrow is
             // dropped and the window scrolls one line (src/text.c:873-879).
-            self.scroll_running = true;
+            // The press frame itself moves nothing — the clear is a *buffer*
+            // write and the first step is the next frame's
+            // ([`Dialogue::scroll_start`]).
+            self.scroll_start = true;
             self.scroll_px = 0;
             return true;
         }
@@ -13656,6 +13716,8 @@ money: 3000,
                     "done": d.scrolls_done,
                     "px": d.scroll_px,
                     "running": d.scroll_running,
+                    "start": d.scroll_start,
+                    "settle": d.scroll_settle,
                     "wait": d.scroll_wait(),
                     "top": d.top_line(),
                 }),
@@ -39105,18 +39167,30 @@ mod tests {
         d.tick(1);
         assert_eq!(d.revealed, 37);
 
-        // The press starts the scroll: 15 px (FONT_NORMAL's row pitch) at
-        // 2 px a frame (MID speed, sWindowVerticalScrollSpeeds,
-        // src/text.c:36-40).
+        // The press frame installs the distance — 15 px, FONT_NORMAL's row
+        // pitch — and clears the arrow into the window's *buffer*
+        // (RENDER_STATE_SCROLL_START, src/text.c:872-879): nothing has moved
+        // on screen yet, so the press frame still shows the parked box (the
+        // arrow included).
         assert!(d.advance(), "the box stays open");
-        assert!(d.scroll_running);
-        assert!(!d.waiting_press(), "the arrow is dropped while it moves");
+        assert!(!d.scroll_running, "the press frame moves nothing yet");
+        assert!(d.printer_waits_with_arrow(), "the arrow is still up on it");
+        // The frame after it is where the erase lands and the scroll's own
+        // clock starts — the window's first pixels move on the one after that
+        // (15 px at 2 px a frame, MID speed: sWindowVerticalScrollSpeeds,
+        // src/text.c:36-40).
+        assert!(d.tick_scroll(2), "the scroll is in flight");
+        assert_eq!(d.scroll_px, 0, "the erase frame moves nothing");
+        assert!(!d.printer_waits_with_arrow(), "the arrow is dropped");
         assert!(d.advance(), "a press during the scroll is swallowed");
         for _ in 0..7 {
             d.tick_scroll(2);
         }
         assert!(d.scroll_running, "14 of 15 px is not a whole line");
-        d.tick_scroll(2);
+        // The eighth step is the one the ROM clamps to the pixel that is left:
+        // the window settles at the line's own height.
+        assert!(!d.tick_scroll(2));
+        assert_eq!(d.scroll_px, 0);
         assert!(!d.scroll_running);
         assert_eq!(d.scrolls_done, 1);
         assert_eq!(d.top_line(), 1, "ERIKA's line is in the first row now");
@@ -39156,8 +39230,9 @@ mod tests {
         assert_eq!(before, wanted_before, "the pre-scroll box is those two lines");
 
         // The press starts the scroll; the harness's taps are the frames it
-        // runs on (they are swallowed while it moves): one to start it and
-        // eight for the 15-px line at 2 px a frame.
+        // runs on (they are swallowed while it moves): the press frame itself,
+        // the frame the arrow's erase lands on and eight for the 15-px line at
+        // 2 px a frame.
         for _ in 0..12 {
             if g.dialogue.as_ref().is_some_and(|d| d.scrolls_done == 1) {
                 break;
@@ -39199,6 +39274,7 @@ mod tests {
             d.tick(1);
         }
         assert!(d.advance(), "the press starts the scroll");
+        d.tick_scroll(8); // the erase frame: nothing moves on it yet
         d.tick_scroll(8); // half a line up
         assert_eq!(d.scroll_px, 8);
 
@@ -39453,25 +39529,91 @@ mod tests {
             assert_eq!(sc.revealed, 2, "per {per}: parked on the `\\l`");
             assert_eq!(sc.scroll_wait(), Some(0), "per {per}: the down arrow is up");
             assert!(sc.advance(), "per {per}: the press starts the scroll");
-            assert!(sc.scroll_running);
+            // The press frame, the erase frame, then one frame that covers the
+            // whole line (FIELD_LINE_PX as the speed) and the scroll's own tail
+            // frames (m905). Counting from the frame the window settles on:
+            // the `\l` charges the printer nothing beyond those two.
+            sc.tick_scroll(FIELD_LINE_PX);
+            assert!(sc.scroll_running, "per {per}: the erase frame");
             assert!(!sc.tick_scroll(FIELD_LINE_PX), "per {per}: one frame covers the line");
             assert_eq!(sc.scrolls_done, 1, "per {per}: the line scrolled");
-            // 滚动那一帧之后，下一个字是常规的 `per` 帧 —— 没有换行那一拍。
             let mut ticks = 0;
-            for _ in 0..per * 3 {
+            for _ in 0..per * 4 {
                 sc.tick(per);
                 ticks += 1;
                 if sc.revealed > 2 {
                     break;
                 }
             }
-            assert_eq!(ticks, per, "per {per}: `\\l` charges nothing");
+            assert_eq!(
+                ticks,
+                per + 2,
+                "per {per}: `\\l` charges nothing but the scroll's own tail"
+            );
             if per > 1 {
                 assert!(
                     ticks < nl_gap,
                     "per {per}: and it is the `\\n` that costs the extra frames"
                 );
             }
+        }
+    }
+
+    /// M905: the `\\l` scroll's own frames, walked the way `update` runs them
+    /// (the scroll's `tick_scroll` first, then the printer's `tick` — the
+    /// press frame's A replaces the latter with `advance`), against the ROM's
+    /// frame-by-frame reading at MID on the TV box (docs/regression-m905): the
+    /// press frame is the parked box, the arrow's erase is on the frame after
+    /// it, the window's steps are `ceil(15 / speed)` frames on from there (2,
+    /// 4 … 14 and the clamped 15 at MID), the printer then spends two of its
+    /// own frames on the scroll's tail (`scrollDistance == 0` and the frame
+    /// whose screen carries the last step) and the first glyph after the
+    /// scroll lands on the press frame + 14 — `per + 1` after the frame the
+    /// window settles on. All three speeds, in the ROM's own numbers.
+    #[test]
+    fn the_l_scrolls_frames_land_where_the_roms_do() {
+        // (frames per glyph, the scroll's speed, the settle frame, the glyph
+        // frame) — the last two counted from the press frame, which is 0.
+        for (per, speed, settle, glyph) in
+            [(8usize, 1i32, 16, 25), (4, 2, 9, 14), (1, 4, 5, 7)]
+        {
+            let mut d = Dialogue::new("AB\\nCD\\lEF");
+            let mut frame = 0;
+            while d.scroll_wait().is_none() {
+                frame += 1;
+                d.tick(per);
+                assert!(frame < 60, "per {per}: the `\\l` never parked");
+            }
+            let parked = d.revealed;
+            assert_eq!(parked, 4, "per {per}: parked after two lines");
+
+            // The press frame: the distance is installed, nothing moves and
+            // the parked cursor is still up.
+            frame += 1;
+            let press = frame;
+            d.advance();
+            assert!(!d.scroll_running && d.scroll_px == 0,
+                    "per {per}: the press frame moves nothing");
+            assert!(d.printer_waits_with_arrow(), "per {per}: arrow still up");
+
+            let mut settled = None;
+            while d.revealed == parked {
+                frame += 1;
+                d.tick_scroll(speed);
+                d.tick(per);
+                if settled.is_none() && d.scrolls_done == 1 && !d.scroll_running {
+                    settled = Some(frame);
+                }
+                assert!(frame < press + 40, "per {per}: the scroll never finished");
+            }
+            assert_eq!(settled, Some(press + settle),
+                       "per {per}: the frame the window settles on");
+            assert_eq!(frame, press + glyph,
+                       "per {per}: the glyph after the scroll");
+            assert_eq!(d.top_line(), 1, "per {per}: the `\\l`'s line is on top");
+            assert_eq!(d.scroll_settle, 0, "per {per}: the tail frames are spent");
+            assert!(!d.printer_waits_with_arrow(),
+                    "per {per}: the arrow does not come back");
         }
     }
 

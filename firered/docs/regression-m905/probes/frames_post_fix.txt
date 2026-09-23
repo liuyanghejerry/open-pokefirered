@@ -1,0 +1,19 @@
+# rom_field_scroll_f*：18 帧
+f00 (按键+  1)  自差       -                      -   跨侧      0px bbox=None
+f01 (按键+  2)  自差    1291    (16, 120, 200, 150)   跨侧      0px bbox=None
+f02 (按键+  3)  自差    1287    (16, 120, 200, 148)   跨侧      0px bbox=None
+f03 (按键+  4)  自差    1244    (16, 120, 200, 146)   跨侧      0px bbox=None
+f04 (按键+  5)  自差    1166    (16, 120, 200, 144)   跨侧      0px bbox=None
+f05 (按键+  6)  自差    1039    (16, 120, 200, 142)   跨侧      0px bbox=None
+f06 (按键+  7)  自差     971    (16, 120, 200, 140)   跨侧      0px bbox=None
+f07 (按键+  8)  自差     859    (16, 120, 200, 138)   跨侧      0px bbox=None
+f08 (按键+  9)  自差     589    (16, 124, 200, 136)   跨侧      0px bbox=None
+f09 (按键+ 10)  自差       0                   None   跨侧      0px bbox=None
+f10 (按键+ 11)  自差       0                   None   跨侧      0px bbox=None
+f11 (按键+ 12)  自差       0                   None   跨侧      0px bbox=None
+f12 (按键+ 13)  自差       0                   None   跨侧      0px bbox=None
+f13 (按键+ 14)  自差      26     (16, 140, 21, 148)   跨侧      0px bbox=None
+f14 (按键+ 15)  自差       0                   None   跨侧      0px bbox=None
+f15 (按键+ 16)  自差       0                   None   跨侧      0px bbox=None
+f16 (按键+ 17)  自差       0                   None   跨侧      0px bbox=None
+f17 (按键+ 18)  自差      19     (21, 142, 26, 148)   跨侧      0px bbox=None
