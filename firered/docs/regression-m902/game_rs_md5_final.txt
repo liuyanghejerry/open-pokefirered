@@ -1,0 +1,2 @@
+MD5 (crates/firered-app/src/game.rs) = 01c4dcadf8bc7258c33483a79c638d12
+MD5 (crates/firered-app/src/game.rs) = 18893b6fa85c3a8849d50099ea33e725  # 交付前最终树（phase 还原成 19 + 光标单测跟改 + dock 两带之后）；主线完整电池跑在它上面

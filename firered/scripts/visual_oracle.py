@@ -156,6 +156,21 @@ Scenes (stable, NPC-free):
       window was ~283 frames of one engine showing a picture the other had not
       drawn yet.
 
+  intro_guide_handoff  the controls guide's *exit* (M902): the press that
+      leaves the third guide page — "If you need help playing the game…" —
+      and the chain the ROM runs before the Pikachu intro's page 1 is up
+      (`Task_ControlsGuide_HandleInput` → `Task_ControlsGuide_ChangePage` →
+      `Task_ControlsGuide_Clear` → `Task_PikachuIntro_LoadPage1`,
+      src/oak_speech.c:839-978).  The ROM's A press on the third guide page
+      starts *no* blend at all (the guide's own page-turn blend is for pages
+      1 and 2); the frame after it begins the whole-screen fade to black
+      (`BeginNormalPaletteFade(PALETTES_ALL, 2, 0, 16, 0)`), the screen goes
+      black, the guide's windows and its text cursor are cleared, and the
+      Pikachu page is loaded *in the dark* — the port had none of it: its
+      press printed the Pikachu page's box on the press frame itself and the
+      page was simply there.  The window is the frames from the press on both
+      sides, one capture a frame (docs/regression-m902).
+
   pc_pokemon_storage  the storage system's own box screen (M886-M888), reached
       at the Pokémon-Center terminal: the M884 chain (counter, (11, 2), face
       the machine, six A presses) lands on the box, whose `viridian_box.ss1`
@@ -330,7 +345,7 @@ PC_SELECT_A_PRESSES = 2
 # (`Std_MsgboxDefault`: `message` + `waitmessage` + `waitbuttonpress`).  One
 # press deep, so its ROM drive is the walk (with the pose wait) and a single A.
 PC_BOOT_SCENE = "pc_boot_message"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_handoff", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_handoff", "intro_guide_handoff", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -471,6 +486,39 @@ SCENE_INTRO_HANDOFF_FRAMES = 305
 INTRO_HANDOFF_PAGE = 5
 INTRO_HANDOFF_PIKA_PHASE = 116
 INTRO_HANDOFF_PHASE_CYCLE = 180
+# M902's guide-hand-off scene: the frames from the press that leaves the
+# *controls guide* through the Pikachu intro's first page coming up out of the
+# dark. Both sides put frame 0 on the same event — the press frame, the one the
+# game's own input read sees the button on (the ROM's savestate is the drive's
+# frame before that press, the port's drive presses A itself; docs/regression
+# -m901 fixed this grid). What the window has to hold, measured one frame at a
+# time off the ROM (`probes/rom_guide_scan.py`):
+#
+#   * frame 0 — the third guide page; the press changes nothing (`Task
+#     ControlsGuide_HandleInput` only sets `tDelta`/`func`, and on the third
+#     page not even a blend);
+#   * frames 1..33 — `Task_ControlsGuide_ChangePage` begins
+#     `BeginNormalPaletteFade(PALETTES_ALL, 2, 0, 16, 0)` on frame 1 and the
+#     screen walks to black in eight two-unit steps four frames apart (first
+#     dark frame 5, black from 33);
+#   * frames 34..87 — black: `Task_ControlsGuide_Clear` clears the guide's
+#     windows and its text cursor and starts `tTimer = 32`, and
+#     `Task_PikachuIntro_LoadPage1` loads the Pikachu page 1 on 84 — still
+#     black (nothing on that screen is visible until the fade in's first step);
+#   * frames 88..116 — the page's own fade in (`BeginNormalPaletteFade
+#     (PALETTES_ALL, 2, 16, 0, 0)`, the same delay-2 walk the section's entry
+#     uses): eight two-unit steps four frames apart, so the page is fully up on
+#     116;
+#   * frames 117..119 — the page settled; the window stops here (the ROM hands
+#     input back 8 frames later, which `intro_pikachu` and `intro_handoff`
+#     cover from their own anchors).
+SCENE_INTRO_GUIDE_HANDOFF_FRAMES = 120
+# The port's own page indices the drive above moves between: the third guide
+# page (`GUIDE_PAGES - 1` in the port's numbering — the page whose A press
+# leaves the section) and the Pikachu intro's first page, which the same chain's
+# load frame turns to (`Self::oak_speech_start() - 3`).
+GUIDE_PAGE_3_INDEX = 2
+INTRO_GUIDE_HANDOFF_PORT_PAGE = 3
 # M898's battle-printer scene: the rival battle's greeting, one capture a frame
 # from the frame the message box's window lands on (`rom_battle_typing_scene
 # _lines` makes the box's arrival the first shot on the ROM side and its own
@@ -686,6 +734,19 @@ SCENE_EXCLUDE = {"pokecenter": [
     # RNG-driven on both sides. The band is its 3x3-tile range plus the
     # sprite's own 16x32 box.
     (16, 32, 64, 80),
+], "intro_guide_handoff": [
+    # The intro's two Ⓐ text cursors — the guide's (225, 145) and the Pikachu
+    # page's (221, 141), each a 16x16 sprite that bobs up to 2 px (`y2`).
+    # `text_cursor_y2`'s phase is a clock of its own and the two gates that
+    # see it disagree by one frame: this scene measures 18, the `menu` stage's
+    # handover window (whose grid is derived from the white frame, not from
+    # the press) measures 19 — so what differs between the two paths is the
+    # cursor's own creation frame / draw lag, not that one constant. M902
+    # docks the two cells here (like `field_page` docks its waiting cursor's)
+    # and reports the difference instead of gating it: docs/regression-m902
+    # §1.4/§6.4 has the readings and the open question.
+    (222, 142, 244, 166),
+    (218, 138, 240, 162),
 ], "pallet_outdoor": [
     # the wandering NPC's box (its frame is RNG-driven on both sides)
     (32, 96, 112, 160),
@@ -744,7 +805,8 @@ SCENE_ANIM_FRAMES = {PC_STORAGE_SCENE: PC_STORAGE_FRAMES,
 # is what gates — the animation must line up frame by frame, not just end up
 # in the right place.
 SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page", "field_typing_nl",
-                   "battle_typing", "intro_typing", "intro_handoff"}
+                   "battle_typing", "intro_typing", "intro_handoff",
+                   "intro_guide_handoff"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
 # …and the sequence scenes with a window of their own (`field_box`'s arrival
@@ -757,7 +819,8 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
                     "field_typing_nl": SCENE_NL_FRAMES,
                     "battle_typing": SCENE_BATTLE_TYPING_FRAMES,
                     "intro_typing": SCENE_INTRO_TYPING_FRAMES,
-                    "intro_handoff": SCENE_INTRO_HANDOFF_FRAMES}
+                    "intro_handoff": SCENE_INTRO_HANDOFF_FRAMES,
+                    "intro_guide_handoff": SCENE_INTRO_GUIDE_HANDOFF_FRAMES}
 # The sequence scenes whose *every* frame has to come back byte-identical
 # (0 px, not "under the 0.5 % verdict"): `field_box` and `field_page` gate
 # hand-offs between two engines' frame counts, where a single frame of slack is
@@ -789,8 +852,14 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
 # (192 px) would see none of them: the cursor's own cell is 40 px, a glyph's
 # 20–40, and the fade's steps move every palette entry by one or two units
 # (thousands of pixels but no verdict on their own).
+# `intro_guide_handoff` is the same shape one section earlier: the guide's own
+# exit walks a fade to black, a 32-frame hold and a fade in (the pre-m902 port
+# put the Pikachu page up on the press frame itself), and every beat it has is
+# a single frame's edge — the first dark frame, the last one before black, the
+# first dim frame of the Pikachu page.
 SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_typing_nl",
-                         "battle_typing", "intro_typing", "intro_handoff"}
+                         "battle_typing", "intro_typing", "intro_handoff",
+                         "intro_guide_handoff"}
 # The POKéDEX scenes' fixture: the national dex numbers `dex_probe.lua` marks
 # seen+caught (the ROM's `set_dex`) and the port's own `set_dex` spells out.
 # Every one of them is a grassland or forest species, which is what leaves the
@@ -852,6 +921,16 @@ INTRO_TYPING_WAIT = 21
 # carries (the same grid its port drive lands on). `save` costs the emulator no
 # frames, so every later state is exactly where it was.
 INTRO_HANDOFF_ITER = 10
+# M902's guide-hand-off savestate: iteration 5's press is the one that leaves
+# the *controls guide* (iteration 0's press lands while the guide is still
+# fading in and iterations 1 and 3 are the two page turns — 1 → 2 and 2 → 3 —
+# whose own blends swallow iterations 2's and 4's presses; 5 is the first press
+# the third page sees, and the ROM answers it with the fade to black this scene
+# walks). Like M901's, the state is taken *before* that iteration's `hold A 4`:
+# the drive has just finished iteration 4's `wait 40`, so the next frame it runs
+# is the press frame itself. `save` costs the emulator no frames, so every later
+# state is exactly where it was.
+INTRO_GUIDE_HANDOFF_ITER = 5
 
 
 def rom_setup_battle(work):
@@ -1061,6 +1140,13 @@ def rom_setup_states(work, shots, mgba):
     ever desyncs it fails loudly instead of comparing wrong states."""
     lines = ["wait 1900", "hold START 8", "wait 90", "hold A 4", "wait 60"]
     for i in range(146):
+        if i == INTRO_GUIDE_HANDOFF_ITER:
+            # The press that leaves the controls guide (see
+            # INTRO_GUIDE_HANDOFF_ITER): taken before the iteration's own
+            # `hold A 4`, i.e. one frame short of the press frame the
+            # `intro_guide_handoff` scene's `shot 0` carries. `save` costs no
+            # frames.
+            lines += ["save " + str(work / "states" / "intro_guide_handoff.ss1")]
         if i == INTRO_HANDOFF_ITER:
             # The press that leaves the Pikachu section (see
             # INTRO_HANDOFF_ITER): the state is taken *before* the iteration's
@@ -2203,6 +2289,37 @@ def rom_intro_handoff_scene_lines(state, shots, frames=SCENE_INTRO_HANDOFF_FRAME
          for i in range(3, frames)]
 
 
+def rom_intro_guide_handoff_scene_lines(state, shots,
+                                       frames=SCENE_INTRO_GUIDE_HANDOFF_FRAMES):
+    """The controls guide's exit (M902): `intro_guide_handoff.ss1` is the setup
+    drive's frame *before* its press, so the scene replays that press itself
+    and shot `i` is then the frame `i` after the press frame — the same grid the
+    port's own capture loop lands on (it presses A and captures once a frame;
+    docs/regression-m901).
+
+    Read off these frames one by one (`probes/rom_guide_scan.py`):
+
+      * 0 — the press frame itself: the third guide page, unchanged
+        (`Task_ControlsGuide_HandleInput` only arms `func`/`tDelta`, and the
+        guide's own blend is pages 1-2 only);
+      * 5, 9 … 33 — `Task_ControlsGuide_ChangePage`'s fade to black
+        (`BeginNormalPaletteFade(PALETTES_ALL, 2, 0, 16, 0)` on frame 1): eight
+        two-unit steps every four frames, so the screen is black from 33;
+      * 34..87 — black (the guide's windows and cursor cleared, the Pikachu
+        page's own load on 84, all of it invisible);
+      * 88, 92 … 116 — the page's fade in (`BeginNormalPaletteFade(PALETTES_ALL,
+        2, 16, 0, 0)` on the load frame): the same eight-step walk back, first
+        dim frame 88, fully up on 116."""
+    return [
+        "load " + str(state),
+        "press A",
+        "wait 1",
+    ] + [f"shot {shots / f'rom_intro_guide_handoff_f{i:02d}.png'}" for i in range(3)] + [
+        "release A",
+    ] + [f"shot {shots / f'rom_intro_guide_handoff_f{i:02d}.png'}"
+         for i in range(3, frames)]
+
+
 def rom_battle_typing_scene_lines(state, shots, frames=SCENE_BATTLE_TYPING_FRAMES):
     """The battle box's printer mid-message (M898): the `battle_intro` drive
     cut one tap short — the walk onto the trigger row, eight A taps (the
@@ -2848,6 +2965,17 @@ def rom_scene(work, shots, scene, mgba):
         # (shot 288, the ROM's own f289); the comparison swaps in whichever
         # frame gated worst anyway.
         png = shots / "rom_intro_handoff_f288.png"
+    elif scene == "intro_guide_handoff":
+        # The savestate is the frame before the press that leaves the controls
+        # guide's third page, so the window needs no settle or walk: shot i is
+        # the frame i after the press frame (see
+        # rom_intro_guide_handoff_scene_lines).
+        run_rom_script(work, rom_intro_guide_handoff_scene_lines(
+            work / "states" / "intro_guide_handoff.ss1", shots),
+            f"rom_{scene}", mgba)
+        # The representative frame is the last one (the Pikachu page fully up);
+        # the comparison swaps in whichever frame gated worst anyway.
+        png = shots / "rom_intro_guide_handoff_f119.png"
     elif scene == "field_furniture":
         run_rom_script(work, rom_field_furniture_scene_lines(
             work / "states" / "house_1f.ss1", png), f"rom_{scene}", mgba)
@@ -4501,6 +4629,58 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                         "intro_handoff: the chain never reached the Oak speech")
             finally:
                 g14.close()
+        if "intro_guide_handoff" in scenes:
+            # The controls guide's exit chain (M902), on its own server like the
+            # other `intro_*` drives: a fresh boot A'd to the *third guide page*
+            # (page 2), one press, then one capture a frame for the whole
+            # window. Capture 0 is the frame after the press frame, the grid the
+            # ROM's own drive lands on (`wait 1` + a `shot`, docs/regression
+            # -m896's field_box) — the chain's own frame n (0 = the press frame)
+            # is capture n - 1.
+            #
+            # The guide's own page turns (12 frames each) and the section's
+            # entry fade own the clock while they run, so the drive waits them
+            # out before the press — the ROM's own drive wastes presses on them
+            # instead (iteration 2's and 4's land while a blend is active and
+            # are swallowed whole).
+            g15 = Game()
+            try:
+                g15.cmd(cmd="newgame")
+                for _ in range(6000):
+                    st = g15.st()
+                    intro = st.get("intro") or {}
+                    require(st.get("mode") == "intro",
+                            "intro_guide_handoff: left the intro")
+                    if intro.get("naming"):
+                        g15.d.press_sequence(["a"] * 7)
+                        g15.step(30)
+                        g15.d.press_sequence(["a"])
+                        g15.step(30)
+                        continue
+                    if (intro.get("guide_flip") is not None
+                            or intro.get("pika_fade", 0) != 0):
+                        g15.step(1)
+                        continue
+                    if (intro.get("page") or 0) < GUIDE_PAGE_3_INDEX:
+                        g15.d.press("a")
+                        g15.step(4)
+                        continue
+                    break
+                else:
+                    raise AssertionError(
+                        "intro_guide_handoff: never reached the third guide page")
+                g15.d.drive(["a"], frames=1)
+                for i in range(SCENE_INTRO_GUIDE_HANDOFF_FRAMES):
+                    png = shots / f"ours_intro_guide_handoff_f{i:02d}.png"
+                    g15.cmd(cmd="capture_frame", path=str(png))
+                    pngs[f"intro_guide_handoff_f{i:02d}"] = png
+                    g15.step(1)
+                require((g15.st().get("intro") or {}).get("page")
+                        == INTRO_GUIDE_HANDOFF_PORT_PAGE,
+                        "intro_guide_handoff: the chain never reached the "
+                        "Pikachu page")
+            finally:
+                g15.close()
         if "field_furniture" in scenes:
             # The same 1F square the ROM's drive walks to (1,2) under the
             # kitchen counter; the port only has to stand there facing up.
