@@ -1,0 +1,119 @@
+[
+ {
+  "label": "P-1",
+  "png": "/tmp/m896/port/port2_P-1.png",
+  "mode": "overworld",
+  "dlg": null
+ },
+ {
+  "label": "P",
+  "stepped": 1,
+  "png": "/tmp/m896/port/port2_P.png",
+  "mode": "dialog",
+  "dlg": {
+   "page": 0,
+   "pages": 2,
+   "shown": 0
+  }
+ },
+ {
+  "label": "P+1",
+  "png": "/tmp/m896/port/port2_f00.png",
+  "mode": "dialog",
+  "dlg": {
+   "page": 0,
+   "pages": 2,
+   "shown": 0
+  }
+ },
+ {
+  "label": "P+2",
+  "png": "/tmp/m896/port/port2_f01.png",
+  "mode": "dialog",
+  "dlg": {
+   "page": 0,
+   "pages": 2,
+   "shown": 0
+  }
+ },
+ {
+  "label": "P+3",
+  "png": "/tmp/m896/port/port2_f02.png",
+  "mode": "dialog",
+  "dlg": {
+   "page": 0,
+   "pages": 2,
+   "shown": 0
+  }
+ },
+ {
+  "label": "P+4",
+  "png": "/tmp/m896/port/port2_f03.png",
+  "mode": "dialog",
+  "dlg": {
+   "page": 0,
+   "pages": 2,
+   "shown": 0
+  }
+ },
+ {
+  "label": "P+5",
+  "png": "/tmp/m896/port/port2_f04.png",
+  "mode": "dialog",
+  "dlg": {
+   "page": 0,
+   "pages": 2,
+   "shown": 1
+  }
+ },
+ {
+  "label": "P+6",
+  "png": "/tmp/m896/port/port2_f05.png",
+  "mode": "dialog",
+  "dlg": {
+   "page": 0,
+   "pages": 2,
+   "shown": 1
+  }
+ },
+ {
+  "label": "P+7",
+  "png": "/tmp/m896/port/port2_f06.png",
+  "mode": "dialog",
+  "dlg": {
+   "page": 0,
+   "pages": 2,
+   "shown": 1
+  }
+ },
+ {
+  "label": "P+8",
+  "png": "/tmp/m896/port/port2_f07.png",
+  "mode": "dialog",
+  "dlg": {
+   "page": 0,
+   "pages": 2,
+   "shown": 1
+  }
+ },
+ {
+  "label": "P+9",
+  "png": "/tmp/m896/port/port2_f08.png",
+  "mode": "dialog",
+  "dlg": {
+   "page": 0,
+   "pages": 2,
+   "shown": 2
+  }
+ },
+ {
+  "label": "P+10",
+  "png": "/tmp/m896/port/port2_f09.png",
+  "mode": "dialog",
+  "dlg": {
+   "page": 0,
+   "pages": 2,
+   "shown": 2
+  }
+ }
+]

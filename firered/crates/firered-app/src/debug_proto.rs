@@ -14,7 +14,7 @@
 //!   locates the first behavioral divergence between this engine and the
 //!   original game.
 
-use crate::game::{FireRedGame, INTRO_BLINK_FRAMES};
+use crate::game::{FireRedGame, FIELD_BOX_DRAW_FRAMES, INTRO_BLINK_FRAMES};
 use dotzuki_engine::render::{FrameBuffer, Rgba};
 use dotzuki_engine::render_config::RenderConfig;
 use dotzuki_renderer::input::{GbButton, InputState};
@@ -461,10 +461,16 @@ tap B
         // sTextSpeedFrameDelays[MID] = 4 frames per character (default
         // option). Talk to the PalletTown SignLady (home 3,10) from (4,10)
         // and trace `shown`: the frame the box opens on shows nothing, the
-        // next one shows the first glyph, and each 4 frames after that one
-        // more — the beat the ROM's own pixels show (the box is drawn a frame
-        // before its printer runs, `Task_DrawFieldMessageBox` case 1 vs case
-        // 2, src/field_message_box.c:38-46; docs/regression-m895).
+        // box only reaches the screen four frames later
+        // (`FIELD_BOX_DRAW_FRAMES` — the ROM's `msgbox` reaches
+        // `ShowFieldMessage` two frames after the press and
+        // `Task_DrawFieldMessageBox` draws the box the frame after that, with
+        // its copy landing on screen on the frame after *that*:
+        // docs/regression-m896), the next one shows the first glyph, and each
+        // 4 frames after that one more — the beat the ROM's own pixels show
+        // (the box is drawn a frame before its printer runs,
+        // `Task_DrawFieldMessageBox` case 1 vs case 2,
+        // src/field_message_box.c:38-46; docs/regression-m895).
         //
         // `press` + `state` rather than `tap`: a `tap` emits its record after
         // its two frames, which would hide the frame the box opened on.
@@ -478,12 +484,29 @@ tap B
         assert!(states.len() >= 30, "dialogue records: {}", states.len());
         let (f0, s0) = states[0].clone();
         assert_eq!(s0.as_u64().unwrap(), 0, "the box's own frame");
+        // …and it stays empty until the box has landed: the arrival window is
+        // `FIELD_BOX_DRAW_FRAMES` frames wide, the last of which is the box's
+        // own draw (still no glyph).
+        for k in 1..=FIELD_BOX_DRAW_FRAMES as u64 {
+            let at = states
+                .iter()
+                .find(|(f, _)| *f == f0 + k)
+                .unwrap_or_else(|| panic!("no record at frame {}", f0 + k));
+            assert_eq!(at.1.as_u64().unwrap(), 0, "frame {} is still the field", f0 + k);
+        }
         for k in 1..6u64 {
             let at = states
                 .iter()
-                .find(|(f, _)| *f == f0 + 1 + (k - 1) * 4)
-                .unwrap_or_else(|| panic!("no record at frame {}", f0 + 1 + (k - 1) * 4));
-            assert_eq!(at.1.as_u64().unwrap(), k, "frame {}", f0 + 1 + (k - 1) * 4);
+                .find(|(f, _)| *f == f0 + FIELD_BOX_DRAW_FRAMES as u64 + 1 + (k - 1) * 4)
+                .unwrap_or_else(|| {
+                    panic!("no record at frame {}", f0 + FIELD_BOX_DRAW_FRAMES as u64 + 1 + (k - 1) * 4)
+                });
+            assert_eq!(
+                at.1.as_u64().unwrap(),
+                k,
+                "frame {}",
+                f0 + FIELD_BOX_DRAW_FRAMES as u64 + 1 + (k - 1) * 4
+            );
         }
     }
 

@@ -10369,6 +10369,17 @@ struct Dialogue {
     page_len: usize,
     /// Frames since the last revealed character (text-speed accumulator).
     frame_acc: u32,
+    /// Frames since the box opened — the box's **own draw clock**
+    /// (`Task_DrawFieldMessageBox`, src/field_message_box.c:38-46). The task
+    /// created by `ShowFieldMessage` puts the box up over two frames (case 0
+    /// `LoadStdWindowFrameGfx`, case 1 `DrawDialogueFrame`) and only runs the
+    /// printer from case 2, and the window's tilemap/art only reaches VRAM at
+    /// the end of the drawing frame — so nothing is on screen, and no glyph
+    /// has printed, until `FIELD_BOX_DRAW_FRAMES` frames have gone by. The
+    /// port used to put the box up on the frame the dialogue was created
+    /// (the press frame itself) and start printing the frame after, four
+    /// frames ahead of the ROM: docs/regression-m896.
+    box_age: u8,
     /// The printer has not had its first run yet. The ROM's field box draws
     /// its frame before the printer is ever called
     /// (`Task_DrawFieldMessageBox` ends `DrawDialogueFrame` on its first
@@ -10434,6 +10445,18 @@ const FONT_SMALL: u8 = 0;
 /// `maxLetterHeight = 14, lineSpacing = 0`; the ROM's own pixels say 15.)
 const FIELD_LINE_PX: i32 = 15;
 
+/// How many frames the field box takes to reach the screen — the box's own
+/// draw clock ([`Dialogue::box_age`]). `Task_DrawFieldMessageBox` draws the
+/// frame on its second frame (case 0 loads the window's gfx, case 1 runs
+/// `DrawDialogueFrame`), the window's tilemap lands in VRAM at the end of
+/// that frame, and the script that reaches `msgbox` spends two frames of its
+/// own before the task is even created — together **four** frames from the
+/// press to the box's first pixels. Measured frame by frame off the ROM
+/// (screenshots + an EWRAM/VRAM dump per frame, docs/regression-m896): the
+/// press frame, the window's tilemap buffer written on +3, the box's pixels
+/// on +4, the first glyph's pixels on +5.
+pub(crate) const FIELD_BOX_DRAW_FRAMES: u8 = 4;
+
 impl Dialogue {
     fn new(text: &str) -> Self {
         let pages = GameText::new(text).pages();
@@ -10444,6 +10467,7 @@ impl Dialogue {
             revealed: 0,
             page_len,
             frame_acc: 0,
+            box_age: 0,
             printer_started: false,
             scrolls_done: 0,
             scroll_px: 0,
@@ -10652,6 +10676,28 @@ impl Dialogue {
         true
     }
 
+    /// One frame of the box's own draw clock. Returns `true` once the box has
+    /// reached the screen — the field's printer only runs from there on, and
+    /// the frame the box lands on still shows no glyph (the ROM's case 2, the
+    /// printer's first run, is the *next* frame after the one that drew it).
+    fn tick_box(&mut self) -> bool {
+        if self.box_age < FIELD_BOX_DRAW_FRAMES {
+            self.box_age += 1;
+            return false;
+        }
+        true
+    }
+
+    /// Whether the box has reached the screen yet (`Task_DrawFieldMessageBox`
+    /// has done its two frames and the window's copy has landed). The field's
+    /// own draw waits for this; the box's *state* (`mode == dialog`) does not
+    /// — a `msgbox` owns the field from the frame its script reaches it,
+    /// exactly like the ROM's `sMessageBoxType` flipping to NORMAL before the
+    /// box's pixels are there.
+    fn box_landed(&self) -> bool {
+        self.box_age >= FIELD_BOX_DRAW_FRAMES
+    }
+
     /// Advance the typewriter one frame. `frames_per_char` is the decomp's
     /// sTextSpeedFrameDelays (SLOW 8 / MID 4 / FAST 1 frames per character —
     /// M267 alignment; the game ticked 1-3 *chars per frame* before).
@@ -10685,16 +10731,16 @@ impl Dialogue {
         if !self.finished_page() {
             let per = frames_per_char.max(1) as u32;
             if !self.printer_started {
-                // The printer's first run. The box's own frame has already
-                // gone by — it is the frame the box opened on, and the port
-                // ticks the box only from the frame after it (the field's
-                // input, where a box opens, runs after the box's own tick) —
-                // and `RenderText` prints straight away on this run: the
+                // The printer's first run. It comes the frame *after* the one
+                // the box landed on (`tick_box` hands over the moment the
+                // box's own draw clock is spent, and that frame belongs to the
+                // box), and `RenderText` prints straight away on it: the
                 // counter it re-arms stands at `textSpeed` = per - 1, so the
                 // next glyph is `per` frames on (src/text.c:642-656). The
                 // first glyph therefore lands one frame after the box
                 // appeared, the beat docs/regression-m895 measured off the
-                // ROM at all three speeds.
+                // ROM at all three speeds; the box appearing four frames
+                // after the press is m896's.
                 self.printer_started = true;
                 self.frame_acc = per - 1;
             }
@@ -37836,15 +37882,17 @@ mod tests {
     }
 
     /// The field box's typing beat, the way the ROM's own pixels show it
-    /// (M895, docs/regression-m895): the ROM draws the box on
-    /// `Task_DrawFieldMessageBox`'s first frame and starts its printer on the
-    /// next (src/field_message_box.c:38-46), so a fresh box shows nothing on
-    /// the frame it appears and its first glyph on the one after it — then
-    /// one every `sTextSpeedFrameDelays` (SLOW 8 / MID 4 / FAST 1,
-    /// src/new_menu_helpers.c:27-32; `RenderText` re-arms its counter at
-    /// `textSpeed` = delays - 1, src/text.c:645-656).
+    /// (M895/M896, docs/regression-m895, docs/regression-m896): the box only
+    /// reaches the screen four frames after the press whose `msgbox` opened
+    /// it — the script spends two frames getting to `ShowFieldMessage` and
+    /// `Task_DrawFieldMessageBox` draws the box on the frame after that, its
+    /// copy landing on screen one frame later (src/field_message_box.c:38-46)
+    /// — and the printer's first run, the frame *after* the box landed,
+    /// prints its first glyph, then one every `sTextSpeedFrameDelays`
+    /// (SLOW 8 / MID 4 / FAST 1, src/new_menu_helpers.c:27-32; `RenderText`
+    /// re-arms its counter at `textSpeed` = delays - 1, src/text.c:645-656).
     #[test]
-    fn the_box_prints_its_first_glyph_the_frame_after_it_opens() {
+    fn the_box_lands_then_prints_its_first_glyph_the_frame_after() {
         // The printer's own clock, at all three speeds: the first run prints
         // and the rest are `per` frames apart. The frames here are the
         // printer's ticks (1-based; the box's own frame is the one before the
@@ -37868,19 +37916,25 @@ mod tests {
             assert_eq!(arrivals[..3], want, "{per} frames a character");
         }
 
-        // …and through the game's own frame loop, on an NPC's box: the first
-        // glyph is the frame *after* the one the box appeared on, and MID's
-        // four frames a char after that. (Nothing presses A/B in these
-        // frames: a press prints the page out at once.) The box's own frame
-        // is read off the loop rather than assumed — where it falls is the
-        // port's script engine's business, not this test's.
+        // …and through the game's own frame loop, on an NPC's box: the box
+        // only reaches the screen four frames after it opened
+        // (`FIELD_BOX_DRAW_FRAMES` — the ROM's `msgbox` reaches
+        // `ShowFieldMessage` two frames after the press and
+        // `Task_DrawFieldMessageBox` draws the box the frame after that, with
+        // its copy landing on screen one frame later: docs/regression-m896),
+        // and the first glyph is the frame after the box lands, MID's four
+        // frames a char after that. (Nothing presses A/B in these frames: a
+        // press prints the page out at once.) The box's own frame is read off
+        // the loop rather than assumed — where it falls is the port's script
+        // engine's business, not this test's.
         let mut g = game_on("PalletTown_RivalsHouse", 9, 6);
         press(&mut g, GbButton::Right); // face DAISY
         let mut input = InputState::new();
         let mut arrivals = Vec::new();
         let mut opened = None;
+        let mut landed = None;
         let mut last = 0;
-        for frame in 0..12 {
+        for frame in 0..20 {
             if frame == 0 {
                 press(&mut g, GbButton::A); // her box opens
             } else {
@@ -37891,7 +37945,9 @@ mod tests {
             if opened.is_none() {
                 assert_eq!(d.revealed, 0, "the box's own frame");
                 opened = Some(frame);
-                continue;
+            }
+            if landed.is_none() && d.box_landed() {
+                landed = Some(frame);
             }
             if d.revealed > last {
                 last = d.revealed;
@@ -37900,10 +37956,70 @@ mod tests {
         }
         let opened = opened.expect("the box opened");
         assert_eq!(
-            arrivals,
-            [opened + 1, opened + 5, opened + 9],
+            landed,
+            Some(opened + FIELD_BOX_DRAW_FRAMES as usize),
+            "the box reaches the screen four frames after it opened"
+        );
+        assert_eq!(
+            arrivals[..3],
+            [opened + 5, opened + 9, opened + 13],
             "the box types at MID's four frames a char"
         );
+    }
+
+    /// M896: the box's own arrival through the *pixels* the field draws — the
+    /// frame the box's window appears on is the press frame plus
+    /// `FIELD_BOX_DRAW_FRAMES`, which is what `visual_oracle.py`'s `field_box`
+    /// scene gates frame by frame against the ROM. The band is the window's
+    /// own area (the box sits at screen (5, 115)-(235, 157) when it is up:
+    /// `draw_field_message_frame`); before it lands the field shows through,
+    /// so any change there is the box arriving.
+    #[test]
+    fn the_boxs_pixels_land_four_frames_after_it_opens() {
+        let mut g = game_on("PalletTown_RivalsHouse", 9, 6);
+        press(&mut g, GbButton::Right); // face DAISY
+        let mut input = InputState::new();
+        let band = |fb: &FrameBuffer| -> Vec<u8> {
+            let mut out = Vec::new();
+            for y in 115..157 {
+                for x in 5..235 {
+                    let i = (y * SCREEN_W + x) * 4;
+                    out.extend_from_slice(&fb.data[i as usize..i as usize + 4]);
+                }
+            }
+            out
+        };
+        let mut shots: Vec<(usize, Vec<u8>)> = Vec::new();
+        for frame in 0..10 {
+            if frame == 0 {
+                press(&mut g, GbButton::A); // her box opens
+            } else {
+                input.begin_frame();
+                g.update(&input);
+            }
+            if g.dialogue.is_none() {
+                continue;
+            }
+            let mut fb = FrameBuffer::new(
+                dotzuki_engine::render_config::RenderConfig::new(
+                    SCREEN_W as u32,
+                    SCREEN_H as u32,
+                ),
+                Rgba::BLACK,
+            );
+            g.draw(&mut fb);
+            shots.push((frame, band(&fb)));
+        }
+        assert!(shots.len() >= 6, "the box stayed up: {} frames", shots.len());
+        assert_eq!(shots[0].0, 0, "the press frame is the box's own frame");
+        let first = shots[0].1.clone();
+        for (frame, px) in &shots[1..] {
+            if *frame < FIELD_BOX_DRAW_FRAMES as usize {
+                assert_eq!(*px, first, "frame {frame}: the box is still off screen");
+            } else if *frame == FIELD_BOX_DRAW_FRAMES as usize {
+                assert_ne!(*px, first, "frame {frame}: the box landed here");
+            }
+        }
     }
 
     /// M552: with the window pixel buffer in place the geometry codes are
@@ -60678,9 +60794,21 @@ mod tests {
         assert!(!g2.battle_anim);
         // Typewriter effect: at FAST (sTextSpeedFrameDelays[FAST] = 1) the
         // dialogue reveals one character per frame, the first on the
-        // printer's own first run (docs/regression-m895).
+        // printer's own first run — and that run only comes once the box has
+        // reached the screen, `FIELD_BOX_DRAW_FRAMES` frames after it opened
+        // (docs/regression-m895 for the first glyph's beat, m896 for the
+        // box's own arrival).
         g2.dialogue = Some(Dialogue::new("ABCD"));
         let mut input = InputState::new();
+        for _ in 0..FIELD_BOX_DRAW_FRAMES {
+            input.begin_frame();
+            g2.update(&input);
+        }
+        assert_eq!(
+            g2.dialogue.as_ref().unwrap().revealed,
+            0,
+            "the box is still drawing, {FIELD_BOX_DRAW_FRAMES} frames in"
+        );
         input.begin_frame();
         g2.update(&input);
         assert_eq!(g2.dialogue.as_ref().unwrap().revealed, 1, "fast typing");
@@ -67726,9 +67854,14 @@ impl FireRedGame {
                     }
                 }
             } else if let Some(d) = self.dialogue.as_mut() {
-                // decomp sTextSpeedFrameDelays: SLOW 8 / MID 4 / FAST 1
-                // frames per character (M267).
-                d.tick(match self.text_speed { 0 => 8, 1 => 4, _ => 1 });
+                // The box's own draw clock first: the printer does not run
+                // until the box is on screen (`Task_DrawFieldMessageBox`'s two
+                // frames + the copy that lands them on screen).
+                if d.tick_box() {
+                    // decomp sTextSpeedFrameDelays: SLOW 8 / MID 4 / FAST 1
+                    // frames per character (M267).
+                    d.tick(match self.text_speed { 0 => 8, 1 => 4, _ => 1 });
+                }
             }
             // `{PLAY_BGM}` / `{PLAY_SE}` / `{PAUSE_MUSIC}` / `{RESUME_MUSIC}`
             // (src/text.c:721-756) run on the game's own sound bus, the moment
@@ -71245,9 +71378,16 @@ impl FireRedGame {
             slots.draw(fb, self.coins);
         }
 
-        // Dialogue box on top of everything.
+        // Dialogue box on top of everything — once it has actually reached
+        // the screen. The box's state exists from the frame its `msgbox` ran,
+        // but `Task_DrawFieldMessageBox` spends two frames drawing it and the
+        // window only lands on screen on the frame after those
+        // (`FIELD_BOX_DRAW_FRAMES`, docs/regression-m896); until then the
+        // field shows through.
         if let Some(d) = &self.dialogue {
-            self.draw_dialogue(fb, d);
+            if d.box_landed() {
+                self.draw_dialogue(fb, d);
+            }
         }
         // The rod's own window (M766): the same frame, holding either the
         // round's dots or one of the three lines.

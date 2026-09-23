@@ -1,0 +1,19 @@
+load /tmp/m896/oracle5/states/house_1f.ss1
+wait 30
+hold UP 32
+wait 20
+hold LEFT 64
+wait 20
+hold UP 16
+wait 20
+hold A 1
+shot /tmp/m896/oracle5/shots/rom_field_box_f00.png
+shot /tmp/m896/oracle5/shots/rom_field_box_f01.png
+shot /tmp/m896/oracle5/shots/rom_field_box_f02.png
+shot /tmp/m896/oracle5/shots/rom_field_box_f03.png
+shot /tmp/m896/oracle5/shots/rom_field_box_f04.png
+shot /tmp/m896/oracle5/shots/rom_field_box_f05.png
+shot /tmp/m896/oracle5/shots/rom_field_box_f06.png
+shot /tmp/m896/oracle5/shots/rom_field_box_f07.png
+shot /tmp/m896/oracle5/shots/rom_field_box_f08.png
+shot /tmp/m896/oracle5/shots/rom_field_box_f09.png
