@@ -1,0 +1,79 @@
+== ss-anne-departs-after-hm01 attempt 1
+{"id": "ss-anne-departs-after-hm01", "attempt": 1, "status": "pass", "wall_seconds": 2.455}
+== ss-anne-cabin-items attempt 1
+{"id": "ss-anne-cabin-items", "attempt": 1, "status": "pass", "wall_seconds": 2.575}
+== route5-daycare-deposit-steps-withdraw attempt 1
+{"id": "route5-daycare-deposit-steps-withdraw", "attempt": 1, "status": "pass", "wall_seconds": 0.604}
+== every-ingame-trade-swaps-the-requested-mon attempt 1
+{"id": "every-ingame-trade-swaps-the-requested-mon", "attempt": 1, "status": "pass", "wall_seconds": 2.802}
+== pallet-npc-dialogue-parity attempt 1
+{"id": "pallet-npc-dialogue-parity", "attempt": 1, "status": "pass", "wall_seconds": 0.305}
+== viridian-city-sign-parity attempt 1
+{"id": "viridian-city-sign-parity", "attempt": 1, "status": "pass", "wall_seconds": 0.297}
+== viridian-itemball-potion-once-reload attempt 1
+{"id": "viridian-itemball-potion-once-reload", "attempt": 1, "status": "pass", "wall_seconds": 1.273}
+== route2-itemball-ether-stack-merge-reload attempt 1
+{"id": "route2-itemball-ether-stack-merge-reload", "attempt": 1, "status": "pass", "wall_seconds": 1.25}
+== full-bag-pickup-leaves-the-ball attempt 1
+{"id": "full-bag-pickup-leaves-the-ball", "attempt": 1, "status": "pass", "wall_seconds": 0.368}
+== mart-buy-potion-and-insufficient-funds attempt 1
+{"id": "mart-buy-potion-and-insufficient-funds", "attempt": 1, "status": "pass", "wall_seconds": 0.404}
+== league-endgame-ladder attempt 1
+    (7 badges -> gym door -> Giovanni -> Route22 gate -> E4 ladder -> HOF)
+{"id": "league-endgame-ladder", "attempt": 1, "status": "pass", "wall_seconds": 12.076}
+== warden-hm04-gold-teeth-chain attempt 1
+    (gibberish question -> GOLD TEETH -> HM04 received)
+{"id": "warden-hm04-gold-teeth-chain", "attempt": 1, "status": "pass", "wall_seconds": 0.36}
+== cinnabar-gym-quiz-door attempt 1
+    (quiz prompt captured; door 1 opened, 17 steps in)
+{"id": "cinnabar-gym-quiz-door", "attempt": 1, "status": "pass", "wall_seconds": 0.736}
+== vermilion-gym-trash-can-puzzle attempt 1
+    (solved after 12 can presses; first lock at press 5, 12 messages)
+{"id": "vermilion-gym-trash-can-puzzle", "attempt": 1, "status": "pass", "wall_seconds": 2.146}
+== trainer-tower-single-floor attempt 1
+{"id": "trainer-tower-single-floor", "attempt": 1, "status": "pass", "wall_seconds": 2.835}
+== mt-ember-braille-slab attempt 1
+{"id": "mt-ember-braille-slab", "attempt": 1, "status": "pass", "wall_seconds": 0.311}
+== pewter-nidoran-call attempt 1
+{"id": "pewter-nidoran-call", "attempt": 1, "status": "pass", "wall_seconds": 0.329}
+== bike-shop-flag-branch attempt 1
+{"id": "bike-shop-flag-branch", "attempt": 1, "status": "pass", "wall_seconds": 0.521}
+== credits-cutscene attempt 1
+{"id": "credits-cutscene", "attempt": 1, "status": "pass", "wall_seconds": 2.111}
+== route1-ledge-hop attempt 1
+{"id": "route1-ledge-hop", "attempt": 1, "status": "pass", "wall_seconds": 0.288}
+== route1-clerk-sample-potion attempt 1
+{"id": "route1-clerk-sample-potion", "attempt": 1, "status": "pass", "wall_seconds": 0.972}
+== route14-twins-double-battle attempt 1
+{"id": "route14-twins-double-battle", "attempt": 1, "status": "pass", "wall_seconds": 0.741}
+== game-corner-prize-counters attempt 1
+{"id": "game-corner-prize-counters", "attempt": 1, "status": "pass", "wall_seconds": 0.734}
+== game-corner-coin-counter attempt 1
+{"id": "game-corner-coin-counter", "attempt": 1, "status": "pass", "wall_seconds": 0.65}
+== pewter-fatman-famechecker-page attempt 1
+{"id": "pewter-fatman-famechecker-page", "attempt": 1, "status": "pass", "wall_seconds": 0.343}
+== mt-moon-famechecker-page attempt 1
+{"id": "mt-moon-famechecker-page", "attempt": 1, "status": "pass", "wall_seconds": 0.318}
+== flag-driven-object-visibility attempt 1
+{"id": "flag-driven-object-visibility", "attempt": 1, "status": "pass", "wall_seconds": 0.293}
+== cut-tree-grows-back-with-the-map attempt 1
+{"id": "cut-tree-grows-back-with-the-map", "attempt": 1, "status": "pass", "wall_seconds": 0.434}
+== party-menu-cut-runs-the-field-move attempt 1
+{"id": "party-menu-cut-runs-the-field-move", "attempt": 1, "status": "pass", "wall_seconds": 1.009}
+== party-menu-teleport-goes-back-to-the-heal-spot attempt 1
+{"id": "party-menu-teleport-goes-back-to-the-heal-spot", "attempt": 1, "status": "pass", "wall_seconds": 0.639}
+== party-menu-surf-carries-the-player-onto-the-water attempt 1
+{"id": "party-menu-surf-carries-the-player-onto-the-water", "attempt": 1, "status": "pass", "wall_seconds": 1.31}
+== party-menu-fly-opens-the-map attempt 1
+{"id": "party-menu-fly-opens-the-map", "attempt": 1, "status": "pass", "wall_seconds": 1.032}
+== bedroom-pc-flickers-on-and-opens-the-storage attempt 1
+{"id": "bedroom-pc-flickers-on-and-opens-the-storage", "attempt": 1, "status": "pass", "wall_seconds": 0.324}
+== school-blackboard-grid-menu attempt 1
+{"id": "school-blackboard-grid-menu", "attempt": 1, "status": "pass", "wall_seconds": 0.427}
+== berry-crush-rankings-screen attempt 1
+{"id": "berry-crush-rankings-screen", "attempt": 1, "status": "pass", "wall_seconds": 0.305}
+== fishing-old-rod-cast-and-hook attempt 1
+{"id": "fishing-old-rod-cast-and-hook", "attempt": 1, "status": "pass", "wall_seconds": 4.033}
+== cycling-road-gate-forces-the-bike attempt 1
+{"id": "cycling-road-gate-forces-the-bike", "attempt": 1, "status": "pass", "wall_seconds": 0.355}
+Report: /tmp/m900/battery/content/report.json

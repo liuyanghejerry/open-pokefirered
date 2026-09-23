@@ -128,6 +128,19 @@ Scenes (stable, NPC-free):
       drives a fresh boot to the same page (`intro.page == 7`) and lets the
       typewriter finish; the sprite frames and the cursor's bob ride the
       32-frame capture window (`ANIMATED_SCENES` docks them).
+  intro_typing  the new-game typewriter itself (M900): the Oak speech's *first*
+      message — "Hello, there!\\nGlad to meet you!" — caught as it prints. The
+      window is the sixty frames from the frame the box lands, one capture a
+      frame on both sides: the ROM's `OakSpeechPrintMessage` draws the box,
+      creates the printer and copies the window in one frame, so the box and
+      the first glyph arrive together (`AddTextPrinter` starts the counter at
+      0, and `CB2_NewGameScene` runs `RunTextPrinters` after its tasks), then
+      one glyph every four frames at the new game's default MID — through the
+      `\\n` (which costs the ROM's counter `per - 1` = 3 frames, the beat M899
+      measured on the field box) and the second line's first two glyphs. The
+      port's own printer used to start a whole `per` after the box and never
+      charged the break, so every frame of the window was a glyph or two off:
+      docs/regression-m900.
 
   pc_pokemon_storage  the storage system's own box screen (M886-M888), reached
       at the Pokémon-Center terminal: the M884 chain (counter, (11, 2), face
@@ -303,7 +316,7 @@ PC_SELECT_A_PRESSES = 2
 # (`Std_MsgboxDefault`: `message` + `waitmessage` + `waitbuttonpress`).  One
 # press deep, so its ROM drive is the walk (with the pose wait) and a single A.
 PC_BOOT_SCENE = "pc_boot_message"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -378,6 +391,18 @@ SCENE_PAGE_TURN_GAP = 80
 # 96, 'o' 100, 'u' 104 — docs/regression-m899.
 SCENE_NL_FIRST = 88
 SCENE_NL_FRAMES = 17
+# M900's intro-printer scene: the Oak speech's first message captured from the
+# frame its box lands on (see the scene list above). Sixty frames carry the
+# whole first line — "Hello, there!", thirteen glyphs at `per` = 4 frames each
+# (the new game's default MID) — the `\n`'s own `per - 1` = 3 frames and the
+# second line's first two glyphs ("Gl" of "Glad to meet you!"), which is both
+# ends the scene has to hold: the printer's first beats and a break. The
+# anchor is the box's own arrival on *both* sides (the ROM's savestate is the
+# frame before it; the port's drive steps until the flip lands on page 6),
+# because the two engines' ways into that page are not frame-aligned at all:
+# the ROM walks a 24-frame exit blend, a fade to black, an 80-frame timer and
+# an 80-frame fade-in, the port a 26-frame page flip.
+SCENE_INTRO_TYPING_FRAMES = 60
 # M898's battle-printer scene: the rival battle's greeting, one capture a frame
 # from the frame the message box's window lands on (`rom_battle_typing_scene
 # _lines` makes the box's arrival the first shot on the ROM side and its own
@@ -651,7 +676,7 @@ SCENE_ANIM_FRAMES = {PC_STORAGE_SCENE: PC_STORAGE_FRAMES,
 # is what gates — the animation must line up frame by frame, not just end up
 # in the right place.
 SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page", "field_typing_nl",
-                   "battle_typing"}
+                   "battle_typing", "intro_typing"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
 # …and the sequence scenes with a window of their own (`field_box`'s arrival
@@ -662,7 +687,8 @@ SEQUENCE_FRAMES = 40
 SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
                     "field_page": SCENE_PAGE_FRAMES,
                     "field_typing_nl": SCENE_NL_FRAMES,
-                    "battle_typing": SCENE_BATTLE_TYPING_FRAMES}
+                    "battle_typing": SCENE_BATTLE_TYPING_FRAMES,
+                    "intro_typing": SCENE_INTRO_TYPING_FRAMES}
 # The sequence scenes whose *every* frame has to come back byte-identical
 # (0 px, not "under the 0.5 % verdict"): `field_box` and `field_page` gate
 # hand-offs between two engines' frame counts, where a single frame of slack is
@@ -680,8 +706,14 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
 # line led the ROM's by three frames (a single glyph's cell) on nine of its
 # seventeen frames, 24–32 px each, which the 0.5 % verdict would never have
 # caught either.
+# `intro_typing` joins them for the *intro*'s own printer: the pre-m900 port
+# started that page's typewriter a whole `per` = 4 frames after the box (the
+# ROM draws the box and prints its first glyph in the same frame) and charged
+# nothing at the `\n`, so its frames were a glyph or two off throughout —
+# 20–140 px a frame, under a percent of the screen, and invisible to the
+# verdict.
 SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_typing_nl",
-                         "battle_typing"}
+                         "battle_typing", "intro_typing"}
 # The POKéDEX scenes' fixture: the national dex numbers `dex_probe.lua` marks
 # seen+caught (the ROM's `set_dex`) and the port's own `set_dex` spells out.
 # Every one of them is a grassland or forest species, which is what leaves the
@@ -723,6 +755,16 @@ ROM_SETUP_TAIL = [
 # there to re-find it if the drive ever shifts.
 STARTER_PROBE_ITERS = (0, 1, 2, 3, 4, 5, 6, 7, 8)
 STARTER_YESNO_ITER = 7
+# M900's intro-printer savestate: the setup drive's 17th iteration (`i == 16`)
+# is the one the Oak speech's first message prints under. Its `hold A 4` is the
+# press that lets the speech's background fade in, and the box lands 26 frames
+# into that iteration, so the wait is split and the state is taken one frame
+# *before* the box — the frame the `intro_typing` scene's window starts from
+# (`shot 0` = the box's arrival). `save` costs the emulator no frames, and the
+# split adds no frames either: every later savestate (the gender question's,
+# the naming sweep's, the bedroom's) is exactly where it was.
+INTRO_TYPING_ITER = 16
+INTRO_TYPING_WAIT = 21
 
 
 def rom_setup_battle(work):
@@ -932,7 +974,15 @@ def rom_setup_states(work, shots, mgba):
     ever desyncs it fails loudly instead of comparing wrong states."""
     lines = ["wait 1900", "hold START 8", "wait 90", "hold A 4", "wait 60"]
     for i in range(146):
-        lines += ["hold A 4", "wait 40"]
+        if i == INTRO_TYPING_ITER:
+            # The Oak speech's first message (see INTRO_TYPING_ITER): the wait
+            # is split around the savestate, and the two halves still add up to
+            # the drive's 40 frames.
+            lines += ["hold A 4", f"wait {INTRO_TYPING_WAIT}",
+                      "save " + str(work / "states" / "intro_typing.ss1"),
+                      f"wait {40 - INTRO_TYPING_WAIT}"]
+        else:
+            lines += ["hold A 4", "wait 40"]
         if i == 7:
             # The Pikachu intro's first page: by this iteration's press the
             # page is up with its text typed out (the guide pages behind it
@@ -1988,6 +2038,29 @@ def rom_field_typing_nl_scene_lines(state, shots, frames=SCENE_NL_FRAMES):
          for i in range(frames)]
 
 
+def rom_intro_typing_scene_lines(state, shots, frames=SCENE_INTRO_TYPING_FRAMES):
+    """The intro's own typewriter (M900): the `intro_typing.ss1` savestate is
+    the setup drive's frame *before* the Oak speech's first message lands, so a
+    plain load + one `shot` per frame is the window — shot `i` is the frame
+    `i` after the box's arrival, the same grid the port's own capture loop
+    lands on (it steps until its flip shows the speech's first page, which is
+    the frame the box's pixels appear on).
+
+    The message is "Hello, there!\\nGlad to meet you!" and the text speed is
+    the new game's default MID (`SetDefaultOptions`, src/new_game.c:62 — the
+    Oak speech reads it once into `sOakSpeechResources->textSpeed`,
+    src/oak_speech.c:761), so `per` is 4 frames a glyph: the box and the first
+    glyph arrive *together* (`OakSpeechPrintMessage` draws the box, creates the
+    printer and copies the window in one frame, and `CB2_NewGameScene` runs
+    `RunTextPrinters` after its tasks), the thirteen glyphs of the first line
+    land on 0, 4 … 48, the `\\n`'s `per - 1` = 3 frames push the second line's
+    first glyph to 55 ("G" of "Glad"), and the second one to 59."""
+    return [
+        "load " + str(state),
+    ] + [f"shot {shots / f'rom_intro_typing_f{i:02d}.png'}"
+         for i in range(frames)]
+
+
 def rom_battle_typing_scene_lines(state, shots, frames=SCENE_BATTLE_TYPING_FRAMES):
     """The battle box's printer mid-message (M898): the `battle_intro` drive
     cut one tap short — the walk onto the trigger row, eight A taps (the
@@ -2613,6 +2686,16 @@ def rom_scene(work, shots, scene, mgba):
             f"wait {SETTLE_FRAMES}",
             "shot " + str(png),
         ], f"rom_{scene}", mgba)
+    elif scene == "intro_typing":
+        # The savestate is the frame before the Oak speech's first message
+        # lands, so the window needs no settle or walk: shot i is the frame i
+        # after the box's arrival (see rom_intro_typing_scene_lines).
+        run_rom_script(work, rom_intro_typing_scene_lines(
+            work / "states" / "intro_typing.ss1", shots), f"rom_{scene}", mgba)
+        # The representative frame is the one the second line's first glyph
+        # lands on (shot 55, `per - 1` frames into the `\n`); the comparison
+        # swaps in whichever frame gated worst anyway.
+        png = shots / "rom_intro_typing_f55.png"
     elif scene == "field_furniture":
         run_rom_script(work, rom_field_furniture_scene_lines(
             work / "states" / "house_1f.ss1", png), f"rom_{scene}", mgba)
@@ -4137,6 +4220,54 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             png = shots / "ours_intro_gender.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["intro_gender"] = png
+        if "intro_typing" in scenes:
+            # The intro's own printer caught mid-message (M900), on its own
+            # server like the other `intro_*` drives: a fresh boot A'd through
+            # the guide and the Pikachu pages, and the capture starts on the
+            # frame the flip that leaves the Pikachu section lands on page 6 —
+            # the Oak speech's first message. That frame is the one its box's
+            # pixels appear on (`Flip::PRINT` is the frame the page and its box
+            # are drawn), so it is the same frame the ROM's `shot 0` carries:
+            # the window is anchored on the box's arrival on both sides,
+            # because the two engines' ways into that page are not frame
+            # aligned at all (docs/regression-m900).
+            g13 = Game()
+            try:
+                g13.cmd(cmd="newgame")
+                for _ in range(3000):
+                    st = g13.st()
+                    intro = st.get("intro") or {}
+                    require(st.get("mode") == "intro",
+                            "intro_typing: left the intro")
+                    if intro.get("naming"):
+                        g13.d.press_sequence(["a"] * 7)
+                        g13.step(30)
+                        g13.d.press_sequence(["a"])
+                        g13.step(30)
+                        continue
+                    page = intro.get("page") or 0
+                    if page < 6:
+                        if intro.get("flip") is not None or intro.get("pika_fade", 0) != 0:
+                            # A page turn's own flip owns the clock — a press
+                            # during it is swallowed, and the entry fade hides
+                            # the page — so the drive waits it out before the
+                            # press that moves on. The last Pikachu page's flip
+                            # is the one that lands on the Oak speech.
+                            g13.step(1)
+                            continue
+                        g13.d.press("a")
+                        g13.step(4)
+                        continue
+                    break
+                else:
+                    raise AssertionError("intro_typing: never reached the Oak page")
+                for i in range(SCENE_INTRO_TYPING_FRAMES):
+                    png = shots / f"ours_intro_typing_f{i:02d}.png"
+                    g13.cmd(cmd="capture_frame", path=str(png))
+                    pngs[f"intro_typing_f{i:02d}"] = png
+                    g13.step(1)
+            finally:
+                g13.close()
         if "field_furniture" in scenes:
             # The same 1F square the ROM's drive walks to (1,2) under the
             # kitchen counter; the port only has to stand there facing up.
