@@ -171,6 +171,21 @@ Scenes (stable, NPC-free):
       page was simply there.  The window is the frames from the press on both
       sides, one capture a frame (docs/regression-m902).
 
+  intro_guide_turn  the controls guide's *own* page turn (M903): the A press
+      on page 1 — "The various buttons will be explained in the order of their
+      importance." — and the 45-frame chain the ROM runs before that page's
+      task looks at input again (`Task_ControlsGuide_HandleInput` →
+      `Task_ControlsGuide_ChangePage` → `Task_ControlsGuide_LoadPage`,
+      src/oak_speech.c:839-890).  The blend is the guide's own
+      `BeginNormalPaletteFade(PALETTES_OBJECTS | 0xDFFF, -1, 0, 16,
+      GetTextWindowPalette(2)[15])`: a *negative* delay, so `deltaY` is 3 and
+      the walk takes six two-frame steps — and its target colour is the text
+      window's own backdrop, not black, so the page dims to the guide's blue
+      and the top bar (BG palette 13, the one palette `0xDFFF` clears) stays
+      lit through the whole turn.  The port had a 12-frame cross-fade there
+      (`GuideFlip`: `SWAP` 6 / `IN_END` 12, three units a frame), which is what
+      this scene exists to measure (docs/regression-m903).
+
   pc_pokemon_storage  the storage system's own box screen (M886-M888), reached
       at the Pokémon-Center terminal: the M884 chain (counter, (11, 2), face
       the machine, six A presses) lands on the box, whose `viridian_box.ss1`
@@ -345,7 +360,7 @@ PC_SELECT_A_PRESSES = 2
 # (`Std_MsgboxDefault`: `message` + `waitmessage` + `waitbuttonpress`).  One
 # press deep, so its ROM drive is the walk (with the pose wait) and a single A.
 PC_BOOT_SCENE = "pc_boot_message"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_handoff", "intro_guide_handoff", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_handoff", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -519,6 +534,54 @@ SCENE_INTRO_GUIDE_HANDOFF_FRAMES = 120
 # load frame turns to (`Self::oak_speech_start() - 3`).
 GUIDE_PAGE_3_INDEX = 2
 INTRO_GUIDE_HANDOFF_PORT_PAGE = 3
+# M903's guide-page-turn scene: the controls guide's *own* turn, page 1 → 2
+# (the press iteration 1 of the setup drive lands, `INTRO_GUIDE_TURN_ITER`).
+# Both sides put frame 0 on the same event — the press frame, the one the
+# game's own input read sees the button on (the ROM's savestate is the drive's
+# frame before that press, the port's drive presses A itself).  Read off the
+# ROM's own frames one at a time (`probes/rom_guide_scan.py`; the readings are
+# in docs/regression-m903/notes.md §1):
+#
+#   * frame 0 — page 1; the press changes nothing (the blend it arms is the
+#     fade out, and `BeginNormalPaletteFade` only writes `y` on its own first
+#     pass);
+#   * frames 2, 4 … 12 — that fade out: six three-unit steps two frames apart
+#     (`delay` is negative, so `deltaY` = 3), the screen dimming to the text
+#     window's backdrop — `PALETTES_OBJECTS | 0xDFFF` covers every BG palette
+#     *except* 13, so the top bar (palette 13) never dims;
+#   * frames 3, 5 … 13 — the OBJ half of the same walk, one frame behind it:
+#     the guide's Ⓐ cursor goes with it;
+#   * frames 14..29 — nothing moves; `Task_ControlsGuide_ChangePage` runs
+#     invisibly in there and the new page's top bar lands on 20;
+#   * frames 30, 32 … 40 — the fade back in (`BeginNormalPaletteFade(…, -1,
+#     16, 0, …)`, the same three-unit walk the section's entry uses), with the
+#     OBJ half on 31, 33 … 41;
+#   * frames 41..45 — the walk's finishing tail; the page task looks at input
+#     again on 45 (the drive's iteration 2 press, one frame earlier, is
+#     swallowed — docs/regression-m902 §1.1's table).
+#
+# The window stops at frame 46: far enough to hold the whole chain and the
+# frame input comes back on, and one frame short of the Ⓐ cursor's next bob
+# (its steps land on 11, 20, 38, 47 … — every nine frames off the page-1 load,
+# and the two gates that see this cursor disagree by one frame about where
+# that clock is, docs/regression-m902 §6.4).
+SCENE_INTRO_GUIDE_TURN_FRAMES = 46
+# The port's page-1 index — the page the drive above presses A on.
+GUIDE_PAGE_1_INDEX = 0
+INTRO_GUIDE_TURN_PORT_PAGE = 1
+# The Ⓐ cursor's own phase at the frame the port's drive has to press on. The
+# ROM's own clock at its press frame sits at `y2` 0 with its next step two
+# frames on (the arrow's top row is 148 on the press frame and 149 from the
+# press + 2; the next visible steps are + 11, then + 29, + 38, + 47 … — see
+# SCENE_EXCLUDE's note on the 18-frame gap this window catches it in). The
+# port's steps land on `guide_frames` 19, 28, 37, … (`text_cursor_y2`), and its
+# value is 0 until that first step, so the *press frame* has to be taken on
+# `guide_frames` 17 — the drive reads the state one frame before it presses.
+# That lines the two clocks up exactly for frames + 0 … + 19 (0, then 1, then
+# 2), which is all the port's clean 9-frame cycle can hold of the ROM's own
+# spacing; the rest is the docked cell.
+INTRO_GUIDE_TURN_CURSOR_PHASE = 16
+INTRO_GUIDE_TURN_CURSOR_CYCLE = 36
 # M898's battle-printer scene: the rival battle's greeting, one capture a frame
 # from the frame the message box's window lands on (`rom_battle_typing_scene
 # _lines` makes the box's arrival the first shot on the ROM side and its own
@@ -734,6 +797,21 @@ SCENE_EXCLUDE = {"pokecenter": [
     # RNG-driven on both sides. The band is its 3x3-tile range plus the
     # sprite's own 16x32 box.
     (16, 32, 64, 80),
+], "intro_guide_turn": [
+    # The guide's Ⓐ cursor, the same cell `intro_guide_handoff` docks. Its bob
+    # is a clock of its own and this window catches it mid-flip, where the ROM's
+    # own steps are *not* evenly spaced: measured one frame at a time it sits at
+    # `y2` 0 on the press frame, lifts to 1 on the press + 2, to 2 on + 11, and
+    # then only comes back down on + 29 (+ 1), + 38 (0), + 47 (1), + 56 (2) —
+    # three steps where the sprite's own 9-frame countdown owes four, i.e. one
+    # of its steps is missing across the turn (docs/regression-m903 §1.3 has the
+    # readings and the open question; M902 §6.4 left the same axis open). The
+    # port's clock (`text_cursor_y2`) steps a clean 9 and cannot be made to hold
+    # a value for 18 frames by *any* press phase, so the cell is reported, not
+    # gated — everything outside it (the fade to the text window's backdrop and
+    # back, the top bar's own turn, the page's load frame) is gated frame by
+    # frame.
+    (222, 142, 244, 166),
 ], "intro_guide_handoff": [
     # The intro's two Ⓐ text cursors — the guide's (225, 145) and the Pikachu
     # page's (221, 141), each a 16x16 sprite that bobs up to 2 px (`y2`).
@@ -806,7 +884,7 @@ SCENE_ANIM_FRAMES = {PC_STORAGE_SCENE: PC_STORAGE_FRAMES,
 # in the right place.
 SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page", "field_typing_nl",
                    "battle_typing", "intro_typing", "intro_handoff",
-                   "intro_guide_handoff"}
+                   "intro_guide_handoff", "intro_guide_turn"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
 # …and the sequence scenes with a window of their own (`field_box`'s arrival
@@ -820,7 +898,8 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
                     "battle_typing": SCENE_BATTLE_TYPING_FRAMES,
                     "intro_typing": SCENE_INTRO_TYPING_FRAMES,
                     "intro_handoff": SCENE_INTRO_HANDOFF_FRAMES,
-                    "intro_guide_handoff": SCENE_INTRO_GUIDE_HANDOFF_FRAMES}
+                    "intro_guide_handoff": SCENE_INTRO_GUIDE_HANDOFF_FRAMES,
+                    "intro_guide_turn": SCENE_INTRO_GUIDE_TURN_FRAMES}
 # The sequence scenes whose *every* frame has to come back byte-identical
 # (0 px, not "under the 0.5 % verdict"): `field_box` and `field_page` gate
 # hand-offs between two engines' frame counts, where a single frame of slack is
@@ -859,7 +938,7 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
 # first dim frame of the Pikachu page.
 SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_typing_nl",
                          "battle_typing", "intro_typing", "intro_handoff",
-                         "intro_guide_handoff"}
+                         "intro_guide_handoff", "intro_guide_turn"}
 # The POKéDEX scenes' fixture: the national dex numbers `dex_probe.lua` marks
 # seen+caught (the ROM's `set_dex`) and the port's own `set_dex` spells out.
 # Every one of them is a grassland or forest species, which is what leaves the
@@ -931,6 +1010,17 @@ INTRO_HANDOFF_ITER = 10
 # is the press frame itself. `save` costs the emulator no frames, so every later
 # state is exactly where it was.
 INTRO_GUIDE_HANDOFF_ITER = 5
+# M903's guide-turn savestate: iteration 1's press is the guide's *own* page
+# turn, page 1 → 2 (iteration 0's press lands while the guide is still fading
+# in and is swallowed whole — `Task_ControlsGuide_HandleInput` only looks at
+# the keys once `gPaletteFade.active` is down, and that press is inside the
+# section's entry blend; iterations 2 and 4 are swallowed by this very turn's
+# own blends instead; 3 is the second turn, 2 → 3). Like M901's and M902's,
+# the state is taken *before* that iteration's `hold A 4`: the drive has just
+# finished iteration 0's `wait 40`, so the next frame it runs is the press
+# frame itself. `save` costs the emulator no frames, so every later state —
+# `intro_guide_handoff.ss1` included — is exactly where it was.
+INTRO_GUIDE_TURN_ITER = 1
 
 
 def rom_setup_battle(work):
@@ -1140,6 +1230,13 @@ def rom_setup_states(work, shots, mgba):
     ever desyncs it fails loudly instead of comparing wrong states."""
     lines = ["wait 1900", "hold START 8", "wait 90", "hold A 4", "wait 60"]
     for i in range(146):
+        if i == INTRO_GUIDE_TURN_ITER:
+            # The press that turns the controls guide's first page (see
+            # INTRO_GUIDE_TURN_ITER): taken before the iteration's own
+            # `hold A 4`, i.e. one frame short of the press frame the
+            # `intro_guide_turn` scene's `shot 0` carries. `save` costs no
+            # frames.
+            lines += ["save " + str(work / "states" / "intro_guide_turn.ss1")]
         if i == INTRO_GUIDE_HANDOFF_ITER:
             # The press that leaves the controls guide (see
             # INTRO_GUIDE_HANDOFF_ITER): taken before the iteration's own
@@ -2289,6 +2386,49 @@ def rom_intro_handoff_scene_lines(state, shots, frames=SCENE_INTRO_HANDOFF_FRAME
          for i in range(3, frames)]
 
 
+def rom_intro_guide_turn_scene_lines(state, shots,
+                                     frames=SCENE_INTRO_GUIDE_TURN_FRAMES):
+    """The controls guide's own page turn (M903): `intro_guide_turn.ss1` is the
+    setup drive's frame *before* its press, so the scene replays that press
+    itself — the drive's own `hold A 4` — and shot `i` is then the frame `i`
+    after the press frame, the grid the port's own capture loop lands on
+    (docs/regression-m901).
+
+    Read off these frames one by one (`docs/regression-m903/probes/frame_
+    scan.py` over the scan `probes/rom_guide_scan.py` takes; the numbers are
+    relative to the press frame):
+
+      * 0 — page 1, unchanged: `Task_ControlsGuide_HandleInput` arms
+        `tDelta`/`func` and hands `BeginNormalPaletteFade` a walk whose own
+        first pass still carries `y` = 0;
+      * 2, 4 … 12 — the fade out: `BeginNormalPaletteFade(PALETTES_OBJECTS |
+        0xDFFF, -1, 0, 16, GetTextWindowPalette(2)[15])` walks three units a
+        step, one step every two frames, toward the text window's backdrop —
+        the page dims to the guide's blue (the top bar does not: palette 13 is
+        the one `0xDFFF` clears);
+      * 3, 5 … 13 — the OBJ half, one frame behind: the Ⓐ cursor dims with it;
+      * 14..29 — still: the blend's four-call finishing tail, then
+        `Task_ControlsGuide_ChangePage` (windows cleared — invisible under the
+        blend) and `Task_ControlsGuide_LoadPage`, whose top-bar print is the
+        one visible thing in there (it lands on 20);
+      * 30, 32 … 40 — the walk back (`BeginNormalPaletteFade(…, -1, 16, 0, …)`
+        on the load frame): the new page's windows come up out of the blue, six
+        three-unit steps two frames apart;
+      * 31, 33 … 41 — the OBJ half again, the cursor coming back one frame
+        behind the page;
+      * 42..45 — the finishing tail; the page task reads input again on 45
+        (iteration 2's press, at 44, is swallowed — that is what makes the
+        drive's iteration 3 the second turn)."""
+    return [
+        "load " + str(state),
+        "press A",
+        "wait 1",
+    ] + [f"shot {shots / f'rom_intro_guide_turn_f{i:02d}.png'}" for i in range(3)] + [
+        "release A",
+    ] + [f"shot {shots / f'rom_intro_guide_turn_f{i:02d}.png'}"
+         for i in range(3, frames)]
+
+
 def rom_intro_guide_handoff_scene_lines(state, shots,
                                        frames=SCENE_INTRO_GUIDE_HANDOFF_FRAMES):
     """The controls guide's exit (M902): `intro_guide_handoff.ss1` is the setup
@@ -2976,6 +3116,16 @@ def rom_scene(work, shots, scene, mgba):
         # The representative frame is the last one (the Pikachu page fully up);
         # the comparison swaps in whichever frame gated worst anyway.
         png = shots / "rom_intro_guide_handoff_f119.png"
+    elif scene == "intro_guide_turn":
+        # The savestate is the frame before the press that turns the guide's
+        # first page, so the window needs no settle or walk: shot i is the
+        # frame i after the press frame (see rom_intro_guide_turn_scene_lines).
+        run_rom_script(work, rom_intro_guide_turn_scene_lines(
+            work / "states" / "intro_guide_turn.ss1", shots),
+            f"rom_{scene}", mgba)
+        # The representative frame is the one the new page's top bar lands on;
+        # the comparison swaps in whichever frame gated worst anyway.
+        png = shots / "rom_intro_guide_turn_f19.png"
     elif scene == "field_furniture":
         run_rom_script(work, rom_field_furniture_scene_lines(
             work / "states" / "house_1f.ss1", png), f"rom_{scene}", mgba)
@@ -4681,6 +4831,72 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                         "Pikachu page")
             finally:
                 g15.close()
+        if "intro_guide_turn" in scenes:
+            # The controls guide's *own* page turn (M903), on its own server
+            # like the other `intro_*` drives: a fresh boot left on the guide's
+            # first page with its entry blend out of the way, one press, then
+            # one capture a frame for the whole window. Capture 0 is the frame
+            # after the press frame, the grid the ROM's own drive lands on
+            # (`wait 1` + a `shot`, docs/regression-m901) — the chain's own
+            # frame n (0 = the press frame) is capture n - 1.
+            #
+            # The press has to land *outside* the guide's own entry blend: a
+            # press inside it is swallowed whole (`Task_ControlsGuide_
+            # HandleInput` only looks once `gPaletteFade.active` is down — the
+            # ROM's drive wastes iteration 0's press exactly there), and the
+            # chain this scene walks has to *start* on the press.
+            g16 = Game()
+            try:
+                g16.cmd(cmd="newgame")
+                for _ in range(6000):
+                    st = g16.st()
+                    intro = st.get("intro")
+                    if intro is None:
+                        # `newgame`'s own 11-frame lead-in reports `mode`
+                        # "intro" before the scene exists (M852).
+                        g16.step(1)
+                        continue
+                    require(st.get("mode") == "intro",
+                            "intro_guide_turn: left the intro")
+                    if intro.get("naming"):
+                        g16.d.press_sequence(["a"] * 7)
+                        g16.step(30)
+                        g16.d.press_sequence(["a"])
+                        g16.step(30)
+                        continue
+                    if (intro.get("guide_flip") is not None
+                            or intro.get("guide_entry", 0) != 0
+                            or intro.get("pika_fade", 0) != 0):
+                        g16.step(1)
+                        continue
+                    # The cursor's own phase (see INTRO_GUIDE_TURN_CURSOR_PHASE):
+                    # the ROM's press frame carries it, so the port has to wait
+                    # for the same one instead of pressing wherever its own
+                    # arrival happens to land.
+                    phase = (intro.get("guide_frames", 0) - INTRO_GUIDE_TURN_CURSOR_PHASE)
+                    if phase % INTRO_GUIDE_TURN_CURSOR_CYCLE:
+                        g16.step(1)
+                        continue
+                    break
+                else:
+                    raise AssertionError(
+                        "intro_guide_turn: the guide's first page never settled")
+                page = (g16.st().get("intro") or {}).get("page")
+                require(page == GUIDE_PAGE_1_INDEX,
+                        f"intro_guide_turn: the drive settled on guide page "
+                        f"{page}, not {GUIDE_PAGE_1_INDEX}")
+                g16.d.drive(["a"], frames=1)
+                for i in range(SCENE_INTRO_GUIDE_TURN_FRAMES):
+                    png = shots / f"ours_intro_guide_turn_f{i:02d}.png"
+                    g16.cmd(cmd="capture_frame", path=str(png))
+                    pngs[f"intro_guide_turn_f{i:02d}"] = png
+                    g16.step(1)
+                require((g16.st().get("intro") or {}).get("page")
+                        == INTRO_GUIDE_TURN_PORT_PAGE,
+                        "intro_guide_turn: the chain never reached the second "
+                        "guide page")
+            finally:
+                g16.close()
         if "field_furniture" in scenes:
             # The same 1F square the ROM's drive walks to (1,2) under the
             # kitchen counter; the port only has to stand there facing up.

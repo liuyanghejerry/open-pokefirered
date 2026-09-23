@@ -1292,13 +1292,14 @@ fn draw_text_cursor(
     box_y: i32,
     y2: i32,
     pika_fade: u8,
+    target5: [i32; 3],
     entry: u8,
 ) {
     const SHEET: &[u8] = firered_data::text_window_gen::TEXT_CURSOR_TILES;
     // `down_arrow_3.png` is one 16x16 cell.
     const SHEET_W: usize = 16;
     let pal = firered_data::text_codes::WINDOW_PALETTE;
-    let keep = 16 - pika_fade as u32;
+    let coeff = pika_fade;
     for dy in 0..16usize {
         for dx in 0..16usize {
             let v = sheet_pixel(SHEET, SHEET_W, dx, dy);
@@ -1308,8 +1309,10 @@ fn draw_text_cursor(
             let c = pal[v as usize];
             let mut rgb = [0u8; 3];
             for i in 0..3 {
-                let v5 = (c[i] as u32) >> 3;
-                let n5 = (v5 * keep) >> 4;
+                // 两趟都在 5 位域里：先那趟 fade 往 `target5`（`BlendPalette` 的
+                // 算式，`crate::fade::blend5` 同一条），再入场那趟往黑。
+                let v5 = (c[i] as i32) >> 3;
+                let n5 = v5 + (((target5[i] - v5) * coeff as i32) >> 4);
                 let n5 = blend_entry(n5 as u16, 0, entry as i32);
                 rgb[i] = ((n5 << 3) | (n5 >> 2)) as u8;
             }
@@ -5482,23 +5485,121 @@ fn guide_texts(page: usize) -> &'static [&'static str] {
     }
 }
 
-/// A controls-guide page turn in flight: the whole screen's palette fades out,
-/// the page swaps, and it fades back in (`Task_ControlsGuide_HandleInput`'s
-/// `BeginNormalPaletteFade(PALETTES_OBJECTS | 0xDFFF, -1, 0, 16, …)` and
-/// `Task_ControlsGuide_LoadPage`'s fade in, src/oak_speech.c:850/835). The
-/// cadence is the one measured off the ROM's own page-1 load: 16 units in
-/// steps of 3 a frame, so six frames each way.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// 「操作说明那一屏自己的翻页」这条链（M903）：原作的 `Task_ControlsGuide_
+/// HandleInput` → `Task_ControlsGuide_ChangePage` → `Task_ControlsGuide_LoadPage`
+/// （src/oak_speech.c:839-890），一帧一格。第 1↔2、2↔3 两条方向（A 前进、B 后退）
+/// 走的是同一条链 —— 原作里就是同一个 `HandleInput`/`ChangePage`/`LoadPage`。
+///
+/// `frame` 与 [`PikaExit`]/[`GuideExit`] 同一条约定：按键那一帧 = 0
+/// （`HandleInput` 消费那一下的那一帧，它只设 `tDelta` 与 `func`；`BeginNormalPaletteFade`
+/// 自己那一趟仍然写在 `y` = 0）。
+///
+/// | 帧 | ROM 干什么 | 屏幕上（真机逐帧读数，docs/regression-m903 §1）|
+/// |---|---|---|
+/// | 0 | 按键；那条约 `-1` 的淡（`deltaY` = 3）起头 | 不变 |
+/// | 2, 4 … 12 | 那条淡每 2 帧走 3，往**文本框底色**里去 | 一格一格淡到蓝 |
+/// | 3, 5 … 13 | OBJ 那一半慢一帧 | 那颗 Ⓐ 光标跟着淡 |
+/// | 14..29 | 收尾 4 趟 + `ChangePage`（清窗口，全在底色里看不见）| 停住；新页顶条第 20 帧落 |
+/// | 30, 32 … 40 | `LoadPage` 那条淡回（同一条 `-1` 的尺，16 → 0）| 新页一格格亮起来 |
+/// | 31, 33 … 41 | OBJ 那一半 | 光标跟着回来 |
+/// | 46 | 那条淡的 `active` 落下（第 41 帧落点 + 五趟收尾）| 停住 |
+/// | 47 | `HandleInput` 第一次看按键（任务看到的比那一趟晚一帧，与 [`GuideExit`] 同一条约定）| 输入回来 |
+///
+/// 顶条（BG 调色板 13）**整条翻页都不跟着淡**：原作那条链选的调色板是
+/// `PALETTES_OBJECTS | 0xDFFF`，`0xDFFF` 的 bit 13 是清的 —— 那是唯一一个不在
+/// 里面的 BG 调色板，而顶条用的正是它（`CreateTopBarWindowLoadPalette(0, 30, 0,
+/// 13, …)`）。它换文字的那一帧也就是 `LoadPage` 那一帧（第 20 帧看见）。
+#[derive(Debug, Clone, Copy)]
 struct GuideFlip {
+    /// 按键那一帧起数（那一帧 = 0）。
     frame: u32,
+    /// 翻到的那一页。
     to_page: usize,
+    /// 淡出去那一趟（第 0 帧建）。`begin` 自己走这一帧那一趟，之后一帧一格；
+    /// 画面上用的是**这一帧走完**的系数（`UpdatePaletteFade` 在 `RunTasks` 之后）。
+    out: Option<crate::fade::PaletteFade>,
+    /// `LoadPage` 那条淡回（第 28 帧随新页一起建）。
+    fade_in: Option<crate::fade::PaletteFade>,
 }
 
 impl GuideFlip {
-    /// The fade-out is finished and the page swaps here.
-    const SWAP: u32 = 6;
-    /// …and the fade-in is done here, which is when input comes back.
-    const IN_END: u32 = 12;
+    /// 顶条换成新页那一帧（`TopBarWindowPrintString`，量出来的）。
+    const BAR: u32 = 20;
+    /// 新页那一屏上屏、那条淡回起头那一帧（`Task_ControlsGuide_LoadPage`）。
+    const LOAD: u32 = 28;
+    /// 输入回来的那一帧。那条淡的 `active` 在 `LOAD + 18` 那一次 `tick` 里落下
+    /// （落点第 41 帧 + 五趟收尾），链**下一帧**才看到 —— `RunTasks` 在这条链里
+    /// 先跑，`UpdatePaletteFade` 后跑，与 [`GuideExit`] 那条链同一条约定。
+    const INPUT: u32 = 47;
+
+    /// 那条淡的底色：`GetTextWindowPalette(2)[15]`（src/oak_speech.c:835 那一行
+    /// 的 `blendColor`，也是这一屏的底色）—— 量到的 RGB 是 (0,123,198)，
+    /// 5 位域里就是 (0, 15, 24)。
+    const BLEND5: [i32; 3] = [0, 15, 24];
+
+    fn new(to_page: usize) -> Self {
+        Self {
+            frame: 0,
+            to_page,
+            out: Some(crate::fade::PaletteFade::begin_target5(
+                -1,
+                0,
+                16,
+                Self::BLEND5,
+                false,
+            )),
+            fade_in: None,
+        }
+    }
+
+    /// 一帧。返回 `true` = 这一帧还归它，`false` = 输入已经回来。
+    fn tick(&mut self) -> bool {
+        self.frame += 1;
+        if self.frame == Self::LOAD {
+            self.out = None;
+            // `Task_ControlsGuide_LoadPage` 最后那一行：同一条 `-1` 的尺反向
+            // （16 → 0）。`begin` 自己走这一帧那一趟。
+            self.fade_in = Some(crate::fade::PaletteFade::begin_target5(
+                -1,
+                16,
+                0,
+                Self::BLEND5,
+                false,
+            ));
+            return true;
+        }
+        if let Some(fade) = self.fade_in.as_mut() {
+            if fade.active() {
+                fade.tick();
+                return true;
+            }
+            return false;
+        }
+        if let Some(fade) = self.out.as_mut() {
+            fade.tick();
+        }
+        true
+    }
+
+    /// 画面上那两个系数 `(BG, OBJ)`：淡出去那一段是 `out`（走完停在 16 ——
+    /// 屏幕全在底色里），第 28 帧起是 `fade_in`。
+    fn coeffs(&self) -> (u8, u8) {
+        match (self.fade_in.as_ref(), self.out.as_ref()) {
+            (Some(f), _) => (f.bg_coeff(), f.obj_coeff()),
+            (None, Some(f)) => (f.bg_coeff(), f.obj_coeff()),
+            (None, None) => (16, 16),
+        }
+    }
+
+    /// 顶条这一帧画哪一页的：第 20 帧（`BAR`）起是新页的 —— 这一条给画那一屏用
+    /// （`self.page` 要到第 28 帧才换，见 [`GuideFlip::LOAD`]）。
+    fn bar_page(&self, current_page: usize) -> usize {
+        if self.frame >= Self::BAR {
+            self.to_page
+        } else {
+            current_page
+        }
+    }
 }
 
 /// A Pikachu-page flip in flight (see [`IntroScene::flip`]).
@@ -6051,26 +6152,25 @@ impl IntroScene {
         let n = texts.len();
         let pika_first = Self::oak_speech_start() - 3;
         // A guide page turn owns the clock until the screen is back: the ROM's
-        // `Task_ControlsGuide_ChangePage` waits for its fade, and the next
-        // screen's `LoadPage` fades in, so no input is seen in between.
+        // `Task_ControlsGuide_HandleInput` only looks at the keys once
+        // `gPaletteFade.active` is down, and both the blend out and the blend
+        // back in run through `ChangePage`/`LoadPage` — so no input is seen for
+        // the whole chain (docs/regression-m903).
         if let Some(mut f) = self.guide_flip {
             self.guide_frames += 1;
-            f.frame += 1;
-            if f.frame <= GuideFlip::SWAP {
-                self.pika_fade = (3 * f.frame).min(16) as u8;
-            } else {
-                if f.frame == GuideFlip::SWAP + 1 {
-                    self.page = f.to_page;
-                }
-                self.pika_fade = 16u8.saturating_sub((3 * (f.frame - GuideFlip::SWAP - 1)) as u8);
+            let mine = f.tick();
+            if f.frame >= GuideFlip::LOAD && self.page != f.to_page {
+                // `Task_ControlsGuide_LoadPage` 那一帧：新的一页整页上屏
+                // （`speed = 0`；那一帧屏幕整个还在底色里，看不见），底下那条
+                // 淡回也在这里起。
+                self.page = f.to_page;
             }
-            self.guide_flip = if f.frame >= GuideFlip::IN_END {
-                self.pika_fade = 0;
-                None
-            } else {
-                Some(f)
-            };
-            return None;
+            if mine {
+                self.guide_flip = Some(f);
+                return None;
+            }
+            // 交棒那一帧：链已经走完（输入下一帧就看得到按键），页面留在新的一页上。
+            self.guide_flip = None;
         }
         // The guide's cursor blinks on its own clock, from the page-1 load.
         if self.page < GUIDE_PAGES {
@@ -6327,7 +6427,7 @@ impl IntroScene {
                 // does nothing on page 1 (`Task_ControlsGuide_HandleInput`).
                 let to_page = if back { self.page.checked_sub(1) } else { Some(self.page + 1) };
                 if let Some(to_page) = to_page.filter(|p| *p < GUIDE_PAGES) {
-                    self.guide_flip = Some(GuideFlip { frame: 0, to_page });
+                    self.guide_flip = Some(GuideFlip::new(to_page));
                     return None;
                 }
                 if back {
@@ -6444,6 +6544,14 @@ impl IntroScene {
         self.guide_exit.as_ref().and_then(|e| e.fade())
     }
 
+    /// 操作说明那一屏自己的翻页链（[`GuideFlip`]）手上那对 `(BG, OBJ)` 系数；
+    /// 不在链上时 `None`。真机那一趟的底色是**文本框底色**（不是黑，见
+    /// [`GuideFlip::BLEND5`]），而且顶条（BG 调色板 13）不在那条链选的调色板里
+    /// —— 所以画面上它由 `draw` 自己那一遍混，不走 `pika_fade`。
+    fn guide_flip_fade(&self) -> Option<(u8, u8)> {
+        self.guide_flip.as_ref().map(|f| f.coeffs())
+    }
+
     /// 离场链自己那两个系数 `(BG, OBJ)`，给画那一屏用的
     /// （[`crate::fade::PaletteFade`] 的 `bg_coeff` / `obj_coeff`：一帧只混一半，
     /// OBJ 那一半比 BG 慢一帧 —— M862/M901）。
@@ -6513,6 +6621,25 @@ impl IntroScene {
             })
             .map(|_| self.arrow_frames);
         self.draw_intro_box(fb, last, last_rem, arrow, self.exit_fade());
+        // 操作说明那一屏自己的翻页（M903）：那条淡的底色是 **`GetTextWindowPalette
+        // (2)[15]`**（那一屏的蓝），不是黑 —— 所以不能借 `pika_fade` 那一遍。
+        // 混的是 **BG 调色板 0-11 那一层**：原作选的调色板是 `PALETTES_OBJECTS |
+        // 0xDFFF`，`0xDFFF` 里唯一清掉的是 bit 13 —— 顶条与那两条分隔线用的正是
+        // 调色板 13（`CreateTopBarWindowLoadPalette(0, 30, 0, 13, …)` 与 case 7 那
+        // 三行 `0xD00F`/`0xD002`/`0xD00E`），所以它们整条翻页都不跟着淡（真机
+        // 逐帧读数：混的那一段 bbox 永远从 y=24 起、到 y=151 止，见 notes §1）。
+        if let Some((bg, _obj)) = self.guide_flip_fade() {
+            if bg > 0 {
+                // 顶条那两行 + 上下各一条 8px 的分隔线行：调色板 13 的地盘。
+                let start = 24 * SCREEN_W as usize * 4;
+                let end = 152 * SCREEN_W as usize * 4;
+                for px in fb.data[start..end].chunks_exact_mut(4) {
+                    for c in 0..3 {
+                        px[c] = crate::fade::blend5(px[c], GuideFlip::BLEND5[c], bg);
+                    }
+                }
+            }
+        }
         // The section's entry fade (`BeginNormalPaletteFade(PALETTES_ALL, 2,
         // 16, 0, 0)`, src/oak_speech.c:972): every palette — sprites included
         // — starts at black, and `BlendColors` steps it back in 5-bit space
@@ -6542,13 +6669,25 @@ impl IntroScene {
         // 那颗文字光标精灵最后画：它的调色板是 OBJ 那一半，两层 fade 都比背景慢
         // 一帧（`pika_fade_prev` / `guide_entry_prev`），所以它不在上面两遍里。
         if let Some((x, y, y2)) = self.text_cursor() {
-            // 光标是 OBJ：`pika_fade_prev` 就是「背景的上一帧」那一半；操作说明
-            // 那条链在手上时它自己给（同一条 OBJ 慢一帧的规矩）。
-            let cursor_fade = self
-                .guide_exit_fade()
-                .map(|(_bg, obj)| obj)
-                .unwrap_or(self.pika_fade_prev);
-            draw_text_cursor(fb, x, y, y2, cursor_fade, self.guide_entry_prev);
+            // 光标是 OBJ：`pika_fade_prev` 就是「背景的上一帧」那一半；两条过场
+            // 链在手上时它自己给（同一条 OBJ 慢一帧的规矩），翻页那条链的底色是
+            // 那一屏的蓝（[`GuideFlip::BLEND5`]）而不是黑。
+            let (cursor_fade, cursor_target) = match self.guide_exit_fade() {
+                Some((_bg, obj)) => (obj, [0, 0, 0]),
+                None => match self.guide_flip_fade() {
+                    Some((_bg, obj)) => (obj, GuideFlip::BLEND5),
+                    None => (self.pika_fade_prev, [0, 0, 0]),
+                },
+            };
+            draw_text_cursor(
+                fb,
+                x,
+                y,
+                y2,
+                cursor_fade,
+                cursor_target,
+                self.guide_entry_prev,
+            );
         }
     }
 
@@ -6629,7 +6768,14 @@ impl IntroScene {
         // `sTextColor_White` = {0, 1, 2}: white ink over the *dark* grey
         // (stdpal_0 index 2), unlike the field box's index-3 shadow.
         let grey = text_window_ink();
-        if self.page == 0 {
+        // 翻页那条链上，顶条比这一屏**早 8 帧**换成新页的（`LoadPage` 那一帧；
+        // `self.page` 要到链的第 28 帧才换）—— 第 1↔2 两条方向上看得见，2↔3
+        // 两条的顶条本来就是同一串字。
+        let bar_page = self
+            .guide_flip
+            .map(|f| f.bar_page(self.page))
+            .unwrap_or(self.page);
+        if bar_page == 0 {
             crate::battle::draw_text_shadow_ls(fb, 4, 1, "CONTROLS", white, grey, 0);
             self.draw_intro_top_bar_right(fb, "\u{24B6}NEXT");
         } else {
@@ -13296,6 +13442,15 @@ money: 3000,
                     .map(|t| Dialogue::new(&t).pages.len())
                     .unwrap_or(0),
                 "flip": i.flip.map(|f| f.frame),
+                // 操作说明那条翻页链（M903）自己的帧号与入场淡入的系数：条数与
+                // `exit` 同一条约定（press 那一帧 = 0）。驱动器靠这两条等
+                // 「翻页走完」「入场淡入走完」——在那两段里按键会被整段吞掉。
+                "guide_flip": i.guide_flip.map(|f| f.frame),
+                "guide_entry": i.guide_entry,
+                // 操作说明那颗 Ⓐ 光标自己的钟（`text_cursor_y2` 的输入）：驱动器
+                // 靠它把按下 A 的那一帧摆到与真机同一相位上（翻页那条链的窗口
+                // 里有它两次 bob）。
+                "guide_frames": i.guide_frames,
                 // 离场链（M901）自己的帧号：`Some(n)` = 从皮卡丘第 3 页那次
                 // 离场 press 起第 n 帧（press 那一帧 = 0），`None` = 不在链上。
                 // 驱动器/探针靠它对齐那 289 帧。
@@ -32866,7 +33021,9 @@ mod tests {
             let chained = g
                 .intro
                 .as_ref()
-                .map(|i| i.exit.is_some() || i.guide_exit.is_some())
+                .map(|i| {
+                    i.exit.is_some() || i.guide_exit.is_some() || i.guide_flip.is_some()
+                })
                 .unwrap_or(false);
             if !chained {
                 return;
@@ -38095,7 +38252,7 @@ mod tests {
             dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
             Rgba::BLACK,
         );
-        draw_text_cursor(&mut fb, 225, 145, 0, 0, 0);
+        draw_text_cursor(&mut fb, 225, 145, 0, 0, [0, 0, 0], 0);
         assert_eq!(ink(&fb), (225, 148, 234, 153), "the guide's cell, arrow rows 3-8");
         let red = firered_data::text_codes::WINDOW_PALETTE[4];
         let grey = firered_data::text_codes::WINDOW_PALETTE[2];
@@ -38114,14 +38271,14 @@ mod tests {
             dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
             Rgba::BLACK,
         );
-        draw_text_cursor(&mut fb, 225, 145, 2, 0, 0);
+        draw_text_cursor(&mut fb, 225, 145, 2, 0, [0, 0, 0], 0);
         assert_eq!(ink(&fb), (225, 150, 234, 155), "`y2` slides the whole cell");
 
         let mut fb = FrameBuffer::new(
             dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
             Rgba::BLACK,
         );
-        draw_text_cursor(&mut fb, 221, 141, 0, 0, 0);
+        draw_text_cursor(&mut fb, 221, 141, 0, 0, [0, 0, 0], 0);
         assert_eq!(ink(&fb), (221, 144, 230, 149), "the Pikachu pages' cell");
     }
 
@@ -38201,35 +38358,121 @@ mod tests {
         assert_eq!(scene.page, gender_page + 1, "A answers and turns the page");
     }
 
-    /// M610: a guide page turn is a whole-screen palette fade — out over six
-    /// frames in steps of 3, the page swap, then six frames back in, with the
-    /// page index only moving in the middle (the ROM waits out its fade in
-    /// `Task_ControlsGuide_ChangePage` before loading the next page).
+    /// M903: a guide page turn walks the ROM's own chain (`Task_ControlsGuide_
+    /// HandleInput` → `ChangePage` → `LoadPage`, src/oak_speech.c:839-890) — a
+    /// fade to the *text window's backdrop* in six three-unit steps two frames
+    /// apart (the negative delay is what makes `deltaY` 3), the new page on
+    /// frame 28 with its top bar eight frames earlier, and the walk back with
+    /// input only coming round on frame 46. The frames are the ones the ROM's
+    /// own drives measure (docs/regression-m903 §1); the coefficients are
+    /// `crate::fade::PaletteFade`'s two banks.
     #[test]
-    fn a_guide_page_turn_fades_out_and_in() {
+    fn a_guide_page_turn_walks_the_roms_chain() {
         let mut g = FireRedGame::new("PalletTown").unwrap();
         let mut scene = IntroScene::new();
-        scene.guide_flip = Some(GuideFlip { frame: 0, to_page: 1 });
+        scene.guide_flip = Some(GuideFlip::new(1));
         let mut seen = Vec::new();
-        for _ in 0..GuideFlip::IN_END + 2 {
+        for _ in 0..GuideFlip::INPUT + 3 {
             scene.update(&InputState::default(), 1, &mut String::new(), &mut String::new());
-            seen.push((scene.guide_flip.map(|f| f.frame), scene.page, scene.pika_fade));
+            let (bg, obj) = scene.guide_flip_fade().unwrap_or((0, 0));
+            let bar = scene.guide_flip.map(|f| f.bar_page(scene.page));
+            seen.push((scene.guide_flip.map(|f| f.frame), scene.page, bg, obj, bar));
         }
-        let frames: Vec<(Option<u32>, usize, u8)> = seen;
+        let frames: Vec<(Option<u32>, usize, u8, u8, Option<usize>)> = seen;
+        // The press frame itself: armed, nothing drawn yet, still page 1.
+        assert_eq!(frames[0], (Some(1), 0, 0, 0, Some(0)));
+        // The fade out: BG on the even frames, OBJ one frame behind, three a
+        // step — 3, 3, 6, 6 … 16.
         assert_eq!(
-            frames[..7],
+            frames[1..13].iter().map(|f| (f.2, f.3)).collect::<Vec<_>>(),
             [
-                (Some(1), 0, 3),
-                (Some(2), 0, 6),
-                (Some(3), 0, 9),
-                (Some(4), 0, 12),
-                (Some(5), 0, 15),
-                (Some(6), 0, 16),
-                (Some(7), 1, 16), // the swap frame: still black, page 1
+                (3, 0),
+                (3, 3),
+                (6, 3),
+                (6, 6),
+                (9, 6),
+                (9, 9),
+                (12, 9),
+                (12, 12),
+                (15, 12),
+                (15, 15),
+                (16, 15),
+                (16, 16),
             ],
         );
-        assert_eq!(frames[8], (Some(9), 1, 10), "the new page comes up");
-        assert_eq!(frames[11], (None, 1, 0), "input comes back clean");
+        // The top bar turns on frame 20 — the page itself only on 28 (the
+        // `LoadPage` frame), and the page stays the old one until then.
+        assert_eq!(frames[19].4, Some(1), "the bar carries the new page on 20");
+        assert_eq!(frames[19].1, 0, "but the page has not turned yet");
+        assert_eq!(frames[27].1, 1, "the new page lands on frame 28");
+        assert_eq!(frames[27].2, 16, "in the dark: its fade starts there");
+        // The walk back: 13, 13, 10, 10 … 0 on frame 41.
+        assert_eq!(
+            frames[29..41].iter().map(|f| (f.2, f.3)).collect::<Vec<_>>(),
+            [
+                (13, 16),
+                (13, 13),
+                (10, 13),
+                (10, 10),
+                (7, 10),
+                (7, 7),
+                (4, 7),
+                (4, 4),
+                (1, 4),
+                (1, 1),
+                (0, 1),
+                (0, 0),
+            ],
+        );
+        // The finishing tail: the chain hands input back on frame 47 (the
+        // walk's `active` falls on 46), and the page is the new one.
+        assert_eq!(frames[45].0, Some(46), "still the chain's on 46");
+        assert_eq!(frames[46], (None, 1, 0, 0, None), "input comes back on 47");
+    }
+
+    /// M903: the ROM's page turn is `Task_ControlsGuide_LoadPage`'s walk toward
+    /// `GetTextWindowPalette(2)[15]` — the guide's own blue, not black — and
+    /// `PALETTES_OBJECTS | 0xDFFF` clears exactly one BG palette (13), the one
+    /// the top bar and the two divider rules are drawn with. So a frame in the
+    /// middle of the turn has the content at the backdrop colour while the top
+    /// bar's own rows and the 8-pixel rules at y 16..23 / 152..159 keep theirs.
+    #[test]
+    fn a_guide_page_turn_leaves_the_palette_13_bands_alone() {
+        let mut g = FireRedGame::new("PalletTown").unwrap();
+        let mut scene = IntroScene::new();
+        scene.guide_flip = Some(GuideFlip::new(1));
+        // Walk to the middle of the fade out: the screen is entirely backdrop
+        // by frame 14.
+        for _ in 0..14 {
+            scene.update(&InputState::default(), 1, &mut String::new(), &mut String::new());
+        }
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::BLACK,
+        );
+        scene.draw(&mut fb, "RED", "BLUE");
+        let backdrop = Rgba::rgb(0, 123, 198); // BLEND5 = (0, 15, 24) expanded
+        // The bar's rows are its own (palette 13 is not blended): the row the
+        // text sits on still carries the white.
+        let bar = (0..16)
+            .flat_map(|y| (0..SCREEN_W as u32).map(move |x| (x, y)))
+            .filter(|(x, y)| fb.get_pixel(*x, *y).unwrap() != backdrop)
+            .count();
+        assert!(bar > 0, "the top bar is not blended away");
+        // …and so are the two rules' rows: the divider tile is palette 13 too.
+        for y in [16u32, 17, 18, 157, 158, 159] {
+            let row = (0..SCREEN_W as u32)
+                .filter(|x| fb.get_pixel(*x, y).unwrap() != backdrop)
+                .count();
+            assert!(row > 0, "row {y} is a palette-13 band and must not dim");
+        }
+        // Everything between them (the icon art and the page's own windows) is
+        // the backdrop colour by now.
+        let content = (24..152u32)
+            .flat_map(|y| (0..SCREEN_W as u32).map(move |x| (x, y)))
+            .filter(|(x, y)| fb.get_pixel(*x, *y).unwrap() != backdrop)
+            .count();
+        assert_eq!(content, 0, "the blended band is the backdrop colour");
     }
 
     /// `Task_NewGameScene`（src/oak_speech.c:708-795）：`StartNewGameScene` 之后

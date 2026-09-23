@@ -1,0 +1,17 @@
+[setup] driving the ROM new-game intro + the Oak-lab chain (one-time, ~30s)...
+[setup] done, stability diff 0px
+[compare] bedroom: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+Traceback (most recent call last):
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/visual_oracle.py", line 5814, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/visual_oracle.py", line 5750, in main
+    require(not off,
+    ~~~~~~~^^^^^^^^^
+            f"{s}: frames must be 0 px, got "
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            + ", ".join(f"f{i}={n}px" for i, n in off))
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/frlg.py", line 125, in require
+    raise AssertionError(message)
+AssertionError: intro_guide_turn: frames must be 0 px, got f0=38360px, f1=38400px, f2=38400px, f3=38400px, f4=38400px, f5=38400px, f6=38400px, f7=38400px, f8=38400px, f9=38400px, f10=38400px, f11=5931px, f12=5931px, f13=5931px, f14=5931px, f15=5931px, f16=5931px, f17=5931px, f18=5931px, f19=5309px, f20=5309px, f21=5309px, f22=5309px, f23=5309px, f24=5309px, f25=5309px, f26=5309px, f27=5309px, f28=5309px, f29=5309px, f30=5319px, f31=5319px, f32=5319px, f33=5319px, f34=5309px, f35=5309px, f36=5309px, f37=5319px, f38=5319px, f39=50px, f40=29px, f41=29px, f42=29px, f43=51px, f44=51px, f45=51px
