@@ -56,6 +56,14 @@ Scenes (stable, NPC-free):
       printer runs, src/field_message_box.c:38-46) and the interval after
       it. Where the two sides sit on that beat was the whole question:
       docs/regression-m895.
+  field_box  the box's own *arrival* (M896), on the same TV box and at the
+      savestate's default text speed: the frame the A is pressed plus the ten
+      frames after it, one capture each, compared frame for frame. Nothing is
+      on screen until the fourth frame after the press (the box's task draws
+      it and the window's copy lands on the next frame) and the first glyph
+      reaches the screen on the fifth — the port used to put the box up on
+      the press frame itself, four frames early, and this scene is what
+      pinned that down: docs/regression-m896.
   starter_yesno  the game's first YES/NO (M626): the lab savestate is the
       CHARMANDER ball's confirm — Oak's two-page "you're claiming …?" typed
       out inside a standard message box, the ball's `showmonpic` box beside
@@ -259,7 +267,7 @@ PC_SELECT_A_PRESSES = 2
 # (`Std_MsgboxDefault`: `message` + `waitmessage` + `waitbuttonpress`).  One
 # press deep, so its ROM drive is the walk (with the pose wait) and a single A.
 PC_BOOT_SCENE = "pc_boot_message"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -293,6 +301,17 @@ MOVE_ANIM_LABEL = "Move_SCRATCH"
 # does (its `delayCounter` starts at 0, src/text_printer.c:78-81 /
 # src/text.c:642-656).
 SCENE_TYPING_FRAMES = 14
+# M896's box-arrival scene: the frame the A is pressed plus ten frames after
+# it, one capture each on both sides. The port puts its box up on the press
+# frame itself and starts printing the frame after (m895's fix), while the
+# ROM's `msgbox` reaches `ShowFieldMessage` two frames after the press and
+# `Task_DrawFieldMessageBox` then spends a frame loading the window's gfx and
+# one drawing it — its tilemap only lands in VRAM at the end of that frame,
+# so the box's first pixels are the **fourth** frame after the press and its
+# first glyph the fifth. Ten frames cover the empty field before the box, the
+# box's own frame, the first glyph's beat and the second's (four frames on at
+# the savestate's MID speed) — docs/regression-m896.
+SCENE_BOX_FRAMES = 10
 # M584's second move: GROWL is the list's second entry — the two-column grid
 # takes a RIGHT — and its own animation starts 107 frames after the press
 # begins (measured with the same dev probe; SCRATCH's is 115). GROWL is a
@@ -527,9 +546,20 @@ SCENE_ANIM_FRAMES = {PC_STORAGE_SCENE: PC_STORAGE_FRAMES,
 # frame i is compared against the ROM's frame i in order, and the worst frame
 # is what gates — the animation must line up frame by frame, not just end up
 # in the right place.
-SEQUENCE_SCENES = {"summary_flip"}
+SEQUENCE_SCENES = {"summary_flip", "field_box"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
+# …and the sequence scenes with a window of their own (`field_box`'s arrival
+# window is ten frames wide — the box's four frames and the first two glyph
+# beats, not a whole 40-frame page).
+SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES}
+# The one sequence scene whose *every* frame has to come back byte-identical
+# (0 px, not "under the 0.5 % verdict"): `field_box` gates a hand-off between
+# two engines' frame counts, where a single frame of slack is exactly the
+# thing being measured — the pre-m896 port sat four frames early and the
+# frames that showed it were thousands of pixels apart, so a threshold would
+# only hide the next such slip (docs/regression-m896).
+SEQUENCE_EXACT_SCENES = {"field_box"}
 # The POKéDEX scenes' fixture: the national dex numbers `dex_probe.lua` marks
 # seen+caught (the ROM's `set_dex`) and the port's own `set_dex` spells out.
 # Every one of them is a grassland or forest species, which is what leaves the
@@ -1752,6 +1782,30 @@ def rom_field_typing_scene_lines(state, png):
     ]
 
 
+def rom_field_box_scene_lines(state, shots, frames=SCENE_BOX_FRAMES):
+    """The box's arrival (M896): the `field_dialogue` walk to the TV tile, then
+    exactly one frame of A and one `shot` per frame after it. `shot` runs a
+    frame and then captures what it left on screen (measured: the shot after
+    `runFrame` carries the frame that just ran, docs/regression-m896's
+    calibration), so shot `i` is the content of the frame `i + 1` after the
+    press — the grid the port's own capture loop lands on.
+
+    Nothing is on screen for the first three of them: the script's `msgbox`
+    only reaches `ShowFieldMessage` two frames after the press and
+    `Task_DrawFieldMessageBox` draws the box on the frame after that, with its
+    copy reaching the screen one frame later. The box's first pixels are shot
+    3 (the frame after it holds the first glyph — the printer's first run is
+    case 2, the same frame the box's own draw lands on)."""
+    return [
+        "load " + str(state),
+        f"wait {SETTLE_FRAMES}",
+        "hold UP 32", "wait 20",        # (10,5) -> (10,3)
+        "hold LEFT 64", "wait 20",      # -> (6,3)
+        "hold UP 16", "wait 20",        # -> (6,2), facing the TV
+        "hold A 1",
+    ] + [f"shot {shots / f'rom_field_box_f{i:02d}.png'}" for i in range(frames)]
+
+
 def rom_pokedex_toc_scene_lines(state, png):
     """The POKéDEX's table of contents (M659): the Pallet Town savestate with
     the dex granted and the same ten species the port's own fixture sees
@@ -2281,6 +2335,13 @@ def rom_scene(work, shots, scene, mgba):
     elif scene == "field_typing":
         run_rom_script(work, rom_field_typing_scene_lines(
             work / "states" / "house_1f.ss1", png), f"rom_{scene}", mgba)
+    elif scene == "field_box":
+        run_rom_script(work, rom_field_box_scene_lines(
+            work / "states" / "house_1f.ss1", shots), f"rom_{scene}", mgba)
+        # The representative frame is the box's own arrival (shot 3 = the
+        # fourth frame after the press); the comparison swaps in whichever
+        # frame gated worst anyway.
+        png = shots / "rom_field_box_f03.png"
     elif scene == "pokedex_toc":
         run_rom_script(work, rom_pokedex_toc_scene_lines(
             work / "states" / "pallet_outdoor.ss1", png), f"rom_{scene}", mgba)
@@ -3914,6 +3975,31 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 pngs["field_typing"] = png
             finally:
                 g9.close()
+        if "field_box" in scenes:
+            # The box's own arrival (M896), on its own server like
+            # `field_typing`: the same TV tile the ROM's walk ends on, one A,
+            # and then one capture per frame. `drive(["a"], frames=1)` is the
+            # press frame plus the release frame it flushes, so the first
+            # capture is the content of the frame *after* the press — which is
+            # what the ROM's `hold A 1` + first `shot` lands on too. The
+            # savestate's text speed is the default MID (this scene does not
+            # walk OPTION), so the glyph beats are the four-frame ones.
+            g10 = Game()
+            try:
+                m01_boot(g10)
+                g10.cmd(cmd="warp", map="PalletTown_PlayersHouse_1F", x=6, y=2)
+                g10.step(30)
+                g10.face("up")
+                g10.step(4)
+                g10.d.drive(["a"], frames=1)
+                for i in range(SCENE_BOX_FRAMES):
+                    png = shots / f"ours_field_box_f{i:02d}.png"
+                    g10.cmd(cmd="capture_frame", path=str(png))
+                    pngs[f"field_box_f{i:02d}"] = png
+                    g10.d.step(1)
+                pngs["field_box"] = pngs["field_box_f02"]
+            finally:
+                g10.close()
         if "field_dialogue" in scenes:
             # Self-sufficient like menu_start: whatever the earlier scenes
             # left behind, stand on the tile the ROM's drive reaches (6,2) —
@@ -4590,7 +4676,7 @@ def main():
             # A per-frame sequence: the ROM's frame i against ours, in order.
             seq = []
             worst = None
-            for i in range(SEQUENCE_FRAMES):
+            for i in range(SCENE_SEQ_FRAMES.get(s, SEQUENCE_FRAMES)):
                 rom_p = shots / f"rom_{s}_f{i:02d}.png"
                 our_p = ours_pngs.get(f"{s}_f{i:02d}")
                 require(rom_p.exists() and our_p is not None,
@@ -4606,6 +4692,16 @@ def main():
             worst_i, st, rom_pngs[s], ours_pngs[s] = worst
             st["worst_frame"] = worst_i
             st["frames"] = seq
+            if s in SEQUENCE_EXACT_SCENES:
+                # Every frame byte-identical, not "under the verdict's 0.5 %":
+                # this scene exists to pin a frame *count* (docs/regression-
+                # m896), where one frame of slack is a whole box's worth of
+                # pixels and a threshold would never see it.
+                off = [(f["frame"], f["diff_pixels"]) for f in seq
+                       if f["diff_pixels"]]
+                require(not off,
+                        f"{s}: frames must be 0 px, got "
+                        + ", ".join(f"f{i}={n}px" for i, n in off))
         elif s in ANIMATED_SCENES:
             best = None
             for i in range(SCENE_ANIM_FRAMES.get(s, ANIMATED_FRAMES)):

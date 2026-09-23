@@ -1,0 +1,35 @@
+[
+ {
+  "i": 0,
+  "stepped": 1,
+  "mode": "dialog",
+  "dlg": {
+   "page": 0,
+   "pages": 2,
+   "shown": 0
+  },
+  "tspeed": 1
+ },
+ {
+  "i": 1,
+  "stepped": 0,
+  "mode": "dialog",
+  "dlg": {
+   "page": 0,
+   "pages": 2,
+   "shown": 55
+  },
+  "tspeed": 1
+ },
+ {
+  "i": 2,
+  "stepped": 0,
+  "mode": "dialog",
+  "dlg": {
+   "page": 0,
+   "pages": 2,
+   "shown": 62
+  },
+  "tspeed": 1
+ }
+]

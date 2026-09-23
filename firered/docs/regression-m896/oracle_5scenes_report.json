@@ -1,0 +1,178 @@
+{
+  "scenes": [
+    "bedroom",
+    "field_typing",
+    "field_dialogue",
+    "pokecenter",
+    "field_box"
+  ],
+  "started": "2026-09-23 10:48:26",
+  "setup": {
+    "stability_diff_pixels": 0,
+    "log_tail": [
+      "f=13438 boxes_base: storage boxes at 02029380 (names 020316C0)",
+      "f=13438 put_box_mon: box 0 pos 0 pid=290A9059 at 02029380",
+      "f=13438 save /tmp/m896/oracle5/states/viridian_box.ss1"
+    ]
+  },
+  "comparisons": {
+    "bedroom": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "field_typing": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "field_dialogue": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "phase_frame": 6,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "pokecenter": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "excluded_bands": [
+        [
+          16,
+          32,
+          64,
+          80
+        ]
+      ],
+      "excluded_diff_pixels": 0,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "field_box": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "worst_frame": 0,
+      "frames": [
+        {
+          "frame": 0,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 1,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 2,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 3,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 4,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 5,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 6,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 7,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 8,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 9,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        }
+      ],
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    }
+  },
+  "calibration": {
+    "rom_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "ours_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "injection_detected": {
+      "diff_pixels": 64,
+      "ok": true,
+      "bbox": [
+        100,
+        70,
+        108,
+        78
+      ]
+    }
+  },
+  "calibration_ok": true,
+  "wall_seconds": 48.9,
+  "strict": true,
+  "needs_review": [],
+  "strict_ok": true
+}
