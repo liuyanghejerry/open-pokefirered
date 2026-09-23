@@ -1,0 +1,7 @@
+公共场景 67（旧 67 / 新 68）
+变了：无（diff / no_exclude / excluded_bands 三项逐场相同）
+新增的场： ['field_scroll']
+新报告里非 pass 的场： 无
+strict_ok: True needs_review: []
+wall_seconds: 646.0
+field_scroll 每帧： [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]

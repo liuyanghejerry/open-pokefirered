@@ -1,0 +1,17 @@
+[setup] driving the ROM new-game intro + the Oak-lab chain (one-time, ~30s)...
+[setup] done, stability diff 0px
+[compare] bedroom: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+Traceback (most recent call last):
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/visual_oracle.py", line 5953, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/visual_oracle.py", line 5889, in main
+    require(not off,
+    ~~~~~~~^^^^^^^^^
+            f"{s}: frames must be 0 px, got "
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            + ", ".join(f"f{i}={n}px" for i, n in off))
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/frlg.py", line 125, in require
+    raise AssertionError(message)
+AssertionError: field_scroll: frames must be 0 px, got f0=1291px, f1=1287px, f2=1244px, f3=1166px, f4=1039px, f5=971px, f6=859px, f7=589px, f10=26px, f11=26px, f12=26px, f14=19px, f15=19px, f16=19px

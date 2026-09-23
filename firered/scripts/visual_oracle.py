@@ -100,6 +100,25 @@ Scenes (stable, NPC-free):
       line's first three glyphs. The page's `\\l` (at the second line's end,
       long after this window) is *not* in it — that boundary parks the printer
       on the waiting cursor instead of charging a frame (docs/regression-m899).
+  field_scroll  the field box's `\\l` *scroll* (M905): the same TV box, walk
+      and first A as the three above, then the press the `field_page` drive
+      makes for the text's `\\l` ("…walking on railroad\\ltracks."), with one
+      capture per frame from the frame after it. `CHAR_PROMPT_SCROLL` parks
+      the printer on the waiting cursor; that press is where
+      `RENDER_STATE_SCROLL_START` clears the arrow into the window's *buffer*
+      (its copy lands a frame later) and installs `scrollDistance` = 15 px,
+      and `RENDER_STATE_SCROLL` then moves the window
+      `sWindowVerticalScrollSpeeds[MID]` = 2 px a frame — its last step
+      clamped to what is left of the 15 — copying every frame, before the
+      printer spends `scrollDistance == 0` and `textSpeed` = 3 frames of its
+      own counter putting the pen back on the glyphs. The pre-M905 port
+      dropped the arrow on the press frame itself, started the scroll on the
+      frame after it and printed the next glyph as soon as the scroll ran out:
+      one frame early on the arrow, one on every scroll step and three on the
+      first glyph after it — all three were read off the pre-fix port in
+      docs/regression-m897 §1.4 and re-measured here (14 of this window's 18
+      frames were red before the fix). One capture a frame over a window that
+      carries all of it, compared frame for frame: docs/regression-m905.
   starter_yesno  the game's first YES/NO (M626): the lab savestate is the
       CHARMANDER ball's confirm — Oak's two-page "you're claiming …?" typed
       out inside a standard message box, the ball's `showmonpic` box beside
@@ -365,7 +384,7 @@ PC_SELECT_A_PRESSES = 2
 # (`Std_MsgboxDefault`: `message` + `waitmessage` + `waitbuttonpress`).  One
 # press deep, so its ROM drive is the walk (with the pose wait) and a single A.
 PC_BOOT_SCENE = "pc_boot_message"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_handoff", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_handoff", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_scroll", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -440,6 +459,31 @@ SCENE_PAGE_TURN_GAP = 80
 # 96, 'o' 100, 'u' 104 — docs/regression-m899.
 SCENE_NL_FIRST = 88
 SCENE_NL_FRAMES = 17
+# M905's `\l`-scroll scene: the same TV box, walk and first A as the three
+# scenes above and the same second press `field_page`'s drive makes for the
+# text's `\l` (`SCENE_PAGE_TURN_PRE` frames after the box). The window is the
+# frames after that press, one capture a frame, and it carries the whole of
+# the ROM's chain (`src/text.c:872-899`): the frame the arrow's own erase
+# reaches the screen on (`TextPrinterClearDownArrow` fills the window's
+# *buffer* and the copy that lifts it there is the next frame's), the eight
+# frames the window itself moves on (`RENDER_STATE_SCROLL` shifts it
+# `sWindowVerticalScrollSpeeds[MID]` = 2 px a frame — 2, 4 … 14 and the last
+# step clamped to the 15 that are left — with a `CopyWindowToVram` of its
+# own every frame), the four the printer then spends getting its pen back on
+# the glyphs (`scrollDistance == 0` is a frame of the state machine by
+# itself, then `textSpeed` = 3 frames of the counter) and the first glyph
+# that follows them, on the press frame + 14.
+#
+# Both sides are parked on the waiting cursor when the press lands: the port's
+# printer stops on the `\l` at frame 225 of the box (its `dscroll.wait` turns
+# non-null there; m899's `\n` charge put it three frames later than the 220
+# m897 read) and the ROM's last glyph is on frame 224 (the cursor's own first
+# frame after it is 229) — measured with `probes/port_scroll.py --mode park`
+# and `probes/rom_scroll_scan.py`. The press at `SCENE_SCROLL_PRESS` — the
+# same frame `field_page`'s own `\l` press uses — therefore lands fifteen
+# frames after both sides are parked.
+SCENE_SCROLL_PRESS = SCENE_PAGE_TURN_PRE
+SCENE_SCROLL_FRAMES = 18
 # M900's intro-printer scene: the Oak speech's first message captured from the
 # frame its box lands on (see the scene list above). Sixty frames carry the
 # whole first line — "Hello, there!", thirteen glyphs at `per` = 4 frames each
@@ -863,9 +907,9 @@ SCENE_ANIM_FRAMES = {PC_STORAGE_SCENE: PC_STORAGE_FRAMES,
 # frame i is compared against the ROM's frame i in order, and the worst frame
 # is what gates — the animation must line up frame by frame, not just end up
 # in the right place.
-SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page", "field_typing_nl",
-                   "battle_typing", "intro_typing", "intro_handoff",
-                   "intro_guide_handoff", "intro_guide_turn"}
+SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page", "field_scroll",
+                   "field_typing_nl", "battle_typing", "intro_typing",
+                   "intro_handoff", "intro_guide_handoff", "intro_guide_turn"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
 # …and the sequence scenes with a window of their own (`field_box`'s arrival
@@ -875,6 +919,7 @@ SEQUENCE_FRAMES = 40
 # message box's arrival through the two lines' first beats).
 SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
                     "field_page": SCENE_PAGE_FRAMES,
+                    "field_scroll": SCENE_SCROLL_FRAMES,
                     "field_typing_nl": SCENE_NL_FRAMES,
                     "battle_typing": SCENE_BATTLE_TYPING_FRAMES,
                     "intro_typing": SCENE_INTRO_TYPING_FRAMES,
@@ -917,7 +962,13 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
 # put the Pikachu page up on the press frame itself), and every beat it has is
 # a single frame's edge — the first dark frame, the last one before black, the
 # first dim frame of the Pikachu page.
-SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_typing_nl",
+# `field_scroll` is the field box's own `\l`: the pre-m905 port cleared the
+# waiting cursor on the press frame itself, started the scroll a frame early
+# (589–1291 px on each of the window's first eight frames) and printed the
+# glyph after it three frames early (a single glyph's cell, 19–26 px, on six
+# more) — a threshold would have seen none of the last ones.
+SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_scroll",
+                         "field_typing_nl",
                          "battle_typing", "intro_typing", "intro_handoff",
                          "intro_guide_handoff", "intro_guide_turn"}
 # The POKéDEX scenes' fixture: the national dex numbers `dex_probe.lua` marks
@@ -2268,6 +2319,37 @@ def rom_field_page_scene_lines(state, shots, frames=SCENE_PAGE_FRAMES):
          for i in range(frames)]
 
 
+def rom_field_scroll_scene_lines(state, shots, frames=SCENE_SCROLL_FRAMES):
+    """The field box's `\\l` scroll (M905): the same walk to the TV tile, one
+    frame of A (the box), `SCENE_SCROLL_PRESS - 1` frames to the message's
+    `\\l` (the same press frame `field_page`'s drive uses) and then one `shot`
+    per frame from the frame after that press — the grid the port's own
+    capture loop lands on (`shot i` is the content of the frame `i + 1` after
+    the press, docs/regression-m896's calibration).
+
+    Both sides are parked on the waiting cursor when the press lands (the
+    port's printer stops on the `\\l` at frame 225 of the box, the ROM's last
+    glyph is on 224 — see the scene's own note above `SCENE_SCROLL_PRESS`),
+    so the window is the ROM's chain and nothing else: the arrow's erase on
+    screen (the press + 1), the eight frames the window moves on
+    (`RENDER_STATE_SCROLL` shifts it 2 px a frame at MID, 2 … 14 and the last
+    step clamped to the 15 left, copying every frame — so the screens are the
+    press + 2 … + 9), the four frames the printer spends putting its pen back
+    on the glyphs and the first glyph after the scroll (the press + 14)."""
+    return [
+        "load " + str(state),
+        f"wait {SETTLE_FRAMES}",
+        "hold UP 32", "wait 20",        # (10,5) -> (10,3)
+        "hold LEFT 64", "wait 20",      # -> (6,3)
+        "hold UP 16", "wait 20",        # -> (6,2), facing the TV
+        "hold A 1",                     # the box opens
+        f"wait {SCENE_SCROLL_PRESS - 1}",
+        "hold A 1",                     # the `\l`: the arrow is cleared and
+                                        # the window starts moving
+    ] + [f"shot {shots / f'rom_field_scroll_f{i:02d}.png'}"
+         for i in range(frames)]
+
+
 def rom_field_typing_nl_scene_lines(state, shots, frames=SCENE_NL_FRAMES):
     """The field box's line break (M899): the same walk to the TV tile and one
     frame of A, then `wait SCENE_NL_FIRST - 1` to the frame before the first
@@ -3010,6 +3092,13 @@ def rom_scene(work, shots, scene, mgba):
         # = the fifth frame after the `\p` press); the comparison swaps in
         # whichever frame gated worst anyway.
         png = shots / "rom_field_page_f04.png"
+    elif scene == "field_scroll":
+        run_rom_script(work, rom_field_scroll_scene_lines(
+            work / "states" / "house_1f.ss1", shots), f"rom_{scene}", mgba)
+        # The representative frame is the one the scroll's first step lands on
+        # (shot 1 = the second frame after the `\l` press); the comparison
+        # swaps in whichever frame gated worst anyway.
+        png = shots / "rom_field_scroll_f01.png"
     elif scene == "field_typing_nl":
         run_rom_script(work, rom_field_typing_nl_scene_lines(
             work / "states" / "house_1f.ss1", shots), f"rom_{scene}", mgba)
@@ -5046,6 +5135,34 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 pngs["field_page"] = pngs["field_page_f04"]
             finally:
                 g11.close()
+        if "field_scroll" in scenes:
+            # The `\l` scroll (M905), on its own server like `field_typing`,
+            # `field_box` and `field_page`: the same TV tile, the box's A at
+            # frame 0 and the `\l` press at frame `SCENE_SCROLL_PRESS` — the
+            # same grid the ROM's drive uses, since `drive(["a"], frames=1)`
+            # is the press frame plus the release frame `debug_step` flushes
+            # (debug_srv.rs:197-206). The captures start on the frame after
+            # the `\l` press, one per frame. The savestate's text speed is the
+            # default MID, so the scroll runs `sWindowVerticalScrollSpeeds[1]`
+            # = 2 px a frame.
+            g13 = Game()
+            try:
+                m01_boot(g13)
+                g13.cmd(cmd="warp", map="PalletTown_PlayersHouse_1F", x=6, y=2)
+                g13.step(30)
+                g13.face("up")
+                g13.step(4)
+                g13.d.drive(["a"], frames=1)          # the box opens (frame 0)
+                g13.d.step(SCENE_SCROLL_PRESS - 2)    # frames 2..239
+                g13.d.drive(["a"], frames=1)          # the `\l` (240)
+                for i in range(SCENE_SCROLL_FRAMES):
+                    png = shots / f"ours_field_scroll_f{i:02d}.png"
+                    g13.cmd(cmd="capture_frame", path=str(png))
+                    pngs[f"field_scroll_f{i:02d}"] = png
+                    g13.d.step(1)
+                pngs["field_scroll"] = pngs["field_scroll_f01"]
+            finally:
+                g13.close()
         if "field_typing_nl" in scenes:
             # The field box's own line break (M899), on its own server like
             # `field_typing`, `field_box` and `field_page`: the same TV tile,

@@ -1,0 +1,2 @@
+MD5 (crates/firered-app/src/game.rs) = 907e23cda0560cf4d9c31ee81f579dc1
+MD5 (scripts/visual_oracle.py) = 3e4657d1b7f2714deea0972a9b8f21bc
