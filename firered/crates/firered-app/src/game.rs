@@ -1472,6 +1472,7 @@ fn blit_intro_sprite_frame(
     tile_offset: i16,
     x0: i32,
     y0: i32,
+    mix: u8,
 ) {
     let off = (tile_offset.max(0) as i32) * 8;
     let (sx, sy) = (off % sheet_w, off / sheet_w * 8);
@@ -1484,11 +1485,12 @@ fn blit_intro_sprite_frame(
             }
             let (px, py) = (x0 + x, y0 + y);
             if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
-                fb.set_pixel(
-                    px as u32,
-                    py as u32,
+                let c = crate::fade::blend_rgb(
                     Rgba::new(sheet[o], sheet[o + 1], sheet[o + 2], 255),
+                    crate::fade::FadeColor::Black,
+                    mix,
                 );
+                fb.set_pixel(px as u32, py as u32, c);
             }
         }
     }
@@ -1509,8 +1511,17 @@ fn blit_intro_screen(fb: &mut FrameBuffer, screen: &[u8]) {
 }
 
 /// One RGBA sprite of `w`x`h` at `(x0, y0)`; alpha 0 is the sprite's own
-/// transparent key (`OBJ`-style).
-fn blit_intro_sprite(fb: &mut FrameBuffer, sprite: &[u8], w: i32, h: i32, x0: i32, y0: i32) {
+/// transparent key (`OBJ`-style). `mix` is the palette fade's OBJ coefficient
+/// when the sprite is drawn under one (`BlendPalette` toward black, 0 = none).
+fn blit_intro_sprite(
+    fb: &mut FrameBuffer,
+    sprite: &[u8],
+    w: i32,
+    h: i32,
+    x0: i32,
+    y0: i32,
+    mix: u8,
+) {
     for y in 0..h {
         for x in 0..w {
             let o = ((y * w + x) * 4) as usize;
@@ -1519,11 +1530,12 @@ fn blit_intro_sprite(fb: &mut FrameBuffer, sprite: &[u8], w: i32, h: i32, x0: i3
             }
             let (px, py) = (x0 + x, y0 + y);
             if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
-                fb.set_pixel(
-                    px as u32,
-                    py as u32,
+                let c = crate::fade::blend_rgb(
                     Rgba::new(sprite[o], sprite[o + 1], sprite[o + 2], 255),
+                    crate::fade::FadeColor::Black,
+                    mix,
                 );
+                fb.set_pixel(px as u32, py as u32, c);
             }
         }
     }
@@ -5376,6 +5388,14 @@ pub(crate) struct IntroScene {
     /// 一格（40 px），docs/regression-m853。
     pika_fade_prev: u8,
     guide_entry_prev: u8,
+    /// 皮卡丘第 3 页按下 A 之后那条离场链（[`PikaExit`]），到 Oak 演讲第一条
+    /// 消息的盒子落地为止。这一段**不看输入**（原作的 `Task_PikachuIntro_*` /
+    /// `Task_OakSpeech_*` 都不读 `JOY_NEW`）。
+    exit: Option<PikaExit>,
+    /// Oak 演讲第一条消息的盒子上了没有：页面 6 上那条路（盒子与打字机）要等
+    /// 过场链打印（`OakSpeechPrintMessage`）才画。别的路（性别问题之后那些页）
+    /// 一直是 `true`。
+    oak_box: bool,
 }
 
 /// Page texts in play order — the reference's `gControlsGuide_Text_*`,
@@ -5498,6 +5518,149 @@ impl Flip {
     }
 }
 
+/// 「皮卡丘第 3 页按下 A → Oak 演讲第一条消息」这条离场链（M901）：原作的
+/// `PIKACHU_INTRO_EXIT` → `Task_PikachuIntro_Clear` → `Task_OakSpeech_Init` →
+/// `Task_OakSpeech_WelcomeToTheWorld`（src/oak_speech.c:1051-1153），一帧一格。
+///
+/// `frame` 就是 ROM 那条链自己的帧号：离场那一帧 = 0，也就是
+/// `PIKACHU_INTRO_HANDLE_INPUT` 消费按键的那一帧（那一帧只把 `gMain.state`
+/// 指向 `PIKACHU_INTRO_EXIT`，画面不动）。真机上量出来的逐帧读数见
+/// docs/regression-m901/notes.md 的 §1，几何上是这样：
+///
+/// | 帧 | ROM 干什么 | 屏幕上 |
+/// |---|---|---|
+/// | 1 | `PIKACHU_INTRO_EXIT`：`DestroyTextCursorSprite` + `tBlendTarget = 24` | 光标没了（这一帧才看见） |
+/// | 2..25 | `default`：每帧 `tBlendTarget--` | 什么都不动 |
+/// | 26 | 数到 0：清 WIN 寄存器 + `BeginNormalPaletteFade(PALETTES_ALL, 2, 0, 16, RGB_BLACK)` | 还不变（`y` = 0） |
+/// | 30..58 | 那条淡出每 4 帧走 2（BG 那一半；OBJ 那一半慢一帧） | 一步步黑掉，59 全黑 |
+/// | 65 | `Task_PikachuIntro_Clear`（`!gPaletteFade.active`） | 全黑 |
+/// | 66..145 | `Task_OakSpeech_Init` 的 `tTimer = 80` | 全黑 |
+/// | 146 | 载入画底/立绘/平台 + `BeginNormalPaletteFade(PALETTES_ALL, 5, 16, 0, RGB_BLACK)` | 还是黑 |
+/// | 153..202 | 那条淡入每 7 帧走 2 | 底图一点点亮起来 |
+/// | 209..288 | `Task_OakSpeech_WelcomeToTheWorld` 的 `tTimer = 80` | 停住 |
+/// | 289 | `OakSpeechPrintMessage` | 盒子 + 第一个字同帧上屏 |
+///
+/// 288 那一帧交棒（它不是 `Task_OakSpeech_WelcomeToTheWorld` 的了，是
+/// `Task_OakSpeech_ThisWorld` 的），所以 [`PikaExit::tick`] 在那一帧返回
+/// `false`，由 `IntroScene` 去打印（`fresh_print_reveal`）。
+#[derive(Debug)]
+struct PikaExit {
+    /// 离场那一帧起数（那一帧 = 0，链建起来的那一帧）。
+    frame: u32,
+    /// 淡到黑那一趟（第 26 帧建）。`begin` 自己走第一趟，之后一帧一格；
+    /// 画面上用的是**这一帧走完**的系数——ROM 的 `UpdatePaletteFade` 在
+    /// `RunTasks` 之后（`CB2_NewGameScene`），写的就是这个屏幕上看的色。
+    out: Option<crate::fade::PaletteFade>,
+    /// Oak 演讲底图那条淡入（第 146 帧建，delay 5）。
+    fade_in: Option<crate::fade::PaletteFade>,
+    /// `tTimer`：黑屏那 80 帧与淡入之后那 80 帧共用（原作的 `tTimer` 也是）。
+    timer: u32,
+    /// 走到 `Task_PikachuIntro_Clear` 之后了（黑屏计时器在跑）。
+    cleared: bool,
+    /// `Task_OakSpeech_Init` 那一帧过了（Oak 那一屏已经载入）。
+    loaded: bool,
+}
+
+impl PikaExit {
+    /// `default` 数到 0 的那一格：起那条淡到黑（`PIKACHU_INTRO_EXIT` 在第 1 帧
+    /// `tBlendTarget = 24`，之后 24 帧 `tBlendTarget--`，第 26 帧才轮到
+    /// `default` 的 `else`）。
+    const FADE_OUT: u32 = 26;
+    /// 黑屏那 80 帧（`Task_OakSpeech_Init` 的 `tTimer`）。
+    const BLACK_HOLD: u32 = 80;
+    /// 淡入之后到第一条消息那 80 帧（`Task_OakSpeech_WelcomeToTheWorld` 的
+    /// `tTimer`）。
+    const WELCOME_HOLD: u32 = 80;
+    /// `OakSpeechPrintMessage` 那一帧（`tick` 在它返回 `false`）：盒子与第一个
+    /// 字同帧上屏 —— 也就是离场那一帧起第 289 帧。
+    const PRINT: u32 = 289;
+    /// 文字光标**看得见**的最后一帧：`PIKACHU_INTRO_EXIT`（第 1 帧）里
+    /// `DestroyTextCursorSprite` 销毁了它，但那一帧的 OAM 还是旧的 ——
+    /// 真机上它到第 2 帧才从画面上消失（docs/regression-m901 §1）。
+    const CURSOR_LAST: u32 = 1;
+
+    fn new() -> Self {
+        Self {
+            frame: 0,
+            out: None,
+            fade_in: None,
+            timer: 0,
+            cleared: false,
+            loaded: false,
+        }
+    }
+
+    /// 一帧。返回 `true` = 这一帧还归它，`false` = 这一帧该打印第一条消息了
+    /// （`OakSpeechPrintMessage`，盒子与第一个字同帧上屏）。
+    ///
+    /// 「`!active` 是上一帧那趟的结果」这条与 ROM 一致：`CB2_NewGameScene` 是
+    /// `RunTasks(); RunTextPrinters(); AnimateSprites(); BuildOamBuffer();
+    /// UpdatePaletteFade();`（src/oak_speech.c:677-683）——任务先跑，游走结果
+    /// 后面才写上，所以任务看到的 `gPaletteFade.active` 是上一帧的。
+    fn tick(&mut self) -> bool {
+        self.frame += 1;
+        if self.frame == Self::FADE_OUT {
+            // `Task_PikachuIntro_HandleInput` 的 `default` 数到 0：那一格清掉
+            // WIN0 寄存器（端口按整屏画，没有窗口那一层）并起淡出。
+            // `begin` 自己就走这一帧那一趟（`BeginNormalPaletteFade` 里那次
+            // `UpdatePaletteFade`），所以这里不能再走一趟。
+            self.out = Some(crate::fade::PaletteFade::begin(
+                2,
+                0,
+                16,
+                crate::fade::FadeColor::Black,
+                false,
+            ));
+            return true;
+        }
+        if let Some(fade) = self.out.as_mut() {
+            if fade.active() {
+                fade.tick();
+            } else {
+                // `Task_PikachuIntro_Clear`：顶条/窗口/BG1/皮卡丘与平台 sprite
+                // 全清（屏幕已经全黑，看不见），然后 `tTimer = 80`。
+                self.out = None;
+                self.timer = Self::BLACK_HOLD;
+                self.cleared = true;
+            }
+            return true;
+        }
+        if self.cleared && !self.loaded {
+            if self.timer != 0 {
+                self.timer -= 1;
+                return true;
+            }
+            // `Task_OakSpeech_Init`：载入 Oak 演讲那一屏，起那条 delay 5 的淡入
+            // （`ShowBg(2)` 与 `PlayBGM` 端口这里没有对应的东西）。同样地
+            // `begin` 走的就是这一帧那一趟。
+            self.loaded = true;
+            self.timer = Self::WELCOME_HOLD;
+            self.fade_in = Some(crate::fade::PaletteFade::begin(
+                5,
+                16,
+                0,
+                crate::fade::FadeColor::Black,
+                false,
+            ));
+            return true;
+        }
+        if let Some(fade) = self.fade_in.as_mut() {
+            if fade.active() {
+                fade.tick();
+                return true;
+            }
+            // `Task_OakSpeech_WelcomeToTheWorld`：`!gPaletteFade.active` 之后
+            // 再数 80 帧。
+            if self.timer != 0 {
+                self.timer -= 1;
+                return true;
+            }
+            return false;
+        }
+        true
+    }
+}
+
 impl IntroScene {
     /// Whether the screen the printer is on is the gender question: the page
     /// whose message is `gOakSpeech_Text_AskPlayerGender`. (`Task_OakSpeech_
@@ -5579,6 +5742,8 @@ impl IntroScene {
             pika_eyes: SpriteAnim::new(),
             pika_fade_prev: 0,
             guide_entry_prev: 0,
+            exit: None,
+            oak_box: true,
         }
     }
 
@@ -5778,25 +5943,13 @@ impl IntroScene {
                 self.sub = 0;
                 self.type_acc = 0;
                 self.break_wait = 0;
-                self.revealed = if f.to_page < Self::oak_speech_start() {
-                    self.current_text(&texts, player_name, rival_name)
-                        .map(|t| Self::page_len(&t))
-                        .unwrap_or(0)
-                } else {
-                    // The Oak speech's pages type: this frame is the one the
-                    // box lands on, and a fresh printer prints its first glyph
-                    // on it (`fresh_print_reveal`).
-                    Self::fresh_print_reveal()
-                };
-            } else if f.frame > Flip::PRINT && self.page >= Self::oak_speech_start() {
-                // The flip's own tail: the printer runs under the fade-in the
-                // flip is drawing, on the shared beat.
-                let pages = self
+                // 只有皮卡丘那三页会起 `Flip`（第 3 页按下 A 是离场链
+                // [`PikaExit`]，M901），而它们整页同帧上屏（`speed = 0`）——
+                // 所以落点永远是全页，没有打字机跟在后面。
+                self.revealed = self
                     .current_text(&texts, player_name, rival_name)
-                    .map(|t| Dialogue::new(&t).pages);
-                if let Some(pages) = &pages {
-                    self.tick_printer(pages, per);
-                }
+                    .map(|t| Self::page_len(&t))
+                    .unwrap_or(0);
             }
             self.flip = if f.frame >= Flip::IN_END { None } else { Some(f) };
             return None;
@@ -5817,6 +5970,40 @@ impl IntroScene {
             self.pika_body.tick(firered_data::sprite_anims::PIKACHU_BODY_ANIM);
             self.pika_ears.tick(firered_data::sprite_anims::PIKACHU_EARS_ANIM);
             self.pika_eyes.tick(firered_data::sprite_anims::PIKACHU_EYES_ANIM);
+        }
+        // 离场链（M901）自己拿着钟，到 Oak 演讲第一条消息落地为止 —— 这一段
+        // 原作不看输入（`Task_PikachuIntro_Exit` 的 `default` 与 `Clear`、
+        // `Task_OakSpeech_*` 都不读 `JOY_NEW`），所以它排在页面/打印机那些路
+        // 之前，走完就交棒给页面 6 的打印机。
+        if let Some(mut ex) = self.exit.take() {
+            if ex.tick() {
+                // `Task_OakSpeech_Init` 那一帧：页面 6（Oak 那一屏）从这一刻
+                // 起就是画的东西，但盒子还没打印 —— 那要等 `WelcomeToTheWorld`
+                // 的 80 帧走完（`oak_box`）。
+                if ex.loaded && self.page != Self::oak_speech_start() {
+                    self.page = Self::oak_speech_start();
+                    self.sub = 0;
+                    self.revealed = 0;
+                    self.type_acc = 0;
+                    self.break_wait = 0;
+                    self.oak_box = false;
+                }
+                self.exit = Some(ex);
+                return None;
+            }
+            // `OakSpeechPrintMessage`：`DrawDialogueFrame` + 建打印机 +
+            // `CopyWindowToVram` 都在这一帧，而打印机的第一趟就在建它的那一帧
+            // （`AddTextPrinter` 的计数器从 0 起，M900 量的），所以盒子与第一个
+            // 字同帧上屏。
+            self.oak_box = true;
+            self.revealed = Self::fresh_print_reveal();
+            self.type_acc = 0;
+            self.break_wait = 0;
+            self.sub = 0;
+            // 打印那一帧就是 `OakSpeechPrintMessage` 的那一趟 —— 打印机的第一趟
+            // 已经印在 `fresh_print_reveal` 里了，这一帧不能再 tick 一次
+            // （ROM 的 `RunTextPrinters` 一帧只跑一趟），否则后面每个字都早一帧。
+            return None;
         }
         // Naming overlays take priority while open.
         if let Some(mut entry) = self.name_entry.take() {
@@ -5945,6 +6132,14 @@ impl IntroScene {
             }
             if (pika_first..Self::oak_speech_start()).contains(&self.page) {
                 let to_page = if back { self.page.saturating_sub(1) } else { self.page + 1 };
+                // 第 3 页按下 A = 离场（`PIKACHU_INTRO_HANDLE_INPUT` 把
+                // `currentPage` 加到 `NUM_PIKACHU_INTRO_PAGES`）：这条不是翻页，
+                // 没有 BLDALPHA 那串，走的是 [`PikaExit`] 那条 289 帧的链。
+                if !back && to_page >= Self::oak_speech_start() {
+                    self.exit = Some(PikaExit::new());
+                    self.oak_box = false;
+                    return None;
+                }
                 if to_page >= pika_first {
                     self.flip = Some(Flip { frame: 0, to_page });
                     return None;
@@ -6000,14 +6195,51 @@ impl IntroScene {
     /// (`(0, 226, 145, 0, 0)`, :968) — with its `y2` off its own clock. The Oak
     /// speech's pages (`CreateTextCursorSprite` is not called for them) have
     /// none, and the braille panel's sprite is not drawn yet (M853's gap).
+    ///
+    /// 离场链从第 2 帧起没有光标：`PIKACHU_INTRO_EXIT`（第 1 帧）里
+    /// `DestroyTextCursorSprite` 销毁了它，但那一帧的 OAM 还是旧的 —— 真机上它
+    /// 到第 2 帧才从画面上消失（docs/regression-m901 §1）。
     fn text_cursor(&self) -> Option<(i32, i32, i32)> {
         if self.page < GUIDE_PAGES {
             Some((225, 145, text_cursor_y2(self.guide_frames)))
         } else if (Self::oak_speech_start() - 3..Self::oak_speech_start()).contains(&self.page) {
+            if self
+                .exit
+                .as_ref()
+                .map(|e| e.frame > PikaExit::CURSOR_LAST)
+                .unwrap_or(false)
+            {
+                return None;
+            }
             Some((221, 141, text_cursor_y2(self.pika_frames)))
         } else {
             None
         }
+    }
+
+    /// 离场链自己那两个系数 `(BG, OBJ)`，给画那一屏用的
+    /// （[`crate::fade::PaletteFade`] 的 `bg_coeff` / `obj_coeff`：一帧只混一半，
+    /// OBJ 那一半比 BG 慢一帧 —— M862/M901）。
+    ///
+    /// 没有链时是 `(0, 0)`（不混）。链在淡到黑那一段就是 `out`；`Task_PikachuIntro_Clear`
+    /// 之后（黑屏那 80 帧）是 `(16, 16)` —— ROM 的 `gPlttBufferFaded` 停在全黑，
+    /// 那两趟 fade 都不在了；Oak 那一屏载入之后（第 146 帧起）是 `fade_in`。
+    fn exit_fade(&self) -> (u8, u8) {
+        let Some(ex) = self.exit.as_ref() else { return (0, 0) };
+        if ex.loaded {
+            return ex
+                .fade_in
+                .as_ref()
+                .map(|f| (f.bg_coeff(), f.obj_coeff()))
+                .unwrap_or((16, 16));
+        }
+        if ex.cleared {
+            return (16, 16);
+        }
+        ex.out
+            .as_ref()
+            .map(|f| (f.bg_coeff(), f.obj_coeff()))
+            .unwrap_or((0, 0))
     }
 
     fn draw(&self, fb: &mut FrameBuffer, player_name: &str, rival_name: &str) {
@@ -6048,7 +6280,7 @@ impl IntroScene {
                 Self::intro_parked(t, self.revealed, self.sub, sub_len)
             })
             .map(|_| self.arrow_frames);
-        self.draw_intro_box(fb, last, last_rem, arrow);
+        self.draw_intro_box(fb, last, last_rem, arrow, self.exit_fade());
         // The section's entry fade (`BeginNormalPaletteFade(PALETTES_ALL, 2,
         // 16, 0, 0)`, src/oak_speech.c:972): every palette — sprites included
         // — starts at black, and `BlendColors` steps it back in 5-bit space
@@ -6088,23 +6320,27 @@ impl IntroScene {
 
     /// Dialogue box for the cut-scene: bottom panel, 2 lines at a time,
     /// typewriter by `revealed` chars within this sub-page.
+    ///
+    /// `fade` is the离场链's own two coefficients — `(BG, OBJ)` — for the pages
+    /// the chain draws (see [`Self::exit_fade`]); it is `(0, 0)` everywhere else.
     fn draw_intro_box(
         &self,
         fb: &mut FrameBuffer,
         lines: &[String],
         revealed: usize,
         arrow: Option<u32>,
+        fade: (u8, u8),
     ) {
         if self.page < GUIDE_PAGES {
             self.draw_intro_guide(fb);
             return;
         }
         if self.page >= Self::oak_speech_start() {
-            self.draw_intro_standard_box(fb, lines, revealed, arrow);
+            self.draw_intro_standard_box(fb, lines, revealed, arrow, fade, self.oak_box);
             return;
         }
         if self.page + 3 >= Self::oak_speech_start() {
-            self.draw_intro_pikachu(fb, lines, revealed);
+            self.draw_intro_pikachu(fb, lines, revealed, fade);
             return;
         }
         let box_y = SCREEN_H - 2 * 16 - 12;
@@ -6184,7 +6420,17 @@ impl IntroScene {
     /// Pikachu (three sprites, body then ears then eyes — equal OBJ priority,
     /// so creation order decides). The text prints at pen (3,5) with
     /// `sTextColor_DarkGray` = {bg 0, fg 2, shadow 3} (oak_speech.c:332).
-    fn draw_intro_pikachu(&self, fb: &mut FrameBuffer, lines: &[String], revealed: usize) {
+    ///
+    /// `fade` is the exit chain's own `(BG, OBJ)` pair: the art, the bar and the
+    /// text are BG (mixes while the chain fades the section out) and the three
+    /// pieces are OBJ (their half of the same fade runs a frame behind, M862).
+    fn draw_intro_pikachu(
+        &self,
+        fb: &mut FrameBuffer,
+        lines: &[String],
+        revealed: usize,
+        fade: (u8, u8),
+    ) {
         // BG1: the page's own art. The 28x15 window is *filled* with
         // `PIXEL_FILL(0)` (src/oak_speech.c:962) — palette index 0, which a BG
         // layer renders as transparent — so the art is what shows inside the
@@ -6262,11 +6508,28 @@ impl IntroScene {
         // (src/oak_speech.c:1899) copies the body's `animCmdIndex` into the
         // ears' and eyes' `y2`, and `y2` is whole pixels in the OAM
         // (src/sprite.c:346) — so they ride the body's 1px bob.
+        //
+        // 离场链那一段的 BG 那一半混色：`BlendPalette` 在 5 位域里把**已经画好的
+        // 那一屏**（BG1 的画 + BG0 的顶条与文字）往黑里拉 `fade.0` 个十六分之一
+        // ——sprite 还没画，所以这一遍不会连它们一起混（OBJ 走自己的那一半）。
+        if fade.0 > 0 {
+            apply_black_fade(fb, fade.0 as i32);
+        }
         let ride = self.pika_body.cmd_index().max(0) as i32;
         let body = self.pika_body.image(firered_data::sprite_anims::PIKACHU_BODY_ANIM).unwrap_or(0);
         let ears = self.pika_ears.image(firered_data::sprite_anims::PIKACHU_EARS_ANIM).unwrap_or(0);
         let eyes = self.pika_eyes.image(firered_data::sprite_anims::PIKACHU_EYES_ANIM).unwrap_or(0);
-        blit_intro_sprite_frame(fb, firered_data::intro_gen::PIKACHU_BODY, 32, 32, 32, body, 0, 1);
+        blit_intro_sprite_frame(
+            fb,
+            firered_data::intro_gen::PIKACHU_BODY,
+            32,
+            32,
+            32,
+            body,
+            0,
+            1,
+            fade.1,
+        );
         blit_intro_sprite_frame(
             fb,
             firered_data::intro_gen::PIKACHU_EARS,
@@ -6276,6 +6539,7 @@ impl IntroScene {
             ears,
             0,
             1 + ride,
+            fade.1,
         );
         blit_intro_sprite_frame(
             fb,
@@ -6286,6 +6550,7 @@ impl IntroScene {
             eyes,
             16,
             9 + ride,
+            fade.1,
         );
     }
 
@@ -6375,12 +6640,19 @@ impl IntroScene {
     /// (`OakSpeechPrintMessage`, src/oak_speech.c:1124-1136: `DrawDialogueFrame`
     /// + `AddTextPrinterParameterized2(… FONT_MALE … TEXT_COLOR_DARK_GRAY,
     /// TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY)`).
+    ///
+    /// `fade` is the exit chain's `(BG, OBJ)` pair (the backdrop and the
+    /// portrait are BG2/BG1, the platform's three pieces OBJ) and `box` is
+    /// whether the message's own box has been printed yet — the chain reaches
+    /// this screen at its 146th frame and prints on its 289th.
     fn draw_intro_standard_box(
         &self,
         fb: &mut FrameBuffer,
         lines: &[String],
         revealed: usize,
         arrow: Option<u32>,
+        fade: (u8, u8),
+        box_up: bool,
     ) {
         // The Oak speech's screen: the shared backdrop on BG1, then Oak's
         // portrait — BG2 tiles in palette 6, loaded by `LoadTrainerPic(OAK_PIC,
@@ -6394,6 +6666,12 @@ impl IntroScene {
         // Sprites puts the pieces at `i * 32 + 88`, y 112 = the *centre* of a
         // 32x32 OAM, i.e. their top-left is (72 + 32i, 96)).
         blit_intro_screen(fb, firered_data::intro_gen::OAK_BG);
+        // 离场链那一段的淡入：底图（BG1）先按 BG 那一半往黑里混 —— 立绘与平台
+        // 还没画，所以这一遍不会连它们一起混（立绘是 BG2、平台是 OBJ，各按自己
+        // 那一半来）。
+        if fade.0 > 0 {
+            apply_black_fade(fb, fade.0 as i32);
+        }
         // The platform is OBJ (three `gOamData_AffineOff_ObjBlend_32x32`
         // pieces), and `Task_OakSpeech_FadeOutOak` leaves BG2-over-(BG1|OBJ)
         // alpha with the OBJ weight at zero (`CreateFadeInTask`'s
@@ -6404,7 +6682,7 @@ impl IntroScene {
         if !self.gender_page() {
             for cell in 0..3 {
                 let piece = &firered_data::intro_gen::PLATFORM[cell * 32 * 32 * 4..];
-                blit_intro_sprite(fb, piece, 32, 32, 72 + cell as i32 * 32, 96);
+                blit_intro_sprite(fb, piece, 32, 32, 72 + cell as i32 * 32, 96, fade.1);
             }
         }
         // The portrait cell is (88, 16) for all three. The gender question
@@ -6424,7 +6702,14 @@ impl IntroScene {
             Some(firered_data::intro_gen::OAK_PIC)
         };
         if let Some(portrait) = portrait {
-            blit_intro_sprite(fb, portrait, 64, 96, 88, 16);
+            blit_intro_sprite(fb, portrait, 64, 96, 88, 16, fade.0);
+        }
+        // 盒子要等 `OakSpeechPrintMessage`（离场链的第 289 帧）才画：在那之前
+        // Oak 那一屏只有底图、立绘与平台。到盒子落地时淡入早走完了
+        // （链的第 202 帧），`fade` 已经是 `(0, 0)`，所以盒子自己的像素不需要
+        // 再混一遍。
+        if !box_up {
+            return;
         }
         draw_field_message_frame(fb, false);
         let (win_x, win_y) = (16i32, 120i32);
@@ -6725,6 +7010,7 @@ impl NameEntry {
             8,
             base_x - 9 + arrow_x2,
             52,
+            0,
         );
         // `DrawTextEntry` prints one character per 8-pixel slot (`i * 8 + xpos
         // + extraWidth`, src/naming_screen.c:1902-1910) — not the font's own
@@ -6752,6 +7038,7 @@ impl NameEntry {
                 8,
                 base_x - 1 + slot as i32 * 8,
                 y,
+                0,
             );
         }
     }
@@ -7294,7 +7581,7 @@ impl NameEntry {
         // (204, 88), `sSubsprites_PageSwapFrame`'s 40x32 of pieces — the sheet
         // is that whole block) and its label's art (`PageSwapText` at centre
         // (204, 84), the sheet's left 24x8 at (192, 80)).
-        blit_intro_sprite(fb, firered_data::naming_gen::SWAP_FRAME, 40, 32, 184, 72);
+        blit_intro_sprite(fb, firered_data::naming_gen::SWAP_FRAME, 40, 32, 184, 72, 0);
         // The page-swap *button* (`sSpriteTemplate_PageSwapButton` at centre
         // (204, 83), `sOam_32x16`, no subsprite table): the 28x9 rounded box
         // the label sits in. Its colour is entry 13 of the palette of the page
@@ -7346,10 +7633,10 @@ impl NameEntry {
             .map(|s| s.label_hidden)
             .unwrap_or(false);
         if !label_hidden {
-            blit_intro_sprite(fb, label, 40, 8, 192, 80 + label_y2);
+            blit_intro_sprite(fb, label, 40, 8, 192, 80 + label_y2, 0);
         }
-        blit_intro_sprite(fb, firered_data::naming_gen::BACK_BUTTON, 40, 24, 184, 104);
-        blit_intro_sprite(fb, firered_data::naming_gen::OK_BUTTON, 40, 24, 184, 128);
+        blit_intro_sprite(fb, firered_data::naming_gen::BACK_BUTTON, 40, 24, 184, 104, 0);
+        blit_intro_sprite(fb, firered_data::naming_gen::OK_BUTTON, 40, 24, 184, 128, 0);
         // The selected button's ring (`TryStartButtonFlash` paints entry 14 of
         // its palette): the sheets are drawn as-is, and the ring is laid back
         // over the button with each channel blended towards white by
@@ -12771,6 +13058,10 @@ money: 3000,
                     .map(|t| Dialogue::new(&t).pages.len())
                     .unwrap_or(0),
                 "flip": i.flip.map(|f| f.frame),
+                // 离场链（M901）自己的帧号：`Some(n)` = 从皮卡丘第 3 页那次
+                // 离场 press 起第 n 帧（press 那一帧 = 0），`None` = 不在链上。
+                // 驱动器/探针靠它对齐那 289 帧。
+                "exit": i.exit.as_ref().map(|e| e.frame),
             });
         }
         if let Some(h) = &self.egg_hatch {
@@ -37871,22 +38162,126 @@ mod tests {
         // frame it is read — one glyph a frame, breaks included.
         let fast = glyph_frames(2, text);
         assert_eq!(fast, (0..30).collect::<Vec<usize>>(), "one glyph a frame");
-        // …and the whole thing through the flip that lands on the speech's
-        // first page (the entry `intro_typing` drives): the print frame is the
-        // box's own frame and its first glyph is already up on it.
+        // …and the whole thing through the exit chain, which is the way the
+        // speech's first page is reached since M901: the chain's print frame
+        // (288) is the box's own frame and its first glyph is already up on it.
         let mut scene = IntroScene::new();
         scene.page = IntroScene::oak_speech_start() - 1; // a Pikachu page
-        scene.flip = Some(Flip { frame: Flip::PRINT - 1, to_page: IntroScene::oak_speech_start() });
+        scene.exit = Some(PikaExit::new());
         let (mut pname, mut rname) = (String::new(), String::new());
-        scene.update(&InputState::default(), 1, &mut pname, &mut rname);
-        assert_eq!(scene.page, IntroScene::oak_speech_start(), "the flip landed");
+        for _ in 0..PikaExit::PRINT {
+            scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+        }
         assert_eq!(scene.revealed, 1, "the box's frame carries the first glyph");
+        assert!(scene.exit.is_none(), "the chain handed over to the printer");
         for _ in 0..3 {
             scene.update(&InputState::default(), 1, &mut pname, &mut rname);
         }
         assert_eq!(scene.revealed, 1, "the second glyph waits `per` frames");
         scene.update(&InputState::default(), 1, &mut pname, &mut rname);
         assert_eq!(scene.revealed, 2, "and lands on the fourth");
+    }
+
+    /// M901: the exit chain's own frame grid — the 289 frames the ROM spends
+    /// between the press that leaves the third Pikachu page and the Oak
+    /// speech's first message (`PIKACHU_INTRO_EXIT` → `Task_PikachuIntro_Clear`
+    /// → `Task_OakSpeech_Init` → `Task_OakSpeech_WelcomeToTheWorld`,
+    /// src/oak_speech.c:1051-1153). Every beat below was read off the ROM one
+    /// frame at a time (the `intro_handoff` scene's frames,
+    /// docs/regression-m901 §1) — this pins the port's own grid to those frame
+    /// numbers.
+    #[test]
+    fn the_pika_exit_walks_the_roms_chain() {
+        assert_eq!(
+            (
+                PikaExit::FADE_OUT,
+                PikaExit::BLACK_HOLD,
+                PikaExit::WELCOME_HOLD,
+                PikaExit::PRINT,
+                PikaExit::CURSOR_LAST
+            ),
+            (26, 80, 80, 289, 1)
+        );
+        let mut scene = IntroScene::new();
+        scene.page = IntroScene::oak_speech_start() - 1; // the third Pikachu page
+        scene.pika_frames = 60;
+        let mut a = InputState::default();
+        a.press(GbButton::A);
+        let (mut pname, mut rname) = (String::new(), String::new());
+        // The press frame itself: the chain exists, the cursor is still up and
+        // the picture has not moved (`PIKACHU_INTRO_HANDLE_INPUT` only points
+        // `gMain.state` at `PIKACHU_INTRO_EXIT`).
+        scene.update(&a, 1, &mut pname, &mut rname);
+        assert!(scene.exit.is_some(), "the press starts the chain");
+        assert!(scene.text_cursor().is_some(), "the press frame still shows it");
+        assert_eq!(scene.exit_fade(), (0, 0), "and has not faded anything");
+        scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+        assert!(
+            scene.text_cursor().is_some(),
+            "the exit case's own frame still draws it (the OAM is a frame behind)"
+        );
+        scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+        assert!(scene.text_cursor().is_none(), "frame 2: the cursor is gone");
+        let mut seen = std::collections::HashMap::new();
+        let mut boxes = Vec::new();
+        let mut pages = Vec::new();
+        for frame in 2..=PikaExit::PRINT {
+            if frame > 2 {
+                scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+            }
+            seen.insert(frame, scene.exit_fade());
+            if scene.oak_box {
+                boxes.push(frame);
+            }
+            if scene.page == IntroScene::oak_speech_start() {
+                pages.push(frame);
+            }
+        }
+        let at = |f: u32| *seen.get(&f).unwrap();
+        // The count-down costs nothing: 24 frames of `tBlendTarget--` after the
+        // exit case, then the fade starts writing `y` = 0 on 26.
+        assert!(at(25) == (0, 0) && at(26) == (0, 0), "frame 26 starts it, dark-free");
+        // Its BG half steps 2 every four frames (30, 34, … 58), the OBJ half one
+        // frame behind each time (31, 35, … 59).
+        assert_eq!(at(30), (2, 0), "frame 30: the BG's first step");
+        assert_eq!(at(31), (2, 2), "…the OBJ's one frame later");
+        assert_eq!(at(34), (4, 2), "the next BG step is four frames on");
+        assert_eq!(at(58), (16, 14), "the BG bank lands on black on 58");
+        assert_eq!(at(59), (16, 16), "…and the OBJ half on 59");
+        // `Task_PikachuIntro_Clear` runs on 65 (`!gPaletteFade.active`): the
+        // screen stays black, so every coefficient is 16 until the Oak screen's
+        // own fade in starts writing.
+        assert!(
+            (60..=152).all(|f| at(f) == (16, 16)),
+            "black from frame 59 through the 80-frame hold"
+        );
+        // `Task_OakSpeech_Init` loads on 146 and starts a delay-5 fade: a step
+        // every seven frames, the platform's OBJ half one frame behind.
+        assert_eq!(at(153), (14, 16), "frame 153: its first step");
+        assert_eq!(at(154), (14, 14));
+        assert_eq!(at(160), (12, 14), "seven frames a step");
+        assert_eq!(at(202), (0, 2));
+        assert_eq!(at(203), (0, 0), "the fade has landed");
+        // Frames 209..289 are the welcome timer; the box and its first glyph
+        // land on 289 (the frame the chain hands the printer over).
+        assert_eq!(at(289), (0, 0), "no fade is left when the box lands");
+        assert_eq!(pages.first(), Some(&146), "the Oak screen loads on 146");
+        assert_eq!(boxes, vec![PikaExit::PRINT], "…and its box only on 289");
+        // The chain swallows input: a press anywhere inside it moves nothing.
+        let mut pname = String::new();
+        let mut rname = String::new();
+        let mut scene2 = IntroScene::new();
+        scene2.page = IntroScene::oak_speech_start() - 1;
+        scene2.exit = Some(PikaExit::new());
+        let mut a = InputState::default();
+        a.press(GbButton::A);
+        for _ in 0..100 {
+            scene2.update(&a, 1, &mut pname, &mut rname);
+        }
+        let _ = a;
+        let ex = scene2.exit.as_ref().expect("still on the chain");
+        assert_eq!(ex.frame, 100, "100 frames of A did not skip anything");
+        assert_eq!(scene2.page, IntroScene::oak_speech_start() - 1, "still page 5");
     }
 
     /// M607: the Pikachu page flip's own clock — the BLDALPHA weight the ROM

@@ -1,0 +1,19 @@
+[setup] driving the ROM new-game intro + the Oak-lab chain (one-time, ~30s)...
+[setup] done, stability diff 0px
+[intro_handoff] port phase at capture 0: pika_frames=116 body=16 eyes=0
+[compare] bedroom: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_handoff: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_typing: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_pikachu: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_gender: 0.0156% (6px) offset=[0, 0] bbox=[145, 75, 151, 85] -> pass
+[compare] intro_oak: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[calibration] running...
+Report: /tmp/m901/gate3/report.json
+
+# 上面这一份是 M901 收尾时主线在**最终树**上独立复跑的读数
+# （python3 scripts/visual_oracle.py --scenes bedroom,intro_handoff,intro_typing,
+#  intro_pikachu,intro_gender,intro_oak --output /tmp/m901-verify；exit 0，
+#  strict_ok=True、needs_review 空；report 见 oracle_6scenes_report.json，
+#  intro_handoff 305 帧逐帧 0 px、intro_typing 60 帧 0 px）。
+# playthrough 的同一跑见 verify_playthrough.log / verify_playthrough_report.json
+# （13/13，467 战 / 6 白屏，794.3s）。

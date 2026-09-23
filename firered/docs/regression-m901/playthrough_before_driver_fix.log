@@ -1,0 +1,20 @@
+[ok] m01 at PalletTown_PlayersHouse_2F (6,6) t=1.3s
+[ok] m02 at PalletTown_ProfessorOaksLab (6,8) t=5.7s
+[ok] m03 at ViridianCity (24,39) t=10.4s
+[ok] m04 at ViridianCity_Mart (4,3) t=11.1s
+  [cross] whiteout 1/4 — retrying
+[ok] m05 at PalletTown_ProfessorOaksLab (6,4) t=14.6s
+  [cross] whiteout 1/4 — retrying
+  [forest] attempt 1/5 ended at ('ViridianCity_PokemonCenter_1F', 4, 4) (whiteout: the party fainted, back at ('ViridianCity_PokemonCenter_1F', 7, 4)) — replanning
+[ok] m06 at PewterCity (42,21) t=37.6s
+  [heal] whiteout: the party fainted, back at ('PewterCity_PokemonCenter_1F', 7, 4)
+[ok] m07 at PewterCity_Gym (6,6) t=112.9s
+  [route3] partner SPEAROW L8, potions 8 in the bag
+[ok] m08 at MtMoon_1F (18,37) t=143.0s
+  [moon] repel up at ('MtMoon_1F', 18, 37)
+  [moon] repel up at ('MtMoon_B2F', 25, 21)
+[ok] m09 at CeruleanCity (0,20) t=192.3s
+  [rival] CHARMELEON L26 after 10 battles (party [('CHARMELEON', 26, 44), ('SPEAROW', 8, 25)])
+  [rival] caught RATTATA L8 (['TACKLE', 'TAIL_WHIP', 'QUICK_ATTACK'])
+  [pocket] whiteout: the party fainted, back at ('CeruleanCity_PokemonCenter_1F', 7, 4)
+{"status": "fail", "error": "m11_rival: AssertionError: no path (22, 19) -> (7, 7) (start '#', goal '#', blocked 0, size 48x40) \u2014 at CeruleanCity (22,19)", "reached": ["m01", "m02", "m03", "m04", "m05", "m06", "m07", "m08", "m09"], "milestones_total": 13, "battles": 326, "whiteouts": 5, "wall_seconds": 355.4}

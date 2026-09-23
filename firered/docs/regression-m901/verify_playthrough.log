@@ -1,0 +1,21 @@
+
+warning: `firered-app` (bin "firered-app") generated 1 warning (run `cargo fix --bin "firered-app" -p firered-app` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 15.80s
+[intro_handoff] port phase at capture 0: pika_frames=116 body=16 eyes=0
+[compare] bedroom: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_handoff: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_typing: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_pikachu: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_gender: 0.0156% (6px) offset=[0, 0] bbox=[145, 75, 151, 85] -> pass
+[compare] intro_oak: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[calibration] running...
+Report: /tmp/m901-verify/report.json
+ORACLE_EXIT=0
+=== playthrough ===
+  [gym] the badge on attempt 1
+[ok] m10 at CeruleanCity_Gym (8,7) t=763.0s
+[ok] m12 at Route25_SeaCottage (7,6) t=778.1s
+[ok] m13 at SSAnne_CaptainsOffice (5,5) t=794.3s
+(the protocol trace was dropped: the run passed)
+{"status": "pass", "error": null, "reached": ["m01", "m02", "m03", "m04", "m05", "m06", "m07", "m08", "m09", "m11", "m10", "m12", "m13"], "milestones_total": 13, "battles": 467, "whiteouts": 6, "wall_seconds": 794.3}
+PLAY_EXIT=0
