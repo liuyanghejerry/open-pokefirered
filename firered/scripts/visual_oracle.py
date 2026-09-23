@@ -141,6 +141,20 @@ Scenes (stable, NPC-free):
       port's own printer used to start a whole `per` after the box and never
       charged the break, so every frame of the window was a glyph or two off:
       docs/regression-m900.
+  intro_handoff  the Pikachu section's *exit* (M901): the press that leaves the
+      third Pikachu page — "Press the A Button, and let your adventure begin!"
+      — and the whole chain the ROM runs before the Oak speech's first message
+      appears (`PIKACHU_INTRO_EXIT` → `Task_PikachuIntro_Clear` →
+      `Task_OakSpeech_Init` → `Task_OakSpeech_WelcomeToTheWorld`,
+      src/oak_speech.c:1051-1153). 305 frames from the *press frame* on both
+      sides: the cursor's removal, the 24 frames the ROM spends counting down,
+      the fade to black, an 80-frame hold, the Oak screen's load and its own
+      fade in (delay 5, a step every seven frames), the second 80-frame hold
+      and the first message's box with its first glyph. The pre-m901 port had
+      none of it: one 26-frame `Flip` took the third page straight to the Oak
+      screen and its box on its print frame (`Flip::PRINT` = 18), so this
+      window was ~283 frames of one engine showing a picture the other had not
+      drawn yet.
 
   pc_pokemon_storage  the storage system's own box screen (M886-M888), reached
       at the Pokémon-Center terminal: the M884 chain (counter, (11, 2), face
@@ -316,7 +330,7 @@ PC_SELECT_A_PRESSES = 2
 # (`Std_MsgboxDefault`: `message` + `waitmessage` + `waitbuttonpress`).  One
 # press deep, so its ROM drive is the walk (with the pose wait) and a single A.
 PC_BOOT_SCENE = "pc_boot_message"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_handoff", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -398,11 +412,65 @@ SCENE_NL_FRAMES = 17
 # second line's first two glyphs ("Gl" of "Glad to meet you!"), which is both
 # ends the scene has to hold: the printer's first beats and a break. The
 # anchor is the box's own arrival on *both* sides (the ROM's savestate is the
-# frame before it; the port's drive steps until the flip lands on page 6),
-# because the two engines' ways into that page are not frame-aligned at all:
-# the ROM walks a 24-frame exit blend, a fade to black, an 80-frame timer and
-# an 80-frame fade-in, the port a 26-frame page flip.
+# frame before it; since M901 the port's drive walks the exit chain's own grid
+# and stops when the page's reveal shows the first glyph), because the two
+# engines' ways into that page are not frame-aligned at all — the ROM walks a
+# 24-frame exit blend, a fade to black, an 80-frame timer and an 80-frame fade
+# in, and the port has to walk the same 289 frames (docs/regression-m901).
 SCENE_INTRO_TYPING_FRAMES = 60
+# M901's hand-off scene: the frames from the press that leaves the Pikachu
+# section through the Oak speech's first message. Both sides put frame 0 on the
+# same event — the *press frame*, the one the game's own input read sees the
+# button on: the ROM's savestate (`intro_handoff.ss1`) is the drive's frame
+# before that press, so a plain load + one `shot` a frame is the grid, and the
+# port's drive captures the state, presses A, and captures once a frame.
+#
+# What the window has to hold (measured one frame at a time off the ROM, see
+# `rom_intro_handoff_scene_lines` and docs/regression-m901):
+#
+#   * frames 0/1 — the third Pikachu page with its blinking cursor (the press
+#     frame itself changes nothing: `PIKACHU_INTRO_HANDLE_INPUT` only sets
+#     `gMain.state` to `PIKACHU_INTRO_EXIT`);
+#   * frame 2 — the cursor is gone (`PIKACHU_INTRO_EXIT`'s
+#     `DestroyTextCursorSprite`, which lands the frame after it runs);
+#   * frames 3..25 — the rest of the 24-frame count-down the ROM's
+#     `tBlendTarget` spends with nothing else happening (the cursor's frame is
+#     its first);
+#   * frames 26..59 — the fade to black (`BeginNormalPaletteFade(PALETTES_ALL,
+#     2, 0, 16, RGB_BLACK)`, started on 26): the BG bank dims on 30, 34, … 58
+#     and the OBJ bank one frame behind it, so the screen is black from 59;
+#   * frames 60..145 — the black hold (`tTimer = 80`, from the frame
+#     `Task_PikachuIntro_Clear` runs on, 65) and, on 146, the Oak screen's load
+#     (`Task_OakSpeech_Init`: the backdrop, the portrait, the platform) with the
+#     fade in's own start;
+#   * frames 147..202 — that fade in (`BeginNormalPaletteFade(PALETTES_ALL, 5,
+#     16, 0, RGB_BLACK)`): one step every seven frames, first dark frame on
+#     153, the platform sprites one frame behind the background;
+#   * frames 203..288 — the second 80-frame hold and, on 289, the message's own
+#     frame (`OakSpeechPrintMessage` draws the box and creates the printer in
+#     one frame, so the box and the first glyph land together);
+#   * frames 290..304 — the printer's first four glyph beats, the same `per` = 4
+#     frames the `intro_typing` scene walks.
+SCENE_INTRO_HANDOFF_FRAMES = 305
+# The third Pikachu page — the one whose A press leaves the section — and the
+# `pika_frames` phase the port's drive has to wait for on it. The ROM's own
+# frames show the pieces' 30-frame half-cycle stepping *down* on the window's
+# frame 4 — the body's `sPikachuIntro_PikachuBody_Anim` runs 30 ticks on image
+# 0, 30 on the 1px-lower image 16 — so `pika_frames` has to sit in the image-16
+# half with the switch three frames on: ≡ 116 (mod 180) at the state the drive
+# *leaves*, 180 being the two clocks' common period (60 ticks for the body, 36
+# for the text cursor's `[1, 2, 1, 0]` bob, docs/regression-m901 §1.5). The
+# window's frame 0 is the press frame's *next* frame on both sides (the ROM's
+# `wait 1` + first `shot`, the port's `drive(["a"], frames=1)`, which costs the
+# press frame plus the release frame `debug_step` flushes), so at capture 0 the
+# clock reads 118 — the pieces are in the image-16 half with the switch three
+# frames on (capture 3, the frame the ROM's f004 carries, is clock 121) and the
+# cursor `y2` reads 0, which is what the ROM's own frame shows. The two engines'
+# offsets into that section differ, so the drive waits for the phase instead of
+# trusting its own arrival.
+INTRO_HANDOFF_PAGE = 5
+INTRO_HANDOFF_PIKA_PHASE = 116
+INTRO_HANDOFF_PHASE_CYCLE = 180
 # M898's battle-printer scene: the rival battle's greeting, one capture a frame
 # from the frame the message box's window lands on (`rom_battle_typing_scene
 # _lines` makes the box's arrival the first shot on the ROM side and its own
@@ -676,7 +744,7 @@ SCENE_ANIM_FRAMES = {PC_STORAGE_SCENE: PC_STORAGE_FRAMES,
 # is what gates — the animation must line up frame by frame, not just end up
 # in the right place.
 SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page", "field_typing_nl",
-                   "battle_typing", "intro_typing"}
+                   "battle_typing", "intro_typing", "intro_handoff"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
 # …and the sequence scenes with a window of their own (`field_box`'s arrival
@@ -688,7 +756,8 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
                     "field_page": SCENE_PAGE_FRAMES,
                     "field_typing_nl": SCENE_NL_FRAMES,
                     "battle_typing": SCENE_BATTLE_TYPING_FRAMES,
-                    "intro_typing": SCENE_INTRO_TYPING_FRAMES}
+                    "intro_typing": SCENE_INTRO_TYPING_FRAMES,
+                    "intro_handoff": SCENE_INTRO_HANDOFF_FRAMES}
 # The sequence scenes whose *every* frame has to come back byte-identical
 # (0 px, not "under the 0.5 % verdict"): `field_box` and `field_page` gate
 # hand-offs between two engines' frame counts, where a single frame of slack is
@@ -712,8 +781,16 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
 # nothing at the `\n`, so its frames were a glyph or two off throughout —
 # 20–140 px a frame, under a percent of the screen, and invisible to the
 # verdict.
+# `intro_handoff` is the widest of them: it walks the whole exit chain two
+# engines' frame counts apart on (the pre-m901 port jumped from the third
+# Pikachu page to the Oak screen's box in 18 frames; the ROM spends 289), and
+# its beats are one-frame edges — the cursor's removal, each dim step of a
+# palette fade, the box's arrival — spread over 305 frames. A 0.5 % threshold
+# (192 px) would see none of them: the cursor's own cell is 40 px, a glyph's
+# 20–40, and the fade's steps move every palette entry by one or two units
+# (thousands of pixels but no verdict on their own).
 SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_typing_nl",
-                         "battle_typing", "intro_typing"}
+                         "battle_typing", "intro_typing", "intro_handoff"}
 # The POKéDEX scenes' fixture: the national dex numbers `dex_probe.lua` marks
 # seen+caught (the ROM's `set_dex`) and the port's own `set_dex` spells out.
 # Every one of them is a grassland or forest species, which is what leaves the
@@ -765,6 +842,16 @@ STARTER_YESNO_ITER = 7
 # the naming sweep's, the bedroom's) is exactly where it was.
 INTRO_TYPING_ITER = 16
 INTRO_TYPING_WAIT = 21
+# M901's hand-off savestate: iteration 10's press is the one that leaves the
+# Pikachu section (iterations 8 and 9 are the two page flips — page 1 → 2 and
+# 2 → 3 — and 16 is the message whose box the `intro_typing` state holds,
+# 6 iterations + 25 frames later). The state is taken *before* that iteration's
+# `hold A 4`: the drive has just finished iteration 9's `wait 40`, so the next
+# frame it runs is the press frame itself — the frame the game's own input read
+# sees the button on, which is what `shot 0` of the `intro_handoff` scene
+# carries (the same grid its port drive lands on). `save` costs the emulator no
+# frames, so every later state is exactly where it was.
+INTRO_HANDOFF_ITER = 10
 
 
 def rom_setup_battle(work):
@@ -974,6 +1061,13 @@ def rom_setup_states(work, shots, mgba):
     ever desyncs it fails loudly instead of comparing wrong states."""
     lines = ["wait 1900", "hold START 8", "wait 90", "hold A 4", "wait 60"]
     for i in range(146):
+        if i == INTRO_HANDOFF_ITER:
+            # The press that leaves the Pikachu section (see
+            # INTRO_HANDOFF_ITER): the state is taken *before* the iteration's
+            # own `hold A 4`, i.e. on the drive's last frame of iteration 9 —
+            # one frame short of the press frame the `intro_handoff` scene's
+            # `shot 0` carries. `save` costs no frames.
+            lines += ["save " + str(work / "states" / "intro_handoff.ss1")]
         if i == INTRO_TYPING_ITER:
             # The Oak speech's first message (see INTRO_TYPING_ITER): the wait
             # is split around the savestate, and the two halves still add up to
@@ -2061,6 +2155,54 @@ def rom_intro_typing_scene_lines(state, shots, frames=SCENE_INTRO_TYPING_FRAMES)
          for i in range(frames)]
 
 
+def rom_intro_handoff_scene_lines(state, shots, frames=SCENE_INTRO_HANDOFF_FRAMES):
+    """The Pikachu section's exit (M901): the `intro_handoff.ss1` savestate is
+    the setup drive's frame *before* its press, so the scene replays that press
+    itself — four frames of A, the drive's own `hold A 4` — and shot `i` is then
+    the frame `i` after the press frame, the same grid the port's own capture
+    loop lands on (it captures the state, presses A and captures once a frame).
+
+    Read off these frames one by one (docs/regression-m901 §1):
+
+      * 0 — the press frame itself: `PIKACHU_INTRO_HANDLE_INPUT` only sets
+        `gMain.state = PIKACHU_INTRO_EXIT`, so the picture does not move (frame
+        1, the case itself, is identical);
+      * 2 — the cursor's cell (221,145)-(231,151) goes empty
+        (`DestroyTextCursorSprite` lands a frame after the case runs);
+      * 3..25 — nothing moves but the sprites' own animation (the body's
+        30-frame half-cycle steps at 4);
+      * 26 — `BeginNormalPaletteFade(PALETTES_ALL, 2, 0, 16, RGB_BLACK)` starts
+        (`Task_PikachuIntro_HandleInput`'s `default` found `tBlendTarget` at 0):
+        its first pass writes `y` = 0, so the frame is unchanged;
+      * 30, 34, … 58 — the BG bank's steps (the bar's blue reads 0,123,198 at
+        29 and 0,107,173 / 0,90,148 / … after), the OBJ bank's one frame behind
+        them (31, 35, … 59), so the screen is black from 59;
+      * 65 — `Task_PikachuIntro_Clear` runs (invisible: everything is black);
+      * 146 — `Task_OakSpeech_Init`'s load (the backdrop, `CreateNidoranFSprite`
+        — invisible —, `LoadTrainerPic(OAK_PIC)`, the platform) plus
+        `BeginNormalPaletteFade(PALETTES_ALL, 5, 16, 0, RGB_BLACK)`;
+      * 153, 160, … 202 — that fade in's steps (seven frames apart at delay 5),
+        the platform pieces one frame behind;
+      * 209 — `Task_OakSpeech_WelcomeToTheWorld`'s `tTimer = 80` starts;
+      * 289 — `OakSpeechPrintMessage` prints the first message: the box and its
+        first glyph arrive together (9492 px with the 'H' inside), then one
+        glyph every four frames (293, 297, 301, …)."""
+    return [
+        "load " + str(state),
+        "press A",
+        # The drive's own `hold A 4`: the press frame itself, then the four
+        # frames it stays down for. `wait 1` steps the press frame, so the
+        # first `shot` is its *next* frame — the same grid the port's own drive
+        # lands on (`drive(["a"], frames=1)` is the press frame plus the release
+        # frame `debug_step` flushes, so its first capture is one past the press
+        # too; docs/regression-m896's `field_box` made the same choice).
+        "wait 1",
+    ] + [f"shot {shots / f'rom_intro_handoff_f{i:02d}.png'}" for i in range(3)] + [
+        "release A",
+    ] + [f"shot {shots / f'rom_intro_handoff_f{i:02d}.png'}"
+         for i in range(3, frames)]
+
+
 def rom_battle_typing_scene_lines(state, shots, frames=SCENE_BATTLE_TYPING_FRAMES):
     """The battle box's printer mid-message (M898): the `battle_intro` drive
     cut one tap short — the walk onto the trigger row, eight A taps (the
@@ -2696,6 +2838,16 @@ def rom_scene(work, shots, scene, mgba):
         # lands on (shot 55, `per - 1` frames into the `\n`); the comparison
         # swaps in whichever frame gated worst anyway.
         png = shots / "rom_intro_typing_f55.png"
+    elif scene == "intro_handoff":
+        # The savestate is the frame before the press that leaves the third
+        # Pikachu page, so the window needs no settle or walk: shot i is the
+        # frame i after the press frame (see rom_intro_handoff_scene_lines).
+        run_rom_script(work, rom_intro_handoff_scene_lines(
+            work / "states" / "intro_handoff.ss1", shots), f"rom_{scene}", mgba)
+        # The representative frame is the one the Oak speech's box lands on
+        # (shot 288, the ROM's own f289); the comparison swaps in whichever
+        # frame gated worst anyway.
+        png = shots / "rom_intro_handoff_f288.png"
     elif scene == "field_furniture":
         run_rom_script(work, rom_field_furniture_scene_lines(
             work / "states" / "house_1f.ss1", png), f"rom_{scene}", mgba)
@@ -4224,17 +4376,20 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             # The intro's own printer caught mid-message (M900), on its own
             # server like the other `intro_*` drives: a fresh boot A'd through
             # the guide and the Pikachu pages, and the capture starts on the
-            # frame the flip that leaves the Pikachu section lands on page 6 —
-            # the Oak speech's first message. That frame is the one its box's
-            # pixels appear on (`Flip::PRINT` is the frame the page and its box
-            # are drawn), so it is the same frame the ROM's `shot 0` carries:
-            # the window is anchored on the box's arrival on both sides,
-            # because the two engines' ways into that page are not frame
-            # aligned at all (docs/regression-m900).
+            # frame the Oak speech's first message lands on — the box and its
+            # first glyph together. Since M901 that frame is the last one of the
+            # exit chain (`PikaExit`'s own print frame, the ROM's
+            # `OakSpeechPrintMessage`), not the `Flip::PRINT` the pre-m901 port
+            # reached at 18: the drive walks the chain's 289 frames with no
+            # press at all and stops when the page's own reveal shows the first
+            # glyph. That is the same frame the ROM's `shot 0` carries: the
+            # window is anchored on the box's arrival on both sides, because the
+            # two engines' ways into that page are not frame aligned at all
+            # (docs/regression-m900).
             g13 = Game()
             try:
                 g13.cmd(cmd="newgame")
-                for _ in range(3000):
+                for _ in range(4000):
                     st = g13.st()
                     intro = st.get("intro") or {}
                     require(st.get("mode") == "intro",
@@ -4246,19 +4401,29 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                         g13.step(30)
                         continue
                     page = intro.get("page") or 0
-                    if page < 6:
-                        if intro.get("flip") is not None or intro.get("pika_fade", 0) != 0:
-                            # A page turn's own flip owns the clock — a press
-                            # during it is swallowed, and the entry fade hides
-                            # the page — so the drive waits it out before the
-                            # press that moves on. The last Pikachu page's flip
-                            # is the one that lands on the Oak speech.
-                            g13.step(1)
-                            continue
-                        g13.d.press("a")
-                        g13.step(4)
+                    # The speech's own page with its first message up: the exit
+                    # chain prints it (`PikaExit`), so the anchor is the reveal
+                    # rather than the page number — the page turns to 6 on the
+                    # chain's *load* frame, 143 frames before the box.
+                    if page >= 6 and intro.get("shown", 0) >= 1:
+                        break
+                    if intro.get("exit") is not None:
+                        # The chain owns the clock and takes no input: step a
+                        # frame at a time, or the anchor lands up to three
+                        # frames past the box (the printer's beat is four).
+                        g13.step(1)
                         continue
-                    break
+                    if intro.get("flip") is not None or intro.get("pika_fade", 0) != 0:
+                        # A page turn's own flip owns the clock — a press during
+                        # it is swallowed, and the entry fade hides the page —
+                        # so the drive waits it out before the press that moves
+                        # on. The last Pikachu page's press starts the exit
+                        # chain, which takes no input at all: those frames are
+                        # stepped through one at a time.
+                        g13.step(1)
+                        continue
+                    g13.d.press("a")
+                    g13.step(4)
                 else:
                     raise AssertionError("intro_typing: never reached the Oak page")
                 for i in range(SCENE_INTRO_TYPING_FRAMES):
@@ -4268,6 +4433,74 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                     g13.step(1)
             finally:
                 g13.close()
+        if "intro_handoff" in scenes:
+            # The Pikachu section's exit chain (M901), on its own server like
+            # the other `intro_*` drives: a fresh boot A'd to the third Pikachu
+            # page, one press, then one capture a frame for the chain's whole
+            # 305-frame window. Capture 0 is the state *before* the press — the
+            # ROM's `shot 0` is the press frame's *next* frame — one capture
+            # a frame from there, the same grid the ROM's own drive lands on
+            # (docs/regression-m896's `field_box`).
+            #
+            # The window's first frames carry the Pikachu pieces' own animation
+            # and the cursor's bob, and the two engines' clocks into that
+            # section are not aligned (the ROM's savestate is its own drive's
+            # phase, the port's drive presses at its own pace) — so the drive
+            # waits on the third page until `pika_frames` shows the phase the
+            # ROM's frames do (`INTRO_HANDOFF_PIKA_PHASE`): the pieces' 30-frame
+            # half-cycle steps on capture 3 and the cursor's `y2` reads 0 on
+            # capture 0, which is what the ROM's own frames show. Nothing else
+            # moves while it waits.
+            g14 = Game()
+            try:
+                g14.cmd(cmd="newgame")
+                for _ in range(6000):
+                    st = g14.st()
+                    intro = st.get("intro") or {}
+                    require(st.get("mode") == "intro",
+                            "intro_handoff: left the intro")
+                    if intro.get("naming"):
+                        g14.d.press_sequence(["a"] * 7)
+                        g14.step(30)
+                        g14.d.press_sequence(["a"])
+                        g14.step(30)
+                        continue
+                    page = intro.get("page") or 0
+                    if intro.get("flip") is not None or intro.get("pika_fade", 0) != 0:
+                        g14.step(1)
+                        continue
+                    if page < INTRO_HANDOFF_PAGE:
+                        g14.d.press("a")
+                        g14.step(4)
+                        continue
+                    # The third Pikachu page, settled: wait for the phase.
+                    if ((intro.get("pika_frames") or 0) % INTRO_HANDOFF_PHASE_CYCLE
+                            != INTRO_HANDOFF_PIKA_PHASE):
+                        g14.step(1)
+                        continue
+                    break
+                else:
+                    raise AssertionError("intro_handoff: never reached the third Pikachu page")
+                print(f"[intro_handoff] port phase at capture 0: "
+                      f"pika_frames={intro.get('pika_frames')} "
+                      f"body={intro.get('pika_body')} eyes={intro.get('pika_eyes')}",
+                      flush=True)
+                # The press, then one capture a frame. `drive(["a"], frames=1)`
+                # is the press frame plus the release frame `debug_step`
+                # flushes, so the first capture is the frame *after* the press —
+                # the grid the ROM's own drive lands on (`wait 1` + a `shot`;
+                # docs/regression-m896's `field_box`). The chain's own frame n
+                # (0 = the press frame itself) is therefore capture n - 1.
+                g14.d.drive(["a"], frames=1)
+                for i in range(SCENE_INTRO_HANDOFF_FRAMES):
+                    png = shots / f"ours_intro_handoff_f{i:02d}.png"
+                    g14.cmd(cmd="capture_frame", path=str(png))
+                    pngs[f"intro_handoff_f{i:02d}"] = png
+                    g14.step(1)
+                require((g14.st().get("intro") or {}).get("page") == 6,
+                        "intro_handoff: the chain never reached the Oak speech")
+            finally:
+                g14.close()
         if "field_furniture" in scenes:
             # The same 1F square the ROM's drive walks to (1,2) under the
             # kitchen counter; the port only has to stand there facing up.

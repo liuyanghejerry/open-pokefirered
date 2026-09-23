@@ -988,10 +988,24 @@ class Game:
         # looked since) belongs to the walk before this one, and blaming it on
         # this hop raised a Whiteout out of a caller that has no ladder for it.
         mark = None
+        map_at_start = None
         for _ in range(tries):
             s = self.st()
             if mark is None:
                 mark = self.whiteouts
+            if map_at_start is None:
+                map_at_start = s["map"]
+            elif s["map"] != map_at_start:
+                # A warp fired under the hop (the path walked onto a door tile
+                # the grid only knows as walkable — `leave_center`'s (7, 7) is
+                # one tile short of the Poké Centre's own door): the goal is a
+                # tile of a map the player has left, so the hop is over and the
+                # caller re-plans from where they landed. Without this the BFS
+                # runs against the *new* map's snapshot and reports "no path"
+                # for a goal that lives in the old one (M901's playthrough hit
+                # exactly that at Cerulean's Centre). Same treatment the
+                # whiteout below gets.
+                return s
             if self.whiteouts > mark:
                 # the party fainted while walking: the game moved the player
                 # to the last heal point, so this hop is over (M589)

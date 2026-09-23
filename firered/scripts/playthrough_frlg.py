@@ -613,7 +613,13 @@ def leave_center(g):
     """The Poké Center door: the tiles in front of the warp sit at y=7, the
     warp itself at y=8 (every Center shares the layout). A whiteout can drop
     us here with the nurse's heal line still up, and those presses go to the
-    box — so clear it and retry until the map actually changes."""
+    box — so clear it and retry until the map actually changes.
+
+    Already out (the whiteout's own warp finished between the caller's map
+    read and this call, M901): the coordinates below only mean anything inside
+    a Centre, so say so and let the caller carry on."""
+    if not g.st()["map"].endswith("_PokemonCenter_1F"):
+        return
     for _ in range(4):
         clear_prompts(g)
         # A scene can hold the field with no box up (the nurse's bow, a heal
