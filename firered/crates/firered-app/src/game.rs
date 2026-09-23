@@ -385,6 +385,19 @@ pub(crate) fn text_speed_per_char(text_speed: u8) -> u32 {
     }
 }
 
+/// 换行那一拍要几帧 —— `CHAR_NEWLINE` 的那条链：`RenderText` 在计数器归零那一
+/// 格读到 `\n`，先把它重新装到 `textSpeed`（= `per - 1`，src/text.c:656）再返回
+/// `RENDER_REPEAT`（src/text.c:663-666），而 `RenderFont` 的 `while (TRUE)` 只要
+/// 拿到 2 就立刻原地再转一圈（src/text_printer.c:145-153）—— 那一圈把刚装上的
+/// 计数器用掉一格。所以换行后的第一个字比字距多等 `per - 1` 帧：MID 3 帧、
+/// SLOW 7 帧、FAST 0 帧（`textSpeed` 为 0 时 `delayCounter && textSpeed` 那条
+/// 短路让换行在同一帧里就被跨过去）。三个用尺的地方都在这里取数：
+/// `glyphs_revealed` / `glyphs_total_frames`（对战消息框，M898）与场地框的
+/// 打印机（`Dialogue::tick`，M899）。
+pub(crate) fn line_break_frames(per: u32) -> u32 {
+    per.max(1) - 1
+}
+
 /// 真机 `RenderText` 的计数器节拍（src/text.c:638-656）走 `frames` 帧之后，
 /// 这条多行消息已经有几个字上屏。规则两条：
 ///
@@ -408,7 +421,7 @@ pub(crate) fn glyphs_revealed(lines: &[String], frames: u32, per: u32) -> usize 
     let mut shown = 0usize;
     for (i, line) in lines.iter().enumerate() {
         if i > 0 && !line.is_empty() {
-            left -= per.saturating_sub(1) as i64;
+            left -= line_break_frames(per) as i64;
         }
         for _ in line.chars() {
             if left < per as i64 {
@@ -427,7 +440,7 @@ pub(crate) fn glyphs_total_frames(lines: &[String], per: u32) -> u32 {
     let mut frames = 0u32;
     for (i, line) in lines.iter().enumerate() {
         if i > 0 && !line.is_empty() {
-            frames += per.saturating_sub(1);
+            frames += line_break_frames(per);
         }
         frames += per * line.chars().count() as u32;
     }
@@ -10429,6 +10442,18 @@ struct Dialogue {
     page_len: usize,
     /// Frames since the last revealed character (text-speed accumulator).
     frame_acc: u32,
+    /// Frames the printer still owes the `\n` it just crossed
+    /// (`line_break_frames` — `CHAR_NEWLINE` re-arms the counter and
+    /// `RenderFont`'s re-entry spends a turn of it, so the break's own
+    /// `per - 1` frames pass before the next glyph). The break is the *only*
+    /// line boundary that charges them: a `\l` parks the printer on the
+    /// waiting cursor instead (see [`Dialogue::turn_pending`] and the scroll
+    /// states), and a `\p` goes through the turn's own chain. Measured off the
+    /// ROM at MID on the TV box's own `\n` ("There's a movie on TV.\nFour boys
+    /// are walking on railroad"): the second line's first glyph lands seven
+    /// frames — `2 * per - 1` — after the first line's last, not four:
+    /// docs/regression-m899.
+    break_wait: u32,
     /// Frames since the box opened — the box's **own draw clock**
     /// (`Task_DrawFieldMessageBox`, src/field_message_box.c:38-46). The task
     /// created by `ShowFieldMessage` puts the box up over two frames (case 0
@@ -10543,6 +10568,7 @@ impl Dialogue {
             revealed: 0,
             page_len,
             frame_acc: 0,
+            break_wait: 0,
             box_age: 0,
             printer_started: false,
             turn_pending: false,
@@ -10795,6 +10821,7 @@ impl Dialogue {
         self.page_len = self.pages[self.page].char_len();
         self.revealed = self.page_len.min(1);
         self.frame_acc = 0;
+        self.break_wait = 0;
         self.scrolls_done = 0;
         self.scroll_px = 0;
         self.scroll_running = false;
@@ -10861,10 +10888,24 @@ impl Dialogue {
                 self.printer_started = true;
                 self.frame_acc = per - 1;
             }
+            // The `\n` the printer is standing on: it owns these frames, no
+            // glyph moves on them (`RENDER_REPEAT`'s re-entry is the printer's
+            // own turn being spent, src/text.c:663-666 — m898's beat, measured
+            // on this box in docs/regression-m899).
+            if self.break_wait > 0 {
+                self.break_wait -= 1;
+                return true;
+            }
             self.frame_acc += 1;
             if self.frame_acc >= per {
                 self.frame_acc = 0;
                 self.revealed += 1;
+                // The glyph just printed was the last one before a `\n` (and
+                // only a `\n`: `Page::newline_breaks_after` keeps the `\l`'s
+                // own boundary out), so the break's frames are owed before the
+                // next one lands.
+                self.break_wait += self.current().newline_breaks_after(self.revealed)
+                    * line_break_frames(per);
                 self.apply_controls();
             }
             true
@@ -10916,6 +10957,10 @@ impl Dialogue {
                 .get(self.scrolls_done)
                 .map(|k| page.chars_before(k + 1))
                 .unwrap_or(self.page_len);
+            // The press zeroes the printer's counter (src/text.c:639-649), so
+            // a break it lands inside of owes nothing — the segment is out and
+            // the next glyph's beat restarts from here.
+            self.break_wait = 0;
             self.apply_controls();
             return true;
         }
@@ -38100,6 +38145,95 @@ mod tests {
             [opened + 5, opened + 9, opened + 13],
             "the box types at MID's four frames a char"
         );
+    }
+
+    /// M899：场地框的**换行那一拍** —— `\n` 边界照 M898 那把尺多花 `per - 1`
+    /// 帧（`CHAR_NEWLINE` 把计数器重新装到 `textSpeed` 之后返回
+    /// `RENDER_REPEAT`，`RenderFont` 原地再转一圈，那一圈吃掉一格；
+    /// src/text.c:654-657，对战框与场地框走的是同一台 `RenderText`）。门控是
+    /// oracle 的 `field_typing_nl` 场景：自家电视那条 "There's a movie on
+    /// TV.\nFour boys are walking on railroad" 的第一条 `\n`，真机与端口同一
+    /// 帧号栅格、17 帧逐帧 0 px —— 改前那 9 帧是 24–32 px（第二行前三个字的
+    /// 字格，docs/regression-m899）。
+    #[test]
+    fn a_field_line_break_costs_per_minus_one_frames() {
+        for (per, break_frames) in [(8usize, 7usize), (4, 3), (1, 0)] {
+            let mut d = Dialogue::new("AB\\nCD");
+            assert_eq!(d.page_len, 4, "per {per}: four glyphs, the `\\n` not one of them");
+            let mut arrivals = Vec::new();
+            let mut last = 0;
+            for frame in 1..=40 {
+                d.tick(per);
+                if d.revealed > last {
+                    last = d.revealed;
+                    arrivals.push(frame);
+                }
+            }
+            // 第一个字在打印机的第一跑上（计数器预装 `per - 1`），第二个字
+            // `per` 帧之后；`\n` 之后那个字把换行那一拍也等掉 —— 与第一行最后
+            // 一个字相差 `2 * per - 1`（MID 7 帧，M898 量的那条）。
+            assert_eq!(
+                arrivals,
+                vec![1, 1 + per, 1 + per + per + break_frames,
+                     1 + 3 * per + break_frames],
+                "per {per}: the break's own frames come before the next glyph"
+            );
+            assert_eq!(
+                arrivals[2] - arrivals[1],
+                2 * per - 1,
+                "per {per}: `2 * per - 1` from the first line's last glyph to the second's first"
+            );
+        }
+    }
+
+    /// M899：`\l` 断出来的行**不**收那一拍 —— 它停下等按键、走窗口滚动那条路
+    /// （`RENDER_STATE_SCROLL_START` → `RENDER_STATE_SCROLL`，src/text.c:872-899，
+    /// M897 量过它的翻页链），滚动之后的第一个字仍然只是常规的 `per` 帧节拍。
+    /// 同一条页里把两种断行并排量一遍：`\n` 之后 `2 * per - 1`，`\l` 之后
+    /// `per` —— 这正是 `Page::newline_breaks_after` 要分清的那件事。
+    #[test]
+    fn a_l_scroll_boundary_costs_nothing() {
+        for per in [8usize, 4, 1] {
+            let mut nl = Dialogue::new("AB\\nCD");
+            let mut arrivals = Vec::new();
+            let mut last = 0;
+            for frame in 1..=40 {
+                nl.tick(per);
+                if nl.revealed > last {
+                    last = nl.revealed;
+                    arrivals.push(frame);
+                }
+            }
+            let nl_gap = arrivals[2] - arrivals[1];
+            assert_eq!(nl_gap, 2 * per - 1, "per {per}: `\\n` charges `per - 1`");
+
+            let mut sc = Dialogue::new("AB\\lCD");
+            for _ in 0..per * 2 {
+                sc.tick(per);
+            }
+            assert_eq!(sc.revealed, 2, "per {per}: parked on the `\\l`");
+            assert_eq!(sc.scroll_wait(), Some(0), "per {per}: the down arrow is up");
+            assert!(sc.advance(), "per {per}: the press starts the scroll");
+            assert!(sc.scroll_running);
+            assert!(!sc.tick_scroll(FIELD_LINE_PX), "per {per}: one frame covers the line");
+            assert_eq!(sc.scrolls_done, 1, "per {per}: the line scrolled");
+            // 滚动那一帧之后，下一个字是常规的 `per` 帧 —— 没有换行那一拍。
+            let mut ticks = 0;
+            for _ in 0..per * 3 {
+                sc.tick(per);
+                ticks += 1;
+                if sc.revealed > 2 {
+                    break;
+                }
+            }
+            assert_eq!(ticks, per, "per {per}: `\\l` charges nothing");
+            if per > 1 {
+                assert!(
+                    ticks < nl_gap,
+                    "per {per}: and it is the `\\n` that costs the extra frames"
+                );
+            }
+        }
     }
 
     /// M896: the box's own arrival through the *pixels* the field draws — the

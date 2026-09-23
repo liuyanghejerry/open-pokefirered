@@ -1,0 +1,20 @@
+warning: `firered-app` (bin "firered-app") generated 1 warning (run `cargo fix --bin "firered-app" -p firered-app` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 0.23s
+f00 (88 after the press): 0px bbox=None
+f01 (89 after the press): 0px bbox=None
+f02 (90 after the press): 0px bbox=None
+f03 (91 after the press): 0px bbox=None
+f04 (92 after the press): 0px bbox=None
+f05 (93 after the press): 32px bbox=[16, 139, 22, 148]
+f06 (94 after the press): 32px bbox=[16, 139, 22, 148]
+f07 (95 after the press): 32px bbox=[16, 139, 22, 148]
+f08 (96 after the press): 0px bbox=None
+f09 (97 after the press): 28px bbox=[22, 142, 28, 148]
+f10 (98 after the press): 28px bbox=[22, 142, 28, 148]
+f11 (99 after the press): 28px bbox=[22, 142, 28, 148]
+f12 (100 after the press): 0px bbox=None
+f13 (101 after the press): 24px bbox=[28, 142, 33, 148]
+f14 (102 after the press): 24px bbox=[28, 142, 33, 148]
+f15 (103 after the press): 24px bbox=[28, 142, 33, 148]
+f16 (104 after the press): 0px bbox=None
+diff frames: [(5, 32), (6, 32), (7, 32), (9, 28), (10, 28), (11, 28), (13, 24), (14, 24), (15, 24)]
