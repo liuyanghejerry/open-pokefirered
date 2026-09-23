@@ -1,0 +1,969 @@
+{
+  "scenes": [
+    "bedroom",
+    "battle_intro",
+    "battle_typing",
+    "battle_sendout",
+    "battle_move_anim_sting",
+    "field_box",
+    "field_page",
+    "field_typing"
+  ],
+  "started": "2026-09-23 14:23:33",
+  "setup": {
+    "stability_diff_pixels": 0,
+    "log_tail": [
+      "f=13438 boxes_base: storage boxes at 02029380 (names 020316C0)",
+      "f=13438 put_box_mon: box 0 pos 0 pid=290A9059 at 02029380",
+      "f=13438 save /tmp/m898/oracle-neighbours/states/viridian_box.ss1"
+    ]
+  },
+  "comparisons": {
+    "bedroom": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "battle_intro": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "battle_typing": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": [
+        1,
+        40,
+        234,
+        100
+      ],
+      "excluded_bands": [
+        [
+          0,
+          30,
+          240,
+          44
+        ],
+        [
+          0,
+          86,
+          240,
+          100
+        ]
+      ],
+      "excluded_diff_pixels": 48,
+      "worst_frame": 0,
+      "frames": [
+        {
+          "frame": 0,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            1,
+            40,
+            234,
+            100
+          ]
+        },
+        {
+          "frame": 1,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            6,
+            40,
+            229,
+            100
+          ]
+        },
+        {
+          "frame": 2,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            11,
+            40,
+            224,
+            100
+          ]
+        },
+        {
+          "frame": 3,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            16,
+            40,
+            219,
+            100
+          ]
+        },
+        {
+          "frame": 4,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            21,
+            40,
+            214,
+            100
+          ]
+        },
+        {
+          "frame": 5,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            26,
+            40,
+            209,
+            100
+          ]
+        },
+        {
+          "frame": 6,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            31,
+            40,
+            204,
+            100
+          ]
+        },
+        {
+          "frame": 7,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            36,
+            40,
+            199,
+            100
+          ]
+        },
+        {
+          "frame": 8,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            41,
+            40,
+            240,
+            100
+          ]
+        },
+        {
+          "frame": 9,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            0,
+            40,
+            240,
+            100
+          ]
+        },
+        {
+          "frame": 10,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            0,
+            40,
+            240,
+            100
+          ]
+        },
+        {
+          "frame": 11,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            0,
+            40,
+            240,
+            100
+          ]
+        },
+        {
+          "frame": 12,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            0,
+            40,
+            240,
+            100
+          ]
+        },
+        {
+          "frame": 13,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            0,
+            40,
+            240,
+            100
+          ]
+        },
+        {
+          "frame": 14,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            0,
+            40,
+            240,
+            100
+          ]
+        },
+        {
+          "frame": 15,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            0,
+            40,
+            240,
+            100
+          ]
+        },
+        {
+          "frame": 16,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            0,
+            40,
+            240,
+            100
+          ]
+        },
+        {
+          "frame": 17,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            0,
+            40,
+            237,
+            100
+          ]
+        },
+        {
+          "frame": 18,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            3,
+            40,
+            104,
+            44
+          ]
+        },
+        {
+          "frame": 19,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 20,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            1,
+            32,
+            230,
+            95
+          ]
+        },
+        {
+          "frame": 21,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            1,
+            32,
+            230,
+            95
+          ]
+        },
+        {
+          "frame": 22,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            19,
+            32,
+            209,
+            95
+          ]
+        },
+        {
+          "frame": 23,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            40,
+            32,
+            185,
+            95
+          ]
+        },
+        {
+          "frame": 24,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            64,
+            32,
+            83,
+            39
+          ]
+        },
+        {
+          "frame": 25,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 26,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 27,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            233,
+            88,
+            240,
+            95
+          ]
+        },
+        {
+          "frame": 28,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            9,
+            32,
+            240,
+            95
+          ]
+        },
+        {
+          "frame": 29,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            9,
+            32,
+            219,
+            95
+          ]
+        },
+        {
+          "frame": 30,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            30,
+            32,
+            195,
+            95
+          ]
+        },
+        {
+          "frame": 31,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            54,
+            32,
+            73,
+            39
+          ]
+        },
+        {
+          "frame": 32,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 33,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 34,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 35,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            0,
+            32,
+            229,
+            95
+          ]
+        },
+        {
+          "frame": 36,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            0,
+            32,
+            229,
+            95
+          ]
+        },
+        {
+          "frame": 37,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            20,
+            32,
+            205,
+            95
+          ]
+        },
+        {
+          "frame": 38,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            44,
+            32,
+            63,
+            39
+          ]
+        },
+        {
+          "frame": 39,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 40,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 41,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 42,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            232,
+            88,
+            239,
+            95
+          ]
+        },
+        {
+          "frame": 43,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            10,
+            32,
+            239,
+            95
+          ]
+        },
+        {
+          "frame": 44,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            10,
+            32,
+            215,
+            95
+          ]
+        },
+        {
+          "frame": 45,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            34,
+            32,
+            53,
+            39
+          ]
+        },
+        {
+          "frame": 46,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 47,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 48,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 49,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 50,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            0,
+            32,
+            225,
+            95
+          ]
+        },
+        {
+          "frame": 51,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            0,
+            32,
+            225,
+            95
+          ]
+        },
+        {
+          "frame": 52,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            24,
+            32,
+            43,
+            39
+          ]
+        },
+        {
+          "frame": 53,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 54,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 55,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 56,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 57,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 58,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            14,
+            32,
+            21,
+            39
+          ]
+        },
+        {
+          "frame": 59,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            14,
+            32,
+            33,
+            39
+          ]
+        },
+        {
+          "frame": 60,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 61,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 62,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 63,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 64,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 65,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 66,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 67,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 68,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 69,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        }
+      ],
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 48,
+      "diff_pct_no_exclude": 0.125
+    },
+    "battle_sendout": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "battle_move_anim_sting": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "field_box": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "worst_frame": 0,
+      "frames": [
+        {
+          "frame": 0,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 1,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 2,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 3,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 4,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 5,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 6,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 7,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 8,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 9,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        }
+      ],
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "field_page": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": [
+        53,
+        138,
+        63,
+        145
+      ],
+      "excluded_bands": [
+        [
+          53,
+          137,
+          64,
+          151
+        ]
+      ],
+      "excluded_diff_pixels": 29,
+      "worst_frame": 0,
+      "frames": [
+        {
+          "frame": 0,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            53,
+            138,
+            63,
+            145
+          ]
+        },
+        {
+          "frame": 1,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            53,
+            138,
+            63,
+            145
+          ]
+        },
+        {
+          "frame": 2,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            53,
+            138,
+            63,
+            145
+          ]
+        },
+        {
+          "frame": 3,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": [
+            53,
+            138,
+            63,
+            145
+          ]
+        },
+        {
+          "frame": 4,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 5,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 6,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 7,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 8,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 9,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 10,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        },
+        {
+          "frame": 11,
+          "diff_pixels": 0,
+          "diff_pct": 0.0,
+          "bbox": null
+        }
+      ],
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 29,
+      "diff_pct_no_exclude": 0.0755
+    },
+    "field_typing": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    }
+  },
+  "calibration": {
+    "rom_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "ours_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "injection_detected": {
+      "diff_pixels": 64,
+      "ok": true,
+      "bbox": [
+        100,
+        70,
+        108,
+        78
+      ]
+    }
+  },
+  "calibration_ok": true,
+  "wall_seconds": 91.5,
+  "strict": true,
+  "needs_review": [],
+  "strict_ok": true
+}

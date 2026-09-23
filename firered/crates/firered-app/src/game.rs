@@ -370,6 +370,70 @@ fn is_water_behavior(b: u16) -> bool {
     matches!(b, 0x10 | 0x11 | 0x12 | 0x13 | 0x15 | 0x17 | 0x1A | 0x1B)
 }
 
+/// `sTextSpeedFrameDelays`（src/new_menu_helpers.c:27-32, M267）—— OPTION 的
+/// TEXT SPEED 每一档"每字几帧"：SLOW 8 / MID 4 / FAST 1。两个文本入口都用它：
+/// 对话盒的打印机（`Dialogue::tick`）与对战消息框的打印机
+/// （`Battle::per_char`，M898）。原作那条路是 `GetTextSpeedSetting()`
+/// （src/new_menu_helpers.c:658-664：取值大于 `OPTIONS_TEXT_SPEED_FAST` 就改写回
+/// MID，再返回 `sTextSpeedFrameDelays[...]` —— 返回的就是"每字几帧"），端口的
+/// `Game::text_speed` 是同一个读数的档位。
+pub(crate) fn text_speed_per_char(text_speed: u8) -> u32 {
+    match text_speed {
+        0 => 8,
+        1 => 4,
+        _ => 1,
+    }
+}
+
+/// 真机 `RenderText` 的计数器节拍（src/text.c:638-656）走 `frames` 帧之后，
+/// 这条多行消息已经有几个字上屏。规则两条：
+///
+/// * 字与字之间 `per` 帧：`AddTextPrinter` 把 `delayCounter` 置 0、把
+///   `textSpeed` 置成 `per - 1`（src/text_printer.c:68-78），所以第一跑直接出
+///   第一个字，之后第 k 个字落在 `k * per` 帧上（`delayCounter` 一直在
+///   `per - 1` 与 0 之间循环）；
+/// * **换行那一拍多花 `per - 1` 帧**：`CHAR_NEWLINE` 在 `delayCounter` 归零那
+///   一格被读到，`RenderText` 把它重新装到 `textSpeed`（= `per - 1`）之后返回
+///   `RENDER_REPEAT`，`RenderFont` 立刻转一圈回来 —— 那一圈就把计数器的第一格
+///   用掉了，所以换行后的第一个字比字距晚 `per - 1` 帧（MID 3 帧、SLOW 7 帧、
+///   FAST 0 帧）。M898 用对战消息框的开场问候逐帧量到：真机第一行最后一个字在
+///   21297、第二行第一个字在 21304（差 7 = `2 * per - 1`），端口原来是 4。
+///
+/// 行与行之间的边界就是原作字符串里的 `\n`：端口的 `Vec<String>` 一个元素
+/// 一行，但**末尾的空行是占位**（`vec![line, String::new()]` 那几处的消息在原作
+/// 里只有一行、没有 `\n`），所以空的下一行不收费。
+pub(crate) fn glyphs_revealed(lines: &[String], frames: u32, per: u32) -> usize {
+    let per = per.max(1);
+    let mut left = frames as i64;
+    let mut shown = 0usize;
+    for (i, line) in lines.iter().enumerate() {
+        if i > 0 && !line.is_empty() {
+            left -= per.saturating_sub(1) as i64;
+        }
+        for _ in line.chars() {
+            if left < per as i64 {
+                return shown;
+            }
+            left -= per as i64;
+            shown += 1;
+        }
+    }
+    shown
+}
+
+/// 整条消息打完（最后一个字上屏）需要多少帧 —— `glyphs_revealed` 的同一把尺。
+pub(crate) fn glyphs_total_frames(lines: &[String], per: u32) -> u32 {
+    let per = per.max(1);
+    let mut frames = 0u32;
+    for (i, line) in lines.iter().enumerate() {
+        if i > 0 && !line.is_empty() {
+            frames += per.saturating_sub(1);
+        }
+        frames += per * line.chars().count() as u32;
+    }
+    frames
+}
+
 /// Map-name banner lifetime (map_name_popup.c Task_MapNamePopup): slide-in
 /// 12 frames + hold 121 (timer > 120) + slide-out 12.
 const BANNER_SLIDE_IN: u32 = 12;
@@ -1954,11 +2018,7 @@ impl FireRedGame {
         }
         // decomp sTextSpeedFrameDelays: SLOW 8 / MID 4 / FAST 1 frames per
         // character (M267).
-        let per_char = match self.text_speed {
-            0 => 8,
-            1 => 4,
-            _ => 1,
-        };
+        let per_char = text_speed_per_char(self.text_speed) as usize;
         d.tick(per_char);
     }
 
@@ -66524,6 +66584,12 @@ impl FireRedGame {
         }
         // Battle takes over input until it ends.
         if let Some(b) = self.battle.as_mut() {
+            // 对战消息框的打印机跟着 OPTION 的 TEXT SPEED 走（M898）：原作
+            // `BattlePutTextOnWindow` 把 `GetTextSpeedSetting()` 交给
+            // `AddTextPrinter`（src/battle_message.c），所以每一帧把场上的读数
+            // 同步给这一场 —— 玩家在 OPTION 里改了速度，下一场（以及本场）的
+            // 每个字都按它走。
+            b.set_text_speed(self.text_speed);
             b.update(&self.pokedex, &self.chart, input);
             // The battle's own sound requests (ball choreography, move-anim
             // `playsound`s, effectiveness/faint/exp cues, BGM changes) go to
@@ -68034,7 +68100,7 @@ impl FireRedGame {
                 if d.tick_box() {
                     // decomp sTextSpeedFrameDelays: SLOW 8 / MID 4 / FAST 1
                     // frames per character (M267).
-                    d.tick(match self.text_speed { 0 => 8, 1 => 4, _ => 1 });
+                    d.tick(text_speed_per_char(self.text_speed) as usize);
                 }
             }
             // `{PLAY_BGM}` / `{PLAY_SE}` / `{PAUSE_MUSIC}` / `{RESUME_MUSIC}`

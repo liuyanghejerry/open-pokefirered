@@ -74,6 +74,19 @@ Scenes (stable, NPC-free):
       to clear on the press frame itself and print the glyph a frame early.
       The window is the twelve frames after the press, one capture each,
       compared frame for frame: docs/regression-m897.
+  battle_typing  the *battle* box's printer mid-message (M898): the rival
+      battle's greeting ("RIVAL AAAAAAA\\nwould like to battle!") typing out
+      on the savestate's default MID speed, captured one frame at a time from
+      the frame the box's window lands on (`rom_battle_typing_scene_lines`'s
+      grid). The window covers the box's arrival, the whole of the message's
+      first line, the line break and the first four glyphs of the second.
+      The port's glyphs came every four frames like the ROM's and its first
+      line sat on the ROM's grid, but the *line break* cost it nothing while
+      the ROM's printer spends `per - 1` frames on `CHAR_NEWLINE` (the
+      `RENDER_REPEAT` re-entry of `RenderText`'s counter), so every glyph of
+      the second line landed three frames early. The scene is exact (no 0.5 %
+      verdict) and keeps the party tray's own ball/bar rows out of the count
+      (see SCENE_EXCLUDE): docs/regression-m898.
   starter_yesno  the game's first YES/NO (M626): the lab savestate is the
       CHARMANDER ball's confirm — Oak's two-page "you're claiming …?" typed
       out inside a standard message box, the ball's `showmonpic` box beside
@@ -277,7 +290,7 @@ PC_SELECT_A_PRESSES = 2
 # (`Std_MsgboxDefault`: `message` + `waitmessage` + `waitbuttonpress`).  One
 # press deep, so its ROM drive is the walk (with the pose wait) and a single A.
 PC_BOOT_SCENE = "pc_boot_message"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -337,6 +350,22 @@ SCENE_BOX_FRAMES = 10
 SCENE_PAGE_FRAMES = 12
 SCENE_PAGE_TURN_PRE = 240
 SCENE_PAGE_TURN_GAP = 80
+# M898's battle-printer scene: the rival battle's greeting, one capture a frame
+# from the frame the message box's window lands on (`rom_battle_typing_scene
+# _lines` makes the box's arrival the first shot on the ROM side and its own
+# tray frame the first capture on the port's). The window has to reach past the
+# message's *line break* — that is the beat that was wrong — so it covers the
+# box's arrival, the first line's thirteen glyphs (`per` = 4 frames each), the
+# break, and the second line's first four glyphs: 70 frames, ending while the
+# second line is still typing (the port's printer parks on the waiting cursor
+# 21 glyphs later, its own 8-frame clock, which this window stays clear of).
+SCENE_BATTLE_TYPING_FRAMES = 70
+# The port's frame for that window's first frame, i.e. its own tray's frame
+# (`battle_intro`'s mapping: our frame 120 is the ROM's tray frame, and the
+# tray lands on the frame the box's window does) — measured, not derived: the
+# two drives' frames compare byte for byte from there on, apart from the
+# printer's own beat and the tray's ball rows below.
+BATTLE_TYPING_PORT_FRAME = 119
 # M584's second move: GROWL is the list's second entry — the two-column grid
 # takes a RIGHT — and its own animation starts 107 frames after the press
 # begins (measured with the same dev probe; SCRATCH's is 115). GROWL is a
@@ -554,6 +583,18 @@ SCENE_EXCLUDE = {"pokecenter": [
     # so the cell is what this scene reports without gating; everything
     # outside it must be 0 px (docs/regression-m897).
     (53, 137, 64, 151),
+], "battle_typing": [
+    # The battle party tray's own slide clock: its ball sprites' leading edge
+    # sits one pixel off on the frames inside each entry step (the ROM's and
+    # the port's trays are otherwise identical — the frames between the steps
+    # compare 0 px over the whole screen), which is the tray's own axis
+    # (docs/regression-m415/m418), not the printer's. The two bands are the
+    # trays' ball and bar rows (y 32..38 and 88..94 are the balls, 40..43 and
+    # 96..99 the bars underneath); everything outside them — the mon pictures,
+    # the platforms, the whole message box and its typing — must be 0 px
+    # (docs/regression-m898).
+    (0, 30, 240, 44),
+    (0, 86, 240, 100),
 ]}
 # Scenes whose tiles animate: the Rust side captures one frame per animation
 # phase (16-frame cycles, per src/tileset_anims.c) and the comparison docks the
@@ -581,15 +622,17 @@ SCENE_ANIM_FRAMES = {PC_STORAGE_SCENE: PC_STORAGE_FRAMES,
 # frame i is compared against the ROM's frame i in order, and the worst frame
 # is what gates — the animation must line up frame by frame, not just end up
 # in the right place.
-SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page"}
+SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page", "battle_typing"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
 # …and the sequence scenes with a window of their own (`field_box`'s arrival
 # window is ten frames wide — the box's four frames and the first two glyph
 # beats, not a whole 40-frame page; `field_page`'s is the twelve frames after
-# its `\p` press).
+# its `\p` press; `battle_typing`'s is the seventy frames from the battle
+# message box's arrival through the two lines' first beats).
 SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
-                    "field_page": SCENE_PAGE_FRAMES}
+                    "field_page": SCENE_PAGE_FRAMES,
+                    "battle_typing": SCENE_BATTLE_TYPING_FRAMES}
 # The sequence scenes whose *every* frame has to come back byte-identical
 # (0 px, not "under the 0.5 % verdict"): `field_box` and `field_page` gate
 # hand-offs between two engines' frame counts, where a single frame of slack is
@@ -599,7 +642,11 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
 # pixels apart, so a threshold would only hide the next such slip
 # (docs/regression-m896, m897). `field_page` keeps its parked cursor's own cell
 # out of the count (see SCENE_EXCLUDE) — that one is a clock of its own.
-SEQUENCE_EXACT_SCENES = {"field_box", "field_page"}
+# `battle_typing` joins them for the same reason a threshold would never see
+# its own bug: the pre-m898 port's second-line glyphs landed three frames early
+# and each of those frames differed by 20–34 px, far under the 0.5 % verdict
+# (192 px) — only "every frame byte-identical" can hold the printer's beat.
+SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "battle_typing"}
 # The POKéDEX scenes' fixture: the national dex numbers `dex_probe.lua` marks
 # seen+caught (the ROM's `set_dex`) and the port's own `set_dex` spells out.
 # Every one of them is a grassland or forest species, which is what leaves the
@@ -1878,6 +1925,32 @@ def rom_field_page_scene_lines(state, shots, frames=SCENE_PAGE_FRAMES):
          for i in range(frames)]
 
 
+def rom_battle_typing_scene_lines(state, shots, frames=SCENE_BATTLE_TYPING_FRAMES):
+    """The battle box's printer mid-message (M898): the `battle_intro` drive
+    cut one tap short — the walk onto the trigger row, eight A taps (the
+    greeting, the tray and the box are all up by the eighth; the ninth starts
+    the send-out), then `wait 42` to the frame the tray appears on — and one
+    `shot` per frame from there, which is the grid the port's own capture loop
+    lands on.
+
+    The drive's frame numbers are the ones docs/regression-m419 mapped the
+    port's clock onto (the ROM's tray appears 834 frames after the walk-in and
+    the box's window arrives with it). Shot `i` is the frame `i + 1` past that
+    wait: the box's own arrival, the greeting's thirteen-glyph first line at
+    `per` = 4 frames a glyph, the line break the ROM spends `per - 1` frames
+    on, and the second line's first four glyphs."""
+    return [
+        "load " + str(state),
+        "wait 30",
+        "hold DOWN 32", "wait 30",   # (10,5) -> (10,7), the desk row
+        "hold LEFT 64", "wait 30",   # -> (6,7), the rival's column
+        "hold DOWN 16", "wait 90",   # -> (6,8): the battle trigger tile
+        *[x for _ in range(8) for x in ("hold A 4", "wait 84")],
+        "wait 42",                   # -> the tray's frame (the box's window)
+    ] + [f"shot {shots / f'rom_battle_typing_f{i:02d}.png'}"
+         for i in range(frames)]
+
+
 def rom_pokedex_toc_scene_lines(state, png):
     """The POKéDEX's table of contents (M659): the Pallet Town savestate with
     the dex granted and the same ten species the port's own fixture sees
@@ -2476,6 +2549,15 @@ def rom_scene(work, shots, scene, mgba):
         run_rom_script(work, rom_battle_intro_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
+    elif scene == "battle_typing":
+        run_rom_script(work, rom_battle_typing_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", shots),
+            f"rom_{scene}", mgba)
+        # The representative frame is the one the line break lands on (shot 57
+        # = the frame the second line's first glyph arrives on once the
+        # break's `per - 1` frames are paid, the pre-m898 port's first early
+        # frame); the comparison swaps in whichever frame gated worst anyway.
+        png = shots / "rom_battle_typing_f57.png"
     elif scene == "battle_move_anim":
         run_rom_script(work, rom_move_anim_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
@@ -2826,6 +2908,31 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             png = shots / "ours_battle_intro.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["battle_intro"] = png
+
+        if "battle_typing" in scenes:
+            # The battle box's printer mid-message (M898), on its own server
+            # for the same reason `battle_intro` gets one (it leaves a battle
+            # running). The way in is the same injection; the captures start
+            # on our frame 119, the frame the ROM's drive's first `shot` lands
+            # on — the message box's window and the tray with it (the same
+            # clock mapping the `battle_intro` screenshot above uses: our
+            # frame 120 is the ROM's tray frame, and every frame of this
+            # window is one capture, no press in it at all, so the printer's
+            # beat is the only thing moving).
+            if not booted:
+                m01_boot(g)
+                booted = True
+            rust_walk_into_rival_battle(g)
+            # Our frame 119 = the ROM's window's first frame (the tray's own
+            # frame, the clock the `battle_intro` mapping above is built on),
+            # then one capture a frame with no input at all.
+            g.step(BATTLE_TYPING_PORT_FRAME)
+            for i in range(SCENE_BATTLE_TYPING_FRAMES):
+                png = shots / f"ours_battle_typing_f{i:02d}.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs[f"battle_typing_f{i:02d}"] = png
+                g.step(1)
+            pngs["battle_typing"] = pngs["battle_typing_f00"]
 
         if "bedroom" in scenes:
             m01_boot(g)
@@ -4752,7 +4859,7 @@ def main():
     rom_pngs = {s: rom_scene(work, shots, s, mgba) for s in scenes}
     # Scenes the shared run cannot afford:
     #   battle_intro     leaves a battle running, which blocks the intro drive a
-    #                    later scene would need (m01_boot is not re-entrant);
+    #   battle_typing    later scene would need (m01_boot is not re-entrant);
     #   mail_read_text   spends thousands of frames writing a mail, and the
     #                    battle scenes' own RNG streams (the rival's starter is
     #                    rolled when its battle starts) are frame-count
@@ -4768,7 +4875,8 @@ def main():
     #                    drive was built around (`give_pokemon` alone would
     #                    leave the extra mon behind for the scenes after it).
     # Each gets its own server/save.
-    own_run = [sc for sc in ("battle_intro", "mail_read_text", "double_battle",
+    own_run = [sc for sc in ("battle_intro", "battle_typing", "mail_read_text",
+                             "double_battle",
                              "field_dialogue", "field_sign", "field_furniture",
                              "intro_oak", "starter_yesno", "map_banner",
                              "save_prompt", "naming_screen", "evolution")
