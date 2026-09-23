@@ -5303,6 +5303,14 @@ pub(crate) struct IntroScene {
     revealed: usize,
     /// Frames since the last revealed character (text-speed accumulator).
     type_acc: u32,
+    /// Frames the printer still owes the `\n` it just crossed — the shared
+    /// [`line_break_frames`] beat (`CHAR_NEWLINE` re-arms `RenderText`'s
+    /// counter and `RenderFont`'s re-entry spends a turn of it, src/text.c:
+    /// 663-666). The intro's printer is the same `RenderText` as the field
+    /// box's and the break costs the same `per - 1` frames; the port charged
+    /// nothing here until M900, which put every glyph after the break three
+    /// frames early (docs/regression-m900).
+    break_wait: u32,
     /// Open naming screen (player name first, rival second), if any.
     name_entry: Option<NameEntry>,
     /// Frames the printer has been parked at a `\p` — the waiting cursor's
@@ -5552,6 +5560,7 @@ impl IntroScene {
             page: 0,
             revealed: 0,
             type_acc: 0,
+            break_wait: 0,
             name_entry: None,
             arrow_frames: 0,
             sub: 0,
@@ -5624,15 +5633,77 @@ impl IntroScene {
             .sum()
     }
 
+    /// The reveal a *fresh* printer starts on: the first glyph is printed on
+    /// the frame the printer is created. `AddTextPrinter` starts its
+    /// `delayCounter` at 0 (src/text_printer.c:68-78) and `RenderText` prints
+    /// as soon as the counter reads 0 (src/text.c:639-656), so the printer's
+    /// first run — which `CB2_NewGameScene` makes the same frame as the tasks
+    /// that created it (`RunTasks(); RunTextPrinters();`, src/oak_speech.c:
+    /// 677-683) — puts a glyph on that frame. `OakSpeechPrintMessage` draws the
+    /// box, creates the printer and copies the window in that one frame too
+    /// (src/oak_speech.c:1124-1136), so the box and the message's first glyph
+    /// reach the screen *together* — measured frame by frame on the Oak
+    /// speech's first message in docs/regression-m900. The port used to start
+    /// at 0 and wait a whole `per` (the same bug M895 fixed on the field box,
+    /// which spends a frame on the box's own draw and so lands its first glyph
+    /// one frame later).
+    ///
+    /// A `\p` park that resumes is *not* a fresh print: there the counter is
+    /// already armed (see the press branch in [`Self::update`]).
+    fn fresh_print_reveal() -> usize {
+        1
+    }
+
+    /// One frame of the intro's printer — the shared `RenderText` beat the
+    /// field box and the battle box already use ([`text_speed_per_char`] /
+    /// [`line_break_frames`]): a glyph every `per` frames, and `per - 1` extra
+    /// at a `\n`. `pages` is the current message's `\p` split; the reveal runs
+    /// inside the sub-page `self.sub` picks.
+    ///
+    /// The intro's own printer is `Task_OakSpeech_*` → `OakSpeechPrintMessage`
+    /// → `AddTextPrinterParameterized2(…, sOakSpeechResources->textSpeed, …)`,
+    /// and that text speed is `GetTextSpeedSetting()` read once when the speech
+    /// is set up (src/oak_speech.c:761) — i.e. the same OPTIONS setting the
+    /// field box's `Dialogue` reads, so the same yardstick: the port's
+    /// `Game::text_speed` via [`text_speed_per_char`]. The controls guide and
+    /// the Pikachu pages pass `speed = 0` and print whole (`instant` at their
+    /// call sites), so this beat only runs on the Oak speech's pages.
+    fn tick_printer(&mut self, pages: &[Page], per: u32) {
+        let sub = self.sub.min(pages.len().saturating_sub(1));
+        let Some(page) = pages.get(sub) else { return };
+        if self.revealed >= page.char_len() {
+            return;
+        }
+        // The `\n` the printer is standing on owns these frames — no glyph
+        // moves on them (M898's beat, measured on the field box in M899 and on
+        // this very page in M900).
+        if self.break_wait > 0 {
+            self.break_wait -= 1;
+            return;
+        }
+        self.type_acc += 1;
+        if self.type_acc >= per.max(1) {
+            self.type_acc = 0;
+            self.revealed += 1;
+            self.break_wait +=
+                page.newline_breaks_after(self.revealed) * line_break_frames(per);
+        }
+    }
+
     /// Advance one frame: typewriter, A to page/finish, nesting the naming
     /// screens between the speech's player-name and rival-name prompts.
     /// Returns the finished player/rival names when the scene completes.
     fn update(
         &mut self,
         input: &InputState,
+        text_speed: u8,
         player_name: &mut String,
         rival_name: &mut String,
     ) -> Option<(String, String, bool)> {
+        // `sOakSpeechResources->textSpeed` (src/oak_speech.c:761): the Oak
+        // speech's pages print at the OPTIONS TEXT SPEED, and the guide's and
+        // the Pikachu section's at `speed = 0`.
+        let per = text_speed_per_char(text_speed);
         // 精灵那一半的调色板拿的是**上一帧**背景的系数（`objPaletteToggle`，
         // 见字段注释）：这两位在改动之前先留一份底。
         self.pika_fade_prev = self.pika_fade;
@@ -5706,18 +5777,25 @@ impl IntroScene {
                 self.page = f.to_page;
                 self.sub = 0;
                 self.type_acc = 0;
+                self.break_wait = 0;
                 self.revealed = if f.to_page < Self::oak_speech_start() {
                     self.current_text(&texts, player_name, rival_name)
                         .map(|t| Self::page_len(&t))
                         .unwrap_or(0)
                 } else {
-                    0
+                    // The Oak speech's pages type: this frame is the one the
+                    // box lands on, and a fresh printer prints its first glyph
+                    // on it (`fresh_print_reveal`).
+                    Self::fresh_print_reveal()
                 };
             } else if f.frame > Flip::PRINT && self.page >= Self::oak_speech_start() {
-                self.type_acc += 1;
-                if self.type_acc >= 4 {
-                    self.type_acc = 0;
-                    self.revealed += 1;
+                // The flip's own tail: the printer runs under the fade-in the
+                // flip is drawing, on the shared beat.
+                let pages = self
+                    .current_text(&texts, player_name, rival_name)
+                    .map(|t| Dialogue::new(&t).pages);
+                if let Some(pages) = &pages {
+                    self.tick_printer(pages, per);
                 }
             }
             self.flip = if f.frame >= Flip::IN_END { None } else { Some(f) };
@@ -5750,15 +5828,17 @@ impl IntroScene {
                     // Rival confirmed: continue at the "was it R?" page.
                     *rival_name = final_name;
                     self.page = n + 2;
-                    self.revealed = 0;
+                    self.revealed = Self::fresh_print_reveal();
                     self.type_acc = 0;
+                    self.break_wait = 0;
                 } else {
                     // Player confirmed: the grandson pages lead the rival
                     // naming screen (page n+1's advance opens it).
                     *player_name = final_name;
                     self.page = n + 1;
-                    self.revealed = 0;
+                    self.revealed = Self::fresh_print_reveal();
                     self.type_acc = 0;
+                    self.break_wait = 0;
                 }
                 return None;
             }
@@ -5791,15 +5871,16 @@ impl IntroScene {
             self.arrow_frames = 0;
         }
         if self.revealed < sub_len {
-            // TEXT_SPEED_MID cadence (4 frames/char, decomp default option);
-            // A/B skip to this paragraph's end like the original.
-            self.type_acc += 1;
-            if self.type_acc >= 4 {
-                self.type_acc = 0;
-                self.revealed += 1;
-            }
+            // The printer's own beat (`RenderText`'s counter — the field box's
+            // and the battle box's yardstick, M898/M899), at the OPTIONS text
+            // speed the Oak speech's pages print with (a page that prints
+            // whole, the guide's and the Pikachu ones, never reaches this
+            // branch: `instant` sets `revealed = sub_len` above). A/B skip to
+            // this paragraph's end like the original.
+            self.tick_printer(&pages, per);
             if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
                 self.revealed = sub_len; // A skips to the paragraph's end
+                self.break_wait = 0;
             }
             return None;
         }
@@ -5814,8 +5895,11 @@ impl IntroScene {
                 self.player_female = true;
             }
             if input.is_just_pressed(GbButton::A) {
-                self.revealed = 0;
+                // The next screen prints a fresh message ("Let's begin with
+                // your name…") and its box lands with its first glyph.
+                self.revealed = Self::fresh_print_reveal();
                 self.type_acc = 0;
+                self.break_wait = 0;
                 self.sub = 0;
                 self.page += 1;
             }
@@ -5824,11 +5908,21 @@ impl IntroScene {
         if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
             // Parked at a `\p` with more text to come: the press moves the
             // printer on to the next paragraph (`TextPrinterWaitWithDownArrow`
-            // → `RENDER_STATE_HANDLE_CHAR`) and the box keeps its place.
+            // → `RENDER_STATE_HANDLE_CHAR`) and the box keeps its place. The
+            // paragraph's own first glyph waits `per - 1` frames: the `\p` was
+            // read with `delayCounter` freshly re-armed at `textSpeed`
+            // (src/text.c:652-657) and the counter is *not* restarted when the
+            // park ends — `RENDER_STATE_CLEAR` only fills the window and
+            // returns to HANDLE_CHAR (src/text.c:863-871) — so the beat this
+            // paragraph resumes on is `per`, not a fresh print's zero (the
+            // field box's page turn measures the same thing, docs/regression
+            // -m897). `revealed = 0` keeps that: `tick_printer` needs `per`
+            // frames for the next glyph.
             if self.sub + 1 < pages.len() {
                 self.sub += 1;
                 self.revealed = 0;
                 self.type_acc = 0;
+                self.break_wait = 0;
                 return None;
             }
             // Inside the Pikachu section the turn is a BLDALPHA cross-fade
@@ -5856,8 +5950,9 @@ impl IntroScene {
                     return None;
                 }
             }
-            self.revealed = 0;
+            self.revealed = Self::fresh_print_reveal();
             self.type_acc = 0;
+            self.break_wait = 0;
             self.sub = 0;
             self.page += 1;
             // Naming screens hook in: after "What is it?" (last scripted
@@ -37487,29 +37582,29 @@ mod tests {
         // Print out the first paragraph (4 frames a character).
         let first = pages[0].char_len();
         for _ in 0..(first * 4 + 8) {
-            scene.update(&InputState::default(), &mut pname, &mut rname);
+            scene.update(&InputState::default(), 1, &mut pname, &mut rname);
         }
         assert_eq!(scene.sub, 0, "still on the first paragraph");
         assert_eq!(scene.revealed, first, "and it is fully printed");
         let mut input = InputState::new();
         input.begin_frame();
         input.press(GbButton::A);
-        scene.update(&input, &mut pname, &mut rname);
+        scene.update(&input, 1, &mut pname, &mut rname);
         assert_eq!(scene.sub, 1, "the press moves the printer on");
         assert_eq!(scene.revealed, 0, "the next paragraph starts from nothing");
         assert_eq!(scene.page, IntroScene::oak_speech_start(), "the page did not turn");
         // Walk to the last paragraph and press on: now the page turns.
         for _ in 0..pages.len() {
             for _ in 0..(pages[scene.sub].char_len() * 4 + 8) {
-                scene.update(&InputState::default(), &mut pname, &mut rname);
+                scene.update(&InputState::default(), 1, &mut pname, &mut rname);
             }
             if scene.sub + 1 == pages.len() {
                 break;
             }
-            scene.update(&input, &mut pname, &mut rname);
+            scene.update(&input, 1, &mut pname, &mut rname);
         }
         assert_eq!(scene.sub, pages.len() - 1, "parked on the tail");
-        scene.update(&input, &mut pname, &mut rname);
+        scene.update(&input, 1, &mut pname, &mut rname);
         assert_eq!(scene.page, IntroScene::oak_speech_start() + 1, "the page turns");
     }
 
@@ -37530,20 +37625,20 @@ mod tests {
         let mut rname = String::new();
         // Wait the typewriter out, then the window is up: DOWN picks GIRL.
         for _ in 0..(IntroScene::page_len(&texts[gender_page]) * 4 + 8) {
-            scene.update(&InputState::default(), &mut pname, &mut rname);
+            scene.update(&InputState::default(), 1, &mut pname, &mut rname);
         }
         assert!(scene.gender_page(), "the question is up");
         assert!(!scene.player_female, "BOY is the default");
         let mut input = InputState::new();
         input.begin_frame();
         input.press(GbButton::Down);
-        scene.update(&input, &mut pname, &mut rname);
+        scene.update(&input, 1, &mut pname, &mut rname);
         assert!(scene.player_female, "DOWN picks GIRL");
         assert_eq!(scene.page, gender_page, "and the page does not turn yet");
         let mut input = InputState::new();
         input.begin_frame();
         input.press(GbButton::A);
-        scene.update(&input, &mut pname, &mut rname);
+        scene.update(&input, 1, &mut pname, &mut rname);
         assert_eq!(scene.page, gender_page + 1, "A answers and turns the page");
     }
 
@@ -37558,7 +37653,7 @@ mod tests {
         scene.guide_flip = Some(GuideFlip { frame: 0, to_page: 1 });
         let mut seen = Vec::new();
         for _ in 0..GuideFlip::IN_END + 2 {
-            scene.update(&InputState::default(), &mut String::new(), &mut String::new());
+            scene.update(&InputState::default(), 1, &mut String::new(), &mut String::new());
             seen.push((scene.guide_flip.map(|f| f.frame), scene.page, scene.pika_fade));
         }
         let frames: Vec<(Option<u32>, usize, u8)> = seen;
@@ -37697,7 +37792,7 @@ mod tests {
         let mut g = FireRedGame::new("PalletTown").unwrap();
         let mut scene = IntroScene::new();
         scene.page = GUIDE_PAGES - 1; // the last guide screen
-        scene.update(&InputState::default(), &mut String::new(), &mut String::new());
+        scene.update(&InputState::default(), 1, &mut String::new(), &mut String::new());
         assert_eq!(
             scene.revealed,
             IntroScene::page_len(&texts[GUIDE_PAGES - 1]),
@@ -37705,7 +37800,7 @@ mod tests {
         );
         scene.page = IntroScene::oak_speech_start() - 1; // a Pikachu page
         scene.revealed = 0;
-        scene.update(&InputState::default(), &mut String::new(), &mut String::new());
+        scene.update(&InputState::default(), 1, &mut String::new(), &mut String::new());
         assert_eq!(
             scene.revealed,
             IntroScene::page_len(&texts[IntroScene::oak_speech_start() - 1]),
@@ -37714,8 +37809,84 @@ mod tests {
         scene.page = IntroScene::oak_speech_start(); // the speech
         scene.revealed = 0;
         scene.type_acc = 0;
-        scene.update(&InputState::default(), &mut String::new(), &mut String::new());
+        scene.update(&InputState::default(), 1, &mut String::new(), &mut String::new());
         assert!(scene.revealed <= 1, "the Oak speech types instead");
+    }
+
+    /// M900: the intro's own printer runs on the *shared* beat. The Oak
+    /// speech's pages print through `OakSpeechPrintMessage` →
+    /// `AddTextPrinterParameterized2(…, sOakSpeechResources->textSpeed, …)`,
+    /// i.e. the same `RenderText` the field box drives, at the same OPTIONS
+    /// text speed (`GetTextSpeedSetting()`, src/oak_speech.c:761) — so a glyph
+    /// every `per` frames and `per - 1` extra at a `\n`. What the port had
+    /// wrong on both counts is what the `intro_typing` oracle scene gates
+    /// (docs/regression-m900):
+    ///
+    /// * a *fresh* print puts its first glyph on the page's own frame, the one
+    ///   the message's box lands on (`fresh_print_reveal`) — the port used to
+    ///   wait a whole `per`;
+    /// * the `\n` costs `per - 1` frames, the beat the field box measured in
+    ///   M899 (`line_break_frames` / `Page::newline_breaks_after`).
+    #[test]
+    fn the_intro_printer_keeps_the_shared_beat() {
+        /// The frame each glyph lands on, relative to the page's own frame
+        /// (which is the message's box frame and carries glyph 0).
+        fn glyph_frames(speed: u8, text: &str) -> Vec<usize> {
+            let pages = Dialogue::new(text).pages;
+            let mut scene = IntroScene::new();
+            scene.revealed = IntroScene::fresh_print_reveal();
+            let per = text_speed_per_char(speed);
+            let mut frames = vec![0usize];
+            for frame in 1..400 {
+                let before = scene.revealed;
+                scene.tick_printer(&pages, per);
+                if scene.revealed != before {
+                    frames.push(frame);
+                }
+            }
+            frames
+        }
+        let text = "Hello, there!\\nGlad to meet you!";
+        let page = &Dialogue::new(text).pages[0];
+        assert_eq!(page.char_len(), 30, "thirteen glyphs, the `\\n`, seventeen");
+        assert_eq!(page.newline_breaks_after(13), 1, "the break sits after the '!'");
+        assert_eq!(page.newline_breaks_after(12), 0, "…and not before it");
+        // MID — the new game's default option (`SetDefaultOptions`,
+        // src/new_game.c:62) and the speed the oracle scene runs at: the box
+        // frame carries the 'H', the '!' is the twelfth glyph on 48, and the
+        // second line's 'G' lands seven frames after it (`2 * per - 1`: the
+        // break's own three on top of the four-frame beat).
+        let mid = glyph_frames(1, text);
+        assert_eq!(&mid[..5], &[0, 4, 8, 12, 16], "a glyph every `per` frames");
+        assert_eq!(mid[12], 48, "the first line's last glyph");
+        assert_eq!(mid[13], 55, "the break costs `per - 1` = 3 frames");
+        assert_eq!(mid[14], 59, "then the beat resumes");
+        // SLOW: the same shape at eight frames a glyph, the break seven.
+        let slow = glyph_frames(0, text);
+        assert_eq!(&slow[..3], &[0, 8, 16]);
+        assert_eq!(slow[12], 96);
+        assert_eq!(slow[13], 96 + 8 + 7);
+        // FAST (`per` = 1): `line_break_frames(1)` is 0, and the decomp's
+        // `delayCounter && textSpeed` short-circuit lets the break pass in the
+        // frame it is read — one glyph a frame, breaks included.
+        let fast = glyph_frames(2, text);
+        assert_eq!(fast, (0..30).collect::<Vec<usize>>(), "one glyph a frame");
+        // …and the whole thing through the flip that lands on the speech's
+        // first page (the entry `intro_typing` drives): the print frame is the
+        // box's own frame and its first glyph is already up on it.
+        let mut scene = IntroScene::new();
+        scene.page = IntroScene::oak_speech_start() - 1; // a Pikachu page
+        scene.flip = Some(Flip { frame: Flip::PRINT - 1, to_page: IntroScene::oak_speech_start() });
+        let (mut pname, mut rname) = (String::new(), String::new());
+        scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+        assert_eq!(scene.page, IntroScene::oak_speech_start(), "the flip landed");
+        assert_eq!(scene.revealed, 1, "the box's frame carries the first glyph");
+        for _ in 0..3 {
+            scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+        }
+        assert_eq!(scene.revealed, 1, "the second glyph waits `per` frames");
+        scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+        assert_eq!(scene.revealed, 2, "and lands on the fourth");
     }
 
     /// M607: the Pikachu page flip's own clock — the BLDALPHA weight the ROM
@@ -37745,7 +37916,7 @@ mod tests {
         scene.page = IntroScene::oak_speech_start() - 3;
         let mut levels = Vec::new();
         for _ in 0..20 {
-            scene.update(&InputState::default(), &mut String::new(), &mut String::new());
+            scene.update(&InputState::default(), 1, &mut String::new(), &mut String::new());
             levels.push(scene.pika_fade);
         }
         assert_eq!(
@@ -66283,7 +66454,7 @@ impl FireRedGame {
         // only loads afterwards (decomp: scene → CB2_NewGame → bedroom).
         if let Some(mut intro) = self.intro.take() {
             if let Some((player, rival, female)) =
-                intro.update(input, &mut self.player_name, &mut self.rival_name)
+                intro.update(input, self.text_speed, &mut self.player_name, &mut self.rival_name)
             {
                 self.player_name = player;
                 self.rival_name = rival;
