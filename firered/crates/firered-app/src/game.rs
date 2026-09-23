@@ -10394,6 +10394,22 @@ struct Dialogue {
     /// first glyph — seven frames behind the ROM's at SLOW. Measured off the
     /// ROM's own pixels at all three speeds: docs/regression-m895.
     printer_started: bool,
+    /// A page turn the player asked for is waiting out the ROM's own chain
+    /// (`RENDER_STATE_CLEAR`'s release, src/text.c:863-871). The turn's
+    /// visible effect is the window's `FillWindowPixelBuffer` — which that
+    /// branch writes into the window's *buffer* and never copies: `RenderText`
+    /// returns `RENDER_UPDATE` there and only `RENDER_PRINT` runs the
+    /// `CopyWindowToVram` (src/text_printer.c:108-127), so the old page's
+    /// pixels stay on screen through the release frame and the `textSpeed - 1`
+    /// countdown frames, and the copy of the new page's first glyph is what
+    /// puts the cleared window *and* that glyph up together. Measured off the
+    /// ROM frame by frame at MID: the parked page is still up on the press
+    /// frame and the four frames after it, and the empty box plus the new
+    /// page's first glyph appear on the fifth — docs/regression-m897.
+    turn_pending: bool,
+    /// The printer frames the pending turn has spent waiting for that first
+    /// glyph (see [`Dialogue::turn_pending`]).
+    turn_wait: u8,
     /// How many of this page's `\l` scrolls have run — also the page line now
     /// sitting in the box's first row.
     scrolls_done: usize,
@@ -10469,6 +10485,8 @@ impl Dialogue {
             frame_acc: 0,
             box_age: 0,
             printer_started: false,
+            turn_pending: false,
+            turn_wait: 0,
             scrolls_done: 0,
             scroll_px: 0,
             scroll_running: false,
@@ -10698,10 +10716,49 @@ impl Dialogue {
         self.box_age >= FIELD_BOX_DRAW_FRAMES
     }
 
+    /// Whether a page turn is waiting out the ROM's own chain (see
+    /// [`Dialogue::turn_pending`]): the box still shows the old page.
+    fn turning_page(&self) -> bool {
+        self.turn_pending
+    }
+
+    /// The page turn the player asked for reaches the screen: the new page
+    /// starts on the glyph whose `RENDER_PRINT` is the copy that lifts the
+    /// cleared window into VRAM (see [`Dialogue::turn_pending`]), so the page
+    /// and its first glyph change together. The counters reset the way
+    /// `AddTextPrinter`'s first run resets them — the glyph after this one
+    /// comes `per` frames on, like every other glyph of the page.
+    fn finish_turn(&mut self) {
+        self.turn_pending = false;
+        self.turn_wait = 0;
+        self.page += 1;
+        self.page_len = self.pages[self.page].char_len();
+        self.revealed = self.page_len.min(1);
+        self.frame_acc = 0;
+        self.scrolls_done = 0;
+        self.scroll_px = 0;
+        self.scroll_running = false;
+        self.controls_done = 0;
+        self.apply_controls();
+    }
+
     /// Advance the typewriter one frame. `frames_per_char` is the decomp's
     /// sTextSpeedFrameDelays (SLOW 8 / MID 4 / FAST 1 frames per character —
     /// M267 alignment; the game ticked 1-3 *chars per frame* before).
     fn tick(&mut self, frames_per_char: usize) -> bool {
+        if self.turn_pending {
+            // The pending turn's own chain (see the field's docs): the release
+            // frame and `textSpeed - 1` countdown frames pass with the old
+            // page's pixels still up — nothing is copied, so the waiting
+            // cursor's clock is frozen too (`TextPrinterDrawDownArrow` is not
+            // reached: the printer is in `RENDER_STATE_HANDLE_CHAR`) — and the
+            // glyph after them is the new page's first.
+            self.turn_wait += 1;
+            if self.turn_wait as usize > frames_per_char.max(1) {
+                self.finish_turn();
+            }
+            return true;
+        }
         // The waiting cursor's clock: `TextPrinterInitDownArrowCounters`
         // (src/text.c:456-469) resets it whenever the printer leaves the wait,
         // and the phase steps every 8 frames.
@@ -10760,18 +10817,29 @@ impl Dialogue {
     /// segment (up to the next `\l`), or turns the page. Returns false when
     /// the box closes.
     fn advance(&mut self) -> bool {
-        if self.scroll_running {
+        // The press that ends a pending turn is the *printer's* press (the
+        // ROM's pad reads land in `RENDER_STATE_HANDLE_CHAR` from then on, and
+        // its script only looks at the pad after `waitmessage`): it lands the
+        // turn and types the page out below, and must not also turn another
+        // page or close the box.
+        let printer_press = self.turn_pending;
+        if printer_press {
+            // A press while the turn's own chain runs cuts that chain short:
+            // `canABSpeedUpPrint` + a fresh press zeroes the printer's
+            // `delayCounter` (src/text.c:639-649), so the turn lands now and
+            // the branch below types the new page out at once — a press
+            // mid-page and a press here do the same thing.
+            self.finish_turn();
+        } else if self.scroll_running {
             // The running scroll owns the printer and reads no input
             // (src/text.c:881-899): the press does nothing at all.
             return true;
-        }
-        if self.wait_press {
+        } else if self.wait_press {
             // `TextPrinterWait` returned: the printer goes back to the glyphs
             // (src/text.c:859-862).
             self.wait_press = false;
             return true;
-        }
-        if self.scroll_wait().is_some() {
+        } else if self.scroll_wait().is_some() {
             // `TextPrinterWaitWithDownArrow` returned true: the arrow is
             // dropped and the window scrolls one line (src/text.c:873-879).
             self.scroll_running = true;
@@ -10791,15 +10859,18 @@ impl Dialogue {
             self.apply_controls();
             return true;
         }
-        if self.page + 1 < self.pages.len() {
-            self.page += 1;
-            self.revealed = 0;
-            self.page_len = self.pages[self.page].char_len();
-            self.frame_acc = 0;
-            self.scrolls_done = 0;
-            self.scroll_px = 0;
-            self.scroll_running = false;
-            self.controls_done = 0;
+        if printer_press {
+            // …and a one-glyph page is finished the moment its glyph lands
+            // (`finish_turn` above): the press is still spent, so the box
+            // stays open and the next press does the page (or the close).
+            true
+        } else if self.page + 1 < self.pages.len() {
+            // The ROM's `\p` release asks for the next page and *fills* the
+            // window's buffer — but that fill has no copy of its own, so the
+            // turn only reaches the screen with the new page's first glyph
+            // (see [`Dialogue::turn_pending`]).
+            self.turn_pending = true;
+            self.turn_wait = 0;
             true
         } else {
             false
@@ -12385,7 +12456,11 @@ money: 3000,
             v["tintro"] = ti;
         }
         if let Some(d) = &self.dialogue {
-            v["dlg"] = json!({ "page": d.page, "pages": d.pages.len(), "shown": d.revealed });
+            // `turning` is up while a `\p` turn waits for its first glyph
+            // (docs/regression-m897): the page and `shown` still name the page
+            // on screen, which is the one the ROM's window still shows.
+            v["dlg"] = json!({ "page": d.page, "pages": d.pages.len(),
+                               "shown": d.revealed, "turning": d.turning_page() });
         }
         if let Some(b) = &self.battle {
             v["battle"] = json!({
@@ -64048,15 +64123,114 @@ mod tests {
         // finishing a page and closing the box both play SE_SELECT.
         let mut g = game_on("PalletTown", 8, 9);
         g.dialogue = Some(Dialogue::new("Hello there!\\nThis is a page.\\pSecond page."));
+        // The box's own clock comes first (docs/regression-m896) and the turn
+        // below rides the printer's: land the box before reading the pads.
+        for _ in 0..=FIELD_BOX_DRAW_FRAMES {
+            press(&mut g, GbButton::Select);
+        }
         // The first press finishes the page's typewriter…
         let f = tap_frame(&mut g, GbButton::A);
         assert_eq!(g.sfx.names_on(f), vec!["SE_SELECT"]);
         assert_eq!(g.dialogue.as_ref().unwrap().page, 0);
         assert!(g.dialogue.as_ref().unwrap().finished_page(), "page finished");
-        // …and the second turns it.
+        // …and the second turns it — but the turn's own chain (the ROM's
+        // `RENDER_STATE_CLEAR` release plus its countdown, docs/regression-m897)
+        // stays on the old page for MID's four frames, and the page's number
+        // follows the new page's first glyph.
         let f = tap_frame(&mut g, GbButton::A);
         assert_eq!(g.sfx.names_on(f), vec!["SE_SELECT"]);
-        assert_eq!(g.dialogue.as_ref().unwrap().page, 1, "second page");
+        assert_eq!(g.dialogue.as_ref().unwrap().page, 0, "still the old page");
+        assert!(g.dialogue.as_ref().unwrap().turning_page());
+        for _ in 0..4 {
+            press(&mut g, GbButton::Select);
+        }
+        assert_eq!(
+            g.dialogue.as_ref().unwrap().page,
+            0,
+            "four countdown frames still show the old page"
+        );
+        press(&mut g, GbButton::Select);
+        let d = g.dialogue.as_ref().unwrap();
+        assert_eq!(d.page, 1, "the first glyph's frame turns the page");
+        assert_eq!(d.revealed, 1, "and that glyph is on it");
+    }
+
+    /// A press *inside* the turn's chain is the printer's own press
+    /// (`canABSpeedUpPrint`, src/text.c:639-649): the turn lands, the page
+    /// types out, and the box stays open — even when that page is a single
+    /// glyph, which `finish_turn` finishes on the spot. The corpus has seven
+    /// texts with a one-glyph page (`…\pMy Secrets!\p…`, `{PLAYER}!\p…`,
+    /// docs/regression-m897 §3), so the press must not fall through to the
+    /// page-turn/close arms.
+    #[test]
+    fn a_press_inside_the_turn_is_the_printers() {
+        fn tick_through(d: &mut Dialogue) {
+            for _ in 0..40 {
+                if !d.turning_page() && d.finished_page() {
+                    return;
+                }
+                d.tick(4);
+            }
+            panic!("the page never finished");
+        }
+        let mut d = Dialogue::new("AA\\pB\\pCCC");
+        tick_through(&mut d);
+        assert!(d.advance(), "the first press turns the page");
+        assert!(d.turning_page(), "…and the turn waits for its first glyph");
+        assert!(d.advance(), "a press inside the chain keeps the box open");
+        assert_eq!(d.page, 1, "the turn landed");
+        assert_eq!(d.revealed, 1, "and its one-glyph page is printed");
+        assert!(!d.turning_page());
+        assert!(d.finished_page(), "…and that page really is finished");
+        assert!(d.advance(), "the next press is the page's own");
+        assert!(d.turning_page(), "…and it turns to page three");
+        tick_through(&mut d);
+        assert_eq!(d.page, 2);
+        assert!(!d.advance(), "the last page's press closes the box");
+    }
+
+    /// The page turn's own beat (docs/regression-m897): the ROM's `\p`
+    /// release only *fills* the window's buffer — `RENDER_STATE_CLEAR` returns
+    /// `RENDER_UPDATE` and only `RENDER_PRINT` runs the `CopyWindowToVram`
+    /// (src/text_printer.c:108-127) — so the parked page's pixels stand for
+    /// the release frame and `textSpeed - 1` countdown frames, and the new
+    /// page's first glyph is the frame the cleared window lands on *with* it.
+    /// The port's printer frames are the ROM's screen frames (m895/m896), so
+    /// that is `per + 1` frames after the press at every speed.
+    #[test]
+    fn a_pages_first_glyph_lands_per_frames_after_the_turn() {
+        for (per, expect) in [(8u32, 9u32), (4, 5), (1, 2)] {
+            let mut d = Dialogue::new("AB\\pCD");
+            let per = per as usize;
+            // Frame 1 is the printer's first run, the box's own having gone by
+            // (`per - 1` pre-armed: one glyph straight away).
+            assert!(d.tick(per));
+            assert_eq!(d.revealed, 1, "per {per}: the first glyph");
+            for _ in 0..per {
+                d.tick(per);
+            }
+            assert!(d.finished_page(), "per {per}: page one is typed out");
+            // The press: the turn waits out the ROM's chain.
+            assert!(d.advance(), "per {per}: the box stays open");
+            assert!(d.turning_page());
+            assert_eq!(d.revealed, 2, "per {per}: the old page is still up");
+            for k in 1..expect {
+                d.tick(per);
+                assert_eq!(d.page, 0, "per {per}: frame {k} is still the old page");
+                assert_eq!(d.revealed, 2, "per {per}: frame {k} shows its last glyph");
+            }
+            d.tick(per);
+            assert_eq!(d.page, 1, "per {per}: the page turns on frame {expect}");
+            assert_eq!(d.revealed, 1, "per {per}: with the new page's first glyph");
+            assert!(!d.turning_page());
+            // …and the glyphs after it keep the page's own cadence.
+            for _ in 0..per - 1 {
+                d.tick(per);
+            }
+            assert_eq!(d.revealed, 1, "per {per}: nothing between the beats");
+            d.tick(per);
+            assert_eq!(d.revealed, 2, "per {per}: one more per frames on");
+        }
     }
 
     /// M556: the PC terminal's *boot* cue is `SE_PC_ON` (data/scripts/pc.inc:9

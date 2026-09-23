@@ -64,6 +64,16 @@ Scenes (stable, NPC-free):
       reaches the screen on the fifth — the port used to put the box up on
       the press frame itself, four frames early, and this scene is what
       pinned that down: docs/regression-m896.
+  field_page  the *page turn* (M897): the same TV box and the same default
+      speed, driven through the page's `\\l` (one press starts its scroll) and
+      then into the `\\p` at its end — the window's fill on that press has no
+      copy of its own (`RENDER_STATE_CLEAR` returns RENDER_UPDATE, and only
+      RENDER_PRINT copies, src/text_printer.c:108-127), so the parked page's
+      pixels stay up for the four frames after the press and the new page's
+      first glyph lands on the fifth, *with* the cleared window. The port used
+      to clear on the press frame itself and print the glyph a frame early.
+      The window is the twelve frames after the press, one capture each,
+      compared frame for frame: docs/regression-m897.
   starter_yesno  the game's first YES/NO (M626): the lab savestate is the
       CHARMANDER ball's confirm — Oak's two-page "you're claiming …?" typed
       out inside a standard message box, the ball's `showmonpic` box beside
@@ -267,7 +277,7 @@ PC_SELECT_A_PRESSES = 2
 # (`Std_MsgboxDefault`: `message` + `waitmessage` + `waitbuttonpress`).  One
 # press deep, so its ROM drive is the walk (with the pose wait) and a single A.
 PC_BOOT_SCENE = "pc_boot_message"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -312,6 +322,21 @@ SCENE_TYPING_FRAMES = 14
 # box's own frame, the first glyph's beat and the second's (four frames on at
 # the savestate's MID speed) — docs/regression-m896.
 SCENE_BOX_FRAMES = 10
+# M897's page-turn scene, on that same TV text: the TV's page one carries a
+# `\l` ("…walking on railroad" / "tracks.") and its page *break*, so the drive
+# presses A three times — the box, the `\l` scroll and finally the `\p` — and
+# captures every frame from the frame after the `\p` press. The press frames
+# are fixed (240 and 80 frames apart, on the savestate's MID speed: the page
+# types out in 62 glyphs of four frames each) with a measured margin on both
+# sides — twenty and eleven frames for the `\l` press (the port's page parks at
+# 220, the ROM's at 229), forty-five and thirty-seven for the `\p` one — so
+# every press lands on a parked printer in both drives. Twelve frames cover the
+# parked page's last frames (the ROM keeps its pixels up for the four frames
+# after the press), the frame the cleared window and the new page's first glyph
+# land on together, and the two glyph beats after it — docs/regression-m897.
+SCENE_PAGE_FRAMES = 12
+SCENE_PAGE_TURN_PRE = 240
+SCENE_PAGE_TURN_GAP = 80
 # M584's second move: GROWL is the list's second entry — the two-column grid
 # takes a RIGHT — and its own animation starts 107 frames after the press
 # begins (measured with the same dev probe; SCRATCH's is 115). GROWL is a
@@ -519,6 +544,16 @@ SCENE_EXCLUDE = {"pokecenter": [
     # right half one frame after the bar's caps (docs/regression-m465), which
     # the port draws whole — reported, not gated.
     (150, 126, 240, 138),
+], "field_page": [
+    # The waiting cursor's own cell while the page is parked: the ROM steps
+    # its pose every nine frames (`downArrowDelay` counts `CURSOR_DELAY` back
+    # to zero before redrawing, src/text.c:478-518) and the port every eight
+    # (`wait_frames / CURSOR_DELAY`) — a clock of its own, the same axis
+    # `field_dialogue` docks by capturing a whole cycle. Both sides freeze the
+    # pose they are showing when the press lands (nothing is copied after it),
+    # so the cell is what this scene reports without gating; everything
+    # outside it must be 0 px (docs/regression-m897).
+    (53, 137, 64, 151),
 ]}
 # Scenes whose tiles animate: the Rust side captures one frame per animation
 # phase (16-frame cycles, per src/tileset_anims.c) and the comparison docks the
@@ -546,20 +581,25 @@ SCENE_ANIM_FRAMES = {PC_STORAGE_SCENE: PC_STORAGE_FRAMES,
 # frame i is compared against the ROM's frame i in order, and the worst frame
 # is what gates — the animation must line up frame by frame, not just end up
 # in the right place.
-SEQUENCE_SCENES = {"summary_flip", "field_box"}
+SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
 # …and the sequence scenes with a window of their own (`field_box`'s arrival
 # window is ten frames wide — the box's four frames and the first two glyph
-# beats, not a whole 40-frame page).
-SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES}
-# The one sequence scene whose *every* frame has to come back byte-identical
-# (0 px, not "under the 0.5 % verdict"): `field_box` gates a hand-off between
-# two engines' frame counts, where a single frame of slack is exactly the
-# thing being measured — the pre-m896 port sat four frames early and the
-# frames that showed it were thousands of pixels apart, so a threshold would
-# only hide the next such slip (docs/regression-m896).
-SEQUENCE_EXACT_SCENES = {"field_box"}
+# beats, not a whole 40-frame page; `field_page`'s is the twelve frames after
+# its `\p` press).
+SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
+                    "field_page": SCENE_PAGE_FRAMES}
+# The sequence scenes whose *every* frame has to come back byte-identical
+# (0 px, not "under the 0.5 % verdict"): `field_box` and `field_page` gate
+# hand-offs between two engines' frame counts, where a single frame of slack is
+# exactly the thing being measured — the pre-m896 port sat four frames early on
+# the box, the pre-m897 one cleared the box on the press frame and printed a
+# frame ahead, and the frames that showed each were hundreds to thousands of
+# pixels apart, so a threshold would only hide the next such slip
+# (docs/regression-m896, m897). `field_page` keeps its parked cursor's own cell
+# out of the count (see SCENE_EXCLUDE) — that one is a clock of its own.
+SEQUENCE_EXACT_SCENES = {"field_box", "field_page"}
 # The POKéDEX scenes' fixture: the national dex numbers `dex_probe.lua` marks
 # seen+caught (the ROM's `set_dex`) and the port's own `set_dex` spells out.
 # Every one of them is a grassland or forest species, which is what leaves the
@@ -1806,6 +1846,38 @@ def rom_field_box_scene_lines(state, shots, frames=SCENE_BOX_FRAMES):
     ] + [f"shot {shots / f'rom_field_box_f{i:02d}.png'}" for i in range(frames)]
 
 
+def rom_field_page_scene_lines(state, shots, frames=SCENE_PAGE_FRAMES):
+    """The page turn (M897): the same walk to the TV tile and three one-frame
+    A presses — the box, then the page's `\\l` at `SCENE_PAGE_TURN_PRE` frames
+    (`hold A 1` runs the press frame, so the `wait` before each press counts
+    the frames from the one after the previous press) — and one `shot` per
+    frame from the frame after the `\\p` press, which is the grid the port's
+    own capture loop lands on.
+
+    The presses are 240 and 80 frames apart on the savestate's MID speed (four
+    frames a glyph): page one types out as 62 glyphs and its `\\l` parks at 220
+    on the port's side and around 229 on the ROM's (the text's own beat; the
+    press lands 20 / 11 frames after them), and its `\\p` parks 45 / 37 frames
+    before the second press — so both drives are parked on the waiting cursor
+    when it arrives. `shot i` is the frame `i + 1` after the `\\p` press: the
+    parked page for the first four (the window's fill has no copy of its own,
+    so those pixels are frozen), the cleared window *and* the new page's first
+    glyph on the fifth, then its glyphs every four."""
+    return [
+        "load " + str(state),
+        f"wait {SETTLE_FRAMES}",
+        "hold UP 32", "wait 20",        # (10,5) -> (10,3)
+        "hold LEFT 64", "wait 20",      # -> (6,3)
+        "hold UP 16", "wait 20",        # -> (6,2), facing the TV
+        "hold A 1",                     # the box opens
+        f"wait {SCENE_PAGE_TURN_PRE - 1}",
+        "hold A 1",                     # the `\l` scroll
+        f"wait {SCENE_PAGE_TURN_GAP - 1}",
+        "hold A 1",                     # the `\p` page turn
+    ] + [f"shot {shots / f'rom_field_page_f{i:02d}.png'}"
+         for i in range(frames)]
+
+
 def rom_pokedex_toc_scene_lines(state, png):
     """The POKéDEX's table of contents (M659): the Pallet Town savestate with
     the dex granted and the same ten species the port's own fixture sees
@@ -2342,6 +2414,13 @@ def rom_scene(work, shots, scene, mgba):
         # fourth frame after the press); the comparison swaps in whichever
         # frame gated worst anyway.
         png = shots / "rom_field_box_f03.png"
+    elif scene == "field_page":
+        run_rom_script(work, rom_field_page_scene_lines(
+            work / "states" / "house_1f.ss1", shots), f"rom_{scene}", mgba)
+        # The representative frame is the one the turned page lands on (shot 4
+        # = the fifth frame after the `\p` press); the comparison swaps in
+        # whichever frame gated worst anyway.
+        png = shots / "rom_field_page_f04.png"
     elif scene == "pokedex_toc":
         run_rom_script(work, rom_pokedex_toc_scene_lines(
             work / "states" / "pallet_outdoor.ss1", png), f"rom_{scene}", mgba)
@@ -4000,6 +4079,35 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 pngs["field_box"] = pngs["field_box_f02"]
             finally:
                 g10.close()
+        if "field_page" in scenes:
+            # The page turn (M897), on its own server like `field_typing` and
+            # `field_box`: the same TV tile, then the same three one-frame A
+            # presses the ROM's drive makes, at the same frame indices — each
+            # `drive(["a"], frames=1)` is the press frame plus the release
+            # frame `debug_step` flushes (debug_srv.rs:197-206), so its own
+            # press lands on the ROM's grid. The captures start on the frame
+            # after the `\p` press, one per frame. The savestate's text speed
+            # is the default MID, so the glyph beats are the four-frame ones.
+            g11 = Game()
+            try:
+                m01_boot(g11)
+                g11.cmd(cmd="warp", map="PalletTown_PlayersHouse_1F", x=6, y=2)
+                g11.step(30)
+                g11.face("up")
+                g11.step(4)
+                g11.d.drive(["a"], frames=1)          # the box opens (frame 0)
+                g11.d.step(SCENE_PAGE_TURN_PRE - 2)   # frames 2..239
+                g11.d.drive(["a"], frames=1)          # the `\l` scroll (240)
+                g11.d.step(SCENE_PAGE_TURN_GAP - 2)   # 242..319
+                g11.d.drive(["a"], frames=1)          # the `\p` (320+80)
+                for i in range(SCENE_PAGE_FRAMES):
+                    png = shots / f"ours_field_page_f{i:02d}.png"
+                    g11.cmd(cmd="capture_frame", path=str(png))
+                    pngs[f"field_page_f{i:02d}"] = png
+                    g11.d.step(1)
+                pngs["field_page"] = pngs["field_page_f04"]
+            finally:
+                g11.close()
         if "field_dialogue" in scenes:
             # Self-sufficient like menu_start: whatever the earlier scenes
             # left behind, stand on the tile the ROM's drive reaches (6,2) —
