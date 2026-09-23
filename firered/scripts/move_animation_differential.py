@@ -302,7 +302,7 @@ def create_volt_bolt(env, sign, x3, x4, y, phase):
     crossed the target.  Returns (crossed, new x3, new phase)."""
     env["rocks_alive"][0] += 1
     env.setdefault("spawned", []).append(
-        [["voltbolt", 13], "particle", 0, "gVoltTackleBoltSpriteTemplate"])
+        [["voltbolt", 13], "particle", 0, "gVoltTackleBoltSpriteTemplate", True])
     phase += sign
     if phase < 0:
         phase = 3
@@ -324,7 +324,8 @@ def spawn_eruption_rocks(env):
         rock = new_rock(x, y, vx * sign, vy)
         env["rocks_alive"][0] += 1
         env.setdefault("spawned", []).append(
-            [["erock", rock], "particle", 0, "gEruptionLaunchRockSpriteTemplate"])
+            [["erock", rock], "particle", 0,
+             "gEruptionLaunchRockSpriteTemplate", True])
 
 
 def sprite_step(m, env):
@@ -397,6 +398,72 @@ def sprite_step(m, env):
     if k == "confetti":
         m[1] += 1
         return m[1] < 31
+    if k == "voltorb":
+        # [kind, state, gate, step, x] — AnimVoltTackleOrbSlide_Step, with the
+        # creation frame's own call folded into the state `sprite_machine`
+        # builds: case 0 counts 41 calls, case 1 slides and dies once
+        # `(u16)(x + 80) > 400` (so a foe's orb, whose x runs negative, dies on
+        # the wrap).
+        state, gate, step, x = m[1], m[2], m[3], m[4]
+        if state == 0:
+            gate += 1
+            if gate > 40:
+                state = 1
+            m[1], m[2] = state, gate
+            return True
+        x += step
+        m[4] = x
+        return ((x + 80) & 0xFFFF) <= 400
+    if k == "sleepz":
+        # [kind, rise, age, drift, acc] — AnimSleepLetterZ_Step: both offsets
+        # are written from the state as it stands (C division truncates toward
+        # zero), the drift and the rise accumulate, and the 61st call dies.
+        rise, age, drift, acc = m[1], m[2], m[3], m[4]
+        acc += drift * 2
+        rise += age
+        age += 1
+        m[1], m[2], m[4] = rise, age, acc
+        return age <= 60
+    if k == "yawn":
+        # [kind, age, flash, count, acc_x, acc_y, step_x, step_y] —
+        # AnimYawnCloud_Step: the position walks its sixteenths-of-a-pixel
+        # accumulators, `data[0]` counts the calls, and past 58 every second
+        # call bumps the flash counter until the fourth one destroys.
+        age, flash, count = m[1] + 1, m[2], m[3]
+        m[4] += m[6]
+        m[5] += m[7]
+        if age > 58:
+            flash += 1
+            if flash > 1:
+                flash = 0
+                count += 1
+                if count > 3:
+                    return False
+        m[1], m[2], m[3] = age, flash, count
+        return True
+    if k == "wishstar":
+        # [kind, acc_x, acc_y, age, x2, y2, mirrored, x] — AnimWishStar_Step:
+        # both accumulators step, the star drops a mini twinkling star every
+        # third call (uncounted in gAnimVisualTaskCount, like the ROM's own
+        # `CreateSpriteAndAnimate`), and `(u32)(x + x2 + 32) > 304` destroys.
+        m[1] += 72
+        m[2] += 16
+        m[4] = (m[1] >> 4) if m[6] else -(m[1] >> 4)
+        m[5] = (m[5] + (m[2] >> 8)) & 0xFFFF
+        if m[5] >= 0x8000:
+            m[5] -= 0x10000
+        m[3] += 1
+        if m[3] % 3 == 0:
+            # `CreateSpriteAndAnimate` never counted them (fifth slot False).
+            env.setdefault("spawned", []).append(
+                [["ministar", 0, 0], "particle", 0,
+                 "gMiniTwinklingStarSpriteTemplate", False])
+        return ((m[7] + m[4] + 32) & 0xFFFFFFFF) <= DISPLAY_WIDTH + 64
+    if k == "ministar":
+        # [kind, age, blink] — AnimMiniTwinklingStar_Step: DestroySprite on the
+        # 61st call (never DestroyAnimSprite: the starlet was never counted).
+        m[1] += 1
+        return m[1] <= 60
     if k == "fadebound":
         return fade_active
     if k == "cmplx":
@@ -676,6 +743,58 @@ def sprite_machine(env, template, argv):
     if template == "gCrossImpactSpriteTemplate":
         # AnimCrossImpact hands the sprite to WaitAnimForDuration(args[3]).
         return ["count", arg(3)]
+    if template == "gGrantingStarsSpriteTemplate":
+        # AnimGrantingStars (battle_anim_effects_1.c:4159-4171) →
+        # TranslateSpriteLinearFixedPoint with data[0] = args[5]: the counter
+        # is the whole lifetime (the call that finds it empty only installs
+        # the stored destroy, so the sprite is up for args[5] + 2 calls — the
+        # same count `["count", n]` reaches from the spawn frame, M894).
+        return ["count", arg(5)]
+    if template == "gSludgeProjectileSpriteTemplate":
+        # AnimSludgeProjectile (battle_anim_poison.c:187-205) →
+        # InitAnimArcTranslation + TranslateAnimHorizontalArc: args[2] calls of
+        # flight, the first one chained on the creation frame (`spawned`, like
+        # Water Gun's projectile) and the sprite gone on the call that finds
+        # the counter empty.
+        m = ["count", arg(2)]
+        if m[1] > 0:
+            m[1] -= 1
+        return m
+    if template == "gVoltTackleOrbSlideSpriteTemplate":
+        # AnimVoltTackleOrbSlide (:900-926): 41 calls of growth, then the
+        # slide, whose x is the attacker's X_2 (+16 a call for the player,
+        # -16 for a foe).
+        start_x = anchor(env, 0)["x"]
+        step = 16 if env["attacker_is_player"] else -16
+        # The creation frame's own call is the first of the 41 growth calls.
+        return ["voltorb", 0, 1, step, start_x]
+    if template == "gSleepLetterZSpriteTemplate":
+        # AnimSleepLetterZ_Step (:4262-4273) with the creation frame's own
+        # call already folded in (its `data[0] += data[1]` still has data[1]
+        # at 0, so only the drift accumulator moves).
+        drift = 1 if env["attacker_is_player"] else -1
+        return ["sleepz", 0, 1, drift, drift * 2]
+    if template == "gYawnCloudSpriteTemplate":
+        # AnimYawnCloud (:3459-3486) over InitYawnCloudPosition: 64 calls from
+        # the attacker's coords to the target's — the spot Cmd_createsprite
+        # planted the sprite on — then the flash.  The creation frame's own
+        # call is already folded in (`data[0]` reads 1).
+        dest_x = anchor(env, 1)["x"]
+        dest_y = pic_offset_y(env, 1, env["target_is_player"])
+        start_x = anchor(env, 0)["x"]
+        start_y = pic_offset_y(env, 0, env["attacker_is_player"])
+        return ["yawn", 1, 0, 0,
+                (start_x << 4), (start_y << 4),
+                ((dest_x - start_x) << 4) // 64, ((dest_y - start_y) << 4) // 64]
+    if template == "gWishStarSpriteTemplate":
+        # AnimWishStar (:2077-2113): the star enters at the edge opposite the
+        # attacker and flies by `data[0] += 72` (x2) and `data[1] += 16` (y2),
+        # dying once `x + x2 + 32` leaves the u32 screen test.  The creation
+        # frame's own call is folded in (`age` reads 1).
+        mirrored = not env["attacker_is_player"]
+        x = -16 if mirrored else DISPLAY_WIDTH + 16
+        return ["wishstar", 72, 16, 1,
+                (72 >> 4) if mirrored else -(72 >> 4), 0, mirrored, x]
     if template == "gStringWrapSpriteTemplate":
         # AnimStringWrap_Step: `++data[1] == 51` destroys — and the creation
         # frame carries a callback call of its own (`data[1]` is already 1 when
@@ -1066,7 +1185,11 @@ class PyInterpreter:
                 side = num(args[1])
                 argv = [num(v) for v in args[3:]]
                 machine = sprite_machine(env, template, argv)
-                sprites.append([machine, sprite_kind(template), side, template])
+                # The fifth slot is `gAnimVisualTaskCount`'s own half: a sprite
+                # `Cmd_createsprite` made counts, one a callback or task made
+                # with `CreateSpriteAndAnimate` never does (M894's mini
+                # twinkling stars, the eruption rocks and the volt bolts).
+                sprites.append([machine, sprite_kind(template), side, template, True])
                 for i, v in enumerate(argv[:16]):
                     bargs[i] = v
                 pc += 1
@@ -1089,7 +1212,7 @@ class PyInterpreter:
                 callback = "wait"
                 pc += 1
             elif op == "waitforvisualfinish":
-                if not visual_tasks and not sprites:
+                if not visual_tasks and not any(s[4] for s in sprites):
                     pc += 1
                     wait = 0
                 else:
@@ -1111,7 +1234,11 @@ class PyInterpreter:
                     wait = 1
             elif op == "end":
                 # Cmd_end: the task counts first, then the SE drain (M876).
-                if se_wait_step(not visual_tasks and not sprites and not sound_tasks):
+                if se_wait_step(
+                    not visual_tasks
+                    and not any(s[4] for s in sprites)
+                    and not sound_tasks
+                ):
                     wait = 1
                 else:
                     active = False
