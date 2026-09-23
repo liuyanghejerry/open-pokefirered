@@ -47,6 +47,15 @@ Scenes (stable, NPC-free):
       `menu_message` frame, two lines of FONT_NORMAL and the blinking
       waiting cursor. The cursor animates (four 8-frame phases), so the
       scene captures a whole cycle and the comparison docks the phase.
+  field_typing  the same TV box *mid-page* (M895): both sides walk the START
+      menu to OPTION and take TEXT SPEED to SLOW first, so a glyph lands
+      every eight frames and the frame two glyphs in is a state both can be
+      stopped on. Every other box scene captures a settled page; this one
+      gates the printer's own beat — the first glyph's frame (the box's own
+      frame prints nothing: the ROM draws the box one frame before its
+      printer runs, src/field_message_box.c:38-46) and the interval after
+      it. Where the two sides sit on that beat was the whole question:
+      docs/regression-m895.
   starter_yesno  the game's first YES/NO (M626): the lab savestate is the
       CHARMANDER ball's confirm — Oak's two-page "you're claiming …?" typed
       out inside a standard message box, the ball's `showmonpic` box beside
@@ -250,7 +259,7 @@ PC_SELECT_A_PRESSES = 2
 # (`Std_MsgboxDefault`: `message` + `waitmessage` + `waitbuttonpress`).  One
 # press deep, so its ROM drive is the walk (with the pose wait) and a single A.
 PC_BOOT_SCENE = "pc_boot_message"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -268,6 +277,22 @@ SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furnitur
 # the slash sprite and the attacker's displacement are both up.
 MOVE_ANIM_FRAME = 12
 MOVE_ANIM_LABEL = "Move_SCRATCH"
+# M895's mid-page scene: the field box's printer caught two glyphs in. The
+# capture is the same frame index on both sides — the ROM's 14th frame after
+# its one-frame A (`hold A 1`, thirteen `wait`s, then the shot, which itself
+# runs a frame) and the port's 14th stepped frame after its own A. The box's
+# typing beat is what the frame shows: the ROM puts the first glyph on the
+# frame *after* the box appears (`Task_DrawFieldMessageBox` draws the box on
+# its first frame and only runs the printer on the next,
+# src/field_message_box.c:38-46) and one every `sTextSpeedFrameDelays` after
+# that — eight at the SLOW the scene's drive selects — while the port used to
+# wait a whole `sTextSpeedFrameDelays` after the box before its first glyph,
+# seven frames behind at SLOW. The frame index is the one that shows the
+# difference: 33 px at the second glyph's cell (docs/regression-m895), 0 px
+# once the port's printer starts on its own first run the way `RenderText`
+# does (its `delayCounter` starts at 0, src/text_printer.c:78-81 /
+# src/text.c:642-656).
+SCENE_TYPING_FRAMES = 14
 # M584's second move: GROWL is the list's second entry — the two-column grid
 # takes a RIGHT — and its own animation starts 107 frames after the press
 # begins (measured with the same dev probe; SCRATCH's is 115). GROWL is a
@@ -1689,6 +1714,44 @@ def rom_field_dialogue_scene_lines(state, png):
     ]
 
 
+def rom_field_typing_scene_lines(state, png):
+    """The printer mid-page (M895): the same 1F savestate and the same walk to
+    the TV, but the START menu first takes TEXT SPEED to SLOW (`sTextSpeedFrame
+    Delays[SLOW]` = 8 frames a character, src/new_menu_helpers.c:27-32) — the
+    START menu's own cursor sits on POKéDEX, so three DOWNs reach OPTION and
+    one LEFT takes TEXT SPEED from MID to SLOW.
+
+    Then one frame of A on the TV and `SCENE_TYPING_FRAMES` frames of it: the
+    field box's first visible frame carries no glyph at all (that is the frame
+    `DrawDialogueFrame` lands on, and the printer only runs from
+    `Task_DrawFieldMessageBox`'s next one, src/field_message_box.c:38-46), and
+    the glyphs start on the frame after it and repeat every eight. The shot is
+    what runs the last frame, so the sequence's 14th frame after the press —
+    two glyphs in ("Th" of "There's a movie on TV.") — is the frame the port
+    is stopped on too."""
+    return [
+        "load " + str(state),
+        f"wait {SETTLE_FRAMES}",
+        # START -> OPTION (the 1F savestate's own START cursor is on POKéDEX)
+        "hold START 4", "wait 90",
+        "hold DOWN 4", "wait 20",
+        "hold DOWN 4", "wait 20",
+        "hold DOWN 4", "wait 20",
+        "hold A 4", "wait 180",
+        # OPTION's first row is TEXT SPEED: MID -> SLOW
+        "hold LEFT 4", "wait 60",
+        "hold B 4", "wait 90",
+        "hold B 4", "wait 90",
+        # the field_dialogue scene's walk, then ONE frame of A
+        "hold UP 32", "wait 20",
+        "hold LEFT 64", "wait 20",
+        "hold UP 16", "wait 20",
+        "hold A 1",
+        f"wait {SCENE_TYPING_FRAMES - 1}",
+        "shot " + str(png),
+    ]
+
+
 def rom_pokedex_toc_scene_lines(state, png):
     """The POKéDEX's table of contents (M659): the Pallet Town savestate with
     the dex granted and the same ten species the port's own fixture sees
@@ -2214,6 +2277,9 @@ def rom_scene(work, shots, scene, mgba):
             work / "states" / "bedroom.ss1", png), f"rom_{scene}", mgba)
     elif scene == "field_dialogue":
         run_rom_script(work, rom_field_dialogue_scene_lines(
+            work / "states" / "house_1f.ss1", png), f"rom_{scene}", mgba)
+    elif scene == "field_typing":
+        run_rom_script(work, rom_field_typing_scene_lines(
             work / "states" / "house_1f.ss1", png), f"rom_{scene}", mgba)
     elif scene == "pokedex_toc":
         run_rom_script(work, rom_pokedex_toc_scene_lines(
@@ -3802,6 +3868,52 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             for _ in range(3):
                 g.tap("b")
             g.step(20)
+        if "field_typing" in scenes:
+            # The same box caught mid-page (M895), on its own server. The
+            # drive is the field_dialogue one plus the OPTION walk, and the
+            # capture is the printer's beat `SCENE_TYPING_FRAMES` frames in —
+            # the frame the ROM's own drive stops on (see
+            # rom_field_typing_scene_lines). Self-sufficient like
+            # `battle_use_potion`: the earlier scenes leave battles and
+            # cut-scenes running, and this one wants a plain field.
+            g9 = Game()
+            try:
+                m01_boot(g9)
+                g9.cmd(cmd="warp", map="PalletTown_PlayersHouse_1F", x=6, y=5)
+                g9.step(30)
+                g9.d.press("start")
+                g9.wait("menu_open", 600)
+                g9.step(30)
+                # POKéDEX -> OPTION, the START menu's own cursor path (row 5 of
+                # the seven, like the `option_menu` scene).
+                for _ in range(5):
+                    g9.d.press("down")
+                    g9.step(6)
+                g9.d.press("a")
+                g9.step(120)
+                require(g9.st().get("tspeed") == 1, "OPTION's TEXT SPEED opens on MID")
+                g9.d.press("left")
+                g9.step(20)
+                require(g9.st().get("tspeed") == 0, "one LEFT takes it to SLOW")
+                g9.d.press("b")
+                g9.step(60)
+                g9.d.press("b")
+                g9.step(60)
+                # The TV's tile, facing up — the state the ROM's walk ends on.
+                g9.cmd(cmd="warp", map="PalletTown_PlayersHouse_1F", x=6, y=2)
+                g9.step(20)
+                g9.face("up")
+                g9.step(4)
+                g9.d.press("a")
+                # `step` runs its frames and then flushes the press's release
+                # frame: `SCENE_TYPING_FRAMES` of it is the same frame index the
+                # ROM's drive shoots (docs/regression-m895).
+                g9.step(SCENE_TYPING_FRAMES)
+                png = shots / "ours_field_typing.png"
+                g9.cmd(cmd="capture_frame", path=str(png))
+                pngs["field_typing"] = png
+            finally:
+                g9.close()
         if "field_dialogue" in scenes:
             # Self-sufficient like menu_start: whatever the earlier scenes
             # left behind, stand on the tile the ROM's drive reaches (6,2) —

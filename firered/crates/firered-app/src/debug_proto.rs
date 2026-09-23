@@ -460,8 +460,15 @@ tap B
     fn typewriter_cadence_matches_decomp() {
         // sTextSpeedFrameDelays[MID] = 4 frames per character (default
         // option). Talk to the PalletTown SignLady (home 3,10) from (4,10)
-        // and trace `shown`: +1 exactly every 4 frames.
-        let script = "teleport 4,10\ntap LEFT\ntap A\nstep 40\n";
+        // and trace `shown`: the frame the box opens on shows nothing, the
+        // next one shows the first glyph, and each 4 frames after that one
+        // more — the beat the ROM's own pixels show (the box is drawn a frame
+        // before its printer runs, `Task_DrawFieldMessageBox` case 1 vs case
+        // 2, src/field_message_box.c:38-46; docs/regression-m895).
+        //
+        // `press` + `state` rather than `tap`: a `tap` emits its record after
+        // its two frames, which would hide the frame the box opened on.
+        let script = "teleport 4,10\ntap LEFT\npress A\nstate\nstep 40\n";
         let recs = run_script(&mut fresh(), script).unwrap();
         let states: Vec<(u64, Value)> = recs
             .iter()
@@ -469,16 +476,14 @@ tap B
             .map(|r| (r["f"].as_u64().unwrap(), r["st"]["dlg"]["shown"].clone()))
             .collect();
         assert!(states.len() >= 30, "dialogue records: {}", states.len());
-        // The A-press frame opens the box (shown 0); each following frame
-        // ticks the accumulator — a new char lands exactly every 4 frames.
         let (f0, s0) = states[0].clone();
-        assert_eq!(s0.as_u64().unwrap(), 0, "open frame shows nothing yet");
+        assert_eq!(s0.as_u64().unwrap(), 0, "the box's own frame");
         for k in 1..6u64 {
             let at = states
                 .iter()
-                .find(|(f, _)| *f == f0 + k * 4)
-                .unwrap_or_else(|| panic!("no record at frame {}", f0 + k * 4));
-            assert_eq!(at.1.as_u64().unwrap(), k, "frame {}", f0 + k * 4);
+                .find(|(f, _)| *f == f0 + 1 + (k - 1) * 4)
+                .unwrap_or_else(|| panic!("no record at frame {}", f0 + 1 + (k - 1) * 4));
+            assert_eq!(at.1.as_u64().unwrap(), k, "frame {}", f0 + 1 + (k - 1) * 4);
         }
     }
 

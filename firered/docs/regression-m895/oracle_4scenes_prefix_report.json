@@ -1,0 +1,107 @@
+{
+  "scenes": [
+    "bedroom",
+    "field_dialogue",
+    "field_typing",
+    "pokecenter"
+  ],
+  "started": "2026-09-23 08:58:59",
+  "setup": {
+    "stability_diff_pixels": 0,
+    "log_tail": [
+      "f=13438 boxes_base: storage boxes at 02029380 (names 020316C0)",
+      "f=13438 put_box_mon: box 0 pos 0 pid=290A9059 at 02029380",
+      "f=13438 save /tmp/m895/gate-prefix/states/viridian_box.ss1"
+    ]
+  },
+  "comparisons": {
+    "bedroom": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "field_dialogue": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "phase_frame": 5,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    },
+    "field_typing": {
+      "diff_pixels": 33,
+      "diff_pct": 0.0859,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": [
+        22,
+        124,
+        28,
+        133
+      ],
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 33,
+      "diff_pct_no_exclude": 0.0859
+    },
+    "pokecenter": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "excluded_bands": [
+        [
+          16,
+          32,
+          64,
+          80
+        ]
+      ],
+      "excluded_diff_pixels": 0,
+      "verdict": "pass",
+      "diff_pixels_no_exclude": 0,
+      "diff_pct_no_exclude": 0.0
+    }
+  },
+  "calibration": {
+    "rom_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "ours_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "injection_detected": {
+      "diff_pixels": 64,
+      "ok": true,
+      "bbox": [
+        100,
+        70,
+        108,
+        78
+      ]
+    }
+  },
+  "calibration_ok": true,
+  "wall_seconds": 60.9,
+  "strict": true,
+  "needs_review": [],
+  "strict_ok": true
+}

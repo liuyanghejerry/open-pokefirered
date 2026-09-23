@@ -10369,6 +10369,20 @@ struct Dialogue {
     page_len: usize,
     /// Frames since the last revealed character (text-speed accumulator).
     frame_acc: u32,
+    /// The printer has not had its first run yet. The ROM's field box draws
+    /// its frame before the printer is ever called
+    /// (`Task_DrawFieldMessageBox` ends `DrawDialogueFrame` on its first
+    /// frame and only reaches `RunTextPrinters_CheckPrinter0Active` on the
+    /// next, src/field_message_box.c:38-46), so the frame a box opens on
+    /// shows no glyph and the printer's first run — the port's first tick —
+    /// prints one: `AddTextPrinter` starts `delayCounter` at 0
+    /// (src/text_printer.c:78-81) and `RenderText` re-arms it at `textSpeed`
+    /// = `sTextSpeedFrameDelays` - 1, which is why the glyphs after the first
+    /// come every `per` frames and not one short (src/text.c:642-656). The
+    /// port used to wait a whole `per` after the box appeared before its
+    /// first glyph — seven frames behind the ROM's at SLOW. Measured off the
+    /// ROM's own pixels at all three speeds: docs/regression-m895.
+    printer_started: bool,
     /// How many of this page's `\l` scrolls have run — also the page line now
     /// sitting in the box's first row.
     scrolls_done: usize,
@@ -10430,6 +10444,7 @@ impl Dialogue {
             revealed: 0,
             page_len,
             frame_acc: 0,
+            printer_started: false,
             scrolls_done: 0,
             scroll_px: 0,
             scroll_running: false,
@@ -10668,8 +10683,22 @@ impl Dialogue {
             return false;
         }
         if !self.finished_page() {
-            self.frame_acc += 1;
             let per = frames_per_char.max(1) as u32;
+            if !self.printer_started {
+                // The printer's first run. The box's own frame has already
+                // gone by — it is the frame the box opened on, and the port
+                // ticks the box only from the frame after it (the field's
+                // input, where a box opens, runs after the box's own tick) —
+                // and `RenderText` prints straight away on this run: the
+                // counter it re-arms stands at `textSpeed` = per - 1, so the
+                // next glyph is `per` frames on (src/text.c:642-656). The
+                // first glyph therefore lands one frame after the box
+                // appeared, the beat docs/regression-m895 measured off the
+                // ROM at all three speeds.
+                self.printer_started = true;
+                self.frame_acc = per - 1;
+            }
+            self.frame_acc += 1;
             if self.frame_acc >= per {
                 self.frame_acc = 0;
                 self.revealed += 1;
@@ -37806,6 +37835,77 @@ mod tests {
         );
     }
 
+    /// The field box's typing beat, the way the ROM's own pixels show it
+    /// (M895, docs/regression-m895): the ROM draws the box on
+    /// `Task_DrawFieldMessageBox`'s first frame and starts its printer on the
+    /// next (src/field_message_box.c:38-46), so a fresh box shows nothing on
+    /// the frame it appears and its first glyph on the one after it — then
+    /// one every `sTextSpeedFrameDelays` (SLOW 8 / MID 4 / FAST 1,
+    /// src/new_menu_helpers.c:27-32; `RenderText` re-arms its counter at
+    /// `textSpeed` = delays - 1, src/text.c:645-656).
+    #[test]
+    fn the_box_prints_its_first_glyph_the_frame_after_it_opens() {
+        // The printer's own clock, at all three speeds: the first run prints
+        // and the rest are `per` frames apart. The frames here are the
+        // printer's ticks (1-based; the box's own frame is the one before the
+        // first tick — in the game the tick only starts the frame after the
+        // box opened, see the loop below).
+        for (per, want) in [
+            (8usize, [1usize, 9, 17]),
+            (4, [1, 5, 9]),
+            (1, [1, 2, 3]),
+        ] {
+            let mut d = Dialogue::new("abcdefghijklmnopqrst");
+            let mut arrivals = Vec::new();
+            let mut last = 0;
+            for frame in 1..=20 {
+                d.tick(per);
+                if d.revealed > last {
+                    last = d.revealed;
+                    arrivals.push(frame);
+                }
+            }
+            assert_eq!(arrivals[..3], want, "{per} frames a character");
+        }
+
+        // …and through the game's own frame loop, on an NPC's box: the first
+        // glyph is the frame *after* the one the box appeared on, and MID's
+        // four frames a char after that. (Nothing presses A/B in these
+        // frames: a press prints the page out at once.) The box's own frame
+        // is read off the loop rather than assumed — where it falls is the
+        // port's script engine's business, not this test's.
+        let mut g = game_on("PalletTown_RivalsHouse", 9, 6);
+        press(&mut g, GbButton::Right); // face DAISY
+        let mut input = InputState::new();
+        let mut arrivals = Vec::new();
+        let mut opened = None;
+        let mut last = 0;
+        for frame in 0..12 {
+            if frame == 0 {
+                press(&mut g, GbButton::A); // her box opens
+            } else {
+                input.begin_frame();
+                g.update(&input);
+            }
+            let Some(d) = g.dialogue.as_ref() else { continue };
+            if opened.is_none() {
+                assert_eq!(d.revealed, 0, "the box's own frame");
+                opened = Some(frame);
+                continue;
+            }
+            if d.revealed > last {
+                last = d.revealed;
+                arrivals.push(frame);
+            }
+        }
+        let opened = opened.expect("the box opened");
+        assert_eq!(
+            arrivals,
+            [opened + 1, opened + 5, opened + 9],
+            "the box types at MID's four frames a char"
+        );
+    }
+
     /// M552: with the window pixel buffer in place the geometry codes are
     /// observable — `{SHIFT_RIGHT}`/`{SKIP}` move the pen, `{SHIFT_DOWN}`
     /// drops it, `{CLEAR n}` wipes the span the pen is on, and
@@ -60577,7 +60677,8 @@ mod tests {
         assert_eq!(g2.text_speed, 2);
         assert!(!g2.battle_anim);
         // Typewriter effect: at FAST (sTextSpeedFrameDelays[FAST] = 1) the
-        // dialogue reveals one character per frame.
+        // dialogue reveals one character per frame, the first on the
+        // printer's own first run (docs/regression-m895).
         g2.dialogue = Some(Dialogue::new("ABCD"));
         let mut input = InputState::new();
         input.begin_frame();
