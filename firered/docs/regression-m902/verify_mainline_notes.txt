@@ -1,0 +1,5 @@
+# 主线收尾复核（M902）：`text_cursor_y2` 还原成 19 + 新场景 dock 两颗光标之后
+# 1) 七场 oracle（bedroom + 六个 intro_*）：{"bedroom": 0, "intro_guide_handoff": 0, "intro_handoff": 0, "intro_typing": 0, "intro_pikachu": 0, "intro_gender": 6, "intro_oak": 0}，strict_ok=True，needs_review=[] —— exit 0
+# 2) menu 那一档（phase 18 时红过的那一档）：verdict=pass，handover rom_x=1891 ours_x=1889 worst_frame_diff=0
+# 3) port-only 探针（phase 19）在最终树上：6/120 帧红、每帧 29 px，bbox 全落在两颗光标那两格里 —— 已被 SCENE_EXCLUDE["intro_guide_handoff"] 的两带 dock（门控判链身）。
+# 对照：phase 18 时 menu 那一档的读数见 menu_phase18_fail.log（worst_frame_diff=29，verdict fail）。

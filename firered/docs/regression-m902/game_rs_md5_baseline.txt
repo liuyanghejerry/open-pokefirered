@@ -1,0 +1,1 @@
+MD5 (crates/firered-app/src/game.rs) = 34761b2f81223daeb8adb96f8e691cf1

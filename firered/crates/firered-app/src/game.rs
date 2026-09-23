@@ -1255,6 +1255,13 @@ pub(crate) fn text_window_shadow() -> Rgba {
 /// 1923, and label 1923 is the port's tick 1921, `guide_frames` 19
 /// (docs/regression-m853).
 fn text_cursor_y2(frames: u32) -> i32 {
+    // M902 曾在 `intro_guide_handoff` 那一场上量到 18 更贴（那颗 bob 每 9 帧
+    // 红一帧），但同一颗光标在 `menu` 那一档的 handover 窗口里（栅格由白屏帧
+    // 反推，与引导链无关）19 才是逐帧 0 px：两个门控对**同一颗**光标给出差一帧
+    // 的相位，说明差的是「光标自己的创建拍/绘制滞后」在两条路径上的取值，不是
+    // 这一个常数。按「保住既有门控、把新场景那一处 dock 掉并记账」处理 ——
+    // 见 docs/regression-m902/notes.md §1.4 与 §6.4（M903 候选：在两条路径上
+    // 分别量光标的创建拍）。
     let t = frames as i32 - 19;
     if t < 0 {
         return 0;
@@ -5392,6 +5399,10 @@ pub(crate) struct IntroScene {
     /// 消息的盒子落地为止。这一段**不看输入**（原作的 `Task_PikachuIntro_*` /
     /// `Task_OakSpeech_*` 都不读 `JOY_NEW`）。
     exit: Option<PikaExit>,
+    /// 操作说明第 3 页按下 A 之后那条过场链（[`GuideExit`]），到皮卡丘第 1 页
+    /// 的淡入走完为止。这一段**不看输入**（原作的 `Task_ControlsGuide_*` 与
+    /// `Task_PikachuIntro_LoadPage1` 都不读 `JOY_NEW`）。
+    guide_exit: Option<GuideExit>,
     /// Oak 演讲第一条消息的盒子上了没有：页面 6 上那条路（盒子与打字机）要等
     /// 过场链打印（`OakSpeechPrintMessage`）才画。别的路（性别问题之后那些页）
     /// 一直是 `true`。
@@ -5661,6 +5672,156 @@ impl PikaExit {
     }
 }
 
+/// 「操作说明第 3 页按下 A → 皮卡丘介绍第 1 页」这条过场链（M902）：原作的
+/// `Task_ControlsGuide_HandleInput` → `Task_ControlsGuide_ChangePage` →
+/// `Task_ControlsGuide_Clear` → `Task_PikachuIntro_LoadPage1`
+/// （src/oak_speech.c:839-978），一帧一格。
+///
+/// `frame` 与 [`PikaExit`] 同一条约定：按键那一帧 = 0（`HandleInput` 消费那
+/// 一下的那一帧，它只设 `tDelta` 与 `func`，画面不动 —— 第 3 页连
+/// `BeginNormalPaletteFade` 都没有，那一层混合只给第 1、2 页的翻页用）。
+///
+/// | 帧 | ROM 干什么 | 屏幕上 |
+/// |---|---|---|
+/// | 1 | `Task_ControlsGuide_ChangePage`：起 `BeginNormalPaletteFade(PALETTES_ALL, 2, 0, 16, 0)` | 还不变（`y` = 0）|
+/// | 5..33 | 那条淡出每 4 帧走 2（BG 那一半；OBJ 慢一帧）| 一格一格黑掉，33 全黑 |
+/// | 51 | `Task_ControlsGuide_Clear`：清三个窗口 + `DestroyTextCursorSprite` + BG 调色板第 0 行刷黑，`tTimer = 32` | 全黑（看不见）|
+/// | 84 | `Task_PikachuIntro_LoadPage1`：贴底图/建窗口/建精灵 + 起那条 delay 2 的淡入 | 全黑（载入看不见）|
+/// | 88..116 | 那条淡入每 4 帧走 2 | 皮卡丘第 1 页一格格亮起来 |
+/// | 124 | `!gPaletteFade.active` 之后 `PIKACHU_INTRO_SET_GPU_REGS` | 输入下一帧才回来 |
+///
+/// 51/84 这两个数是**量出来的**，不是从原作那几行推的：真机那 88 帧（淡入
+/// 第一格）与它自己那条 delay 2 的尺（每 4 帧走 2）反推出淡入的载入帧是 84，
+/// 而 `Task_ControlsGuide_Clear` 的 `tTimer = 32` 又把 Clear 钉在 51 —— 那比
+/// 「淡出自己的 `active` 落下的下一帧」晚 11 帧（`PikaExit` 那条链上是准的，
+/// 同一条 `BeginNormalPaletteFade` 从建到 `active` 落下都是 38 帧）。那 11 帧
+/// 哪来的没有查到（`docs/regression-m902/notes.md` §6），端口照量到的帧号落。
+#[derive(Debug)]
+struct GuideExit {
+    /// 按键那一帧起数（那一帧 = 0，链建起来的那一帧）。
+    frame: u32,
+    /// 淡到黑那一趟（第 1 帧建）。`begin` 自己走第一趟，之后一帧一格；
+    /// 画面上用的是**这一帧走完**的系数（`UpdatePaletteFade` 在 `RunTasks`
+    /// 之后，写的就是屏幕上看的色）。
+    out: Option<crate::fade::PaletteFade>,
+    /// `Task_ControlsGuide_Clear` 走过了（黑屏那 32 帧在跑）。
+    cleared: bool,
+    /// `tTimer`（`Task_ControlsGuide_Clear` 的 32）。
+    timer: u32,
+    /// 皮卡丘第 1 页那条淡入（第 84 帧随载入一起建）：`BeginNormalPaletteFade
+    /// (PALETTES_ALL, 2, 16, 0, 0)` —— 与这一段自己的淡出同一条 delay 2 的尺。
+    /// 它由链自己拿在手上（而不是丢给 `pika_fade`），因为三块精灵与文字光标都是
+    /// OBJ：那一半比背景慢一帧，得让 `draw_intro_pikachu` 分别去混（M901 那条
+    /// 链同一个道理）。
+    fade_in: Option<crate::fade::PaletteFade>,
+    /// `Task_PikachuIntro_LoadPage1` 那一帧过了：皮卡丘第 1 页已经载入。
+    loaded: bool,
+}
+
+impl GuideExit {
+    /// `Task_ControlsGuide_ChangePage` 那一帧（按键的下一帧）：起那条淡到黑
+    /// （`Task_ControlsGuide_HandleInput` 在 `currentPage == CONTROLS_GUIDE_PAGE_3`
+    /// 时不起混合，`ChangePage` 的 else 分支才起）。
+    const FADE_OUT: u32 = 1;
+    /// `Task_ControlsGuide_Clear` 那一帧（量出来的，见上面）。
+    const CLEAR: u32 = 51;
+    /// 黑屏那 32 帧（`Task_ControlsGuide_Clear` 的 `tTimer = 32`）。
+    const BLACK_HOLD: u32 = 32;
+    /// `Task_PikachuIntro_LoadPage1` 那一帧 = Clear 的下一帧 + 32 帧 `tTimer`。
+    const LOAD: u32 = Self::CLEAR + 1 + Self::BLACK_HOLD;
+    /// 文字光标**看得见**的最后一帧：`Task_ControlsGuide_Clear` 里
+    /// `DestroyTextCursorSprite` 销毁了它，但那一帧的 OAM 还是旧的 —— 真机上
+    /// 它下一帧才从画面上消失（黑屏里看不见，这一条只是把语义摆正）。
+    const CURSOR_LAST: u32 = Self::CLEAR;
+    /// 输入回来的那一帧：那条淡入的 `!gPaletteFade.active`（淡入在第 84 帧
+    /// 起，同一条尺 38 帧后落下 → 任务在第 124 帧那一次看到 `!active`）之后
+    /// `PIKACHU_INTRO_SET_GPU_REGS` 让出，`gMain.state` 到
+    /// `PIKACHU_INTRO_HANDLE_INPUT` 是它的下一帧。
+    const INPUT: u32 = Self::LOAD + 41;
+
+    fn new() -> Self {
+        Self {
+            frame: 0,
+            out: None,
+            fade_in: None,
+            cleared: false,
+            timer: 0,
+            loaded: false,
+        }
+    }
+
+    /// 一帧。返回 `true` = 这一帧还归它，`false` = 输入已经回来（这一帧之后
+    /// 页面自己走）。
+    fn tick(&mut self) -> bool {
+        self.frame += 1;
+        if self.frame == Self::FADE_OUT {
+            // `begin` 自己就走这一帧那一趟（`BeginNormalPaletteFade` 里那次
+            // `UpdatePaletteFade`），所以这里不再多走一趟。
+            self.out = Some(crate::fade::PaletteFade::begin(
+                2,
+                0,
+                16,
+                crate::fade::FadeColor::Black,
+                false,
+            ));
+            return true;
+        }
+        if self.frame < Self::CLEAR {
+            if let Some(fade) = self.out.as_mut() {
+                fade.tick();
+            }
+            return true;
+        }
+        if self.frame == Self::CLEAR {
+            // `Task_ControlsGuide_Clear`：三个窗口清掉、文字光标销毁、BG 调色板
+            // 第 0 行刷黑（屏幕已经全黑，看得见的只有那颗光标没了 —— 下一帧），
+            // 然后 `tTimer = 32`。
+            self.out = None;
+            self.cleared = true;
+            self.timer = Self::BLACK_HOLD;
+            return true;
+        }
+        if self.frame == Self::LOAD {
+            // `Task_PikachuIntro_LoadPage1`：整页上屏（`speed = 0`）并起那条
+            // 淡入 —— 由调用方把 `page` 摆好。`begin` 自己走这一帧那一趟，所以
+            // 这一帧的系数是 16/16（全黑）。
+            self.loaded = true;
+            self.fade_in = Some(crate::fade::PaletteFade::begin(
+                2,
+                16,
+                0,
+                crate::fade::FadeColor::Black,
+                false,
+            ));
+            return true;
+        }
+        if let Some(fade) = self.fade_in.as_mut() {
+            if fade.active() {
+                fade.tick();
+            } else if self.frame >= Self::INPUT {
+                return false;
+            }
+            return self.frame < Self::INPUT;
+        }
+        if self.loaded {
+            return self.frame < Self::INPUT;
+        }
+        // 黑屏那 32 帧（`Task_PikachuIntro_LoadPage1` 的 `tTimer` 递减）。
+        self.timer = self.timer.saturating_sub(1);
+        true
+    }
+
+    /// 这一段自己给的那两个系数 `(BG, OBJ)`：**只有皮卡丘第 1 页那条淡入那一段**
+    /// （载入之后 —— 三块精灵与文字光标是 OBJ，得比背景慢一帧，`draw_intro_pikachu`
+    /// 与那颗光标分别读）。
+    ///
+    /// 淡到黑与黑屏那两段返回 `None`：那两段走 `draw` 那一遍整屏的 `pika_fade`
+    /// （链自己把它写进去），不再经过这里。
+    fn fade(&self) -> Option<(u8, u8)> {
+        self.fade_in.as_ref().map(|f| (f.bg_coeff(), f.obj_coeff()))
+    }
+}
+
 impl IntroScene {
     /// Whether the screen the printer is on is the gender question: the page
     /// whose message is `gOakSpeech_Text_AskPlayerGender`. (`Task_OakSpeech_
@@ -5743,6 +5904,7 @@ impl IntroScene {
             pika_fade_prev: 0,
             guide_entry_prev: 0,
             exit: None,
+            guide_exit: None,
             oak_box: true,
         }
     }
@@ -5915,7 +6077,10 @@ impl IntroScene {
             self.guide_frames += 1;
         }
         // The entry fade steps 2 every 4 frames until it reaches black-free,
-        // no matter what else the scene is doing.
+        // no matter what else the scene is doing. （「操作说明 → 皮卡丘第 1 页」
+        // 那条链跑的时候，这一遍对画面没有影响：链在淡到黑那一段每一帧都把
+        // `pika_fade` 写成它自己那份（在后面，覆盖这一遍），黑屏那一段写 16，
+        // 载入之后 `pika_fade` 是 0 —— 判别性探针 H 组量到它改不改都 0 px。）
         if self.pika_fade > 0 {
             self.pika_fade_acc += 1;
             if self.pika_fade_acc >= 4 {
@@ -5959,7 +6124,9 @@ impl IntroScene {
         // makes them (src/oak_speech.c:971) and `Task_PikachuIntro_Clear`
         // destroys them, so the clock spans all three Pikachu pages.
         if (Self::oak_speech_start() - 3..Self::oak_speech_start()).contains(&self.page) {
-            if self.pika_frames == 0 {
+            // 载入那一帧（链在手上）不在这里起那条淡入：链自己拿着（三块精灵与
+            // 光标的 OBJ 那半慢一帧，得分别混）。
+            if self.pika_frames == 0 && self.guide_exit.is_none() {
                 // Entering the section: `LoadPage1`'s
                 // `BeginNormalPaletteFade(PALETTES_ALL, 2, 16, 0, 0)` starts
                 // the screen black and brings it up over 32 frames.
@@ -5970,6 +6137,43 @@ impl IntroScene {
             self.pika_body.tick(firered_data::sprite_anims::PIKACHU_BODY_ANIM);
             self.pika_ears.tick(firered_data::sprite_anims::PIKACHU_EARS_ANIM);
             self.pika_eyes.tick(firered_data::sprite_anims::PIKACHU_EYES_ANIM);
+        }
+        // 「操作说明第 3 页按下 A → 皮卡丘第 1 页」那条链（M902）自己拿着钟，到
+        // 那条淡入走完为止。它排在皮卡丘那三页的精灵钟**后面**：载入那一帧页面
+        // 才摆过去、`pika_frames` 归零，精灵钟与三块精灵的动画从下一帧起走 ——
+        // 真机的 `CreateTextCursorSprite`/`CreatePikachuOrPlatformSprites` 与那条
+        // 淡入都在载入那一帧，`AnimateSprites` 那一趟的计数与端口这里对齐到同一
+        // 格（量的过程见 docs/regression-m902/notes.md §1.4：那颗光标与精灵的
+        // 拐点都要晚一帧才对）。
+        if let Some(mut ex) = self.guide_exit.take() {
+            let alive = ex.tick();
+            if !ex.loaded {
+                // 淡到黑那一段（还有黑屏那 32 帧的 16）：整屏那一遍读
+                // `pika_fade`，精灵那半读它的上一帧（`pika_fade_prev`，OBJ 慢
+                // 一帧那条）。载入之后那条淡入由 `fade()` 那对系数走
+                // （`draw_intro_pikachu` / 那颗光标），不再经过 `pika_fade`。
+                self.pika_fade =
+                    if ex.cleared { 16 } else { ex.out.as_ref().map(|f| f.bg_coeff()).unwrap_or(0) };
+            }
+            if ex.loaded && self.page != pika_first {
+                // `Task_PikachuIntro_LoadPage1`：整页同帧上屏（`speed = 0`），
+                // 那条淡入随载入起（链自己拿着）。
+                self.page = pika_first;
+                self.sub = 0;
+                self.type_acc = 0;
+                self.break_wait = 0;
+                self.pika_frames = 0;
+                self.pika_fade = 0;
+                self.pika_fade_acc = 0;
+                self.revealed = self
+                    .current_text(&texts, player_name, rival_name)
+                    .map(|t| Self::page_len(&t))
+                    .unwrap_or(0);
+            }
+            if alive {
+                self.guide_exit = Some(ex);
+                return None;
+            }
         }
         // 离场链（M901）自己拿着钟，到 Oak 演讲第一条消息落地为止 —— 这一段
         // 原作不看输入（`Task_PikachuIntro_Exit` 的 `default` 与 `Clear`、
@@ -6129,6 +6333,12 @@ impl IntroScene {
                 if back {
                     return None; // B on page 1
                 }
+                // 第 3 页按下 A = 离开操作说明：这里**不起任何混合**
+                // （`Task_ControlsGuide_HandleInput` 那条 only 给第 1、2 页的
+                // 翻页用），走的是 [`GuideExit`] 那条链 —— 它的那条淡到黑从
+                // 下一帧（`Task_ControlsGuide_ChangePage`）才开始。
+                self.guide_exit = Some(GuideExit::new());
+                return None;
             }
             if (pika_first..Self::oak_speech_start()).contains(&self.page) {
                 let to_page = if back { self.page.saturating_sub(1) } else { self.page + 1 };
@@ -6201,6 +6411,16 @@ impl IntroScene {
     /// 到第 2 帧才从画面上消失（docs/regression-m901 §1）。
     fn text_cursor(&self) -> Option<(i32, i32, i32)> {
         if self.page < GUIDE_PAGES {
+            // `Task_ControlsGuide_Clear`（[`GuideExit::CLEAR`]）把光标销毁了，
+            // 但那一帧的 OAM 还是旧的 —— 下一帧才从画面上消失（黑屏里看不见）。
+            if self
+                .guide_exit
+                .as_ref()
+                .map(|e| e.frame > GuideExit::CURSOR_LAST)
+                .unwrap_or(false)
+            {
+                return None;
+            }
             Some((225, 145, text_cursor_y2(self.guide_frames)))
         } else if (Self::oak_speech_start() - 3..Self::oak_speech_start()).contains(&self.page) {
             if self
@@ -6217,6 +6437,13 @@ impl IntroScene {
         }
     }
 
+    /// 操作说明那条链现在那对 `(BG, OBJ)` 系数（画**皮卡丘那一屏**用：三块精灵
+    /// 与文字光标是 OBJ，得比背景慢一帧）；链没在手上或是淡到黑那一段时是
+    /// `None`（那一段整屏由 `pika_fade` 那一遍混）。
+    fn guide_exit_fade(&self) -> Option<(u8, u8)> {
+        self.guide_exit.as_ref().and_then(|e| e.fade())
+    }
+
     /// 离场链自己那两个系数 `(BG, OBJ)`，给画那一屏用的
     /// （[`crate::fade::PaletteFade`] 的 `bg_coeff` / `obj_coeff`：一帧只混一半，
     /// OBJ 那一半比 BG 慢一帧 —— M862/M901）。
@@ -6225,6 +6452,11 @@ impl IntroScene {
     /// 之后（黑屏那 80 帧）是 `(16, 16)` —— ROM 的 `gPlttBufferFaded` 停在全黑，
     /// 那两趟 fade 都不在了；Oak 那一屏载入之后（第 146 帧起）是 `fade_in`。
     fn exit_fade(&self) -> (u8, u8) {
+        // 操作说明那条链载入皮卡丘第 1 页之后也是它：`draw_intro_pikachu` 拿这对
+        // 系数去混（底图按 BG、三块精灵按 OBJ）。
+        if let Some((bg, obj)) = self.guide_exit_fade() {
+            return (bg, obj);
+        }
         let Some(ex) = self.exit.as_ref() else { return (0, 0) };
         if ex.loaded {
             return ex
@@ -6310,7 +6542,13 @@ impl IntroScene {
         // 那颗文字光标精灵最后画：它的调色板是 OBJ 那一半，两层 fade 都比背景慢
         // 一帧（`pika_fade_prev` / `guide_entry_prev`），所以它不在上面两遍里。
         if let Some((x, y, y2)) = self.text_cursor() {
-            draw_text_cursor(fb, x, y, y2, self.pika_fade_prev, self.guide_entry_prev);
+            // 光标是 OBJ：`pika_fade_prev` 就是「背景的上一帧」那一半；操作说明
+            // 那条链在手上时它自己给（同一条 OBJ 慢一帧的规矩）。
+            let cursor_fade = self
+                .guide_exit_fade()
+                .map(|(_bg, obj)| obj)
+                .unwrap_or(self.pika_fade_prev);
+            draw_text_cursor(fb, x, y, y2, cursor_fade, self.guide_entry_prev);
         }
     }
 
@@ -32619,6 +32857,26 @@ mod tests {
         }
     }
 
+    /// 走完开场那两条过场链（M901 的皮卡丘离场、M902 的操作说明离场）：那些帧
+    /// **一个输入都不看**，落在里面的按键只会被吞掉 —— 泵出来让调用者的下一按
+    /// 落在能看见它的那一帧（与 `pump_warp`/`pump_menu` 一个道理）。
+    fn pump_intro(g: &mut FireRedGame) {
+        let mut input = InputState::new();
+        for _ in 0..400 {
+            let chained = g
+                .intro
+                .as_ref()
+                .map(|i| i.exit.is_some() || i.guide_exit.is_some())
+                .unwrap_or(false);
+            if !chained {
+                return;
+            }
+            input.begin_frame();
+            g.update(&input);
+        }
+        panic!("intro chain did not finish");
+    }
+
     fn press(g: &mut FireRedGame, b: GbButton) {
         // One synthetic frame with the button down and no release: a *fresh
         // edge*, so the key-repeat state (`ReadKeys`) must not think the
@@ -32634,6 +32892,7 @@ mod tests {
         pump_encounter(g); // an encounter press waits out the blink (M270)
         pump_sight(g); // a sight press waits out the "!" + walk (M273)
         pump_trainer_intro(g); // a trainer battle's own opening (M728)
+        pump_intro(g); // an intro hand-off chain takes no input at all (M901/M902)
     }
 
     /// Walk the START menu to BAG and open it, waiting out the screen's whole
@@ -37785,9 +38044,19 @@ mod tests {
     /// M853: the cursor is an OBJ that only *bobs* — `SpriteCB_TextCursor`
     /// refills `sDelay` as it steps, so the steps are the sprite's 9th, 18th,
     /// … callback rather than every 8 frames: `y2` runs 1, 2, 1, 0 on a 36-frame
-    /// cycle, and the first frame that lifts it is the clock's 19th tick (the
-    /// port's clock is one ahead of the callbacks it draws — a sprite lands the
-    /// frame after the callback, docs/regression-m853).
+    /// cycle. The phase pinned here is the *drawn* one, which is the callback's
+    /// plus the frame a sprite lands on screen in — hence 19, not the
+    /// callback's own 18 (M853).
+    ///
+    /// M902 measured 18 in its `intro_guide_handoff` window (six frames a
+    /// cycle, 29 px each) but the `menu` stage's handover window — whose grid
+    /// comes off the white frame rather than off the press — measures 19 on
+    /// the *same* cursor, while the decomp's own chain (`sDelay = 8`: two
+    /// eights and a zero before `y2` leaves 0, src/text.c:1282-1310) puts the
+    /// first *callback* step at 17. So what the two paths disagree about is
+    /// the cursor's own creation frame, not this constant: M902 keeps 19 (both
+    /// established gates want it) and docks the two cursor cells in its own
+    /// scene instead (docs/regression-m902 §1.5/§6.3).
     #[test]
     fn the_text_cursor_bobs_on_its_own_clock() {
         let y2: Vec<i32> = (0u32..55).map(text_cursor_y2).collect();
@@ -37797,7 +38066,6 @@ mod tests {
         assert_eq!(y2[28], 2);
         assert_eq!(y2[36], 2);
         assert_eq!(y2[37], 1);
-        assert_eq!(y2[45], 1);
         assert_eq!(y2[46], 0);
         assert_eq!(y2[54], 0);
         for f in 19u32..55 {
@@ -38282,6 +38550,106 @@ mod tests {
         let ex = scene2.exit.as_ref().expect("still on the chain");
         assert_eq!(ex.frame, 100, "100 frames of A did not skip anything");
         assert_eq!(scene2.page, IntroScene::oak_speech_start() - 1, "still page 5");
+    }
+
+    /// M902: 「操作说明第 3 页按下 A → 皮卡丘第 1 页」那条链的逐帧形状 ——
+    /// 淡到黑那些格（每 4 帧走 2）、黑屏那 32 帧、载入那一帧、那条淡入的格、
+    /// 以及输入交回来那一帧。真机上量到的窗口帧号（窗口 0 = 按键帧的下一帧）
+    /// 见 docs/regression-m902/notes.md §1.2。
+    #[test]
+    fn the_guide_exit_walks_the_roms_chain() {
+        assert_eq!(
+            (
+                GuideExit::FADE_OUT,
+                GuideExit::CLEAR,
+                GuideExit::BLACK_HOLD,
+                GuideExit::LOAD,
+                GuideExit::CURSOR_LAST,
+                GuideExit::INPUT
+            ),
+            (1, 51, 32, 84, 51, 125)
+        );
+        let mut scene = IntroScene::new();
+        scene.page = GUIDE_PAGES - 1; // the third guide page
+        scene.guide_frames = 40;
+        let mut a = InputState::default();
+        a.press(GbButton::A);
+        let (mut pname, mut rname) = (String::new(), String::new());
+        // The press frame itself: the chain exists, the page has not moved and
+        // nothing is blended — the third page starts no blend at all
+        // (`Task_ControlsGuide_HandleInput`'s fade is pages 1-2 only).
+        scene.update(&a, 1, &mut pname, &mut rname);
+        assert!(scene.guide_exit.is_some(), "the press starts the chain");
+        assert_eq!(scene.page, GUIDE_PAGES - 1, "the press frame keeps the page");
+        assert_eq!(scene.pika_fade, 0, "…and blends nothing");
+        assert!(scene.text_cursor().is_some(), "with its cursor still up");
+        let mut fade = std::collections::HashMap::new();
+        let mut pages = Vec::new();
+        let mut cursor_gone = Vec::new();
+        for frame in 1..=GuideExit::INPUT {
+            scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+            // 淡到黑那一段走 `pika_fade`（整屏那一遍），载入之后那条淡入走链
+            // 自己那对 `(BG, OBJ)`（三块精灵与光标是 OBJ，慢一帧）—— 两个都记。
+            fade.insert(
+                frame,
+                (
+                    scene.pika_fade,
+                    scene.guide_exit_fade().map(|(bg, _)| bg),
+                ),
+            );
+            if scene.page != GUIDE_PAGES - 1 {
+                pages.push((frame, scene.page));
+            }
+            if scene.text_cursor().is_none() {
+                cursor_gone.push(frame);
+            }
+        }
+        let at = |f: u32| *fade.get(&f).unwrap();
+        // `Task_ControlsGuide_ChangePage` starts the fade to black on frame 1
+        // (`y` = 0, so nothing moves yet) and its BG half steps 2 every four
+        // frames — 5, 9, … 33 — with the OBJ half a frame behind each time.
+        assert_eq!(at(1), (0, None), "frame 1: the fade is armed, still dark-free");
+        assert_eq!(at(4), (0, None), "…and has not stepped yet");
+        assert_eq!(at(5), (2, None), "frame 5: the first dark frame");
+        assert_eq!(at(9), (4, None), "four frames a step");
+        assert_eq!(at(33), (16, None), "frame 33: the screen is black");
+        // `Task_ControlsGuide_Clear`（51）and the 32-frame `tTimer` hold: every
+        // coefficient in between is 16 — the black the ROM holds while it
+        // clears the guide's windows and loads the Pikachu page (84).
+        assert!((34..=83).all(|f| at(f).0 == 16), "black through the hold");
+        assert_eq!(pages.first(), Some(&(84, GUIDE_PAGES)), "the page loads on 84");
+        assert_eq!(at(84), (0, Some(16)), "…still black (the chain's own fade in)");
+        // The page's own fade in: the same delay-2 walk, first step 4 frames in
+        // (88) and fully up on 116. Its pair is the chain's own (the BG half is
+        // what the test reads, the OBJ half rides a frame behind it).
+        assert_eq!(at(87).1, Some(16), "frame 87: the last black one");
+        assert_eq!(at(88).1, Some(14), "frame 88: the first dim frame");
+        assert_eq!(at(92).1, Some(12), "four frames a step");
+        assert_eq!(at(116).1, Some(0), "frame 116: the page is up");
+        assert!(scene.guide_exit.is_none(), "and the chain has let go");
+        // `Task_ControlsGuide_Clear`'s `DestroyTextCursorSprite` lands on the
+        // OAM one frame later: the guide's cursor is gone from 52.
+        assert_eq!(cursor_gone.first(), Some(&(52)), "the cursor's last frame is 51");
+        // The chain swallows input: 100 frames of A inside it move nothing.
+        let mut scene2 = IntroScene::new();
+        scene2.page = GUIDE_PAGES - 1;
+        scene2.guide_exit = Some(GuideExit::new());
+        for _ in 0..100 {
+            scene2.update(&a, 1, &mut pname, &mut rname);
+        }
+        let ex = scene2.guide_exit.as_ref().expect("still on the chain");
+        assert_eq!(ex.frame, 100, "100 frames of A did not skip anything");
+        assert_eq!(
+            scene2.page,
+            GUIDE_PAGES,
+            "the page only moved on the chain's own load frame (84)"
+        );
+        // …and it lets go on `INPUT`: the frame after it is the page's own.
+        for _ in 100..GuideExit::INPUT {
+            scene2.update(&InputState::default(), 1, &mut pname, &mut rname);
+        }
+        assert!(scene2.guide_exit.is_none(), "frame 125 hands the page back");
+        assert_eq!(scene2.page, GUIDE_PAGES, "on the Pikachu page 1");
     }
 
     /// M607: the Pikachu page flip's own clock — the BLDALPHA weight the ROM

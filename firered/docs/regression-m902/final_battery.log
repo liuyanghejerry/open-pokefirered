@@ -1,0 +1,28 @@
+18893b6fa85c3a8849d50099ea33e725
+== 汇总 ==
+阶段              结果      耗时  说明
+app_tests          PASS      47s  firered-app 单测（0 failed 是硬要求；M892 时 1364 passed / 10 ignored）
+data_tests         PASS       2s  firered-data 单测（0 failed 是硬要求；M862 时 313 passed）
+web_check          PASS       4s  firered-web 编译检查
+content            PASS      62s  内容回归（37/37）
+oracle             PASS     629s  视觉 oracle：全 66 场景，严格模式
+playthrough        PASS     711s  主线里程碑通关（13/13）
+boot               PASS      25s  开机画面逐帧对照
+title              PASS      71s  标题屏对照（settled/settled_single_frame 是报表，不门控）
+menu               PASS      47s  主菜单对照（no_save 报表层不门控）
+field_move         PASS     302s  野外招式对照
+level_up           PASS      11s  升级画面对照
+dex                PASS      14s  图鉴登记对照
+evolution          PASS      23s  进化过场逐帧对照（M864 全场景）
+coverage           PASS       2s  语料覆盖核对（verify_script_coverage.py）
+coverage_calibrate PASS       7s  语料覆盖核对 --calibrate（注入缺口必须被检出）
+story_text         PASS       0s  剧情文本核对
+pokemon_data       PASS       1s  宝可梦数据核对
+trainers_data      PASS       0s  训练家数据核对
+field_moves_table  PASS       0s  野外招式表核对
+move_anim          PASS      16s  招式动画差分自检（三层）
+blocking           REPORT     0s  阻塞依赖报表（只产出，不当闸门）
+
+总时长 32 分 54 秒
+PASS: 全部阶段通过（证据在 /tmp/m902-main-battery3/）
+BATTERY_EXIT=0
