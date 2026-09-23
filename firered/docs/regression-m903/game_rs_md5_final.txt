@@ -1,0 +1,2 @@
+MD5 (crates/firered-app/src/game.rs) = a29363d738ac3e587921cf997ee70cef
+MD5 (crates/firered-app/src/game.rs) = a29363d738ac3e587921cf997ee70cef  # 交付前最终树；主线完整电池（67 场景）跑在它上面

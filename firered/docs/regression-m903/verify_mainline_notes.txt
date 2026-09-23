@@ -1,0 +1,7 @@
+# 主线收尾复核（M903）：最终树 md5 a29363d738ac3e587921cf997ee70cef
+# 1) 八场 oracle：exit 0（oracle_8scenes_report.json），intro_guide_turn 46/46 帧 0 px，其余与 M902 基线同
+# 2) menu 那一档：verdict=pass，handover worst_frame_diff=0
+# 3) 全量电池（主线补跑，final_battery.log）：21 阶段 / 33 分 19 秒 / exit 0
+#     oracle 全 67 场景严格模式：strict_ok=True needs_review=[]；与 M902 的 66 场景比 common=66 changed=[] new=['intro_guide_turn']
+#     playthrough 13/13（verify_playthrough.log）
+# 4) 单测（主线在最终树重跑）：firered-app 1384 passed / 0 failed / 10 ignored；firered-data 313
