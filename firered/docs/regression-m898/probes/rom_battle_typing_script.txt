@@ -1,0 +1,95 @@
+load /tmp/vo-states/states/battle_oaks_lab_rival.ss1
+wait 30
+hold DOWN 32
+wait 30
+hold LEFT 64
+wait 30
+hold DOWN 16
+wait 90
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+wait 42
+shot /tmp/m898/shots/n_00.png
+shot /tmp/m898/shots/n_01.png
+shot /tmp/m898/shots/n_02.png
+shot /tmp/m898/shots/n_03.png
+shot /tmp/m898/shots/n_04.png
+shot /tmp/m898/shots/n_05.png
+shot /tmp/m898/shots/n_06.png
+shot /tmp/m898/shots/n_07.png
+shot /tmp/m898/shots/n_08.png
+shot /tmp/m898/shots/n_09.png
+shot /tmp/m898/shots/n_10.png
+shot /tmp/m898/shots/n_11.png
+shot /tmp/m898/shots/n_12.png
+shot /tmp/m898/shots/n_13.png
+shot /tmp/m898/shots/n_14.png
+shot /tmp/m898/shots/n_15.png
+shot /tmp/m898/shots/n_16.png
+shot /tmp/m898/shots/n_17.png
+shot /tmp/m898/shots/n_18.png
+shot /tmp/m898/shots/n_19.png
+shot /tmp/m898/shots/n_20.png
+shot /tmp/m898/shots/n_21.png
+shot /tmp/m898/shots/n_22.png
+shot /tmp/m898/shots/n_23.png
+shot /tmp/m898/shots/n_24.png
+shot /tmp/m898/shots/n_25.png
+shot /tmp/m898/shots/n_26.png
+shot /tmp/m898/shots/n_27.png
+shot /tmp/m898/shots/n_28.png
+shot /tmp/m898/shots/n_29.png
+shot /tmp/m898/shots/n_30.png
+shot /tmp/m898/shots/n_31.png
+shot /tmp/m898/shots/n_32.png
+shot /tmp/m898/shots/n_33.png
+shot /tmp/m898/shots/n_34.png
+shot /tmp/m898/shots/n_35.png
+shot /tmp/m898/shots/n_36.png
+shot /tmp/m898/shots/n_37.png
+shot /tmp/m898/shots/n_38.png
+shot /tmp/m898/shots/n_39.png
+shot /tmp/m898/shots/n_40.png
+shot /tmp/m898/shots/n_41.png
+shot /tmp/m898/shots/n_42.png
+shot /tmp/m898/shots/n_43.png
+shot /tmp/m898/shots/n_44.png
+shot /tmp/m898/shots/n_45.png
+shot /tmp/m898/shots/n_46.png
+shot /tmp/m898/shots/n_47.png
+shot /tmp/m898/shots/n_48.png
+shot /tmp/m898/shots/n_49.png
+shot /tmp/m898/shots/n_50.png
+shot /tmp/m898/shots/n_51.png
+shot /tmp/m898/shots/n_52.png
+shot /tmp/m898/shots/n_53.png
+shot /tmp/m898/shots/n_54.png
+shot /tmp/m898/shots/n_55.png
+shot /tmp/m898/shots/n_56.png
+shot /tmp/m898/shots/n_57.png
+shot /tmp/m898/shots/n_58.png
+shot /tmp/m898/shots/n_59.png
+shot /tmp/m898/shots/n_60.png
+shot /tmp/m898/shots/n_61.png
+shot /tmp/m898/shots/n_62.png
+shot /tmp/m898/shots/n_63.png
+shot /tmp/m898/shots/n_64.png
+shot /tmp/m898/shots/n_65.png
+shot /tmp/m898/shots/n_66.png
+shot /tmp/m898/shots/n_67.png
+shot /tmp/m898/shots/n_68.png
+shot /tmp/m898/shots/n_69.png

@@ -1200,10 +1200,14 @@ pub struct PartyTray {
 /// tray and the message wait this many frames.
 const INTRO_LEAD_FRAMES: u32 = 120;
 
-/// The text printer's speed (frames per character) — measured off the ROM's
-/// intro frames: the greeting's 34 characters take ~136 frames, i.e. the MID
-/// option's four frames per character (docs/regression-m414).
-const TYPED_FRAMES_PER_CHAR: u32 = 4;
+// 对战消息框的打印速度（M898）：不再是写死的"每字 4 帧"，而是 OPTION 的
+// `sTextSpeedFrameDelays`（SLOW 8 / MID 4 / FAST 1，M267）。真机那条路是
+// `BattlePutTextOnWindow` → `GetTextSpeedSetting()` → `AddTextPrinter`
+// （src/battle_message.c），所以这条盒子跟场地框一样跟着玩家设置走；读数在
+// `Battle::text_speed`（`FireRedGame::update` 每帧写一次），每字帧数走
+// `crate::game::text_speed_per_char`，越过一行的额外 `per - 1` 帧走
+// `crate::game::glyphs_revealed`。开场问候的 34 个字在 MID 下约 136 帧，
+// 就是 docs/regression-m414 量到的那个数。
 
 /// MAGNITUDE's two pre-hit waits (M892): `BattleScript_EffectMagnitude`
 /// (data/battle_scripts_1.s:1679-1688) prints the attack string, sits
@@ -2372,11 +2376,17 @@ pub struct Battle {
     move_cursor: usize,
     /// Message lines shown in the message box.
     pub message: Vec<String>,
-    /// The current message types out (the ROM's text printer — the intro's
-    /// printed strings type at two frames per character; menu prompts appear
-    /// whole). `typed_frames` counts the frames since it was set.
+    /// The current message types out (the ROM's text printer; menu prompts
+    /// appear whole). `typed_frames` counts the frames since it was set.
     pub typing: bool,
     pub typed_frames: u32,
+    /// The OPTION's TEXT SPEED (0 = SLOW, 1 = MID, 2 = FAST) — the printer's
+    /// `sTextSpeedFrameDelays` reading (8/4/1 frames a character, M267/M898).
+    /// The ROM's battle box takes it per message (`BattlePutTextOnWindow` →
+    /// `GetTextSpeedSetting()`), so the game writes this every frame from its
+    /// own option (`FireRedGame::update`); a `Battle` built by a test keeps
+    /// the default MID.
+    pub text_speed: u8,
     /// The switch-in abilities' lines still to show *before* the action menu
     /// (M711): the weather / TRACE / INTIMIDATE lines the intro's own script
     /// prints (`BattleScript_IntimidateActivates`, data/battle_scripts_1.s:
@@ -2844,6 +2854,8 @@ impl Battle {
             move_cursor: 0,
             message: vec![format!("Wild {} appeared!", species)],
             typing: false,
+            // MID until the game's option says otherwise (`set_text_speed`).
+            text_speed: 1,
             intro_ability_lines: Vec::new(),
             abilities_pending: false,
             typed_frames: 0,
@@ -3438,17 +3450,16 @@ impl Battle {
                 self.party_tray = None;
             }
         }
-        // The text printer: four frames per character (measured off the ROM's
-        // intro frames, docs/regression-m414).
+        // The text printer: `sTextSpeedFrameDelays` frames per character
+        // (measured off the ROM's intro frames at MID, docs/regression-m414;
+        // the line break's own `per - 1` frames are m898's).
         if self.typing && self.message_up() {
             self.typed_frames = self.typed_frames.saturating_add(1);
         }
         // A throw follows its message: the ROM's script waits for the line to
         // finish (plus a beat), then the trainer moves — the foe first, then
         // the player's "Go! <mon>!".
-        let typed_enough = self.typing
-            && self.typed_frames
-                >= self.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + SEND_OUT_LEAD;
+        let typed_enough = self.typing && self.typed_frames >= self.typed_cost() + SEND_OUT_LEAD;
         if self.foe_sendout_pending && typed_enough {
             self.foe_sendout_pending = false;
             if let Some(tray) = &mut self.party_tray {
@@ -3681,10 +3692,8 @@ impl Battle {
                     }
                     // A half-typed line is fast-forwarded first, like the ROM's
                     // text printer (the next press pages it away).
-                    if self.typing
-                        && (self.typed_frames / TYPED_FRAMES_PER_CHAR) < self.typed_total() as u32
-                    {
-                        self.typed_frames = self.typed_total() as u32 * TYPED_FRAMES_PER_CHAR;
+                    if self.typing && self.typed_frames < self.typed_cost() {
+                        self.typed_frames = self.typed_cost();
                         return;
                     }
                     // A Safari Zone battle never sends a mon out (its battler
@@ -13694,13 +13703,35 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         !matches!(self.phase, BattlePhase::Intro) || self.intro_frame >= INTRO_LEAD_FRAMES
     }
 
+    /// Frames a character of this battle's message box costs — the OPTION's
+    /// own reading (`sTextSpeedFrameDelays`, SLOW 8 / MID 4 / FAST 1).
+    pub fn per_char(&self) -> u32 {
+        crate::game::text_speed_per_char(self.text_speed)
+    }
+
+    /// The field's OPTION reading, handed to the battle's printer — the ROM's
+    /// `BattlePutTextOnWindow` calls `GetTextSpeedSetting()` per message, so
+    /// this is a plain copy of the game's setting.
+    pub fn set_text_speed(&mut self, text_speed: u8) {
+        self.text_speed = text_speed;
+    }
+
     /// How many characters the current message has revealed (the text
     /// printer's progress; `usize::MAX` when the message is not typed).
+    /// The beat is `RenderText`'s own (`crate::game::glyphs_revealed`): one
+    /// character every `per_char` frames, and the line break's extra
+    /// `per_char - 1` — the ROM's `CHAR_NEWLINE` spends one turn of the
+    /// printer's counter (docs/regression-m898).
     fn typed_revealed(&self) -> usize {
         if !self.typing {
             return usize::MAX;
         }
-        (self.typed_frames / TYPED_FRAMES_PER_CHAR) as usize
+        crate::game::glyphs_revealed(&self.message, self.typed_frames, self.per_char())
+    }
+
+    /// Frames the whole message takes to print (the last character's beat).
+    fn typed_cost(&self) -> u32 {
+        crate::game::glyphs_total_frames(&self.message, self.per_char())
     }
 
     /// Total characters across the message's lines.
@@ -13712,8 +13743,7 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
     /// (`RunTextPrinters_CheckPrinter0Active` going false) — the gate the
     /// ROM's `pause` and `waitmessage` sit behind.
     fn message_typed(&self) -> bool {
-        !self.typing
-            || self.typed_frames >= self.typed_total() as u32 * TYPED_FRAMES_PER_CHAR
+        !self.typing || self.typed_frames >= self.typed_cost()
     }
 
     /// Whether the message box sits on a press-wait — the printer has run out
@@ -13751,7 +13781,7 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         // The printer's own wait starts a few frames after the last glyph
         // (its delay), and the ROM's phase clock starts with it: eight frames
         // (measured).
-        let done = self.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + 8;
+        let done = self.typed_cost() + 8;
         let t = self.typed_frames.saturating_sub(done);
         [0, -1, 0, 1][((t / 9) % 4) as usize]
     }
@@ -22833,6 +22863,137 @@ mod tests {
         }
     }
 
+    /// M898：对战消息框打印机的节拍，逐帧钉住（真机是 `RenderText` 的计数器：
+    /// 字与字 `sTextSpeedFrameDelays` 帧、两行之间多花 `per - 1` 帧）。门控是
+    /// oracle 的 `battle_typing` 场景（真机与端口同一帧号栅格、逐帧 0 px），
+    /// 这里把 **MID 那一档**逐帧写成断言 —— 真机开场问候那条两行消息
+    /// （"RIVAL AAAAAAA" / "would like to battle!"）：第一行最后一个字在
+    /// 21297、第二行第一个字在 21304（差 7 = `2 * per - 1`），端口原来 4。
+    #[test]
+    fn a_battle_message_prints_at_the_roms_beat() {
+        let mut b = test_battle(7);
+        b.message = vec!["RIVAL AAAAAAA".into(), "would like to battle!".into()];
+        b.typing = true;
+        b.typed_frames = 0;
+        assert_eq!(b.per_char(), 4, "MID is the default (sTextSpeedFrameDelays)");
+        let first = b.message[0].chars().count() as u32;
+        let second = b.message[1].chars().count() as u32;
+        assert_eq!((first, second), (13, 21));
+        // 第一行 13 字 × 4 帧 = 52；换行 3 帧；第二行每字 4 帧。
+        assert_eq!(b.typed_cost(), first * 4 + 3 + second * 4);
+        // 逐帧走一遍，把四个拐点钉住。
+        let frame = |b: &mut Battle, f: u32| {
+            b.typed_frames = f;
+            b.typed_revealed()
+        };
+        assert_eq!(frame(&mut b, 3), 0, "nothing yet on the printer's third frame");
+        assert_eq!(frame(&mut b, 4), 1, "the first glyph is the printer's first run");
+        assert_eq!(frame(&mut b, 52), first as usize, "the first row is out at `13 * per`");
+        for f in 53..56 {
+            assert_eq!(frame(&mut b, f), first as usize, "the break's frames print nothing");
+        }
+        assert_eq!(
+            frame(&mut b, 52 + 4),
+            first as usize,
+            "and neither does the fourth — the break's `per - 1` frames are extra"
+        );
+        assert_eq!(
+            frame(&mut b, 59),
+            first as usize + 1,
+            "the second row's first glyph lands `2 * per - 1` after the first row's last"
+        );
+        let cost = b.typed_cost();
+        assert_eq!(
+            frame(&mut b, cost),
+            (first + second) as usize,
+            "the whole message is out at `typed_cost()`"
+        );
+    }
+
+    /// M898：`sTextSpeedFrameDelays` 的 8/4/1 —— OPTION 的 TEXT SPEED 换档，
+    /// 打印机的节拍整条跟着换（原作 `BattlePutTextOnWindow` 每条消息都读一次
+    /// `GetTextSpeedSetting()`，src/battle_message.c）。收尾的空行只是端口的
+    /// 占位（"Go! <mon>!" 在原作里只有一行、没有 `\n`），不收费。
+    #[test]
+    fn the_battle_printer_follows_the_option_speed() {
+        let mut b = test_battle(7);
+        b.message = vec!["RIVAL AAAAAAA".into(), "would like to battle!".into()];
+        b.typing = true;
+        let first = b.message[0].chars().count() as u32;
+        let second = b.message[1].chars().count() as u32;
+        // SLOW：每字 8 帧，换行 7 帧。
+        b.set_text_speed(0);
+        assert_eq!(b.per_char(), 8);
+        assert_eq!(b.typed_cost(), first * 8 + 7 + second * 8);
+        b.typed_frames = first * 8;
+        assert_eq!(b.typed_revealed(), first as usize, "SLOW: the first row at `13 * 8`");
+        b.typed_frames = first * 8 + 8;
+        assert_eq!(
+            b.typed_revealed(),
+            first as usize,
+            "SLOW: the break's seven frames are still being paid"
+        );
+        b.typed_frames = first * 8 + 7 + 8;
+        assert_eq!(b.typed_revealed(), first as usize + 1);
+        // FAST：每字 1 帧，换行 0 帧（`textSpeed` 为 0 时 `delayCounter` 那条
+        // 短路让 `CHAR_NEWLINE` 在同一帧里就被跨过去）。
+        b.set_text_speed(2);
+        assert_eq!(b.per_char(), 1);
+        assert_eq!(b.typed_cost(), first + second);
+        b.typed_frames = first;
+        assert_eq!(b.typed_revealed(), first as usize);
+        b.typed_frames = first + 1;
+        assert_eq!(b.typed_revealed(), first as usize + 1, "FAST: the break is free");
+        // 空行占位：不按换行收费。
+        let mut b2 = test_battle(7);
+        b2.typing = true;
+        b2.message = vec!["Go! CHARMANDER!".into(), String::new()];
+        assert_eq!(b2.typed_cost(), 15 * 4);
+        // `message_typed()`（脚本的 `pause` / `waitmessage` 就卡在它后面）
+        // 要等最后一个字，不是"字数的整倍"。
+        let mut b3 = test_battle(7);
+        b3.message = vec!["RIVAL AAAAAAA".into(), "would like to battle!".into()];
+        b3.typing = true;
+        b3.typed_frames = b3.typed_cost() - 1;
+        assert!(!b3.message_typed(), "one frame short of the last glyph");
+        assert_eq!(
+            b3.typed_revealed(),
+            b3.typed_total() - 1,
+            "…and the last glyph really is the one missing"
+        );
+        b3.typed_frames = b3.typed_cost();
+        assert!(b3.message_typed(), "the printer is done at `typed_cost()`");
+    }
+
+    /// M898：打字中按一下 A —— **端口现在的语义**是"本段剩下的字一次打完"
+    /// （`Battle::update` 的 Intro 那一支：`typed_frames = typed_cost()`），这条
+    /// 测试把它钉住，免得以后有人顺手改动而没人知道。
+    ///
+    /// 真机那条路**不是**这个：`BattlePutTextOnWindow` 置
+    /// `gTextFlags.canABSpeedUpPrint = TRUE`，`RenderText` 里一次**新**按只是把
+    /// `delayCounter` 清零（下一帧多打一个字），而按住 A/B 时每帧一个字
+    /// （`hasPrintBeenSpedUp`，src/text.c:639-649）。那套语义这一片**没做也没量**
+    /// （M893 栽在这里，本片的规矩是"只改门控证明的那一处"，门控窗口里一次按键
+    /// 都没有）；这条只是把现状记下来，见 docs/regression-m898 §6.2。
+    #[test]
+    fn a_press_while_a_battle_message_types_prints_the_rest_of_it() {
+        let d = dex();
+        let c = chart();
+        let mut b = test_battle(7);
+        b.message = vec!["RIVAL AAAAAAA".into(), "would like to battle!".into()];
+        b.typing = true;
+        b.typed_frames = 4;
+        b.intro_frame = INTRO_LEAD_FRAMES;
+        assert!(matches!(b.phase, BattlePhase::Intro));
+        assert_eq!(b.typed_revealed(), 1, "one glyph is up");
+        let mut a = InputState::new();
+        a.begin_frame();
+        a.press(GbButton::A);
+        b.update(&d, &c, &a);
+        assert!(b.message_typed(), "the press prints the rest of the message");
+        assert_eq!(b.typed_revealed(), b.typed_total(), "…all of it");
+    }
+
     /// Step the intro's send-out out. The ROM's battle script owns its frames
     /// (presses are ignored), so tests that only care about the state behind it
     /// advance the clock instead of pressing.
@@ -30758,11 +30919,11 @@ mod tests {
             b.update(&d, &c, &a);
             a.release(GbButton::A);
             if b.foe_sendout_pending {
-                b.typed_frames = b.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + SEND_OUT_LEAD;
+                b.typed_frames = b.typed_cost() + SEND_OUT_LEAD;
             }
         }
         assert!(b.sendout_pending, "the foe's throw done and 'Go!' is up");
-        b.typed_frames = b.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + SEND_OUT_LEAD;
+        b.typed_frames = b.typed_cost() + SEND_OUT_LEAD;
         idle.begin_frame();
         b.update(&d, &c, &idle);
         assert!(b.sendout_t.is_some(), "the player's throw is running");
@@ -31267,7 +31428,7 @@ mod tests {
         a.press(GbButton::A);
         b.update(&d, &c, &a);
         assert!(b.foe_sendout_pending, "the foe's line is up");
-        b.typed_frames = b.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + SEND_OUT_LEAD;
+        b.typed_frames = b.typed_cost() + SEND_OUT_LEAD;
         idle.begin_frame();
         b.update(&d, &c, &idle);
         assert_eq!(b.foe_sendout_t, Some(1), "the foe's throw starts");
@@ -31410,11 +31571,11 @@ mod tests {
             b.update(&d, &c, &a);
             a.release(GbButton::A);
             if b.foe_sendout_pending {
-                b.typed_frames = b.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + SEND_OUT_LEAD;
+                b.typed_frames = b.typed_cost() + SEND_OUT_LEAD;
             }
         }
         assert!(b.sendout_pending, "'Go! CHARMANDER!' is up");
-        b.typed_frames = b.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + SEND_OUT_LEAD;
+        b.typed_frames = b.typed_cost() + SEND_OUT_LEAD;
         idle.begin_frame();
         b.update(&d, &c, &idle);
         assert!(b.sendout_t.is_some(), "the player's throw is running");
@@ -31555,7 +31716,7 @@ mod tests {
         // throw's burst timing, well before the player's "Go!" line.
         idle.begin_frame();
         b.update(&d, &c, &idle);
-        b.typed_frames = b.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + SEND_OUT_LEAD;
+        b.typed_frames = b.typed_cost() + SEND_OUT_LEAD;
         for _ in 0..FOE_BOX_IN {
             idle.begin_frame();
             b.update(&d, &c, &idle);
@@ -31595,7 +31756,7 @@ mod tests {
             b.update(&d, &c, &a);
             a.release(GbButton::A);
             if b.foe_sendout_pending {
-                b.typed_frames = b.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + SEND_OUT_LEAD;
+                b.typed_frames = b.typed_cost() + SEND_OUT_LEAD;
             }
         }
         assert!(b.sendout_t.is_some_and(|t| t >= SEND_OUT_BOX_IN), "its throw ran");
