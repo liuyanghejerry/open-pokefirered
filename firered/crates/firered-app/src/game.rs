@@ -1245,28 +1245,20 @@ pub(crate) fn text_window_shadow() -> Rgba {
 /// next one its 18th. The first step writes 0 (where `y2` already is), the
 /// second lifts it to 1; from there `y2` runs 1, 2, 1, 0 on a 36-frame cycle.
 ///
-/// `frames` is the port's own clock (`IntroScene::guide_frames` /
-/// `pika_frames`): one tick a frame from the hand-over that created the scene,
-/// and the head start (`NEW_GAME_GUIDE_HEAD_START`) puts it one ahead of the
-/// callbacks whose result is being drawn — a sprite lands on screen a frame
-/// after the callback runs, the same one-frame lag the rest of the scene models
-/// for registers and palettes — hence 19, not 18. Measured off the ROM: the
-/// arrow's ink holds on rows 148-153 through label 1922 and lifts to 149-154 at
-/// 1923, and label 1923 is the port's tick 1921, `guide_frames` 19
-/// (docs/regression-m853).
+/// `frames` 是**光标自己的钟**（`IntroScene::cursor_frames`）：创建那一帧起
+/// 0，一帧一格 —— 与 `guide_frames`/`pika_frames` 是两台，后者推的是皮卡丘那
+/// 三块精灵的 `SpriteAnim`（M900 的 notes §6.5、M604 量过）。
+///
+/// 真机逐帧读数（`docs/regression-m904/probes/cursor_clock.py`，直接读
+/// `gSprites[]` 的 `data[0]`/`data[1]`/`y2`，不受淡入淡出遮挡）：菜单那条路上
+/// 那颗光标是 case 7 建的（`CreateTextCursorSprite`，src/oak_speech.c:779）、
+/// 第一次看得见的抬起（`y2` 0 → 1）落在它之后第 **17** 帧，与源码数的
+/// 9 拍 + 8 拍一致；M853 量到的那一帧（label 1923 上 ink 抬到 149-154）就是它。
 fn text_cursor_y2(frames: u32) -> i32 {
-    // M902 曾在 `intro_guide_handoff` 那一场上量到 18 更贴（那颗 bob 每 9 帧
-    // 红一帧），但同一颗光标在 `menu` 那一档的 handover 窗口里（栅格由白屏帧
-    // 反推，与引导链无关）19 才是逐帧 0 px：两个门控对**同一颗**光标给出差一帧
-    // 的相位，说明差的是「光标自己的创建拍/绘制滞后」在两条路径上的取值，不是
-    // 这一个常数。按「保住既有门控、把新场景那一处 dock 掉并记账」处理 ——
-    // 见 docs/regression-m902/notes.md §1.4 与 §6.4（M903 候选：在两条路径上
-    // 分别量光标的创建拍）。
-    let t = frames as i32 - 19;
-    if t < 0 {
+    if frames < 17 {
         return 0;
     }
-    [1, 2, 1, 0][((t / 9) % 4) as usize]
+    [1, 2, 1, 0][(((frames - 17) / 9) % 4) as usize]
 }
 
 /// A sprite `CreateTextCursorSprite` makes (src/text.c:1313-1323): sheet 0 is
@@ -5187,6 +5179,19 @@ const NEW_GAME_TILE_COPY_FRAMES: u32 = 5;
 /// 帧才建的，所以把这三帧补进它的 `guide_frames`。
 const NEW_GAME_GUIDE_HEAD_START: u32 = 3;
 
+/// 那颗 Ⓐ 光标自己的钟：交棒那一帧的读数（[`IntroScene::cursor_frames`]）。
+///
+/// 真机的精灵是 case 7 建的（比交棒早 3 帧，`NEW_GAME_GUIDE_HEAD_START`），但
+/// **画上屏**又是那之后一帧 —— 从开机那一路读下来（`probes/cursor_clock.py`：
+/// 精灵在 label 1904 出现、`y2` 在 label 1923 抬到 1，端口的交棒帧是 1908、
+/// 白屏帧与真机同一格）定出这台钟在交棒那一帧读 **2**，比 `guide_frames` 少一格。
+const NEW_GAME_CURSOR_HEAD_START: u32 = 2;
+
+/// 画的时候再扣掉的一格（见 [`NEW_GAME_CURSOR_HEAD_START`]）：真机那颗 OAM 是
+/// **回调之后一帧**才画上屏的，端口在同一帧里画 —— 两处合起来，`y2` 那条
+/// 0,1,2,1,0… 与真机逐帧同拍（M904 的三条门控都是逐帧 0 px 定的）。
+const TEXT_CURSOR_PORT_LEAD: u32 = 1;
+
 impl NewGameScene {
     /// `StartNewGameScene`（:686-692）的那两行 `gPlttBufferUnfaded[0]` /
     /// `gPlttBufferFaded[0] = RGB_BLACK` 之后，主菜单留下的东西。`backdrop` 是
@@ -5354,9 +5359,26 @@ pub(crate) struct IntroScene {
     player_female: bool,
     /// The guide's page turn in flight, if any.
     guide_flip: Option<GuideFlip>,
-    /// Frames since the guide's own cursor sprite was created
-    /// (`CreateTextCursorSprite`, src/oak_speech.c:779) — its blink clock.
+    /// 操作说明那一屏自己的闪动钟：从 case 7 起一帧一格 —— 皮卡丘那三页的页号
+    /// 链与顶条的闪动都读它。**文字光标不读它**，见 [`Self::cursor_frames`]。
     guide_frames: u32,
+    /// The Ⓐ text cursor's **own** clock (`SpriteCB_TextCursor`, src/text.c:1282):
+    /// 0 on the frame the port's model creates the sprite, one tick a frame —
+    /// a separate clock from `guide_frames`/`pika_frames`, which tick the
+    /// Pikachu section's three `SpriteAnim`s (M604/M900). Its value at the
+    /// hand-over is `NEW_GAME_CURSOR_HEAD_START` (the ROM creates the sprite in
+    /// case 7), and at the Pikachu page-1 load it restarts from 0 (that is where
+    /// `CreateTextCursorSprite` runs again, src/oak_speech.c:968).
+    ///
+    /// 它与那些钟的**唯一**差别是翻页那一段：真机在 `Task_ControlsGuide_
+    /// LoadPage` 那一趟里主循环停了 9 帧（`cursor_clock.py` 拿
+    /// `gMain.keyRepeatCounter` 量到的：每帧一格，那 9 帧一步不走），于是那颗
+    /// 光标的 9 帧钟整整欠一格 —— 这就是 M903 在 `intro_guide_turn` 里量到的
+    /// 「一个值保持 18 帧」，也是 M902 在 `intro_guide_handoff` 里量到的那 11
+    /// 帧（皮卡丘页载入前那一停）的同一条机制。端口把前者照抄：[`GuideFlip`]
+    /// 的 `[BAR, LOAD]` 那 9 帧里这台钟不走（后端那条淡回也是从那 9 帧的末尾
+    /// 才起步的，两处是同一笔）。
+    cursor_frames: u32,
     /// Controls Guide 那一屏的入场淡入：`Task_NewGameScene` 的 case 10
     /// （`BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK)`，
     /// src/oak_speech.c:783）从系数 16（整屏黑）走回 0。步长 2、每两帧一步
@@ -5992,6 +6014,7 @@ impl IntroScene {
             player_female: false,
             guide_flip: None,
             guide_frames: 0,
+            cursor_frames: 0,
             guide_entry: 0,
             guide_entry_shown: 0,
             guide_entry_acc: 0,
@@ -6156,9 +6179,19 @@ impl IntroScene {
         // `gPaletteFade.active` is down, and both the blend out and the blend
         // back in run through `ChangePage`/`LoadPage` — so no input is seen for
         // the whole chain (docs/regression-m903).
+        let mut cursor_ticked = false;
         if let Some(mut f) = self.guide_flip {
             self.guide_frames += 1;
             let mine = f.tick();
+            // 光标自己的钟（[`Self::cursor_frames`]）：翻页的 `[BAR, LOAD]` 那
+            // 9 帧真机主循环停着（`Task_ControlsGuide_LoadPage` 那一趟跑了 9 帧，
+            // 量法见 `docs/regression-m904/probes/cursor_clock.py`），它的
+            // `sDelay` 一步没走 —— 这一格里它也不走。两处是同一笔：那条淡回也
+            // 是这 9 帧过完才起步的（[`GuideFlip::LOAD`] 就是它的起点）。
+            if f.frame < GuideFlip::BAR || f.frame > GuideFlip::LOAD {
+                self.cursor_frames += 1;
+            }
+            cursor_ticked = true;
             if f.frame >= GuideFlip::LOAD && self.page != f.to_page {
                 // `Task_ControlsGuide_LoadPage` 那一帧：新的一页整页上屏
                 // （`speed = 0`；那一帧屏幕整个还在底色里，看不见），底下那条
@@ -6175,6 +6208,9 @@ impl IntroScene {
         // The guide's cursor blinks on its own clock, from the page-1 load.
         if self.page < GUIDE_PAGES {
             self.guide_frames += 1;
+            if !cursor_ticked {
+                self.cursor_frames += 1;
+            }
         }
         // The entry fade steps 2 every 4 frames until it reaches black-free,
         // no matter what else the scene is doing. （「操作说明 → 皮卡丘第 1 页」
@@ -6196,6 +6232,9 @@ impl IntroScene {
             self.pika_ears.tick(firered_data::sprite_anims::PIKACHU_EARS_ANIM);
             self.pika_eyes.tick(firered_data::sprite_anims::PIKACHU_EYES_ANIM);
             self.pika_frames += 1;
+            // 光标自己的钟（[`Self::cursor_frames`]）在皮卡丘那三页上每帧一格
+            // —— 这一页自己的翻页也一样（真机那条链没有停主循环）。
+            self.cursor_frames += 1;
             f.frame += 1;
             if f.frame == Flip::PRINT {
                 // The print frame (`Task_PikachuIntro_HandleInput`'s
@@ -6234,6 +6273,7 @@ impl IntroScene {
                 self.pika_fade_acc = 0;
             }
             self.pika_frames += 1;
+            self.cursor_frames += 1;
             self.pika_body.tick(firered_data::sprite_anims::PIKACHU_BODY_ANIM);
             self.pika_ears.tick(firered_data::sprite_anims::PIKACHU_EARS_ANIM);
             self.pika_eyes.tick(firered_data::sprite_anims::PIKACHU_EYES_ANIM);
@@ -6263,6 +6303,9 @@ impl IntroScene {
                 self.type_acc = 0;
                 self.break_wait = 0;
                 self.pika_frames = 0;
+                // `Task_PikachuIntro_LoadPage1` 里 `CreateTextCursorSprite` 也在
+                // 那一格 —— 光标自己的钟从这里重新起（`sDelay` 装回 8）。
+                self.cursor_frames = 0;
                 self.pika_fade = 0;
                 self.pika_fade_acc = 0;
                 self.revealed = self
@@ -6502,7 +6545,8 @@ impl IntroScene {
     /// The page's own text cursor, when it has one: `CreateTextCursorSprite`'s
     /// OBJ — the guide's at (225,145) (`(0, 230, 149, 0, 0)`,
     /// src/oak_speech.c:779) and the Pikachu pages' at (221,141)
-    /// (`(0, 226, 145, 0, 0)`, :968) — with its `y2` off its own clock. The Oak
+    /// (`(0, 226, 145, 0, 0)`, :968) — with its `y2` off **its own** clock
+    /// ([`Self::cursor_frames`], not `guide_frames`/`pika_frames`). The Oak
     /// speech's pages (`CreateTextCursorSprite` is not called for them) have
     /// none, and the braille panel's sprite is not drawn yet (M853's gap).
     ///
@@ -6510,6 +6554,8 @@ impl IntroScene {
     /// `DestroyTextCursorSprite` 销毁了它，但那一帧的 OAM 还是旧的 —— 真机上它
     /// 到第 2 帧才从画面上消失（docs/regression-m901 §1）。
     fn text_cursor(&self) -> Option<(i32, i32, i32)> {
+        // 端口这台钟比真机早一格（见 [`TEXT_CURSOR_PORT_LEAD`]）。
+        let age = self.cursor_frames.saturating_sub(TEXT_CURSOR_PORT_LEAD);
         if self.page < GUIDE_PAGES {
             // `Task_ControlsGuide_Clear`（[`GuideExit::CLEAR`]）把光标销毁了，
             // 但那一帧的 OAM 还是旧的 —— 下一帧才从画面上消失（黑屏里看不见）。
@@ -6521,7 +6567,7 @@ impl IntroScene {
             {
                 return None;
             }
-            Some((225, 145, text_cursor_y2(self.guide_frames)))
+            Some((225, 145, text_cursor_y2(age)))
         } else if (Self::oak_speech_start() - 3..Self::oak_speech_start()).contains(&self.page) {
             if self
                 .exit
@@ -6531,7 +6577,7 @@ impl IntroScene {
             {
                 return None;
             }
-            Some((221, 141, text_cursor_y2(self.pika_frames)))
+            Some((221, 141, text_cursor_y2(age)))
         } else {
             None
         }
@@ -13451,6 +13497,10 @@ money: 3000,
                 // 靠它把按下 A 的那一帧摆到与真机同一相位上（翻页那条链的窗口
                 // 里有它两次 bob）。
                 "guide_frames": i.guide_frames,
+                // 那颗 Ⓐ 光标**自己**的钟（`text_cursor_y2` 的输入，M904）：
+                // 与 `guide_frames`/`pika_frames` 分开 —— 翻页那 9 帧它不走，
+                // 皮卡丘页也在别处重起。驱动器靠它对齐相位。
+                "cursor_frames": i.cursor_frames,
                 // 离场链（M901）自己的帧号：`Some(n)` = 从皮卡丘第 3 页那次
                 // 离场 press 起第 n 帧（press 那一帧 = 0），`None` = 不在链上。
                 // 驱动器/探针靠它对齐那 289 帧。
@@ -38198,36 +38248,48 @@ mod tests {
         }
     }
 
-    /// M853: the cursor is an OBJ that only *bobs* — `SpriteCB_TextCursor`
-    /// refills `sDelay` as it steps, so the steps are the sprite's 9th, 18th,
-    /// … callback rather than every 8 frames: `y2` runs 1, 2, 1, 0 on a 36-frame
-    /// cycle. The phase pinned here is the *drawn* one, which is the callback's
-    /// plus the frame a sprite lands on screen in — hence 19, not the
-    /// callback's own 18 (M853).
+    /// M904: the cursor's `y2` is a pure function of **its own** clock
+    /// (`SpriteCB_TextCursor`'s `sDelay`/`sState`, src/text.c:1282-1310): the
+    /// counter is refilled as it steps, so a step is the sprite's 9th callback,
+    /// the next its 18th — the first *visible* one — and `y2` runs 1, 2, 1, 0
+    /// on a 36-frame cycle from there. Counted as "frames since the creation"
+    /// that is 17, and that is what `cursor_frames` counts
+    /// ([`NEW_GAME_CURSOR_HEAD_START`]/[`TEXT_CURSOR_PORT_LEAD`] put the port's
+    /// own frames on the ROM's).
     ///
-    /// M902 measured 18 in its `intro_guide_handoff` window (six frames a
-    /// cycle, 29 px each) but the `menu` stage's handover window — whose grid
-    /// comes off the white frame rather than off the press — measures 19 on
-    /// the *same* cursor, while the decomp's own chain (`sDelay = 8`: two
-    /// eights and a zero before `y2` leaves 0, src/text.c:1282-1310) puts the
-    /// first *callback* step at 17. So what the two paths disagree about is
-    /// the cursor's own creation frame, not this constant: M902 keeps 19 (both
-    /// established gates want it) and docks the two cursor cells in its own
-    /// scene instead (docs/regression-m902 §1.5/§6.3).
+    /// 门控读数：`intro_guide_turn` 的 46 帧里真机那颗光标的 `y2` 序列是
+    /// 0 | 1×9 | 2×18（中间那 18 帧里主循环停了 9 帧）| 1×9 | 0×9，这条 17 的
+    /// 相位逐帧对上 —— 见 `docs/regression-m904/notes.md`。
     #[test]
     fn the_text_cursor_bobs_on_its_own_clock() {
         let y2: Vec<i32> = (0u32..55).map(text_cursor_y2).collect();
-        assert!(y2[..19].iter().all(|v| *v == 0), "held at 0 through tick 18");
-        assert_eq!(y2[19], 1, "the first lifted frame");
-        assert_eq!(y2[27], 1, "a step is 9 frames, not 8");
-        assert_eq!(y2[28], 2);
-        assert_eq!(y2[36], 2);
-        assert_eq!(y2[37], 1);
-        assert_eq!(y2[46], 0);
-        assert_eq!(y2[54], 0);
-        for f in 19u32..55 {
+        assert!(y2[..17].iter().all(|v| *v == 0), "held at 0 through tick 16");
+        assert_eq!(y2[17], 1, "the first lifted frame");
+        assert_eq!(y2[25], 1, "a step is 9 frames, not 8");
+        assert_eq!(y2[26], 2);
+        assert_eq!(y2[34], 2);
+        assert_eq!(y2[35], 1);
+        assert_eq!(y2[44], 0);
+        assert_eq!(y2[53], 1);
+        for f in 17u32..55 {
             assert_eq!(text_cursor_y2(f), text_cursor_y2(f + 36), "a 36-frame cycle");
         }
+    }
+
+    /// 创建帧 → 第一次看得见的变化：`CreateTextCursorSprite` 那一帧的下一帧
+    /// `sDelay` 才开始数（装回去的 8），第 9 个回调才走第一步、**第 18 个**才
+    /// 把 `y2` 从 0 抬到 1 —— 也就是源码数出来的那 17（docs/regression-m904
+    /// §第二步）。真机逐帧读的锚点：菜单那条路上精灵在 label 1904 出现、`y2`
+    /// 在 label 1923 抬到 1（`probes/cursor_clock.py` 的 `d0`/`d1` 读数）。
+    #[test]
+    fn the_text_cursor_steps_first_on_its_eighteenth_callback() {
+        for f in 0..17u32 {
+            assert_eq!(text_cursor_y2(f), 0, "no visible step through frame {f}");
+        }
+        assert_eq!(text_cursor_y2(17), 1, "the 18th callback is the visible one");
+        // 那一步之前它已经走过一次（第 9 个回调把 `y2` 写回 0）—— 画面上看不见，
+        // 所以这条只能钉 17 这个位置：16 还是 0、17 才是 1。
+        assert_ne!(text_cursor_y2(16), text_cursor_y2(17));
     }
 
     /// M853: the cursor sprite is the ROM's own art — `down_arrow_3.4bpp`'s
@@ -67449,6 +67511,9 @@ impl FireRedGame {
                 // 16, RGB_BLACK)` 留下的：和上一屏一样是黑（`objPaletteToggle` 要
                 // 等下一帧的 OBJ 那一趟才轮到它，src/palette.c:393-440）。
                 intro.guide_entry_prev = 16;
+                // 那颗 Ⓐ 光标自己的钟（[`IntroScene::cursor_frames`]）：真机在
+                // case 7 就建了它（与 `guide_frames` 同一个起步偏移）。
+                intro.cursor_frames = NEW_GAME_CURSOR_HEAD_START;
                 self.intro = Some(intro);
             } else if let Some(ng) = &mut self.new_game {
                 ng.tick(&mut self.sfx);

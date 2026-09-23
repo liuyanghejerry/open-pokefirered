@@ -1,0 +1,24 @@
+== M904 收尾自检 Thu Sep 24 02:05:50 CST 2026 ==
+MD5 (crates/firered-app/src/game.rs) = 34e2e833e1876d8d6e94fc638d234640
+MD5 (scripts/visual_oracle.py) = 020e26612c1c1046769452c7129ab541
+
+-- git status --short --
+ M crates/firered-app/src/game.rs
+ M scripts/visual_oracle.py
+?? ../.kimi-code/local.toml
+?? docs/regression-m904/
+
+-- save.json --
+Sep 24 02:01 crates/firered-app/save.json
+
+-- 不许提交：本片没有 git add/commit --
+121f9b8c M903：操作说明三页自己的翻页链（46 帧逐帧 0 px，新场景 `intro_guide_turn`）
+
+== 收尾（电池跑完之后）Thu Sep 24 02:35:25 CST 2026 ==
+MD5 (crates/firered-app/src/game.rs) = 34e2e833e1876d8d6e94fc638d234640
+MD5 (scripts/visual_oracle.py) = 020e26612c1c1046769452c7129ab541
+ M crates/firered-app/src/game.rs
+ M scripts/visual_oracle.py
+?? ../.kimi-code/local.toml
+?? docs/regression-m904/
+save.json 内容：       0 行差异（0 = 与 HEAD 一致）

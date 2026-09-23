@@ -169,7 +169,10 @@ Scenes (stable, NPC-free):
       Pikachu page is loaded *in the dark* — the port had none of it: its
       press printed the Pikachu page's box on the press frame itself and the
       page was simply there.  The window is the frames from the press on both
-      sides, one capture a frame (docs/regression-m902).
+      sides, one capture a frame (docs/regression-m902).  Both Ⓐ cursors in it
+      (the guide's and, after the load, the Pikachu page's) are gated since
+      M904 gave the cursor its own clock (`IntroScene::cursor_frames`); the two
+      cells this scene used to dock are gone.
 
   intro_guide_turn  the controls guide's *own* page turn (M903): the A press
       on page 1 — "The various buttons will be explained in the order of their
@@ -182,7 +185,9 @@ Scenes (stable, NPC-free):
       the walk takes six two-frame steps — and its target colour is the text
       window's own backdrop, not black, so the page dims to the guide's blue
       and the top bar (BG palette 13, the one palette `0xDFFF` clears) stays
-      lit through the whole turn.  The port had a 12-frame cross-fade there
+      lit through the whole turn.  The Ⓐ cursor riding through it is gated too
+      (M904): the page's load costs the ROM's main loop nine frames, so the
+      cursor sits on one `y2` for eighteen — the cell this scene used to dock.  The port had a 12-frame cross-fade there
       (`GuideFlip`: `SWAP` 6 / `IN_END` 12, three units a frame), which is what
       this scene exists to measure (docs/regression-m903).
 
@@ -561,27 +566,31 @@ INTRO_GUIDE_HANDOFF_PORT_PAGE = 3
 #     swallowed — docs/regression-m902 §1.1's table).
 #
 # The window stops at frame 46: far enough to hold the whole chain and the
-# frame input comes back on, and one frame short of the Ⓐ cursor's next bob
-# (its steps land on 11, 20, 38, 47 … — every nine frames off the page-1 load,
-# and the two gates that see this cursor disagree by one frame about where
-# that clock is, docs/regression-m902 §6.4).
+# frame input comes back on. The Ⓐ cursor's own steps are at 1, 10, then 28
+# (the 9-frame main-loop stop the page's load costs it, M904) — the cell is
+# gated now that `text_cursor_y2` is driven by the cursor's own clock.
 SCENE_INTRO_GUIDE_TURN_FRAMES = 46
 # The port's page-1 index — the page the drive above presses A on.
 GUIDE_PAGE_1_INDEX = 0
 INTRO_GUIDE_TURN_PORT_PAGE = 1
 # The Ⓐ cursor's own phase at the frame the port's drive has to press on. The
-# ROM's own clock at its press frame sits at `y2` 0 with its next step two
-# frames on (the arrow's top row is 148 on the press frame and 149 from the
-# press + 2; the next visible steps are + 11, then + 29, + 38, + 47 … — see
-# SCENE_EXCLUDE's note on the 18-frame gap this window catches it in). The
-# port's steps land on `guide_frames` 19, 28, 37, … (`text_cursor_y2`), and its
-# value is 0 until that first step, so the *press frame* has to be taken on
-# `guide_frames` 17 — the drive reads the state one frame before it presses.
-# That lines the two clocks up exactly for frames + 0 … + 19 (0, then 1, then
-# 2), which is all the port's clean 9-frame cycle can hold of the ROM's own
-# spacing; the rest is the docked cell.
+# ROM's clock at its press frame sits at `y2` 0 with its next step one frame on
+# (the arrow's top row is 148 on the press frame and 149 from the press + 1;
+# the next steps are + 10, then the 9-frame stop, then + 28, + 37 …). The port
+# draws `text_cursor_y2` off `IntroScene::cursor_frames`, whose value on the
+# press frame has to be the same one — `guide_frames` 17 (the drive reads the
+# state one frame before it presses, docs/regression-m904 §3).
 INTRO_GUIDE_TURN_CURSOR_PHASE = 16
 INTRO_GUIDE_TURN_CURSOR_CYCLE = 36
+# The same anchor for the *exit* scene (M904): its drive presses as soon as the
+# third guide page is up, so the Ⓐ cursor's own clock is wherever the two page
+# turns before it left it — and the ROM's own press happens at a fixed point of
+# that clock (its `y2` is 2 on frames 0…4, 1 on 5…13, …). The drive therefore
+# waits for the same phase the turn's does, read off the cursor's own counter
+# (`intro.cursor_frames`, M904's debug field): 29 (mod 36) at the state read,
+# which is 67 on the capture the ROM's `shot 0` carries — the 2 slot.
+INTRO_GUIDE_HANDOFF_CURSOR_PHASE = 29
+INTRO_GUIDE_HANDOFF_CURSOR_CYCLE = 36
 # M898's battle-printer scene: the rival battle's greeting, one capture a frame
 # from the frame the message box's window lands on (`rom_battle_typing_scene
 # _lines` makes the box's arrival the first shot on the ROM side and its own
@@ -797,34 +806,6 @@ SCENE_EXCLUDE = {"pokecenter": [
     # RNG-driven on both sides. The band is its 3x3-tile range plus the
     # sprite's own 16x32 box.
     (16, 32, 64, 80),
-], "intro_guide_turn": [
-    # The guide's Ⓐ cursor, the same cell `intro_guide_handoff` docks. Its bob
-    # is a clock of its own and this window catches it mid-flip, where the ROM's
-    # own steps are *not* evenly spaced: measured one frame at a time it sits at
-    # `y2` 0 on the press frame, lifts to 1 on the press + 2, to 2 on + 11, and
-    # then only comes back down on + 29 (+ 1), + 38 (0), + 47 (1), + 56 (2) —
-    # three steps where the sprite's own 9-frame countdown owes four, i.e. one
-    # of its steps is missing across the turn (docs/regression-m903 §1.3 has the
-    # readings and the open question; M902 §6.4 left the same axis open). The
-    # port's clock (`text_cursor_y2`) steps a clean 9 and cannot be made to hold
-    # a value for 18 frames by *any* press phase, so the cell is reported, not
-    # gated — everything outside it (the fade to the text window's backdrop and
-    # back, the top bar's own turn, the page's load frame) is gated frame by
-    # frame.
-    (222, 142, 244, 166),
-], "intro_guide_handoff": [
-    # The intro's two Ⓐ text cursors — the guide's (225, 145) and the Pikachu
-    # page's (221, 141), each a 16x16 sprite that bobs up to 2 px (`y2`).
-    # `text_cursor_y2`'s phase is a clock of its own and the two gates that
-    # see it disagree by one frame: this scene measures 18, the `menu` stage's
-    # handover window (whose grid is derived from the white frame, not from
-    # the press) measures 19 — so what differs between the two paths is the
-    # cursor's own creation frame / draw lag, not that one constant. M902
-    # docks the two cells here (like `field_page` docks its waiting cursor's)
-    # and reports the difference instead of gating it: docs/regression-m902
-    # §1.4/§6.4 has the readings and the open question.
-    (222, 142, 244, 166),
-    (218, 138, 240, 162),
 ], "pallet_outdoor": [
     # the wandering NPC's box (its frame is RNG-driven on both sides)
     (32, 96, 112, 160),
@@ -4814,6 +4795,15 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                     if (intro.get("page") or 0) < GUIDE_PAGE_3_INDEX:
                         g15.d.press("a")
                         g15.step(4)
+                        continue
+                    # The Ⓐ cursor's own phase (see
+                    # INTRO_GUIDE_HANDOFF_CURSOR_PHASE): the ROM's press frame
+                    # carries it, so the port waits for the same one instead of
+                    # pressing wherever its own arrival happens to land.
+                    phase = (intro.get("cursor_frames", 0)
+                             - INTRO_GUIDE_HANDOFF_CURSOR_PHASE)
+                    if phase % INTRO_GUIDE_HANDOFF_CURSOR_CYCLE:
+                        g15.step(1)
                         continue
                     break
                 else:

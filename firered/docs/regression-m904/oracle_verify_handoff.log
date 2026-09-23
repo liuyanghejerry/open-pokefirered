@@ -1,0 +1,787 @@
+[setup] driving the ROM new-game intro + the Oak-lab chain (one-time, ~30s)...
+[setup] done, stability diff 0px
+[ensure_binary] (re)building debug-server binary...
+warning: fields `trainer`, `sys`, and `special` are never read
+  --> crates/firered-data/src/flags.rs:43:5
+   |
+41 | struct Ranges {
+   |        ------ fields in this struct
+42 |     temp: Option<[u16; 2]>,
+43 |     trainer: Option<[u16; 2]>,
+   |     ^^^^^^^
+44 |     sys: Option<[u16; 2]>,
+   |     ^^^
+45 |     special: Option<[u16; 2]>,
+   |     ^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `species`, `cry_id`, `rate`, `frames`, `bytes`, and `wav` are never read
+  --> crates/firered-data/src/cries_gen.rs:6:9
+   |
+ 5 | pub struct CryFile {
+   |            ------- fields in this struct
+ 6 |     pub species: &'static str,
+   |         ^^^^^^^
+ 7 |     /// `SpeciesToCryId` (src/pokemon.c:5234): the index `PlayCry` takes.
+ 8 |     pub cry_id: u16,
+   |         ^^^^^^
+ 9 |     pub rate: u32,
+   |         ^^^^
+10 |     pub frames: u32,
+   |         ^^^^^^
+11 |     pub bytes: u32,
+   |         ^^^^^
+12 |     pub wav: &'static [u8],
+   |         ^^^
+
+warning: constant `WIDTHS_COPY1` is never used
+   --> crates/firered-data/src/font_gen.rs:885:11
+    |
+885 | pub const WIDTHS_COPY1: &[u8] = include_bytes!("../../../assets/font/latin_widths_copy1.bin");
+    |           ^^^^^^^^^^^^
+
+warning: `firered-data` (lib) generated 3 warnings
+   Compiling firered-app v0.1.0 (/Users/liuyanghe02/develop/open-pokefirered/firered/crates/firered-app)
+warning: unused imports: `FIELD_BOX_DRAW_FRAMES` and `INTRO_BLINK_FRAMES`
+  --> crates/firered-app/src/debug_proto.rs:17:32
+   |
+17 | use crate::game::{FireRedGame, FIELD_BOX_DRAW_FRAMES, INTRO_BLINK_FRAMES};
+   |                                ^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused doc comment
+     --> crates/firered-app/src/game.rs:67196:1
+      |
+67196 | / /// `gMain.heldKeysRaw`, `gMain.newAndRepeatedKeys` and
+67197 | | /// `gMain.keyRepeatCounter` — the three globals `ReadKeys` keeps. The game
+67198 | | /// itself is single-threaded, so they are thread-local: a test's own frames
+67199 | | /// can never disturb another's (the ROM has exactly one gMain).
+      | |_---------------------------------------------------------------^
+      |   |
+      |   rustdoc does not generate documentation for macro invocations
+      |
+      = help: to document an item produced by a macro, the macro must produce the documentation as part of its expansion
+      = note: `#[warn(unused_doc_comments)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `dotzuki_renderer::window::GameLoop`
+  --> crates/firered-app/src/debug_srv.rs:23:5
+   |
+23 | use dotzuki_renderer::window::GameLoop;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused variable: `caught`
+     --> crates/firered-app/src/battle.rs:13625:21
+      |
+13625 |         if let Some(caught) = self.caught.as_ref() {
+      |                     ^^^^^^ help: if this is intentional, prefix it with an underscore: `_caught`
+      |
+      = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `eff_tint`
+     --> crates/firered-app/src/battle.rs:14611:13
+      |
+14611 |         let eff_tint = |is_enemy_victim: bool| {
+      |             ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_eff_tint`
+
+warning: unused variable: `b`
+     --> crates/firered-app/src/battle.rs:16383:21
+      |
+16383 |                 let b = card::CARD_BADGES[143 % 32 * 32 + row * 4 + col / 2];
+      |                     ^ help: if this is intentional, prefix it with an underscore: `_b`
+
+warning: unused variable: `slots`
+     --> crates/firered-app/src/battle.rs:22068:34
+      |
+22068 | ...                   slots: &[(String, bool)],
+      |                       ^^^^^ help: if this is intentional, prefix it with an underscore: `_slots`
+
+warning: unused variable: `loops`
+   --> crates/firered-app/src/boot.rs:397:21
+    |
+397 |                     loops,
+    |                     ^^^^^ help: try ignoring the field: `loops: _`
+
+warning: unused variable: `anim`
+   --> crates/firered-app/src/boot.rs:742:45
+    |
+742 |                 Sprite::NameSparkle { x, y, anim, anim_t, .. } => {
+    |                                             ^^^^ help: try ignoring the field: `anim: _`
+
+warning: unused variable: `dex`
+    --> crates/firered-app/src/double_battle.rs:1687:35
+     |
+1687 |     fn use_battle_item(&mut self, dex: &Pokedex, slot: usize, name: &str) {
+     |                                   ^^^ help: if this is intentional, prefix it with an underscore: `_dex`
+
+warning: unused variable: `hp`
+    --> crates/firered-app/src/double_battle.rs:5789:36
+     |
+5789 |                     let (lvl, exp, hp, max_hp) = {
+     |                                    ^^ help: if this is intentional, prefix it with an underscore: `_hp`
+
+warning: unused variable: `ink`
+    --> crates/firered-app/src/game.rs:9163:13
+     |
+9163 |         let ink = Rgba::rgb(0x58, 0x58, 0x58);
+     |             ^^^ help: if this is intentional, prefix it with an underscore: `_ink`
+
+warning: unreachable pattern
+     --> crates/firered-app/src/game.rs:24668:13
+      |
+24653 |             "CountPartyNonEggMons" => self.party.iter().filter(|m| !m.is_egg).count() as u16,
+      |             ---------------------- matches all the relevant values
+...
+24668 |             "CountPartyNonEggMons" => self.party.iter().filter(|m| !m.is_egg).count() as u16,
+      |             ^^^^^^^^^^^^^^^^^^^^^^ no value can reach this
+      |
+      = note: `#[warn(unreachable_patterns)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `defeated`
+     --> crates/firered-app/src/game.rs:28226:13
+      |
+28226 |             defeated,
+      |             ^^^^^^^^ help: try ignoring the field: `defeated: _`
+
+warning: unused variable: `hof_clears`
+     --> crates/firered-app/src/game.rs:28231:13
+      |
+28231 |             hof_clears,
+      |             ^^^^^^^^^^ help: try ignoring the field: `hof_clears: _`
+
+warning: unused variable: `data_transition`
+     --> crates/firered-app/src/game.rs:28555:13
+      |
+28555 |         let data_transition = self.run_map_script_now(map_name, "on_transition");
+      |             ^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_data_transition`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:29967:17
+      |
+29967 |             let mut add = |m: &firered_data::GameMap, keys: &mut Vec<String>| {
+      |                 ----^^^
+      |                 |
+      |                 help: remove this `mut`
+      |
+      = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `pen_y` is never read
+     --> crates/firered-app/src/game.rs:31084:25
+      |
+31084 |         let mut pen_y = 1 - d.scroll_px;
+      |                         ^^^^^^^^^^^^^^^
+      |
+      = help: maybe it is overwritten before being read?
+      = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: unreachable pattern
+     --> crates/firered-app/src/game.rs:68895:31
+      |
+68893 | ...                   | crate::battle::MenuAction::BagGive(_)
+      |                         ------------------------------------- matches all the relevant values
+68894 | ...                   | crate::battle::MenuAction::BagRegister(_, _)
+68895 | ...                   | crate::battle::MenuAction::BagGive(_)
+      |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no value can reach this
+
+warning: unused variable: `trainer_name`
+     --> crates/firered-app/src/game.rs:68004:21
+      |
+68004 |                 let trainer_name = b.trainer_name.clone();
+      |                     ^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_trainer_name`
+
+warning: unused variable: `trainer_last_level`
+     --> crates/firered-app/src/game.rs:68005:21
+      |
+68005 |                 let trainer_last_level = b.trainer_last_level;
+      |                     ^^^^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_trainer_last_level`
+
+warning: unused variable: `vars`
+     --> crates/firered-app/src/game.rs:73529:5
+      |
+73529 |     vars: &firered_data::vars::VarStore,
+      |     ^^^^ help: if this is intentional, prefix it with an underscore: `_vars`
+
+warning: unused variable: `y`
+    --> crates/firered-app/src/move_anim.rs:1663:17
+     |
+1663 |                 y,
+     |                 ^ help: try ignoring the field: `y: _`
+
+warning: unused variable: `personality`
+   --> crates/firered-app/src/party_menu.rs:483:19
+    |
+483 |     for (species, personality, x, y, frame) in sprite_layer {
+    |                   ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_personality`
+
+warning: type `DexRegistration` is more private than the item `DexInfo::screen`
+     --> crates/firered-app/src/battle.rs:16816:5
+      |
+16816 |     pub screen: DexRegistration,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `DexInfo::screen` is reachable at visibility `pub`
+      |
+note: but type `DexRegistration` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/battle.rs:16686:1
+      |
+16686 | pub(crate) struct DexRegistration {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `PartyPick` is more private than the item `battle::MenuAction::PartyPickChosen::0`
+     --> crates/firered-app/src/battle.rs:19505:21
+      |
+19505 |     PartyPickChosen(PartyPick, usize),
+      |                     ^^^^^^^^^ field `battle::MenuAction::PartyPickChosen::0` is reachable at visibility `pub`
+      |
+note: but type `PartyPick` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/battle.rs:19520:1
+      |
+19520 | pub(crate) enum PartyPick {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `NameEntry` is more private than the item `EggHatchScene::name_entry`
+    --> crates/firered-app/src/game.rs:849:5
+     |
+ 849 |     pub name_entry: Option<NameEntry>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `EggHatchScene::name_entry` is reachable at visibility `pub`
+     |
+note: but type `NameEntry` is only usable at visibility `pub(crate)`
+    --> crates/firered-app/src/game.rs:7193:1
+     |
+7193 | pub(crate) struct NameEntry {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `ChoiceAction` is more private than the item `CutsceneStep::Ask::1`
+     --> crates/firered-app/src/game.rs:11072:17
+      |
+11072 |     Ask(String, ChoiceAction),
+      |                 ^^^^^^^^^^^^ field `CutsceneStep::Ask::1` is reachable at visibility `pub(crate)`
+      |
+note: but type `ChoiceAction` is only usable at visibility `pub(self)`
+     --> crates/firered-app/src/game.rs:11145:1
+      |
+11145 | enum ChoiceAction {
+      | ^^^^^^^^^^^^^^^^^
+
+warning: type `PcMenu` is more private than the item `FireRedGame::pc_menu`
+     --> crates/firered-app/src/game.rs:12215:5
+      |
+12215 |     pub pc_menu: Option<PcMenu>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `FireRedGame::pc_menu` is reachable at visibility `pub`
+      |
+note: but type `PcMenu` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:3029:1
+      |
+ 3029 | pub(crate) struct PcMenu {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `PrizeMenu` is more private than the item `FireRedGame::prize_menu`
+     --> crates/firered-app/src/game.rs:12222:5
+      |
+12222 |     pub prize_menu: Option<PrizeMenu>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `FireRedGame::prize_menu` is reachable at visibility `pub`
+      |
+note: but type `PrizeMenu` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:10024:1
+      |
+10024 | pub(crate) struct PrizeMenu {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `CoinCounter` is more private than the item `FireRedGame::coin_counter`
+     --> crates/firered-app/src/game.rs:12224:5
+      |
+12224 |     pub coin_counter: Option<CoinCounter>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `FireRedGame::coin_counter` is reachable at visibility `pub`
+      |
+note: but type `CoinCounter` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:10468:1
+      |
+10468 | pub(crate) struct CoinCounter {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `VendingMachine` is more private than the item `FireRedGame::vending`
+     --> crates/firered-app/src/game.rs:12226:5
+      |
+12226 |     pub vending: Option<VendingMachine>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `FireRedGame::vending` is reachable at visibility `pub`
+      |
+note: but type `VendingMachine` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:10203:1
+      |
+10203 | pub(crate) struct VendingMachine {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `MovementTask` is more private than the item `FireRedGame::movements`
+     --> crates/firered-app/src/game.rs:12231:5
+      |
+12231 |     pub movements: Vec<MovementTask>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `FireRedGame::movements` is reachable at visibility `pub`
+      |
+note: but type `MovementTask` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:10580:1
+      |
+10580 | pub(crate) struct MovementTask {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `Cutscene` is more private than the item `FireRedGame::cutscene`
+     --> crates/firered-app/src/game.rs:12251:5
+      |
+12251 |     pub cutscene: Option<Cutscene>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `FireRedGame::cutscene` is reachable at visibility `pub`
+      |
+note: but type `Cutscene` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:11111:1
+      |
+11111 | pub(crate) struct Cutscene {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `LedgeHop` is more private than the item `FireRedGame::ledge_hop`
+     --> crates/firered-app/src/game.rs:12263:5
+      |
+12263 |     pub ledge_hop: Option<LedgeHop>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `FireRedGame::ledge_hop` is reachable at visibility `pub`
+      |
+note: but type `LedgeHop` is only usable at visibility `pub(self)`
+     --> crates/firered-app/src/game.rs:73405:1
+      |
+73405 | struct LedgeHop {
+      | ^^^^^^^^^^^^^^^
+
+warning: type `SceneDoor` is more private than the item `FireRedGame::scene_door`
+     --> crates/firered-app/src/game.rs:12265:5
+      |
+12265 |     pub scene_door: Option<SceneDoor>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `FireRedGame::scene_door` is reachable at visibility `pub`
+      |
+note: but type `SceneDoor` is only usable at visibility `pub(self)`
+     --> crates/firered-app/src/game.rs:73366:1
+      |
+73366 | struct SceneDoor {
+      | ^^^^^^^^^^^^^^^^
+
+warning: type `ScriptMultichoice` is more private than the item `FireRedGame::multichoice`
+     --> crates/firered-app/src/game.rs:12303:5
+      |
+12303 |     pub multichoice: Option<ScriptMultichoice>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `FireRedGame::multichoice` is reachable at visibility `pub`
+      |
+note: but type `ScriptMultichoice` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:9198:1
+      |
+ 9198 | pub(crate) struct ScriptMultichoice {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `ThirstyGirl` is more private than the item `FireRedGame::thirsty_girl`
+     --> crates/firered-app/src/game.rs:12363:5
+      |
+12363 |     pub thirsty_girl: Option<ThirstyGirl>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `FireRedGame::thirsty_girl` is reachable at visibility `pub`
+      |
+note: but type `ThirstyGirl` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:10323:1
+      |
+10323 | pub(crate) struct ThirstyGirl {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `PouchMenu` is more private than the item `FireRedGame::pouch`
+     --> crates/firered-app/src/game.rs:12372:5
+      |
+12372 |     pub pouch: Option<PouchMenu>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `FireRedGame::pouch` is reachable at visibility `pub`
+      |
+note: but type `PouchMenu` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:9575:1
+      |
+ 9575 | pub(crate) struct PouchMenu {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `MailView` is more private than the item `FireRedGame::mail_view`
+     --> crates/firered-app/src/game.rs:12374:5
+      |
+12374 |     pub mail_view: Option<MailView>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `FireRedGame::mail_view` is reachable at visibility `pub`
+      |
+note: but type `MailView` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:9442:1
+      |
+ 9442 | pub(crate) struct MailView {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `MailWrite` is more private than the item `FireRedGame::easy_chat`
+     --> crates/firered-app/src/game.rs:12376:5
+      |
+12376 |     pub easy_chat: Option<MailWrite>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `FireRedGame::easy_chat` is reachable at visibility `pub`
+      |
+note: but type `MailWrite` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:9561:1
+      |
+ 9561 | pub(crate) struct MailWrite {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `CreditsScreen` is more private than the item `FireRedGame::credits`
+     --> crates/firered-app/src/game.rs:12389:5
+      |
+12389 |     pub credits: Option<CreditsScreen>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `FireRedGame::credits` is reachable at visibility `pub`
+      |
+note: but type `CreditsScreen` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:4873:1
+      |
+ 4873 | pub(crate) struct CreditsScreen {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `DiplomaScreen` is more private than the item `FireRedGame::diploma`
+     --> crates/firered-app/src/game.rs:12443:5
+      |
+12443 |     pub diploma: Option<DiplomaScreen>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `FireRedGame::diploma` is reachable at visibility `pub`
+      |
+note: but type `DiplomaScreen` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:5070:1
+      |
+ 5070 | pub(crate) struct DiplomaScreen {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `ElevatorMenu` is more private than the item `FireRedGame::elevator_menu`
+     --> crates/firered-app/src/game.rs:12446:5
+      |
+12446 |     pub elevator_menu: Option<ElevatorMenu>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `FireRedGame::elevator_menu` is reachable at visibility `pub`
+      |
+note: but type `ElevatorMenu` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:8275:1
+      |
+ 8275 | pub(crate) struct ElevatorMenu {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `NameEntry` is more private than the item `FireRedGame::name_entry`
+     --> crates/firered-app/src/game.rs:12488:5
+      |
+12488 |     pub name_entry: Option<NameEntry>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `FireRedGame::name_entry` is reachable at visibility `pub`
+      |
+note: but type `NameEntry` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:7193:1
+      |
+ 7193 | pub(crate) struct NameEntry {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `IntroScene` is more private than the item `FireRedGame::intro`
+     --> crates/firered-app/src/game.rs:12499:5
+      |
+12499 |     pub intro: Option<IntroScene>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `FireRedGame::intro` is reachable at visibility `pub`
+      |
+note: but type `IntroScene` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:5326:1
+      |
+ 5326 | pub(crate) struct IntroScene {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `ShopMenu` is more private than the item `FireRedGame::shop`
+     --> crates/firered-app/src/game.rs:12643:5
+      |
+12643 |     pub shop: Option<ShopMenu>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^ field `FireRedGame::shop` is reachable at visibility `pub`
+      |
+note: but type `ShopMenu` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:8368:1
+      |
+ 8368 | pub(crate) struct ShopMenu {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `HwFade` is more private than the item `MoveAnim::hw_fade`
+    --> crates/firered-app/src/move_anim.rs:2542:5
+     |
+2542 |     pub hw_fade: Option<HwFade>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `MoveAnim::hw_fade` is reachable at visibility `pub`
+     |
+note: but type `HwFade` is only usable at visibility `pub(self)`
+    --> crates/firered-app/src/move_anim.rs:614:1
+     |
+ 614 | struct HwFade {
+     | ^^^^^^^^^^^^^
+
+warning: function `terrain_column` is never used
+    --> crates/firered-app/src/battle.rs:1916:4
+     |
+1916 | fn terrain_column(margin: i32, width: usize, x: i32, dx: i32) -> usize {
+     |    ^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `pp_restored_note` is never read
+    --> crates/firered-app/src/battle.rs:2400:5
+     |
+1920 | pub struct Battle {
+     |            ------ field in this struct
+...
+2400 |     pp_restored_note: Option<String>,
+     |     ^^^^^^^^^^^^^^^^
+
+warning: method `player_hp_shown` is never used
+     --> crates/firered-app/src/battle.rs:13165:8
+      |
+ 2531 | impl Battle {
+      | ----------- method in this implementation
+...
+13165 |     fn player_hp_shown(&self) -> u16 {
+      |        ^^^^^^^^^^^^^^^
+
+warning: function `blend_toward_white` is never used
+     --> crates/firered-app/src/battle.rs:16985:4
+      |
+16985 | fn blend_toward_white(fb: &mut FrameBuffer, y: u8) {
+      |    ^^^^^^^^^^^^^^^^^^
+
+warning: function `blend_toward_black` is never used
+     --> crates/firered-app/src/battle.rs:17007:4
+      |
+17007 | fn blend_toward_black(fb: &mut FrameBuffer, y: u8) {
+      |    ^^^^^^^^^^^^^^^^^^
+
+warning: field `types` is never read
+     --> crates/firered-app/src/battle.rs:17552:9
+      |
+17548 | pub(crate) struct DexAreaPage<'a> {
+      |                   ----------- field in this struct
+...
+17552 |     pub types: &'a [String],
+      |         ^^^^^
+
+warning: constant `BERRY_POUCH_ICON` is never used
+     --> crates/firered-app/src/battle.rs:18283:18
+      |
+18283 | pub(crate) const BERRY_POUCH_ICON: (i32, i32) = (8, 131);
+      |                  ^^^^^^^^^^^^^^^^
+
+warning: function `obj_affine_matrix` is never used
+     --> crates/firered-app/src/battle.rs:33217:4
+      |
+33217 | fn obj_affine_matrix(rot: u16) -> (i32, i32, i32, i32) {
+      |    ^^^^^^^^^^^^^^^^^
+
+warning: associated function `plain` is never used
+   --> crates/firered-app/src/berry_pouch.rs:107:8
+    |
+105 | impl<'a> PouchScreen<'a> {
+    | ------------------------ associated function in this implementation
+106 |     /// The plain list screen (the module's own tests build it directly).
+107 |     fn plain(rows: &'a [(String, u16)], cursor: usize) -> Self {
+    |        ^^^^^
+
+warning: constant `SCENE3_ENTRANCE_WHITE` is never used
+    --> crates/firered-app/src/boot.rs:1563:7
+     |
+1563 | const SCENE3_ENTRANCE_WHITE: u32 = 3;
+     |       ^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `SCENE3_RECOIL_SLIDE` is never used
+    --> crates/firered-app/src/boot.rs:1607:7
+     |
+1607 | const SCENE3_RECOIL_SLIDE: u32 = 13;
+     |       ^^^^^^^^^^^^^^^^^^^
+
+warning: method `speed` is never used
+   --> crates/firered-app/src/double_battle.rs:322:8
+    |
+252 | impl DoubleBattler {
+    | ------------------ method in this implementation
+...
+322 |     fn speed(&self) -> u32 {
+    |        ^^^^^
+
+warning: function `blit_mon_blend` is never used
+    --> crates/firered-app/src/double_battle.rs:7538:4
+     |
+7538 | fn blit_mon_blend(fb: &mut FrameBuffer, art: &[u8], size: i32, ox: i32, oy: i32, blend: u32) {
+     |    ^^^^^^^^^^^^^^
+
+warning: method `next_random` is never used
+   --> crates/firered-app/src/evolution.rs:652:8
+    |
+650 | impl Anim {
+    | --------- method in this implementation
+651 |     /// `Random()` (src/random.c): the GBA LCG, its high half handed out.
+652 |     fn next_random(&mut self) -> u32 {
+    |        ^^^^^^^^^^^
+
+warning: method `fade_colour` is never used
+   --> crates/firered-app/src/game.rs:691:8
+    |
+616 | impl EvolutionScene {
+    | ------------------- method in this implementation
+...
+691 |     fn fade_colour(&self, c: Rgba, palette: u8, obj: bool) -> Rgba {
+    |        ^^^^^^^^^^^
+
+warning: function `blend_screen` is never used
+    --> crates/firered-app/src/game.rs:1439:4
+     |
+1439 | fn blend_screen(fb: &mut FrameBuffer, screen: &[u8], weight: u32) {
+     |    ^^^^^^^^^^^^
+
+warning: associated constant `INPUT` is never used
+    --> crates/firered-app/src/game.rs:5555:11
+     |
+5547 | impl GuideFlip {
+     | -------------- associated constant in this implementation
+...
+5555 |     const INPUT: u32 = 47;
+     |           ^^^^^
+
+warning: associated constant `PRINT` is never used
+    --> crates/firered-app/src/game.rs:5710:11
+     |
+5698 | impl PikaExit {
+     | ------------- associated constant in this implementation
+...
+5710 |     const PRINT: u32 = 289;
+     |           ^^^^^
+
+warning: variants `Wait` and `Place` are never constructed
+     --> crates/firered-app/src/game.rs:11068:5
+      |
+11060 | pub(crate) enum CutsceneStep {
+      |                 ------------ variants in this enum
+...
+11068 |     Wait(Option<String>),
+      |     ^^^^
+...
+11107 |     Place { who: String, x: i32, y: i32, facing: Direction },
+      |     ^^^^^
+
+warning: variant `PlaySlots` is never constructed
+     --> crates/firered-app/src/game.rs:11175:5
+      |
+11145 | enum ChoiceAction {
+      |      ------------ variant in this enum
+...
+11175 |     PlaySlots,
+      |     ^^^^^^^^^
+
+warning: methods `colors_at` and `waiting_press` are never used
+     --> crates/firered-app/src/game.rs:11472:8
+      |
+11373 | impl Dialogue {
+      | ------------- methods in this implementation
+...
+11472 |     fn colors_at(&self, base: (u8, u8), at: usize) -> (u8, u8) {
+      |        ^^^^^^^^^
+...
+11558 |     fn waiting_press(&self) -> bool {
+      |        ^^^^^^^^^^^^^
+
+warning: associated items `learn_cut`, `open_dex_entry`, `vermilion_solved`, `apply_exp`, and `NEW_GAME_HIDDEN` are never used
+     --> crates/firered-app/src/game.rs:14355:8
+      |
+12681 | impl FireRedGame {
+      | ---------------- associated items in this implementation
+...
+14355 |     fn learn_cut(&mut self) {
+      |        ^^^^^^^^^
+...
+15051 |     fn open_dex_entry(&mut self, species: &str) {
+      |        ^^^^^^^^^^^^^^
+...
+21906 |     fn vermilion_solved(&self) -> bool {
+      |        ^^^^^^^^^^^^^^^^
+...
+27206 |     fn apply_exp(
+      |        ^^^^^^^^^
+...
+28029 |     const NEW_GAME_HIDDEN: &'static [&'static str] = &[
+      |           ^^^^^^^^^^^^^^^
+
+warning: function `init_keys` is never used
+     --> crates/firered-app/src/game.rs:67223:15
+      |
+67223 | pub(crate) fn init_keys() {
+      |               ^^^^^^^^^
+
+warning: enum `FallPhase` is never used
+     --> crates/firered-app/src/game.rs:73139:17
+      |
+73139 | pub(crate) enum FallPhase {
+      |                 ^^^^^^^^^
+
+warning: function `fall_phase` is never used
+     --> crates/firered-app/src/game.rs:73148:15
+      |
+73148 | pub(crate) fn fall_phase(frame: u32) -> FallPhase {
+      |               ^^^^^^^^^^
+
+warning: variant `Cue` is never constructed
+     --> crates/firered-app/src/game.rs:73281:5
+      |
+73267 | enum ScriptWait {
+      |      ---------- variant in this enum
+...
+73281 |     Cue,
+      |     ^^^
+      |
+      = note: `ScriptWait` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: function `draw_latin_text` is never used
+     --> crates/firered-app/src/game.rs:73441:4
+      |
+73441 | fn draw_latin_text(fb: &mut FrameBuffer, text: &str, x: i32, y: i32) {
+      |    ^^^^^^^^^^^^^^^
+
+warning: constant `VERMILION_ROM_SOLVED_FLAG` is never used
+     --> crates/firered-app/src/game.rs:73487:7
+      |
+73487 | const VERMILION_ROM_SOLVED_FLAG: &str = "FLAG_FOUND_BOTH_VERMILION_GYM_SWITCHES";
+      |       ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `DOUBLE_CRY_ROAR` is never used
+  --> crates/firered-app/src/move_anim.rs:71:7
+   |
+71 | const DOUBLE_CRY_ROAR: i32 = 2;
+   |       ^^^^^^^^^^^^^^^
+
+warning: field `default_lifetime` is never read
+   --> crates/firered-app/src/move_anim.rs:400:5
+    |
+377 | pub struct AnimSprite {
+    |            ---------- field in this struct
+...
+400 |     default_lifetime: bool,
+    |     ^^^^^^^^^^^^^^^^
+    |
+    = note: `AnimSprite` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: fields `lifetime`, `name`, and `default_lifetime` are never read
+    --> crates/firered-app/src/move_anim.rs:2474:5
+     |
+2471 | struct LiveTask {
+     |        -------- fields in this struct
+...
+2474 |     lifetime: u32,
+     |     ^^^^^^^^
+2475 |     /// The `createvisualtask` symbol this task came from.
+2476 |     name: String,
+     |     ^^^^
+2477 |     /// Its lifetime came from the declared fallback constant.
+2478 |     default_lifetime: bool,
+     |     ^^^^^^^^^^^^^^^^
+
+warning: `firered-app` (lib) generated 79 warnings (run `cargo fix --lib -p firered-app` to apply 19 suggestions)
+warning: variable does not need to be mutable
+   --> crates/firered-app/src/main.rs:762:17
+    |
+762 |             let mut ts = TitleScreen::new(game);
+    |                 ----^^
+    |                 |
+    |                 help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: `firered-app` (bin "firered-app") generated 1 warning (run `cargo fix --bin "firered-app" -p firered-app` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 16.63s
+[compare] bedroom: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_guide_handoff: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[calibration] running...
+Report: /tmp/m904-oracle4/report.json
+EXIT=0

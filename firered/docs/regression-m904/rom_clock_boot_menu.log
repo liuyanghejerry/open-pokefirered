@@ -1,0 +1,163 @@
+wait 1750 -> f=1751
+tap a -> f=1753
+wait 133 -> f=1886
+f=1887 main=0 | none | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1874 ime=1 ie=0005 dispstat=9629 dispcnt=9F40 ie2=0001
+f=1888 main=0 | none | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1875 ime=1 ie=0005 dispstat=9629 dispcnt=9F40 ie2=0001
+f=1889 main=0 | none | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1876 ime=1 ie=0005 dispstat=9629 dispcnt=9F40 ie2=0001
+f=1890 main=0 | none | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1877 ime=1 ie=0005 dispstat=9629 dispcnt=0000 ie2=0001
+f=1891 main=0 | none | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1878 ime=1 ie=0005 dispstat=9629 dispcnt=3040 ie2=0001
+f=1892 main=0 | none | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1879 ime=1 ie=0005 dispstat=9629 dispcnt=3040 ie2=0001
+f=1893 main=0 | none | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1880 ime=1 ie=0005 dispstat=9629 dispcnt=3040 ie2=0001
+f=1894 main=0 | none | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1881 ime=1 ie=0005 dispstat=9629 dispcnt=3040 ie2=0001
+f=1895 main=1 | none | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1882 ime=1 ie=0005 dispstat=9629 dispcnt=3040 ie2=0001
+f=1896 main=2 | none | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1883 ime=1 ie=0005 dispstat=9629 dispcnt=3040 ie2=0001
+f=1897 main=3 | none | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1884 ime=1 ie=0005 dispstat=9629 dispcnt=3040 ie2=0001
+f=1898 main=4 | none | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1885 ime=1 ie=0005 dispstat=9629 dispcnt=3040 ie2=0001
+f=1899 main=5 | none | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1886 ime=1 ie=0005 dispstat=9629 dispcnt=3040 ie2=0001
+f=1900 main=6 | none | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1887 ime=1 ie=0005 dispstat=9629 dispcnt=3040 ie2=0001
+f=1901 main=7 | none | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1888 ime=1 ie=0005 dispstat=9629 dispcnt=3040 ie2=0001
+f=1902 main=7 | none | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1889 ime=1 ie=0005 dispstat=9629 dispcnt=3040 ie2=0001
+f=1903 main=7 | none | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1890 ime=1 ie=0005 dispstat=9629 dispcnt=3040 ie2=0001
+f=1904 main=7 | none | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1891 ime=1 ie=0005 dispstat=9629 dispcnt=3040 ie2=0001
+f=1905 main=7 | none | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1892 ime=1 ie=0005 dispstat=9629 dispcnt=3040 ie2=0001
+f=1906 main=7 | 14 x=233  y=153  y2=0  d0=8  d1=0  cb=080062B1 oam=(0,0) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1893 ime=1 ie=0005 dispstat=9629 dispcnt=3040 ie2=0001
+f=1907 main=8 | 14 x=233  y=153  y2=0  d0=7  d1=0  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1894 ime=1 ie=0005 dispstat=9629 dispcnt=3040 ie2=0001
+f=1908 main=9 | 14 x=233  y=153  y2=0  d0=6  d1=0  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1895 ime=1 ie=0005 dispstat=9629 dispcnt=3040 ie2=0001
+f=1909 main=10 | 14 x=233  y=153  y2=0  d0=5  d1=0  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1896 ime=1 ie=0005 dispstat=9629 dispcnt=3040 ie2=0001
+f=1910 main=0 | 14 x=233  y=153  y2=0  d0=4  d1=0  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1897 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1911 main=0 | 14 x=233  y=153  y2=0  d0=3  d1=0  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1898 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1912 main=0 | 14 x=233  y=153  y2=0  d0=2  d1=0  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1899 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1913 main=0 | 14 x=233  y=153  y2=0  d0=1  d1=0  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1900 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1914 main=0 | 14 x=233  y=153  y2=0  d0=0  d1=0  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1901 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1915 main=0 | 14 x=233  y=153  y2=0  d0=8  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1902 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1916 main=0 | 14 x=233  y=153  y2=0  d0=7  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1903 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1917 main=0 | 14 x=233  y=153  y2=0  d0=6  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1904 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1918 main=0 | 14 x=233  y=153  y2=0  d0=5  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1905 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1919 main=0 | 14 x=233  y=153  y2=0  d0=4  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1906 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1920 main=0 | 14 x=233  y=153  y2=0  d0=3  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1907 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1921 main=0 | 14 x=233  y=153  y2=0  d0=2  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1908 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1922 main=0 | 14 x=233  y=153  y2=0  d0=1  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1909 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1923 main=0 | 14 x=233  y=153  y2=0  d0=0  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1910 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1924 main=0 | 14 x=233  y=153  y2=1  d0=8  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1911 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1925 main=0 | 14 x=233  y=153  y2=1  d0=7  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1912 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1926 main=0 | 14 x=233  y=153  y2=1  d0=6  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1913 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1927 main=0 | 14 x=233  y=153  y2=1  d0=5  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1914 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1928 main=0 | 14 x=233  y=153  y2=1  d0=4  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1915 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1929 main=0 | 14 x=233  y=153  y2=1  d0=3  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1916 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1930 main=0 | 14 x=233  y=153  y2=1  d0=2  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1917 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1931 main=0 | 14 x=233  y=153  y2=1  d0=1  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1918 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1932 main=0 | 14 x=233  y=153  y2=1  d0=0  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1919 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1933 main=0 | 14 x=233  y=153  y2=2  d0=8  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1920 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1934 main=0 | 14 x=233  y=153  y2=2  d0=7  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1921 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1935 main=0 | 14 x=233  y=153  y2=2  d0=6  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1922 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1936 main=0 | 14 x=233  y=153  y2=2  d0=5  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1923 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1937 main=0 | 14 x=233  y=153  y2=2  d0=4  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1924 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1938 main=0 | 14 x=233  y=153  y2=2  d0=3  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1925 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1939 main=0 | 14 x=233  y=153  y2=2  d0=2  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1926 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1940 main=0 | 14 x=233  y=153  y2=2  d0=1  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1927 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1941 main=0 | 14 x=233  y=153  y2=2  d0=0  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1928 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1942 main=0 | 14 x=233  y=153  y2=1  d0=8  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1929 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1943 main=0 | 14 x=233  y=153  y2=1  d0=7  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1930 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1944 main=0 | 14 x=233  y=153  y2=1  d0=6  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1931 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1945 main=0 | 14 x=233  y=153  y2=1  d0=5  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1932 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1946 main=0 | 14 x=233  y=153  y2=1  d0=4  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1933 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1947 main=0 | 14 x=233  y=153  y2=1  d0=3  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1934 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1948 main=0 | 14 x=233  y=153  y2=1  d0=2  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1935 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1949 main=0 | 14 x=233  y=153  y2=1  d0=1  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1936 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1950 main=0 | 14 x=233  y=153  y2=1  d0=0  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1937 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1951 main=0 | 14 x=233  y=153  y2=0  d0=8  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1938 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1952 main=0 | 14 x=233  y=153  y2=0  d0=7  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1939 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1953 main=0 | 14 x=233  y=153  y2=0  d0=6  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1940 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1954 main=0 | 14 x=233  y=153  y2=0  d0=5  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1941 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1955 main=0 | 14 x=233  y=153  y2=0  d0=4  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1942 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1956 main=0 | 14 x=233  y=153  y2=0  d0=3  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1943 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1957 main=0 | 14 x=233  y=153  y2=0  d0=2  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1944 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1958 main=0 | 14 x=233  y=153  y2=0  d0=1  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1945 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1959 main=0 | 14 x=233  y=153  y2=0  d0=0  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1946 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1960 main=0 | 14 x=233  y=153  y2=1  d0=8  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1947 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1961 main=0 | 14 x=233  y=153  y2=1  d0=7  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1948 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1962 main=0 | 14 x=233  y=153  y2=1  d0=6  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1949 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1963 main=0 | 14 x=233  y=153  y2=1  d0=5  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1950 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1964 main=0 | 14 x=233  y=153  y2=1  d0=4  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1951 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1965 main=0 | 14 x=233  y=153  y2=1  d0=3  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1952 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1966 main=0 | 14 x=233  y=153  y2=1  d0=2  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1953 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1967 main=0 | 14 x=233  y=153  y2=1  d0=1  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1954 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1968 main=0 | 14 x=233  y=153  y2=1  d0=0  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1955 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1969 main=0 | 14 x=233  y=153  y2=2  d0=8  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1956 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1970 main=0 | 14 x=233  y=153  y2=2  d0=7  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1957 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1971 main=0 | 14 x=233  y=153  y2=2  d0=6  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1958 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1972 main=0 | 14 x=233  y=153  y2=2  d0=5  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1959 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1973 main=0 | 14 x=233  y=153  y2=2  d0=4  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1960 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1974 main=0 | 14 x=233  y=153  y2=2  d0=3  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1961 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1975 main=0 | 14 x=233  y=153  y2=2  d0=2  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1962 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1976 main=0 | 14 x=233  y=153  y2=2  d0=1  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1963 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1977 main=0 | 14 x=233  y=153  y2=2  d0=0  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1964 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1978 main=0 | 14 x=233  y=153  y2=1  d0=8  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1965 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1979 main=0 | 14 x=233  y=153  y2=1  d0=7  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1966 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1980 main=0 | 14 x=233  y=153  y2=1  d0=6  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1967 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1981 main=0 | 14 x=233  y=153  y2=1  d0=5  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1968 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1982 main=0 | 14 x=233  y=153  y2=1  d0=4  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1969 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1983 main=0 | 14 x=233  y=153  y2=1  d0=3  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1970 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1984 main=0 | 14 x=233  y=153  y2=1  d0=2  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1971 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1985 main=0 | 14 x=233  y=153  y2=1  d0=1  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1972 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1986 main=0 | 14 x=233  y=153  y2=1  d0=0  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1973 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1987 main=0 | 14 x=233  y=153  y2=0  d0=8  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1974 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1988 main=0 | 14 x=233  y=153  y2=0  d0=7  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1975 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1989 main=0 | 14 x=233  y=153  y2=0  d0=6  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1976 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1990 main=0 | 14 x=233  y=153  y2=0  d0=5  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1977 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1991 main=0 | 14 x=233  y=153  y2=0  d0=4  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1978 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1992 main=0 | 14 x=233  y=153  y2=0  d0=3  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1979 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1993 main=0 | 14 x=233  y=153  y2=0  d0=2  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1980 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1994 main=0 | 14 x=233  y=153  y2=0  d0=1  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1981 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1995 main=0 | 14 x=233  y=153  y2=0  d0=0  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1982 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1996 main=0 | 14 x=233  y=153  y2=1  d0=8  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1983 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1997 main=0 | 14 x=233  y=153  y2=1  d0=7  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1984 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1998 main=0 | 14 x=233  y=153  y2=1  d0=6  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1985 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=1999 main=0 | 14 x=233  y=153  y2=1  d0=5  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1986 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2000 main=0 | 14 x=233  y=153  y2=1  d0=4  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1987 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2001 main=0 | 14 x=233  y=153  y2=1  d0=3  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1988 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2002 main=0 | 14 x=233  y=153  y2=1  d0=2  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1989 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2003 main=0 | 14 x=233  y=153  y2=1  d0=1  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1990 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2004 main=0 | 14 x=233  y=153  y2=1  d0=0  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1991 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2005 main=0 | 14 x=233  y=153  y2=2  d0=8  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1992 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2006 main=0 | 14 x=233  y=153  y2=2  d0=7  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1993 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2007 main=0 | 14 x=233  y=153  y2=2  d0=6  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1994 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2008 main=0 | 14 x=233  y=153  y2=2  d0=5  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1995 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2009 main=0 | 14 x=233  y=153  y2=2  d0=4  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1996 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2010 main=0 | 14 x=233  y=153  y2=2  d0=3  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1997 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2011 main=0 | 14 x=233  y=153  y2=2  d0=2  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1998 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2012 main=0 | 14 x=233  y=153  y2=2  d0=1  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=1999 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2013 main=0 | 14 x=233  y=153  y2=2  d0=0  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2000 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2014 main=0 | 14 x=233  y=153  y2=1  d0=8  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2001 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2015 main=0 | 14 x=233  y=153  y2=1  d0=7  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2002 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2016 main=0 | 14 x=233  y=153  y2=1  d0=6  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2003 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2017 main=0 | 14 x=233  y=153  y2=1  d0=5  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2004 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2018 main=0 | 14 x=233  y=153  y2=1  d0=4  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2005 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2019 main=0 | 14 x=233  y=153  y2=1  d0=3  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2006 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2020 main=0 | 14 x=233  y=153  y2=1  d0=2  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2007 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2021 main=0 | 14 x=233  y=153  y2=1  d0=1  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2008 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2022 main=0 | 14 x=233  y=153  y2=1  d0=0  d1=0  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2009 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2023 main=0 | 14 x=233  y=153  y2=0  d0=8  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2010 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2024 main=0 | 14 x=233  y=153  y2=0  d0=7  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2011 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2025 main=0 | 14 x=233  y=153  y2=0  d0=6  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2012 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2026 main=0 | 14 x=233  y=153  y2=0  d0=5  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2013 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2027 main=0 | 14 x=233  y=153  y2=0  d0=4  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2014 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2028 main=0 | 14 x=233  y=153  y2=0  d0=3  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2015 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2029 main=0 | 14 x=233  y=153  y2=0  d0=2  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2016 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2030 main=0 | 14 x=233  y=153  y2=0  d0=1  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2017 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2031 main=0 | 14 x=233  y=153  y2=0  d0=0  d1=1  cb=080062B1 oam=(225,145) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2018 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2032 main=0 | 14 x=233  y=153  y2=1  d0=8  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2019 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2033 main=0 | 14 x=233  y=153  y2=1  d0=7  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2020 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2034 main=0 | 14 x=233  y=153  y2=1  d0=6  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2021 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2035 main=0 | 14 x=233  y=153  y2=1  d0=5  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2022 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2036 main=0 | 14 x=233  y=153  y2=1  d0=4  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2023 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2037 main=0 | 14 x=233  y=153  y2=1  d0=3  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2024 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2038 main=0 | 14 x=233  y=153  y2=1  d0=2  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2025 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2039 main=0 | 14 x=233  y=153  y2=1  d0=1  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2026 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2040 main=0 | 14 x=233  y=153  y2=1  d0=0  d1=2  cb=080062B1 oam=(225,146) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2027 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2041 main=0 | 14 x=233  y=153  y2=2  d0=8  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2028 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2042 main=0 | 14 x=233  y=153  y2=2  d0=7  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2029 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2043 main=0 | 14 x=233  y=153  y2=2  d0=6  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2030 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2044 main=0 | 14 x=233  y=153  y2=2  d0=5  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2031 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2045 main=0 | 14 x=233  y=153  y2=2  d0=4  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2032 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001
+f=2046 main=0 | 14 x=233  y=153  y2=2  d0=3  d1=3  cb=080062B1 oam=(225,147) | sb2=0202557C vb=0 s=0 | repeat=40 vbc=2033 ime=1 ie=0005 dispstat=9629 dispcnt=1341 ie2=0001

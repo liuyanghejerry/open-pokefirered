@@ -1,0 +1,14 @@
+[setup] driving the ROM new-game intro + the Oak-lab chain (one-time, ~30s)...
+[setup] done, stability diff 0px
+[intro_handoff] port phase at capture 0: pika_frames=116 body=16 eyes=0
+[compare] bedroom: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_guide_turn: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_guide_handoff: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_handoff: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_typing: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_pikachu: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_gender: 0.0156% (6px) offset=[0, 0] bbox=[145, 75, 151, 85] -> pass
+[compare] intro_oak: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[calibration] running...
+Report: /tmp/m904-oracle3/report.json
+EXIT=0
