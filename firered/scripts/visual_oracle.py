@@ -87,6 +87,19 @@ Scenes (stable, NPC-free):
       the second line landed three frames early. The scene is exact (no 0.5 %
       verdict) and keeps the party tray's own ball/bar rows out of the count
       (see SCENE_EXCLUDE): docs/regression-m898.
+  field_typing_nl  the field box's *line break* (M899): the same TV box, walk
+      and one-A press as `field_box`/`field_page`, at the same default speed,
+      but the window sits on the message's first `\\n` — "There's a movie on
+      TV.\\nFour boys are walking on railroad\\ltracks." The first line's last
+      glyph lands 89 frames after the press and the second line's first glyph
+      is the beat that follows: the ROM's `CHAR_NEWLINE` spends `per - 1`
+      frames there (the `RENDER_REPEAT` re-entry, docs/regression-m898), the
+      pre-M899 port none — so every glyph of the second line landed three
+      frames early. Frames 88..104 after the press, one capture each, compared
+      frame for frame: the first line's own beat, the break, and the second
+      line's first three glyphs. The page's `\\l` (at the second line's end,
+      long after this window) is *not* in it — that boundary parks the printer
+      on the waiting cursor instead of charging a frame (docs/regression-m899).
   starter_yesno  the game's first YES/NO (M626): the lab savestate is the
       CHARMANDER ball's confirm — Oak's two-page "you're claiming …?" typed
       out inside a standard message box, the ball's `showmonpic` box beside
@@ -290,7 +303,7 @@ PC_SELECT_A_PRESSES = 2
 # (`Std_MsgboxDefault`: `message` + `waitmessage` + `waitbuttonpress`).  One
 # press deep, so its ROM drive is the walk (with the pose wait) and a single A.
 PC_BOOT_SCENE = "pc_boot_message"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -350,6 +363,21 @@ SCENE_BOX_FRAMES = 10
 SCENE_PAGE_FRAMES = 12
 SCENE_PAGE_TURN_PRE = 240
 SCENE_PAGE_TURN_GAP = 80
+# M899's *line-break* scene: the same TV box the three above use and the same
+# one-A press, but the window sits on the message's first `\n` instead of on
+# the box's arrival or its `\l`. The TV text's first line is "There's a movie
+# on TV." — 22 glyphs — so at the savestate's MID speed its last glyph ('.')
+# is the press frame + 89 (the box lands on +4, the printer's first run on +5,
+# then one glyph every four frames). The `\n` after it is where the ROM's
+# `CHAR_NEWLINE` spends `per - 1` = 3 frames (the `RENDER_REPEAT` re-entry of
+# `RenderText`'s counter, docs/regression-m898), which puts the second line's
+# first glyph ('F') on +96 where a printer that does not charge the break
+# lands it on +93. The window starts one frame before the '.' (frame 88 after
+# the press, one capture a frame) and runs to +104: it carries the first
+# line's own beat, the break and the second line's first three glyphs — 'F'
+# 96, 'o' 100, 'u' 104 — docs/regression-m899.
+SCENE_NL_FIRST = 88
+SCENE_NL_FRAMES = 17
 # M898's battle-printer scene: the rival battle's greeting, one capture a frame
 # from the frame the message box's window lands on (`rom_battle_typing_scene
 # _lines` makes the box's arrival the first shot on the ROM side and its own
@@ -622,7 +650,8 @@ SCENE_ANIM_FRAMES = {PC_STORAGE_SCENE: PC_STORAGE_FRAMES,
 # frame i is compared against the ROM's frame i in order, and the worst frame
 # is what gates — the animation must line up frame by frame, not just end up
 # in the right place.
-SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page", "battle_typing"}
+SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page", "field_typing_nl",
+                   "battle_typing"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
 # …and the sequence scenes with a window of their own (`field_box`'s arrival
@@ -632,6 +661,7 @@ SEQUENCE_FRAMES = 40
 # message box's arrival through the two lines' first beats).
 SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
                     "field_page": SCENE_PAGE_FRAMES,
+                    "field_typing_nl": SCENE_NL_FRAMES,
                     "battle_typing": SCENE_BATTLE_TYPING_FRAMES}
 # The sequence scenes whose *every* frame has to come back byte-identical
 # (0 px, not "under the 0.5 % verdict"): `field_box` and `field_page` gate
@@ -646,7 +676,12 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
 # its own bug: the pre-m898 port's second-line glyphs landed three frames early
 # and each of those frames differed by 20–34 px, far under the 0.5 % verdict
 # (192 px) — only "every frame byte-identical" can hold the printer's beat.
-SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "battle_typing"}
+# `field_typing_nl` is the same story on the *field* box's printer: its second
+# line led the ROM's by three frames (a single glyph's cell) on nine of its
+# seventeen frames, 24–32 px each, which the 0.5 % verdict would never have
+# caught either.
+SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_typing_nl",
+                         "battle_typing"}
 # The POKéDEX scenes' fixture: the national dex numbers `dex_probe.lua` marks
 # seen+caught (the ROM's `set_dex`) and the port's own `set_dex` spells out.
 # Every one of them is a grassland or forest species, which is what leaves the
@@ -1925,6 +1960,34 @@ def rom_field_page_scene_lines(state, shots, frames=SCENE_PAGE_FRAMES):
          for i in range(frames)]
 
 
+def rom_field_typing_nl_scene_lines(state, shots, frames=SCENE_NL_FRAMES):
+    """The field box's line break (M899): the same walk to the TV tile and one
+    frame of A, then `wait SCENE_NL_FIRST - 1` to the frame before the first
+    line's last glyph and one `shot` per frame from there — the same grid the
+    port's capture loop lands on (`shot i` is the content of the frame `i + 1`
+    after the press, docs/regression-m896's calibration, so the first shot here
+    is the press frame + `SCENE_NL_FIRST`).
+
+    The TV text's first line is "There's a movie on TV." (22 glyphs) and the
+    savestate's text speed is the default MID (four frames a glyph), so the
+    line's last glyph is the press frame + 89: the box lands on +4
+    (`FIELD_BOX_DRAW_FRAMES`, m896), the printer's first run prints on +5
+    (m895) and every glyph after it is four frames on (`RenderText`'s counter
+    re-arms at `textSpeed` = delays - 1). The window then carries the `\\n` —
+    the beat the ROM spends `per - 1` = 3 frames on (m898) — and the second
+    line's first three glyphs at +96 / +100 / +104."""
+    return [
+        "load " + str(state),
+        f"wait {SETTLE_FRAMES}",
+        "hold UP 32", "wait 20",        # (10,5) -> (10,3)
+        "hold LEFT 64", "wait 20",      # -> (6,3)
+        "hold UP 16", "wait 20",        # -> (6,2), facing the TV
+        "hold A 1",                     # the box opens
+        f"wait {SCENE_NL_FIRST - 1}",
+    ] + [f"shot {shots / f'rom_field_typing_nl_f{i:02d}.png'}"
+         for i in range(frames)]
+
+
 def rom_battle_typing_scene_lines(state, shots, frames=SCENE_BATTLE_TYPING_FRAMES):
     """The battle box's printer mid-message (M898): the `battle_intro` drive
     cut one tap short — the walk onto the trigger row, eight A taps (the
@@ -2494,6 +2557,14 @@ def rom_scene(work, shots, scene, mgba):
         # = the fifth frame after the `\p` press); the comparison swaps in
         # whichever frame gated worst anyway.
         png = shots / "rom_field_page_f04.png"
+    elif scene == "field_typing_nl":
+        run_rom_script(work, rom_field_typing_nl_scene_lines(
+            work / "states" / "house_1f.ss1", shots), f"rom_{scene}", mgba)
+        # The representative frame is the one the second line's first glyph
+        # lands on (shot 8 = the press frame + 96, the `\n`'s three frames
+        # included); the comparison swaps in whichever frame gated worst
+        # anyway.
+        png = shots / "rom_field_typing_nl_f08.png"
     elif scene == "pokedex_toc":
         run_rom_script(work, rom_pokedex_toc_scene_lines(
             work / "states" / "pallet_outdoor.ss1", png), f"rom_{scene}", mgba)
@@ -4077,7 +4148,17 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.face("up")
             g.step(4)
             g.d.press("a")
-            g.step(200)
+            # The frame the ROM's own drive shoots: its `hold A 4` + `wait 20`
+            # + `wait 200` + `shot` lands on the press frame + 224 (the shot
+            # runs a frame and then captures). The port used to stop at 200 —
+            # under the pre-M899 printer that was two frames past the box's own
+            # last glyph (`It smells delicious!\nSomebody's been cooking
+            # here.`: 49 glyphs, 20 of them before the `\n`), but the `\n`'s
+            # own `per - 1` = 3 frames move it to 200, so the capture came back
+            # one frame short of the full stop. M899 measured the same beat on
+            # this box's printer with the `field_typing_nl` scene; this is the
+            # scene's own margin, not the game's (docs/regression-m899 §5.4).
+            g.step(225)
             png = shots / "ours_field_furniture.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["field_furniture"] = png
@@ -4215,6 +4296,33 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 pngs["field_page"] = pngs["field_page_f04"]
             finally:
                 g11.close()
+        if "field_typing_nl" in scenes:
+            # The field box's own line break (M899), on its own server like
+            # `field_typing`, `field_box` and `field_page`: the same TV tile,
+            # one A, then `SCENE_NL_FIRST - 1` idle frames to the ROM's grid.
+            # `drive(["a"], frames=1)` is the press frame plus the release
+            # frame it flushes (debug_srv.rs:197-206), so the frame that
+            # follows is the second one and `SCENE_NL_FIRST - 1` more is the
+            # press frame + `SCENE_NL_FIRST` — the ROM's first `shot`. The
+            # savestate's text speed is the default MID (this scene does not
+            # walk OPTION), so the glyph beats are the four-frame ones.
+            g12 = Game()
+            try:
+                m01_boot(g12)
+                g12.cmd(cmd="warp", map="PalletTown_PlayersHouse_1F", x=6, y=2)
+                g12.step(30)
+                g12.face("up")
+                g12.step(4)
+                g12.d.drive(["a"], frames=1)              # the box opens
+                g12.d.step(SCENE_NL_FIRST - 1)            # frames 2..88
+                for i in range(SCENE_NL_FRAMES):
+                    png = shots / f"ours_field_typing_nl_f{i:02d}.png"
+                    g12.cmd(cmd="capture_frame", path=str(png))
+                    pngs[f"field_typing_nl_f{i:02d}"] = png
+                    g12.d.step(1)
+                pngs["field_typing_nl"] = pngs["field_typing_nl_f08"]
+            finally:
+                g12.close()
         if "field_dialogue" in scenes:
             # Self-sufficient like menu_start: whatever the earlier scenes
             # left behind, stand on the tile the ROM's drive reaches (6,2) —

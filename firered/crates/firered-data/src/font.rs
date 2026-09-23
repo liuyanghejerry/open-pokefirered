@@ -349,6 +349,37 @@ impl Page {
         let k = *self.scrolls.get(scrolls_done)?;
         (revealed >= self.chars_before(k + 1)).then_some(k)
     }
+
+    /// How many `\n` breaks the printer crosses once `printed` glyphs are out —
+    /// each one costs `per - 1` frames on `RenderText`'s counter
+    /// (`CHAR_NEWLINE` returns `RENDER_REPEAT` after re-arming `delayCounter`,
+    /// so `RenderFont`'s re-entry spends one of its turns: src/text.c:663-666,
+    /// src/text_printer.c:145-153 — measured off the ROM frame by frame in
+    /// docs/regression-m898 and m899).
+    ///
+    /// The two boundaries the page can carry are kept apart here: a line that
+    /// a `\l` opened (its index sits in [`Page::scrolls`]) is **not** counted —
+    /// that one parks the printer on the waiting cursor and scrolls the window
+    /// (`RENDER_STATE_SCROLL_START` → `RENDER_STATE_SCROLL`, src/text.c:872-899,
+    /// docs/regression-m897) instead of charging a frame. An empty next line is
+    /// not counted either, the same rule `crate::game`'s `glyphs_revealed` /
+    /// `glyphs_total_frames` use (a trailing empty line is this port's own
+    /// placeholder, not a `\n` of the text).
+    pub fn newline_breaks_after(&self, printed: usize) -> u32 {
+        let mut at = 0usize;
+        let mut breaks = 0;
+        for (i, line) in self.lines.iter().enumerate() {
+            if i > 0
+                && at == printed
+                && !line.is_empty()
+                && !self.scrolls.contains(&(i - 1))
+            {
+                breaks += 1;
+            }
+            at += line.chars().count();
+        }
+        breaks
+    }
 }
 
 /// A page is its line list for every reader that only wants the text (the

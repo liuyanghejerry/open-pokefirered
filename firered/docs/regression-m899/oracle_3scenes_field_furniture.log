@@ -1,0 +1,7 @@
+[setup] driving the ROM new-game intro + the Oak-lab chain (one-time, ~30s)...
+[setup] done, stability diff 0px
+[compare] bedroom: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] field_furniture: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] field_typing_nl: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[calibration] running...
+Report: /tmp/m899/fix/report.json

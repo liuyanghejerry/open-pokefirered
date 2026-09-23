@@ -472,6 +472,15 @@ tap B
         // `Task_DrawFieldMessageBox` case 1 vs case 2,
         // src/field_message_box.c:38-46; docs/regression-m895).
         //
+        // Her line is `PalletTown_Text_HmmIsThatRight` — "Hmm…\nIs that
+        // right…" — so the fourth glyph is the first line's last and the
+        // printer's own `\n` sits right after it: that break costs `per - 1` =
+        // 3 frames before the fifth glyph (the second line's first), which is
+        // `2 * 4 - 1` = 7 frames after the fourth and not 4
+        // (docs/regression-m899, the same `CHAR_NEWLINE` /
+        // `RENDER_REPEAT` chain docs/regression-m898 measured on the battle
+        // box).
+        //
         // `press` + `state` rather than `tap`: a `tap` emits its record after
         // its two frames, which would hide the frame the box opened on.
         let script = "teleport 4,10\ntap LEFT\npress A\nstate\nstep 40\n";
@@ -494,19 +503,33 @@ tap B
                 .unwrap_or_else(|| panic!("no record at frame {}", f0 + k));
             assert_eq!(at.1.as_u64().unwrap(), 0, "frame {} is still the field", f0 + k);
         }
-        for k in 1..6u64 {
+        // The first line's four glyphs, four frames apart.
+        let first_glyph = f0 + FIELD_BOX_DRAW_FRAMES as u64 + 1;
+        for k in 1..=4u64 {
             let at = states
                 .iter()
-                .find(|(f, _)| *f == f0 + FIELD_BOX_DRAW_FRAMES as u64 + 1 + (k - 1) * 4)
-                .unwrap_or_else(|| {
-                    panic!("no record at frame {}", f0 + FIELD_BOX_DRAW_FRAMES as u64 + 1 + (k - 1) * 4)
-                });
-            assert_eq!(
-                at.1.as_u64().unwrap(),
-                k,
-                "frame {}",
-                f0 + FIELD_BOX_DRAW_FRAMES as u64 + 1 + (k - 1) * 4
-            );
+                .find(|(f, _)| *f == first_glyph + (k - 1) * 4)
+                .unwrap_or_else(|| panic!("no record at frame {}", first_glyph + (k - 1) * 4));
+            assert_eq!(at.1.as_u64().unwrap(), k, "frame {}", first_glyph + (k - 1) * 4);
+        }
+        // …and the break's three frames print nothing: the second line's glyph
+        // is the fourth's `2 * per - 1` = 7 frames on, so the six frames in
+        // between still show four.
+        for f in first_glyph + 12 + 1..first_glyph + 12 + 7 {
+            let at = states
+                .iter()
+                .find(|(f2, _)| *f2 == f)
+                .unwrap_or_else(|| panic!("no record at frame {f}"));
+            assert_eq!(at.1.as_u64().unwrap(), 4, "frame {f} is still the break");
+        }
+        // The second line then keeps the same four-frame beat.
+        for k in 5..8u64 {
+            let want = first_glyph + 4 * 4 + 3 + (k - 5) * 4;
+            let at = states
+                .iter()
+                .find(|(f, _)| *f == want)
+                .unwrap_or_else(|| panic!("no record at frame {want}"));
+            assert_eq!(at.1.as_u64().unwrap(), k, "frame {want}");
         }
     }
 
