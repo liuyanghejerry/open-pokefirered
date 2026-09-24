@@ -539,10 +539,24 @@ pub struct EvolutionScene {
     /// The animation's own tasks (moving background, sparkles, silhouette
     /// cycle) — `crates/firered-app/src/evolution.rs`.
     anim: crate::evolution::Anim,
-    /// The box's printed line and the printer's own clock (four frames a
-    /// glyph, the ROM's speed).
+    /// The box's printed line and the printer's own clock (`typed` counts the
+    /// frames since the message landed).
     text: String,
     typed: u32,
+    /// The glyphs on screen. The congrats line is the **battle box's** printer
+    /// (`BattlePutTextOnWindow(gStringVar4, B_WIN_MSG)`, src/evolution_scene.c:
+    /// 776), so it keeps the shared beat's two rules *and* the window's own
+    /// one-frame lag: the message's window fill lands on its own frame, the
+    /// first glyph a frame later (the tilemap reaches VRAM in the next VBlank
+    /// — the same lag the field box and the intro measure), a glyph every
+    /// `CONGRATS_FRAMES_PER_CHAR` frames, and `per - 1` extra frames at the
+    /// `\n` (docs/regression-m907 §1: the ROM's first line's last glyph sits
+    /// on 23538, the second line's first on 23545 — seven frames on).
+    revealed: usize,
+    /// The frames the beat has counted towards the next glyph.
+    type_acc: u32,
+    /// The frames the `\n` still owes (the shared `line_break_frames`).
+    break_wait: u32,
 }
 
 // ── the ROM's `EVOSTATE_*` chain (src/evolution_scene.c:588-612) ──────
@@ -637,6 +651,9 @@ impl EvolutionScene {
             anim: crate::evolution::Anim::new(),
             text: String::new(),
             typed: 0,
+            revealed: 0,
+            type_acc: 0,
+            break_wait: 0,
         }
     }
 
@@ -696,10 +713,9 @@ impl EvolutionScene {
         crate::fade::blend_rgb(c, color, coeff)
     }
 
-    /// How many glyphs the box has revealed (`CONGRATS_FRAMES_PER_CHAR` a
-    /// glyph, the ROM's printer speed).
+    /// How many glyphs the box has revealed (see the field's own comment).
     fn revealed(&self) -> usize {
-        (self.typed / CONGRATS_FRAMES_PER_CHAR) as usize
+        self.revealed
     }
 
     /// The printed line, cut where the printer has reached.
@@ -729,9 +745,23 @@ impl EvolutionScene {
         }
         // The printer caps `typed` at the line's own length, so the wait is
         // "the line is out" plus the printer's own delay, counted on the
-        // state's clock (the arrow's bob rides the same clock).
-        let typed = self.text.chars().count() as u32 * CONGRATS_FRAMES_PER_CHAR;
+        // state's clock (the arrow's bob rides the same clock). The line's
+        // own length is the beat's: the first glyph a frame after the message
+        // landed, the rest `per` frames apart, the `\n`'s `per - 1` on top
+        // (docs/regression-m907).
+        let typed = self.total_frames();
         self.typed >= typed && self.t >= typed + 8
+    }
+
+    /// The frames the message takes: the first glyph a frame after the window
+    /// fill, `per` frames a glyph after that, and `per - 1` extra at each
+    /// `\n` — the shared printer beat the battle box runs
+    /// (`BattlePutTextOnWindow`, docs/regression-m907 §1).
+    fn total_frames(&self) -> u32 {
+        let per = CONGRATS_FRAMES_PER_CHAR;
+        let chars = self.text.chars().count().max(1) as u32;
+        let breaks = self.text.split('\n').count().saturating_sub(1) as u32;
+        1 + (chars - 1) * per + breaks * (per - 1)
     }
 
     /// How many glyphs the closing page has revealed: the printer runs one
@@ -15668,10 +15698,36 @@ money: 3000,
         ev.t += 1;
         // `AnimateSprites`: the sparkle sprites' own callbacks.
         ev.anim.animate_sprites();
-        // `RunTextPrinters`: four frames a glyph, then parked.
-        let total = ev.text.chars().count() as u32 * CONGRATS_FRAMES_PER_CHAR;
+        // `RunTextPrinters`: the congrats line rides the battle box's printer
+        // (`BattlePutTextOnWindow(…, B_WIN_MSG)`, src/evolution_scene.c:776),
+        // so the beat is the shared one — a glyph every
+        // `CONGRATS_FRAMES_PER_CHAR` frames and `per - 1` extra at a `\n` —
+        // on top of the window's own one-frame lag (the first glyph lands a
+        // frame after the window fill; docs/regression-m907 §1 measured both
+        // off the ROM's frames).
+        let per = CONGRATS_FRAMES_PER_CHAR;
+        let total = ev.total_frames();
         if ev.typed < total {
             ev.typed += 1;
+            if ev.break_wait > 0 {
+                ev.break_wait -= 1;
+            } else {
+                ev.type_acc += 1;
+                if ev.type_acc >= per {
+                    ev.type_acc = 0;
+                    ev.revealed += 1;
+                    // `CHAR_NEWLINE`'s own re-armed counter (`line_break_frames`).
+                    let line1 = ev
+                        .text
+                        .split('\n')
+                        .next()
+                        .map(|l| l.chars().count())
+                        .unwrap_or(0);
+                    if line1 > 0 && ev.revealed == line1 {
+                        ev.break_wait += crate::game::line_break_frames(per);
+                    }
+                }
+            }
         }
         // `UpdatePaletteFade`.
         ev.tick_fade();
@@ -15944,6 +16000,12 @@ money: 3000,
         ev.congrats = format!("Congratulations! Your {}\nevolved into {}!", nick, to);
         ev.text = ev.congrats.clone();
         ev.typed = 0;
+        // The beat's own arming: the window fill is this frame's work, so the
+        // first glyph lands on the next one (`type_acc` starts a frame short of
+        // `per`), and the `\n`'s counter starts clean.
+        ev.revealed = 0;
+        ev.type_acc = CONGRATS_FRAMES_PER_CHAR.saturating_sub(1);
+        ev.break_wait = 0;
         // A move that fit a free slot is the scene's own "learned" line; a full
         // set asks through the summary, one move at a time
         // (`MVSTATE_INTRO_MSG_1` -> the replace flow, :795-831).
@@ -35150,32 +35212,71 @@ mod tests {
                 "Congratulations! Your CHARMANDER\nevolved into CHARMELEON!"
             );
         }
-        // The printer's beat: one glyph every four frames (`\n` costs nothing,
-        // like the ROM's own line break), so five glyphs by t = 20…
-        g.evolution_scene.as_mut().unwrap().t = 20;
-        g.evolution_scene.as_mut().unwrap().typed = 20;
+        // The printer's beat is the **battle box's** (M907): the window fill
+        // lands on the message's own frame, the first glyph a frame later, one
+        // glyph every four frames after that — and the `\n` after
+        // "... Your CHARMANDER" (thirty-two glyphs) charges `per - 1` = 3.
+        // Glyph 32 lands on 1 + 31 * 4 = 125, the `\n`'s slot three frames on
+        // (128), the second line's first glyph on 132 and the last on 228.
+        {
+            let scene = g.evolution_scene.as_mut().unwrap();
+            // The arming the text-set site does (`type_acc` a frame short of
+            // `per`), re-applied after the drive above.
+            scene.typed = 0;
+            // Past the swap's own `t == 1` (which re-arms the beat itself), so
+            // the loop below counts the beat's frames from here.
+            scene.t = 5;
+            scene.revealed = 0;
+            scene.type_acc = CONGRATS_FRAMES_PER_CHAR - 1;
+            scene.break_wait = 0;
+        }
+        let mut seen = Vec::new();
+        for frame in 1..=400u32 {
+            g.sfx.frame_tick();
+            let before = g.evolution_scene.as_ref().map(|s| s.congrats_revealed()).unwrap_or(0);
+            g.tick_evolution(&idle);
+            let after = g.evolution_scene.as_ref().map(|s| s.congrats_revealed()).unwrap_or(0);
+            if after != before {
+                seen.push((frame, after));
+            }
+        }
+        let glyphs: Vec<(u32, usize)> = seen.into_iter().filter(|(_, n)| *n > 0).collect();
         assert_eq!(
-            g.evolution_scene.as_ref().unwrap().congrats_shown(),
-            "Congr"
+            &glyphs[..3],
+            &[(1, 1), (5, 2), (9, 3)],
+            "the first glyph a frame after the fill, then four frames apart"
         );
-        assert!(
-            !g.evolution_scene.as_ref().unwrap().congrats_waiting(),
-            "the printer is still running"
-        );
-        // …and the whole line at 57 * 4 frames, where the printer parks and
-        // the waiting cursor comes up eight frames later.
-        g.evolution_scene.as_mut().unwrap().t = 57 * CONGRATS_FRAMES_PER_CHAR;
-        g.evolution_scene.as_mut().unwrap().typed = 57 * CONGRATS_FRAMES_PER_CHAR;
+        assert_eq!(glyphs[31], (125, 32), "the first line's last glyph");
         assert_eq!(
-            g.evolution_scene.as_ref().unwrap().congrats_shown(),
-            "Congratulations! Your CHARMANDER\nevolved into CHARMELEON!"
+            glyphs[32],
+            (132, 33),
+            "the `\n` slot waits `per - 1` = 3 frames before the second line"
         );
+        assert_eq!(glyphs[56], (228, 57), "the last glyph, and the cap");
+        let cap = g.evolution_scene.as_ref().unwrap().total_frames();
+        assert_eq!(
+            g.evolution_scene.as_ref().unwrap().typed,
+            cap,
+            "the cap is the line's own length"
+        );
+        // The waiting cursor comes up eight frames after the line is out.
+        g.evolution_scene.as_mut().unwrap().t = 228;
         assert!(
             !g.evolution_scene.as_ref().unwrap().congrats_waiting(),
             "the printer's own delay still runs"
         );
-        g.evolution_scene.as_mut().unwrap().t = 57 * CONGRATS_FRAMES_PER_CHAR + 8;
+        g.evolution_scene.as_mut().unwrap().t = 236;
         assert!(g.evolution_scene.as_ref().unwrap().congrats_waiting());
+        // The line itself is what the cap draws.
+        {
+            let scene = g.evolution_scene.as_mut().unwrap();
+            scene.typed = 228;
+            scene.revealed = 57;
+        }
+        assert_eq!(
+            g.evolution_scene.as_ref().unwrap().congrats_shown(),
+            "Congratulations! Your CHARMANDER\nevolved into CHARMELEON!"
+        );
         // A press *before* the printer parks does not page it away.
         init_keys();
         let mut early = InputState::new();

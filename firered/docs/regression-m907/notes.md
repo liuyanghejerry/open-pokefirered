@@ -1,8 +1,29 @@
-# M907（量到了，未改）— `EvolutionScene` 恭贺框那台打印机：`\n` 收 3 帧、首字与盒子同帧
+# M907 — `EvolutionScene` 恭贺框那台打印机：`\n` 收 3 帧、首字与盒子同帧
 
-日期：2026-09-24。这一片**只做了测量**：账量清楚了、修法与门控位置也定了，但
-「端口改动 + 逐帧门控 + 电池」是一个整体，留到下一片一起做（照 M893 的教训：
-不先立门控就改语义）。下面每个数字都能在 `/tmp/m863-rom` 与现有脚本里复核。
+日期：2026-09-24。范围：`crates/firered-app/src/game.rs`（`EvolutionScene` 的恭贺
+打印机与 `evolution_scene_ends_on_the_congrats_page` 那条单测）、
+`scripts/evolution_compare.py`（新的 `congrats` 逐帧档 + `entrance` 档的取帧方式）、
+`docs/regression-m907/`。
+
+## 0. 结论
+
+进化的恭贺框不是进化场景自己的一套打字机：原作把它交给**对战消息框**那台
+（`BattlePutTextOnWindow(gStringVar4, B_WIN_MSG)`，src/evolution_scene.c:775-777，
+极巨化的孪生段 :1209-1211 同），于是与场地框/开场/Oak 演讲**同一把尺**：每字 `per`
+帧、`\n` 收 `per - 1` 帧、**消息落地那一帧装打印机、第一个字落在下一帧**（窗口的
+tilemap 下一次 VBlank 才进 VRAM）。
+
+端口的旧模型是 `revealed = typed / 4`（`CONGRATS_FRAMES_PER_CHAR = 4`）：**首字比
+真机晚 3 帧**、**`\n` 一分钱不收**。这一片把它换成共用节拍，并加了逐帧门控。
+
+**量到的两半**（真机 `/tmp/m863-rom`，逐帧差分，只看非光标变化）：
+
+* 以**首字**为锚（端口帧 ↔ ROM 23414，diff 0）时，唯一红的是 **f23542…f23550**
+  （`\n` 之后的那三格）⇒ 缺的就是 `\n` 那一拍；
+* 以**盒子**为锚（ROM 23413 ↔ 端口帧）时，从 +1 起每格都差（34/28/25 px…）⇒ 端口
+  的首字整整晚 3 帧。
+
+改后 `evolution_compare.py` 的 `congrats` 档：**137 帧全 0**。
 
 ## 0. 原作那台打印机是谁
 
@@ -46,36 +67,71 @@ into {species}!{WAIT_SE}\p"`（本夹具 `CHARMANDER → CHARMELEON`）。把 f2
 关系：盒子那一下在 f23413、第一个字紧随其后（f23413/23414 这两个读数差一帧，
 门控按「落地帧」锚定时会把它定死）。
 
-## 2. 修法（下一片照这个做）
+## 2. 改了什么
 
-1. **门控先行**：在 `scripts/evolution_compare.py` 里加一个**逐帧门控的档**
-   （`congrats` typing，与现有 `entrance` / `flash` / `closing` 并列）：两侧各锚在
-   「恭贺消息落地那一帧」（真机 = f23413/23414 那一下；端口 = `EvolutionScene` 里
-   `text` 被设上的那一帧，`port.log` 的 `typed` 从 0 起的那一帧），窗口 ~60 帧
-   （覆盖第一行 26 个字 + `\n` 那一拍 + 第二行前几个字），逐帧 0 px。ROM 帧已经有
-   （`--rom /tmp/m863-rom`），端口帧由现有的
-   `cargo test -p firered-app -- --ignored evolution_anim_frame_dump` 生成。
-2. **改端口**：`EvolutionScene` 的恭贺打印机换成共用节拍 ——
-   * 首字落在消息落地那一帧（`fresh_print_reveal()` 那一族语义）；
-   * `\n` 欠 `per - 1` 帧（`line_break_frames(per)`，与 `Dialogue` / `IntroScene`
-     同一个共用件；断行位置用 `Page::newline_breaks_after`，`Dialogue::new(&text)
-     .pages[0]` 就有）；
-   * `congrats_waiting()` 的总帧数跟着加（`len * per + breaks * (per - 1)`）。
-   * **可选**（另一个小账）：`per` 取 OPTIONS（`GetTextSpeedSetting()`），
-     现在写死 4；要动得给 `EvolutionScene` 加 `text_speed`（构造点 2-3 处）。
-3. 收尾：单测（`evolution_scene_ends_on_the_congrats_page` 里那些 `57 * 4` 的读数
-   要跟着新节拍改）+ `evolution_compare.py` + 全量电池。
+* `crates/firered-app/src/game.rs`（`EvolutionScene`）：
+  * 新字段 `revealed` / `type_acc` / `break_wait`（原先 `revealed` 是从 `typed`
+    算出来的，装不下「欠帧」这件事）；
+  * `total_frames()`：`1 + (chars - 1) * per + breaks * (per - 1)`（本夹具 57 个字、
+    1 个 `\n` ⇒ 228 帧，旧的 `57 * 4 = 228` 恰好撞上同一个数）；
+  * `tick_evolution` 的节拍：`break_wait` 先还，然后每 `per` 帧出一个字，出到
+    「第一行最后一个字」那一刻把 `line_break_frames(per)` 挂进 `break_wait`；
+  * 文本落地那一处（`finish_evolution_swap`）把 `type_acc` 装成 `per - 1` ——
+    于是**下一个 tick**（也就是屏幕上消息落地的下一帧）落第一个字；
+  * `congrats_waiting()` 的总帧数改调 `total_frames()`。
+* `scripts/evolution_compare.py`：
+  * 新档 **`congrats`**（逐帧门控）：锚在真机的**第一个字**（`ROM_CONGRATS_FIRST =
+  23414`，`best_match` 在端口 1300..1560 里找；`anchor_diff` 必须是 0），然后
+  **不再逐帧重找**（每帧各自找最佳匹配会正好掩盖这条账），一路走到
+  `ROM_CONGRATS_LAST = 23550`（`\n` 之后第二行的第二个字），137 帧全要 0；
+  * `entrance` 档的取帧：`typed >= 28 * 4` 的那一帧现在与真机的 `ROM_INTRO_PAGE`
+    （22280）差 2 帧（新节拍让打印多花 3 帧、等待光标的相位跟着挪），改成在
+    阈值 ±8 帧里取最佳匹配帧（与 `closing` 档同款），门控仍是 0 px；
+  * 两档都进 `ok` 判定（`verdict: pass`）。
+* 单测 `evolution_scene_ends_on_the_congrats_page`：按新节拍重排 —— 第一个字在
+  「消息落地后第 1 帧」、每 4 帧一个字、第 32 个字在 125、`\n` 那一格在 132、
+  最后一个字在 228；再加一条 400 帧的逐帧走表钉住 `typed` 的封顶。
 
-## 3. 为什么这一片没落地
+## 3. 这条账的另一半：它同时说明了一件旧事
 
-修法本身小，但**没有门控就不能改**（M893 的教训），而门控要动
-`evolution_compare.py` 的档与端口 dump 的锚定 —— 两件事必须一起做完才算一片。
-这一轮的时间用在了 M906 的两次复现/回退（那条更贵、也更基础），所以这条账先量到
-这里、写清楚，下一片直接照 §2 做。
+`evolution_compare.py` 的 `closing` 档（`ROM_CLOSING = 24000`）一直 0 px 是对的：
+那一帧是**打完停住**的恭贺页（只有等待光标在动）。也就是说旧模型下「打完的样子」
+没错，错的是**打的过程** —— 这正是这一片补上的那 137 帧。
 
-## 4. 顺带记下的
+## 4. 验收
 
-* 恭贺页打完之后的**等待光标**：每 9 帧 29 px 的闪（与 M853 那颗 Ⓐ 同一个钟），
-  门控窗口末尾会碰到它 —— 照 `field_page` 的做法 dock 那一格，或把窗口收在它之前。
-* 这一片的读数也把 `evolution_compare.py` 的 `closing` 档（ROM_CLOSING = 24000）
-  解释清楚了：那一帧是**打完停住**的恭贺页（只有光标在动），所以它一直 0 px 是对的。
+| 检查 | 结果 |
+|---|---|
+| `cargo test -p firered-app --lib` | **1386 passed / 0 failed / 10 ignored**（同基线：改的是既有那条单测）|
+| `cargo test -p firered-data --lib` | **313 passed** |
+| `evolution_compare.py`（全场景）| **verdict: pass**；`congrats` **137 帧全 0**（锚 `anchor_diff = 0`）、`entrance` 0/0、`flash` 保持段 0、`closing` 0 |
+| `visual_oracle.py`（六场：bedroom/evolution/field_scroll/intro_typing/intro_handoff/battle_typing）| 见 §4.1 |
+| `playthrough_frlg.py` | 见 §4.1 |
+| `bash scripts/battery.sh`（全量 21 阶段）| 见 §4.1 |
+
+### 4.1 读数（最终树）
+
+| 检查 | 结果 |
+|---|---|
+| `visual_oracle.py`（六场：bedroom / `evolution` / `field_scroll` / `intro_typing` / `intro_handoff` / `battle_typing`）| **exit 0**：六场全 0 px（含 `evolution` 那一场的**停住页**）|
+| `playthrough_frlg.py` | **13/13，exit 0**（**467 战 / 6 白屏**，834.6s —— 与 M905 基线一字不差）|
+| `bash scripts/battery.sh`（全量）| **exit 0，21 阶段 / 35 分 20 秒**（`battery.log`）|
+| 电池的 `evolution` 档 | **PASS 23s**：`verdict: pass`、`congrats` 137 帧全 0、`entrance` 0/0、`flash` 保持段 0、`closing` 0（`evolution_compare.log`）|
+| 电池的 `oracle` 档 | **PASS 648s**：全 **68 场景**严格模式（`oracle_report.json`）|
+
+（改动的只有进化场景那台打印机与那条单测：`oracle` 那 68 场逐场比与 M905/M906 的
+报告一致，没有别的场景被牵动。）
+
+## 5. 还欠的 / 不确定
+
+1. **`per` 仍写死 4**（MID）：原作走 `GetTextSpeedSetting()`（`BattlePutTextOnWindow`
+   的 `B_WIN_MSG` 分支）。要跟 OPTIONS 得给 `EvolutionScene` 加 `text_speed`
+   （构造点 2-3 处）—— 这一片没做，门控也只跑 MID。
+2. **`type_acc` 的装填在 FAST（`per = 1`）下会早一帧**（`per - 1 = 0` 时第一个字
+   落在落地那一帧而不是下一帧）：没有真机读数，且整条节拍本来就该跟着 OPTIONS
+   走（见 1）。
+3. **`\p` 那一段**（恭贺行末尾的 `{WAIT_SE}\p`）：端口用 `congrats_waiting()`
+   自己那套（打完 + 8 帧 + 按 A），这一片没量它相对真机的相位。
+4. **`entrance` 档取帧的 ±8 窗**：它是「等待光标的相位是一台自己的钟」这个老问题
+   （`field_page` 当初是 dock 那一格）的另一种处理；窗口里的 `page_diff` 仍要求 0，
+   但选帧本身是搜索出来的 —— 真机那一页的**光标相位**仍旧没有单独量过。

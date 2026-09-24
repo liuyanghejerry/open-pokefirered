@@ -115,6 +115,16 @@ ROM_INTRO_PAGE = 22280       # the printed page, held
 ROM_SPIN_FIRST = 22530       # the moving background is up and settled
 ROM_SPIN_LAST = 23140
 ROM_FLASH = 23179            # the flash at full white
+# M907: the closing page's *typing* (`BattlePutTextOnWindow(gStringVar4,
+# B_WIN_MSG)`, src/evolution_scene.c:776 — the congrats line goes through the
+# battle box's printer, so it types at the OPTIONS speed with the shared `\n`
+# beat). The box's own fill lands on 23413 (858 px), the first glyph a frame
+# later — the window's tilemap reaches VRAM in the next VBlank — then one glyph
+# every four frames (MID) and the `\n` after "CHARMANDER" costs `per - 1` = 3
+# extra: the first line's last glyph sits on 23538 and the second line's first
+# on 23545 (docs/regression-m907 §1).
+ROM_CONGRATS_FIRST = 23414   # the congrats line's first glyph ("C")
+ROM_CONGRATS_LAST = 23550    # the second line's second glyph, past the `\n`
 ROM_CLOSING = 24000          # the closing page, line printed
 # The mon sprites' own box: (88, 32) + 64x64, the sparkles' plane.
 MON_BOX = (84, 28, 156, 99)
@@ -370,7 +380,14 @@ def main():
         p = anchor + i
         if (args.rom / f"f{r}.png").exists() and (args.out / f"port_{p:04}.rgba").exists():
             entrance[i] = diff(rom_of(r), port_of(p))
-    port_page = next(
+    # The page is the *settled* one: `typed` reaches the line's own length
+    # (twenty-eight glyphs plus the `\n`'s three frames, M907's beat) and the
+    # window's waiting cursor rides its own clock from there. The threshold
+    # frame is where the beat lands; the tier then takes the closest match
+    # within a few frames of it (the cursor's pose is a clock of its own — the
+    # same reason `closing` searches rather than pinning a frame), and the gate
+    # below still demands a *zero* pixel difference there.
+    port_threshold = next(
         n for n, s in sorted(states.items())
         if s["phase"] == 2 and s["typed"] >= 28 * 4
     )
@@ -378,6 +395,10 @@ def main():
         n for n in range(ROM_INTRO_PAGE, ROM_INTRO_PAGE + 120)
         if (args.rom / f"f{n}.png").exists()
     )
+    port_page = best_match(
+        rom_of(rom_page), args.out, port_threshold - 8, port_threshold + 9, cache
+    )
+    port_page = port_page[0] if port_page else port_threshold
     page = diff(rom_of(rom_page), port_of(port_page))
     report["entrance"] = {
         "fade_anchor": anchor,
@@ -385,6 +406,7 @@ def main():
         "fade_worst": max(entrance.values()) if entrance else None,
         "rom_page_frame": rom_page,
         "port_page_frame": port_page,
+        "port_page_threshold": port_threshold,
         "page_diff": page,
     }
 
@@ -416,6 +438,29 @@ def main():
         "frames": flash,
         "worst": max((v["diff"] for v in flash.values()), default=None),
         "of": 240 * 160,
+    }
+
+    # ── the closing page's typing (M907) ──────────────────────────
+    # Anchored on the first glyph and then walked frame for frame *without*
+    # re-matching: an independently matched frame per ROM frame would hide
+    # exactly the drift this gates (the port's first glyph used to land a whole
+    # `per` after the box, and its `\n` charged nothing).
+    anchor = best_match(rom_of(ROM_CONGRATS_FIRST), args.out, 1300, 1560, cache)
+    congrats = {}
+    if anchor is not None:
+        for i in range(ROM_CONGRATS_LAST - ROM_CONGRATS_FIRST + 1):
+            r = ROM_CONGRATS_FIRST + i
+            if not (args.rom / f"f{r}.png").exists():
+                continue
+            if not (args.out / f"port_{anchor[0] + i:04}.rgba").exists():
+                break
+            congrats[i] = diff(rom_of(r), port_of(anchor[0] + i))
+    report["congrats"] = {
+        "anchor_port_frame": anchor[0] if anchor else None,
+        "anchor_diff": anchor[1] if anchor else None,
+        "frames": len(congrats),
+        "worst": max(congrats.values()) if congrats else None,
+        "off_frames": sum(1 for v in congrats.values() if v),
     }
 
     # ── the closing page (the oracle scene's own frame) ───────────
@@ -453,6 +498,7 @@ def main():
         and report["entrance"]["page_diff"] == 0
         and (max(flash_held) == 0 if flash_held else True)
         and report["closing"]["diff"] == 0
+        and report["congrats"]["worst"] == 0
     )
     print("verdict:", "pass" if ok else "REPORT")
     return 0 if ok else 1
