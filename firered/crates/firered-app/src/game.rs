@@ -6202,10 +6202,16 @@ impl Nidoran {
     /// `UpdatePaletteFade`（整屏那趟）**前面**（`CB2_NewGameScene`，src/oak_speech.c:
     /// 677-683），所以 OBJ 那一趟的帧上精灵是白的、BG 那一趟的帧上才是粉的 ——
     /// 真机 f55/57/… 粉、f56/58/… 白，量出来的就是这个交替。
+    ///
+    /// 系数 16 → 0 走完 16 步就**停住**（`Task_FadeMon_ToNormal` 到 0 就结束），
+    /// 所以这里必须饱和减：精灵出现之后会一直留在场上（玩到「I study POKéMON」
+    /// 那页才回收），帧号早就越过 `MON_FADE_START + 16` 了 —— 直接相减会在
+    /// debug/`overflow-checks` 下 panic（`attempt to subtract with overflow`，
+    /// 用户在 `cargo run` 里撞到的就是它），release 下则绕成 255 的系数、颜色全错。
     fn mon_tint(&self) -> (bool, u8) {
         let f = Self::MON_FADE_START;
         if self.frame >= f && (self.frame - f) % 2 == 0 {
-            (true, (16 - (self.frame - f)).min(16) as u8)
+            (true, 16u32.saturating_sub(self.frame - f) as u8)
         } else {
             (false, self.fade().1)
         }
@@ -39436,6 +39442,61 @@ mod tests {
     /// 上面那条链自己在跑的那一段有多长（现身那一帧起算）：
     /// 0..32 球闭着、32 球开、33..64 精灵飞出去、65 落位、66..71 白闪的回程走完。
     const SCENE_CHAIN_FRAMES: usize = 72;
+
+    /// M922: 链跑过 `SCENE_CHAIN_FRAMES` 之后的那一段（精灵还在场上，直到
+    /// 「I study POKéMON」那页才回收）。`Task_FadeMon_ToNormal` 把系数从 16 一路减到
+    /// 0 就**停在 0**，所以 `mon_tint` 必须是饱和减：`16 - (frame - 55)` 在第 72 帧
+    /// 就是一次 u32 下溢 —— debug/`overflow-checks` 下 panic（用户在 `cargo run` 里
+    /// 撞到的 `attempt to subtract with overflow`，game.rs:6208），release 下绕成
+    /// 255 的系数、颜色全错。上面那条链只走满 72 帧，`intro_nidoran` 那台场景也只有
+    /// 72 帧，所以两边都没照到这一段。
+    #[test]
+    fn the_nidoran_tint_saturates_past_the_white_flash() {
+        let mut scene = IntroScene::new();
+        let mut sfx = crate::sfx::SfxBus::new();
+        let mut pname = String::new();
+        let mut rname = String::new();
+        scene.page = IntroScene::this_world_page();
+        scene.sub = 0;
+        scene.revealed = IntroScene::page_dialogue(scene.page).unwrap()[0].char_len();
+        // 走到链自己的第 80 帧（白闪回程早走完、系数该停在 0 上了）。
+        let mut guard = 0;
+        while scene.nidoran.as_ref().map(|n| n.frame).unwrap_or(0) < 80 {
+            scene.update(&InputState::default(), 1, &mut sfx, &mut pname, &mut rname);
+            guard += 1;
+            assert!(guard < 200, "the chain reached its own frame 80");
+        }
+        assert!(
+            scene.nidoran.as_ref().is_some_and(|n| n.mon().is_some()),
+            "the mon is on the field"
+        );
+        // …再走 200 帧（那页要等玩家按键才翻，精灵就这么一直挂着）：系数不许跑出
+        // 16 之外 —— 这一段正是旧写法下 `16 - (frame - 55)` 会下溢的区间。
+        let mut over_fade: Vec<(u32, bool, u8)> = Vec::new();
+        for _ in 0..200 {
+            let n = scene.nidoran.as_ref().expect("the mon is still on the field");
+            let (pink, c) = n.mon_tint();
+            over_fade.push((n.frame, pink, c));
+            scene.update(&InputState::default(), 1, &mut sfx, &mut pname, &mut rname);
+        }
+        assert!(
+            over_fade.iter().all(|&(_, _, c)| c <= 16),
+            "the coefficient never leaves its own 16: {:?}",
+            over_fade.iter().filter(|&&(_, _, c)| c > 16).collect::<Vec<_>>()
+        );
+        // 走到这一段的每一帧都落在 0 上（粉那一半与白那一半都是"不混"）。
+        let late: Vec<(u32, bool, u8)> =
+            over_fade.iter().copied().filter(|&(f, _, _)| f >= 88).collect();
+        assert!(!late.is_empty(), "the window has late frames: {over_fade:?}");
+        assert!(
+            late.iter().all(|&(_, _, c)| c == 0),
+            "past MON_FADE_START + 16 the tint is flat at 0: {late:?}"
+        );
+        assert!(
+            scene.nidoran.as_ref().is_some_and(|n| n.mon().is_some()),
+            "…and the mon is still drawn there"
+        );
+    }
 
     /// M909: the opening's own music and selection beeps (src/oak_speech.c):
     /// `PlaySE(SE_SELECT)` on every Controls Guide and Pikachu press, the

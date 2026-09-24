@@ -538,7 +538,13 @@ SCENE_INTRO_PAUSE_FRAMES = 12
 #     and 676 alike);
 #   * frame 66 — `sTrigIdx` reaches 128: the mon snaps to (96, 96) and the ball
 #     sprite is destroyed.
-SCENE_INTRO_NIDORAN_FRAMES = 72
+SCENE_INTRO_NIDORAN_FRAMES = 120
+# M922: 72 → 120. The chain's own beats end at 71, but the **sprite stays on
+# the field** until the "I study POKéMON" page recalls it — and `mon_tint`'s
+# coefficient runs past its own 16 there (a `cargo run` panic:
+# `attempt to subtract with overflow`, game.rs's `mon_tint`). A window that
+# stops exactly on 71 cannot see that; the extra 48 frames are the static
+# wait after the flash, where the mon must come back to its normal palette.
 # M917's send-out throw window: landed as *scaffolding* only — the scene needs
 # the trainer's throw-pose frame (the asset has just one) and the ball's own
 # ±2–4 px before it can be a gate (docs/regression-m917). It is reachable with
