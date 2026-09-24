@@ -9338,9 +9338,15 @@ mod tests325 {
             b.draw(&mut fb);
             fb
         };
-        let lit = frame(&b);
         // The ROM's 8-frame toggle, starting visible: the sprite blinks off
-        // for frames 8..15, 24..31, ... and is lit for the rest.
+        // for frames 8..15, 24..31, ... and is lit for the rest. Take the lit
+        // frame *on* a lit phase — where the materialise loop above leaves
+        // `target_t` depends on the send-out's own clock, so pinning the phase
+        // is what the comparison needs (M917).
+        while b.target_t % 16 != 0 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        let lit = frame(&b);
         while b.target_t % 16 != 8 {
             b.update_ui(&d, &c, &InputState::new());
         }
@@ -14057,7 +14063,13 @@ mod tests535 {
         // The pictures only wear their own colours once their emergence and
         // the materialise blend are through: the player's *right* mon is the
         // last one there (its release waits RELEASE2_DELAY = 25 frames).
-        let done = |t: Option<u32>| t.is_none_or(|t| t >= 126);
+        // …and the materialise blend itself runs `SEND_OUT_MATERIALIZE_LEN`
+        // frames from there, so the threshold rides the shared constants (a
+        // clock shift must not silently move it — M917).
+        let settled = crate::battle::SEND_OUT_MATERIALIZE
+            + crate::battle::SEND_OUT_MATERIALIZE_LEN
+            + RELEASE2_DELAY;
+        let done = |t: Option<u32>| t.is_none_or(|t| t >= settled);
         let mut guard = 0;
         while !(done(b.sendout[0]) && done(b.sendout[1])) && guard < 400 {
             b.update_ui(&d, &c, &InputState::new());
@@ -14136,7 +14148,8 @@ mod tests535 {
             let shifted = hits(off, 8);
             assert!(
                 here > 500,
-                "{species}'s picture is at its doubles anchor ({here} px)"
+                "{species}'s picture is at its doubles anchor ({here} px; sendout={:?})",
+                b.sendout
             );
             assert!(
                 here > shifted * 4,
