@@ -1260,8 +1260,8 @@ const SEND_OUT_TRAINER_WALK: i32 = 120;
 /// it in the air for **43** frames (M913: the release's anchors — the white
 /// burst 14 frames later and the mon's pink silhouette at s0401 — put the port's
 /// clock on s = t + 334, and the ball's first frame is s0355).
-pub(crate) const SEND_OUT_BALL_START: u32 = 21;
-pub(crate) const SEND_OUT_BALL_END: u32 = 64;
+pub(crate) const SEND_OUT_BALL_START: u32 = 27;
+pub(crate) const SEND_OUT_BALL_END: u32 = 70;
 /// `SpriteCB_PlayerMonSendOut_1`'s own `data[0] = 25`: the walk's frame count,
 /// which `InitAnimArcTranslation` also turns into the phase step
 /// (`data[6] = 0x8000 / 25`) — the arc's half turn is spread over exactly those
@@ -1270,19 +1270,19 @@ pub(crate) const SEND_OUT_BALL_SPEED: u32 = 25;
 /// Where the ball lands (the mon's own spot) and pops open
 /// (`SpriteCB_ReleaseMonFromBall`): the ROM's frames have it reach the spot
 /// at t=63 and the release's open frame play from t=67 (docs/regression-m449).
-pub(crate) const SEND_OUT_RELEASE: u32 = 67;
-pub(crate) const SEND_OUT_FLASH: u32 = 81;
+pub(crate) const SEND_OUT_RELEASE: u32 = 73;
+pub(crate) const SEND_OUT_FLASH: u32 = 87;
 pub(crate) const SEND_OUT_FLASH_LEN: u32 = 10;
 /// The healthboxes start sliding in while the burst is still up — the ROM's
 /// leading edge covers 5 px a frame from t=84 (docs/regression-m421).
-const SEND_OUT_BOX_IN: u32 = 84;
-pub(crate) const SEND_OUT_MATERIALIZE: u32 = 91;
+const SEND_OUT_BOX_IN: u32 = 90;
+pub(crate) const SEND_OUT_MATERIALIZE: u32 = 97;
 pub(crate) const SEND_OUT_MATERIALIZE_LEN: u32 = 10;
-const SEND_OUT_DARK_START: u32 = 117;
+const SEND_OUT_DARK_START: u32 = 123;
 const SEND_OUT_DARK_STEP: u32 = 6;
 const SEND_OUT_DARK_STEPS: u32 = 5;
 /// The timeline is done: the next press opens the action menu.
-pub(crate) const SEND_OUT_LEN: u32 = 147;
+pub(crate) const SEND_OUT_LEN: u32 = 153;
 /// "Go! <mon>!" types out first: the ROM's script starts the throw about
 /// eighteen frames after the last character lands (its box is full and still
 /// for ~18 frames before the trainer moves, docs/regression-m421).

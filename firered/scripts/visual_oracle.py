@@ -539,6 +539,12 @@ SCENE_INTRO_PAUSE_FRAMES = 12
 #   * frame 66 — `sTrigIdx` reaches 128: the mon snaps to (96, 96) and the ball
 #     sprite is destroyed.
 SCENE_INTRO_NIDORAN_FRAMES = 72
+# M917's send-out throw window: landed as *scaffolding* only — the scene needs
+# the trainer's throw-pose frame (the asset has just one) and the ball's own
+# ±2–4 px before it can be a gate (docs/regression-m917). It is reachable with
+# `--scenes bedroom,battle_throw` on the parked branch, not registered in SCENES.
+SCENE_THROW_FIRST = 27
+SCENE_THROW_FRAMES = 43
 # M901's hand-off scene: the frames from the press that leaves the Pikachu
 # section through the Oak speech's first message. Both sides put frame 0 on the
 # same event — the *press frame*, the one the game's own input read sees the
@@ -2177,6 +2183,26 @@ def rom_sendout_scene_lines(state, png, png_stability):
     ]
 
 
+def rom_battle_throw_scene_lines(state, shots):
+    """M914/M917: the player's send-out ball's own flight, one frame at a time.
+
+    The prologue is `rom_sendout_scene_lines`'s; the flight's first frame is
+    the absolute 21740, a `wait 179` past the prologue's own 21560 (M914's
+    measurement).
+    """
+    return [
+        "load " + str(state),
+        "wait 30",
+        "hold DOWN 32", "wait 30",
+        "hold LEFT 64", "wait 30",
+        "hold DOWN 16", "wait 90",
+        *[x for _ in range(12) for x in ("hold A 4", "wait 84")],
+        "wait 179",
+        *["shot " + str(shots / f"rom_battle_throw_f{i:02d}.png")
+          for i in range(SCENE_THROW_FRAMES)],
+    ]
+
+
 def rom_menu_scene_lines(state, png, png_stability):
     """START-menu scene: the bedroom savestate with the menu paged open.
 
@@ -3394,6 +3420,11 @@ def rom_scene(work, shots, scene, mgba):
         run_rom_script(work, rom_move_anim_sting_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
             MOVE_ANIM3_FRAME), f"rom_{scene}", mgba)
+    elif scene == "battle_throw":
+        run_rom_script(work, rom_battle_throw_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", shots),
+            f"rom_{scene}", mgba)
+        png = shots / f"rom_battle_throw_f{(SCENE_THROW_FRAMES - 1) // 2:02d}.png"
     elif scene == "battle_sendout":
         run_rom_script(work, rom_sendout_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
@@ -3549,7 +3580,8 @@ def rust_walk_into_rival_battle(g, moves=None, hp=None):
     g.wait("battle", 300)
 
 
-def rust_enter_rival_battle(g, shots, pngs, capture_sendout, moves=None, hp=None):
+def rust_enter_rival_battle(g, shots, pngs, capture_sendout, capture_throw=False,
+                           moves=None, hp=None):
     """Drive a *fresh* battle to the rival's action menu (M583/M584):
     `rust_walk_into_rival_battle`'s injection and walk-on row, then real
     inputs paging the intro down to the menu.  Each move-animation scene gets
@@ -3579,18 +3611,39 @@ def rust_enter_rival_battle(g, shots, pngs, capture_sendout, moves=None, hp=None
     # throw's 147 frames; the next tap puts "Go! CHARMANDER!" up (fifteen
     # characters plus the same beat, then our throw).
     g.step(130)
-    g.step(147)
+    g.step(153)
     g.tap("a")               # foe done -> "Go! CHARMANDER!"
-    if capture_sendout:
-        # t=110 of the throw: the mon coloured, the boxes in, the fade
-        # still to come (docs/regression-m420's clean window).
-        g.step(66 + 110)
-        png = shots / "ours_battle_sendout.png"
-        g.cmd(cmd="capture_frame", path=str(png))
-        pngs["battle_sendout"] = png
-        g.step(147 - 110)    # walk the rest of the timeline out
+    if capture_sendout or capture_throw:
+        # The throw's own clock: t = 0 is 66 frames past the tap (the "Go!"
+        # message's typing plus the script's lead — measured off the ROM's own
+        # mapping in docs/regression-m420 and re-confirmed by M917's capture at
+        # `walk_to(116)`, which lands 12 frames late if this is read as 78).
+        clock = [-66]
+
+        def walk_to(target):
+            if target > clock[0]:
+                g.step(target - clock[0])
+                clock[0] = target
+
+        if capture_throw:
+            walk_to(SCENE_THROW_FIRST)
+            for i in range(SCENE_THROW_FRAMES):
+                png = shots / f"ours_battle_throw_f{i:02d}.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs[f"battle_throw_f{i:02d}"] = png
+                if i + 1 < SCENE_THROW_FRAMES:
+                    walk_to(SCENE_THROW_FIRST + i + 1)
+        if capture_sendout:
+            # t=116 of the throw: the mon coloured, the boxes in, the fade
+            # still to come (docs/regression-m420's window, +6 for the M916
+            # clock).
+            walk_to(116)
+            png = shots / "ours_battle_sendout.png"
+            g.cmd(cmd="capture_frame", path=str(png))
+            pngs["battle_sendout"] = png
+        walk_to(153)             # walk the rest of the timeline out
     else:
-        g.step(66 + 147)
+        g.step(66 + 153)
     g.tap("a")               # send-out -> menu (the ROM's settled frame)
     # The battle-start party tray fades out when the intro clears
     # (32 frames, battle_interface.c Task_HidePartyStatusSummary) and
@@ -4694,11 +4747,13 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.step(30)
 
         if ("battle_oaks_lab_rival" in scenes or "battle_moves" in scenes
-                or "battle_sendout" in scenes or "battle_move_anim" in scenes
+                or "battle_sendout" in scenes or "battle_throw" in scenes
+                or "battle_move_anim" in scenes
                 or "battle_move_anim_growl" in scenes):
             # A fresh battle up to the action menu (the injection + the
             # walk-in; see rust_enter_rival_battle).
-            rust_enter_rival_battle(g, shots, pngs, "battle_sendout" in scenes)
+            rust_enter_rival_battle(g, shots, pngs, "battle_sendout" in scenes,
+                                    "battle_throw" in scenes)
             if "battle_oaks_lab_rival" in scenes:
                 png = shots / "ours_battle_oaks_lab_rival.png"
                 g.cmd(cmd="capture_frame", path=str(png))
