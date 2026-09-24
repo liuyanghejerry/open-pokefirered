@@ -543,7 +543,7 @@ SCENE_INTRO_NIDORAN_FRAMES = 72
 # the trainer's throw-pose frame (the asset has just one) and the ball's own
 # ±2–4 px before it can be a gate (docs/regression-m917). It is reachable with
 # `--scenes bedroom,battle_throw` on the parked branch, not registered in SCENES.
-SCENE_THROW_FIRST = 27
+SCENE_THROW_FIRST = 34
 SCENE_THROW_FRAMES = 43
 # M901's hand-off scene: the frames from the press that leaves the Pikachu
 # section through the Oak speech's first message. Both sides put frame 0 on the
@@ -3611,7 +3611,7 @@ def rust_enter_rival_battle(g, shots, pngs, capture_sendout, capture_throw=False
     # throw's 147 frames; the next tap puts "Go! CHARMANDER!" up (fifteen
     # characters plus the same beat, then our throw).
     g.step(130)
-    g.step(153)
+    g.step(160)
     g.tap("a")               # foe done -> "Go! CHARMANDER!"
     if capture_sendout or capture_throw:
         # The throw's own clock: t = 0 is 66 frames past the tap (the "Go!"
@@ -3637,13 +3637,13 @@ def rust_enter_rival_battle(g, shots, pngs, capture_sendout, capture_throw=False
             # t=116 of the throw: the mon coloured, the boxes in, the fade
             # still to come (docs/regression-m420's window, +6 for the M916
             # clock).
-            walk_to(116)
+            walk_to(123)
             png = shots / "ours_battle_sendout.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["battle_sendout"] = png
-        walk_to(153)             # walk the rest of the timeline out
+        walk_to(160)             # walk the rest of the timeline out
     else:
-        g.step(66 + 153)
+        g.step(66 + 160)
     g.tap("a")               # send-out -> menu (the ROM's settled frame)
     # The battle-start party tray fades out when the intro clears
     # (32 frames, battle_interface.c Task_HidePartyStatusSummary) and

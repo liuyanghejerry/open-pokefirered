@@ -9595,9 +9595,9 @@ mod tests325 {
                 })
                 .count()
         };
-        let orange = |fb: &FrameBuffer| {
+        let orange = |fb: &FrameBuffer, x0: i32| {
             (0..SCREEN_H)
-                .flat_map(|y| (0..SCREEN_W).map(move |x| (x, y)))
+                .flat_map(|y| (x0..SCREEN_W).map(move |x| (x, y)))
                 .filter(|&(x, y)| {
                     let o = ((y * SCREEN_W + x) * 4) as usize;
                     &fb.data[o..o + 3] == [255, 173, 0]
@@ -9609,7 +9609,7 @@ mod tests325 {
         }
         b.draw(&mut fb);
         assert_eq!(reds(&fb, spots[0].0, spots[0].1), 0, "no ball before t=2");
-        assert_eq!(orange(&fb), 0, "no burst yet");
+        assert_eq!(orange(&fb, 0), 0, "no burst yet");
         while b.sendout[1].unwrap_or(0) < 2 {
             b.update_ui(&d, &c, &InputState::new());
         }
@@ -9627,7 +9627,24 @@ mod tests325 {
         b.draw(&mut fb);
         let open = reds(&fb, spots[0].0, spots[0].1);
         assert!((1..30).contains(&open), "the opening frame is up ({open} reds)");
-        assert!(orange(&fb) > 0, "the burst's first particle is out");
+        // The foe's own half: the player's side throws later, so a global count
+        // would pass on *its* particles (M919 caught this test doing exactly
+        // that). The burst's own first particle lands the frame *after* the
+        // ball's switch (`release + 1`, M912's rule off the single battle's ROM
+        // frames) — so it is out at 19, not 18.
+        assert_eq!(
+            orange(&fb, SCREEN_W / 2),
+            0,
+            "nothing out on the opening frame itself"
+        );
+        while b.sendout[1].unwrap_or(0) < 19 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        b.draw(&mut fb);
+        assert!(
+            orange(&fb, SCREEN_W / 2) > 0,
+            "the burst's first particle is out"
+        );
         assert!(b.sendout_blend(1, false).is_none(), "the mon is still inside");
         while b.sendout[1].unwrap_or(0) < 41 {
             b.update_ui(&d, &c, &InputState::new());
