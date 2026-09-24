@@ -1,0 +1,7 @@
+ M crates/firered-app/src/ball_anim.rs
+ M crates/firered-app/src/game.rs
+ M docs/TEST_REGRESSION.md
+ M scripts/battery.sh
+ M scripts/visual_oracle.py
+?? ../.kimi-code/local.toml
+?? docs/regression-m910/

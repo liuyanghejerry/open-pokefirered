@@ -1,0 +1,23 @@
+ok
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: `firered-app` (bin "firered-app") generated 1 warning (run `cargo fix --bin "firered-app" -p firered-app` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 15.73s
+[intro_handoff] port phase at capture 0: pika_frames=116 body=16 eyes=0
+[compare] bedroom: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_oak: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_gender: 0.0156% (6px) offset=[0, 0] bbox=[145, 75, 151, 85] -> pass
+Traceback (most recent call last):
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/visual_oracle.py", line 6201, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/visual_oracle.py", line 6137, in main
+    require(not off,
+    ~~~~~~~^^^^^^^^^
+            f"{s}: frames must be 0 px, got "
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            + ", ".join(f"f{i}={n}px" for i, n in off))
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/frlg.py", line 125, in require
+    raise AssertionError(message)
+AssertionError: intro_nidoran: frames must be 0 px, got f33=7px, f34=14px, f35=61px, f36=131px, f37=223px, f38=179px, f39=309px, f40=409px, f41=400px, f42=286px, f43=347px, f44=171px, f45=209px, f46=224px, f47=128px, f55=249px, f56=307px, f57=288px, f58=274px, f59=273px, f60=241px, f61=225px, f62=217px, f63=185px, f64=160px, f65=148px, f66=149px, f67=117px, f68=103px, f69=57px, f70=54px, f71=43px

@@ -1,0 +1,25 @@
+84f2c2303a63e00b46b193c147bf8bfa
+9266f73ce449cecbd904173d7040ad71
+
+test result: ok. 1388 passed; 0 failed; 10 ignored; 0 measured; 0 filtered out; finished in 48.71s
+
+  [route3] partner SPEAROW L8, potions 8 in the bag
+[ok] m08 at MtMoon_1F (18,37) t=143.3s
+  [moon] repel up at ('MtMoon_1F', 18, 37)
+  [moon] repel up at ('MtMoon_B2F', 25, 21)
+[ok] m09 at CeruleanCity (0,20) t=183.9s
+  [rival] CHARMELEON L26 after 14 battles (party [('CHARMELEON', 26, 54), ('SPEAROW', 8, 25)])
+  [rival] caught RATTATA L10 (['TACKLE', 'TAIL_WHIP', 'QUICK_ATTACK'])
+  [rival] RATICATE L22 ready (14 battles, party [('RATICATE', 22, 56), ('CHARMELEON', 28, 71), ('SPEAROW', 8, 25)], bag ['POKE_BALLx3', 'TEACHY_TVx1', 'TM_CASEx1', 'TM39x1', 'POTIONx7', 'REPELx2', 'DOME_FOSSILx1'])
+  [rival] PIDGEOTTO L17 (our 71/71)
+  [rival] won on attempt 1: money 0 -> 288
+[ok] m11 at CeruleanCity (23,6) t=409.4s
+  [gym] caught ODDISH L14 (['ABSORB', 'SWEET_SCENT', 'POISON_POWDER'])
+  [gym] ODDISH L16 ready (16 battles, party [('ODDISH', 16, 40), ('CHARMELEON', 32, 80), ('RATICATE', 22, 59), ('SPEAROW', 8, 25)], bag ['POKE_BALLx2', 'TEACHY_TVx1', 'TM_CASEx1', 'TM39x1', 'POTIONx6', 'REPELx2', 'DOME_FOSSILx1', 'FAME_CHECKERx1', 'NUGGETx1'])
+  [gym] LEADER MISTY: STARYU L18 (our 39/43)
+  [gym] the badge on attempt 1
+[ok] m10 at CeruleanCity_Gym (8,7) t=805.8s
+[ok] m12 at Route25_SeaCottage (7,6) t=821.6s
+[ok] m13 at SSAnne_CaptainsOffice (5,5) t=838.6s
+(the protocol trace was dropped: the run passed)
+{"status": "pass", "error": null, "reached": ["m01", "m02", "m03", "m04", "m05", "m06", "m07", "m08", "m09", "m11", "m10", "m12", "m13"], "milestones_total": 13, "battles": 467, "whiteouts": 6, "wall_seconds": 838.6}

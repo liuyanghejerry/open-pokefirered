@@ -1,0 +1,1600 @@
+wait 1900
+hold START 8
+wait 90
+hold A 4
+wait 60
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/intro_guide_turn.ss1
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/intro_guide_handoff.ss1
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/intro_pikachu.ss1
+hold A 4
+wait 40
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/intro_handoff.ss1
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 21
+save /tmp/m910/oracle11/states/intro_typing.ss1
+wait 19
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/intro_oak.ss1
+hold A 4
+wait 40
+press A
+wait 3
+save /tmp/m910/oracle11/states/intro_nidoran.ss1
+wait 1
+release A
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/intro_gender.ss1
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/naming_probe_60.ss1
+hold A 4
+wait 40
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/naming_probe_62.ss1
+hold A 4
+wait 40
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/naming_probe_64.ss1
+save /tmp/m910/oracle11/states/naming_screen.ss1
+hold A 4
+wait 40
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/naming_probe_66.ss1
+hold A 4
+wait 40
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/naming_probe_68.ss1
+hold A 4
+wait 40
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/naming_probe_70.ss1
+hold A 4
+wait 40
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/naming_probe_72.ss1
+hold A 4
+wait 40
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/naming_probe_74.ss1
+hold A 4
+wait 40
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/naming_probe_76.ss1
+hold A 4
+wait 40
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/naming_probe_78.ss1
+hold A 4
+wait 40
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/naming_probe_80.ss1
+hold A 4
+wait 40
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/naming_probe_82.ss1
+hold A 4
+wait 40
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/naming_probe_84.ss1
+hold A 4
+wait 40
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/naming_probe_86.ss1
+hold A 4
+wait 40
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/naming_probe_88.ss1
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+wait 300
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold B 4
+wait 40
+hold B 4
+wait 40
+hold DOWN 18
+wait 60
+shot /tmp/m910/oracle11/shots/setup_bedroom.png
+save /tmp/m910/oracle11/states/bedroom.ss1
+wait 300
+shot /tmp/m910/oracle11/shots/setup_bedroom_stability.png
+hold RIGHT 80
+wait 12
+hold UP 80
+wait 12
+hold LEFT 60
+wait 240
+hold DOWN 50
+wait 60
+shot /tmp/m910/oracle11/shots/setup_house_1f.png
+save /tmp/m910/oracle11/states/house_1f.ss1
+hold DOWN 64
+wait 20
+hold LEFT 96
+wait 400
+hold DOWN 18
+wait 90
+save /tmp/m910/oracle11/states/banner_00.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_01.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_02.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_03.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_04.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_05.ss1
+save /tmp/m910/oracle11/states/map_banner.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_06.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_07.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_08.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_09.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_10.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_11.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_12.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_13.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_14.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_15.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_16.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_17.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_18.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_19.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_20.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_21.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_22.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_23.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_24.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_25.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_26.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_27.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_28.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_29.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_30.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_31.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_32.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_33.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_34.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_35.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_36.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_37.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_38.ss1
+wait 4
+save /tmp/m910/oracle11/states/banner_39.ss1
+wait 444
+shot /tmp/m910/oracle11/shots/setup_pallet_outdoor.png
+save /tmp/m910/oracle11/states/pallet_outdoor.ss1
+wait 20
+hold RIGHT 96
+wait 20
+hold UP 112
+wait 90
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold DOWN 16
+wait 30
+hold A 4
+wait 50
+hold UP 300
+wait 30
+hold DOWN 16
+wait 30
+hold RIGHT 64
+wait 30
+hold UP 2
+wait 24
+hold A 4
+wait 40
+save /tmp/m910/oracle11/states/starter_probe_0.ss1
+hold A 4
+wait 60
+save /tmp/m910/oracle11/states/starter_probe_1.ss1
+hold A 4
+wait 60
+save /tmp/m910/oracle11/states/starter_probe_2.ss1
+hold A 4
+wait 60
+save /tmp/m910/oracle11/states/starter_probe_3.ss1
+hold A 4
+wait 60
+save /tmp/m910/oracle11/states/starter_probe_4.ss1
+hold A 4
+wait 60
+save /tmp/m910/oracle11/states/starter_probe_5.ss1
+hold A 4
+wait 60
+save /tmp/m910/oracle11/states/starter_probe_6.ss1
+hold A 4
+wait 60
+save /tmp/m910/oracle11/states/starter_probe_7.ss1
+save /tmp/m910/oracle11/states/starter_yesno.ss1
+hold A 4
+wait 60
+save /tmp/m910/oracle11/states/starter_probe_8.ss1
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+wait 120
+hold DOWN 4
+wait 30
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+wait 300
+shot /tmp/m910/oracle11/shots/setup_battle_oaks_lab_rival.png
+save /tmp/m910/oracle11/states/battle_oaks_lab_rival.ss1
+load /tmp/m910/oracle11/states/bedroom.ss1
+wait 30
+bag_item 121 1
+save /tmp/m910/oracle11/states/mail.ss1
+load /tmp/m910/oracle11/states/battle_oaks_lab_rival.ss1
+wait 30
+hold DOWN 32
+wait 30
+hold LEFT 64
+wait 30
+hold DOWN 16
+wait 90
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+wait 60
+hold START 4
+wait 90
+hold A 4
+wait 240
+bag_item 121 1
+hold B 4
+wait 90
+hold DOWN 4
+wait 30
+hold A 4
+wait 120
+hold A 4
+wait 60
+hold DOWN 4
+wait 30
+hold A 4
+wait 90
+hold A 4
+wait 180
+hold A 4
+wait 90
+hold RIGHT 4
+wait 60
+hold A 4
+wait 90
+hold A 6
+wait 90
+hold START 4
+wait 60
+hold A 4
+wait 300
+wait 180
+hold B 4
+wait 150
+hold B 4
+wait 150
+hold UP 4
+wait 40
+hold A 4
+wait 240
+hold A 4
+wait 120
+hold DOWN 4
+wait 40
+hold A 4
+wait 120
+hold A 6
+wait 200
+shot /tmp/m910/oracle11/shots/setup_mail_read_text.png
+wait 30
+shot /tmp/m910/oracle11/shots/setup_mail_read_text_stability.png
+save /tmp/m910/oracle11/states/mail_text.ss1
+load /tmp/m910/oracle11/states/battle_oaks_lab_rival.ss1
+wait 30
+hold DOWN 32
+wait 30
+hold LEFT 64
+wait 30
+hold DOWN 16
+wait 90
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 84
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+hold A 4
+wait 70
+wait 60
+party_copy
+stamp_warp DOWN 160 3 30 18 64
+wait 500
+hold LEFT 30
+wait 20
+hold RIGHT 30
+wait 20
+hold RIGHT 24
+wait 20
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 40
+hold A 4
+wait 300
+hold A 4
+wait 45
+hold A 4
+wait 45
+hold A 4
+wait 45
+hold A 4
+wait 45
+hold A 4
+wait 45
+hold A 4
+wait 45
+hold A 4
+wait 45
+hold A 4
+wait 45
+hold A 4
+wait 45
+hold A 4
+wait 45
+wait 120
+hold A 4
+wait 60
+shot /tmp/m910/oracle11/shots/setup_double.png
+save /tmp/m910/oracle11/states/double.ss1
+wait 30
+shot /tmp/m910/oracle11/shots/setup_double_stability.png
+load /tmp/m910/oracle11/states/pallet_outdoor.ss1
+wait 30
+stamp_warp up 48 3 1 24 36
+wait 300
+shot /tmp/m910/oracle11/shots/setup_viridian.png
+save /tmp/m910/oracle11/states/viridian.ss1
+load /tmp/m910/oracle11/states/viridian.ss1
+wait 30
+hold UP 96
+wait 30
+hold LEFT 40
+wait 30
+hold UP 176
+wait 30
+hold RIGHT 400
+wait 30
+hold LEFT 80
+wait 30
+hold B 4
+wait 30
+shot /tmp/m910/oracle11/shots/setup_mart_door.png
+hold B 4
+wait 20
+hold UP 32
+wait 240
+shot /tmp/m910/oracle11/shots/setup_mart_inside.png
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+hold A 4
+wait 60
+wait 120
+hold A 4
+wait 90
+hold A 4
+wait 90
+hold A 4
+wait 90
+hold A 4
+wait 90
+hold A 4
+wait 90
+hold A 4
+wait 90
+hold A 4
+wait 90
+hold A 4
+wait 90
+hold A 4
+wait 90
+hold A 4
+wait 90
+wait 120
+hold DOWN 64
+wait 20
+hold UP 32
+wait 20
+hold LEFT 96
+wait 20
+hold RIGHT 32
+wait 20
+hold UP 16
+wait 20
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+hold A 4
+wait 150
+wait 300
+hold A 4
+wait 300
+shot /tmp/m910/oracle11/shots/setup_shop.png
+save /tmp/m910/oracle11/states/shop.ss1
+load /tmp/m910/oracle11/states/viridian.ss1
+wait 30
+hold UP 96
+wait 30
+hold LEFT 40
+wait 30
+hold UP 176
+wait 30
+hold RIGHT 400
+wait 30
+hold LEFT 80
+wait 30
+hold B 4
+wait 30
+stamp_warp up 48 3 2 28 20
+wait 300
+shot /tmp/m910/oracle11/shots/setup_pewter.png
+hold UP 32
+wait 30
+hold UP 40
+wait 300
+shot /tmp/m910/oracle11/shots/setup_pewter_mart.png
+hold DOWN 96
+wait 20
+hold UP 32
+wait 20
+hold LEFT 96
+wait 20
+hold RIGHT 32
+wait 20
+hold UP 16
+wait 20
+hold A 4
+wait 300
+shot /tmp/m910/oracle11/shots/setup_shop.png
+save /tmp/m910/oracle11/states/shop.ss1
+load /tmp/m910/oracle11/states/battle_oaks_lab_rival.ss1
+grab_box_mon 0
+load /tmp/m910/oracle11/states/viridian.ss1
+put_box_mon 0 0
+save /tmp/m910/oracle11/states/viridian_box.ss1
