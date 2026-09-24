@@ -7018,6 +7018,16 @@ impl IntroScene {
         {
             self.nidoran_gate = Some(frame);
         }
+        // The ball's own open cue: `SpriteCB_PokeballReleaseMon`'s `sDelay == 0`
+        // frame calls `AnimateBallOpenParticlesForPokeball` in the *same* frame
+        // as `StartSpriteAnim(sprite, 1)` (src/pokeball.c:1052-1075), and that
+        // function ends with a plain `PlaySE(SE_BALL_OPEN)`
+        // (src/battle_anim_special.c:1438) — a `PlaySE` is synchronous, so the
+        // cue lands on the open frame itself ([`Nidoran::OPEN`]), not on the
+        // particle task's own first frame a frame later.
+        if self.nidoran.as_ref().is_some_and(|n| frame == Nidoran::OPEN) {
+            sfx.play(firered_data::sfx::SE_BALL_OPEN);
+        }
         if event == NidoranEvent::PrintInhabited {
             // `OakSpeechPrintMessage(gOakSpeech_Text_IsInhabitedFarAndWide, …)`
             // + `PlayCry_Normal(INTRO_SPECIES, 0)` —— 同一帧。
@@ -39351,13 +39361,35 @@ mod tests {
         let mut ball = Vec::new();
         let mut mon = Vec::new();
         let mut fade = Vec::new();
-        for _ in 0..SCENE_CHAIN_FRAMES {
+        // 球开那一帧的声音也一并记：`AnimateBallOpenParticlesForPokeball` 与
+        // `StartSpriteAnim(sprite, 1)` 在同一趟回调里（src/pokeball.c:1052-1075），
+        // 它尾巴上的 `PlaySE(SE_BALL_OPEN)` 是同步的
+        // （src/battle_anim_special.c:1438）—— 所以声音落在**画面换过去的那一帧**上，
+        // 粒子那台任务才是下一帧（M920）。
+        let mut open_cues = Vec::new();
+        for i in 0..SCENE_CHAIN_FRAMES {
             let n = scene.nidoran.as_ref().expect("the chain is running");
             ball.push(n.ball_frame());
             mon.push(n.mon());
             fade.push(n.fade());
+            let before = sfx.total();
             scene.update(&InputState::default(), 1, &mut sfx, &mut pname, &mut rname);
+            let new: Vec<&str> = sfx
+                .recent()
+                .iter()
+                .rev()
+                .take((sfx.total() - before) as usize)
+                .map(|e| e.name)
+                .collect();
+            if new.contains(&"SE_BALL_OPEN") {
+                open_cues.push(i + 1);
+            }
         }
+        assert_eq!(
+            open_cues,
+            vec![Nidoran::OPEN as usize],
+            "一记开球声，就在画面换开的那一帧"
+        );
         // 球：闭着 33 帧（0..32）→ 开（1）五帧 → 之后没有了 —— `sBallAnimSeq1` 的
         // 第二格 `FRAME(8, 5)` 读的是 `gBallGfx_Poke` 的**第三帧，整张透明**
         // （开场这条 `CreatePokeballSpriteToReleaseMon` 不调 `LoadBallGfx`，那条
@@ -45854,6 +45886,16 @@ mod tests {
         }
         let mut input = InputState::new();
         for _ in 0..3000 {
+            input.begin_frame();
+            input.press(GbButton::A);
+            g.update(&input);
+            input.release(GbButton::A);
+            if g.battle.is_none() {
+                break;
+            }
+        }
+        let mut input = InputState::new();
+        for i in 0..3000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
