@@ -1288,7 +1288,7 @@ pub(crate) const SEND_OUT_FLASH: u32 = 94;
 /// 0 again at t=114.
 const BURST_UP: (u32, u32) = (79, 94);
 const BURST_HOLD: (u32, u32) = (94, 102);
-const BURST_DOWN: (u32, u32) = (102, 115);
+const BURST_DOWN: (u32, u32) = (102, 116);
 
 /// The white wash's blend factor (0..16) at `t` of the send-out clock, `None`
 /// while it is not up at all.
