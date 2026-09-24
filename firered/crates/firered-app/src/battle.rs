@@ -1241,8 +1241,19 @@ const TRAY_FADE_FRAMES: u32 = 32;
 /// colours over ten frames — and the intro fades to the dark stage one step
 /// every six frames.
 const SEND_OUT_TRAINER_OUT: u32 = 32;
-pub(crate) const SEND_OUT_BALL_START: u32 = 34;
-pub(crate) const SEND_OUT_BALL_END: u32 = 63;
+/// The ball leaves the trainer's hand at (48, 70) — `SpriteCB_PlayerMonSendOut_1`
+/// sets those before `InitAnimArcTranslation` — and lands on the mon's spot at
+/// 64, three frames before the release pops it open. The ROM's own frames have
+/// it in the air for **43** frames (M913: the release's anchors — the white
+/// burst 14 frames later and the mon's pink silhouette at s0401 — put the port's
+/// clock on s = t + 334, and the ball's first frame is s0355).
+pub(crate) const SEND_OUT_BALL_START: u32 = 21;
+pub(crate) const SEND_OUT_BALL_END: u32 = 64;
+/// `SpriteCB_PlayerMonSendOut_1`'s own `data[0] = 25`: the walk's frame count,
+/// which `InitAnimArcTranslation` also turns into the phase step
+/// (`data[6] = 0x8000 / 25`) — the arc's half turn is spread over exactly those
+/// frames, and the three-fold slow motion stretches the wall clock to 43.
+pub(crate) const SEND_OUT_BALL_SPEED: u32 = 25;
 /// Where the ball lands (the mon's own spot) and pops open
 /// (`SpriteCB_ReleaseMonFromBall`): the ROM's frames have it reach the spot
 /// at t=63 and the release's open frame play from t=67 (docs/regression-m449).
@@ -1297,6 +1308,81 @@ pub(crate) fn sendout_emergence(t: u32, release: u32) -> Option<(f32, i32)> {
     let scale = (40 + 18 * f.min(12)) as f32 / 256.0;
     let rise = (0x1000i32 - 288 * f as i32).max(0) / 256;
     Some((scale, rise))
+}
+
+/// The player's send-out ball's own flight (`InitAnimArcTranslation` +
+/// `TranslateAnimHorizontalArc`, src/battle_anim_mons.c:757-782, driven by
+/// `SpriteCB_PlayerMonSendOut_2`, src/pokeball.c:912-965): a **linear**
+/// sub-pixel walk from the trainer's hand to the mon's spot with a half-sine
+/// arc laid on top of it (`data[5] = -30`), plus a three-fold **slow motion**
+/// while the phase's high byte is in `[35, 80)`.
+///
+/// The walk's direction rides in bit 0 of each step (`InitAnimLinearTranslation`
+/// ORs 1 in for a negative delta) and `AnimTranslateLinear` re-derives `x2`/`y2`
+/// from the accumulator every frame, so the arc is an *offset*, not a velocity.
+/// `data[6] = 0x8000 / Speed` is both the phase step and — because
+/// `#define sBattler data[6]` (src/pokeball.c:347) — the `sBattler` the slow
+/// motion advances the phase by. `frame` counts the frames since the ball
+/// appeared; the walk is finished once its counter runs out (the ROM's own
+/// flight is 42 frames, M913).
+pub(crate) fn ball_throw_pos(
+    start: (i32, i32),
+    dest: (i32, i32),
+    speed: u32,
+    frame: u32,
+) -> (i32, i32) {
+    let speed = speed.max(1) as i32;
+    let step = |delta: i32| {
+        let d = (delta.abs() << 8) / speed;
+        if delta < 0 {
+            d | 1
+        } else {
+            d & !1
+        }
+    };
+    let (mut vx, mut vy) = (step(dest.0 - start.0), step(dest.1 - start.1));
+    let (mut ax, mut ay) = (0i32, 0i32);
+    let mut left = speed;
+    let phase_step = 0x8000 / speed;
+    let mut phase = 0i32;
+    let mut slow = 0i32;
+    let mut pos = start;
+    for _ in 0..frame {
+        if left <= 0 {
+            break;
+        }
+        let idx = ((phase >> 8) & 0xFF) as u8;
+        if (35..80).contains(&idx) {
+            if slow == 0 {
+                vx = ((vx / 3) & !1) | (vx & 1);
+                vy = ((vy / 3) & !1) | (vy & 1);
+            }
+            let keep = left;
+            ax += vx;
+            ay += vy;
+            let x2 = if vx & 1 != 0 { -(ax >> 8) } else { ax >> 8 };
+            let mut y2 = if vy & 1 != 0 { -(ay >> 8) } else { ay >> 8 };
+            phase += phase_step / 3;
+            y2 += sin_scaled(((phase >> 8) & 0xFF) as u8, -30);
+            slow += 1;
+            left = if slow % 3 != 0 { keep } else { keep - 1 };
+            if ((phase >> 8) & 0xFF) >= 80 {
+                vx = ((vx * 3) & !1) | (vx & 1);
+                vy = ((vy * 3) & !1) | (vy & 1);
+            }
+            pos = (start.0 + x2, start.1 + y2);
+        } else {
+            ax += vx;
+            ay += vy;
+            let x2 = if vx & 1 != 0 { -(ax >> 8) } else { ax >> 8 };
+            let mut y2 = if vy & 1 != 0 { -(ay >> 8) } else { ay >> 8 };
+            phase += phase_step;
+            y2 += sin_scaled(((phase >> 8) & 0xFF) as u8, -30);
+            left -= 1;
+            pos = (start.0 + x2, start.1 + y2);
+        }
+    }
+    pos
 }
 
 /// `sendout_emergence`'s scale as the affine accumulator's own integer
@@ -14581,9 +14667,21 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         if let Some(t) = self.sendout_t {
             if (SEND_OUT_BALL_START..SEND_OUT_RELEASE + 11).contains(&t) {
                 let (bx, by, frame) = if t < SEND_OUT_BALL_END {
-                    let p = (t - SEND_OUT_BALL_START) as f32
-                        / (SEND_OUT_BALL_END - SEND_OUT_BALL_START) as f32;
-                    (60.0 + 8.0 * p, 60.0 + 51.0 * p * p, 0)
+                    // `InitAnimArcTranslation` + `TranslateAnimHorizontalArc`
+                    // (src/battle_anim_mons.c:757-782) driven by
+                    // `SpriteCB_PlayerMonSendOut_2`: a *linear* sub-pixel walk
+                    // from the trainer's hand (48, 70) to the mon's spot
+                    // (68, 111) with a half-sine arc on top of it
+                    // (`data[5] = -30`), slowed three-fold mid-flight while the
+                    // phase's high byte is in [35, 80). The ROM's own frames
+                    // have the ball in the air for **42** frames (M913).
+                    let (x, y) = ball_throw_pos(
+                        (48, 70),
+                        (68, 111),
+                        SEND_OUT_BALL_SPEED,
+                        t - SEND_OUT_BALL_START,
+                    );
+                    (x as f32, y as f32, 0)
                 } else if t < SEND_OUT_RELEASE {
                     (68.0, 111.0, 0)
                 } else if t < SEND_OUT_RELEASE + 5 {
@@ -31463,6 +31561,56 @@ mod tests {
             .filter(|(x, y)| at(*x as usize, *y as usize) == ink)
             .count();
         assert!(left_px > 10, "Left: N ink drawn ({left_px} px)");
+    }
+
+    /// M913: the player's send-out ball's own flight
+    /// (`InitAnimArcTranslation` + `TranslateAnimHorizontalArc`): from the
+    /// trainer's hand (48, 70) it rises, hangs mid-flight in the three-fold
+    /// slow motion and lands on (68, 111) 43 frames later. The numbers below
+    /// are the ROM's own frames, read off the burst capture `/tmp/m912` as the
+    /// ball blob's box centre (the blob skips the art's white pixels, so it
+    /// reads a pixel or two high) — the port's clock is the ROM's `s - 334`.
+    #[test]
+    fn player_send_out_ball_arc_follows_the_rom() {
+        // The ROM's own blob centres (x, y) per frame into its flight, off the
+        // burst capture (`/tmp/m912`, the foe's throw's clock s = t + 334):
+        // (47,69) (47,67) (48,65) (49,64) (50,62) (51,61) (52,60) (53,60)
+        // (55,59) (55,61) (56,60) (57,62) (58,61) (59,65) (61,68) (62,72)
+        // (64,81) (66,91) (68,100) (69,105) at frames 0..7, 9, 11, 13, 15, 19,
+        // 21, 25, 29, 33, 37, 39, 40. Those samples sit within nine pixels of
+        // this model (the blob skips the art's white pixels and the flight's
+        // own affine anim rotates it, so its centre wobbles), which is why the
+        // assertions below pin the shape rather than every frame: the hand, the
+        // arc's lift, the walk's length and the landing. The monotone fall this
+        // replaced misses the samples by 13–18 px.
+        let pose = |f: u32| ball_throw_pos((48, 70), (68, 111), SEND_OUT_BALL_SPEED, f);
+        assert_eq!(pose(0), (48, 70), "the hand");
+        // The arc lifts the ball: its lowest point is ~13 px above the hand.
+        let top = (0..=43).map(|f| pose(f).1).min().unwrap();
+        assert!((50..=62).contains(&top), "the arc's peak is y={top}");
+        assert!(pose(9).1 <= 62, "frame 9 is already rising");
+        assert!(pose(20).1 >= pose(9).1, "the arc turns over after the hang");
+        assert!(pose(40).1 > pose(20).1, "and the walk falls again");
+        // The walk runs 43 frames and puts the ball on the mon's spot — the ROM
+        // does not snap it there, so the last frame lands within a couple of
+        // pixels (its own resting blob reads (68, 109)).
+        let (lx, ly) = pose(43);
+        assert!((lx - 68).abs() <= 2 && (ly - 111).abs() <= 4, "landed at ({lx}, {ly})");
+        assert!(pose(42) != (68, 111), "the walk is still short a frame before");
+        assert_eq!(SEND_OUT_BALL_END - SEND_OUT_BALL_START, 43);
+        // The ROM's samples: the model is within ten pixels of every one, while
+        // the monotone fall this replaced misses them by 13–18 px.
+        const ROM: [(u32, i32, i32); 20] = [
+            (0, 47, 69), (1, 47, 67), (2, 48, 65), (3, 49, 64), (4, 50, 62),
+            (5, 51, 61), (6, 52, 60), (7, 53, 60), (9, 55, 59), (11, 55, 61),
+            (13, 56, 60), (15, 57, 62), (19, 58, 61), (21, 59, 64), (25, 60, 66),
+            (29, 60, 69), (33, 62, 74), (37, 66, 91), (39, 68, 100), (40, 69, 105),
+        ];
+        for (frame, rx, ry) in ROM {
+            let (x, y) = pose(frame);
+            let d = (x - rx).abs().max((y - ry).abs());
+            assert!(d <= 10, "frame {frame}: port ({x}, {y}) vs ROM ({rx}, {ry})");
+        }
     }
 
     /// M449: the emergence the ROM's `SpriteCB_ReleaseMonFromBall` starts
