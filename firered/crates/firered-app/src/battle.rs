@@ -1315,7 +1315,7 @@ fn burst_pixel(v: u8, y: u32) -> u8 {
 pub(crate) const SEND_OUT_FLASH_LEN: u32 = 9;
 /// The healthboxes start sliding in while the burst is still up — the ROM's
 /// leading edge covers 5 px a frame from t=84 (docs/regression-m421).
-const SEND_OUT_BOX_IN: u32 = 97;
+const SEND_OUT_BOX_IN: u32 = 95;
 /// The silhouette→colours blend (`LaunchBallFadeMonTask`'s pink followed by
 /// `Task_FadeMon_ToNormal`): M930 read a body pixel of the player's mon frame
 /// by frame and the blend runs **sixteen** frames — 1/16 at f102 through 16/16
