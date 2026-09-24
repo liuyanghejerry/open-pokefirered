@@ -1287,16 +1287,68 @@ pub(crate) const SEND_OUT_MATERIALIZE_LEN: u32 = 10;
 /// The intro's fade to the dark stage. M925 re-read the ROM's own frames
 /// against the port's whole send-out (docs/regression-m921's per-frame shots):
 /// the first step is *seen* on the ROM's f129 and each of the **four** steps
-/// holds **six** frames. The port draws its step one frame before the index it
-/// is captured on, so the constant that lands the first step on f129 is 124
-/// (measured: 123 put it on f128).
+/// holds **six** frames. Mating the BG's own step (the backdrop, which is what
+/// a whole-framebuffer wash lands on) puts the constant at 123; the OBJ half
+/// runs one frame behind it (`SEND_OUT_DARK_OBJ_LAG`), the same rule the
+/// registration screen's fade documents at the top of `draw`.
 const SEND_OUT_DARK_START: u32 = 123;
 const SEND_OUT_DARK_STEP: u32 = 6;
 const SEND_OUT_DARK_STEPS: u32 = 4;
+/// How many frames the OBJ half trails the BG half by (M925's own frame-by-frame
+/// read: the BG patches step on 128/134/140/146, a sprite pixel on
+/// 129/135/141/147 — the same "BG first" order the Nidoran flash's banks show,
+/// docs/regression-m910).
+const SEND_OUT_DARK_OBJ_LAG: u32 = 1;
 /// The battle textbox's own top edge: the dark stage leaves the box's palette
-/// alone (the ROM fades `BLDCNT`-style *every* palette but the message
-/// window's), so the wash covers the play area's 0..112 rows only.
+/// alone (the ROM fades *every* palette but the message window's), so the wash
+/// covers the play area's 0..112 rows only.
 const SEND_OUT_DARK_ROWS: u32 = 112;
+
+/// Which of the ROM's eighths a dark-stage pixel keeps — `8` means "not faded
+/// yet" — for the BG half (`bank` 0) or the OBJ half (`bank` 1), whose step
+/// starts `SEND_OUT_DARK_OBJ_LAG` frames later.
+fn dark_stage_keep(sendout_t: Option<u32>, intro: bool, bank: u32) -> u32 {
+    if !intro {
+        return 8;
+    }
+    let Some(t) = sendout_t else { return 8 };
+    let start = SEND_OUT_DARK_START + bank * SEND_OUT_DARK_OBJ_LAG;
+    if t < start {
+        return 8;
+    }
+    let step = ((t - start) / SEND_OUT_DARK_STEP).min(SEND_OUT_DARK_STEPS);
+    8 - step
+}
+
+/// One pixel through the dark stage: `c * keep / 8` in the ROM's 5-bit domain
+/// (the GBA's `(c << 3) | (c >> 2)` round trip), *truncated* like the hardware —
+/// M925's four steps take a 5-bit 10/13/11 pixel to 8/11/9, 7/9/8, 6/8/6 and
+/// 5/6/5, which only truncation reproduces.
+fn darken_pixel(v: u8, keep: u32) -> u8 {
+    let c5 = (v >> 3) as u32;
+    let n5 = c5 * keep / 8;
+    ((n5 << 3) | (n5 >> 2)) as u8
+}
+
+/// The dark stage's BG half over the play area's `rows` rows.
+fn darken_play_area(fb: &mut FrameBuffer, rows: u32, keep: u32) {
+    for y in 0..rows {
+        for x in 0..SCREEN_W as u32 {
+            if let Some(c) = fb.get_pixel(x, y) {
+                fb.set_pixel(
+                    x,
+                    y,
+                    Rgba::new(
+                        darken_pixel(c.r, keep),
+                        darken_pixel(c.g, keep),
+                        darken_pixel(c.b, keep),
+                        255,
+                    ),
+                );
+            }
+        }
+    }
+}
 /// The timeline is done: the next press opens the action menu.
 pub(crate) const SEND_OUT_LEN: u32 = 160;
 /// "Go! <mon>!" types out first: the ROM's script starts the throw about
@@ -14357,6 +14409,21 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             player_shake_x += lpdx;
             player_shake_y += lpdy;
         }
+        // The intro's dark stage, BG half: the backdrop (the terrain above, the
+        // send-out's burst) is down and no sprite is up yet, so the wash lands
+        // on the BG's pixels alone — which is also what tells the OBJ half
+        // apart at the end of the draw (that copy of the rows is the BG's).
+        let dark_bg_keep = dark_stage_keep(
+            self.sendout_t,
+            matches!(self.phase, BattlePhase::Intro),
+            0,
+        );
+        let mut backdrop_rows: Option<Vec<u8>> = None;
+        if dark_bg_keep < 8 {
+            darken_play_area(fb, SEND_OUT_DARK_ROWS, dark_bg_keep);
+            let end = SEND_OUT_DARK_ROWS as usize * SCREEN_W as usize * 4;
+            backdrop_rows = Some(fb.data[..end].to_vec());
+        }
         // Battle sprites (M348): the enemy front 64×64 sits top-right and
         // the player's menu icon 32×32 bottom-left (FRLG placement; the
         // player back sheet is unwired). UNOWN picks its letter form by
@@ -15310,35 +15377,29 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
 
 
 
-        // The intro's fade to the dark stage (docs/regression-m420/m925): the
-        // ROM blends *every* palette toward black as `c * (8 - k) / 8` in 5-bit
-        // (`BeginNormalPaletteFade`'s y stepping 1 every six frames — the field
-        // holds each step for six frames and stops at half), and the message box
-        // is the one palette it leaves alone. M925 read the ROM's own frames: the
-        // four steps take a 5-bit 10/13/11 pixel to 8/11/9, 7/9/8, 6/8/6 and
-        // 5/6/5 — i.e. `(8 - k) / 8` *truncated in 5 bits*, not the 5-step
-        // "(7 - k) / 7" this replaces (which overshot to 2/7).
-        if matches!(self.phase, BattlePhase::Intro) {
-            if let Some(t) = self.sendout_t.filter(|t| *t >= SEND_OUT_DARK_START) {
-                let step = ((t - SEND_OUT_DARK_START) / SEND_OUT_DARK_STEP)
-                    .min(SEND_OUT_DARK_STEPS);
-                if step > 0 {
-                    let keep = 8 - step;
-                    for y in 0..SEND_OUT_DARK_ROWS {
-                        for x in 0..SCREEN_W as u32 {
-                            if let Some(c) = fb.get_pixel(x, y) {
-                                let f = |v: u8| {
-                                    let c5 = (v >> 3) as u32;
-                                    let n5 = c5 * keep / 8;
-                                    ((n5 << 3) | (n5 >> 2)) as u8
-                                };
-                                fb.set_pixel(
-                                    x,
-                                    y,
-                                    Rgba::new(f(c.r), f(c.g), f(c.b), 255),
-                                );
-                            }
+        // The intro's dark stage, OBJ half (docs/regression-m420/m925): the
+        // sprites drawn since the BG pass are the pixels that differ from that
+        // pass's copy of the rows, and they take the OBJ step — one frame
+        // behind the BG's, the same order the registration screen's fade
+        // documents at the top of `draw`. Anything below `SEND_OUT_DARK_ROWS`
+        // (the message window, which the ROM leaves out of the fade) is not
+        // touched, and with no fade active there is no copy to compare against.
+        if let Some(bg) = backdrop_rows.as_ref() {
+            let keep = dark_stage_keep(
+                self.sendout_t,
+                matches!(self.phase, BattlePhase::Intro),
+                1,
+            );
+            if keep < 8 {
+                for y in 0..SEND_OUT_DARK_ROWS {
+                    for x in 0..SCREEN_W as u32 {
+                        let o = ((y * SCREEN_W as u32 + x) * 4) as usize;
+                        if fb.data[o..o + 4] == bg[o..o + 4] {
+                            continue; // a BG pixel: already stepped
                         }
+                        fb.data[o] = darken_pixel(fb.data[o], keep);
+                        fb.data[o + 1] = darken_pixel(fb.data[o + 1], keep);
+                        fb.data[o + 2] = darken_pixel(fb.data[o + 2], keep);
                     }
                 }
             }
