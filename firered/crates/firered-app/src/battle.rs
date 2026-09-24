@@ -1277,6 +1277,9 @@ pub(crate) const SEND_OUT_BALL_SPEED: u32 = 25;
 /// (`SpriteCB_ReleaseMonFromBall`): the ROM's frames have it reach the spot
 /// at t=63 and the release's open frame play from t=67 (docs/regression-m449).
 pub(crate) const SEND_OUT_RELEASE: u32 = 80;
+/// The wash's *plateau*: M928 counted the ROM's pure-white pixels frame by
+/// frame and they run **f93..f101** (nine frames), which is also where the
+/// silhouette's blend first moves (M930: the two are adjacent).
 pub(crate) const SEND_OUT_FLASH: u32 = 94;
 /// The send-out's white wash is a *palette fade*, not a paint: M928 read the
 /// ROM's own frames and the field's pixels step 1 (5-bit) every ~2 frames for
@@ -1309,12 +1312,17 @@ fn burst_pixel(v: u8, y: u32) -> u8 {
     let n5 = c5 + ((31 - c5) * y) / 16;
     ((n5 << 3) | (n5 >> 2)) as u8
 }
-pub(crate) const SEND_OUT_FLASH_LEN: u32 = 10;
+pub(crate) const SEND_OUT_FLASH_LEN: u32 = 9;
 /// The healthboxes start sliding in while the burst is still up — the ROM's
 /// leading edge covers 5 px a frame from t=84 (docs/regression-m421).
 const SEND_OUT_BOX_IN: u32 = 97;
-pub(crate) const SEND_OUT_MATERIALIZE: u32 = 104;
-pub(crate) const SEND_OUT_MATERIALIZE_LEN: u32 = 10;
+/// The silhouette→colours blend (`LaunchBallFadeMonTask`'s pink followed by
+/// `Task_FadeMon_ToNormal`): M930 read a body pixel of the player's mon frame
+/// by frame and the blend runs **sixteen** frames — 1/16 at f102 through 16/16
+/// at f117 — not the ten this had. `SEND_OUT_MATERIALIZE` is the frame *before*
+/// the first step (the blend is `(t - start) * 16 / LEN`).
+pub(crate) const SEND_OUT_MATERIALIZE: u32 = 102;
+pub(crate) const SEND_OUT_MATERIALIZE_LEN: u32 = 16;
 /// The intro's fade to the dark stage. M925 re-read the ROM's own frames
 /// against the port's whole send-out (docs/regression-m921's per-frame shots):
 /// the first step is *seen* on the ROM's f129 and each of the **four** steps
@@ -32295,12 +32303,22 @@ mod tests {
         step(&mut b, SEND_OUT_FLASH_LEN);
         assert_eq!(b.sendout_t, Some(SEND_OUT_FLASH + SEND_OUT_FLASH_LEN));
         assert!(white(&draw(&mut b)) < 3000, "the burst is over");
-        step(&mut b, SEND_OUT_MATERIALIZE - SEND_OUT_FLASH - SEND_OUT_FLASH_LEN);
-        assert_eq!(b.sendout_t, Some(SEND_OUT_MATERIALIZE));
-        assert!(
-            pink(&draw(&mut b)) >= full - 40,
-            "the blend starts at the silhouette (its box now covers a little)"
+        // The wash's window and the blend's start are adjacent (M930), so there
+        // may be nothing left to step here.
+        step(
+            &mut b,
+            SEND_OUT_MATERIALIZE.saturating_sub(SEND_OUT_FLASH + SEND_OUT_FLASH_LEN),
         );
+        assert_eq!(b.sendout_t, Some(SEND_OUT_FLASH + SEND_OUT_FLASH_LEN));
+        // The blend's own start: one step in, the silhouette is already off the
+        // exact pink the counter watches (M930 made the wash's window and the
+        // blend adjacent, so there is no untouched frame between them), while
+        // the sprite itself is still drawn over the box the wash left.
+        // (`full` above is the silhouette one walk earlier — M930's blend and
+        // the wash's window are adjacent, so that is the frame before this one.)
+        let started = draw(&mut b);
+        assert_eq!(pink(&started), 0, "the blend has started off the silhouette");
+        assert!(white(&started) < 3000, "the wash is over");
         step(&mut b, SEND_OUT_MATERIALIZE_LEN);
         assert_eq!(pink(&draw(&mut b)), 0, "and ends in the mon's own colours");
     }
