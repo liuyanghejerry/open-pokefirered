@@ -1234,13 +1234,26 @@ const TRAY_FADE_FRAMES: u32 = 32;
 
 /// The send-out's timeline (frames since the "Go! <mon>!" box went up), read
 /// off the ROM's own frames one frame at a time (docs/regression-m420/449):
-/// the trainer's back picture slides out at 2 px a frame (gone by 32), the
-/// ball leaves his hand and accelerates down onto the mon's spot, pops open,
-/// the mon rises out of it in silhouette, the burst whitens the field for ten
-/// frames, the mon materialises — blending from the silhouette into its own
-/// colours over ten frames — and the intro fades to the dark stage one step
-/// every six frames.
-const SEND_OUT_TRAINER_OUT: u32 = 32;
+/// the trainer's back picture walks out over fifty frames (see
+/// [`SEND_OUT_TRAINER_OUT`]), the ball leaves his hand and accelerates down onto
+/// the mon's spot, pops open, the mon rises out of it in silhouette, the burst
+/// whitens the field for ten frames, the mon materialises — blending from the
+/// silhouette into its own colours over ten frames — and the intro fades to the
+/// dark stage one step every six frames.
+///
+/// `PlayerHandleIntroTrainerBallThrow` (src/battle_controller_player.c:2709-2733)
+/// snaps the portrait's own `x2` into `x` and hands it
+/// `PlayerThrowBall_StartAnimLinearTranslation`: **Speed 50 frames**,
+/// `sTransl_DestX = -40`. A 64x64 sprite's x is its centre, so that is a walk
+/// from the portrait's (48) to fully off the left edge (-72) — 120 px at 2.4 a
+/// frame — and `SpriteCB_FreePlayerSpriteLoadMonSprite` destroys the sprite when
+/// the walk runs out. The ROM's own frames have it crossing the left edge
+/// between t≈4 and 28 (M915), which is what this replaces: the port's own
+/// 2 px x 32 frames reached only -64 and left the portrait half on screen for
+/// the whole send-out.
+const SEND_OUT_TRAINER_OUT: u32 = 50;
+/// The width that walk covers (see [`SEND_OUT_TRAINER_OUT`]).
+const SEND_OUT_TRAINER_WALK: i32 = 120;
 /// The ball leaves the trainer's hand at (48, 70) — `SpriteCB_PlayerMonSendOut_1`
 /// sets those before `InitAnimArcTranslation` — and lands on the mon's spot at
 /// 64, three frames before the release pops it open. The ROM's own frames have
@@ -14506,8 +14519,12 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         if show_back_pic {
             if let Some(pic) = firered_data::battle_bg::trainer_back_pic("red") {
                 let x2 = match sendout {
-                    // Sliding out: 2 px a frame off the left edge.
-                    Some(t) => -(2 * t.min(SEND_OUT_TRAINER_OUT) as i32),
+                    // The walk out (see `SEND_OUT_TRAINER_OUT`): a straight
+                    // 120 px over its fifty frames, then the portrait is gone.
+                    Some(t) => {
+                        -(SEND_OUT_TRAINER_WALK * t.min(SEND_OUT_TRAINER_OUT) as i32
+                            / SEND_OUT_TRAINER_OUT as i32)
+                    }
                     None => (240 - 2 * self.frame as i32).max(0),
                 };
                 blit_rgba(
