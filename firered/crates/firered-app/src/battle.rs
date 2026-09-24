@@ -1299,10 +1299,24 @@ const SEND_OUT_DARK_STEPS: u32 = 4;
 /// 129/135/141/147 — the same "BG first" order the Nidoran flash's banks show,
 /// docs/regression-m910).
 const SEND_OUT_DARK_OBJ_LAG: u32 = 1;
+/// The frame the ROM erases its battle message window on. M927 measured it
+/// off the port's own whole-timeline shots: the frames change from the gold
+/// battle box to the field's standard window (light-blue frame, white fill,
+/// none of the line's text) on **f154**, six frames before the action menu's
+/// own window — the window graphic is being swapped, and the message window's
+/// palette (the one the dark stage leaves alone) is gone with it.
+const SEND_OUT_BOX_CLEAR: u32 = 155;
 /// The battle textbox's own top edge: the dark stage leaves the box's palette
 /// alone (the ROM fades *every* palette but the message window's), so the wash
 /// covers the play area's 0..112 rows only.
 const SEND_OUT_DARK_ROWS: u32 = 112;
+
+/// Whether the ROM has erased its battle message window yet (M927): from
+/// `SEND_OUT_BOX_CLEAR` the box's rows show the field's standard window, the
+/// line's text is gone and the dark stage covers those rows as well.
+pub(crate) fn intro_box_cleared(sendout_t: Option<u32>, intro: bool) -> bool {
+    intro && sendout_t.is_some_and(|t| t >= SEND_OUT_BOX_CLEAR)
+}
 
 /// Which of the ROM's eighths a dark-stage pixel keeps — `8` means "not faded
 /// yet" — for the BG half (`bank` 0) or the OBJ half (`bank` 1), whose step
@@ -14413,6 +14427,13 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         // send-out's burst) is down and no sprite is up yet, so the wash lands
         // on the BG's pixels alone — which is also what tells the OBJ half
         // apart at the end of the draw (that copy of the rows is the BG's).
+        // M927: once the ROM has erased its message window, the play area's
+        // fade covers the box's own rows too — the window's palette (the one
+        // step the fade leaves alone) is gone with it, so the faded field shows
+        // through there. The box draw below swaps its graphic on the same frame.
+        let box_cleared = matches!(self.phase, BattlePhase::Intro)
+            && self.sendout_t.is_some_and(|t| t >= SEND_OUT_BOX_CLEAR);
+        let dark_rows = if box_cleared { SCREEN_H as u32 } else { SEND_OUT_DARK_ROWS };
         let dark_bg_keep = dark_stage_keep(
             self.sendout_t,
             matches!(self.phase, BattlePhase::Intro),
@@ -14420,8 +14441,8 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         );
         let mut backdrop_rows: Option<Vec<u8>> = None;
         if dark_bg_keep < 8 {
-            darken_play_area(fb, SEND_OUT_DARK_ROWS, dark_bg_keep);
-            let end = SEND_OUT_DARK_ROWS as usize * SCREEN_W as usize * 4;
+            darken_play_area(fb, dark_rows, dark_bg_keep);
+            let end = dark_rows as usize * SCREEN_W as usize * 4;
             backdrop_rows = Some(fb.data[..end].to_vec());
         }
         // Battle sprites (M348): the enemy front 64×64 sits top-right and
@@ -15212,26 +15233,48 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         }
 
         // Message box (bottom): BG0's frame graphic (textbox.png + .bin), the
-        // drop shadow and border rows come straight from the ROM art.
-        let frame = firered_data::battle_bg::textbox_frame();
-        // (the box is BG0's graphic: the fade's BG half covers it)
-        for py in 0..SCREEN_H as usize {
-            for px in 0..SCREEN_W as usize {
-                let i = (py * SCREEN_W as usize + px) * 4;
-                if frame[i + 3] == 0 {
-                    continue;
+        // drop shadow and border rows come straight from the ROM art. From
+        // SEND_OUT_BOX_CLEAR the ROM has already erased that window and the
+        // frames carry the *field's* standard window instead (M927), with none
+        // of the line's text on it — and it is not faded: the field window's
+        // palette is the same one the dark stage leaves alone.
+        if crate::battle::intro_box_cleared(self.sendout_t, matches!(self.phase, BattlePhase::Intro)) {
+            crate::game::draw_field_message_frame(fb, false);
+            // …with the window's own white field: `DrawDialogueFrame` sits over
+            // `sStandardTextBox_WindowTemplates[0]`, whose buffer the field's
+            // dialogue fills with its base colour (new_menu_helpers.c:422-437's
+            // WHITE), and the ROM's own cleared frame reads (255,255,255) across
+            // the 208x32 interior.
+            for y in 120..152u32 {
+                for x in 16..224u32 {
+                    fb.set_pixel(x, y, Rgba::rgb(255, 255, 255));
                 }
-                fb.set_pixel(
-                    px as u32,
-                    py as u32,
-                    bg_mix(Rgba::new(frame[i], frame[i + 1], frame[i + 2], 255)),
-                );
+            }
+        } else {
+            let frame = firered_data::battle_bg::textbox_frame();
+            // (the box is BG0's graphic: the fade's BG half covers it)
+            for py in 0..SCREEN_H as usize {
+                for px in 0..SCREEN_W as usize {
+                    let i = (py * SCREEN_W as usize + px) * 4;
+                    if frame[i + 3] == 0 {
+                        continue;
+                    }
+                    fb.set_pixel(
+                        px as u32,
+                        py as u32,
+                        bg_mix(Rgba::new(frame[i], frame[i + 1], frame[i + 2], 255)),
+                    );
+                }
             }
         }
         // The message window prints with FONT_NORMAL (sBattleTextColors
         // [B_WIN_MSG].fontId) at window + (2, 2) = (10, 122), two 16-px lines
         // 16 px apart (lineSpacing 2 + the font's own cell).
-        let mut budget = if self.message_up() { self.typed_revealed() } else { 0 };
+        let mut budget = if self.message_up() && !box_cleared {
+            self.typed_revealed()
+        } else {
+            0
+        };
         for (i, line) in self.message.iter().take(2).enumerate() {
             let chars = line.chars().count();
             let shown: String = if budget >= chars {
