@@ -1262,6 +1262,12 @@ const SEND_OUT_TRAINER_WALK: i32 = 120;
 /// clock on s = t + 334, and the ball's first frame is s0355).
 pub(crate) const SEND_OUT_BALL_START: u32 = 34;
 pub(crate) const SEND_OUT_BALL_END: u32 = 77;
+/// The frame the player's throw itself sounds (`AnimTask_ThrowBallSpecial_PlaySfx`,
+/// src/battle_anim_special.c:790-799): `PlaySE12WithPanning(SE_BALL_THROW, 0)`
+/// fires once the trainer sprite's `animCmdIndex == 1` — the second command of
+/// `sAnimCmd_Red_1`, i.e. the throw pose's own first hold. A unit test pins this
+/// against `TRAINER_BACK_THROW_ANIM`, so the two cannot drift apart.
+const SEND_OUT_THROW_SE: u32 = 20;
 /// `SpriteCB_PlayerMonSendOut_1`'s own `data[0] = 25`: the walk's frame count,
 /// which `InitAnimArcTranslation` also turns into the phase step
 /// (`data[6] = 0x8000 / 25`) — the arc's half turn is spread over exactly those
@@ -3653,6 +3659,17 @@ impl Battle {
             if *t == FOE_BOX_IN {
                 self.foe_box_entry = Some(0);
             }
+            // The ball's own open cue: `SpriteCB_ReleaseMonFromBall` calls
+            // `AnimateBallOpenParticles` in the *same* callback as
+            // `StartSpriteAnim(sprite, 1)` (src/pokeball.c:763-770), and that
+            // function ends with a plain `PlaySE(SE_BALL_OPEN)`
+            // (src/battle_anim_special.c:1438) — a `PlaySE` is synchronous, so
+            // the cue lands on the open frame itself. Only the particle task the
+            // same call creates waits a frame for its first run.
+            if *t == FOE_BALL_OPEN {
+                self.pending_sfx
+                    .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_BALL_OPEN));
+            }
             // The released mon cries as it appears out of its ball
             // (`Task_PlayCryWhenReleasedFromBall`, src/pokeball.c:680-702):
             // NORMAL for a healthy mon, WEAK otherwise
@@ -3671,6 +3688,21 @@ impl Battle {
         }
         if let Some(t) = &mut self.sendout_t {
             *t += 1;
+            // The throw's own cue and the ball's open, both on this clock: the
+            // throw once the portrait's throw pose has held for its 20 frames
+            // (`SEND_OUT_THROW_SE`), the open on the release's own frame (the
+            // same rule as the foe's side above).
+            if *t == SEND_OUT_THROW_SE {
+                self.pending_sfx.push(crate::sfx::SfxRequest::panned(
+                    firered_data::sfx::SE_BALL_THROW,
+                    0,
+                    crate::sfx::SfxSource::PannedSe,
+                ));
+            }
+            if *t == SEND_OUT_RELEASE {
+                self.pending_sfx
+                    .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_BALL_OPEN));
+            }
             if *t == SEND_OUT_BOX_IN {
                 self.box_entry = Some(0);
                 if !self.is_trainer {
@@ -3894,6 +3926,18 @@ impl Battle {
                     }
                     // A throw's frames belong to the ROM's battle script:
                     // presses are ignored until the timeline has run out.
+                    //
+                    // M920 量过、但**没有**把这道检查提到上面两段之前：原作那边
+                    // 玩家侧控制器在整段送出里是 `BattleControllerDummy`
+                    // (`PlayerHandleIntroTrainerBallThrow` 结尾，
+                    // src/battle_controller_player.c:2732)，于是"敌对那台球飞着的时候
+                    // 按 A"在原作里是**被丢掉**的；可端口这两句话是**按键驱动**的
+                    // （原作那两句由 `BattleIntroPrintPlayerSendsOut` 在动画结束时
+                    // 自己接上，src/battle_main.c:2790-2805）。只把检查提前，会让
+                    // oracle 驱动里那一记"foe done → Go!"的 tap 落进敌对送出的尾巴里被
+                    // 吞掉，`battle_sendout`/`battle_throw` 两个场景直接停在 intro。
+                    // 要真的对齐，得先让这两句话**自己接上**（不靠按键），再把喂它们的
+                    // 驱动时钟按原作的绝对帧重标一遍 —— 见 docs/regression-m920 §3。
                     if self.foe_sendout_pending
                         || self.foe_sendout_t.is_some_and(|t| t < SEND_OUT_LEN)
                         || self.sendout_pending
@@ -19262,8 +19306,16 @@ pub(crate) fn draw_std_window(fb: &mut FrameBuffer, x0: i32, y0: i32, x1: i32, y
 /// lives in the save block in the ROM: the drawers that need it (the YES/NO
 /// box, the bag's A menu, the party and mail screens) have no game handle of
 /// their own, and the OPTION screen's FRAME row re-draws every one of them
-/// the moment it changes (src/option_menu.c:379).
-static USER_FRAME_TYPE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+/// the moment it changes (src/option_menu.c:379). The ROM has exactly one save
+/// block, and this port's game loop is single-threaded, so the mirror is
+/// **thread-local** — the same reasoning as `gMain`'s own key state in game.rs:
+/// the game never reads it across threads, and a test's frames can no longer
+/// disturb another test's (an `AtomicU8` shared by every parallel test made
+/// `option_frame_row_switches_the_user_window_art` flaky: any other test's
+/// `load_save` resets the type to its save's own value mid-test).
+thread_local! {
+    static USER_FRAME_TYPE: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+}
 
 /// One 8x8 tile of a user frame — see [`draw_user_window`] for the layout;
 /// index 0 (the key colour) is never drawn.
@@ -19356,7 +19408,7 @@ pub(crate) fn draw_level_up_box(fb: &mut FrameBuffer, up_box: LevelUpBox) {
 /// with the field itself filled white (`FillWindowPixelBuffer`'s
 /// PIXEL_FILL(1)). `(cx, cy, cw, ch)` is that field's rect.
 pub(crate) fn draw_user_window(fb: &mut FrameBuffer, cx: i32, cy: i32, cw: i32, ch: i32) {
-    let frame = USER_FRAME_TYPE.load(std::sync::atomic::Ordering::Relaxed) as usize % 10;
+    let frame = USER_FRAME_TYPE.with(|v| v.get()) as usize % 10;
     let sheet = &firered_data::text_window_gen::USER_FRAME_TILES[frame * 288..][..288];
     let pal = &firered_data::text_window_gen::USER_FRAME_PALETTES[frame];
     let (fx, fy) = (cx - 8, cy - 8);
@@ -19396,12 +19448,12 @@ pub(crate) fn draw_user_window(fb: &mut FrameBuffer, cx: i32, cy: i32, cw: i32, 
 
 /// Set the save block's frame type (0 = TYPE 1 … 9 = TYPE 10).
 pub(crate) fn set_user_frame_type(f: u8) {
-    USER_FRAME_TYPE.store(f % 10, std::sync::atomic::Ordering::Relaxed);
+    USER_FRAME_TYPE.with(|v| v.set(f % 10));
 }
 
 /// The frame type as the OPTION screen's own row shows it.
 pub(crate) fn user_frame_type() -> u8 {
-    USER_FRAME_TYPE.load(std::sync::atomic::Ordering::Relaxed)
+    USER_FRAME_TYPE.with(|v| v.get())
 }
 
 pub(crate) fn draw_field_menu_cursor(
@@ -31639,6 +31691,124 @@ mod tests {
         }
     }
 
+    /// M920: the player's send-out rings its two cues on the frames the picture
+    /// changes. `AnimTask_ThrowBallSpecial_PlaySfx` waits for the portrait's
+    /// `animCmdIndex == 1` — the *second* command of `sAnimCmd_Red_1`'s five —
+    /// and then plays `PlaySE12WithPanning(SE_BALL_THROW, 0)`
+    /// (src/battle_anim_special.c:790-799); the ball's pop plays
+    /// `PlaySE(SE_BALL_OPEN)` inside `SpriteCB_ReleaseMonFromBall`'s own
+    /// callback (src/pokeball.c:763-770). Both are plain `PlaySE`s, so they land
+    /// on the frame the sprite changes, not the frame after — only the particle
+    /// task the pop creates, and the cry's own task, wait one.
+    ///
+    /// The throw's own frame is *derived* from the ROM's animation table here:
+    /// 20 is `sAnimCmd_Red_1`'s first hold (the pose the task waits out), so a
+    /// change to either the table or the constant fails this test.
+    #[test]
+    fn the_player_send_out_rings_its_cues_on_the_pose_and_the_pop() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 5, &["SCRATCH"])];
+        let mons = vec![Mon::new(&d, "SQUIRTLE", 5, &["TACKLE"])];
+        let mut b = Battle::new_trainer(&d, party, mons, "RIVAL".into(), 3);
+        let mut idle = InputState::new();
+        for _ in 0..(INTRO_LEAD_FRAMES + 40) {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
+        // The greeting pages, the foe's line follows (see the foe's own test).
+        let mut a = InputState::new();
+        a.begin_frame();
+        a.press(GbButton::A);
+        b.update(&d, &c, &a);
+        a.release(GbButton::A);
+        a.begin_frame();
+        a.press(GbButton::A);
+        b.update(&d, &c, &a);
+        assert!(b.foe_sendout_pending, "the foe's line is up");
+        // Press the foe's line out of the way, then **idle** its throw out: a
+        // press in there would pull "Go! <mon>!" up under the foe's own ball
+        // (the port answers such a press today; the ROM drops it —
+        // docs/regression-m920 §3), and this test's window has to hold the
+        // player's cues alone.
+        let mut up = false;
+        for _ in 0..(SEND_OUT_LEN + 600) {
+            if b.sendout_pending {
+                up = true;
+                break;
+            }
+            if b.foe_sendout_pending {
+                b.typed_frames = b.typed_cost() + SEND_OUT_LEAD;
+                idle.begin_frame();
+                b.update(&d, &c, &idle);
+                continue;
+            }
+            if b.foe_sendout_t.is_some_and(|t| t < SEND_OUT_LEN) {
+                idle.begin_frame();
+                b.update(&d, &c, &idle);
+                continue;
+            }
+            a.begin_frame();
+            a.press(GbButton::A);
+            b.update(&d, &c, &a);
+            a.release(GbButton::A);
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
+        assert!(up, "the player's line is up");
+        b.typed_frames = b.typed_cost() + SEND_OUT_LEAD;
+        idle.begin_frame();
+        b.update(&d, &c, &idle);
+        let mut t = b.sendout_t.expect("the player's throw is running");
+        let _ = b.take_sfx_requests();
+        let mut heard: Vec<(u32, u16, Option<i8>, crate::sfx::SfxSource)> = Vec::new();
+        let last = SEND_OUT_RELEASE + 8;
+        while t < last {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+            t = b.sendout_t.unwrap_or(t);
+            for r in b.take_sfx_requests() {
+                heard.push((t, r.id, r.pan, r.source));
+            }
+        }
+        let at = |id: u16| -> Vec<(u32, Option<i8>)> {
+            heard
+                .iter()
+                .filter(|r| r.1 == id)
+                .map(|r| (r.0, r.2))
+                .collect()
+        };
+        assert_eq!(
+            at(firered_data::sfx::SE_BALL_THROW),
+            vec![(SEND_OUT_THROW_SE, Some(0))],
+            "one panned throw cue, on the pose's own frame"
+        );
+        assert_eq!(
+            at(firered_data::sfx::SE_BALL_OPEN),
+            vec![(SEND_OUT_RELEASE, None)],
+            "one open cue, on the pop's own frame: {heard:?}"
+        );
+        assert!(
+            heard
+                .iter()
+                .any(|r| r.2 == Some(0) && r.3 == crate::sfx::SfxSource::PannedSe),
+            "the throw keeps `PlaySE12WithPanning`'s own source: {heard:?}"
+        );
+        // The constant is the ROM's own table entry, so it cannot drift away
+        // from the pose it describes.
+        let (pose, hold) = firered_data::battle_bg::TRAINER_BACK_THROW_ANIM[0];
+        assert_eq!(SEND_OUT_THROW_SE, hold, "the first hold's length");
+        assert_eq!(
+            firered_data::battle_bg::trainer_back_throw_frame(SEND_OUT_THROW_SE - 1),
+            pose
+        );
+        assert_eq!(
+            firered_data::battle_bg::trainer_back_throw_frame(SEND_OUT_THROW_SE),
+            firered_data::battle_bg::TRAINER_BACK_THROW_ANIM[1].0,
+            "…and the next frame on it is the second pose"
+        );
+    }
+
     /// M449: the emergence the ROM's `SpriteCB_ReleaseMonFromBall` starts
     /// (`BATTLER_AFFINE_EMERGE` + the 0x1000 y2 climb): the mon is 40/256 of
     /// its size sixteen pixels below its place at the release, grows 18/256 a
@@ -31757,9 +31927,24 @@ mod tests {
         step(&mut b, 15);
         assert_eq!(b.foe_sendout_t, Some(17));
         assert_eq!(ball_red(&draw(&mut b)), 37, "still held closed");
+        let held: Vec<u16> = b.take_sfx_requests().iter().map(|r| r.id).collect();
+        assert!(
+            !held.contains(&firered_data::sfx::SE_BALL_OPEN),
+            "the open cue is not a frame early: {held:?}"
+        );
         // t=18: the ball opens (art frame 1), the shell follows at 23.
         step(&mut b, 1);
         assert_eq!(b.foe_sendout_t, Some(FOE_BALL_OPEN));
+        // …and the cue rides that same frame: `SpriteCB_ReleaseMonFromBall` calls
+        // `StartSpriteAnim(sprite, 1)` and `AnimateBallOpenParticles` in one
+        // callback, and the latter ends with a plain `PlaySE(SE_BALL_OPEN)`
+        // (src/pokeball.c:763-770, src/battle_anim_special.c:1438) — a `PlaySE`
+        // is synchronous, so only the particle *task* waits a frame.
+        let open: Vec<u16> = b.take_sfx_requests().iter().map(|r| r.id).collect();
+        assert!(
+            open.contains(&firered_data::sfx::SE_BALL_OPEN),
+            "the open cue is on the open frame itself: {open:?}"
+        );
         // The opening frame is **bare**: the burst's first particle lands the
         // frame after (`AnimateBallOpenParticles` is called in the same
         // callback as `StartSpriteAnim(sprite, 1)`, but the particle task only
