@@ -603,11 +603,9 @@ pub fn draw_ball_open_particles_mixed(
 pub fn ball_open_particle_order(
     cx: i32,
     cy: i32,
-    kind: BallKind,
     t: u32,
     release: u32,
 ) -> Vec<(i32, u32)> {
-    let _ = kind;
     let Some(since) = t.checked_sub(release) else {
         return Vec::new();
     };
