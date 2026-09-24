@@ -384,7 +384,7 @@ PC_SELECT_A_PRESSES = 2
 # (`Std_MsgboxDefault`: `message` + `waitmessage` + `waitbuttonpress`).  One
 # press deep, so its ROM drive is the walk (with the pose wait) and a single A.
 PC_BOOT_SCENE = "pc_boot_message"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_handoff", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_scroll", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_pause", "intro_handoff", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_scroll", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -497,6 +497,22 @@ SCENE_SCROLL_FRAMES = 18
 # 24-frame exit blend, a fade to black, an 80-frame timer and an 80-frame fade
 # in, and the port has to walk the same 289 frames (docs/regression-m901).
 SCENE_INTRO_TYPING_FRAMES = 60
+# M908's intro `\p` scene: the same first message, captured from the *press*
+# that leaves its first paragraph (`"Hello, there!\nGlad to meet you!\p"` —
+# the `\p` parks the printer on the waiting cursor). The press lands
+# `SCENE_INTRO_PAUSE_PRESS` frames after the box's arrival — well past the
+# park (the message's last glyph is on 119 and the cursor is up by ~149, the
+# intro's own beat, docs/regression-m900 §1.3) — and the window is the twelve
+# frames after it: the parked page for the first frames (nothing copies, so
+# those pixels are frozen), the cleared window and the second paragraph's
+# first glyph, then its glyphs every four frames. What it gates is the beat
+# the port used to *derive* instead of measure: `RENDER_STATE_CLEAR` fills the
+# window and returns to `HANDLE_CHAR` without re-arming the counter
+# (src/text.c:863-871), so the new paragraph's first glyph lands `per` frames
+# after the press (docs/regression-m897 measured the field box's page turn the
+# same way).
+SCENE_INTRO_PAUSE_PRESS = 152
+SCENE_INTRO_PAUSE_FRAMES = 12
 # M901's hand-off scene: the frames from the press that leaves the Pikachu
 # section through the Oak speech's first message. Both sides put frame 0 on the
 # same event — the *press frame*, the one the game's own input read sees the
@@ -844,7 +860,15 @@ MOVE_ITEM_SETTLE = 200
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
-SCENE_EXCLUDE = {"pokecenter": [
+SCENE_EXCLUDE = {"intro_pause": [
+    # The waiting cursor's own cell while the intro's first message is parked
+    # (the `\p`'s ▼): the ROM steps its pose every nine frames and the port on
+    # its own clock, so the parked frames show it a pose out — the same axis
+    # `field_page` docks (and M902/M903's two intro cursor cells). Everything
+    # outside the cell gates: the parked page's persistence, the clear and the
+    # new paragraph's first glyph.
+    (112, 136, 128, 150),
+], "pokecenter": [
     # The lobby's YOUNGSTER wanders (`MOVEMENT_TYPE_WANDER_AROUND` around
     # (2, 3), data/maps/ViridianCity_PokemonCenter_1F/map.json): its frame is
     # RNG-driven on both sides. The band is its 3x3-tile range plus the
@@ -909,6 +933,7 @@ SCENE_ANIM_FRAMES = {PC_STORAGE_SCENE: PC_STORAGE_FRAMES,
 # in the right place.
 SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page", "field_scroll",
                    "field_typing_nl", "battle_typing", "intro_typing",
+                   "intro_pause",
                    "intro_handoff", "intro_guide_handoff", "intro_guide_turn"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
@@ -923,6 +948,7 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
                     "field_typing_nl": SCENE_NL_FRAMES,
                     "battle_typing": SCENE_BATTLE_TYPING_FRAMES,
                     "intro_typing": SCENE_INTRO_TYPING_FRAMES,
+                    "intro_pause": SCENE_INTRO_PAUSE_FRAMES,
                     "intro_handoff": SCENE_INTRO_HANDOFF_FRAMES,
                     "intro_guide_handoff": SCENE_INTRO_GUIDE_HANDOFF_FRAMES,
                     "intro_guide_turn": SCENE_INTRO_GUIDE_TURN_FRAMES}
@@ -969,7 +995,8 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
 # more) — a threshold would have seen none of the last ones.
 SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_scroll",
                          "field_typing_nl",
-                         "battle_typing", "intro_typing", "intro_handoff",
+                         "battle_typing", "intro_typing", "intro_pause",
+                         "intro_handoff",
                          "intro_guide_handoff", "intro_guide_turn"}
 # The POKéDEX scenes' fixture: the national dex numbers `dex_probe.lua` marks
 # seen+caught (the ROM's `set_dex`) and the port's own `set_dex` spells out.
@@ -2401,6 +2428,23 @@ def rom_intro_typing_scene_lines(state, shots, frames=SCENE_INTRO_TYPING_FRAMES)
          for i in range(frames)]
 
 
+def rom_intro_pause_scene_lines(state, shots, frames=SCENE_INTRO_PAUSE_FRAMES,
+                                press=SCENE_INTRO_PAUSE_PRESS):
+    """The intro's `\\p` page turn (M908): the `intro_typing.ss1` savestate is
+    the frame *before* the Oak speech's first message lands, so `wait press`
+    runs that many frames (the box's arrival is the savestate's next frame, the
+    same grid `intro_typing` uses) and `hold A 1` runs the press frame itself —
+    the convention `field_page` and `field_scroll` share. `shot i` is then the
+    frame `i + 1` after the press, the grid the port's own capture loop lands
+    on."""
+    return [
+        "load " + str(state),
+        f"wait {press}",
+        "hold A 1",
+    ] + [f"shot {shots / f'rom_intro_pause_f{i:02d}.png'}"
+         for i in range(frames)]
+
+
 def rom_intro_handoff_scene_lines(state, shots, frames=SCENE_INTRO_HANDOFF_FRAMES):
     """The Pikachu section's exit (M901): the `intro_handoff.ss1` savestate is
     the setup drive's frame *before* its press, so the scene replays that press
@@ -3165,6 +3209,13 @@ def rom_scene(work, shots, scene, mgba):
         # lands on (shot 55, `per - 1` frames into the `\n`); the comparison
         # swaps in whichever frame gated worst anyway.
         png = shots / "rom_intro_typing_f55.png"
+    elif scene == "intro_pause":
+        run_rom_script(work, rom_intro_pause_scene_lines(
+            work / "states" / "intro_typing.ss1", shots), f"rom_{scene}", mgba)
+        # The representative frame is the one the turned page lands on (shot 0
+        # = the frame after the press); the comparison swaps in whichever frame
+        # gated worst anyway.
+        png = shots / "rom_intro_pause_f00.png"
     elif scene == "intro_handoff":
         # The savestate is the frame before the press that leaves the third
         # Pikachu page, so the window needs no settle or walk: shot i is the
@@ -4781,6 +4832,53 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                     g13.step(1)
             finally:
                 g13.close()
+        if "intro_pause" in scenes:
+            # The intro's `\p` page turn (M908), on its own server like the
+            # other `intro_*` drives: the same walk to the Oak speech's first
+            # message (`intro_typing`'s own loop — the drive stops on the frame
+            # the box and its first glyph land on), then
+            # `SCENE_INTRO_PAUSE_PRESS - 1` frames of the parked printer, the
+            # press (`drive(["a"], frames=1)`: the press frame plus the release
+            # frame `debug_step` flushes, so its press lands on the ROM's grid
+            # — the state before the drive is the press frame less one), and
+            # one capture a frame for the turn's own twelve (capture 0 is the
+            # frame after the press, the ROM's `shot 0`).
+            g15 = Game()
+            try:
+                g15.cmd(cmd="newgame")
+                for _ in range(4000):
+                    st = g15.st()
+                    intro = st.get("intro") or {}
+                    require(st.get("mode") == "intro",
+                            "intro_pause: left the intro")
+                    if intro.get("naming"):
+                        g15.d.press_sequence(["a"] * 7)
+                        g15.step(30)
+                        g15.d.press_sequence(["a"])
+                        g15.step(30)
+                        continue
+                    page = intro.get("page") or 0
+                    if page >= 6 and intro.get("shown", 0) >= 1:
+                        break
+                    if intro.get("exit") is not None:
+                        g15.step(1)
+                        continue
+                    if intro.get("flip") is not None or intro.get("pika_fade", 0) != 0:
+                        g15.step(1)
+                        continue
+                    g15.d.press("a")
+                    g15.step(4)
+                else:
+                    raise AssertionError("intro_pause: never reached the Oak page")
+                g15.step(SCENE_INTRO_PAUSE_PRESS - 1)
+                g15.d.drive(["a"], frames=1)
+                for i in range(SCENE_INTRO_PAUSE_FRAMES):
+                    png = shots / f"ours_intro_pause_f{i:02d}.png"
+                    g15.cmd(cmd="capture_frame", path=str(png))
+                    pngs[f"intro_pause_f{i:02d}"] = png
+                    g15.step(1)
+            finally:
+                g15.close()
         if "intro_handoff" in scenes:
             # The Pikachu section's exit chain (M901), on its own server like
             # the other `intro_*` drives: a fresh boot A'd to the third Pikachu

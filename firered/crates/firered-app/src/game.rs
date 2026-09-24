@@ -5462,6 +5462,16 @@ pub(crate) struct IntroScene {
     /// 过场链打印（`OakSpeechPrintMessage`）才画。别的路（性别问题之后那些页）
     /// 一直是 `true`。
     oak_box: bool,
+    /// A `\p` turn the player has asked for, waiting out the ROM's own chain
+    /// (the field box's `Dialogue::turn_pending`, M897): the press releases
+    /// the printer's wait, but the parked page's pixels stay up — the
+    /// `RENDER_STATE_CLEAR` fill has no copy of its own — until the glyph that
+    /// lifts the cleared window into VRAM, which is the new paragraph's first
+    /// (`per + 1` frames after the press, src/text.c:863-871,
+    /// docs/regression-m908).
+    turn_pending: bool,
+    /// The frames that turn has counted.
+    turn_wait: u32,
 }
 
 /// Page texts in play order — the reference's `gControlsGuide_Text_*`,
@@ -6060,6 +6070,8 @@ impl IntroScene {
             exit: None,
             guide_exit: None,
             oak_box: true,
+            turn_pending: false,
+            turn_wait: 0,
         }
     }
 
@@ -6382,6 +6394,28 @@ impl IntroScene {
             // （ROM 的 `RunTextPrinters` 一帧只跑一趟），否则后面每个字都早一帧。
             return None;
         }
+        // A `\p` turn the player has asked for owns the clock until the new
+        // paragraph's window reaches the screen (the field box's own chain,
+        // `Dialogue::turn_pending`, M897; the intro's frames measured in
+        // docs/regression-m908): the parked page's pixels stay up for `per + 1`
+        // frames — the press frame and `per` more, nothing is copied — then
+        // the cleared window is what shows, and the paragraph's **first** glyph
+        // lands `per` frames after that.
+        if self.turn_pending {
+            self.turn_wait += 1;
+            if self.turn_wait > per {
+                self.sub += 1;
+                // The clear and the new paragraph's **first** glyph reach the
+                // screen together (the field box's `finish_turn`, M897): the
+                // `RENDER_STATE_CLEAR` fill has no copy of its own, so it
+                // lands with the glyph whose own copy follows it.
+                self.revealed = 1;
+                self.type_acc = 0;
+                self.break_wait = 0;
+                self.turn_pending = false;
+            }
+            return None;
+        }
         // Naming overlays take priority while open.
         if let Some(mut entry) = self.name_entry.take() {
             if entry.update(input).is_some() {
@@ -6483,10 +6517,13 @@ impl IntroScene {
             // -m897). `revealed = 0` keeps that: `tick_printer` needs `per`
             // frames for the next glyph.
             if self.sub + 1 < pages.len() {
-                self.sub += 1;
-                self.revealed = 0;
-                self.type_acc = 0;
-                self.break_wait = 0;
+                // The press asks for the turn; it reaches the screen `per + 1`
+                // frames later (the field box's own chain, M897): the parked
+                // page's pixels stay up meanwhile — nothing is copied — and
+                // the new paragraph's first glyph is what lifts the cleared
+                // window into VRAM.
+                self.turn_pending = true;
+                self.turn_wait = 0;
                 return None;
             }
             // Inside the Pikachu section the turn is a BLDALPHA cross-fade
@@ -38531,10 +38568,23 @@ mod tests {
         input.begin_frame();
         input.press(GbButton::A);
         scene.update(&input, 1, &mut pname, &mut rname);
-        assert_eq!(scene.sub, 1, "the press moves the printer on");
-        assert_eq!(scene.revealed, 0, "the next paragraph starts from nothing");
+        assert_eq!(scene.sub, 0, "the press only asks for the turn");
+        assert!(scene.turn_pending, "and the parked page stays up");
+        // `per + 1` frames later the cleared window and the new paragraph's
+        // first glyph reach the screen together (docs/regression-m908 §1: the
+        // pressed page's own pixels stay up while nothing is copied — the
+        // scene's own grid is what pins the frame count).
+        for _ in 0..5 {
+            scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+        }
+        assert_eq!(scene.sub, 1, "the turn lands on the fifth frame");
+        assert!(!scene.turn_pending, "and hands the printer back");
+        assert_eq!(scene.revealed, 1, "with the paragraph's first glyph");
         assert_eq!(scene.page, IntroScene::oak_speech_start(), "the page did not turn");
-        // Walk to the last paragraph and press on: now the page turns.
+        // Walk to the last paragraph and press on: now the page turns. Each
+        // press's own turn takes `per + 1` frames, and the presses in between
+        // land while the turn owns the clock (they are dropped, like the ROM's
+        // released printer).
         for _ in 0..pages.len() {
             for _ in 0..(pages[scene.sub].char_len() * 4 + 8) {
                 scene.update(&InputState::default(), 1, &mut pname, &mut rname);
@@ -38543,6 +38593,9 @@ mod tests {
                 break;
             }
             scene.update(&input, 1, &mut pname, &mut rname);
+            for _ in 0..6 {
+                scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+            }
         }
         assert_eq!(scene.sub, pages.len() - 1, "parked on the tail");
         scene.update(&input, 1, &mut pname, &mut rname);
