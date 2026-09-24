@@ -14517,7 +14517,16 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         let show_back_pic =
             self.safari || (matches!(self.phase, BattlePhase::Intro) && !mon_out);
         if show_back_pic {
-            if let Some(pic) = firered_data::battle_bg::trainer_back_pic("red") {
+            // The throw's own animation starts on the frame the walk does
+            // (`PlayerHandleIntroTrainerBallThrow`'s `StartSpriteAnim(sprite, 1)`
+            // — the sheet's second frame, then 6/6/24 through the follow-through
+            // and back to the idle, `sAnimCmd_Red_1`,
+            // src/data/trainer_graphics/back_pic_anims.h:1-8).
+            let frame = match sendout {
+                Some(t) => firered_data::battle_bg::trainer_back_throw_frame(t),
+                None => 0,
+            };
+            if let Some(pic) = firered_data::battle_bg::trainer_back_pic_frame("red", frame) {
                 let x2 = match sendout {
                     // The walk out (see `SEND_OUT_TRAINER_OUT`): a straight
                     // 120 px over its fifty frames, then the portrait is gone.
