@@ -357,6 +357,18 @@ pub const MUS_INTRO_FIGHT: u16 = 277;
 /// cut-scene's own tune — the Controls Guide starts it at `Task_NewGameScene`
 /// case 10 (`PlayBGM(MUS_NEW_GAME_INSTRUCT)`, src/oak_speech.c:788).
 pub const MUS_NEW_GAME_INSTRUCT: u16 = 323;
+/// `MUS_NEW_GAME_INTRO` (include/constants/songs.h:332): the Pikachu intro's
+/// own tune — `Task_PikachuIntro_LoadPage1` starts it on its load frame
+/// (src/oak_speech.c:948).
+pub const MUS_NEW_GAME_INTRO: u16 = 324;
+/// `MUS_NEW_GAME_EXIT` (include/constants/songs.h:333): the section's own
+/// exit — `PIKACHU_INTRO_EXIT` starts it with the cursor's destruction
+/// (src/oak_speech.c:1054).
+pub const MUS_NEW_GAME_EXIT: u16 = 325;
+/// `MUS_ROUTE24` (include/constants/songs.h:300, `MUS_OPENING`): the Oak
+/// speech's own tune — `Task_OakSpeech_Init` starts it on its load frame
+/// (src/oak_speech.c:1109).
+pub const MUS_ROUTE24: u16 = 292;
 pub const MUS_CAUGHT: u16 = 322;
 pub const MUS_HALL_OF_FAME: u16 = 286;
 pub const MUS_CREDITS: u16 = 290;

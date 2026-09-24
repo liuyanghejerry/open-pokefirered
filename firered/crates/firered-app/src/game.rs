@@ -6190,6 +6190,7 @@ impl IntroScene {
         &mut self,
         input: &InputState,
         text_speed: u8,
+        sfx: &mut crate::sfx::SfxBus,
         player_name: &mut String,
         rival_name: &mut String,
     ) -> Option<(String, String, bool)> {
@@ -6338,6 +6339,9 @@ impl IntroScene {
                     if ex.cleared { 16 } else { ex.out.as_ref().map(|f| f.bg_coeff()).unwrap_or(0) };
             }
             if ex.loaded && self.page != pika_first {
+                // `Task_PikachuIntro_LoadPage1`'s own `PlayBGM(MUS_NEW_GAME_INTRO)`
+                // on the load frame.
+                sfx.bgm(firered_data::sfx::MUS_NEW_GAME_INTRO);
                 // `Task_PikachuIntro_LoadPage1`：整页同帧上屏（`speed = 0`），
                 // 那条淡入随载入起（链自己拿着）。
                 self.page = pika_first;
@@ -6365,7 +6369,20 @@ impl IntroScene {
         // `Task_OakSpeech_*` 都不读 `JOY_NEW`），所以它排在页面/打印机那些路
         // 之前，走完就交棒给页面 6 的打印机。
         if let Some(mut ex) = self.exit.take() {
-            if ex.tick() {
+            let was_loaded = ex.loaded;
+            let alive = ex.tick();
+            // The exit case's own frame (`PIKACHU_INTRO_EXIT`:
+            // `DestroyTextCursorSprite` + `PlayBGM(MUS_NEW_GAME_EXIT)`,
+            // src/oak_speech.c:1051-1056) and `Task_OakSpeech_Init`'s load
+            // frame (`PlayBGM(MUS_ROUTE24)`, :1109) — the two beats the chain's
+            // own frame numbers carry (docs/regression-m901 §1.3).
+            if ex.frame == 1 {
+                sfx.bgm(firered_data::sfx::MUS_NEW_GAME_EXIT);
+            }
+            if !was_loaded && ex.loaded {
+                sfx.bgm(firered_data::sfx::MUS_ROUTE24);
+            }
+            if alive {
                 // `Task_OakSpeech_Init` 那一帧：页面 6（Oak 那一屏）从这一刻
                 // 起就是画的东西，但盒子还没打印 —— 那要等 `WelcomeToTheWorld`
                 // 的 80 帧走完（`oak_box`）。
@@ -6537,6 +6554,9 @@ impl IntroScene {
                 // does nothing on page 1 (`Task_ControlsGuide_HandleInput`).
                 let to_page = if back { self.page.checked_sub(1) } else { Some(self.page + 1) };
                 if let Some(to_page) = to_page.filter(|p| *p < GUIDE_PAGES) {
+                    // `Task_ControlsGuide_HandleInput`: the turn's own
+                    // `PlaySE(SE_SELECT)` on the press frame.
+                    sfx.play(firered_data::sfx::SE_SELECT);
                     self.guide_flip = Some(GuideFlip::new(to_page));
                     return None;
                 }
@@ -6547,6 +6567,7 @@ impl IntroScene {
                 // （`Task_ControlsGuide_HandleInput` 那条 only 给第 1、2 页的
                 // 翻页用），走的是 [`GuideExit`] 那条链 —— 它的那条淡到黑从
                 // 下一帧（`Task_ControlsGuide_ChangePage`）才开始。
+                sfx.play(firered_data::sfx::SE_SELECT);
                 self.guide_exit = Some(GuideExit::new());
                 return None;
             }
@@ -6556,11 +6577,16 @@ impl IntroScene {
                 // `currentPage` 加到 `NUM_PIKACHU_INTRO_PAGES`）：这条不是翻页，
                 // 没有 BLDALPHA 那串，走的是 [`PikaExit`] 那条 289 帧的链。
                 if !back && to_page >= Self::oak_speech_start() {
+                    // `Task_PikachuIntro_HandleInput`: `PlaySE(SE_SELECT)` on
+                    // the press frame (the exit case's own
+                    // `PlayBGM(MUS_NEW_GAME_EXIT)` waits for the next one).
+                    sfx.play(firered_data::sfx::SE_SELECT);
                     self.exit = Some(PikaExit::new());
                     self.oak_box = false;
                     return None;
                 }
                 if to_page >= pika_first {
+                    sfx.play(firered_data::sfx::SE_SELECT);
                     self.flip = Some(Flip { frame: 0, to_page });
                     return None;
                 }
@@ -38309,6 +38335,7 @@ mod tests {
         use firered_data::intro_gen::{PIKACHU_BODY, PIKACHU_EARS, PIKACHU_EYES};
         let mut g = FireRedGame::new("PalletTown").unwrap();
         let mut scene = IntroScene::new();
+        let mut sfx = crate::sfx::SfxBus::new();
         scene.page = IntroScene::oak_speech_start() - 3;
         // Tick to the body's second frame (frames 16/0 alternate every 30
         // ticks: tick 31 is the first on frame 16).
@@ -38375,6 +38402,7 @@ mod tests {
     fn the_pikachu_box_shows_the_page_art_through_it() {
         let mut g = FireRedGame::new("PalletTown").unwrap();
         let mut scene = IntroScene::new();
+        let mut sfx = crate::sfx::SfxBus::new();
         scene.page = IntroScene::oak_speech_start() - 3;
         let mut fb = FrameBuffer::new(
             dotzuki_engine::render_config::RenderConfig::new(
@@ -38406,6 +38434,7 @@ mod tests {
     fn the_pikachu_page_prints_both_paragraphs() {
         let mut g = FireRedGame::new("PalletTown").unwrap();
         let mut scene = IntroScene::new();
+        let mut sfx = crate::sfx::SfxBus::new();
         scene.page = IntroScene::oak_speech_start() - 3;
         scene.revealed = IntroScene::page_len(&scene.current_text(
             &IntroScene::page_texts(),
@@ -38551,6 +38580,7 @@ mod tests {
     fn the_oak_speech_reads_one_paragraph_at_a_time() {
         let mut g = FireRedGame::new("PalletTown").unwrap();
         let mut scene = IntroScene::new();
+        let mut sfx = crate::sfx::SfxBus::new();
         scene.page = IntroScene::oak_speech_start(); // "Hello, there!…"
         let texts = IntroScene::page_texts();
         let pages = Dialogue::new(&texts[scene.page]).pages;
@@ -38560,14 +38590,14 @@ mod tests {
         // Print out the first paragraph (4 frames a character).
         let first = pages[0].char_len();
         for _ in 0..(first * 4 + 8) {
-            scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+            scene.update(&InputState::default(), 1, &mut sfx, &mut pname, &mut rname);
         }
         assert_eq!(scene.sub, 0, "still on the first paragraph");
         assert_eq!(scene.revealed, first, "and it is fully printed");
         let mut input = InputState::new();
         input.begin_frame();
         input.press(GbButton::A);
-        scene.update(&input, 1, &mut pname, &mut rname);
+        scene.update(&input, 1, &mut sfx, &mut pname, &mut rname);
         assert_eq!(scene.sub, 0, "the press only asks for the turn");
         assert!(scene.turn_pending, "and the parked page stays up");
         // `per + 1` frames later the cleared window and the new paragraph's
@@ -38575,7 +38605,7 @@ mod tests {
         // pressed page's own pixels stay up while nothing is copied — the
         // scene's own grid is what pins the frame count).
         for _ in 0..5 {
-            scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+            scene.update(&InputState::default(), 1, &mut sfx, &mut pname, &mut rname);
         }
         assert_eq!(scene.sub, 1, "the turn lands on the fifth frame");
         assert!(!scene.turn_pending, "and hands the printer back");
@@ -38587,19 +38617,91 @@ mod tests {
         // released printer).
         for _ in 0..pages.len() {
             for _ in 0..(pages[scene.sub].char_len() * 4 + 8) {
-                scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+                scene.update(&InputState::default(), 1, &mut sfx, &mut pname, &mut rname);
             }
             if scene.sub + 1 == pages.len() {
                 break;
             }
-            scene.update(&input, 1, &mut pname, &mut rname);
+            scene.update(&input, 1, &mut sfx, &mut pname, &mut rname);
             for _ in 0..6 {
-                scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+                scene.update(&InputState::default(), 1, &mut sfx, &mut pname, &mut rname);
             }
         }
         assert_eq!(scene.sub, pages.len() - 1, "parked on the tail");
-        scene.update(&input, 1, &mut pname, &mut rname);
+        scene.update(&input, 1, &mut sfx, &mut pname, &mut rname);
         assert_eq!(scene.page, IntroScene::oak_speech_start() + 1, "the page turns");
+    }
+
+    /// M909: the opening's own music and selection beeps (src/oak_speech.c):
+    /// `PlaySE(SE_SELECT)` on every Controls Guide and Pikachu press, the
+    /// Pikachu page load's `PlayBGM(MUS_NEW_GAME_INTRO)` (:948), the exit
+    /// case's `PlayBGM(MUS_NEW_GAME_EXIT)` (:1054) and `Task_OakSpeech_Init`'s
+    /// `PlayBGM(MUS_ROUTE24)` (:1109). The frames those land on are the chains'
+    /// own — the same ones docs/regression-m901/m902 measure frame by frame.
+    #[test]
+    fn the_intro_plays_the_roms_music_and_selection_beeps() {
+        fn step(
+            scene: &mut IntroScene,
+            sfx: &mut crate::sfx::SfxBus,
+            input: &InputState,
+            pname: &mut String,
+            rname: &mut String,
+            fired: &mut Vec<(&'static str, u32)>,
+        ) {
+            sfx.frame_tick();
+            scene.update(input, 1, sfx, pname, rname);
+            let frame = sfx.frame();
+            for n in sfx.names_on(frame) {
+                fired.push((n, frame));
+            }
+        }
+        let mut scene = IntroScene::new();
+        let mut sfx = crate::sfx::SfxBus::new();
+        let mut sfx = crate::sfx::SfxBus::new();
+        let (mut pname, mut rname) = (String::new(), String::new());
+        let mut fired: Vec<(&'static str, u32)> = Vec::new();
+        let mut idle = InputState::new();
+        let mut press = InputState::new();
+        press.begin_frame();
+        press.press(GbButton::A);
+        // Walk the section: a press whenever no chain owns the clock, until the
+        // Oak speech's first message has printed.
+        for _ in 0..6000 {
+            let chained = scene.exit.is_some()
+                || scene.guide_exit.is_some()
+                || scene.guide_flip.is_some()
+                || scene.turn_pending;
+            if !chained && scene.page < IntroScene::oak_speech_start() {
+                step(&mut scene, &mut sfx, &press, &mut pname, &mut rname, &mut fired);
+            } else if scene.page >= IntroScene::oak_speech_start() && scene.oak_box {
+                break;
+            } else {
+                step(&mut scene, &mut sfx, &mut idle, &mut pname, &mut rname, &mut fired);
+            }
+        }
+        let names: Vec<&'static str> = fired.iter().map(|(n, _)| *n).collect();
+        let at = |n: &str| fired.iter().find(|(name, _)| *name == n).map(|(_, f)| *f);
+        assert_eq!(
+            names.iter().filter(|n| **n == "SE_SELECT").count(),
+            6,
+            "three guide pages and three Pikachu pages, one beep a press: {names:?}"
+        );
+        assert!(at("MUS_NEW_GAME_INTRO").is_some(), "the Pikachu load's tune");
+        assert!(at("MUS_NEW_GAME_EXIT").is_some(), "the exit case's tune");
+        assert!(at("MUS_ROUTE24").is_some(), "the Oak speech's tune");
+        // The two chain tunes' own order, and the SEs before them.
+        let intro_at = at("MUS_NEW_GAME_INTRO").unwrap();
+        let exit_at = at("MUS_NEW_GAME_EXIT").unwrap();
+        let route_at = at("MUS_ROUTE24").unwrap();
+        assert!(
+            intro_at < exit_at && exit_at < route_at,
+            "the section's three tunes in chain order: {fired:?}"
+        );
+        assert_eq!(
+            fired.iter().filter(|(n, _)| *n == "SE_SELECT").filter(|(_, f)| *f > intro_at).count(),
+            3,
+            "the three Pikachu presses beep after the section's own tune"
+        );
     }
 
     /// M612: the gender question — the BOY/GIRL window comes up with the
@@ -38609,6 +38711,7 @@ mod tests {
     fn the_gender_question_answers_with_the_window() {
         let mut g = FireRedGame::new("PalletTown").unwrap();
         let mut scene = IntroScene::new();
+        let mut sfx = crate::sfx::SfxBus::new();
         let texts = IntroScene::page_texts();
         let gender_page = texts
             .iter()
@@ -38619,20 +38722,20 @@ mod tests {
         let mut rname = String::new();
         // Wait the typewriter out, then the window is up: DOWN picks GIRL.
         for _ in 0..(IntroScene::page_len(&texts[gender_page]) * 4 + 8) {
-            scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+            scene.update(&InputState::default(), 1, &mut sfx, &mut pname, &mut rname);
         }
         assert!(scene.gender_page(), "the question is up");
         assert!(!scene.player_female, "BOY is the default");
         let mut input = InputState::new();
         input.begin_frame();
         input.press(GbButton::Down);
-        scene.update(&input, 1, &mut pname, &mut rname);
+        scene.update(&input, 1, &mut sfx, &mut pname, &mut rname);
         assert!(scene.player_female, "DOWN picks GIRL");
         assert_eq!(scene.page, gender_page, "and the page does not turn yet");
         let mut input = InputState::new();
         input.begin_frame();
         input.press(GbButton::A);
-        scene.update(&input, 1, &mut pname, &mut rname);
+        scene.update(&input, 1, &mut sfx, &mut pname, &mut rname);
         assert_eq!(scene.page, gender_page + 1, "A answers and turns the page");
     }
 
@@ -38648,10 +38751,11 @@ mod tests {
     fn a_guide_page_turn_walks_the_roms_chain() {
         let mut g = FireRedGame::new("PalletTown").unwrap();
         let mut scene = IntroScene::new();
+        let mut sfx = crate::sfx::SfxBus::new();
         scene.guide_flip = Some(GuideFlip::new(1));
         let mut seen = Vec::new();
         for _ in 0..GuideFlip::INPUT + 3 {
-            scene.update(&InputState::default(), 1, &mut String::new(), &mut String::new());
+            scene.update(&InputState::default(), 1, &mut sfx, &mut String::new(), &mut String::new());
             let (bg, obj) = scene.guide_flip_fade().unwrap_or((0, 0));
             let bar = scene.guide_flip.map(|f| f.bar_page(scene.page));
             seen.push((scene.guide_flip.map(|f| f.frame), scene.page, bg, obj, bar));
@@ -38718,11 +38822,12 @@ mod tests {
     fn a_guide_page_turn_leaves_the_palette_13_bands_alone() {
         let mut g = FireRedGame::new("PalletTown").unwrap();
         let mut scene = IntroScene::new();
+        let mut sfx = crate::sfx::SfxBus::new();
         scene.guide_flip = Some(GuideFlip::new(1));
         // Walk to the middle of the fade out: the screen is entirely backdrop
         // by frame 14.
         for _ in 0..14 {
-            scene.update(&InputState::default(), 1, &mut String::new(), &mut String::new());
+            scene.update(&InputState::default(), 1, &mut sfx, &mut String::new(), &mut String::new());
         }
         let mut fb = FrameBuffer::new(
             dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
@@ -38871,8 +38976,9 @@ mod tests {
         let texts = IntroScene::page_texts();
         let mut g = FireRedGame::new("PalletTown").unwrap();
         let mut scene = IntroScene::new();
+        let mut sfx = crate::sfx::SfxBus::new();
         scene.page = GUIDE_PAGES - 1; // the last guide screen
-        scene.update(&InputState::default(), 1, &mut String::new(), &mut String::new());
+        scene.update(&InputState::default(), 1, &mut sfx, &mut String::new(), &mut String::new());
         assert_eq!(
             scene.revealed,
             IntroScene::page_len(&texts[GUIDE_PAGES - 1]),
@@ -38880,7 +38986,7 @@ mod tests {
         );
         scene.page = IntroScene::oak_speech_start() - 1; // a Pikachu page
         scene.revealed = 0;
-        scene.update(&InputState::default(), 1, &mut String::new(), &mut String::new());
+        scene.update(&InputState::default(), 1, &mut sfx, &mut String::new(), &mut String::new());
         assert_eq!(
             scene.revealed,
             IntroScene::page_len(&texts[IntroScene::oak_speech_start() - 1]),
@@ -38889,7 +38995,7 @@ mod tests {
         scene.page = IntroScene::oak_speech_start(); // the speech
         scene.revealed = 0;
         scene.type_acc = 0;
-        scene.update(&InputState::default(), 1, &mut String::new(), &mut String::new());
+        scene.update(&InputState::default(), 1, &mut sfx, &mut String::new(), &mut String::new());
         assert!(scene.revealed <= 1, "the Oak speech types instead");
     }
 
@@ -38914,6 +39020,7 @@ mod tests {
         fn glyph_frames(speed: u8, text: &str) -> Vec<usize> {
             let pages = Dialogue::new(text).pages;
             let mut scene = IntroScene::new();
+            let mut sfx = crate::sfx::SfxBus::new();
             scene.revealed = IntroScene::fresh_print_reveal();
             let per = text_speed_per_char(speed);
             let mut frames = vec![0usize];
@@ -38955,19 +39062,20 @@ mod tests {
         // speech's first page is reached since M901: the chain's print frame
         // (288) is the box's own frame and its first glyph is already up on it.
         let mut scene = IntroScene::new();
+        let mut sfx = crate::sfx::SfxBus::new();
         scene.page = IntroScene::oak_speech_start() - 1; // a Pikachu page
         scene.exit = Some(PikaExit::new());
         let (mut pname, mut rname) = (String::new(), String::new());
         for _ in 0..PikaExit::PRINT {
-            scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+            scene.update(&InputState::default(), 1, &mut sfx, &mut pname, &mut rname);
         }
         assert_eq!(scene.revealed, 1, "the box's frame carries the first glyph");
         assert!(scene.exit.is_none(), "the chain handed over to the printer");
         for _ in 0..3 {
-            scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+            scene.update(&InputState::default(), 1, &mut sfx, &mut pname, &mut rname);
         }
         assert_eq!(scene.revealed, 1, "the second glyph waits `per` frames");
-        scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+        scene.update(&InputState::default(), 1, &mut sfx, &mut pname, &mut rname);
         assert_eq!(scene.revealed, 2, "and lands on the fourth");
     }
 
@@ -38992,6 +39100,7 @@ mod tests {
             (26, 80, 80, 289, 1)
         );
         let mut scene = IntroScene::new();
+        let mut sfx = crate::sfx::SfxBus::new();
         scene.page = IntroScene::oak_speech_start() - 1; // the third Pikachu page
         scene.pika_frames = 60;
         let mut a = InputState::default();
@@ -39000,23 +39109,23 @@ mod tests {
         // The press frame itself: the chain exists, the cursor is still up and
         // the picture has not moved (`PIKACHU_INTRO_HANDLE_INPUT` only points
         // `gMain.state` at `PIKACHU_INTRO_EXIT`).
-        scene.update(&a, 1, &mut pname, &mut rname);
+        scene.update(&a, 1, &mut sfx, &mut pname, &mut rname);
         assert!(scene.exit.is_some(), "the press starts the chain");
         assert!(scene.text_cursor().is_some(), "the press frame still shows it");
         assert_eq!(scene.exit_fade(), (0, 0), "and has not faded anything");
-        scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+        scene.update(&InputState::default(), 1, &mut sfx, &mut pname, &mut rname);
         assert!(
             scene.text_cursor().is_some(),
             "the exit case's own frame still draws it (the OAM is a frame behind)"
         );
-        scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+        scene.update(&InputState::default(), 1, &mut sfx, &mut pname, &mut rname);
         assert!(scene.text_cursor().is_none(), "frame 2: the cursor is gone");
         let mut seen = std::collections::HashMap::new();
         let mut boxes = Vec::new();
         let mut pages = Vec::new();
         for frame in 2..=PikaExit::PRINT {
             if frame > 2 {
-                scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+                scene.update(&InputState::default(), 1, &mut sfx, &mut pname, &mut rname);
             }
             seen.insert(frame, scene.exit_fade());
             if scene.oak_box {
@@ -39060,12 +39169,14 @@ mod tests {
         let mut pname = String::new();
         let mut rname = String::new();
         let mut scene2 = IntroScene::new();
+        let mut sfx2 = crate::sfx::SfxBus::new();
         scene2.page = IntroScene::oak_speech_start() - 1;
         scene2.exit = Some(PikaExit::new());
         let mut a = InputState::default();
         a.press(GbButton::A);
         for _ in 0..100 {
-            scene2.update(&a, 1, &mut pname, &mut rname);
+            sfx2.frame_tick();
+            scene2.update(&a, 1, &mut sfx2, &mut pname, &mut rname);
         }
         let _ = a;
         let ex = scene2.exit.as_ref().expect("still on the chain");
@@ -39091,6 +39202,7 @@ mod tests {
             (1, 51, 32, 84, 51, 125)
         );
         let mut scene = IntroScene::new();
+        let mut sfx = crate::sfx::SfxBus::new();
         scene.page = GUIDE_PAGES - 1; // the third guide page
         scene.guide_frames = 40;
         let mut a = InputState::default();
@@ -39099,7 +39211,7 @@ mod tests {
         // The press frame itself: the chain exists, the page has not moved and
         // nothing is blended — the third page starts no blend at all
         // (`Task_ControlsGuide_HandleInput`'s fade is pages 1-2 only).
-        scene.update(&a, 1, &mut pname, &mut rname);
+        scene.update(&a, 1, &mut sfx, &mut pname, &mut rname);
         assert!(scene.guide_exit.is_some(), "the press starts the chain");
         assert_eq!(scene.page, GUIDE_PAGES - 1, "the press frame keeps the page");
         assert_eq!(scene.pika_fade, 0, "…and blends nothing");
@@ -39108,7 +39220,7 @@ mod tests {
         let mut pages = Vec::new();
         let mut cursor_gone = Vec::new();
         for frame in 1..=GuideExit::INPUT {
-            scene.update(&InputState::default(), 1, &mut pname, &mut rname);
+            scene.update(&InputState::default(), 1, &mut sfx, &mut pname, &mut rname);
             // 淡到黑那一段走 `pika_fade`（整屏那一遍），载入之后那条淡入走链
             // 自己那对 `(BG, OBJ)`（三块精灵与光标是 OBJ，慢一帧）—— 两个都记。
             fade.insert(
@@ -39153,10 +39265,11 @@ mod tests {
         assert_eq!(cursor_gone.first(), Some(&(52)), "the cursor's last frame is 51");
         // The chain swallows input: 100 frames of A inside it move nothing.
         let mut scene2 = IntroScene::new();
+        let mut sfx2 = crate::sfx::SfxBus::new();
         scene2.page = GUIDE_PAGES - 1;
         scene2.guide_exit = Some(GuideExit::new());
         for _ in 0..100 {
-            scene2.update(&a, 1, &mut pname, &mut rname);
+            scene2.update(&a, 1, &mut sfx2, &mut pname, &mut rname);
         }
         let ex = scene2.guide_exit.as_ref().expect("still on the chain");
         assert_eq!(ex.frame, 100, "100 frames of A did not skip anything");
@@ -39167,7 +39280,7 @@ mod tests {
         );
         // …and it lets go on `INPUT`: the frame after it is the page's own.
         for _ in 100..GuideExit::INPUT {
-            scene2.update(&InputState::default(), 1, &mut pname, &mut rname);
+            scene2.update(&InputState::default(), 1, &mut sfx2, &mut pname, &mut rname);
         }
         assert!(scene2.guide_exit.is_none(), "frame 125 hands the page back");
         assert_eq!(scene2.page, GUIDE_PAGES, "on the Pikachu page 1");
@@ -39197,10 +39310,11 @@ mod tests {
     fn the_pikachu_section_fades_up_from_black() {
         let mut g = FireRedGame::new("PalletTown").unwrap();
         let mut scene = IntroScene::new();
+        let mut sfx = crate::sfx::SfxBus::new();
         scene.page = IntroScene::oak_speech_start() - 3;
         let mut levels = Vec::new();
         for _ in 0..20 {
-            scene.update(&InputState::default(), 1, &mut String::new(), &mut String::new());
+            scene.update(&InputState::default(), 1, &mut sfx, &mut String::new(), &mut String::new());
             levels.push(scene.pika_fade);
         }
         assert_eq!(
@@ -67821,7 +67935,13 @@ impl FireRedGame {
         // only loads afterwards (decomp: scene → CB2_NewGame → bedroom).
         if let Some(mut intro) = self.intro.take() {
             if let Some((player, rival, female)) =
-                intro.update(input, self.text_speed, &mut self.player_name, &mut self.rival_name)
+                intro.update(
+                    input,
+                    self.text_speed,
+                    &mut self.sfx,
+                    &mut self.player_name,
+                    &mut self.rival_name,
+                )
             {
                 self.player_name = player;
                 self.rival_name = rival;
