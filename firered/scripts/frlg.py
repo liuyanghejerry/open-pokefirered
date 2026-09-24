@@ -16,7 +16,13 @@ from pathlib import Path
 from debug_drive import DebugClient
 
 ROOT = Path(__file__).resolve().parent.parent
-BIN = ROOT / "target" / "release" / "firered-app"
+# M923: which cargo profile the drives build and run.  `release` by default;
+# `FRLG_PROFILE=checked` swaps in the `[profile.checked]` Cargo.toml declares
+# (release-shaped, `overflow-checks = true`) so a whole battery doubles as an
+# arithmetic sweep — the class of bug M922's `cargo run` panic came from, and
+# silent (a wrap) in a plain release build.
+PROFILE = os.environ.get("FRLG_PROFILE", "release")
+BIN = ROOT / "target" / PROFILE / "firered-app"
 TAP_GAP = 12
 
 # ── headless mGBA 驱动 ──────────────────────────────────────────────────
@@ -114,7 +120,7 @@ def ensure_binary():
         print("[ensure_binary] (re)building debug-server binary...",
               flush=True)
         subprocess.run(
-            ["cargo", "build", "--release", "--features", "debug-server",
+            ["cargo", "build", "--profile", PROFILE, "--features", "debug-server",
              "-p", "firered-app"],
             cwd=str(ROOT), check=True)
         stamp.write_text(_bin_sha())

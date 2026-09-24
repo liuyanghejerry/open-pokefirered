@@ -1487,8 +1487,12 @@ def rust_audit(verbose=False):
     """
     import subprocess
 
+    import frlg
+
+    # The audit binary rides the same profile knob as the drives (M923), so
+    # `FRLG_PROFILE=checked` sweeps this stage's arithmetic too.
     subprocess.run(
-        ["cargo", "build", "-q", "-p", "firered-app", "--release"],
+        ["cargo", "build", "-q", "-p", "firered-app", "--profile", frlg.PROFILE],
         cwd=ROOT, check=True,
     )
     for path in audit_inputs():
@@ -1504,7 +1508,7 @@ def rust_audit(verbose=False):
     if verbose:
         print(f"[audit] regenerating (fingerprint {fingerprint[:12]})")
     subprocess.run(
-        [str(ROOT / "target/release/firered-app"),
+        [str(frlg.BIN),
          "--move-anim-audit", str(AUDIT_FILE)],
         cwd=ROOT, check=True,
     )

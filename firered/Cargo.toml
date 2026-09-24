@@ -24,3 +24,13 @@ serde_json = "1"
 # door-warp walk-ins (M268). Only src/overworld/actor.rs differs.
 [patch.crates-io]
 dotzuki-engine = { path = "third_party/dotzuki-engine" }
+
+# M923: a release-shaped profile with the arithmetic checks on.  The emulator
+# drives build `--release` (scripts/frlg.py), where a wrapping subtraction is
+# *silent* — M922's bug was a `cargo run` panic and 688 px/frame of wrong
+# colour under release.  With `FRLG_PROFILE=checked` the same battery runs on
+# this profile: every drive, pixel comparison and milestone then doubles as an
+# arithmetic check.  (Default stays `release`; see docs/TEST_REGRESSION.md.)
+[profile.checked]
+inherits = "release"
+overflow-checks = true

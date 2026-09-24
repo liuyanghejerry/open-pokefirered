@@ -36,6 +36,25 @@ bash scripts/battery.sh --out /tmp/mine --rom-sav /tmp/m851b/rom.sav
 `scripts/battery_m590.sh` 已删——它只覆盖了当时的一半门控,也没有退出码汇总)。
 一个阶段一行 `PASS`/`FAIL` + 耗时,最后一张汇总表,**任一阶段失败 exit 1**。
 
+### 0.6 算术越界扫一遍:`FRLG_PROFILE=checked`(M923)
+
+所有 emulator 驱动都跑 `--release`,而 release 下**算术越界是静默的**(回绕)。M922 那条
+用户撞到的 panic 就是这一类:debug/`cargo run` 下崩(`attempt to subtract with overflow`),
+release 下绕成 255 的系数、每帧 688 px 的错色 —— 而电池当时两条都照不到。
+
+现在 `Cargo.toml` 里有一个 release 形状、带 `overflow-checks` 的档位,驱动经 `FRLG_PROFILE`
+切过去:
+
+```bash
+FRLG_PROFILE=checked bash scripts/battery.sh --out /tmp/checked    # 整场电池 = 一次算术扫描
+FRLG_PROFILE=checked python3 scripts/visual_oracle.py --scenes bedroom --output /tmp/one
+```
+
+`scripts/frlg.py` 的 `PROFILE`(默认 `release`)决定 `cargo build --profile …` 与
+`target/<profile>/firered-app` 的路径;`move_animation_differential.py` 的审计二进制也跟它。
+一次实测(2026-09-24):**整场 21 阶段 40 分 20 秒全绿**,没有第二条越界 —— 也就是说
+M922 是当前覆盖面里的孤例。
+
 * **`--quick` 是快环**:跳过三个最慢的(`oracle` ~7 分钟、`playthrough`
   ~8.5 分钟、`field_move` ~2 分钟),改一行代码时跑它。
 * **提交前跑全量**。这条规矩是从 M859 的账上来的:全量 oracle 从 M683 起
