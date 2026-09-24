@@ -14378,28 +14378,29 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             // The player's half ramps (M928: the measured anchors above); the
             // foe's own throw keeps the plain paint it was read with — its wash
             // is over long before this clock's window opens.
+            //
+            // Every *background* pixel goes to white: M929 read the ROM's
+            // plateau frame and found no field pixel left behind — the green the
+            // M450 note took for the terrain's frame is the *healthbox's* own
+            // border (an object), and the objects are exempt only because the
+            // ROM's fade names the BG palettes and the sprites are drawn over it
+            // here anyway. The old single-colour exemption keyed on the art's
+            // (0,0) — the sky — and held ~4000 px of it out of the wash every
+            // frame.
             let y = self.sendout_t.and_then(burst_fade).unwrap_or(16);
-            let key = terrain
-                .image()
-                .map(|img| (img.view_pixel(0, 0)[0], img.view_pixel(0, 0)[1], img.view_pixel(0, 0)[2]));
             for py in 0..112u32 {
                 for px in 0..SCREEN_W as u32 {
-                    let is_frame = key.is_some_and(|(r, g, b)| {
-                        fb.get_pixel(px, py).is_some_and(|c| c.r == r && c.g == g && c.b == b)
-                    });
-                    if !is_frame {
-                        if let Some(c) = fb.get_pixel(px, py) {
-                            fb.set_pixel(
-                                px,
-                                py,
-                                Rgba::new(
-                                    burst_pixel(c.r, y),
-                                    burst_pixel(c.g, y),
-                                    burst_pixel(c.b, y),
-                                    255,
-                                ),
-                            );
-                        }
+                    if let Some(c) = fb.get_pixel(px, py) {
+                        fb.set_pixel(
+                            px,
+                            py,
+                            Rgba::new(
+                                burst_pixel(c.r, y),
+                                burst_pixel(c.g, y),
+                                burst_pixel(c.b, y),
+                                255,
+                            ),
+                        );
                     }
                 }
             }
