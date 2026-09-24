@@ -1290,8 +1290,18 @@ const SEND_OUT_DARK_STEPS: u32 = 5;
 /// The timeline is done: the next press opens the action menu.
 pub(crate) const SEND_OUT_LEN: u32 = 160;
 /// "Go! <mon>!" types out first: the ROM's script starts the throw about
-/// eighteen frames after the last character lands (its box is full and still
-/// for ~18 frames before the trainer moves, docs/regression-m421).
+/// **eighteen** frames after the last character lands (its box is full and
+/// still for ~18 frames before the trainer moves).
+///
+/// M921 checked this against the whole send-out, frame by frame, and it is the
+/// knob that places the port's *animation start*: with 18, the trainer's band
+/// first changes on the same absolute frame as the ROM's (measured by shooting
+/// both sides' frames from 40 before the throw; docs/regression-m921 §2), and
+/// every frame after that is content-identical. The ROM's own beat from its
+/// last typed character to its first moving frame is *six* — its "Go! <mon>!"
+/// is prepared by the battle script, not by the player's press, so the port's
+/// bigger lead here stands in for the frames the port's press-driven line
+/// spends waiting (see docs/regression-m920 §3, M922).
 pub(crate) const SEND_OUT_LEAD: u32 = 18;
 
 /// The foe's send-out is the ROM's *other* path (`SpriteCB_OpponentMonSendOut`,
@@ -1482,17 +1492,24 @@ impl PartyTray {
         }
     }
 
-    /// A side's blended alpha: 1 while its tray is up, then 16 -> 0 over 32
-    /// frames.
+    /// A side's blended alpha: 1 while its tray is up, then the ROM's own
+    /// fade — `Task_HidePartyStatusSummary_BattleStart_1` (src/battle_interface.c)
+    /// steps the blend weight **every other frame**
+    /// (`if ((gTasks[taskId].tTimer++ % 2) == 0)`) from 16 down to 0 with
+    /// `BLDALPHA_BLEND(w, 16 - w)`, so each step is *held for two frames* and
+    /// the whole fade is 16 steps x 2 = the same 32 frames. M921 measured the
+    /// port's old per-frame ramp as ~340 px of residual on every odd frame of
+    /// the send-out's first twenty (docs/regression-m921 §4).
     pub fn alpha(&self, side: usize) -> f32 {
         match self.hide_at[side] {
             None => 1.0,
             Some(h) => {
                 let over = self.t.saturating_sub(h);
-                if over >= TRAY_FADE_FRAMES {
+                let weight = 16u32.saturating_sub((over + 1) / 2);
+                if weight == 0 {
                     0.0
                 } else {
-                    1.0 - over as f32 / TRAY_FADE_FRAMES as f32
+                    weight as f32 / 16.0
                 }
             }
         }
@@ -31193,7 +31210,27 @@ mod tests {
         idle.begin_frame();
         b.update(&d, &c, &idle);
         let a = b.party_tray.as_ref().unwrap().alpha(0);
-        assert!(a > 0.9 && a < 1.0, "the blend ticks down ({a})");
+        assert_eq!(a, 15.0 / 16.0, "`BLDALPHA_BLEND(w, 16 - w)`: the first step is one 16th");
+        // …and each step is **held for two frames**
+        // (`if ((gTasks[taskId].tTimer++ % 2) == 0)` in
+        // Task_HidePartyStatusSummary_BattleStart_1, src/battle_interface.c): the
+        // next frame shows the same weight, the one after it steps again. M921
+        // measured the per-frame ramp this replaces as ~340 px of residual on
+        // every odd frame of the send-out's first twenty.
+        idle.begin_frame();
+        b.update(&d, &c, &idle);
+        assert_eq!(
+            b.party_tray.as_ref().unwrap().alpha(0),
+            15.0 / 16.0,
+            "the step holds"
+        );
+        idle.begin_frame();
+        b.update(&d, &c, &idle);
+        assert_eq!(
+            b.party_tray.as_ref().unwrap().alpha(0),
+            14.0 / 16.0,
+            "then it steps again"
+        );
         for _ in 0..33 {
             idle.begin_frame();
             b.update(&d, &c, &idle);

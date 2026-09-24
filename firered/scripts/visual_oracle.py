@@ -2187,8 +2187,15 @@ def rom_battle_throw_scene_lines(state, shots):
     """M914/M917: the player's send-out ball's own flight, one frame at a time.
 
     The prologue is `rom_sendout_scene_lines`'s; the flight's first frame is
-    the absolute 21740, a `wait 179` past the prologue's own 21560 (M914's
+    absolute 21740 — a `wait 179` past the prologue's own 21560 (M914's
     measurement).
+
+    M921 re-derived the anchor from the ROM's *own* frames and the send-out's
+    t=0 sits at absolute **21703**, i.e. the t=34 this scene compares is 21737
+    (a `wait 177`): with 179 the ROM's frame is its t=36 and the scene carries
+    a standing two-frame lead. Every frame that has been measured against the
+    port agrees on 21703 (`rom_f00 == ours_f00`, pixel-exact) — see
+    docs/regression-m921 §2.
     """
     return [
         "load " + str(state),
@@ -2197,7 +2204,7 @@ def rom_battle_throw_scene_lines(state, shots):
         "hold LEFT 64", "wait 30",
         "hold DOWN 16", "wait 90",
         *[x for _ in range(12) for x in ("hold A 4", "wait 84")],
-        "wait 179",
+        "wait 177",
         *["shot " + str(shots / f"rom_battle_throw_f{i:02d}.png")
           for i in range(SCENE_THROW_FRAMES)],
     ]
@@ -3615,9 +3622,12 @@ def rust_enter_rival_battle(g, shots, pngs, capture_sendout, capture_throw=False
     g.tap("a")               # foe done -> "Go! CHARMANDER!"
     if capture_sendout or capture_throw:
         # The throw's own clock: t = 0 is 66 frames past the tap (the "Go!"
-        # message's typing plus the script's lead — measured off the ROM's own
-        # mapping in docs/regression-m420 and re-confirmed by M917's capture at
-        # `walk_to(116)`, which lands 12 frames late if this is read as 78).
+        # message's typing plus `SEND_OUT_LEAD`'s 18 — measured off the ROM's
+        # own mapping in docs/regression-m420 and re-confirmed by M917's capture
+        # at `walk_to(116)`, which lands 12 frames late if this is read as 78.
+        # M921 re-derived it from the whole timeline and it stands: with 18 the
+        # port's send-out *starts* on the ROM's own first moving frame
+        # (docs/regression-m921 §2).
         clock = [-66]
 
         def walk_to(target):
