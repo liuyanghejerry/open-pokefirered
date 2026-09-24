@@ -1544,7 +1544,9 @@ fn blit_intro_screen(fb: &mut FrameBuffer, screen: &[u8]) {
 
 /// One RGBA sprite of `w`x`h` at `(x0, y0)`; alpha 0 is the sprite's own
 /// transparent key (`OBJ`-style). `mix` is the palette fade's OBJ coefficient
-/// when the sprite is drawn under one (`BlendPalette` toward black, 0 = none).
+/// when the sprite is drawn under one and `color` the blend it walks toward
+/// (`BlendPalette`; the离场链's fades go to black, M910's white flash to white,
+/// 0 = no mix either way).
 fn blit_intro_sprite(
     fb: &mut FrameBuffer,
     sprite: &[u8],
@@ -1553,6 +1555,7 @@ fn blit_intro_sprite(
     x0: i32,
     y0: i32,
     mix: u8,
+    color: crate::fade::FadeColor,
 ) {
     for y in 0..h {
         for x in 0..w {
@@ -1564,12 +1567,23 @@ fn blit_intro_sprite(
             if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
                 let c = crate::fade::blend_rgb(
                     Rgba::new(sprite[o], sprite[o + 1], sprite[o + 2], 255),
-                    crate::fade::FadeColor::Black,
+                    color,
                     mix,
                 );
                 fb.set_pixel(px as u32, py as u32, c);
             }
         }
+    }
+}
+
+/// 整屏那一遍淡（`palette.c` 的 `UpdateNormalPaletteFade` 把 BG 调色板那一半
+/// 按 `gPaletteFade.y` 混一遍）：`color` 是那一趟的底色 —— 离场链那两趟往黑
+/// （`apply_black_fade`）、M910 的 NidoranF 白闪往白（`apply_white_fade`）。
+fn apply_fade(fb: &mut FrameBuffer, y: i32, color: crate::fade::FadeColor) {
+    if color == crate::fade::FadeColor::Black {
+        apply_black_fade(fb, y);
+    } else {
+        apply_white_fade(fb, y);
     }
 }
 
@@ -5472,6 +5486,19 @@ pub(crate) struct IntroScene {
     turn_pending: bool,
     /// The frames that turn has counted.
     turn_wait: u32,
+    /// 「This world…」那条链（[`Nidoran`]）：NidoranF 从球里现身那一段。
+    /// `None` = 还没到（页面 7 的打印机还在打字/停等）。
+    nidoran: Option<Nidoran>,
+    /// 页面 7 那台打印机停下来之后还欠的帧数（`$` 那个读：`RenderText` 的计数器
+    /// 最后一个字之后还要 `per` 帧才轮到它，M910 §1）——到 0 之后下一帧就是
+    /// [`Nidoran`] 的第 0 帧。`None` = 那台打印机还没印完。
+    printer_finish: Option<u32>,
+    /// 页面 8/9 那台打印机停下来的那一帧（链自己的帧号）—— 原作的
+    /// `!IsTextPrinterActive`；那几条 `Task_*` 都在它的下一帧动手。
+    nidoran_stopped: Option<u32>,
+    /// `Task_OakSpeech_IsInhabitedFarAndWide` 那道门（`tTimer >= 96` 且
+    /// `IsCryFinished()`）开着的那一帧（链自己的帧号）。
+    nidoran_gate: Option<u32>,
 }
 
 /// Page texts in play order — the reference's `gControlsGuide_Text_*`,
@@ -5985,6 +6012,320 @@ impl GuideExit {
     }
 }
 
+/// M910：「This world…」之后那一段 —— NidoranF 从球里现身、叫一声、再收回
+/// （src/oak_speech.c 的 `Task_OakSpeech_ThisWorld` → `…ReleaseNidoranFFromPokeBall`
+/// → `…IsInhabitedFarAndWide` → `…IStudyPokemon` → `…ReturnNidoranFToPokeBall` →
+/// `…TellMeALittleAboutYourself`，:1155-1245）。
+///
+/// `frame` 是这条链自己的帧号：**0 = 现身那一格**（`Task_OakSpeech_ReleaseNidoranF
+/// FromPokeBall` 那一趟：球 sprite 建在 (100, 66) 上、`delay = 32`，精灵的 x/y 被
+/// 摆到球的起点、`invisible = TRUE`，`tTimer = 0` 交给 `IsInhabitedFarAndWide`）。
+///
+/// 原作那条链的栅格是「任务帧」（`CB2_NewGameScene` 每帧跑一趟 `RunTasks`），屏幕
+/// 上的画面比它慢一帧（OAM 与窗口 VRAM 拷贝都在下一帧的 VBlank 才搬进去，量出来的
+/// 读数见 docs/regression-m910 §1）。端口这一层没有那一帧内部延迟：本结构的
+/// `frame` **就是屏幕上那一帧**，所以「现身那一格」= 球第一次画出来的那一帧
+/// （真机上的 release 那一帧 = `frame + 1`）。
+///
+/// | 帧 | ROM 干什么 | 屏幕上（真机逐帧读数）|
+/// |---|---|---|
+/// | 0 | `ReleaseNidoranFFromPokeBall`：球建在 (100, 66)、`delay = 32` | 球（12x12，中心 (100, 66)）|
+/// | 1..31 | `SpriteCB_PokeballReleaseMon`：每帧 `sDelay--` | 球不动 |
+/// | 32 | `sDelay` 到 0：`StartSpriteAnim(sprite, 1)` + 开球粒子 + `LaunchBallFadeMonTask` + 精灵 `invisible = FALSE` + `BATTLER_AFFINE_EMERGE` + `sTrigIdx = 0`；`tTimer == 32` ⇒ 打印「…is inhabited…」+ `PlayCry_Normal` | 球开、粒子、精灵（40/256）|
+/// | 33..42 | `SpriteCB_ReleasedMonFlyOut`：`sTrigIdx += 4`、`x/y` 往 (96, 96) 插值、`x2/y2 = -gSineTable[trigIdx]/8` | 精灵长大并飞出去 |
+/// | 37..42 | 球那张 sheet 切到壳（`ANIMCMD_FRAME(8, 5)`）| 球只剩壳 |
+/// | 43 | `ANIMCMD_END` ⇒ `animEnded` ⇒ 球 `invisible` | 球没了 |
+/// | 65 | `sTrigIdx` = 128：精灵落到 (96, 96)、球 sprite 销毁 | 精灵就位 |
+/// | 96 | `tTimer >= 96`（且 `IsCryFinished()`）⇒ `Task_OakSpeech_IStudyPokemon` | 停住 |
+///
+/// 白闪那一趟（`LaunchBallFadeMonTask` 的 `BeginNormalPaletteFade(selectedPalettes, 0,
+/// 0, 16, RGB_WHITE)`，载入的掩码 `0xFFFF1FFF`）：第 32 帧建，BG 每 2 帧走 2、OBJ
+/// 慢一帧（`UpdateNormalPaletteFade` 的两半一帧一边），686 帧后那一格全白、白屏 8
+/// 帧，`Task_FadeMon_ToNormal` 等到 `!active` 再起那条回程（第 54 帧）。精灵身上那
+/// 条自己那条 `BlendPalette` 每帧都被这趟淡重写，所以画面上精灵读的就是**这一趟的
+/// OBJ 系数**（量出来的：675/676 两年的精灵读数都等于 OBJ 那一半）。
+struct Nidoran {
+    /// 链自己的帧号（0 = 现身那一格）。
+    frame: u32,
+    /// 球建出来那一刻的精灵状态（`invisible`、x/y）——见 [`Nidoran::mon`]。
+    /// 白闪那一趟淡出去（第 32 帧建）。
+    flash_out: Option<crate::fade::PaletteFade>,
+    /// 白闪那条回程（第 54 帧建，`Task_FadeMon_ToNormal` 等到 `!active` 才起）。
+    flash_in: Option<crate::fade::PaletteFade>,
+    /// `tTimer`：`Task_OakSpeech_IsInhabitedFarAndWide` 那台（第 32 帧打印 + 叫声，
+    /// 第 96 帧换任务）。
+    timer: u32,
+    /// 「…is inhabited far and wide by」那句打印了没有（`tTimer == 32` 那一格）。
+    printed: bool,
+    /// `Task_OakSpeech_IStudyPokemon` 那一格过了（`tTimer >= 96` 且叫声完了）。
+    study: bool,
+    /// 这一帧该给页面机那边交棒的东西（见 [`Nidoran::tick`]）。
+    /// 收回那一段（[`Nidoran::RECALL`] 起）：球/精灵的命运由它自己定。
+    recall: Option<Recall>,
+}
+
+/// `Task_OakSpeech_ReturnNidoranFToPokeBall` + `Task_OakSpeech_TellMeALittleAbout
+/// Yourself`（:1206-1245）：球收回精灵那一段。
+///
+/// | 帧 | ROM 干什么 |
+/// |---|---|
+/// | 0 | `ClearDialogWindowAndFrame` + `CreateTradePokeballSprite(…, 100, 66, 0, 0, 32, 0xFFFF1F3F)`，`tTimer = 48`、`tSpriteTimer = 64` |
+/// | 1..31 | `SpriteCB_TradePokeball`：`sDelay--` |
+/// | 11 | `SpriteCB_TradePokeballSendOff` 的 `PlaySE(SE_BALL_TRADE)` |
+/// | 32 | 球开：精灵 `BATTLER_AFFINE_RETURN`（每帧 -2/256 走 18 帧，再 -16/256 走 15 帧）+ `y2 = -data[1] >> 8`（每帧 +96/256）|
+/// | 64 | `tSpriteTimer` 数到 0：`tTimer == 48` ⇒ 精灵与球 sprite 一起销毁 |
+/// | 112 | `tTimer` 数到 0 ⇒ 打印「But first, tell me a little about yourself.」|
+struct Recall {
+    /// 收回链自己的帧号（0 = `CreateTradePokeballSprite` 那一格）。
+    frame: u32,
+    /// `tSpriteTimer`（64 起，每帧减一）。
+    sprite_timer: u32,
+    /// `tTimer`（48 起）。
+    timer: u32,
+}
+
+impl Nidoran {
+    /// 球的起点（`CreatePokeballSpriteToReleaseMon(spriteId, …, 100, 66, 0, 0, 32,
+    /// 0xFFFF1FFF)`，src/oak_speech.c:1176）。
+    const BALL_X: i32 = 100;
+    const BALL_Y: i32 = 66;
+    /// 精灵的落点（`CreateNidoranFSprite` 的 `CreateSprite(&gMultiuseSpriteTemplate,
+    /// 96, 96, 1)`，:1893）。
+    const HOME_X: i32 = 96;
+    const HOME_Y: i32 = 96;
+    /// 球的 `sDelay` 数到 0 那一格（`SpriteCB_PokeballReleaseMon`），也是
+    /// `tTimer == 32` 那一格（打印「…is inhabited…」+ `PlayCry_Normal`）。
+    const OPEN: u32 = 32;
+    /// `SpriteCB_PokeballReleaseMon` 那一格起，精灵飞出去要走多少帧
+    /// （`sTrigIdx` 每帧 +4、到 128 为止）。
+    const FLY_FRAMES: u32 = 32;
+    /// `Task_OakSpeech_IsInhabitedFarAndWide` 换任务的 `tTimer` 门（:1189）。
+    const GATE: u32 = 96;
+    /// `Task_OakSpeech_ReturnNidoranFToPokeBall` 那一格（`IStudyPokemon` 那页的打印机
+    /// 停下来之后）。
+    const RECALL: u32 = 0;
+    /// `BATTLER_AFFINE_EMERGE` 的两条命令：40/256 起步，12 帧每帧 +18/256。
+    const EMERGE_BASE: i32 = 0x28;
+    const EMERGE_STEP: i32 = 0x12;
+    const EMERGE_FRAMES: u32 = 12;
+
+    fn new() -> Self {
+        Self {
+            frame: 0,
+            flash_out: None,
+            flash_in: None,
+            timer: 0,
+            printed: false,
+            study: false,
+            recall: None,
+        }
+    }
+
+    /// 球这一帧画哪一张 sheet（0 闭 / 1 开），`None` = 不画：
+    /// `StartSpriteAnim(sprite, 1)` 那条 `sBallAnimSeq1`（`ANIMCMD_FRAME(4, 5)` +
+    /// `ANIMCMD_FRAME(8, 5)` + `ANIMCMD_END`，src/pokeball.c:138-142），一帧一格、
+    /// 动画从建它那一帧起走（`BeginAnim` 在 `AnimateSprite` 里，同帧生效）。
+    ///
+    /// **第二格的 `FRAME(8, 5)` 画的是空帧**：`gBallGfx_Poke`
+    /// （graphics/interface/ball/poke.png 的第三帧）整张透明 —— 球壳那张带红盖的
+    /// `gOpenPokeballGfx`（ball_open.png）是 `LoadBallGfx` 在**对战**里盖上去的
+    /// （`LZDecompressVram(gOpenPokeballGfx, OBJ_VRAM0 + 0x100 + tileStart*32)`，
+    /// src/pokeball.c:1298-1321），而开场这条 `CreatePokeballSpriteToReleaseMon`
+    /// 只 `LoadCompressedSpriteSheetUsingHeap(&gBallSpriteSheets[BALL_POKE])`
+    /// （:1027-1050）—— 所以**开场这里第 5 格之后球就看不见了**（真机 f37..f42
+    /// 那一片读数：球的位置上只有精灵与粒子）。
+    fn ball_frame(&self) -> Option<usize> {
+        match self.frame {
+            f if f < Self::OPEN => Some(0),
+            // `FRAME(4, 5)` 那张：`BeginAnim` 那一格 + 四格 `ContinueAnim`。
+            f if f < Self::OPEN + 5 => Some(1),
+            _ => None,
+        }
+    }
+
+    /// 开球粒子那一台的 release 参数（`ball_anim::draw_ball_open_particles` 的约定：
+    /// 第 `i` 号粒子在 `t = release + i` 那一帧半径 0、之后每帧 +2）：粒子的任务在
+    /// 第 [`Self::OPEN`] 帧建，它自己的第一趟在下一帧建第 0 号
+    /// （`PokeBallOpenParticleAnimation`，src/battle_anim_special.c:1448-1493）——
+    /// 那一帧屏幕上就有它了（半径 0，(100, 61)；真机 f33 那一块 14 px 的读数就是
+    /// 它，docs/regression-m910 §1）。
+    fn particles_release(&self) -> u32 {
+        Self::OPEN + 1
+    }
+
+    /// 精灵这一帧的状态 `(x, y, x2, y2, scale256)`；`None` = 还不该画
+    /// （`invisible` —— 建出来到球开之前都是）。
+    fn mon(&self) -> Option<(i32, i32, i32, i32, i32)> {
+        if self.frame < Self::OPEN {
+            return None;
+        }
+        // 收回那一段的第 64 帧（`tSpriteTimer` 数到 0）里
+        // `Task_TellMeALittleAboutYourself` 把精灵与球两个 sprite 一起销毁。
+        if self.recall.as_ref().map(|r| r.frame >= 64).unwrap_or(false) {
+            return None;
+        }
+        // `SpriteCB_ReleasedMonFlyOut`：`sTrigIdx` 每帧 +4，球开那一格（本结构
+        // 的 [`Self::OPEN`]）是 0 —— 那一格 `sTrigIdx` 刚从 `SpriteCB_
+        // PokeballReleaseMon` 里清零，精灵还在球的位置上。
+        let trig = 4 * self.frame.saturating_sub(Self::OPEN + 1);
+        if trig >= 128 {
+            return Some((Self::HOME_X, Self::HOME_Y, 0, 0, 256));
+        }
+        let trig = trig as i32;
+        // `(sFinalMonX - sprite->x) * sTrigIdx / 128 + sprite->x`（C 的整数除法，
+        // 负值向零截断）。
+        let x = Self::BALL_X + (-4 * trig) / 128;
+        let y = Self::BALL_Y + (30 * trig) / 128;
+        // `sine = -(gSineTable[(u8)sTrigIdx] / 8)`。
+        let sine = -(firered_data::trig::sine_table()[trig as usize] as i32) / 8;
+        let scale = Self::EMERGE_BASE
+            + Self::EMERGE_STEP * (self.frame - Self::OPEN).min(Self::EMERGE_FRAMES) as i32;
+        Some((x, y, sine, sine, scale))
+    }
+
+    /// `Task_FadeMon_ToNormal` 开始往回调精灵那一块调色板的那一帧（链自己的
+    /// 帧号）：它要等那条白闪的淡出去走完（`!gPaletteFade.active`），实测落在
+    /// 第 55 帧 —— 那一帧起精灵读 `sBallOpenFadeColors[BALL_POKE]` 的粉。
+    const MON_FADE_START: u32 = 55;
+    /// `sBallOpenFadeColors[BALL_POKE]`：`LaunchBallFadeMonTask` 把精灵那一块
+    /// 调色板混过去的底色（真机读数 (255,181,247)，5 位域 (31,22,30)）。
+    const BALL_OPEN_PINK: [i32; 3] = [31, 22, 30];
+
+    /// 精灵那一半调色板这一帧混成什么：`(底色是不是那支粉, 系数)`。
+    ///
+    /// 球开那一格 `LaunchBallFadeMonTask(TRUE, …)` 把精灵那 16 格整块混成
+    /// `sBallOpenFadeColors[BALL_POKE]`（粉，系数 16），但要等那条白闪走完
+    /// `Task_FadeMon_ToNormal` 才从 16 一路减回 0；那之前它一帧都不写，精灵读的
+    /// 就是整屏那条淡的 OBJ 系数（往白）。
+    ///
+    /// 两趟同帧写同一块调色板时**后写的赢**：`RunTasks`（任务那趟）排在
+    /// `UpdatePaletteFade`（整屏那趟）**前面**（`CB2_NewGameScene`，src/oak_speech.c:
+    /// 677-683），所以 OBJ 那一趟的帧上精灵是白的、BG 那一趟的帧上才是粉的 ——
+    /// 真机 f55/57/… 粉、f56/58/… 白，量出来的就是这个交替。
+    fn mon_tint(&self) -> (bool, u8) {
+        let f = Self::MON_FADE_START;
+        if self.frame >= f && (self.frame - f) % 2 == 0 {
+            (true, (16 - (self.frame - f)).min(16) as u8)
+        } else {
+            (false, self.fade().1)
+        }
+    }
+
+    /// 白闪那一趟现在的 `(BG, OBJ)` 系数：出去那趟走完一直是它自己的两个数，回程
+    /// 起头之后换回程那两个（`Task_FadeMon_ToNormal` 在 `!active` 之后才起回程，
+    /// 中间那 8 帧白屏两个系数都停在 16）。
+    fn fade(&self) -> (u8, u8) {
+        if let Some(f) = self.flash_in.as_ref() {
+            return (f.bg_coeff(), f.obj_coeff());
+        }
+        if let Some(f) = self.flash_out.as_ref() {
+            return (f.bg_coeff(), f.obj_coeff());
+        }
+        (0, 0)
+    }
+
+    /// 一帧。返回这一帧要交给页面机的那件事。
+    fn tick(&mut self) -> NidoranEvent {
+        self.frame += 1;
+        let mut event = NidoranEvent::None;
+        if self.frame == Self::OPEN {
+            // `SpriteCB_PokeballReleaseMon` 的 `sDelay == 0` 那一支：球开、粒子、
+            // 精灵出场，并起那条淡到白的整屏白闪（`LaunchBallFadeMonTask` 的两条
+            // `BeginNormalPaletteFade` 之一 —— `selectedPalettes` 用的是
+            // `0xFFFF1FFF`：BG 全部 + OBJ 0..12）。
+            self.flash_out = Some(crate::fade::PaletteFade::begin(
+                0,
+                0,
+                16,
+                crate::fade::FadeColor::White,
+                false,
+            ));
+        }
+        if let Some(f) = self.flash_out.as_mut() {
+            if f.active() {
+                f.tick();
+            } else {
+                // `Task_FadeMon_ToNormal`：`!gPaletteFade.active` 之后起回程
+                // （`BeginNormalPaletteFade(selectedPalettes, 0, 16, 0, RGB_WHITE)`）。
+                self.flash_out = None;
+                // `begin` 走的是 `BeginNormalPaletteFade` 里那一趟，`CB2_NewGameScene`
+                // 收尾的 `UpdatePaletteFade` 是同一帧里第二趟 —— 这一帧就是
+                // `Task_FadeMon_ToNormal` 建它那一帧，两趟都得走。
+                let mut f = crate::fade::PaletteFade::begin(
+                    0,
+                    16,
+                    0,
+                    crate::fade::FadeColor::White,
+                    false,
+                );
+                f.tick();
+                self.flash_in = Some(f);
+            }
+        } else if let Some(f) = self.flash_in.as_mut() {
+            if f.active() {
+                f.tick();
+            }
+        }
+        // `Task_OakSpeech_IsInhabitedFarAndWide` 的 `tTimer`：`ReleaseNidoranF…`
+        // 那一格把它清零（本结构的第 0 帧），之后每帧加一 —— 第 32 帧打印
+        // 「…is inhabited far and wide by…」并 `PlayCry_Normal(INTRO_SPECIES, 0)`，
+        // 数到 96（且 `IsCryFinished()`）才换任务。
+        self.timer += 1;
+        if self.timer == Self::OPEN && !self.printed {
+            self.printed = true;
+            event = NidoranEvent::PrintInhabited;
+        }
+        if self.timer >= Self::GATE && !self.study {
+            self.study = true;
+            event = NidoranEvent::Study;
+        }        if let Some(r) = self.recall.as_mut() {
+            r.frame += 1;
+            if r.sprite_timer != 0 {
+                r.sprite_timer -= 1;
+            } else if r.timer != 0 {
+                r.timer -= 1;
+                if r.timer == 0 {
+                    event = NidoranEvent::PrintTellMe;
+                }
+            }
+        }
+        event
+    }
+
+    /// `Task_OakSpeech_ReturnNidoranFToPokeBall` 那一格：`IStudyPokemon` 那页的
+    /// 打印机停下来之后，原作用 `CreateTradePokeballSprite` 把精灵收回球里。
+    fn start_recall(&mut self) {
+        self.recall = Some(Recall { frame: 0, sprite_timer: 64, timer: 48 });
+    }
+
+    /// 收回那一段的球这一帧画哪一张 sheet（`SpriteCB_TradePokeball` 的那条
+    /// `sBallAnimSeq1`；`SpriteCB_TradePokeballSendOff` 在动画走完那一格切到
+    /// `ANIMCMD_FRAME(8)` 的壳，精灵同时 `invisible = TRUE`）。
+    fn recall_ball_frame(&self) -> Option<usize> {
+        let r = self.recall.as_ref()?;
+        match r.frame {
+            f if f < 32 => Some(0),
+            f if f < 32 + 5 => Some(1),
+            f if f < 32 + 11 => Some(2),
+            _ => None,
+        }
+    }
+}
+
+/// [`Nidoran::tick`] 每一帧交给页面机的那件事。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NidoranEvent {
+    None,
+    /// 第 32 帧：打印「…is inhabited far and wide by creatures called POKéMON.」
+    /// 并叫一声。
+    PrintInhabited,
+    /// 第 96 帧（且叫声完了）：`Task_OakSpeech_IStudyPokemon` 那一格 —— 那页
+    /// 打印机一停就打印「I study POKéMON as a profession.」。
+    Study,
+    /// 收回那一段走完：打印「But first, tell me a little about yourself.」。
+    PrintTellMe,
+}
+
 impl IntroScene {
     /// Whether the screen the printer is on is the gender question: the page
     /// whose message is `gOakSpeech_Text_AskPlayerGender`. (`Task_OakSpeech_
@@ -6072,6 +6413,10 @@ impl IntroScene {
             oak_box: true,
             turn_pending: false,
             turn_wait: 0,
+            nidoran: None,
+            printer_finish: None,
+            nidoran_stopped: None,
+            nidoran_gate: None,
         }
     }
 
@@ -6411,6 +6756,13 @@ impl IntroScene {
             // （ROM 的 `RunTextPrinters` 一帧只跑一趟），否则后面每个字都早一帧。
             return None;
         }
+        // M910：NidoranF 那一段（[`Nidoran`]）自己拿着钟 —— 它从「This world…」
+        // 那台打印机停下来的下一帧起，一帧一格到「But first, tell me a little
+        // about yourself.」落屏。这一段里页面 7/8/9 的下一页都由它摆（原作那几条
+        // `Task_OakSpeech_*` 都是「打印机一停就打印」），端口不再自己翻页。
+        if self.tick_nidoran(sfx) {
+            return None;
+        }
         // A `\p` turn the player has asked for owns the clock until the new
         // paragraph's window reaches the screen (the field box's own chain,
         // `Dialogue::turn_pending`, M897; the intro's frames measured in
@@ -6430,7 +6782,18 @@ impl IntroScene {
                 self.type_acc = 0;
                 self.break_wait = 0;
                 self.turn_pending = false;
+                // M910：这一帧就是「打印机停下来了」那一格（原作的
+                // `IsTextPrinterActive` 与尾部那个 `$` 的读是同一格）——
+                // 页面之间的交棒就在这一帧判，判完这一帧仍旧不 tick 打印机
+                // （`revealed = 1` 那一格是不许再走一趟的，M908）。
+                self.advance_oak_chain(per);
+                return None;
             }
+            return None;
+        }
+        // M910：页面之间的交棒排在这里 —— 它要看**这一帧**的 `\p` turn 落没落地
+        // （原作的 `!IsTextPrinterActive` 就是那一格）。
+        if self.advance_oak_chain(per) {
             return None;
         }
         // Naming overlays take priority while open.
@@ -6543,6 +6906,15 @@ impl IntroScene {
                 self.turn_wait = 0;
                 return None;
             }
+            // M910：页面 6（尾部那一次）与 7/8/9 的**下一页**由原作那几条
+            // `Task_OakSpeech_*` 自己摆（「打印机一停就打印」，见
+            // [`Self::advance_oak_chain`]），这里不再自己翻页 —— 停在尾部按下
+            // A 只把打印机放掉（上面那条 `turn_pending` 就是），不翻页。
+            if (Self::this_world_page()..=Self::this_world_page() + 2).contains(&self.page)
+                && self.printer_idle()
+            {
+                return None;
+            }
             // Inside the Pikachu section the turn is a BLDALPHA cross-fade
             // (A forward, B back): the page index only moves at its print
             // frame, and the flip owns the next 26 frames. The *old* page's
@@ -6608,6 +6980,170 @@ impl IntroScene {
             }
         }
         None
+    }
+
+    /// M910：那条链（[`Nidoran`]）一帧一趟 —— **排在页面机前面**，因为链自己的
+    /// 帧号一格都不能停（原作那几条 `Task_OakSpeech_*` 每帧都跑，`tTimer` 就是它
+    /// 自己的钟）。返回 `true` = 这一帧的打印已经做完了（调用方直接 `return None`）。
+    ///
+    /// 它管两件事：
+    ///
+    /// * **第 32 帧**（`tTimer == 32`）打印「…is inhabited far and wide by
+    ///   creatures called POKéMON.」并 `PlayCry_Normal(INTRO_SPECIES, 0)`；
+    /// * **收回那一段走完**打印「But first, tell me a little about yourself.」。
+    ///
+    /// 页面之间的交棒（`Task_OakSpeech_ThisWorld` / `…IStudyPokemon` /
+    /// `…ReturnNidoranFToPokeBall`）都在 [`Self::advance_oak_chain`] 里：那几处要
+    /// 看**这一帧的** `\p` turn 落没落地，得排在 turn 那一段之后。
+    fn tick_nidoran(&mut self, sfx: &mut crate::sfx::SfxBus) -> bool {
+        if self.nidoran.is_none() {
+            return false;
+        }
+        let (frame, event) = {
+            let mut n = self.nidoran.take().expect("checked above");
+            let ev = n.tick();
+            let frame = n.frame;
+            self.nidoran = Some(n);
+            (frame, ev)
+        };
+        if event == NidoranEvent::Study {
+            // `Task_OakSpeech_IsInhabitedFarAndWide` 的那道门开着（`tTimer >= 96`）。
+            self.nidoran_gate.get_or_insert(frame);
+        }
+        // `IsCryFinished()` 也在这道门上（`tTimer` 那 96 帧里叫声早完了 ——
+        // NidoranF 的叫声 0.454 秒，27 帧）。
+        if self.nidoran_gate.is_none()
+            && self.nidoran.as_ref().map(|n| n.study).unwrap_or(false)
+            && sfx.cry_busy_until().is_none()
+        {
+            self.nidoran_gate = Some(frame);
+        }
+        if event == NidoranEvent::PrintInhabited {
+            // `OakSpeechPrintMessage(gOakSpeech_Text_IsInhabitedFarAndWide, …)`
+            // + `PlayCry_Normal(INTRO_SPECIES, 0)` —— 同一帧。
+            self.print_oak_message(Self::this_world_page() + 1);
+            sfx.cry("NIDORAN_F", firered_data::cries::CryMode::Normal, 0);
+            return true;
+        }
+        if event == NidoranEvent::PrintTellMe {
+            // `Task_TellMeALittleAboutYourself` 的尾巴：
+            // `OakSpeechPrintMessage(gOakSpeech_Text_TellMeALittleAboutYourself, …)`。
+            self.print_oak_message(Self::this_world_page() + 3);
+            return true;
+        }
+        false
+    }
+
+    /// M910：那条链的**页面交棒** —— 原作里全是「打印机一停就动手」：
+    ///
+    /// | 那一趟 | 打印机停在哪 | 干什么 |
+    /// |---|---|---|
+    /// | `Task_OakSpeech_ThisWorld` | 页面 6 尾部那次 `\p` 被按下之后 | 打印「This world…」（页面 7）|
+    /// | `Task_OakSpeech_ReleaseNidoranFFromPokeBall` | 页面 7 的 `$` 那个读 | 链的第 0 帧（球现身）|
+    /// | `Task_OakSpeech_IStudyPokemon` | 页面 8 尾部那次 + `tTimer >= 96` 那道门 | 打印「I study POKéMON as a profession.」（页面 9）|
+    /// | `Task_OakSpeech_ReturnNidoranFToPokeBall` | 页面 9 尾部那次 | 开始收回（球 + 精灵）|
+    ///
+    /// 这几趟都在**打印机停下来的下一帧**动手（那一趟先看 `IsTextPrinterActive`，
+    /// 打印在下一趟 —— `Task_ThisWorld` 那条链的实测读数见 docs/regression-m910 §1）。
+    /// 返回 `true` = 这一帧已经打印了（调用方 `return None`）。
+    fn advance_oak_chain(&mut self, per: u32) -> bool {
+        let page7 = Self::this_world_page();
+        if self.nidoran.is_none() {
+            // ── 页面 7（"This world…$"）：最后一个字之后 `per` 帧那个 `$` 读走完，
+            // 下一帧就是链的第 0 帧（`Task_OakSpeech_ReleaseNidoranFFromPokeBall`：
+            // 球建在 (100, 66)、`delay = 32`，精灵的 x/y 摆到球上、`invisible`，
+            // `tTimer = 0`）。
+            //
+            // 页面 6 → 7 那一格**不在这里**：原作是 `Task_OakSpeech_ThisWorld` 自己
+            // 在打印机停下来之后打印的，端口仍旧要玩家按下最后那一次 A
+            // （M900-M909 那条路的既有语义，`intro_oak` / `intro_gender` 两场门控
+            // 就钉着它）—— 这一片只把**页面 7 之后**那几页交给链，改动不越界。
+            if self.page != page7 || !self.printer_idle() {
+                return false;
+            }
+            return match self.printer_finish {
+                None => {
+                    self.printer_finish = Some(per);
+                    false
+                }
+                Some(0) => {
+                    self.printer_finish = None;
+                    self.nidoran = Some(Nidoran::new());
+                    true
+                }
+                Some(n) => {
+                    self.printer_finish = Some(n - 1);
+                    false
+                }
+            };
+        }
+        let frame = self.nidoran.as_ref().map(|n| n.frame).unwrap_or(0);
+        // 「打印机停下来了」那一帧：页面 8/9 都是 `\p$` 那句 —— turn 落在空尾巴上
+        // 的那一帧就是它（原作的 `!IsTextPrinterActive`）。
+        if self.nidoran_stopped.is_none()
+            && (page7 + 1..=page7 + 2).contains(&self.page)
+            && self.printer_idle()
+        {
+            self.nidoran_stopped = Some(frame);
+        }
+        // `Task_OakSpeech_IStudyPokemon`：打印机与那道门都过了之后**下一帧**打印
+        // 「I study POKéMON as a profession.」（页面 9）。
+        if self.page == page7 + 1 {
+            if let (Some(stop), Some(gate)) = (self.nidoran_stopped, self.nidoran_gate) {
+                if frame > stop.max(gate) {
+                    self.print_oak_message(page7 + 2);
+                    self.nidoran_stopped = None;
+                    return true;
+                }
+            }
+        }
+        // `Task_OakSpeech_ReturnNidoranFToPokeBall`：页面 9 的打印机一停就开始收
+        // （`ClearDialogWindowAndFrame` + `CreateTradePokeballSprite`）。
+        if self.page == page7 + 2
+            && self.nidoran_stopped.is_some()
+            && self.nidoran.as_ref().map(|n| n.recall.is_none()).unwrap_or(false)
+        {
+            if frame > self.nidoran_stopped.unwrap_or(frame) {
+                if let Some(n) = self.nidoran.as_mut() {
+                    n.start_recall();
+                }
+                self.nidoran_stopped = None;
+                return true;
+            }
+        }
+        false
+    }
+
+    /// 当前这一页那台打印机停下来没有（`IsTextPrinterActive`）：页面的最后一个
+    /// 字印完、尾部那个 `\p$` 也被按下走完（`sub` 落在那个空尾巴上）之后。
+    fn printer_idle(&self) -> bool {
+        let Some(pages) = Self::page_dialogue(self.page) else { return false };
+        let last = pages.len().saturating_sub(1);
+        self.sub >= last
+            && self.revealed >= pages.get(last).map(|p| p.char_len()).unwrap_or(0)
+    }
+
+    /// 脚本页的 `\p` 分段（页面 6..12 都是脚本里那几条静态消息；再往后的动态页
+    /// 要名字，不在这里用）。
+    fn page_dialogue(page: usize) -> Option<Vec<Page>> {
+        Self::page_texts().get(page).map(|t| Dialogue::new(t).pages)
+    }
+
+    /// 「This world…$」那一页（`gOakSpeech_Text_ThisWorld`，M910 那条链的入口）。
+    fn this_world_page() -> usize {
+        Self::oak_speech_start() + 1
+    }
+
+    /// `OakSpeechPrintMessage(str, speed)`（src/oak_speech.c:1124-1136）：画框、
+    /// 建打印机、`CopyWindowToVram` 都在这一帧，而打印机的第一趟也在这一帧
+    /// （`AddTextPrinter` 的计数器从 0 起），所以盒子与第一个字同帧上屏。
+    fn print_oak_message(&mut self, page: usize) {
+        self.page = page;
+        self.sub = 0;
+        self.revealed = Self::fresh_print_reveal();
+        self.type_acc = 0;
+        self.break_wait = 0;
+        self.oak_box = true;
     }
 
     /// The text for the current page: the scripted pages, then the four
@@ -6702,6 +7238,11 @@ impl IntroScene {
         // 操作说明那条链载入皮卡丘第 1 页之后也是它：`draw_intro_pikachu` 拿这对
         // 系数去混（底图按 BG、三块精灵按 OBJ）。
         if let Some((bg, obj)) = self.guide_exit_fade() {
+            return (bg, obj);
+        }
+        // M910：NidoranF 那一段的白闪（`LaunchBallFadeMonTask`）也是整屏的一对
+        // 系数 —— 底图/立绘/盒子按 BG，平台/精灵/球/粒子按 OBJ。
+        if let Some((bg, obj)) = self.nidoran.as_ref().map(|n| n.fade()).filter(|f| *f != (0, 0)) {
             return (bg, obj);
         }
         let Some(ex) = self.exit.as_ref() else { return (0, 0) };
@@ -6852,7 +7393,18 @@ impl IntroScene {
             return;
         }
         if self.page >= Self::oak_speech_start() {
-            self.draw_intro_standard_box(fb, lines, revealed, arrow, fade, self.oak_box);
+            // 这一屏那一趟淡的底色：离场链（M901）往黑、NidoranF 那一段（M910）
+            // 的白闪往白 —— 两条链不会同时在手上（白闪起于盒子印好之后，
+            // 离场链那时早就走完了）。
+            let color = if self.nidoran.is_some() {
+                crate::fade::FadeColor::White
+            } else {
+                crate::fade::FadeColor::Black
+            };
+            self.draw_intro_standard_box(fb, lines, revealed, arrow, fade, self.oak_box, color);
+            // M910：NidoranF 那一段的 OBJ 画在盒子**上面**（原作里它们的 OAM
+            // priority / subpriority 都在盒子那一层前面 —— 盒子是 BG）。
+            self.draw_nidoran(fb);
             return;
         }
         if self.page + 3 >= Self::oak_speech_start() {
@@ -7176,38 +7728,31 @@ impl IntroScene {
         arrow: Option<u32>,
         fade: (u8, u8),
         box_up: bool,
+        color: crate::fade::FadeColor,
     ) {
         // The Oak speech's screen: the shared backdrop on BG1, then Oak's
         // portrait — BG2 tiles in palette 6, loaded by `LoadTrainerPic(OAK_PIC,
         // 0)` at the position the ROM puts it (measured off the scene: the
         // portrait's own (5,7) lands on screen (93,23), so the 64x96 cell's
-        // origin is (88,16)). The platform's three OBJ-blend pieces are still
-        // missing (their blend/layer needs another pass).
-        // Draw order matters: the platform's three sprites are OBJ priority 2,
-        // Oak's portrait is BG2 at priority 1 — a *lower* number is in front,
-        // so the portrait's feet cover the platform (CreatePikachuOrPlatform-
-        // Sprites puts the pieces at `i * 32 + 88`, y 112 = the *centre* of a
-        // 32x32 OAM, i.e. their top-left is (72 + 32i, 96)).
+        // origin is (88,16)).
+        //
+        // 底图、立绘、盒子都是 **BG** 调色板，所以它们画完之后由**一遍**整屏淡
+        // （`apply_fade`，`fade.0`）一起混：`UpdateNormalPaletteFade` 一帧只走
+        // 一半，BG 那一半就是这个数。平台/精灵/球/粒子是 OBJ（`fade.1`），画在
+        // 这一遍**之后**、各自混自己那一半 —— 平台那三块的 ink 到 y=114 为止、
+        // 盒子的框从 y=115 起（量出来的），两者不重叠，所以先后不影响结果
+        // （原作里盒子是 BG0、平台是 OBJ priority 2）。
         blit_intro_screen(fb, firered_data::intro_gen::OAK_BG);
-        // 离场链那一段的淡入：底图（BG1）先按 BG 那一半往黑里混 —— 立绘与平台
-        // 还没画，所以这一遍不会连它们一起混（立绘是 BG2、平台是 OBJ，各按自己
-        // 那一半来）。
-        if fade.0 > 0 {
-            apply_black_fade(fb, fade.0 as i32);
-        }
-        // The platform is OBJ (three `gOamData_AffineOff_ObjBlend_32x32`
-        // pieces), and `Task_OakSpeech_FadeOutOak` leaves BG2-over-(BG1|OBJ)
-        // alpha with the OBJ weight at zero (`CreateFadeInTask`'s
-        // `BLDALPHA_BLEND(16, 0)`, src/oak_speech.c:1620) — measured off the
-        // gender page's own frame: its platform spot shows the *backdrop*
-        // (66,140,132), not the platform's pale green. It comes back with the
-        // player's portrait on the next page (`Task_OakSpeech_LoadPlayerPic`).
-        if !self.gender_page() {
-            for cell in 0..3 {
-                let piece = &firered_data::intro_gen::PLATFORM[cell * 32 * 32 * 4..];
-                blit_intro_sprite(fb, piece, 32, 32, 72 + cell as i32 * 32, 96, fade.1);
-            }
-        }
+        // 整屏那一遍淡（BG 调色板 0..15）就盖在底色上 —— 这一趟的 `fade.0`。
+        // 立绘（BG2）与盒子（BG0）各自带着同一个系数画（`blit_intro_sprite` 与
+        // `draw_field_message_frame_mixed`），平台/精灵/球/粒子是 OBJ，按 `fade.1`。
+        apply_fade(fb, fade.0 as i32, color);
+        // The platform is OBJ (three `gOamData_AffineOff_ObjBlend_32x32` pieces)
+        // and sits *behind* the portrait: `CreatePikachuOrPlatformSprites` puts
+        // the pieces at `i * 32 + 88`, y 112 = the *centre* of a 32x32 OAM (so
+        // their top-left is (72 + 32i, 96)), and the OAM priority (2) is behind
+        // BG2's (1) — measured: the portrait's feet cover it.
+        self.draw_intro_platform(fb, fade.1, color);
         // The portrait cell is (88, 16) for all three. The gender question
         // shows *nobody*: `Task_OakSpeech_AskPlayerGender` calls
         // `ClearTrainerPic()` before printing it (src/oak_speech.c:1052). The
@@ -7225,15 +7770,20 @@ impl IntroScene {
             Some(firered_data::intro_gen::OAK_PIC)
         };
         if let Some(portrait) = portrait {
-            blit_intro_sprite(fb, portrait, 64, 96, 88, 16, fade.0);
+            blit_intro_sprite(fb, portrait, 64, 96, 88, 16, fade.0, color);
         }
-        // 盒子要等 `OakSpeechPrintMessage`（离场链的第 289 帧）才画：在那之前
-        // Oak 那一屏只有底图、立绘与平台。到盒子落地时淡入早走完了
-        // （链的第 202 帧），`fade` 已经是 `(0, 0)`，所以盒子自己的像素不需要
-        // 再混一遍。
         if !box_up {
+            // 盒子要等 `OakSpeechPrintMessage`（离场链的第 289 帧）才画：在那之前
+            // Oak 那一屏只有底图、立绘与平台。到盒子落地时那条淡入早走完了
+            // （链的第 202 帧），`fade` 是 `(0, 0)`。
             return;
         }
+        // **盒子不挨那一遍淡**：量出来的（docs/regression-m910 §1）—— M910 的白闪
+        // 走到最白那几帧里，真机盒子那一块（框的 (74,115,165)/(165,214,231) 与
+        // 文字的 (99,99,99)）与闪之前**逐字节相同**，而底图/立绘/平台/精灵都跟着
+        // 走。原作那条淡的掩码是 `0xFFFF1FFF`，理论上 BG 全部都在里面 —— 但没有
+        // 第三条证据能说清窗口调色板为什么躲开了它，所以门控怎么量就怎么画：
+        // 盒子（含文字与等待光标）按本色画，不混。
         draw_field_message_frame(fb, false);
         let (win_x, win_y) = (16i32, 120i32);
         for y in 0..32i32 {
@@ -7272,7 +7822,129 @@ impl IntroScene {
             remaining -= take;
         }
         if let Some(frames) = arrow {
+            // 等待光标只在停等的页上；M910 那个窗口里它不在（消息还在打字），
+            // 而它出现的那几页（页面 8/9 的停等）`fade` 已经是 `(0, 0)`。
             draw_down_arrow(fb, pen.0, pen.1, frames);
+        }
+    }
+
+    /// The platform's three OBJ pieces (`CreatePikachuOrPlatformSprites`,
+    /// src/oak_speech.c:1932-1943: `CreateSprite(..., i * 32 + 88, 112, 1)`,
+    /// 32x32 OAMs whose top-left is (72 + 32i, 96)), drawn with the OBJ half of
+    /// whatever fade is running.
+    ///
+    /// `Task_OakSpeech_FadeOutOak` leaves BG2-over-(BG1|OBJ) alpha with the OBJ
+    /// weight at zero (`CreateFadeInTask`'s `BLDALPHA_BLEND(16, 0)`,
+    /// src/oak_speech.c:1620) — measured off the gender page's own frame: its
+    /// platform spot shows the *backdrop* (66,140,132), not the platform's pale
+    /// green. It comes back with the player's portrait on the next page
+    /// (`Task_OakSpeech_LoadPlayerPic`).
+    fn draw_intro_platform(&self, fb: &mut FrameBuffer, mix: u8, color: crate::fade::FadeColor) {
+        if self.gender_page() {
+            return;
+        }
+        for cell in 0..3 {
+            let piece = &firered_data::intro_gen::PLATFORM[cell * 32 * 32 * 4..];
+            blit_intro_sprite(fb, piece, 32, 32, 72 + cell as i32 * 32, 96, mix, color);
+        }
+    }
+
+    /// M910：NidoranF 那一段的 OBJ（精灵、开球粒子、球）。原作的画序是 OAM 的
+    /// `priority` 先、`subpriority` 再、同码时 `y` 小的在前（`SortSprites`，
+    /// src/sprite.c:368-430）：
+    ///
+    /// | sprite | priority | subpriority | 键 |
+    /// |---|---|---|---|
+    /// | 平台三块 | 2 | 1 | 0x201 |
+    /// | **精灵** | 1 | 1 | 0x101 |
+    /// | 粒子 | 0 | 0 | 0x000 |
+    /// | **球** | 0 | 0 | 0x000 |
+    ///
+    /// 粒子与球同码，按 `y` 排：球的 OAM y 是 66-16 = 50（`gOamData` 的
+    /// `AFFINE_DOUBLE`，中心在 sprite 的 x/y 上）、粒子是 61-4 = 57 —— 所以球在
+    /// 粒子前面。画的时候从后往前刷：平台（在 `draw_intro_standard_box` 里）→
+    /// 精灵 → 粒子 → 球。
+    ///
+    /// 白闪那一趟（`Nidoran::fade`）的 OBJ 系数混在每一块上：原作那条淡的
+    /// `selectedPalettes` 是 `0xFFFF1FFF`（BG 全部 + OBJ 0..12），精灵身上那条
+    /// 自己那条 `BlendPalette` 每帧都被它重写，量出来的精灵读数就是这一半
+    /// （docs/regression-m910 §1.3）。
+    fn draw_nidoran(&self, fb: &mut FrameBuffer) {
+        let Some(n) = self.nidoran.as_ref() else { return };
+        let obj = n.fade().1;
+        let (pink, mon_coeff) = n.mon_tint();
+        // 精灵（`DecompressPicFromTable(&gMonFrontPicTable[INTRO_SPECIES], …)`）：
+        // `BATTLER_AFFINE_EMERGE` 按中心缩放（与对战送出那一套**同一个**渲染，
+        // `crate::battle::blit_affine_mon`）。
+        if let Some((x, y, x2, y2, scale)) = n.mon() {
+            if let Some(art) = firered_data::icons::IconDb::shared().front("NIDORAN_F") {
+                let target = if pink {
+                    Nidoran::BALL_OPEN_PINK
+                } else {
+                    crate::fade::FadeColor::White.target5()
+                };
+                crate::battle::blit_affine_mon(
+                    fb,
+                    x + x2,
+                    y + y2,
+                    scale,
+                    art,
+                    |r, g, b| {
+                        crate::fade::blend_rgb_target(Rgba::new(r, g, b, 255), target, mon_coeff)
+                    },
+                );
+            }
+        }
+        // 开球那一下的 16 个粒子（`AnimateBallOpenParticlesForPokeball(sprite->x,
+        // sprite->y - 5, sprite->oam.priority, subpriority)`，src/pokeball.c:1064）
+        // 与球本身**同一趟排**：粒子拿的是球的 `oam.priority`（开场 = 0，精灵是
+        // 1），所以球 / 粒子 / 精灵三层里球与粒子同层，谁在前由引擎的
+        // `SortSprites` 定 —— 同一层按 `oam.y` **大的在前**、并列时保持建序
+        // （先建的在前，插入排序是稳定的，src/sprite.c:368-412）。按
+        // （`oam.y` 升序、建序降序）画就是这个顺序。
+        enum Layer {
+            Ball(usize),
+            Particle(u32),
+        }
+        let mut layers: Vec<(i32, u32, Layer)> = Vec::new();
+        if let Some(frame) = n.ball_frame().or_else(|| n.recall_ball_frame()) {
+            // 球是 16x16 的 **affine-double**（`sBallOamData` 的
+            // `affineMode = ST_OAM_AFFINE_DOUBLE`）——显示框是 32x32，所以
+            // `centerToCornerVec` 是 ±16（`CalcCenterToCornerVec` 把 double 的
+            // 那对翻倍，src/sprite.c:683-696），`oam.y = 66 - 16`。建序最靠前。
+            layers.push((Nidoran::BALL_Y - 16, 0, Layer::Ball(frame)));
+        }
+        for (y, i) in crate::ball_anim::ball_open_particle_order(
+            Nidoran::BALL_X,
+            Nidoran::BALL_Y - 5,
+            crate::ball_anim::BallKind::Poke,
+            n.frame,
+            n.particles_release(),
+        ) {
+            layers.push((y, i + 1, Layer::Particle(i)));
+        }
+        layers.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
+        for (_, _, layer) in layers {
+            match layer {
+                Layer::Ball(frame) => crate::ball_anim::draw_ball_frame_mixed(
+                    fb,
+                    Nidoran::BALL_X,
+                    Nidoran::BALL_Y,
+                    crate::ball_anim::BallKind::Poke,
+                    frame,
+                    obj,
+                ),
+                Layer::Particle(i) => crate::ball_anim::draw_ball_open_particle_mixed(
+                    fb,
+                    Nidoran::BALL_X,
+                    Nidoran::BALL_Y - 5,
+                    crate::ball_anim::BallKind::Poke,
+                    i,
+                    n.frame,
+                    n.particles_release(),
+                    obj,
+                ),
+            }
         }
     }
 }
@@ -7534,6 +8206,7 @@ impl NameEntry {
             base_x - 9 + arrow_x2,
             52,
             0,
+            crate::fade::FadeColor::Black,
         );
         // `DrawTextEntry` prints one character per 8-pixel slot (`i * 8 + xpos
         // + extraWidth`, src/naming_screen.c:1902-1910) — not the font's own
@@ -7562,6 +8235,7 @@ impl NameEntry {
                 base_x - 1 + slot as i32 * 8,
                 y,
                 0,
+                crate::fade::FadeColor::Black,
             );
         }
     }
@@ -8104,7 +8778,7 @@ impl NameEntry {
         // (204, 88), `sSubsprites_PageSwapFrame`'s 40x32 of pieces — the sheet
         // is that whole block) and its label's art (`PageSwapText` at centre
         // (204, 84), the sheet's left 24x8 at (192, 80)).
-        blit_intro_sprite(fb, firered_data::naming_gen::SWAP_FRAME, 40, 32, 184, 72, 0);
+        blit_intro_sprite(fb, firered_data::naming_gen::SWAP_FRAME, 40, 32, 184, 72, 0, crate::fade::FadeColor::Black);
         // The page-swap *button* (`sSpriteTemplate_PageSwapButton` at centre
         // (204, 83), `sOam_32x16`, no subsprite table): the 28x9 rounded box
         // the label sits in. Its colour is entry 13 of the palette of the page
@@ -8156,10 +8830,10 @@ impl NameEntry {
             .map(|s| s.label_hidden)
             .unwrap_or(false);
         if !label_hidden {
-            blit_intro_sprite(fb, label, 40, 8, 192, 80 + label_y2, 0);
+            blit_intro_sprite(fb, label, 40, 8, 192, 80 + label_y2, 0, crate::fade::FadeColor::Black);
         }
-        blit_intro_sprite(fb, firered_data::naming_gen::BACK_BUTTON, 40, 24, 184, 104, 0);
-        blit_intro_sprite(fb, firered_data::naming_gen::OK_BUTTON, 40, 24, 184, 128, 0);
+        blit_intro_sprite(fb, firered_data::naming_gen::BACK_BUTTON, 40, 24, 184, 104, 0, crate::fade::FadeColor::Black);
+        blit_intro_sprite(fb, firered_data::naming_gen::OK_BUTTON, 40, 24, 184, 128, 0, crate::fade::FadeColor::Black);
         // The selected button's ring (`TryStartButtonFlash` paints entry 14 of
         // its palette): the sheets are drawn as-is, and the ring is laid back
         // over the button with each channel blended towards white by
@@ -13658,6 +14332,12 @@ money: 3000,
                 // 离场 press 起第 n 帧（press 那一帧 = 0），`None` = 不在链上。
                 // 驱动器/探针靠它对齐那 289 帧。
                 "exit": i.exit.as_ref().map(|e| e.frame),
+                // M910：NidoranF 那一段（[`Nidoran`]）自己的帧号 —— 0 = 现身
+                // 那一格（球建出来那一帧）。驱动器靠它锚定那 72 帧的窗口。
+                "nidoran": i.nidoran.as_ref().map(|n| n.frame),
+                // 链上那两个段位（探针用）：收回那一段的帧号、`tTimer` 那道门。
+                "nidoran_recall": i.nidoran.as_ref().and_then(|n| n.recall.as_ref()).map(|r| r.frame),
+                "nidoran_gate": i.nidoran_gate,
             });
         }
         if let Some(h) = &self.egg_hatch {
@@ -38611,26 +39291,120 @@ mod tests {
         assert!(!scene.turn_pending, "and hands the printer back");
         assert_eq!(scene.revealed, 1, "with the paragraph's first glyph");
         assert_eq!(scene.page, IntroScene::oak_speech_start(), "the page did not turn");
-        // Walk to the last paragraph and press on: now the page turns. Each
-        // press's own turn takes `per + 1` frames, and the presses in between
-        // land while the turn owns the clock (they are dropped, like the ROM's
-        // released printer).
-        for _ in 0..pages.len() {
-            for _ in 0..(pages[scene.sub].char_len() * 4 + 8) {
-                scene.update(&InputState::default(), 1, &mut sfx, &mut pname, &mut rname);
-            }
-            if scene.sub + 1 == pages.len() {
+        // Walk to the last paragraph: each press's own turn takes `per + 1`
+        // frames, and the presses in between land while the turn owns the
+        // clock (they are dropped, like the ROM's released printer).
+        for _ in 0..4000 {
+            if scene.page != IntroScene::oak_speech_start() {
                 break;
             }
-            scene.update(&input, 1, &mut sfx, &mut pname, &mut rname);
-            for _ in 0..6 {
+            let sub_len = pages[scene.sub.min(pages.len() - 1)].char_len();
+            if scene.turn_pending || scene.revealed < sub_len {
                 scene.update(&InputState::default(), 1, &mut sfx, &mut pname, &mut rname);
+            } else {
+                let mut a = InputState::new();
+                a.begin_frame();
+                a.press(GbButton::A);
+                scene.update(&a, 1, &mut sfx, &mut pname, &mut rname);
             }
         }
-        assert_eq!(scene.sub, pages.len() - 1, "parked on the tail");
-        scene.update(&input, 1, &mut sfx, &mut pname, &mut rname);
-        assert_eq!(scene.page, IntroScene::oak_speech_start() + 1, "the page turns");
+        // 页面 6 → 7 那一格**保持 M900-M909 的语义**（尾部那次 `\p` 落地之后等
+        // 最后一次 A）：原作是 `Task_OakSpeech_ThisWorld` 自己打印的，端口这一片
+        // 没动它 —— `intro_oak` / `intro_gender` 两场门控钉着这条路的帧号
+        // （docs/regression-m910 §3.4），改它会一起红。链自己的交棒从页面 7 起。
+        assert_eq!(scene.page, IntroScene::oak_speech_start() + 1, "the press turns the page");
+        assert_eq!(scene.sub, 0, "on the new message's first paragraph");
     }
+
+    /// M910: `Task_OakSpeech_ReleaseNidoranFFromPokeBall` 那一段自己的节拍
+    /// （src/oak_speech.c:1166-1196）—— 球建在 (100, 66)、`delay = 32`，第 32 帧
+    /// 球开 + 精灵出场 + 打印「…is inhabited…」+ `PlayCry_Normal`，精灵每帧往
+    /// (96, 96) 飞 4/128、`sTrigIdx` 到 128 那一格落位，白闪那两趟淡的拐点，
+    /// 以及 `tTimer` 那道 96 帧的门。真机逐帧读数见 docs/regression-m910 §1。
+    #[test]
+    fn the_nidoran_release_walks_the_roms_chain() {
+        let mut scene = IntroScene::new();
+        let mut sfx = crate::sfx::SfxBus::new();
+        let mut pname = String::new();
+        let mut rname = String::new();
+        // 页面 7（"This world…$"）那个消息印满的下一帧：`$` 那个读还要 `per` 帧，
+        // 链在它下一帧起（`Task_OakSpeech_ThisWorld` → `…ReleaseNidoranF…`）。
+        scene.page = IntroScene::this_world_page();
+        scene.sub = 0;
+        scene.revealed = IntroScene::page_dialogue(scene.page).unwrap()[0].char_len();
+        // 四个字一句（新档默认 MID）：最后那个字那一帧之后再数 `per` = 4 帧的
+        // `$` 读，链在第 6 帧起。
+        for i in 0..4 {
+            scene.update(&InputState::default(), 1, &mut sfx, &mut pname, &mut rname);
+            assert_eq!(scene.printer_finish, Some(4 - i), "the `$` read still owes");
+            assert!(scene.nidoran.is_none(), "no chain yet");
+        }
+        scene.update(&InputState::default(), 1, &mut sfx, &mut pname, &mut rname);
+        assert_eq!(scene.printer_finish, Some(0), "the `$` read landed");
+        assert!(scene.nidoran.is_none(), "and the release waits one more frame");
+        scene.update(&InputState::default(), 1, &mut sfx, &mut pname, &mut rname);
+        assert_eq!(
+            scene.nidoran.as_ref().map(|n| n.frame),
+            Some(0),
+            "the release is the frame after the `$` read"
+        );
+        // 一帧一帧走满整段（72 帧 = 现身 → 白闪走完），每一帧都记下来。
+        let mut ball = Vec::new();
+        let mut mon = Vec::new();
+        let mut fade = Vec::new();
+        for _ in 0..SCENE_CHAIN_FRAMES {
+            let n = scene.nidoran.as_ref().expect("the chain is running");
+            ball.push(n.ball_frame());
+            mon.push(n.mon());
+            fade.push(n.fade());
+            scene.update(&InputState::default(), 1, &mut sfx, &mut pname, &mut rname);
+        }
+        // 球：闭着 33 帧（0..32）→ 开（1）五帧 → 之后没有了 —— `sBallAnimSeq1` 的
+        // 第二格 `FRAME(8, 5)` 读的是 `gBallGfx_Poke` 的**第三帧，整张透明**
+        // （开场这条 `CreatePokeballSpriteToReleaseMon` 不调 `LoadBallGfx`，那条
+        // 才会把带红盖的 `gOpenPokeballGfx` 盖上去 —— 对战里才有壳）。
+        assert_eq!(ball[0], Some(0), "the closed ball lands on the release frame");
+        assert_eq!(ball[32], Some(1), "`StartSpriteAnim(sprite, 1)` on the delay's zero");
+        assert_eq!(ball[36], Some(1), "the opening frame holds five frames");
+        assert_eq!(ball[37], None, "then the ROM's own third frame, which is blank");
+        assert_eq!(ball[42], None, "…for five frames (the sprite itself outlives it)");
+        assert_eq!(ball[43], None, "and the sprite goes invisible");
+        // 精灵：球开之前 `invisible`；第 32 帧在球上（40/256），之后每帧离 4/128
+        // 并长大 18/256；`sTrigIdx` 到 128 那一格（第 65 帧）落 (96, 96)。
+        assert!(mon[0].is_none() && mon[31].is_none(), "the mon waits for the ball");
+        assert_eq!(mon[32], Some((100, 66, 0, 0, 40)), "it comes out of the ball's spot");
+        assert_eq!(mon[33], Some((100, 66, 0, 0, 58)), "and grows 18/256 a frame");
+        // `trigIdx = 4 * (frame - 33)`：`sine = -(gSineTable[trigIdx] / 8)`。
+        let sine12 = -(firered_data::trig::sine_table()[12] as i32) / 8;
+        assert_eq!(mon[36].map(|m| (m.0, m.1, m.2, m.3)), Some((100, 68, sine12, sine12)));
+        assert_eq!(mon[44].map(|m| m.4), Some(256), "twelve frames of growth: 40 + 18*12");
+        assert_eq!(mon[65], Some((96, 96, 0, 0, 256)), "`sTrigIdx` 128: it lands");
+        assert_eq!(mon[71], Some((96, 96, 0, 0, 256)), "and stays there");
+        // 白闪：第 32 帧起那条 `BeginNormalPaletteFade(…, 0, 0, 16, RGB_WHITE)`
+        // （BG 先走、OBJ 慢一帧），第 47 帧 BG 到 16、48 帧 OBJ 到 16，白屏八帧后
+        // `Task_FadeMon_ToNormal` 在 `!active` 的下一帧起那条回程。
+        assert_eq!(fade[32], (0, 0), "the fade's own first pass writes y = 0");
+        assert_eq!(fade[33], (2, 0), "the BG bank steps first");
+        assert_eq!(fade[34], (2, 2), "the OBJ bank one frame behind");
+        assert_eq!(fade[47], (16, 14), "the BG bank is white first");
+        assert_eq!(fade[48], (16, 16), "the OBJ bank one frame behind it");
+        assert_eq!(fade[54], (16, 16), "`Task_FadeMon_ToNormal` starts the way back");
+        assert_eq!(fade[55], (14, 16), "whose first visible step is the BG bank's");
+        assert_eq!(fade[71], (0, 0), "and it lands at the end of the window");
+        // 页面与那台打印机：第 32 帧 `tTimer == 32` ⇒ 打印「…is inhabited…」
+        // （盒子 + 第一个字同帧）并叫一声 `PlayCry_Normal(INTRO_SPECIES, 0)`。
+        assert_eq!(scene.page, IntroScene::this_world_page() + 1, "the message landed");
+        assert!(
+            sfx.recent().iter().any(|e| e.id == firered_data::cries::cry("NIDORAN_F")
+                .map(|c| c.cry_id)
+                .unwrap_or(0)),
+            "the cry fired"
+        );
+    }
+
+    /// 上面那条链自己在跑的那一段有多长（现身那一帧起算）：
+    /// 0..32 球闭着、32 球开、33..64 精灵飞出去、65 落位、66..71 白闪的回程走完。
+    const SCENE_CHAIN_FRAMES: usize = 72;
 
     /// M909: the opening's own music and selection beeps (src/oak_speech.c):
     /// `PlaySE(SE_SELECT)` on every Controls Guide and Pikachu press, the

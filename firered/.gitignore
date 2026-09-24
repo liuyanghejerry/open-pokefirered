@@ -2,3 +2,4 @@
 tools/mgba/visual_script.txt
 __pycache__/
 save.json
+extended_save.json
