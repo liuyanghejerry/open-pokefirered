@@ -1,0 +1,6 @@
+  [gym] caught ODDISH L14 (['ABSORB', 'SWEET_SCENT', 'POISON_POWDER'])
+  [gym] ODDISH L16 ready (12 battles, party [('ODDISH', 16, 18), ('CHARMELEON', 32, 80), ('RATICATE', 22, 59), ('SPEAROW', 8, 25)], bag ['POKE_BALLx2', 'TEACHY_TVx1', 'TM_CASEx1', 'TM39x1', 'POTIONx6', 'REPELx2', 'DOME_FOSSILx1', 'FAME_CHECKERx1', 'NUGGETx1'])
+  [gym] LEADER MISTY: STARYU L18 (our 38/43)
+  [gym] the badge on attempt 1
+[ok] m10 at CeruleanCity_Gym (8,7) t=524.7s
+{"status": "fail", "error": "m12_bill_ticket: AssertionError: no path (7, 4) -> (51, 5) (start '.', goal '?', blocked 0, size 15x10) \u2014 at CeruleanCity_PokemonCenter_1F (7,4)", "reached": ["m01", "m02", "m03", "m04", "m05", "m06", "m07", "m08", "m09", "m11", "m10"], "milestones_total": 13, "battles": 446, "whiteouts": 7, "wall_seconds": 530.4}

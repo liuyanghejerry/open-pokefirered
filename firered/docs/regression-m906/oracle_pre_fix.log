@@ -1,0 +1,8 @@
+    ~~~~~~~^^^^^^^^^
+            f"{s}: frames must be 0 px, got "
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            + ", ".join(f"f{i}={n}px" for i, n in off))
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/frlg.py", line 125, in require
+    raise AssertionError(message)
+AssertionError: field_hold_a: frames must be 0 px, got f0=1050px, f1=1050px, f2=1017px, f3=989px, f4=965px, f5=949px, f6=918px, f7=918px, f8=890px, f9=865px, f10=865px, f11=865px, f12=865px, f13=865px, f14=839px, f15=839px, f16=839px, f17=839px

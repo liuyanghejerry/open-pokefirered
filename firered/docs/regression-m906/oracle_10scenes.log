@@ -1,0 +1,22 @@
+[compare] field_hold_a: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] field_scroll: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] field_typing_nl: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] field_box: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] field_page: 0.0% (0px) offset=[0, 0] bbox=[53, 138, 63, 145] -> pass
+[compare] field_dialogue: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_typing: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] intro_guide_turn: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+Traceback (most recent call last):
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/visual_oracle.py", line 6072, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/visual_oracle.py", line 6008, in main
+    require(not off,
+    ~~~~~~~^^^^^^^^^
+            f"{s}: frames must be 0 px, got "
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            + ", ".join(f"f{i}={n}px" for i, n in off))
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/frlg.py", line 129, in require
+    raise AssertionError(message)
+AssertionError: battle_typing: frames must be 0 px, got f0=978px, f2=43px, f3=43px, f6=34px, f7=34px, f10=34px, f11=34px, f14=42px, f15=42px, f18=26px, f19=26px, f26=42px, f27=42px, f30=42px, f31=42px, f34=42px, f35=42px, f38=42px, f39=42px, f42=42px, f43=42px, f46=42px, f47=42px, f50=42px, f51=42px, f57=34px, f58=34px, f61=28px, f62=28px, f65=24px, f66=24px, f69=20px

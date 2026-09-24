@@ -1,0 +1,5 @@
+patched
+[ok] m12 at Route25_SeaCottage (7,6) t=538.5s
+[ok] m13 at SSAnne_CaptainsOffice (5,5) t=554.6s
+(the protocol trace was dropped: the run passed)
+{"status": "pass", "error": null, "reached": ["m01", "m02", "m03", "m04", "m05", "m06", "m07", "m08", "m09", "m11", "m10", "m12", "m13"], "milestones_total": 13, "battles": 457, "whiteouts": 7, "wall_seconds": 554.6}
