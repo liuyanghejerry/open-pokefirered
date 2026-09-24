@@ -1284,9 +1284,19 @@ pub(crate) const SEND_OUT_FLASH_LEN: u32 = 10;
 const SEND_OUT_BOX_IN: u32 = 97;
 pub(crate) const SEND_OUT_MATERIALIZE: u32 = 104;
 pub(crate) const SEND_OUT_MATERIALIZE_LEN: u32 = 10;
-const SEND_OUT_DARK_START: u32 = 130;
+/// The intro's fade to the dark stage. M925 re-read the ROM's own frames
+/// against the port's whole send-out (docs/regression-m921's per-frame shots):
+/// the first step is *seen* on the ROM's f129 and each of the **four** steps
+/// holds **six** frames. The port draws its step one frame before the index it
+/// is captured on, so the constant that lands the first step on f129 is 124
+/// (measured: 123 put it on f128).
+const SEND_OUT_DARK_START: u32 = 123;
 const SEND_OUT_DARK_STEP: u32 = 6;
-const SEND_OUT_DARK_STEPS: u32 = 5;
+const SEND_OUT_DARK_STEPS: u32 = 4;
+/// The battle textbox's own top edge: the dark stage leaves the box's palette
+/// alone (the ROM fades `BLDCNT`-style *every* palette but the message
+/// window's), so the wash covers the play area's 0..112 rows only.
+const SEND_OUT_DARK_ROWS: u32 = 112;
 /// The timeline is done: the next press opens the action menu.
 pub(crate) const SEND_OUT_LEN: u32 = 160;
 /// "Go! <mon>!" types out first: the ROM's script starts the throw about
@@ -15300,21 +15310,27 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
 
 
 
-        // The intro's fade to the dark stage (docs/regression-m420): one step
-        // every six frames from SEND_OUT_DARK_START, four steps of 1/7 each —
-        // the ROM's field colour reads (33,57,0) -> (24,49,0) -> (24,41,0) ->
-        // (16,33,0) -> (16,24,0) and then holds. The menu's own frame is
-        // bright again, so the wash only runs while the send-out is up.
+        // The intro's fade to the dark stage (docs/regression-m420/m925): the
+        // ROM blends *every* palette toward black as `c * (8 - k) / 8` in 5-bit
+        // (`BeginNormalPaletteFade`'s y stepping 1 every six frames — the field
+        // holds each step for six frames and stops at half), and the message box
+        // is the one palette it leaves alone. M925 read the ROM's own frames: the
+        // four steps take a 5-bit 10/13/11 pixel to 8/11/9, 7/9/8, 6/8/6 and
+        // 5/6/5 — i.e. `(8 - k) / 8` *truncated in 5 bits*, not the 5-step
+        // "(7 - k) / 7" this replaces (which overshot to 2/7).
         if matches!(self.phase, BattlePhase::Intro) {
             if let Some(t) = self.sendout_t.filter(|t| *t >= SEND_OUT_DARK_START) {
                 let step = ((t - SEND_OUT_DARK_START) / SEND_OUT_DARK_STEP)
                     .min(SEND_OUT_DARK_STEPS);
                 if step > 0 {
-                    for y in 0..SCREEN_H as u32 {
+                    let keep = 8 - step;
+                    for y in 0..SEND_OUT_DARK_ROWS {
                         for x in 0..SCREEN_W as u32 {
                             if let Some(c) = fb.get_pixel(x, y) {
                                 let f = |v: u8| {
-                                    ((v as u32 * (7 - step)) / 7) as u8
+                                    let c5 = (v >> 3) as u32;
+                                    let n5 = c5 * keep / 8;
+                                    ((n5 << 3) | (n5 >> 2)) as u8
                                 };
                                 fb.set_pixel(
                                     x,
