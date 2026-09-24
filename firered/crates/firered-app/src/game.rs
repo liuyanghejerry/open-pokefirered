@@ -1114,7 +1114,10 @@ fn draw_map_name_banner(fb: &mut FrameBuffer, wx: i32, wy: i32, text: &str) {
 /// 1/2/3, mirrored for the bottom row with V-flips at rows 0 and 19), the two
 /// side columns (tiles 5/6/8/9 tapering, 10..13 straight) on the window's four
 /// rows.
-fn draw_field_message_frame(fb: &mut FrameBuffer, signpost: bool) {
+/// The field's standard message window (`sStandardTextBox_WindowTemplates[0]`
+/// + `DrawDialogueFrame`).  `pub(crate)` since M927: the battle's own box
+/// swaps to it when the ROM has erased the battle message window.
+pub(crate) fn draw_field_message_frame(fb: &mut FrameBuffer, signpost: bool) {
     let (sheet, sheet_w, palette): (&[u8], usize, &[[u8; 3]; 16]) = if signpost {
         (
             firered_data::text_window_gen::SIGNPOST_TILES,
