@@ -1278,6 +1278,37 @@ pub(crate) const SEND_OUT_BALL_SPEED: u32 = 25;
 /// at t=63 and the release's open frame play from t=67 (docs/regression-m449).
 pub(crate) const SEND_OUT_RELEASE: u32 = 80;
 pub(crate) const SEND_OUT_FLASH: u32 = 94;
+/// The send-out's white wash is a *palette fade*, not a paint: M928 read the
+/// ROM's own frames and the field's pixels step 1 (5-bit) every ~2 frames for
+/// about sixteen, hold at white for nine, then step back. The anchors below
+/// are the measured ones (the fade factor 0..16): 0 at t=78, 16 on t=93..101,
+/// 0 again at t=114.
+const BURST_UP: (u32, u32) = (79, 94);
+const BURST_HOLD: (u32, u32) = (94, 102);
+const BURST_DOWN: (u32, u32) = (102, 115);
+
+/// The white wash's blend factor (0..16) at `t` of the send-out clock, `None`
+/// while it is not up at all.
+fn burst_fade(t: u32) -> Option<u32> {
+    if t < BURST_UP.0 || t > BURST_DOWN.1 {
+        return None;
+    }
+    if t <= BURST_UP.1 {
+        return Some(16 * (t - BURST_UP.0) / (BURST_UP.1 - BURST_UP.0));
+    }
+    if t <= BURST_HOLD.1 {
+        return Some(16);
+    }
+    Some(16 - 16 * (t - BURST_HOLD.1) / (BURST_DOWN.1 - BURST_HOLD.1))
+}
+
+/// One BG pixel through the wash: the ROM's `c + (target - c) * y / 16` in the
+/// 5-bit domain, truncated (`BeginNormalPaletteFade` toward `RGB_WHITE`).
+fn burst_pixel(v: u8, y: u32) -> u8 {
+    let c5 = (v >> 3) as u32;
+    let n5 = c5 + ((31 - c5) * y) / 16;
+    ((n5 << 3) | (n5 >> 2)) as u8
+}
 pub(crate) const SEND_OUT_FLASH_LEN: u32 = 10;
 /// The healthboxes start sliding in while the burst is still up — the ROM's
 /// leading edge covers 5 px a frame from t=84 (docs/regression-m421).
@@ -14339,23 +14370,36 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         // (docs/regression-m450). The terrain's frame colour is left alone as
         // well (the green border reads (33,57,0) through the flash): it is the
         // palette the fade's mask leaves out.
-        let burst = self
-            .sendout_t
-            .is_some_and(|t| (SEND_OUT_FLASH..SEND_OUT_FLASH + SEND_OUT_FLASH_LEN).contains(&t))
+        let burst = self.sendout_t.and_then(burst_fade).is_some()
             || self
                 .foe_sendout_t
                 .is_some_and(|t| (FOE_FLASH..FOE_FLASH + FOE_FLASH_LEN).contains(&t));
         if burst {
+            // The player's half ramps (M928: the measured anchors above); the
+            // foe's own throw keeps the plain paint it was read with — its wash
+            // is over long before this clock's window opens.
+            let y = self.sendout_t.and_then(burst_fade).unwrap_or(16);
             let key = terrain
                 .image()
                 .map(|img| (img.view_pixel(0, 0)[0], img.view_pixel(0, 0)[1], img.view_pixel(0, 0)[2]));
-            for y in 0..112u32 {
-                for x in 0..SCREEN_W as u32 {
+            for py in 0..112u32 {
+                for px in 0..SCREEN_W as u32 {
                     let is_frame = key.is_some_and(|(r, g, b)| {
-                        fb.get_pixel(x, y).is_some_and(|c| c.r == r && c.g == g && c.b == b)
+                        fb.get_pixel(px, py).is_some_and(|c| c.r == r && c.g == g && c.b == b)
                     });
                     if !is_frame {
-                        fb.set_pixel(x, y, Rgba::new(255, 255, 255, 255));
+                        if let Some(c) = fb.get_pixel(px, py) {
+                            fb.set_pixel(
+                                px,
+                                py,
+                                Rgba::new(
+                                    burst_pixel(c.r, y),
+                                    burst_pixel(c.g, y),
+                                    burst_pixel(c.b, y),
+                                    255,
+                                ),
+                            );
+                        }
                     }
                 }
             }
