@@ -1,0 +1,15 @@
+load /tmp/m910/oracle11/states/intro_typing.ss1
+wait 152
+hold A 1
+shot /tmp/m910/oracle11/shots/rom_intro_pause_f00.png
+shot /tmp/m910/oracle11/shots/rom_intro_pause_f01.png
+shot /tmp/m910/oracle11/shots/rom_intro_pause_f02.png
+shot /tmp/m910/oracle11/shots/rom_intro_pause_f03.png
+shot /tmp/m910/oracle11/shots/rom_intro_pause_f04.png
+shot /tmp/m910/oracle11/shots/rom_intro_pause_f05.png
+shot /tmp/m910/oracle11/shots/rom_intro_pause_f06.png
+shot /tmp/m910/oracle11/shots/rom_intro_pause_f07.png
+shot /tmp/m910/oracle11/shots/rom_intro_pause_f08.png
+shot /tmp/m910/oracle11/shots/rom_intro_pause_f09.png
+shot /tmp/m910/oracle11/shots/rom_intro_pause_f10.png
+shot /tmp/m910/oracle11/shots/rom_intro_pause_f11.png
