@@ -1295,6 +1295,60 @@ pub(crate) fn sendout_emergence(t: u32, release: u32) -> Option<(f32, i32)> {
     Some((scale, rise))
 }
 
+/// `sendout_emergence`'s scale as the affine accumulator's own integer
+/// (`sAffineAnimStates`' `xScale`: `0x28` on the release frame, `+0x12` a
+/// frame for twelve) — the value `ConvertScaleParam` turns into the OAM matrix
+/// `0x10000 / m`.
+pub(crate) fn sendout_emerge_scale(t: u32, release: u32) -> Option<i32> {
+    let f = t.checked_sub(release)?;
+    Some(0x28 + 0x12 * f.min(12) as i32)
+}
+
+/// One affine-scaled 64x64 mon picture, sampled the way the hardware does:
+/// with the OAM matrix at `pa = 0x10000 / m` (`ConvertScaleParam`), every screen
+/// pixel of the sprite's (double-size) box reads
+/// `((px - centre) * pa >> 8) + 32` — the arithmetic shift floors, negatives
+/// included, and the box is 128 wide with the source's own centre (32) at its
+/// middle. `m` is the accumulator in 256ths (0x100 is 1:1). `paint` turns one
+/// art texel into its screen colour: the battle's silhouette/materialise mix
+/// and the intro's white flash differ, the geometry does not.
+///
+/// The naive `size = 64 * m / 256` + `px / scale` resample this replaces is
+/// **off by a column** (the hardware shows `floor(8192 / pa) + ceil(8192 / pa)`
+/// of them, which is not `floor(64 * m / 256)`) and reads a half texel either
+/// side — measured against the ROM's own frames in docs/regression-m910.
+pub(crate) fn blit_affine_mon(
+    fb: &mut dotzuki_engine::render::FrameBuffer,
+    cx: i32,
+    cy: i32,
+    m: i32,
+    art: &[u8],
+    paint: impl Fn(u8, u8, u8) -> Rgba,
+) {
+    let pa = 65_536 / m.max(1);
+    for dy in -64..64 {
+        let v = ((dy * pa) >> 8) + 32;
+        if !(0..64).contains(&v) {
+            continue;
+        }
+        for dx in -64..64 {
+            let u = ((dx * pa) >> 8) + 32;
+            if !(0..64).contains(&u) {
+                continue;
+            }
+            let i = ((v * 64 + u) * 4) as usize;
+            if art[i + 3] == 0 {
+                continue;
+            }
+            let (x, y) = (cx + dx, cy + dy);
+            if !(0..SCREEN_W).contains(&x) || !(0..SCREEN_H).contains(&y) {
+                continue;
+            }
+            fb.set_pixel(x as u32, y as u32, paint(art[i], art[i + 1], art[i + 2]));
+        }
+    }
+}
+
 /// The silhouette colour the mon blends out of — the ROM's frames read
 /// (255,181,247) while the mon rises out of the ball, and the materialise
 /// blends on from there (docs/regression-m449).
@@ -14272,38 +14326,54 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                 Some(_) => Some(0),
                 None => None,
             };
-            let emerge = foe_sendout.and_then(|t| sendout_emergence(t, FOE_BALL_OPEN));
             if let Some(front) = front {
-                // Nearest-neighbour resample 64×64 → scale×64. The emergence
-                // scales about the sprite's centre (the OAM matrix's pivot);
-                // the catch flow's pull-in keeps its own bottom-anchored
-                // formula, which never runs at the same time.
-                let scale = mon_scale * emerge.map(|(s, _)| s).unwrap_or(1.0);
-                let size = ((64.0 * scale) as i32).max(1);
-                let ex = enemy_ox + (64 - size) / 2 + enemy_dash_x + enemy_shake_x;
-                let ey = match emerge {
-                    Some((_, rise)) => enemy_oy + (64 - size) / 2 + rise,
-                    None => enemy_oy + (64 - size) + (64.0 * (1.0 - mon_scale)) as i32,
+                let paint = move |r: u8, g: u8, b: u8| {
+                    let c = match foe_blend {
+                        Some(a) => mix_silhouette(&[r, g, b, 255], a),
+                        None => Rgba::new(r, g, b, 255),
+                    };
+                    // The mon pictures are objects (`CreateMonPicSprite`):
+                    // the OBJ half of the fade — the foe is battler 1,
+                    // so its picture is OBJ palette 17 (M875).
+                    mon_mix(c, 1)
                 };
-                for y in 0..size {
-                    let sy = (y as f32 / scale) as usize;
-                    for x in 0..size {
-                        let sx = (x as f32 / scale) as usize;
-                        let i = ((sy * 64) + sx) * 4;
-                        let px = &front[i..i + 4];
-                        if px[3] != 0 {
-                            let c = match foe_blend {
-                                Some(a) => mix_silhouette(px, a),
-                                None => Rgba::new(px[0], px[1], px[2], 255),
-                            };
-                            // The mon pictures are objects (`CreateMonPicSprite`):
-                            // the OBJ half of the fade — the foe is battler 1,
-                            // so its picture is OBJ palette 17 (M875).
-                            fb.set_pixel(
-                                (ex + x) as u32,
-                                (ey + y) as u32,
-                                mon_mix(c, 1),
-                            );
+                match foe_sendout.filter(|&t| t >= FOE_BALL_OPEN) {
+                    // `BATTLER_AFFINE_EMERGE`: the picture scales about the
+                    // sprite's centre (the OAM matrix's pivot) as it climbs out
+                    // of the ball.
+                    Some(t) => {
+                        let m = sendout_emerge_scale(t, FOE_BALL_OPEN).unwrap();
+                        let rise = sendout_emergence(t, FOE_BALL_OPEN).unwrap().1;
+                        blit_affine_mon(
+                            fb,
+                            enemy_ox + 32 + enemy_dash_x + enemy_shake_x,
+                            enemy_oy + 32 + rise,
+                            m,
+                            front,
+                            paint,
+                        );
+                    }
+                    // The catch flow's pull-in keeps its own bottom-anchored
+                    // formula, which never runs at the same time.
+                    None => {
+                        let size = ((64.0 * mon_scale) as i32).max(1);
+                        let ex = enemy_ox + (64 - size) / 2 + enemy_dash_x + enemy_shake_x;
+                        let ey =
+                            enemy_oy + (64 - size) + (64.0 * (1.0 - mon_scale)) as i32;
+                        for y in 0..size {
+                            let sy = (y as f32 / mon_scale) as usize;
+                            for x in 0..size {
+                                let sx = (x as f32 / mon_scale) as usize;
+                                let i = ((sy * 64) + sx) * 4;
+                                let px = &front[i..i + 4];
+                                if px[3] != 0 {
+                                    fb.set_pixel(
+                                        (ex + x) as u32,
+                                        (ey + y) as u32,
+                                        paint(px[0], px[1], px[2]),
+                                    );
+                                }
+                            }
                         }
                     }
                 }
@@ -31507,9 +31577,16 @@ mod tests {
         assert!(pink(&draw(&mut b)) > 0, "the mon starts rising out of it");
         step(&mut b, 5);
         assert_eq!(b.foe_sendout_t, Some(FOE_BALL_OPEN + 5));
-        // The shell under the burst's particles — 45 here, the ROM's own 43
-        // on this frame (docs/regression-m450).
-        assert_eq!(ball_red(&draw(&mut b)), 45, "the lid-off shell under the burst");
+        // The shell under the burst's particles. The radius rule is shared with
+        // the intro (M911), which pinned it against the ROM's own 72 frames of
+        // the Oak speech's release: a particle's radius is `2 * (age - 1)` —
+        // `PokeBallOpenParticleAnimation_Step1` spends the creation frame just
+        // swapping callbacks and Step2's first frame still reads radius 0
+        // (src/battle_anim_special.c). The shell therefore reads 32 here; the
+        // ROM's own frame reads 43 (docs/regression-m450), so **the battle's
+        // burst still has its own phase to settle** (m450 already recorded a
+        // one-frame phase gap on this side) — see docs/regression-m911.
+        assert_eq!(ball_red(&draw(&mut b)), 32, "the lid-off shell under the burst");
         // The release animation runs ten frames; the ball is gone after it.
         step(&mut b, 5);
         assert_eq!(b.foe_sendout_t, Some(FOE_BALL_GONE));

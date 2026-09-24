@@ -384,7 +384,7 @@ PC_SELECT_A_PRESSES = 2
 # (`Std_MsgboxDefault`: `message` + `waitmessage` + `waitbuttonpress`).  One
 # press deep, so its ROM drive is the walk (with the pose wait) and a single A.
 PC_BOOT_SCENE = "pc_boot_message"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_pause", "intro_handoff", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_scroll", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_pause", "intro_handoff", "intro_nidoran", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_scroll", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -513,6 +513,32 @@ SCENE_INTRO_TYPING_FRAMES = 60
 # same way).
 SCENE_INTRO_PAUSE_PRESS = 152
 SCENE_INTRO_PAUSE_FRAMES = 12
+# M910's NidoranF scene: the frames from the ball's arrival through the mon
+# landing on Oak's platform. Both sides put frame 0 on the same event — the
+# frame the ball appears on: the ROM's savestate (`intro_nidoran.ss1`) is the
+# drive's frame before `Task_OakSpeech_ReleaseNidoranFFromPokeBall` runs, so a
+# plain load + one `shot` a frame is the grid, and the port's drive steps until
+# its own chain's frame 0 and captures a frame at a time from there.
+#
+# What the window has to hold (measured one frame at a time off the ROM, see
+# `rom_intro_nidoran_scene_lines` and docs/regression-m910 §1):
+#
+#   * frame 0 — the ball at (100, 66), `sDelay = 32` (nothing else moves);
+#   * frames 0..32 — the closed ball, the "This world…" line already printed;
+#   * frame 33 — the ball's opening frame, the burst's first particle, and the
+#     mon at 40/256 of its size on the ball's spot, all at once: the ROM's
+#     `sDelay` hits zero in the same frame `tTimer` reads 32, which is also
+#     where it prints "…is inhabited far and wide by…" and plays the cry;
+#   * frames 33..43 — the ball's two five-frame frames and the frame it goes
+#     invisible on, the mon's 32-frame flight and 12-frame grow;
+#   * frames 34..71 — the white flash (`LaunchBallFadeMonTask`): the BG bank
+#     steps 2 every two frames from 34, the OBJ bank one behind, white from 48,
+#     and the way back from 55 to 70 — the mon's own palette follows the OBJ
+#     half throughout (measured: its colours read the OBJ coefficient on 675
+#     and 676 alike);
+#   * frame 66 — `sTrigIdx` reaches 128: the mon snaps to (96, 96) and the ball
+#     sprite is destroyed.
+SCENE_INTRO_NIDORAN_FRAMES = 72
 # M901's hand-off scene: the frames from the press that leaves the Pikachu
 # section through the Oak speech's first message. Both sides put frame 0 on the
 # same event — the *press frame*, the one the game's own input read sees the
@@ -933,7 +959,7 @@ SCENE_ANIM_FRAMES = {PC_STORAGE_SCENE: PC_STORAGE_FRAMES,
 # in the right place.
 SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page", "field_scroll",
                    "field_typing_nl", "battle_typing", "intro_typing",
-                   "intro_pause",
+                   "intro_pause", "intro_nidoran",
                    "intro_handoff", "intro_guide_handoff", "intro_guide_turn"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
@@ -949,6 +975,7 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
                     "battle_typing": SCENE_BATTLE_TYPING_FRAMES,
                     "intro_typing": SCENE_INTRO_TYPING_FRAMES,
                     "intro_pause": SCENE_INTRO_PAUSE_FRAMES,
+                    "intro_nidoran": SCENE_INTRO_NIDORAN_FRAMES,
                     "intro_handoff": SCENE_INTRO_HANDOFF_FRAMES,
                     "intro_guide_handoff": SCENE_INTRO_GUIDE_HANDOFF_FRAMES,
                     "intro_guide_turn": SCENE_INTRO_GUIDE_TURN_FRAMES}
@@ -996,6 +1023,7 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
 SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_scroll",
                          "field_typing_nl",
                          "battle_typing", "intro_typing", "intro_pause",
+                         "intro_nidoran",
                          "intro_handoff",
                          "intro_guide_handoff", "intro_guide_turn"}
 # The POKéDEX scenes' fixture: the national dex numbers `dex_probe.lua` marks
@@ -1049,6 +1077,17 @@ STARTER_YESNO_ITER = 7
 # the naming sweep's, the bedroom's) is exactly where it was.
 INTRO_TYPING_ITER = 16
 INTRO_TYPING_WAIT = 21
+# M910's NidoranF savestate: iteration 31's press is the one that lands on page
+# 7's ("This world…") post-print delay — measured off the drive frame by frame
+# (docs/regression-m910 §1: the last glyph's frame is the drive's 634, the `$`
+# read 637 and the ball 639, and the drive's press frames are the setup grid's
+# `hold A 4`s at the drive's 20 + 44k). The state is taken three frames *into*
+# that iteration's `hold A 4`, i.e. on the frame before the release: the drive
+# split (`press A`, `wait 3`, `save`, `wait 1`, `release A`) holds the key for
+# the same four frames and adds no frames of its own, so every later savestate
+# is exactly where it was.
+INTRO_NIDORAN_ITER = 31
+INTRO_NIDORAN_WAIT = 3
 # M901's hand-off savestate: iteration 10's press is the one that leaves the
 # Pikachu section (iterations 8 and 9 are the two page flips — page 1 → 2 and
 # 2 → 3 — and 16 is the message whose box the `intro_typing` state holds,
@@ -1317,6 +1356,18 @@ def rom_setup_states(work, shots, mgba):
             lines += ["hold A 4", f"wait {INTRO_TYPING_WAIT}",
                       "save " + str(work / "states" / "intro_typing.ss1"),
                       f"wait {40 - INTRO_TYPING_WAIT}"]
+        elif i == INTRO_NIDORAN_ITER:
+            # The NidoranF release (see INTRO_NIDORAN_ITER): iteration 31's
+            # press is the one that lands on page 7's post-print delay, and the
+            # state is taken `INTRO_NIDORAN_WAIT` frames into that iteration's
+            # `hold A 4` — the frame *before* the ball appears (`shot 0` of the
+            # `intro_nidoran` scene). The hold is written out as
+            # press/wait/save/wait/release so the key is held for the same four
+            # frames and the drive's own frame count does not move (`save`
+            # costs the emulator no frames).
+            lines += ["press A", f"wait {INTRO_NIDORAN_WAIT}",
+                      "save " + str(work / "states" / "intro_nidoran.ss1"),
+                      f"wait {4 - INTRO_NIDORAN_WAIT}", "release A", "wait 40"]
         else:
             lines += ["hold A 4", "wait 40"]
         if i == 7:
@@ -2428,6 +2479,39 @@ def rom_intro_typing_scene_lines(state, shots, frames=SCENE_INTRO_TYPING_FRAMES)
          for i in range(frames)]
 
 
+def rom_intro_nidoran_scene_lines(state, shots, frames=SCENE_INTRO_NIDORAN_FRAMES):
+    """The NidoranF release (M910): the `intro_nidoran.ss1` savestate is the
+    frame *before* `Task_OakSpeech_ReleaseNidoranFFromPokeBall` runs (the ball
+    appears on its next frame), so a plain load + one `shot` a frame is the
+    window — the same grid `intro_typing` uses.
+
+    Read off these frames one by one (docs/regression-m910 §1):
+
+      * 0 — the ball: `CreatePokeballSpriteToReleaseMon` built it at (100, 66)
+        with `sDelay = 32`, and its 16x16 sheet is centred there (the red top
+        reads (94, 60)-(106, 72));
+      * 1..32 — the ball sits still while `SpriteCB_PokeballReleaseMon` counts
+        `sDelay` down to zero;
+      * 33 — `StartSpriteAnim(sprite, 1)`: the sheet's *opening* frame, and
+        the 16-open burst's first particle; the mon (`invisible = FALSE` +
+        `BATTLER_AFFINE_EMERGE`) shows at 40/256 of its size on the ball;
+      * 33..38 — that opening frame, then the lid-off shell (33 + 5);
+      * 39..43 — the shell, and the sprite goes invisible on 44
+        (`ANIMCMD_END`); `tTimer == 32` here too: the ROM prints "…is inhabited
+        far and wide by creatures called POKéMON." and plays the cry;
+      * 34..65 — the mon flies out (`SpriteCB_ReleasedMonFlyOut`: `sTrigIdx`
+        steps 4 a frame to 128) and grows 18/256 a frame for twelve frames;
+      * 34..71 — `LaunchBallFadeMonTask`'s all-palettes white fade: the BG bank
+        steps 2 every two frames from 34 to 48, the OBJ bank one frame behind,
+        the screen is white from 48, and `Task_FadeMon_ToNormal` brings it back
+        from 55 (its own `BlendPalette` on the mon's palette loses to that walk
+        every frame, so the mon reads the OBJ coefficient)."""
+    return [
+        "load " + str(state),
+    ] + [f"shot {shots / f'rom_intro_nidoran_f{i:02d}.png'}"
+         for i in range(frames)]
+
+
 def rom_intro_pause_scene_lines(state, shots, frames=SCENE_INTRO_PAUSE_FRAMES,
                                 press=SCENE_INTRO_PAUSE_PRESS):
     """The intro's `\\p` page turn (M908): the `intro_typing.ss1` savestate is
@@ -3216,6 +3300,14 @@ def rom_scene(work, shots, scene, mgba):
         # = the frame after the press); the comparison swaps in whichever frame
         # gated worst anyway.
         png = shots / "rom_intro_pause_f00.png"
+    elif scene == "intro_nidoran":
+        # The savestate is the frame before the ball appears, so the window
+        # needs no settle or walk: shot i is the frame i of the release (see
+        # rom_intro_nidoran_scene_lines).
+        run_rom_script(work, rom_intro_nidoran_scene_lines(
+            work / "states" / "intro_nidoran.ss1", shots), f"rom_{scene}", mgba)
+        # The representative frame is the mon's landing (shot 66)
+        png = shots / "rom_intro_nidoran_f66.png"
     elif scene == "intro_handoff":
         # The savestate is the frame before the press that leaves the third
         # Pikachu page, so the window needs no settle or walk: shot i is the
@@ -4879,6 +4971,60 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                     g15.step(1)
             finally:
                 g15.close()
+        if "intro_nidoran" in scenes:
+            # The NidoranF release (M910), on its own server like the other
+            # `intro_*` drives: a fresh boot A'd to the Oak speech, A through
+            # page 6's four paragraphs, and then the release chain's own frame 0
+            # — the frame the ball appears on, which the port's debug state
+            # carries as `intro.nidoran == 0`. Capture 0 is that frame (the
+            # ROM's `shot 0`: the savestate is the frame before it), then one
+            # capture a frame for the whole 72-frame window.
+            #
+            # No press after that: the ROM's own scene holds the A key only for
+            # the frames the release savestate was taken inside of, and the
+            # window's beats (the ball's `sDelay`, the `tTimer == 32` print, the
+            # white flash) are all the chain's own clock.
+            g16 = Game()
+            try:
+                g16.cmd(cmd="newgame")
+                for _ in range(6000):
+                    st = g16.st()
+                    intro = st.get("intro") or {}
+                    require(st.get("mode") == "intro",
+                            "intro_nidoran: left the intro")
+                    if intro.get("naming"):
+                        g16.d.press_sequence(["a"] * 7)
+                        g16.step(30)
+                        g16.d.press_sequence(["a"])
+                        g16.step(30)
+                        continue
+                    if intro.get("nidoran") is not None:
+                        break
+                    if intro.get("exit") is not None:
+                        # The exit chain owns the clock and takes no input.
+                        g16.step(1)
+                        continue
+                    if intro.get("flip") is not None or intro.get("pika_fade", 0) != 0:
+                        g16.step(1)
+                        continue
+                    if (intro.get("page") or 0) < 7:
+                        g16.d.press("a")
+                        g16.step(4)
+                        continue
+                    # Page 7 and beyond: the chain's own clock (the `\p` turns
+                    # and the print), no presses.
+                    g16.step(1)
+                else:
+                    raise AssertionError("intro_nidoran: never reached the release")
+                require(intro.get("nidoran") == 0,
+                        f"intro_nidoran: landed on chain frame {intro.get('nidoran')}")
+                for i in range(SCENE_INTRO_NIDORAN_FRAMES):
+                    png = shots / f"ours_intro_nidoran_f{i:02d}.png"
+                    g16.cmd(cmd="capture_frame", path=str(png))
+                    pngs[f"intro_nidoran_f{i:02d}"] = png
+                    g16.step(1)
+            finally:
+                g16.close()
         if "intro_handoff" in scenes:
             # The Pikachu section's exit chain (M901), on its own server like
             # the other `intro_*` drives: a fresh boot A'd to the third Pikachu

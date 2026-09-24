@@ -567,23 +567,96 @@ pub fn draw_ball_open_particles(
     t: u32,
     release: u32,
 ) {
+    draw_ball_open_particles_mixed(fb, cx, cy, kind, t, release, 0)
+}
+
+/// The same burst mixed `mix` sixteenths of the way toward white (M910: the
+/// intro's release runs under `LaunchBallFadeMonTask`'s white fade, and the
+/// particles are OBJ sprites under it).
+pub fn draw_ball_open_particles_mixed(
+    fb: &mut dotzuki_engine::render::FrameBuffer,
+    cx: i32,
+    cy: i32,
+    kind: BallKind,
+    t: u32,
+    release: u32,
+    mix: u8,
+) {
     let Some(since) = t.checked_sub(release) else { return };
+    for i in 0..16u32 {
+        if i > since { break; }
+        if since - i >= 25 { continue; }
+        draw_ball_open_particle_mixed(fb, cx, cy, kind, i, t, release, mix);
+    }
+}
+
+/// The burst's live particles at frame `t` as `(oam y, index)` in the ROM's own
+/// **painting order** (back to front). The engine's `SortSprites`
+/// (src/sprite.c:368-412) is an insertion sort over `(priority, oam.y)`: a
+/// sprite bubbles forward while the one before it has a *higher* priority
+/// number or an equal one and a *smaller* `oam.y` — front-to-back is therefore
+/// `oam.y` **descending**, and, being stable, equal `oam.y` keeps creation
+/// order with the *earlier* sprite in front. So painting back-to-front means
+/// ascending `oam.y` and, on a tie, the *later* sprite first. (M911: the
+/// overlap between two particles in the Oak speech's burst is what pinned this
+/// — see docs/regression-m910.)
+pub fn ball_open_particle_order(
+    cx: i32,
+    cy: i32,
+    kind: BallKind,
+    t: u32,
+    release: u32,
+) -> Vec<(i32, u32)> {
+    let _ = kind;
+    let Some(since) = t.checked_sub(release) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
     for i in 0..16u32 {
         if i > since {
             break;
         }
-        let age = since - i;
-        if age >= 25 {
+        if since - i >= 25 {
             // The radius has reached 50: this sprite is gone.
             continue;
         }
-        let radius = 2 * age as i32;
-        let angle = ((i % 8) * 32) as u8;
-        let dx = crate::battle::sin_scaled(angle, radius);
-        let dy = crate::battle::cos_scaled(angle, radius);
-        let (frame, mirrored) = kind.particle_at(age);
-        draw_particle(fb, cx + dx, cy + dy, frame, mirrored);
+        out.push((particle_centre(cx, cy, i, t, release).1 - 4, i));
     }
+    out.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
+    out
+}
+
+/// One burst particle's sprite centre at frame `t` (`Sin`/`Cos` of its own
+/// direction against the radius its age has reached).
+fn particle_centre(cx: i32, cy: i32, i: u32, t: u32, release: u32) -> (i32, i32) {
+    let age = t - (release + i);
+    // `PokeBallOpenParticleAnimation_Step1` 在精灵建出来的那一帧只把回调换成
+    // Step2（`data[1]` 就是 0，不减），Step2 的**头一帧**才 `Sin/Cos(data[0],
+    // data[1])` 给半径 0、之后每帧 `data[1] += 2` —— 所以同一个 `age` 上真机
+    // 比 `2 * age` 少一格（= 建出来之后头两帧都贴在球口上）。
+    let radius = 2 * age.saturating_sub(1) as i32;
+    let angle = ((i % 8) * 32) as u8;
+    (
+        cx + crate::battle::sin_scaled(angle, radius),
+        cy + crate::battle::cos_scaled(angle, radius),
+    )
+}
+
+/// One burst particle by index (the caller has already ordered them).
+pub fn draw_ball_open_particle_mixed(
+    fb: &mut dotzuki_engine::render::FrameBuffer,
+    cx: i32,
+    cy: i32,
+    kind: BallKind,
+    i: u32,
+    t: u32,
+    release: u32,
+    mix: u8,
+) {
+    let age = t - (release + i);
+    let (px, py) = particle_centre(cx, cy, i, t, release);
+    let (frame, mirrored) = kind.particle_at(age);
+    draw_particle(fb, px, py, frame, mirrored, mix);
 }
 
 /// One burst particle, centred on its sprite's position.
@@ -593,6 +666,7 @@ fn draw_particle(
     cy: i32,
     frame: usize,
     mirrored: bool,
+    mix: u8,
 ) {
     use dotzuki_engine::render::Rgba;
     let art = firered_data::battle_balls::particle_frame(frame);
@@ -606,10 +680,11 @@ fn draw_particle(
             }
             let (dx, dy) = (x0 + x, y0 + y);
             if (0..240).contains(&dx) && (0..160).contains(&dy) {
+                let c = Rgba::new(art[i], art[i + 1], art[i + 2], 255);
                 fb.set_pixel(
                     dx as u32,
                     dy as u32,
-                    Rgba::new(art[i], art[i + 1], art[i + 2], 255),
+                    crate::fade::blend_rgb(c, crate::fade::FadeColor::White, mix),
                 );
             }
         }
@@ -625,6 +700,21 @@ pub fn draw_ball_frame(
     cy: i32,
     kind: BallKind,
     frame: usize,
+) {
+    draw_ball_frame_mixed(fb, cx, cy, kind, frame, 0)
+}
+
+/// The same, mixed `mix` sixteenths of the way toward white — the intro's
+/// NidoranF release runs under `LaunchBallFadeMonTask`'s all-palettes white
+/// fade (`BeginNormalPaletteFade(selectedPalettes, 0, 0, 16, RGB_WHITE)`), and
+/// the ball is one of the OBJ sprites that fade owns (M910).
+pub fn draw_ball_frame_mixed(
+    fb: &mut dotzuki_engine::render::FrameBuffer,
+    cx: i32,
+    cy: i32,
+    kind: BallKind,
+    frame: usize,
+    mix: u8,
 ) {
     use dotzuki_engine::render::Rgba;
     let art = firered_data::battle_balls::frame(kind.art_name(), frame);
@@ -642,10 +732,11 @@ pub fn draw_ball_frame(
             }
             let (dx, dy) = (x0 + x, y0 + y);
             if (0..240).contains(&dx) && (0..160).contains(&dy) {
+                let c = Rgba::new(art[i], art[i + 1], art[i + 2], 255);
                 fb.set_pixel(
                     dx as u32,
                     dy as u32,
-                    Rgba::new(art[i], art[i + 1], art[i + 2], 255),
+                    crate::fade::blend_rgb(c, crate::fade::FadeColor::White, mix),
                 );
             }
         }
