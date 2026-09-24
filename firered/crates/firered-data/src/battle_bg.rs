@@ -580,17 +580,43 @@ pub const HEALTHBOX_DOUBLES_H: usize = 32;
 pub const TRAINER_PIC_X: i32 = 144;
 pub const TRAINER_PIC_Y: i32 = 8;
 
-/// The player's battle back picture (64x64 RGBA, `red_back_pic.png` /
-/// `leaf_back_pic.png` frame 0 — `gTrainerBackPicTable`, picked by the save's
-/// gender like `PlayerHandleDrawTrainerPic`). The battle shows it on the
-/// player's side until the send-out replaces it with the mon; a Safari Zone
-/// battle never sends a mon, so it stays.
+/// One 64x64 frame of a player's battle back *sheet* (`gTrainerBackPicTable`:
+/// five stacked frames — the idle plus the throw animation, `sAnimCmd_Red_1` =
+/// `FRAME(1, 20) FRAME(2, 6) FRAME(3, 6) FRAME(4, 24) FRAME(0, 1)`), picked by
+/// the save's gender like `PlayerHandleDrawTrainerPic`.
+pub fn trainer_back_pic_frame(name: &str, frame: usize) -> Option<&'static [u8]> {
+    let sheet = match name {
+        "red" => crate::battle_gen::TRAINER_BACK_PIC_RED,
+        "leaf" => crate::battle_gen::TRAINER_BACK_PIC_LEAF,
+        _ => return None,
+    };
+    sheet.get(frame * 64 * 64 * 4..(frame + 1) * 64 * 64 * 4)
+}
+
+/// The sheet's idle frame (frame 0) — what the battle shows on the player's
+/// side until the send-out replaces it with the mon; a Safari Zone battle never
+/// sends a mon, so it stays.
 pub fn trainer_back_pic(name: &str) -> Option<&'static [u8]> {
-    match name {
-        "red" => Some(crate::battle_gen::TRAINER_BACK_PIC_RED),
-        "leaf" => Some(crate::battle_gen::TRAINER_BACK_PIC_LEAF),
-        _ => None,
+    trainer_back_pic_frame(name, 0)
+}
+
+/// The throw animation's own schedule (`sAnimCmd_*_1`): each step is
+/// `(frame, how many frames it holds)`.
+pub const TRAINER_BACK_THROW_ANIM: [(usize, u32); 5] =
+    [(1, 20), (2, 6), (3, 6), (4, 24), (0, 1)];
+
+/// Which sheet frame the throw animation is showing `t` frames after
+/// `StartSpriteAnim(sprite, 1)` (`PlayerHandleIntroTrainerBallThrow`). Past the
+/// animation's end the picture stays on the idle frame.
+pub fn trainer_back_throw_frame(t: u32) -> usize {
+    let mut left = t;
+    for (frame, hold) in TRAINER_BACK_THROW_ANIM {
+        if left < hold {
+            return frame;
+        }
+        left -= hold;
     }
+    0
 }
 
 /// Where the player's back picture sits in a single battle: the sprite centre

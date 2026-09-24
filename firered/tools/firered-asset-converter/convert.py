@@ -2806,8 +2806,10 @@ def extract_trainer_back_pics(ref: Path, out_root: Path) -> None:
 
     `gTrainerBackPicTable` (src/data/trainer_graphics/back_pic_tables.h) holds
     the six 64x320 sheets (five stacked 64x64 frames: the idle plus the throw
-    animation); the battle draws frame 0. The player's own pic is Red/Leaf by
-    gender (`trainerPicId = gSaveBlock2Ptr->playerGender`), placed at the
+    animation — `sAnimCmd_Red_1` = `FRAME(1, 20) FRAME(2, 6) FRAME(3, 6)
+    FRAME(4, 24) FRAME(0, 1)`); the whole sheet is exported so the throw's own
+    frames come along. The player's own pic is Red/Leaf by gender
+    (`trainerPicId = gSaveBlock2Ptr->playerGender`), placed at the
     single-battle sprite centre (80, 80) — art top-left (48, 48), which the
     ROM's own intro frame confirms pixel-for-pixel (docs/regression-m412).
     """
@@ -2821,7 +2823,7 @@ def extract_trainer_back_pics(ref: Path, out_root: Path) -> None:
         pal = img.getpalette() or []
         px = img.tobytes()
         out = bytearray()
-        for y in range(64):
+        for y in range(img.height):
             for x in range(64):
                 pi = px[y * img.width + x]
                 if pi:
