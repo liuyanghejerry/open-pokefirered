@@ -1273,9 +1273,13 @@ pub(crate) const SEND_OUT_LEAD: u32 = 18;
 /// colours come in twenty-four frames later.
 pub(crate) const FOE_BALL_APPEAR: u32 = 2;
 pub(crate) const FOE_BALL_OPEN: u32 = 18;
-/// The ball's release animation ends here (two five-frame frames) and the
-/// sprite goes invisible; the release itself is FOE_BALL_OPEN.
-pub(crate) const FOE_BALL_GONE: u32 = 28;
+/// The first frame the ball is **gone** (`SpriteCB_ReleasedMonFlyOut`'s
+/// `invisible = TRUE`): the release animation's two frames hold five and *six*
+/// frames — `ANIMCMD_END` leaves the last art up for the frame it is read on,
+/// and the callback runs before `AnimateSprite`, so the lid-off shell shows
+/// through `FOE_BALL_OPEN + 10` = 28. The ROM's own frames read 38 reds there
+/// and 0 at 29 (M912, docs/regression-m912).
+pub(crate) const FOE_BALL_GONE: u32 = 29;
 pub(crate) const FOE_FLASH: u32 = 33;
 pub(crate) const FOE_FLASH_LEN: u32 = 10;
 pub(crate) const FOE_MATERIALIZE: u32 = 42;
@@ -14539,6 +14543,14 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         // The ball's own burst: 16 particles leave its mouth a frame apart
         // (subpriority 28, in front of the ball's 29) — the ROM's frames have
         // them hiding part of the ball while it opens (docs/regression-m450).
+        // **The task's first run is the frame *after* the ball's own switch**:
+        // `AnimateBallOpenParticles` is called in the same callback as
+        // `StartSpriteAnim(sprite, 1)` (SpriteCB_ReleaseMonFromBall /
+        // SpriteCB_PokeballReleaseMon), and `PokeBallOpenParticleAnimation`
+        // creates its first particle on its own first run — so the ROM's frame
+        // after the open still reads 26 reds with no orange, and the first five
+        // orange pixels land on `release + 1` (M912: the foe's own frames,
+        // docs/regression-m912, which is also what the intro's `OPEN + 1` says).
         if let Some(t) = self.foe_sendout_t {
             crate::ball_anim::draw_ball_open_particles(
                 fb,
@@ -14546,7 +14558,7 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                 firered_data::battle_bg::OPPONENT_LEFT_CENTER.1 + 24 - 5,
                 crate::ball_anim::BallKind::Poke,
                 t,
-                FOE_BALL_OPEN,
+                FOE_BALL_OPEN + 1,
             );
         }
         if let Some(t) = self.sendout_t {
@@ -14556,15 +14568,18 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
                 111 - 5,
                 crate::ball_anim::BallKind::Poke,
                 t,
-                SEND_OUT_RELEASE,
+                SEND_OUT_RELEASE + 1,
             );
         }
         // The send-out's ball: thrown from the trainer's raised hand (60, 60)
         // down onto the mon's spot (68, 111), the fall accelerating — the
         // ROM's own centres, docs/regression-m420 — then resting there closed
-        // until the release pops it open (docs/regression-m449).
+        // until the release pops it open (docs/regression-m449). The shell
+        // holds **six** frames, not five: the anim's `ANIMCMD_END` leaves the
+        // last art up for the frame it is read on and `SpriteCB_ReleasedMonFlyOut`
+        // only hides the sprite the frame after (the intro's `OPEN + 11`).
         if let Some(t) = self.sendout_t {
-            if (SEND_OUT_BALL_START..SEND_OUT_RELEASE + 10).contains(&t) {
+            if (SEND_OUT_BALL_START..SEND_OUT_RELEASE + 11).contains(&t) {
                 let (bx, by, frame) = if t < SEND_OUT_BALL_END {
                     let p = (t - SEND_OUT_BALL_START) as f32
                         / (SEND_OUT_BALL_END - SEND_OUT_BALL_START) as f32;
@@ -31571,26 +31586,36 @@ mod tests {
         // t=18: the ball opens (art frame 1), the shell follows at 23.
         step(&mut b, 1);
         assert_eq!(b.foe_sendout_t, Some(FOE_BALL_OPEN));
-        // The opening frame, with the first burst particles already covering
-        // part of it — the ROM's own frames read 23 here (docs/regression-m450).
-        assert_eq!(ball_red(&draw(&mut b)), 23, "the opening frame under the burst");
+        // The opening frame is **bare**: the burst's first particle lands the
+        // frame after (`AnimateBallOpenParticles` is called in the same
+        // callback as `StartSpriteAnim(sprite, 1)`, but the particle task only
+        // runs the frame after). The ROM's own frames read 26 reds with no
+        // orange here and 23 at t=19 — where the first particle's five orange
+        // pixels hide three reds (M912, docs/regression-m912).
+        assert_eq!(ball_red(&draw(&mut b)), 26, "the opening frame, before the burst");
         assert!(pink(&draw(&mut b)) > 0, "the mon starts rising out of it");
-        step(&mut b, 5);
+        step(&mut b, 1);
+        assert_eq!(ball_red(&draw(&mut b)), 23, "and the first particle hides three");
+        step(&mut b, 4);
         assert_eq!(b.foe_sendout_t, Some(FOE_BALL_OPEN + 5));
-        // The shell under the burst's particles. The radius rule is shared with
-        // the intro (M911), which pinned it against the ROM's own 72 frames of
-        // the Oak speech's release: a particle's radius is `2 * (age - 1)` —
+        // The shell under the burst's particles: 34 here, the ROM's own 34 on
+        // this frame. The radius rule is shared with the intro (M911), which
+        // pinned it against the ROM's own 72 frames of the Oak speech's
+        // release: a particle's radius is `2 * (age - 1)` —
         // `PokeBallOpenParticleAnimation_Step1` spends the creation frame just
         // swapping callbacks and Step2's first frame still reads radius 0
-        // (src/battle_anim_special.c). The shell therefore reads 32 here; the
-        // ROM's own frame reads 43 (docs/regression-m450), so **the battle's
-        // burst still has its own phase to settle** (m450 already recorded a
-        // one-frame phase gap on this side) — see docs/regression-m911.
-        assert_eq!(ball_red(&draw(&mut b)), 32, "the lid-off shell under the burst");
-        // The release animation runs ten frames; the ball is gone after it.
+        // (src/battle_anim_special.c).
+        assert_eq!(ball_red(&draw(&mut b)), 34, "the lid-off shell under the burst");
+        // The shell holds **six** frames: `ANIMCMD_END` leaves the last art up
+        // for the frame it is read on, and the callback that hides the sprite
+        // runs before `AnimateSprite`. The ROM's own frame 28 reads 38 reds and
+        // t=29 reads zero (M912).
         step(&mut b, 5);
+        assert_eq!(b.foe_sendout_t, Some(FOE_BALL_GONE - 1));
+        assert_eq!(ball_red(&draw(&mut b)), 38, "the shell's sixth frame");
+        step(&mut b, 1);
         assert_eq!(b.foe_sendout_t, Some(FOE_BALL_GONE));
-        assert_eq!(ball_red(&draw(&mut b)), 0, "the ball is done at t=28");
+        assert_eq!(ball_red(&draw(&mut b)), 0, "the ball is gone");
         // Its burst washes the field from t=33 to t=42 — the box slides in
         // underneath it (a sprite above the palette flash) and the mon
         // materialises out of the silhouette (its colours from t=43).

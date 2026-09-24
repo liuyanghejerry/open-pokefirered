@@ -8244,7 +8244,10 @@ impl DoubleBattle {
             let (cx, cy) = (*ox as f32 + 32.0, *oy as f32 + 32.0);
             match path {
                 SendOutPath::Static => {
-                    if (crate::battle::FOE_BALL_APPEAR..release + 10).contains(&t) {
+                    // The shell holds six frames (M912: the single battle's own
+                    // ROM frames, docs/regression-m912) — `release + 11` covers
+                    // the fifth plus the `ANIMCMD_END` frame.
+                    if (crate::battle::FOE_BALL_APPEAR..release + 11).contains(&t) {
                         let frame = if t < release {
                             0
                         } else if t < release + 5 {
@@ -8256,7 +8259,7 @@ impl DoubleBattle {
                     }
                 }
                 SendOutPath::Throw => {
-                    if (crate::battle::SEND_OUT_BALL_START..release + 10).contains(&t) {
+                    if (crate::battle::SEND_OUT_BALL_START..release + 11).contains(&t) {
                         let (bx, by, frame) =
                             if t < crate::battle::SEND_OUT_BALL_END {
                                 let p = (t - crate::battle::SEND_OUT_BALL_START) as f32
@@ -8280,8 +8283,17 @@ impl DoubleBattle {
                     }
                 }
             }
-            // The ball's own burst, five pixels above its centre.
-            crate::ball_anim::draw_ball_open_particles(fb, cx as i32, cy as i32 - 5, kind, t, release);
+            // The ball's own burst, five pixels above its centre — the first
+            // particle lands the frame *after* the ball's own switch
+            // (`release + 1`, M912: the single battle's ROM frames).
+            crate::ball_anim::draw_ball_open_particles(
+                fb,
+                cx as i32,
+                cy as i32 - 5,
+                kind,
+                t,
+                release + 1,
+            );
         }
     }
 

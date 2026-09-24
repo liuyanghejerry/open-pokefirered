@@ -7917,7 +7917,6 @@ impl IntroScene {
         for (y, i) in crate::ball_anim::ball_open_particle_order(
             Nidoran::BALL_X,
             Nidoran::BALL_Y - 5,
-            crate::ball_anim::BallKind::Poke,
             n.frame,
             n.particles_release(),
         ) {
