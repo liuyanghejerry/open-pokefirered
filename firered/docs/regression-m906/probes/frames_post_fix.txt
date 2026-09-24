@@ -1,0 +1,20 @@
+pre (按键前一帧 = 42 帧打字): 跨侧      0px bbox=None
+f00 (按键+ 0): 自差      0px bbox=                  None   跨侧      0px bbox=None
+f01 (按键+ 1): 自差      0px bbox=                  None   跨侧      0px bbox=None
+f02 (按键+ 2): 自差     33px bbox=    (71, 127, 77, 133)   跨侧      0px bbox=None
+f03 (按键+ 3): 自差     28px bbox=    (77, 127, 83, 133)   跨侧      0px bbox=None
+f04 (按键+ 4): 自差     24px bbox=    (83, 127, 89, 133)   跨侧      0px bbox=None
+f05 (按键+ 5): 自差     16px bbox=    (90, 124, 92, 133)   跨侧      0px bbox=None
+f06 (按键+ 6): 自差     31px bbox=    (93, 127, 99, 133)   跨侧      0px bbox=None
+f07 (按键+ 7): 自差      0px bbox=                  None   跨侧      0px bbox=None
+f08 (按键+ 8): 自差     28px bbox=  (105, 127, 111, 133)   跨侧      0px bbox=None
+f09 (按键+ 9): 自差     25px bbox=  (111, 127, 116, 133)   跨侧      0px bbox=None
+f10 (按键+10): 自差      0px bbox=                  None   跨侧      0px bbox=None
+f11 (按键+11): 自差      0px bbox=                  None   跨侧      0px bbox=None
+f12 (按键+12): 自差      0px bbox=                  None   跨侧      0px bbox=None
+f13 (按键+13): 自差      0px bbox=                  None   跨侧      0px bbox=None
+f14 (按键+14): 自差     26px bbox=  (122, 124, 128, 133)   跨侧      0px bbox=None
+f15 (按键+15): 自差      0px bbox=                  None   跨侧      0px bbox=None
+f16 (按键+16): 自差      0px bbox=                  None   跨侧      0px bbox=None
+f17 (按键+17): 自差      0px bbox=                  None   跨侧      0px bbox=None
+diff frames: [] (0/18)

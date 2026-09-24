@@ -1,0 +1,20 @@
+[setup] driving the ROM new-game intro + the Oak-lab chain (one-time, ~30s)...
+[setup] done, stability diff 0px
+Traceback (most recent call last):
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/visual_oracle.py", line 6083, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/visual_oracle.py", line 5986, in main
+    ours_pngs = rust_scenes(work, shots, other) if other else {}
+                ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/visual_oracle.py", line 4639, in rust_scenes
+    rust_enter_rival_battle(g, shots, pngs, "battle_sendout" in scenes)
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/visual_oracle.py", line 3544, in rust_enter_rival_battle
+    require(st["battle"]["phase"] == "menu",
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            f"rust battle not on the menu: {st['battle']['phase']}")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/frlg.py", line 129, in require
+    raise AssertionError(message)
+AssertionError: rust battle not on the menu: intro

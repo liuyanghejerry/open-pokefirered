@@ -1,0 +1,96 @@
+== M860 常规电池 ==
+输出目录: /tmp/m906/battery
+阶段: 21 个，预计 28 分 55 秒
+
+app_tests          PASS      52s  firered-app 单测（0 failed 是硬要求；M906 时 1392 passed / 10 ignored）
+data_tests         PASS       2s  firered-data 单测（0 failed 是硬要求；M862 时 313 passed）
+web_check          PASS       4s  firered-web 编译检查
+content            FAIL      49s  内容回归（37/37）
+---- content failed (exit 1), last lines of /tmp/m906/battery/content.log:
+     == party-menu-surf-carries-the-player-onto-the-water attempt 1
+     {"id": "party-menu-surf-carries-the-player-onto-the-water", "attempt": 1, "status": "pass", "wall_seconds": 1.292}
+     == party-menu-fly-opens-the-map attempt 1
+     {"id": "party-menu-fly-opens-the-map", "attempt": 1, "status": "pass", "wall_seconds": 1.027}
+     == bedroom-pc-flickers-on-and-opens-the-storage attempt 1
+     {"id": "bedroom-pc-flickers-on-and-opens-the-storage", "attempt": 1, "status": "pass", "wall_seconds": 0.334}
+     == school-blackboard-grid-menu attempt 1
+     {"id": "school-blackboard-grid-menu", "attempt": 1, "status": "pass", "wall_seconds": 0.975}
+     == berry-crush-rankings-screen attempt 1
+     {"id": "berry-crush-rankings-screen", "attempt": 1, "status": "pass", "wall_seconds": 0.303}
+     == fishing-old-rod-cast-and-hook attempt 1
+     {"id": "fishing-old-rod-cast-and-hook", "attempt": 1, "status": "pass", "wall_seconds": 3.662}
+     == cycling-road-gate-forces-the-bike attempt 1
+     {"id": "cycling-road-gate-forces-the-bike", "attempt": 1, "status": "pass", "wall_seconds": 0.35}
+     Report: /tmp/m906/battery/content/report.json
+oracle             FAIL     134s  视觉 oracle：全 69 场景，严格模式
+---- oracle failed (exit 1), last lines of /tmp/m906/battery/oracle.log:
+                          ~~~~^^
+       File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/visual_oracle.py", line 5986, in main
+         ours_pngs = rust_scenes(work, shots, other) if other else {}
+                     ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+       File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/visual_oracle.py", line 4639, in rust_scenes
+         rust_enter_rival_battle(g, shots, pngs, "battle_sendout" in scenes)
+         ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+       File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/visual_oracle.py", line 3544, in rust_enter_rival_battle
+         require(st["battle"]["phase"] == "menu",
+         ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 f"rust battle not on the menu: {st['battle']['phase']}")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+       File "/Users/liuyanghe02/develop/open-pokefirered/firered/scripts/frlg.py", line 129, in require
+         raise AssertionError(message)
+     AssertionError: rust battle not on the menu: intro
+playthrough        FAIL      33s  主线里程碑通关（13/13）
+---- playthrough failed (exit 1), last lines of /tmp/m906/battery/playthrough.log:
+     [ok] m01 at PalletTown_PlayersHouse_2F (6,6) t=0.5s
+     [ok] m02 at PalletTown_ProfessorOaksLab (6,8) t=5.0s
+     [ok] m03 at ViridianCity (24,39) t=9.0s
+     [ok] m04 at ViridianCity_Mart (4,3) t=9.6s
+       [cross] whiteout 1/4 — retrying
+     [ok] m05 at PalletTown_ProfessorOaksLab (6,4) t=13.6s
+       [cross] whiteout 1/4 — retrying
+       [forest] attempt 1/5 ended at ('ViridianCity_PokemonCenter_1F', 4, 4) (no path (4, 4) -> (5, 10) (start '.', goal '?', blocked 0, size 15x10)) — replanning
+       [dbg] after cross_forest: PewterCity ('PewterCity', 21, 39) mode=overworld script=None
+       [dbg] after nav_to(41,22): PewterCity ('PewterCity', 41, 22) mode=overworld script=None
+     {"status": "fail", "error": "m06_forest: AssertionError: nav_to(42,22) failed after 30 replans at ('PewterCity', 42, 21) \u2014 at PewterCity (42,21)", "reached": ["m01", "m02", "m03", "m04", "m05"], "milestones_total": 13, "battles": 26, "whiteouts": 3, "wall_seconds": 32.6}
+boot               PASS      24s  开机画面逐帧对照
+title              PASS      70s  标题屏对照（settled/settled_single_frame 是报表，不门控）
+menu               PASS      46s  主菜单对照（no_save 报表层不门控）
+field_move         PASS     326s  野外招式对照
+level_up           PASS      11s  升级画面对照
+dex                PASS      14s  图鉴登记对照
+evolution          PASS      23s  进化过场逐帧对照（M864 全场景）
+coverage           PASS       1s  语料覆盖核对（verify_script_coverage.py）
+coverage_calibrate PASS       8s  语料覆盖核对 --calibrate（注入缺口必须被检出）
+story_text         PASS       0s  剧情文本核对
+pokemon_data       PASS       0s  宝可梦数据核对
+trainers_data      PASS       0s  训练家数据核对
+field_moves_table  PASS       0s  野外招式表核对
+move_anim          PASS      17s  招式动画差分自检（三层）
+blocking           REPORT     0s  阻塞依赖报表（只产出，不当闸门）
+
+== 汇总 ==
+阶段              结果      耗时  说明
+app_tests          PASS      52s  firered-app 单测（0 failed 是硬要求；M906 时 1392 passed / 10 ignored）
+data_tests         PASS       2s  firered-data 单测（0 failed 是硬要求；M862 时 313 passed）
+web_check          PASS       4s  firered-web 编译检查
+content            FAIL      49s  内容回归（37/37）
+oracle             FAIL     134s  视觉 oracle：全 69 场景，严格模式
+playthrough        FAIL      33s  主线里程碑通关（13/13）
+boot               PASS      24s  开机画面逐帧对照
+title              PASS      70s  标题屏对照（settled/settled_single_frame 是报表，不门控）
+menu               PASS      46s  主菜单对照（no_save 报表层不门控）
+field_move         PASS     326s  野外招式对照
+level_up           PASS      11s  升级画面对照
+dex                PASS      14s  图鉴登记对照
+evolution          PASS      23s  进化过场逐帧对照（M864 全场景）
+coverage           PASS       1s  语料覆盖核对（verify_script_coverage.py）
+coverage_calibrate PASS       8s  语料覆盖核对 --calibrate（注入缺口必须被检出）
+story_text         PASS       0s  剧情文本核对
+pokemon_data       PASS       0s  宝可梦数据核对
+trainers_data      PASS       0s  训练家数据核对
+field_moves_table  PASS       0s  野外招式表核对
+move_anim          PASS      17s  招式动画差分自检（三层）
+blocking           REPORT     0s  阻塞依赖报表（只产出，不当闸门）
+
+总时长 13 分 34 秒
+FAIL:content oracle playthrough
