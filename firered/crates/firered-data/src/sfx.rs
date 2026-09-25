@@ -527,6 +527,34 @@ fn default_bits() -> u8 {
     16
 }
 
+/// The per-song byte cap the converter encoded `label` under — `song_bytes_cap`
+/// with its `song_cap_overrides` applied, exactly as `convert.py` planned it.
+/// The loop-size test checks against this instead of a hardcoded number, so a
+/// budget reallocation (M947: the early-game tracks) does not need a test edit.
+pub fn music_song_cap(label: &str) -> u64 {
+    #[derive(Deserialize)]
+    struct Override {
+        label: String,
+        bytes: u64,
+    }
+    #[derive(Deserialize)]
+    struct Caps {
+        song_bytes_cap: u64,
+        #[serde(default)]
+        song_cap_overrides: Vec<Override>,
+    }
+    static CAPS: OnceLock<Caps> = OnceLock::new();
+    let caps = CAPS.get_or_init(|| {
+        serde_json::from_str::<Caps>(include_str!("../../../assets/bgm/index.json"))
+            .expect("assets/bgm/index.json is generated")
+    });
+    caps.song_cap_overrides
+        .iter()
+        .find(|o| o.label == label)
+        .map(|o| o.bytes)
+        .unwrap_or(caps.song_bytes_cap)
+}
+
 fn music_index() -> &'static Vec<MusicLoop> {
     #[derive(Deserialize)]
     struct File {
@@ -981,12 +1009,15 @@ mod tests {
         // converter's own cap (M554's brief: ≤1.5 MB a song).
         let total: u64 = music_loops().iter().map(|m| m.bytes as u64).sum();
         assert!(total <= 64 * 1024 * 1024, "the set is {total} bytes");
-        // Every loop fits its own cap: 1 MB by default, with the credits
-        // alone on an 8 MB one (M573 — the 249 s finale keeps the ladder's
-        // top rung instead of being crushed to 1.5 kHz).
+        // Every loop fits its own cap — the converter's own numbers
+        // (`index.json`'s `song_bytes_cap` + `song_cap_overrides`): 1 MB by
+        // default, the credits alone on an 8 MB one (M573 — the 249 s finale
+        // keeps the ladder's top rung instead of being crushed to 1.5 kHz),
+        // and M947's early-game reallocation (route1 / viridian_forest /
+        // pewter at the ROM's own 13379 Hz).
         for m in music_loops() {
-            let cap = if m.label == "mus_credits" { 8 * 1024 * 1024 } else { 1_100_000 };
-            assert!(m.bytes <= cap, "{}: {} bytes", m.label, m.bytes);
+            let cap = music_song_cap(&m.label);
+            assert!(m.bytes as u64 <= cap, "{}: {} bytes (cap {cap})", m.label, m.bytes);
             // The rungs (M747): a loop that fits the top 16-bit rung stays
             // 16-bit at 8 kHz; one the cap makes step *below* that spends the
             // same bytes on 8-bit depth at twice the rate instead, up to the
