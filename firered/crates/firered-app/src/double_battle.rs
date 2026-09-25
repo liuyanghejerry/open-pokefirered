@@ -86,6 +86,11 @@ pub struct DoubleBattler {
     pub helping_hand: bool,
     /// Knocked out this battle (replacements can't revive it).
     pub fainted: bool,
+    /// "… fainted!" has already been printed for this battler: the move paths
+    /// print it themselves (they interleave GRUDGE / DESTINY_BOND lines right
+    /// after), so `faint_pass` only has to announce the ones the residual
+    /// chain killed.
+    pub faint_announced: bool,
     /// Last auto-consumed held item (berry bookkeeping).
     pub last_consumed: Option<String>,
     /// Volatile confusion turns (2..5; 50% self-hit per turn).
@@ -257,6 +262,7 @@ impl DoubleBattler {
             status: StatusCondition::None,
             helping_hand: false,
             fainted: false,
+            faint_announced: false,
             last_consumed: None,
             confusion: 0,
             bound: 0,
@@ -3148,6 +3154,7 @@ impl DoubleBattle {
             self.lower_stage(foe_side, target, StatKind::SpAtk, -2);
             let b = self.battler_mut(action.side, action.slot);
             b.mon.hp = 0;
+            b.faint_announced = true;
             self.messages
                 .push(format!("{actor_name} fainted!"));
             return;
@@ -4171,6 +4178,7 @@ impl DoubleBattle {
             self.messages
                 .push(format!("{reflects} damage reflected onto {dname}!"));
             if ko {
+                self.battler_mut(tgt_side, target).faint_announced = true;
                 self.messages.push(format!("{dname} fainted!"));
             }
             return;
@@ -4740,16 +4748,14 @@ impl DoubleBattle {
             return;
         }
         // Cmd_switchineffects' gate (battle_script_commands.c:4971-4975): a
-        // Flying-type or a LEVITATE holder walks over the spikes untouched.
+        // Flying-type or a LEVITATE holder walks over the spikes untouched —
+        // and silent, since the ROM only skips the bill script (there is no
+        // "unaffected by SPIKES" string in the game).
         if !firered_data::battle::spikes_catch(
             dex,
             self.battler(side, slot).mon.ability.as_deref(),
             &self.battler(side, slot).mon.type_ids,
         ) {
-            self.messages.push(format!(
-                "{} is unaffected by SPIKES!",
-                self.battler(side, slot).mon.display_name()
-            ));
             return;
         }
         let max = self.battler(side, slot).mon.max_hp;
@@ -5056,6 +5062,7 @@ impl DoubleBattle {
             self.messages
                 .push(format!("{def_name}'s ROUGH SKIN hurt {actor_name}!"));
             if down {
+                self.battler_mut(action.side, action.slot).faint_announced = true;
                 self.messages.push(format!("{actor_name} fainted!"));
             }
         }
@@ -5534,6 +5541,7 @@ impl DoubleBattle {
             self.messages.push("It's not very effective...".into());
         }
         if ko {
+            self.battler_mut(foe_side, target_slot).faint_announced = true;
             self.messages.push(format!("{def_name} fainted!"));
             // GRUDGE (battle_script_commands.c:2894-2910): the move that
             // finished a grudged battler loses every PP it had.
@@ -5872,6 +5880,16 @@ impl DoubleBattle {
                 continue;
             }
             self.enemy[slot].fainted = true;
+            // The residual chain's kills had nothing to print (the move paths
+            // push their own line and set the flag): STRINGID_ATTACKERFAINTED
+            // = "{X}\nfainted!" runs inside `BattleScript_FaintTarget`
+            // (data/battle_scripts_1.s:2805-2817), i.e. before any
+            // replacement's send-out line.
+            if !self.enemy[slot].faint_announced {
+                self.messages
+                    .push(format!("{} fainted!", self.enemy[slot].mon.display_name()));
+                self.enemy[slot].faint_announced = true;
+            }
             let species = self.enemy[slot].mon.species.clone();
             let level = self.enemy[slot].mon.level;
             self.fainted_foes.push((species.clone(), level));
@@ -5906,6 +5924,13 @@ impl DoubleBattle {
                 continue;
             }
             self.player[slot].fainted = true;
+            if !self.player[slot].faint_announced {
+                self.messages.push(format!(
+                    "{} fainted!",
+                    self.player[slot].mon.display_name()
+                ));
+                self.player[slot].faint_announced = true;
+            }
             // The downed mon's party row takes the battle's own state (0 HP):
             // the session writes `player_party` back, so a stale row would
             // resurrect it at the battle's end.
@@ -12805,6 +12830,18 @@ mod tests526b {
             "the switch-in is billed: {:?}",
             b.messages
         );
+        // A FLYING-type walks over them untouched — and *silently*: the ROM's
+        // gate (battle_script_commands.c:4971-4975) only skips the bill
+        // script, and the game has no "unaffected by SPIKES" string at all.
+        b.enemy_bench = vec![strong("PIDGEY", &["SPLASH"], 20)];
+        b.enemy[1].mon.hp = 0;
+        next_turn(&mut b, &d, &c, "SPLASH");
+        assert_eq!(b.enemy[1].mon.hp, 400, "PIDGEY floats over the spikes");
+        assert!(
+            !b.messages.iter().any(|m| m.contains("unaffected")),
+            "and gets no line: {:?}",
+            b.messages
+        );
     }
 
     /// ROAR drags a foe out and the replacement follows the doubles rule:
@@ -16632,6 +16669,35 @@ mod tests569 {
         assert!(
             left < seed,
             "items1 before the seed for the same battler ({left} vs {seed}): {:?}",
+            b.messages
+        );
+    }
+
+    /// The residual chain's kills go through `faint_pass`, which used to swap
+    /// the mon in silence: the ROM's "… fainted!" is printed inside
+    /// `BattleScript_FaintTarget` (data/battle_scripts_1.s:2805-2817), before
+    /// any replacement's send-out line.
+    #[test]
+    fn a_residual_kill_announces_the_faint() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(22);
+        b.player[0].status = StatusCondition::Poison;
+        b.player[0].mon.hp = 1; // the poison tick takes it down
+        b.choose_action(&d, &c, 0, "SPLASH", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        let hurt = at(&b, "hurt by poison");
+        let faint = at(&b, "CHARMANDER fainted!");
+        assert!(
+            hurt < faint,
+            "the faint line follows the chip ({hurt} < {faint}): {:?}",
+            b.messages
+        );
+        assert!(b.player[0].fainted, "and the battler is marked");
+        assert_eq!(
+            b.messages.iter().filter(|m| m.contains("fainted!")).count(),
+            1,
+            "announced once, not twice: {:?}",
             b.messages
         );
     }
