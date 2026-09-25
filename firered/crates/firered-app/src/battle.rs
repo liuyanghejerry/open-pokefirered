@@ -3700,6 +3700,30 @@ impl Battle {
         (mon.max_hp / ((5 - layers.min(3)) as u16 * 2)).max(1)
     }
 
+    /// The replacements `tryfaintmon_spikes` walks through: each standing
+    /// party mon from slot 1 on lands on the spikes, pays the bill, and — if
+    /// the bill kills it — faints on the spot, so the next one is billed in
+    /// turn. HP is deducted exactly once per walked mon; the walk stops at the
+    /// first survivor. The last entry is the mon that actually stays out.
+    fn backup_spikes_chain(&mut self, pokedex: &Pokedex) -> Vec<(usize, u16, bool)> {
+        let mut out = Vec::new();
+        for i in 1..self.party.len() {
+            if self.party[i].hp == 0 {
+                continue;
+            }
+            let dmg = self.spikes_bill(&self.party[i], self.enemy_spikes, pokedex);
+            if dmg > 0 {
+                self.party[i].hp = self.party[i].hp.saturating_sub(dmg);
+            }
+            let died = self.party[i].hp == 0;
+            out.push((i, dmg, died));
+            if !died {
+                break;
+            }
+        }
+        out
+    }
+
     /// The battle-opening switch-in step: the foe's mon is out first, then
     /// ours (the ROM runs HandleIntimidate-style switch-in effects per battler
     /// in battler order), then the INTIMIDATE stage drop. The lines come back
@@ -8615,8 +8639,34 @@ impl Battle {
                 )));
                 if hp == 0 {
                     out.push(Step::Faint { enemy_fainted: false });
-                    if let Some(i) = self.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1) {
+                    // `tryfaintmon_spikes` walks the replacements through the
+                    // same layers (data/battle_scripts_1.s:3341-3390): one the
+                    // bill kills faints on the spot
+                    // (`BattleScript_SpikesOnTargetFainted` →
+                    // `BattleScript_HandleFaintedMon`) and the next standing mon
+                    // is billed in turn. A killed replacement is billed but never
+                    // sent out, and its own faint is not announced — the port's
+                    // `Step::Faint` names the *active* battler, so it would
+                    // misname it. The step below is the survivor's send-out, so
+                    // its own line follows it.
+                    let chain = self.backup_spikes_chain(pokedex);
+                    let (doomed, survivor) = chain.split_at(chain.len().saturating_sub(1));
+                    for &(i, dmg, _) in doomed {
+                        if dmg > 0 {
+                            out.push(Step::ShowText(format!(
+                                "{} is hurt by SPIKES!",
+                                self.party[i].display_name()
+                            )));
+                        }
+                    }
+                    if let Some(&(i, dmg, false)) = survivor.first() {
                         out.push(Step::AutoSwitchBackup { slot: i });
+                        if dmg > 0 {
+                            out.push(Step::ShowText(format!(
+                                "{} is hurt by SPIKES!",
+                                self.party[i].display_name()
+                            )));
+                        }
                     } else {
                         out.push(Step::End(BattleOutcome::Lost));
                     }
@@ -10101,18 +10151,34 @@ impl Battle {
                         // layers the foe laid; the line follows the send-out,
                         // as `switchineffects` comes after the switch-in string
                         // (data/battle_scripts_1.s:2878-2884).
-                        let backup = b.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1);
-                        let mut spikes_hurt = None;
-                        if let Some(i) = backup {
-                            let dmg = b.spikes_bill(&b.party[i], b.enemy_spikes, pokedex);
+                        // `tryfaintmon_spikes` then walks the bench
+                        // (data/battle_scripts_1.s:3341-3390): one the bill
+                        // kills faints on the spot
+                        // (`BattleScript_SpikesOnTargetFainted` →
+                        // `BattleScript_HandleFaintedMon`) and the next standing
+                        // mon is billed in turn. A killed replacement is billed
+                        // but never sent out, and its own faint is not announced
+                        // — the port's `Step::Faint` names the *active* battler.
+                        let chain = b.backup_spikes_chain(pokedex);
+                        let (doomed, survivor) = chain.split_at(chain.len().saturating_sub(1));
+                        for &(i, dmg, _) in doomed {
                             if dmg > 0 {
-                                b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
-                                spikes_hurt = Some(b.party[i].display_name().to_string());
+                                steps.push(Step::ShowText(format!(
+                                    "{} is hurt by SPIKES!",
+                                    b.party[i].display_name()
+                                )));
                             }
-                            steps.push(Step::AutoSwitchBackup { slot: i });
                         }
-                        if let Some(name) = spikes_hurt {
-                            steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
+                        if let Some(&(i, dmg, false)) = survivor.first() {
+                            steps.push(Step::AutoSwitchBackup { slot: i });
+                            if dmg > 0 {
+                                steps.push(Step::ShowText(format!(
+                                    "{} is hurt by SPIKES!",
+                                    b.party[i].display_name()
+                                )));
+                            }
+                        } else {
+                            steps.push(Step::End(BattleOutcome::Lost));
                         }
                     } else {
                         steps.push(Step::End(BattleOutcome::Lost));
@@ -10965,18 +11031,35 @@ impl Battle {
                                     // layers the foe laid; the line follows the send-out,
                                     // as `switchineffects` comes after the switch-in
                                     // string (data/battle_scripts_1.s:2878-2884).
-                                    let backup = b.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1);
-                                    let mut spikes_hurt = None;
-                                    if let Some(i) = backup {
-                                        let dmg = b.spikes_bill(&b.party[i], b.enemy_spikes, pokedex);
+                                    // `tryfaintmon_spikes` then walks the bench
+                                    // (data/battle_scripts_1.s:3341-3390): one the bill
+                                    // kills faints on the spot
+                                    // (`BattleScript_SpikesOnTargetFainted` →
+                                    // `BattleScript_HandleFaintedMon`) and the next
+                                    // standing mon is billed in turn. A killed
+                                    // replacement is billed but never sent out, and its
+                                    // own faint is not announced — the port's
+                                    // `Step::Faint` names the *active* battler.
+                                    let chain = b.backup_spikes_chain(pokedex);
+                                    let (doomed, survivor) = chain.split_at(chain.len().saturating_sub(1));
+                                    for &(i, dmg, _) in doomed {
                                         if dmg > 0 {
-                                            b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
-                                            spikes_hurt = Some(b.party[i].display_name().to_string());
+                                            steps.push(Step::ShowText(format!(
+                                                "{} is hurt by SPIKES!",
+                                                b.party[i].display_name()
+                                            )));
                                         }
-                                        steps.push(Step::AutoSwitchBackup { slot: i });
                                     }
-                                    if let Some(name) = spikes_hurt {
-                                        steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
+                                    if let Some(&(i, dmg, false)) = survivor.first() {
+                                        steps.push(Step::AutoSwitchBackup { slot: i });
+                                        if dmg > 0 {
+                                            steps.push(Step::ShowText(format!(
+                                                "{} is hurt by SPIKES!",
+                                                b.party[i].display_name()
+                                            )));
+                                        }
+                                    } else {
+                                        steps.push(Step::End(BattleOutcome::Lost));
                                     }
                                 } else {
                                     steps.push(Step::End(BattleOutcome::Lost));
@@ -11019,18 +11102,35 @@ impl Battle {
                                     // layers the foe laid; the line follows the send-out,
                                     // as `switchineffects` comes after the switch-in
                                     // string (data/battle_scripts_1.s:2878-2884).
-                                    let backup = b.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1);
-                                    let mut spikes_hurt = None;
-                                    if let Some(i) = backup {
-                                        let dmg = b.spikes_bill(&b.party[i], b.enemy_spikes, pokedex);
+                                    // `tryfaintmon_spikes` then walks the bench
+                                    // (data/battle_scripts_1.s:3341-3390): one the bill
+                                    // kills faints on the spot
+                                    // (`BattleScript_SpikesOnTargetFainted` →
+                                    // `BattleScript_HandleFaintedMon`) and the next
+                                    // standing mon is billed in turn. A killed
+                                    // replacement is billed but never sent out, and its
+                                    // own faint is not announced — the port's
+                                    // `Step::Faint` names the *active* battler.
+                                    let chain = b.backup_spikes_chain(pokedex);
+                                    let (doomed, survivor) = chain.split_at(chain.len().saturating_sub(1));
+                                    for &(i, dmg, _) in doomed {
                                         if dmg > 0 {
-                                            b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
-                                            spikes_hurt = Some(b.party[i].display_name().to_string());
+                                            steps.push(Step::ShowText(format!(
+                                                "{} is hurt by SPIKES!",
+                                                b.party[i].display_name()
+                                            )));
                                         }
-                                        steps.push(Step::AutoSwitchBackup { slot: i });
                                     }
-                                    if let Some(name) = spikes_hurt {
-                                        steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
+                                    if let Some(&(i, dmg, false)) = survivor.first() {
+                                        steps.push(Step::AutoSwitchBackup { slot: i });
+                                        if dmg > 0 {
+                                            steps.push(Step::ShowText(format!(
+                                                "{} is hurt by SPIKES!",
+                                                b.party[i].display_name()
+                                            )));
+                                        }
+                                    } else {
+                                        steps.push(Step::End(BattleOutcome::Lost));
                                     }
                                 } else {
                                     steps.push(Step::End(BattleOutcome::Lost));
@@ -11260,18 +11360,35 @@ impl Battle {
                                         // layers the foe laid; the line follows the send-out,
                                         // as `switchineffects` comes after the switch-in
                                         // string (data/battle_scripts_1.s:2878-2884).
-                                        let backup = b.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1);
-                                        let mut spikes_hurt = None;
-                                        if let Some(i) = backup {
-                                            let dmg = b.spikes_bill(&b.party[i], b.enemy_spikes, pokedex);
+                                        // `tryfaintmon_spikes` then walks the bench
+                                        // (data/battle_scripts_1.s:3341-3390): one the bill
+                                        // kills faints on the spot
+                                        // (`BattleScript_SpikesOnTargetFainted` →
+                                        // `BattleScript_HandleFaintedMon`) and the next
+                                        // standing mon is billed in turn. A killed
+                                        // replacement is billed but never sent out, and its
+                                        // own faint is not announced — the port's
+                                        // `Step::Faint` names the *active* battler.
+                                        let chain = b.backup_spikes_chain(pokedex);
+                                        let (doomed, survivor) = chain.split_at(chain.len().saturating_sub(1));
+                                        for &(i, dmg, _) in doomed {
                                             if dmg > 0 {
-                                                b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
-                                                spikes_hurt = Some(b.party[i].display_name().to_string());
+                                                steps.push(Step::ShowText(format!(
+                                                    "{} is hurt by SPIKES!",
+                                                    b.party[i].display_name()
+                                                )));
                                             }
-                                            steps.push(Step::AutoSwitchBackup { slot: i });
                                         }
-                                        if let Some(name) = spikes_hurt {
-                                            steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
+                                        if let Some(&(i, dmg, false)) = survivor.first() {
+                                            steps.push(Step::AutoSwitchBackup { slot: i });
+                                            if dmg > 0 {
+                                                steps.push(Step::ShowText(format!(
+                                                    "{} is hurt by SPIKES!",
+                                                    b.party[i].display_name()
+                                                )));
+                                            }
+                                        } else {
+                                            steps.push(Step::End(BattleOutcome::Lost));
                                         }
                                     } else {
                                         steps.push(Step::End(BattleOutcome::Lost));
@@ -12092,18 +12209,35 @@ impl Battle {
                             // layers the foe laid; the line follows the send-out,
                             // as `switchineffects` comes after the switch-in
                             // string (data/battle_scripts_1.s:2878-2884).
-                            let backup = b.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1);
-                            let mut spikes_hurt = None;
-                            if let Some(i) = backup {
-                                let dmg = b.spikes_bill(&b.party[i], b.enemy_spikes, pokedex);
+                            // `tryfaintmon_spikes` then walks the bench
+                            // (data/battle_scripts_1.s:3341-3390): one the bill
+                            // kills faints on the spot
+                            // (`BattleScript_SpikesOnTargetFainted` →
+                            // `BattleScript_HandleFaintedMon`) and the next
+                            // standing mon is billed in turn. A killed
+                            // replacement is billed but never sent out, and its
+                            // own faint is not announced — the port's
+                            // `Step::Faint` names the *active* battler.
+                            let chain = b.backup_spikes_chain(pokedex);
+                            let (doomed, survivor) = chain.split_at(chain.len().saturating_sub(1));
+                            for &(i, dmg, _) in doomed {
                                 if dmg > 0 {
-                                    b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
-                                    spikes_hurt = Some(b.party[i].display_name().to_string());
+                                    steps.push(Step::ShowText(format!(
+                                        "{} is hurt by SPIKES!",
+                                        b.party[i].display_name()
+                                    )));
                                 }
-                                steps.push(Step::AutoSwitchBackup { slot: i });
                             }
-                            if let Some(name) = spikes_hurt {
-                                steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
+                            if let Some(&(i, dmg, false)) = survivor.first() {
+                                steps.push(Step::AutoSwitchBackup { slot: i });
+                                if dmg > 0 {
+                                    steps.push(Step::ShowText(format!(
+                                        "{} is hurt by SPIKES!",
+                                        b.party[i].display_name()
+                                    )));
+                                }
+                            } else {
+                                steps.push(Step::End(BattleOutcome::Lost));
                             }
                         } else {
                             steps.push(Step::End(BattleOutcome::Lost));
@@ -12264,18 +12398,35 @@ impl Battle {
                             // layers the foe laid; the line follows the send-out,
                             // as `switchineffects` comes after the switch-in
                             // string (data/battle_scripts_1.s:2878-2884).
-                            let backup = b.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1);
-                            let mut spikes_hurt = None;
-                            if let Some(i) = backup {
-                                let dmg = b.spikes_bill(&b.party[i], b.enemy_spikes, pokedex);
+                            // `tryfaintmon_spikes` then walks the bench
+                            // (data/battle_scripts_1.s:3341-3390): one the bill
+                            // kills faints on the spot
+                            // (`BattleScript_SpikesOnTargetFainted` →
+                            // `BattleScript_HandleFaintedMon`) and the next
+                            // standing mon is billed in turn. A killed
+                            // replacement is billed but never sent out, and its
+                            // own faint is not announced — the port's
+                            // `Step::Faint` names the *active* battler.
+                            let chain = b.backup_spikes_chain(pokedex);
+                            let (doomed, survivor) = chain.split_at(chain.len().saturating_sub(1));
+                            for &(i, dmg, _) in doomed {
                                 if dmg > 0 {
-                                    b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
-                                    spikes_hurt = Some(b.party[i].display_name().to_string());
+                                    steps.push(Step::ShowText(format!(
+                                        "{} is hurt by SPIKES!",
+                                        b.party[i].display_name()
+                                    )));
                                 }
-                                steps.push(Step::AutoSwitchBackup { slot: i });
                             }
-                            if let Some(name) = spikes_hurt {
-                                steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
+                            if let Some(&(i, dmg, false)) = survivor.first() {
+                                steps.push(Step::AutoSwitchBackup { slot: i });
+                                if dmg > 0 {
+                                    steps.push(Step::ShowText(format!(
+                                        "{} is hurt by SPIKES!",
+                                        b.party[i].display_name()
+                                    )));
+                                }
+                            } else {
+                                steps.push(Step::End(BattleOutcome::Lost));
                             }
                         } else {
                             steps.push(Step::End(BattleOutcome::Lost));
@@ -12318,18 +12469,35 @@ impl Battle {
                             // layers the foe laid; the line follows the send-out,
                             // as `switchineffects` comes after the switch-in
                             // string (data/battle_scripts_1.s:2878-2884).
-                            let backup = b.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1);
-                            let mut spikes_hurt = None;
-                            if let Some(i) = backup {
-                                let dmg = b.spikes_bill(&b.party[i], b.enemy_spikes, pokedex);
+                            // `tryfaintmon_spikes` then walks the bench
+                            // (data/battle_scripts_1.s:3341-3390): one the bill
+                            // kills faints on the spot
+                            // (`BattleScript_SpikesOnTargetFainted` →
+                            // `BattleScript_HandleFaintedMon`) and the next
+                            // standing mon is billed in turn. A killed
+                            // replacement is billed but never sent out, and its
+                            // own faint is not announced — the port's
+                            // `Step::Faint` names the *active* battler.
+                            let chain = b.backup_spikes_chain(pokedex);
+                            let (doomed, survivor) = chain.split_at(chain.len().saturating_sub(1));
+                            for &(i, dmg, _) in doomed {
                                 if dmg > 0 {
-                                    b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
-                                    spikes_hurt = Some(b.party[i].display_name().to_string());
+                                    steps.push(Step::ShowText(format!(
+                                        "{} is hurt by SPIKES!",
+                                        b.party[i].display_name()
+                                    )));
                                 }
-                                steps.push(Step::AutoSwitchBackup { slot: i });
                             }
-                            if let Some(name) = spikes_hurt {
-                                steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
+                            if let Some(&(i, dmg, false)) = survivor.first() {
+                                steps.push(Step::AutoSwitchBackup { slot: i });
+                                if dmg > 0 {
+                                    steps.push(Step::ShowText(format!(
+                                        "{} is hurt by SPIKES!",
+                                        b.party[i].display_name()
+                                    )));
+                                }
+                            } else {
+                                steps.push(Step::End(BattleOutcome::Lost));
                             }
                         } else {
                             steps.push(Step::End(BattleOutcome::Lost));
@@ -12382,18 +12550,35 @@ impl Battle {
                                 // layers the foe laid; the line follows the send-out,
                                 // as `switchineffects` comes after the switch-in
                                 // string (data/battle_scripts_1.s:2878-2884).
-                                let backup = b.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1);
-                                let mut spikes_hurt = None;
-                                if let Some(i) = backup {
-                                    let dmg = b.spikes_bill(&b.party[i], b.enemy_spikes, pokedex);
+                                // `tryfaintmon_spikes` then walks the bench
+                                // (data/battle_scripts_1.s:3341-3390): one the bill
+                                // kills faints on the spot
+                                // (`BattleScript_SpikesOnTargetFainted` →
+                                // `BattleScript_HandleFaintedMon`) and the next
+                                // standing mon is billed in turn. A killed
+                                // replacement is billed but never sent out, and its
+                                // own faint is not announced — the port's
+                                // `Step::Faint` names the *active* battler.
+                                let chain = b.backup_spikes_chain(pokedex);
+                                let (doomed, survivor) = chain.split_at(chain.len().saturating_sub(1));
+                                for &(i, dmg, _) in doomed {
                                     if dmg > 0 {
-                                        b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
-                                        spikes_hurt = Some(b.party[i].display_name().to_string());
+                                        steps.push(Step::ShowText(format!(
+                                            "{} is hurt by SPIKES!",
+                                            b.party[i].display_name()
+                                        )));
                                     }
-                                    steps.push(Step::AutoSwitchBackup { slot: i });
                                 }
-                                if let Some(name) = spikes_hurt {
-                                    steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
+                                if let Some(&(i, dmg, false)) = survivor.first() {
+                                    steps.push(Step::AutoSwitchBackup { slot: i });
+                                    if dmg > 0 {
+                                        steps.push(Step::ShowText(format!(
+                                            "{} is hurt by SPIKES!",
+                                            b.party[i].display_name()
+                                        )));
+                                    }
+                                } else {
+                                    steps.push(Step::End(BattleOutcome::Lost));
                                 }
                             } else {
                                 steps.push(Step::End(BattleOutcome::Lost));
@@ -12773,18 +12958,33 @@ if *t > 0 {
             // (Cmd_switchineffects, src/battle_script_commands.c:4961-5000);
             // the line follows the send-out, as `switchineffects` comes after
             // the switch-in string (data/battle_scripts_1.s:2878-2884).
-            let backup = self.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1);
-            let mut spikes_hurt = None;
-            if let Some(i) = backup {
-                let dmg = self.spikes_bill(&self.party[i], self.enemy_spikes, pokedex);
+            // `tryfaintmon_spikes` then walks the bench
+            // (data/battle_scripts_1.s:3341-3390): one the bill kills faints
+            // on the spot (`BattleScript_SpikesOnTargetFainted` →
+            // `BattleScript_HandleFaintedMon`) and the next standing mon is
+            // billed in turn. A killed replacement is billed but never sent
+            // out, and its own faint is not announced — the port's
+            // `Step::Faint` names the *active* battler.
+            let chain = self.backup_spikes_chain(pokedex);
+            let (doomed, survivor) = chain.split_at(chain.len().saturating_sub(1));
+            for &(i, dmg, _) in doomed {
                 if dmg > 0 {
-                    self.party[i].hp = self.party[i].hp.saturating_sub(dmg);
-                    spikes_hurt = Some(self.party[i].display_name().to_string());
+                    steps.push(Step::ShowText(format!(
+                        "{} is hurt by SPIKES!",
+                        self.party[i].display_name()
+                    )));
                 }
-                steps.push(Step::AutoSwitchBackup { slot: i });
             }
-            if let Some(name) = spikes_hurt {
-                steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
+            if let Some(&(i, dmg, false)) = survivor.first() {
+                steps.push(Step::AutoSwitchBackup { slot: i });
+                if dmg > 0 {
+                    steps.push(Step::ShowText(format!(
+                        "{} is hurt by SPIKES!",
+                        self.party[i].display_name()
+                    )));
+                }
+            } else {
+                steps.push(Step::End(BattleOutcome::Lost));
             }
             } else {
                 steps.push(Step::End(BattleOutcome::Lost));
@@ -30752,16 +30952,18 @@ mod tests {
     /// M945: the plan picks the replacement and bills it, and the step now
     /// carries that slot — `Cmd_switchineffects` bills the mon it sends out
     /// (battle_script_commands.c:4961-5000) — so the bill's line and the
-    /// send-out can no longer name different mons. `tryfaintmon_spikes`'s
-    /// cascade stays unmodelled: a replacement the bill kills is not fainted
-    /// and replaced again, so the display falls back to the next standing mon.
+    /// send-out can no longer name different mons. The walk
+    /// `tryfaintmon_spikes` runs (data/battle_scripts_1.s:3341-3390) means the
+    /// step carries the *survivor* of that bill. The display still guards a
+    /// slot that is already down (a stale or hand-written step): it falls back
+    /// to the next standing mon instead of putting a 0 HP mon on the field.
     #[test]
     fn auto_switch_backup_carries_the_planned_slot() {
         let d = dex();
         let c = chart();
         // The lead sacrifices itself (MEMENTO) with the first standing backup
-        // at 1 HP and a layer of spikes down: the bill takes the plan's pick
-        // to 0 HP.
+        // at 1 HP and a layer of spikes down: the bill takes that mon to 0 HP,
+        // so the plan's walk hands the send-out to the next standing one.
         let party = vec![
             Mon::new(&d, "SNORLAX", 30, &["MEMENTO"]),
             Mon::new(&d, "RATTATA", 20, &["TACKLE"]),
@@ -30784,18 +30986,19 @@ mod tests {
             .expect("the plan pins the backup it picked");
         let billed = steps
             .iter()
-            .find_map(|s| match s {
+            .filter_map(|s| match s {
                 Step::ShowText(t) => t.strip_suffix(" is hurt by SPIKES!").map(|n| n.to_string()),
                 _ => None,
             })
+            .last()
             .expect("the standing backup pays for the spikes");
-        assert_eq!(slot, 1, "the first standing mon after the lead");
-        assert_eq!(billed, b.party[slot].display_name(), "the bill names the slot the plan pinned");
-        assert_eq!(b.party[slot].hp, 0, "and the bill is what took it down");
-        // Handing that very step to the display: the plan's pick died on its own
-        // bill and the cascade is not modelled, so the guard falls back to the
-        // next standing mon instead of putting a 0 HP mon on the field.
-        b.script = vec![Step::AutoSwitchBackup { slot }];
+        assert_eq!(slot, 2, "the first standing mon died on its bill, so the walk moved on");
+        assert_eq!(billed, b.party[slot].display_name(), "the last bill names the slot the plan pinned");
+        assert_eq!(b.party[1].hp, 0, "the bill took the first standing mon down");
+        assert!(b.party[slot].hp > 0, "and the mon the step sends out is standing");
+        // Handing the display a step whose slot died — the plan's own walk never
+        // produces one, so this pins the handler's safety net.
+        b.script = vec![Step::AutoSwitchBackup { slot: 1 }];
         b.script_pos = 0;
         b.apply_step_text();
         assert_eq!(b.debug_player_species(), "GEODUDE", "a pick the bill killed falls back");
@@ -30816,6 +31019,96 @@ mod tests {
         b.script_pos = 0;
         b.apply_step_text();
         assert_eq!(b.debug_player_species(), "RATTATA", "a stale slot falls back");
+    }
+
+    /// `tryfaintmon_spikes`'s walk (data/battle_scripts_1.s:3341-3390): a
+    /// replacement the spikes bill kills faints on the spot
+    /// (`BattleScript_SpikesOnTargetFainted` → `BattleScript_HandleFaintedMon`)
+    /// and the next standing mon is sent out onto the same layers, so it is
+    /// billed in turn. The plan runs the whole walk — every walked mon pays at
+    /// most once — and the step carries the survivor.
+    #[test]
+    fn spikes_bill_walks_a_doomed_backup_onto_the_next_standing_mon() {
+        let d = dex();
+        let c = chart();
+        let party = vec![
+            Mon::new(&d, "SNORLAX", 30, &["MEMENTO"]),
+            Mon::new(&d, "RATTATA", 20, &["TACKLE"]),
+            Mon::new(&d, "GEODUDE", 30, &["TACKLE"]),
+        ];
+        // Three layers bill a quarter of max HP.
+        let wounded_bill = (party[1].max_hp / 4).max(1);
+        let survivor_bill = (party[2].max_hp / 4).max(1);
+        let mut b = Battle::new(&d, party.clone(), "PIDGEY", 22, 9);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player.speed = 200;
+        b.enemy_spikes = 3;
+        // The wounded mon sits exactly on its bill, so the bill zeroes it.
+        b.party[1].hp = wounded_bill;
+        let steps = b.plan_turn(&d, &c, "MEMENTO");
+        let hurt: Vec<(usize, String)> = steps
+            .iter()
+            .enumerate()
+            .filter_map(|(n, s)| match s {
+                Step::ShowText(t) => t
+                    .strip_suffix(" is hurt by SPIKES!")
+                    .map(|name| (n, name.to_string())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            hurt.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>(),
+            vec![party[1].display_name(), party[2].display_name()],
+            "both walked mons are billed, in walk order"
+        );
+        let slot = steps
+            .iter()
+            .find_map(|s| match s {
+                Step::AutoSwitchBackup { slot } => Some(*slot),
+                _ => None,
+            })
+            .expect("the plan pins the mon its walk ended on");
+        assert_eq!(slot, 2, "the step carries the survivor, not the doomed mon");
+        let step_at = steps
+            .iter()
+            .position(|s| matches!(s, Step::AutoSwitchBackup { .. }))
+            .expect("one step");
+        assert!(
+            hurt[0].0 < step_at && step_at < hurt[1].0,
+            "the doomed mon's line prints where it pays, the survivor's after its send-out"
+        );
+        assert_eq!(b.party[1].hp, 0, "the doomed mon is billed to 0 and left on the bench");
+        assert_eq!(b.party[2].hp, party[2].max_hp - survivor_bill, "the survivor pays its own bill");
+        assert!(b.party[2].hp > 0, "and stands");
+        // The first standing mon survives its bill: the walk stops there, so
+        // nobody behind it is billed at all.
+        let mut b = Battle::new(&d, party.clone(), "PIDGEY", 22, 9);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player.speed = 200;
+        b.enemy_spikes = 3;
+        let steps = b.plan_turn(&d, &c, "MEMENTO");
+        let lines: Vec<&str> = steps
+            .iter()
+            .filter_map(|s| match s {
+                Step::ShowText(t) => t.strip_suffix(" is hurt by SPIKES!"),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(lines, vec![party[1].display_name()], "exactly one spikes line");
+        let slots: Vec<usize> = steps
+            .iter()
+            .filter_map(|s| match s {
+                Step::AutoSwitchBackup { slot } => Some(*slot),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(slots, vec![1], "and one step, for the mon that survived");
+        assert_eq!(b.party[1].hp, party[1].max_hp - wounded_bill, "the first standing mon pays");
+        assert_eq!(b.party[2].hp, party[2].max_hp, "no second bill");
     }
 
     /// A battle with `move` in the lead's first slot, ready to be driven from
