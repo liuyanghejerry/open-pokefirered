@@ -3709,7 +3709,9 @@ impl Battle {
     /// party mon from slot 1 on lands on the spikes, pays the bill, and — if
     /// the bill kills it — faints on the spot, so the next one is billed in
     /// turn. HP is deducted exactly once per walked mon; the walk stops at the
-    /// first survivor. The last entry is the mon that actually stays out.
+    /// first survivor. The last entry is the mon that actually stays out — or,
+    /// when the walk ran the party dry, the last one the bill took (the `died`
+    /// flag is what tells the two apart, and a dry whole-party walk is a loss).
     ///
     /// Each entry is `(name, species, slot, bill, died)`. The name and species
     /// ride back for the site's own `tryfaintmon` beat — the walker never holds
@@ -8768,6 +8770,24 @@ impl Battle {
                             )));
                         }
                     } else {
+                        // The walk ran dry: the last entry died on its own bill
+                        // too, so it still gets the pass every walked mon before
+                        // it gets (`BattleScript_SpikesOnFaintedBattler`,
+                        // data/battle_scripts_1.s:3371-3390) — hurt line, then
+                        // `tryfaintmon` — and only then the loss.
+                        if let Some((name, species, i, dmg, true)) = survivor.first() {
+                            if *dmg > 0 {
+                                out.push(Step::ShowText(format!(
+                                    "{} is hurt by SPIKES!",
+                                    self.party[*i].display_name()
+                                )));
+                            }
+                            out.push(Step::FaintNamed {
+                                is_player: true,
+                                name: name.clone(),
+                                species: species.clone(),
+                            });
+                        }
                         out.push(Step::End(BattleOutcome::Lost));
                     }
                 }
@@ -10324,6 +10344,25 @@ impl Battle {
                                 )));
                             }
                         } else {
+                            // The walk ran dry: the last entry died on its own
+                            // bill too, so it still gets the pass every walked
+                            // mon before it gets
+                            // (`BattleScript_SpikesOnFaintedBattler`,
+                            // data/battle_scripts_1.s:3371-3390) — hurt line,
+                            // then `tryfaintmon` — and only then the loss.
+                            if let Some((name, species, i, dmg, true)) = survivor.first() {
+                                if *dmg > 0 {
+                                    steps.push(Step::ShowText(format!(
+                                        "{} is hurt by SPIKES!",
+                                        b.party[*i].display_name()
+                                    )));
+                                }
+                                steps.push(Step::FaintNamed {
+                                    is_player: true,
+                                    name: name.clone(),
+                                    species: species.clone(),
+                                });
+                            }
                             steps.push(Step::End(BattleOutcome::Lost));
                         }
                     } else {
@@ -11215,6 +11254,26 @@ impl Battle {
                                             )));
                                         }
                                     } else {
+                                        // The walk ran dry: the last entry died on
+                                        // its own bill too, so it still gets the
+                                        // pass every walked mon before it gets
+                                        // (`BattleScript_SpikesOnFaintedBattler`,
+                                        // data/battle_scripts_1.s:3371-3390) —
+                                        // hurt line, then `tryfaintmon` — and only
+                                        // then the loss.
+                                        if let Some((name, species, i, dmg, true)) = survivor.first() {
+                                            if *dmg > 0 {
+                                                steps.push(Step::ShowText(format!(
+                                                    "{} is hurt by SPIKES!",
+                                                    b.party[*i].display_name()
+                                                )));
+                                            }
+                                            steps.push(Step::FaintNamed {
+                                                is_player: true,
+                                                name: name.clone(),
+                                                species: species.clone(),
+                                            });
+                                        }
                                         steps.push(Step::End(BattleOutcome::Lost));
                                     }
                                 } else {
@@ -11296,6 +11355,26 @@ impl Battle {
                                             )));
                                         }
                                     } else {
+                                        // The walk ran dry: the last entry died on
+                                        // its own bill too, so it still gets the
+                                        // pass every walked mon before it gets
+                                        // (`BattleScript_SpikesOnFaintedBattler`,
+                                        // data/battle_scripts_1.s:3371-3390) —
+                                        // hurt line, then `tryfaintmon` — and only
+                                        // then the loss.
+                                        if let Some((name, species, i, dmg, true)) = survivor.first() {
+                                            if *dmg > 0 {
+                                                steps.push(Step::ShowText(format!(
+                                                    "{} is hurt by SPIKES!",
+                                                    b.party[*i].display_name()
+                                                )));
+                                            }
+                                            steps.push(Step::FaintNamed {
+                                                is_player: true,
+                                                name: name.clone(),
+                                                species: species.clone(),
+                                            });
+                                        }
                                         steps.push(Step::End(BattleOutcome::Lost));
                                     }
                                 } else {
@@ -11564,6 +11643,26 @@ impl Battle {
                                                 )));
                                             }
                                         } else {
+                                            // The walk ran dry: the last entry died
+                                            // on its own bill too, so it still gets
+                                            // the pass every walked mon before it
+                                            // gets (`BattleScript_SpikesOnFaintedBattler`,
+                                            // data/battle_scripts_1.s:3371-3390) —
+                                            // hurt line, then `tryfaintmon` — and
+                                            // only then the loss.
+                                            if let Some((name, species, i, dmg, true)) = survivor.first() {
+                                                if *dmg > 0 {
+                                                    steps.push(Step::ShowText(format!(
+                                                        "{} is hurt by SPIKES!",
+                                                        b.party[*i].display_name()
+                                                    )));
+                                                }
+                                                steps.push(Step::FaintNamed {
+                                                    is_player: true,
+                                                    name: name.clone(),
+                                                    species: species.clone(),
+                                                });
+                                            }
                                             steps.push(Step::End(BattleOutcome::Lost));
                                         }
                                     } else {
@@ -12423,6 +12522,26 @@ impl Battle {
                                     )));
                                 }
                             } else {
+                                // The walk ran dry: the last entry died on its
+                                // own bill too, so it still gets the pass every
+                                // walked mon before it gets
+                                // (`BattleScript_SpikesOnFaintedBattler`,
+                                // data/battle_scripts_1.s:3371-3390) — hurt
+                                // line, then `tryfaintmon` — and only then the
+                                // loss.
+                                if let Some((name, species, i, dmg, true)) = survivor.first() {
+                                    if *dmg > 0 {
+                                        steps.push(Step::ShowText(format!(
+                                            "{} is hurt by SPIKES!",
+                                            b.party[*i].display_name()
+                                        )));
+                                    }
+                                    steps.push(Step::FaintNamed {
+                                        is_player: true,
+                                        name: name.clone(),
+                                        species: species.clone(),
+                                    });
+                                }
                                 steps.push(Step::End(BattleOutcome::Lost));
                             }
                         } else {
@@ -12665,6 +12784,26 @@ impl Battle {
                                     )));
                                 }
                             } else {
+                                // The walk ran dry: the last entry died on its
+                                // own bill too, so it still gets the pass every
+                                // walked mon before it gets
+                                // (`BattleScript_SpikesOnFaintedBattler`,
+                                // data/battle_scripts_1.s:3371-3390) — hurt
+                                // line, then `tryfaintmon` — and only then the
+                                // loss.
+                                if let Some((name, species, i, dmg, true)) = survivor.first() {
+                                    if *dmg > 0 {
+                                        steps.push(Step::ShowText(format!(
+                                            "{} is hurt by SPIKES!",
+                                            b.party[*i].display_name()
+                                        )));
+                                    }
+                                    steps.push(Step::FaintNamed {
+                                        is_player: true,
+                                        name: name.clone(),
+                                        species: species.clone(),
+                                    });
+                                }
                                 steps.push(Step::End(BattleOutcome::Lost));
                             }
                         } else {
@@ -12746,6 +12885,26 @@ impl Battle {
                                     )));
                                 }
                             } else {
+                                // The walk ran dry: the last entry died on its
+                                // own bill too, so it still gets the pass every
+                                // walked mon before it gets
+                                // (`BattleScript_SpikesOnFaintedBattler`,
+                                // data/battle_scripts_1.s:3371-3390) — hurt
+                                // line, then `tryfaintmon` — and only then the
+                                // loss.
+                                if let Some((name, species, i, dmg, true)) = survivor.first() {
+                                    if *dmg > 0 {
+                                        steps.push(Step::ShowText(format!(
+                                            "{} is hurt by SPIKES!",
+                                            b.party[*i].display_name()
+                                        )));
+                                    }
+                                    steps.push(Step::FaintNamed {
+                                        is_player: true,
+                                        name: name.clone(),
+                                        species: species.clone(),
+                                    });
+                                }
                                 steps.push(Step::End(BattleOutcome::Lost));
                             }
                         } else {
@@ -12837,6 +12996,26 @@ impl Battle {
                                         )));
                                     }
                                 } else {
+                                    // The walk ran dry: the last entry died on
+                                    // its own bill too, so it still gets the pass
+                                    // every walked mon before it gets
+                                    // (`BattleScript_SpikesOnFaintedBattler`,
+                                    // data/battle_scripts_1.s:3371-3390) — hurt
+                                    // line, then `tryfaintmon` — and only then
+                                    // the loss.
+                                    if let Some((name, species, i, dmg, true)) = survivor.first() {
+                                        if *dmg > 0 {
+                                            steps.push(Step::ShowText(format!(
+                                                "{} is hurt by SPIKES!",
+                                                b.party[*i].display_name()
+                                            )));
+                                        }
+                                        steps.push(Step::FaintNamed {
+                                            is_player: true,
+                                            name: name.clone(),
+                                            species: species.clone(),
+                                        });
+                                    }
                                     steps.push(Step::End(BattleOutcome::Lost));
                                 }
                             } else {
@@ -13252,6 +13431,24 @@ if *t > 0 {
                     )));
                 }
             } else {
+                // The walk ran dry: the last entry died on its own bill too,
+                // so it still gets the pass every walked mon before it gets
+                // (`BattleScript_SpikesOnFaintedBattler`,
+                // data/battle_scripts_1.s:3371-3390) — hurt line, then
+                // `tryfaintmon` — and only then the loss.
+                if let Some((name, species, i, dmg, true)) = survivor.first() {
+                    if *dmg > 0 {
+                        steps.push(Step::ShowText(format!(
+                            "{} is hurt by SPIKES!",
+                            self.party[*i].display_name()
+                        )));
+                    }
+                    steps.push(Step::FaintNamed {
+                        is_player: true,
+                        name: name.clone(),
+                        species: species.clone(),
+                    });
+                }
                 steps.push(Step::End(BattleOutcome::Lost));
             }
             } else {
@@ -31948,6 +32145,69 @@ mod tests {
         assert_eq!(slots, vec![1], "and one step, for the mon that survived");
         assert_eq!(b.party[1].hp, party[1].max_hp - wounded_bill, "the first standing mon pays");
         assert_eq!(b.party[2].hp, party[2].max_hp, "no second bill");
+    }
+
+    /// `tryfaintmon_spikes`'s walk can run the whole party dry when every
+    /// standing mon sits on a bill it cannot pay. The last walker is a walker
+    /// like any other — `BattleScript_SpikesOnFaintedBattler` runs the hurt
+    /// line and `tryfaintmon` for it too
+    /// (data/battle_scripts_1.s:3371-3390) — so the loss that ends that battle
+    /// still prints both, in that order, for the last mon the spikes took.
+    #[test]
+    fn spikes_bill_wiping_the_party_announces_its_last_walker() {
+        let d = dex();
+        let c = chart();
+        let party = vec![
+            Mon::new(&d, "SNORLAX", 30, &["MEMENTO"]),
+            Mon::new(&d, "RATTATA", 20, &["TACKLE"]),
+            Mon::new(&d, "GEODUDE", 10, &["TACKLE"]),
+        ];
+        let first = party[1].display_name();
+        let last = party[2].display_name();
+        let mut b = Battle::new(&d, party.clone(), "PIDGEY", 22, 9);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player.speed = 200;
+        b.enemy_spikes = 3;
+        // Three layers bill a quarter of max HP, and both standing mons sit
+        // exactly on their bill: the walk has nobody left to stop at.
+        b.party[1].hp = (party[1].max_hp / 4).max(1);
+        b.party[2].hp = (party[2].max_hp / 4).max(1);
+        let steps = b.plan_turn(&d, &c, "MEMENTO");
+        assert_eq!(b.party[1].hp, 0, "the first standing mon dies on its bill");
+        assert_eq!(b.party[2].hp, 0, "and the last one as well");
+        let bills: Vec<&str> = steps
+            .iter()
+            .filter_map(|s| match s {
+                Step::ShowText(t) => t.strip_suffix(" is hurt by SPIKES!"),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(bills, vec![first, last], "both walkers pay, in walk order");
+        assert!(
+            !steps.iter().any(|s| matches!(s, Step::AutoSwitchBackup { .. })),
+            "no standing mon is left to send out"
+        );
+        let lost = steps
+            .iter()
+            .position(|s| matches!(s, Step::End(BattleOutcome::Lost)))
+            .expect("the wipe ends the battle");
+        // The last walker's own beat — hurt line, then its `tryfaintmon` —
+        // lands before that loss instead of being dropped with the send-out.
+        assert_walker_faints_where_it_drops(&steps, last, party[2].species.as_str(), lost);
+        assert!(
+            matches!(steps.get(lost - 1), Some(Step::FaintNamed { is_player: true, .. })),
+            "its faint is the step right before the loss"
+        );
+        assert_eq!(
+            steps
+                .iter()
+                .filter(|s| matches!(s, Step::FaintNamed { is_player: true, .. }))
+                .count(),
+            2,
+            "both walkers are announced on the player's side"
+        );
     }
 
     /// A battle with `move` in the lead's first slot, ready to be driven from
