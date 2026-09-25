@@ -715,26 +715,25 @@ impl AudioOut {
 mod tests {
     use super::*;
 
-    /// M747 — the 8-bit rungs: a song the size cap made step below the 16-bit
-    /// top rung keeps 8 bits at twice the rate, and the decoder reads that
-    /// unsigned-byte payload the same way the table does (`(b - 128) << 8`).
-    /// Nothing about it is special-cased per song: the WAV header says which.
+    /// M747's 8-bit rungs gave way to M800's BFP codec, but the point stands:
+    /// a song the size cap pushed off the 16-bit top rung decodes from the
+    /// payload its *header* names — nothing is special-cased per song.
     #[test]
-    fn an_eight_bit_music_asset_decodes_as_the_table_reads_it() {
-        let eight_bit = firered_data::sfx::music_loops()
+    fn a_capped_music_asset_decodes_as_the_table_reads_it() {
+        let capped = firered_data::sfx::music_loops()
             .iter()
-            .find(|m| m.bits == 8)
-            .expect("the capped songs are on the 8-bit rungs");
+            .find(|m| m.bits == 6)
+            .expect("the capped songs are on the BFP rung");
         assert!(
-            eight_bit.rate >= 4000,
+            capped.rate >= 4000,
             "{} is at {} Hz",
-            eight_bit.label,
-            eight_bit.rate
+            capped.label,
+            capped.rate
         );
-        let pcm = firered_data::sfx::music_wav(&eight_bit.label).expect("its own asset");
+        let pcm = firered_data::sfx::music_wav(&capped.label).expect("its own asset");
         let decoded = decode(pcm).expect("the decoder takes it");
         let table = firered_data::sfx::parse_wav(pcm).expect("the header parses");
-        assert_eq!(table.bits, 8, "the header says how deep it is");
+        assert_eq!(table.bits, 6, "the header says how deep it is");
         assert_eq!(
             decoded.len(),
             table.samples as usize * table.channels as usize,
