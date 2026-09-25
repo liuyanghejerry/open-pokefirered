@@ -2477,6 +2477,11 @@ struct Npc {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum NpcMovement {
     Fixed,
+    /// Stand still and turn to a random facing on its own dock
+    /// (`MovementType_LookAround`, src/event_object_movement.c:3017-3066): the
+    /// object draws `gStandardDirections[Random() & 3]` for the pose and
+    /// `gMovementDelaysMedium[Random() & 3]` frames for the dock after it —
+    /// off the objects' own stream (`FireRedGame::npc_rng`).
     LookAround,
     WanderAround,
     WanderVertical,
@@ -12798,6 +12803,12 @@ pub struct FireRedGame {
     /// Rolled from a dedicated stream so the shared encounter stream
     /// stays byte-identical.
     pub trainer_id: u32,
+    /// The object events' own `Random()` draws — `MovementType_LookAround`'s
+    /// facing and its `gMovementDelaysMedium` dock (src/event_object_movement.c:
+    /// 3017-3066). The ROM spends the *one* `gRngValue` on these, but the port
+    /// keeps them off the shared stream for the same reason `trainer_id` has
+    /// its own: the battle scenes' draws are frame-count sensitive (M509).
+    npc_rng: EncounterRng,
     /// Behavior of the tile the player last stood on (for the grass-entering gate).
     last_behavior: u16,
     /// The player's party (fixed starter for this core loop).
@@ -13622,6 +13633,7 @@ impl FireRedGame {
                     | (t.next(256) as u32) << 16
                     | (t.next(256) as u32) << 24
             },
+            npc_rng: EncounterRng::new(0x9E37_79B9),
             last_behavior: 0,
             party: Vec::new(), // empty until Oak's starter (decomp ZeroPlayerPartyMons)
             bag: firered_data::Bag::default(), // ClearBag — no items at NEW GAME
@@ -30927,6 +30939,15 @@ money: 3000,
         }
     }
 
+    /// `gStandardDirections` (data/object_events/movement_type_func_tables.h:
+    /// 183): the facings a `MovementType_LookAround` object draws its next pose
+    /// from.
+    const LOOK_AROUND_DIRECTIONS: [Direction; 4] =
+        [Direction::Down, Direction::Up, Direction::Left, Direction::Right];
+    /// `gMovementDelaysMedium` (src/event_object_movement.c:679): the dock a
+    /// look-around object waits between two turns — 32/64/96/128 frames.
+    const LOOK_AROUND_DELAYS: [u32; 4] = [32, 64, 96, 128];
+
     fn tick_npcs(&mut self) {
         let (ptx, pty) = self.actor.tile();
         // `lock`/`lockall` freeze the objects they name (`LockObjectEvent`):
@@ -31018,9 +31039,24 @@ money: 3000,
                 NpcMovement::WanderVertical => Direction::Down,
                 NpcMovement::WanderHorizontal if (i as u32 + 1) % 2 == 0 => Direction::Left,
                 NpcMovement::WanderHorizontal => Direction::Right,
+                // `MovementType_LookAround` (src/event_object_movement.c:
+                // 3017-3066): Step4 turns the object to
+                // `directions[Random() & 3]` over `gStandardDirections`
+                // (data/object_events/movement_type_func_tables.h:183) and Step2
+                // docks it `gMovementDelaysMedium[Random() & 3]` frames
+                // (`{32, 64, 96, 128}`, :679, used at :3037) before the next
+                // turn. The turn is the `MOVEMENT_ACTION_FACE_*` pair
+                // (`{MovementAction_FaceX_Step0, MovementAction_PauseSpriteAnim}`,
+                // movement_action_func_tables.h:638-656): it only sets the
+                // direction and its still frame (`FaceDirection`, :5276-5283),
+                // so one tick can carry both — turn, then dock (`cooldown`; the
+                // spawn cooldown stands in for the ROM's first dock).
                 NpcMovement::LookAround => {
-                    let k = (i as u32) % 4;
-                    npc.set_facing([Direction::Down, Direction::Up, Direction::Left, Direction::Right][k as usize]);
+                    let k = self.npc_rng.next(4) as usize;
+                    npc.set_facing(Self::LOOK_AROUND_DIRECTIONS[k]);
+                    // Step2's own draw, waited out by `WaitForMovementDelay`.
+                    let k = self.npc_rng.next(4) as usize;
+                    npc.cooldown = Self::LOOK_AROUND_DELAYS[k];
                     continue; // just turn this tick
                 }
                 // `MovementType_Face*And*`: stand still and turn to the next
@@ -66465,6 +66501,35 @@ mod tests {
         assert_eq!(loaded.map.name(), "Route1");
         assert_eq!(loaded.actor.tile(), (13, 7));
         let _ = std::fs::remove_file(path);
+    }
+
+    /// `MovementType_LookAround_Step4/Step2` (src/event_object_movement.c:
+    /// 3017-3066): a look-around object turns to
+    /// `gStandardDirections[Random() & 3]` and docks for
+    /// `gMovementDelaysMedium[Random() & 3]` frames. Both draws come off the
+    /// objects' own stream (`npc_rng`), so the shared encounter/battle stream
+    /// keeps its draw count.
+    #[test]
+    fn look_around_objects_turn_on_their_own_stream() {
+        // The Pokémon Center's boy at (4, 7) — `MOVEMENT_TYPE_LOOK_AROUND`,
+        // data/maps/ViridianCity_PokemonCenter_1F/map.json — is the map's only
+        // look-around object, so the stream's first two draws are his.
+        let mut g = game_on("ViridianCity_PokemonCenter_1F", 11, 2);
+        let boy = g.npcs.iter().position(|n| n.tile() == (4, 7)).expect("the lobby's boy");
+        let shared_before = g.rng.calls();
+        // The two draws the turn spends, `Random()`'s own LCG
+        // (src/random.c: state * 0x41C64E6D + 0x6073, high half): Step4's
+        // facing, then Step2's dock.
+        let s1 = g.npc_rng.state().wrapping_mul(0x41C6_4E6D).wrapping_add(0x6073);
+        let s2 = s1.wrapping_mul(0x41C6_4E6D).wrapping_add(0x6073);
+        let want_facing = FireRedGame::LOOK_AROUND_DIRECTIONS[((s1 >> 16) % 4) as usize];
+        let want_dock = FireRedGame::LOOK_AROUND_DELAYS[((s2 >> 16) % 4) as usize];
+        // The spawn cooldown is `(x * 7 + y * 13) % 24 + 4` = 27 frames here:
+        // 27 frames of counting down and the boy's own first turn on the 28th.
+        idle_frames(&mut g, 28);
+        assert_eq!(g.npcs[boy].facing, want_facing, "the drawn facing (Step4)");
+        assert_eq!(g.npcs[boy].cooldown, want_dock, "the drawn dock (Step2)");
+        assert_eq!(g.rng.calls(), shared_before, "the draw is off the shared stream");
     }
 
     #[test]

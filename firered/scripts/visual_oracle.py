@@ -347,17 +347,18 @@ PC_STORAGE_FRAMES = 480
 # the one the three storage scenes drive (below, minus the press that enters
 # the boxes) — five presses land on the menu, the sixth opens the box screen.
 #
-# `PC_MENU_PRE_WAIT` parks the ROM's *wandering poses*: the Viridian Center's
-# LOOK_AROUND boy (4, 7) is on screen in the bottom-left corner, and the ROM
-# re-poses him — `MovementType_LookAround_Step4` picks a direction with
-# `directions[Random() & 3]` every `gMovementDelaysMedium[Random() & 3]`
-# frames — while this port's own stand-in holds one direction per object
-# (`NpcMovement::LookAround`, index % 4).  The `lockall` in `EventScript_PC`
-# freezes the objects at the first A press, so the wait before it decides
-# which pose is frozen into the frame; 420 lands on the one the port models
-# (measured: 0-200 frames there give a 66 px corner, 380-500 frames 0 px, and
-# 540 the next pose).  The port side's own look-around objects never re-pose,
-# so the two sides agree from then on.
+# `PC_MENU_PRE_WAIT` parks the ROM's own look-around draw: the Viridian
+# Center's LOOK_AROUND boy (4, 7) is on screen in the bottom-left corner, and
+# the ROM re-poses him — `MovementType_LookAround_Step4` picks a direction
+# with `directions[Random() & 3]` every `gMovementDelaysMedium[Random() & 3]`
+# frames (src/event_object_movement.c:3017-3066) — so this many idle frames
+# before the first A decide which *draw* the `lockall` in `EventScript_PC`
+# freezes into the frame (the M889 measurement of this wait was live: 0-200
+# frames there gave a 66 px corner against the port's then-fixed stand-in,
+# 380-500 another draw).  The port re-poses its own objects the same way, off
+# its own stream, so the two sides' draws have no reason to agree — the boy's
+# cell is an exclusion band in the four scenes driven from here (see
+# SCENE_EXCLUDE).
 PC_MENU_SCENE = "pc_storage_menu"
 PC_MENU_DEPOSIT_SCENE = "pc_storage_menu_deposit"
 PC_MENU_A_PRESSES = 5
@@ -912,9 +913,48 @@ SCENE_EXCLUDE = {"intro_pause": [
     # RNG-driven on both sides. The band is its 3x3-tile range plus the
     # sprite's own 16x32 box.
     (16, 32, 64, 80),
+    # …and the lobby's boy at (4, 7) is a `MOVEMENT_TYPE_LOOK_AROUND` object:
+    # `MovementType_LookAround_Step4` gives him a facing from
+    # `gStandardDirections[Random() & 3]` and Step2 docks him
+    # `gMovementDelaysMedium[Random() & 3]` frames before the next one
+    # (src/event_object_movement.c:3017-3066). The port draws its own two
+    # values, so his pose matches this savestate only by luck. The band is his
+    # sprite's 16x32 box at (4, 7) on this camera.
+    (64, 104, 80, 136),
 ], "pallet_outdoor": [
     # the wandering NPC's box (its frame is RNG-driven on both sides)
     (32, 96, 112, 160),
+], "starter_yesno": [
+    # The lab's Aide2 at (11, 10) (`MOVEMENT_TYPE_LOOK_AROUND`,
+    # data/maps/PalletTown_ProfessorOaksLab/map.json) stands under Oak's
+    # question, and the ROM gives him a new facing every dock:
+    # `MovementType_LookAround_Step4` draws it with `directions[Random() & 3]`
+    # over `gStandardDirections` and Step2 docks him for
+    # `gMovementDelaysMedium[Random() & 3]` frames — 32/64/96/128 —
+    # (src/event_object_movement.c:3017-3066). The port draws the same two
+    # values from its own stream, so no deterministic run can match this
+    # savestate's own draw by anything but luck: the band is his cell, the
+    # sprite's 16x32 box at (11, 10) on this camera (screen x 128..144, top
+    # row 136 — only its lower part is on screen). Everything else in the
+    # scene — the ball's picture, Oak's question, the YES/NO window, the
+    # other objects — gates at 0 px.
+    (128, 136, 144, 160),
+], PC_BOOT_SCENE: [
+    # The Pokémon Center's corner boy again (4, 7), this time at the screen's
+    # bottom-left edge with only the top of his head on screen — and frozen
+    # into the frame by `EventScript_PC`'s `lockall` at the first A, i.e. on
+    # whichever `Random() & 3` draw the ROM's own clock had reached by then
+    # (see `PC_MENU_PRE_WAIT` and the `pokecenter` band). The port's draw is
+    # its own, so the band is his sprite's 16x32 box (its visible part
+    # 136..160); everything else — the boot line, the box, the field —
+    # gates.
+    (0, 136, 16, 160),
+], PC_SELECT_SCENE: [
+    (0, 136, 16, 160),  # the corner boy's cell — see PC_BOOT_SCENE's band
+], PC_MENU_SCENE: [
+    (0, 136, 16, 160),  # the corner boy's cell — see PC_BOOT_SCENE's band
+], PC_MENU_DEPOSIT_SCENE: [
+    (0, 136, 16, 160),  # the corner boy's cell — see PC_BOOT_SCENE's band
 ], "summary_flip": [
     # The EXP bar's own band while it slides in: the ROM lands its fill's
     # right half one frame after the bar's caps (docs/regression-m465), which
@@ -1975,8 +2015,9 @@ def rom_pc_storage_menu_scene_lines(state, png, deposit=False):
     rows over the map — the sixth press is the one that enters the boxes.
 
     `PC_MENU_PRE_WAIT` idle frames sit between the walk and the first A: they
-    park the corner boy's look-around pose, which `lockall` freezes at that
-    press (see the constant's note).  `deposit` adds the one DOWN that moves
+    land on a settled look-around pose for the corner boy, which `lockall`
+    freezes at that press (which pose it is, is the ROM's own draw — see the
+    constant's note).  `deposit` adds the one DOWN that moves
     the cursor to DEPOSIT POKéMON — and with it the message box's own line —
     which is the second thing the scene gates."""
     lines = [
@@ -2010,8 +2051,9 @@ def rom_pc_storage_menu_scene_lines(state, png, deposit=False):
 def _pc_terminal_walk_lines(state):
     """The walk every field-terminal scene shares: the Viridian savestate into
     the Pokémon Center, to the terminal at (11, 2) facing it, then
-    `PC_MENU_PRE_WAIT` idle frames that park the corner boy's look-around pose
-    (`lockall` freezes it at the first A)."""
+    `PC_MENU_PRE_WAIT` idle frames that land on a settled look-around pose for
+    the corner boy (`lockall` freezes it at the first A; which pose it is is
+    the ROM's own `Random()` draw)."""
     return [
         "load " + str(state),
         f"wait {SETTLE_FRAMES}",
@@ -2056,8 +2098,8 @@ def rom_pc_selector_scene_lines(state, png):
     POKéDEX, no game-clear, `FLAG_SYS_NOT_SOMEONES_PC` clear, so three rows
     (SOMEONE'S PC / PLAYER's PC / LOG OFF).
 
-    `PC_MENU_PRE_WAIT` parks the corner boy's look-around pose exactly as the
-    storage scenes' drives do (`lockall` freezes it at the first A)."""
+    `PC_MENU_PRE_WAIT` lands on a settled corner-boy look-around pose exactly
+    as the storage scenes' drives do (`lockall` freezes it at the first A)."""
     return _pc_terminal_walk_lines(state) + [
         *[
             x
@@ -4385,17 +4427,21 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.step(20)
             g.face("up")
             # Let the corner object take its own pose first: the ROM's
-            # LOOK_AROUND delay (`gMovementDelaysMedium`, 16-64 frames) is what
-            # the port's own spawn cooldown stands in for, and the pose has to
-            # be settled *before* the A — `lockall` freezes it there, and the
-            # frames the ROM takes have the boy turned to the left.  150 frames
-            # is past the longest COOLDOWN the port gives an object
-            # (24 + 47).
+            # LOOK_AROUND delay (`gMovementDelaysMedium`, 32-128 frames) is what
+            # the port's own spawn cooldown plus `cooldown` stand in for, and
+            # the pose has to be settled *before* the A — `lockall` freezes it
+            # there.  150 frames is past the longest COOLDOWN the port gives an
+            # object (24 + 47) and past his first turn.  Which pose that is,
+            # neither side can be asked: `MovementType_LookAround_Step4` draws
+            # it with `directions[Random() & 3]` (src/event_object_movement.c:
+            # 3054-3062) and the port draws its own — so the boy's cell is an
+            # exclusion band in these scenes (see SCENE_EXCLUDE) and all this
+            # drive can still check is that he is there.
             g.step(150)
             require(
-                any(n.get("d") == "left"
-                    for n in (g.st().get("npcs") or []) if n.get("y") == 112),
-                f"{PC_BOOT_SCENE}: the corner boy never took his look-around pose")
+                any(n.get("y") == 112
+                    for n in (g.st().get("npcs") or [])),
+                f"{PC_BOOT_SCENE}: the corner boy is not on the field")
             g.step(6)
             g.tap("a")               # `EventScript_PC`'s own A: the boot line
             require(g.st().get("mode") == "pc"
