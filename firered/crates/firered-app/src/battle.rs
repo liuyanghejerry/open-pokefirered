@@ -24039,6 +24039,40 @@ mod tests {
         assert!(b.player.hp < 110, "enemy's hit landed (100+10-17=93 path)");
     }
 
+    /// The end-turn chain runs in the ROM's `DoBattlerEndTurnEffects` order
+    /// (src/battle_util.c:722-741): **ITEMS1 (LEFTOVERS) comes before
+    /// POISON/BURN**. The order is what decides a mon that would faint: with
+    /// 5/160 HP it heals to 15 and then drops to 0 under the ROM's order, while
+    /// the other way round it would be brought back to 10 by the berry — the
+    /// example docs/analysis pinned when this port's chains were first read.
+    #[test]
+    fn the_end_turn_heals_before_it_poisons() {
+        let mut b = test_battle(42);
+        b.player.max_hp = 160;
+        b.player.hp = 100;
+        b.player.speed = 999;
+        b.player.held_item = Some("LEFTOVERS".into());
+        b.player_status = firered_data::StatusCondition::Poison;
+        b.enemy.hp = b.enemy.max_hp;
+        let steps = b.plan_turn(&dex(), &chart(), "TACKLE");
+        // The heal is a `ShowText`; the poison's own bite is the player's
+        // `Residual` step (its line is built when the step is applied).
+        let heal = steps
+            .iter()
+            .position(|s| matches!(s, Step::ShowText(t) if t.contains("LEFTOVERS")))
+            .expect("a leftovers step");
+        let poison = steps
+            .iter()
+            .position(|s| {
+                matches!(
+                    s,
+                    Step::Residual { is_player: true, status: firered_data::StatusCondition::Poison, .. }
+                )
+            })
+            .expect("a poison step");
+        assert!(heal < poison, "LEFTOVERS before POISON ({heal} < {poison})");
+    }
+
     /// SPEED_BOOST: +1 Speed stage at turn end.
     #[test]
     fn speed_boost_climbs() {

@@ -6331,6 +6331,16 @@ impl DoubleBattle {
             return;
         };
         b.mon.hp = b.mon.hp.saturating_sub(chip);
+        // `BattleScript_PoisonTurnDmg`'s line (src/battle_scripts_1.s, the
+        // single battle's `Step::Residual` prints the same one): the doubles
+        // were chipping in silence.
+        let name = b.mon.display_name().to_string();
+        let noun = match b.status {
+            StatusCondition::Poison => "is hurt by poison!",
+            StatusCondition::Burn => "is hurt by its burn!",
+            _ => "is hurt!",
+        };
+        self.messages.push(format!("{name} {noun}"));
     }
 
     /// ENDTURN_NIGHTMARES: a quarter of max HP while the victim still sleeps.
@@ -10034,6 +10044,35 @@ mod tests325 {
         assert_eq!(b.player[1].mon.held_item, None, "sitrus consumed");
         assert_eq!(b.player[1].last_consumed.as_deref(), Some("SITRUS_BERRY"));
         assert!(b.player[1].mon.hp > ally_hp, "sitrus healed 30");
+        let _ = d;
+    }
+
+    /// …and the doubles keep the same order (src/battle_util.c:722-741):
+    /// ITEMS1's LEFTOVERS lands before POISON, and the poison's own line is
+    /// printed (BattleScript_PoisonTurnDmg — the doubles used to chip in
+    /// silence).
+    #[test]
+    fn the_doubles_end_turn_heals_before_it_poisons() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.player[0].mon.held_item = Some("LEFTOVERS".into());
+        b.player[0].mon.hp = b.player[0].mon.max_hp - 40;
+        b.player[0].status = firered_data::StatusCondition::Poison;
+        b.player[1] = DoubleBattler::new(strong("GASTLY", &["TACKLE"], 90));
+        b.choose_action(&d, &c, 0, "SCRATCH", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        let heal = b
+            .messages
+            .iter()
+            .position(|m| m.contains("LEFTOVERS"))
+            .unwrap_or_else(|| panic!("no leftovers line: {:?}", b.messages));
+        let poison = b
+            .messages
+            .iter()
+            .position(|m| m.contains("hurt by poison"))
+            .unwrap_or_else(|| panic!("no poison line: {:?}", b.messages));
+        assert!(heal < poison, "LEFTOVERS before POISON: {:?}", b.messages);
         let _ = d;
     }
 
