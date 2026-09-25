@@ -1374,7 +1374,28 @@ pub(crate) const SEND_OUT_BALL_SPEED: u32 = 25;
 /// Where the ball lands (the mon's own spot) and pops open
 /// (`SpriteCB_ReleaseMonFromBall`): the ROM's frames have it reach the spot
 /// at t=63 and the release's open frame play from t=67 (docs/regression-m449).
+///
+/// **This is the frame the mon shows on, not the ROM's release frame**: the mon
+/// only becomes visible on the release's *next* frame — `HandleBallAnimEnd`'s
+/// first run clears its `invisible` (src/pokeball.c:846-862) — and the burst's
+/// own task and the mon's climb are both anchored on the release frame itself,
+/// which M971 pinned one frame earlier, at [`SEND_OUT_BALL_OPEN`].
 pub(crate) const SEND_OUT_RELEASE: u32 = 80;
+/// The ROM's own release frame: `SpriteCB_ReleaseMonFromBall` runs the ball's
+/// opening anim, `AnimateBallOpenParticles` and `LaunchBallFadeMonTask` in one
+/// callback (src/pokeball.c:763-771), and the mon's own appear-and-climb is
+/// anchored here rather than on the frame the mon shows.
+///
+/// M971 measured it off the ROM's own frames: the mon's first visible frame
+/// carries the accumulator `0x28 + 0x12*2` and `y2 = 14`, i.e. the climb's
+/// counter starts on the release frame itself and the affine accumulator one
+/// step further on (see [`sendout_emergence`] and [`SEND_OUT_EMERGE_LEAD`]) —
+/// so the release is exactly one frame before the mon's first frame, which the
+/// port's own clock calls [`SEND_OUT_RELEASE`]. The burst's own task is
+/// anchored here too, but the ROM's machine holds its sprite layer for one
+/// frame right after it, so the port keeps that call one frame late (see the
+/// call site in `draw`).
+pub(crate) const SEND_OUT_BALL_OPEN: u32 = SEND_OUT_RELEASE - 1;
 /// The wash's *plateau*: M928 counted the ROM's pure-white pixels frame by
 /// frame and they run **f93..f101** (nine frames), which is also where the
 /// silhouette's blend first moves (M930: the two are adjacent).
@@ -1550,9 +1571,17 @@ const FOE_BOX_IN: u32 = 39;
 
 /// The mon's emergence from the ball (`SpriteCB_ReleaseMonFromBall`'s
 /// `BATTLER_AFFINE_EMERGE` plus the 0x1000 y2 climb): `(scale, pixels low)`
-/// for a frame `t` of a throw whose release is at `release`. The ROM starts
-/// the mon at 40/256 of its size sixteen pixels below its place and grows it
-/// 18/256 a frame for twelve frames while it climbs 288/256 px a frame.
+/// for a frame `t` of a throw whose **release** — the ball's own open frame —
+/// is `release`. The ROM starts the mon at 40/256 of its size sixteen pixels
+/// below its place and grows it 18/256 a frame for twelve frames while it
+/// climbs 288/256 px a frame.
+///
+/// (`release` is the ROM's `SpriteCB_ReleaseMonFromBall` frame, src/pokeball.c:
+/// 763-771 — not the frame the mon itself shows on: the climb's `y2` starts
+/// ticking in `HandleBallAnimEnd`, whose first run is the frame after, where it
+/// also clears the mon's `invisible` (`y2 = (0x1000 - 288) >> 8 = 14`, src/
+/// pokeball.c:846-862). `BATTLER_AFFINE_EMERGE`'s accumulator reads one step
+/// further on than this climb — see `SEND_OUT_EMERGE_LEAD`.)
 pub(crate) fn sendout_emergence(t: u32, release: u32) -> Option<(f32, i32)> {
     let f = t.checked_sub(release)?;
     let scale = (40 + 18 * f.min(12)) as f32 / 256.0;
@@ -1670,13 +1699,42 @@ fn ball_throw_pose(
 }
 
 /// `sendout_emergence`'s scale as the affine accumulator's own integer
-/// (`sAffineAnimStates`' `xScale`: `0x28` on the release frame, `+0x12` a
-/// frame for twelve) — the value `ConvertScaleParam` turns into the OAM matrix
-/// `0x10000 / m`.
+/// (`sAffineAnimStates`' `xScale`) — the value `ConvertScaleParam` turns into
+/// the OAM matrix `0x10000 / m`.
+///
+/// `sAffineAnim_Battler_Emerge` (`AFFINEANIMCMD_FRAME(0x28, 0x28, 0, 0)` then
+/// `(0x12, 0x12, 0, 12)`, src/data.c:124-129) puts `0x28` up when the anim
+/// starts and adds `0x12` a frame for twelve — the twelve steps land exactly on
+/// `0x100`. `t = release` is the frame the accumulator holds that opening
+/// `0x28`; the ROM's own frames read one step further on than that (see
+/// [`SEND_OUT_EMERGE_LEAD`]).
 pub(crate) fn sendout_emerge_scale(t: u32, release: u32) -> Option<i32> {
     let f = t.checked_sub(release)?;
     Some(0x28 + 0x12 * f.min(12) as i32)
 }
+
+/// `BATTLER_AFFINE_EMERGE`'s accumulator runs one step **ahead** of the climb
+/// `sendout_emergence` gives (`0x28` where the climb is still at its opening
+/// value), and the ROM's own frames say so directly: on the mon's first visible
+/// frame — the release's next — the accumulator reads `0x28 + 0x12*2`, not
+/// `0x28 + 0x12` (M971: the silhouette fitted against the mon's own art through
+/// the hardware's affine box, pixel-exact on f79..f86 and the only candidate
+/// that fits). The release frame itself is where the extra step comes from:
+/// `SpriteCB_ReleaseMonFromBall` both starts the anim and then runs an
+/// `AnimateSprite` on the mon (src/pokeball.c:824-825), so that frame applies
+/// the opening absolute value *and* the first relative one, while the climb's
+/// own counter only starts on the frame after it (src/pokeball.c:846-862).
+/// The ROM's own sprite table says the two land in that order: a dump of
+/// `gSprites` at the release (a sprite-table probe over mgba's Lua) has the
+/// ball's slot one **below** the mon's — 5 and 6, with the 16 burst particles
+/// from 7 up — so the ball's callback, which starts the anim and calls
+/// `AnimateSprite` once itself, runs before the mon's own pass in that frame.
+///
+/// The single battle's player's send-out reads its scale through this lead; the
+/// foe's own path (and the double battle's copy of it, whose test pins the
+/// un-led curve) is not covered by any captured scene yet, so it is left on
+/// `sendout_emerge_scale` as it is.
+const SEND_OUT_EMERGE_LEAD: u32 = 1;
 
 /// One affine-scaled 64x64 mon picture, sampled the way the hardware does:
 /// with the OAM matrix at `pa = 0x10000 / m` (`ConvertScaleParam`), every screen
@@ -15922,40 +15980,41 @@ for is_player in [true, false] {
         if player_hidden {
             // nothing: the script hid the player's sprite
         } else if let Some(back) = back {
-            // The emergence (`BATTLER_AFFINE_EMERGE`) scales the picture about
-            // its centre while it climbs out of the ball.
-            let emerge = sendout.and_then(|t| sendout_emergence(t, SEND_OUT_RELEASE));
-            let scale = emerge.map(|(s, _)| s).unwrap_or(1.0);
-            let size = ((64.0 * scale) as i32).max(1);
-            let (ox, oy) = match emerge {
-                Some((_, rise)) => (
-                    player_ox + (64 - size) / 2,
-                    player_oy + (64 - size) / 2 + rise,
+            // The emergence (`BATTLER_AFFINE_EMERGE`) is the hardware's own
+            // affine box, drawn the way the foe's side has drawn it since M449
+            // (`blit_affine_mon`): the sprite is a 64x64 picture and the OAM
+            // matrix scales it about the box's centre. The hand-rolled resample
+            // this replaces drew the right scale but read the art half a texel
+            // off — M971's fit of the ROM's silhouette against the mon's own
+            // art is pixel-exact through the box's sampling and not through the
+            // resample's, at every scale of the emergence.
+            let (m, rise) = match sendout {
+                Some(t) => (
+                    sendout_emerge_scale(t + SEND_OUT_EMERGE_LEAD, SEND_OUT_BALL_OPEN)
+                        .unwrap_or(0x100),
+                    sendout_emergence(t, SEND_OUT_BALL_OPEN)
+                        .map(|(_, rise)| rise)
+                        .unwrap_or(0),
                 ),
-                None => (player_ox, player_oy),
+                None => (0x100, 0),
             };
-            for y in 0..size {
-                let sy = (y as f32 / scale) as usize;
-                for x in 0..size {
-                    let sx = (x as f32 / scale) as usize;
-                    let i = ((sy as usize) * 64 + sx as usize) * 4;
-                    let px = &back[i..i + 4];
-                    if px[3] != 0 {
-                        let c = match materialize {
-                            Some(a) => mix_silhouette(px, a),
-                            None => Rgba::new(px[0], px[1], px[2], 255),
-                        };
-                        // The mon pictures are objects: the OBJ half (M862) —
-                        // the player is battler 0, so its picture is OBJ
-                        // palette 16 (M875).
-                        fb.set_pixel(
-                            (ox + x - player_dash_x + player_shake_x) as u32,
-                            (oy + y + player_bob) as u32,
-                            mon_mix(c, 0),
-                        );
-                    }
-                }
-            }
+            let paint = |r: u8, g: u8, b: u8| {
+                let c = match materialize {
+                    Some(a) => mix_silhouette(&[r, g, b, 255], a),
+                    None => Rgba::new(r, g, b, 255),
+                };
+                // The mon pictures are objects: the OBJ half (M862) — the
+                // player is battler 0, so its picture is OBJ palette 16 (M875).
+                mon_mix(c, 0)
+            };
+            blit_affine_mon(
+                fb,
+                player_ox + 32 - player_dash_x + player_shake_x,
+                player_oy + 32 + rise + player_bob,
+                m,
+                back,
+                paint,
+            );
         } else if !show_back_pic {
             if let Some(icon) = icons.icon_for(&self.player.species, self.player.personality) {
                 for y in 0..32i32 {
@@ -16023,6 +16082,25 @@ for is_player in [true, false] {
             // x/y (`AnimateBallOpenParticles(sprite->x, sprite->y - 5, ...)`,
             // src/pokeball.c:759-771), which by then is wherever the walk left
             // it — not the aim point (M970).
+            //
+            // M971 measured the whole burst against the ROM's own pixels and
+            // left the anchor where it is: the ROM's *code* puts the task's
+            // first sprite on the release's own next frame (`AnimateBallOpen
+            // Particles` creates the task in that callback, src/battle_anim_
+            // special.c:1427-1441, and its first run is the frame after —
+            // `RunTasks` comes after `AnimateSprites`, src/battle_main.c:
+            // 1449/1453 — which is where `PokeBallOpenParticleAnimation` makes
+            // particle 0, :1448-1490), one frame earlier than this `+ 1` — but
+            // the ROM's own machine **holds its sprite layer for one frame** at
+            // t=95 (`SEND_OUT_BOX_IN`), and its particles never catch that
+            // frame up: with the earlier anchor the ROM's orange set matches
+            // f87..f93 exactly (0 px) and f94..f118 is 1745 px out; with this
+            // one f87..f93 costs 226 px and f94..f118 is 0. The hold is
+            // measured, not guessed: the ROM's f93 and f94 frames are
+            // byte-identical, and a sprite-table dump (a `sprdump` probe over
+            // mgba's Lua) reads every sprite's x/y, x2/y2 and callbacks
+            // unchanged across that frame while the task-driven healthbox slide
+            // starts on it.
             let ((px, py), _) = ball_throw_pose(
                 SEND_OUT_BALL_FROM,
                 sendout_ball_dest(&self.player.species),
@@ -34314,22 +34392,45 @@ mod tests {
         );
     }
 
-    /// M449: the emergence the ROM's `SpriteCB_ReleaseMonFromBall` starts
+    /// M449/M971: the emergence the ROM's `SpriteCB_ReleaseMonFromBall` starts
     /// (`BATTLER_AFFINE_EMERGE` + the 0x1000 y2 climb): the mon is 40/256 of
     /// its size sixteen pixels below its place at the release, grows 18/256 a
     /// frame for twelve frames and climbs 288/256 px a frame for fourteen.
+    /// M971 anchors this on the ROM's own release frame (`SEND_OUT_BALL_OPEN`,
+    /// the ball's open frame) rather than on the frame the mon shows on: the
+    /// climb's first value is written on the release's *next* frame — the 14 px
+    /// the ROM's own frames carry there — and the accumulator is a step further
+    /// on (see `SEND_OUT_EMERGE_LEAD`).
     #[test]
     fn emergence_grows_and_climbs_like_the_rom() {
-        assert_eq!(sendout_emergence(SEND_OUT_RELEASE - 1, SEND_OUT_RELEASE), None);
-        assert_eq!(sendout_emergence(SEND_OUT_RELEASE, SEND_OUT_RELEASE), Some((40.0 / 256.0, 16)));
-        let (s, rise) = sendout_emergence(SEND_OUT_RELEASE + 6, SEND_OUT_RELEASE).unwrap();
+        assert_eq!(sendout_emergence(SEND_OUT_BALL_OPEN - 1, SEND_OUT_BALL_OPEN), None);
+        assert_eq!(
+            sendout_emergence(SEND_OUT_BALL_OPEN, SEND_OUT_BALL_OPEN),
+            Some((40.0 / 256.0, 16))
+        );
+        assert_eq!(
+            sendout_emergence(SEND_OUT_RELEASE, SEND_OUT_BALL_OPEN),
+            Some((58.0 / 256.0, 14)),
+            "the mon's first visible frame: one climb step in, two affine steps"
+        );
+        assert_eq!(
+            sendout_emerge_scale(SEND_OUT_RELEASE, SEND_OUT_BALL_OPEN),
+            Some(0x3A),
+            "…and the accumulator the release's own frame leaves it at"
+        );
+        assert_eq!(
+            sendout_emerge_scale(SEND_OUT_RELEASE + SEND_OUT_EMERGE_LEAD, SEND_OUT_BALL_OPEN),
+            Some(0x4C),
+            "…one lead further on, which is what the ROM's frames read"
+        );
+        let (s, rise) = sendout_emergence(SEND_OUT_BALL_OPEN + 6, SEND_OUT_BALL_OPEN).unwrap();
         assert!((s - 148.0 / 256.0).abs() < 1e-6, "six frames in ({s})");
         assert!((rise - 9).abs() <= 1, "nine pixels up six frames in ({rise})");
         // Twelve frames of growth then full size; the climb lasts two longer.
-        assert_eq!(sendout_emergence(SEND_OUT_RELEASE + 12, SEND_OUT_RELEASE).unwrap().0, 1.0);
-        assert_eq!(sendout_emergence(SEND_OUT_RELEASE + 12, SEND_OUT_RELEASE).unwrap().1, 2);
-        assert_eq!(sendout_emergence(SEND_OUT_RELEASE + 14, SEND_OUT_RELEASE), Some((1.0, 0)));
-        assert_eq!(sendout_emergence(SEND_OUT_RELEASE + 40, SEND_OUT_RELEASE), Some((1.0, 0)));
+        assert_eq!(sendout_emergence(SEND_OUT_RELEASE + 11, SEND_OUT_BALL_OPEN).unwrap().1, 2);
+        assert_eq!(sendout_emergence(SEND_OUT_RELEASE + 13, SEND_OUT_BALL_OPEN), Some((1.0, 0)));
+        assert_eq!(sendout_emergence(SEND_OUT_RELEASE + 40, SEND_OUT_BALL_OPEN), Some((1.0, 0)));
+        assert_eq!(sendout_emerge_scale(SEND_OUT_RELEASE + 11, SEND_OUT_BALL_OPEN), Some(0x100));
     }
 
     /// M449: the foe's send-out is the ROM's other path
@@ -34578,11 +34679,19 @@ mod tests {
                 b.update(&d, &c, &idle);
             }
         };
-        // The ball is still in the air at t=66 — no silhouette yet (t=67 is
-        // the release, when the ball's own art pops open on the mon's spot).
-        step(&mut b, SEND_OUT_RELEASE - 1);
-        assert_eq!(b.sendout_t, Some(SEND_OUT_RELEASE));
+        // The ball is still in the air at the release — no silhouette yet (the
+        // pop's own frame is [`SEND_OUT_BALL_OPEN`]; the mon shows the frame
+        // after it, `HandleBallAnimEnd`'s first run, M971).
+        step(&mut b, SEND_OUT_BALL_OPEN - 1);
+        assert_eq!(b.sendout_t, Some(SEND_OUT_BALL_OPEN));
         assert_eq!(pink(&draw(&mut b)), 0, "nothing rises before the release");
+        step(&mut b, 1);
+        assert_eq!(b.sendout_t, Some(SEND_OUT_RELEASE));
+        assert_ne!(
+            pink(&draw(&mut b)),
+            0,
+            "the mon's first frame is the release's own next one"
+        );
         step(&mut b, 3);
         let small = pink(&draw(&mut b));
         assert!(small > 20, "the mon pokes out of the ball ({small} px)");
