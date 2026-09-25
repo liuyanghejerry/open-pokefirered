@@ -1832,9 +1832,11 @@ pub enum Step {
     },
     /// A mon fainted.
     Faint { enemy_fainted: bool },
-    /// Player's lead fainted but a party backup exists: swap it in
-    /// automatically (FRLG switch-in after a faint).
-    AutoSwitchBackup,
+    /// Player's lead fainted but a party backup exists: swap `slot` in
+    /// automatically (FRLG switch-in after a faint). The slot is the plan's
+    /// pick, so the send-out is the mon the plan already billed for SPIKES
+    /// (M945); the display no longer derives one of its own.
+    AutoSwitchBackup { slot: usize },
     /// Plain message line.
     ShowText(String),
     /// A two-row message page — the ROM's `printstring` of a string that
@@ -5435,9 +5437,18 @@ impl Battle {
                 };
                 self.queue_cry(&species, firered_data::cries::CryMode::Faint, if enemy_fainted { 25 } else { -25 });
             }
-            Step::AutoSwitchBackup => {
-                // Sync the fallen lead, then send out the first healthy mon.
-                let i = self.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1);
+            Step::AutoSwitchBackup { slot } => {
+                // Sync the fallen lead, then send out the plan's own pick (M945:
+                // `Cmd_switchineffects` bills the mon it sends out). A stale slot
+                // — out of range, or a mon the plan's own SPIKES bill took down —
+                // falls back to the previous rule, the first healthy mon after
+                // the lead; the ROM's `tryfaintmon_spikes` cascade, which would
+                // faint that mon and pick again, is not modelled.
+                let i = if self.party.get(*slot).map_or(false, |m| m.hp > 0) {
+                    Some(*slot)
+                } else {
+                    self.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1)
+                };
                 if let Some(i) = i {
                     // NATURAL_CURE: the outgoing mon sheds its status.
                     if self.party[0].ability.as_deref() == Some("NATURAL_CURE") {
@@ -8604,8 +8615,8 @@ impl Battle {
                 )));
                 if hp == 0 {
                     out.push(Step::Faint { enemy_fainted: false });
-                    if self.party.iter().skip(1).any(|m| m.hp > 0) {
-                        out.push(Step::AutoSwitchBackup);
+                    if let Some(i) = self.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1) {
+                        out.push(Step::AutoSwitchBackup { slot: i });
                     } else {
                         out.push(Step::End(BattleOutcome::Lost));
                     }
@@ -10091,8 +10102,8 @@ impl Battle {
                                 b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
                                 spikes_hurt = Some(b.party[i].display_name().to_string());
                             }
+                            steps.push(Step::AutoSwitchBackup { slot: i });
                         }
-                        steps.push(Step::AutoSwitchBackup);
                         if let Some(name) = spikes_hurt {
                             steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
                         }
@@ -10955,8 +10966,8 @@ impl Battle {
                                             b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
                                             spikes_hurt = Some(b.party[i].display_name().to_string());
                                         }
+                                        steps.push(Step::AutoSwitchBackup { slot: i });
                                     }
-                                    steps.push(Step::AutoSwitchBackup);
                                     if let Some(name) = spikes_hurt {
                                         steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
                                     }
@@ -11009,8 +11020,8 @@ impl Battle {
                                             b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
                                             spikes_hurt = Some(b.party[i].display_name().to_string());
                                         }
+                                        steps.push(Step::AutoSwitchBackup { slot: i });
                                     }
-                                    steps.push(Step::AutoSwitchBackup);
                                     if let Some(name) = spikes_hurt {
                                         steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
                                     }
@@ -11250,8 +11261,8 @@ impl Battle {
                                                 b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
                                                 spikes_hurt = Some(b.party[i].display_name().to_string());
                                             }
+                                            steps.push(Step::AutoSwitchBackup { slot: i });
                                         }
-                                        steps.push(Step::AutoSwitchBackup);
                                         if let Some(name) = spikes_hurt {
                                             steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
                                         }
@@ -12082,8 +12093,8 @@ impl Battle {
                                     b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
                                     spikes_hurt = Some(b.party[i].display_name().to_string());
                                 }
+                                steps.push(Step::AutoSwitchBackup { slot: i });
                             }
-                            steps.push(Step::AutoSwitchBackup);
                             if let Some(name) = spikes_hurt {
                                 steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
                             }
@@ -12254,8 +12265,8 @@ impl Battle {
                                     b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
                                     spikes_hurt = Some(b.party[i].display_name().to_string());
                                 }
+                                steps.push(Step::AutoSwitchBackup { slot: i });
                             }
-                            steps.push(Step::AutoSwitchBackup);
                             if let Some(name) = spikes_hurt {
                                 steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
                             }
@@ -12308,8 +12319,8 @@ impl Battle {
                                     b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
                                     spikes_hurt = Some(b.party[i].display_name().to_string());
                                 }
+                                steps.push(Step::AutoSwitchBackup { slot: i });
                             }
-                            steps.push(Step::AutoSwitchBackup);
                             if let Some(name) = spikes_hurt {
                                 steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
                             }
@@ -12372,8 +12383,8 @@ impl Battle {
                                         b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
                                         spikes_hurt = Some(b.party[i].display_name().to_string());
                                     }
+                                    steps.push(Step::AutoSwitchBackup { slot: i });
                                 }
-                                steps.push(Step::AutoSwitchBackup);
                                 if let Some(name) = spikes_hurt {
                                     steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
                                 }
@@ -12755,8 +12766,8 @@ if *t > 0 {
                     self.party[i].hp = self.party[i].hp.saturating_sub(dmg);
                     spikes_hurt = Some(self.party[i].display_name().to_string());
                 }
+                steps.push(Step::AutoSwitchBackup { slot: i });
             }
-            steps.push(Step::AutoSwitchBackup);
             if let Some(name) = spikes_hurt {
                 steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
             }
@@ -24252,7 +24263,7 @@ mod tests {
         b.party[0].hp = 0;
         b.cursor = 3;
         b.move_cursor = 2;
-        b.script = vec![Step::AutoSwitchBackup];
+        b.script = vec![Step::AutoSwitchBackup { slot: 1 }];
         b.script_pos = 0;
         b.apply_step_text();
         assert_eq!(b.player.species, "PIDGEY", "the next healthy mon stepped out");
@@ -28657,7 +28668,7 @@ mod tests {
         assert_eq!(b.player.hp, 0, "user faints");
         assert_eq!(b.enemy_stages.attack, -2, "attack -2");
         assert_eq!(b.enemy_stages.sp_atk, -2, "sp atk -2");
-        assert!(steps.iter().any(|s| matches!(s, Step::AutoSwitchBackup)), "backup switch emitted");
+        assert!(steps.iter().any(|s| matches!(s, Step::AutoSwitchBackup { .. })), "backup switch emitted");
     }
 
     /// STOCKPILE/SPIT_UP/SWALLOW: bank up to 3 charges; SPIT_UP deals
@@ -28746,7 +28757,7 @@ mod tests {
         let steps = b.plan_turn(&d, &c, "TACKLE");
         assert!(steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "The foe is trying to take its attacker with it!")), "bond armed");
         assert_eq!(b.player.hp, 0, "attacker dragged down");
-        assert!(steps.iter().any(|s| matches!(s, Step::AutoSwitchBackup)), "backup switch");
+        assert!(steps.iter().any(|s| matches!(s, Step::AutoSwitchBackup { .. })), "backup switch");
     }
 
     /// FOCUS_PUNCH: -3 priority; taking damage this turn loses the focus.
@@ -30663,7 +30674,7 @@ mod tests {
         b.party[0].status = Some(StatusCondition::Poison);
         b.player.hp = 0;
         // Drive the auto-switch script directly (apply-step path).
-        b.script = vec![Step::AutoSwitchBackup];
+        b.script = vec![Step::AutoSwitchBackup { slot: 1 }];
         b.script_pos = 0;
         b.phase = BattlePhase::Resolving { t: 0 };
         let mut input = InputState::new();
@@ -30697,7 +30708,7 @@ mod tests {
             let mut b = Battle::new(&d, party, "RATTATA", 5, 7);
             b.player.hp = 0;
             b.enemy_spikes = spikes;
-            b.script = vec![Step::AutoSwitchBackup];
+            b.script = vec![Step::AutoSwitchBackup { slot: 1 }];
             b.script_pos = 0;
             b.phase = BattlePhase::Resolving { t: 0 };
             let mut input = InputState::new();
@@ -30715,6 +30726,75 @@ mod tests {
         let b = drive(1);
         assert_eq!(b.debug_player_species(), "GROWLITHE", "the backup is out");
         assert_eq!(b.enemy_stages.attack, 0, "and the spikes silence it");
+    }
+
+    /// M945: the plan picks the replacement and bills it, and the step now
+    /// carries that slot — `Cmd_switchineffects` bills the mon it sends out
+    /// (battle_script_commands.c:4961-5000) — so the bill's line and the
+    /// send-out can no longer name different mons. `tryfaintmon_spikes`'s
+    /// cascade stays unmodelled: a replacement the bill kills is not fainted
+    /// and replaced again, so the display falls back to the next standing mon.
+    #[test]
+    fn auto_switch_backup_carries_the_planned_slot() {
+        let d = dex();
+        let c = chart();
+        // The lead sacrifices itself (MEMENTO) with the first standing backup
+        // at 1 HP and a layer of spikes down: the bill takes the plan's pick
+        // to 0 HP.
+        let party = vec![
+            Mon::new(&d, "SNORLAX", 30, &["MEMENTO"]),
+            Mon::new(&d, "RATTATA", 20, &["TACKLE"]),
+            Mon::new(&d, "GEODUDE", 10, &["TACKLE"]),
+        ];
+        let mut b = Battle::new(&d, party.clone(), "PIDGEY", 22, 9);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player.speed = 200;
+        b.enemy_spikes = 1;
+        b.party[1].hp = 1;
+        let steps = b.plan_turn(&d, &c, "MEMENTO");
+        let slot = steps
+            .iter()
+            .find_map(|s| match s {
+                Step::AutoSwitchBackup { slot } => Some(*slot),
+                _ => None,
+            })
+            .expect("the plan pins the backup it picked");
+        let billed = steps
+            .iter()
+            .find_map(|s| match s {
+                Step::ShowText(t) => t.strip_suffix(" is hurt by SPIKES!").map(|n| n.to_string()),
+                _ => None,
+            })
+            .expect("the standing backup pays for the spikes");
+        assert_eq!(slot, 1, "the first standing mon after the lead");
+        assert_eq!(billed, b.party[slot].display_name(), "the bill names the slot the plan pinned");
+        assert_eq!(b.party[slot].hp, 0, "and the bill is what took it down");
+        // Handing that very step to the display: the plan's pick died on its own
+        // bill and the cascade is not modelled, so the guard falls back to the
+        // next standing mon instead of putting a 0 HP mon on the field.
+        b.script = vec![Step::AutoSwitchBackup { slot }];
+        b.script_pos = 0;
+        b.apply_step_text();
+        assert_eq!(b.debug_player_species(), "GEODUDE", "a pick the bill killed falls back");
+        // The display follows the carried slot instead of re-deriving one. The
+        // script here is hand-written (the plan's own rule would pick slot 1):
+        // slot 2 is the one sent out, where the old handler sent RATTATA.
+        let mut b = Battle::new(&d, party.clone(), "PIDGEY", 22, 9);
+        b.party[0].hp = 0;
+        b.script = vec![Step::AutoSwitchBackup { slot: 2 }];
+        b.script_pos = 0;
+        b.apply_step_text();
+        assert_eq!(b.debug_player_species(), "GEODUDE", "the plan's slot is the one sent out");
+        // A slot the party no longer has (a stale step) falls back to the old
+        // rule instead of panicking.
+        let mut b = Battle::new(&d, party, "PIDGEY", 22, 9);
+        b.party[0].hp = 0;
+        b.script = vec![Step::AutoSwitchBackup { slot: 9 }];
+        b.script_pos = 0;
+        b.apply_step_text();
+        assert_eq!(b.debug_player_species(), "RATTATA", "a stale slot falls back");
     }
 
     /// A battle with `move` in the lead's first slot, ready to be driven from
