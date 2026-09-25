@@ -1476,12 +1476,57 @@ const SEND_OUT_BOX_CLEAR: u32 = 155;
 /// alone (the ROM fades *every* palette but the message window's), so the wash
 /// covers the play area's 0..112 rows only.
 const SEND_OUT_DARK_ROWS: u32 = 112;
+/// The first battle's voiceover line: `gText_ForPetesSake`'s opening page
+/// (src/battle_message.c:507), which the ROM's `BATTLE_TYPE_FIRST_BATTLE`
+/// controller puts on its window the frame that window's graphic appears
+/// (`PrintOakText_ForPetesSake` state 1 draws the frame,
+/// `BtlCtrl_DrawVoiceoverMessageFrame`, src/battle_controller_oak_old_man.c:
+/// 2238; state 2 prints this string, :652-653).
+const VOICEOVER_LINES: [&str; 2] = ["OAK: Oh, for Pete's sake…", "So pushy, as always."];
 
 /// Whether the ROM has erased its battle message window yet (M927): from
-/// `SEND_OUT_BOX_CLEAR` the box's rows show the field's standard window, the
-/// line's text is gone and the dark stage covers those rows as well.
+/// `SEND_OUT_BOX_CLEAR` the box's rows show the field's standard window and
+/// the dark stage covers those rows as well. In the **first** battle the field
+/// window is replaced by the voiceover's own (`B_WIN_OAK_OLD_MAN`), which
+/// carries a line from the frame it appears — [`VOICEOVER_LINES`].
 pub(crate) fn intro_box_cleared(sendout_t: Option<u32>, intro: bool) -> bool {
     intro && sendout_t.is_some_and(|t| t >= SEND_OUT_BOX_CLEAR)
+}
+
+/// The first battle's voiceover settles the same *battle-type* question the
+/// ROM's own gate asks: `StartTrainerBattle` sets `BATTLE_TYPE_FIRST_BATTLE`
+/// for a `TRAINER_BATTLE_EARLY_RIVAL` whose flags word carries
+/// `RIVAL_BATTLE_TUTORIAL` (src/battle_setup.c:896-899), and that type is what
+/// hands the battle to the Oak/old-man controller (src/battle_controllers.c:
+/// 101). The lab rival's word is `RIVAL_BATTLE_TUTORIAL` itself
+/// (data/maps/PalletTown_ProfessorOaksLab/scripts.inc:333) while Route 22's is
+/// empty (:61). The port carries that word as `loss_multistring` — 1 when its
+/// bit 0 (`RIVAL_BATTLE_HEAL_AFTER`) is set, else 2 — so 1 is the first
+/// battle's own reading here.
+fn first_battle_voiceover(loss_multistring: u8) -> bool {
+    loss_multistring == 1
+}
+
+/// How much of the voiceover page is on screen `t` send-out frames in.
+///
+/// The line's first character reaches the screen on the same frame as the
+/// window's own graphic (the ROM's `PrintOakText_ForPetesSake` draws the frame
+/// and then puts the string on the window in two consecutive states, :643-653,
+/// and both land together in the frame the port's swap is pinned to), and one
+/// more character follows every `per_char` frames — measured off the ROM's own
+/// frames of this send-out: "O" on f154 (the swap frame, M927's own), "OA" on
+/// f158, "OAK" on f162, "OAK:" on f166, and "OAK: O" on f174, the two beats
+/// between the last two being the invisible space and the "O" after it. The
+/// port's `glyphs_revealed` counts one character per
+/// `per_char` frames *after* its message is set, so this counter starts
+/// `per_char` frames in.
+fn voiceover_revealed(t: u32, per: u32) -> usize {
+    let lines: [String; 2] = [VOICEOVER_LINES[0].into(), VOICEOVER_LINES[1].into()];
+    crate::game::glyphs_revealed(
+        &lines,
+        per + t.saturating_sub(SEND_OUT_BOX_CLEAR),
+        per,
+    )
 }
 
 /// Which of the ROM's eighths a dark-stage pixel keeps — `8` means "not faded
@@ -16508,9 +16553,11 @@ for is_player in [true, false] {
         // Message box (bottom): BG0's frame graphic (textbox.png + .bin), the
         // drop shadow and border rows come straight from the ROM art. From
         // SEND_OUT_BOX_CLEAR the ROM has already erased that window and the
-        // frames carry the *field's* standard window instead (M927), with none
-        // of the line's text on it — and it is not faded: the field window's
-        // palette is the same one the dark stage leaves alone.
+        // frames carry the *field's* standard window instead (M927) — and it is
+        // not faded: the field window's palette is the same one the dark stage
+        // leaves alone. That window is where the first battle's voiceover puts
+        // its line, one character per `per_char` frames from the frame the
+        // graphic shows up on (`VOICEOVER_LINES`).
         if crate::battle::intro_box_cleared(self.sendout_t, matches!(self.phase, BattlePhase::Intro)) {
             crate::game::draw_field_message_frame(fb, false);
             // …with the window's own white field: `DrawDialogueFrame` sits over
@@ -16521,6 +16568,44 @@ for is_player in [true, false] {
             for y in 120..152u32 {
                 for x in 16..224u32 {
                     fb.set_pixel(x, y, Rgba::rgb(255, 255, 255));
+                }
+            }
+            if crate::battle::first_battle_voiceover(self.loss_multistring) {
+                // The voiceover's own window is the field's box at (16,120)
+                // (`sBattleWindowTemplates[B_WIN_OAK_OLD_MAN]`, src/battle_bg.c:
+                // 359-367, palette 7) whose printer pens at its (0, 1)
+                // (sTextOnWindowsInfo_Normal, src/battle_message.c:2690-2701:
+                // x 0, y 1, fgColor 2, shadowColor 3, lineSpacing 1) — the
+                // field palette's own DARK_GRAY/LIGHT_GRAY pair, which the
+                // ROM's "O" pixels read as (99,99,99)/(214,214,206).
+                let ink_c = firered_data::text_codes::text_color_rgb(
+                    firered_data::text_codes::color::DARK_GRAY,
+                );
+                let shadow_c = firered_data::text_codes::text_color_rgb(
+                    firered_data::text_codes::color::LIGHT_GRAY,
+                );
+                let per = self.per_char();
+                let mut budget = self
+                    .sendout_t
+                    .map(|t| crate::battle::voiceover_revealed(t, per))
+                    .unwrap_or(0);
+                for (i, line) in VOICEOVER_LINES.iter().enumerate() {
+                    let chars = line.chars().count();
+                    let shown: String = if budget >= chars {
+                        (*line).into()
+                    } else {
+                        line.chars().take(budget).collect()
+                    };
+                    draw_text_shadow_ls(
+                        fb,
+                        16,
+                        121 + i as i32 * 16,
+                        &shown,
+                        Rgba::new(ink_c[0], ink_c[1], ink_c[2], 255),
+                        Rgba::new(shadow_c[0], shadow_c[1], shadow_c[2], 255),
+                        0,
+                    );
+                    budget = budget.saturating_sub(chars);
                 }
             }
         } else {
@@ -16574,7 +16659,12 @@ for is_player in [true, false] {
         // its cell, one pixel right of the line's last glyph.
         // An empty box has no cursor: the ROM's own registration frames carry
         // the "…data was added to the POKéDEX." line already paged away (M861).
-        if self.message_waits_for_a() && !self.message.is_empty() {
+        // Neither does the window the send-out's tail swaps in: that box is the
+        // voiceover's own and the port's line is not on screen there, so its
+        // cursor must not be either (the ROM's own arrow for that window is the
+        // plain art, not the battle box's dark one — `useAlternateDownArrow =
+        // FALSE`, src/battle_message.c:2768-2771, src/text.c:492-501).
+        if self.message_waits_for_a() && !self.message.is_empty() && !box_cleared {
             let line_idx = self.message.len().saturating_sub(1).min(1);
             let line = self.message.get(line_idx).cloned().unwrap_or_default();
             let mut pen_x = 10;
