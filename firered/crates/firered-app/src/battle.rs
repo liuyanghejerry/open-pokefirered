@@ -16881,23 +16881,34 @@ pub(crate) fn draw_party_tray(fb: &mut FrameBuffer, tray: &PartyTray, is_opponen
     let left = if is_opponent { bar_x + bar_x2 - 32 } else { bar_x + bar_x2 - 96 };
     let art = firered_data::battle_bg::party_summary_bar();
     let w = firered_data::battle_bg::PARTY_SUMMARY_BAR_W as i32;
-    // The bar is **192** px wide, not the sheet's 128: the ROM's Exit table
-    // (and its Enter twin) lays six 32x8 pieces at x = -96, -64, -32, 0, 32, 64
-    // with tile offsets 0, 4, 8, 8, 8, 12 (src/battle_interface.c:276-356), so
-    // the sheet's *third* 32-px chunk is drawn three times and the pips at the
-    // far end stay put while the bar slides out. M970: the port's 128-px strip
-    // leaves a gap at the right end from the moment the bar starts moving.
+    // Which of the ROM's two subsprite tables the bar carries:
+    // `CreatePartyStatusSummarySprites` builds it with
+    // `sStatusSummaryBar_SubspriteTable_Enter` and only
+    // `Task_HidePartyStatusSummary` swaps in the Exit one
+    // (src/battle_interface.c:271-361, :1132, :1298). That task runs
+    // *after* the frame's `AnimateSprites`/`BuildOamBuffer` (`BattleMainCB2`,
+    // src/battle_main.c:1449-1453), so the frame the hide starts still draws
+    // the Enter table and the Exit layout first shows up the frame after —
+    // which is what the ROM's own f000 shows (M972).
+    let exiting = hide_at.is_some_and(|h| tray.t > h);
+    // Enter is one pass over the sheet's 128 px: four 32x8 pieces at x = -96,
+    // -64, -32, 0 with tile offsets 0, 4, 8, 12. Exit is **192** px: six
+    // pieces at x = -96, -64, -32, 0, 32, 64 with tile offsets 0, 4, 8, 8, 8,
+    // 12, so the sheet's *third* 32-px chunk is drawn three times (the pips at
+    // the far end stay put while the bar slides out) and the art closes with
+    // the sheet's last chunk. M970: the port's 128-px strip leaves a gap at
+    // the right end from the moment the bar starts moving.
     // The foe's own bar stays on the sheet's 128: its sprite is the same table
     // H-flipped, and where that mirroring lands the repeated chunks is not
     // pinned by any measured scene yet.
-    let bar_w = if is_opponent { w } else { w * 3 / 2 };
+    let bar_w = if is_opponent || !exiting { w } else { w * 3 / 2 };
     for py in 0..firered_data::battle_bg::PARTY_SUMMARY_BAR_H as i32 {
         for px in 0..bar_w {
             let sx = if is_opponent {
                 w - 1 - px
-            } else if px < 96 {
+            } else if !exiting || px < 96 {
                 px
-            } else if px < 160 {
+            } else if px < 128 {
                 px - 32
             } else {
                 px - 64
@@ -16952,8 +16963,16 @@ pub(crate) fn draw_party_tray(fb: &mut FrameBuffer, tray: &PartyTray, is_opponen
     }
 }
 
-/// One tray pixel with the fade's weight — the ROM blends the sprites toward
-/// the layers below (BLDALPHA weight 16 -> 0 over the hide's 32 frames).
+/// One tray pixel with the fade's weight — the ROM's own OBJ blend: the hide
+/// puts the tray's sprites in `ST_OAM_OBJ_BLEND` under
+/// `BLDALPHA_BLEND(weight, 16 - weight)` (src/battle_interface.c:1266-1274,
+/// :1306-1314) and steps `weight` 16 -> 0 over the hide's 32 frames, so each
+/// pixel is `weight` sixteenths of the sprite over the pixel behind it, with
+/// the *truncating* 8-bit arithmetic on the 5-bit re-expansion of both
+/// operands that the sprite blits use ([`expand5`], [`blend_alpha`]) — M972
+/// solved it out of the ROM's own tray pixels, frame by frame, and the port's
+/// float mix (and its raw `v * 255 / 31` operands) landed one 5-bit step off
+/// wherever the divide fell on a bucket edge.
 fn blend_pixel(fb: &mut FrameBuffer, x: i32, y: i32, c: Rgba, weight: u32) {
     if !(0..SCREEN_W).contains(&x) || !(0..SCREEN_H).contains(&y) {
         return;
@@ -16962,13 +16981,17 @@ fn blend_pixel(fb: &mut FrameBuffer, x: i32, y: i32, c: Rgba, weight: u32) {
         fb.set_pixel(x as u32, y as u32, c);
         return;
     }
-    let alpha = weight as f32 / 16.0;
     let Some(dst) = fb.get_pixel(x as u32, y as u32) else { return };
-    let mix = |s: u8, d: u8| (s as f32 * alpha + d as f32 * (1.0 - alpha)).round().clamp(0.0, 255.0) as u8;
+    let (src, dst) = (expand5(c), expand5(dst));
+    let evb = 16 - weight;
     fb.set_pixel(
         x as u32,
         y as u32,
-        Rgba::rgb(mix(c.r, dst.r), mix(c.g, dst.g), mix(c.b, dst.b)),
+        Rgba::rgb(
+            blend_alpha(src.r, dst.r, weight, evb),
+            blend_alpha(src.g, dst.g, weight, evb),
+            blend_alpha(src.b, dst.b, weight, evb),
+        ),
     );
 }
 
