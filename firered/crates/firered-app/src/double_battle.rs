@@ -6037,7 +6037,10 @@ impl DoubleBattle {
     /// which covers the whole side in a double battle.
     fn ent_side_timers(&mut self) {
         for side in 0..2 {
-            let whose = if side == 0 { "Your team" } else { "The foe's team" };
+            // STRINGID_PKMNSXWOREOFF = "{B_ATK_PREFIX1}'s {B_BUFF1} wore off!"
+            // (src/battle_message.c:158) — the side, not the whole team; the
+            // port used to say "Your team".
+            let whose = if side == 0 { "Your" } else { "The foe's" };
             if self.reflect[side] > 0 {
                 self.reflect[side] -= 1;
                 if self.reflect[side] == 0 {
@@ -6059,7 +6062,12 @@ impl DoubleBattle {
             if self.safeguard[side] > 0 {
                 self.safeguard[side] -= 1;
                 if self.safeguard[side] == 0 {
-                    self.messages.push(format!("{whose} SAFEGUARD wore off!"));
+                    // BattleScript_SafeguardEnds → STRINGID_PKMNSAFEGUARDEXPIRED
+                    // = "{B_ATK_PREFIX3}'s party is no longer protected by
+                    // SAFEGUARD!" (src/battle_message.c:132).
+                    self.messages.push(format!(
+                        "{whose} party is no longer protected by SAFEGUARD!"
+                    ));
                 }
             }
         }
@@ -6120,13 +6128,22 @@ impl DoubleBattle {
                 });
                 (immune, (b.mon.max_hp / 16).max(1), b.mon.display_name().to_string())
             };
-            let _ = immune;
+            // `Cmd_weatherdamage`'s type gate (battle_script_commands.c:
+            // 7227-7262): the port computed the immunity and then threw the
+            // answer away, so a GRAVELER lost 1/16 a turn to a sandstorm (and
+            // an ICE mon to a hail) with a line the ROM never prints.
+            if immune {
+                continue;
+            }
             let b = self.battler_mut(side, slot);
             b.mon.hp = b.mon.hp.saturating_sub(chip);
-            self.messages.push(format!(
-                "{name} is buffeted by the {}!",
-                if hail { "hail" } else { "sandstorm" }
-            ));
+            // STRINGID_PKMNBUFFETEDBYSANDSTORM / STRINGID_PKMNPELTEDBYHAIL
+            // (src/battle_message.c:156-157).
+            self.messages.push(if hail {
+                format!("{name} is pelted by HAIL!")
+            } else {
+                format!("{name} is buffeted by the sandstorm!")
+            });
         }
     }
 
@@ -6143,6 +6160,7 @@ impl DoubleBattle {
         self.ent_ingrain(side, slot); // ENDTURN_INGRAIN
         self.ent_rain_dish(side, slot); // ENDTURN_ABILITIES
         self.ent_shed_skin(side, slot); // ENDTURN_ABILITIES
+        self.ent_speed_boost(side, slot); // ENDTURN_ABILITIES
         self.ent_leftovers(side, slot); // ENDTURN_ITEMS1
         self.ent_items(side, slot, false); // ENDTURN_ITEMS1
         self.ent_leech_seed(side, slot); // ENDTURN_LEECH_SEED
@@ -6210,6 +6228,27 @@ impl DoubleBattle {
         b.toxic = 0;
         let name = b.mon.display_name().to_string();
         self.messages.push(format!("{name} shed its skin!"));
+    }
+
+    /// ENDTURN_ABILITIES — SPEED_BOOST (battle_util.c:1857-1867, script
+    /// `BattleScript_SpeedBoostActivates`): one stage per turn while the
+    /// holder is below the cap. The doubles had no arm for it at all, so a
+    /// NINJASK stayed one stage behind the same mon in singles.
+    fn ent_speed_boost(&mut self, side: Side, slot: usize) {
+        let name = {
+            let b = self.battler(side, slot);
+            if b.mon.ability.as_deref() != Some("SPEED_BOOST") {
+                return;
+            }
+            b.mon.display_name().to_string()
+        };
+        if self
+            .battler_mut(side, slot)
+            .stages
+            .modify(StatKind::Speed, 1)
+        {
+            self.messages.push(format!("{name}'s SPEED rose!"));
+        }
     }
 
     /// ENDTURN_ITEMS1 — LEFTOVERS.
@@ -6284,27 +6323,36 @@ impl DoubleBattle {
     /// 1/8 of its max HP to the battler that planted the seed — a specific
     /// foe in a double battle, not a side.
     fn ent_leech_seed(&mut self, side: Side, slot: usize) {
-        let (seeded, hp, max) = {
+        let (seeded, hp) = {
             let b = self.battler(side, slot);
-            (b.seeded, b.mon.hp, b.mon.max_hp)
+            (b.seeded, b.mon.hp)
         };
         if !seeded || hp == 0 {
             return;
         }
-        let drain = (max / 8).max(1);
-        let name = self.battler(side, slot).mon.display_name().to_string();
+        // The ROM gates the whole drain on the receiver still standing
+        // (`gBattleMons[gStatuses3[gActiveBattler] & STATUS3_LEECHSEED_BATTLER]
+        // .hp != 0`, battle_util.c:789-793): a felled planter neither saps
+        // nor heals, while the port used to chip and print anyway.
+        let seeder = (0..4).find_map(|i| {
+            let (s2, sl2) = if i < 2 { (Side::Player, i) } else { (Side::Enemy, i - 2) };
+            let b = self.battler(s2, sl2);
+            (b.alive() && b.leech_target == Some((side, slot))).then_some((s2, sl2))
+        });
+        let Some((s2, sl2)) = seeder else {
+            return;
+        };
+        let (drain, name) = {
+            let b = self.battler(side, slot);
+            ((b.mon.max_hp / 8).max(1), b.mon.display_name().to_string())
+        };
         {
             let b = self.battler_mut(side, slot);
             b.mon.hp = b.mon.hp.saturating_sub(drain);
         }
         self.messages
             .push(format!("{name}'s health was sapped by LEECH SEED!"));
-        let seeder = (0..4).find_map(|i| {
-            let (s2, sl2) = if i < 2 { (Side::Player, i) } else { (Side::Enemy, i - 2) };
-            let b = self.battler(s2, sl2);
-            (b.alive() && b.leech_target == Some((side, slot))).then_some((s2, sl2))
-        });
-        if let Some((s2, sl2)) = seeder {
+        {
             let b = self.battler_mut(s2, sl2);
             b.mon.hp = (b.mon.hp + drain).min(b.mon.max_hp);
         }
@@ -11551,6 +11599,107 @@ mod tests354 {
         );
     }
 
+    /// `Cmd_weatherdamage`'s type gate (battle_script_commands.c:7227-7262):
+    /// GRAVELER (rock/ground) takes neither the sandstorm's chip nor its line,
+    /// and LAPRAS (ice) takes nothing from the hail. The doubles used to
+    /// compute `immune` and then throw the answer away, so every type was
+    /// chipped.
+    #[test]
+    fn the_weather_spares_its_immune_types() {
+        let d = dex();
+        let c = chart();
+        let quiet = |b: &mut DoubleBattle, lead: &str, move_name: &str| {
+            b.player[0] = DoubleBattler::new(strong(lead, &[move_name], 200));
+            b.player[1] = DoubleBattler::new(strong("SQUIRTLE", &["SPLASH"], 90));
+            b.enemy[0] = DoubleBattler::new(strong("MEOWTH", &["SPLASH"], 10));
+            b.enemy[1] = DoubleBattler::new(strong("RATTATA", &["SPLASH"], 20));
+        };
+        // Sandstorm: the rock/ground lead is spared, the rest chip to 375.
+        let mut b = session(6, &["SANDSTORM"], "MEOWTH");
+        quiet(&mut b, "GRAVELER", "SANDSTORM");
+        b.choose_action(&d, &c, 0, "SANDSTORM", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(b.weather, 3, "sandstorm");
+        assert_eq!(b.player[0].mon.hp, 400, "GRAVELER is spared");
+        assert_eq!(b.player[1].mon.hp, 375, "SQUIRTLE is not (400 - 400/16)");
+        assert_eq!(b.enemy[0].mon.hp, 375, "MEOWTH is not");
+        let buffeted: Vec<&String> = b
+            .messages
+            .iter()
+            .filter(|m| m.contains("is buffeted by the sandstorm!"))
+            .collect();
+        assert!(buffeted.iter().any(|m| m.contains("MEOWTH")), "{buffeted:?}");
+        assert!(
+            buffeted.iter().all(|m| !m.contains("GRAVELER")),
+            "and gets no line: {buffeted:?}"
+        );
+
+        // Hail: the ice type is the one that is spared.
+        let mut b = session(6, &["HAIL"], "MEOWTH");
+        quiet(&mut b, "LAPRAS", "HAIL");
+        b.choose_action(&d, &c, 0, "HAIL", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(b.weather, 4, "hail");
+        assert_eq!(b.player[0].mon.hp, 400, "LAPRAS is spared");
+        assert_eq!(b.player[1].mon.hp, 375, "SQUIRTLE is pelted");
+        assert!(
+            b.messages.iter().any(|m| m.contains("is pelted by HAIL!")),
+            "STRINGID_PKMNPELTEDBYHAIL: {:?}",
+            b.messages
+        );
+    }
+
+    /// ENDTURN_ABILITIES — SPEED_BOOST (battle_util.c:1857-1867): the doubles
+    /// had no arm for it at all, so a NINJASK stayed one stage behind the same
+    /// mon in singles.
+    #[test]
+    fn speed_boost_climbs_in_doubles() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(7, &["SPLASH"], "MEOWTH");
+        b.player[0] = DoubleBattler::new(strong("NINJASK", &["SPLASH"], 200));
+        b.player[0].mon.ability = Some("SPEED_BOOST".into());
+        b.player[1] = DoubleBattler::new(strong("SQUIRTLE", &["SPLASH"], 90));
+        b.enemy[0] = DoubleBattler::new(strong("MEOWTH", &["SPLASH"], 10));
+        b.enemy[1] = DoubleBattler::new(strong("RATTATA", &["SPLASH"], 20));
+        b.choose_action(&d, &c, 0, "SPLASH", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(b.player[0].stages.speed, 1, "one stage after the turn");
+        assert_eq!(b.enemy[0].stages.speed, 0, "and only the holder");
+        assert!(
+            b.messages
+                .iter()
+                .any(|m| m.contains("NINJASK's SPEED rose!")),
+            "{:?}",
+            b.messages
+        );
+    }
+
+    /// battle_util.c:789-793: the drain needs the receiver (the planter) on
+    /// its feet — from a corpse the doubles used to chip *and* print.
+    #[test]
+    fn a_felled_planter_does_not_sap() {
+        let d = dex();
+        let mut b = session(8, &["SPLASH"], "MEOWTH");
+        b.player[0].seeded = true;
+        b.player[0].mon.hp = 200;
+        b.enemy[0].leech_target = Some((Side::Player, 0));
+        b.enemy[0].mon.hp = 0;
+        b.ent_leech_seed(Side::Player, 0);
+        assert_eq!(b.player[0].mon.hp, 200, "no sap from a corpse");
+        assert!(
+            !b.messages.iter().any(|m| m.contains("sapped")),
+            "{:?}",
+            b.messages
+        );
+        // …and with the planter back up the drain lands again (400/8 = 50).
+        b.enemy[0].mon.hp = 100;
+        b.ent_leech_seed(Side::Player, 0);
+        assert_eq!(b.player[0].mon.hp, 150, "the drain lands");
+        assert!(b.messages.iter().any(|m| m.contains("sapped")));
+        let _ = d;
+    }
+
     /// Weather in doubles (M406): RAIN_DANCE sets five turns of rain, the
     /// SANDSTORM/HAIL chip 1/16 max HP off every non-immune battler each
     /// turn, and the weather clears with the ROM's message.
@@ -16472,6 +16621,9 @@ mod tests569 {
         b.player[0].mon.held_item = Some("LEFTOVERS".to_string());
         b.player[0].mon.hp = 200;
         b.player[0].seeded = true;
+        // The planter has to be on its feet: the ROM gates the drain on the
+        // receiver's HP (battle_util.c:789-793).
+        b.enemy[0].leech_target = Some((Side::Player, 0));
         b.player[0].status = StatusCondition::Poison;
         b.choose_action(&d, &c, 0, "SPLASH", 0);
         b.choose_action(&d, &c, 1, "SPLASH", 0);

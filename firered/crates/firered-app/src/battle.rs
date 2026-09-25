@@ -1796,6 +1796,15 @@ pub enum Step {
     SeedPlant { is_player_target: bool },
     /// End-of-turn LEECH_SEED drain (victim loses, attacker's side gains).
     SeedDrain { is_player: bool, damage: u16 },
+    /// End-of-turn chip damage whose sentence is neither the seed's nor the
+    /// poison's: the weather's "is buffeted by the sandstorm!" and the WRAP
+    /// tick's "is hurt by {MOVE}!" (STRINGID_PKMNBUFFETEDBYSANDSTORM /
+    /// STRINGID_PKMNPELTEDBYHAIL / STRINGID_PKMNHURTBY).
+    Chip {
+        is_player: bool,
+        damage: u16,
+        text: String,
+    },
     /// A mon fainted.
     Faint { enemy_fainted: bool },
     /// Player's lead fainted but a party backup exists: swap it in
@@ -5309,6 +5318,14 @@ impl Battle {
                     name,
                     format!("is felled by the seed! ({} dmg)", damage),
                 ];
+            }
+            Step::Chip {
+                is_player,
+                damage,
+                text,
+            } => {
+                let name = who(*is_player, self);
+                self.message = vec![name, format!("{text} ({} dmg)", damage)];
             }
             Step::Residual { is_player, damage, status } => {
                 let name = who(*is_player, self);
@@ -12958,7 +12975,21 @@ if left > 0 {
     } else {
         self.enemy.hp = new_hp;
     }
-    steps.push(Step::SeedDrain { is_player, damage: dmg });
+    // STRINGID_PKMNHURTBY = "{X} is hurt by {MOVE}!" — the bind's own line,
+    // not the seed's (this used to print "is felled by the seed!").
+    let what = if is_player {
+        self.player_wrap_move.clone()
+    } else {
+        self.enemy_wrap_move.clone()
+    };
+    steps.push(Step::Chip {
+        is_player,
+        damage: dmg,
+        text: format!(
+            "is hurt by {}!",
+            what.unwrap_or_else(|| "the bind".to_string())
+        ),
+    });
     if new_hp == 0 {
         steps.push(Step::Faint { enemy_fainted: !is_player });
         steps.push(Step::End(if is_player {
@@ -12990,6 +13021,14 @@ if left > 0 {
     fn ent_leech_seed(&mut self, is_player: bool, steps: &mut Vec<Step>) {
 let seeded = if is_player { self.player_seeded } else { self.enemy_seeded };
 if !seeded {
+    return;
+}
+// The ROM gates the whole drain on the receiver (the battler that planted
+// the seed) still standing: `gBattleMons[gStatuses3[gActiveBattler] &
+// STATUS3_LEECHSEED_BATTLER].hp != 0` (src/battle_util.c:789-793). Without
+// it a corpse kept sapping — and kept printing the line.
+let receiver_hp = if is_player { self.enemy.hp } else { self.player.hp };
+if receiver_hp == 0 {
     return;
 }
 let (victim_hp, victim_max, planter_max) = if is_player {
@@ -13107,7 +13146,18 @@ if self.weather_turns > 0 && !self.weather_permanent {
         } else {
             self.enemy.hp = new_hp;
         }
-        steps.push(Step::SeedDrain { is_player, damage: dmg });
+        // STRINGID_PKMNBUFFETEDBYSANDSTORM / STRINGID_PKMNPELTEDBYHAIL
+        // (src/battle_message.c:156-157): the weather's own line, not the
+        // seed's — this used to read "is felled by the seed!".
+        steps.push(Step::Chip {
+            is_player,
+            damage: dmg,
+            text: if weather == 4 {
+                "is pelted by HAIL!".into()
+            } else {
+                "is buffeted by the sandstorm!".into()
+            },
+        });
         if new_hp == 0 {
             steps.push(Step::Faint { enemy_fainted: !is_player });
             steps.push(Step::End(if is_player {
@@ -13129,19 +13179,47 @@ if self.weather_turns > 0 && !self.weather_permanent {
 // Weather timer + sandstorm/hail residual (1/16; non-immune types).
 // MIST/SAFEGUARD timers tick down each turn (simplified: both
 // sides tick every turn regardless of whose turn it is).
-self.player_mist = self.player_mist.saturating_sub(1);
-self.enemy_mist = self.enemy_mist.saturating_sub(1);
-self.player_safeguard = self.player_safeguard.saturating_sub(1);
-self.enemy_safeguard = self.enemy_safeguard.saturating_sub(1);
 self.player_mud_sport = self.player_mud_sport.saturating_sub(1);
 self.enemy_mud_sport = self.enemy_mud_sport.saturating_sub(1);
 self.player_water_sport = self.player_water_sport.saturating_sub(1);
 self.enemy_water_sport = self.enemy_water_sport.saturating_sub(1);
-self.player_reflect = self.player_reflect.saturating_sub(1);
-self.enemy_reflect = self.enemy_reflect.saturating_sub(1);
-self.player_light_screen = self.player_light_screen.saturating_sub(1);
-self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
-        let _ = steps;
+for is_player in [true, false] {
+    // STRINGID_PKMNSXWOREOFF = "{B_ATK_PREFIX1}'s {B_BUFF1} wore off!"
+    // (src/battle_message.c:158) and STRINGID_PKMNSAFEGUARDEXPIRED =
+    // "{B_ATK_PREFIX3}'s party is no longer protected by SAFEGUARD!" (:132).
+    let whose = if is_player { "Your" } else { "The foe's" };
+    let (reflect, light_screen, mist, safeguard) = if is_player {
+        (
+            &mut self.player_reflect,
+            &mut self.player_light_screen,
+            &mut self.player_mist,
+            &mut self.player_safeguard,
+        )
+    } else {
+        (
+            &mut self.enemy_reflect,
+            &mut self.enemy_light_screen,
+            &mut self.enemy_mist,
+            &mut self.enemy_safeguard,
+        )
+    };
+    for (timer, line) in [
+        (reflect, format!("{whose} REFLECT wore off!")),
+        (light_screen, format!("{whose} LIGHT SCREEN wore off!")),
+        (mist, format!("{whose} MIST wore off!")),
+        (
+            safeguard,
+            format!("{whose} party is no longer protected by SAFEGUARD!"),
+        ),
+    ] {
+        if *timer > 0 {
+            *timer -= 1;
+            if *timer == 0 {
+                steps.push(Step::ShowText(line));
+            }
+        }
+    }
+}
     }
 
     /// The strike order the ROM rebuilds as ENDTURN_ORDER (battle_util.c:
@@ -25910,7 +25988,7 @@ mod tests {
             let before = b.enemy.hp;
             let steps2 = b.plan_turn(&d, &c, "GROWL");
             let drained = steps2.iter().find_map(|s| match s {
-                Step::SeedDrain { is_player: false, damage } => Some(*damage),
+                Step::Chip { is_player: false, damage, .. } => Some(*damage),
                 _ => None,
             });
             assert_eq!(drained, Some((b.enemy.max_hp / 16).max(1)), "1/16 drain");
@@ -31013,11 +31091,85 @@ mod tests {
         b2.enemy.hp = 300;
         b2.enemy.max_hp = 300;
         b2.enemy_status = StatusCondition::Sleep(3);
+        let player_hp = b2.player.hp;
         let steps2 = b2.plan_turn(&d, &c, "SANDSTORM");
         assert_eq!(b2.weather, 3);
-        let chipped = steps2.iter().any(|s| matches!(s, Step::SeedDrain { .. }));
-        assert!(chipped, "sandstorm chips the victim on setup turn");
+        let chipped = steps2
+            .iter()
+            .find_map(|s| match s {
+                Step::Chip { is_player: false, damage, text } => Some((*damage, text.clone())),
+                _ => None,
+            })
+            .expect("sandstorm chips the victim on setup turn");
+        // STRINGID_PKMNBUFFETEDBYSANDSTORM (this used to render as the seed's
+        // "is felled by the seed!").
+        assert!(
+            chipped.1.starts_with("is buffeted by the sandstorm!"),
+            "{:?}",
+            chipped.1
+        );
         assert!(b2.enemy.hp < 300, "victim hp lowered");
+        // The player's GRAVELER is part ROCK: `Cmd_weatherdamage`'s type gate
+        // (battle_script_commands.c:7227-7262) leaves it alone.
+        assert_eq!(b2.player.hp, player_hp, "rock type is immune to sandstorm");
+        assert!(
+            !steps2.iter().any(|s| matches!(s, Step::Chip { is_player: true, .. })),
+            "and gets no line either"
+        );
+    }
+
+    /// `BattleScript_SideStatusWoreOff` / `BattleScript_SafeguardEnds`
+    /// (src/battle_util.c:505-590): the tick that tears a screen down prints
+    /// its line — the singles dropped all four in silence while the doubles
+    /// printed them.
+    #[test]
+    fn the_screens_announce_their_expiry() {
+        let (d, c) = (dex(), chart());
+        let mut b = test_battle(11);
+        b.player_reflect = 1;
+        b.enemy_safeguard = 1;
+        let steps = b.plan_turn(&d, &c, "TACKLE");
+        assert!(
+            steps
+                .iter()
+                .any(|s| matches!(s, Step::ShowText(t) if t.contains("Your REFLECT wore off!"))),
+            "STRINGID_PKMNSXWOREOFF"
+        );
+        assert!(
+            steps.iter().any(|s| matches!(
+                s,
+                Step::ShowText(t) if t.contains("The foe's party is no longer protected by SAFEGUARD!")
+            )),
+            "STRINGID_PKMNSAFEGUARDEXPIRED"
+        );
+        // The counters still tick down to zero and stay there.
+        assert_eq!(b.player_reflect, 0);
+        assert_eq!(b.enemy_safeguard, 0);
+        let steps = b.plan_turn(&d, &c, "TACKLE");
+        assert!(
+            !steps
+                .iter()
+                .any(|s| matches!(s, Step::ShowText(t) if t.contains("wore off!"))),
+            "a torn-down screen does not announce itself twice"
+        );
+    }
+
+    /// The singles' half of battle_util.c:789-793: a felled receiver does not
+    /// sap (the port used to keep draining and printing).
+    #[test]
+    fn a_felled_receiver_does_not_sap() {
+        let mut b = test_battle(12);
+        b.player_seeded = true;
+        b.player.hp = 100;
+        b.enemy.hp = 0;
+        let mut steps = Vec::new();
+        b.ent_leech_seed(true, &mut steps);
+        assert!(steps.is_empty(), "no sap from a corpse");
+        assert_eq!(b.player.hp, 100, "and no line either");
+        b.enemy.hp = 50;
+        b.ent_leech_seed(true, &mut steps);
+        assert!(!steps.is_empty(), "the drain lands once the planter is up");
+        assert!(b.player.hp < 100);
     }
 
     /// A move whose effect is EFFECT_ACCURACY_DOWN (SAND_ATTACK) lowers the
@@ -34716,10 +34868,15 @@ mod tests581 {
         b.player_wrap_move = Some("WRAP".into());
         let steps = b.plan_turn(&d, &c, "SLASH");
         assert_eq!(b.player_trapped, 1, "one turn left");
-        assert!(
-            steps.iter().any(|s| matches!(s, Step::SeedDrain { is_player: true, .. })),
-            "the bind bites while it has turns left"
-        );
+        let bite = steps
+            .iter()
+            .find_map(|s| match s {
+                Step::Chip { is_player: true, text, .. } => Some(text.clone()),
+                _ => None,
+            })
+            .expect("the bind bites while it has turns left");
+        // STRINGID_PKMNHURTBY = "{X} is hurt by {MOVE}!" — not the seed's line.
+        assert!(bite.starts_with("is hurt by WRAP!"), "{bite:?}");
         assert!(
             !steps.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("freed from"))),
             "not free yet"
@@ -34760,7 +34917,7 @@ mod tests581 {
         let steps = b.plan_turn(&d, &c, "SLASH");
         let wrap = steps
             .iter()
-            .position(|s| matches!(s, Step::SeedDrain { is_player: true, .. }))
+            .position(|s| matches!(s, Step::Chip { is_player: true, .. }))
             .expect("the bind bites");
         let uproar = at(&steps, "is making an UPROAR!");
         let thrash = at(&steps, "became confused due to fatigue!");
