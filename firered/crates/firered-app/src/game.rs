@@ -6374,22 +6374,19 @@ impl IntroScene {
         crate::battle::draw_text_shadow_ls(fb, win_x + 8, win_y + 1, "BOY", ink, shadow, 0);
         crate::battle::draw_text_shadow_ls(fb, win_x + 8, win_y + 17, "GIRL", ink, shadow, 0);
         // `Menu_InitCursor(win, FONT_NORMAL, 0, 1, maxLetterHeight + 2, 2, 0)`
-        // (:1081): the standard ▶ at the window's own (0, 1), a row every 16
-        // pixels — inside the frame, left of the labels' pen (8, …).
+        // (:1081) with `Menu_RedrawCursor` (:296-304): `FillWindowPixelRect`
+        // then `AddTextPrinterParameterized(win, fontId, gText_SelectorArrow2,
+        // left, optionHeight * pos + top, 0, 0)` — the cursor is the font's own
+        // ▶ *glyph*, printed at the window's (0, 1) on 16-px rows in
+        // `TextPrinter`'s default colours (`gFonts[FONT_NORMAL]`'s fg/shadow,
+        // src/text_printer.c:62-64 — the same two greys the labels wear).
         let row = if self.player_female { 1 } else { 0 };
-        // `Menu_InitCursor`'s ▶ here is the clean 1-2-3-4-5-4-3-2-1 triangle,
-        // one pixel right of the window's own edge and starting two rows down
-        // (measured off the ROM's gender frame, M614) — not the battle menu's
-        // blunter arrow — and it takes the labels' colours.
-        let (cx, cy) = (win_x + 1, win_y + 3 + row * 16);
-        for i in 0..9i32 {
-            let w = 5 - (i - 4).abs();
-            for x in 0..w {
-                fb.set_pixel((cx + x) as u32, (cy + i) as u32, ink);
-                // The shadow is the same triangle a pixel along each axis.
-                fb.set_pixel((cx + x + 1) as u32, (cy + i + 1) as u32, shadow);
-            }
-        }
+        // The glyph's 16x16 cell carries its body at (1, 2) and its shadow
+        // along the same diagonal, so the pen lands the 1-2-3-4-5-4-3-2-1
+        // triangle one pixel right of the window's edge and two rows down
+        // (measured off the ROM's gender frame, M614) — with the five shadow
+        // pixels that frame's body was missing on its upper-right edge.
+        crate::battle::draw_text_shadow_ls(fb, win_x, win_y + 1 + row * 16, "▶", ink, shadow, 0);
     }
 
     fn new() -> Self {
@@ -8207,15 +8204,17 @@ impl NameEntry {
         // PALTAG_PAGE_SWAP_OTHERS): `CreateTextEntrySprites` (src/naming_screen.c:
         // 1355-1375) puts the arrow's centre at `inputCharBaseXPos - 5` and the
         // slots' at `base + 8i + 3`, both anchored four pixels up-left by the
-        // 8x8 OAM — so the arrow's ink starts at `base - 8 + x2` and a slot's
-        // bar at `base + 8i` (both measured off the ROM's own frame, with the
-        // line empty and with four letters typed).
+        // 8x8 OAM — so the arrow's own first ink column sits at `base - 9 + x2`
+        // and a slot's bar at `base + 8i` (both measured off the ROM's own
+        // frame, with the line empty and with four letters typed).
         // `inputCharBaseXPos` (src/naming_screen.c:492) centres the line on the
         // screen's own slot count.
         let base_x = (SCREEN_W as i32 - self.max as i32 * 8) / 2 + 6;
-        // `SpriteCB_InputArrow` steps its `x2` through {0,-4,-2,-1} every eight
-        // frames, the first step taken on the screen's own first frame.
-        let arrow_x2 = [-4i32, -2, -1, 0][(((self.frames.saturating_sub(1) / 8) + 1) % 4) as usize];
+        // `SpriteCB_InputArrow` (:1081-1090) steps its `x2` through the ROM's
+        // own `x[] = {0, -4, -2, -1}` every eight frames from `sXPosId` 0,
+        // which the first callback (its `sDelay` still zero) takes to 1 — so
+        // the first pose is -4, not the 0 the array's zeroth entry holds.
+        let arrow_x2 = [0i32, -4, -2, -1][(((self.frames.saturating_sub(1) / 8) + 1) % 4) as usize];
         blit_intro_sprite(
             fb,
             firered_data::naming_gen::INPUT_ARROW,
@@ -14811,7 +14810,18 @@ money: 3000,
         self.trainer_intro = None;
         self.sight_anim = None;
         self.fade_level = 0.0;
+        // A warp is a map load, and a map load leaves the avatar facing south:
+        // `ResetInitialPlayerAvatarState` seeds `sInitialPlayerAvatarState.
+        // direction = DIR_SOUTH` (src/overworld.c:834-839) and every load
+        // without a `StoreInitialPlayerAvatarState` in front of it
+        // (`InitObjectEventsLocal` → `InitPlayerAvatar(x, y, player->direction,
+        // …)`, :2141-2146) spawns the player facing it. The field's own warps
+        // store the stepped-in facing first (`TryStartWarpEventScript`,
+        // src/field_control_avatar.c:861-862), which is what `enter_map`'s
+        // keep-the-facing does; a debug warp has no step behind it, so it takes
+        // the loader's own default.
         self.enter_map(map, x, y);
+        self.actor.place(x, y, Direction::Down);
         self.center_camera();
         self.camera.update(0.0);
         Ok(())
