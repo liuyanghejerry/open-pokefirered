@@ -1,10 +1,22 @@
 {
- "total_bytes": 61384552,
+ "total_bytes": 62723576,
  "song_bytes_cap": 1048576,
  "song_cap_overrides": [
   {
    "label": "mus_credits",
    "bytes": 8388608
+  },
+  {
+   "label": "mus_route1",
+   "bytes": 614400
+  },
+  {
+   "label": "mus_viridian_forest",
+   "bytes": 2621440
+  },
+  {
+   "label": "mus_pewter",
+   "bytes": 1572864
   }
  ],
  "total_bytes_cap": 67108864,
@@ -35,70 +47,72 @@
   },
   {
    "label": "mus_route1",
-   "rate": 8000,
+   "rate": 13379,
    "channels": 2,
-   "frames": 198621,
+   "frames": 332176,
    "seconds": 24.828,
    "loop_start_tick": 12,
    "loop_end_tick": 1164,
    "loop_seconds": 24.828,
    "tracks": 9,
    "notes": 538,
-   "peak_before_scale": 1.3807,
+   "peak_before_scale": 1.4277,
+   "codec": "bfp",
+   "snr_db": 32.96,
    "name": "MUS_ROUTE1",
    "id": 291,
    "voicegroup": 150,
    "volume": 79,
-   "bytes": 794528,
-   "bits": 16,
-   "rate_capped": false,
-   "song_bytes_cap": 1048576
+   "bytes": 539830,
+   "bits": 6,
+   "rate_capped": true,
+   "song_bytes_cap": 614400
   },
   {
    "label": "mus_viridian_forest",
-   "rate": 6000,
+   "rate": 13379,
    "channels": 2,
-   "frames": 630000,
+   "frames": 1404800,
    "seconds": 105.0,
    "loop_start_tick": 12,
    "loop_end_tick": 5388,
    "loop_seconds": 105.0,
    "tracks": 11,
    "notes": 1444,
-   "peak_before_scale": 1.1341,
+   "peak_before_scale": 1.158,
    "codec": "bfp",
-   "snr_db": 32.85,
+   "snr_db": 33.68,
    "name": "MUS_VIRIDIAN_FOREST",
    "id": 287,
    "voicegroup": 146,
    "volume": 90,
-   "bytes": 1023794,
+   "bytes": 2282844,
    "bits": 6,
    "rate_capped": true,
-   "song_bytes_cap": 1048576
+   "song_bytes_cap": 2621440
   },
   {
    "label": "mus_pewter",
-   "rate": 10000,
+   "rate": 13379,
    "channels": 2,
-   "frames": 609536,
+   "frames": 815488,
    "seconds": 60.952,
    "loop_start_tick": 24,
    "loop_end_tick": 3096,
    "loop_seconds": 60.952,
    "tracks": 10,
    "notes": 1348,
-   "peak_before_scale": 1.4029,
+   "peak_before_scale": 1.3866,
    "codec": "bfp",
-   "snr_db": 32.67,
+   "snr_db": 32.93,
    "name": "MUS_PEWTER",
    "id": 314,
    "voicegroup": 173,
    "volume": 84,
-   "bytes": 990540,
+   "bytes": 1325212,
    "bits": 6,
    "rate_capped": true,
-   "song_bytes_cap": 1048576
+   "song_bytes_cap": 1572864
   },
   {
    "label": "mus_route3",

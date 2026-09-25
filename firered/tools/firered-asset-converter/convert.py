@@ -7355,8 +7355,27 @@ BGM_SKIPPED: dict[str, str] = {}
 # ~1.5 kHz, which is not the piece any more — the credits are the one place
 # the milestone's "prefer fidelity, report the bytes" rule applies, so this
 # song gets 8 MB (enough for the ladder's top rung, 8 kHz stereo: 7.97 MB).
+#
+# M947's budget reallocation: the set sits at 61.4 MB of the 64 MB total, and
+# the headroom goes to the tracks the player hears first, served in that order —
+# `mus_pallet`, `mus_route1`, `mus_viridian_forest`, `mus_pewter` — stopping as
+# soon as it runs out (all four fit: +1.3 MB net). The total cap *raises*
+# (see `extract_bgm_wavs`), so the caps below are sized to fit up front. Each
+# one makes `plan_bgm_format` land on the ROM's own mixer rate (13379 Hz, the
+# widest band the reference itself ever plays):
+#   * `mus_pallet` is already there under the default cap (no entry needed);
+#   * `mus_route1`'s cap sits *below* the 794 KB its 8 kHz/16-bit form takes on
+#     purpose — under it the planner spends the same budget on the 13379 Hz BFP
+#     rung instead (540 KB: smaller *and* wider-band);
+#   * `mus_viridian_forest` (2.5 MB) and `mus_pewter` (1.5 MB) need more than the
+#     1 MB default to reach the top rung, and stay under the 3.4 MB / 2.0 MB
+#     their 8 kHz/16-bit forms would take, so the planner keeps the rate rather
+#     than the depth.
 BGM_SONG_CAP_OVERRIDES = {
     "mus_credits": 8 * 1024 * 1024,
+    "mus_route1": 600 * 1024,
+    "mus_viridian_forest": int(2.5 * 1024 * 1024),
+    "mus_pewter": int(1.5 * 1024 * 1024),
 }
 
 # Size guardrails (M554): each loop fits under 1 MB and the set under 40 MB by
@@ -7411,9 +7430,10 @@ def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None,
     `music` fields, the battle/victory themes, the fanfares), rendered in the
     order a player meets them. Each song takes the *highest* rate on
     [`BGM_RATE_LADDER`] whose file stays under its cap (the default
-    [`BGM_SONG_BYTES_CAP`], or [`BGM_SONG_CAP_OVERRIDES`] for the credits) —
-    a long loop like Viridian Forest's 105 s steps down to 2.5 kHz — and the
-    whole set stays under [`BGM_TOTAL_BYTES_CAP`], the repo's size guardrail.
+    [`BGM_SONG_BYTES_CAP`], or [`BGM_SONG_CAP_OVERRIDES`] for the credits and
+    M947's early-game four) — a long loop like Viridian Forest's 105 s steps
+    down without a raised cap — and the whole set stays under
+    [`BGM_TOTAL_BYTES_CAP`], the repo's size guardrail.
     The chosen rate is recorded per song in the index.
 
     `resume` keeps the songs the index already has whose WAV is on disk: a
