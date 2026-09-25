@@ -2162,7 +2162,7 @@ impl DoubleBattle {
                     self.mark_sent_in(idx);
                     self.messages.push(format!("Come back, {old}!"));
                     self.messages.push(format!("Go, {name}!"));
-                    self.spikes_bill(Side::Player, action.slot, dex);
+                    self.spikes_bill_chain(Side::Player, action.slot, dex);
                     self.entry_intimidate(Side::Player, action.slot);
                     self.show_switch_tray(Side::Player);
                 } else if action.side == Side::Enemy && !self.enemy[action.slot].fainted {
@@ -2190,7 +2190,7 @@ impl DoubleBattle {
                         .push(format!("{} withdrew {old}!", self.trainer_name));
                     self.messages
                         .push(format!("{} sent out {name}!", self.trainer_name));
-                    self.spikes_bill(Side::Enemy, slot, dex);
+                    self.spikes_bill_chain(Side::Enemy, slot, dex);
                     self.entry_abilities(Side::Enemy, slot);
                     self.entry_intimidate(Side::Enemy, slot);
                     self.show_switch_tray(Side::Enemy);
@@ -4639,7 +4639,7 @@ impl DoubleBattle {
                 self.mark_sent_in(pick);
                 self.player[slot] = DoubleBattler::new(mon);
                 self.messages.push(format!("Go, {name}!"));
-                self.spikes_bill(Side::Player, slot, dex);
+                self.spikes_bill_chain(Side::Player, slot, dex);
                 self.entry_intimidate(Side::Player, slot);
                 self.show_switch_tray(Side::Player);
             }
@@ -4658,7 +4658,7 @@ impl DoubleBattle {
                 self.enemy_bench.push(out.mon);
                 self.messages
                     .push(format!("{} sent out {name}!", self.trainer_name));
-                self.spikes_bill(Side::Enemy, slot, dex);
+                self.spikes_bill_chain(Side::Enemy, slot, dex);
                 self.entry_intimidate(Side::Enemy, slot);
                 self.show_switch_tray(Side::Enemy);
             }
@@ -4715,7 +4715,7 @@ impl DoubleBattle {
                 self.mark_sent_in(i);
                 self.player[slot] = DoubleBattler::new(mon);
                 self.messages.push(format!("Go, {name}!"));
-                self.spikes_bill(Side::Player, slot, dex);
+                self.spikes_bill_chain(Side::Player, slot, dex);
                 self.entry_abilities(Side::Player, slot);
                 self.entry_intimidate(Side::Player, slot);
                 true
@@ -4731,7 +4731,7 @@ impl DoubleBattle {
                 self.enemy_bench.push(out.mon);
                 self.messages
                     .push(format!("{} sent out {name}!", self.trainer_name));
-                self.spikes_bill(Side::Enemy, slot, dex);
+                self.spikes_bill_chain(Side::Enemy, slot, dex);
                 self.entry_abilities(Side::Enemy, slot);
                 self.entry_intimidate(Side::Enemy, slot);
                 true
@@ -4739,9 +4739,94 @@ impl DoubleBattle {
         }
     }
 
-    /// The switch-in SPIKES bill (battle_script_commands.c:4984-4990):
-    /// `maxHP / ((5 - layers) * 2)` — 1/8, 1/6, 1/4 for one, two, three
-    /// layers — charged to every battler that lands on that side.
+    /// The switch-in SPIKES bill plus the walk `tryfaintmon_spikes` runs
+    /// behind it (`Cmd_switchineffects`, battle_script_commands.c:4984-4990 →
+    /// data/battle_scripts_1.s:3365-3370): the battler that lands on the
+    /// spiked side pays `maxHP / ((5 - layers) * 2)` — 1/8, 1/6, 1/4 for one,
+    /// two, three layers — and a mon the bill kills faints on the spot
+    /// (`BattleScript_SpikesOnTargetFainted` → `BattleScript_HandleFaintedMon`),
+    /// so the next standing bench mon steps in onto the same layers and is
+    /// billed in turn. The walk stops at the first survivor; when the bench is
+    /// empty the slot keeps the downed battler and the outcome check ends the
+    /// battle.
+    ///
+    /// M949's singles caveat does not bite here: those lines have to reuse
+    /// `Step::Faint`, which names the *active* battler, while the doubles
+    /// builds every line from the mon's own name — so the switch-in that dies
+    /// on the way in *is* announced, with the same bookkeeping `faint_pass`
+    /// keeps for a slot it finds down, instead of being left standing on the
+    /// field at 0 HP.
+    fn spikes_bill_chain(&mut self, side: Side, slot: usize, dex: &Pokedex) {
+        loop {
+            self.spikes_bill(side, slot, dex);
+            if self.battler(side, slot).mon.hp > 0 {
+                break;
+            }
+            let (name, species, level) = {
+                let b = self.battler(side, slot);
+                (
+                    b.mon.display_name().to_string(),
+                    b.mon.species.clone(),
+                    b.mon.level,
+                )
+            };
+            {
+                let b = self.battler_mut(side, slot);
+                b.fainted = true;
+                b.faint_announced = true;
+            }
+            self.messages.push(format!("{name} fainted!"));
+            match side {
+                Side::Enemy => {
+                    self.fainted_foes.push((species.clone(), level));
+                    // `Cmd_getexp` runs at each faint of the cascade, inside
+                    // the battle.
+                    self.grant_faint_exp(dex, &species, level);
+                }
+                // The downed row takes the battle's own state (0 HP): the
+                // session writes `player_party` back.
+                Side::Player => self.store_battler(slot),
+            }
+            match side {
+                Side::Player => {
+                    let taken = self.slot_party_index;
+                    let Some(i) = (0..self.player_party.len())
+                        .find(|&i| self.player_party[i].hp > 0 && !taken.contains(&i))
+                    else {
+                        break;
+                    };
+                    let mon = self.player_party[i].clone();
+                    let name = mon.display_name().to_string();
+                    self.slot_party_index[slot] = i;
+                    self.mark_sent_in(i);
+                    self.player[slot] = DoubleBattler::new(mon);
+                    self.messages.push(format!("Go, {name}!"));
+                }
+                Side::Enemy => {
+                    let Some(i) = (0..self.enemy_bench.len())
+                        .find(|&i| self.enemy_bench[i].hp > 0)
+                    else {
+                        break;
+                    };
+                    let mon = self.enemy_bench.remove(i);
+                    let name = mon.display_name().to_string();
+                    // The battler the spikes just killed is dropped rather than
+                    // traded back onto the bench (`faint_pass` leaves a downed
+                    // battler out of the party the same way) — a 0 HP row would
+                    // only ever be skipped again.
+                    self.enemy[slot] = DoubleBattler::new(mon);
+                    // STRINGID_SWITCHINMON's opponent-side row.
+                    self.messages
+                        .push(format!("{} sent out {name}!", self.trainer_name));
+                }
+            }
+        }
+    }
+
+    /// One bill — `Cmd_switchineffects`' spikes branch
+    /// (battle_script_commands.c:4984-4990): `maxHP / ((5 - layers) * 2)`
+    /// — 1/8, 1/6, 1/4 for one, two, three layers — charged to the battler
+    /// that landed on that side.
     fn spikes_bill(&mut self, side: Side, slot: usize, dex: &Pokedex) {
         let layers = self.spikes[side_index(side)];
         if layers == 0 {
@@ -5909,7 +5994,7 @@ impl DoubleBattle {
                     self.enemy[slot] = DoubleBattler::new(m);
                     self.messages
                         .push(format!("{} sent out {}!", self.trainer_name, name));
-                    self.spikes_bill(Side::Enemy, slot, dex);
+                    self.spikes_bill_chain(Side::Enemy, slot, dex);
                     self.entry_abilities(Side::Enemy, slot);
                     self.entry_intimidate(Side::Enemy, slot);
                 }
@@ -5944,7 +6029,7 @@ impl DoubleBattle {
                 self.mark_sent_in(i);
                 self.player[slot] = DoubleBattler::new(mon);
                 self.messages.push(format!("Go, {name}!"));
-                self.spikes_bill(Side::Player, slot, dex);
+                self.spikes_bill_chain(Side::Player, slot, dex);
                 self.entry_abilities(Side::Player, slot);
                 self.entry_intimidate(Side::Player, slot);
             }
@@ -12882,6 +12967,276 @@ mod tests526b {
             "and gets no line: {:?}",
             b.messages
         );
+    }
+
+    /// `tryfaintmon_spikes`'s walk on the doubles bench
+    /// (data/battle_scripts_1.s:3365-3370): the mon the bill kills on the way
+    /// in faints on the spot (`BattleScript_SpikesOnTargetFainted` →
+    /// `BattleScript_HandleFaintedMon`), the next standing bench mon steps in
+    /// onto the same layers and is billed in turn, and the walk stops at the
+    /// first survivor — the killed one is dropped rather than left standing on
+    /// the field at 0 HP.
+    #[test]
+    fn doubles_spikes_walk_the_enemy_bench_until_a_survivor_steps_in() {
+        let d = dex();
+        let c = chart();
+        let player = vec![
+            strong("CHARMANDER", &["SPLASH"], 200),
+            strong("SQUIRTLE", &["SPLASH"], 90),
+        ];
+        let foes = vec![
+            strong("MEOWTH", &["SPLASH"], 10),
+            strong("RATTATA", &["SPLASH"], 20),
+            strong("SANDSHREW", &["SPLASH"], 30),
+            strong("GEODUDE", &["SPLASH"], 40),
+            strong("MACHOP", &["SPLASH"], 50),
+        ];
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            foes,
+            4,
+        );
+        settle_intro(&mut b, &d, &c);
+        b.messages.clear();
+        // Three layers sit on the foe's side: the first bench mon is one bill
+        // from going down, the second one pays and stands, the third never
+        // walks.
+        b.spikes[1] = 3;
+        let first_bill = (b.enemy_bench[0].max_hp / 4).max(1);
+        b.enemy_bench[0].hp = first_bill;
+        let survivor_hp = b.enemy_bench[1].hp;
+        let survivor_bill = (b.enemy_bench[1].max_hp / 4).max(1);
+        b.enemy[0].mon.hp = 0;
+        next_turn(&mut b, &d, &c, "SPLASH");
+        let hurt: Vec<(usize, String)> = b
+            .messages
+            .iter()
+            .enumerate()
+            .filter_map(|(n, m)| {
+                m.strip_suffix(" is hurt by SPIKES!")
+                    .map(|name| (n, name.to_string()))
+            })
+            .collect();
+        assert_eq!(
+            hurt.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>(),
+            vec!["SANDSHREW", "GEODUDE"],
+            "both walked mons are billed, in bench order: {:?}",
+            b.messages
+        );
+        let at = |needle: &str| {
+            b.messages
+                .iter()
+                .position(|m| m.contains(needle))
+                .unwrap_or_else(|| panic!("no {needle:?} line: {:?}", b.messages))
+        };
+        let sent_first = at("sent out SANDSHREW!");
+        let fainted = at("SANDSHREW fainted!");
+        let sent_survivor = at("sent out GEODUDE!");
+        assert!(
+            sent_first < hurt[0].0
+                && hurt[0].0 < fainted
+                && fainted < sent_survivor
+                && sent_survivor < hurt[1].0,
+            "the doomed mon is announced where it pays, the survivor's line follows its send-out"
+        );
+        assert_eq!(b.enemy[0].mon.species, "GEODUDE", "the survivor is the one sent out");
+        assert_eq!(
+            b.enemy[0].mon.hp,
+            survivor_hp - survivor_bill,
+            "and pays its own bill exactly once"
+        );
+        assert!(b.enemy[0].mon.hp > 0 && !b.enemy[0].fainted, "and stands");
+        assert!(
+            b.enemy.iter().all(|x| x.mon.hp > 0 || x.fainted),
+            "no battler the bill killed is left standing at 0 HP"
+        );
+        assert!(
+            b.fainted_foes.iter().any(|(s, _)| s == "SANDSHREW"),
+            "the walked-dead mon scores its faint: {:?}",
+            b.fainted_foes
+        );
+        assert_eq!(
+            b.enemy_bench.iter().map(|m| m.species.as_str()).collect::<Vec<_>>(),
+            vec!["MACHOP"],
+            "the killed mon is dropped from the bench, the survivor pulled off it"
+        );
+        assert_eq!(b.enemy_bench[0].hp, 400, "and nobody behind the survivor pays");
+        // The whole walk runs at the switch-in, not in some later faint pass:
+        // the survivor is already billed before the turn's next battler acts.
+        assert!(
+            at("sent out GEODUDE!") < at("SQUIRTLE used SPLASH!"),
+            "the cascade resolves at the switch-in: {:?}",
+            b.messages
+        );
+    }
+
+    /// The same walk on the player's bench: the replacement the bill kills is
+    /// announced (the doubles' lines are built from the mon's own name, so
+    /// there is no `Step::Faint` misnaming trap), its party row takes the 0 HP
+    /// the session writes back, and the next standing row steps in and is
+    /// billed in turn.
+    #[test]
+    fn doubles_spikes_walk_the_player_bench_until_a_survivor_steps_in() {
+        let d = dex();
+        let c = chart();
+        let player = vec![
+            strong("CHARMANDER", &["SPLASH"], 200),
+            strong("SQUIRTLE", &["SPLASH"], 90),
+            strong("SANDSHREW", &["SPLASH"], 30),
+            strong("GEODUDE", &["SPLASH"], 40),
+            strong("MACHOP", &["SPLASH"], 50),
+        ];
+        let foes = vec![
+            strong("MEOWTH", &["SPLASH"], 10),
+            strong("RATTATA", &["SPLASH"], 20),
+        ];
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            foes,
+            4,
+        );
+        settle_intro(&mut b, &d, &c);
+        b.messages.clear();
+        b.spikes[0] = 3;
+        let first_bill = (b.player_party[2].max_hp / 4).max(1);
+        b.player_party[2].hp = first_bill;
+        let survivor_hp = b.player_party[3].hp;
+        let survivor_bill = (b.player_party[3].max_hp / 4).max(1);
+        b.player[0].mon.hp = 0;
+        next_turn(&mut b, &d, &c, "SPLASH");
+        let hurt: Vec<(usize, String)> = b
+            .messages
+            .iter()
+            .enumerate()
+            .filter_map(|(n, m)| {
+                m.strip_suffix(" is hurt by SPIKES!")
+                    .map(|name| (n, name.to_string()))
+            })
+            .collect();
+        assert_eq!(
+            hurt.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>(),
+            vec!["SANDSHREW", "GEODUDE"],
+            "both walked mons are billed, in party order: {:?}",
+            b.messages
+        );
+        let at = |needle: &str| {
+            b.messages
+                .iter()
+                .position(|m| m.contains(needle))
+                .unwrap_or_else(|| panic!("no {needle:?} line: {:?}", b.messages))
+        };
+        let sent_first = at("Go, SANDSHREW!");
+        let fainted = at("SANDSHREW fainted!");
+        let sent_survivor = at("Go, GEODUDE!");
+        assert!(
+            sent_first < hurt[0].0
+                && hurt[0].0 < fainted
+                && fainted < sent_survivor
+                && sent_survivor < hurt[1].0,
+            "the doomed mon is announced where it pays, the survivor's line follows its send-out"
+        );
+        assert_eq!(b.player[0].mon.species, "GEODUDE", "the survivor is the one sent out");
+        assert_eq!(b.slot_party_index[0], 3, "and the slot points at its party row");
+        assert_eq!(
+            b.player[0].mon.hp,
+            survivor_hp - survivor_bill,
+            "it pays its own bill exactly once"
+        );
+        assert!(b.player[0].mon.hp > 0 && !b.player[0].fainted, "and stands");
+        assert_eq!(b.player_party[0].hp, 0, "the lead that went down keeps its 0 HP row");
+        assert_eq!(b.player_party[2].hp, 0, "so does the replacement the bill killed");
+        assert_eq!(b.player_party[4].hp, 400, "and nobody behind the survivor pays");
+        // The whole walk runs at the switch-in, not in some later faint pass:
+        // the survivor is already out and billed before the first foe acts.
+        assert!(
+            at("Go, GEODUDE!") < at("Foe RATTATA used SPLASH!"),
+            "the cascade resolves at the switch-in: {:?}",
+            b.messages
+        );
+    }
+
+    /// The other doubles site that bills a switch-in: the forced switch of
+    /// ROAR (`Cmd_forcerandomswitch`). The dragged-in mon pays its bill and —
+    /// when the bill kills it — is announced and marked down on the spot
+    /// (`faint_pass` then skips it instead of finding a 0 HP battler still
+    /// standing), while the walk pulls the next standing bench mon, which on
+    /// this path is the mon the drag just traded onto the bench.
+    ///
+    /// The visible outcome alone cannot tell the walk from the older fail-safe
+    /// (`faint_pass` runs right after every action and would repair the slot
+    /// the same way); the two bench tests above are the ones that pin the walk
+    /// itself, this one guards the forced switch's own shape.
+    #[test]
+    fn doubles_spikes_walk_a_dragged_battler_that_dies_on_the_way_in() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(3, &["ROAR"], &["SPLASH"]);
+        b.spikes[1] = 3;
+        b.enemy_bench = vec![strong("SANDSHREW", &["SPLASH"], 30)];
+        b.enemy_bench[0].hp = (b.enemy_bench[0].max_hp / 4).max(1);
+        let billed = (b.enemy_bench[0].max_hp / 4).max(1);
+        b.choose_action(&d, &c, 0, "ROAR", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(
+            b.messages.iter().any(|m| m.contains("MEOWTH was dragged out")),
+            "the drag lands: {:?}",
+            b.messages
+        );
+        let hurt: Vec<(usize, String)> = b
+            .messages
+            .iter()
+            .enumerate()
+            .filter_map(|(n, m)| {
+                m.strip_suffix(" is hurt by SPIKES!")
+                    .map(|name| (n, name.to_string()))
+            })
+            .collect();
+        assert_eq!(
+            hurt.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>(),
+            vec!["SANDSHREW", "MEOWTH"],
+            "the dragged-in mon is billed, then the mon behind it: {:?}",
+            b.messages
+        );
+        let at = |needle: &str| {
+            b.messages
+                .iter()
+                .position(|m| m.contains(needle))
+                .unwrap_or_else(|| panic!("no {needle:?} line: {:?}", b.messages))
+        };
+        let sent_first = at("sent out SANDSHREW!");
+        let fainted = at("SANDSHREW fainted!");
+        let sent_survivor = at("sent out MEOWTH!");
+        assert!(
+            sent_first < hurt[0].0
+                && hurt[0].0 < fainted
+                && fainted < sent_survivor
+                && sent_survivor < hurt[1].0,
+            "the doomed mon is announced where it pays, the survivor's line follows its send-out"
+        );
+        assert_eq!(
+            b.enemy[0].mon.species, "MEOWTH",
+            "the mon behind the killed one is the one left out"
+        );
+        assert_eq!(b.enemy[0].mon.hp, 400 - billed, "and pays its own bill once");
+        assert!(b.enemy[0].mon.hp > 0 && !b.enemy[0].fainted, "and stands");
+        assert!(
+            b.enemy.iter().all(|x| x.mon.hp > 0 || x.fainted),
+            "no battler the bill killed is left standing at 0 HP"
+        );
+        assert!(
+            b.enemy_bench.is_empty(),
+            "the killed drag-in is dropped and the bench pulled from: {:?}",
+            b.enemy_bench.iter().map(|m| (m.species.clone(), m.hp)).collect::<Vec<_>>()
+        );
+        assert!(b.outcome.is_none(), "the partner keeps the side alive");
     }
 
     /// ROAR drags a foe out and the replacement follows the doubles rule:
