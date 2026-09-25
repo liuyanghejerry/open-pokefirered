@@ -2577,7 +2577,9 @@ pub struct Battle {
     enemy_uproar: u8,
     player_rage: bool,
     enemy_rage: bool,
-    /// SPIKES layer flag per side (single layer, Gen3).
+    /// SPIKES layers per side (`gSideTimers[side].spikesAmount`, 0..=3):
+    /// `player_spikes` counts the ones the player laid, which stand on the
+    /// foe's side. Every switch-in is billed `maxHP / ((5 - layers) * 2)`.
     player_spikes: u8,
     enemy_spikes: u8,
     /// MAGIC_COAT armed this turn (deflects a foe status move).
@@ -3618,6 +3620,21 @@ impl Battle {
             out.push(t);
         }
         out
+    }
+
+    /// The switch-in SPIKES bill (`Cmd_switchineffects`,
+    /// src/battle_script_commands.c:4961-5000): `maxHP / ((5 - spikesAmount) * 2)`
+    /// — 1/8, 1/6, 1/4 for one, two and three layers — minimum 1. Returns 0
+    /// when the mon floats over the layer (FLYING-type or LEVITATE), what the
+    /// ROM's own gate does (:4971-4975); it prints nothing in that case.
+    fn spikes_bill(&self, mon: &Mon, layers: u8, pokedex: &Pokedex) -> u16 {
+        if layers == 0
+            || !firered_data::battle::spikes_catch(pokedex, mon.ability.as_deref(), &mon.type_ids)
+        {
+            return 0;
+        }
+        // `spikesAmount` never tops the three layers `Cmd_trysetspikes` caps it at.
+        (mon.max_hp / ((5 - layers.min(3)) as u16 * 2)).max(1)
     }
 
     /// The battle-opening switch-in step: the foe's mon is out first, then
@@ -9273,16 +9290,14 @@ impl Battle {
                     b.enemy_status = StatusCondition::None;
                     b.enemy_focus = false;
                     b.enemy.hp = b.enemy.max_hp;
-                    // SPIKES: the fresh switch-in is pricked unless it floats
-                    // (Cmd_switchineffects :4971-4975).
-                    if b.player_spikes > 0
-                        && firered_data::battle::spikes_catch(
-                            pokedex,
-                            b.enemy.ability.as_deref(),
-                            &b.enemy.type_ids,
-                        )
-                    {
-                        b.enemy.hp = b.enemy.hp.saturating_sub((b.enemy.max_hp / 8).max(1));
+                    // SPIKES: the fresh switch-in is billed on the way in
+                    // (Cmd_switchineffects, src/battle_script_commands.c:4961-5000).
+                    // The line lands after the send-out, as the script's
+                    // `switchineffects` follows the switch-in string
+                    // (data/battle_scripts_1.s:2878-2884).
+                    let spikes_dmg = b.spikes_bill(&b.enemy, b.player_spikes, pokedex);
+                    if spikes_dmg > 0 {
+                        b.enemy.hp = b.enemy.hp.saturating_sub(spikes_dmg);
                     }
                     #[cfg(test)]
                     if let Some(hp) = b.weaken_to {
@@ -9292,6 +9307,10 @@ impl Battle {
                         "{} sent out {}!",
                         b.trainer_name, name
                     )));
+                    if spikes_dmg > 0 {
+                        let foe = b.foe_name();
+                        steps.push(Step::ShowText(format!("{foe} is hurt by SPIKES!")));
+                    }
                     for line in b.switchin_ability_texts(false) {
                         steps.push(Step::ShowText(line));
                     }
@@ -9470,17 +9489,21 @@ impl Battle {
                 }
                 return;
             }
-            // SPIKES: lay one layer on the user's side of the field.
+            // SPIKES: lay a layer on the foe's side; only a third layer
+            // already down turns the move away (`Cmd_trysetspikes`,
+            // src/battle_script_commands.c:8110-8124), and every successful
+            // layer prints the scatter line (`BattleScript_EffectSpikes`,
+            // data/battle_scripts_1.s:1540-1548).
             if matches!(move_effect(&mv), MoveEffect::Spikes) {
                 let l = if attacker_is_player { &mut b.player_spikes } else { &mut b.enemy_spikes };
                 steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
                     dyn_power: None,
                 });
-                if *l == 0 {
-                    *l = 1;
-                    steps.push(Step::ShowText("Spikes were scattered around the foe's side!".into()));
-                } else {
+                if *l >= 3 {
                     steps.push(Step::ShowText("But it failed!".into()));
+                } else {
+                    *l += 1;
+                    steps.push(Step::ShowText("Spikes were scattered around the foe's side!".into()));
                 }
                 return;
             }
@@ -9952,23 +9975,25 @@ impl Battle {
                     b.player.hp = 0;
                     steps.push(Step::Faint { enemy_fainted: false });
                     if b.party.iter().skip(1).any(|m| m.hp > 0) {
-                                                // SPIKES: the incoming backup takes 1/8 (ground
-                        // (Cmd_switchineffects, battle_script_commands.c:
-                        // 4971-4975 — Flying-types and LEVITATE holders walk
-                        // over the spikes untouched).
-                        if b.enemy_spikes > 0 {
-                            if let Some(m) = b.party.iter_mut().skip(1).find(|m| m.hp > 0) {
-                                if firered_data::battle::spikes_catch(
-                                    pokedex,
-                                    m.ability.as_deref(),
-                                    &m.type_ids,
-                                ) {
-                                    let dmg = (m.max_hp / 8).max(1);
-                                    m.hp = m.hp.saturating_sub(dmg);
-                                }
+                        // SPIKES: the incoming backup is billed as it lands
+                        // (Cmd_switchineffects, src/battle_script_commands.c:
+                        // 4961-5000) — maxHP / ((5 - layers) * 2) for the
+                        // layers the foe laid; the line follows the send-out,
+                        // as `switchineffects` comes after the switch-in string
+                        // (data/battle_scripts_1.s:2878-2884).
+                        let backup = b.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1);
+                        let mut spikes_hurt = None;
+                        if let Some(i) = backup {
+                            let dmg = b.spikes_bill(&b.party[i], b.enemy_spikes, pokedex);
+                            if dmg > 0 {
+                                b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
+                                spikes_hurt = Some(b.party[i].display_name().to_string());
                             }
                         }
                         steps.push(Step::AutoSwitchBackup);
+                        if let Some(name) = spikes_hurt {
+                            steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
+                        }
                     } else {
                         steps.push(Step::End(BattleOutcome::Lost));
                     }
@@ -10814,23 +10839,25 @@ impl Battle {
                             if b.player.hp == 0 {
                                 steps.push(Step::Faint { enemy_fainted: false });
                                 if b.party.iter().skip(1).any(|m| m.hp > 0) {
-                                                            // SPIKES: the incoming backup takes 1/8 (ground
-                        // (Cmd_switchineffects, battle_script_commands.c:
-                        // 4971-4975 — Flying-types and LEVITATE holders walk
-                        // over the spikes untouched).
-                        if b.enemy_spikes > 0 {
-                            if let Some(m) = b.party.iter_mut().skip(1).find(|m| m.hp > 0) {
-                                if firered_data::battle::spikes_catch(
-                                    pokedex,
-                                    m.ability.as_deref(),
-                                    &m.type_ids,
-                                ) {
-                                    let dmg = (m.max_hp / 8).max(1);
-                                    m.hp = m.hp.saturating_sub(dmg);
-                                }
-                            }
-                        }
-                        steps.push(Step::AutoSwitchBackup);
+                                    // SPIKES: the incoming backup is billed as it lands
+                                    // (Cmd_switchineffects, src/battle_script_commands.c:
+                                    // 4961-5000) — maxHP / ((5 - layers) * 2) for the
+                                    // layers the foe laid; the line follows the send-out,
+                                    // as `switchineffects` comes after the switch-in
+                                    // string (data/battle_scripts_1.s:2878-2884).
+                                    let backup = b.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1);
+                                    let mut spikes_hurt = None;
+                                    if let Some(i) = backup {
+                                        let dmg = b.spikes_bill(&b.party[i], b.enemy_spikes, pokedex);
+                                        if dmg > 0 {
+                                            b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
+                                            spikes_hurt = Some(b.party[i].display_name().to_string());
+                                        }
+                                    }
+                                    steps.push(Step::AutoSwitchBackup);
+                                    if let Some(name) = spikes_hurt {
+                                        steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
+                                    }
                                 } else {
                                     steps.push(Step::End(BattleOutcome::Lost));
                                 }
@@ -10866,23 +10893,25 @@ impl Battle {
                             if b.player.hp == 0 {
                                 steps.push(Step::Faint { enemy_fainted: false });
                                 if b.party.iter().skip(1).any(|m| m.hp > 0) {
-                                                            // SPIKES: the incoming backup takes 1/8 (ground
-                        // (Cmd_switchineffects, battle_script_commands.c:
-                        // 4971-4975 — Flying-types and LEVITATE holders walk
-                        // over the spikes untouched).
-                        if b.enemy_spikes > 0 {
-                            if let Some(m) = b.party.iter_mut().skip(1).find(|m| m.hp > 0) {
-                                if firered_data::battle::spikes_catch(
-                                    pokedex,
-                                    m.ability.as_deref(),
-                                    &m.type_ids,
-                                ) {
-                                    let dmg = (m.max_hp / 8).max(1);
-                                    m.hp = m.hp.saturating_sub(dmg);
-                                }
-                            }
-                        }
-                        steps.push(Step::AutoSwitchBackup);
+                                    // SPIKES: the incoming backup is billed as it lands
+                                    // (Cmd_switchineffects, src/battle_script_commands.c:
+                                    // 4961-5000) — maxHP / ((5 - layers) * 2) for the
+                                    // layers the foe laid; the line follows the send-out,
+                                    // as `switchineffects` comes after the switch-in
+                                    // string (data/battle_scripts_1.s:2878-2884).
+                                    let backup = b.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1);
+                                    let mut spikes_hurt = None;
+                                    if let Some(i) = backup {
+                                        let dmg = b.spikes_bill(&b.party[i], b.enemy_spikes, pokedex);
+                                        if dmg > 0 {
+                                            b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
+                                            spikes_hurt = Some(b.party[i].display_name().to_string());
+                                        }
+                                    }
+                                    steps.push(Step::AutoSwitchBackup);
+                                    if let Some(name) = spikes_hurt {
+                                        steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
+                                    }
                                 } else {
                                     steps.push(Step::End(BattleOutcome::Lost));
                                 }
@@ -11105,23 +11134,25 @@ impl Battle {
                                 if attacker_is_player {
                                     steps.push(Step::Faint { enemy_fainted: false });
                                     if b.party.iter().skip(1).any(|m| m.hp > 0) {
-                                                                // SPIKES: the incoming backup takes 1/8 (ground
-                        // (Cmd_switchineffects, battle_script_commands.c:
-                        // 4971-4975 — Flying-types and LEVITATE holders walk
-                        // over the spikes untouched).
-                        if b.enemy_spikes > 0 {
-                            if let Some(m) = b.party.iter_mut().skip(1).find(|m| m.hp > 0) {
-                                if firered_data::battle::spikes_catch(
-                                    pokedex,
-                                    m.ability.as_deref(),
-                                    &m.type_ids,
-                                ) {
-                                    let dmg = (m.max_hp / 8).max(1);
-                                    m.hp = m.hp.saturating_sub(dmg);
-                                }
-                            }
-                        }
-                        steps.push(Step::AutoSwitchBackup);
+                                        // SPIKES: the incoming backup is billed as it lands
+                                        // (Cmd_switchineffects, src/battle_script_commands.c:
+                                        // 4961-5000) — maxHP / ((5 - layers) * 2) for the
+                                        // layers the foe laid; the line follows the send-out,
+                                        // as `switchineffects` comes after the switch-in
+                                        // string (data/battle_scripts_1.s:2878-2884).
+                                        let backup = b.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1);
+                                        let mut spikes_hurt = None;
+                                        if let Some(i) = backup {
+                                            let dmg = b.spikes_bill(&b.party[i], b.enemy_spikes, pokedex);
+                                            if dmg > 0 {
+                                                b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
+                                                spikes_hurt = Some(b.party[i].display_name().to_string());
+                                            }
+                                        }
+                                        steps.push(Step::AutoSwitchBackup);
+                                        if let Some(name) = spikes_hurt {
+                                            steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
+                                        }
                                     } else {
                                         steps.push(Step::End(BattleOutcome::Lost));
                                     }
@@ -11935,23 +11966,25 @@ impl Battle {
                         steps.push(Step::ShowText("The foe took its attacker with it!".into()));
                         steps.push(Step::Faint { enemy_fainted: false });
                         if b.party.iter().skip(1).any(|m| m.hp > 0) {
-                                                    // SPIKES: the incoming backup takes 1/8 (ground
-                        // (Cmd_switchineffects, battle_script_commands.c:
-                        // 4971-4975 — Flying-types and LEVITATE holders walk
-                        // over the spikes untouched).
-                        if b.enemy_spikes > 0 {
-                            if let Some(m) = b.party.iter_mut().skip(1).find(|m| m.hp > 0) {
-                                if firered_data::battle::spikes_catch(
-                                    pokedex,
-                                    m.ability.as_deref(),
-                                    &m.type_ids,
-                                ) {
-                                    let dmg = (m.max_hp / 8).max(1);
-                                    m.hp = m.hp.saturating_sub(dmg);
+                            // SPIKES: the incoming backup is billed as it lands
+                            // (Cmd_switchineffects, src/battle_script_commands.c:
+                            // 4961-5000) — maxHP / ((5 - layers) * 2) for the
+                            // layers the foe laid; the line follows the send-out,
+                            // as `switchineffects` comes after the switch-in
+                            // string (data/battle_scripts_1.s:2878-2884).
+                            let backup = b.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1);
+                            let mut spikes_hurt = None;
+                            if let Some(i) = backup {
+                                let dmg = b.spikes_bill(&b.party[i], b.enemy_spikes, pokedex);
+                                if dmg > 0 {
+                                    b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
+                                    spikes_hurt = Some(b.party[i].display_name().to_string());
                                 }
                             }
-                        }
-                        steps.push(Step::AutoSwitchBackup);
+                            steps.push(Step::AutoSwitchBackup);
+                            if let Some(name) = spikes_hurt {
+                                steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
+                            }
                         } else {
                             steps.push(Step::End(BattleOutcome::Lost));
                         }
@@ -11974,21 +12007,24 @@ impl Battle {
                             if let Some(hp) = b.weaken_to {
                                 b.enemy.hp = hp.max(1);
                             }
-                            // SPIKES: the fresh switch-in is pricked unless it
-                            // floats (Cmd_switchineffects :4971-4975).
-                            if b.player_spikes > 0
-                                && firered_data::battle::spikes_catch(
-                                    pokedex,
-                                    b.enemy.ability.as_deref(),
-                                    &b.enemy.type_ids,
-                                )
-                            {
-                                b.enemy.hp = b.enemy.hp.saturating_sub((b.enemy.max_hp / 8).max(1));
+                            // SPIKES: the fresh switch-in is billed on the way
+                            // in (Cmd_switchineffects,
+                            // src/battle_script_commands.c:4961-5000); the line
+                            // lands after the send-out, as the script's
+                            // `switchineffects` follows the switch-in string
+                            // (data/battle_scripts_1.s:2878-2884).
+                            let spikes_dmg = b.spikes_bill(&b.enemy, b.player_spikes, pokedex);
+                            if spikes_dmg > 0 {
+                                b.enemy.hp = b.enemy.hp.saturating_sub(spikes_dmg);
                             }
                             steps.push(Step::ShowText(format!(
                                 "{} sent out {}!",
                                 b.trainer_name, name
                             )));
+                            if spikes_dmg > 0 {
+                                let foe = b.foe_name();
+                                steps.push(Step::ShowText(format!("{foe} is hurt by SPIKES!")));
+                            }
                             for line in b.switchin_ability_texts(false) {
                                 steps.push(Step::ShowText(line));
                             }
@@ -12098,23 +12134,25 @@ impl Battle {
                         // A healthy backup takes over instead of a whiteout
                         // (FRLG: the next party mon is sent out).
                         if b.party.iter().skip(1).any(|m| m.hp > 0) {
-                                                    // SPIKES: the incoming backup takes 1/8 (ground
-                        // (Cmd_switchineffects, battle_script_commands.c:
-                        // 4971-4975 — Flying-types and LEVITATE holders walk
-                        // over the spikes untouched).
-                        if b.enemy_spikes > 0 {
-                            if let Some(m) = b.party.iter_mut().skip(1).find(|m| m.hp > 0) {
-                                if firered_data::battle::spikes_catch(
-                                    pokedex,
-                                    m.ability.as_deref(),
-                                    &m.type_ids,
-                                ) {
-                                    let dmg = (m.max_hp / 8).max(1);
-                                    m.hp = m.hp.saturating_sub(dmg);
+                            // SPIKES: the incoming backup is billed as it lands
+                            // (Cmd_switchineffects, src/battle_script_commands.c:
+                            // 4961-5000) — maxHP / ((5 - layers) * 2) for the
+                            // layers the foe laid; the line follows the send-out,
+                            // as `switchineffects` comes after the switch-in
+                            // string (data/battle_scripts_1.s:2878-2884).
+                            let backup = b.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1);
+                            let mut spikes_hurt = None;
+                            if let Some(i) = backup {
+                                let dmg = b.spikes_bill(&b.party[i], b.enemy_spikes, pokedex);
+                                if dmg > 0 {
+                                    b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
+                                    spikes_hurt = Some(b.party[i].display_name().to_string());
                                 }
                             }
-                        }
-                        steps.push(Step::AutoSwitchBackup);
+                            steps.push(Step::AutoSwitchBackup);
+                            if let Some(name) = spikes_hurt {
+                                steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
+                            }
                         } else {
                             steps.push(Step::End(BattleOutcome::Lost));
                         }
@@ -12150,23 +12188,25 @@ impl Battle {
                         b.player.hp = 0;
                         steps.push(Step::Faint { enemy_fainted: false });
                         if b.party.iter().skip(1).any(|m| m.hp > 0) {
-                                                    // SPIKES: the incoming backup takes 1/8 (ground
-                        // (Cmd_switchineffects, battle_script_commands.c:
-                        // 4971-4975 — Flying-types and LEVITATE holders walk
-                        // over the spikes untouched).
-                        if b.enemy_spikes > 0 {
-                            if let Some(m) = b.party.iter_mut().skip(1).find(|m| m.hp > 0) {
-                                if firered_data::battle::spikes_catch(
-                                    pokedex,
-                                    m.ability.as_deref(),
-                                    &m.type_ids,
-                                ) {
-                                    let dmg = (m.max_hp / 8).max(1);
-                                    m.hp = m.hp.saturating_sub(dmg);
+                            // SPIKES: the incoming backup is billed as it lands
+                            // (Cmd_switchineffects, src/battle_script_commands.c:
+                            // 4961-5000) — maxHP / ((5 - layers) * 2) for the
+                            // layers the foe laid; the line follows the send-out,
+                            // as `switchineffects` comes after the switch-in
+                            // string (data/battle_scripts_1.s:2878-2884).
+                            let backup = b.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1);
+                            let mut spikes_hurt = None;
+                            if let Some(i) = backup {
+                                let dmg = b.spikes_bill(&b.party[i], b.enemy_spikes, pokedex);
+                                if dmg > 0 {
+                                    b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
+                                    spikes_hurt = Some(b.party[i].display_name().to_string());
                                 }
                             }
-                        }
-                        steps.push(Step::AutoSwitchBackup);
+                            steps.push(Step::AutoSwitchBackup);
+                            if let Some(name) = spikes_hurt {
+                                steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
+                            }
                         } else {
                             steps.push(Step::End(BattleOutcome::Lost));
                         }
@@ -12212,23 +12252,25 @@ impl Battle {
                         if b.player.hp == 0 {
                             steps.push(Step::Faint { enemy_fainted: false });
                             if b.party.iter().skip(1).any(|m| m.hp > 0) {
-                                                        // SPIKES: the incoming backup takes 1/8 (ground
-                        // (Cmd_switchineffects, battle_script_commands.c:
-                        // 4971-4975 — Flying-types and LEVITATE holders walk
-                        // over the spikes untouched).
-                        if b.enemy_spikes > 0 {
-                            if let Some(m) = b.party.iter_mut().skip(1).find(|m| m.hp > 0) {
-                                if firered_data::battle::spikes_catch(
-                                    pokedex,
-                                    m.ability.as_deref(),
-                                    &m.type_ids,
-                                ) {
-                                    let dmg = (m.max_hp / 8).max(1);
-                                    m.hp = m.hp.saturating_sub(dmg);
+                                // SPIKES: the incoming backup is billed as it lands
+                                // (Cmd_switchineffects, src/battle_script_commands.c:
+                                // 4961-5000) — maxHP / ((5 - layers) * 2) for the
+                                // layers the foe laid; the line follows the send-out,
+                                // as `switchineffects` comes after the switch-in
+                                // string (data/battle_scripts_1.s:2878-2884).
+                                let backup = b.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1);
+                                let mut spikes_hurt = None;
+                                if let Some(i) = backup {
+                                    let dmg = b.spikes_bill(&b.party[i], b.enemy_spikes, pokedex);
+                                    if dmg > 0 {
+                                        b.party[i].hp = b.party[i].hp.saturating_sub(dmg);
+                                        spikes_hurt = Some(b.party[i].display_name().to_string());
+                                    }
                                 }
-                            }
-                        }
-                        steps.push(Step::AutoSwitchBackup);
+                                steps.push(Step::AutoSwitchBackup);
+                                if let Some(name) = spikes_hurt {
+                                    steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
+                                }
                             } else {
                                 steps.push(Step::End(BattleOutcome::Lost));
                             }
@@ -12595,15 +12637,23 @@ if *t > 0 {
             self.player.hp = 0;
             steps.push(Step::Faint { enemy_fainted: false });
             if self.party.iter().skip(1).any(|m| m.hp > 0) {
-                                        // SPIKES: the incoming backup takes 1/8 (ground
-            // simplification; flying immunity not modelled).
-            if self.enemy_spikes > 0 {
-                if let Some(m) = self.party.iter_mut().skip(1).find(|m| m.hp > 0) {
-                    let dmg = (m.max_hp / 8).max(1);
-                    m.hp = m.hp.saturating_sub(dmg);
+            // SPIKES: the incoming backup is billed as it lands
+            // (Cmd_switchineffects, src/battle_script_commands.c:4961-5000);
+            // the line follows the send-out, as `switchineffects` comes after
+            // the switch-in string (data/battle_scripts_1.s:2878-2884).
+            let backup = self.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1);
+            let mut spikes_hurt = None;
+            if let Some(i) = backup {
+                let dmg = self.spikes_bill(&self.party[i], self.enemy_spikes, pokedex);
+                if dmg > 0 {
+                    self.party[i].hp = self.party[i].hp.saturating_sub(dmg);
+                    spikes_hurt = Some(self.party[i].display_name().to_string());
                 }
             }
             steps.push(Step::AutoSwitchBackup);
+            if let Some(name) = spikes_hurt {
+                steps.push(Step::ShowText(format!("{name} is hurt by SPIKES!")));
+            }
             } else {
                 steps.push(Step::End(BattleOutcome::Lost));
             }
@@ -29309,8 +29359,8 @@ mod tests {
         assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "But it failed!")), "sticky fail text");
     }
 
-    /// SPIKES: one layer on the user's side of the field — the foe's
-    /// switch-ins (faint backup and ROAR forced switch) take 1/8 max HP.
+    /// SPIKES: one layer the player laid — the foe's switch-ins (faint backup
+    /// and ROAR forced switch) take the layer's 1/8 max HP bill.
     #[test]
     fn spikes_prick_switch_ins() {
         let d = dex();
@@ -29339,6 +29389,102 @@ mod tests {
         b.player_spikes = 1;
         b.plan_turn(&d, &c, "TACKLE");
         assert_eq!(b.enemy.hp, b.enemy.max_hp - (b.enemy.max_hp / 8).max(1), "faint switch-in pricked");
+    }
+
+    /// SPIKES stack: every use lays another layer and prints the scatter line;
+    /// only a third layer already down turns the move away
+    /// (`Cmd_trysetspikes`, src/battle_script_commands.c:8110-8124), and
+    /// `BattleScript_EffectSpikes` (data/battle_scripts_1.s:1540-1548) prints
+    /// the line for each successful one.
+    #[test]
+    fn spikes_stack_three_layers() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["SPIKES"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.player.speed = 200;
+        for layer in 1..=3u8 {
+            b.enemy_status = StatusCondition::Sleep(5);
+            let steps = b.plan_turn(&d, &c, "SPIKES");
+            assert_eq!(b.player_spikes, layer, "layer {layer} lands");
+            assert!(
+                steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "Spikes were scattered around the foe's side!")),
+                "layer {layer} prints the scatter line"
+            );
+        }
+        b.enemy_status = StatusCondition::Sleep(5);
+        let steps = b.plan_turn(&d, &c, "SPIKES");
+        assert_eq!(b.player_spikes, 3, "the fourth layer never lands");
+        assert!(
+            steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "But it failed!")),
+            "the fourth move fails"
+        );
+        assert!(
+            !steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "Spikes were scattered around the foe's side!")),
+            "…and prints no scatter line"
+        );
+    }
+
+    /// The switch-in bill scales with the layers down — `maxHP / ((5 -
+    /// spikesAmount) * 2)` (Cmd_switchineffects,
+    /// src/battle_script_commands.c:4984-4990): two layers cost a sixth, and
+    /// the hurt line waits in the script behind the send-out.
+    #[test]
+    fn spikes_two_layers_bill_a_sixth() {
+        let d = dex();
+        let c = chart();
+        let mut party = vec![Mon::new(&d, "CHARMANDER", 30, &["TACKLE"])];
+        party.push(Mon::new(&d, "SNORLAX", 30, &["TACKLE"]));
+        let max = party[1].max_hp;
+        let mut b = Battle::new(&d, party, "RATTATA", 30, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_spikes = 2;
+        b.player.hp = 1;
+        let steps = b.plan_turn(&d, &c, "TACKLE");
+        assert_eq!(b.party[1].hp, max - (max / 6).max(1), "two layers bill a sixth");
+        assert!(
+            steps.iter().any(|st| matches!(st, Step::ShowText(t) if t.ends_with("is hurt by SPIKES!"))),
+            "the hurt line is in the script"
+        );
+    }
+
+    /// The bill's gate (Cmd_switchineffects, src/battle_script_commands.c:
+    /// 4971-4975): a switch-in that floats over the layers takes nothing, and
+    /// the ROM prints no line at all for it — while a grounded mon over the
+    /// same three layers loses a quarter.
+    #[test]
+    fn spikes_skip_a_floating_switch_in_without_a_line() {
+        let d = dex();
+        let c = chart();
+        let prick = |species: &str, ability: Option<&str>, layers: u8| -> (u16, bool) {
+            let mut party = vec![Mon::new(&d, "CHARMANDER", 30, &["TACKLE"])];
+            party.push(Mon::new(&d, species, 30, &["TACKLE"]));
+            if let Some(a) = ability {
+                party[1].ability = Some(a.to_string());
+            }
+            let max = party[1].max_hp;
+            let mut b = Battle::new(&d, party, "RATTATA", 30, 5);
+            b.enemy.hp = 500;
+            b.enemy.max_hp = 500;
+            b.enemy_spikes = layers;
+            b.player.hp = 1;
+            let steps = b.plan_turn(&d, &c, "TACKLE");
+            (
+                max - b.party[1].hp,
+                steps.iter().any(|st| matches!(st, Step::ShowText(t) if t.ends_with("is hurt by SPIKES!"))),
+            )
+        };
+        assert_eq!(prick("PIDGEY", None, 3), (0, false), "a Flying-type floats over, silently");
+        assert_eq!(prick("GEODUDE", Some("LEVITATE"), 3), (0, false), "LEVITATE floats over too");
+        let geodude = Mon::new(&d, "GEODUDE", 30, &["TACKLE"]);
+        assert_eq!(
+            prick("GEODUDE", None, 3),
+            ((geodude.max_hp / 4).max(1), true),
+            "a grounded mon over three layers loses a quarter"
+        );
     }
 
     /// TICKLE (target Attack & Defense -1), PAY_DAY (coins text on a hit)
