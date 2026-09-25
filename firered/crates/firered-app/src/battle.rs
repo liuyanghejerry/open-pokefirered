@@ -1317,17 +1317,25 @@ const BURST_DOWN: (u32, u32) = (102, 116);
 
 /// The white wash's blend factor (0..16) at `t` of the send-out clock, `None`
 /// while it is not up at all.
+/// M963: the ROM's coefficient moves **two units every two frames**, not one a
+/// frame.  Solved frame by frame off the battle field's own stripes (rows 1..3
+/// read 5-bit 22 before the wash, rows 5..7 read 24: the per-pixel sets of `y`
+/// that reproduce `c + (31-c)*y/16` intersect to a single value): the ROM reads
+/// 2,2,4,4,...,14,14 over its t=80..93, holds 16 for the nine white frames
+/// (M928's count, t=94..102), then 14,14,12,12,...,2,2 (t=103..116).  The old
+/// 1-a-frame ramps sit one step off on every other frame of both ramps
+/// (docs/regression-m963).
 fn burst_fade(t: u32) -> Option<u32> {
     if t < BURST_UP.0 || t > BURST_DOWN.1 {
         return None;
     }
     if t <= BURST_UP.1 {
-        return Some(16 * (t - BURST_UP.0) / (BURST_UP.1 - BURST_UP.0));
+        return Some(((t - BURST_UP.0 + 1) / 2) * 2);
     }
     if t <= BURST_HOLD.1 {
         return Some(16);
     }
-    Some(16 - 16 * (t - BURST_HOLD.1) / (BURST_DOWN.1 - BURST_HOLD.1))
+    Some(((BURST_DOWN.1 + 2 - t) / 2) * 2)
 }
 
 /// One BG pixel through the wash: the ROM's `c + (target - c) * y / 16` in the
@@ -16566,8 +16574,15 @@ for is_player in [true, false] {
 /// Blend one mon pixel out of the send-out's pink silhouette: `a` runs 0
 /// (fully the silhouette colour) to 16 (the art's own colours).
 pub(crate) fn mix_silhouette(px: &[u8], a: u32) -> Rgba {
+    // M963: the ROM fades *palette entries* here (`Task_FadeMon_ToNormal` ->
+    // `BlendPalette` -> `alphaBlendColor`, which works on the 5-bit
+    // components), so the step has to be taken in the 5-bit domain and expanded
+    // back the way the hardware does.  Blending the 8-bit pixels instead puts a
+    // different 5-bit value on ~1000 of the mon's pixels every frame of the
+    // ramp (measured f102..f116).
     let mix = |art: u8, pink: u8| {
-        ((art as u32 * a + pink as u32 * (16 - a)) / 16) as u8
+        let n5 = ((art >> 3) as u32 * a + (pink >> 3) as u32 * (16 - a)) / 16;
+        ((n5 << 3) | (n5 >> 2)) as u8
     };
     Rgba::new(
         mix(px[0], SEND_OUT_PINK.0),
@@ -34430,7 +34445,11 @@ mod tests {
         // (`full` above is the silhouette one walk earlier — M930's blend and
         // the wash's window are adjacent, so that is the frame before this one.)
         let started = draw(&mut b);
-        assert_eq!(pink(&started), 0, "the blend has started off the silhouette");
+        // M963: the silhouette blend now works in the ROM's 5-bit palette
+        // domain (`BlendPalette`, src/blend_palette.c:5-20), where a near-pink
+        // art pixel *is* the exact pink the counter watches at coefficient 1 —
+        // so the counter is allowed a few pixels rather than none.
+        assert!(pink(&started) <= 4, "the blend has started off the silhouette");
         assert!(white(&started) < 3000, "the wash is over");
         step(&mut b, SEND_OUT_MATERIALIZE_LEN);
         assert_eq!(pink(&draw(&mut b)), 0, "and ends in the mon's own colours");
