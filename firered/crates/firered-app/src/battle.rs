@@ -134,6 +134,31 @@ fn held_species_def_mult(mon: &firered_data::Mon, physical: bool) -> u32 {
 /// already handles GUTS and the pinch family): HUGE_POWER/PURE_POWER ×2
 /// attack, HUSTLE ×1.5 attack (its -20 accuracy is applied at the roll),
 /// THICK_FAT halves fire/ice hits, MARVEL_SCALE ×1.5 defense while statused.
+/// The line the field pass prints each turn the weather holds
+/// (`gRainContinuesStringIds` / `gSandstormHailContinuesStringIds`,
+/// src/battle_message.c:922-946, and `BattleScript_SunlightContinues`).
+pub(crate) fn weather_continues_line(weather: u8) -> Option<&'static str> {
+    match weather {
+        1 => Some("Rain continues to fall."),
+        2 => Some("The sunlight is strong."),
+        3 => Some("The sandstorm rages."),
+        4 => Some("Hail continues to fall."),
+        _ => None,
+    }
+}
+
+/// The weather's own farewell (`gSandstormHailEndStringIds`, src/battle_message.c:
+/// 931-935, `BattleScript_RainContinuesOrEnds` and `BattleScript_SunlightFaded`).
+pub(crate) fn weather_ended_line(weather: u8) -> &'static str {
+    match weather {
+        1 => "The rain stopped.",
+        2 => "The sunlight faded.",
+        3 => "The sandstorm subsided.",
+        4 => "The hail stopped.",
+        _ => "The weather cleared out!",
+    }
+}
+
 pub(crate) fn ability_dmg_mult(
     atk_mon: &firered_data::Mon,
     def_mon: &firered_data::Mon,
@@ -13003,11 +13028,19 @@ if !matches!(status, StatusCondition::None) && self.rng.next(3) == 0 {
                 .map(|(_, pp)| *pp)
         };
         if pp.unwrap_or(0) == 0 {
+            // The ROM's second exit (battle_util.c:1006-1013): a run-out move
+            // clears the lock with the same line as the timer's expiry.
+            let name = if is_player {
+                self.player.display_name().to_string()
+            } else {
+                self.enemy.display_name().to_string()
+            };
             if is_player {
                 self.player_encore = None;
             } else {
                 self.enemy_encore = None;
             }
+            steps.push(Step::ShowText(format!("{name}'s ENCORE ended!")));
             return;
         }
         let name = if is_player {
@@ -13229,11 +13262,23 @@ if heal > 0 && hp > 0 && hp < max_hp {
     /// *timed* weather counts down; DRIZZLE / SAND_STREAM / DROUGHT carry the
     /// PERMANENT bit and skip the timer entirely.
     fn ent_weather_timer(&mut self, steps: &mut Vec<Step>) {
-if self.weather_turns > 0 && !self.weather_permanent {
+if self.weather_permanent {
+    // Permanent weather never ticks down, but the field pass still
+    // announces it (battle_util.c:640-652 is the branch outside the
+    // duration check).
+    if let Some(line) = weather_continues_line(self.weather) {
+        steps.push(Step::ShowText(line.into()));
+    }
+    return;
+}
+if self.weather_turns > 0 {
     self.weather_turns -= 1;
     if self.weather_turns == 0 {
+        let line = weather_ended_line(self.weather);
         self.weather = 0;
-        steps.push(Step::ShowText("The weather cleared out!".into()));
+        steps.push(Step::ShowText(line.into()));
+    } else if let Some(line) = weather_continues_line(self.weather) {
+        steps.push(Step::ShowText(line.into()));
     }
 }
     }
@@ -31446,6 +31491,52 @@ mod tests {
                 .iter()
                 .any(|s| matches!(s, Step::ShowText(t) if t.contains("wore off!"))),
             "a torn-down screen does not announce itself twice"
+        );
+    }
+
+    /// The field pass announces the weather it is in the middle of and gives it
+    /// its own farewell (battle_util.c:624-700, `gRainContinuesStringIds` /
+    /// `gSandstormHailEndStringIds`): the port used to print one generic
+    /// "The weather cleared out!".
+    #[test]
+    fn the_field_pass_announces_the_weather_each_turn() {
+        let (d, c) = (dex(), chart());
+        let mut b = test_battle(13);
+        b.weather = 3;
+        b.weather_turns = 3;
+        let steps = b.plan_turn(&d, &c, "TACKLE");
+        assert!(
+            steps
+                .iter()
+                .any(|s| matches!(s, Step::ShowText(t) if t == "The sandstorm rages.")),
+            "the storm rages while it holds"
+        );
+        b.weather_turns = 1;
+        let steps = b.plan_turn(&d, &c, "TACKLE");
+        assert!(
+            steps
+                .iter()
+                .any(|s| matches!(s, Step::ShowText(t) if t == "The sandstorm subsided.")),
+            "and says farewell in its own words"
+        );
+        assert_eq!(b.weather, 0, "and is gone");
+    }
+
+    /// The ROM's second ENCORE exit (battle_util.c:1006-1013): a run-out move
+    /// clears the lock *with the line*, not silently.
+    #[test]
+    fn an_encore_that_runs_out_of_pp_announces_itself() {
+        let mut b = test_battle(14);
+        b.player.moves = vec![("TACKLE".into(), 0)];
+        b.player_encore = Some(("TACKLE".into(), 3));
+        let mut steps = Vec::new();
+        b.ent_encore(true, &mut steps);
+        assert!(b.player_encore.is_none(), "the lock clears");
+        assert!(
+            steps
+                .iter()
+                .any(|s| matches!(s, Step::ShowText(t) if t.ends_with("'s ENCORE ended!"))),
+            "and says so"
         );
     }
 

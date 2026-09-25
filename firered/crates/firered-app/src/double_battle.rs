@@ -6126,11 +6126,20 @@ impl DoubleBattle {
     /// timer, then the 1/16 payload that BattleScript_DamagingWeatherContinues
     /// (data/battle_scripts_1.s:3158-3180) walks through gBattlerByTurnOrder.
     fn ent_weather(&mut self, dex: &Pokedex, order: &[(Side, usize)]) {
-        if self.weather_turns > 0 {
+        if self.weather_permanent {
+            // Permanent weather never ticks down, but the field pass still
+            // announces it (battle_util.c:640-652).
+            if let Some(line) = crate::battle::weather_continues_line(self.weather) {
+                self.messages.push(line.into());
+            }
+        } else if self.weather_turns > 0 {
             self.weather_turns -= 1;
             if self.weather_turns == 0 {
+                let line = crate::battle::weather_ended_line(self.weather);
                 self.weather = 0;
-                self.messages.push("The weather cleared out!".into());
+                self.messages.push(line.into());
+            } else if let Some(line) = crate::battle::weather_continues_line(self.weather) {
+                self.messages.push(line.into());
             }
         }
         if !matches!(self.eff_weather(), 3 | 4) {
@@ -6593,7 +6602,11 @@ impl DoubleBattle {
             .find(|(n, _)| n == &mv_name)
             .map(|(_, pp)| *pp);
         if pp.unwrap_or(0) == 0 {
+            // The ROM's second exit (battle_util.c:1006-1013): a run-out move
+            // clears the lock with the same line as the timer's expiry.
+            let name = self.battler(side, slot).mon.display_name().to_string();
             self.battler_mut(side, slot).encored = None;
+            self.messages.push(format!("{name}'s ENCORE ended!"));
             return;
         }
         let name = self.battler(side, slot).mon.display_name().to_string();
@@ -11700,6 +11713,24 @@ mod tests354 {
         );
     }
 
+    /// battle_util.c:1006-1013's second exit: a run-out move clears the
+    /// doubles' ENCORE *with the line*.
+    #[test]
+    fn an_encore_that_runs_out_of_pp_announces_itself_in_doubles() {
+        let mut b = session(9, &["SPLASH"], "MEOWTH");
+        b.player[0].mon.moves = vec![("SPLASH".into(), 0)];
+        b.player[0].encored = Some(("SPLASH".into(), 3));
+        b.ent_encore(Side::Player, 0);
+        assert!(b.player[0].encored.is_none(), "the lock clears");
+        assert!(
+            b.messages
+                .iter()
+                .any(|m| m.ends_with("'s ENCORE ended!")),
+            "{:?}",
+            b.messages
+        );
+    }
+
     /// battle_util.c:789-793: the drain needs the receiver (the planter) on
     /// its feet — from a corpse the doubles used to chip *and* print.
     #[test]
@@ -11758,9 +11789,17 @@ mod tests354 {
             .filter(|m| m.contains("is buffeted by the sandstorm!"))
             .count();
         assert!(buffeted >= 2, "storm hits both sides: {:?}", b.messages);
+        // …and the field pass announces the storm it is in the middle of
+        // (`gSandstormHailContinuesStringIds`, src/battle_message.c:922-926).
+        assert!(
+            b.messages.iter().any(|m| m.contains("The sandstorm rages.")),
+            "{:?}",
+            b.messages
+        );
 
         // ... and the counter ticks one per turn: force it to its last turn
-        // and the next resolution clears the weather with the ROM's message.
+        // and the next resolution clears the weather with its own line
+        // (`gSandstormHailEndStringIds`, :931-935).
         b.weather_turns = 1;
         // Page the previous turn's resolution out before choosing again.
         while matches!(b.phase, crate::double_battle::DPhase::Resolve) {
@@ -11770,7 +11809,7 @@ mod tests354 {
         b.choose_action(&d, &c, 1, "TACKLE", 0);
         assert_eq!(b.weather, 0, "the storm expired");
         assert!(
-            b.messages.iter().any(|m| m.contains("The weather cleared out!")),
+            b.messages.iter().any(|m| m.contains("The sandstorm subsided.")),
             "{:?}",
             b.messages
         );
