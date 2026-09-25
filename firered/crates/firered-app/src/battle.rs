@@ -2802,6 +2802,9 @@ pub struct Battle {
     /// The TYPE_STEEL type id (set from the dex on update; MAGNET_PULL
     /// escape screen).
     pub steel_type_id: u8,
+    /// The TYPE_FLYING type id (set from the dex on update). `Cmd_switchineffects`
+    /// (:4971-4975) needs it in the *display* path, where no Pokedex is at hand.
+    pub flying_type_id: u8,
     /// origin[battle slot] = game party slot the mon came from (switches
     /// permute the battle copy; identity-correct write-back at finish).
     pub origin: Vec<usize>,
@@ -3033,6 +3036,7 @@ impl Battle {
             nicknaming: false,
             dex_info: None,
             steel_type_id: 255,
+            flying_type_id: 255,
             player,
             enemy,
             player_stages: StatStages::default(),
@@ -3742,6 +3746,7 @@ impl Battle {
     pub fn update(&mut self, pokedex: &Pokedex, chart: &TypeChart, input: &InputState) {
         // Cache the STEEL type id from the dex (MAGNET_PULL escape screen).
         self.steel_type_id = pokedex.type_id("TYPE_STEEL").unwrap_or(255);
+        self.flying_type_id = pokedex.type_id("TYPE_FLYING").unwrap_or(255);
         // Ball-throw animation owns the frame: tick it and hold the
         // turn until the choreography lands (the decomp runs
         // TossBallAnimation inside the move anim slot).
@@ -5458,9 +5463,17 @@ impl Battle {
                     self.message = vec![format!("Go, {}!", self.player.display_name()), String::new()];
                     // The fresh mon's switch-in abilities fire here too
                     // (battle_util.c:1748/2231) — one line at most, since a mon
-                    // carries a single ability.
-                    if let Some(line) = self.switchin_lines(true).into_iter().next() {
-                        self.message = vec![line, String::new()];
+                    // carries a single ability. Not when the spikes claimed the
+                    // switch-in: `Cmd_switchineffects` runs the ability only in
+                    // its `else` branch (battle_script_commands.c:5014-5016),
+                    // and the bill's own branch returns before it.
+                    let claimed = self.enemy_spikes > 0
+                        && self.player.ability.as_deref() != Some("LEVITATE")
+                        && !self.is_type(&self.player, self.flying_type_id);
+                    if !claimed {
+                        if let Some(line) = self.switchin_lines(true).into_iter().next() {
+                            self.message = vec![line, String::new()];
+                        }
                     }
                 }
             }
@@ -30667,6 +30680,41 @@ mod tests {
         assert_eq!(b.debug_player_species(), "PIDGEY", "backup out");
         let chansey = b.party.iter().find(|m| m.species == "CHANSEY").unwrap();
         assert_eq!(chansey.status, None, "chi: natural cure shed");
+    }
+
+    /// The auto-switch path shares the switch script's tail: the fresh mon's own
+    /// ON_SWITCHIN ability fires (INTIMIDATE drops the foe's ATTACK) — unless
+    /// the spikes claimed the switch-in (`Cmd_switchineffects`,
+    /// battle_script_commands.c:4968-5016).
+    #[test]
+    fn the_auto_switch_fires_intimidate_unless_spikes_claim_it() {
+        let d = dex();
+        let c = chart();
+        let drive = |spikes: u8| {
+            let mut party = vec![Mon::new(&d, "CHANSEY", 30, &["TACKLE"])];
+            party.push(Mon::new(&d, "GROWLITHE", 20, &["BITE"]));
+            party[1].ability = Some("INTIMIDATE".into());
+            let mut b = Battle::new(&d, party, "RATTATA", 5, 7);
+            b.player.hp = 0;
+            b.enemy_spikes = spikes;
+            b.script = vec![Step::AutoSwitchBackup];
+            b.script_pos = 0;
+            b.phase = BattlePhase::Resolving { t: 0 };
+            let mut input = InputState::new();
+            for _ in 0..600 {
+                input.begin_frame();
+                input.press(GbButton::A);
+                b.update(&d, &c, &input);
+                input.release(GbButton::A);
+            }
+            b
+        };
+        let b = drive(0);
+        assert_eq!(b.debug_player_species(), "GROWLITHE", "the backup is out");
+        assert_eq!(b.enemy_stages.attack, -1, "its INTIMIDATE lands");
+        let b = drive(1);
+        assert_eq!(b.debug_player_species(), "GROWLITHE", "the backup is out");
+        assert_eq!(b.enemy_stages.attack, 0, "and the spikes silence it");
     }
 
     /// A battle with `move` in the lead's first slot, ready to be driven from
