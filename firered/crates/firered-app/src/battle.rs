@@ -13055,17 +13055,45 @@ if *t > 0 {
             // `Cmd_getexp` runs at the faint, inside the battle (M824).
             steps.extend(self.grant_faint_exp(pokedex));
             if self.is_trainer && !self.enemy_queue.is_empty() {
-                let next = self.enemy_queue.remove(0);
-                let name = next.display_name().to_string();
-                self.enemy = next;
-                self.enemy_transformed = false;
-                self.enemy_stages = StatStages::default();
-                self.enemy_status = StatusCondition::None;
-                self.enemy.hp = self.enemy.max_hp;
-                steps.push(Step::ShowText(format!(
-                    "{} sent out {}!",
-                    self.trainer_name, name
-                )));
+                // SPIKES: the fresh switch-in is billed on the way in
+                // (Cmd_switchineffects, src/battle_script_commands.c:4961-5000),
+                // and `tryfaintmon_spikes` walks the trainer's queue behind it
+                // (data/battle_scripts_1.s:3365-3370). The survivor's line lands
+                // after the send-out, as `switchineffects` follows the switch-in
+                // string (data/battle_scripts_1.s:2878-2884).
+                let chain = self.enemy_spikes_chain(pokedex);
+                let (doomed, survivor) = chain.split_at(chain.len().saturating_sub(1));
+                for (name, dmg, _) in doomed {
+                    if *dmg > 0 {
+                        // The row's own prefix (sText_FoePkmnPrefix,
+                        // src/battle_message.c:413).
+                        steps.push(Step::ShowText(format!("Foe {name} is hurt by SPIKES!")));
+                    }
+                }
+                if let Some((name, dmg, false)) = survivor.first() {
+                    #[cfg(test)]
+                    if let Some(hp) = self.weaken_to {
+                        self.enemy.hp = hp.max(1);
+                    }
+                    steps.push(Step::ShowText(format!(
+                        "{} sent out {}!",
+                        self.trainer_name, name
+                    )));
+                    if *dmg > 0 {
+                        let foe = self.foe_name();
+                        steps.push(Step::ShowText(format!("{foe} is hurt by SPIKES!")));
+                    } else {
+                        // `Cmd_switchineffects`' spikes branch returns before
+                        // the battler's own ON_SWITCHIN ability runs
+                        // (battle_script_commands.c:5014-5016).
+                        for line in self.switchin_lines(false) {
+                            steps.push(Step::ShowText(line));
+                        }
+                    }
+                } else {
+                    // The queue ran out on the spikes: the trainer is done.
+                    steps.push(Step::End(BattleOutcome::Won));
+                }
             } else {
                 steps.push(Step::End(BattleOutcome::Won));
             }
@@ -31253,6 +31281,78 @@ mod tests {
             "the last queued mon died on its bill, so the battle is won"
         );
         assert!(b.enemy_queue.is_empty(), "and the queue is empty");
+    }
+
+    /// PERISH_SONG's faint is the third site that sends the trainer's next mon
+    /// out (`BattleScript_PerishSongTakesLife` → `BattleScript_HandleFaintedMon`,
+    /// data/battle_scripts_1.s:3391-3398), and its send-out runs
+    /// `switchineffects` like the other two, so the replacement is billed on the
+    /// way in and the walk spills onto the mon behind it when the bill kills it.
+    #[test]
+    fn perish_walks_a_doomed_switch_in_onto_the_next_queued_mon() {
+        let d = dex();
+        let c = chart();
+        let queue = vec![
+            Mon::new(&d, "RATTATA", 20, &["TACKLE"]),
+            Mon::new(&d, "GEODUDE", 20, &["TACKLE"]),
+        ];
+        let first_bill = (queue[0].max_hp / 4).max(1);
+        let survivor_bill = (queue[1].max_hp / 4).max(1);
+        let mut b = Battle::new(&d, vec![Mon::new(&d, "SNORLAX", 30, &["TACKLE"])], "PIDGEY", 22, 5);
+        // Asleep over a deep pool: the player's TACKLE cannot take the foe down
+        // first, so the countdown is what ends it. MEAN_LOOK pins the foe —
+        // without it `ShouldSwitchIfPerishSong` (battle_ai_switch_items.c:17-30)
+        // has the AI dodge the faint and this site never runs.
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.enemy_locked = true;
+        b.player.speed = 200;
+        b.is_trainer = true;
+        b.trainer_name = "Youngster".into();
+        b.player_spikes = 3;
+        b.enemy_perish = 1;
+        b.enemy_queue = queue.clone();
+        // The first queued mon sits exactly on its bill, so the bill takes it.
+        b.enemy_queue[0].hp = first_bill;
+        let steps = b.plan_turn(&d, &c, "TACKLE");
+        let hurt: Vec<(usize, String)> = steps
+            .iter()
+            .enumerate()
+            .filter_map(|(n, s)| match s {
+                Step::ShowText(t) => t
+                    .strip_suffix(" is hurt by SPIKES!")
+                    .map(|name| (n, name.to_string())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            hurt.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>(),
+            vec!["Foe RATTATA", "Foe GEODUDE"],
+            "the perished foe's replacement and its survivor are billed in turn"
+        );
+        let sent_out = steps
+            .iter()
+            .position(|s| matches!(s, Step::ShowText(t) if t.ends_with("sent out GEODUDE!")))
+            .expect("the survivor is the one sent out");
+        assert!(
+            hurt[0].0 < sent_out && sent_out < hurt[1].0,
+            "the doomed mon's line prints where it pays, the survivor's after its send-out"
+        );
+        assert_eq!(b.enemy.species, "GEODUDE", "the survivor stands in for the queue");
+        assert_eq!(
+            b.enemy.hp,
+            queue[1].max_hp - survivor_bill,
+            "the survivor pays its own bill exactly once"
+        );
+        assert!(b.enemy.hp > 0, "and stands");
+        assert!(
+            steps.iter().filter(|s| matches!(s, Step::Faint { .. })).count() == 1,
+            "only the perished mon's own faint is announced"
+        );
+        // Two lines for a two-mon queue: every walked mon (the doomed first one
+        // included) was billed once, and neither is left on the queue.
+        assert!(b.enemy_queue.is_empty(), "both walked mons are off the queue");
     }
 
     /// `tryfaintmon_spikes`'s walk (data/battle_scripts_1.s:3341-3390): a
