@@ -3257,7 +3257,7 @@ impl DoubleBattle {
             } else {
                 d.nightmare = true;
                 self.messages
-                    .push(format!("{dname} began having a nightmare!"));
+                    .push(format!("{dname} fell into a NIGHTMARE!"));
             }
             return;
         }
@@ -6434,7 +6434,8 @@ impl DoubleBattle {
         let chip = (b.mon.max_hp / 4).max(1);
         b.mon.hp = b.mon.hp.saturating_sub(chip);
         let name = b.mon.display_name().to_string();
-        self.messages.push(format!("{name} is tormented!"));
+        self.messages
+            .push(format!("{name} is locked in a NIGHTMARE!"));
     }
 
     /// ENDTURN_CURSE (battle_util.c:730).

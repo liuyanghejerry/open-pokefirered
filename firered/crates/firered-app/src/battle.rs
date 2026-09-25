@@ -9893,7 +9893,14 @@ impl Battle {
                     } else {
                         b.player_nightmare = true;
                     }
-                    steps.push(Step::ShowText("The foe began to have nightmares!".into()));
+                    // STRINGID_PKMNFELLINTONIGHTMARE = "{X} fell into a
+                    // NIGHTMARE!" (src/battle_message.c:198).
+                    let who = if attacker_is_player {
+                        b.foe_name()
+                    } else {
+                        b.player.display_name().to_string()
+                    };
+                    steps.push(Step::ShowText(format!("{who} fell into a NIGHTMARE!")));
                 } else {
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
@@ -12682,6 +12689,14 @@ if dmg > 0 && *hp > 0 {
 
     /// ENDTURN_NIGHTMARES.
     fn ent_nightmares(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+// STRINGID_PKMNLOCKEDINNIGHTMARE = "{X} is locked in a NIGHTMARE!"
+// (src/battle_message.c:199, BattleScript_NightmareTurnDmg). Taken before
+// the HP borrow below.
+let who = if is_player {
+    self.player.display_name().to_string()
+} else {
+    self.foe_name()
+};
 let (asleep, flag, hp) = if is_player {
     (matches!(self.player_status, StatusCondition::Sleep(_)), self.player_nightmare, &mut self.player.hp)
 } else {
@@ -12691,7 +12706,7 @@ if asleep && flag && *hp > 0 {
     let md = if is_player { self.player.max_hp } else { self.enemy.max_hp };
     let dmg = (md / 4).max(1);
     *hp = hp.saturating_sub(dmg);
-    steps.push(Step::ShowText("It is being tormented by its nightmare!".into()));
+    steps.push(Step::ShowText(format!("{who} is locked in a NIGHTMARE!")));
     if *hp == 0 {
         steps.push(Step::Faint { enemy_fainted: !is_player });
         steps.push(Step::End(if is_player { BattleOutcome::Lost } else { BattleOutcome::Won }));
@@ -28963,9 +28978,15 @@ mod tests {
         b.enemy_status = StatusCondition::Sleep(3);
         b.player.speed = 200;
         let steps = b.plan_turn(&d, &c, "NIGHTMARE");
-        assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "The foe began to have nightmares!")), "nightmare set");
+        assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t.ends_with("fell into a NIGHTMARE!"))), "nightmare set");
         let hp1 = b.enemy.hp;
-        b.plan_turn(&d, &c, "NIGHTMARE");
+        let steps = b.plan_turn(&d, &c, "NIGHTMARE");
+        assert!(
+            steps
+                .iter()
+                .any(|st| matches!(st, Step::ShowText(t) if t.ends_with("is locked in a NIGHTMARE!"))),
+            "STRINGID_PKMNLOCKEDINNIGHTMARE on the tick"
+        );
         let drop = hp1 - b.enemy.hp;
         assert_eq!(drop as u32, (b.enemy.max_hp / 4) as u32, "1/4 max drained");
         // And it fails against an awake target.
