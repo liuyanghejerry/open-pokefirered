@@ -1280,19 +1280,92 @@ const SEND_OUT_TRAINER_OUT: u32 = 50;
 /// The width that walk covers (see [`SEND_OUT_TRAINER_OUT`]).
 const SEND_OUT_TRAINER_WALK: i32 = 120;
 /// The ball leaves the trainer's hand at (48, 70) — `SpriteCB_PlayerMonSendOut_1`
-/// sets those before `InitAnimArcTranslation` — and lands on the mon's spot at
-/// 64, three frames before the release pops it open. The ROM's own frames have
-/// it in the air for **43** frames (M913: the release's anchors — the white
-/// burst 14 frames later and the mon's pink silhouette at s0401 — put the port's
-/// clock on s = t + 334, and the ball's first frame is s0355).
+/// sets those before `InitAnimArcTranslation` — and lands on the aim point
+/// [`sendout_ball_dest`] reads out of the battler coordinates, a few frames
+/// before the release pops it open. The ROM's own frames have it in the air for
+/// **43** frames (M913: the release's anchors — the white burst 14 frames later
+/// and the mon's pink silhouette at s0401 — put the port's clock on s = t + 334,
+/// and the ball's first frame is s0355).
 pub(crate) const SEND_OUT_BALL_START: u32 = 34;
 pub(crate) const SEND_OUT_BALL_END: u32 = 77;
+/// The hand the ball leaves, straight off `Task_DoPokeballSendOutAnim`'s own
+/// `x = 48; y = 70;` for `POKEBALL_PLAYER_SENDOUT` (src/pokeball.c:397-398).
+const SEND_OUT_BALL_FROM: (i32, i32) = (48, 70);
+
+/// Where `SpriteCB_PlayerMonSendOut_1` aims the ball (src/pokeball.c:912-919):
+/// `data[2] = GetBattlerSpriteCoord(sBattler, BATTLER_COORD_X_2)` and
+/// `data[4] = GetBattlerSpriteCoord(sBattler, BATTLER_COORD_Y_PIC_OFFSET) + 24`.
+/// X_2 is the player's own battler slot (`sBattlerCoords`, single battle,
+/// src/battle_anim_mons.c:34) and `GetBattlerSpriteFinal_Y` is that slot's y
+/// plus the species' back-picture `y_offset` plus the player side's own 8,
+/// capped at the 64-tall picture's ceiling (src/battle_anim_mons.c:233-256).
+/// M970's own frames pin it: the ROM's ball is upright and pixel-exact at
+/// (48, 70) (48, 68) (49, 66) ... (54, 61) over f33..f40 — this aim point,
+/// not the (68, 111) a blob read of the settled ball gave (M913).
+fn sendout_ball_dest(player_species: &str) -> (i32, i32) {
+    let (coords, _) = firered_data::battle_bg::mon_coords(player_species);
+    let centre_y = firered_data::battle_bg::PLAYER_LEFT_CENTER.1 + coords.back_y as i32 + 8;
+    (
+        firered_data::battle_bg::PLAYER_LEFT_CENTER.0,
+        centre_y.min(SCREEN_H as i32 - firered_data::battle_bg::MON_CANVAS + 8) + 24,
+    )
+}
+
+/// One frame of the send-out's ball through its own OAM matrix.
+///
+/// The ball's OAM is `ST_OAM_AFFINE_DOUBLE` (`sBallOamData`,
+/// src/pokeball.c:91-106), so its 16x16 art turns about the sprite's own centre;
+/// `ApplyAffineAnimFrameRelativeAndUpdateMatrix` accumulates the anim's rotation
+/// in 8.8 and hands it to `ObjAffineSet`, whose matrix is `[cos, -sin; sin, cos]`
+/// (src/sprite.c:1292-1302). The hardware samples the *source* texel at
+/// `((A*dx + B*dy) >> 8, (C*dx + D*dy) >> 8)` about that centre, arithmetic
+/// shift — the sampler M970 reproduced the ROM's own ball pixels with.
+fn draw_rolling_ball(
+    fb: &mut FrameBuffer,
+    cx: i32,
+    cy: i32,
+    kind: crate::ball_anim::BallKind,
+    frame: usize,
+    turns: u8,
+) {
+    use dotzuki_engine::render::Rgba;
+    let art = firered_data::battle_balls::frame(kind.art_name(), frame);
+    let w = firered_data::battle_balls::FRAME_W as i32;
+    let cos = cos_scaled(turns, 256);
+    let sin = sin_scaled(turns, 256);
+    let (a, b, c) = (cos, -sin, sin);
+    for j in -w / 2..w / 2 {
+        for i in -w / 2..w / 2 {
+            let u = ((a * i + b * j) >> 8) + w / 2;
+            let v = ((c * i + a * j) >> 8) + w / 2;
+            if !(0..w).contains(&u) || !(0..w).contains(&v) {
+                continue;
+            }
+            let o = ((v * w + u) * 4) as usize;
+            if art[o + 3] == 0 {
+                continue;
+            }
+            let (px, py) = (cx + i, cy + j);
+            if (0..SCREEN_W as i32).contains(&px) && (0..SCREEN_H as i32).contains(&py) {
+                fb.set_pixel(
+                    px as u32,
+                    py as u32,
+                    Rgba::new(art[o], art[o + 1], art[o + 2], 255),
+                );
+            }
+        }
+    }
+}
+
 /// The frame the player's throw itself sounds (`AnimTask_ThrowBallSpecial_PlaySfx`,
 /// src/battle_anim_special.c:790-799): `PlaySE12WithPanning(SE_BALL_THROW, 0)`
 /// fires once the trainer sprite's `animCmdIndex == 1` — the second command of
-/// `sAnimCmd_Red_1`, i.e. the throw pose's own first hold. A unit test pins this
-/// against `TRAINER_BACK_THROW_ANIM`, so the two cannot drift apart.
-const SEND_OUT_THROW_SE: u32 = 20;
+/// `sAnimCmd_Red_1`, i.e. the throw pose's own first hold. `BattleMainCB2`
+/// animates the sprites before it runs the tasks (src/battle_main.c:1449-1453),
+/// so that is the *same* frame the portrait shows the second pose — and M970
+/// moved the portrait's own schedule one frame on (`t = 1` is the ROM's throw
+/// frame), which moves this cue with it. A unit test pins the two together.
+const SEND_OUT_THROW_SE: u32 = 21;
 /// `SpriteCB_PlayerMonSendOut_1`'s own `data[0] = 25`: the walk's frame count,
 /// which `InitAnimArcTranslation` also turns into the phase step
 /// (`data[6] = 0x8000 / 25`) — the arc's half turn is spread over exactly those
@@ -1508,6 +1581,28 @@ pub(crate) fn ball_throw_pos(
     speed: u32,
     frame: u32,
 ) -> (i32, i32) {
+    ball_throw_pose(start, dest, speed, frame).0
+}
+
+/// The same walk, with the ball's own **spin** — `(centre, rotation)`, the
+/// rotation in 256ths of a turn.
+///
+/// `SpriteCB_PlayerMonSendOut_2` starts `sAffineAnim_BallRotate_4`
+/// (`AFFINEANIMCMD_FRAME(0, 0, 25, 1)` + `JUMP(0)`, src/pokeball.c:187-191, a
+/// turn of 25/256 every frame, forever) inside its slow-motion branch, behind
+/// the gate `(sprite->oam.affineParam & 0xFF00) == 0` — true on the hang's
+/// *first* frame and never again, since each frame of the hang adds `0x100` to
+/// that counter (src/pokeball.c:926-947). So the ball leaves the hand upright
+/// and turns from the moment the phase's high byte reaches 35: the ROM's own
+/// frames read 0 through f40, then 25, 50, 75, ... wrapped at 256, from f41 —
+/// the hang's first frame (M970 reproduced every one of those frames' ball
+/// pixels exactly, spin included).
+fn ball_throw_pose(
+    start: (i32, i32),
+    dest: (i32, i32),
+    speed: u32,
+    frame: u32,
+) -> ((i32, i32), u8) {
     let speed = speed.max(1) as i32;
     let step = |delta: i32| {
         let d = (delta.abs() << 8) / speed;
@@ -1523,13 +1618,25 @@ pub(crate) fn ball_throw_pos(
     let phase_step = 0x8000 / speed;
     let mut phase = 0i32;
     let mut slow = 0i32;
+    let mut spinning = false;
+    let mut spin = 0u32;
     let mut pos = start;
     for _ in 0..frame {
         if left <= 0 {
             break;
         }
         let idx = ((phase >> 8) & 0xFF) as u8;
-        if (35..80).contains(&idx) {
+        let hang = (35..80).contains(&idx);
+        // the gate: the anim starts on the hang's first frame
+        // (`BeginAffineAnim` applies its first command as it starts,
+        // src/sprite.c:1218-1237, so that frame's own 25 lands with it) and
+        // then turns every frame, hang or no hang (M970's frames read 25 a
+        // frame all the way to the landing at f74)
+        spinning |= hang;
+        if spinning {
+            spin += 1;
+        }
+        if hang {
             if slow == 0 {
                 vx = ((vx / 3) & !1) | (vx & 1);
                 vy = ((vy / 3) & !1) | (vy & 1);
@@ -1559,7 +1666,7 @@ pub(crate) fn ball_throw_pos(
             pos = (start.0 + x2, start.1 + y2);
         }
     }
-    pos
+    (pos, ((25 * spin) % 256) as u8)
 }
 
 /// `sendout_emergence`'s scale as the affine accumulator's own integer
@@ -1640,7 +1747,7 @@ impl PartyTray {
         }
     }
 
-    /// A side's blended alpha: 1 while its tray is up, then the ROM's own
+    /// A side's blend weight: 16 while its tray is up, then the ROM's own
     /// fade — `Task_HidePartyStatusSummary_BattleStart_1` (src/battle_interface.c)
     /// steps the blend weight **every other frame**
     /// (`if ((gTasks[taskId].tTimer++ % 2) == 0)`) from 16 down to 0 with
@@ -1648,19 +1755,21 @@ impl PartyTray {
     /// the whole fade is 16 steps x 2 = the same 32 frames. M921 measured the
     /// port's old per-frame ramp as ~340 px of residual on every odd frame of
     /// the send-out's first twenty (docs/regression-m921 §4).
-    pub fn alpha(&self, side: usize) -> f32 {
+    ///
+    /// M970 solved the weight out of the ROM's own tray pixels frame by frame
+    /// (the sets that fit the whole row intersect to one value): 16, 15, 15,
+    /// 14, 14, … from f0 on — this `(over + 1) / 2`, with `over` the frames
+    /// since the hide.
+    pub fn weight(&self, side: usize) -> u32 {
         match self.hide_at[side] {
-            None => 1.0,
-            Some(h) => {
-                let over = self.t.saturating_sub(h);
-                let weight = 16u32.saturating_sub((over + 1) / 2);
-                if weight == 0 {
-                    0.0
-                } else {
-                    weight as f32 / 16.0
-                }
-            }
+            None => 16,
+            Some(h) => 16u32.saturating_sub((self.t.saturating_sub(h) + 1) / 2),
         }
+    }
+
+    /// The same weight as the fraction the tray's own sprites are mixed with.
+    pub fn alpha(&self, side: usize) -> f32 {
+        self.weight(side) as f32 / 16.0
     }
 
     /// The tray is dropped once both sides' fades have run out.
@@ -15746,8 +15855,20 @@ for is_player in [true, false] {
             // — the sheet's second frame, then 6/6/24 through the follow-through
             // and back to the idle, `sAnimCmd_Red_1`,
             // src/data/trainer_graphics/back_pic_anims.h:1-8).
+            //
+            // M970: that frame is `t = 1`, not `t = 0`. The send-out clock runs
+            // one past the ROM's throw frame — the ball's first flight frame is
+            // `t = 34` and the throw's walk already takes its immediate first
+            // step there (`PlayerThrowBall_StartAnimLinearTranslation` calls
+            // `AnimTranslateLinear` itself, src/battle_anim_mons.c:1025-1031) —
+            // and the ROM's own frames show the *picture* untouched by that
+            // offset: f19, f26 and f32 still show `sAnimCmd_Red_1`'s first,
+            // second and third frames, where feeding `t` had the port a frame
+            // ahead on each (docs/regression-m970). `t = 0` is the frame before
+            // the throw, when the portrait is still the idle sheet frame.
             let frame = match sendout {
-                Some(t) => firered_data::battle_bg::trainer_back_throw_frame(t),
+                Some(0) => 0,
+                Some(t) => firered_data::battle_bg::trainer_back_throw_frame(t - 1),
                 None => 0,
             };
             if let Some(pic) = firered_data::battle_bg::trainer_back_pic_frame("red", frame) {
@@ -15898,53 +16019,62 @@ for is_player in [true, false] {
             );
         }
         if let Some(t) = self.sendout_t {
+            // `SpriteCB_ReleaseMonFromBall` anchors the burst on the ball's own
+            // x/y (`AnimateBallOpenParticles(sprite->x, sprite->y - 5, ...)`,
+            // src/pokeball.c:759-771), which by then is wherever the walk left
+            // it — not the aim point (M970).
+            let ((px, py), _) = ball_throw_pose(
+                SEND_OUT_BALL_FROM,
+                sendout_ball_dest(&self.player.species),
+                SEND_OUT_BALL_SPEED,
+                SEND_OUT_BALL_END - SEND_OUT_BALL_START,
+            );
             crate::ball_anim::draw_ball_open_particles(
                 fb,
-                68,
-                111 - 5,
+                px,
+                py - 5,
                 crate::ball_anim::BallKind::Poke,
                 t,
                 SEND_OUT_RELEASE + 1,
             );
         }
-        // The send-out's ball: thrown from the trainer's raised hand (60, 60)
-        // down onto the mon's spot (68, 111), the fall accelerating — the
-        // ROM's own centres, docs/regression-m420 — then resting there closed
-        // until the release pops it open (docs/regression-m449). The shell
+        // The send-out's ball: thrown from the trainer's raised hand (48, 70)
+        // down toward the mon's own slot, the fall accelerating — the ROM's own
+        // aim point, `sendout_ball_dest` — then resting where its own walk left
+        // it until the release pops it open (docs/regression-m449). The shell
         // holds **six** frames, not five: the anim's `ANIMCMD_END` leaves the
         // last art up for the frame it is read on and `SpriteCB_ReleasedMonFlyOut`
         // only hides the sprite the frame after (the intro's `OPEN + 11`).
+        //
+        // The ROM never snaps the ball onto the aim point: the walk stops when
+        // its counter runs out, one slow-sub-step short (M970 measured the ball
+        // at 25, 50, 75, ... steps of its own spin across the whole flight), and
+        // the flight's last frames put the closed ball behind the message box's
+        // own top edge — the ROM's frames have no ball pixels from f75 on.
         if let Some(t) = self.sendout_t {
             if (SEND_OUT_BALL_START..SEND_OUT_RELEASE + 11).contains(&t) {
-                let (bx, by, frame) = if t < SEND_OUT_BALL_END {
-                    // `InitAnimArcTranslation` + `TranslateAnimHorizontalArc`
-                    // (src/battle_anim_mons.c:757-782) driven by
-                    // `SpriteCB_PlayerMonSendOut_2`: a *linear* sub-pixel walk
-                    // from the trainer's hand (48, 70) to the mon's spot
-                    // (68, 111) with a half-sine arc on top of it
-                    // (`data[5] = -30`), slowed three-fold mid-flight while the
-                    // phase's high byte is in [35, 80). The ROM's own frames
-                    // have the ball in the air for **42** frames (M913).
-                    let (x, y) = ball_throw_pos(
-                        (48, 70),
-                        (68, 111),
-                        SEND_OUT_BALL_SPEED,
-                        t - SEND_OUT_BALL_START,
-                    );
-                    (x as f32, y as f32, 0)
-                } else if t < SEND_OUT_RELEASE {
-                    (68.0, 111.0, 0)
+                let walk = (t - SEND_OUT_BALL_START)
+                    .min(SEND_OUT_BALL_END - SEND_OUT_BALL_START);
+                let ((bx, by), turns) = ball_throw_pose(
+                    SEND_OUT_BALL_FROM,
+                    sendout_ball_dest(&self.player.species),
+                    SEND_OUT_BALL_SPEED,
+                    walk,
+                );
+                let frame = if t < SEND_OUT_RELEASE {
+                    0
                 } else if t < SEND_OUT_RELEASE + 5 {
-                    (68.0, 111.0, 1)
+                    1
                 } else {
-                    (68.0, 111.0, 2)
+                    2
                 };
-                crate::ball_anim::draw_ball_frame(
+                draw_rolling_ball(
                     fb,
-                    bx as i32,
-                    by as i32,
+                    bx,
+                    by,
                     crate::ball_anim::BallKind::Poke,
                     frame,
+                    turns,
                 );
             }
         }
@@ -16658,29 +16788,53 @@ pub(crate) fn blit_rgba_tinted(
 /// and the tray (10).
 pub(crate) fn draw_party_tray(fb: &mut FrameBuffer, tray: &PartyTray, is_opponent: bool) {
     let side = usize::from(is_opponent);
-    let alpha = tray.alpha(side);
-    if alpha <= 0.0 {
+    let weight = tray.weight(side);
+    if weight == 0 {
         return;
     }
     let hide_at = tray.hide_at[side];
 
     // The tray: the sprite sits at (136, 96) / (104, 40), shifted +-96 so its
-    // OAM anchor is at 232 / 8, and its four subsprites put the art between
-    // baseX - 96 and baseX + 32 — mirrored by the foe's H-flip, which lands
+    // OAM anchor is at 232 / 8, and its subsprites put the art between
+    // baseX - 96 and baseX + 96 — mirrored by the foe's H-flip, which lands
     // the art between baseX - 32 and baseX + 96.
     let bar_x2 = tray_bar_x2(tray.t, hide_at, is_opponent);
     let (bar_x, bar_y) = if is_opponent { (8, tray.foe_bar_y) } else { (232, 96) };
     let left = if is_opponent { bar_x + bar_x2 - 32 } else { bar_x + bar_x2 - 96 };
     let art = firered_data::battle_bg::party_summary_bar();
     let w = firered_data::battle_bg::PARTY_SUMMARY_BAR_W as i32;
+    // The bar is **192** px wide, not the sheet's 128: the ROM's Exit table
+    // (and its Enter twin) lays six 32x8 pieces at x = -96, -64, -32, 0, 32, 64
+    // with tile offsets 0, 4, 8, 8, 8, 12 (src/battle_interface.c:276-356), so
+    // the sheet's *third* 32-px chunk is drawn three times and the pips at the
+    // far end stay put while the bar slides out. M970: the port's 128-px strip
+    // leaves a gap at the right end from the moment the bar starts moving.
+    // The foe's own bar stays on the sheet's 128: its sprite is the same table
+    // H-flipped, and where that mirroring lands the repeated chunks is not
+    // pinned by any measured scene yet.
+    let bar_w = if is_opponent { w } else { w * 3 / 2 };
     for py in 0..firered_data::battle_bg::PARTY_SUMMARY_BAR_H as i32 {
-        for px in 0..w {
-            let sx = if is_opponent { w - 1 - px } else { px };
+        for px in 0..bar_w {
+            let sx = if is_opponent {
+                w - 1 - px
+            } else if px < 96 {
+                px
+            } else if px < 160 {
+                px - 32
+            } else {
+                px - 64
+            };
             let i = ((py * w + sx) as usize) * 4;
             if art[i + 3] == 0 {
                 continue;
             }
-            blend_pixel(fb, left + px, bar_y + py, Rgba::new(art[i], art[i + 1], art[i + 2], 255), alpha);
+            blend_pixel(
+                fb,
+                left + px,
+                bar_y + py,
+                Rgba::new(art[i], art[i + 1], art[i + 2], 255),
+                weight,
+            );
         }
     }
 
@@ -16713,23 +16867,24 @@ pub(crate) fn draw_party_tray(fb: &mut FrameBuffer, tray: &PartyTray, is_opponen
                     x + x2 - 4 + px,
                     y - 4 + py,
                     Rgba::new(tile[i], tile[i + 1], tile[i + 2], 255),
-                    alpha,
+                    weight,
                 );
             }
         }
     }
 }
 
-/// One tray pixel with the fade's alpha — the ROM blends the sprites toward
+/// One tray pixel with the fade's weight — the ROM blends the sprites toward
 /// the layers below (BLDALPHA weight 16 -> 0 over the hide's 32 frames).
-fn blend_pixel(fb: &mut FrameBuffer, x: i32, y: i32, c: Rgba, alpha: f32) {
+fn blend_pixel(fb: &mut FrameBuffer, x: i32, y: i32, c: Rgba, weight: u32) {
     if !(0..SCREEN_W).contains(&x) || !(0..SCREEN_H).contains(&y) {
         return;
     }
-    if alpha >= 1.0 {
+    if weight >= 16 {
         fb.set_pixel(x as u32, y as u32, c);
         return;
     }
+    let alpha = weight as f32 / 16.0;
     let Some(dst) = fb.get_pixel(x as u32, y as u32) else { return };
     let mix = |s: u8, d: u8| (s as f32 * alpha + d as f32 * (1.0 - alpha)).round().clamp(0.0, 255.0) as u8;
     fb.set_pixel(
@@ -33517,7 +33672,9 @@ mod tests {
         // Task_HidePartyStatusSummary_BattleStart_1, src/battle_interface.c): the
         // next frame shows the same weight, the one after it steps again. M921
         // measured the per-frame ramp this replaces as ~340 px of residual on
-        // every odd frame of the send-out's first twenty.
+        // every odd frame of the send-out's first twenty; M970 solved the ROM's
+        // own weights out of its tray pixels frame by frame — 16, 15, 15, 14,
+        // 14, … which is what these assertions walk.
         idle.begin_frame();
         b.update(&d, &c, &idle);
         assert_eq!(
@@ -33982,10 +34139,12 @@ mod tests {
     /// M913: the player's send-out ball's own flight
     /// (`InitAnimArcTranslation` + `TranslateAnimHorizontalArc`): from the
     /// trainer's hand (48, 70) it rises, hangs mid-flight in the three-fold
-    /// slow motion and lands on (68, 111) 43 frames later. The numbers below
-    /// are the ROM's own frames, read off the burst capture `/tmp/m912` as the
-    /// ball blob's box centre (the blob skips the art's white pixels, so it
-    /// reads a pixel or two high) — the port's clock is the ROM's `s - 334`.
+    /// slow motion and lands 43 frames later on the aim point
+    /// `SpriteCB_PlayerMonSendOut_1` reads out of the battler coordinates
+    /// (`sendout_ball_dest`). The numbers below are the ROM's own frames, read
+    /// off the burst capture `/tmp/m912` as the ball blob's box centre (the
+    /// blob skips the art's white pixels, so it reads a pixel or two high) —
+    /// the port's clock is the ROM's `s - 334`.
     #[test]
     fn player_send_out_ball_arc_follows_the_rom() {
         // The ROM's own blob centres (x, y) per frame into its flight, off the
@@ -33993,29 +34152,34 @@ mod tests {
         // (47,69) (47,67) (48,65) (49,64) (50,62) (51,61) (52,60) (53,60)
         // (55,59) (55,61) (56,60) (57,62) (58,61) (59,65) (61,68) (62,72)
         // (64,81) (66,91) (68,100) (69,105) at frames 0..7, 9, 11, 13, 15, 19,
-        // 21, 25, 29, 33, 37, 39, 40. Those samples sit within nine pixels of
-        // this model (the blob skips the art's white pixels and the flight's
-        // own affine anim rotates it, so its centre wobbles), which is why the
-        // assertions below pin the shape rather than every frame: the hand, the
-        // arc's lift, the walk's length and the landing. The monotone fall this
-        // replaced misses the samples by 13–18 px.
-        let pose = |f: u32| ball_throw_pos((48, 70), (68, 111), SEND_OUT_BALL_SPEED, f);
+        // 21, 25, 29, 33, 37, 39, 40. M970 re-fit the whole flight off the
+        // ROM's own frames (the aim point above, and the ball's spin — see
+        // `ball_throw_pose`), and with that model every sample below is within
+        // one pixel, the blob's own bias: it skips the art's white pixels.
+        let pose = |f: u32| {
+            ball_throw_pos(
+                SEND_OUT_BALL_FROM,
+                sendout_ball_dest("CHARMANDER"),
+                SEND_OUT_BALL_SPEED,
+                f,
+            )
+        };
         assert_eq!(pose(0), (48, 70), "the hand");
-        // The arc lifts the ball: its lowest point is ~13 px above the hand.
+        // The arc lifts the ball: its lowest point is ~10 px above the hand.
         let top = (0..=43).map(|f| pose(f).1).min().unwrap();
         assert!((50..=62).contains(&top), "the arc's peak is y={top}");
         assert!(pose(9).1 <= 62, "frame 9 is already rising");
         assert!(pose(20).1 >= pose(9).1, "the arc turns over after the hang");
         assert!(pose(40).1 > pose(20).1, "and the walk falls again");
-        // The walk runs 43 frames and puts the ball on the mon's spot — the ROM
-        // does not snap it there, so the last frame lands within a couple of
-        // pixels (its own resting blob reads (68, 109)).
+        // The walk runs 43 frames and stops one slow sub-step short of the aim
+        // point — the ROM never snaps it there, and `SpriteCB_ReleaseMonFromBall`
+        // anchors the burst on the ball's own x/y (`sprite->y - 5`), which is
+        // why that is the port's own particle origin too.
         let (lx, ly) = pose(43);
-        assert!((lx - 68).abs() <= 2 && (ly - 111).abs() <= 4, "landed at ({lx}, {ly})");
-        assert!(pose(42) != (68, 111), "the walk is still short a frame before");
+        assert_eq!((lx, ly), (72, 125), "landed at ({lx}, {ly})");
+        assert!(pose(42) != (72, 125), "the walk is still short a frame before");
         assert_eq!(SEND_OUT_BALL_END - SEND_OUT_BALL_START, 43);
-        // The ROM's samples: the model is within ten pixels of every one, while
-        // the monotone fall this replaced misses them by 13–18 px.
+        // The ROM's samples: the model is within one pixel of every one.
         const ROM: [(u32, i32, i32); 20] = [
             (0, 47, 69), (1, 47, 67), (2, 48, 65), (3, 49, 64), (4, 50, 62),
             (5, 51, 61), (6, 52, 60), (7, 53, 60), (9, 55, 59), (11, 55, 61),
@@ -34025,7 +34189,7 @@ mod tests {
         for (frame, rx, ry) in ROM {
             let (x, y) = pose(frame);
             let d = (x - rx).abs().max((y - ry).abs());
-            assert!(d <= 10, "frame {frame}: port ({x}, {y}) vs ROM ({rx}, {ry})");
+            assert!(d <= 1, "frame {frame}: port ({x}, {y}) vs ROM ({rx}, {ry})");
         }
     }
 
@@ -34133,15 +34297,18 @@ mod tests {
             "the throw keeps `PlaySE12WithPanning`'s own source: {heard:?}"
         );
         // The constant is the ROM's own table entry, so it cannot drift away
-        // from the pose it describes.
+        // from the pose it describes — and the portrait's own clock is one
+        // behind the send-out's (M970: `StartSpriteAnim(sprite, 1)`'s frame is
+        // `t = 1`), so the first hold's last frame is `SE - 1` in the sheet's
+        // own clock.
         let (pose, hold) = firered_data::battle_bg::TRAINER_BACK_THROW_ANIM[0];
-        assert_eq!(SEND_OUT_THROW_SE, hold, "the first hold's length");
+        assert_eq!(SEND_OUT_THROW_SE, hold + 1, "the first hold's length, one on");
         assert_eq!(
-            firered_data::battle_bg::trainer_back_throw_frame(SEND_OUT_THROW_SE - 1),
+            firered_data::battle_bg::trainer_back_throw_frame(SEND_OUT_THROW_SE - 2),
             pose
         );
         assert_eq!(
-            firered_data::battle_bg::trainer_back_throw_frame(SEND_OUT_THROW_SE),
+            firered_data::battle_bg::trainer_back_throw_frame(SEND_OUT_THROW_SE - 1),
             firered_data::battle_bg::TRAINER_BACK_THROW_ANIM[1].0,
             "…and the next frame on it is the second pose"
         );
