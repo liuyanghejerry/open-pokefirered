@@ -37,7 +37,7 @@
 **非空验证**：把处理器临时改回"自己重新挑"，新测试立刻变红
 （`assertion left == right failed … left: "RATTATA" / right: "GEODUDE"`）；改回来即绿。
 
-## 3. 这一片**有意留下**的部分
+## 3. 这一片**有意留下**的部分（⚠ 其中的级联已由 M949 修掉，见 `regression-m949/notes.md`）
 
 * **`tryfaintmon_spikes` 的级联没有建模**（原作的 `BattleScript_SpikesOnTargetFainted`
   → `getexp` → `HandleFaintedMon`：被账单打死的那只应当**当场倒下**，再挑下一只）。
