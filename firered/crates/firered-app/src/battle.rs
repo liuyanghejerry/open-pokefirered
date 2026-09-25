@@ -9540,10 +9540,19 @@ impl Battle {
                             }
                         }
                     } else {
-                        // The queue ran out on the spikes: the last mon's kill
-                        // pays like the others, and there is nothing left to
-                        // send.
-                        for (_, _, _, exp) in survivor {
+                        // The queue ran out on the spikes: the last mon died on
+                        // its bill too, so its hurt line prints before its
+                        // `getexp` like every other walked mon's
+                        // (`BattleScript_SpikesOnFaintedBattler` →
+                        // `BattleScript_PrintHurtBySpikes`,
+                        // data/battle_scripts_1.s:3371-3390) — and there is
+                        // nothing left to send.
+                        for (name, dmg, _, exp) in survivor {
+                            if *dmg > 0 {
+                                steps.push(Step::ShowText(format!(
+                                    "Foe {name} is hurt by SPIKES!"
+                                )));
+                            }
                             steps.extend(exp.iter().cloned());
                         }
                         steps.push(Step::End(BattleOutcome::Won));
@@ -12367,10 +12376,21 @@ impl Battle {
                                     }
                                 }
                             } else {
-                                // The queue ran out on the spikes: the last
-                                // mon's kill pays like the others, and the
+                                // The queue ran out on the spikes: the last mon
+                                // died on its bill too, so its hurt line prints
+                                // before its `getexp` like every other walked
+                                // mon's (`BattleScript_SpikesOnFaintedBattler` →
+                                // `BattleScript_PrintHurtBySpikes`,
+                                // data/battle_scripts_1.s:3371-3390) — and the
                                 // trainer is done.
-                                for (_, _, _, exp) in survivor {
+                                for (name, dmg, _, exp) in survivor {
+                                    if *dmg > 0 {
+                                        // The row's own prefix (sText_FoePkmnPrefix,
+                                        // src/battle_message.c:413).
+                                        steps.push(Step::ShowText(format!(
+                                            "Foe {name} is hurt by SPIKES!"
+                                        )));
+                                    }
                                     steps.extend(exp.iter().cloned());
                                 }
                                 steps.push(Step::End(BattleOutcome::Won));
@@ -13124,9 +13144,19 @@ if *t > 0 {
                         }
                     }
                 } else {
-                    // The queue ran out on the spikes: the last mon's kill pays
-                    // like the others, and the trainer is done.
-                    for (_, _, _, exp) in survivor {
+                    // The queue ran out on the spikes: the last mon died on its
+                    // bill too, so its hurt line prints before its `getexp` like
+                    // every other walked mon's
+                    // (`BattleScript_SpikesOnFaintedBattler` →
+                    // `BattleScript_PrintHurtBySpikes`,
+                    // data/battle_scripts_1.s:3371-3390) — and the trainer is
+                    // done.
+                    for (name, dmg, _, exp) in survivor {
+                        if *dmg > 0 {
+                            // The row's own prefix (sText_FoePkmnPrefix,
+                            // src/battle_message.c:413).
+                            steps.push(Step::ShowText(format!("Foe {name} is hurt by SPIKES!")));
+                        }
                         steps.extend(exp.iter().cloned());
                     }
                     steps.push(Step::End(BattleOutcome::Won));
@@ -31359,6 +31389,13 @@ mod tests {
             before + award("PIDGEY", 22) + award("RATTATA", 20),
             "the last walked mon's kill pays like the others"
         );
+        // The last walker died on its bill, so it still gets the walk's own hurt
+        // line, where `BattleScript_SpikesOnFaintedBattler` prints it: ahead of
+        // the `getexp` that follows (data/battle_scripts_1.s:3371-3390).
+        let hurt = steps
+            .iter()
+            .position(|s| matches!(s, Step::ShowText(t) if t == "Foe RATTATA is hurt by SPIKES!"))
+            .expect("the last walker's bill is printed even though it died");
         let rat_beat = steps
             .iter()
             .position(
@@ -31370,7 +31407,10 @@ mod tests {
             .iter()
             .position(|s| matches!(s, Step::End(BattleOutcome::Won)))
             .expect("the trainer is done");
-        assert!(rat_beat < end, "getexp runs before the battle is called");
+        assert!(
+            hurt < rat_beat && rat_beat < end,
+            "the hurt line runs before the kill's getexp, and that before the battle is called"
+        );
     }
 
     /// The forced switch (`Cmd_forcerandomswitch`) is the other site that bills
