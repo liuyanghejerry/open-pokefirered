@@ -4841,7 +4841,7 @@ def write_naming_gen(gen_dir: Path, out_root: Path) -> None:
     print("naming_gen.rs written")
 
 
-
+def write_intro_gen(gen_dir: Path, out_root: Path) -> None:
     """intro_gen.rs — the new-game intro's art (RGBA screens/sprites)."""
     idir = out_root / "intro"
     rel = os.path.relpath(idir, gen_dir).replace(os.sep, "/")
