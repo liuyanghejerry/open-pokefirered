@@ -969,7 +969,7 @@ def extract_pokedex_entries(ref: Path, out_root: Path) -> None:
         _re.S,
     ):
         body = m.group(2)
-        cat_pat = "\.categoryName\\s*=\\s*_\\(\\s*" + Q + "([^" + Q + "]+)"
+        cat_pat = r"\.categoryName\s*=\s*_\(\s*" + Q + "([^" + Q + "]+)"
         cat = _re.search(cat_pat, body)
         desc = _re.search(r"\.description\s*=\s*(g\w+PokedexText)", body)
         if desc and desc.group(1) in texts:
