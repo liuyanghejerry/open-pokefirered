@@ -3622,6 +3622,38 @@ impl Battle {
         out
     }
 
+    /// The incoming battler's own `ABILITYEFFECT_ON_SWITCHIN` lines
+    /// (battle_util.c:1748): the entry weather / TRACE texts plus INTIMIDATE.
+    /// Only the fresh mon's ability fires — the one that was already out never
+    /// re-fires (`apply_intimidate` at battle start is the two-sided form).
+    fn switchin_lines(&mut self, is_player: bool) -> Vec<String> {
+        let mut out = self.switchin_ability_texts(is_player);
+        let (ability, target_attack, name, foe) = if is_player {
+            (
+                self.player.ability.clone(),
+                self.enemy_stages.attack,
+                self.player.display_name().to_string(),
+                self.foe_name(),
+            )
+        } else {
+            (
+                self.enemy.ability.clone(),
+                self.player_stages.attack,
+                self.foe_name(),
+                self.player.display_name().to_string(),
+            )
+        };
+        if ability.as_deref() == Some("INTIMIDATE") && target_attack == 0 {
+            if is_player {
+                self.enemy_stages.attack = -1;
+            } else {
+                self.player_stages.attack = -1;
+            }
+            out.push(format!("{name}'s INTIMIDATE\ncut {foe}'s ATTACK!"));
+        }
+        out
+    }
+
     /// The switch-in SPIKES bill (`Cmd_switchineffects`,
     /// src/battle_script_commands.c:4961-5000): `maxHP / ((5 - spikesAmount) * 2)`
     /// — 1/8, 1/6, 1/4 for one, two and three layers — minimum 1. Returns 0
@@ -5402,7 +5434,7 @@ impl Battle {
                     // The fresh mon's switch-in abilities fire here too
                     // (battle_util.c:1748/2231) — one line at most, since a mon
                     // carries a single ability.
-                    if let Some(line) = self.switchin_ability_texts(true).into_iter().next() {
+                    if let Some(line) = self.switchin_lines(true).into_iter().next() {
                         self.message = vec![line, String::new()];
                     }
                 }
@@ -8517,6 +8549,34 @@ impl Battle {
                 let _ = self.try_switch_with(i, false);
             }
             out.push(Step::ShowText(format!("Go, {}!", self.player.display_name())));
+            // The switch script's tail (`Cmd_switchineffects`,
+            // battle_script_commands.c:4968-5016): the spikes branch claims the
+            // switch-in — the mon pays for the layer and a mon that doesn't
+            // survive it faints on the spot (`tryfaintmon_spikes` →
+            // BattleScript_SpikesOnTargetFainted); otherwise the battler's own
+            // ON_SWITCHIN ability runs instead (battle_util.c:1748).
+            let dmg = self.spikes_bill(&self.player, self.enemy_spikes, pokedex);
+            if dmg > 0 {
+                let hp = self.player.hp.saturating_sub(dmg);
+                self.player.hp = hp;
+                self.party[0].hp = hp;
+                out.push(Step::ShowText(format!(
+                    "{} is hurt by SPIKES!",
+                    self.player.display_name()
+                )));
+                if hp == 0 {
+                    out.push(Step::Faint { enemy_fainted: false });
+                    if self.party.iter().skip(1).any(|m| m.hp > 0) {
+                        out.push(Step::AutoSwitchBackup);
+                    } else {
+                        out.push(Step::End(BattleOutcome::Lost));
+                    }
+                }
+            } else {
+                for line in self.switchin_lines(true) {
+                    out.push(Step::ShowText(line));
+                }
+            }
             return out;
         }
         // RAMPAGE lock: the raging user is forced into its rampage move.
@@ -9310,9 +9370,13 @@ impl Battle {
                     if spikes_dmg > 0 {
                         let foe = b.foe_name();
                         steps.push(Step::ShowText(format!("{foe} is hurt by SPIKES!")));
-                    }
-                    for line in b.switchin_ability_texts(false) {
-                        steps.push(Step::ShowText(line));
+                    } else {
+                        // `Cmd_switchineffects`' spikes branch returns before
+                        // the battler's own ON_SWITCHIN ability runs
+                        // (battle_script_commands.c:5014-5016).
+                        for line in b.switchin_lines(false) {
+                            steps.push(Step::ShowText(line));
+                        }
                     }
                 }
                 return;
@@ -12024,9 +12088,13 @@ impl Battle {
                             if spikes_dmg > 0 {
                                 let foe = b.foe_name();
                                 steps.push(Step::ShowText(format!("{foe} is hurt by SPIKES!")));
-                            }
-                            for line in b.switchin_ability_texts(false) {
-                                steps.push(Step::ShowText(line));
+                            } else {
+                                // The spikes branch returns before the
+                                // battler's own ON_SWITCHIN ability
+                                // (battle_script_commands.c:5014-5016).
+                                for line in b.switchin_lines(false) {
+                                    steps.push(Step::ShowText(line));
+                                }
                             }
                         } else {
                             steps.push(Step::End(BattleOutcome::Won));
@@ -30175,6 +30243,87 @@ mod tests {
         // The switch completes with the fresh mon out.
         assert_eq!(b.player.species, "PIDGEY", "fresh mon out");
         assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t.starts_with("Go, "))), "go message");
+    }
+
+    /// A voluntary (battle-menu) switch-in pays for the spikes it landed on:
+    /// the switch script runs `switchineffects BS_ATTACKER` right after
+    /// `STRINGID_SWITCHINMON` (data/battle_scripts_1.s:1696-1708). The menu
+    /// path used to ignore the layers completely.
+    #[test]
+    fn a_voluntary_switch_in_pays_for_the_spikes() {
+        let d = dex();
+        let c = chart();
+        let party = vec![
+            Mon::new(&d, "SNORLAX", 30, &["TACKLE"]),
+            Mon::new(&d, "MANKEY", 20, &["SCRATCH"]),
+        ];
+        let mut b = Battle::new(&d, party, "RATTATA", 22, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy.moves = vec![("GROWL".into(), 5)]; // no damage, so the bill is the only hit
+        b.enemy_spikes = 3;
+        b.pending_switch = Some(1);
+        let steps = b.plan_turn(&d, &c, "TACKLE");
+        assert_eq!(b.player.species, "MANKEY", "the fresh mon is out");
+        let go = steps
+            .iter()
+            .position(|s| matches!(s, Step::ShowText(t) if t.starts_with("Go, ")))
+            .expect("the send-out line");
+        let hurt = steps
+            .iter()
+            .position(|s| matches!(s, Step::ShowText(t) if t.contains("hurt by SPIKES")))
+            .expect("the bill");
+        assert!(go < hurt, "the bill follows the send-out ({go} < {hurt})");
+        assert_eq!(
+            b.player.hp,
+            b.player.max_hp - (b.player.max_hp / 4).max(1),
+            "three layers take maxHP / ((5 - 3) * 2)"
+        );
+        assert_eq!(b.party[0].hp, b.player.hp, "and the party row agrees");
+    }
+
+    /// INTIMIDATE rides `ABILITYEFFECT_ON_SWITCHIN` (battle_util.c:1748): a
+    /// voluntary switch-in fires the *fresh* mon's own. When the spikes claim
+    /// the switch-in, `Cmd_switchineffects` never reaches that branch
+    /// (battle_script_commands.c:5014-5016 is the `else`), so it doesn't run.
+    #[test]
+    fn a_voluntary_switch_in_fires_intimidate_unless_spikes_claim_it() {
+        let d = dex();
+        let c = chart();
+        let build = |spikes: u8| {
+            let mut party = vec![
+                Mon::new(&d, "SNORLAX", 30, &["TACKLE"]),
+                Mon::new(&d, "GROWLITHE", 20, &["BITE"]),
+            ];
+            party[1].ability = Some("INTIMIDATE".into());
+            let mut b = Battle::new(&d, party, "RATTATA", 22, 5);
+            b.enemy.hp = 500;
+            b.enemy.max_hp = 500;
+            b.enemy.moves = vec![("GROWL".into(), 5)];
+            b.enemy_spikes = spikes;
+            b.pending_switch = Some(1);
+            b
+        };
+        let mut b = build(0);
+        let steps = b.plan_turn(&d, &c, "TACKLE");
+        assert_eq!(b.player.species, "GROWLITHE", "the fresh mon is out");
+        assert_eq!(b.enemy_stages.attack, -1, "its INTIMIDATE lands");
+        assert!(
+            steps
+                .iter()
+                .any(|s| matches!(s, Step::ShowText(t) if t.contains("INTIMIDATE"))),
+            "and it says so"
+        );
+
+        let mut b = build(1);
+        let steps = b.plan_turn(&d, &c, "TACKLE");
+        assert_eq!(b.enemy_stages.attack, 0, "the spikes claimed the switch-in");
+        assert!(
+            !steps
+                .iter()
+                .any(|s| matches!(s, Step::ShowText(t) if t.contains("INTIMIDATE"))),
+            "so the ability never runs"
+        );
     }
 
     /// IMPRISON: moves the imprisoner knows are barred to the foe; the
