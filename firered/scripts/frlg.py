@@ -142,6 +142,19 @@ class Whiteout(AssertionError):
         self.where = where
 
 
+class Replan(AssertionError):
+    """The leg's plan no longer matches the field: the player is on a map (or
+    a tile) the hop was written for somewhere else — a heal or a whiteout put
+    them down away from it, or a warp the leg expected never fired. Like
+    `Whiteout` it subclasses `AssertionError`, so a ladder with no case for it
+    still fails exactly as before; a ladder that has one re-runs the leg from
+    wherever the player actually is (M978)."""
+
+    def __init__(self, where):
+        super().__init__(f"plan stale: {where}")
+        self.where = where
+
+
 def tile_ch(grid, pos):
     """The tile character a grid row holds at `pos` — diagnostics only."""
     x, y = pos

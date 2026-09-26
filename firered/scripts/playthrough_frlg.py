@@ -34,7 +34,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from frlg import Game, Whiteout, item_price, m01_boot, require
+from frlg import Game, Replan, Whiteout, item_price, m01_boot, require
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -67,9 +67,11 @@ def enter_warp(g, tile, direction, expect_map=None, steps=20, item=None):
     # the arrival may immediately open a scene dialogue (parcel scene):
     # reaching the map is enough, dialogue handling is the caller's job
     g.wait("control_ready", 600, must=False)
-    if expect_map is not None:
-        require(g.st()["map"] == expect_map,
-                f"warp {tile} expected {expect_map}, at {g.pos()}")
+    if expect_map is not None and g.st()["map"] != expect_map:
+        # Not `require`: a leg whose plan was written for another map (a heal
+        # or a whiteout put the player down elsewhere, or the warp never fired)
+        # wants to re-plan and retry, not to die here (M978, `Replan`).
+        raise Replan(f"warp {tile} expected {expect_map}, at {g.pos()}")
 
 
 def m01_boot_milestone(g, ev):
@@ -1814,8 +1816,11 @@ def m12_bill_ticket(g, ev):
     if "CHARMELEON" in lead:
         g.party_lead(lead.index("CHARMELEON"))
     attempts = 3
-    for attempt in range(1, attempts + 1):
+    replans = 3
+    attempt = 0
+    while attempt < attempts:
         try:
+            attempt += 1
             cerulean_center(g)  # heals and hands the player back outside
             # 1. Route 24: the bridge is a straight walk north; its trainers are
             #    sight battles, the Rocket's row is a coord event.
@@ -1842,9 +1847,22 @@ def m12_bill_ticket(g, ev):
             enter_warp(g, (51, 4), "up", expect_map="Route25_SeaCottage")
             break
         except Whiteout as e:
-            if attempt == attempts:
+            if attempt >= attempts:
                 raise
             print(f"  [bill] attempt {attempt}/{attempts}: {e}", flush=True)
+        except Replan as e:
+            # A plan-stale state (the bridge dropped the player at the heal
+            # point, the door hop never fired): re-running the leg costs a walk
+            # and no whiteout attempt, so it draws on its own small budget.
+            # `cerulean_center` at the top re-plans from wherever they are
+            # (M978).
+            replans -= 1
+            if replans < 0:
+                raise
+            print(f"  [bill] plan stale ({e}) — re-planning", flush=True)
+    else:
+        raise AssertionError(
+            f"bill: the cottage leg never landed in {attempts} attempts at {g.pos()}")
     # 3. BILL's scene: the POKéMON-shaped BILL asks for help and walks into the
     #    teleporter on YES (his own script, M754).
     g.nav_to(10, 7, tries=200)
