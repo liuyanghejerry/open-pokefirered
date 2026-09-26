@@ -2751,7 +2751,11 @@ impl NpcMovement {
             | "MOVEMENT_TYPE_WALK_SEQUENCE_UP_DOWN_LEFT_RIGHT"
             | "MOVEMENT_TYPE_WALK_SEQUENCE_RIGHT_UP_DOWN_LEFT"
             | "MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_LEFT_RIGHT_UP" => {
-                (NpcMovement::Route, Direction::Down)
+                // Every `WALK_SEQUENCE_*` type starts on its route's own first
+                // leg (`gInitialMovementTypeFacingDirections`, :389-407: the
+                // north-first routes are `DIR_NORTH`, the east-first ones
+                // `DIR_EAST`, …).
+                (NpcMovement::Route, Self::route_from(t).first().copied().unwrap_or(Direction::Down))
             }
             _ => (NpcMovement::Fixed, Direction::Down),
         }
@@ -31404,18 +31408,26 @@ money: 3000,
                 }
                 if arrived {
                     npc.walking_to = None;
-                    // `MovementType_WanderAround_Step2` (:2708-2718): the walk
-                    // that just finished sends Step1/2 round again, which dock
-                    // `gMovementDelaysMedium[Random() & 3]` frames before the
-                    // next direction is drawn (`SetMovementDelay`, :2716).
-                    npc.cooldown = if wanderer {
-                        Self::DELAYS_MEDIUM[self.npc_rng.next(4) as usize]
-                    } else {
-                        24 + ((i * 11) as u32) % 48 // short pause on arrival
-                    };
                     npc.px = x;
                     npc.py = y;
                     npc.walk_parity = !npc.walk_parity; // chained walks alternate legs
+                    if wanderer {
+                        // `MovementType_WanderAround_Step2` (:2708-2718): the
+                        // walk that just finished sends Step1/2 round again,
+                        // which dock `gMovementDelaysMedium[Random() & 3]`
+                        // frames before the next direction is drawn
+                        // (`SetMovementDelay`, :2716).
+                        npc.cooldown = Self::DELAYS_MEDIUM[self.npc_rng.next(4) as usize];
+                    } else {
+                        // The walking loops dock nothing at all: their Step3
+                        // goes straight back to Step1, whose Step2 only *sets*
+                        // the next movement action — the step itself starts the
+                        // frame after that (`MovementType_WalkBackAndForth_Step3`,
+                        // :3873-3885, and `MovementType_WalkSequence_Step2`,
+                        // :3935-3944). This frame is that setup frame.
+                        npc.cooldown = 0;
+                        continue;
+                    }
                 } else {
                     npc.px = nx;
                     npc.py = ny;
@@ -31543,10 +31555,10 @@ money: 3000,
                     npc.cooldown = 48;
                     continue; // just turn this tick
                 }
-                // `MovementType_WalkBackAndForth_Step1/2`: one leg at a time.
-                // Home reached on the way *back* flips the leg to the initial
-                // one; a blocked tile ahead flips it as well (the ROM turns
-                // around and steps the other way in the same action).
+                // `MovementType_WalkBackAndForth_Step1/2` (:3848-3885): one leg
+                // at a time, the same leg until a refusal — home on the way
+                // *back* resets the sequence to leg 0 (:3868-3872), and the
+                // range's refusal turns the object around (:3874-3881).
                 NpcMovement::BackAndForth(initial) => {
                     if npc.back_forth_leg.is_none() {
                         npc.back_forth_leg = Some(initial);
@@ -31554,46 +31566,21 @@ money: 3000,
                     let leg = npc.back_forth_leg.unwrap_or(initial);
                     if leg != initial && npc.tile() == npc.home {
                         npc.back_forth_leg = Some(initial);
-                        npc.set_facing(initial);
-                        continue;
                     }
-                    let (dx, dy) = match leg {
-                        Direction::Down => (0, 1),
-                        Direction::Up => (0, -1),
-                        Direction::Left => (-1, 0),
-                        Direction::Right => (1, 0),
-                    };
-                    let (tx, ty) = (npc.tile().0 + dx, npc.tile().1 + dy);
-                    if self.map.is_blocked(tx, ty)
-                        || occupied.contains(&(tx, ty))
-                        || (tx, ty) == (ptx, pty)
-                    {
-                        // Blocked: turn around and try the other way next
-                        // tick (the ROM's own `directionSequenceIndex++`).
-                        npc.back_forth_leg = Some(if leg == initial {
-                            match leg {
-                                Direction::Down => Direction::Up,
-                                Direction::Up => Direction::Down,
-                                Direction::Left => Direction::Right,
-                                Direction::Right => Direction::Left,
-                            }
-                        } else {
-                            initial
-                        });
-                        npc.set_facing(npc.back_forth_leg.unwrap_or(leg));
-                        npc.cooldown = 16 + (i as u32 * 29) % 32;
-                        continue;
-                    }
-                    leg
+                    npc.back_forth_leg.unwrap_or(initial)
                 }
+                // The `WALK_SEQUENCE_*` family walks its own `g*Directions`
+                // route (`MoveNextDirectionInSequence`, :3909-3933): leg
+                // `directionSequenceIndex`, home on the last leg resetting to
+                // leg 0 (:3914-3915). The index only moves on a refusal.
                 NpcMovement::Route => {
                     if npc.route.is_empty() {
                         continue;
                     }
-                    let d = npc.route[npc.route_idx % npc.route.len()];
-                    npc.route_idx = (npc.route_idx + 1) % npc.route.len();
-                    npc.set_facing(d);
-                    d
+                    if npc.route_idx == 3 && npc.tile() == npc.home {
+                        npc.route_idx = 0;
+                    }
+                    npc.route[npc.route_idx % npc.route.len()]
                 }
                 _ => continue, // fixed facing: unmoving
             };
@@ -31604,18 +31591,54 @@ money: 3000,
                 Direction::Right => (1, 0),
             };
             let (hx, hy) = (npc.home.0, npc.home.1);
-            let (tx, ty) = (npc.tile().0 + dx, npc.tile().1 + dy);
-            // Range limit (0 range = fixed) — `IsCoordOutsideObjectEventMovementRange`
-            // is one of `GetCollisionAtCoords`' own refusals (:4833). Route
-            // sequences define their own loop; range limits skipped.
+            // Range limit (0 range = free in that axis) —
+            // `IsCoordOutsideObjectEventMovementRange` (:4861-4883) is one of
+            // `GetCollisionAtCoords`' own refusals (:4830-4844).
             let limit = |pos: i32, home: i32, r: i32| r == 0 || (pos - home).abs() <= r;
-            let in_range = npc.movement == NpcMovement::Route
-                || (limit(tx, hx, npc.range.0) && limit(ty, hy, npc.range.1));
-            let blocked = !in_range
-                || self.map.is_blocked(tx, ty)
-                || (tx, ty) == (ptx, pty)
-                || occupied.contains(&(tx, ty));
-            if blocked {
+            let mut dir = dir;
+            let mut redone = false;
+            loop {
+                let (dx, dy) = match dir {
+                    Direction::Down => (0, 1),
+                    Direction::Up => (0, -1),
+                    Direction::Left => (-1, 0),
+                    Direction::Right => (1, 0),
+                };
+                let (tx, ty) = (npc.tile().0 + dx, npc.tile().1 + dy);
+                let in_range = limit(tx, hx, npc.range.0) && limit(ty, hy, npc.range.1);
+                let collides = self.map.is_blocked(tx, ty)
+                    || (tx, ty) == (ptx, pty)
+                    || occupied.contains(&(tx, ty));
+                if in_range && !collides {
+                    npc.set_facing(dir);
+                    npc.walking_to = Some((tx, ty));
+                    npc.cooldown = 0;
+                    // A walk from standing always leads with the same leg (the
+                    // decomp's face anim resets the anim command index).
+                    npc.walk_parity = false;
+                    break;
+                }
+                if !in_range && !redone && !wanderer {
+                    // `COLLISION_OUTSIDE_RANGE` (:3874-3881 for the back-and-
+                    // forth pair, :3919-3926 for a route): the leg advances —
+                    // the back-and-forth pair turns around, the sequence reads
+                    // its next route entry — and the new way is tried in the
+                    // same frame.
+                    redone = true;
+                    match npc.movement {
+                        NpcMovement::BackAndForth(_) => {
+                            let leg = npc.back_forth_leg.unwrap_or(dir);
+                            dir = opposite(leg);
+                            npc.back_forth_leg = Some(dir);
+                        }
+                        NpcMovement::Route => {
+                            npc.route_idx = (npc.route_idx + 1) % npc.route.len().max(1);
+                            dir = npc.route[npc.route_idx % npc.route.len()];
+                        }
+                        _ => {}
+                    }
+                    continue;
+                }
                 if wanderer {
                     // `MovementType_WanderAround_Step4` (:2735-2748) has
                     // already faced the drawn direction and sends the object
@@ -31628,16 +31651,16 @@ money: 3000,
                     npc.set_facing(dir);
                     npc.cooldown = Self::DELAYS_MEDIUM[self.npc_rng.next(4) as usize] - 1;
                 } else {
-                    npc.cooldown = 16 + (i as u32 * 29) % 32;
+                    // Any other refusal plays the object's own
+                    // `GetWalkInPlaceNormalMovementAction` (:3884, :3928): a
+                    // sixteen-frame step on the spot (`walk_in_place_*_normal`
+                    // is the same sixteen frames, src/field_player_avatar.c:
+                    // 1434), the leg left where it was.
+                    npc.set_facing(dir);
+                    npc.cooldown = PLAYER_WALK_IN_PLACE_FRAMES;
                 }
-                continue;
+                break;
             }
-            npc.set_facing(dir);
-            npc.walking_to = Some((tx, ty));
-            npc.cooldown = 0;
-            // A walk from standing always leads with the same leg (the
-            // decomp's face anim resets the anim command index).
-            npc.walk_parity = false;
         }
         // Apply all moves (borrow-free).
         for (i, nx, ny, facing) in moves {
@@ -67070,6 +67093,32 @@ mod tests {
         s.wrapping_mul(0x41C6_4E6D).wrapping_add(0x6073)
     }
 
+    /// Drive one walk-loop NPC for `frames` and record what its own cycle did:
+    /// the frames it *started* a step on (with the facing it chose), and the
+    /// frames a step *arrived* on.
+    fn record_steps(
+        g: &mut FireRedGame,
+        npc: usize,
+        input: &mut InputState,
+        frames: std::ops::RangeInclusive<u32>,
+    ) -> (Vec<(u32, Direction)>, Vec<u32>) {
+        let mut picks = Vec::new();
+        let mut arrivals = Vec::new();
+        for frame in frames {
+            input.begin_frame();
+            let walking = g.npcs[npc].walking_to.is_some();
+            g.update(input);
+            let n = &g.npcs[npc];
+            if !walking && n.walking_to.is_some() {
+                picks.push((frame, n.facing));
+            }
+            if walking && n.walking_to.is_none() {
+                arrivals.push(frame);
+            }
+        }
+        (picks, arrivals)
+    }
+
     /// `MovementType_LookAround_Step3` (src/event_object_movement.c:3044-3052)
     /// is `WaitForMovementDelay(sprite) || ObjectEventIsTrainerAndCloseToPlayer(objectEvent)`:
     /// a **dashing** player inside the box ends the dock early, so the turn
@@ -67553,6 +67602,103 @@ mod tests {
         );
         assert_eq!(w.npcs[mason_w].cooldown, 48, "and re-docks the same 48");
         assert_eq!(w.npc_rng.state(), s0, "still nothing drawn");
+    }
+
+    /// The two walking loops the port used to pace itself:
+    /// `MovementType_WalkBackAndForth` (src/event_object_movement.c:3842-3885)
+    /// and the `WALK_SEQUENCE_*` family (`MoveNextDirectionInSequence`,
+    /// :3887-3933). Neither has a dock — Step3/Step2 go straight back to
+    /// Step1, which only *sets* the next movement action, so a step follows a
+    /// step one frame later — and neither flips its leg on a plain refusal:
+    /// `GetCollisionInDirection`'s range answer turns the object around and
+    /// walks the new way in that same frame (:3874-3881, :3919-3926), while
+    /// any other refusal plays `GetWalkInPlaceNormalMovementAction` on the spot
+    /// (:3884, :3928 — `walk_in_place_*_normal` is the same sixteen frames,
+    /// src/field_player_avatar.c:1434).
+    #[test]
+    fn walk_loops_step_without_a_dock_and_rest_in_place_when_refused() {
+        // Route 25's CHAD: (36, 4), `MOVEMENT_TYPE_WALK_DOWN_AND_UP` (leg 0 =
+        // the initial facing, south), range x1 y3 — the column below him is
+        // open all the way, so only the range ever refuses him. Spawn dock
+        // `(36 * 7 + 4 * 13) % 24 + 4` = 20 frames.
+        let mut g = game_on("Route25", 15, 8);
+        let chad = npc_at(&g, (36, 4));
+        let mut input = InputState::new();
+        let (picks, arrivals) = record_steps(&mut g, chad, &mut input, 1..=139);
+        assert_eq!(
+            picks,
+            vec![
+                (21, Direction::Down),
+                (38, Direction::Down),
+                (55, Direction::Down),
+                // y+4 is outside range y3: turn around and walk the other way
+                // in that same frame (:3874-3881).
+                (72, Direction::Up),
+                (89, Direction::Up),
+                (106, Direction::Up),
+                // Home on the way back flips the sequence to leg 0 (:3868-3872).
+                (123, Direction::Down),
+            ],
+            "one leg until it is refused, and no dock between the steps"
+        );
+        assert_eq!(
+            arrivals,
+            vec![37, 54, 71, 88, 105, 122, 139],
+            "sixteen frames a tile, back to back"
+        );
+        assert_eq!(g.npcs[chad].tile(), (36, 5), "back on the way down");
+
+        // The player's own body is one of `GetCollisionAtCoords`' refusals
+        // (:4841-4842): stand on the tile the next leg wants and the object
+        // rests in place for sixteen frames, facing the refused way, its leg
+        // unchanged.
+        let leg = g.npcs[chad].facing;
+        let (dx, dy) = match leg {
+            Direction::Down => (0, 1),
+            Direction::Up => (0, -1),
+            Direction::Left => (-1, 0),
+            Direction::Right => (1, 0),
+        };
+        let held = g.npcs[chad].tile();
+        // (Chad is a sight trainer too — an empty party keeps the walk-in-place
+        // the thing under test rather than the "!" ritual.)
+        g.party.clear();
+        g.teleport(held.0 + dx, held.1 + dy);
+        idle_frames(&mut g, 20);
+        assert_eq!(g.npcs[chad].tile(), held, "a refused leg does not move him");
+        assert_eq!(g.npcs[chad].facing, leg, "and the leg stays the one it was");
+        // …and he walks on, same leg, once the tile is free again.
+        g.teleport(15, 8);
+        idle_frames(&mut g, 40);
+        assert_eq!(
+            g.npcs[chad].tile(),
+            (held.0 + dx, held.1 + dy),
+            "the same leg resumes"
+        );
+
+        // Mt Moon's MIRIAM: (33, 4), `MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_DOWN_RIGHT_UP`,
+        // range x5 y3 — the route `gLeftDownRightUpDirections` (:506) is
+        // {west, south, east, north} and her own initial facing is its first
+        // leg (:396). She walks *west until the range ends it* (x28), not a new
+        // leg per step.
+        let mut m = game_on("MtMoon_1F", 18, 37);
+        let miriam = npc_at(&m, (33, 4));
+        assert_eq!(m.npcs[miriam].facing, Direction::Left, "the route's own start");
+        let mut min = InputState::new();
+        let (picks, _) = record_steps(&mut m, miriam, &mut min, 1..=159);
+        assert_eq!(
+            picks.iter().map(|(f, _)| *f).collect::<Vec<u32>>(),
+            vec![24, 41, 58, 75, 92, 109, 126, 143],
+            "the route steps on the same seventeen-frame clock"
+        );
+        let facing: Vec<Direction> = picks.iter().map(|(_, d)| *d).collect();
+        assert_eq!(&facing[..5], &[Direction::Left; 5], "one leg until the range ends it");
+        assert_eq!(&facing[5..8], &[Direction::Down; 3], "then the next route entry (:3919-3926)");
+        assert_eq!(
+            m.npcs[miriam].tile(),
+            (28, 7),
+            "west to x28, then down to y7 — each leg ends on its own range edge"
+        );
     }
 
     #[test]
