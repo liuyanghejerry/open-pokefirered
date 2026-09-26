@@ -2634,6 +2634,15 @@ enum NpcMovement {
     Route,
 }
 
+/// The one axis a `WALK_SEQUENCE_*` type's own home shortcut compares
+/// (`initialCoords.x == currentCoords.x` and the `.y` mirror,
+/// src/event_object_movement.c:3949-4261).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Axis {
+    X,
+    Y,
+}
+
 impl NpcMovement {
     /// `(movement, initial_facing)`: FACE_* types give the NPC a real facing
     /// (trainers watch their sight direction); everything else starts facing
@@ -2726,31 +2735,39 @@ impl NpcMovement {
             "MOVEMENT_TYPE_WALK_RIGHT_AND_LEFT" => {
                 (NpcMovement::BackAndForth(Direction::Right), Direction::Right)
             }
-            "MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_RIGHT_UP_LEFT"
-            | "MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_LEFT_UP_RIGHT"
-            | "MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_UP_RIGHT_DOWN"
-            | "MOVEMENT_TYPE_WALK_SEQUENCE_RIGHT_DOWN_LEFT_UP"
-            | "MOVEMENT_TYPE_WALK_SEQUENCE_UP_RIGHT_DOWN_LEFT"
-            | "MOVEMENT_TYPE_WALK_SEQUENCE_UP_LEFT_RIGHT_DOWN"
-            | "MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_RIGHT_UP"
-            | "MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_UP_RIGHT"
-            | "MOVEMENT_TYPE_WALK_SEQUENCE_RIGHT_DOWN_LEFT"
-            | "MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_LEFT"
-            | "MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_RIGHT"
-            | "MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_DOWN_RIGHT_UP"
+            // The whole `WALK_SEQUENCE_*` block the ROM defines —
+            // MOVEMENT_TYPE_WALK_SEQUENCE_* is 0x1D-0x34, these twenty-four and
+            // no others (include/constants/event_object_movement.h:34-57), so
+            // the port carries the ROM's own names and nothing else: five
+            // truncated ones (`…_DOWN_RIGHT_UP`, `…_LEFT_UP_RIGHT`,
+            // `…_RIGHT_DOWN_LEFT`, `…_DOWN_LEFT`, `…_LEFT_RIGHT`) that no data
+            // or ROM type ever names are gone, and the four ROM types they had
+            // displaced (`…_DOWN_UP_RIGHT_LEFT`, `…_LEFT_DOWN_UP_RIGHT`,
+            // `…_LEFT_RIGHT_DOWN_UP`, `…_RIGHT_DOWN_UP_LEFT`) are here.
+            "MOVEMENT_TYPE_WALK_SEQUENCE_UP_RIGHT_LEFT_DOWN"
             | "MOVEMENT_TYPE_WALK_SEQUENCE_RIGHT_LEFT_DOWN_UP"
-            | "MOVEMENT_TYPE_WALK_SEQUENCE_UP_RIGHT_LEFT_DOWN"
-            | "MOVEMENT_TYPE_WALK_SEQUENCE_RIGHT_UP_LEFT_DOWN"
-            | "MOVEMENT_TYPE_WALK_SEQUENCE_UP_LEFT_DOWN_RIGHT"
-            | "MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_UP_DOWN_RIGHT"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_UP_RIGHT_LEFT"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_DOWN_UP_RIGHT"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_UP_LEFT_RIGHT_DOWN"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_RIGHT_DOWN_UP"
             | "MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_UP_LEFT_RIGHT"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_RIGHT_DOWN_UP_LEFT"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_UP_DOWN_RIGHT"
             | "MOVEMENT_TYPE_WALK_SEQUENCE_UP_DOWN_RIGHT_LEFT"
             | "MOVEMENT_TYPE_WALK_SEQUENCE_RIGHT_LEFT_UP_DOWN"
             | "MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_RIGHT_LEFT_UP"
-            | "MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_RIGHT_UP_DOWN"
-            | "MOVEMENT_TYPE_WALK_SEQUENCE_UP_DOWN_LEFT_RIGHT"
             | "MOVEMENT_TYPE_WALK_SEQUENCE_RIGHT_UP_DOWN_LEFT"
-            | "MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_LEFT_RIGHT_UP" => {
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_UP_DOWN_LEFT_RIGHT"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_RIGHT_UP_DOWN"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_LEFT_RIGHT_UP"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_UP_LEFT_DOWN_RIGHT"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_RIGHT_UP_LEFT"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_DOWN_RIGHT_UP"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_RIGHT_UP_LEFT_DOWN"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_UP_RIGHT_DOWN_LEFT"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_LEFT_UP_RIGHT"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_UP_RIGHT_DOWN"
+            | "MOVEMENT_TYPE_WALK_SEQUENCE_RIGHT_DOWN_LEFT_UP" => {
                 // Every `WALK_SEQUENCE_*` type starts on its route's own first
                 // leg (`gInitialMovementTypeFacingDirections`, :389-407: the
                 // north-first routes are `DIR_NORTH`, the east-first ones
@@ -2826,6 +2843,34 @@ impl NpcMovement {
         } else {
             Vec::new()
         }
+    }
+
+    /// The home shortcut a `WALK_SEQUENCE_*` type's own `_Step1` applies before
+    /// `MoveNextDirectionInSequence` reads its route (src/event_object_movement.c:
+    /// 3949-4261, one wrapper per type): the first leg that doubles back on an
+    /// earlier leg — the opposite direction, hence a leg on that earlier leg's
+    /// axis — is skipped while the object still stands home on *its* axis. The
+    /// 24 wrappers split 8/16 over the two shapes: `index == 1` for an
+    /// `{a, back-of-a, …}` route and `index == 2` for the `{a, b, back-of-a, …}`
+    /// family, and both are this one derivation — e.g.
+    /// `MovementType_WalkSequenceLeftDownRightUp_Step1`'s
+    /// `index == 2 && initialCoords.x == currentCoords.x → 3` (:4187-4190) for
+    /// the route `{west, south, east, north}` (:506). `None` for a route no leg
+    /// turns back on — no ROM type carries one, but the port's parser derives
+    /// its route from the type's name, so a bogus name has to answer something.
+    fn route_shortcut(route: &[Direction]) -> Option<(usize, Axis)> {
+        let axis = |d| match d {
+            Direction::Left | Direction::Right => Axis::X,
+            Direction::Up | Direction::Down => Axis::Y,
+        };
+        // Only the first two legs can turn back: the ROM's own wrappers never
+        // name a later index.
+        for k in 1..route.len().min(3) {
+            if route[..k].contains(&opposite(route[k])) {
+                return Some((k, axis(route[k])));
+            }
+        }
+        None
     }
 }
 
@@ -31625,13 +31670,27 @@ money: 3000,
                 // The `WALK_SEQUENCE_*` family walks its own `g*Directions`
                 // route (`MoveNextDirectionInSequence`, :3909-3933): leg
                 // `directionSequenceIndex`, home on the last leg resetting to
-                // leg 0 (:3914-3915). The index only moves on a refusal.
+                // leg 0 (:3914-3915). The index only moves on a refusal, and the
+                // type's own `_Step1` skips its home leg (:3949-4261) before the
+                // entry is read.
                 NpcMovement::Route => {
                     if npc.route.is_empty() {
                         continue;
                     }
                     if npc.route_idx == 3 && npc.tile() == npc.home {
                         npc.route_idx = 0;
+                    }
+                    if let Some((k, axis)) = NpcMovement::route_shortcut(&npc.route) {
+                        // The wrapper's own `initialCoords.<axis> ==
+                        // currentCoords.<axis>` — the object is at rest here, so
+                        // its tile is the whole story.
+                        let home = match axis {
+                            Axis::X => npc.tile().0 == npc.home.0,
+                            Axis::Y => npc.tile().1 == npc.home.1,
+                        };
+                        if npc.route_idx == k && home {
+                            npc.route_idx = k + 1;
+                        }
                     }
                     npc.route[npc.route_idx % npc.route.len()]
                 }
@@ -67835,6 +67894,153 @@ mod tests {
             (28, 7),
             "west to x28, then down to y7 — each leg ends on its own range edge"
         );
+
+        // …and the *east* leg is where her own `_Step1` home shortcut shows,
+        // `MovementType_WalkSequenceLeftDownRightUp_Step1` (:4183-4192):
+        // `directionSequenceIndex == 2 && initialCoords.x == currentCoords.x`.
+        // The third leg is the one that turns back on the first leg's axis
+        // (west → east), so it is skipped as soon as she stands on her home
+        // **column**. She starts it at x28 — not home — so the condition is a
+        // real test and the first east leg does walk; but it stops on x33, her
+        // home column, instead of the range's own east edge x38. The north leg
+        // then walks her home, where `MoveNextDirectionInSequence`'s own
+        // `index == 3` reset (:3914-3915) sends her back to leg 0 — the loop is
+        // the 5x3 rectangle her range describes, 5 east and 3 north each lap
+        // (:4187-4190, :3914-3915).
+        let (picks, _) = record_steps(&mut m, miriam, &mut min, 137..=816);
+        assert_eq!(
+            runs_of(&picks),
+            vec![
+                (Direction::Right, 5),
+                (Direction::Up, 3),
+                (Direction::Left, 5),
+                (Direction::Down, 3),
+                (Direction::Right, 5),
+                (Direction::Up, 3),
+                (Direction::Left, 5),
+                (Direction::Down, 3),
+                (Direction::Right, 5),
+                (Direction::Up, 3),
+            ],
+            "east to the home column, north to the home tile — the same 5x3 lap again"
+        );
+        assert_eq!(
+            m.npcs[miriam].tile(),
+            (33, 4),
+            "…the north leg lands on home and the next lap starts west again"
+        );
+    }
+
+    /// Run-length encode a pick list: `(direction, how many steps in a row)`.
+    fn runs_of(picks: &[(u32, Direction)]) -> Vec<(Direction, usize)> {
+        let mut runs: Vec<(Direction, usize)> = Vec::new();
+        for (_, d) in picks {
+            match runs.last_mut() {
+                Some((last, n)) if last == d => *n += 1,
+                _ => runs.push((*d, 1)),
+            }
+        }
+        runs
+    }
+
+    /// The `WALK_SEQUENCE_*` `_Step1` shortcut compares **one** axis — the axis
+    /// of the leg it is about to skip (src/event_object_movement.c:3949-4261).
+    /// Three Island's port worker, (13, 10),
+    /// `MOVEMENT_TYPE_WALK_SEQUENCE_UP_RIGHT_DOWN_LEFT` (route
+    /// {north, east, south, west}, range x2 y2) is Miriam's mirror image: his
+    /// own `_Step1` asks for `directionSequenceIndex == 2 &&
+    /// initialCoords.y == currentCoords.y` (:4209-4213), so his *south* leg
+    /// stops on his home **row** — he is on column x15 when it does, not on his
+    /// home column x13, and that is the point: x is not consulted. His lap is
+    /// the 2x2 rectangle the range describes, the west leg walking him home.
+    #[test]
+    fn walk_sequence_home_shortcut_compares_its_own_axis_only() {
+        let mut g = game_on("ThreeIsland_Port", 20, 10);
+        let worker = npc_at(&g, (13, 10));
+        assert_eq!(
+            g.npcs[worker].facing,
+            Direction::Up,
+            "north first, the route's own leg"
+        );
+        let mut input = InputState::new();
+        let (picks, _) = record_steps(&mut g, worker, &mut input, 1..=408);
+        assert_eq!(
+            picks.iter().map(|(f, _)| *f).collect::<Vec<u32>>(),
+            (0..24u32).map(|k| 1 + 17 * k).collect::<Vec<u32>>(),
+            "the shortcut is Step1's own line, no dock: the same seventeen-frame clock"
+        );
+        let lap = [
+            (Direction::Up, 2),
+            (Direction::Right, 2),
+            (Direction::Down, 2),
+            (Direction::Left, 2),
+        ];
+        assert_eq!(
+            runs_of(&picks),
+            lap.iter().copied().cycle().take(12).collect::<Vec<_>>(),
+            "north and east to the range's own edges, south only to the home row \
+             (:4209-4213), then west home to close the lap"
+        );
+        assert_eq!(g.npcs[worker].tile(), (13, 10), "…three laps in, home again");
+    }
+
+    /// The whole `MOVEMENT_TYPE_WALK_SEQUENCE_*` block's `_Step1` home
+    /// shortcuts (constants 0x1D-0x34, src/event_object_movement.c:3949-4261):
+    /// each of the 24 wrappers copies its own route and applies exactly one
+    /// `directionSequenceIndex == k && initialCoords.<axis> == currentCoords.<axis>
+    /// → k + 1` before `MoveNextDirectionInSequence` reads the entry. Every one
+    /// of them is "the first leg that doubles back on an earlier leg", that
+    /// leg's own axis being the one the wrapper compares,
+    /// which is what `NpcMovement::route_shortcut` derives instead of carrying a
+    /// 24-arm table — this is the literal ROM list it has to keep matching, and
+    /// the routes are the `movement_type_func_tables.h` tables in their own
+    /// order (the order the type's *name* spells, which is what the port reads).
+    #[test]
+    fn walk_sequence_step1_home_shortcut_matrix_matches_the_rom() {
+        let (u, d, l, r) = (Direction::Up, Direction::Down, Direction::Left, Direction::Right);
+        // (type name, route, `directionSequenceIndex ==`, axis, `_Step1` line)
+        let rom: [(&str, [Direction; 4], usize, Axis, u32); 24] = [
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_UP_RIGHT_LEFT_DOWN", [u, r, l, d], 2, Axis::X, 3949),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_RIGHT_LEFT_DOWN_UP", [r, l, d, u], 1, Axis::X, 3962),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_UP_RIGHT_LEFT", [d, u, r, l], 1, Axis::Y, 3975),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_DOWN_UP_RIGHT", [l, d, u, r], 2, Axis::Y, 3988),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_UP_LEFT_RIGHT_DOWN", [u, l, r, d], 2, Axis::X, 4001),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_RIGHT_DOWN_UP", [l, r, d, u], 1, Axis::X, 4014),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_UP_LEFT_RIGHT", [d, u, l, r], 1, Axis::Y, 4027),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_RIGHT_DOWN_UP_LEFT", [r, d, u, l], 2, Axis::Y, 4040),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_UP_DOWN_RIGHT", [l, u, d, r], 2, Axis::Y, 4053),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_UP_DOWN_RIGHT_LEFT", [u, d, r, l], 1, Axis::Y, 4066),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_RIGHT_LEFT_UP_DOWN", [r, l, u, d], 1, Axis::X, 4079),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_RIGHT_LEFT_UP", [d, r, l, u], 2, Axis::X, 4092),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_RIGHT_UP_DOWN_LEFT", [r, u, d, l], 2, Axis::Y, 4105),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_UP_DOWN_LEFT_RIGHT", [u, d, l, r], 1, Axis::Y, 4118),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_RIGHT_UP_DOWN", [l, r, u, d], 1, Axis::X, 4131),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_LEFT_RIGHT_UP", [d, l, r, u], 2, Axis::X, 4144),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_UP_LEFT_DOWN_RIGHT", [u, l, d, r], 2, Axis::Y, 4157),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_RIGHT_UP_LEFT", [d, r, u, l], 2, Axis::Y, 4170),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_DOWN_RIGHT_UP", [l, d, r, u], 2, Axis::X, 4183),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_RIGHT_UP_LEFT_DOWN", [r, u, l, d], 2, Axis::X, 4196),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_UP_RIGHT_DOWN_LEFT", [u, r, d, l], 2, Axis::Y, 4209),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_DOWN_LEFT_UP_RIGHT", [d, l, u, r], 2, Axis::Y, 4222),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_LEFT_UP_RIGHT_DOWN", [l, u, r, d], 2, Axis::X, 4235),
+            ("MOVEMENT_TYPE_WALK_SEQUENCE_RIGHT_DOWN_LEFT_UP", [r, d, l, u], 2, Axis::X, 4248),
+        ];
+        for (name, route, k, axis, line) in rom {
+            assert_eq!(
+                NpcMovement::route_from(name),
+                route,
+                "{name}: the port reads its route off the name — it must be the ROM's table"
+            );
+            assert_eq!(
+                NpcMovement::route_shortcut(&NpcMovement::route_from(name)),
+                Some((k, axis)),
+                "{name}: the ROM's own `_Step1` condition (src/event_object_movement.c:{line})"
+            );
+            assert_eq!(NpcMovement::parse(name).0, NpcMovement::Route, "{name}");
+        }
+        // A route no leg turns back on has no shortcut at all — the derivation
+        // must not invent one (no ROM type carries this shape).
+        assert_eq!(NpcMovement::route_shortcut(&[u, u, r, l]), None, "nothing to skip");
     }
 
     #[test]
