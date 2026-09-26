@@ -32001,6 +32001,18 @@ money: 3000,
         }
     }
 
+    /// The ROM's `sLockFieldControls` (`LockPlayerFieldControls`, src/script.c:
+    /// 197-205) as this frame's field input sees it: a script's `lock`/`lockall`
+    /// — and the boulder push, which locks the field for its whole scene
+    /// (`DoBoulderInit`, src/field_player_avatar.c:1420) until `DoBoulderFinish`
+    /// (:1454) unlocks it. `overworld.c:1397-1403` gates both
+    /// `ProcessPlayerFieldInput` and `player_step` on it, so everything
+    /// pad-driven is dead — the box walkaway is the one thing *before* the gate
+    /// (`FieldInput_HandleCancelSignpost`).
+    fn field_controls_locked(&self) -> bool {
+        self.script_lock || self.boulder_push.is_some()
+    }
+
     /// The player sprite frame to show this instant: `(frame, hflip)` on this
     /// facing's FireRed tile set, using the decomp walk rhythm (see
     /// [`FireRedGame::step_frame`]).
@@ -69315,6 +69327,114 @@ mod tests {
         assert_eq!(b.actor.facing(), bike_away.0, "…then turns");
     }
 
+    /// The boulder push locks the whole *field*, not just its sixteen-frame
+    /// in-place: `DoBoulderInit` sets `gPlayerAvatar.preventStep` and calls
+    /// `LockPlayerFieldControls` (src/field_player_avatar.c:1420-1425), and
+    /// `DoBoulderFinish` clears both (:1454-1455) — `overworld.c:1397-1403`
+    /// gates `ProcessPlayerFieldInput` *and* `player_step` on that flag, so no
+    /// turn, no walk and no A-press until the boulder has landed. The push is
+    /// the boulder's own step: the ROM's `GetWalkSlowerMovementAction` moves a
+    /// pixel on every even `tDelay` (`UpdateWalkSlowerAnim`,
+    /// src/event_object_movement.c:8959-8973) — thirty-two frames a tile — while
+    /// the port's `Speed::Slower` table says twenty-four
+    /// (crates/firered-data/src/movement.rs:38), so the lock's span here is the
+    /// port's own push.
+    #[test]
+    fn a_boulder_push_holds_the_field_until_it_lands() {
+        let mut g = game_on("VictoryRoad_3F", 34, 18);
+        g.set_flag("FLAG_SYS_USE_STRENGTH");
+        let (x, y) = g.actor.tile();
+        let away = [
+            (Direction::Up, GbButton::Up, (x, y - 1)),
+            (Direction::Down, GbButton::Down, (x, y + 1)),
+            (Direction::Left, GbButton::Left, (x - 1, y)),
+            (Direction::Right, GbButton::Right, (x + 1, y)),
+        ]
+        .into_iter()
+        .find(|(d, _, (nx, ny))| {
+            *d != Direction::Left && !g.map.is_blocked(*nx, *ny) && !g.facing_warp_tile(*d)
+        })
+        .expect("a free neighbour to turn into");
+
+        // Walk the push out with the pad held: the push starts on the frame the
+        // collide resolves and runs until the boulder lands.
+        let mut input = InputState::new();
+        input.press(GbButton::Left);
+        let (mut first, mut last) = (0u32, 0u32);
+        for frame in 1..=120 {
+            input.begin_frame();
+            g.update(&input);
+            if g.boulder_push.is_some() {
+                if first == 0 {
+                    first = frame;
+                }
+                last = frame;
+            }
+        }
+        assert_eq!(first, 1, "the push owns the frame the collide resolved");
+        assert!(
+            last - first + 1 > PLAYER_WALK_IN_PLACE_FRAMES,
+            "it holds longer than the in-place beat: {first}..={last}"
+        );
+        assert!(g.movements.is_empty(), "the boulder has landed: {last}");
+
+        // …and the pad is dead the whole way: take the free way mid-push and
+        // the turn only comes on the frame the push releases it.
+        let mut g = game_on("VictoryRoad_3F", 34, 18);
+        g.set_flag("FLAG_SYS_USE_STRENGTH");
+        let mut turned_at = 0u32;
+        let mut released_at = 0u32;
+        for frame in 1..=120 {
+            let mut input = InputState::new();
+            input.press(if frame < 4 { GbButton::Left } else { away.1 });
+            input.begin_frame();
+            g.update(&input);
+            if frame >= 3 && g.boulder_push.is_none() && released_at == 0 {
+                released_at = frame;
+            }
+            if turned_at == 0 && g.actor.facing() == away.0 {
+                turned_at = frame;
+            }
+        }
+        assert!(released_at > 0, "the push finished");
+        // The release lands in the same frame's *task* section, after the field
+        // input has already been read (the ROM's `RunTasks` runs behind
+        // `CB1_Overworld`, overworld.c:1397-1403), so the pad comes back one
+        // frame later.
+        assert_eq!(
+            turned_at,
+            released_at + 1,
+            "the turn waited for the landing ({turned_at} vs {released_at})"
+        );
+        assert!(g.actor.tile() != (x, y), "and then walks the free way");
+
+        // The lock is the *pad's*: a script's `applymovement LOCALID_PLAYER`
+        // still drives the player through the object-event system (the ROM's
+        // flag never reaches it), so a forced step mid-push moves.
+        let mut g = game_on("VictoryRoad_3F", 34, 18);
+        g.set_flag("FLAG_SYS_USE_STRENGTH");
+        let mut input = InputState::new();
+        input.press(GbButton::Left);
+        for _ in 0..20 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert!(g.boulder_push.is_some(), "still pushing");
+        let held = g.actor.tile();
+        g.movements.push(MovementTask::new(
+            None,
+            vec![
+                firered_data::movement::Instruction::Walk {
+                    dir: firered_data::movement::Dir::Down,
+                    speed: firered_data::movement::Speed::Slower,
+                },
+                firered_data::movement::Instruction::StepEnd,
+            ],
+        ));
+        idle_frames(&mut g, 40);
+        assert_ne!(g.actor.tile(), held, "the forced walk is not the pad's");
+    }
+
     /// A boulder is not a wall: `COLLISION_PUSHED_BOULDER` is one of the kinds
     /// `PlayerNotOnBikeMoving` keeps out of `PlayerNotOnBikeCollide`
     /// (src/field_player_avatar.c:495-505, decided by `TryPushBoulder` inside
@@ -72755,7 +72875,10 @@ impl FireRedGame {
         // A button: talk to the NPC one tile ahead. A running object script
         // owns the field (`lock`/`lockall`), so no new interaction starts
         // under one — the box it opened is paged by the dialogue code above.
-        if input.is_just_pressed(GbButton::A) && self.script_run.is_none() {
+        if input.is_just_pressed(GbButton::A)
+            && self.script_run.is_none()
+            && self.boulder_push.is_none()
+        {
             // `ResetFacingNpcOrSignpostVars` (src/script.c:298-302): the box's
             // colour and its frame are decided per interaction — the speaker's
             // own from its sprite, and the signpost plaque from the metatile
@@ -75237,8 +75360,10 @@ impl FireRedGame {
             self.bump_frames = 0;
         }
         let bump_locks = self.bump_frames > 0 && self.bump_frames < self.bump_cycle();
-        let buttons_off =
-            hopping || self.script_lock || self.player_in_place.is_some() || bump_locks;
+        let buttons_off = hopping
+            || self.field_controls_locked()
+            || self.player_in_place.is_some()
+            || bump_locks;
         let held = if buttons_off {
             None
         } else {
@@ -75297,6 +75422,7 @@ impl FireRedGame {
         // without an A — and the frame steps nothing (the script takes over).
         let mut bumped_sign = false;
         if (!buttons_off || bump_locks)
+            && !self.field_controls_locked()
             && !forced_step
             && self.dialogue.is_none()
             && self.script_run.is_none()
@@ -75356,10 +75482,16 @@ impl FireRedGame {
             self.current_push = None;
             // Doors (facing up at a warp door) and arrow mats fire on held
             // direction while stationary, not on step completion.
-            // The field-input layer is *not* gated by the bump: `TryArrowWarp`
+            // The field-input layer is not gated by the *bump*: `TryArrowWarp`
             // and `TryDoorWarp` read the pad in `field_control_avatar.c`, ahead
-            // of `player_step` (`TryInterruptObjectEventSpecialAnim`).
-            self.try_interactive_warp(Self::held_direction(input));
+            // of `player_step` (`TryInterruptObjectEventSpecialAnim`) — but a
+            // locked field (`sLockFieldControls`, the push among them) gates
+            // `ProcessPlayerFieldInput` itself (overworld.c:1397-1403).
+            self.try_interactive_warp(if self.field_controls_locked() {
+                None
+            } else {
+                Self::held_direction(input)
+            });
             // Strength first: a held direction pushes an adjacent boulder one
             // tile (once per stationary press — not again while stepping in).
             // A push that starts is the ROM's `COLLISION_PUSHED_BOULDER`, so
