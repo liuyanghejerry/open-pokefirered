@@ -9,6 +9,7 @@ import os
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -167,38 +168,62 @@ def tile_ch(grid, pos):
 class Game:
     """One headless firered-app process driven over the debug server."""
 
+    # Attempts at *starting* the port, not at the scenario: `DebugClient`
+    # waits 15 s for the listener, and the listener is bound only after the
+    # game and its assets are built (main.rs:586-615 builds, debug_srv.rs:538
+    # binds) — a just-relinked binary's first exec, on a loaded machine, can
+    # spend that window on a cold page cache and never answer. Four batteries
+    # lost one scenario each to it (M970 cinnabar-gym-quiz-door, M972, M978,
+    # M981), every one of them passing when run alone.
+    START_ATTEMPTS = 3
+
     def __init__(self, port=None, save_path=None, trace=None, party=False):
         ensure_binary()
-        self.run_dir = Path(tempfile.mkdtemp(prefix="frlg-run-"))
-        self.log = open(self.run_dir / "game.log", "w")
         self.persistent = save_path is not None
-        self.save_path = Path(save_path) if save_path else self.run_dir / "play.json"
-        if port is None:
-            s = socket.socket()
-            s.bind(("127.0.0.1", 0))
-            port = s.getsockname()[1]
-            s.close()
-        self.port = port
-        cmd = [str(BIN), "--debug-port", str(port), "--save", str(self.save_path)]
-        if self.persistent and self.save_path.exists():
-            # Continuation run: the save exists (fresh boots write it on
-            # the first in-session save).
-            cmd += ["--load", str(self.save_path)]
-        if party:
-            cmd += ["--party"]
-        self.proc = subprocess.Popen(
-            cmd, cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=self.log)
-        try:
-            self.d = DebugClient(port)
-        except BaseException:
-            self.proc.terminate()
+        fixed_save = Path(save_path) if save_path else None
+        for attempt in range(1, self.START_ATTEMPTS + 1):
+            self.run_dir = Path(tempfile.mkdtemp(prefix="frlg-run-"))
+            self.log = open(self.run_dir / "game.log", "w")
+            self.save_path = fixed_save if fixed_save is not None else self.run_dir / "play.json"
+            if port is None:
+                # A fresh ephemeral port per attempt: the pick is a
+                # bind-then-close, so a neighbour can claim the port between
+                # the close and the port's own bind — that start dies with
+                # "debug server error" and never listens.
+                s = socket.socket()
+                s.bind(("127.0.0.1", 0))
+                self.port = s.getsockname()[1]
+                s.close()
+            else:
+                self.port = port
+            # The load decision is the first attempt's alone: a retry after a
+            # start that never got as far as writing a save must boot the same
+            # fresh game the first attempt would have.
+            load = self.persistent and self.save_path.exists()
+            cmd = [str(BIN), "--debug-port", str(self.port), "--save", str(self.save_path)]
+            if load:
+                # Continuation run: the save exists (fresh boots write it on
+                # the first in-session save).
+                cmd += ["--load", str(self.save_path)]
+            if party:
+                cmd += ["--party"]
+            self.proc = subprocess.Popen(
+                cmd, cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=self.log)
             try:
-                self.proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                self.proc.kill()
-            self.log.close()
-            shutil.rmtree(self.run_dir, ignore_errors=True)
-            raise
+                self.d = DebugClient(self.port)
+                break
+            except BaseException as error:
+                note = self._reap_failed_start()
+                # Transient only: a refused/hung connect is the start, never
+                # the scenario — anything a scenario asserts happens after
+                # this constructor returns, so no assertion is ever replayed.
+                transient = isinstance(error, (ConnectionError, TimeoutError))
+                if attempt == self.START_ATTEMPTS or not transient:
+                    raise
+                print(f"[frlg] {BIN.name} never answered on port {self.port} "
+                      f"({error!r}{note}) — starting it again, attempt "
+                      f"{attempt + 1}/{self.START_ATTEMPTS}", file=sys.stderr,
+                      flush=True)
         self.frame0 = time.monotonic()
         # Battles actually fought through this session (M588: the playthrough
         # report carries the count).
@@ -225,6 +250,29 @@ class Game:
                 return r
             self.d.cmd = traced_cmd
         self._grids = {}
+
+    def _reap_failed_start(self):
+        """Tear one un-answered start down and hand back what its stderr said
+        (the tail, so a *real* boot failure — an unknown map, a bad save — is
+        still diagnosable once the run directory is dropped)."""
+        died = self.proc.poll()
+        self.proc.terminate()
+        try:
+            self.proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+        self.log.close()
+        note = ""
+        try:
+            lines = (self.run_dir / "game.log").read_text(errors="replace").splitlines()
+            if lines:
+                note = "; last output: " + " | ".join(lines[-2:])[:300]
+        except OSError:
+            pass
+        shutil.rmtree(self.run_dir, ignore_errors=True)
+        if died is not None:
+            note = f"; it had already exited ({died})" + note
+        return note
 
     # ── protocol helpers ────────────────────────────────────────────
     def cmd(self, **kw):
