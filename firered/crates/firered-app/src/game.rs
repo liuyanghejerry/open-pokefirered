@@ -31449,6 +31449,32 @@ money: 3000,
         })
     }
 
+    /// One frame of a walk: `Step1`'s own 1-px `MOVE_SPEED_NORMAL` move toward
+    /// the target tile (src/event_object_movement.c:8827-8831; sixteen of them
+    /// take a metatile, `NpcTakeStep`, :8933-8946). Answers the new pixel and
+    /// whether this frame lands the sprite on the tile.
+    fn step_pixel(px: f32, py: f32, tx: i32, ty: i32) -> (f32, f32, bool) {
+        let (x, y) = ((tx * MT) as f32, (ty * MT) as f32);
+        let (mut nx, mut ny, mut arrived) = (px, py, true);
+        if nx != x {
+            nx += (x - nx).signum() * 1.0;
+            if nx == x || (x - nx).abs() < 1.0 {
+                nx = x;
+            } else {
+                arrived = false;
+            }
+        }
+        if ny != y {
+            ny += (y - ny).signum() * 1.0;
+            if ny == y || (y - ny).abs() < 1.0 {
+                ny = y;
+            } else {
+                arrived = false;
+            }
+        }
+        (nx, ny, arrived)
+    }
+
     fn tick_npcs(&mut self) {
         let (ptx, pty) = self.actor.tile();
         // `TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_DASH)`, this frame's
@@ -31493,25 +31519,8 @@ money: 3000,
             // (1px/frame, 16 frames per metatile — decomp NPCs walk like the
             // player; M266 alignment).
             if let Some((tx, ty)) = npc.walking_to {
+                let (nx, ny, arrived) = Self::step_pixel(npc.px, npc.py, tx, ty);
                 let (x, y) = ((tx * MT) as f32, (ty * MT) as f32);
-                let (mut nx, mut ny) = (npc.px, npc.py);
-                let mut arrived = true;
-                if nx != x {
-                    nx += (x - nx).signum() * 1.0;
-                    if nx == x || (x - nx).abs() < 1.0 {
-                        nx = x;
-                    } else {
-                        arrived = false;
-                    }
-                }
-                if ny != y {
-                    ny += (y - ny).signum() * 1.0;
-                    if ny == y || (y - ny).abs() < 1.0 {
-                        ny = y;
-                    } else {
-                        arrived = false;
-                    }
-                }
                 if arrived {
                     npc.walking_to = None;
                     npc.px = x;
@@ -31526,11 +31535,11 @@ money: 3000,
                         npc.cooldown = Self::DELAYS_MEDIUM[self.npc_rng.next(4) as usize];
                     } else {
                         // The walking loops dock nothing at all: their Step3
-                        // goes straight back to Step1, whose Step2 only *sets*
-                        // the next movement action — the step itself starts the
-                        // frame after that (`MovementType_WalkBackAndForth_Step3`,
+                        // hands back to Step1 (`MovementType_WalkBackAndForth_Step3`,
                         // :3873-3885, and `MovementType_WalkSequence_Step2`,
-                        // :3935-3944). This frame is that setup frame.
+                        // :3935-3944) — but the chain stops there for this
+                        // frame, so the next Step1/2/3, and the action's first
+                        // pixel with them, is the *next* frame's (:5110-5125).
                         npc.cooldown = 0;
                         continue;
                     }
@@ -31746,6 +31755,19 @@ money: 3000,
                     // decomp's face anim resets the anim command index).
                     npc.walk_parity = false;
                     npc.walk_in_place = false;
+                    // …and the step's *first pixel* is this frame's: the ROM's
+                    // `while (callback(...))` chain (:5110-5125) runs the type's
+                    // Step1/2/3 and then the action's own Step0 → Step1 in one
+                    // frame (`MovementAction_WalkNormalDown_Step0` calls its
+                    // Step1, :5649-5653), whose `NpcTakeStep` spends the first
+                    // of the metatile's sixteen pixels right there (:8933-8946).
+                    // So a tile is sixteen frames, with no setup frame between
+                    // the decision and the step (M976 read Step2's "sets the
+                    // action" as one).
+                    let (nx, ny, _) = Self::step_pixel(npc.px, npc.py, tx, ty);
+                    npc.px = nx;
+                    npc.py = ny;
+                    moves.push((i, nx, ny, npc.facing));
                     break;
                 }
                 if !in_range && !redone && !wanderer {
@@ -31785,11 +31807,15 @@ money: 3000,
                     // `GetWalkInPlaceNormalMovementAction` (:3884, :3928): a
                     // sixteen-frame step on the spot (`walk_in_place_*_normal`
                     // is the same sixteen frames, src/field_player_avatar.c:
-                    // 1434), the leg left where it was — and the sprite plays
+                    // 1432), the leg left where it was — and the sprite plays
                     // it (`InitMoveInPlace`'s seek, :6133-6140), which is what
-                    // `npc_frame` reads this flag for.
+                    // `npc_frame` reads this flag for. Its own first frame is
+                    // this one: the action's Step0 calls Step1 (:6185-6190) and
+                    // `data[3]` is 16 → 15 right here, so the counter is stored
+                    // one short — the same rule `first_dock` documents for the
+                    // wander trio's first dock.
                     npc.set_facing(dir);
-                    npc.cooldown = PLAYER_WALK_IN_PLACE_FRAMES;
+                    npc.cooldown = PLAYER_WALK_IN_PLACE_FRAMES - 1;
                     npc.walk_in_place = true;
                 }
                 break;
@@ -67668,7 +67694,10 @@ mod tests {
             // (`MovementType_WanderAround_Step2` round again, :2716).
             assert_eq!(g.npcs[lady].cooldown, 0, "walking — nothing docked yet");
             let mut s = g.npc_rng.state();
-            for _ in 12..=27 {
+            // Fifteen more frames: the pick's own frame carries the step's
+            // first pixel, so the sixteenth lands on `pick + 15` — the landing
+            // frame this window stops on.
+            for _ in 12..=26 {
                 input.begin_frame();
                 s = g.npc_rng.state();
                 g.update(&input);
@@ -67844,28 +67873,30 @@ mod tests {
         let mut g = game_on("Route25", 15, 8);
         let chad = npc_at(&g, (36, 4));
         let mut input = InputState::new();
-        let (picks, arrivals) = record_steps(&mut g, chad, &mut input, 1..=135);
+        let (picks, arrivals) = record_steps(&mut g, chad, &mut input, 1..=128);
         assert_eq!(
             picks,
             vec![
                 (1, Direction::Down),
-                (18, Direction::Down),
-                (35, Direction::Down),
+                (17, Direction::Down),
+                (33, Direction::Down),
                 // y+4 is outside range y3: turn around and walk the other way
                 // in that same frame (:3874-3881).
-                (52, Direction::Up),
-                (69, Direction::Up),
-                (86, Direction::Up),
+                (49, Direction::Up),
+                (65, Direction::Up),
+                (81, Direction::Up),
                 // Home on the way back flips the sequence to leg 0 (:3868-3872).
-                (103, Direction::Down),
-                (120, Direction::Down),
+                (97, Direction::Down),
+                (113, Direction::Down),
             ],
             "one leg until it is refused, and no dock at all"
         );
         assert_eq!(
             arrivals,
-            vec![17, 34, 51, 68, 85, 102, 119],
-            "sixteen frames a tile, back to back"
+            vec![16, 32, 48, 64, 80, 96, 112, 128],
+            "sixteen frames a tile, back to back — the pick's own frame carries \
+             the first pixel (:5110-5125, :5649-5653), so a tile is sixteen \
+             frames and the landing is the pick's fifteenth frame"
         );
         assert_eq!(g.npcs[chad].facing, Direction::Down, "back on the way down");
 
@@ -67898,20 +67929,20 @@ mod tests {
         // beat he is refused into takes the *other* leg (Down's 4 = walk_b; its
         // still is 0 and its legs are 3/4, `facing_frames`) — the parity the
         // arrival left — and the beat spends that parity, so the second one
-        // takes 3 (`SetStepAnimHandleAlternation`, :4747-4764). Each beat reads
-        // [step 9][still 8], the shape a walking step has here (the assignment
-        // frame counts into the step half).
+        // takes 3 (`SetStepAnimHandleAlternation`, :4747-4764). Each beat is
+        // the ROM's sixteen frames and reads [step 8][still 8], the same halves
+        // a walking step draws.
         let mut drawn: Vec<usize> = Vec::new();
-        for _ in 0..34 {
+        for _ in 0..32 {
             idle_frames(&mut g, 1);
             drawn.push(g.npc_frame(&g.npcs[chad]).0);
         }
         assert_eq!(g.npcs[chad].tile(), held, "a refused leg does not move him");
         assert_eq!(g.npcs[chad].facing, leg, "and the leg stays the one it was");
-        assert_eq!(&drawn[0..9], &[4; 9], "stepping on the spot with walk_b");
-        assert_eq!(&drawn[9..17], &[0; 8], "then standing on his still frame");
-        assert_eq!(&drawn[17..26], &[3; 9], "the next beat takes the other leg");
-        assert_eq!(&drawn[26..34], &[0; 8], "and rests on the still again");
+        assert_eq!(&drawn[0..8], &[4; 8], "stepping on the spot with walk_b");
+        assert_eq!(&drawn[8..16], &[0; 8], "then standing on his still frame");
+        assert_eq!(&drawn[16..24], &[3; 8], "the next beat takes the other leg");
+        assert_eq!(&drawn[24..32], &[0; 8], "and rests on the still again");
         // …and he walks on, same leg, once the tile is free again.
         g.teleport(15, 8);
         for _ in 0..80 {
@@ -67935,11 +67966,11 @@ mod tests {
         let miriam = npc_at(&m, (33, 4));
         assert_eq!(m.npcs[miriam].facing, Direction::Left, "the route's own start");
         let mut min = InputState::new();
-        let (picks, _) = record_steps(&mut m, miriam, &mut min, 1..=136);
+        let (picks, _) = record_steps(&mut m, miriam, &mut min, 1..=128);
         assert_eq!(
             picks.iter().map(|(f, _)| *f).collect::<Vec<u32>>(),
-            vec![1, 18, 35, 52, 69, 86, 103, 120],
-            "the route steps on the same seventeen-frame clock, first step included"
+            vec![1, 17, 33, 49, 65, 81, 97, 113],
+            "the route steps on the same sixteen-frame clock, first step included"
         );
         let facing: Vec<Direction> = picks.iter().map(|(_, d)| *d).collect();
         assert_eq!(&facing[..5], &[Direction::Left; 5], "one leg until the range ends it");
@@ -67962,7 +67993,7 @@ mod tests {
         // `index == 3` reset (:3914-3915) sends her back to leg 0 — the loop is
         // the 5x3 rectangle her range describes, 5 east and 3 north each lap
         // (:4187-4190, :3914-3915).
-        let (picks, _) = record_steps(&mut m, miriam, &mut min, 137..=816);
+        let (picks, _) = record_steps(&mut m, miriam, &mut min, 129..=768);
         assert_eq!(
             runs_of(&picks),
             vec![
@@ -68018,11 +68049,12 @@ mod tests {
             "north first, the route's own leg"
         );
         let mut input = InputState::new();
-        let (picks, _) = record_steps(&mut g, worker, &mut input, 1..=408);
+        // Three of his 2x2 laps (eight steps each, sixteen frames a step).
+        let (picks, _) = record_steps(&mut g, worker, &mut input, 1..=384);
         assert_eq!(
             picks.iter().map(|(f, _)| *f).collect::<Vec<u32>>(),
-            (0..24u32).map(|k| 1 + 17 * k).collect::<Vec<u32>>(),
-            "the shortcut is Step1's own line, no dock: the same seventeen-frame clock"
+            (0..24u32).map(|k| 1 + 16 * k).collect::<Vec<u32>>(),
+            "the shortcut is Step1's own line, no dock: the same sixteen-frame clock"
         );
         let lap = [
             (Direction::Up, 2),
