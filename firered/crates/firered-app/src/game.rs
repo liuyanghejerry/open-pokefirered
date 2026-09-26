@@ -69360,7 +69360,7 @@ mod tests {
         // collide resolves and runs until the boulder lands.
         let mut input = InputState::new();
         input.press(GbButton::Left);
-        let (mut first, mut last) = (0u32, 0u32);
+        let (mut first, mut last, mut released) = (0u32, 0u32, 0u32);
         for frame in 1..=120 {
             input.begin_frame();
             g.update(&input);
@@ -69369,12 +69369,21 @@ mod tests {
                     first = frame;
                 }
                 last = frame;
+            } else if first > 0 {
+                released = frame;
+                break;
             }
         }
         assert_eq!(first, 1, "the push owns the frame the collide resolved");
+        assert_eq!(released, last + 1, "…and releases on the next frame");
+        assert_eq!(
+            last - first + 1,
+            firered_data::movement::Speed::Slower.frames(),
+            "it holds the boulder's whole slower walk ({first}..={last})"
+        );
         assert!(
             last - first + 1 > PLAYER_WALK_IN_PLACE_FRAMES,
-            "it holds longer than the in-place beat: {first}..={last}"
+            "longer than the in-place beat: {first}..={last}"
         );
         assert!(g.movements.is_empty(), "the boulder has landed: {last}");
 
