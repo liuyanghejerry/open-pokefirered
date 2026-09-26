@@ -1073,6 +1073,16 @@ class Game:
             idle_spins = 0
             grid = self.grid()
             require(grid["map"] == s["map"], "grid/state map mismatch")
+            if not (0 <= x < grid["w"] and 0 <= y < grid["h"]):
+                # A goal outside this map's own grid belongs to *another* map:
+                # the plan step was written for wherever the player is supposed
+                # to be (a heal or a whiteout left them somewhere else, or the
+                # warp before this hop never fired). There is nothing to walk
+                # here — hand the state back so the caller's own map checks
+                # (`expect_map`, the leg's `require(... "Route 25")`) re-plan
+                # from where they actually are, instead of a BFS that can only
+                # report "no path" for a tile it has never heard of.
+                return s
             npc_tiles = {(n["x"], n["y"]) for n in self.d.npcs()}
             blocked = set()
             if not drop_npcs:
@@ -1089,11 +1099,14 @@ class Game:
                     drop_npcs = True
                 elif learned_blocks:
                     learned_blocks.clear()
-                elif settle < 2:
-                    # The map itself says there is no way through: the
-                    # snapshot may still be settling (a warp just landed, an
-                    # object's own script is moving blocks) — wait a beat and
-                    # re-read it before giving up (M697).
+                elif settle < 30:
+                    # The map itself says there is no way through — or an NPC
+                    # is standing in the only doorway, and walkers move on the
+                    # ROM's own clocks (a dock is up to 128 frames, so the old
+                    # two-beat wait could give up while one was parked on the
+                    # door). Two beats for a settling snapshot, thirty for a
+                    # wandering body: bounded either way, and `tries` still
+                    # caps the whole hop (M697, M977).
                     settle += 1
                     self.step(20)
                 else:
