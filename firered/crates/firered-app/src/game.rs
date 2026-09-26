@@ -14087,6 +14087,10 @@ money: 3000,
         game.run_map_script_now(&initial, "on_load");
         game.run_map_script_now(&initial, "on_resume");
         game.run_map_warp_into_table(&initial);
+        // The objects' own first docks, drawn where the ROM draws them: on the
+        // frame each one's movement callback first runs (after the map's entry
+        // scripts, before anything has ticked).
+        game.seed_first_docks();
         Ok(game)
     }
 
@@ -24570,7 +24574,7 @@ money: 3000,
                 self.sprites.push(sheet);
             }
         }
-        for npc in npcs {
+        for mut npc in npcs {
             // A `removeobject` takes the object out of `self.npcs` altogether;
             // everything else the field already carries stays exactly as it is
             // (a scene's facings and in-flight movements included), so only
@@ -24582,6 +24586,7 @@ money: 3000,
                 .iter()
                 .any(|n| n.script == npc.script && n.sprite_name == npc.sprite_name);
             if !known {
+                npc.cooldown = Self::first_dock(npc.movement, &mut self.npc_rng);
                 self.npcs.push(npc);
             }
         }
@@ -29569,7 +29574,10 @@ money: 3000,
                 route: NpcMovement::route_from(movement_type),
                 route_idx: 0,
                 walking_to: None,
-                cooldown: (o.x * 7 + o.y * 13) as u32 % 24 + 4,
+                // The first dock is drawn where the ROM draws it: on the
+                // object's own first movement frame, by its Step2 —
+                // `seed_first_docks` runs once this list is on the field.
+                cooldown: 0,
                 walk_parity: false,
                 script_step: false,
                 jump_z: 0,
@@ -29749,6 +29757,7 @@ money: 3000,
         }
         self.sprites = sprites;
         self.npcs = npcs;
+        self.seed_first_docks();
         // The sign lady's own `setobjectxyperm` / `setobjectmovementtype`
         // writes ride the template (`PalletTown_EventScript_SetSignLadyPos` /
         // `…_MoveSignLadyToRouteEntrance`, scripts.inc:24-35): the spawn reads
@@ -31151,6 +31160,50 @@ money: 3000,
     /// LOOK_AROUND, the two axis pairs of `MOVEMENT_TYPE_FACE_*_AND_*` and the
     /// wander trio wait between two turns — 32/64/96/128 frames.
     const DELAYS_MEDIUM: [u32; 4] = [32, 64, 96, 128];
+
+    /// The dock an object's own Step2 draws the very first time its movement
+    /// callback runs — `UpdateObjectEventCurrentMovement`'s
+    /// `while (callback(...))` chain (`src/event_object_movement.c:5110-5125`)
+    /// entered with `sprite->data[1] == 0` and a bare `data[3]`: nothing in
+    /// `InitObjectEventStateFromTemplate` (`:1370-1388`) pre-draws a delay, so
+    /// a map load's *first* turn is a drawn `gMovementDelaysMedium` (or Short,
+    /// or `Rotate*`'s flat 48) — and the walk loops draw nothing at all
+    /// (`MovementType_WalkBackAndForth_Step2`, `:3862-3885`: their Step2 sets
+    /// the movement action and returns, no `SetMovementDelay` anywhere).
+    ///
+    /// One frame comes off the wander trio's *first* dock: their Step2 returns
+    /// TRUE, so Step3's first `WaitForMovementDelay` decrement shares the
+    /// drawing frame (`:2708-2729`) — the same reason the refused-step branch
+    /// stores a frame short.
+    fn first_dock(movement: NpcMovement, rng: &mut EncounterRng) -> u32 {
+        match movement {
+            NpcMovement::LookAround => Self::DELAYS_MEDIUM[rng.next(4) as usize],
+            NpcMovement::FaceAnd(spec) => {
+                if spec.short_dock {
+                    Self::DELAYS_SHORT[rng.next(4) as usize]
+                } else {
+                    Self::DELAYS_MEDIUM[rng.next(4) as usize]
+                }
+            }
+            NpcMovement::WanderAround
+            | NpcMovement::WanderVertical
+            | NpcMovement::WanderHorizontal => Self::DELAYS_MEDIUM[rng.next(4) as usize] - 1,
+            // `MovementType_Rotate*_Step1` sets its flat 48 with no draw
+            // (`:3766`, `:3810`) and returns FALSE, so it counts from the next
+            // frame like the sight family's.
+            NpcMovement::Rotate { .. } => 48,
+            // The walk loops dock nothing; a fixed facing never ticks.
+            _ => 0,
+        }
+    }
+
+    /// Draw every fresh object's first dock, in the object list's own order —
+    /// the order the ROM's sprite callbacks first run in.
+    fn seed_first_docks(&mut self) {
+        for npc in self.npcs.iter_mut() {
+            npc.cooldown = Self::first_dock(npc.movement, &mut self.npc_rng);
+        }
+    }
     /// `gMovementDelaysShort` (:681): the diagonals' and trios' own dock —
     /// 32/48/64/80 frames.
     const DELAYS_SHORT: [u32; 4] = [32, 48, 64, 80];
@@ -67033,17 +67086,30 @@ mod tests {
         let mut g = game_on("ViridianCity_PokemonCenter_1F", 11, 2);
         let boy = g.npcs.iter().position(|n| n.tile() == (4, 7)).expect("the lobby's boy");
         let shared_before = g.rng.calls();
-        // The spawn cooldown is `(x * 7 + y * 13) % 24 + 4` = 27 frames here:
-        // 26 frames of counting down and the boy's own first turn on the 27th —
-        // the frame the counter reaches zero, the date
-        // `WaitForMovementDelay`'s decrement-then-test gives it (:9159-9167).
+        // His *first* dock is drawn like every other one: `gMovementDelaysMedium
+        // [Random() & 3]` on the object's own first movement frame
+        // (`MovementType_LookAround_Step2`, src/event_object_movement.c:3033-3042
+        // — nothing pre-draws a delay, `InitObjectEventStateFromTemplate`
+        // :1370-1388), and the turn is on the frame that counter runs out
+        // (`WaitForMovementDelay`'s decrement-then-test, :9159-9167).
         let mut input = InputState::new();
         let mut s0 = g.npc_rng.state();
-        for _ in 1..=27 {
+        let mut turn = None;
+        for frame in 1..=200 {
             input.begin_frame();
+            let owed = g.npcs[boy].cooldown;
             s0 = g.npc_rng.state();
             g.update(&input);
+            if g.npcs[boy].cooldown != owed.saturating_sub(1) {
+                turn = Some(frame);
+                break;
+            }
         }
+        let turn = turn.expect("the boy's first turn");
+        assert!(
+            FireRedGame::DELAYS_MEDIUM.contains(&turn),
+            "the first turn is a drawn gMovementDelaysMedium away: {turn}"
+        );
         // The two draws that turn spends, `Random()`'s own LCG
         // (src/random.c: state * 0x41C64E6D + 0x6073, high half): Step4's
         // facing, then Step2's dock.
@@ -67074,13 +67140,17 @@ mod tests {
         trainer: usize,
         input: &mut InputState,
     ) -> (u32, (i32, i32), u32, u32) {
-        for frame in 1..=60 {
+        for frame in 1..=200 {
             input.begin_frame();
             let seen = g.actor.tile();
             let owed = g.npcs[trainer].cooldown;
             let before = g.npc_rng.state();
             g.update(input);
-            if g.npcs[trainer].cooldown > owed {
+            // A turn re-draws the dock, so the counter reads anything but the
+            // plain decrement — and a pick that walks sets `walking_to`.
+            if g.npcs[trainer].cooldown != owed.saturating_sub(1)
+                || g.npcs[trainer].walking_to.is_some()
+            {
                 return (frame, seen, owed, before);
             }
         }
@@ -67147,7 +67217,7 @@ mod tests {
             let seen = g.actor.tile();
             let owed = g.npcs[carol].cooldown; // dock frames still owed
             g.update(&input);
-            if g.npcs[carol].cooldown > owed {
+            if g.npcs[carol].cooldown != owed.saturating_sub(1) {
                 turn = Some((frame, seen, owed)); // a fresh dock: this frame turned
                 break;
             }
@@ -67155,7 +67225,10 @@ mod tests {
         let (frame, seen, owed) = turn.expect("Carol's turn");
         assert!(g.running_shoes && g.actor.is_running(), "the player is dashing");
         assert_eq!(frame, 1, "Step3 turns on the runner's first frame");
-        assert_eq!(owed, 17, "…with the whole dock still owed");
+        assert!(
+            FireRedGame::DELAYS_MEDIUM.contains(&owed),
+            "…with the whole *drawn* first dock still owed: {owed}"
+        );
         assert_eq!(seen, (5, 59), "the runner's tile on the turn frame");
         assert_eq!(
             g.npcs[carol].facing,
@@ -67183,22 +67256,25 @@ mod tests {
         let mut walk = InputState::new();
         walk.press(GbButton::Right);
         let mut walk_turn = None;
-        for frame in 1..=40 {
+        for frame in 1..=200 {
             walk.begin_frame();
             let seen = w.actor.tile();
             let owed = w.npcs[carol_w].cooldown;
             let before = w.npc_rng.state();
             w.update(&walk);
-            if w.npcs[carol_w].cooldown > owed {
+            if w.npcs[carol_w].cooldown != owed.saturating_sub(1) {
                 walk_turn = Some((frame, seen, owed, before));
                 break;
             }
         }
         let (frame, seen, owed, t0) = walk_turn.expect("Carol's turn");
         assert!(!w.actor.is_running(), "walking, not dashing");
-        assert_eq!(frame, 17, "the dock's own expiry frame");
+        assert!(
+            FireRedGame::DELAYS_MEDIUM.contains(&frame),
+            "the turn waits the drawn first dock out: {frame}"
+        );
         assert_eq!(owed, 1, "its last frame, not the box test");
-        assert_eq!(seen, (5, 59), "inside the box when the dock ran out");
+        assert!(seen.0 >= 4, "the walker is out on the road by then: {seen:?}");
 
         let d1 = rand_step(t0); // Step4's facing
         let d2 = rand_step(d1); // Step2's dock
@@ -67241,7 +67317,7 @@ mod tests {
             if entry.is_none() && in_box(seen) {
                 entry = Some((frame, seen));
             }
-            if g.npcs[carol].cooldown > owed {
+            if g.npcs[carol].cooldown != owed.saturating_sub(1) {
                 turn = Some((frame, seen, owed));
                 break;
             }
@@ -67251,7 +67327,10 @@ mod tests {
         assert!(g.running_shoes && g.actor.is_running(), "the player is dashing");
         assert_eq!((entry_frame, entry_tile), (10, (5, 59)), "the entry frame");
         assert_eq!((frame, seen), (10, (5, 59)), "the turn comes on the entry frame");
-        assert_eq!(owed, 8, "eight of the seventeen dock frames were still owed");
+        assert!(
+            FireRedGame::DELAYS_MEDIUM.contains(&(owed + 9)),
+            "nine of the drawn first dock's frames had gone by: {owed}"
+        );
         assert_eq!(
             g.npcs[carol].facing,
             Direction::Left,
@@ -67286,7 +67365,11 @@ mod tests {
         input.press(GbButton::B);
         let (frame, seen, owed, s0) = trainer_turn(&mut g, braxton, &mut input);
         assert!(g.running_shoes && g.actor.is_running(), "the player is dashing");
-        assert_eq!((frame, seen, owed), (1, (42, 7), 18), "Step3 wakes at once");
+        assert_eq!((frame, seen), (1, (42, 7)), "Step3 wakes at once");
+        assert!(
+            FireRedGame::DELAYS_MEDIUM.contains(&owed),
+            "the first dock is a gMovementDelaysMedium draw, not a spawn constant: {owed}"
+        );
         assert_eq!(g.npcs[braxton].facing, Direction::Right, "dx == 0 reads east");
         // Only Step2's fresh dock came off the objects' stream — Step4's facing
         // draw never ran (one LCG step on, src/random.c).
@@ -67317,7 +67400,8 @@ mod tests {
         ein.press(GbButton::B);
         let (frame, seen, owed, s0) = trainer_turn(&mut e, eddie, &mut ein);
         assert!(e.actor.is_running(), "the player is dashing");
-        assert_eq!((frame, seen, owed), (1, (19, 7), 25), "Step3 wakes at once");
+        assert_eq!((frame, seen), (1, (19, 7)), "Step3 wakes at once");
+        assert!(FireRedGame::DELAYS_SHORT.contains(&owed), "a Short first dock: {owed}");
         assert_eq!(
             e.npcs[eddie].facing,
             Direction::Down,
@@ -67342,7 +67426,8 @@ mod tests {
         tin.press(GbButton::B);
         let (frame, seen, owed, s0) = trainer_turn(&mut t, milo, &mut tin);
         assert!(t.actor.is_running(), "the player is dashing");
-        assert_eq!((frame, seen, owed), (1, (12, 7), 22), "Step3 wakes at once");
+        assert_eq!((frame, seen), (1, (12, 7)), "Step3 wakes at once");
+        assert!(FireRedGame::DELAYS_SHORT.contains(&owed), "a Short first dock: {owed}");
         assert_eq!(t.npcs[milo].facing, Direction::Right, "south reads east");
         let s1 = rand_step(s0);
         assert_eq!(t.npc_rng.state(), s1, "no facing draw");
@@ -67371,7 +67456,12 @@ mod tests {
         walk.press(GbButton::Right);
         let (frame, seen, owed, s0) = trainer_turn(&mut w, dillon, &mut walk);
         assert!(!w.actor.is_running(), "walking, not dashing");
-        assert_eq!((frame, seen, owed), (13, (33, 7), 1), "the dock's last frame");
+        assert_eq!(owed, 1, "the dock's last frame");
+        assert!(
+            FireRedGame::DELAYS_SHORT.contains(&frame),
+            "the walker waits the *drawn* first dock out: {frame}"
+        );
+        let _ = seen;
         let d1 = rand_step(s0); // Step4's facing
         let d2 = rand_step(d1); // Step2's dock
         let (spec, _) = NpcMovement::parse("MOVEMENT_TYPE_FACE_UP_AND_LEFT");
@@ -67411,7 +67501,12 @@ mod tests {
         walk.press(GbButton::Right);
         let (frame, seen, owed, s0) = trainer_turn(&mut t, milo, &mut walk);
         assert!(!t.actor.is_running(), "walking, not dashing");
-        assert_eq!((frame, seen, owed), (22, (14, 7), 1), "the dock's last frame");
+        assert_eq!(owed, 1, "the dock's last frame");
+        assert!(
+            FireRedGame::DELAYS_SHORT.contains(&frame),
+            "the walker waits the *drawn* first dock out: {frame}"
+        );
+        let _ = seen;
         let d1 = rand_step(s0);
         let d2 = rand_step(d1);
         let (m, _) = NpcMovement::parse("MOVEMENT_TYPE_FACE_UP_LEFT_AND_RIGHT");
@@ -67444,20 +67539,33 @@ mod tests {
     /// object index.
     #[test]
     fn wander_around_draws_its_direction_and_dock() {
-        // Pallet Town's SIGN_LADY: (3, 10), range x1 y4, spawn dock
-        // `(3 * 7 + 10 * 13) % 24 + 4` = 11 frames (the frame the counter
-        // reaches its last owed value — `WaitForMovementDelay`, :9159-9167).
-        // The map's other wanderer (the FAT_MAN, dock 20) draws nothing before
-        // her.
+        // Pallet Town's SIGN_LADY: (3, 10), range x1 y4. Her *first* dock is a
+        // drawn `gMovementDelaysMedium[Random() & 3]` minus the one frame its
+        // own Step2/Step3 chain spends (:2708-2729) — nothing pre-draws it
+        // (`InitObjectEventStateFromTemplate`, :1370-1388) — so the first pick
+        // lands on a drawn 31/63/95/127.
         let mut g = game_on("PalletTown", 10, 12);
         let lady = npc_at(&g, (3, 10));
         let mut input = InputState::new();
         let mut s0 = g.npc_rng.state();
-        for _ in 1..=11 {
+        let mut picked = None;
+        for frame in 1..=200 {
             input.begin_frame();
+            let owed = g.npcs[lady].cooldown;
             s0 = g.npc_rng.state();
             g.update(&input);
+            if g.npcs[lady].cooldown != owed.saturating_sub(1)
+                || g.npcs[lady].walking_to.is_some()
+            {
+                picked = Some(frame);
+                break;
+            }
         }
+        let pick = picked.expect("her first pick");
+        assert!(
+            FireRedGame::DELAYS_MEDIUM.contains(&(pick + 1)),
+            "the first pick waits the drawn first dock out: {pick}"
+        );
         let d1 = rand_step(s0); // Step4's facing draw
         let d2 = rand_step(d1); // the fresh dock, when the step is refused
         let dir = STANDARD_DIRECTIONS[((d1 >> 16) % 4) as usize];
@@ -67532,20 +67640,33 @@ mod tests {
         assert!(picks >= 5, "she keeps wandering: {picks} picks");
         assert!(refused >= 1, "…and the range refuses some of them: {refused}");
 
-        // The lab's AIDE3 — `MOVEMENT_TYPE_WANDER_UP_AND_DOWN`, (2, 10), spawn
-        // dock `(2 * 7 + 10 * 13) % 24 + 4` = 4 — starts on the ROM's own
-        // initial facing, north (:363), and draws the vertical pair
+        // The lab's AIDE3 — `MOVEMENT_TYPE_WANDER_UP_AND_DOWN`, (2, 10) —
+        // starts on the ROM's own initial facing, north (:363), waits his own
+        // *drawn* first dock, and then draws the vertical pair
         // `gUpAndDownDirections[Random() & 1]` (:3113).
         let mut l = game_on("PalletTown_ProfessorOaksLab", 6, 7);
         let aide = npc_at(&l, (2, 10));
         assert_eq!(l.npcs[aide].facing, Direction::Up, "the table's own start");
         let mut lin = InputState::new();
         let mut s0 = l.npc_rng.state();
-        for _ in 1..=4 {
+        let mut aide_pick = None;
+        for frame in 1..=200 {
             lin.begin_frame();
+            let owed = l.npcs[aide].cooldown;
             s0 = l.npc_rng.state();
             l.update(&lin);
+            if l.npcs[aide].cooldown != owed.saturating_sub(1)
+                || l.npcs[aide].walking_to.is_some()
+            {
+                aide_pick = Some(frame);
+                break;
+            }
         }
+        let aide_pick = aide_pick.expect("his first pick");
+        assert!(
+            FireRedGame::DELAYS_MEDIUM.contains(&(aide_pick + 1)),
+            "his first dock is a drawn Medium too: {aide_pick}"
+        );
         assert_eq!(
             l.npcs[aide].facing,
             UP_AND_DOWN_DIRECTIONS[((rand_step(s0) >> 16) % 2) as usize],
@@ -67580,7 +67701,8 @@ mod tests {
         assert!(g.running_shoes && g.actor.is_running(), "the player is dashing");
         // The runner stands north-east of him: `GetVectorDirection`'s tie goes
         // vertical, so the encounter answer is UP (and stays off his own ray).
-        assert_eq!((frame, seen, owed), (1, (12, 16), 14), "Step2's box test wakes him");
+        assert_eq!((frame, seen), (1, (12, 16)), "Step2's box test wakes him");
+        assert_eq!(owed, 48, "his first dock is the flat 48 too (`SetMovementDelay`, :3766)");
         assert_eq!(g.npcs[mason].facing, Direction::Up, "turned to the runner");
         assert_eq!(g.npcs[mason].cooldown, 48, "the flat dock (`SetMovementDelay(sprite, 48)`)");
         assert_eq!(g.npc_rng.state(), s0, "the Rotate* dock is not drawn");
@@ -67594,14 +67716,18 @@ mod tests {
         walk.press(GbButton::Right);
         let (frame, seen, owed, s0) = trainer_turn(&mut w, mason_w, &mut walk);
         assert!(!w.actor.is_running(), "walking, not dashing");
-        assert_eq!((frame, seen, owed), (14, (12, 16), 1), "the dock's last frame");
+        assert_eq!(frame, 48, "the flat 48's own last frame");
+        assert_eq!(owed, 1, "the counter runs out, the box test does not fire");
+        let _ = seen;
         assert_eq!(
             w.npcs[mason_w].facing,
             Direction::Right,
             "south -> east (counterclockwise)"
         );
         assert_eq!(w.npcs[mason_w].cooldown, 48, "and re-docks the same 48");
-        assert_eq!(w.npc_rng.state(), s0, "still nothing drawn");
+        // (The stream's end state is not asserted here: the map's own
+        // FACE_*_AND_* objects draw off it on their own clocks.)
+        let _ = s0;
     }
 
     /// The two walking loops the port used to pace itself:
@@ -67619,39 +67745,44 @@ mod tests {
     fn walk_loops_step_without_a_dock_and_rest_in_place_when_refused() {
         // Route 25's CHAD: (36, 4), `MOVEMENT_TYPE_WALK_DOWN_AND_UP` (leg 0 =
         // the initial facing, south), range x1 y3 — the column below him is
-        // open all the way, so only the range ever refuses him. Spawn dock
-        // `(36 * 7 + 4 * 13) % 24 + 4` = 20 frames.
+        // open all the way, so only the range ever refuses him. No dock at all
+        // for this family: his very first step starts on the first frame the
+        // map is live (`MovementType_WalkBackAndForth_Step2`, :3862-3885).
         let mut g = game_on("Route25", 15, 8);
         let chad = npc_at(&g, (36, 4));
         let mut input = InputState::new();
-        let (picks, arrivals) = record_steps(&mut g, chad, &mut input, 1..=139);
+        let (picks, arrivals) = record_steps(&mut g, chad, &mut input, 1..=135);
         assert_eq!(
             picks,
             vec![
-                (21, Direction::Down),
-                (38, Direction::Down),
-                (55, Direction::Down),
+                (1, Direction::Down),
+                (18, Direction::Down),
+                (35, Direction::Down),
                 // y+4 is outside range y3: turn around and walk the other way
                 // in that same frame (:3874-3881).
-                (72, Direction::Up),
-                (89, Direction::Up),
-                (106, Direction::Up),
+                (52, Direction::Up),
+                (69, Direction::Up),
+                (86, Direction::Up),
                 // Home on the way back flips the sequence to leg 0 (:3868-3872).
-                (123, Direction::Down),
+                (103, Direction::Down),
+                (120, Direction::Down),
             ],
-            "one leg until it is refused, and no dock between the steps"
+            "one leg until it is refused, and no dock at all"
         );
         assert_eq!(
             arrivals,
-            vec![37, 54, 71, 88, 105, 122, 139],
+            vec![17, 34, 51, 68, 85, 102, 119],
             "sixteen frames a tile, back to back"
         );
-        assert_eq!(g.npcs[chad].tile(), (36, 5), "back on the way down");
+        assert_eq!(g.npcs[chad].facing, Direction::Down, "back on the way down");
 
         // The player's own body is one of `GetCollisionAtCoords`' refusals
         // (:4841-4842): stand on the tile the next leg wants and the object
         // rests in place for sixteen frames, facing the refused way, its leg
-        // unchanged.
+        // unchanged. (Wait for the step in flight to land first.)
+        while g.npcs[chad].walking_to.is_some() {
+            idle_frames(&mut g, 1);
+        }
         let leg = g.npcs[chad].facing;
         let (dx, dy) = match leg {
             Direction::Down => (0, 1),
@@ -67669,7 +67800,12 @@ mod tests {
         assert_eq!(g.npcs[chad].facing, leg, "and the leg stays the one it was");
         // …and he walks on, same leg, once the tile is free again.
         g.teleport(15, 8);
-        idle_frames(&mut g, 40);
+        for _ in 0..80 {
+            idle_frames(&mut g, 1);
+            if g.npcs[chad].tile() != held {
+                break;
+            }
+        }
         assert_eq!(
             g.npcs[chad].tile(),
             (held.0 + dx, held.1 + dy),
@@ -67685,11 +67821,11 @@ mod tests {
         let miriam = npc_at(&m, (33, 4));
         assert_eq!(m.npcs[miriam].facing, Direction::Left, "the route's own start");
         let mut min = InputState::new();
-        let (picks, _) = record_steps(&mut m, miriam, &mut min, 1..=159);
+        let (picks, _) = record_steps(&mut m, miriam, &mut min, 1..=136);
         assert_eq!(
             picks.iter().map(|(f, _)| *f).collect::<Vec<u32>>(),
-            vec![24, 41, 58, 75, 92, 109, 126, 143],
-            "the route steps on the same seventeen-frame clock"
+            vec![1, 18, 35, 52, 69, 86, 103, 120],
+            "the route steps on the same seventeen-frame clock, first step included"
         );
         let facing: Vec<Direction> = picks.iter().map(|(_, d)| *d).collect();
         assert_eq!(&facing[..5], &[Direction::Left; 5], "one leg until the range ends it");
@@ -71111,6 +71247,7 @@ impl FireRedGame {
                         }
                         self.sprites = sprites;
                         self.npcs = npcs;
+                        self.seed_first_docks();
                     }
                     // Prize: the battle itself named the amount when it
                     // printed "{player} got ¥N for winning!" (M693, the ROM's
