@@ -63355,6 +63355,85 @@ mod tests {
         assert!(g.movements.is_empty(), "the task retired itself");
     }
 
+    /// The scripted-walk speeds are the ROM's own cadences
+    /// (`Speed::frames()`): `walk_slower_*` crosses a tile in 32 frames
+    /// (`UpdateWalkSlowerAnim`, src/event_object_movement.c:8959-8973 — a pixel
+    /// on every other frame), `walk_slow_*` in 24 (:8989-9001 — three frames
+    /// per two pixels) and `walk_slowest_*` in 160 (:9007-9019 — ten frames a
+    /// pixel); the fast half is the ROM's `sStepTimes` over the
+    /// `sSpeed*StepFuncs` tables (:8925-8931). A scripted `applymovement` of an
+    /// NPC is the executor's own path (`MovementTask`'s lerp) — the one the
+    /// data's three `walk_slower_*` cutscenes take — where the boulder push was
+    /// the table's only other end-to-end user.
+    #[test]
+    fn scripted_walk_speeds_cross_a_tile_in_their_frames() {
+        use firered_data::movement::{Dir, Instruction, Speed};
+        for (speed, wanted) in [
+            (Speed::Faster, 4),
+            (Speed::Fast, 8),
+            (Speed::Normal, 16),
+            (Speed::Slow, 24),
+            (Speed::Slower, 32),
+            (Speed::Slowest, 160),
+        ] {
+            assert_eq!(speed.frames(), wanted, "{speed:?} in the table");
+            let mut g = game_on("PewterCity", 33, 18);
+            let girl = g
+                .npcs
+                .iter()
+                .position(|n| n.script.contains("GymGuide"))
+                .expect("the gym guide is on the map");
+            let (x0, y0) = g.npcs[girl].tile();
+            g.movements.push(MovementTask::new(
+                Some(girl),
+                vec![
+                    Instruction::Walk { dir: Dir::Left, speed },
+                    Instruction::StepEnd,
+                ],
+            ));
+            // The task arms and takes its first pixel on the same tick, so the
+            // table's own count is the frame the tile lands on and half of it
+            // is the midpoint.
+            let half = wanted / 2;
+            idle_frames(&mut g, half);
+            assert_eq!(
+                g.npcs[girl].px,
+                (x0 * MT) as f32 - MT as f32 / 2.0,
+                "{speed:?}: halfway is eight pixels after {half} frames"
+            );
+            assert_eq!(g.npcs[girl].py, (y0 * MT) as f32, "{speed:?}: …on the row");
+            // …and it lands on the table's own frame, not one early.
+            idle_frames(&mut g, wanted - half - 1);
+            assert!(
+                g.npcs[girl].px > ((x0 - 1) * MT) as f32,
+                "{speed:?}: a frame short of the table it is still moving: {}",
+                g.npcs[girl].px
+            );
+            idle_frames(&mut g, 1);
+            assert_eq!(
+                g.npcs[girl].px,
+                ((x0 - 1) * MT) as f32,
+                "{speed:?}: the tile after {wanted} frames"
+            );
+            assert_eq!(g.npcs[girl].tile(), (x0 - 1, y0), "{speed:?}");
+            idle_frames(&mut g, 2);
+            assert!(g.movements.is_empty(), "{speed:?}: the task retired");
+        }
+
+        // The two tables must not be swapped: an in-place step takes
+        // `in_place_frames()` (`InitMoveInPlace`'s own 32/16/8/4,
+        // src/event_object_movement.c:6155-6255), which for the slow pair is
+        // *not* its walking namesake's anim cadence.
+        let walk = |speed| Instruction::Walk { dir: Dir::Right, speed }.frames();
+        let place = |speed| Instruction::WalkInPlace { dir: Dir::Right, speed }.frames();
+        assert_eq!(walk(Speed::Slow), 24, "the anim cadence");
+        assert_eq!(place(Speed::Slow), 32, "InitMoveInPlace's 32");
+        assert_eq!(walk(Speed::Slowest), 160);
+        assert_eq!(walk(Speed::Fast), 8, "MOVE_SPEED_FAST_1's 8 × Step2");
+        assert_eq!(walk(Speed::Faster), 4, "MOVE_SPEED_FASTER's 4 × Step4");
+        assert_eq!(place(Speed::Faster), 4, "its own 4");
+    }
+
     /// M560：`applymovement` 在飞的时候，方向键与 A 都不生效（`waitmovement`
     /// + `lock`），玩家的脚本走位则由执行器自己驱动。
     #[test]
