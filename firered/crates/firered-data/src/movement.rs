@@ -6,9 +6,11 @@
 //! The executor lives in `firered-app`; this module is the table plus the
 //! per-instruction timing, which comes from `src/event_object_movement.c`:
 //!
-//! * a walk step is `sStepTimes[speed]` frames — `sSpeedNormalStepFuncs` has
-//!   **16** entries, Fast1 **8**, Fast2 **6**, Faster **4**, Fastest **2**
-//!   (`src/event_object_movement.c:8925-8931`, the tables above it);
+//! * a walk step is `Speed::frames()` — the fast speeds are `sStepTimes`'
+//!   `sSpeed*StepFuncs` counts (Normal **16**, Fast **8**, Fast2 **6**,
+//!   Faster **4**, Fastest **2**, `src/event_object_movement.c:8925-8931`),
+//!   while the `walk_slow*` families move off the sprite anim instead
+//!   (Slower **32**, Slow **24**, Slowest **160**, :8959-9019);
 //! * `delay_N` is exactly N frames (`MovementAction_Delay*`, one per macro);
 //! * an emote only *spawns* the bubble (the movement runs on — the scripts
 //!   that want a pause chain `Common_Movement_Delay48` themselves), so it
@@ -28,22 +30,34 @@ pub enum Speed {
 }
 
 impl Speed {
-    /// Frames one tile takes (`sStepTimes`, `src/event_object_movement.c:
-    /// 8925-8931`). The two-table speeds the port does not model yet (the
-    /// bike's Fast2 = 6, Faster = 4, Fastest = 2) are spelled out for
-    /// completeness — the executor only drives NPCs, which walk.
+    /// Frames one tile takes. The fast half is the ROM's `sStepTimes` table
+    /// (`src/event_object_movement.c:8925-8931` over the `sSpeed*StepFuncs`
+    /// arrays): Normal = 16 × `Step1`, Fast = 8 × `Step2` (`MOVE_SPEED_FAST_1`),
+    /// `Faster` = 6 (`MOVE_SPEED_FAST_2`, which `walk_faster_*` does *not* use),
+    /// `Fastest` = 2. The slow half is not in that table at all — the
+    /// `walk_slow*` actions move the sprite off its anim instead:
+    ///
+    /// * `Slower` — `UpdateWalkSlowerAnim` (:8959-8973): a pixel on every even
+    ///   `tDelay`, two frames each, 32 a tile;
+    /// * `Slow` — `UpdateWalkSlowAnim` (:8989-9001): a pixel while
+    ///   `++tDelay < 3` else `tDelay = 0`, three frames per two pixels, 24;
+    /// * `Slowest` — `UpdateWalkSlowestAnim` (:9007-9019): a pixel when
+    ///   `++tDelay > 9`, ten frames each, 160.
     pub fn frames(self) -> u32 {
         match self {
-            Speed::Slowest => 32,
-            Speed::Slower => 24,
-            Speed::Slow => 20,
+            Speed::Slowest => 160,
+            Speed::Slower => 32,
+            Speed::Slow => 24,
             // `sSpeedNormalStepFuncs` = 16 × Step1 (…:8866-8883).
             Speed::Normal => 16,
             // `sSpeedFast1StepFuncs` = 8 × Step2 (…:8885-8895).
             Speed::Fast => 8,
-            // `sSpeedFast2StepFuncs` = 6 (…:8897-8904).
-            Speed::Faster => 6,
-            // `sSpeedFastestStepFuncs` = 2 (…:8913-8917).
+            // `MovementAction_WalkFaster*_Step0` asks for `MOVE_SPEED_FASTER`
+            // (:6321-6325) = 4 × Step4 (…:8906-8911).
+            Speed::Faster => 4,
+            // `sSpeedFastestStepFuncs` = 2 × Step8 (…:8913-8917); the port's own
+            // use is `Instruction::Slide` (`MovementAction_Slide*_Step0` asks
+            // for the same speed, :6385-6389).
             Speed::Fastest => 2,
         }
     }
@@ -53,8 +67,8 @@ impl Speed {
     /// `walk_in_place_slow_*`, 16 for `walk_in_place_*`/`..._normal_*`, 8 for
     /// `..._fast_*` and 4 for `..._faster_*`
     /// (src/event_object_movement.c:6155-6255) — and do *not* reuse the walk
-    /// speeds above (a walk at `MOVE_SPEED_SLOW` crawls over 20 frames, its
-    /// in-place namesake takes 32). The nurse's walk-in-place is a `faster`
+    /// speeds above (`walk_slow_*` crawls over 24 frames a tile, its in-place
+    /// namesake takes 32). The nurse's walk-in-place is a `faster`
     /// one, so this is what puts her turn back on the heal's own frame
     /// (docs/regression-m652 measured south at last-ball + 196).
     pub fn in_place_frames(self) -> u32 {
@@ -464,14 +478,18 @@ impl MovementSet {
 mod tests {
     use super::*;
 
-    /// The walk timings are the ROM's own step tables
-    /// (`src/event_object_movement.c:8866-8931`).
+    /// The walk timings are the ROM's own step counts: `sStepTimes` for the
+    /// fast half (`src/event_object_movement.c:8925-8931`) and the anim-driven
+    /// `UpdateWalk*Anim` cadences for the slow half (:8959-9019).
     #[test]
     fn walk_speeds_are_the_roms_step_tables() {
         assert_eq!(Speed::Normal.frames(), 16, "16 × Step1");
         assert_eq!(Speed::Fast.frames(), 8, "8 × Step2");
-        assert_eq!(Speed::Faster.frames(), 6, "Fast2's 6 steps");
+        assert_eq!(Speed::Faster.frames(), 4, "walk_faster asks for MOVE_SPEED_FASTER");
         assert_eq!(Speed::Fastest.frames(), 2);
+        assert_eq!(Speed::Slower.frames(), 32, "a pixel every other frame");
+        assert_eq!(Speed::Slow.frames(), 24, "three frames per two pixels");
+        assert_eq!(Speed::Slowest.frames(), 160, "ten frames a pixel");
         let walk = Instruction::Walk { dir: Dir::Left, speed: Speed::Normal };
         assert_eq!(walk.frames(), 16);
         assert_eq!(Instruction::Delay(16).frames(), 16);
