@@ -69,7 +69,7 @@ it had already exited (1); last output: debug server error: Address already in u
 
 ## 6. 没做的
 
-* ROM 里这 32 帧会**锁住玩家**（`PlayerSetAnimId` 被 `PlayerIsAnimActive()` 挡住，`:811-819` + `:786-789`），
+* （⚠ 已由 M985 更正：准确的分界是**动作 id 落在 `0x21..0x24` 才可被另一个方向取消** —— 徒步那支可被打断、骑车那支不可；见 `regression-m985/notes.md`。）ROM 里这 32 帧会**锁住玩家**（`PlayerSetAnimId` 被 `PlayerIsAnimActive()` 挡住，`:811-819` + `:786-789`），
   而端口一直让玩家随时转向/走开 —— 那是玩家移动语义的改动，超出"姿势"范围；后果是端口里松手就立刻
   停姿势、ROM 会把这一拍播完。要补就是在阻塞分支里加一个"拍未完"的锁，可单开一片。
 * 撞**推不动的石头**（无 STRENGTH）按 `CheckForObjectEventCollision` 的判定给了普通撞击；

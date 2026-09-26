@@ -14206,6 +14206,8 @@ money: 3000,
     pub fn teleport(&mut self, tx: i32, ty: i32) {
         let facing = self.actor.facing();
         self.actor.place(tx, ty, facing);
+        // Placed by hand: the bump's beat belongs to where the player was.
+        self.bump_frames = 0;
         self.center_camera();
         self.camera.update(0.0);
     }
@@ -29667,6 +29669,9 @@ money: 3000,
         // (the Seafoam ride below is one).
         let from_map = self.map.name().to_string();
         self.bike_riding = false;
+        // A map load re-initialises the object events (`InitObjectEventStates`),
+        // so a bumped player arrives with no held movement left.
+        self.bump_frames = 0;
         // A map load drops any `fadescreen` blend still running: the ROM's
         // loader resets the palette fade, and the scenes that fade and then
         // warp (the credits, the Hall of Fame) fade the new map in themselves
@@ -34341,6 +34346,21 @@ mod tests {
             below > 0,
             "the water below Pallet Town's edge (Route 21's copy of the tileset) is static"
         );
+    }
+
+    /// Wait out a wall bump: the collide's walk-in-place is a held movement, so
+    /// `TryInterruptObjectEventSpecialAnim` (src/field_player_avatar.c:147-172)
+    /// swallows the pad for the beat's frames — a test that presses into an
+    /// obstacle and then means to walk has to let it finish.
+    fn settle_bump(g: &mut FireRedGame) {
+        for _ in 0..BUMP_FRAMES {
+            let mut input = InputState::new();
+            input.begin_frame();
+            g.update(&input);
+            if g.bump_frames == 0 {
+                break;
+            }
+        }
     }
 
     fn step(g: &mut FireRedGame, dir: GbButton, frames: u32) {
@@ -39450,6 +39470,7 @@ mod tests {
         assert!(collide_at(&g, 7, 17), "no SURF: elevation seals the pond");
         step(&mut g, GbButton::Right, STEP);
         assert_eq!(g.actor.tile(), (6, 17), "the step never happens");
+        settle_bump(&mut g);
         // A party mon knowing SURF crosses the land/water step (and back).
         g.party[0].moves.push(("SURF".to_string(), 15));
         assert!(!collide_at(&g, 7, 17), "a surfer enters the water");
@@ -44255,6 +44276,7 @@ mod tests {
         assert!(on_field(&g).any(|n| n.tile() == tile));
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.actor.tile(), (13, 12), "an occupied NPC tile blocks");
+        settle_bump(&mut g);
         g.remove_object("LOCALID_MIGUEL");
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.actor.tile(), (13, 11), "and the tile is free once he is gone");
@@ -54235,6 +54257,7 @@ mod tests {
             on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (6, 17)),
             "boulder unmoved without STRENGTH"
         );
+        settle_bump(&mut g);
         // M809: the ROM's own gate — `FLAG_SYS_USE_STRENGTH`, the flag using
         // STRENGTH sets (`TryPushBoulder`, src/field_player_avatar.c:623-626).
         g.set_flag("FLAG_SYS_USE_STRENGTH");
@@ -54284,6 +54307,7 @@ mod tests {
             on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (22, 45)),
             "boulder unmoved without STRENGTH"
         );
+        settle_bump(&mut g);
         // M809: the ROM's own gate — `FLAG_SYS_USE_STRENGTH`, the flag using
         // STRENGTH sets (`TryPushBoulder`, src/field_player_avatar.c:623-626).
         g.set_flag("FLAG_SYS_USE_STRENGTH");
@@ -54319,6 +54343,7 @@ mod tests {
             on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (33, 18)),
             "boulder unmoved without STRENGTH"
         );
+        settle_bump(&mut g);
         // M809: the ROM's own gate — `FLAG_SYS_USE_STRENGTH`, the flag using
         // STRENGTH sets (`TryPushBoulder`, src/field_player_avatar.c:623-626).
         g.set_flag("FLAG_SYS_USE_STRENGTH");
@@ -69173,6 +69198,65 @@ mod tests {
         assert_eq!(BUMP_FRAMES, 32, "on foot that cycle is the slow action's");
         assert_eq!(dir, g.actor.facing(), "the push faces the obstacle");
 
+        // …and the beat *holds* the pad while it plays: the collide's
+        // walk-in-place is a held movement and `TryInterruptObjectEventSpecialAnim`
+        // (src/field_player_avatar.c:147-172) swallows the input — except that
+        // the *on-foot* collide is the slow walk-in-place, whose id (0x21-0x24)
+        // sits inside the band that a different direction cancels
+        // (`> MOVEMENT_ACTION_WALK_FAST_RIGHT` 0x20, `< MOVEMENT_ACTION_WALK_IN_PLACE_NORMAL_DOWN`
+        // 0x25). So: same way (or a released pad) waits the beat out; a
+        // different way clears it and turns at once.
+        let away = [
+            (Direction::Up, GbButton::Up, (x, y - 1)),
+            (Direction::Down, GbButton::Down, (x, y + 1)),
+            (Direction::Left, GbButton::Left, (x - 1, y)),
+            (Direction::Right, GbButton::Right, (x + 1, y)),
+        ]
+        .into_iter()
+        .find(|(d, _, (nx, ny))| *d != dir && !g.map.is_blocked(*nx, *ny) && !g.facing_warp_tile(*d))
+        .expect("a free neighbour to turn into");
+        // Mid-beat (the 64 frames above end at a beat boundary, so run half a
+        // beat more) with the pad released: the beat plays its remaining
+        // sixteen frames out and the player stays put.
+        for _ in 0..16 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert_eq!(g.bump_frames, 16, "half a beat still owed");
+        let mut wait_input = InputState::new();
+        let mut waited = 0;
+        while g.bump_frames > 0 && waited < 40 {
+            wait_input.begin_frame();
+            g.update(&wait_input);
+            waited += 1;
+        }
+        assert_eq!(
+            waited, 17,
+            "the released pad waited the beat's sixteen frames plus the wrap: {waited}"
+        );
+        assert_eq!(g.actor.tile(), (x, y), "…and the player with it");
+
+        // A fresh beat, then a different way halfway through: it clears the
+        // bump on that frame and the player turns and walks it.
+        let mut again = InputState::new();
+        again.press(button);
+        for _ in 0..8 {
+            again.begin_frame();
+            g.update(&again);
+        }
+        assert_eq!(g.bump_frames, 8, "half a beat in");
+        let mut away_input = InputState::new();
+        away_input.press(away.1);
+        away_input.begin_frame();
+        g.update(&away_input);
+        assert_eq!(g.bump_frames, 0, "the different way cleared the bump");
+        assert_eq!(g.actor.facing(), away.0, "…and turned on that frame");
+        for _ in 0..20 {
+            away_input.begin_frame();
+            g.update(&away_input);
+        }
+        assert_ne!(g.actor.tile(), (x, y), "then walks it");
+
         // The bike's collide action is the *normal* walk-in-place
         // (`PlayerOnBikeCollide`, :878-882 → `InitMoveInPlace(..., 16)`,
         // :6185-6190): the same cue and pose on a sixteen-frame cycle, [step
@@ -69200,6 +69284,35 @@ mod tests {
             .collect();
         assert!(bike_bumps.len() >= 2, "the bike's cue repeats: {bike_bumps:?}");
         assert_eq!(bike_bumps[1] - bike_bumps[0], BIKE_BUMP_FRAMES);
+        // The lock is the action's own length, so the bike's turn waits eight
+        // frames where the walk-in-place waits sixteen.
+        let bike_away = [
+            (Direction::Up, GbButton::Up, (x, y - 1)),
+            (Direction::Down, GbButton::Down, (x, y + 1)),
+            (Direction::Left, GbButton::Left, (x - 1, y)),
+            (Direction::Right, GbButton::Right, (x + 1, y)),
+        ]
+        .into_iter()
+        .find(|(d, _, (nx, ny))| {
+            *d != dir && !b.map.is_blocked(*nx, *ny) && !b.facing_warp_tile(*d)
+        })
+        .expect("a free neighbour to turn into");
+        for _ in 0..8 {
+            bike_input.begin_frame();
+            b.update(&bike_input);
+        }
+        let mut bike_turn = InputState::new();
+        bike_turn.press(bike_away.1);
+        let mut bike_locked = 0;
+        for frame in 0..24 {
+            bike_turn.begin_frame();
+            b.update(&bike_turn);
+            if b.actor.facing() == dir {
+                bike_locked = frame + 1;
+            }
+        }
+        assert_eq!(bike_locked, 8, "the bike's beat locks its own sixteen frames");
+        assert_eq!(b.actor.facing(), bike_away.0, "…then turns");
     }
 
     /// A boulder is not a wall: `COLLISION_PUSHED_BOULDER` is one of the kinds
@@ -69218,7 +69331,7 @@ mod tests {
         let mut input = InputState::new();
         input.press(GbButton::Left);
         let mut drawn: Vec<usize> = Vec::new();
-        for _ in 0..20 {
+        for _ in 0..32 {
             input.begin_frame();
             g.update(&input);
             drawn.push(g.player_frame().0);
@@ -69227,8 +69340,8 @@ mod tests {
             g.boulder_push.is_none() && g.player_in_place.is_none(),
             "nothing pushed without STRENGTH"
         );
-        assert_eq!(&drawn[0..8], &[leg; 8], "a plain object event still bumps");
-        assert_eq!(&drawn[16..20], &[idle; 4], "…on the slow bump's still");
+        assert_eq!(&drawn[0..16], &[leg; 16], "a plain object event still bumps");
+        assert_eq!(&drawn[16..32], &[idle; 16], "…on the slow bump's still");
         assert!(
             g.sfx.recent().iter().any(|e| e.name == "SE_WALL_HIT"),
             "…and cues it"
@@ -72452,6 +72565,11 @@ impl FireRedGame {
 
         // Dialogue takes over input while open: typewriter + A to advance.
         if self.dialogue.is_some() {
+            // A box owns the frame — the walk below never runs, so where the
+            // ROM's bump action would count its remaining frames out the port's
+            // clock would freeze. End the beat instead: the box (a board read
+            // among them) is what the player is doing now.
+            self.bump_frames = 0;
             // `FieldInput_HandleCancelSignpost` (src/field_control_avatar.c:
             // 301-330) runs *before* the box reads anything else: a box armed
             // for it (`SetWalkingIntoSignVars` — the walk-into-sign reading,
@@ -75100,8 +75218,27 @@ impl FireRedGame {
         // `DoBoulderDust` locks the field for the push's own 16 frames
         // (`gPlayerAvatar.preventStep = TRUE` + `LockPlayerFieldControls`,
         // src/field_player_avatar.c:1424-1425): the pad is dead while the
-        // player walks in place.
-        let buttons_off = hopping || self.script_lock || self.player_in_place.is_some();
+        // player walks in place. A wall bump holds the pad too, by its
+        // *action*: the collide's walk-in-place is a held movement and
+        // `TryInterruptObjectEventSpecialAnim` (:147-172) swallows the input
+        // while one plays — with one exception: the held id must be a single
+        // direction change away from cancelling
+        // (`id > MOVEMENT_ACTION_WALK_FAST_RIGHT` 0x20 and
+        // `id < MOVEMENT_ACTION_WALK_IN_PLACE_NORMAL_DOWN` 0x25), and that band
+        // is exactly the walk-in-place *slow* family (0x21-0x24) the on-foot
+        // collide plays — so on foot a different direction clears the action
+        // and applies at once, while the bike's normal walk-in-place (0x25-0x28)
+        // is outside the band and waits the beat out.
+        let pad = Self::held_direction(input);
+        if self.bump_frames > 0
+            && !self.bike_riding
+            && pad.is_some_and(|d| d != self.actor.facing())
+        {
+            self.bump_frames = 0;
+        }
+        let bump_locks = self.bump_frames > 0 && self.bump_frames < self.bump_cycle();
+        let buttons_off =
+            hopping || self.script_lock || self.player_in_place.is_some() || bump_locks;
         let held = if buttons_off {
             None
         } else {
@@ -75159,11 +75296,11 @@ impl FireRedGame {
         // holding a direction the player already faces against a board reads it
         // without an A — and the frame steps nothing (the script takes over).
         let mut bumped_sign = false;
-        if !buttons_off
+        if (!buttons_off || bump_locks)
             && !forced_step
             && self.dialogue.is_none()
             && self.script_run.is_none()
-            && held == Some(self.actor.facing())
+            && Self::held_direction(input) == Some(self.actor.facing())
         {
             if let Some(row) = self.facing_signpost_row() {
                 if let Some(text) = firered_data::text_lines::line(row.text) {
@@ -75219,7 +75356,10 @@ impl FireRedGame {
             self.current_push = None;
             // Doors (facing up at a warp door) and arrow mats fire on held
             // direction while stationary, not on step completion.
-            self.try_interactive_warp(dir);
+            // The field-input layer is *not* gated by the bump: `TryArrowWarp`
+            // and `TryDoorWarp` read the pad in `field_control_avatar.c`, ahead
+            // of `player_step` (`TryInterruptObjectEventSpecialAnim`).
+            self.try_interactive_warp(Self::held_direction(input));
             // Strength first: a held direction pushes an adjacent boulder one
             // tile (once per stationary press — not again while stepping in).
             // A push that starts is the ROM's `COLLISION_PUSHED_BOULDER`, so
@@ -75235,23 +75375,33 @@ impl FireRedGame {
             // `PlayCollisionSoundIfNotFacingWarp` → SE_WALL_HIT, skipped when
             // the tile ahead is a warp door / arrow mat (src/field_player_avatar.c:
             // 884-888, 1013-1035) or the push just started. The cue comes once
-            // per bump cycle while the player keeps pushing — thirty-two frames
-            // on foot, sixteen on the bike (`bump_cycle`).
+            // per beat — thirty-two frames on foot, sixteen on the bike
+            // (`bump_cycle`) — and `bump_frames` is the beat's own clock (1..=cycle
+            // while it plays, 0 when there is none): the action is a held
+            // movement, so a beat that is running finishes even if the pad is
+            // released, and the key still held past it starts a fresh one.
+            if self.bump_frames >= self.bump_cycle() {
+                self.bump_frames = 0;
+            }
             if let Some(dir) = dir {
-                if self.actor.is_moving() {
+                if pushed || self.actor.is_moving() {
+                    // `COLLISION_PUSHED_BOULDER` never reaches the collide
+                    // call: the push scene's own in-place owns the player.
                     self.bump_frames = 0;
-                } else {
-                    let cycle = self.bump_cycle();
-                    if self.bump_frames % cycle == 0
-                        && !pushed
-                        && !self.facing_warp_tile(dir)
-                    {
+                } else if self.bump_frames == 0 {
+                    if !self.facing_warp_tile(dir) {
                         self.sfx.play(firered_data::sfx::SE_WALL_HIT);
                     }
-                    self.bump_frames = self.bump_frames.wrapping_add(1);
+                    self.bump_frames = 1;
+                } else {
+                    self.bump_frames += 1;
                 }
-            } else {
+            } else if self.actor.is_moving() || self.boulder_push.is_some() {
                 self.bump_frames = 0;
+            } else if self.bump_frames > 0 {
+                // The action is a held movement: a beat that is running plays
+                // out — and keeps the pad (`buttons_off`) — without one.
+                self.bump_frames += 1;
             }
         }
 
