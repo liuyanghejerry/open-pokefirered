@@ -30948,8 +30948,63 @@ money: 3000,
     /// look-around object waits between two turns — 32/64/96/128 frames.
     const LOOK_AROUND_DELAYS: [u32; 4] = [32, 64, 96, 128];
 
+    /// The port's stand-in for `PLAYER_AVATAR_FLAG_DASH` — the running-shoes
+    /// dash `PlayerRun` raises (src/field_player_avatar.c:517-524) and
+    /// `ObjectEventIsTrainerAndCloseToPlayer` asks for with
+    /// `TestPlayerAvatarFlags` (src/event_object_movement.c:2783). The actor's
+    /// own `running` flag is that dash *plus* the three movers that share its
+    /// speed and never raise the ROM's flag — the bike (`MovePlayerOnBike`), a
+    /// scripted `player_run_*` (`StartRunningAnim`) and the spin arrows
+    /// (`InitSpin(..., MOVE_SPEED_FAST_1)`); see `GetPlayerSpeed`'s own split
+    /// (src/bike.c:363-371).
+    fn player_dashing(&self) -> bool {
+        self.actor.is_running() && !self.bike_riding && !self.player_script_run && !self.spin_push
+    }
+
+    /// `ObjectEventIsTrainerAndCloseToPlayer` (src/event_object_movement.c:
+    /// 2772-2799) + `TryGetTrainerEncounterDirection` (:2992-3014): the facing
+    /// a sight trainer turns to when a dashing player is inside the square box
+    /// of `trainerRange_berryTreeId` tiles around him. `None` is the ROM's
+    /// `DIR_NONE`, and the caller draws instead. The box itself has no facing
+    /// and no path check (the sight *battle* is `GetTrainerApproachDistance`'s
+    /// ray); the direction is `GetVectorDirection` on the trainer→player
+    /// vector — `RUNFOLLOW_ANY` is index 0 of `gGetVectorDirectionFuncs`
+    /// (data/object_events/movement_type_func_tables.h:185-187), the longer
+    /// axis winning and a tie going vertical.
+    fn trainer_encounter_direction(
+        trainer: &Npc,
+        player: (i32, i32),
+        dashing: bool,
+    ) -> Option<Direction> {
+        // `TRAINER_TYPE_NORMAL` / `TRAINER_TYPE_BURIED` only (:2785) — the map
+        // data of this game carries NORMAL for every sight trainer.
+        if !dashing || trainer.trainer_type != "TRAINER_TYPE_NORMAL" {
+            return None;
+        }
+        let (nx, ny) = trainer.tile();
+        let (dx, dy) = (player.0 - nx, player.1 - ny);
+        let range = trainer.sight as i32;
+        if dx.abs() > range || dy.abs() > range {
+            return None;
+        }
+        Some(if dx.abs() > dy.abs() {
+            if dx < 0 {
+                Direction::Left
+            } else {
+                Direction::Right
+            }
+        } else if dy < 0 {
+            Direction::Up
+        } else {
+            Direction::Down
+        })
+    }
+
     fn tick_npcs(&mut self) {
         let (ptx, pty) = self.actor.tile();
+        // `TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_DASH)`, this frame's
+        // (src/event_object_movement.c:2783; `set_running` above).
+        let dashing = self.player_dashing();
         // `lock`/`lockall` freeze the objects they name (`LockObjectEvent`):
         // the AI below skips them, their scripted walks above do not.
         let (lock_all, lock_owner) = (self.script_lock_all, self.script_lock_owner);
@@ -31052,8 +31107,17 @@ money: 3000,
                 // so one tick can carry both — turn, then dock (`cooldown`; the
                 // spawn cooldown stands in for the ROM's first dock).
                 NpcMovement::LookAround => {
-                    let k = self.npc_rng.next(4) as usize;
-                    npc.set_facing(Self::LOOK_AROUND_DIRECTIONS[k]);
+                    // Step4 asks `TryGetTrainerEncounterDirection(objectEvent,
+                    // RUNFOLLOW_ANY)` first (:3059-3061): a sight trainer with
+                    // a dashing player inside his box turns to face that
+                    // player, and only a `DIR_NONE` answer draws.
+                    match Self::trainer_encounter_direction(npc, (ptx, pty), dashing) {
+                        Some(d) => npc.set_facing(d),
+                        None => {
+                            let k = self.npc_rng.next(4) as usize;
+                            npc.set_facing(Self::LOOK_AROUND_DIRECTIONS[k]);
+                        }
+                    }
                     // Step2's own draw, waited out by `WaitForMovementDelay`.
                     let k = self.npc_rng.next(4) as usize;
                     npc.cooldown = Self::LOOK_AROUND_DELAYS[k];
@@ -66532,6 +66596,90 @@ mod tests {
         assert_eq!(g.rng.calls(), shared_before, "the draw is off the shared stream");
     }
 
+    /// `MovementType_LookAround_Step4` asks `TryGetTrainerEncounterDirection`
+    /// first (src/event_object_movement.c:3059-3061): a sight trainer whose
+    /// `trainerRange_berryTreeId` box holds a **dashing** player turns to face
+    /// him — `GetVectorDirection`, the longer axis winning and a tie going
+    /// vertical — and only a `DIR_NONE` answer draws
+    /// `gStandardDirections[Random() & 3]`. The box test begins at
+    /// `TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_DASH)` (:2783), so a *walking*
+    /// player leaves the turn to the draw.
+    #[test]
+    fn look_around_sight_trainer_turns_to_the_running_player() {
+        // Route 10's PICNICKER Carol: (7,60), MOVEMENT_TYPE_LOOK_AROUND,
+        // TRAINER_TYPE_NORMAL, sight 2 (assets/maps/Route10/events.json). Her
+        // spawn cooldown is `(7 * 7 + 60 * 13) % 24 + 4` = 17 frames, so the
+        // first turn is the map's 18th frame; the box reaches two tiles each
+        // way (y 58-62, x 5-9).
+        let mut g = game_on("Route10", 6, 59);
+        g.running_shoes = true;
+        let carol = g.npcs.iter().position(|n| n.tile() == (7, 60)).expect("Carol");
+        let s0 = g.npc_rng.state();
+        // Hold B + Right: the dash carries the player east (2 px a frame, 8
+        // frames a tile), and on the turn frame he stands on (9,59) — two
+        // columns east and one row north of Carol, off her cross, so the
+        // eye-contact battle stays out of this test. `|dx| > |dy|` is
+        // `GetVectorDirection`'s east/west branch.
+        let mut input = InputState::new();
+        input.press(GbButton::Right);
+        input.press(GbButton::B);
+        let mut turn = None;
+        for frame in 1..=40 {
+            input.begin_frame();
+            let seen = g.actor.tile();
+            let dock_expired = g.npcs[carol].cooldown == 0;
+            g.update(&input);
+            if dock_expired {
+                turn = Some((frame, seen));
+                break;
+            }
+        }
+        let (frame, seen) = turn.expect("Carol's first turn");
+        assert!(g.running_shoes && g.actor.is_running(), "the player is dashing");
+        assert_eq!(frame, 18, "the spawn cooldown's own frame");
+        assert_eq!(seen, (9, 59), "the runner's tile on the turn frame");
+        assert_eq!(
+            g.npcs[carol].facing,
+            Direction::Right,
+            "turned to the running player"
+        );
+        // Only Step2's dock came off the objects' stream — Step4's facing draw
+        // never ran, so the state is one LCG step on (src/random.c).
+        let s1 = s0.wrapping_mul(0x41C6_4E6D).wrapping_add(0x6073);
+        assert_eq!(g.npc_rng.state(), s1, "the facing draw was skipped");
+        assert_eq!(
+            g.npcs[carol].cooldown,
+            FireRedGame::LOOK_AROUND_DELAYS[((s1 >> 16) % 4) as usize],
+            "the dock is still drawn (Step2)"
+        );
+
+        // The same scene without B: the player walks (16 frames a tile), the
+        // dash flag stays down, and the turn is the draw again.
+        let mut w = game_on("Route10", 6, 59);
+        w.running_shoes = true;
+        let carol_w = w.npcs.iter().position(|n| n.tile() == (7, 60)).expect("Carol");
+        let t0 = w.npc_rng.state();
+        let mut walk = InputState::new();
+        walk.press(GbButton::Right);
+        for _ in 1..=18 {
+            walk.begin_frame();
+            w.update(&walk);
+        }
+        assert!(!w.actor.is_running(), "walking, not dashing");
+        let d1 = t0.wrapping_mul(0x41C6_4E6D).wrapping_add(0x6073);
+        let d2 = d1.wrapping_mul(0x41C6_4E6D).wrapping_add(0x6073);
+        assert_eq!(
+            w.npcs[carol_w].facing,
+            FireRedGame::LOOK_AROUND_DIRECTIONS[((d1 >> 16) % 4) as usize],
+            "the drawn facing (Step4)"
+        );
+        assert_eq!(
+            w.npcs[carol_w].cooldown,
+            FireRedGame::LOOK_AROUND_DELAYS[((d2 >> 16) % 4) as usize],
+            "the drawn dock (Step2)"
+        );
+    }
+
     #[test]
     fn npc_wanders_within_range() {
         // Pallet Town's SIGN_LADY at (3,10) wanders (range x1 y4). Idle the
@@ -73242,6 +73390,36 @@ impl FireRedGame {
             }
         }
 
+        // The bicycle has no field shortcut: the ROM's only way onto it is the
+        // bag's USE (`FieldUseFunc_Bike`), the registered item and the Cycling
+        // Road's own `special ForcePlayerOntoBike`. B on the field is the
+        // running shoes' dash, nothing else (M767; the port used to toggle
+        // riding here).
+        // FRLG B-DASH (FLAG_SYS_B_DASH): hold B to run, once the Pewter
+        // aide hands over the RUNNING SHOES.
+        // `IsRunningDisallowed` (src/bike.c:254-262): the map's own
+        // `allowRunning` and the tile it stands on (`MB_RUNNING_DISALLOWED`)
+        // both get a veto — every indoor map of the early game is one, so the
+        // dash is an outdoors move.
+        // Ahead of `tick_npcs`: the sight branch there reads it, and the
+        // ROM's own player step runs before the sprite callbacks within a
+        // frame — `DoCB1_Overworld` in CB1, `OverworldBasic`'s
+        // `AnimateSprites` in CB2 (src/overworld.c:1396-1418, :1460).
+        self.actor.set_running(
+            (self.running_shoes
+                && input.is_held(GbButton::B)
+                && firered_data::maps::GameMap::allow_running(self.map.name())
+                && !self.running_disallowed_tile())
+                || self.bike_riding
+                // A scripted `player_run_*` (`StartRunningAnim`).
+                || self.player_script_run
+                // Spin arrows take their forced step at MOVE_SPEED_FAST_1
+                // (= running, 2 px a frame): `InitSpin(..., MOVE_SPEED_FAST_1)`
+                // in MovementAction_Spin*_Step0 (src/event_object_movement.c:
+                // 7746-7794), with the speed table at :158-164.
+                || self.spin_push,
+        );
+
         // NPCs wander while the player is free to move.
         self.tick_npcs();
         // The push's own clocks (M810): the dust puff runs eight frames a
@@ -73259,32 +73437,6 @@ impl FireRedGame {
                 self.player_in_place = None;
             }
         }
-
-        // The bicycle has no field shortcut: the ROM's only way onto it is the
-        // bag's USE (`FieldUseFunc_Bike`), the registered item and the Cycling
-        // Road's own `special ForcePlayerOntoBike`. B on the field is the
-        // running shoes' dash, nothing else (M767; the port used to toggle
-        // riding here).
-        // FRLG B-DASH (FLAG_SYS_B_DASH): hold B to run, once the Pewter
-        // aide hands over the RUNNING SHOES.
-        // `IsRunningDisallowed` (src/bike.c:254-262): the map's own
-        // `allowRunning` and the tile it stands on (`MB_RUNNING_DISALLOWED`)
-        // both get a veto — every indoor map of the early game is one, so the
-        // dash is an outdoors move.
-        self.actor.set_running(
-            (self.running_shoes
-                && input.is_held(GbButton::B)
-                && firered_data::maps::GameMap::allow_running(self.map.name())
-                && !self.running_disallowed_tile())
-                || self.bike_riding
-                // A scripted `player_run_*` (`StartRunningAnim`).
-                || self.player_script_run
-                // Spin arrows take their forced step at MOVE_SPEED_FAST_1
-                // (= running, 2 px a frame): `InitSpin(..., MOVE_SPEED_FAST_1)`
-                // in MovementAction_Spin*_Step0 (src/event_object_movement.c:
-                // 7746-7794), with the speed table at :158-164.
-                || self.spin_push,
-        );
 
         // Drive the player through the generic overworld actor. A completed step
         // reports its arrival tile — check standing warps / map edges there.
