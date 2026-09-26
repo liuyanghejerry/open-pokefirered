@@ -2731,6 +2731,18 @@ impl NpcMovement {
         }
     }
 
+    /// The types whose cooldown is a `SetMovementDelay` dock the ROM counts
+    /// down with `WaitForMovementDelay` (src/event_object_movement.c:9154-9167)
+    /// — LOOK_AROUND, the `FACE_*_AND_*` family and the `Rotate*` pair. The
+    /// wander family's cooldown is the port's own pacing (its values are the
+    /// port's), so it keeps its own arithmetic.
+    fn rom_movement_delay(self) -> bool {
+        matches!(
+            self,
+            NpcMovement::LookAround | NpcMovement::FaceAnd(_) | NpcMovement::Rotate { .. }
+        )
+    }
+
     /// The Rotate* cycle's next facing (`gCounterclockwiseDirections` /
     /// `gClockwiseDirections`, data/object_events/movement_type_func_tables.h:
     /// 340-349, indexed by the current facing): south → east → north → west →
@@ -31386,7 +31398,14 @@ money: 3000,
                 // Step3→Step4→Step1→Step2 in that same frame (the face action
                 // is instant, :5285-5289), so this is one turn per frame for as
                 // long as the runner stays in the box.
-                if encounter.is_none() {
+                //
+                // The dock itself is `SetMovementDelay(sprite, d)` (:9154-9157),
+                // counted down by `WaitForMovementDelay` (:9159-9167) as
+                // `tDelay--` and *then* `tDelay == 0`: the decrement *is* the
+                // test, so a dock of `d` set on frame N turns on frame N + d —
+                // the last frame the dock is owed is the turn's own.
+                let last_dock_frame = npc.movement.rom_movement_delay() && npc.cooldown == 1;
+                if !last_dock_frame && encounter.is_none() {
                     npc.cooldown -= 1;
                     continue;
                 }
@@ -66926,8 +66945,10 @@ mod tests {
         let want_facing = FireRedGame::LOOK_AROUND_DIRECTIONS[((s1 >> 16) % 4) as usize];
         let want_dock = FireRedGame::DELAYS_MEDIUM[((s2 >> 16) % 4) as usize];
         // The spawn cooldown is `(x * 7 + y * 13) % 24 + 4` = 27 frames here:
-        // 27 frames of counting down and the boy's own first turn on the 28th.
-        idle_frames(&mut g, 28);
+        // 26 frames of counting down and the boy's own first turn on the 27th —
+        // the frame the counter reaches zero, the date
+        // `WaitForMovementDelay`'s decrement-then-test gives it (:9159-9167).
+        idle_frames(&mut g, 27);
         assert_eq!(g.npcs[boy].facing, want_facing, "the drawn facing (Step4)");
         assert_eq!(g.npcs[boy].cooldown, want_dock, "the drawn dock (Step2)");
         assert_eq!(g.rng.calls(), shared_before, "the draw is off the shared stream");
@@ -67047,9 +67068,9 @@ mod tests {
         }
         let (frame, seen, owed) = walk_turn.expect("Carol's turn");
         assert!(!w.actor.is_running(), "walking, not dashing");
-        assert_eq!(frame, 18, "the dock's own expiry frame");
-        assert_eq!(owed, 0, "the delay ran out, not the box test");
-        assert_eq!(seen, (6, 59), "inside the box when the dock ran out");
+        assert_eq!(frame, 17, "the dock's own expiry frame");
+        assert_eq!(owed, 1, "its last frame, not the box test");
+        assert_eq!(seen, (5, 59), "inside the box when the dock ran out");
 
         let d1 = t0.wrapping_mul(0x41C6_4E6D).wrapping_add(0x6073);
         let d2 = d1.wrapping_mul(0x41C6_4E6D).wrapping_add(0x6073);
@@ -67223,7 +67244,7 @@ mod tests {
         walk.press(GbButton::Right);
         let (frame, seen, owed, s0) = trainer_turn(&mut w, dillon, &mut walk);
         assert!(!w.actor.is_running(), "walking, not dashing");
-        assert_eq!((frame, seen, owed), (14, (33, 7), 0), "the dock ran out");
+        assert_eq!((frame, seen, owed), (13, (33, 7), 1), "the dock's last frame");
         let d1 = rand_step(s0); // Step4's facing
         let d2 = rand_step(d1); // Step2's dock
         let (spec, _) = NpcMovement::parse("MOVEMENT_TYPE_FACE_UP_AND_LEFT");
@@ -67260,7 +67281,7 @@ mod tests {
         walk.press(GbButton::Right);
         let (frame, seen, owed, s0) = trainer_turn(&mut t, milo, &mut walk);
         assert!(!t.actor.is_running(), "walking, not dashing");
-        assert_eq!((frame, seen, owed), (23, (14, 7), 0), "the dock ran out");
+        assert_eq!((frame, seen, owed), (22, (14, 7), 1), "the dock's last frame");
         let d1 = rand_step(s0);
         let d2 = rand_step(d1);
         let (m, _) = NpcMovement::parse("MOVEMENT_TYPE_FACE_UP_LEFT_AND_RIGHT");
@@ -67315,7 +67336,7 @@ mod tests {
         walk.press(GbButton::Right);
         let (frame, seen, owed, s0) = trainer_turn(&mut w, mason_w, &mut walk);
         assert!(!w.actor.is_running(), "walking, not dashing");
-        assert_eq!((frame, seen, owed), (15, (12, 16), 0), "the dock ran out");
+        assert_eq!((frame, seen, owed), (14, (12, 16), 1), "the dock's last frame");
         assert_eq!(
             w.npcs[mason_w].facing,
             Direction::Right,
