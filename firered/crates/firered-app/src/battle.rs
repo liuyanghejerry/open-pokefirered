@@ -16241,15 +16241,23 @@ for is_player in [true, false] {
                 };
                 // `sprite->x2`/`y2` ride on top: several callbacks drift their
                 // sprite away from the anchor (`AnimRoarNoiseLine_Step`).
+                //
+                // What does *not* ride along is the mon's own displacement: an
+                // anim sprite's `x`/`y` are written once, when it is created
+                // (`AnimSpriteOnMonPos` only places itself on its first
+                // callback, src/battle_anim_mons.c:1409-1430), while `ShakeMon`
+                // / `ShakeMon2` write the *battler* sprite's `x2`/`y2` and
+                // nothing else (src/battle_anim_mon_movement.c:94-137), as do
+                // the Lunge/Dip movers. SCRATCH's animation is the proof: the
+                // ROM's scratch sprite stays at x=176 — its creation x — across
+                // all six shakes of the target it is anchored to
+                // (tools/mgba/stinger_probe.lua, `M857_TAG=10137` =
+                // ANIM_TAG_SCRATCH, whose `x`/`x2` columns read 176/0 on every
+                // frame), so the shake terms that used to be added here put
+                // ours 3 px right on the frame `battle_move_anim` captures.
                 let (ox, oy) = crate::move_anim::MoveAnim::offset(sp);
-                let x = cx
-                    + sp.x as i32
-                    + ox
-                    + if anchor_player { player_shake_x } else { enemy_shake_x };
-                let y = cy
-                    + sp.y as i32
-                    + oy
-                    + if anchor_player { player_shake_y } else { enemy_shake_y };
+                let x = cx + sp.x as i32 + ox;
+                let y = cy + sp.y as i32 + oy;
                 match sp.kind {
                     crate::move_anim::SpriteKind::HitSplat
                     | crate::move_anim::SpriteKind::Particle => {

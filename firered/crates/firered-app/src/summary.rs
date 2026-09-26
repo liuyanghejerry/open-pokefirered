@@ -951,13 +951,21 @@ fn draw_art_bg(fb: &mut FrameBuffer, page: Page) {
     }
 }
 
-/// The page's tilemap screen alone (the field under it, the picked-move page's
-/// own box over it): what slides during a page flip is this layer and the
-/// field, while the mon's pane stays put (the ROM's own frames keep the pane's
-/// ring at x 0..120 while the outgoing page's copy of it — the two pixels its
-/// map carries at x 119..120 — slides past, docs/regression-m465).
+/// The page's tilemap screen alone (the picked-move page's own box over it):
+/// what slides during a page flip is this layer, while the mon's pane stays put
+/// (the ROM's own frames keep the pane's ring at x 0..120 while the outgoing
+/// page's copy of it — the two pixels its map carries at x 119..120 — slides
+/// past, docs/regression-m465).
+///
+/// The lilac field is *not* part of it: the ROM's flip scrolls the BG layers
+/// (`PokeSum_FlipPages_SlideLayerLeft`/`SlideLayeRight`, src/pokemon_summary_
+/// screen.c:3058-3089) and the field is the layer under all of them, so its own
+/// pixels never move — the page's bottom-left pixel (0, 159) reads at x=0 in
+/// every one of the flip's forty ROM frames, while ours carried the field along
+/// and put it at 60/120/180 as the page slid. A map cell that paints nothing
+/// shows the *base* layer, which is where the field and the other page's map
+/// already are.
 fn draw_art_map(fb: &mut FrameBuffer, page: Page) {
-    draw_field(fb);
     draw_background(fb, page);
     if page == Page::MovesInfo {
         // The picked-move page's own box (its tilemap) sits over the pane.
