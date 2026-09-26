@@ -490,10 +490,21 @@ fn is_standing_warp(behavior: u16) -> bool {
         || matches!(behavior, 0x70..=0x72)
 }
 
-/// Frames between the wall-bump cues while the player keeps pushing into an
-/// obstacle: the ROM's collide action repeats once per in-place bump cycle,
-/// which is one `MOVE_SPEED_NORMAL` step (16 frames a tile).
-const BUMP_FRAMES: u32 = 16;
+/// One on-foot wall-bump cycle, and the cue that comes with it: the player
+/// keeps the direction held into the obstacle and `PlayerNotOnBikeMoving`
+/// re-issues `PlayerNotOnBikeCollide` (src/field_player_avatar.c:483-510) once
+/// per action. On foot that action is the *slow* walk-in-place —
+/// `PlayerNotOnBikeCollide` (:884-888) plays
+/// `GetWalkInPlaceSlowMovementAction`, whose Step0 is
+/// `InitMoveInPlace(..., 32)` (:6161-6165) and whose Step1 bumps
+/// `animDelayCounter` on odd frames (:6153-6159), halving the anim's speed so
+/// its eight-frame commands take sixteen: [step 16][still 16] over 32 frames.
+const BUMP_FRAMES: u32 = 32;
+
+/// The bike's own collide action is the *normal* walk-in-place —
+/// `PlayerOnBikeCollide` (:878-882) → `GetWalkInPlaceNormalMovementAction`,
+/// `InitMoveInPlace(..., 16)` (:6185-6190) — i.e. [step 8][still 8] over 16.
+const BIKE_BUMP_FRAMES: u32 = 16;
 
 /// The direction an arrow-warp mat fires for, if `behavior` is one.
 fn arrow_warp_direction(behavior: u16) -> Option<Direction> {
@@ -28121,14 +28132,20 @@ money: 3000,
     /// STRENGTH sets — from the party menu (`EventScript_FldEffStrength`) or by
     /// talking to a boulder (`EventScript_StrengthBoulder`) — until the map
     /// change clears it (`ClearTempFieldEventData`, src/event_data.c:55).
-    fn try_push_boulder(&mut self, dir: Direction) {
+    /// Answers whether the push scene started: the ROM's
+    /// `COLLISION_PUSHED_BOULDER` (`TryPushBoulder` deciding inside
+    /// `CheckForObjectEventCollision`, src/field_player_avatar.c:568-586),
+    /// one of the kinds `PlayerNotOnBikeMoving` keeps out of the collide
+    /// call (:495-505) — so a started push is neither cued nor posed as a
+    /// wall bump, while a boulder that cannot move is a plain one.
+    fn try_push_boulder(&mut self, dir: Direction) -> bool {
         // Tanoby Key stones are switches (FRLG SwitchPressed), not
         // pushables — they must stay on their press positions.
         if self.map.name() == "SevenIsland_SevaultCanyon_TanobyKey" {
-            return;
+            return false;
         }
         if self.flags.get("FLAG_SYS_USE_STRENGTH") != Some(true) {
-            return;
+            return false;
         }
         let (px, py) = self.actor.tile();
         let (dx, dy) = match dir {
@@ -28143,13 +28160,13 @@ money: 3000,
             .iter()
             .position(|n| n.sprite_name == "pushable_boulder" && n.tile() == (fx, fy))
         else {
-            return;
+            return false;
         };
         let (nx, ny) = (fx + dx, fy + dy);
         let w = self.map.map_width() as i32;
         let h = self.map.map_height() as i32;
         if nx < 0 || ny < 0 || nx >= w || ny >= h {
-            return;
+            return false;
         }
         let beh = self.map.behavior_at(nx, ny);
         let passable = beh == MB_FALL_WARP
@@ -28157,7 +28174,7 @@ money: 3000,
                 && !self.npcs.iter().any(|n| n.tile() == (nx, ny))
                 && (nx, ny) != (px, py));
         if !passable {
-            return;
+            return false;
         }
         // `Task_BumpBoulder` (src/field_player_avatar.c:1400-1456): the push is
         // a little scene, not a teleport. `DoBoulderDust` starts the *player's*
@@ -28195,6 +28212,7 @@ money: 3000,
             fall: beh == MB_FALL_WARP,
             switch: beh == MB_STRENGTH_BUTTON,
         });
+        true
     }
 
     /// `DoBoulderFinish` (src/field_player_avatar.c:1445-1456): the push's
@@ -31968,6 +31986,16 @@ money: 3000,
         matches!(beh, MB_WARP_DOOR | MB_CAVE_DOOR) || is_standing_warp(beh)
     }
 
+    /// Frames one wall-bump cycle lasts: the slow thirty-two on foot, the
+    /// normal sixteen on the bike (see [`BUMP_FRAMES`] / [`BIKE_BUMP_FRAMES`]).
+    fn bump_cycle(&self) -> u32 {
+        if self.bike_riding {
+            BIKE_BUMP_FRAMES
+        } else {
+            BUMP_FRAMES
+        }
+    }
+
     /// The player sprite frame to show this instant: `(frame, hflip)` on this
     /// facing's FireRed tile set, using the decomp walk rhythm (see
     /// [`FireRedGame::step_frame`]).
@@ -31999,6 +32027,20 @@ money: 3000,
         if let Some((_, left)) = self.player_in_place {
             let elapsed = PLAYER_WALK_IN_PLACE_FRAMES.saturating_sub(left);
             return if elapsed < 8 { walk_a } else { idle };
+        }
+        // A blocked step is the same walk in place again (`PlayerNotOnBikeCollide`,
+        // src/field_player_avatar.c:884-888), the slow one on foot — its 32
+        // frames spend the step pose for the first sixteen and the still for
+        // the rest, the sprite anim halved (:6153-6165) — and the bike's
+        // normal 8/8 over sixteen (:878-882). `bump_frames` counts the press's
+        // blocked frames, its beat starting on the first of them, so the drawn
+        // phase is one behind the counter. The player stands still here, and
+        // standing resets the leg (`:75210-75213`), so the bump leads with
+        // leg A like any walk from standing.
+        if !self.actor.is_moving() && self.bump_frames > 0 && self.boulder_push.is_none() {
+            let cycle = self.bump_cycle();
+            let phase = (self.bump_frames - 1) % cycle;
+            return if phase < cycle / 2 { walk_a } else { idle };
         }
         if !self.actor.is_moving() {
             return idle;
@@ -69081,11 +69123,15 @@ mod tests {
     }
 
     #[test]
-    fn pushing_into_an_obstacle_plays_se_wall_hit() {
+    fn pushing_into_an_obstacle_bumps_the_walk_in_place_pose() {
         // `PlayerNotOnBikeCollide` → `PlayCollisionSoundIfNotFacingWarp` →
-        // `PlaySE(SE_WALL_HIT)` (src/field_player_avatar.c:884-888,
-        // 1013-1035), once per in-place bump cycle while the direction is
-        // held.
+        // `PlaySE(SE_WALL_HIT)` (src/field_player_avatar.c:884-888, 1013-1035)
+        // and its collide action, once per bump cycle while the direction is
+        // held. On foot that action is the *slow* walk-in-place:
+        // `GetWalkInPlaceSlowMovementAction`, `InitMoveInPlace(..., 32)`
+        // (:6161-6165) whose Step1 bumps `animDelayCounter` on odd frames
+        // (:6153-6159) so the sprite anim runs at half speed — [step 16][still
+        // 16] per cycle, the step pose first.
         let mut g = game_on("Route1", 10, 6);
         let (x, y) = g.actor.tile();
         let (dir, button, blocked) = [
@@ -69100,11 +69146,21 @@ mod tests {
         g.sfx.clear();
         let mut input = InputState::new();
         input.press(button);
-        for _ in 0..32 {
+        let mut drawn: Vec<usize> = Vec::new();
+        for _ in 0..64 {
             input.begin_frame();
             g.update(&input);
+            drawn.push(g.player_frame().0);
         }
         assert_eq!(g.actor.tile(), (x, y), "pushed into it without moving");
+        // The bump faces the obstacle and leads with leg A, like any walk from
+        // standing (the sprite stands still here, and standing resets the
+        // rhythm) — this facing's own frames (`facing_frames`).
+        let (idle, leg, _, _) = facing_frames(dir);
+        assert_eq!(&drawn[0..16], &[leg; 16], "the step pose for sixteen frames");
+        assert_eq!(&drawn[16..32], &[idle; 16], "then the still for sixteen");
+        assert_eq!(&drawn[32..48], &[leg; 16], "the next cycle steps again");
+        assert_eq!(&drawn[48..64], &[idle; 16], "…and rests on the still");
         let bumps: Vec<u32> = g
             .sfx
             .recent()
@@ -69114,7 +69170,94 @@ mod tests {
             .collect();
         assert!(bumps.len() >= 2, "the bump repeats while held: {bumps:?}");
         assert_eq!(bumps[1] - bumps[0], BUMP_FRAMES, "one cue per bump cycle");
+        assert_eq!(BUMP_FRAMES, 32, "on foot that cycle is the slow action's");
         assert_eq!(dir, g.actor.facing(), "the push faces the obstacle");
+
+        // The bike's collide action is the *normal* walk-in-place
+        // (`PlayerOnBikeCollide`, :878-882 → `InitMoveInPlace(..., 16)`,
+        // :6185-6190): the same cue and pose on a sixteen-frame cycle, [step
+        // 8][still 8].
+        let mut b = game_on("Route1", 10, 6);
+        b.bike_riding = true;
+        b.sfx.clear();
+        let mut bike_input = InputState::new();
+        bike_input.press(button);
+        let mut bike_drawn: Vec<usize> = Vec::new();
+        for _ in 0..32 {
+            bike_input.begin_frame();
+            b.update(&bike_input);
+            bike_drawn.push(b.player_frame().0);
+        }
+        assert_eq!(&bike_drawn[0..8], &[leg; 8], "the bike bumps 8/8");
+        assert_eq!(&bike_drawn[8..16], &[idle; 8]);
+        assert_eq!(&bike_drawn[16..24], &[leg; 8], "…on a sixteen-frame cycle");
+        let bike_bumps: Vec<u32> = b
+            .sfx
+            .recent()
+            .iter()
+            .filter(|e| e.name == "SE_WALL_HIT")
+            .map(|e| e.frame)
+            .collect();
+        assert!(bike_bumps.len() >= 2, "the bike's cue repeats: {bike_bumps:?}");
+        assert_eq!(bike_bumps[1] - bike_bumps[0], BIKE_BUMP_FRAMES);
+    }
+
+    /// A boulder is not a wall: `COLLISION_PUSHED_BOULDER` is one of the kinds
+    /// `PlayerNotOnBikeMoving` keeps out of `PlayerNotOnBikeCollide`
+    /// (src/field_player_avatar.c:495-505, decided by `TryPushBoulder` inside
+    /// `CheckForObjectEventCollision`, :568-586), so a push that starts speaks
+    /// `SE_M_STRENGTH` and wears `DoBoulderDust`'s own sixteen-frame in-place
+    /// (:1432) — no wall cue, no slow bump pose. A boulder that cannot move
+    /// (no STRENGTH) is a plain object event and bumps like any wall.
+    #[test]
+    fn a_boulder_bump_is_not_a_wall_bump() {
+        // Victory Road 3F: a boulder at (33,18), the player just east of it.
+        let mut g = game_on("VictoryRoad_3F", 34, 18);
+        let (idle, leg, _, _) = facing_frames(Direction::Left);
+        g.sfx.clear();
+        let mut input = InputState::new();
+        input.press(GbButton::Left);
+        let mut drawn: Vec<usize> = Vec::new();
+        for _ in 0..20 {
+            input.begin_frame();
+            g.update(&input);
+            drawn.push(g.player_frame().0);
+        }
+        assert!(
+            g.boulder_push.is_none() && g.player_in_place.is_none(),
+            "nothing pushed without STRENGTH"
+        );
+        assert_eq!(&drawn[0..8], &[leg; 8], "a plain object event still bumps");
+        assert_eq!(&drawn[16..20], &[idle; 4], "…on the slow bump's still");
+        assert!(
+            g.sfx.recent().iter().any(|e| e.name == "SE_WALL_HIT"),
+            "…and cues it"
+        );
+
+        // With STRENGTH the push owns the beat: `SE_M_STRENGTH` and
+        // `DoBoulderDust`'s normal sixteen-frame in-place, and no wall cue on
+        // the frame the push starts.
+        g.set_flag("FLAG_SYS_USE_STRENGTH");
+        g.sfx.clear();
+        let mut input = InputState::new();
+        input.press(GbButton::Left);
+        let mut pushed_drawn: Vec<usize> = Vec::new();
+        for _ in 0..20 {
+            input.begin_frame();
+            g.update(&input);
+            pushed_drawn.push(g.player_frame().0);
+        }
+        assert!(g.boulder_push.is_some(), "the push is in flight");
+        assert_eq!(&pushed_drawn[0..8], &[leg; 8], "the push's own in-place");
+        assert_eq!(&pushed_drawn[8..16], &[idle; 8], "…is the normal 8/8");
+        assert!(
+            !g.sfx.recent().iter().any(|e| e.name == "SE_WALL_HIT"),
+            "a started push is not a wall bump"
+        );
+        assert!(
+            g.sfx.recent().iter().any(|e| e.name == "SE_M_STRENGTH"),
+            "it speaks SE_M_STRENGTH instead"
+        );
     }
 
     #[test]
@@ -75077,18 +75220,30 @@ impl FireRedGame {
             // Doors (facing up at a warp door) and arrow mats fire on held
             // direction while stationary, not on step completion.
             self.try_interactive_warp(dir);
+            // Strength first: a held direction pushes an adjacent boulder one
+            // tile (once per stationary press — not again while stepping in).
+            // A push that starts is the ROM's `COLLISION_PUSHED_BOULDER`, so
+            // it is neither cued nor posed as a wall bump; one that cannot move
+            // leaves the collision a plain object event (`TryPushBoulder`'s
+            // answers inside `CheckForObjectEventCollision`,
+            // src/field_player_avatar.c:568-586).
+            let pushed = match dir {
+                Some(dir) if !self.actor.is_moving() => self.try_push_boulder(dir),
+                _ => false,
+            };
             // Walking into an obstacle: `PlayerNotOnBikeCollide` →
             // `PlayCollisionSoundIfNotFacingWarp` → SE_WALL_HIT, skipped when
-            // the tile ahead is a warp door / arrow mat
-            // (src/field_player_avatar.c:884-888, 1013-1035). The ROM
-            // re-issues the collide action once per in-place bump cycle, so
-            // the cue repeats every step's worth of frames while the player
-            // keeps pushing (`MOVE_SPEED_NORMAL`, 16 frames a tile).
+            // the tile ahead is a warp door / arrow mat (src/field_player_avatar.c:
+            // 884-888, 1013-1035) or the push just started. The cue comes once
+            // per bump cycle while the player keeps pushing — thirty-two frames
+            // on foot, sixteen on the bike (`bump_cycle`).
             if let Some(dir) = dir {
                 if self.actor.is_moving() {
                     self.bump_frames = 0;
                 } else {
-                    if self.bump_frames % BUMP_FRAMES == 0
+                    let cycle = self.bump_cycle();
+                    if self.bump_frames % cycle == 0
+                        && !pushed
                         && !self.facing_warp_tile(dir)
                     {
                         self.sfx.play(firered_data::sfx::SE_WALL_HIT);
@@ -75097,13 +75252,6 @@ impl FireRedGame {
                 }
             } else {
                 self.bump_frames = 0;
-            }
-            // Strength: a held direction pushes an adjacent boulder one tile
-            // (once per stationary press — not again while stepping in).
-            if let Some(dir) = dir {
-                if !self.actor.is_moving() {
-                    self.try_push_boulder(dir);
-                }
             }
         }
 
