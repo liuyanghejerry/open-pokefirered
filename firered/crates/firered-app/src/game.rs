@@ -11740,8 +11740,33 @@ impl MovementTask {
                     0,
                 ));
             }
-            None => game.player_script_dir = Some(d),
+            None => {
+                // The player's scripted walk is the *same* lerp an NPC's runs:
+                // `applymovement` hands any object — the player included — the
+                // same held movement action (`ScriptMovement_TakeStep`,
+                // src/script_movement.c:202-226), whose pixels come off the
+                // action's own speed (`UpdateWalk*Anim`, src/event_object_
+                // movement.c:8959-9019). The field must not walk it too, so
+                // `player_script_dir` stays off and `buttons_off` swallows the
+                // pad instead.
+                let (px, py) = (game.actor.px(), game.actor.py());
+                self.lerp = Some((
+                    px,
+                    py,
+                    px + (dx * MT) as f32,
+                    py + (dy * MT) as f32,
+                    frames,
+                    0,
+                ));
+            }
         }
+    }
+
+    /// Whether this task is the player's own scripted walk (an
+    /// `applymovement LOCALID_PLAYER` run): the executor's lerp, with no jump
+    /// arc under it and no camera object.
+    fn player_walk(&self) -> bool {
+        self.target.is_none() && !self.camera && self.jump.is_none()
     }
 
     #[cfg(test)]
@@ -12013,6 +12038,12 @@ impl MovementTask {
                             n.px = px;
                             n.py = py;
                         }
+                    } else if self.jump.is_none() {
+                        // The player's scripted walk: the field does not drive
+                        // it (`player_script_dir` is off), so the lerp owns the
+                        // pixels here like it does for an NPC.
+                        let (ax, ay) = (game.actor.px(), game.actor.py());
+                        game.actor.nudge(px - ax, py - ay);
                     }
                     // A jump's arc (`sJumpY_*`, src/event_object_movement.c:
                     // 9050-9073) and the paired in-place jumps' mid-air turn
@@ -12049,21 +12080,11 @@ impl MovementTask {
                         }
                     }
                 }
-                // The player's walk is the actor's own (the field drives it
-                // from `player_script_dir`); when the tile's frames are up the
-                // forced direction comes off and the next instruction starts.
-                if game.player_script_dir.is_some() {
-                    self.timer -= 1;
-                    if self.timer > 0 {
-                        return true;
-                    }
-                    game.player_script_dir = None;
-                    game.player_script_run = false; // a run lasts one tile
-                } else {
-                    self.timer -= 1;
-                    if self.timer > 0 {
-                        return true;
-                    }
+                // The instruction's own clock: the lerp above lands a walk on
+                // its last frame, and the landing clears what the step held.
+                self.timer -= 1;
+                if self.timer > 0 {
+                    return true;
                 }
             }
             let Some(instr) = self.seq.get(self.cursor).copied() else {
@@ -12089,8 +12110,16 @@ impl MovementTask {
                     None => {
                         // A jumped player lands on the tile the arc reached.
                         let d = game.actor.facing();
-                        game.actor
-                            .place((tx / MT as f32) as i32, (ty / MT as f32) as i32, d);
+                        let (x, y) = ((tx / MT as f32) as i32, (ty / MT as f32) as i32);
+                        game.actor.place(x, y, d);
+                        if self.jump.is_none() {
+                            // A scripted *walk*'s landing is the field's own
+                            // arrival: the leg alternates and the tile's
+                            // standing warp / map edge is checked (`on_arrive`).
+                            game.walk_parity = !game.walk_parity;
+                            game.player_script_run = false; // a run lasts one tile
+                            game.on_arrive(x, y);
+                        }
                     }
                 }
             }
@@ -32013,6 +32042,16 @@ money: 3000,
         self.script_lock || self.boulder_push.is_some()
     }
 
+    /// The player's own scripted walk, if one is in flight: the executor's lerp
+    /// (`MovementTask::player_walk`). The ROM runs an `applymovement` on the
+    /// player through the very same held movement an NPC gets
+    /// (`ScriptMovement_TakeStep`, src/script_movement.c:202-226) — the pixels
+    /// come off the action's own speed (`UpdateWalk*Anim`,
+    /// src/event_object_movement.c:8959-9019), not the field's flat pixel.
+    fn player_script_walk(&self) -> Option<&MovementTask> {
+        self.movements.iter().find(|m| m.player_walk())
+    }
+
     /// The player sprite frame to show this instant: `(frame, hflip)` on this
     /// facing's FireRed tile set, using the decomp walk rhythm (see
     /// [`FireRedGame::step_frame`]).
@@ -32058,6 +32097,18 @@ money: 3000,
             let cycle = self.bump_cycle();
             let phase = (self.bump_frames - 1) % cycle;
             return if phase < cycle / 2 { walk_a } else { idle };
+        }
+        // A scripted walk of the player is the executor's lerp rather than the
+        // field's step, but it wears the same pose split: the step sprite until
+        // the tile is half walked, the still after, with the leg the parity
+        // names (the landing flips it, as the field's arrival does).
+        if let Some(m) = self.player_script_walk() {
+            if let Some((fx, fy, tx, ty, total, elapsed)) = m.lerp {
+                let left = ((tx - fx).abs() + (ty - fy).abs())
+                    * (1.0 - elapsed as f32 / total.max(1) as f32);
+                let step = if self.walk_parity { walk_b } else { walk_a };
+                return if left >= MT as f32 / 2.0 { step } else { idle };
+            }
         }
         if !self.actor.is_moving() {
             return idle;
@@ -48377,9 +48428,16 @@ mod tests {
             label: "IndigoPlateau_Exterior_Movement_PlayerLeave",
             wait: true,
         }]);
-        idle_frames(&mut g, 2); // the step starts the frame after the task
+        let y0 = (g.actor.tile().1 * MT) as f32;
+        idle_frames(&mut g, 2); // the step starts the frame after the cutscene's
         assert!(g.player_script_run, "the actor is running");
-        assert_eq!(g.player_script_dir, Some(Direction::Down));
+        let walked = g.actor.py() - y0;
+        idle_frames(&mut g, 1);
+        assert_eq!(
+            g.actor.py() - y0 - walked,
+            2.0,
+            "MOVE_SPEED_FAST_1: two pixels a frame, as the field's own run does"
+        );
         let mut ran = 0;
         let mut frames = 0;
         while frames < 200 {
@@ -63434,6 +63492,76 @@ mod tests {
         assert_eq!(place(Speed::Faster), 4, "its own 4");
     }
 
+    /// The *player's* scripted walk is that same lerp — `applymovement` hands
+    /// any object, the player included, one held movement
+    /// (`ScriptMovement_TakeStep`, src/script_movement.c:202-226), so its pixels
+    /// come off the action's own speed: `walk_slower_*` crosses a tile in 32
+    /// frames (`UpdateWalkSlowerAnim`, src/event_object_movement.c:8959-8973)
+    /// and `walk_fast_*` in 8 (`MOVE_SPEED_FAST_1`, :8925-8931) — not the
+    /// field's flat pixel a frame. The pad's own walk stays sixteen.
+    #[test]
+    fn the_players_scripted_walk_takes_the_tables_frames() {
+        use firered_data::movement::{Dir, Instruction, Speed};
+        for (speed, wanted) in [
+            (Speed::Slower, 32),
+            (Speed::Slow, 24),
+            (Speed::Fast, 8),
+            (Speed::Normal, 16),
+        ] {
+            // House 1F: the clear runway east the walk-rhythm test uses.
+            let mut g = game_on("PalletTown_PlayersHouse_1F", 4, 8);
+            let x0 = (g.actor.tile().0 * MT) as f32;
+            g.movements.push(MovementTask::new(
+                None,
+                vec![
+                    Instruction::Walk { dir: Dir::Right, speed },
+                    Instruction::StepEnd,
+                ],
+            ));
+            let half = wanted / 2;
+            idle_frames(&mut g, half);
+            assert_eq!(
+                g.actor.px() - x0,
+                MT as f32 / 2.0,
+                "{speed:?}: halfway is eight pixels after {half} frames"
+            );
+            assert_eq!(g.actor.py(), (8 * MT) as f32, "{speed:?}: …on the row");
+            idle_frames(&mut g, wanted - half - 1);
+            assert!(
+                g.actor.px() - x0 < MT as f32,
+                "{speed:?}: a frame short of the table it is still moving: {}",
+                g.actor.px() - x0
+            );
+            idle_frames(&mut g, 1);
+            assert_eq!(
+                g.actor.px() - x0,
+                MT as f32,
+                "{speed:?}: the tile after {wanted} frames"
+            );
+            assert_eq!(g.actor.tile(), (5, 8), "{speed:?}");
+            idle_frames(&mut g, 2);
+            assert!(g.movements.is_empty(), "{speed:?}: the task retired");
+        }
+
+        // The pad's own walk is not the executor's: still a pixel a frame,
+        // sixteen to the tile (`MOVE_SPEED_NORMAL`).
+        let mut g = game_on("PalletTown_PlayersHouse_1F", 4, 8);
+        let x0 = (g.actor.tile().0 * MT) as f32;
+        let mut input = InputState::new();
+        input.press(GbButton::Right);
+        let mut at = 0u32;
+        for frame in 1..=20 {
+            input.begin_frame();
+            g.update(&input);
+            if g.actor.px() - x0 >= MT as f32 {
+                at = frame;
+                break;
+            }
+        }
+        assert_eq!(at, 16, "the pad's own walk is sixteen frames a tile");
+        assert_eq!(g.actor.tile(), (5, 8));
+    }
+
     /// M560：`applymovement` 在飞的时候，方向键与 A 都不生效（`waitmovement`
     /// + `lock`），玩家的脚本走位则由执行器自己驱动。
     #[test]
@@ -63465,11 +63593,16 @@ mod tests {
                 Instruction::StepEnd,
             ],
         ));
-        idle_frames(&mut g, 1); // the task starts on its first tick
-        assert_eq!(g.player_script_dir, Some(Direction::Down));
-        idle_frames(&mut g, 18);
+        let y0 = (start.1 * MT) as f32;
+        idle_frames(&mut g, 1); // the task arms and takes its first pixel
+        assert_eq!(
+            g.actor.py() - y0,
+            1.0,
+            "Speed::Normal is a pixel a frame (the same the field walks)"
+        );
+        idle_frames(&mut g, 15);
         assert_eq!(g.actor.tile(), (start.0, start.1 + 1), "the player walked");
-        assert_eq!(g.player_script_dir, None, "the forced step comes off");
+        assert_eq!(g.actor.py() - y0, MT as f32, "…onto the tile's own pixel");
         assert!(g.movements.is_empty());
     }
 
@@ -63634,13 +63767,16 @@ mod tests {
                 Instruction::StepEnd,
             ],
         ));
+        let y0 = (start.1 * MT) as f32;
         idle_frames(&mut g, 1);
-        assert_eq!(g.player_script_dir, Some(Direction::Down));
         assert!(g.player_script_run, "the actor is running");
-        idle_frames(&mut g, 16);
+        let one = g.actor.py() - y0;
+        assert_eq!(one, 2.0, "MOVE_SPEED_FAST_1: two pixels a frame");
+        idle_frames(&mut g, 1);
+        assert_eq!(g.actor.py() - y0 - one, 2.0, "…and the next frame too");
+        idle_frames(&mut g, 14);
         assert_eq!(g.actor.tile(), (start.0, start.1 + 2), "two tiles in 16 frames");
         assert!(!g.player_script_run, "the run comes off with the step");
-        assert_eq!(g.player_script_dir, None);
         assert!(g.movements.is_empty());
 
         // The player's own jump: the arc rides `player_jump_z` while the
@@ -75448,9 +75584,15 @@ impl FireRedGame {
             self.bump_frames = 0;
         }
         let bump_locks = self.bump_frames > 0 && self.bump_frames < self.bump_cycle();
+        // A scripted `applymovement` walk of the player is a held movement like
+        // any other object's (src/script_movement.c:202-226): the pad is
+        // swallowed for its frames (`TryInterruptObjectEventSpecialAnim`,
+        // src/field_player_avatar.c:147-172 — the walk ids sit outside the
+        // interruptible band), and the executor's lerp owns the pixels.
         let buttons_off = hopping
             || self.field_controls_locked()
             || self.player_in_place.is_some()
+            || self.player_script_walk().is_some()
             || bump_locks;
         let held = if buttons_off {
             None
