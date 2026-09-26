@@ -2474,6 +2474,107 @@ struct Npc {
     obstacle: Option<(u32, u32)>,
 }
 
+/// The `RUNFOLLOW_*` masks (`enum SpinnerRunnerFollowPatterns`,
+/// include/event_object_movement.h:26-38): each indexes `gGetVectorDirectionFuncs`
+/// (data/object_events/movement_type_func_tables.h:185-197) and so limits the
+/// direction `TryGetTrainerEncounterDirection` may answer with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RunFollow {
+    Any,
+    NorthSouth,
+    EastWest,
+    NorthWest,
+    NorthEast,
+    SouthWest,
+    SouthEast,
+    NorthSouthWest,
+    NorthSouthEast,
+    NorthWestEast,
+    SouthWestEast,
+}
+
+/// One `MOVEMENT_TYPE_FACE_*_AND_*` type's own tables (src/event_object_movement.c:
+/// 3232-3751): the object stands still, turns to a facing from the type's
+/// table and docks for the type's delay table, all drawn with `Random()`
+/// (`MovementType_FaceDownAndUp_Step2/Step4`, :3248-3267).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct FaceSpec {
+    /// `gUpAndDownDirections` & co. (data/object_events/movement_type_func_tables.h:
+    /// 217-333): Step4 draws `directions[Random() & 1]` for a pair and
+    /// `directions[Random() & 3]` for a trio, so the trio tables' repeated
+    /// facing carries twice the weight (`gDownUpAndLeftDirections` is
+    /// `{N, S, W, S}` — south on two of four indices).
+    table: &'static [Direction],
+    /// The mask Step4's `TryGetTrainerEncounterDirection` is asked for
+    /// (`MovementType_FaceDownAndUp_Step4`'s `RUNFOLLOW_NORTH_SOUTH`, :3274).
+    mask: RunFollow,
+    /// The eight diagonals and trios draw `gMovementDelaysShort`
+    /// (`{32, 48, 64, 80}`, :681) at their Step2 — the two axis pairs, and
+    /// LOOK_AROUND, draw `gMovementDelaysMedium` (`{32, 64, 96, 128}`, :679).
+    short_dock: bool,
+}
+
+/// `MOVEMENT_TYPE_FACE_DOWN_AND_UP` (`:3232-3282`).
+const FACE_DOWN_AND_UP: FaceSpec = FaceSpec {
+    table: &[Direction::Down, Direction::Up],
+    mask: RunFollow::NorthSouth,
+    short_dock: false,
+};
+/// `MOVEMENT_TYPE_FACE_LEFT_AND_RIGHT` (`:3284-3334`).
+const FACE_LEFT_AND_RIGHT: FaceSpec = FaceSpec {
+    table: &[Direction::Left, Direction::Right],
+    mask: RunFollow::EastWest,
+    short_dock: false,
+};
+/// `MOVEMENT_TYPE_FACE_UP_AND_LEFT` (`:3336-3386`).
+const FACE_UP_AND_LEFT: FaceSpec = FaceSpec {
+    table: &[Direction::Up, Direction::Left],
+    mask: RunFollow::NorthWest,
+    short_dock: true,
+};
+/// `MOVEMENT_TYPE_FACE_UP_AND_RIGHT` (`:3388-3438`).
+const FACE_UP_AND_RIGHT: FaceSpec = FaceSpec {
+    table: &[Direction::Up, Direction::Right],
+    mask: RunFollow::NorthEast,
+    short_dock: true,
+};
+/// `MOVEMENT_TYPE_FACE_DOWN_AND_LEFT` (`:3440-3490`).
+const FACE_DOWN_AND_LEFT: FaceSpec = FaceSpec {
+    table: &[Direction::Down, Direction::Left],
+    mask: RunFollow::SouthWest,
+    short_dock: true,
+};
+/// `MOVEMENT_TYPE_FACE_DOWN_AND_RIGHT` (`:3492-3542`).
+const FACE_DOWN_AND_RIGHT: FaceSpec = FaceSpec {
+    table: &[Direction::Down, Direction::Right],
+    mask: RunFollow::SouthEast,
+    short_dock: true,
+};
+/// `MOVEMENT_TYPE_FACE_DOWN_UP_AND_LEFT` (`:3544-3594`).
+const FACE_DOWN_UP_AND_LEFT: FaceSpec = FaceSpec {
+    table: &[Direction::Up, Direction::Down, Direction::Left, Direction::Down],
+    mask: RunFollow::NorthSouthWest,
+    short_dock: true,
+};
+/// `MOVEMENT_TYPE_FACE_DOWN_UP_AND_RIGHT` (`:3596-3646`).
+const FACE_DOWN_UP_AND_RIGHT: FaceSpec = FaceSpec {
+    table: &[Direction::Down, Direction::Up, Direction::Right, Direction::Down],
+    mask: RunFollow::NorthSouthEast,
+    short_dock: true,
+};
+/// `MOVEMENT_TYPE_FACE_UP_LEFT_AND_RIGHT` (`:3648-3698`).
+const FACE_UP_LEFT_AND_RIGHT: FaceSpec = FaceSpec {
+    table: &[Direction::Up, Direction::Left, Direction::Right, Direction::Up],
+    mask: RunFollow::NorthWestEast,
+    short_dock: true,
+};
+/// `MOVEMENT_TYPE_FACE_DOWN_LEFT_AND_RIGHT` (`:3700-3750`).
+const FACE_DOWN_LEFT_AND_RIGHT: FaceSpec = FaceSpec {
+    table: &[Direction::Left, Direction::Right, Direction::Down, Direction::Down],
+    mask: RunFollow::SouthWestEast,
+    short_dock: true,
+};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum NpcMovement {
     Fixed,
@@ -2486,11 +2587,20 @@ enum NpcMovement {
     WanderAround,
     WanderVertical,
     WanderHorizontal,
-    /// Stand still, cycling through facings (`MOVEMENT_TYPE_FACE_*_AND_*`):
-    /// the ROM picks the next one at random out of the type's own pair/trio
-    /// (`MovementType_FaceDownAndLeft_Step4`'s `directions[Random() & 1]`), the
-    /// port walks the list in order so a test can follow it.
-    FaceCycle(&'static [Direction]),
+    /// Stand still, turning to a facing drawn from the type's own table
+    /// (`MOVEMENT_TYPE_FACE_*_AND_*`, src/event_object_movement.c:3232-3751):
+    /// Step4's `directions[Random() & 1|3]`, or the encounter direction when a
+    /// dashing player is in the box — both off the objects' own stream.
+    FaceAnd(&'static FaceSpec),
+    /// `MOVEMENT_TYPE_ROTATE_{COUNTERCLOCKWISE,CLOCKWISE}` (src/event_object_movement.c:
+    /// 3752-3843): the object turns one facing around a *cycle* —
+    /// `directions[objectEvent->facingDirection]` over
+    /// `gCounterclockwiseDirections` / `gClockwiseDirections`
+    /// (data/object_events/movement_type_func_tables.h:340-349) — and waits a
+    /// flat 48 frames (`SetMovementDelay(sprite, 48)`, :3766/:3810, no draw).
+    /// Step2's box test and Step3's `RUNFOLLOW_ANY` encounter direction
+    /// (:3786/:3830) are the same as LOOK_AROUND's. The payload is `clockwise`.
+    Rotate { clockwise: bool },
     /// Walk back and forth over the tiles around its home
     /// (`MovementType_WalkBackAndForth`, src/event_object_movement.c:3842-3900):
     /// the payload is the *initial* leg (`gInitialMovementTypeFacingDirections`
@@ -2516,47 +2626,53 @@ impl NpcMovement {
             "MOVEMENT_TYPE_FACE_RIGHT" => (NpcMovement::Fixed, Direction::Right),
             "MOVEMENT_TYPE_FACE_DOWN" => (NpcMovement::Fixed, Direction::Down),
             "MOVEMENT_TYPE_FACE_DOWN_AND_UP" | "MOVEMENT_TYPE_FACE_UP_AND_DOWN" => (
-                NpcMovement::FaceCycle(&[Direction::Down, Direction::Up]),
+                NpcMovement::FaceAnd(&FACE_DOWN_AND_UP),
                 Direction::Down,
             ),
             "MOVEMENT_TYPE_FACE_LEFT_AND_RIGHT" | "MOVEMENT_TYPE_FACE_RIGHT_AND_LEFT" => (
-                NpcMovement::FaceCycle(&[Direction::Left, Direction::Right]),
+                NpcMovement::FaceAnd(&FACE_LEFT_AND_RIGHT),
                 Direction::Left,
             ),
             // The diagonals and the trios: the tables' own initial facings
             // (`gInitialMovementTypeFacingDirections`, :359-400).
             "MOVEMENT_TYPE_FACE_UP_AND_LEFT" => (
-                NpcMovement::FaceCycle(&[Direction::Up, Direction::Left]),
+                NpcMovement::FaceAnd(&FACE_UP_AND_LEFT),
                 Direction::Up,
             ),
             "MOVEMENT_TYPE_FACE_UP_AND_RIGHT" => (
-                NpcMovement::FaceCycle(&[Direction::Up, Direction::Right]),
+                NpcMovement::FaceAnd(&FACE_UP_AND_RIGHT),
                 Direction::Up,
             ),
             "MOVEMENT_TYPE_FACE_DOWN_AND_LEFT" => (
-                NpcMovement::FaceCycle(&[Direction::Down, Direction::Left]),
+                NpcMovement::FaceAnd(&FACE_DOWN_AND_LEFT),
                 Direction::Down,
             ),
             "MOVEMENT_TYPE_FACE_DOWN_AND_RIGHT" => (
-                NpcMovement::FaceCycle(&[Direction::Down, Direction::Right]),
+                NpcMovement::FaceAnd(&FACE_DOWN_AND_RIGHT),
                 Direction::Down,
             ),
             "MOVEMENT_TYPE_FACE_DOWN_UP_AND_LEFT" => (
-                NpcMovement::FaceCycle(&[Direction::Down, Direction::Up, Direction::Left]),
+                NpcMovement::FaceAnd(&FACE_DOWN_UP_AND_LEFT),
                 Direction::Down,
             ),
             "MOVEMENT_TYPE_FACE_DOWN_UP_AND_RIGHT" => (
-                NpcMovement::FaceCycle(&[Direction::Down, Direction::Up, Direction::Right]),
+                NpcMovement::FaceAnd(&FACE_DOWN_UP_AND_RIGHT),
                 Direction::Down,
             ),
             "MOVEMENT_TYPE_FACE_UP_LEFT_AND_RIGHT" => (
-                NpcMovement::FaceCycle(&[Direction::Up, Direction::Left, Direction::Right]),
+                NpcMovement::FaceAnd(&FACE_UP_LEFT_AND_RIGHT),
                 Direction::Up,
             ),
             "MOVEMENT_TYPE_FACE_DOWN_LEFT_AND_RIGHT" => (
-                NpcMovement::FaceCycle(&[Direction::Down, Direction::Left, Direction::Right]),
+                NpcMovement::FaceAnd(&FACE_DOWN_LEFT_AND_RIGHT),
                 Direction::Down,
             ),
+            "MOVEMENT_TYPE_ROTATE_COUNTERCLOCKWISE" => {
+                (NpcMovement::Rotate { clockwise: false }, Direction::Down)
+            }
+            "MOVEMENT_TYPE_ROTATE_CLOCKWISE" => {
+                (NpcMovement::Rotate { clockwise: true }, Direction::Down)
+            }
             // The walk-back-and-forth family (`MovementType_WalkBackAndForth`):
             // the initial leg is the type's own facing.
             "MOVEMENT_TYPE_WALK_UP_AND_DOWN" => {
@@ -2599,6 +2715,36 @@ impl NpcMovement {
                 (NpcMovement::Route, Direction::Down)
             }
             _ => (NpcMovement::Fixed, Direction::Down),
+        }
+    }
+
+    /// The `RUNFOLLOW_*` mask this type's sight branch asks for — `None` for
+    /// the types the ROM never feeds to `TryGetTrainerEncounterDirection`
+    /// (`MovementType_WanderAround_Step3`, src/event_object_movement.c:
+    /// 2721-2729, waits on its delay alone and has no box test).
+    fn encounter_mask(self) -> Option<RunFollow> {
+        match self {
+            NpcMovement::LookAround => Some(RunFollow::Any),
+            NpcMovement::FaceAnd(spec) => Some(spec.mask),
+            NpcMovement::Rotate { .. } => Some(RunFollow::Any),
+            _ => None,
+        }
+    }
+
+    /// The Rotate* cycle's next facing (`gCounterclockwiseDirections` /
+    /// `gClockwiseDirections`, data/object_events/movement_type_func_tables.h:
+    /// 340-349, indexed by the current facing): south → east → north → west →
+    /// south, and its mirror.
+    fn rotated(facing: Direction, clockwise: bool) -> Direction {
+        match (clockwise, facing) {
+            (false, Direction::Down) => Direction::Right,
+            (false, Direction::Right) => Direction::Up,
+            (false, Direction::Up) => Direction::Left,
+            (false, Direction::Left) => Direction::Down,
+            (true, Direction::Down) => Direction::Left,
+            (true, Direction::Left) => Direction::Up,
+            (true, Direction::Up) => Direction::Right,
+            (true, Direction::Right) => Direction::Down,
         }
     }
 
@@ -30944,9 +31090,13 @@ money: 3000,
     /// from.
     const LOOK_AROUND_DIRECTIONS: [Direction; 4] =
         [Direction::Down, Direction::Up, Direction::Left, Direction::Right];
-    /// `gMovementDelaysMedium` (src/event_object_movement.c:679): the dock a
-    /// look-around object waits between two turns — 32/64/96/128 frames.
-    const LOOK_AROUND_DELAYS: [u32; 4] = [32, 64, 96, 128];
+    /// `gMovementDelaysMedium` (src/event_object_movement.c:679): the dock
+    /// LOOK_AROUND and the two axis pairs of `MOVEMENT_TYPE_FACE_*_AND_*` wait
+    /// between two turns — 32/64/96/128 frames.
+    const DELAYS_MEDIUM: [u32; 4] = [32, 64, 96, 128];
+    /// `gMovementDelaysShort` (:681): the diagonals' and trios' own dock —
+    /// 32/48/64/80 frames.
+    const DELAYS_SHORT: [u32; 4] = [32, 48, 64, 80];
 
     /// The port's stand-in for `PLAYER_AVATAR_FLAG_DASH` — the running-shoes
     /// dash `PlayerRun` raises (src/field_player_avatar.c:517-524) and
@@ -30961,20 +31111,154 @@ money: 3000,
         self.actor.is_running() && !self.bike_riding && !self.player_script_run && !self.spin_push
     }
 
+    /// `GetVectorDirection` (src/event_object_movement.c:2801-2822), the
+    /// `RUNFOLLOW_ANY` row of `gGetVectorDirectionFuncs`
+    /// (data/object_events/movement_type_func_tables.h:185-187): the longer
+    /// axis wins and a tie goes vertical.
+    fn vector_direction(dx: i32, dy: i32) -> Direction {
+        if dx.abs() > dy.abs() {
+            if dx < 0 {
+                Direction::Left
+            } else {
+                Direction::Right
+            }
+        } else if dy < 0 {
+            Direction::Up
+        } else {
+            Direction::Down
+        }
+    }
+
+    /// `GetLimitedVectorDirection_SouthNorth` (:2839-2850): the vertical pair
+    /// drops the horizontal axis outright.
+    fn limited_south_north(dy: i32) -> Direction {
+        if dy < 0 {
+            Direction::Up
+        } else {
+            Direction::Down
+        }
+    }
+
+    /// `GetLimitedVectorDirection_WestEast` (:2852-2863).
+    fn limited_west_east(dx: i32) -> Direction {
+        if dx < 0 {
+            Direction::Left
+        } else {
+            Direction::Right
+        }
+    }
+
+    /// `GetLimitedVectorDirection_WestNorth` (:2865-2883): the pairs and the
+    /// diagonals only have to answer for the two facings they exclude — the
+    /// answer is the *other* axis' direction, flipped to the pair when even
+    /// that one is excluded (an east player makes the north-west pair face
+    /// north, not east).
+    fn limited_west_north(dx: i32, dy: i32) -> Direction {
+        match Self::vector_direction(dx, dy) {
+            Direction::Down => match Self::limited_west_east(dx) {
+                Direction::Right => Direction::Up,
+                d => d,
+            },
+            Direction::Right => match Self::limited_south_north(dy) {
+                Direction::Down => Direction::Up,
+                d => d,
+            },
+            d => d,
+        }
+    }
+
+    /// `GetLimitedVectorDirection_EastNorth` (:2885-2903).
+    fn limited_east_north(dx: i32, dy: i32) -> Direction {
+        match Self::vector_direction(dx, dy) {
+            Direction::Down => match Self::limited_west_east(dx) {
+                Direction::Left => Direction::Up,
+                d => d,
+            },
+            Direction::Left => match Self::limited_south_north(dy) {
+                Direction::Down => Direction::Up,
+                d => d,
+            },
+            d => d,
+        }
+    }
+
+    /// `GetLimitedVectorDirection_WestSouth` (:2905-2923).
+    fn limited_west_south(dx: i32, dy: i32) -> Direction {
+        match Self::vector_direction(dx, dy) {
+            Direction::Up => match Self::limited_west_east(dx) {
+                Direction::Right => Direction::Down,
+                d => d,
+            },
+            Direction::Right => match Self::limited_south_north(dy) {
+                Direction::Up => Direction::Down,
+                d => d,
+            },
+            d => d,
+        }
+    }
+
+    /// `GetLimitedVectorDirection_EastSouth` (:2925-2943).
+    fn limited_east_south(dx: i32, dy: i32) -> Direction {
+        match Self::vector_direction(dx, dy) {
+            Direction::Up => match Self::limited_west_east(dx) {
+                Direction::Left => Direction::Down,
+                d => d,
+            },
+            Direction::Left => match Self::limited_south_north(dy) {
+                Direction::Up => Direction::Down,
+                d => d,
+            },
+            d => d,
+        }
+    }
+
+    /// `GetLimitedVectorDirection_SouthNorthWest` (:2945-2955): a trio excludes
+    /// one facing only, so its answer is the vertical/horizontal pair.
+    fn limited_south_north_west(dx: i32, dy: i32) -> Direction {
+        match Self::vector_direction(dx, dy) {
+            Direction::Right => Self::limited_south_north(dy),
+            d => d,
+        }
+    }
+
+    /// `GetLimitedVectorDirection_SouthNorthEast` (:2957-2967).
+    fn limited_south_north_east(dx: i32, dy: i32) -> Direction {
+        match Self::vector_direction(dx, dy) {
+            Direction::Left => Self::limited_south_north(dy),
+            d => d,
+        }
+    }
+
+    /// `GetLimitedVectorDirection_NorthWestEast` (:2969-2979).
+    fn limited_north_west_east(dx: i32, dy: i32) -> Direction {
+        match Self::vector_direction(dx, dy) {
+            Direction::Down => Self::limited_west_east(dx),
+            d => d,
+        }
+    }
+
+    /// `GetLimitedVectorDirection_SouthWestEast` (:2981-2991).
+    fn limited_south_west_east(dx: i32, dy: i32) -> Direction {
+        match Self::vector_direction(dx, dy) {
+            Direction::Up => Self::limited_west_east(dx),
+            d => d,
+        }
+    }
+
     /// `ObjectEventIsTrainerAndCloseToPlayer` (src/event_object_movement.c:
     /// 2772-2799) + `TryGetTrainerEncounterDirection` (:2992-3014): the facing
     /// a sight trainer turns to when a dashing player is inside the square box
     /// of `trainerRange_berryTreeId` tiles around him. `None` is the ROM's
     /// `DIR_NONE`, and the caller draws instead. The box itself has no facing
     /// and no path check (the sight *battle* is `GetTrainerApproachDistance`'s
-    /// ray); the direction is `GetVectorDirection` on the trainer→player
-    /// vector — `RUNFOLLOW_ANY` is index 0 of `gGetVectorDirectionFuncs`
-    /// (data/object_events/movement_type_func_tables.h:185-187), the longer
-    /// axis winning and a tie going vertical.
+    /// ray); the direction is the type's own `RUNFOLLOW_*` row of
+    /// `gGetVectorDirectionFuncs` (data/object_events/movement_type_func_tables.h:
+    /// 185-197).
     fn trainer_encounter_direction(
         trainer: &Npc,
         player: (i32, i32),
         dashing: bool,
+        mask: RunFollow,
     ) -> Option<Direction> {
         // `TRAINER_TYPE_NORMAL` / `TRAINER_TYPE_BURIED` only (:2785) — the map
         // data of this game carries NORMAL for every sight trainer.
@@ -30987,16 +31271,18 @@ money: 3000,
         if dx.abs() > range || dy.abs() > range {
             return None;
         }
-        Some(if dx.abs() > dy.abs() {
-            if dx < 0 {
-                Direction::Left
-            } else {
-                Direction::Right
-            }
-        } else if dy < 0 {
-            Direction::Up
-        } else {
-            Direction::Down
+        Some(match mask {
+            RunFollow::Any => Self::vector_direction(dx, dy),
+            RunFollow::NorthSouth => Self::limited_south_north(dy),
+            RunFollow::EastWest => Self::limited_west_east(dx),
+            RunFollow::NorthWest => Self::limited_west_north(dx, dy),
+            RunFollow::NorthEast => Self::limited_east_north(dx, dy),
+            RunFollow::SouthWest => Self::limited_west_south(dx, dy),
+            RunFollow::SouthEast => Self::limited_east_south(dx, dy),
+            RunFollow::NorthSouthWest => Self::limited_south_north_west(dx, dy),
+            RunFollow::NorthSouthEast => Self::limited_south_north_east(dx, dy),
+            RunFollow::NorthWestEast => Self::limited_north_west_east(dx, dy),
+            RunFollow::SouthWestEast => Self::limited_south_west_east(dx, dy),
         })
     }
 
@@ -31080,22 +31366,23 @@ money: 3000,
                 continue;
             }
             // Step4's sight question (`ObjectEventIsTrainerAndCloseToPlayer` +
-            // `TryGetTrainerEncounterDirection`), asked once: it is both
-            // Step3's early wake and Step4's facing.
-            let encounter = if matches!(npc.movement, NpcMovement::LookAround) {
-                Self::trainer_encounter_direction(npc, (ptx, pty), dashing)
-            } else {
-                None
-            };
+            // `TryGetTrainerEncounterDirection` with the type's own mask),
+            // asked once: it is both Step3's early wake and Step4's facing.
+            let encounter = npc.movement.encounter_mask().and_then(|mask| {
+                Self::trainer_encounter_direction(npc, (ptx, pty), dashing, mask)
+            });
             if npc.cooldown > 0 {
-                // `MovementType_LookAround_Step3` (src/event_object_movement.c:
-                // 3044-3052) is `WaitForMovementDelay(sprite) ||
+                // The Step3 of every type with a sight branch — LOOK_AROUND
+                // (:3044-3052) and each FACE_*_AND_* (:3259, :3311, :3363,
+                // :3415, :3467, :3519, :3571, :3623, :3675, :3727, and the
+                // Rotate pair at :3772/:3816) — is
+                // `WaitForMovementDelay(sprite) ||
                 // ObjectEventIsTrainerAndCloseToPlayer(objectEvent)`: a dashing
                 // player inside the box ends the dock early. Nothing clears
                 // `tDelay` — Step2's next `SetMovementDelay` overwrites it
-                // (:9154-9157, used at :3036) — so the frames still owed are
-                // dropped and the turn below takes a fresh dock. The ROM's
-                // `while (callback(...))` chain (:5110-5125) runs
+                // (:9154-9157, used at :3036/:3252/:3304/…) — so the frames
+                // still owed are dropped and the turn below takes a fresh dock.
+                // The ROM's `while (callback(...))` chain (:5110-5125) runs
                 // Step3→Step4→Step1→Step2 in that same frame (the face action
                 // is instant, :5285-5289), so this is one turn per frame for as
                 // long as the runner stays in the box.
@@ -31141,19 +31428,43 @@ money: 3000,
                     }
                     // Step2's own draw, waited out by `WaitForMovementDelay`.
                     let k = self.npc_rng.next(4) as usize;
-                    npc.cooldown = Self::LOOK_AROUND_DELAYS[k];
+                    npc.cooldown = Self::DELAYS_MEDIUM[k];
                     continue; // just turn this tick
                 }
-                // `MovementType_Face*And*`: stand still and turn to the next
-                // facing of the cycle (the ROM picks at random, the port walks
-                // the list — deterministic for the tests).
-                NpcMovement::FaceCycle(dirs) => {
-                    let next = dirs
-                        .iter()
-                        .position(|d| *d == npc.facing)
-                        .map(|k| dirs[(k + 1) % dirs.len()])
-                        .unwrap_or(dirs[0]);
-                    npc.set_facing(next);
+                // `MovementType_Face*And*` (src/event_object_movement.c:
+                // 3232-3751): the same shape as LOOK_AROUND with the type's own
+                // tables — Step4's `directions[Random() & 1]` for a pair and
+                // `directions[Random() & 3]` for a trio (the trio tables repeat
+                // a facing, so it is the table that carries the weights), then
+                // Step2 docks it (`gMovementDelaysMedium` for the two axis
+                // pairs, `gMovementDelaysShort` for the diagonals and trios).
+                NpcMovement::FaceAnd(spec) => {
+                    match encounter {
+                        Some(d) => npc.set_facing(d),
+                        None => {
+                            let k = self.npc_rng.next(spec.table.len() as u32) as usize;
+                            npc.set_facing(spec.table[k]);
+                        }
+                    }
+                    let delays = if spec.short_dock {
+                        Self::DELAYS_SHORT
+                    } else {
+                        Self::DELAYS_MEDIUM
+                    };
+                    let k = self.npc_rng.next(4) as usize;
+                    npc.cooldown = delays[k];
+                    continue; // just turn this tick
+                }
+                // `MovementType_Rotate*_Step3` (:3781-3790, :3825-3843): the
+                // encounter direction first, else the cycle's own next facing;
+                // the dock is the flat 48 Step1 set, so nothing comes off the
+                // stream.
+                NpcMovement::Rotate { clockwise } => {
+                    match encounter {
+                        Some(d) => npc.set_facing(d),
+                        None => npc.set_facing(NpcMovement::rotated(npc.facing, clockwise)),
+                    }
+                    npc.cooldown = 48;
                     continue; // just turn this tick
                 }
                 // `MovementType_WalkBackAndForth_Step1/2`: one leg at a time.
@@ -37304,13 +37615,18 @@ mod tests {
             let (m, _) = NpcMovement::parse(t);
             assert_ne!(m, NpcMovement::Fixed, "{t} still falls through");
         }
-        // 朝向循环按列表走一圈（`{UP, LEFT}` → UP → LEFT → UP）。
+        // 朝向表、掩码与初始朝向都来自原作：`gUpAndLeftDirections` 是
+        // `{NORTH, WEST}`，Step4 抽它（`Random() & 1`），Step3/Step4 的视线
+        // 分支用 `RUNFOLLOW_NORTH_WEST`，Step2 的 dock 来自短表
+        // （`gMovementDelaysShort`）。
         let (m, facing) = NpcMovement::parse("MOVEMENT_TYPE_FACE_UP_AND_LEFT");
         assert_eq!(facing, Direction::Up, "the table's own initial facing");
-        let NpcMovement::FaceCycle(dirs) = m else {
-            panic!("not a cycle");
+        let NpcMovement::FaceAnd(spec) = m else {
+            panic!("not a FACE_*_AND_* object");
         };
-        assert_eq!(dirs, [Direction::Up, Direction::Left]);
+        assert_eq!(spec.table, [Direction::Up, Direction::Left]);
+        assert_eq!(spec.mask, RunFollow::NorthWest);
+        assert!(spec.short_dock, "the diagonals dock short");
 
         // 来回走：Route 25 的 CHAD（`Route25_EventScript_Chad`，地图数据里写的是
         // `MOVEMENT_TYPE_WALK_DOWN_AND_UP`、range y=3）。让他走一会儿：应当真的
@@ -66608,7 +66924,7 @@ mod tests {
         let s1 = g.npc_rng.state().wrapping_mul(0x41C6_4E6D).wrapping_add(0x6073);
         let s2 = s1.wrapping_mul(0x41C6_4E6D).wrapping_add(0x6073);
         let want_facing = FireRedGame::LOOK_AROUND_DIRECTIONS[((s1 >> 16) % 4) as usize];
-        let want_dock = FireRedGame::LOOK_AROUND_DELAYS[((s2 >> 16) % 4) as usize];
+        let want_dock = FireRedGame::DELAYS_MEDIUM[((s2 >> 16) % 4) as usize];
         // The spawn cooldown is `(x * 7 + y * 13) % 24 + 4` = 27 frames here:
         // 27 frames of counting down and the boy's own first turn on the 28th.
         idle_frames(&mut g, 28);
@@ -66617,14 +66933,41 @@ mod tests {
         assert_eq!(g.rng.calls(), shared_before, "the draw is off the shared stream");
     }
 
-    /// Route 10's PICNICKER Carol — (7,60), `MOVEMENT_TYPE_LOOK_AROUND`,
-    /// `TRAINER_TYPE_NORMAL`, sight 2 (`assets/maps/Route10/events.json`): her
-    /// box is x 5-9, y 58-62 and her spawn dock is
-    /// `(7 * 7 + 60 * 13) % 24 + 4` = 17 frames (the port's countdown turns on
-    /// the frame after the last decrement, so the dock's own expiry is the
-    /// map's 18th frame). The tests below drive her from inside that box.
-    fn route10_carol(g: &FireRedGame) -> usize {
-        g.npcs.iter().position(|n| n.tile() == (7, 60)).expect("Carol")
+    /// The object standing on `tile` (the scenes below all name their trainer
+    /// by the spawn tile `assets/maps/<map>/events.json` gives it).
+    fn npc_at(g: &FireRedGame, tile: (i32, i32)) -> usize {
+        g.npcs
+            .iter()
+            .position(|n| n.tile() == tile)
+            .unwrap_or_else(|| panic!("no object on {tile:?}"))
+    }
+
+    /// Drive one sight-trainer scene until the object at `trainer` turns (its
+    /// dock is re-drawn), and hand back what the caller needs to check the ROM
+    /// tables against: `(frame, the player's tile, the dock frames it still
+    /// owed, the objects' stream just before that frame)`.
+    fn trainer_turn(
+        g: &mut FireRedGame,
+        trainer: usize,
+        input: &mut InputState,
+    ) -> (u32, (i32, i32), u32, u32) {
+        for frame in 1..=60 {
+            input.begin_frame();
+            let seen = g.actor.tile();
+            let owed = g.npcs[trainer].cooldown;
+            let before = g.npc_rng.state();
+            g.update(input);
+            if g.npcs[trainer].cooldown > owed {
+                return (frame, seen, owed, before);
+            }
+        }
+        panic!("the object never turned");
+    }
+
+    /// The `Random()` step (src/random.c: `state * 0x41C64E6D + 0x6073`, the
+    /// high half of each state being the value that gets drawn).
+    fn rand_step(s: u32) -> u32 {
+        s.wrapping_mul(0x41C6_4E6D).wrapping_add(0x6073)
     }
 
     /// `MovementType_LookAround_Step3` (src/event_object_movement.c:3044-3052)
@@ -66639,7 +66982,7 @@ mod tests {
     fn look_around_dock_is_cut_short_by_the_running_player() {
         let mut g = game_on("Route10", 5, 59);
         g.running_shoes = true;
-        let carol = route10_carol(&g);
+        let carol = npc_at(&g, (7, 60));
         let s0 = g.npc_rng.state();
         // Hold B + Right from inside the box: the dash (2 px a frame) trips
         // Step3 on the very first frame, with all 17 dock frames still owed.
@@ -66676,7 +67019,7 @@ mod tests {
         assert_eq!(g.npc_rng.state(), s1, "the facing draw was skipped");
         assert_eq!(
             g.npcs[carol].cooldown,
-            FireRedGame::LOOK_AROUND_DELAYS[((s1 >> 16) % 4) as usize],
+            FireRedGame::DELAYS_MEDIUM[((s1 >> 16) % 4) as usize],
             "the fresh dock is drawn (Step2)"
         );
 
@@ -66687,7 +67030,7 @@ mod tests {
         // the drawn facing and the drawn dock.
         let mut w = game_on("Route10", 4, 59);
         w.running_shoes = true;
-        let carol_w = route10_carol(&w);
+        let carol_w = npc_at(&w, (7, 60));
         let t0 = w.npc_rng.state();
         let mut walk = InputState::new();
         walk.press(GbButton::Right);
@@ -66717,7 +67060,7 @@ mod tests {
         );
         assert_eq!(
             w.npcs[carol_w].cooldown,
-            FireRedGame::LOOK_AROUND_DELAYS[((d2 >> 16) % 4) as usize],
+            FireRedGame::DELAYS_MEDIUM[((d2 >> 16) % 4) as usize],
             "the drawn dock (Step2)"
         );
         assert_eq!(w.npc_rng.state(), d2, "both draws ran");
@@ -66734,7 +67077,7 @@ mod tests {
         // ninth, which the objects read on the tenth.
         let mut g = game_on("Route10", 3, 59);
         g.running_shoes = true;
-        let carol = route10_carol(&g);
+        let carol = npc_at(&g, (7, 60));
         let s0 = g.npc_rng.state();
         let in_box = |(x, y): (i32, i32)| (x - 7).abs() <= 2 && (y - 60).abs() <= 2;
         let mut input = InputState::new();
@@ -66770,9 +67113,216 @@ mod tests {
         assert_eq!(g.npc_rng.state(), s1, "the facing draw was skipped");
         assert_eq!(
             g.npcs[carol].cooldown,
-            FireRedGame::LOOK_AROUND_DELAYS[((s1 >> 16) % 4) as usize],
+            FireRedGame::DELAYS_MEDIUM[((s1 >> 16) % 4) as usize],
             "the fresh dock is drawn (Step2)"
         );
+    }
+
+    /// `MOVEMENT_TYPE_FACE_*_AND_*` (src/event_object_movement.c:3232-3751)
+    /// shares LOOK_AROUND's Step3 wake and Step4 question, but Step4's draw
+    /// comes from the type's *own* table and its answer from the type's own
+    /// `RUNFOLLOW_*` mask (`gGetVectorDirectionFuncs`,
+    /// data/object_events/movement_type_func_tables.h:185-197): an east/west
+    /// object faces a player straight north **east** (`WestEast`, :2852-2863),
+    /// and the south/west pair faces him **south** — east is not its to give,
+    /// so `WestSouth` (:2905-2923) flips the vertical answer.
+    #[test]
+    fn face_and_trainers_turn_to_the_runner_through_their_mask() {
+        // Route 11's BRAXTON, (42,8), FACE_LEFT_AND_RIGHT, sight 4: his box is
+        // x 38-46, y 4-12 and his spawn dock `(42 * 7 + 8 * 13) % 24 + 4` = 18.
+        let mut g = game_on("Route11", 42, 7);
+        g.running_shoes = true;
+        let braxton = npc_at(&g, (42, 8));
+        let mut input = InputState::new();
+        input.press(GbButton::Right);
+        input.press(GbButton::B);
+        let (frame, seen, owed, s0) = trainer_turn(&mut g, braxton, &mut input);
+        assert!(g.running_shoes && g.actor.is_running(), "the player is dashing");
+        assert_eq!((frame, seen, owed), (1, (42, 7), 18), "Step3 wakes at once");
+        assert_eq!(g.npcs[braxton].facing, Direction::Right, "dx == 0 reads east");
+        // Only Step2's fresh dock came off the objects' stream — Step4's facing
+        // draw never ran (one LCG step on, src/random.c).
+        let s1 = rand_step(s0);
+        assert_eq!(g.npc_rng.state(), s1, "no facing draw");
+        assert_eq!(
+            g.npcs[braxton].cooldown,
+            FireRedGame::DELAYS_MEDIUM[((s1 >> 16) % 4) as usize],
+            "the axis pairs dock medium (`gMovementDelaysMedium`, :3304)"
+        );
+        // …and while the runner stays in the box the ROM turns once a frame
+        // (its `while (callback(...))` chain, :5110-5125), one dock draw each —
+        // at (43,7) he is still `|dx| <= 4`, and the mask still reads east.
+        for _ in 0..3 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert_eq!(g.npcs[braxton].facing, Direction::Right, "the facing holds");
+        assert_eq!(g.npc_rng.state(), rand_step(rand_step(rand_step(s1))), "a dock a frame");
+
+        // Route 11's EDDIE, (19,8), FACE_DOWN_AND_LEFT, sight 4 (spawn dock 25):
+        // the walker below aside, his south/west mask answers the same way.
+        let mut e = game_on("Route11", 19, 7);
+        e.running_shoes = true;
+        let eddie = npc_at(&e, (19, 8));
+        let mut ein = InputState::new();
+        ein.press(GbButton::Right);
+        ein.press(GbButton::B);
+        let (frame, seen, owed, s0) = trainer_turn(&mut e, eddie, &mut ein);
+        assert!(e.actor.is_running(), "the player is dashing");
+        assert_eq!((frame, seen, owed), (1, (19, 7), 25), "Step3 wakes at once");
+        assert_eq!(
+            e.npcs[eddie].facing,
+            Direction::Down,
+            "north is not the pair's to give: WestSouth flips it south"
+        );
+        let s1 = rand_step(s0);
+        assert_eq!(e.npc_rng.state(), s1, "no facing draw");
+        assert_eq!(
+            e.npcs[eddie].cooldown,
+            FireRedGame::DELAYS_SHORT[((s1 >> 16) % 4) as usize],
+            "the diagonals dock short (`gMovementDelaysShort`, :3460)"
+        );
+
+        // Five Island's MILO, (12,6), FACE_UP_LEFT_AND_RIGHT, sight 3: the trio
+        // mask has no south, so a player straight below him (`GetVectorDirection`
+        // says SOUTH) reads east (`NorthWestEast`, :2969-2979).
+        let mut t = game_on("FiveIsland_MemorialPillar", 12, 7);
+        t.running_shoes = true;
+        let milo = npc_at(&t, (12, 6));
+        let mut tin = InputState::new();
+        tin.press(GbButton::Right);
+        tin.press(GbButton::B);
+        let (frame, seen, owed, s0) = trainer_turn(&mut t, milo, &mut tin);
+        assert!(t.actor.is_running(), "the player is dashing");
+        assert_eq!((frame, seen, owed), (1, (12, 7), 22), "Step3 wakes at once");
+        assert_eq!(t.npcs[milo].facing, Direction::Right, "south reads east");
+        let s1 = rand_step(s0);
+        assert_eq!(t.npc_rng.state(), s1, "no facing draw");
+        assert_eq!(
+            t.npcs[milo].cooldown,
+            FireRedGame::DELAYS_SHORT[((s1 >> 16) % 4) as usize],
+            "the trios dock short too (:3668, :3720)"
+        );
+    }
+
+    /// The other half of the family: with no dashing player the turn waits its
+    /// dock out and *draws* — `directions[Random() & 1]` for a pair and
+    /// `directions[Random() & 3]` for a trio, then `SetMovementDelay` from the
+    /// type's own delay table (src/event_object_movement.c:3250-3262). The port
+    /// used to walk the list every frame with no dock at all.
+    #[test]
+    fn face_and_trainers_draw_the_facing_and_hold_their_dock() {
+        // Route 11's DILLON, (31,8), FACE_UP_AND_LEFT, sight 4 (the map's
+        // fourteenth frame is his dock's own expiry alone). The player walks
+        // (1 px a frame) inside his box the whole time, yet Step3's box test
+        // stays quiet, so both draws are Step4's facing and Step2's dock.
+        let mut w = game_on("Route11", 32, 7);
+        w.running_shoes = true;
+        let dillon = npc_at(&w, (31, 8));
+        let mut walk = InputState::new();
+        walk.press(GbButton::Right);
+        let (frame, seen, owed, s0) = trainer_turn(&mut w, dillon, &mut walk);
+        assert!(!w.actor.is_running(), "walking, not dashing");
+        assert_eq!((frame, seen, owed), (14, (33, 7), 0), "the dock ran out");
+        let d1 = rand_step(s0); // Step4's facing
+        let d2 = rand_step(d1); // Step2's dock
+        let (spec, _) = NpcMovement::parse("MOVEMENT_TYPE_FACE_UP_AND_LEFT");
+        let NpcMovement::FaceAnd(spec) = spec else {
+            panic!("not a FACE_*_AND_* object");
+        };
+        assert_eq!(spec.table, [Direction::Up, Direction::Left]);
+        assert_eq!(
+            w.npcs[dillon].facing,
+            spec.table[((d1 >> 16) % 2) as usize],
+            "the drawn facing (`directions[Random() & 1]`)"
+        );
+        assert_eq!(
+            w.npcs[dillon].cooldown,
+            FireRedGame::DELAYS_SHORT[((d2 >> 16) % 4) as usize],
+            "the drawn dock"
+        );
+        assert_eq!(w.npc_rng.state(), d2, "exactly the two draws");
+        // The dock now *holds*: twenty more frames and the facing is the same
+        // (the old port flipped it every frame).
+        let held = w.npcs[dillon].facing;
+        for _ in 0..20 {
+            walk.begin_frame();
+            w.update(&walk);
+        }
+        assert_eq!(w.npcs[dillon].facing, held, "the drawn facing holds");
+
+        // Five Island's MILO with a walker: the trio's four-entry table, whose
+        // repeated facing (`{N, W, E, N}`) is why the draw is `& 3`.
+        let mut t = game_on("FiveIsland_MemorialPillar", 12, 7);
+        t.running_shoes = true;
+        let milo = npc_at(&t, (12, 6));
+        let mut walk = InputState::new();
+        walk.press(GbButton::Right);
+        let (frame, seen, owed, s0) = trainer_turn(&mut t, milo, &mut walk);
+        assert!(!t.actor.is_running(), "walking, not dashing");
+        assert_eq!((frame, seen, owed), (23, (14, 7), 0), "the dock ran out");
+        let d1 = rand_step(s0);
+        let d2 = rand_step(d1);
+        let (m, _) = NpcMovement::parse("MOVEMENT_TYPE_FACE_UP_LEFT_AND_RIGHT");
+        let NpcMovement::FaceAnd(spec) = m else {
+            panic!("not a FACE_*_AND_* object");
+        };
+        assert_eq!(spec.table, [Direction::Up, Direction::Left, Direction::Right, Direction::Up]);
+        assert_eq!(
+            t.npcs[milo].facing,
+            spec.table[((d1 >> 16) % 4) as usize],
+            "the drawn facing (`directions[Random() & 3]`)"
+        );
+        assert_eq!(
+            t.npcs[milo].cooldown,
+            FireRedGame::DELAYS_SHORT[((d2 >> 16) % 4) as usize],
+            "the drawn dock"
+        );
+        assert_eq!(t.npc_rng.state(), d2, "exactly the two draws");
+    }
+
+    /// `MOVEMENT_TYPE_ROTATE_COUNTERCLOCKWISE` is a *cycle*, not a draw
+    /// (src/event_object_movement.c:3780-3790: `directions[objectEvent->facingDirection]`
+    /// over the five-entry `gCounterclockwiseDirections`), and its dock is the
+    /// flat 48 Step1 sets (:3773) — so the objects' stream is untouched — while
+    /// its Step2/Step3 keep the same box test and `RUNFOLLOW_ANY` encounter
+    /// direction as LOOK_AROUND.
+    #[test]
+    fn rotate_trainer_cycles_its_facing_and_draws_nothing() {
+        // Seven Island's MASON, (11,17), sight 1, dock `(11 * 7 + 17 * 13) % 24
+        // + 4` = 14. The box is the nine tiles around him.
+        let mut g = game_on("SevenIsland_SevaultCanyon_Entrance", 12, 16);
+        g.running_shoes = true;
+        let mason = npc_at(&g, (11, 17));
+        let mut input = InputState::new();
+        input.press(GbButton::Right);
+        input.press(GbButton::B);
+        let (frame, seen, owed, s0) = trainer_turn(&mut g, mason, &mut input);
+        assert!(g.running_shoes && g.actor.is_running(), "the player is dashing");
+        // The runner stands north-east of him: `GetVectorDirection`'s tie goes
+        // vertical, so the encounter answer is UP (and stays off his own ray).
+        assert_eq!((frame, seen, owed), (1, (12, 16), 14), "Step2's box test wakes him");
+        assert_eq!(g.npcs[mason].facing, Direction::Up, "turned to the runner");
+        assert_eq!(g.npcs[mason].cooldown, 48, "the flat dock (`SetMovementDelay(sprite, 48)`)");
+        assert_eq!(g.npc_rng.state(), s0, "the Rotate* dock is not drawn");
+
+        // The same tile with a walker: the turn waits the 48-frame dock out and
+        // steps the cycle — south turns to east, and no draw is spent.
+        let mut w = game_on("SevenIsland_SevaultCanyon_Entrance", 11, 16);
+        w.running_shoes = true;
+        let mason_w = npc_at(&w, (11, 17));
+        let mut walk = InputState::new();
+        walk.press(GbButton::Right);
+        let (frame, seen, owed, s0) = trainer_turn(&mut w, mason_w, &mut walk);
+        assert!(!w.actor.is_running(), "walking, not dashing");
+        assert_eq!((frame, seen, owed), (15, (12, 16), 0), "the dock ran out");
+        assert_eq!(
+            w.npcs[mason_w].facing,
+            Direction::Right,
+            "south -> east (counterclockwise)"
+        );
+        assert_eq!(w.npcs[mason_w].cooldown, 48, "and re-docks the same 48");
+        assert_eq!(w.npc_rng.state(), s0, "still nothing drawn");
     }
 
     #[test]
