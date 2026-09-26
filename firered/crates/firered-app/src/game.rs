@@ -31079,9 +31079,30 @@ money: 3000,
             if lock_all || lock_owner == Some(i) {
                 continue;
             }
+            // Step4's sight question (`ObjectEventIsTrainerAndCloseToPlayer` +
+            // `TryGetTrainerEncounterDirection`), asked once: it is both
+            // Step3's early wake and Step4's facing.
+            let encounter = if matches!(npc.movement, NpcMovement::LookAround) {
+                Self::trainer_encounter_direction(npc, (ptx, pty), dashing)
+            } else {
+                None
+            };
             if npc.cooldown > 0 {
-                npc.cooldown -= 1;
-                continue;
+                // `MovementType_LookAround_Step3` (src/event_object_movement.c:
+                // 3044-3052) is `WaitForMovementDelay(sprite) ||
+                // ObjectEventIsTrainerAndCloseToPlayer(objectEvent)`: a dashing
+                // player inside the box ends the dock early. Nothing clears
+                // `tDelay` — Step2's next `SetMovementDelay` overwrites it
+                // (:9154-9157, used at :3036) — so the frames still owed are
+                // dropped and the turn below takes a fresh dock. The ROM's
+                // `while (callback(...))` chain (:5110-5125) runs
+                // Step3→Step4→Step1→Step2 in that same frame (the face action
+                // is instant, :5285-5289), so this is one turn per frame for as
+                // long as the runner stays in the box.
+                if encounter.is_none() {
+                    npc.cooldown -= 1;
+                    continue;
+                }
             }
             let dir = match npc.movement {
                 // Directed moves choose a random direction (deterministic from
@@ -31111,7 +31132,7 @@ money: 3000,
                     // RUNFOLLOW_ANY)` first (:3059-3061): a sight trainer with
                     // a dashing player inside his box turns to face that
                     // player, and only a `DIR_NONE` answer draws.
-                    match Self::trainer_encounter_direction(npc, (ptx, pty), dashing) {
+                    match encounter {
                         Some(d) => npc.set_facing(d),
                         None => {
                             let k = self.npc_rng.next(4) as usize;
@@ -66596,30 +66617,35 @@ mod tests {
         assert_eq!(g.rng.calls(), shared_before, "the draw is off the shared stream");
     }
 
-    /// `MovementType_LookAround_Step4` asks `TryGetTrainerEncounterDirection`
-    /// first (src/event_object_movement.c:3059-3061): a sight trainer whose
-    /// `trainerRange_berryTreeId` box holds a **dashing** player turns to face
-    /// him — `GetVectorDirection`, the longer axis winning and a tie going
-    /// vertical — and only a `DIR_NONE` answer draws
-    /// `gStandardDirections[Random() & 3]`. The box test begins at
-    /// `TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_DASH)` (:2783), so a *walking*
-    /// player leaves the turn to the draw.
+    /// Route 10's PICNICKER Carol — (7,60), `MOVEMENT_TYPE_LOOK_AROUND`,
+    /// `TRAINER_TYPE_NORMAL`, sight 2 (`assets/maps/Route10/events.json`): her
+    /// box is x 5-9, y 58-62 and her spawn dock is
+    /// `(7 * 7 + 60 * 13) % 24 + 4` = 17 frames (the port's countdown turns on
+    /// the frame after the last decrement, so the dock's own expiry is the
+    /// map's 18th frame). The tests below drive her from inside that box.
+    fn route10_carol(g: &FireRedGame) -> usize {
+        g.npcs.iter().position(|n| n.tile() == (7, 60)).expect("Carol")
+    }
+
+    /// `MovementType_LookAround_Step3` (src/event_object_movement.c:3044-3052)
+    /// is `WaitForMovementDelay(sprite) || ObjectEventIsTrainerAndCloseToPlayer(objectEvent)`:
+    /// a **dashing** player inside the box ends the dock early, so the turn
+    /// comes at once instead of at the delay's end. Nothing clears `tDelay`;
+    /// Step2's next `SetMovementDelay` overwrites it (:9154-9157, used at
+    /// :3036), which is the port's "drop the frames still owed, re-dock".
+    /// `TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_DASH)` (:2783) is what makes a
+    /// *walker* wait the dock out.
     #[test]
-    fn look_around_sight_trainer_turns_to_the_running_player() {
-        // Route 10's PICNICKER Carol: (7,60), MOVEMENT_TYPE_LOOK_AROUND,
-        // TRAINER_TYPE_NORMAL, sight 2 (assets/maps/Route10/events.json). Her
-        // spawn cooldown is `(7 * 7 + 60 * 13) % 24 + 4` = 17 frames, so the
-        // first turn is the map's 18th frame; the box reaches two tiles each
-        // way (y 58-62, x 5-9).
-        let mut g = game_on("Route10", 6, 59);
+    fn look_around_dock_is_cut_short_by_the_running_player() {
+        let mut g = game_on("Route10", 5, 59);
         g.running_shoes = true;
-        let carol = g.npcs.iter().position(|n| n.tile() == (7, 60)).expect("Carol");
+        let carol = route10_carol(&g);
         let s0 = g.npc_rng.state();
-        // Hold B + Right: the dash carries the player east (2 px a frame, 8
-        // frames a tile), and on the turn frame he stands on (9,59) — two
-        // columns east and one row north of Carol, off her cross, so the
-        // eye-contact battle stays out of this test. `|dx| > |dy|` is
-        // `GetVectorDirection`'s east/west branch.
+        // Hold B + Right from inside the box: the dash (2 px a frame) trips
+        // Step3 on the very first frame, with all 17 dock frames still owed.
+        // The runner stands on (5,59) — two columns west, one row north of
+        // Carol, off her cross, so her own eye-contact battle stays out of
+        // this test. `|dx| > |dy|` is `GetVectorDirection`'s east/west branch.
         let mut input = InputState::new();
         input.press(GbButton::Right);
         input.press(GbButton::B);
@@ -66627,45 +66653,61 @@ mod tests {
         for frame in 1..=40 {
             input.begin_frame();
             let seen = g.actor.tile();
-            let dock_expired = g.npcs[carol].cooldown == 0;
+            let owed = g.npcs[carol].cooldown; // dock frames still owed
             g.update(&input);
-            if dock_expired {
-                turn = Some((frame, seen));
+            if g.npcs[carol].cooldown > owed {
+                turn = Some((frame, seen, owed)); // a fresh dock: this frame turned
                 break;
             }
         }
-        let (frame, seen) = turn.expect("Carol's first turn");
+        let (frame, seen, owed) = turn.expect("Carol's turn");
         assert!(g.running_shoes && g.actor.is_running(), "the player is dashing");
-        assert_eq!(frame, 18, "the spawn cooldown's own frame");
-        assert_eq!(seen, (9, 59), "the runner's tile on the turn frame");
+        assert_eq!(frame, 1, "Step3 turns on the runner's first frame");
+        assert_eq!(owed, 17, "…with the whole dock still owed");
+        assert_eq!(seen, (5, 59), "the runner's tile on the turn frame");
         assert_eq!(
             g.npcs[carol].facing,
-            Direction::Right,
+            Direction::Left,
             "turned to the running player"
         );
-        // Only Step2's dock came off the objects' stream — Step4's facing draw
-        // never ran, so the state is one LCG step on (src/random.c).
+        // Only Step2's fresh dock came off the objects' stream — Step4's facing
+        // draw never ran, so the state is one LCG step on (src/random.c).
         let s1 = s0.wrapping_mul(0x41C6_4E6D).wrapping_add(0x6073);
         assert_eq!(g.npc_rng.state(), s1, "the facing draw was skipped");
         assert_eq!(
             g.npcs[carol].cooldown,
             FireRedGame::LOOK_AROUND_DELAYS[((s1 >> 16) % 4) as usize],
-            "the dock is still drawn (Step2)"
+            "the fresh dock is drawn (Step2)"
         );
 
-        // The same scene without B: the player walks (16 frames a tile), the
-        // dash flag stays down, and the turn is the draw again.
-        let mut w = game_on("Route10", 6, 59);
+        // The same walk without B (a tile further west, so the walker is inside
+        // the box from the second frame and off Carol's cross at the turn):
+        // the player walks (16 frames a tile), the dash flag stays down, Step3's
+        // box test never fires and the turn waits for the dock's own expiry —
+        // the drawn facing and the drawn dock.
+        let mut w = game_on("Route10", 4, 59);
         w.running_shoes = true;
-        let carol_w = w.npcs.iter().position(|n| n.tile() == (7, 60)).expect("Carol");
+        let carol_w = route10_carol(&w);
         let t0 = w.npc_rng.state();
         let mut walk = InputState::new();
         walk.press(GbButton::Right);
-        for _ in 1..=18 {
+        let mut walk_turn = None;
+        for frame in 1..=40 {
             walk.begin_frame();
+            let seen = w.actor.tile();
+            let owed = w.npcs[carol_w].cooldown;
             w.update(&walk);
+            if w.npcs[carol_w].cooldown > owed {
+                walk_turn = Some((frame, seen, owed));
+                break;
+            }
         }
+        let (frame, seen, owed) = walk_turn.expect("Carol's turn");
         assert!(!w.actor.is_running(), "walking, not dashing");
+        assert_eq!(frame, 18, "the dock's own expiry frame");
+        assert_eq!(owed, 0, "the delay ran out, not the box test");
+        assert_eq!(seen, (6, 59), "inside the box when the dock ran out");
+
         let d1 = t0.wrapping_mul(0x41C6_4E6D).wrapping_add(0x6073);
         let d2 = d1.wrapping_mul(0x41C6_4E6D).wrapping_add(0x6073);
         assert_eq!(
@@ -66677,6 +66719,59 @@ mod tests {
             w.npcs[carol_w].cooldown,
             FireRedGame::LOOK_AROUND_DELAYS[((d2 >> 16) % 4) as usize],
             "the drawn dock (Step2)"
+        );
+        assert_eq!(w.npc_rng.state(), d2, "both draws ran");
+    }
+
+    /// The same Step3 wake from the other side: the runner is *outside* the box
+    /// when the dock starts and enters it mid-dock — the turn lands on that
+    /// entry frame, with the frames still owed dropped (`MovementType_LookAround_Step3`,
+    /// src/event_object_movement.c:3044-3052).
+    #[test]
+    fn look_around_dock_ends_as_the_runner_enters_the_box() {
+        // The runner starts two tiles west of the box's west edge (x 5) and
+        // dashes east: (3,59) -> (4,59) on the first frame, (5,59) on the
+        // ninth, which the objects read on the tenth.
+        let mut g = game_on("Route10", 3, 59);
+        g.running_shoes = true;
+        let carol = route10_carol(&g);
+        let s0 = g.npc_rng.state();
+        let in_box = |(x, y): (i32, i32)| (x - 7).abs() <= 2 && (y - 60).abs() <= 2;
+        let mut input = InputState::new();
+        input.press(GbButton::Right);
+        input.press(GbButton::B);
+        let mut entry = None;
+        let mut turn = None;
+        for frame in 1..=40 {
+            input.begin_frame();
+            let seen = g.actor.tile();
+            let owed = g.npcs[carol].cooldown;
+            g.update(&input);
+            if entry.is_none() && in_box(seen) {
+                entry = Some((frame, seen));
+            }
+            if g.npcs[carol].cooldown > owed {
+                turn = Some((frame, seen, owed));
+                break;
+            }
+        }
+        let (entry_frame, entry_tile) = entry.expect("the runner enters the box");
+        let (frame, seen, owed) = turn.expect("Carol's turn");
+        assert!(g.running_shoes && g.actor.is_running(), "the player is dashing");
+        assert_eq!((entry_frame, entry_tile), (10, (5, 59)), "the entry frame");
+        assert_eq!((frame, seen), (10, (5, 59)), "the turn comes on the entry frame");
+        assert_eq!(owed, 8, "eight of the seventeen dock frames were still owed");
+        assert_eq!(
+            g.npcs[carol].facing,
+            Direction::Left,
+            "turned to the running player"
+        );
+        let s1 = s0.wrapping_mul(0x41C6_4E6D).wrapping_add(0x6073);
+        assert_eq!(g.npc_rng.state(), s1, "the facing draw was skipped");
+        assert_eq!(
+            g.npcs[carol].cooldown,
+            FireRedGame::LOOK_AROUND_DELAYS[((s1 >> 16) % 4) as usize],
+            "the fresh dock is drawn (Step2)"
         );
     }
 
