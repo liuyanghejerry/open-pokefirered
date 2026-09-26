@@ -312,17 +312,21 @@ def ingame_trades(s):
     it promised arrives at the offered mon's level and its flag goes up. Two of
     them also pin the held item the trade hands over."""
     trades = [
-        # map, player tile, wanted, received, held item
-        ("Route2_House", (7, 3), "ABRA", "MR_MIME", None),
-        ("UndergroundPath_NorthEntrance", (5, 7), "NIDORAN_M", "NIDORAN_F", "TINY_MUSHROOM"),
-        ("CeruleanCity_House3", (2, 3), "POLIWHIRL", "JYNX", "FAB_MAIL"),
-        ("CinnabarIsland_PokemonLab_Lounge", (4, 7), "RAICHU", "ELECTRODE", None),
-        ("CinnabarIsland_PokemonLab_Lounge", (10, 6), "VENONAT", "TANGELA", "STARDUST"),
-        ("Route18_EastEntrance_2F", (5, 4), "GOLDUCK", "LICKITUNG", None),
-        ("Route11_EastEntrance_2F", (7, 4), "NIDORINO", "NIDORINA", None),
-        ("VermilionCity_House2", (4, 5), "SPEAROW", "FARFETCHD", "STICK"),
+        # map, player tile, wanted, received, held item, wandering trader
+        ("Route2_House", (7, 3), "ABRA", "MR_MIME", None, None),
+        ("UndergroundPath_NorthEntrance", (5, 7), "NIDORAN_M", "NIDORAN_F", "TINY_MUSHROOM", None),
+        ("CeruleanCity_House3", (2, 3), "POLIWHIRL", "JYNX", "FAB_MAIL", None),
+        ("CinnabarIsland_PokemonLab_Lounge", (4, 7), "RAICHU", "ELECTRODE", None, None),
+        ("CinnabarIsland_PokemonLab_Lounge", (10, 6), "VENONAT", "TANGELA", "STARDUST", None),
+        ("Route18_EastEntrance_2F", (5, 4), "GOLDUCK", "LICKITUNG", None, None),
+        # Turner walks his gate house (`MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT`,
+        # range x2 y1 — `Route11_EastEntrance_2F/events.json`), so the tile
+        # below him is only the *first* guess: the drive re-finds him below.
+        ("Route11_EastEntrance_2F", (7, 4), "NIDORINO", "NIDORINA", None,
+         "Route11_EastEntrance_2F_EventScript_Turner"),
+        ("VermilionCity_House2", (4, 5), "SPEAROW", "FARFETCHD", "STICK", None),
     ]
-    for map_name, (x, y), want, get, held in trades:
+    for map_name, (x, y), want, get, held, rover in trades:
         g = s.g
         # The whole party is replaced per trade: the trader only offers when the
         # mon it wants is aboard, and the drive below takes the lead.
@@ -331,6 +335,21 @@ def ingame_trades(s):
         g.step(20)
         g.wait("control_ready", 300, must=False)
         g.face("up")
+
+        def stand_below_the_trader():
+            """A wandering trader is wherever its own draws took it (the ROM
+            wanders it too): stand on the tile below its live position."""
+            nonlocal x, y
+            if rover is None:
+                return
+            live = next((n for n in g.d.npcs() if n.get("script") == rover), None)
+            if live and (live["x"], live["y"] + 1) != (x, y):
+                x, y = live["x"], live["y"] + 1
+                g.cmd(cmd="warp", map=map_name, x=x, y=y)
+                g.step(10)
+                g.wait("control_ready", 300, must=False)
+                g.face("up")  # the warp drops the facing with the old tile
+
         for _ in range(400):
             st = g.st()
             if any(m["sp"] == get for m in st["party"]):
@@ -347,6 +366,7 @@ def ingame_trades(s):
                 g.step(10)
                 continue
             if st["mode"] == "overworld" and not st.get("locked"):
+                stand_below_the_trader()
                 g.tap("a")
                 g.step(10)
                 continue
