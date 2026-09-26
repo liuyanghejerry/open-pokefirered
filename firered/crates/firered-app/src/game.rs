@@ -2440,6 +2440,13 @@ struct Npc {
     /// Walk-rhythm leg parity (SetStepAnimHandleAlternation, same rule as the
     /// player): toggles per completed step so chained walks alternate legs.
     walk_parity: bool,
+    /// A refused walking-loop step is `GetWalkInPlaceNormalMovementAction`'s
+    /// step on the spot (`InitMoveInPlace`, src/event_object_movement.c:
+    /// 6133-6157): these are the frames the sprite steps in place for, with
+    /// [`Npc::cooldown`] counting the beat down. False for every other dock —
+    /// a wanderer's refusal is a fresh `gMovementDelaysMedium` draw
+    /// (`MovementType_WanderAround_Step4`, :2741-2748).
+    walk_in_place: bool,
     /// A scripted `applymovement` step is in flight (`NpcTakeStep`): the
     /// object wears the step frames while its task walks it. Kept apart from
     /// [`Npc::walking_to`] so the wander AI does not drive the same tile.
@@ -29624,6 +29631,7 @@ money: 3000,
                 // `seed_first_docks` runs once this list is on the field.
                 cooldown: 0,
                 walk_parity: false,
+                walk_in_place: false,
                 script_step: false,
                 jump_z: 0,
                 back_forth_leg: None,
@@ -31567,6 +31575,15 @@ money: 3000,
                 let last_dock_frame = npc.movement.rom_movement_delay() && npc.cooldown == 1;
                 if !last_dock_frame && encounter.is_none() {
                     npc.cooldown -= 1;
+                    if npc.walk_in_place && npc.cooldown == 0 {
+                        // The refused step's own beat is spent, and it was a
+                        // step's worth of the walk anim: the alternation moves
+                        // on with it, so the next beat (or walk) leads with the
+                        // other leg (`SetStepAnimHandleAlternation`, :4747-4764,
+                        // advances the anim command index the same way a
+                        // completed step does).
+                        npc.walk_parity = !npc.walk_parity;
+                    }
                     continue;
                 }
             }
@@ -31728,6 +31745,7 @@ money: 3000,
                     // A walk from standing always leads with the same leg (the
                     // decomp's face anim resets the anim command index).
                     npc.walk_parity = false;
+                    npc.walk_in_place = false;
                     break;
                 }
                 if !in_range && !redone && !wanderer {
@@ -31767,9 +31785,12 @@ money: 3000,
                     // `GetWalkInPlaceNormalMovementAction` (:3884, :3928): a
                     // sixteen-frame step on the spot (`walk_in_place_*_normal`
                     // is the same sixteen frames, src/field_player_avatar.c:
-                    // 1434), the leg left where it was.
+                    // 1434), the leg left where it was — and the sprite plays
+                    // it (`InitMoveInPlace`'s seek, :6133-6140), which is what
+                    // `npc_frame` reads this flag for.
                     npc.set_facing(dir);
                     npc.cooldown = PLAYER_WALK_IN_PLACE_FRAMES;
+                    npc.walk_in_place = true;
                 }
                 break;
             }
@@ -32480,6 +32501,19 @@ money: 3000,
             // A scripted `applymovement` step (`NpcTakeStep`) wears the step
             // frames for the whole tile.
             return (step, hflip);
+        }
+        // A refused walking-loop step is `InitMoveInPlace`'s step on the spot
+        // (:6133-6157): the walk anim, unpaused, from the leg the alternation
+        // would use next — the same [step][still] halves a walking step draws,
+        // its "distance" being the frames the beat still owes
+        // (`MovementAction_WalkInPlace_Step1`, :6142-6151, pauses the sprite
+        // once they run out).
+        // (Only the walking loops can be refused into this beat: a leftover flag
+        // — a script changed the type mid-beat — must not dress another
+        // family's dock.)
+        if npc.walk_in_place && !npc.movement.rom_movement_delay() && npc.cooldown > 0 {
+            let half = PLAYER_WALK_IN_PLACE_FRAMES / 2;
+            return ((npc.cooldown >= half).then_some(step).unwrap_or(idle), hflip);
         }
         match npc.walking_to {
             None => (idle, hflip),
@@ -67838,7 +67872,13 @@ mod tests {
         // The player's own body is one of `GetCollisionAtCoords`' refusals
         // (:4841-4842): stand on the tile the next leg wants and the object
         // rests in place for sixteen frames, facing the refused way, its leg
-        // unchanged. (Wait for the step in flight to land first.)
+        // unchanged — *stepping on the spot*: the refusal is
+        // `GetWalkInPlaceNormalMovementAction` (:3884), which is
+        // `InitMoveInPlace`'s step on the spot (:6133-6157): the walk anim,
+        // unpaused, from the leg the alternation would use next — [step][still]
+        // halves like a walking step — until the sixteen frames run out
+        // (`MovementAction_WalkInPlace_Step1` pauses the sprite there,
+        // :6142-6151). (Wait for the step in flight to land first.)
         while g.npcs[chad].walking_to.is_some() {
             idle_frames(&mut g, 1);
         }
@@ -67854,9 +67894,24 @@ mod tests {
         // the thing under test rather than the "!" ritual.)
         g.party.clear();
         g.teleport(held.0 + dx, held.1 + dy);
-        idle_frames(&mut g, 20);
+        // Two whole beats of drawn frames: he had just finished a step, so the
+        // beat he is refused into takes the *other* leg (Down's 4 = walk_b; its
+        // still is 0 and its legs are 3/4, `facing_frames`) — the parity the
+        // arrival left — and the beat spends that parity, so the second one
+        // takes 3 (`SetStepAnimHandleAlternation`, :4747-4764). Each beat reads
+        // [step 9][still 8], the shape a walking step has here (the assignment
+        // frame counts into the step half).
+        let mut drawn: Vec<usize> = Vec::new();
+        for _ in 0..34 {
+            idle_frames(&mut g, 1);
+            drawn.push(g.npc_frame(&g.npcs[chad]).0);
+        }
         assert_eq!(g.npcs[chad].tile(), held, "a refused leg does not move him");
         assert_eq!(g.npcs[chad].facing, leg, "and the leg stays the one it was");
+        assert_eq!(&drawn[0..9], &[4; 9], "stepping on the spot with walk_b");
+        assert_eq!(&drawn[9..17], &[0; 8], "then standing on his still frame");
+        assert_eq!(&drawn[17..26], &[3; 9], "the next beat takes the other leg");
+        assert_eq!(&drawn[26..34], &[0; 8], "and rests on the still again");
         // …and he walks on, same leg, once the tile is free again.
         g.teleport(15, 8);
         for _ in 0..80 {
