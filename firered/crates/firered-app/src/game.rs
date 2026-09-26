@@ -2493,14 +2493,27 @@ enum RunFollow {
     SouthWestEast,
 }
 
+/// `gStandardDirections` (data/object_events/movement_type_func_tables.h:183):
+/// the four facings LOOK_AROUND's Step4 and `MOVEMENT_TYPE_WANDER_AROUND`'s
+/// Step4 draw from (`directions[Random() & 3]`, src/event_object_movement.c:
+/// 3061 and :2740).
+const STANDARD_DIRECTIONS: [Direction; 4] =
+    [Direction::Down, Direction::Up, Direction::Left, Direction::Right];
+/// `gUpAndDownDirections` (:217): `MOVEMENT_TYPE_WANDER_UP_AND_DOWN`'s and
+/// `FACE_DOWN_AND_UP`'s own pair (`directions[Random() & 1]`, :3113 / :3278).
+const UP_AND_DOWN_DIRECTIONS: [Direction; 2] = [Direction::Down, Direction::Up];
+/// `gLeftAndRightDirections` (:229): `MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT`'s
+/// and `FACE_LEFT_AND_RIGHT`'s own pair (:3182 / :3330).
+const LEFT_AND_RIGHT_DIRECTIONS: [Direction; 2] = [Direction::Left, Direction::Right];
+
 /// One `MOVEMENT_TYPE_FACE_*_AND_*` type's own tables (src/event_object_movement.c:
 /// 3232-3751): the object stands still, turns to a facing from the type's
 /// table and docks for the type's delay table, all drawn with `Random()`
 /// (`MovementType_FaceDownAndUp_Step2/Step4`, :3248-3267).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct FaceSpec {
-    /// `gUpAndDownDirections` & co. (data/object_events/movement_type_func_tables.h:
-    /// 217-333): Step4 draws `directions[Random() & 1]` for a pair and
+    /// One of the ROM's `g*Directions` tables (data/object_events/movement_type_func_tables.h:
+    /// 183-333): Step4 draws `directions[Random() & 1]` for a pair and
     /// `directions[Random() & 3]` for a trio, so the trio tables' repeated
     /// facing carries twice the weight (`gDownUpAndLeftDirections` is
     /// `{N, S, W, S}` — south on two of four indices).
@@ -2516,13 +2529,13 @@ struct FaceSpec {
 
 /// `MOVEMENT_TYPE_FACE_DOWN_AND_UP` (`:3232-3282`).
 const FACE_DOWN_AND_UP: FaceSpec = FaceSpec {
-    table: &[Direction::Down, Direction::Up],
+    table: &UP_AND_DOWN_DIRECTIONS,
     mask: RunFollow::NorthSouth,
     short_dock: false,
 };
 /// `MOVEMENT_TYPE_FACE_LEFT_AND_RIGHT` (`:3284-3334`).
 const FACE_LEFT_AND_RIGHT: FaceSpec = FaceSpec {
-    table: &[Direction::Left, Direction::Right],
+    table: &LEFT_AND_RIGHT_DIRECTIONS,
     mask: RunFollow::EastWest,
     short_dock: false,
 };
@@ -2584,8 +2597,18 @@ enum NpcMovement {
     /// `gMovementDelaysMedium[Random() & 3]` frames for the dock after it —
     /// off the objects' own stream (`FireRedGame::npc_rng`).
     LookAround,
+    /// The wander trio (`MOVEMENT_TYPE_WANDER_AROUND`, `…_UP_AND_DOWN`,
+    /// `…_LEFT_AND_RIGHT`, src/event_object_movement.c:2696-2768, :3068-3204):
+    /// stand still, dock `gMovementDelaysMedium[Random() & 3]` frames (`:2716`,
+    /// `:3090`, `:3159`), draw a direction from the type's own table (`:2740`,
+    /// `:3113`, `:3182`), then walk it one tile at `MOVE_SPEED_NORMAL` — or, if
+    /// `GetCollisionInDirection` refuses it (`:2741`), face it and Step1/2 of
+    /// the next cycle draw a fresh dock. Both draws come off the objects' own
+    /// stream (`FireRedGame::npc_rng`).
     WanderAround,
+    /// `MOVEMENT_TYPE_WANDER_{UP_AND_DOWN,DOWN_AND_UP}` — the vertical pair.
     WanderVertical,
+    /// `MOVEMENT_TYPE_WANDER_{LEFT_AND_RIGHT,RIGHT_AND_LEFT}` — the horizontal pair.
     WanderHorizontal,
     /// Stand still, turning to a facing drawn from the type's own table
     /// (`MOVEMENT_TYPE_FACE_*_AND_*`, src/event_object_movement.c:3232-3751):
@@ -2618,9 +2641,25 @@ impl NpcMovement {
     fn parse(t: &str) -> (Self, Direction) {
         match t {
             "MOVEMENT_TYPE_LOOK_AROUND" => (NpcMovement::LookAround, Direction::Down),
-            "MOVEMENT_TYPE_WANDER_AROUND" => (NpcMovement::WanderAround, Direction::Down),
-            "MOVEMENT_TYPE_WANDER_UP_AND_DOWN" => (NpcMovement::WanderVertical, Direction::Down),
-            "MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT" => (NpcMovement::WanderHorizontal, Direction::Down),
+            // The wander trio and its axis pairs: each type's own initial
+            // facing is the ROM's (`gInitialMovementTypeFacingDirections`,
+            // :362-366 — up-and-down starts north, left-and-right west, and
+            // their `…_DOWN_AND_UP` / `…_RIGHT_AND_LEFT` mirrors the opposite).
+            // `…_SLOWER` is the same cycle with a half-speed step
+            // (`MovementType_WanderAround_Step5Slower`, :2754) — the port's NPC
+            // walk has one speed (MOVE_SPEED_NORMAL), so it walks this one
+            // normally rather than not at all.
+            "MOVEMENT_TYPE_WANDER_AROUND" | "MOVEMENT_TYPE_WANDER_AROUND_SLOWER" => {
+                (NpcMovement::WanderAround, Direction::Down)
+            }
+            "MOVEMENT_TYPE_WANDER_UP_AND_DOWN" => (NpcMovement::WanderVertical, Direction::Up),
+            "MOVEMENT_TYPE_WANDER_DOWN_AND_UP" => (NpcMovement::WanderVertical, Direction::Down),
+            "MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT" => {
+                (NpcMovement::WanderHorizontal, Direction::Left)
+            }
+            "MOVEMENT_TYPE_WANDER_RIGHT_AND_LEFT" => {
+                (NpcMovement::WanderHorizontal, Direction::Right)
+            }
             "MOVEMENT_TYPE_FACE_UP" => (NpcMovement::Fixed, Direction::Up),
             "MOVEMENT_TYPE_FACE_LEFT" => (NpcMovement::Fixed, Direction::Left),
             "MOVEMENT_TYPE_FACE_RIGHT" => (NpcMovement::Fixed, Direction::Right),
@@ -2733,13 +2772,20 @@ impl NpcMovement {
 
     /// The types whose cooldown is a `SetMovementDelay` dock the ROM counts
     /// down with `WaitForMovementDelay` (src/event_object_movement.c:9154-9167)
-    /// — LOOK_AROUND, the `FACE_*_AND_*` family and the `Rotate*` pair. The
-    /// wander family's cooldown is the port's own pacing (its values are the
-    /// port's), so it keeps its own arithmetic.
+    /// — LOOK_AROUND, the `FACE_*_AND_*` family, the `Rotate*` pair and the
+    /// wander trio. The back-and-forth and walk-sequence loops
+    /// (`MovementType_WalkBackAndForth` / `WalkSequence`, :3842-3950) have no
+    /// dock at all: they walk from step to step, so the port's own pause there
+    /// is a different shape and keeps its own arithmetic.
     fn rom_movement_delay(self) -> bool {
         matches!(
             self,
-            NpcMovement::LookAround | NpcMovement::FaceAnd(_) | NpcMovement::Rotate { .. }
+            NpcMovement::LookAround
+                | NpcMovement::FaceAnd(_)
+                | NpcMovement::Rotate { .. }
+                | NpcMovement::WanderAround
+                | NpcMovement::WanderVertical
+                | NpcMovement::WanderHorizontal
         )
     }
 
@@ -31097,14 +31143,9 @@ money: 3000,
         }
     }
 
-    /// `gStandardDirections` (data/object_events/movement_type_func_tables.h:
-    /// 183): the facings a `MovementType_LookAround` object draws its next pose
-    /// from.
-    const LOOK_AROUND_DIRECTIONS: [Direction; 4] =
-        [Direction::Down, Direction::Up, Direction::Left, Direction::Right];
     /// `gMovementDelaysMedium` (src/event_object_movement.c:679): the dock
-    /// LOOK_AROUND and the two axis pairs of `MOVEMENT_TYPE_FACE_*_AND_*` wait
-    /// between two turns — 32/64/96/128 frames.
+    /// LOOK_AROUND, the two axis pairs of `MOVEMENT_TYPE_FACE_*_AND_*` and the
+    /// wander trio wait between two turns — 32/64/96/128 frames.
     const DELAYS_MEDIUM: [u32; 4] = [32, 64, 96, 128];
     /// `gMovementDelaysShort` (:681): the diagonals' and trios' own dock —
     /// 32/48/64/80 frames.
@@ -31323,12 +31364,6 @@ money: 3000,
                 npc.obstacle = Some(((t + 1).min(done), pic));
             }
         }
-        // The wander AI's clock: a counter that always moves (the ROM rolls a
-        // random direction — the port keeps it deterministic, but a direction
-        // drawn from the *cooldown* alone deadlocks, because a refused step
-        // leaves the cooldown at zero and the same blocked direction is picked
-        // forever).
-        let clock = (self.play_frames / 8) as u32;
         let mut moves: Vec<(usize, f32, f32, Direction)> = Vec::new();
         let occupied: Vec<(i32, i32)> = self
             .npcs
@@ -31337,6 +31372,13 @@ money: 3000,
             .collect();
 
         for (i, npc) in self.npcs.iter_mut().enumerate() {
+            // The wander trio's own moves are paced by the ROM's draws (a
+            // `gMovementDelaysMedium` dock, and a direction from its own
+            // table); the walking loops keep the port's arithmetic.
+            let wanderer = matches!(
+                npc.movement,
+                NpcMovement::WanderAround | NpcMovement::WanderVertical | NpcMovement::WanderHorizontal
+            );
             // Active walk: advance toward the target tile at MOVE_SPEED_NORMAL
             // (1px/frame, 16 frames per metatile — decomp NPCs walk like the
             // player; M266 alignment).
@@ -31362,7 +31404,15 @@ money: 3000,
                 }
                 if arrived {
                     npc.walking_to = None;
-                    npc.cooldown = 24 + ((i * 11) as u32) % 48; // short pause on arrival
+                    // `MovementType_WanderAround_Step2` (:2708-2718): the walk
+                    // that just finished sends Step1/2 round again, which dock
+                    // `gMovementDelaysMedium[Random() & 3]` frames before the
+                    // next direction is drawn (`SetMovementDelay`, :2716).
+                    npc.cooldown = if wanderer {
+                        Self::DELAYS_MEDIUM[self.npc_rng.next(4) as usize]
+                    } else {
+                        24 + ((i * 11) as u32) % 48 // short pause on arrival
+                    };
                     npc.px = x;
                     npc.py = y;
                     npc.walk_parity = !npc.walk_parity; // chained walks alternate legs
@@ -31411,16 +31461,23 @@ money: 3000,
                 }
             }
             let dir = match npc.movement {
-                // Directed moves choose a random direction (deterministic from
-                // home coords + a frame counter so tests are stable).
+                // `MovementType_WanderAround_Step4` (:2735-2748) and the axis
+                // pairs (:3108-3120, :3177-3189) draw the direction from the
+                // type's own table — `directions[Random() & 3]` over
+                // `gStandardDirections`, `& 1` over the pair — off the
+                // objects' own stream (`npc_rng`).
                 NpcMovement::WanderAround => {
-                    let k = (clock + npc.cooldown + i as u32 * 37) % 4;
-                    [Direction::Down, Direction::Up, Direction::Left, Direction::Right][k as usize]
+                    let k = self.npc_rng.next(4) as usize;
+                    STANDARD_DIRECTIONS[k]
                 }
-                NpcMovement::WanderVertical if (i as u32 + 1) % 2 == 0 => Direction::Up,
-                NpcMovement::WanderVertical => Direction::Down,
-                NpcMovement::WanderHorizontal if (i as u32 + 1) % 2 == 0 => Direction::Left,
-                NpcMovement::WanderHorizontal => Direction::Right,
+                NpcMovement::WanderVertical => {
+                    let k = self.npc_rng.next(2) as usize;
+                    UP_AND_DOWN_DIRECTIONS[k]
+                }
+                NpcMovement::WanderHorizontal => {
+                    let k = self.npc_rng.next(2) as usize;
+                    LEFT_AND_RIGHT_DIRECTIONS[k]
+                }
                 // `MovementType_LookAround` (src/event_object_movement.c:
                 // 3017-3066): Step4 turns the object to
                 // `directions[Random() & 3]` over `gStandardDirections`
@@ -31442,7 +31499,7 @@ money: 3000,
                         Some(d) => npc.set_facing(d),
                         None => {
                             let k = self.npc_rng.next(4) as usize;
-                            npc.set_facing(Self::LOOK_AROUND_DIRECTIONS[k]);
+                            npc.set_facing(STANDARD_DIRECTIONS[k]);
                         }
                     }
                     // Step2's own draw, waited out by `WaitForMovementDelay`.
@@ -31548,22 +31605,31 @@ money: 3000,
             };
             let (hx, hy) = (npc.home.0, npc.home.1);
             let (tx, ty) = (npc.tile().0 + dx, npc.tile().1 + dy);
-            // Route sequences define their own loop; range limits skipped.
-            if npc.movement != NpcMovement::Route {
-            // Range limit (0 range = fixed).
+            // Range limit (0 range = fixed) — `IsCoordOutsideObjectEventMovementRange`
+            // is one of `GetCollisionAtCoords`' own refusals (:4833). Route
+            // sequences define their own loop; range limits skipped.
             let limit = |pos: i32, home: i32, r: i32| r == 0 || (pos - home).abs() <= r;
-            if !limit(tx, hx, npc.range.0) || !limit(ty, hy, npc.range.1) {
-                npc.cooldown = 16 + (i as u32 * 29) % 32;
-                continue;
-            }
-            }
-            if self.map.is_blocked(tx, ty) || (tx, ty) == (ptx, pty) {
-                npc.cooldown = 16 + (i as u32 * 29) % 32;
-                continue;
-            }
-            if occupied.contains(&(tx, ty)) {
-
-                npc.cooldown = 16 + (i as u32 * 29) % 32;
+            let in_range = npc.movement == NpcMovement::Route
+                || (limit(tx, hx, npc.range.0) && limit(ty, hy, npc.range.1));
+            let blocked = !in_range
+                || self.map.is_blocked(tx, ty)
+                || (tx, ty) == (ptx, pty)
+                || occupied.contains(&(tx, ty));
+            if blocked {
+                if wanderer {
+                    // `MovementType_WanderAround_Step4` (:2735-2748) has
+                    // already faced the drawn direction and sends the object
+                    // back to Step1 on a refusal: the walk loop draws the
+                    // *next* dock right there (`SetMovementDelay`, :2716) —
+                    // one frame's turn, no step. The frame is stored short by
+                    // one, because Step3's first `WaitForMovementDelay`
+                    // decrement shares that same frame (:2708-2729) and the
+                    // countdown block above has already run for it.
+                    npc.set_facing(dir);
+                    npc.cooldown = Self::DELAYS_MEDIUM[self.npc_rng.next(4) as usize] - 1;
+                } else {
+                    npc.cooldown = 16 + (i as u32 * 29) % 32;
+                }
                 continue;
             }
             npc.set_facing(dir);
@@ -38490,7 +38556,11 @@ mod tests {
     /// Trainer wins pay money: 4 * lastMonLevel * classMoneyMult.
     #[test]
     fn trainer_win_pays_money() {
-        let mut g = game_on("Route3", 40, 12);
+        // Route 3's ROBIN wanders `MOVEMENT_TYPE_WANDER_UP_AND_DOWN`, whose own
+        // initial facing is north (`gInitialMovementTypeFacingDirections`,
+        // src/event_object_movement.c:363): the player stands above him, one
+        // tile inside his sight 3 ray.
+        let mut g = game_on("Route3", 40, 10);
         press(&mut g, GbButton::A);
         assert!(g.battle.is_some());
         let b = g.battle.as_ref().unwrap();
@@ -66932,23 +67002,32 @@ mod tests {
     #[test]
     fn look_around_objects_turn_on_their_own_stream() {
         // The Pokémon Center's boy at (4, 7) — `MOVEMENT_TYPE_LOOK_AROUND`,
-        // data/maps/ViridianCity_PokemonCenter_1F/map.json — is the map's only
-        // look-around object, so the stream's first two draws are his.
+        // data/maps/ViridianCity_PokemonCenter_1F/map.json. (The lobby's
+        // YOUNGSTER at (2, 3) wanders on the same map and draws from the same
+        // stream — `MovementType_WanderAround_Step2/4`, :2716/:2740 — so the
+        // two values below are read against the stream as it stands on the
+        // boy's own turn frame, not against the map's first draws.)
         let mut g = game_on("ViridianCity_PokemonCenter_1F", 11, 2);
         let boy = g.npcs.iter().position(|n| n.tile() == (4, 7)).expect("the lobby's boy");
         let shared_before = g.rng.calls();
-        // The two draws the turn spends, `Random()`'s own LCG
-        // (src/random.c: state * 0x41C64E6D + 0x6073, high half): Step4's
-        // facing, then Step2's dock.
-        let s1 = g.npc_rng.state().wrapping_mul(0x41C6_4E6D).wrapping_add(0x6073);
-        let s2 = s1.wrapping_mul(0x41C6_4E6D).wrapping_add(0x6073);
-        let want_facing = FireRedGame::LOOK_AROUND_DIRECTIONS[((s1 >> 16) % 4) as usize];
-        let want_dock = FireRedGame::DELAYS_MEDIUM[((s2 >> 16) % 4) as usize];
         // The spawn cooldown is `(x * 7 + y * 13) % 24 + 4` = 27 frames here:
         // 26 frames of counting down and the boy's own first turn on the 27th —
         // the frame the counter reaches zero, the date
         // `WaitForMovementDelay`'s decrement-then-test gives it (:9159-9167).
-        idle_frames(&mut g, 27);
+        let mut input = InputState::new();
+        let mut s0 = g.npc_rng.state();
+        for _ in 1..=27 {
+            input.begin_frame();
+            s0 = g.npc_rng.state();
+            g.update(&input);
+        }
+        // The two draws that turn spends, `Random()`'s own LCG
+        // (src/random.c: state * 0x41C64E6D + 0x6073, high half): Step4's
+        // facing, then Step2's dock.
+        let s1 = rand_step(s0);
+        let s2 = rand_step(s1);
+        let want_facing = STANDARD_DIRECTIONS[((s1 >> 16) % 4) as usize];
+        let want_dock = FireRedGame::DELAYS_MEDIUM[((s2 >> 16) % 4) as usize];
         assert_eq!(g.npcs[boy].facing, want_facing, "the drawn facing (Step4)");
         assert_eq!(g.npcs[boy].cooldown, want_dock, "the drawn dock (Step2)");
         assert_eq!(g.rng.calls(), shared_before, "the draw is off the shared stream");
@@ -67052,7 +67131,6 @@ mod tests {
         let mut w = game_on("Route10", 4, 59);
         w.running_shoes = true;
         let carol_w = npc_at(&w, (7, 60));
-        let t0 = w.npc_rng.state();
         let mut walk = InputState::new();
         walk.press(GbButton::Right);
         let mut walk_turn = None;
@@ -67060,23 +67138,24 @@ mod tests {
             walk.begin_frame();
             let seen = w.actor.tile();
             let owed = w.npcs[carol_w].cooldown;
+            let before = w.npc_rng.state();
             w.update(&walk);
             if w.npcs[carol_w].cooldown > owed {
-                walk_turn = Some((frame, seen, owed));
+                walk_turn = Some((frame, seen, owed, before));
                 break;
             }
         }
-        let (frame, seen, owed) = walk_turn.expect("Carol's turn");
+        let (frame, seen, owed, t0) = walk_turn.expect("Carol's turn");
         assert!(!w.actor.is_running(), "walking, not dashing");
         assert_eq!(frame, 17, "the dock's own expiry frame");
         assert_eq!(owed, 1, "its last frame, not the box test");
         assert_eq!(seen, (5, 59), "inside the box when the dock ran out");
 
-        let d1 = t0.wrapping_mul(0x41C6_4E6D).wrapping_add(0x6073);
-        let d2 = d1.wrapping_mul(0x41C6_4E6D).wrapping_add(0x6073);
+        let d1 = rand_step(t0); // Step4's facing
+        let d2 = rand_step(d1); // Step2's dock
         assert_eq!(
             w.npcs[carol_w].facing,
-            FireRedGame::LOOK_AROUND_DIRECTIONS[((d1 >> 16) % 4) as usize],
+            STANDARD_DIRECTIONS[((d1 >> 16) % 4) as usize],
             "the drawn facing (Step4)"
         );
         assert_eq!(
@@ -67084,7 +67163,6 @@ mod tests {
             FireRedGame::DELAYS_MEDIUM[((d2 >> 16) % 4) as usize],
             "the drawn dock (Step2)"
         );
-        assert_eq!(w.npc_rng.state(), d2, "both draws ran");
     }
 
     /// The same Step3 wake from the other side: the runner is *outside* the box
@@ -67262,7 +67340,10 @@ mod tests {
             FireRedGame::DELAYS_SHORT[((d2 >> 16) % 4) as usize],
             "the drawn dock"
         );
-        assert_eq!(w.npc_rng.state(), d2, "exactly the two draws");
+        // (The stream's own end state is not asserted: the map's own wanderers
+        // draw from it too — `MovementType_Wander*_Step2/4` — so a frame can
+        // spend more than this object's two draws. The values above are read
+        // from the frame's snapshot, which is what pins them to Step4/Step2.)
         // The dock now *holds*: twenty more frames and the facing is the same
         // (the old port flipped it every frame).
         let held = w.npcs[dillon].facing;
@@ -67299,7 +67380,135 @@ mod tests {
             FireRedGame::DELAYS_SHORT[((d2 >> 16) % 4) as usize],
             "the drawn dock"
         );
-        assert_eq!(t.npc_rng.state(), d2, "exactly the two draws");
+        // (The stream's end state is not asserted — the map's own wanderers
+        // draw from it too; see the Dillon scene above.)
+    }
+
+    /// `MOVEMENT_TYPE_WANDER_AROUND` (src/event_object_movement.c:2696-2768):
+    /// Step2 docks `gMovementDelaysMedium[Random() & 3]` frames (:2716), Step4
+    /// draws a facing from `gStandardDirections[Random() & 3]` (:2740) — or
+    /// from the type's own pair for the axis wanderers (:3113, :3182) — and
+    /// faces it, Step5/6 walk it; when `GetCollisionInDirection` refuses the
+    /// step (:2741) the object goes straight back to Step1, which draws the
+    /// *next* dock there and then. All of it comes off the objects' own stream
+    /// (`npc_rng`), where the port used to fake both values from a clock and an
+    /// object index.
+    #[test]
+    fn wander_around_draws_its_direction_and_dock() {
+        // Pallet Town's SIGN_LADY: (3, 10), range x1 y4, spawn dock
+        // `(3 * 7 + 10 * 13) % 24 + 4` = 11 frames (the frame the counter
+        // reaches its last owed value — `WaitForMovementDelay`, :9159-9167).
+        // The map's other wanderer (the FAT_MAN, dock 20) draws nothing before
+        // her.
+        let mut g = game_on("PalletTown", 10, 12);
+        let lady = npc_at(&g, (3, 10));
+        let mut input = InputState::new();
+        let mut s0 = g.npc_rng.state();
+        for _ in 1..=11 {
+            input.begin_frame();
+            s0 = g.npc_rng.state();
+            g.update(&input);
+        }
+        let d1 = rand_step(s0); // Step4's facing draw
+        let d2 = rand_step(d1); // the fresh dock, when the step is refused
+        let dir = STANDARD_DIRECTIONS[((d1 >> 16) % 4) as usize];
+        assert_eq!(g.npcs[lady].facing, dir, "the drawn direction (Step4)");
+        if g.npcs[lady].walking_to.is_some() {
+            // Free: Step5/6 walk it, and the *arrival* draws the next dock
+            // (`MovementType_WanderAround_Step2` round again, :2716).
+            assert_eq!(g.npcs[lady].cooldown, 0, "walking — nothing docked yet");
+            let mut s = g.npc_rng.state();
+            for _ in 12..=27 {
+                input.begin_frame();
+                s = g.npc_rng.state();
+                g.update(&input);
+            }
+            let (dx, dy) = match dir {
+                Direction::Down => (0, 1),
+                Direction::Up => (0, -1),
+                Direction::Left => (-1, 0),
+                Direction::Right => (1, 0),
+            };
+            assert_eq!(g.npcs[lady].tile(), (3 + dx, 10 + dy), "the drawn tile");
+            // The arrival's draw is `d`, and the very same frame already spends
+            // one frame of it: Step2 returns TRUE for the wander family, so
+            // Step3's first `WaitForMovementDelay` decrement lands there
+            // (:2708-2729) — `d - 1` is what the counter holds now.
+            assert_eq!(
+                g.npcs[lady].cooldown + 1,
+                FireRedGame::DELAYS_MEDIUM[((rand_step(s) >> 16) % 4) as usize],
+                "the arrival's own dock draw"
+            );
+        } else {
+            // Refused: Step4 already faced it, Step1/2 of the next cycle draw a
+            // fresh dock in the same frame — stored a frame short, for the
+            // `WaitForMovementDelay` decrement that shares it.
+            assert_eq!(
+                g.npcs[lady].cooldown + 1,
+                FireRedGame::DELAYS_MEDIUM[((d2 >> 16) % 4) as usize],
+                "the refused step's fresh dock"
+            );
+        }
+
+        // …and the shape holds over the long run: every later pick draws its
+        // direction, and a refused one draws its fresh dock in that same frame
+        // (`GetCollisionInDirection`, :2741). She is first in the map's object
+        // list, so nothing else's draws can precede hers inside a frame.
+        let mut picks = 0;
+        let mut refused = 0;
+        for _ in 12..=1200 {
+            input.begin_frame();
+            let before = g.npc_rng.state();
+            let owed = g.npcs[lady].cooldown;
+            g.update(&input);
+            if owed != 1 || g.npcs[lady].cooldown == 1 {
+                continue; // not a pick frame
+            }
+            picks += 1;
+            let d1 = rand_step(before);
+            assert_eq!(
+                g.npcs[lady].facing,
+                STANDARD_DIRECTIONS[((d1 >> 16) % 4) as usize],
+                "every pick draws its direction"
+            );
+            if g.npcs[lady].walking_to.is_none() {
+                refused += 1;
+                assert_eq!(
+                    g.npcs[lady].cooldown + 1,
+                    FireRedGame::DELAYS_MEDIUM[((rand_step(d1) >> 16) % 4) as usize],
+                    "a refused step's fresh dock"
+                );
+            }
+        }
+        assert!(picks >= 5, "she keeps wandering: {picks} picks");
+        assert!(refused >= 1, "…and the range refuses some of them: {refused}");
+
+        // The lab's AIDE3 — `MOVEMENT_TYPE_WANDER_UP_AND_DOWN`, (2, 10), spawn
+        // dock `(2 * 7 + 10 * 13) % 24 + 4` = 4 — starts on the ROM's own
+        // initial facing, north (:363), and draws the vertical pair
+        // `gUpAndDownDirections[Random() & 1]` (:3113).
+        let mut l = game_on("PalletTown_ProfessorOaksLab", 6, 7);
+        let aide = npc_at(&l, (2, 10));
+        assert_eq!(l.npcs[aide].facing, Direction::Up, "the table's own start");
+        let mut lin = InputState::new();
+        let mut s0 = l.npc_rng.state();
+        for _ in 1..=4 {
+            lin.begin_frame();
+            s0 = l.npc_rng.state();
+            l.update(&lin);
+        }
+        assert_eq!(
+            l.npcs[aide].facing,
+            UP_AND_DOWN_DIRECTIONS[((rand_step(s0) >> 16) % 2) as usize],
+            "the drawn direction (`directions[Random() & 1]`)"
+        );
+        // …and its dock is the Medium table's draw, not the port's old pause.
+        assert!(
+            FireRedGame::DELAYS_MEDIUM.contains(&l.npcs[aide].cooldown)
+                || l.npcs[aide].walking_to.is_some(),
+            "a drawn dock or the walk it refused: {}",
+            l.npcs[aide].cooldown
+        );
     }
 
     /// `MOVEMENT_TYPE_ROTATE_COUNTERCLOCKWISE` is a *cycle*, not a draw
