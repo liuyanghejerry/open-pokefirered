@@ -133,6 +133,21 @@ Scenes (stable, NPC-free):
       `field_grass` drive in `rust_scenes`); the two engines' flower clocks are
       docked by `SCENE_GRASS_ROM_WAIT`/`SCENE_GRASS_SETTLE` (docs/regression-
       m996).
+  field_bump  the wall-bump's own legs (M999): the bedroom, the player at (6,7)
+      facing south with the NES's sign tile two north of it, the pad held
+      north — the turn beat (`WALK_IN_PLACE_FAST`, leg B), the step into the
+      wall's neighbour (leg A) and then two `WALK_IN_PLACE_SLOW` beats, the
+      first on leg B and the second on leg A: the leg *carried across* the
+      beats is what M998 changed, and it lives here on pixels. Seventy-three
+      frames, one capture each, compared frame for frame. The ROM holds the
+      pad; the port cannot (the debug server's queue alternates a press frame
+      with a released one — `debug_frame_input`), so its presses sit on the
+      four hand-off frames that read it (the turn beat, the step and each
+      beat's first frame) and both sides skip those frames — the ROM with a
+      `wait 1` — exactly as `field_grass` skips its taps (see
+      `rom_field_bump_scene_lines` and the `field_bump` drive in
+      `rust_scenes`). Every frame comes back byte-identical (docs/regression-
+      m999).
   starter_yesno  the game's first YES/NO (M626): the lab savestate is the
       CHARMANDER ball's confirm — Oak's two-page "you're claiming …?" typed
       out inside a standard message box, the ball's `showmonpic` box beside
@@ -401,7 +416,7 @@ PC_SELECT_A_PRESSES = 2
 PC_BOOT_SCENE = "pc_boot_message"
 SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_pause", "intro_handoff", "intro_nidoran", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_scroll", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
-         "evolution", "field_grass"]
+         "evolution", "field_grass", "field_bump"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
 # place (`attackstring` prints "CHARMANDER used\nWATER GUN!" alone, the script
 # waits the animation out — `waitanimation` — and `resultmessage` prints the
@@ -541,6 +556,43 @@ SCENE_GRASS_SETTLE = 478
 # 才起 beat / 起步），端口侧在 `capture f15` / `capture f23` 之后 `drive(["left"])`
 # —— 端口的按下帧是 ROM 按键读帧的**下一帧**，两边的内容帧因此一一对应。
 SCENE_GRASS_LEFT_SHOTS = (15, 23)
+# M999 的撞墙踏步场景（`field_bump`）：卧室里顶着 NES 那个 sign 格连踏两个
+# `WALK_IN_PLACE_SLOW` beat（32 帧 `[步 ×16][still ×16]`），把 M998 的"腿跨 beat
+# 携带"从单测变成像素门控。ROM 侧用现成的 `bedroom.ss1`（玩家 (6,7) 朝南、精灵
+# 停在 Go 动画的 still 索引 1 上 ⇒ **下一次移动是 B 腿**，M998 §1.2d），drive 是
+# 一整套按住 UP：内容帧 0..7 转向 beat（B 腿）、8..23 向北走一格（(6,7)→(6,6)，
+# A 腿）、24..55 撞墙 beat #1（B 腿）、56.. 撞墙 beat #2（**A 腿** —— 交替就在
+# 56 那一帧）。窗口 73 帧 = 内容帧 1..76（beat #2 的步相 16 帧全在窗口里）。
+#
+# 端口侧**不能按住**：debug server 的输入队列每帧消费一个按键、按下一帧后必跟
+# 一帧全松（debug_srv.rs 的 `debug_frame_input`），所以端口的 pad 只能在需要它
+# 的那几帧上按下 —— 也就是动作的四个交界：转向 beat 的第一帧（0）、起步那一帧
+# （8）、两个 beat 的第一帧（24、56）。中间松着的帧不影响：走一步与 beat 都是
+# held movement（`bump_frames` 没有 pad 也照样走，`buttons_off`/`bump_locks` 把
+# pad 吞掉），只有交界那一帧要读它来起下一段。于是两侧窗口都是 73 张：端口的
+# 按下帧（0、8、24、56）不入 capture（`drive()` 的按下帧之后才是 release 帧），
+# ROM 侧在对应处各 `wait 1` 跳过 —— 与 M996 的 tap 约定同一条规矩，只是这里有
+# 四个交界（一个在窗口前）。
+SCENE_BUMP_FRAMES = 73
+# ROM 侧载入后到按键之间的静置。卧室的 tileset（`Building` + `GenericBuilding1`）
+# 在原作里**没有任何动画回调**（`InitTilesetAnim_*` 只给 General、CeladonCity、
+# SilphCo、MtEmber、VermilionGym、CeladonGym 注册），实测 `bedroom.ss1` 载入时
+# 两个计数器（IWRAM `0x03000FAE` 主 / `0x03000FB2` 副）都是 0 且 max 也是 0，
+# 之后一直不动 —— 所以这张场景没有动画相位要凑，静置只是让两侧的驱动形状一致
+# （端口 warp 之后要 settle）。
+SCENE_BUMP_ROM_WAIT = 30
+# 端口 `warp` 到 (6,6) 之后的静置（与 ROM 侧那个 `wait` 各自独立：这张场景两侧
+# 都没有相位要凑，各自只要让地图加载落定）。实测两个不同的 settle 值给出逐帧
+# **完全相同**的 73 张 capture（见 notes §1）。
+SCENE_BUMP_SETTLE = 30
+# 走一步 (6,6)→(6,7) 之后、窗口开始之前再静置的帧数：端口的**画面**比状态慢
+# ——小地图里相机会追着玩家走，走完一格之后还要约十几帧、每帧 1px 才到位（实测
+# 见 notes §1.5：把窗口紧接在走步之后就抓，整屏背景会逐帧错位 2..14px）。ROM 侧
+# 没有这回事（相机是瞬时的），它在自己的 savestate 上等，不受这个值影响。
+SCENE_BUMP_STEP_SETTLE = 40
+# 端口的 pad 在哪几帧按下（端口自己的内容帧编号，0 = 转向 beat 的第一帧，
+# 也就是 ROM 的 `wait 2` 里那第二帧）。
+SCENE_BUMP_PRESSES = (8, 24, 56)
 # M900's intro-printer scene: the Oak speech's first message captured from the
 # frame its box lands on (see the scene list above). Sixty frames carry the
 # whole first line — "Hello, there!", thirteen glyphs at `per` = 4 frames each
@@ -1069,7 +1121,7 @@ SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page", "field_scroll",
                    "field_typing_nl", "battle_typing", "intro_typing",
                    "intro_pause", "intro_nidoran",
                    "intro_handoff", "intro_guide_handoff", "intro_guide_turn",
-                   "field_grass"}
+                   "field_grass", "field_bump"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
 # …and the sequence scenes with a window of their own (`field_box`'s arrival
@@ -1088,7 +1140,8 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
                     "intro_handoff": SCENE_INTRO_HANDOFF_FRAMES,
                     "intro_guide_handoff": SCENE_INTRO_GUIDE_HANDOFF_FRAMES,
                     "intro_guide_turn": SCENE_INTRO_GUIDE_TURN_FRAMES,
-                    "field_grass": SCENE_GRASS_FRAMES}
+                    "field_grass": SCENE_GRASS_FRAMES,
+                    "field_bump": SCENE_BUMP_FRAMES}
 # The sequence scenes whose *every* frame has to come back byte-identical
 # (0 px, not "under the 0.5 % verdict"): `field_box` and `field_page` gate
 # hand-offs between two engines' frame counts, where a single frame of slack is
@@ -1135,7 +1188,15 @@ SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_scroll",
                          "battle_typing", "intro_typing", "intro_pause",
                          "intro_nidoran",
                          "intro_handoff",
-                         "intro_guide_handoff", "intro_guide_turn"}
+                         "intro_guide_handoff", "intro_guide_turn",
+                         "field_bump"}
+# `field_bump`（M999）在这张表里：它是本仓库第一张给 M998 的"撞墙踏步腿跨 beat
+# 携带"上像素门控的场景，73 帧逐帧 **0 px**（同一份驱动重跑、换 settle 值都逐字节
+# 一致，见 docs/regression-m999 §2/§3）。它的窗口里同时有：转向 beat 的
+# `[步 ×4][still ×4]`（B 腿）、走一格的 `[步 ×8][still ×8]`（A 腿）、撞墙 beat #1
+# 的 `[步 ×16][still ×16]`（B 腿）与 beat #2 的前 21 帧（**A 腿** —— 交替的那一帧
+# 在窗口里）。这正是"每一帧都得逐字节相同"的那类场景：腿错一条只差 46 px
+#（M999 §1.4 量的），0.5% 的判决（192 px）根本看不见。
 # `field_grass`（M996）**特意不在这张表里**。M996 时它的 40 帧都带着草叶的像素
 # （3..106 px）：端口把草叶画在走路人的**身后**，而原作会把它们顶到走路人**身前**
 # ——`UpdateGrassFieldEffectSubpriority` 的第二段遍历（src/field_effect_helpers.c:
@@ -2660,6 +2721,46 @@ def rom_field_grass_scene_lines(state, shots, frames=SCENE_GRASS_FRAMES):
     ] + window
 
 
+def rom_field_bump_scene_lines(state, shots, frames=SCENE_BUMP_FRAMES):
+    """M999 的撞墙踏步窗口：`bedroom.ss1`（玩家 (6,7) 朝南、顶北面 (6,5) 的
+    NES sign 格）载入后静置 `SCENE_BUMP_ROM_WAIT`，然后把 UP **按住不放**，逐帧
+    `shot` 73 张 —— 整套动作（转向 beat → 走一格 → 撞墙 beat #1 → beat #2）都在
+    一个持续的 pad 下跑完。
+
+    两侧的相位按 M996 的规矩（ROM 在 VBlank 读键、屏幕晚一帧；端口当帧读、当帧
+    就画）：
+
+      * `press UP`（不占帧）+ `wait 2`：ROM 的头两个状态帧 —— 第 1 帧是按键读帧
+        （屏幕还是站姿），第 2 帧是转向 beat 的第一帧。后者在端口那边**就是按下
+        帧本身**，而端口的按下帧不入 capture（`drive()` 先跑按下帧、再跑 release
+        帧），所以这两帧两侧都不入窗口；
+      * 之后每 `shot` 一帧捕捉一张：`shot f{i}` = ROM 的第 `i + 3` 帧的屏幕
+        = 端口的第 `i + 1` 帧；
+      * 端口在交界帧（自己的第 8、24、56 帧 = 起步那一帧与两个撞墙 beat 的第一
+        帧）要重新按下 —— 它的按下帧同样不入 capture，ROM 侧对应处补一个
+        `wait 1` 跳过同一帧（与 `field_grass` 里 `SCENE_GRASS_LEFT_SHOTS` 的
+        `press`/`release`+`wait 1` 是同一件事）。
+
+    73 张 shot 加 3 个 `wait 1` 加开头的 `wait 2`：窗口跨 ROM 的 78 帧 = 端口的
+    77 帧（按下帧多花的那些帧）。"""
+    window = []
+    frame = 1      # 端口的内容帧编号；capture i 捕捉的是端口的第 `frame` 帧
+    for i in range(frames):
+        window.append(f"shot {shots / f'rom_field_bump_f{i:02d}.png'}")
+        if frame + 1 in SCENE_BUMP_PRESSES:
+            # 端口的下一帧是它的按下帧（不入 capture）：ROM 这里跳过同一帧。
+            window.append("wait 1")
+            frame += 2
+        else:
+            frame += 1
+    return [
+        "load " + str(state),
+        f"wait {SCENE_BUMP_ROM_WAIT}",
+        "press UP",      # 按住不放：整套动作都在一个持续的 pad 下跑
+        "wait 2",        # 按键读帧 + 转向 beat 的第一帧（端口的按下帧，两边都不入窗口）
+    ] + window
+
+
 def rom_field_typing_nl_scene_lines(state, shots, frames=SCENE_NL_FRAMES):
     """The field box's line break (M899): the same walk to the TV tile and one
     frame of A, then `wait SCENE_NL_FIRST - 1` to the frame before the first
@@ -3474,6 +3575,16 @@ def rom_scene(work, shots, scene, mgba):
         # walk's second frame, the rustle's second); the comparison swaps in
         # whichever frame gated worst anyway.
         png = shots / "rom_field_grass_f00.png"
+    elif scene == "field_bump":
+        # The bedroom's own savestate (M999): the player at (6,7) facing south
+        # with one free tile north and the NES sign behind it — the state M998
+        # measured the bump's leg alternation on.
+        run_rom_script(work, rom_field_bump_scene_lines(
+            work / "states" / "bedroom.ss1", shots), f"rom_{scene}", mgba)
+        # The representative frame is the window's first (content frame 1 = the
+        # turn beat's second frame); the comparison swaps in whichever frame
+        # gated worst anyway.
+        png = shots / "rom_field_bump_f00.png"
     elif scene == "pokedex_toc":
         run_rom_script(work, rom_pokedex_toc_scene_lines(
             work / "states" / "pallet_outdoor.ss1", png), f"rom_{scene}", mgba)
@@ -5769,6 +5880,71 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 pngs["field_grass"] = pngs["field_grass_f00"]
             finally:
                 g14.close()
+        if "field_bump" in scenes:
+            # 顶着墙连踏两个 beat（M999），自己的 server：`warp` 到卧室 (6,6)
+            # （debug 的 `warp` 是地图加载，落地面朝南 —— `ResetInitialPlayerAvatar
+            # State` 的默认，`debug_warp_to` 的注释写了这一条；parity 同时被
+            # `enter_map` 收回 A 腿），再**同向**走一步到 (6,7)：这一步花掉 A 腿、
+            # 把窗口的转向 beat 交给 B 腿 —— 正是 `bedroom.ss1` 载入时精灵停在
+            # still 索引 1 上、`SetStepAnimHandleAlternation` 映射出的 B 腿
+            #（M998 §1.2a/d）。
+            #
+            # 窗口里端口**不能按住**（debug server 每按一帧必跟一帧全松），所以
+            # pad 只在交界帧上按：`SCENE_BUMP_PRESSES` 那几个内容帧。走一步与
+            # beat 都是 held movement —— 松开 pad 也照走，只有交界那一帧要读它。
+            # 按下帧自己不入 capture（`drive()` 先跑按下帧、再跑 release 帧），
+            # ROM 侧在对应处 `wait 1` 跳过同一帧，于是两边逐帧一一对应。
+            g17 = Game()
+            try:
+                m01_boot(g17)
+                g17.cmd(cmd="warp", map="PalletTown_PlayersHouse_2F", x=6, y=6)
+                g17.step(SCENE_BUMP_SETTLE)
+                pre = g17.st()
+                require(pre["map"] == "PalletTown_PlayersHouse_2F"
+                        and (pre["x"], pre["y"]) == (6, 6)
+                        and pre["dir"] == "down",
+                        f"rust field_bump start {pre['map']} "
+                        f"({pre['x']},{pre['y']}) {pre['dir']}")
+                # 走一步 (6,6) -> (6,7)：按下帧 + release 帧 + 剩下的 14 帧。
+                g17.d.drive(["down"], frames=1)
+                g17.d.step(14)
+                st = g17.st()
+                require(st["map"] == "PalletTown_PlayersHouse_2F"
+                        and (st["x"], st["y"]) == (6, 7) and st["dir"] == "down"
+                        and st["mode"] == "overworld",
+                        f"rust field_bump step {st['map']} ({st['x']},{st['y']}) "
+                        f"{st['dir']} {st['mode']}")
+                # 走完这一步之后要再等一拍：端口的**画面**比它的状态慢（小地图里
+                # 相机追逐目标，约 1px/帧，见 notes §1.5），窗口第一帧就抓会抓到
+                # 还在追的相机（整屏错位）。ROM 侧不受影响（它的相机是瞬时的），
+                # 它在自己的 savestate 上等。
+                g17.d.step(SCENE_BUMP_STEP_SETTLE)
+                # 内容帧 0：转向 beat 的按下帧（不入 capture，ROM 侧 `wait 2` 里的
+                # 第二帧），release 帧是端口的内容帧 1 = 窗口的第一张 capture。
+                g17.d.drive(["up"], frames=1)
+                frame = 1
+                for i in range(SCENE_BUMP_FRAMES):
+                    png = shots / f"ours_field_bump_f{i:02d}.png"
+                    g17.cmd(cmd="capture_frame", path=str(png))
+                    pngs[f"field_bump_f{i:02d}"] = png
+                    if frame + 1 in SCENE_BUMP_PRESSES:
+                        g17.d.drive(["up"], frames=1)
+                        frame += 2
+                    else:
+                        g17.d.step(1)
+                        frame += 1
+                # 窗口末尾的结构断言（像素门控之外的一条硬约束）：整套动作走完，
+                # 玩家应该站在 (6,6)、朝北顶着 NES 那格，字段还在手上 —— 走相 /
+                # beat 一旦错位，这里先响。
+                st = g17.st()
+                require(st["map"] == "PalletTown_PlayersHouse_2F"
+                        and (st["x"], st["y"]) == (6, 6) and st["dir"] == "up"
+                        and st["mode"] == "overworld",
+                        f"rust field_bump end {st['map']} ({st['x']},{st['y']}) "
+                        f"{st['dir']} {st['mode']}")
+                pngs["field_bump"] = pngs["field_bump_f00"]
+            finally:
+                g17.close()
         if "field_dialogue" in scenes:
             # Self-sufficient like menu_start: whatever the earlier scenes
             # left behind, stand on the tile the ROM's drive reaches (6,2) —
