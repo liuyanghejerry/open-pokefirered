@@ -11820,12 +11820,13 @@ impl MovementTask {
                 // The step frames: `NpcTakeStep`'s own sprite anim
                 // (`SetSpriteDataForNormalStep` + the walk anims,
                 // src/event_object_movement.c:8857-8946) — `npc_frame` wears
-                // them while `script_step` is up, and the parity flip alternates
-                // the legs on chained steps.
+                // them while `script_step` is up, at the leg the walk rhythm is
+                // on. The step *spends* that leg when it lands (see
+                // `MovementTask::advance`), so chained steps alternate like the
+                // field's own.
                 if let Some(n) = game.npcs.get_mut(i) {
                     if legs {
                         n.script_step = true;
-                        n.walk_parity = !n.walk_parity;
                     }
                 }
                 self.lerp = Some((
@@ -11971,11 +11972,14 @@ impl MovementTask {
                 if let Some(i) = self.target {
                     if let Some(n) = game.npcs.get_mut(i) {
                         n.script_step = true;
-                        n.walk_parity = !n.walk_parity;
                     }
                 }
-                // (The player's own leg needs no flip here: the beat wears
-                // the walk rhythm's parity, exactly as a walking step does.)
+                // Neither side flips the alternation here: the beat *wears*
+                // the leg the rhythm is on (its own Step0 goes through
+                // `SetStepAnimHandleAlternation`, :4747-4764, off the index the
+                // last movement left), and it spends it when its clock runs out
+                // — see `MovementTask::advance`. Flipping at the start instead
+                // would draw the leg the *next* movement is going to take.
             }
             Instruction::FacePlayer => {
                 let (px, py) = game.actor.tile();
@@ -12200,6 +12204,26 @@ impl MovementTask {
                 if self.timer > 0 {
                     return true;
                 }
+                // A `walk_in_place_*` beat that just ran its clock out is a
+                // step's worth of the walk rhythm (`InitMoveInPlace`'s duration
+                // is one step's own 32/16/8/4, src/event_object_movement.c:
+                // 6133-6140): it hands the next movement the other leg. The
+                // beat's frames wore the leg that was current when it began
+                // (see `MovementTask::begin`).
+                if matches!(
+                    self.seq.get(self.cursor),
+                    Some(Instruction::WalkInPlace { .. })
+                ) {
+                    match self.target {
+                        Some(i) => {
+                            if let Some(n) = game.npcs.get_mut(i) {
+                                n.walk_parity = !n.walk_parity;
+                            }
+                        }
+                        None if !self.camera => game.walk_parity = !game.walk_parity,
+                        None => {}
+                    }
+                }
             }
             let Some(instr) = self.seq.get(self.cursor).copied() else {
                 return false;
@@ -12214,6 +12238,9 @@ impl MovementTask {
                             n.home = ((tx / MT as f32) as i32, (ty / MT as f32) as i32);
                             n.script_step = false; // back to the still frame
                             n.jump_z = 0; // and back on the ground
+                            // A landed step spends the leg it walked with: the
+                            // next one (scripted or not) leads with the other.
+                            n.walk_parity = !n.walk_parity;
                         }
                     }
                     None if self.camera => {
@@ -13829,8 +13856,15 @@ pub struct FireRedGame {
     map_banner: Option<(String, u32)>,
     /// Door-warp cutscene in progress (see [`WarpAnim`]).
     warp_anim: Option<WarpAnim>,
-    /// Walk rhythm leg parity (SetStepAnimHandleAlternation): `false` leads
-    /// with walk_a, toggling per completed step; standing (idle grace) resets.
+    /// Walk rhythm leg parity (SetStepAnimHandleAlternation): the leg the
+    /// *next* step, walk-in-place beat or bump leads with — `false` is walk_a,
+    /// toggled by every completed one of them (a step's landing, a beat's last
+    /// frame; see [`FireRedGame::step_frame`] and the ROM reads in
+    /// docs/regression-m998). A pause carries it: the ROM's sprite keeps the
+    /// Go anim paused on the still of the leg it used, so consecutive
+    /// movements alternate across standing. A map load seeds it back to leg A
+    /// (`InitObjectEventStates` re-seats the sprite on the face anim, whose
+    /// command index 0 `SetStepAnimHandleAlternation` reads without remapping).
     walk_parity: bool,
     /// How many frames the player has been pushing into an obstacle with a
     /// direction held (the wall-bump SE's cadence, [`BUMP_FRAMES`]).
@@ -14428,6 +14462,7 @@ money: 3000,
         self.bump_frames = 0;
         self.turn_beat = 0;
         self.walk_moving = false;
+        self.walk_parity = false; // a warp re-seats the sprite (see `enter_map`)
         self.center_camera();
         self.camera.update(0.0);
     }
@@ -30044,6 +30079,12 @@ money: 3000,
         // A map load re-initialises the object events (`InitObjectEventStates`),
         // so a bumped player arrives with no held movement left.
         self.bump_frames = 0;
+        // The sprite comes back on the single-frame face anim, whose command
+        // index 0 is what `SetStepAnimHandleAlternation` reads without
+        // remapping (:4747-4764): the first movement off a map load leads with
+        // leg A. The map load is the *only* thing that resets the rhythm — a
+        // standstill carries it (M998 §1).
+        self.walk_parity = false;
         // The turn beat with it (M994) — and the walk dispatcher's own state
         // starts over: `PlayerAvatar_Init` sets `runningState = NOT_MOVING`
         // (src/field_player_avatar.c:1310).
@@ -32190,9 +32231,11 @@ money: 3000,
                         rustles.push((i, tx, ty, (npc.tile().0, npc.tile().1)));
                     }
                     npc.cooldown = 0;
-                    // A walk from standing always leads with the same leg (the
-                    // decomp's face anim resets the anim command index).
-                    npc.walk_parity = false;
+                    // The leg is the rhythm's own and a pause keeps it: the
+                    // object event's sprite stays on the still its last step
+                    // left, which `SetStepAnimHandleAlternation` maps to the
+                    // other leg (M998 §1 measured it on the player; nothing in
+                    // the NPC's own path re-seats the anim).
                     npc.walk_in_place = false;
                     // …and the step's *first pixel* is this frame's: the ROM's
                     // `while (callback(...))` chain (:5110-5125) runs the type's
@@ -32486,7 +32529,16 @@ money: 3000,
             // bike (`GetOnOffBike`).
             self.turn_beat = 0;
         } else if self.turn_beat >= TURN_BEAT_FRAMES {
+            // The eighth frame has been drawn: the fast walk-in-place is a
+            // step's worth of the walk rhythm, and it spends it — the beat
+            // still sits on the still of the leg it led with, so the next
+            // movement (the walk the pad is about to start, or another beat)
+            // takes the *other* leg (`SetStepAnimHandleAlternation`,
+            // src/event_object_movement.c:4747-4764; measured, M998 §1). An
+            // interrupted beat never reaches this arm — its callers zero the
+            // counter themselves and the alternation is left where it was.
             self.turn_beat = 0;
+            self.walk_parity = !self.walk_parity;
         } else if self.turn_beat > 0 {
             self.turn_beat += 1;
         }
@@ -32537,24 +32589,32 @@ money: 3000,
     /// running) shows the step sprite for the first half and the still sprite
     /// for the second half (`sAnim_Go*` = `FRAME(step, 8), FRAME(still, 8)`),
     /// and the leg alternates per completed step (StepAnimTable animPos
-    /// {1,3,0,2}). Stopping always settles on the still sprite, and a fresh
-    /// walk from standing leads with the same leg every time (the face anim
-    /// resets the anim command index).
+    /// {1,3,0,2}). Stopping settles on the still sprite — and *leaves the
+    /// index there*: the sprite keeps the Go anim paused, so a walk, a beat or
+    /// a bump that starts after a pause carries on with the other leg, exactly
+    /// as it does mid-walk. Only a map load (or a scripted face) re-seats the
+    /// sprite on the single-frame face anim, whose index 0 is what a fresh
+    /// standstill starts from (M998 measured both off the ROM).
     fn step_frame(&self, idle: usize, walk_a: usize, walk_b: usize) -> usize {
         // Door-warp walk-in (Task_DoorWarp case 1): a scripted
         // MOVEMENT_ACTION_WALK_NORMAL_UP — one full [step][still] step (the
         // stage frame runs 0..=15; the nudge is applied in the same update).
+        // The leg is the walk rhythm's own, like any other step's (M998); the
+        // map load two stages later re-seats it, so nothing has to spend it.
         if let Some(w) = &self.warp_anim {
             if matches!(w.kind, WarpKind::Door) && w.stage == 1 {
-                return if w.frame < 8 { walk_a } else { idle };
+                let step = if self.walk_parity { walk_b } else { walk_a };
+                return if w.frame < 8 { step } else { idle };
             }
         }
         // The push's walk in place (M810): `GetWalkInPlaceNormalMovementAction`
         // is the same sixteen-frame step the field's own walk plays, without
-        // moving a tile — the legs lead with the same frame the walk does.
+        // moving a tile — the leg is the walk rhythm's own, carried in from
+        // whatever moved last (`SetStepAnimHandleAlternation`, :4747-4764).
         if let Some((_, left)) = self.player_in_place {
             let elapsed = PLAYER_WALK_IN_PLACE_FRAMES.saturating_sub(left);
-            return if elapsed < 8 { walk_a } else { idle };
+            let step = if self.walk_parity { walk_b } else { walk_a };
+            return if elapsed < 8 { step } else { idle };
         }
         // A blocked step is the same walk in place again (`PlayerNotOnBikeCollide`,
         // src/field_player_avatar.c:884-888), the slow one on foot — its 32
@@ -32562,13 +32622,16 @@ money: 3000,
         // the rest, the sprite anim halved (:6153-6165) — and the bike's
         // normal 8/8 over sixteen (:878-882). `bump_frames` counts the press's
         // blocked frames, its beat starting on the first of them, so the drawn
-        // phase is one behind the counter. The player stands still here, and
-        // standing resets the leg (`:75210-75213`), so the bump leads with
-        // leg A like any walk from standing.
+        // phase is one behind the counter. The leg is the walk rhythm's own: a
+        // beat hands the next one the other leg, and the pause between two
+        // beats keeps it (measured off the ROM — two 32-frame beats back to
+        // back draw `[walk_b ×16][still ×16]` then `[walk_a ×16][still ×16]`,
+        // docs/regression-m998 §1).
         if !self.actor.is_moving() && self.bump_frames > 0 && self.boulder_push.is_none() {
             let cycle = self.bump_cycle();
             let phase = (self.bump_frames - 1) % cycle;
-            return if phase < cycle / 2 { walk_a } else { idle };
+            let step = if self.walk_parity { walk_b } else { walk_a };
+            return if phase < cycle / 2 { step } else { idle };
         }
         // The on-foot turn beat (M994, [`TURN_BEAT_FRAMES`]): a pad direction
         // the player does not face is `PlayerTurnInPlace`'s fast walk-in-place
@@ -32577,9 +32640,10 @@ money: 3000,
         // step pose for the beat's first four frames, the still for the last
         // four — the same split `in_place_pose` draws for the scripted beat,
         // one frame behind the counter because the frame it starts on reads 1.
-        // The leg is the walk rhythm's parity, which standing resets: a beat
-        // leads with leg A, as `SetStepAnimHandleAlternation` does off the
-        // still anim's command index (:4747-4764).
+        // The leg is the walk rhythm's parity — whatever moved last handed it
+        // its other leg (`SetStepAnimHandleAlternation`'s `animPos` mapping,
+        // :4747-4764; measured, M998 §1: a turn beat off the ROM's pause index
+        // 1 leads `FRAME(6)` = leg B).
         if self.turn_beat > 0 {
             let step = if self.walk_parity { walk_b } else { walk_a };
             return in_place_pose(TURN_BEAT_FRAMES - self.turn_beat, TURN_BEAT_FRAMES, step, idle);
@@ -35176,8 +35240,9 @@ mod tests {
     /// FRLG walk rhythm (event_object_movement.c sAnim_Go* +
     /// SetStepAnimHandleAlternation): one 16-frame step plays the step sprite
     /// for the leading 8 frames and the still sprite for the rest, alternating
-    /// legs across steps; stopping settles on the still sprite and the next
-    /// walk leads with the same leg again (the face anim resets the phase).
+    /// legs across steps; stopping settles on the still sprite and the rhythm
+    /// keeps the leg — the next movement takes the other one, across the pause
+    /// (M998 measured it; only a map load re-seats the sprite).
     #[test]
     fn walk_anim_frlg_rhythm() {
         // Clear runway: house 1F floor, walking east from (4,8). The spawn
@@ -35200,16 +35265,22 @@ mod tests {
         assert_eq!(&frames[16..24], &[8; 8], "step 2: other leg");
         assert_eq!(&frames[24..32], &[2; 8], "step 2: still second half");
 
-        // Stop on a leg-A boundary, idle out, walk again: leads with the same
-        // leg (parity reset while standing).
+        // One step (leg A), a long standstill, then the same direction again:
+        // the leg carries — the ROM's sprite stays paused on the still the step
+        // left, which `SetStepAnimHandleAlternation` maps to the *other* leg
+        // (:4747-4764; measured, docs/regression-m998 §1: a walk that led
+        // `FRAME(3)` leaves command index 1, and the next movement starts on
+        // index 2).
         let mut g = game_on("PalletTown_PlayersHouse_1F", 4, 8);
-        step(&mut g, GbButton::Right, 16); // one full step
+        g.actor.set_facing(Direction::Right); // the walk's own rhythm: no turn
+        step(&mut g, GbButton::Right, 16); // one full step, no turn beat
         let mut input = InputState::new();
-        for _ in 0..4 {
-            input.begin_frame(); // idle grace elapsed
+        for _ in 0..40 {
+            input.begin_frame(); // idle grace, and then some
             g.update(&input);
         }
         assert_eq!(g.player_frame().0, 2, "standing still");
+        assert!(g.walk_parity, "…with the step's leg spent");
         input.press(GbButton::Right);
         let mut frames: Vec<usize> = Vec::new();
         for _ in 0..8 {
@@ -35217,7 +35288,202 @@ mod tests {
             g.update(&input);
             frames.push(g.player_frame().0);
         }
-        assert_eq!(&frames[0..8], &[7; 8], "fresh walk leads with leg A again");
+        assert_eq!(&frames[0..8], &[8; 8], "the next walk leads with the other leg");
+    }
+
+    /// M998：**顶着墙踏步的腿与节奏**（ROM 实测表见 docs/regression-m998 §1）。
+    /// `PlayerNotOnBikeCollide`（src/field_player_avatar.c:884-888）响一声
+    /// `SE_WALL_HIT` 再走 `GetWalkInPlaceSlowMovementAction(dir)` 那个 32 帧的
+    /// beat；按住不放时，一个 beat 刚跑完下一帧就以 `data[3] = 31` 重新起拍
+    /// ——**beat 之间没有空档**（实测 `data[3]` 是 31→0 的连档）。姿势是
+    /// `[步 ×16][still ×16]`，腿按 `SetStepAnimHandleAlternation`
+    /// （:4747-4764）交替：beat 停在 still 上，那一半的索引（1 或 3）映射到
+    /// **另一条腿**（实测：`cmd 2,3` → `cmd 0,1` → `cmd 2,3`）。
+    #[test]
+    fn holding_into_a_wall_alternates_the_bumps_legs() {
+        let mut g = game_on("Route1", 10, 6);
+        let (x, y) = g.actor.tile();
+        let (dir, button) = [
+            (Direction::Up, GbButton::Up, (x, y - 1)),
+            (Direction::Down, GbButton::Down, (x, y + 1)),
+            (Direction::Left, GbButton::Left, (x - 1, y)),
+            (Direction::Right, GbButton::Right, (x + 1, y)),
+        ]
+        .into_iter()
+        .find(|(d, _, (nx, ny))| g.map.is_blocked(*nx, *ny) && !g.facing_warp_tile(*d))
+        .map(|(d, b, _)| (d, b))
+        .expect("the spawn tile has a blocked neighbour");
+        // Facing it already: the press walks into the wall at once (a turn would
+        // spend M994's beat in front of the bump's own pose).
+        g.actor.set_facing(dir);
+        let (idle, leg_a, leg_b, _) = facing_frames(dir);
+        let mut input = InputState::new();
+        input.press(button);
+        let mut drawn: Vec<usize> = Vec::new();
+        let mut owed: Vec<u32> = Vec::new();
+        for _ in 0..3 * BUMP_FRAMES {
+            input.begin_frame();
+            g.update(&input);
+            drawn.push(g.player_frame().0);
+            owed.push(g.bump_frames);
+        }
+        for beat in 0..3usize {
+            let leg = if beat % 2 == 0 { leg_a } else { leg_b };
+            let o = beat * BUMP_FRAMES as usize;
+            assert_eq!(
+                &drawn[o..o + 16],
+                &[leg; 16],
+                "beat {beat}: the step pose, on the roman's own alternation"
+            );
+            assert_eq!(&drawn[o + 16..o + 32], &[idle; 16], "beat {beat}: its still");
+            assert_eq!(
+                &owed[o..o + BUMP_FRAMES as usize],
+                &(1..=BUMP_FRAMES).collect::<Vec<u32>>()[..],
+                "beat {beat}: the beat's own clock, 1..=32 with no gap frame"
+            );
+        }
+        assert_eq!(g.actor.tile(), (x, y), "pushing into it, not through it");
+    }
+
+    /// M998：**走一步撞上墙**时第一条腿。ROM 实测（docs/regression-m998 §1）：
+    /// 走的那一步用 A 腿（`sAnim_Go*` 的 `FRAME(3)`，命令索引 0），落格时精灵
+    /// 停在那一步的 still 上（索引 1）；撞墙的 beat 由
+    /// `SetStepAnimHandleAlternation`（:4747-4764）把索引 1 映射成 2 ⇒ **B 腿**，
+    /// 也就是"上一步没用过的那条腿"。端口按同一条规则：落格翻 parity，beat 直接
+    /// 穿它。
+    #[test]
+    fn a_step_into_a_wall_hands_the_bump_the_other_leg() {
+        // The bedroom the ROM measurement used: the probe's object-event coords
+        // are the *map* coords plus the engine's `MAP_OFFSET` 7 (the ROM read
+        // the player at (13,14) facing north with one free tile at (13,13) and
+        // the wall at (13,12) — i.e. map (6,7) → (6,6), wall at (6,5), the NES
+        // sign tile). Probe A of docs/regression-m998 §1 walked exactly this.
+        let mut g = game_on("PalletTown_PlayersHouse_2F", 6, 7);
+        let (dir, button, free) = (Direction::Up, GbButton::Up, (6, 6));
+        assert!(!g.map.is_blocked(free.0, free.1), "the runway tile is free");
+        assert!(g.map.is_blocked(6, 5), "and the wall beyond it");
+        g.actor.set_facing(dir); // the walk's own rhythm: no turn beat
+        let (idle, leg_a, leg_b, _) = facing_frames(dir);
+        let mut input = InputState::new();
+        input.press(button);
+        let mut drawn: Vec<usize> = Vec::new();
+        for _ in 0..16 + 2 * BUMP_FRAMES {
+            input.begin_frame();
+            g.update(&input);
+            drawn.push(g.player_frame().0);
+        }
+        assert_eq!(g.actor.tile(), free, "the one step landed, the wall held");
+        // The step: leg A for its first half, the still after (the ROM's
+        // `cmd 0` = `FRAME(5)` for eight frames, then `cmd 1` = `FRAME(1)`).
+        assert_eq!(&drawn[0..8], &[leg_a; 8], "the step leads with leg A");
+        assert_eq!(&drawn[8..16], &[idle; 8], "…and rests on the still");
+        // …and the two bump beats that follow take the other leg and alternate:
+        // the ROM's own read of that step's landing is `cmd 2` = `FRAME(6)`
+        // (leg B), then `cmd 3`, then back to `cmd 0`.
+        assert_eq!(&drawn[16..32], &[leg_b; 16], "the bump leads with leg B");
+        assert_eq!(&drawn[32..48], &[idle; 16], "still");
+        assert_eq!(&drawn[48..64], &[leg_a; 16], "…and the next beat is back on A");
+        assert_eq!(&drawn[64..80], &[idle; 16], "still");
+    }
+
+    /// M998：连续两条脚本 `walk_in_place_*` 的腿也交替——每个 beat 是一步份的
+    /// 交替（`SetStepAnimHandleAlternation`，:4747-4764），beat 之间不重置。
+    #[test]
+    fn consecutive_walk_in_place_beats_alternate_their_legs() {
+        use firered_data::movement::{Dir, Instruction, Speed};
+        let mut g = game_on("PalletTown_PlayersHouse_1F", 4, 8);
+        g.movements.push(MovementTask::new(
+            None,
+            vec![
+                Instruction::WalkInPlace { dir: Dir::Down, speed: Speed::Slow },
+                Instruction::WalkInPlace { dir: Dir::Down, speed: Speed::Slow },
+                Instruction::StepEnd,
+            ],
+        ));
+        let mut drawn = Vec::new();
+        for _ in 0..64 {
+            idle_frames(&mut g, 1);
+            drawn.push(g.player_frame().0);
+        }
+        // Down's sheet: still 0, legs 3 (A) / 4 (B). The two slow beats are the
+        // wall bump's own family: 32 frames each, [step ×16][still ×16], and
+        // the second one takes the leg the first spent. The frame that ends
+        // beat 1 and begins beat 2 already draws beat 2's step (the executor
+        // advances the cursor on the frame the beat's clock runs out), so beat
+        // 1's drawn still half is fifteen frames and beat 2's step half is
+        // seventeen: the legs alternate, the boundary frame belongs to the beat
+        // it opens (a one-frame executor detail, docs/regression-m998 §5).
+        let mut expected = vec![3; 16];
+        expected.extend(vec![0; 15]);
+        expected.extend(vec![4; 17]);
+        expected.extend(vec![0; 16]);
+        assert_eq!(drawn, expected, "leg A, then leg B");
+    }
+
+    /// M998：转向 beat 也花掉它用的那条腿。ROM 实测（docs/regression-m998 §1）：
+    /// 停在上一步留下的索引 1 上，`PlayerTurnInPlace` 的 8 帧 beat 从索引 2
+    /// （另一条腿）起，beat 结束停在索引 3 ⇒ 随后那一步又回到原来的腿。
+    #[test]
+    fn a_turn_beat_spends_the_leg_it_turned_with() {
+        let mut g = game_on("PalletTown_PlayersHouse_1F", 4, 8);
+        g.actor.set_facing(Direction::Right); // a step, no turn beat
+        step(&mut g, GbButton::Right, 16);
+        assert!(g.walk_parity, "the step spent leg A");
+        idle_frames(&mut g, 20);
+        assert!(g.walk_parity, "…and a standstill keeps it");
+        assert_eq!(g.actor.facing(), Direction::Right, "still facing the walk");
+
+        // A press the other way: the turn beat wears the step's spent leg (B),
+        // then the walk that follows takes leg A again.
+        let (down_idle, down_a, down_b, _) = facing_frames(Direction::Down);
+        let mut down = InputState::new();
+        down.press(GbButton::Down);
+        let mut drawn = Vec::new();
+        for _ in 0..TURN_BEAT_FRAMES as usize {
+            down.begin_frame();
+            g.update(&down);
+            drawn.push(g.player_frame().0);
+        }
+        assert_eq!(&drawn[0..4], &[down_b; 4], "the turn beat turns on leg B");
+        assert_eq!(&drawn[4..8], &[down_idle; 4], "…then stands on the still");
+        assert_eq!(g.turn_beat, TURN_BEAT_FRAMES, "eight frames owed, eight paid");
+        assert!(g.walk_parity, "the beat has not handed the leg over yet");
+        // The ninth frame: the beat is spent, it hands the walk the other leg,
+        // and the step starts on that same frame with it.
+        let mut walked = Vec::new();
+        for frame in 0..8 {
+            down.begin_frame();
+            g.update(&down);
+            assert_eq!(g.turn_beat, 0, "frame {frame}: the beat is spent");
+            assert!(!g.walk_parity, "frame {frame}: and stays the step's");
+            walked.push(g.player_frame().0);
+        }
+        assert_eq!(&walked[0..8], &[down_a; 8], "the step takes the other leg");
+    }
+
+    /// M998：**地图加载**才是把节奏收回 A 腿的那件事（`InitObjectEventStates`
+    /// 让精灵重新落在单帧的 face 动画上，命令索引 0 正是
+    /// `SetStepAnimHandleAlternation` 不重映射的那个，:4747-4764）；站着不动
+    /// 不会（上面两条测试）。
+    #[test]
+    fn a_map_load_puts_the_walk_rhythm_back_on_leg_a() {
+        let mut g = game_on("PalletTown_PlayersHouse_1F", 4, 8);
+        g.actor.set_facing(Direction::Right);
+        step(&mut g, GbButton::Right, 16);
+        assert!(g.walk_parity, "a step spent leg A");
+        g.enter_map("PalletTown_PlayersHouse_1F", 4, 8);
+        assert!(!g.walk_parity, "a map load re-seats the sprite");
+        g.actor.set_facing(Direction::Right);
+        let (_, leg_a, _, _) = facing_frames(Direction::Right);
+        let mut input = InputState::new();
+        input.press(GbButton::Right);
+        let mut frames: Vec<usize> = Vec::new();
+        for _ in 0..8 {
+            input.begin_frame();
+            g.update(&input);
+            frames.push(g.player_frame().0);
+        }
+        assert_eq!(&frames[0..8], &[leg_a; 8], "the first walk off it is leg A");
     }
 
     /// M994: the on-foot turn beat — `CheckMovementInputNotOnBike`'s
@@ -35383,10 +35649,10 @@ mod tests {
     /// the [step][still] halves of its own beat — 32/16/8/4 frames
     /// (`Speed::in_place_frames`, the `walk_in_place_*` rows at :6161-6256) —
     /// the leg being the one the walk rhythm is on (`walk_parity`, the
-    /// alternation `SetStepAnimHandleAlternation` models, :4747-4764; a beat
-    /// led from standing is leg A, like a walk from standing. The ROM swaps on
-    /// the *paused anim index* the previous beat left, which the port's
-    /// two-state parity does not carry across the standing gap).
+    /// alternation `SetStepAnimHandleAlternation` models, :4747-4764). A beat
+    /// off a map load leads leg A — the sprite there sits on the single-frame
+    /// face anim, whose command index 0 the mapping leaves alone — and it hands
+    /// the next movement the other leg when its clock runs out (M998 §1).
     #[test]
     fn the_players_scripted_walk_in_place_wears_the_walk_anim() {
         use firered_data::movement::{Dir, Instruction, Speed};
@@ -35413,9 +35679,9 @@ mod tests {
                 idle_frames(&mut g, 1);
                 drawn.push(g.player_frame().0);
             }
-            // The beat wears the walk rhythm's parity — leg A (3) from a
-            // standstill — and its still is 0: the same halves a walking step
-            // draws, with no pixel crossed.
+            // The beat wears the walk rhythm's parity — leg A (3) off this
+            // fresh map load, nothing has spent it — and its still is 0: the
+            // same halves a walking step draws, with no pixel crossed.
             assert_eq!(
                 &drawn[..step_len],
                 vec![3; step_len].as_slice(),
@@ -35469,8 +35735,12 @@ mod tests {
             [vec![None; 4], vec![Some(0); 4], vec![Some(1); 4], vec![Some(2); 4]].concat(),
             "closed, then three increasingly-open frames"
         );
-        // Walk-in: a full [step][still] WALK_NORMAL_UP (up: walk_a=5, still=1).
-        assert_eq!(walkin_player, [vec![5; 8], vec![1; 8]].concat());
+        // Walk-in: a full [step][still] WALK_NORMAL_UP (up: still=1, legs 5/6),
+        // on the leg the rhythm is on. The press that spotted the door was a
+        // turn (the spawn faces south), and that beat spent leg A (a fresh map
+        // load starts on it: `SetStepAnimHandleAlternation` leaves the face
+        // anim's index 0 alone, M998), so the walk-in takes leg B.
+        assert_eq!(walkin_player, [vec![6; 8], vec![1; 8]].concat());
         assert_eq!(close_log.len(), 16, "door closes over 16 frames");
         assert_eq!(
             close_log,
@@ -39477,8 +39747,11 @@ mod tests {
         assert_eq!(&frames[25..32], &[2; 7]);
     }
 
-    /// A from-standing NPC walk (wander/route steps are single tiles) always
-    /// leads with leg A — the decomp face anim resets the anim phase.
+    /// A from-standing NPC walk (wander/route steps are single tiles) leads
+    /// with the leg the walk rhythm is on — leg A off a map load, and the
+    /// other one if the NPC's last movement already spent it (M998: the ROM's
+    /// sprite keeps its paused anim index across a standstill, and only a map
+    /// load re-seats it on the face anim).
     #[test]
     fn npc_walk_from_standing_leads_with_leg_a() {
         let mut g = game_on("Route3", 23, 10);
@@ -65582,13 +65855,16 @@ mod tests {
         ));
         idle_frames(&mut g, 1);
         assert!(g.npcs[guide].script_step, "the task took the object off its tile");
-        // The legs move from the first frame of the step: the second leg's
-        // frame (the parity flips as the step begins).
+        // The legs move from the first frame of the step, at the leg the walk
+        // rhythm is on — the guide has not walked since the map load, so that
+        // is leg A (`SetStepAnimHandleAlternation` reads the sprite's paused
+        // index; a map load re-seats it on the face anim, M998 §1). The step
+        // *spends* it when it lands, so chained steps alternate.
         let (frame, hflip) = {
             let npc = &g.npcs[guide];
             g.npc_frame(npc)
         };
-        assert_eq!((frame, hflip), (8, false), "left's walk-b frame");
+        assert_eq!((frame, hflip), (7, false), "left's walk-a frame");
         // …and the step lands on the next tile, standing again.
         idle_frames(&mut g, 16);
         assert!(!g.npcs[guide].script_step, "the step frames come off");
@@ -70134,12 +70410,14 @@ mod tests {
         g.party.clear();
         g.teleport(held.0 + dx, held.1 + dy);
         // Two whole beats of drawn frames: he had just finished a step, so the
-        // beat he is refused into takes the *other* leg (Down's 4 = walk_b; its
-        // still is 0 and its legs are 3/4, `facing_frames`) — the parity the
-        // arrival left — and the beat spends that parity, so the second one
-        // takes 3 (`SetStepAnimHandleAlternation`, :4747-4764). Each beat is
-        // the ROM's sixteen frames and reads [step 8][still 8], the same halves
-        // a walking step draws.
+        // beat he is refused into takes the *other* leg (Down's 3 = walk_a; its
+        // still is 0 and its legs are 3/4, `facing_frames`) — the leg the
+        // arrival left for the next step, which is exactly what a refused step
+        // goes on to take (`SetStepAnimHandleAlternation` reads the sprite's
+        // paused index the landing left it on, :4747-4764) — and that beat
+        // spends it, so the second one takes 4. Each beat is the ROM's sixteen
+        // frames and reads [step 8][still 8], the same halves a walking step
+        // draws.
         let mut drawn: Vec<usize> = Vec::new();
         for _ in 0..32 {
             idle_frames(&mut g, 1);
@@ -70147,9 +70425,9 @@ mod tests {
         }
         assert_eq!(g.npcs[chad].tile(), held, "a refused leg does not move him");
         assert_eq!(g.npcs[chad].facing, leg, "and the leg stays the one it was");
-        assert_eq!(&drawn[0..8], &[4; 8], "stepping on the spot with walk_b");
+        assert_eq!(&drawn[0..8], &[3; 8], "stepping on the spot with walk_a");
         assert_eq!(&drawn[8..16], &[0; 8], "then standing on his still frame");
-        assert_eq!(&drawn[16..24], &[3; 8], "the next beat takes the other leg");
+        assert_eq!(&drawn[16..24], &[4; 8], "the next beat takes the other leg");
         assert_eq!(&drawn[24..32], &[0; 8], "and rests on the still again");
         // …and he walks on, same leg, once the tile is free again.
         g.teleport(15, 8);
@@ -71323,13 +71601,18 @@ mod tests {
             drawn.push(g.player_frame().0);
         }
         assert_eq!(g.actor.tile(), (x, y), "pushed into it without moving");
-        // The bump faces the obstacle and leads with leg A, like any walk from
-        // standing (the sprite stands still here, and standing resets the
-        // rhythm) — this facing's own frames (`facing_frames`).
-        let (idle, leg, _, _) = facing_frames(dir);
+        // The bump faces the obstacle and leads with the leg the walk rhythm
+        // is on — leg A here, this facing's own frames (`facing_frames`): the
+        // player has not walked, so nothing has spent the map-load leg yet.
+        // The beat then hands the next one the *other* leg: measured off the
+        // ROM, two beats back to back draw `[walk_b][still][walk_a][still]`
+        // (docs/regression-m998 §1 — the sprite is left paused on the still of
+        // the leg it used, which `SetStepAnimHandleAlternation` maps to the
+        // opposite leg, :4747-4764).
+        let (idle, leg, other, _) = facing_frames(dir);
         assert_eq!(&drawn[0..16], &[leg; 16], "the step pose for sixteen frames");
         assert_eq!(&drawn[16..32], &[idle; 16], "then the still for sixteen");
-        assert_eq!(&drawn[32..48], &[leg; 16], "the next cycle steps again");
+        assert_eq!(&drawn[32..48], &[other; 16], "the next cycle steps the other leg");
         assert_eq!(&drawn[48..64], &[idle; 16], "…and rests on the still");
         let bumps: Vec<u32> = g
             .sfx
@@ -71420,7 +71703,9 @@ mod tests {
         }
         assert_eq!(&bike_drawn[0..8], &[leg; 8], "the bike bumps 8/8");
         assert_eq!(&bike_drawn[8..16], &[idle; 8]);
-        assert_eq!(&bike_drawn[16..24], &[leg; 8], "…on a sixteen-frame cycle");
+        // …and the next cycle takes the other leg, like the slow one: the bike's
+        // collide is `InitMoveInPlace` too, the same alternation (:4747-4764).
+        assert_eq!(&bike_drawn[16..24], &[other; 8], "…on a sixteen-frame cycle");
         let bike_bumps: Vec<u32> = b
             .sfx
             .recent()
@@ -71596,7 +71881,7 @@ mod tests {
         // would spend the turn beat first, M994).
         let mut g = game_on("VictoryRoad_3F", 34, 18);
         g.actor.set_facing(Direction::Left);
-        let (idle, leg, _, _) = facing_frames(Direction::Left);
+        let (idle, leg, other, _) = facing_frames(Direction::Left);
         g.sfx.clear();
         let mut input = InputState::new();
         input.press(GbButton::Left);
@@ -71619,7 +71904,11 @@ mod tests {
 
         // With STRENGTH the push owns the beat: `SE_M_STRENGTH` and
         // `DoBoulderDust`'s normal sixteen-frame in-place, and no wall cue on
-        // the frame the push starts.
+        // the frame the push starts. Its in-place is `InitMoveInPlace`'s too,
+        // so it wears the leg the rhythm is on: the wall bump just above put a
+        // whole 32-frame beat in, and that beat's own still — the half
+        // `SetStepAnimHandleAlternation` maps to the *other* leg — is what the
+        // push's beat leads with (M998 §1).
         g.set_flag("FLAG_SYS_USE_STRENGTH");
         g.actor.set_facing(Direction::Left); // as above: the walker faces west
         g.sfx.clear();
@@ -71632,7 +71921,7 @@ mod tests {
             pushed_drawn.push(g.player_frame().0);
         }
         assert!(g.boulder_push.is_some(), "the push is in flight");
-        assert_eq!(&pushed_drawn[0..8], &[leg; 8], "the push's own in-place");
+        assert_eq!(&pushed_drawn[0..8], &[other; 8], "the push's own in-place");
         assert_eq!(&pushed_drawn[8..16], &[idle; 8], "…is the normal 8/8");
         assert!(
             !g.sfx.recent().iter().any(|e| e.name == "SE_WALL_HIT"),
@@ -77435,6 +77724,9 @@ impl FireRedGame {
             *left = left.saturating_sub(1);
             if *left == 0 {
                 self.player_in_place = None;
+                // The beat just spent itself — a step's worth of the walk
+                // rhythm: the next movement leads with the other leg.
+                self.walk_parity = !self.walk_parity;
             }
         }
 
@@ -77814,17 +78106,14 @@ impl FireRedGame {
             self.walk_parity = !self.walk_parity; // alternate legs next step
             self.on_arrive(x, y);
         } else {
-            // Standing still (idle grace elapsed) resets the walk rhythm to
-            // the leading leg — the decomp's face anim restarts the anim
-            // command index (SetStepAnimHandleAlternation sees 0 again). A
-            // scripted `walk_in_place_*` is not that reset: its own beat plays
-            // the anim, so the leg it flipped in has to survive until it ends.
-            if !self.actor.is_moving()
-                && self.actor.walk_frame() == 0
-                && self.player_script_walk().and_then(|m| m.in_place_left()).is_none()
-            {
-                self.walk_parity = false;
-            }
+            // Standing still does *not* reset the walk rhythm: the ROM's
+            // sprite keeps the Go anim paused on the still of the leg the last
+            // movement used, and `SetStepAnimHandleAlternation` reads exactly
+            // that index, so the next walk (or beat) takes the other leg
+            // across the gap (M998 measured it off the ROM: a step that led
+            // leg A leaves index 1 behind, and the bump beat that follows
+            // starts on index 2 = leg B). Only a map load re-seats the sprite
+            // (`enter_map`/`teleport`).
             // No movement this frame: blocked (wall/boulder/edge) — end any
             // tile ride (its flag would otherwise keep it on). A ride the
             // executor is walking (`start_forced_step`) is not "no movement",
@@ -77868,8 +78157,14 @@ impl FireRedGame {
             // while it plays, 0 when there is none): the action is a held
             // movement, so a beat that is running finishes even if the pad is
             // released, and the key still held past it starts a fresh one.
+            // …and the beat that has just run its cycle out hands the next one
+            // the other leg: the sprite is left paused on its still, which is
+            // the half `SetStepAnimHandleAlternation` maps to the opposite leg
+            // (src/event_object_movement.c:4747-4764 — measured, M998 §1:
+            // consecutive beats alternate, leg B then leg A).
             if self.bump_frames >= self.bump_cycle() {
                 self.bump_frames = 0;
+                self.walk_parity = !self.walk_parity;
             }
             if let Some(dir) = dir {
                 if pushed || self.actor.is_moving() {
@@ -77896,11 +78191,6 @@ impl FireRedGame {
         // Eye contact: a map trainer spots the player — the sight ritual
         // runs first (trainer_see.c: exclamation, walk up, face, battle).
         if let Some((npc, tid, remaining)) = self.check_sight_trainer() {
-            // The approach is a chain of steps from standing — it leads with
-            // leg A and alternates per tile.
-            if let Some(n) = self.npcs.get_mut(npc) {
-                n.walk_parity = false;
-            }
             self.sight_anim = Some(SightAnim { npc, tid, phase: 0, frame: 0, remaining });
             // The ritual's "!" is the exclamation field effect
             // (`FieldEffectStart(FLDEFF_EXCLAMATION_MARK_ICON)`,
