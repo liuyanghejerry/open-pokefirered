@@ -3329,6 +3329,20 @@ def extract_field_effects(ref: Path, out_root: Path) -> None:
                   graphics/field_effects/palettes/general_0.pal, tag
                   FLDEFF_PAL_TAG_GENERAL_0
                   (src/data/object_events/object_event_graphics.h:200).
+
+      tall_grass.bin / tall_grass.pal
+                  the tall grass rustle (`FldEff_TallGrass`,
+                  src/field_effect_helpers.c:262-289) an object event's step
+                  spawns on the tile it is entering: `sPicTable_TallGrass`'s
+                  five 2x2-tile pictures (16x16 px, 0x80 bytes each — that
+                  template's own oam is `gObjectEventBaseOam_16x16`) from
+                  graphics/field_effects/pics/tall_grass.png, drawn 8px right
+                  and 8px down from the tile's top-left
+                  (`SetSpritePosToOffsetMapCoords(&x, &y, 8, 8)`). Its palette
+                  is the shared `FLDEFF_PAL_TAG_GENERAL_1` (= 0x1005,
+                  src/constants/field_effects.h:76), i.e. the ROM's own
+                  graphics/field_effects/palettes/general_1.pal — the same
+                  file ripples and long grass load.
     """
     pal_of = lambda n: Image.open(ref / "graphics" / "field_effects" / "pics" / n).getpalette()
     dest = out_root / "field_effects"
@@ -3356,6 +3370,24 @@ def extract_field_effects(ref: Path, out_root: Path) -> None:
     # the PNG's embedded copy — they agree, but the tag is what loads).
     dust = _png_4bpp(Image.open(ref / "graphics" / "field_effects" / "pics" / "ground_impact_dust.png"))
     (dest / "dust.bin").write_bytes(dust)
+    # The tall grass rustle (`FldEff_TallGrass`, src/field_effect_helpers.c:
+    # 262-289): `sPicTable_TallGrass`'s five pictures, 2x2 tiles each
+    # (`overworld_frame(gFieldEffectObjectPic_TallGrass, 2, 2, i)` = 0x80
+    # bytes = 16x16 px), straight off graphics/field_effects/pics/
+    # tall_grass.png (a 16x80 strip, one frame every 16 rows). Its palette is
+    # the shared `FLDEFF_PAL_TAG_GENERAL_1` (= 0x1005, src/constants/
+    # field_effects.h:76), graphics/field_effects/palettes/general_1.pal —
+    # the ROM's own file, as with the dust's general_0.
+    grass = _png_4bpp(Image.open(ref / "graphics" / "field_effects" / "pics" / "tall_grass.png"))
+    (dest / "tall_grass.bin").write_bytes(grass)
+    grass_pal = bytearray()
+    for r, g, b in jasc_pal_all(
+        ref / "graphics" / "field_effects" / "palettes" / "general_1.pal"
+    )[:16]:
+        for v in (r, g, b):
+            v5 = v >> 3
+            grass_pal.append((v5 << 3) | (v5 >> 2))
+    (dest / "tall_grass.pal").write_bytes(bytes(grass_pal))
     # The field move's "show mon" streaks (M814): the 32x32 pattern sheet and
     # the 10x32 tilemap the effect writes into BG0 (`sFieldMoveStreaksOutdoors_Gfx`
     # / `_Tilemap`, src/field_effect.c:73-75, :2744-2749 — every tile takes
@@ -3407,7 +3439,8 @@ def extract_field_effects(ref: Path, out_root: Path) -> None:
             dust_pal.append((v5 << 3) | (v5 >> 2))
     (dest / "dust.pal").write_bytes(bytes(dust_pal))
     print(f"field_effects: pokecenter {len(ball) + len(monitor)} bytes, hof {len(hof)} "
-          f"bytes, dust {len(dust)} bytes, streaks {len(streaks)} + map "
+          f"bytes, dust {len(dust)} bytes, tall_grass {len(grass)} bytes, "
+          f"streaks {len(streaks)} + map "
           f"{ (dest / 'field_move_streaks_map.bin').stat().st_size } bytes, pals 16 each")
 
 
@@ -3841,6 +3874,7 @@ def write_field_effects_gen(gen_dir: Path, out_root: Path) -> None:
     pal_lines = _pal16_lines((fdir / "pokecenter.pal").read_bytes())
     hof_pal_lines = _pal16_lines((fdir / "hof_monitor.pal").read_bytes())
     dust_pal_lines = _pal16_lines((fdir / "dust.pal").read_bytes())
+    grass_pal_lines = _pal16_lines((fdir / "tall_grass.pal").read_bytes())
     streaks_pal_lines = _pal16_lines((fdir / "field_move_streaks.pal").read_bytes())
     indoors_pal_lines = _pal16_lines((fdir / "field_move_streaks_indoors.pal").read_bytes())
     src = "\n".join([
@@ -3877,6 +3911,18 @@ def write_field_effects_gen(gen_dir: Path, out_root: Path) -> None:
         "/// graphics/field_effects/palettes/general_0.pal).",
         "pub const DUST_PALETTE: [[u8; 3]; 16] = [",
         *dust_pal_lines,
+        "];",
+        "",
+        "/// The tall grass rustle (`FldEff_TallGrass`,",
+        "/// src/field_effect_helpers.c:262-289): `sPicTable_TallGrass`'s five",
+        "/// 2x2-tile pictures (16x16 px, 0x80 bytes each), the animation",
+        "/// `FRAME(1,10) FRAME(2,10) FRAME(3,10) FRAME(4,10) FRAME(0,10) END`.",
+        f"pub const TALL_GRASS_GFX: &[u8] = include_bytes!(\"{rel}/tall_grass.bin\");",
+        "",
+        "/// Its palette (`gFieldEffectObjectPalette1`,",
+        "/// graphics/field_effects/palettes/general_1.pal — the shared tag 4101).",
+        "pub const TALL_GRASS_PALETTE: [[u8; 3]; 16] = [",
+        *grass_pal_lines,
         "];",
         "",
         "/// The field move's \"show mon\" streaks (`sFieldMoveStreaksOutdoors_Gfx`,",
