@@ -25,6 +25,11 @@ pub enum Speed {
     Slow,
     Normal,
     Fast,
+    /// The ROM's `MOVE_SPEED_FAST_2`: no `walk_fast2_*` macro exists, but the
+    /// water current's own action asks for it
+    /// (`MovementAction_RideWaterCurrent*_Step0`,
+    /// src/event_object_movement.c:6257-6261) and so does the bicycle.
+    Fast2,
     Faster,
     Fastest,
 }
@@ -33,9 +38,11 @@ impl Speed {
     /// Frames one tile takes. The fast half is the ROM's `sStepTimes` table
     /// (`src/event_object_movement.c:8925-8931` over the `sSpeed*StepFuncs`
     /// arrays): Normal = 16 × `Step1`, Fast = 8 × `Step2` (`MOVE_SPEED_FAST_1`),
-    /// `Faster` = 6 (`MOVE_SPEED_FAST_2`, which `walk_faster_*` does *not* use),
-    /// `Fastest` = 2. The slow half is not in that table at all — the
-    /// `walk_slow*` actions move the sprite off its anim instead:
+    /// `Fast2` = 6 × `{Step2, Step3, Step3}` (`MOVE_SPEED_FAST_2`, the water
+    /// current's own speed), `Faster` = 4 × `Step4` (`MOVE_SPEED_FASTER`, which
+    /// `walk_faster_*` asks for) and `Fastest` = 2 × `Step8`. The slow half is
+    /// not in that table at all — the `walk_slow*` actions move the sprite off
+    /// its anim instead:
     ///
     /// * `Slower` — `UpdateWalkSlowerAnim` (:8959-8973): a pixel on every even
     ///   `tDelay`, two frames each, 32 a tile;
@@ -55,6 +62,9 @@ impl Speed {
             // `MovementAction_WalkFaster*_Step0` asks for `MOVE_SPEED_FASTER`
             // (:6321-6325) = 4 × Step4 (…:8906-8911).
             Speed::Faster => 4,
+            // `sSpeedFast2StepFuncs` = {Step2, Step3, Step3, Step2, Step3, Step3}
+            // (…:8897-8904) = 16 px in 6 frames.
+            Speed::Fast2 => 6,
             // `sSpeedFastestStepFuncs` = 2 × Step8 (…:8913-8917); the port's own
             // use is `Instruction::Slide` (`MovementAction_Slide*_Step0` asks
             // for the same speed, :6385-6389).
@@ -75,7 +85,7 @@ impl Speed {
         match self {
             Speed::Slowest | Speed::Slower | Speed::Slow => 32,
             Speed::Normal => 16,
-            Speed::Fast => 8,
+            Speed::Fast | Speed::Fast2 => 8,
             Speed::Faster | Speed::Fastest => 4,
         }
     }
@@ -485,6 +495,7 @@ mod tests {
     fn walk_speeds_are_the_roms_step_tables() {
         assert_eq!(Speed::Normal.frames(), 16, "16 × Step1");
         assert_eq!(Speed::Fast.frames(), 8, "8 × Step2");
+        assert_eq!(Speed::Fast2.frames(), 6, "the current's MOVE_SPEED_FAST_2");
         assert_eq!(Speed::Faster.frames(), 4, "walk_faster asks for MOVE_SPEED_FASTER");
         assert_eq!(Speed::Fastest.frames(), 2);
         assert_eq!(Speed::Slower.frames(), 32, "a pixel every other frame");
