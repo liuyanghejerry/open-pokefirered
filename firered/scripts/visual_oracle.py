@@ -119,6 +119,20 @@ Scenes (stable, NPC-free):
       docs/regression-m897 §1.4 and re-measured here (14 of this window's 18
       frames were red before the fix). One capture a frame over a window that
       carries all of it, compared frame for frame: docs/regression-m905.
+  field_grass  the walking half of the field (M996): Route 1's tall grass,
+      standing on it — a same-direction tap (the step's first frame moves 1 px
+      and the tile it enters rustles), a perpendicular tap (M994's eight-frame
+      `WALK_IN_PLACE_FAST` beat: the facing flips on its first frame and not a
+      pixel is crossed) and then another tap west (the step into grass, whose
+      own rustle — M995 — plays its first two pictures inside the window).
+      Forty frames, one capture each, compared frame for frame: the two steps'
+      walk phases, the beat's `[step x4][still x4]` pose split and the rustle's
+      ten-frame picture beats. Both sides drive single-frame taps only, so the
+      frame indices line up by construction (the ROM reads the pad in VBlank,
+      the port on the frame itself — see `rom_field_grass_scene_lines` and the
+      `field_grass` drive in `rust_scenes`); the two engines' flower clocks are
+      docked by `SCENE_GRASS_ROM_WAIT`/`SCENE_GRASS_SETTLE` (docs/regression-
+      m996).
   starter_yesno  the game's first YES/NO (M626): the lab savestate is the
       CHARMANDER ball's confirm — Oak's two-page "you're claiming …?" typed
       out inside a standard message box, the ball's `showmonpic` box beside
@@ -387,7 +401,7 @@ PC_SELECT_A_PRESSES = 2
 PC_BOOT_SCENE = "pc_boot_message"
 SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_pause", "intro_handoff", "intro_nidoran", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_scroll", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
-         "evolution"]
+         "evolution", "field_grass"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
 # place (`attackstring` prints "CHARMANDER used\nWATER GUN!" alone, the script
 # waits the animation out — `waitanimation` — and `resultmessage` prints the
@@ -485,6 +499,48 @@ SCENE_NL_FRAMES = 17
 # frames after both sides are parked.
 SCENE_SCROLL_PRESS = SCENE_PAGE_TURN_PRE
 SCENE_SCROLL_FRAMES = 18
+# M996 的走路场景（`field_grass`）：1 号道路草丛里的 40 帧。这一片把 M994
+#（步行转向 beat）与 M995（高草晃动）从"单测 + 一次性实测"变成长期门控 ——
+# 旧的 70 个场景里没有一帧画着这两个特性。两侧的驱动都是**单帧 tap**（不长按），
+# 于是每一个内容帧都能一一对上（ROM 在 VBlank 读键、端口当帧读，差 1 帧，
+# 处理办法见 `rom_field_grass_scene_lines`）：
+#
+#   * 内容帧 0：DOWN 的 tap —— 同向基线起步（第 1 帧就位移 1px），走进 (12,8)
+#     的草格，M995 的晃动用**这一帧**在那一格生成；
+#   * 内容帧 17：LEFT 的 tap —— 垂向按键 = M994 的 8 帧原地 beat（第 1 帧翻
+#     朝向、一像素不走；tap 只有一帧 pad，所以 beat 完就站着面向 LEFT），
+#     beat 占内容帧 17..24；
+#   * 内容帧 26：LEFT 再 tap —— 同向起步，走向 (11,8) 的草格，第二个晃动在
+#     这一帧生成，窗口尾段带着它的**图 1 与图 2**（每图 10 帧，`sAnim_TallGrass`
+#     = `FRAME(1,10)…`）。
+#
+# 40 帧的窗口同时装下：基线那一步的整个 16 帧走相、完整 8 帧 beat、第一个晃动的
+# 图 1..4、第二个晃动的图 1..2（生成帧 + 两张图）。40 帧与 `SEQUENCE_FRAMES`
+# 的默认值同宽，但这里显式写出来，并挂上 `SEQUENCE_SCENES` / `SCENE_SEQ_FRAMES`
+#（`SEQUENCE_EXACT_SCENES` 先不挂 —— 理由见那张表上面的注释）。
+SCENE_GRASS_FRAMES = 40
+# 两侧的**花丛动画相位**对齐（`field_grass` 的画面里有 `gTileset_General` 的
+# `Flower`：counter 每帧 +1、到 640 回绕，花图每 16 帧换一张、5 张一轮 ——
+# src/tileset_anims.c:176-188，端口 `tick_tileset_anims` 同一套）。ROM 的
+# counter 是全局的（不随换图清零），端口的是**换图时清零**（`enter_map` 的
+# `tileset_anim_counters.clear()`），所以两边的相位必须由"各走多少帧"凑出来。
+# 实测：`route1_grass.ss1` 载入时 `sPrimaryTilesetAnimCounter`（IWRAM
+# 0x03000FAE，探针 `/tmp/m996/probe/counter_read.lua` 直接读）= 430，每帧 +1；
+# ROM 从载入到窗口第一帧（`shot f00`）走 48 + 1 + 1 + 1 = **51** 帧
+#（`wait W` + `hold DOWN 1` + `wait 1` + 第一张 shot），所以那边是 481。端口
+# 侧同一个量由 settle 决定（`warp` 换图清零，之后每帧 +1；实测 `warp` 那一帧
+# 自己也会记一次），取 `SCENE_GRASS_SETTLE = 478` ⇒ 窗口第一帧 = 481，与 ROM
+# 相等 —— 实测结果：478 让窗口 40 帧的花丛**逐帧 0 px**，479/480 各有 5 帧
+# 差着一张花图（花图每 16 帧一换、5 张一轮，差一帧就整片不一样）。
+SCENE_GRASS_ROM_WAIT = 48
+SCENE_GRASS_SETTLE = 478
+# `field_grass` 的两个后 tap 落在哪两张 shot / capture 上（两侧同一个索引）：
+# 一帧的索引 = 它捕捉的内容帧 - 1（第一个 index 是内容帧 16 的 LEFT tap
+# = M994 的 beat，第二个是内容帧 25 的 LEFT tap = 走进 (11,8) 的那一步）。
+# ROM 侧在 `shot f15` / `shot f23` 上按住 LEFT（这一帧的 VBlank 读到它、下一帧
+# 才起 beat / 起步），端口侧在 `capture f15` / `capture f23` 之后 `drive(["left"])`
+# —— 端口的按下帧是 ROM 按键读帧的**下一帧**，两边的内容帧因此一一对应。
+SCENE_GRASS_LEFT_SHOTS = (15, 23)
 # M900's intro-printer scene: the Oak speech's first message captured from the
 # frame its box lands on (see the scene list above). Sixty frames carry the
 # whole first line — "Hello, there!", thirteen glyphs at `per` = 4 frames each
@@ -1012,7 +1068,8 @@ SCENE_ANIM_FRAMES = {PC_STORAGE_SCENE: PC_STORAGE_FRAMES,
 SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page", "field_scroll",
                    "field_typing_nl", "battle_typing", "intro_typing",
                    "intro_pause", "intro_nidoran",
-                   "intro_handoff", "intro_guide_handoff", "intro_guide_turn"}
+                   "intro_handoff", "intro_guide_handoff", "intro_guide_turn",
+                   "field_grass"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
 # …and the sequence scenes with a window of their own (`field_box`'s arrival
@@ -1030,7 +1087,8 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
                     "intro_nidoran": SCENE_INTRO_NIDORAN_FRAMES,
                     "intro_handoff": SCENE_INTRO_HANDOFF_FRAMES,
                     "intro_guide_handoff": SCENE_INTRO_GUIDE_HANDOFF_FRAMES,
-                    "intro_guide_turn": SCENE_INTRO_GUIDE_TURN_FRAMES}
+                    "intro_guide_turn": SCENE_INTRO_GUIDE_TURN_FRAMES,
+                    "field_grass": SCENE_GRASS_FRAMES}
 # The sequence scenes whose *every* frame has to come back byte-identical
 # (0 px, not "under the 0.5 % verdict"): `field_box` and `field_page` gate
 # hand-offs between two engines' frame counts, where a single frame of slack is
@@ -1078,6 +1136,16 @@ SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_scroll",
                          "intro_nidoran",
                          "intro_handoff",
                          "intro_guide_handoff", "intro_guide_turn"}
+# `field_grass`（M996）**特意不在这张表里**：它的 40 帧每一帧都过得了 0.5% 的
+# 判决，但其中 40 帧都带着几片草叶的像素（3..106 px）——端口把那几片画在了
+# 走路人的**身后**，原作会把它顶到走路人**身前**：`UpdateGrassFieldEffect-
+# Subpriority` 在种子精灵与某个对象事件重叠、且那个对象在它前面时把
+# `subpriority = linkedSprite->subpriority + 2`（src/field_effect_helpers.c:
+# 1398-1420），M995 只移植了它上面那行 `SetObjectSubpriorityByElevation`
+#（:1397）。逐帧实测：差异像素全是"ROM 是草叶色、端口不是"（
+# docs/regression-m996 §2/§4）。在那一笔画顺序补上之前，这个场景只能当判决级
+# 门控（阈值 192 px 比它现存的 106 px 噪声还宽，抓不到更细的走相/姿势回归）——
+# 补上之后**应当**把它挪进这张表，那时它逐帧 0 px。
 # The POKéDEX scenes' fixture: the national dex numbers `dex_probe.lua` marks
 # seen+caught (the ROM's `set_dex`) and the port's own `set_dex` spells out.
 # Every one of them is a grassland or forest species, which is what leaves the
@@ -1573,7 +1641,41 @@ def rom_setup_states(work, shots, mgba):
         "put_box_mon 0 0",
         "save " + str(work / "states" / "viridian_box.ss1"),
     ]
+    lines += rom_setup_route1_lines(work)
     return run_rom_script(work, lines, "rom_setup", mgba)
+
+
+def rom_setup_route1_lines(work):
+    """M996 的草丛 savestate（`route1_grass.ss1`）：从常磐市往南出城，走到 1 号
+    道路第一片草丛里站住 —— `field_grass` 场景的起点。
+
+    同一段路 M995 的实测探针（`/tmp/m995/agent/probe8.lua`）走过：`hold DOWN
+    168` 从 `viridian.ss1` 一路南行，第 161 帧（探针自己的编号）在 (19,12) 的
+    台阶格跳下、落在 (19,13)，第 162 帧起步走进 (19,14)、松开方向键后第 177 帧
+    那一格走完站住。ROM 的对象事件坐标比地图块坐标多一个 `MAP_OFFSET`（7）——
+    `TrySpawnObjectEventTemplate` 给模板坐标加 7（src/event_object_movement.c:
+    1355-1356），VMap 的地图数据也落在 (7,7) 起的偏移上（fieldmap.c:161-174）——
+    所以 ROM 的 (19,14) 就是 1 号道路布局里的 **(12,7)**：`assets/maps/Route1/
+    map.bin` 第 7 行第 12 列，`MB_TALL_GRASS`。端口侧的 `warp` 用的是布局坐标，
+    直接落 (12,7)。
+
+    `wait 20` 让最后一步（探针的 f162-f177，本段里的第 192-207 帧）走完：状态
+    取在**站立**的那一帧上（朝向 DOWN、脚下一格草、西边 (11,7) 也是草），
+    `wait 20` 让最后一步落地；这时 M995 的晃动精灵还在那一格上（步进版、
+    `data[7] = 0`，人会站着它就不消失），但它的 50 帧动画已经播完，画的是
+    图 0（"草恢复原样"的那张）——`save` 不推进帧，所以状态里就是这个相位。
+
+    这一段放在 setup 驱动的**最末尾**（`viridian_box.ss1` 之后）：它只 `load`
+    自己的起点、`save` 自己的产物，前面的每一个 savestate 都与它无关，`save`
+    也不推进帧，所以既不会扰动既有的 70 个场景，也不会改变本段之后的东西
+    （它后面没有别的了）。"""
+    return [
+        "load " + str(work / "states" / "viridian.ss1"),
+        "wait 30",
+        "hold DOWN 168",             # 南出常磐市，跨过 (19,12) 的台阶跳进草丛
+        "wait 20",                   # 最后一步走完（站在 (19,14) = 布局 (12,7)）
+        "save " + str(work / "states" / "route1_grass.ss1"),
+    ]
 
 
 def rom_states_fingerprint() -> str:
@@ -2509,6 +2611,50 @@ def rom_field_scroll_scene_lines(state, shots, frames=SCENE_SCROLL_FRAMES):
          for i in range(frames)]
 
 
+def rom_field_grass_scene_lines(state, shots, frames=SCENE_GRASS_FRAMES):
+    """M996 的草地逐帧窗口：`route1_grass.ss1`（站在 1 号道路草丛里、朝 DOWN）
+    载入后静置 `SCENE_GRASS_ROM_WAIT` 帧，然后三个**单帧 tap**、每个 tap 一帧
+    `shot`/`wait` 地错位对齐，最后 40 张 `shot` 逐帧捕捉。
+
+    两侧的相位关系（写在 `SCENE_GRASS_SETTLE` 那条注释里）：ROM 在 VBlank 读键，
+    按下那帧（tap 的 `hold X 1`）本身不产生动作，**下一帧**才动；端口当帧就读、
+    当帧就动，而且它的 `drive()` 还要多跑一个"释放帧"（debug_srv.rs:197-206）。
+    所以一个 tap 在 ROM 侧写成 `hold X 1` + 之后一帧不计入内容（`wait 1`），
+    端口侧写成 `drive([X], frames=1)`：两边都是 2 帧，且
+
+        ROM 的 `hold X 1` 那帧 == 端口的按下帧 - 1
+
+    —— 内容帧（两侧同索引的那一帧）以**端口的按下帧**为 0。于是：
+
+      * `wait SCENE_GRASS_ROM_WAIT` + `hold DOWN 1` + `wait 1`：内容帧 -1 / 0；
+      * 内容帧 1..16 的 16 张 shot（第 16 张 = 内容帧 16，那一帧 ROM 要读到
+        LEFT，所以它前后是 `press LEFT` / `release LEFT` —— 这两条不占帧）；
+      * 端口按下 LEFT 的那帧（内容帧 17）两边都不入窗口：ROM 用 `wait 1`；
+      * 内容帧 18..25（8 张）——M994 的 beat 正好落在内容帧 17..24，两边都装下；
+      * 内容帧 25 的那张（第 8 张）同样带 `press/release LEFT`，端口按下那帧
+        （内容帧 26）再用 `wait 1` 跳过；
+      * 内容帧 27..42（16 张）——第二个晃动的图 1 与图 2 都在里面。
+
+    40 张 shot 的总帧数是 `2 + 16 + 1 + 8 + 1 + 16` = 44 帧的内容跨度（少了两个
+    端口按下帧），与端口侧 `SCENE_GRASS_FRAMES` 张 capture 一一对应。"""
+    window = []
+    for i in range(frames):
+        # 内容帧 16 与 25 是后两个 tap 的按键读帧（shot 的索引 = 内容帧 - 1）：
+        # ROM 在这一帧的 VBlank 读到方向，下一帧（端口的按下帧）才起步/起 beat。
+        if i in SCENE_GRASS_LEFT_SHOTS:
+            window += ["press LEFT"]
+        window.append(f"shot {shots / f'rom_field_grass_f{i:02d}.png'}")
+        if i in SCENE_GRASS_LEFT_SHOTS:
+            # 跳过紧接着的那一帧 —— 端口的按下帧（`drive()` 的按下帧不入 capture）。
+            window += ["release LEFT", "wait 1"]
+    return [
+        "load " + str(state),
+        f"wait {SCENE_GRASS_ROM_WAIT}",   # 花丛相位对齐（见 SCENE_GRASS_SETTLE）
+        "hold DOWN 1",                    # tap #1 的按键读帧（内容帧 -1）
+        "wait 1",                         # 内容帧 0：ROM 这一帧才起步
+    ] + window
+
+
 def rom_field_typing_nl_scene_lines(state, shots, frames=SCENE_NL_FRAMES):
     """The field box's line break (M899): the same walk to the TV tile and one
     frame of A, then `wait SCENE_NL_FIRST - 1` to the frame before the first
@@ -3316,6 +3462,13 @@ def rom_scene(work, shots, scene, mgba):
         # included); the comparison swaps in whichever frame gated worst
         # anyway.
         png = shots / "rom_field_typing_nl_f08.png"
+    elif scene == "field_grass":
+        run_rom_script(work, rom_field_grass_scene_lines(
+            work / "states" / "route1_grass.ss1", shots), f"rom_{scene}", mgba)
+        # The representative frame is the window's first (content frame 1 = the
+        # walk's second frame, the rustle's second); the comparison swaps in
+        # whichever frame gated worst anyway.
+        png = shots / "rom_field_grass_f00.png"
     elif scene == "pokedex_toc":
         run_rom_script(work, rom_pokedex_toc_scene_lines(
             work / "states" / "pallet_outdoor.ss1", png), f"rom_{scene}", mgba)
@@ -5561,6 +5714,56 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 pngs["field_typing_nl"] = pngs["field_typing_nl_f08"]
             finally:
                 g12.close()
+        if "field_grass" in scenes:
+            # 走路 → 转向 → 走进高草（M996），自己的 server：`warp` 到 1 号道路
+            # 草丛里的 (12,7)（布局坐标；ROM 那边的对象事件坐标多一个
+            # `MAP_OFFSET` = 7，所以 ROM 的 (19,14) 就是这一格 —— 见
+            # `rom_setup_route1_lines`），静置 `SCENE_GRASS_SETTLE` 帧把地图名条
+            # 与花丛相位都对上，再按与 ROM 相同顺序的三个单帧 tap。
+            #
+            # 相位：端口的按下帧 = ROM `hold X 1` 那帧的**下一帧**（ROM 在 VBlank
+            # 读键、下一帧才动；端口当帧读、当帧就动），而 `drive([X])` 的按下帧
+            # 自己不入 capture（它后面那帧释放帧才是本次 capture）—— 于是每张
+            # capture i 的内容帧与 ROM 的 `shot f{i}` 完全对上；两次 `drive` 插在
+            # `SCENE_GRASS_LEFT_SHOTS` 的那两张 capture 之后（ROM 侧在同一索引的
+            # shot 上按住 LEFT）。
+            g14 = Game()
+            try:
+                m01_boot(g14)
+                # 先在卧室把朝向转成 DOWN（`warp` 保留朝向，见 M994 的门控驱动
+                # 改动）：这样 warp 之后不需要再转，帧数完全确定。
+                g14.face("down")
+                g14.cmd(cmd="warp", map="Route1", x=12, y=7)
+                g14.step(SCENE_GRASS_SETTLE)
+                st = g14.st()
+                require(st["map"] == "Route1" and (st["x"], st["y"]) == (12, 7)
+                        and st["dir"] == "down",
+                        f"rust field_grass start {st['map']} ({st['x']},{st['y']}) "
+                        f"{st['dir']}")
+                g14.d.drive(["down"], frames=1)       # 同向基线 tap（内容帧 0）
+                for i in range(SCENE_GRASS_FRAMES):
+                    png = shots / f"ours_field_grass_f{i:02d}.png"
+                    g14.cmd(cmd="capture_frame", path=str(png))
+                    pngs[f"field_grass_f{i:02d}"] = png
+                    if i in SCENE_GRASS_LEFT_SHOTS:
+                        # 垂向 / 同向的那个 tap：端口的按下帧是**下一帧**（ROM 在
+                        # 这一帧读键、下一帧才动），所以 `drive` 排在这张 capture
+                        # 之后，它自己吃掉两个帧（按下帧 + 释放帧），这一轮不再
+                        # `step`。
+                        g14.d.drive(["left"], frames=1)
+                    else:
+                        g14.d.step(1)
+                # 窗口末尾的结构断言（像素门控之外的一条硬约束）：三个 tap 走完，
+                # 玩家应该站在 (11,8)（先南下一步、再西下一步）面向 LEFT ——
+                # 走相/beat 一旦错位，这里先响。
+                st = g14.st()
+                require(st["map"] == "Route1" and (st["x"], st["y"]) == (11, 8)
+                        and st["dir"] == "left",
+                        f"rust field_grass end {st['map']} ({st['x']},{st['y']}) "
+                        f"{st['dir']}")
+                pngs["field_grass"] = pngs["field_grass_f00"]
+            finally:
+                g14.close()
         if "field_dialogue" in scenes:
             # Self-sufficient like menu_start: whatever the earlier scenes
             # left behind, stand on the tile the ROM's drive reaches (6,2) —
