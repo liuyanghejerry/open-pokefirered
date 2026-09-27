@@ -108,6 +108,17 @@ NPC 走同一套 `UpdateObjectEventCurrentMovement`）。
   `OnSpawn` 会给它一个短晃（`ResetObjectEventFldEffData` 会置
   `triggerGroundEffectsOnMove`），端口只在 `enter_map` 里给玩家补了这一支；NPC 的
   spawn 分支没接（可见性很低：短晃只有 10 帧，且玩家换图时通常不在那片草上）。
+  → **M1001 已收**（`enter_map` 给每个在场上、站在草上的 NPC 补出生版，脚本
+  `addobject` 也算一次对象事件创建）；同一片还更正了本片的两处口径：
+  * 出生版的 `data[7]` **不是** 1（那个 1 只在 `gFieldEffectArguments[7]`，用来挑
+    `SeekSpriteAnim(sprite, 4)`），所以出生版和步进版一样是人走开才停
+    （docs/regression-m1001 §1.4）；
+  * **"离开"的判据**：本片 §1 写的"`previousCoords` 还指着它就不算离开"只成立于
+    **迈步中间**——落地那一帧 `ShiftStillObjectEventCoords`
+    （src/event_object_movement.c:2294-2297，`UpdateMovementNormal` :5339 调它）会把
+    `previousCoords` 收成 `currentCoords`，所以"走开一格"的那只晃动在**落地那一帧**
+    就该置 `data[7]`，不是等到下一步（docs/regression-m1001 §1.5；本片那条
+    `the_rustle_stops_once_the_walker_has_left_and_the_shake_is_over` 已按新口径改写）。
 * **连接过图与晃动**：原作在连接过图时玩家对象不重建、晃动精灵靠
   `UpdateTallGrassFieldEffect` 的贴图修正跟着保留一帧；端口 `enter_map` 一律清空
   （与 `FieldEffectStop` 的换图语义一致，差别只在"过连接那一帧正有一个晃动在播"）。

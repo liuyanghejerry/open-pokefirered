@@ -141,8 +141,11 @@ struct GrassRustle {
     ty: i32,
     /// Frames since it appeared; the anim's own clock (ten a picture).
     frame: u32,
-    /// `sprite->data[7]`: FALSE for a step, TRUE for the shortened *spawn*
-    /// variant (which starts at the anim's fifth command instead).
+    /// `sprite->data[7]`: FALSE at creation for **both** variants — the ROM's
+    /// `FldEff_TallGrass` (src/field_effect_helpers.c:262-289) only reads
+    /// `gFieldEffectArguments[7]` to pick `SeekSpriteAnim(sprite, 4)`, it never
+    /// writes `data[7]` — and set TRUE once neither the owner's current nor its
+    /// previous tile is this sprite's any more.
     flag: bool,
     /// The shortened spawn variant (`GroundEffect_SpawnOnTallGrass`): it skips
     /// the anim's first four commands, so its `animEnded` comes at ten frames
@@ -163,13 +166,17 @@ enum RustleOwner {
     Npc(usize),
 }
 
-/// Which side of the player a rustle is drawn on (M997). The ROM's
-/// `UpdateGrassFieldEffectSubpriority` ranks every rustle against the object
-/// events each frame, and a hit hands it to that walker (the walker standing
-/// *below* the blades is drawn over them): `src/field_effect_helpers.c:1390-1421`.
+/// Which side of the walkers a rustle is drawn on (M997; the NPC half is
+/// M1001). The ROM's `UpdateGrassFieldEffectSubpriority` ranks every rustle
+/// against **every active object event** each frame, and a hit hands it to that
+/// walker (the walker standing *below* the blades is drawn over them):
+/// `src/field_effect_helpers.c:1390-1421`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum RustleLayer {
-    /// Drawn before the player (the NPCs, the dust and the player all cover it).
+    /// Drawn before the NPCs — the ROM hands the rustle to one of their sprites,
+    /// so that NPC (and everything drawn after the block) covers it.
+    BehindNpcs,
+    /// Drawn after the NPCs, before the player (the dust and the player cover it).
     Under,
     /// Drawn after the player (the walker is behind his own grass).
     Over,
@@ -24058,9 +24065,11 @@ money: 3000,
             // src/event_object_movement.c:8204-8240): landing on tall grass
             // rustles it (`GroundEffect_JumpOnTallGrass`, :8590-8610), and
             // because the hop already *entered* the tile the shortened spawn
-            // variant plays (`data[7] = 1` → `SeekSpriteAnim(sprite, 4)`) —
-            // unless the step's own rustle for this tile is still up
-            // (`FindTallGrassFieldEffectSpriteId`). M995.
+            // variant plays (`gFieldEffectArguments[7] = 1` →
+            // `SeekSpriteAnim(sprite, 4)` — the *argument*, not the sprite's own
+            // `data[7]`, which comes up 0 like the step variant's) — unless the
+            // step's own rustle for this tile is still up
+            // (`FindTallGrassFieldEffectSpriteId`). M995, M1001.
             self.spawn_grass_rustle(
                 hop.land.0,
                 hop.land.1,
@@ -24858,9 +24867,18 @@ money: 3000,
     /// object comes out at its template tile **regardless of its flag** (the
     /// command never looks at one). The port builds every template that a
     /// script can bring in at map load (hidden), so this is the reveal half.
+    ///
+    /// The object event is *created* here, so it comes up with
+    /// `triggerGroundEffectsOnMove` set and rustles tall grass on its first
+    /// update, the way the map-load half does (`TrySpawnObjectEventTemplate`
+    /// :1359 → `DoGroundEffects_OnSpawn` :8721-8735; M1001). A `set_visible`
+    /// from an `applymovement` is *not* a creation — that object already ran its
+    /// ground effects — so it does not come through here.
     fn add_object(&mut self, handle: &str) {
         if let Some(i) = self.scene_object(handle) {
             self.npcs[i].hidden = false;
+            let tile = self.npcs[i].tile();
+            self.spawn_grass_rustle(tile.0, tile.1, tile, RustleOwner::Npc(i), true);
         }
     }
 
@@ -28511,11 +28529,18 @@ money: 3000,
     /// destination tile (docs/regression-m995 §1).
     ///
     /// `spawn` picks the shortened variant (`GroundEffect_SpawnOnTallGrass`,
-    /// :8443-8455): a ledge landing passes `data[7] = 1`, which starts the anim
-    /// at its fifth command — and, because it is already past them, the four
-    /// shakes are skipped. It also stands down when a rustle for that same
-    /// object and tile is already up (`FindTallGrassFieldEffectSpriteId`,
-    /// GroundEffect_JumpOnTallGrass :8590-8610).
+    /// :8443-8455): a ledge landing (or a map load, `DoGroundEffects_OnSpawn`
+    /// :8721-8735) sets `gFieldEffectArguments[7] = 1`, which starts the anim at
+    /// its fifth command — and, because it is already past them, the four shakes
+    /// are skipped. That *argument* is not the sprite's `data[7]`: the sprite
+    /// comes up with `data[7] = 0` and stays until its walker leaves the tile,
+    /// like the step variant (ROM-measured: M995's own ledge-landing sprite
+    /// holds `flag=0` from its spawn to the frame the player steps off,
+    /// `/tmp/m995/agent/probe8.log` f0161-f0177; and the Route 1 boy's spawn
+    /// rustle at `/tmp/m1001/probe/npc_spawn.log` f0163-f0230). It also stands
+    /// down when a rustle for that same object and tile is already up
+    /// (`FindTallGrassFieldEffectSpriteId`, GroundEffect_JumpOnTallGrass
+    /// :8590-8610).
     fn spawn_grass_rustle(
         &mut self,
         tx: i32,
@@ -28542,7 +28567,7 @@ money: 3000,
             tx,
             ty,
             frame: 0,
-            flag: spawn,
+            flag: false,
             spawn,
             owner,
             owner_cur: (tx, ty),
@@ -28560,21 +28585,35 @@ money: 3000,
     /// Otherwise, once neither the object's current *nor* its previous coords
     /// are the sprite's tile, `data[7]` goes TRUE — "the walker has left:
     /// finish this shake and stop".
+    ///
+    /// The owner's two coords are the ROM's own: at the begin-step
+    /// `ShiftObjectEventCoords` (:2249-2255) makes `previousCoords` the tile
+    /// being left and `currentCoords` the one being entered, and the step's
+    /// **finish** collapses the two (`ShiftStillObjectEventCoords`,
+    /// :2294-2297, called by `UpdateMovementNormal` :5339-5349 and every other
+    /// walk/glide/jump update) — so a rustle on the tile the walker left dies
+    /// the frame the step lands, not one step later (ROM-measured: the
+    /// `field_grass` window's own rustle on the tile the player walked in
+    /// through is gone once his next step lands, M1001 §1.3).
     fn tick_grass_rustles(&mut self) {
         let rustles = std::mem::take(&mut self.grass_rustles);
         let mut keep = Vec::with_capacity(rustles.len());
         for mut r in rustles {
             // ① `TryGetObjectEventIdByLocalIdAndMap`: the object event this
             // rustle belongs to must still be there (a removed or flagged-away
-            // object is not found).
+            // object is not found) — plus whether it is mid-step right now.
             let owner_state = match r.owner {
                 RustleOwner::Player => Some((
                     self.actor.tile(),
                     !self.warp_anim.as_ref().is_some_and(|w| w.player_hidden()),
+                    self.actor.is_moving(),
                 )),
-                RustleOwner::Npc(i) => self.npcs.get(i).map(|n| (n.tile(), !n.hidden)),
+                RustleOwner::Npc(i) => self
+                    .npcs
+                    .get(i)
+                    .map(|n| (n.tile(), !n.hidden, n.walking_to.is_some() || n.script_step)),
             };
-            let Some((tile, present)) = owner_state else {
+            let Some((tile, present, moving)) = owner_state else {
                 continue;
             };
             // ② …and its tile must still be tall grass.
@@ -28592,6 +28631,11 @@ money: 3000,
                 r.owner_prev = r.owner_cur;
                 r.owner_cur = tile;
             }
+            if !moving {
+                // `ShiftStillObjectEventCoords`: the step landed, so there is no
+                // tile "being left" any more.
+                r.owner_prev = r.owner_cur;
+            }
             // The flag itself: neither the tile the object stands on nor the
             // one it is leaving is this sprite's any more.
             if r.owner_cur != (r.tx, r.ty) && r.owner_prev != (r.tx, r.ty) {
@@ -28603,8 +28647,9 @@ money: 3000,
     }
 
     /// How many frames `sAnim_TallGrass` runs for: five commands of ten frames
-    /// each. The shortened spawn variant starts at the fifth command, so only
-    /// those ten are left when `data[7]` is set from the start.
+    /// each. The shortened spawn variant starts at the fifth command, so its
+    /// `animEnded` comes at ten — which is what the "the walker has left"
+    /// condition pairs with (a spawn sprite dies the frame its owner steps off).
     fn grass_rustle_end(spawn: bool) -> u32 {
         let commands = if spawn {
             GRASS_RUSTLE_COMMANDS - GRASS_RUSTLE_SPAWN_CMD
@@ -30263,6 +30308,25 @@ money: 3000,
         }
         self.sprites = sprites;
         self.npcs = npcs;
+        // …and the same `DoGroundEffects_OnSpawn` reaches every NPC the map
+        // spawns: each object event is created with `triggerGroundEffectsOnMove`
+        // set and runs its ground effects on its first update (:1359, :1938), so
+        // one standing on tall grass rustles its tile with the shortened variant
+        // (M995 only wired the player's half; docs/regression-m995 §4). ROM-
+        // measured at the Viridian → Route 1 crossing: the wandering boy's
+        // object event comes up on f0162 and his own rustle — `data[3]` = his
+        // `localId << 8 | mapNum`, `animCmdIndex` 4 — on f0163, still up 68
+        // frames later while he stands there (`/tmp/m1001/probe/npc_spawn.log`).
+        for (i, tile) in self
+            .npcs
+            .iter()
+            .enumerate()
+            .filter(|(_, n)| !n.hidden)
+            .map(|(i, n)| (i, n.tile()))
+            .collect::<Vec<_>>()
+        {
+            self.spawn_grass_rustle(tile.0, tile.1, tile, RustleOwner::Npc(i), true);
+        }
         self.seed_first_docks();
         // The sign lady's own `setobjectxyperm` / `setobjectmovementtype`
         // writes ride the template (`PalletTown_EventScript_SetSignLadyPos` /
@@ -32954,9 +33018,28 @@ money: 3000,
         false
     }
 
+    /// Every walker the ROM's loop tests, in the ROM's own order: object event
+    /// 0 is the player (`gPlayerAvatar.objectEventId`) and the map's NPCs follow
+    /// in object-event order — the order their templates were spawned in
+    /// (`spawn_npcs` walks `events.objects`, `TrySpawnObjectEventTemplate`
+    /// assigns ids in the same order), which is the port's `self.npcs` order.
+    /// A hidden NPC is a template the reference never built
+    /// (`objectEvent->active == FALSE`), so the loop never sees it.
+    fn rustle_walkers(&self) -> impl Iterator<Item = (i32, i32)> + '_ {
+        std::iter::once((
+            self.actor.px().round() as i32,
+            self.actor.py().round() as i32,
+        ))
+        .chain(
+            self.npcs
+                .iter()
+                .filter(|n| !n.hidden)
+                .map(|n| (n.px.round() as i32, n.py.round() as i32)),
+        )
+    }
+
     /// The ROM's `UpdateGrassFieldEffectSubpriority` (src/field_effect_helpers.c:
-    /// 1390-1421) as the port needs it: **is this rustle drawn in front of the
-    /// player?**
+    /// 1390-1421) second half: **what rank does this rustle end up at?**
     ///
     /// After the elevation sort the ROM walks `gObjectEvents` in index order and
     /// re-ranks the sprite to `linkedSprite->subpriority + 2` the first time one
@@ -32969,34 +33052,115 @@ money: 3000,
     /// blades gets drawn over them, which is the top-down reading of the field.
     ///
     /// The gate `sprite->subpriority <= linkedSprite->subpriority` is what keeps
-    /// the lift from *demoting* a rustle that already outranks the walker, and
-    /// the player is object event 0 (`gPlayerAvatar.objectEventId`), so the loop
-    /// tests it first and breaks — every later object only matters once the
-    /// player fails. That is why the port answers the question for the player
-    /// alone: the NPC half of the loop is not expressible in the port's flat
-    /// NPC layer yet (docs/regression-m997 §5).
+    /// the lift from *demoting* a rustle that already outranks the walker; the
+    /// loop `break`s on the first hit, so the gate always reads the rustle's
+    /// rank from the elevation sort — never a rank an earlier walker handed out.
+    /// The player is object event 0, so it is tested first and wins whenever it
+    /// passes; the NPCs only matter when it does not (M1001).
+    fn rustle_rank(&self, r: &GrassRustle, cam_y: i32) -> i32 {
+        // The rank reads the sprite's *world* position — the camera enters the
+        // ROM's row term through `gSpriteCoordOffsetY` and cancels out of it
+        // (see `subpriority_row_term`), so the ranking is camera-independent and
+        // takes the work layer's camera for every walker.
+        let rank = Self::rustle_subpriority(r, cam_y);
+        for (px, py) in self.rustle_walkers() {
+            let walker = Self::walker_subpriority(py, cam_y);
+            if rank <= walker && Self::walker_hands_rustle_to(r, px, py) {
+                return walker + 2; // the ROM's lift: behind that walker
+            }
+        }
+        rank
+    }
+
+    /// `SortSprites`' own answer for one walker: is the rustle (at `rank`) drawn
+    /// in front of a walker ranked `walker` whose drawn top is `walker_top`?
     ///
     /// Equal ranks fall to the same sort's second key: for equal `(priority,
     /// subpriority)` the *smaller* OAM y is drawn in front, i.e. the box that
-    /// sits higher on the screen.
+    /// sits higher on the screen. Both box tops are the camera-space ones the
+    /// draw pass uses.
+    fn rustle_in_front_of_rank(
+        r: &GrassRustle,
+        cam_y: i32,
+        rank: i32,
+        walker: i32,
+        walker_top: i32,
+    ) -> bool {
+        if rank == walker {
+            return r.ty * MT - cam_y < walker_top;
+        }
+        rank < walker
+    }
+
+    /// The same question for the player alone (M997): the rustle's rank against
+    /// the player's sprite.
     fn rustle_in_front_of_the_player(&self, r: &GrassRustle) -> bool {
-        // Both ranks read their sprite's *world* position — the camera enters
-        // the ROM's row term through `gSpriteCoordOffsetY` and cancels out of it
-        // (see `subpriority_row_term`), so the ranking is camera-independent and
-        // takes the work layer's camera for both.
         let cam_y = self.camera.position.y.round() as i32;
-        let mut rustle = Self::rustle_subpriority(r, cam_y);
-        let px = self.actor.px().round() as i32;
+        let rank = self.rustle_rank(r, cam_y);
         let py = self.actor.py().round() as i32;
-        let walker = Self::walker_subpriority(py, cam_y);
-        if rustle <= walker && Self::walker_hands_rustle_to(r, px, py) {
-            rustle = walker + 2; // the ROM's lift: behind that walker
+        Self::rustle_in_front_of_rank(
+            r,
+            cam_y,
+            rank,
+            Self::walker_subpriority(py, cam_y),
+            py - MT - cam_y,
+        )
+    }
+
+    /// Whether an object event's field sprite shares any pixel with a rustle's
+    /// box: the walker is 16x32 with its feet on its tile's bottom edge, so its
+    /// box is `(px, py - MT) .. (px + MT, py + MT)` (`centerToCornerVec`
+    /// (-8, -16) around `(px + 8, py)`), and the rustle's box is its own tile.
+    fn walker_overlaps_rustle(r: &GrassRustle, px: i32, py: i32) -> bool {
+        let (rx, ry) = (r.tx * MT, r.ty * MT);
+        px < rx + MT && px + MT > rx && py - MT < ry + MT && py + MT > ry
+    }
+
+    /// Which layer this rustle is drawn in (M997's player half, M1001's NPC
+    /// half).
+    ///
+    /// The port does not rank its NPC block sprite by sprite — `draw_npcs` walks
+    /// the template list and the player is drawn after it, so a per-walker
+    /// ordering is not expressible — which leaves the ROM's answer expressible
+    /// only as *which block* the rustle lands in:
+    ///
+    ///   * a rustle the ROM hands to an NPC whose field sprite **overlaps its
+    ///     box** is drawn before the NPC block (`BehindNpcs`), so that NPC
+    ///     covers it: the measured cases are a walker stepping into the tile
+    ///     (its rustle carries the anim's first command's `+4` and sits behind
+    ///     him for those ten frames — `/tmp/m1001/probe/npc_ranks2.log`,
+    ///     f0027-f0037: rustle 131 against walker 128, then 127 against 128) and
+    ///     a walker standing one tile below (the lift's own `+2`).
+    ///   * otherwise M997's answer decides: in front of the player → `Over`,
+    ///     behind him → `Under`.
+    ///
+    /// Only NPCs that share pixels with the rustle are consulted: the rank
+    /// comparison is what the ROM's *lift* needs, but as a draw-order question
+    /// it would read any NPC further down the map as covering the rustle, and
+    /// the port's flat NPC block cannot give the rustle back its place among
+    /// the others.
+    fn rustle_layer(&self, r: &GrassRustle) -> RustleLayer {
+        let cam_y = self.camera.position.y.round() as i32;
+        let rank = self.rustle_rank(r, cam_y);
+        for npc in self.npcs.iter().filter(|n| !n.hidden) {
+            let (px, py) = (npc.px.round() as i32, npc.py.round() as i32);
+            if Self::walker_overlaps_rustle(r, px, py)
+                && !Self::rustle_in_front_of_rank(
+                    r,
+                    cam_y,
+                    rank,
+                    Self::walker_subpriority(py, cam_y),
+                    py - MT - cam_y,
+                )
+            {
+                return RustleLayer::BehindNpcs;
+            }
         }
-        if rustle == walker {
-            // The sort's own tie-break: the smaller OAM y wins (in front).
-            return r.ty * MT - cam_y < py - MT - cam_y;
+        if self.rustle_in_front_of_the_player(r) {
+            RustleLayer::Over
+        } else {
+            RustleLayer::Under
         }
-        rustle < walker
     }
 
     /// The tall grass rustle (`FldEff_TallGrass`, M995): a 16x16 picture (2x2
@@ -33013,10 +33177,11 @@ money: 3000,
     /// each — and the spawn variant starts four commands in, i.e. on picture 0.
     ///
     /// Which side of the walkers a rustle is drawn on is
-    /// [`FireRedGame::rustle_in_front_of_the_player`]'s answer (the ROM's
-    /// `UpdateGrassFieldEffectSubpriority`, M997): the caller draws `Under`
-    /// rustles after the NPCs and before the player, like the push's dust, and
-    /// `Over` ones after the player.
+    /// [`FireRedGame::rustle_layer`]'s answer (the ROM's
+    /// `UpdateGrassFieldEffectSubpriority`, M997 for the player and M1001 for the
+    /// NPCs): the caller draws `BehindNpcs` rustles first, `Under` ones after the
+    /// NPCs and before the player, like the push's dust, and `Over` ones after
+    /// the player.
     ///
     /// `cam_x`/`cam_y` are the work layer's camera: the rustles are drawn at the
     /// same integer offset as the objects they rank against, and the rank
@@ -33032,8 +33197,7 @@ money: 3000,
         let gfx = firered_data::field_effects_gen::TALL_GRASS_GFX;
         let pal = firered_data::field_effects_gen::TALL_GRASS_PALETTE;
         for r in &self.grass_rustles {
-            let over = self.rustle_in_front_of_the_player(r);
-            if (layer == RustleLayer::Over) != over {
+            if self.rustle_layer(r) != layer {
                 continue;
             }
             let base = Self::grass_rustle_picture(r) * GRASS_RUSTLE_FRAME_BYTES;
@@ -44759,11 +44923,15 @@ mod tests {
         assert_eq!(g.grass_rustles.len(), 1, "plain ground takes no rustle");
         assert!(
             !g.grass_rustles[0].flag,
-            "one step away is not enough — the walker is still *coming from* the tile"
+            "the step's own frame: the walker is still *coming from* the tile"
         );
-        step(&mut g, GbButton::Down, STEP);
-        assert_eq!(g.actor.tile(), (10, 12));
-        assert!(g.grass_rustles[0].flag, "two steps away: `data[7] = TRUE`");
+        // 走完这一步（`ShiftStillObjectEventCoords`，src/event_object_movement.c:
+        // 2294-2297，`UpdateMovementNormal` :5339 在落地那一帧调它）：prev 收成
+        // cur，这一格不再是"刚走开的那格" ⇒ `data[7]` 置起（M1001 修正：M995
+        // 原来记成"下一格走开才置起"）。
+        pump_frames(&mut g, STEP);
+        assert_eq!(g.actor.tile(), (10, 11), "standing on the tile he entered");
+        assert!(g.grass_rustles[0].flag, "the step landed: `data[7] = TRUE`");
         // 动画还剩多少帧就撑多少帧（它是从第 0 帧开始数的）。
         let left = GRASS_RUSTLE_FRAMES * GRASS_RUSTLE_COMMANDS - g.grass_rustles[0].frame;
         assert!(left > 0, "the anim is not over yet: {left} frames left");
@@ -44832,11 +45000,339 @@ mod tests {
         );
     }
 
+    /// 一名 NPC 的精灵框与一只晃动的框相比，画面上谁的颜色在
+    /// （M1001 的逐像素证据：`covered` = NPC 赢的像素数，`visible` = 草叶赢的）
+    /// ——只在**两边都不透明**的地方数，框不相交时两个都是 0。
+    fn rustle_vs_npc_pixels(
+        g: &FireRedGame,
+        npc_index: usize,
+        r: &GrassRustle,
+        fb: &FrameBuffer,
+    ) -> (usize, usize) {
+        let cam_x = g.camera.position.x.round() as i32;
+        let cam_y = g.camera.position.y.round() as i32;
+        let npc = &g.npcs[npc_index];
+        let sheet = g
+            .sprites
+            .iter()
+            .find(|(name, _)| *name == npc.sprite_name)
+            .map(|(_, s)| s)
+            .expect("the NPC's sheet");
+        let (frame, hflip) = g.npc_sheet_frame(npc, sheet);
+        let (fw, fh) = sheet.frame_size();
+        let (sx, sy) = (
+            npc.px.round() as i32 - cam_x,
+            npc.py.round() as i32 - cam_y - sheet.lift(),
+        );
+        let (rx, ry) = (r.tx * MT - cam_x, r.ty * MT - cam_y);
+        let picture = FireRedGame::grass_rustle_picture(r);
+        let gfx = firered_data::field_effects_gen::TALL_GRASS_GFX;
+        let pal = firered_data::field_effects_gen::TALL_GRASS_PALETTE;
+        let (mut covered, mut visible) = (0, 0);
+        for gy in 0..16i32 {
+            for gx in 0..16i32 {
+                let o = picture * GRASS_RUSTLE_FRAME_BYTES + (gy as usize * 16 + gx as usize) / 2;
+                let b = gfx[o];
+                let v = if gx % 2 == 0 { b >> 4 } else { b & 0xF };
+                if v == 0 {
+                    continue; // the picture is transparent here
+                }
+                let (fx, fy) = (rx + gx - sx, ry + gy - sy);
+                if fx < 0 || fy < 0 || fx >= fw as i32 || fy >= fh as i32 {
+                    continue;
+                }
+                let src_fx = if hflip { fw - 1 - fx as usize } else { fx as usize };
+                let c = sheet.pixel(frame, src_fx, fy as usize);
+                if c.a == 0 {
+                    continue; // the walker is transparent here: the blades show
+                }
+                let got = fb
+                    .get_pixel((rx + gx) as u32, (ry + gy) as u32)
+                    .map(|p| (p.r, p.g, p.b));
+                if got == Some((c.r, c.g, c.b)) {
+                    covered += 1;
+                } else if got == Some((pal[v as usize][0], pal[v as usize][1], pal[v as usize][2])) {
+                    visible += 1;
+                }
+            }
+        }
+        (covered, visible)
+    }
+
+    /// NPC 那一半的遍历（M1001）：原作 `UpdateGrassFieldEffectSubpriority` 的循环
+    /// 覆盖**所有活动对象事件**，玩家是 0 号、NPC 紧随其后、命中即 `break`，
+    /// 所以一只自己迈步踩进草里的 NPC 也能"接住"那一格的晃动。
+    ///
+    /// 真机逐帧（`/tmp/m1001/probe/npc_ranks2.log` f0027-f0037）：1 号道路的男孩
+    /// 从 (19,16) 迈到 (18,16)，新晃动 `sub=131` 对男孩的 `sub=128` —— 晃动人
+    /// 身后；第一条命令的 `+4` 一过（f0038），晃动落到 `127`，就变成**草在人前**。
+    /// 两段都逐像素验：前者男孩盖住草叶，后者草叶盖住他的腿。
+    #[test]
+    fn an_npcs_own_step_rustle_goes_behind_it_then_moves_in_front() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("Route1", 17, 16);
+        let i = g
+            .npcs
+            .iter()
+            .position(|n| !n.hidden && n.tile() == (19, 16))
+            .expect("Route 1's wandering boy is in the grass");
+        let mut stepped = None;
+        for _ in 0..900 {
+            let before = g.npcs[i].tile();
+            idle_frames(&mut g, 1);
+            let after = g.npcs[i].tile();
+            if after != before {
+                stepped = Some(after);
+                break;
+            }
+        }
+        let tile = stepped.expect("the boy's own wander takes a step within a few hundred frames");
+        let idx = g
+            .grass_rustles
+            .iter()
+            .position(|r| r.owner == RustleOwner::Npc(i) && (r.tx, r.ty) == tile)
+            .expect("his step rustled the tile he walked into");
+        assert!(
+            g.grass_rustles[idx].frame < GRASS_RUSTLE_FRAMES,
+            "the step's own frame: the anim's first command"
+        );
+        // 第一条命令：`+4` 让晃动落在男孩身后（真机 131 > 128）。
+        assert_eq!(
+            g.rustle_layer(&g.grass_rustles[idx]),
+            RustleLayer::BehindNpcs,
+            "the first command's +4 hands the rustle to the walker (ROM: 131 vs 128)"
+        );
+        // 玩家那一半单独说什么都不管用：这里它给的是 `Under`，而 `Under` 的画点
+        // 在 NPC 块**之后**（M995 的层次）—— 那正是这一片要修的"草叶盖住 NPC"。
+        assert!(
+            !g.rustle_in_front_of_the_player(&g.grass_rustles[idx]),
+            "the player half alone would draw it `Under`, i.e. after the NPC block"
+        );
+        // 迈步的那一瞬他的精灵还大半在旧格上（`px` 只挪了 1px），所以再走几帧等
+        // 人影压到那一格上——`+4` 的十帧还没过，名次不变。
+        pump_frames(&mut g, 6);
+        let idx = g
+            .grass_rustles
+            .iter()
+            .position(|r| r.owner == RustleOwner::Npc(i) && (r.tx, r.ty) == tile)
+            .expect("the step's rustle is still up");
+        assert!(g.grass_rustles[idx].frame < GRASS_RUSTLE_FRAMES, "still the first command");
+        assert_eq!(g.rustle_layer(&g.grass_rustles[idx]), RustleLayer::BehindNpcs);
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let (covered, visible) = rustle_vs_npc_pixels(&g, i, &g.grass_rustles[idx], &fb);
+        assert!(
+            covered > 0,
+            "the boy's own pixels are the ones on screen (his sprite covers the tile)"
+        );
+        assert_eq!(visible, 0, "…and not one blade shows through him");
+        // 十帧过去（他这一步也走完了）：`+4` 没了，基准名次把草顶回人前
+        // （真机 f0038 起 127 < 128）。
+        pump_frames(&mut g, 2 * GRASS_RUSTLE_FRAMES);
+        let idx = g
+            .grass_rustles
+            .iter()
+            .position(|r| r.owner == RustleOwner::Npc(i) && (r.tx, r.ty) == tile)
+            .expect("he is standing on the tile: `data[7]` keeps the sprite up");
+        assert_ne!(
+            g.rustle_layer(&g.grass_rustles[idx]),
+            RustleLayer::BehindNpcs,
+            "past the first command the base rank puts the rustle in front of him"
+        );
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let (covered, visible) = rustle_vs_npc_pixels(&g, i, &g.grass_rustles[idx], &fb);
+        assert!(visible > 0, "the blades are drawn over his legs now");
+        assert_eq!(covered, 0, "…and no walker pixel shows where the blades are");
+    }
+
+    /// 玩家与 NPC 同时在场时画哪一层（M1001 的判断，写在 [`FireRedGame::rustle_layer`]）：
+    /// 原作的**名次**永远先问玩家（0 号、命中即 `break`），可端口的 NPC 是一整块
+    /// 按模板顺序画的层、给不回单只精灵的名次——所以"有精灵框重叠的 NPC 把它接住"
+    /// 时，这只晃动整只挪到 NPC 块**前面**去画，别的都听玩家那一侧的老答案。
+    ///
+    /// 这一支：晃动的框与玩家不重叠（玩家在上一格，名次上草在人前），NPC 站在它
+    /// **下面一格**（原作的顶：`linkedSprite->subpriority + 2`）⇒ 那只 NPC 盖住草叶。
+    /// 把 NPC 挪走，同一只晃动就回到"草叶全露"的样子。
+    #[test]
+    fn an_npc_below_the_rustle_covers_it_even_with_the_player_on_the_scene() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("Route1", 10, 9);
+        // 手工搭台子（M997 的 rank 测试同样这么起手）：一格"刚走上来"的晃动落在
+        // (10,10)，玩家留在上面一格 (10,9) —— 两块框不重叠。
+        g.spawn_grass_rustle(10, 10, (10, 10), RustleOwner::Player, false);
+        let idx = g
+            .grass_rustles
+            .iter()
+            .position(|r| (r.tx, r.ty) == (10, 10))
+            .expect("the rustle on the tile below the player");
+        assert!(
+            !FireRedGame::walker_overlaps_rustle(&g.grass_rustles[idx], 10 * MT, 9 * MT),
+            "the player's own box and the rustle's do not share a pixel"
+        );
+        assert_ne!(
+            g.rustle_layer(&g.grass_rustles[idx]),
+            RustleLayer::BehindNpcs,
+            "the player half alone leaves it on his own side"
+        );
+        // 把男孩挪到 (10,11)（晃动下面一格）——原作那一顶的条件
+        // （`walker_hands_rustle_to`：同一列、`py > yhi`）。
+        let i = g
+            .npcs
+            .iter()
+            .position(|n| !n.hidden)
+            .expect("a visible NPC to stand below the rustle");
+        g.npcs[i].walking_to = None;
+        g.npcs[i].script_step = false;
+        g.npcs[i].px = 10.0 * MT as f32;
+        g.npcs[i].py = 11.0 * MT as f32;
+        g.npcs[i].home = (10, 11);
+        g.npcs[i].facing = Direction::Up;
+        assert!(
+            FireRedGame::walker_hands_rustle_to(&g.grass_rustles[idx], 10 * MT, 11 * MT),
+            "standing a row below: the walker takes the rustle (src/field_effect_helpers.c:1398-1420)"
+        );
+        assert_eq!(
+            g.rustle_layer(&g.grass_rustles[idx]),
+            RustleLayer::BehindNpcs,
+            "…so the port draws it before the NPC block, and that NPC covers it"
+        );
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let (covered, visible) = rustle_vs_npc_pixels(&g, i, &g.grass_rustles[idx], &fb);
+        assert!(covered > 0, "the NPC's sprite covers the blades");
+        assert_eq!(visible, 0, "…and not one blade shows through him");
+        // 他消失（`removeobject` 那一半）：晃动回到玩家那一侧，草叶全露。
+        g.npcs[i].hidden = true;
+        assert_ne!(g.rustle_layer(&g.grass_rustles[idx]), RustleLayer::BehindNpcs);
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let (covered, visible) = rustle_vs_npc_pixels(&g, i, &g.grass_rustles[idx], &fb);
+        assert_eq!(covered, 0, "no NPC pixel is in the way any more");
+        assert!(visible > 0, "the blades are back on screen");
+    }
+
+    /// NPC 换图落在草上的出生版（M1001 收掉 M995 §4 的那一半）：地图加载时
+    /// 每一个"在场上"的对象事件都从 `DoGroundEffects_OnSpawn`
+    /// （src/event_object_movement.c:8721-8735，`triggerGroundEffectsOnMove`
+    /// 在 :1359/:1938 置起）走一次，站在草上的就短晃一格。
+    ///
+    /// 真机：从城里走进 1 号道路的那一帧（`/tmp/m1001/probe/npc_spawn.log`），
+    /// 男孩的对象事件在 f0162 出现、他的晃动隔一帧（f0163）就落在 (19,16)，
+    /// `data[3] = 0x0213`（他的 localId 2 / mapNum 0x13）、`animCmdIndex = 4`
+    /// （`SeekSpriteAnim(sprite, 4)`）、`data[7] = 0` —— 他站着，精灵就一直挂着
+    /// （日志到 f0230 还在）。
+    #[test]
+    fn the_maps_npcs_get_their_own_spawn_rustle() {
+        let mut g = game_on("Route1", 12, 7);
+        // `game_on` 走的是 `FireRedGame::new`（不是一次换图）：按一次地图加载，
+        // 让 `enter_map` 的钩子跑起来。
+        g.enter_map("Route1", 12, 7);
+        let i = g
+            .npcs
+            .iter()
+            .position(|n| !n.hidden && n.tile() == (19, 16))
+            .expect("Route 1's wandering boy is in the grass");
+        let r = g
+            .grass_rustles
+            .iter()
+            .find(|r| r.owner == RustleOwner::Npc(i))
+            .expect("the map load rustled his tile");
+        assert_eq!((r.tx, r.ty), (19, 16), "on the tile he stands on");
+        assert!(
+            r.spawn && !r.flag,
+            "the shortened variant (`SeekSpriteAnim(sprite, 4)`) with `data[7] = 0`"
+        );
+        assert_eq!(
+            FireRedGame::grass_rustle_picture(r),
+            0,
+            "…which is picture 0"
+        );
+        // 玩家自己那一格照旧（`DoGroundEffects_OnSpawn` 的两半都在）。
+        assert!(
+            g.grass_rustles
+                .iter()
+                .any(|r| r.owner == RustleOwner::Player && (r.tx, r.ty) == (12, 7) && r.spawn),
+            "the player's own spawn rustle is still there"
+        );
+        // 男孩站着不动：动画十帧就播完，精灵照样留在场上。
+        let tile = g.npcs[i].tile();
+        pump_frames(&mut g, 2 * GRASS_RUSTLE_FRAMES);
+        assert!(
+            g.grass_rustles
+                .iter()
+                .any(|r| r.owner == RustleOwner::Npc(i) && (r.tx, r.ty) == tile),
+            "still up while he stands there: {:?}",
+            g.grass_rustles
+                .iter()
+                .map(|r| (r.tx, r.ty))
+                .collect::<Vec<_>>()
+        );
+    }
+
+    /// 出生版晃动的寿命（M1001 修正 M995 的口径）：`data[7]` 在生成时是 0 ——
+    /// `gFieldEffectArguments[7]` 只用来挑 `SeekSpriteAnim(sprite, 4)`，
+    /// `FldEff_TallGrass`（src/field_effect_helpers.c:262-289）从不写 `data[7]`。
+    /// 所以人站在这一格上，精灵就一直挂着（真机：M995 的台阶落地精灵
+    /// `/tmp/m995/agent/probe8.log` f0161-f0177 一直 `flag=0`；男孩那只
+    /// 68 帧以上）；人走开两格、`data[7]` 置起，动画早已结束 ⇒ 当帧就停。
+    #[test]
+    fn a_spawn_rustle_holds_while_its_walker_stands_on_the_tile() {
+        let mut g = game_on("Route1", 12, 7);
+        g.enter_map("Route1", 12, 7);
+        let find = |g: &FireRedGame| -> (bool, usize) {
+            let i = g
+                .grass_rustles
+                .iter()
+                .position(|r| {
+                    r.owner == RustleOwner::Player && (r.tx, r.ty) == (12, 7) && r.spawn
+                })
+                .expect("the map load rustled the tile the player landed on");
+            (g.grass_rustles[i].flag, FireRedGame::grass_rustle_picture(&g.grass_rustles[i]))
+        };
+        assert_eq!(find(&g), (false, 0), "`data[7] = 0` at creation, picture 0");
+        // 动画只跑十帧，精灵得一直在（M995 的旧实现按十帧就把它收了）。
+        pump_frames(&mut g, 3 * GRASS_RUSTLE_FRAMES);
+        assert_eq!(find(&g), (false, 0), "sixty frames later it is still up");
+        // 走开一步：**落地**那一帧 `previousCoords` 收成 `currentCoords`
+        // （`ShiftStillObjectEventCoords`，M1001 §1.3）⇒ `data[7]` 置起；它的
+        // 动画早就播完（十帧），所以当帧就停。
+        step(&mut g, GbButton::Down, STEP);
+        pump_frames(&mut g, STEP);
+        assert!(
+            !g.grass_rustles
+                .iter()
+                .any(|r| r.owner == RustleOwner::Player && (r.tx, r.ty) == (12, 7)),
+            "the step landed: `data[7] && animEnded` stops it at once"
+        );
+    }
+
     /// 跳下台阶落在草里走的是**短的出生版**（`GroundEffect_JumpOnTallGrass`
-    /// → `GroundEffect_SpawnOnTallGrass`，`data[7] = 1`）：`SeekSpriteAnim(sprite, 4)`
-    /// 从第五条命令起播，也就是直接上第 0 张图，十帧就 `animEnded`——而且它立刻
-    /// 满足停止条件（`data[7] && animEnded`），所以只活十帧。同一格已有的晃动不会
-    /// 被第二次生成盖掉（`FindTallGrassFieldEffectSpriteId`）。
+    /// → `GroundEffect_SpawnOnTallGrass`，`gFieldEffectArguments[7] = 1`）：
+    /// `SeekSpriteAnim(sprite, 4)` 从第五条命令起播，也就是直接上第 0 张图，
+    /// 十帧就 `animEnded`。那个 `1` 是**参数数组**，不是精灵的 `data[7]`——
+    /// `FldEff_TallGrass`（src/field_effect_helpers.c:262-289）只拿它决定
+    /// `SeekSpriteAnim`，从不写 `data[7]`（M1001 修正：M995 在这里把两者混了）。
+    /// 所以出生版和步进版一样，人站在格上它就挂着；人一走开
+    /// （`data[7]` 置起）才停，因为它的动画早就播完了。同一格已有的晃动不会被
+    /// 第二次生成盖掉（`FindTallGrassFieldEffectSpriteId`）。
+    ///
+    /// 真机证据（M995 自己的探针）：台阶落地那一只 `f0161` 起 `cmd=4 flag=0`，
+    /// 玩家 `f0177` 走开、它同一帧 `flag=1` 就没了（`/tmp/m995/agent/probe8.log`）；
+    /// 1 号道路那个男孩的出生版在马路口生成后挂了 **68 帧以上**、`flag` 一直是 0
+    /// （`/tmp/m1001/probe/npc_spawn.log`）。
     #[test]
     fn a_ledge_landing_in_tall_grass_plays_the_short_spawn_variant() {
         // Route 1 的 (10,5) 是 `MB_JUMP_SOUTH` 台阶，往南跳就落在 (10,6) 的草里。
@@ -44859,22 +45355,37 @@ mod tests {
             .iter()
             .find(|r| (r.tx, r.ty) == (10, 6))
             .expect("the landing rustled (10,6)");
-        assert!(r.spawn && r.flag, "the spawn variant: `data[7] = 1`");
+        assert!(
+            r.spawn && !r.flag,
+            "the shortened variant, and `data[7]` comes up FALSE like the step \
+             variant's (`FldEff_TallGrass` never writes it)"
+        );
         assert_eq!(
             FireRedGame::grass_rustle_picture(r),
             0,
             "`SeekSpriteAnim(sprite, 4)` = the anim's fifth command = picture 0"
         );
-        pump_frames(&mut g, 9);
+        // 十帧过去动画就 `animEnded` 了，可玩家还站在 (10,6) 上：精灵留着。
+        pump_frames(&mut g, 2 * GRASS_RUSTLE_FRAMES);
+        let r = g
+            .grass_rustles
+            .iter()
+            .find(|r| (r.tx, r.ty) == (10, 6))
+            .expect("the sprite holds while its walker stands on the tile");
+        assert!(!r.flag, "`data[7]` is still FALSE");
         assert_eq!(
-            g.grass_rustles.iter().filter(|r| (r.tx, r.ty) == (10, 6)).count(),
-            1,
-            "ten frames of the last command are still to come"
+            FireRedGame::grass_rustle_picture(r),
+            0,
+            "…on the last command's picture"
         );
-        pump_frames(&mut g, 1);
+        // 往南走一步：**落地**那一帧 `previousCoords` 收成 `currentCoords`
+        // （`ShiftStillObjectEventCoords`），这一格不再是"刚走开的那格" ⇒
+        // `data[7]` 置起；它的动画早就结束，所以当帧就停。
+        step(&mut g, GbButton::Down, STEP);
+        pump_frames(&mut g, STEP);
         assert!(
             !g.grass_rustles.iter().any(|r| (r.tx, r.ty) == (10, 6)),
-            "ten frames and the shortened variant is over"
+            "the step landed: `data[7] && animEnded` stops the shortened variant at once"
         );
     }
 
@@ -44904,12 +45415,15 @@ mod tests {
                     .find(|r| (r.tx, r.ty) == (tx, ty))
                     .map(|r| g.rustle_in_front_of_the_player(r))
             };
-            // The landed tile's rustle: under the walker while he is still on it
-            // or walking in (`var > yhi` fails until his coords move past), then
-            // in front of him from the frame the step's own beat starts.
+            // 走开那一格（这里是出生版）：名次一直在人身后——头十帧吃第一条
+            // 命令的 `+4`，之后是人已经站到下面一行、名次比它小的基准名次。
+            // 寿命按原作：人这一步**落地**时 `ShiftStillObjectEventCoords` 把
+            // `previousCoords` 收成 `currentCoords`（M1001 §1.3），这一格就不再
+            // 是"刚走开的那一格"，`data[7]` 置起、精灵当帧就停——所以它只活到
+            // 内容帧 16（南下一步落地的下一帧）。
             assert_eq!(
                 front(12, 7),
-                (c <= 8).then_some(false),
+                if c <= 16 { Some(false) } else { None },
                 "content {c}: the rustle on the tile being left"
             );
             assert_eq!(
@@ -45039,8 +45553,20 @@ mod tests {
             g.rustle_in_front_of_the_player(&g.grass_rustles[0]),
             "standing on the tile: the base rank puts the rustle in front"
         );
+        // 换一名 NPC 来当这只晃动的主人（同一格、同一个精灵）：M1001 的寿命口径
+        // 下，玩家**自己落地**就把 (10,10) 当成"离开"了（`ShiftStillObjectEvent
+        // Coords`），而这一支要比的是他站在它南边一格时的那条规则。`frame` 直接
+        // 推到第一条命令之后，名次就是基准值（不带 `+4`）。
+        let npc = g
+            .npcs
+            .iter()
+            .position(|n| !n.hidden)
+            .expect("an NPC to own the rustle");
+        g.grass_rustles.clear();
+        g.spawn_grass_rustle(10, 10, (10, 10), RustleOwner::Npc(npc), false);
+        g.grass_rustles[0].frame = GRASS_RUSTLE_FRAMES;
         // ……往南走一步就落到它下面（`walker.py = 11*16 > 10*16 = ry`），
-        // `x` 也还在晃动的跨度里 ⇒ 原作那一顶成立，走动排到人身前。
+        // `x` 也还在晃动的跨度里 ⇒ 原作那一顶成立，晃动排到人身前。
         step(&mut g, GbButton::Down, STEP); // 先付转向 beat，再走一格
         pump_frames(&mut g, 8); // the camera settles (the effects' one-frame lead goes to 0)
         let cam_y = g.camera.position.y.round() as i32;
@@ -78369,6 +78895,10 @@ impl FireRedGame {
         if let Some((dx, dy, img, sheet)) = &door_anim {
             self.draw_door_anim(fb, cam_x, cam_y, *dx, *dy, *img, sheet);
         }
+        // The tall grass rustles (M995) ride the objects' own ordering, so the
+        // ones the ROM's `UpdateGrassFieldEffectSubpriority` hands to an NPC go
+        // **under** the whole NPC block (M1001)…
+        self.draw_grass_rustles(fb, cam_x, cam_y, RustleLayer::BehindNpcs);
         // Pass 2: NPCs and the player (drawn back-to-front by y so sprites
         // overlap correctly).
         self.draw_npcs(fb, cam_x, cam_y);
@@ -78376,9 +78906,7 @@ impl FireRedGame {
         // (`UpdateJumpImpactEffect` → `SetObjectSubpriorityByElevation`, so it
         // rides the objects' own ordering).
         self.draw_dust(fb, cam_x, cam_y);
-        // The tall grass rustles (M995) ride the objects' own ordering: those
-        // the ROM's `UpdateGrassFieldEffectSubpriority` leaves behind the
-        // player (M997) are drawn under him…
+        // …those it leaves behind the player (M997) are drawn under him…
         self.draw_grass_rustles(fb, cam_x, cam_y, RustleLayer::Under);
         let player_hidden = self.warp_anim.as_ref().is_some_and(|w| w.player_hidden());
         if !player_hidden {
