@@ -13261,18 +13261,19 @@ pub struct FireRedGame {
     /// `optionsWindowFrameType`, mirrored into the window drawers'
     /// `USER_FRAME_TYPE` global (crate::battle::set_user_frame_type).
     pub frame_type: u8,
-    /// Last direction while sliding on MB_ICE (kept as forced input until
-    /// the player leaves the ice; decomp ForcedMovement_Slip).
-    sliding_dir: Option<Direction>,
-    /// Northward water current (Seafoam B4F, ForcedMovement_Current): while
-    /// set, every completed step sweeps the surfer one tile north — it takes
-    /// precedence over held input until the ride ends on land/calm water.
-    current_push: Option<Direction>,
-    /// Cycling Road's downhill roll (`BikeInputHandler_Slope`,
-    /// src/bike.c:105-140): standing the bike on a pull tile without Up held
-    /// carries it south. It is the bike handler's own decision, not a tile
-    /// forced movement, so it rides the field's move and the pad stays live —
-    /// holding Up breaks it.
+    /// The tile's own forced movement (`ForcedMovement_*`): the direction it
+    /// carries the player and the movement action's speed — a current sweeps
+    /// north off Seafoam B4F's channel at MOVE_SPEED_FAST_2, a spin arrow at
+    /// MOVE_SPEED_FAST_1, and MB_ICE (ForcedMovement_Slip →
+    /// `PlayerWalkFast`) also at MOVE_SPEED_FAST_1. It takes precedence over
+    /// held input until the ride ends on a tile of its own.
+    current_push: Option<(Direction, firered_data::movement::Speed)>,
+    /// Cycling Road's downhill roll (`BikeInputHandler_Normal/Slope`,
+    /// src/bike.c:56-140): standing the bike on a pull tile with no direction
+    /// held (or Down) carries it south at MOVE_SPEED_FASTER. It is the bike
+    /// handler's own decision, not a tile forced movement, so it rides the
+    /// field's move and the pad stays live — a held direction (Up included)
+    /// climbs the slope instead, at the walking speed.
     slope_roll: bool,
     /// The current push came from a spin arrow (`PlayerGoSpin`): the forced
     /// step runs at `MOVE_SPEED_FAST_1`, the running speed
@@ -14018,7 +14019,6 @@ money: 3000,
             msgbox_walkaway_disabled: false,
             last_se_frames: 0,
             battle_anim: true,
-            sliding_dir: None,
             current_push: None,
             slope_roll: false,
             spin_push: false,
@@ -31027,30 +31027,41 @@ money: 3000,
 
         // Seafoam B4F northward current (ForcedMovement_Current): while the
         // current runs, every tile of it sweeps the surfer one more tile
-        // north; land or calm water ends the ride.
+        // north at `MOVE_SPEED_FAST_2` (`PlayerRideWaterCurrent`,
+        // src/event_object_movement.c:6273-6277); land or calm water ends the
+        // ride.
         // Spin arrows (Viridian Gym, Rocket Hideout B2F/B3F, Five Island's
         // warehouse): the forced step chains while the player keeps landing on
         // spin tiles and stops on MB_STOP_SPINNING (`ForcedMovement_Spin*` +
-        // `TryUpdatePlayerSpinDirection`, src/field_player_avatar.c:198-217,
-        // :355-377 — each forced step plays SE_M_RAZOR_WIND2).
-        let spin = spin_direction(self.map.behavior_at(x, y));
+        // `TryUpdatePlayerSpinDirection`, src/field_player_avatar.c:201-219,
+        // :355-377 — each forced step plays SE_M_RAZOR_WIND2) at
+        // `MOVE_SPEED_FAST_1` (`InitSpin`, src/event_object_movement.c:7749).
+        // Ice (and the trick house's slippery floor, which the port has no map
+        // for): `ForcedMovement_Slip` (:330-333) carries the player on in the
+        // step's own direction — `DoForcedMovementInCurrentDirection`
+        // (`playerObjEvent->movementDirection`, :324-328) — at `PlayerWalkFast`
+        // = MOVE_SPEED_FAST_1.
+        let behere = self.map.behavior_at(x, y);
+        let spin = spin_direction(behere);
         self.spin_push = spin.is_some();
         if spin.is_some() {
             self.sfx.play(firered_data::sfx::SE_M_RAZOR_WIND2);
         }
-        self.current_push = spin.or_else(|| {
-            if self.map.name() == "SeafoamIslands_B4F"
-                && !self
-                    .story_flags
-                    .iter()
-                    .any(|f| f == "seafoam_b4f_current_stopped")
-                && self.map.behavior_at(x, y) == MB_NORTHWARD_CURRENT
-            {
-                Some(Direction::Up)
-            } else {
-                None
-            }
-        });
+        self.current_push = spin
+            .map(|d| (d, firered_data::movement::Speed::Fast))
+            .or_else(|| {
+                (behere == MB_ICE)
+                    .then_some((self.actor.facing(), firered_data::movement::Speed::Fast))
+            })
+            .or_else(|| {
+                (self.map.name() == "SeafoamIslands_B4F"
+                    && !self
+                        .story_flags
+                        .iter()
+                        .any(|f| f == "seafoam_b4f_current_stopped")
+                    && behere == MB_NORTHWARD_CURRENT)
+                    .then_some((Direction::Up, firered_data::movement::Speed::Fast2))
+            });
         let _ = MB_STOP_SPINNING; // the chain's end tile (no push of its own)
     }
 
@@ -32027,21 +32038,46 @@ money: 3000,
         matches!(beh, MB_WARP_DOOR | MB_CAVE_DOOR) || is_standing_warp(beh)
     }
 
-    /// Hand a tile-forced step to the executor: a current sweeps the player at
-    /// `MOVE_SPEED_FAST_2` (`MovementAction_RideWaterCurrent*_Step0`,
-    /// src/event_object_movement.c:6257-6261) and a spin arrow at
-    /// `MOVE_SPEED_FAST_1` (`InitSpin`, :7748-7750) — the ROM sets the player's
-    /// own held movement there, so the same lerp an `applymovement` runs takes
-    /// it, one tile per push, and the field's flat pixel a frame does not.
-    fn start_forced_step(&mut self, dir: Direction) {
+    /// Hand a tile-forced step to the executor: the tile's behavior picks the
+    /// movement action's own speed (a current sweeps at `MOVE_SPEED_FAST_2`,
+    /// `MovementAction_RideWaterCurrent*_Step0`,
+    /// src/event_object_movement.c:6257-6261; a spin arrow and a slip at
+    /// `MOVE_SPEED_FAST_1`, `InitSpin` :7749 / `PlayerWalkFast`
+    /// src/field_player_avatar.c:330-333) — the ROM sets the player's own held
+    /// movement there, so the same lerp an `applymovement` runs takes it, one
+    /// tile per push, and the field's flat pixel a frame does not.
+    ///
+    /// `DoForcedMovement` (`src/field_player_avatar.c:284-315`) asks the map
+    /// first: a blocked tile cancels the push outright (`ForcedMovement_None`
+    /// clears the flag) and the keypad gets the frame — the port drops the
+    /// push and answers false so the caller falls through to the pad.
+    fn start_forced_step(&mut self, dir: Direction) -> bool {
         if self.player_script_walk().is_some() {
-            return; // the step in flight is the tile's own
+            return true; // the step in flight is the tile's own
         }
-        let speed = if self.spin_push {
-            firered_data::movement::Speed::Fast
-        } else {
-            firered_data::movement::Speed::Fast2
+        let Some((_, speed)) = self.current_push else {
+            return false;
         };
+        let (dx, dy) = match dir {
+            Direction::Down => (0, 1),
+            Direction::Up => (0, -1),
+            Direction::Left => (-1, 0),
+            Direction::Right => (1, 0),
+        };
+        let (tx, ty) = self.actor.tile();
+        let blocked = Collide {
+            registry: &self.registry,
+            map: &self.map,
+            events: &self.events,
+            npcs: &self.npcs,
+            can_surf: self.has_surf(),
+            from: (tx, ty),
+        }
+        .is_blocked(tx + dx, ty + dy);
+        if blocked {
+            self.current_push = None;
+            return false;
+        }
         let dir = match dir {
             Direction::Down => firered_data::movement::Dir::Down,
             Direction::Up => firered_data::movement::Dir::Up,
@@ -32055,6 +32091,7 @@ money: 3000,
                 firered_data::movement::Instruction::StepEnd,
             ],
         ));
+        true
     }
 
     /// Frames one wall-bump cycle lasts: the slow thirty-two on foot, the
@@ -54294,48 +54331,76 @@ mod tests {
         assert!(!on_field(&g2).any(|n| n.sprite_name == "ho_oh"), "Ho-Oh gone");
     }
 
-    /// Ice sliding (decomp ForcedMovement_Slip): stepping onto MB_ICE keeps
-    /// the last direction as forced input; leaving the ice clears it.
+    /// Ice sliding (`ForcedMovement_Slip`, src/field_player_avatar.c:330-333 →
+    /// `PlayerWalkFast` = `MOVE_SPEED_FAST_1`, src/event_object_movement.c:
+    /// 8885-8895): landing on MB_ICE slides the player on in the step's own
+    /// direction at 2 px a frame, chaining while the tiles stay ice; the slide
+    /// ends where a tile stops it (`DoForcedMovement` asks the map first) and
+    /// the pad gets the field back there.
     #[test]
     fn ice_slides_until_off_ice() {
-        // Icefall Cave B1F has a static ice floor (70 MB_ICE blocks).
-        let mut g = game_on("FourIsland_IcefallCave_B1F", 15, 4);
-        let (ice_x, ice_y) = {
-            let mut found = None;
-            'outer: for y in 0..32 {
-                for x in 0..40 {
-                    if g.map.behavior_at(x, y) == MB_ICE {
-                        found = Some((x, y));
-                        break 'outer;
-                    }
-                }
-            }
-            found.expect("Icefall B1F has ice tiles")
-        };
-        assert_eq!(g.map.behavior_at(ice_x, ice_y), MB_ICE);
-        // Enter the ice from a neighbor holding a direction; the slide may
-        // carry one or more tiles past (ForcedMovement_Slip continues), so
-        // assert the slide persists rather than the exact tile.
-        g.teleport(ice_x - 1, ice_y);
-        step(&mut g, GbButton::Right, STEP * 2);
-        assert_eq!(g.sliding_dir, Some(Direction::Right), "sliding kept");
-        // With no input, the game keeps pushing Right until blocked (the
-        // next tile is not walkable ice); the slide then stops even on ice.
-        let mut stopped = false;
-        let mut last = g.actor.tile();
-        let mut inp = InputState::new();
-        for _ in 0..60 {
-            inp.begin_frame();
-            g.update(&inp);
-            let now = g.actor.tile();
-            if now == last && g.sliding_dir.is_none() {
-                stopped = true;
-                break;
-            }
-            last = now;
+        // Icefall Cave B1F's ice row at y=2: (16,2)..(18,2) are walkable ice
+        // and (19,2) is a wall, so an eastward entry slides two tiles and
+        // stops on the wall.
+        let mut g = game_on("FourIsland_IcefallCave_B1F", 15, 2);
+        for x in 16..=18 {
+            assert_eq!(g.map.behavior_at(x, 2), MB_ICE, "({x},2) is ice");
         }
-        assert!(stopped, "slide stops when blocked (tile {:?})", g.actor.tile());
-        assert!(g.sliding_dir.is_none(), "sliding cleared after the block");
+        // The step onto the ice is the field's own walking 16.
+        step(&mut g, GbButton::Right, STEP);
+        assert_eq!(g.actor.tile(), (16, 2), "the ice is entered");
+        assert_eq!(g.actor.px(), 256.0);
+        assert_eq!(
+            g.current_push,
+            Some((Direction::Right, firered_data::movement::Speed::Fast)),
+            "the slip is armed at the running speed"
+        );
+        // The slide starts the frame after the landing (the hand-over itself
+        // moves no pixel) and runs 2 px a frame — half a tile in 4 frames.
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        assert_eq!(g.actor.px(), 256.0, "the hand-over frame moves no pixel");
+        for _ in 0..4 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert_eq!(g.actor.px(), 264.0, "4 frames in: half the tile");
+        for _ in 0..3 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert_eq!(g.actor.tile(), (16, 2), "still in flight at 7 frames");
+        assert_eq!(g.actor.px(), 270.0);
+        input.begin_frame();
+        g.update(&input);
+        assert_eq!(g.actor.tile(), (17, 2), "8 frames carry the tile");
+        assert_eq!(g.actor.px(), 272.0, "…and no further");
+        // The next ice tile takes the same 8 with no gap: the landing frame
+        // arms the slip again, and the pad (never read while one plays) cannot
+        // steer it.
+        for _ in 0..8 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert_eq!(g.actor.tile(), (18, 2), "the next ice tile in 8 more");
+        // (19,2) is a wall: `DoForcedMovement` cancels the slide there, so the
+        // push drops and the pad is live again.
+        assert_eq!(g.current_push, None, "the blocked slide drops its push");
+        // A pad step back west is a normal 16-frame walk, and landing on the
+        // ice arms the slip in the *new* direction (the step's own).
+        step(&mut g, GbButton::Left, STEP);
+        assert_eq!(g.actor.tile(), (17, 2), "the pad walks again");
+        assert_eq!(
+            g.current_push,
+            Some((Direction::Left, firered_data::movement::Speed::Fast)),
+            "the new entry direction"
+        );
+        // The shelf's west edge (15,2) is a wall, so the westward slide
+        // carries one tile and stops there — the pad comes back.
+        pump_frames(&mut g, 40);
+        assert_eq!(g.actor.tile(), (16, 2), "one tile west, then the edge");
+        assert_eq!(g.current_push, None, "the blocked slide stops");
     }
 
     /// Strength pushes move a boulder exactly one tile (FRLG
@@ -60128,6 +60193,104 @@ mod tests {
         assert!(!g.dialogue.is_some());
     }
 
+    /// The bicycle's own step speeds (`BikeTransition_*`, src/bike.c:179-214):
+    /// flat ground is `PlayerRideWaterCurrent` = MOVE_SPEED_FAST_2 (16 px in 6
+    /// frames), the slope's roll `PlayerWalkFaster` = FASTER (4 px a frame)
+    /// south, and climbing it with the pad `PlayerWalkNormal` = NORMAL (1 px a
+    /// frame) — the generic rider flag's flat 2 px is none of them.
+    #[test]
+    fn the_bike_steps_at_the_roms_own_speeds() {
+        // Flat ground: 6 frames a tile, not the walking 16 and not the 8 the
+        // rider flag alone would give.
+        let mut g = game_on("Route17", 2, 150);
+        g.got_bike = true;
+        g.bike_riding = true;
+        let mut input = InputState::new();
+        input.press(GbButton::Right);
+        input.begin_frame();
+        g.update(&input);
+        assert!(g.actor.is_moving(), "the step starts at once");
+        for _ in 0..2 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert!(
+            (g.actor.px() - 40.0).abs() < 0.05,
+            "3 frames in: half the tile, 8 px (px {})",
+            g.actor.px()
+        );
+        for _ in 0..2 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert!(g.actor.is_moving(), "still in flight at 5 frames");
+        input.begin_frame();
+        g.update(&input);
+        assert!(!g.actor.is_moving(), "6 frames carry the tile");
+        assert_eq!(g.actor.px(), 48.0, "…and no further");
+        assert_eq!(g.actor.tile(), (3, 150));
+        // The slope's roll (`BikeTransition_Downhill` → `PlayerWalkFaster`):
+        // 4 px a frame, so half a tile in 2 frames and the tile in 4.
+        let mut d = game_on("Route17", 2, 40);
+        d.got_bike = true;
+        d.bike_riding = true;
+        let mut idle = InputState::new();
+        for _ in 0..2 {
+            idle.begin_frame();
+            d.update(&idle);
+        }
+        assert_eq!(d.actor.py(), 648.0, "2 frames in: half the tile, 8 px");
+        idle.begin_frame();
+        d.update(&idle);
+        assert!(d.actor.is_moving(), "still in flight at 3 frames");
+        idle.begin_frame();
+        d.update(&idle);
+        assert!(!d.actor.is_moving(), "4 frames carry the tile");
+        assert_eq!(d.actor.py(), 656.0);
+        assert_eq!(d.actor.tile(), (2, 41));
+        // The speed is latched when a step starts (`PlayerWalkFaster`'s 4 px a
+        // frame here) — the ROM gives a movement action one speed per tile.
+        assert_eq!(d.actor.step_speed(), Some(4.0));
+        for _ in 0..4 {
+            idle.begin_frame();
+            d.update(&idle);
+        }
+        assert_eq!(d.actor.tile(), (2, 42), "the roll keeps its cadence");
+        // Climbing with the pad (`BikeTransition_Uphill` →
+        // `PlayerWalkNormal`): 1 px a frame, 16 a tile — the roll has carried
+        // the rider south first, clear of the bikers' sight.
+        pump_frames(&mut d, 40);
+        let (_, y0) = d.actor.tile();
+        assert!(y0 >= 50, "rolled well down the road (y {y0})");
+        let mut up = InputState::new();
+        up.press(GbButton::Up);
+        up.begin_frame();
+        d.update(&up);
+        assert_eq!(
+            d.actor.step_speed(),
+            Some(1.0),
+            "the climb latches `PlayerWalkNormal`'s 1 px a frame"
+        );
+        for _ in 0..7 {
+            up.begin_frame();
+            d.update(&up);
+        }
+        assert_eq!(
+            d.actor.py(),
+            (y0 * MT - 8) as f32,
+            "8 frames in: half the tile at 1 px a frame"
+        );
+        for _ in 0..7 {
+            up.begin_frame();
+            d.update(&up);
+        }
+        assert!(d.actor.is_moving(), "still in flight at 15 frames");
+        up.begin_frame();
+        d.update(&up);
+        assert!(!d.actor.is_moving(), "16 frames carry the tile");
+        assert_eq!(d.actor.tile(), (2, y0 - 1), "…one tile north");
+    }
+
     /// Cycling Road's downhill pull (`src/bike.c:56-88`): on Route 17's slope
     /// tiles the bike rolls south with no input, holding Up climbs, and
     /// walking (or standing still off the bike) does nothing.
@@ -62209,7 +62372,8 @@ mod tests {
 
     /// Bicycle chain: fan-club chairman asks about his POKéMON, tells the
     /// story, gives the voucher; the Cerulean clerk exchanges it for the
-    /// ROM's own `ITEM_BICYCLE`; the bag's USE mounts it at run speed.
+    /// ROM's own `ITEM_BICYCLE`; the bag's USE mounts it (MOVE_SPEED_FAST_2
+    /// steps, `BikeTransition_MoveDirection`, src/bike.c:194).
     #[test]
     fn bike_voucher_to_the_bicycle() {
         let mut g = game_on("VermilionCity_PokemonFanClub", 5, 5);
@@ -62253,14 +62417,14 @@ mod tests {
         let mut inp = InputState::new();
         inp.begin_frame();
         inp.press(GbButton::Right);
-        for _ in 0..16 {
+        for _ in 0..12 {
             inp.begin_frame();
             g.update(&inp);
         }
-        // Bike rides at run speed (8 frames/tile, MOVE_SPEED_FAST_1) — the
-        // real Mach bike's 2-3-3 cadence (6 frames/tile, MOVE_SPEED_FAST_2)
-        // is a documented approximation gap.
-        assert_eq!(g.actor.tile().0, 6, "bike 2 tiles / 16 frames at run speed");
+        // The bike rides at MOVE_SPEED_FAST_2 — `BikeTransition_MoveDirection`
+        // → `PlayerRideWaterCurrent`, 16 px in 6 frames (`src/bike.c:194`) —
+        // so the 12 frames carry exactly two tiles.
+        assert_eq!(g.actor.tile().0, 6, "bike 2 tiles / 12 frames at 6 a tile");
         // Persisted bike flag; riding resets on map entry.
         let save = g.to_save();
         let mut g2 = FireRedGame::new("Route1").unwrap();
@@ -75691,56 +75855,70 @@ impl FireRedGame {
                 .or_else(|| Self::held_direction(input))
         };
         // (`MovementTask::tick` runs at the top of the overworld input below.)
-        // Cycling Road's downhill pull (`MetatileBehavior_IsCyclingRoadPullDownTile`,
+        // Cycling Road's slope handlers (`MetatileBehavior_IsCyclingRoadPullDownTile`,
         // src/metatile_behavior.c:668-681): riding the bike over Route 17's
-        // slope tiles the bike rolls south on its own, and only holding Up
-        // climbs (`BikeInputHandler_Normal/Slope` → BIKE_TRANS_DOWNHILL /
-        // BIKE_TRANS_UPHILL, src/bike.c:56-88, :105-140). Walking: no pull
-        // (`MovePlayerNotOnBike`). The handler reads the pad itself, not the
-        // field's gated direction — and its roll is the bike's own move
-        // (`PlayerWalkFaster`), not a tile forced movement, so it stays on the
-        // field's step and holding Up keeps working.
+        // slope tiles it rolls south on its own, and a held direction climbs
+        // (`BikeInputHandler_Normal/Slope` → BIKE_TRANS_DOWNHILL / UPHILL,
+        // src/bike.c:56-88, :105-140 — the pad direction is compared against
+        // DIR_NORTH, so DIR_NONE and DIR_SOUTH roll). Walking: no pull
+        // (`MovePlayerNotOnBike`). The handler reads the pad itself, and its
+        // moves are the bike's own — `PlayerWalkFaster` rolling,
+        // `PlayerWalkNormal` climbing — not a tile forced movement, so they
+        // stay on the field's step.
         let (tx, ty) = self.actor.tile();
-        self.slope_roll = self.bike_riding
+        let on_slope = self.bike_riding
             && matches!(
                 self.map.behavior_at(tx, ty),
                 MB_CYCLING_ROAD_PULL_DOWN | MB_CYCLING_ROAD_PULL_DOWN_GRASS
-            )
-            && Self::held_direction(input) != Some(Direction::Up);
-        // Northward current (ForcedMovement_Current) overrides held input;
-        // ice sliding (ForcedMovement_Slip) only fills idle frames.
+            );
+        let slope_climb = on_slope && matches!(pad, Some(d) if d != Direction::Down);
+        self.slope_roll = on_slope && !slope_climb;
+        // The bicycle's own step speeds (`BikeTransition_*`, src/bike.c:179-214):
+        // `PlayerRideWaterCurrent` on flat ground is MOVE_SPEED_FAST_2 (16 px in
+        // 6 frames), the slope's roll `PlayerWalkFaster` is FASTER (4 px a
+        // frame) and climbing it `PlayerWalkNormal` is NORMAL (1 px a frame) —
+        // none of them the generic 2 px the rider flag above implies. Latched
+        // while the actor is idle: the ROM fixes a movement action's speed for
+        // its whole tile.
+        if !self.actor.is_moving() {
+            let bike = if !self.bike_riding {
+                None
+            } else if self.slope_roll {
+                Some(firered_data::movement::Speed::Faster)
+            } else if slope_climb {
+                Some(firered_data::movement::Speed::Normal)
+            } else {
+                Some(firered_data::movement::Speed::Fast2)
+            };
+            self.actor.set_step_speed(bike.map(|s| MT as f32 / s.frames() as f32));
+        }
+        // A tile forced movement overrides the pad — the ROM runs
+        // `TryDoMetatileBehaviorForcedMovement` ahead of the keypad and the
+        // held movement swallows it while it plays (`player_step`,
+        // src/field_player_avatar.c:136-155); a *blocked* one hands the frame
+        // back (`DoForcedMovement` returns 0), so the pad is read.
         let dir = if forced_step && !hopping {
             self.player_script_dir
         } else {
             match (hopping, self.current_push) {
                 (true, _) => None,
-                // A tile-forced step is the ROM's own movement action, not the
-                // field's flat pixel: `PlayerRideWaterCurrent` wants
-                // `MOVE_SPEED_FAST_2` (src/event_object_movement.c:6257-6261)
-                // and `PlayerGoSpin` `MOVE_SPEED_FAST_1` (:7748-7750). Hand it
-                // to the executor (the same lerp an `applymovement` runs) and
-                // leave the field out of it.
-                (false, Some(d)) => {
-                    self.start_forced_step(d);
-                    None
+                (false, Some((d, _))) => {
+                    if self.start_forced_step(d) {
+                        None
+                    } else {
+                        held
+                    }
                 }
                 (false, None) => {
                     if self.slope_roll {
-                        // `BikeTransition_Downhill` (src/bike.c:189-197).
+                        // `BikeTransition_Downhill` (src/bike.c:199-207).
                         Some(Direction::Down)
-                    } else if held.is_none() {
-                        self.sliding_dir
                     } else {
                         held
                     }
                 }
             }
         };
-        if !buttons_off && !forced_step && self.current_push.is_none() {
-            if let Some(d) = dir {
-                self.sliding_dir = Some(d);
-            }
-        }
         // `FieldInput_HandleCancelSignpost` (src/field_control_avatar.c:
         // 301-330): a box armed for it (`SetWalkingIntoSignVars`, the
         // walk-into-sign reading, the sign lady's own TRAINER TIPS page) is
@@ -75793,10 +75971,6 @@ impl FireRedGame {
             )
         };
         if let Some((x, y)) = arrived {
-            // Ice check: if this tile is not ice, sliding stops.
-            if self.map.behavior_at(x, y) != MB_ICE {
-                self.sliding_dir = None;
-            }
             self.walk_parity = !self.walk_parity; // alternate legs next step
             self.on_arrive(x, y);
         } else {
@@ -75806,13 +75980,11 @@ impl FireRedGame {
             if !self.actor.is_moving() && self.actor.walk_frame() == 0 {
                 self.walk_parity = false;
             }
-            // No movement this frame: blocked (wall/boulder/edge). Stop
-            // sliding — ForcedMovement_Slip only continues over walkable ice —
-            // and end any current ride (dumped on land). A ride the executor is
-            // walking (`start_forced_step`) is not "no movement", though: its
-            // flag has to survive the step it owns.
+            // No movement this frame: blocked (wall/boulder/edge) — end any
+            // tile ride (its flag would otherwise keep it on). A ride the
+            // executor is walking (`start_forced_step`) is not "no movement",
+            // though: its flag has to survive the step it owns.
             if self.player_script_walk().is_none() {
-                self.sliding_dir = None;
                 self.current_push = None;
             }
             // Doors (facing up at a warp door) and arrow mats fire on held

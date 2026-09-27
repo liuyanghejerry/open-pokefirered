@@ -72,6 +72,11 @@ pub struct OverworldActor {
     idle: u32,
     /// Whether the consumer is holding "run" this frame (faster speed + animation).
     running: bool,
+    /// Pixels a frame for the next step, when the walk/run pair cannot express
+    /// the consumer's speed (FireRed's bicycle asks for MOVE_SPEED_FAST_2 /
+    /// FASTER / NORMAL — 6, 4 and 16 frames a tile). Latched by the consumer:
+    /// it is read at the step's start, so a change mid-step must be avoided.
+    step_speed: Option<f32>,
     tile: i32,
     /// Elevation level the actor walks on (0 = ground). Collision is queried
     /// per level; stair tiles move the actor between levels (caller-side).
@@ -91,6 +96,7 @@ impl OverworldActor {
             anim: 0,
             idle: IDLE_GRACE,
             running: false,
+            step_speed: None,
             tile,
             elevation: 0,
         }
@@ -114,6 +120,19 @@ impl OverworldActor {
     }
     pub fn is_running(&self) -> bool {
         self.running
+    }
+    /// Pixels a frame for the step the actor is about to take, overriding the
+    /// walk/run pair (`None` = the default). FireRed's bicycle steps at
+    /// MOVE_SPEED_FAST_2 (16 px in 6 frames), MOVE_SPEED_FASTER (4) rolling
+    /// down the Cycling Road and MOVE_SPEED_NORMAL (16) climbing it. The
+    /// consumer sets this while the actor is idle — the speed is read at the
+    /// step's start and must not change while one is in flight.
+    pub fn set_step_speed(&mut self, speed: Option<f32>) {
+        self.step_speed = speed;
+    }
+    /// The per-step speed override in effect (`None` = walk/run default).
+    pub fn step_speed(&self) -> Option<f32> {
+        self.step_speed
     }
     /// Target tile coordinates.
     pub fn tile(&self) -> (i32, i32) {
@@ -186,7 +205,9 @@ impl OverworldActor {
                 (self.tile_x * self.tile) as f32,
                 (self.tile_y * self.tile) as f32,
             );
-            let speed = if self.running { RUN_SPEED } else { WALK_SPEED };
+            let speed = self
+                .step_speed
+                .unwrap_or(if self.running { RUN_SPEED } else { WALK_SPEED });
             self.px = step_toward(self.px, tx, speed);
             self.py = step_toward(self.py, ty, speed);
             if (self.px - tx).abs() < 0.001 && (self.py - ty).abs() < 0.001 {
