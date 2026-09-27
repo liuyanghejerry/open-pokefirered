@@ -186,6 +186,12 @@ enum RustleLayer {
 /// `FRAME(1,10) FRAME(2,10) FRAME(3,10) FRAME(4,10) FRAME(0,10) END` — five
 /// pictures, ten frames each. The picture the *k*-th command shows is the
 /// sheet's frame `[1, 2, 3, 4, 0][k]`.
+///
+/// Ten frames is the *picture*'s account (this counter divided by ten). The
+/// subpriority's `+4` is a different, one-frame longer window — it is read by
+/// the sprite callback, which still sees `animCmdIndex == 0` on the frame the
+/// counter drains, so it covers `0..=GRASS_RUSTLE_FRAMES`; see
+/// [`FireRedGame::rustle_subpriority`].
 const GRASS_RUSTLE_FRAMES: u32 = 10;
 const GRASS_RUSTLE_COMMANDS: u32 = 5;
 /// Where the shortened *spawn* variant starts: `SeekSpriteAnim(sprite, 4)`
@@ -28575,6 +28581,24 @@ money: 3000,
         });
     }
 
+    /// One rustle's owner as this frame's own code sees it: the tile it stands
+    /// on, whether its object event is still there, and whether it is mid-step.
+    /// `TryGetObjectEventIdByLocalIdAndMap`'s answer is `None` for an object
+    /// that was never built (a hidden NPC) or has gone.
+    fn rustle_owner_state(&self, owner: RustleOwner) -> Option<((i32, i32), bool, bool)> {
+        match owner {
+            RustleOwner::Player => Some((
+                self.actor.tile(),
+                !self.warp_anim.as_ref().is_some_and(|w| w.player_hidden()),
+                self.actor.is_moving(),
+            )),
+            RustleOwner::Npc(i) => self
+                .npcs
+                .get(i)
+                .map(|n| (n.tile(), !n.hidden, n.walking_to.is_some() || n.script_step)),
+        }
+    }
+
     /// `UpdateTallGrassFieldEffect` (src/field_effect_helpers.c:292-332) for
     /// one rustle: the three ways it stops, and the one flag it sets.
     ///
@@ -28584,7 +28608,12 @@ money: 3000,
     ///
     /// Otherwise, once neither the object's current *nor* its previous coords
     /// are the sprite's tile, `data[7]` goes TRUE — "the walker has left:
-    /// finish this shake and stop".
+    /// finish this shake and stop". That half is
+    /// [`FireRedGame::tick_grass_rustle_owners`], which the frame loop runs
+    /// *after* the walkers' own movement; this half — the sprite's own clock
+    /// and the two stops that only read it — keeps its place ahead of the step
+    /// so a rustle born this frame still draws its first picture (see that
+    /// function's note).
     ///
     /// The owner's two coords are the ROM's own: at the begin-step
     /// `ShiftObjectEventCoords` (:2249-2255) makes `previousCoords` the tile
@@ -28601,19 +28630,8 @@ money: 3000,
         for mut r in rustles {
             // ① `TryGetObjectEventIdByLocalIdAndMap`: the object event this
             // rustle belongs to must still be there (a removed or flagged-away
-            // object is not found) — plus whether it is mid-step right now.
-            let owner_state = match r.owner {
-                RustleOwner::Player => Some((
-                    self.actor.tile(),
-                    !self.warp_anim.as_ref().is_some_and(|w| w.player_hidden()),
-                    self.actor.is_moving(),
-                )),
-                RustleOwner::Npc(i) => self
-                    .npcs
-                    .get(i)
-                    .map(|n| (n.tile(), !n.hidden, n.walking_to.is_some() || n.script_step)),
-            };
-            let Some((tile, present, moving)) = owner_state else {
+            // object is not found).
+            let Some((_, present, _)) = self.rustle_owner_state(r.owner) else {
                 continue;
             };
             // ② …and its tile must still be tall grass.
@@ -28625,6 +28643,33 @@ money: 3000,
             // shake has played itself out.
             let end = Self::grass_rustle_end(r.spawn);
             if r.flag && r.frame >= end {
+                continue;
+            }
+            keep.push(r);
+        }
+        self.grass_rustles = keep;
+    }
+
+    /// The other half of `UpdateTallGrassFieldEffect`: the walker's two coords
+    /// and `data[7]`.
+    ///
+    /// The ROM's rustle logic rides a **sprite callback**, and `AnimateSprites`
+    /// walks the sprite array in index order (src/sprite.c:256-268): the object
+    /// events are the low ids and move first, the field effects are created at
+    /// the end of the array and run after — so the rustle reads the coords the
+    /// frame's own step has just written. The port's frame loop moves the
+    /// walkers in the middle of its frame, so this pass belongs there, right
+    /// after the player's own step (`tick_npcs` has already run); running it
+    /// ahead of the step left a rustle on the tile the walker left alive one
+    /// frame too long — `field_grass` f15's 30 px (docs/regression-m1002 §1).
+    fn tick_grass_rustle_owners(&mut self) {
+        let rustles = std::mem::take(&mut self.grass_rustles);
+        let mut keep = Vec::with_capacity(rustles.len());
+        for mut r in rustles {
+            let Some((tile, present, moving)) = self.rustle_owner_state(r.owner) else {
+                continue;
+            };
+            if !present {
                 continue;
             }
             if tile != r.owner_cur {
@@ -28649,7 +28694,9 @@ money: 3000,
     /// How many frames `sAnim_TallGrass` runs for: five commands of ten frames
     /// each. The shortened spawn variant starts at the fifth command, so its
     /// `animEnded` comes at ten — which is what the "the walker has left"
-    /// condition pairs with (a spawn sprite dies the frame its owner steps off).
+    /// condition pairs with (a spawn sprite dies the frame *after* its owner's
+    /// step lands: the `data[7]` that landing sets is read by the next frame's
+    /// check of `data[7] && animEnded`, docs/regression-m1002 §1).
     fn grass_rustle_end(spawn: bool) -> u32 {
         let commands = if spawn {
             GRASS_RUSTLE_COMMANDS - GRASS_RUSTLE_SPAWN_CMD
@@ -32962,15 +33009,25 @@ money: 3000,
     /// sprite->data[0], sprite, animCmdIndex == 0 ? 4 : 0)` (src/
     /// field_effect_helpers.c:320-332) — the elevation term drops out (see
     /// [`FireRedGame::subpriority_row_term`]), the `4` rides the anim's *first*
-    /// command only (its first ten frames — measured against the ROM's own
-    /// `subpriority` per frame, docs/regression-m997 §1), and the spawn variant
-    /// starts at the fifth command (`SeekSpriteAnim(sprite, 4)`), so it never
-    /// carries it.
+    /// command only, and the spawn variant starts at the fifth command
+    /// (`SeekSpriteAnim(sprite, 4)`), so it never carries it.
+    ///
+    /// The first command is **eleven** frames of this counter, not ten: the
+    /// flag is read by the sprite callback, which `AnimateSprites` runs *before*
+    /// `AnimateSprite` advances the same sprite in the same frame (src/sprite.c:
+    /// 256-268), so the callback still sees `animCmdIndex == 0` on the frame the
+    /// drain reaches it — the ROM's own numbers show the `+4` on that frame with
+    /// `animCmdIndex` already 1 (`f0037` of M997's probe: `cmd=1` and
+    /// `sub=131 = 127 + 4`), and the port's `frame` counter is one per ROM frame
+    /// (M1002 measured both sides side by side). A rustle one frame past that
+    /// window is drawn *in front* of the walker who is stepping into its tile,
+    /// which is exactly the 17 px of `field_grass` f09 and the 36 px of f33
+    /// (docs/regression-m1002 §1).
     ///
     /// The rustle is 16x16 with `centerToCornerVec` (-8, -8) and its box top is
     /// exactly its tile's top.
     fn rustle_subpriority(r: &GrassRustle, cam_y: i32) -> i32 {
-        let offset = if !r.spawn && r.frame < GRASS_RUSTLE_FRAMES { 4 } else { 0 };
+        let offset = if !r.spawn && r.frame <= GRASS_RUSTLE_FRAMES { 4 } else { 0 };
         Self::subpriority_row_term(r.ty * MT - cam_y, -MT / 2) + offset
     }
 
@@ -44922,13 +44979,17 @@ mod tests {
         assert_eq!(g.actor.tile(), (10, 11), "left it: prev is (10,10)");
         assert_eq!(g.grass_rustles.len(), 1, "plain ground takes no rustle");
         assert!(
-            !g.grass_rustles[0].flag,
-            "the step's own frame: the walker is still *coming from* the tile"
+            g.grass_rustles[0].flag,
+            "the step's own frame *is* the landing (`ShiftStillObjectEventCoords` runs \
+             inside `UpdateMovementNormal`), so the flag is already up — M1002 moved the \
+             owner half of this pass after the walkers' own movement, the way the ROM's \
+             sprite callback (which runs after the object events') sees it"
         );
-        // 走完这一步（`ShiftStillObjectEventCoords`，src/event_object_movement.c:
-        // 2294-2297，`UpdateMovementNormal` :5339 在落地那一帧调它）：prev 收成
-        // cur，这一格不再是"刚走开的那格" ⇒ `data[7]` 置起（M1001 修正：M995
-        // 原来记成"下一格走开才置起"）。
+        // 落地那一帧（`ShiftStillObjectEventCoords`，src/event_object_movement.c:
+        // 2294-2297，`UpdateMovementNormal` :5339 在落地那一帧调它）prev 就收成
+        // cur，这一格不再是"刚走开的那格" ⇒ `data[7]` 当帧置起（M1001 修正：M995
+        // 原来记成"下一格走开才置起"；M1002 又把这一半挪到走路人的移动之后，
+        // 落地那一帧本身就对上了）。晃动随后撑到动画自己播完。
         pump_frames(&mut g, STEP);
         assert_eq!(g.actor.tile(), (10, 11), "standing on the tile he entered");
         assert!(g.grass_rustles[0].flag, "the step landed: `data[7] = TRUE`");
@@ -44943,6 +45004,55 @@ mod tests {
         );
         pump_frames(&mut g, 1);
         assert!(g.grass_rustles.is_empty(), "`data[7] && animEnded` stops it");
+    }
+
+    /// M1002：晃动的"主人那一半"（`previousCoords` 的收拢与 `data[7]`）跑在走路人
+    /// 移动**之后**——`UpdateTallGrassFieldEffect` 是精灵回调，`AnimateSprites`
+    /// 先跑对象事件（精灵号小的）再跑场地效果（建在数组末尾的），所以它读到的是
+    /// 这一帧的步刚写好的坐标。旧口径把整趟 tick 放在步之前，走路人**落地那一帧**
+    /// 收不掉上一格的晃动，要晚一帧 —— 真机 `field_grass` f15 的 30 px 就是这么来的
+    /// （docs/regression-m1002 §1）。
+    ///
+    /// 这一条把相位钉死：站着不动的那格出生版晃动的动画早就播完（`animEnded`），
+    /// 于是 `data[7]` 一在**落地那一帧**置起，精灵就在**下一帧**从场上消失。
+    #[test]
+    fn a_rustle_on_the_tile_a_step_left_goes_the_frame_after_the_landing() {
+        let mut g = game_on("Route1", 12, 7);
+        g.actor.set_facing(Direction::Down);
+        // 换图落在草上的那支（出生版）：动画只有第五条命令的十帧。
+        g.spawn_grass_rustle(12, 7, (12, 7), RustleOwner::Player, true);
+        pump_frames(&mut g, GRASS_RUSTLE_FRAMES + 1);
+        assert_eq!(g.grass_rustles.len(), 1, "the sprite holds while he stands on it");
+        assert!(!g.grass_rustles[0].flag, "…and no flag while he is on the tile");
+        let mut flag_frame = None;
+        let mut gone_frame = None;
+        for f in 1..=(STEP + 2) {
+            let mut input = InputState::new();
+            input.press(GbButton::Down); // step south, off the rustled tile
+            input.begin_frame();
+            g.update(&input);
+            // The step south enters (12,8) — tall grass too — so the *list* never
+            // empties: track this one tile's sprite.
+            let left_tile = g.grass_rustles.iter().find(|r| (r.tx, r.ty) == (12, 7));
+            match (left_tile.map(|r| r.flag), left_tile.is_none()) {
+                (Some(true), false) if flag_frame.is_none() => flag_frame = Some(f),
+                (_, true) if gone_frame.is_none() => gone_frame = Some(f),
+                _ => {}
+            }
+        }
+        // The walk's own 16 frames: the landing is the 16th, so both numbers are
+        // absolute — an owner pass run *before* the step slips them both by one.
+        assert_eq!(
+            flag_frame,
+            Some(STEP),
+            "`data[7]` goes up on the landing frame itself (the step's own 16th)"
+        );
+        assert_eq!(
+            gone_frame,
+            Some(STEP + 1),
+            "…and the sprite is gone on the frame after it (`data[7] && animEnded` \
+             reads the flag the previous frame set)"
+        );
     }
 
     /// 停止条件之二：那一格不再是高草（`!MetatileBehavior_IsTallGrass`）就立刻停。
@@ -45415,26 +45525,27 @@ mod tests {
                     .find(|r| (r.tx, r.ty) == (tx, ty))
                     .map(|r| g.rustle_in_front_of_the_player(r))
             };
-            // 走开那一格（这里是出生版）：名次一直在人身后——头十帧吃第一条
+            // 走开那一格（这里是出生版）：名次一直在人身后——头十一帧吃第一条
             // 命令的 `+4`，之后是人已经站到下面一行、名次比它小的基准名次。
             // 寿命按原作：人这一步**落地**时 `ShiftStillObjectEventCoords` 把
-            // `previousCoords` 收成 `currentCoords`（M1001 §1.3），这一格就不再
-            // 是"刚走开的那一格"，`data[7]` 置起、精灵当帧就停——所以它只活到
-            // 内容帧 16（南下一步落地的下一帧）。
+            // `previousCoords` 收成 `currentCoords`（M1001 §1.3，M1002 把这一半
+            // 挪到走路人的移动之后，落地那一帧本身就对上了），这一格就不再是
+            // "刚走开的那一格"，`data[7]` 置起、精灵下一帧就停——所以它只活到
+            // 内容帧 15（南下一步落地的那一帧）。
             assert_eq!(
                 front(12, 7),
-                if c <= 16 { Some(false) } else { None },
+                if c <= 15 { Some(false) } else { None },
                 "content {c}: the rustle on the tile being left"
             );
             assert_eq!(
                 front(12, 8),
-                Some(c >= 10),
-                "content {c}: the rustle on the tile being entered (its first                  command's +4 keeps it behind the walker until content 10)"
+                Some(c >= 11),
+                "content {c}: the rustle on the tile being entered (its first                  command's +4 keeps it behind the walker through content 10 — the                  counter's drain frame, which the sprite callback still reads as                  `animCmdIndex == 0`, M1002)"
             );
             if c >= 26 {
                 assert_eq!(
                     front(11, 8),
-                    Some(c >= 36),
+                    Some(c >= 37),
                     "content {c}: the westward step's rustle (its first command                      carries the ROM's own +4)"
                 );
             }
@@ -45644,8 +45755,13 @@ mod tests {
     }
 
     /// `offset = animCmdIndex == 0 ? 4 : 0` 那一半（src/field_effect_helpers.c:
-    /// 320-332）：只有动画的**第一条命令**（头十帧）那 4 点加成在；出生版从第五
-    /// 条命令起播，永远吃不到。
+    /// 320-332）：只有动画的**第一条命令**那 4 点加成在；出生版从第五条命令起播，
+    /// 永远吃不到。
+    ///
+    /// 第一条命令是**十一**帧（M1002）：精灵回调跑在 `AnimateSprite` 推进之前
+    /// （src/sprite.c:256-268），所以计数器排空的那一帧回调读到的
+    /// `animCmdIndex` 还是 0——真机探针 f0037 就是 `cmd=1` 配 `sub=127+4`
+    /// （docs/regression-m997 §1）。十条命令各十帧的图片账不变。
     #[test]
     fn the_rustle_carries_the_four_point_offset_on_its_first_command_only() {
         let mut g = game_on("Route1", 10, 11);
@@ -45658,6 +45774,12 @@ mod tests {
         let base = FireRedGame::subpriority_row_term(r.ty * MT, -MT / 2);
         assert_eq!(FireRedGame::rustle_subpriority(r, 0), base + 4);
         pump_frames(&mut g, GRASS_RUSTLE_FRAMES);
+        assert_eq!(
+            FireRedGame::rustle_subpriority(&g.grass_rustles[0], 0),
+            base + 4,
+            "the counter's drain frame still carries it (M1002)"
+        );
+        pump_frames(&mut g, 1);
         assert_eq!(FireRedGame::rustle_subpriority(&g.grass_rustles[0], 0), base);
         let mut landed = game_on("Route1", 10, 4);
         landed.actor.set_facing(Direction::Down);
@@ -78227,12 +78349,14 @@ impl FireRedGame {
                 || self.spin_push,
         );
 
-        // The tall grass rustles' own clocks and lifetime (M995,
-        // `UpdateTallGrassFieldEffect`) — one callback pass a frame, like the
-        // ROM's sprite callbacks. Ahead of `tick_npcs` and the player's step:
-        // both of those may *spawn* a rustle this frame, and the ROM's own
-        // first callback for a fresh sprite comes on the frame after it was
-        // created (`AnimateSprites` runs after the movement).
+        // The tall grass rustles' own clock and the stops that only read it
+        // (M995, `UpdateTallGrassFieldEffect`; the walker half is
+        // [`FireRedGame::tick_grass_rustle_owners`], after the player's step).
+        // This half stays ahead of `tick_npcs` and the player's step, which may
+        // *spawn* a rustle this frame: a fresh sprite's counter reads zero on
+        // the frame it appears, exactly as the ROM's `BeginAnim` leaves the
+        // first command on its first frame (`AnimateSprite` runs after the
+        // callback that created it, in the same pass).
         self.tick_grass_rustles();
 
         // NPCs wander while the player is free to move.
@@ -78713,6 +78837,14 @@ impl FireRedGame {
                 self.bump_frames += 1;
             }
         }
+
+        // The tall grass rustles' owner half, the frame's walkers having moved:
+        // the ROM's own rustle logic is a *sprite callback*, and `AnimateSprites`
+        // runs the object events (the low sprite ids) before the field effects
+        // (created at the end of the array) — so it reads `currentCoords` /
+        // `previousCoords` as this frame's step left them, not as they were
+        // before it (docs/regression-m1002 §1).
+        self.tick_grass_rustle_owners();
 
         // Eye contact: a map trainer spots the player — the sight ritual
         // runs first (trainer_see.c: exclamation, walk up, face, battle).

@@ -531,8 +531,8 @@ SCENE_SCROLL_FRAMES = 18
 #
 # 40 帧的窗口同时装下：基线那一步的整个 16 帧走相、完整 8 帧 beat、第一个晃动的
 # 图 1..4、第二个晃动的图 1..2（生成帧 + 两张图）。40 帧与 `SEQUENCE_FRAMES`
-# 的默认值同宽，但这里显式写出来，并挂上 `SEQUENCE_SCENES` / `SCENE_SEQ_FRAMES`
-#（`SEQUENCE_EXACT_SCENES` 先不挂 —— 理由见那张表上面的注释）。
+# 的默认值同宽，但这里显式写出来，并挂上 `SEQUENCE_SCENES` / `SCENE_SEQ_FRAMES` /
+# `SEQUENCE_EXACT_SCENES`（40 帧逐帧 0 px 是 M1002 收的，见那张表上面的注释）。
 SCENE_GRASS_FRAMES = 40
 # 两侧的**花丛动画相位**对齐（`field_grass` 的画面里有 `gTileset_General` 的
 # `Flower`：counter 每帧 +1、到 640 回绕，花图每 16 帧换一张、5 张一轮 ——
@@ -1189,7 +1189,7 @@ SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_scroll",
                          "intro_nidoran",
                          "intro_handoff",
                          "intro_guide_handoff", "intro_guide_turn",
-                         "field_bump"}
+                         "field_bump", "field_grass"}
 # `field_bump`（M999）在这张表里：它是本仓库第一张给 M998 的"撞墙踏步腿跨 beat
 # 携带"上像素门控的场景，73 帧逐帧 **0 px**（同一份驱动重跑、换 settle 值都逐字节
 # 一致，见 docs/regression-m999 §2/§3）。它的窗口里同时有：转向 beat 的
@@ -1197,21 +1197,28 @@ SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_scroll",
 # 的 `[步 ×16][still ×16]`（B 腿）与 beat #2 的前 21 帧（**A 腿** —— 交替的那一帧
 # 在窗口里）。这正是"每一帧都得逐字节相同"的那类场景：腿错一条只差 46 px
 #（M999 §1.4 量的），0.5% 的判决（192 px）根本看不见。
-# `field_grass`（M996）**特意不在这张表里**。M996 时它的 40 帧都带着草叶的像素
-# （3..106 px）：端口把草叶画在走路人的**身后**，而原作会把它们顶到走路人**身前**
-# ——`UpdateGrassFieldEffectSubpriority` 的第二段遍历（src/field_effect_helpers.c:
+# `field_grass`（M996）**M1002 起在这张表里**：40 帧逐帧 **0 px**。它曾经不在这
+# 里，理由是那些草叶像素：M996 时 40 帧都带着差异（3..106 px），端口把草叶画在
+# 走路人的**身后**，而原作会把它们顶到走路人**身前** ——
+# `UpdateGrassFieldEffectSubpriority` 的第二段遍历（src/field_effect_helpers.c:
 # 1398-1420），M995 只移植了它上面那行 `SetObjectSubpriorityByElevation`（:1397）。
 # M997 把那趟遍历补上了（`rustle_in_front_of_the_player`，对着真机逐帧读出的
-# `subpriority` 校过：42 帧 × 2 个晃动零分歧），走路人盖草叶的那 20 帧因此归零 ——
-# **但还剩 19 帧、每帧 2..36 px**（合计 429 px，最大 0.094%），落在晃动那 16x16 框
-# 的一条像素边上：原作把 field effect 的精灵放在屏幕坐标里、再按相机自己的增量搬
-# （`SetSpritePosToMapCoords` 的 `gFieldCamera`/`gTotalCameraPixelOffset`），每只精灵
-# 因此带着生成那一瞬的亚像素残留（走路中比格子框差 1 px，相机停下那一帧归位）；
-# 端口的相机是整数、没有这套账。两种近似（滞后一帧 / 外推一帧）都把误差放大了
-# 3-5 倍，已回退。所以这张场景现在仍是判决级门控（阈值 192 px 比现存 36 px 噪声宽，
-# 抓不到更细的走相/姿势回归）；要挪进这张表得先把那 1 px 的亚像素账搬进来 ——
-# 那是一整片（会影响所有 field effect 的落点）。证据见 docs/regression-m996 §2 与
-# docs/regression-m997 §1/§3。
+# `subpriority` 校过），只剩 19 帧、每帧 2..36 px；M1001 又收掉一批，最后 3 帧
+# （f09 17 px、f15 30 px、f33 36 px）由 M1002 收干净，两处都是**一帧的相位账**：
+#
+#   * `f09` / `f33`：晃动的 `+4`（`animCmdIndex == 0 ? 4 : 0`，
+#     src/field_effect_helpers.c:320-332）在端口少算了一帧 —— 精灵回调跑在
+#     `AnimateSprite` 推进之前（src/sprite.c:256-268），计数器排空的那一帧回调读到
+#     的 `animCmdIndex` 还是 0，所以第一条命令是**十一**帧（真机探针 f0037 就是
+#     `cmd=1` 配 `sub=127+4`）。少这一帧，草叶就在走路人踩进来那一格上早一帧顶到
+#     人身前，`f09`/`f33` 各差十几到三十几个像素。
+#   * `f15`：晃动的"主人那一半"（`previousCoords` 收拢与 `data[7]`）原来跑在走路人
+#     的步**之前**，而真机那边它是精灵回调、跑在对象事件之后 —— 所以走路人**落地
+#     那一帧**就该收掉的那只晃动，端口晚了一帧。M1002 把它拆成
+#     `tick_grass_rustle_owners`，挂在玩家这一步之后。
+#
+# 剩下那 1 px 的"逐精灵亚像素残留"（M997 §5 记的）在这 40 帧里没有露面：两端像素
+# 逐帧相等。证据与逐帧账见 docs/regression-m1002 §1/§3。
 # The POKéDEX scenes' fixture: the national dex numbers `dex_probe.lua` marks
 # seen+caught (the ROM's `set_dex`) and the port's own `set_dex` spells out.
 # Every one of them is a grassland or forest species, which is what leaves the
