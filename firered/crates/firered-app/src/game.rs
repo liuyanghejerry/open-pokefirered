@@ -163,6 +163,18 @@ enum RustleOwner {
     Npc(usize),
 }
 
+/// Which side of the player a rustle is drawn on (M997). The ROM's
+/// `UpdateGrassFieldEffectSubpriority` ranks every rustle against the object
+/// events each frame, and a hit hands it to that walker (the walker standing
+/// *below* the blades is drawn over them): `src/field_effect_helpers.c:1390-1421`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RustleLayer {
+    /// Drawn before the player (the NPCs, the dust and the player all cover it).
+    Under,
+    /// Drawn after the player (the walker is behind his own grass).
+    Over,
+}
+
 /// `sAnim_TallGrass` (src/data/field_effects/field_effect_objects.h:73-81):
 /// `FRAME(1,10) FRAME(2,10) FRAME(3,10) FRAME(4,10) FRAME(0,10) END` — five
 /// pictures, ten frames each. The picture the *k*-th command shows is the
@@ -32786,6 +32798,143 @@ money: 3000,
         }
     }
 
+    /// `SetObjectSubpriorityByElevation`'s row term (src/event_object_movement.c:
+    /// 8414-8422) for a field sprite whose 16-px-high box top is `box_top`
+    /// pixels down the screen:
+    ///
+    /// ```c
+    /// y = (sprite->y - sprite->centerToCornerVecY + gSpriteCoordOffsetY + 8) & 0xFF;
+    /// y = (16 - (y >> 4)) << 1;
+    /// sprite->subpriority = sElevationToSubpriority[elevation] + y + subpriority;
+    /// ```
+    ///
+    /// The elevation term is dropped: both sides of every comparison here carry
+    /// the *walker's* own elevation (a rustle's `data[0]` is the walker's
+    /// `previousElevation`, src/event_object_movement.c:8443-8470), so it
+    /// cancels. The caller's own `subpriority` argument is added by the caller.
+    ///
+    /// `box_top` here is the sprite's **drawn** top (its OAM y), which is what
+    /// the port's `draw_*` places: the ROM's `sprite->y` is a *world* coordinate
+    /// and `gSpriteCoordOffsetY` carries the camera's own pixel offset
+    /// (`sprite->y + centerToCornerVecY + gSpriteCoordOffsetY` is the OAM y,
+    /// src/event_object_movement.c:7983-7984; `gSpriteCoordOffsetY =
+    /// gTotalCameraPixelOffsetY - sVerticalCameraPan - 8`, src/field_camera.c:
+    /// 526-527), so `sprite->y - centerToCornerVecY + gSpriteCoordOffsetY + 8`
+    /// in OAM terms is `oam_y - 2 * centerToCornerVecY + 8` — the camera drops
+    /// out of the comparison exactly. The ROM-measured check: the walker
+    /// (16x32, `centerToCornerVecY` -16) at OAM y 56 ranks 21 and a 16x16 rustle
+    /// at OAM y 86 ranks 24 (`SetObjectSubpriorityByElevation`'s measured
+    /// `subpriority - 115`, docs/regression-m997 §1).
+    fn subpriority_row_term(box_top: i32, center_to_corner_y: i32) -> i32 {
+        let y = ((box_top - 2 * center_to_corner_y + 8) & 0xFF) >> 4;
+        (16 - y) << 1
+    }
+
+    /// A rustle's own subpriority: `SetObjectSubpriorityByElevation(
+    /// sprite->data[0], sprite, animCmdIndex == 0 ? 4 : 0)` (src/
+    /// field_effect_helpers.c:320-332) — the elevation term drops out (see
+    /// [`FireRedGame::subpriority_row_term`]), the `4` rides the anim's *first*
+    /// command only (its first ten frames — measured against the ROM's own
+    /// `subpriority` per frame, docs/regression-m997 §1), and the spawn variant
+    /// starts at the fifth command (`SeekSpriteAnim(sprite, 4)`), so it never
+    /// carries it.
+    ///
+    /// The rustle is 16x16 with `centerToCornerVec` (-8, -8) and its box top is
+    /// exactly its tile's top.
+    fn rustle_subpriority(r: &GrassRustle, cam_y: i32) -> i32 {
+        let offset = if !r.spawn && r.frame < GRASS_RUSTLE_FRAMES { 4 } else { 0 };
+        Self::subpriority_row_term(r.ty * MT - cam_y, -MT / 2) + offset
+    }
+
+    /// An object event sprite's own subpriority: `ObjectEventUpdateSubpriority`
+    /// → `SetObjectSubpriorityByElevation(objEvent->previousElevation, sprite,
+    /// 1)` (src/event_object_movement.c:8424-8430). An object event's field
+    /// sprite is 16x32 with its feet on the tile's bottom edge and
+    /// `centerToCornerVec` (-8, -16), so its drawn top is `py - 16` and
+    /// `py` is the tile's top edge while standing — the port's `actor.py()`.
+    fn walker_subpriority(py: i32, cam_y: i32) -> i32 {
+        Self::subpriority_row_term(py - MT - cam_y, -MT) + 1
+    }
+
+    /// `UpdateGrassFieldEffectSubpriority`'s own test for one object event
+    /// sprite (src/field_effect_helpers.c:1398-1420): does this walker's sprite
+    /// overlap the rustle in the way that hands the rustle to it?
+    ///
+    /// The ROM works in sprite-centre coordinates: the rustle's centre is
+    /// `tile + (8, 8)` with `centerToCornerVec = (-8, -8)`, an object event's
+    /// sprite centre is `(walker.px + 8, walker.py)` with `(-8, -16)` — so the
+    /// rustle's x span is its tile's 16 px, `lyhi` is the walker's sprite top,
+    /// `ylo` the rustle's bottom edge and `yhi` the rustle's top edge:
+    ///
+    /// * `xhi < sprite->x && var > sprite->x`: the walker's centre column is
+    ///   strictly inside the rustle's tile (a walker one tile over fails);
+    /// * `(lyhi < yhi || lyhi < ylo)`: the walker's sprite reaches above the
+    ///   rustle's bottom edge (true unless he stands two tiles up);
+    /// * `var > yhi`: the walker's own tile row is *below* the rustle's top —
+    ///   `walker.py > ry` is `walker tile row >= rustle row`, and standing on
+    ///   the rustle's own tile reads `==`, which does **not** hold: that is the
+    ///   case the base subpriority already settles (see
+    ///   [`FireRedGame::rustle_in_front_of_the_player`]).
+    fn walker_hands_rustle_to(r: &GrassRustle, px: i32, py: i32) -> bool {
+        let xhi = r.tx * MT; // sprite->x + centerToCornerVecX
+        let var = r.tx * MT + MT; // sprite->x - centerToCornerVecX
+        let centre_x = px + MT / 2;
+        if xhi < centre_x && var > centre_x {
+            let lyhi = py - MT; // the walker's sprite top
+            let ylo = r.ty * MT + MT; // the rustle's bottom edge
+            let yhi = ylo - MT; // = the rustle's top edge
+            if (lyhi < yhi || lyhi < ylo) && py > yhi {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// The ROM's `UpdateGrassFieldEffectSubpriority` (src/field_effect_helpers.c:
+    /// 1390-1421) as the port needs it: **is this rustle drawn in front of the
+    /// player?**
+    ///
+    /// After the elevation sort the ROM walks `gObjectEvents` in index order and
+    /// re-ranks the sprite to `linkedSprite->subpriority + 2` the first time one
+    /// passes [`Self::walker_hands_rustle_to`] and `sprite->subpriority <=
+    /// linkedSprite->subpriority` — a value *larger* than that walker's, i.e. a
+    /// rank the ROM's `SortSprites` (src/sprite.c:363-437) draws **after** it
+    /// (the sort puts the smallest `(oam.priority, subpriority)` first and the
+    /// lowest OAM index wins, so smaller is nearer the viewer). The lift is
+    /// therefore "hand this rustle to that walker": a walker standing *below* the
+    /// blades gets drawn over them, which is the top-down reading of the field.
+    ///
+    /// The gate `sprite->subpriority <= linkedSprite->subpriority` is what keeps
+    /// the lift from *demoting* a rustle that already outranks the walker, and
+    /// the player is object event 0 (`gPlayerAvatar.objectEventId`), so the loop
+    /// tests it first and breaks — every later object only matters once the
+    /// player fails. That is why the port answers the question for the player
+    /// alone: the NPC half of the loop is not expressible in the port's flat
+    /// NPC layer yet (docs/regression-m997 §5).
+    ///
+    /// Equal ranks fall to the same sort's second key: for equal `(priority,
+    /// subpriority)` the *smaller* OAM y is drawn in front, i.e. the box that
+    /// sits higher on the screen.
+    fn rustle_in_front_of_the_player(&self, r: &GrassRustle) -> bool {
+        // Both ranks read their sprite's *world* position — the camera enters
+        // the ROM's row term through `gSpriteCoordOffsetY` and cancels out of it
+        // (see `subpriority_row_term`), so the ranking is camera-independent and
+        // takes the work layer's camera for both.
+        let cam_y = self.camera.position.y.round() as i32;
+        let mut rustle = Self::rustle_subpriority(r, cam_y);
+        let px = self.actor.px().round() as i32;
+        let py = self.actor.py().round() as i32;
+        let walker = Self::walker_subpriority(py, cam_y);
+        if rustle <= walker && Self::walker_hands_rustle_to(r, px, py) {
+            rustle = walker + 2; // the ROM's lift: behind that walker
+        }
+        if rustle == walker {
+            // The sort's own tie-break: the smaller OAM y wins (in front).
+            return r.ty * MT - cam_y < py - MT - cam_y;
+        }
+        rustle < walker
+    }
+
     /// The tall grass rustle (`FldEff_TallGrass`, M995): a 16x16 picture (2x2
     /// tiles) covering the tile the object event is stepping into, in the
     /// shared `gFieldEffectObjectPalette1`. `FldEff_TallGrass` places the
@@ -32799,15 +32948,30 @@ money: 3000,
     /// FRAME(0,10)`, so the sheet's frames are shown in that order, ten frames
     /// each — and the spawn variant starts four commands in, i.e. on picture 0.
     ///
-    /// They sit under the walker: the sprite's own subpriority is the objects'
-    /// (`UpdateGrassFieldEffectSubpriority` → `SetObjectSubpriorityByElevation`
-    /// with `offset = animCmdIndex == 0 ? 4 : 0`, src/field_effect_helpers.c:
-    /// 320-332, :1390-1415), so the caller draws them after the NPCs and
-    /// before the player, like the push's dust.
-    fn draw_grass_rustles(&self, fb: &mut FrameBuffer, cam_x: i32, cam_y: i32) {
+    /// Which side of the walkers a rustle is drawn on is
+    /// [`FireRedGame::rustle_in_front_of_the_player`]'s answer (the ROM's
+    /// `UpdateGrassFieldEffectSubpriority`, M997): the caller draws `Under`
+    /// rustles after the NPCs and before the player, like the push's dust, and
+    /// `Over` ones after the player.
+    ///
+    /// `cam_x`/`cam_y` are the work layer's camera: the rustles are drawn at the
+    /// same integer offset as the objects they rank against, and the rank
+    /// comparison is camera-independent anyway ([`Self::subpriority_row_term`]),
+    /// so each sprite is ranked where it is drawn.
+    fn draw_grass_rustles(
+        &self,
+        fb: &mut FrameBuffer,
+        cam_x: i32,
+        cam_y: i32,
+        layer: RustleLayer,
+    ) {
         let gfx = firered_data::field_effects_gen::TALL_GRASS_GFX;
         let pal = firered_data::field_effects_gen::TALL_GRASS_PALETTE;
         for r in &self.grass_rustles {
+            let over = self.rustle_in_front_of_the_player(r);
+            if (layer == RustleLayer::Over) != over {
+                continue;
+            }
             let base = Self::grass_rustle_picture(r) * GRASS_RUSTLE_FRAME_BYTES;
             let x0 = r.tx * MT - cam_x;
             let y0 = r.ty * MT - cam_y;
@@ -44441,12 +44605,66 @@ mod tests {
         );
     }
 
-    /// 绘制顺序：晃动的 subpriority 就是走它那一步的对象的
-    /// （`UpdateGrassFieldEffectSubpriority` → `SetObjectSubpriorityByElevation`），
-    /// 所以它画在 NPC 之后、**玩家之前**——玩家踩在自己刚晃起来的那格草上时，
-    /// 人盖住草。
+    /// M997 的名次模型逐帧钉住：三个单帧 tap（内容帧 0 南下一步、17 垂向 beat、
+    /// 26 再向西一步）里每个晃动相对玩家的名次。期望值来自真机实测
+    /// （`docs/regression-m997` §1：把 ROM 的 `subpriority` 与精灵 OAM y 逐帧读出来
+    /// 反推的判定，42 帧 × 两个晃动**零分歧**），所以这条测试就是那份校对的复现。
     #[test]
-    fn the_rustle_is_drawn_under_the_walker() {
+    fn the_rustle_ranks_against_the_walker_frame_by_frame() {
+        let mut g = game_on("Route1", 12, 7);
+        g.actor.set_facing(Direction::Down);
+        // 换图落在草上会给玩家一格出生版晃动（端口 `enter_map` 的钩子，M995）；
+        // 真机那边这一格是上一段走路留下的步进版，两边都停在图 0。
+        g.spawn_grass_rustle(12, 7, (12, 7), RustleOwner::Player, true);
+        let taps: [(u32, GbButton); 3] =
+            [(0, GbButton::Down), (17, GbButton::Left), (26, GbButton::Left)];
+        for c in 0..43u32 {
+            let mut input = InputState::new();
+            if let Some((_, b)) = taps.iter().find(|(f, _)| *f == c) {
+                input.press(*b);
+            }
+            input.begin_frame();
+            g.update(&input);
+            let front = |tx: i32, ty: i32| -> Option<bool> {
+                g.grass_rustles
+                    .iter()
+                    .find(|r| (r.tx, r.ty) == (tx, ty))
+                    .map(|r| g.rustle_in_front_of_the_player(r))
+            };
+            // The landed tile's rustle: under the walker while he is still on it
+            // or walking in (`var > yhi` fails until his coords move past), then
+            // in front of him from the frame the step's own beat starts.
+            assert_eq!(
+                front(12, 7),
+                (c <= 8).then_some(false),
+                "content {c}: the rustle on the tile being left"
+            );
+            assert_eq!(
+                front(12, 8),
+                Some(c >= 10),
+                "content {c}: the rustle on the tile being entered (its first                  command's +4 keeps it behind the walker until content 10)"
+            );
+            if c >= 26 {
+                assert_eq!(
+                    front(11, 8),
+                    Some(c >= 36),
+                    "content {c}: the westward step's rustle (its first command                      carries the ROM's own +4)"
+                );
+            }
+        }
+    }
+
+    /// 绘制顺序（M997 修正）：`UpdateGrassFieldEffectSubpriority`
+    /// （src/field_effect_helpers.c:1390-1421）第二段遍历的结果是**草顶在走路人
+    /// 身前**。ROM 的排序是 `SortSprites`（src/sprite.c:363-437）把
+    /// `(oam.priority, subpriority)` **最小**的放最前（OAM 下标最小 = 画在最上），
+    /// 而晃动的 `SetObjectSubpriorityByElevation(…, 0/4)` 与走路人的 `(…, 1)`
+    /// 在同一格上时同排（`sElevationToSubpriority` 抵消），0 < 1 ⇒ 晃动本来就在
+    /// 走路人前面——玩家踩在自己刚晃起来的那格草上时，草叶盖在人腿上
+    /// （docs/regression-m996 §2 的逐像素证据：差异像素全是"ROM 是草叶色、端口
+    /// 不是"，修前 40 帧里最大 106 px）。
+    #[test]
+    fn the_rustle_is_drawn_over_the_walker_standing_in_it() {
         use dotzuki_engine::render_config::RenderConfig;
         let mut g = game_on("Route1", 10, 11);
         g.actor.set_facing(Direction::Up);
@@ -44457,6 +44675,13 @@ mod tests {
         assert_eq!(g.grass_rustles.len(), 1);
         pump_frames(&mut g, STEP - 1); // finish the step; the player stands on it
         assert_eq!(g.actor.tile(), (10, 10));
+        pump_frames(&mut g, 8); // the camera settles; the effects' lead is zero now
+        // 站立在那一格上：`var > yhi` 不成立（`walker.py == rx`），所以没有"顶"
+        // 这一说，名次由基准值决定 —— 晃动 0 < 走路人 1，晃动在前。
+        assert!(
+            g.rustle_in_front_of_the_player(&g.grass_rustles[0]),
+            "the rustle outranks the walker standing on its own tile"
+        );
         let mut fb = FrameBuffer::new(
             RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
             Rgba::rgb(0, 0, 0),
@@ -44466,13 +44691,14 @@ mod tests {
         // 玩家的精灵框（16x32）与晃动的框（一格 16x16）在同一个相机坐标下：
         // 玩家左上 = 脚格像素 - 相机 - 一格，晃动左上 = 格子*16 - 相机。
         let (cam_x, cam_y) = (g.camera.position.x.round() as i32, g.camera.position.y.round() as i32);
+        let (fx, fy) = (cam_x, cam_y);
         let p0 = (
             g.actor.px().round() as i32 - cam_x,
             g.actor.py().round() as i32 - cam_y - MT,
         );
         let r0 = (
-            g.grass_rustles[0].tx * MT - cam_x,
-            g.grass_rustles[0].ty * MT - cam_y,
+            g.grass_rustles[0].tx * MT - fx,
+            g.grass_rustles[0].ty * MT - fy,
         );
         assert_eq!(
             (r0.0 - p0.0, r0.1 - p0.1),
@@ -44489,8 +44715,8 @@ mod tests {
             let v = if gx % 2 == 0 { b >> 4 } else { b & 0xF };
             (v != 0).then(|| (pal[v as usize][0], pal[v as usize][1], pal[v as usize][2]))
         };
-        // 晃动的框就是那一格的框；玩家的精灵框（16x32）把它整个盖住，所以
-        // 只在不透明像素之间比：玩家画到的地方玩家赢，透明的那些露出晃动。
+        // 走路人站在晃动的格子上：不透明的地方**草叶**赢（原作 0 < 1 的名次），
+        // 草叶透明的地方露出走路人。
         let (frame, hflip) = g.player_frame();
         let (mut over, mut under) = (0, 0);
         for gy in 0..16i32 {
@@ -44500,26 +44726,162 @@ mod tests {
                 let src_fx = if hflip { PLAYER_FRAME_W - 1 - gx as usize } else { gx as usize };
                 let p = g.player.pixel(frame, src_fx, fy);
                 let screen = ((r0.0 + gx) as u32, (r0.1 + gy) as u32);
+                assert_eq!(
+                    px(screen.0, screen.1),
+                    Some(c),
+                    "the rustle's own pixels are the ones on screen ({screen:?}; \
+                     the walker's sprite wants {:?} there)",
+                    (p.r, p.g, p.b)
+                );
                 if p.a == 0 {
-                    assert_eq!(
-                        px(screen.0, screen.1),
-                        Some(c),
-                        "the rustle shows where the walker is transparent ({screen:?})"
-                    );
                     under += 1;
                 } else {
-                    assert_eq!(
-                        px(screen.0, screen.1),
-                        Some((p.r, p.g, p.b)),
-                        "the walker is drawn over the rustle at {screen:?} \
-                         (the rustle's picture wants {c:?} there)"
-                    );
                     over += 1;
                 }
             }
         }
-        assert!(under > 0, "the rustle's box peeks out around the walker's feet");
-        assert!(over > 0, "…and the walker covers part of it");
+        assert!(over > 0, "the blades are drawn over the walker's sprite");
+        assert!(under > 0, "…and the walker shows where the blades are transparent");
+    }
+
+    /// 反过来的一支：走路人站在晃动那格的**南边**（`var > yhi` 成立）时，原作会
+    /// 把晃动顶到 `linkedSprite->subpriority + 2`——也就是**画在他身后**。
+    /// 这一支是玩家踩在草上、草在上一格的情形，人必须在草前面。
+    #[test]
+    fn the_rustle_goes_behind_a_walker_standing_below_it() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("Route1", 10, 11);
+        g.actor.set_facing(Direction::Up);
+        let mut input = InputState::new();
+        input.press(GbButton::Up);
+        input.begin_frame();
+        g.update(&input); // the step into (10,10) begins
+        assert_eq!(g.grass_rustles.len(), 1);
+        pump_frames(&mut g, STEP - 1);
+        assert_eq!(g.actor.tile(), (10, 10));
+        pump_frames(&mut g, 8); // …and let the camera settle (M997's effects lead)
+        // 站在那一格上时草在前（`var > yhi` 不成立）……
+        let cam_y = g.camera.position.y.round() as i32;
+        assert!(
+            g.rustle_in_front_of_the_player(&g.grass_rustles[0]),
+            "standing on the tile: the base rank puts the rustle in front"
+        );
+        // ……往南走一步就落到它下面（`walker.py = 11*16 > 10*16 = ry`），
+        // `x` 也还在晃动的跨度里 ⇒ 原作那一顶成立，走动排到人身前。
+        step(&mut g, GbButton::Down, STEP); // 先付转向 beat，再走一格
+        pump_frames(&mut g, 8); // the camera settles (the effects' one-frame lead goes to 0)
+        let cam_y = g.camera.position.y.round() as i32;
+        let px = g.actor.px().round() as i32;
+        let py = g.actor.py().round() as i32;
+        assert_eq!(g.actor.tile(), (10, 11));
+        assert!(
+            FireRedGame::walker_hands_rustle_to(&g.grass_rustles[0], px, py),
+            "standing a row below: the walker takes the rustle (rom f1398-1420)"
+        );
+        assert!(
+            !g.rustle_in_front_of_the_player(&g.grass_rustles[0]),
+            "…so the ROM's lift puts the rustle behind the walker"
+        );
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        // 人现在在草下一格：他的精灵框（16x32）上缘正好压在晃动那一格上，
+        // 也就是晃动的整块框都落在他精灵的上半身里 —— 比一比就能看出名次：
+        // 两边都不透明的地方**人赢**（原作把他顶到晃动前面），草叶透明的地方
+        // 露出走路人，人透明的地方露出草叶。
+        let (cam_x, cam_y) = (g.camera.position.x.round() as i32, g.camera.position.y.round() as i32);
+        let (fx, fy) = (cam_x, cam_y);
+        let r0 = (
+            g.grass_rustles[0].tx * MT - fx,
+            g.grass_rustles[0].ty * MT - fy,
+        );
+        let p0 = (
+            g.actor.px().round() as i32 - cam_x,
+            g.actor.py().round() as i32 - cam_y - MT,
+        );
+        assert_eq!(
+            r0.1 - p0.1,
+            0,
+            "the rustle's box is the top half of the walker's 16x32 sprite now"
+        );
+        let pal = firered_data::field_effects_gen::TALL_GRASS_PALETTE;
+        let gfx = firered_data::field_effects_gen::TALL_GRASS_GFX;
+        let picture = FireRedGame::grass_rustle_picture(&g.grass_rustles[0]);
+        let blade = |gx: i32, gy: i32| -> Option<(u8, u8, u8)> {
+            let o = picture * GRASS_RUSTLE_FRAME_BYTES + (gy as usize * 16 + gx as usize) / 2;
+            let b = gfx[o];
+            let v = if gx % 2 == 0 { b >> 4 } else { b & 0xF };
+            (v != 0).then(|| (pal[v as usize][0], pal[v as usize][1], pal[v as usize][2]))
+        };
+        let (frame, hflip) = g.player_frame();
+        let (mut over, mut under, mut walker_shows) = (0, 0, 0);
+        for gy in 0..16i32 {
+            for gx in 0..16i32 {
+                let screen = ((r0.0 + gx) as u32, (r0.1 + gy) as u32);
+                let got = fb.get_pixel(screen.0, screen.1).map(|c| (c.r, c.g, c.b));
+                let src_fx = if hflip { PLAYER_FRAME_W - 1 - gx as usize } else { gx as usize };
+                let p = g.player.pixel(frame, src_fx, gy as usize);
+                match (blade(gx, gy), p.a) {
+                    (Some(c), 0) => {
+                        assert_eq!(got, Some(c), "the blade shows ({screen:?})");
+                        under += 1;
+                    }
+                    (Some(_), _) => {
+                        assert_eq!(
+                            got,
+                            Some((p.r, p.g, p.b)),
+                            "the walker is drawn over the blade ({screen:?})"
+                        );
+                        over += 1;
+                    }
+                    (None, _) => walker_shows += 1,
+                }
+            }
+        }
+        assert!(over > 0, "the walker wins where they are both opaque");
+        assert!(under + walker_shows > 0, "…and the rest is untouched");
+    }
+
+    /// `offset = animCmdIndex == 0 ? 4 : 0` 那一半（src/field_effect_helpers.c:
+    /// 320-332）：只有动画的**第一条命令**（头十帧）那 4 点加成在；出生版从第五
+    /// 条命令起播，永远吃不到。
+    #[test]
+    fn the_rustle_carries_the_four_point_offset_on_its_first_command_only() {
+        let mut g = game_on("Route1", 10, 11);
+        g.actor.set_facing(Direction::Up);
+        let mut input = InputState::new();
+        input.press(GbButton::Up);
+        input.begin_frame();
+        g.update(&input);
+        let r = &g.grass_rustles[0];
+        let base = FireRedGame::subpriority_row_term(r.ty * MT, -MT / 2);
+        assert_eq!(FireRedGame::rustle_subpriority(r, 0), base + 4);
+        pump_frames(&mut g, GRASS_RUSTLE_FRAMES);
+        assert_eq!(FireRedGame::rustle_subpriority(&g.grass_rustles[0], 0), base);
+        let mut landed = game_on("Route1", 10, 4);
+        landed.actor.set_facing(Direction::Down);
+        let mut input = InputState::new();
+        input.press(GbButton::Down);
+        for _ in 0..80 {
+            input.begin_frame();
+            landed.update(&input);
+            if landed.actor.tile() == (10, 6) && landed.ledge_hop.is_none() {
+                break;
+            }
+        }
+        let r = landed
+            .grass_rustles
+            .iter()
+            .find(|r| (r.tx, r.ty) == (10, 6))
+            .expect("the landing rustled (10,6)");
+        assert!(r.spawn);
+        assert_eq!(
+            FireRedGame::rustle_subpriority(r, 0),
+            FireRedGame::subpriority_row_term(r.ty * MT, -MT / 2),
+            "the spawn variant starts at the fifth command — no 4-point offset"
+        );
     }
 
     /// M809 的另一半：STRENGTH 从队伍菜单用出来之后，**推石头**才开始能动。
@@ -77724,14 +78086,17 @@ impl FireRedGame {
         // (`UpdateJumpImpactEffect` → `SetObjectSubpriorityByElevation`, so it
         // rides the objects' own ordering).
         self.draw_dust(fb, cam_x, cam_y);
-        // The tall grass rustles (M995) ride the same ordering: their
-        // subpriority is the walker's own (the ROM's
-        // `UpdateGrassFieldEffectSubpriority`), so they are drawn under it.
-        self.draw_grass_rustles(fb, cam_x, cam_y);
+        // The tall grass rustles (M995) ride the objects' own ordering: those
+        // the ROM's `UpdateGrassFieldEffectSubpriority` leaves behind the
+        // player (M997) are drawn under him…
+        self.draw_grass_rustles(fb, cam_x, cam_y, RustleLayer::Under);
         let player_hidden = self.warp_anim.as_ref().is_some_and(|w| w.player_hidden());
         if !player_hidden {
             self.draw_player(fb, cam_x, cam_y);
         }
+        // …and the ones it lifts in front of him (the walker standing in his
+        // own grass) are drawn over him, after the player.
+        self.draw_grass_rustles(fb, cam_x, cam_y, RustleLayer::Over);
         // Pass 3: top layers that occlude the player (tree canopies, roofs).
         if self.overlay_top {
             for my in my0..=my1 {

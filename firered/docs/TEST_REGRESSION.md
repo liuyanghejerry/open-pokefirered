@@ -91,7 +91,7 @@ M922 是当前覆盖面里的孤例。
 | `app_tests` / `data_tests` | `cargo test -p firered-app --lib`(1448 passed)/ `-p firered-data --lib`(313 passed) |
 | `web_check` | `cargo check -p firered-web` |
 | `content` | `content_regression.py`(37/37) |
-| `oracle` | `visual_oracle.py` **全 71 场景**、严格模式(含 M996 的 `field_grass`：走路→转向→走进高草的 40 帧逐帧窗口，判决级门控，见 `docs/regression-m996/notes.md`) |
+| `oracle` | `visual_oracle.py` **全 71 场景**、严格模式(含 `field_grass`：走路→转向→走进高草的 40 帧逐帧窗口，判决级门控；M996 建场景、M997 补上原作 `UpdateGrassFieldEffectSubpriority` 的重排遍历并把它压到 19 帧/最大 36 px，见 `docs/regression-m996/notes.md`、`docs/regression-m997/notes.md`) |
 | `playthrough` | `playthrough_frlg.py`(13/13) |
 | `boot` / `title` / `menu` / `field_move` / `level_up` / `dex` | 六个 ROM 逐帧对照 |
 | `evolution` | `evolution_compare.py`(M865):进化过场**全场景**逐帧对照(入口 16 帧 + "What? …is evolving!" 页 + 白闪保持段 + 收尾页 = 0 px 门控;旋转段精灵面的相位差只报)。用 M863/M864 探针的 ROM 帧(`--rom`,默认 `/tmp/m863-rom`,可用 `$EVO_ROM` 覆盖);电池带 `--capture`,缺帧就现抓一次(~27 秒,见上)|

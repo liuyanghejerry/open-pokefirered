@@ -1136,16 +1136,21 @@ SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_scroll",
                          "intro_nidoran",
                          "intro_handoff",
                          "intro_guide_handoff", "intro_guide_turn"}
-# `field_grass`（M996）**特意不在这张表里**：它的 40 帧每一帧都过得了 0.5% 的
-# 判决，但其中 40 帧都带着几片草叶的像素（3..106 px）——端口把那几片画在了
-# 走路人的**身后**，原作会把它顶到走路人**身前**：`UpdateGrassFieldEffect-
-# Subpriority` 在种子精灵与某个对象事件重叠、且那个对象在它前面时把
-# `subpriority = linkedSprite->subpriority + 2`（src/field_effect_helpers.c:
-# 1398-1420），M995 只移植了它上面那行 `SetObjectSubpriorityByElevation`
-#（:1397）。逐帧实测：差异像素全是"ROM 是草叶色、端口不是"（
-# docs/regression-m996 §2/§4）。在那一笔画顺序补上之前，这个场景只能当判决级
-# 门控（阈值 192 px 比它现存的 106 px 噪声还宽，抓不到更细的走相/姿势回归）——
-# 补上之后**应当**把它挪进这张表，那时它逐帧 0 px。
+# `field_grass`（M996）**特意不在这张表里**。M996 时它的 40 帧都带着草叶的像素
+# （3..106 px）：端口把草叶画在走路人的**身后**，而原作会把它们顶到走路人**身前**
+# ——`UpdateGrassFieldEffectSubpriority` 的第二段遍历（src/field_effect_helpers.c:
+# 1398-1420），M995 只移植了它上面那行 `SetObjectSubpriorityByElevation`（:1397）。
+# M997 把那趟遍历补上了（`rustle_in_front_of_the_player`，对着真机逐帧读出的
+# `subpriority` 校过：42 帧 × 2 个晃动零分歧），走路人盖草叶的那 20 帧因此归零 ——
+# **但还剩 19 帧、每帧 2..36 px**（合计 429 px，最大 0.094%），落在晃动那 16x16 框
+# 的一条像素边上：原作把 field effect 的精灵放在屏幕坐标里、再按相机自己的增量搬
+# （`SetSpritePosToMapCoords` 的 `gFieldCamera`/`gTotalCameraPixelOffset`），每只精灵
+# 因此带着生成那一瞬的亚像素残留（走路中比格子框差 1 px，相机停下那一帧归位）；
+# 端口的相机是整数、没有这套账。两种近似（滞后一帧 / 外推一帧）都把误差放大了
+# 3-5 倍，已回退。所以这张场景现在仍是判决级门控（阈值 192 px 比现存 36 px 噪声宽，
+# 抓不到更细的走相/姿势回归）；要挪进这张表得先把那 1 px 的亚像素账搬进来 ——
+# 那是一整片（会影响所有 field effect 的落点）。证据见 docs/regression-m996 §2 与
+# docs/regression-m997 §1/§3。
 # The POKéDEX scenes' fixture: the national dex numbers `dex_probe.lua` marks
 # seen+caught (the ROM's `set_dex`) and the port's own `set_dex` spells out.
 # Every one of them is a grassland or forest species, which is what leaves the
