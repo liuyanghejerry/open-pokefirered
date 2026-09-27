@@ -608,9 +608,10 @@ fn draw_ability_line(fb: &mut FrameBuffer, text: &PageText) {
 /// the six in between are fill levels, all full at full HP and otherwise six
 /// points per tile with the remainder as a partial frame (`UpdateHpBarObjs`).
 /// `GetHPBarLevel` picks the palette: over half green, over a fifth yellow,
-/// else red. `pieces` is how many of the nine to draw — the page flip's first
-/// frame reads the left two before the rest arrive (docs/regression-m466).
-fn draw_skills_hp_bar(fb: &mut FrameBuffer, text: &PageText, pieces: usize) {
+/// else red. All nine go down: the bar never arrives piece by piece — a page
+/// flip shows all of it at once and lets the page above cover it
+/// (docs/regression-m1003).
+fn draw_skills_hp_bar(fb: &mut FrameBuffer, text: &PageText) {
     let shade = if text.max_hp == 0 {
         0
     } else if text.hp * 5 <= text.max_hp {
@@ -640,7 +641,7 @@ fn draw_skills_hp_bar(fb: &mut FrameBuffer, text: &PageText, pieces: usize) {
     tiles[0] = 9;
     tiles[1] = 10;
     tiles[8] = 11;
-    for (i, tile) in tiles.iter().enumerate().take(pieces) {
+    for (i, tile) in tiles.iter().enumerate() {
         blit_bar_tile(fb, firered_data::summary::hp_bar(), shade, *tile, 168 + i as i32 * 8, 32);
     }
 }
@@ -953,9 +954,10 @@ fn draw_art_bg(fb: &mut FrameBuffer, page: Page) {
 
 /// The page's tilemap screen alone (the picked-move page's own box over it):
 /// what slides during a page flip is this layer, while the mon's pane stays put
-/// (the ROM's own frames keep the pane's ring at x 0..120 while the outgoing
-/// page's copy of it — the two pixels its map carries at x 119..120 — slides
-/// past, docs/regression-m465).
+/// (the ROM keeps the pane on the layer under all of them, and the moving map
+/// is empty over it: its columns 0..13 are `0000` — its one ring cell, the
+/// `2010` line at x 119, is not part of the pane but of the page's own map,
+/// and does slide with it, docs/regression-m1003).
 ///
 /// The lilac field is *not* part of it: the ROM's flip scrolls the BG layers
 /// (`PokeSum_FlipPages_SlideLayerLeft`/`SlideLayeRight`, src/pokemon_summary_
@@ -1043,7 +1045,7 @@ fn draw_values(fb: &mut FrameBuffer, text: &PageText, page: Page) {
             draw_skills_values(fb, text);
             draw_skills_exp_labels(fb);
             draw_ability_line(fb, text);
-            draw_skills_hp_bar(fb, text, 9);
+            draw_skills_hp_bar(fb, text);
             draw_skills_exp_bar(fb, text);
         }
         Page::Moves => draw_moves_page(fb, text),
@@ -1109,8 +1111,9 @@ pub fn flip_phase(frame: u8) -> FlipPhase {
 /// right: the flip's two page layers are composed off-screen and then stacked
 /// (the scratch's key colour — the magenta a page's own draw leaves where no
 /// layer paints — is skipped). Pixels inside `skip` (x0, y0, x1, y1) are left
-/// alone: the outgoing layer's copy of the level window's own edge must not
-/// slide (the ROM keeps that window on BG0, docs/regression-m465).
+/// alone: the *outgoing* page's layer has its text rows blanked before the
+/// flip (`Task_PokeSum_FlipPages` case 1), so the map that slides must not
+/// carry them (docs/regression-m1003).
 #[allow(clippy::too_many_arguments)]
 fn blit_rect(
     fb: &mut FrameBuffer,
@@ -1166,66 +1169,68 @@ pub fn draw_flip(
             // slides the outgoing page off to the right over the incoming one,
             // a backward flip (LEFT) slides the incoming page in from the right
             // over the outgoing one — both 60 pixels per frame, both leaving
-            // the mon's pane where it is (the ROM's frames read its ring at
-            // x 0..120 in every slide frame) and drawing the pictures and the
-            // ball as sprites over the composed background.
+            // the mon's pane where it is (its ring's two columns at x 119..120
+            // read at the same place in every slide frame; what does travel
+            // with a map is the page's own `2010` line beside it,
+            // docs/regression-m1003) and drawing the pictures and the ball as
+            // sprites over the composed background.
             let cfg = dotzuki_engine::render_config::RenderConfig::new(
                 SCREEN_W as u32,
                 SCREEN_H as u32,
             );
             let key = Rgba::new(255, 0, 255, 255);
-            let mut incoming = FrameBuffer::new(cfg.clone(), key);
-            draw_art_bg(&mut incoming, to);
             let (base, moving, dx) = if back {
                 (from, to, 240 - 60 * k as i32)
             } else {
                 (to, from, 60 * k as i32)
             };
             draw_art_bg(fb, base);
+            // The HP/EXP bars sit *under* the moving layer (M1003). They are
+            // the incoming SKILLS page's own sprites, and the ROM keeps every
+            // piece of both bars at its final x for the whole flip: what a
+            // flip frame shows of them is whatever the page above leaves
+            // uncovered — `PokeSum_ShowSpritesBeforePageFlip` shows them at
+            // the flip's first case and `PokeSum_FlipPages_HandleHpExpBarSprites`
+            // only runs for `curPageIndex == SKILLS && pageFlipDirection == 0`
+            // (docs/regression-m1003).
+            if to == Page::Skills && !back {
+                draw_skills_hp_bar(fb, text);
+                draw_skills_exp_bar(fb, text);
+            }
             let mut sliding = FrameBuffer::new(cfg, key);
             draw_art_map(&mut sliding, moving);
-            // The level window's own rows (BG0 in the ROM, so its pixels ride
-            // along in our extracted maps) must not slide with the moving
-            // page: its rect is (0, 16) 15x2 tiles.
-            blit_rect(
-                fb,
-                &sliding,
-                0,
-                HEAD_H,
-                SCREEN_W,
-                SCREEN_H - HEAD_H,
-                dx,
-                Some((0, 16, 120, 32)),
-            );
-            // The pane's own box: rows 16..99 up to its right ring at 120.
-            blit_rect(fb, &incoming, 0, 16, 121, 84, 0, None);
+            // The *outgoing* page's own layer has its text rows blanked before
+            // the flip (`FillBgTilemapBufferRect_Palette0(bg, 0, 0, 0, 30, 2)`
+            // and `…(bg, 0, 0, 2, 15, 2)`, `Task_PokeSum_FlipPages` case 1:
+            // the page-name/controls rows and the level/nick window's 15
+            // columns) — that area stays the incoming page's, so the moving map
+            // shows nothing there and the base shows through. The *incoming*
+            // page's layer gets its whole map copied in `case 2` instead
+            // (`PokeSum_CopyNewBgTilemapBeforePageFlip*`), blanks and all
+            // restored, so a backward flip slides that copy whole — its one
+            // opaque column at x 112..119 (the pane ring's `2010` cell) rides
+            // along and is what the ROM's own frames read at 179/239
+            // (docs/regression-m1003).
+            let skip = if back { None } else { Some((0, 16, 120, 32)) };
+            blit_rect(fb, &sliding, 0, HEAD_H, SCREEN_W, SCREEN_H - HEAD_H, dx, skip);
+            // The pane needs no repaint of its own: the moving page's map is
+            // empty over it (its columns 0..13 are `0000`), and the one ring
+            // cell it does carry — the `2010` line at x 112..119 — is the
+            // page's own, not the pane's. Repainting the box from the
+            // *incoming* page instead (what the pre-M1003 port did) paints
+            // that page's pane pixel over the base's — the one-pixel
+            // difference at (25, 98) the ROM's f29..f31 frames showed
+            // (docs/regression-m1003).
             draw_art_sprites(fb, species, personality, to);
-            // The HP/EXP bars are sprites as well: a forward flip into the
-            // SKILLS page slides them in from the right, 60 pixels a frame
-            // from x + 240 (`PokeSum_FlipPages_SlideHpExpBarsIn`). The ROM's
-            // own frames read the HP bar's left two pieces on the slide's
-            // first frame, the whole bar on the second, and the EXP bar a
-            // frame later still (its fill's right half lands one frame on —
-            // the harness reports that band without gating it,
-            // docs/regression-m466).
-            if to == Page::Skills && !back {
-                if k == 1 {
-                    draw_skills_hp_bar(fb, text, 2);
-                } else if k >= 2 {
-                    draw_skills_hp_bar(fb, text, 9);
-                    if k >= 3 {
-                        draw_skills_exp_bar(fb, text);
-                    }
-                }
-            }
         }
     }
     // A backward flip into the INFO page still shows the outgoing SKILLS
-    // page's bars for the press frame and the one after it
-    // (`ShowOrHideHpBarObjs(FALSE)` runs in the flip's first case) — they are
+    // page's bars for the press frame and the two after it
+    // (`PokeSum_HideSpritesBeforePageFlip` hides them in the flip's first
+    // case; the screen keeps them for another frame or two) — they are
     // sprites, so they sit over the outgoing page's art.
     if back && from == Page::Skills && frame <= 2 {
-        draw_skills_hp_bar(fb, text, 9);
+        draw_skills_hp_bar(fb, text);
         draw_skills_exp_bar(fb, text);
     }
     let show_level = to != Page::MovesInfo;
@@ -1621,5 +1626,45 @@ mod tests {
             assert_eq!(px(fb, 119, 60), px(&info, 119, 60), "pane's right ring");
             assert_eq!(px(fb, 1, 60), px(&info, 1, 60), "pane's left ring");
         }
+    }
+
+    /// M1003: the HP/EXP bars are the incoming SKILLS page's own sprites and
+    /// sit *under* whichever page is moving over them. The ROM never slides a
+    /// bar's pieces into place — `PokeSum_ShowSpritesBeforePageFlip` shows
+    /// them all at the flip's first case (each already at its final x, which
+    /// `PokeSum_SetHpExpBarCoordsFullLeft`/`FullRight` set before the flip) and
+    /// `PokeSum_FlipPages_HandleHpExpBarSprites` only runs for
+    /// `curPageIndex == SKILLS && pageFlipDirection == 0` — so a flip frame
+    /// shows exactly what the page above leaves uncovered. The pre-M1003 port
+    /// drew the pieces on top instead (two of them on the slide's first
+    /// frame), which cost 25 px of the HP row at the outgoing page's edge and
+    /// the EXP bar's whole tail on the third.
+    #[test]
+    fn the_page_flip_leaves_the_bars_under_the_moving_page() {
+        let info = render(Page::Info);
+        let skills = render(Page::Skills);
+        // Forward, one step in: INFO sits 60 to the right, so its own x 120
+        // lands at 180 and owns the HP row from there on — the bar's pieces
+        // are underneath, not over them.
+        let fwd1 = flip_frame(Page::Info, Page::Skills, false, FlipPhase::Slide(1));
+        assert_eq!(px(&fwd1, 180, 33), px(&info, 120, 33), "the outgoing page's edge");
+        assert_eq!(px(&fwd1, 190, 36), px(&info, 130, 36), "…and further in");
+        // Its third step (INFO at 180) covers the EXP bar from x 180 on: the
+        // old port drew the bar's whole tail over it (379 px, the band the
+        // oracle used to report without gating). Left of that edge the bar
+        // itself is up, exactly as the settled page draws it.
+        let fwd3 = flip_frame(Page::Info, Page::Skills, false, FlipPhase::Slide(3));
+        assert_eq!(px(&fwd3, 190, 131), px(&info, 10, 131), "the EXP row's covered half");
+        assert_eq!(px(&fwd3, 170, 131), px(&skills, 170, 131), "…and its own half");
+        // Backward, on the other hand, the incoming page's layer is the one
+        // its map was just copied into — blanks restored — so the moving map
+        // slides *whole*, window rows and pane ring included: its own x 119
+        // (the ring's single opaque column) rides along and is what shows at
+        // 179 (step 3) and 239 (step 2). Blanking those rows here would put
+        // the outgoing page's plate back (M1003's f30/f31).
+        let back2 = flip_frame(Page::Skills, Page::Info, true, FlipPhase::Slide(2));
+        assert_eq!(px(&back2, 239, 20), px(&info, 119, 20), "the ring at 239");
+        let back3 = flip_frame(Page::Skills, Page::Info, true, FlipPhase::Slide(3));
+        assert_eq!(px(&back3, 179, 20), px(&info, 119, 20), "the ring at 179");
     }
 }
