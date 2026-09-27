@@ -267,9 +267,15 @@ pub struct SurfBlob {
     pub t: u32,
 }
 
-/// Northward water current (Seafoam B4F): sweeps the surfer one tile north
-/// per step while the current runs (ForcedMovement_Current).
+/// The water currents (`constants/metatile_behaviors.h:62-65`) and the
+/// waterfall's own row of the forced-movement table: each sweeps the surfer
+/// one tile per step in its own direction (`ForcedMovement_Pushed{South,
+/// North,West,East}ByCurrent`, src/field_player_avatar.c:384-401 — the
+/// waterfall's row is the south one, :246). Only Seafoam's two lower floors
+/// carry them (B4F: east + north, B3F: east + south).
+const MB_EASTWARD_CURRENT: u16 = 0x50;
 const MB_NORTHWARD_CURRENT: u16 = 0x52;
+const MB_SOUTHWARD_CURRENT: u16 = 0x53;
 
 /// The four spin arrows (constants/metatile_behaviors.h:64-68). Stepping on
 /// one forces a step in its direction and keeps forcing it while the player
@@ -306,6 +312,21 @@ fn spin_direction(behavior: u16) -> Option<Direction> {
         _ => None,
     }
 }
+
+/// The direction a current (or the waterfall) sweeps the surfer. All four
+/// rows are `PlayerRideWaterCurrent` (FAST_2); `MB_WESTWARD_CURRENT` (0x51)
+/// is left out because no layout this game ships uses it — it only appears in
+/// the `RS_*` Safari Zone layouts the port has no maps for.
+fn current_direction(behavior: u16) -> Option<Direction> {
+    match behavior {
+        MB_EASTWARD_CURRENT => Some(Direction::Right),
+        MB_NORTHWARD_CURRENT => Some(Direction::Up),
+        MB_SOUTHWARD_CURRENT => Some(Direction::Down),
+        MB_WATERFALL => Some(Direction::Down),
+        _ => None,
+    }
+}
+
 /// Hole in a cave floor: a pushed boulder drops through to the floor below
 /// (HandleBoulderFallThroughHole) and is removed from this floor.
 const MB_FALL_WARP: u16 = 0x66;
@@ -31025,22 +31046,21 @@ money: 3000,
             }
         }
 
-        // Seafoam B4F northward current (ForcedMovement_Current): while the
-        // current runs, every tile of it sweeps the surfer one more tile
-        // north at `MOVE_SPEED_FAST_2` (`PlayerRideWaterCurrent`,
-        // src/event_object_movement.c:6273-6277); land or calm water ends the
-        // ride.
-        // Spin arrows (Viridian Gym, Rocket Hideout B2F/B3F, Five Island's
-        // warehouse): the forced step chains while the player keeps landing on
-        // spin tiles and stops on MB_STOP_SPINNING (`ForcedMovement_Spin*` +
-        // `TryUpdatePlayerSpinDirection`, src/field_player_avatar.c:201-219,
-        // :355-377 — each forced step plays SE_M_RAZOR_WIND2) at
-        // `MOVE_SPEED_FAST_1` (`InitSpin`, src/event_object_movement.c:7749).
-        // Ice (and the trick house's slippery floor, which the port has no map
-        // for): `ForcedMovement_Slip` (:330-333) carries the player on in the
-        // step's own direction — `DoForcedMovementInCurrentDirection`
-        // (`playerObjEvent->movementDirection`, :324-328) — at `PlayerWalkFast`
-        // = MOVE_SPEED_FAST_1.
+        // The tile's own forced movement (`sForcedMovementFuncs`,
+        // src/field_player_avatar.c:224-250), armed on the tile just landed on:
+        // a spin arrow (Rocket Hideout, Viridian Gym, Five Island's warehouse)
+        // chains while the player keeps landing on spin tiles and stops on
+        // MB_STOP_SPINNING (`TryUpdatePlayerSpinDirection`, :201-219) at
+        // MOVE_SPEED_FAST_1 (`InitSpin`, src/event_object_movement.c:7749, and
+        // each forced step plays SE_M_RAZOR_WIND2); ice carries the player on
+        // in the step's own direction (`ForcedMovement_Slip`, :330-333 →
+        // `DoForcedMovementInCurrentDirection`'s `movementDirection`, :324-328)
+        // at `PlayerWalkFast` = MOVE_SPEED_FAST_1; the water currents and the
+        // waterfall sweep in the tile's own direction at MOVE_SPEED_FAST_2
+        // (`PlayerRideWaterCurrent`, :384-401, the waterfall's row :246). The
+        // tile itself decides — the layouts that calm a channel under the
+        // drains swap the *blocks* (the port's CALM tables), so the currents
+        // those layouts keep sweeping.
         let behere = self.map.behavior_at(x, y);
         let spin = spin_direction(behere);
         self.spin_push = spin.is_some();
@@ -31054,13 +31074,8 @@ money: 3000,
                     .then_some((self.actor.facing(), firered_data::movement::Speed::Fast))
             })
             .or_else(|| {
-                (self.map.name() == "SeafoamIslands_B4F"
-                    && !self
-                        .story_flags
-                        .iter()
-                        .any(|f| f == "seafoam_b4f_current_stopped")
-                    && behere == MB_NORTHWARD_CURRENT)
-                    .then_some((Direction::Up, firered_data::movement::Speed::Fast2))
+                current_direction(behere)
+                    .map(|d| (d, firered_data::movement::Speed::Fast2))
             });
         let _ = MB_STOP_SPINNING; // the chain's end tile (no push of its own)
     }
@@ -54651,6 +54666,220 @@ mod tests {
             g.update(&input);
         }
         assert_eq!(g.actor.tile(), (3, 16), "no sweep once calm");
+    }
+
+    /// The currents M990's northward channel left out
+    /// (`ForcedMovement_Pushed{South,East}ByCurrent`, src/field_player_avatar.c:
+    /// 384-401 → `PlayerRideWaterCurrent` = MOVE_SPEED_FAST_2): Seafoam B4F's
+    /// eastward channel sweeps east at 6 frames a tile and the chain turns
+    /// where the tiles do; B3F's southward channel stops where the map does
+    /// (`DoForcedMovement`'s collision check).
+    #[test]
+    fn the_currents_use_their_own_direction() {
+        // Both B4F drains hidden (the running layout): walk east onto the
+        // eastward channel's first tile at (9,5).
+        let mut g = game_on("SeafoamIslands_B4F", 8, 5);
+        g.party[0].moves.push(("SURF".to_string(), 15));
+        for f in [
+            "FLAG_HIDE_SEAFOAM_B4F_BOULDER_1",
+            "FLAG_HIDE_SEAFOAM_B4F_BOULDER_2",
+        ] {
+            g.story_flags.push(format!("hidden:{f}"));
+        }
+        g.story_flags
+            .retain(|s| s != "seafoam_b4f_current_stopped");
+        g.enter_map("SeafoamIslands_B4F", 8, 5);
+        step(&mut g, GbButton::Right, STEP);
+        assert_eq!(g.actor.tile(), (9, 5), "the walk lands on the channel");
+        assert_eq!(g.actor.px(), 144.0);
+        assert_eq!(
+            g.current_push,
+            Some((Direction::Right, firered_data::movement::Speed::Fast2)),
+            "the eastward tile arms its own direction"
+        );
+        // The hand-over frame moves no pixel; 3 frames in it is half a tile
+        // (16 px in 6 frames).
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        assert_eq!(g.actor.px(), 144.0, "the hand-over frame moves no pixel");
+        for _ in 0..3 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert!(
+            (g.actor.px() - 152.0).abs() < 0.05,
+            "3 frames in: half the tile (px {})",
+            g.actor.px()
+        );
+        for _ in 0..2 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert_eq!(g.actor.tile(), (9, 5), "still in flight at 5 frames");
+        input.begin_frame();
+        g.update(&input);
+        assert_eq!(g.actor.tile(), (10, 5), "6 frames carry the tile");
+        assert_eq!(g.actor.px(), 160.0, "…and no further");
+        // The chain keeps the cadence to the channel's end and turns north
+        // where the tiles do: (16,5) is MB_NORTHWARD_CURRENT.
+        let mut idle = InputState::new();
+        let mut path = Vec::new();
+        let mut marks = Vec::new();
+        let mut last = g.actor.tile();
+        for f in 1..=70 {
+            idle.begin_frame();
+            g.update(&idle);
+            if g.actor.tile() != last {
+                last = g.actor.tile();
+                path.push(last);
+                marks.push(f);
+            }
+        }
+        assert_eq!(
+            path,
+            vec![
+                (11, 5),
+                (12, 5),
+                (13, 5),
+                (14, 5),
+                (15, 5),
+                (16, 5),
+                (16, 4),
+                (16, 3),
+                (16, 2),
+                (16, 1)
+            ],
+            "east to the channel's end, then north up its column"
+        );
+        assert!(
+            marks.windows(2).all(|w| w[1] - w[0] == 6),
+            "6 frames a tile all the way: {marks:?}"
+        );
+        assert_eq!(g.current_push, None, "the column's end stops the ride");
+        // B3F's southward channel (its drains hidden too): the tile carries
+        // the surfer one tile south, and the tile below it is a different
+        // elevation — the map's own wall stops the ride there.
+        let mut s = game_on("SeafoamIslands_B3F", 16, 5);
+        s.party[0].moves.push(("SURF".to_string(), 15));
+        for f in [
+            "FLAG_HIDE_SEAFOAM_B3F_BOULDER_1",
+            "FLAG_HIDE_SEAFOAM_B3F_BOULDER_2",
+        ] {
+            s.story_flags.push(format!("hidden:{f}"));
+        }
+        s.story_flags
+            .retain(|x| x != "seafoam_b3f_current_stopped");
+        s.enter_map("SeafoamIslands_B3F", 16, 5);
+        step(&mut s, GbButton::Left, STEP);
+        assert_eq!(s.actor.tile(), (15, 5), "the walk lands south of the row");
+        assert_eq!(
+            s.current_push,
+            Some((Direction::Down, firered_data::movement::Speed::Fast2)),
+            "the southward tile arms its own direction"
+        );
+        pump_frames(&mut s, 20);
+        assert_eq!(s.actor.tile(), (15, 6), "one tile south, then the map");
+        assert_eq!(s.current_push, None, "the blocked sweep drops its push");
+        // With the drains in, B4F loads the stopped layout — which keeps its
+        // own current tiles in the little pool by the B3F stairs (the ROM's
+        // stopped layout does too: 15 northward tiles). The tile decides, so
+        // they sweep; the wash-in var stands the UpwardCurrent coord event
+        // down (`SeafoamIslands_B4F_EventScript_UpwardCurrent` reads 0), so
+        // only the tile acts here.
+        let mut c = game_on("SeafoamIslands_B4F", 27, 20);
+        c.party[0].moves.push(("SURF".to_string(), 15));
+        c.vars.set("VAR_MAP_SCENE_SEAFOAM_ISLANDS_B4F", 1);
+        c.enter_map("SeafoamIslands_B4F", 27, 20);
+        assert!(
+            c.story_flags
+                .iter()
+                .any(|f| f == "seafoam_b4f_current_stopped"),
+            "both drains are in: the stopped layout"
+        );
+        assert_eq!(c.map.behavior_at(27, 19), MB_NORTHWARD_CURRENT);
+        step(&mut c, GbButton::Up, STEP);
+        assert_eq!(c.actor.tile(), (27, 19), "the pool's own current tile");
+        assert_eq!(
+            c.current_push,
+            Some((Direction::Up, firered_data::movement::Speed::Fast2)),
+            "the tile decides, not a story flag"
+        );
+        pump_frames(&mut c, 20);
+        assert_eq!(c.actor.tile(), (27, 18), "one sweep north out of the pool");
+        assert_eq!(c.current_push, None, "the calm tile ends the ride");
+    }
+
+    /// The waterfall's own row of the forced-movement table
+    /// (`{MetatileBehavior_IsWaterfall, ForcedMovement_PushedSouthByCurrent}`,
+    /// src/field_player_avatar.c:246 → `PlayerRideWaterCurrent` = FAST_2): a
+    /// surfer standing on a fall is swept down it one tile per 6 frames until
+    /// the tiles stop being water — the HM climb (M850) is the other half of
+    /// the waterfall's field behaviour and stays separate.
+    #[test]
+    fn the_waterfall_sweeps_the_surfer_down() {
+        // Icefall Cave Entrance: the fall's column x=17 spans y=14..20 with a
+        // walkable base at y=21.
+        let mut g = game_on("FourIsland_IcefallCave_Entrance", 17, 13);
+        g.party[0].moves.push(("SURF".to_string(), 15));
+        g.enter_map("FourIsland_IcefallCave_Entrance", 17, 13);
+        step(&mut g, GbButton::Down, STEP);
+        assert_eq!(g.actor.tile(), (17, 14), "the walk lands on the fall");
+        assert_eq!(g.actor.py(), 224.0);
+        assert_eq!(
+            g.current_push,
+            Some((Direction::Down, firered_data::movement::Speed::Fast2)),
+            "the fall sweeps south"
+        );
+        // The hand-over frame moves no pixel; 3 frames in it is half a tile.
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        assert_eq!(g.actor.py(), 224.0, "the hand-over frame moves no pixel");
+        for _ in 0..3 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert!(
+            (g.actor.py() - 232.0).abs() < 0.05,
+            "3 frames in: half the tile (py {})",
+            g.actor.py()
+        );
+        for _ in 0..2 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert_eq!(g.actor.tile(), (17, 14), "still in flight at 5 frames");
+        input.begin_frame();
+        g.update(&input);
+        assert_eq!(g.actor.tile(), (17, 15), "6 frames carry the tile");
+        assert_eq!(g.actor.py(), 240.0, "…and no further");
+        // The chain carries the surfer down the whole column (7 tiles) and
+        // stops on the base, which is not a fall.
+        let mut idle = InputState::new();
+        let mut path = Vec::new();
+        let mut marks = Vec::new();
+        let mut last = g.actor.tile();
+        for f in 1..=60 {
+            idle.begin_frame();
+            g.update(&idle);
+            if g.actor.tile() != last {
+                last = g.actor.tile();
+                path.push(last);
+                marks.push(f);
+            }
+        }
+        assert_eq!(
+            path,
+            (16..=21).map(|y| (17, y)).collect::<Vec<_>>(),
+            "one tile a sweep down the column"
+        );
+        assert!(
+            marks.windows(2).all(|w| w[1] - w[0] == 6),
+            "6 frames a tile all the way: {marks:?}"
+        );
+        assert_eq!(g.actor.tile(), (17, 21), "the base stops the ride");
+        assert_eq!(g.current_push, None);
     }
 
     /// Route20 crossing resets the boulder-drop chain while the current

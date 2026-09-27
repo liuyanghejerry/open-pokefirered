@@ -68,4 +68,5 @@
   ROM 里 `BikeTransition_MoveDirection`/`Downhill`/`Uphill`（`bike.c:194`/`:204`/`:212`）分别走
   `PlayerRideWaterCurrent`/`PlayerWalkFaster`/`PlayerWalkNormal`。
 * `MB_WALK_*`、四向 slide、瀑布地块下冲、秘密基地跳/旋垫未建模；
-  current 只认 `SeafoamIslands_B4F` + 北向 + 排水未堵这一个条件。
+  current 只认 `SeafoamIslands_B4F` + 北向 + 排水未堵这一个条件。（⚠ **已由 M992 取代**：current 改成
+  **地块自决**并补上东/南向与瀑布下冲 —— 见 `regression-m992/notes.md`。）
