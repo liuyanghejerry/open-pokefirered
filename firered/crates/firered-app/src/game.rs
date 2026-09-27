@@ -11790,6 +11790,21 @@ impl MovementTask {
         self.target.is_none() && !self.camera && self.jump.is_none()
     }
 
+    /// The `walk_in_place_*` the task is on right now, if that is its current
+    /// instruction: the beat's own clock, `(left, total)` frames
+    /// (`InitMoveInPlace`'s duration, src/event_object_movement.c:6133-6140 —
+    /// `timer` counts it down once `begin` has run, and reads 0 on the frame
+    /// the task is created).
+    fn in_place_left(&self) -> Option<(u32, u32)> {
+        match self.seq.get(self.cursor) {
+            Some(firered_data::movement::Instruction::WalkInPlace { speed, .. }) => {
+                let total = speed.in_place_frames();
+                Some((if self.timer == 0 { total } else { self.timer }, total))
+            }
+            _ => None,
+        }
+    }
+
     #[cfg(test)]
     pub fn cursor(&self) -> usize {
         self.cursor
@@ -11883,6 +11898,8 @@ impl MovementTask {
                         n.walk_parity = !n.walk_parity;
                     }
                 }
+                // (The player's own leg needs no flip here: the beat wears
+                // the walk rhythm's parity, exactly as a walking step does.)
             }
             Instruction::FacePlayer => {
                 let (px, py) = game.actor.tile();
@@ -12977,6 +12994,26 @@ fn facing_frames(d: Direction) -> (usize, usize, usize, bool) {
     }
 }
 
+/// The pose a `walk_in_place_*` beat draws: `InitMoveInPlace`
+/// (src/event_object_movement.c:6133-6140) unpauses the walk anim for the
+/// beat's own frames, so the step sprite holds while the beat still owes at
+/// least half of them — the still after. That half is exactly what the ROM
+/// draws: the normal 16-frame beat is the anim's first half `[leg ×8][still
+/// ×8]` (`sAnim_Go*`, src/data/object_events/object_event_anims.h:177-183),
+/// the fast and faster families halve both the beat (8/4) and their `FRAME`
+/// delays (4/2), and the slow family's 32-frame beat plays the *normal* anim
+/// with its delay counter's decrement cancelled on odd frames
+/// (`MovementAction_WalkInPlaceSlow_Step1`, :6153-6158 — `ContinueAnim`
+/// counts down, src/sprite.c:944-960), halving the anim's own speed into
+/// `[leg ×16][still ×16]`.
+fn in_place_pose(left: u32, total: u32, step: usize, idle: usize) -> usize {
+    if left * 2 >= total {
+        step
+    } else {
+        idle
+    }
+}
+
 /// Walkability view over the current map for the generic [`OverworldActor`]
 /// (orphan rules: the foreign `OverworldCollision` is implemented on this local
 /// newtype). Off-map tiles consult the map connections: a step that lands on a
@@ -13095,6 +13132,20 @@ impl OverworldCollision for Collide<'_> {
             self.transition(x, y).is_none()
         }
     }
+}
+
+/// `gPlayerAvatar.acroBikeState` (src/bike.c:31-35): which `BikeInputHandler_*`
+/// the rider's own step reads — see [`FireRedGame::bike_state`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BikeState {
+    /// `BIKE_STATE_NORMAL` (`:56-101`): `B` holds the roll back on a pull tile.
+    Normal,
+    /// `BIKE_STATE_SLOPE` (`:112-147`): the roll/climb handler, which never
+    /// reads `B`.
+    Slope,
+    /// `BIKE_STATE_TURNING` (`:103-110`): the frames the turn beat still owes,
+    /// the facing already taken from the pad.
+    Turning(u8),
 }
 
 pub struct FireRedGame {
@@ -13290,12 +13341,17 @@ pub struct FireRedGame {
     /// held input until the ride ends on a tile of its own.
     current_push: Option<(Direction, firered_data::movement::Speed)>,
     /// Cycling Road's downhill roll (`BikeInputHandler_Normal/Slope`,
-    /// src/bike.c:56-140): standing the bike on a pull tile with no direction
+    /// src/bike.c:56-147): standing the bike on a pull tile with no direction
     /// held (or Down) carries it south at MOVE_SPEED_FASTER. It is the bike
     /// handler's own decision, not a tile forced movement, so it rides the
-    /// field's move and the pad stays live — a held direction (Up included)
-    /// climbs the slope instead, at the walking speed.
+    /// field's move and the pad stays live — a held direction climbs the slope
+    /// instead, at the walking speed.
     slope_roll: bool,
+    /// The rider's own handler state (`gPlayerAvatar.acroBikeState`,
+    /// src/bike.c:31-35): the SLOPE state is what makes the roll stick (the
+    /// handler that reads no `B`) and the TURNING beat what a pad direction
+    /// the bike does not face costs before the move.
+    bike_state: BikeState,
     /// The current push came from a spin arrow (`PlayerGoSpin`): the forced
     /// step runs at `MOVE_SPEED_FAST_1`, the running speed
     /// (src/event_object_movement.c:7746-7760, the speed table at :158-164).
@@ -14042,6 +14098,7 @@ money: 3000,
             battle_anim: true,
             current_push: None,
             slope_roll: false,
+            bike_state: BikeState::Normal,
             spin_push: false,
             dynamic_warp_origin: None,
             boulder_moves: Vec::new(),
@@ -32199,6 +32256,15 @@ money: 3000,
                 return if left >= MT as f32 / 2.0 { step } else { idle };
             }
         }
+        // The player's scripted `walk_in_place_*` (`InitMoveInPlace`, src/
+        // event_object_movement.c:6133-6140): the beat plays the walk anim with
+        // the sprite unpaused, so it wears the step frames for its first half
+        // and the still after — the leg the alternation took when the beat
+        // began (`SetStepAnimHandleAlternation`, :4747-4764).
+        if let Some((left, total)) = self.player_script_walk().and_then(|m| m.in_place_left()) {
+            let step = if self.walk_parity { walk_b } else { walk_a };
+            return in_place_pose(left, total, step, idle);
+        }
         if !self.actor.is_moving() {
             return idle;
         }
@@ -32737,8 +32803,10 @@ money: 3000,
         // — a script changed the type mid-beat — must not dress another
         // family's dock.)
         if npc.walk_in_place && !npc.movement.rom_movement_delay() && npc.cooldown > 0 {
-            let half = PLAYER_WALK_IN_PLACE_FRAMES / 2;
-            return ((npc.cooldown >= half).then_some(step).unwrap_or(idle), hflip);
+            return (
+                in_place_pose(npc.cooldown, PLAYER_WALK_IN_PLACE_FRAMES, step, idle),
+                hflip,
+            );
         }
         match npc.walking_to {
             None => (idle, hflip),
@@ -34588,6 +34656,60 @@ mod tests {
             frames.push(g.player_frame().0);
         }
         assert_eq!(&frames[0..8], &[7; 8], "fresh walk leads with leg A again");
+    }
+
+    /// The player's scripted `walk_in_place_*` draws the walk anim, not the
+    /// field's standing frame: `InitMoveInPlace` (src/event_object_movement.c:
+    /// 6133-6140) unpauses it for the action's own frames, so every family is
+    /// the [step][still] halves of its own beat — 32/16/8/4 frames
+    /// (`Speed::in_place_frames`, the `walk_in_place_*` rows at :6161-6256) —
+    /// the leg being the one the walk rhythm is on (`walk_parity`, the
+    /// alternation `SetStepAnimHandleAlternation` models, :4747-4764; a beat
+    /// led from standing is leg A, like a walk from standing. The ROM swaps on
+    /// the *paused anim index* the previous beat left, which the port's
+    /// two-state parity does not carry across the standing gap).
+    #[test]
+    fn the_players_scripted_walk_in_place_wears_the_walk_anim() {
+        use firered_data::movement::{Dir, Instruction, Speed};
+        // Down's sheet frames: still 0, legs 3/4 (`facing_frames`).
+        for (speed, total, step_len) in [
+            (Speed::Slow, 32u32, 16usize),
+            (Speed::Normal, 16, 8),
+            (Speed::Fast, 8, 4),
+            (Speed::Faster, 4, 2),
+        ] {
+            let mut g = game_on("PalletTown_PlayersHouse_1F", 4, 8);
+            g.movements.push(MovementTask::new(
+                None,
+                vec![
+                    Instruction::WalkInPlace {
+                        dir: Dir::Down,
+                        speed,
+                    },
+                    Instruction::StepEnd,
+                ],
+            ));
+            let mut drawn = Vec::new();
+            for _ in 0..total {
+                idle_frames(&mut g, 1);
+                drawn.push(g.player_frame().0);
+            }
+            // The beat wears the walk rhythm's parity — leg A (3) from a
+            // standstill — and its still is 0: the same halves a walking step
+            // draws, with no pixel crossed.
+            assert_eq!(
+                &drawn[..step_len],
+                vec![3; step_len].as_slice(),
+                "{speed:?}: the step pose for the beat's first half (leg A: the \
+                 beat wears the walk rhythm's parity)"
+            );
+            assert_eq!(
+                &drawn[step_len..],
+                vec![0; total as usize - step_len].as_slice(),
+                "{speed:?}: the still for the rest"
+            );
+            assert_eq!(g.actor.tile(), (4, 8), "{speed:?}: stepping on the spot");
+        }
     }
 
     /// Task_DoorWarp visuals: the door tile animates open (4f closed + three
@@ -38575,8 +38697,23 @@ mod tests {
             "the turn is waited on"
         );
         assert!(g.dialogue.is_none(), "the box waits for the turn");
-        idle_frames(&mut g, 8);
-        assert_eq!(g.actor.facing(), Direction::Right, "turned to the counter");
+        // The turn draws the walk anim while it plays (`InitMoveInPlace`,
+        // `faster` → 4 frames): right's leg A (7) for the beat's first half,
+        // its still (2) for the second — the player's scripted in-place is not
+        // the field's standing frame.
+        let mut drawn = Vec::new();
+        for _ in 0..8 {
+            idle_frames(&mut g, 1);
+            drawn.push(g.player_frame().0);
+        }
+        assert_eq!(
+            g.actor.facing(),
+            Direction::Right,
+            "turned to the counter"
+        );
+        assert_eq!(&drawn[0..2], &[7, 7], "stepping on the spot, right's leg A");
+        assert_eq!(&drawn[2..4], &[2, 2], "…then right's still");
+        assert!(g.movements.is_empty(), "the beat is over");
         until_choice(&mut g);
         let ask = g.dialogue.as_ref().unwrap().text();
         assert!(ask.contains("¥50"), "{ask}");
@@ -60430,10 +60567,12 @@ mod tests {
     #[test]
     fn the_bike_steps_at_the_roms_own_speeds() {
         // Flat ground: 6 frames a tile, not the walking 16 and not the 8 the
-        // rider flag alone would give.
+        // rider flag alone would give. (The rider already faces right, so the
+        // pad's own way costs no turn beat — see the turn test below.)
         let mut g = game_on("Route17", 2, 150);
         g.got_bike = true;
         g.bike_riding = true;
+        g.actor.set_facing(Direction::Right);
         let mut input = InputState::new();
         input.press(GbButton::Right);
         input.begin_frame();
@@ -60491,10 +60630,22 @@ mod tests {
         pump_frames(&mut d, 40);
         let (_, y0) = d.actor.tile();
         assert!(y0 >= 50, "rolled well down the road (y {y0})");
+        // The rider faces down and the pad says up: the SLOPE handler turns
+        // first (`BikeInputHandler_Slope`, src/bike.c:115-124) — two frames of
+        // `BikeTransition_TurnDirection` with no pixel moved — and the climb
+        // starts on the frame after that.
         let mut up = InputState::new();
         up.press(GbButton::Up);
         up.begin_frame();
         d.update(&up);
+        assert_eq!(d.actor.facing(), Direction::Up, "the turn takes the pad");
+        assert_eq!(d.actor.py(), (y0 * MT) as f32, "…and moves no pixel");
+        up.begin_frame();
+        d.update(&up);
+        assert_eq!(d.actor.py(), (y0 * MT) as f32, "the beat's second frame too");
+        up.begin_frame();
+        d.update(&up);
+        assert!(d.actor.is_moving(), "the climb starts on the third frame");
         assert_eq!(
             d.actor.step_speed(),
             Some(1.0),
@@ -60518,6 +60669,64 @@ mod tests {
         d.update(&up);
         assert!(!d.actor.is_moving(), "16 frames carry the tile");
         assert_eq!(d.actor.tile(), (2, y0 - 1), "…one tile north");
+    }
+
+    /// `BikeInputHandler_Normal`'s `B` gate (src/bike.c:59-79) and the TURNING
+    /// beat (`:103-110` → `BikeTransition_TurnDirection`, :151-161): on a pull
+    /// tile `B` parks the bike — but only while the handler is still NORMAL, so
+    /// a roll already running never reads it (`BikeInputHandler_Slope`,
+    /// :112-147) — and a pad direction the bike does not face costs two frames
+    /// before the move starts.
+    #[test]
+    fn holding_b_parks_the_bike_and_a_turn_costs_its_beat() {
+        // Standing on the slope with B held and no direction: no roll.
+        let mut g = game_on("Route17", 2, 40);
+        g.got_bike = true;
+        g.bike_riding = true;
+        let mut input = InputState::new();
+        input.press(GbButton::B);
+        for _ in 0..20 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert_eq!(g.actor.tile(), (2, 40), "B parks the bike on the slope");
+        // Releasing B starts the roll — the NORMAL handler's pull branch.
+        let mut free = InputState::new();
+        free.begin_frame();
+        g.update(&free);
+        assert!(g.actor.is_moving(), "the roll starts once B is up");
+        // …and a roll already running ignores B: the SLOPE handler reads none.
+        let mut b_again = InputState::new();
+        b_again.press(GbButton::B);
+        for _ in 0..20 {
+            b_again.begin_frame();
+            g.update(&b_again);
+        }
+        assert!(
+            g.actor.tile().1 > 41,
+            "the running roll keeps going with B held ({:?})",
+            g.actor.tile()
+        );
+        // Off the slope, a pad direction the bike does not face spends the
+        // TURNING beat: the facing takes the pad on the first frame and the
+        // move starts on the third (:88-96).
+        let mut f = game_on("Route17", 2, 150);
+        f.got_bike = true;
+        f.bike_riding = true;
+        f.actor.set_facing(Direction::Down);
+        let x0 = f.actor.px();
+        let mut right = InputState::new();
+        right.press(GbButton::Right);
+        right.begin_frame();
+        f.update(&right);
+        assert_eq!(f.actor.facing(), Direction::Right, "the turn takes the pad");
+        assert_eq!(f.actor.px(), x0, "…and moves no pixel");
+        right.begin_frame();
+        f.update(&right);
+        assert_eq!(f.actor.px(), x0, "the beat's second frame moves none either");
+        right.begin_frame();
+        f.update(&right);
+        assert!(f.actor.is_moving(), "and the ride starts on the third frame");
     }
 
     /// Cycling Road's downhill pull (`src/bike.c:56-88`): on Route 17's slope
@@ -69973,6 +70182,7 @@ mod tests {
         // 8][still 8].
         let mut b = game_on("Route1", 10, 6);
         b.bike_riding = true;
+        b.actor.set_facing(dir); // already facing it: no `BikeInputHandler` turn
         b.sfx.clear();
         let mut bike_input = InputState::new();
         bike_input.press(button);
@@ -76083,25 +76293,86 @@ impl FireRedGame {
             self.player_script_dir
                 .or_else(|| Self::held_direction(input))
         };
-        // (`MovementTask::tick` runs at the top of the overworld input below.)
-        // Cycling Road's slope handlers (`MetatileBehavior_IsCyclingRoadPullDownTile`,
-        // src/metatile_behavior.c:668-681): riding the bike over Route 17's
-        // slope tiles it rolls south on its own, and a held direction climbs
-        // (`BikeInputHandler_Normal/Slope` → BIKE_TRANS_DOWNHILL / UPHILL,
-        // src/bike.c:56-88, :105-140 — the pad direction is compared against
-        // DIR_NORTH, so DIR_NONE and DIR_SOUTH roll). Walking: no pull
-        // (`MovePlayerNotOnBike`). The handler reads the pad itself, and its
-        // moves are the bike's own — `PlayerWalkFaster` rolling,
-        // `PlayerWalkNormal` climbing — not a tile forced movement, so they
-        // stay on the field's step.
+        // `MovePlayerOnBike` → `sBikeInputHandlers[gPlayerAvatar.acroBikeState]`
+        // (src/bike.c:44-47, :56-147): the rider's own state machine, and the
+        // two of its rules that show here are `B` gating the roll only while
+        // the bike is still in BIKE_STATE_NORMAL (`:61` — the SLOPE handler
+        // never reads it) and the TURNING beat a pad direction the bike does
+        // not face costs before the move (`:103-110` → `BikeTransition_TurnDirection`
+        // → `PlayerFaceDirection`, :151-161). Walking has none of it
+        // (`MovePlayerNotOnBike`). The moves are the bike's own —
+        // `PlayerWalkFaster` rolling, `PlayerWalkNormal` climbing, the pad
+        // compared against DIR_NORTH so DIR_NONE and DIR_SOUTH roll (:65) —
+        // not a tile forced movement, so they stay on the field's step.
+        // The direction is `held`, not the raw pad: a held movement of the
+        // player's own (a bump's walk-in-place, a scripted walk) swallows the
+        // pad before the handler runs (`TryInterruptObjectEventSpecialAnim`,
+        // src/field_player_avatar.c:147-172).
         let (tx, ty) = self.actor.tile();
         let on_slope = self.bike_riding
             && matches!(
                 self.map.behavior_at(tx, ty),
                 MB_CYCLING_ROAD_PULL_DOWN | MB_CYCLING_ROAD_PULL_DOWN_GRASS
             );
-        let slope_climb = on_slope && matches!(pad, Some(d) if d != Direction::Down);
-        self.slope_roll = on_slope && !slope_climb;
+        self.slope_roll = false;
+        let mut slope_climb = false;
+        let mut bike_turning = false;
+        if !self.bike_riding {
+            // A dismounted rider's state goes with the bike (`GetOnOffBike`).
+            self.bike_state = BikeState::Normal;
+        }
+        if self.bike_riding && !self.actor.is_moving() {
+            let b_held = input.is_held(GbButton::B);
+            let turn = held.is_some_and(|d| d != self.actor.facing());
+            // `BikeInputHandler_Turning` (:103-110): the beat's frames left.
+            if let BikeState::Turning(left) = self.bike_state {
+                bike_turning = left > 1;
+                self.bike_state = if bike_turning {
+                    BikeState::Turning(left - 1)
+                } else {
+                    // The beat's last frame: the handler is NORMAL again and
+                    // this frame's move runs (`BikeTransition_TurnDirection`
+                    // has nothing left to move).
+                    BikeState::Normal
+                };
+            }
+            if !bike_turning {
+                if self.bike_state == BikeState::Slope && on_slope && turn {
+                    // `BikeInputHandler_Slope` (:115-124): a pad direction the
+                    // bike does not face turns first — the SLOPE state drops
+                    // with it.
+                    self.actor.set_facing(held.expect("a turn holds a pad"));
+                    self.bike_state = BikeState::Turning(2);
+                    bike_turning = true;
+                } else if self.bike_state == BikeState::Slope && on_slope {
+                    // The SLOPE handler's pull branch (:125-133), which reads
+                    // no `B`: DIR_NONE/DIR_SOUTH roll, anything else climbs.
+                    if matches!(held, None | Some(Direction::Down)) {
+                        self.slope_roll = true;
+                    } else {
+                        slope_climb = true;
+                    }
+                } else if !on_slope {
+                    self.bike_state = BikeState::Normal;
+                    if turn {
+                        // `BikeInputHandler_Normal` off the slope (:88-96).
+                        self.actor.set_facing(held.expect("a turn holds a pad"));
+                        self.bike_state = BikeState::Turning(2);
+                        bike_turning = true;
+                    }
+                } else if !turn && (!b_held || held.is_some()) {
+                    // `BikeInputHandler_Normal`'s pull branch (:59-79): `B`
+                    // sends it to the `DIR_NONE` arm instead — the bike parks
+                    // on the slope, facing the way it does.
+                    self.bike_state = BikeState::Slope;
+                    if matches!(held, None | Some(Direction::Down)) {
+                        self.slope_roll = true;
+                    } else {
+                        slope_climb = true;
+                    }
+                }
+            }
+        }
         // The bicycle's own step speeds (`BikeTransition_*`, src/bike.c:179-214):
         // `PlayerRideWaterCurrent` on flat ground is MOVE_SPEED_FAST_2 (16 px in
         // 6 frames), the slope's roll `PlayerWalkFaster` is FASTER (4 px a
@@ -76142,6 +76413,10 @@ impl FireRedGame {
                     if self.slope_roll {
                         // `BikeTransition_Downhill` (src/bike.c:199-207).
                         Some(Direction::Down)
+                    } else if bike_turning {
+                        // `BikeTransition_TurnDirection`'s beat (:151-161): the
+                        // facing already moved, the bike did not.
+                        None
                     } else {
                         held
                     }
@@ -76205,8 +76480,13 @@ impl FireRedGame {
         } else {
             // Standing still (idle grace elapsed) resets the walk rhythm to
             // the leading leg — the decomp's face anim restarts the anim
-            // command index (SetStepAnimHandleAlternation sees 0 again).
-            if !self.actor.is_moving() && self.actor.walk_frame() == 0 {
+            // command index (SetStepAnimHandleAlternation sees 0 again). A
+            // scripted `walk_in_place_*` is not that reset: its own beat plays
+            // the anim, so the leg it flipped in has to survive until it ends.
+            if !self.actor.is_moving()
+                && self.actor.walk_frame() == 0
+                && self.player_script_walk().and_then(|m| m.in_place_left()).is_none()
+            {
                 self.walk_parity = false;
             }
             // No movement this frame: blocked (wall/boulder/edge) — end any
