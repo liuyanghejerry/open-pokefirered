@@ -89,10 +89,16 @@ def m02_starter(g, ev):
     enter_warp(g, (10, 2), "up", expect_map="PalletTown_PlayersHouse_1F")
     enter_warp(g, (4, 8), "down", expect_map="PalletTown")
     # off the door tile, then north to Oak's trigger
+    # The press walks: a direction the player does not face is spent on the
+    # turn beat (M994) — face it first, then the press is the step.
+    g.face("down")
     g.d.press("down")
     g.step(18)
     g.nav_to(12, 9)
     g.nav_to(12, 2)
+    # The press walks: a direction the player does not face is spent on the
+    # turn beat (M994) — face it first, then the press is the step.
+    g.face("up")
     g.d.press("up")
     # Oak's grass intercept is the map's own script now (M720,
     # `PalletTown_EventScript_OakTriggerLeft`): `delay 30`, "OAK: Hey! Wait!",
@@ -166,6 +172,9 @@ def m02_starter(g, ev):
     # `trainerbattle_earlyrival` (data/maps/PalletTown_ProfessorOaksLab/map.json).
     # Row 7 is safe on the way in — the trigger row is 8, and only x=5..7.
     g.nav_to(6, 7)
+    # The press walks: a direction the player does not face is spent on the
+    # turn beat (M994) — face it first, then the press is the step.
+    g.face("down")
     g.d.press("down")
     g.step(20)
     for _ in range(80):
@@ -242,12 +251,18 @@ def cross_route1(g, direction="north", max_attempts=4):
                     break
                 if m == "PalletTown_PlayersHouse_1F":
                     g.nav_to(4, 7)
+                    # The press walks: a direction the player does not face is spent on the
+                    # turn beat (M994) — face it first, then the press is the step.
+                    g.face("down")
                     g.d.press("down")
                     g.step(20)
                     g.wait("control_ready", 600)
                 else:
                     raise AssertionError(f"cross started from {g.pos()}")
             if direction == "north":
+                # The press walks: a direction the player does not face is spent on the
+                # turn beat (M994) — face it first, then the press is the step.
+                g.face("down")
                 g.d.press("down")
                 g.step(18)
                 g.nav_to(12, 9)
@@ -278,6 +293,9 @@ def cross_route1(g, direction="north", max_attempts=4):
             else:
                 g.nav_to(24, 36)
                 for _ in range(6):
+                    # The press walks: a direction the player does not face is spent on the
+                    # turn beat (M994) — face it first, then the press is the step.
+                    g.face("down")
                     g.d.press("down")
                     g.step(18)
                     if g.in_battle_chain():
@@ -303,6 +321,9 @@ def m03_to_viridian(g, ev):
     # out of the lab first, then Mom's heal (the authentic post-rival beat)
     g.nav_to(6, 11)
     enter_warp(g, (6, 12), "down", expect_map="PalletTown")
+    # The press walks: a direction the player does not face is spent on the
+    # turn beat (M994) — face it first, then the press is the step.
+    g.face("down")
     g.d.press("down")
     g.step(18)
     g.nav_to(6, 8)
@@ -371,6 +392,9 @@ def m05_dex(g, ev):
     enter_warp(g, (4, 7), "down", expect_map="ViridianCity")
     # Viridian -> Route 1 -> Pallet, with the same whiteout retries
     cross_route1(g, direction="south")
+    # The press walks: a direction the player does not face is spent on the
+    # turn beat (M994) — face it first, then the press is the step.
+    g.face("down")
     g.d.press("down")   # step off the house door tile
     g.step(18)
     enter_warp(g, (16, 13), "up", expect_map="PalletTown_ProfessorOaksLab")
@@ -634,6 +658,9 @@ def leave_center(g):
             clear_prompts(g)
             g.step(4)
         g.nav_to(7, 7)
+        # The press walks: a direction the player does not face is spent on the
+        # turn beat (M994) — face it first, then the press is the step.
+        g.face("down")
         g.d.press("down")
         g.step(20)
         g.wait("control_ready", 600, must=False)
@@ -676,6 +703,9 @@ def to_route2_south(g, tries=10):
             walk_to_map(g, "up", "Route2")
         elif m == "PalletTown_PlayersHouse_1F":
             g.nav_to(4, 7)
+            # The press walks: a direction the player does not face is spent on the
+            # turn beat (M994) — face it first, then the press is the step.
+            g.face("down")
             g.d.press("down")
             g.step(20)
             g.wait("control_ready", 600)
@@ -814,6 +844,9 @@ def m06_forest(g, ev):
     the maze."""
     g.nav_to(6, 11)
     enter_warp(g, (6, 12), "down", expect_map="PalletTown")
+    # The press walks: a direction the player does not face is spent on the
+    # turn beat (M994) — face it first, then the press is the step.
+    g.face("down")
     g.d.press("down")
     g.step(18)
     cross_route1(g)                      # Pallet -> Viridian (m03's crossing)
