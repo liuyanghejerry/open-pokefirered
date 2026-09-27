@@ -3620,6 +3620,10 @@ def rust_walk_into_rival_battle(g, moves=None, hp=None):
     g.cmd(**give)
     g.cmd(cmd="set_flag", name="starter_chosen", value=True)
     g.step(30)
+    # A debug warp keeps whatever facing the drive had, and the press that
+    # turns is spent on `PlayerTurnInPlace`'s beat (M994) — face south first,
+    # then the press is the walk it means to be.
+    g.face("down")
     g.d.press("down")
     g.step(18)               # onto (6,8), the trigger row
     # The row's own boxes page with A (the rival's line, then the battle's
@@ -3847,6 +3851,9 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             booted = True
             require(g.pos() == ("PalletTown_PlayersHouse_2F", 6, 6),
                     f"rust intro end {g.pos()}")
+            # The intro leaves the player facing up; pay the turn beat first
+            # (M994) so the press below is the step it means to be.
+            g.face("down")
             g.d.press("down")
             g.step(18 + SETTLE_FRAMES)
             require(g.pos() == ("PalletTown_PlayersHouse_2F", 6, 7),
@@ -3881,6 +3888,9 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.step(120)
             g.wait("control_ready", 600)
             require(g.pos() == ("PalletTown", 6, 7), f"rust door exit {g.pos()}")
+            # The door cutscene leaves the player facing the doorway (up): the
+            # turn's beat comes first (M994), then this press steps south.
+            g.face("down")
             g.d.press("down")
             g.step(18 + SETTLE_FRAMES)
             require(g.pos() == ("PalletTown", 6, 8), f"rust outdoor settle {g.pos()}")
@@ -5749,6 +5759,9 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             # doorstep, one step south, which is exactly where the ROM's
             # savestate stands.
             g.cmd(cmd="warp", map="PalletTown", x=6, y=7)
+            # The warp keeps the drive's facing (up): pay the turn beat (M994)
+            # before the step south this scene replays.
+            g.face("down")
             g.d.press("down")
             g.step(18)
             g.step(24)

@@ -25,6 +25,12 @@ ROOT = Path(__file__).resolve().parent.parent
 PROFILE = os.environ.get("FRLG_PROFILE", "release")
 BIN = ROOT / "target" / PROFILE / "firered-app"
 TAP_GAP = 12
+# The on-foot turn beat (M994): a pad direction the player does not face is
+# `PlayerTurnInPlace`'s eight-frame `WALK_IN_PLACE_FAST`
+# (`InitMoveInPlace(..., 8)`, src/event_object_movement.c:6209-6231), and that
+# held movement swallows the pad for all eight frames — the drives that press a
+# direction to walk (or to face) have to budget it, exactly as the ROM needs it.
+TURN_BEAT_FRAMES = 8
 
 # ── headless mGBA 驱动 ──────────────────────────────────────────────────
 # 每个跑真机的对照脚本都要这份二进制（`tools/mgba/headless.c`），而它传统上
@@ -1189,8 +1195,20 @@ class Game:
             for _ in range(steps):
                 if self.in_battle_chain():
                     break
-                self.d.press(direction)
-                self.step(18)
+                # Lean on the d-pad until the tile changes: when the segment
+                # turns a corner, the first tap is spent on the turn beat
+                # (M994) and the held movement eats it — a real player keeps
+                # the direction down for the tile. Bounded, so a genuinely
+                # refused tile still reports (the caller's `learned_blocks`).
+                for _ in range(3):
+                    was = self.st()
+                    self.d.press(direction)
+                    self.step(18)
+                    if self.in_battle_chain():
+                        break
+                    now = self.st()
+                    if (now["x"], now["y"]) != (was["x"], was["y"]):
+                        break
                 if self.in_battle_chain():
                     if not fight:
                         # the caller wanted this encounter (the catch errand)
@@ -1217,6 +1235,11 @@ class Game:
                 self.step(3)
                 s = self.st()
                 if s["dir"] == direction:
+                    # The turn was `PlayerTurnInPlace`'s beat (M994): its held
+                    # movement still owns the pad for a few more frames, so a
+                    # caller that presses a direction next (or leans on this
+                    # one) would be ignored — wait it out, as a player does.
+                    self.step(TURN_BEAT_FRAMES)
                     return
             require(s["dir"] == direction, f"face({direction}) failed: {s['dir']}")
 

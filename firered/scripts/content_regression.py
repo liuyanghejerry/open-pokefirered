@@ -23,7 +23,15 @@ import tempfile
 import time
 from pathlib import Path
 
-from frlg import FIELD_MOVES, ROOT, Game, boot_fresh, pocket_of, require
+from frlg import (
+    FIELD_MOVES,
+    ROOT,
+    TURN_BEAT_FRAMES,
+    Game,
+    boot_fresh,
+    pocket_of,
+    require,
+)
 
 FIXTURES = Path(__file__).resolve().parent / "oracle_fixtures"
 ORACLE_COMMIT = "5fda11b"  # reference pokefirered snapshot these files were pinned from
@@ -718,7 +726,10 @@ def league_endgame(s):
     # The guard's BOULDER-badge checkpoint sits on the doorway tile
     # (Route22_NorthEntrance/scripts.inc:12-19 -> data/scripts/route23.inc):
     # it recognizes the badge in a message box that has to be read out before
-    # the walk continues.
+    # the walk continues. Face north first: the warp lands the player facing
+    # elsewhere, and the turning press would spend the turn beat (M994) before
+    # the step it is meant to be.
+    g.face("up")
     g.d.press("up")
     g.step(20)
     require(g.st().get("mode") == "dialog", "gatehouse checkpoint did not fire")
@@ -1860,14 +1871,19 @@ def party_menu_surf(s):
     back_to_field(g)
     # 走回岸上：`CreateStopSurfingTask` 的 32 帧高弧跳（M850，落地才换回走路的图、
     # 水花销毁、旗标与歌都回去；那条由 game.rs 的单测盯着，这里量到人回到岸上）。
-    g.d.drive(["up"], frames=40)
+    # 冲浪时人朝南，按 UP 是转向：`PlayerTurnInPlace` 的 8 帧 beat（M994）会
+    # **吞掉那一按**（held movement），所以照真人的按法连点几下 —— 队列里每帧
+    # 消耗一个按键（奇数帧按下、偶数帧松开），beat 之后的那个 tap 才落到跳上。
+    # 8 帧 beat + 32 帧高弧跳，48 帧足够。
+    g.d.drive(["up"] * 12, frames=TURN_BEAT_FRAMES + 40)
     st = g.st()
     require(
         (st["x"], st["y"]) == (7, 16),
         f"the hop lands on the beach ({st['x']},{st['y']}, {g.st()['mode']})",
     )
-    # 再走一格：现在走的是走路的腿，不是冲浪的那套。
-    g.d.drive(["left"], frames=24)
+    # 再走一格：现在走的是走路的腿，不是冲浪的那套。落地之后人朝北，按 LEFT
+    # 又是转向 —— 同样连点几下把 beat 走掉（M994）。
+    g.d.drive(["left"] * 12, frames=TURN_BEAT_FRAMES + 24)
     st = g.st()
     require((st["x"], st["y"]) == (6, 16), f"walking again: {st['x']},{st['y']}")
     s.observe("back on the beach")

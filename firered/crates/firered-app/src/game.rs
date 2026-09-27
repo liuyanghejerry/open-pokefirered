@@ -527,6 +527,18 @@ const BUMP_FRAMES: u32 = 32;
 /// `InitMoveInPlace(..., 16)` (:6185-6190) — i.e. [step 8][still 8] over 16.
 const BIKE_BUMP_FRAMES: u32 = 16;
 
+/// The frames a pad direction the player does *not* face costs from standing:
+/// `CheckMovementInputNotOnBike`'s first arm (src/field_player_avatar.c:456-473)
+/// is `TURN_DIRECTION` — `PlayerNotOnBikeTurningInPlace` (:480-483) →
+/// `PlayerTurnInPlace` (:900-903) =
+/// `PlayerSetAnimId(GetWalkInPlaceFastMovementAction(dir), 1)` — and the *fast*
+/// walk-in-place is `InitMoveInPlace(..., 8)`
+/// (src/event_object_movement.c:6209-6231) on `sAnim_GoFast*` =
+/// `FRAME(step, 4), FRAME(still, 4)` (:209-215): eight frames of [step ×4]
+/// [still ×4], the facing taken on the first, no pixel crossed. The move
+/// resumes on the frame after, when the pad is read afresh.
+const TURN_BEAT_FRAMES: u32 = 8;
+
 /// The direction an arrow-warp mat fires for, if `behavior` is one.
 fn arrow_warp_direction(behavior: u16) -> Option<Direction> {
     match behavior {
@@ -13754,6 +13766,23 @@ pub struct FireRedGame {
     /// How many frames the player has been pushing into an obstacle with a
     /// direction held (the wall-bump SE's cadence, [`BUMP_FRAMES`]).
     bump_frames: u32,
+    /// The on-foot turn beat's own clock ([`TURN_BEAT_FRAMES`]): 1..=8 while
+    /// the beat plays — the frame it starts on reads 1, the pose the frame
+    /// draws is [`FireRedGame::step_frame`]'s business — and 0 when there is
+    /// none. The facing took the pad when it began and the held movement
+    /// swallows the pad until it plays out (`TryInterruptObjectEventSpecialAnim`,
+    /// src/field_player_avatar.c:146-171); the frame after the eighth reads the
+    /// pad afresh.
+    turn_beat: u32,
+    /// `gPlayerAvatar.runningState`'s MOVING bit as the walk's own dispatcher
+    /// reads it (`CheckMovementInputNotOnBike`, src/field_player_avatar.c:
+    /// 456-473): TRUE once a live pad read gave a direction (the walk branch's
+    /// MOVING arm), FALSE once one found the pad empty (NOT_MOVING). The frames
+    /// the pad is dead — a step in flight, a bump, a scripted walk, a hop —
+    /// never touch it, which is exactly what lets a direction asked for on the
+    /// frame after a step still take the walk branch instead of paying
+    /// [`TURN_BEAT_FRAMES`] (`:463`'s `runningState != MOVING`).
+    walk_moving: bool,
     /// Screen fade level 0..=1 (warp cutscene: toward black; encounter
     /// intro: toward gray then black).
     fade_level: f32,
@@ -14200,6 +14229,8 @@ money: 3000,
             warp_anim: None,
             walk_parity: false,
             bump_frames: 0,
+            turn_beat: 0,
+            walk_moving: false,
             fade_level: 0.0,
             fade_color: (0.0, 0.0, 0.0),
             screen_fade: None,
@@ -14320,8 +14351,13 @@ money: 3000,
     pub fn teleport(&mut self, tx: i32, ty: i32) {
         let facing = self.actor.facing();
         self.actor.place(tx, ty, facing);
-        // Placed by hand: the bump's beat belongs to where the player was.
+        // Placed by hand: the bump's beat belongs to where the player was —
+        // and so does the turn beat, with the walk dispatcher's own state
+        // (a teleport stands in for a warp: `PlayerAvatar_Init` starts
+        // `runningState` at NOT_MOVING, src/field_player_avatar.c:1310).
         self.bump_frames = 0;
+        self.turn_beat = 0;
+        self.walk_moving = false;
         self.center_camera();
         self.camera.update(0.0);
     }
@@ -22658,6 +22694,10 @@ money: 3000,
     fn toggle_bike(&mut self) {
         if self.bike_riding {
             self.bike_riding = false;
+            // The dismounted walker starts the dispatch over (`BIKE_STATE_NORMAL`'s
+            // no-direction arm parks at NOT_MOVING, src/bike.c:83): a turn on
+            // foot pays its beat again (M994).
+            self.walk_moving = false;
             self.saved_bgm = None;
             self.play_special_map_music();
         } else {
@@ -29786,6 +29826,11 @@ money: 3000,
         // A map load re-initialises the object events (`InitObjectEventStates`),
         // so a bumped player arrives with no held movement left.
         self.bump_frames = 0;
+        // The turn beat with it (M994) — and the walk dispatcher's own state
+        // starts over: `PlayerAvatar_Init` sets `runningState = NOT_MOVING`
+        // (src/field_player_avatar.c:1310).
+        self.turn_beat = 0;
+        self.walk_moving = false;
         // A map load drops any `fadescreen` blend still running: the ROM's
         // loader resets the palette fade, and the scenes that fade and then
         // warp (the credits, the Hall of Fame) fade the new map in themselves
@@ -32163,7 +32208,33 @@ money: 3000,
                 firered_data::movement::Instruction::StepEnd,
             ],
         ));
+        // `DoForcedMovement` (:293-322) sets `runningState = MOVING` with the
+        // step: the frame the ride ends on is a walker's, not a stander's, so a
+        // pad direction it does not face costs no turn beat.
+        self.walk_moving = true;
         true
+    }
+
+    /// The turn beat's own clock ([`TURN_BEAT_FRAMES`]): `turn_beat` reads
+    /// 1..=8 while the beat plays — the frame it starts on reads 1, and the
+    /// value the drawn frame sees is the frame's own
+    /// ([`FireRedGame::step_frame`]) — and 0 once it has. The eighth frame
+    /// plays out to zero, and the *frame after* it reads the pad again: the
+    /// ROM consumes the finished held movement when the step's own dispatcher
+    /// runs (`TryInterruptObjectEventSpecialAnim`'s
+    /// `ObjectEventClearHeldMovementIfFinished`, src/field_player_avatar.c:
+    /// 122-140).
+    fn tick_turn_beat(&mut self) {
+        if self.bike_riding {
+            // A rider's own TURNING beat is the bike's (`bike_state`,
+            // src/bike.c:103-110); a dismounted rider's state goes with the
+            // bike (`GetOnOffBike`).
+            self.turn_beat = 0;
+        } else if self.turn_beat >= TURN_BEAT_FRAMES {
+            self.turn_beat = 0;
+        } else if self.turn_beat > 0 {
+            self.turn_beat += 1;
+        }
     }
 
     /// Frames one wall-bump cycle lasts: the slow thirty-two on foot, the
@@ -32243,6 +32314,20 @@ money: 3000,
             let cycle = self.bump_cycle();
             let phase = (self.bump_frames - 1) % cycle;
             return if phase < cycle / 2 { walk_a } else { idle };
+        }
+        // The on-foot turn beat (M994, [`TURN_BEAT_FRAMES`]): a pad direction
+        // the player does not face is `PlayerTurnInPlace`'s fast walk-in-place
+        // (`InitMoveInPlace`, src/event_object_movement.c:6209-6231), whose
+        // `sAnim_GoFast*` is `FRAME(step, 4), FRAME(still, 4)` (:209-215): the
+        // step pose for the beat's first four frames, the still for the last
+        // four — the same split `in_place_pose` draws for the scripted beat,
+        // one frame behind the counter because the frame it starts on reads 1.
+        // The leg is the walk rhythm's parity, which standing resets: a beat
+        // leads with leg A, as `SetStepAnimHandleAlternation` does off the
+        // still anim's command index (:4747-4764).
+        if self.turn_beat > 0 {
+            let step = if self.walk_parity { walk_b } else { walk_a };
+            return in_place_pose(TURN_BEAT_FRAMES - self.turn_beat, TURN_BEAT_FRAMES, step, idle);
         }
         // A scripted walk of the player is the executor's lerp rather than the
         // field's step, but it wears the same pose split: the step sprite until
@@ -34583,10 +34668,25 @@ mod tests {
         }
     }
 
+    /// Hold `dir` for `frames` *walking* frames (one per pixel): the turn beat
+    /// the press may cost first is run on top (M994 — `PlayerTurnInPlace`'s
+    /// eight frames, exactly the condition the field's own dispatcher reads:
+    /// from standing, facing elsewhere, not already a walker). Callers mean
+    /// "walk this far"; the beat is not theirs to assert. A press into an
+    /// obstacle still spends its frames on the spot (no movement, no beat).
     fn step(g: &mut FireRedGame, dir: GbButton, frames: u32) {
         let mut input = InputState::new();
         input.press(dir);
-        for _ in 0..frames {
+        let beat = !g.bike_riding
+            && !g.actor.is_moving()
+            && !g.walk_moving
+            && match dir {
+                GbButton::Up => Direction::Up,
+                GbButton::Down => Direction::Down,
+                GbButton::Left => Direction::Left,
+                _ => Direction::Right,
+            } != g.actor.facing();
+        for _ in 0..frames + if beat { TURN_BEAT_FRAMES } else { 0 } {
             input.begin_frame();
             g.update(&input);
         }
@@ -34622,8 +34722,12 @@ mod tests {
     /// walk leads with the same leg again (the face anim resets the phase).
     #[test]
     fn walk_anim_frlg_rhythm() {
-        // Clear runway: house 1F floor, walking east from (4,8).
+        // Clear runway: house 1F floor, walking east from (4,8). The spawn
+        // faces down and this test is the *walk's* own rhythm: face east first
+        // (a press that turns spends the turn beat first, M994 — the beat has
+        // its own test).
         let mut g = game_on("PalletTown_PlayersHouse_1F", 4, 8);
+        g.actor.set_facing(Direction::Right);
         let mut input = InputState::new();
         input.press(GbButton::Right);
         let mut frames: Vec<usize> = Vec::new();
@@ -34656,6 +34760,163 @@ mod tests {
             frames.push(g.player_frame().0);
         }
         assert_eq!(&frames[0..8], &[7; 8], "fresh walk leads with leg A again");
+    }
+
+    /// M994: the on-foot turn beat — `CheckMovementInputNotOnBike`'s
+    /// TURN_DIRECTION arm (src/field_player_avatar.c:456-473) →
+    /// `PlayerNotOnBikeTurningInPlace` (:480-483) → `PlayerTurnInPlace`
+    /// (:900-903) = `PlayerSetAnimId(GetWalkInPlaceFastMovementAction(dir), 1)`.
+    /// That beat is `InitMoveInPlace(..., 8)` (src/event_object_movement.c:
+    /// 6209-6231) on `sAnim_GoFast*` = `FRAME(step, 4), FRAME(still, 4)`
+    /// (:209-215): eight frames of [step ×4][still ×4], the facing taken on the
+    /// first, no pixel crossed. The step starts on the frame the pad is read
+    /// again — the ninth, eight frames after a same-direction walk's first
+    /// pixel (the port reads its input on the frame it steps, so the two
+    /// accounts line up: the ROM's press frame moves a pixel too, its walk
+    /// action's own Step0 doing the first one).
+    #[test]
+    fn a_turn_from_standing_pays_the_fast_beat_before_the_step() {
+        // The same-direction baseline: the frame the pad is read steps.
+        let mut g = game_on("PalletTown", 10, 10);
+        g.actor.set_facing(Direction::Down);
+        let mut down = InputState::new();
+        down.press(GbButton::Down);
+        let y0 = g.actor.py();
+        down.begin_frame();
+        g.update(&down);
+        assert_eq!(g.actor.py(), y0 + 1.0, "the same direction steps at once");
+
+        // A direction the player does not face: the facing takes the pad on
+        // the first frame and the pixels wait the beat out.
+        let mut g = game_on("PalletTown", 10, 10);
+        g.actor.set_facing(Direction::Down);
+        let (idle, leg, _, _) = facing_frames(Direction::Left);
+        let (px0, py0) = (g.actor.px(), g.actor.py());
+        let mut left = InputState::new();
+        left.press(GbButton::Left);
+        let mut drawn = Vec::new();
+        let mut stepped = 0;
+        for frame in 1..=(TURN_BEAT_FRAMES + STEP) as usize {
+            left.begin_frame();
+            g.update(&left);
+            assert_eq!(g.actor.facing(), Direction::Left, "frame {frame}: the facing");
+            drawn.push(g.player_frame().0);
+            if stepped == 0 && g.actor.px() != px0 {
+                stepped = frame;
+            }
+        }
+        assert_eq!(stepped, 1 + TURN_BEAT_FRAMES as usize, "the step's first frame");
+        assert_eq!(&drawn[0..4], &[leg; 4], "the beat's step pose ×4");
+        assert_eq!(&drawn[4..8], &[idle; 4], "…and its still ×4");
+        assert_eq!((g.actor.px(), g.actor.py()), (px0 - MT as f32, py0), "one tile west");
+        assert_eq!(g.actor.tile(), (9, 10), "…on the ninth frame plus sixteen");
+        assert_eq!(g.turn_beat, 0, "the beat is over");
+    }
+
+    /// A *tap* of a new direction: the beat is a held movement, so it plays its
+    /// eight frames out with the pad long released (`TryInterruptObjectEventSpecialAnim`,
+    /// src/field_player_avatar.c:146-171 — nothing short of the action's own end
+    /// clears it), and the player then stands facing the direction the tap took,
+    /// with no pixel crossed. The pad is read afresh after it: holding the same
+    /// direction again walks at once — the turn was paid.
+    #[test]
+    fn a_tapped_turn_stands_facing_the_pad_without_stepping() {
+        let mut g = game_on("PalletTown", 10, 10);
+        let (px0, py0) = (g.actor.px(), g.actor.py());
+        let (idle, leg, _, _) = facing_frames(Direction::Left);
+        let mut input = InputState::new();
+        input.press(GbButton::Left);
+        let mut drawn = Vec::new();
+        for frame in 1..=1 + TURN_BEAT_FRAMES {
+            if frame == 2 {
+                input.release(GbButton::Left); // one frame of pad is the tap
+            }
+            input.begin_frame();
+            g.update(&input);
+            drawn.push(g.player_frame().0);
+        }
+        assert_eq!(g.actor.facing(), Direction::Left, "the facing took the tap");
+        assert_eq!((g.actor.px(), g.actor.py()), (px0, py0), "no pixel crossed");
+        assert_eq!(g.actor.tile(), (10, 10));
+        assert_eq!(&drawn[0..4], &[leg; 4], "the beat plays out in full");
+        assert_eq!(&drawn[4..8], &[idle; 4], "…released pad and all");
+        assert_eq!(g.turn_beat, 0, "…and is over");
+
+        let mut again = InputState::new();
+        again.press(GbButton::Left);
+        again.begin_frame();
+        g.update(&again);
+        assert_eq!(g.turn_beat, 0, "facing the pad: no second beat");
+        assert_eq!(g.actor.px(), px0 - 1.0, "the walk starts on that frame");
+    }
+
+    /// The beat swallows the whole pad: a direction changed *inside* it is not
+    /// the interruptible walk-in-place family (`TryInterruptObjectEventSpecialAnim`,
+    /// src/field_player_avatar.c:146-171 — the band it may cancel is 0x21-0x24,
+    /// the *slow* collide family, and the fast ids are 0x29-0x2C), so the beat
+    /// holds its facing and its eight frames. The frame after it is a fresh pad
+    /// read, and a direction the player still does not face is `TURN_DIRECTION`
+    /// again (:462-466): a second beat, then the walk.
+    #[test]
+    fn the_turn_beat_swallows_a_direction_change_and_the_next_read_turns_again() {
+        let mut g = game_on("PalletTown", 10, 10);
+        let (px0, py0) = (g.actor.px(), g.actor.py());
+        let mut left = InputState::new();
+        left.press(GbButton::Left);
+        left.begin_frame();
+        g.update(&left);
+        assert_eq!(g.actor.facing(), Direction::Left, "the beat takes the pad");
+        assert_eq!(g.turn_beat, 1, "…on its first frame");
+        let mut right = InputState::new();
+        right.press(GbButton::Right);
+        for frame in 2..=TURN_BEAT_FRAMES {
+            right.begin_frame();
+            g.update(&right);
+            assert_eq!(g.actor.facing(), Direction::Left, "frame {frame}: the beat holds");
+            assert_eq!((g.actor.px(), g.actor.py()), (px0, py0), "…and the pixels");
+        }
+        assert_eq!(g.turn_beat, TURN_BEAT_FRAMES, "eight frames owed, eight paid");
+        right.begin_frame();
+        g.update(&right);
+        assert_eq!(g.actor.facing(), Direction::Right, "the fresh pad turns at once");
+        assert_eq!(g.turn_beat, 1, "…into a fresh beat");
+        assert_eq!(g.actor.px(), px0, "still no pixel");
+        for _ in 0..TURN_BEAT_FRAMES - 1 {
+            right.begin_frame();
+            g.update(&right);
+        }
+        assert_eq!(g.turn_beat, TURN_BEAT_FRAMES);
+        assert_eq!(g.actor.px(), px0, "the second beat plays out too");
+        right.begin_frame();
+        g.update(&right);
+        assert_eq!(g.turn_beat, 0, "…and is over");
+        assert_eq!(g.actor.px(), px0 + 1.0, "the walk starts on the frame after it");
+    }
+
+    /// The `runningState != MOVING` half of the dispatch
+    /// (src/field_player_avatar.c:463): the beat is a *stander's*. The pad is
+    /// dead while a step runs (`TryInterruptObjectEventSpecialAnim` swallows
+    /// it), so a direction changed mid-step is read on the frame after its last
+    /// pixel — a frame where the walk's own MOVING still stands — and takes the
+    /// walk branch with no beat at all.
+    #[test]
+    fn the_frame_after_a_step_takes_a_new_direction_without_the_beat() {
+        let mut g = game_on("PalletTown", 10, 10);
+        g.actor.set_facing(Direction::Up);
+        let mut up = InputState::new();
+        up.press(GbButton::Up);
+        for _ in 0..STEP {
+            up.begin_frame();
+            g.update(&up);
+        }
+        assert_eq!(g.actor.tile(), (10, 9), "one full step north");
+        let mut left = InputState::new();
+        left.press(GbButton::Left);
+        left.begin_frame();
+        g.update(&left);
+        assert_eq!(g.actor.facing(), Direction::Left, "the turn takes the pad");
+        assert_eq!(g.turn_beat, 0, "…without a beat");
+        assert_eq!(g.actor.px(), 10.0 * MT as f32 - 1.0, "the step starts at once");
     }
 
     /// The player's scripted `walk_in_place_*` draws the walk anim, not the
@@ -48827,6 +49088,7 @@ mod tests {
                 "{d:?} is not the ledge's way"
             );
         }
+        g.actor.set_facing(Direction::Right); // the press is a walk, not a turn
         press(&mut g, GbButton::Right);
         idle_frames(&mut g, 20);
         assert_eq!(g.actor.tile(), (3, 4), "a plain walk east");
@@ -60507,6 +60769,10 @@ mod tests {
         assert!(matches!(fall_phase(19), FallPhase::Standing));
         assert!(matches!(fall_phase(20), FallPhase::Falling));
         let mut g = game_on("PokemonMansion_3F", 18, 19);
+        // The spawn faces down and the hole is above: face it first (the press
+        // that turns spends the turn beat before stepping, M994 — the fall's
+        // own clock is what this test is about).
+        g.actor.set_facing(Direction::Up);
         let mut input = InputState::new();
         input.press(GbButton::Up);
         for _ in 0..16 {
@@ -64236,8 +64502,11 @@ mod tests {
         }
 
         // The pad's own walk is not the executor's: still a pixel a frame,
-        // sixteen to the tile (`MOVE_SPEED_NORMAL`).
+        // sixteen to the tile (`MOVE_SPEED_NORMAL`) — from standing *facing*
+        // the way it walks (a press that turns spends the turn beat first,
+        // M994).
         let mut g = game_on("PalletTown_PlayersHouse_1F", 4, 8);
+        g.actor.set_facing(Direction::Right);
         let x0 = (g.actor.tile().0 * MT) as f32;
         let mut input = InputState::new();
         input.press(GbButton::Right);
@@ -67420,7 +67689,10 @@ mod tests {
         g.surfing = true;
         g.player_riding = true;
         g.surf_blob = Some(SurfBlob { tile: (7, 17), t: 0 });
-        g.actor.set_facing(Direction::Down);
+        // The surfer faces the shore he steps out onto: `CanStopSurfing`'s gate
+        // is the land tile in front, and the press that turns to it would spend
+        // the turn beat before the hop (M994).
+        g.actor.set_facing(Direction::Up);
         // A land tile in front (elevation 3) is `CanStopSurfing`'s gate.
         press(&mut g, GbButton::Up);
         assert!(g.stop_surf.is_some(), "the hop started instead of a walk");
@@ -68409,6 +68681,9 @@ mod tests {
         let carol = npc_at(&g, (7, 60));
         let s0 = g.npc_rng.state();
         let in_box = |(x, y): (i32, i32)| (x - 7).abs() <= 2 && (y - 60).abs() <= 2;
+        // Facing east already: the dash is what the dock reads (a press that
+        // turns spends the turn beat first, M994).
+        g.actor.set_facing(Direction::Right);
         let mut input = InputState::new();
         input.press(GbButton::Right);
         input.press(GbButton::B);
@@ -70087,6 +70362,10 @@ mod tests {
         .into_iter()
         .find(|(d, _, (nx, ny))| g.map.is_blocked(*nx, *ny) && !g.facing_warp_tile(*d))
         .expect("the spawn tile has a blocked neighbour");
+        // Facing the obstacle already: a press that turns spends the turn beat
+        // first, and that beat's [step 4][still 4] would sit in front of the
+        // bump's own pose (M994).
+        g.actor.set_facing(dir);
         g.sfx.clear();
         let mut input = InputState::new();
         input.press(button);
@@ -70265,7 +70544,10 @@ mod tests {
         .expect("a free neighbour to turn into");
 
         // Walk the push out with the pad held: the push starts on the frame the
-        // collide resolves and runs until the boulder lands.
+        // collide resolves and runs until the boulder lands. The walker faces
+        // west already (a press that *turns* would spend the turn beat first,
+        // M994).
+        g.actor.set_facing(Direction::Left);
         let mut input = InputState::new();
         input.press(GbButton::Left);
         let (mut first, mut last, mut released) = (0u32, 0u32, 0u32);
@@ -70299,6 +70581,7 @@ mod tests {
         // the turn only comes on the frame the push releases it.
         let mut g = game_on("VictoryRoad_3F", 34, 18);
         g.set_flag("FLAG_SYS_USE_STRENGTH");
+        g.actor.set_facing(Direction::Left); // as above: the walker faces west
         let mut turned_at = 0u32;
         let mut released_at = 0u32;
         for frame in 1..=120 {
@@ -70362,7 +70645,10 @@ mod tests {
     #[test]
     fn a_boulder_bump_is_not_a_wall_bump() {
         // Victory Road 3F: a boulder at (33,18), the player just east of it.
+        // Facing west first: the walker has walked up to it (a press that turns
+        // would spend the turn beat first, M994).
         let mut g = game_on("VictoryRoad_3F", 34, 18);
+        g.actor.set_facing(Direction::Left);
         let (idle, leg, _, _) = facing_frames(Direction::Left);
         g.sfx.clear();
         let mut input = InputState::new();
@@ -70388,6 +70674,7 @@ mod tests {
         // `DoBoulderDust`'s normal sixteen-frame in-place, and no wall cue on
         // the frame the push starts.
         g.set_flag("FLAG_SYS_USE_STRENGTH");
+        g.actor.set_facing(Direction::Left); // as above: the walker faces west
         g.sfx.clear();
         let mut input = InputState::new();
         input.press(GbButton::Left);
@@ -71531,6 +71818,12 @@ impl FireRedGame {
         // Sound events are stamped with this frame — the same clock the debug
         // protocol's traces number their records with (M510).
         self.sfx.frame_tick();
+        // The turn beat's own clock (M994) ticks here, top of the frame: its
+        // frames are a *held movement*'s, so a box or a script does not pause
+        // them (`AnimateSprites` runs the object events' movement every frame,
+        // src/overworld.c:1460) — and the field's own input layer reads the pad
+        // again on the frame the eighth has played out.
+        self.tick_turn_beat();
         // M560: a running `applymovement` advances one frame per frame and
         // takes the buttons away — the ROM's `waitmovement` blocks the script
         // and `lock`/`lockall` freeze the field. The forced player walk is the
@@ -76213,18 +76506,103 @@ impl FireRedGame {
         } else {
             false
         };
+        // The facing as the *field input* sees it: `ProcessPlayerFieldInput`
+        // reads `playerDirection = GetPlayerFacingDirection()` at the frame's
+        // start (src/field_control_avatar.c:200), before `player_step` and so
+        // before the turn beat takes the pad's direction — a press that turns
+        // the player therefore reads no door, board or arrow mat on that frame;
+        // the read lands on the frame after, when the facing is already the
+        // pad's (M994).
+        let facing_at_start = self.actor.facing();
+        // ── M994: the on-foot turn beat ─────────────────────────────────
+        // `CheckMovementInputNotOnBike` (src/field_player_avatar.c:456-473)
+        // dispatches the pad: an empty one is `NOT_MOVING`, a direction the
+        // player does not face is `TURN_DIRECTION` —
+        // `PlayerNotOnBikeTurningInPlace` (:480-483) → `PlayerTurnInPlace`
+        // (:900-903) = `PlayerSetAnimId(GetWalkInPlaceFastMovementAction(dir), 1)`
+        // — and only a walker already *moving* (`:463`'s `runningState !=
+        // MOVING`) takes the pad's direction straight to the walk branch. The
+        // beat is the fast walk-in-place: `InitMoveInPlace(..., 8)`
+        // (src/event_object_movement.c:6209-6231) on `sAnim_GoFast*` =
+        // `FRAME(step, 4), FRAME(still, 4)` (:209-215) — eight frames of
+        // [step ×4][still ×4], the facing taken on the first, no pixel crossed.
+        // Its held movement swallows the whole pad meanwhile
+        // (`TryInterruptObjectEventSpecialAnim`, :146-171: the fast ids
+        // 0x29-0x2C sit outside the `0x21-0x24` band a different direction may
+        // cancel), so a released pad, a new direction and a still-held one all
+        // wait the beat out; the frame after the eighth reads the pad afresh.
+        let pad = Self::held_direction(input);
+        // A wall bump holds the pad by its *action* too — with one exception:
+        // that action may be cancelled by a different direction
+        // (`id > MOVEMENT_ACTION_WALK_FAST_RIGHT` 0x20 and
+        // `id < MOVEMENT_ACTION_WALK_IN_PLACE_NORMAL_DOWN` 0x25), and that band
+        // is exactly the walk-in-place *slow* family (0x21-0x24) the on-foot
+        // collide plays — so on foot a different direction clears the action
+        // and applies at once, while the bike's normal walk-in-place
+        // (0x25-0x28) is outside the band and waits the beat out.
+        if self.bump_frames > 0
+            && !self.bike_riding
+            && pad.is_some_and(|d| d != self.actor.facing())
+        {
+            self.bump_frames = 0;
+        }
+        let bump_locks = self.bump_frames > 0 && self.bump_frames < self.bump_cycle();
+        // This frame draws and swallows as a beat frame while the beat still
+        // owes frames ([`FireRedGame::tick_turn_beat`] has already advanced it
+        // for the frame; the value itself is what
+        // [`FireRedGame::step_frame`] poses).
+        let mut turn_beat_frame = self.turn_beat > 0;
+        // Where the ROM's `player_step` reaches the keypad
+        // (`MovePlayerAvatarUsingKeypadInput`, :188-195): on foot (the rider's
+        // own handler replaces the walk's dispatcher), with no held movement of
+        // the player's own in flight (a step, a bump, a scripted walk, a hop),
+        // the field unlocked, no `preventStep` (the push's in-place) and no
+        // tile forced movement. Every other frame swallows the pad, and the
+        // dispatcher's own state is left as it stands.
+        let pad_live = !self.bike_riding
+            && !airborne
+            && !stop_surfing
+            && self.ledge_hop.is_none()
+            && self.stop_surf.is_none()
+            && self.player_script_dir.is_none()
+            && self.movements.is_empty()
+            && !self.field_controls_locked()
+            && self.player_in_place.is_none()
+            && self.current_push.is_none()
+            && !self.actor.is_moving()
+            && !bump_locks;
+        if pad_live && !turn_beat_frame && self.turn_beat == 0 {
+            match pad {
+                // `direction == DIR_NONE` → NOT_MOVING (:458-461).
+                None => self.walk_moving = false,
+                // `direction != … && runningState != MOVING` → TURN_DIRECTION
+                // (:462-466): the beat, facing the pad from its first frame.
+                Some(d) if d != self.actor.facing() && !self.walk_moving => {
+                    self.actor.set_facing(d);
+                    self.turn_beat = 1;
+                    turn_beat_frame = true;
+                }
+                // The MOVING arm (:467-471): the walk branch — and the collide
+                // it may turn into — take the pad from here.
+                Some(_) => self.walk_moving = true,
+            }
+        }
         // Ledges (M563): `CheckForPlayerAvatarCollision` resolves a held step
         // into a `MB_JUMP_*` tile as `COLLISION_LEDGE_JUMP`, and
         // `PlayerNotOnBikeMoving` answers it with `PlayerJumpLedge(direction)`
         // instead of a walk (src/field_player_avatar.c:478-495, 568-576).
         // Not on the bike: the acro-bike ledge hop is a different path and
-        // stays out (`BikeInputHandler`, src/bike.c:170-210).
+        // stays out (`BikeInputHandler`, src/bike.c:170-210). A turn beat's
+        // frame holds the pad, so the pad direction it took is not a request to
+        // step anywhere yet — the hop answers the frame after the beat, which
+        // is when the walk branch would see it.
         if !airborne
             && !stop_surfing
             && self.stop_surf.is_none()
             && self.movements.is_empty()
             && !self.bike_riding
             && !self.actor.is_moving()
+            && !turn_beat_frame
         {
             if let Some(d) = self
                 .player_script_dir
@@ -76258,35 +76636,20 @@ impl FireRedGame {
         // `DoBoulderDust` locks the field for the push's own 16 frames
         // (`gPlayerAvatar.preventStep = TRUE` + `LockPlayerFieldControls`,
         // src/field_player_avatar.c:1424-1425): the pad is dead while the
-        // player walks in place. A wall bump holds the pad too, by its
-        // *action*: the collide's walk-in-place is a held movement and
-        // `TryInterruptObjectEventSpecialAnim` (:147-172) swallows the input
-        // while one plays — with one exception: the held id must be a single
-        // direction change away from cancelling
-        // (`id > MOVEMENT_ACTION_WALK_FAST_RIGHT` 0x20 and
-        // `id < MOVEMENT_ACTION_WALK_IN_PLACE_NORMAL_DOWN` 0x25), and that band
-        // is exactly the walk-in-place *slow* family (0x21-0x24) the on-foot
-        // collide plays — so on foot a different direction clears the action
-        // and applies at once, while the bike's normal walk-in-place (0x25-0x28)
-        // is outside the band and waits the beat out.
-        let pad = Self::held_direction(input);
-        if self.bump_frames > 0
-            && !self.bike_riding
-            && pad.is_some_and(|d| d != self.actor.facing())
-        {
-            self.bump_frames = 0;
-        }
-        let bump_locks = self.bump_frames > 0 && self.bump_frames < self.bump_cycle();
+        // player walks in place.
         // A scripted `applymovement` walk of the player is a held movement like
         // any other object's (src/script_movement.c:202-226): the pad is
         // swallowed for its frames (`TryInterruptObjectEventSpecialAnim`,
         // src/field_player_avatar.c:147-172 — the walk ids sit outside the
         // interruptible band), and the executor's lerp owns the pixels.
+        // A turn beat swallows it too (`turn_beat_frame`): the fast
+        // walk-in-place is that same kind of held movement.
         let buttons_off = hopping
             || self.field_controls_locked()
             || self.player_in_place.is_some()
             || self.player_script_walk().is_some()
-            || bump_locks;
+            || bump_locks
+            || turn_beat_frame;
         let held = if buttons_off {
             None
         } else {
@@ -76433,13 +76796,17 @@ impl FireRedGame {
         // `TrySetUpWalkIntoSignpostScript` (src/field_control_avatar.c:745):
         // holding a direction the player already faces against a board reads it
         // without an A — and the frame steps nothing (the script takes over).
+        // The reading is the *field-input* layer's, not the step's: it reads
+        // the pad where `player_step` would still be swallowing it (a bump, a
+        // turn beat) — `ProcessPlayerFieldInput` runs ahead of it
+        // (overworld.c:1397-1408) and only wants the player facing the pad.
         let mut bumped_sign = false;
-        if (!buttons_off || bump_locks)
+        if (!buttons_off || bump_locks || turn_beat_frame)
             && !self.field_controls_locked()
             && !forced_step
             && self.dialogue.is_none()
             && self.script_run.is_none()
-            && Self::held_direction(input) == Some(self.actor.facing())
+            && Self::held_direction(input) == Some(facing_at_start)
         {
             if let Some(row) = self.facing_signpost_row() {
                 if let Some(text) = firered_data::text_lines::line(row.text) {
@@ -76503,6 +76870,10 @@ impl FireRedGame {
             // of `player_step` (`TryInterruptObjectEventSpecialAnim`) — but a
             // locked field (`sLockFieldControls`, the push among them) gates
             // `ProcessPlayerFieldInput` itself (overworld.c:1397-1403).
+            // (The pad is passed as it stands, without the frame-start facing
+            // check the ROM's own `playerDirection` comparison makes — the
+            // port has always read a turning press' mat on the press' own
+            // frame, one ahead of the ROM; see docs/regression-m994 §4.)
             self.try_interactive_warp(if self.field_controls_locked() {
                 None
             } else {
