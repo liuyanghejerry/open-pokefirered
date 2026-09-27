@@ -1063,11 +1063,6 @@ SCENE_EXCLUDE = {"intro_pause": [
     (0, 136, 16, 160),  # the corner boy's cell — see PC_BOOT_SCENE's band
 ], PC_MENU_DEPOSIT_SCENE: [
     (0, 136, 16, 160),  # the corner boy's cell — see PC_BOOT_SCENE's band
-], "summary_flip": [
-    # The EXP bar's own band while it slides in: the ROM lands its fill's
-    # right half one frame after the bar's caps (docs/regression-m465), which
-    # the port draws whole — reported, not gated.
-    (150, 126, 240, 138),
 ], "field_page": [
     # The waiting cursor's own cell while the page is parked: the ROM steps
     # its pose every nine frames (`downArrowDelay` counts `CURSOR_DELAY` back
@@ -1189,7 +1184,17 @@ SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_scroll",
                          "intro_nidoran",
                          "intro_handoff",
                          "intro_guide_handoff", "intro_guide_turn",
-                         "field_bump", "field_grass"}
+                         "field_bump", "field_grass", "summary_flip"}
+# `summary_flip`（M465 起在场景表里，**M1003 起在这张表里**）：40 帧逐帧 **0 px**，
+# 连那张 EXP 条的排除带都撤了（原带 (150,126,240,138) 是"M465 量的填充右半晚一帧"，
+# M1003 证明那不是条子自己的相位，而是**条子被压在哪一层下面**）。翻页的四帧差异
+# （f09 25 px、f29 1 px、f30/f31 各 15 px）与 f11 被带子藏住的 379 px 全是同一层账：
+# 真机的 HP/EXP 条**每一片都一直在自己的终点 x 上**（`PokeSum_SetHpExpBarCoordsFullLeft`
+# /`FullRight` 在翻页前就摆好，`ShowOrHide…` 只在翻页的第一个 case 亮一次），
+# 翻页帧看见多少，取决于**上面那页**盖住多少 —— 而端口原来把条子画在滑动层**之上**，
+# 还按帧数逐片"揭示"（k==1 两片、k>=2 九片、k>=3 EXP 整条）。M1003 把条子挪到
+# 滑动层**之下**、两串一律画满，f09 的 25 px 与 f11 的 379 px 一次收掉；剩下两处
+# 是滑动层自己在窗口区的那一列（见 docs/regression-m1003）。
 # `field_bump`（M999）在这张表里：它是本仓库第一张给 M998 的"撞墙踏步腿跨 beat
 # 携带"上像素门控的场景，73 帧逐帧 **0 px**（同一份驱动重跑、换 settle 值都逐字节
 # 一致，见 docs/regression-m999 §2/§3）。它的窗口里同时有：转向 beat 的
