@@ -78,6 +78,33 @@ pub const DUST_PALETTE: [[u8; 3]; 16] = [
     [0, 0, 0],
 ];
 
+/// The tall grass rustle (`FldEff_TallGrass`,
+/// src/field_effect_helpers.c:262-289): `sPicTable_TallGrass`'s five
+/// 2x2-tile pictures (16x16 px, 0x80 bytes each), the animation
+/// `FRAME(1,10) FRAME(2,10) FRAME(3,10) FRAME(4,10) FRAME(0,10) END`.
+pub const TALL_GRASS_GFX: &[u8] = include_bytes!("../../../assets/field_effects/tall_grass.bin");
+
+/// Its palette (`gFieldEffectObjectPalette1`,
+/// graphics/field_effects/palettes/general_1.pal — the shared tag 4101).
+pub const TALL_GRASS_PALETTE: [[u8; 3]; 16] = [
+    [255, 0, 239],
+    [189, 255, 140],
+    [132, 214, 99],
+    [57, 140, 49],
+    [57, 82, 0],
+    [49, 66, 0],
+    [99, 173, 239],
+    [99, 173, 198],
+    [140, 206, 247],
+    [148, 231, 255],
+    [0, 0, 0],
+    [0, 0, 0],
+    [165, 231, 198],
+    [115, 206, 165],
+    [66, 181, 140],
+    [24, 165, 107],
+];
+
 /// The field move's "show mon" streaks (`sFieldMoveStreaksOutdoors_Gfx`,
 /// src/field_effect.c:73): a 32x32 pattern sheet, 16 4bpp tiles.
 pub const STREAKS_GFX: &[u8] = include_bytes!("../../../assets/field_effects/field_move_streaks.bin");
