@@ -60,15 +60,27 @@ Scenes (stable, NPC-free):
   battle_turn  one battle *turn*, one frame at a time (M1009): the Oak's-lab
       rival battle (the first battle the story plays) is driven FIGHT → the
       first move (SCRATCH) on both sides and scanned/shot a frame at a time
-      across the whole turn. The measurement's answer is that the two engines'
-      turn *replays* do not line up frame for frame at all (the port paints a
-      turn line whole where the ROM types it at `per_char`, holds each beat a
-      flat 60 frames where the ROM's beats are the script's own, and has no
-      first-battle Oak tutorial page — and the two rng streams are not in
-      phase, so this turn's damage is 5 on the ROM and 4 here), so the scene
-      gates the part that *is* aligned: the strike's own animation, from the
-      frame its first pixels land on through its last — 20 frames, each one
-      byte-identical (docs/regression-m1009).
+      across the whole turn. The scene gates the part that *is* aligned: the
+      strike's own animation, from the frame its first pixels land on through
+      its last — 20 frames, each one byte-identical (docs/regression-m1009).
+      M1014 made the turn's message lines type out (the box's first character
+      lands with the line the way the ROM's does), gave each step the script's
+      own beat in place of the flat 60-frame hold and delayed the animation to
+      after the line, which left this window untouched (both sides carry the
+      whole line by then).
+  battle_oak_page  the first battle's Oak tutorial page (M1014):
+      `gText_InflictingDamageIsKey`'s first 40 frames — the frame the field
+      window swaps in with the line's first character, and the nine that follow
+      at one beat a character. `PrintOakText_InflictingDamageIsKey` (src/
+      battle_controller_oak_old_man.c:719) hangs off the *foe's* own healthbar
+      beat (`CompleteOnHealthbarDone`, src/battle_controller_opponent.c:298-311),
+      and the port had no such page at all: it now runs the same state machine
+      (dark stage → window swap → printer → press → fade back). The two sides
+      reach the page at different absolute frames — everything before it is the
+      turn's typing, animation and bar, which M1009 measured to be out of
+      phase — so the window is anchored on the page's *own* first frame
+      (`battle.oak_page.t == 35`, the ROM's f224). All 40 frames are
+      byte-identical.
   menu_start  the START menu paged open on the bedroom savestate (both sides
       press START once). The ROM's frame is the blue standard window scrolled
       to BAG with the bag description in the message box; ours is still the
@@ -459,7 +471,7 @@ PC_SELECT_A_PRESSES = 2
 # (`Std_MsgboxDefault`: `message` + `waitmessage` + `waitbuttonpress`).  One
 # press deep, so its ROM drive is the walk (with the pose wait) and a single A.
 PC_BOOT_SCENE = "pc_boot_message"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_pause", "intro_handoff", "intro_nidoran", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_throw", "battle_turn", "battle_transition", "battle_transition_trainer", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_scroll", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_pause", "intro_handoff", "intro_nidoran", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_throw", "battle_turn", "battle_oak_page", "battle_transition", "battle_transition_trainer", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_scroll", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution", "field_grass", "field_bump", "field_npc_rank"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -884,6 +896,29 @@ SCENE_TURN_ROM_WAIT = 115
 # （动画第一张画了东西的画面 —— 见上面那条"为什么从第 5 帧起"）。
 SCENE_TURN_ANIM_FRAME = 5
 SCENE_TURN_LABEL = "Move_SCRATCH"
+# M1014 的大木教程页场景（`battle_oak_page`）：第一场战斗里那页
+# `gText_InflictingDamageIsKey`（"OAK: Inflicting damage on the foe / is the key
+# to any battle."）的**前 40 帧** —— 换窗那一帧 + 前十个字的打字机。
+#
+# 为什么锚在"换窗那一帧"上：这一页的两侧在同一场、同一回合、同一招下**都在**
+# 敌箱血条落位之后才出来（`PrintOakText_InflictingDamageIsKey`，
+# src/battle_controller_oak_old_man.c:719，由 `CompleteOnHealthbarDone` 挂在
+# **敌箱血条落位**那一拍上，src/battle_controller_opponent.c:298-311），可是它
+# 之前那一串拍（打字、招式动画、血条下滑）两侧的长度不同（那正是 M1009 量出来的
+# 账）。所以窗口开在这一页**自己的第一张画**上：ROM 侧 = 选招那一拍之后的第 224
+# 帧（`SCENE_OAK_ROM_WAIT`，`/tmp/m1014/analysis/rom_oak_typing.txt`：那一帧上
+# 场地窗换上来、第一个字 "O" 一起落），端口侧 = 页面的 `t == OAK_PAGE_SWAP`
+# （`battle.oak_page.t`，`/tmp/m1014/analysis/port_oak_typing.txt`）。
+#
+# 窗口内的 40 帧两侧都是"这一页自己的"节奏：打字机每字 4 帧（MID），换行多 3 帧
+# （`glyphs_revealed` 的同一把尺），所以能逐帧 0 px。窗口**收在**第一个字之后的
+# 第 40 帧：再往后 ROM 会在这一页打完时画出等待按键的红箭头（量到：最后一个字
+# f455，箭头 f460 起，9 帧一相），端口这一版还没画它（§5 的遗留），窗口把它让过去。
+SCENE_OAK_FRAMES = 40
+SCENE_OAK_ROM_WAIT = 224
+SCENE_OAK_PAGE = ["OAK: Inflicting damage on the foe", "is the key to any battle."]
+# 端口侧的锚：`battle.oak_page.t == 35`（`OAK_PAGE_SWAP`）那一帧 = 换窗 + 第一个字。
+SCENE_OAK_PAGE_T = 35
 # M901's hand-off scene: the frames from the press that leaves the Pikachu
 # section through the Oak speech's first message. Both sides put frame 0 on the
 # same event — the *press frame*, the one the game's own input read sees the
@@ -1400,8 +1435,9 @@ SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page", "field_scroll",
                    "intro_pause", "intro_nidoran",
                    "intro_handoff", "intro_guide_handoff", "intro_guide_turn",
                    "field_grass", "field_bump", "field_npc_rank",
-                   "battle_throw", "battle_turn", "battle_transition",
-                   "battle_transition_slice", "battle_transition_trainer"}
+                   "battle_throw", "battle_turn", "battle_oak_page",
+                   "battle_transition", "battle_transition_slice",
+                   "battle_transition_trainer"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
 # …and the sequence scenes with a window of their own (`field_box`'s arrival
@@ -1425,6 +1461,7 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
                     "field_npc_rank": SCENE_NPC_RANK_FRAMES,
                     "battle_throw": SCENE_THROW_FRAMES,
                     "battle_turn": SCENE_TURN_FRAMES,
+                    "battle_oak_page": SCENE_OAK_FRAMES,
                     "battle_transition": SCENE_TRANS_FRAMES,
                     "battle_transition_slice": SCENE_TRANS_SLICE_FRAMES,
                     "battle_transition_trainer": SCENE_TRAINER_TRANS_FRAMES}
@@ -1477,7 +1514,7 @@ SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_scroll",
                          "intro_guide_handoff", "intro_guide_turn",
                          "field_bump", "field_grass", "summary_flip",
                          "field_npc_rank", "battle_throw", "battle_turn",
-                         "battle_transition"}
+                         "battle_oak_page", "battle_transition"}
 # `summary_flip`（M465 起在场景表里，**M1003 起在这张表里**）：40 帧逐帧 **0 px**，
 # 连那张 EXP 条的排除带都撤了（原带 (150,126,240,138) 是"M465 量的填充右半晚一帧"，
 # M1003 证明那不是条子自己的相位，而是**条子被压在哪一层下面**）。翻页的四帧差异
@@ -2814,6 +2851,31 @@ def rom_battle_turn_scene_lines(state, shots):
     ]
 
 
+def rom_battle_oak_page_scene_lines(state, shots):
+    """M1014：第一场战斗的大木教程页（`gText_InflictingDamageIsKey`）的前 40 帧。
+
+    驱动与 `rom_battle_turn_scene_lines` 完全同一条（39 个 A 拍 → 行动菜单 → A 开
+    招式表 → `hold A 4` 选 SCRATCH），之后 `wait SCENE_OAK_ROM_WAIT`(224) —— 那一
+    帧上场地窗换上来、这页的第一个字 "O" 一起落（`/tmp/m1014/analysis/
+    rom_oak_typing.txt`：f224 = 换窗 + 第 1 个字，f228 = 第 2 个……每字 4 帧、
+    换行多 3 帧）。窗口 40 帧收在第一个字之后第 40 帧 —— ROM 的等待箭头（f460 起）
+    与端口这一版还没画它的那一段都在窗口之外。"""
+    return [
+        "load " + str(state),
+        "wait 30",
+        "hold DOWN 32", "wait 30",
+        "hold LEFT 64", "wait 30",
+        "hold DOWN 16", "wait 90",
+        *[x for _ in range(39) for x in ("hold A 4", "wait 84")],
+        "wait 60",
+        "hold A 4", "wait 90",      # FIGHT -> the move list
+        "hold A 4",                 # pick the first move (SCRATCH)
+        f"wait {SCENE_OAK_ROM_WAIT}",
+        *["shot " + str(shots / f"rom_battle_oak_page_f{i:02d}.png")
+          for i in range(SCENE_OAK_FRAMES)],
+    ]
+
+
 def rom_battle_transition_scene_lines(state, shots):
     """M1006：1 号道路这次野生遇敌的**整条切换**，一帧一张 shot。
 
@@ -4073,6 +4135,13 @@ def rom_scene(work, shots, scene, mgba):
             work / "states" / "battle_oaks_lab_rival.ss1", shots),
             f"rom_{scene}", mgba)
         png = shots / "rom_battle_turn_f00.png"
+    elif scene == "battle_oak_page":
+        # M1014：第一场战斗的大木教程页（`gText_InflictingDamageIsKey`）的前
+        # 40 帧，同一张 `battle_oaks_lab_rival.ss1`。
+        run_rom_script(work, rom_battle_oak_page_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", shots),
+            f"rom_{scene}", mgba)
+        png = shots / "rom_battle_oak_page_f00.png"
     elif scene == "battle_transition":
         # The same savestate as `field_grass`: Route 1's grass at (12,7).
         run_rom_script(work, rom_battle_transition_scene_lines(
@@ -7143,6 +7212,45 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             pngs["battle_turn"] = pngs["battle_turn_f00"]
         finally:
             g20.close()
+    if "battle_oak_page" in scenes:
+        # M1014：第一场战斗的**大木教程页**（`gText_InflictingDamageIsKey`）的前
+        # 40 帧。自己的 server：一场新对战（与 `battle_turn` 同一条注入 + walk-on
+        # 行走），到行动菜单后 FIGHT → 第一招 SCRATCH。锚是**这一页自己的第一张
+        # 画**：端口的 `battle.oak_page.t == SCENE_OAK_PAGE_T`（35 = 换窗那一帧，
+        # ROM 的第 224 帧）—— 那一帧上场地窗立起来、第一个字一起落，两侧的字数
+        # 都必须正好是 1（下面那条 require 就是它）。窗口 40 帧就是这一页自己的
+        # 打字机（每字 4 帧、换行多 3 帧），末尾那条结构断言钉住第 40 帧上的 10 个字。
+        g21 = Game(save_path=work / "ours-battle_oak_page.json")
+        try:
+            rust_enter_rival_battle(g21, shots, pngs, False)
+            g21.tap("a")             # FIGHT
+            g21.step(81)             # the ROM's own 94-frame list gap
+            require(((g21.st() or {}).get("battle") or {}).get("phase") == "moves",
+                    "battle_oak_page: the move list never opened")
+            g21.d.drive(["a"], frames=1)     # pick SCRATCH
+            for _ in range(900):
+                page = ((g21.st().get("battle") or {}).get("oak_page")) or {}
+                if page.get("t") == SCENE_OAK_PAGE_T:
+                    break
+                g21.d.step(1)
+            else:
+                raise AssertionError("battle_oak_page: the page never swapped in")
+            require(page.get("window") is True and page.get("revealed") == 1,
+                    "battle_oak_page: the swap frame should carry the window and "
+                    f"the page's first character, got {page}")
+            for i in range(SCENE_OAK_FRAMES):
+                png = shots / f"ours_battle_oak_page_f{i:02d}.png"
+                g21.cmd(cmd="capture_frame", path=str(png))
+                pngs[f"battle_oak_page_f{i:02d}"] = png
+                if i + 1 < SCENE_OAK_FRAMES:
+                    g21.d.step(1)
+            page = ((g21.st().get("battle") or {}).get("oak_page")) or {}
+            require(page.get("revealed") == 10,
+                    "battle_oak_page end: ten characters should be up, got "
+                    f"{page}")
+            pngs["battle_oak_page"] = pngs["battle_oak_page_f00"]
+        finally:
+            g21.close()
     if "battle_move_anim_growl" in scenes:
         # Its own fresh battle: the ROM scene loads the savestate (the action
         # menu at full HP), so the port must start the same turn rather than
@@ -7526,6 +7634,7 @@ def main():
     #                    leave the extra mon behind for the scenes after it).
     # Each gets its own server/save.
     own_run = [sc for sc in ("battle_intro", "battle_typing", "battle_turn",
+                         "battle_oak_page",
                              "battle_transition_trainer", "mail_read_text",
                              "double_battle",
                              "field_dialogue", "field_sign", "field_furniture",

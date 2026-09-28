@@ -11351,7 +11351,16 @@ impl PrizeMenu {
                     .map(|m| m.level)
                     .unwrap_or(5);
                 game.coins -= coins;
-                let mut mon = firered_data::Mon::new(&game.pokedex, &key, level, &["TACKLE"]);
+                // The prize counters are `givemon VAR_TEMP_1, <level>` scripts
+                // (`data/maps/CeladonCity_GameCorner_PrizeRoom/scripts.inc:124`,
+                // ABRA 9 / CLEFAIRY 8 / DRATINI 18 / SCYTHER 25 / PORYGON 26),
+                // so the mon arrives through `ScriptGiveMon`'s own `CreateMon`
+                // — the level's initial moveset (TELEPORT for the L9 ABRA),
+                // not a placeholder TACKLE.
+                let growth = firered_data::Growth::load();
+                let moves = growth.initial_moveset_at_level(&key, level);
+                let mut mon =
+                    firered_data::Mon::new(&game.pokedex, &key, level, &moves);
                 game.roll_gift_personality(&mut mon);
                 game.party.push(mon);
                 // `Text_PlayerObtainedTheMon`: "{PLAYER} obtained\nthe {MON}!"
@@ -14858,6 +14867,17 @@ money: 3000,
                     "frame": a.frame,
                     "terrain_x": a.terrain_x(),
                 })),
+                // The resolving beat's own clock and the step's length (M1014):
+                // the old fixed 60-frame hold is gone, so a driver that wants the
+                // beat's end reads these instead of counting frames.
+                "beat": { "t": b.debug_beat().0, "len": b.debug_beat().1 },
+                // The first battle's Oak page while it owns the frame (M1014):
+                // its clock (`t`, 0 = the foe's HP bar landing), whether the
+                // window has swapped in, how many characters of its line are up
+                // and whether the line has finished printing.
+                "oak_page": b.debug_oak_page().map(|(t, win, revealed, typed)| json!({
+                    "t": t, "window": win, "revealed": revealed, "typed": typed,
+                })),
                 // The message box's current page (the battle's own text), so a
                 // scene can see *when* it is up relative to the animation
                 // (docs/regression-m685).  While the item's party screen is up
@@ -15398,8 +15418,9 @@ money: 3000,
         Ok(())
     }
 
-    /// Debug give-mon: builds with the species' last four level-up moves
-    /// at `level` (LevelUpLearnset table order) when moves are omitted.
+    /// Debug give-mon: builds with the species' initial moveset at `level`
+    /// (`GiveBoxMonInitialMoveset`'s own rule, src/pokemon.c:2265) when moves
+    /// are omitted.
     #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
     pub(crate) fn debug_give_pokemon(
         &mut self,
@@ -15415,14 +15436,15 @@ money: 3000,
         let owned: Vec<String> = match moves {
             Some(m) => m,
             None => {
+                // The same rule a freshly created mon follows: the level's
+                // *initial* moveset (`GiveBoxMonInitialMoveset`,
+                // src/pokemon.c:2265), not the learnset's last four raw rows.
                 let growth = firered_data::Growth::load();
-                let learned: Vec<String> = growth
-                    .moves_at_level(species, level)
+                growth
+                    .initial_moveset_at_level(species, level)
                     .into_iter()
                     .map(String::from)
-                    .collect();
-                let start = learned.len().saturating_sub(4);
-                learned[start..].to_vec()
+                    .collect()
             }
         };
         if owned.is_empty() {
@@ -22858,8 +22880,16 @@ money: 3000,
         }
         let level: u8 = args.get(1).and_then(|a| a.parse().ok()).unwrap_or(5);
         let item = args.get(2).map(|a| self.item_token(a)).unwrap_or_default();
+        // `ScriptGiveMon` (`src/script_pokemon_util.c:48-50`) is a plain
+        // `CreateMon(mon, species, level, 32, 0, 0, OT_ID_PLAYER_ID, 0)`, so a
+        // gift's moves are `CreateBoxMon`'s own `GiveBoxMonInitialMoveset`
+        // (src/pokemon.c:1861, :2265): the *initial* set for that level, not the
+        // whole learnset. Handing `Mon::new` every row instead put the mon's
+        // first four learnset rows in its battle slots (what the EEVEE ball's
+        // L25 gift used to get: TACKLE/TAIL WHIP/HELPING HAND/SAND ATTACK,
+        // where the ROM has HELPING HAND/SAND ATTACK/GROWL/QUICK ATTACK).
         let growth = firered_data::Growth::load();
-        let moves = growth.moves_at_level(&species, level);
+        let moves = growth.initial_moveset_at_level(&species, level);
         let mut mon = firered_data::Mon::new(&self.pokedex, &species, level, &moves);
         self.stamp_mon_origin(&mut mon);
         if item != "NONE" && !item.is_empty() {
@@ -26037,14 +26067,19 @@ money: 3000,
     /// partner's mon from the trade table into the port's trade slot
     /// (`gEnemyParty[0]` in the ROM — the scene's own staging ground). The
     /// level follows the mon being offered; IVs, the ability slot, OT
-    /// name/id, held item, nickname and personality are the table's.
+    /// name/id, held item, nickname and personality are the table's. The
+    /// moves are `CreateMon`'s own (the internal's first line,
+    /// `src/trade_scene.c:2464`, is the only thing that touches them): the
+    /// table never lists any, so `GiveBoxMonInitialMoveset` decides —
+    /// `MEDITATE/DOUBLE_SLAP/LIGHT SCREEN/REFLECT` for a MR. MIME traded at
+    /// L20, not the learnset's first four.
     fn create_in_game_trade_mon(&mut self, id: u16, slot: usize) {
         let Some(trade) = firered_data::ingame_trades::TradeDb::load().get(id).cloned() else {
             return;
         };
         let level = self.party.get(slot).map(|m| m.level).unwrap_or(5);
         let growth = firered_data::Growth::load();
-        let moves = growth.moves_at_level(&trade.species, level);
+        let moves = growth.initial_moveset_at_level(&trade.species, level);
         let mut mon =
             firered_data::Mon::new(&self.pokedex, &trade.species, level, &moves);
         let mut ivs = [0u8; 6];
@@ -30754,8 +30789,13 @@ money: 3000,
     }
 
     /// CreateRoamerMonInstance: rebuild the roaming mon with its stored
-    /// personality / IVs / HP / status (latest four level-up moves, like
-    /// CreateMon).
+    /// personality / IVs / HP / status. Its moves come from
+    /// `CreateMonWithIVsPersonality` → `CreateMon` → `CreateBoxMon`'s
+    /// `GiveBoxMonInitialMoveset` (src/roamer.c:206-211, src/pokemon.c:1861), the
+    /// same rule every other freshly created mon follows — for the three
+    /// beasts at `ROAMER_LEVEL` that is the learnset's last four rows anyway
+    /// (each table lists six rows by L50 and none of them repeats), so the
+    /// helper only makes the rule uniform.
     fn build_roamer_mon(
         dex: &firered_data::Pokedex,
         species: &str,
@@ -30765,9 +30805,15 @@ money: 3000,
         personality: Option<u32>,
     ) -> firered_data::Mon {
         let growth = firered_data::Growth::load();
-        let learned = growth.moves_at_level(species, firered_data::roamer::ROAMER_LEVEL);
-        let tail: Vec<&str> = learned.iter().rev().take(4).rev().copied().collect();
-        let mut mon = firered_data::Mon::new_with_ivs(dex, species, firered_data::roamer::ROAMER_LEVEL, &tail, ivs);
+        let learned: Vec<&str> =
+            growth.initial_moveset_at_level(species, firered_data::roamer::ROAMER_LEVEL);
+        let mut mon = firered_data::Mon::new_with_ivs(
+            dex,
+            species,
+            firered_data::roamer::ROAMER_LEVEL,
+            &learned,
+            ivs,
+        );
         if let Some(p) = personality {
             mon.apply_personality(p, dex);
         }
@@ -36659,6 +36705,51 @@ mod tests {
         assert_eq!(given.met_place, "PALLET TOWN");
     }
 
+    /// M1013：debug 面 `give_pokemon` 省掉 `moves` 时的那条路径也走
+    /// `GiveBoxMonInitialMoveset`（src/pokemon.c:2265）—— 以前是学招表的尾四条。
+    /// 三个真机量到的样本直接断言（KAKUNA L9 / RATICATE L27 见
+    /// docs/regression-m1011 §1.2，EEVEE L25 见 docs/regression-m1013 §1），
+    /// 外加拿手那条不变：调用者给了 `moves` 就用调用者的。
+    #[test]
+    fn debug_give_pokemon_uses_the_initial_moveset() {
+        let mut g = game_on("PalletTown", 8, 9);
+        for (species, level, want) in [
+            ("KAKUNA", 9u8, &["HARDEN"][..]),
+            (
+                "EEVEE",
+                25,
+                &["HELPING_HAND", "SAND_ATTACK", "GROWL", "QUICK_ATTACK"][..],
+            ),
+            (
+                "RATICATE",
+                27,
+                &["TAIL_WHIP", "QUICK_ATTACK", "HYPER_FANG", "SCARY_FACE"][..],
+            ),
+        ] {
+            g.debug_give_pokemon(species, level, None, None, Default::default())
+                .expect("handed out");
+            let mon = g.party.last().unwrap();
+            assert_eq!(
+                mon.moves.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
+                want,
+                "{species} L{level}"
+            );
+        }
+        g.debug_give_pokemon(
+            "KAKUNA",
+            9,
+            Some(vec!["TACKLE".to_string()]),
+            None,
+            Default::default(),
+        )
+        .expect("handed out");
+        assert_eq!(
+            g.party.last().unwrap().moves.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
+            ["TACKLE"],
+            "an explicit list is still the harness's own"
+        );
+    }
+
     #[test]
     fn same_seed_same_encounter_sequence() {
         // Determinism: two games with equal seeds produce equal outcomes.
@@ -36767,15 +36858,7 @@ mod tests {
     /// ends and the overworld resumes.
     fn run_battle_to_completion(g: &mut FireRedGame) {
         let mut input = InputState::new();
-        for i in 0..2000 {
-            if i % 250 == 0 {
-                if let Some(b) = g.battle.as_ref() {
-                    eprintln!(
-                        "frame {i}: over={} enemy={}/{} player={}/{}",
-                        b.is_over(), b.enemy.hp, b.enemy.max_hp, b.player.hp, b.player.max_hp
-                    );
-                }
-            }
+        for i in 0..8000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -36783,7 +36866,7 @@ mod tests {
             if g.battle.is_none() {
                 return;
             }
-            if i % 50 == 0 {
+            if i % 250 == 0 {
                 if let Some(b) = &g.battle {
                     eprintln!(
                         "frame {i}: over={} enemy={}/{} player={}/{}",
@@ -36792,7 +36875,7 @@ mod tests {
                 }
             }
         }
-        panic!("battle did not finish within 2000 frames");
+        panic!("battle did not finish within 8000 frames");
     }
 
     #[test]
@@ -39003,7 +39086,9 @@ mod tests {
             battle_bag_use(g, "POKE_BALL");
             let mut asked = false;
             let mut page = false;
-            for _ in 0..900 {
+            // 3600: the ball's own choreography plus the chain's lines, each of
+            // which holds the script's `B_WAIT_TIME_LONG` (M1014).
+            for _ in 0..3600 {
                 if g.battle.is_none() {
                     break;
                 }
@@ -39716,7 +39801,7 @@ mod tests {
             b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -39755,7 +39840,7 @@ mod tests {
             b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -40188,7 +40273,7 @@ mod tests {
             b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -40237,7 +40322,7 @@ mod tests {
             b.player.speed = 60;
             b.debug_weaken_enemies(1);
         }
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -40266,7 +40351,7 @@ mod tests {
             b.player.speed = 60;
             b.debug_weaken_enemies(1);
         }
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -40964,7 +41049,7 @@ mod tests {
             b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -44613,7 +44698,7 @@ mod tests {
             b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
-        for _ in 0..4000 {
+        for _ in 0..16000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -44650,7 +44735,7 @@ mod tests {
         let mut input = InputState::new();
         g.teleport(30, 7);
         step(&mut g, GbButton::Up, STEP); // onto (30,6)
-        for _ in 0..900 {
+        for _ in 0..3600 {
             if g.battle.is_some() {
                 break;
             }
@@ -44671,7 +44756,7 @@ mod tests {
             b.player.speed = 70;
             b.debug_weaken_enemies(1);
         }
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -47807,6 +47892,96 @@ mod tests {
         );
     }
 
+    /// M1013：三条交换怪的真机配招，逐条从各自的 trader 脚本走一遍
+    /// （`tools/mgba/initial_moveset_paths_probe.lua` 读的是 ROM 自己建的那只
+    /// `gEnemyParty[0]`，docs/regression-m1013 §1）。`CreateInGameTradePokemon`
+    /// 的 `CreateMon`（src/trade_scene.c:2465）从不写招式，所以答案就是
+    /// `GiveBoxMonInitialMoveset`：既有"满四挤掉最早"（MR. MIME L20 丢了
+    /// BARRIER/CONFUSION/SUBSTITUTE），也有"已会就跳过"（JYNX 的
+    /// LOVELY KISS / POWDER SNOW 各出现两次、ELECTRODE 的 SCREECH /
+    /// SONIC BOOM 各两次，都只占一个槽）。
+    #[test]
+    fn every_ingame_trade_mon_carries_the_roms_initial_moveset() {
+        let dex = firered_data::Pokedex::load();
+        let growth = firered_data::Growth::load();
+        // (map, player tile, trader script, asked-for species + level, the mon
+        // it sends over, the ROM's measured moves with their PP)
+        let cases: [(&str, (i32, i32), &str, &str, u8, &str, [(&str, u8); 4]); 3] = [
+            (
+                "Route2_House",
+                (7, 3),
+                "Route2_House_EventScript_Reyley",
+                "ABRA",
+                20,
+                "MR_MIME",
+                [("MEDITATE", 40), ("DOUBLE_SLAP", 10), ("LIGHT_SCREEN", 30), ("REFLECT", 20)],
+            ),
+            (
+                "CeruleanCity_House3",
+                (2, 3),
+                "CeruleanCity_House3_EventScript_Dontae",
+                "POLIWHIRL",
+                20,
+                "JYNX",
+                [("POUND", 35), ("LICK", 30), ("LOVELY_KISS", 10), ("POWDER_SNOW", 25)],
+            ),
+            (
+                "CinnabarIsland_PokemonLab_Lounge",
+                (4, 7),
+                "CinnabarIsland_PokemonLab_Lounge_EventScript_Clifton",
+                "RAICHU",
+                21,
+                "ELECTRODE",
+                [("TACKLE", 35), ("SCREECH", 40), ("SONIC_BOOM", 20), ("SPARK", 20)],
+            ),
+        ];
+        for (map, (x, y), label, asked, level, sent, want) in cases {
+            let mut g = game_on(map, x, y);
+            // The offered mon is the lead, so the party page's slot 0 is it.
+            let offered = growth.initial_moveset_at_level(asked, level);
+            g.party[0] = firered_data::Mon::new(&dex, asked, level, &offered);
+            g.script_run = Some(ScriptRun {
+                label: label.to_string(),
+                owner: None,
+                frames: vec![(label.to_string(), 0)],
+                last_trainer: None,
+                wait: ScriptWait::None,
+                delay: 0,
+            });
+            // The ask box ("Do you have a {asked}…?") is a YES/NO.
+            until_choice(&mut g);
+            press(&mut g, GbButton::A); // YES
+            for _ in 0..40 {
+                if g.menu.is_some() {
+                    break;
+                }
+                idle_frames(&mut g, 2);
+            }
+            assert!(g.menu.is_some(), "{map}: the party page is up");
+            pump_menu_entry(&mut g);
+            press(&mut g, GbButton::A); // the offered mon
+            // `CreateInGameTradePokemon` runs when the page closes; the scene
+            // then plays out and `finish_in_game_trade` swaps the slot.
+            for _ in 0..900 {
+                if g.party[0].species == sent {
+                    break;
+                }
+                idle_frames(&mut g, 1);
+            }
+            assert_eq!(g.party[0].species, sent, "{map}: {sent} arrived");
+            assert_eq!(
+                g.party[0]
+                    .moves
+                    .iter()
+                    .map(|(n, pp)| (n.as_str(), *pp))
+                    .collect::<Vec<_>>(),
+                want,
+                "{map}: {sent} L{}'s measured moveset",
+                g.party[0].level
+            );
+        }
+    }
+
     /// M576：`GetBattleOutcome` 三档，走真正的脚本 —— Power Plant 的
     /// ELECTRODE（`setwildbattle` + `dowildbattle` + `specialvar
     /// VAR_RESULT, GetBattleOutcome` + 三个 `goto_if_eq`）：打赢 / 逃跑 /
@@ -48222,6 +48397,30 @@ mod tests {
         assert_eq!(g.party.len(), before + 1, "the Eevee joined the party");
         assert_eq!(g.party.last().unwrap().species, "EEVEE");
         assert_eq!(g.party.last().unwrap().level, 25, "`givemon SPECIES_EEVEE, 25`");
+        // `ScriptGiveMon`'s own `CreateMon` (src/script_pokemon_util.c:48-50)
+        // leaves the moves to `GiveBoxMonInitialMoveset`, and this is the ROM's
+        // answer for EEVEE L25 read out of `gPlayerParty`
+        // (`tools/mgba/initial_moveset_paths_probe.lua`, M1013 §1: HELPING HAND
+        // 20 / SAND ATTACK 15 / GROWL 40 / QUICK ATTACK 30) — the learnset's
+        // last four *distinct* rows, not the first four a whole-table build
+        // would show.
+        let moves: Vec<(&str, u8)> = g
+            .party
+            .last()
+            .unwrap()
+            .moves
+            .iter()
+            .map(|(n, pp)| (n.as_str(), *pp))
+            .collect();
+        assert_eq!(
+            moves,
+            [
+                ("HELPING_HAND", 20),
+                ("SAND_ATTACK", 15),
+                ("GROWL", 40),
+                ("QUICK_ATTACK", 30)
+            ]
+        );
         assert!(g.dex_caught.iter().any(|s| s == "EEVEE"), "dex registered");
         // Party full: it lands in the PC box instead, and the box vars follow.
         let mut g = game_on("CeladonCity_Condominiums_RoofRoom", 5, 6);
@@ -49065,7 +49264,7 @@ mod tests {
             b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -49130,7 +49329,7 @@ mod tests {
             b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -49470,7 +49669,7 @@ mod tests {
             b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -49533,7 +49732,7 @@ mod tests {
         let mut input = InputState::new();
         g.vars.set("VAR_MAP_SCENE_ROUTE22", 1);
         step(&mut g, GbButton::Up, STEP); // onto the (33,6) row
-        for _ in 0..600 {
+        for _ in 0..2400 {
             if g.battle.is_some() {
                 break;
             }
@@ -49549,7 +49748,7 @@ mod tests {
             b.player.sp_atk = 50;
             b.debug_weaken_enemies(1);
         }
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -49584,7 +49783,7 @@ mod tests {
             b.player.speed = 120;
             b.debug_weaken_enemies(1);
         }
-        for _ in 0..12000 {
+        for _ in 0..48000 {
             input.begin_frame();
             input.press(GbButton::A);
             g2.update(&input);
@@ -49621,7 +49820,7 @@ mod tests {
         let mut input = InputState::new();
         g.teleport(2, 6);
         step(&mut g, GbButton::Up, STEP); // onto (2,5)
-        for _ in 0..900 {
+        for _ in 0..3600 {
             if g.battle.is_some() {
                 break;
             }
@@ -49638,7 +49837,7 @@ mod tests {
             b.player.speed = 120;
             b.debug_weaken_enemies(1);
         }
-        for _ in 0..12000 {
+        for _ in 0..48000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -49686,7 +49885,7 @@ mod tests {
         // His own rows at (5,15)/(6,15) (M783): the turn, `delay 25` and his
         // intro box come before the battle.
         step(&mut g, GbButton::Up, STEP); // onto (6,15)
-        for _ in 0..900 {
+        for _ in 0..3600 {
             if g.battle.is_some() {
                 break;
             }
@@ -49703,7 +49902,7 @@ mod tests {
             b.player.speed = 130;
             b.debug_weaken_enemies(1);
         }
-        for _ in 0..12000 {
+        for _ in 0..48000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -49859,7 +50058,7 @@ mod tests {
             b.player.speed = 130;
             b.debug_weaken_enemies(1);
         }
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -49921,7 +50120,7 @@ mod tests {
             b.player.speed = 130;
         }
         let mut input = InputState::new();
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g2.update(&input);
@@ -49985,7 +50184,7 @@ mod tests {
             b.player.moves = vec![("HYDRO_PUMP".to_string(), 15)];
             b.debug_weaken_enemies(1);
         }
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -53112,7 +53311,7 @@ mod tests {
             b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
-        for _ in 0..4000 {
+        for _ in 0..16000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -56804,7 +57003,7 @@ mod tests {
             b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -56873,7 +57072,7 @@ mod tests {
             b.player.moves = vec![("HYDRO_PUMP".to_string(), 15)];
             b.debug_weaken_enemies(1);
         }
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -56907,7 +57106,7 @@ mod tests {
             // 2 PP worth of headroom for PRESSURE (each enemy move costs 2).
             b.player.moves = vec![("HYDRO_PUMP".to_string(), 15)];
         }
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input2.begin_frame();
             input2.press(GbButton::A);
             g2.update(&input2);
@@ -57560,7 +57759,7 @@ mod tests {
             b.player.moves = vec![("HYDRO_PUMP".to_string(), 15)];
             b.debug_weaken_enemies(1);
         }
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -57596,7 +57795,7 @@ mod tests {
             // 2 PP worth of headroom for PRESSURE (each enemy move costs 2).
             b.player.moves = vec![("HYDRO_PUMP".to_string(), 15)];
         }
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input2.begin_frame();
             input2.press(GbButton::A);
             g2.update(&input2);
@@ -57636,7 +57835,7 @@ mod tests {
             b.player.moves = vec![("HYDRO_PUMP".to_string(), 15)];
             b.debug_weaken_enemies(1);
         }
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -57668,7 +57867,7 @@ mod tests {
             b.player.sp_atk = 130;
             b.player.sp_def = 130;
         }
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input2.begin_frame();
             input2.press(GbButton::A);
             g2.update(&input2);
@@ -57717,7 +57916,7 @@ mod tests {
             b.player.sp_def = 100;
             b.debug_weaken_enemies(1);
         }
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -57774,7 +57973,7 @@ mod tests {
             b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
-        for _ in 0..12000 {
+        for _ in 0..48000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -57994,7 +58193,7 @@ mod tests {
             b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -58033,7 +58232,7 @@ mod tests {
             b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -58106,7 +58305,7 @@ mod tests {
                 b.debug_weaken_enemies(1);
             }
             let mut input = InputState::new();
-            for _ in 0..3000 {
+            for _ in 0..12000 {
                 input.begin_frame();
                 input.press(GbButton::A);
                 g.update(&input);
@@ -58415,7 +58614,7 @@ mod tests {
         assert!(g.battle.is_some(), "the leader's battle is up");
         // A L5 starter against the leader's L12/14: mashing A (FIGHT with the
         // first move) loses the battle, which is the whiteout's own trigger.
-        for _ in 0..400 {
+        for _ in 0..1600 {
             press(&mut g, GbButton::A);
             if g.battle.is_none() {
                 break;
@@ -61010,7 +61209,7 @@ mod tests {
             b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
-        for _ in 0..12000 {
+        for _ in 0..48000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -61240,6 +61439,15 @@ mod tests {
         assert_eq!(g3.party.len(), party + 1, "ABRA joins the party");
         let abra = g3.party.last().unwrap();
         assert_eq!((abra.species.as_str(), abra.level), ("ABRA", 9));
+        // The counters are `givemon VAR_TEMP_1, <level>` scripts, so the prize
+        // arrives through `ScriptGiveMon`'s `CreateMon` and carries the
+        // species' initial moveset: ABRA's table is a single L1 row, so TELEPORT
+        // (M1013 §1; the port used to hand out a placeholder TACKLE).
+        assert_eq!(
+            abra.moves.iter().map(|(n, pp)| (n.as_str(), *pp)).collect::<Vec<_>>(),
+            [("TELEPORT", 20)],
+            "the L9 ABRA's own move"
+        );
         assert!(
             g3.dialogue.as_ref().unwrap().text().contains("obtained"),
             "{}",
@@ -62363,7 +62571,9 @@ mod tests {
             b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
-        for _ in 0..3000 {
+        // 12000: the battle's own lines each hold the script's
+        // `B_WAIT_TIME_LONG` (M1014), so this is a real stretch of frames.
+        for _ in 0..12000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -64838,23 +65048,31 @@ mod tests {
         let mut lagged = 0;
         let mut caught_up = 0;
         let mut jitter_seen = false;
-        for _ in 0..200 {
+        // 600: the attack line prints at the text speed before the animation
+        // exists (M1014), so the strike's own frames start ~95 in.
+        for _ in 0..600 {
             input.begin_frame();
             g.update(&input);
             let Some(b) = g.battle.as_ref() else { break };
             if b.enemy.hp < before {
-                // Only the *player's* strike is being tracked: while its
-                // animation plays the enemy's box shows the old number and no
-                // jitter has started; after it ends the box catches up.
-                let player_strike = b
-                    .move_anim
-                    .as_ref()
-                    .map(|a| !a.enemy_is_attacker());
-                if player_strike == Some(true) {
+                // Only the *player's* strike is being tracked. It owns the
+                // enemy's box from the frame its damage is planned until its
+                // own chain lands: the line prints first (M1014 — the
+                // animation is created once it is up), then the animation, the
+                // bar and `resultmessage`, and the box catches up at the
+                // animation's end. So "the strike is in flight" is exactly
+                // "the box is being held".
+                if b.hp_show[1].is_some() {
+                    let player_strike = b
+                        .move_anim
+                        .as_ref()
+                        .map(|a| !a.enemy_is_attacker())
+                        .unwrap_or(true);
+                    assert!(player_strike, "only the player's own strike is in flight");
                     assert_eq!(
                         b.hp_show[1],
                         Some(before),
-                        "the box holds the pre-strike HP while the move plays"
+                        "the box holds the pre-strike HP while the line and the move play"
                     );
                     assert!(
                         b.hit_anim.is_none(),
@@ -64933,7 +65151,7 @@ mod tests {
         let mut input = InputState::new();
         // Both sides' strikes run their own chains now (M867), so a turn costs
         // the animation rather than the message beat.
-        for _ in 0..12000 {
+        for _ in 0..48000 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
@@ -67540,6 +67758,13 @@ mod tests {
     }
 
     /// Trainer AI picks the scored best move instead of the first slot.
+    ///
+    /// The two moves are chosen so the *scores* differ, not the draw: a
+    /// GROUND target makes the Electric move immune, which
+    /// `BattleAI_CheckBadMove` bills (`AI_CheckBadMove`'s `AI_EFFECTIVENESS_x0`
+    /// arm, data/battle_ai_scripts.s) — 90 against the flat 100. With the
+    /// flags at 0 (what a *wild* mon carries) both stay at 100 and the pick is
+    /// a draw, which is why the flags are seeded here.
     #[test]
     fn trainer_ai_picks_better_move() {
         let mut g = game_on("Route1", 10, 6);
@@ -67548,21 +67773,43 @@ mod tests {
         input.begin_frame();
         g.update(&input);
         pump_encounter(&mut g);
-        // Give the enemy two moves: near-zero-power first, strong second.
+        // Two moves, the immune one first: the scored one has to win it.
         if let Some(b) = g.battle.as_mut() {
-            b.enemy.moves = vec![("SPLASH".to_string(), 20), ("TACKLE".to_string(), 35)];
+            b.debug_set_ai_flags(1); // CHECK_BAD_MOVE
+            b.player.type_ids = vec![g.pokedex.type_id("TYPE_GROUND").unwrap()];
+            b.enemy.moves = vec![
+                ("THUNDER_SHOCK".to_string(), 30),
+                ("TACKLE".to_string(), 35),
+            ];
+        }
+        // The scores really differ now: the immune slot loses ten.
+        {
+            let d = firered_data::pokedex::Pokedex::load();
+            let c = firered_data::TypeChart::load();
+            let scores = g.battle.as_mut().unwrap().debug_ai_scores(&d, &c);
+            assert_eq!(
+                scores,
+                vec![("THUNDER_SHOCK".to_string(), 90), ("TACKLE".to_string(), 100)],
+                "the immune move is billed ten: {scores:?}"
+            );
         }
         // Observe the chosen move via the turn message.
         choose_move(&mut g, 0);
         let mut saw_tackle = false;
-        // The first turn's own chain runs before the foe's second one
-        // (`waitanimation`, M867): the budget has to clear both.
-        for _ in 0..600 {
+        // 1200: the first turn's own chain runs before the foe's second one
+        // (`waitanimation`, M867) and each line holds the script's own
+        // `B_WAIT_TIME_LONG` (M1014).
+        for i in 0..1200 {
             input.begin_frame();
             input.press(GbButton::A);
             g.update(&input);
             input.release(GbButton::A);
             if let Some(b) = g.battle.as_ref() {
+                assert!(
+                    !b.message.iter().any(|m| m.contains("THUNDER_SHOCK")),
+                    "the immune move must not be drawn: {:?}",
+                    b.message
+                );
                 if b.message.iter().any(|m| m.contains("TACKLE")) {
                     saw_tackle = true;
                 }
@@ -68805,6 +69052,21 @@ mod tests {
         assert_eq!(b.enemy.nature as u32, 0x1234_5678 % 25);
         assert_eq!(b.enemy.ot_id, g.trainer_id);
         assert_eq!(b.enemy.shiny, b.enemy.shiny_value() < 8);
+        // Its moves are `CreateMon`'s own (`CreateRoamerMonInstance` →
+        // `CreateMonWithIVsPersonality`, src/roamer.c:206-209): SUICUNE's table
+        // lists six rows by L50 and repeats none, so the uniform rule and the
+        // old tail-of-table both give these four (M1013 §1).
+        let moves: Vec<(&str, u8)> = b.enemy.moves.iter().map(|(n, pp)| (n.as_str(), *pp)).collect();
+        assert_eq!(
+            moves,
+            [
+                ("BUBBLE_BEAM", 20),
+                ("RAIN_DANCE", 5),
+                ("GUST", 35),
+                ("AURORA_BEAM", 20)
+            ],
+            "the beast's initial moveset (pp from assets/pokedex.json)"
+        );
     }
 
     /// Defeating or catching the beast deactivates it; a survive-scenario
@@ -71896,7 +72158,10 @@ mod tests {
         // enemy retaliates before the menu returns (FRLG SwitchIn order).
         let mut saw_enemy_move = false;
         let mut back_to_menu = false;
-        for _ in 0..40 {
+        // 400: the switch turn's own lines each hold `B_WAIT_TIME_LONG` now
+        // (M1014's beats), so the free hit is tens of frames out, not under
+        // forty.
+        for _ in 0..400 {
             if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
                 back_to_menu = true;
                 break;
@@ -76971,8 +77236,13 @@ impl FireRedGame {
                     } else if self.party.len() >= 6 {
                         self.notice = Some("Your party is full — no room for LAPRAS!".into());
                     } else {
+                        // `SilphCo_7F_EventScript_LaprasGuy`'s
+                        // `givemon SPECIES_LAPRAS, 25` (scripts.inc:121):
+                        // `ScriptGiveMon`'s `CreateMon` gives the level's
+                        // initial moveset (MIST/BODY SLAM/CONFUSE RAY/PERISH
+                        // SONG at L25, not the table's first four).
                         let growth = firered_data::Growth::load();
-                        let moves = growth.moves_at_level("LAPRAS", 25);
+                        let moves = growth.initial_moveset_at_level("LAPRAS", 25);
                         let mut lapras =
                             firered_data::Mon::new(&self.pokedex, "LAPRAS", 25, &moves);
                         self.roll_gift_personality(&mut lapras);
@@ -77048,8 +77318,13 @@ impl FireRedGame {
                         }
                         if let Some((item, species, flag)) = found {
                             self.bag.take(item);
+                            // The fossil table's own `givemon SPECIES_OMANYTE,
+                            // 5` rows (`…_ReviveHelixFossil` and friends,
+                            // CinnabarIsland_PokemonLab_ExperimentRoom/scripts.
+                            // inc:201/212/223) — again `CreateMon`'s initial
+                            // moveset.
                             let growth = firered_data::Growth::load();
-                            let moves = growth.moves_at_level(species, 5);
+                            let moves = growth.initial_moveset_at_level(species, 5);
                             let mut hatched =
                                 firered_data::Mon::new(&self.pokedex, species, 5, &moves);
                             self.roll_gift_personality(&mut hatched);
@@ -77380,8 +77655,14 @@ impl FireRedGame {
                             "Oh, dear. Your party is full.\\nMake some room and come back!",
                         ));
                     } else {
+                        // `…_EventScript_EggGentleman`'s `giveegg
+                        // SPECIES_TOGEPI` (FiveIsland_WaterLabyrinth/
+                        // scripts.inc:33) → `ScriptGiveEgg` → `CreateEgg` →
+                        // `CreateMon(…, EGG_HATCH_LEVEL=5, …)`: the initial
+                        // moveset for L5 (identical to the tail-of-table for
+                        // TOGEPI — three rows by L5).
                         let growth = firered_data::Growth::load();
-                        let moves = growth.moves_at_level("TOGEPI", 5);
+                        let moves = growth.initial_moveset_at_level("TOGEPI", 5);
                         self.party
                             .push(firered_data::Mon::new(&self.pokedex, "TOGEPI", 5, &moves));
                         self.dex_catch("TOGEPI");
@@ -77729,8 +78010,13 @@ impl FireRedGame {
                     } else if self.party.len() >= 6 {
                         self.notice = Some("Your team is full — no room for a HITMON!".into());
                     } else {
+                        // `SaffronCity_Dojo_EventScript_…`'s `givemon
+                        // VAR_TEMP_1, 25` (scripts.inc:59) — `CreateMon` again,
+                        // so the L25 initial set (HITMONLEE: ROLLING KICK /
+                        // JUMP KICK / BRICK BREAK / FOCUS ENERGY, not REVENGE /
+                        // DOUBLE KICK / MEDITATE / ROLLING KICK).
                         let growth = firered_data::Growth::load();
-                        let moves = growth.moves_at_level(species, 25);
+                        let moves = growth.initial_moveset_at_level(species, 25);
                         let mut hitmon =
                             firered_data::Mon::new(&self.pokedex, species, 25, &moves);
                         self.roll_gift_personality(&mut hitmon);
@@ -77859,8 +78145,12 @@ impl FireRedGame {
                     {
                         let level = self.party[idx].level;
                         self.party.remove(idx);
+                        // The hand-written fallback for a trader whose script
+                        // is not in the corpus: same `CreateInGameTradePokemon`
+                        // → `CreateMon` rule as the script path above
+                        // (src/trade_scene.c:2464).
                         let growth = firered_data::Growth::load();
-                        let moves = growth.moves_at_level(receive, level);
+                        let moves = growth.initial_moveset_at_level(receive, level);
                         let mut received = firered_data::Mon::new(
                             &self.pokedex,
                             receive,
