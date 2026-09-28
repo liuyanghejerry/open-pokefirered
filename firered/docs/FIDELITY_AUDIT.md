@@ -1,5 +1,13 @@
 # FIDELITY_AUDIT — 相对原作反编译的独立忠实度审计
 
+> **现状提示（2026-09-29 加）**：本文是 **M367 / M570 时代的审计**，下面的百分比按**那时**
+> 的口径与断面；此后又走了 400 多个里程碑，**现状以上面的 `PROGRESS.md` 首页与
+> `docs/regression-mNNN/notes.md` 里的门控数字为准**（M1012 时点：app 1470 / data 319
+> 全绿、oracle **77 场景逐张 0 px**（唯一非零 `battle_transition_trainer` 2 px）+
+> 7 张逐帧窗口、内容回归 37/37、playthrough 13/13、对象脚本 1233/1250、地图脚本
+> 183/209、触发器 476/491 runnable）。§0 里那些"M51x/M5xx 已修"的记载照旧有效，
+> 只是**没有**覆盖后来的画面/战斗/移动工程收尾。
+
 > 审计基准：`/Users/liuyanghe02/develop/pokefirered`（pret/pokefirered，FireRed 英版反编译，`src/` 283 文件 / 约 32 万行）
 > 被审对象：本仓库 `firered/`（Rust 重制版，M367 工作树）
 > 日期：2026-09-13
