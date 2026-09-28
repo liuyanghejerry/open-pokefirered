@@ -24,6 +24,18 @@ Scenes (stable, NPC-free):
       — the ROM run is driven through Oak's intercept and starter scene;
       the Rust side builds the same state from the documented setup
       injection (warp + give_pokemon + starter_chosen) and real inputs.
+  battle_throw  the whole send-out, one frame at a time (M1005; the parked
+      M914/M917/M921 probe, registered and widened): the player's own
+      send-out from its t=0 — the ball in the trainer's hand as the picture
+      walks out — through the throw, the ball's 43-frame flight, the release
+      and its white burst's particles, the mon's climb out of the ball and
+      its silhouette-to-colours blend, up to the two healthboxes' slide, and
+      on through the dark stage, the window swap and the first battle's
+      voiceover line. 161 frames, one capture a frame on both sides, every
+      one of them byte-identical (docs/regression-m1005). The window is the
+      whole timeline because the five beats the scene exists for span its
+      first 118 frames and the rest is the same clock's tail; the drive's
+      cost is one shot/capture per frame either way.
   menu_start  the START menu paged open on the bedroom savestate (both sides
       press START once). The ROM's frame is the blue standard window scrolled
       to BAG with the bag description in the message box; ours is still the
@@ -414,7 +426,7 @@ PC_SELECT_A_PRESSES = 2
 # (`Std_MsgboxDefault`: `message` + `waitmessage` + `waitbuttonpress`).  One
 # press deep, so its ROM drive is the walk (with the pose wait) and a single A.
 PC_BOOT_SCENE = "pc_boot_message"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_pause", "intro_handoff", "intro_nidoran", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_scroll", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_pause", "intro_handoff", "intro_nidoran", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_throw", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_scroll", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution", "field_grass", "field_bump", "field_npc_rank"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -680,12 +692,38 @@ SCENE_INTRO_NIDORAN_FRAMES = 120
 # `attempt to subtract with overflow`, game.rs's `mon_tint`). A window that
 # stops exactly on 71 cannot see that; the extra 48 frames are the static
 # wait after the flash, where the mon must come back to its normal palette.
-# M917's send-out throw window: landed as *scaffolding* only — the scene needs
-# the trainer's throw-pose frame (the asset has just one) and the ball's own
-# ±2–4 px before it can be a gate (docs/regression-m917). It is reachable with
-# `--scenes bedroom,battle_throw` on the parked branch, not registered in SCENES.
-SCENE_THROW_FIRST = 34
-SCENE_THROW_FRAMES = 43
+# M1005 的送出场逐帧窗口（`battle_throw`）：整条送出时间线，**161 帧**（送出自己的
+# t=0..160），一座逐帧比对 —— 球在训练家手里（t=0..33 立绘走出去）→ 抛出（球 t=34
+# 离手）→ 落地/释放（t=77..80 球停在落点、开口、白爆发的粒子从 81 起）→ 显形
+#（t=94..117 白闪平台 + 由粉剪影混到本色）→ 血条框落位（t=95..117 两只框滑进并停住），
+# 后面还带着暗场（t=123..147）、换窗与旁白（t=154..160）。
+#
+# 窗口为什么是整条：这五拍本身就跨 f0..f117，再往后到 f160 是同一段时间线的尾巴
+#（M925 的暗场、M927 的换窗与旁白），两者都没有逐帧门控 —— 而驱动的代价对这一场
+# 是常数（ROM 侧一次 prologue 约 1.5k 帧 + 每帧一张 shot，端口侧一套完整对战 +
+# 每帧一张 capture），加长只多几十张 PNG。所以不裁。
+#
+# 两侧的驱动都是现成的（M914/M917/M921 那套 parked 的）：
+#   * ROM 侧 `rom_battle_throw_scene_lines`：`battle_oaks_lab_rival.ss1` + 十二次
+#     A 的 prologue，然后 `wait 143` + 161 张逐帧 shot（t=0 落在绝对 21703 帧，
+#     M921 §2 的重量）；
+#   * 端口侧 `rust_enter_rival_battle(..., capture_throw=True)`：真输入走到
+#     "Go! CHARMANDER!" 之后按自己的 t 钟逐帧 capture。
+# 相位关系是量出来的（不是猜的）：两端都是"t=0 = 送出自己的第一帧"。注意端口的
+# `sendout_t` 比 ROM 的帧号**大 1**（`/tmp/m1005/probe/sendout_t.py` 在每一张
+# capture 上读 `st['battle']['sendout']`：capture i 上读 `i+1`），这条偏移是场景
+# 本来就用着的约定（M921 §2），也是 `SEND_OUT_DISPLAY_HOLD`（端口钟 95 = ROM 的
+# f94）的来历。
+#
+# 161 帧逐帧 **0 px**（M1005；见 docs/regression-m1005 的逐帧表）。M917 当年把它
+# 只当脚手架（"立绘只有一张、球差 ±2–4 px"），M963–M967 用 parked 探针把它收到
+# 271 px，本片把最后两块收掉并登记成正式场景。
+SCENE_THROW_FIRST = 0
+SCENE_THROW_FRAMES = 161
+# ROM 侧 prologue 结束（绝对 21560 帧）到窗口第一帧之间的 `wait` 数：窗口的
+# t=0 就是绝对 21703 帧（M921 §2：M914 的 21740 是 t=36 那条两帧领先的旧读数），
+# 所以 `wait` = 143 + FIRST。
+SCENE_THROW_ROM_WAIT = 143
 # M901's hand-off scene: the frames from the press that leaves the Pikachu
 # section through the Oak speech's first message. Both sides put frame 0 on the
 # same event — the *press frame*, the one the game's own input read sees the
@@ -1142,7 +1180,8 @@ SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page", "field_scroll",
                    "field_typing_nl", "battle_typing", "intro_typing",
                    "intro_pause", "intro_nidoran",
                    "intro_handoff", "intro_guide_handoff", "intro_guide_turn",
-                   "field_grass", "field_bump", "field_npc_rank"}
+                   "field_grass", "field_bump", "field_npc_rank",
+                   "battle_throw"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
 # …and the sequence scenes with a window of their own (`field_box`'s arrival
@@ -1163,7 +1202,8 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
                     "intro_guide_turn": SCENE_INTRO_GUIDE_TURN_FRAMES,
                     "field_grass": SCENE_GRASS_FRAMES,
                     "field_bump": SCENE_BUMP_FRAMES,
-                    "field_npc_rank": SCENE_NPC_RANK_FRAMES}
+                    "field_npc_rank": SCENE_NPC_RANK_FRAMES,
+                    "battle_throw": SCENE_THROW_FRAMES}
 # The sequence scenes whose *every* frame has to come back byte-identical
 # (0 px, not "under the 0.5 % verdict"): `field_box` and `field_page` gate
 # hand-offs between two engines' frame counts, where a single frame of slack is
@@ -1212,7 +1252,7 @@ SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_scroll",
                          "intro_handoff",
                          "intro_guide_handoff", "intro_guide_turn",
                          "field_bump", "field_grass", "summary_flip",
-                         "field_npc_rank"}
+                         "field_npc_rank", "battle_throw"}
 # `summary_flip`（M465 起在场景表里，**M1003 起在这张表里**）：40 帧逐帧 **0 px**，
 # 连那张 EXP 条的排除带都撤了（原带 (150,126,240,138) 是"M465 量的填充右半晚一帧"，
 # M1003 证明那不是条子自己的相位，而是**条子被压在哪一层下面**）。翻页的四帧差异
@@ -1258,6 +1298,14 @@ SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_scroll",
 #
 # 剩下那 1 px 的"逐精灵亚像素残留"（M997 §5 记的）在这 40 帧里没有露面：两端像素
 # 逐帧相等。证据与逐帧账见 docs/regression-m1002 §1/§3。
+# `battle_throw`（M1005）在这张表里：送出场整条 **161 帧逐帧 0 px**。它此前是
+# parked 的中间帧探针（M963–M967 从 53848 px 收到 271 px），最后两块——托盘那六个
+# 球精灵的**混合对象**（ROM 的 `BLDCNT` 2nd target 是层底下的 BG，不是它压住的
+# 立绘）与白爆发粒子的**时钟**（ROM 它的 f93/f94 逐字节相同：整层精灵停一帧，
+# 粒子的代码锚点因此要配一个停帧）——由 M1005 收掉。这一场是**唯一**能看见它们的
+# 门控：两个 5 像素级别的账（每帧 2..55 px）都在 0.5% 判决线以下，判决级永远看不见
+#（45 px 在 f8/f9/f16/f17/f24、226 px 在 f87..f93），这正是"逐帧 0 px"这条规矩
+# 的由来。见 docs/regression-m1005。
 # The POKéDEX scenes' fixture: the national dex numbers `dex_probe.lua` marks
 # seen+caught (the ROM's `set_dex`) and the port's own `set_dex` spells out.
 # Every one of them is a grassland or forest species, which is what leaves the
@@ -2446,18 +2494,17 @@ def rom_sendout_scene_lines(state, png, png_stability):
 
 
 def rom_battle_throw_scene_lines(state, shots):
-    """M914/M917: the player's send-out ball's own flight, one frame at a time.
+    """M914/M917: the player's whole send-out, one frame at a time.
 
-    The prologue is `rom_sendout_scene_lines`'s; the flight's first frame is
-    absolute 21740 — a `wait 179` past the prologue's own 21560 (M914's
-    measurement).
-
-    M921 re-derived the anchor from the ROM's *own* frames and the send-out's
-    t=0 sits at absolute **21703**, i.e. the t=34 this scene compares is 21737
-    (a `wait 177`): with 179 the ROM's frame is its t=36 and the scene carries
-    a standing two-frame lead. Every frame that has been measured against the
-    port agrees on 21703 (`rom_f00 == ours_f00`, pixel-exact) — see
-    docs/regression-m921 §2.
+    The prologue is `rom_sendout_scene_lines`'s (twelve A's: the greeting, the
+    foe's throw and "Go! CHARMANDER!"), and the send-out's own t=0 is absolute
+    frame **21703** — `SCENE_THROW_ROM_WAIT` = 143 past the prologue's own
+    21560. M921 re-derived that anchor from the ROM's *own* frames (M914's 179 /
+    21740 was a two-frame lead: it put the scene's first shot on t=36), and
+    every frame measured against the port since agrees on it (`rom_f00 ==
+    ours_f00`, pixel-exact) — see docs/regression-m921 §2. M1005 kept the grid
+    and moved the window's start from t=34 to t=0 (`SCENE_THROW_FIRST`), so the
+    `wait` is the constant plus that start.
     """
     return [
         "load " + str(state),
@@ -2466,7 +2513,7 @@ def rom_battle_throw_scene_lines(state, shots):
         "hold LEFT 64", "wait 30",
         "hold DOWN 16", "wait 90",
         *[x for _ in range(12) for x in ("hold A 4", "wait 84")],
-        "wait 177",
+        f"wait {SCENE_THROW_ROM_WAIT + SCENE_THROW_FIRST}",
         *["shot " + str(shots / f"rom_battle_throw_f{i:02d}.png")
           for i in range(SCENE_THROW_FRAMES)],
     ]
@@ -4049,14 +4096,28 @@ def rust_enter_rival_battle(g, shots, pngs, capture_sendout, capture_throw=False
                 clock[0] = target
 
         if capture_throw:
+            # The window (M1005) carries the whole send-out, so the send-out
+            # scene's own frame is *inside* it: share that capture instead of
+            # walking the clock back (which the throw's grid cannot do). The
+            # frame is the same one the separate drive below takes — its clock
+            # 123, the send-out's t=124 (M917's `walk_to(116)` + the M916
+            # clock's 6, and the `capture_frame` reads the frame the clock
+            # sites it on).
             walk_to(SCENE_THROW_FIRST)
             for i in range(SCENE_THROW_FRAMES):
                 png = shots / f"ours_battle_throw_f{i:02d}.png"
                 g.cmd(cmd="capture_frame", path=str(png))
                 pngs[f"battle_throw_f{i:02d}"] = png
+                if capture_sendout and SCENE_THROW_FIRST + i == 123:
+                    # …and give it the same evidence file name the separate
+                    # drive would: the copy is of the very bytes captured
+                    # above, not a second capture of a later frame.
+                    sendout_png = shots / "ours_battle_sendout.png"
+                    shutil.copyfile(png, sendout_png)
+                    pngs["battle_sendout"] = sendout_png
                 if i + 1 < SCENE_THROW_FRAMES:
                     walk_to(SCENE_THROW_FIRST + i + 1)
-        if capture_sendout:
+        if capture_sendout and "battle_sendout" not in pngs:
             # t=116 of the throw: the mon coloured, the boxes in, the fade
             # still to come (docs/regression-m420's window, +6 for the M916
             # clock).
