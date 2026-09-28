@@ -30657,21 +30657,19 @@ money: 3000,
             }
         }
         // A wild mon's moveset is its species' own: `CreateMon` +
-        // `GiveMonInitialMoveset` (src/pokemon.c) run the level-up learnset
-        // and the last four entries are what it knows. The battle builder's
-        // placeholder TACKLE is for the unit tests' hand-made battles; an
-        // encounter must carry the real thing (M591: the gym answer is a
-        // caught ODDISH's ABSORB — a Tackle-only Oddish is useless, and the
-        // ball copies whatever the battle's mon knew).
+        // `GiveBoxMonInitialMoveset` (src/pokemon.c:1861, :2265) run the
+        // level-up learnset in order, skip a move the mon already knows and
+        // drop the first slot once four are held — the last four *distinct*
+        // rows. The battle builder's placeholder TACKLE is for the unit
+        // tests' hand-made battles; an encounter must carry the real thing
+        // (M591: the gym answer is a caught ODDISH's ABSORB — a Tackle-only
+        // Oddish is useless, and the ball copies whatever the battle's mon
+        // knew). M1011 measured the rule on the ROM's own KAKUNA L9 (wild,
+        // Pattern Bush: a single HARDEN) — the raw learnset tail this used to
+        // take handed out two.
         let growth = firered_data::Growth::load();
-        let learned = growth.moves_at_level(species, level);
-        let tail: Vec<String> = learned
-            .iter()
-            .rev()
-            .take(4)
-            .rev()
-            .map(|m| (*m).to_string())
-            .collect();
+        let learned = growth.initial_moveset_at_level(species, level);
+        let tail: Vec<String> = learned.iter().map(|m| (*m).to_string()).collect();
         if !tail.is_empty() {
             b.enemy.moves = tail
                 .iter()

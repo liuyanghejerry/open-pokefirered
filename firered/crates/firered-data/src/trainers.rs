@@ -93,9 +93,11 @@ impl TrainerDb {
     /// The moveset follows the same switch: the rows whose `.moves` is empty
     /// are `TrainerMonNoItemDefaultMoves` / `TrainerMonItemDefaultMoves` (the
     /// ROM's `case 0` / `F_TRAINER_PARTY_HELD_ITEM`, which call `CreateMon`
-    /// alone), so their mons keep what `GiveMonInitialMoveset`
-    /// (src/pokemon.c:2260-2286) put in the slots — the level-up learnset up to
-    /// the mon's own level, the last four kept. The rows that *do* list moves
+    /// alone), so their mons keep what `GiveBoxMonInitialMoveset`
+    /// (src/pokemon.c:2265-2286) put in the slots — the level-up rows at or
+    /// below the mon's level, in order, each skipped if already known and the
+    /// first slot dropped once four are held (`GiveMoveToBoxMon`, :2213).
+    /// `Growth::initial_moveset_at_level` is that walk. The rows that *do* list moves
     /// are the CUSTOM_MOVESET structs, whose `.moves` the ROM writes over the
     /// slots. Reading an empty `.moves` literally instead (as this used to)
     /// left 1341 of the table's 1754 party slots with no moves at all, so
@@ -126,13 +128,12 @@ impl TrainerDb {
                             name_hash = name_hash.wrapping_add(ascii_code(b) as u32);
                         }
                         let iv = (m.iv as u32 * 31 / 255) as u8;
-                        // `GiveMonInitialMoveset` ends with the last four
-                        // learnset rows at or below the level, in learnset
-                        // order — the same `moves_at_level(..).rev().take(4)
-                        // .rev()` `start_wild_battle` uses for wild mons.
+                        // `GiveBoxMonInitialMoveset` walks the learnset in
+                        // order, skips a move the mon already knows and drops
+                        // the first slot once four are held — the same rule
+                        // `start_wild_battle` runs for wild mons.
                         let moves: Vec<&str> = if m.moves.is_empty() {
-                            let learned = growth.moves_at_level(&m.species, m.level);
-                            learned.iter().rev().take(4).rev().copied().collect()
+                            growth.initial_moveset_at_level(&m.species, m.level)
                         } else {
                             m.moves.iter().map(String::as_str).collect()
                         };
@@ -193,23 +194,51 @@ mod tests {
 
     /// `CreateNPCTrainerParty`'s default-moveset rows (battle_main.c:1577-1610
     /// `case 0` / `F_TRAINER_PARTY_HELD_ITEM`) call `CreateMon` and leave the
-    /// move slots alone, so those mons fight with `GiveMonInitialMoveset`'s
-    /// learnset (src/pokemon.c:2260-2286) — the last four rows at or below the
-    /// level. Every `moves: []` row in the roster is one of those two structs,
-    /// and they are 1341 of the table's 1754 party slots: before this they knew
-    /// *no* moves and the battle fell back to STRUGGLE
-    /// (docs/regression-m1009 §5.1).
+    /// move slots alone, so those mons fight with `GiveBoxMonInitialMoveset`'s
+    /// learnset (src/pokemon.c:2265-2286): the rows at or below the level, in
+    /// order, skipping a move the mon already knows and dropping the first slot
+    /// once four are held. Every `moves: []` row in the roster is one of those
+    /// two structs, and they are 1341 of the table's 1754 party slots: before
+    /// M1010 they knew *no* moves and the battle fell back to STRUGGLE
+    /// (docs/regression-m1009 §5.1). M1011 replaced the raw learnset tail this
+    /// test used to assert with the real skip-known rule
+    /// (`Growth::initial_moveset_at_level`), because the tail invents duplicate
+    /// slots the ROM never had — 83 of the 1341 rows (docs/regression-m1011
+    /// §1, measured against the ROM's own parties).
     #[test]
-    fn default_moveset_rows_take_the_level_up_learnset() {
+    fn default_moveset_rows_take_give_box_mon_initial_moveset() {
         let db = TrainerDb::load();
         let d = Pokedex::load();
         let growth = crate::growth::Growth::load();
         // The Oak's-lab rival's SQUIRTLE L5 — the measurement m1009 took in the
-        // first battle's turn: the ROM's own TAIL WHIP.
+        // first battle's turn (TAIL WHIP) and M1011 read straight out of the
+        // ROM's gEnemyParty: two moves, PP 35/30 (TACKLE/TAIL_WHIP).
         let rival = db.build_party(&d, "RIVAL_OAKS_LAB_SQUIRTLE");
         let names: Vec<&str> = rival[0].moves.iter().map(|(n, _)| n.as_str()).collect();
         assert_eq!(names, ["TACKLE", "TAIL_WHIP"]);
-        assert!(rival[0].moves.iter().all(|(_, pp)| *pp > 0), "PP from the dex");
+        assert_eq!(
+            rival[0].moves.iter().map(|(_, pp)| *pp).collect::<Vec<u8>>(),
+            [35, 30],
+            "the ROM's own gBattleMoves PP"
+        );
+        // BUG CATCHER DOUG's party, also read out of the ROM (his Viridian
+        // Forest battle): WEEDLE L7 knows POISON_STING/STRING_SHOT and the
+        // KAKUNA L7 behind it knows a *single* HARDEN — its table lists HARDEN
+        // at level 1 and again at 7, and the ROM skips the second.
+        let doug = db.build_party(&d, "BUG_CATCHER_DOUG");
+        let doug_moves: Vec<Vec<&str>> = doug
+            .iter()
+            .map(|m| m.moves.iter().map(|(n, _)| n.as_str()).collect())
+            .collect();
+        assert_eq!(
+            doug_moves,
+            [
+                vec!["POISON_STING", "STRING_SHOT"],
+                vec!["HARDEN"],
+                vec!["POISON_STING", "STRING_SHOT"],
+            ]
+        );
+        assert_eq!(doug[1].moves[0].1, 30, "HARDEN's PP, from the ROM");
         // A row that lists moves is a CUSTOM_MOVESET struct: its own four win
         // over the learnset (Brock's ONIX L14 would otherwise be
         // TACKLE/SCREECH/BIND/ROCK_THROW).
@@ -217,22 +246,33 @@ mod tests {
         let onix: Vec<&str> = brock[1].moves.iter().map(|(n, _)| n.as_str()).collect();
         assert_eq!(onix, ["TACKLE", "BIND", "ROCK_TOMB"]);
         // The roster's own rows: every default-moveset slot resolves to a
-        // non-empty learnset tail (1341 of 1754 party slots — the share m1009
-        // counted), and a spread of those slots, one by one through
-        // `build_party`, holds exactly the learnset tail. The sample keeps the
-        // test cheap: `Mon::new_with_ivs` parses the growth table per mon, so
-        // building all 742 parties would cost ~17 s.
+        // non-empty set (1341 of 1754 party slots — the share m1009 counted),
+        // and a spread of those slots, one by one through `build_party`, holds
+        // exactly what the helper derives. The sample keeps the test cheap:
+        // `Mon::new_with_ivs` parses the growth table per mon, so building all
+        // 742 parties would cost ~17 s.
         let mut defaults = 0;
         let mut sampled = 0;
+        let mut differs_from_raw_tail = 0;
         for (ti, t) in db.trainers.iter().enumerate() {
             for (mi, row) in t.party.iter().enumerate() {
                 if !row.moves.is_empty() {
                     continue;
                 }
                 defaults += 1;
-                let learned = growth.moves_at_level(&row.species, row.level);
-                let want: Vec<&str> = learned.iter().rev().take(4).rev().copied().collect();
+                let want = growth.initial_moveset_at_level(&row.species, row.level);
                 assert!(!want.is_empty(), "{} {} L{}", t.id, row.species, row.level);
+                let tail: Vec<&str> = growth
+                    .moves_at_level(&row.species, row.level)
+                    .iter()
+                    .rev()
+                    .take(4)
+                    .rev()
+                    .copied()
+                    .collect();
+                if want != tail {
+                    differs_from_raw_tail += 1;
+                }
                 if (ti * 7 + mi) % 37 == 0 {
                     sampled += 1;
                     let party = db.build_party(&d, &t.id);
@@ -243,6 +283,10 @@ mod tests {
             }
         }
         assert_eq!(defaults, 1341, "party slots with an empty .moves");
+        assert_eq!(
+            differs_from_raw_tail, 83,
+            "the rows the raw learnset tail got wrong (docs/regression-m1011 §5)"
+        );
         assert!(sampled > 40, "the sample covers the roster: {sampled}");
     }
 
