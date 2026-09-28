@@ -45,6 +45,18 @@ Scenes (stable, NPC-free):
       to black). 83 frames, every one byte-identical (docs/regression-m1006);
       the field behind it is in the window too, so its own flower animation
       and the last step's tall-grass rustle are gated with it.
+  battle_transition_trainer  the *trainer* side of the same chain (M1007):
+      the Oak's-lab rival battle — the first trainer battle the story plays —
+      driven through the whole starter chain on both sides, one shot a frame
+      from the first gray blink through `B_TRANSITION_ANGLED_WIPES`' seven
+      sweeps and its black. 109 frames (32 blinks + the chain's hand-over +
+      76); with the two aide bands out of the count it is byte-identical on
+      87 of those frames and off by 2 px on the other 22 (a field-tile pair
+      under the last sliver — §2.3 of docs/regression-m1007), so the scene
+      gates at the verdict level rather than in `SEQUENCE_EXACT_SCENES`. The
+      lab's two LOOK_AROUND aides turn on their own RNG on either side (see
+      SCENE_EXCLUDE); the third one wanders up and down and happens to line
+      up.
   menu_start  the START menu paged open on the bedroom savestate (both sides
       press START once). The ROM's frame is the blue standard window scrolled
       to BAG with the bag description in the message box; ours is still the
@@ -435,7 +447,7 @@ PC_SELECT_A_PRESSES = 2
 # (`Std_MsgboxDefault`: `message` + `waitmessage` + `waitbuttonpress`).  One
 # press deep, so its ROM drive is the walk (with the pose wait) and a single A.
 PC_BOOT_SCENE = "pc_boot_message"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_pause", "intro_handoff", "intro_nidoran", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_throw", "battle_transition", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_scroll", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_pause", "intro_handoff", "intro_nidoran", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_throw", "battle_transition", "battle_transition_trainer", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_scroll", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution", "field_grass", "field_bump", "field_npc_rank"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -593,6 +605,33 @@ SCENE_TRANS_ROM_WAIT = 76
 # `462 + 73` 帧（447/462..464/475/479 都量过，462 让顶端那条活动图块的带最小
 # —— 差一帧整片不一样）。端口侧窗口第一帧 = warp 后 `settle + 73` 帧。
 SCENE_TRANS_SETTLE = 462
+# M1007 的训练家战开场场景（`battle_transition_trainer`）：同一张
+# `battle_oaks_lab_rival.ss1` —— 研究所那场对手战，也就是剧情里的第一场训练家战。
+# `GetTrainerBattleTransition`（src/battle_setup.c:624-657）在 NORMAL 行上按
+# **两边的等级和**挑 body：对手的 SQUIRTLE 是 L5、玩家的 CHARMANDER 也是 L5，
+# `enemyLevel < playerLevel` 为假 ⇒ `sBattleTransitionTable_Trainer[NORMAL]` 的
+# **row[1] `B_TRANSITION_ANGLED_WIPES`**（端口侧同一支 row：`trainer_transition
+# (Kind::Normal, 5, 5) == AngledWipes`，debug 状态里的 `tintro.id` = 0x15）。
+#
+# 窗口取**整条切换**：`Task_Intro` 的 32 帧灰闪 + 链条的交接帧 + `Task_AngledWipes`
+# 的 76 帧（七条斜扫把每条扫描线的窗口从一侧收掉，最后一次 `FadeScreenBlack`）
+# = **109 帧**。两侧的相位是量出来的，不是推的：ROM 侧从 `press A` 之后的第 735 帧
+# 起逐帧 shot（`SCENE_TRAINER_TRANS_TAPS` 与那两帧 `wait` 就是把这个相位钉出来的），
+# 端口侧从 `tintro.frame == 1` 那一帧起逐帧 capture —— 两边的"第一帧灰闪"是同一张画
+# （灰闪的逐帧 diff 0 px，/tmp/m1007/table.txt）。
+SCENE_TRAINER_TRANS_FRAMES = 109
+# ROM 侧到窗口第一帧之前先走的那几个 box 的 A 拍：`battle_intro` 那条驱动的
+# 前 5 个 tap（每个 = `hold A 4` + `wait 84` = 88 帧），第 6 个 tap 的 A 按下之后
+# 再走 2 帧就是灰闪的第一帧（`press A` + `wait 2`）。量出来的：`press A` 落在
+# drive 的第 733 帧、灰闪第一帧 = 735。
+SCENE_TRAINER_TRANS_TAPS = 5
+# 端口侧把**整条剧情链**跑到同一步（`battle_intro` 那套注入不够：它给的场地对象
+# 状态与存盘差三处 —— 对手的位置、两颗被拿走的球、助手们的朝向/游走，见
+# SCENE_EXCLUDE）。这条链就是 `starter_yesno` 那条（下楼、出门、Oak 拦路、进研究
+# 所、走到球那一排、拿 CHARMANDER、YES/NO 按 YES、昵称问按 NO），再到 (10,5)
+# 之后按**和 ROM 驱动一样的七步**走进触发行 (6,8)：Down 2 / Left 4 / Down 1 ——
+# 步数一致是为了走相的腿跨 (M998) 也跟着一致。
+SCENE_TRAINER_TRANS_WALK = [("down", 2), ("left", 4), ("down", 1)]
 
 # `field_grass` 的两个后 tap 落在哪两张 shot / capture 上（两侧同一个索引）：
 # 一帧的索引 = 它捕捉的内容帧 - 1（第一个 index 是内容帧 16 的 LEFT tap
@@ -910,7 +949,15 @@ SCENE_BATTLE_TYPING_FRAMES = 70
 # tray lands on the frame the box's window does) — measured, not derived: the
 # two drives' frames compare byte for byte from there on, apart from the
 # printer's own beat and the tray's ball rows below.
-BATTLE_TYPING_PORT_FRAME = 119
+#
+# M1007 把它从 119 重定标到 **120**：那个"少一帧"（训练家侧链条的交接帧，
+# `INTRO_HANDOVER_FRAMES`，docs/regression-m1007 §2.1）把端口在切换之后的一切
+# 推后了一帧，而这条（还有 `battle_intro` 的）驱动的钟是拿 ROM 那条**绝对
+# 帧数**的驱动定的 —— ROM 的 `wait 42` + 逐帧 shot 钉的是切换**之前**起算的
+# 帧号，端口这边是"走到战斗出现 + N 帧"，于是 N 要 +1。量的：改前口径下
+# 带内 16 帧非零（各 34..43 px，都是打印机那个 4 帧一拍的字模），`ours f_{i+1}`
+# 对 `rom f_i` 则 70 帧逐帧 **0 px**（docs/regression-m1007 §4）。
+BATTLE_TYPING_PORT_FRAME = 120
 # M584's second move: GROWL is the list's second entry — the two-column grid
 # takes a RIGHT — and its own animation starts 107 frames after the press
 # begins (measured with the same dev probe; SCRATCH's is 115). GROWL is a
@@ -1123,6 +1170,22 @@ SCENE_EXCLUDE = {"battle_transition": [
     # 逐帧 0 px。
     (155, 0, 213, 5),
     (78, 73, 132, 89),
+], "battle_transition_trainer": [
+    # 研究所那场对手战的两个**助手**（M1007）：AIDE1 在 (3,11)、AIDE2 在
+    # (11,10)，两条 `MOVEMENT_TYPE_LOOK_AROUND`（map.json）—— 原作每转一次头是
+    # `directions[Random() & 3]`、再等 `gMovementDelaysMedium[Random() & 3]`
+    # 帧（src/event_object_movement.c:3017-3066），端口用自己那条 `npc_rng`
+    # 走同一条链（game.rs 的 `NpcMovement::LookAround`）：**两边各自掷**，
+    # 于是同一条扫描线上的朝向常常不同（正面/侧面是整张精灵，逐帧量出来
+    # 173 px / 164 px 一整块换掉）。两条带就是这两格从 109 帧里量到的**并集**
+    # （x192..207/y100..119 与 x64..79/y115..136，各留 1 px 余量）。
+    #
+    # 带外的像素是**切换自己**的：32 帧灰闪的每一帧、七条斜扫把的每一条边与
+    # 它的收尾（`AngledWipes_DoWipe` 的逐行窗口）、`FadeScreenBlack` 的变黑
+    # 斜坡 —— 除 (129,147)/(130,147) 那 2 px 外逐帧 0 px；那 2 px 是场地那一格
+    # 图块自己的账（§2.3），**没有**放进带里。
+    (192, 99, 208, 121),
+    (64, 115, 80, 137),
 ], "intro_pause": [
     # The waiting cursor's own cell while the intro's first message is parked
     # (the `\p`'s ▼): the ROM steps its pose every nine frames and the port on
@@ -1233,7 +1296,7 @@ SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page", "field_scroll",
                    "intro_pause", "intro_nidoran",
                    "intro_handoff", "intro_guide_handoff", "intro_guide_turn",
                    "field_grass", "field_bump", "field_npc_rank",
-                   "battle_throw", "battle_transition"}
+                   "battle_throw", "battle_transition", "battle_transition_trainer"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
 # …and the sequence scenes with a window of their own (`field_box`'s arrival
@@ -1256,7 +1319,8 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
                     "field_bump": SCENE_BUMP_FRAMES,
                     "field_npc_rank": SCENE_NPC_RANK_FRAMES,
                     "battle_throw": SCENE_THROW_FRAMES,
-                    "battle_transition": SCENE_TRANS_FRAMES}
+                    "battle_transition": SCENE_TRANS_FRAMES,
+                    "battle_transition_trainer": SCENE_TRAINER_TRANS_FRAMES}
 # The sequence scenes whose *every* frame has to come back byte-identical
 # (0 px, not "under the 0.5 % verdict"): `field_box` and `field_page` gate
 # hand-offs between two engines' frame counts, where a single frame of slack is
@@ -1360,6 +1424,11 @@ SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_scroll",
 # 门控：两个 5 像素级别的账（每帧 2..55 px）都在 0.5% 判决线以下，判决级永远看不见
 #（45 px 在 f8/f9/f16/f17/f24、226 px 在 f87..f93），这正是"逐帧 0 px"这条规矩
 # 的由来。见 docs/regression-m1005。
+# `battle_transition_trainer`（M1007）**不在**这张表里：它的 109 帧里有 2 px/帧
+# （f73..f94 的 (129,147)/(130,147)）是场地那一格图块自己的账，不是 0 px，于是按
+# "逐帧 0 px 才挂精确表"的规矩留在判决级；判决数（带内不计）在那 22 帧是 2 px、
+# 其余 87 帧 0 px，最差帧 2/38400 = 0.005 % —— 与 `battle_transition` 同级
+# （见 docs/regression-m1007 §2.3、§4）。
 # The POKéDEX scenes' fixture: the national dex numbers `dex_probe.lua` marks
 # seen+caught (the ROM's `set_dex`) and the port's own `set_dex` spells out.
 # Every one of them is a grassland or forest species, which is what leaves the
@@ -2597,6 +2666,33 @@ def rom_battle_transition_scene_lines(state, shots):
     ]
 
 
+def rom_trainer_transition_scene_lines(state, shots):
+    """M1007：研究所那场对手战的**整条训练家战开场**，一帧一张 shot。
+
+    `battle_oaks_lab_rival.ss1` 是 `rom_setup_battle` 那条链（Oak 拦路 → 研究所
+    → 拿 CHARMANDER → 对手拿 SQUIRTLE）跑出来的存盘：玩家站在 (10,5)。这里的
+    驱动与 `battle_intro` 同一条 —— `wait 30` 之后 Down 2 / Left 4 / Down 1 走
+    到触发行 (6,8)（`VAR_MAP_SCENE_…_LAB` = 3 的 Mid 触发），再用 A 把那条链的
+    box 逐个拍过去：**前 5 个 tap** 是 `hold A 4` + `wait 84`，第 6 个 tap 的 A
+    按下之后 2 帧就是 `Task_Intro` 的**第一帧灰闪**（量出来的：窗口第一帧 = drive
+    的第 735 帧，`/tmp/m1007/rom/scan1` 的逐帧扫描）。
+
+    窗口因此是 109 帧 = 32 帧灰闪 + 链条交接帧 + `Task_AngledWipes` 的 76 帧；
+    端口侧同一张画起逐帧 capture（相位见 docs/regression-m1007 §1）。"""
+    return [
+        "load " + str(state),
+        "wait 30",
+        "hold DOWN 32", "wait 30",      # (10,5) -> (10,7)
+        "hold LEFT 64", "wait 30",      # -> (6,7)
+        "hold DOWN 16", "wait 90",      # -> (6,8): the Mid trigger row
+        *[x for _ in range(SCENE_TRAINER_TRANS_TAPS)
+          for x in ("hold A 4", "wait 84")],
+        "press A", "wait 2", "release A",
+        *["shot " + str(shots / f"rom_battle_transition_trainer_f{i:02d}.png")
+          for i in range(SCENE_TRAINER_TRANS_FRAMES)],
+    ]
+
+
 def rom_menu_scene_lines(state, png, png_stability):
     """START-menu scene: the bedroom savestate with the menu paged open.
 
@@ -3784,6 +3880,14 @@ def rom_scene(work, shots, scene, mgba):
         # The representative frame is the window's first (the first gray blink);
         # the comparison swaps in whichever frame gated worst anyway.
         png = shots / "rom_battle_transition_f00.png"
+    elif scene == "battle_transition_trainer":
+        # The lab's own savestate (the starter chain's end, (10,5)).
+        run_rom_script(work, rom_trainer_transition_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", shots),
+            f"rom_{scene}", mgba)
+        # The representative frame is the window's first (the first gray blink);
+        # the comparison swaps in whichever frame gated worst anyway.
+        png = shots / "rom_battle_transition_trainer_f00.png"
     elif scene == "field_grass":
         run_rom_script(work, rom_field_grass_scene_lines(
             work / "states" / "route1_grass.ss1", shots), f"rom_{scene}", mgba)
@@ -6183,6 +6287,135 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 pngs["battle_transition"] = pngs["battle_transition_f00"]
             finally:
                 g18.close()
+        if "battle_transition_trainer" in scenes:
+            # 研究所对手战的整条训练家战开场（M1007），自己的 server。走的是
+            # **真正的剧情链**：ROM 那张存盘就是这条链跑出来的，场地的对象状态
+            # （对手站在 (9,5)、他的 SQUIRTLE 与玩家的 CHARMANDER 两颗球都已经被
+            # 拿走、三个助手各自的朝向）与 `battle_intro` 那套注入差得不少 ——
+            # 注入只给 vars/party/flags，不跑链，于是对手还站在地图给的 (5,4)、
+            # 三颗球都还在（见 SCENE_EXCLUDE 里那两条对手带与球带）。这条链就是
+            # `starter_yesno` 的（下楼、出门、Oak 拦路、进研究所、球那一排、
+            # 拿 CHARMANDER、YES/NO 按 YES、昵称问按 NO、对手拿球）。
+            g19 = Game(save_path=work / "ours-battle_transition_trainer.json")
+            try:
+                m01_boot(g19)
+                g19.nav_to(10, 7)
+                g19.nav_to(10, 3)
+                g19.d.press("up")        # onto the stair warp (door-style bump)
+                g19.step(180)
+                g19.wait("control_ready", 600)
+                g19.nav_to(4, 7)
+                g19.face("down")
+                g19.d.press("down")
+                g19.step(120)
+                g19.wait("control_ready", 600)
+                g19.nav_to(12, 9)
+                g19.nav_to(12, 2)
+                g19.d.press("up")
+                g19.wait("dialogue_open", 300)   # Oak's intercept at (12,1)
+                g19.interact()                   # "Don't go out!" (and its pages)
+                # The rest of the chain is movement + boxes: wait for the
+                # settled ball row instead of counting frames.
+                for _ in range(140):
+                    s = g19.st()
+                    if (s["map"] == "PalletTown_ProfessorOaksLab"
+                            and (s["x"], s["y"]) == (6, 4)
+                            and s["mode"] == "overworld" and not s.get("script")):
+                        break
+                    if s["mode"] == "dialog":
+                        g19.tap("a")
+                    else:
+                        g19.step(12)
+                require(g19.pos() == ("PalletTown_ProfessorOaksLab", 6, 4),
+                        f"trainer transition: not on the ball row ({g19.pos()})")
+                g19.nav_to(10, 5)
+                g19.face("up")
+                g19.d.press("a")         # the CHARMANDER ball at (10,4)
+                for _ in range(60):
+                    if g19.st().get("dchoice_live"):
+                        break
+                    g19.tap("a")
+                require(g19.st().get("dchoice_live"),
+                        "trainer transition: the confirm never asked")
+                g19.tap("a")             # YES — the ball is the starter's
+                for _ in range(60):
+                    if g19.st().get("dchoice_live"):
+                        break
+                    g19.tap("a")
+                require(g19.st().get("dchoice_live"),
+                        "trainer transition: the nickname question never asked")
+                g19.tap("b")             # NO nickname -> the rival picks his own
+                # `…_RivalPicksStarter`: the rival walks to the SQUIRTLE ball,
+                # takes it (`removeobject`) and leaves the map var at 3. The
+                # walk and its two boxes are one `lock`ed script, so page the
+                # boxes out *and* wait for the field to come back —
+                # `settle_scene` alone stops after three quiet checks (18
+                # frames) and the rival's walk is longer than that (M1007: the
+                # walk phase holds the pad, so a direction pressed in it is
+                # dropped by both engines).
+                for _ in range(160):
+                    s = g19.st()
+                    if s["mode"] == "overworld" and not s.get("script"):
+                        break
+                    if s["mode"] == "dialog":
+                        g19.tap("a")
+                    else:
+                        g19.step(6)
+                require(g19.st()["mode"] == "overworld"
+                        and not g19.st().get("script"),
+                        f"trainer transition: the starter chain never ended "
+                        f"({g19.st()['mode']}, script="
+                        f"{g19.st().get('script')})")
+                require(g19.pos() == ("PalletTown_ProfessorOaksLab", 10, 5),
+                        f"trainer transition: the chain left the player at "
+                        f"{g19.pos()}")
+                # The ROM's own seven steps into the trigger row (its drive is
+                # `hold DOWN 32 / LEFT 64 / DOWN 16`) — the same tile count, so
+                # the walk legs line up too.
+                for direction, tiles in SCENE_TRAINER_TRANS_WALK:
+                    g19.face(direction)
+                    for _ in range(tiles):
+                        g19.d.press(direction)
+                        g19.step(18)
+                # 触发行 (6,8) 把这一帧交给脚本（`lockall` + 那几个 box）；逐帧
+                # 走、每帧看一眼 `mode`，`trainer_intro` 一出现就停在它的**第一帧**
+                # （`tintro.frame == 1`，与 ROM 的第一帧灰闪同一张画）。
+                guard = 0
+                while guard < 4000:
+                    guard += 1
+                    s = g19.st()
+                    if s["mode"] == "trainer_intro":
+                        break
+                    if s["mode"] == "dialog":
+                        g19.cmd(cmd="skip_dialogue")
+                    else:
+                        g19.d.step(1)
+                s = g19.st()
+                require(s["mode"] == "trainer_intro",
+                        f"trainer transition: the intro never started ({s['mode']})")
+                require((s.get("tintro") or {}).get("frame") == 1,
+                        f"trainer transition: stopped late — {s.get('tintro')}")
+                require((s.get("tintro") or {}).get("id") == 0x15,
+                        f"trainer transition: the wrong body — {s.get('tintro')}")
+                for i in range(SCENE_TRAINER_TRANS_FRAMES):
+                    png = shots / f"ours_battle_transition_trainer_f{i:02d}.png"
+                    g19.cmd(cmd="capture_frame", path=str(png))
+                    pngs[f"battle_transition_trainer_f{i:02d}"] = png
+                    if i + 1 < SCENE_TRAINER_TRANS_FRAMES:
+                        g19.d.step(1)
+                # 窗口末尾：最后一张 capture 是 `FadeScreenBlack` 的全黑那一帧
+                # （`AngledWipes_TryEnd` 的 `done` 帧），战斗在**下一帧**建起来
+                # —— 所以退一步再断言（与 `battle_transition` 同一条约定）。
+                require((g19.st().get("tintro") or {}).get("frame")
+                        == SCENE_TRAINER_TRANS_FRAMES,
+                        f"trainer transition end {g19.st().get('tintro')}")
+                g19.d.step(1)
+                require(g19.st()["mode"] == "battle",
+                        f"trainer transition handover {g19.st()['mode']}")
+                pngs["battle_transition_trainer"] = \
+                    pngs["battle_transition_trainer_f00"]
+            finally:
+                g19.close()
         if "field_bump" in scenes:
             # 顶着墙连踏两个 beat（M999），自己的 server：`warp` 到卧室 (6,6)
             # （debug 的 `warp` 是地图加载，落地面朝南 —— `ResetInitialPlayerAvatar
@@ -6967,7 +7200,8 @@ def main():
     #                    drive was built around (`give_pokemon` alone would
     #                    leave the extra mon behind for the scenes after it).
     # Each gets its own server/save.
-    own_run = [sc for sc in ("battle_intro", "battle_typing", "mail_read_text",
+    own_run = [sc for sc in ("battle_intro", "battle_typing",
+                             "battle_transition_trainer", "mail_read_text",
                              "double_battle",
                              "field_dialogue", "field_sign", "field_furniture",
                              "intro_oak", "starter_yesno", "map_banner",

@@ -80,7 +80,7 @@ desc_for() {
         data_tests) echo "firered-data 单测（0 failed 是硬要求；M862 时 313 passed）" ;;
         web_check)  echo "firered-web 编译检查" ;;
         content)    echo "内容回归（37/37）" ;;
-        oracle)     echo "视觉 oracle：全 75 场景，严格模式（含 field_grass / field_bump / field_npc_rank / battle_throw / battle_transition 五张逐帧窗口）" ;;
+        oracle)     echo "视觉 oracle：全 76 场景，严格模式（含 field_grass / field_bump / field_npc_rank / battle_throw / battle_transition / battle_transition_trainer 六张逐帧窗口）" ;;
         playthrough) echo "主线里程碑通关（13/13）" ;;
         boot)       echo "开机画面逐帧对照" ;;
         title)      echo "标题屏对照（settled/settled_single_frame 是报表，不门控）" ;;

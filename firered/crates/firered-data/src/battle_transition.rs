@@ -700,8 +700,19 @@ impl AngledWipesState {
 
     /// The visible span `[x1, x2)` on scanline `y` — the port blackens the
     /// pixels outside it. `None` when the row's window is empty.
+    ///
+    /// `VBlankCB_AngledWipes` DMAs the buffer to `REG_WIN0H` during the HBlank
+    /// of the scanline whose index it carries, i.e. *after* that line has been
+    /// drawn — so buffer row `y` masks screen row `y + 1` and the screen's
+    /// first row keeps the buffer's own first value (the same one-row lag
+    /// `WhiteBarsFadeState::lighten` was measured with, docs/regression-m1006
+    /// §2.3). Measured off the ROM's own frames here: the wipe's closing edge
+    /// moves one pixel every three rows, and the pre-M1007 port — reading row
+    /// `y` for row `y` — ran that edge one row's worth of x ahead on every
+    /// row, which is the one-pixel-every-three-rows residue the trainer scene's
+    /// body frames showed (docs/regression-m1007 §2.2).
     pub fn visible(&self, y: usize) -> Option<(i32, i32)> {
-        window_span(*self.windows.get(y)?)
+        window_span(*self.windows.get(y.saturating_sub(1))?)
     }
 }
 
