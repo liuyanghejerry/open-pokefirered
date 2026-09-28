@@ -89,7 +89,20 @@ impl TrainerDb {
     /// word is `0x88` (male trainer) / `0x78` (F_TRAINER_FEMALE) / `0x80`
     /// (double battle) plus `nameHash << 8`, where `nameHash` accumulates the
     /// trainer name's and the already-seeded species' charmap bytes.
+    ///
+    /// The moveset follows the same switch: the rows whose `.moves` is empty
+    /// are `TrainerMonNoItemDefaultMoves` / `TrainerMonItemDefaultMoves` (the
+    /// ROM's `case 0` / `F_TRAINER_PARTY_HELD_ITEM`, which call `CreateMon`
+    /// alone), so their mons keep what `GiveMonInitialMoveset`
+    /// (src/pokemon.c:2260-2286) put in the slots — the level-up learnset up to
+    /// the mon's own level, the last four kept. The rows that *do* list moves
+    /// are the CUSTOM_MOVESET structs, whose `.moves` the ROM writes over the
+    /// slots. Reading an empty `.moves` literally instead (as this used to)
+    /// left 1341 of the table's 1754 party slots with no moves at all, so
+    /// those trainers could only ever fall back to STRUGGLE
+    /// (docs/regression-m1009 §5.1).
     pub fn build_party(&self, dex: &crate::pokedex::Pokedex, id: &str) -> Vec<Mon> {
+        let growth = crate::growth::Growth::load();
         self.get(id)
             .map(|t| {
                 let lean: u32 = if t.double_battle {
@@ -113,7 +126,16 @@ impl TrainerDb {
                             name_hash = name_hash.wrapping_add(ascii_code(b) as u32);
                         }
                         let iv = (m.iv as u32 * 31 / 255) as u8;
-                        let moves: Vec<&str> = m.moves.iter().map(String::as_str).collect();
+                        // `GiveMonInitialMoveset` ends with the last four
+                        // learnset rows at or below the level, in learnset
+                        // order — the same `moves_at_level(..).rev().take(4)
+                        // .rev()` `start_wild_battle` uses for wild mons.
+                        let moves: Vec<&str> = if m.moves.is_empty() {
+                            let learned = growth.moves_at_level(&m.species, m.level);
+                            learned.iter().rev().take(4).rev().copied().collect()
+                        } else {
+                            m.moves.iter().map(String::as_str).collect()
+                        };
                         let mut mon = Mon::new_with_ivs(dex, &m.species, m.level, &moves, [iv; 6]);
                         mon.apply_personality(
                             lean.wrapping_add(name_hash.wrapping_shl(8)),
@@ -167,6 +189,61 @@ mod tests {
         assert_eq!(party[0].level, 12);
         assert_eq!(party[1].species, "ONIX");
         assert!(party[1].moves.iter().any(|(n, _)| n == "ROCK_TOMB"));
+    }
+
+    /// `CreateNPCTrainerParty`'s default-moveset rows (battle_main.c:1577-1610
+    /// `case 0` / `F_TRAINER_PARTY_HELD_ITEM`) call `CreateMon` and leave the
+    /// move slots alone, so those mons fight with `GiveMonInitialMoveset`'s
+    /// learnset (src/pokemon.c:2260-2286) — the last four rows at or below the
+    /// level. Every `moves: []` row in the roster is one of those two structs,
+    /// and they are 1341 of the table's 1754 party slots: before this they knew
+    /// *no* moves and the battle fell back to STRUGGLE
+    /// (docs/regression-m1009 §5.1).
+    #[test]
+    fn default_moveset_rows_take_the_level_up_learnset() {
+        let db = TrainerDb::load();
+        let d = Pokedex::load();
+        let growth = crate::growth::Growth::load();
+        // The Oak's-lab rival's SQUIRTLE L5 — the measurement m1009 took in the
+        // first battle's turn: the ROM's own TAIL WHIP.
+        let rival = db.build_party(&d, "RIVAL_OAKS_LAB_SQUIRTLE");
+        let names: Vec<&str> = rival[0].moves.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(names, ["TACKLE", "TAIL_WHIP"]);
+        assert!(rival[0].moves.iter().all(|(_, pp)| *pp > 0), "PP from the dex");
+        // A row that lists moves is a CUSTOM_MOVESET struct: its own four win
+        // over the learnset (Brock's ONIX L14 would otherwise be
+        // TACKLE/SCREECH/BIND/ROCK_THROW).
+        let brock = db.build_party(&d, "LEADER_BROCK");
+        let onix: Vec<&str> = brock[1].moves.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(onix, ["TACKLE", "BIND", "ROCK_TOMB"]);
+        // The roster's own rows: every default-moveset slot resolves to a
+        // non-empty learnset tail (1341 of 1754 party slots — the share m1009
+        // counted), and a spread of those slots, one by one through
+        // `build_party`, holds exactly the learnset tail. The sample keeps the
+        // test cheap: `Mon::new_with_ivs` parses the growth table per mon, so
+        // building all 742 parties would cost ~17 s.
+        let mut defaults = 0;
+        let mut sampled = 0;
+        for (ti, t) in db.trainers.iter().enumerate() {
+            for (mi, row) in t.party.iter().enumerate() {
+                if !row.moves.is_empty() {
+                    continue;
+                }
+                defaults += 1;
+                let learned = growth.moves_at_level(&row.species, row.level);
+                let want: Vec<&str> = learned.iter().rev().take(4).rev().copied().collect();
+                assert!(!want.is_empty(), "{} {} L{}", t.id, row.species, row.level);
+                if (ti * 7 + mi) % 37 == 0 {
+                    sampled += 1;
+                    let party = db.build_party(&d, &t.id);
+                    let mon = &party[mi];
+                    let names: Vec<&str> = mon.moves.iter().map(|(n, _)| n.as_str()).collect();
+                    assert_eq!(names, want, "{} {} L{}", t.id, row.species, row.level);
+                }
+            }
+        }
+        assert_eq!(defaults, 1341, "party slots with an empty .moves");
+        assert!(sampled > 40, "the sample covers the roster: {sampled}");
     }
 
     /// `CreateNPCTrainerParty` seeds the personality deterministically:

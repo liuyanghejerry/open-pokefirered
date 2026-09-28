@@ -652,13 +652,21 @@ class Game:
         """Throw `ball` at the wild foe until it lands: BAG -> ball -> USE,
         letting each throw resolve. Returns "caught", "broke" (the balls ran
         out) or "ended" (the encounter finished some other way — the round
-        killed it, or the foe ran). The first throw goes at the foe as it
-        stands: at these levels one FIGHT round ends the encounter outright,
-        so softening first would throw the chance away. Only a foe that
-        shrugs a ball off gets softened (`weaken`), and only while it is
-        still above a third of its bar."""
+        killed it, or the foe ran). An empty pocket answers "broke" before the
+        first throw: a player with no balls stops throwing. The first throw
+        goes at the foe as it stands: at these levels one FIGHT round ends the
+        encounter outright, so softening first would throw the chance away.
+        Only a foe that shrugs a ball off gets softened (`weaken`), and only
+        while it is still above a third of its bar."""
         caught0 = self.st()["dex"][1]
         for throw in range(balls):
+            if self.bag_count(ball) == 0:
+                # The pocket is dry: "the balls ran out" is this call's own
+                # "broke" answer, not a `bag_use` assertion (`POKE_BALL is not
+                # in the bag page: []` took M1009's m11 down). The caller
+                # decides what a player does next — walk to the mart and buy
+                # more (M1010's `catch_partner(restock=…)`).
+                return "caught" if self.st()["dex"][1] > caught0 else "broke"
             if not self.battle_state():
                 if not self.in_battle_chain():
                     # the encounter is over for another reason
@@ -1066,6 +1074,19 @@ class Game:
             s = self.st()
             if mark is None:
                 mark = self.whiteouts
+            if self.whiteouts > mark:
+                # The party fainted while walking: the game moved the player to
+                # the last heal point, so this hop is over (M589).
+                #
+                # This test sits **above** the map-change one on purpose: a
+                # whiteout's own warp changes the map, so reading that branch
+                # first hands a faint back as a plain "the hop is over" and the
+                # caller walks on from a Poké Center tile as if it were still on
+                # the road (M1010's m08: `route3_to_pewter`'s Route 3 hop came
+                # back at Pewter's counter, and the next walk pressed "left"
+                # into the wall — 7 whiteouts in, at `walking left never
+                # reached PewterCity`).
+                raise Whiteout(self.last_whiteout)
             if map_at_start is None:
                 map_at_start = s["map"]
             elif s["map"] != map_at_start:
@@ -1076,13 +1097,8 @@ class Game:
                 # caller re-plans from where they landed. Without this the BFS
                 # runs against the *new* map's snapshot and reports "no path"
                 # for a goal that lives in the old one (M901's playthrough hit
-                # exactly that at Cerulean's Centre). Same treatment the
-                # whiteout below gets.
+                # exactly that at Cerulean's Centre).
                 return s
-            if self.whiteouts > mark:
-                # the party fainted while walking: the game moved the player
-                # to the last heal point, so this hop is over (M589)
-                raise Whiteout(self.last_whiteout)
             if self.in_battle_chain(s):
                 if not fight:
                     return s
