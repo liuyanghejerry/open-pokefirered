@@ -1450,6 +1450,43 @@ const SEND_OUT_BOX_IN: u32 = 95;
 /// the first step (the blend is `(t - start) * 16 / LEN`).
 pub(crate) const SEND_OUT_MATERIALIZE: u32 = 102;
 pub(crate) const SEND_OUT_MATERIALIZE_LEN: u32 = 16;
+/// The one frame the ROM's *display* repeats: the whole screen is byte-identical
+/// across its f93 and f94 (measured twice, M965 and again for M1005), and a
+/// sprite-table probe reads every sprite's x/y, x2/y2, callback and invisibility
+/// bit unchanged across it while the task-driven healthbox slide starts on it —
+/// so the sprite layer's own clock steps one frame *late* from there on. Its
+/// cause is only suspected in the ROM's code (a graphics load overrunning the
+/// frame budget: the healthbox's own art, whose slide `SEND_OUT_BOX_IN` starts
+/// one frame later — the same shape as the invisible f77/f78 duplicate right
+/// before the ball's opening frame is loaded), which is why M965/M971 left the
+/// port's clocks alone. The port's other sprite animations are read off the
+/// ROM's *displayed* frames, so they already carry the skip; the burst's
+/// particles are the one clock derived from the ROM's code, and they take it
+/// here.
+///
+/// The value is in **this clock** (`sendout_t`), which runs one past the ROM's
+/// own frame index throughout the send-out (the scene's captures put
+/// `sendout_t = i + 1` on the ROM's `f{i}`, measured with a `sendout_t` read at
+/// every capture — `/tmp/m1005/probe/sendout_t.py`): the ROM's f93 and f94 are
+/// the port's t=94 and t=95, so 95 is where the clock stops advancing.
+///
+/// M1005 re-measured both halves against the ROM's own frames: the particles'
+/// code anchor ([`SEND_OUT_RELEASE`]) with this hold is 0 px on **every** frame
+/// they show on, f79 through f118 — where either half alone is 1745 px
+/// (f94..f118) or 226 px (f87..f93) out.
+const SEND_OUT_DISPLAY_HOLD: u32 = 95;
+
+/// The burst's own clock at `t` of the send-out: the ROM's machine repeats one
+/// frame at [`SEND_OUT_DISPLAY_HOLD`], so the particles' step for it never
+/// happens (see that constant).
+fn sendout_sprite_clock(t: u32) -> u32 {
+    if t >= SEND_OUT_DISPLAY_HOLD {
+        t - 1
+    } else {
+        t
+    }
+}
+
 /// The intro's fade to the dark stage. M925 re-read the ROM's own frames
 /// against the port's whole send-out (docs/regression-m921's per-frame shots):
 /// the first step is *seen* on the ROM's f129 and each of the **four** steps
@@ -15722,6 +15759,24 @@ for is_player in [true, false] {
             let end = dark_rows as usize * SCREEN_W as usize * 4;
             backdrop_rows = Some(fb.data[..end].to_vec());
         }
+        // The party tray's own blend reads the layer *below the sprite layer*:
+        // the ROM puts its sprites in `ST_OAM_OBJ_BLEND` under a `BLDCNT` whose
+        // 2nd target is `BLDCNT_TGT2_ALL` (`SetGpuReg(REG_OFFSET_BLDCNT,
+        // BLDCNT_TGT2_ALL | BLDCNT_EFFECT_BLEND)`, src/battle_interface.c:1266),
+        // and the 2nd target of a semi-transparent OBJ pixel is the topmost
+        // **BG** below it — never the OBJ layer's own next sprite. M1005: the
+        // send-out's own first frames put the player's six balls on their way
+        // out across the walking trainer picture, and the port's framebuffer
+        // already carried that picture by then — its mix read (72,64,72) where
+        // the ROM's blend of the *same* art over the field reads (112,112,128).
+        // The background is complete here (the terrain, the wash and both
+        // fades are all in), so this is the layer to read; it is only taken
+        // while a fade is actually in flight.
+        let tray_under: Option<Vec<u8>> = self
+            .party_tray
+            .as_ref()
+            .filter(|tray| (0..2).any(|side| (1..16).contains(&tray.weight(side))))
+            .map(|_| fb.data.clone());
         // Battle sprites (M348): the enemy front 64×64 sits top-right and
         // the player's menu icon 32×32 bottom-left (FRLG placement; the
         // player back sheet is unwired). UNOWN picks its letter form by
@@ -16128,24 +16183,21 @@ for is_player in [true, false] {
             // src/pokeball.c:759-771), which by then is wherever the walk left
             // it — not the aim point (M970).
             //
-            // M971 measured the whole burst against the ROM's own pixels and
-            // left the anchor where it is: the ROM's *code* puts the task's
-            // first sprite on the release's own next frame (`AnimateBallOpen
-            // Particles` creates the task in that callback, src/battle_anim_
-            // special.c:1427-1441, and its first run is the frame after —
-            // `RunTasks` comes after `AnimateSprites`, src/battle_main.c:
-            // 1449/1453 — which is where `PokeBallOpenParticleAnimation` makes
-            // particle 0, :1448-1490), one frame earlier than this `+ 1` — but
-            // the ROM's own machine **holds its sprite layer for one frame** at
-            // t=95 (`SEND_OUT_BOX_IN`), and its particles never catch that
-            // frame up: with the earlier anchor the ROM's orange set matches
-            // f87..f93 exactly (0 px) and f94..f118 is 1745 px out; with this
-            // one f87..f93 costs 226 px and f94..f118 is 0. The hold is
-            // measured, not guessed: the ROM's f93 and f94 frames are
-            // byte-identical, and a sprite-table dump (a `sprdump` probe over
-            // mgba's Lua) reads every sprite's x/y, x2/y2 and callbacks
-            // unchanged across that frame while the task-driven healthbox slide
-            // starts on it.
+            // The anchor is the ROM's **code** ("the release's own next frame",
+            // as above), and the clock is the ROM's own *displayed* timeline:
+            // its machine holds the whole sprite layer for one frame at
+            // `SEND_OUT_DISPLAY_HOLD`, so the particles' own step for that
+            // frame never happens. Between the two, every frame the particles
+            // are visible on matches the ROM (M1005: 0 px, whole window);
+            // M971 measured both halves of this separately — the code anchor
+            // alone leaves f94..f118 1745 px out, the old `+ 1` alone leaves
+            // f87..f93 226 px out — and left the constant on the later one
+            // because the hold's *cause* in the ROM's own code is only
+            // suspected. The hold itself is not: the ROM's f93 and f94 are
+            // byte-identical (re-measured, two runs), and a sprite-table dump
+            // reads every x/y, x2/y2, callback and invisibility bit unchanged
+            // across that frame while the task-driven healthbox slide starts on
+            // it (M965).
             let ((px, py), _) = ball_throw_pose(
                 SEND_OUT_BALL_FROM,
                 sendout_ball_dest(&self.player.species),
@@ -16157,8 +16209,8 @@ for is_player in [true, false] {
                 px,
                 py - 5,
                 crate::ball_anim::BallKind::Poke,
-                t,
-                SEND_OUT_RELEASE + 1,
+                sendout_sprite_clock(t),
+                SEND_OUT_RELEASE,
             );
         }
         // The send-out's ball: thrown from the trainer's raised hand (48, 70)
@@ -16323,8 +16375,8 @@ for is_player in [true, false] {
         // send-out), so the layering costs nothing and the fade runs behind
         // the incoming boxes exactly like the ROM's.
         if let Some(tray) = &self.party_tray {
-            draw_party_tray(fb, tray, false);
-            draw_party_tray(fb, tray, true);
+            draw_party_tray(fb, tray, false, tray_under.as_deref());
+            draw_party_tray(fb, tray, true, tray_under.as_deref());
         }
 
         // Enemy healthbox: the ROM's 128x32 art (two 64x32 OAM sprites) whose
@@ -16962,7 +17014,17 @@ pub(crate) fn blit_rgba_tinted(
 /// the tray art, then its six balls. Runs before the healthbox blits — the
 /// ROM's OAM sort keeps the boxes (subpriority 1) in front of the balls (9)
 /// and the tray (10).
-pub(crate) fn draw_party_tray(fb: &mut FrameBuffer, tray: &PartyTray, is_opponent: bool) {
+///
+/// `under` is the frame's own background, the layer the tray's semi-transparent
+/// sprites mix with (see [`blend_pixel`] and the snapshot in `Battle::draw`);
+/// `None` mixes with the framebuffer itself, which is what this call did before
+/// M1005 and is only right where no sprite is under the tray.
+pub(crate) fn draw_party_tray(
+    fb: &mut FrameBuffer,
+    tray: &PartyTray,
+    is_opponent: bool,
+    under: Option<&[u8]>,
+) {
     let side = usize::from(is_opponent);
     let weight = tray.weight(side);
     if weight == 0 {
@@ -17021,6 +17083,7 @@ pub(crate) fn draw_party_tray(fb: &mut FrameBuffer, tray: &PartyTray, is_opponen
                 bar_y + py,
                 Rgba::new(art[i], art[i + 1], art[i + 2], 255),
                 weight,
+                under,
             );
         }
     }
@@ -17055,6 +17118,7 @@ pub(crate) fn draw_party_tray(fb: &mut FrameBuffer, tray: &PartyTray, is_opponen
                     y - 4 + py,
                     Rgba::new(tile[i], tile[i + 1], tile[i + 2], 255),
                     weight,
+                    under,
                 );
             }
         }
@@ -17071,7 +17135,12 @@ pub(crate) fn draw_party_tray(fb: &mut FrameBuffer, tray: &PartyTray, is_opponen
 /// solved it out of the ROM's own tray pixels, frame by frame, and the port's
 /// float mix (and its raw `v * 255 / 31` operands) landed one 5-bit step off
 /// wherever the divide fell on a bucket edge.
-fn blend_pixel(fb: &mut FrameBuffer, x: i32, y: i32, c: Rgba, weight: u32) {
+///
+/// `under` is the frame's background (see [`draw_party_tray`]): the ROM's
+/// `BLDCNT` names every layer as the 2nd target, and the 2nd target of a
+/// semi-transparent OBJ pixel is the topmost **BG** below it, so a tray pixel
+/// over another sprite mixes with the field behind both.
+fn blend_pixel(fb: &mut FrameBuffer, x: i32, y: i32, c: Rgba, weight: u32, under: Option<&[u8]>) {
     if !(0..SCREEN_W).contains(&x) || !(0..SCREEN_H).contains(&y) {
         return;
     }
@@ -17079,7 +17148,19 @@ fn blend_pixel(fb: &mut FrameBuffer, x: i32, y: i32, c: Rgba, weight: u32) {
         fb.set_pixel(x as u32, y as u32, c);
         return;
     }
-    let Some(dst) = fb.get_pixel(x as u32, y as u32) else { return };
+    let dst = match under {
+        Some(buf) => {
+            let o = ((y * SCREEN_W + x) * 4) as usize;
+            match buf.get(o..o + 4) {
+                Some(p) => Rgba::new(p[0], p[1], p[2], 255),
+                None => return,
+            }
+        }
+        None => match fb.get_pixel(x as u32, y as u32) {
+            Some(p) => p,
+            None => return,
+        },
+    };
     let (src, dst) = (expand5(c), expand5(dst));
     let evb = 16 - weight;
     fb.set_pixel(
@@ -33895,6 +33976,63 @@ mod tests {
         assert!(b.party_tray.is_none(), "the tray is dropped after the fade");
     }
 
+    /// M1005: the tray's semi-transparent sprites mix with the **background**,
+    /// not with whatever the frame's sprite layer has already put under them.
+    /// The ROM's `SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT2_ALL |
+    /// BLDCNT_EFFECT_BLEND)` (src/battle_interface.c:1266) names every layer as
+    /// the 2nd target, and the 2nd target of a semi-transparent OBJ pixel is
+    /// the topmost **BG** below it — so a ball on its way out across the
+    /// trainer's picture mixes with the field behind both. The send-out's own
+    /// first frames are where that shows (docs/regression-m1005 §2.1: the port
+    /// read (72,64,72) where the ROM's blend of the same art over the field
+    /// reads (112,112,128), 45 px over five frames).
+    #[test]
+    fn party_tray_blends_with_the_background_not_the_sprite_layer() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let cfg = RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32);
+        let field = Rgba::rgb(0x28, 0x50, 0x88);
+        // One step into the hide: `BLDALPHA_BLEND(15, 1)`, i.e. a pixel that
+        // really reads its 2nd target.
+        let tray = PartyTray {
+            foe_bar_y: 40,
+            t: 1,
+            hide_at: [Some(0), None],
+            player: vec![TrayBall::Plain; 6],
+            enemy: vec![TrayBall::Empty; 6],
+        };
+        assert_eq!(tray.weight(0), 15);
+        let base = FrameBuffer::new(cfg, field).data;
+        // Where the tray paints at all: the first pixel its own art covers.
+        let mut bare = FrameBuffer::new(cfg, field);
+        draw_party_tray(&mut bare, &tray, false, None);
+        let at = (0..SCREEN_W as usize * SCREEN_H as usize)
+            .find(|i| bare.data[i * 4..i * 4 + 3] != base[i * 4..i * 4 + 3])
+            .expect("the tray paints something");
+        let (x, y) = ((at % SCREEN_W as usize) as u32, (at / SCREEN_W as usize) as u32);
+
+        // The same picture over a *sprite* pixel, with the field named as the
+        // layer below …
+        let under = FrameBuffer::new(cfg, field).data;
+        let mut over_sprite = FrameBuffer::new(cfg, field);
+        over_sprite.set_pixel(x, y, Rgba::rgb(0xF8, 0x00, 0x00));
+        draw_party_tray(&mut over_sprite, &tray, false, Some(&under));
+        // … is what the tray draws over the bare field.
+        let mut over_field = FrameBuffer::new(cfg, field);
+        draw_party_tray(&mut over_field, &tray, false, None);
+        assert_eq!(
+            over_sprite.data, over_field.data,
+            "the tray's mix must read the background, not the sprite at ({x}, {y})"
+        );
+        // …and reading the framebuffer instead (the pre-M1005 mix) does not.
+        let mut framebuffer_mix = FrameBuffer::new(cfg, field);
+        framebuffer_mix.set_pixel(x, y, Rgba::rgb(0xF8, 0x00, 0x00));
+        draw_party_tray(&mut framebuffer_mix, &tray, false, None);
+        assert_ne!(
+            framebuffer_mix.data, over_field.data,
+            "the sprite under the tray has to change the old mix for this test to bite"
+        );
+    }
+
     /// M426: the templates the renderer skips (blend utilities and mon movers)
     /// really have no graphics sheet, and the scripts do use them — so the
     /// skip is the fix for the 5px speck the audit measured in 77 moves, not a
@@ -34511,6 +34649,59 @@ mod tests {
             firered_data::battle_bg::TRAINER_BACK_THROW_ANIM[1].0,
             "…and the next frame on it is the second pose"
         );
+    }
+
+    /// M1005: the white burst's particles are anchored on the ROM's **code**
+    /// (particle 0 is made on the release's own next frame —
+    /// `AnimateBallOpenParticles` creates the task in that callback and
+    /// `PokeBallOpenParticleAnimation` makes its first sprite on the task's
+    /// first run, `RunTasks` coming after `AnimateSprites`,
+    /// src/battle_main.c:1449/1453 — i.e. `SEND_OUT_RELEASE`, not the `+ 1` the
+    /// port used to carry) *and* run on the ROM's **displayed** clock, which
+    /// repeats one frame where the machine holds its whole sprite layer
+    /// ([`SEND_OUT_DISPLAY_HOLD`]). Both halves are needed and both are
+    /// measured: with the code anchor alone the ROM's f94..f118 is 1745 px out,
+    /// with the old `+ 1` alone f87..f93 costs 226 px (M965/M971's numbers,
+    /// re-measured frame by frame for docs/regression-m1005 §2.2 — together
+    /// they are 0 px on every frame the particles show on).
+    #[test]
+    fn the_bursts_particles_hold_the_frame_the_roms_machine_repeats() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let cfg = RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32);
+        let ((px, py), _) = ball_throw_pose(
+            SEND_OUT_BALL_FROM,
+            sendout_ball_dest("CHARMANDER"),
+            SEND_OUT_BALL_SPEED,
+            SEND_OUT_BALL_END - SEND_OUT_BALL_START,
+        );
+        let frame = |t: u32| {
+            let mut fb = FrameBuffer::new(cfg, Rgba::rgb(0, 0, 0));
+            crate::ball_anim::draw_ball_open_particles(
+                &mut fb,
+                px,
+                py - 5,
+                crate::ball_anim::BallKind::Poke,
+                sendout_sprite_clock(t),
+                SEND_OUT_RELEASE,
+            );
+            fb.data
+        };
+        // The code anchor: nothing is on the ball's mouth on the release's own
+        // frame, particle 0 is there the frame after (`SEND_OUT_RELEASE`).
+        let blank = FrameBuffer::new(cfg, Rgba::rgb(0, 0, 0)).data;
+        assert_eq!(SEND_OUT_RELEASE, SEND_OUT_BALL_OPEN + 1);
+        assert_eq!(frame(SEND_OUT_BALL_OPEN), blank, "the task has not run yet");
+        assert_ne!(frame(SEND_OUT_RELEASE), blank, "particle 0's own frame");
+        // The hold: the ROM's own f93 and f94 are byte-identical, and its
+        // sprite layer takes no step between them — so the port draws the same
+        // picture on both of its own clocks for that pair (t=94 and t=95).
+        assert_eq!(sendout_sprite_clock(93), 93);
+        assert_eq!(sendout_sprite_clock(94), 94);
+        assert_eq!(sendout_sprite_clock(95), 94, "the held frame");
+        assert_eq!(sendout_sprite_clock(96), 95);
+        assert_eq!(frame(94), frame(95), "the frame the machine repeats");
+        assert_ne!(frame(93), frame(94), "the frames around it do step");
+        assert_ne!(frame(95), frame(96), "the hold is a hold, not a stop");
     }
 
     /// M449/M971: the emergence the ROM's `SpriteCB_ReleaseMonFromBall` starts

@@ -8604,8 +8604,12 @@ impl DoubleBattle {
         // balls sliding on from ±120 px — `CreatePartyStatusSummarySprites`
         // gives a double battle the same geometry as a single one.
         if let Some(tray) = &self.party_tray {
-            crate::battle::draw_party_tray(fb, tray, false);
-            crate::battle::draw_party_tray(fb, tray, true);
+            // No background snapshot here (see `Battle::draw`'s `tray_under`):
+            // the doubles' own frames are the only ones that would tell whether
+            // one of these balls crosses a mon during the hide, and no scene
+            // covers them yet — so this keeps the old mix target.
+            crate::battle::draw_party_tray(fb, tray, false, None);
+            crate::battle::draw_party_tray(fb, tray, true, None);
         }
         // The four healthboxes: both sides use the doubles sheet (two 64x32
         // sprites side by side, i.e. 128x32 at the box's corner).
