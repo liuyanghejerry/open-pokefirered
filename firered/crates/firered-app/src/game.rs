@@ -58345,10 +58345,10 @@ mod tests {
             }
             assert!(frames < 60, "the intro never ended");
         }
-        // `Task_Intro`'s 32 blink frames, then the body (a recorded gap — the
-        // ball trail has no port yet, so it is over at once) and one black
-        // frame of `FadeScreenBlack`.
-        assert_eq!(frames, 34, "32 blinks, the body and the blackout");
+        // `Task_Intro`'s 32 blink frames, the chain's hand-over frame, then the
+        // body (a recorded gap — the ball trail has no port yet, so it is over
+        // at once) and one black frame of `FadeScreenBlack`.
+        assert_eq!(frames, 35, "32 blinks, the hand-over, the body and the blackout");
         assert_eq!(g.fade_level, 0.0, "the blackout is over");
         assert!(g.battle.is_some(), "the battle takes the frame next");
     }
@@ -58595,7 +58595,7 @@ mod tests {
             frames += 1;
             match &g.trainer_intro {
                 Some(intro) => {
-                    if intro.frame > INTRO_BLINK_FRAMES {
+                    if intro.frame > INTRO_BLINK_FRAMES + INTRO_HANDOVER_FRAMES {
                         if let Some(big) = &intro.big {
                             alphas.push(big.alpha());
                         }
@@ -58608,6 +58608,7 @@ mod tests {
         assert_eq!(
             frames,
             INTRO_BLINK_FRAMES as usize
+                + INTRO_HANDOVER_FRAMES as usize
                 + firered_data::battle_transition::BIG_POKEBALL_FRAMES
                 + 1
         );
@@ -59197,7 +59198,10 @@ mod tests {
         let frames = run(&mut g);
         assert_eq!(
             frames,
-            INTRO_BLINK_FRAMES as usize + firered_data::battle_transition::SHUFFLE_FRAMES + 1
+            INTRO_BLINK_FRAMES as usize
+                + INTRO_HANDOVER_FRAMES as usize
+                + firered_data::battle_transition::SHUFFLE_FRAMES
+                + 1
         );
         assert!(g.battle.is_some(), "the battle takes the frame");
 
@@ -59210,7 +59214,10 @@ mod tests {
         let frames = run(&mut g);
         assert_eq!(
             frames,
-            INTRO_BLINK_FRAMES as usize + firered_data::battle_transition::SWIRL_FRAMES + 1
+            INTRO_BLINK_FRAMES as usize
+                + INTRO_HANDOVER_FRAMES as usize
+                + firered_data::battle_transition::SWIRL_FRAMES
+                + 1
         );
         let mut g = game_on("Route12", 19, 65);
         g.start_trainer_battle("BUG_CATCHER_RICK");
@@ -59218,7 +59225,10 @@ mod tests {
         let frames = run(&mut g);
         assert_eq!(
             frames,
-            INTRO_BLINK_FRAMES as usize + firered_data::battle_transition::RIPPLE_FRAMES + 1
+            INTRO_BLINK_FRAMES as usize
+                + INTRO_HANDOVER_FRAMES as usize
+                + firered_data::battle_transition::RIPPLE_FRAMES
+                + 1
         );
     }
 
@@ -59379,7 +59389,7 @@ mod tests {
             frames += 1;
             match &g.trainer_intro {
                 Some(intro) => {
-                    if intro.frame > INTRO_BLINK_FRAMES {
+                    if intro.frame > INTRO_BLINK_FRAMES + INTRO_HANDOVER_FRAMES {
                         if let Some(trail) = &intro.trail {
                             samples.push(trail.balls().iter().map(|b| b.x).collect());
                         }
@@ -59389,10 +59399,14 @@ mod tests {
             }
             assert!(frames < 200, "the intro never ended");
         }
-        // `Task_Intro`'s 32 blinks, then `PokeballsTrail_Init` + `Main`, the
-        // longest of the balls' own delays (32) and its 34-frame crossing, and
-        // the body's `FadeScreenBlack` frame — 32 + 68 + 1.
-        assert_eq!(frames, INTRO_BLINK_FRAMES as usize + 68 + 1);
+        // `Task_Intro`'s 32 blinks, the chain's hand-over frame, then
+        // `PokeballsTrail_Init` + `Main`, the longest of the balls' own delays
+        // (32) and its 34-frame crossing, and the body's `FadeScreenBlack`
+        // frame — 32 + 1 + 68 + 1.
+        assert_eq!(
+            frames,
+            INTRO_BLINK_FRAMES as usize + INTRO_HANDOVER_FRAMES as usize + 68 + 1
+        );
         // The first recorded frame is `PokeballsTrail_Init` (nothing placed
         // yet); `Main`'s own frame is the second, and it lays the five balls
         // out one per 32-pixel band, alternating sides from the RNG's pick.
@@ -59434,7 +59448,7 @@ mod tests {
             frames += 1;
             match &g.trainer_intro {
                 Some(intro) => {
-                    if intro.frame > INTRO_BLINK_FRAMES {
+                    if intro.frame > INTRO_BLINK_FRAMES + INTRO_HANDOVER_FRAMES {
                         if let Some(angled) = &intro.angled {
                             wipes.push(angled.wipe());
                         }
@@ -59444,10 +59458,12 @@ mod tests {
             }
             assert!(frames < 300, "the intro never ended");
         }
-        // 32 blinks, `Task_AngledWipes`' own 76 frames and the black one.
+        // 32 blinks, the chain's hand-over, `Task_AngledWipes`' own 76 frames
+        // and the black one.
         assert_eq!(
             frames,
             INTRO_BLINK_FRAMES as usize
+                + INTRO_HANDOVER_FRAMES as usize
                 + firered_data::battle_transition::ANGLED_WIPE_FRAMES
                 + 1
         );
@@ -74630,6 +74646,15 @@ impl FireRedGame {
                     if phase <= 8 { phase as f32 / 8.0 } else { (16.0 - phase as f32) / 8.0 };
                 self.fade_level = tri;
                 self.fade_color = (gray, gray, gray);
+                return;
+            }
+            if intro.frame <= INTRO_BLINK_FRAMES + INTRO_HANDOVER_FRAMES {
+                // The chain's quiet frame (see `INTRO_HANDOVER_FRAMES`): the
+                // blend is already back at zero and the body's `Init` runs one
+                // frame later, so this frame draws exactly what the last blink
+                // frame did. The ROM measures the same frame here — the
+                // trainer intro's window starts one frame later than the old
+                // model's (docs/regression-m1007 §2).
                 return;
             }
             // The body (`PokeballsTrail_End` waits for its own last ball to
