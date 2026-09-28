@@ -423,15 +423,26 @@ def m05_dex(g, ev):
 # (Viridian Forest) needs no hand-written path, and a whiteout replans from
 # wherever the game dropped the player.
 
-def walk_to_map(g, direction, target, presses=12):
+def walk_to_map(g, direction, target, presses=12, item=None):
     """Tap `direction` until the map is `target`: the map *connection* edge
     (Viridian's north gate, Route 2's north edge, Pewter's east road) is
-    walked over, not warped through. Battles on the way are fought and a
-    scene's own boxes (Pewter's running-shoes aide) are paged out."""
+    walked over, not warped through. Battles on the way are fought (`item` is
+    the potion `battle_loop` spends) and a scene's own boxes (Pewter's
+    running-shoes aide) are paged out.
+
+    A faint mid-hop is raised as `Whiteout`, the same rule `nav_to` applies:
+    the game warps the player to the last heal point, which is a different map
+    and cannot be walked out of, so the caller's ladder has to re-plan from
+    there (M1010 — this walk used to press on inside the Poké Center and die
+    on the `require` below; the `item=item` here was also a free variable, so
+    the first battle on such a walk died with a NameError)."""
+    mark = g.whiteouts
     for _ in range(presses):
         st = g.st()
         if st["map"] == target:
             return st
+        if g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
         if g.in_battle_chain():
             g.battle_loop(max_iters=6000, item=item)
             continue
@@ -794,12 +805,27 @@ def grind_lead(g, target, patch, map_name, recover, heal=None, max_battles=90,
     whiteout, `heal` (optional) refills the lead when it drops under half.
     `item` is the potion the battles themselves spend (`battle_loop`'s own
     habit); `avoid_grass=False` walks *through* the patch (needed when the
-    target tile is grass)."""
+    target tile is grass).
+
+    Both callbacks are *walkers* and can faint on the way (M1010: with the
+    trainers fighting back, the walk to Pewter's Center is a battle of its
+    own). A faint inside one raises `Whiteout` — the same signal the hops
+    below raise — and the loop simply re-reads the map: the callbacks plan
+    from wherever the player is, so the retry picks up at the Center the
+    whiteout landed on. The old shape let that exception out of the ladder and
+    failed the whole leg."""
     battles = 0
     lap = 0
+
+    def replan(step):
+        try:
+            step()
+        except Whiteout as e:
+            print(f"  [grind] {e} — re-planning the walk", flush=True)
+
     while g.st()["party"][0]["lv"] < target and battles < max_battles:
         if g.st()["map"] != map_name:
-            recover(g)
+            replan(lambda: recover(g))
             continue
         st = g.st()
         lead = st["party"][0]
@@ -807,7 +833,7 @@ def grind_lead(g, target, patch, map_name, recover, heal=None, max_battles=90,
         if heal is not None and (lead["hp"] * 3 <= lead["max"] * 2 or hurt):
             # top up at two thirds: a wild battle can take half a bar, and the
             # walk back to a Center is longer than the heal is expensive
-            heal()
+            replan(heal)
             continue
         # alternate on every *walk* — keying the target on the battle count
         # stalls when a lap ends without one (the walk would be a no-op).
@@ -821,7 +847,7 @@ def grind_lead(g, target, patch, map_name, recover, heal=None, max_battles=90,
         except AssertionError:
             # a whiteout mid-walk: the party fainted in the grass and the
             # game dropped us at the heal point, so run `recover` and carry on
-            recover(g)
+            replan(lambda: recover(g))
             continue
         if g.in_battle_chain():
             # A wild battle against the very mon being trained (ODDISH vs
@@ -1048,15 +1074,20 @@ def to_mt_moon(g, item=None):
     raise AssertionError(f"Mt Moon approach failed at {g.pos()}")
 
 
-def buy_potions(g, qty=3, repels=0, attempts=4):
+def buy_potions(g, qty=3, repels=0, balls=0, attempts=4):
     """The Pewter mart on (28,18): in through the door, up to the clerk's
-    counter, `qty` potions and `repels` repels over the counter (the leg's own
-    trainer prizes pay for them), and back out through the mat. The walk rides
-    a whiteout ladder: a loss on the way just means the game dropped the
-    player at a Center and the whole errand starts over."""
+    counter, `qty` potions, `repels` repels and `balls` Poké Balls over the
+    counter (the leg's own trainer prizes pay for them), and back out through
+    the mat. The walk rides a whiteout ladder: a loss on the way just means the
+    game dropped the player at a Center and the whole errand starts over.
+
+    The balls are what the partner catch spends (M1010): a player who walks out
+    to catch a mon buys the balls for it — the errand used to leave Pewter with
+    only the five OAK handed over, and the level-up fix's harder fights ate
+    them."""
     for attempt in range(1, attempts + 1):
         try:
-            _buy_potions(g, qty, repels)
+            _buy_potions(g, qty, repels, balls)
             return
         except Whiteout as e:
             if attempt == attempts:
@@ -1065,7 +1096,7 @@ def buy_potions(g, qty=3, repels=0, attempts=4):
                   f"back on the road from {g.pos()}", flush=True)
 
 
-def _buy_potions(g, qty, repels=0):
+def _buy_potions(g, qty, repels=0, balls=0):
     to_pewter(g)
     g.nav_to(28, 19, tries=80)   # the sidewalk under the mart's door
     g.face("up")
@@ -1079,8 +1110,17 @@ def _buy_potions(g, qty, repels=0):
     g.d.press("a")
     g.step(8)
     g.wait("shop_open", 600)
-    g.shop_buy("POTION", qty)
-    g.shop_buy("REPEL", repels)
+    if qty:
+        g.shop_buy("POTION", qty)
+    if repels:
+        g.shop_buy("REPEL", repels)
+    # The purse decides the balls (`mart_quantity_dialogue_rules`: the amount
+    # dialogue's ceiling is what the money affords), so the errand buys what it
+    # can rather than asking for a number the clerk would refuse.
+    money = g.st()["money"]
+    n = min(balls, money // item_price("POKE_BALL"))
+    if n:
+        g.shop_buy("POKE_BALL", n)
     for _ in range(6):
         if g.st()["mode"] == "overworld":
             break
@@ -1094,6 +1134,8 @@ def _buy_potions(g, qty, repels=0):
             f"the potions did not reach the bag: {g.st()['bag']}")
     require(g.bag_count("REPEL") >= repels,
             f"the repels did not reach the bag: {g.st()['bag']}")
+    require(g.bag_count("POKE_BALL") >= min(balls, money // item_price("POKE_BALL")),
+            f"the balls did not reach the bag: {g.st()['bag']}")
     g.nav_to(4, 6, tries=40)
     g.face("down")
     g.d.press("down")
@@ -1104,14 +1146,17 @@ def _buy_potions(g, qty, repels=0):
 
 def catch_partner(g, patch=((34, 12), (44, 12)), tries=40, balls=4, heal=None,
                   species=None, map_name="Route3", route_back=None,
-                  run_from_others=False):
+                  run_from_others=False, restock=None):
     """Walk `patch`'s grass until something jumps out — then a ball instead of
     a fight (the spare body the cave leg wants, or the named `species`). With
     `species` set and `run_from_others`, anything else is Run from (the party
     has one seat for the mon being looked for). Trainer sights on the way are
     fought out as usual. `heal` (a callback that walks the player to a Center
     and back) is spent when the lead drops under two thirds and after a
-    whiteout, the same budget `grind_lead` runs on. Returns the party row."""
+    whiteout, the same budget `grind_lead` runs on. `restock` (a callback that
+    walks to the mart and back) is spent when the Poké Balls run out — a player
+    out of balls goes and buys more instead of staring at an empty pocket.
+    Returns the party row."""
     caught0 = g.st()["dex"][1]
     lap = 0
     for _ in range(tries):
@@ -1145,6 +1190,12 @@ def catch_partner(g, patch=((34, 12), (44, 12)), tries=40, balls=4, heal=None,
                         g.battle_action("RUN")
                         g.wait("control_ready", 600, must=False)
                 else:
+                    if restock is not None and g.bag_count("POKE_BALL") == 0:
+                        # the bag is dry: page the battle out (the ball would
+                        # be refused) and go buy more
+                        g.battle_action("RUN")
+                        g.wait("control_ready", 600, must=False)
+                        continue
                     g.catch_mon(balls=balls)
                 continue
             if heal is not None and st["party"][0]["hp"] * 3 <= st["party"][0]["max"] * 2:
@@ -1155,6 +1206,14 @@ def catch_partner(g, patch=((34, 12), (44, 12)), tries=40, balls=4, heal=None,
                     raise AssertionError(
                         f"cannot get back to {map_name} from {g.pos()}")
                 route_back(g)
+                continue
+            if restock is not None and g.bag_count("POKE_BALL") == 0:
+                print(f"  [catch] out of POKE BALLs on {map_name} — restocking",
+                      flush=True)
+                restock()
+                require(g.bag_count("POKE_BALL") > 0,
+                        f"the restock trip came back with no balls: "
+                        f"{g.st()['bag']} (money {g.st()['money']})")
                 continue
             target = patch[lap % 2]
             lap += 1
@@ -1219,8 +1278,19 @@ def m08_route3(g, ev):
     # the cave kit: potions over the Pewter counter and a second mon from
     # Route 3's grass. Wild battles pay no prize money, so the trainers
     # already fought are what the purse holds.
-    buy_potions(g, 8, repels=4)
-    partner = catch_partner(g, heal=top_up, route_back=pewter_to_route3)
+    buy_potions(g, 8, repels=4, balls=6)
+
+    def restock():
+        """The market run the catch errand makes when its balls are gone: out
+        of Route 3's grass to Pewter's counter and back (a player with an empty
+        pocket walks to the shop). `_buy_potions` reads the purse itself, so
+        this buys what the prize money can pay for."""
+        route3_to_pewter(g)
+        _buy_potions(g, 0, balls=6)
+        pewter_to_route3(g)
+
+    partner = catch_partner(g, heal=top_up, route_back=pewter_to_route3,
+                            restock=restock)
     print(f"  [route3] partner {partner['sp']} L{partner['lv']}, "
           f"potions {g.bag_count('POTION')} in the bag", flush=True)
     for attempt in range(1, 5):
@@ -1303,7 +1373,19 @@ def m09_cerulean(g, ev):
         return True
 
     def repel():
-        if g.bag_count("REPEL") > 0 and not g.in_battle_chain():
+        """Spray when the bag has one *and* none is running.
+
+        The port (like the ROM: `FieldUseFunc_Repel`) refuses a second REPEL
+        while the counter is up — "The effects of a REPEL lingered!" — and does
+        not consume it, so spraying on a live one is a no-op the driver used to
+        read as a failure (`field_use_item` asserts the count fell). M1010:
+        after a whiteout inside the cave the player is teleported back (no
+        steps) and re-enters with the first spray still ticking, which is
+        exactly when that assertion fired (5 attempts in a row at MtMoon_1F
+        (18,37)). A player checks whether it is still on before spraying; the
+        debug state carries the counter (`repel`)."""
+        st = g.st()
+        if g.bag_count("REPEL") > 0 and not g.in_battle_chain() and not st.get("repel"):
             print(f"  [moon] repel up at {g.pos()}", flush=True)
             g.field_use_item("REPEL")
 
@@ -1600,11 +1682,23 @@ def m11_rival(g, ev):
         leave_center(g)
         cerulean_to_pocket(g)
 
+    def restock():
+        """The market run the catch errand makes when its balls are gone: over
+        the west edge into Cerulean, the mart's counter and back to the pocket
+        (a player with an empty pocket walks to the shop). `cerulean_mart`
+        reads the purse itself."""
+        pocket_to_cerulean(g)
+        cerulean_mart(g, potions=0, balls=6)
+        cerulean_to_pocket(g)
+
     # Arm Cerulean's Center before the errand: m09 left Route 4's armed, and
     # Route 4's Center sits on the other side of the cave (the pocket only
     # connects to the city), so a loss there would strand the leg.
     cerulean_center(g)
-    cerulean_mart(g, potions=4, balls=2)
+    # The balls are the catching kit: six over the counter on top of the five
+    # OAK hands over (M1010 — the level-up fix's fights eat them faster than
+    # the old "one throw, one catch" legs did).
+    cerulean_mart(g, potions=4, balls=6)
 
     # 1. the fire lead first: it is the safe grinder on this grass (L22 vs
     # L6-12), the net under the trainee, and the ambush's PIDGEOTTO answer.
@@ -1623,7 +1717,8 @@ def m11_rival(g, ev):
     # catches, but a fainted trainee just means the lead finishes the fight.
     trainee = catch_partner(g, patch=patch, map_name="Route4", species="RATTATA",
                             run_from_others=True, balls=4, heal=top_up,
-                            route_back=back_to_pocket, tries=90)
+                            route_back=back_to_pocket, tries=90,
+                            restock=restock)
     print(f"  [rival] caught {trainee['sp']} L{trainee['lv']} "
           f"({trainee['moves']})", flush=True)
     # the catch is the last party row, and it may *evolve* on the way up
@@ -2165,12 +2260,20 @@ def m10_cascade(g, ev):
         cerulean_center(g)
         cerulean_to_route24(g)
 
+    def restock():
+        """The market run the catch errand makes when its balls are gone (the
+        same shape as m11's: Cerulean's counter and back to Route 24)."""
+        route24_to_cerulean(g)
+        cerulean_mart(g, potions=0, balls=6)
+        cerulean_to_route24(g)
+
     cerulean_center(g)
-    cerulean_mart(g, potions=4, balls=2)
+    cerulean_mart(g, potions=4, balls=6)
     cerulean_to_route24(g)
     oddish = catch_partner(g, patch=patch, map_name="Route24", species="ODDISH",
                            run_from_others=True, balls=4, heal=top_up,
-                           route_back=back_to_route24, tries=90)
+                           route_back=back_to_route24, tries=90,
+                           restock=restock)
     print(f"  [gym] caught {oddish['sp']} L{oddish['lv']} ({oddish['moves']})",
           flush=True)
     # The answer leads for its own full exp share: `party_lead` computes the
