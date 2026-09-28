@@ -58550,7 +58550,10 @@ mod tests {
         assert_eq!(px(&fb, 0, 0), [0, 0, 0], "left of the edge");
         assert_eq!(px(&fb, (edge0 + 4) as usize, 0), [255, 0, 0], "right of it");
 
-        // RIPPLE: a row is drawn from its own offset.
+        // RIPPLE: screen row y takes field row y + offset(y) — and offset(y) is
+        // the buffer's row y - 1 (M1008's row account), while row 0 is not the
+        // effect's at all. So the one white row of the field lands on exactly
+        // the rows whose own offset points back at it.
         let mut ripple = firered_data::battle_transition::RippleState::new();
         for _ in 0..10 {
             ripple.step();
@@ -58565,13 +58568,16 @@ mod tests {
             fb.data[o..o + 4].copy_from_slice(&[255, 255, 255, 255]);
         }
         row_offsets(&mut fb, &ripple);
-        let mut moved = false;
         for y in 0..SCREEN_H as usize {
-            if y != 40 && px(&fb, 10, y) == [255, 255, 255] {
-                moved = true;
-            }
+            let from = (y as i32 + ripple.offset(y)).clamp(0, SCREEN_H as i32 - 1);
+            let want = from == 40;
+            assert_eq!(
+                px(&fb, 10, y) == [255, 255, 255],
+                want,
+                "row {y} is field row {from}"
+            );
         }
-        assert!(moved, "the white row was scrolled somewhere else");
+        assert_eq!(ripple.offset(0), 0, "and row 0 keeps the field's own scroll");
     }
 
     /// The trainer CAVE row's second body (M736): `BIG_POKEBALL` — the ball
@@ -58615,6 +58621,71 @@ mod tests {
         assert_eq!(alphas.first(), Some(&(0, 16)), "the ball starts invisible");
         assert!(alphas.iter().any(|&(ball, _)| ball > 0), "…and fades in");
         assert!(g.battle.is_some(), "the battle takes the frame");
+    }
+
+    /// The ball's own post-pass (M736): the ball's own tiles over the field,
+    /// cross-faded, shimmered and finally masked to a circle.
+    ///
+    /// The row account of M1008: during the shimmer `REG_WIN0H` still carries
+    /// the *field's* own pair (the DMA only feeds the circle), so the port must
+    /// show the field through the ball's gaps — the ROM's own playback has every
+    /// shimmer frame at a mean luminance of 160..185 with the ball's silhouette
+    /// measurable in it — and in the circle phase the black outside each row's
+    /// own chord is the buffer's row `y - 1`.
+    #[test]
+    fn the_big_pokeball_shimmers_before_it_masks() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let px = |fb: &FrameBuffer, x: usize, y: usize| {
+            let o = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
+        };
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(255, 0, 255),
+        );
+        // Mid-shimmer (`PatternWeave_Blend1`, the ball's own layer already
+        // half in): the mask is nowhere near yet.
+        let mut big = firered_data::battle_transition::BigPokeballState::new();
+        while big.alpha().0 < 8 {
+            big.step();
+        }
+        assert!(!big.masking(), "the circle only starts in its own phase");
+        fb.clear(Rgba::rgb(255, 0, 255));
+        big_pokeball(&mut fb, &big);
+        let field_px = (0..SCREEN_H as usize)
+            .flat_map(|y| (0..SCREEN_W as usize).map(move |x| (x, y)))
+            .filter(|&(x, y)| px(&fb, x, y) == [255, 0, 255])
+            .count();
+        assert!(field_px > 0, "the field still shows through the ball's gaps");
+
+        // …and the circle phase: every row's black run is the span the state
+        // hands out, which is the buffer's row above it.
+        let mut big = firered_data::battle_transition::BigPokeballState::new();
+        while big.radius() == 0 {
+            big.step();
+        }
+        while big.radius() > 40 {
+            big.step();
+        }
+        assert!(big.masking(), "the circle owns the frame now");
+        fb.clear(Rgba::rgb(255, 0, 255));
+        big_pokeball(&mut fb, &big);
+        let mut outside_black = true;
+        let mut inside_content = 0;
+        for y in 0..SCREEN_H as usize {
+            let span = big.circle_visible(y);
+            for x in 0..SCREEN_W as usize {
+                let inside = span.is_some_and(|(x1, x2)| (x as i32) >= x1 && (x as i32) < x2);
+                if !inside && px(&fb, x, y) != [0, 0, 0] {
+                    outside_black = false;
+                }
+                if inside && px(&fb, x, y) != [0, 0, 0] {
+                    inside_content += 1;
+                }
+            }
+        }
+        assert!(outside_black, "everything outside each row's chord is the backdrop");
+        assert!(inside_content > 0, "and the circle's own pixels show through");
     }
 
     /// The ball's own post-pass (M736): the ball's own tiles over the field,
@@ -73873,39 +73944,34 @@ fn blur_transition(fb: &mut FrameBuffer, blur: &firered_data::battle_transition:
 /// shimmered horizontally (`SetSinWave(…, 132, amplitude, 160)` into
 /// `REG_BG0HOFS`) and, at the end, everything outside the closing circle
 /// blacked out (`SetCircularMask`).
+///
+/// Both per-scanline effects carry the one-row account M1008 measured on the
+/// ROM's own frames: the shimmer of screen row `y` is the buffer's row `y - 1`
+/// ([`firered_data::battle_transition::BigPokeballState::weave_shift`], 3.9 px
+/// mean edge error against 36.4 px for row `y`) and the circle of row `y` is
+/// the buffer's row `y - 1` too
+/// ([`firered_data::battle_transition::BigPokeballState::circle_visible`],
+/// 0.00 px against 0.52 px). Nothing is blacked out before the circle runs:
+/// the DMA only starts feeding `REG_WIN0H` in `PatternWeave_CircularMask`, and
+/// the ROM's own shimmer frames show the field (`masking`).
 fn big_pokeball(fb: &mut FrameBuffer, ball: &firered_data::battle_transition::BigPokeballState) {
     use firered_data::battle_transition as bt;
     let (eva, evb) = ball.alpha();
-    let (sin_index, amplitude) = ball.weave();
-    let radius = ball.radius();
     let (w, h) = (fb.width() as i32, fb.height() as i32);
-    let (cx, cy) = (w / 2, h / 2);
-    let masking = radius < h;
+    let masking = ball.masking();
     let mut row = vec![0u8; w as usize * 4];
     for y in 0..h {
         // The shimmer is a per-row horizontal offset for the ball's own layer.
-        let shift = firered_data::trig::sin_scaled(
-            ((sin_index.wrapping_add((y as u16).wrapping_mul(132))) & 0xFF) as u8,
-            amplitude,
-        );
-        // The circle's own half-width on this row (`SetCircularMask`'s chords).
-        let dy = y - cy;
-        let half = if masking {
-            let r2 = radius * radius - dy * dy;
-            if r2 <= 0 {
-                0
-            } else {
-                (r2 as f64).sqrt() as i32
-            }
-        } else {
-            w
-        };
+        let shift = ball.weave_shift(y as usize);
+        // The circle's own window on this row (`SetCircularMask`'s chords),
+        // and `None` — the whole row is the backdrop — outside it.
+        let span = if masking { ball.circle_visible(y as usize) } else { None };
         let Some(src) = fb.row_slice(y as u32) else { continue };
         row.copy_from_slice(src);
         let Some(dst) = fb.row_slice_mut(y as u32) else { continue };
         for x in 0..w {
             let slot = (x as usize) * 4;
-            if masking && (x - cx).abs() > half {
+            if masking && !span.is_some_and(|(x1, x2)| x >= x1 && x < x2) {
                 dst[slot..slot + 4].copy_from_slice(&[0, 0, 0, 0xFF]);
                 continue;
             }

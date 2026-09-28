@@ -385,8 +385,21 @@ impl ClockwiseWipeState {
     /// The black span `[x1, x2)` on scanline `y`: the window's own pixels,
     /// which the transition shows as the backdrop. `None` when the scanline
     /// holds no window at all.
+    ///
+    /// The same one-row lag `AngledWipesState::visible` carries: the buffer row
+    /// `y` is DMA'd into `REG_WIN0H` in the HBlank *after* scanline `y` was
+    /// drawn (`VBlankCB_ClockwiseWipe`, `src/battle_transition.c:1399-1400`),
+    /// so screen row `y` shows buffer row `y - 1`, and row 0 shows buffer row 0
+    /// — this body's VBlank callback prefetches it by hand
+    /// (`SetGpuReg(REG_OFFSET_WIN0H, gScanlineEffectRegBuffers[1][0])`), which
+    /// is what the ROM's own comment on the same DMA setup spells out
+    /// (`ScanlineEffect_SetParams`, `src/scanline_effect.c:50-67`: "the first
+    /// DMA transfer occurs in HBlank *after* the first scanline is drawn").
+    /// Measured on the ROM's own frames (M1008): predicting every row's black
+    /// span from buffer row `y - 1` leaves 246 mismatched pixels over 24 frames
+    /// (0.027 %), from row `y` 2576 (0.280 %), from row `y + 1` 6767.
     pub fn black_span(&self, y: usize) -> Option<(i32, i32)> {
-        window_span(*self.scan.get(y)?)
+        window_span(*self.scan.get(y.saturating_sub(1))?)
     }
 
     /// `do { …write… } while (!UpdateBlackWipe(…))` — the form `TopRight`,
@@ -1126,8 +1139,28 @@ impl ShuffleState {
     }
 
     /// The vertical offset scanline `y` is drawn with.
+    ///
+    /// `HBlankCB_Shuffle` writes `BG1VOFS`… from
+    /// `gScanlineEffectRegBuffers[1][REG_VCOUNT]` in each scanline's HBlank
+    /// (`src/battle_transition.c:874-881`), i.e. *after* that line was drawn
+    /// (`src/scanline_effect.c:50-53`), so screen row `y ≥ 1` is drawn with
+    /// buffer row `y - 1` — the same account `WhiteBarsFadeState`'s HBlank-fed
+    /// `BLDY` was measured with (docs/regression-m1006 §2.3). Measured on the
+    /// ROM's own frames (M1008) by predicting the whole frame from the field
+    /// and the buffer (mean squared residual over 39 frames): 33.5 from row
+    /// `y - 1`, 840.6 from row `y`, 1066.2 from row `y + 1`.
+    ///
+    /// Row 0 is not this callback's at all: it has no `VCOUNT == 227` preload
+    /// (unlike `HBlankCB_WhiteBarsFade`, `:2517-2523`), so the register still
+    /// holds the *field's* own buffered scroll value when the line starts.
+    /// Measured (frames 111..150): row 0's content is the unscrolled field row
+    /// (residual 4.0, against 1050 for this body's own row 0), so the port
+    /// leaves row 0 alone.
     pub fn offset(&self, y: usize) -> i32 {
-        self.offsets.get(y).copied().unwrap_or(0) as i32
+        if y == 0 {
+            return 0;
+        }
+        self.offsets.get(y - 1).copied().unwrap_or(0) as i32
     }
 
     /// The palette fade's progress, 0..=16.
@@ -1181,8 +1214,28 @@ impl SwirlState {
     }
 
     /// The horizontal offset scanline `y` is drawn with.
+    ///
+    /// `HBlankCB_Swirl` writes `BG1HOFS`… from
+    /// `gScanlineEffectRegBuffers[1][REG_VCOUNT]` in each scanline's HBlank
+    /// (`src/battle_transition.c:810-817`), i.e. *after* that line was drawn,
+    /// so screen row `y ≥ 1` is drawn with buffer row `y - 1` — the same
+    /// one-row account the HBlank-fed `BLDY` of docs/regression-m1006 §2.3 and
+    /// the DMA'd `REG_WIN0H` of docs/regression-m1007 §2.2 carry. Measured on
+    /// the ROM's own frames (M1008), predicting each row's own shift from the
+    /// buffer and the field with the map's 256-pixel wrap (mean squared
+    /// residual over 40 frames): 31.9 from row `y - 1`, 649.5 from row `y`,
+    /// 760.6 from row `y + 1`.
+    ///
+    /// Row 0 keeps the *field's* own `BG1HOFS`: the callback has no
+    /// `VCOUNT == 227` preload, so the register still holds the field's
+    /// buffered scroll value when the line starts (measured: row 0 is the
+    /// unscrolled field row, residual 1.9 against 1051 for this body's own row
+    /// 0, frames 111..150), so the port leaves row 0 alone.
     pub fn offset(&self, y: usize) -> i32 {
-        self.offsets.get(y).copied().unwrap_or(0) as i32
+        if y == 0 {
+            return 0;
+        }
+        self.offsets.get(y - 1).copied().unwrap_or(0) as i32
     }
 
     /// The palette fade's progress, 0..=16.
@@ -1256,6 +1309,20 @@ pub struct BigPokeballState {
     /// `tRadius` / `tRadiusDelta`: the closing circle.
     radius: i32,
     radius_delta: i32,
+    /// `gScanlineEffectRegBuffers[0]`'s own rows during
+    /// `PatternWeave_CircularMask`: `SetCircularMask` writes one `WIN_RANGE`
+    /// pair per scanline (the circle's chords, the rows outside it a pair with
+    /// `X1 == X2`, i.e. none) and `VBlankCB_CircularMask` HBlank-DMAs it into
+    /// `REG_WIN0H`.
+    mask: [u16; WIPE_ROWS],
+    /// Row 0's own register content — the previous frame's buffer row 159
+    /// (`VBlankCB_CircularMask` prefetches nothing, so screen row 0 keeps what
+    /// the last HBlank of the previous frame left in `REG_WIN0H`), or, on the
+    /// frame the circle starts, the field's own window (the whole scanline).
+    mask_carry: u16,
+    /// Whether the circle has written the buffer at least once (its first
+    /// frame's row 0 still holds the *field's* window, not the buffer's).
+    mask_started: bool,
     /// `sBigPokeball_Funcs`' index.
     state: u8,
 }
@@ -1270,6 +1337,9 @@ impl BigPokeballState {
             amplitude: 0,
             radius: 0,
             radius_delta: 0,
+            mask: [0; WIPE_ROWS],
+            mask_carry: win_range(0, WIPE_WIDTH),
+            mask_started: false,
             state: 0,
         }
     }
@@ -1337,11 +1407,25 @@ impl BigPokeballState {
                     self.state = 5;
                     self.radius = WIPE_HEIGHT;
                     self.radius_delta = 1 << 8;
+                    // The circle's first frame: `REG_WIN0H` still holds the
+                    // field's own window (this body only starts DMA-ing the
+                    // buffer into it here), which the ROM's own frames show as
+                    // the whole scanline being visible.
+                    self.mask_carry = win_range(0, WIPE_WIDTH);
                 }
                 false
             }
             // `PatternWeave_CircularMask`.
             _ => {
+                // Row 0 of the frame being stepped keeps what the register
+                // held when it started: the last HBlank of the previous frame
+                // wrote buffer row `DISPLAY_HEIGHT - 1` (the transfer for a
+                // line lands one row after it), or, on the circle's first
+                // frame, the field's own window.
+                if self.mask_started {
+                    self.mask_carry = self.mask[WIPE_HEIGHT as usize - 1];
+                }
+                self.mask_started = true;
                 if self.radius_delta < (8 << 8) {
                     self.radius_delta += 1 << 8;
                 }
@@ -1351,7 +1435,56 @@ impl BigPokeballState {
                         self.radius = 0;
                     }
                 }
+                self.set_circular_mask();
                 self.radius == 0
+            }
+        }
+    }
+
+    /// `SetCircularMask` (`src/battle_transition.c:2888-2930`): every row
+    /// outside the circle takes a pair with `X1 == X2` (a window that shows
+    /// nothing, so the whole row reads as the backdrop) and the circle's own
+    /// sixty-four chords are written in, the rows between them keeping the
+    /// previous chord's pair — the staircase the ROM's own frames show.
+    fn set_circular_mask(&mut self) {
+        const CX: i32 = WIPE_WIDTH / 2;
+        const CY: i32 = WIPE_HEIGHT / 2;
+        // `memset(buffer, 10, DISPLAY_HEIGHT * sizeof(u16))`: the rows the
+        // circle does not reach show no window at all.
+        for row in self.mask[..WIPE_HEIGHT as usize].iter_mut() {
+            *row = 0x0A0A;
+        }
+        // 64 iterations because we only want to cover [0, π/2) discretely.
+        for i in 0..64u8 {
+            let sin = crate::trig::sin_scaled(i, self.radius);
+            let cos = crate::trig::cos_scaled(i, self.radius);
+            // The loop variable does not stand for the rotation angle but for
+            // the angle between (centre, point on circle) and the vertical.
+            let left_x = (CX - sin).max(0);
+            let right_x = (CX + sin).min(WIPE_WIDTH);
+            let mut top = (CY - cos).max(0) as usize;
+            let mut bottom = (CY + cos).min(WIPE_HEIGHT - 1) as usize;
+            let win = ((left_x << 8) | right_x) as u16;
+            self.mask[top] = win;
+            self.mask[bottom] = win;
+            let next_cos = crate::trig::cos_scaled(i + 1, self.radius);
+            let next_top = (CY - next_cos).max(0) as usize;
+            let next_bottom = (CY + next_cos).min(WIPE_HEIGHT - 1) as usize;
+            while top > next_top {
+                top -= 1;
+                self.mask[top] = win;
+            }
+            while top < next_top {
+                top += 1;
+                self.mask[top] = win;
+            }
+            while bottom > next_bottom {
+                bottom -= 1;
+                self.mask[bottom] = win;
+            }
+            while bottom < next_bottom {
+                bottom += 1;
+                self.mask[bottom] = win;
             }
         }
     }
@@ -1384,14 +1517,60 @@ impl BigPokeballState {
     }
 
     /// The shimmer: `(tSinIndex, amplitude >> 8)` — scanline `y`'s horizontal
-    /// offset is `Sin(sin_index + y * 132, amplitude)`.
+    /// offset is `Sin(sin_index + (y - 1) * 132, amplitude)` (`y != 0`; see
+    /// [`BigPokeballState::weave_shift`]).
     pub fn weave(&self) -> (u16, i32) {
         (self.sin_index, (self.amplitude >> 8).max(0))
+    }
+
+    /// The horizontal offset scanline `y` is drawn with.
+    ///
+    /// `VBlankCB_PatternWeave` HBlank-DMAs the buffer into `REG_BG0HOFS`
+    /// (`src/battle_transition.c:1071-1075`), so screen row `y ≥ 1` takes
+    /// buffer row `y - 1` — the same one-row account the `REG_WIN0H` DMA
+    /// bodies carry. Measured on the ROM's own frames (M1008) against the
+    /// ROM's ball art: the ball's own silhouette edge comes back at 3.9 px mean
+    /// error from `y - 1` and 36.4 px from `y` (9240 row-edges, frames
+    /// 112..152). Row 0 is invisible for this body — the art's first six rows
+    /// are fully transparent — so it keeps the untouched row-0 formula.
+    pub fn weave_shift(&self, y: usize) -> i32 {
+        let (sin_index, amplitude) = self.weave();
+        let row = if y == 0 { 0 } else { y - 1 };
+        let index = sin_index.wrapping_add((row as u16).wrapping_mul(132));
+        crate::trig::sin_scaled((index & 0xFF) as u8, amplitude)
     }
 
     /// The closing circle's own radius (160 = the whole screen, 0 = gone).
     pub fn radius(&self) -> i32 {
         self.radius
+    }
+
+    /// Whether `REG_WIN0H` is carrying the circle at all. Before
+    /// `PatternWeave_CircularMask` the DMA targets `REG_BG0HOFS` and the
+    /// window register keeps the *field's* own pair (the whole scanline): the
+    /// ROM's own frames show the field through the whole shimmer (M1008's
+    /// playback: every frame of frames 112..152 has a mean luminance of
+    /// 160..185, and the ball's silhouette is measurable in them), so the
+    /// port must not black anything out before the circle starts.
+    pub fn masking(&self) -> bool {
+        self.state >= 5
+    }
+
+    /// The visible span `[x1, x2)` on scanline `y` during the circle, `None`
+    /// when the row's pair shows nothing (the whole row is the backdrop) —
+    /// which is also what every row before the circle reports.
+    ///
+    /// Screen row `y ≥ 1` reads buffer row `y - 1`, and row 0 the previous
+    /// frame's row 159 ([`BigPokeballState::mask_carry`]). Measured on the
+    /// ROM's own frames (M1008) by fitting every row's chord edges over
+    /// frames 163..171: 0.00 px mean error from `y - 1`, 0.52 px from `y`,
+    /// 1.03 px from `y + 1` (2802 edges), and row 0's own edges track the
+    /// *previous* frame's row `159` on all ten frames of the mask phase.
+    pub fn circle_visible(&self, y: usize) -> Option<(i32, i32)> {
+        if y == 0 {
+            return window_span(self.mask_carry);
+        }
+        window_span(*self.mask.get(y - 1)?)
     }
 }
 
@@ -1489,6 +1668,13 @@ impl Default for BlurState {
 pub struct WaveState {
     /// The rows' visible windows (`gScanlineEffectRegBuffers[1]`).
     windows: [u16; WIPE_ROWS],
+    /// The row-0 register's own carry-over: `VBlankCB_Wave` has *no*
+    /// `SetGpuReg(REG_OFFSET_WIN0H, …)` prefetch (unlike `VBlankCB_AngleWipes`
+    /// / `VBlankCB_ClockwiseWipe`), so screen row 0 keeps whatever the last
+    /// HBlank of the previous frame left in the register — the previous frame's
+    /// buffer row 159 (M1008's row-0 table: wave's row 0 tracks the *previous*
+    /// frame's `b1[159]` window, not this frame's, on every frame measured).
+    carry: u16,
     /// `tX`: the wave's own left edge, eight pixels a frame.
     t_x: i32,
     /// `tSinIndex`, sixteen a frame with each row four further on.
@@ -1499,12 +1685,19 @@ impl WaveState {
     pub fn new() -> Self {
         // `Wave_Init`'s copy: `DISPLAY_WIDTH + 2` a row, which the hardware
         // repairs to the whole scanline.
-        Self { windows: [win_range(0, WIPE_WIDTH + 2); WIPE_ROWS], t_x: 0, sin_index: 0 }
+        Self {
+            windows: [win_range(0, WIPE_WIDTH + 2); WIPE_ROWS],
+            carry: win_range(0, WIPE_WIDTH + 2),
+            t_x: 0,
+            sin_index: 0,
+        }
     }
 
     /// One frame of `Task_Wave`; `true` on the frame `Wave_End` reaches
     /// `FadeScreenBlack` — every row's edge has passed the right side.
     pub fn step(&mut self) -> bool {
+        // The register's own carry before this frame's buffer replaces it.
+        self.carry = self.windows[WIPE_HEIGHT as usize - 1];
         let mut sin = self.sin_index;
         self.sin_index = self.sin_index.wrapping_add(16);
         self.t_x += 8;
@@ -1522,8 +1715,20 @@ impl WaveState {
 
     /// The visible span `[x1, x2)` on scanline `y`; the port blackens the
     /// pixels left of it.
+    ///
+    /// `VBlankCB_Wave` HBlank-DMAs the buffer into `REG_WIN0H`
+    /// (`src/battle_transition.c:1553-1556`), so — as in
+    /// `AngledWipesState::visible` — screen row `y` reads buffer row `y - 1`
+    /// (the transfer for a row lands in the HBlank *after* it was drawn,
+    /// `src/scanline_effect.c:50-67`). Row 0 is the one row that keeps the
+    /// register's previous content instead: see [`WaveState::carry`].
+    /// Measured on the ROM's own frames (M1008): 1625 mismatched pixels over
+    /// 29 frames (0.146 %) from `y - 1`, 12230 (1.098 %) from `y`.
     pub fn visible(&self, y: usize) -> Option<(i32, i32)> {
-        window_span(*self.windows.get(y)?)
+        if y == 0 {
+            return window_span(self.carry);
+        }
+        window_span(*self.windows.get(y - 1)?)
     }
 }
 
@@ -1588,8 +1793,29 @@ impl RippleState {
     }
 
     /// The vertical offset scanline `y` is drawn with.
+    ///
+    /// `HBlankCB_Ripple` writes `BG1VOFS`… from
+    /// `gScanlineEffectRegBuffers[1][REG_VCOUNT]` in each scanline's HBlank
+    /// (`src/battle_transition.c:1468-1475`), i.e. *after* that line was drawn
+    /// (`src/scanline_effect.c:50-53`), so screen row `y ≥ 1` is drawn with
+    /// buffer row `y - 1`. Measured on the ROM's own frames (M1008), predicting
+    /// the whole frame from the field and the buffer (mean squared residual
+    /// over 35 frames): 78.8 from row `y - 1`, 716.0 from row `y`, 1090.7 from
+    /// row `y + 1`. Rows 1, 2, 7, 20, 40, 120, 158 and 159 come back at 0.0-0.4
+    /// with `y - 1` and at 145-1198 with `y`.
+    ///
+    /// Row 0 keeps the *field's* own `BG1VOFS`: this callback has no
+    /// `VCOUNT == 227` preload (unlike `HBlankCB_WhiteBarsFade`), so the
+    /// register still holds the field's buffered scroll value when the line
+    /// starts. Measured (frames 111..145): row 0 is the unscrolled field row
+    /// (residual 0.33 against 2094 for this body's own row 0), and it is
+    /// byte-identical on all 32 frames of the body — so the port leaves row 0
+    /// alone.
     pub fn offset(&self, y: usize) -> i32 {
-        self.offsets.get(y).copied().unwrap_or(0) as i32
+        if y == 0 {
+            return 0;
+        }
+        self.offsets.get(y - 1).copied().unwrap_or(0) as i32
     }
 
     /// The palette fade's progress, 0..=16.
@@ -1855,20 +2081,28 @@ mod tests {
     fn the_wipe_windows_decode_per_gbatek() {
         // `WIN0H`'s pair as the hardware reads it: `X2` is the rightmost
         // coordinate *plus one*, and the "garbage" pairs the ROM's own comment
-        // calls out are repaired to the right edge.
+        // calls out are repaired to the right edge — and, since M1008, the
+        // *one-row lag* the HBlank DMA carries: screen row `y` reads buffer
+        // row `y - 1` (row 0 the buffer's own row 0, which
+        // `VBlankCB_ClockwiseWipe` prefetches by hand).
         let mut w = ClockwiseWipeState::new();
         assert_eq!(w.black_span(0), None, "the init seed is off-screen");
         w.scan[10] = win_range(120, 121);
-        assert_eq!(w.black_span(10), Some((120, 121)), "X2 is exclusive");
+        assert_eq!(w.black_span(11), Some((120, 121)), "X2 is exclusive");
+        assert_eq!(w.black_span(10), None, "…one row above the buffer's own row");
         w.scan[11] = win_range(0, 0);
-        assert_eq!(w.black_span(11), None, "the all-zero pair shows nothing");
+        assert_eq!(w.black_span(12), None, "the all-zero pair shows nothing");
         w.scan[12] = win_range(120, 100);
-        assert_eq!(w.black_span(12), Some((120, 240)), "X1 > X2 → X2 = 240");
+        assert_eq!(w.black_span(13), Some((120, 240)), "X1 > X2 → X2 = 240");
         w.scan[13] = win_range(0, 240);
-        assert_eq!(w.black_span(13), Some((0, 240)), "a whole scanline");
+        assert_eq!(w.black_span(14), Some((0, 240)), "a whole scanline");
         w.scan[14] = win_range(240, 241);
-        assert_eq!(w.black_span(14), None, "the left edge is off-screen");
+        assert_eq!(w.black_span(15), None, "the left edge is off-screen");
         assert_eq!(w.black_span(200), None, "past the buffer's own rows");
+        // The register's own row 0 is the prefetched buffer row 0.
+        let mut w = ClockwiseWipeState::new();
+        w.scan[0] = win_range(7, 9);
+        assert_eq!(w.black_span(0), Some((7, 9)), "row 0 is the prefetch");
     }
 
     #[test]
@@ -1898,10 +2132,13 @@ mod tests {
         // The first sweep runs up from the centre: a one-pixel column at the
         // middle line, rows 1..=80 (the loop's own `while (!Update(…))` lands
         // on row 0 and stops before writing it); the rows the sweep never
-        // touched hold the all-zero pair, which shows nothing.
+        // touched hold the all-zero pair, which shows nothing. The screen's
+        // rows are the buffer's own one row down (M1008's row account), so the
+        // middle line's column shows up on screen row 81 and rows 1..=81 are
+        // the ones carrying it.
         assert_eq!(
             first,
-            Some((None, Some((120, 121)), None)),
+            Some((None, Some((120, 121)), Some((120, 121)))),
             "the first sweep's own pixels"
         );
         assert_eq!(coverage[0], 80, "one pixel on each of the sweep's rows");
@@ -1941,6 +2178,7 @@ mod tests {
     fn the_wave_eats_the_field_from_the_left() {
         let mut w = WaveState::new();
         assert_eq!(w.visible(0), Some((0, 240)), "every row starts whole");
+        assert_eq!(w.visible(80), Some((0, 240)), "…the first row with the rest");
         let mut steps = 0;
         let mut mid = None;
         loop {
@@ -1948,10 +2186,12 @@ mod tests {
             let done = w.step();
             // The edge's own `tX` grows eight a frame while the sine swings
             // around it, so a row can step back — but the rows keep their own
-            // phase (row 0 and the row half a wave on differ) and every row
-            // is gone by the end.
+            // phase (row 24 and the row half a wave on differ) and every row
+            // is gone by the end. The screen's rows are the buffer's own one
+            // row down (M1008), so the two rows compared here are the
+            // buffer's rows 23 and 157.
             if steps == 6 {
-                mid = Some((w.visible(0).unwrap().0, w.visible(24).unwrap().0));
+                mid = Some((w.visible(24).unwrap().0, w.visible(158).unwrap().0));
             }
             if done {
                 break;
@@ -1965,6 +2205,111 @@ mod tests {
         for y in 0..WIPE_HEIGHT {
             assert_eq!(w.visible(y as usize), None, "row {y} is gone");
         }
+    }
+
+    #[test]
+    fn the_per_row_bodies_read_the_row_above_the_one_they_write() {
+        // The row account M1008 measured on the ROM's own frames: a per-row
+        // register write lands in the HBlank *after* its scanline is drawn
+        // (`src/scanline_effect.c:50-67`), so screen row `y` reads buffer row
+        // `y - 1` — and row 0, which has no `y - 1`, reads whatever the body
+        // leaves there: the buffer's own row 0 where the VBlank callback
+        // prefetches it (the two `WIN0H` wipes), the register's carry-over
+        // where it does not (the wave, the ball's circle), and the *field's*
+        // own scroll value for the HBlank scroll bodies, whose row 0 is not
+        // part of the effect at all.
+
+        // The wave: row 24 is buffer row 23, row 0 the previous frame's 159.
+        let mut w = WaveState::new();
+        w.step();
+        let (buf0, buf23, buf159) = (w.windows[0], w.windows[23], w.windows[159]);
+        assert_eq!(w.visible(24), window_span(buf23), "row 24 is buffer row 23");
+        assert_ne!(
+            w.visible(24),
+            window_span(w.windows[24]),
+            "…not its own buffer row"
+        );
+        let carry = w.visible(0);
+        w.step();
+        assert_eq!(
+            w.visible(0),
+            window_span(buf159),
+            "row 0 is the previous frame's last row"
+        );
+        assert_ne!(w.visible(0), carry, "…which does move on");
+        let _ = buf0;
+
+        // The ball's circle: the same lag, with its own row-0 carry.
+        let mut b = BigPokeballState::new();
+        // …and its shimmer, which reads the buffer's row above it too (mid-
+        // shimmer, while the amplitude is still wide).
+        for _ in 0..10 {
+            b.step();
+        }
+        let (sin_index, amplitude) = b.weave();
+        assert!(amplitude > 0, "the shimmer still has an amplitude");
+        let at = |row: u16| {
+            crate::trig::sin_scaled(
+                (sin_index.wrapping_add(row.wrapping_mul(132)) & 0xFF) as u8,
+                amplitude,
+            )
+        };
+        assert_eq!(b.weave_shift(24), at(23), "row 24 shimmers with buffer row 23");
+        assert_ne!(b.weave_shift(24), at(24), "…not with its own row");
+        assert_eq!(
+            b.weave_shift(0),
+            at(0),
+            "row 0 keeps its own formula (the ball's art is transparent there)"
+        );
+        while b.radius() == 0 {
+            b.step();
+        }
+        b.step();
+        assert_eq!(
+            b.circle_visible(24),
+            window_span(b.mask[23]),
+            "row 24 is buffer row 23"
+        );
+        assert_eq!(
+            b.circle_visible(0),
+            Some((0, 240)),
+            "the circle's first frame keeps the field's own window on row 0"
+        );
+        let first_row_159 = b.mask[WIPE_HEIGHT as usize - 1];
+        assert!(
+            window_span(first_row_159).is_some(),
+            "the circle's own bottom row is a real window"
+        );
+        b.step();
+        assert_eq!(
+            b.circle_visible(0),
+            window_span(first_row_159),
+            "…and every frame after it the previous frame's last row"
+        );
+
+        // The three HBlank scroll bodies: row 1 is buffer row 0, row 0 is not
+        // the effect's (the field's own register value survives there).
+        let mut sh = ShuffleState::new();
+        for _ in 0..8 {
+            sh.step();
+        }
+        assert_ne!(sh.offsets[0], 0, "the buffer's own row 0 has moved by now");
+        assert_eq!(sh.offset(1), sh.offsets[0] as i32, "row 1 is buffer row 0");
+        assert_eq!(sh.offset(0), 0, "row 0 is left to the field's own scroll");
+        let mut sw = SwirlState::new();
+        for _ in 0..8 {
+            sw.step();
+        }
+        assert_ne!(sw.offsets[0], 0, "the buffer's own row 0 has moved by now");
+        assert_eq!(sw.offset(1), sw.offsets[0] as i32, "row 1 is buffer row 0");
+        assert_eq!(sw.offset(0), 0, "row 0 is left to the field's own scroll");
+        let mut r = RippleState::new();
+        for _ in 0..8 {
+            r.step();
+        }
+        assert_ne!(r.offsets[0], 0, "the buffer's own row 0 has moved by now");
+        assert_eq!(r.offset(1), r.offsets[0] as i32, "row 1 is buffer row 0");
+        assert_eq!(r.offset(0), 0, "row 0 is left to the field's own scroll");
     }
 
     #[test]
