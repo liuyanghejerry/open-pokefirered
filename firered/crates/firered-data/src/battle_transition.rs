@@ -777,6 +777,16 @@ impl WhiteBarsFadeState {
 
     /// One frame of `Task_WhiteBarsFade`; `true` on the frame
     /// `WhiteBarsFade_End` reaches `FadeScreenBlack`.
+    ///
+    /// The ROM's own order inside a frame is `OverworldBasic`'s: the task first
+    /// (`RunTasks`), the bars' sprite callbacks after it (`AnimateSprites`), and
+    /// only then the VBlank that latches the palette and the `BLDY` registers —
+    /// so what a frame *shows* is the state its predecessor's callbacks left.
+    /// One `step` here is therefore the ROM's frame-worth of work: the state's
+    /// own function, then one callback per bar. `WhiteBarsFade_StartBars`
+    /// creates the sprites before `AnimateSprites` runs, so the bars take their
+    /// first step on that same frame, and `WhiteBarsFade_WaitBars` reads
+    /// `counter` before the current frame's callbacks can raise it.
     pub fn step(&mut self) -> bool {
         match self.state {
             // `WhiteBarsFade_Init`: `BLDCNT_EFFECT_LIGHTEN`, `BLDY = 0`.
@@ -797,19 +807,17 @@ impl WhiteBarsFadeState {
                     bar.active = true;
                 }
                 self.state = 2;
+                self.tick_bars();
                 false
             }
             // `WhiteBarsFade_WaitBars`.
             2 => {
-                for i in 0..WHITE_BARS {
-                    let (bar, counter) = (&mut self.bars[i], &mut self.counter);
-                    let bldy = &mut self.bldy;
-                    step_white_bar(bar, bldy, counter);
-                }
                 if self.counter >= WHITE_BARS as u32 {
                     // `BlendPalettes(PALETTES_ALL, 16, RGB_WHITE)`.
                     self.state = 3;
+                    return false;
                 }
+                self.tick_bars();
                 false
             }
             // `WhiteBarsFade_BlendToBlack`: the lighten gives way to a darken.
@@ -829,6 +837,16 @@ impl WhiteBarsFadeState {
         }
     }
 
+    /// One `AnimateSprites` pass: every live bar's callback
+    /// (`SpriteCB_WhiteBarFade`).
+    fn tick_bars(&mut self) {
+        for i in 0..WHITE_BARS {
+            let (bar, counter) = (&mut self.bars[i], &mut self.counter);
+            let bldy = &mut self.bldy;
+            step_white_bar(bar, bldy, counter);
+        }
+    }
+
     /// `sWhiteBarsFade_Funcs`' index, for the debug protocol.
     pub fn phase(&self) -> u8 {
         self.state
@@ -836,11 +854,21 @@ impl WhiteBarsFadeState {
 
     /// The row's own lightening, 0..=16 (`BLDY` under `BLDCNT_EFFECT_LIGHTEN`)
     /// — full white once the bars are gone and the palette blend has run.
+    ///
+    /// `HBlankCB_WhiteBarsFade` writes `REG_BLDY` *at* the scanline it is called
+    /// on, i.e. after that line has already been drawn, so the row a bar's
+    /// value reaches is the **next** one: the buffer's rows `[y, y + 27)` light
+    /// the screen's rows `[y + 1, y + 28)`, and the screen's first row carries
+    /// the buffer's own first value (VCOUNT's HBlank sequence has no line −1 to
+    /// leave it the other one). Measured off the ROM's own frames: the six
+    /// onsets sit on screen rows 0..27 / 28..54 / 55..81 / 82..108 / 109..135 /
+    /// 136..159 with the bars' delays 0/9/15/6/12/3 (docs/regression-m1006 §2).
     pub fn lighten(&self, y: usize) -> u8 {
         if self.state >= 3 {
             return 16;
         }
-        self.bldy.get(y).copied().unwrap_or(0).min(16)
+        let row = y.saturating_sub(1);
+        self.bldy.get(row).copied().unwrap_or(0).min(16)
     }
 
     /// The screen-wide darkening of `WhiteBarsFade_End`, 0..=16.
@@ -2117,6 +2145,57 @@ mod tests {
         assert_eq!(steps, WHITE_BARS_FADE_FRAMES);
         assert_eq!(peak, 16, "the rows reach the full white");
         assert_eq!(w.darkness(), 16, "and then the screen is dark");
+    }
+
+    /// M1006: the bars' own clock is the ROM's `OverworldBasic` order (
+    /// `RunTasks` then `AnimateSprites`), and it is what the pixels showed:
+    /// the six bars take their first step on the `StartBars` frame itself, and
+    /// `WaitBars` reads `counter` *before* the frame's callbacks can raise it.
+    ///
+    /// The frames below are the measured ones (docs/regression-m1006 §2.2):
+    /// the delay-15 bar's first write lands on the 17th step, the counter
+    /// reaches six on the 39th, and the palette-wide white only shows on the
+    /// 40th — one frame after, because the counter it read was the previous
+    /// frame's callbacks'.
+    #[test]
+    fn the_white_bars_clock_is_the_roms_task_then_callbacks_order() {
+        let mut w = WhiteBarsFadeState::new();
+        let mut first_lit = None;
+        let mut white_at = None;
+        for step in 1..=WHITE_BARS_FADE_FRAMES {
+            w.step();
+            if first_lit.is_none() && w.lighten(60) > 0 {
+                first_lit = Some(step);
+            }
+            if white_at.is_none() && w.lighten(0) == 16 && w.phase() >= 3 {
+                white_at = Some(step);
+            }
+        }
+        // The delay-15 bar (rows 54..81, the one `lighten(60)` reads) writes its
+        // first non-zero brightness on the 19th step (delay 15 + the two writes
+        // the ramp spends at zero); the white lands on the 40th.
+        assert_eq!(first_lit, Some(19), "the slowest bar's first lit row");
+        assert_eq!(white_at, Some(40), "the palette-wide white");
+    }
+
+    /// M1006: the screen row a bar's `BLDY` reaches is the **next** one —
+    /// `HBlankCB_WhiteBarsFade` writes `REG_BLDY` at the scanline it is called
+    /// on, after that line has been drawn. The ROM's own frames put the six
+    /// onsets on screen rows 0..27 / 28..54 / 55..81 / 82..108 / 109..135 /
+    /// 136..159 with the delays 0/9/15/6/12/3 (docs/regression-m1006 §2.3).
+    #[test]
+    fn the_bars_light_the_row_after_the_one_they_write() {
+        let mut w = WhiteBarsFadeState::new();
+        for _ in 0..24 {
+            w.step();
+        }
+        // The buffer's rows 0..26 are bar 0's (delay 0) and rows 27..53 bar 1's
+        // (delay 9): the *screen's* row 27 carries the buffer's row 26 (bar 0,
+        // fully lit by now) and row 28 the buffer's row 27 (bar 1's own, later
+        // ramp) — with no shift row 27 would already be bar 1's.
+        assert_eq!(w.lighten(1), 16, "bar 0 is fully lit: {}", w.lighten(1));
+        assert_eq!(w.lighten(27), 16, "screen row 27 is still bar 0's last row");
+        assert_eq!(w.lighten(28), 9, "row 28 is bar 1's own (delay-9) ramp");
     }
 
 

@@ -36,6 +36,15 @@ Scenes (stable, NPC-free):
       whole timeline because the five beats the scene exists for span its
       first 118 frames and the rest is the same clock's tail; the drive's
       cost is one shot/capture per frame either way.
+  battle_transition  the wild encounter's own opening (M1006): Route 1's
+      grass, four steps east and the battle that starts there, one shot a
+      frame on both sides from the first gray blink through the whole body —
+      `Task_Intro`'s 32 frames, the task chain's own hand-over frame, and
+      `B_TRANSITION_WHITE_BARS_FADE`'s 51 (the six bars lighting their rows
+      as they sweep, the palette-wide white, `WhiteBarsFade_End`'s darkening
+      to black). 83 frames, every one byte-identical (docs/regression-m1006);
+      the field behind it is in the window too, so its own flower animation
+      and the last step's tall-grass rustle are gated with it.
   menu_start  the START menu paged open on the bedroom savestate (both sides
       press START once). The ROM's frame is the blue standard window scrolled
       to BAG with the bag description in the message box; ours is still the
@@ -426,7 +435,7 @@ PC_SELECT_A_PRESSES = 2
 # (`Std_MsgboxDefault`: `message` + `waitmessage` + `waitbuttonpress`).  One
 # press deep, so its ROM drive is the walk (with the pose wait) and a single A.
 PC_BOOT_SCENE = "pc_boot_message"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_pause", "intro_handoff", "intro_nidoran", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_throw", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_scroll", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_pause", "intro_handoff", "intro_nidoran", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_throw", "battle_transition", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_scroll", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution", "field_grass", "field_bump", "field_npc_rank"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -561,6 +570,30 @@ SCENE_GRASS_FRAMES = 40
 # 差着一张花图（花图每 16 帧一换、5 张一轮，差一帧就整片不一样）。
 SCENE_GRASS_ROM_WAIT = 48
 SCENE_GRASS_SETTLE = 478
+# M1006 的野生遇敌切换场景（`battle_transition`）：同一张 `route1_grass.ss1`，
+# 从 (12,7) **向东走进草里**直到遇敌 —— `Random()` 在固定 savestate + 固定输入带
+# 下是确定的，四次 16 帧的步子后第 72 帧落在 (16,7)，那次遇敌（`WhiteBarsFade`
+# 那条 row：ROM 侧这一张存盘的队伍是**空的**，`GetSumOfPlayerPartyLevel(1)` = 0，
+# 于是任何等级都走 row[1]；端口侧给一只**濒死**的 L5 CHARMANDER，它的
+# `lead_level` 也是 0 —— 同一支 row，同一条 body）。
+#
+# 窗口取**整条切换**：`Task_Intro` 的 32 帧灰闪 + 链条的交接帧 + body
+# `WhiteBarsFade` 的 51 帧（白条扫过 → 调色板整片变白 → 变黑），83 帧逐帧
+# 0 px（判决计数；两条排除带见 `SCENE_EXCLUDE`，是场地自己的两处动画 ——
+# 带外的每一帧也是 0 px）。两侧的相位关系是量出来的：两边的"第一帧灰闪"落在同一个内容帧上
+# （ROM 侧 `press RIGHT` 之后第 77 帧 = `wait 76` 之后的第一张 shot；端口侧时钟
+# 73 = `intro.frame` 1），所以 shot i 对 capture i，一对一。
+SCENE_TRANS_FRAMES = 83
+# ROM 侧 `press RIGHT` 到窗口第一帧之间的 `wait`：切换的第一帧灰闪在 f76
+#（f0..f72 是 8 帧转向 beat + 四次 16 帧的步子，f73..f75 是落步之后那三帧静止，
+# 遇敌在 f75 那一帧上锁、f76 起两次灰闪）。
+SCENE_TRANS_ROM_WAIT = 76
+# 端口侧的 settle：`route1_grass.ss1` 的**花丛相位**要靠它凑（`field_grass` 的
+# `SCENE_GRASS_SETTLE = 478` 是给那条窗口的；这一场从 warp 到窗口第一帧走
+# `462 + 73` 帧（447/462..464/475/479 都量过，462 让顶端那条活动图块的带最小
+# —— 差一帧整片不一样）。端口侧窗口第一帧 = warp 后 `settle + 73` 帧。
+SCENE_TRANS_SETTLE = 462
+
 # `field_grass` 的两个后 tap 落在哪两张 shot / capture 上（两侧同一个索引）：
 # 一帧的索引 = 它捕捉的内容帧 - 1（第一个 index 是内容帧 16 的 LEFT tap
 # = M994 的 beat，第二个是内容帧 25 的 LEFT tap = 走进 (11,8) 的那一步）。
@@ -1071,7 +1104,26 @@ MOVE_ITEM_SETTLE = 200
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
-SCENE_EXCLUDE = {"intro_pause": [
+SCENE_EXCLUDE = {"battle_transition": [
+    # 两处**场地自己的动画**，不是切换本身 —— M1006 逐帧量出来的两块残差
+    #（每帧 0..217 px，全部落在这两条带里；带外 83 帧逐帧 0 px）：
+    #
+    #   * (155, 0, 213, 5)：屏幕顶端那一排**活动图块**（`gTileset_General`
+    #     的动画帧写的那几格）。ROM 的 counter 是全局的（这张存盘载入时 433，
+    #     见 `SCENE_GRASS_SETTLE` 那段注释），端口换图清零，相位靠"各走多少
+    #     帧"凑 —— `SCENE_TRANS_SETTLE = 462` 把它从 ~47 px/帧收到 ~11 px/帧，
+    #     但没有归零（447/462..464/475/479 都量过，最小就是 462）。
+    #   * (78, 73, 132, 89)：玩家最后一步踩过的那几格草上的**高草晃动**
+    #     （`FLDEFF_TALL_GRASS`）—— 它的生成帧两边都是第 72 帧（落步），但这条
+    #     带的 ~93 px/帧**与 settle 无关**（几个 settle 值一样多），是精灵美术/
+    #     图序上的一处遗留（§5）。
+    #
+    # 两条带加起来 1154 px（屏的 3.0 %），切换自己的像素 —— 32 帧灰闪的每一帧、
+    # 六条白条扫过的每一行、整片变白、`WhiteBarsFade_End` 的变黑斜坡 —— 全在带外
+    # 逐帧 0 px。
+    (155, 0, 213, 5),
+    (78, 73, 132, 89),
+], "intro_pause": [
     # The waiting cursor's own cell while the intro's first message is parked
     # (the `\p`'s ▼): the ROM steps its pose every nine frames and the port on
     # its own clock, so the parked frames show it a pose out — the same axis
@@ -1181,7 +1233,7 @@ SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page", "field_scroll",
                    "intro_pause", "intro_nidoran",
                    "intro_handoff", "intro_guide_handoff", "intro_guide_turn",
                    "field_grass", "field_bump", "field_npc_rank",
-                   "battle_throw"}
+                   "battle_throw", "battle_transition"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
 # …and the sequence scenes with a window of their own (`field_box`'s arrival
@@ -1203,7 +1255,8 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
                     "field_grass": SCENE_GRASS_FRAMES,
                     "field_bump": SCENE_BUMP_FRAMES,
                     "field_npc_rank": SCENE_NPC_RANK_FRAMES,
-                    "battle_throw": SCENE_THROW_FRAMES}
+                    "battle_throw": SCENE_THROW_FRAMES,
+                    "battle_transition": SCENE_TRANS_FRAMES}
 # The sequence scenes whose *every* frame has to come back byte-identical
 # (0 px, not "under the 0.5 % verdict"): `field_box` and `field_page` gate
 # hand-offs between two engines' frame counts, where a single frame of slack is
@@ -1252,7 +1305,8 @@ SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_scroll",
                          "intro_handoff",
                          "intro_guide_handoff", "intro_guide_turn",
                          "field_bump", "field_grass", "summary_flip",
-                         "field_npc_rank", "battle_throw"}
+                         "field_npc_rank", "battle_throw",
+                         "battle_transition"}
 # `summary_flip`（M465 起在场景表里，**M1003 起在这张表里**）：40 帧逐帧 **0 px**，
 # 连那张 EXP 条的排除带都撤了（原带 (150,126,240,138) 是"M465 量的填充右半晚一帧"，
 # M1003 证明那不是条子自己的相位，而是**条子被压在哪一层下面**）。翻页的四帧差异
@@ -2519,6 +2573,30 @@ def rom_battle_throw_scene_lines(state, shots):
     ]
 
 
+def rom_battle_transition_scene_lines(state, shots):
+    """M1006：1 号道路这次野生遇敌的**整条切换**，一帧一张 shot。
+
+    `route1_grass.ss1` 是 M996 的那张存盘（玩家在 (12,7) 的草里、朝南）。按
+    DOWN 已经走完（savestate 就取在站住那一帧上），这里按 **RIGHT**：8 帧
+    `PlayerTurnInPlace` 的 beat、四次 16 帧的步子走进 (16,7)，第 72 帧落步 ——
+    第 75 帧那一帧上遇到野生（`Random()` 在固定存盘 + 固定输入带下确定），
+    切换从第 76 帧起（`Task_Intro` 的第一次灰闪）。
+
+    窗口因此是 f76..f158（83 帧 = 32 帧灰闪 + 51 帧 body），`press RIGHT` 之后
+    `SCENE_TRANS_ROM_WAIT` 帧再开始逐帧 shot。相位是量出来的：端口侧的
+    `enc.frame == 1` 那一帧与这里的 f76 逐字节相同（第 1 张 shot 对第 1 张
+    capture），见 docs/regression-m1006 §1。"""
+    return [
+        "load " + str(state),
+        "wait 30",
+        "press RIGHT",
+        f"wait {SCENE_TRANS_ROM_WAIT}",
+        *["shot " + str(shots / f"rom_battle_transition_f{i:02d}.png")
+          for i in range(SCENE_TRANS_FRAMES)],
+        "release RIGHT",
+    ]
+
+
 def rom_menu_scene_lines(state, png, png_stability):
     """START-menu scene: the bedroom savestate with the menu paged open.
 
@@ -3699,6 +3777,13 @@ def rom_scene(work, shots, scene, mgba):
         # included); the comparison swaps in whichever frame gated worst
         # anyway.
         png = shots / "rom_field_typing_nl_f08.png"
+    elif scene == "battle_transition":
+        # The same savestate as `field_grass`: Route 1's grass at (12,7).
+        run_rom_script(work, rom_battle_transition_scene_lines(
+            work / "states" / "route1_grass.ss1", shots), f"rom_{scene}", mgba)
+        # The representative frame is the window's first (the first gray blink);
+        # the comparison swaps in whichever frame gated worst anyway.
+        png = shots / "rom_battle_transition_f00.png"
     elif scene == "field_grass":
         run_rom_script(work, rom_field_grass_scene_lines(
             work / "states" / "route1_grass.ss1", shots), f"rom_{scene}", mgba)
@@ -6033,6 +6118,71 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 pngs["field_grass"] = pngs["field_grass_f00"]
             finally:
                 g14.close()
+        if "battle_transition" in scenes:
+            # 1 号道路那次遇敌的整条切换（M1006），自己的 server：与
+            # `field_grass` 同一张图的等价注入（`warp` 到 Route1 的 (12,7)、
+            # 朝下），给 party 一只**濒死**的 L5 CHARMANDER —— ROM 那张存盘的
+            # party 是空的（`GetSumOfPlayerPartyLevel(1)` = 0），而端口"没有
+            # POKéMON 就不掷表"，所以用一只 hp=0 的 lead 把 `lead_level` 也做成
+            # 0：两边于是都走 `sBattleTransitionTable_Wild[NORMAL]` 的 row[1]
+            #（`WhiteBarsFade`），body 一致。
+            #
+            # 走路：按住 RIGHT —— debug server 每按一帧必跟一帧全松，所以按
+            # **actor 空闲的那些帧**（转向 beat 之后是第 8 帧，之后每 16 帧一次
+            # 步边界）：每次 `press_sequence + step(1)` 花两帧（按下帧 + 释放
+            # 帧），四次 step(14) 补足每个 16 帧的步子。第 72 帧落步、当帧遇敌
+            #（`pending_encounter`），第 73 帧 `intro.frame == 1` —— 与 ROM 的
+            # f76 是同一张画（相位对齐见 docs/regression-m1006 §1）。
+            #
+            # 窗口从 `intro.frame == 1` 那一帧起，逐帧 capture：capture i 对 ROM
+            # 的 `shot f{i}`。每张 capture 之间 `step(1)`，全程队列是空的
+            #（没有待按的键），所以一帧就是一帧。
+            g18 = Game()
+            try:
+                m01_boot(g18)
+                g18.cmd(cmd="give_pokemon", species="CHARMANDER", level=5,
+                        ivs=[31] * 6, hp=0)
+                g18.face("down")
+                g18.cmd(cmd="warp", map="Route1", x=12, y=7)
+                g18.step(SCENE_TRANS_SETTLE)
+
+                def right():
+                    g18.d.press_sequence(["right"])
+                    g18.d.step(1)
+
+                right()          # 转向 beat 的按下帧
+                g18.step(6)      # …它的其余六帧
+                for _ in range(4):
+                    right()      # 步边界上的按下帧
+                    g18.step(14)  # 这一帧的十六步
+                st = g18.st()
+                require(st["map"] == "Route1" and (st["x"], st["y"]) == (16, 7)
+                        and st["mode"] == "overworld",
+                        f"rust battle_transition walk {st['map']} "
+                        f"({st['x']},{st['y']}) {st['mode']}")
+                g18.d.step(1)    # 落步的下一帧 = `intro.frame` 1
+                st = g18.st()
+                require(st["mode"] == "encounter"
+                        and (st.get("enc") or {}).get("frame") == 1,
+                        f"rust battle_transition start {st['mode']} {st.get('enc')}")
+                for i in range(SCENE_TRANS_FRAMES):
+                    png = shots / f"ours_battle_transition_f{i:02d}.png"
+                    g18.cmd(cmd="capture_frame", path=str(png))
+                    pngs[f"battle_transition_f{i:02d}"] = png
+                    if i + 1 < SCENE_TRANS_FRAMES:
+                        g18.d.step(1)
+                # 窗口末尾：最后一张 capture 是 `FadeScreenBlack` 的全黑那一
+                # 帧（`WhiteBarsFade_End` 的 `done` 帧），战斗在**下一帧**建起来
+                # —— 所以退一步再断言。
+                require((g18.st().get("enc") or {}).get("frame")
+                        == SCENE_TRANS_FRAMES,
+                        f"rust battle_transition end {g18.st().get('enc')}")
+                g18.d.step(1)
+                require(g18.st()["mode"] == "battle",
+                        f"rust battle_transition handover {g18.st()['mode']}")
+                pngs["battle_transition"] = pngs["battle_transition_f00"]
+            finally:
+                g18.close()
         if "field_bump" in scenes:
             # 顶着墙连踏两个 beat（M999），自己的 server：`warp` 到卧室 (6,6)
             # （debug 的 `warp` 是地图加载，落地面朝南 —— `ResetInitialPlayerAvatar

@@ -14,7 +14,7 @@
 //!   locates the first behavioral divergence between this engine and the
 //!   original game.
 
-use crate::game::{FireRedGame, FIELD_BOX_DRAW_FRAMES, INTRO_BLINK_FRAMES};
+use crate::game::{FireRedGame, FIELD_BOX_DRAW_FRAMES, INTRO_BLINK_FRAMES, INTRO_HANDOVER_FRAMES};
 use dotzuki_engine::render::{FrameBuffer, Rgba};
 use dotzuki_engine::render_config::RenderConfig;
 use dotzuki_renderer::input::{GbButton, InputState};
@@ -621,16 +621,20 @@ tap B
         assert!(intro.len() > 8, "the push takes frames: {}", intro.len());
         // `Task_Intro`'s two gray blinks are shared by every transition and
         // come first — `Transition_WaitForIntro` holds the body back until
-        // `IsIntroTaskDone`, so the push only starts on frame 33 and the
-        // opening records all sit at x = 0.
+        // `IsIntroTaskDone`, the chain's own hand-over frame sits after them
+        // (`INTRO_HANDOVER_FRAMES`), and the push only starts once that is
+        // past: every opening record sits at x = 0.
         assert_eq!(
-            intro[..INTRO_BLINK_FRAMES as usize]
+            intro[..(INTRO_BLINK_FRAMES + INTRO_HANDOVER_FRAMES) as usize]
                 .iter()
                 .map(|(_, x)| *x)
                 .collect::<Vec<u64>>(),
-            vec![0u64; INTRO_BLINK_FRAMES as usize]
+            vec![0u64; (INTRO_BLINK_FRAMES + INTRO_HANDOVER_FRAMES) as usize]
         );
-        assert!(intro[INTRO_BLINK_FRAMES as usize].1 > 0, "the push starts");
+        assert!(
+            intro[(INTRO_BLINK_FRAMES + INTRO_HANDOVER_FRAMES) as usize].1 > 0,
+            "the push starts"
+        );
         // The last recorded frame is the one before the push lands: that
         // frame's step crosses the width, the clamp puts it at 240 and the
         // battle builds in the same update (so no record carries 240).
