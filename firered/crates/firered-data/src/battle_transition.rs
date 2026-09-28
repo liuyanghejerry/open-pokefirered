@@ -126,24 +126,108 @@ pub fn trainer_transition(kind: Kind, enemy_level: u8, player_party_level_sum: u
 /// doubles (capped at 128) — an accelerating push that ends at the screen's
 /// width. `HBlankCB_Slice` scrolls the odd rows right and the even rows left
 /// by exactly that much.
+///
+/// **What the screen shows is one frame behind `Slice_Main`** (M1012,
+/// `docs/regression-m1012` §1.2): `Slice_Main` writes
+/// `gScanlineEffectRegBuffers[0]`, and `VBlankCB_Slice`'s
+/// `DmaCopy16(3, buffers[0], buffers[1], DISPLAY_HEIGHT * 4)` is what hands
+/// those rows to the HBlank callback and to the `WIN0H` DMA — so the row a
+/// Main computes is displayed on the frame *after* it, and `Slice_Init`'s own
+/// direct writes (`buffers[1][i] = cameraX`, `buffers[1][i + DISPLAY_HEIGHT] =
+/// DISPLAY_WIDTH`) are what its frame shows. `Slice_End` runs on the same
+/// frame the 37th Main reaches `DISPLAY_WIDTH`, so the frame after it is the
+/// last one: every window is empty and the screen is black.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct SliceState {
+    /// `tEffectX` as the *screen* shows it this frame.
     pub effect_x: i32,
-    pub speed: i32,
-    pub accel: i32,
+    /// …and the frame before's, which is what screen row 0's `WIN0H` still
+    /// holds (the HBlank DMA's last transfer was the row-159 window of that
+    /// frame): `row0_window` reads it.
+    prev_x: i32,
+    /// `Slice_Main`'s own `tEffectX`: the frame being computed, one ahead of
+    /// the screen.
+    main_x: i32,
+    speed: i32,
+    accel: i32,
+    /// 0 = the body's first frame (`Slice_Init` + `Slice_Main` #1), 1 = the
+    /// Main loop, 3 = the End (the last Main's rows still up).
+    state: u8,
+    /// Frames the End's rows have been up for (the ROM spends two).
+    end_frames: u8,
 }
 
 impl SliceState {
     /// `Slice_Init`: `tSpeed = 1 << 8`, `tAccel = 1`.
     pub fn new() -> Self {
-        Self { effect_x: 0, speed: 1 << 8, accel: 1 }
+        Self {
+            effect_x: 0,
+            prev_x: 0,
+            main_x: 0,
+            speed: 1 << 8,
+            accel: 1,
+            state: 0,
+            end_frames: 0,
+        }
     }
 
-    /// One frame of `Slice_Main`; `true` once the push reached the screen.
+    /// One frame of the body, stepped once a frame from the frame
+    /// `Transition_StartMain` creates the task on — the ROM's own order:
+    ///
+    /// * the creation frame: the task has priority 0 and `InsertTask` puts it
+    ///   *ahead* of the running one, so `RunTasks` never reaches it;
+    /// * the next frame: `Slice_Init` *and* `Slice_Main` #1 (the `while` loop
+    ///   in `Task_Slice` runs both), which is the frame the Init's rows are on
+    ///   screen — the field's own rows;
+    /// * then one `Slice_Main` a frame, each displayed on the frame after it;
+    /// * and the frame after Main #37 (`tEffectX >= DISPLAY_WIDTH`, the same
+    ///   frame `Slice_End`'s `FadeScreenBlack` runs on) is the last: it shows
+    ///   that Main's rows, all of its windows empty.
+    ///
+    /// `true` on that last frame.
     pub fn step(&mut self, screen_width: i32) -> bool {
-        self.effect_x += self.speed >> 8;
-        if self.effect_x > screen_width {
-            self.effect_x = screen_width;
+        match self.state {
+            // `Slice_Init` + `Slice_Main` #1, both on the body's first frame
+            // (`Task_Slice`'s `while` loop runs the two back to back) — and
+            // their rows are the first the window step sees: the ROM's own
+            // first effect frame is the frame right after the hand-over
+            // (docs/regression-m1012 §1.2, measured on the ROM's frames).
+            0 => {
+                self.state = 1;
+                self.main(screen_width);
+                self.effect_x = self.main_x;
+                false
+            }
+            _ => {
+                if self.state == 3 {
+                    // The last Main's rows (every window empty = the all-black
+                    // frame, plus `Slice_End`'s own fade) stay up for two
+                    // frames before `Transition_WaitForMain` hands the frame to
+                    // the battle.
+                    self.end_frames += 1;
+                    return self.end_frames > 1;
+                }
+                if self.main_x >= screen_width {
+                    // The last Main's rows (every window empty = the all-black
+                    // frame) stay up for two frames: `Slice_End`'s own frame
+                    // and the hand-over frame the chain sees it gone on.
+                    self.state = 3;
+                    return false;
+                }
+                self.prev_x = self.effect_x;
+                self.main(screen_width);
+                self.effect_x = self.main_x;
+                false
+            }
+        }
+    }
+
+    /// `Slice_Main`'s own body: `tEffectX += tSpeed >> 8` (capped at the
+    /// screen's width), then the speed and its accel.
+    fn main(&mut self, screen_width: i32) {
+        self.main_x += self.speed >> 8;
+        if self.main_x > screen_width {
+            self.main_x = screen_width;
         }
         if self.speed <= 0xFFF {
             self.speed += self.accel;
@@ -151,7 +235,22 @@ impl SliceState {
         if self.accel < 128 {
             self.accel <<= 1;
         }
-        self.effect_x >= screen_width
+    }
+
+    /// Screen row 0's window: the HBlank DMA's last transfer of the frame
+    /// before was that frame's row-159 window, `DISPLAY_WIDTH - tEffectX`.
+    /// `winIn = WIN0_WIN0_ALL`, `winOut = 0`, so the row shows content inside
+    /// `[0, row0_window)` and the backdrop outside it — measured at 0 px
+    /// against the ROM over the body's 37 frames (M1012 §1.3).
+    pub fn row0_window(&self, screen_width: i32) -> i32 {
+        screen_width - self.prev_x
+    }
+
+    /// Screen row 0's `BG1/2/3HOFS`: the ROM's row 0 comes out as
+    /// `DISPLAY_WIDTH - tEffectX` of the *current* frame (M1012 §1.3, an exact
+    /// fit over the whole body; the mechanism is not identified — see §5).
+    pub fn row0_scroll(&self, screen_width: i32) -> i32 {
+        screen_width - self.effect_x
     }
 }
 
@@ -2055,26 +2154,62 @@ mod tests {
     #[test]
     fn the_slice_push_accelerates_and_ends_at_the_width() {
         let mut s = SliceState::new();
-        assert_eq!((s.effect_x, s.speed, s.accel), (0, 256, 1));
-        // `tSpeed` starts at 1 px a frame and climbs before it widens: the
-        // first frames are 1 px each, then 2, then 4 …
-        for expected in [1, 2, 3, 4, 5] {
-            assert!(!s.step(240));
-            assert_eq!(s.effect_x, expected);
-        }
-        // speed 256 +1 +2 +4 +8 +16 = 287 after five frames, the accel
-        // doubling behind it (1 → 32).
-        assert_eq!(s.speed, 287, "tSpeed grew by the accel each frame");
-        assert_eq!(s.accel, 32, "and the accel doubled");
-        let mut frames = 3;
-        while !s.step(240) {
+        // The body's first frame is `Slice_Init` + `Slice_Main` #1 together —
+        // `Task_Slice`'s `while` loop runs both — and Main #1's rows are what
+        // the window step shows first (the ROM's own first effect frame,
+        // docs/regression-m1012 §1.2).
+        assert!(!s.step(240));
+        assert_eq!(s.effect_x, 1, "Main #1's rows are the body's first frame");
+        let mut shown = vec![s.effect_x];
+        let mut frames = 1;
+        let mut done = false;
+        while !done {
+            done = s.step(240);
             frames += 1;
+            if !done {
+                shown.push(s.effect_x);
+            }
             assert!(frames < 200, "the push never reached the screen");
         }
-        assert_eq!(s.effect_x, 240);
-        // …and it stays capped afterwards.
+        // `tSpeed` starts at 1 px a frame and climbs before it widens: the
+        // first frames are 1 px each, then 2, then 4 …
+        assert_eq!(
+            &shown[..8],
+            &[1, 2, 3, 4, 5, 6, 7, 8],
+            "the first eight displayed `tEffectX` values"
+        );
+        // The last Main's rows (every window empty = the all-black frame) stay
+        // up for the End's own frame and the hand-over frame before the chain
+        // builds the battle.
+        assert_eq!(*shown.last().unwrap(), 240, "the push ends at the width");
+        assert_eq!(
+            &shown[shown.len() - 3..],
+            &[240, 240, 240],
+            "…and the last Main's rows stay up for the End's two frames"
+        );
+        assert_eq!(shown.len(), 39, "37 Mains + the End's two frames");
+        assert_eq!(frames, 40, "…and the hand-over frame after them");
+        assert!(done, "the last frame is the End's");
+    }
+
+    /// M1012: the two registers screen row 0 is left with. Its window is the
+    /// HBlank DMA's last transfer — the row-159 window of the frame before,
+    /// which is `DISPLAY_WIDTH - tEffectX` — and its scroll comes out as the
+    /// *current* frame's `DISPLAY_WIDTH - tEffectX` (the measurement is in
+    /// `docs/regression-m1012` §1.3; the numbers below are the ROM's own
+    /// buffer contents at `tEffectX` = 0, 1, 2).
+    #[test]
+    fn the_slice_row0_reads_the_previous_frame_window_and_the_current_scroll() {
+        let mut s = SliceState::new();
+        // The body's first frame is `tEffectX` 1 (Main #1's rows): its window
+        // is still the Init's full-screen 240 (the DMA's last transfer was the
+        // frame before's) and its scroll is the current 239.
         s.step(240);
-        assert_eq!(s.effect_x, 240);
+        assert_eq!((s.row0_window(240), s.row0_scroll(240)), (240, 239));
+        s.step(240); // Main #2 → 2
+        assert_eq!((s.row0_window(240), s.row0_scroll(240)), (239, 238));
+        s.step(240); // Main #3 → 3
+        assert_eq!((s.row0_window(240), s.row0_scroll(240)), (238, 237));
     }
 
     #[test]

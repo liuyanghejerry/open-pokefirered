@@ -32921,6 +32921,58 @@ money: 3000,
 
     /// Draw a metatile's contribution to one pass (`over` = the layer in front of
     /// the player). See [`LayerType`] for the bottom/middle/top mapping.
+    /// M1012: the `x` the field's own map layers have to be scrolled by on this
+    /// frame — `Some` only while a wild transition is playing `Slice` and its
+    /// push is showing (`tEffectX > 0`: during the 32 blink frames and the
+    /// `Slice_Init` frame the field's rows are untouched). The ROM scrolls
+    /// `BG1/2/3HOFS` and leaves the OBJ layer alone, so this goes into the
+    /// field's own two metatile passes, never over the finished frame.
+    fn slice_shift(&self) -> Option<i32> {
+        let intro = self.encounter_intro.as_ref()?;
+        if intro.transition != firered_data::battle_transition::Transition::Slice {
+            return None;
+        }
+        (intro.slice.effect_x > 0).then_some(intro.slice.effect_x)
+    }
+
+    /// `Slice`'s own screen row 0 (M1012, `docs/regression-m1012` §1.3): of the
+    /// 160 rows the transition's HBlank callback feeds, row 0 is the one it
+    /// cannot — the callback runs *after* its row is drawn, so row 0 keeps the
+    /// previous frame's last write, and its `WIN0H` is the HBlank DMA's last
+    /// transfer (the row-159 window of the frame before, see
+    /// [`slice_transition`]). The ROM's row 0 comes out scrolled to
+    /// `DISPLAY_WIDTH - tEffectX` — an exact pixel fit over the body's 37
+    /// frames — and that is content the port's own frame does not hold (it
+    /// reaches ~176 px past the screen's right edge), so the row is rendered
+    /// here from the map's own metatiles, with the same two passes the field
+    /// uses and no sprites (the ROM's OBJ layer is not scrolled, but nothing
+    /// is on row 0 in this state either).
+    fn slice_row0(&self, fb: &mut FrameBuffer, cam_y: i32, scroll: i32) {
+        let mut scratch = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::BLACK,
+        );
+        let my0 = cam_y.div_euclid(MT) - 1;
+        let my1 = cam_y.div_euclid(MT) + 1;
+        let mx0 = scroll.div_euclid(MT) - 1;
+        let mx1 = (scroll + SCREEN_W).div_euclid(MT) + 1;
+        for my in my0..=my1 {
+            for mx in mx0..=mx1 {
+                self.draw_metatile(&mut scratch, mx, my, scroll, cam_y, false);
+            }
+        }
+        if self.overlay_top {
+            for my in my0..=my1 {
+                for mx in mx0..=mx1 {
+                    self.draw_metatile(&mut scratch, mx, my, scroll, cam_y, true);
+                }
+            }
+        }
+        if let (Some(src), Some(dst)) = (scratch.row_slice(0), fb.row_slice_mut(0)) {
+            dst.copy_from_slice(src);
+        }
+    }
+
     fn draw_metatile(&self, fb: &mut FrameBuffer, mx: i32, my: i32, cam_x: i32, cam_y: i32, over: bool) {
         let (map, lx, ly) = self.tile_source(mx, my);
         let block = map.block_at(lx, ly);
@@ -58524,6 +58576,39 @@ mod tests {
         assert_eq!(g.battle.as_ref().unwrap().enemy.species, "TENTACOOL");
     }
 
+    /// M1012: `Slice`的 per-row pass and its screen row 0.
+    #[test]
+    fn the_slice_pass_shifts_every_row_but_the_first() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::BLACK,
+        );
+        // A row of distinct pixels, so a shift is visible: `x = 0..240` in the
+        // red channel.
+        for y in 0..SCREEN_H as usize {
+            for x in 0..SCREEN_W as usize {
+                let o = (y * SCREEN_W as usize + x) * 4;
+                fb.data[o] = x as u8;
+                fb.data[o + 1] = 0;
+                fb.data[o + 2] = 0;
+                fb.data[o + 3] = 0xFF;
+            }
+        }
+        // 8 px in, the row-159-equivalent window still covering the left 30 px.
+        crate::game::slice_shift_rows(&mut fb, 8, 1..SCREEN_H as i32);
+        crate::game::slice_window(&mut fb, 8, 30);
+        let red = |x: usize, y: usize| fb.data[(y * SCREEN_W as usize + x) * 4];
+        // Rows 1..159 read the row above the one they write: screen row 1 is
+        // the *even* row of the buffer (row 0), scrolled right.
+        assert_eq!(red(10, 1), 2, "row 1 shifted right by 8 (even buffer row 0)");
+        assert_eq!(red(10, 2), 18, "row 2 shifted left by 8 (odd buffer row 1)");
+        assert_eq!(red(0, 1), 0, "…and the black band it leaves on its left");
+        assert_eq!(red(0, 0), 0, "row 0's content is drawn by `slice_row0`");
+        assert_ne!(red(29, 0), 0, "…and row 0's window keeps [0, 30)");
+        assert_eq!(red(30, 0), 0, "…painting the backdrop from 30 on");
+    }
+
     /// The water bodies' own post-passes (M733).
     #[test]
     fn the_water_bodies_draw_their_own_frames() {
@@ -73572,23 +73657,28 @@ impl PaletteFade {
     }
 }
 
-/// `BlendPalette(_, 16, y, RGB_BLACK)` over a whole frame: the 5-bit signed
-/// blend the ROM's software fade applies (`c - ceil(c * y / 16)`), then the
-/// GBA's own 5-bit-to-8-bit expansion.
+/// `BLDCNT`-less `BlendPalette(_, 16, y, RGB_BLACK)` over a whole frame: the
+/// 5-bit signed blend the ROM's software fade applies (`c - ceil(c * y / 16)`),
+/// then the GBA's own 5-bit-to-8-bit expansion.
+///
 /// `HBlankCB_Slice` (src/battle_transition.c:2380-2387): every odd row is
-/// scrolled `effect_x` pixels to the right and every even row `effect_x` to
-/// the left; the row's window keeps only its own part, so the band that slid
-/// out reads as the black backdrop between the slices.
-fn slice_transition(fb: &mut FrameBuffer, effect_x: i32) {
-    if effect_x <= 0 {
-        return;
-    }
+/// scrolled `x` pixels to the right and every even row `x` to the left, and
+/// the band the row slid away from is left black (the ROM's window hides every
+/// layer there). Screen row `y` (`y >= 1`) reads buffer row `y - 1`: `Slice_
+/// Main` writes buffer 0, the VBlank's `DmaCopy16` moves it to buffer 1, and
+/// the HBlank callback's write lands *after* its own row has been drawn (M1012
+/// §1.2 — the same one-row lag `scanline_effect.c`'s comments spell out).
+///
+/// The ROM writes `BG1/2/3HOFS` only: the **OBJ layer does not move** (the
+/// player and the tall-grass rustle keep their OAM positions all through the
+/// push). The port has no layer stack, so `draw_field` paints both metatile
+/// passes of the map back to back, calls this, and only then draws the sprites.
+fn slice_shift_rows(fb: &mut FrameBuffer, x: i32, rows: std::ops::Range<i32>) {
     let w = fb.width() as i32;
-    let h = fb.height() as i32;
-    let x = effect_x.min(w);
     let black = [0u8, 0, 0, 0xFF];
+    let x = x.min(w);
     let mut row = vec![0u8; w as usize * 4];
-    for y in 0..h {
+    for y in rows {
         let Some(src) = fb.row_slice(y as u32) else { continue };
         row.copy_from_slice(src);
         let Some(dst) = fb.row_slice_mut(y as u32) else { continue };
@@ -73603,6 +73693,39 @@ fn slice_transition(fb: &mut FrameBuffer, effect_x: i32) {
             } else {
                 dst[slot..slot + 4].copy_from_slice(&black);
             }
+        }
+    }
+}
+
+/// `Slice`'s window (`winIn = WININ_WIN0_ALL`, `winOut = 0`: content inside the
+/// window, the black backdrop outside) — painted over the **finished** frame,
+/// after the sprites, because the ROM's band shows nothing at all (the window
+/// hides every layer, OBJ included).
+///
+/// Screen row `y` (`y >= 1`) reads buffer row `y - 1`, so the band sits on the
+/// left of the odd rows (`[0, x)`) and on the right of the even ones
+/// (`[W - x, W)`); row 0 keeps the frame before's row-159 window, which is
+/// `row0_window` — measured pixel-exact over the body's 37 frames (M1012 §1.3:
+/// `b1[k-1][319]`, 0 px of disagreement).
+fn slice_window(fb: &mut FrameBuffer, x: i32, row0_window: i32) {
+    let w = fb.width() as i32;
+    let h = fb.height() as i32;
+    let black = [0u8, 0, 0, 0xFF];
+    if x > 0 {
+        let x = x.min(w);
+        for y in 1..h {
+            let Some(row) = fb.row_slice_mut(y as u32) else { continue };
+            let (a, b) = if y & 1 != 0 { (0, x) } else { (w - x, w) };
+            for px in a.max(0)..b.min(w) {
+                let slot = px as usize * 4;
+                row[slot..slot + 4].copy_from_slice(&black);
+            }
+        }
+    }
+    if let Some(row) = fb.row_slice_mut(0) {
+        for px in row0_window.max(0).min(w)..w {
+            let slot = px as usize * 4;
+            row[slot..slot + 4].copy_from_slice(&black);
         }
     }
 }
@@ -79457,23 +79580,46 @@ impl FireRedGame {
                 self.draw_metatile(fb, mx, my, cam_x, cam_y, false);
             }
         }
+
         // Door open/close frames (field_door.c Task_AnimateDoor): the anim
         // sheet paints over the door tile, under the sprites.
         if let Some((dx, dy, img, sheet)) = &door_anim {
             self.draw_door_anim(fb, cam_x, cam_y, *dx, *dy, *img, sheet);
         }
+        // Pass 3: top layers that occlude the player (tree canopies, roofs).
+        // M1012: when `Slice` is running the two metatile passes are painted
+        // back to back *before* the sprites, so the per-row scroll below sees
+        // the whole map (the ROM's metatile is one BG — the "over" pass is
+        // draw order, not a layer of its own) and the OBJ layer, which the ROM
+        // never scrolls, is drawn after it. The one thing that costs: while the
+        // push is on, the top halves no longer occlude the sprites (the tall
+        // grass in front of the player's feet — docs/regression-m1012 §5.2).
+        let slice_x = self.slice_shift();
+        if slice_x.is_some() {
+            if self.overlay_top {
+                for my in my0..=my1 {
+                    for mx in mx0..=mx1 {
+                        if door_tiles.contains(&(mx, my)) {
+                            continue;
+                        }
+                        self.draw_metatile(fb, mx, my, cam_x, cam_y, true);
+                    }
+                }
+            }
+            if let Some(x) = slice_x {
+                slice_shift_rows(fb, x, 1..SCREEN_H);
+            }
+        }
         // Pass 2: every sprite of the objects' own pass — the NPCs, the
         // player, the tall grass rustles and the push's dust — in the ROM's
-        // `SortSprites` order (M1004; see
-        // [`FireRedGame::field_sprite_order`]). The port used to draw the whole
-        // NPC block and then the player on top of it, which put the player in
-        // front of an NPC he is standing *above*: the ROM ranks by
-        // `(oam.priority, subpriority)`, and the walker lower on the screen has
-        // the smaller subpriority, so the NPC wins that pair (`docs/
-        // regression-m1004`).
+        // `SortSprites` order (M1004; see [`FireRedGame::field_sprite_order`]).
+        // The port used to draw the whole NPC block and then the player on top
+        // of it, which put the player in front of an NPC he is standing
+        // *above*: the ROM ranks by `(oam.priority, subpriority)`, and the
+        // walker lower on the screen has the smaller subpriority, so the NPC
+        // wins that pair (`docs/regression-m1004`).
         self.draw_field_sprites(fb, cam_x, cam_y);
-        // Pass 3: top layers that occlude the player (tree canopies, roofs).
-        if self.overlay_top {
+        if slice_x.is_none() && self.overlay_top {
             for my in my0..=my1 {
                 for mx in mx0..=mx1 {
                     if door_tiles.contains(&(mx, my)) {
@@ -79527,7 +79673,16 @@ impl FireRedGame {
         if let Some(intro) = &self.encounter_intro {
             match intro.transition {
                 firered_data::battle_transition::Transition::Slice => {
-                    slice_transition(fb, intro.slice.effect_x)
+                    // M1012: the map layers were already scrolled inside the
+                    // field's own passes (the OBJ layer must not move), so what
+                    // is left here is row 0 — whose content scroll and window
+                    // are its own two registers — and the bands the window
+                    // blacks over the finished frame.
+                    if intro.slice.effect_x > 0 {
+                        self.slice_row0(fb, cam_y, intro.slice.row0_scroll(SCREEN_W));
+                    }
+                    slice_window(fb, intro.slice.effect_x,
+                                 intro.slice.row0_window(SCREEN_W));
                 }
                 firered_data::battle_transition::Transition::ClockwiseWipe => {
                     clockwise_wipe(fb, &intro.wipe)
