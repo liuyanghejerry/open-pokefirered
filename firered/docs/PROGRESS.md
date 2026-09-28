@@ -3,19 +3,51 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M592：第二枚徽章到手（Cascade Badge）——连续回归到 m10，11/11）**：
-528 个里程碑小节、592 轮迭代；本机测试 **1356** 全绿（app 1085 + data 271），另有
-三个电池：内容回归 **23/23**、**playthrough m01–m09 + m11 + m10 = 11/11**（新游戏
-→ 常磐 → 2 号路/常磐森林 → 尼比市 → **尼比道馆（灰色徽章 + TM39）** → 3 号路 →
-月见山（化石）→ 4 号路 → **华蓝市** → **对手伏击** → **华蓝道馆：Misty 拿下第二枚
-徽章 + TM03**；wall 502.7s、途中 **553** 场战斗、**10** 次白屏，见
-`docs/regression-m592/notes.md`）、
-visual oracle **二十一**场景——**18 个 0px**，另有 `summary_flip` 26px（历史遗留）、
-`battle_move_anim` **223px**、`battle_move_anim_growl` **371px**（两者 needs_review），
-校准 3/3，外加 `scripts/verify_story_text.py`（192 行 0 diff）与
-`scripts/verify_script_coverage.py`（对象 **1217/1250 runnable / 135 命令**；
-**地图脚本 163 张图 / 209 标签 / 175 可跑**；触发器 **463/491**；
-0 problems、注错校准 3/3）。
+**当前状态（M1012，2026-09-29）**：
+**本文件自 M592 起不再逐轮追加** —— M593 起的逐里程碑记录在
+`docs/regression-mNNN/notes.md`（每片一目录，含原作依据、逐帧账、门控数字与遗留）。
+本节数字以最新一片为准。
+
+* **单测**：app **1470** passed / 0 failed / 10 ignored、data **319** passed。
+* **视觉 oracle**：**77 场景、严格模式、逐张 0 px**（唯一非零是 `battle_transition_trainer`
+  的 **2 px** 老账），另有 **7 张逐帧（seq）窗口**在严格门控里（`field_grass` / `field_bump` /
+  `field_npc_rank` / `battle_throw` / `battle_turn` / `battle_transition` /
+  `battle_transition_trainer`），再加一张 **parked** 的 `battle_transition_slice`
+  （可 `--scenes` 单跑，残差见 `docs/regression-m1012/notes.md`）；校准 3/3。
+* **内容回归 37/37**；**playthrough 13/13**（m01–m13、**431 战 / 16 白屏**、约 24 分钟）。
+* **电池 21 阶段全过**（最近一轮 49 分 4 秒，证据 `/tmp/m1012/battery/`）。
+* **脚本覆盖**（`scripts/verify_script_coverage.py`）：对象脚本 **1233/1250 runnable**
+  （146 条命令）、地图脚本 **183/209 runnable**、触发器 **476/491 runnable**
+  （Trainer Tower 7/8）；runnable 脚本能引到 **1650** 条台词标签，其中 **108** 条仍由
+  `game.rs` 手写作答；early-game 34 图里 4 条手写（全是联机的 `CableClub_OnResume`）；
+  `applymovement` **1977 处 0 缺**；`scripts/verify_story_text.py` 191 行 0 diff；
+  注错校准 **4/4**。
+  * **长尾的归属**（这三种表的缺口**没有一条落在早期范围里**，脚本自己就是这条判据：
+    它按"标签前缀 / 地图钩子 / 标签引用"三源把早期 34 图牵到的每条脚本都拉进 scope，
+    再用三张允许表分类；当前 `EARLY-GAME SCRIPTS WITH GAPS` **是空的**）。逐条看：
+    对象那 17 条缺口全是**七岛 / 通关后 / 联机**内容 —— `seteventmon`（出生岛三角、
+    Navel Rock 洛奇亚）、`DoesPartyHaveEnigmaBerry` 与 `trywondercardscript`
+    （Union Room / 神秘礼物）、`BufferBigGuyOrBigGirlString`（三岛 Lostelle 线）、
+    `HasAllKantoMons` / `Script_TryGainNewFanFromCounter` / `SetPostgameFlags`
+    （通关后奖励与七岛开图）、`SampleResortGorgeousMonAndReward` /
+    `PlayerPartyContainsSpeciesWithPlayerID` / `StickerManGetBragFlags` /
+    `Field_AskSaveTheGame` / `HasLearnedAllMovesFromCapeBrinkTutor` /
+    `ChooseMonForMoveRelearner` / `messageautoscroll`（全是五/六/七岛的 NPC）；
+    地图与触发器那 41 条同族，且 4 条"手写"全是联机的 `CableClub_OnResume`。
+    ⇒ **想补长尾时按"它在不在早期 34 图里"挑**，别按总数挑。
+* **口径提示**：`docs/FIDELITY_AUDIT.md` 里的百分比是 M367/M570 时代的审计口径，
+  `GAP_ANALYSIS.md` 更早；**现状以上面这几条门控数字为准**。
+
+**M993–M1012 这一段做了什么（从 M592 的断面到这里）**：NPC 与玩家的移动工程全族对齐
+（视线/漫游/走步循环/出生停靠/原地踏步姿势/速度表、玩家侧转向 beat、撞墙踏步的腿跨
+beat 携带、自行车三档与坡道状态机）；玩家与 NPC 重叠时的绘制名次改按 `SortSprites`；
+高草晃动从零实现（M995）并补齐笔画顺序、NPC 侧与两处相位账；战斗侧把**送出场整条
+时间线**、**野生/训练家开场切换**（含全部逐行寄存器 body 的行账）与**战斗回合的招式
+动画段**做成了逐帧门控，顺手修掉**训练家怪 76.5% 一条招都没有**（只会挣扎）与
+**初始配招的去重规则**两条影响全局的真 bug；oracle 套件从"18 个 0px + 若干 needs_review"
+推到 **77 场景逐张 0 px**（`summary_flip`、两张切换窗口等历史遗留全部收掉）。
+
+历史一节（M592 及以前）保留在下面，作为那时的断面记录：
 
 最近一轮（M592）把连续回归推到了 **m10 = 华蓝道馆（Misty）并拿下第二枚徽章**——
 顺路吃掉它是门的 **m11 = 华蓝市的对手伏击**：一趟 `status: pass`，**m01–m09 + m11 +

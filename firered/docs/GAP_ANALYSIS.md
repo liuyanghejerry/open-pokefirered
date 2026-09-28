@@ -1,5 +1,10 @@
 # GAP_ANALYSIS — 对照原作反编译的全面差距审计
 
+> **现状提示（2026-09-29 加）**：本文是 **M292 时代的审计**（比下面那篇 `FIDELITY_AUDIT.md`
+> 还早），里面的缺口清单大部分**已经收掉**（AI 旗标、双打空操作、两座道馆封死、
+> elevation 层、跳台阶…见 `FIDELITY_AUDIT.md` §0 的"✅ 已修复/已补"）；**现状以
+> `PROGRESS.md` 首页与 `docs/regression-mNNN/notes.md` 里的门控数字为准**。
+
 > 审计基准：`/Users/liuyanghe02/develop/pokefirered`（pret/pokefirered，FireRed 英版反编译，src 289 个源文件）。
 > 被审对象：本仓库 `firered/`（Rust 重制版，M291 后）。
 > 审计方法：按战斗 / 野外 / 养成 / UI 元系统 / 联机与杂项五个域，逐一对照原作源文件与常量表；所有"缺陷/缺失"结论均经代码级证据复核（原作 file:line × 重制版 file:line），两个域代理结论冲突处（训练师经验倍率）由人工读源码裁决。
