@@ -57,6 +57,18 @@ Scenes (stable, NPC-free):
       lab's two LOOK_AROUND aides turn on their own RNG on either side (see
       SCENE_EXCLUDE); the third one wanders up and down and happens to line
       up.
+  battle_turn  one battle *turn*, one frame at a time (M1009): the Oak's-lab
+      rival battle (the first battle the story plays) is driven FIGHT → the
+      first move (SCRATCH) on both sides and scanned/shot a frame at a time
+      across the whole turn. The measurement's answer is that the two engines'
+      turn *replays* do not line up frame for frame at all (the port paints a
+      turn line whole where the ROM types it at `per_char`, holds each beat a
+      flat 60 frames where the ROM's beats are the script's own, and has no
+      first-battle Oak tutorial page — and the two rng streams are not in
+      phase, so this turn's damage is 5 on the ROM and 4 here), so the scene
+      gates the part that *is* aligned: the strike's own animation, from the
+      frame its first pixels land on through its last — 20 frames, each one
+      byte-identical (docs/regression-m1009).
   menu_start  the START menu paged open on the bedroom savestate (both sides
       press START once). The ROM's frame is the blue standard window scrolled
       to BAG with the bag description in the message box; ours is still the
@@ -447,7 +459,7 @@ PC_SELECT_A_PRESSES = 2
 # (`Std_MsgboxDefault`: `message` + `waitmessage` + `waitbuttonpress`).  One
 # press deep, so its ROM drive is the walk (with the pose wait) and a single A.
 PC_BOOT_SCENE = "pc_boot_message"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_pause", "intro_handoff", "intro_nidoran", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_throw", "battle_transition", "battle_transition_trainer", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_scroll", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_pause", "intro_handoff", "intro_nidoran", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_throw", "battle_turn", "battle_transition", "battle_transition_trainer", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_scroll", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution", "field_grass", "field_bump", "field_npc_rank"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -796,6 +808,39 @@ SCENE_THROW_FRAMES = 161
 # t=0 就是绝对 21703 帧（M921 §2：M914 的 21740 是 t=36 那条两帧领先的旧读数），
 # 所以 `wait` = 143 + FIRST。
 SCENE_THROW_ROM_WAIT = 143
+# M1009 的"一个回合"场景（`battle_turn`）：**出手那一拍的招式动画**（20 帧）。
+#
+# 这一场量的是剧情里第一场战斗（研究所对手战）的一个完整回合：两侧同输入
+#（FIGHT → 第一招 SCRATCH），从选招那一拍逐帧 shot/capture 到回合结束。量出来的
+# 结果是**整条回合**在两侧**对不上**（见 docs/regression-m1009 的逐帧表）：
+#
+#   * 端口的回合消息是**整行上屏**（不打字），ROM 那边每行按 `per_char` 一帧一个字
+#     （"CHARMANDER used\nSCRATCH!" = 23 字 × 4 帧 + 换行 3 帧 = 95 帧）；
+#   * 端口的每一拍是**固定 60 帧的 hold**（`t > 60`），ROM 那边每一拍的等待是脚本
+#     自己的（`pause`/`waitmessage`/动画结束），长短各不相同；
+#   * 第一场战斗（`BATTLE_TYPE_FIRST_BATTLE`）里 ROM 还会插 **Oak 的教程页**
+#     （`PrintOakText_InflictingDamageIsKey`，src/battle_controller_oak_old_man.c:719
+#     由 `battle_controller_opponent.c:307` 在**敌箱血条落位后**挂上），端口没有这
+#     一段；
+#   * 两侧的随机流**不同相**（§1.4）：这一回合 ROM 的 SCRATCH 打 5 点、端口的打 4 点
+#     （同一招、同一对数值），ROM 的 SQUIRTLE 用 TAIL WHIP、端口的用 TACKLE。
+#
+# 于是**回合长的窗口**（端口 192 帧 / ROM 1139 帧）没法逐帧 1:1。真正逐帧对齐的
+# 只有一段：**招式动画的 20 张可见画面**（ROM 的 f115..f134 = 端口的 anim 第 5..24 帧，
+# 逐帧 0 px，/tmp/m1009/analysis/hashmap.txt）。这一场就门控这一段 —— 两侧的锚都是
+# **动画第一张画了东西的画面**：ROM 侧是选招那一拍之后的第 115 帧（`SCENE_TURN_ROM_WAIT`），
+# 端口侧是 `battle.anim.label == "Move_SCRATCH" && frame == 5`。
+#
+# 为什么端口从 anim 第 5 帧起、不从第 1 帧起：端口的动画**第 4 帧画的是 ROM 两帧之后
+# 那张姿势**（量出来：port f003 == rom f117，而 port f004 == rom f115/f116），也就是
+# 它的第一张可见画面是错的（§5 的遗留）。这是**动画表头**的账，不是这一场窗口的账；
+# 窗口把它让过去，逐帧 0 px 才成立（否则那一帧 726 px = 1.9%，判决级也过不去）。
+SCENE_TURN_FRAMES = 20
+SCENE_TURN_ROM_WAIT = 115
+# 端口侧的锚：`battle.anim.label == "Move_SCRATCH"` 且 `anim.frame == 5`
+# （动画第一张画了东西的画面 —— 见上面那条"为什么从第 5 帧起"）。
+SCENE_TURN_ANIM_FRAME = 5
+SCENE_TURN_LABEL = "Move_SCRATCH"
 # M901's hand-off scene: the frames from the press that leaves the Pikachu
 # section through the Oak speech's first message. Both sides put frame 0 on the
 # same event — the *press frame*, the one the game's own input read sees the
@@ -1296,7 +1341,8 @@ SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page", "field_scroll",
                    "intro_pause", "intro_nidoran",
                    "intro_handoff", "intro_guide_handoff", "intro_guide_turn",
                    "field_grass", "field_bump", "field_npc_rank",
-                   "battle_throw", "battle_transition", "battle_transition_trainer"}
+                   "battle_throw", "battle_turn", "battle_transition",
+                   "battle_transition_trainer"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
 # …and the sequence scenes with a window of their own (`field_box`'s arrival
@@ -1319,6 +1365,7 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
                     "field_bump": SCENE_BUMP_FRAMES,
                     "field_npc_rank": SCENE_NPC_RANK_FRAMES,
                     "battle_throw": SCENE_THROW_FRAMES,
+                    "battle_turn": SCENE_TURN_FRAMES,
                     "battle_transition": SCENE_TRANS_FRAMES,
                     "battle_transition_trainer": SCENE_TRAINER_TRANS_FRAMES}
 # The sequence scenes whose *every* frame has to come back byte-identical
@@ -1369,7 +1416,7 @@ SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_scroll",
                          "intro_handoff",
                          "intro_guide_handoff", "intro_guide_turn",
                          "field_bump", "field_grass", "summary_flip",
-                         "field_npc_rank", "battle_throw",
+                         "field_npc_rank", "battle_throw", "battle_turn",
                          "battle_transition"}
 # `summary_flip`（M465 起在场景表里，**M1003 起在这张表里**）：40 帧逐帧 **0 px**，
 # 连那张 EXP 条的排除带都撤了（原带 (150,126,240,138) 是"M465 量的填充右半晚一帧"，
@@ -2642,6 +2689,32 @@ def rom_battle_throw_scene_lines(state, shots):
     ]
 
 
+def rom_battle_turn_scene_lines(state, shots):
+    """M1009：第一场战斗的**一个回合**里逐帧对齐的那一段（招式动画的 20 帧）。
+
+    驱动与 `rom_moves_scene_lines` 同一条（39 个 A 拍走到行动菜单 + 一个 A 开招式表），
+    再 `hold A 4` 选第一招 SCRATCH —— 那 4 帧就是"选招那一拍"。之后 `wait 115` 让
+    ROM 把 "CHARMANDER used\\nSCRATCH!" 打完（23 字 × 4 帧 + 换行的 3 帧 = 95 帧，
+    外加箱子落位与 `pause`），窗口第一帧落在**动画第一张画了东西的画面**上
+    （量出来的：`/tmp/m1009/analysis/hashmap.txt` 里 rom f115 == port anim 第 5 帧）。
+    20 张逐帧 shot 就是动画的 20 张可见画面（rom f115..f134），与端口 anim 的
+    第 5..24 帧逐帧 0 px。"""
+    return [
+        "load " + str(state),
+        "wait 30",
+        "hold DOWN 32", "wait 30",
+        "hold LEFT 64", "wait 30",
+        "hold DOWN 16", "wait 90",
+        *[x for _ in range(39) for x in ("hold A 4", "wait 84")],
+        "wait 60",
+        "hold A 4", "wait 90",      # FIGHT -> the move list
+        "hold A 4",                 # pick the first move (SCRATCH)
+        f"wait {SCENE_TURN_ROM_WAIT}",
+        *["shot " + str(shots / f"rom_battle_turn_f{i:02d}.png")
+          for i in range(SCENE_TURN_FRAMES)],
+    ]
+
+
 def rom_battle_transition_scene_lines(state, shots):
     """M1006：1 号道路这次野生遇敌的**整条切换**，一帧一张 shot。
 
@@ -3873,6 +3946,13 @@ def rom_scene(work, shots, scene, mgba):
         # included); the comparison swaps in whichever frame gated worst
         # anyway.
         png = shots / "rom_field_typing_nl_f08.png"
+    elif scene == "battle_turn":
+        # M1009：第一场战斗的一个回合里逐帧对齐的那一段（招式动画的 20 帧），
+        # 同一张 `battle_oaks_lab_rival.ss1`。
+        run_rom_script(work, rom_battle_turn_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", shots),
+            f"rom_{scene}", mgba)
+        png = shots / "rom_battle_turn_f00.png"
     elif scene == "battle_transition":
         # The same savestate as `field_grass`: Route 1's grass at (12,7).
         run_rom_script(work, rom_battle_transition_scene_lines(
@@ -6818,6 +6898,56 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             pngs["starter_yesno"] = png
     finally:
         g.close()
+    if "battle_turn" in scenes:
+        # M1009：第一场战斗的一个回合里**逐帧对齐的那一段**（招式动画的 20 张可见
+        # 画面）。自己的 server：一场新对战（与其它招式场景同一条注入 + walk-on
+        # 行走），到行动菜单后 FIGHT → 第一招 SCRATCH，再从动画第一张画了东西的
+        # 那一帧（`SCENE_TURN_ANIM_FRAME`）起 20 张逐帧 capture。
+        #
+        # 选招那一拍**不能**用 `tap`（那是 13 帧，动画会一口气跑过去）：`drive(…,
+        # frames=1)` 是"按下那一帧 + 一帧"，状态里 `anim.frame` 正好是 1，之后一帧
+        # 一帧地走到 5 —— 与 ROM 的 `hold A 4`（4 帧）落点是同一个锚（动画自己的
+        # 第 5 帧），所以两边的按压形状不同也不影响这一场（锚不在按压上）。
+        g20 = Game(save_path=work / "ours-battle_turn.json")
+        try:
+            rust_enter_rival_battle(g20, shots, pngs, False)
+            g20.tap("a")             # FIGHT
+            g20.step(81)             # the ROM's own 94-frame list gap
+            require(((g20.st() or {}).get("battle") or {}).get("phase") == "moves",
+                    "battle_turn: the move list never opened")
+            g20.d.drive(["a"], frames=1)     # pick SCRATCH
+            for _ in range(600):
+                anim = ((g20.st().get("battle") or {}).get("anim") or {})
+                if (anim.get("label") == SCENE_TURN_LABEL
+                        and anim.get("frame") == SCENE_TURN_ANIM_FRAME):
+                    break
+                g20.d.step(1)
+            else:
+                raise AssertionError(
+                    "battle_turn: never reached "
+                    f"{SCENE_TURN_LABEL} frame {SCENE_TURN_ANIM_FRAME}")
+            for i in range(SCENE_TURN_FRAMES):
+                png = shots / f"ours_battle_turn_f{i:02d}.png"
+                g20.cmd(cmd="capture_frame", path=str(png))
+                pngs[f"battle_turn_f{i:02d}"] = png
+                if i + 1 < SCENE_TURN_FRAMES:
+                    g20.d.step(1)
+            # 窗口末尾的结构断言（像素门控之外的一条硬约束）：20 帧走完，招式动画正
+            # 停在**它自己最后一帧**上（SCRATCH 的动画是 24 帧，第 5..24 帧正是这
+            # 20 张），再走一帧就结束 —— 驱动要是少走/多走一帧，这里先响。
+            anim = ((g20.st().get("battle") or {}).get("anim")) or {}
+            require(
+                anim.get("label") == SCENE_TURN_LABEL
+                and anim.get("frame") == SCENE_TURN_ANIM_FRAME + SCENE_TURN_FRAMES - 1,
+                f"battle_turn end: the animation should end here, got {anim}",
+            )
+            g20.d.step(1)
+            anim = ((g20.st().get("battle") or {}).get("anim")) or {}
+            require(anim.get("label") != SCENE_TURN_LABEL,
+                    f"battle_turn end: the animation outlived the window ({anim})")
+            pngs["battle_turn"] = pngs["battle_turn_f00"]
+        finally:
+            g20.close()
     if "battle_move_anim_growl" in scenes:
         # Its own fresh battle: the ROM scene loads the savestate (the action
         # menu at full HP), so the port must start the same turn rather than
@@ -7200,7 +7330,7 @@ def main():
     #                    drive was built around (`give_pokemon` alone would
     #                    leave the extra mon behind for the scenes after it).
     # Each gets its own server/save.
-    own_run = [sc for sc in ("battle_intro", "battle_typing",
+    own_run = [sc for sc in ("battle_intro", "battle_typing", "battle_turn",
                              "battle_transition_trainer", "mail_read_text",
                              "double_battle",
                              "field_dialogue", "field_sign", "field_furniture",
