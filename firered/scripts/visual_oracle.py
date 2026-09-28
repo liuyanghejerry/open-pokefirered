@@ -416,7 +416,7 @@ PC_SELECT_A_PRESSES = 2
 PC_BOOT_SCENE = "pc_boot_message"
 SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_pause", "intro_handoff", "intro_nidoran", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_scroll", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
-         "evolution", "field_grass", "field_bump"]
+         "evolution", "field_grass", "field_bump", "field_npc_rank"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
 # place (`attackstring` prints "CHARMANDER used\nWATER GUN!" alone, the script
 # waits the animation out — `waitanimation` — and `resultmessage` prints the
@@ -556,6 +556,32 @@ SCENE_GRASS_SETTLE = 478
 # 才起 beat / 起步），端口侧在 `capture f15` / `capture f23` 之后 `drive(["left"])`
 # —— 端口的按下帧是 ROM 按键读帧的**下一帧**，两边的内容帧因此一一对应。
 SCENE_GRASS_LEFT_SHOTS = (15, 23)
+# M1004 的"玩家与 NPC 重叠"场景（`field_npc_rank`）：玩家之家 1F 的**女主人**
+# （地图上唯一的活动对象事件，`MOVEMENT_TYPE_FACE_LEFT`，(8,4)）与玩家上下相邻
+# 的 136 帧。玩家从 (10,5) 走到她正上方 (8,3)、停住、转向她，再绕到她正下方
+# (8,5)、停住、转回来 —— 两个"能看见谁压谁"的几何（上/下）都在窗口里，而且
+# 每一步的**半路**也都在（框的重叠从 0 长到 16 列）。
+#
+# 为什么是这一间屋：女主人是这间屋唯一的活动对象事件（没有 wander / look-around
+# 的随机朝向要另算）；房间比屏幕还小（相机两端都夹住，没有 `field_bump` 那种
+# "画面追状态"的隐患）；这间屋的 tileset 动画也是静止的（探针实测 21 帧逐字节
+# 相同，`/tmp/m1004/rom/mom2_shots`），所以两侧没有相位要凑，静置只是让两边
+# 的驱动形状一致。
+SCENE_NPC_RANK_FRAMES = 136
+# 窗口里每一次 tap 落在哪一张 capture / shot 上（两侧同一个索引）：一帧的 pad
+# 起一个动作 —— 转向 beat（8 帧）或走一格（16 帧），间隔因此取 9 / 17 帧。
+SCENE_NPC_RANK_TAPS = {
+    0: "left",    # 走一格进她正上方 (8,3)
+    17: "down",   # 转身面向她
+    26: "right",
+    35: "right",  # 回到 (9,3)
+    52: "down",
+    61: "down",   # (9,4)
+    78: "down",   # (9,5)
+    95: "left",
+    104: "left",  # 走一格进她正下方 (8,5)
+    121: "up",    # 转回来
+}
 # M999 的撞墙踏步场景（`field_bump`）：卧室里顶着 NES 那个 sign 格连踏两个
 # `WALK_IN_PLACE_SLOW` beat（32 帧 `[步 ×16][still ×16]`），把 M998 的"腿跨 beat
 # 携带"从单测变成像素门控。ROM 侧用现成的 `bedroom.ss1`（玩家 (6,7) 朝南、精灵
@@ -1116,7 +1142,7 @@ SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page", "field_scroll",
                    "field_typing_nl", "battle_typing", "intro_typing",
                    "intro_pause", "intro_nidoran",
                    "intro_handoff", "intro_guide_handoff", "intro_guide_turn",
-                   "field_grass", "field_bump"}
+                   "field_grass", "field_bump", "field_npc_rank"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
 # …and the sequence scenes with a window of their own (`field_box`'s arrival
@@ -1136,7 +1162,8 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
                     "intro_guide_handoff": SCENE_INTRO_GUIDE_HANDOFF_FRAMES,
                     "intro_guide_turn": SCENE_INTRO_GUIDE_TURN_FRAMES,
                     "field_grass": SCENE_GRASS_FRAMES,
-                    "field_bump": SCENE_BUMP_FRAMES}
+                    "field_bump": SCENE_BUMP_FRAMES,
+                    "field_npc_rank": SCENE_NPC_RANK_FRAMES}
 # The sequence scenes whose *every* frame has to come back byte-identical
 # (0 px, not "under the 0.5 % verdict"): `field_box` and `field_page` gate
 # hand-offs between two engines' frame counts, where a single frame of slack is
@@ -1184,7 +1211,8 @@ SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_scroll",
                          "intro_nidoran",
                          "intro_handoff",
                          "intro_guide_handoff", "intro_guide_turn",
-                         "field_bump", "field_grass", "summary_flip"}
+                         "field_bump", "field_grass", "summary_flip",
+                         "field_npc_rank"}
 # `summary_flip`（M465 起在场景表里，**M1003 起在这张表里**）：40 帧逐帧 **0 px**，
 # 连那张 EXP 条的排除带都撤了（原带 (150,126,240,138) 是"M465 量的填充右半晚一帧"，
 # M1003 证明那不是条子自己的相位，而是**条子被压在哪一层下面**）。翻页的四帧差异
@@ -1202,6 +1230,12 @@ SEQUENCE_EXACT_SCENES = {"field_box", "field_page", "field_scroll",
 # 的 `[步 ×16][still ×16]`（B 腿）与 beat #2 的前 21 帧（**A 腿** —— 交替的那一帧
 # 在窗口里）。这正是"每一帧都得逐字节相同"的那类场景：腿错一条只差 46 px
 #（M999 §1.4 量的），0.5% 的判决（192 px）根本看不见。
+# `field_npc_rank`（M1004）在这张表里：136 帧逐帧 **0 px**，窗口里同时有
+# "玩家站在 NPC 正上方/正下方"（谁压谁）与两段走步、四个转向 beat。这张场景是
+# 头一条"两个走路人的名次"门控：改前（NPC 一整块 + 玩家最后画）玩家永远在最前，
+# 正上方那 20 帧的差在重叠处（16x16）逐帧 10..20 px —— 0.5% 的判决（192 px）
+# 看不见它（见 docs/regression-m1004 §3/§4）。它的驱动里多了三条原地转向，是
+# 为了把端口的腿跨相位对齐到 savestate 的走路历史（同 §4 的说明）。
 # `field_grass`（M996）**M1002 起在这张表里**：40 帧逐帧 **0 px**。它曾经不在这
 # 里，理由是那些草叶像素：M996 时 40 帧都带着差异（3..106 px），端口把草叶画在
 # 走路人的**身后**，而原作会把它们顶到走路人**身前** ——
@@ -2773,6 +2807,44 @@ def rom_field_bump_scene_lines(state, shots, frames=SCENE_BUMP_FRAMES):
     ] + window
 
 
+def rom_field_npc_rank_scene_lines(state, shots, frames=SCENE_NPC_RANK_FRAMES):
+    """M1004 的重叠窗口：`house_1f.ss1`（玩家 (10,5) 朝南、女主人 (8,4) 朝左）载入后
+    静置 30 帧，再用五个 tap 把玩家走到 (9,3)（她右侧那一格）朝左，然后按
+    `SCENE_NPC_RANK_TAPS` 逐帧 `shot` `SCENE_NPC_RANK_FRAMES` 张。
+
+    窗口前那一段与 `field_grass` 的规矩一样：ROM 的 `hold X 1` 是一帧 pad、端口
+    的 `drive([X], frames=1)` 是"按下帧 + 释放帧"两帧，所以两侧窗口之前的**帧数
+    不必相等**（这张场景没有 tileset 动画要凑相位），只要窗口开始时两边都停在
+    (9,3) 朝左。
+
+    窗口里的每一次 tap：
+
+      * ROM 在 `shot f{i}` **那一帧**按住键（VBlank 读到它，动作从下一帧起）；
+      * 端口的按下帧是 `capture f{i}` 的**下一帧**（`drive()` 的按下帧不入
+        capture，后面那帧 release 也不入），所以两侧的内容帧一一对应；
+      * `release` + `wait 1` 跳过端口那两帧里的一帧（与 `field_grass` 里
+        `SCENE_GRASS_LEFT_SHOTS` 的 `press`/`release`+`wait 1` 同一件事）。"""
+    window = []
+    for i in range(frames):
+        key = SCENE_NPC_RANK_TAPS.get(i)
+        if key:
+            window.append(f"press {key.upper()}")
+        window.append(f"shot {shots / f'rom_field_npc_rank_f{i:02d}.png'}")
+        if key:
+            window += [f"release {key.upper()}", "wait 1"]
+    return [
+        "load " + str(state),
+        "wait 30",
+        # (10,5) -> (9,3)：两个 UP 步（各 16 帧）、一个 UP->LEFT 的转向 beat
+        # （8 帧）、一个 LEFT 步。
+        "hold UP 1", "wait 10",      # the turn beat (south -> north)
+        "hold UP 1", "wait 17",      # -> (10,4)
+        "hold UP 1", "wait 17",      # -> (10,3)
+        "hold LEFT 1", "wait 10",    # the turn beat (north -> west)
+        "hold LEFT 1", "wait 17",    # -> (9,3): the window's own starting tile
+    ] + window
+
+
 def rom_field_typing_nl_scene_lines(state, shots, frames=SCENE_NL_FRAMES):
     """The field box's line break (M899): the same walk to the TV tile and one
     frame of A, then `wait SCENE_NL_FIRST - 1` to the frame before the first
@@ -3597,6 +3669,14 @@ def rom_scene(work, shots, scene, mgba):
         # turn beat's second frame); the comparison swaps in whichever frame
         # gated worst anyway.
         png = shots / "rom_field_bump_f00.png"
+    elif scene == "field_npc_rank":
+        # M1004: the house 1F's own savestate (the player at (10,5) facing down,
+        # the mom at (8,4) facing left — the room's only object event).
+        run_rom_script(work, rom_field_npc_rank_scene_lines(
+            work / "states" / "house_1f.ss1", shots), f"rom_{scene}", mgba)
+        # The representative frame is the window's first; the comparison swaps
+        # in whichever frame gated worst anyway.
+        png = shots / "rom_field_npc_rank_f00.png"
     elif scene == "pokedex_toc":
         run_rom_script(work, rom_pokedex_toc_scene_lines(
             work / "states" / "pallet_outdoor.ss1", png), f"rom_{scene}", mgba)
@@ -5957,6 +6037,62 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 pngs["field_bump"] = pngs["field_bump_f00"]
             finally:
                 g17.close()
+        if "field_npc_rank" in scenes:
+            # 玩家与 NPC 同一屏里上下相邻的 136 帧（M1004），自己的 server：
+            # `warp` 到玩家之家 1F 的 (10,5)（ROM savestate 自己的位置，落地面朝
+            # 南），静置 30 帧，再用与 ROM 侧同样顺序的五个 tap 把玩家停在
+            # (9,3) 朝左 —— 窗口的起点。窗口里的 tap 按 `SCENE_NPC_RANK_TAPS`：
+            # 端口的按下帧（不入 capture）＋ 释放帧正好对上 ROM 的
+            # `press`/`release`+`wait 1`（`field_grass` 的同一本账）。
+            #
+            # 窗口前的帧数两侧**不必相等**：这张场景没有 tileset 动画要凑相位
+            # （房间静止，探针实测 21 帧逐字节相同），两边只要停在同一格、同一
+            # 朝向即可。
+            g18 = Game()
+            try:
+                m01_boot(g18)
+                g18.cmd(cmd="warp", map="PalletTown_PlayersHouse_1F", x=10, y=5)
+                g18.step(30)
+                for key in ("up", "up", "up"):
+                    g18.d.drive([key], frames=1)
+                    g18.d.step(17)
+                # 三条原地转向（`left`/`right`/`up`，每一步都与当前朝向垂直 ⇒ 只转
+                # 不走）：把端口的**腿跨**（`walk_parity`）翻回 ROM 那一条 —— 原作的
+                # 腿跨线索是精灵自己的 `animCmdIndex`
+                # （`SetStepAnimHandleAlternation`，src/event_object_movement.c:
+                # 4747-4764），它跟着 savestate 之前的整段走路历史走；端口换图会把
+                # `walk_parity` 归零，所以这张场景靠"多转一次"把相位对齐（实测：少
+                # 转这三下，每段动作的头七帧会在重叠处差 ~40px，差的正是两条腿）。
+                for key in ("left", "right", "up"):
+                    g18.d.drive([key], frames=1)
+                    g18.d.step(10)
+                # 转向 west，再走一格到 (9,3)：窗口的起点。
+                for key in ("left", "left"):
+                    g18.d.drive([key], frames=1)
+                    g18.d.step(17)
+                pre = g18.st()
+                require(pre["map"] == "PalletTown_PlayersHouse_1F"
+                        and (pre["x"], pre["y"]) == (9, 3) and pre["dir"] == "left",
+                        f"rust field_npc_rank start {pre['map']} "
+                        f"({pre['x']},{pre['y']}) {pre['dir']}")
+                for i in range(SCENE_NPC_RANK_FRAMES):
+                    png = shots / f"ours_field_npc_rank_f{i:02d}.png"
+                    g18.cmd(cmd="capture_frame", path=str(png))
+                    pngs[f"field_npc_rank_f{i:02d}"] = png
+                    key = SCENE_NPC_RANK_TAPS.get(i)
+                    if key:
+                        g18.d.drive([key], frames=1)
+                    else:
+                        g18.d.step(1)
+                # 窗口末尾的结构断言：走完一整圈，玩家应该站在她正下方 (8,5) 朝北。
+                st = g18.st()
+                require(st["map"] == "PalletTown_PlayersHouse_1F"
+                        and (st["x"], st["y"]) == (8, 5) and st["dir"] == "up",
+                        f"rust field_npc_rank end {st['map']} "
+                        f"({st['x']},{st['y']}) {st['dir']}")
+                pngs["field_npc_rank"] = pngs["field_npc_rank_f00"]
+            finally:
+                g18.close()
         if "field_dialogue" in scenes:
             # Self-sufficient like menu_start: whatever the earlier scenes
             # left behind, stand on the tile the ROM's drive reaches (6,2) —

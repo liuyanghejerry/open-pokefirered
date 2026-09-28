@@ -88,10 +88,10 @@ M922 是当前覆盖面里的孤例。
 
 | id | 门控 |
 |---|---|
-| `app_tests` / `data_tests` | `cargo test -p firered-app --lib`(1456 passed)/ `-p firered-data --lib`(313 passed) |
+| `app_tests` / `data_tests` | `cargo test -p firered-app --lib`(1465 passed)/ `-p firered-data --lib`(313 passed) |
 | `web_check` | `cargo check -p firered-web` |
 | `content` | `content_regression.py`(37/37) |
-| `oracle` | `visual_oracle.py` **全 72 场景**、严格模式(含两张逐帧窗口：`field_grass` —— 走路→转向→走进高草的 40 帧，判决级门控，M996 建场景、M997 补上原作 `UpdateGrassFieldEffectSubpriority` 的重排遍历并把它压到 19 帧/最大 36 px，见 `docs/regression-m996/notes.md`、`docs/regression-m997/notes.md`；`field_bump` —— 卧室里顶着墙连踏两个撞墙 beat 的 73 帧，M999 建场景、逐帧 **0 px**，把 M998 的"腿跨 beat 携带"钉在像素上，见 `docs/regression-m999/notes.md`) |
+| `oracle` | `visual_oracle.py` **全 73 场景**、严格模式、**逐张 0 px（无排除带）**。三张逐帧（seq）窗口：`field_grass` —— 走路→转向→走进高草的 40 帧（M996 建场景，M997 补上原作 `UpdateGrassFieldEffectSubpriority` 的重排遍历，M1001 补 NPC 侧两条遗留，M1002 收掉最后两处相位账后**逐帧 0 px** 并挂精确表，见 `docs/regression-m996/notes.md`、`m997/`、`m1001/`、`m1002/`）；`field_bump` —— 卧室里顶着墙连踏两个撞墙 beat 的 73 帧（M999，逐帧 **0 px**，把 M998 的"腿跨 beat 携带"钉在像素上）；`field_npc_rank` —— 玩家与 NPC 精灵框重叠时的绘制名次 136 帧（M1004，逐帧 **0 px**，把 `SortSprites` 的 `(oam.priority, subpriority)` 升序钉住，见 `docs/regression-m1004/notes.md`）。`summary_flip` 于 M1003 归零并进精确表（`docs/regression-m1003/notes.md`） |
 | `playthrough` | `playthrough_frlg.py`(13/13) |
 | `boot` / `title` / `menu` / `field_move` / `level_up` / `dex` | 六个 ROM 逐帧对照 |
 | `evolution` | `evolution_compare.py`(M865):进化过场**全场景**逐帧对照(入口 16 帧 + "What? …is evolving!" 页 + 白闪保持段 + 收尾页 = 0 px 门控;旋转段精灵面的相位差只报)。用 M863/M864 探针的 ROM 帧(`--rom`,默认 `/tmp/m863-rom`,可用 `$EVO_ROM` 覆盖);电池带 `--capture`,缺帧就现抓一次(~27 秒,见上)|

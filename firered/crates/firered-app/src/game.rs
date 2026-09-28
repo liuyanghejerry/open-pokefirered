@@ -166,20 +166,20 @@ enum RustleOwner {
     Npc(usize),
 }
 
-/// Which side of the walkers a rustle is drawn on (M997; the NPC half is
-/// M1001). The ROM's `UpdateGrassFieldEffectSubpriority` ranks every rustle
-/// against **every active object event** each frame, and a hit hands it to that
-/// walker (the walker standing *below* the blades is drawn over them):
-/// `src/field_effect_helpers.c:1390-1421`.
+/// One sprite of the field's own pass (M1004): the object events' field
+/// sprites (the player and the NPCs), the tall grass rustles and the push's
+/// dust. The ROM draws them in `SortSprites`' order — see
+/// [`FireRedGame::field_sprite_order`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum RustleLayer {
-    /// Drawn before the NPCs — the ROM hands the rustle to one of their sprites,
-    /// so that NPC (and everything drawn after the block) covers it.
-    BehindNpcs,
-    /// Drawn after the NPCs, before the player (the dust and the player cover it).
-    Under,
-    /// Drawn after the player (the walker is behind his own grass).
-    Over,
+enum FieldSprite {
+    /// Object event 0 (`gPlayerAvatar.objectEventId`), sprite 0.
+    Player,
+    /// An NPC, by its index in [`FireRedGame::npcs`] (the object-event order).
+    Npc(usize),
+    /// A tall grass rustle, by its index in [`FireRedGame::grass_rustles`].
+    Rustle(usize),
+    /// The push's ground-impact dust (`FldEff_Dust`, M810).
+    Dust,
 }
 
 /// `sAnim_TallGrass` (src/data/field_effects/field_effect_objects.h:73-81):
@@ -33173,51 +33173,83 @@ money: 3000,
         px < rx + MT && px + MT > rx && py - MT < ry + MT && py + MT > ry
     }
 
-    /// Which layer this rustle is drawn in (M997's player half, M1001's NPC
-    /// half).
+    /// The order the field's sprites are drawn in — the ROM's own
+    /// (`SortSprites`, src/sprite.c:363-437, then `AddSpritesToOamBuffer`,
+    /// :475-493, hands the sorted list the OAM buffer's entries in order).
     ///
-    /// The port does not rank its NPC block sprite by sprite — `draw_npcs` walks
-    /// the template list and the player is drawn after it, so a per-walker
-    /// ordering is not expressible — which leaves the ROM's answer expressible
-    /// only as *which block* the rustle lands in:
+    /// The sort works on `gSpritePriorities` = `subpriority | (oam.priority <<
+    /// 8)` and is an **ascending, stable** insertion sort with one extra key:
+    /// two sprites of equal priority are swapped when the *earlier* one has the
+    /// smaller `oam.y`, i.e. equal priorities are ordered by *descending*
+    /// `oam.y`. Element 0 of the result is OAM entry 0, which the hardware
+    /// draws in front (for equal priorities the lower OAM index wins) — so the
+    /// list this returns is **front to back**: the smallest
+    /// `(oam.priority, subpriority)`, then the largest `oam.y`, then the
+    /// smallest sprite index.
     ///
-    ///   * a rustle the ROM hands to an NPC whose field sprite **overlaps its
-    ///     box** is drawn before the NPC block (`BehindNpcs`), so that NPC
-    ///     covers it: the measured cases are a walker stepping into the tile
-    ///     (its rustle carries the anim's first command's `+4` and sits behind
-    ///     him for those ten frames — `/tmp/m1001/probe/npc_ranks2.log`,
-    ///     f0027-f0037: rustle 131 against walker 128, then 127 against 128) and
-    ///     a walker standing one tile below (the lift's own `+2`).
-    ///   * otherwise M997's answer decides: in front of the player → `Over`,
-    ///     behind him → `Under`.
+    /// Every field sprite's `oam.priority` is 2 (`gObjectEventBaseOam_16x32` /
+    /// `16x16` / `16x8`, src/data/object_events/base_oam.h), so the priority
+    /// cancels and the subpriority alone ranks them:
     ///
-    /// Only NPCs that share pixels with the rustle are consulted: the rank
-    /// comparison is what the ROM's *lift* needs, but as a draw-order question
-    /// it would read any NPC further down the map as covering the rustle, and
-    /// the port's flat NPC block cannot give the rustle back its place among
-    /// the others.
-    fn rustle_layer(&self, r: &GrassRustle) -> RustleLayer {
-        let cam_y = self.camera.position.y.round() as i32;
-        let rank = self.rustle_rank(r, cam_y);
-        for npc in self.npcs.iter().filter(|n| !n.hidden) {
-            let (px, py) = (npc.px.round() as i32, npc.py.round() as i32);
-            if Self::walker_overlaps_rustle(r, px, py)
-                && !Self::rustle_in_front_of_rank(
-                    r,
-                    cam_y,
-                    rank,
-                    Self::walker_subpriority(py, cam_y),
-                    py - MT - cam_y,
-                )
-            {
-                return RustleLayer::BehindNpcs;
+    /// * a walker's is [`FireRedGame::walker_subpriority`];
+    /// * a rustle's is [`FireRedGame::rustle_rank`] (the anim's `+4` and the
+    ///   hand-off lift of `UpdateGrassFieldEffectSubpriority`);
+    /// * the dust's is `SetObjectSubpriorityByElevation(z, sprite, 0)`
+    ///   (`UpdateJumpImpactEffect`, src/field_effect_helpers.c:1369-1380) on a
+    ///   16x8 whose box top the port draws at `ty * MT + 12`.
+    ///
+    /// The index key is the sprite's creation order. `gSpriteOrder` is only
+    /// reset by `ResetAllSprites` (src/sprite.c:855-864), so the ROM's ties
+    /// actually keep the *previous* frame's relative order — and the M1004
+    /// probes caught exactly that: Pallet Town's sign lady and the player, same
+    /// screen row and same key, came back NPC-first when he stood left of her
+    /// and player-first when he stood right (`lady.log` f0215 / f0333). The
+    /// port's stable creation order (the player's sprite is the first one made,
+    /// the NPCs follow in object-event order, the field effects come last) is
+    /// the stand-in; for two 16-wide sprites a tie can only happen on the same
+    /// screen row, where their boxes never share a pixel (measured: the
+    /// `left`/`right` rows of docs/regression-m1004 §1), so it is a tie the
+    /// player never sees.
+    fn field_sprite_order(&self, cam_y: i32) -> Vec<FieldSprite> {
+        let mut items: Vec<(i32, i32, usize, FieldSprite)> = Vec::new();
+        let py = self.actor.py().round() as i32;
+        items.push((
+            Self::walker_subpriority(py, cam_y),
+            py - MT - cam_y,
+            0,
+            FieldSprite::Player,
+        ));
+        for (i, npc) in self.npcs.iter().enumerate() {
+            if npc.hidden {
+                continue;
             }
+            let ny = npc.py.round() as i32;
+            items.push((
+                Self::walker_subpriority(ny, cam_y),
+                ny - MT - cam_y,
+                1 + i,
+                FieldSprite::Npc(i),
+            ));
         }
-        if self.rustle_in_front_of_the_player(r) {
-            RustleLayer::Over
-        } else {
-            RustleLayer::Under
+        for (i, r) in self.grass_rustles.iter().enumerate() {
+            items.push((
+                self.rustle_rank(r, cam_y),
+                r.ty * MT - cam_y,
+                1 + self.npcs.len() + i,
+                FieldSprite::Rustle(i),
+            ));
         }
+        if let Some(d) = &self.dust {
+            let top = d.ty * MT + 12 - cam_y;
+            items.push((
+                Self::subpriority_row_term(top, -4),
+                top,
+                1 + self.npcs.len() + self.grass_rustles.len(),
+                FieldSprite::Dust,
+            ));
+        }
+        items.sort_by_key(|(sub, top, index, _)| (*sub, -*top, *index));
+        items.into_iter().map(|(_, _, _, s)| s).collect()
     }
 
     /// The tall grass rustle (`FldEff_TallGrass`, M995): a 16x16 picture (2x2
@@ -33233,55 +33265,74 @@ money: 3000,
     /// FRAME(0,10)`, so the sheet's frames are shown in that order, ten frames
     /// each — and the spawn variant starts four commands in, i.e. on picture 0.
     ///
-    /// Which side of the walkers a rustle is drawn on is
-    /// [`FireRedGame::rustle_layer`]'s answer (the ROM's
-    /// `UpdateGrassFieldEffectSubpriority`, M997 for the player and M1001 for the
-    /// NPCs): the caller draws `BehindNpcs` rustles first, `Under` ones after the
-    /// NPCs and before the player, like the push's dust, and `Over` ones after
-    /// the player.
+    /// Which side of the walkers a rustle lands on is not this function's
+    /// business any more (M1004): the caller ranks every rustle with
+    /// [`FireRedGame::rustle_rank`] and draws the whole field's sprites in the
+    /// ROM's own order ([`FireRedGame::field_sprite_order`]).
     ///
     /// `cam_x`/`cam_y` are the work layer's camera: the rustles are drawn at the
     /// same integer offset as the objects they rank against, and the rank
     /// comparison is camera-independent anyway ([`Self::subpriority_row_term`]),
     /// so each sprite is ranked where it is drawn.
-    fn draw_grass_rustles(
-        &self,
-        fb: &mut FrameBuffer,
-        cam_x: i32,
-        cam_y: i32,
-        layer: RustleLayer,
-    ) {
+    fn draw_rustle(&self, fb: &mut FrameBuffer, r: &GrassRustle, cam_x: i32, cam_y: i32) {
         let gfx = firered_data::field_effects_gen::TALL_GRASS_GFX;
         let pal = firered_data::field_effects_gen::TALL_GRASS_PALETTE;
-        for r in &self.grass_rustles {
-            if self.rustle_layer(r) != layer {
+        let base = Self::grass_rustle_picture(r) * GRASS_RUSTLE_FRAME_BYTES;
+        let x0 = r.tx * MT - cam_x;
+        let y0 = r.ty * MT - cam_y;
+        for gy in 0..16i32 {
+            let py = y0 + gy;
+            if py < 0 || py >= SCREEN_H {
                 continue;
             }
-            let base = Self::grass_rustle_picture(r) * GRASS_RUSTLE_FRAME_BYTES;
-            let x0 = r.tx * MT - cam_x;
-            let y0 = r.ty * MT - cam_y;
-            for gy in 0..16i32 {
-                let py = y0 + gy;
-                if py < 0 || py >= SCREEN_H {
+            for gx in 0..16i32 {
+                let px = x0 + gx;
+                if px < 0 || px >= SCREEN_W {
                     continue;
                 }
-                for gx in 0..16i32 {
-                    let px = x0 + gx;
-                    if px < 0 || px >= SCREEN_W {
-                        continue;
-                    }
-                    let o = base + (gy as usize * 16 + gx as usize) / 2;
-                    if o >= gfx.len() {
-                        break;
-                    }
-                    let b = gfx[o];
-                    let v = if gx % 2 == 0 { b >> 4 } else { b & 0xF };
-                    if v == 0 {
-                        continue;
-                    }
-                    let c = pal[v as usize];
-                    fb.set_pixel(px as u32, py as u32, Rgba::rgb(c[0], c[1], c[2]));
+                let o = base + (gy as usize * 16 + gx as usize) / 2;
+                if o >= gfx.len() {
+                    break;
                 }
+                let b = gfx[o];
+                let v = if gx % 2 == 0 { b >> 4 } else { b & 0xF };
+                if v == 0 {
+                    continue;
+                }
+                let c = pal[v as usize];
+                fb.set_pixel(px as u32, py as u32, Rgba::rgb(c[0], c[1], c[2]));
+            }
+        }
+    }
+
+    /// Pass 2 of the field: every sprite of the objects' own pass — the
+    /// walkers, the tall grass rustles and the push's dust — in the ROM's
+    /// [`FireRedGame::field_sprite_order`].
+    ///
+    /// `field_sprite_order` hands them over **front to back** (OAM entry 0
+    /// first), and the port has no OAM hardware to resolve that order itself:
+    /// it paints, so the pass walks the list backwards (back to front) and lets
+    /// each sprite overwrite the ones behind it.
+    ///
+    /// The player's own sprite is skipped while a door warp hides him
+    /// (`player_hidden`), exactly as before.
+    fn draw_field_sprites(&self, fb: &mut FrameBuffer, cam_x: i32, cam_y: i32) {
+        let cam_y_rank = cam_y;
+        let player_hidden = self.warp_anim.as_ref().is_some_and(|w| w.player_hidden());
+        for sprite in self.field_sprite_order(cam_y_rank).into_iter().rev() {
+            match sprite {
+                FieldSprite::Player => {
+                    if !player_hidden {
+                        self.draw_player(fb, cam_x, cam_y);
+                    }
+                }
+                FieldSprite::Npc(i) => self.draw_npc(fb, i, cam_x, cam_y),
+                FieldSprite::Rustle(i) => {
+                    if let Some(r) = self.grass_rustles.get(i) {
+                        self.draw_rustle(fb, r, cam_x, cam_y);
+                    }
+                }
+                FieldSprite::Dust => self.draw_dust(fb, cam_x, cam_y),
             }
         }
     }
@@ -33534,26 +33585,27 @@ money: 3000,
         }
     }
 
-    fn draw_npcs(&self, fb: &mut FrameBuffer, cam_x: i32, cam_y: i32) {
-        for npc in &self.npcs {
-            // Off the field: the map is holding this template back until a
-            // scene's `addobject` runs (the reference never built the sprite).
-            if npc.hidden {
-                continue;
-            }
-            let Some((_, sheet)) = self.sprites.iter().find(|(name, _)| *name == npc.sprite_name)
-            else {
-                continue;
-            };
-            let (frame, hflip) = self.npc_sheet_frame(npc, sheet);
-            if frame == usize::MAX {
-                // An obstacle on a blink's off frame draws nothing (M808).
-                continue;
-            }
-            // A jump lifts the sprite (`sprite->y2`) without moving its tile.
-            let z = npc.jump_z as f32;
-            self.draw_actor(fb, sheet, frame, hflip, npc.px, npc.py + z, cam_x, cam_y);
+    /// One NPC's field sprite, with the same 16x32 frame layout as the
+    /// player's (`draw_actor`). The caller picks the order — see
+    /// [`FireRedGame::field_sprite_order`].
+    fn draw_npc(&self, fb: &mut FrameBuffer, i: usize, cam_x: i32, cam_y: i32) {
+        let npc = &self.npcs[i];
+        // Off the field: the map is holding this template back until a
+        // scene's `addobject` runs (the reference never built the sprite).
+        if npc.hidden {
+            return;
         }
+        let Some((_, sheet)) = self.sprites.iter().find(|(name, _)| *name == npc.sprite_name) else {
+            return;
+        };
+        let (frame, hflip) = self.npc_sheet_frame(npc, sheet);
+        if frame == usize::MAX {
+            // An obstacle on a blink's off frame draws nothing (M808).
+            return;
+        }
+        // A jump lifts the sprite (`sprite->y2`) without moving its tile.
+        let z = npc.jump_z as f32;
+        self.draw_actor(fb, sheet, frame, hflip, npc.px, npc.py + z, cam_x, cam_y);
     }
 
     /// The frame an NPC's sheet shows this frame: the walk rhythm
@@ -45110,6 +45162,23 @@ mod tests {
         );
     }
 
+    /// 名次问题（M1004）：`a` 是否画在 `b` **前面**。原作的顺序由
+    /// [`FireRedGame::field_sprite_order`] 给出（列表头 = OAM 0 号 = 最前），端口
+    /// 反着画这趟表。
+    fn drawn_in_front(g: &FireRedGame, a: FieldSprite, b: FieldSprite) -> bool {
+        let cam_y = g.camera.position.y.round() as i32;
+        let order = g.field_sprite_order(cam_y);
+        let ia = order
+            .iter()
+            .position(|s| *s == a)
+            .expect("the first sprite is in the field's pass");
+        let ib = order
+            .iter()
+            .position(|s| *s == b)
+            .expect("the second sprite is in the field's pass");
+        ia < ib
+    }
+
     /// 一名 NPC 的精灵框与一只晃动的框相比，画面上谁的颜色在
     /// （M1001 的逐像素证据：`covered` = NPC 赢的像素数，`visible` = 草叶赢的）
     /// ——只在**两边都不透明**的地方数，框不相交时两个都是 0。
@@ -45207,16 +45276,15 @@ mod tests {
             "the step's own frame: the anim's first command"
         );
         // 第一条命令：`+4` 让晃动落在男孩身后（真机 131 > 128）。
-        assert_eq!(
-            g.rustle_layer(&g.grass_rustles[idx]),
-            RustleLayer::BehindNpcs,
+        assert!(
+            !drawn_in_front(&g, FieldSprite::Rustle(idx), FieldSprite::Npc(i)),
             "the first command's +4 hands the rustle to the walker (ROM: 131 vs 128)"
         );
-        // 玩家那一半单独说什么都不管用：这里它给的是 `Under`，而 `Under` 的画点
-        // 在 NPC 块**之后**（M995 的层次）—— 那正是这一片要修的"草叶盖住 NPC"。
+        // 玩家那一半单独说什么都不管用：这里它给的是"草在人后"，而 M1004 起玩家
+        // 也进了同一趟名次（他站在上一格 ⇒ 名次更大 ⇒ 更靠后）。
         assert!(
             !g.rustle_in_front_of_the_player(&g.grass_rustles[idx]),
-            "the player half alone would draw it `Under`, i.e. after the NPC block"
+            "the player half alone would put the blades behind him"
         );
         // 迈步的那一瞬他的精灵还大半在旧格上（`px` 只挪了 1px），所以再走几帧等
         // 人影压到那一格上——`+4` 的十帧还没过，名次不变。
@@ -45227,7 +45295,7 @@ mod tests {
             .position(|r| r.owner == RustleOwner::Npc(i) && (r.tx, r.ty) == tile)
             .expect("the step's rustle is still up");
         assert!(g.grass_rustles[idx].frame < GRASS_RUSTLE_FRAMES, "still the first command");
-        assert_eq!(g.rustle_layer(&g.grass_rustles[idx]), RustleLayer::BehindNpcs);
+        assert!(!drawn_in_front(&g, FieldSprite::Rustle(idx), FieldSprite::Npc(i)));
         let mut fb = FrameBuffer::new(
             RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
             Rgba::rgb(0, 0, 0),
@@ -45247,9 +45315,8 @@ mod tests {
             .iter()
             .position(|r| r.owner == RustleOwner::Npc(i) && (r.tx, r.ty) == tile)
             .expect("he is standing on the tile: `data[7]` keeps the sprite up");
-        assert_ne!(
-            g.rustle_layer(&g.grass_rustles[idx]),
-            RustleLayer::BehindNpcs,
+        assert!(
+            drawn_in_front(&g, FieldSprite::Rustle(idx), FieldSprite::Npc(i)),
             "past the first command the base rank puts the rustle in front of him"
         );
         let mut fb = FrameBuffer::new(
@@ -45262,14 +45329,13 @@ mod tests {
         assert_eq!(covered, 0, "…and no walker pixel shows where the blades are");
     }
 
-    /// 玩家与 NPC 同时在场时画哪一层（M1001 的判断，写在 [`FireRedGame::rustle_layer`]）：
-    /// 原作的**名次**永远先问玩家（0 号、命中即 `break`），可端口的 NPC 是一整块
-    /// 按模板顺序画的层、给不回单只精灵的名次——所以"有精灵框重叠的 NPC 把它接住"
-    /// 时，这只晃动整只挪到 NPC 块**前面**去画，别的都听玩家那一侧的老答案。
+    /// 玩家与 NPC 同时在场时的名次（M1001 的台子，M1004 改用同一趟顺序判定）：
+    /// 原作的**名次**永远先问玩家（0 号、命中即 `break`），一只站在晃动下面一格的
+    /// NPC 会被原作那趟遍历"顶"到 `linkedSprite->subpriority + 2`，于是那只 NPC 盖住
+    /// 草叶。
     ///
-    /// 这一支：晃动的框与玩家不重叠（玩家在上一格，名次上草在人前），NPC 站在它
-    /// **下面一格**（原作的顶：`linkedSprite->subpriority + 2`）⇒ 那只 NPC 盖住草叶。
-    /// 把 NPC 挪走，同一只晃动就回到"草叶全露"的样子。
+    /// 这一支：晃动的框与玩家不重叠（玩家在上一格），NPC 站在它**下面一格** ⇒ 那只
+    /// NPC 盖住草叶。把 NPC 挪走，同一只晃动就回到"草叶全露"的样子。
     #[test]
     fn an_npc_below_the_rustle_covers_it_even_with_the_player_on_the_scene() {
         use dotzuki_engine::render_config::RenderConfig;
@@ -45286,18 +45352,13 @@ mod tests {
             !FireRedGame::walker_overlaps_rustle(&g.grass_rustles[idx], 10 * MT, 9 * MT),
             "the player's own box and the rustle's do not share a pixel"
         );
-        assert_ne!(
-            g.rustle_layer(&g.grass_rustles[idx]),
-            RustleLayer::BehindNpcs,
-            "the player half alone leaves it on his own side"
-        );
-        // 把男孩挪到 (10,11)（晃动下面一格）——原作那一顶的条件
-        // （`walker_hands_rustle_to`：同一列、`py > yhi`）。
         let i = g
             .npcs
             .iter()
             .position(|n| !n.hidden)
             .expect("a visible NPC to stand below the rustle");
+        // 把男孩挪到 (10,11)（晃动下面一格）——原作那一顶的条件
+        // （`walker_hands_rustle_to`：同一列、`py > yhi`）。
         g.npcs[i].walking_to = None;
         g.npcs[i].script_step = false;
         g.npcs[i].px = 10.0 * MT as f32;
@@ -45308,10 +45369,9 @@ mod tests {
             FireRedGame::walker_hands_rustle_to(&g.grass_rustles[idx], 10 * MT, 11 * MT),
             "standing a row below: the walker takes the rustle (src/field_effect_helpers.c:1398-1420)"
         );
-        assert_eq!(
-            g.rustle_layer(&g.grass_rustles[idx]),
-            RustleLayer::BehindNpcs,
-            "…so the port draws it before the NPC block, and that NPC covers it"
+        assert!(
+            !drawn_in_front(&g, FieldSprite::Rustle(idx), FieldSprite::Npc(i)),
+            "…so the lift puts the rustle behind him, and that NPC covers it"
         );
         let mut fb = FrameBuffer::new(
             RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
@@ -45321,9 +45381,13 @@ mod tests {
         let (covered, visible) = rustle_vs_npc_pixels(&g, i, &g.grass_rustles[idx], &fb);
         assert!(covered > 0, "the NPC's sprite covers the blades");
         assert_eq!(visible, 0, "…and not one blade shows through him");
-        // 他消失（`removeobject` 那一半）：晃动回到玩家那一侧，草叶全露。
+        // 他消失（`removeobject` 那一半）：那趟名次里就没有他了，草叶全露。
         g.npcs[i].hidden = true;
-        assert_ne!(g.rustle_layer(&g.grass_rustles[idx]), RustleLayer::BehindNpcs);
+        let cam_y = g.camera.position.y.round() as i32;
+        assert!(
+            !g.field_sprite_order(cam_y).contains(&FieldSprite::Npc(i)),
+            "a hidden NPC is not in the field's pass any more"
+        );
         let mut fb = FrameBuffer::new(
             RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
             Rgba::rgb(0, 0, 0),
@@ -45332,6 +45396,182 @@ mod tests {
         let (covered, visible) = rustle_vs_npc_pixels(&g, i, &g.grass_rustles[idx], &fb);
         assert_eq!(covered, 0, "no NPC pixel is in the way any more");
         assert!(visible > 0, "the blades are back on screen");
+    }
+
+    /// 玩家与一名 NPC 的精灵框相比，画面上谁的颜色在（M1004 的逐像素证据，口径同
+    /// [`rustle_vs_npc_pixels`]）：只在**两边都不透明**的地方数，返回
+    /// `(玩家赢的像素数, NPC 赢的像素数, 两边同色的像素数)`。
+    fn player_vs_npc_pixels(
+        g: &FireRedGame,
+        npc_index: usize,
+        fb: &FrameBuffer,
+    ) -> (usize, usize, usize) {
+        let cam_x = g.camera.position.x.round() as i32;
+        let cam_y = g.camera.position.y.round() as i32;
+        let npc = &g.npcs[npc_index];
+        let sheet = g
+            .sprites
+            .iter()
+            .find(|(name, _)| *name == npc.sprite_name)
+            .map(|(_, s)| s)
+            .expect("the NPC's sheet");
+        let (nframe, nhflip) = g.npc_sheet_frame(npc, sheet);
+        let (fw, fh) = sheet.frame_size();
+        let (nsx, nsy) = (
+            npc.px.round() as i32 - cam_x,
+            npc.py.round() as i32 - cam_y - sheet.lift(),
+        );
+        let (pframe, phflip) = g.player_frame();
+        let (psx, psy) = (
+            g.actor.px().round() as i32 - cam_x,
+            g.actor.py().round() as i32 - cam_y - MT + g.player_jump_z,
+        );
+        let (x0, y0) = (psx.max(nsx), psy.max(nsy));
+        let (x1, y1) = (
+            (psx + PLAYER_FRAME_W as i32).min(nsx + fw as i32),
+            (psy + PLAYER_FRAME_H as i32).min(nsy + fh as i32),
+        );
+        let (mut player, mut other, mut same) = (0, 0, 0);
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let pfx = x - psx;
+                let pfy = y - psy;
+                let psrc = if phflip { PLAYER_FRAME_W as i32 - 1 - pfx } else { pfx };
+                let pc = g.player.pixel(pframe, psrc as usize, pfy as usize);
+                let nfx = x - nsx;
+                let nfy = y - nsy;
+                let nsrc = if nhflip { fw as i32 - 1 - nfx } else { nfx };
+                let nc = sheet.pixel(nframe, nsrc as usize, nfy as usize);
+                if pc.a == 0 || nc.a == 0 {
+                    continue;
+                }
+                if (pc.r, pc.g, pc.b) == (nc.r, nc.g, nc.b) {
+                    same += 1;
+                    continue;
+                }
+                let got = fb.get_pixel(x as u32, y as u32).map(|p| (p.r, p.g, p.b));
+                if got == Some((pc.r, pc.g, pc.b)) {
+                    player += 1;
+                } else if got == Some((nc.r, nc.g, nc.b)) {
+                    other += 1;
+                }
+            }
+        }
+        (player, other, same)
+    }
+
+    /// 玩家站在一名 NPC 的**正上方**时谁压谁（M1004）。
+    ///
+    /// 原作按 `SortSprites` 的 `(oam.priority, subpriority)` 排：两块都是
+    /// 16x32 的对象精灵、`oam.priority` 都是 2，而名次随屏幕行递减 —— 玩家在上一格
+    /// ⇒ 名次更大 ⇒ 画在**后面**，NPC 压住他的下半身。真机逐帧（玩家在女主人
+    /// (8,4) 正上方 (8,3)、`/tmp/m1004/rom/mom_ranks2.log` f0122）：
+    /// 玩家 `sub=136 / OAM 1 号`、女主人 `sub=134 / OAM 0 号`，重叠的 256 px 里
+    /// **女主人赢 13..15 个、玩家赢 0..1 个**。
+    ///
+    /// 端口在 M1004 之前把玩家画在 NPC 块**之后**（= 永远在最前），这一支会画反。
+    #[test]
+    fn the_player_above_an_npc_is_drawn_behind_it() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("PalletTown_PlayersHouse_1F", 8, 3);
+        let i = g
+            .npcs
+            .iter()
+            .position(|n| !n.hidden && n.tile() == (8, 4))
+            .expect("the player's mom stands at (8,4)");
+        assert!(
+            !drawn_in_front(&g, FieldSprite::Player, FieldSprite::Npc(i)),
+            "standing a row above her: the higher walker ranks behind (ROM: 136 vs 134)"
+        );
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let (player, other, same) = player_vs_npc_pixels(&g, i, &fb);
+        assert!(other > 0, "her pixels are the ones on screen where the two overlap");
+        assert_eq!(player, 0, "…and not one of his shows through her");
+        assert!(same + other > 0, "the two boxes really do share opaque pixels");
+    }
+
+    /// 反过来的一支：玩家站在 NPC 的**正下方**——名次更小 ⇒ 他压住 NPC 的头顶。
+    /// 真机（玩家在女主人正下方 (8,5)、`mom_ranks2.log` f0242）：玩家 `sub=136 /
+    /// OAM 0 号`、女主人 `sub=138 / OAM 1 号`，重叠的 256 px 里**玩家赢 9 个、
+    /// 女主人 0 个**（Pallet 的招牌小姐那一组是 16 比 0，同一条规则）。
+    #[test]
+    fn the_player_below_an_npc_is_drawn_in_front_of_it() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("PalletTown_PlayersHouse_1F", 8, 5);
+        let i = g
+            .npcs
+            .iter()
+            .position(|n| !n.hidden && n.tile() == (8, 4))
+            .expect("the player's mom stands at (8,4)");
+        assert!(
+            drawn_in_front(&g, FieldSprite::Player, FieldSprite::Npc(i)),
+            "standing a row below her: the lower walker ranks in front (ROM: 136 vs 138)"
+        );
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let (player, other, same) = player_vs_npc_pixels(&g, i, &fb);
+        assert!(player > 0, "his pixels are the ones on screen where the two overlap");
+        assert_eq!(other, 0, "…and not one of hers shows through him");
+        assert!(same + player > 0, "the two boxes really do share opaque pixels");
+    }
+
+    /// 左右两格：两块 16x32 的框**横着挨着、一个像素都不共享**（真机逐帧
+    /// `mom_ranks2.log` f0188 玩家在女主人右侧一格、`lady.log` f0230 招牌小姐那一
+    /// 组都是 0 px 重叠），所以名次在这里**看不出来**——两端都只能读序号。原作的
+    /// 序号在这种"同一行"的并列上听上一帧的 `gSpriteOrder`（它只被
+    /// `ResetAllSprites` 清过一次，src/sprite.c:855-864）：真机上左侧那一组是
+    /// 小姐 1 号 / 玩家 2 号，右侧那一组反过来（玩家 1 号 / 小姐 2 号）——两次都
+    /// 没有像素可看。端口用创建序兜底（玩家 0 号先建 ⇒ 并列时在前），并在这一支
+    /// 里钉住"两块框不共享像素"这条硬事实。
+    #[test]
+    fn the_player_beside_an_npc_shares_no_pixel_and_ranks_by_creation_order() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("PalletTown", 6, 8);
+        let i = g
+            .npcs
+            .iter()
+            .position(|n| !n.hidden && n.script == "PalletTown_EventScript_SignLady")
+            .expect("Pallet Town's sign lady is on the map");
+        // 她站在哪一格由地图脚本决定（`starter_chosen` 把她挪到路口，M758），
+        // 这里只按"玩家紧挨着她左右"搭台子。
+        let (lx, ly) = g.npcs[i].tile();
+        for (dx, side) in [(-1, "left of her"), (1, "right of her")] {
+            g.teleport(lx + dx, ly);
+            let cam_y = g.camera.position.y.round() as i32;
+            let walker = FireRedGame::walker_subpriority(ly * MT, cam_y);
+            assert_eq!(
+                FireRedGame::walker_subpriority(g.actor.py().round() as i32, cam_y),
+                walker,
+                "the same screen row ⇒ the same rank ({side})"
+            );
+            assert_eq!(
+                FireRedGame::walker_subpriority(g.npcs[i].py.round() as i32, cam_y),
+                walker,
+                "the NPC's own rank is the same number ({side})"
+            );
+            assert!(
+                drawn_in_front(&g, FieldSprite::Player, FieldSprite::Npc(i)),
+                "the tie falls to the port's creation order: the player's sprite first ({side})"
+            );
+            let mut fb = FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::rgb(0, 0, 0),
+            );
+            g.draw(&mut fb);
+            let (player, other, same) = player_vs_npc_pixels(&g, i, &fb);
+            assert_eq!(
+                (player, other, same),
+                (0, 0, 0),
+                "the two 16-wide boxes touch but never share a pixel ({side})"
+            );
+        }
     }
 
     /// NPC 换图落在草上的出生版（M1001 收掉 M995 §4 的那一半）：地图加载时
@@ -79027,26 +79267,16 @@ impl FireRedGame {
         if let Some((dx, dy, img, sheet)) = &door_anim {
             self.draw_door_anim(fb, cam_x, cam_y, *dx, *dy, *img, sheet);
         }
-        // The tall grass rustles (M995) ride the objects' own ordering, so the
-        // ones the ROM's `UpdateGrassFieldEffectSubpriority` hands to an NPC go
-        // **under** the whole NPC block (M1001)…
-        self.draw_grass_rustles(fb, cam_x, cam_y, RustleLayer::BehindNpcs);
-        // Pass 2: NPCs and the player (drawn back-to-front by y so sprites
-        // overlap correctly).
-        self.draw_npcs(fb, cam_x, cam_y);
-        // The push's dust sits on the tile the boulder left, under the player
-        // (`UpdateJumpImpactEffect` → `SetObjectSubpriorityByElevation`, so it
-        // rides the objects' own ordering).
-        self.draw_dust(fb, cam_x, cam_y);
-        // …those it leaves behind the player (M997) are drawn under him…
-        self.draw_grass_rustles(fb, cam_x, cam_y, RustleLayer::Under);
-        let player_hidden = self.warp_anim.as_ref().is_some_and(|w| w.player_hidden());
-        if !player_hidden {
-            self.draw_player(fb, cam_x, cam_y);
-        }
-        // …and the ones it lifts in front of him (the walker standing in his
-        // own grass) are drawn over him, after the player.
-        self.draw_grass_rustles(fb, cam_x, cam_y, RustleLayer::Over);
+        // Pass 2: every sprite of the objects' own pass — the NPCs, the
+        // player, the tall grass rustles and the push's dust — in the ROM's
+        // `SortSprites` order (M1004; see
+        // [`FireRedGame::field_sprite_order`]). The port used to draw the whole
+        // NPC block and then the player on top of it, which put the player in
+        // front of an NPC he is standing *above*: the ROM ranks by
+        // `(oam.priority, subpriority)`, and the walker lower on the screen has
+        // the smaller subpriority, so the NPC wins that pair (`docs/
+        // regression-m1004`).
+        self.draw_field_sprites(fb, cam_x, cam_y);
         // Pass 3: top layers that occlude the player (tree canopies, roofs).
         if self.overlay_top {
             for my in my0..=my1 {
