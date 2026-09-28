@@ -1767,6 +1767,20 @@ pub(crate) struct BattleIntro {
 /// implemented yet.
 pub(crate) const INTRO_BLINK_FRAMES: u32 = 32;
 
+/// The frames between the blinks' last visible one and the body's first:
+/// `TransitionIntro_FadeFromGray` destroys the fade sub-task on the frame its
+/// blend reaches zero, `Task_Intro` sees `IsIntroTaskDone` on the next one and
+/// destroys itself, and `Transition_StartMain` (`Task_BattleTransition`) issues
+/// the body task — priority 0, so `InsertTask` puts it *ahead* of the running
+/// task and `RunTasks`' walk never reaches it that frame: the body's `Init`
+/// runs on the frame after that. Nothing is drawn differently on any of them
+/// (the blend is already back at zero), but the body's own clock starts one
+/// frame later for it — the ROM's frames put the white bars' first write one
+/// frame past where the blink's 32 frames alone would (docs/regression-m1006
+/// §1.3). The trainer side plays the same chain (`Task_BattleTransition`'s four
+/// states are shared).
+pub(crate) const INTRO_HANDOVER_FRAMES: u32 = 1;
+
 /// A trainer battle's own opening (M728): `CreateBattleStartTask(
 /// GetTrainerBattleTransition(), 0)` (`src/battle_setup.c:296`) plays the same
 /// `Task_Intro` blinks the wild encounters do, then the body the trainer row
@@ -36453,7 +36467,7 @@ mod tests {
             frames += 1;
             if let Some(intro) = &g.encounter_intro {
                 assert_eq!(intro.transition.id(), 0x0F, "the cave row's wipe");
-                if intro.frame > 32 {
+                if intro.frame > INTRO_BLINK_FRAMES + INTRO_HANDOVER_FRAMES {
                     phases.push(intro.wipe.phase());
                 }
             }
@@ -36467,7 +36481,11 @@ mod tests {
         // that builds the battle, so 37 body frames are recorded, the last of
         // them already in `End`.
         assert_eq!(phases.len(), 37, "the wipe's own 37 sweep frames");
-        assert_eq!(frames, 70, "32 blink frames and 38 wipe frames");
+        assert_eq!(
+            frames,
+            70 + INTRO_HANDOVER_FRAMES as usize,
+            "32 blink frames, the chain's hand-over and 38 wipe frames"
+        );
         let mut counts = [0usize; 7];
         for &p in &phases {
             counts[p as usize] += 1;
@@ -58454,7 +58472,7 @@ mod tests {
             frames += 1;
             if let Some(intro) = &g.encounter_intro {
                 assert_eq!(intro.transition.id(), 0x11, "the WAVE body");
-                if intro.frame > INTRO_BLINK_FRAMES {
+                if intro.frame > INTRO_BLINK_FRAMES + INTRO_HANDOVER_FRAMES {
                     if let Some(wave) = &intro.wave {
                         edges.push(wave.visible(0).map(|(x, _)| x));
                     }
@@ -58466,7 +58484,9 @@ mod tests {
         }
         assert_eq!(
             frames,
-            INTRO_BLINK_FRAMES as usize + firered_data::battle_transition::WAVE_FRAMES
+            INTRO_BLINK_FRAMES as usize
+                + INTRO_HANDOVER_FRAMES as usize
+                + firered_data::battle_transition::WAVE_FRAMES
         );
         // The body's first step has already moved `tX` on by its eight, so
         // the first *recorded* edge is a few pixels in, not zero.
@@ -58485,7 +58505,7 @@ mod tests {
             frames += 1;
             if let Some(intro) = &g.encounter_intro {
                 assert_eq!(intro.transition.id(), 0x10, "the RIPPLE body");
-                if intro.frame > INTRO_BLINK_FRAMES {
+                if intro.frame > INTRO_BLINK_FRAMES + INTRO_HANDOVER_FRAMES {
                     if let Some(r) = &intro.ripple {
                         phases.push(r.phase());
                     }
@@ -58497,7 +58517,9 @@ mod tests {
         }
         assert_eq!(
             frames,
-            INTRO_BLINK_FRAMES as usize + firered_data::battle_transition::RIPPLE_FRAMES
+            INTRO_BLINK_FRAMES as usize
+                + INTRO_HANDOVER_FRAMES as usize
+                + firered_data::battle_transition::RIPPLE_FRAMES
         );
         assert!(phases.contains(&1), "the wave phase runs");
         assert!(phases.contains(&2), "…and the palette fade");
@@ -58641,7 +58663,7 @@ mod tests {
             frames += 1;
             if let Some(intro) = &g.encounter_intro {
                 assert_eq!(intro.transition.id(), 0x0A, "the BLUR body");
-                if intro.frame > INTRO_BLINK_FRAMES {
+                if intro.frame > INTRO_BLINK_FRAMES + INTRO_HANDOVER_FRAMES {
                     if let Some(blur) = &intro.blur {
                         sizes.push(blur.mosaic());
                     }
@@ -58653,7 +58675,9 @@ mod tests {
         }
         assert_eq!(
             frames,
-            INTRO_BLINK_FRAMES as usize + firered_data::battle_transition::BLUR_FRAMES
+            INTRO_BLINK_FRAMES as usize
+                + INTRO_HANDOVER_FRAMES as usize
+                + firered_data::battle_transition::BLUR_FRAMES
         );
         assert!(sizes.iter().any(|&s| s >= 2), "the mosaic grew: {sizes:?}");
         assert!(sizes.iter().all(|&s| (1..=15).contains(&s)), "…and stayed in range");
@@ -59215,7 +59239,7 @@ mod tests {
             frames += 1;
             if let Some(intro) = &g.encounter_intro {
                 assert_eq!(intro.transition.id(), 0x14, "the grid body");
-                if intro.frame > INTRO_BLINK_FRAMES {
+                if intro.frame > INTRO_BLINK_FRAMES + INTRO_HANDOVER_FRAMES {
                     if let Some(grid) = &intro.grid {
                         stages.push(grid.stage());
                     }
@@ -59225,10 +59249,13 @@ mod tests {
             }
             assert!(frames < 200, "the intro never ended");
         }
-        // 32 blinks, `Task_GridSquares`' own 55 frames, and the handoff.
+        // 32 blinks, the chain's hand-over, `Task_GridSquares`' own 55
+        // frames, and the handoff.
         assert_eq!(
             frames,
-            INTRO_BLINK_FRAMES as usize + firered_data::battle_transition::GRID_SQUARES_FRAMES
+            INTRO_BLINK_FRAMES as usize
+                + INTRO_HANDOVER_FRAMES as usize
+                + firered_data::battle_transition::GRID_SQUARES_FRAMES
         );
         assert_eq!(stages.first(), Some(&0), "the full tile first");
         assert_eq!(
@@ -59285,7 +59312,7 @@ mod tests {
             frames += 1;
             if let Some(intro) = &g.encounter_intro {
                 assert_eq!(intro.transition.id(), 0x13, "the bars body");
-                if intro.frame > INTRO_BLINK_FRAMES {
+                if intro.frame > INTRO_BLINK_FRAMES + INTRO_HANDOVER_FRAMES {
                     if let Some(bars) = &intro.bars {
                         phases.push(bars.phase());
                     }
@@ -59295,10 +59322,12 @@ mod tests {
             }
             assert!(frames < 200, "the intro never ended");
         }
-        // 32 blinks, `Task_WhiteBarsFade`'s own 46 frames, and the handoff.
+        // 32 blinks, the chain's hand-over, `Task_WhiteBarsFade`'s own 46
+        // frames, and the handoff.
         assert_eq!(
             frames,
             INTRO_BLINK_FRAMES as usize
+                + INTRO_HANDOVER_FRAMES as usize
                 + firered_data::battle_transition::WHITE_BARS_FADE_FRAMES
         );
         assert!(phases.contains(&2), "the bars phase runs");
@@ -67864,6 +67893,33 @@ mod tests {
         assert_eq!(PaletteFade::begin(16, 0).y(), 16);
     }
 
+    /// M1006: the brightness registers' own walk (`BLDCNT_EFFECT_LIGHTEN` /
+    /// `_DARKEN` with a per-scanline `BLDY`), which is not the palette walk
+    /// above: the register mixes the palette's colour **expanded to eight
+    /// bits** (`(v << 3) | (v >> 2)`) and the frame lands back in 5-bit
+    /// buckets. Every number here is a pixel off the ROM's own transition
+    /// frames (docs/regression-m1006 §2.4):
+    ///
+    ///   * a screen colour of 11 (expanded 90) under bldy 3 is 120 → 5-bit 15,
+    ///     where the plain 5-bit `11 + ((31 - 11) * 3 >> 4)` gives 14;
+    ///   * a white screen darkened by one is `(240, 239, 239)` — the green and
+    ///     the blue lose the borrow the red keeps, because the byte masks
+    ///     drop it (`0xFF00 - 0xFF0 = 0xEF10`, masked back to `0xEF00`).
+    #[test]
+    fn the_brightness_registers_mix_in_eight_bit_expanded_colours() {
+        // The lighten: bldy 3.
+        assert_eq!(blend_byte(90, 0, true, 3), 120, "the ROM's own 15 at bldy 3");
+        assert_eq!(blend_byte(90, 8, true, 3), 120);
+        assert_eq!(blend_byte(90, 16, true, 3), 120);
+        // The darken: white, bldy 1 — (240, 239, 239) in the ROM's frames.
+        assert_eq!(blend_byte(255, 0, false, 1), 240, "the red keeps its unit");
+        assert_eq!(blend_byte(255, 8, false, 1), 239, "the green loses one");
+        assert_eq!(blend_byte(255, 16, false, 1), 239, "…and so does the blue");
+        // …and the mask truncation is load-bearing: without the shift the
+        // green would come back at 240 like the red.
+        assert_eq!(255 - 255 * 1 / 16, 240, "the unshifted arithmetic");
+    }
+
     /// `BeginNormalPaletteFade`'s negative-delay rule: the delay is traded
     /// for speed (`deltaY += -delay`, `delay = 0`), which is how the bag and
     /// the party screen fade at four a step instead of two
@@ -73595,7 +73651,16 @@ fn angled_wipes(fb: &mut FrameBuffer, wipes: &firered_data::battle_transition::A
 /// (`BLDCNT_EFFECT_LIGHTEN` with the per-scanline `BLDY` the HBlank callback
 /// feeds), then `WhiteBarsFade_WaitBars` blends the whole palette to white and
 /// `WhiteBarsFade_End` darkens it to black. The port has no per-scanline blend
-/// registers, so both passes are the same 5-bit lerp the ROM's hardware does.
+/// registers, so both passes are done here.
+///
+/// The arithmetic is the *display*'s, not the palette walk's: the brightness
+/// registers mix the palette's colour expanded to eight bits and the frame is
+/// read back in the 5-bit buckets the GBA's own screen would put on it
+/// (`crate::fade`'s `BlendPalette` — `apply_black_fade` — is the *palette*
+/// walk the two screen fades at the end of the transition use, and it lives in
+/// 5-bit). `blend_byte` is that register walk byte by byte, the way the
+/// oracle's renderer (mGBA's 32-bit build) computes it.
+#[allow(clippy::needless_range_loop)]
 fn white_bars_fade(fb: &mut FrameBuffer, bars: &firered_data::battle_transition::WhiteBarsFadeState) {
     let h = fb.height() as i32;
     for y in 0..h {
@@ -73607,13 +73672,48 @@ fn white_bars_fade(fb: &mut FrameBuffer, bars: &firered_data::battle_transition:
         let Some(row) = fb.row_slice_mut(y as u32) else { continue };
         for px in row.chunks_exact_mut(4) {
             for c in 0..3 {
+                // The art carries gbagfx's `v * 255 / 31`; the register mixes
+                // the palette's own `(v << 3) | (v >> 2)` expansion (M866's
+                // convention).
                 let v5 = (px[c] as u32) >> 3;
-                let n5 = if light > 0 { v5 + ((0x1f - v5) * light >> 4) } else { v5 };
-                let n5 = if dark > 0 { n5 - (n5 * dark + 15) / 16 } else { n5 };
-                px[c] = ((n5 << 3) | (n5 >> 2)) as u8;
+                let mut v = (v5 << 3) | (v5 >> 2);
+                // The end of the body has *both* passes: the palette-wide
+                // white the last bar leaves behind (`lighten` = 16) and then
+                // `WhiteBarsFade_End`'s darkening on top of it.
+                if light > 0 {
+                    v = blend_byte(v, 8 * c as u32, true, light);
+                }
+                if dark > 0 {
+                    v = blend_byte(v, 8 * c as u32, false, dark);
+                }
+                px[c] = v as u8;
             }
         }
     }
+}
+
+/// One channel of the brightness registers' own walk, in the oracle's domain:
+/// mGBA's 32-bit build holds BGR8 colours (red in bits 0-7, green 8-15, blue
+/// 16-23) and its `_brighten` / `_darken` (`src/gba/renderers/
+/// software-private.h`) mask a channel out, mix it **at its own shift** and
+/// mask it back. The shift is what makes the arithmetic inexact: the green and
+/// the blue leave a carry/borrow in the byte below them and the mask drops it.
+/// A white screen darkened by one is `(240, 239, 239)` and not `(240, 240,
+/// 240)` — exactly what the ROM's own frames show (docs/regression-m1006 §2),
+/// and one 5-bit bucket away from what a per-channel 8-bit walk gives.
+///
+/// `v` is the expanded colour's byte, `shift` its position in the packed word
+/// (0 / 8 / 16), `lift` the lighten toward the byte's white (vs the darken
+/// toward black) and `amount` the bldy (0..16).
+fn blend_byte(v: u32, shift: u32, lift: bool, amount: u32) -> u32 {
+    let mask = 0xFFu32 << shift;
+    let a = v << shift;
+    let out = if lift {
+        a + ((mask - a) * amount) / 16
+    } else {
+        a - (a * amount) / 16
+    };
+    (out & mask) >> shift
 }
 
 /// `B_TRANSITION_GRID_SQUARES`' own frame (M732, src/battle_transition.c:
@@ -74405,8 +74505,8 @@ impl FireRedGame {
             // with `CreateIntroTask(0, 0, 2, 2, 2)` and `Transition_WaitForIntro`
             // holds the body back until `IsIntroTaskDone` — every transition
             // starts with the same two gray blinks (8 frames up to
-            // `RGB(11,11,11)` and 8 back, twice), so the body only starts on
-            // frame 33.
+            // `RGB(11,11,11)` and 8 back, twice), 32 frames of them, and then
+            // the task chain's own hand-over frame before the body's `Init`.
             if intro.frame <= INTRO_BLINK_FRAMES {
                 let gray = 11.0 / 31.0; // RGB(11,11,11) 5-bit
                 let phase = intro.frame % 16; // 1..=8 rising, 9..=16 falling
@@ -74414,6 +74514,12 @@ impl FireRedGame {
                     if phase <= 8 { phase as f32 / 8.0 } else { (16.0 - phase as f32) / 8.0 };
                 self.fade_level = tri;
                 self.fade_color = (gray, gray, gray);
+                return;
+            }
+            if intro.frame <= INTRO_BLINK_FRAMES + INTRO_HANDOVER_FRAMES {
+                // The chain's quiet frame (see `INTRO_HANDOVER_FRAMES`): the
+                // blend is already back at zero, so this frame draws exactly
+                // what the last blink frame did.
                 return;
             }
             let done = match intro.transition {
@@ -79964,22 +80070,37 @@ impl FireRedGame {
         self.apply_palette_fade(fb);
     }
 
-    /// Palette fade (hardware BlendPalettes: warps fade to black, the battle
-    /// intro blinks to gray, the battle's own exit fades out): lerp every RGB
-    /// channel toward `fade_color` by `fade_level`.
+    /// Palette fade (hardware `BlendPalettes`: warps fade to black, the battle
+    /// intro blinks to gray, the battle's own exit fades out): every palette
+    /// entry blends toward `fade_color` by `fade_level`.
+    ///
+    /// The blend is the ROM's own `BlendPalette` (`src/blend_palette.c:5-24`,
+    /// the arithmetic [`crate::fade::blend5`] spells out): `c + (((target - c)
+    /// * coeff) >> 4)` **in 5-bit**, with the arithmetic shift's floor toward
+    /// −∞. `fade_level` is the fractional coefficient the ROM keeps as an
+    /// integer y (0..16), so the step it means is `round(level * 16)` and the
+    /// colour's 5-bit target is `round(colour * 31)`.
+    ///
+    /// Doing this in 8-bit instead leaves every pixel a unit or two off —
+    /// invisible on a fade to black or white from white (the values the warp
+    /// fades' own frames were pinned to), but eight whole units off on the
+    /// battle intro's gray blink, whose 5-bit arithmetic the transition's
+    /// frames measure directly (docs/regression-m1006).
     fn apply_palette_fade(&self, fb: &mut FrameBuffer) {
-        if self.fade_level <= 0.0 {
+        let coeff = (self.fade_level.clamp(0.0, 1.0) * 16.0).round() as u8;
+        if coeff == 0 {
             return;
         }
-        let l = self.fade_level.clamp(0.0, 1.0);
         let (fr, fg, fbv) = self.fade_color;
-        let (tr, tg, tb) = ((fr * 255.0) as u32, (fg * 255.0) as u32, (fbv * 255.0) as u32);
-        let keep = ((1.0 - l) * 256.0) as u32;
-        let toward = (l * 256.0) as u32;
+        let target5 = [
+            (fr * 31.0).round() as i32,
+            (fg * 31.0).round() as i32,
+            (fbv * 31.0).round() as i32,
+        ];
         for px in fb.data.chunks_exact_mut(4) {
-            px[0] = ((px[0] as u32 * keep + tr * toward) / 256) as u8;
-            px[1] = ((px[1] as u32 * keep + tg * toward) / 256) as u8;
-            px[2] = ((px[2] as u32 * keep + tb * toward) / 256) as u8;
+            for c in 0..3 {
+                px[c] = crate::fade::blend5(px[c], target5[c], coeff);
+            }
         }
     }
 }
