@@ -337,6 +337,19 @@ local function party_mon_addr(slot)
   return candidates[1]
 end
 
+-- `grab_party_mon <slot>` / `put_party_mon <slot>` carry a whole party *slot*
+-- (0x64 bytes: the BoxPokemon plus the unencrypted status/level/hp tail)
+-- between savestates, which is `grab_box_mon`'s and `put_box_mon`'s trick one
+-- level up: the transposition of a mon onto a state that has an empty party.
+-- M1012's Route 1 walk needs exactly that — `route1_grass.ss1` (the tall-grass
+-- state every wild-encounter scene replays from) comes off the Viridian house
+-- chain and has no party at all, so every wild mon there would take the
+-- transition table's level rule's *second* row whatever its level; the wild
+-- NORMAL row's first body (`B_TRANSITION_SLICE`, the one normal play walks) is
+-- only reachable with a lead above the wild mon's level.  Both halves are
+-- setup-only writers, exactly like `bag_item`: the scene itself only loads the
+-- savestate they produced.
+--
 -- `grab_box_mon <partySlot>` stashes a party mon's BoxPokemon (the party
 -- struct's first 0x50 bytes) in the interpreter, and `put_box_mon <box> <pos>`
 -- writes it into a storage box slot.  The pair exists because the fixture a
@@ -427,6 +440,56 @@ local function put_box_mon(box_spec, pos_spec)
                      box, pos, read32(dst), dst))
 end
 
+-- One `struct Pokemon` (the party slot: 0x64 bytes, `include/pokemon.h`).
+local PARTY_MON_SIZE = 0x64
+
+local carried_party_mon = nil
+
+-- `grab_party_mon <slot>`: the whole slot, unencrypted tail included, so the
+-- mon's level (`MON_DATA_LEVEL` reads the plaintext 0x54 byte,
+-- src/pokemon.c:2911) and HP (`MON_DATA_HP`, 0x56) travel with it — the level
+-- rule the transition table's row is picked by reads exactly those two.
+local function grab_party_mon(slot_spec)
+  local slot = tonumber(slot_spec) or 0
+  local src = party_mon_addr(slot)
+  local lv = read8(src + 0x54)
+  local hp = read16(src + 0x56)
+  local maxhp = read16(src + 0x58)
+  if lv < 1 or lv > 100 or hp < 1 or maxhp < hp then
+    error(string.format(
+      "grab_party_mon: party slot %d does not look like a mon (lv=%d hp=%d/%d)",
+      slot, lv, hp, maxhp))
+  end
+  local key = read32(src) ~ read32(src + 4)
+  local growth = SUBSTRUCT_ORDER[(read32(src) % 24) + 1][1] * 3
+  local species = (read32(src + 0x20 + growth * 4) ~ key) & 0xFFFF
+  carried_party_mon = {}
+  for i = 0, PARTY_MON_SIZE - 1 do
+    carried_party_mon[i] = read8(src + i)
+  end
+  emit(string.format("grab_party_mon: slot %d species %d lv=%d pid=%08X hp=%d/%d",
+                     slot, species, lv, read32(src), hp, maxhp))
+end
+
+local function put_party_mon(slot_spec)
+  if carried_party_mon == nil then
+    error("put_party_mon: nothing carried (run grab_party_mon first)")
+  end
+  local slot = tonumber(slot_spec) or 0
+  if slot < 0 or slot > 5 then error("put_party_mon: slot out of range") end
+  local dst = PARTY_SLOT0 + slot * PARTY_MON_SIZE
+  if read32(dst) ~= 0 then
+    error(string.format("put_party_mon: slot %d is not empty (pid=%08X)",
+                        slot, read32(dst)))
+  end
+  for i = 0, PARTY_MON_SIZE - 1 do
+    emu:write8(dst + i, carried_party_mon[i])
+  end
+  emit(string.format("put_party_mon: slot %d pid=%08X lv=%d hp=%d/%d at %08X",
+                     slot, read32(dst), read8(dst + 0x54), read16(dst + 0x56),
+                     read16(dst + 0x58), dst))
+end
+
 local function stamp_warp(lineno, kname, frames, group, num, x, y)
   local k = key_of(lineno, kname)
   local n = tonumber(frames) or error("stamp_warp: frame count required")
@@ -502,6 +565,10 @@ for line in f:lines() do
       grab_box_mon(a)
     elseif cmd == "put_box_mon" then
       put_box_mon(a, b)
+    elseif cmd == "grab_party_mon" then
+      grab_party_mon(a)
+    elseif cmd == "put_party_mon" then
+      put_party_mon(a)
     elseif cmd == "set_move" then
       set_move(a, b, parts[4], parts[5])
     elseif cmd == "set_level" then

@@ -617,6 +617,49 @@ SCENE_TRANS_ROM_WAIT = 76
 # `462 + 73` 帧（447/462..464/475/479 都量过，462 让顶端那条活动图块的带最小
 # —— 差一帧整片不一样）。端口侧窗口第一帧 = warp 后 `settle + 73` 帧。
 SCENE_TRANS_SETTLE = 462
+# M1012 的"正常练度"野生切换场景（`battle_transition_slice`）：**同一张地图、
+# 同一条走路、同一个遇敌帧**，只有队伍不同 —— `route1_slice.ss1`（setup 里把
+# 研究所那只 L5 CHARMANDER 练到 L10、搬进 `gPlayerParty[0]`）对上同一片草丛，
+# 于是 `GetWildBattleTransition`（src/battle_setup.c:612-620）的
+# `enemyLevel < GetSumOfPlayerPartyLevel(1)` 成立，走
+# `sBattleTransitionTable_Wild[NORMAL]` 的 **row[0] = `B_TRANSITION_SLICE`**
+# ——正常游玩时最常见的那一支（两支存盘的走路/遇敌帧完全相同：实测都是
+# `press RIGHT` 后第 75 帧建任务，只有 `Task_BattleTransition` 的 `data[1]`
+# 从 9 变成 **8**，见 docs/regression-m1012 §1）。
+#
+# 窗口取**整条切换**：`Task_Intro` 的 32 帧灰闪 + 链条的交接帧（`Task_Intro`
+# 销毁的那一帧）+ body 的两帧"看不见的初始化"（`Transition_StartMain` 建
+# `Task_Slice` 的那一帧、以及 `Slice_Init` + `Slice_Main` #1 同帧跑完、屏上
+# 还是 Init 值的那一帧）+ `Slice_Main` 的 37 帧（每一帧的写入要被下一个 VBlank
+# 的 `DmaCopy16(buffers[0] → buffers[1])` 搬过去才上屏，所以 Main #n 的效
+# 果显示在第 n+1 帧）—— 32 + 1 + 2 + 37 = **72 帧**，末帧是
+# `Slice_Main` #37（`tEffectX` 到 240，窗口全空、整片黑）。
+#
+# 两侧相位：ROM 侧 `press RIGHT` 之后第 76 帧是第一帧灰闪（端口侧
+# `intro.frame == 1`），shot i 对 capture i；窗口只在**ROM 的末帧**结束，
+# 之后的黑帧与战斗开场不在门控里（那段两边都是黑，量不出东西）。
+SCENE_TRANS_SLICE_FRAMES = 72
+# **这个场景目前是 parked 的（M1012）**：它**不在 `SCENES` 里**，所以默认的严格
+# oracle（77 场景）不跑它；想单跑用
+#
+#     python3 scripts/visual_oracle.py --scenes bedroom,battle_transition_slice \
+#         --output /tmp/m1012/slice
+#
+# 它保留在 `SEQUENCE_SCENES` / `SCENE_SEQ_FRAMES`（72）与 `SCENE_EXCLUDE` 里，
+# 一旦残差收掉就把它加回 `SCENES`（挂 `SEQUENCE_EXACT_SCENES` 得先逐帧 0 px）。
+# 现在的残差（`/tmp/m1012/s2/report.json`，同一份代码）：
+#
+#   * 第 0..31 帧（32 帧灰闪）**0 px**；
+#   * 第 32..68 帧（交接 + body 的 36 帧）**21..147 px/帧** —— 全部在判决线
+#     （0.5 % = 192 px）以下，内容是第 0 行的重画残余（`slice_row0`，44..147 px）
+#     与活动图块/精灵那两条排除带；
+#   * 第 69 帧 **1280 px**（bbox `[0,0,8,160]`）—— 这是**唯一**超线的一帧：
+#     ROM 自己最后两个 `Slice_Main`（`tEffectX` 232 与 240）各上屏**两帧**
+#     （实测：第 68/69 帧的行黑都是 232、第 70/71 帧都是 240，第 69 帧不是
+#     240 的全黑），端口现在每个 Main 只上屏一帧，于是第 69 帧差一整段
+#     8 px 窗口（1280 px）。这一笔没量出机制（`Slice_Main` 只写缓冲、
+#     `Slice_End` 与 Main #37 同帧），所以**先 parked**，不要为它裁窗口/
+#     加带/放宽阈值（docs/regression-m1012 §5）。
 # M1007 的训练家战开场场景（`battle_transition_trainer`）：同一张
 # `battle_oaks_lab_rival.ss1` —— 研究所那场对手战，也就是剧情里的第一场训练家战。
 # `GetTrainerBattleTransition`（src/battle_setup.c:624-657）在 NORMAL 行上按
@@ -1215,6 +1258,22 @@ SCENE_EXCLUDE = {"battle_transition": [
     # 逐帧 0 px。
     (155, 0, 213, 5),
     (78, 73, 132, 89),
+], "battle_transition_slice": [
+    # M1012 的场面与 `battle_transition` 是同一张图、同一个落点、同一条走路，
+    # 场地自己的那两处动画因此**同款**（都逐帧量过）：
+    #
+    #   * (155, 0, 213, 5)：屏幕顶端那一排活动图块（`SCENE_TRANS_SETTLE` 凑到
+    #     462 后仍留 ~11 px/帧的相位差）；
+    #   * (78, 73, 132, 89)：玩家最后一步踩过的那几格草上的**高草晃动**精灵
+    #     （`FLDEFF_TALL_GRASS`，M1006 登记的精灵美术/图序遗留）。
+    #
+    # 带外：32 帧灰闪 + `Slice` 的整条 body **逐帧 0 px**（`Slice_Main` 的
+    # 37 帧、每行的 ±`tEffectX`、以及第 0 行的两条账 —— 见
+    # docs/regression-m1012 §1.3/§4）。`Slice` 的逐行移位在端口是对**整帧**做
+    # 的后处理，而原作只写 `BG1/2/3HOFS`（OBJ 层不动）—— 这一笔落在第二条带
+    # 里（玩家/草叶精灵所在的 78..89 行），如实记在 §5。
+    (155, 0, 213, 5),
+    (78, 73, 132, 89),
 ], "battle_transition_trainer": [
     # 研究所那场对手战的两个**助手**（M1007）：AIDE1 在 (3,11)、AIDE2 在
     # (11,10)，两条 `MOVEMENT_TYPE_LOOK_AROUND`（map.json）—— 原作每转一次头是
@@ -1342,7 +1401,7 @@ SEQUENCE_SCENES = {"summary_flip", "field_box", "field_page", "field_scroll",
                    "intro_handoff", "intro_guide_handoff", "intro_guide_turn",
                    "field_grass", "field_bump", "field_npc_rank",
                    "battle_throw", "battle_turn", "battle_transition",
-                   "battle_transition_trainer"}
+                   "battle_transition_slice", "battle_transition_trainer"}
 # How many frames a sequence scene captures (the page flip's own frames).
 SEQUENCE_FRAMES = 40
 # …and the sequence scenes with a window of their own (`field_box`'s arrival
@@ -1367,6 +1426,7 @@ SCENE_SEQ_FRAMES = {"field_box": SCENE_BOX_FRAMES,
                     "battle_throw": SCENE_THROW_FRAMES,
                     "battle_turn": SCENE_TURN_FRAMES,
                     "battle_transition": SCENE_TRANS_FRAMES,
+                    "battle_transition_slice": SCENE_TRANS_SLICE_FRAMES,
                     "battle_transition_trainer": SCENE_TRAINER_TRANS_FRAMES}
 # The sequence scenes whose *every* frame has to come back byte-identical
 # (0 px, not "under the 0.5 % verdict"): `field_box` and `field_page` gate
@@ -1972,6 +2032,7 @@ def rom_setup_states(work, shots, mgba):
         "save " + str(work / "states" / "viridian_box.ss1"),
     ]
     lines += rom_setup_route1_lines(work)
+    lines += rom_setup_route1_slice_lines(work)
     return run_rom_script(work, lines, "rom_setup", mgba)
 
 
@@ -2005,6 +2066,44 @@ def rom_setup_route1_lines(work):
         "hold DOWN 168",             # 南出常磐市，跨过 (19,12) 的台阶跳进草丛
         "wait 20",                   # 最后一步走完（站在 (19,14) = 布局 (12,7)）
         "save " + str(work / "states" / "route1_grass.ss1"),
+    ]
+
+
+def rom_setup_route1_slice_lines(work):
+    """M1012 的"有队伍"草丛 savestate（`route1_slice.ss1`）：`route1_grass.ss1`
+    原样，只把一只**练到 L10 的健康怪**放进 `gPlayerParty[0]` —— 也就是正常游玩
+    时 1 号道路野生遇敌的样子。
+
+    为什么要有它：`sBattleTransitionTable_Wild[NORMAL]` 的 row 由
+    `GetWildBattleTransition`（src/battle_setup.c:612-620）按
+    `enemyLevel < GetSumOfPlayerPartyLevel(1)` 挑（:542-559：第一只**非蛋、非空、
+    HP ≠ 0** 的怪的等级）。`route1_grass.ss1` 的队伍是**空的**（和 = 0），于是
+    任何等级的野生怪都走 row[1] = `B_TRANSITION_WHITE_BARS_FADE`；等级和 > 0 时
+    才走 row[0] = `B_TRANSITION_SLICE` —— 也就是端口 M1008 §5.4 记的"唯一没量的
+    逐行 body"。这条 fixture 只改队伍，不碰地图/输入/RNG：两只状态的走路与遇敌
+    帧完全相同（实测都是第 75 帧），换的只是 `Task_BattleTransition` 的
+    `data[1]`：9 → **8**。
+
+    配方（两个 setup-only writer，`tools/mgba/visual.lua`）：
+
+    1. `battle_oaks_lab_rival.ss1`（研究所那场对手战前的存盘，全游戏唯一一只
+       在队里的怪）上 `set_level 0 10 560` —— CHARMANDER 的 growthRate 是
+       `GROWTH_MEDIUM_SLOW`（src/data/pokemon/species_info.h:148），L10 = 560 经验
+       （experience_tables.h:7 的式子：6·10³/5 − 15·10² + 100·10 − 140）；
+    2. `grab_party_mon 0` 把整个 0x64 字节的槽（含**未加密的尾巴**：`MON_DATA_LEVEL`
+       读的是 0x54 那个明文字节，`MON_DATA_HP` 读 0x56）搬到 `route1_grass.ss1`
+       的 `gPlayerParty[0]`。
+
+    这一段同样放在 setup 驱动的**最末尾**、`route1_grass.ss1` 之后：它只 `load`
+    两个已有状态、`save` 自己的产物，`save` 不推进帧（两次 `load` 之间也不跑帧），
+    所以既不动既有的 77 个场景、也不动前面每一个 savestate 的相位。"""
+    return [
+        "load " + str(work / "states" / "battle_oaks_lab_rival.ss1"),
+        "set_level 0 10 560",
+        "grab_party_mon 0",
+        "load " + str(work / "states" / "route1_grass.ss1"),
+        "put_party_mon 0",
+        "save " + str(work / "states" / "route1_slice.ss1"),
     ]
 
 
@@ -2735,6 +2834,27 @@ def rom_battle_transition_scene_lines(state, shots):
         f"wait {SCENE_TRANS_ROM_WAIT}",
         *["shot " + str(shots / f"rom_battle_transition_f{i:02d}.png")
           for i in range(SCENE_TRANS_FRAMES)],
+        "release RIGHT",
+    ]
+
+
+def rom_battle_transition_slice_scene_lines(state, shots):
+    """M1012：同一场 1 号道路野生遇敌，队伍里有一只 **L10** 的怪 ——
+    `sBattleTransitionTable_Wild[NORMAL]` 的 **row[0] = `B_TRANSITION_SLICE`**。
+
+    驱动与 `rom_battle_transition_scene_lines` 一模一样（同一张地图、同一个
+    起点、同一条 RIGHT 走路、同样 `SCENE_TRANS_ROM_WAIT` 帧到第一帧灰闪）：
+    两侧的存盘只差 `gPlayerParty[0]`，走路与遇敌帧因此完全相同（实测第 75 帧
+    建 `Task_BattleTransition`），换的只是 ROM 自己挑出来的 `data[1]`：9（空队伍
+    ⇒ row[1] `WhiteBarsFade`）→ **8**（row[0] `Slice`）。这一场就是"正常练度
+    下真的走 Slice"的证据，也是 `Slice` 那条 body 的逐帧窗口。"""
+    return [
+        "load " + str(state),
+        "wait 30",
+        "press RIGHT",
+        f"wait {SCENE_TRANS_ROM_WAIT}",
+        *["shot " + str(shots / f"rom_battle_transition_slice_f{i:02d}.png")
+          for i in range(SCENE_TRANS_SLICE_FRAMES)],
         "release RIGHT",
     ]
 
@@ -3960,6 +4080,15 @@ def rom_scene(work, shots, scene, mgba):
         # The representative frame is the window's first (the first gray blink);
         # the comparison swaps in whichever frame gated worst anyway.
         png = shots / "rom_battle_transition_f00.png"
+    elif scene == "battle_transition_slice":
+        # M1012: the same Route 1 walk, but the savestate carries a real party
+        # (one Lv10 CHARMANDER), so the level rule picks the NORMAL row's first
+        # body — `B_TRANSITION_SLICE`.
+        run_rom_script(work, rom_battle_transition_slice_scene_lines(
+            work / "states" / "route1_slice.ss1", shots), f"rom_{scene}", mgba)
+        # The representative frame is the window's first (the first gray blink);
+        # the comparison swaps in whichever frame gated worst anyway.
+        png = shots / "rom_battle_transition_slice_f00.png"
     elif scene == "battle_transition_trainer":
         # The lab's own savestate (the starter chain's end, (10,5)).
         run_rom_script(work, rom_trainer_transition_scene_lines(
@@ -6367,6 +6496,72 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 pngs["battle_transition"] = pngs["battle_transition_f00"]
             finally:
                 g18.close()
+        if "battle_transition_slice" in scenes:
+            # M1012：同一条遭遇的"正常练度"那一支 —— 与 `battle_transition`
+            # 一模一样的注入（同一张图、同一个落点、同一条 RIGHT 走路），只把
+            # 队伍从**濒死 L5** 换成**健康 L10**：端口 `lead_level` 于是是 10，
+            # 1 号道路的野生怪（L2..5）一律 `enemy_level < lead_level`，走
+            # `sBattleTransitionTable_Wild[NORMAL]` 的 row[0] = `Slice` —— 与
+            # ROM 侧那张 `route1_slice.ss1`（研究所那只 L5 CHARMANDER 练到 L10）
+            # 挑出来的 `data[1] = 8` 是同一支 body。窗口 72 帧，capture i 对 ROM
+            # 的 `shot f{i}`（相位与 `battle_transition` 同一条：都是
+            # `intro.frame == 1` 起、每帧一张）。
+            g20 = Game()
+            try:
+                m01_boot(g20)
+                g20.cmd(cmd="give_pokemon", species="CHARMANDER", level=10,
+                        ivs=[31] * 6)
+                g20.face("down")
+                g20.cmd(cmd="warp", map="Route1", x=12, y=7)
+                g20.step(SCENE_TRANS_SETTLE)
+
+                def right_slice():
+                    g20.d.press_sequence(["right"])
+                    g20.d.step(1)
+
+                right_slice()    # 转向 beat 的按下帧
+                g20.step(6)
+                for _ in range(4):
+                    right_slice()
+                    g20.step(14)
+                st = g20.st()
+                require(st["map"] == "Route1" and (st["x"], st["y"]) == (16, 7)
+                        and st["mode"] == "overworld",
+                        f"rust battle_transition_slice walk {st['map']} "
+                        f"({st['x']},{st['y']}) {st['mode']}")
+                g20.d.step(1)    # 落步的下一帧 = `intro.frame` 1
+                st = g20.st()
+                require(st["mode"] == "encounter"
+                        and (st.get("enc") or {}).get("frame") == 1,
+                        f"rust battle_transition_slice start {st['mode']} "
+                        f"{st.get('enc')}")
+                # 两只存盘的走路相同，但端口的野生怪由端口自己的 RNG 掷出来 ——
+                # 等级 2..5 都 < 10，所以 row 一律是 Slice（`Transition::id()`
+                # 的 0x12 是端口那份 `id()` 表给 Slice 的编号）。
+                require((st.get("enc") or {}).get("id") == 0x12,
+                        f"rust battle_transition_slice body {st.get('enc')}")
+                for i in range(SCENE_TRANS_SLICE_FRAMES):
+                    png = shots / f"ours_battle_transition_slice_f{i:02d}.png"
+                    g20.cmd(cmd="capture_frame", path=str(png))
+                    pngs[f"battle_transition_slice_f{i:02d}"] = png
+                    if i + 1 < SCENE_TRANS_SLICE_FRAMES:
+                        g20.d.step(1)
+                # 窗口末尾：最后一张 capture 是 `Slice_Main` #37 上屏的那一帧
+                #（`tEffectX` = 240、所有窗口都空 = 整片黑），也是窗口里最后一个
+                # 还带 `encounter_intro` 的帧 —— 链条在**下一帧**把它交给战斗
+                #（与 `battle_transition` 同一条约定）。
+                enc = g20.st().get("enc") or {}
+                require(not enc or (enc.get("x") == 240 and enc.get("id") == 0x12),
+                        f"rust battle_transition_slice end {g20.st().get('enc')}")
+                g20.d.step(1)
+                require(g20.st()["mode"] == "battle"
+                        and g20.st().get("enc") is None,
+                        f"rust battle_transition_slice handover "
+                        f"{g20.st()['mode']} {g20.st().get('enc')}")
+                pngs["battle_transition_slice"] = \
+                    pngs["battle_transition_slice_f00"]
+            finally:
+                g20.close()
         if "battle_transition_trainer" in scenes:
             # 研究所对手战的整条训练家战开场（M1007），自己的 server。走的是
             # **真正的剧情链**：ROM 那张存盘就是这条链跑出来的，场地的对象状态
