@@ -821,6 +821,45 @@ mod tests {
             g.moves_at_level("RATICATE", 27),
             ["TACKLE", "TAIL_WHIP", "QUICK_ATTACK", "QUICK_ATTACK", "HYPER_FANG", "SCARY_FACE"]
         );
+        // M1013 read the *other* derivations of the same function out of the
+        // live structures the same way (`tools/mgba/initial_moveset_paths_
+        // probe.lua`; docs/regression-m1013 §1): the gift path (`givemon`) and
+        // four in-game-trade mons, including the two tables whose rows repeat
+        // (JYNX, ELECTRODE — the `MON_ALREADY_KNOWS_MOVE` skip in the flesh).
+        assert_eq!(
+            g.initial_moveset_at_level("EEVEE", 25),
+            ["HELPING_HAND", "SAND_ATTACK", "GROWL", "QUICK_ATTACK"]
+        );
+        assert_eq!(
+            g.initial_moveset_at_level("MR_MIME", 15),
+            ["CONFUSION", "SUBSTITUTE", "MEDITATE", "DOUBLE_SLAP"]
+        );
+        assert_eq!(
+            g.initial_moveset_at_level("MR_MIME", 20),
+            ["MEDITATE", "DOUBLE_SLAP", "LIGHT_SCREEN", "REFLECT"]
+        );
+        assert_eq!(
+            g.initial_moveset_at_level("NIDORAN_F", 20),
+            ["TAIL_WHIP", "DOUBLE_KICK", "POISON_STING", "BITE"]
+        );
+        assert_eq!(
+            g.initial_moveset_at_level("JYNX", 20),
+            ["POUND", "LICK", "LOVELY_KISS", "POWDER_SNOW"]
+        );
+        assert_eq!(
+            g.moves_at_level("JYNX", 20),
+            ["POUND", "LICK", "LOVELY_KISS", "POWDER_SNOW", "LOVELY_KISS", "POWDER_SNOW"]
+        );
+        // ELECTRODE L21 does both in one set: the repeated SCREECH/SONIC_BOOM
+        // rows are skipped and CHARGE is evicted by SPARK.
+        assert_eq!(
+            g.initial_moveset_at_level("ELECTRODE", 21),
+            ["TACKLE", "SCREECH", "SONIC_BOOM", "SPARK"]
+        );
+        assert_eq!(
+            g.moves_at_level("ELECTRODE", 21),
+            ["CHARGE", "TACKLE", "SCREECH", "SONIC_BOOM", "SCREECH", "SONIC_BOOM", "SPARK"]
+        );
         // The rule's own shape, over the whole table: no duplicates, never
         // more than four, and always a subsequence of the learnset rows.
         for (species, table) in g.learnsets.iter() {
@@ -835,6 +874,37 @@ mod tests {
                 assert!(rows.contains(mv), "{species} L{level}: {mv} not a row");
             }
             assert_eq!(set, g.initial_moveset_at_level(species, level), "stable");
+        }
+    }
+
+    /// The roamer path (M1013 §1): `CreateRoamerMonInstance` (src/roamer.c:206-211)
+    /// rebuilds the beast through `CreateMonWithIVsPersonality` → `CreateMon` →
+    /// `CreateBoxMon`'s `GiveBoxMonInitialMoveset` (src/pokemon.c:1861) — the same
+    /// rule every freshly created mon follows. It cannot be read off the ROM
+    /// (`InitRoamer` only runs in the post-game Network Machine scene,
+    /// data/maps/OneIsland_PokemonCenter_1F/scripts.inc:280), so the path's
+    /// evidence is its source line plus this data equivalence: each beast's
+    /// table lists six rows by `ROAMER_LEVEL` and repeats none of them, so the
+    /// rule and the "latest four rows" the port used to take agree exactly —
+    /// that change was uniform, not a behaviour change.
+    #[test]
+    fn roamer_beasts_movesets_are_unchanged_by_the_uniform_rule() {
+        let g = Growth::load();
+        let level = crate::roamer::ROAMER_LEVEL;
+        for (species, want) in [
+            ("RAIKOU", ["THUNDER_SHOCK", "ROAR", "QUICK_ATTACK", "SPARK"]),
+            ("ENTEI", ["EMBER", "ROAR", "FIRE_SPIN", "STOMP"]),
+            ("SUICUNE", ["BUBBLE_BEAM", "RAIN_DANCE", "GUST", "AURORA_BEAM"]),
+        ] {
+            let rows = g.moves_at_level(species, level);
+            assert_eq!(rows.len(), 6, "{species} L{level}: {rows:?}");
+            let tail: Vec<&str> = rows.iter().rev().take(4).rev().copied().collect();
+            assert_eq!(
+                g.initial_moveset_at_level(species, level),
+                want,
+                "{species} L{level}"
+            );
+            assert_eq!(tail, want, "{species} L{level}: the old tail-of-table rule agreed");
         }
     }
 

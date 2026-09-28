@@ -1243,6 +1243,13 @@ const INTRO_LEAD_FRAMES: u32 = 120;
 const MAGNITUDE_PAUSE_FRAMES: u32 = 32;
 const MAGNITUDE_WAIT_FRAMES: u32 = 64;
 
+/// `B_WAIT_TIME_LONG` (include/constants/battle.h:308) — the frame count every
+/// `waitmessage` in the battle scripts passes (`Cmd_waitmessage`,
+/// src/battle_script_commands.c:2041-2058, counts it once a frame).  A step's
+/// own line stays up for this long *after* the printer has finished it, which
+/// is what [`Battle::step_beat`] carries (M1014).
+const B_WAIT_TIME_LONG: u32 = 64;
+
 /// MAGNITUDE's own line and the move it belongs to, held while
 /// `StrikeBeat::PreText` runs: the animation is created when the beats end.
 struct PendingMagnitude {
@@ -1252,6 +1259,140 @@ struct PendingMagnitude {
     attacker_is_player: bool,
     /// `gDynamicBasePower` for the roll that is about to play.
     power: u16,
+}
+
+// ── 第一场战斗的大木教程页（M1014）─────────────────────────────────────────
+//
+// `BATTLE_TYPE_FIRST_BATTLE` 把两侧的控制器换成
+// `battle_controller_oak_old_man.c` / `battle_controller_opponent.c`，四个钩子
+// 会在各自的时机插一页 `gText_*`（`PrintOakTextWithMainBgDarkened`，
+// src/battle_controller_oak_old_man.c:745-790）：
+//
+//   * 敌箱血条落位 → `gText_InflictingDamageIsKey`（`FIRST_BATTLE_MSG_FLAG_INFLICT_DMG`，
+//     src/battle_controller_opponent.c:298-311）；**这一页就是这一场回合里的那页**；
+//   * 我方打出"防御下降"那条消息 → `gText_LoweringStats`（`….STAT_CHG`，
+//     src/battle_controller_oak_old_man.c:1766-1775）；
+//   * 从包里用伤药 → `gText_KeepAnEyeOnHP`（`….HP_RESTORE`，:386-396）；
+//   * 打开宝可梦栏 → 那一族（`….PARTY_MENU`，src/party_menu.c:5828-5845）。
+//
+// 时间线逐帧量自研究所对手战（docs/regression-m1014 §1）：以**敌箱血条落位**
+// 那一帧为 t=0，
+//   * t=+10 暗场第一步（keep 7/8），之后每 6 帧一步，共 4 步（+10/+16/+22/+28，
+//     `BeginNormalPaletteFade(0xFFFFFF7E, 4, 0, 8, RGB_BLACK)` 的 5 位量化面）；
+//   * t=+35 换窗（`BtlCtrl_DrawVoiceoverMessageFrame`）+ 第一个字；
+//   * 之后每字 `per_char` 帧、换行多 `per_char - 1` 帧（与战斗框同一条尺）；
+//   * 打完等按键（`\p` 的 `TextPrinterWaitWithDownArrow`），按下那一帧把窗里
+//     的字清掉，+11 帧起往回提亮、同样 4 步 6 帧，+35 帧这一页交还。
+const OAK_PAGE_DARK_START: u32 = 10;
+const OAK_PAGE_DARK_STEP: u32 = 6;
+const OAK_PAGE_DARK_STEPS: u32 = 4;
+/// 换窗那一帧（页面的第一张画）：暗场第 4 步之后 7 帧。
+const OAK_PAGE_SWAP: u32 = 35;
+/// 按键之后到第一步提亮的帧数。
+const OAK_PAGE_UNDARK_START: u32 = 11;
+/// 这一页的总长：按下那一帧起 `UNDARK_START + STEPS * STEP`。
+const OAK_PAGE_END: u32 = OAK_PAGE_UNDARK_START + OAK_PAGE_DARK_STEPS * OAK_PAGE_DARK_STEP;
+/// 大木窗口的两行：笔位 (16,121)，行距 **15**（`B_WIN_OAK_OLD_MAN` 的
+/// `sTextOnWindowsInfo_Normal`：`y = 1`、`lineSpacing = 1`、`FONT_MALE`，font 的
+/// `maxLetterHeight` = 14 ⇒ 第二行在 121+15 = 136；量到的逐像素证据：
+/// docs/regression-m1014 §1.2）。
+pub(crate) const OAK_PAGE_PEN: (i32, i32) = (16, 121);
+pub(crate) const OAK_PAGE_LINE_ADVANCE: i32 = 15;
+
+/// 第一场战斗里插进来的那一页（M1014）。
+struct OakPage {
+    /// 这一页的两行（原作 `gText_*` 按 `\n` 拆开）。
+    lines: [String; 2],
+    /// 页面自己的钟：以**敌箱血条落位**那一帧为 0（与上面那串常量同一条）。
+    t: u32,
+    /// 按下那一帧（`t` 计）；`None` = 还在打字/等按键。
+    pressed_at: Option<u32>,
+}
+
+/// 这一场里能被触发的四页（M1014）。原作的字串在
+/// src/battle_message.c:507-518；`KeepAnEyeOnHP` 与胜负那两页是 `\p` 分页的
+/// 多页字串（本片没做，见 docs/regression-m1014 §5）。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OakPageKind {
+    /// 敌箱血条落位（`….INFLICT_DMG`）。
+    InflictingDamage,
+    /// 我方打出的"…的防御下降！"（`….STAT_CHG`）。
+    LoweringStats,
+}
+
+impl OakPageKind {
+    /// 原作的 `FIRST_BATTLE_MSG_FLAG_*` 那一位（include/battle_controllers.h:
+    /// 287-293）。
+    fn flag(self) -> u8 {
+        match self {
+            OakPageKind::InflictingDamage => 0x1,
+            OakPageKind::LoweringStats => 0x2,
+        }
+    }
+
+    /// 这一页的两行。
+    fn lines(self) -> [String; 2] {
+        match self {
+            OakPageKind::InflictingDamage => [
+                "OAK: Inflicting damage on the foe".into(),
+                "is the key to any battle.".into(),
+            ],
+            OakPageKind::LoweringStats => [
+                "OAK: Lowering the foe's stats".into(),
+                "will put you at an advantage.".into(),
+            ],
+        }
+    }
+}
+
+impl OakPage {
+    /// 暗场系数（8 = 没暗，4 = 这一页的最终值）：`BeginNormalPaletteFade` 的
+    /// 4 步各自落在 6 帧一格上，5 位量化后看得见的就是这 4 步。
+    fn dark_keep(&self, step: u32, steps: u32) -> u32 {
+        if self.t < step {
+            return 8;
+        }
+        8 - ((1 + (self.t - step) / OAK_PAGE_DARK_STEP).min(steps))
+    }
+
+    /// 这一页的暗场系数：提亮阶段是从 keep 4 往回走到 8 的同一串数。
+    fn keep(&self) -> u32 {
+        if let Some(p) = self.pressed_at {
+            if self.t < p + OAK_PAGE_UNDARK_START {
+                return 4;
+            }
+            let step = self.t - (p + OAK_PAGE_UNDARK_START);
+            return 4 + ((1 + step / OAK_PAGE_DARK_STEP).min(OAK_PAGE_DARK_STEPS));
+        }
+        self.dark_keep(OAK_PAGE_DARK_START, OAK_PAGE_DARK_STEPS)
+    }
+
+    /// 窗口换上了吗（`BtlCtrl_DrawVoiceoverMessageFrame`）：换窗那一帧起，
+    /// 第一行、第二行都还没有字时窗口也已经立着。
+    fn swapped(&self) -> bool {
+        self.t >= OAK_PAGE_SWAP
+    }
+
+    /// 这一页还立着吗（按键之后 `OAK_PAGE_END` 帧交还）。
+    fn done(&self) -> bool {
+        self.pressed_at.is_some_and(|p| self.t >= p + OAK_PAGE_END)
+    }
+
+    /// 这一页的第 `idx` 行现在有几个字（笔位与战斗框同一条 `glyphs_revealed`
+    /// 尺：第一个字落在换窗那一帧，之后每 `per` 帧一个字）。按下那一帧
+    /// `\p` 的提示把窗里的字清掉（`EXT_CTRL_CODE_PAUSE_UNTIL_PRESS`），
+    /// 所以之后是 0 个字 —— 窗口还立着，等这一页走完。
+    fn revealed(&self, per: u32) -> usize {
+        if !self.swapped() || self.pressed_at.is_some() {
+            return 0;
+        }
+        crate::game::glyphs_revealed(&self.lines, per + (self.t - OAK_PAGE_SWAP), per)
+    }
+
+    /// 整页打完（最后一个字上屏）。
+    fn typed(&self, per: u32) -> bool {
+        self.swapped() && self.t >= OAK_PAGE_SWAP + crate::game::glyphs_total_frames(&self.lines, per)
+    }
 }
 
 /// The hide's blend runs 16 steps of two frames (BattleStart_1).
@@ -2610,6 +2751,15 @@ pub struct Battle {
     /// there, `healthbarupdate`), so the port holds the pre-strike value on
     /// screen and catches up at the same beat.  [player, enemy].
     pub hp_show: [Option<u16>; 2],
+    /// Whether a side's held box belongs to a **recoil** rather than to a
+    /// strike's own damage (M1014).  The victim's box is let go at the end of
+    /// the animation that just played; a *recoiling* attacker's own box is let
+    /// go with it (M875's STRING SHOT replay) — but a side whose HP change
+    /// belongs to a *later* strike of the same turn keeps holding.  The port
+    /// used to release both sides at the first animation's end, which jumped
+    /// the player's box before the foe's own move played (docs/regression-
+    /// m1014 §1.4).
+    hp_hold_recoil: [bool; 2],
     /// The side whose strike animation is running (it catches up when the
     /// animation ends).  true = the enemy is the one about to be updated.
     strike_show_side: Option<bool>,
@@ -2628,6 +2778,31 @@ pub struct Battle {
     /// MAGNITUDE's strength line and the move whose animation is waiting for
     /// it (M892); `None` for every other strike.
     pending_magnitude: Option<PendingMagnitude>,
+    /// The move whose animation has not been created yet because its attack
+    /// string is still printing (M1014): `(move, attacker, power)`, consumed by
+    /// `StrikeBeat::Anim` the frame the line is up. `None` the rest of the
+    /// time — the same shape `pending_magnitude` gives MAGNITUDE.
+    pending_anim: Option<(String, bool, Option<u16>)>,
+    /// The first battle's Oak tutorial page while it owns the frame (M1014).
+    /// `BATTLE_TYPE_FIRST_BATTLE` hands the controllers to
+    /// `battle_controller_oak_old_man.c` / `battle_controller_opponent.c`,
+    /// whose hooks insert one of the `gText_*` pages — the lab rival battle
+    /// shows `gText_InflictingDamageIsKey` the moment the foe's HP bar lands.
+    oak_page: Option<OakPage>,
+    /// The `FIRST_BATTLE_MSG_FLAG_*` bits of the pages already shown (M1014):
+    /// the ROM keeps them in `gBattleStruct->simulatedInputState` and each
+    /// hook is one-shot.
+    oak_pages_shown: u8,
+    /// Which side's healthbox bar the running strike armed (`hp_anim`'s own
+    /// side): `Some(true)` = the **foe's**, which is what the first battle's
+    /// `gText_InflictingDamageIsKey` hook hangs off (M1014). Cleared when the
+    /// bar lands and the page has had its look.
+    strike_bar_enemy: Option<bool>,
+    /// The side of the last `Step::Attack` applied (M1014): the "…'s stat
+    /// fell!" rider's own controller is this one, which is what decides
+    /// whether the first battle's `gText_LoweringStats` hook fires (the ROM's
+    /// hook lives in the *player's* controller alone).
+    last_attack_is_player: bool,
     /// `resultmessage`'s own line (`sText_NotVeryEffective` and friends),
     /// printed once the animation and the bar have landed.  `None` for a plain
     /// effective hit: the ROM prints nothing there and leaves the "used MOVE!"
@@ -2993,6 +3168,12 @@ pub struct Battle {
     /// One-shot note for a single-move PP restorer (ETHER line) — replaces
     /// the default "HP restored!" line.
     pp_restored_note: Option<String>,
+    /// Frames the current step's beat lasts when nothing is pressed (M1014):
+    /// the ROM's own rhythm for that step — a line's printing time plus the
+    /// `waitmessage B_WAIT_TIME_LONG` that follows it, or the plain count for
+    /// a step with no line. Set by [`Battle::apply_step_text`]; the old fixed
+    /// 60-frame hold it replaces did not depend on the step at all.
+    step_beat: u32,
     /// Turn resolution steps (pre-computed, replayed on input).
     script: Vec<Step>,
     script_pos: usize,
@@ -3251,11 +3432,17 @@ impl Battle {
             pending_ball: None,
             hp_anim: None,
             hp_show: [None, None],
+            hp_hold_recoil: [false, false],
             strike_show_side: None,
             pending_hit: None,
             strike: None,
             strike_result: None,
             pending_magnitude: None,
+            pending_anim: None,
+            oak_page: None,
+            oak_pages_shown: 0,
+            strike_bar_enemy: None,
+            last_attack_is_player: true,
             exp_bar: None,
             level_flash: None,
             level_box: None,
@@ -3459,6 +3646,7 @@ impl Battle {
             abilities_pending: false,
             typed_frames: 0,
             pp_restored_note: None,
+            step_beat: B_WAIT_TIME_LONG,
             script: Vec::new(),
             script_pos: 0,
             run_tries: 0,
@@ -4416,9 +4604,20 @@ impl Battle {
                 self.move_anim = None;
                 self.strike_show_side = None;
                 // The victim first: `hp_anim` is one slot, so a turn whose
-                // *both* boxes changed creeps the victim and lets the
-                // attacker's jump (the ROM creeps the two at once).
+                // *both* boxes changed in the same strike creeps the victim
+                // and lets the attacker's jump (the ROM creeps the two at
+                // once). A box whose HP change belongs to a *later* strike of
+                // the turn is not let go here at all (M1014): its held value
+                // is that strike's own, and it catches up when that strike's
+                // animation ends.
                 for enemy in [victim_enemy, !victim_enemy] {
+                    // The victim's box always catches up here; the other
+                    // side's only when its held value is this strike's own
+                    // recoil (M1014).
+                    if enemy != victim_enemy && !self.hp_hold_recoil[usize::from(enemy)] {
+                        continue;
+                    }
+                    self.hp_hold_recoil[usize::from(enemy)] = false;
                     let Some(old) = self.hp_show[usize::from(enemy)].take() else {
                         continue;
                     };
@@ -4893,6 +5092,27 @@ impl Battle {
             }
             BattlePhase::Resolving { t } => {
                 let t = *t;
+                // The first battle's Oak page owns the frame while it is up
+                // (M1014): the script sits where it is (`gBattlerControllerFuncs`
+                // is `PrintOakText_InflictingDamageIsKey` for the whole page)
+                // and the step's own beat only resumes once the fade back has
+                // landed.
+                if self.oak_page.is_some() {
+                    self.tick_oak_page(input);
+                    let finished = self
+                        .oak_page
+                        .as_ref()
+                        .is_some_and(|p| p.done());
+                    if finished {
+                        self.oak_page = None;
+                        // The step that was interrupted picks its chain up
+                        // where it was: `StrikeBeat::Bar` has landed, so the
+                        // next frame prints `resultmessage` the way it would
+                        // have without the page.
+                    }
+                    self.phase = BattlePhase::Resolving { t: t + 1 };
+                    return;
+                }
                 // The level-up box's own pages: `Cmd_drawlvlupbox` states 6
                 // and 8 wait for `gMain.newKeys` — a press flips to page 2
                 // (`SE_SELECT`), the next closes the box — and the script
@@ -5053,7 +5273,7 @@ impl Battle {
                                 if frames >= MAGNITUDE_PAUSE_FRAMES {
                                     if let Some(p) = self.pending_magnitude.as_ref() {
                                         self.message = vec![p.line.clone()];
-                                        self.typed_frames = 0;
+                                        self.typed_frames = self.per_char();
                                     }
                                 }
                             } else {
@@ -5078,7 +5298,30 @@ impl Battle {
                             true
                         }
                         Some(StrikeBeat::Anim) => {
-                            if self.move_anim.is_some() {
+                            // `attackanimation` is created once the attack
+                            // string's printer is through (M1014; see the
+                            // `Step::Attack` arm's `pending_anim`) — until then
+                            // the beats hold, or the chain would walk past the
+                            // animation it has not started yet. A press while
+                            // the line is still printing is the ROM's
+                            // `canABSpeedUpPrint`: the line finishes on the
+                            // spot and the animation starts with it.
+                            if let Some((name, attacker, power)) = self.pending_anim.clone() {
+                                if !self.message_typed()
+                                    && (input.is_just_pressed(GbButton::A)
+                                        || input.is_just_pressed(GbButton::B))
+                                {
+                                    self.typed_frames = self.typed_cost();
+                                    self.step_beat = t + B_WAIT_TIME_LONG;
+                                }
+                                if self.message_typed() {
+                                    self.start_move_anim(&name, attacker, power);
+                                    self.pending_anim = None;
+                                }
+                            }
+                            if self.pending_anim.is_some() {
+                                true
+                            } else if self.move_anim.is_some() {
                                 true
                             } else {
                                 self.strike = Some(StrikeBeat::Bar);
@@ -5090,12 +5333,41 @@ impl Battle {
                             // then `healthbarupdate`/`datahpupdate` (the bar —
                             // `Cmd_datahpupdate` blocks on the controller's own
                             // exec flag, so the next line waits for it).
+                            if let Some((enemy, _, _)) = self.hp_anim {
+                                // Which box's bar this is: the first battle's
+                                // Oak hook hangs off the *foe's* own healthbar
+                                // beat (M1014).
+                                self.strike_bar_enemy.get_or_insert(enemy);
+                            }
                             if self.hp_anim.is_some() || self.hit_anim.is_some() {
                                 true
+                            } else if self.foe_bar_landed()
+                                && self.start_oak_page(OakPageKind::InflictingDamage)
+                            {
+                                // The bar has landed and this battle is the
+                                // tutorial one: the ROM inserts the page
+                                // *here* (`CompleteOnHealthbarDone`,
+                                // src/battle_controller_opponent.c:298-311),
+                                // before the `resultmessage` the script has
+                                // next. The step's chain waits it out.
+                                self.strike_bar_enemy = None;
+                                true
                             } else {
-                                if let Some(text) = self.strike_result.take() {
-                                    self.message = text;
-                                    self.typed_frames = 0;
+                                self.strike_bar_enemy = None;
+                                // `resultmessage`: its own line goes up here (a
+                                // plain hit prints nothing, `Cmd_resultmessage`
+                                // src/battle_script_commands.c:1930-2017) and
+                                // the `waitmessage B_WAIT_TIME_LONG` that
+                                // follows counts from *this* beat — the
+                                // strike's chain is over, so the step's own
+                                // clock restarts behind it (M1014).
+                                match self.strike_result.take() {
+                                    Some(text) => {
+                                        self.show_box(text);
+                                        self.step_beat =
+                                            self.typed_cost() + B_WAIT_TIME_LONG;
+                                    }
+                                    None => self.step_beat = B_WAIT_TIME_LONG,
                                 }
                                 self.strike = Some(StrikeBeat::Printed);
                                 strike_printed = true;
@@ -5116,10 +5388,7 @@ impl Battle {
                         // B_WAIT_TIME_LONG`).
                         self.phase = BattlePhase::Resolving { t: 0 };
                     } else if !animated
-                        && (pass_beat
-                            || input.is_just_pressed(GbButton::A)
-                            || input.is_just_pressed(GbButton::B)
-                            || t > 60)
+                        && self.resolving_beat_done(t, pass_beat, input)
                     {
                         self.script_pos += 1;
                         if self.script_pos >= self.script.len() {
@@ -5568,6 +5837,14 @@ impl Battle {
         if self.script_pos >= self.script.len() {
             return;
         }
+        // The box's own line a step hands the printer (M1014): every message
+        // the ROM puts up goes through `BattlePutTextOnWindow` →
+        // `AddTextPrinter`, so a step's line types out like any other. The
+        // compare at the end of this function starts the printer on the
+        // frame the line lands — the ROM's own first character is drawn in
+        // the frame the window's graphic is written (measured frame by frame
+        // off the lab rival battle, docs/regression-m1014 §1).
+        let box_before = self.message.clone();
         let who = |is_player: bool, b: &Battle| {
             if is_player {
                 b.player.display_name().to_string()
@@ -5629,6 +5906,18 @@ impl Battle {
                 // animation is created only once they are through, so the box
                 // shows the strength line for the whole animation.
                 let strength = dyn_power.and_then(|p| p.magnitude);
+                // The line this strike's own `attackstring` prints — it goes up
+                // *first*, and the animation waits for it (below; M1014).
+                let name = if *attacker_is_player {
+                    self.player.display_name().to_string()
+                } else {
+                    self.foe_name()
+                };
+                self.last_attack_is_player = *attacker_is_player;
+                self.message =
+                    vec![format!("{} used", name), format!("{}!", move_label(move_name))];
+                self.typing = true;
+                self.typed_frames = self.per_char();
                 let scripted = if let Some(n) = strength {
                     // The animation waits for the beats: `StrikeBeat::PreText`
                     // owns the step until they are through and creates it then.
@@ -5639,8 +5928,27 @@ impl Battle {
                         power: power.unwrap_or(0),
                     });
                     true
-                } else {
+                } else if self.message_typed() {
+                    // The line is already up (a message-less attack, or one
+                    // whose text the player fast-forwarded): `attackanimation`
+                    // runs straight on.
                     self.start_move_anim(move_name, *attacker_is_player, power)
+                } else {
+                    // `attackstring`'s own printer blocks the battler's
+                    // controller, so `attackanimation` — and with it the whole
+                    // hit chain — is created only once the line is up
+                    // (`OpponentHandlePrintString` hands the battler to
+                    // `CompleteOnInactiveTextPrinter`, src/battle_controller_
+                    // opponent.c:1329-1345).  Measured off the lab rival
+                    // battle: the "used SCRATCH!" box's last glyph lands 108
+                    // frames before the animation's first visible frame
+                    // (docs/regression-m1014 §1.2).  `StrikeBeat::Anim` starts
+                    // it then; the flag it needs (`scripted`) is the same
+                    // lookup `start_move_anim` does.
+                    self.pending_anim = Some((move_name.clone(), *attacker_is_player, power));
+                    firered_data::move_anims::MoveAnimsDb::shared()
+                        .script_for(move_name)
+                        .is_some()
                 };
                 // M583: the *victim's* healthbox catches up when this
                 // animation ends (the decomp's healthbarupdate beat).
@@ -5697,13 +6005,9 @@ impl Battle {
                 // *nothing* else.  The effectiveness/miss words are the ROM's
                 // `resultmessage`, a separate string printed once the animation
                 // and the bar have landed (M867; `strike` walks those beats).
-                let name = if *attacker_is_player {
-                    self.player.display_name().to_string()
-                } else {
-                    self.foe_name()
-                };
+                // (The line itself went up above, with the animation's own
+                // gate — M1014.)
                 let _ = damage;
-                self.message = vec![format!("{} used", name), format!("{}!", move_label(move_name))];
                 // `Cmd_resultmessage` (src/battle_script_commands.c:1930-2017)
                 // picks its string from the move's result flags: a miss and a
                 // no-effect hit answer with `gMissStringIds` / `sText_
@@ -5735,6 +6039,16 @@ impl Battle {
             Step::StatChange { is_player_target, text } => {
                 let name = who(*is_player_target, self);
                 self.message = vec![name, text.clone()];
+                // The first battle's second hook (M1014): when the *player's*
+                // own controller prints "…'s DEFENSE fell!" the ROM pages
+                // `gText_LoweringStats` (`OakOldManHandlePrintString`'s
+                // `STRINGID_DEFENDERSSTATFELL` case, src/battle_controller_oak_
+                // old_man.c:1766-1775). The port's step knows the *target* of
+                // the change; the attacker is the last strike's side, which is
+                // the side whose controller would print it.
+                if !*is_player_target && text.contains("fell") && self.last_attack_is_player {
+                    self.start_oak_page(OakPageKind::LoweringStats);
+                }
             }
             Step::StatusInflict { is_player_target, status } => {
                 let name = who(*is_player_target, self);
@@ -5972,6 +6286,28 @@ impl Battle {
                     BattleOutcome::Lost => Vec::new(),
                 };
             }
+        }
+        // A step that put a new line up hands it to the printer (M1014). The
+        // first character lands on this frame — the ROM's `AddTextPrinter`
+        // draws its first glyph on the frame the window's graphic is written
+        // (measured: the lab rival battle's "CHARMANDER used\nSCRATCH!" has
+        // its "C" on the same frame the box's graphic appears, its "H" four
+        // frames later; docs/regression-m1014 §1.2) — which is what starting
+        // `typed_frames` at one beat (`per_char`) buys the shared
+        // `glyphs_revealed` clock.
+        if self.message != box_before {
+            self.typing = true;
+            self.typed_frames = self.per_char();
+            // The step's own beat: the ROM's printer blocks the controller
+            // until the line is up (`CompleteOnInactiveTextPrinter`) and the
+            // script's `waitmessage B_WAIT_TIME_LONG` then counts 64 frames
+            // from there (`Cmd_waitmessage`, src/battle_script_commands.c:
+            // 2041-2058) — so a step whose line types out holds for its own
+            // typing plus that count. A step with no line keeps the plain
+            // 64-frame beat.
+            self.step_beat = self.typed_cost() + B_WAIT_TIME_LONG;
+        } else {
+            self.step_beat = B_WAIT_TIME_LONG;
         }
     }
 
@@ -8403,6 +8739,16 @@ impl Battle {
         let winners: Vec<&str> =
             scored.iter().filter(|(_, s)| *s == top).map(|(n, _)| n.as_str()).collect();
         winners[self.rng.next(winners.len() as u32) as usize].to_string()
+    }
+
+    /// Test/debug: the AI's script flags (a trainer row's `aiFlags`,
+    /// `data/trainers.h`). A *wild* mon carries none, and `BattleAI_
+    /// ChooseMoveOrAction` then leaves every move at the decomp's flat 100
+    /// (`battle_ai_script_commands.c:298-300`) — the pick is a draw among
+    /// them, which is what the trainer battles' flags exist to break.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn debug_set_ai_flags(&mut self, flags: u8) {
+        self.ai_flags = flags;
     }
 
     /// Test/debug: seed the AI's picture of the player's last move
@@ -12651,7 +12997,10 @@ impl Battle {
                         } else {
                             damage
                         };
-                        b.hp_show[1].get_or_insert(b.enemy.hp);
+                        if b.hp_show[1].is_none() {
+                            b.hp_show[1] = Some(b.enemy.hp);
+                            b.hp_hold_recoil[1] = false;
+                        }
                         b.enemy.hp = b.enemy.hp.saturating_sub(dmg_eff);
                     }
                     if is_physical(&mv) {
@@ -12910,7 +13259,10 @@ impl Battle {
                         } else {
                             damage
                         };
-                        b.hp_show[0].get_or_insert(b.player.hp);
+                        if b.hp_show[0].is_none() {
+                            b.hp_show[0] = Some(b.player.hp);
+                            b.hp_hold_recoil[0] = false;
+                        }
                         b.player.hp = b.player.hp.saturating_sub(dmg_eff);
                     }
                     if is_physical(&mv) {
@@ -13204,7 +13556,10 @@ impl Battle {
                         // showed on STRING SHOT's frame — its foe is out of
                         // moves, so the turn carries a Struggle whose recoil
                         // is the only HP change there).
-                        b.hp_show[0].get_or_insert(b.player.hp);
+                        if b.hp_show[0].is_none() {
+                            b.hp_show[0] = Some(b.player.hp);
+                            b.hp_hold_recoil[0] = true;
+                        }
                         b.player.hp = b.player.hp.saturating_sub(rec);
                         if b.player.hp == 0 {
                             steps.push(Step::Faint { enemy_fainted: false });
@@ -13282,7 +13637,10 @@ impl Battle {
                     } else {
                         // The same arm on the foe's side (its own box holds
                         // the pre-recoil HP until the animation ends, M875).
-                        b.hp_show[1].get_or_insert(b.enemy.hp);
+                        if b.hp_show[1].is_none() {
+                            b.hp_show[1] = Some(b.enemy.hp);
+                            b.hp_hold_recoil[1] = true;
+                        }
                         b.enemy.hp = b.enemy.hp.saturating_sub(rec);
                         if b.enemy.hp == 0 {
                             b.note_enemy_fainted();
@@ -15340,6 +15698,115 @@ for is_player in [true, false] {
         !self.typing || self.typed_frames >= self.typed_cost()
     }
 
+    /// Hand the box a line the way `BattlePutTextOnWindow` does (M1014): the
+    /// printer starts on this frame, so the line's *first* character is drawn
+    /// with the frame the window's own graphic is written — the ROM's own
+    /// frames have "CHARMANDER used\nSCRATCH!"'s "C" on the frame the box
+    /// appears and its "H" four frames later (docs/regression-m1014 §1.2).
+    /// `typed_frames` therefore starts one beat (`per_char`) in.
+    fn show_box(&mut self, lines: Vec<String>) {
+        self.message = lines;
+        self.typing = true;
+        self.typed_frames = self.per_char();
+    }
+
+    /// Whether the resolving beat may hand the script on this frame (M1014).
+    ///
+    /// The ROM's beats are the script's own, not a fixed hold: a step's line
+    /// blocks the battler's controller until the printer is through
+    /// (`OpponentHandlePrintString` ends at `CompleteOnInactiveTextPrinter`,
+    /// src/battle_controller_opponent.c:1329-1345), and the `waitmessage
+    /// B_WAIT_TIME_LONG` that follows counts 64 frames from there
+    /// (`Cmd_waitmessage`, src/battle_script_commands.c:2041-2058). A press
+    /// while the printer is running is the ROM's `canABSpeedUpPrint`: it
+    /// finishes the line on the spot, and the beat's own count then runs out
+    /// from there. [`Battle::step_beat`] carries that length for the step.
+    fn resolving_beat_done(&mut self, t: u32, pass_beat: bool, input: &InputState) -> bool {
+        if pass_beat {
+            return true;
+        }
+        if !self.message_typed() {
+            if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+                // The printer is finished on the spot; the script's own count
+                // then runs from *here* (`Cmd_waitmessage` is reached the
+                // frame the controller's printer goes inactive).
+                self.typed_frames = self.typed_cost();
+                self.step_beat = t + B_WAIT_TIME_LONG;
+            }
+            return false;
+        }
+        t >= self.step_beat
+    }
+
+    /// Whether the bar that just landed belongs to the **foe's** healthbox —
+    /// the beat the first battle's `gText_InflictingDamageIsKey` hangs off
+    /// (`CompleteOnHealthbarDone`, src/battle_controller_opponent.c:298-311,
+    /// is the opponent controller's own healthbar completion).
+    fn foe_bar_landed(&self) -> bool {
+        self.strike_bar_enemy == Some(true)
+    }
+
+    /// Start the first battle's Oak page for `kind` (M1014) — true when the
+    /// page took the frame. The four hooks fire once each, like the ROM's
+    /// `simulatedInputState`-carried `FIRST_BATTLE_MSG_FLAG_*` bits.
+    fn start_oak_page(&mut self, kind: OakPageKind) -> bool {
+        if !first_battle_voiceover(self.loss_multistring) || self.oak_pages_shown & kind.flag() != 0
+        {
+            return false;
+        }
+        self.oak_pages_shown |= kind.flag();
+        self.oak_page = Some(OakPage {
+            lines: kind.lines(),
+            t: 0,
+            pressed_at: None,
+        });
+        true
+    }
+
+    /// The Oak page's own clock while it owns the frame (M1014): the dark
+    /// stage, the window swap, the line's printing, its press-wait and the
+    /// fade back — the ROM's `PrintOakTextWithMainBgDarkened` states 1..5.
+    fn tick_oak_page(&mut self, input: &InputState) {
+        let per = self.per_char();
+        let Some(page) = &mut self.oak_page else { return };
+        let pressed = input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B);
+        if page.pressed_at.is_none() && pressed {
+            if page.typed(per) {
+                // `EXT_CTRL_CODE_PAUSE_UNTIL_PRESS`'s prompt: the press
+                // clears the window's line and the printer goes inactive on
+                // this frame (the ROM's own frames have the page's text gone
+                // by the frame after the press, docs/regression-m1014 §1.3).
+                page.pressed_at = Some(page.t);
+            } else if page.swapped() {
+                // `canABSpeedUpPrint` covers the page's printer too: a press
+                // finishes the line the way it does the battle box's.
+                page.t =
+                    OAK_PAGE_SWAP + crate::game::glyphs_total_frames(&page.lines, per);
+            }
+        }
+        page.t += 1;
+    }
+
+    /// The Oak page's own state for the harness (M1014): its clock, whether
+    /// the window has swapped in, how many characters of its line are up and
+    /// whether the line has finished printing.
+    pub fn debug_oak_page(&self) -> Option<(u32, bool, usize, bool)> {
+        let page = self.oak_page.as_ref()?;
+        let per = self.per_char();
+        Some((page.t, page.swapped(), page.revealed(per), page.typed(per)))
+    }
+
+    /// The resolving beat's own numbers (M1014): the frames the current step
+    /// has been up (`BattlePhase::Resolving`'s counter, 0 outside it) and how
+    /// long that step's beat lasts.
+    pub fn debug_beat(&self) -> (u32, u32) {
+        let t = match self.phase {
+            BattlePhase::Resolving { t } => t,
+            _ => 0,
+        };
+        (t, self.step_beat)
+    }
+
     /// Whether the message box sits on a press-wait — the printer has run out
     /// of characters and the next A pages it away (text.c
     /// `TextPrinterWaitWithDownArrow`, reached from `EXT_CTRL_CODE_PAUSE_UNTIL_PRESS`).
@@ -15747,12 +16214,36 @@ for is_player in [true, false] {
         // through there. The box draw below swaps its graphic on the same frame.
         let box_cleared = matches!(self.phase, BattlePhase::Intro)
             && self.sendout_t.is_some_and(|t| t >= SEND_OUT_BOX_CLEAR);
+        // …and the port's own box gives the frame up entirely — text and cursor
+        // alike — when the window is someone else's (M1014's Oak page wears the
+        // field's box while it is up).
+        let box_hidden = box_cleared
+            || self.oak_page.as_ref().is_some_and(OakPage::swapped);
+        // The first battle's Oak page runs the same dark stage (M1014):
+        // `PrintOakTextWithMainBgDarkened` fades the main BG with the very
+        // blend the send-out uses (`0xFFFFFF7E` — BG palettes 1..6 and 8..15
+        // plus the OBJ half, so both the battle box's palette 0 and the Oak
+        // window's palette 7 stay out of it) and its own frames carry the wash
+        // over rows 0..112 only. The page owns the box's rows (its own window
+        // is drawn there), so it never takes the `box_cleared` band.
+        let oak_page_keep = self.oak_page.as_ref().map(|p| p.keep());
         let dark_rows = if box_cleared { SCREEN_H as u32 } else { SEND_OUT_DARK_ROWS };
-        let dark_bg_keep = dark_stage_keep(
-            self.sendout_t,
-            matches!(self.phase, BattlePhase::Intro),
-            0,
-        );
+        let dark_bg_keep = match oak_page_keep {
+            Some(keep) => keep,
+            None => dark_stage_keep(
+                self.sendout_t,
+                matches!(self.phase, BattlePhase::Intro),
+                0,
+            ),
+        };
+        let dark_obj_keep = match oak_page_keep {
+            Some(keep) => keep,
+            None => dark_stage_keep(
+                self.sendout_t,
+                matches!(self.phase, BattlePhase::Intro),
+                1,
+            ),
+        };
         let mut backdrop_rows: Option<Vec<u8>> = None;
         if dark_bg_keep < 8 {
             darken_play_area(fb, dark_rows, dark_bg_keep);
@@ -16618,7 +17109,21 @@ for is_player in [true, false] {
         // leaves alone. That window is where the first battle's voiceover puts
         // its line, one character per `per_char` frames from the frame the
         // graphic shows up on (`VOICEOVER_LINES`).
-        if crate::battle::intro_box_cleared(self.sendout_t, matches!(self.phase, BattlePhase::Intro)) {
+        //
+        // The first battle's Oak page wears the same window (M1014): the page's
+        // own graphic appears on `BtlCtrl_DrawVoiceoverMessageFrame`'s frame
+        // (`OAK_PAGE_SWAP`) and its text types at the (16,121) pen, one line
+        // every `OAK_PAGE_LINE_ADVANCE` px — `FONT_MALE`'s 14-px cell plus the
+        // window's `lineSpacing = 1`, which is one pixel tighter than the
+        // battle box's own 16.
+        let oak_win: Option<(Vec<String>, usize)> = self
+            .oak_page
+            .as_ref()
+            .filter(|p| p.swapped())
+            .map(|p| (p.lines.to_vec(), p.revealed(self.per_char())));
+        if crate::battle::intro_box_cleared(self.sendout_t, matches!(self.phase, BattlePhase::Intro))
+            || oak_win.is_some()
+        {
             crate::game::draw_field_message_frame(fb, false);
             // …with the window's own white field: `DrawDialogueFrame` sits over
             // `sStandardTextBox_WindowTemplates[0]`, whose buffer the field's
@@ -16630,36 +17135,42 @@ for is_player in [true, false] {
                     fb.set_pixel(x, y, Rgba::rgb(255, 255, 255));
                 }
             }
-            if crate::battle::first_battle_voiceover(self.loss_multistring) {
-                // The voiceover's own window is the field's box at (16,120)
-                // (`sBattleWindowTemplates[B_WIN_OAK_OLD_MAN]`, src/battle_bg.c:
-                // 359-367, palette 7) whose printer pens at its (0, 1)
-                // (sTextOnWindowsInfo_Normal, src/battle_message.c:2690-2701:
-                // x 0, y 1, fgColor 2, shadowColor 3, lineSpacing 1) — the
-                // field palette's own DARK_GRAY/LIGHT_GRAY pair, which the
-                // ROM's "O" pixels read as (99,99,99)/(214,214,206).
+            let voiceover = match &oak_win {
+                Some((lines, revealed)) => Some((lines.clone(), *revealed)),
+                None if crate::battle::first_battle_voiceover(self.loss_multistring) => {
+                    let per = self.per_char();
+                    let budget = self
+                        .sendout_t
+                        .map(|t| crate::battle::voiceover_revealed(t, per))
+                        .unwrap_or(0);
+                    Some((VOICEOVER_LINES.iter().map(|s| (*s).to_string()).collect(), budget))
+                }
+                None => None,
+            };
+            if let Some((lines, mut budget)) = voiceover {
+                // The window's own printer: the field palette's
+                // DARK_GRAY/LIGHT_GRAY pair, which the ROM's "O" pixels read as
+                // (99,99,99)/(214,214,206) (`sTextOnWindowsInfo_Normal`
+                // [B_WIN_OAK_OLD_MAN]: x 0, y 1, fgColor 2, shadowColor 3,
+                // src/battle_message.c:2688-2697).
                 let ink_c = firered_data::text_codes::text_color_rgb(
                     firered_data::text_codes::color::DARK_GRAY,
                 );
                 let shadow_c = firered_data::text_codes::text_color_rgb(
                     firered_data::text_codes::color::LIGHT_GRAY,
                 );
-                let per = self.per_char();
-                let mut budget = self
-                    .sendout_t
-                    .map(|t| crate::battle::voiceover_revealed(t, per))
-                    .unwrap_or(0);
-                for (i, line) in VOICEOVER_LINES.iter().enumerate() {
+                for (i, line) in lines.iter().enumerate().take(2) {
                     let chars = line.chars().count();
                     let shown: String = if budget >= chars {
-                        (*line).into()
+                        line.clone()
                     } else {
                         line.chars().take(budget).collect()
                     };
                     draw_text_shadow_ls(
                         fb,
-                        16,
-                        121 + i as i32 * 16,
+                        crate::battle::OAK_PAGE_PEN.0,
+                        crate::battle::OAK_PAGE_PEN.1
+                            + i as i32 * crate::battle::OAK_PAGE_LINE_ADVANCE,
                         &shown,
                         Rgba::new(ink_c[0], ink_c[1], ink_c[2], 255),
                         Rgba::new(shadow_c[0], shadow_c[1], shadow_c[2], 255),
@@ -16688,7 +17199,7 @@ for is_player in [true, false] {
         // The message window prints with FONT_NORMAL (sBattleTextColors
         // [B_WIN_MSG].fontId) at window + (2, 2) = (10, 122), two 16-px lines
         // 16 px apart (lineSpacing 2 + the font's own cell).
-        let mut budget = if self.message_up() && !box_cleared {
+        let mut budget = if self.message_up() && !box_hidden {
             self.typed_revealed()
         } else {
             0
@@ -16724,7 +17235,7 @@ for is_player in [true, false] {
         // cursor must not be either (the ROM's own arrow for that window is the
         // plain art, not the battle box's dark one — `useAlternateDownArrow =
         // FALSE`, src/battle_message.c:2768-2771, src/text.c:492-501).
-        if self.message_waits_for_a() && !self.message.is_empty() && !box_cleared {
+        if self.message_waits_for_a() && !self.message.is_empty() && !box_hidden {
             let line_idx = self.message.len().saturating_sub(1).min(1);
             let line = self.message.get(line_idx).cloned().unwrap_or_default();
             let mut pen_x = 10;
@@ -16851,11 +17362,7 @@ for is_player in [true, false] {
         // (the message window, which the ROM leaves out of the fade) is not
         // touched, and with no fade active there is no copy to compare against.
         if let Some(bg) = backdrop_rows.as_ref() {
-            let keep = dark_stage_keep(
-                self.sendout_t,
-                matches!(self.phase, BattlePhase::Intro),
-                1,
-            );
+            let keep = dark_obj_keep;
             if keep < 8 {
                 for y in 0..SEND_OUT_DARK_ROWS {
                     for x in 0..SCREEN_W as u32 {
@@ -32786,6 +33293,254 @@ mod tests {
         );
     }
 
+    /// M1014：回合里的每一行**打字机**都从控件落上来的那一帧起算，而且动画
+    /// 等这行打完（`attackstring` 的 printer 占着这一侧的控制器，
+    /// `OpponentHandlePrintString` 结尾挂 `CompleteOnInactiveTextPrinter`）。
+    /// 量到的真机节奏（研究所对手战，docs/regression-m1014 §1.2）：第一个字与
+    /// 窗框同帧，之后每字 `per_char` 帧、换行多 `per_char - 1` 帧。
+    #[test]
+    fn the_attack_line_types_before_the_animation() {
+        let d = dex();
+        let c = chart();
+        let mut b = strike_battle("SCRATCH");
+        b.script = vec![
+            Step::Attack {
+                attacker_is_player: true,
+                move_name: "SCRATCH".into(),
+                damage: 12,
+                eff_x10: 10,
+                missed: false,
+                dyn_power: None,
+            },
+            Step::ShowText("after".into()),
+        ];
+        b.script_pos = 0;
+        b.phase = BattlePhase::Resolving { t: 0 };
+        b.apply_step_text();
+        // The line is up from the step's own frame, and its first character
+        // with it ("CHARMANDER used" — CHARMELEON here, so the count is the
+        // box's own).
+        let line1 = b.message[0].chars().count();
+        assert_eq!(b.typed_revealed(), 1, "the first character lands with the line");
+        assert!(b.move_anim.is_none(), "the animation waits for the printer");
+        // One character a beat, the line break costing `per - 1` extra.
+        let per = b.per_char();
+        let full = b.typed_cost();
+        let mut input = InputState::new();
+        for i in 1..=(full as usize) {
+            input.begin_frame();
+            b.update(&d, &c, &input);
+            let want = crate::game::glyphs_revealed(&b.message, per + i as u32, per);
+            assert_eq!(b.typed_revealed(), want, "frame {i} of the printer");
+        }
+        assert_eq!(b.typed_revealed(), b.typed_total(), "the whole line is up");
+        assert_eq!(
+            b.typed_cost(),
+            per * (line1 + b.message[1].chars().count()) as u32 + (per - 1),
+            "the break costs `per - 1` (the ROM's CHAR_NEWLINE)"
+        );
+        // The animation starts the frame the line is through — not before.
+        assert!(
+            b.move_anim.is_some(),
+            "attackanimation runs once the printer is done"
+        );
+    }
+
+    /// M1014：拍长不再是常数 60 —— 一拍的余量是脚本自己的
+    /// `waitmessage B_WAIT_TIME_LONG`（64，`Cmd_waitmessage` 从 controller 的
+    /// 那次打印结束那一刻起数），而按键是 `canABSpeedUpPrint`：它把**打字**结
+    /// 束掉，不推进脚本（src/text.c:645-655）。
+    #[test]
+    fn a_step_beat_is_the_printers_own_time_plus_its_wait() {
+        let d = dex();
+        let c = chart();
+        let mut b = strike_battle("SCRATCH");
+        b.script = vec![Step::ShowText("one".into()), Step::ShowText("two".into())];
+        b.script_pos = 0;
+        b.phase = BattlePhase::Resolving { t: 0 };
+        b.apply_step_text();
+        assert_eq!(b.step_beat, b.typed_cost() + B_WAIT_TIME_LONG);
+        let mut input = InputState::new();
+        // No press: the step advances exactly when the line is up plus 64.
+        for i in 0..b.step_beat {
+            input.begin_frame();
+            b.update(&d, &c, &input);
+            assert_eq!(b.script_pos, 0, "still the first step at frame {i}");
+        }
+        input.begin_frame();
+        b.update(&d, &c, &input);
+        assert_eq!(b.script_pos, 1, "and the next one lands on the beat's own frame");
+        // A press mid-print is `canABSpeedUpPrint`: the line finishes, and the
+        // 64-frame count runs from there.
+        let mut b = strike_battle("SCRATCH");
+        b.script = vec![Step::ShowText("one".into()), Step::ShowText("two".into())];
+        b.script_pos = 0;
+        b.phase = BattlePhase::Resolving { t: 0 };
+        b.apply_step_text();
+        input.begin_frame();
+        input.press(GbButton::A);
+        b.update(&d, &c, &input);
+        input.release(GbButton::A);
+        assert!(b.message_typed(), "the press finished the line");
+        // The press landed on the step's own first frame (`t` = 0), so the
+        // count runs out 64 frames from here — not from the line's full
+        // printing time.
+        assert_eq!(b.step_beat, B_WAIT_TIME_LONG, "the wait counts from here");
+        assert_eq!(b.script_pos, 0, "and the script has not moved on");
+    }
+
+    /// M1014：第二页 —— 我方打出"…的防御下降！"那一条时，原作在我方控制器里插
+    /// `gText_LoweringStats`（`OakOldManHandlePrintString` 的
+    /// `STRINGID_DEFENDERSSTATFELL` 那一支，src/battle_controller_oak_old_man.c:
+    /// 1766-1775）。端口这一条挂在"目标是敌方 + 文字含 fell + 最后一击是我方"
+    /// 上（真机的判据是"这一侧的控制器打出了那条字串"，两侧在"敌方自降能力"的
+    /// 招式上会分叉 —— docs/regression-m1014 §5.2）。
+    #[test]
+    fn lowering_the_foes_stats_pages_the_oak_lesson() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 20, &["GROWL"])];
+        let mut b = Battle::new_trainer(
+            &d,
+            party,
+            vec![Mon::new(&d, "SQUIRTLE", 20, &["TACKLE"])],
+            "RIVAL".into(),
+            3,
+        );
+        b.loss_multistring = 1;
+        b.enemy.attack = 12; // so GROWL's drop lands
+        let steps = b.plan_turn(&d, &c, "GROWL");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::Attack { attacker_is_player: true, .. })),
+            "the player's own attack step is what carries the hook"
+        );
+        assert!(
+            steps
+                .iter()
+                .any(|s| matches!(s, Step::StatChange { text, .. } if text.contains("fell"))),
+            "and its rider is the 'fell!' line"
+        );
+        b.script = steps;
+        b.script_pos = 0;
+        b.phase = BattlePhase::Resolving { t: 0 };
+        b.apply_step_text();
+        // Walk the script until the stat page goes up (the attack string, the
+        // animation, the bar and the stat line all run first).
+        let mut input = InputState::new();
+        for _ in 0..4000 {
+            if b.oak_page.is_some() {
+                break;
+            }
+            input.begin_frame();
+            b.update(&d, &c, &input);
+        }
+        let page = b.oak_page.as_ref().expect("the stats page is up");
+        assert_eq!(page.lines[0], "OAK: Lowering the foe's stats");
+        assert_eq!(page.lines[1], "will put you at an advantage.");
+        assert!(
+            !b.start_oak_page(OakPageKind::LoweringStats),
+            "and it is one-shot, like the ROM's `STAT_CHG` flag"
+        );
+    }
+
+    /// M1014：第一场战斗的大木教程页（`gText_InflictingDamageIsKey`）自己的
+    /// 时间线 —— 敌箱血条落位那一刻起，4 步 6 帧的暗场、换窗、打字机、等按键、
+    /// 往回提亮，每一页只上一次（原作的 `FIRST_BATTLE_MSG_FLAG_*`）。
+    #[test]
+    fn the_oak_page_runs_the_roms_own_timeline() {
+        let d = dex();
+        let c = chart();
+        // A battle the port reads as the tutorial one (`loss_multistring` 1 =
+        // `RIVAL_BATTLE_TUTORIAL`, docs/regression-m1014 §1.1).
+        let party = vec![Mon::new(&d, "CHARMANDER", 5, &["SCRATCH"])];
+        let mut b = Battle::new_trainer(
+            &d,
+            party,
+            vec![Mon::new(&d, "SQUIRTLE", 5, &["TACKLE"])],
+            "RIVAL".into(),
+            3,
+        );
+        b.loss_multistring = 1;
+        b.text_speed = 1; // MID: four frames a character
+        // The page is inserted mid-strike: settle the intro (which walks the
+        // battle to its own frames) and park the battle on a Resolving step
+        // whose line — the attack string the hook fires behind — is up.
+        settle_intro(&mut b, &d, &c);
+        b.script = vec![Step::ShowText("after".into())];
+        b.script_pos = 0;
+        b.phase = BattlePhase::Resolving { t: 0 };
+        b.message = vec!["CHARMANDER used".into(), "SCRATCH!".into()];
+        b.typing = false;
+        assert!(b.message_typed(), "the box's own line is up");
+        assert!(b.start_oak_page(OakPageKind::InflictingDamage));
+        assert!(!b.start_oak_page(OakPageKind::InflictingDamage), "one-shot");
+        let per = b.per_char();
+        // The page's state 0 sits on `!IsTextPrinterActive(0)`: while the box
+        // is still printing its own line the page's clock has not started.
+        let page = b.oak_page.as_ref().expect("up");
+        assert_eq!(page.t, 0, "t=0 is the healthbar's own frame");
+        assert_eq!(page.keep(), 8, "the dark stage has not started");
+        let mut input = InputState::new();
+        fn stamp(b: &mut Battle, d: &Pokedex, c: &TypeChart, t: u32) {
+            let mut idle = InputState::new();
+            for _ in 0..t {
+                idle.begin_frame();
+                b.update(d, c, &idle);
+            }
+        }
+        // The greeting prints first; the page's own clock starts behind it.
+        for _ in 0..600 {
+            if b.message_typed() {
+                break;
+            }
+            stamp(&mut b, &d, &c, 1);
+        }
+        assert!(b.message_typed(), "the box's own line is up");
+        // The fade's four visible steps, six frames apart: the first lands
+        // `OAK_PAGE_DARK_START` frames in, each following one six later.
+        stamp(&mut b, &d, &c, OAK_PAGE_DARK_START);
+        assert_eq!(b.oak_page.as_ref().unwrap().keep(), 7, "first step");
+        stamp(&mut b, &d, &c, OAK_PAGE_DARK_STEP);
+        assert_eq!(b.oak_page.as_ref().unwrap().keep(), 6);
+        stamp(&mut b, &d, &c, OAK_PAGE_DARK_STEP);
+        assert_eq!(b.oak_page.as_ref().unwrap().keep(), 5);
+        stamp(&mut b, &d, &c, OAK_PAGE_DARK_STEP);
+        assert_eq!(b.oak_page.as_ref().unwrap().keep(), 4, "the page's own value");
+        // The window swaps in with the line's first character, seven frames
+        // after that last step.
+        stamp(&mut b, &d, &c, OAK_PAGE_SWAP - OAK_PAGE_DARK_START - 3 * OAK_PAGE_DARK_STEP);
+        let page = b.oak_page.as_ref().expect("still up");
+        assert!(page.swapped(), "the window is in");
+        assert_eq!(page.t, OAK_PAGE_SWAP, "the swap frame");
+        assert_eq!(page.revealed(per), 1, "the first character, with the window");
+        assert!(!page.typed(per), "and the line is still printing");
+        // Type it out, then wait for the press.
+        let cost = crate::game::glyphs_total_frames(&page.lines, per);
+        stamp(&mut b, &d, &c, cost);
+        assert!(b.oak_page.as_ref().unwrap().typed(per), "the line is up");
+        stamp(&mut b, &d, &c, 30);
+        assert!(
+            b.oak_page.as_ref().unwrap().pressed_at.is_none(),
+            "a press is what pages it, not the clock"
+        );
+        // The press clears the window and starts the fade back.
+        input.begin_frame();
+        input.press(GbButton::A);
+        b.update(&d, &c, &input);
+        input.release(GbButton::A);
+        let page = b.oak_page.as_ref().unwrap();
+        assert_eq!(page.revealed(per), 0, "the prompt's clear took the line");
+        let press = page.pressed_at.expect("the press is recorded");
+        stamp(&mut b, &d, &c, OAK_PAGE_UNDARK_START);
+        assert_eq!(b.oak_page.as_ref().unwrap().keep(), 5, "the fade back starts");
+        stamp(&mut b, &d, &c, OAK_PAGE_DARK_STEPS * OAK_PAGE_DARK_STEP);
+        assert!(
+            b.oak_page.is_none(),
+            "the page hands the frame back at {} (press at {press})",
+            press + OAK_PAGE_END
+        );
+    }
+
     /// `waitanimation` (data/battle_scripts_1.s:258): the script sits on the
     /// strike's own step until the move's anim script ends — a press does not
     /// cut it short — and `resultmessage` only prints after that and the bar
@@ -32810,12 +33565,14 @@ mod tests {
         b.script_pos = 0;
         b.phase = BattlePhase::Resolving { t: 0 };
         b.apply_step_text();
-        assert_eq!(
-            b.move_anim.as_ref().map(|a| a.script_label().to_string()),
-            Some("Move_EMBER".to_string()),
-            "the move's own anim script is running"
-        );
-        // Five frames with A held: the chain's beats do not take presses.
+        // M1014: `attackstring` goes up first and its printer owns the
+        // battler's controller, so `attackanimation` has not been reached —
+        // the animation is not created until the line is up.
+        assert!(b.move_anim.is_none(), "the line is still printing");
+        assert_eq!(b.message[1], "EMBER!", "the attack string is up");
+        // Five frames with A held: the press is `canABSpeedUpPrint`, which
+        // finishes the line and starts the animation on the spot — the
+        // chain's own beats still do not take presses.
         let mut input = InputState::new();
         for _ in 0..5 {
             input.begin_frame();
@@ -32823,6 +33580,11 @@ mod tests {
             b.update(&d, &c, &input);
             input.release(GbButton::A);
         }
+        assert_eq!(
+            b.move_anim.as_ref().map(|a| a.script_label().to_string()),
+            Some("Move_EMBER".to_string()),
+            "the move's own anim script is running"
+        );
         assert_eq!(b.script_pos, 0, "the script is parked on the strike");
         assert_eq!(b.message[1], "EMBER!", "and the result line is not up yet");
         // Run it out: the animation, then the bar, then `resultmessage`.
@@ -32839,11 +33601,16 @@ mod tests {
             "the effectiveness line is its own message"
         );
         assert_eq!(b.script_pos, 0, "and it is still the same step");
-        // `waitmessage B_WAIT_TIME_LONG` after it: a press carries the script on.
-        input.begin_frame();
-        input.press(GbButton::A);
-        b.update(&d, &c, &input);
-        input.release(GbButton::A);
+        // `waitmessage B_WAIT_TIME_LONG` after it: the script carries on once
+        // that count is out — a press is `canABSpeedUpPrint`, which has
+        // nothing left to speed up here (src/text.c:645-655; M1014).
+        for _ in 0..2 * (B_WAIT_TIME_LONG + 100) {
+            input.begin_frame();
+            b.update(&d, &c, &input);
+            if b.script_pos == 1 {
+                break;
+            }
+        }
         assert_eq!(b.script_pos, 1, "the next step is up");
         assert_eq!(b.message, vec!["after".to_string(), String::new()]);
     }
@@ -34227,7 +34994,10 @@ mod tests {
         b.apply_step_text();
         let mut input = InputState::new();
         let mut pages = Vec::new();
-        for _ in 0..400 {
+        // 2000: the strike's own beats (the attack line, the animation, the
+        // bar, `resultmessage`) plus the exp line's before the box appears —
+        // each line holds the script's own wait (M1014).
+        for _ in 0..2000 {
             input.begin_frame();
             if b.level_box.is_some() {
                 input.press(GbButton::A);
