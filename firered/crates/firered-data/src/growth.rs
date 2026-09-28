@@ -233,6 +233,36 @@ impl Growth {
             .unwrap_or_default()
     }
 
+    /// The moves a mon created at `level` starts with: `CreateBoxMon`'s last
+    /// line is `GiveBoxMonInitialMoveset(boxMon)` (src/pokemon.c:1861, :2265),
+    /// which walks the level-up table in order and hands each row at or below
+    /// the level to `GiveMoveToBoxMon` (:2213).  That one *skips a move the mon
+    /// already knows* (`MON_ALREADY_KNOWS_MOVE`) and, when all four slots are
+    /// taken, drops the first slot for the newcomer
+    /// (`DeleteFirstMoveAndGiveMoveToBoxMon`, :2347) — so a species whose table
+    /// lists the same move twice (METAPOD/KAKUNA's HARDEN at 1 and 7,
+    /// SMEARGLE's SKETCH every ten levels) keeps it *once*, and a table longer
+    /// than four rows keeps the last four *distinct* rows.
+    ///
+    /// Taking the raw learnset tail instead (`.rev().take(4).rev()`, what
+    /// `start_wild_battle` and `TrainerDb::build_party` did before M1011)
+    /// invents duplicate slots the ROM never had: measured against the ROM at
+    /// KAKUNA L7 (Viridian Forest's BUG CATCHER DOUG), KAKUNA L9 and SMEARGLE
+    /// L24 (wild) the port would have handed out two HARDEN / three SKETCH.
+    pub fn initial_moveset_at_level(&self, species: &str, level: u8) -> Vec<&str> {
+        let mut out: Vec<&str> = Vec::new();
+        for mv in self.moves_at_level(species, level) {
+            if out.contains(&mv) {
+                continue;
+            }
+            if out.len() == 4 {
+                out.remove(0);
+            }
+            out.push(mv);
+        }
+        out
+    }
+
     /// The rows a species' table lists for exactly `level` (the evolution
     /// scene's learn step, `MonTryLearningNewMove`'s `(lv << 9) == level << 9`
     /// scan, src/pokemon.c:2298-2307).
@@ -738,6 +768,74 @@ mod tests {
         assert!(g.evolve_at_level("CHARMANDER", 15).is_none());
         // Rattata learns nothing at 1? (its learnset starts TACKLE 1)
         assert!(!g.moves_at_level("RATTATA", 1).is_empty());
+    }
+
+    /// `GiveBoxMonInitialMoveset` (src/pokemon.c:2265-2286) against the ROM's
+    /// own party structures: every row below was read out of a live
+    /// `gPlayerParty` / `gEnemyParty` with
+    /// `tools/mgba/initial_moveset_probe.lua` (M1011, docs/regression-m1011
+    /// §1) — a trainer battle, a wild encounter, or the lab's own `givemon`.
+    /// The PP in the measurement is the ROM's `gBattleMoves[move].pp`, which
+    /// this table's PP also is (checked for every move named here).
+    #[test]
+    fn initial_moveset_follows_give_box_mon_initial_moveset() {
+        let g = Growth::load();
+        // Fewer than four rows, no duplicates: the whole table, in order.
+        assert_eq!(g.initial_moveset_at_level("PIDGEY", 4), ["TACKLE"]);
+        assert_eq!(g.initial_moveset_at_level("CHARMANDER", 5), ["SCRATCH", "GROWL"]);
+        assert_eq!(g.initial_moveset_at_level("SQUIRTLE", 5), ["TACKLE", "TAIL_WHIP"]);
+        assert_eq!(
+            g.initial_moveset_at_level("SPINARAK", 9),
+            ["POISON_STING", "STRING_SHOT", "SCARY_FACE"]
+        );
+        // A row repeated at a later level is skipped, never a second slot:
+        // KAKUNA's HARDEN at 1 and 7 (METAPOD's table is the same shape).
+        assert_eq!(g.initial_moveset_at_level("KAKUNA", 7), ["HARDEN"]);
+        assert_eq!(g.initial_moveset_at_level("KAKUNA", 9), ["HARDEN"]);
+        assert_eq!(g.initial_moveset_at_level("METAPOD", 9), ["HARDEN"]);
+        // …and SMEARGLE repeats its one move every ten levels.
+        assert_eq!(g.initial_moveset_at_level("SMEARGLE", 24), ["SKETCH"]);
+        // Exactly four rows fill the set (in learnset order).
+        assert_eq!(
+            g.initial_moveset_at_level("SPINARAK", 14),
+            ["POISON_STING", "STRING_SHOT", "SCARY_FACE", "CONSTRICT"]
+        );
+        assert_eq!(
+            g.initial_moveset_at_level("HERACROSS", 15),
+            ["TACKLE", "LEER", "HORN_ATTACK", "ENDURE"]
+        );
+        // A fifth distinct row evicts the first (`DeleteFirstMoveAndGiveMove`
+        // `ToBoxMon`): DODUO L24 drops PECK …
+        assert_eq!(
+            g.initial_moveset_at_level("DODUO", 24),
+            ["GROWL", "PURSUIT", "FURY_ATTACK", "TRI_ATTACK"]
+        );
+        // … and RATICATE L27 does both — the duplicate QUICK_ATTACK is skipped
+        // and TACKLE is evicted, which the raw learnset tail this replaced
+        // could not do (it kept QUICK_ATTACK twice and lost TAIL_WHIP).
+        assert_eq!(
+            g.initial_moveset_at_level("RATICATE", 27),
+            ["TAIL_WHIP", "QUICK_ATTACK", "HYPER_FANG", "SCARY_FACE"]
+        );
+        assert_eq!(
+            g.moves_at_level("RATICATE", 27),
+            ["TACKLE", "TAIL_WHIP", "QUICK_ATTACK", "QUICK_ATTACK", "HYPER_FANG", "SCARY_FACE"]
+        );
+        // The rule's own shape, over the whole table: no duplicates, never
+        // more than four, and always a subsequence of the learnset rows.
+        for (species, table) in g.learnsets.iter() {
+            let level = table.last().map(|(lv, _)| *lv).unwrap_or(1).min(100);
+            let set = g.initial_moveset_at_level(species, level);
+            assert!(set.len() <= 4, "{species} L{level}: {set:?}");
+            let mut seen: Vec<&str> = Vec::new();
+            let rows = g.moves_at_level(species, level);
+            for mv in &set {
+                assert!(!seen.contains(mv), "{species} L{level}: duplicate {mv}");
+                seen.push(mv);
+                assert!(rows.contains(mv), "{species} L{level}: {mv} not a row");
+            }
+            assert_eq!(set, g.initial_moveset_at_level(species, level), "stable");
+        }
     }
 
     #[test]
