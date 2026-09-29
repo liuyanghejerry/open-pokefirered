@@ -1042,6 +1042,72 @@ impl ArcFlight {
     }
 }
 
+/// `AnimSlidingKick` / `AnimSlidingKick_Step` (battle_anim_fight.c:547-577):
+/// LOW KICK's and ROLLING KICK's foot.  Unlike the `SlideMon` family — whose
+/// sprites are invisible utilities that push a *battler* around — this one flies
+/// itself: the init lays an `InitAnimLinearTranslation` walk over the sprite's
+/// own `x` (`data[1]` is `sprite->x` and `data[2]` `sprite->x + args[2]`, while
+/// `data[3]` and `data[4]` are *both* `sprite->y`, so the flight is horizontal
+/// only) and every step then waves the sprite's `y2` by
+/// `Sin(data[7] >> 8, args[5])`, the phase advancing `args[4]` a call.
+#[derive(Debug, Clone, Copy, Default)]
+struct SlidingKick {
+    flight: LinearFlight,
+    /// data[5]: the wave's amplitude (`args[5]`; both call sites pass 0).
+    amplitude: i32,
+    /// data[6]: the phase's per-call step (`args[4]`).
+    wave: i32,
+    /// data[7]: the running phase, s16 like the ROM's own field.
+    angle: i32,
+    /// This call's `Sin(data[7] >> 8, data[5])`, which the ROM *adds* to the
+    /// `y2` the walk has just written (`sprite->y2 += …`, not an assignment).
+    /// The walk leaves 0 there — its y delta is empty — so what rides the
+    /// sprite is this term alone, but it is still an add on top of the walk.
+    sine: i32,
+}
+
+impl SlidingKick {
+    fn new(flight: LinearFlight, amplitude: i32, wave: i32) -> SlidingKick {
+        SlidingKick {
+            flight,
+            amplitude,
+            wave,
+            angle: 0,
+            sine: 0,
+        }
+    }
+
+    /// The placement plus the creation frame's own callback call:
+    /// `CreateSpriteAndAnimate` runs one `AnimateSprite` right after the init
+    /// callback, which is why the ROM's dump has the foot at `x2 = 5` (its
+    /// first write of LOW KICK's 40 px) on the very frame it is made, with
+    /// `data[0]` already 7 and `data[7]` already 160 (M1032 §1).
+    fn spawned(mut self, init: (i16, i16)) -> SlidingKick {
+        self.flight.init = init;
+        self.call();
+        self
+    }
+
+    /// One `AnimSlidingKick_Step` call.  The ROM's order is the walk first —
+    /// `AnimTranslateLinear` writes `x2`/`y2` and decrements `data[0]`, and
+    /// returns TRUE when `data[0]` was already empty, with no write at all —
+    /// and only *then* the wave, so the call that destroys the sprite is also
+    /// the one that does not touch `y2` or the phase.
+    fn call(&mut self) -> bool {
+        if self.flight.left <= 0 {
+            return false;
+        }
+        self.flight.advance();
+        // `data[7] >> 8` is an arithmetic shift on the ROM's *s16* field; the
+        // table index is the low byte of that, like `sprite_rot`'s own read.
+        let index = ((self.angle as i16) >> 8) as u8;
+        let sine = firered_data::trig::sin_scaled(index, self.amplitude);
+        self.sine = (self.flight.y2 as i16).wrapping_add(sine as i16) as i32;
+        self.angle = (self.angle as i16).wrapping_add(self.wave as i16) as i32;
+        true
+    }
+}
+
 /// C's integer division on s16 sprite data: it truncates toward zero, where
 /// Rust's `/` floors.  `AnimSleepLetterZ_Step`'s `data[4] / 10` is the ported
 /// caller (a foe attacker's Z walks `data[4]` down through the negatives).
@@ -1208,6 +1274,13 @@ enum SpriteMachine {
         /// here (the sprite's `x` is a snapshot).
         carry: (i16, i16),
     },
+    /// `gSlidingKickSpriteTemplate` — AnimSlidingKick / `_Step`
+    /// (battle_anim_fight.c:547-577): LOW KICK's and ROLLING KICK's foot rides
+    /// the target (the sprite is created on its X_2/Y_PIC_OFFSET and
+    /// `InitSpritePosToAnimTarget(sprite, TRUE)` only adds args[0]/args[1]) and
+    /// slides *itself* `args[2]` px over `args[3]` calls, `args[2]` negated for
+    /// a foe attacker, with its `y2` waving on `Sin(data[7] >> 8, args[5])`.
+    SlidingKick(SlidingKick),
     /// AnimFistOrFootRandomPos / `…_Step` (battle_anim_fight.c:457-510): the
     /// fist or foot lands somewhere inside args[0]'s battler picture (the
     /// random draw plus args[2]'s anim frame, which is `Random() % 5` when the
@@ -1962,6 +2035,10 @@ impl SpriteMachine {
             }
             SpriteMachine::LinearFlight(flight) => flight.step(),
             SpriteMachine::ArcFlight(arc) => arc.step(),
+            // AnimSlidingKick_Step's own walk: unlike `LinearFlight`'s, the
+            // call that finds `data[0]` empty is the `DestroyAnimSprite` one
+            // itself (there is no stored callback to install first).
+            SpriteMachine::SlidingKick(kick) => kick.call(),
             SpriteMachine::CrossChop { phase, hold, flight, carry } => match *phase {
                 // The thirty-call flight out.  Its swap frame (the call that
                 // finds data[0] empty and parks the stored
@@ -2039,6 +2116,9 @@ impl SpriteMachine {
         match self {
             SpriteMachine::LinearFlight(flight) => Some(flight.init),
             SpriteMachine::ArcFlight(arc) => Some(arc.flight.init),
+            // `InitSpritePosToAnimTarget(sprite, TRUE)` leaves the foot on the
+            // target's own origin plus args[0]/args[1].
+            SpriteMachine::SlidingKick(kick) => Some(kick.flight.init),
             SpriteMachine::CrossChop { flight, .. } => Some(flight.init),
             // `AnimFistOrFootRandomPos` writes `sprite->x/y` outright onto
             // args[0]'s battler (:466-481), so the sprite's base *is* that
@@ -4139,6 +4219,9 @@ impl<'a> MoveAnim<'a> {
             SpriteMachine::LinearFlight(flight) | SpriteMachine::ArcFlight(ArcFlight { flight, .. }) => {
                 (flight.x2, flight.y2)
             }
+            // The walk's own `y2` (0 here — its y delta is empty) plus the
+            // sine the same call added on top of it (`sprite->y2 += …`).
+            SpriteMachine::SlidingKick(kick) => (kick.flight.x2, kick.flight.y2 + kick.sine),
             SpriteMachine::CrossChop { flight, carry, .. } => (
                 flight.x2 + carry.0 as i32,
                 flight.y2 + carry.1 as i32,
@@ -4837,6 +4920,10 @@ impl<'a> MoveAnim<'a> {
             // the script's createsprite named (`InitSpritePosToAnimTarget`,
             // battle_anim_fight.c:514).
             "gCrossChopHandSpriteTemplate" => Some(ANIM_TARGET),
+            // `AnimSlidingKick` does the same (`InitSpritePosToAnimTarget`,
+            // :550) — ROLLING KICK's createsprite names the attacker for the
+            // subpriority, but the foot still lands on the target.
+            "gSlidingKickSpriteTemplate" => Some(ANIM_TARGET),
             // `AnimGrantingStars` only overrides the createsprite placement when
             // args[2] is 0, and then it is the attacker's own coords
             // (battle_anim_effects_1.c:4159-4161).
@@ -5344,6 +5431,34 @@ impl<'a> MoveAnim<'a> {
                     left: (arg(1) - 1).max(0),
                     jitter,
                 }
+            }
+            // AnimSlidingKick / `AnimSlidingKick_Step`
+            // (battle_anim_fight.c:547-577).  args[0]/args[1] are the placement
+            // — `InitSpritePosToAnimTarget(sprite, TRUE)` only adds them to the
+            // target's X_2/Y_PIC_OFFSET the sprite was already created on
+            // (:550, the TRUE arm has no `sprite->x = …` of its own) — args[2]
+            // is the distance the foot slides and args[3] the calls it takes,
+            // args[4]/args[5] the wave's phase step and amplitude.
+            "gSlidingKickSpriteTemplate" => {
+                // The template's own anim table starts at
+                // `sAnims_HandsAndFeet[1]` (battle_anim_fight.c:147-152), the
+                // wide *foot* — the callback never calls `StartSpriteAnim`.
+                self.last_sprite_variant = 1;
+                let init = (self.initial_x_offset(arg(0)) as i16, arg(1) as i16);
+                // `InitAnimLinearTranslation` walks from `sprite->x` to
+                // `sprite->x + args[2]` (data[1]/data[2] before the call), with
+                // `args[2]` negated for a foe attacker (:552-553); the y pair is
+                // `sprite->y` twice, so the flight is horizontal.
+                let dx = if self.attacker_is_player { arg(2) } else { -arg(2) };
+                let start = (init.0 as i32, init.1 as i32);
+                SpriteMachine::SlidingKick(
+                    SlidingKick::new(
+                        LinearFlight::new(arg(3), start, (start.0 + dx, start.1)),
+                        arg(5),
+                        arg(4),
+                    )
+                    .spawned(init),
+                )
             }
             // AnimEndureEnergy / AnimEndureEnergy_Step
             // (battle_anim_effects_1.c:4812-4840): the spark sits on args[0]'s
@@ -9408,6 +9523,109 @@ mod tests {
             spawn_end_frame(r#"["createsprite","gFistFootRandomPosSpriteTemplate",1,3,1,10,0]"#),
             11
         );
+    }
+
+    /// M1032 / AnimSlidingKick / `AnimSlidingKick_Step`
+    /// (battle_anim_fight.c:547-577): LOW KICK's and ROLLING KICK's foot — the
+    /// one sprite of this family that slides *itself* (`InitAnimLinearTranslation`
+    /// over its own `x2`, not a battler's) while riding the target.  The port had
+    /// no machine for this template at all, so the foot fell through to
+    /// `DEFAULT_SPRITE_LIFETIME`'s 25 frames and held LOW KICK's
+    /// `waitforvisualfinish` seven frames past the ROM's own foot (M1031 §6.1).
+    #[test]
+    fn sliding_kicks_foot_walks_itself_over_the_target() {
+        // LOW KICK's own args: `createsprite …, ANIM_TARGET, 2, -24, 28, 40, 8, 160, 0`.
+        let spawn = r#"["createsprite","gSlidingKickSpriteTemplate",1,2,-24,28,40,8,160,0]"#;
+        let text = format!(
+            r#"{{"moves":{{"TEST":{{"id":1,"entry":"E"}}}},"labels":{{"E":[{spawn},
+                ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}}}"#
+        );
+        let d: MoveAnimsDb = serde_json::from_str(&text).expect("test db");
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut path = Vec::new();
+        for _ in 0..13 {
+            a.tick();
+            path.push(a.sprites().first().map(|sp| {
+                (sp.x, sp.y, MoveAnim::offset(sp), sp.variant, sp.anchor_override)
+            }));
+        }
+        assert!(!a.spawn_log[0].default_lifetime, "the audit must see a ported callback");
+        let up = path[0].unwrap();
+        // The target's own origin plus args[0]/args[1] (`InitSpritePosToAnimTarget`'s
+        // TRUE arm adds them to the X_2/Y_PIC_OFFSET the sprite was made on) and
+        // the wide *foot* frame — the template's anims start at
+        // `sAnims_HandsAndFeet[1]` (:147-152), not the fist.
+        assert_eq!((up.0, up.1), (-24, 28));
+        assert_eq!(up.3, 1, "the sheet's foot, not the fist");
+        assert_eq!(up.4, Some(ANIM_TARGET), "the foot rides the target");
+        // `|40| << 8 / 8 = 1280` a call, floored by `>> 8`: 5, 10 … 40.  The
+        // ROM's own dump of its slot 18 reads exactly this on f7…f14 with
+        // `data[0]` 7…0, `data[1]` 1280 and `data[7]` already at 160 on the
+        // first frame — the creation frame carries the walk's first call, and
+        // the destroy lands on the ninth (M1032 §1).  Amplitude is args[5] = 0
+        // here, so `y2` never leaves 0.
+        assert_eq!(
+            path[..8].iter().map(|p| p.unwrap().2).collect::<Vec<_>>(),
+            [(5, 0), (10, 0), (15, 0), (20, 0),
+             (25, 0), (30, 0), (35, 0), (40, 0)]
+        );
+        assert!(path[8].is_none(), "destroyed on the ninth call (the ROM's f15)");
+        assert_eq!(spawn_end_frame(spawn), 9, "eight frames up — the ROM's f7…f14");
+        // ROLLING KICK's args (48 px over ten calls) show the same walk's
+        // truncation: `|48| << 8 / 10` is 1228, so the tenth call lands on 47
+        // rather than 48 — `4 9 14 19 23 28 33 38 43 47`, the ROM's own slot 18
+        // on f22…f31.
+        let rolling = r#"["createsprite","gSlidingKickSpriteTemplate",0,2,-24,0,48,10,160,0]"#;
+        let text = format!(
+            r#"{{"moves":{{"TEST":{{"id":1,"entry":"E"}}}},"labels":{{"E":[{rolling},
+                ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}}}"#
+        );
+        let d2: MoveAnimsDb = serde_json::from_str(&text).expect("test db");
+        let mut b = MoveAnim::new(&d2, "TEST", true, false, 0).unwrap();
+        let mut xs = Vec::new();
+        let mut gone_at = None;
+        for f in 0..13 {
+            b.tick();
+            match b.sprites().first() {
+                Some(sp) => xs.push(MoveAnim::offset(sp).0),
+                None => {
+                    gone_at.get_or_insert(f);
+                }
+            }
+        }
+        assert_eq!(xs, vec![4, 9, 14, 19, 23, 28, 33, 38, 43, 47]);
+        assert_eq!(gone_at, Some(10), "ten calls up, destroyed on the eleventh");
+        assert_eq!(spawn_end_frame(rolling), 11);
+        // A foe attacker negates args[2] (:552-553): the same 40 px walk runs
+        // the other way, and `SetAnimSpriteInitialXOffset` already flips the
+        // placement toward its target.
+        let mut c = MoveAnim::new(&d, "TEST", false, true, 0).unwrap();
+        let mut foe = Vec::new();
+        for _ in 0..8 {
+            c.tick();
+            foe.push(c.sprites().first().map(|sp| MoveAnim::offset(sp)));
+        }
+        assert_eq!(foe[0].unwrap(), (-5, 0));
+        assert_eq!(foe[7].unwrap(), (-40, 0));
+        // Both scripts pass amplitude 0, so the wave itself is only visible
+        // with a synthetic one: `y2 += Sin(data[7] >> 8, 160)` with the phase
+        // stepping 160 a call — the creation frame's own call consumes phase 0
+        // and leaves data[7] at 160, exactly as the ROM's dump reads.
+        let wave = r#"["createsprite","gSlidingKickSpriteTemplate",1,2,-24,28,40,8,160,160]"#;
+        let text = format!(
+            r#"{{"moves":{{"TEST":{{"id":1,"entry":"E"}}}},"labels":{{"E":[{wave},
+                ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}}}"#
+        );
+        let d3: MoveAnimsDb = serde_json::from_str(&text).expect("test db");
+        let mut e = MoveAnim::new(&d3, "TEST", true, false, 0).unwrap();
+        let mut ys = Vec::new();
+        for _ in 0..8 {
+            e.tick();
+            ys.push(MoveAnim::offset(e.sprites().first().unwrap()).1);
+        }
+        // `(160 * 6) >> 8 = 3`, `(160 * 12) >> 8 = 7`, `(160 * 18) >> 8 = 11`,
+        // `(160 * 25) >> 8 = 15` — the sine table's own quarter steps.
+        assert_eq!(ys, vec![0, 0, 3, 3, 7, 11, 11, 15]);
     }
 
     /// M870 / AnimEndureEnergy (battle_anim_effects_1.c:4812-4840): ENDURE's

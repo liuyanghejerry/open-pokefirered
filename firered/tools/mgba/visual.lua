@@ -611,8 +611,9 @@ end
 -- frame `gAnimScriptActive` drops) but instead of a PNG it appends one TSV row
 -- per *live* sprite per frame — `struct Sprite`'s x/y (+0x20/+0x22), x2/y2
 -- (+0x24/+0x26, the field `AnimTask_ShakeMon`/`ShakeMon2` write),
--- `animCmdIndex` (+0x2B), `data[0..3]` (+0x2E) and the `inUse`/`invisible`
--- bits (+0x3E).  M1017 needs it because the battler sprites' rows are the one
+-- `animCmdIndex` (+0x2B), `data[0..7]` (+0x2E, the whole `s16 data[8]` union
+-- member M1032 reads `AnimSlidingKick`'s sine fields out of) and the
+-- `inUse`/`invisible` bits (+0x3E).  M1017 needs it because the battler sprites' rows are the one
 -- thing a screenshot cannot tell apart from a moved effect sprite: the ROM
 -- writes the shake into `gSprites[..].x2` and the port renders its own
 -- approximation, so the two sides' *numbers*, not just their pixels, have to
@@ -625,11 +626,11 @@ end
 -- with the shake; the other one is noise, and both are written out so the
 -- choice is evidence and not a guess.
 --
--- Row: `frame base slot x y x2 y2 inuse invisible animCmdIndex d0 d1 d2 d3
--- anims affine matrixNum pa pb pc pd` (`base` is the literal address, so one
--- file can carry both; `anims` is the sprite's animation-pointer field, which
--- is a ROM address for the array that really is `gSprites` and noise for the
--- other one).
+-- Row: `frame base slot x y x2 y2 inuse invisible animCmdIndex d0 d1 d2 d3 d4
+-- d5 d6 d7 anims affine matrixNum pa pb pc pd` (`base` is the literal address,
+-- so one file can carry both; `anims` is the sprite's animation-pointer field,
+-- which is a ROM address for the array that really is `gSprites` and noise for
+-- the other one).
 --
 -- The last six columns are the sprite's own OAM rotate/scale state (M1029):
 -- `affine` is `oam.affineMode` (+0x00 bits 8..9 — 3 is `ST_OAM_AFFINE_DOUBLE`,
@@ -667,12 +668,14 @@ local function monprobe_emit(f, frame, base)
       end
       f:write(string.format(
         "%d\t%08X\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%08X" ..
-        "\t%d\t%d\t%d\t%d\t%d\t%d\n",
+        "\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
         frame, base, slot, s16(read16(s + 0x20)), s16(read16(s + 0x22)),
         s16(read16(s + 0x24)), s16(read16(s + 0x26)), flags & 1,
         (flags >> 2) & 1, read8(s + 0x2B), s16(read16(s + 0x2E)),
         s16(read16(s + 0x30)), s16(read16(s + 0x32)), s16(read16(s + 0x34)),
-        read32(s + 0x08), affine, mnum, pa, pb, pc, pd))
+        read32(s + 0x08), affine, mnum, pa, pb, pc, pd,
+        s16(read16(s + 0x36)), s16(read16(s + 0x38)), s16(read16(s + 0x3A)),
+        s16(read16(s + 0x3C))))
     end
   end
 end
@@ -688,7 +691,7 @@ local function monsprites(count_spec, path)
     h = assert(io.open(path, "w"))
     h:write("# frame\tbase\tslot\tx\ty\tx2\ty2\tinuse\tinvisible" ..
             "\tanimCmdIndex\td0\td1\td2\td3\tanims" ..
-            "\taffine\tmatrixNum\tpa\tpb\tpc\tpd\n")
+            "\taffine\tmatrixNum\tpa\tpb\tpc\tpd\td4\td5\td6\td7\n")
     monsprites_files[path] = h
   end
   local n = 0

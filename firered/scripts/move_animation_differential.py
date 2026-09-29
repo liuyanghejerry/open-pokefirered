@@ -849,6 +849,15 @@ def sprite_machine(env, template, argv):
         # spot runs the same countdown (and is not counted).  The creation
         # frame's own chained call is folded in, like the jump kick's.
         return ["count", max(arg(1) - 1, 0)]
+    if template == "gSlidingKickSpriteTemplate":
+        # AnimSlidingKick / `AnimSlidingKick_Step` (battle_anim_fight.c:547-577):
+        # the foot slides *itself* args[2] px over args[3] calls and is destroyed
+        # by the call that finds data[0] empty.  The creation frame carries the
+        # walk's first call (`CreateSpriteAndAnimate` chains one `AnimateSprite`
+        # after the init callback — the ROM's own dump has it at `x2 = 5` with
+        # data[0] already 7 on the frame it is made, M1032 §1), so `args[3] - 1`
+        # calls are left to step.
+        return ["count", max(arg(3) - 1, 0)]
     if template in ("gPoisonPowderParticleSpriteTemplate",
                     "gSleepPowderParticleSpriteTemplate",
                     "gStunSporeParticleSpriteTemplate"):
