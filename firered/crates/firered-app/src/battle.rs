@@ -3801,6 +3801,78 @@ impl Battle {
         self.safari_catch_factor = v;
     }
 
+    /// The attacker's own lunge this frame, `(enemy_dash_x, player_dash_x)`.
+    /// The generic spell is the port's stand-in for moves with no script
+    /// (`M583`); a scripted move's own `gHorizontalLungeSpriteTemplate`
+    /// carries the attacker instead and suppresses it at spawn time.
+    fn debug_dash_offsets(&self) -> (i32, i32) {
+        match self.dash_anim {
+            Some((t, player_attacks)) if t > 0 => {
+                let dist = if t > 6 { (12 - t) * 2 } else { (t - 1) * 2 } as i32;
+                if player_attacks {
+                    (0, -dist)
+                } else {
+                    (dist, 0)
+                }
+            }
+            _ => (0, 0),
+        }
+    }
+
+    /// The victim's hit jitter this frame — the decomp's damage beat, which a
+    /// scripted strike arms and its animation's end starts (M583): the
+    /// healthbox's 2 px alternation, `(enemy_x, player_x, enemy_y, player_y)`.
+    fn debug_hit_offsets(&self) -> (i32, i32, i32, i32) {
+        match self.hit_anim {
+            Some((t, enemy_victim)) if t > 0 => {
+                let off = if t % 2 == 0 { 2 } else { -2 };
+                if enemy_victim {
+                    (off, 0, 0, 0)
+                } else {
+                    (0, off, 0, 0)
+                }
+            }
+            _ => (0, 0, 0, 0),
+        }
+    }
+
+    /// The two battler *sprites*' own offsets for this frame —
+    /// `(enemy_x, enemy_y, player_x, player_y)`, on top of the sprites'
+    /// base centres.  Everything that moves a battler sprite lands here: the
+    /// dash, the hit jitter, the move script's `ShakeMon`/`ShakeMon2`/
+    /// `ShakeMonInPlace` tasks and `TranslateSpriteLinearById`'s Lunge/Dip
+    /// (which is why M1017 could separate them instead of stacking two
+    /// guesses).  The renderer and the debug state both read this function,
+    /// so `battle.anim.off` in a probe *is* what the frame draws.
+    /// The player's dash keeps the sprite path's mirrored sign.
+    pub fn debug_mon_sprite_offsets(&self) -> (i32, i32, i32, i32) {
+        let (enemy_dash_x, player_dash_x) = self.debug_dash_offsets();
+        let (enemy_hit_x, player_hit_x, enemy_hit_y, player_hit_y) =
+            self.debug_hit_offsets();
+        let mut enemy_x = enemy_dash_x + enemy_hit_x;
+        let mut enemy_y = enemy_hit_y;
+        let mut player_x = -player_dash_x + player_hit_x;
+        let mut player_y = player_hit_y;
+        if let Some(ma) = &self.move_anim {
+            let (edx, edy, pdx, pdy) = ma.mon_shake();
+            enemy_x += edx;
+            enemy_y += edy;
+            player_x += pdx;
+            player_y += pdy;
+            // `drawn_...`: a battler sprite's `x2` reaches the screen a frame
+            // after the write — the OAM buffer is built by the next VBlank,
+            // while `gBattle_BG3_X` goes straight into its register, which is
+            // why the ROM's own frames show Earthquake's terrain leading the
+            // battlers by one frame (M881's two oracle frames pin both).
+            let (ldx, ldy, lpdx, lpdy) = ma.drawn_mon_sprite_offsets();
+            enemy_x += ldx;
+            enemy_y += ldy;
+            player_x += lpdx;
+            player_y += lpdy;
+        }
+        (enemy_x, enemy_y, player_x, player_y)
+    }
+
     /// Phase name for scripted captures (BattlePhase is private).
     pub fn debug_ball_phase(&self) -> &'static str {
         match &self.phase {
@@ -16156,54 +16228,20 @@ for is_player in [true, false] {
 
         // Attacker dash: the attacking panel lunges toward the other side
         // for the first half of the animation, then returns.
-        let (enemy_dash_x, player_dash_x) = match self.dash_anim {
-            Some((t, player_attacks)) if t > 0 => {
-                let dist = if t > 6 { (12 - t) * 2 } else { (t - 1) * 2 } as i32;
-                if player_attacks {
-                    (0, -dist)
-                } else {
-                    (dist, 0)
-                }
-            }
-            _ => (0, 0),
-        };
+        let (enemy_dash_x, player_dash_x) = self.debug_dash_offsets();
         // Hit shake: the victim's *healthbox* jitters (2px alternating) —
         // the decomp's damage beat, which a scripted strike arms and its
         // animation's end starts (M583).
-        let (enemy_hit_x, player_hit_x, enemy_hit_y, player_hit_y) = match self.hit_anim {
-            Some((t, enemy_victim)) if t > 0 => {
-                let off = if t % 2 == 0 { 2 } else { -2 };
-                if enemy_victim {
-                    (off, 0, 0, 0)
-                } else {
-                    (0, off, 0, 0)
-                }
-            }
-            _ => (0, 0, 0, 0),
-        };
+        let (enemy_hit_x, player_hit_x, enemy_hit_y, player_hit_y) =
+            self.debug_hit_offsets();
         // Move-script ShakeMon tasks add their own amp (move_anim.rs);
         // Lunge/Dip sprites displace the attacking/anchor mon itself.  Both
         // move the *battler sprite* (decomp `gSprites[gBattlerSpriteIds[..]]
-        // .x2/y2`) — the healthbox only rides the hit shake above.
-        let (mut enemy_shake_x, mut player_shake_x, mut enemy_shake_y, mut player_shake_y) =
-            (enemy_hit_x, player_hit_x, enemy_hit_y, player_hit_y);
-        if let Some(ma) = &self.move_anim {
-            let (edx, edy, pdx, pdy) = ma.mon_shake();
-            enemy_shake_x += edx;
-            enemy_shake_y += edy;
-            player_shake_x += pdx;
-            player_shake_y += pdy;
-            // `drawn_...`: a battler sprite's `x2` reaches the screen a frame
-            // after the write — the OAM buffer is built by the next VBlank,
-            // while `gBattle_BG3_X` goes straight into its register, which is
-            // why the ROM's own frames show Earthquake's terrain leading the
-            // battlers by one frame (M881's two oracle frames pin both).
-            let (ldx, ldy, lpdx, lpdy) = ma.drawn_mon_sprite_offsets();
-            enemy_shake_x += ldx;
-            enemy_shake_y += ldy;
-            player_shake_x += lpdx;
-            player_shake_y += lpdy;
-        }
+        // .x2/y2`) — the healthbox only rides the hit shake above.  The sums
+        // come from one function so a probe reads exactly what is drawn here
+        // (M1017's `battle.anim.off`).
+        let (enemy_sprite_x, enemy_sprite_y, player_sprite_x, player_sprite_y) =
+            self.debug_mon_sprite_offsets();
         // The intro's dark stage, BG half: the backdrop (the terrain above, the
         // send-out's burst) is down and no sprite is up yet, so the wash lands
         // on the BG's pixels alone — which is also what tells the OBJ half
@@ -16337,7 +16375,7 @@ for is_player in [true, false] {
                         continue;
                     }
                     fb.set_pixel(
-                        (sx0 + x + enemy_dash_x + enemy_shake_x) as u32,
+                        (sx0 + x + enemy_sprite_x) as u32,
                         (sy0 + y) as u32,
                         Rgba::new(shadow[i], shadow[i + 1], shadow[i + 2], 255),
                     );
@@ -16372,7 +16410,7 @@ for is_player in [true, false] {
                     let px = &pic.pixels[i..i + 4];
                     if px[3] != 0 {
                         fb.set_pixel(
-                            (px0 + x + enemy_dash_x + enemy_shake_x) as u32,
+                            (px0 + x + enemy_sprite_x) as u32,
                             (py0 + y) as u32,
                             Rgba::new(px[0], px[1], px[2], 255),
                         );
@@ -16431,7 +16469,7 @@ for is_player in [true, false] {
                         let rise = sendout_emergence(t, FOE_BALL_OPEN).unwrap().1;
                         blit_affine_mon(
                             fb,
-                            enemy_ox + 32 + enemy_dash_x + enemy_shake_x,
+                            enemy_ox + 32 + enemy_sprite_x,
                             enemy_oy + 32 + rise,
                             m,
                             front,
@@ -16442,7 +16480,7 @@ for is_player in [true, false] {
                     // formula, which never runs at the same time.
                     None => {
                         let size = ((64.0 * mon_scale) as i32).max(1);
-                        let ex = enemy_ox + (64 - size) / 2 + enemy_dash_x + enemy_shake_x;
+                        let ex = enemy_ox + (64 - size) / 2 + enemy_sprite_x;
                         let ey =
                             enemy_oy + (64 - size) + (64.0 * (1.0 - mon_scale)) as i32;
                         for y in 0..size {
@@ -16600,7 +16638,7 @@ for is_player in [true, false] {
             };
             blit_affine_mon(
                 fb,
-                player_ox + 32 - player_dash_x + player_shake_x,
+                player_ox + 32 + player_sprite_x,
                 player_oy + 32 + rise + player_bob,
                 m,
                 back,
@@ -16614,7 +16652,7 @@ for is_player in [true, false] {
                         let px = &icon[i..i + 4];
                         if px[3] != 0 {
                             fb.set_pixel(
-                                (player_ox + 8 + x - player_dash_x + player_shake_x) as u32,
+                                (player_ox + 8 + x + player_sprite_x) as u32,
                                 (player_oy + y + player_bob) as u32,
                                 Rgba::new(px[0], px[1], px[2], 255),
                             );

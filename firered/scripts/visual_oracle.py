@@ -471,7 +471,8 @@ PC_SELECT_A_PRESSES = 2
 # (`Std_MsgboxDefault`: `message` + `waitmessage` + `waitbuttonpress`).  One
 # press deep, so its ROM drive is the walk (with the pose wait) and a single A.
 PC_BOOT_SCENE = "pc_boot_message"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_pause", "intro_handoff", "intro_nidoran", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_throw", "battle_turn", "battle_oak_page", "battle_transition", "battle_transition_trainer", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_scroll", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "field_sign", "field_furniture", "intro_oak", "intro_pikachu", "intro_gender", "intro_typing", "intro_pause", "intro_handoff", "intro_nidoran", "intro_guide_handoff", "intro_guide_turn", "battle_intro", "battle_typing", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "battle_throw", "battle_turn", "battle_oak_page", "battle_transition", "battle_transition_trainer", "battle_move_anim", "battle_move_anim_growl", "battle_move_anim_sting",
+        "battle_move_anim_pound", "battle_move_anim_watergun", "battle_move_anim_jumpkick", "battle_move_anim_stringshot", "battle_move_anim_earthquake", "battle_move_anim_earthquake_terrain", "battle_move_anim_fissure", "battle_use_potion", "menu_start", "option_menu", "option_menu_fade", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_moves_twoword", "summary_flip", "double_battle", PC_ITEM_SCENE, PC_STORAGE_SCENE, PC_STORAGE_EMPTY_SCENE, PC_BOOT_SCENE, PC_SELECT_SCENE, PC_MENU_SCENE, PC_MENU_DEPOSIT_SCENE, "field_dialogue", "field_typing", "field_box", "field_page", "field_scroll", "field_typing_nl", "starter_yesno", "map_banner", "pokecenter", "trainer_card", "pokedex_toc", "pokedex_list", "pokedex_mon",
          "pokedex_area", "pokedex_atoz", "pokedex_habitat", "save_prompt", "naming_screen",
          "evolution", "field_grass", "field_bump", "field_npc_rank"]
 # M867's Water Gun scene: the message chain it used to be held back by is in
@@ -1111,6 +1112,27 @@ MOVE_ANIM3_LABEL = "Move_POISON_STING"
 MOVE_ANIM3_FRAME = 19
 MOVE_ANIM3_PRESS_OFFSET = 133
 MOVE_ANIM3_MOVES = ["POISON_STING", "GROWL"]
+# M1017's POUND: the *shake* family's own scene — `AnimTask_ShakeMon`, the
+# half wave (0/+amp, src/battle_anim_mon_movement.c:94-137), which the port
+# used to draw as an `on/off` amplitude with the wrong phase (docs/regression
+# -m1017 §1/§2).  The frame pinned here is the animation's own frame 7, the
+# second stretch of the third write: the ROM carries `x2 = +3` there (its
+# `gSprites[]` dump, and its own picture at frame 8 — the sweep's alignment),
+# and so does the port.  The whole comparable window (port frames 0..13) is
+# 0 px in M1017's sweep (`/tmp/m1017/sweep_shake/report.json`); the one frame
+# past it is the hit splat's own one-frame phase, which is *not* this scene's
+# subject — the port's animation stops a frame before the ROM's there, so this
+# scene stays a single-frame pin rather than a `SEQUENCE_EXACT_SCENES` window.
+MOVE_ANIM10_SCENE = "battle_move_anim_pound"
+MOVE_ANIM10_LABEL = "Move_POUND"
+MOVE_ANIM10_FRAME = 7
+# Measured with `tools/mgba/visual.lua`'s `waitanim` on the same drive the
+# other move scenes use (and the same state): POUND's message is five letters
+# shorter than POISON STING's, and its animation starts 103 frames after the
+# press begins (POISON STING's 133 and WATER GUN's 119 come out of the same
+# measurement — docs/regression-m1017 §2.2).
+MOVE_ANIM10_PRESS_OFFSET = 103
+MOVE_ANIM10_MOVES = ["POUND", "GROWL"]
 # M866's Water Gun: the move's own droplet (`gWaterGunDropletSpriteTemplate`)
 # is the first sprite the port draws through a real `affineAnims` table — the
 # shared `gAffineAnims_Droplet`, `FRAME(-0x10, +0x10, 0, 6)` /
@@ -2705,6 +2727,22 @@ def rom_use_potion_scene_lines(state, png):
         "hold A 4",                       # the pick (the mon's own row)
         "wait 60",                        # the crawl (1 HP a frame) + typing
         f"wait {MOVE_ITEM_SETTLE}",
+        "shot " + str(png),
+    ]
+
+
+def rom_move_anim_pound_scene_lines(state, png, anim_frame):
+    """M1017's POUND frame: the move-list drive with the party's first move
+    patched to POUND (`set_move 0 1 35` — the ROM savestate's Charmander knows
+    SCRATCH/GROWL only, the same fixture Poison Sting's scene uses), then the A
+    that picks it and the wait that lands on the animation's own frame
+    `anim_frame` (its start is 103 frames after the press begins — M1017 §2.2)."""
+    lines = rom_moves_scene_lines(state, png, png)[:-4]
+    # The patch goes after the state load and before the battle starts, like
+    # the other move scenes' fixtures.
+    return lines[:1] + ["set_move 0 1 35"] + lines[1:] + [
+        "hold A 4",                  # pick the first move (POUND)
+        f"wait {MOVE_ANIM10_PRESS_OFFSET + anim_frame}",
         "shot " + str(png),
     ]
 
@@ -4319,6 +4357,10 @@ def rom_scene(work, shots, scene, mgba):
         run_rom_script(work, rom_move_anim_growl_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
             MOVE_ANIM2_FRAME), f"rom_{scene}", mgba)
+    elif scene == "battle_move_anim_pound":
+        run_rom_script(work, rom_move_anim_pound_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", png,
+            MOVE_ANIM10_FRAME), f"rom_{scene}", mgba)
     elif scene == "battle_use_potion":
         run_rom_script(work, rom_use_potion_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png), f"rom_{scene}", mgba)
@@ -7281,6 +7323,32 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             pngs["battle_move_anim_growl"] = png
         finally:
             g2.close()
+    if "battle_move_anim_pound" in scenes:
+        # M1017's POUND frame, on its own fresh battle like the other move
+        # scenes: the starter is handed POUND in slot 1 (the ROM-side twin is
+        # the `set_move` fixture) and the capture is the animation's own frame
+        # 7, the shake's third write.
+        g10 = Game()
+        try:
+            rust_enter_rival_battle(g10, shots, pngs, False, moves=MOVE_ANIM10_MOVES)
+            g10.tap("a")         # FIGHT
+            g10.step(81)         # the ROM's own 94-frame list gap
+            g10.tap("a")         # the list's first entry (POUND)
+            for _ in range(600):
+                st = g10.st()
+                anim = (st.get("battle") or {}).get("anim")
+                if anim and anim["frame"] >= MOVE_ANIM10_FRAME:
+                    break
+                g10.step(1)
+            else:
+                raise AssertionError(
+                    "battle_move_anim_pound: never reached "
+                    f"{MOVE_ANIM10_LABEL} frame {MOVE_ANIM10_FRAME}")
+            png = shots / "ours_battle_move_anim_pound.png"
+            g10.cmd(cmd="capture_frame", path=str(png))
+            pngs["battle_move_anim_pound"] = png
+        finally:
+            g10.close()
     if "battle_move_anim_sting" in scenes:
         # M857's Poison Sting frame, on its own fresh battle like GROWL's: the
         # starter is handed POISON STING in slot 1 (the ROM-side twin is the

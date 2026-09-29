@@ -55,6 +55,8 @@ MILESTONES = [
     ("m12_bill_ticket", "Nugget Bridge + BILL's Sea Cottage: the S.S. TICKET"),
     ("m13_captain_hm01", "Route 5's Underground Path, Vermilion, the S.S. ANNE: HM01"),
     ("m14_thunder_badge", "Vermilion Gym: LT. SURGE beaten, the Thunder Badge + TM34"),
+    ("m15_rock_tunnel", "Route 9's ledges + Rock Tunnel crossed: Lavender Town"),
+    ("m16_rainbow_badge", "Route 8's Underground Path: Celadon Gym, ERIKA, the Rainbow Badge + TM19"),
 ]
 
 
@@ -549,9 +551,17 @@ def fight(g, move=None, max_iters=900, item=None, floor=0.45, moves=None):
     under `floor` of its bar and the item is still in the bag.
     Post-battle text boxes are paged out the same way."""
     turn = 0
+    # The faint mark `nav_to` keeps: a party that faints *inside* the battle
+    # (not on the walk) still has to hand the caller a Whiteout — the wake-up
+    # warp lands the player at a Center, and a caller that read that as "the
+    # battle is over" walked on from a Centre's floor (m16's gym met ERIKA at
+    # 8/108 HP and then lost the ladder's own signal).
+    mark = g.whiteouts
     retry = 0
     for _ in range(max_iters):
         st = g.st()
+        if g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
         mode = st["mode"]
         if mode in ("battle", "dbattle"):
             b = st.get("battle") or {}
@@ -1482,10 +1492,13 @@ def cerulean_center(g):
     leave_center(g)
 
 
-def cerulean_mart(g, potions=4, balls=2):
+def cerulean_mart(g, potions=4, balls=2, repels=0, antidotes=0):
     """The Cerulean mart (door (29,28)): potions and a couple of balls over
     the counter. Its clerk stands behind the counter at (2,3) like Pewter's,
-    so the aisle tile is (2,5) and M590's MB_COUNTER rule answers."""
+    so the aisle tile is (2,5) and M590's MB_COUNTER rule answers. `repels`
+    are the shelf's own REPELs (the harbour's mart does not sell them, the
+    cave country does): m15 buys them for Rock Tunnel, the way the m09 leg
+    bought Pewter's before Mt Moon."""
     to_cerulean(g)
     g.nav_to(29, 29, tries=160)
     g.face("up")
@@ -1499,6 +1512,17 @@ def cerulean_mart(g, potions=4, balls=2):
     g.step(8)
     g.wait("shop_open", 600)
     money = g.st()["money"]
+    # The cave's kit first: its two items are the ones a short purse must not
+    # skip (the m15 run reached this counter with ~2.5k and bought ten plain
+    # POTIONs, leaving nothing for the REPEL the tunnel wants).
+    n = min(repels, money // item_price("REPEL"))
+    if n:
+        g.shop_buy("REPEL", n)
+        money -= n * item_price("REPEL")
+    n = min(antidotes, money // item_price("ANTIDOTE"))
+    if n:
+        g.shop_buy("ANTIDOTE", n)
+        money -= n * item_price("ANTIDOTE")
     n = min(potions, money // item_price("POTION"))
     if n:
         g.shop_buy("POTION", n)
@@ -2517,14 +2541,16 @@ def leave_ss_anne(g, item=GYM_POTION):
     raise AssertionError(f"still aboard the S.S. ANNE: {g.pos()}")
 
 
-def vermilion_mart(g, potions=4, balls=0):
+def vermilion_mart(g, potions=4, balls=0, repels=0, antidotes=0):
     """Vermilion's own counter ((29,17) on the city map): in the door, up to
     the clerk, `potions` (and whatever balls the purse affords), back out. The
     same errand `buy_potions` runs in Pewter, on the same generic mart layout
     (clerk (2,3), the aisle under the counter at (2,5)) — but this is the
     harbour's *later* stock: its shelf is POKE_BALL / SUPER_POTION / ANTIDOTE /
     PARALYZE_HEAL / AWAKENING / ICE_HEAL / REPEL, so the gym run's potions are
-    SUPER_POTIONs (a plain POTION is not sold here at all)."""
+    SUPER_POTIONs (a plain POTION is not sold here at all). `repels` are the
+    shelf's own REPELs: m15 stocks the road and the cave kit here, the last
+    town with a shelf before Route 9."""
     g.nav_to(29, 18, tries=300)
     g.face("up")
     g.d.press("up")
@@ -2536,9 +2562,21 @@ def vermilion_mart(g, potions=4, balls=0):
     g.d.press("a")
     g.step(8)
     g.wait("shop_open", 600)
-    if potions:
-        g.shop_buy("SUPER_POTION", potions)
     money = g.st()["money"]
+    # the cave kit first, the bottles with what is left (a short purse must not
+    # leave the tunnel without a REPEL)
+    n = min(repels, money // item_price("REPEL"))
+    if n:
+        g.shop_buy("REPEL", n)
+        money -= n * item_price("REPEL")
+    n = min(antidotes, money // item_price("ANTIDOTE"))
+    if n:
+        g.shop_buy("ANTIDOTE", n)
+        money -= n * item_price("ANTIDOTE")
+    n = min(potions, money // item_price("SUPER_POTION"))
+    if n:
+        g.shop_buy("SUPER_POTION", n)
+        money -= n * item_price("SUPER_POTION")
     n = min(balls, money // item_price("POKE_BALL"))
     if n:
         g.shop_buy("POKE_BALL", n)
@@ -2777,6 +2815,1200 @@ def m14_thunder_badge(g, ev):
     ev("m14", st)
 
 
+# ── m15 / m16: the road to Celadon ──────────────────────────────────────
+#
+# Three badges open the east. Cerulean's east edge walks onto Route 9, Route
+# 9's ledge country drops onto Route 10, Route 10's two cave doors bracket
+# Rock Tunnel (1F <-> B1F <-> 1F through four ladder pairs), and its south
+# mouth lands on Lavender Town. That is the only road to Celadon: Saffron's
+# four gates are shut until the tea, so the west way in is Route 7's own
+# Underground Path (Lavender -> Route 8 -> tunnel -> Route 7 -> Celadon).
+#
+# Route 9 is drawn in ledge-connected pieces: `debug_map_snapshot` marks the
+# ledges 'l' (M590) and the ROM's ledge rule is one-way — stand on the tile
+# *above* the MB_JUMP_SOUTH, press down, land two tiles lower. The driver's
+# BFS cannot see that edge, so the two hops below are walked by hand; both
+# endpoints come off the decomp layout (`assets/maps/Route9/map.bin`: the
+# ledge rows are 11 and 4): (11,10)->(11,12) leaves the city's own pocket,
+# (64,3)->(64,5) drops into the east block that holds the Route 10 seam.
+ROUTE9_HOPS = (((11, 10), (11, 12)), ((64, 3), (64, 5)))
+
+# The road's own bottle. Both shelves this leg passes — the harbour's and
+# Lavender's — sell SUPER_POTION and REPEL (Cerulean's adds the cheap POTION);
+# the tunnel's L15-17 wilds and the road's grass are what the repels answer.
+ROAD_POTION = "SUPER_POTION"
+
+
+def reachable(g, goal, npcs=False):
+    """Whether the driver's own BFS can walk to `goal` from where the player
+    stands. The cave's halves are ladder-connected, so a "no path" here means
+    the ladder is the next move — not that the goal tile is wrong. `npcs` adds
+    the bodies the walkability grid cannot see (the cut trees are objects, not
+    metatiles), which is how a "can I get there without felling this" question
+    is asked."""
+    try:
+        blocked = {(n["x"], n["y"]) for n in g.d.npcs()} if npcs else set()
+        g.bfs(g.grid(), g.pos()[1:], goal, True, blocked=blocked)
+        return True
+    except AssertionError:
+        return False
+
+
+def cut_if_blocking(g, tree, goal, item=ROAD_POTION):
+    """Fell the map's own tree when it is the only floor between the player and
+    `goal` — a player in that pocket does exactly this, and the tree's temporary
+    flag means it is back on every map load, so the check rides each walk."""
+    if g.npc_at(*tree) is None or reachable(g, goal, npcs=True):
+        return False
+    print(f"  [road] the {tree} tree is the only way to {goal} — cutting it",
+          flush=True)
+    cut_tree(g, tree, item=item)
+    return True
+
+
+def hop_ledge(g, launch, land, item=ROAD_POTION):
+    """Jump a south-facing ledge the way a player does: stand on the launch
+    tile (the tile above the `MB_JUMP_SOUTH`), face down, hold down, and prove
+    the landing. The jump carries two tiles and the ledge tile itself is never
+    walked; a wild encounter can fire on the landing tile, so the loop plays
+    it and re-reads where the player stands."""
+    for _ in range(6):
+        if g.in_battle_chain():
+            g.battle_loop(item=item, max_iters=6000)
+            continue
+        st = g.st()
+        if (st["x"], st["y"]) == tuple(land):
+            return st
+        if st["mode"] == "dialog":
+            g.interact()
+            continue
+        walk(g, *launch, tries=400, item=item)
+        g.face("down")
+        g.d.press("down")
+        g.step(36)
+        g.wait("control_ready", 600, must=False)
+    raise AssertionError(
+        f"the ledge from {launch} never landed at {land}: {g.pos()}")
+
+
+def take_door(g, approach, direction, expect_map, item=ROAD_POTION, tries=4):
+    """Step onto a door/standing-warp tile the way the map has it: walk to the
+    approach tile, face the mouth, press, wait the fade out, and let the map
+    change be the proof. Idempotent, so a whiteout ladder can call it again."""
+    for _ in range(tries):
+        if g.st()["map"] == expect_map:
+            return step_off_warp(g)
+        if g.in_battle_chain():
+            g.battle_loop(item=item, max_iters=6000)
+            continue
+        st = g.st()
+        if st["mode"] == "dialog":
+            g.interact()
+            continue
+        # the approach is a real walk through the room: its trainers are the
+        # cave's own, and they are fought with the leg's move pick (`walk`)
+        walk(g, *approach, tries=500, item=item)
+        g.face(direction)
+        g.d.press(direction)
+        g.step(24)
+        g.wait("control_ready", 600, must=False)
+    require(g.st()["map"] == expect_map,
+            f"the {approach} mouth never reached {expect_map}: {g.pos()}")
+    return g.st()
+
+
+def take_item_ball(g, x, y, approach="up", item=ROAD_POTION):
+    """Pick up the ball at (x, y): stand on the `approach` side, face it, press
+    A, and page the ROM's own `finditem` scene out (`Std_FindItem` ->
+    `EventScript_PickUpItem`, M745). The fanfare between the presses is a
+    *delay*, not a box, so the loop idles; the caller checks the bag/flag."""
+    dx, dy = {"up": (0, 1), "down": (0, -1)}[approach]
+    walk(g, x + dx, y + dy, tries=500, item=item)
+    g.face(approach)
+    g.d.press("a")
+    g.step(8)
+    for _ in range(240):
+        st = g.st()
+        if st["mode"] == "dialog":
+            g.interact()
+            continue
+        if st["mode"] == "overworld" and not st.get("script") and not st.get("locked"):
+            return st
+        g.step(4)
+    raise AssertionError(f"the ball at ({x},{y}) never finished: {g.pos()}")
+
+
+def spray_repel(g):
+    """Spray when the bag has one and none is running. The port (like the ROM,
+    `FieldUseFunc_Repel`) refuses a second one while the counter is up and does
+    not consume it — M1010's m09 lesson; the state's `repel` is the counter.
+
+    The bag-page walk is retried: it reads the page while a scene is still
+    settling now and then (the M1009 §5.3 transient — here the page listed only
+    the first two item rows), and a repel is never worth failing a leg over. A
+    spray that cannot land is reported and the walk goes on."""
+    st = g.st()
+    if not (g.bag_count("REPEL") > 0 and not g.in_battle_chain() and not st.get("repel")):
+        return
+    print(f"  [road] repel up at {g.pos()} (bag {st['bag'][-4:]})", flush=True)
+    for attempt in range(3):
+        try:
+            g.field_use_item("REPEL")
+            return
+        except Whiteout:
+            raise
+        except AssertionError as e:
+            g.step(12)
+            st = g.st()
+            if attempt == 2:
+                print(f"  [road] the repel did not go on ({e}) — "
+                      f"bag {st['bag']} repel {st.get('repel')} — walking on",
+                      flush=True)
+
+
+def step_off_warp(g, budget=60):
+    """Doors put the player down on the door tile itself (the harbour gym's
+    landing is Vermilion's (14,25)) and the door's own walk-out briefly reads
+    as a tile *inside* the building's wall (14,23). The walkability grid calls
+    both walls, so a `nav_to` planned from there reports "no path" with a '#'ed
+    start. This waits the animation out and, if the player is still standing on
+    the door, presses off it in the first direction the map accepts — what the
+    ROM's door animation does for the eye."""
+    for _ in range(budget):
+        st = g.st()
+        if st["mode"] == "dialog":
+            g.interact()
+            continue
+        if st["mode"] == "menu":
+            g.d.press("b")
+            g.step(6)
+            continue
+        grid = g.grid()
+        here = (0 <= st["x"] < grid["w"] and 0 <= st["y"] < grid["h"]
+                and grid["grid"][st["y"]][st["x"]] not in "#lwa~")
+        if here and not st.get("warp"):
+            return st
+        if st.get("warp"):
+            g.step(6)
+            continue
+        for direction in ("down", "up", "left", "right"):
+            dx, dy = {"up": (0, -1), "down": (0, 1), "left": (-1, 0),
+                      "right": (1, 0)}[direction]
+            nx, ny = st["x"] + dx, st["y"] + dy
+            if not (0 <= nx < grid["w"] and 0 <= ny < grid["h"]):
+                continue
+            if grid["grid"][ny][nx] in "#lwa~":
+                continue
+            g.face(direction)
+            g.d.press(direction)
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+            break
+        else:
+            g.step(8)
+    return g.st()
+
+
+def leave_vermilion_gym(g, item=GYM_POTION):
+    """m14 leaves the player on the gym floor. The room's own exit row
+    ((5,19), a standing warp) hands them back to the harbour city — on the
+    door tile, inside the gym's own pocket of Vermilion. That pocket is sealed
+    by the very (19,24) tree m14 felled before every attempt: its flag is
+    `FLAG_TEMP_12`, and the map load this exit just did has grown it back
+    (`ClearTempFieldEventData`). The walk out therefore ends with the tree's
+    own second felling — the same step m14's ladder repeated, one leg later."""
+    for _ in range(8):
+        m = g.st()["map"]
+        if m == "VermilionCity":
+            step_off_warp(g)
+            if g.npc_at(*VERMILION_TREE) is not None:
+                cut_tree(g, VERMILION_TREE, item=item)
+            return g.st()
+        if m == "VermilionCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "VermilionCity_Gym":
+            g.nav_to(5, 18, tries=300, item=item)
+            g.face("down")
+            g.d.press("down")
+            g.step(20)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise AssertionError(f"m15 cannot leave the gym from {g.pos()}")
+    raise AssertionError(f"still on the gym floor: {g.pos()}")
+
+
+def vermilion_to_route6(g, item=ROAD_POTION):
+    """The harbour city's north lane ((22,0..6)) onto Route 6's south edge.
+    m13 walked the seam the other way (`cross(..., (12,38), "down",
+    "VermilionCity")`), so the landing here is Route 6 (12,39)."""
+    for _ in range(8):
+        m = g.st()["map"]
+        if m == "Route6":
+            return g.st()
+        if m == "VermilionCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "VermilionCity":
+            walk(g, 22, 2, tries=500, item=item)
+            for _ in range(3):
+                if g.st()["map"] != "VermilionCity":
+                    break
+                g.face("up")
+                g.d.press("up")
+                g.step(24)
+                g.wait("control_ready", 600, must=False)
+        else:
+            raise AssertionError(f"m15 cannot reach Route 6 from {g.pos()}")
+    require(g.st()["map"] == "Route6", f"Route 6 never came: {g.pos()}")
+    return g.st()
+
+
+def road_underground_north(g, item=ROAD_POTION):
+    """Route 6 -> the Underground Path -> Route 5: the south entrance's door
+    (19,13), its stairwalk down to the tunnel's own (3,60), the corridor north
+    to the (4,3) mouth, and out of the north entrance's (6,8) door onto
+    Route 5 (31,32). Every branch is idempotent."""
+    for _ in range(10):
+        m = g.st()["map"]
+        if m == "Route5":
+            return g.st()
+        if m == "Route6":
+            take_door(g, (19, 14), "up", "UndergroundPath_SouthEntrance",
+                      item=item)
+        elif m == "UndergroundPath_SouthEntrance":
+            take_door(g, (7, 5), "up", "UndergroundPath_NorthSouthTunnel",
+                      item=item)
+        elif m == "UndergroundPath_NorthSouthTunnel":
+            take_door(g, (4, 4), "up", "UndergroundPath_NorthEntrance",
+                      item=item)
+        elif m == "UndergroundPath_NorthEntrance":
+            take_door(g, (6, 7), "down", "Route5", item=item)
+        else:
+            raise AssertionError(f"m15 cannot cross the Path from {g.pos()}")
+    raise AssertionError(f"the Underground Path never opened: {g.pos()}")
+
+
+def cerulean_clear_tree(g, item=ROAD_POTION):
+    """Cerulean's own (26,32) tree is the only ground link between the city's
+    north half (the Center, the mart, Route 4) and its south strip (Route 5's
+    yard, the x39,40 fence lane and Route 9): the BFS between them is exactly
+    that one tile (m13's `m13_cerulean_south_lane` walked around it through the
+    burgled house's hole, which is why its legs never felled it). The flag is
+    `FLAG_TEMP_13`, so a map reload — the whiteout's trip to a Center and back
+    — grows it again: the cut belongs to the walk, not to the leg's setup."""
+    if g.npc_at(26, 32) is not None:
+        cut_tree(g, (26, 32), item=item)
+
+
+def route5_to_cerulean(g, item=ROAD_POTION):
+    """Route 5 north into Cerulean: the door (31,31) puts the player down at
+    (31,32), the east lane (x29..32) climbs to the seam, and the city side is
+    the *yard's* own row 39 (the fence lanes the burgled house's hole drops
+    into). The walk into the city's north half then crosses the (26,32) tree —
+    see `cerulean_clear_tree`."""
+    for _ in range(8):
+        m = g.st()["map"]
+        if m == "CeruleanCity":
+            cerulean_clear_tree(g, item)
+            return g.st()
+        if m == "CeruleanCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "Route5":
+            walk(g, 31, 1, tries=800, item=item)
+            for _ in range(3):
+                if g.st()["map"] != "Route5":
+                    break
+                g.face("up")
+                g.d.press("up")
+                g.step(24)
+                g.wait("control_ready", 600, must=False)
+        else:
+            raise AssertionError(f"m15 cannot reach Cerulean from {g.pos()}")
+    require(g.st()["map"] == "CeruleanCity", f"Cerulean never came: {g.pos()}")
+    return g.st()
+
+
+def cerulean_to_route9(g, item=ROAD_POTION):
+    """Cerulean's east edge onto Route 9: the yard's south strip (rows 33/34)
+    east to the x39,40 fence lane, up to rows 18/19, east to (47,19) and one
+    step right onto Route 9's (0,9) (M18's seam: Cerulean (47,16) <-> Route 9
+    (0,6), offset 10 — row 19 is the one the city's own component reaches).
+    The (26,32) tree is cut first: it is the city's only north-south ground
+    link and the road to the fence lane crosses it."""
+    for _ in range(8):
+        m = g.st()["map"]
+        if m == "Route9":
+            return g.st()
+        if m == "CeruleanCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "CeruleanCity":
+            cerulean_clear_tree(g, item)
+            walk(g, 47, 19, tries=900, item=item)
+            for _ in range(3):
+                if g.st()["map"] != "CeruleanCity":
+                    break
+                g.face("right")
+                g.d.press("right")
+                g.step(24)
+                g.wait("control_ready", 600, must=False)
+        else:
+            raise AssertionError(f"m15 cannot reach Route 9 from {g.pos()}")
+    require(g.st()["map"] == "Route9", f"Route 9 never came: {g.pos()}")
+    return g.st()
+
+
+def route9_cross(g, item=ROAD_POTION, tries=40):
+    """Route 9 west to east, the way a player walks it: the city's pocket, the
+    (11,11) ledge down onto the road, the long road east under the ledge bank,
+    up the x50..52 stair, over the crown (rows 1..3), the (64,4) ledge down
+    into the east block, and that block's own edge onto Route 10 (0,9)."""
+    for _ in range(tries):
+        st = g.st()
+        if st["map"] == "Route10":
+            return st
+        require(st["map"] == "Route9", f"m15 is not on Route 9: {g.pos()}")
+        x, y = st["x"], st["y"]
+        if (x, y) == (71, 9):
+            for _ in range(3):          # the seam is walked, not warped
+                if g.st()["map"] != "Route9":
+                    break
+                g.face("right")
+                g.d.press("right")
+                g.step(24)
+                g.wait("control_ready", 600, must=False)
+            continue
+        if reachable(g, ROUTE9_HOPS[1][0]):
+            # the crown (or the road under it) is ours: climb, then drop
+            # through the second ledge into the east block
+            walk(g, *ROUTE9_HOPS[1][0], tries=1600, item=item)
+            hop_ledge(g, *ROUTE9_HOPS[1], item=item)
+        elif x >= 58:
+            # already past the second ledge: the east edge is the only walk
+            walk(g, 71, 9, tries=600, item=item)
+        else:
+            # the city's pocket: the first ledge is what the road needs
+            hop_ledge(g, *ROUTE9_HOPS[0], item=item)
+    raise AssertionError(f"Route 9 never crossed: {g.pos()}")
+
+
+def route10_north_to_tunnel(g, item=ROAD_POTION):
+    """Route 10's north half to the cave door: the road (rows 8..11) south to
+    the tile under the mouth (8,20), then one step up onto (8,19)."""
+    for _ in range(8):
+        m = g.st()["map"]
+        if m == "RockTunnel_1F":
+            return g.st()
+        if m == "Route10_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "Route10":
+            take_door(g, (8, 20), "up", "RockTunnel_1F", item=item)
+        else:
+            raise AssertionError(f"m15 cannot reach the tunnel from {g.pos()}")
+    raise AssertionError(f"the cave door never opened: {g.pos()}")
+
+
+def route10_south_to_lavender(g, item=ROAD_POTION):
+    """Route 10's south half down to the town: rows 57..79 to the bottom edge
+    (10,79), then the seam's own step down onto Lavender (10,0) (M18's
+    `route9_10_lavender_chain` measured the landing)."""
+    for _ in range(8):
+        m = g.st()["map"]
+        if m == "LavenderTown":
+            return g.st()
+        if m == "Route10_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "Route10":
+            walk(g, 10, 79, tries=1600, item=item)
+            for _ in range(3):
+                if g.st()["map"] != "Route10":
+                    break
+                g.face("down")
+                g.d.press("down")
+                g.step(24)
+                g.wait("control_ready", 600, must=False)
+        else:
+            raise AssertionError(f"m15 cannot reach Lavender from {g.pos()}")
+    require(g.st()["map"] == "LavenderTown",
+            f"Lavender Town never came: {g.pos()}")
+    return g.st()
+
+
+def rock_tunnel_cross(g, item=ROAD_POTION, tries=60):
+    """Rock Tunnel, the retail way through: 1F's north ladder (17,2) -> the
+    cave's own REPEL ball at (37,5) (one of the three item balls the map
+    carries) -> the (45,2) ladder down -> B1F (38,28) -> the (33,3) ladder up
+    -> 1F (4,2) -> the (20,13) ladder down -> B1F (27,12) -> the (2,3) ladder
+    up -> 1F (45,21) -> the (18,37) mouth out onto Route 10 (8,57).
+
+    The cave is `requires_flash` in its own header; a player who skipped the
+    Route 2 aide's HM05 walks it dark, and the port draws exactly that (no
+    gameplay gate rides on FLASH). The ladders are `MB_LADDER` (0x61) standing
+    warps, so stepping onto them from any side fires; the three 1F halves are
+    separate components, which is what `reachable` reads to pick the next
+    ladder."""
+    for _ in range(tries):
+        st = g.st()
+        m = st["map"]
+        if m == "Route10":
+            return st
+        require(m in ("RockTunnel_1F", "RockTunnel_B1F"),
+                f"m15 is not in the cave: {g.pos()}")
+        if m == "RockTunnel_1F":
+            if "FLAG_HIDE_ROCK_TUNNEL_1F_REPEL" not in st["flags"]:
+                # the ball rides the first corridor (row 5): a player picks it
+                # up on the way through and sprays it for the crossing
+                take_item_ball(g, 37, 5, item=item)
+                require(g.bag_count("REPEL") >= 1,
+                        f"the cave's REPEL never reached the bag: {g.st()['bag']}")
+                continue
+            spray_repel(g)
+            if reachable(g, (45, 3)):
+                take_door(g, (45, 3), "up", "RockTunnel_B1F", item=item)
+            elif reachable(g, (20, 14)):
+                take_door(g, (20, 14), "up", "RockTunnel_B1F", item=item)
+            else:
+                take_door(g, (18, 36), "down", "Route10", item=item)
+        else:                            # RockTunnel_B1F
+            spray_repel(g)
+            if reachable(g, (33, 4)):
+                take_door(g, (33, 4), "up", "RockTunnel_1F", item=item)
+            else:
+                take_door(g, (2, 4), "up", "RockTunnel_1F", item=item)
+    raise AssertionError(f"Rock Tunnel never crossed: {g.pos()}")
+
+
+def sight_tiles(g):
+    """The tiles the trainers' own sight lines cover. The debug `npcs` rows
+    carry each one's `facing` and `sight` range (`TRAINER_TYPE_NONE` bodies
+    report 0), so the driver can step around the cone the way a player does on
+    a route they are only passing through. Obstruction is not modelled (the ROM
+    checks line of sight against the map): the cone here is the full corridor,
+    so the walk may take the long way — never the wrong way."""
+    out = set()
+    for n in g.d.npcs():
+        sight = n.get("sight") or 0
+        if not sight:
+            continue
+        facing = n.get("facing")
+        if facing not in ("up", "down", "left", "right"):
+            continue
+        dx, dy = {"up": (0, -1), "down": (0, 1), "left": (-1, 0),
+                  "right": (1, 0)}[facing]
+        for i in range(1, int(sight) + 1):
+            out.add((n["x"] + dx * i, n["y"] + dy * i))
+    return out
+
+
+_DEX_TABLES = None
+
+
+def dex_tables():
+    """`assets/pokedex.json`'s species/moves tables and `typechart.json` — the
+    cartridge's own numbers, read once per process."""
+    global _DEX_TABLES
+    if _DEX_TABLES is None:
+        db = json.loads((ROOT / "assets" / "pokedex.json").read_text())
+        chart = json.loads((ROOT / "assets" / "typechart.json").read_text())
+        _DEX_TABLES = {
+            "species": {s["name"]: s for s in db["species"]},
+            "moves": {m["name"]: m for m in db["moves"]},
+            "chart": {(a, d): v for a, d, v in chart},
+        }
+    return _DEX_TABLES
+
+
+def best_move(g, foe):
+    """The strongest of the lead's moves against `foe`, off the cartridge's own
+    tables: power × the type chart (with STAB when the move shares the lead's
+    type) × accuracy. A player picks their answer to the mon in front; the
+    driver's mash-A default is slot 0 — SCRATCH — which is what turned Route 9's
+    four-mon parties into ~60 HP apiece. Returns None when the foe is unknown
+    (the caller falls back to the default pick)."""
+    t = dex_tables()
+    lead = g.st()["party"][0]
+    f = t["species"].get(foe or "") if foe else None
+    if not f:
+        return None
+    best, score = None, -1
+    for name in lead["moves"]:
+        m = t["moves"].get(name)
+        if not m or not m.get("power"):
+            continue
+        mult = 10
+        for defend in f["types"]:
+            mult = mult * t["chart"].get((m["move_type"], defend), 10) // 10
+        if m["move_type"] in t["species"].get(lead["sp"], {}).get("types", []):
+            mult = mult * 15 // 10            # STAB
+        value = m["power"] * mult * m.get("accuracy", 100)
+        if value > score:
+            best, score = name, value
+    return best
+
+
+def road_battle(g, item=None, floor=0.6, max_iters=8000):
+    """Play a road battle the way a player does: every turn take the lead's
+    best answer to the mon in front (`best_move`), and drink when the bar drops
+    under `floor`. `fight()` takes a *script* of picks and cannot follow a
+    four-mon trainer party; this re-asks the tables each turn."""
+    # The faint mark `nav_to` keeps: a party that faints *inside* the battle
+    # (not on the walk) still has to hand the caller a Whiteout — the wake-up
+    # warp lands the player at a Center, and a walk that read that as "the hop
+    # is over" went on to plan (33,4) from a Centre's floor and die on
+    # `take_door`'s require.
+    mark = g.whiteouts
+    retry = 0
+    fought = False
+    for _ in range(max_iters):
+        st = g.st()
+        if g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        mode = st["mode"]
+        if mode in ("battle", "dbattle"):
+            fought = True
+            b = st.get("battle") or {}
+            phase = b.get("phase")
+            if phase == "nickname_ask":
+                # `trygivecaughtmonnick` (M817): row 0 is YES, step to NO
+                g.d.press("down")
+                g.step(4)
+                g.d.press("a")
+                g.step(4)
+                continue
+            if phase != "moves":
+                retry = 0
+            if (item is not None and phase == "menu" and b.get("hp", 0) > 0
+                    and b["hp"] * 100 < b.get("max", 1) * 100 * floor
+                    and g.bag_count(item) > 0):
+                g.use_item_in_battle(item)
+                continue
+            if phase == "moves":
+                pick = best_move(g, b.get("foe"))
+                known = st["party"][0]["moves"]
+                idx = next((i for i, m in enumerate(known) if m == pick), None)
+                fresh = g.battle_state()
+                moves_n = max(1, int(fresh.get("move_count") or len(known)))
+                if idx is None or idx >= moves_n:
+                    g.tap("a")
+                else:
+                    g.battle_move_to((idx + retry) % moves_n, moves_n)
+                    g.d.press("a")
+                    g.step(10)
+                if "PP left" in (b.get("msg") or ""):
+                    retry += 1
+            else:
+                g.tap("a")
+        elif mode in ("encounter", "sight", "trainer_intro"):
+            g.wait("battle", 600)
+        elif mode in ("evolution", "dialog"):
+            g.tap("a")
+        else:
+            g.wait("control_ready", 600, must=False)
+            s = g.st()
+            if s["mode"] not in ("battle", "dbattle", "encounter"):
+                if g.whiteouts > mark:
+                    raise Whiteout(g.last_whiteout)
+                if fought:
+                    # the report's own count (`battle_loop` counts its battles
+                    # the same way): these are the road's battles, and a leg
+                    # that played them must say so
+                    g.battles += 1
+                return s
+    raise AssertionError(
+        f"the road battle did not finish: {json.dumps(g.st().get('battle'))}")
+
+
+def cure_poison(g):
+    """The road's own poison handling. The debug state carries no condition
+    field, so the driver does what a player does with four members and one
+    bottle: try the ANTIDOTE on each in turn — the port answers "It won't have
+    any effect!" on a healthy one and does not consume the item, so the count
+    falling is the cure (`field_use_item`'s own proof). Returns True when a
+    bottle was spent."""
+    for slot in range(len(g.st()["party"])):
+        if g.bag_count("ANTIDOTE") <= 0:
+            return False
+        try:
+            g.field_use_item("ANTIDOTE", slot=slot)
+            print(f"  [road] antidote on member {slot} at {g.pos()}", flush=True)
+            return True
+        except Whiteout:
+            raise
+        except AssertionError:
+            continue
+    return False
+
+
+def walk(g, x, y, tries=400, item=None, avoid=True):
+    """`nav_to` with the leg's own battle handling: the walk stops at every
+    battle (`fight=False`) and `road_battle` plays it with the lead's best move.
+    The sight cones (`sight_tiles`) are stepped around — the stretch legs are
+    transits over routes already walked — and when the cone covers the only
+    corridor the walk goes through anyway, because the battle is the road then.
+
+    A member that loses HP with no battle in between is poisoned (the port's
+    field-poison chain, M710): the walk cures it on the spot, because the
+    alternative — letting a poisoned lead carry the party through Rock Tunnel's
+    ~265 tiles — is what emptied the bag on every crossing the dev ladder
+    tried.
+    """
+    for _ in range(40):
+        # the walk keeps its own repel up: the road's grass and the cave's
+        # floor are encounter tiles, and one of these walks can be a hundred
+        # tiles long (the tunnel's B1F corridors are)
+        spray_repel(g)
+        before = [m["hp"] for m in g.st()["party"]]
+        fought = False
+        try:
+            s = g.nav_to(x, y, tries=tries, item=None, fight=False,
+                         extra_blocked=(sight_tiles(g) if avoid else frozenset()))
+        except Whiteout:
+            # a faint is the ladder's business, not a plan-stale walk's
+            raise
+        except AssertionError as e:
+            if not avoid:
+                raise
+            print(f"  [road] the sight lines close ({x},{y}): {e} — "
+                  f"walking through", flush=True)
+            avoid = False
+            continue
+        if g.in_battle_chain(s):
+            road_battle(g, item=item)
+            fought = True
+        after = [m["hp"] for m in g.st()["party"]]
+        if not fought and any(a < b for a, b in zip(after, before)):
+            cure_poison(g)
+        if not fought:
+            return s
+    raise AssertionError(f"the walk to ({x},{y}) never got past its battles: "
+                         f"{g.pos()}")
+
+
+def road_item(g):
+    """The bottle the bag's best potion is: a player drinks the strong one
+    first and falls back to the plain one, and the driver's `battle_loop`
+    takes one item name — so the road re-picks it every hop. (The road's own
+    attrition is ~30 HP a trainer battle; a leg that only ever names one
+    bottle walks on with a full bag the moment that one runs out.)"""
+    for cand in ("HYPER_POTION", "SUPER_POTION", "POTION"):
+        if g.bag_count(cand):
+            return cand
+    return "POTION"
+
+
+def road_restock(g, want=6, repels=2):
+    """Buy more of the road's bottle when the bag has run dry and the player is
+    standing in a town with a counter — the m1010 `restock` errand, one stretch
+    later. Both towns the road passes (the harbour and Cerulean) have shelves,
+    and the trainers' own prize money is what pays for them."""
+    if g.bag_count("SUPER_POTION") + g.bag_count("POTION") >= want:
+        return False
+    m = g.st()["map"]
+    if m in ("VermilionCity", "VermilionCity_PokemonCenter_1F"):
+        if m.endswith("PokemonCenter_1F"):
+            leave_center(g)
+        vermilion_mart(g, potions=want, repels=repels)
+        return True
+    if m in ("CeruleanCity", "CeruleanCity_PokemonCenter_1F"):
+        if m.endswith("PokemonCenter_1F"):
+            leave_center(g)
+        cerulean_mart(g, potions=want, balls=0, repels=repels, antidotes=2)
+        return True
+    return False
+
+
+def road_to_cerulean(g, item=None, hops=60):
+    """Vermilion's gym floor to Cerulean, one hop at a time: off the gym, the
+    city's north lane, Route 6, the Underground Path, Route 5, the yard walk.
+    Idempotent, so the leg's whiteout ladder can call it again from wherever
+    the game woke the player."""
+    for _ in range(hops):
+        item = item or road_item(g)
+        m = g.st()["map"]
+        if m == "CeruleanCity":
+            return g.st()
+        if m in ("VermilionCity_PokemonCenter_1F", "CeruleanCity_PokemonCenter_1F"):
+            leave_center(g)
+        elif m == "VermilionCity_Gym":
+            leave_vermilion_gym(g)
+        elif m == "VermilionCity":
+            # the road's grass bands (Route 6 and Route 5 carry three of them
+            # between the cities): a REPEL bought at the harbour's shelf turns
+            # the walk into a road instead of a grind — and the same repels
+            # are what Route 9's grass and the cave want
+            spray_repel(g)
+            vermilion_to_route6(g, item)
+        elif m in ("Route6", "UndergroundPath_SouthEntrance",
+                   "UndergroundPath_NorthSouthTunnel",
+                   "UndergroundPath_NorthEntrance"):
+            road_underground_north(g, item)
+        elif m == "Route5":
+            spray_repel(g)
+            route5_to_cerulean(g, item)
+        else:
+            raise AssertionError(f"m15 cannot reach Cerulean from {g.pos()}")
+    raise AssertionError(f"Cerulean never came: {g.pos()}")
+
+
+def road_to_lavender(g, item=None, hops=160):
+    """One hop at a time from wherever the road has the player, until the
+    town's own map is under them. Every hop is idempotent, so the leg's
+    whiteout ladder can call this again from the Center it woke them in."""
+    for _ in range(hops):
+        item = item or road_item(g)
+        m = g.st()["map"]
+        if m == "LavenderTown":
+            return g.st()
+        if m in ("VermilionCity_PokemonCenter_1F", "CeruleanCity_PokemonCenter_1F",
+                 "Route10_PokemonCenter_1F"):
+            leave_center(g)
+        elif m == "VermilionCity_Gym":
+            leave_vermilion_gym(g)
+        elif m == "VermilionCity":
+            vermilion_to_route6(g, item)
+        elif m in ("Route6", "UndergroundPath_SouthEntrance",
+                   "UndergroundPath_NorthSouthTunnel",
+                   "UndergroundPath_NorthEntrance"):
+            road_underground_north(g, item)
+        elif m == "Route5":
+            spray_repel(g)
+            route5_to_cerulean(g, item)
+        elif m == "CeruleanCity":
+            spray_repel(g)
+            cerulean_to_route9(g, item)
+        elif m == "Route9":
+            spray_repel(g)
+            route9_cross(g, item)
+        elif m == "Route10":
+            # the map's two halves: the north road ends at the cave door, the
+            # south one at the town (the tunnel's own mouth is row 56+)
+            if g.st()["y"] < 50:
+                if g.st().get("lastheal") != map_id("Route10_PokemonCenter_1F"):
+                    # the last Center before the dark: a player heals here, and
+                    # a whiteout inside the cave then wakes two tiles from it
+                    heal_at_center(g, (13, 20), "up",
+                                   "Route10_PokemonCenter_1F", stand=(7, 4))
+                    leave_center(g)
+                    continue
+                route10_north_to_tunnel(g, item)
+            else:
+                route10_south_to_lavender(g, item)
+        elif m in ("RockTunnel_1F", "RockTunnel_B1F"):
+            rock_tunnel_cross(g, item)
+        else:
+            raise AssertionError(f"m15 has no road from {g.pos()}")
+    raise AssertionError(f"the road never reached Lavender: {g.pos()}")
+
+
+def m15_rock_tunnel(g, ev):
+    """The tunnel town: Vermilion's gym floor -> Route 6 -> the Underground
+    Path under Saffron -> Route 5 -> Cerulean (heal + the cave kit off its
+    shelf) -> Route 9's two ledges -> Route 10's north road -> Rock Tunnel
+    (1F / B1F / 1F, the map's own REPEL ball on the way) -> Route 10's south
+    road -> Lavender Town.
+
+    The kit is a player's own: the harbour's Center heals the party SURGE left
+    hurt, Cerulean's Center is the wake-up point the two road legs want, and
+    the mart's POTIONs and REPELs are what the shelf has (the harbour sells no
+    repels at all)."""
+    trainers0 = g.st()["trainers"]
+    dex0 = g.st()["dex"][0]
+    kitted = False
+    # The road's own attrition is the budget here: it is ~30-90 HP a trainer
+    # battle (Route 9's parties are four L18-21 mons), and the leg's answer is
+    # the ladder's own repetition — every beaten trainer stays beaten, the exp
+    # stays with the party, and the Center it wakes in is a heal.
+    attempts = 12
+    st = None
+    for attempt in range(1, attempts + 1):
+        try:
+            if not kitted:
+                # the harbour's kit first: heal (SURGE's gym left the party
+                # hurt) and stock the road off the last shelf before Route 9 —
+                # three SUPER_POTIONs and two REPELs (the grass eats a bottle
+                # per band without them: the first dev run whited out on
+                # Route 6's grass before Cerulean's Center was even armed)
+                if g.st()["map"] == "VermilionCity_Gym":
+                    leave_vermilion_gym(g)
+                if g.st()["map"] in ("VermilionCity",
+                                     "VermilionCity_PokemonCenter_1F"):
+                    heal_at_center(g, (15, 6), "up",
+                                   "VermilionCity_PokemonCenter_1F", stand=(7, 4))
+                    leave_center(g)
+                    vermilion_mart(g, potions=8, repels=3, antidotes=2)
+                    require(g.bag_count("REPEL") >= 3,
+                            f"the harbour's shelf sold no repels: {g.st()['bag']}")
+                    require(g.bag_count(ROAD_POTION) >= 8,
+                            f"the harbour's shelf sold no {ROAD_POTION}: "
+                            f"{g.st()['bag']}")
+                road_to_cerulean(g)
+                # Cerulean's own heal (the wake-up point Route 9 and the cave's
+                # north door want) and a couple more repels off its shelf
+                heal_at_center(g, (22, 19), "up",
+                               "CeruleanCity_PokemonCenter_1F", stand=(7, 4))
+                leave_center(g)
+                cerulean_mart(g, potions=6, balls=0, repels=3, antidotes=3)
+                require(g.bag_count("REPEL") >= 3,
+                        f"Cerulean's shelf did not top the repels up: {g.st()['bag']}")
+                kitted = True
+                print(f"  [road] kitted: money {g.st()['money']}, "
+                      f"bag {g.st()['bag']}", flush=True)
+            road_to_lavender(g)
+            # the town's own Center: a player heals on arrival (and it is the
+            # wake-up point m16's Route 8 leg wants)
+            heal_at_center(g, (6, 5), "up", "LavenderTown_PokemonCenter_1F",
+                           stand=(7, 4))
+            leave_center(g)
+            st = g.st()
+            if st["map"] == "LavenderTown":
+                print(f"  [road] the tunnel town on attempt {attempt}", flush=True)
+                break
+            if attempt == attempts:
+                raise AssertionError(f"Lavender Town never came: {g.pos()}")
+            print(f"  [road] attempt {attempt}/{attempts} ended at {g.pos()}",
+                  flush=True)
+        except Whiteout as e:
+            if attempt == attempts:
+                raise
+            print(f"  [road] attempt {attempt}/{attempts}: {e}", flush=True)
+            # the road's attrition is what empties the bag: a player who wakes
+            # in a town with an empty one goes and buys more (the trainers'
+            # prizes are what the counter takes)
+            try:
+                if road_restock(g, want=6, repels=2):
+                    print(f"  [road] restocked: money {g.st()['money']}, "
+                          f"bag {g.st()['bag']}", flush=True)
+            except Whiteout as e2:
+                print(f"  [road] the restock itself fainted: {e2}", flush=True)
+    st = g.st()
+    require(st["map"] == "LavenderTown", f"the tunnel town: {g.pos()}")
+    require("FLAG_WORLD_MAP_LAVENDER_TOWN" in st["flags"],
+            "Lavender Town's own world-map flag")
+    require("FLAG_WORLD_MAP_ROCK_TUNNEL_1F" in st["flags"],
+            "Rock Tunnel's own world-map flag (the cave was really walked)")
+    require("FLAG_HIDE_ROCK_TUNNEL_1F_REPEL" in st["flags"],
+            "the cave's own REPEL ball")
+    require(st["dex"][0] > dex0,
+            f"no new species seen on the road ({dex0} -> {st['dex'][0]})")
+    require(st["trainers"] > trainers0,
+            f"no trainer was met on the road ({trainers0} -> {st['trainers']})")
+    require("FLAG_BADGE01_GET" in st["flags"]
+            and "FLAG_BADGE02_GET" in st["flags"]
+            and "FLAG_BADGE03_GET" in st["flags"],
+            "the three badges still stand")
+    require(sum(1 for f in st["flags"] if f.startswith("FLAG_BADGE0")
+                and f.endswith("_GET")) == 3,
+            f"three badges: {[f for f in st['flags'] if 'BADGE' in f]}")
+    print(f"  [road] Lavender Town: money {st['money']}, bag {st['bag']}, "
+          f"trainers {st['trainers']}, dex {st['dex']}, "
+          f"party {[(m['sp'], m['lv'], m['hp']) for m in st['party']]}",
+          flush=True)
+    ev("m15", st)
+
+
+# ── m16: Route 8's Underground Path and the Rainbow Badge ───────────────
+
+
+def lavender_to_route8(g, item=ROAD_POTION):
+    """Lavender's west edge onto Route 8: the town's own rows 9..11 walk left
+    off the (0, y) column onto Route 8's (71, y) (the map's right seam)."""
+    for _ in range(8):
+        m = g.st()["map"]
+        if m == "Route8":
+            return g.st()
+        if m in ("LavenderTown_PokemonCenter_1F", "Route8_WestEntrance",
+                 "Route7_EastEntrance"):
+            leave_center(g) if m.endswith("PokemonCenter_1F") else None
+            if m != "LavenderTown_PokemonCenter_1F":
+                raise AssertionError(f"m16 cannot reach Route 8 from {g.pos()}")
+        elif m == "LavenderTown":
+            walk(g, 1, 10, tries=400, item=item)
+            for _ in range(3):
+                if g.st()["map"] != "LavenderTown":
+                    break
+                g.face("left")
+                g.d.press("left")
+                g.step(24)
+                g.wait("control_ready", 600, must=False)
+        else:
+            raise AssertionError(f"m16 cannot reach Route 8 from {g.pos()}")
+    require(g.st()["map"] == "Route8", f"Route 8 never came: {g.pos()}")
+    return g.st()
+
+
+def route8_to_east_tunnel(g, item=ROAD_POTION):
+    """Route 8's own road west to the Underground Path's east entrance: the
+    (13,4) door (its stairwalk lands in UndergroundPath_EastEntrance)."""
+    for _ in range(8):
+        m = g.st()["map"]
+        if m == "UndergroundPath_EastEntrance":
+            return g.st()
+        if m == "Route8":
+            take_door(g, (13, 5), "up", "UndergroundPath_EastEntrance",
+                      item=item)
+        else:
+            raise AssertionError(f"m16 cannot reach the east tunnel from {g.pos()}")
+    raise AssertionError(f"the east tunnel never opened: {g.pos()}")
+
+
+def east_west_tunnel(g, item=ROAD_POTION):
+    """The Underground Path under Saffron, east to west: the east entrance's
+    (7,4) mouth, the tunnel's own corridor ((76,3) -> (3,4)), and out of the
+    west entrance's (6,8) door onto Route 7 (7,14) — the door the town's own
+    map carries."""
+    for _ in range(10):
+        m = g.st()["map"]
+        if m == "Route7":
+            return g.st()
+        if m in ("Route7_EastEntrance", "Route8_WestEntrance"):
+            # the gate rooms are the Saffron connection, not the tunnel: a
+            # player who wandered in walks back out the Route 7/8 side
+            back = "Route8" if m == "Route8_WestEntrance" else "Route7"
+            take_door(g, (6, 7), "down", back, item=item)
+        elif m == "UndergroundPath_EastEntrance":
+            take_door(g, (7, 5), "up", "UndergroundPath_EastWestTunnel",
+                      item=item)
+        elif m == "UndergroundPath_EastWestTunnel":
+            take_door(g, (4, 4), "left", "UndergroundPath_WestEntrance",
+                      item=item)
+        elif m == "UndergroundPath_WestEntrance":
+            take_door(g, (6, 7), "down", "Route7", item=item)
+        else:
+            raise AssertionError(f"m16 cannot cross the Path from {g.pos()}")
+    raise AssertionError(f"the east-west tunnel never opened: {g.pos()}")
+
+
+def route7_to_celadon(g, item=ROAD_POTION):
+    """Route 7 north-west onto Celadon: the grass strip's west lane (x4..9)
+    up to rows 2..5, west to the (0,3) column, then one step left onto
+    Celadon's (59,13) (Route 7's own left seam, offset -10)."""
+    for _ in range(8):
+        m = g.st()["map"]
+        if m == "CeladonCity":
+            return g.st()
+        if m == "Route7":
+            walk(g, 0, 3, tries=900, item=item)
+            for _ in range(3):
+                if g.st()["map"] != "Route7":
+                    break
+                g.face("left")
+                g.d.press("left")
+                g.step(24)
+                g.wait("control_ready", 600, must=False)
+        else:
+            raise AssertionError(f"m16 cannot reach Celadon from {g.pos()}")
+    require(g.st()["map"] == "CeladonCity", f"Celadon never came: {g.pos()}")
+    return g.st()
+
+
+def celadon_to_gym(g, item=ROAD_POTION):
+    """Celadon's own streets to the gym door (11,30): the east seam's row 13
+    west to the fence lane (x4..8), south past the ponds to row 21, and east
+    along row 31 (the gym's door is entered from below)."""
+    for _ in range(10):
+        m = g.st()["map"]
+        if m == "CeladonCity_Gym":
+            return g.st()
+        if m == "CeladonCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "CeladonCity":
+            # the city carries two of its own cut trees: (40,35) is the only
+            # floor out of the pocket the sight-line detour can put the player
+            # in, (52,22) fences the north-east corner off
+            if cut_if_blocking(g, (40, 35), (11, 31), item):
+                continue
+            if cut_if_blocking(g, (52, 22), (11, 31), item):
+                continue
+            take_door(g, (11, 31), "up", "CeladonCity_Gym", item=item)
+        else:
+            raise AssertionError(f"m16 cannot reach the gym from {g.pos()}")
+    raise AssertionError(f"the gym door never opened: {g.pos()}")
+
+
+def road_to_celadon_gym(g, item=None, hops=80):
+    """Lavender Town to the Celadon gym door, one hop at a time: the town's
+    west seam, Route 8's road, the east-west Underground Path, Route 7, then
+    Celadon's streets with the city's own Center healed on the way in. Every
+    hop is idempotent, so the gym's whiteout ladder calls it again from the
+    Center it woke the player in."""
+    for _ in range(hops):
+        item = item or road_item(g)
+        m = g.st()["map"]
+        if m == "CeladonCity_Gym":
+            return g.st()
+        if m == "LavenderTown_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "CeladonCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "LavenderTown":
+            lavender_to_route8(g, item)
+        elif m == "Route8":
+            spray_repel(g)
+            route8_to_east_tunnel(g, item)
+        elif m in ("UndergroundPath_EastEntrance",
+                   "UndergroundPath_EastWestTunnel",
+                   "UndergroundPath_WestEntrance"):
+            east_west_tunnel(g, item)
+        elif m == "Route7":
+            route7_to_celadon(g, item)
+        elif m == "CeladonCity":
+            # a player heals before a gym, and the Center is the wake-up point
+            # the gym's own ladder wants (two streets off the door)
+            heal_at_center(g, (48, 11), "up",
+                           "CeladonCity_PokemonCenter_1F", stand=(7, 4))
+            leave_center(g)
+            celadon_to_gym(g, item)
+        else:
+            raise AssertionError(f"m16 cannot reach the gym from {g.pos()}")
+    raise AssertionError(f"the gym never came: {g.pos()}")
+
+
+def m16_rainbow_badge(g, ev):
+    """The Rainbow Badge: Route 8's own road west, the Underground Path under
+    Saffron, Route 7, Celadon City — and ERIKA, who waits behind the gym's own
+    hedge.
+
+    The gym's three cut trees are the room's furniture: (6,8) sits on the only
+    aisle up to her, the other two fence the side trainers off. Their flags are
+    `FLAG_TEMP_12/13/14` (the same temporary block the harbour's tree and Mt
+    Moon's rocks live in), so they grow back on every map load — the cut
+    belongs to each attempt's walk, exactly like m14's city tree.
+
+    ERIKA's own team is VICTREEBEL L29 / TANGELA L24 / VILEPLUME L29 with GIGA
+    DRAIN and both powders, and she carries a HYPER POTION and a FULL HEAL —
+    the leg's answer is the fire lead's EMBER, the Lavender mart's SUPER
+    POTIONs and the Celadon Center's heal right before the door."""
+    attempts = 5
+    kitted = False
+    st = None
+    for attempt in range(1, attempts + 1):
+        try:
+            if not kitted:
+                # the kit: Lavender's shelf (SUPER_POTION — the road's plain
+                # POTIONs are the tunnel's) and the town's own Center
+                lavender_mart(g, super_potions=3)
+                heal_at_center(g, (6, 5), "up", "LavenderTown_PokemonCenter_1F",
+                               stand=(7, 4))
+                leave_center(g)
+                kitted = True
+                print(f"  [rainbow] kitted: money {g.st()['money']}, "
+                      f"bag {g.st()['bag']}", flush=True)
+            road_to_celadon_gym(g)
+            if "FLAG_BADGE04_GET" not in g.st()["flags"]:
+                # the room's aisle: (6,8) is the tree the road crosses
+                cut_tree(g, (6, 8), item="SUPER_POTION")
+                g.nav_to(6, 5, tries=600, item="SUPER_POTION")
+                g.face("up")
+                g.d.press("a")
+                g.step(10)
+            for _ in range(14):
+                st = g.st()
+                if "FLAG_BADGE04_GET" in st["flags"]:
+                    break
+                if g.in_battle_chain(st):
+                    b = g.battle_state()
+                    if not b:
+                        g.wait("battle", 600, must=False)
+                        continue
+                    print(f"  [gym] {b.get('trainer') or 'wild'}: {b.get('foe')} "
+                          f"L{b.get('foe_lv')} (our {b.get('hp')}/{b.get('max')})",
+                          flush=True)
+                    fight(g, moves=["EMBER"], item="SUPER_POTION", floor=0.6,
+                          max_iters=6000)
+                    continue
+                if clear_prompts(g):
+                    continue
+                if "FLAG_BADGE04_GET" not in g.st()["flags"]:
+                    g.nav_to(6, 5, tries=600, item="SUPER_POTION")
+                    g.face("up")
+                    g.d.press("a")
+                    g.step(10)
+            st = g.st()
+            if "FLAG_BADGE04_GET" in st["flags"]:
+                print(f"  [gym] the Rainbow Badge on attempt {attempt}", flush=True)
+                break
+            if attempt == attempts:
+                raise AssertionError(
+                    f"the Rainbow Badge never came: {g.pos()} "
+                    f"flags {[f for f in st['flags'] if 'BADGE' in f]}")
+            print(f"  [gym] attempt {attempt}/{attempts} ended at {g.pos()} — "
+                  f"back to the Center", flush=True)
+        except Whiteout as e:
+            if attempt == attempts:
+                raise
+            print(f"  [gym] attempt {attempt}/{attempts}: {e}", flush=True)
+            if (g.st()["map"] in ("LavenderTown", "LavenderTown_PokemonCenter_1F")
+                    and g.bag_count("SUPER_POTION") + g.bag_count("POTION") < 4):
+                if g.st()["map"] == "LavenderTown_PokemonCenter_1F":
+                    leave_center(g)
+                lavender_mart(g, super_potions=3)
+                print(f"  [gym] restocked: money {g.st()['money']}, "
+                      f"bag {g.st()['bag']}", flush=True)
+    page_scene(g)
+    st = g.st()
+    require(st["map"] == "CeladonCity_Gym", f"off the gym floor: {g.pos()}")
+    require("FLAG_DEFEATED_ERIKA" in st["flags"], "FLAG_DEFEATED_ERIKA")
+    require("FLAG_BADGE04_GET" in st["flags"], "FLAG_BADGE04_GET (Rainbow Badge)")
+    require("FLAG_GOT_TM19_FROM_ERIKA" in st["flags"], "the TM19 hand-over")
+    require(g.bag_count("TM19") == 1, f"TM19 in the bag: {st['bag']}")
+    require("FLAG_HIDE_FAME_CHECKER_ERIKA_JOURNALS" not in st["flags"],
+            "ERIKA's victory script clears the Fame Checker journal's hide flag")
+    require("FLAG_BADGE01_GET" in st["flags"]
+            and "FLAG_BADGE02_GET" in st["flags"]
+            and "FLAG_BADGE03_GET" in st["flags"],
+            "the first three badges still stand")
+    require(sum(1 for f in st["flags"] if f.startswith("FLAG_BADGE0")
+                and f.endswith("_GET")) == 4,
+            f"four badges: {[f for f in st['flags'] if 'BADGE' in f]}")
+    print(f"  [gym] the Rainbow Badge: {st['money']} money, bag {st['bag']}, "
+          f"trainers {st['trainers']}, "
+          f"party {[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    ev("m16", st)
+
+
+def lavender_mart(g, super_potions=2):
+    """Lavender's mart (door (20,15)): the town's own shelf — GREAT_BALL,
+    SUPER_POTION, REVIVE, the status cures and SUPER_REPEL. The clerk is
+    behind the counter at (2,3) like Pewter's, so the aisle is (2,5)."""
+    for _ in range(6):
+        m = g.st()["map"]
+        if m == "LavenderTown_Mart":
+            break
+        if m == "LavenderTown_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "LavenderTown":
+            g.nav_to(20, 16, tries=400)
+            g.face("up")
+            g.d.press("up")
+            g.step(20)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise AssertionError(f"m16 cannot reach Lavender's mart from {g.pos()}")
+    require(g.st()["map"] == "LavenderTown_Mart", f"the mart door: {g.pos()}")
+    g.nav_to(2, 5, tries=60)
+    g.face("up")
+    g.d.press("a")
+    g.step(8)
+    g.wait("shop_open", 600)
+    money = g.st()["money"]
+    n = min(super_potions, money // item_price("SUPER_POTION"))
+    if n:
+        g.shop_buy("SUPER_POTION", n)
+    for _ in range(6):
+        if g.st()["mode"] == "overworld":
+            break
+        if g.st()["mode"] == "dialog":
+            g.interact()
+        else:
+            g.d.press("b")
+            g.step(6)
+    require(g.st()["mode"] == "overworld", f"still in the shop: {g.st()['mode']}")
+    g.nav_to(4, 6, tries=60)
+    g.face("down")
+    g.d.press("down")
+    g.step(20)
+    g.wait("control_ready", 600, must=False)
+    require(g.st()["map"] == "LavenderTown", f"the mart exit: {g.pos()}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--output", type=Path,
@@ -2821,7 +4053,9 @@ def main():
              "m10_cascade": m10_cascade,
              "m12_bill_ticket": m12_bill_ticket,
              "m13_captain_hm01": m13_captain_hm01,
-             "m14_thunder_badge": m14_thunder_badge}[mid](g, ev)
+             "m14_thunder_badge": m14_thunder_badge,
+             "m15_rock_tunnel": m15_rock_tunnel,
+             "m16_rainbow_badge": m16_rainbow_badge}[mid](g, ev)
             failed_at = None
     except Exception as e:
         status = "fail"

@@ -64,6 +64,12 @@
 -- is written — and they exist so a *sweep* over many moves does not need a
 -- measured press offset per move.
 --
+-- `monsprites <count> <path>` (M1017) walks the same frames as `animshots`
+-- but dumps the two battler sprites' `x2`/`y2` (and their neighbours in
+-- `struct Sprite`) as a TSV instead of writing PNGs — the shake the move
+-- scripts ask for is a *number* the port has to match, and a screenshot
+-- cannot say which of the two sides moved.
+--
 -- HOW TO RUN (headless, see tools/mgba/headless.c):
 --   /tmp/mgba-headless <rom.gba> tools/mgba/visual.lua   (cwd = tools/mgba)
 -- Sidecar `visual_script.txt` (cwd): line 1 = scenario script path,
@@ -114,6 +120,7 @@ end
 local function read8(a) return emu:read8(a) & 0xFF end
 local function read16(a) return emu:read16(a) & 0xFFFF end
 local function read32(a) return emu:read32(a) end
+local function s16(v) if v >= 0x8000 then return v - 0x10000 end return v end
 
 local function save_block1()
   for _, slot in ipairs({ 0x03005008, 0x0300500C, 0x03005D8C }) do
@@ -576,6 +583,74 @@ local function animshots(count_spec, stem)
   emit(string.format("animshots: %d frames to %s", n, stem))
 end
 
+-- `monsprites <count> <path>`: the same frames as `animshots` (it stops on the
+-- frame `gAnimScriptActive` drops) but instead of a PNG it appends one TSV row
+-- per *live* sprite per frame — `struct Sprite`'s x/y (+0x20/+0x22), x2/y2
+-- (+0x24/+0x26, the field `AnimTask_ShakeMon`/`ShakeMon2` write),
+-- `animCmdIndex` (+0x2B), `data[0..3]` (+0x2E) and the `inUse`/`invisible`
+-- bits (+0x3E).  M1017 needs it because the battler sprites' rows are the one
+-- thing a screenshot cannot tell apart from a moved effect sprite: the ROM
+-- writes the shake into `gSprites[..].x2` and the port renders its own
+-- approximation, so the two sides' *numbers*, not just their pixels, have to
+-- meet.
+--
+-- Two candidate bases are dumped: M855/M857 located the array at 0x02020284
+-- (the tags of the sprites they followed), M997/M998 used 0x0202063C for the
+-- field sprites.  The one that is really `gSprites` is the one whose rows
+-- carry ROM pointers in their `anims`/`template` fields and whose rows *move*
+-- with the shake; the other one is noise, and both are written out so the
+-- choice is evidence and not a guess.
+--
+-- Row: `frame base slot x y x2 y2 inuse invisible animCmdIndex d0 d1 d2 d3
+-- anims` (`base` is the literal address, so one file can carry both; `anims`
+-- is the sprite's animation-pointer field, which is a ROM address for the
+-- array that really is `gSprites` and noise for the other one).
+local SPRITE_BASES = { 0x02020284, 0x0202063C }
+local SPRITE_SIZE = 0x44
+local monsprites_files = {}
+
+local function monprobe_emit(f, frame, base)
+  for slot = 0, 63 do
+    local s = base + slot * SPRITE_SIZE
+    local flags = read16(s + 0x3E)
+    if (flags & 1) == 1 then
+      f:write(string.format(
+        "%d\t%08X\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%08X\n",
+        frame, base, slot, s16(read16(s + 0x20)), s16(read16(s + 0x22)),
+        s16(read16(s + 0x24)), s16(read16(s + 0x26)), flags & 1,
+        (flags >> 2) & 1, read8(s + 0x2B), s16(read16(s + 0x2E)),
+        s16(read16(s + 0x30)), s16(read16(s + 0x32)), s16(read16(s + 0x34)),
+        read32(s + 0x08)))
+    end
+  end
+end
+
+local function monsprites(count_spec, path)
+  local count = tonumber(count_spec) or error("monsprites: frame count required")
+  if not anim_ready then
+    emit("monsprites: skipped (no animation)")
+    return
+  end
+  local h = monsprites_files[path]
+  if h == nil then
+    h = assert(io.open(path, "w"))
+    h:write("# frame\tbase\tslot\tx\ty\tx2\ty2\tinuse\tinvisible" ..
+            "\tanimCmdIndex\td0\td1\td2\td3\tanims\n")
+    monsprites_files[path] = h
+  end
+  local n = 0
+  for k = 0, count - 1 do
+    for _, base in ipairs(SPRITE_BASES) do
+      monprobe_emit(h, k, base)
+    end
+    h:flush()
+    n = k + 1
+    emu:runFrame()
+    if read8(ANIM_SCRIPT_ACTIVE) == 0 then break end
+  end
+  emit(string.format("monsprites: %d frames to %s", n, path))
+end
+
 local f = assert(io.open(script_path, "r"))
 local lineno = 0
 for line in f:lines() do
@@ -644,6 +719,8 @@ for line in f:lines() do
       waitanim(a)
     elseif cmd == "animshots" then
       animshots(a, b)
+    elseif cmd == "monsprites" then
+      monsprites(a, b)
     else
       error(string.format("visual.lua script line %d: unknown command %s", lineno, tostring(cmd)))
     end

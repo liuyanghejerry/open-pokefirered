@@ -478,6 +478,24 @@ def sprite_step(m, env):
     raise AssertionError(f"unknown sprite machine {k}")
 
 
+def shake_step(sh):
+    """One `_Step` call of the `AnimTask_ShakeMon` family; True while alive.
+
+    Mon/Mon2 write on every `interval+1`th call and count those writes down
+    from `repeats`; `AnimTask_ShakeMonInPlace` counts its shakes *up* to
+    `args[3]` (src/battle_anim_mon_movement.c:115-137, :171-196, :226-249).
+    """
+    if sh["phase"] != 0:
+        sh["phase"] -= 1
+        return True
+    sh["phase"] = sh["interval"]
+    if sh["in_place"]:
+        sh["count"] += 1
+        return sh["count"] < sh["num"]
+    sh["repeats"] -= 1
+    return sh["repeats"] > 0
+
+
 def task_step(m, env):
     """One task run; returns False when DestroyAnimVisualTask fired."""
     fade = env["fade"]
@@ -586,14 +604,12 @@ def task_step(m, env):
         m[1], m[2], m[3], m[4] = state, t1, t2, t3
         return True
     if k == "shake":
-        sh = m[1]
-        if sh["phase"] == 0:
-            sh["on"] = not sh["on"]
-            sh["phase"] = sh["interval"]
-            sh["repeats"] -= 1
-            return sh["repeats"] > 0
-        sh["phase"] -= 1
-        return True
+        # The three shake tasks' `_Step` bodies (M1017): Mon/Mon2 count their
+        # *writes* down from `repeats`, InPlace counts its shakes up to
+        # `args[3]` and dies on the write that reaches it.  What the write
+        # itself puts on the sprite differs by kind and lives in the port's
+        # own offsets (`move_anim.rs`'s `ShakeMon`), not here.
+        return shake_step(m[1])
     if k == "fixed":
         m[2] += 1
         return m[2] < m[1]
@@ -952,18 +968,22 @@ def task_machine(env, name, argv):
             "side": 0 if kind == 0 else 1,
         }
         return (["hshake", sh], 2 * max_time + 8 * max(amp - 1, 0) + 1)
-    if name.startswith("AnimTask_ShakeMon") or name == "AnimTask_ShakeMonInPlace":
-        repeats = max(arg(3), 0)
+    if name.startswith("AnimTask_ShakeMon"):
+        in_place = name == "AnimTask_ShakeMonInPlace"
         interval = max(arg(4), 0)
-        sh = {"repeats": repeats, "interval": interval, "phase": interval, "on": True}
-        # the immediate func(taskId) call in the decomp init
-        if sh["phase"] == 0:
-            sh["on"] = not sh["on"]
-            sh["phase"] = sh["interval"]
-            sh["repeats"] -= 1
+        if in_place:
+            sh = {"in_place": True, "count": 0, "num": max(arg(3), 0),
+                  "interval": interval, "phase": 0}
         else:
-            sh["phase"] -= 1
-        return (["shake", sh], 1 + repeats * (interval + 1))
+            sh = {"in_place": False, "repeats": max(arg(3), 0),
+                  "interval": interval, "phase": interval}
+        # the immediate func(taskId) call the decomp's init ends with (`Cmd_
+        # createvisualtask` runs the frame's own callback pass once more on top
+        # of it — `createvisualtask` below)
+        shake_step(sh)
+        if in_place:
+            return (["shake", sh], sh["num"] * (interval + 1) + 1)
+        return (["shake", sh], 2 + sh["repeats"] * (interval + 1))
     if name.startswith("AnimTask_BlendColorCycle"):
         cycles = max(arg(2), 0)
         if fade[0] is None or not fade[0].active:
@@ -1204,7 +1224,16 @@ class PyInterpreter:
                     # `ARG_RET_ID` (M892's `AnimTask_IsPowerOver99` -> args[15]).
                     bargs[machine[1]] = machine[2]
                 elif machine is not None:
-                    visual_tasks.append([machine, 0])
+                    if machine[0] == "shake":
+                        # The frame's own callback pass runs the task once more,
+                        # so the body runs *twice* on the frame it was created
+                        # (M1017: the port's `MoveAnim::tick` runs the script
+                        # first, its tasks after, like `AgbMain`'s own order) —
+                        # and a task this second call destroys is never alive.
+                        if task_step(machine, env):
+                            visual_tasks.append([machine, 0])
+                    else:
+                        visual_tasks.append([machine, 0])
                 pc += 1
             elif op == "delay":
                 n = args[0]
