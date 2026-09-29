@@ -246,18 +246,23 @@ def read_monprobe(path):
 
     行尾的 `affine matrixNum pa pb pc pd`（M1029）是 sprite 自己的 OAM 旋转/缩放
     状态：`matrixNum` 指向 BIOS 写下的矩阵，四个 8.8 的数就是硬件真正采样的那个
-    —— `SetSpriteRotScale` 留下的唯一痕迹。"""
+    —— `SetSpriteRotScale` 留下的唯一痕迹。
+
+    再往后的 `d4 d5 d6 d7`（M1032）是 `struct Sprite` 里那份 `s16 data[8]` 的
+    第二半（+0x36…+0x3C），`AnimSlidingKick` 的正弦三兄弟就在这里：
+    `data[5]` 是幅度、`data[6]` 是相位步进、`data[7]` 是运行的相位。"""
     import collections
     rows = collections.defaultdict(lambda: collections.defaultdict(dict))
     cols = ("frame base slot x y x2 y2 inuse invisible animCmdIndex "
-            "d0 d1 d2 d3 anims affine matrixNum pa pb pc pd").split()
+            "d0 d1 d2 d3 anims affine matrixNum pa pb pc pd "
+            "d4 d5 d6 d7").split()
     for line in Path(path).read_text().splitlines():
         if not line or line.startswith("#"):
             continue
         vals = line.split("\t")
         head = ([int(vals[0])] + [int(vals[1], 16)]
                 + [int(v) for v in vals[2:14]] + [int(vals[14], 16)])
-        tail = [int(v) for v in vals[15:21]] if len(vals) > 15 else []
+        tail = [int(v) for v in vals[15:25]] if len(vals) > 15 else []
         rec = dict(zip(cols, head + tail))
         rows[f"{rec['base']:08X}"][rec["frame"]][rec["slot"]] = rec
     return rows
