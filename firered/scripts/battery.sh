@@ -46,7 +46,8 @@
 # that want one process's dice and one process's story (the checkpoint set's own
 # re-capture is exactly this command with `--checkpoints`).  It is a valid
 # `--only` stage but NOT in the routine sweep (see DEFAULT_SKIP below): the
-# segmented run covers the same 16 milestones in minutes, and the linear one is
+# segmented run covers the same 17 milestones in minutes (m17, M1033, is the
+# tea + Saffron's gate), and the linear one is
 # the opt-in gate for the commits that want it.
 #
 # `evolution` (M865) is `scripts/evolution_compare.py`: the evolution
@@ -136,7 +137,10 @@ est_for() {
         web_check)  echo 20 ;;
         content)    echo 60 ;;
         oracle)     echo 420 ;;
-        playthrough) echo 480 ;;
+        # The measured wall clock is ~290 s (M1033: 10 segments, 288.2 s at
+        # --jobs 8); the estimate is the plan's own worst atomic step
+        # (m10b_caught -> m10c_grind, 502 s in the capture), not the run.
+        playthrough) echo 540 ;;
         playthrough_full) echo 1740 ;;
         boot)       echo 30 ;;
         title)      echo 40 ;;

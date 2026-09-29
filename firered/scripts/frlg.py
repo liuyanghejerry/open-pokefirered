@@ -1380,6 +1380,22 @@ class Game:
             # One shot plus two frames is too tight: the in-place walk lengths
             # alone moved a few cutscenes by a handful of frames (M652).
             for _ in range(8):
+                # A box or a menu eats the d-pad too, and both can open *after*
+                # the battle that banked them (the level-up "learn this move?"
+                # prompt is `PSS_MODE_SELECT_MOVE` inside the summary inside the
+                # party page — one B backs out one layer, and it opens a few
+                # frames after the walk that returned clean, M1033's Rock
+                # Tunnel / Route 10 doors).  Back it out the way a player does,
+                # then turn.
+                for _ in range(6):
+                    st = self.st()
+                    if st["mode"] == "menu":
+                        self.d.press("b")
+                        self.step(6)
+                    elif st["mode"] == "dialog":
+                        self.interact()
+                    else:
+                        break
                 self.d.press(direction)
                 self.step(3)
                 s = self.st()

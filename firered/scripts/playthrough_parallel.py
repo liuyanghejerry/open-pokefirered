@@ -20,8 +20,8 @@ capture).
 sub-boundaries (`SUB_BOUNDARIES` in `playthrough_frlg.py`).  A segment that stops
 at a sub-boundary claims no milestone — the leg it stopped inside is the *next*
 segment's `--from`, and that one finishes it — so the merged report still has
-exactly the 16 milestones, each contributed once, and the report shape has not
-moved.  `--plan auto` (the default) is the reason for the finer cuts: the
+exactly the milestones the table declares, each contributed once, and the report
+shape has not moved.  `--plan auto` (the default) is the reason for the finer cuts: the
 M1024 plan could only cut per milestone, so its wall clock *was* the longest
 milestone (m10: 799 s of an 800 s run).  `auto` walks the boundary list and cuts
 where the capture's own leg times say the next segment would pass
