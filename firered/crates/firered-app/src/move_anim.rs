@@ -2894,12 +2894,11 @@ impl ShakeBattleTerrain {
 /// -1536 -768` and back to 0 — the ROM probe of M1027 read exactly that off
 /// PECK's target sprite: `y2 = 2 4 7 4 2` over five frames, then 0.
 ///
-/// The port draws no rotation on a battler's picture (the pose is a plain
-/// blit, `battle.rs`), so the rotation itself lives here for the probe and the
-/// tests, and the `y2` half rides the shared per-sprite offset the battler's
-/// picture already has — where the renderer drops its vertical component
-/// (M1020 §3.1).  The frame accounting is exact either way: this is what bounds
-/// PECK's `waitforvisualfinish`.
+/// The rotation the port's `battle.rs` draws the battler's picture with is
+/// this task's own value one frame on ([`MoveAnim::drawn_mon_rotation`]); the
+/// `y2` half rides the shared per-sprite offset the battler's picture already
+/// has.  The frame accounting is exact either way: this is what bounds PECK's
+/// `waitforvisualfinish`.
 #[derive(Clone, Copy, Debug)]
 struct RotateMonToSide {
     /// `data[5]`: the sprite `GetAnimBattlerSpriteId(args[2])` resolved.
@@ -3361,6 +3360,11 @@ pub struct MoveAnim<'a> {
     /// frame after the write, so a shake's offset lands one frame late (the
     /// `drawn_offsets` above, for the tasks' own channel).
     drawn_shakes: [[i32; 2]; 2],
+    /// `SetSpriteRotScale`'s own rotation as the screen shows it — see
+    /// [`MoveAnim::drawn_mon_rotation`].  It rides the same one-frame OAM lag
+    /// as the offsets above: the matrix a tile is sampled through reaches the
+    /// OAM a frame after the write.
+    drawn_rotation: Option<(usize, i32)>,
     /// The two battlers' species, [player, enemy] — what the anchor model's
     /// picture offsets need (`GetBattlerSpriteFinal_Y`'s `GetBattlerYDelta`).
     /// Empty until the battle tells us (M583).
@@ -3494,6 +3498,7 @@ impl<'a> MoveAnim<'a> {
             drawn_offsets: (0, 0, 0, 0),
             shakes: [[0, 0], [0, 0]],
             drawn_shakes: [[0, 0], [0, 0]],
+            drawn_rotation: None,
             species: [String::new(), String::new()],
             move_power: 0,
             bg_fade: None,
@@ -3601,9 +3606,10 @@ impl<'a> MoveAnim<'a> {
     /// The rotation the live `AnimTask_RotateMonToSideAndRestore` last handed
     /// to `SetSpriteRotScale`, and the sprite it is on (the port's slot, 0 the
     /// player's and 1 the enemy's) — `None` once no such task is up.  The ROM
-    /// unit is 1/65536 of a turn.  Nothing renders it (a battler's picture is
-    /// a plain blit in `battle.rs`), so this is the probe PECK's tilt is read
-    /// through, next to the `y2` half the rotation compensation writes.
+    /// unit is 1/65536 of a turn (the hardware only ever reads the high byte).
+    /// This is the task's own write, one frame *ahead* of the screen; a probe
+    /// comparing against the ROM's `gSprites`/`gOamMatrices` reads it, and the
+    /// renderer reads [`MoveAnim::drawn_mon_rotation`] instead.
     pub fn mon_rotation(&self) -> Option<(usize, i32)> {
         let mut out = None;
         for t in &self.visual_tasks {
@@ -3612,6 +3618,17 @@ impl<'a> MoveAnim<'a> {
             }
         }
         out
+    }
+
+    /// The same rotation **as the screen shows it**: the write of the frame
+    /// before, exactly like [`MoveAnim::drawn_mon_sprite_offsets`] and
+    /// [`MoveAnim::mon_shake`] carry the `x2`/`y2` half.  `SetSpriteRotScale`
+    /// leaves the matrix in the OAM's own matrix area, and the display samples
+    /// through it a frame later — the port's `battle.rs` draws the battler
+    /// picture with this value, so a scene that pins the tilt pins the lag
+    /// with it too.
+    pub fn drawn_mon_rotation(&self) -> Option<(usize, i32)> {
+        self.drawn_rotation
     }
 
     /// Current ShakeMon offsets: (enemy_dx, enemy_dy, player_dx, player_dy)
@@ -3984,6 +4001,11 @@ impl<'a> MoveAnim<'a> {
             self.battlers[0].y2,
         );
         self.drawn_shakes = self.shakes;
+        // The rotation rides the very same channel: `SetSpriteRotScale` writes
+        // the matrix behind the sprite's OAM entry and the frame that samples
+        // through it is the next one, so what this frame draws is the value
+        // the tasks left on the previous frame.
+        self.drawn_rotation = self.mon_rotation();
 
         // Cries the double-cry / echo tasks scheduled for a later frame.
         let frame = self.frame;
@@ -7911,9 +7933,11 @@ mod tests {
     /// and writes the compensation `SetBattlerSpriteYOffsetFromRotation` puts
     /// on the sprite — `|sin(rot)| >> 3` — which M1027's ROM probe read off
     /// PECK's target sprite as `2 4 7 4 2` over five frames, then 0 on the
-    /// reset.  The rotation itself has no renderer yet (the port draws the
-    /// battler's picture as a plain blit), so the y2 half is the observable
-    /// one; the frame count is what bounds PECK's `waitforvisualfinish`.
+    /// reset.  `mon_rotation` is the task's own write (what a ROM probe's
+    /// `gOamMatrices` reading pairs with frame for frame) and
+    /// `drawn_mon_rotation` the same value one frame on — the channel
+    /// `battle.rs` draws the tilt from (M1029); the frame count is what bounds
+    /// PECK's `waitforvisualfinish`.
     #[test]
     fn anim_task_rotate_mon_to_side_walks_pecks_rotation() {
         let d = db(
@@ -7925,10 +7949,12 @@ mod tests {
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let mut ys = Vec::new();
         let mut rots = Vec::new();
+        let mut drawn = Vec::new();
         for _ in 0..5 {
             a.tick();
             ys.push(a.live_mon_shake().1);
             rots.push(a.mon_rotation());
+            drawn.push(a.drawn_mon_rotation());
         }
         assert_eq!(ys, vec![2, 4, 7, 4, 2], "the ROM probe's own five values");
         assert_eq!(
@@ -7942,9 +7968,35 @@ mod tests {
             ],
             "3 + 3 calls: out to -2304 and back"
         );
+        // The renderer's channel is the same values one frame on — the OAM
+        // builds its matrix a frame after `SetSpriteRotScale` wrote it, which
+        // is the lag the x/y half of the same channel already carries (M1029).
+        assert_eq!(
+            drawn,
+            vec![
+                None,
+                Some((1, -768)),
+                Some((1, -1536)),
+                Some((1, -2304)),
+                Some((1, -1536)),
+            ],
+            "the drawn tilt is the write of the frame before"
+        );
         a.tick();
         assert_eq!(a.live_mon_shake().1, 0, "the reset puts the sprite back");
         assert_eq!(a.mon_rotation(), None, "and the task is off the list");
+        assert_eq!(
+            a.drawn_mon_rotation(),
+            Some((1, -768)),
+            "the screen still carries the write of the frame before"
+        );
+        assert!(!a.tick(), "the script's own end lands on that same tick");
+        // And the channel stops there: `tick` returns early once the script
+        // ended (M1020 §3.5), so the snapshot keeps the last write the *task*
+        // made rather than the reset it is not around to see.  The battle drops
+        // the animation on this very frame (`!MoveAnim::tick()`), so nothing
+        // renders through it — the frame after the walk is the upright sprite.
+        assert_eq!(a.drawn_mon_rotation(), Some((1, -768)), "frozen at the end");
         assert!(a.visual_tasks.is_empty(), "six calls: two legs of three");
         assert!(a.is_done(), "the script's own wait passes with it");
         assert_eq!(a.frame, 6);

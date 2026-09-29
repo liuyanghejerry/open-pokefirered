@@ -242,17 +242,23 @@ def run_rom_monprobe(work, mgba, state, moves, frames):
 
 def read_monprobe(path):
     """一份 `monsprites` TSV → {base: {frame: {slot: row}}}，只留 x2/y2 非零或
-    x/y 在场地内的行会丢掉信息，所以整表都留着。"""
+    x/y 在场地内的行会丢掉信息，所以整表都留着。
+
+    行尾的 `affine matrixNum pa pb pc pd`（M1029）是 sprite 自己的 OAM 旋转/缩放
+    状态：`matrixNum` 指向 BIOS 写下的矩阵，四个 8.8 的数就是硬件真正采样的那个
+    —— `SetSpriteRotScale` 留下的唯一痕迹。"""
     import collections
     rows = collections.defaultdict(lambda: collections.defaultdict(dict))
     cols = ("frame base slot x y x2 y2 inuse invisible animCmdIndex "
-            "d0 d1 d2 d3 anims").split()
+            "d0 d1 d2 d3 anims affine matrixNum pa pb pc pd").split()
     for line in Path(path).read_text().splitlines():
         if not line or line.startswith("#"):
             continue
         vals = line.split("\t")
-        rec = dict(zip(cols, [int(vals[0])] + [int(vals[1], 16)]
-                       + [int(v) for v in vals[2:14]] + [int(vals[14], 16)]))
+        head = ([int(vals[0])] + [int(vals[1], 16)]
+                + [int(v) for v in vals[2:14]] + [int(vals[14], 16)])
+        tail = [int(v) for v in vals[15:21]] if len(vals) > 15 else []
+        rec = dict(zip(cols, head + tail))
         rows[f"{rec['base']:08X}"][rec["frame"]][rec["slot"]] = rec
     return rows
 
@@ -370,7 +376,9 @@ def main():
                     help="只列「清单里的招式点名的 visualtask，端口实现了几个」")
     ap.add_argument("--monprobe", action="store_true",
                     help="真机逐帧 sprite 表（`monsprites`：gSprites 的 x2/y2 与"
-                         "邻居字段），把抖动那几帧的**数字**读出来（M1017）")
+                         "邻居字段，外加 sprite 自己的 OAM 旋转矩阵"
+                         "`affine/matrixNum/pa..pd`，M1029），把抖动与"
+                         "`SetSpriteRotScale` 那几帧的**数字**读出来（M1017）")
     ap.add_argument("--gateprobe", action="store_true",
                     help="真机逐帧闸门表（`endgates`：Cmd_end 四道闸 + gTasks + "
                          "IWRAM/EWRAM 变化字节），把 monbg 任务链与 SE 播放器状态"
@@ -449,6 +457,7 @@ def main():
         print(f"[monprobe] dumping {len(moves)} move(s)…", flush=True)
         paths, log = run_rom_monprobe(output, mgba, state, moves, args.frames)
         probe = {}
+        probe_rot = {}
         for mv in moves:
             p = paths[mv]
             if p is None:
@@ -456,6 +465,7 @@ def main():
                 continue
             tbl = read_monprobe(p)
             probe[mv] = {}
+            probe_rot[mv] = {}
             for base, frames in sorted(tbl.items()):
                 moving = {}
                 for f, slots in frames.items():
@@ -475,6 +485,28 @@ def main():
                         print(f"    f{f:>3}  x2={series[f][0]:>4} y2={series[f][1]:>4}")
                     probe.setdefault(mv, {}).setdefault(base, {})[str(slot)] = {
                         str(f): list(series[f][:2]) for f in sorted(series)}
+                # 旋转通道（M1029）：凡是 sprite 的 OAM 矩阵不是单位阵的帧都打出来
+                # —— `pa..pd` 就是硬件采样的那个矩阵，`matrixNum` 是它借的号。
+                rotated = {}
+                for f, slots in frames.items():
+                    for slot, rec in slots.items():
+                        if not rec.get("affine"):
+                            continue
+                        if (rec["pa"], rec["pb"], rec["pc"], rec["pd"]) == (0, 0, 0, 0):
+                            continue
+                        if (rec["pa"], rec["pb"], rec["pc"], rec["pd"]) == (256, 0, 0, 256):
+                            continue
+                        rotated.setdefault(slot, {})[f] = (rec["matrixNum"], rec["pa"],
+                                                           rec["pb"], rec["pc"],
+                                                           rec["pd"])
+                for slot, series in sorted(rotated.items()):
+                    print(f"{mv} base {base} slot {slot} OAM matrix (rot/scale):")
+                    for f in sorted(series):
+                        mn, pa, pb, pc, pd = series[f]
+                        print(f"    f{f:>3}  matrixNum={mn:>2} pa={pa:>5} pb={pb:>5} "
+                              f"pc={pc:>5} pd={pd:>5}  (c>>3={pc >> 3 if pc >= 0 else -((-pc) >> 3)})")
+                    probe_rot.setdefault(mv, {}).setdefault(base, {})[str(slot)] = {
+                        str(f): list(series[f]) for f in sorted(series)}
         # 端口那一侧：同一批帧上**渲染器实际用的位移**（`battle.anim.off`），
         # 以及它的两个分量（脚本的 ShakeMon 家族 / Lunge 的 lag 值）。
         port_probe = {}
@@ -486,6 +518,7 @@ def main():
                                                        states=states)
                 port_probe[mv] = {str(k): v for k, v in sorted(states.items())}
         report["monprobe"] = probe
+        report["monprobe_rot"] = probe_rot
         report["monprobe_port"] = port_probe
         (output / "report.json").write_text(json.dumps(report, indent=2))
         print(f"Report: {output / 'report.json'}")
