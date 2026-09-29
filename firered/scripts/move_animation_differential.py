@@ -27,6 +27,20 @@ Verification layers (--selftest):
 3. SFX sanity: every emitted song id exists in the decomp's songs.h, and
    the SE_M_* ids spot-checked against the header values.
 
+4. Visual-task coverage against a frozen baseline (M1019): the static audit of
+   which `createvisualtask` names the move scripts ask for and the port's
+   `cmd_createvisualtask` dispatch table does *not* know
+   (`scripts/move_anim_tasks.py`, the same code `move_anim_sweep.py
+   --task-coverage` runs) is compared with `scripts/move_anim_tasks_baseline.json`.
+   The port drops an unknown task *silently* — the script runs, the frame count
+   matches, the SE table matches, and a whole effect is simply missing from the
+   picture — so none of layers 1-3 can see it.  The rules: a missing name may
+   only disappear, never appear; the per-move missing-site count may only fall;
+   and the baseline reports itself **stale** (rather than passing) when the move
+   table's `createvisualtask` streams change, so a big move-table edit cannot go
+   green against a frozen name→move map that no longer describes it.
+   Regenerate with `--update-task-baseline` (and say why in the commit).
+
 Usage:
     python3 scripts/move_animation_differential.py --selftest \
         [--audit /tmp/move_anim_audit.json] [--sample 30]
@@ -41,6 +55,10 @@ import random
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import move_anim_tasks as mat  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 DECOMP = Path("/Users/liuyanghe02/develop/pokefirered")
@@ -1465,6 +1483,83 @@ def layer3_sfx_sanity(db, audit):
     return True
 
 
+# ── layer 4: the missing visual tasks, against a frozen baseline ─────────
+#
+# Layers 1-3 all watch the *script* half: which commands run, which SEs sound,
+# how many frames pass.  A `createvisualtask` whose name the port's
+# `cmd_createvisualtask` does not know is dropped without a word (`pc += 1`,
+# unchanged counters), so a move can lose a whole effect and still pass every
+# one of them.  The audit itself lives in `scripts/move_anim_tasks.py` (the same
+# code `move_anim_sweep.py --task-coverage` prints); this layer is the gate that
+# keeps its result from growing.
+#
+# Two kinds of failure, deliberately separated:
+#   * STALE — the baseline no longer describes the tree (the move table's
+#     resolved task streams changed).  Reporting "green" here would be a false
+#     green against a name→move map that is about a different tree, so it is a
+#     hard failure whose fix is to regenerate the baseline, not to edit code.
+#   * GROWN — the tree did get worse under the frozen rules.
+
+def layer4_task_coverage(baseline_path, verbose):
+    if not baseline_path.exists():
+        print(f"LAYER4 task coverage FAIL: baseline {baseline_path} is missing")
+        return False
+    base = json.loads(baseline_path.read_text())
+    cur = mat.coverage_snapshot()
+
+    stale = []
+    if cur["moves_total"] != base["moves_total"]:
+        stale.append(f"move table size {base['moves_total']} -> {cur['moves_total']}")
+    if cur["streams_digest"] != base["streams_digest"]:
+        stale.append("the moves' createvisualtask streams changed "
+                     f"({base['streams_digest'][7:19]} -> {cur['streams_digest'][7:19]})")
+    if cur["dispatch_exact"] < base["dispatch_exact"]:
+        stale.append(f"dispatch table shrank: {base['dispatch_exact']} exact names -> "
+                     f"{cur['dispatch_exact']} (a rename? implement nothing by removing)")
+    if cur["dispatch_prefixes"] < base["dispatch_prefixes"]:
+        stale.append(f"dispatch prefixes shrank: {base['dispatch_prefixes']} -> "
+                     f"{cur['dispatch_prefixes']}")
+    if stale:
+        print(f"LAYER4 task coverage STALE ({len(stale)}):")
+        for s in stale:
+            print("  ", s)
+        print("   -> python3 scripts/move_animation_differential.py --update-task-baseline")
+        print("      (regenerate on purpose — never to make this layer pass)")
+        return False
+
+    grown = []
+    gained_names = sorted(set(cur["missing_names"]) - set(base["missing_names"]))
+    for name in gained_names:
+        grown.append(f"new missing task {name}: "
+                     f"{','.join(cur['missing_names'][name])}")
+    for name, mvs in cur["missing_names"].items():
+        if name not in base["missing_names"]:
+            continue
+        new_moves = sorted(set(mvs) - set(base["missing_names"][name]))
+        if new_moves:
+            grown.append(f"{name} now missing in {','.join(new_moves)}")
+    for mv, n in cur["missing_sites_by_move"].items():
+        was = base["missing_sites_by_move"].get(mv, 0)
+        if n > was:
+            grown.append(f"{mv}: missing sites {was} -> {n}")
+    if grown:
+        print(f"LAYER4 task coverage FAIL ({len(grown)} grown):")
+        for g in grown[:20]:
+            print("  ", g)
+        return False
+
+    gone = sorted(set(base["missing_names"]) - set(cur["missing_names"]))
+    print(f"LAYER4 task coverage PASS: {cur['covered_sites']} sites implemented, "
+          f"{cur['missing_sites']} missing / {len(cur['missing_names'])} names "
+          f"({len(cur['missing_sites_by_move'])} moves) — baseline "
+          f"{base['generated']}: {base['covered_sites']} impl / "
+          f"{base['missing_sites']} miss / {len(base['missing_names'])} names"
+          + (f"; {len(gone)} name(s) since implemented: {','.join(gone)}" if gone else ""))
+    if verbose:
+        print(f"      baseline {baseline_path} (digest {cur['streams_digest'][7:19]})")
+    return True
+
+
 # ── the Rust audit the cross-check compares against ──────────────────────
 #
 # The gate is only worth anything if the audit it compares against came from
@@ -1549,10 +1644,30 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--sample", type=int, default=30)
+    ap.add_argument("--task-baseline", type=Path, default=mat.BASELINE,
+                    help="第 4 层的冻结基线（默认 scripts/move_anim_tasks_baseline.json）")
+    ap.add_argument("--update-task-baseline", action="store_true",
+                    help="按当前树重新生成第 4 层基线（只在**有理由**时跑："
+                         "加了一招/改了一招的脚本；实现 task 不需要——那一条方向本来就绿）")
     args = ap.parse_args()
-    if not args.selftest:
+    if not (args.selftest or args.update_task_baseline):
         ap.error("only --selftest is supported (the ROM-side savestate "
                  "pixel differ is a documented gap, like the ball harness)")
+
+    if args.update_task_baseline:
+        import datetime
+        note = ("M1019 冻结基线：全量口径（assets/move_anims.json 的 moves 全列）下，"
+                "端口 cmd_createvisualtask 认得的 task 名字与脚本点名之间的差。"
+                "规则见 scripts/move_animation_differential.py 的 layer4_task_coverage："
+                "名字只许变少、每一招的缺失处数不许增加；moves_total / streams_digest "
+                "对不上就是基线过期。重新生成：python3 "
+                "scripts/move_animation_differential.py --update-task-baseline")
+        body = mat.build_baseline(datetime.date.today().isoformat(), note)
+        args.task_baseline.write_text(
+            json.dumps(body, indent=2, ensure_ascii=False) + "\n")
+        print(f"wrote {args.task_baseline}: {body['covered_sites']} impl / "
+              f"{body['missing_sites']} miss / {len(body['missing_names'])} names")
+        return
 
     db = json.loads((ROOT / "assets/move_anims.json").read_text())
     audit = rust_audit(verbose=True)
@@ -1561,6 +1676,7 @@ def main():
     ok &= layer1_cross_check(db, audit, args.sample > 0)
     ok &= layer2_decomp_fidelity(db, args.sample)
     ok &= layer3_sfx_sanity(db, audit)
+    ok &= layer4_task_coverage(args.task_baseline, verbose=True)
     print()
     print("ALL PASS" if ok else "FAILURES — see above")
     sys.exit(0 if ok else 1)

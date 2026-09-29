@@ -95,7 +95,7 @@ desc_for() {
         pokemon_data) echo "宝可梦数据核对" ;;
         trainers_data) echo "训练家数据核对" ;;
         field_moves_table) echo "野外招式表核对" ;;
-        move_anim)  echo "招式动画差分自检（三层）" ;;
+        move_anim)  echo "招式动画差分自检（四层：跨实现帧数 / decomp 一致性 / SFX / visualtask 覆盖基线）" ;;
         blocking)   echo "阻塞依赖报表（只产出，不当闸门）" ;;
         *) echo "?" ;;
     esac

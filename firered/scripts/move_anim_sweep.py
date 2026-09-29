@@ -46,7 +46,6 @@ POISON STING 场景（`battle_move_anim_sting`，动画自己的第 19 帧）用
 
 import argparse
 import json
-import re
 import shutil
 import sys
 import time
@@ -136,50 +135,11 @@ def dedupe(seq):
 # 静默丢一个 task 不会有任何报错：脚本照跑、帧数照对，只是画面上少一整块效果。
 # 这一层把 `move_anim.rs` 里 `cmd_createvisualtask` 那张 dispatch 表抠出来
 # （`name == "…"` 与 `name.starts_with("…")` 两种），与每一招的命令流求差。
-INTERPRETER = ROOT / "crates" / "firered-app" / "src" / "move_anim.rs"
-
-
-def interpreter_tasks():
-    """解释器认得的 task 名字：精确名 + 前缀（`SoundTask_PlayCry*` 那种）。"""
-    src = INTERPRETER.read_text()
-    body = re.search(r"\n    fn cmd_createvisualtask\(&mut self.*?\n    fn ",
-                     src, re.S)
-    require(body is not None, "cmd_createvisualtask not found in move_anim.rs")
-    text = body.group(0)
-    exact = set(re.findall(r'name == "([A-Za-z_][A-Za-z_0-9]*)"', text))
-    prefixes = set(re.findall(r'name\.starts_with\("([A-Za-z_0-9]+)"\)', text))
-    return exact, prefixes
-
-
-def task_coverage(moves=None):
-    """每一招的命令流（跟 `call`/`goto` 走）里出现的 visualtask，按"端口有没有"
-    分类。`moves=None` = 全部招式。"""
-    exact, prefixes = interpreter_tasks()
-    db = json.loads((ROOT / "assets" / "move_anims.json").read_text())
-    labels = db["labels"]
-
-    def supported(t):
-        return t in exact or any(t.startswith(p) for p in prefixes)
-
-    def stream(entry, seen):
-        for ins in labels.get(entry, []):
-            yield ins
-            if ins[0] in ("call", "goto") and ins[1] not in seen:
-                seen.add(ins[1])
-                yield from stream(ins[1], seen)
-
-    missing, covered = {}, 0
-    for mv, meta in db["moves"].items():
-        if moves is not None and mv not in moves:
-            continue
-        for ins in stream(meta["entry"], set()):
-            if ins[0] != "createvisualtask":
-                continue
-            if supported(ins[1]):
-                covered += 1
-            else:
-                missing.setdefault(ins[1], []).append(mv)
-    return covered, missing
+#
+# M1019：这份审计现在是**共用件** `scripts/move_anim_tasks.py`（同一份逻辑也是
+# `move_animation_differential.py --selftest` 第 4 层的实现），这里只留转发，
+# 好让 `--task-coverage` 这个手工入口与它原来的输出一字不变。
+from move_anim_tasks import INTERPRETER, interpreter_tasks, task_coverage  # noqa: E402
 
 
 # ── 真机一侧 ────────────────────────────────────────────────────────────
