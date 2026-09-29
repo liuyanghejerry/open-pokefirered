@@ -882,16 +882,23 @@ SCENE_THROW_ROM_WAIT = 143
 #     （同一招、同一对数值），ROM 的 SQUIRTLE 用 TAIL WHIP、端口的用 TACKLE。
 #
 # 于是**回合长的窗口**（端口 192 帧 / ROM 1139 帧）没法逐帧 1:1。真正逐帧对齐的
-# 只有一段：**招式动画的 20 张可见画面**（ROM 的 f115..f134 = 端口的 anim 第 5..24 帧，
-# 逐帧 0 px，/tmp/m1009/analysis/hashmap.txt）。这一场就门控这一段 —— 两侧的锚都是
-# **动画第一张画了东西的画面**：ROM 侧是选招那一拍之后的第 115 帧（`SCENE_TURN_ROM_WAIT`），
-# 端口侧是 `battle.anim.label == "Move_SCRATCH" && frame == 5`。
+# 只有一段：**招式动画的可见画面**（ROM 的 f115..f137 = 端口的 anim 第 5..27 帧，
+# 逐帧 0 px，/tmp/m1009/analysis/hashmap.txt + M1023 §10）。这一场就门控这一段 ——
+# 两侧的锚都是**动画第一张画了东西的画面**：ROM 侧是选招那一拍之后的第 115 帧
+# （`SCENE_TURN_ROM_WAIT`），端口侧是 `battle.anim.label == "Move_SCRATCH" && frame == 5`。
 #
 # 为什么端口从 anim 第 5 帧起、不从第 1 帧起：端口的动画**第 4 帧画的是 ROM 两帧之后
 # 那张姿势**（量出来：port f003 == rom f117，而 port f004 == rom f115/f116），也就是
 # 它的第一张可见画面是错的（§5 的遗留）。这是**动画表头**的账，不是这一场窗口的账；
 # 窗口把它让过去，逐帧 0 px 才成立（否则那一帧 726 px = 1.9%，判决级也过不去）。
-SCENE_TURN_FRAMES = 20
+#
+# 窗口长度 20 → **23**（M1023 §10）：`Cmd_end` 的第三道闸（`sMonAnimTaskIdArray[]`）
+# 接上之后，SCRATCH 的动画从 25 帧长到 **28** 帧（真机 29），多出来的 3 帧在**末尾**
+# ——正是 `clearmonbg`（端口第 25 帧 = 真机 f135）那三拍。窗口跟着长到 23 帧
+# （端口 5..27 = 真机 f115..f137），把这三拍也逐帧比掉；窗口末尾仍然正好落在端口
+# 动画的最后一帧（27 = 5 + 23 - 1）上，所以下面那条"再走一帧就结束"的结构断言
+# **不必放宽**（放宽它才是错的：它现在验的是新窗长与新末帧）。
+SCENE_TURN_FRAMES = 23
 SCENE_TURN_ROM_WAIT = 115
 # 端口侧的锚：`battle.anim.label == "Move_SCRATCH"` 且 `anim.frame == 5`
 # （动画第一张画了东西的画面 —— 见上面那条"为什么从第 5 帧起"）。
@@ -2864,15 +2871,16 @@ def rom_battle_throw_scene_lines(state, shots):
 
 
 def rom_battle_turn_scene_lines(state, shots):
-    """M1009：第一场战斗的**一个回合**里逐帧对齐的那一段（招式动画的 20 帧）。
+    """M1009：第一场战斗的**一个回合**里逐帧对齐的那一段（招式动画的可见画面）。
 
     驱动与 `rom_moves_scene_lines` 同一条（39 个 A 拍走到行动菜单 + 一个 A 开招式表），
     再 `hold A 4` 选第一招 SCRATCH —— 那 4 帧就是"选招那一拍"。之后 `wait 115` 让
     ROM 把 "CHARMANDER used\\nSCRATCH!" 打完（23 字 × 4 帧 + 换行的 3 帧 = 95 帧，
     外加箱子落位与 `pause`），窗口第一帧落在**动画第一张画了东西的画面**上
     （量出来的：`/tmp/m1009/analysis/hashmap.txt` 里 rom f115 == port anim 第 5 帧）。
-    20 张逐帧 shot 就是动画的 20 张可见画面（rom f115..f134），与端口 anim 的
-    第 5..24 帧逐帧 0 px。"""
+    `SCENE_TURN_FRAMES` 张逐帧 shot 就是动画的可见画面（M1009 是 20 张 = rom
+    f115..f134；M1023 起 23 张 = rom f115..f137，把 `Cmd_end` 的 `monbg` 副本闸
+    多出来的那三拍也比上）。"""
     return [
         "load " + str(state),
         "wait 30",
@@ -7208,7 +7216,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
         # M1009：第一场战斗的一个回合里**逐帧对齐的那一段**（招式动画的 20 张可见
         # 画面）。自己的 server：一场新对战（与其它招式场景同一条注入 + walk-on
         # 行走），到行动菜单后 FIGHT → 第一招 SCRATCH，再从动画第一张画了东西的
-        # 那一帧（`SCENE_TURN_ANIM_FRAME`）起 20 张逐帧 capture。
+        # 那一帧（`SCENE_TURN_ANIM_FRAME`）起 `SCENE_TURN_FRAMES` 张逐帧 capture。
         #
         # 选招那一拍**不能**用 `tap`（那是 13 帧，动画会一口气跑过去）：`drive(…,
         # frames=1)` 是"按下那一帧 + 一帧"，状态里 `anim.frame` 正好是 1，之后一帧
@@ -7238,9 +7246,10 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 pngs[f"battle_turn_f{i:02d}"] = png
                 if i + 1 < SCENE_TURN_FRAMES:
                     g20.d.step(1)
-            # 窗口末尾的结构断言（像素门控之外的一条硬约束）：20 帧走完，招式动画正
-            # 停在**它自己最后一帧**上（SCRATCH 的动画是 24 帧，第 5..24 帧正是这
-            # 20 张），再走一帧就结束 —— 驱动要是少走/多走一帧，这里先响。
+            # 窗口末尾的结构断言（像素门控之外的一条硬约束）：`SCENE_TURN_FRAMES` 帧
+            # 走完，招式动画正停在**它自己最后一帧**上（SCRATCH 的动画 M1023 起是 28
+            # 帧，第 5..27 帧正是这 23 张），再走一帧就结束 —— 驱动要是少走/多走一帧、
+            # 或者 `Cmd_end` 的闸门又变了长度，这里先响（M1023 §10 就是它先响的）。
             anim = ((g20.st().get("battle") or {}).get("anim")) or {}
             require(
                 anim.get("label") == SCENE_TURN_LABEL

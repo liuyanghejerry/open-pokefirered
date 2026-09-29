@@ -195,6 +195,36 @@ def rom_monprobe_block(state, move, path, frames, drive_tail,
     ]
 
 
+def rom_gateprobe_block(state, move, stem, frames, drive_tail, watches=(),
+                        frame_cap=WAITANIM_MAX):
+    """`--gateprobe`（M1023）的真机块：同一个驱动、同一批帧，把 `monsprites`
+    换成 `endgates`（`Cmd_end` 四道闸的逐帧读数 + IWRAM/EWRAM 的变化字节）。"""
+    tail = " " + " ".join(watches) if watches else ""
+    return [
+        f"load {state}",
+        f"set_move 0 {_MOVE_ID[move]} {_MOVE_PP.get(move, 30)}",
+        *drive_tail,
+        "hold A 4",
+        f"waitanim {frame_cap}",
+        f"endgates {frames} {stem}{tail}",
+    ]
+
+
+def run_rom_gateprobe(work, mgba, state, moves, frames, watches=()):
+    """每一招：`rom/<MOVE>.gates.tsv` / `.tasks.tsv` / `.delta.tsv`。"""
+    (work / "rom").mkdir(parents=True, exist_ok=True)
+    lines = []
+    for mv in moves:
+        lines += rom_gateprobe_block(state, mv, f"{work}/rom/{mv}", frames,
+                                     rom_drive_tail(work, "rom_gateprobe"), watches)
+    log = vo.run_rom_script(work, lines, "rom_gateprobe", mgba)
+    out = {}
+    for mv in moves:
+        gates = work / "rom" / f"{mv}.gates.tsv"
+        out[mv] = gates if gates.exists() else None
+    return out, log
+
+
 def run_rom_monprobe(work, mgba, state, moves, frames):
     """每一招的 sprite 表：`rom/<MOVE>.sprites.tsv`。"""
     (work / "rom").mkdir(parents=True, exist_ok=True)
@@ -341,6 +371,12 @@ def main():
     ap.add_argument("--monprobe", action="store_true",
                     help="真机逐帧 sprite 表（`monsprites`：gSprites 的 x2/y2 与"
                          "邻居字段），把抖动那几帧的**数字**读出来（M1017）")
+    ap.add_argument("--gateprobe", action="store_true",
+                    help="真机逐帧闸门表（`endgates`：Cmd_end 四道闸 + gTasks + "
+                         "IWRAM/EWRAM 变化字节），把 monbg 任务链与 SE 播放器状态"
+                         "读出来（M1023）")
+    ap.add_argument("--watch", default="",
+                    help="`--gateprobe` 每帧额外读的 u32 地址（逗号分隔的十六进制）")
     args = ap.parse_args()
 
     if args.task_coverage:
@@ -385,6 +421,28 @@ def main():
     report = {"moves": moves, "align": args.align, "frames_cap": args.frames,
               "started": time.strftime("%Y-%m-%d %H:%M:%S")}
     started = time.monotonic()
+
+    # ── 真机闸门探针（M1023）：Cmd_end 四道闸 + gTasks + 变化字节 ──
+    if args.gateprobe:
+        watches = [w.strip() for w in args.watch.split(",") if w.strip()]
+        print(f"[gateprobe] dumping {len(moves)} move(s)…", flush=True)
+        paths, log = run_rom_gateprobe(output, mgba, state, moves, args.frames,
+                                       watches)
+        report["gateprobe"] = {mv: (str(p) if p else None)
+                               for mv, p in sorted(paths.items())}
+        for mv in moves:
+            p = paths[mv]
+            if p is None:
+                print(f"{mv}: no dump")
+                continue
+            for line in Path(p).read_text().splitlines():
+                print(f"{mv} {line}")
+        report["finished"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        report["elapsed_s"] = round(time.monotonic() - started, 1)
+        (output / "report.json").write_text(
+            json.dumps(report, indent=2, sort_keys=True) + "\n")
+        print(f"[gateprobe] done in {report['elapsed_s']}s", flush=True)
+        return 0
 
     # ── 真机内存探针（M1017）：只读 sprite 表，不抓帧 ──
     if args.monprobe:

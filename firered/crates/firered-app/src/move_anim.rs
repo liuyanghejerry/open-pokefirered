@@ -73,6 +73,16 @@ const DOUBLE_CRY_GROWL: i32 = 255;
 const SOUND_PAN_ATTACKER: i32 = -64;
 const SOUND_PAN_TARGET: i32 = 63;
 
+/// How many runs of the `clearmonbg`-created `Task_ClearMonBg` pass before it
+/// releases the side's `sMonAnimTaskIdArray[]` entry — i.e. how long after
+/// the `clearmonbg` command the `monbg` copy stops holding `Cmd_end`.  The
+/// source's `data[1] != 1` test (`src/battle_anim.c:794-813`) alone gives one
+/// run, but M1023's per-frame probe of the ROM measures the array clearing
+/// three frames after the command's frame (POUND `clearmonbg` on f15 → the
+/// array 0xFF from f18, TACKLE f23 → f26, WATER_GUN f119 → f122), which is
+/// what the port follows.
+const CLEAR_MON_BG_RUNS: u32 = 3;
+
 /// Declared default lifetime for sprite/task callbacks without a ported
 /// state machine.  Documented gap: per-callback exactness for the long tail
 /// of the 327 sprite templates / ~100 visual tasks is future work.
@@ -3024,6 +3034,20 @@ pub struct MoveAnim<'a> {
     /// an SE still playing. The ROM resets it whenever the task counts are up
     /// again and halts both players once it passes 90.
     se_wait: u32,
+    /// `sMonAnimTaskIdArray[0]` / `[1]` (src/battle_anim.c:36, written by
+    /// `Cmd_monbg` :580/:611): whether each side's `monbg` copy still has its
+    /// live `Task_InitUpdateMonBg`.  `Cmd_end` (:470) refuses to clear
+    /// `gAnimScriptActive` while either is set, so the copy's *whole*
+    /// lifetime — not just the `monbg` command — is part of the animation
+    /// (M1023: 174 of the 356 move scripts call `monbg`).
+    mon_bg_task: [bool; 2],
+    /// The `Task_ClearMonBg` (`data[1]` = its run counter) a `clearmonbg`
+    /// created: the first run only bumps the counter and the work happens
+    /// after it (src/battle_anim.c:792-813).  M1023's probe measures the
+    /// array clearing **three** frames after the command's frame (POUND
+    /// 15→18, TACKLE 23→26, WATER_GUN 119→122), which is what
+    /// [`CLEAR_MON_BG_RUNS`] encodes.
+    clear_mon_bg: Option<u32>,
     /// Every sprite/task spawned so far with its lifetime provenance — the
     /// M571 lifetime audit's input.
     pub spawn_log: Vec<SpawnRecord>,
@@ -3114,6 +3138,8 @@ impl<'a> MoveAnim<'a> {
             sound_tasks: Vec::new(),
             se_until: [0, 0],
             se_wait: 0,
+            mon_bg_task: [false, false],
+            clear_mon_bg: None,
             spawn_log: Vec::new(),
             zero_all_defaults: false,
             zeroed: Vec::new(),
@@ -3517,6 +3543,16 @@ impl<'a> MoveAnim<'a> {
         // Task/sprite callbacks run before the script callback this frame;
         // the palette-fade singleton ticks once per frame.
         self.tick_tasks();
+        // `Task_ClearMonBg` (src/battle_anim.c:792-813): created by
+        // `clearmonbg`, the first run only counts and the work — releasing the
+        // side's `sMonAnimTaskIdArray[]` — comes later.
+        if let Some(runs) = self.clear_mon_bg.as_mut() {
+            *runs += 1;
+            if *runs >= CLEAR_MON_BG_RUNS {
+                self.mon_bg_task = [false, false];
+                self.clear_mon_bg = None;
+            }
+        }
 
         match self.callback {
             Callback::WaitFrames => {
@@ -3733,11 +3769,14 @@ impl<'a> MoveAnim<'a> {
             }
             "nop" | "nop2" => self.pc += 1,
             "end" => {
-                // Cmd_end (src/battle_anim.c:466-500): the visual tasks and
-                // the sound ones first, then whatever SE is still playing.
+                // Cmd_end (src/battle_anim.c:466-513): the visual tasks, the
+                // sound ones and the `monbg` copies' own live tasks first,
+                // then whatever SE is still playing.
                 let tasks_done = self.visual_tasks.is_empty()
                     && !self.counted_sprite_alive()
-                    && self.sound_tasks.is_empty();
+                    && self.sound_tasks.is_empty()
+                    && !self.mon_bg_task[0]
+                    && !self.mon_bg_task[1];
                 if self.se_wait_step(tasks_done) {
                     self.wait = 1;
                 } else {
@@ -3885,11 +3924,28 @@ impl<'a> MoveAnim<'a> {
                     self.active = false;
                 }
             }
-            "monbg" | "monbg_static" => {
+            "monbg" => {
+                // Cmd_monbg (src/battle_anim.c:530-616): the target's copy
+                // becomes a live task (`sMonAnimTaskIdArray[0]`). The second
+                // task (`[1]`) needs the target's *partner*, which a single
+                // battle has not got (`IsBattlerSpriteVisible` is false), so
+                // only the first slot is ever set here.
+                self.fx(FxKind::MonBg(cmd.arg(0)));
+                self.mon_bg_task[0] = true;
+                self.pc += 1;
+            }
+            "monbg_static" => {
+                // Cmd_monbg_static (:816): the very same BG copy, but it
+                // creates no task, so `Cmd_end` has nothing to wait for.
                 self.fx(FxKind::MonBg(cmd.arg(0)));
                 self.pc += 1;
             }
-            "clearmonbg" | "clearmonbg_static" => {
+            "clearmonbg" => {
+                self.fx(FxKind::ClearMonBg(cmd.arg(0)));
+                self.clear_mon_bg = Some(0);
+                self.pc += 1;
+            }
+            "clearmonbg_static" => {
                 self.fx(FxKind::ClearMonBg(cmd.arg(0)));
                 self.pc += 1;
             }
@@ -5586,12 +5642,69 @@ mod tests {
 
     #[test]
     fn zero_time_commands_share_one_frame() {
-        let d = db(r#"{"E":[["monbg",1],["setalpha",12,8],["blendoff"],["end"]]}"#);
+        // The `clearmonbg`'s own task is the one thing here that is not
+        // zero-time: `end` then has to wait for it (M1023, see
+        // `monbg_holds_end_until_clearmonbg_releases_it`).
+        let d = db(r#"{"E":[["monbg",1],["setalpha",12,8],["blendoff"],
+                     ["clearmonbg",1],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 100);
-        assert_eq!(frames, 1, "all zero-time commands + end run in frame 1");
+        assert_eq!(frames, 4, "commands + clear task: 3 runs, end on the fourth");
         assert!(sfx.is_empty());
-        assert!(matches!(a.fx_log.last().unwrap().kind, FxKind::BlendOff));
+        assert!(matches!(
+            a.fx_log.last().unwrap().kind,
+            FxKind::ClearMonBg(_)
+        ));
+    }
+
+    /// M1023: `monbg` leaves a live task in `sMonAnimTaskIdArray[0]` and
+    /// `Cmd_end` (src/battle_anim.c:470) refuses to clear `gAnimScriptActive`
+    /// while it is set, so the copy's own lifetime is part of the animation:
+    /// the ROM's probe measures the array clearing **three** frames after the
+    /// `clearmonbg`'s frame (POUND `clearmonbg` f15 → array 0xFF f18, TACKLE
+    /// f23 → f26, QUICK_ATTACK f23 → f26, WATER_GUN f119 → f122).
+    #[test]
+    fn monbg_holds_end_until_clearmonbg_releases_it() {
+        let d = db(r#"{"E":[["monbg",1],["clearmonbg",1],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        for expect in 1..=3u32 {
+            a.tick();
+            assert!(
+                !a.is_done(),
+                "frame {expect}: the copy still holds `end` (clear run {expect})"
+            );
+        }
+        a.tick();
+        assert!(a.is_done(), "the fourth frame releases it and `end` passes");
+        assert_eq!(a.frame, 4);
+        // A script that never clears the copy keeps the script alive: the
+        // ROM's own `Cmd_end` would sit there for good (no real move does it).
+        let d2 = db(r#"{"E":[["monbg",1],["delay",1],["end"]]}"#);
+        let mut b = MoveAnim::new(&d2, "TEST", true, false, 0).unwrap();
+        for _ in 0..50 {
+            b.tick();
+        }
+        assert!(!b.is_done(), "no `clearmonbg` -> `end` never passes");
+    }
+
+    /// The two gates in `Cmd_end`'s first test are *not* additive: while the
+    /// `monbg` copy still holds the script, `sSoundAnimFramesToWait` is reset
+    /// (src/battle_anim.c:472-475), so an SE that ran out under the copy's
+    /// hold is already over when the gate lifts — the animation lasts the
+    /// SE's own frames, not the copy's three plus them.
+    #[test]
+    fn the_monbg_gate_does_not_add_to_the_se_tail() {
+        // SE_M_COMET_PUNCH (132) is 9 frames in `assets/sfx/index.json`.
+        let d = db(r#"{"E":[["monbg",1],["playsewithpan",132,63],
+                     ["clearmonbg",1],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let (frames, sfx) = run(&mut a, 100);
+        assert_eq!(sfx, vec![(1, 132, 63)]);
+        assert_eq!(frames, 10, "10 = the SE's own 9 frames from frame 1");
+        assert!(
+            !a.se_playing(),
+            "and the SE is over on the frame the script ends"
+        );
     }
 
     /// M424: the blend registers and the battler invisibility are live state
@@ -6629,7 +6742,9 @@ mod tests {
         }
         // The half wave runs its six mirrors from frame 4 and dies on frame
         // 14 (M1017: two body calls on the creation frame, then one a frame),
-        // so it is the hit splat that holds `end` open to frame 15.
+        // so it is the hit splat that holds `end` open to frame 15 — and
+        // `clearmonbg`'s own copy three frames longer (M1023: the ROM's probe
+        // clears `sMonAnimTaskIdArray[0]` on f18 with the command on f15).
         let last_shake = a
             .fx_log
             .iter()
@@ -6639,7 +6754,7 @@ mod tests {
             })
             .next_back();
         assert_eq!(last_shake, Some(13), "the task's last live frame");
-        assert_eq!(a.frame, 15);
+        assert_eq!(a.frame, 18);
     }
 
     /// `AnimTask_ShakeMon`'s half wave, frame for frame: M1017's `monsprites`
