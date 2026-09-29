@@ -23,6 +23,18 @@ consumers of it (`scripts/playthrough_parallel.py` runs them side by side).
 A segment's report is the same shape as a full run's, only its
 `milestones_total` is the segment's own length.
 
+**Sub-boundaries** (M1025) are the second, finer set of edges: a long leg
+declares the points inside it a segment may start or stop at (`SUB_BOUNDARIES`
+below, the order the leg crosses them).  A capture saves one archive per
+sub-boundary too (`DIR/m11a_grind.json`), `<sub>` is legal for both `--from`
+and `--until`, and the 16 milestones' own judgments and the report's shape do
+not move: a segment that *stops* at `<sub>` claims no milestone — the leg it
+stops inside is the next segment's `--from` and finishes there.  The point is
+the parallel wall clock: M1024 could only cut at milestones, so it cost
+whatever the longest milestone cost (m10: 799 s of an 800 s run); with the
+cuts inside the long legs the plan fits each segment into a budget
+(`scripts/playthrough_parallel.py --plan auto`).
+
 Milestones:
   m01_boot        intro cut-scene (controls/Pikachu/Oak/naming) -> bedroom
   m02_starter     Oak intercept -> lab -> CHARMANDER -> lab rival beaten
@@ -84,6 +96,43 @@ MILESTONES = [
 # first segment of the parallel plan is the table's head).
 START_MARKER = "start"
 
+# ── M1025: the sub-boundaries (a long leg's own cut points) ─────────────
+#
+# M1024 could only cut the walk where a *milestone* ends, so its parallel wall
+# clock was whatever the longest milestone cost (m10's Route 24 catch + grind +
+# Misty was 799 s of an 800 s run).  A sub-boundary is an edge *inside* a leg,
+# at a point the leg crosses anyway:
+#
+#   * a capture (`--checkpoints`, no `--from`) saves an archive there too
+#     (`DIR/<sub>.json`, beside the milestone archives) and self-checks it the
+#     same way;
+#   * `--from <sub>` boots a segment at that edge with the rest of its leg still
+#     ahead of it (`--from m10c_grind --until m10_cascade` = the gym alone);
+#   * `--until <sub>` stops a segment at that edge: the leg it stops inside is
+#     *not* finished, so that segment claims no milestone and the next segment
+#     (`--from <sub>`) finishes it.  Every milestone still fires its own `ev`
+#     exactly once, and the 16/16 gate reads exactly as it did.
+#
+# The rows are in the order their own leg crosses them.
+SUB_BOUNDARIES = {
+    "m07_boulder": [
+        ("m07a_grind", "Route 2's grass: the lead ground to the gym's level"),
+    ],
+    "m11_rival": [
+        ("m11a_grind", "Route 4's pocket: the fire lead ground to L26"),
+        ("m11b_trainee", "the second mon caught and ground to L22"),
+    ],
+    "m10_cascade": [
+        ("m10a_kit", "Cerulean's Center + mart: the catch errand's kit"),
+        ("m10b_caught", "Route 24's grass: the ODDISH caught"),
+        ("m10c_grind", "the answer one level further along on Route 24"),
+        ("m10d_ready", "the answer at L16 with ABSORB, back in Cerulean"),
+    ],
+    "m15_rock_tunnel": [
+        ("m15a_cerulean", "the road's kit: healed and restocked, in Cerulean"),
+    ],
+}
+
 
 def milestone_ids():
     """The milestone ids in play order (`MILESTONES`' own order — the table is
@@ -91,15 +140,90 @@ def milestone_ids():
     return [mid for mid, _ in MILESTONES]
 
 
+def sub_boundaries(mid):
+    """A leg's own sub-boundaries, in the order the leg crosses them."""
+    return list(SUB_BOUNDARIES.get(mid, []))
+
+
+def boundary_ids():
+    """Every cut point of the walk, in play order: each milestone followed by
+    its own sub-boundaries (`START_MARKER` is the head, not in here)."""
+    out = []
+    for mid in milestone_ids():
+        out += [sid for sid, _ in sub_boundaries(mid)]
+        out.append(mid)
+    return out
+
+
+def boundary_parent(bid):
+    """The milestone a boundary belongs to: the milestone itself, or the leg a
+    sub-boundary sits inside."""
+    if bid in milestone_ids():
+        return bid
+    for mid in milestone_ids():
+        if any(sid == bid for sid, _ in sub_boundaries(mid)):
+            return mid
+    return None
+
+
+def boundary_desc(bid):
+    """What a boundary is, for `--list`'s plan print."""
+    for mid, desc in MILESTONES:
+        if mid == bid:
+            return desc
+    for mid in milestone_ids():
+        for sid, desc in sub_boundaries(mid):
+            if sid == bid:
+                return f"{mid}: {desc}"
+    return "?"
+
+
 def segment_ids(frm=None, until=None):
-    """The milestones a `--from`/`--until` segment runs: strictly *after* `frm`
-    (the archive `frm`.json is "that milestone just finished"), through `until`
-    inclusive. `frm=None`/`START_MARKER` is the new-game head of the table;
-    `until=None` is the table's last milestone."""
+    """The milestones a `--from`/`--until` segment runs, for boundaries (`frm`
+    and `until` are either a milestone or one of its sub-boundaries).
+
+    Both edges are exclusive of the work already done: a segment starting at a
+    *sub-boundary* still has its own milestone to finish (the leg resumes from
+    that point), while a segment stopping at one does not claim it.  So
+    `--from m10c_grind --until m10_cascade` runs m10 to the badge, and
+    `--from m11_rival --until m10b_caught` claims nothing — it plays m10's leg
+    up to the catch and hands the rest to the next segment.
+    `frm=None`/`START_MARKER` is the new-game head of the table; `until=None`
+    is the table's last milestone."""
     ids = milestone_ids()
-    start = 0 if frm in (None, START_MARKER) else ids.index(frm) + 1
-    stop = len(ids) if until is None else ids.index(until) + 1
+    if frm in (None, START_MARKER):
+        start = 0
+    else:
+        parent = boundary_parent(frm)
+        require(parent is not None, f"unknown --from boundary {frm!r}")
+        start = ids.index(parent) + (0 if frm != parent else 1)
+    if until is None:
+        stop = len(ids)
+    else:
+        parent = boundary_parent(until)
+        require(parent is not None, f"unknown --until boundary {until!r}")
+        stop = ids.index(parent) + (1 if until == parent else 0)
+    require(stop >= start,
+            f"nothing to run: --from {frm} --until {until} runs backwards")
     return ids[start:stop]
+
+
+def partial_leg(frm=None, until=None):
+    """The leg a segment runs *without* claiming its milestone: `until` when it
+    is a sub-boundary (`None` otherwise).  `frm`'s own leg is that leg too when
+    the segment both starts and stops inside it."""
+    if until is None or until == boundary_parent(until):
+        return None
+    return boundary_parent(until)
+
+
+def resume_boundary(frm):
+    """`{milestone: sub-boundary}` — the leg `frm` boots inside, when `frm` is a
+    sub-boundary (`{}` for a milestone or the new game)."""
+    parent = boundary_parent(frm) if frm not in (None, START_MARKER) else None
+    if parent is None or frm == parent:
+        return {}
+    return {parent: frm}
 
 
 def full_milestone_id(short):
@@ -979,13 +1103,17 @@ def m06_forest(g, ev):
     ev("m06", st)
 
 
-def m07_boulder(g, ev):
+def m07_boulder(g, ev, resume=None):
     """Pewter Gym. Route: the Center's heal, the Route 2 grass north of the
     forest until CHARMELEON (METAL CLAW at 13, evolution at 16 — the game's
     own answer to BROCK's Rock types), then the gym's middle aisle straight
     up to BROCK. The gym's own trainer (CAMPER LIAM) is walked *around*: his
     sight line watches the west aisle only, and skipping him is the safe
-    route into the leader with a full HP bar (notes say the same)."""
+    route into the leader with a full HP bar (notes say the same).
+
+    `resume="m07a_grind"` (M1025) is a segment booting at that sub-boundary's
+    own archive: the Route 2 walk and its heal are already in the save, so the
+    first pass goes straight into the gym (`_boulder_attempt`'s `grind`)."""
     def poke_center():
         """Pewter's Center from the grass patch, and back to it: the heal the
         grind takes whenever the lead drops under half."""
@@ -1001,9 +1129,13 @@ def m07_boulder(g, ev):
     # a lost leader fight is a whiteout (experience kept, party healed at the
     # Pewter Center), so the ladder is "grind two more levels and try again".
     target = 16
+    grind_first = resume is None
     for attempt in range(1, 4):
         try:
-            _boulder_attempt(g, target, poke_center)
+            # a retry after a whiteout always grinds its two extra levels, even
+            # in a segment that booted at the archive: the ladder is the leg's
+            _boulder_attempt(g, target, poke_center,
+                             grind=grind_first or attempt > 1)
         except Whiteout as e:
             # The ladder the comment above claims: `grind_lead` catches its own
             # faints, but `fight` itself (BROCK landing the last hit), the walk
@@ -1035,26 +1167,40 @@ def m07_boulder(g, ev):
     ev("m07", st)
 
 
-def _boulder_attempt(g, target, heal):
+def _boulder_attempt(g, target, heal, grind=True):
     """One pass of m07's ladder: grind the Route 2 grass to `target`, top up at
     Pewter's Center and put the lead in front of BROCK.  Raises `Whiteout` when
     the party faints anywhere in it — the caller's ladder owns that, not this
-    body."""
-    to_route2_north(g)
-    battles = grind_lead(
-        g, target=target, patch=((3, 3), (7, 7)), map_name="Route2",
-        recover=to_route2_north, heal=heal)
-    lead = g.st()["party"][0]
-    require(lead["lv"] >= target,
-            f"grind ended at {lead['sp']} L{lead['lv']} after {battles} "
-            f"battles (wanted L{target})")
-    require("METAL_CLAW" in lead["moves"],
-            f"no METAL CLAW: {lead['moves']}")
-    # top up, then the gym: middle aisle (x 5..7) all the way up to BROCK
-    to_pewter(g)
-    heal_at_center(g, (17, 25), "up", "PewterCity_PokemonCenter_1F",
-                   stand=(7, 4))
-    leave_center(g)
+    body.
+
+    `grind=False` is the segment that booted at `m07a_grind`'s own archive: the
+    grass walk and its Center heal are that save's state, so the pass is the
+    gym alone (the level the archive carries is the pass's target)."""
+    if not grind:
+        st = g.st()
+        lead = st["party"][0]
+        require(lead["lv"] >= target and "METAL_CLAW" in lead["moves"],
+                f"the m07a_grind archive does not carry the ground lead "
+                f"(wanted L{target} + METAL_CLAW): {lead}")
+        print(f"  [gym] m07a_grind: {lead['sp']} L{lead['lv']} at {st['map']} "
+              f"— straight to BROCK", flush=True)
+    else:
+        to_route2_north(g)
+        battles = grind_lead(
+            g, target=target, patch=((3, 3), (7, 7)), map_name="Route2",
+            recover=to_route2_north, heal=heal)
+        lead = g.st()["party"][0]
+        require(lead["lv"] >= target,
+                f"grind ended at {lead['sp']} L{lead['lv']} after {battles} "
+                f"battles (wanted L{target})")
+        require("METAL_CLAW" in lead["moves"],
+                f"no METAL CLAW: {lead['moves']}")
+        # top up, then the gym: middle aisle (x 5..7) all the way up to BROCK
+        to_pewter(g)
+        heal_at_center(g, (17, 25), "up", "PewterCity_PokemonCenter_1F",
+                       stand=(7, 4))
+        leave_center(g)
+        at_boundary(g, "m07a_grind")
     enter_warp(g, (15, 16), "up", expect_map="PewterCity_Gym")
     g.nav_to(6, 6)
     g.face("up")
@@ -1757,7 +1903,7 @@ def train_by_switch(g, slot, target, patch, map_name, recover=None, heal=None,
     return battles
 
 
-def m11_rival(g, ev):
+def m11_rival(g, ev, resume=None):
     """The Cerulean rival ambush (`CeruleanCity/events.json`: the coord
     triggers at (22..24, 6) while `VAR_MAP_SCENE_CERULEAN_CITY_RIVAL == 0`).
 
@@ -1770,7 +1916,10 @@ def m11_rival(g, ev):
     So the leg first does what a player does: it goes back to Route 4's east
     pocket and raises a second mon on its grass — an EKANS (BITE, 60 power,
     neutral on water) — then hands the SQUIRTLE to it and switches the
-    CHARMELEON back in for the rest."""
+    CHARMELEON back in for the rest.
+
+    M1025 splits it at the two grinds' own edges (`SUB_BOUNDARIES`): the
+    fire lead's level, the trainee's, then the ambush the segment's own tail."""
     patch = ((76, 12), (80, 14))
 
     def back_to_pocket(_g=None):
@@ -1792,55 +1941,65 @@ def m11_rival(g, ev):
         cerulean_mart(g, potions=0, balls=6)
         cerulean_to_pocket(g)
 
-    # Arm Cerulean's Center before the errand: m09 left Route 4's armed, and
-    # Route 4's Center sits on the other side of the cave (the pocket only
-    # connects to the city), so a loss there would strand the leg.
-    cerulean_center(g)
-    # The balls are the catching kit: six over the counter on top of the five
-    # OAK hands over (M1010 — the level-up fix's fights eat them faster than
-    # the old "one throw, one catch" legs did).
-    cerulean_mart(g, potions=4, balls=6)
+    def grind_fire_lead():
+        # Arm Cerulean's Center before the errand: m09 left Route 4's armed, and
+        # Route 4's Center sits on the other side of the cave (the pocket only
+        # connects to the city), so a loss there would strand the leg.
+        cerulean_center(g)
+        # The balls are the catching kit: six over the counter on top of the five
+        # OAK hands over (M1010 — the level-up fix's fights eat them faster than
+        # the old "one throw, one catch" legs did).
+        cerulean_mart(g, potions=4, balls=6)
 
-    # 1. the fire lead first: it is the safe grinder on this grass (L22 vs
-    # L6-12), the net under the trainee, and the ambush's PIDGEOTTO answer.
-    if g.st()["party"][0]["sp"] != "CHARMELEON":
-        slot = [m["sp"] for m in g.st()["party"]].index("CHARMELEON")
+        # 1. the fire lead first: it is the safe grinder on this grass (L22 vs
+        # L6-12), the net under the trainee, and the ambush's PIDGEOTTO answer.
+        if g.st()["party"][0]["sp"] != "CHARMELEON":
+            slot = [m["sp"] for m in g.st()["party"]].index("CHARMELEON")
+            g.party_lead(slot)
+        battles = grind_lead(g, target=26, patch=patch, map_name="Route4",
+                             recover=back_to_pocket, heal=top_up, max_battles=120,
+                             item="POTION", avoid_grass=False)
+        print(f"  [rival] CHARMELEON L{g.st()['party'][0]['lv']} after "
+              f"{battles} battles (party "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in g.st()['party']]})", flush=True)
+        at_boundary(g, "m11a_grind")
+
+    def grind_trainee():
+        # 2. the second mon: caught here (a catch needs the errand's own walk),
+        # then raised with the Charmeleon as the net — a wipe is what the ladder
+        # catches, but a fainted trainee just means the lead finishes the fight.
+        trainee = catch_partner(g, patch=patch, map_name="Route4", species="RATTATA",
+                                run_from_others=True, balls=4, heal=top_up,
+                                route_back=back_to_pocket, tries=90,
+                                restock=restock)
+        print(f"  [rival] caught {trainee['sp']} L{trainee['lv']} "
+              f"({trainee['moves']})", flush=True)
+        # the catch is the last party row, and it may *evolve* on the way up
+        # (RATTATA -> RATICATE at L20), so the slot is what is tracked, not the
+        # species name.
+        slot = len(g.st()["party"]) - 1
         g.party_lead(slot)
-    battles = grind_lead(g, target=26, patch=patch, map_name="Route4",
-                         recover=back_to_pocket, heal=top_up, max_battles=120,
-                         item="POTION", avoid_grass=False)
-    print(f"  [rival] CHARMELEON L{g.st()['party'][0]['lv']} after "
-          f"{battles} battles (party "
-          f"{[(m['sp'], m['lv'], m['hp']) for m in g.st()['party']]})", flush=True)
+        require(g.st()["party"][0]["lv"] == trainee["lv"] or
+                g.st()["party"][0]["sp"] in ("RATTATA", "RATICATE"),
+                f"the trainee did not take the lead: {g.st()['party'][0]}")
+        battles = grind_lead(g, target=22, patch=patch, map_name="Route4",
+                             recover=back_to_pocket, heal=top_up, max_battles=120,
+                             item="POTION", avoid_grass=False)
+        lead = g.st()["party"][0]
+        require(lead["sp"] in ("RATTATA", "RATICATE") and lead["lv"] >= 22,
+                f"the second mon ended at {lead['sp']} L{lead['lv']} after "
+                f"{battles} battles")
+        print(f"  [rival] {lead['sp']} L{lead['lv']} ready ({battles} battles, "
+              f"party {[(m['sp'], m['lv'], m['hp']) for m in g.st()['party']]}, "
+              f"bag {g.st()['bag']})", flush=True)
+        at_boundary(g, "m11b_trainee")
 
-    # 2. the second mon: caught here (a catch needs the errand's own walk),
-    # then raised with the Charmeleon as the net — a wipe is what the ladder
-    # catches, but a fainted trainee just means the lead finishes the fight.
-    trainee = catch_partner(g, patch=patch, map_name="Route4", species="RATTATA",
-                            run_from_others=True, balls=4, heal=top_up,
-                            route_back=back_to_pocket, tries=90,
-                            restock=restock)
-    print(f"  [rival] caught {trainee['sp']} L{trainee['lv']} "
-          f"({trainee['moves']})", flush=True)
-    # the catch is the last party row, and it may *evolve* on the way up
-    # (RATTATA -> RATICATE at L20), so the slot is what is tracked, not the
-    # species name.
-    slot = len(g.st()["party"]) - 1
-    g.party_lead(slot)
-    require(g.st()["party"][0]["lv"] == trainee["lv"] or
-            g.st()["party"][0]["sp"] in ("RATTATA", "RATICATE"),
-            f"the trainee did not take the lead: {g.st()['party'][0]}")
-    battles = grind_lead(g, target=22, patch=patch, map_name="Route4",
-                         recover=back_to_pocket, heal=top_up, max_battles=120,
-                         item="POTION", avoid_grass=False)
-    lead = g.st()["party"][0]
-    require(lead["sp"] in ("RATTATA", "RATICATE") and lead["lv"] >= 22,
-            f"the second mon ended at {lead['sp']} L{lead['lv']} after "
-            f"{battles} battles")
-    print(f"  [rival] {lead['sp']} L{lead['lv']} ready ({battles} battles, "
-          f"party {[(m['sp'], m['lv'], m['hp']) for m in g.st()['party']]}, "
-          f"bag {g.st()['bag']})", flush=True)
+    for part in leg_parts(resume, [("m11a_grind", grind_fire_lead),
+                                   ("m11b_trainee", grind_trainee)], "m11_rival"):
+        part()
 
+    # 3. the ambush itself (the segment that booted at m11b_trainee's archive
+    # starts here, with the trainee in the lead it was saved with).
     attempts = 4
     for attempt in range(1, attempts + 1):
         try:
@@ -2341,16 +2500,23 @@ def m13_captain_hm01(g, ev):
     ev("m13", st)
 
 
-def m10_cascade(g, ev):
+def m10_cascade(g, ev, resume=None):
     """The Cascade Badge: Misty's Cerulean Gym.
 
     The party's fire lead cannot fight water, and m11 has just opened the one
     reachable grass north of the city, so the leg plays the way a player does:
     catch an ODDISH on Route 24's grass, make it the lead and level it to
-    L18 (ABSORB is grass — 2× on water and it drains; a caught mon keeps it as
+    L16 (ABSORB is grass — 2× on water and it drains; a caught mon keeps it as
     the first move because the level-up teaches are declined), then take the
     room: Diana's GOLDEEN (sight across the aisle), Luis's HORSEA + SHELLDER,
-    then Misty's STARYU L18 + STARMIE L21 (with her SUPER_POTION)."""
+    then Misty's STARYU L18 + STARMIE L21 (with her SUPER_POTION).
+
+    M1025 cuts it at the errand's own edges (`SUB_BOUNDARIES`): the kit, the
+    catch, the walk's one-level step and the finish at L16, with the gym as
+    the tail.  The
+    walk is the leg's expensive half (the grass is walked through, not around:
+    M1024 measured this leg at 799 s), so the level the answer is asked for at
+    each edge (`grind_lead`'s target) is the cut, not the number of battles."""
     patch = ((3, 20), (4, 30))
 
     def back_to_route24(_g=None):
@@ -2368,34 +2534,84 @@ def m10_cascade(g, ev):
         cerulean_mart(g, potions=0, balls=6)
         cerulean_to_route24(g)
 
-    cerulean_center(g)
-    cerulean_mart(g, potions=4, balls=6)
-    cerulean_to_route24(g)
-    oddish = catch_partner(g, patch=patch, map_name="Route24", species="ODDISH",
-                           run_from_others=True, balls=4, heal=top_up,
-                           route_back=back_to_route24, tries=90,
-                           restock=restock)
-    print(f"  [gym] caught {oddish['sp']} L{oddish['lv']} ({oddish['moves']})",
-          flush=True)
-    # The answer leads for its own full exp share: `party_lead` computes the
-    # party menu's SWITCH row from the mon's field moves (SWEET_SCENT counts),
-    # so a caught ODDISH can be moved up after all.
-    slot = len(g.st()["party"]) - 1
-    g.party_lead(slot)
-    require(g.st()["party"][0]["sp"] == "ODDISH",
-            f"the Oddish did not take the lead: {g.st()['party'][0]}")
-    battles = grind_lead(g, target=16, patch=patch, map_name="Route24",
-                         recover=back_to_route24, heal=top_up, max_battles=45,
-                         item="POTION", avoid_grass=False)
-    lead = g.st()["party"][0]
-    require(lead["sp"] == "ODDISH" and lead["lv"] >= 16,
-            f"the gym answer ended at {lead['sp']} L{lead['lv']} after "
-            f"{battles} battles")
-    require("ABSORB" in lead["moves"], f"ABSORB is gone: {lead['moves']}")
-    print(f"  [gym] {lead['sp']} L{lead['lv']} ready ({battles} battles, "
-          f"party {[(m['sp'], m['lv'], m['hp']) for m in g.st()['party']]}, "
-          f"bag {g.st()['bag']})", flush=True)
-    route24_to_cerulean(g)
+    def find_answer():
+        """The answer's own party row, by species: the leg's own walk leaves it
+        in the last row, and a segment booting at one of the sub-boundaries
+        reads it off the archive instead.  A party without it means the archive
+        under this boundary is not the one this edge's own state carries (an
+        earlier leg's save, say) — the leg says so instead of walking a gym
+        fight it cannot win."""
+        row = next((i for i, m in enumerate(g.st()["party"])
+                    if m["sp"] == "ODDISH"), None)
+        require(row is not None,
+                f"no ODDISH in the party at {g.pos()} ({[m['sp'] for m in g.st()['party']]}) "
+                f"— this boundary's checkpoint should carry the Route 24 catch")
+        return row
+
+    def lead_the_answer():
+        # The answer leads for its own full exp share: `party_lead` computes the
+        # party menu's SWITCH row from the mon's field moves (SWEET_SCENT counts),
+        # so a caught ODDISH can be moved up after all.
+        if g.st()["party"][0]["sp"] != "ODDISH":
+            g.party_lead(find_answer())
+        require(g.st()["party"][0]["sp"] == "ODDISH",
+                f"the Oddish did not take the lead: {g.st()['party'][0]}")
+
+    def kit_run():
+        cerulean_center(g)
+        cerulean_mart(g, potions=4, balls=6)
+        cerulean_to_route24(g)
+        at_boundary(g, "m10a_kit")
+
+    def catch_answer():
+        oddish = catch_partner(g, patch=patch, map_name="Route24",
+                               species="ODDISH", run_from_others=True, balls=4,
+                               heal=top_up, route_back=back_to_route24, tries=90,
+                               restock=restock)
+        print(f"  [gym] caught {oddish['sp']} L{oddish['lv']} ({oddish['moves']})",
+              flush=True)
+        at_boundary(g, "m10b_caught")
+
+    def grind_one_more():
+        """The cut between the catch and the gym: one level further than the
+        answer's own.  The target is read off the answer, not a constant — the
+        catch's level is the dice's (L12..L15 on this grass), and the edge has to
+        be a state the catch's own archive is *not*, or the boundary is a copy of
+        the one before it (M1025's first capture died on exactly that: the ODDISH
+        came out of the grass at L14, the walk was a no-op, and the two saves
+        were the same size)."""
+        lead_the_answer()
+        target = g.st()["party"][0]["lv"] + 1
+        battles = grind_lead(g, target=target, patch=patch, map_name="Route24",
+                             recover=back_to_route24, heal=top_up, max_battles=45,
+                             item="POTION", avoid_grass=False)
+        print(f"  [gym] ODDISH L{g.st()['party'][0]['lv']} after {battles} "
+              f"battles (party "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in g.st()['party']]})",
+              flush=True)
+        at_boundary(g, "m10c_grind")
+
+    def grind_to_16():
+        lead_the_answer()
+        battles = grind_lead(g, target=16, patch=patch, map_name="Route24",
+                             recover=back_to_route24, heal=top_up, max_battles=45,
+                             item="POTION", avoid_grass=False)
+        lead = g.st()["party"][0]
+        require(lead["sp"] == "ODDISH" and lead["lv"] >= 16,
+                f"the gym answer ended at {lead['sp']} L{lead['lv']} after "
+                f"{battles} battles")
+        require("ABSORB" in lead["moves"], f"ABSORB is gone: {lead['moves']}")
+        print(f"  [gym] {lead['sp']} L{lead['lv']} ready ({battles} battles, "
+              f"party {[(m['sp'], m['lv'], m['hp']) for m in g.st()['party']]}, "
+              f"bag {g.st()['bag']})", flush=True)
+        route24_to_cerulean(g)
+        at_boundary(g, "m10d_ready")
+
+    for part in leg_parts(resume, [("m10a_kit", kit_run),
+                                   ("m10b_caught", catch_answer),
+                                   ("m10c_grind", grind_one_more),
+                                   ("m10d_ready", grind_to_16)], "m10_cascade"):
+        part()
 
     attempts = 4
     for attempt in range(1, attempts + 1):
@@ -3694,7 +3910,7 @@ def road_to_lavender(g, item=None, hops=160):
     raise AssertionError(f"the road never reached Lavender: {g.pos()}")
 
 
-def m15_rock_tunnel(g, ev):
+def m15_rock_tunnel(g, ev, resume=None):
     """The tunnel town: Vermilion's gym floor -> Route 6 -> the Underground
     Path under Saffron -> Route 5 -> Cerulean (heal + the cave kit off its
     shelf) -> Route 9's two ledges -> Route 10's north road -> Rock Tunnel
@@ -3704,10 +3920,15 @@ def m15_rock_tunnel(g, ev):
     The kit is a player's own: the harbour's Center heals the party SURGE left
     hurt, Cerulean's Center is the wake-up point the two road legs want, and
     the mart's POTIONs and REPELs are what the shelf has (the harbour sells no
-    repels at all)."""
+    repels at all).
+
+    M1025 splits the leg where the kit ends (`m15a_cerulean`): the harbour run
+    is one segment, the road itself — Route 9's ledges and the cave — the next.
+    `resume="m15a_cerulean"` is a segment booting from that archive, so `kitted`
+    starts true: its saves carry the healed party and the stocked bag."""
     trainers0 = g.st()["trainers"]
     dex0 = g.st()["dex"][0]
-    kitted = False
+    kitted = resume is not None
     # The road's own attrition is the budget here: it is ~30-90 HP a trainer
     # battle (Route 9's parties are four L18-21 mons), and the leg's answer is
     # the ladder's own repetition — every beaten trainer stays beaten, the exp
@@ -3747,6 +3968,7 @@ def m15_rock_tunnel(g, ev):
                 kitted = True
                 print(f"  [road] kitted: money {g.st()['money']}, "
                       f"bag {g.st()['bag']}", flush=True)
+                at_boundary(g, "m15a_cerulean")
             road_to_lavender(g)
             # the town's own Center: a player heals on arrival (and it is the
             # wake-up point m16's Route 8 leg wants)
@@ -4145,6 +4367,61 @@ RECAPTURE_WHEN = [
 ]
 
 
+# ── M1025: the sub-boundaries' two hooks ────────────────────────────────
+#
+# A leg calls `at_boundary(g, <sub>)` where it crosses one of its own
+# `SUB_BOUNDARIES`.  That one call does both things a sub-boundary needs:
+#
+#   * the capture (`_BOUNDARY_HOOK` set, i.e. a run with `--checkpoints` and no
+#     `--from`) saves an archive there, exactly like a milestone's own;
+#   * a segment whose `--until` *is* that boundary stops right there
+#     (`_STOP_AT` set) — the leg raises `SegmentStop` and `main` closes the run
+#     as a pass, with no milestone claimed: the leg it stopped inside is the
+#     next segment's `--from`.
+#
+# Everything else is a no-op, so a plain segment walks the same code path.
+class SegmentStop(Exception):
+    """`--until <sub>`'s stop: the boundary was crossed, the leg stops there."""
+
+
+_BOUNDARY_HOOK = None
+_STOP_AT = None
+
+
+def boundary_index(bid):
+    """A boundary's position in the whole walk (`boundary_ids()`); legs compare
+    their own sub-boundaries through it."""
+    ids = boundary_ids()
+    require(bid in ids, f"unknown boundary {bid!r}")
+    return ids.index(bid)
+
+
+def leg_parts(resume, parts, leg):
+    """The parts of a leg a run still has to play.  `resume` is the
+    sub-boundary a segment booted at (`None` = the leg's own start, from its own
+    milestone checkpoint); `parts` is the leg's `[(sub_boundary, callable), …]`
+    in the order the leg crosses them.  Everything at or before `resume` is
+    already in the archive the segment booted from, so only the parts after it
+    run — a leg's own tail (the part that ends in `ev`) is the caller's."""
+    if resume is None:
+        return [fn for _, fn in parts]
+    known = [sid for sid, _ in parts]
+    require(resume in known,
+            f"{leg} cannot resume from {resume!r} — its sub-boundaries are "
+            f"{known}")
+    at = boundary_index(resume)
+    return [fn for sid, fn in parts if boundary_index(sid) > at]
+
+
+def at_boundary(g, bid):
+    """A leg reached one of its own sub-boundaries (M1025): capture it when
+    this run is a capture, stop the segment when this is the `--until` edge."""
+    if _BOUNDARY_HOOK is not None:
+        _BOUNDARY_HOOK(g, bid)
+    if _STOP_AT is not None and bid == _STOP_AT:
+        raise SegmentStop(bid)
+
+
 def settle_field(g, frames=900):
     """Let the field come back before a checkpoint's own save.  A milestone's
     last assertion can land while a box, a warp or a scene's walk is still
@@ -4166,7 +4443,7 @@ def settle_field(g, frames=900):
     return g.st()
 
 
-def capture_checkpoint(g, mid, ckpt_dir, state):
+def capture_checkpoint(g, mid, ckpt_dir, state, size_must_move=True):
     """`g.save()` at the milestone's edge, then copy the archive out and check
     it (M1024).  Three ways a checkpoint set can lie, all checked here:
 
@@ -4177,7 +4454,16 @@ def capture_checkpoint(g, mid, ckpt_dir, state):
       from one checkpoint to the next;
     * the save was taken inside a dialogue, a menu or a battle — the resumed
       segment would boot into a screen none of its legs plan for.  `mode` at the
-      write is what says so."""
+      write is what says so.
+
+    `size_must_move` is the middle check, and it is a *milestone's* check: a
+    sub-boundary (M1025) can legitimately land on a state whose save is the same
+    size as the edge before it — `m10b_caught` to `m10c_grind` is one level and a
+    few hundred frames when the ODDISH was caught at the cut's own level, and the
+    size heuristic read that as "the archive did not move".  The write check
+    above is the real one there (the bytes always differ: the save carries the
+    run's own frame clock), so a capture passes `size_must_move=False` for the
+    boundaries that are not milestones."""
     settle_field(g)
     st = g.st()
     require(st["mode"] == "overworld",
@@ -4193,7 +4479,7 @@ def capture_checkpoint(g, mid, ckpt_dir, state):
     require(before != after,
             f"checkpoint {mid}: {src} is byte-identical to what it was before "
             f"the save ({len(after)} bytes) — the save did not write")
-    if state.get("bytes") is not None:
+    if size_must_move and state.get("bytes") is not None:
         require(len(after) != state["bytes"],
                 f"checkpoint {mid}: {len(after)} bytes, the same size as "
                 f"{state.get('id')} — the archive did not change between "
@@ -4274,21 +4560,37 @@ def main():
                          "from DIR/<from>.json and writes nothing back into the "
                          "shared set.")
     ap.add_argument("--from", dest="frm", metavar="MID", default=None,
-                    help="segment mode: run the milestones *after* this one, "
-                         f"starting from DIR/<MID>.json ('{START_MARKER}' = from "
-                         "the new game, i.e. the whole table)")
+                    help="segment mode: run from the checkpoint named by this "
+                         "boundary — a milestone ('that one just finished') or "
+                         "one of its sub-boundaries ('its own leg resumes "
+                         f"here') — starting from DIR/<from>.json ('{START_MARKER}'"
+                         " = from the new game, i.e. the whole table)")
     ap.add_argument("--until", metavar="MID", default=None,
-                    help="segment mode: the last milestone to run (inclusive; "
-                         "default: the table's last)")
+                    help="segment mode: the boundary to stop at — a milestone "
+                         "(run it, inclusive; the default is the table's last) "
+                         "or one of its sub-boundaries (a leg that then is *not* "
+                         "finished: this segment claims no milestone for it)")
     args = ap.parse_args()
+    global _BOUNDARY_HOOK, _STOP_AT
     ids = milestone_ids()
-    if args.frm is not None and args.frm not in [START_MARKER, *ids]:
+    bounds = boundary_ids()
+    if args.frm is not None and args.frm not in [START_MARKER, *bounds]:
         ap.error(f"unknown --from {args.frm!r}; known: {START_MARKER}, "
-                 f"{', '.join(ids)}")
-    if args.until is not None and args.until not in ids:
-        ap.error(f"unknown --until {args.until!r}; known: {', '.join(ids)}")
+                 f"{', '.join(bounds)}")
+    if args.until is not None and args.until not in bounds:
+        ap.error(f"unknown --until {args.until!r}; known: {', '.join(bounds)}")
     segment = segment_ids(args.frm, args.until)
-    require(segment, f"nothing to run: --from {args.frm} --until {args.until}")
+    # A segment whose --until is a *sub*-boundary claims no milestone: the leg it
+    # stops inside is run as a tail, with the stop installed (`at_boundary`
+    # raises `SegmentStop` there) and the milestone left to the next segment.
+    tail = partial_leg(args.frm, args.until)
+    resumes = resume_boundary(args.frm)
+    if tail is not None and resumes.get(tail) is not None:
+        require(boundary_index(resumes[tail]) < boundary_index(args.until),
+                f"--from {args.frm} is at (or past) --until {args.until}: "
+                f"nothing to run")
+    require(segment or tail,
+            f"nothing to run: --from {args.frm} --until {args.until}")
 
     output = args.output or Path(tempfile.mkdtemp(prefix="frlg-first-clear-"))
     require(not output.exists() or not any(output.iterdir()),
@@ -4326,18 +4628,59 @@ def main():
         progress["segment"] = {"from": args.frm or START_MARKER,
                                "until": args.until or ids[-1],
                                "milestones": segment,
+                               "stops_at": args.until if tail is not None else None,
+                               "resumes_at": next(iter(resumes.values()), None),
                                "checkpoint": str(start_save) if start_save else None}
     if capture_dir is not None:
         progress["checkpoints"] = []
     started = time.monotonic()
     # What the previous archive's bytes were, for `capture_checkpoint`'s
     # "did this save actually move" checks (the segment's starting archive for a
-    # segment run, the previous milestone's for a full one).
+    # segment run, the previous archive's for a full one — a sub-boundary is one
+    # of those too, M1025).
     ckpt_state = {}
     if start_save is not None:
         ckpt_state = {"id": f"{args.frm} (segment's start)",
                       "bytes": start_save.stat().st_size,
                       "sha256": hashlib.sha256(start_save.read_bytes()).hexdigest()}
+    # The clock of the last archive this run wrote: `leg_seconds` is measured
+    # from it, so a leg that crosses sub-boundaries is reported in its own parts
+    # (the sum over the parts is the leg's own time), while a milestone's own
+    # `wall_seconds` still reads the run's clock exactly as it always did.
+    last_capture = {"wall": 0.0}
+
+    def record_capture(full):
+        # The size heuristic is a milestone's check: a sub-boundary may land one
+        # level further along than the edge before it, whose save can be the same
+        # size (see `capture_checkpoint`).
+        record = capture_checkpoint(g, full, capture_dir, ckpt_state,
+                                    size_must_move=full in milestone_ids())
+        record["wall_seconds"] = round(time.monotonic() - started, 1)
+        record["leg_seconds"] = round(record["wall_seconds"] - last_capture["wall"], 1)
+        last_capture["wall"] = record["wall_seconds"]
+        progress["checkpoints"].append(record)
+        (output / "first-clear-progress.json").write_text(json.dumps(progress, indent=2))
+        print(f"[ckpt] {full}: {record['bytes']} bytes, sha256 "
+              f"{record['sha256'][:12]} -> {capture_dir / record['file']}",
+              flush=True)
+        write_checkpoint_manifest(capture_dir, progress, output,
+                                  ["python3", "scripts/playthrough_frlg.py"] +
+                                  _checkpoint_argv(args), segment)
+
+    def boundary_hook(_g, bid):
+        """A leg crossed one of its own sub-boundaries during a capture."""
+        if any(c["id"] == bid for c in progress["checkpoints"]):
+            # the leg crossed the edge again (m07's ladder grinds once more after
+            # a whiteout): the first crossing's archive stands — the second would
+            # overwrite a state the plan's own estimate was measured on
+            print(f"[ckpt] {bid}: already captured on this walk — kept",
+                  flush=True)
+            return
+        record_capture(bid)
+
+    if capture_dir is not None:
+        _BOUNDARY_HOOK = boundary_hook
+    _STOP_AT = args.until if tail is not None else None
 
     def ev(mid, st):
         progress["milestones"].append({
@@ -4351,27 +4694,26 @@ def main():
               f"t={round(time.monotonic() - started, 1)}s", flush=True)
         if capture_dir is None:
             return
-        full = full_milestone_id(mid)
-        record = capture_checkpoint(g, full, capture_dir, ckpt_state)
-        record["wall_seconds"] = round(time.monotonic() - started, 1)
-        prev = progress["milestones"][-2]["wall_seconds"] \
-            if len(progress["milestones"]) > 1 else 0.0
-        record["leg_seconds"] = round(record["wall_seconds"] - prev, 1)
-        progress["checkpoints"].append(record)
-        (output / "first-clear-progress.json").write_text(json.dumps(progress, indent=2))
-        print(f"[ckpt] {full}: {record['bytes']} bytes, sha256 "
-              f"{record['sha256'][:12]} -> {capture_dir / record['file']}",
-              flush=True)
-        write_checkpoint_manifest(capture_dir, progress, output,
-                                  ["python3", "scripts/playthrough_frlg.py"] +
-                                  _checkpoint_argv(args), segment)
+        record_capture(full_milestone_id(mid))
 
     status, error, failed_at = "pass", None, None
     try:
-        for mid in segment:
+        for mid in [*segment, *([tail] if tail is not None else [])]:
             failed_at = mid
-            MILESTONE_FNS[mid](g, ev)
+            MILESTONE_FNS[mid](g, ev, **({"resume": resumes[mid]}
+                                         if mid in resumes else {}))
             failed_at = None
+    except SegmentStop as stop:
+        # `--until <sub>`: the leg stopped at its own edge with the milestone
+        # still open — a pass, and no milestone row (the next segment's --from
+        # is that same edge, and it finishes the leg).
+        st = g.st()
+        print(f"[ckpt] segment stops at {stop} (--until {args.until}) — at "
+              f"{st['map']} ({st['x']},{st['y']}); the leg is the next "
+              f"segment's --from", flush=True)
+        progress["stopped_at"] = {"boundary": str(stop), "leg": failed_at,
+                                  "map": st["map"], "x": st["x"], "y": st["y"]}
+        failed_at = None
     except Exception as e:
         status = "fail"
         # the report has to say *where* it stopped: the milestone, the map and

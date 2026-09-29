@@ -1,19 +1,32 @@
 #!/usr/bin/env python3
-"""Segmented parallel playthrough (M1024) — the 16-milestone reachability gate
-without the 27-minute serial walk.
+"""Segmented parallel playthrough (M1024/M1025) — the 16-milestone reachability
+gate without the 27-minute serial walk.
 
-    python3 scripts/playthrough_parallel.py --jobs 4 --output /tmp/frlg-parallel
+    python3 scripts/playthrough_parallel.py --jobs 8 --output /tmp/frlg-parallel
+    python3 scripts/playthrough_parallel.py --plan every --jobs 4   # per milestone
+    python3 scripts/playthrough_parallel.py --plan auto --budget 240 --list
     python3 scripts/playthrough_parallel.py --plan 4 --jobs 4       # 4 segments
-    python3 scripts/playthrough_parallel.py --list                  # print the plan
 
-Each segment is one `playthrough_frlg.py --from <checkpoint> --until <mid>`
-child: it boots the *saved* state the previous milestone left behind
-(`scripts/playthrough-checkpoints/<mid>.json`, captured by a full linear run
+Each segment is one `playthrough_frlg.py --from <checkpoint> --until <boundary>`
+child: it boots the *saved* state the previous boundary left behind
+(`scripts/playthrough-checkpoints/<boundary>.json`, captured by a full linear run
 with `--checkpoints`) and plays only its own milestones.  The children run side
 by side in their own output directories — their own `play.json`, their own
 ephemeral debug port (`frlg.py` picks one per start), their own log — and the
 checkpoint directory is opened read-only by all of them (segment runs never
 capture).
+
+**What a cut point can be** (M1025): a milestone, or one of a long leg's own
+sub-boundaries (`SUB_BOUNDARIES` in `playthrough_frlg.py`).  A segment that stops
+at a sub-boundary claims no milestone — the leg it stopped inside is the *next*
+segment's `--from`, and that one finishes it — so the merged report still has
+exactly the 16 milestones, each contributed once, and the report shape has not
+moved.  `--plan auto` (the default) is the reason for the finer cuts: the
+M1024 plan could only cut per milestone, so its wall clock *was* the longest
+milestone (m10: 799 s of an 800 s run).  `auto` walks the boundary list and cuts
+where the capture's own leg times say the next segment would pass
+`--budget` (default 240 s), so the makespan is the budget plus queueing, not the
+longest leg.
 
 The merged report is the same shape as a linear run's
 (`first-clear-report.json`): `status` is `pass` only when every segment passed,
@@ -49,44 +62,85 @@ sys.path.insert(0, str(SCRIPTS))
 
 from frlg import ensure_binary, require  # noqa: E402
 from playthrough_frlg import (  # noqa: E402
-    MILESTONES, RECAPTURE_WHEN, START_MARKER, engine_commit, milestone_ids,
-    segment_ids)
+    MILESTONES, RECAPTURE_WHEN, START_MARKER, boundary_desc, boundary_ids,
+    engine_commit, milestone_ids, partial_leg, segment_ids)
+
+# `--plan auto`'s own default: the largest a segment is allowed to *estimate*
+# (the capture's leg times, so a segment that hits dice trouble still overruns —
+# this is the plan's shape, not a gate).
+DEFAULT_BUDGET = 240
 
 
-def build_plan(spec, ids):
-    """`--plan`: `every` (one segment per milestone — the default), an integer
+def auto_cuts(bounds, leg, budget):
+    """`--plan auto`'s cut points: walk the boundary list with the capture's own
+    leg times and cut at the boundary that would have pushed the segment past
+    `budget`.  The cut lands on that boundary, which is exactly where the next
+    segment boots — a milestone, or one of a long leg's sub-boundaries; a leg
+    whose own time passes the budget with no sub-boundary left to cut at is
+    reported by `plan_overruns` (the floor is a single leg, not the plan)."""
+    cuts = [START_MARKER]
+    cost, prev = 0.0, None
+    for b in bounds:
+        c = leg.get(b, 0.0)
+        if prev is not None and cost + c > budget:
+            cuts.append(prev)
+            cost = c
+        else:
+            cost += c
+        prev = b
+    if cuts[-1] != bounds[-1]:
+        cuts.append(bounds[-1])
+    return cuts
+
+
+def build_plan(spec, ids, bounds, leg, budget):
+    """`--plan`: `auto` (the default — cut the boundary walk where the capture's
+    leg times say a segment would pass `budget`), `every` (one segment per
+    milestone: M1024's plan, whose makespan is the longest milestone), an integer
     (that many contiguous groups), or a JSON file of `{"from": …, "until": …}`
-    rows.  Returns `[{"name", "from", "until", "milestones"}, …]` in play order,
-    which the run then stitches back together."""
-    if spec == "every":
-        groups = [[mid] for mid in ids]
+    rows (boundaries, first row's `from` = the new game).  Returns
+    `[{"name", "from", "until", "milestones"}, …]` in play order, which the run
+    then stitches back together; a segment stopping at a sub-boundary has an
+    empty `milestones` (the leg it stops inside is the next segment's)."""
+    if spec == "auto":
+        cuts = auto_cuts(bounds, leg, budget)
+    elif spec == "every":
+        cuts = [START_MARKER, *ids]
     elif spec.isdigit() and int(spec) > 0:
         k = min(int(spec), len(ids))
         size = -(-len(ids) // k)
-        groups = [ids[i:i + size] for i in range(0, len(ids), size)]
+        cuts = [START_MARKER,
+                *[ids[i] for i in range(size - 1, len(ids), size)]]
+        if cuts[-1] != ids[-1]:
+            cuts.append(ids[-1])
     else:
         path = Path(spec)
         require(path.exists(),
-                f"--plan {spec}: no such file (use 'every', a group count, or a "
-                f"JSON file of {{'from':…, 'until':…}} rows)")
-        groups = [segment_ids(row.get("from"), row.get("until"))
-                  for row in json.loads(path.read_text())]
+                f"--plan {spec}: no such file (use 'auto', 'every', a group "
+                f"count, or a JSON file of {{'from':…, 'until':…}} rows)")
+        rows = json.loads(path.read_text())
+        require(all(row.get("until") for row in rows),
+                f"--plan {spec}: every row needs an 'until' boundary")
+        cuts = [START_MARKER, *[row["until"] for row in rows]]
+        require([row.get("from") or START_MARKER
+                 for row in rows] == cuts[:-1],
+                f"--plan {spec}: the rows are not a contiguous walk "
+                f"({' → '.join(str(row.get('from')) for row in rows)})")
 
-    segments, prev = [], START_MARKER
-    for group in groups:
-        require(group, "the plan has an empty segment (from == until)")
-        # `from` is the milestone *before* the segment's own first one: the
-        # checkpoint it boots is "that milestone just finished".
-        head = ids[ids.index(group[0]) - 1] if ids.index(group[0]) else START_MARKER
-        require(head == prev,
-                f"the plan is not a contiguous walk of MILESTONES: the segment "
-                f"starting at {group[0]} wants the checkpoint {head}, but the "
-                f"previous segment ended at {group[-1] if segments else prev}")
-        name = f"seg{len(segments) + 1:02d}_{group[-1]}"
-        segments.append({"name": name, "from": head, "until": group[-1],
-                         "milestones": group})
-        prev = group[-1]
-    reached = [mid for seg in segments for mid in seg["milestones"]]
+    segments, reached = [], []
+    for i in range(len(cuts) - 1):
+        frm, until = cuts[i], cuts[i + 1]
+        # `from` is the boundary whose own checkpoint the segment boots: a
+        # milestone is "that one just finished", a sub-boundary is "its leg
+        # resumes here".
+        milestones = segment_ids(frm, until)
+        segments.append({"name": f"seg{len(segments) + 1:02d}_{until}",
+                         "from": frm, "until": until,
+                         "milestones": milestones,
+                         "stops_inside": partial_leg(frm, until)})
+        reached += milestones
+    require(cuts[-1] == ids[-1],
+            f"the plan does not finish the table: it ends at {cuts[-1]}")
     require(reached == ids,
             f"the plan covers {reached} — not the whole milestone table {ids}")
     return segments
@@ -201,6 +255,7 @@ def merge(reports, segments, args, manifest, checkpoint_commit):
     field semantics)."""
     ordered = {seg["name"]: i for i, seg in enumerate(segments)}
     records = sorted(reports, key=lambda r: ordered[r["name"]])
+    bounds, leg = boundary_ids(), milestone_leg_seconds(manifest)
     milestones = [m for r in records
                   for m in _segment_milestones(r, args)]
     failed = [r["name"] for r in records if r["status"] != "pass"]
@@ -213,7 +268,13 @@ def merge(reports, segments, args, manifest, checkpoint_commit):
         "checkpoint_commit": checkpoint_commit,
         "checkpoint_manifest": (str(args.checkpoints / "manifest.json")
                                 if manifest else None),
-        "plan": {"spec": args.plan, "segments": len(segments), "jobs": args.jobs},
+        "plan": {"spec": args.plan, "segments": len(segments), "jobs": args.jobs,
+                 "budget_seconds": args.budget,
+                 "segments_without_milestone":
+                     [r["name"] for r in records if not r["milestones"]],
+                 "slowest_estimate": max(
+                     (segment_estimate(seg["from"], seg["until"], bounds, leg)
+                      for seg in segments), default=0.0)},
         "elapsed_seconds": elapsed,
         "wall_seconds": max((r["wall_seconds"] for r in records), default=0),
         "sum_segment_seconds": round(sum(r["elapsed_seconds"] for r in records), 1),
@@ -247,7 +308,7 @@ def _segment_milestones(record, args):
     return rows
 
 
-def print_plan(segments, checkpoint_dir, leg=None):
+def print_plan(segments, checkpoint_dir, bounds, leg, budget=None):
     total = 0
     for seg in segments:
         ckpt = (checkpoint_dir / f"{seg['from']}.json") if seg["from"] != START_MARKER \
@@ -255,28 +316,50 @@ def print_plan(segments, checkpoint_dir, leg=None):
         have = "new game" if ckpt is None else (
             f"{ckpt.name} ({ckpt.stat().st_size} bytes)" if ckpt.exists()
             else f"MISSING {ckpt}")
-        est = segment_estimate(seg, leg)
+        est = segment_estimate(seg["from"], seg["until"], bounds, leg)
+        stop = (f"  [stops inside {seg['stops_inside']}]"
+                if seg.get("stops_inside") else "")
         print(f"{seg['name']:24s} from {seg['from']:18s} -> {seg['until']:18s} "
               f"{len(seg['milestones'])} milestone(s)  [{have}]"
-              + (f"  est {est:.0f}s" if est else ""))
+              + (f"  est {est:.0f}s" if est else "") + stop)
         total += len(seg["milestones"])
     print(f"{len(segments)} segment(s), {total} milestone(s)")
+    for seg in plan_overruns(segments, bounds, leg, budget):
+        print(f"  [warn] {seg['name']} estimates "
+              f"{segment_estimate(seg['from'], seg['until'], bounds, leg):.0f}s, "
+              f"past the {budget:.0f}s budget: the step "
+              f"{seg['from']} → {seg['until']} has no sub-boundary left to cut "
+              f"at ({boundary_desc(seg['until'])})")
 
 
 def milestone_leg_seconds(manifest):
-    """`{milestone id: seconds}` from the checkpoint manifest: the leg that
-    *ends* at that milestone, as the linear capture measured it.  The segment
-    that runs that milestone starts from the previous archive, so the leg time is
-    its expected cost — used only to *schedule* (largest first), never to judge
-    a result."""
+    """`{boundary id: seconds}` from the checkpoint manifest: the time from the
+    *previous* archive to that one as the linear capture measured it — for a
+    milestone that is its own last stretch, with the sub-boundaries before it
+    carrying the rest of the leg (M1025), so a segment's cost is the sum over
+    the boundaries it crosses.  Used only to schedule (largest first) and to
+    shape `--plan auto` — never to judge a result."""
     return {c["id"]: c.get("leg_seconds") or 0.0
             for c in (manifest or {}).get("checkpoints", [])}
 
 
-def segment_estimate(seg, leg):
+def segment_estimate(frm, until, bounds, leg):
+    """A segment's expected cost from the capture's own leg times: the
+    boundaries it crosses, `from` exclusive through `until` inclusive."""
     if not leg:
         return 0.0
-    return sum(leg.get(mid, 0.0) for mid in seg["milestones"])
+    lo = -1 if frm == START_MARKER else bounds.index(frm)
+    return round(sum(leg.get(b, 0.0)
+                     for b in bounds[lo + 1:bounds.index(until) + 1]), 1)
+
+
+def plan_overruns(segments, bounds, leg, budget):
+    """The segments a plan could not fit inside `budget`: the floor is one
+    boundary-to-boundary step (a leg with no sub-boundary left to cut at)."""
+    if not leg or not budget:
+        return []
+    return [seg for seg in segments
+            if segment_estimate(seg["from"], seg["until"], bounds, leg) > budget]
 
 
 def main():
@@ -285,12 +368,19 @@ def main():
                     metavar="DIR",
                     help="the checkpoint set the segments boot from "
                          f"(default: {DEFAULT_CHECKPOINTS.relative_to(ROOT)})")
-    ap.add_argument("--plan", default="every", metavar="SPEC",
-                    help="'every' (one segment per milestone — the default), an "
-                         "integer (that many contiguous groups), or a JSON file "
-                         "of {'from':…, 'until':…} rows")
-    ap.add_argument("--jobs", type=int, default=4, metavar="N",
-                    help="segments in flight at once (default 4; 0 = every "
+    ap.add_argument("--plan", default="auto", metavar="SPEC",
+                    help="'auto' (the default: cut the boundary walk so no "
+                         "segment's own estimate passes --budget), 'every' (one "
+                         "segment per milestone — M1024's plan, whose wall clock "
+                         "is the longest milestone), an integer (that many "
+                         "contiguous groups), or a JSON file of {'from':…, "
+                         "'until':…} rows")
+    ap.add_argument("--budget", type=float, default=DEFAULT_BUDGET, metavar="SEC",
+                    help=f"the largest a segment may *estimate* under --plan auto "
+                         f"(default {DEFAULT_BUDGET} s; the estimate is the "
+                         f"capture's own leg times, so a hard leg still overruns)")
+    ap.add_argument("--jobs", type=int, default=8, metavar="N",
+                    help="segments in flight at once (default 8; 0 = every "
                          "segment at once)")
     ap.add_argument("--output", type=Path,
                     help="new evidence directory (default: a /tmp tempdir)")
@@ -303,13 +393,21 @@ def main():
     args._started = time.monotonic()
 
     ids = milestone_ids()
-    segments = build_plan(args.plan, ids)
+    bounds = boundary_ids()
+    # The plan is shaped by the set's own leg times (a hint, not a gate), so the
+    # manifest is read before the plan is built.
+    manifest_path = args.checkpoints / "manifest.json"
+    manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else None
+    leg = milestone_leg_seconds(manifest)
+    if args.plan == "auto" and not leg:
+        require(manifest is not None,
+                f"--plan auto needs {manifest_path}: the leg times are where the "
+                f"cuts are placed (a set captures it — see --checkpoints)")
+    segments = build_plan(args.plan, ids, bounds, leg, args.budget)
     if args.list:
-        print(f"checkpoints: {args.checkpoints}")
-        manifest_path = args.checkpoints / "manifest.json"
-        manifest = json.loads(manifest_path.read_text()) \
-            if manifest_path.exists() else None
-        print_plan(segments, args.checkpoints, milestone_leg_seconds(manifest))
+        print(f"checkpoints: {args.checkpoints}   plan: {args.plan}"
+              + (f" (budget {args.budget:.0f}s)" if args.plan == "auto" else ""))
+        print_plan(segments, args.checkpoints, bounds, leg, args.budget)
         return 0
 
     ckpt_display = (args.checkpoints.relative_to(ROOT)
@@ -323,8 +421,6 @@ def main():
                and not (args.checkpoints / f"{seg['from']}.json").exists()]
     require(not missing, f"the checkpoint set is incomplete: {missing}")
 
-    manifest_path = args.checkpoints / "manifest.json"
-    manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else None
     if manifest is None:
         print(f"[ckpt] {manifest_path} is missing: the set's origin (commit, "
               f"capture clock) is unknown", flush=True)
@@ -348,25 +444,25 @@ def main():
         (output / "checkpoints-manifest.json").write_text(
             json.dumps(manifest, indent=2))
     (output / "plan.json").write_text(json.dumps(
-        {"plan": args.plan, "jobs": args.jobs,
-         "checkpoints": str(args.checkpoints), "segments": segments}, indent=2))
+        {"plan": args.plan, "jobs": args.jobs, "budget_seconds": args.budget,
+         "boundaries": bounds, "checkpoints": str(args.checkpoints),
+         "segments": segments}, indent=2))
 
     jobs = args.jobs if args.jobs > 0 else len(segments)
     jobs = max(1, min(jobs, len(segments)))
     # Pre-flight the binary once, in the parent: 16 children that each find a
     # stale build would queue on cargo's lock instead of playing.
     ensure_binary()
-    leg = milestone_leg_seconds(manifest)
     print(f"[parallel] {len(segments)} segment(s), {jobs} in flight, "
           f"checkpoints {args.checkpoints}", flush=True)
-    print_plan(segments, args.checkpoints, leg)
+    print_plan(segments, args.checkpoints, bounds, leg, args.budget)
 
-    # Schedule longest-first off the linear capture's own leg times (a hint, not
-    # a gate): the makespan of a `every` plan is the longest *milestone* no
-    # matter how many jobs there are, so the long pole has to start in the first
-    # wave or the whole run inherits its queueing delay.  The report order stays
-    # `MILESTONES`'.
-    order = sorted(segments, key=lambda s: -segment_estimate(s, leg)) if leg \
+    # Schedule longest-first off the capture's own leg times (a hint, not a
+    # gate): the long pole has to start in the first wave or the whole run
+    # inherits its queueing delay.  The report order stays `MILESTONES`'.
+    order = sorted(segments,
+                   key=lambda s: -segment_estimate(s["from"], s["until"],
+                                                   bounds, leg)) if leg \
         else segments
     reports = []
     with ThreadPoolExecutor(max_workers=jobs) as pool:
