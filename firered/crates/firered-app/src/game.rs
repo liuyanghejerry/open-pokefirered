@@ -14880,15 +14880,7 @@ money: 3000,
                     // is the task's own write (what the ROM's `gOamMatrices`
                     // carries on that frame), `rot_drawn` the same value one
                     // frame on — the one the frame draws (M1029).
-                    let rot = a.mon_rotation();
-                    let rotd = a.drawn_mon_rotation();
-                    let pair = |v: Option<(usize, i32)>| -> (Option<i32>, Option<i32>) {
-                        match v {
-                            Some((1, r)) => (Some(r), None),
-                            Some((0, r)) => (None, Some(r)),
-                            _ => (None, None),
-                        }
-                    };
+                    let (rot, rotd) = (a.mon_rotation(), a.drawn_mon_rotation());
                     json!({
                         "label": a.script_label(),
                         "frame": a.frame,
@@ -14903,12 +14895,8 @@ money: 3000,
                             "enemy": [shd.0, shd.1], "player": [shd.2, shd.3]
                         },
                         "drawn": {"enemy": [dr.0, dr.1], "player": [dr.2, dr.3]},
-                        "rot": {
-                            "enemy": pair(rot).0, "player": pair(rot).1
-                        },
-                        "rot_drawn": {
-                            "enemy": pair(rotd).0, "player": pair(rotd).1
-                        },
+                        "rot": { "enemy": rot.0, "player": rot.1 },
+                        "rot_drawn": { "enemy": rotd.0, "player": rotd.1 },
                     })
                 }),
                 // The resolving beat's own clock and the step's length (M1014):

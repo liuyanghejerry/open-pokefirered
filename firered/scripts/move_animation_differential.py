@@ -1144,9 +1144,20 @@ def task_machine(env, name, argv):
         total = cycles * 32768 // speed + 1
         return (["fixed", total, 0], total)
     if name == "AnimTask_RotateMonSpriteToSide":
+        # battle_anim_mon_movement.c:778-804 (M1030): the *same* `_Step` body as
+        # `AnimTask_RotateMonToSideAndRestore` above, behind the sprite-to-side
+        # init (`data[7]` = the named battler's side rather than a constant,
+        # which only decides the sign the walk is mirrored by and whether the y
+        # compensation is written).  The call schedule is therefore its twin's:
+        # the init does not call the body, the creation frame's own `RunTasks`
+        # pass runs it once (`createvisualtask` below), and every call after
+        # that is one frame — `frames` of them a leg, mode 2 playing two legs
+        # and resetting the sprite on the last call.  What the walk puts on the
+        # battler sprite lives in the port's own state (`move_anim.rs`'s
+        # `RotateMonToSide`), not here, so the differential only sees the calls.
         legs = 2 if arg(3) == 2 else 1
-        total = max(arg(0), 0) * legs + 1
-        return (["fixed", total, 0], total)
+        calls = max(arg(0), 1) * legs
+        return (["calls", calls], max(calls - 1, 0))
     if name.startswith("AnimTask_TranslateMonElliptical"):
         # battle_anim_mon_movement.c:330-380 (M1022): the body writes the
         # sprite's x2 *and* y2 (the port's `move_anim.rs`'s `Elliptical`) and

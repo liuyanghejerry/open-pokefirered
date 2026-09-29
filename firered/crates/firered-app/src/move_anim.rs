@@ -800,6 +800,13 @@ struct AnimCtx<'a> {
     /// task reads-modifies-writes *that*, which is what makes
     /// `ShakeMonInPlace`'s relative walk and two tasks on one mon compose.
     shakes: &'a mut [[i32; 2]; 2],
+    /// The rotation each battler sprite's own matrix holds — the port's
+    /// `gOamMatrices`, the field `SetSpriteRotScale` leaves behind and the one
+    /// the picture is drawn through a frame later ([`MoveAnim::sprite_rot`]).
+    /// A property of the *sprite* rather than of the task that wrote it: a
+    /// `RotateMon*` task that destroys itself without resetting (mode 0) hands
+    /// the tilt to whoever reads it next.
+    sprite_rot: &'a mut [Option<i32>; 2],
     spawned: &'a mut Vec<AnimSprite>,
     /// Sprites a task is waiting on (the decomp's per-task counters):
     /// `AnimEruptionLaunchRock` and `AnimVoltTackleBolt` decrement it as they
@@ -2873,32 +2880,48 @@ impl ShakeBattleTerrain {
     }
 }
 
-/// `AnimTask_RotateMonToSideAndRestore` (src/battle_anim_mon_movement.c:812-860):
-/// PECK's "tilt the mon, then put it back".  The script passes
-/// `[frames, rotation, animBattler, mode]`; the init prepares the battler's
-/// sprite for rot/scale (`PrepareBattlerSpriteForRotScale`, which is where the
-/// sprite borrows the healthbox's OAM matrix) and sets `data[4]` to the
-/// per-frame rotation, mirrored when the named battler is not on the player's
-/// side.  `data[7]` is hard-wired to 1 here (the decomp sets it after the
-/// mirror, so both `data[3]` and `data[4]` come out negated either way).
+/// `AnimTask_RotateMonToSideAndRestore` / `AnimTask_RotateMonSpriteToSide`
+/// (src/battle_anim_mon_movement.c:778-860): "tilt the mon, then put it back".
+/// PECK drives the first, DOUBLE_EDGE / FURY_ATTACK / LOW_KICK / SKULL_BASH /
+/// ARM_THRUST the second — the same `_Step` body behind two inits (M1030).
+/// The script passes `[frames, rotation, animBattler, mode]`; the init prepares
+/// the battler's sprite for rot/scale (`PrepareBattlerSpriteForRotScale`, which
+/// is where the sprite borrows the healthbox's OAM matrix) and leaves the two
+/// numbers the body walks on:
+///
+/// * `data[4]` the per-frame rotation.  `...AndRestore` mirrors `args[1]` when
+///   the named battler is not on the player's side and then negates it
+///   unconditionally (`data[7] = 1`); `...SpriteToSide` mirrors nothing and
+///   negates when the named battler *is* the player's (`data[7] = 1`, whose
+///   other job is the y compensation below) — the same sign either way, which
+///   is why the two inits share this struct ([`RotateMonToSide::and_restore`] /
+///   [`RotateMonToSide::to_side`]);
+/// * `data[3]` the starting rotation: 0 unless `mode == 1`, in which case
+///   `args[0] * args[1]` — the far end of the leg a *previous* task left the
+///   sprite on, which is what makes DOUBLE_EDGE's second task (mode 1, `8,
+///   -256`) carry on from where its first (mode 0) stopped.
 ///
 /// The body adds `data[4]` to the rotation every call, hands it to
-/// `SetSpriteRotScale(sprite, 0x100, 0x100, rot)` and then writes the
-/// compensation `SetBattlerSpriteYOffsetFromRotation` (src/battle_anim_mons.c:
-/// 1233-1242) puts on the sprite: `y2 = |matrix.c| >> 3`, and `matrix.c` is
-/// `-(scale * sin(rot)) >> 8` with the scale at 0x100 — so `y2` is the 8.8 sine
-/// of `data[3]` over eight.  Each leg runs `args[0]` calls; the first (mode 2)
-/// leg flips the step and hands over to the unwinding leg (mode 1), whose last
-/// call resets the sprite's rot/scale and destroys the task.  PECK's own
+/// `SetSpriteRotScale(sprite, 0x100, 0x100, rot)` and, while `data[7]` is set,
+/// writes the compensation `SetBattlerSpriteYOffsetFromRotation`
+/// (src/battle_anim_mons.c:1233-1242) puts on the sprite: `y2 = |matrix.c| >> 3`,
+/// and `matrix.c` is `-(scale * sin(rot)) >> 8` with the scale at 0x100 — so
+/// `y2` is the 8.8 sine of `data[3]` over eight.  Each leg runs `args[0]`
+/// calls; the first (mode 2) leg flips the step and hands over to the
+/// unwinding leg (mode 1), whose last call resets the sprite's rot/scale and
+/// destroys the task.  A mode 0 leg destroys the task **without** the reset:
+/// the sprite keeps the matrix (and the `y2`) it stopped on — PECK's own
 /// arguments (`3, -768, ANIM_TARGET, 2`) walk the rotation `-768 -1536 -2304
-/// -1536 -768` and back to 0 — the ROM probe of M1027 read exactly that off
-/// PECK's target sprite: `y2 = 2 4 7 4 2` over five frames, then 0.
+/// -1536 -768` and back to 0, which M1027's ROM probe read as `y2 = 2 4 7 4 2`
+/// over five frames and then 0; FURY_ATTACK's (`4, 256, ANIM_ATTACKER, 2`) walk
+/// `-256 … -1024 … -256`, `0` — M1030 read that one off the ROM's own sprite
+/// row as `y2 = 1 2 3 2 1`, with the matrix `(255,6,-6,255) … (254,25,-25,254)
+/// …` two frames behind it.
 ///
-/// The rotation the port's `battle.rs` draws the battler's picture with is
-/// this task's own value one frame on ([`MoveAnim::drawn_mon_rotation`]); the
-/// `y2` half rides the shared per-sprite offset the battler's picture already
-/// has.  The frame accounting is exact either way: this is what bounds PECK's
-/// `waitforvisualfinish`.
+/// The rotation the port's `battle.rs` draws the battler's picture with is this
+/// task's own write one frame on ([`MoveAnim::drawn_mon_rotation`]) — and the
+/// matrix belongs to the *sprite*, not to the task, which is why it outlives it
+/// into the next one ([`MoveAnim::sprite_rot`], the port's `gOamMatrices`).
 #[derive(Clone, Copy, Debug)]
 struct RotateMonToSide {
     /// `data[5]`: the sprite `GetAnimBattlerSpriteId(args[2])` resolved.
@@ -2913,30 +2936,55 @@ struct RotateMonToSide {
     step: i32,
     /// `data[6]`: 2 on the winding leg, 1 on the unwinding one.
     mode: i32,
+    /// `data[7]`'s second job: whether `SetBattlerSpriteYOffsetFromRotation`
+    /// runs on this task's sprite.  Hard-wired to 1 by `...AndRestore`;
+    /// `...SpriteToSide` only compensates a mon on the *player's* side (the
+    /// side that faces the camera).
+    compensate_y: bool,
     out: bool,
 }
 
 impl RotateMonToSide {
-    /// The init (`AnimTask_RotateMonToSideAndRestore`): `args` is the script's
-    /// operand list `[frames, rotation, animBattler, mode]`, `side_is_player`
-    /// the named battler's own `GetBattlerSide(...) == B_SIDE_PLAYER`.
-    fn new(args: &[i32], slot: Option<usize>, side_is_player: bool) -> RotateMonToSide {
+    /// `AnimTask_RotateMonToSideAndRestore`'s init: `data[7]` is 1 whatever the
+    /// side, so the sprite is always compensated.
+    fn and_restore(args: &[i32], slot: Option<usize>, side_is_player: bool) -> RotateMonToSide {
+        RotateMonToSide::new(args, slot, side_is_player, true)
+    }
+
+    /// `AnimTask_RotateMonSpriteToSide`'s init: `data[7] = IsContest() ? 1 :
+    /// the named battler's side == the player's`, which both selects the y
+    /// compensation and (with the decomp's `&& !IsContest()`) the negation the
+    /// `...AndRestore` init reaches through its own mirror of `args[1]`.  The
+    /// port has no contests, so the battle branch is the one modelled here.
+    fn to_side(args: &[i32], slot: Option<usize>, side_is_player: bool) -> RotateMonToSide {
+        RotateMonToSide::new(args, slot, side_is_player, side_is_player)
+    }
+
+    /// The two inits' shared arithmetic: `args` is the script's operand list
+    /// `[frames, rotation, animBattler, mode]`, `side_is_player` the named
+    /// battler's own `GetBattlerSide(...) == B_SIDE_PLAYER`.
+    fn new(
+        args: &[i32],
+        slot: Option<usize>,
+        side_is_player: bool,
+        compensate_y: bool,
+    ) -> RotateMonToSide {
         let g = |i: usize| args.get(i).copied().unwrap_or(0);
-        let mut rotation = g(1);
-        if !side_is_player {
-            rotation = -rotation;
-        }
-        let mode = g(3);
-        // `data[3] = args[3] != 1 ? 0 : args[0] * args[1]`, then the
-        // unconditional negation `data[7] == 1` asks for.
-        let start = if mode != 1 { 0 } else { g(0) * rotation };
+        // The named battler on the player's side mirrors both writes: PECK's
+        // init through the `args[1]` mirror its `data[7] == 1` negation follows,
+        // the sprite-to-side init through that negation alone.
+        let sign = if side_is_player { -1 } else { 1 };
+        let step = sign * g(1);
+        // `data[3] = args[3] != 1 ? 0 : args[0] * args[1]`, after the mirror.
+        let rotation = if g(3) != 1 { 0 } else { sign * g(0) * g(1) };
         RotateMonToSide {
             slot,
             frame: 0,
             frames: g(0),
-            rotation: -start,
-            step: -rotation,
-            mode,
+            rotation,
+            step,
+            mode: g(3),
+            compensate_y,
             out: false,
         }
     }
@@ -2948,26 +2996,41 @@ impl RotateMonToSide {
     }
 
     /// One `AnimTask_RotateMonSpriteToSide_Step`; false once the task
-    /// destroyed itself.
-    fn step(&mut self, shakes: &mut [[i32; 2]; 2]) -> bool {
+    /// destroyed itself.  `rots` is the port's `gOamMatrices`: the sprite's own
+    /// matrix, which a mode 0 leg leaves standing for whoever writes it next.
+    fn step(&mut self, shakes: &mut [[i32; 2]; 2], rots: &mut [Option<i32>; 2]) -> bool {
         if self.out {
             return false;
         }
         self.rotation += self.step;
-        let y = self.y_offset();
         if let Some(slot) = self.slot {
-            shakes[slot][1] = y;
+            rots[slot] = Some(self.rotation);
+            if self.compensate_y {
+                let y = self.y_offset();
+                shakes[slot][1] = y;
+            }
         }
         self.frame += 1;
         if self.frame >= self.frames {
             match self.mode {
-                1 | 0 => {
-                    if self.mode == 1 {
-                        self.rotation = 0;
-                        if let Some(slot) = self.slot {
-                            shakes[slot][1] = 0;
-                        }
+                0 => {
+                    self.out = true;
+                    return false;
+                }
+                1 => {
+                    // `ResetSpriteRotScale`: `SetSpriteRotScale(sprite, 0x100,
+                    // 0x100, 0)` — an identity matrix, so the sprite draws
+                    // square again.  The ROM leaves `y2` at the last
+                    // `SetBattlerSpriteYOffsetFromRotation` write there; the
+                    // port clears it with the rotation, because the sprite that
+                    // takes it back down on the ROM (`gSlideMonToOriginalPos…`,
+                    // DOUBLE_EDGE's tail) is still a bare countdown here
+                    // (§M1030 notes).
+                    if let Some(slot) = self.slot {
+                        rots[slot] = Some(0);
+                        shakes[slot][1] = 0;
                     }
+                    self.rotation = 0;
                     self.out = true;
                     return false;
                 }
@@ -2982,9 +3045,11 @@ impl RotateMonToSide {
     }
 
     /// The frames the task is still on `gVisualTasks` after its creation
-    /// frame: one call a frame, `2 * args[0]` calls in all for mode 2.
+    /// frame: one call a frame, `max(args[0], 1) * legs` calls in all, the
+    /// first of them the creation frame's own.
     fn lifetime(&self) -> u32 {
-        (self.frames.max(0) as u32) * if self.mode == 2 { 2 } else { 1 }
+        let legs = if self.mode == 2 { 2 } else { 1 };
+        (self.frames.max(1) as u32) * legs - 1
     }
 }
 
@@ -3127,7 +3192,7 @@ impl TaskMachine {
             TaskMachine::Elliptical(ellipse) => ellipse.step(ctx.shakes),
             TaskMachine::HorizontalShake(shake) => shake.step(ctx),
             TaskMachine::ShakeBattleTerrain(shake) => shake.step(),
-            TaskMachine::RotateMonToSide(rot) => rot.step(ctx.shakes),
+            TaskMachine::RotateMonToSide(rot) => rot.step(ctx.shakes, ctx.sprite_rot),
             TaskMachine::ElectricBolt(bolt) => bolt.step(),
             TaskMachine::EruptionLaunchRocks {
                 state,
@@ -3360,11 +3425,19 @@ pub struct MoveAnim<'a> {
     /// frame after the write, so a shake's offset lands one frame late (the
     /// `drawn_offsets` above, for the tasks' own channel).
     drawn_shakes: [[i32; 2]; 2],
-    /// `SetSpriteRotScale`'s own rotation as the screen shows it — see
+    /// Each battler sprite's own rotation, `[slot]` indexed 0 the player's
+    /// sprite and 1 the enemy's — the `RotateMon*` tasks' `SetSpriteRotScale`
+    /// writes, which the picture samples through (see
+    /// [`MoveAnim::mon_rotation`]).  One field per *sprite*, like the shake
+    /// offsets above and the ROM's own OAM matrix: a task that walks away
+    /// without resetting leaves it standing for the next one (DOUBLE_EDGE and
+    /// ARM_THRUST pair a mode 0 leg with a mode 1 leg that carries on from it).
+    sprite_rot: [Option<i32>; 2],
+    /// The same as the screen shows it — see
     /// [`MoveAnim::drawn_mon_rotation`].  It rides the same one-frame OAM lag
     /// as the offsets above: the matrix a tile is sampled through reaches the
     /// OAM a frame after the write.
-    drawn_rotation: Option<(usize, i32)>,
+    drawn_rotation: [Option<i32>; 2],
     /// The two battlers' species, [player, enemy] — what the anchor model's
     /// picture offsets need (`GetBattlerSpriteFinal_Y`'s `GetBattlerYDelta`).
     /// Empty until the battle tells us (M583).
@@ -3498,7 +3571,8 @@ impl<'a> MoveAnim<'a> {
             drawn_offsets: (0, 0, 0, 0),
             shakes: [[0, 0], [0, 0]],
             drawn_shakes: [[0, 0], [0, 0]],
-            drawn_rotation: None,
+            sprite_rot: [None, None],
+            drawn_rotation: [None, None],
             species: [String::new(), String::new()],
             move_power: 0,
             bg_fade: None,
@@ -3603,21 +3677,16 @@ impl<'a> MoveAnim<'a> {
         y
     }
 
-    /// The rotation the live `AnimTask_RotateMonToSideAndRestore` last handed
-    /// to `SetSpriteRotScale`, and the sprite it is on (the port's slot, 0 the
-    /// player's and 1 the enemy's) — `None` once no such task is up.  The ROM
-    /// unit is 1/65536 of a turn (the hardware only ever reads the high byte).
-    /// This is the task's own write, one frame *ahead* of the screen; a probe
+    /// The rotation each battler sprite's own matrix holds as the *tasks* last
+    /// handed it to `SetSpriteRotScale` — `(enemy, player)`, like
+    /// [`MoveAnim::mon_sprite_offsets`]; `None` on a side no `RotateMon*` task
+    /// has written (or one whose sprite the task could not find).  The ROM unit
+    /// is 1/65536 of a turn (the hardware only ever reads the high byte).
+    /// This is the tasks' own write, one frame *ahead* of the screen; a probe
     /// comparing against the ROM's `gSprites`/`gOamMatrices` reads it, and the
     /// renderer reads [`MoveAnim::drawn_mon_rotation`] instead.
-    pub fn mon_rotation(&self) -> Option<(usize, i32)> {
-        let mut out = None;
-        for t in &self.visual_tasks {
-            if let TaskMachine::RotateMonToSide(rot) = &t.machine {
-                out = rot.slot.map(|slot| (slot, rot.rotation));
-            }
-        }
-        out
+    pub fn mon_rotation(&self) -> (Option<i32>, Option<i32>) {
+        (self.sprite_rot[1], self.sprite_rot[0])
     }
 
     /// The same rotation **as the screen shows it**: the write of the frame
@@ -3627,8 +3696,8 @@ impl<'a> MoveAnim<'a> {
     /// through it a frame later — the port's `battle.rs` draws the battler
     /// picture with this value, so a scene that pins the tilt pins the lag
     /// with it too.
-    pub fn drawn_mon_rotation(&self) -> Option<(usize, i32)> {
-        self.drawn_rotation
+    pub fn drawn_mon_rotation(&self) -> (Option<i32>, Option<i32>) {
+        (self.drawn_rotation[1], self.drawn_rotation[0])
     }
 
     /// Current ShakeMon offsets: (enemy_dx, enemy_dy, player_dx, player_dy)
@@ -4005,7 +4074,7 @@ impl<'a> MoveAnim<'a> {
         // the matrix behind the sprite's OAM entry and the frame that samples
         // through it is the next one, so what this frame draws is the value
         // the tasks left on the previous frame.
-        self.drawn_rotation = self.mon_rotation();
+        self.drawn_rotation = self.sprite_rot;
 
         // Cries the double-cry / echo tasks scheduled for a later frame.
         let frame = self.frame;
@@ -4080,6 +4149,7 @@ impl<'a> MoveAnim<'a> {
         let mut hw_fade = self.hw_fade;
         let mut battlers = self.battlers;
         let mut shakes = self.shakes;
+        let mut sprite_rot = self.sprite_rot;
         let mut spawned: Vec<AnimSprite> = Vec::new();
         let mut awaited = self.awaited;
         let mut rng = self.rng;
@@ -4089,6 +4159,7 @@ impl<'a> MoveAnim<'a> {
                 hw_fade: &mut hw_fade,
                 battlers: &mut battlers,
                 shakes: &mut shakes,
+                sprite_rot: &mut sprite_rot,
                 spawned: &mut spawned,
                 awaited: &mut awaited,
                 attacker_slot,
@@ -4141,6 +4212,7 @@ impl<'a> MoveAnim<'a> {
         self.palette_fade = fade;
         self.hw_fade = hw_fade;
         self.shakes = shakes;
+        self.sprite_rot = sprite_rot;
         self.battlers = battlers;
         self.awaited = awaited;
         self.rng = rng;
@@ -5746,16 +5818,19 @@ impl<'a> MoveAnim<'a> {
                 return;
             }
             (TaskMachine::ShakeBattleTerrain(terrain), lifetime)
-        } else if name == "AnimTask_RotateMonToSideAndRestore" {
-            // `AnimTask_RotateMonToSideAndRestore` (see `RotateMonToSide`):
-            // `argv` is `[frames, rotation, animBattler, mode]`.  Its init does
-            // *not* call the body, but the frame's own task pass runs it (the
-            // freshly created task is already on `gTasks` when `RunTasks`
-            // walks the list), and here that first call is not a no-op — it is
-            // the one that writes the opening rotation — so the port runs it
-            // here.  `data[7]` is hard-wired to 1 by the decomp, so the
-            // compensation is on and both the rotation and its step come out
-            // negated whatever the script passed.
+        } else if name == "AnimTask_RotateMonToSideAndRestore"
+            || name == "AnimTask_RotateMonSpriteToSide"
+        {
+            // The two `RotateMon*` inits (see `RotateMonToSide`): `argv` is
+            // `[frames, rotation, animBattler, mode]` and the body is shared.
+            // Neither init calls it, but the frame's own task pass runs it (the
+            // freshly created task is already on `gTasks` when `RunTasks` walks
+            // the list), and here that first call is not a no-op — it is the one
+            // that writes the opening rotation — so the port runs it here.  What
+            // the two keep apart is `data[7]`: `...AndRestore` hard-wires it to
+            // 1 (its own mirror of `args[1]` is what its negation rides), the
+            // sprite-to-side init takes it from the named battler's side — the
+            // same two signs either way, and the switch for the y compensation.
             let side = arg(2);
             let slot = self.shake_slot(ShakeKind::Mon, side);
             let side_is_player = if side == ANIM_ATTACKER {
@@ -5763,9 +5838,13 @@ impl<'a> MoveAnim<'a> {
             } else {
                 self.target_is_player
             };
-            let mut rot = RotateMonToSide::new(&argv, slot, side_is_player);
+            let mut rot = if name == "AnimTask_RotateMonToSideAndRestore" {
+                RotateMonToSide::and_restore(&argv, slot, side_is_player)
+            } else {
+                RotateMonToSide::to_side(&argv, slot, side_is_player)
+            };
             let lifetime = rot.lifetime();
-            let alive = rot.step(&mut self.shakes);
+            let alive = rot.step(&mut self.shakes, &mut self.sprite_rot);
             if !alive {
                 self.pc += 1;
                 return;
@@ -6033,11 +6112,6 @@ impl<'a> MoveAnim<'a> {
             let speed = arg(2).max(1);
             let cycles = arg(3).max(0) as u32;
             let total = (cycles as i64 * 32768 / speed as i64) as u32 + 1;
-            (TaskMachine::Fixed { total, age: 0 }, total)
-        } else if name == "AnimTask_RotateMonSpriteToSide" {
-            // args[0] frames per leg; mode args[3] == 2 plays it twice.
-            let legs = if arg(3) == 2 { 2 } else { 1 };
-            let total = arg(0).max(0) as u32 * legs + 1;
             (TaskMachine::Fixed { total, age: 0 }, total)
         } else if name.starts_with("AnimTask_TranslateMonElliptical") {
             // `AnimTask_TranslateMonElliptical[RespectSide]` (see
@@ -7945,7 +8019,8 @@ mod tests {
                      ["waitforvisualfinish"],["end"]]}"#,
         );
         // The attacker is the player, so the target is the enemy: slot 1, the
-        // second component of `live_mon_shake`.
+        // second component of `live_mon_shake` and the *first* of the rotation
+        // channel's `(enemy, player)` pair.
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let mut ys = Vec::new();
         let mut rots = Vec::new();
@@ -7953,18 +8028,18 @@ mod tests {
         for _ in 0..5 {
             a.tick();
             ys.push(a.live_mon_shake().1);
-            rots.push(a.mon_rotation());
-            drawn.push(a.drawn_mon_rotation());
+            rots.push(a.mon_rotation().0);
+            drawn.push(a.drawn_mon_rotation().0);
         }
         assert_eq!(ys, vec![2, 4, 7, 4, 2], "the ROM probe's own five values");
         assert_eq!(
             rots,
             vec![
-                Some((1, -768)),
-                Some((1, -1536)),
-                Some((1, -2304)),
-                Some((1, -1536)),
-                Some((1, -768)),
+                Some(-768),
+                Some(-1536),
+                Some(-2304),
+                Some(-1536),
+                Some(-768),
             ],
             "3 + 3 calls: out to -2304 and back"
         );
@@ -7975,19 +8050,19 @@ mod tests {
             drawn,
             vec![
                 None,
-                Some((1, -768)),
-                Some((1, -1536)),
-                Some((1, -2304)),
-                Some((1, -1536)),
+                Some(-768),
+                Some(-1536),
+                Some(-2304),
+                Some(-1536),
             ],
             "the drawn tilt is the write of the frame before"
         );
         a.tick();
         assert_eq!(a.live_mon_shake().1, 0, "the reset puts the sprite back");
-        assert_eq!(a.mon_rotation(), None, "and the task is off the list");
+        assert_eq!(a.mon_rotation().0, Some(0), "the reset is an identity matrix");
         assert_eq!(
-            a.drawn_mon_rotation(),
-            Some((1, -768)),
+            a.drawn_mon_rotation().0,
+            Some(-768),
             "the screen still carries the write of the frame before"
         );
         assert!(!a.tick(), "the script's own end lands on that same tick");
@@ -7996,7 +8071,7 @@ mod tests {
         // made rather than the reset it is not around to see.  The battle drops
         // the animation on this very frame (`!MoveAnim::tick()`), so nothing
         // renders through it — the frame after the walk is the upright sprite.
-        assert_eq!(a.drawn_mon_rotation(), Some((1, -768)), "frozen at the end");
+        assert_eq!(a.drawn_mon_rotation().0, Some(-768), "frozen at the end");
         assert!(a.visual_tasks.is_empty(), "six calls: two legs of three");
         assert!(a.is_done(), "the script's own wait passes with it");
         assert_eq!(a.frame, 6);
@@ -8013,20 +8088,228 @@ mod tests {
         for _ in 0..5 {
             b.tick();
             ys.push(b.live_mon_shake().3);
-            rots.push(b.mon_rotation());
+            rots.push(b.mon_rotation().1);
         }
         assert_eq!(ys, vec![2, 4, 7, 4, 2], "the sine's magnitude is the same");
         assert_eq!(
             rots,
-            vec![
-                Some((0, 768)),
-                Some((0, 1536)),
-                Some((0, 2304)),
-                Some((0, 1536)),
-                Some((0, 768)),
-            ],
+            vec![Some(768), Some(1536), Some(2304), Some(1536), Some(768)],
             "but the player's own sprite turns the other way"
         );
+    }
+
+    /// `AnimTask_RotateMonSpriteToSide` (`RotateMonToSide::to_side`), mode 2,
+    /// on the **foe's** sprite: LOW_KICK's own call, `[6, 384, ANIM_TARGET, 2]`.
+    /// The named battler is the target and the target is the enemy, so `data[7]`
+    /// is 0: the walk keeps the script's sign (no mirror) and
+    /// `SetBattlerSpriteYOffsetFromRotation` never runs — which is exactly what
+    /// M1030's ROM probe read off LOW_KICK's target sprite: the matrix walks
+    /// `(255,6,-6,255) (255,18,-18,255) … (249,-56,56,249)` — `384 … 2304` —
+    /// and back, with the sprite's own `y2` sitting at 0 throughout.
+    #[test]
+    fn anim_task_rotate_mon_sprite_to_side_walks_low_kicks_foe() {
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_RotateMonSpriteToSide",2,6,384,1,2],
+                     ["waitforvisualfinish"],["end"]]}"#,
+        );
+        // The attacker is the player, so the target is the enemy — the channel's
+        // `(enemy, player)` halves and `live_mon_shake`'s second slot.
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut rots = Vec::new();
+        let mut drawn = Vec::new();
+        let mut ys = Vec::new();
+        for _ in 0..12 {
+            a.tick();
+            rots.push(a.mon_rotation().0);
+            drawn.push(a.drawn_mon_rotation().0);
+            ys.push(a.live_mon_shake().1);
+        }
+        assert_eq!(
+            rots,
+            vec![
+                Some(384),
+                Some(768),
+                Some(1152),
+                Some(1536),
+                Some(1920),
+                Some(2304),
+                Some(1920),
+                Some(1536),
+                Some(1152),
+                Some(768),
+                Some(384),
+                Some(0),
+            ],
+            "six calls out and six back, the last one the reset"
+        );
+        assert_eq!(
+            ys,
+            vec![0; 12],
+            "a tilt of a foe's sprite gets no y compensation"
+        );
+        assert_eq!(
+            drawn,
+            vec![
+                None,
+                Some(384),
+                Some(768),
+                Some(1152),
+                Some(1536),
+                Some(1920),
+                Some(2304),
+                Some(1920),
+                Some(1536),
+                Some(1152),
+                Some(768),
+                Some(384),
+            ],
+            "the screen carries the write of the frame before"
+        );
+        assert!(a.visual_tasks.is_empty(), "twelve calls: two legs of six");
+        assert!(a.is_done(), "the script's own wait passes with the last call");
+        assert_eq!(a.frame, 12, "the task's first call is its creation frame");
+        assert_eq!(
+            a.mon_rotation().0,
+            Some(0),
+            "and the sprite keeps the identity matrix `ResetSpriteRotScale` wrote"
+        );
+    }
+
+    /// The same task with the mon on the **player's** side: FURY_ATTACK's own
+    /// call, `[4, 256, ANIM_ATTACKER, 2]`.  `data[7]` is 1 there, which is both
+    /// the negation (`data[4]` runs the other way) and the y compensation —
+    /// `|sin| >> 3` of the walk `-256 -512 -768 -1024` and back, the ROM's own
+    /// `y2 = 1 2 3 2 1` over the middle five frames with the matrix
+    /// `(255,6,-6,255) … (254,25,-25,254)` two frames behind it (M1030).
+    #[test]
+    fn anim_task_rotate_mon_sprite_to_side_compensates_the_players_sprite() {
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_RotateMonSpriteToSide",2,4,256,0,2],
+                     ["waitforvisualfinish"],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut rots = Vec::new();
+        let mut ys = Vec::new();
+        for _ in 0..8 {
+            a.tick();
+            rots.push(a.mon_rotation().1);
+            // Slot 0 is the player's sprite: `live_mon_shake`'s *third* value.
+            ys.push(a.live_mon_shake().3);
+        }
+        assert_eq!(
+            rots,
+            vec![
+                Some(-256),
+                Some(-512),
+                Some(-768),
+                Some(-1024),
+                Some(-768),
+                Some(-512),
+                Some(-256),
+                Some(0),
+            ],
+            "the player's side mirrors the step the script passed"
+        );
+        assert_eq!(
+            ys,
+            vec![0, 1, 2, 3, 2, 1, 0, 0],
+            "and the compensation is the ROM probe's own `1 2 3 2 1` on frames 2..6"
+        );
+        assert!(a.visual_tasks.is_empty(), "eight calls: two legs of four");
+        assert_eq!(a.frame, 8);
+        assert_eq!(a.live_mon_shake().3, 0, "the reset puts the sprite back");
+    }
+
+    /// The pair DOUBLE_EDGE's script runs (`data/battle_anim_scripts.s:816-823`):
+    /// `[8, -256, ANIM_ATTACKER, 0]` and then `[8, -256, ANIM_ATTACKER, 1]`.
+    /// The first is a **mode 0** leg, which destroys itself *without*
+    /// `ResetSpriteRotScale` — so the sprite keeps the tilt (and the `y2`) for
+    /// the frames between the two tasks, and the second task starts from
+    /// `args[0] * args[1]` (the far end the ROM's init hard-codes), carrying the
+    /// spin on to `4096` before its own reset.  M1030's ROM probe read the same
+    /// two legs off DOUBLE_EDGE's own sprite: `y2 = 0 1 2 3 3 4 5 6` over the
+    /// first eight calls, six frames of `6` with the tilt still standing, then
+    /// `7 7 8 9 10 10 11 12` for the second leg and the identity matrix.
+    #[test]
+    fn rotate_mon_sprite_to_side_hands_a_mode_0_leg_to_the_next_task() {
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_RotateMonSpriteToSide",2,8,-256,0,0],
+                     ["waitforvisualfinish"],["delay",5],
+                     ["createvisualtask","AnimTask_RotateMonSpriteToSide",2,8,-256,0,1],
+                     ["waitforvisualfinish"],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut ys = Vec::new();
+        let mut rots = Vec::new();
+        for _ in 0..8 {
+            a.tick();
+            ys.push(a.live_mon_shake().3);
+            rots.push(a.mon_rotation().1);
+        }
+        assert_eq!(ys, vec![0, 1, 2, 3, 3, 4, 5, 6], "the first leg's sine over 8");
+        assert_eq!(
+            rots.last().copied(),
+            Some(Some(2048)),
+            "eight calls of +256 (the mirror of -256)"
+        );
+        // The mode 0 leg is gone inside that same frame — and the tilt it left
+        // is not: the matrix belongs to the sprite, so the frames with no task
+        // on it (the script's `delay` here, DOUBLE_EDGE's own shake sprites)
+        // keep drawing the walk's far end.
+        assert!(a.visual_tasks.is_empty(), "mode 0 destroys without a reset");
+        for _ in 0..5 {
+            a.tick();
+            assert!(a.visual_tasks.is_empty(), "nothing writes the sprite yet");
+            assert_eq!(
+                (a.mon_rotation().1, a.live_mon_shake().3),
+                (Some(2048), 6),
+                "the sprite keeps the tilt a task walked away from"
+            );
+            assert_eq!(a.drawn_mon_rotation().1, Some(2048), "…and the screen too");
+        }
+        // The second task: mode 1, so its init starts the walk at
+        // `args[0] * args[1]` negated — the same 2048 — and its eight calls
+        // carry the spin on to 4096, where it resets the sprite instead of
+        // leaving it tilted.  (The `delay` swaps the callback back on the
+        // frame before the creation, so the first call lands two frames on.)
+        a.tick();
+        assert!(a.visual_tasks.is_empty(), "the wait's own last frame");
+        a.tick();
+        let mut rots = vec![a.mon_rotation().1];
+        let mut ys = vec![a.live_mon_shake().3];
+        for _ in 0..7 {
+            a.tick();
+            rots.push(a.mon_rotation().1);
+            ys.push(a.live_mon_shake().3);
+        }
+        assert_eq!(
+            rots,
+            vec![
+                Some(2304),
+                Some(2560),
+                Some(2816),
+                Some(3072),
+                Some(3328),
+                Some(3584),
+                Some(3840),
+                Some(0),
+            ],
+            "the unwinding leg carries on from the far end, then resets"
+        );
+        // The ROM's own last call writes `y2 = 12` and leaves it standing —
+        // `ResetSpriteRotScale` does not touch the field — and takes it back
+        // down with the `gSlideMonToOriginalPosSpriteTemplate` it creates two
+        // frames later (M1030's probe read `9 7 4 2 0` off the ROM's own
+        // sprite).  The port's slide-to-original-pos is still a bare countdown,
+        // so the reset clears the compensation here instead: the sprite is
+        // square *and* unshifted from the frame the walk ends on.
+        assert_eq!(ys, vec![7, 7, 8, 9, 10, 10, 11, 0], "…with the sine over 8");
+        assert_eq!(
+            (a.mon_rotation().1, a.live_mon_shake().3),
+            (Some(0), 0),
+            "the reset squares the sprite again"
+        );
+        assert!(a.is_done(), "the script's own end lands with the last call");
     }
 
     /// `AnimTask_ElectricBolt` (`ElectricBolt`): THUNDER_SHOCK's falling bolt
