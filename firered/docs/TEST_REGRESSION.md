@@ -19,14 +19,22 @@ python3 scripts/content_regression.py --only mart-buy-potion-and-insufficient-fu
 python3 scripts/content_regression.py --calibrate      # 校准:错误预期必须失败,退出码 1
 python3 scripts/content_regression.py --probes         # 已知缺口探针(预期失败)
 
-# 主线里程碑通关(新游戏→御三家→对手战→Route1→常磐→包裹→图鉴,~8s)
+# 主线里程碑通关:分段并行(16 段,每段从脚本库里的检查点起跑;M1024)
+python3 scripts/playthrough_parallel.py --jobs 4 --output /tmp/frlg-parallel
+# 逐段手跑:段 = `--from` 之后的下一个里程碑起,到 `--until`(含)为止
+python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints \
+    --from m05_dex --until m07_boulder --output /tmp/frlg-segment
+# 线性跑:权威门(整表 ~27-29 分钟;`--until` 可以只跑到一半)
 python3 scripts/playthrough_frlg.py --output /tmp/frlg-first-clear
+# 重抓检查点集(一次带 --checkpoints 的线性跑,写 scripts/playthrough-checkpoints/)
+python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints \
+    --output /tmp/frlg-capture
 ```
 
 ## 0.5 常规电池(M860):一条命令跑完全部门控
 
 ```bash
-bash scripts/battery.sh                                  # 全量,~25 分钟
+bash scripts/battery.sh                                  # 全量,~34 分钟(分段并行 playthrough)
 bash scripts/battery.sh --quick                          # 快环,~3 分钟
 bash scripts/battery.sh --only oracle,content            # 只跑指定阶段
 bash scripts/battery.sh --out /tmp/mine --rom-sav /tmp/m851b/rom.sav
@@ -55,8 +63,13 @@ FRLG_PROFILE=checked python3 scripts/visual_oracle.py --scenes bedroom --output 
 一次实测(2026-09-24):**整场 21 阶段 40 分 20 秒全绿**,没有第二条越界 —— 也就是说
 M922 是当前覆盖面里的孤例。
 
-* **`--quick` 是快环**:跳过三个最慢的(`oracle` ~7 分钟、`playthrough`
-  ~8.5 分钟、`field_move` ~2 分钟),改一行代码时跑它。
+* **`--quick` 是快环**:跳过几个最慢的(`oracle` ~7 分钟、`playthrough`
+  分段并行 ~13 分钟、`playthrough_full` 线性 ~29 分钟、`field_move` ~2 分钟、
+  `evolution`),改一行代码时跑它。
+* **`playthrough_full` 不在默认阶段表里**(`DEFAULT_SKIP`):分段并行的
+  `playthrough` 已经把同 16 个里程碑跑一遍(~13 分钟 vs ~29 分钟),线性那条是
+  想跑就跑的**权威门** —— `bash scripts/battery.sh --only playthrough_full`。
+  (默认表 21 个阶段,预计 ~34 分钟。)
 * **提交前跑全量**。这条规矩是从 M859 的账上来的:全量 oracle 从 M683 起
   没人整跑过,`field_party` / `field_party_menu` 两个场景红了八个里程碑
   (M848 之后)才被发现,另外三处红也是那一次才浮出来的
@@ -92,7 +105,8 @@ M922 是当前覆盖面里的孤例。
 | `web_check` | `cargo check -p firered-web` |
 | `content` | `content_regression.py`(37/37) |
 | `oracle` | `visual_oracle.py` **全 79 场景**、严格模式、**逐张 0 px**。八张逐帧（seq）窗口：`battle_oak_page` —— **M1014**：第一场战斗里原作插的那页大木教程 `gText_InflictingDamageIsKey`（"OAK: Inflicting damage on the foe / is the key to any battle."）的**前 40 帧** —— 场地窗换上来、第一个字一起落的那一帧起，每字 4 帧的打字机。原作那一页挂在**敌箱血条落位**那一拍上（`BATTLE_TYPE_FIRST_BATTLE` 把两侧控制器交给 `battle_controller_opponent.c`/`oak_old_man.c` 的那套钩子：src/battle_controller_opponent.c:298-311 → `PrintOakText_InflictingDamageIsKey`，src/battle_controller_oak_old_man.c:719），端口原来整段没有、M1014 按同一台状态机实现（4 步 6 帧的暗场 → 换窗 → 打字机 → 等按键 → 往回提亮）；两侧到达这一页的**绝对帧不同**（前面那一串拍 M1009 量过对不上），窗口锚在这一页**自己的第一张画**上（ROM = 选招那一拍 + 224 帧，端口 = `battle.oak_page.t == 35`，换窗那一帧），40 帧逐帧 **0 px**；`battle_transition` —— 野生遇敌的战斗切换整条 **83 帧**（`Task_Intro` 的 32 帧灰闪 + 链条的交接帧 + `B_TRANSITION_WHITE_BARS_FADE` 的 51 帧：六条白条扫过各自的 27 行、整片调色板变白、`WhiteBarsFade_End` 变黑到全黑），该场景逐帧 **0 px**（两条排除带 1154 px 盖住窗外那两块场地动画 —— 带内原始残差 0..217 px/帧，见 §5；M1006 顺带把灰闪的混合对象、body 的三个一帧时钟、亮度寄存器的行映射与算式一起收了，见 `docs/regression-m1006/notes.md`）；`battle_turn` —— 剧情第一场战斗（研究所对手战）的**一个回合**里唯一逐帧 1:1 的那一段（M1009）：出手那一拍的**招式动画 20 帧**（SCRATCH 的爪痕第一笔落在敌怪立绘上到动画最后一帧），两侧的锚都是各自"动画第一张画了东西的画面"（ROM = 选招那一拍 + 115 帧，端口 = `battle.anim.frame == 5`），20 帧逐帧 **0 px**；整条回合（M1009 当时端口 192 帧 / ROM 1139 帧）**对不上**，原因是端口不打字（回合消息整行上屏，ROM 每字 4 帧 + 换行 3 帧）、端口的拍长是常数 60 帧、第一场战斗的 Oak 教程页端口没有、且两侧随机流不同相 —— **前三条 M1014 已收**：回合的每一行都走端口自己的打印机（第一个字与窗框同帧、之后每字 `per_char` 帧、换行多 `per_char - 1` 帧，与真机逐字同拍）、每拍的余量改成脚本自己的 `waitmessage B_WAIT_TIME_LONG`（64 帧，`Cmd_waitmessage` 从打印机结束那一帧起数；按键是 `canABSpeedUpPrint`，只把打字结束掉、不推进脚本）、招式动画改成等这一行打完才建（`attackstring` 的 printer 占着这一侧控制器），教程页也补上了（下一条）（这一回合 ROM 打 5 点、端口打 4 点，ROM 的 SQUIRTLE 用 TAIL WHIP、端口用学招表给的 TACKLE —— M1009 当时是 STRUGGLE，M1010 修上了）—— 逐帧账与归类见 `docs/regression-m1009/notes.md`；M1009 顺带量实一个 data 侧 bug（**M1010 已修**，见 `docs/regression-m1010/notes.md`）：训练家表里 `.moves` 为空的栏（1754 只怪里的 1341 只，76.5 %）在端口里一条招都没有、只会放 STRUGGLE —— 这一回合 ROM 的 SQUIRTLE 用 TAIL WHIP、端口用 STRUGGLE 就是它；M1010 按 `CreateNPCTrainerParty` 的默认招式结构语义落地（空 `.moves` ⇒ `GiveMonInitialMoveset` 的学招表尾四条，与 `start_wild_battle` 对野生怪同一个尺），并把那次"一带上就红"的 playthrough 修在驱动侧（白屏/资源账，断言未放宽）—— 那条"尾四条"随后被 M1011 换成原作的**真规则**（`GiveBoxMonInitialMoveset`：表序逐条给、已经会了就跳过、四槽满了挤掉第一槽 ⇒ 末尾四条**去重**后的行；训练家 1341 条空栏里旧尺写错 83 条 6.2 %，真机值见 `docs/regression-m1011/notes.md` §1）；**`battle_transition_slice`（M1012，目前 parked、不在 `SCENES` 里）** —— 同一场 1 号道路野生遇敌的**另一支 row**：同一张图、同一个落点、同一条走路的存盘，只把队伍从空/濒死换成一只 **L10 的怪** （`route1_slice.ss1`，setup 里 `set_level 0 10 560` + `put_party_mon`），`GetWildBattleTransition` 的 `enemyLevel < GetSumOfPlayerPartyLevel(1)` 于是成立，ROM 自己挑出 `B_TRANSITION_SLICE`（探针读到 `Task_BattleTransition.data[1]` 从 9 变 **8**）—— 也就是**正常练度**下最常见的野生切换；窗口 **72 帧** = 32 帧灰闪 + 交接帧 + `Slice_Main` 的 37 帧 + End 的两帧（`Slice_Main` 写 `buffers[0]`、`VBlankCB_Slice` 的 `DmaCopy16` 下一帧才搬到 HBlank 回调与 `WIN0H` DMA 面前），行 1..159 在两条排除带外逐帧 **0 px**（第 0 行另有 44..147 px 的重画残余，见 notes §5.4）；行账（屏上第 y 行读缓冲第 y-1 行；第 0 行的 `WIN0H` = 上一帧的 row-159 窗口值 0 px 失配、`BGxHOFS` = 本帧的 `DISPLAY_WIDTH - tEffectX` 26 帧 err 0.0）与它的两笔遗留见 `docs/regression-m1012/notes.md`。它**还没进严格门控**：唯一超判决线的是第 69 帧 1280 px（ROM 最后两个 `Slice_Main` 各上屏两帧、端口一帧），其余 36 个 body 帧 21..147 px 在线下、32 帧灰闪 0 px；按"不为变绿放宽阈值"的规矩先用 `--scenes bedroom,battle_transition_slice` 单跑，残差与证据（行账：屏上第 y 行读缓冲第 y-1 行 0.121 % vs 35.1 %；第 0 行的窗口 0 px 失配、内容 26 帧 err 0.0）在 §1/§5 里；`battle_transition_trainer` —— **训练家**那半边（M1007）：研究所对手战（剧情第一场训练家战）的整条开场 **109 帧** = 32 帧灰闪 + 链条交接帧 + `B_TRANSITION_ANGLED_WIPES` 的 76 帧（七条斜扫把各自收完每条扫描线的窗口，最后一条 `TryEnd` 的 `FadeScreenBlack`），两侧都从**真正的剧情链**驱到同一步；带外 **87 帧逐像素 0 px、22 帧各 2 px**（那 2 px 是场地那一格图块自己的账，见 `docs/regression-m1007/notes.md` §2.3），因此留**判决级**（最差帧 0.0052 %，两条排除带只盖两位 RNG 驱动的助手）；M1007 顺带把训练家侧的**链条交接帧**补齐（M1006 §5.1 的遗留，量实：不加时 body 早一帧、整段 89 825 px）、把 `AngledWipesState::visible` 的行映射改成读 `y-1`（M1006 §2.3 那笔行账，改前每行的收边早 1 px 的 x、整段 39 898 px）；`battle_throw` —— 玩家送出场整条 **161 帧**（t=0 球在手／立绘走出去 → 抛出 → 落地释放 → 白爆发粒子 → 显形 → 两只血条框落位 → 暗场 → 换窗与旁白），M1005 登记并逐帧 **0 px**（此前是 parked 探针，M963–M967 收到 271 px；最后的 45 px 是托盘精灵的**混合对象**、226 px 是白爆发粒子的**时钟**，见 `docs/regression-m1005/notes.md`）；`field_grass` —— 走路→转向→走进高草的 40 帧（M996 建场景，M997 补上原作 `UpdateGrassFieldEffectSubpriority` 的重排遍历，M1001 补 NPC 侧两条遗留，M1002 收掉最后两处相位账后**逐帧 0 px** 并挂精确表，见 `docs/regression-m996/notes.md`、`m997/`、`m1001/`、`m1002/`）；`field_bump` —— 卧室里顶着墙连踏两个撞墙 beat 的 73 帧（M999，逐帧 **0 px**，把 M998 的"腿跨 beat 携带"钉在像素上）；`field_npc_rank` —— 玩家与 NPC 精灵框重叠时的绘制名次 136 帧（M1004，逐帧 **0 px**，把 `SortSprites` 的 `(oam.priority, subpriority)` 升序钉住，见 `docs/regression-m1004/notes.md`）。`summary_flip` 于 M1003 归零并进精确表（`docs/regression-m1003/notes.md`）；`battle_move_anim_pound` —— **M1017** 挂上的**单帧钉**（POUND 的"抖动族"：`AnimTask_ShakeMon` 的 **0/+amp 半波**，锚在动画自己的第 7 帧 —— 真机 `gSprites[].x2 = +3` 的那一段，端口同帧同值），整条可比窗口（端口帧 0..13）**0 px**；它跨过一帧就是 hit splat 自己的一帧相位，所以**不进**逐帧表（探针与逐帧表见 `docs/regression-m1017/notes.md`） |
-| `playthrough` | `playthrough_frlg.py`(**16/16**，m01–m16) |
+| `playthrough` | **分段并行**(M1024):`playthrough_parallel.py --jobs 4` 把 16 个里程碑按 `scripts/playthrough-checkpoints/` 的检查点切成 16 段,每段一个 `playthrough_frlg.py --from <档> --until <mid>` 子进程,各自 debug 端口 / 输出目录 / `play.json`,跑完把 `status`(全段 pass 才 pass)、`milestones`(按表拼回)、`battles`/`whiteouts`(求和)、`wall_seconds`(取最慢段)合成一份与线性跑同形的 `first-clear-report.json`(另有 `segments.json` 逐段表)。**门控只认 16/16 与逐段退出码**:RNG 不在存档里,分段跑的随机流与线性跑**不同相**,`battles`/`whiteouts` 不会等于线性跑的 452/17(报出,不断言) |
+| `playthrough_full` | `playthrough_frlg.py` 线性跑全表(**16/16**,m01–m16),~27–29 分钟,**权威门**(一个进程、一套随机流、一条叙事;分段跑能过的段它应当也能过,反之不保证)。偶发跑;检查点集的重抓就是这条命令加 `--checkpoints scripts/playthrough-checkpoints` |
 | `boot` / `title` / `menu` / `field_move` / `level_up` / `dex` | 六个 ROM 逐帧对照 |
 | `evolution` | `evolution_compare.py`(M865):进化过场**全场景**逐帧对照(入口 16 帧 + "What? …is evolving!" 页 + 白闪保持段 + 收尾页 = 0 px 门控;旋转段精灵面的相位差只报)。用 M863/M864 探针的 ROM 帧(`--rom`,默认 `/tmp/m863-rom`,可用 `$EVO_ROM` 覆盖);电池带 `--capture`,缺帧就现抓一次(~27 秒,见上)|
 
@@ -208,6 +222,52 @@ m16_rainbow_badge 8 号路→地下通道东西道→7 号路→彩虹市道馆:
   上一版(M1016,14 个里程碑)是 **433 战 / 16 白屏**、约 1678/1722 s;
   更早的 m01–m05 断面是 3/3、每次 ~7.8s。进度/最终报告落盘
   `first-clear-progress.json` / `first-clear-report.json`。
+
+### 3.1 分段并行(M1024):检查点集 + 每段独立跑
+
+线性跑要 ~27–29 分钟,而电池里它是最长的一阶段。M1024 把同一条主线切成
+**16 段**(每个里程碑一段),每段从**上一个里程碑留下的存档**起跑:
+
+```
+scripts/playthrough-checkpoints/     # 16 个 <milestone>.json + manifest.json
+python3 scripts/playthrough_parallel.py --jobs 4 --output /tmp/frlg-parallel
+   └─ 每段一个子进程: playthrough_frlg.py --checkpoints <库> --from <上一步> --until <本步>
+```
+
+- **检查点怎么来**:一次带 `--checkpoints` 的线性跑(`playthrough_full` 的
+  那条命令加参数)。每个里程碑的 `ev(mid, st)` 之后 `g.save()`,再把
+  `play.json` 拷成 `<库>/<milestone>.json`,并**自检**:文件在、非空、这次
+  save 确实改写了它(与 save 前的字节不同)、大小与上一个检查点不同、写档时
+  `mode == "overworld"`(在对话/菜单/战斗里写的档会让下一段从错误的屏起跑)。
+  `manifest.json` 记下抓取时的 commit、每个档的字节数 + sha256、每段墙钟,以及
+  **什么时候必须重抓**。
+- **段怎么跑**:`--from MID` 把 `<库>/MID.json` 拷进本段自己的空输出目录当
+  `play.json`,`frlg.py` 的"存档已存在就 `--load`"那条规则让游戏从该状态起跑
+  (`game.rs` 的 `load_from_file`);段跑的是**表里 MID 之后**的那些里程碑,到
+  `--until`(含)为止。检查点集对段是**只读**的(段不回写),所以 16 个段可以
+  同时读同一份库。
+- **合并报告**:`first-clear-report.json` 与线性跑同形 —— `status` 全段 pass 才
+  pass;`milestones` 按 `MILESTONES` 顺序拼回;`battles`/`whiteouts` 求和;
+  `wall_seconds` 取**最慢的那一段**(并行墙钟的下界),旁边另记本次 run 的
+  `elapsed_seconds`。任一段红:该段的 `segments.json` 行、日志路径与退出码进报告,
+  整体 exit 非 0。
+- **RNG 不同相(必须记住)**:`SaveState` 里**没有**随机流(`EncounterRng` 是
+  `state: u32` + `calls: u64`,不进存档),所以从检查点起的段自己掷骰子 ——
+  `battles`/`whiteouts`(以及钱、等级、背包)与线性跑的 **452 / 17 不会相等**。
+  门控**不许断言这两个数**:它断言的是"16 个里程碑都到达 + 每段退出码 0"。
+  对拍时只比**稳定字段**(`map`/`x`/`y`/`dex`,即存档里那些由旗标与走位决定的),
+  钱/队伍/背包按"不同相"解释。
+- **谁来重抓**:早段推进逻辑(走位/资源账)变了、或引擎行为让某个里程碑的
+  状态(钱/队伍/旗标)漂移时,整份检查点集就是过期数据;重抓 = 再跑一次带
+  `--checkpoints` 的线性跑,然后 `diff manifest.json` 的 sha256。段跑会在开工前
+  把库里的 `engine_commit` 与当前 HEAD 打出来(不一致只**提示**,不当闸门:
+  HEAD 动了不等于状态漂了)。
+
+**实测(M1024,2026-09-29)**:线性抓档那趟 **16/16、452 战 / 17 白屏、1790.9 s**;
+`playthrough_parallel.py --jobs 4`(16 段)**16/16 全绿、800.0 s**(最慢段 =
+m10 那一段 799.3 s),合并报告 `battles 520 / whiteouts 8`(不同相,见 §5.3),
+16 个终点落点与线性跑**逐格相同**。逐段账、两个被照出来的驱动 bug 与坑见
+`docs/regression-m1024/notes.md`。
 
 ## 4. 本轮发现(交付失败证据,不改游戏行为)
 

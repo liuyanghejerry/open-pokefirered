@@ -1,9 +1,10 @@
 #!/bin/bash
 # M860 — the routine battery: every gate this repo has, one command.
 #
-#   bash scripts/battery.sh                        # the whole sweep, ~23 min
+#   bash scripts/battery.sh                        # the whole sweep, ~34 min
 #   bash scripts/battery.sh --quick                # the fast loop, ~3 min
 #   bash scripts/battery.sh --only oracle,content  # a few stages
+#   bash scripts/battery.sh --only playthrough_full  # the linear authoritative gate, ~29 min
 #   bash scripts/battery.sh --out /tmp/mine --rom-sav /tmp/m851b/rom.sav
 #
 # Why one command: M859 ran `visual_oracle.py` whole for the first time since
@@ -27,9 +28,20 @@
 #     (docs/regression-m859/notes.md §4).
 #
 # Stage ids for --only: app_tests data_tests web_check content oracle
-#   playthrough boot title menu field_move level_up dex evolution coverage
-#   coverage_calibrate story_text pokemon_data trainers_data
-#   field_moves_table move_anim blocking
+#   playthrough playthrough_full boot title menu field_move level_up dex
+#   evolution coverage coverage_calibrate story_text pokemon_data
+#   trainers_data field_moves_table move_anim blocking
+#
+# `playthrough` (M1024) is the *segmented parallel* run: the 16 milestones are
+# cut at their checkpoint saves (`scripts/playthrough-checkpoints/`, captured by
+# an earlier linear run) and played side by side by
+# `scripts/playthrough_parallel.py`.  `playthrough_full` is the old linear walk
+# of the whole table — the authoritative gate, ~27-29 min, kept for the runs
+# that want one process's dice and one process's story (the checkpoint set's own
+# re-capture is exactly this command with `--checkpoints`).  It is a valid
+# `--only` stage but NOT in the routine sweep (see DEFAULT_SKIP below): the
+# segmented run covers the same 16 milestones in ~13 min, and the linear one is
+# the opt-in gate for the commits that want it.
 #
 # `evolution` (M865) is `scripts/evolution_compare.py`: the evolution
 # cutscene's own frame-by-frame comparison.  It needs the ROM probe's PNGs
@@ -66,13 +78,22 @@ done
 
 # The full order.  The emulator stages are the slow ones and are kept apart;
 # the corpus verifications are all read-only and quick.
-STAGES="app_tests data_tests web_check content oracle playthrough boot title \
+STAGES="app_tests data_tests web_check content oracle playthrough \
+playthrough_full boot title \
 menu field_move level_up dex evolution coverage coverage_calibrate story_text \
 pokemon_data trainers_data field_moves_table move_anim blocking"
 
-# --quick drops the three long ones (oracle ~7 min, playthrough ~8.5 min,
-# field_move ~2 min) — the loop for working on something, not the gate.
-QUICK_SKIP="oracle playthrough field_move evolution"
+# --quick drops the long ones (oracle ~7 min, playthrough ~13 min,
+# field_move ~2 min, evolution) — the loop for working on something, not the
+# gate.
+QUICK_SKIP="oracle playthrough playthrough_full field_move evolution"
+
+# Kept out of the routine sweep but still a valid `--only` id: the authoritative
+# linear playthrough, which the segmented `playthrough` stage already covers in
+# a third of the clock.  Run `bash scripts/battery.sh --only playthrough_full`
+# before a commit that wants the one-process gate (or after touching a
+# milestone leg: it is also the checkpoint set's re-capture, with --checkpoints).
+DEFAULT_SKIP="playthrough_full"
 
 desc_for() {
     case "$1" in
@@ -81,7 +102,8 @@ desc_for() {
         web_check)  echo "firered-web 编译检查" ;;
         content)    echo "内容回归（37/37）" ;;
         oracle)     echo "视觉 oracle：全 79 场景，严格模式（含 battle_move_anim_pound 的单帧钉与 field_grass / field_bump / field_npc_rank / battle_throw / battle_turn / battle_oak_page / battle_transition / battle_transition_trainer 八张逐帧窗口；battle_transition_slice 目前 parked，可 --scenes 单跑，见 docs/regression-m1012）" ;;
-        playthrough) echo "主线里程碑通关（16/16，m01–m16）" ;;
+        playthrough) echo "主线里程碑通关（分段并行 16 段，各段从 scripts/playthrough-checkpoints/ 的检查点起跑；M1024）" ;;
+        playthrough_full) echo "主线里程碑通关（线性跑，权威门，~27–29 分钟；RNG 相位与分段跑不同）" ;;
         boot)       echo "开机画面逐帧对照" ;;
         title)      echo "标题屏对照（settled/settled_single_frame 是报表，不门控）" ;;
         menu)       echo "主菜单对照（no_save 报表层不门控）" ;;
@@ -108,7 +130,8 @@ est_for() {
         web_check)  echo 20 ;;
         content)    echo 60 ;;
         oracle)     echo 420 ;;
-        playthrough) echo 510 ;;
+        playthrough) echo 840 ;;
+        playthrough_full) echo 1740 ;;
         boot)       echo 30 ;;
         title)      echo 40 ;;
         menu)       echo 60 ;;
@@ -132,7 +155,15 @@ run_stage() {
         web_check)   cargo check -p firered-web ;;
         content)     python3 scripts/content_regression.py --output "$OUT/content" ;;
         oracle)      python3 scripts/visual_oracle.py --output "$OUT/oracle" ;;
-        playthrough) python3 scripts/playthrough_frlg.py --output "$OUT/playthrough" ;;
+        playthrough)
+            # Segmented parallel (M1024): 16 children, each booting its own
+            # checkpoint from the set the repo carries and playing only its own
+            # milestone.  The set is read-only for them, so two stages can never
+            # write the same archive.  Never beside the mGBA stages: this runner
+            # does not drive the emulator, but the oracle side owns the one
+            # shared `tools/mgba/visual_script.txt` and the stages stay serial.
+            python3 scripts/playthrough_parallel.py --jobs 4 --output "$OUT/playthrough" ;;
+        playthrough_full) python3 scripts/playthrough_frlg.py --output "$OUT/playthrough_full" ;;
         boot)        python3 scripts/boot_compare.py --output "$OUT/boot" ;;
         title)       python3 scripts/title_compare.py --output "$OUT/title" ;;
         menu)
@@ -185,13 +216,17 @@ if [ -n "$ONLY" ]; then
     done
 else
     for id in $STAGES; do
+        skip=0
         if [ "$QUICK" = 1 ]; then
-            skip=0
             for q in $QUICK_SKIP; do
                 [ "$id" = "$q" ] && skip=1
             done
-            [ "$skip" = 1 ] && continue
+        else
+            for q in $DEFAULT_SKIP; do
+                [ "$id" = "$q" ] && skip=1
+            done
         fi
+        [ "$skip" = 1 ] && continue
         SELECTED="$SELECTED $id"
     done
 fi

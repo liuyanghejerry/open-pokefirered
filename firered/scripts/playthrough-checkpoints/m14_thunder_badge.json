@@ -1,0 +1,1022 @@
+{
+  "map": "VermilionCity_Gym",
+  "x": 5,
+  "y": 3,
+  "facing": 1,
+  "party": [
+    {
+      "species": "CHARMELEON",
+      "level": 34,
+      "max_hp": 85,
+      "hp": 21,
+      "attack": 51,
+      "defense": 47,
+      "speed": 75,
+      "sp_atk": 61,
+      "sp_def": 49,
+      "type_ids": [
+        10,
+        10
+      ],
+      "moves": [
+        [
+          "SCRATCH",
+          27
+        ],
+        [
+          "CUT",
+          30
+        ],
+        [
+          "EMBER",
+          18
+        ],
+        [
+          "METAL_CLAW",
+          35
+        ]
+      ],
+      "status": "Paralysis",
+      "exp": 33986,
+      "known_moves": [
+        "SCRATCH",
+        "GROWL",
+        "GROWL"
+      ],
+      "shiny": false,
+      "ability": "BLAZE",
+      "female": false,
+      "held_item": null,
+      "champion_ribbon": false,
+      "friendship": 182,
+      "ivs": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "traded": false,
+      "personality": 0,
+      "ot_id": 0,
+      "ot_name": "",
+      "nickname": "",
+      "met_place": "",
+      "met_level": 0,
+      "beauty": 0,
+      "is_egg": false,
+      "egg_steps": 0,
+      "evs": [
+        22,
+        41,
+        38,
+        190,
+        31,
+        3
+      ],
+      "pp_ups": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "nature": 0,
+      "mail": null
+    },
+    {
+      "species": "ODDISH",
+      "level": 19,
+      "max_hp": 48,
+      "hp": 48,
+      "attack": 21,
+      "defense": 30,
+      "speed": 18,
+      "sp_atk": 38,
+      "sp_def": 30,
+      "type_ids": [
+        12,
+        3
+      ],
+      "moves": [
+        [
+          "ABSORB",
+          20
+        ],
+        [
+          "SWEET_SCENT",
+          20
+        ],
+        [
+          "POISON_POWDER",
+          35
+        ],
+        [
+          "STUN_SPORE",
+          30
+        ]
+      ],
+      "status": null,
+      "exp": 5404,
+      "known_moves": [
+        "TACKLE"
+      ],
+      "shiny": false,
+      "ability": "CHLOROPHYLL",
+      "female": true,
+      "held_item": null,
+      "champion_ribbon": false,
+      "friendship": 93,
+      "ivs": [
+        13,
+        1,
+        22,
+        11,
+        11,
+        4
+      ],
+      "traded": false,
+      "personality": 2989831990,
+      "ot_id": 3932295394,
+      "ot_name": "AAAAAAA",
+      "nickname": "ODDISHAAAA",
+      "met_place": "ROUTE 24",
+      "met_level": 14,
+      "beauty": 0,
+      "is_egg": false,
+      "egg_steps": 0,
+      "evs": [
+        9,
+        1,
+        4,
+        11,
+        1,
+        0
+      ],
+      "pp_ups": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "nature": 15,
+      "mail": null
+    },
+    {
+      "species": "RATICATE",
+      "level": 22,
+      "max_hp": 61,
+      "hp": 61,
+      "attack": 50,
+      "defense": 37,
+      "speed": 57,
+      "sp_atk": 32,
+      "sp_def": 36,
+      "type_ids": [
+        0,
+        0
+      ],
+      "moves": [
+        [
+          "TACKLE",
+          35
+        ],
+        [
+          "TAIL_WHIP",
+          30
+        ],
+        [
+          "QUICK_ATTACK",
+          30
+        ],
+        [
+          "HYPER_FANG",
+          15
+        ]
+      ],
+      "status": null,
+      "exp": 11513,
+      "known_moves": [
+        "TACKLE"
+      ],
+      "shiny": false,
+      "ability": "RUN_AWAY",
+      "female": false,
+      "held_item": null,
+      "champion_ribbon": false,
+      "friendship": 119,
+      "ivs": [
+        22,
+        18,
+        26,
+        27,
+        24,
+        23
+      ],
+      "traded": false,
+      "personality": 2021057404,
+      "ot_id": 0,
+      "ot_name": "",
+      "nickname": "",
+      "met_place": "",
+      "met_level": 0,
+      "beauty": 0,
+      "is_egg": false,
+      "egg_steps": 0,
+      "evs": [
+        0,
+        46,
+        0,
+        75,
+        2,
+        0
+      ],
+      "pp_ups": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "nature": 4,
+      "mail": null
+    },
+    {
+      "species": "PIDGEY",
+      "level": 13,
+      "max_hp": 35,
+      "hp": 35,
+      "attack": 19,
+      "defense": 18,
+      "speed": 20,
+      "sp_atk": 16,
+      "sp_def": 17,
+      "type_ids": [
+        0,
+        2
+      ],
+      "moves": [
+        [
+          "TACKLE",
+          35
+        ],
+        [
+          "SAND_ATTACK",
+          15
+        ],
+        [
+          "GUST",
+          35
+        ],
+        [
+          "QUICK_ATTACK",
+          30
+        ]
+      ],
+      "status": null,
+      "exp": 1326,
+      "known_moves": [
+        "TACKLE"
+      ],
+      "shiny": false,
+      "ability": "KEEN_EYE",
+      "female": true,
+      "held_item": null,
+      "champion_ribbon": false,
+      "friendship": 138,
+      "ivs": [
+        17,
+        19,
+        20,
+        29,
+        9,
+        25
+      ],
+      "traded": false,
+      "personality": 3134416442,
+      "ot_id": 3932295394,
+      "ot_name": "AAAAAAA",
+      "nickname": "PIDGEYAAAA",
+      "met_place": "ROUTE 3",
+      "met_level": 6,
+      "beauty": 0,
+      "is_egg": false,
+      "egg_steps": 0,
+      "evs": [
+        2,
+        1,
+        3,
+        8,
+        0,
+        0
+      ],
+      "pp_ups": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "nature": 17,
+      "mail": null
+    }
+  ],
+  "bag": {
+    "slots": [
+      [
+        "POKE_BALL",
+        2
+      ],
+      [
+        "TEACHY_TV",
+        1
+      ],
+      [
+        "TM_CASE",
+        1
+      ],
+      [
+        "TM39",
+        1
+      ],
+      [
+        "DOME_FOSSIL",
+        1
+      ],
+      [
+        "FAME_CHECKER",
+        1
+      ],
+      [
+        "NUGGET",
+        1
+      ],
+      [
+        "TM03",
+        1
+      ],
+      [
+        "SS_TICKET",
+        1
+      ],
+      [
+        "TM28",
+        2
+      ],
+      [
+        "HM01",
+        1
+      ],
+      [
+        "TM34",
+        1
+      ]
+    ],
+    "kind": "Field"
+  },
+  "defeated_trainers": [
+    "RIVAL_OAKS_LAB_SQUIRTLE",
+    "BUG_CATCHER_RICK",
+    "BUG_CATCHER_SAMMY",
+    "CAMPER_LIAM",
+    "LEADER_BROCK",
+    "BUG_CATCHER_COLTON",
+    "YOUNGSTER_BEN",
+    "BUG_CATCHER_GREG",
+    "BUG_CATCHER_JAMES",
+    "LASS_ROBIN",
+    "TEAM_ROCKET_GRUNT",
+    "SUPER_NERD_MIGUEL",
+    "TEAM_ROCKET_GRUNT_4",
+    "HIKER_MARCOS",
+    "RIVAL_CERULEAN_SQUIRTLE",
+    "BUG_CATCHER_CALE",
+    "LASS_ALI",
+    "YOUNGSTER_TIMMY",
+    "LASS_RELI",
+    "CAMPER_ETHAN",
+    "TEAM_ROCKET_GRUNT_6",
+    "CAMPER_SHANE",
+    "SWIMMER_MALE_LUIS",
+    "PICNICKER_DIANA",
+    "LEADER_MISTY",
+    "HIKER_FRANKLIN",
+    "YOUNGSTER_JOEY",
+    "PICNICKER_KELSEY",
+    "HIKER_NOB",
+    "CAMPER_FLINT",
+    "YOUNGSTER_CHAD",
+    "LASS_HALEY",
+    "TEAM_ROCKET_GRUNT_5",
+    "BUG_CATCHER_KEIGO",
+    "BUG_CATCHER_ELIJAH",
+    "PICNICKER_ISABELLE",
+    "CAMPER_JEFF",
+    "RIVAL_SS_ANNE_SQUIRTLE",
+    "ENGINEER_BAILY",
+    "GENTLEMAN_TUCKER",
+    "LEADER_LT_SURGE",
+    "SAILOR_DWAYNE"
+  ],
+  "picked_items": [],
+  "ledges_hopped": 3,
+  "money": 9412,
+  "berry_powder": 0,
+  "berry_pressing_speeds": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "player_name": "AAAAAAA",
+  "easy_chat_profile": [],
+  "player_female": false,
+  "rival_name": "AAAAAAA",
+  "trainer_id": 3932295394,
+  "got_bike": false,
+  "safari_active": false,
+  "safari_steps": 0,
+  "coins": 200,
+  "daycare": null,
+  "daycare2": null,
+  "daycare_egg": null,
+  "hall_of_fame": [],
+  "dex_seen": [
+    "CHARMANDER",
+    "SQUIRTLE",
+    "PIDGEY",
+    "RATTATA",
+    "WEEDLE",
+    "CATERPIE",
+    "METAPOD",
+    "CHARMELEON",
+    "GEODUDE",
+    "SANDSHREW",
+    "ONIX",
+    "EKANS",
+    "KAKUNA",
+    "JIGGLYPUFF",
+    "PARAS",
+    "ZUBAT",
+    "GRIMER",
+    "VOLTORB",
+    "KOFFING",
+    "CLEFAIRY",
+    "SPEAROW",
+    "MANKEY",
+    "RATICATE",
+    "PIDGEOTTO",
+    "ABRA",
+    "ODDISH",
+    "BELLSPROUT",
+    "NIDORAN_M",
+    "NIDORAN_F",
+    "HORSEA",
+    "SHELLDER",
+    "GOLDEEN",
+    "STARYU",
+    "STARMIE",
+    "MACHOP",
+    "DROWZEE",
+    "BUTTERFREE",
+    "KADABRA",
+    "WARTORTLE",
+    "MAGNEMITE",
+    "PIKACHU",
+    "RAICHU"
+  ],
+  "dex_caught": [
+    "CHARMANDER",
+    "CHARMELEON",
+    "PIDGEY",
+    "RATTATA",
+    "RATICATE",
+    "ODDISH"
+  ],
+  "story_flags": [
+    "FLAG_HIDE_OAK_IN_PALLET_TOWN",
+    "FLAG_HIDE_POKEHOUSE_FUJI",
+    "FLAG_HIDE_LIFT_KEY",
+    "FLAG_HIDE_SILPH_SCOPE",
+    "FLAG_HIDE_SAFFRON_CIVILIANS",
+    "FLAG_HIDE_ROUTE_22_RIVAL",
+    "FLAG_HIDE_OAK_IN_CHAMP_ROOM",
+    "FLAG_HIDE_CREDITS_RIVAL",
+    "FLAG_HIDE_CREDITS_OAK",
+    "FLAG_HIDE_CINNABAR_BILL",
+    "FLAG_HIDE_CINNABAR_SEAGALLOP",
+    "FLAG_HIDE_CINNABAR_POKECENTER_BILL",
+    "FLAG_HIDE_LORELEI_IN_HER_HOUSE",
+    "FLAG_HIDE_SAFFRON_FAN_CLUB_BLACK_BELT",
+    "FLAG_HIDE_SAFFRON_FAN_CLUB_ROCKER",
+    "FLAG_HIDE_SAFFRON_FAN_CLUB_WOMAN",
+    "FLAG_HIDE_SAFFRON_FAN_CLUB_BEAUTY",
+    "FLAG_HIDE_TWO_ISLAND_GAME_CORNER_LOSTELLE",
+    "FLAG_HIDE_TWO_ISLAND_GAME_CORNER_BIKER",
+    "FLAG_HIDE_TWO_ISLAND_WOMAN",
+    "FLAG_HIDE_TWO_ISLAND_BEAUTY",
+    "FLAG_HIDE_TWO_ISLAND_POKE_MANIAC",
+    "FLAG_HIDE_LOSTELLE_IN_HER_HOME",
+    "FLAG_HIDE_THREE_ISLAND_LONE_BIKER",
+    "FLAG_HIDE_FOUR_ISLAND_RIVAL",
+    "FLAG_HIDE_DOTTED_HOLE_SCIENTIST",
+    "FLAG_HIDE_RESORT_GORGEOUS_SELPHY",
+    "FLAG_HIDE_RESORT_GORGEOUS_INSIDE_SELPHY",
+    "FLAG_HIDE_SELPHYS_BUTLER",
+    "FLAG_HIDE_DEOXYS",
+    "FLAG_HIDE_LORELEI_HOUSE_MEOWTH_DOLL",
+    "FLAG_HIDE_LORELEI_HOUSE_CHANSEY_DOLL",
+    "FLAG_HIDE_LORELEIS_HOUSE_NIDORAN_F_DOLL",
+    "FLAG_HIDE_LORELEI_HOUSE_JIGGLYPUFF_DOLL",
+    "FLAG_HIDE_LORELEIS_HOUSE_NIDORAN_M_DOLL",
+    "FLAG_HIDE_LORELEIS_HOUSE_FEAROW_DOLL",
+    "FLAG_HIDE_LORELEIS_HOUSE_PIDGEOT_DOLL",
+    "FLAG_HIDE_LORELEIS_HOUSE_LAPRAS_DOLL",
+    "FLAG_HIDE_POSTGAME_GOSSIPERS",
+    "FLAG_HIDE_FAME_CHECKER_ERIKA_JOURNALS",
+    "FLAG_HIDE_FAME_CHECKER_KOGA_JOURNAL",
+    "FLAG_HIDE_SAFFRON_CITY_POKECENTER_SABRINA_JOURNALS",
+    "oak_intro_seen",
+    "pika_intro_seen",
+    "seafoam_b3f_current_stopped",
+    "seafoam_b4f_current_stopped",
+    "FLAG_WORLD_MAP_PALLET_TOWN",
+    "FLAG_VISITED_OAKS_LAB",
+    "FLAG_HIDE_CHARMANDER_BALL",
+    "FLAG_SYS_POKEMON_GET",
+    "starter_chosen",
+    "FLAG_PALLET_LADY_NOT_BLOCKING_SIGN",
+    "starter_CHARMANDER",
+    "rival_starter_SQUIRTLE",
+    "FLAG_HIDE_SQUIRTLE_BALL",
+    "FLAG_HIDE_RIVAL_IN_LAB",
+    "beat_rival_in_oaks_lab",
+    "FLAG_BEAT_RIVAL_IN_OAKS_LAB",
+    "FLAG_OPENED_START_MENU",
+    "FLAG_WORLD_MAP_VIRIDIAN_CITY",
+    "FLAG_HIDE_POKEDEX",
+    "FLAG_SYS_POKEDEX_GET",
+    "got_pokedex",
+    "fame_OAK_1",
+    "old_man_tutorial_done",
+    "FLAG_WORLD_MAP_VIRIDIAN_FOREST",
+    "FLAG_WORLD_MAP_PEWTER_CITY",
+    "fame_BROCK_1",
+    "FLAG_DEFEATED_BROCK",
+    "FLAG_BADGE01_GET",
+    "FLAG_HIDE_PEWTER_CITY_GYM_GUIDE",
+    "FLAG_GOT_TM39_FROM_BROCK",
+    "FLAG_HIDE_PEWTER_CITY_RUNNING_SHOES_GUY",
+    "FLAG_SYS_B_DASH",
+    "FLAG_WORLD_MAP_MT_MOON_1F",
+    "FLAG_WORLD_MAP_ROUTE4_POKEMON_CENTER_1F",
+    "FLAG_HIDE_DOME_FOSSIL",
+    "FLAG_HIDE_HELIX_FOSSIL",
+    "FLAG_GOT_DOME_FOSSIL",
+    "FLAG_GOT_FOSSIL_FROM_MT_MOON",
+    "FLAG_WORLD_MAP_CERULEAN_CITY",
+    "cerulean_rival_done",
+    "fame_BILL_0",
+    "FLAG_GOT_FAME_CHECKER",
+    "route24_nugget",
+    "fame_MISTY_1",
+    "FLAG_DEFEATED_MISTY",
+    "FLAG_BADGE02_GET",
+    "FLAG_GOT_TM03_FROM_MISTY",
+    "FLAG_HIDE_BILL_CLEFAIRY",
+    "FLAG_HELPED_BILL_IN_SEA_COTTAGE",
+    "helped_bill",
+    "FLAG_GOT_SS_TICKET_DUP",
+    "FLAG_HIDE_NUGGET_BRIDGE_ROCKET",
+    "FLAG_GOT_SS_TICKET",
+    "got_ss_ticket",
+    "FLAG_SYS_NOT_SOMEONES_PC",
+    "cerulean_tm28_returned",
+    "FLAG_GOT_TM28_FROM_ROCKET",
+    "FLAG_WORLD_MAP_UNDERGROUND_PATH_NORTH_SOUTH_TUNNEL",
+    "FLAG_WORLD_MAP_VERMILION_CITY",
+    "FLAG_WORLD_MAP_SSANNE_EXTERIOR",
+    "FLAG_GOT_HM01",
+    "FLAG_HIDE_SS_ANNE",
+    "FLAG_TEMP_1",
+    "FLAG_FOUND_BOTH_VERMILION_GYM_SWITCHES",
+    "found_both_vermilion_gym_switches",
+    "fame_LTSURGE_2",
+    "fame_LTSURGE_1",
+    "FLAG_DEFEATED_LT_SURGE",
+    "FLAG_BADGE03_GET",
+    "FLAG_GOT_TM34_FROM_SURGE"
+  ],
+  "game_stats": [
+    [
+      "GAME_STAT_POKEMON_CAPTURES",
+      3
+    ],
+    [
+      "GAME_STAT_EVOLVED_POKEMON",
+      2
+    ],
+    [
+      "GAME_STAT_USED_POKECENTER",
+      66
+    ],
+    [
+      "GAME_STAT_USED_CUT",
+      1
+    ]
+  ],
+  "flags": [
+    "FLAG_BADGE01_GET",
+    "FLAG_BADGE02_GET",
+    "FLAG_BADGE03_GET",
+    "FLAG_BEAT_RIVAL_IN_OAKS_LAB",
+    "FLAG_DEFEATED_BROCK",
+    "FLAG_DEFEATED_LT_SURGE",
+    "FLAG_DEFEATED_MISTY",
+    "FLAG_FOUND_BOTH_VERMILION_GYM_SWITCHES",
+    "FLAG_GOT_DOME_FOSSIL",
+    "FLAG_GOT_FAME_CHECKER",
+    "FLAG_GOT_FOSSIL_FROM_MT_MOON",
+    "FLAG_GOT_HM01",
+    "FLAG_GOT_SS_TICKET",
+    "FLAG_GOT_SS_TICKET_DUP",
+    "FLAG_GOT_TM03_FROM_MISTY",
+    "FLAG_GOT_TM28_FROM_ROCKET",
+    "FLAG_GOT_TM34_FROM_SURGE",
+    "FLAG_GOT_TM39_FROM_BROCK",
+    "FLAG_HELPED_BILL_IN_SEA_COTTAGE",
+    "FLAG_HIDE_BILL_CLEFAIRY",
+    "FLAG_HIDE_CHARMANDER_BALL",
+    "FLAG_HIDE_CINNABAR_BILL",
+    "FLAG_HIDE_CINNABAR_POKECENTER_BILL",
+    "FLAG_HIDE_CINNABAR_SEAGALLOP",
+    "FLAG_HIDE_CREDITS_OAK",
+    "FLAG_HIDE_CREDITS_RIVAL",
+    "FLAG_HIDE_DEOXYS",
+    "FLAG_HIDE_DOME_FOSSIL",
+    "FLAG_HIDE_DOTTED_HOLE_SCIENTIST",
+    "FLAG_HIDE_FAME_CHECKER_ERIKA_JOURNALS",
+    "FLAG_HIDE_FAME_CHECKER_KOGA_JOURNAL",
+    "FLAG_HIDE_FOUR_ISLAND_RIVAL",
+    "FLAG_HIDE_HELIX_FOSSIL",
+    "FLAG_HIDE_LIFT_KEY",
+    "FLAG_HIDE_LORELEIS_HOUSE_FEAROW_DOLL",
+    "FLAG_HIDE_LORELEIS_HOUSE_LAPRAS_DOLL",
+    "FLAG_HIDE_LORELEIS_HOUSE_NIDORAN_F_DOLL",
+    "FLAG_HIDE_LORELEIS_HOUSE_NIDORAN_M_DOLL",
+    "FLAG_HIDE_LORELEIS_HOUSE_PIDGEOT_DOLL",
+    "FLAG_HIDE_LORELEI_HOUSE_CHANSEY_DOLL",
+    "FLAG_HIDE_LORELEI_HOUSE_JIGGLYPUFF_DOLL",
+    "FLAG_HIDE_LORELEI_HOUSE_MEOWTH_DOLL",
+    "FLAG_HIDE_LORELEI_IN_HER_HOUSE",
+    "FLAG_HIDE_LOSTELLE_IN_HER_HOME",
+    "FLAG_HIDE_NUGGET_BRIDGE_ROCKET",
+    "FLAG_HIDE_OAK_IN_CHAMP_ROOM",
+    "FLAG_HIDE_OAK_IN_PALLET_TOWN",
+    "FLAG_HIDE_PEWTER_CITY_GYM_GUIDE",
+    "FLAG_HIDE_PEWTER_CITY_RUNNING_SHOES_GUY",
+    "FLAG_HIDE_POKEDEX",
+    "FLAG_HIDE_POKEHOUSE_FUJI",
+    "FLAG_HIDE_POSTGAME_GOSSIPERS",
+    "FLAG_HIDE_RESORT_GORGEOUS_INSIDE_SELPHY",
+    "FLAG_HIDE_RESORT_GORGEOUS_SELPHY",
+    "FLAG_HIDE_RIVAL_IN_LAB",
+    "FLAG_HIDE_ROUTE_22_RIVAL",
+    "FLAG_HIDE_SAFFRON_CITY_POKECENTER_SABRINA_JOURNALS",
+    "FLAG_HIDE_SAFFRON_CIVILIANS",
+    "FLAG_HIDE_SAFFRON_FAN_CLUB_BEAUTY",
+    "FLAG_HIDE_SAFFRON_FAN_CLUB_BLACK_BELT",
+    "FLAG_HIDE_SAFFRON_FAN_CLUB_ROCKER",
+    "FLAG_HIDE_SAFFRON_FAN_CLUB_WOMAN",
+    "FLAG_HIDE_SELPHYS_BUTLER",
+    "FLAG_HIDE_SILPH_SCOPE",
+    "FLAG_HIDE_SQUIRTLE_BALL",
+    "FLAG_HIDE_SS_ANNE",
+    "FLAG_HIDE_THREE_ISLAND_LONE_BIKER",
+    "FLAG_HIDE_TWO_ISLAND_BEAUTY",
+    "FLAG_HIDE_TWO_ISLAND_GAME_CORNER_BIKER",
+    "FLAG_HIDE_TWO_ISLAND_GAME_CORNER_LOSTELLE",
+    "FLAG_HIDE_TWO_ISLAND_POKE_MANIAC",
+    "FLAG_HIDE_TWO_ISLAND_WOMAN",
+    "FLAG_OPENED_START_MENU",
+    "FLAG_PALLET_LADY_NOT_BLOCKING_SIGN",
+    "FLAG_SYS_B_DASH",
+    "FLAG_SYS_NOT_SOMEONES_PC",
+    "FLAG_SYS_POKEDEX_GET",
+    "FLAG_SYS_POKEMON_GET",
+    "FLAG_TEMP_1",
+    "FLAG_VISITED_OAKS_LAB",
+    "FLAG_WORLD_MAP_CERULEAN_CITY",
+    "FLAG_WORLD_MAP_MT_MOON_1F",
+    "FLAG_WORLD_MAP_PALLET_TOWN",
+    "FLAG_WORLD_MAP_PEWTER_CITY",
+    "FLAG_WORLD_MAP_ROUTE4_POKEMON_CENTER_1F",
+    "FLAG_WORLD_MAP_SSANNE_EXTERIOR",
+    "FLAG_WORLD_MAP_UNDERGROUND_PATH_NORTH_SOUTH_TUNNEL",
+    "FLAG_WORLD_MAP_VERMILION_CITY",
+    "FLAG_WORLD_MAP_VIRIDIAN_CITY",
+    "FLAG_WORLD_MAP_VIRIDIAN_FOREST"
+  ],
+  "vars": [
+    [
+      "VAR_LAST_TALKED",
+      1
+    ],
+    [
+      "VAR_MAP_SCENE_CERULEAN_CITY_RIVAL",
+      1
+    ],
+    [
+      "VAR_MAP_SCENE_CERULEAN_CITY_ROCKET",
+      1
+    ],
+    [
+      "VAR_MAP_SCENE_MT_MOON_B2F",
+      1
+    ],
+    [
+      "VAR_MAP_SCENE_PALLET_TOWN_OAK",
+      1
+    ],
+    [
+      "VAR_MAP_SCENE_PALLET_TOWN_PLAYERS_HOUSE_2F",
+      1
+    ],
+    [
+      "VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB",
+      6
+    ],
+    [
+      "VAR_MAP_SCENE_PALLET_TOWN_RIVALS_HOUSE",
+      1
+    ],
+    [
+      "VAR_MAP_SCENE_PALLET_TOWN_SIGN_LADY",
+      2
+    ],
+    [
+      "VAR_MAP_SCENE_PEWTER_CITY",
+      2
+    ],
+    [
+      "VAR_MAP_SCENE_PEWTER_CITY_MUSEUM_1F",
+      0
+    ],
+    [
+      "VAR_MAP_SCENE_POKEMON_CENTER_TEALA",
+      1
+    ],
+    [
+      "VAR_MAP_SCENE_ROUTE22",
+      2
+    ],
+    [
+      "VAR_MAP_SCENE_ROUTE24",
+      1
+    ],
+    [
+      "VAR_MAP_SCENE_S_S_ANNE_2F_CORRIDOR",
+      1
+    ],
+    [
+      "VAR_MAP_SCENE_VERMILION_CITY",
+      3
+    ],
+    [
+      "VAR_MAP_SCENE_VIRIDIAN_CITY_MART",
+      2
+    ],
+    [
+      "VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN",
+      2
+    ],
+    [
+      "VAR_MASSAGE_COOLDOWN_STEP_COUNTER",
+      500
+    ],
+    [
+      "VAR_OBJ_GFX_ID_0",
+      0
+    ],
+    [
+      "VAR_POISON_STEP_COUNTER",
+      2
+    ],
+    [
+      "VAR_PREV_TEXT_COLOR",
+      0
+    ],
+    [
+      "VAR_RESULT",
+      1
+    ],
+    [
+      "VAR_STARTER_MON",
+      2
+    ],
+    [
+      "VAR_TEXT_COLOR",
+      0
+    ],
+    [
+      "VAR_VERMILION_CITY_TICKET_CHECK_TRIGGER",
+      0
+    ]
+  ],
+  "repel_steps": 0,
+  "running_shoes": true,
+  "start_menu_opened": true,
+  "flash_active": false,
+  "text_speed": 1,
+  "battle_anim": true,
+  "frame_type": 0,
+  "dynamic_warp_origin": null,
+  "boulder_moves": [],
+  "smashed_rocks": [],
+  "cut_trees": [],
+  "pc_mons": [],
+  "pc_boxes": [
+    {
+      "name": "BOX1",
+      "wallpaper": 0,
+      "mons": []
+    },
+    {
+      "name": "BOX2",
+      "wallpaper": 1,
+      "mons": []
+    },
+    {
+      "name": "BOX3",
+      "wallpaper": 2,
+      "mons": []
+    },
+    {
+      "name": "BOX4",
+      "wallpaper": 3,
+      "mons": []
+    },
+    {
+      "name": "BOX5",
+      "wallpaper": 0,
+      "mons": []
+    },
+    {
+      "name": "BOX6",
+      "wallpaper": 1,
+      "mons": []
+    },
+    {
+      "name": "BOX7",
+      "wallpaper": 2,
+      "mons": []
+    },
+    {
+      "name": "BOX8",
+      "wallpaper": 3,
+      "mons": []
+    },
+    {
+      "name": "BOX9",
+      "wallpaper": 0,
+      "mons": []
+    },
+    {
+      "name": "BOX10",
+      "wallpaper": 1,
+      "mons": []
+    },
+    {
+      "name": "BOX11",
+      "wallpaper": 2,
+      "mons": []
+    },
+    {
+      "name": "BOX12",
+      "wallpaper": 3,
+      "mons": []
+    },
+    {
+      "name": "BOX13",
+      "wallpaper": 0,
+      "mons": []
+    },
+    {
+      "name": "BOX14",
+      "wallpaper": 1,
+      "mons": []
+    }
+  ],
+  "pc_items": {
+    "slots": [
+      [
+        "POTION",
+        1
+      ]
+    ],
+    "kind": "Field"
+  },
+  "last_heal": [
+    "VermilionCity_PokemonCenter_1F",
+    7,
+    4
+  ],
+  "total_steps": 13338,
+  "play_frames": 2045874,
+  "roamer": null,
+  "vs_seeker_steps": 0,
+  "rematch_wins": [
+    [
+      "BUG_CATCHER_COLTON",
+      1
+    ],
+    [
+      "YOUNGSTER_BEN",
+      1
+    ],
+    [
+      "BUG_CATCHER_GREG",
+      1
+    ],
+    [
+      "BUG_CATCHER_JAMES",
+      1
+    ],
+    [
+      "LASS_ROBIN",
+      1
+    ],
+    [
+      "BUG_CATCHER_CALE",
+      1
+    ],
+    [
+      "LASS_ALI",
+      1
+    ],
+    [
+      "YOUNGSTER_TIMMY",
+      1
+    ],
+    [
+      "LASS_RELI",
+      1
+    ],
+    [
+      "CAMPER_ETHAN",
+      1
+    ],
+    [
+      "CAMPER_SHANE",
+      1
+    ],
+    [
+      "HIKER_FRANKLIN",
+      1
+    ],
+    [
+      "YOUNGSTER_JOEY",
+      1
+    ],
+    [
+      "PICNICKER_KELSEY",
+      1
+    ],
+    [
+      "HIKER_NOB",
+      1
+    ],
+    [
+      "CAMPER_FLINT",
+      1
+    ],
+    [
+      "YOUNGSTER_CHAD",
+      1
+    ],
+    [
+      "LASS_HALEY",
+      1
+    ],
+    [
+      "BUG_CATCHER_KEIGO",
+      1
+    ],
+    [
+      "BUG_CATCHER_ELIJAH",
+      1
+    ],
+    [
+      "PICNICKER_ISABELLE",
+      1
+    ],
+    [
+      "CAMPER_JEFF",
+      1
+    ]
+  ],
+  "escape_warp": [
+    "VermilionCity",
+    14,
+    26
+  ],
+  "tower_records": []
+}

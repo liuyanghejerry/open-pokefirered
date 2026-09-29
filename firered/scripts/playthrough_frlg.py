@@ -4,7 +4,24 @@ end-to-end through the debug server with real inputs, as a reachability
 regression baseline (open-pokered's fresh m01–m10 analog).
 
   python3 scripts/playthrough_frlg.py --output /tmp/frlg-first-clear
-  python3 scripts/playthrough_frlg.py --from m03   # resume from a saved run
+  # capture the milestone archives into a checkpoint set (M1024)
+  python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints \
+      --output /tmp/frlg-capture
+  # run one segment from a checkpoint: the milestones *after* m05_dex, through m07
+  python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints \
+      --from m05_dex --until m07_boulder --output /tmp/frlg-segment
+
+`--checkpoints DIR` with `--from` unset is the **capture**: after each milestone's
+own `ev(mid, st)` the run saves the game and copies `play.json` to
+`DIR/<milestone>.json`, self-checking the archive (present, non-empty, actually
+rewritten by that save, a different size from the previous checkpoint, and taken
+with the field in the overworld — see `capture_checkpoint`).  `--from MID`
+(with `--until`, inclusive) is a **segment**: the run boots from
+`DIR/MID.json`, plays the milestones *after* MID, and writes nothing back into
+the checkpoint directory — the set is shared, the segments are read-only
+consumers of it (`scripts/playthrough_parallel.py` runs them side by side).
+A segment's report is the same shape as a full run's, only its
+`milestones_total` is the segment's own length.
 
 Milestones:
   m01_boot        intro cut-scene (controls/Pikachu/Oak/naming) -> bedroom
@@ -28,6 +45,10 @@ the game dropped the player on (experience is kept, so each attempt
 continues stronger).
 """
 import argparse
+import datetime
+import hashlib
+import os
+import shutil
 import traceback
 import json
 import subprocess
@@ -58,6 +79,37 @@ MILESTONES = [
     ("m15_rock_tunnel", "Route 9's ledges + Rock Tunnel crossed: Lavender Town"),
     ("m16_rainbow_badge", "Route 8's Underground Path: Celadon Gym, ERIKA, the Rainbow Badge + TM19"),
 ]
+
+# `--from`'s "no checkpoint at all" marker: the segment opens a new game (the
+# first segment of the parallel plan is the table's head).
+START_MARKER = "start"
+
+
+def milestone_ids():
+    """The milestone ids in play order (`MILESTONES`' own order — the table is
+    the single source of truth: m11 comes before m10, the legs' dependency)."""
+    return [mid for mid, _ in MILESTONES]
+
+
+def segment_ids(frm=None, until=None):
+    """The milestones a `--from`/`--until` segment runs: strictly *after* `frm`
+    (the archive `frm`.json is "that milestone just finished"), through `until`
+    inclusive. `frm=None`/`START_MARKER` is the new-game head of the table;
+    `until=None` is the table's last milestone."""
+    ids = milestone_ids()
+    start = 0 if frm in (None, START_MARKER) else ids.index(frm) + 1
+    stop = len(ids) if until is None else ids.index(until) + 1
+    return ids[start:stop]
+
+
+def full_milestone_id(short):
+    """`ev`'s arg ("m03") -> the table's id ("m03_to_viridian"). The milestone
+    functions call `ev` with the short id (their own name in the sources), while
+    the checkpoint files and the report's milestones are the table's."""
+    for mid in milestone_ids():
+        if mid == short or mid.startswith(short + "_"):
+            return mid
+    raise AssertionError(f"no milestone matches {short!r}")
 
 
 def enter_warp(g, tile, direction, expect_map=None, steps=20, item=None):
@@ -950,40 +1002,22 @@ def m07_boulder(g, ev):
     # Pewter Center), so the ladder is "grind two more levels and try again".
     target = 16
     for attempt in range(1, 4):
-        to_route2_north(g)
-        battles = grind_lead(
-            g, target=target, patch=((3, 3), (7, 7)), map_name="Route2",
-            recover=to_route2_north, heal=poke_center)
-        lead = g.st()["party"][0]
-        require(lead["lv"] >= target,
-                f"grind ended at {lead['sp']} L{lead['lv']} after {battles} "
-                f"battles (wanted L{target})")
-        require("METAL_CLAW" in lead["moves"],
-                f"no METAL CLAW: {lead['moves']}")
-        # top up, then the gym: middle aisle (x 5..7) all the way up to BROCK
-        to_pewter(g)
-        heal_at_center(g, (17, 25), "up", "PewterCity_PokemonCenter_1F",
-                       stand=(7, 4))
-        leave_center(g)
-        enter_warp(g, (15, 16), "up", expect_map="PewterCity_Gym")
-        g.nav_to(6, 6)
-        g.face("up")
-        g.d.press("a")
-        g.step(10)
-        st = g.st()
-        require(st["mode"] in ("dialog", "battle", "sight", "encounter", "trainer_intro"),
-                f"BROCK did not answer: {st['mode']}")
-        if st["mode"] == "dialog":
-            g.interact()
-        st = fight(g, move="METAL_CLAW")
-        require(st["mode"] == "overworld", f"gym scene left mode {st['mode']}")
-        defeated = g.cmd(cmd="get_flags")["defeated_trainers"]
-        if "LEADER_BROCK" in defeated:
-            # the win hands the frame back to `trainerbattle_single`'s own
-            # continuation (`PewterCity_Gym_EventScript_DefeatedBrock`): badge,
-            # map-scene variable and TM39 land there, after the battle screen.
-            wait_for(g, lambda s: "FLAG_BADGE01_GET" in s["flags"], frames=3000,
-                     what="the badge flag after BROCK's win")
+        try:
+            _boulder_attempt(g, target, poke_center)
+        except Whiteout as e:
+            # The ladder the comment above claims: `grind_lead` catches its own
+            # faints, but `fight` itself (BROCK landing the last hit), the walk
+            # back to the Center and the `heal_at_center` on the way each raise
+            # `Whiteout` at the leg's own level — M1024's segment dice put one
+            # straight out of the gym fight and the leg died on it, because the
+            # body had no case for it.
+            if attempt == 3:
+                raise
+            print(f"  [gym] attempt {attempt}/3: {e} — two more levels and "
+                  f"back in", flush=True)
+            target += 2
+            continue
+        if "LEADER_BROCK" in g.cmd(cmd="get_flags")["defeated_trainers"]:
             break
         print(f"  [gym] BROCK stood firm on attempt {attempt} — two more "
               f"levels and back in", flush=True)
@@ -999,6 +1033,46 @@ def m07_boulder(g, ev):
     require(lead["hp"] > 0, "the lead fainted on the way to the badge")
     require(lead["lv"] >= 16, f"the lead lost levels: {lead}")
     ev("m07", st)
+
+
+def _boulder_attempt(g, target, heal):
+    """One pass of m07's ladder: grind the Route 2 grass to `target`, top up at
+    Pewter's Center and put the lead in front of BROCK.  Raises `Whiteout` when
+    the party faints anywhere in it — the caller's ladder owns that, not this
+    body."""
+    to_route2_north(g)
+    battles = grind_lead(
+        g, target=target, patch=((3, 3), (7, 7)), map_name="Route2",
+        recover=to_route2_north, heal=heal)
+    lead = g.st()["party"][0]
+    require(lead["lv"] >= target,
+            f"grind ended at {lead['sp']} L{lead['lv']} after {battles} "
+            f"battles (wanted L{target})")
+    require("METAL_CLAW" in lead["moves"],
+            f"no METAL CLAW: {lead['moves']}")
+    # top up, then the gym: middle aisle (x 5..7) all the way up to BROCK
+    to_pewter(g)
+    heal_at_center(g, (17, 25), "up", "PewterCity_PokemonCenter_1F",
+                   stand=(7, 4))
+    leave_center(g)
+    enter_warp(g, (15, 16), "up", expect_map="PewterCity_Gym")
+    g.nav_to(6, 6)
+    g.face("up")
+    g.d.press("a")
+    g.step(10)
+    st = g.st()
+    require(st["mode"] in ("dialog", "battle", "sight", "encounter", "trainer_intro"),
+            f"BROCK did not answer: {st['mode']}")
+    if st["mode"] == "dialog":
+        g.interact()
+    st = fight(g, move="METAL_CLAW")
+    require(st["mode"] == "overworld", f"gym scene left mode {st['mode']}")
+    if "LEADER_BROCK" in g.cmd(cmd="get_flags")["defeated_trainers"]:
+        # the win hands the frame back to `trainerbattle_single`'s own
+        # continuation (`PewterCity_Gym_EventScript_DefeatedBrock`): badge,
+        # map-scene variable and TM39 land there, after the battle screen.
+        wait_for(g, lambda s: "FLAG_BADGE01_GET" in s["flags"], frames=3000,
+                 what="the badge flag after BROCK's win")
 
 
 def recover_pewter(g):
@@ -2455,21 +2529,43 @@ CAN_RESET = "The electric locks were reset!"
 GYM_POTION = "SUPER_POTION"
 
 
+def can_stand_tiles(g, x, y):
+    """The tiles a can at (x, y) can be read from: its four neighbours, minus
+    the ones a trainer stands on. The can's script rides its own metatile, so a
+    player may face it from **any** side (verified in the gym, M1024) — which
+    matters, because Vermilion's `Dwayne` stands on can 10's south tile: the old
+    "always stand below" walk burned nav_to's 240 replans there the first time
+    the dice put the first lock under can 5, whose only neighbour is can 10."""
+    npc = {(n["x"], n["y"]) for n in g.d.npcs()}
+    return [((x + dx, y + dy), direction)
+            for dx, dy, direction in ((0, 1, "up"), (0, -1, "down"),
+                                      (1, 0, "left"), (-1, 0, "right"))
+            if (x + dx, y + dy) not in npc]
+
+
 def read_gym_can(g, n, item=GYM_POTION):
-    """Read trash can `n` the way the room has it. Returns the box's text; an
-    empty answer (the press landed while the field still held it) is retried
-    once, because the caller's own scan cannot tell it from a can that said
-    nothing."""
+    """Read trash can `n` the way the room has it: stand on a free neighbour,
+    face it and press A. Returns the box's text; an empty answer (the press
+    landed while the field still held it) is retried once, because the caller's
+    own scan cannot tell it from a can that said nothing."""
     x, y = GYM_CANS[n]
     for attempt in range(2):
-        g.nav_to(x, y + 1, tries=240, item=item)
-        g.face("up")
-        g.d.press("a")
-        g.step(8)
-        text = page_scene(g, 300)
-        if text:
-            return text
-        print(f"  [gym] can {n} said nothing (attempt {attempt + 1})", flush=True)
+        for (tx, ty), direction in can_stand_tiles(g, x, y):
+            try:
+                g.nav_to(tx, ty, tries=60, item=item)
+            except AssertionError as e:
+                # A side can be walled off or taken by a body the NPC list does
+                # not carry yet: the next one is the same read.
+                print(f"  [gym] can {n}: {e}", flush=True)
+                continue
+            g.face(direction)
+            g.d.press("a")
+            g.step(8)
+            text = page_scene(g, 300)
+            if text:
+                return text
+            print(f"  [gym] can {n} said nothing from {(tx, ty)} "
+                  f"(attempt {attempt + 1})", flush=True)
     return ""
 
 
@@ -4009,21 +4105,239 @@ def lavender_mart(g, super_potions=2):
     require(g.st()["map"] == "LavenderTown", f"the mart exit: {g.pos()}")
 
 
+def engine_commit():
+    """The tree's HEAD, for the report's `engine_commit` and the checkpoint
+    manifest. `FRLG_ENGINE_COMMIT` overrides it: the M1024 runs happen in a
+    worktree made with `rsync --exclude .git` (the main tree's release binary is
+    being rebuilt by another agent), so the isolation a run needs and the commit
+    the evidence has to name are two different things — the override is how the
+    isolated run still names the source it was built from."""
+    override = os.environ.get("FRLG_ENGINE_COMMIT")
+    if override:
+        return override.strip()
+    try:
+        return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True,
+                                       cwd=ROOT).strip()
+    except Exception as e:
+        print(f"[git] no HEAD in {ROOT} ({e.__class__.__name__}) — set "
+              f"FRLG_ENGINE_COMMIT to name the source commit", flush=True)
+        return None
+
+
+# ── M1024: the checkpoint set (segments' starting saves) ────────────────
+
+# What makes a checkpoint set stale.  The manifest carries this text so the
+# answer travels with the files, and `scripts/playthrough_parallel.py` prints
+# the set's `engine_commit` against the tree's HEAD on every run (a report, not
+# a gate: a moved HEAD says "check whether the legs below the segment still
+# land the same state", not "this run is wrong").
+RECAPTURE_WHEN = [
+    "a milestone leg's own walking / resource ledger changed (playthrough_frlg.py's"
+    " m-functions, frlg.py's nav/grind/catch helpers): the state each later segment"
+    " starts from is the state that leg leaves behind",
+    "engine behavior changed what a milestone's state *is* (money, party, bag, flags,"
+    " map/x/y): the checkpoint is a save of that state, so it drifted with it",
+    "practical check: re-run the capture below and diff scripts/playthrough-checkpoints/"
+    "manifest.json — a sha256 that moved means the set is stale (and the parallel"
+    " run was green against a state the tree no longer produces)",
+    "the harness protocol changed (debug state keys the legs read, --load/--save"
+    " semantics): a set whose archives cannot boot the current binary is dead weight",
+]
+
+
+def settle_field(g, frames=900):
+    """Let the field come back before a checkpoint's own save.  A milestone's
+    last assertion can land while a box, a warp or a scene's walk is still
+    running (`ev` is called at the leg's own edge): the save wants the player in
+    the overworld, so page/step the tail out first — the same "lean on A until
+    the game hands control back" a player does.  Falls back to whatever the
+    field reads once the budget is out: `capture_checkpoint` is what decides."""
+    spent = 0
+    while spent < frames:
+        st = g.st()
+        if (st["mode"] == "overworld" and not st.get("script")
+                and not st.get("locked")):
+            return st
+        if clear_prompts(g):
+            spent += 6
+            continue
+        g.step(4)
+        spent += 4
+    return g.st()
+
+
+def capture_checkpoint(g, mid, ckpt_dir, state):
+    """`g.save()` at the milestone's edge, then copy the archive out and check
+    it (M1024).  Three ways a checkpoint set can lie, all checked here:
+
+    * the write never happened — the archive is missing, empty, or byte-identical
+      to what it was before the save (a `save` command that no-ops would hand the
+      next segment yesterday's state while the run stays green);
+    * the archive is the *previous* milestone's — the byte count did not move
+      from one checkpoint to the next;
+    * the save was taken inside a dialogue, a menu or a battle — the resumed
+      segment would boot into a screen none of its legs plan for.  `mode` at the
+      write is what says so."""
+    settle_field(g)
+    st = g.st()
+    require(st["mode"] == "overworld",
+            f"checkpoint {mid}: the field is in mode {st['mode']!r} at "
+            f"{st['map']} ({st['x']},{st['y']}) — a save from there would resume "
+            f"into that screen; the milestone has to give control back first")
+    src = Path(g.save_path)
+    before = src.read_bytes() if src.exists() else None
+    g.save()
+    require(src.exists() and src.stat().st_size > 0,
+            f"checkpoint {mid}: {src} did not appear after save")
+    after = src.read_bytes()
+    require(before != after,
+            f"checkpoint {mid}: {src} is byte-identical to what it was before "
+            f"the save ({len(after)} bytes) — the save did not write")
+    if state.get("bytes") is not None:
+        require(len(after) != state["bytes"],
+                f"checkpoint {mid}: {len(after)} bytes, the same size as "
+                f"{state.get('id')} — the archive did not change between "
+                f"milestones")
+    dst = ckpt_dir / f"{mid}.json"
+    shutil.copyfile(src, dst)
+    digest = hashlib.sha256(after).hexdigest()
+    state.update({"id": mid, "bytes": len(after), "sha256": digest})
+    return {"id": mid, "file": dst.name, "bytes": len(after), "sha256": digest,
+            "map": st["map"], "x": st["x"], "y": st["y"], "mode": st["mode"]}
+
+
+def write_checkpoint_manifest(ckpt_dir, progress, output, argv, segment):
+    """`DIR/manifest.json`: what the set is, what produced it, and when it has
+    to be recaptured.  Written after every capture (a run that dies at m09 still
+    leaves a manifest for the checkpoints that did land) and once more at the
+    end with the run's own verdict."""
+    captured = [{"id": c["id"], "file": c["file"], "bytes": c["bytes"],
+                 "sha256": c["sha256"], "map": c["map"], "x": c["x"], "y": c["y"],
+                 "wall_seconds": c["wall_seconds"],
+                 "leg_seconds": c["leg_seconds"]}
+                for c in progress.get("checkpoints", [])]
+    manifest = {
+        "kind": "playthrough-checkpoints",
+        "engine_commit": progress.get("engine_commit"),
+        "captured_at": datetime.datetime.now().astimezone().isoformat(
+            timespec="seconds"),
+        "captured_from": str(ROOT),
+        "command": " ".join(argv),
+        "capture_output": str(output),
+        "status": progress.get("status", "running"),
+        "segment_run": segment,
+        "wall_seconds": progress.get("wall_seconds"),
+        "battles": progress.get("battles"),
+        "whiteouts": progress.get("whiteouts"),
+        "checkpoints": captured,
+        "checkpoint_count": len(captured),
+        "resume_one": ("python3 scripts/playthrough_frlg.py --checkpoints "
+                       "scripts/playthrough-checkpoints --from <MID> --until <MID> "
+                       "--output <empty dir>"),
+        "resume_parallel": ("python3 scripts/playthrough_parallel.py --checkpoints "
+                            "scripts/playthrough-checkpoints --jobs 4 --output <empty dir>"),
+        "recapture_when": RECAPTURE_WHEN,
+    }
+    (ckpt_dir / "manifest.json").write_text(json.dumps(manifest, indent=2))
+    return manifest
+
+
+MILESTONE_FNS = {
+    "m01_boot": m01_boot_milestone,
+    "m02_starter": m02_starter,
+    "m03_to_viridian": m03_to_viridian,
+    "m04_parcel": m04_parcel,
+    "m05_dex": m05_dex,
+    "m06_forest": m06_forest,
+    "m07_boulder": m07_boulder,
+    "m08_route3": m08_route3,
+    "m09_cerulean": m09_cerulean,
+    "m11_rival": m11_rival,
+    "m10_cascade": m10_cascade,
+    "m12_bill_ticket": m12_bill_ticket,
+    "m13_captain_hm01": m13_captain_hm01,
+    "m14_thunder_badge": m14_thunder_badge,
+    "m15_rock_tunnel": m15_rock_tunnel,
+    "m16_rainbow_badge": m16_rainbow_badge,
+}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--output", type=Path,
                     help="new evidence directory (default /tmp)")
+    ap.add_argument("--checkpoints", type=Path, metavar="DIR",
+                    help="checkpoint directory (M1024).  Without --from this is "
+                         "the capture destination: each milestone's archive is "
+                         "written to DIR/<milestone>.json plus DIR/manifest.json.  "
+                         "With --from it is the read-only source: the segment boots "
+                         "from DIR/<from>.json and writes nothing back into the "
+                         "shared set.")
+    ap.add_argument("--from", dest="frm", metavar="MID", default=None,
+                    help="segment mode: run the milestones *after* this one, "
+                         f"starting from DIR/<MID>.json ('{START_MARKER}' = from "
+                         "the new game, i.e. the whole table)")
+    ap.add_argument("--until", metavar="MID", default=None,
+                    help="segment mode: the last milestone to run (inclusive; "
+                         "default: the table's last)")
     args = ap.parse_args()
+    ids = milestone_ids()
+    if args.frm is not None and args.frm not in [START_MARKER, *ids]:
+        ap.error(f"unknown --from {args.frm!r}; known: {START_MARKER}, "
+                 f"{', '.join(ids)}")
+    if args.until is not None and args.until not in ids:
+        ap.error(f"unknown --until {args.until!r}; known: {', '.join(ids)}")
+    segment = segment_ids(args.frm, args.until)
+    require(segment, f"nothing to run: --from {args.frm} --until {args.until}")
+
     output = args.output or Path(tempfile.mkdtemp(prefix="frlg-first-clear-"))
     require(not output.exists() or not any(output.iterdir()),
             "use an empty output directory")
     output.mkdir(parents=True, exist_ok=True)
 
+    # A segment boots from its checkpoint: the copy *is* `--save`'s path, so the
+    # game's own `load = save_path.exists()` rule picks it up (frlg.py:186) and
+    # the run's later saves land in its own output directory, never in the set.
+    start_save = None
+    if args.frm not in (None, START_MARKER):
+        require(args.checkpoints is not None,
+                "--from needs --checkpoints DIR (the segment's starting archive)")
+        start_save = args.checkpoints / f"{args.frm}.json"
+        require(start_save.exists(),
+                f"the checkpoint {start_save} is missing — capture it first "
+                f"(playthrough_frlg.py --checkpoints {args.checkpoints})")
+        shutil.copyfile(start_save, output / "play.json")
+        print(f"[ckpt] segment starts from {start_save} "
+              f"({start_save.stat().st_size} bytes)", flush=True)
+    capture_dir = None
+    if args.checkpoints is not None:
+        args.checkpoints.mkdir(parents=True, exist_ok=True)
+        if args.frm in (None, START_MARKER):
+            capture_dir = args.checkpoints
+        else:
+            print(f"[ckpt] --from is set: {args.checkpoints} is read-only for "
+                  f"this segment (nothing is written back into the shared set)",
+                  flush=True)
+
     trace = output / "protocol.jsonl"
     g = Game(save_path=output / "play.json", trace=trace)
-    progress = {"milestones": [], "engine_commit": subprocess.check_output(
-        ["git", "rev-parse", "HEAD"], text=True, cwd=ROOT).strip()}
+    progress = {"milestones": [], "engine_commit": engine_commit()}
+    if args.frm is not None or args.until is not None:
+        progress["segment"] = {"from": args.frm or START_MARKER,
+                               "until": args.until or ids[-1],
+                               "milestones": segment,
+                               "checkpoint": str(start_save) if start_save else None}
+    if capture_dir is not None:
+        progress["checkpoints"] = []
     started = time.monotonic()
+    # What the previous archive's bytes were, for `capture_checkpoint`'s
+    # "did this save actually move" checks (the segment's starting archive for a
+    # segment run, the previous milestone's for a full one).
+    ckpt_state = {}
+    if start_save is not None:
+        ckpt_state = {"id": f"{args.frm} (segment's start)",
+                      "bytes": start_save.stat().st_size,
+                      "sha256": hashlib.sha256(start_save.read_bytes()).hexdigest()}
 
     def ev(mid, st):
         progress["milestones"].append({
@@ -4035,27 +4349,28 @@ def main():
         (output / "first-clear-progress.json").write_text(json.dumps(progress, indent=2))
         print(f"[ok] {mid} at {st['map']} ({st['x']},{st['y']}) "
               f"t={round(time.monotonic() - started, 1)}s", flush=True)
+        if capture_dir is None:
+            return
+        full = full_milestone_id(mid)
+        record = capture_checkpoint(g, full, capture_dir, ckpt_state)
+        record["wall_seconds"] = round(time.monotonic() - started, 1)
+        prev = progress["milestones"][-2]["wall_seconds"] \
+            if len(progress["milestones"]) > 1 else 0.0
+        record["leg_seconds"] = round(record["wall_seconds"] - prev, 1)
+        progress["checkpoints"].append(record)
+        (output / "first-clear-progress.json").write_text(json.dumps(progress, indent=2))
+        print(f"[ckpt] {full}: {record['bytes']} bytes, sha256 "
+              f"{record['sha256'][:12]} -> {capture_dir / record['file']}",
+              flush=True)
+        write_checkpoint_manifest(capture_dir, progress, output,
+                                  ["python3", "scripts/playthrough_frlg.py"] +
+                                  _checkpoint_argv(args), segment)
 
     status, error, failed_at = "pass", None, None
     try:
-        for mid, _ in MILESTONES:
+        for mid in segment:
             failed_at = mid
-            {"m01_boot": m01_boot_milestone,
-             "m02_starter": m02_starter,
-             "m03_to_viridian": m03_to_viridian,
-             "m04_parcel": m04_parcel,
-             "m05_dex": m05_dex,
-             "m06_forest": m06_forest,
-             "m07_boulder": m07_boulder,
-             "m08_route3": m08_route3,
-             "m09_cerulean": m09_cerulean,
-             "m11_rival": m11_rival,
-             "m10_cascade": m10_cascade,
-             "m12_bill_ticket": m12_bill_ticket,
-             "m13_captain_hm01": m13_captain_hm01,
-             "m14_thunder_badge": m14_thunder_badge,
-             "m15_rock_tunnel": m15_rock_tunnel,
-             "m16_rainbow_badge": m16_rainbow_badge}[mid](g, ev)
+            MILESTONE_FNS[mid](g, ev)
             failed_at = None
     except Exception as e:
         status = "fail"
@@ -4084,16 +4399,36 @@ def main():
     if status == "pass" and trace.exists():
         trace.unlink()
         print("(the protocol trace was dropped: the run passed)", flush=True)
+    if capture_dir is not None:
+        write_checkpoint_manifest(capture_dir, progress, output,
+                                  ["python3", "scripts/playthrough_frlg.py"] +
+                                  _checkpoint_argv(args), segment)
     progress["milestones_reached"] = len(progress["milestones"])
-    progress["milestones_total"] = len(MILESTONES)
+    progress["milestones_total"] = len(segment)
     (output / "first-clear-report.json").write_text(json.dumps(progress, indent=2))
-    print(json.dumps({"status": status, "error": error,
-                      "reached": [m["id"] for m in progress["milestones"]],
-                      "milestones_total": len(MILESTONES),
-                      "battles": g.battles,
-                      "whiteouts": g.whiteouts,
-                      "wall_seconds": progress["wall_seconds"]}))
+    summary = {"status": status, "error": error,
+               "reached": [m["id"] for m in progress["milestones"]],
+               "milestones_total": len(segment),
+               "battles": g.battles,
+               "whiteouts": g.whiteouts,
+               "wall_seconds": progress["wall_seconds"]}
+    if "segment" in progress:
+        summary["segment"] = progress["segment"]
+    print(json.dumps(summary))
     return int(status != "pass")
+
+
+def _checkpoint_argv(args):
+    """The capture's own arguments, for the manifest's `command` line."""
+    argv = []
+    if args.checkpoints is not None:
+        argv += ["--checkpoints", str(args.checkpoints)]
+    if args.frm not in (None, START_MARKER):
+        argv += ["--from", args.frm]
+    if args.until is not None:
+        argv += ["--until", args.until]
+    argv += ["--output", str(args.output or "(tempdir)")]
+    return argv
 
 
 if __name__ == "__main__":
