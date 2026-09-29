@@ -2043,6 +2043,160 @@ impl ShakeMon {
     }
 }
 
+/// `AnimTask_Splash` (src/battle_anim_effects_2.c:2161-2232): MUD_SPORT's hop.
+/// The script passes `[animBattler, hops]`; a zero hop count destroys the task
+/// inside its own init, so nothing is ever queued.
+///
+/// One hop is four chunks of `sSplashEffectAffineAnimCmds` (:525-531, three
+/// `AFFINEANIMCMD_FRAME`s of eight frames each) whose `RunAffineAnimFromTaskData`
+/// calls — and the y2 writes in between — run the mon's own sprite through
+/// `+3, +6, … +24` (case 0, eight frames), a flat `+24` (case 1, eight), a
+/// twelve-write `-2` walk back down (case 2, thirteen frames — the last one is
+/// the bare case switch), and finally the affine table's own `END` (case 3,
+/// nine frames), which zeroes y2 (`RunAffineAnimFromTaskData`,
+/// src/battle_anim_mons.c:1741-1746) and either re-prepares the animation for
+/// the next hop or destroys the task.  Thirty-eight frames a hop, so MUD_SPORT's
+/// six hops are 228.
+///
+/// `y2` is the very field the `ShakeMon` family writes, so the hop rides the
+/// port's shared per-sprite offset — the renderer adds it to the battler's
+/// sprite like the ROM's OAM build does.  One term of the ROM's y2 is *not*
+/// modelled: cases 0, 1 and 3 call `RunAffineAnimFromTaskData`, whose
+/// `SetBattlerSpriteYOffsetFromYScale` (src/battle_anim_mons.c:1218-1228) *sets*
+/// y2 from the affine scale before the `+=` lands on top of it — so the ROM's
+/// series is the hop's value plus a compensation of a few pixels (M1020's
+/// probe of the real ROM: the attacker's y2 walks `3 7 10 13 17 20 23 26 | 26
+/// 25 24 24 23 22 21 19 | 17 … -5 | -5 … 0` over the 38-frame cycle).  The port
+/// does not scale a battler's picture at all, so that compensation reads as 0
+/// and the port's series is the hop alone: within 5 px of the ROM's everywhere.
+struct SplashMon {
+    /// The sprite the hop moves — `GetAnimBattlerSpriteId(args[0])`.  `None`
+    /// is the ROM's SPRITE_NONE (a partner id in a single battle), where the
+    /// ROM writes `gSprites[255]`'s y2; the port drops the write and keeps the
+    /// task's own 228-frame life.
+    slot: Option<usize>,
+    /// data[2]: hops left.
+    hops: i32,
+    /// data[1]: which chunk of the hop the body is in (0..3).
+    case: i32,
+    /// data[3]: the eight-frame counter cases 0 and 1 bump.
+    tick: i32,
+    /// data[4]: the value cases 0 and 1 add and case 2 walks down by two.
+    vel: i32,
+    /// The affine runner's own cursor: `sSplashEffectAffineAnimCmds` has three
+    /// eight-frame commands, and its `END` is the cursor at 3.
+    aff_cmd: usize,
+    aff_frame: i32,
+    /// `DestroyAnimVisualTask` already fired (the last hop's `END`).
+    out: bool,
+}
+
+impl SplashMon {
+    /// The init (`gBattleAnimArgs[1] != 0` branch): data[0..4] and
+    /// `PrepareAffineAnimInTaskData`, whose scale the port only needs as its
+    /// frame count.
+    fn new(slot: Option<usize>, hops: i32) -> SplashMon {
+        SplashMon {
+            slot,
+            hops,
+            case: 0,
+            tick: 0,
+            vel: 0,
+            aff_cmd: 0,
+            aff_frame: 0,
+            out: false,
+        }
+    }
+
+    /// `RunAffineAnimFromTaskData`'s cursor for this table: eight calls a
+    /// command, then the `END`.  Returns true on the call that *is* the END
+    /// (the decomp's `FALSE` return).
+    fn run_affine(&mut self) -> bool {
+        if self.aff_cmd == 3 {
+            return true;
+        }
+        self.aff_frame += 1;
+        if self.aff_frame >= 8 {
+            self.aff_frame = 0;
+            self.aff_cmd += 1;
+        }
+        false
+    }
+
+    /// One `AnimTask_Splash_Step`; false once the task destroyed itself.
+    fn step(&mut self, shakes: &mut [[i32; 2]; 2]) -> bool {
+        if self.out {
+            return false;
+        }
+        let write = |shakes: &mut [[i32; 2]; 2], slot: Option<usize>, y: i32| {
+            if let Some(slot) = slot {
+                shakes[slot][1] = y;
+            }
+        };
+        match self.case {
+            0 | 1 => {
+                self.run_affine();
+                let y = if self.case == 0 {
+                    self.vel += 3;
+                    self.vel
+                } else {
+                    self.vel
+                };
+                write(shakes, self.slot, y);
+                self.tick += 1;
+                if self.tick > 7 {
+                    self.tick = 0;
+                    self.case += 1;
+                }
+            }
+            2 => {
+                if self.vel != 0 {
+                    if let Some(slot) = self.slot {
+                        shakes[slot][1] -= 2;
+                    }
+                    self.vel -= 2;
+                } else {
+                    self.case = 3;
+                }
+            }
+            _ => {
+                // Case 3 runs the affine animation, which *sets* y2 from the
+                // scale — the unmodelled compensation reads as 0 here.
+                write(shakes, self.slot, 0);
+                if self.run_affine() {
+                    self.hops -= 1;
+                    if self.hops == 0 {
+                        self.out = true;
+                        return false;
+                    }
+                    self.aff_cmd = 0;
+                    self.aff_frame = 0;
+                    self.case = 0;
+                }
+            }
+        }
+        true
+    }
+
+    /// The frames the task is alive: `hops` × the 38 calls above.
+    fn lifetime(&self) -> u32 {
+        (self.hops.max(0) as u32) * 38
+    }
+}
+
+/// `AnimTask_SmokescreenImpact` (src/battle_anim_effects_3.c:1199-1207) calls
+/// `SmokescreenImpact` (src/battle_anim_smokescreen.c:131-197): four
+/// sixteen-by-sixteen quadrants at `(x ± 16, y ± 16)` around the target's
+/// centre +8/+8, each playing the template's three four-frame steps and
+/// destroying itself from its own callback once `sprite->animEnded` — thirteen
+/// callbacks, the last one being the observation — under an invisible
+/// bookkeeping sprite that frees the sheet and then goes too.  None of the five
+/// is in `gAnimVisualTaskCount` (`CreateInvisibleSpriteWithCallback` and
+/// `CreateSprite` both skip it), and `TAG_SMOKESCREEN`'s sheet is loaded on
+/// demand from outside `gBattleAnimPicTable`, so the port has no tiles for the
+/// quadrants: M1020 left them unborn (four placeholder motes for thirteen
+/// frames measured +152 px of the move's diff) — see the task's dispatch arm.
+///
 /// `BattleAnimHelper_SetSpriteSquashParams` / `RunSpriteSquash`
 /// (src/battle_anim_mons.c:1831-1866): the sprite's x/y scale ramps linearly
 /// from (x, y) to (x_end, y_end) over `duration` frames — the last frame
@@ -2414,6 +2568,8 @@ impl HorizontalShake {
 /// fallback default; `ColorCycle` drives the fade singleton per cycle.
 enum TaskMachine {
     Shake(ShakeMon),
+    /// `AnimTask_Splash`: the MUD_SPORT hop (see [`SplashMon`]).
+    Splash(SplashMon),
     /// AnimTask_HorizontalShake: the terrain / battler shake (M877).
     HorizontalShake(HorizontalShake),
     /// AnimTask_BlendColorCycle family: the init Begin(0→target) already
@@ -2475,6 +2631,7 @@ impl TaskMachine {
     fn step(&mut self, ctx: &mut AnimCtx) -> bool {
         match self {
             TaskMachine::Shake(shake) => shake.step(ctx.shakes),
+            TaskMachine::Splash(splash) => splash.step(ctx.shakes),
             TaskMachine::HorizontalShake(shake) => shake.step(ctx),
             TaskMachine::EruptionLaunchRocks {
                 state,
@@ -4785,7 +4942,44 @@ impl<'a> MoveAnim<'a> {
         }
 
         self.last_task_default = false;
-        let task = if name == "AnimTask_HorizontalShake" {
+        let task = if name == "AnimTask_Splash" {
+            // `AnimTask_Splash` (see `SplashMon`): `argv` is
+            // `[animBattler, hops]`.  A zero hop count destroys the task inside
+            // its own init.  The body's first call is the creation frame's
+            // `RunTasks` pass — the same "init + the frame's task pass" pair
+            // the shake tasks get, only here the init does not call it itself —
+            // so the port runs that one call here and the pushed task carries
+            // the rest of the hop's 38-frame cycle.
+            if arg(1) == 0 {
+                self.pc += 1;
+                return;
+            }
+            let slot = self.shake_slot(ShakeKind::Mon, arg(0));
+            let mut splash = SplashMon::new(slot, arg(1));
+            let lifetime = splash.lifetime();
+            splash.step(&mut self.shakes);
+            (TaskMachine::Splash(splash), lifetime)
+        } else if name == "AnimTask_SmokescreenImpact" {
+            // `AnimTask_SmokescreenImpact` (src/battle_anim_effects_3.c:
+            // 1199-1207): the init hands `SmokescreenImpact` the target's
+            // centre +8/+8 (four sixteen-by-sixteen quadrants, +/-16 apart,
+            // each playing the template's three four-frame steps) and destroys
+            // the task in the same callback — it never holds a
+            // `waitforvisualfinish`, which is why SMOKESCREEN's script can
+            // `delay 2` straight past it.  Those quadrants are **not** in
+            // `gAnimVisualTaskCount` (the ROM makes them with `CreateSprite`,
+            // not `Cmd_createsprite`), and their sheet is one of the on-demand
+            // compressed ones outside `gBattleAnimPicTable`, so the port's
+            // asset table has no tiles for them: spawning them today would
+            // paint four placeholder motes for thirteen frames (M1020 measured
+            // +152 px on the move) and change nothing else.  They are the
+            // sprite pipeline's follow-up (docs/regression-m1020/notes.md §3.3);
+            // the task's own half — the
+            // count nets to zero where the script spawns it — is what this arm
+            // restores.
+            self.pc += 1;
+            return;
+        } else if name == "AnimTask_HorizontalShake" {
             // AnimTask_HorizontalShake (battle_anim_ground.c:555-640): the
             // target is args[0] — 5 the terrain, 4 every visible battler, 0-3
             // one battler — and the amplitude is args[1] + 3 pixels, or
@@ -6436,6 +6630,101 @@ mod tests {
         }
         assert_eq!(written, vec![-2, 2, 2, -2, -2, 0]);
         assert_eq!(drawn, vec![0, -2, 2, 2, -2, -2]);
+    }
+
+    /// `AnimTask_Splash` (MUD_SPORT): one hop is 38 body calls — eight frames
+    /// of `+3` steps to 24, eight flat at 24, the thirteen-frame case 2 (twelve
+    /// `-2` writes and the bare switch) and case 3's nine, the last of which is
+    /// the affine table's `END` that zeroes y2.  The port writes the decomp's
+    /// own arithmetic into the sprite-offset field (`live_mon_shake`), which is
+    /// why the hop rides the renderer like a shake does.
+    #[test]
+    fn anim_task_splash_walks_mud_sports_y2() {
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_Splash",2,0,2],
+                     ["waitforvisualfinish"],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut dy = Vec::new();
+        let mut guard = 0;
+        while !a.is_done() && guard < 400 {
+            a.tick();
+            // The attacker is the player here: the 4th component.
+            dy.push(a.live_mon_shake().3);
+            guard += 1;
+        }
+        let mut hop: Vec<i32> = (1..=8).map(|k| 3 * k).collect(); // 3 … 24
+        hop.extend(std::iter::repeat(24).take(8)); // the flat case 1
+        hop.extend((1..=12).map(|k| 24 - 2 * k)); // 22 … 0
+        hop.push(0); // case 2's switch frame writes nothing
+        hop.extend(std::iter::repeat(0).take(9)); // case 3, END on the last
+        assert_eq!(hop.len(), 38);
+        assert_eq!(&dy[..38], &hop[..], "the first hop");
+        assert_eq!(&dy[38..76], &hop[..], "the second hop repeats it");
+        assert_eq!(dy.len(), 76, "two hops and the script is out");
+        assert_eq!(a.frame, 76, "38 calls a hop, created on the first frame");
+    }
+
+    /// `AnimTask_Splash` with a hop count of 0 destroys itself inside its own
+    /// init, and the hop count is what bounds the task: six hops (MUD_SPORT's
+    /// own call) is 228 frames of the script held open by `end`.
+    #[test]
+    fn anim_task_splash_ends_after_the_last_hop() {
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_Splash",2,0,6],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut guard = 0;
+        while !a.is_done() && guard < 400 {
+            a.tick();
+            guard += 1;
+        }
+        assert_eq!(a.frame, 228, "6 hops x 38 frames");
+        assert_eq!(a.live_mon_shake().3, 0, "the last END clears y2");
+        assert!(a.visual_tasks.is_empty(), "and the task is gone");
+
+        let d = db(r#"{"E":[["createvisualtask","AnimTask_Splash",2,0,0],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        a.tick();
+        assert!(a.visual_tasks.is_empty(), "0 hops queues nothing at all");
+        assert_eq!(a.live_mon_shake().3, 0, "and never moves the mon");
+    }
+
+    /// `AnimTask_SmokescreenImpact`: the init spawns the four-quadrant puff on
+    /// the target and destroys the task on the spot, so it never holds a
+    /// `waitforvisualfinish` — the ROM's `gAnimVisualTaskCount` nets to zero on
+    /// the frame the script creates it (which is what the port's task list has
+    /// to show).  The quadrants themselves are *not* in that count either (the
+    /// ROM makes them with `CreateSprite`) and their sheet is outside the
+    /// port's asset table, so the arm spawns nothing yet: the notes carry the
+    /// measurement of what the placeholder pixels would cost.
+    #[test]
+    fn anim_task_smokescreen_impact_leaves_the_count_alone() {
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_SmokescreenImpact",2],
+                     ["delay",20],["end"]]}"#,
+        );
+        // The target is the player, so the puff lands on the player's mon.
+        let mut a = MoveAnim::new(&d, "TEST", false, true, 0).unwrap();
+        a.tick();
+        assert!(
+            a.visual_tasks.is_empty(),
+            "the task destroys itself where it spawned"
+        );
+        assert!(
+            !a.counted_sprite_alive(),
+            "and the quadrants are not in gAnimVisualTaskCount"
+        );
+        assert!(
+            !a.sprites()
+                .iter()
+                .any(|s| s.template.contains("SmokescreenImpact")),
+            "the unrenderable sheet's quadrants are not spawned"
+        );
+        for _ in 0..20 {
+            a.tick();
+            assert!(a.visual_tasks.is_empty());
+        }
     }
 
     #[test]
