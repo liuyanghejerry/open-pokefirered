@@ -6571,6 +6571,84 @@ mod tests {
         assert_eq!(drawn, vec![0, -2, -2, 2, 2, -2, -2, 2, 2]);
     }
 
+    /// M1021: the same field's **vertical** half, frame for frame.  The tasks
+    /// write `y2` beside `x2` with the same arithmetic, so an `amp_y`-only
+    /// `ShakeMon` — ABSORB, HYDRO PUMP and DRAGON CLAW all pass `amp_x = 0`
+    /// with a non-zero `amp_y` (e.g. `AnimTask_ShakeMon, 5, ANIM_TARGET, 0, 5,
+    /// 5, 1`, data/battle_anim_scripts.s:5820) — walks the x series above on
+    /// the other axis, and the screen takes it one frame late exactly like x.
+    /// That pair of series is what `battle.rs`'s draw reads for both axes.
+    #[test]
+    fn shake_mon_amp_y_walks_the_same_half_wave_one_frame_late() {
+        // (target, amp_x=0, amp_y=3, repeats=6, interval=1)
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_ShakeMon",5,1,0,3,6,1],["waitforvisualfinish"],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let (mut written, mut drawn, mut xs) = (Vec::new(), Vec::new(), Vec::new());
+        let mut guard = 0;
+        while !a.is_done() && guard < 300 {
+            a.tick();
+            written.push(a.live_mon_shake().1);
+            drawn.push(a.mon_shake().1);
+            xs.push(a.live_mon_shake().0);
+            guard += 1;
+        }
+        assert_eq!(written, vec![0, 0, 3, 3, 0, 0, 3, 3, 0, 0, 0]);
+        assert_eq!(drawn, vec![0, 0, 0, 3, 3, 0, 0, 3, 3, 0, 0]);
+        assert!(xs.iter().all(|&x| x == 0), "an amp_x of 0 never moves x");
+        assert_eq!(a.frame, 11, "the task's own life bounds the animation");
+
+        // `ShakeMonInPlace` walks ±2·amp around what the sprite already carries
+        // on both axes too (the x series here is the one the test above pins).
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_ShakeMonInPlace",5,1,0,2,4,1],["waitforvisualfinish"],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let (mut written, mut drawn) = (Vec::new(), Vec::new());
+        let mut guard = 0;
+        while !a.is_done() && guard < 300 {
+            a.tick();
+            written.push(a.live_mon_shake().1);
+            drawn.push(a.mon_shake().1);
+            guard += 1;
+        }
+        assert_eq!(written, vec![-2, 2, 2, -2, -2, 0]);
+        assert_eq!(drawn, vec![0, -2, 2, 2, -2, -2]);
+    }
+
+    /// `AnimTask_ShakeMon2`'s full square wave on both axes at once: with
+    /// `amp_x == amp_y` the two axes carry the *same* number on every frame,
+    /// live and drawn alike — the renderer's "y rides x's channel, lag
+    /// included" rule, at the task level (M1021).
+    #[test]
+    fn shake_mon2_amp_y_mirrors_x_frame_for_frame() {
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_ShakeMon2",5,1,2,2,5,1],["waitforvisualfinish"],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut frames = 0;
+        let mut prev_live = (0, 0, 0, 0);
+        let mut guard = 0;
+        while !a.is_done() && guard < 300 {
+            a.tick();
+            let live = a.live_mon_shake();
+            assert_eq!(live.0, live.1, "the write hits both axes on one frame");
+            let drawn = a.mon_shake();
+            assert_eq!(drawn.0, drawn.1, "…and the screen takes them together");
+            assert_eq!(
+                (drawn.0, drawn.1),
+                (prev_live.0, prev_live.1),
+                "…one frame after the write, on both"
+            );
+            prev_live = live;
+            frames += 1;
+            guard += 1;
+        }
+        assert_eq!(frames, 9, "five repeats, one write a frame, plus the clear");
+        assert_eq!(a.live_mon_shake(), (0, 0, 0, 0), "cleared on the last write");
+    }
+
     /// Two shake tasks on the same sprite write *one* field, like the ROM's
     /// `gSprites[].x2`: a `ShakeMon2` pair cancels itself (each flip reads the
     /// value the other just wrote) while the half wave's two tasks agree.

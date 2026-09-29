@@ -16359,7 +16359,11 @@ for is_player in [true, false] {
         let (enemy_ox, enemy_oy) = firered_data::battle_bg::enemy_pic_origin(&self.enemy.species);
         let (player_ox, player_oy) = firered_data::battle_bg::player_pic_origin(&self.player.species);
         // Ground shadow: the ROM's 32x8 sprite centred on (COORD_X, COORD_Y+29),
-        // shown only for species that float (gEnemyMonElevation != 0).
+        // shown only for species that float (gEnemyMonElevation != 0).  It
+        // rides the battler's *horizontal* displacement alone: its callback
+        // copies `x`/`x2` and nothing else (`SpriteCB_EnemyShadow`,
+        // src/battle_gfx_sfx_util.c:907-927) — a `ShakeMon`/emerge y2 moves the
+        // picture while the shadow stays on the ground (M1021).
         let (_, enemy_elevation) = firered_data::battle_bg::mon_coords(&self.enemy.species);
         if portrait.is_none() && mon_scale > 0.0 && enemy_elevation != 0 {
             let shadow = firered_data::battle_bg::enemy_mon_shadow();
@@ -16411,7 +16415,7 @@ for is_player in [true, false] {
                     if px[3] != 0 {
                         fb.set_pixel(
                             (px0 + x + enemy_sprite_x) as u32,
-                            (py0 + y) as u32,
+                            (py0 + y + enemy_sprite_y) as u32,
                             Rgba::new(px[0], px[1], px[2], 255),
                         );
                     }
@@ -16470,7 +16474,7 @@ for is_player in [true, false] {
                         blit_affine_mon(
                             fb,
                             enemy_ox + 32 + enemy_sprite_x,
-                            enemy_oy + 32 + rise,
+                            enemy_oy + 32 + rise + enemy_sprite_y,
                             m,
                             front,
                             paint,
@@ -16481,8 +16485,8 @@ for is_player in [true, false] {
                     None => {
                         let size = ((64.0 * mon_scale) as i32).max(1);
                         let ex = enemy_ox + (64 - size) / 2 + enemy_sprite_x;
-                        let ey =
-                            enemy_oy + (64 - size) + (64.0 * (1.0 - mon_scale)) as i32;
+                        let ey = enemy_oy + (64 - size) + (64.0 * (1.0 - mon_scale)) as i32
+                            + enemy_sprite_y;
                         for y in 0..size {
                             let sy = (y as f32 / mon_scale) as usize;
                             for x in 0..size {
@@ -16639,7 +16643,7 @@ for is_player in [true, false] {
             blit_affine_mon(
                 fb,
                 player_ox + 32 + player_sprite_x,
-                player_oy + 32 + rise + player_bob,
+                player_oy + 32 + rise + player_bob + player_sprite_y,
                 m,
                 back,
                 paint,
@@ -16653,7 +16657,7 @@ for is_player in [true, false] {
                         if px[3] != 0 {
                             fb.set_pixel(
                                 (player_ox + 8 + x + player_sprite_x) as u32,
-                                (player_oy + y + player_bob) as u32,
+                                (player_oy + y + player_bob + player_sprite_y) as u32,
                                 Rgba::new(px[0], px[1], px[2], 255),
                             );
                         }
@@ -36105,6 +36109,113 @@ mod tests {
         let (dx, matched) = placed_at(&f2);
         assert!(matched > 500, "still the sheet ({matched} px)");
         assert_eq!(dx, -6, "and it followed the write back");
+    }
+
+    /// M1021: the mon pictures draw the **vertical** half of the battler
+    /// sprite's own offset too, off the very channel the horizontal half comes
+    /// from — one frame of OAM lag included, like the x above.
+    ///
+    /// ABSORB is the vertical case: its script's `ShakeMon` names the target
+    /// with `amp_x = 0, amp_y = 5` (data/battle_anim_scripts.s:5820), so only
+    /// `y2` can move the foe's picture — and every x this test reads is the
+    /// zero the same frame carries.
+    #[test]
+    fn the_foe_sprite_rides_the_vertical_shake_one_frame_late() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 12, &["ABSORB"])];
+        let mut b = Battle::new(&d, party, "SQUIRTLE", 5, 3);
+        b.phase = BattlePhase::Menu;
+        b.sendout_t = None;
+        assert!(b.start_move_anim("ABSORB", true, None), "the script exists");
+        let art = firered_data::icons::IconDb::shared()
+            .front_for(&b.enemy.species, b.enemy.personality)
+            .expect("SQUIRTLE has a front sheet");
+        let (mx, my) = firered_data::battle_bg::enemy_pic_origin(&b.enemy.species);
+        // Where the sheet's own pixels really are: the x comes from the
+        // frame's own offset (1:1 resample, `mon_scale` 1), the y run is the
+        // one under test (and absorbs a clipped top row).
+        let placed_dy = |f: &FrameBuffer, dx: i32| {
+            let mut best = (0i32, 0usize);
+            for dy in -10..=10i32 {
+                let mut n = 0;
+                for y in 0..64i32 {
+                    for x in 0..64i32 {
+                        let i = ((y * 64 + x) * 4) as usize;
+                        if art[i + 3] == 0 {
+                            continue;
+                        }
+                        let sx = mx + x + dx;
+                        let sy = my + y + dy;
+                        if !(0..SCREEN_W as i32).contains(&sx)
+                            || !(0..SCREEN_H as i32).contains(&sy)
+                        {
+                            continue;
+                        }
+                        let o = ((sy * SCREEN_W as i32 + sx) * 4) as usize;
+                        if f.data[o..o + 3] == art[i..i + 3] {
+                            n += 1;
+                        }
+                    }
+                }
+                if n > best.1 {
+                    best = (dy, n);
+                }
+            }
+            best
+        };
+        let mut fb = || {
+            FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0))
+        };
+        let mut idle = InputState::new();
+        // The foe is the shake's target here, so `debug_mon_sprite_offsets`'
+        // first pair is the sprite under test.
+        let mut prev_live = (0, 0, 0, 0);
+        // The frame the write lands *before* the screen takes it: the only
+        // place the lag is visible on its own (live y != 0, drawn y == 0), and
+        // the frame the sheet must still be sitting at 0 on.
+        let mut lagging: Option<FrameBuffer> = None;
+        let mut moved: Option<(FrameBuffer, i32, i32)> = None;
+        for _ in 0..80 {
+            let mut f = fb();
+            b.draw(&mut f);
+            let drawn = b.debug_mon_sprite_offsets();
+            let ma = b.move_anim.as_ref().unwrap();
+            assert_eq!(
+                (drawn.0, drawn.1),
+                (ma.mon_shake().0, ma.mon_shake().1),
+                "the offsets the draw uses are the shake layer's *drawn* pair"
+            );
+            // One rule for both axes: what this frame shows is the write of
+            // the frame before it (M1017's OAM lag, M881's Earthquake pair) —
+            // so the vertical half can never run a frame ahead of the
+            // horizontal one.
+            assert_eq!(
+                (drawn.0, drawn.1),
+                (prev_live.0, prev_live.1),
+                "y rides the same one-frame lag as x"
+            );
+            let live = ma.live_mon_shake();
+            if drawn.1 != 0 {
+                moved = Some((f, drawn.0, drawn.1));
+                break;
+            }
+            if live.1 != 0 && lagging.is_none() {
+                lagging = Some(f);
+            }
+            prev_live = live;
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
+        let (f, want_dx, want_dy) = moved.expect("the vertical write reached the screen");
+        let (dy, matched) = placed_dy(&f, want_dx);
+        assert!(matched > 300, "the front sheet is on screen ({matched} px)");
+        assert_eq!(dy, want_dy, "…at the drawn y");
+        let lag = lagging.expect("the write's own frame was seen before the screen took it");
+        let (dy, matched) = placed_dy(&lag, 0);
+        assert!(matched > 300, "still the sheet ({matched} px)");
+        assert_eq!(dy, 0, "the screen is a frame behind the write");
     }
 
     /// M379: the battle background is the terrain screen composed from the
