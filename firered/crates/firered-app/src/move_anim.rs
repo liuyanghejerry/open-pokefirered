@@ -2682,6 +2682,274 @@ impl HorizontalShake {
     }
 }
 
+/// `AnimTask_ShakeBattleTerrain` (src/battle_anim_normal.c:863-905): the
+/// *terrain-only* shake — ROCK_TOMB, BLAST_BURN and HYPER_VOICE use it where
+/// Earthquake/Fissure/Magnitude use `AnimTask_HorizontalShake`'s terrain mode.
+/// The script passes `[xOffset, yOffset, numShakes, shakeDelay]`; the task
+/// writes the two offsets straight into `gBattle_BG3_X`/`gBattle_BG3_Y` (the
+/// registers the BG3 layer scrolls by, so they are up the frame they are
+/// written — unlike the battlers' `x2`/`y2`), then toggles them once every
+/// `shakeDelay + 1` calls:
+///
+/// * `X` alternates between `+xOffset` (where the init left it) and
+///   `-xOffset`;
+/// * `Y` alternates between `+yOffset` and `0` — it starts *at* `+yOffset`, so
+///   the terrain can only ever be pushed *down* from where it was;
+/// * the toggle that takes `numShakes` to zero puts both back to 0 and destroys
+///   the task, so the screen is back where the move found it.
+///
+/// The init ends with its own `gTasks[taskId].func(taskId)` call, so the
+/// creation frame spends two body calls (the same "init + the frame's task
+/// pass" pair `AnimTask_ShakeMon` gets): the first only walks `tTimer` down
+/// from `shakeDelay`, the second is the opening toggle.
+///
+/// The vertical half has no renderer: the port's terrain assets are 272×160
+/// (horizontal margin only, `assets/battle_terrain/index.json`), so `gBattle_BG3_Y`
+/// would need rows the tilemap conversion dropped — the same "the ROM's `y` has
+/// nowhere to go" gap M1020 §3.1 measured on the battler picture. The number is
+/// kept and pinned by the tests so the vertical shake's phase is at least
+/// readable; [`MoveAnim::terrain_y`] is the probe.
+#[derive(Clone, Copy, Debug)]
+struct ShakeBattleTerrain {
+    /// `tXOffset` / `tYOffset`.
+    x_offset: i32,
+    y_offset: i32,
+    /// `tNumShakes`: toggles left, counted down by the writes.
+    num_shakes: i32,
+    /// `tTimer`: frames of quiet before the next toggle.
+    timer: i32,
+    /// `tShakeDelay`: what `tTimer` is reloaded with.
+    shake_delay: i32,
+    /// `gBattle_BG3_X` / `gBattle_BG3_Y` as this task left them.
+    bg3_x: i32,
+    bg3_y: i32,
+}
+
+impl ShakeBattleTerrain {
+    /// The init: the four arguments and the two opening register writes, then
+    /// the decomp's own `func(taskId)` call — which, unlike
+    /// `AnimTask_HorizontalShake`'s init, this one *has*, so the creation frame
+    /// runs the body twice (`cmd_createvisualtask` runs the second).
+    fn new(args: &[i32]) -> ShakeBattleTerrain {
+        let g = |i: usize| args.get(i).copied().unwrap_or(0);
+        let mut t = ShakeBattleTerrain {
+            x_offset: g(0),
+            y_offset: g(1),
+            num_shakes: g(2),
+            timer: g(3),
+            shake_delay: g(3),
+            bg3_x: g(0),
+            bg3_y: g(1),
+        };
+        t.step();
+        t
+    }
+
+    /// One `AnimTask_ShakeBattleTerrain_Step`; false once it destroyed itself.
+    fn step(&mut self) -> bool {
+        if self.timer != 0 {
+            self.timer -= 1;
+            return true;
+        }
+        self.bg3_x = if self.bg3_x == self.x_offset {
+            -self.x_offset
+        } else {
+            self.x_offset
+        };
+        self.bg3_y = if self.bg3_y == -self.y_offset {
+            0
+        } else {
+            -self.y_offset
+        };
+        self.timer = self.shake_delay;
+        self.num_shakes -= 1;
+        if self.num_shakes == 0 {
+            self.bg3_x = 0;
+            self.bg3_y = 0;
+            return false;
+        }
+        true
+    }
+
+    /// The frames the task is still on `gVisualTasks` after its creation
+    /// frame: `shakeDelay + 1` calls a shake, the creation frame spending two
+    /// of the first one's.
+    fn lifetime(&self) -> u32 {
+        (self.num_shakes.max(1) as u32 - 1) * (self.shake_delay.max(0) as u32 + 1)
+    }
+}
+
+/// `AnimTask_RotateMonToSideAndRestore` (src/battle_anim_mon_movement.c:812-860):
+/// PECK's "tilt the mon, then put it back".  The script passes
+/// `[frames, rotation, animBattler, mode]`; the init prepares the battler's
+/// sprite for rot/scale (`PrepareBattlerSpriteForRotScale`, which is where the
+/// sprite borrows the healthbox's OAM matrix) and sets `data[4]` to the
+/// per-frame rotation, mirrored when the named battler is not on the player's
+/// side.  `data[7]` is hard-wired to 1 here (the decomp sets it after the
+/// mirror, so both `data[3]` and `data[4]` come out negated either way).
+///
+/// The body adds `data[4]` to the rotation every call, hands it to
+/// `SetSpriteRotScale(sprite, 0x100, 0x100, rot)` and then writes the
+/// compensation `SetBattlerSpriteYOffsetFromRotation` (src/battle_anim_mons.c:
+/// 1233-1242) puts on the sprite: `y2 = |matrix.c| >> 3`, and `matrix.c` is
+/// `-(scale * sin(rot)) >> 8` with the scale at 0x100 — so `y2` is the 8.8 sine
+/// of `data[3]` over eight.  Each leg runs `args[0]` calls; the first (mode 2)
+/// leg flips the step and hands over to the unwinding leg (mode 1), whose last
+/// call resets the sprite's rot/scale and destroys the task.  PECK's own
+/// arguments (`3, -768, ANIM_TARGET, 2`) walk the rotation `-768 -1536 -2304
+/// -1536 -768` and back to 0 — the ROM probe of M1027 read exactly that off
+/// PECK's target sprite: `y2 = 2 4 7 4 2` over five frames, then 0.
+///
+/// The port draws no rotation on a battler's picture (the pose is a plain
+/// blit, `battle.rs`), so the rotation itself lives here for the probe and the
+/// tests, and the `y2` half rides the shared per-sprite offset the battler's
+/// picture already has — where the renderer drops its vertical component
+/// (M1020 §3.1).  The frame accounting is exact either way: this is what bounds
+/// PECK's `waitforvisualfinish`.
+#[derive(Clone, Copy, Debug)]
+struct RotateMonToSide {
+    /// `data[5]`: the sprite `GetAnimBattlerSpriteId(args[2])` resolved.
+    slot: Option<usize>,
+    /// `data[1]`: calls this leg has run.
+    frame: i32,
+    /// `data[2]`: calls a leg lasts (`args[0]`).
+    frames: i32,
+    /// `data[3]`: the rotation (`SetSpriteRotScale`'s own unit, 1/65536 turn).
+    rotation: i32,
+    /// `data[4]`: added to the rotation every call.
+    step: i32,
+    /// `data[6]`: 2 on the winding leg, 1 on the unwinding one.
+    mode: i32,
+    out: bool,
+}
+
+impl RotateMonToSide {
+    /// The init (`AnimTask_RotateMonToSideAndRestore`): `args` is the script's
+    /// operand list `[frames, rotation, animBattler, mode]`, `side_is_player`
+    /// the named battler's own `GetBattlerSide(...) == B_SIDE_PLAYER`.
+    fn new(args: &[i32], slot: Option<usize>, side_is_player: bool) -> RotateMonToSide {
+        let g = |i: usize| args.get(i).copied().unwrap_or(0);
+        let mut rotation = g(1);
+        if !side_is_player {
+            rotation = -rotation;
+        }
+        let mode = g(3);
+        // `data[3] = args[3] != 1 ? 0 : args[0] * args[1]`, then the
+        // unconditional negation `data[7] == 1` asks for.
+        let start = if mode != 1 { 0 } else { g(0) * rotation };
+        RotateMonToSide {
+            slot,
+            frame: 0,
+            frames: g(0),
+            rotation: -start,
+            step: -rotation,
+            mode,
+            out: false,
+        }
+    }
+
+    /// `SetBattlerSpriteYOffsetFromRotation`: `|c| >> 3` with
+    /// `c = -(0x100 * sin(rotation)) >> 8`.
+    fn y_offset(&self) -> i32 {
+        firered_data::trig::sin_scaled((self.rotation >> 8) as u8, 0x100).abs() >> 3
+    }
+
+    /// One `AnimTask_RotateMonSpriteToSide_Step`; false once the task
+    /// destroyed itself.
+    fn step(&mut self, shakes: &mut [[i32; 2]; 2]) -> bool {
+        if self.out {
+            return false;
+        }
+        self.rotation += self.step;
+        let y = self.y_offset();
+        if let Some(slot) = self.slot {
+            shakes[slot][1] = y;
+        }
+        self.frame += 1;
+        if self.frame >= self.frames {
+            match self.mode {
+                1 | 0 => {
+                    if self.mode == 1 {
+                        self.rotation = 0;
+                        if let Some(slot) = self.slot {
+                            shakes[slot][1] = 0;
+                        }
+                    }
+                    self.out = true;
+                    return false;
+                }
+                _ => {
+                    self.frame = 0;
+                    self.step = -self.step;
+                    self.mode = 1;
+                }
+            }
+        }
+        true
+    }
+
+    /// The frames the task is still on `gVisualTasks` after its creation
+    /// frame: one call a frame, `2 * args[0]` calls in all for mode 2.
+    fn lifetime(&self) -> u32 {
+        (self.frames.max(0) as u32) * if self.mode == 2 { 2 } else { 1 }
+    }
+}
+
+/// `AnimTask_ElectricBolt` (src/battle_anim_electric.c:662-744): the vertical
+/// bolt THUNDER_SHOCK / THUNDER_WAVE / THUNDERBOLT drop on the target.  The
+/// script passes `[xOffset, yOffset, tall]`; the init parks `data[0]`/`data[1]`
+/// on the *target's* centre plus those offsets (`tall` only picks the segment
+/// sprite's tile offset) and the body then runs `data[10]` from 0 to 10, one
+/// call a frame:
+///
+/// * every even `data[10]` (0, 2, 4, 6, 8) makes one `sElectricBoltSegment…`
+///   sprite at `y + 16 * (data[10] / 2 + 1)` — five of them stacked down the
+///   sprite — and runs the sprite's own callback once;
+/// * `data[10] == 10` destroys the task without making one.
+///
+/// Those segments do **not** count towards `gAnimVisualTaskCount` (the ROM
+/// makes them with `CreateSprite`, not `Cmd_createsprite`), so they neither
+/// hold `waitforvisualfinish` nor add to the task's own eleven calls — and the
+/// port's asset table has no sheet for them (`sElectricBoltSegmentSpriteTemplate`
+/// is a file-static template outside `gBattleAnimPicTable`, tag
+/// `ANIM_TAG_SPARK`; M1020 §3.3 measured what spawning an un-tabled template
+/// costs in placeholder pixels).  So this arm restores the task's own account —
+/// eleven frames a bolt instead of the declared fallback's twenty-five — and
+/// leaves the five segments to the sprite pipeline.
+#[derive(Clone, Copy, Debug)]
+struct ElectricBolt {
+    /// `data[10]`: the state the body switches on, and its own call counter.
+    state: i32,
+    out: bool,
+}
+
+impl ElectricBolt {
+    fn new(_args: &[i32]) -> ElectricBolt {
+        // The init's three writes (`data[0]`, `data[1]` and `data[2]`) are all
+        // on the un-spawned half: the segment's own position and tile offset.
+        ElectricBolt { state: 0, out: false }
+    }
+
+    /// One `AnimTask_ElectricBolt_Step`; false on the `data[10] == 10` call.
+    fn step(&mut self) -> bool {
+        if self.out {
+            return false;
+        }
+        if self.state == 10 {
+            self.out = true;
+            return false;
+        }
+        self.state += 1;
+        true
+    }
+
+    /// The frames the task is still on `gVisualTasks` after its creation
+    /// frame: `data[10]` walks 0..10, so eleven calls in all.
+    fn lifetime(&self) -> u32 {
+        10
+    }
+}
+
 /// life is known at spawn (BlendBattleAnimPal, ScaleMonAndRestore, SwayMon,
 /// RotateMonSpriteToSide, BlendMonInAndOut) plus the
 /// fallback default; `ColorCycle` drives the fade singleton per cycle.
@@ -2694,6 +2962,15 @@ enum TaskMachine {
     Elliptical(Elliptical),
     /// AnimTask_HorizontalShake: the terrain / battler shake (M877).
     HorizontalShake(HorizontalShake),
+    /// `AnimTask_ShakeBattleTerrain`: ROCK_TOMB/BLAST_BURN/HYPER_VOICE's
+    /// terrain-only shake (see [`ShakeBattleTerrain`]).
+    ShakeBattleTerrain(ShakeBattleTerrain),
+    /// `AnimTask_RotateMonToSideAndRestore`: PECK's tilt (see
+    /// [`RotateMonToSide`]).
+    RotateMonToSide(RotateMonToSide),
+    /// `AnimTask_ElectricBolt`: THUNDER_SHOCK/THUNDER_WAVE/THUNDER_BOLT's
+    /// falling bolt (see [`ElectricBolt`]).
+    ElectricBolt(ElectricBolt),
     /// AnimTask_BlendColorCycle family: the init Begin(0→target) already
     /// ran; `cycles_left` loop begins alternate initial/target, the last
     /// one targeting 0 (tNumBlends == 1).
@@ -2756,6 +3033,9 @@ impl TaskMachine {
             TaskMachine::Splash(splash) => splash.step(ctx.shakes),
             TaskMachine::Elliptical(ellipse) => ellipse.step(ctx.shakes),
             TaskMachine::HorizontalShake(shake) => shake.step(ctx),
+            TaskMachine::ShakeBattleTerrain(shake) => shake.step(),
+            TaskMachine::RotateMonToSide(rot) => rot.step(ctx.shakes),
+            TaskMachine::ElectricBolt(bolt) => bolt.step(),
             TaskMachine::EruptionLaunchRocks {
                 state,
                 t1,
@@ -3185,16 +3465,59 @@ impl<'a> MoveAnim<'a> {
     /// pixels the field is shifted by — on the frame it is written: the ROM's
     /// own frames show this half leading the battlers' `x2` by one (see
     /// [`MoveAnim::drawn_mon_sprite_offsets`] for that lag).
+    ///
+    /// `AnimTask_ShakeBattleTerrain` writes the same global (`±xOffset`), so
+    /// whichever of the two tasks is on the list last is what the field
+    /// scrolls by — the ROM's single global, one writer at a time.
     pub fn terrain_x(&self) -> i32 {
         let mut x = 0;
         for t in &self.visual_tasks {
-            if let TaskMachine::HorizontalShake(shake) = &t.machine {
-                if shake.kind == HShakeKind::Terrain {
-                    x = shake.bg3_x;
+            match &t.machine {
+                TaskMachine::HorizontalShake(shake) => {
+                    if shake.kind == HShakeKind::Terrain {
+                        x = shake.bg3_x;
+                    }
                 }
+                TaskMachine::ShakeBattleTerrain(shake) => x = shake.bg3_x,
+                _ => {}
             }
         }
         x
+    }
+
+    /// The battle terrain's vertical scroll (`gBattle_BG3_Y`) as
+    /// `AnimTask_ShakeBattleTerrain` left it — ROCK_TOMB, BLAST_BURN and
+    /// HYPER_VOICE's half of the shake, which alternates between `+yOffset`
+    /// and 0.  **Nothing renders it yet**: the port's terrain assets are
+    /// 272×160 — a margin on either side and none above or below — so a scroll
+    /// this way would need rows the tilemap conversion dropped.  The number is
+    /// kept (and pinned by
+    /// `anim_task_shake_battle_terrain_toggles_and_restores`) so the vertical
+    /// phase is readable for the follow-up that widens the asset.
+    pub fn terrain_y(&self) -> i32 {
+        let mut y = 0;
+        for t in &self.visual_tasks {
+            if let TaskMachine::ShakeBattleTerrain(shake) = &t.machine {
+                y = shake.bg3_y;
+            }
+        }
+        y
+    }
+
+    /// The rotation the live `AnimTask_RotateMonToSideAndRestore` last handed
+    /// to `SetSpriteRotScale`, and the sprite it is on (the port's slot, 0 the
+    /// player's and 1 the enemy's) — `None` once no such task is up.  The ROM
+    /// unit is 1/65536 of a turn.  Nothing renders it (a battler's picture is
+    /// a plain blit in `battle.rs`), so this is the probe PECK's tilt is read
+    /// through, next to the `y2` half the rotation compensation writes.
+    pub fn mon_rotation(&self) -> Option<(usize, i32)> {
+        let mut out = None;
+        for t in &self.visual_tasks {
+            if let TaskMachine::RotateMonToSide(rot) = &t.machine {
+                out = rot.slot.map(|slot| (slot, rot.rotation));
+            }
+        }
+        out
     }
 
     /// Current ShakeMon offsets: (enemy_dx, enemy_dy, player_dx, player_dy)
@@ -5178,6 +5501,61 @@ impl<'a> MoveAnim<'a> {
             let shake = HorizontalShake::new(kind, 0, amplitude, arg(2));
             let lifetime = shake.lifetime();
             (TaskMachine::HorizontalShake(shake), lifetime)
+        } else if name == "AnimTask_ShakeBattleTerrain" {
+            // `AnimTask_ShakeBattleTerrain` (see `ShakeBattleTerrain`):
+            // `argv` is `[xOffset, yOffset, numShakes, shakeDelay]`.  Its init
+            // ends with its own `gTasks[taskId].func(taskId)` call, and the
+            // frame's own task pass runs the task once more — the shake
+            // family's pair, so the creation frame is where the first toggle
+            // lands (`AnimTask_HorizontalShake`'s init has no such call, which
+            // is why its own arm does not step here).
+            let mut terrain = ShakeBattleTerrain::new(&argv);
+            let lifetime = terrain.lifetime();
+            let alive = terrain.step();
+            if !alive {
+                self.pc += 1;
+                return;
+            }
+            (TaskMachine::ShakeBattleTerrain(terrain), lifetime)
+        } else if name == "AnimTask_RotateMonToSideAndRestore" {
+            // `AnimTask_RotateMonToSideAndRestore` (see `RotateMonToSide`):
+            // `argv` is `[frames, rotation, animBattler, mode]`.  Its init does
+            // *not* call the body, but the frame's own task pass runs it (the
+            // freshly created task is already on `gTasks` when `RunTasks`
+            // walks the list), and here that first call is not a no-op — it is
+            // the one that writes the opening rotation — so the port runs it
+            // here.  `data[7]` is hard-wired to 1 by the decomp, so the
+            // compensation is on and both the rotation and its step come out
+            // negated whatever the script passed.
+            let side = arg(2);
+            let slot = self.shake_slot(ShakeKind::Mon, side);
+            let side_is_player = if side == ANIM_ATTACKER {
+                self.attacker_is_player
+            } else {
+                self.target_is_player
+            };
+            let mut rot = RotateMonToSide::new(&argv, slot, side_is_player);
+            let lifetime = rot.lifetime();
+            let alive = rot.step(&mut self.shakes);
+            if !alive {
+                self.pc += 1;
+                return;
+            }
+            (TaskMachine::RotateMonToSide(rot), lifetime)
+        } else if name == "AnimTask_ElectricBolt" {
+            // `AnimTask_ElectricBolt` (see `ElectricBolt`): `argv` is
+            // `[xOffset, yOffset, tall]`.  The init only parks the bolt's
+            // origin on the target; the body's first call — the frame's own
+            // task pass, the same one the rotate arm above runs — makes the
+            // topmost segment.
+            let mut bolt = ElectricBolt::new(&argv);
+            let lifetime = bolt.lifetime();
+            let alive = bolt.step();
+            if !alive {
+                self.pc += 1;
+                return;
+            }
+            (TaskMachine::ElectricBolt(bolt), lifetime)
         } else if name.starts_with("AnimTask_ShakeMon") {
             // The three shake tasks (see `ShakeKind`): the name picks the
             // wave, `argv` is the script's own operand list starting at the
@@ -5469,6 +5847,20 @@ impl<'a> MoveAnim<'a> {
             let per = arg(3).max(0) as u32 + 1;
             let total = 2 * steps * per * reps + 1;
             (TaskMachine::Fixed { total, age: 0 }, total)
+        } else if name == "AnimTask_CreateSpotlight" {
+            // `AnimTask_CreateSpotlight` (src/battle_anim_effects_3.c:1653-1682):
+            // ENCORE's and FLATTER's spotlight.  It is the `RemoveSpotlight`
+            // arm's twin below — the init sets `WININ` and `WIN1`'s own ranges
+            // (in a contest a `152..240 × 0..160` band, in a battle the full
+            // width's bottom third, `120..160`, with `DISPCNT`'s window 1 bit
+            // on) and then destroys the task in the same callback, so
+            // `waitforvisualfinish` right after it passes on the spot.  The
+            // port's battle renderer draws no window planes, so the arm's
+            // whole effect is that account — the same shape as its twin, and
+            // the reason ENCORE's script is not held for the declared fallback
+            // any more.
+            self.pc += 1;
+            return;
         } else if name == "AnimTask_SetPsychicBackground"
             || name == "AnimTask_StartSlidingBg"
             || name == "AnimTask_SetGrayscaleOrOriginalPal"
@@ -7240,6 +7632,191 @@ mod tests {
             a.tick();
             assert!(a.visual_tasks.is_empty());
         }
+    }
+
+    /// `AnimTask_ShakeBattleTerrain` (`ShakeBattleTerrain`): ROCK_TOMB's seven
+    /// calls.  The task writes the two BG3 registers outright and toggles them
+    /// once a shake, so the terrain's scroll is the *live* value on the frame
+    /// it is written — the port's `terrain_x` is read straight (no OAM lag,
+    /// unlike the battlers' `x2`).  ROCK_TOMB's own arguments are
+    /// `[2, 0, 10, 1]` (the opening shake) and `[0, 2, 3, 1]` (the four that
+    /// follow the falling rocks).
+    #[test]
+    fn anim_task_shake_battle_terrain_toggles_and_restores() {
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_ShakeBattleTerrain",2,2,0,10,1],
+                     ["waitforvisualfinish"],
+                     ["createvisualtask","AnimTask_ShakeBattleTerrain",2,0,2,3,1],
+                     ["waitforvisualfinish"],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        // The creation frame spends the init's own call (which only walks
+        // `tTimer` down from 1) and the frame's task pass — the toggle — so the
+        // scroll is already at -2 on the first frame the test can look at.
+        a.tick();
+        let mut xs = vec![a.terrain_x()];
+        let mut ys = vec![a.terrain_y()];
+        for _ in 0..17 {
+            a.tick();
+            xs.push(a.terrain_x());
+            ys.push(a.terrain_y());
+        }
+        let mut want = Vec::new();
+        for k in 0..9 {
+            let x = if k % 2 == 0 { -2 } else { 2 };
+            want.extend(std::iter::repeat(x).take(2));
+        }
+        assert_eq!(xs, want, "nine shakes of +/-2, every second frame");
+        assert_eq!(ys, vec![0; 18], "yOffset 0 never moves the vertical");
+        assert_eq!(a.visual_tasks.len(), 1, "still on the list");
+
+        // The tenth toggle is the one that empties `tNumShakes`: it restores
+        // both registers in the same call it destroys itself in — and the
+        // script's `waitforvisualfinish` passes in that same frame, so the
+        // second task is created right behind it.
+        a.tick();
+        assert_eq!(a.terrain_x(), 0, "the tenth toggle restores the scroll");
+        assert_eq!(
+            a.visual_tasks.len(),
+            1,
+            "the script's wait passed the same frame"
+        );
+
+        // The vertical half: `[0, 2, 3, 1]` walks the register `2` (where the
+        // init left it) → `-2` → `0` → and the third toggle, which empties
+        // `tNumShakes`, restores it in the same call.  The horizontal register
+        // stays at 0: its offset is 0, so the toggle cannot move it.
+        let mut ys = vec![a.terrain_y()];
+        let mut xs = vec![a.terrain_x()];
+        for _ in 0..4 {
+            a.tick();
+            ys.push(a.terrain_y());
+            xs.push(a.terrain_x());
+        }
+        assert_eq!(ys, vec![-2, -2, 0, 0, 0], "down from where the init put it");
+        assert_eq!(xs, vec![0; 5], "yOffset-only shakes leave the scroll alone");
+        assert!(a.visual_tasks.is_empty());
+        assert!(a.is_done(), "and the script's own end rides the last call");
+    }
+
+    /// `AnimTask_RotateMonToSideAndRestore` (`RotateMonToSide`): PECK's tilt,
+    /// `[3, -768, ANIM_TARGET, 2]`.  Every call adds the step to the rotation
+    /// and writes the compensation `SetBattlerSpriteYOffsetFromRotation` puts
+    /// on the sprite — `|sin(rot)| >> 3` — which M1027's ROM probe read off
+    /// PECK's target sprite as `2 4 7 4 2` over five frames, then 0 on the
+    /// reset.  The rotation itself has no renderer yet (the port draws the
+    /// battler's picture as a plain blit), so the y2 half is the observable
+    /// one; the frame count is what bounds PECK's `waitforvisualfinish`.
+    #[test]
+    fn anim_task_rotate_mon_to_side_walks_pecks_rotation() {
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_RotateMonToSideAndRestore",2,3,-768,1,2],
+                     ["waitforvisualfinish"],["end"]]}"#,
+        );
+        // The attacker is the player, so the target is the enemy: slot 1, the
+        // second component of `live_mon_shake`.
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut ys = Vec::new();
+        let mut rots = Vec::new();
+        for _ in 0..5 {
+            a.tick();
+            ys.push(a.live_mon_shake().1);
+            rots.push(a.mon_rotation());
+        }
+        assert_eq!(ys, vec![2, 4, 7, 4, 2], "the ROM probe's own five values");
+        assert_eq!(
+            rots,
+            vec![
+                Some((1, -768)),
+                Some((1, -1536)),
+                Some((1, -2304)),
+                Some((1, -1536)),
+                Some((1, -768)),
+            ],
+            "3 + 3 calls: out to -2304 and back"
+        );
+        a.tick();
+        assert_eq!(a.live_mon_shake().1, 0, "the reset puts the sprite back");
+        assert_eq!(a.mon_rotation(), None, "and the task is off the list");
+        assert!(a.visual_tasks.is_empty(), "six calls: two legs of three");
+        assert!(a.is_done(), "the script's own wait passes with it");
+        assert_eq!(a.frame, 6);
+
+        // The mirror: with the named battler on the player's side the step
+        // keeps its sign and the tilt runs the other way.  The same call with
+        // the target *on the player's side* is the un-mirrored case, and the
+        // sine's own shape shows the difference — `0 1 2 1 0` rather than
+        // PECK's `2 4 7 4 2` (the ROM's own table is `-19 -38 -56` for the
+        // mirrored rotation against `+6 +12 +18` for this one).
+        let mut b = MoveAnim::new(&d, "TEST", false, true, 0).unwrap();
+        let mut ys = Vec::new();
+        let mut rots = Vec::new();
+        for _ in 0..5 {
+            b.tick();
+            ys.push(b.live_mon_shake().3);
+            rots.push(b.mon_rotation());
+        }
+        assert_eq!(ys, vec![2, 4, 7, 4, 2], "the sine's magnitude is the same");
+        assert_eq!(
+            rots,
+            vec![
+                Some((0, 768)),
+                Some((0, 1536)),
+                Some((0, 2304)),
+                Some((0, 1536)),
+                Some((0, 768)),
+            ],
+            "but the player's own sprite turns the other way"
+        );
+    }
+
+    /// `AnimTask_ElectricBolt` (`ElectricBolt`): THUNDER_SHOCK's falling bolt
+    /// is `data[10]` walking 0..10 — eleven calls, five segment sprites on the
+    /// even states (none of them counted: the ROM makes them with
+    /// `CreateSprite`, and the port has no sheet for them) and the destroy on
+    /// the eleventh.  What the port restores here is the task's own account:
+    /// eleven frames of `waitforvisualfinish`, not the declared fallback's
+    /// twenty-five.
+    #[test]
+    fn anim_task_electric_bolt_runs_eleven_calls() {
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_ElectricBolt",5,0,-44,0],
+                     ["waitforvisualfinish"],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        for frame in 1..=10 {
+            a.tick();
+            assert_eq!(a.visual_tasks.len(), 1, "alive on call {frame}");
+        }
+        a.tick();
+        assert!(a.visual_tasks.is_empty(), "the eleventh call destroys it");
+        assert!(a.is_done(), "and the script's own end follows it");
+        assert_eq!(a.frame, 11);
+        assert!(
+            a.sprites().is_empty(),
+            "the five segments' sheet is outside the asset table (M1020 §3.3), \
+             so the arm spawns nothing"
+        );
+    }
+
+    /// `AnimTask_CreateSpotlight` (ENCORE / FLATTER): the init arms window 1
+    /// and destroys the task in the same callback, so the
+    /// `waitforvisualfinish` right behind it does not cost a frame — the same
+    /// accounting its twin `AnimTask_RemoveSpotlight` already had.  (The
+    /// window planes themselves are not in the port's renderer, so the visible
+    /// effect is the same either way; what changes is the script's timeline.)
+    #[test]
+    fn anim_task_create_spotlight_leaves_the_count_alone() {
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_CreateSpotlight",2],
+                     ["waitforvisualfinish"],["delay",16],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        a.tick();
+        assert!(a.visual_tasks.is_empty(), "nothing queued");
+        assert!(!a.counted_sprite_alive(), "and no sprite either");
+        let (frames, _) = run(&mut a, 60);
+        assert_eq!(frames, 19, "the delay's own switch frame, then end");
     }
 
     #[test]
