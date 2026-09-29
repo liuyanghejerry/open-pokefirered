@@ -98,7 +98,7 @@ M922 是当前覆盖面里的孤例。
 
 | `coverage` / `coverage_calibrate` | `verify_script_coverage.py`(含 `--calibrate`) |
 | `story_text` / `pokemon_data` / `trainers_data` / `field_moves_table` | 四份语料/数据核对 |
-| `move_anim` | `move_animation_differential.py --selftest`(三层) |
+| `move_anim` | `move_animation_differential.py --selftest`(四层：跨实现帧数 / decomp 一致性 / SFX / **visualtask 覆盖 vs 冻结基线**，见 `docs/regression-m1019/notes.md`) |
 | `blocking` | `blocking_dependencies.py --out <out>/blocking_dependencies.md`(报表) |
 
 ## 1. 架构:命令驱动的 TCP debug server

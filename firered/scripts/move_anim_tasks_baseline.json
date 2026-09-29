@@ -1,0 +1,515 @@
+{
+  "generated": "2026-09-29",
+  "note": "M1019 冻结基线：全量口径（assets/move_anims.json 的 moves 全列）下，端口 cmd_createvisualtask 认得的 task 名字与脚本点名之间的差。规则见 scripts/move_animation_differential.py 的 layer4_task_coverage：名字只许变少、每一招的缺失处数不许增加；moves_total / streams_digest 对不上就是基线过期。重新生成：python3 scripts/move_animation_differential.py --update-task-baseline",
+  "moves_total": 356,
+  "moves_scanned": 356,
+  "dispatch_exact": 50,
+  "dispatch_prefixes": 3,
+  "streams_digest": "sha256:ae07dca84ace0955ff2c09e132b131d8cd52d97e79ff8b4efac5f83f4b305cb0",
+  "covered_sites": 556,
+  "missing_sites": 175,
+  "missing_names": {
+    "AnimTask_AcidArmor": [
+      "ACID_ARMOR"
+    ],
+    "AnimTask_AirCutterProjectile": [
+      "AIR_CUTTER"
+    ],
+    "AnimTask_AlphaFadeIn": [
+      "MOONLIGHT"
+    ],
+    "AnimTask_AnimateGustTornadoPalette": [
+      "GUST",
+      "STEEL_WING",
+      "WING_ATTACK"
+    ],
+    "AnimTask_AttackerFadeToInvisible": [
+      "CAMOUFLAGE",
+      "FAINT_ATTACK"
+    ],
+    "AnimTask_AttackerPunchWithTrace": [
+      "SHADOW_PUNCH"
+    ],
+    "AnimTask_BarrageBall": [
+      "BARRAGE"
+    ],
+    "AnimTask_BlendBackground": [
+      "HEAT_WAVE"
+    ],
+    "AnimTask_BlendNonAttackerPalettes": [
+      "COSMIC_POWER"
+    ],
+    "AnimTask_BlendPalInAndOutByTag": [
+      "DRAGON_DANCE"
+    ],
+    "AnimTask_Conversion2AlphaBlend": [
+      "CONVERSION_2"
+    ],
+    "AnimTask_ConversionAlphaBlend": [
+      "CONVERSION"
+    ],
+    "AnimTask_CopyPalFadedToUnfaded": [
+      "OVERHEAT"
+    ],
+    "AnimTask_CopyPalUnfadedToBackup": [
+      "OVERHEAT"
+    ],
+    "AnimTask_CreateRaindrops": [
+      "RAIN_DANCE"
+    ],
+    "AnimTask_CreateSpotlight": [
+      "ENCORE",
+      "FLATTER"
+    ],
+    "AnimTask_CreateSurfWave": [
+      "MUDDY_WATER",
+      "SURF"
+    ],
+    "AnimTask_CycleMagicalLeafPal": [
+      "MAGICAL_LEAF"
+    ],
+    "AnimTask_DestinyBondWhiteShadow": [
+      "DESTINY_BOND"
+    ],
+    "AnimTask_DoubleTeam": [
+      "DOUBLE_TEAM"
+    ],
+    "AnimTask_DragonDanceWaver": [
+      "DRAGON_DANCE"
+    ],
+    "AnimTask_DrillPeckHitSplats": [
+      "DRILL_PECK"
+    ],
+    "AnimTask_ElectricBolt": [
+      "THUNDERBOLT",
+      "THUNDER_SHOCK",
+      "THUNDER_WAVE"
+    ],
+    "AnimTask_ElectricChargingParticles": [
+      "CHARGE",
+      "SHOCK_WAVE"
+    ],
+    "AnimTask_ExtrasensoryDistortion": [
+      "EXTRASENSORY"
+    ],
+    "AnimTask_FacadeColorBlend": [
+      "FACADE"
+    ],
+    "AnimTask_FadeScreenToWhite": [
+      "LUSTER_PURGE",
+      "PSYCHO_BOOST"
+    ],
+    "AnimTask_FakeOut": [
+      "FAKE_OUT"
+    ],
+    "AnimTask_FlailMovement": [
+      "FLAIL"
+    ],
+    "AnimTask_Flash": [
+      "FLASH"
+    ],
+    "AnimTask_FlashAnimTagWithColor": [
+      "CONVERSION",
+      "HYPER_BEAM",
+      "SWORDS_DANCE"
+    ],
+    "AnimTask_FrozenIceCube": [
+      "SHEER_COLD"
+    ],
+    "AnimTask_GetBattleTerrain": [
+      "SECRET_POWER"
+    ],
+    "AnimTask_GetFrustrationPowerLevel": [
+      "FRUSTRATION"
+    ],
+    "AnimTask_GetFuryCutterHitCount": [
+      "FURY_CUTTER"
+    ],
+    "AnimTask_GetReturnPowerLevel": [
+      "RETURN"
+    ],
+    "AnimTask_GetRolloutCounter": [
+      "ICE_BALL"
+    ],
+    "AnimTask_GetSeismicTossDamageLevel": [
+      "SEISMIC_TOSS"
+    ],
+    "AnimTask_GetTargetSide": [
+      "SILVER_WIND"
+    ],
+    "AnimTask_GetWeather": [
+      "WEATHER_BALL"
+    ],
+    "AnimTask_GlareEyeDots": [
+      "GLARE"
+    ],
+    "AnimTask_GrowAndGrayscale": [
+      "DISABLE"
+    ],
+    "AnimTask_GrudgeFlames": [
+      "GRUDGE"
+    ],
+    "AnimTask_Hail": [
+      "HAIL"
+    ],
+    "AnimTask_HazeScrollingFog": [
+      "HAZE"
+    ],
+    "AnimTask_HeartsBackground": [
+      "ATTRACT"
+    ],
+    "AnimTask_HelpingHandAttackerMovement": [
+      "HELPING_HAND"
+    ],
+    "AnimTask_ImprisonOrbs": [
+      "IMPRISON"
+    ],
+    "AnimTask_InitAttackerFadeFromInvisible": [
+      "FAINT_ATTACK"
+    ],
+    "AnimTask_InitMementoShadow": [
+      "MEMENTO"
+    ],
+    "AnimTask_IsFuryCutterHitRight": [
+      "FURY_CUTTER"
+    ],
+    "AnimTask_IsHealingMove": [
+      "PRESENT"
+    ],
+    "AnimTask_LeafBlade": [
+      "LEAF_BLADE"
+    ],
+    "AnimTask_LoadMusicNotesPals": [
+      "HEAL_BELL"
+    ],
+    "AnimTask_LoadSandstormBackground": [
+      "HEAT_WAVE",
+      "SANDSTORM"
+    ],
+    "AnimTask_MeditateStretchAttacker": [
+      "MEDITATE"
+    ],
+    "AnimTask_MementoHandleBg": [
+      "MEMENTO"
+    ],
+    "AnimTask_Minimize": [
+      "MINIMIZE"
+    ],
+    "AnimTask_MistBallFog": [
+      "MIST_BALL"
+    ],
+    "AnimTask_MonToSubstitute": [
+      "SUBSTITUTE"
+    ],
+    "AnimTask_MoonlightEndFade": [
+      "MOONLIGHT"
+    ],
+    "AnimTask_MorningSunLightBeam": [
+      "MORNING_SUN"
+    ],
+    "AnimTask_MoveAttackerMementoShadow": [
+      "MEMENTO"
+    ],
+    "AnimTask_MoveHeatWaveTargets": [
+      "HEAT_WAVE"
+    ],
+    "AnimTask_MoveSkyUppercutBg": [
+      "SKY_UPPERCUT"
+    ],
+    "AnimTask_MoveTargetMementoShadow": [
+      "MEMENTO"
+    ],
+    "AnimTask_NightShadeClone": [
+      "NIGHT_SHADE"
+    ],
+    "AnimTask_NightmareClone": [
+      "NIGHTMARE"
+    ],
+    "AnimTask_OdorSleuthMovement": [
+      "ODOR_SLEUTH"
+    ],
+    "AnimTask_PositionFissureBgOnBattler": [
+      "FISSURE"
+    ],
+    "AnimTask_RapinSpinMonElevation": [
+      "RAPID_SPIN"
+    ],
+    "AnimTask_RockMonBackAndForth": [
+      "CHARM",
+      "COVET",
+      "FAKE_TEARS",
+      "TICKLE"
+    ],
+    "AnimTask_RolePlaySilhouette": [
+      "ROLE_PLAY"
+    ],
+    "AnimTask_Rollout": [
+      "ROLLOUT"
+    ],
+    "AnimTask_RotateAuroraRingColors": [
+      "AURORA_BEAM"
+    ],
+    "AnimTask_RotateMonToSideAndRestore": [
+      "PECK"
+    ],
+    "AnimTask_ScaryFace": [
+      "GLARE",
+      "SCARY_FACE"
+    ],
+    "AnimTask_SeismicTossBgAccelerateDownAtEnd": [
+      "SEISMIC_TOSS"
+    ],
+    "AnimTask_SetAttackerInvisibleWaitForSignal": [
+      "FAINT_ATTACK"
+    ],
+    "AnimTask_SetCamouflageBlend": [
+      "CAMOUFLAGE"
+    ],
+    "AnimTask_ShakeBattleTerrain": [
+      "BLAST_BURN",
+      "HYPER_VOICE",
+      "ROCK_TOMB"
+    ],
+    "AnimTask_ShockWaveLightning": [
+      "SHOCK_WAVE"
+    ],
+    "AnimTask_ShockWaveProgressingBolt": [
+      "SHOCK_WAVE"
+    ],
+    "AnimTask_ShrinkTargetCopy": [
+      "MIMIC"
+    ],
+    "AnimTask_SketchDrawMon": [
+      "SKETCH"
+    ],
+    "AnimTask_SkillSwap": [
+      "SKILL_SWAP"
+    ],
+    "AnimTask_SmellingSaltsSquish": [
+      "SMELLING_SALT"
+    ],
+    "AnimTask_SmokescreenImpact": [
+      "SMOKESCREEN"
+    ],
+    "AnimTask_SpitUpDeformMon": [
+      "SPIT_UP"
+    ],
+    "AnimTask_SpiteTargetShadow": [
+      "SPITE"
+    ],
+    "AnimTask_Splash": [
+      "MUD_SPORT",
+      "SKETCH",
+      "SPLASH"
+    ],
+    "AnimTask_SporeDoubleBattle": [
+      "SPORE"
+    ],
+    "AnimTask_SquishAndSweatDroplets": [
+      "ENDEAVOR",
+      "FACADE"
+    ],
+    "AnimTask_StartSinAnimTimer": [
+      "FLAMETHROWER",
+      "HYDRO_PUMP",
+      "MUD_SHOT",
+      "PSYWAVE",
+      "SIGNAL_BEAM"
+    ],
+    "AnimTask_StockpileDeformMon": [
+      "STOCKPILE"
+    ],
+    "AnimTask_StretchAttackerUp": [
+      "TRICK"
+    ],
+    "AnimTask_SwallowDeformMon": [
+      "SWALLOW"
+    ],
+    "AnimTask_TeeterDanceMovement": [
+      "TEETER_DANCE"
+    ],
+    "AnimTask_Teleport": [
+      "TELEPORT"
+    ],
+    "AnimTask_ThrashMoveMonHorizontal": [
+      "THRASH"
+    ],
+    "AnimTask_ThrashMoveMonVertical": [
+      "THRASH"
+    ],
+    "AnimTask_TormentAttacker": [
+      "TORMENT"
+    ],
+    "AnimTask_TraceMonBlended": [
+      "AERIAL_ACE",
+      "AGILITY",
+      "QUICK_ATTACK"
+    ],
+    "AnimTask_TransformMon": [
+      "TRANSFORM"
+    ],
+    "AnimTask_TransparentCloneGrowAndShrink": [
+      "EXTRASENSORY"
+    ],
+    "AnimTask_UproarDistortion": [
+      "UPROAR"
+    ],
+    "AnimTask_VoltTackleAttackerReappear": [
+      "VOLT_TACKLE"
+    ],
+    "AnimTask_WaterSport": [
+      "WATER_SPORT"
+    ],
+    "AnimTask_WaterSpoutLaunch": [
+      "WATER_SPOUT"
+    ],
+    "AnimTask_WaterSpoutRain": [
+      "WATER_SPOUT"
+    ],
+    "AnimTask_Withdraw": [
+      "WITHDRAW"
+    ],
+    "GetIsDoomDesireHitTurn": [
+      "DOOM_DESIRE"
+    ],
+    "SoundTask_AdjustPanningVar": [
+      "CONFUSE_RAY",
+      "WILL_O_WISP"
+    ],
+    "SoundTask_PlaySE1WithPanning": [
+      "COSMIC_POWER",
+      "DRAGON_CLAW",
+      "FLATTER",
+      "LUSTER_PURGE"
+    ],
+    "SoundTask_PlaySE2WithPanning": [
+      "COSMIC_POWER",
+      "ENCORE",
+      "FLATTER",
+      "SUPERPOWER"
+    ]
+  },
+  "missing_sites_by_move": {
+    "ACID_ARMOR": 1,
+    "AERIAL_ACE": 1,
+    "AGILITY": 1,
+    "AIR_CUTTER": 1,
+    "ATTRACT": 1,
+    "AURORA_BEAM": 1,
+    "BARRAGE": 1,
+    "BLAST_BURN": 1,
+    "CAMOUFLAGE": 3,
+    "CHARGE": 1,
+    "CHARM": 1,
+    "CONFUSE_RAY": 1,
+    "CONVERSION": 2,
+    "CONVERSION_2": 1,
+    "COSMIC_POWER": 4,
+    "COVET": 1,
+    "DESTINY_BOND": 1,
+    "DISABLE": 1,
+    "DOOM_DESIRE": 1,
+    "DOUBLE_TEAM": 1,
+    "DRAGON_CLAW": 2,
+    "DRAGON_DANCE": 2,
+    "DRILL_PECK": 1,
+    "ENCORE": 2,
+    "ENDEAVOR": 1,
+    "EXTRASENSORY": 4,
+    "FACADE": 2,
+    "FAINT_ATTACK": 3,
+    "FAKE_OUT": 1,
+    "FAKE_TEARS": 1,
+    "FISSURE": 1,
+    "FLAIL": 1,
+    "FLAMETHROWER": 1,
+    "FLASH": 1,
+    "FLATTER": 4,
+    "FRUSTRATION": 1,
+    "FURY_CUTTER": 2,
+    "GLARE": 2,
+    "GRUDGE": 1,
+    "GUST": 1,
+    "HAIL": 1,
+    "HAZE": 1,
+    "HEAL_BELL": 1,
+    "HEAT_WAVE": 3,
+    "HELPING_HAND": 1,
+    "HYDRO_PUMP": 1,
+    "HYPER_BEAM": 1,
+    "HYPER_VOICE": 1,
+    "ICE_BALL": 1,
+    "IMPRISON": 1,
+    "LEAF_BLADE": 1,
+    "LUSTER_PURGE": 7,
+    "MAGICAL_LEAF": 1,
+    "MEDITATE": 1,
+    "MEMENTO": 4,
+    "MIMIC": 1,
+    "MINIMIZE": 1,
+    "MIST_BALL": 1,
+    "MOONLIGHT": 2,
+    "MORNING_SUN": 1,
+    "MUDDY_WATER": 1,
+    "MUD_SHOT": 1,
+    "MUD_SPORT": 1,
+    "NIGHTMARE": 1,
+    "NIGHT_SHADE": 1,
+    "ODOR_SLEUTH": 1,
+    "OVERHEAT": 4,
+    "PECK": 1,
+    "PRESENT": 1,
+    "PSYCHO_BOOST": 1,
+    "PSYWAVE": 1,
+    "QUICK_ATTACK": 1,
+    "RAIN_DANCE": 2,
+    "RAPID_SPIN": 2,
+    "RETURN": 1,
+    "ROCK_TOMB": 6,
+    "ROLE_PLAY": 1,
+    "ROLLOUT": 1,
+    "SANDSTORM": 1,
+    "SCARY_FACE": 1,
+    "SECRET_POWER": 1,
+    "SEISMIC_TOSS": 2,
+    "SHADOW_PUNCH": 1,
+    "SHEER_COLD": 1,
+    "SHOCK_WAVE": 3,
+    "SIGNAL_BEAM": 1,
+    "SILVER_WIND": 1,
+    "SKETCH": 2,
+    "SKILL_SWAP": 2,
+    "SKY_UPPERCUT": 1,
+    "SMELLING_SALT": 1,
+    "SMOKESCREEN": 1,
+    "SPITE": 1,
+    "SPIT_UP": 1,
+    "SPLASH": 1,
+    "SPORE": 1,
+    "STEEL_WING": 1,
+    "STOCKPILE": 1,
+    "SUBSTITUTE": 1,
+    "SUPERPOWER": 1,
+    "SURF": 1,
+    "SWALLOW": 1,
+    "SWORDS_DANCE": 1,
+    "TEETER_DANCE": 1,
+    "TELEPORT": 1,
+    "THRASH": 2,
+    "THUNDERBOLT": 3,
+    "THUNDER_SHOCK": 1,
+    "THUNDER_WAVE": 1,
+    "TICKLE": 1,
+    "TORMENT": 1,
+    "TRANSFORM": 1,
+    "TRICK": 1,
+    "UPROAR": 3,
+    "VOLT_TACKLE": 1,
+    "WATER_SPORT": 1,
+    "WATER_SPOUT": 2,
+    "WEATHER_BALL": 1,
+    "WILL_O_WISP": 2,
+    "WING_ATTACK": 1,
+    "WITHDRAW": 1
+  }
+}
