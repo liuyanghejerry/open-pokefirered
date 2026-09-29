@@ -220,6 +220,53 @@ def run_rom(work, mgba, state, moves, frames, tag="rom_move_sweep"):
     return counts, log
 
 
+def rom_monprobe_block(state, move, path, frames, drive_tail,
+                       frame_cap=WAITANIM_MAX):
+    """`--monprobe` 的真机块：与 `rom_move_block` 逐字相同的驱动，只是把
+    `animshots`（逐帧 PNG）换成 `monsprites`（逐帧 sprite 表 TSV）——**同一批帧**
+    （两条命令都从 `gAnimScriptActive` 立起来那一帧起、倒了就停）。"""
+    return [
+        f"load {state}",
+        f"set_move 0 {_MOVE_ID[move]} {_MOVE_PP.get(move, 30)}",
+        *drive_tail,
+        "hold A 4",
+        f"waitanim {frame_cap}",
+        f"monsprites {frames} {path}",
+    ]
+
+
+def run_rom_monprobe(work, mgba, state, moves, frames):
+    """每一招的 sprite 表：`rom/<MOVE>.sprites.tsv`。"""
+    (work / "rom").mkdir(parents=True, exist_ok=True)
+    lines = []
+    for mv in moves:
+        lines += rom_monprobe_block(state, mv, f"{work}/rom/{mv}.sprites.tsv",
+                                    frames, rom_drive_tail(work, "rom_monprobe"))
+    log = vo.run_rom_script(work, lines, "rom_monprobe", mgba)
+    out = {}
+    for mv in moves:
+        tsv = work / "rom" / f"{mv}.sprites.tsv"
+        out[mv] = tsv if tsv.exists() else None
+    return out, log
+
+
+def read_monprobe(path):
+    """一份 `monsprites` TSV → {base: {frame: {slot: row}}}，只留 x2/y2 非零或
+    x/y 在场地内的行会丢掉信息，所以整表都留着。"""
+    import collections
+    rows = collections.defaultdict(lambda: collections.defaultdict(dict))
+    cols = ("frame base slot x y x2 y2 inuse invisible animCmdIndex "
+            "d0 d1 d2 d3 anims").split()
+    for line in Path(path).read_text().splitlines():
+        if not line or line.startswith("#"):
+            continue
+        vals = line.split("\t")
+        rec = dict(zip(cols, [int(vals[0])] + [int(vals[1], 16)]
+                       + [int(v) for v in vals[2:14]] + [int(vals[14], 16)]))
+        rows[f"{rec['base']:08X}"][rec["frame"]][rec["slot"]] = rec
+    return rows
+
+
 def rom_drive_tail(work, tag):
     """走到招式表并选中第 1 格的那些命令，与既有招式场景逐字相同。
 
@@ -241,11 +288,14 @@ def rom_gated_frame(work, mgba, state, move, frame, scene_lines, tag):
 
 
 # ── 端口一侧 ────────────────────────────────────────────────────────────
-def capture_port_move(work, move, frames):
+def capture_port_move(work, move, frames, states=None):
     """端口侧一招：新开一场战斗 → 招式表 → 选第 1 格 → 逐帧抓 `battle.anim`。
 
     返回 `(帧号 → PNG, 每一帧的 label, 说明)`。帧号是端口自己的 `anim.frame`，
-    与真机 `animshots` 的下标靠 `ALIGN` 对齐。"""
+    与真机 `animshots` 的下标靠 `ALIGN` 对齐。
+
+    `states` 非空时把每一帧的 `battle.anim` 整份（含 `off`/`shake`/`drawn`）
+    也收进去 —— 那正是 `--monprobe` 要的"端口这一帧画在什么位移上"。"""
     from frlg import Game
     shots = work / "ours"
     shots.mkdir(parents=True, exist_ok=True)
@@ -281,6 +331,8 @@ def capture_port_move(work, move, frames):
             g.cmd(cmd="capture_frame", path=str(png))
             pngs[anim["frame"]] = png
             labels[anim["frame"]] = anim.get("label")
+            if states is not None:
+                states[anim["frame"]] = anim
             g.step(1)
         # 端口这一串从 `anim.frame == 0` 起（动画刚建起来那一帧），所以
         # first 不是 0 就说明有开头的帧没看到，如实写出来。
@@ -326,6 +378,9 @@ def main():
     ap.add_argument("--port-only", action="store_true")
     ap.add_argument("--task-coverage", action="store_true",
                     help="只列「清单里的招式点名的 visualtask，端口实现了几个」")
+    ap.add_argument("--monprobe", action="store_true",
+                    help="真机逐帧 sprite 表（`monsprites`：gSprites 的 x2/y2 与"
+                         "邻居字段），把抖动那几帧的**数字**读出来（M1017）")
     args = ap.parse_args()
 
     if args.task_coverage:
@@ -370,6 +425,54 @@ def main():
     report = {"moves": moves, "align": args.align, "frames_cap": args.frames,
               "started": time.strftime("%Y-%m-%d %H:%M:%S")}
     started = time.monotonic()
+
+    # ── 真机内存探针（M1017）：只读 sprite 表，不抓帧 ──
+    if args.monprobe:
+        print(f"[monprobe] dumping {len(moves)} move(s)…", flush=True)
+        paths, log = run_rom_monprobe(output, mgba, state, moves, args.frames)
+        probe = {}
+        for mv in moves:
+            p = paths[mv]
+            if p is None:
+                print(f"{mv}: no dump")
+                continue
+            tbl = read_monprobe(p)
+            probe[mv] = {}
+            for base, frames in sorted(tbl.items()):
+                moving = {}
+                for f, slots in frames.items():
+                    for slot, rec in slots.items():
+                        if rec["x2"] or rec["y2"]:
+                            moving.setdefault(slot, {})[f] = (rec["x2"], rec["y2"],
+                                                              rec["x"], rec["y"])
+                # 只打印真的在动的槽（x2/y2 变过）
+                for slot, series in sorted(moving.items()):
+                    vals = {v[:2] for v in series.values()}
+                    if len(vals) < 2:
+                        continue
+                    print(f"{mv} base {base} slot {slot}: "
+                          f"x={list(series.values())[0][2]} "
+                          f"y={list(series.values())[0][3]}")
+                    for f in sorted(series):
+                        print(f"    f{f:>3}  x2={series[f][0]:>4} y2={series[f][1]:>4}")
+                    probe.setdefault(mv, {}).setdefault(base, {})[str(slot)] = {
+                        str(f): list(series[f][:2]) for f in sorted(series)}
+        # 端口那一侧：同一批帧上**渲染器实际用的位移**（`battle.anim.off`），
+        # 以及它的两个分量（脚本的 ShakeMon 家族 / Lunge 的 lag 值）。
+        port_probe = {}
+        if not args.rom_only:
+            for mv in moves:
+                print(f"[monprobe/port] {mv}…", flush=True)
+                states = {}
+                pngs, labels, note = capture_port_move(output, mv, args.frames,
+                                                       states=states)
+                port_probe[mv] = {str(k): v for k, v in sorted(states.items())}
+        report["monprobe"] = probe
+        report["monprobe_port"] = port_probe
+        (output / "report.json").write_text(json.dumps(report, indent=2))
+        print(f"Report: {output / 'report.json'}")
+        return 0
+
 
     # ── 真机 ──
     if not args.port_only:

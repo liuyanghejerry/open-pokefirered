@@ -773,6 +773,12 @@ struct AnimCtx<'a> {
     /// at once, and the decomp's `mode` field would be the only difference).
     hw_fade: &'a mut Option<HwFade>,
     battlers: &'a mut [BattlerAnchor; 2],
+    /// The two battler sprites' `x2`/`y2` as the `ShakeMon` family leaves
+    /// them — `[slot][axis]`, slot 0 the player's sprite and 1 the enemy's.
+    /// The ROM keeps one field per sprite (`gSprites[].x2`) and every shake
+    /// task reads-modifies-writes *that*, which is what makes
+    /// `ShakeMonInPlace`'s relative walk and two tasks on one mon compose.
+    shakes: &'a mut [[i32; 2]; 2],
     spawned: &'a mut Vec<AnimSprite>,
     /// Sprites a task is waiting on (the decomp's per-task counters):
     /// `AnimEruptionLaunchRock` and `AnimVoltTackleBolt` decrement it as they
@@ -1846,44 +1852,193 @@ impl SpriteMachine {
     }
 }
 
-/// Faithful port of AnimTask_ShakeMon(_Step): init sets the offset and
-/// immediately runs one step; each further step mirrors every interval+1
-/// frames until `repeats` mirrors have elapsed.
+/// Which of the three "shake a battler's picture" tasks this is.  They share
+/// the first five argument slots but differ in *what* the write puts in
+/// `x2`/`y2` — M1017's probe read the three of them apart on the ROM:
+///
+/// * [`ShakeKind::Mon`] (`AnimTask_ShakeMon`, src/battle_anim_mon_movement.c:
+///   94-137) flips the sprite's offset between **0 and +amp**: the "half
+///   wave".  The init writes +amp and the first step — which the ROM runs
+///   *again in the same frame*, `RunTasks` following the battle's own callback
+///   in `AgbMain`'s loop — flips it straight back to 0, so on the screen the
+///   half wave reads `0 0 amp amp 0 0 amp amp …` with a 2·(interval+1) period.
+/// * [`ShakeKind::Mon2`] (`AnimTask_ShakeMon2`, :146-196) is the **full
+///   square wave**: `x2` alternates between +amp and −amp, compared against
+///   `x2 == amp` rather than against 0.  It also resolves the anim battler by
+///   *position* for the ids 4..8 and aborts when that battler's sprite is not
+///   visible, which in a single battle kills every partner-side task on the
+///   spot (that is how GROWL's second task behaves on the ROM).
+/// * [`ShakeKind::InPlace`] (`AnimTask_ShakeMonInPlace`, :198-250) is
+///   *relative*: the init adds amp once and every later write moves ±2·amp
+///   (by the parity of its own counter, not by the value in the sprite), and
+///   the destroy hands back a ±amp half step — so it walks `-amp`, `+amp`,
+///   `-amp`, … around wherever the sprite already was.
+///
+/// All three write the same field — `gSprites[gBattlerSpriteIds[side]].x2/y2`
+/// — so the port keeps one signed offset per side and has the tasks read and
+/// write *that*, exactly like the ROM's shared sprite field.  (The port used
+/// to run one machine for all three names, which gave ShakeMon2 a half wave
+/// and read ShakeMonInPlace's absolute offset as if it were an amplitude.)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ShakeKind {
+    Mon,
+    Mon2,
+    InPlace,
+}
+
+/// One of the three shake tasks above.
 struct ShakeMon {
-    side: i32,
-    amp_x: i16,
-    amp_y: i16,
-    repeats: i32,
-    interval: i32,
-    phase: i32,
-    on: bool,
+    kind: ShakeKind,
+    /// The battler whose sprite the task writes — the ROM's
+    /// `gBattlerSpriteIds[GetAnimBattlerSpriteId(args[0])]`, which is `None`
+    /// (SPRITE_NONE, or ShakeMon2's invisible-battler abort) when the anim
+    /// battler names a partner and there is none in a single battle: the task
+    /// then destroys itself on the frame it was created and nothing moves.
+    slot: Option<usize>,
+    /// `data[4]`/`data[5]`: the signed amplitude the writes compare against.
+    amp_x: i32,
+    amp_y: i32,
+    /// `data[1]`: for Mon/Mon2 the shakes left, for InPlace the parity
+    /// counter the ±2·amp write is chosen by.
+    data1: i32,
+    /// `data[2]`: for Mon/Mon2 the frames between writes, for InPlace the
+    /// number of shakes to run.
+    data2: i32,
+    /// `data[3]`: frames left before the next write.
+    data3: i32,
+    /// `data[4]`: InPlace's own `interval` (Mon/Mon2 keep the interval in
+    /// `data2`, and their `data[4]` is the amplitude above).
+    data4: i32,
+    /// `DestroyAnimVisualTask` already went off (the creation frame's first
+    /// or second body call, or a later one): the ROM's task is off `gTasks`,
+    /// so no further call reaches it.
+    dead: bool,
 }
 
 impl ShakeMon {
-    fn new(args: &[i32]) -> ShakeMon {
+    /// The three inits, each followed by the decomp's own immediate
+    /// `func(taskId)` call.  `args` is the script's operand list starting at
+    /// the anim battler: `[side, amp_x, amp_y, repeats, delay]`.
+    fn new(
+        kind: ShakeKind,
+        slot: Option<usize>,
+        args: &[i32],
+        off: &mut [[i32; 2]; 2],
+    ) -> ShakeMon {
+        let g = |i: usize| args.get(i).copied().unwrap_or(0);
+        let (amp_x, amp_y) = (g(1), g(2));
         let mut s = ShakeMon {
-            side: args[0],
-            amp_x: args.get(1).copied().unwrap_or(0) as i16,
-            amp_y: args.get(2).copied().unwrap_or(0) as i16,
-            repeats: args.get(3).copied().unwrap_or(0),
-            interval: args.get(4).copied().unwrap_or(0),
-            phase: args.get(4).copied().unwrap_or(0),
-            on: true, // init writes x2 = amp directly
+            kind,
+            slot,
+            amp_x,
+            amp_y,
+            data1: match kind {
+                ShakeKind::InPlace => 0,
+                _ => g(3),
+            },
+            data2: match kind {
+                ShakeKind::InPlace => g(3),
+                _ => g(4),
+            },
+            data3: match kind {
+                ShakeKind::InPlace => 0,
+                _ => g(4),
+            },
+            data4: match kind {
+                ShakeKind::InPlace => g(4),
+                _ => amp_x,
+            },
+            dead: false,
         };
-        s.step(); // the immediate func(taskId) call in the decomp init
+        // The init's own write: ShakeMon/2 set the offset outright,
+        // ShakeMonInPlace adds to whatever the sprite already carries.
+        if let Some(slot) = slot {
+            match kind {
+                ShakeKind::InPlace => {
+                    off[slot][0] += amp_x;
+                    off[slot][1] += amp_y;
+                }
+                _ => {
+                    off[slot][0] = amp_x;
+                    off[slot][1] = amp_y;
+                }
+            }
+        }
+        // …and every one of the three inits ends with `func(taskId)`, so the
+        // body also runs once right here.  (`Cmd_createvisualtask` runs it a
+        // second time on the same frame — see the dispatch.)
+        s.step(off);
         s
     }
 
-    /// AnimTask_ShakeMon_Step; returns true while still alive.
-    fn step(&mut self) -> bool {
-        if self.phase == 0 {
-            self.on = !self.on;
-            self.phase = self.interval;
-            self.repeats -= 1;
-            self.repeats > 0
-        } else {
-            self.phase -= 1;
-            true
+    /// One `_Step` call; returns true while still alive.
+    fn step(&mut self, shakes: &mut [[i32; 2]; 2]) -> bool {
+        if self.dead {
+            return false;
+        }
+        if self.data3 != 0 {
+            self.data3 -= 1;
+            return true;
+        }
+        let Some(slot) = self.slot else {
+            // SPRITE_NONE / the aborting branch: the task destroys itself
+            // before its first write.
+            self.dead = true;
+            return false;
+        };
+        match self.kind {
+            ShakeKind::Mon => {
+                let o = &mut shakes[slot];
+                o[0] = if o[0] == 0 { self.amp_x } else { 0 };
+                o[1] = if o[1] == 0 { self.amp_y } else { 0 };
+                self.data3 = self.data2;
+                self.data1 -= 1;
+                if self.data1 == 0 {
+                    *o = [0, 0];
+                    self.dead = true;
+                    return false;
+                }
+                true
+            }
+            ShakeKind::Mon2 => {
+                let o = &mut shakes[slot];
+                o[0] = if o[0] == self.amp_x { -self.amp_x } else { self.amp_x };
+                o[1] = if o[1] == self.amp_y { -self.amp_y } else { self.amp_y };
+                self.data3 = self.data2;
+                self.data1 -= 1;
+                if self.data1 == 0 {
+                    *o = [0, 0];
+                    self.dead = true;
+                    return false;
+                }
+                true
+            }
+            ShakeKind::InPlace => {
+                let d5 = self.amp_x * 2;
+                let d6 = self.amp_y * 2;
+                let o = &mut shakes[slot];
+                if self.data1 & 1 != 0 {
+                    o[0] += d5;
+                    o[1] += d6;
+                } else {
+                    o[0] -= d5;
+                    o[1] -= d6;
+                }
+                self.data3 = self.data4;
+                self.data1 += 1;
+                if self.data1 >= self.data2 {
+                    if self.data1 & 1 != 0 {
+                        o[0] += d5 / 2;
+                        o[1] += d6 / 2;
+                    } else {
+                        o[0] -= d5 / 2;
+                        o[1] -= d6 / 2;
+                    }
+                    self.dead = true;
+                    return false;
+                }
+                true
+            }
         }
     }
 }
@@ -2319,7 +2474,7 @@ impl TaskMachine {
     /// One task run; returns false when DestroyAnimVisualTask fired.
     fn step(&mut self, ctx: &mut AnimCtx) -> bool {
         match self {
-            TaskMachine::Shake(shake) => shake.step(),
+            TaskMachine::Shake(shake) => shake.step(ctx.shakes),
             TaskMachine::HorizontalShake(shake) => shake.step(ctx),
             TaskMachine::EruptionLaunchRocks {
                 state,
@@ -2543,6 +2698,15 @@ pub struct MoveAnim<'a> {
     /// The battler sprite offsets as the screen shows them — see
     /// [`MoveAnim::drawn_mon_sprite_offsets`].
     drawn_offsets: (i32, i32, i32, i32),
+    /// The two battler sprites' own `x2`/`y2` as the `ShakeMon` family leaves
+    /// them, `[slot][axis]` — one shared field per sprite, like the ROM's
+    /// `gSprites[gBattlerSpriteIds[..]].x2` — read by
+    /// [`MoveAnim::mon_shake`] and written by the shake tasks in place.
+    shakes: [[i32; 2]; 2],
+    /// The same field as the screen shows it: the ROM builds the OAM buffer a
+    /// frame after the write, so a shake's offset lands one frame late (the
+    /// `drawn_offsets` above, for the tasks' own channel).
+    drawn_shakes: [[i32; 2]; 2],
     /// The two battlers' species, [player, enemy] — what the anchor model's
     /// picture offsets need (`GetBattlerSpriteFinal_Y`'s `GetBattlerYDelta`).
     /// Empty until the battle tells us (M583).
@@ -2659,6 +2823,8 @@ impl<'a> MoveAnim<'a> {
             palette_fade: None,
             hw_fade: None,
             drawn_offsets: (0, 0, 0, 0),
+            shakes: [[0, 0], [0, 0]],
+            drawn_shakes: [[0, 0], [0, 0]],
             species: [String::new(), String::new()],
             move_power: 0,
             bg_fade: None,
@@ -2837,25 +3003,30 @@ impl<'a> MoveAnim<'a> {
         (side == ANIM_TARGET) == self.target_is_player
     }
 
+    /// The shake tasks' displacement of the two battler sprites **as this
+    /// frame draws it** — `(enemy_dx, enemy_dy, player_dx, player_dy)`, one
+    /// frame behind the tasks' own writes (the ROM's OAM lag; M1017 pinned it
+    /// frame for frame: the ROM's `x2 = 3` writes sit on the frame *before*
+    /// the screenshot that carries the shift, so its own `battle_turn` window
+    /// pairs the two sides 1:1).
     pub fn mon_shake(&self) -> (i32, i32, i32, i32) {
-        let mut out = (0, 0, 0, 0);
-        for t in &self.visual_tasks {
-            let TaskMachine::Shake(shake) = &t.machine else {
-                continue;
-            };
-            if !shake.on {
-                continue;
-            }
-            let to_player = (shake.side as i32 == ANIM_TARGET) == self.target_is_player;
-            if to_player {
-                out.2 = shake.amp_x as i32;
-                out.3 = shake.amp_y as i32;
-            } else {
-                out.0 = shake.amp_x as i32;
-                out.1 = shake.amp_y as i32;
-            }
-        }
-        out
+        (
+            self.drawn_shakes[1][0],
+            self.drawn_shakes[1][1],
+            self.drawn_shakes[0][0],
+            self.drawn_shakes[0][1],
+        )
+    }
+
+    /// The tasks' own offset this frame, before the OAM lag — what a probe
+    /// compares against the ROM's `gSprites[].x2` dump (M1017's `monsprites`).
+    pub fn live_mon_shake(&self) -> (i32, i32, i32, i32) {
+        (
+            self.shakes[1][0],
+            self.shakes[1][1],
+            self.shakes[0][0],
+            self.shakes[0][1],
+        )
     }
 
     /// Current mon displacement — the two battler anchors' own x2/y2, which
@@ -2938,6 +3109,41 @@ impl<'a> MoveAnim<'a> {
         match arg {
             ANIM_ATTACKER | ANIM_TARGET => Some(arg),
             _ => None,
+        }
+    }
+
+    /// The `ShakeMon` family's own lookup: which battler *sprite* the task
+    /// writes, as `battlers`' index (0 the player's, 1 the enemy's) — or
+    /// `None` for the ROM's `SPRITE_NONE` / invisible-battler paths, where the
+    /// task destroys itself on the frame it was created and nothing moves.
+    ///
+    /// `AnimTask_ShakeMon`/`InPlace` go through `GetAnimBattlerSpriteId`
+    /// alone, so in a single battle the partner ids (2 = the attacker's
+    /// partner, 3 = the target's) find no sprite.  `AnimTask_ShakeMon2` has
+    /// its own second branch for the ids 4..8: those name *positions*, and
+    /// the right-hand ones (`PLAYER_RIGHT` for 5, `OPPONENT_RIGHT` for 7 and
+    /// anything above 8) belong to battlers a single battle does not have
+    /// (`IsBattlerSpriteVisible` is false, so the task aborts) — which is why
+    /// GROWL's second `ShakeMon2` (side 3 then, 5 in a double battle) does
+    /// nothing on the ROM's single battle.
+    fn shake_slot(&self, kind: ShakeKind, anim_battler: i32) -> Option<usize> {
+        let atk = if self.attacker_is_player { 0 } else { 1 };
+        let tgt = if self.target_is_player { 0 } else { 1 };
+        match kind {
+            ShakeKind::Mon2 => match anim_battler {
+                0 => Some(atk),
+                1 => Some(tgt),
+                2 | 3 => None,
+                4 => Some(0),
+                6 => Some(1),
+                8 => Some(atk),
+                _ => None,
+            },
+            _ => match anim_battler {
+                0 => Some(atk),
+                1 => Some(tgt),
+                _ => None,
+            },
         }
     }
 
@@ -3024,13 +3230,17 @@ impl<'a> MoveAnim<'a> {
         self.frame += 1;
         // The battlers' `x2`/`y2` *as the screen shows them*: the write lands
         // in the sprite's own state and the OAM buffer is built a frame later
-        // (M881's Earthquake oracle pins both halves against the ROM).
+        // (M881's Earthquake oracle pins both halves against the ROM).  The
+        // shake tasks write the very same field on the ROM, so their offsets
+        // ride the same one-frame lag (M1017: the ROM's own `gSprites[]` dump
+        // shows `x2 = 3` on the frames the *next* screenshot carries it).
         self.drawn_offsets = (
             self.battlers[1].x2,
             self.battlers[1].y2,
             self.battlers[0].x2,
             self.battlers[0].y2,
         );
+        self.drawn_shakes = self.shakes;
 
         // Cries the double-cry / echo tasks scheduled for a later frame.
         let frame = self.frame;
@@ -3094,6 +3304,7 @@ impl<'a> MoveAnim<'a> {
         let mut fade = self.palette_fade.take();
         let mut hw_fade = self.hw_fade;
         let mut battlers = self.battlers;
+        let mut shakes = self.shakes;
         let mut spawned: Vec<AnimSprite> = Vec::new();
         let mut awaited = self.awaited;
         let mut rng = self.rng;
@@ -3102,6 +3313,7 @@ impl<'a> MoveAnim<'a> {
                 fade: &mut fade,
                 hw_fade: &mut hw_fade,
                 battlers: &mut battlers,
+                shakes: &mut shakes,
                 spawned: &mut spawned,
                 awaited: &mut awaited,
                 attacker_slot,
@@ -3127,20 +3339,21 @@ impl<'a> MoveAnim<'a> {
                 alive
             });
 
-            // Visual tasks: shake machines also emit their mirror polarity.
+            // Visual tasks: a shake task that is still alive this frame is
+            // logged with the offset it left on its sprite.
             let mut shake_events: Vec<FxEvent> = Vec::new();
             self.visual_tasks.retain_mut(|t| {
                 let alive = t.machine.step(&mut ctx);
                 if alive {
                     if let TaskMachine::Shake(shake) = &t.machine {
-                        if shake.on {
+                        if let Some(slot) = shake.slot {
                             shake_events.push(FxEvent {
                                 frame,
                                 kind: FxKind::ShakeMon {
-                                    side: shake.side as u8,
-                                    amp_x: shake.amp_x,
-                                    amp_y: shake.amp_y,
-                                    on: shake.on,
+                                    side: slot as u8,
+                                    amp_x: ctx.shakes[slot][0] as i16,
+                                    amp_y: ctx.shakes[slot][1] as i16,
+                                    on: true,
                                 },
                             });
                         }
@@ -3152,6 +3365,7 @@ impl<'a> MoveAnim<'a> {
         }
         self.palette_fade = fade;
         self.hw_fade = hw_fade;
+        self.shakes = shakes;
         self.battlers = battlers;
         self.awaited = awaited;
         self.rng = rng;
@@ -4597,24 +4811,48 @@ impl<'a> MoveAnim<'a> {
             let shake = HorizontalShake::new(kind, 0, amplitude, arg(2));
             let lifetime = shake.lifetime();
             (TaskMachine::HorizontalShake(shake), lifetime)
-        } else if name.starts_with("AnimTask_ShakeMon")
-            || name == "AnimTask_ShakeMonInPlace"
-        {
+        } else if name.starts_with("AnimTask_ShakeMon") {
+            // The three shake tasks (see `ShakeKind`): the name picks the
+            // wave, `argv` is the script's own operand list starting at the
+            // anim battler — `[side, amp_x, amp_y, repeats, delay]`.
+            let kind = if name == "AnimTask_ShakeMonInPlace" {
+                ShakeKind::InPlace
+            } else if name == "AnimTask_ShakeMon2" {
+                ShakeKind::Mon2
+            } else {
+                ShakeKind::Mon
+            };
+            let slot = self.shake_slot(kind, arg(0));
             let mut a = [0i32; 8];
             for (i, v) in argv.iter().take(8).enumerate() {
                 a[i] = *v;
             }
-            let shake = ShakeMon::new(&a);
+            let mut shake = ShakeMon::new(kind, slot, &a, &mut self.shakes);
+            // `ShakeMon::new` ran the init and its own `func(taskId)` call;
+            // the frame's `RunTasks` pass then runs the task once more (the
+            // battle's own callback goes first in `AgbMain`'s loop), so on the
+            // creation frame the body runs *twice*.  M1017's probe read that
+            // off the ROM: the half wave's opening +amp is already gone by the
+            // end of the frame it was written in.  A task the first call
+            // destroyed (`repeats` 1, ShakeMonInPlace's ending half step, a
+            // side with no sprite) is never pushed — the init's write is all
+            // it ever does, and for the two absolute kinds that write is
+            // already back to 0.
+            let alive = shake.step(&mut self.shakes);
             self.fx_log.push(FxEvent {
                 frame: self.frame,
                 kind: FxKind::ShakeMon {
-                    side: shake.side as u8,
-                    amp_x: shake.amp_x,
-                    amp_y: shake.amp_y,
-                    on: shake.on,
+                    side: shake.slot.map(|s| s as u8).unwrap_or(u8::MAX),
+                    amp_x: shake.amp_x as i16,
+                    amp_y: shake.amp_y as i16,
+                    on: alive,
                 },
             });
-            let lifetime = 1 + shake.repeats.max(0) as u32 * (shake.interval.max(0) as u32 + 1);
+            if !alive {
+                self.pc += 1;
+                return;
+            }
+            let lifetime = 2 + shake.data1.max(0) as u32 * (shake.data2.max(0) as u32 + 1);
             (TaskMachine::Shake(shake), lifetime)
         } else if name.starts_with("AnimTask_BlendColorCycle") {
             // Init ran Begin(0→target) and set tRestoreBlend; the loop
@@ -6071,22 +6309,133 @@ mod tests {
             a.tick();
             guard += 1;
         }
-        // The ShakeMon (lifetime 1+6*2=13 from frame 4) outlives the splat;
-        // end passes on frame 15.
+        // The half wave runs its six mirrors from frame 4 and dies on frame
+        // 14 (M1017: two body calls on the creation frame, then one a frame),
+        // so it is the hit splat that holds `end` open to frame 15.
+        let last_shake = a
+            .fx_log
+            .iter()
+            .filter_map(|e| match e.kind {
+                FxKind::ShakeMon { .. } => Some(e.frame),
+                _ => None,
+            })
+            .next_back();
+        assert_eq!(last_shake, Some(13), "the task's last live frame");
         assert_eq!(a.frame, 15);
     }
 
+    /// `AnimTask_ShakeMon`'s half wave, frame for frame: M1017's `monsprites`
+    /// probe read POUND's own `x2` off the ROM (`3 3 0 0 3 3 0 0`, with the
+    /// task created on the frame the mon's `monbg` copy appears, and the task
+    /// dead two frames after the last write).  The creation frame carries
+    /// *two* body calls — the init's own `func(taskId)` and the frame's
+    /// `RunTasks` pass — so the opening `+amp` is already back to 0 by the end
+    /// of that frame.
+    ///
+    /// Two series are pinned below: what the task *writes*
+    /// (`live_mon_shake`, the number the ROM's own `gSprites[]` dump carries)
+    /// and what the frame *draws* (`mon_shake`, one frame later — the OAM
+    /// buffer's own lag, which is why the ROM's screenshots carry the shift
+    /// one frame after the write).
     #[test]
-    fn shakemon_lifetime_matches_step_machine() {
-        // (target, amp_x=3, amp_y=0, repeats=6, interval=1): mirrors on
-        // frames spawn+2k, done after the 6th mirror.
+    fn shake_mon_half_wave_matches_the_rom() {
+        // (target, amp_x=3, amp_y=0, repeats=6, interval=1)
         let d = db(
             r#"{"E":[["createvisualtask","AnimTask_ShakeMon",2,1,3,0,6,1],["waitforvisualfinish"],["end"]]}"#,
         );
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
-        let (frames, _) = run(&mut a, 300);
-        // spawn frame 1 (init step), mirrors on 2,4,6,8,10,12 -> clear at 12.
-        assert_eq!(frames, 12);
+        let (mut written, mut drawn) = (Vec::new(), Vec::new());
+        let mut guard = 0;
+        while !a.is_done() && guard < 300 {
+            a.tick();
+            written.push(a.live_mon_shake().0);
+            drawn.push(a.mon_shake().0);
+            guard += 1;
+        }
+        // created on frame 1: the write at 1 is clobbered in the same frame,
+        // then amp on 3,4 and 7,8, and the task dies on 11 writing 0.
+        assert_eq!(written, vec![0, 0, 3, 3, 0, 0, 3, 3, 0, 0, 0]);
+        assert_eq!(drawn, vec![0, 0, 0, 3, 3, 0, 0, 3, 3, 0, 0]);
+        assert_eq!(a.frame, 11, "the task's own life bounds the animation");
+
+        // ShakeMon2 is the *full* square wave: +amp then -amp, never 0.  The
+        // ROM reads (POISON STING, amp 2, repeats 5) -2 -2 +2 +2 -2 -2 +2 +2
+        // and clears on the frame its last write destroys the task.
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_ShakeMon2",2,1,2,0,5,1],["waitforvisualfinish"],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let (mut written, mut drawn) = (Vec::new(), Vec::new());
+        let mut guard = 0;
+        while !a.is_done() && guard < 300 {
+            a.tick();
+            written.push(a.live_mon_shake().0);
+            drawn.push(a.mon_shake().0);
+            guard += 1;
+        }
+        assert_eq!(written, vec![-2, -2, 2, 2, -2, -2, 2, 2, 0]);
+        assert_eq!(drawn, vec![0, -2, -2, 2, 2, -2, -2, 2, 2]);
+    }
+
+    /// Two shake tasks on the same sprite write *one* field, like the ROM's
+    /// `gSprites[].x2`: a `ShakeMon2` pair cancels itself (each flip reads the
+    /// value the other just wrote) while the half wave's two tasks agree.
+    #[test]
+    fn two_shakes_on_one_sprite_share_the_field() {
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_ShakeMon2",2,1,2,0,6,1],
+                     ["createvisualtask","AnimTask_ShakeMon2",2,1,2,0,6,1],
+                     ["waitforvisualfinish"],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut written = Vec::new();
+        for _ in 0..4 {
+            a.tick();
+            written.push(a.live_mon_shake().0);
+        }
+        // Both tasks flip on the same frames, so the second reads the value
+        // the first just wrote and puts it straight back: the sprite parks on
+        // whatever the creation frame's last write left (`-amp` here), instead
+        // of alternating the way a single task does.
+        assert_eq!(written, vec![-2, -2, -2, -2]);
+    }
+
+    /// The sides the shake tasks can and cannot reach in a single battle:
+    /// GROWL's second task names side 3 (the target's partner) and the ROM
+    /// destroys it on the spot — the first one is the only shake there is.
+    #[test]
+    fn shake_sides_without_a_partner_never_move_anything() {
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_ShakeMon2",2,3,1,0,9,1],["delay",4],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        for _ in 0..6 {
+            a.tick();
+            assert_eq!(a.mon_shake(), (0, 0, 0, 0));
+        }
+    }
+
+    /// `AnimTask_ShakeMonInPlace` walks ±2·amp *around* the offset the sprite
+    /// already carries and hands back a half step (src/battle_anim_mon_movement
+    /// .c:198-250).  (amp 2, shakes 4, delay 1) walks `-2 +2 -2 +2`: the init
+    /// adds `+amp`, the first body call is the even one and takes `2·amp` back
+    /// off, and the last write is the `-amp/2` half step that lands on 0.
+    #[test]
+    fn shake_mon_in_place_walks_around_the_current_offset() {
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_ShakeMonInPlace",2,1,2,0,4,1],["waitforvisualfinish"],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let (mut written, mut drawn) = (Vec::new(), Vec::new());
+        let mut guard = 0;
+        while !a.is_done() && guard < 300 {
+            a.tick();
+            written.push(a.live_mon_shake().0);
+            drawn.push(a.mon_shake().0);
+            guard += 1;
+        }
+        assert_eq!(written, vec![-2, 2, 2, -2, -2, 0]);
+        assert_eq!(drawn, vec![0, -2, 2, 2, -2, -2]);
     }
 
     #[test]

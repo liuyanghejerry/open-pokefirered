@@ -864,6 +864,14 @@ class Game:
         n0 = self.bag_count(item)
         for _ in range(tries):
             st = self.st()
+            if self.bag_count(item) < n0:
+                # The use landed: the page is read one beat after the second A
+                # took it, and the row is gone the moment the count hits zero
+                # (`require(item in rows)` below raised on the spent item — the
+                # M1009 §5.3 transient, which m15's road hit on a REPEL that had
+                # in fact just gone on). The proof stays the falling count, read
+                # below.
+                break
             menu = st.get("menu") or {}
             state = menu.get("state")
             if state is None:

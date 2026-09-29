@@ -14862,11 +14862,31 @@ money: 3000,
                 // background's own horizontal scroll while the script runs
                 // (`gBattle_BG3_X`, M877/M881) — a driver that wants the
                 // shake's extreme frame reads it instead of guessing.
-                "anim": b.move_anim.as_ref().map(|a| json!({
-                    "label": a.script_label(),
-                    "frame": a.frame,
-                    "terrain_x": a.terrain_x(),
-                })),
+                "anim": b.move_anim.as_ref().map(|a| {
+                    // What moves the two battler *sprites* this frame (M1017):
+                    // `shake` is what the script's own `ShakeMon`/`ShakeMon2`/
+                    // `ShakeMonInPlace` tasks have written, `shake_drawn` the
+                    // same one frame on (the OAM buffer's own lag, which is
+                    // what the frame draws of it), `drawn` the Lunge/Dip
+                    // account (also lagged) and `off` the sum the renderer puts
+                    // on each sprite.  A probe reads these instead of guessing
+                    // which of the three moved a sprite.
+                    let off = b.debug_mon_sprite_offsets();
+                    let sh = a.live_mon_shake();
+                    let shd = a.mon_shake();
+                    let dr = a.drawn_mon_sprite_offsets();
+                    json!({
+                        "label": a.script_label(),
+                        "frame": a.frame,
+                        "terrain_x": a.terrain_x(),
+                        "off": {"enemy": [off.0, off.1], "player": [off.2, off.3]},
+                        "shake": {"enemy": [sh.0, sh.1], "player": [sh.2, sh.3]},
+                        "shake_drawn": {
+                            "enemy": [shd.0, shd.1], "player": [shd.2, shd.3]
+                        },
+                        "drawn": {"enemy": [dr.0, dr.1], "player": [dr.2, dr.3]},
+                    })
+                }),
                 // The resolving beat's own clock and the step's length (M1014):
                 // the old fixed 60-frame hold is gone, so a driver that wants the
                 // beat's end reads these instead of counting frames.
