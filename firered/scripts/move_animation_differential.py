@@ -402,6 +402,34 @@ def sprite_step(m, env):
             m[1] = -1
             return True
         return False
+    if k == "crosschop":
+        # [kind, phase, hold, left] — AnimCrossChopHand / …_Step
+        # (battle_anim_fight.c:512-536).  Phase 0's swap call (data[0] empty)
+        # parks the stored `AnimCrossChopHand_Step`, whose elevens hold the
+        # sprite before it lays the eight-call flight across.
+        if m[1] == 0:
+            if m[3] > 0:
+                m[3] -= 1
+                return True
+            if m[3] == 0:
+                m[3] = -1
+                m[1] = 1
+                m[2] = 11
+                return True
+            return False
+        if m[1] == 1:
+            m[2] -= 1
+            if m[2] == 0:
+                m[3] = 8
+                m[1] = 2
+            return True
+        if m[3] > 0:
+            m[3] -= 1
+            return True
+        if m[3] == 0:
+            m[3] = -1
+            return True
+        return False
     if k == "lunge":
         if m[2] > 0:
             m[2] -= 1
@@ -795,13 +823,28 @@ def sprite_machine(env, template, argv):
         return ["fixed", 21, 0]
     if template == "gMagentaHeartSpriteTemplate":
         return ["fixed", 60, 0]
-    if template == "gJumpKickSpriteTemplate":
+    if template in ("gJumpKickSpriteTemplate", "gKarateChopSpriteTemplate"):
         # AnimSlideHandOrFootToTarget → AnimTravelDiagonally: a linear flight
         # of args[4] frames whose destination is the target's anchor (M870).
+        # KARATE CHOP's template *is* that callback (battle_anim_fight.c:88-97);
+        # only its args differ from the jump kick's (M1028).
         m = ["linear", arg(4)]
         if m[1] > 0:
             m[1] -= 1
         return m
+    if template == "gCrossChopHandSpriteTemplate":
+        # AnimCrossChopHand / …_Step (battle_anim_fight.c:512-536): thirty
+        # calls out to `x ∓ 20, y - 20` from the target, eleven held, then the
+        # eight-call flight across (the second leg is `-2 * x2`, from where the
+        # hand is to the mirror of its base).  The creation frame's chained
+        # call is folded in, like the jump kick's.
+        return ["crosschop", 0, 0, 29]
+    if template == "gFistFootRandomPosSpriteTemplate":
+        # AnimFistOrFootRandomPos_Step (battle_anim_fight.c:495-510): data[0]
+        # counts args[1] callbacks down; the hit splat it makes at the same
+        # spot runs the same countdown (and is not counted).  The creation
+        # frame's own chained call is folded in, like the jump kick's.
+        return ["count", max(arg(1) - 1, 0)]
     if template in ("gPoisonPowderParticleSpriteTemplate",
                     "gSleepPowderParticleSpriteTemplate",
                     "gStunSporeParticleSpriteTemplate"):

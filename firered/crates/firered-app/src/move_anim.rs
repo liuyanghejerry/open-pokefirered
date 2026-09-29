@@ -1134,6 +1134,41 @@ enum SpriteMachine {
     /// to the destination its init callback parked in data[2]/data[4] and
     /// then runs the callback stored in data[6] (`DestroyAnimSprite`).
     LinearFlight(LinearFlight),
+    /// AnimCrossChopHand / `AnimCrossChopHand_Step`
+    /// (battle_anim_fight.c:512-536): the hand starts on the *target* (every
+    /// anim sprite is created there, src/battle_anim.c:395-399), sets off 20 px
+    /// to the side args[2] picks (`sprite->hFlip = 1` for the second one) and
+    /// 20 up, flies that leg over thirty callbacks, holds eleven, and then
+    /// flies the last eight across to the *mirror* of where it started:
+    /// `AnimCrossChopHand_Step` lays the second flight from `x + x2` to
+    /// `x - x2`, so it covers `-2 * x2` and swings the hand over the mon to
+    /// its far side, with `DestroyAnimSprite` stored behind it.
+    CrossChop {
+        /// 0 = the flight out, 1 = the eleven-call hold, 2 = the flight across.
+        phase: u8,
+        /// Phase 1's own `++data[5] == 11` counter.
+        hold: i32,
+        flight: LinearFlight,
+        /// Where the first leg left the *base*: `AnimCrossChopHand_Step` folds
+        /// `sprite->x2` into `sprite->x` before laying the second leg, and the
+        /// port's renderer keeps the creation-time base, so the move has to ride
+        /// here (the sprite's `x` is a snapshot).
+        carry: (i16, i16),
+    },
+    /// AnimFistOrFootRandomPos / `…_Step` (battle_anim_fight.c:457-510): the
+    /// fist or foot lands somewhere inside args[0]'s battler picture (the
+    /// random draw plus args[2]'s anim frame, which is `Random() % 5` when the
+    /// script passes a negative) and counts args[1] callbacks down before
+    /// destroying itself.  The `gBasicHitSplatSpriteTemplate` it also creates
+    /// (data[7]) is not in `gAnimVisualTaskCount` — it cannot hold a
+    /// `waitforvisualfinish` — and it sits behind the fist
+    /// (`subpriority + 1`), where the ROM's own frames show no ink of its
+    /// own; the port draws the fist only.
+    FistFootRandomPos {
+        left: i32,
+        /// The placement's random x/y jitter (`x2`/`y2` on the ROM's sprite).
+        jitter: (i16, i16),
+    },
     /// AnimThrowProjectile (battle_anim_mons.c:1463-1480): the linear flight
     /// above plus `TranslateAnimHorizontalArc`'s own sine.
     ArcFlight(ArcFlight),
@@ -1837,6 +1872,60 @@ impl SpriteMachine {
             }
             SpriteMachine::LinearFlight(flight) => flight.step(),
             SpriteMachine::ArcFlight(arc) => arc.step(),
+            SpriteMachine::CrossChop { phase, hold, flight, carry } => match *phase {
+                // The thirty-call flight out.  Its swap frame (the call that
+                // finds data[0] empty and parks the stored
+                // `AnimCrossChopHand_Step`) is the one that moves the machine
+                // on; `LinearFlight::step`'s own two-stage tail is exactly
+                // that, so phase 0 only has to watch for it.
+                0 => {
+                    let alive = flight.step();
+                    if flight.left < 0 {
+                        *phase = 1;
+                        *hold = 11;
+                    }
+                    alive
+                }
+                // `AnimCrossChopHand_Step`'s `++data[5] == 11`: eleven calls
+                // with the hand parked, the last one laying the flight across
+                // — data[2]/data[4] = `x - x2` / `y - y2` with `x += x2`
+                // first, i.e. from where the hand is to the mirror of the
+                // base it started from, `-2 * x2` in all (:530-536).
+                1 => {
+                    *hold -= 1;
+                    if *hold == 0 {
+                        let (x2, y2) = (flight.x2, flight.y2);
+                        let start = (flight.init.0 as i32 + x2, flight.init.1 as i32 + y2);
+                        let dest = (flight.init.0 as i32 - x2, flight.init.1 as i32 - y2);
+                        let mut across = LinearFlight::new(8, start, dest);
+                        across.init = flight.init;
+                        *flight = across;
+                        // `sprite->x += sprite->x2` — the base moves under the
+                        // sprite, which the renderer's fixed `x` cannot, so the
+                        // offset carries it from here on.
+                        *carry = (
+                            carry.0.wrapping_add(x2 as i16),
+                            carry.1.wrapping_add(y2 as i16),
+                        );
+                        *phase = 2;
+                    }
+                    true
+                }
+                // The eight-call flight across, `DestroyAnimSprite` behind it.
+                _ => flight.step(),
+            },
+            // AnimFistOrFootRandomPos_Step (:495-510): data[0] counts down and
+            // the call that finds it empty destroys the fist (the ROM frees the
+            // splat it made in data[7] from the same callback; the port does not
+            // draw that one — see `FistFootRandomPos` above).
+            SpriteMachine::FistFootRandomPos { left, .. } => {
+                if *left > 0 {
+                    *left -= 1;
+                    true
+                } else {
+                    false
+                }
+            }
             SpriteMachine::VoltBolt { left } => {
                 if *left > 0 {
                     *left -= 1;
@@ -1860,6 +1949,11 @@ impl SpriteMachine {
         match self {
             SpriteMachine::LinearFlight(flight) => Some(flight.init),
             SpriteMachine::ArcFlight(arc) => Some(arc.flight.init),
+            SpriteMachine::CrossChop { flight, .. } => Some(flight.init),
+            // `AnimFistOrFootRandomPos` writes `sprite->x/y` outright onto
+            // args[0]'s battler (:466-481), so the sprite's base *is* that
+            // anchor and the random spot rides in `offset()`.
+            SpriteMachine::FistFootRandomPos { .. } => Some((0, 0)),
             SpriteMachine::Endure { init, .. } => Some(*init),
             SpriteMachine::SplatAffine { init, .. } => Some(*init),
             SpriteMachine::CrossImpact { init, .. } => Some(*init),
@@ -3705,6 +3799,27 @@ impl<'a> MoveAnim<'a> {
         }
     }
 
+    /// `GetBattlerSpriteCoordAttr(battler, BATTLER_COORD_ATTR_WIDTH/HEIGHT)`
+    /// (battle_anim_mons.c:2054-2060): the mon's own picture size — the back
+    /// picture's for the player's side, the front one's for the foe's.
+    /// `AnimFistOrFootRandomPos` draws its random spot inside it.
+    pub fn mon_pic_size_side(&self, side: i32) -> (i32, i32) {
+        let (species, is_player) = if side == ANIM_TARGET {
+            (
+                &self.species[1 - self.attacker_slot()],
+                !self.attacker_is_player,
+            )
+        } else {
+            (&self.species[self.attacker_slot()], self.attacker_is_player)
+        };
+        let c = firered_data::battle_bg::mon_coords(species).0;
+        if is_player {
+            (c.back_w as i32, c.back_h as i32)
+        } else {
+            (c.front_w as i32, c.front_h as i32)
+        }
+    }
+
     /// 0 while the script's attacker is the player, 1 otherwise (the index
     /// into `species` for the two script sides).
     fn attacker_slot(&self) -> usize {
@@ -3809,6 +3924,11 @@ impl<'a> MoveAnim<'a> {
             SpriteMachine::LinearFlight(flight) | SpriteMachine::ArcFlight(ArcFlight { flight, .. }) => {
                 (flight.x2, flight.y2)
             }
+            SpriteMachine::CrossChop { flight, carry, .. } => (
+                flight.x2 + carry.0 as i32,
+                flight.y2 + carry.1 as i32,
+            ),
+            SpriteMachine::FistFootRandomPos { jitter, .. } => (jitter.0 as i32, jitter.1 as i32),
             _ => (0, 0),
         }
     }
@@ -4464,23 +4584,36 @@ impl<'a> MoveAnim<'a> {
                 ANIM_TARGET
             }),
             // AnimTravelDiagonally's own init calls park the hand/foot on
-            // args[5]'s battler (battle_anim_mons.c:1493-1505).
-            "gJumpKickSpriteTemplate" => Some(if argv.get(5) == Some(&0) {
-                ANIM_ATTACKER
-            } else {
-                ANIM_TARGET
-            }),
+            // args[5]'s battler (battle_anim_mons.c:1493-1505).  KARATE CHOP's
+            // template is the same callback behind a second name
+            // (battle_anim_fight.c:88-97 and :100-109 both end in
+            // `AnimSlideHandOrFootToTarget`).
+            "gJumpKickSpriteTemplate" | "gKarateChopSpriteTemplate" => {
+                Some(if argv.get(5) == Some(&0) {
+                    ANIM_ATTACKER
+                } else {
+                    ANIM_TARGET
+                })
+            }
             // These two name their battler in args[0] — AnimHitSplatRandom's
             // `args[0] == ANIM_ATTACKER` and AnimHitSplatOnMonEdge's
             // `GetAnimBattlerSpriteId(args[0])` (battle_anim_normal.c:944-969) —
             // so they cannot take the hit splat family's args[2] rule below.
-            "gRandomPosHitSplatSpriteTemplate" | "gMonEdgeHitSplatSpriteTemplate" => {
+            // `AnimFistOrFootRandomPos` is the same shape: DOUBLE KICK's
+            // createsprite names the attacker while args[0] = 1 parks the
+            // fist on the target (battle_anim_fight.c:461-464).
+            "gRandomPosHitSplatSpriteTemplate" | "gMonEdgeHitSplatSpriteTemplate"
+            | "gFistFootRandomPosSpriteTemplate" => {
                 Some(if argv.first() == Some(&0) {
                     ANIM_ATTACKER
                 } else {
                     ANIM_TARGET
                 })
             }
+            // `AnimCrossChopHand` places the hand on the *target* whatever side
+            // the script's createsprite named (`InitSpritePosToAnimTarget`,
+            // battle_anim_fight.c:514).
+            "gCrossChopHandSpriteTemplate" => Some(ANIM_TARGET),
             // `AnimGrantingStars` only overrides the createsprite placement when
             // args[2] is 0, and then it is the attacker's own coords
             // (battle_anim_effects_1.c:4159-4161).
@@ -4821,16 +4954,22 @@ impl<'a> MoveAnim<'a> {
             "gSlideMonToOriginalPosSpriteTemplate" => {
                 SpriteMachine::Countdown { left: arg(2) }
             }
-            // AnimJumpKick → AnimSlideHandOrFootToTarget → AnimTravelDiagonally
+            // AnimJumpKick / AnimSlideHandOrFootToTarget / AnimTravelDiagonally
             // (battle_anim_fight.c:428-436, :416-426,
             // battle_anim_mons.c:1482-1510): the hand/foot sits on args[5]'s
             // battler and flies from there to that same battler's anchor.
+            // KARATE CHOP's `gKarateChopSpriteTemplate` is the same machine: its
+            // callback *is* `AnimSlideHandOrFootToTarget` (:88-97), which is the
+            // one `AnimJumpKick` forwards to (:428-436); the only thing the jump
+            // kick adds is a contest-only flip, so in a battle the two templates
+            // differ by args alone (the chop passes anim frame 3, the hand, and
+            // args[7] = 0 so the y-flip stays off).
             // args: 0/1 the placement offsets, 2/3 the aim's own, 4 the speed,
             // 5 which battler both are (0 attacker), 6 the anim frame
             // (`StartSpriteAnim`), 7 the y-flip gate.  args[6] is zeroed before
             // the flight runs, which is what picks the
             // `respectMonPicOffsets = TRUE` arm of both init calls.
-            "gJumpKickSpriteTemplate" => {
+            "gJumpKickSpriteTemplate" | "gKarateChopSpriteTemplate" => {
                 self.last_sprite_variant = arg(6).max(0) as usize;
                 // AnimSlideHandOrFootToTarget flips the *y* offsets for an
                 // enemy attacker (:418-422), AnimTravelDiagonally the aim's x
@@ -4857,6 +4996,74 @@ impl<'a> MoveAnim<'a> {
                     LinearFlight::new(arg(4), start, dest)
                         .spawned(((2 * x0) as i16, (2 * a1) as i16)),
                 )
+            }
+            // AnimCrossChopHand / `AnimCrossChopHand_Step`
+            // (battle_anim_fight.c:512-536).  args[0]/args[1] are the
+            // placement's own offsets — `InitSpritePosToAnimTarget(sprite,
+            // TRUE)` (:514) adds them to the *target's* X_2/Y_PIC_OFFSET the
+            // sprite was already created on — args[2] picks the side the first
+            // leg's 20 px go to (and hflips the right hand, :522), and the
+            // speed is the callback's own literals: 30 calls out, eleven held,
+            // 8 across.
+            "gCrossChopHandSpriteTemplate" => {
+                let init = (self.initial_x_offset(arg(0)) as i16, arg(1) as i16);
+                let start = (
+                    self.anchor(ANIM_TARGET).coord_x() + init.0 as i32,
+                    self.pic_offset_y_side(ANIM_TARGET) + init.1 as i32,
+                );
+                let dest = (
+                    start.0 + if arg(2) == 0 { -20 } else { 20 },
+                    start.1 - 20,
+                );
+                // The template's own anim table starts at
+                // `sAnims_HandsAndFeet[3]` (battle_anim_fight.c:132-141) and the
+                // callback never calls `StartSpriteAnim`, so the sprite stays on
+                // the *left hand* frame and the right hand is the OAM's hFlip.
+                self.last_sprite_variant = 3;
+                self.last_sprite_flip = (arg(2) != 0, false);
+                SpriteMachine::CrossChop {
+                    phase: 0,
+                    hold: 0,
+                    flight: LinearFlight::new(30, start, dest).spawned(init),
+                    carry: (0, 0),
+                }
+            }
+            // AnimFistOrFootRandomPos / `…_Step` (battle_anim_fight.c:457-510):
+            // the fist or foot lands on args[0]'s battler somewhere inside its
+            // picture and counts args[1] calls down.  args[2] is the anim frame
+            // (`StartSpriteAnim`), drawn from the five-entry table when the
+            // script passes it negative — DOUBLE KICK and THRASH both pass one
+            // outright, so the draw is only the unit-test/ROM-negative path.
+            "gFistFootRandomPosSpriteTemplate" => {
+                let side = if arg(0) == 0 { ANIM_ATTACKER } else { ANIM_TARGET };
+                let (w, h) = self.mon_pic_size_side(side);
+                let anim_frame = if arg(2) < 0 {
+                    self.random() % 5
+                } else {
+                    arg(2)
+                };
+                self.last_sprite_variant = anim_frame.max(0) as usize;
+                // x = Random() % (width / 2), y = Random() % (height / 4), each
+                // negated on another coin flip (:473-479), and a player-side
+                // battler's spot sits 16 px higher (`0xFFF0` is s16's -16,
+                // :480-481).
+                let x = if w >= 2 { self.random() % (w / 2) } else { 0 };
+                let y = if h >= 4 { self.random() % (h / 4) } else { 0 };
+                let x = if self.random() & 1 != 0 { -x } else { x };
+                let y = if self.random() & 1 != 0 { -y } else { y };
+                let is_player = (side == ANIM_TARGET) == self.attacker_is_player;
+                let jitter = (
+                    x as i16,
+                    (if is_player { y - 16 } else { y }) as i16,
+                );
+                SpriteMachine::FistFootRandomPos {
+                    // `CreateSpriteAndAnimate` runs the fist's own first
+                    // `AnimFistOrFootRandomPos_Step` right after the init
+                    // callback, on the frame it is made (src/sprite.c:598-601),
+                    // so data[0] is already one short.
+                    left: (arg(1) - 1).max(0),
+                    jitter,
+                }
             }
             // AnimEndureEnergy / AnimEndureEnergy_Step
             // (battle_anim_effects_1.c:4812-4840): the spark sits on args[0]'s
@@ -8481,6 +8688,204 @@ mod tests {
         assert!(path[11].is_none(), "destroyed on the twelfth call");
         assert_eq!(spawn_end_frame(
             r#"["createsprite","gJumpKickSpriteTemplate",0,2,-16,8,0,0,10,1,1,1]"#), 12);
+    }
+
+    /// M1028 / `gKarateChopSpriteTemplate` (battle_anim_fight.c:88-97): KARATE
+    /// CHOP's template *is* `AnimSlideHandOrFootToTarget` — the callback
+    /// `AnimJumpKick` forwards to — so KARATE CHOP's `createsprite` has to run
+    /// the jump kick's machine with the chop's own args: anim frame 3 (the left
+    /// hand), args[1] = 0 (no upward placement) and args[7] = 0 (no y-flip).
+    /// The port used to fall through to `DEFAULT_SPRITE_LIFETIME`'s 24 frames,
+    /// which is the whole of KARATE CHOP's +13 (M1026 §7.7).
+    #[test]
+    fn karate_chops_hand_is_the_jump_kick_machine_without_the_flip() {
+        let spawn = r#"["createsprite","gKarateChopSpriteTemplate",0,2,-16,0,0,0,10,1,3,0]"#;
+        let text = format!(
+            r#"{{"moves":{{"TEST":{{"id":1,"entry":"E"}}}},"labels":{{"E":[{spawn},
+                ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}}}"#
+        );
+        let d: MoveAnimsDb = serde_json::from_str(&text).expect("test db");
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut path = Vec::new();
+        for _ in 0..13 {
+            a.tick();
+            path.push(a.sprites().first().map(|sp| {
+                (sp.x, sp.y, MoveAnim::offset(sp), sp.variant, sp.anchor_override)
+            }));
+        }
+        assert!(
+            !a.spawn_log[0].default_lifetime,
+            "the audit must see a ported callback"
+        );
+        let up = path[0].unwrap();
+        // The target's own origin, args[0] twice: x = 2 * -16, and y = 2 * 0 —
+        // the one argv the chop does not share with the jump kick.
+        assert_eq!((up.0, up.1), (-32, 0));
+        assert_eq!(up.3, 3, "StartSpriteAnim(args[6]) — the hand's frame");
+        assert_eq!(up.4, Some(ANIM_TARGET), "args[5] parks it on the target");
+        // args[2] = args[3] = 0, so the aim is the target's own X_2/Y_PIC_OFFSET
+        // 32 px to the right: |32| << 8 / 10 = 818 a call, floored by `>> 8`,
+        // then `LinearFlight::step`'s swap call and the destroy after it.
+        assert_eq!(
+            path[..11].iter().map(|p| p.unwrap().2).collect::<Vec<_>>(),
+            [(3, 0), (6, 0), (9, 0), (12, 0), (15, 0),
+             (19, 0), (22, 0), (25, 0), (28, 0), (31, 0), (31, 0)]
+        );
+        assert!(path[11].is_none(), "destroyed on the twelfth call");
+        assert_eq!(
+            spawn_end_frame(spawn),
+            12,
+            "eleven frames up — the ROM's chop sprite lives f7–f17 (M1026 §7.7)"
+        );
+        // The enemy attacking mirrors args[0] the same way (SetAnimSpriteInitialXOffset
+        // already flips a positive offset toward the other battler), and the chop's
+        // args[7] = 0 keeps the *y* half of the jump kick's own flip off.
+        let mut b = MoveAnim::new(&d, "TEST", false, true, 0).unwrap();
+        b.tick();
+        let foe = b.sprites().first().unwrap();
+        assert_eq!((foe.x, foe.y), (32, 0));
+    }
+
+    /// M1028 / AnimCrossChopHand / `AnimCrossChopHand_Step`
+    /// (battle_anim_fight.c:512-536): the hand is placed on the *target* (every
+    /// anim sprite is created there, src/battle_anim.c:395-399), flies 20 px
+    /// side-and-up over thirty calls, holds eleven, and then takes the
+    /// eight-call flight across — `data[2] = x - x2` with `x += x2` first, i.e.
+    /// from where it is to the mirror of its base, `-2 * x2`.  The second hand
+    /// (args[2] != 0) goes the other way and is the OAM's hFlip.
+    #[test]
+    fn cross_chop_hands_sweep_out_hold_and_cross() {
+        let spawn = r#"["createsprite","gCrossChopHandSpriteTemplate",0,2,0,0,0]"#;
+        let text = format!(
+            r#"{{"moves":{{"TEST":{{"id":1,"entry":"E"}}}},"labels":{{"E":[{spawn},
+                ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}}}"#
+        );
+        let d: MoveAnimsDb = serde_json::from_str(&text).expect("test db");
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut path = Vec::new();
+        for _ in 0..53 {
+            a.tick();
+            path.push(a.sprites().first().map(|sp| {
+                let (ox, oy) = MoveAnim::offset(sp);
+                // `AnimCrossChopHand_Step` moves the sprite's own base when it
+                // lays the second leg (`x += x2`, then x2 = 0), so the position
+                // on screen is the base plus the live offset, as the renderer
+                // draws it.
+                (sp.x as i32 + ox, sp.y as i32 + oy, sp.variant, sp.flip)
+            }));
+        }
+        assert!(!a.spawn_log[0].default_lifetime);
+        // The bare target's own origin for args[0] = args[1] = 0, on the left
+        // hand's frame (the template's anim table starts at
+        // `sAnims_HandsAndFeet[3]` and the callback never calls
+        // `StartSpriteAnim`).
+        assert_eq!(
+            ((path[0].unwrap().0, path[0].unwrap().1), path[0].unwrap().2, path[0].unwrap().3),
+            ((0, 0), 3, (false, false))
+        );
+        // `|20| << 8 / 30 = 170` a call, sign in bit 0 → 171 accumulating to
+        // exactly -20 after the thirtieth call.
+        assert_eq!((path[28].unwrap().0, path[28].unwrap().1), (-19, -19));
+        assert_eq!(
+            (path[29].unwrap().0, path[29].unwrap().1),
+            (-20, -20),
+            "the thirtieth call arrives"
+        );
+        assert_eq!(
+            (path[30].unwrap().0, path[30].unwrap().1),
+            (-20, -20),
+            "the swap call holds it"
+        );
+        // Eleven held calls: ticks 32..42, the last of which lays the leg across
+        // — `x += x2` moves the base 20 px over, so the *base* changes while the
+        // position on screen does not.
+        assert_eq!((path[40].unwrap().0, path[40].unwrap().1), (-20, -20));
+        assert_eq!(
+            (path[41].unwrap().0, path[41].unwrap().1),
+            (-20, -20),
+            "the eleventh hold call"
+        );
+        // `(40 << 8) / 8 = 1280` a call → exactly +40 over the eight, so the hand
+        // ends 20 px past its base, on the far side of the mon.
+        assert_eq!((path[42].unwrap().0, path[42].unwrap().1), (-15, -15));
+        assert_eq!(
+            (path[49].unwrap().0, path[49].unwrap().1),
+            (20, 20),
+            "the eighth call of the leg across"
+        );
+        assert_eq!(
+            (path[50].unwrap().0, path[50].unwrap().1),
+            (20, 20),
+            "the second swap call"
+        );
+        assert!(path[51].is_none(), "destroyed on the fifty-second call");
+        assert_eq!(spawn_end_frame(spawn), 52);
+        // The right hand: 20 px the other way, hflipped, same lifetime.
+        let right =
+            r#"["createsprite","gCrossChopHandSpriteTemplate",0,2,0,0,1]"#;
+        let text = format!(
+            r#"{{"moves":{{"TEST":{{"id":1,"entry":"E"}}}},"labels":{{"E":[{right},
+                ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}}}"#
+        );
+        let d: MoveAnimsDb = serde_json::from_str(&text).expect("test db");
+        let mut b = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        for _ in 0..30 {
+            b.tick();
+        }
+        let sp = b.sprites().first().unwrap();
+        let (ox, oy) = MoveAnim::offset(sp);
+        // The right hand goes the *other* way, and the ROM's own truncation is
+        // asymmetric: `|20| << 8 / 30` is 170, kept even for a rightward flight
+        // (`&= ~1`) but bumped to 171 with the sign bit for a leftward one, so
+        // thirty calls land on +19 rather than +20.
+        assert_eq!((sp.x as i32 + ox, sp.y as i32 + oy), (19, -20));
+        assert_eq!((sp.variant, sp.flip), (3, (true, false)));
+        assert_eq!(spawn_end_frame(right), 52);
+    }
+
+    /// M1028 / AnimFistOrFootRandomPos / `…_Step` (battle_anim_fight.c:457-510):
+    /// the fist lands on args[0]'s battler — DOUBLE KICK's createsprite names
+    /// the attacker while args[0] = 1 parks the fist on the target — somewhere
+    /// inside that mon's picture, draws its frame from args[2], carries the hit
+    /// splat it makes in data[7] (created with `CreateSprite`, so out of
+    /// `gAnimVisualTaskCount`) and counts args[1] calls down before both go.
+    #[test]
+    fn fist_foot_random_pos_counts_down_on_its_battler() {
+        let spawn = r#"["createsprite","gFistFootRandomPosSpriteTemplate",0,3,1,20,1]"#;
+        let text = format!(
+            r#"{{"moves":{{"TEST":{{"id":1,"entry":"E"}}}},"labels":{{"E":[{spawn},
+                ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}}}"#
+        );
+        let d: MoveAnimsDb = serde_json::from_str(&text).expect("test db");
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut path = Vec::new();
+        for _ in 0..22 {
+            a.tick();
+            path.push(
+                a.sprites()
+                    .first()
+                    .map(|sp| (sp.x, sp.y, MoveAnim::offset(sp), sp.variant, sp.anchor_override)),
+            );
+        }
+        assert!(!a.spawn_log[0].default_lifetime, "the audit must see a ported callback");
+        let up = path[0].unwrap();
+        assert_eq!(up.4, Some(ANIM_TARGET), "args[0] = 1 names the target");
+        assert_eq!(up.3, 1, "StartSpriteAnim(args[2])");
+        assert_eq!((up.0, up.1), (0, 0), "the mon's own X_2/Y_PIC_OFFSET");
+        // No species in the test's anchors, so `mon_coords`' 64x64 default:
+        // `Random() % 32` and `Random() % 16`, each signed by its own coin
+        // flip, and the battler is the foe's — no -16 player-side nudge.
+        assert!(up.2 .0.abs() < 32 && up.2 .1.abs() < 16, "{:?}", up.2);
+        assert_eq!(path[18].unwrap().2, up.2, "the fist does not move");
+        assert_eq!(path[19].unwrap().2, up.2);
+        assert!(path[20].is_none(), "destroyed on the twenty-first call");
+        assert!(a.sprites().is_empty());
+        assert_eq!(spawn_end_frame(spawn), 21);
+        // THRASH's own args: a ten-call fist at a random spot on the target.
+        assert_eq!(
+            spawn_end_frame(r#"["createsprite","gFistFootRandomPosSpriteTemplate",1,3,1,10,0]"#),
+            11
+        );
     }
 
     /// M870 / AnimEndureEnergy (battle_anim_effects_1.c:4812-4840): ENDURE's
