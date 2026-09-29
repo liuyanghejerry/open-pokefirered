@@ -3900,18 +3900,18 @@ impl Battle {
     }
 
     /// The rotation each battler *picture* is drawn with this frame —
-    /// `(enemy, player)`, `None` on the side no rotation task is up for.  It
-    /// comes off the same channel as the offsets above: `mon_rotation`'s own
-    /// value of the frame before (`drawn_mon_rotation`), because
-    /// `SetSpriteRotScale` leaves the matrix in the OAM and the frame that
-    /// samples through it is the next one (M1029).  The unit is the ROM's
-    /// 1/65536 turn.
+    /// `(enemy, player)`, `None` on a side no `RotateMon*` task has left a
+    /// matrix on.  It comes off the same channel as the offsets above:
+    /// `mon_rotation`'s own value of the frame before (`drawn_mon_rotation`),
+    /// because `SetSpriteRotScale` leaves the matrix in the OAM and the frame
+    /// that samples through it is the next one (M1029).  The unit is the ROM's
+    /// 1/65536 turn; a task that destroys itself without a `ResetSpriteRotScale`
+    /// (`AnimTask_RotateMonSpriteToSide`'s mode 0 legs) leaves its tilt standing
+    /// for the frames between it and the next writer (M1030).
     pub fn debug_mon_sprite_rotation(&self) -> (Option<i32>, Option<i32>) {
-        match self.move_anim.as_ref().and_then(|ma| ma.drawn_mon_rotation()) {
-            Some((1, rot)) => (Some(rot), None),
-            Some((0, rot)) => (None, Some(rot)),
-            _ => (None, None),
-        }
+        self.move_anim
+            .as_ref()
+            .map_or((None, None), |ma| ma.drawn_mon_rotation())
     }
 
     /// Phase name for scripted captures (BattlePhase is private).
@@ -36363,8 +36363,10 @@ mod tests {
         };
         let mut idle = InputState::new();
         // What the draw read last frame: the rotation channel's own lag rule,
-        // checked frame for frame the way M1021 checks the two axes'.
-        let mut prev_live: Option<(usize, i32)> = None;
+        // checked frame for frame the way M1021 checks the two axes'.  PECK
+        // turns the *target's* sprite — the enemy half of the channel's
+        // `(enemy, player)` pair.
+        let mut prev_live: Option<i32> = None;
         // The frame the write lands one ahead of the screen — the only place
         // the lag is visible on its own — and the frame the screen carries it.
         let mut lagging: Option<(FrameBuffer, i32, i32)> = None;
@@ -36378,12 +36380,12 @@ mod tests {
             let ma = b.move_anim.as_ref().unwrap();
             assert_eq!(
                 drawn,
-                ma.drawn_mon_rotation().filter(|(slot, _)| *slot == 1).map(|(_, r)| r),
+                ma.drawn_mon_rotation().0,
                 "the rotation the draw uses is the enemy half of the drawn channel"
             );
-            let live = ma.mon_rotation().filter(|(slot, _)| *slot == 1).map(|(_, r)| r);
+            let live = ma.mon_rotation().0;
             assert_eq!(
-                drawn, prev_live.map(|(_, r)| r),
+                drawn, prev_live,
                 "the tilt rides the same one-frame lag the offsets do"
             );
             seen.push(drawn);
@@ -36396,7 +36398,7 @@ mod tests {
             if drawn.is_none() && live.is_some() && lagging.is_none() {
                 lagging = Some((f, off.0, off.1));
             }
-            prev_live = ma.mon_rotation();
+            prev_live = live;
             idle.begin_frame();
             b.update(&d, &c, &idle);
         }
