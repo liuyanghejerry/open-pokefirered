@@ -48,7 +48,7 @@
 //!   the decomp data;
 //! - BlendBattleAnimPal / BlendBattleAnimPalExclude / BlendParticle /
 //!   BlendColorCycle / ScaleMonAndRestore / SwayMon / RotateMonSpriteToSide /
-//!   TranslateMonElliptical / BlendMonInAndOut / ShakeTargetBasedOnMovePower
+//!   BlendMonInAndOut / ShakeTargetBasedOnMovePower
 //!   OrDmg / ShakeTargetInPattern / MetallicShine / GrowAndShrink /
 //!   DeepInhale / StretchTargetUp / WindUpLunge / PainSplitMovement /
 //!   StatusClearedEffect / MoveSeismicTossBg are args-driven counters;
@@ -2184,6 +2184,104 @@ impl SplashMon {
     }
 }
 
+/// `AnimTask_TranslateMonElliptical` / `...RespectSide`
+/// (src/battle_anim_mon_movement.c:330-380): the mon's picture walks an
+/// ellipse that begins and ends at its origin — the hop QUICK_ATTACK, AGILITY,
+/// TAIL_WHIP, WRAP and fifteen more moves lead with (M1022 counts 19 call
+/// sites, every one of them with a non-zero height).
+///
+/// The body writes the sprite's **`x2` and `y2`** outright, both axes on the
+/// same call: `x2 = Sin(data[5], width)`, `y2 = -Cos(data[5], height) +
+/// height` (a *rise* above the origin, so it starts and ends at 0).  The angle
+/// is a `u8` wheel — `data[5] = (data[5] + 2^clamp(args[4], 5)) & 0xFF`, one
+/// lap a wrap, `data[3]` laps in all — and the lap that empties `data[3]`
+/// clears both axes and destroys the task **in the same call as that lap's
+/// last write**, so the write itself is never visible.
+///
+/// M1022's `monsprites` probe of the ROM (QUICK_ATTACK: width 24, height 6,
+/// one lap, speed 5 → a 32-unit step, an eight-call lap) read the attacker's
+/// sprite walking `(x2, y2)` = `(16, 2) (24, 6) (16, 11) (0, 12) (-17, 11)
+/// (-24, 6) (0, 0)` — with the first two of the lap's eight calls on the
+/// creation frame (the init's own `func(taskId)` plus the frame's `RunTasks`
+/// pass, the `ShakeMon` family's rule) and one a frame after that.  So the
+/// opening `(0, 0)` call is invisible and the eight calls span seven frames.
+struct Elliptical {
+    /// `GetAnimBattlerSpriteId(args[0])` as `battlers`' index: the sprite both
+    /// writes land on.  `None` is the ROM's partner id in a single battle —
+    /// the write goes to a sprite the port does not have, but the task still
+    /// runs its laps (`AnimTask_TranslateMonElliptical` has no `SPRITE_NONE`
+    /// abort, unlike the shake tasks).
+    slot: Option<usize>,
+    /// data[1]: the ellipse's half-width.  `...RespectSide` negates it for a
+    /// non-player attacker, which mirrors the whole path.
+    width: i32,
+    /// data[2]: the ellipse's half-height.
+    height: i32,
+    /// data[3]: laps left (`u8` on the ROM, decremented once a wrap).
+    laps: i32,
+    /// data[4]: `2^speed`, the angle units a call adds.
+    period: i32,
+    /// data[5]: the angle, a `u8` the body wraps.
+    angle: i32,
+    /// The body calls from the init's own onward: `laps` trips round a
+    /// 256-unit wheel at `period` a call (the lifetime estimate).
+    calls: u32,
+    /// `DestroyAnimVisualTask` already fired.
+    dead: bool,
+}
+
+impl Elliptical {
+    /// The init, followed by the decomp's own immediate `func(taskId)` call.
+    /// `args` is the script's operand list starting at the anim battler:
+    /// `[side, width, height, laps, speed]`.
+    fn new(slot: Option<usize>, args: &[i32], off: &mut [[i32; 2]; 2]) -> Elliptical {
+        let g = |i: usize| args.get(i).copied().unwrap_or(0);
+        let period = 1 << g(4).clamp(0, 5);
+        let mut e = Elliptical {
+            slot,
+            width: g(1),
+            height: g(2),
+            laps: g(3),
+            period,
+            angle: 0,
+            calls: g(3).max(0) as u32 * (256 / period as u32),
+            dead: false,
+        };
+        e.step(off);
+        e
+    }
+
+    /// One `_Step` call; returns true while still alive.
+    fn step(&mut self, shakes: &mut [[i32; 2]; 2]) -> bool {
+        if self.dead {
+            return false;
+        }
+        let angle = self.angle as u8;
+        if let Some(slot) = self.slot {
+            shakes[slot][0] = firered_data::trig::sin_scaled(angle, self.width);
+            shakes[slot][1] = -firered_data::trig::cos_scaled(angle, self.height) + self.height;
+        }
+        self.angle = (self.angle + self.period) & 0xFF;
+        if self.angle == 0 {
+            self.laps -= 1;
+        }
+        if self.laps == 0 {
+            if let Some(slot) = self.slot {
+                shakes[slot] = [0, 0];
+            }
+            self.dead = true;
+            return false;
+        }
+        true
+    }
+
+    /// The frames the task holds `gAnimVisualTaskCount`: the two calls of the
+    /// creation frame plus one a frame, less the call that destroys it.
+    fn lifetime(&self) -> u32 {
+        self.calls.saturating_sub(1)
+    }
+}
+
 /// `AnimTask_SmokescreenImpact` (src/battle_anim_effects_3.c:1199-1207) calls
 /// `SmokescreenImpact` (src/battle_anim_smokescreen.c:131-197): four
 /// sixteen-by-sixteen quadrants at `(x ± 16, y ± 16)` around the target's
@@ -2564,12 +2662,15 @@ impl HorizontalShake {
 }
 
 /// life is known at spawn (BlendBattleAnimPal, ScaleMonAndRestore, SwayMon,
-/// RotateMonSpriteToSide, TranslateMonElliptical, BlendMonInAndOut) plus the
+/// RotateMonSpriteToSide, BlendMonInAndOut) plus the
 /// fallback default; `ColorCycle` drives the fade singleton per cycle.
 enum TaskMachine {
     Shake(ShakeMon),
     /// `AnimTask_Splash`: the MUD_SPORT hop (see [`SplashMon`]).
     Splash(SplashMon),
+    /// `AnimTask_TranslateMonElliptical*`: the mon's picture on an ellipse
+    /// (see [`Elliptical`]).
+    Elliptical(Elliptical),
     /// AnimTask_HorizontalShake: the terrain / battler shake (M877).
     HorizontalShake(HorizontalShake),
     /// AnimTask_BlendColorCycle family: the init Begin(0→target) already
@@ -2632,6 +2733,7 @@ impl TaskMachine {
         match self {
             TaskMachine::Shake(shake) => shake.step(ctx.shakes),
             TaskMachine::Splash(splash) => splash.step(ctx.shakes),
+            TaskMachine::Elliptical(ellipse) => ellipse.step(ctx.shakes),
             TaskMachine::HorizontalShake(shake) => shake.step(ctx),
             TaskMachine::EruptionLaunchRocks {
                 state,
@@ -5260,12 +5362,34 @@ impl<'a> MoveAnim<'a> {
             let total = arg(0).max(0) as u32 * legs + 1;
             (TaskMachine::Fixed { total, age: 0 }, total)
         } else if name.starts_with("AnimTask_TranslateMonElliptical") {
-            // Angle += 2^min(args[4],5) per frame; a wrap per lap; destroyed
-            // after args[3] laps (init step counts as the first).
-            let period = 1u32 << arg(4).clamp(0, 5) as u32;
-            let laps = arg(3).max(0) as u32;
-            let total = laps * (256 / period).max(1);
-            (TaskMachine::Fixed { total: total.saturating_sub(1), age: 0 }, total)
+            // `AnimTask_TranslateMonElliptical[RespectSide]` (see
+            // `Elliptical`): `argv` is `[animBattler, width, height, laps,
+            // speed]`.  The RespectSide wrapper mirrors the width — and with it
+            // the whole path — when the *attacker* is not on the player's side
+            // (`GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER`).
+            let slot = self.shake_slot(ShakeKind::Mon, arg(0));
+            let mut a = [0i32; 8];
+            for (i, v) in argv.iter().take(8).enumerate() {
+                a[i] = *v;
+            }
+            if name.ends_with("RespectSide") && !self.attacker_is_player {
+                a[1] = -a[1];
+            }
+            let mut ellipse = Elliptical::new(slot, &a, &mut self.shakes);
+            // `Elliptical::new` ran the init and its own `func(taskId)` call;
+            // the frame's `RunTasks` pass then runs the task once more, so on
+            // the creation frame the body runs *twice* — the shake family's
+            // rule, and what M1022's probe read off the ROM (QUICK_ATTACK's
+            // sprite already carries the second call's `(16, 2)` on the frame
+            // the task is created).  A task the first call destroyed (`laps`
+            // 0) is never pushed.
+            let alive = ellipse.step(&mut self.shakes);
+            if !alive {
+                self.pc += 1;
+                return;
+            }
+            let lifetime = ellipse.lifetime();
+            (TaskMachine::Elliptical(ellipse), lifetime)
         } else if name == "AnimTask_BlendMonInAndOut" {
             // Blend up args[2] steps then down, each step delay args[3]+1
             // frames, args[4] repetitions.
@@ -6647,6 +6771,164 @@ mod tests {
         }
         assert_eq!(frames, 9, "five repeats, one write a frame, plus the clear");
         assert_eq!(a.live_mon_shake(), (0, 0, 0, 0), "cleared on the last write");
+    }
+
+    /// M1022: `AnimTask_TranslateMonEllipticalRespectSide` walks **both** axes,
+    /// frame for frame, against the ROM's own numbers.  QUICK_ATTACK's script
+    /// asks for `…RespectSide, 2, ANIM_ATTACKER, 24, 6, 1, 5` — width 24,
+    /// height 6, one lap, speed 5, i.e. a 32-unit angle step and so an
+    /// eight-call lap — and M1022's `monsprites` probe of the ROM's `gSprites`
+    /// read the attacker's sprite (slot 20) walking `(x2, y2)` = `(16, 2)
+    /// (24, 6) (16, 11) (0, 12) (-17, 11) (-24, 6)` on the six frames after the
+    /// one the task was created on, with `(0, 0)` on both sides of that run.
+    ///
+    /// The two series below are the shake tests' pair: what the task *writes*
+    /// (`live_mon_shake` — the number the ROM's dump carries, and the one the
+    /// six pairs above are compared against) and what the frame *draws*
+    /// (`mon_shake`, one frame later, the OAM buffer's own lag).  The creation
+    /// frame carries the init's own `func(taskId)` *and* the frame's `RunTasks`
+    /// pass, so the opening `(0, 0)` write is already gone by the end of it —
+    /// which is exactly why the probe's first pair is `(16, 2)` and not
+    /// `(0, 0)`.  The eighth and last call writes `(-17, 11)` and then clears
+    /// the sprite in the same breath (that is the call that empties `data[3]`),
+    /// so the whole run ends on the `(-24, 6)` above.
+    #[test]
+    fn translate_mon_elliptical_matches_the_rom_frame_for_frame() {
+        // `createvisualtask …, 2` (the subpriority) then the script's own
+        // `[animBattler, width, height, laps, speed]`.
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_TranslateMonEllipticalRespectSide",2,0,24,6,1,5],
+                     ["waitforvisualfinish"],["end"]]}"#,
+        );
+        // The attacker is the player, so `ANIM_ATTACKER` is the player's own
+        // sprite: `live_mon_shake()` is `(enemy …, player …)`.
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let (mut written, mut drawn) = (Vec::new(), Vec::new());
+        let mut guard = 0;
+        while !a.is_done() && guard < 300 {
+            a.tick();
+            let live = a.live_mon_shake();
+            let paint = a.mon_shake();
+            written.push((live.2, live.3));
+            drawn.push((paint.2, paint.3));
+            guard += 1;
+        }
+        assert_eq!(
+            written,
+            vec![
+                (16, 2),
+                (24, 6),
+                (16, 11),
+                (0, 12),
+                (-17, 11),
+                (-24, 6),
+                (0, 0), // the dying call: `(-17, 11)` written, then cleared
+            ],
+            "the live `x2`/`y2` writes — the ROM probe's own six pairs, bounded \
+             by the invisible opening call and the clear"
+        );
+        assert_eq!(
+            drawn,
+            vec![
+                (0, 0),
+                (16, 2),
+                (24, 6),
+                (16, 11),
+                (0, 12),
+                (-17, 11),
+                (-24, 6),
+            ],
+            "and the screen takes every one of them a frame later"
+        );
+        assert_eq!(a.frame, 7, "the task's own life bounds the animation");
+        assert_eq!(
+            (a.live_mon_shake().2, a.live_mon_shake().3),
+            (0, 0),
+            "the dying call leaves the sprite home"
+        );
+        assert_eq!(
+            (a.mon_shake().2, a.mon_shake().3),
+            (-24, 6),
+            "…and the frame it drew was still the previous write's"
+        );
+    }
+
+    /// The other half of the same task: `...RespectSide`
+    /// (src/battle_anim_mon_movement.c:369-374) negates the width when the
+    /// **attacker** is not on the player's side — `GetBattlerSide
+    /// (gBattleAnimAttacker) != B_SIDE_PLAYER` — which mirrors the path on the
+    /// x axis only; the height (and so the whole y series) is untouched.  The
+    /// plain `AnimTask_TranslateMonElliptical` does no such thing: SUBMISSION
+    /// passes its `-18` itself.
+    #[test]
+    fn translate_mon_elliptical_respect_side_mirrors_the_foe_only() {
+        let respect = db(
+            r#"{"E":[["createvisualtask","AnimTask_TranslateMonEllipticalRespectSide",2,0,24,6,1,5],
+                     ["waitforvisualfinish"],["end"]]}"#,
+        );
+        let plain = db(
+            r#"{"E":[["createvisualtask","AnimTask_TranslateMonElliptical",2,0,24,6,1,5],
+                     ["waitforvisualfinish"],["end"]]}"#,
+        );
+        let xs = |d: &MoveAnimsDb, attacker_is_player: bool| {
+            let mut a = MoveAnim::new(d, "TEST", attacker_is_player, !attacker_is_player, 0).unwrap();
+            let mut xs = Vec::new();
+            let mut ys = Vec::new();
+            let mut guard = 0;
+            while !a.is_done() && guard < 300 {
+                a.tick();
+                let live = a.live_mon_shake();
+                // Both runs write the attacker's sprite: slot 0 for the
+                // player, slot 1 for the foe.
+                let (x, y) = if attacker_is_player { (live.2, live.3) } else { (live.0, live.1) };
+                xs.push(x);
+                ys.push(y);
+                guard += 1;
+            }
+            (xs, ys)
+        };
+        let (player_x, player_y) = xs(&respect, true);
+        let (foe_x, foe_y) = xs(&respect, false);
+        assert_eq!(player_x, vec![16, 24, 16, 0, -17, -24, 0]);
+        // The mirror is on the *amplitude* before the `>> 8`, so the two paths
+        // are not each other's exact negation: `(-24 * 181) >> 8` floors to
+        // -17 where `-(24 * 181 >> 8)` would be -16.
+        assert_eq!(foe_x, vec![-17, -24, -17, 0, 16, 24, 0]);
+        assert_eq!(foe_y, player_y, "only the width is mirrored");
+        assert_eq!(player_y, vec![2, 6, 11, 12, 11, 6, 0]);
+
+        let (plain_x, _) = xs(&plain, false);
+        assert_eq!(plain_x, player_x, "the plain task never mirrors");
+    }
+
+    /// Two laps of the same wheel (TAIL_WHIP's own `…RespectSide, 2, 0, 12, 4,
+    /// 2, 3`: width 12, height 4, two laps, speed 3 → a 32-call lap): the wrap
+    /// that empties `data[5]` counts the lap down and only the *second* one
+    /// destroys the task, so the series repeats on the second lap and the task
+    /// dies at the 64th call — on the frame after the one it would have ended
+    /// on had the first lap been the last.
+    #[test]
+    fn translate_mon_elliptical_counts_laps_before_it_dies() {
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_TranslateMonEllipticalRespectSide",2,0,12,4,2,3],
+                     ["waitforvisualfinish"],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut xs = Vec::new();
+        let mut guard = 0;
+        while !a.is_done() && guard < 300 {
+            a.tick();
+            xs.push(a.live_mon_shake().2);
+            guard += 1;
+        }
+        // 64 calls: the creation frame's two, then one a frame, the last of
+        // them the one that destroys the task.
+        assert_eq!(xs.len(), 63);
+        assert_eq!(a.frame, 63);
+        assert_eq!(xs[31], 0, "the first lap's wrap lands on the origin");
+        assert_ne!(xs[30], 0, "…and the write before it is still off it");
+        assert_eq!(xs[32..62], xs[0..30], "the second lap repeats the first");
+        assert_eq!(xs[62], 0, "the 64th call clears the sprite and dies");
     }
 
     /// Two shake tasks on the same sprite write *one* field, like the ROM's
