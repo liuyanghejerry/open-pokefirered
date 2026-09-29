@@ -58,6 +58,12 @@
 -- scene's fixture (M868): the lab battle never hurts CHARMANDER (the
 -- tutorial's own guards), so a healing item would have nothing to heal.
 --
+-- `waitanim <maxFrames>` / `animshots <count> <pathStem>` bound a move
+-- animation by the ROM's own `gAnimScriptActive` (M1015's sweep; see the
+-- functions below).  They are driver commands like `wait`/`shot` — no state
+-- is written — and they exist so a *sweep* over many moves does not need a
+-- measured press offset per move.
+--
 -- HOW TO RUN (headless, see tools/mgba/headless.c):
 --   /tmp/mgba-headless <rom.gba> tools/mgba/visual.lua   (cwd = tools/mgba)
 -- Sidecar `visual_script.txt` (cwd): line 1 = scenario script path,
@@ -513,6 +519,63 @@ local function stamp_warp(lineno, kname, frames, group, num, x, y)
                      kname, n, g, m, wx, wy, wx, wy, before))
 end
 
+-- `waitanim <maxFrames>` / `animshots <count> <pathStem>`: where a move
+-- animation *starts* and *stops* (M1015).  Every move scene before this one
+-- spelled the start out as a per-move constant measured with a dev probe
+-- (`stinger_probe.lua`'s `gAnimScriptActive` dump + a hand-run of the same
+-- drive), which does not scale to a sweep over the whole early-game move list:
+-- the offset moves with the move's *name* (the "used MOVE!" line types at four
+-- frames a character) and with the move's own first commands.  The two
+-- commands read exactly one global — `gAnimScriptActive` (EWRAM 0x02037EE1,
+-- the flag M583 measured and `stinger_probe.lua` reads) — and otherwise only
+-- run frames, so the frames still come from the savestate and real inputs.
+--
+-- `waitanim` advances frames until that flag is non-zero (stopping *on* the
+-- animation's first active frame) and reports how many it took; when the cap
+-- runs out it says so and the following `animshots` captures nothing, so one
+-- run can cover a whole list of moves and a move that never animates (a miss,
+-- a failed OHKO roll) is a logged row rather than a dead run.
+--
+-- `animshots` then writes one PNG per frame while the flag stays up — the
+-- animation's own frame 0 at <stem>000.png — and stops on the frame the flag
+-- drops, so the series is exactly the frames the animation was alive for and
+-- the two sides' frame *counts* are comparable, not just their pixels.
+local ANIM_SCRIPT_ACTIVE = 0x02037EE1
+local anim_ready = false
+
+local function waitanim(max_spec)
+  local max = tonumber(max_spec) or error("waitanim: frame cap required")
+  anim_ready = false
+  for i = 1, max do
+    emu:runFrame()
+    if read8(ANIM_SCRIPT_ACTIVE) ~= 0 then
+      anim_ready = true
+      emit(string.format("waitanim: gAnimScriptActive up after %d frames", i))
+      return
+    end
+  end
+  emit(string.format("waitanim: TIMEOUT, gAnimScriptActive still 0 after %d frames",
+                     max))
+end
+
+local function animshots(count_spec, stem)
+  local count = tonumber(count_spec) or error("animshots: frame count required")
+  local n = 0
+  if not anim_ready then
+    emit("animshots: skipped (no animation)")
+    return
+  end
+  for k = 0, count - 1 do
+    -- The frame just emulated is the one the buffer holds: `waitanim` stopped
+    -- on the animation's first active frame, so PNG 0 is that frame.
+    emu:screenshot(string.format("%s%03d.png", stem, k))
+    n = k + 1
+    emu:runFrame()
+    if read8(ANIM_SCRIPT_ACTIVE) == 0 then break end
+  end
+  emit(string.format("animshots: %d frames to %s", n, stem))
+end
+
 local f = assert(io.open(script_path, "r"))
 local lineno = 0
 for line in f:lines() do
@@ -577,6 +640,10 @@ for line in f:lines() do
       set_dex({ table.unpack(parts, 2) })
     elseif cmd == "stamp_warp" then
       stamp_warp(lineno, a, b, parts[4], parts[5], parts[6], parts[7])
+    elseif cmd == "waitanim" then
+      waitanim(a)
+    elseif cmd == "animshots" then
+      animshots(a, b)
     else
       error(string.format("visual.lua script line %d: unknown command %s", lineno, tostring(cmd)))
     end

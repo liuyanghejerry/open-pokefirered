@@ -20,6 +20,7 @@ Milestones:
   m10_cascade     Route 24 catch + grind, Cerulean Gym: MISTY, the Cascade Badge
   m12_bill_ticket Nugget Bridge + BILL's Sea Cottage: the S.S. TICKET
   m13_captain_hm01  Route 5's Underground Path, Vermilion, the S.S. ANNE: HM01
+  m14_thunder_badge Vermilion's own gym: the trash-can locks, LT. SURGE, TM34
 
 Exit 0 only when every milestone is reached. Wild battles are fought with
 real A taps; a whiteout consumes a retry and the run replans from the map
@@ -34,7 +35,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from frlg import Game, Replan, Whiteout, item_price, m01_boot, require
+from frlg import (FIELD_MOVES, Game, Replan, Whiteout, item_price, m01_boot,
+                  require)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -52,6 +54,7 @@ MILESTONES = [
     ("m10_cascade", "Cerulean Gym: MISTY beaten, the Cascade Badge + TM03"),
     ("m12_bill_ticket", "Nugget Bridge + BILL's Sea Cottage: the S.S. TICKET"),
     ("m13_captain_hm01", "Route 5's Underground Path, Vermilion, the S.S. ANNE: HM01"),
+    ("m14_thunder_badge", "Vermilion Gym: LT. SURGE beaten, the Thunder Badge + TM34"),
 ]
 
 
@@ -2379,6 +2382,401 @@ def m10_cascade(g, ev):
     ev("m10", st)
 
 
+# ── M1016: the Thunder Badge (m14) ──────────────────────────────────
+#
+# m13 leaves the player on the S.S. ANNE's captain deck with HM01 and two
+# badges; Vermilion City is right there, and its gym is the next milestone the
+# game itself puts in reach. It is **not** a walk-up, though: the gym's whole
+# south-west pocket of the city (rows 25-28, x 8..19 — the gym door, its east
+# lawn and nothing else) is walled off by the city's lay wall and pond except
+# for the one-tile gap at (19,24) — where `VermilionCity`'s own object event
+# stands: `OBJ_EVENT_GFX_CUT_TREE`, `FLAG_TEMP_12`. So the leg is:
+#
+#   off the ship (the departure scene the captain's HM01 arms)
+#   -> the harbour's Center for the heal -> the mart for the gym run's bottle
+#   -> **teach HM01 and cut that tree** (the playthrough's first real field
+#      move: m13's HM01 and m10's Cascade Badge, cashed in a leg later)
+#   -> the gym's trash-can locks and LT. SURGE.
+#
+# The tree's own `FLAG_TEMP_12` is a *temp* flag, so every map load of
+# VermilionCity grows it back (M567's `ClearTempFieldEventData`): the cut is
+# part of entering the gym pocket, not a one-off.
+
+# The city's cut tree: `data/maps/VermilionCity/map.json`'s own object event.
+VERMILION_TREE = (19, 24)
+
+# `SetVermilionTrashCans` (src/field_specials.c:552-605) reads the room's
+# fifteen cans off a 5x3 grid — can `n` at (1 + 2*((n-1) % 5), 10 + 2*((n-1)/5))
+# — which is exactly where the map's own `sign` bg_events sit
+# (VermilionCity_Gym/events.json). The aisle under each row (y + 1) is open
+# floor, so a player reads a can by standing there and pressing A.
+GYM_CANS = {n: (1 + 2 * ((n - 1) % 5), 10 + 2 * ((n - 1) // 5))
+            for n in range(1, 16)}
+# The same function's neighbour table: SWITCH2 is always one *grid* step from
+# SWITCH1 (±1 within a row, ±5 between rows) and the wrap-around steps (5 -> 6,
+# 1 -> above the grid) are never drawn. A player learns the same rule from the
+# two cans the switch first tells them about.
+CAN_STEPS = {1: (1, 5), 2: (1, 5, -1), 3: (1, 5, -1), 4: (1, 5, -1),
+             5: (5, -1), 6: (-5, 1, 5), 7: (-5, 1, 5, -1), 8: (-5, 1, 5, -1),
+             9: (-5, 1, 5, -1), 10: (-5, 5, -1), 11: (-5, 1),
+             12: (-5, 1, -1), 13: (-5, 1, -1), 14: (-5, 1, -1), 15: (-5, -1)}
+
+# The two lock messages and the reset (`VermilionCity_Gym_Text_*`).
+CAN_FIRST = "The first electric lock opened!"
+CAN_SECOND = "The second electric lock opened!"
+CAN_RESET = "The electric locks were reset!"
+
+# The harbour's mart sells SUPER_POTION, not POTION (its own shelf, see
+# `vermilion_mart`): the gym leg marches on the stronger bottle.
+GYM_POTION = "SUPER_POTION"
+
+
+def read_gym_can(g, n, item=GYM_POTION):
+    """Read trash can `n` the way the room has it. Returns the box's text; an
+    empty answer (the press landed while the field still held it) is retried
+    once, because the caller's own scan cannot tell it from a can that said
+    nothing."""
+    x, y = GYM_CANS[n]
+    for attempt in range(2):
+        g.nav_to(x, y + 1, tries=240, item=item)
+        g.face("up")
+        g.d.press("a")
+        g.step(8)
+        text = page_scene(g, 300)
+        if text:
+            return text
+        print(f"  [gym] can {n} said nothing (attempt {attempt + 1})", flush=True)
+    return ""
+
+
+def solve_gym_puzzle(g, item=GYM_POTION, rounds=10):
+    """Open the room's two electric locks the way a player does: read the cans
+    until one holds the first switch, then try that can's grid neighbours. A
+    wrong neighbour resets the locks *and re-rolls the pair*
+    (`…_EventScript_TrySwitchTwo` -> `special SetVermilionTrashCans`), so the
+    scan starts over. Returns (first, second, rounds_used)."""
+    for attempt in range(1, rounds + 1):
+        first = None
+        for n in range(1, 16):
+            text = read_gym_can(g, n, item)
+            if CAN_FIRST in text:
+                first = n
+                break
+            # A "…were reset" line here is a half-open board left by an
+            # earlier pass (a whiteout's own temp flags): the scan just keeps
+            # reading. A "second lock" line cannot appear before the first one
+            # did (the script gates on `FOUND_FIRST_SWITCH`).
+            require(CAN_SECOND not in text,
+                    f"can {n} opened the second lock before the first: {text!r}")
+        require(first is not None, "no can in the room held the first lock")
+        print(f"  [gym] the first lock is under can {first} "
+              f"(round {attempt}/{rounds})", flush=True)
+        for step in CAN_STEPS[first]:
+            text = read_gym_can(g, first + step, item)
+            if CAN_SECOND in text:
+                return first, first + step, attempt
+            require(CAN_RESET in text,
+                    f"can {first + step} answered neither way: {text!r}")
+            print(f"  [gym] can {first + step} was a dud — the locks reset",
+                  flush=True)
+            break
+    raise AssertionError(f"the trash-can locks never opened in {rounds} rounds")
+
+
+def leave_ss_anne(g, item=GYM_POTION):
+    """The way out of the S.S. ANNE: the captain's stairs (3,7), the 2F
+    corridor's staircase down (2,2), the 1F corridor's deck door (19,1) — and
+    then the deck's own frame table: `SSAnne_Exterior_OnFrame` holds the field
+    while the hull slides out (`special DoSSAnneDepartureCutscene`,
+    `VAR_MAP_SCENE_VERMILION_CITY` 1), removes the ship and warps the player
+    down to the pier at (23,34). The ship never comes back."""
+    for _ in range(8):
+        m = g.st()["map"]
+        if m == "VermilionCity":
+            return g.st()
+        if m == "SSAnne_CaptainsOffice":
+            enter_warp(g, (3, 7), "up", expect_map="SSAnne_2F_Corridor")
+        elif m == "SSAnne_2F_Corridor":
+            g.nav_to(2, 3, tries=300, item=item)
+            enter_warp(g, (2, 2), "up", expect_map="SSAnne_1F_Corridor")
+        elif m == "SSAnne_1F_Corridor":
+            g.nav_to(19, 2, tries=400, item=item)
+            enter_warp(g, (19, 1), "up", expect_map="SSAnne_Exterior")
+        elif m == "SSAnne_Exterior":
+            # The departure is the map's own scene: it walks the player down,
+            # slides the hull, and warps them to the pier. Nothing to press —
+            # only the wait (the scene's boxes, if any, page out on A).
+            for _ in range(600):
+                if g.st()["map"] == "VermilionCity":
+                    return g.st()
+                clear_prompts(g)
+                g.step(8)
+            raise AssertionError(f"the S.S. ANNE never left: {g.pos()}")
+        else:
+            raise AssertionError(f"m14 cannot leave the ship from {g.pos()}")
+    raise AssertionError(f"still aboard the S.S. ANNE: {g.pos()}")
+
+
+def vermilion_mart(g, potions=4, balls=0):
+    """Vermilion's own counter ((29,17) on the city map): in the door, up to
+    the clerk, `potions` (and whatever balls the purse affords), back out. The
+    same errand `buy_potions` runs in Pewter, on the same generic mart layout
+    (clerk (2,3), the aisle under the counter at (2,5)) — but this is the
+    harbour's *later* stock: its shelf is POKE_BALL / SUPER_POTION / ANTIDOTE /
+    PARALYZE_HEAL / AWAKENING / ICE_HEAL / REPEL, so the gym run's potions are
+    SUPER_POTIONs (a plain POTION is not sold here at all)."""
+    g.nav_to(29, 18, tries=300)
+    g.face("up")
+    g.d.press("up")
+    g.step(20)
+    g.wait("control_ready", 600, must=False)
+    require(g.st()["map"] == "VermilionCity_Mart", f"the mart door: {g.pos()}")
+    g.nav_to(2, 5, tries=60)
+    g.face("up")
+    g.d.press("a")
+    g.step(8)
+    g.wait("shop_open", 600)
+    if potions:
+        g.shop_buy("SUPER_POTION", potions)
+    money = g.st()["money"]
+    n = min(balls, money // item_price("POKE_BALL"))
+    if n:
+        g.shop_buy("POKE_BALL", n)
+    for _ in range(6):
+        if g.st()["mode"] == "overworld":
+            break
+        if g.st()["mode"] == "dialog":
+            g.interact()
+        else:
+            g.d.press("b")
+            g.step(6)
+    require(g.st()["mode"] == "overworld", f"still in the shop: {g.st()['mode']}")
+    require(g.bag_count("SUPER_POTION") >= potions,
+            f"the potions did not reach the bag: {g.st()['bag']}")
+    g.nav_to(4, 6, tries=60)
+    g.face("down")
+    g.d.press("down")
+    g.step(20)
+    g.wait("control_ready", 600, must=False)
+    require(g.st()["map"] == "VermilionCity", f"the mart exit: {g.pos()}")
+
+
+def pick_field_move(g, move, slot=0, tries=60):
+    """START -> POKéMON -> the party page -> member `slot` -> its action window
+    -> the `move` row -> A: the ROM's own field-move list
+    (`SetPartyMonFieldSelectionActions`: SUMMARY first, then the member's field
+    moves in slot order). The same walk the content regression's party-page
+    cases use; m14 needs it because using CUT on the city's tree is a party
+    page pick, not a bag one."""
+    for _ in range(tries):
+        st = g.st()
+        menu = st.get("menu") or {}
+        state = menu.get("state")
+        if state is None:
+            if st["mode"] == "overworld":
+                g.tap("start")
+                g.step(8)
+                continue
+            if st["mode"] == "dialog":
+                g.interact()
+                continue
+            raise AssertionError(f"the party page never opened: {st['mode']}")
+        if state == "root":
+            for _ in range(8):          # pin the cursor, then POKéMON (row 1)
+                g.d.press("up")
+                g.step(2)
+            g.d.press("down")
+            g.step(2)
+            g.tap("a")
+            g.step(6)
+            continue
+        if state == "party":
+            for _ in range(8):          # pin to the lead, then walk to `slot`
+                g.d.press("up")
+                g.step(2)
+            for _ in range(slot):
+                g.d.press("down")
+                g.step(2)
+            g.tap("a")                  # the member's action window
+            g.step(6)
+            continue
+        if state == "other":
+            mon = st["party"][slot]
+            rows = ["SUMMARY"] + [m for m in mon["moves"] if m in FIELD_MOVES]
+            require(move in rows, f"{mon['sp']} has no {move} row: {rows}")
+            want = rows.index(move)
+            for _ in range(8):          # pin, then walk to the row
+                g.d.press("up")
+                g.step(2)
+            for _ in range(want):
+                g.d.press("down")
+                g.step(2)
+            g.tap("a")
+            g.step(6)
+            return
+        raise AssertionError(f"unexpected menu state {state}")
+    raise AssertionError(f"the field-move row for {move} never came up")
+
+
+def cut_tree(g, tile, item=GYM_POTION):
+    """Fell the city's cut tree at `tile` and walk through the gap: stand on
+    the side the player is on, face the tree, pick CUT in the party page
+    (`EventScript_FldEffCut`: the badge gate, the "used CUT" line, the fall,
+    the `removeobject`), wait the cutscene out and prove the tile opens."""
+    x, y = tile
+    stand, direction = (((x, y - 1), "down") if g.st()["y"] < y
+                        else ((x, y + 1), "up"))
+    g.nav_to(*stand, tries=400, item=item)
+    g.face(direction)
+    pick_field_move(g, "CUT")
+    for _ in range(300):
+        st = g.st()
+        if st["mode"] == "overworld" and not st.get("script") and not st.get("locked"):
+            break
+        if st["mode"] == "dialog":
+            g.interact()
+            continue
+        g.step(4)
+    require(g.npc_at(x, y) is None, f"the tree still stands at {tile}")
+    g.d.press(direction)
+    g.step(24)
+    require((g.st()["x"], g.st()["y"]) == (x, y),
+            f"the felled tree still blocks: {g.pos()}")
+
+
+def vermilion_gym_enter(g, tries=8):
+    """Vermilion Gym's door ((14,25) on the city map) — the same shape as
+    Cerulean's `gym_enter`, with the harbour's own tiles."""
+    for _ in range(tries):
+        m = g.st()["map"]
+        if m == "VermilionCity_Gym":
+            return g.st()
+        if m == "VermilionCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "VermilionCity":
+            g.nav_to(14, 26, tries=400, item=GYM_POTION)
+            g.face("up")
+            g.d.press("up")
+            g.step(20)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise AssertionError(f"cannot reach Vermilion Gym from {g.pos()}")
+    raise AssertionError(f"the gym approach failed at {g.pos()}")
+
+
+def m14_thunder_badge(g, ev):
+    """The Thunder Badge: LT. SURGE in Vermilion's own gym.
+
+    The leg picks up exactly where m13 left the player — on the ship with
+    HM01 — so its first moves are the ones a player makes there: off the ship
+    (which also plays the departure scene, armed by the captain's HM01), down
+    the pier, the harbour's own Center for the heal, the mart for the gym
+    run's bottle, **HM01 taught and the city's cut tree felled** (the gym's
+    pocket of the city is sealed by that one tree — see the block comment
+    above), and then the room itself: the fifteen cans hide two electric
+    locks, three trainers stand among them, and SURGE waits behind the beams
+    with a VOLTORB L21, a PIKACHU L18 and a RAICHU L24 (with a SUPER_POTION
+    and a FULL HEAL)."""
+    leave_ss_anne(g)
+    print(f"  [gym] ashore at {g.pos()} — money {g.st()['money']}, "
+          f"party {[(m['sp'], m['lv'], m['hp']) for m in g.st()['party']]}",
+          flush=True)
+    restocked = False
+    attempts = 4
+    st = None
+    for attempt in range(1, attempts + 1):
+        try:
+            heal_at_center(g, (15, 6), "up", "VermilionCity_PokemonCenter_1F",
+                           stand=(7, 4))
+            leave_center(g)
+            if not restocked:
+                vermilion_mart(g, potions=4)
+                restocked = True
+                print(f"  [gym] restocked: bag {g.st()['bag']}, "
+                      f"money {g.st()['money']}", flush=True)
+                # HM01 is m13's prize and the tree is its first errand. The
+                # lead's GROWL (slot 1) is what goes: a gym of special
+                # attackers has no use for it, and EMBER/SCRATCH/METAL_CLAW
+                # stay.
+                mon = g.st()["party"][0]
+                moves = g.teach_machine("HM01", slot=0, forget=1)
+                print(f"  [gym] HM01 taught {mon['sp']}: "
+                      f"{mon['moves']} -> {moves}", flush=True)
+            # `FLAG_TEMP_12` makes the tree grow back on every map load, so the
+            # cut belongs to each attempt's walk, not to the restock.
+            cut_tree(g, VERMILION_TREE)
+            vermilion_gym_enter(g)
+            if "FLAG_FOUND_BOTH_VERMILION_GYM_SWITCHES" not in g.st()["flags"]:
+                first, second, rounds = solve_gym_puzzle(g)
+                print(f"  [gym] the locks opened: cans {first} -> {second} "
+                      f"({rounds} round(s))", flush=True)
+            # SURGE's room, past the beams' one open tile at x = 5. The walk up
+            # crosses the three trainers' sight lines (TUCKER looks down the
+            # row at (7,8)), so the loop plays whatever it meets.
+            for _ in range(14):
+                st = g.st()
+                if "FLAG_BADGE03_GET" in st["flags"]:
+                    break
+                if g.in_battle_chain(st):
+                    b = g.battle_state()
+                    if not b:
+                        g.wait("battle", 600, must=False)
+                        continue
+                    print(f"  [gym] {b.get('trainer') or 'wild'}: {b.get('foe')} "
+                          f"L{b.get('foe_lv')} (our {b.get('hp')}/{b.get('max')})",
+                          flush=True)
+                    fight(g, moves=["EMBER"], item=GYM_POTION, floor=0.6,
+                          max_iters=6000)
+                    continue
+                if clear_prompts(g):
+                    continue
+                if (g.st()["x"], g.st()["y"]) != (5, 3):
+                    g.nav_to(5, 3, tries=400, item=GYM_POTION)
+                    continue
+                try:
+                    g.face("up")
+                except AssertionError:
+                    continue
+                g.d.press("a")
+                g.step(10)
+            st = g.st()
+            if "FLAG_BADGE03_GET" in st["flags"]:
+                print(f"  [gym] the badge on attempt {attempt}", flush=True)
+                break
+            if attempt == attempts:
+                raise AssertionError(f"the Thunder Badge never came: {g.pos()} "
+                                     f"flags {[f for f in st['flags'] if 'BADGE' in f]}")
+            print(f"  [gym] attempt {attempt}/{attempts} ended at {g.pos()} — "
+                  f"back to the Center", flush=True)
+        except Whiteout as e:
+            if attempt == attempts:
+                raise
+            print(f"  [gym] attempt {attempt}/{attempts}: {e}", flush=True)
+    # The badge lands inside `…_EventScript_DefeatedLtSurge`, which runs
+    # straight on into `…_GiveTM34` (the explanation, the TM, its own
+    # explanation): page the boxes out before reading the flags, or the TM
+    # hand-over is still standing.
+    page_scene(g)
+    st = g.st()
+    require(st["map"] == "VermilionCity_Gym", f"off the gym floor: {g.pos()}")
+    require("FLAG_DEFEATED_LT_SURGE" in st["flags"], "FLAG_DEFEATED_LT_SURGE")
+    require("FLAG_BADGE03_GET" in st["flags"], "FLAG_BADGE03_GET (Thunder Badge)")
+    require("FLAG_GOT_TM34_FROM_SURGE" in st["flags"], "the TM34 hand-over")
+    require(g.bag_count("TM34") == 1, f"TM34 in the bag: {st['bag']}")
+    require("FLAG_FOUND_BOTH_VERMILION_GYM_SWITCHES" in st["flags"],
+            "the gym's own lock flag (both electric locks opened)")
+    require("FLAG_BADGE01_GET" in st["flags"]
+            and "FLAG_BADGE02_GET" in st["flags"],
+            "the Boulder and Cascade Badges still stand")
+    require(sum(1 for f in st["flags"] if f.startswith("FLAG_BADGE0")
+                and f.endswith("_GET")) == 3,
+            f"three badges: {[f for f in st['flags'] if 'BADGE' in f]}")
+    print(f"  [gym] the Thunder Badge: {st['money']} money, bag {st['bag']}, "
+          f"trainers {st['trainers']}, "
+          f"party {[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    ev("m14", st)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--output", type=Path,
@@ -2422,7 +2820,8 @@ def main():
              "m11_rival": m11_rival,
              "m10_cascade": m10_cascade,
              "m12_bill_ticket": m12_bill_ticket,
-             "m13_captain_hm01": m13_captain_hm01}[mid](g, ev)
+             "m13_captain_hm01": m13_captain_hm01,
+             "m14_thunder_badge": m14_thunder_badge}[mid](g, ev)
             failed_at = None
     except Exception as e:
         status = "fail"
