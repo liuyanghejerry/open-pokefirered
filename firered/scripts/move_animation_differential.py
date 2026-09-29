@@ -986,6 +986,25 @@ def task_machine(env, name, argv):
             "side": 0 if kind == 0 else 1,
         }
         return (["hshake", sh], 2 * max_time + 8 * max(amp - 1, 0) + 1)
+    if name == "AnimTask_Splash":
+        # battle_anim_effects_2.c:2161-2232 (M1020): `[animBattler, hops]`.  A
+        # hop is the affine animation's three eight-frame commands, case 2's
+        # twelve `-2` writes and its bare switch, and case 3's eight frames
+        # plus the `END` — 38 body calls, the first of them on the creation
+        # frame (`move_anim.rs`'s `SplashMon` runs that one itself), so what is
+        # queued is 38*hops - 1 further frames.  A zero hop count destroys the
+        # task inside its own init.
+        hops = max(arg(1), 0)
+        if hops == 0:
+            return (None, 0)
+        return (["fixed", 38 * hops - 1, 0], 38 * hops - 1)
+    if name == "AnimTask_SmokescreenImpact":
+        # battle_anim_effects_3.c:1199-1207 (M1020): the init spawns the
+        # four-quadrant puff on the target and destroys the task in the same
+        # callback, so nothing is queued — and the quadrants are not in
+        # `gAnimVisualTaskCount` either (the ROM makes them with
+        # `CreateSprite`), so no `waitforvisualfinish` ever waits on them.
+        return (None, 0)
     if name.startswith("AnimTask_ShakeMon"):
         in_place = name == "AnimTask_ShakeMonInPlace"
         interval = max(arg(4), 0)
