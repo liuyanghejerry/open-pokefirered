@@ -525,10 +525,25 @@ def shake_step(sh):
     return sh["repeats"] > 0
 
 
+def bg3_shake_step(st):
+    """One `AnimTask_ShakeBattleTerrain_Step` (battle_anim_normal.c:875-905);
+    True while alive.  The tick walks `tTimer` down `tShakeDelay` times and the
+    next call toggles both registers; the toggle that empties `tNumShakes` also
+    restores them and destroys the task."""
+    if st["timer"] != 0:
+        st["timer"] -= 1
+        return True
+    st["timer"] = st["delay"]
+    st["num"] -= 1
+    return st["num"] != 0
+
+
 def task_step(m, env):
     """One task run; returns False when DestroyAnimVisualTask fired."""
     fade = env["fade"]
     k = m[0]
+    if k == "bg3shake":
+        return bg3_shake_step(m[1])
     if k == "hshake":
         sh = m[1]
         state, delay, timer = sh["hstate"], sh["delay"], sh["timer"]
@@ -1104,6 +1119,46 @@ def task_machine(env, name, argv):
         if calls <= 1:
             return (None, 0)
         return (["calls", calls - 1], calls - 2)
+    if name == "AnimTask_ShakeBattleTerrain":
+        # battle_anim_normal.c:863-905 (M1027): ROCK_TOMB/BLAST_BURN/
+        # HYPER_VOICE's terrain-only shake.  `[xOffset, yOffset, numShakes,
+        # shakeDelay]` go straight into `gBattle_BG3_X`/`gBattle_BG3_Y`, and the
+        # init then calls its own body once (`func(taskId)` at the end of it) —
+        # the frame's `RunTasks` pass runs the second (`createvisualtask`
+        # below), which is the one that toggles.  A toggle every `shakeDelay+1`
+        # calls; the toggle that empties `numShakes` puts both registers back
+        # to 0 and destroys the task.  What the two registers hold is the
+        # port's own business (`move_anim.rs`'s `ShakeBattleTerrain`), so the
+        # differential only sees the call count.
+        num = max(arg(2), 0)
+        st = {"num": num, "timer": max(arg(3), 0), "delay": max(arg(3), 0)}
+        bg3_shake_step(st)  # the init's own `func(taskId)` call
+        return (["bg3shake", st], max(num - 1, 0) * (max(arg(3), 0) + 1))
+    if name == "AnimTask_RotateMonToSideAndRestore":
+        # battle_anim_mon_movement.c:812-860 (M1027): PECK's tilt.  `[frames,
+        # rotation, animBattler, mode]`; the init does not call the body, but
+        # the creation frame's `RunTasks` pass runs it (`createvisualtask`
+        # below), and every call after that is one frame — `frames` of them a
+        # leg, mode 2 playing two legs and resetting the sprite on the last
+        # call.  The rotation itself lives in the port's offsets.
+        legs = 2 if arg(3) == 2 else 1
+        frames = max(arg(0), 0)
+        return (["calls", frames * legs], max(frames * legs - 1, 0))
+    if name == "AnimTask_ElectricBolt":
+        # battle_anim_electric.c:662-744 (M1027): THUNDER_SHOCK/THUNDER_WAVE/
+        # THUNDER_BOLT's falling bolt.  `data[10]` walks 0..10, one call a
+        # frame (`data[10] == 10` is the call that destroys the task), so
+        # eleven calls in all — the first of them the creation frame's own
+        # `RunTasks` pass, exactly what the `calls` machine counts down.  The
+        # five segment sprites it makes on the even states are `CreateSprite`s
+        # and never count.
+        return (["calls", 11], 10)
+    if name == "AnimTask_CreateSpotlight":
+        # battle_anim_effects_3.c:1653-1682 (M1027): ENCORE/FLATTER's
+        # spotlight sets WININ and window 1's own ranges and destroys the task
+        # in the same callback — nothing is queued, the same shape as
+        # `AnimTask_RemoveSpotlight` right below.
+        return (None, 0)
     if name == "AnimTask_BlendMonInAndOut":
         reps = max(arg(4), 0)
         steps = max(arg(2), 0)
@@ -1299,13 +1354,17 @@ class PyInterpreter:
                     # `ARG_RET_ID` (M892's `AnimTask_IsPowerOver99` -> args[15]).
                     bargs[machine[1]] = machine[2]
                 elif machine is not None:
-                    if machine[0] in ("shake", "calls"):
+                    if machine[0] in ("shake", "calls", "bg3shake"):
                         # The frame's own callback pass runs the task once more,
                         # so the body runs *twice* on the frame it was created
                         # (M1017 for the shake family, M1022 for the ellipse:
                         # the port's `MoveAnim::tick` runs the script first, its
                         # tasks after, like `AgbMain`'s own order) — and a task
-                        # this second call destroys is never alive.
+                        # this second call destroys is never alive.  For the
+                        # tasks whose init does *not* call the body
+                        # (`AnimTask_RotateMonToSideAndRestore`, M1027) this
+                        # single call is the first one, not the second: the
+                        # `calls` machine carries the whole count.
                         if task_step(machine, env):
                             visual_tasks.append([machine, 0])
                     else:

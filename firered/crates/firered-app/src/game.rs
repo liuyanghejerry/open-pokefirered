@@ -14879,6 +14879,10 @@ money: 3000,
                         "label": a.script_label(),
                         "frame": a.frame,
                         "terrain_x": a.terrain_x(),
+                        // `AnimTask_ShakeBattleTerrain`'s own register
+                        // (`gBattle_BG3_Y`, M1027) — nothing renders it yet,
+                        // so a driver reads the shake's vertical phase here.
+                        "terrain_y": a.terrain_y(),
                         "off": {"enemy": [off.0, off.1], "player": [off.2, off.3]},
                         "shake": {"enemy": [sh.0, sh.1], "player": [sh.2, sh.3]},
                         "shake_drawn": {
