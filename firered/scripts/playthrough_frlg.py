@@ -27,7 +27,7 @@ A segment's report is the same shape as a full run's, only its
 declares the points inside it a segment may start or stop at (`SUB_BOUNDARIES`
 below, the order the leg crosses them).  A capture saves one archive per
 sub-boundary too (`DIR/m11a_grind.json`), `<sub>` is legal for both `--from`
-and `--until`, and the 16 milestones' own judgments and the report's shape do
+and `--until`, and the milestones' own judgments and the report's shape do
 not move: a segment that *stops* at `<sub>` claims no milestone — the leg it
 stops inside is the next segment's `--from` and finishes there.  The point is
 the parallel wall clock: M1024 could only cut at milestones, so it cost
@@ -50,6 +50,9 @@ Milestones:
   m12_bill_ticket Nugget Bridge + BILL's Sea Cottage: the S.S. TICKET
   m13_captain_hm01  Route 5's Underground Path, Vermilion, the S.S. ANNE: HM01
   m14_thunder_badge Vermilion's own gym: the trash-can locks, LT. SURGE, TM34
+  m15_rock_tunnel Route 9's ledges + Rock Tunnel crossed: Lavender Town
+  m16_rainbow_badge Route 8's Underground Path: Celadon Gym, ERIKA's Rainbow Badge
+  m17_saffron_city the TEA in Celadon's Condominiums; Route 7's gate house: Saffron
 
 Exit 0 only when every milestone is reached. Wild battles are fought with
 real A taps; a whiteout consumes a retry and the run replans from the map
@@ -90,6 +93,7 @@ MILESTONES = [
     ("m14_thunder_badge", "Vermilion Gym: LT. SURGE beaten, the Thunder Badge + TM34"),
     ("m15_rock_tunnel", "Route 9's ledges + Rock Tunnel crossed: Lavender Town"),
     ("m16_rainbow_badge", "Route 8's Underground Path: Celadon Gym, ERIKA, the Rainbow Badge + TM19"),
+    ("m17_saffron_city", "Celadon's Condominiums: the TEA; Route 7's gate house: Saffron City"),
 ]
 
 # `--from`'s "no checkpoint at all" marker: the segment opens a new game (the
@@ -111,7 +115,7 @@ START_MARKER = "start"
 #   * `--until <sub>` stops a segment at that edge: the leg it stops inside is
 #     *not* finished, so that segment claims no milestone and the next segment
 #     (`--from <sub>`) finishes it.  Every milestone still fires its own `ev`
-#     exactly once, and the 16/16 gate reads exactly as it did.
+#     exactly once, and the 17/17 gate reads exactly as it did.
 #
 # The rows are in the order their own leg crosses them.
 SUB_BOUNDARIES = {
@@ -2972,10 +2976,21 @@ def cut_tree(g, tile, item=GYM_POTION):
     """Fell the city's cut tree at `tile` and walk through the gap: stand on
     the side the player is on, face the tree, pick CUT in the party page
     (`EventScript_FldEffCut`: the badge gate, the "used CUT" line, the fall,
-    the `removeobject`), wait the cutscene out and prove the tile opens."""
+    the `removeobject`), wait the cutscene out and prove the tile opens.
+
+    "The side the player is on" is read off the map, not off one axis: a walk
+    that stopped a lane away has the tree itself between its two vertical
+    sides — Celadon's (40,35) is the *only* floor between the gym's pocket and
+    the mansion's (the row-33 ledges are one-way), and the y-coordinate read
+    alone sent M1033's walk to the far side, where `nav_to` could never arrive
+    (the tree was the way there).  The candidates go in the player's own
+    direction first, then the opposite one, then the two sideways stands."""
     x, y = tile
-    stand, direction = (((x, y - 1), "down") if g.st()["y"] < y
-                        else ((x, y + 1), "up"))
+    near = ((x, y - 1), "down") if g.st()["y"] < y else ((x, y + 1), "up")
+    far = ((x, y + 1), "up") if near == ((x, y - 1), "down") else ((x, y - 1), "down")
+    sides = [near, far, ((x - 1, y), "right"), ((x + 1, y), "left")]
+    stand, direction = next((s for s in sides if reachable(g, s[0], npcs=True)),
+                            near)
     g.nav_to(*stand, tries=400, item=item)
     g.face(direction)
     pick_field_move(g, "CUT")
@@ -3206,7 +3221,16 @@ def hop_ledge(g, launch, land, item=ROAD_POTION):
 def take_door(g, approach, direction, expect_map, item=ROAD_POTION, tries=4):
     """Step onto a door/standing-warp tile the way the map has it: walk to the
     approach tile, face the mouth, press, wait the fade out, and let the map
-    change be the proof. Idempotent, so a whiteout ladder can call it again."""
+    change be the proof. Idempotent, so a whiteout ladder can call it again.
+
+    The walk's last battle can leave a level-up "learn this move?" prompt up
+    (the port's `PSS_MODE_SELECT_MOVE`): `face`'s presses go to the page and
+    the turn never happens (M1033's re-capture: Rock Tunnel's own exit mouth,
+    after 22 battles in the segment — byte-identical on the second run).  The
+    prompt is *nested* pages (Select-Move inside the summary inside the party
+    page — `game.rs`'s `dismiss_learn_prompt` backs it out with repeated B),
+    so the walk backs out until the field answers, which is what a player
+    does; the move is not learned, exactly as B means."""
     for _ in range(tries):
         if g.st()["map"] == expect_map:
             return step_off_warp(g)
@@ -3220,6 +3244,9 @@ def take_door(g, approach, direction, expect_map, item=ROAD_POTION, tries=4):
         # the approach is a real walk through the room: its trainers are the
         # cave's own, and they are fought with the leg's move pick (`walk`)
         walk(g, *approach, tries=500, item=item)
+        for _ in range(12):
+            if not clear_prompts(g):
+                break
         g.face(direction)
         g.d.press(direction)
         g.step(24)
@@ -4327,6 +4354,313 @@ def lavender_mart(g, super_potions=2):
     require(g.st()["map"] == "LavenderTown", f"the mart exit: {g.pos()}")
 
 
+# ── m17: the tea and Saffron's own gate (Celadon -> Route 7) ────────────
+#
+# Celadon's east seam walks onto Route 7, and Route 7's east door is one of
+# Saffron City's four gate houses.  The gates open only for the tea the
+# Condominiums' old lady hands over (`FLAG_GOT_TEA`, `CeladonCity_
+# Condominiums_1F_EventScript_TeaWoman`); the tea is an *item*, and the guard
+# the walk meets takes it out of the bag (`removeitem ITEM_TEA`).  All four
+# houses share one var (`VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES`), so
+# crossing one gate opens the other three with it — the gates are one
+# mechanism, not four errands.
+#
+# The gym behind that gate is **not** this leg's to take, and that is the
+# cartridge's own story: Saffron is under Team Rocket (the eight
+# `FLAG_HIDE_SAFFRON_ROCKETS` bodies, which only Silph Co.'s Giovanni clears),
+# and `SaffronCity_EventScript_RocketGrunt3` stands on (46,13) — the gym door's
+# only approach tile (the layout's own walls fence the door's other three
+# sides).  The leg's walk therefore ends at the door and proves the block
+# instead of stepping around it; the Marsh Badge is the slice that first
+# rescues Mr. Fuji (`FLAG_RESCUED_MR_FUJI`, Silph Co. unblocked) and clears
+# Silph Co.
+CELADON_MANSION_DOOR = (30, 11)       # CeladonCity w3 -> Condominiums 1F w1
+CELADON_EAST_LANE = (59, 13)          # the city's own row to Route 7
+ROUTE7_GATE_DOOR = (15, 10)           # Route7 w1 -> the gate house w0
+SAFFRON_GYM_DOOR = (46, 12)           # SaffronCity w3 -> SaffronCity_Gym w1
+SAFFRON_GYM_APPROACH = (46, 13)       # the door's only floor: the Rocket's tile
+
+
+def leave_celadon_gym(g, item=ROAD_POTION):
+    """m16 leaves the player on ERIKA's floor.  The room's own aisle south is
+    the (6,8) tree — `FLAG_TEMP_12`, so the map load a segment's own boot does
+    grows it back (the m15 `leave_vermilion_gym` rule, one gym later) — and the
+    standing-warp row (5..7,18) hands the player back to Celadon (11,30)."""
+    for _ in range(8):
+        m = g.st()["map"]
+        if m == "CeladonCity":
+            step_off_warp(g)
+            return g.st()
+        if m == "CeladonCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "CeladonCity_Gym":
+            cut_if_blocking(g, (6, 8), (6, 17), item)
+            walk(g, 6, 17, tries=900, item=item)
+            g.face("down")
+            g.d.press("down")
+            g.step(20)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise AssertionError(f"m17 cannot leave the gym from {g.pos()}")
+    raise AssertionError(f"still on the gym floor: {g.pos()}")
+
+
+def celadon_clear_path(g, goal, item=ROAD_POTION):
+    """Celadon's own cut trees, the way m16's gym walk felled them: (40,35) is
+    the **only** floor between the gym's own pocket (rows 30..35) and the
+    city's east lanes — row 33 is the ledge row (one-way, south only) and the
+    x20..23 walls fence rows 30..32 — so the walk to the mansion or to the east
+    seam crosses it either way; (52,22) fences the north-east corner.  Both
+    flags are `FLAG_TEMP_*`: a map load (the segment's own boot) grows them
+    back, so the cut belongs to the walk, not to the leg's setup."""
+    return (cut_if_blocking(g, (40, 35), goal, item)
+            or cut_if_blocking(g, (52, 22), goal, item))
+
+
+def celadon_tea(g, item=ROAD_POTION):
+    """The tea errand: the Condominiums' own door (30,11) off Celadon's street
+    row, the aisle at (3,9) beside the old lady at (2,9), her `msgbox` chain
+    — and back out of the (12,18) mat with the TEA in the bag.
+
+    The lady's tile is read off the room: (2,9) faces down and (2,10) is the
+    room's counter ('#'), so the aisle is the tile beside her, not below her."""
+    st = g.st()
+    if g.bag_count("TEA") or "FLAG_GOT_TEA" in st["flags"]:
+        return st
+    for _ in range(8):
+        m = g.st()["map"]
+        if m == "CeladonCity_Condominiums_1F":
+            break
+        if m == "CeladonCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "CeladonCity":
+            if celadon_clear_path(g, (30, 12), item):
+                continue
+            take_door(g, (CELADON_MANSION_DOOR[0], CELADON_MANSION_DOOR[1] + 1),
+                      "up", "CeladonCity_Condominiums_1F", item=item)
+        else:
+            raise AssertionError(f"m17 cannot reach the mansion from {g.pos()}")
+    require(g.st()["map"] == "CeladonCity_Condominiums_1F",
+            f"the mansion's door: {g.pos()}")
+    for _ in range(4):
+        if g.bag_count("TEA") or "FLAG_GOT_TEA" in g.st()["flags"]:
+            break
+        walk(g, 3, 9, tries=600, item=item)
+        g.face("left")
+        g.d.press("a")
+        g.step(8)
+        print(f"  [tea] {page_scene(g)[:220]}", flush=True)
+        g.step(10)
+    require(g.bag_count("TEA") >= 1,
+            f"the TEA never reached the bag: {g.st()['bag']}")
+    require("FLAG_GOT_TEA" in g.st()["flags"], "the tea lady's own flag")
+    print(f"  [tea] the TEA in the bag at {g.pos()}, money {g.st()['money']}",
+          flush=True)
+    for _ in range(8):
+        m = g.st()["map"]
+        if m == "CeladonCity":
+            step_off_warp(g)
+            return g.st()
+        if m == "CeladonCity_Condominiums_1F":
+            walk(g, 12, 17, tries=600, item=item)
+            g.face("down")
+            g.d.press("down")
+            g.step(20)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise AssertionError(f"m17 cannot leave the mansion from {g.pos()}")
+    raise AssertionError(f"still in the mansion: {g.pos()}")
+
+
+def celadon_to_route7(g, item=ROAD_POTION):
+    """Celadon's own east lane: row 13 to (59,13), then one step right onto
+    Route 7's (0,3) (the connection's offset -10; m16 walked it the other
+    way)."""
+    for _ in range(8):
+        m = g.st()["map"]
+        if m == "Route7":
+            return g.st()
+        if m == "CeladonCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "CeladonCity":
+            if celadon_clear_path(g, CELADON_EAST_LANE, item):
+                continue
+            walk(g, *CELADON_EAST_LANE, tries=2000, item=item)
+            for _ in range(3):
+                if g.st()["map"] != "CeladonCity":
+                    break
+                g.face("right")
+                g.d.press("right")
+                g.step(24)
+                g.wait("control_ready", 600, must=False)
+        else:
+            raise AssertionError(f"m17 cannot reach Route 7 from {g.pos()}")
+    require(g.st()["map"] == "Route7", f"Route 7 never came: {g.pos()}")
+    return g.st()
+
+
+def route7_to_gate(g, item=ROAD_POTION):
+    """Route 7's east door: the road's own rows 9..11 east (the ledge column at
+    x10 fences the grass strip off, so the walk goes *under* it), then the
+    (15,10) mouth — `Route7` w1, which lands in the gate house's (1,5)."""
+    for _ in range(8):
+        st = g.st()
+        m = st["map"]
+        if m == "Route7_EastEntrance":
+            return st
+        if m == "Route7":
+            take_door(g, (ROUTE7_GATE_DOOR[0] - 1, ROUTE7_GATE_DOOR[1]), "right",
+                      "Route7_EastEntrance", item=item)
+        else:
+            raise AssertionError(f"m17 cannot reach the gate from {g.pos()}")
+    raise AssertionError(f"the gate house never came: {g.pos()}")
+
+
+def gate_to_saffron(g, item=ROAD_POTION):
+    """The gate house: the corridor east from the Route 7 mouth (1,5) crosses
+    the guard's own trigger row ((6,4..6), `…_EventScript_GuardTrigger`), and
+    the tea is what the scene answers — `removeitem ITEM_TEA` and the shared
+    `VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES` written to 1.  The east
+    mouth ((11,5)/(11,6), the house's w2/w3) then lands in Saffron's (8,27)."""
+    for _ in range(10):
+        st = g.st()
+        m = st["map"]
+        if m == "SaffronCity":
+            return st
+        if m != "Route7_EastEntrance":
+            raise AssertionError(f"m17 is not in the gate house: {g.pos()}")
+        clear_prompts(g)
+        walk(g, 9, 5, tries=700, item=item)      # the trigger row is crossed here
+        page_scene(g)                            # the guard's own boxes
+        if g.st()["map"] == "SaffronCity":
+            return g.st()
+        take_door(g, (10, 5), "right", "SaffronCity", item=item)
+    raise AssertionError(f"Saffron never came through the gate: {g.pos()}")
+
+
+def saffron_gym_door(g, item=ROAD_POTION):
+    """Walk Saffron's streets to the gym's own door and read the story gate
+    off the map.  The door (46,12) is `SaffronCity` w3; the layout walls its
+    left/right/north neighbours, so (46,13) is the only tile a player can
+    enter it from — and a Rocket body stands there
+    (`SaffronCity_EventScript_RocketGrunt3`, one of the eight
+    `FLAG_HIDE_SAFFRON_ROCKETS` grunts until Silph Co. is cleared).  The walk
+    proves both halves: the street is walkable with the Rockets out, and the
+    door is what the story guards, not a driver's detour."""
+    walk(g, SAFFRON_GYM_APPROACH[0], SAFFRON_GYM_APPROACH[1] + 1, tries=1600,
+         item=item)
+    st = g.st()
+    require(st["map"] == "SaffronCity", f"off Saffron's streets: {g.pos()}")
+    warps = [(w["x"], w["y"]) for w in g.grid()["warps"]
+             if w["dest"] == "SaffronCity_Gym"]
+    require(SAFFRON_GYM_DOOR in warps,
+            f"the gym door {SAFFRON_GYM_DOOR} is not a warp any more: {warps}")
+    guard = g.npc_at(*SAFFRON_GYM_APPROACH)
+    require(guard is not None,
+            f"the gym's approach {SAFFRON_GYM_APPROACH} is empty — the story "
+            f"gate moved (Silph Co. cleared?); the Marsh Badge slice has to "
+            f"walk in now")
+    require(guard.get("script") == "SaffronCity_EventScript_RocketGrunt3",
+            f"the gym's approach is held by {guard.get('script')!r}, not the "
+            f"Rocket guard the cartridge puts there")
+    require(not reachable(g, SAFFRON_GYM_APPROACH, npcs=True),
+            "the gym door's only approach is walkable — the Rocket no longer "
+            "seals it")
+    print(f"  [saffron] the gym door at {SAFFRON_GYM_DOOR}: warps {warps}, "
+          f"the approach {SAFFRON_GYM_APPROACH} held by "
+          f"{guard.get('script')} — the Marsh Badge waits for Silph Co.",
+          flush=True)
+    return st
+
+
+def road_to_saffron(g, item=None, hops=60):
+    """From wherever m17's walk is to Saffron City, one hop at a time: off the
+    Celadon gym floor, the tea errand in the Condominiums, Celadon's east lane,
+    Route 7, the gate house's guard.  Every hop is idempotent, so the leg's own
+    ladder can call it again from wherever the game woke the player."""
+    for _ in range(hops):
+        item = item or road_item(g)
+        st = g.st()
+        m = st["map"]
+        if m == "SaffronCity":
+            return st
+        if m in ("CeladonCity_PokemonCenter_1F", "SaffronCity_PokemonCenter_1F"):
+            leave_center(g)
+        elif m == "CeladonCity_Gym":
+            leave_celadon_gym(g, item)
+        elif m == "CeladonCity_Condominiums_1F":
+            celadon_tea(g, item)
+        elif m == "CeladonCity":
+            if "FLAG_GOT_TEA" in st["flags"]:
+                celadon_to_route7(g, item)
+            else:
+                celadon_tea(g, item)
+        elif m == "Route7":
+            spray_repel(g)
+            route7_to_gate(g, item)
+        elif m == "Route7_EastEntrance":
+            gate_to_saffron(g, item)
+        else:
+            raise AssertionError(f"m17 has no road from {g.pos()}")
+    raise AssertionError(f"Saffron City never came: {g.pos()}")
+
+
+def m17_saffron_city(g, ev):
+    """The tea and the gate: Celadon's own Condominiums (the old lady's TEA),
+    the city's east lane onto Route 7, and Route 7's gate house — the guard
+    drinks the tea and Saffron City opens.
+
+    The leg's second half is the walk to the gym's own door and the block the
+    cartridge put there: the Rocket on its only approach tile.  A player who
+    walks these streets does exactly that — sees the guard, and turns
+    around; the Marsh Badge belongs to the slice that clears Silph Co. first
+    (see the block's own header).  The leg asserts the block rather than
+    walking around it, so the slice that *does* clear Silph Co. fails here
+    loudly and re-points this walk at the gym floor."""
+    attempts = 4
+    st = None
+    for attempt in range(1, attempts + 1):
+        try:
+            road_to_saffron(g)
+            st = g.st()
+            if st["map"] == "SaffronCity":
+                print(f"  [saffron] through the gate on attempt {attempt}: "
+                      f"{st['map']} ({st['x']},{st['y']}) money {st['money']} "
+                      f"bag {st['bag']}", flush=True)
+                break
+            if attempt == attempts:
+                raise AssertionError(f"Saffron City never came: {g.pos()}")
+            print(f"  [saffron] attempt {attempt}/{attempts} ended at {g.pos()}",
+                  flush=True)
+        except Whiteout as e:
+            if attempt == attempts:
+                raise
+            print(f"  [saffron] attempt {attempt}/{attempts}: {e}", flush=True)
+    st = g.st()
+    require(st["map"] == "SaffronCity", f"Saffron City: {g.pos()}")
+    require("FLAG_WORLD_MAP_SAFFRON_CITY" in st["flags"],
+            "Saffron City's own world-map flag (the city was really walked)")
+    require("FLAG_GOT_TEA" in st["flags"], "the tea lady's own flag")
+    require(g.bag_count("TEA") == 0,
+            f"the guard drank the tea — the bag still carries it: {st['bag']}")
+    print(f"  [saffron] the tea paid: bag {st['bag']}", flush=True)
+    saffron_gym_door(g, road_item(g))
+    st = g.st()
+    require(st["x"] == SAFFRON_GYM_APPROACH[0]
+            and st["y"] == SAFFRON_GYM_APPROACH[1] + 1,
+            f"not in front of the gym door: {g.pos()}")
+    require("FLAG_BADGE04_GET" in st["flags"], "the Rainbow Badge still stands")
+    require(sum(1 for f in st["flags"] if f.startswith("FLAG_BADGE0")
+                and f.endswith("_GET")) == 4,
+            f"four badges (the fifth is the story's to give): "
+            f"{[f for f in st['flags'] if 'BADGE' in f]}")
+    print(f"  [saffron] Saffron City: money {st['money']}, bag {st['bag']}, "
+          f"trainers {st['trainers']}, dex {st['dex']}, "
+          f"party {[(m['sp'], m['lv'], m['hp']) for m in st['party']]}",
+          flush=True)
+    ev("m17", st)
+
+
 def engine_commit():
     """The tree's HEAD, for the report's `engine_commit` and the checkpoint
     manifest. `FRLG_ENGINE_COMMIT` overrides it: the M1024 runs happen in a
@@ -4545,6 +4879,7 @@ MILESTONE_FNS = {
     "m14_thunder_badge": m14_thunder_badge,
     "m15_rock_tunnel": m15_rock_tunnel,
     "m16_rainbow_badge": m16_rainbow_badge,
+    "m17_saffron_city": m17_saffron_city,
 }
 
 
