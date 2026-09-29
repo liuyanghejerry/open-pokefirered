@@ -28,6 +28,7 @@ Usage:
 
 import argparse
 import json
+import math
 import os
 import re
 import shutil
@@ -6473,12 +6474,16 @@ def write_door_gen(gen_dir: Path, out_root: Path) -> None:
 SE_WAV_RATE = 13379
 
 
-def midi_notes(path: Path) -> tuple[int, list[tuple[int, int, int, int, int]], list[tuple[int, int]]]:
-    """`(ticks_per_quarter, notes, tempo map)` for a sequence.
+def midi_notes(path: Path) -> tuple[int, list[tuple[int, int, int, int, int]], list[tuple[int, int]], int]:
+    """`(ticks_per_quarter, notes, tempo map, length_ticks)` for a sequence.
 
     `notes` is `[(start_tick, length_ticks, key, velocity, program)]` with
     `program` the channel's current one; the tempo map is a sorted list of
-    `(tick, µs per quarter)`.
+    `(tick, µs per quarter)`; `length_ticks` is the *sequence's* own length —
+    the tick of its last event, i.e. what `mid2agb` compiles into `W` ticks up
+    to the track's `FINE` (the note ends alone stop short of it: every SE's
+    sequence carries a trailing wait, `se_m_comet_punch`'s notes end at tick 6
+    but its track runs to 24).
     """
     d = path.read_bytes()
     if d[:4] != b"MThd":
@@ -6490,7 +6495,7 @@ def midi_notes(path: Path) -> tuple[int, list[tuple[int, int, int, int, int]], l
         ln = int.from_bytes(d[i + 4 : i + 8], "big")
         tracks.append(d[i + 8 : i + 8 + ln])
         i += 8 + ln
-    notes, tempos = [], []
+    notes, tempos, length = [], [], 0
     for t in tracks:
         p, tick, running, program = 0, 0, 0, 0
         pending: dict[int, tuple[int, int, int]] = {}
@@ -6534,7 +6539,8 @@ def midi_notes(path: Path) -> tuple[int, list[tuple[int, int, int, int, int]], l
                 p += 1
         for key, (start, prog, vel) in pending.items():
             notes.append((start, 1, key, vel, prog))
-    return div, notes, sorted(set(tempos))
+        length = max(length, tick)
+    return div, notes, sorted(set(tempos)), length
 
 
 def tick_to_seconds(div: int, tempos: list[tuple[int, int]]):
@@ -6601,8 +6607,22 @@ def _adsr(attack: int, decay: int, sustain: int, release: int, length: int, rate
 
 
 def render_se(ref: Path, label: str, volume: int, group: int,
-              pad_seconds: float | None = None) -> bytes:
-    """One SE as 16-bit little-endian mono PCM at [`SE_WAV_RATE`].
+              pad_seconds: float | None = None) -> tuple[bytes, int, int]:
+    """One SE as 16-bit little-endian mono PCM at [`SE_WAV_RATE`], plus the
+    **sequence's own length** for the port's `IsSEPlaying` (M1026).
+
+    The second element is the pattern's length in MIDI ticks — the tick of the
+    sequence's last event, i.e. what `mid2agb` compiles into `W` ticks up to
+    the `FINE` (`midi_notes`'s `length_ticks`, the same walk the render uses);
+    the third is that pattern in the 60 fps frames the player spends on it:
+    `ceil(secs(length + 1) * 60)`.  The `+ 1` is the tick the player reads
+    `FINE` on, which it spends like any other (m4a decrements a wait, then
+    reads the next opcode *one tick later*; `ply_*` in src/m4a_1.s).  M1026's
+    ROM readings pin both terms: a 24-tick 150 BPM SE (`se_m_comet_punch`,
+    `se_m_double_slap`, `se_m_toxic`, `se_m_tail_whip`) holds the player's
+    track bit for 25 frames and `Cmd_end` releases on the 26th, while
+    `se_m_vital_throw2`'s 24 ticks at 220 BPM take 17 frames and release on
+    the 19th.
 
     `pad_seconds` pads the tail with silence: a *looping* SE's file has to be
     exactly one loop for the mixer to rewind it cleanly (the trimmed render
@@ -6610,7 +6630,7 @@ def render_se(ref: Path, label: str, volume: int, group: int,
     own loop end — `se_low_health` rings for 0.45 s inside a 0.6 s loop).
     """
     midi = ref / "sound" / "songs" / "midi" / f"{label}.mid"
-    div, notes, tempos = midi_notes(midi)
+    div, notes, tempos, pattern_ticks = midi_notes(midi)
     secs = tick_to_seconds(div, tempos)
     programs = voicegroup_programs(ref, group)
 
@@ -6743,7 +6763,11 @@ def render_se(ref: Path, label: str, volume: int, group: int,
     for v in mix[:end]:
         s = int(max(-1.0, min(1.0, v)) * 32767)
         out += int(s).to_bytes(2, "little", signed=True)
-    return bytes(out)
+    # The sequence's length in the player's own frames: `pattern_ticks` ticks
+    # plus the tick the `FINE` is read on, at the tempo map's rate, rounded up
+    # (the player walks whole frames — see the docstring).
+    track_frames = int(math.ceil(secs(pattern_ticks + 1) * 60.0))
+    return bytes(out), pattern_ticks, track_frames
 
 
 # The SEs the port actually asks for (M555). Two groups, in this order:
@@ -6873,11 +6897,13 @@ def extract_sfx_wavs(ref: Path, out_root: Path, labels: list[str] | None = None)
             raise ValueError(f"{label} is not a song label")
         loops = label in LOOPING_SE
         loop_seconds = 0.0
+        loop_ticks = 0
         if loops:
             song = midi_parse(ref / "sound" / "songs" / "midi" / f"{label}.mid")
             secs = tick_to_seconds(song["div"], song["tempo"])
             loop_seconds = secs(song["loop"][1]) - secs(song["loop"][0])
-        pcm = render_se(
+            loop_ticks = song["loop"][1] - song["loop"][0]
+        pcm, track_ticks, track_frames = render_se(
             ref, label, e["volume"], e["voicegroup"],
             pad_seconds=loop_seconds if loops else None,
         )
@@ -6911,6 +6937,15 @@ def extract_sfx_wavs(ref: Path, out_root: Path, labels: list[str] | None = None)
                 "peak": peak,
                 "loops": loops,
                 "loop_seconds": round(loop_seconds, 3),
+                # M1026 — the *sequence's* own length, which the port's
+                # `IsSEPlaying` gate needs and `seconds` above cannot give: the
+                # WAV stops at the last audible sample (and adds a 1/20 s
+                # tail), the m4a player walks the whole pattern (see
+                # `render_se`). `loop_ticks` is the `[`/`]` span for the one
+                # looping SE, 0 for the rest.
+                "track_ticks": track_ticks,
+                "track_frames": track_frames,
+                "loop_ticks": loop_ticks,
             }
         )
         print(
@@ -6918,7 +6953,8 @@ def extract_sfx_wavs(ref: Path, out_root: Path, labels: list[str] | None = None)
             f"({samples / SE_WAV_RATE:.2f} s, peak {peak}"
             + (f", loops every {loop_seconds:.2f} s" if loops else "")
             + f") from {label}.mid "
-            f"(voicegroup{e['voicegroup']:03d}, -V{e['volume']})"
+            f"(voicegroup{e['voicegroup']:03d}, -V{e['volume']}, "
+            f"pattern {track_ticks} ticks / {track_frames} frames)"
         )
     (dest / "index.json").write_text(
         json.dumps(

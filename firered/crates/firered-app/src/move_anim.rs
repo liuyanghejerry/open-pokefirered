@@ -83,6 +83,17 @@ const SOUND_PAN_TARGET: i32 = 63;
 /// what the port follows.
 const CLEAR_MON_BG_RUNS: u32 = 3;
 
+/// The frame between the m4a player's own last tick and the `Cmd_end` that
+/// sees its track bit gone (M1026).  The player clears
+/// `MUSICPLAYER_STATUS_TRACK` in the frame *after* the one whose tick reads the
+/// sequence's `FINE`, and the script's `Cmd_end` runs later in that same frame
+/// (the sound driver runs before the game logic), so a cue holds the gate for
+/// `track_frames + 1` frames from its play frame.  M1026's probe reads exactly
+/// that: `se_m_comet_punch`'s 24 ticks are walked over f13–f37 and TACKLE's
+/// `end` releases on f38, `se_m_vital_throw2`'s 24 ticks at 220 BPM over
+/// f11–f27 with QUICK_ATTACK's release on f28.
+const SE_CLEAR_FRAME: u32 = 1;
+
 /// Declared default lifetime for sprite/task callbacks without a ported
 /// state machine.  Documented gap: per-callback exactness for the long tail
 /// of the 327 sprite templates / ~100 visual tasks is future work.
@@ -3024,10 +3035,11 @@ pub struct MoveAnim<'a> {
     visual_tasks: Vec<LiveTask>,
     sound_tasks: Vec<SoundTask>,
     /// `gMPlayInfo_SE1` / `gMPlayInfo_SE2` (`IsSEPlaying`, src/sound.c:612-619):
-    /// the frame each player's current cue runs out of samples. The port reads
-    /// a cue's own length off the rendered SE table (`assets/sfx/index.json`'s
-    /// `samples`/`seconds` — the same 60 fps M585 gives cries); a *looping*
-    /// cue never runs out, which is what the ROM's 90-frame halt is for
+    /// the frame each player's current cue runs out of *sequence*. The port
+    /// reads a cue's own pattern off the rendered SE table
+    /// (`assets/sfx/index.json`'s `track_frames`, M1026 — not the WAV's
+    /// `seconds`, which stops at the audible tail); a *looping* cue never runs
+    /// out, which is what the ROM's 90-frame halt is for
     /// (src/battle_anim.c:479-490).
     se_until: [u32; 2],
     /// `sSoundAnimFramesToWait`: how many `end`/`waitsound` calls have found
@@ -3230,8 +3242,11 @@ impl<'a> MoveAnim<'a> {
     /// its cue belongs to (`assets/sfx/index.json`'s `player` — 1 and 2 are
     /// `gMPlayInfo_SE1`/`SE2`, the two `IsSEPlaying` watches; SE3 and the BGM
     /// player's ids are outside it, src/sound.c:612-619) and for the cue's own
-    /// length. A *looping* cue (the low-HP beep's kind) never runs out: only
-    /// `stopsound` or the ROM's 90-frame halt ends it.
+    /// *sequence*, not its waveform: `track_frames` is what the m4a player
+    /// spends walking the pattern and [`SE_CLEAR_FRAME`] the frame on which the
+    /// cleared `MUSICPLAYER_STATUS_TRACK` reaches `Cmd_end`. A *looping* cue
+    /// (the low-HP beep's kind) never runs out: only `stopsound` or the ROM's
+    /// 90-frame halt ends it.
     fn play_se(&mut self, id: i32, frame: u32) {
         let Some(se) = firered_data::sfx::se_for(id as u16) else {
             // A cue the converter did not render (any of the move sounds it
@@ -3247,12 +3262,12 @@ impl<'a> MoveAnim<'a> {
         let len = if se.loops {
             u32::MAX
         } else {
-            (se.seconds * 60.0).round() as u32
+            se.track_frames + SE_CLEAR_FRAME
         };
         self.se_until[slot] = frame.saturating_add(len);
     }
 
-    /// `IsSEPlaying()`: either player still has a cue with samples left.
+    /// `IsSEPlaying()`: either player still has a cue's sequence left.
     fn se_playing(&self) -> bool {
         self.se_until.iter().any(|&until| until > self.frame)
     }
@@ -5694,13 +5709,14 @@ mod tests {
     /// SE's own frames, not the copy's three plus them.
     #[test]
     fn the_monbg_gate_does_not_add_to_the_se_tail() {
-        // SE_M_COMET_PUNCH (132) is 9 frames in `assets/sfx/index.json`.
+        // SE_M_COMET_PUNCH (132): 25 `track_frames` + the clear frame = 26
+        // (M1026's probe: TACKLE's own cue, played on f12, releases on f38).
         let d = db(r#"{"E":[["monbg",1],["playsewithpan",132,63],
                      ["clearmonbg",1],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 100);
         assert_eq!(sfx, vec![(1, 132, 63)]);
-        assert_eq!(frames, 10, "10 = the SE's own 9 frames from frame 1");
+        assert_eq!(frames, 27, "27 = the SE's own 26 frames from frame 1");
         assert!(
             !a.se_playing(),
             "and the SE is over on the frame the script ends"
@@ -5838,23 +5854,45 @@ mod tests {
 
     /// M876 / `Cmd_end`'s SE tail (src/battle_anim.c:479-490): once the tasks
     /// are done the script holds for what is left of the cue that is playing,
-    /// read off the rendered SE table (`assets/sfx/index.json` — `SE_M_JUMP_KICK`
-    /// is 0.232 s = 14 frames).  `end` re-runs the command every frame, so the
-    /// animation's total is the play's frame plus the cue's length.
+    /// read off the rendered SE table (`assets/sfx/index.json`'s
+    /// `track_frames`, the *sequence's* own length — M1026 switched this off
+    /// the WAV's own `seconds`, which stops at the audible tail).  `end`
+    /// re-runs the command every frame, so the animation's total is the play's
+    /// frame plus the cue's pattern.
     #[test]
     fn end_waits_the_playing_se_out() {
-        // playse id 136 = SE_M_JUMP_KICK, 14 frames.
+        // playse id 136 = SE_M_JUMP_KICK: 21 track frames + 1 clear = 22.
         let d = db(r#"{"E":[["playse",136],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 200);
         assert_eq!(sfx, vec![(1, 136, 0)]);
-        assert_eq!(frames, 15, "one frame of script, then the cue's 14");
+        assert_eq!(frames, 23, "one frame of script, then the cue's 22");
         // The same cue fired *later* drains only what is left of it: `delay 9`
-        // puts the play on frame 12, so the script ends 14 frames after that.
+        // puts the play on frame 12, so the script ends 22 frames after that.
         let d = db(r#"{"E":[["delay",9],["playse",136],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, _) = run(&mut a, 200);
-        assert_eq!(frames, 26, "play at 12, then its 14 frames");
+        assert_eq!(frames, 34, "play at 12, then its 22 frames");
+    }
+
+    /// The M1026 model itself, on the two cues the ROM probe reads off both
+    /// ends of the tempo map: a 150 BPM SE walks one tick a frame
+    /// (`se_m_comet_punch`: 24 ticks over f13–f37, TACKLE ends on f38 →
+    /// play + 26), while a 220 BPM one packs 1.47 ticks into every frame
+    /// (`se_m_vital_throw2`: 24 ticks over f11–f27, QUICK_ATTACK ends on f28 →
+    /// play + 19).  Both are `assets/sfx/index.json`'s `track_frames` + the
+    /// one clear frame.
+    #[test]
+    fn the_se_gate_follows_the_sequences_own_tempo() {
+        for (id, play, release, cue) in [
+            (132, 1u32, 27u32, "SE_M_COMET_PUNCH"),
+            (116, 1, 20, "SE_M_VITAL_THROW2"),
+        ] {
+            let d = db(&format!(r#"{{"E":[["playse",{id}],["end"]]}}"#));
+            let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+            let (frames, _) = run(&mut a, 200);
+            assert_eq!(frames, release, "{cue}: play on {play}, release on {release}");
+        }
     }
 
     /// The ROM's own halt: a cue longer than 90 frames holds the script for
@@ -5897,12 +5935,12 @@ mod tests {
     #[test]
     fn waitsound_drains_the_se_and_stopsound_ends_it() {
         // waitsound: the cue plays on frame 1 and holds the command until its
-        // 14 frames are out (so the next command runs on frame 15/16).
+        // 22 frames are out (so the next command runs on frame 23/24).
         let d = db(r#"{"E":[["playse",136],["waitsound"],["playse",0],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 200);
         assert_eq!(sfx.len(), 2, "both plays fired: {sfx:?}");
-        assert_eq!(frames, 17, "the first cue drains, then the cue-less end");
+        assert_eq!(frames, 25, "the first cue drains, then the cue-less end");
         // stopsound: the same cue cut short by `m4aMPlayStop` does not drain.
         let d = db(r#"{"E":[["playse",136],["delay",1],["stopsound"],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
@@ -6717,7 +6755,7 @@ mod tests {
         // POUND = loadspritegfx(frame 1) -> zero-time block on frame 3:
         // SE_M_DOUBLE_SLAP(127) @ 3, pan SOUND_PAN_TARGET(63), hit splat +
         // ShakeMon(target,3,0,6,1).  The ShakeMon outlives the splat
-        // (lifetime 1+6*2=13), so end passes on frame 15.
+        // (lifetime 1+6*2=13), so `end`'s gates first clear on frame 15.
         let d = firered_data::move_anims::MoveAnimsDb::shared();
         let mut a = MoveAnim::new(d, "POUND", true, false, 0).unwrap();
         // Mid-run: the zero-time block (SE, splat, ShakeMon) lands on
@@ -6745,6 +6783,8 @@ mod tests {
         // so it is the hit splat that holds `end` open to frame 15 — and
         // `clearmonbg`'s own copy three frames longer (M1023: the ROM's probe
         // clears `sMonAnimTaskIdArray[0]` on f18 with the command on f15).
+        // Past both, SE_M_DOUBLE_SLAP's own pattern holds it to frame 30
+        // (M1026: play on f4 + 26 = the ROM's own 30-frame POUND).
         let last_shake = a
             .fx_log
             .iter()
@@ -6754,7 +6794,7 @@ mod tests {
             })
             .next_back();
         assert_eq!(last_shake, Some(13), "the task's last live frame");
-        assert_eq!(a.frame, 18);
+        assert_eq!(a.frame, 30);
     }
 
     /// `AnimTask_ShakeMon`'s half wave, frame for frame: M1017's `monsprites`
@@ -8009,12 +8049,17 @@ mod tests {
     /// way `BeginNormalPaletteFade` works — a begin is a no-op only while a
     /// fade is *active* — the close runs and `waitforvisualfinish` waits it
     /// out, which is what the ROM's own script does.
+    ///
+    /// M1026: 219 now.  The script's `panse 224` is `SE_M_GRASSWHISTLE`, whose
+    /// *sequence* is 200 frames long (the WAV stops at 1.56 s = 94); the old
+    /// waveform-length model left the animation at 180 and this test passed
+    /// against the model rather than the ROM (M876 §5 listed "180 / 真机 220").
     #[test]
     fn grass_whistle_runs_its_notes_out() {
         let db = MoveAnimsDb::shared();
         let mut anim = MoveAnim::new(db, "GRASS_WHISTLE", true, false, 0).unwrap();
         let (frames, _) = run(&mut anim, 2000);
-        assert_eq!(frames, 180);
+        assert_eq!(frames, 219);
         assert!(
             anim.sprites.is_empty(),
             "every note must have flown off screen"
