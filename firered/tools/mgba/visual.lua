@@ -626,9 +626,23 @@ end
 -- choice is evidence and not a guess.
 --
 -- Row: `frame base slot x y x2 y2 inuse invisible animCmdIndex d0 d1 d2 d3
--- anims` (`base` is the literal address, so one file can carry both; `anims`
--- is the sprite's animation-pointer field, which is a ROM address for the
--- array that really is `gSprites` and noise for the other one).
+-- anims affine matrixNum pa pb pc pd` (`base` is the literal address, so one
+-- file can carry both; `anims` is the sprite's animation-pointer field, which
+-- is a ROM address for the array that really is `gSprites` and noise for the
+-- other one).
+--
+-- The last six columns are the sprite's own OAM rotate/scale state (M1029):
+-- `affine` is `oam.affineMode` (+0x00 bits 8..9 — 3 is `ST_OAM_AFFINE_DOUBLE`,
+-- which is what `PrepareBattlerSpriteForRotScale` sets on a battler) and
+-- `matrixNum` (+0x00 bits 25..29) the matrix the BIOS wrote for it, then that
+-- matrix's own four 8.8 entries read out of the OAM's parameter area
+-- (`CopyMatricesToOamBuffer`, src/sprite.c:462-472: matrix n's PA..PD sit in
+-- the 4th halfword of OAM entries 4n..4n+3, i.e. OAM 0x07000000 + 32n + 6 +
+-- 8k).  Those four numbers are the hardware's own rotation/scale — the one
+-- thing a `SetSpriteRotScale` call leaves behind — so a port that claims to
+-- draw a tilt can be held to them, and they read as zeros while the sprite
+-- carries no matrix at all.
+local OAM_BASE = 0x07000000
 local SPRITE_BASES = { 0x02020284, 0x0202063C }
 local SPRITE_SIZE = 0x44
 local monsprites_files = {}
@@ -638,13 +652,27 @@ local function monprobe_emit(f, frame, base)
     local s = base + slot * SPRITE_SIZE
     local flags = read16(s + 0x3E)
     if (flags & 1) == 1 then
+      -- The OAM rotate/scale half (see the header comment): the mode and the
+      -- matrix the BIOS left, read where the game itself copies them.
+      local oam0 = read32(s + 0x00)
+      local affine = (oam0 >> 8) & 3
+      local mnum = (oam0 >> 25) & 0x1F
+      local pa, pb, pc, pd = 0, 0, 0, 0
+      if affine ~= 0 then
+        local o = OAM_BASE + mnum * 0x20
+        pa = s16(read16(o + 6))
+        pb = s16(read16(o + 14))
+        pc = s16(read16(o + 22))
+        pd = s16(read16(o + 30))
+      end
       f:write(string.format(
-        "%d\t%08X\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%08X\n",
+        "%d\t%08X\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%08X" ..
+        "\t%d\t%d\t%d\t%d\t%d\t%d\n",
         frame, base, slot, s16(read16(s + 0x20)), s16(read16(s + 0x22)),
         s16(read16(s + 0x24)), s16(read16(s + 0x26)), flags & 1,
         (flags >> 2) & 1, read8(s + 0x2B), s16(read16(s + 0x2E)),
         s16(read16(s + 0x30)), s16(read16(s + 0x32)), s16(read16(s + 0x34)),
-        read32(s + 0x08)))
+        read32(s + 0x08), affine, mnum, pa, pb, pc, pd))
     end
   end
 end
@@ -659,7 +687,8 @@ local function monsprites(count_spec, path)
   if h == nil then
     h = assert(io.open(path, "w"))
     h:write("# frame\tbase\tslot\tx\ty\tx2\ty2\tinuse\tinvisible" ..
-            "\tanimCmdIndex\td0\td1\td2\td3\tanims\n")
+            "\tanimCmdIndex\td0\td1\td2\td3\tanims" ..
+            "\taffine\tmatrixNum\tpa\tpb\tpc\tpd\n")
     monsprites_files[path] = h
   end
   local n = 0

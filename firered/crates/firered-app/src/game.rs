@@ -8304,6 +8304,7 @@ impl IntroScene {
                     x + x2,
                     y + y2,
                     scale,
+                    None,
                     art,
                     |r, g, b| {
                         crate::fade::blend_rgb_target(Rgba::new(r, g, b, 255), target, mon_coeff)
@@ -14875,6 +14876,19 @@ money: 3000,
                     let sh = a.live_mon_shake();
                     let shd = a.mon_shake();
                     let dr = a.drawn_mon_sprite_offsets();
+                    // The tilt `RotateMon*` left on a battler's picture: `rot`
+                    // is the task's own write (what the ROM's `gOamMatrices`
+                    // carries on that frame), `rot_drawn` the same value one
+                    // frame on — the one the frame draws (M1029).
+                    let rot = a.mon_rotation();
+                    let rotd = a.drawn_mon_rotation();
+                    let pair = |v: Option<(usize, i32)>| -> (Option<i32>, Option<i32>) {
+                        match v {
+                            Some((1, r)) => (Some(r), None),
+                            Some((0, r)) => (None, Some(r)),
+                            _ => (None, None),
+                        }
+                    };
                     json!({
                         "label": a.script_label(),
                         "frame": a.frame,
@@ -14889,6 +14903,12 @@ money: 3000,
                             "enemy": [shd.0, shd.1], "player": [shd.2, shd.3]
                         },
                         "drawn": {"enemy": [dr.0, dr.1], "player": [dr.2, dr.3]},
+                        "rot": {
+                            "enemy": pair(rot).0, "player": pair(rot).1
+                        },
+                        "rot_drawn": {
+                            "enemy": pair(rotd).0, "player": pair(rotd).1
+                        },
                     })
                 }),
                 // The resolving beat's own clock and the step's length (M1014):

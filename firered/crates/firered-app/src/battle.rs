@@ -1972,23 +1972,49 @@ const SEND_OUT_EMERGE_LEAD: u32 = 1;
 /// **off by a column** (the hardware shows `floor(8192 / pa) + ceil(8192 / pa)`
 /// of them, which is not `floor(64 * m / 256)`) and reads a half texel either
 /// side — measured against the ROM's own frames in docs/regression-m910.
+///
+/// `rot` is `SetSpriteRotScale`'s own rotation (the ROM's 1/65536 turn, the
+/// high byte the only part the hardware reads) when a move script has tilted
+/// this picture — the matrix is then the rotation composed with the scale,
+/// both in 8.8 ([`mon_affine_matrix`]); `None` is the diagonal scale alone, the
+/// matrix this has always drawn (M1029).
 pub(crate) fn blit_affine_mon(
     fb: &mut dotzuki_engine::render::FrameBuffer,
     cx: i32,
     cy: i32,
     m: i32,
+    rot: Option<i32>,
     art: &[u8],
     paint: impl Fn(u8, u8, u8) -> Rgba,
 ) {
     let pa = 65_536 / m.max(1);
+    let matrix = rot.map_or((pa, 0, 0, pa), |rot| mon_affine_matrix(m, rot as u16));
+    blit_affine_mon_matrix(fb, cx, cy, matrix, art, paint);
+}
+
+/// The same box sampled through a **full** OAM matrix `(a, b, c, d)` in 8.8
+/// rather than the diagonal scale alone — what `SetSpriteRotScale`'s rotation
+/// asks the hardware for.  A screen pixel at `(dx, dy)` from the box's centre
+/// reads the sheet at `((a*dx + b*dy) >> 8) + 32` / `((c*dx + d*dy) >> 8) + 32`
+/// (the arithmetic shift floors, negatives included) — the sampling
+/// `draw_anim_sprite_blended` already uses for a sprite's own rotation, here on
+/// the double-size box a battler's picture gets (M1029).
+pub(crate) fn blit_affine_mon_matrix(
+    fb: &mut dotzuki_engine::render::FrameBuffer,
+    cx: i32,
+    cy: i32,
+    m: (i32, i32, i32, i32),
+    art: &[u8],
+    paint: impl Fn(u8, u8, u8) -> Rgba,
+) {
     for dy in -64..64 {
-        let v = ((dy * pa) >> 8) + 32;
-        if !(0..64).contains(&v) {
-            continue;
-        }
         for dx in -64..64 {
-            let u = ((dx * pa) >> 8) + 32;
+            let u = ((m.0 * dx + m.1 * dy) >> 8) + 32;
             if !(0..64).contains(&u) {
+                continue;
+            }
+            let v = ((m.2 * dx + m.3 * dy) >> 8) + 32;
+            if !(0..64).contains(&v) {
                 continue;
             }
             let i = ((v * 64 + u) * 4) as usize;
@@ -3871,6 +3897,21 @@ impl Battle {
             player_y += lpdy;
         }
         (enemy_x, enemy_y, player_x, player_y)
+    }
+
+    /// The rotation each battler *picture* is drawn with this frame —
+    /// `(enemy, player)`, `None` on the side no rotation task is up for.  It
+    /// comes off the same channel as the offsets above: `mon_rotation`'s own
+    /// value of the frame before (`drawn_mon_rotation`), because
+    /// `SetSpriteRotScale` leaves the matrix in the OAM and the frame that
+    /// samples through it is the next one (M1029).  The unit is the ROM's
+    /// 1/65536 turn.
+    pub fn debug_mon_sprite_rotation(&self) -> (Option<i32>, Option<i32>) {
+        match self.move_anim.as_ref().and_then(|ma| ma.drawn_mon_rotation()) {
+            Some((1, rot)) => (Some(rot), None),
+            Some((0, rot)) => (None, Some(rot)),
+            _ => (None, None),
+        }
     }
 
     /// Phase name for scripted captures (BattlePhase is private).
@@ -16242,6 +16283,10 @@ for is_player in [true, false] {
         // (M1017's `battle.anim.off`).
         let (enemy_sprite_x, enemy_sprite_y, player_sprite_x, player_sprite_y) =
             self.debug_mon_sprite_offsets();
+        // The tilt `SetSpriteRotScale` leaves on a battler's picture (the move
+        // script's `RotateMon*` tasks), on the same one-frame channel as the
+        // offsets above and read by the very same debug function (M1029).
+        let (enemy_sprite_rot, player_sprite_rot) = self.debug_mon_sprite_rotation();
         // The intro's dark stage, BG half: the backdrop (the terrain above, the
         // send-out's burst) is down and no sprite is up yet, so the wash lands
         // on the BG's pixels alone — which is also what tells the OBJ half
@@ -16467,7 +16512,9 @@ for is_player in [true, false] {
                 match foe_sendout.filter(|&t| t >= FOE_BALL_OPEN) {
                     // `BATTLER_AFFINE_EMERGE`: the picture scales about the
                     // sprite's centre (the OAM matrix's pivot) as it climbs out
-                    // of the ball.
+                    // of the ball.  A move script's tilt composes with it (the
+                    // two never run at the same time, but the matrix is the
+                    // hardware's own product either way).
                     Some(t) => {
                         let m = sendout_emerge_scale(t, FOE_BALL_OPEN).unwrap();
                         let rise = sendout_emergence(t, FOE_BALL_OPEN).unwrap().1;
@@ -16476,12 +16523,27 @@ for is_player in [true, false] {
                             enemy_ox + 32 + enemy_sprite_x,
                             enemy_oy + 32 + rise + enemy_sprite_y,
                             m,
+                            enemy_sprite_rot,
                             front,
                             paint,
                         );
                     }
                     // The catch flow's pull-in keeps its own bottom-anchored
-                    // formula, which never runs at the same time.
+                    // formula, which never runs at the same time.  A tilted
+                    // picture goes through the affine box instead — 1:1
+                    // (`SetSpriteRotScale(sprite, 0x100, 0x100, rot)`), which
+                    // is where the resample and the box agree pixel for pixel.
+                    None if enemy_sprite_rot.is_some() => {
+                        blit_affine_mon(
+                            fb,
+                            enemy_ox + 32 + enemy_sprite_x,
+                            enemy_oy + 32 + enemy_sprite_y,
+                            0x100,
+                            enemy_sprite_rot,
+                            front,
+                            paint,
+                        );
+                    }
                     None => {
                         let size = ((64.0 * mon_scale) as i32).max(1);
                         let ex = enemy_ox + (64 - size) / 2 + enemy_sprite_x;
@@ -16645,6 +16707,7 @@ for is_player in [true, false] {
                 player_ox + 32 + player_sprite_x,
                 player_oy + 32 + rise + player_bob + player_sprite_y,
                 m,
+                player_sprite_rot,
                 back,
                 paint,
             );
@@ -36218,6 +36281,161 @@ mod tests {
         assert_eq!(dy, 0, "the screen is a frame behind the write");
     }
 
+    /// M1029: the mon picture draws the **rotation** `SetSpriteRotScale` leaves
+    /// on the battler sprite — off the same channel as the offsets above and
+    /// with the same one-frame OAM lag.
+    ///
+    /// PECK is the case: its `AnimTask_RotateMonToSideAndRestore` walks the
+    /// target's rotation `-768 -1536 -2304 -1536 -768` (1/65536 turn each; the
+    /// ROM probe of M1027 read the matching `y2 = 2 4 7 4 2` off that sprite),
+    /// and that tilt is what was left of PECK's own pixel diff once the `y2`
+    /// half landed.
+    #[test]
+    fn the_foe_sprite_tilts_with_the_rotation_one_frame_late() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 12, &["PECK"])];
+        let mut b = Battle::new(&d, party, "SQUIRTLE", 5, 3);
+        b.phase = BattlePhase::Menu;
+        b.sendout_t = None;
+        assert!(b.start_move_anim("PECK", true, None), "the script exists");
+        let art = firered_data::icons::IconDb::shared()
+            .front_for(&b.enemy.species, b.enemy.personality)
+            .expect("SQUIRTLE has a front sheet");
+        let (mx, my) = firered_data::battle_bg::enemy_pic_origin(&b.enemy.species);
+        let mut fb = || {
+            FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0))
+        };
+        // Which tilt is on the screen: score each candidate rotation by how
+        // many of the sheet's own texels land, through that candidate's
+        // matrix, on the pixel the art's own colour sits at — the box is read
+        // back off the framebuffer, and the sprite's drawn x/y (its own
+        // offsets, the y2 half of the tilt included) place it.  `None` is the
+        // untilted blit the port drew before this piece.
+        let score = |f: &FrameBuffer, dx: i32, dy: i32, rot: Option<i32>| -> usize {
+            let m: (i32, i32, i32, i32) = match rot {
+                Some(r) => {
+                    let (a, bb, cc, dd) = obj_affine_matrix(r as u16);
+                    let pa = 65_536 / 0x100;
+                    ((a * pa) >> 8, (bb * pa) >> 8, (cc * pa) >> 8, (dd * pa) >> 8)
+                }
+                None => (0x100, 0, 0, 0x100),
+            };
+            let (cx, cy) = (mx + 32 + dx, my + 32 + dy);
+            let mut n = 0;
+            for by in -64..64i32 {
+                for bx in -64..64i32 {
+                    let u = ((m.0 * bx + m.1 * by) >> 8) + 32;
+                    let v = ((m.2 * bx + m.3 * by) >> 8) + 32;
+                    if !(0..64).contains(&u) || !(0..64).contains(&v) {
+                        continue;
+                    }
+                    let i = ((v * 64 + u) * 4) as usize;
+                    if art[i + 3] == 0 {
+                        continue;
+                    }
+                    let (sx, sy) = (cx + bx, cy + by);
+                    if !(0..SCREEN_W as i32).contains(&sx) || !(0..SCREEN_H as i32).contains(&sy)
+                    {
+                        continue;
+                    }
+                    let o = ((sy * SCREEN_W as i32 + sx) * 4) as usize;
+                    if f.data[o..o + 3] == art[i..i + 3] {
+                        n += 1;
+                    }
+                }
+            }
+            n
+        };
+        // The candidate the pixels vote for, with its own score and the
+        // untilted one's (`None`) for the assert message.
+        let best_fit = |f: &FrameBuffer, dx: i32, dy: i32| -> (Option<i32>, usize, usize) {
+            let untilted = score(f, dx, dy, None);
+            let mut best = (None, untilted);
+            for cand in [768, -768, 1536, -1536, 2304, -2304] {
+                let n = score(f, dx, dy, Some(cand));
+                if n > best.1 {
+                    best = (Some(cand), n);
+                }
+            }
+            (best.0, best.1, untilted)
+        };
+        let mut idle = InputState::new();
+        // What the draw read last frame: the rotation channel's own lag rule,
+        // checked frame for frame the way M1021 checks the two axes'.
+        let mut prev_live: Option<(usize, i32)> = None;
+        // The frame the write lands one ahead of the screen — the only place
+        // the lag is visible on its own — and the frame the screen carries it.
+        let mut lagging: Option<(FrameBuffer, i32, i32)> = None;
+        let mut tilted: Option<(FrameBuffer, i32, i32, i32)> = None;
+        let mut seen = Vec::new();
+        for _ in 0..80 {
+            let mut f = fb();
+            b.draw(&mut f);
+            let drawn = b.debug_mon_sprite_rotation().0;
+            let off = b.debug_mon_sprite_offsets();
+            let ma = b.move_anim.as_ref().unwrap();
+            assert_eq!(
+                drawn,
+                ma.drawn_mon_rotation().filter(|(slot, _)| *slot == 1).map(|(_, r)| r),
+                "the rotation the draw uses is the enemy half of the drawn channel"
+            );
+            let live = ma.mon_rotation().filter(|(slot, _)| *slot == 1).map(|(_, r)| r);
+            assert_eq!(
+                drawn, prev_live.map(|(_, r)| r),
+                "the tilt rides the same one-frame lag the offsets do"
+            );
+            seen.push(drawn);
+            // The extreme of the walk is the frame the tilt is biggest on (and
+            // the one the ROM's own probe reads `y2 = 7` at).
+            if drawn == Some(-2304) {
+                tilted = Some((f, -2304, off.0, off.1));
+                break;
+            }
+            if drawn.is_none() && live.is_some() && lagging.is_none() {
+                lagging = Some((f, off.0, off.1));
+            }
+            prev_live = ma.mon_rotation();
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
+        // The write's own sequence, as `anim_task_rotate_mon_to_side_walks_pecks_rotation`
+        // pins it (three calls out, three back) — one frame on, and nothing on
+        // the frames before the task's own first write.
+        let first = seen.iter().position(|r| r.is_some()).expect("the walk showed up");
+        assert!(seen[..first].iter().all(Option::is_none), "nothing before the task");
+        assert_eq!(
+            seen[first..],
+            vec![Some(-768), Some(-1536), Some(-2304)],
+            "the drawn channel walks PECK's own rotation, one frame on"
+        );
+        let (f, rot, dx, dy) = tilted.expect("the tilt reached the screen");
+        assert_eq!(rot, -2304, "the extreme of the walk");
+        let (fit, matched, untilted) = best_fit(&f, dx, dy);
+        assert_eq!(
+            fit,
+            Some(rot),
+            "the tilt on screen is the drawn rotation, not the square blit \
+             ({matched} px matched the tilted box, {untilted} the untilted one)"
+        );
+        assert!(matched > 300, "…and it is the sheet, not noise ({matched} px)");
+        assert!(
+            untilted * 3 < matched,
+            "the square box explains only a fraction of the sprite \
+             ({untilted} px against {matched})"
+        );
+        // The write's own frame: the rotation is already live, the screen has
+        // not taken it yet — the sheet is still square there.
+        let (f, dx, dy) = lagging.expect("the write's own frame was seen before the screen took it");
+        let (fit, matched, untilted) = best_fit(&f, dx, dy);
+        assert_eq!(
+            fit, None,
+            "the screen is a frame behind the write ({untilted} px upright vs {matched} tilted)"
+        );
+        assert!(untilted > 300, "…and the upright sheet is on it ({untilted} px)");
+    }
+
     /// M379: the battle background is the terrain screen composed from the
     /// ROM's battle_terrain art, not a flat colour — and the terrain the
     /// battle runs with picks the image.
@@ -37546,6 +37764,18 @@ fn obj_affine_matrix(rot: u16) -> (i32, i32, i32, i32) {
         (sin * scale) >> 8,
         (cos * scale) >> 8,
     )
+}
+
+/// `SetSpriteRotScale(sprite, scale, scale, rot)`'s matrix: the rotation above
+/// composed with `ConvertScaleParam`'s `0x10000 / scale`.  A uniform scale
+/// commutes with the rotation, so this is the BIOS's own product whatever the
+/// order it does the two in — and at `rot >> 8 == 0` it is exactly the `pa` the
+/// scale-only blit used (`(256 * pa) >> 8 == pa`), which is what keeps the
+/// frozen frames frozen (M1029).
+fn mon_affine_matrix(scale: i32, rot: u16) -> (i32, i32, i32, i32) {
+    let (a, b, c, d) = obj_affine_matrix(rot);
+    let pa = 65_536 / scale.max(1);
+    ((a * pa) >> 8, (b * pa) >> 8, (c * pa) >> 8, (d * pa) >> 8)
 }
 
 /// Particle colour keyed by the loadspritegfx tag.  Exact per-tag palettes
