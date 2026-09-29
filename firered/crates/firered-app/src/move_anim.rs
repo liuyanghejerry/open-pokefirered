@@ -43,6 +43,8 @@
 //! - WaitAnimForDuration / StartAnimLinearTranslation /
 //!   TranslateSpriteLinear* families: `data[0] = args[k]` countdown;
 //! - DoHorizontalLunge/DoVerticalDip: `args[0]` frames out, reversed, back;
+//! - SlideMonToOffset / …AndBack / …ToOriginalPos: the battler's `x2`/`y2`
+//!   walked by `TranslateSpriteLinearByIdFixedPoint`'s accumulators;
 //! - affine-anim-terminated templates (hit splats, ice crystals, anger
 //!   mark, poison bubble …) use their affine/anim table durations read off
 //!   the decomp data;
@@ -1075,6 +1077,50 @@ fn linear_delta(delta: i32, speed: i32) -> i32 {
     }
 }
 
+/// `InitSpriteDataForLinearTranslation`'s own quotient
+/// (battle_anim_mons.c:977-987): `s16 x = (dest - start) << 8;` then
+/// `data[1] = x / data[0]`.  Both truncations are the ROM's — the *s16* on the
+/// shifted difference and C's division toward zero — and both show up in the
+/// real machine: SLAM's foe leg ((32 << 8) / 3 = 2730) lands on 31 px after
+/// three calls, and MUD_SLAP's ((-10 << 8) / 3 = -853) floors its way back
+/// (-4, -7, -10) because `>> 8` rounds *down* while the quotient rounds toward
+/// zero (M1031 §1).
+fn linear_step(delta: i32, frames: i32) -> i32 {
+    let quotient = ((delta << 8) as i16 as i32) / frames.max(1);
+    (quotient as i16) as i32
+}
+
+/// One `TranslateSpriteLinearByIdFixedPoint` call's accumulator half
+/// (battle_anim_mons.c:635-649): `data[3] += data[1]` in the ROM's own *s16*
+/// `data[]`, and the value written onto the mon is `data[3] >> 8` — an
+/// arithmetic shift, so a negative accumulator rounds down (that is what makes
+/// DOUBLE_EDGE's `y2` walk 9, 7, 4, 2, 0 rather than 10, 8, 5, 3, 0).
+fn slide_accumulate(acc_x: &mut i32, acc_y: &mut i32, dx: i32, dy: i32) -> (i32, i32) {
+    *acc_x = (*acc_x + dx) as i16 as i32;
+    *acc_y = (*acc_y + dy) as i16 as i32;
+    (*acc_x >> 8, *acc_y >> 8)
+}
+
+/// What a [`SpriteMachine::SlideMon`] sprite does once its `data[0]` runs out
+/// — the three members of the family differ here (and only here and in the
+/// accumulator's seed).
+#[derive(Debug, Clone, Copy)]
+enum SlideEnd {
+    /// `SlideMonToOffset` (:525): `StoreSpriteCallbackInData6(sprite,
+    /// DestroyAnimSprite)`, so the call that finds `data[0]` empty only
+    /// installs it (no write, the mon stays where the walk left it) and the
+    /// one after it destroys the sprite.
+    Offset,
+    /// `SlideMonToOffsetAndBack` (:555-558): the same two calls, the second
+    /// of them `SlideMonToOffsetAndBack_End` — which snaps the mon's sub-pixel
+    /// back to zero, but only when `args[5]` asked for it (`data[6]`).
+    Back { back: bool },
+    /// `SlideMonToOriginalPos_Step` (:470-490): its own callback clears the
+    /// axes `args[1]` names (`data[7]`'s low byte: 0 both, 1 x only, 2 y
+    /// only) and destroys the sprite on the *same* call.
+    OriginalPos { dir: i32 },
+}
+
 /// Sprite destroy-decision machines (decomp sprite callback ports).
 /// `step()` is one callback invocation; it runs once per frame starting the
 /// frame after spawn (CreateSpriteAndAnimate runs the init callback and
@@ -1082,8 +1128,8 @@ fn linear_delta(delta: i32, speed: i32) -> i32 {
 #[derive(Debug, Clone)]
 enum SpriteMachine {
     /// Countdown in data[0]: WaitAnimForDuration (BasicFistOrFoot,
-    /// Electricity), SlideMonToOriginalPos/ToOffset, TranslateSpriteLinear*
-    /// (FireSpread), StartAnimLinearTranslation (DirtScatter, TealAlert,
+    /// Electricity), TranslateSpriteLinear* (FireSpread),
+    /// StartAnimLinearTranslation (DirtScatter, TealAlert,
     /// WeatherBallDown — its init chains the first step on the spawn
     /// frame), AnimBlackSmoke.  Destroyed on the first step finding the
     /// counter 0.
@@ -1193,22 +1239,40 @@ enum SpriteMachine {
         /// The placement its init callback left (`sprite->x/y`).
         init: (i16, i16),
     },
-    /// SlideMonToOffsetAndBack (battle_anim_mon_movement.c:529-556): the
-    /// invisible utility sprite slides its *battler* to where it stood plus
-    /// args[1]/args[2] over args[4] frames (`TranslateSpriteLinearByIdFixed
-    /// Point`) and, when args[5] is set, snaps the battler's sub-pixel back to
-    /// the start on the end call (`SlideMonToOffsetAndBack_End`, :558-566).
-    /// The accumulator is the ROM's: `data[3]` starts at the battler's own
-    /// `x2 << 8` and takes `(args[1] << 8) / args[4]` a frame, s16 like the
-    /// ROM's own `data[]`.
-    SlideMonBack {
+    /// The `SlideMonToOffset*` / `SlideMonToOriginalPos` family: an invisible
+    /// utility sprite walks its *battler* along
+    /// `TranslateSpriteLinearByIdFixedPoint` (battle_anim_mons.c:635-649) —
+    /// `data[0]` calls of the `data[1]`/`data[2]` sub-pixel deltas that
+    /// `InitSpriteDataForLinearTranslation` (:977-987) computed, each of them
+    /// writing the accumulator's high half onto the mon's `x2`/`y2`.
+    ///
+    /// One machine covers all three templates because the ROM's own bodies are
+    /// the same walk with two knobs: where the accumulator starts (0 for
+    /// `...ToOffset`, the mon's `x2 << 8` for `...AndBack` — which is why the
+    /// two agree frame for frame on the *step* and disagree on where they
+    /// begin) and what `data[0]` running out does.  `...ToOriginalPos` is the
+    /// third shape: its accumulator starts at 0 too, but its own `_Step` adds
+    /// the mon's starting `x2`/`y2` back on (`data[5]`/`data[6]`) and clears
+    /// the axes `args[1]` names instead of installing a stored callback.
+    SlideMon {
+        /// Which of the script's two sprites slides (ANIM_ATTACKER/…_TARGET).
         side: i32,
+        /// data[0]: the calls left before the end call (see [`SlideEnd`]).
         left: i32,
+        /// data[1]/data[2]: `InitSpriteDataForLinearTranslation`'s per-call
+        /// deltas (its s16 quotient).
         dx: i32,
         dy: i32,
+        /// data[3]/data[4]: the sub-pixel accumulators, s16 like the ROM's.
         acc_x: i32,
         acc_y: i32,
-        back: bool,
+        /// data[5]/data[6]: what `...ToOriginalPos` adds back onto the
+        /// accumulator's high half — the mon's own `x2`/`y2` as they stood
+        /// when the sprite was made.  Zero for the other two, whose walk is
+        /// absolute.
+        base_x: i32,
+        base_y: i32,
+        end: SlideEnd,
     },
     /// AnimFlyingSandCrescent (battle_anim_rock.c:484-523): the crescent
     /// crosses the screen at args[1]/256 px a frame (dropping args[2]/256)
@@ -1501,41 +1565,60 @@ impl SpriteMachine {
                 *anim_left = anim_left.saturating_sub(1);
                 *anim_left > 0
             }
-            SpriteMachine::SlideMonBack {
+            SpriteMachine::SlideMon {
                 side,
                 left,
                 dx,
                 dy,
                 acc_x,
                 acc_y,
-                back,
+                base_x,
+                base_y,
+                end,
             } => {
                 if *left > 0 {
                     *left -= 1;
-                    // s16 accumulators (`s16 data[8]`), so the additions wrap
-                    // and `>> 8` is an arithmetic shift that keeps the sign.
-                    *acc_x = (*acc_x + *dx) as i16 as i32;
-                    *acc_y = (*acc_y + *dy) as i16 as i32;
+                    let (x, y) = slide_accumulate(acc_x, acc_y, *dx, *dy);
                     let anchor = ctx.anchor_mut(*side);
-                    anchor.x2 = *acc_x >> 8;
-                    anchor.y2 = *acc_y >> 8;
-                    true
-                } else if *left == 0 {
-                    // TranslateSpriteLinearByIdFixedPoint's own else branch:
-                    // the call that finds data[0] empty only installs the
-                    // stored callback (`SetCallbackToStoredInData6`), so the
-                    // end — and the mon's snap back — still wait a frame.
-                    *left = -1;
+                    anchor.x2 = x + *base_x;
+                    anchor.y2 = y + *base_y;
                     true
                 } else {
-                    if *back {
-                        // SlideMonToOffsetAndBack_End: the battler returns to
-                        // its resting sub-pixel.
-                        let anchor = ctx.anchor_mut(*side);
-                        anchor.x2 = 0;
-                        anchor.y2 = 0;
+                    match end {
+                        // SlideMonToOriginalPos_Step's own `data[0] == 0` half:
+                        // the same call clears the axes args[1] picked and
+                        // destroys the sprite.
+                        SlideEnd::OriginalPos { dir } => {
+                            let anchor = ctx.anchor_mut(*side);
+                            if *dir == 0 || *dir == 1 {
+                                anchor.x2 = 0;
+                            }
+                            if *dir == 0 || *dir == 2 {
+                                anchor.y2 = 0;
+                            }
+                            false
+                        }
+                        SlideEnd::Offset | SlideEnd::Back { .. } => {
+                            if *left == 0 {
+                                // TranslateSpriteLinearByIdFixedPoint's own
+                                // else branch: the call that finds data[0]
+                                // empty only installs the stored callback
+                                // (`SetCallbackToStoredInData6`), so the destroy
+                                // still waits a frame.
+                                *left = -1;
+                                true
+                            } else {
+                                if let SlideEnd::Back { back: true } = end {
+                                    // SlideMonToOffsetAndBack_End: the battler
+                                    // returns to its resting sub-pixel.
+                                    let anchor = ctx.anchor_mut(*side);
+                                    anchor.x2 = 0;
+                                    anchor.y2 = 0;
+                                }
+                                false
+                            }
+                        }
                     }
-                    false
                 }
             }
             SpriteMachine::SplatAffine { swapped, timer, .. } => {
@@ -3918,14 +4001,60 @@ impl<'a> MoveAnim<'a> {
 
     /// The script-side anchor (ANIM_ATTACKER / ANIM_TARGET) of a battler.
     pub fn anchor(&self, side: i32) -> &BattlerAnchor {
-        let slot = if side == ANIM_TARGET {
-            if self.target_is_player { 0 } else { 1 }
+        &self.battlers[self.battler_slot_of(side)]
+    }
+
+    /// Which `battlers` entry a script side names: 0 the player's own mon
+    /// sprite, 1 the enemy's.
+    fn battler_slot_of(&self, side: i32) -> usize {
+        if side == ANIM_TARGET {
+            if self.target_is_player {
+                0
+            } else {
+                1
+            }
         } else if self.attacker_is_player {
             0
         } else {
             1
+        }
+    }
+
+    /// The first `_Step` call of a `SlideMon` sprite, run at creation.
+    ///
+    /// `CreateSpriteAndAnimate` calls the init callback and the sprite is then
+    /// already in `gSprites` for that same frame's `AnimateSprites`
+    /// (src/sprite.c:583-605 — the two `Callback` calls are in one frame, the
+    /// battle's own order being the controller's script first and
+    /// `BattleMainCB2` after it, src/main.c:227-237), so a `createsprite`'s
+    /// first step *is* its creation frame.  The port's sprites step from the
+    /// next tick instead (a task's `cmd_createsprite` runs after
+    /// `tick_tasks`), so the inits whose first write the ROM's own dump shows
+    /// on the creation frame run it here: LOW_KICK's mon carries `x2 = 5` on
+    /// the frame its sprite is made, and DOUBLE_EDGE's five-call
+    /// `...ToOriginalPos` already stands at 16 on its own (M1031 §1).
+    fn slide_mon_spawn(&mut self, m: &mut SpriteMachine) {
+        let SpriteMachine::SlideMon {
+            side,
+            left,
+            dx,
+            dy,
+            acc_x,
+            acc_y,
+            base_x,
+            base_y,
+            ..
+        } = m
+        else {
+            return;
         };
-        &self.battlers[slot]
+        if *left > 0 {
+            *left -= 1;
+            let (x, y) = slide_accumulate(acc_x, acc_y, *dx, *dy);
+            let slot = self.battler_slot_of(*side);
+            self.battlers[slot].x2 = x + *base_x;
+            self.battlers[slot].y2 = y + *base_y;
+        }
     }
 
     /// `GetAnimBattlerSpriteId(args[0])`: which slot the script names.
@@ -5041,12 +5170,69 @@ impl<'a> MoveAnim<'a> {
             }
             // AnimBlackSmoke_Step (data[1] = args[4]).
             "gBlackSmokeSpriteTemplate" => SpriteMachine::Countdown { left: arg(4) },            // TranslateSpriteLinearFixedPoint / ByIdFixedPoint (args[4]).
-            "gFireSpreadSpriteTemplate" | "gSlideMonToOffsetSpriteTemplate" => {
-                SpriteMachine::Countdown { left: arg(4) }
+            "gFireSpreadSpriteTemplate" => SpriteMachine::Countdown { left: arg(4) },
+            // SlideMonToOffset (battle_anim_mon_movement.c:500-527): the mon
+            // is walked from its own `x`/`y` to that plus the offset over
+            // args[4] calls, so the accumulator starts at 0 and the sprite is
+            // put back on its *resting* sub-pixel — whatever `x2` it had is
+            // dropped on the first call.  args[0] names the battler,
+            // args[1]/args[2] the offset (mirrored for a battler on the other
+            // side, args[2] again when args[3] is set) and args[4] the calls.
+            "gSlideMonToOffsetSpriteTemplate" => {
+                let side = if arg(0) == ANIM_ATTACKER { ANIM_ATTACKER } else { ANIM_TARGET };
+                let foe_battler = (side == ANIM_TARGET) == self.attacker_is_player;
+                let (mut dx, mut dy) = (arg(1), arg(2));
+                if foe_battler {
+                    dx = -dx;
+                    if arg(3) == 1 {
+                        dy = -dy;
+                    }
+                }
+                let frames = arg(4).max(1);
+                let mut m = SpriteMachine::SlideMon {
+                    side,
+                    left: frames,
+                    dx: linear_step(dx, frames),
+                    dy: linear_step(dy, frames),
+                    acc_x: 0,
+                    acc_y: 0,
+                    base_x: 0,
+                    base_y: 0,
+                    end: SlideEnd::Offset,
+                };
+                self.slide_mon_spawn(&mut m);
+                m
             }
-            // SlideMonToOriginalPos_Step (data[0] = args[2]).
+            // SlideMonToOriginalPos (battle_anim_mon_movement.c:443-468): the
+            // walk's endpoints are `x + x2` and `x`, i.e. the mon loses the
+            // sub-pixel it is carrying; `data[5]`/`data[6]` hold that x2/y2 and
+            // `_Step` writes `(acc >> 8) + x2` (its own callback, not
+            // `TranslateSpriteLinearByIdFixedPoint`).  args[1] picks the axes:
+            // 0 both, 1 x only, 2 y only.
             "gSlideMonToOriginalPosSpriteTemplate" => {
-                SpriteMachine::Countdown { left: arg(2) }
+                let side = if arg(0) == ANIM_ATTACKER { ANIM_ATTACKER } else { ANIM_TARGET };
+                let dir = arg(1);
+                let frames = arg(2).max(1);
+                let anchor = *self.anchor(side);
+                // `if (args[1] == 1) data[2] = 0; else if (args[1] == 2)
+                // data[1] = 0;` — the axis args[1] does *not* name keeps a zero
+                // step, so the mon rides `data[5]/data[6]` and stays where it
+                // was on that axis (`_Step` writes the base back every call).
+                let step_x = if dir == 2 { 0 } else { linear_step(-anchor.x2, frames) };
+                let step_y = if dir == 1 { 0 } else { linear_step(-anchor.y2, frames) };
+                let mut m = SpriteMachine::SlideMon {
+                    side,
+                    left: frames,
+                    dx: step_x,
+                    dy: step_y,
+                    acc_x: 0,
+                    acc_y: 0,
+                    base_x: anchor.x2,
+                    base_y: anchor.y2,
+                    end: SlideEnd::OriginalPos { dir },
+                };
+                self.slide_mon_spawn(&mut m);
+                m
             }
             // AnimJumpKick / AnimSlideHandOrFootToTarget / AnimTravelDiagonally
             // (battle_anim_fight.c:428-436, :416-426,
@@ -5207,23 +5393,24 @@ impl<'a> MoveAnim<'a> {
                     }
                 }
                 let frames = arg(4).max(1);
-                let anchor = self.anchor(side);
-                // InitSpriteDataForLinearTranslation (battle_anim_mons.c:977-987)
-                // is the *signed* s16 flavour: `s16 x = (dest - start) << 8;
-                // data[1] = x / data[0]`, and the caller then seeds the
-                // accumulators with the mon's own `x2 << 8` / `y2 << 8`
-                // (:553-554).  `TranslateSpriteLinearByIdFixedPoint` adds those
-                // deltas to the accumulators and takes `>> 8` back out.
-                let step = |delta: i32| ((delta << 8) as i16 as i32) / frames;
-                SpriteMachine::SlideMonBack {
+                let anchor = *self.anchor(side);
+                // The accumulator is seeded with the mon's own `x2 << 8` /
+                // `y2 << 8` (:553-554), which is the whole difference between
+                // this one and `...ToOffset`: the walk *adds* to where the mon
+                // already is instead of taking it back to its resting offset.
+                let mut m = SpriteMachine::SlideMon {
                     side,
                     left: frames,
-                    dx: step(dx),
-                    dy: step(dy),
+                    dx: linear_step(dx, frames),
+                    dy: linear_step(dy, frames),
                     acc_x: ((anchor.x2 << 8) as i16) as i32,
                     acc_y: ((anchor.y2 << 8) as i16) as i32,
-                    back: arg(5) != 0,
-                }
+                    base_x: 0,
+                    base_y: 0,
+                    end: SlideEnd::Back { back: arg(5) != 0 },
+                };
+                self.slide_mon_spawn(&mut m);
+                m
             }
             // AnimTranslateStinger (battle_anim_bug.c:350-388): Poison Sting's
             // needle.  args[1..3] mirror for an enemy attacker (:355-360; the
@@ -9286,10 +9473,12 @@ mod tests {
         assert!(a.spawn_log.iter().all(|s| !s.default_lifetime));
         // The ROM's own arithmetic: (-24 << 8) / 10 = -614 a callback, so the
         // accumulator walks 6140 down and `>> 8` floors to -24 — then the
-        // swap frame holds it and args[5] = 0 leaves it there.
+        // swap frame holds it and args[5] = 0 leaves it there.  The first of
+        // them is the creation frame's own call (M1031 §1: the ROM's dump
+        // carries the first write on the frame the sprite is made).
         assert_eq!(
             &xs[..13],
-            &[0, -3, -5, -8, -10, -12, -15, -17, -20, -22, -24, -24, -24]
+            &[-3, -5, -8, -10, -12, -15, -17, -20, -22, -24, -24, -24, -24]
         );
         // The second leg re-seeds its accumulator from the *pixel* offset the
         // first left (the ROM's own `data[3] = x2 << 8`, :553-554), so
@@ -9318,10 +9507,10 @@ mod tests {
             b.tick();
             ys.push(b.mon_sprite_offsets().2);
         }
-        assert_eq!(&ys[..9], &[0, 14, 28, 42, 57, 71, 85, 99, 99]);
-        assert_eq!(ys[9], 0, "the end call snaps the sub-pixel back");
+        assert_eq!(&ys[..8], &[14, 28, 42, 57, 71, 85, 99, 99]);
+        assert_eq!(ys[8], 0, "the end call snaps the sub-pixel back");
         assert_eq!(spawn_end_frame(
-            r#"["createsprite","gSlideMonToOffsetAndBackSpriteTemplate",0,2,0,100,0,0,7,1]"#), 10);
+            r#"["createsprite","gSlideMonToOffsetAndBackSpriteTemplate",0,2,0,100,0,0,7,1]"#), 9);
     }
 
     /// M857 / AnimThrowProjectile (battle_anim_mons.c:1463-1480): Water Gun's
@@ -9877,5 +10066,115 @@ mod tests {
         // … until it turns solid again and then winks out for good.
         assert_eq!(by_age[&59], false);
         assert_eq!(by_age[&60], true);
+    }
+
+    /// M1031 / SlideMonToOffset (battle_anim_mon_movement.c:500-527):
+    /// LOW_KICK's attacker leg — `[0, 20, 0, 0, 4]`, i.e. the mon is walked
+    /// from its own `x` to `x + 20` over four calls at `(20 << 8) / 4 = 1280`
+    /// a call, and the offset is *kept* (the stored callback is a plain
+    /// `DestroyAnimSprite`).  The first write is the creation frame's own
+    /// call: the ROM's dump has the mon at `x2 = 5` on frame 7, the frame its
+    /// `createsprite` runs on.
+    #[test]
+    fn slide_mon_to_offset_walks_the_mon_in_four_calls() {
+        let d = db(r#"{"E":[["createsprite","gSlideMonToOffsetSpriteTemplate",0,2,0,20,0,0,4],
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut xs = Vec::new();
+        for _ in 0..8 {
+            a.tick();
+            // mon_sprite_offsets is (enemy, player); the attacker is the
+            // player here, so the third field is the mon that slides.
+            xs.push(a.mon_sprite_offsets().2);
+        }
+        assert_eq!(xs, [5, 10, 15, 20, 20, 20, 20, 20]);
+        // The two tail calls: `TranslateSpriteLinearByIdFixedPoint` finding
+        // `data[0]` empty only installs the stored callback, and the destroy
+        // runs on the call after it — the mon keeps the 20 px in between.
+        assert_eq!(spawn_end_frame(
+            r#"["createsprite","gSlideMonToOffsetSpriteTemplate",0,2,0,20,0,0,4]"#), 6);
+        assert!(!a.spawn_log[0].default_lifetime, "a ported callback");
+    }
+
+    /// The same template against the *foe*'s battler — DOUBLE_EDGE's second
+    /// leg, `[1, -32, 0, 0, 3]`: `SlideMonToOffset` negates `args[1]` for a
+    /// battler on the other side of the field, so the foe's sprite walks
+    /// +32 px's worth of sub-pixels over three calls — which is 2730 a call,
+    /// and `>> 8` lands the last one on 31, not 32 (the ROM's own dump reads
+    /// 10, 21, 31 on frames 70-72).
+    #[test]
+    fn slide_mon_to_offset_mirrors_a_foe_battler() {
+        // DOUBLE_EDGE's own second leg — `createsprite …, ANIM_ATTACKER, 2, 1,
+        // -32, 0, 0, 3` — where the player names the *foe* as the battler.
+        let d = db(r#"{"E":[["createsprite","gSlideMonToOffsetSpriteTemplate",0,2,1,-32,0,0,3],
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
+        // A foe *attacker* with the same +20 leg: the mirror flips its sign.
+        let d2 = db(r#"{"E":[["createsprite","gSlideMonToOffsetSpriteTemplate",0,2,0,20,0,0,4],
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut ys = Vec::new();
+        for _ in 0..4 {
+            a.tick();
+            ys.push(a.mon_sprite_offsets().0);
+        }
+        assert_eq!(ys, [10, 21, 31, 31], "the foe's own sprite");
+        let mut b = MoveAnim::new(&d2, "TEST", false, true, 0).unwrap();
+        let mut xs = Vec::new();
+        for _ in 0..4 {
+            b.tick();
+            xs.push(b.mon_sprite_offsets().0);
+        }
+        assert_eq!(xs, [-5, -10, -15, -20], "mirrored for a foe battler");
+    }
+
+    /// M1031 / SlideMonToOriginalPos (battle_anim_mon_movement.c:443-490):
+    /// DOUBLE_EDGE's five-call tail, `[0, 0, 5]` from the 20 px/12 px the
+    /// slide and the tilt left the mon carrying.  `data[5]`/`data[6]` are that
+    /// starting sub-pixel, so each call writes `(acc >> 8) + x2` — the ROM's
+    /// own dump reads `x2 = 16 12 8 4 0` and `y2 = 9 7 4 2 0` on frames
+    /// 127-131, the second of them only because `>> 8` *floors* a negative
+    /// accumulator ((-12 << 8) / 5 = -614, whose halves run -3, -5, -8, -10,
+    /// -12).
+    #[test]
+    fn slide_mon_to_original_pos_lerps_the_offset_away() {
+        let d = db(r#"{"E":[["createsprite","gSlideMonToOriginalPosSpriteTemplate",0,2,0,0,5],
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        a.battlers[0].x2 = 20;
+        a.battlers[0].y2 = 12;
+        let mut xs = Vec::new();
+        let mut ys = Vec::new();
+        for _ in 0..6 {
+            a.tick();
+            let (ex, ey, px, py) = a.mon_sprite_offsets();
+            assert_eq!((ex, ey), (0, 0), "the foe's sprite is not touched");
+            xs.push(px);
+            ys.push(py);
+        }
+        assert_eq!(xs, [16, 12, 8, 4, 0, 0]);
+        assert_eq!(ys, [9, 7, 4, 2, 0, 0]);
+        // The last call is `_Step`'s own `data[0] == 0` half: it clears the two
+        // axes and destroys the sprite, so the animation is one call shorter
+        // than `...ToOffset`'s stored-callback tail.
+        assert_eq!(spawn_end_frame(
+            r#"["createsprite","gSlideMonToOriginalPosSpriteTemplate",0,2,0,0,5]"#), 6);
+        // LOW_KICK's `[0, 1, 4]` names the x axis alone: the y half keeps a
+        // zero step (and so rides `data[6]`), and the end call leaves it —
+        // only x2 is cleared.
+        let d = db(r#"{"E":[["createsprite","gSlideMonToOriginalPosSpriteTemplate",0,2,0,1,4],
+                              ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
+        let mut b = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        b.battlers[0].x2 = 20;
+        b.battlers[0].y2 = 12;
+        let mut xs = Vec::new();
+        let mut ys = Vec::new();
+        for _ in 0..5 {
+            b.tick();
+            let (_, _, px, py) = b.mon_sprite_offsets();
+            xs.push(px);
+            ys.push(py);
+        }
+        assert_eq!(xs, [15, 10, 5, 0, 0]);
+        assert_eq!(ys, [12, 12, 12, 12, 12], "x only: the y offset stays put");
     }
 }

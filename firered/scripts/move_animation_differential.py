@@ -777,7 +777,11 @@ def sprite_machine(env, template, argv):
     if template in ("gFireSpreadSpriteTemplate", "gSlideMonToOffsetSpriteTemplate"):
         return ["count", arg(4)]
     if template == "gSlideMonToOriginalPosSpriteTemplate":
-        return ["count", arg(2)]
+        # SlideMonToOriginalPos_Step's own `data[0] == 0` half clears the axes
+        # and destroys the sprite on the *same* call, and the family's first
+        # call is the creation frame's (M1031): the sprite is up for
+        # `args[2] - 1` frames after the one it is made on.
+        return ["count", max(arg(2), 1) - 1]
     if template == "gHorizontalLungeSpriteTemplate":
         vel = arg(1) if env["attacker_is_player"] else -arg(1)
         # [kind, leg, left, reversed, vel, vertical, side]
@@ -966,8 +970,11 @@ def sprite_machine(env, template, argv):
         # (battle_anim_mons.c:553-554, :977-987): `data[0] = args[4]` frames of
         # travel, then the call that finds it empty installs the stored callback
         # (`SetCallbackToStoredInData6`) and the one after that runs it — the
-        # battler's snap back — before the sprite goes.
-        return ["count", max(arg(4), 1) + 1]
+        # battler's snap back — before the sprite goes.  The first of the calls
+        # is the creation frame's own (M1031), which is why the count the Rust
+        # side carries into its `["count", n]` is the same `args[4]` the
+        # `...ToOffset` entry above uses.
+        return ["count", max(arg(4), 1)]
     return ["fixed", sprite_lifetime(template), 0]
 
 
