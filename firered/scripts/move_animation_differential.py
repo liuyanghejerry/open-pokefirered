@@ -631,6 +631,14 @@ def task_step(m, env):
     if k == "fixed":
         m[2] += 1
         return m[2] < m[1]
+    if k == "calls":
+        # A task whose life is a count of body calls rather than frames
+        # (`AnimTask_TranslateMonElliptical`, M1022): one call a frame, and the
+        # call that takes the count to 0 is the one that destroys it — what the
+        # write itself puts on the sprite lives in the port's own offsets
+        # (`move_anim.rs`'s `Elliptical`), not here.
+        m[1] -= 1
+        return m[1] > 0
     if k == "colorcycle":
         f = fade[0]
         if f is not None and f.active:
@@ -1071,10 +1079,20 @@ def task_machine(env, name, argv):
         total = max(arg(0), 0) * legs + 1
         return (["fixed", total, 0], total)
     if name.startswith("AnimTask_TranslateMonElliptical"):
+        # battle_anim_mon_movement.c:330-380 (M1022): the body writes the
+        # sprite's x2 *and* y2 (the port's `move_anim.rs`'s `Elliptical`) and
+        # destroys the task on the same call as the lap's last write.  All the
+        # differential sees is the call count: `laps` trips round a 256-unit
+        # wheel `2^min(args[4], 5)` units a call, of which the init's own
+        # `func(taskId)` is the first and the creation frame's `RunTasks` pass
+        # the second (`createvisualtask` below), so `calls - 2` frames are
+        # queued.  A lap of 0 destroys the task inside its own init.
         period = 1 << max(0, min(arg(4), 5))
         laps = max(arg(3), 0)
-        total = max(laps * max(256 // period, 1) - 1, 0)
-        return (["fixed", total, 0], total)
+        calls = laps * max(256 // period, 1)
+        if calls <= 1:
+            return (None, 0)
+        return (["calls", calls - 1], calls - 2)
     if name == "AnimTask_BlendMonInAndOut":
         reps = max(arg(4), 0)
         steps = max(arg(2), 0)
@@ -1261,12 +1279,13 @@ class PyInterpreter:
                     # `ARG_RET_ID` (M892's `AnimTask_IsPowerOver99` -> args[15]).
                     bargs[machine[1]] = machine[2]
                 elif machine is not None:
-                    if machine[0] == "shake":
+                    if machine[0] in ("shake", "calls"):
                         # The frame's own callback pass runs the task once more,
                         # so the body runs *twice* on the frame it was created
-                        # (M1017: the port's `MoveAnim::tick` runs the script
-                        # first, its tasks after, like `AgbMain`'s own order) —
-                        # and a task this second call destroys is never alive.
+                        # (M1017 for the shake family, M1022 for the ellipse:
+                        # the port's `MoveAnim::tick` runs the script first, its
+                        # tasks after, like `AgbMain`'s own order) — and a task
+                        # this second call destroys is never alive.
                         if task_step(machine, env):
                             visual_tasks.append([machine, 0])
                     else:
