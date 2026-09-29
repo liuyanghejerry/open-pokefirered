@@ -66,16 +66,23 @@ SCRIPTS = DECOMP / "data/battle_anim_scripts.s"
 SONGS = DECOMP / "include/constants/songs.h"
 
 # Model constants — MUST mirror firered-app/src/move_anim.rs.
-# M876: the rendered SE table — a cue's player (1/2 = gMPlayInfo_SE1/SE2,
-# the two `IsSEPlaying` watches) and its length in the 60 fps frames M585 uses
-# for cries. Loaded from the same assets/sfx/index.json the Rust port reads.
+# M876/M1026: the rendered SE table — a cue's player (1/2 = gMPlayInfo_SE1/SE2,
+# the two `IsSEPlaying` watches) and how long its *sequence* holds `Cmd_end`:
+# `track_frames` (the frames the m4a player walks the pattern) plus the one
+# frame the cleared status reaches the script on, exactly like Rust's
+# `play_se` (`SE_CLEAR_FRAME`).  Loaded from the same assets/sfx/index.json
+# the Rust port reads — the WAV's own `seconds` stops at the audible tail and
+# is 2-3× short of the pattern, which is what M1023 left and M1026 fixed.
 SE_TABLE = {}
+SE_CLEAR_FRAME = 1
 _se_index = ROOT / "assets/sfx/index.json"
 if _se_index.exists():
     for _se in json.loads(_se_index.read_text())["ses"]:
-        # `int(x + 0.5)` matches Rust's `f32::round` (half away from zero);
-        # Python's `round` is banker's rounding and disagreed on the .5s.
-        SE_TABLE[_se["id"]] = (_se["player"], int(_se["seconds"] * 60 + 0.5), _se["loops"])
+        SE_TABLE[_se["id"]] = (
+            _se["player"],
+            _se["track_frames"] + SE_CLEAR_FRAME,
+            _se["loops"],
+        )
 # `Cmd_end`/`Cmd_waitsound`'s own halt: the ROM waits at most 90 calls for the
 # SE to drain, then stops both players (src/battle_anim.c:479-490).
 SE_HALT_FRAMES = 90

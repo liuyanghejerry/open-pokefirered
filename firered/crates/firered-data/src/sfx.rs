@@ -423,6 +423,18 @@ pub struct RenderedSe {
     /// The loop's own length for a looping SE (0 otherwise): the WAV is
     /// padded to exactly this, so rewinding it is the ROM's own loop.
     pub loop_seconds: f32,
+    /// The *sequence's* own length in MIDI ticks (M1026): the tick its last
+    /// event sits on, i.e. what `mid2agb` compiles into `W` ticks up to the
+    /// `FINE`. Always longer than the WAV's audible tail — `se_m_comet_punch`
+    /// rings for 0.15 s but its pattern is 24 ticks.
+    pub track_ticks: u32,
+    /// `track_ticks` as the frames the m4a player spends walking it
+    /// (`ceil(secs(track_ticks + 1) * 60)`: the pattern's own ticks plus the
+    /// one the `FINE` is read on, at the tempo map's rate). This is what
+    /// `MoveAnim`'s `IsSEPlaying` gate holds for.
+    pub track_frames: u32,
+    /// The `[`/`]` span of a looping SE in MIDI ticks (0 for the rest).
+    pub loop_ticks: u32,
 }
 
 fn se_index() -> &'static Vec<RenderedSe> {
@@ -987,6 +999,47 @@ mod tests {
         ] {
             let id = id_of(name).unwrap_or_else(|| panic!("{name} is a table name"));
             assert!(se_for(id).is_some(), "{name} has no sample");
+        }
+    }
+
+    /// M1026: the index carries the *sequence's* own length next to the WAV's
+    /// (`track_ticks` / `track_frames` / `loop_ticks`) — what `IsSEPlaying`
+    /// actually watches.  These are the numbers the ROM probe reads: a 150 BPM
+    /// 24-tick pattern walks one tick a frame (25 frames) while a 220 BPM one
+    /// packs 25 ticks into 18 frames, and the lengths are strictly longer than
+    /// the audible tail the render stops at.
+    #[test]
+    fn the_index_carries_each_sequences_own_length() {
+        for (id, ticks, frames, cue) in [
+            (132, 24, 25, "SE_M_COMET_PUNCH"),  // TACKLE's own SE
+            (127, 24, 25, "SE_M_DOUBLE_SLAP"),  // POUND's
+            (160, 24, 25, "SE_M_TAIL_WHIP"),
+            (141, 24, 25, "SE_M_TOXIC"),        // POISON_STING's last
+            (116, 24, 18, "SE_M_VITAL_THROW2"), // QUICK_ATTACK's last (220 BPM)
+            (148, 24, 18, "SE_M_SCRATCH"),      // VINE_WHIP's last (220 BPM)
+        ] {
+            let e = se_for(id).unwrap_or_else(|| panic!("{cue} is rendered"));
+            assert_eq!(e.track_ticks, ticks, "{cue}: the sequence's ticks");
+            assert_eq!(e.track_frames, frames, "{cue}: the player's frames");
+            assert_eq!(e.loop_ticks, 0, "{cue}: not a looping cue");
+            assert!(
+                e.track_frames as f32 >= e.seconds * 60.0,
+                "{cue}: the pattern outlasts the audible tail ({} frames vs {} s)",
+                e.track_frames,
+                e.seconds
+            );
+        }
+        // The one looping cue: the loop is the whole sequence here, and its
+        // length is the `[`/`]` span (36 ticks = 0.6 s at 150 BPM).
+        let lh = se_for(83).expect("SE_LOW_HEALTH is rendered");
+        assert_eq!(lh.track_ticks, 36);
+        assert_eq!(lh.track_frames, 37);
+        assert_eq!(lh.loop_ticks, lh.track_ticks, "one loop is the sequence");
+        // Every cue has a pattern: a zero would hold no gate at all.
+        for e in se_files() {
+            assert!(e.track_ticks > 0, "{}: no pattern", e.label);
+            assert!(e.track_frames > 0, "{}: no pattern frames", e.label);
+            assert!(!e.loops || e.loop_ticks > 0, "{}: a loop with no span", e.label);
         }
     }
 
