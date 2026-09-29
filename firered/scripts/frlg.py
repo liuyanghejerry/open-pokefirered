@@ -735,7 +735,20 @@ class Game:
         spends the turn, so the foe strikes inside the same resolving step
         and the battle's HP reading can be *lower* than before even though
         the drink landed (M590's PIDGEY: 11 -> "restored by 11" -> 10).
-        Returns the points the line reports."""
+        Returns the points the line reports.
+
+        **The drink is waited out, not mashed** (M1016): the medicine's own
+        effect on the screen is the HP crawl (`Task_PartyMenuModifyHP`, one
+        point a frame, `BattlePhase::BagMenu`'s `tick_item_party_hp`), and a
+        press that lands on the crawl's *final* frame is consumed in that
+        same frame — the port ticks the crawl and then runs the screen's
+        input — so the line the assertion reads would never be up for a
+        single poll (measured, `/tmp/m1016/probe`: with the lead at 40/79 the
+        line is swallowed every time, and `battle_loop`'s drink died on
+        "…gained nothing"; the ROM switches the task's followup func instead,
+        so its next press is a *new* edge). Once the medicine has been spent
+        and the line has not been read yet, this waits (no presses) until the
+        crawl lands and the line is standing."""
         require(slot == 0, "battle items here always land on the active mon")
         b0 = self.battle_state()
         require(b0, f"no battle to use {item} in")
@@ -756,6 +769,12 @@ class Game:
                 heal = max(heal, int(tail[0]) if tail and tail[0].isdigit() else 1)
             if b.get("bag") and "won't have any" in msg:
                 raise AssertionError(f"{item} refused: {msg}")
+            if heal == 0 and self.bag_count(item) < n0:
+                # spent, effect in flight: let the crawl land under its own
+                # clock (a press now would swallow the line — see the
+                # docstring)
+                self.step(8)
+                continue
             self.tap("a")                 # "used POTION!" pages
         # The action menu keeps its cursor where the bag left it (the ROM's
         # own behaviour: `BAG` stays highlighted), so a mash-A loop after a
@@ -912,6 +931,112 @@ class Game:
         require(self.st()["mode"] == "overworld",
                 f"the bag page did not close: {self.st()['mode']}")
         return n0 - self.bag_count(item)
+
+    def teach_machine(self, item, slot=0, forget=0, tries=240):
+        """Teach a TM/HM from the *field* bag to party member `slot`: START ->
+        BAG -> the machine's own pocket -> its row -> USE -> the party chooser
+        -> the member. All four slots full is the ROM's usual case: the lesson
+        opens the summary in `PSS_MODE_SELECT_MOVE`
+        (`ShowSelectMovePokemonSummaryScreen`) whose cursor `forget` names the
+        slot to overwrite, and A takes it. A machine is *never* consumed, so
+        the proof is the move landing in that member's moveset (what
+        `field_use_item` proves by its falling count for medicines) — returns
+        the new moveset."""
+        require(not self.in_battle_chain(), "field item use during a battle?")
+        move = item_teaches(item)
+        target = self.st()["party"][slot]
+        require(move not in target["moves"],
+                f"{target['sp']} already knows {move}: {target['moves']}")
+        pocket = pocket_of(item)
+        for _ in range(tries):
+            st = self.st()
+            if move in st["party"][slot]["moves"]:
+                # The lesson landed (a four-slot member overwrites its `forget`
+                # slot; a member with room simply gains it). The page the flow
+                # leaves is the bag's, with the "learned …" box over it — the
+                # tail below backs out.
+                break
+            menu = st.get("menu") or {}
+            state = menu.get("state")
+            if state is None:
+                if st["mode"] == "overworld":
+                    self.tap("start")
+                    self.step(8)
+                    continue
+                if st["mode"] == "dialog":
+                    self.interact()
+                    continue
+                raise AssertionError(
+                    f"the start menu never opened: mode {st['mode']} at {self.pos()}")
+            if state == "root":
+                for _ in range(2):        # POKéDEX, POKéMON, BAG…
+                    self.d.press("down")
+                    self.step(4)
+                self.tap("a")
+                self.step(6)
+                continue
+            if state == "bag":
+                if menu.get("pocket", 0) != pocket:
+                    self.d.press("right")
+                    self.step(6)
+                    continue
+                rows = [row.rpartition("x")[0] for row in st["bag"]
+                        if pocket_of(row.rpartition("x")[0]) == pocket]
+                require(item in rows, f"{item} is not in the bag page: {rows}")
+                row = rows.index(item)
+                for _ in range(8):        # pin the cursor to the top row
+                    self.d.press("up")
+                    self.step(2)
+                for _ in range(row):
+                    self.d.press("down")
+                    self.step(2)
+                self.tap("a")             # open the pocket's context menu
+                self.step(6)
+                self.tap("a")             # its first row: USE
+                self.step(8)
+                continue
+            if state == "party":
+                for _ in range(8):        # the party page: pin to the lead
+                    self.d.press("up")
+                    self.step(2)
+                for _ in range(slot):
+                    self.d.press("down")
+                    self.step(2)
+                self.tap("a")
+                self.step(10)
+                continue
+            if state == "summary":
+                # The select-move page: the cursor starts where the ROM's own
+                # `sMoveSelectionCursorPos` does, so pin it and walk to the
+                # slot this lesson overwrites.
+                for _ in range(8):
+                    self.d.press("up")
+                    self.step(2)
+                for _ in range(forget):
+                    self.d.press("down")
+                    self.step(2)
+                self.tap("a")
+                self.step(10)
+                continue
+            # any other page (a toss chain, the dex): back out
+            self.d.press("b")
+            self.step(6)
+        # The "learned …" box and the bag pages it rides on back out with B,
+        # the way a player closes the bag after a lesson.
+        for _ in range(40):
+            st = self.st()
+            if st["mode"] == "overworld" and not st.get("menu"):
+                break
+            if st["mode"] == "dialog":
+                self.interact()
+                continue
+            self.d.press("b")
+            self.step(6)
+        moves = self.st()["party"][slot]["moves"]
+        require(self.st()["mode"] == "overworld" and not self.st().get("menu"),
+                f"the lesson did not hand the field back: {self.st()['mode']}")
+        require(move in moves, f"{item} never taught {move}: {moves}")
+        return moves
 
     # ── navigation ──────────────────────────────────────────────────
     def grid(self, map_name=None):
@@ -1321,6 +1446,18 @@ def item_price(item):
     for entry in db:
         if entry.get("name") == item:
             return int(entry.get("price", 0))
+    raise AssertionError(f"unknown item {item}")
+
+
+def item_teaches(item):
+    """The move a TM/HM hands over (`assets/items.json`'s own `teach`, the
+    decomp's `ItemUseOutOfBattle_...` table)."""
+    db = json.loads((ROOT / "assets" / "items.json").read_text())
+    for entry in db:
+        if entry.get("name") == item:
+            move = entry.get("teach")
+            require(move, f"{item} teaches nothing")
+            return move
     raise AssertionError(f"unknown item {item}")
 
 
