@@ -70,6 +70,30 @@
 -- scripts ask for is a *number* the port has to match, and a screenshot
 -- cannot say which of the two sides moved.
 --
+-- `endgates <count> <stem> [addr…]` (M1023) walks the same frames as
+-- `monsprites` but dumps the four gates `Cmd_end` (src/battle_anim.c:466-513)
+-- waits on before it clears `gAnimScriptActive`, plus enough raw memory to
+-- *find* the addresses those gates live at instead of trusting a guess:
+--
+--   * `<stem>.gates.tsv`  — per frame: `gAnimScriptActive` (0x02037EE1, the
+--     address every earlier probe uses), the two counters that live next to it
+--     (`gAnimVisualTaskCount`/`gAnimSoundTaskCount`, 0x02037EE2/0x02037EE3 —
+--     *candidates*, confirmed by the delta file and by the port's own model),
+--     and the value at every extra `addr` the script line names.
+--   * `<stem>.tasks.tsv`  — per frame every *active* `gTasks` entry: `func`,
+--     priority and `data[0..7]`, so "which frame builds the task, which frame
+--     destroys it" is a reading (`Task_InitUpdateMonBg` / `Task_ClearMonBg`).
+--   * `<stem>.delta.tsv`  — every byte that *changed* between two frames, over
+--     all of IWRAM (the m4a player structs are COMMON_DATA there) and a window
+--     around `gAnimScriptActive` in EWRAM (battle_anim.c's own `.ewram`
+--     block: `sMonAnimTaskIdArray`, `sBattleAnimScriptPtr`, …).  `old` is the
+--     real previous byte, so the first row an address appears in carries its
+--     actual prior value even though there is no baseline dump.
+--
+-- `gTasks` is the same signature scan `cry_probe.lua` uses (sixteen 0x28-byte
+-- records with a ROM callback at +0 and a 0/1 byte at +4) — it is
+-- COMMON_DATA in IWRAM, not EWRAM.
+--
 -- HOW TO RUN (headless, see tools/mgba/headless.c):
 --   /tmp/mgba-headless <rom.gba> tools/mgba/visual.lua   (cwd = tools/mgba)
 -- Sidecar `visual_script.txt` (cwd): line 1 = scenario script path,
@@ -651,6 +675,127 @@ local function monsprites(count_spec, path)
   emit(string.format("monsprites: %d frames to %s", n, path))
 end
 
+-- `endgates`: Cmd_end's four gates, frame by frame (M1023).  See the header
+-- comment; the counters next to `gAnimScriptActive` are the *candidates* the
+-- delta file and the port's own model confirm.
+local GATE_ACTIVE = 0x02037EE1
+local GATE_VTC = 0x02037EE2
+local GATE_STC = 0x02037EE3
+local GATE_EWRAM_BASE, GATE_EWRAM_LEN = 0x02037E00, 0x200
+local GATE_IWRAM_BASE, GATE_IWRAM_LEN = 0x03000000, 0x8000
+local GATE_TASK_SIZE, GATE_NUM_TASKS = 0x28, 16
+
+-- Sixteen 0x28-byte records: a ROM callback at +0 and a 0/1 byte at +4.
+local function find_tasks()
+  for o = 0, GATE_IWRAM_LEN - GATE_TASK_SIZE * GATE_NUM_TASKS, 4 do
+    local ok = true
+    for i = 0, GATE_NUM_TASKS - 1 do
+      local p = GATE_IWRAM_BASE + o + i * GATE_TASK_SIZE
+      local fn = read32(p)
+      local act = read8(p + 4)
+      if not ((fn >= 0x08000000 and fn < 0x0A000000) and (act == 0 or act == 1)) then
+        ok = false
+        break
+      end
+    end
+    if ok then return GATE_IWRAM_BASE + o end
+  end
+  return nil
+end
+
+-- Every `struct MusicPlayerInfo` carries `ident` (m4a.c sets it to
+-- ID_NUMBER = 0x68736D53 while it is idle; m4a_internal.h:8).  Scanning IWRAM
+-- for that word *finds* the four `gMPlayTable` players (and m4a's own
+-- `gSoundInfo.ident` / cry players) instead of trusting a link-time guess:
+-- `status` — what `IsSEPlaying()` reads — sits at a fixed offset from it.
+local function find_players()
+  local out = {}
+  for a = GATE_IWRAM_BASE, GATE_IWRAM_BASE + GATE_IWRAM_LEN - 4, 4 do
+    if read32(a) == 0x68736D53 then out[#out + 1] = a end
+  end
+  return out
+end
+
+local function snap(base, len)
+  local t = {}
+  for i = 0, len // 4 - 1 do t[i] = read32(base + i * 4) end
+  return t
+end
+
+local function delta_emit(h, frame, tag, base, old, new)
+  for i, v in pairs(new) do
+    local o = old[i]
+    if v ~= o then
+      for b = 0, 3 do
+        local ob = (o >> (b * 8)) & 0xFF
+        local nb = (v >> (b * 8)) & 0xFF
+        if ob ~= nb then
+          h:write(string.format("%d\t%s\t%08X\t%02X\t%02X\n",
+                                frame, tag, base + i * 4 + b, ob, nb))
+        end
+      end
+    end
+  end
+end
+
+local function endgates(count_spec, stem, watches)
+  local count = tonumber(count_spec) or error("endgates: frame count required")
+  if not anim_ready then
+    emit("endgates: skipped (no animation)")
+    return
+  end
+  local watch = {}
+  for i = 1, #(watches or {}) do
+    watch[i] = tonumber(watches[i]:gsub("^0[xX]", ""), 16)
+      or error("endgates: bad watch address " .. tostring(watches[i]))
+  end
+  local gh = assert(io.open(stem .. ".gates.tsv", "w"))
+  local header = { "frame", "active", "vtc", "stc" }
+  for i = 1, #watch do header[#header + 1] = string.format("%08X", watch[i]) end
+  gh:write("# " .. table.concat(header, "\t") .. "\n")
+  local th = assert(io.open(stem .. ".tasks.tsv", "w"))
+  th:write("# frame\tslot\tfunc\tprio\td0\td1\td2\td3\td4\td5\td6\td7\n")
+  local dh = assert(io.open(stem .. ".delta.tsv", "w"))
+  dh:write("# frame\twindow\taddr\told\tnew\n")
+  local tasks = find_tasks()
+  emit(string.format("endgates: gTasks = %s", tasks and string.format("%08X", tasks) or "NOT FOUND"))
+  local idents = find_players()
+  local names = {}
+  for i = 1, #idents do names[i] = string.format("%08X", idents[i]) end
+  emit("endgates: ident(ID_NUMBER) at " .. table.concat(names, " "))
+  local prev_e = snap(GATE_EWRAM_BASE, GATE_EWRAM_LEN)
+  local prev_i = snap(GATE_IWRAM_BASE, GATE_IWRAM_LEN)
+  local n = 0
+  for k = 0, count - 1 do
+    local row = { k, read8(GATE_ACTIVE), read8(GATE_VTC), read8(GATE_STC) }
+    for i = 1, #watch do row[#row + 1] = string.format("%08X", read32(watch[i])) end
+    gh:write(table.concat(row, "\t") .. "\n")
+    if tasks then
+      for slot = 0, GATE_NUM_TASKS - 1 do
+        local p = tasks + slot * GATE_TASK_SIZE
+        if read8(p + 4) == 1 then
+          local d = {}
+          for j = 0, 7 do d[j] = s16(read16(p + 8 + j * 2)) end
+          th:write(string.format("%d\t%d\t%08X\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
+                                 k, slot, read32(p), read8(p + 7),
+                                 d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]))
+        end
+      end
+    end
+    local cur_e = snap(GATE_EWRAM_BASE, GATE_EWRAM_LEN)
+    local cur_i = snap(GATE_IWRAM_BASE, GATE_IWRAM_LEN)
+    delta_emit(dh, k, "ewram", GATE_EWRAM_BASE, prev_e, cur_e)
+    delta_emit(dh, k, "iwram", GATE_IWRAM_BASE, prev_i, cur_i)
+    prev_e, prev_i = cur_e, cur_i
+    gh:flush(); th:flush(); dh:flush()
+    n = k + 1
+    emu:runFrame()
+    if read8(ANIM_SCRIPT_ACTIVE) == 0 then break end
+  end
+  gh:close(); th:close(); dh:close()
+  emit(string.format("endgates: %d frames to %s", n, stem))
+end
+
 local f = assert(io.open(script_path, "r"))
 local lineno = 0
 for line in f:lines() do
@@ -721,6 +866,8 @@ for line in f:lines() do
       animshots(a, b)
     elseif cmd == "monsprites" then
       monsprites(a, b)
+    elseif cmd == "endgates" then
+      endgates(a, b, { table.unpack(parts, 4) })
     else
       error(string.format("visual.lua script line %d: unknown command %s", lineno, tostring(cmd)))
     end

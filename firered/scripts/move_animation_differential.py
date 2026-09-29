@@ -79,6 +79,10 @@ if _se_index.exists():
 # `Cmd_end`/`Cmd_waitsound`'s own halt: the ROM waits at most 90 calls for the
 # SE to drain, then stops both players (src/battle_anim.c:479-490).
 SE_HALT_FRAMES = 90
+# M1023: how many `Task_ClearMonBg` runs before the `monbg` copy's
+# `sMonAnimTaskIdArray[]` slot is released (src/battle_anim.c:794-813; the
+# run count comes from the ROM probe, see move_anim.rs's CLEAR_MON_BG_RUNS).
+CLEAR_MON_BG_RUNS = 3
 SE_NEVER_ENDS = 10 ** 9
 
 # The sprite tables the generated assets carry (tag/OAM/anim/affine), read by
@@ -1151,6 +1155,8 @@ class PyInterpreter:
         sfx = []
         se_until = [0, 0]  # M876: gMPlayInfo_SE1/SE2, the frame each runs out
         se_wait = 0        # sSoundAnimFramesToWait
+        mon_bg = [False]   # sMonAnimTaskIdArray[0]: the monbg copy is live
+        clear_mon_bg = [None]  # Task_ClearMonBg's own data[1] run counter
         cur_tag = 0
         bargs = [0] * 16   # gBattleAnimArgs
         fade = [None]      # gPaletteFade singleton
@@ -1204,6 +1210,13 @@ class PyInterpreter:
 
         def tick_tasks():
             nonlocal sprites, visual_tasks, sound_tasks, sfx
+            # Task_ClearMonBg (src/battle_anim.c:792-813, M1023): the run
+            # counter climbs and the copy's own task is released on the third.
+            if clear_mon_bg[0] is not None:
+                clear_mon_bg[0] += 1
+                if clear_mon_bg[0] >= CLEAR_MON_BG_RUNS:
+                    mon_bg[0] = False
+                    clear_mon_bg[0] = None
             if fade[0] is not None:
                 fade[0].update()
             if env["hw_fade"][0] is not None:
@@ -1323,6 +1336,7 @@ class PyInterpreter:
                     not visual_tasks
                     and not any(s[4] for s in sprites)
                     and not sound_tasks
+                    and not mon_bg[0]
                 ):
                     wait = 1
                 else:
@@ -1339,6 +1353,16 @@ class PyInterpreter:
                         "panse_adjustall"):
                 sfx.append((frame, args[0], 0 if op == "playse" else args[1]))
                 play_se(args[0], frame)
+                pc += 1
+            elif op == "monbg":
+                mon_bg[0] = True
+                pc += 1
+            elif op == "monbg_static":
+                pc += 1
+            elif op == "clearmonbg":
+                clear_mon_bg[0] = 0
+                pc += 1
+            elif op == "clearmonbg_static":
                 pc += 1
             elif op == "loopsewithpan":
                 sound_tasks.append({"next": frame, "interval": max(args[2], 0) + 1,
