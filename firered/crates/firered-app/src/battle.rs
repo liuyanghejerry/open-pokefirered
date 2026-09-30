@@ -189,6 +189,70 @@ pub(crate) fn ability_dmg_mult(
     m
 }
 
+/// `gWishFutureKnock.futureSightDmg` — the damage FUTURE_SIGHT / DOOM_DESIRE
+/// store when they are used (`Cmd_trysetfutureattack`,
+/// battle_script_commands.c:8556-8560).
+///
+/// The ROM's `CalculateBaseDamage` there is the *base* half of the port's
+/// ordinary damage core: [`firered_data::battle::calc_base_damage_ctx`] — the
+/// stats, stages, burn, GUTS and the `+2`, but no `typecalc` (the landing
+/// script runs none either, so STAB and the type matchup never enter the
+/// number). The riders `CalculateBaseDamage` carries inside it and the port's
+/// strike applies outside its core are added here: the pinch family (as a
+/// *power* boost — pokemon.c:2500-2514 multiplies `gBattleMovePower`),
+/// Reflect/Light Screen against the target's side (pokemon.c:2540-2548 /
+/// :2590-2598) and the ability riders (`ability_dmg_mult`: HUGE_POWER /
+/// PURE_POWER / HUSTLE / THICK_FAT / MARVEL_SCALE). Weather and MUD/WATER
+/// SPORT need no arm: they only move WATER/FIRE/ELECTRIC damage, and the two
+/// moves here are PSYCHIC and STEEL. Helping Hand ×1.5 is the one the caller
+/// supplies — `gProtectStructs[gBattlerAttacker].helpingHand`, a doubles-only
+/// field with no writer in the singles engine (:8562-8563).
+fn future_attack_damage(
+    dex: &Pokedex,
+    chart: &TypeChart,
+    atk: &Mon,
+    atk_stages: &StatStages,
+    atk_status: StatusCondition,
+    def: &Mon,
+    def_stages: &StatStages,
+    def_status: StatusCondition,
+    mv: &firered_data::MoveData,
+    helping_hand: bool,
+    screen_half: bool,
+) -> u16 {
+    let mut mv_use = mv.clone();
+    if atk.hp as u32 * 3 <= atk.max_hp as u32 {
+        let pinch = matches!(
+            (atk.ability.as_deref(), mv.move_type.as_str()),
+            (Some("OVERGROW"), "TYPE_GRASS")
+                | (Some("BLAZE"), "TYPE_FIRE")
+                | (Some("TORRENT"), "TYPE_WATER")
+                | (Some("SWARM"), "TYPE_BUG")
+        );
+        if pinch {
+            mv_use.power = ((mv_use.power as u32 * 150 / 100).min(255)) as u8;
+        }
+    }
+    let (base, _) = firered_data::battle::calc_base_damage_ctx(
+        dex,
+        chart,
+        atk,
+        atk_stages,
+        atk_status,
+        def,
+        def_stages,
+        &mv_use,
+    );
+    let mut dmg = base as u32 * ability_dmg_mult(atk, def, &mv_use, def_status) / 100;
+    if screen_half {
+        dmg = (dmg / 2).max(1);
+    }
+    if helping_hand {
+        dmg = dmg * 15 / 10;
+    }
+    dmg.min(u16::MAX as u32) as u16
+}
+
 /// `CalculateBaseDamage`'s badge boosts (pokemon.c:2440-2446) on one side's
 /// copy of a battler: only the player's side carries badges, each boosting
 /// the stat the decomp multiplies. Cloned so the damage branches never touch
@@ -2679,6 +2743,28 @@ fn terrain_column(margin: i32, width: usize, x: i32, dx: i32) -> usize {
     (margin + x + dx).clamp(0, width as i32 - 1) as usize
 }
 
+/// One pending FUTURE_SIGHT / DOOM_DESIRE, the `gWishFutureKnock` entry of the
+/// target battler the port's singles engine fields
+/// (src/battle_util.c:1081-1095).
+#[derive(Clone)]
+struct FutureShot {
+    /// `futureSightAttacker`: the side the landing script's `BS_ATTACKER` is —
+    /// the mon the miss line names, and the one whose
+    /// `playanimation … B_ANIM_FUTURE_SIGHT_HIT` beat would belong to (the port
+    /// has no path to that animation yet, docs/regression-m1048 §5).
+    attacker_is_player: bool,
+    /// `futureSightCounter`: 3 at the use (`Cmd_trysetfutureattack`,
+    /// battle_script_commands.c:8557), one off per turn end; the turn it
+    /// reaches 0 the blast lands.
+    turns: u8,
+    /// `futureSightDmg`: the damage `CalculateBaseDamage` returned *at use*,
+    /// not a constant (`adjustnormaldamage2` only spreads it at the landing).
+    damage: u16,
+    /// The stored move, for the animation / message half
+    /// (`futureSightMove`).
+    move_name: String,
+}
+
 pub struct Battle {
     pub player: Mon,
     /// (max PP, `TYPE_*`) per player move, captured at construction (the
@@ -3125,8 +3211,12 @@ pub struct Battle {
     enemy_water_sport: u8,
     /// FURY_CUTTER consecutive-hit counter (0..5, resets on a miss).
     fury_count: u32,
-    /// FUTURE_SIGHT pending: (attacker_is_player, turns_left, fixed dmg).
-    future_shot: Option<(bool, u8, u16)>,
+    /// One pending FUTURE_SIGHT / DOOM_DESIRE
+    /// (`gWishFutureKnock.futureSight*`).  The ROM keys those arrays by
+    /// *target* battler; the singles engine has exactly one target battler, so
+    /// one slot covers it (a second use while one is pending fails, which is
+    /// that same one-slot rule).
+    future_shot: Option<FutureShot>,
     /// Physical damage each side took this turn (COUNTER reflection).
     player_took_phys: u16,
     enemy_took_phys: u16,
@@ -12287,14 +12377,65 @@ impl Battle {
                     (0, 10, false, false)
                 }
                 MoveEffect::FutureSight => {
-                    let hit = move_hits(acc_pct, b.rng.next(100));
-                    if hit && b.future_shot.is_none() {
-                        b.future_shot = Some((attacker_is_player, 2, 100));
-                        riders.push(Step::ShowText("The future sight shot into view!".into()));
+                    // `Cmd_trysetfutureattack` (battle_script_commands.c:
+                    // 8544-8574). A shot already pending on the target jumps
+                    // to `BattleScript_ButItFailed` — and that jump sits
+                    // *before* `BattleScript_EffectFutureSight`'s
+                    // `attackanimation` (:1881-1882), so the attack string and
+                    // the failure text are the whole beat.
+                    if b.future_shot.is_some() {
+                        steps.push(used_line(b, attacker_is_player, &mv_name));
+                        steps.push(Step::ShowText("But it failed!".into()));
+                        return;
                     }
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: !hit,
-                        dyn_power: None,
+                    // The damage is *stored*, not fixed: `CalculateBaseDamage`
+                    // runs at the use (with the levels, stats, stages, burn and
+                    // GUTS of that moment) and the landing only spreads it —
+                    // `BattleScript_MonTookFutureAttack` runs no `typecalc`, so
+                    // neither STAB nor the type matchup is part of the stored
+                    // number. Helping Hand ×1.5 comes on top of it (:8562).
+                    let (atk_mon, def_mon) = if attacker_is_player {
+                        (badge_boosted(&b.player, true, b.badges), badge_boosted(&b.enemy, false, b.badges))
+                    } else {
+                        (badge_boosted(&b.enemy, false, b.badges), badge_boosted(&b.player, true, b.badges))
+                    };
+                    let (a_stages, a_status, d_stages, d_status) = if attacker_is_player {
+                        (b.player_stages, b.player_status, b.enemy_stages, b.enemy_status)
+                    } else {
+                        (b.enemy_stages, b.enemy_status, b.player_stages, b.player_status)
+                    };
+                    // CalculateBaseDamage's own screen arm reads the *target*
+                    // side's SIDE_STATUS_* (`gSideStatuses[GET_BATTLER_SIDE(
+                    // gBattlerTarget)]`, battle_script_commands.c:8556).
+                    let screen_half = if is_physical(&mv) {
+                        if attacker_is_player { b.enemy_reflect > 0 } else { b.player_reflect > 0 }
+                    } else if attacker_is_player {
+                        b.enemy_light_screen > 0
+                    } else {
+                        b.player_light_screen > 0
+                    };
+                    let dmg = future_attack_damage(
+                        pokedex,
+                        chart,
+                        &atk_mon,
+                        &a_stages,
+                        a_status,
+                        &def_mon,
+                        &d_stages,
+                        d_status,
+                        &mv,
+                        // The singles engine has no partner to aid the user;
+                        // `gProtectStructs[].helpingHand` is the doubles field.
+                        false,
+                        screen_half,
+                    );
+                    b.future_shot = Some(FutureShot {
+                        attacker_is_player,
+                        turns: 3,
+                        damage: dmg,
+                        move_name: mv_name.clone(),
                     });
+                    riders.push(Step::ShowText("The future sight shot into view!".into()));
                     (0, 10, false, false)
                 }
                 MoveEffect::MirrorCoat => {
@@ -14250,32 +14391,86 @@ impl Battle {
         self.player_destiny = false;
         self.enemy_destiny = false;
         // ── bookkeeping that is not part of the ROM's two tables ──
-// FUTURE_SIGHT timer: strike when it hits zero (fixed 100 dmg).
-if let Some((by_player, turns, dmg)) = self.future_shot {
-    if turns > 0 {
-        let turns = turns - 1;
-        if turns == 0 {
-            let target = if by_player { &mut self.enemy } else { &mut self.player };
-            target.hp = target.hp.saturating_sub(dmg);
-            steps.push(Step::ShowText("The future sight struck!".into()));
-            self.future_shot = None;
-            // `BattleScript_MonTookFutureAttack`'s own tail
-            // (data/battle_scripts_1.s:3473-3474): `healthbarupdate` /
-            // `datahpupdate` then `tryfaintmon BS_TARGET` and
-            // `checkteamslost` — the delayed hit faints the mon it lands on
-            // exactly like a strike's own damage block does. Without it the
-            // struck side stayed *in play at 0 HP*: the port kept prompting
-            // the fainted mon for a move, and the next damaging hit printed
-            // its faint two turns late (M1045: SABRINA's MR_MIME's
-            // FUTURE_SIGHT left the player's CHARIZARD at `hp 0 / max 143`
-            // across the send-out of her VENOMOTH).
-            let fainted = if by_player { self.enemy.hp == 0 } else { self.player.hp == 0 };
-            if fainted {
-                self.faint_followup(pokedex, by_player, &mut steps);
+// FUTURE_SIGHT / DOOM_DESIRE: the stored blast's counter
+// (`gWishFutureKnock.futureSightCounter`, src/battle_util.c:1081-1095 — the
+// turn-end walk takes one off each battler's and strikes with the stored
+// damage the turn the counter reaches 0, on a battler still standing).
+// `BattleScript_MonTookFutureAttack` (data/battle_scripts_1.s:3461-3480) is
+// the landing beat: the "took the … attack!" string, an `accuracycheck`
+// against the stored move, `adjustnormaldamage2` (spread + healthbar), then
+// `tryfaintmon BS_TARGET` / `checkteamslost` — the tail M1045 added.
+if let Some(mut shot) = self.future_shot.take() {
+    if shot.turns > 0 {
+        shot.turns -= 1;
+    }
+    if shot.turns == 0 {
+        // `--counter == 0` clears the slot whether or not the blast fires; a
+        // battler at 0 HP is simply not struck (the ROM's `hp != 0` guard).
+        let struck_side = if shot.attacker_is_player { &mut self.enemy } else { &mut self.player };
+        if struck_side.hp != 0 {
+            let move_name = shot.move_name.clone();
+            // `printstring STRINGID_PKMNTOOKATTACK`, then the `accuracycheck`
+            // the *landing* owns (the use's own script has none —
+            // `BattleScript_EffectFutureSight` never rolls, the ROM's script
+            // does it here, :3464-3467).
+            let attacker_name = if shot.attacker_is_player {
+                self.player.display_name().to_string()
+            } else {
+                self.foe_name()
+            };
+            let defender_name = if shot.attacker_is_player {
+                self.foe_name()
+            } else {
+                self.player.display_name().to_string()
+            };
+            // `sText_PkmnTookAttack`'s two rows ("{B_DEF_NAME_WITH_PREFIX} took
+            // the" / "{B_BUFF1} attack!", src/battle_message.c:216).
+            steps.push(Step::ShowTextPage(
+                format!("{defender_name} took the"),
+                format!("{} attack!", move_label(&move_name)),
+            ));
+            let acc = {
+                let (a_acc, d_eva) = if shot.attacker_is_player {
+                    (self.player_stages.accuracy, self.enemy_stages.evasion)
+                } else {
+                    (self.enemy_stages.accuracy, self.player_stages.evasion)
+                };
+                let mv_acc = pokedex.move_(&move_name).map(|m| m.accuracy).unwrap_or(0);
+                accuracy_eff(mv_acc, a_acc, d_eva)
+            };
+            if move_hits(acc, self.rng.next(100)) {
+                // `adjustnormaldamage2` (battle_script_commands.c:1620) —
+                // `ApplyRandomDmgMultiplier` on the stored number, then
+                // `datahpupdate`.
+                let dmg = firered_data::damage_spread(shot.damage as u32, self.rng.next(16) as u8)
+                    .min(u16::MAX as u32) as u16;
+                let struck_side = if shot.attacker_is_player { &mut self.enemy } else { &mut self.player };
+                struck_side.hp = struck_side.hp.saturating_sub(dmg);
+                // `tryfaintmon BS_TARGET` + `checkteamslost`: the delayed hit
+                // faints the mon it drops exactly like a strike's own damage
+                // block does. Without it the struck side stayed *in play at 0
+                // HP*: the port kept prompting the fainted mon for a move, and
+                // the next damaging hit printed its faint two turns late
+                // (M1045: SABRINA's MR_MIME's FUTURE_SIGHT left the player's
+                // CHARIZARD at `hp 0 / max 143` across the send-out of her
+                // VENOMOTH).
+                let fainted =
+                    if shot.attacker_is_player { self.enemy.hp == 0 } else { self.player.hp == 0 };
+                if fainted {
+                    self.faint_followup(pokedex, shot.attacker_is_player, &mut steps);
+                }
+            } else {
+                // `BattleScript_FutureAttackMiss` (:3481-3488): the miss line
+                // (`gMissStringIds` = "{B_ATK_NAME_WITH_PREFIX}'s" / "attack
+                // missed!") and nothing else — the stored blast is spent.
+                steps.push(Step::ShowTextPage(
+                    format!("{attacker_name}'s"),
+                    "attack missed!".into(),
+                ));
             }
-        } else {
-            self.future_shot = Some((by_player, turns, dmg));
         }
+    } else {
+        self.future_shot = Some(shot);
     }
 }
 // BIDE phase advance (charge turns).
@@ -26760,30 +26955,28 @@ mod tests {
         let d = dex();
         let c = chart();
         // ── The foe's shot lands on the player's mon ──
-        // Seed-walked: the shot has to *hit* on the turn it is used (90%).
-        let mut armed = None;
-        for seed in 0..40u32 {
-            let party = vec![
-                Mon::new(&d, "CHARIZARD", 30, &["GROWL"]),
-                Mon::new(&d, "ODDISH", 20, &["ABSORB"]),
-            ];
-            let mut try_b = Battle::new(&d, party, "MR_MIME", 30, seed);
-            try_b.enemy.moves = vec![("FUTURE_SIGHT".into(), 10)];
-            try_b.enemy.hp = 3000;
-            try_b.enemy.max_hp = 3000;
-            try_b.player.hp = 80; // the 100-point blast takes the last of it
-            try_b.plan_turn(&d, &c, "GROWL");
-            if try_b.future_shot.is_some() {
-                armed = Some(try_b);
-                break;
-            }
-        }
-        let mut b = armed.expect("the foe's FUTURE_SIGHT hit within 40 seeds");
+        let party = vec![
+            Mon::new(&d, "CHARIZARD", 30, &["GROWL"]),
+            Mon::new(&d, "ODDISH", 20, &["ABSORB"]),
+        ];
+        let mut b = Battle::new(&d, party, "MR_MIME", 30, 5);
+        b.enemy.moves = vec![("FUTURE_SIGHT".into(), 10)];
+        b.enemy.hp = 3000;
+        b.enemy.max_hp = 3000;
+        b.plan_turn(&d, &c, "GROWL");
+        // M1048: the blast is the damage the foe's own `CalculateBaseDamage`
+        // returned at use, not a constant — so the HP that guarantees the
+        // landing takes the mon down is the *spread floor* of that stored
+        // number (`adjustnormaldamage2` only ever cuts it: 85..100%).
+        let stored = b.future_shot.clone().expect("the foe's shot is armed").damage;
+        b.player.hp = firered_data::damage_spread(stored as u32, 15) as u16;
         assert!(b.player.hp > 0, "the mon is alive when the blast lands");
+        b.plan_turn(&d, &c, "GROWL");
+        assert!(b.future_shot.is_some(), "one turn still to count down");
         let steps = b.plan_turn(&d, &c, "GROWL");
         assert!(
-            steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "The future sight struck!")),
-            "the blast line is up"
+            steps.iter().any(|s| matches!(s, Step::ShowTextPage(a, t) if a.contains("took the") && t == "FUTURE SIGHT attack!")),
+            "the landing's own string is up"
         );
         assert_eq!(b.player.hp, 0, "the blast took the last of its HP");
         assert!(
@@ -26795,24 +26988,19 @@ mod tests {
             "a healthy backup takes its place"
         );
         // ── The player's own shot lands on the foe: same tail, other side ──
-        let mut armed = None;
-        for seed in 0..40u32 {
-            let party = vec![Mon::new(&d, "ALAKAZAM", 30, &["FUTURE_SIGHT", "GROWL"])];
-            let mut try_b = Battle::new(&d, party, "SNORLAX", 40, seed);
-            try_b.enemy.hp = 3000;
-            try_b.enemy.max_hp = 3000;
-            try_b.enemy.moves = vec![("TACKLE".into(), 10)];
-            try_b.enemy_queue.push(Mon::new(&d, "PIDGEY", 20, &["GUST"]));
-            try_b.is_trainer = true;
-            try_b.trainer_name = "YOUNGSTER JOEY".into();
-            try_b.plan_turn(&d, &c, "FUTURE_SIGHT");
-            if try_b.future_shot.is_some() {
-                armed = Some(try_b);
-                break;
-            }
-        }
-        let mut b2 = armed.expect("the shot hit within 40 seeds");
-        b2.enemy.hp = 60; // the 100-point blast takes the last of it
+        let party = vec![Mon::new(&d, "ALAKAZAM", 30, &["FUTURE_SIGHT", "GROWL"])];
+        let mut b2 = Battle::new(&d, party, "SNORLAX", 40, 5);
+        b2.enemy.hp = 3000;
+        b2.enemy.max_hp = 3000;
+        b2.enemy.moves = vec![("TACKLE".into(), 10)];
+        b2.enemy_queue.push(Mon::new(&d, "PIDGEY", 20, &["GUST"]));
+        b2.is_trainer = true;
+        b2.trainer_name = "YOUNGSTER JOEY".into();
+        b2.plan_turn(&d, &c, "FUTURE_SIGHT");
+        let stored = b2.future_shot.clone().expect("the shot is armed").damage;
+        b2.enemy.hp = firered_data::damage_spread(stored as u32, 15) as u16;
+        b2.plan_turn(&d, &c, "GROWL");
+        assert!(b2.future_shot.is_some(), "one turn still to count down");
         let steps = b2.plan_turn(&d, &c, "GROWL");
         assert!(b2.future_shot.is_none(), "the shot was consumed");
         assert_eq!(b2.enemy.species, "PIDGEY", "the queue's next mon took the field");
@@ -35202,7 +35390,14 @@ mod tests {
         assert!(b.enemy.hp < before, "foe damaged by counter");
     }
 
-    /// FUTURE_SIGHT: striking two turns after use (fixed 100 simplification).
+    /// FUTURE_SIGHT (M1048): the blast is the damage `CalculateBaseDamage`
+    /// returned the moment the move was used (`Cmd_trysetfutureattack`,
+    /// battle_script_commands.c:8556-8560) — **not** a constant — stored under
+    /// `futureSightCounter = 3`, ticked once per turn end and applied the turn
+    /// it reaches 0 (`BattleScript_MonTookFutureAttack` /
+    /// `adjustnormaldamage2`, data/battle_scripts_1.s:3461-3480, which only
+    /// spreads it: 85..100%). The port used to store `(attacker, 2, 100)` and
+    /// land on the *next* turn; this is the rewritten pin.
     #[test]
     fn future_sight_strikes_late() {
         let d = dex();
@@ -35211,16 +35406,251 @@ mod tests {
         let mut b = Battle::new(&d, party, "SNORLAX", 40, 5);
         b.enemy.hp = 3000;
         b.enemy.max_hp = 3000;
-        b.enemy_status = StatusCondition::Sleep(3);
+        b.enemy_status = StatusCondition::Sleep(9);
         let before = b.enemy.hp;
-        // Turn 1: set the shot.
+        // Turn 1: the shot is set — counter 3, one tick already on this turn's
+        // own end — with the damage of *this* moment stored.
         b.plan_turn(&d, &c, "FUTURE_SIGHT");
-        assert!(b.future_shot.is_some(), "shot set");
-        // Later turn: the blast lands (timer: 2 -> 1 on use turn, 0 next).
+        let shot = b.future_shot.clone().expect("shot set");
+        assert_eq!(shot.turns, 2, "3 at use, one off at the use turn's end");
+        assert_eq!(shot.move_name, "FUTURE_SIGHT");
+        assert_eq!(
+            shot.damage, 22,
+            "the stored `CalculateBaseDamage` of ALAKAZAM 30 into SNORLAX 40 \
+             (base formula, no typecalc and no spread)"
+        );
+        // Turn 2: still counting, nothing lands.
+        b.plan_turn(&d, &c, "GROWL");
+        assert_eq!(b.future_shot.as_ref().expect("still pending").turns, 1);
+        assert_eq!(b.enemy.hp, before, "the second turn end only ticks");
+        // Turn 3: the counter reaches 0 and the stored blast lands.
         let steps2 = b.plan_turn(&d, &c, "GROWL");
-        assert!(steps2.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("future sight struck"))), "blast message");
-        assert_eq!(before - b.enemy.hp, 100, "fixed 100 damage");
+        assert!(
+            steps2
+                .iter()
+                .any(|s| matches!(s, Step::ShowTextPage(a, t) if a.contains("took the") && t == "FUTURE SIGHT attack!")),
+            "the landing's own string is up"
+        );
+        let landed = before - b.enemy.hp;
+        assert!(
+            landed >= firered_data::damage_spread(22, 15) as u16 && landed <= 22,
+            "the landing is the stored 22 through the 85..100% spread, got {landed}"
+        );
         assert!(b.future_shot.is_none(), "consumed");
+    }
+
+    /// M1048 (b): the landing turn, frame by frame — the HP moves on the
+    /// *third* turn end and nowhere earlier, the landing's own line is the
+    /// step that carries it, and the menu comes back after that line (nothing
+    /// hangs on an animation gate the landing never opens).
+    #[test]
+    fn the_future_sight_lands_on_its_third_turn_end() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "ALAKAZAM", 30, &["FUTURE_SIGHT", "GROWL"])];
+        let mut b = Battle::new(&d, party, "SNORLAX", 40, 5);
+        b.enemy.hp = 3000;
+        b.enemy.max_hp = 3000;
+        b.enemy_status = StatusCondition::Sleep(9);
+        settle_intro(&mut b, &d, &c);
+        fn plan(b: &mut Battle, d: &Pokedex, c: &TypeChart, mv: &str) {
+            b.script = b.plan_turn(d, c, mv);
+            b.script_pos = 0;
+            b.phase = BattlePhase::Resolving { t: 0 };
+            b.apply_step_text();
+        }
+        plan(&mut b, &d, &c, "FUTURE_SIGHT");
+        assert_eq!(b.future_shot.as_ref().expect("armed").turns, 2, "3 at use, ticked once");
+        assert!(frames_to_menu(&mut b, &d, &c, 3000).is_some(), "the use turn ends");
+        // Second turn end: the counter ticks, nothing lands.
+        let before = b.enemy.hp;
+        plan(&mut b, &d, &c, "GROWL");
+        assert_eq!(b.future_shot.as_ref().expect("pending").turns, 1);
+        assert_eq!(b.enemy.hp, before, "the second turn end only ticks");
+        assert!(frames_to_menu(&mut b, &d, &c, 3000).is_some(), "the idle turn ends");
+        // Third turn end: this is the one that moves the HP.
+        plan(&mut b, &d, &c, "GROWL");
+        assert!(b.future_shot.is_none(), "the counter reached zero");
+        assert!(b.enemy.hp < before, "the blast took its HP on this plan");
+        let landing_step = b
+            .script
+            .iter()
+            .position(|s| matches!(s, Step::ShowTextPage(a, t) if a.contains("took the") && t == "FUTURE SIGHT attack!"))
+            .expect("the landing line is in the plan");
+        let mut a = InputState::new();
+        let mut line_frame = None;
+        let mut menu_frame = None;
+        for f in 0..900u32 {
+            a.begin_frame();
+            a.press(GbButton::A);
+            b.update(&d, &c, &a);
+            a.release(GbButton::A);
+            if line_frame.is_none() && b.message.iter().any(|m| m.contains("took the")) {
+                line_frame = Some(f);
+                assert!(
+                    b.script_pos >= landing_step,
+                    "the line goes up at its own step, not before (script_pos {} vs {landing_step})",
+                    b.script_pos
+                );
+            }
+            if matches!(b.phase, BattlePhase::Menu) {
+                menu_frame = Some(f);
+                break;
+            }
+        }
+        let line_frame = line_frame.expect("the landing line reached the box");
+        let menu_frame = menu_frame.expect("the turn came back to the menu");
+        assert!(line_frame < menu_frame, "the line is up before the menu returns");
+    }
+
+    /// M1048 (a): the stored blast is a *damage calculation*, not the old
+    /// constant 100 — a stronger attacker or a softer target stores more.
+    #[test]
+    fn the_future_sight_blast_is_the_use_time_damage() {
+        let d = dex();
+        let c = chart();
+        fn stored(d: &Pokedex, c: &TypeChart, level: u8, foe: &str, foe_level: u8) -> u16 {
+            let party = vec![Mon::new(d, "ALAKAZAM", level, &["FUTURE_SIGHT"])];
+            let mut b = Battle::new(d, party, foe, foe_level, 5);
+            b.enemy.hp = 3000;
+            b.enemy.max_hp = 3000;
+            b.enemy_status = StatusCondition::Sleep(9);
+            b.plan_turn(d, c, "FUTURE_SIGHT");
+            b.future_shot.clone().expect("armed").damage
+        }
+        let base = stored(&d, &c, 30, "SNORLAX", 40);
+        assert_ne!(base, 100, "the old port's constant is gone");
+        assert!(
+            stored(&d, &c, 50, "SNORLAX", 40) > base,
+            "the attacker's own level/Sp.Atk feeds the stored number"
+        );
+        assert!(
+            stored(&d, &c, 30, "ODDISH", 20) > base,
+            "so does the target's Sp.Def"
+        );
+    }
+
+    /// M1048: the stored number is `CalculateBaseDamage`'s own half
+    /// (`calc_base_damage_ctx`) plus Helping Hand — no STAB, no type
+    /// multiplier, no spread: `BattleScript_MonTookFutureAttack` runs no
+    /// `typecalc`, and the spread is `adjustnormaldamage2`'s, at the landing.
+    #[test]
+    fn the_future_attack_damage_stops_before_typecalc() {
+        let d = dex();
+        let c = chart();
+        let atk = Mon::new(&d, "ALAKAZAM", 30, &["FUTURE_SIGHT"]);
+        let def = Mon::new(&d, "SNORLAX", 40, &["TACKLE"]);
+        let mv = d.move_("FUTURE_SIGHT").expect("move").clone();
+        let st = StatStages::default();
+        let call = |helping_hand: bool, screen_half: bool| {
+            future_attack_damage(
+                &d,
+                &c,
+                &atk,
+                &st,
+                StatusCondition::None,
+                &def,
+                &st,
+                StatusCondition::None,
+                &mv,
+                helping_hand,
+                screen_half,
+            )
+        };
+        let (base, eff) =
+            firered_data::battle::calc_base_damage_ctx(&d, &c, &atk, &st, StatusCondition::None, &def, &st, &mv);
+        assert_eq!(call(false, false) as u32, base, "the base half, verbatim");
+        assert_eq!(eff, 10, "NORMAL takes PSYCHIC plainly");
+        let (whole, _) =
+            calc_damage_ctx(&d, &c, &atk, &st, StatusCondition::None, &def, &st, &mv);
+        assert!(
+            whole > call(false, false),
+            "the ordinary strike core is bigger — STAB ×1.5 is `typecalc`'s, \
+             and the landing never runs it ({whole} vs {})",
+            call(false, false)
+        );
+        assert_eq!(
+            call(true, false),
+            call(false, false) * 15 / 10,
+            "Helping Hand ×1.5 (battle_script_commands.c:8562-8563)"
+        );
+        assert_eq!(
+            call(false, true),
+            (call(false, false) / 2).max(1),
+            "Reflect / Light Screen sit inside CalculateBaseDamage "
+        );
+    }
+
+    /// M1048 (c): a second FUTURE_SIGHT while one is pending takes
+    /// `Cmd_trysetfutureattack`'s failure jump
+    /// (battle_script_commands.c:8546-8549): the attack string and "But it
+    /// failed!" — the jump sits *before* `attackanimation`
+    /// (`BattleScript_EffectFutureSight`, data/battle_scripts_1.s:1877-1886),
+    /// so no strike step opens an animation gate — and the pending blast keeps
+    /// its own damage while the counter still ticks.
+    #[test]
+    fn a_second_future_sight_while_one_is_pending_fails() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "ALAKAZAM", 30, &["FUTURE_SIGHT", "GROWL"])];
+        let mut b = Battle::new(&d, party, "SNORLAX", 40, 5);
+        b.enemy.hp = 3000;
+        b.enemy.max_hp = 3000;
+        b.enemy_status = StatusCondition::Sleep(9);
+        b.plan_turn(&d, &c, "FUTURE_SIGHT");
+        let first = b.future_shot.clone().expect("armed");
+        let before = b.enemy.hp;
+        let steps = b.plan_turn(&d, &c, "FUTURE_SIGHT");
+        assert!(
+            steps
+                .iter()
+                .any(|s| matches!(s, Step::ShowTextPage(a, t) if a == "ALAKAZAM used" && t == "FUTURE SIGHT!")),
+            "the attack string is up"
+        );
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "But it failed!")),
+            "…and the failure line"
+        );
+        assert!(
+            !steps
+                .iter()
+                .any(|s| matches!(s, Step::Attack { move_name, .. } if move_name == "FUTURE_SIGHT")),
+            "no `Step::Attack`: the ROM's jump skips `attackanimation`, and that \
+             step is the animation gate"
+        );
+        let again = b.future_shot.clone().expect("still pending");
+        assert_eq!(again.damage, first.damage, "the pending blast is not overwritten");
+        assert_eq!(again.turns, first.turns - 1, "…and its counter still ticks");
+        assert_eq!(b.enemy.hp, before, "the failed use deals nothing");
+        // The beat ends in bounded frames (no gate nobody can release)…
+        b.script = steps;
+        b.script_pos = 0;
+        b.phase = BattlePhase::Resolving { t: 0 };
+        b.apply_step_text();
+        let frames = frames_to_menu(&mut b, &d, &c, 1200);
+        assert!(
+            frames.is_some(),
+            "the turn came back to the menu (phase {:?}, beat {:?})",
+            b.debug_phase(),
+            b.debug_beat()
+        );
+        // …and the blast the first use stored still lands on this turn's end
+        // (the failed use ticked its counter without replacing it).
+        let hp0 = b.enemy.hp;
+        let steps = b.plan_turn(&d, &c, "GROWL");
+        assert!(b.future_shot.is_none(), "the pending shot was spent");
+        assert!(
+            steps
+                .iter()
+                .any(|s| matches!(s, Step::ShowTextPage(a, t) if a.contains("took the") && t == "FUTURE SIGHT attack!")),
+            "the landing line"
+        );
+        let landed = hp0 - b.enemy.hp;
+        assert!(
+            landed >= firered_data::damage_spread(first.damage as u32, 15) as u16
+                && landed <= first.damage,
+            "it lands with the first use's stored damage, got {landed}"
+        );
     }
 
     /// MEAN_LOOK blocks fleeing; FORESIGHT cancels the foe's evasion.

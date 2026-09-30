@@ -298,7 +298,10 @@ pub enum MoveEffect {
     MeanLook,
     /// FORESIGHT/ODOR_SLEUTH: the target can no longer evade.
     Foresight,
-    /// FUTURE_SIGHT: strikes two turns later (simplified: fixed 100).
+    /// FUTURE_SIGHT: the use stores the damage (`CalculateBaseDamage`, no
+    /// `typecalc`) under a counter of 3 and the blast lands when the
+    /// turn-end walk takes that counter to 0
+    /// (`BattleScript_MonTookFutureAttack`; the app engine owns the landing).
     FutureSight,
     /// COUNTER: reflects double the physical damage taken this turn.
     Counter,
@@ -924,14 +927,18 @@ impl TypeChart {
     }
 }
 
-/// One damage calculation. Returns `(damage, effectiveness_x10)` — damage is 0
-/// when the move is immune.
+/// `CalculateBaseDamage`'s own result (pokemon.c:2385-2634): the base formula
+/// with the stat stages, the burn / GUTS halves and boosts and the trailing
+/// `+2`, **before** the move script's separate `typecalc` step (STAB and the
+/// type matchup, `Cmd_typecalc`, battle_script_commands.c:1274).  Callers that
+/// want the whole strike want [`calc_damage_ctx`]; the ones that mirror a
+/// script stopping at `CalculateBaseDamage` — `Cmd_trysetfutureattack`'s
+/// `gWishFutureKnock.futureSightDmg` (battle_script_commands.c:8556-8560),
+/// whose landing script runs no `typecalc` — read this half.
 ///
-/// Formula (decomp `CalculateBaseDamage` + `APPLY_STAT_MOD`): base stats are
-/// first scaled by the attacker/defender stat stages, burn halves physical
-/// attack, then `dmg = (atk * power * (2L/5 + 2)) / def / 50`, physical floor
-/// 1, `+2`; then STAB ×1.5 and type multipliers via `TypeCalc`.
-pub fn calc_damage_ctx(
+/// Returns `(damage, effectiveness_x10)`; an immune matchup returns `(0, 0)`
+/// exactly like the whole calculation does.
+pub fn calc_base_damage_ctx(
     dex: &crate::pokedex::Pokedex,
     chart: &TypeChart,
     attacker: &Mon,
@@ -940,7 +947,7 @@ pub fn calc_damage_ctx(
     defender: &Mon,
     defender_stages: &StatStages,
     mv: &MoveData,
-) -> (u16, u16) {
+) -> (u32, u16) {
     let eff_x10 = chart.effectiveness(dex, mv.type_id, defender);
     if eff_x10 == 0 {
         return (0, 0);
@@ -989,7 +996,39 @@ pub fn calc_damage_ctx(
         dmg = 1;
     }
     dmg += 2; // the trailing +2 of CalculateBaseDamage
+    (dmg, eff_x10)
+}
 
+/// One damage calculation: [`calc_base_damage_ctx`] followed by the move
+/// script's `typecalc` — the type matchup via `TypeCalc`, then STAB — and the
+/// pinch family.  Returns `(damage, effectiveness_x10)`; damage is 0 when the
+/// move is immune.  This is the ordinary strike's number (`Cmd_damagecalc`,
+/// battle_script_commands.c:1209-1223); a script that stops at
+/// `CalculateBaseDamage` reads [`calc_base_damage_ctx`] directly.
+pub fn calc_damage_ctx(
+    dex: &crate::pokedex::Pokedex,
+    chart: &TypeChart,
+    attacker: &Mon,
+    attacker_stages: &StatStages,
+    attacker_status: StatusCondition,
+    defender: &Mon,
+    defender_stages: &StatStages,
+    mv: &MoveData,
+) -> (u16, u16) {
+    let (base, eff_x10) = calc_base_damage_ctx(
+        dex,
+        chart,
+        attacker,
+        attacker_stages,
+        attacker_status,
+        defender,
+        defender_stages,
+        mv,
+    );
+    if eff_x10 == 0 {
+        return (0, 0);
+    }
+    let mut dmg = base;
     // TypeCalc: effectiveness then STAB.
     dmg = dmg * eff_x10 as u32 / 10;
     if attacker.type_ids.contains(&mv.type_id) {
@@ -1408,6 +1447,36 @@ pub fn hp_bar_level(hp: u16, max_hp: u16) -> HpBarLevel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// M1048: `calc_damage_ctx` is [`calc_base_damage_ctx`] plus the move
+    /// script's `typecalc` — the split `Cmd_trysetfutureattack` reads (its
+    /// `futureSightDmg` stops at `CalculateBaseDamage`, and
+    /// `BattleScript_MonTookFutureAttack` never runs `typecalc`). The whole
+    /// hit must not move: it is still base × effectiveness / 10 × STAB.
+    #[test]
+    fn the_typecalc_split_leaves_the_whole_hit_alone() {
+        let d = Pokedex::load();
+        let c = TypeChart::load();
+        let ala = Mon::new(&d, "ALAKAZAM", 30, &[]); // PSYCHIC: STAB on PSYCHIC
+        let lax = Mon::new(&d, "SNORLAX", 40, &[]);
+        let mv = d.move_("PSYCHIC").unwrap().clone();
+        let st = StatStages::default();
+        let (base, eff) =
+            calc_base_damage_ctx(&d, &c, &ala, &st, StatusCondition::None, &lax, &st, &mv);
+        let (whole, whole_eff) =
+            calc_damage_ctx(&d, &c, &ala, &st, StatusCondition::None, &lax, &st, &mv);
+        assert_eq!(eff, whole_eff);
+        assert_eq!(whole as u32, base * eff as u32 / 10 * 15 / 10, "base × type × STAB");
+        assert!(whole > base as u16, "STAB and the matchup are the tail's");
+        // The pinch family sits after the tail in the whole hit and is not in
+        // the base half at all — a 1/3-HP attacker's split would need the
+        // power arm, which the future-attack helper supplies.
+        assert_eq!(
+            calc_base_damage_ctx(&d, &c, &ala, &st, StatusCondition::None, &lax, &st, &mv).0,
+            base,
+            "the base half is deterministic"
+        );
+    }
 
     #[test]
     fn wonder_guard_only_blocks_non_supereffective() {
