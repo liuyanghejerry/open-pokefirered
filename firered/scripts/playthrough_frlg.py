@@ -4714,6 +4714,14 @@ HIDEOUT_LIFT_MAT = (2, 5)              # the car's south-arrow mat (the way out)
 HIDEOUT_LIFT_ROWS = ("B1F", "B2F", "B4F", "EXIT")
 HIDEOUT_SCOPE = (20, 5)                # the SILPH SCOPE ball
 HIDEOUT_SCOPE_STAND = (20, 4)          # the tile above it (the ball is faced down)
+B2F_LIFT_APPROACH = (28, 17)           # below B2F's own lift pad (28,16)
+B2F_LIFT_PAD = (28, 16)
+HIDEOUT_MAZE_SIGN = (2, 4)             # above B2F's Moon Stone ball (2,5)
+B1F_BARRIER_TILES = ((20, 19), (21, 19), (20, 20), (21, 20))
+B1F_BARRIER_SIGHT = (21, 26)           # Grunt5's (21,27) own sight line, 3 up x21
+B1F_BARRIER_NORTH = (20, 18)           # the passage's north mouth
+B1F_BARRIER_SOUTH = (20, 21)           # its south side (the walkable shade tile)
+B1F_BARRIER_FLAG = "FLAG_DEFEATED_TEAM_ROCKET_GRUNT_12"
 
 
 def hideout_lane_table(start, rows):
@@ -4774,16 +4782,60 @@ HIDEOUT_BACK = hideout_lane_table((3, 3), [
     ("up", 1), ("right", 4), ("up", 5), ("right", 6), ("up", 1),
     ("warp", "up", "RocketHideout_B2F", (21, 2)),
     ("down", 2), ("right", 2), ("down", 1), ("right", 2),  # B2F: back to the east hall
-    ("down", 1), ("right", 3), ("up", 3),
-    ("warp", "up", "RocketHideout_B1F", (17, 2)),
-    ("down", 2), ("right", 2), ("down", 4), ("right", 3),  # B1F: south to the lift
-    ("down", 5), ("left", 3), ("down", 4), ("right", 2),
-    # the south room's own column: Grunt5 comes up the (21,24..26) aisle when
-    # he spots the walk (his sight runs up it), so the lane's last stretch
-    # keeps to x20 — the aisle beside it — and only crosses (21,26) once he is
-    # behind it.
-    ("down", 1), ("left", 1), ("down", 8), ("right", 4),
+    ("down", 1), ("right", 3), ("up", 3),        # ... and to the (28,2) stair's foot
 ])
+
+# M1038: the lane above used to climb the (28,2) stair to B1F and walk *south
+# from B1F north through the barrier passage* to the lift. That passage is
+# where the cartridge's own barrier stands while Grunt5 lives
+# (`RocketHideout_B1F_OnLoad`'s `call_if_not_defeated …SetBarrier`), and the
+# barrier really is a wall now — the corridor south of it (Grunt5, the lift
+# pads) is a sealed pocket reachable only by the car (or, with the Moon Stone
+# picked up, by walking B2F's panel maze from the east hall to the lift pad,
+# which is what a player does: "With the Lift Key in hand, backtrack to floor
+# B2F where the first maze is … The elevator is here").
+HIDEOUT_MAZE_IN = hideout_lane_table((28, 3), [
+    ("left", 1),
+    ("down", 3),
+    ("left", 6),
+    ("up", 1),
+    ("left", 4),
+    ("left", 1, (15, 5)),   # (17, 5) -> (15, 5)
+    ("left", 2),
+    ("left", 1, (12, 6)),   # (13, 5) -> (12, 6)
+    ("left", 1, (11, 5)),   # (12, 6) -> (11, 5)
+    ("up", 1, (10, 4)),     # (11, 5) -> (10, 4)
+    ("left", 1, (8, 4)),    # (10, 4) -> (8, 4)
+    ("left", 1, (6, 4)),    # (8, 4) -> (6, 4)
+    ("left", 2),
+    ("left", 1, (2, 4)),    # (4, 4) -> (2, 4)
+])  # -> (2, 4), the tile above the Moon Stone ball
+
+HIDEOUT_MAZE_OUT = hideout_lane_table((2, 5), [
+    ("down", 3),
+    ("right", 1),
+    ("down", 1),
+    ("right", 1, (5, 9)),   # (3, 9) -> (5, 9)
+    ("right", 2),
+    ("right", 1, (8, 10)),  # (7, 9) -> (8, 10)
+    ("down", 1),
+    ("right", 1),
+    ("down", 1, (10, 12)),  # (9, 11) -> (10, 12)
+    ("down", 1, (10, 14)),  # (10, 12) -> (10, 14)
+    ("right", 1),
+    ("down", 1),
+    ("right", 2),
+    ("down", 2),
+    ("left", 1, (11, 17)),  # (13, 17) -> (11, 17)
+    ("left", 2),
+    ("down", 2),
+    ("down", 1, (10, 20)),  # (9, 19) -> (10, 20)
+    ("right", 5),
+    ("up", 2),
+    ("right", 1),
+    ("up", 1),
+    ("right", 12),
+])  # -> (28, 17), the tile below the B2F lift pad
 
 HIDEOUT_EAST = hideout_lane_table(B4F_LIFT_LANDING, [
     ("down", 1), ("left", 3), ("up", 9),         # the east half's own corridor
@@ -4792,6 +4844,73 @@ HIDEOUT_EAST = hideout_lane_table(B4F_LIFT_LANDING, [
 HIDEOUT_ROOM = hideout_lane_table((17, 14), [
     ("up", 9), ("right", 2),                     # through the barrier to Giovanni's line
 ])
+
+
+def hideout_maze(g, item=ROAD_POTION, mark=None):
+    """B2F's panel maze, the way the guide walks it: the east hall's (28,3) to
+    the lift pad's (28,17) by the arrows' own one-way lanes. The Moon Stone
+    ball at (2,5) sits *on* that route — a player picks it up and the tile
+    opens (`finditem`) — so the two halves walk the ball's `take_ball` in
+    between."""
+    hideout_lane(g, HIDEOUT_MAZE_IN, item, mark)
+    take_ball(g, HIDEOUT_MAZE_SIGN, "down", "MOON_STONE", item=item, mark=mark)
+    hideout_lane(g, HIDEOUT_MAZE_OUT, item, mark)
+    return g.st()
+
+
+def take_ball(g, stand, face, item_name, item=ROAD_POTION, mark=None):
+    """Take the item ball the ball's own tile holds: walk to `stand`, face it,
+    press A, and wait for its `finditem` script to land the item in the bag
+    (the ball's object then leaves the field — the bag is the hard proof; the
+    port's objects also keep reporting at their tile for a frame or two)."""
+    for attempt in range(4):
+        hideout_field(g, item, mark)
+        if (g.st()["x"], g.st()["y"]) != stand:
+            walk(g, stand[0], stand[1], tries=900, item=item)
+            hideout_field(g, item, mark)
+        before = g.bag_count(item_name)
+        if before:
+            return g.st()
+        require((g.st()["x"], g.st()["y"]) == stand,
+                f"the ball's own stand {stand} never came: at {g.pos()}")
+        g.face(face)
+        for _ in range(40):
+            g.d.press("a")
+            # the press has to be *run*: `hideout_field` returns on its first
+            # overworld read when nothing is happening, so the frame budget is
+            # this loop's own (the `press` only queues the button).
+            g.step(8)
+            st = hideout_field(g, item, mark)
+            if g.bag_count(item_name) > before:
+                print(f"  [hideout] {item_name} taken at {g.pos()}", flush=True)
+                return st
+            if (st["x"], st["y"]) != stand:
+                break
+    raise AssertionError(f"the {item_name} ball at {stand} never opened: "
+                         f"bag {g.st()['bag']}")
+
+
+def b1f_barrier_read(g, closed):
+    """The four tiles the B1F barrier's own `setmetatile`s paint, read off the
+    port's grid: `'#'` while Grunt5 stands, floor once his defeat script has
+    run `RemoveBarrier`."""
+    grid = g.grid()["grid"]
+    chars = {t: grid[t[1]][t[0]] for t in B1F_BARRIER_TILES}
+    walls = [t for t, c in chars.items() if c == "#"]
+    if closed:
+        require(len(walls) == len(B1F_BARRIER_TILES),
+                f"the B1F barrier stands while Grunt5 is up: {chars}")
+    else:
+        require(not walls, f"Grunt5's defeat cleared the B1F barrier: {chars}")
+    return chars
+
+
+def barrier_open(g):
+    """Whether B1F's passage is already open (Grunt5 beaten by an earlier run
+    of a resumed segment: the map load's `OnLoad` then leaves it unpainted)."""
+    grid = g.grid()["grid"]
+    return all(grid[y][x] != "#" for (x, y) in B1F_BARRIER_TILES)
+
 
 
 def hideout_field(g, item=ROAD_POTION, mark=None):
@@ -5081,21 +5200,31 @@ def b4f_lift_key(g, item=ROAD_POTION):
     return g.st()
 
 
-def hideout_lift(g, floor="B4F", item=ROAD_POTION):
+def hideout_lift(g, floor="B4F", item=ROAD_POTION, pad=None):
     """The car, either way.  The pad on the floor the player is leaving is a
     `MB_WARP_DOOR` (B1F's (24,25) faced from (24,26), B4F's (20,23) faced from
-    (20,24)), the floor list is the ROM's own `multichoice`
-    (`…_EventScript_FloorSelect`: B1F / B2F / B4F / EXIT, opened on the floor
-    the player came from — `InitElevatorFloorSelectMenuPos` reads the dynamic
-    warp), and the ride out is the car's own south-arrow mat (2,5), whose
-    `dest_map_name` is None: the warp there is the dynamic one the floor list
-    just aimed at `floor`'s pad (B4F (20,23), B1F (24,25))."""
+    (20,24), B2F's (28,16) faced from (28,17)), the floor list is the ROM's own
+    `multichoice` (`…_EventScript_FloorSelect`: B1F / B2F / B4F / EXIT, opened
+    on the floor the player came from — `InitElevatorFloorSelectMenuPos` reads
+    the dynamic warp), and the ride out is the car's own south-arrow mat (2,5),
+    whose `dest_map_name` is None: the warp there is the dynamic one the floor
+    list just aimed at `floor`'s pad (B4F (20,23), B1F (24,25)).
+
+    `pad` names the floor whose pad the player boards from (default: the old
+    inference — B1F when riding *to* B4F, B4F when riding to B1F); M1038's
+    route rides B2F's own pad up to B1F (`pad="B2F"`), the way a player who
+    has just come back up the maze reaches the corridor."""
     row = HIDEOUT_LIFT_ROWS.index(floor)
     dest = f"RocketHideout_{floor}"
-    from_b1f = floor == "B4F"
-    board = HIDEOUT_LIFT_APPROACH if from_b1f else (B4F_LIFT_LANDING[0],
-                                                    B4F_LIFT_LANDING[1] + 1)
-    boarding = "RocketHideout_B1F" if from_b1f else "RocketHideout_B4F"
+    if pad == "B2F":
+        board, boarding = B2F_LIFT_APPROACH, "RocketHideout_B2F"
+    elif pad == "B1F" or (pad is None and floor == "B4F"):
+        board, boarding = HIDEOUT_LIFT_APPROACH, "RocketHideout_B1F"
+    elif pad in (None, "B4F"):
+        board = (B4F_LIFT_LANDING[0], B4F_LIFT_LANDING[1] + 1)
+        boarding = "RocketHideout_B4F"
+    else:
+        raise AssertionError(f"the car has no pad on {pad}")
     chosen = False
     for _ in range(30):
         st = g.st()
@@ -5245,6 +5374,68 @@ def party_fit(st, floor=0.6):
     return lead["hp"] >= floor * lead["max"]
 
 
+def b1f_barrier_grunt(g, item=ROAD_POTION, mark=None):
+    """B1F's own gate, the way the cartridge plays it — and the two behaviour
+    assertions M1038 owes the extractor fix.
+
+    `RocketHideout_B1F_OnLoad` paints the (20..21, 19..20) barrier while
+    Grunt5 (21,27, `sight` 3 up the x21 aisle) is unbeaten, and his defeat
+    script's `RemoveBarrier` is what takes it down.  The corridor south of the
+    passage is a sealed pocket — the only ways in are the car and the maze —
+    so a player who wants the way north rides the car down to B1F from B4F's
+    own landing first.  Before the fight: the four tiles read `'#'` and the
+    walk north is refused.  After: they read floor, and the walk north and
+    back crosses them for real.  With the flag already set (a resumed segment
+    whose earlier run beat him) the whole step is a no-op."""
+    st = g.st()
+    if st["map"] != "RocketHideout_B4F":
+        raise Replan(f"m18 is not on B4F's floor: {g.pos()}")
+    hideout_lift(g, "B1F", item)
+    if barrier_open(g):
+        # a resumed segment whose earlier run already beat him: the map load's
+        # own `OnLoad` left the passage unpainted
+        print("  [hideout] B1F's barrier is already down (Grunt5 beaten)",
+              flush=True)
+        hideout_lift(g, "B4F", item)
+        hideout_lane(g, HIDEOUT_EAST, item)
+        return g.st()
+    closed = b1f_barrier_read(g, closed=True)
+    refused = False
+    try:
+        walk(g, B1F_BARRIER_NORTH[0], B1F_BARRIER_NORTH[1], tries=30, item=item)
+    except AssertionError:
+        refused = True
+    require(refused,
+            f"the port walked north across B1F's closed barrier: {g.pos()}")
+    print(f"  [hideout] the B1F barrier stands while Grunt5 does "
+          f"({closed}); the walk north is refused", flush=True)
+    # Grunt5 is talked to (the Game Corner guard's own pattern): his `sight`
+    # never fired for a walk up the aisle here, and a trainerbattle starts
+    # either way.  `hideout_field` is what fights it.
+    trainers0 = g.st()["trainers"]
+    for _ in range(40):
+        st = hideout_field(g, item, mark)
+        if g.st()["trainers"] > trainers0 or barrier_open(g):
+            break
+        if (st["x"], st["y"]) != B1F_BARRIER_SIGHT:
+            walk(g, B1F_BARRIER_SIGHT[0], B1F_BARRIER_SIGHT[1], tries=900,
+                 item=item)
+            continue
+        g.face("down")
+        g.d.press("a")
+        g.step(12)
+    require(g.st()["trainers"] > trainers0,
+            f"Grunt5 was never beaten: {g.pos()}")
+    open_chars = b1f_barrier_read(g, closed=False)
+    walk(g, B1F_BARRIER_NORTH[0], B1F_BARRIER_NORTH[1], tries=900, item=item)
+    print(f"  [hideout] Grunt5's defeat cleared the barrier "
+          f"({open_chars}); the walk north crossed it", flush=True)
+    walk(g, B1F_BARRIER_SOUTH[0], B1F_BARRIER_SOUTH[1], tries=900, item=item)
+    hideout_lift(g, "B4F", item)
+    hideout_lane(g, HIDEOUT_EAST, item)
+    return g.st()
+
+
 def b4f_door_grunts(g, item=ROAD_POTION, mark=None):
     """B4F's own gate: (16,14) and (19,14) hold the (17..18, 12..13) barrier
     (`RocketHideout_B4F_OnLoad`'s `SetBarrier` runs until *both* are beaten),
@@ -5380,9 +5571,20 @@ def m18_silph_scope(g, ev, resume=None):
     is what opens Silph Co. and the Marsh Badge's own story (m17's locked gym
     door).  Everything it does is a player's: the Game Corner's guard is fought
     by talking, the poster's switch is pushed from the tile he held, the arrow
-    halls are walked hop by hop, the Lift Key is dropped by its guard, the car
-    is asked for B4F, and the room's two door grunts are beaten because their
-    barrier is what stands between the player and Giovanni.
+    halls are walked hop by hop, the Lift Key is dropped by its guard, B2F's
+    panel maze is walked from the east hall to the lift pad (the Moon Stone
+    ball on the way taken), the car is asked for B4F, and the room's two door
+    grunts are beaten because their barrier is what stands between the player
+    and Giovanni.
+
+    M1038: the way back no longer climbs the (28,2) stair and walks *south
+    through B1F's barrier passage* — with the extractor's argument split fixed,
+    that passage really is walled while Grunt5 lives, and the corridor south of
+    it is the pocket only the car (and the maze) reach.  The maze's own lift
+    pad carries the player straight to B4F east, and the tail's first step
+    rides back down to B1F to fight Grunt5 and *then* walk the passage north
+    and back — the two behaviour assertions the fix owes, on the leg's own
+    path.
 
     M1037 splits the leg at three of its own edges (`SUB_BOUNDARIES`): the
     Game Corner's back room (`m18a_gamecorner`, the road's own end), the Lift
@@ -5403,8 +5605,9 @@ def m18_silph_scope(g, ev, resume=None):
         at_boundary(g, "m18b_lift_key")
 
     def back_to_the_lift():
-        hideout_lane(g, HIDEOUT_BACK)
-        hideout_lift(g, "B4F")
+        hideout_lane(g, HIDEOUT_BACK)          # B4F west -> B2F's east hall
+        hideout_maze(g)                        # the panel maze -> B2F's lift pad
+        hideout_lift(g, "B4F", pad="B2F")      # the car, B2F -> B4F east
         hideout_lane(g, HIDEOUT_EAST)
         at_boundary(g, "m18c_lift")
 
@@ -5424,7 +5627,8 @@ def m18_silph_scope(g, ev, resume=None):
                     # a lost battle walked the player to the last Centre: the
                     # ladder re-plans from there (the game has already healed)
                     raise Whiteout(g.last_whiteout)
-            for step in (b4f_kit, b4f_door_grunts, b4f_giovanni, b4f_take_scope):
+            for step in (b1f_barrier_grunt, b4f_kit, b4f_door_grunts,
+                         b4f_giovanni, b4f_take_scope):
                 step(g, mark=mark)
                 if g.whiteouts > mark:
                     raise Whiteout(g.last_whiteout)
