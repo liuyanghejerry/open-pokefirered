@@ -828,6 +828,52 @@ local function endgates(count_spec, stem, watches)
   emit(string.format("endgates: %d frames to %s", n, stem))
 end
 
+-- `bgscroll <count> <path>` (M1034): the same frames as `animshots`/
+-- `monsprites`, one TSV row per frame of the battle's BG3 scroll globals —
+-- `gBattle_BG3_X`/`_Y`, the pair `VBlankCB_Battle` copies into
+-- `REG_BG3HOFS`/`REG_BG3VOFS` every VBlank (battle_main.c:1658-1659; both are
+-- `EWRAM_DATA u16` at :117-118).  The *terrain* shake
+-- (`AnimTask_ShakeBattleTerrain`) moves no sprite at all: its whole effect is
+-- these two registers, and a screenshot alone cannot say which axis moved or
+-- by how much.
+--
+-- The registers themselves are **write-only**: reading 0x0400001C/0x0400001E
+-- through mGBA returns open-bus noise (measured — both halves come back
+-- identical and random), so the two globals are read instead.  Their address
+-- was found by dumping EWRAM once per frame and keeping the only adjacent
+-- `u16` pair that holds `-2` on exactly the frames the field is visibly
+-- shifted (`±2` on the horizontal group's): 0x02022980 / 0x02022982.  The
+-- first one's `-2/+2` alternation over frames 7-24 is the 18 frames the sweep
+-- measures at 0 px, which is what pins the pair.
+--
+-- Row: `frame bg3_x bg3_y` — the globals as signed 16-bit values, i.e. the
+-- numbers the port's `terrain_x()`/`terrain_y()` compare against.  A negative
+-- scroll is the map wrapping *up*: `gBattle_BG3_Y = -2` on a 32-tile (256-px)
+-- map shows the map's own row 254 at the top of the screen.
+local BG3_X_ADDR = 0x02022980
+local BG3_Y_ADDR = 0x02022982
+local function bgscroll(count_spec, path)
+  local count = tonumber(count_spec) or error("bgscroll: frame count required")
+  if not anim_ready then
+    emit("bgscroll: skipped (no animation)")
+    return
+  end
+  local function u16(a) return read8(a) | (read8(a + 1) << 8) end
+  local h = assert(io.open(path, "w"))
+  h:write("# frame\tbg3_x\tbg3_y\n")
+  local n = 0
+  for k = 0, count - 1 do
+    h:write(string.format("%d\t%d\t%d\n", k, s16(u16(BG3_X_ADDR)),
+                          s16(u16(BG3_Y_ADDR))))
+    h:flush()
+    n = k + 1
+    emu:runFrame()
+    if read8(ANIM_SCRIPT_ACTIVE) == 0 then break end
+  end
+  h:close()
+  emit(string.format("bgscroll: %d frames to %s", n, path))
+end
+
 local f = assert(io.open(script_path, "r"))
 local lineno = 0
 for line in f:lines() do
@@ -900,6 +946,8 @@ for line in f:lines() do
       monsprites(a, b)
     elseif cmd == "endgates" then
       endgates(a, b, { table.unpack(parts, 4) })
+    elseif cmd == "bgscroll" then
+      bgscroll(a, b)
     else
       error(string.format("visual.lua script line %d: unknown command %s", lineno, tostring(cmd)))
     end

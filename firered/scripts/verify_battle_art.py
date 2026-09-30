@@ -35,6 +35,12 @@ SCREEN_W, SCREEN_H = 240, 160
 # real neighbouring columns instead of a clamp.
 ASSET_MARGIN = 16
 ASSET_W = SCREEN_W + 2 * ASSET_MARGIN
+# M1034: the vertical margin, the mirror of the horizontal one — `ASSET_VMARGIN`
+# rows of the map above and below the view, the rows a non-zero `gBattle_BG3_Y`
+# (ROCK_TOMB's terrain shake) scrolls into view. The largest `yOffset` any
+# script asks for is 2.
+ASSET_VMARGIN = 4
+ASSET_H = SCREEN_H + 2 * ASSET_VMARGIN
 TILE = 8
 
 # src/battle_bg.c sBattleTerrainTable -> (asset name, tile dir, palette path).
@@ -70,15 +76,20 @@ def jasc(path):
     return [tuple(int(v) for v in lines[3 + i].split()) for i in range(count)]
 
 
-def compose(ref, gfx_dir, pal_rel, hofs=0, width=SCREEN_W):
-    """`width` x 160 RGB of one battle background (PIL-image path).
+def compose(ref, gfx_dir, pal_rel, hofs=0, width=SCREEN_W, vofs=0, height=SCREEN_H):
+    """`width` x `height` RGB of one battle background (PIL-image path).
 
     `hofs` is the map column the output's left edge shows: the terrain maps are
     64x32 tiles (`gBattleBgTemplates`' BG3 screen size), so a scroll walks into
     the map's *second* screen block rather than wrapping at 240 px. The
     evolution scene runs BG3 at `gBattle_BG3_X = 256` (src/evolution_scene.c:238)
     and its page is that view; the battle assets are `ASSET_W` wide at
-    `hofs = -ASSET_MARGIN` (M881)."""
+    `hofs = -ASSET_MARGIN` (M881).
+
+    `vofs` is the same thing vertically (M1034): the map row the top edge shows.
+    The map is 32 tiles (256 px) tall and the hardware's vertical reference
+    point wraps there, so `vofs = -ASSET_VMARGIN` starts with the map's own last
+    rows — the rows a negative `gBattle_BG3_Y` scrolls into view."""
     base = ref / "graphics" / "battle_terrain" / gfx_dir
     source = Image.open(base / "terrain.png")
     sheet = source.convert("RGB")  # indices resolved later from tobytes()
@@ -97,9 +108,10 @@ def compose(ref, gfx_dir, pal_rel, hofs=0, width=SCREEN_W):
         tx, ty = tile % tiles_w, tile // tiles_w
         return sheet_px[(ty * TILE + gy) * source.width + tx * TILE + gx]
 
-    out = Image.new("RGB", (width, SCREEN_H))
+    out = Image.new("RGB", (width, height))
     px = out.load()
-    for ty in range(SCREEN_H // TILE):
+    for oy in range(height):
+        ty, py = divmod((oy + vofs) % (32 * TILE), TILE)
         for tx in range((width + TILE - 1) // TILE):
             col = (tx * TILE + hofs) // TILE
             blk, c = divmod(col, 32)
@@ -107,16 +119,15 @@ def compose(ref, gfx_dir, pal_rel, hofs=0, width=SCREEN_W):
             e = int.from_bytes(tilemap[off : off + 2], "little")
             tile, hf, vf, bank = e & 0x3FF, e & 0x400, e & 0x800, (e >> 12) & 0xF
             colors = pal[(bank - 2) * 16 : (bank - 1) * 16] if bank >= 2 else textbox[bank * 16 : (bank + 1) * 16]
-            for y in range(TILE):
-                for x in range(TILE):
-                    ox = tx * TILE + x
-                    if ox >= width:
-                        break
-                    sx = ox + hofs
-                    gx = TILE - 1 - sx % TILE if hf else sx % TILE
-                    gy = TILE - 1 - y if vf else y
-                    pi = pixel(tile, gx, gy)
-                    px[ox, ty * TILE + y] = colors[pi] if pi else (0, 0, 0)
+            for x in range(TILE):
+                ox = tx * TILE + x
+                if ox >= width:
+                    break
+                sx = ox + hofs
+                gx = TILE - 1 - sx % TILE if hf else sx % TILE
+                gy = TILE - 1 - py if vf else py
+                pi = pixel(tile, gx, gy)
+                px[ox, oy] = colors[pi] if pi else (0, 0, 0)
     del sheet
     return out
 
@@ -432,13 +443,15 @@ def main():
         want = (ASSETS / "battle_terrain" / f"{name}.bin").read_bytes()
         meta = index[name]
         width = meta["width"]
-        if width != ASSET_W or meta["height"] != SCREEN_H:
-            diffs.append(f"{name}: index.json says {width}x{meta['height']}, want {ASSET_W}x{SCREEN_H}")
-        # The whole asset, margin included: column c is map column c - 16
-        # (wrapping through the map's screen blocks).
-        img = compose(ref, gfx_dir, pal_rel, hofs=-ASSET_MARGIN, width=width)
+        if width != ASSET_W or meta["height"] != ASSET_H:
+            diffs.append(f"{name}: index.json says {width}x{meta['height']}, want {ASSET_W}x{ASSET_H}")
+        # The whole asset, both margins included: column c is map column c - 16
+        # (wrapping through the map's screen blocks) and row r is map row
+        # r - ASSET_VMARGIN (wrapping at the map's own 32-tile height).
+        img = compose(ref, gfx_dir, pal_rel, hofs=-ASSET_MARGIN, width=width,
+                      vofs=-ASSET_VMARGIN, height=meta["height"])
         got = bytearray()
-        for y in range(SCREEN_H):
+        for y in range(meta["height"]):
             for x in range(width):
                 r, g, b = img.getpixel((x, y))
                 got += bytes((r, g, b, 255))

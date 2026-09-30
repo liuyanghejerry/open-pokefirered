@@ -8486,12 +8486,14 @@ impl DoubleBattle {
     fn draw_field(&self, fb: &mut FrameBuffer) {
         let terrain = firered_data::BattleTerrain::from_id(self.terrain);
         if let Some(img) = terrain.image() {
-            // The asset's margin (M881): the view starts `margin` pixels in,
-            // the same way `battle.rs`'s `blit_bg` reads it.
+            // The asset's margins (M881 sideways, M1034 vertically): the view
+            // starts `margin` pixels in and `vmargin` rows down, the same way
+            // `battle.rs`'s `blit_bg` reads them.
             let margin = img.margin();
+            let vmargin = img.vmargin();
             for y in 0..img.height.min(SCREEN_H as usize) {
                 for x in 0..SCREEN_W as usize {
-                    let i = (y * img.width + margin + x) * 4;
+                    let i = ((vmargin + y) * img.width + margin + x) * 4;
                     if img.pixels[i + 3] == 0 {
                         continue;
                     }
@@ -9176,10 +9178,8 @@ mod tests325 {
             [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
         };
         let t = |x: i32, y: i32| {
-            let o = ((y as usize).min(terrain.height - 1) * terrain.width
-                + (x as usize).min(terrain.width - 1))
-                * 4;
-            [terrain.pixels[o], terrain.pixels[o + 1], terrain.pixels[o + 2]]
+            let p = terrain.view_pixel(x as usize, y as usize);
+            [p[0], p[1], p[2]]
         };
         let drawn_in = |x0: i32, y0: i32, w: i32, h: i32| {
             let mut n = 0;
@@ -9677,13 +9677,9 @@ mod tests325 {
             .flat_map(|y| (bx as i32 - 6..bx as i32 + 6).map(move |x| (x, y)))
             .filter(|(x, y)| {
                 let (tx, ty) = ((*x).max(0) as usize, (*y).max(0) as usize);
-                let ti = ((ty.min(terrain.height - 1) * terrain.width
-                    + tx.min(terrain.width - 1))
-                    * 4) as usize;
                 let o = ((ty * SCREEN_W as usize + tx) * 4) as usize;
-                fb.data[o] != terrain.pixels[ti]
-                    || fb.data[o + 1] != terrain.pixels[ti + 1]
-                    || fb.data[o + 2] != terrain.pixels[ti + 2]
+                let tp = terrain.view_pixel(tx, ty);
+                fb.data[o] != tp[0] || fb.data[o + 1] != tp[1] || fb.data[o + 2] != tp[2]
             })
             .count();
         assert!(ball_px > 20, "a ball is in the air ({ball_px} px)");
