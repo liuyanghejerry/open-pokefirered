@@ -250,19 +250,23 @@ def read_monprobe(path):
 
     再往后的 `d4 d5 d6 d7`（M1032）是 `struct Sprite` 里那份 `s16 data[8]` 的
     第二半（+0x36…+0x3C），`AnimSlidingKick` 的正弦三兄弟就在这里：
-    `data[5]` 是幅度、`data[6]` 是相位步进、`data[7]` 是运行的相位。"""
+    `data[5]` 是幅度、`data[6]` 是相位步进、`data[7]` 是运行的相位。
+
+    最后两列 `subpriority` / `oamPriority`（M1040）是 `SortSprites` 排序用的那两个
+    键（`gSpritePriorities[i] = subpriority | (oam.priority << 8)`），老 TSV 没有
+    这两列，所以按实际列数收。"""
     import collections
     rows = collections.defaultdict(lambda: collections.defaultdict(dict))
     cols = ("frame base slot x y x2 y2 inuse invisible animCmdIndex "
             "d0 d1 d2 d3 anims affine matrixNum pa pb pc pd "
-            "d4 d5 d6 d7").split()
+            "d4 d5 d6 d7 subpriority oamPriority").split()
     for line in Path(path).read_text().splitlines():
         if not line or line.startswith("#"):
             continue
         vals = line.split("\t")
         head = ([int(vals[0])] + [int(vals[1], 16)]
                 + [int(v) for v in vals[2:14]] + [int(vals[14], 16)])
-        tail = [int(v) for v in vals[15:25]] if len(vals) > 15 else []
+        tail = [int(v) for v in vals[15:len(cols)]] if len(vals) > 15 else []
         rec = dict(zip(cols, head + tail))
         rows[f"{rec['base']:08X}"][rec["frame"]][rec["slot"]] = rec
     return rows

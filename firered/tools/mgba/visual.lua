@@ -626,13 +626,16 @@ end
 -- with the shake; the other one is noise, and both are written out so the
 -- choice is evidence and not a guess.
 --
--- Row: `frame base slot x y x2 y2 inuse invisible animCmdIndex d0 d1 d2 d3 d4
--- d5 d6 d7 anims affine matrixNum pa pb pc pd` (`base` is the literal address,
--- so one file can carry both; `anims` is the sprite's animation-pointer field,
--- which is a ROM address for the array that really is `gSprites` and noise for
--- the other one).
+-- Row: `frame base slot x y x2 y2 inuse invisible animCmdIndex d0 d1 d2 d3
+-- anims affine matrixNum pa pb pc pd d4 d5 d6 d7 subpriority oamPriority`
+-- (`base` is the literal address, so one file can carry both; `anims` is the
+-- sprite's animation-pointer field, which is a ROM address for the array that
+-- really is `gSprites` and noise for the other one).  The last two columns are
+-- the keys `SortSprites` ranks by (M1040): `subpriority` (+0x43) and
+-- `oam.priority` (bits 10..11 of the halfword at +0x04).
 --
--- The last six columns are the sprite's own OAM rotate/scale state (M1029):
+-- The `affine` + `matrixNum` + `pa`..`pd` six columns are the sprite's own
+-- OAM rotate/scale state (M1029):
 -- `affine` is `oam.affineMode` (+0x00 bits 8..9 — 3 is `ST_OAM_AFFINE_DOUBLE`,
 -- which is what `PrepareBattlerSpriteForRotScale` sets on a battler) and
 -- `matrixNum` (+0x00 bits 25..29) the matrix the BIOS wrote for it, then that
@@ -668,14 +671,18 @@ local function monprobe_emit(f, frame, base)
       end
       f:write(string.format(
         "%d\t%08X\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%08X" ..
-        "\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
+        "\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
         frame, base, slot, s16(read16(s + 0x20)), s16(read16(s + 0x22)),
         s16(read16(s + 0x24)), s16(read16(s + 0x26)), flags & 1,
         (flags >> 2) & 1, read8(s + 0x2B), s16(read16(s + 0x2E)),
         s16(read16(s + 0x30)), s16(read16(s + 0x32)), s16(read16(s + 0x34)),
         read32(s + 0x08), affine, mnum, pa, pb, pc, pd,
         s16(read16(s + 0x36)), s16(read16(s + 0x38)), s16(read16(s + 0x3A)),
-        s16(read16(s + 0x3C))))
+        s16(read16(s + 0x3C)),
+        -- M1040: the two fields `SortSprites` ranks the object layer by —
+        -- `subpriority` (+0x43) and `oam.priority` (bits 10..11 of the OAM's
+        -- own tile/priority halfword at +0x04).
+        read8(s + 0x43), (read16(s + 0x04) >> 10) & 3))
     end
   end
 end
@@ -691,7 +698,8 @@ local function monsprites(count_spec, path)
     h = assert(io.open(path, "w"))
     h:write("# frame\tbase\tslot\tx\ty\tx2\ty2\tinuse\tinvisible" ..
             "\tanimCmdIndex\td0\td1\td2\td3\tanims" ..
-            "\taffine\tmatrixNum\tpa\tpb\tpc\tpd\td4\td5\td6\td7\n")
+            "\taffine\tmatrixNum\tpa\tpb\tpc\tpd\td4\td5\td6\td7" ..
+            "\tsubpriority\toamPriority\n")
     monsprites_files[path] = h
   end
   local n = 0

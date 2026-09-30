@@ -68,6 +68,49 @@ use firered_data::move_anims::{AnimCmd, MoveAnimsDb};
 pub const ANIM_ATTACKER: i32 = 0;
 pub const ANIM_TARGET: i32 = 1;
 const ARG_RET_ID: usize = 7;
+
+/// `ANIMSPRITE_IS_TARGET` (include/constants/battle_anim.h:404): the top bit
+/// of a `createsprite`'s flags byte, set by the macro when the script names
+/// `ANIM_TARGET` (`asm/macros/battle_anim_script.inc:13-21`).
+pub const ANIMSPRITE_IS_TARGET: i32 = 1 << 7;
+/// The two battler pictures' `subpriority`, `GetBattlerSpriteSubpriority`
+/// (src/battle_anim_mons.c:1908-1922) for a single battle: B_POSITION_PLAYER_LEFT
+/// reads 30 and B_POSITION_OPPONENT_LEFT 40, and
+/// `InitPrioritiesForVisibleBattlers` (:1894-1906) hands both `oam.priority = 2`.
+/// The M1040 probe reads exactly that off the ROM's `gSprites` for both
+/// pictures (docs/regression-m1040 §1).
+pub const PLAYER_PIC_SUBPRIORITY: i32 = 30;
+pub const FOE_PIC_SUBPRIORITY: i32 = 40;
+/// The OAM priority those two pictures carry (`InitPrioritiesForVisibleBattlers`),
+/// and the one every animation template with graphics does
+/// (`src/data/battle_anim.h`: 72 of 72 `.priority = 2`).
+pub const ANIM_OAM_PRIORITY: i32 = 2;
+/// The two pictures' whole `SortSprites` key (`src/sprite.c:363-372`):
+/// `subpriority | (oam.priority << 8)`, smaller being nearer the front.
+pub const PLAYER_PIC_RANK: i32 = PLAYER_PIC_SUBPRIORITY | (ANIM_OAM_PRIORITY << 8);
+pub const FOE_PIC_RANK: i32 = FOE_PIC_SUBPRIORITY | (ANIM_OAM_PRIORITY << 8);
+
+/// `Cmd_createsprite`'s subpriority, battle_anim.c:372-393.
+///
+/// `offset` is the script's `subpriority_offset` operand (bits 0-6 of the flags
+/// byte), `target` is whether it named `ANIM_TARGET` (bit 7).  The delta's sign
+/// rides bit 6 of the operand: `0..63` means `-v` and `64..127` means `v - 64`,
+/// so `createsprite …, ANIM_TARGET, 2` lands two ranks *in front of* the target's
+/// picture (38) while `…, ANIM_TARGET, 66` lands two behind it (42).  The result
+/// is clamped at 3 (`if (subpriority < 3) subpriority = 3;`).
+pub fn createsprite_subpriority(offset: i32, target: bool, attacker_sub: i32, target_sub: i32) -> i32 {
+    let byte = (offset & 0x7F) | if target { ANIMSPRITE_IS_TARGET } else { 0 };
+    let mut arg_var = byte;
+    let base = if arg_var & ANIMSPRITE_IS_TARGET != 0 {
+        arg_var ^= ANIMSPRITE_IS_TARGET;
+        target_sub
+    } else {
+        attacker_sub
+    };
+    let delta = if arg_var >= 64 { arg_var - 64 } else { -arg_var };
+    (base + delta).max(3)
+}
+
 /// `DOUBLE_CRY_ROAR` / `DOUBLE_CRY_GROWL` (include/constants/sound.h:34-35):
 /// `SoundTask_PlayDoubleCry`'s second argument picks the mode pair.
 const DOUBLE_CRY_ROAR: i32 = 2;
@@ -415,6 +458,14 @@ pub struct AnimSprite {
     pub variant: usize,
     /// `sprite->hFlip` / `vFlip` the *sprite* carries on top of its frame's.
     pub flip: (bool, bool),
+    /// `sprite->subpriority`: where the sprite sits in the OAM order the
+    /// battler pictures are ranked in too — `Cmd_createsprite`'s flags byte
+    /// ([`createsprite_subpriority`]) or the constant a spawning callback hands
+    /// `CreateSpriteAndAnimate`.  Smaller is nearer the front (M1040).
+    pub subpriority: i32,
+    /// `sprite->oam.priority` — the other half of `SortSprites`' key
+    /// (`src/sprite.c:363-372`).
+    pub oam_priority: i32,
     pub age: u32,
     /// Destroy-decision state machine (decomp sprite callback port).
     machine: SpriteMachine,
@@ -432,6 +483,44 @@ pub struct AnimSprite {
     /// `CreateSpriteAndAnimate` never does — `AnimWishStar_Step`'s mini
     /// twinkling stars — so `waitforvisualfinish`/`end` cannot see them.
     counted: bool,
+}
+
+impl AnimSprite {
+    /// This sprite's `SortSprites` key (`src/sprite.c:363-372`) — smaller is
+    /// nearer the front, the two battler pictures sitting at
+    /// [`PLAYER_PIC_RANK`] / [`FOE_PIC_RANK`] in the same order.
+    pub fn rank(&self) -> i32 {
+        (self.subpriority & 0xFF) | ((self.oam_priority & 0xFF) << 8)
+    }
+}
+
+/// Which stretch of the animation layer's rank order a sprite belongs to
+/// (M1040).  The ROM has one ordered list; the port's painter needs the two
+/// battler pictures as split points, so a sprite's side of each picture *is*
+/// its band.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum AnimBand {
+    /// Ranked behind the foe's front picture and the player's back one.
+    BehindBoth,
+    /// Between them — in front of the foe, behind the player.
+    Between,
+    /// In front of both.
+    InFront,
+}
+
+impl AnimBand {
+    /// The band a rank falls in, against the two pictures' ranks.  A sprite
+    /// whose rank *equals* a picture's takes the band after it (so a tie keeps
+    /// the port's old "sprites over the picture they share a rank with").
+    pub fn of(rank: i32) -> AnimBand {
+        if rank > FOE_PIC_RANK {
+            AnimBand::BehindBoth
+        } else if rank > PLAYER_PIC_RANK {
+            AnimBand::Between
+        } else {
+            AnimBand::InFront
+        }
+    }
 }
 
 /// One entry of the spawn log the lifetime audit reads (M571): what was
@@ -810,6 +899,12 @@ struct AnimCtx<'a> {
     /// the tilt to whoever reads it next.
     sprite_rot: &'a mut [Option<i32>; 2],
     spawned: &'a mut Vec<AnimSprite>,
+    /// The rank of the sprite whose callback is running (`sprite->subpriority`)
+    /// — the value `AnimWishStar_Step` reads to make its starlets at
+    /// `sprite->subpriority + 1` (battle_anim_effects_3.c:2103-2107).  The
+    /// tick loop writes it before every sprite's callback; a *task* machine
+    /// (which owns no sprite) sees whatever the last one left.
+    sprite_subpriority: i32,
     /// Sprites a task is waiting on (the decomp's per-task counters):
     /// `AnimEruptionLaunchRock` and `AnimVoltTackleBolt` decrement it as they
     /// go (decomp `gTasks[..].data[idx]--`).  One such task runs at a time.
@@ -1930,7 +2025,8 @@ impl SpriteMachine {
                     // CreateSpriteAndAnimate(&gMiniTwinklingStarSpriteTemplate,
                     // x + x2, y + y2, subpriority + 1) — the starlet is drawn
                     // from the same anchor as this sprite, so its own
-                    // placement is this one's plus the drift.
+                    // placement is this one's plus the drift, and its rank is
+                    // one behind the parent's (battle_anim_effects_3.c:2103-2107).
                     let rand = ctx.random() & 3;
                     let mut y_jitter = ctx.random() & 7;
                     if y_jitter > 3 {
@@ -1948,6 +2044,8 @@ impl SpriteMachine {
                         // drew the first of the sheet's two 8x8 bottom tiles.
                         variant: usize::from(rand != 0),
                         flip: (false, false),
+                        subpriority: ctx.sprite_subpriority + 1,
+                        oam_priority: ANIM_OAM_PRIORITY,
                         age: 0,
                         machine: SpriteMachine::MiniStar {
                             age: 0,
@@ -2703,6 +2801,10 @@ fn spawn_eruption_rocks(ctx: &mut AnimCtx, attacker_is_player: bool) {
             tag: 0,
             variant: 0,
             flip: (false, false),
+            // `CreateSprite(&gEruptionLaunchRockSpriteTemplate, x, y, 2)`
+            // (battle_anim_fire.c:891).
+            subpriority: 2,
+            oam_priority: ANIM_OAM_PRIORITY,
             age: 0,
             machine: SpriteMachine::EruptionRock(rock),
             default_lifetime: false,
@@ -2740,6 +2842,10 @@ fn create_volt_tackle_bolt(
         tag: 0,
         variant: 0,
         flip: (false, false),
+        // `CreateSprite(&gVoltTackleBoltSpriteTemplate, …, 35)`
+        // (battle_anim_electric.c:1057).
+        subpriority: 35,
+        oam_priority: ANIM_OAM_PRIORITY,
         age: 0,
         machine: SpriteMachine::VoltBolt { left: 13 },
         default_lifetime: false,
@@ -4279,6 +4385,22 @@ impl<'a> MoveAnim<'a> {
         &self.sprites
     }
 
+    /// The sprites of one [`AnimBand`], in the order the port has to *paint*
+    /// them: the ROM's `gSpriteOrder` (front to back, `SortSprites`) walked the
+    /// other way, so the largest rank comes first (M1040).
+    ///
+    /// Ties in the rank keep the creation order the list already has — the
+    /// ROM's own tie-break is the previous frame's order (M1004 §1.3).
+    pub fn sprites_in_band(&self, band: AnimBand) -> Vec<&AnimSprite> {
+        let mut out: Vec<&AnimSprite> = self
+            .sprites
+            .iter()
+            .filter(|sp| AnimBand::of(sp.rank()) == band)
+            .collect();
+        out.sort_by_key(|sp| std::cmp::Reverse(sp.rank()));
+        out
+    }
+
     /// `gAnimVisualTaskCount`'s sprite half: whether any sprite on screen is
     /// one `Cmd_createsprite` made.  A sprite a *callback* made with
     /// `CreateSpriteAndAnimate` — `AnimWishStar_Step`'s mini twinkling stars —
@@ -4501,6 +4623,7 @@ impl<'a> MoveAnim<'a> {
                 sprite_rot: &mut sprite_rot,
                 spawned: &mut spawned,
                 awaited: &mut awaited,
+                sprite_subpriority: 0,
                 attacker_slot,
                 target_slot,
                 rng: &mut rng,
@@ -4511,6 +4634,7 @@ impl<'a> MoveAnim<'a> {
                 // of the previous frame (`AnimateSprites` calls them in that
                 // order, src/sprite.c:304-318).
                 let affine_ended = s.affine.as_ref().is_some_and(|a| a.ended);
+                ctx.sprite_subpriority = s.subpriority;
                 let alive = s.machine.step(&mut ctx, affine_ended);
                 if alive {
                     // `AnimateSprites` runs the sprite's callback and then
@@ -5018,6 +5142,22 @@ impl<'a> MoveAnim<'a> {
         } else {
             ANIM_ATTACKER
         };
+        // The rank this sprite takes in the OAM order (M1040): the flags byte
+        // the macro builds is `ANIMSPRITE_IS_TARGET | (offset & 0x7F)`, and
+        // `Cmd_createsprite` reads the base picture off *that* bit — not off
+        // the operand's own bit 6, which is the delta's sign (battle_anim.c:
+        // 372-393).
+        let (attacker_pic, target_pic) = if self.attacker_is_player {
+            (PLAYER_PIC_SUBPRIORITY, FOE_PIC_SUBPRIORITY)
+        } else {
+            (FOE_PIC_SUBPRIORITY, PLAYER_PIC_SUBPRIORITY)
+        };
+        let subpriority = createsprite_subpriority(
+            cmd.arg(2),
+            side == ANIM_TARGET,
+            attacker_pic,
+            target_pic,
+        );
         let argv: Vec<i32> = cmd.args()[3..].iter().map(|o| o.num()).collect();
         let kind = sprite_kind(&template);
         // AnimHitSplatBasic & friends: args[2] selects the anchor (0 =
@@ -5175,6 +5315,8 @@ impl<'a> MoveAnim<'a> {
             tag: self.cur_tag,
             variant: self.last_sprite_variant,
             flip: self.last_sprite_flip,
+            subpriority,
+            oam_priority: ANIM_OAM_PRIORITY,
             age: 0,
             machine,
             default_lifetime,

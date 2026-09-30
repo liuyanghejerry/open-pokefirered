@@ -20,6 +20,8 @@ use dotzuki_engine::overworld::types::Direction;
 use dotzuki_engine::render::{FrameBuffer, Rgba};
 use dotzuki_renderer::input::{GbButton, InputState};
 
+use crate::move_anim::AnimBand;
+
 const SCREEN_W: i32 = 240;
 const SCREEN_H: i32 = 160;
 
@@ -16448,6 +16450,11 @@ for is_player in [true, false] {
                 }
             }
         }
+        // Animation sprites the ROM ranks behind the foe's picture — the
+        // shadow above keeps its own 200/priority-3 rank, the farthest of all.
+        if let Some(ma) = self.move_anim.as_ref() {
+            draw_anim_sprite_band(fb, ma, !ma.enemy_is_attacker(), AnimBand::BehindBoth);
+        }
         if foe_hidden {
             // nothing: the script hid the foe's sprite
         } else if let Some(pic) = portrait {
@@ -16600,6 +16607,11 @@ for is_player in [true, false] {
                 self.player_shiny = firered_data::battle_bg::tint_shiny(&self.player.species, base)
                     .map(|px| (self.player.species.clone(), px));
             }
+        }
+        // …and the ones between the two pictures, drawn once the foe's is down
+        // (M1040).
+        if let Some(ma) = self.move_anim.as_ref() {
+            draw_anim_sprite_band(fb, ma, !ma.enemy_is_attacker(), AnimBand::Between);
         }
         // The player's side shows the trainer back picture until the send-out
         // replaces it with the mon's back sprite (PlayerHandleDrawTrainerPic:
@@ -16871,10 +16883,34 @@ for is_player in [true, false] {
         // the ROM's animation sheets (M367), keyed by the sprite template.
         // Templates without a sheet (tag-0 utility sprites) fall back to
         // the mote; mon-move sprites render as battler displacement.
-        if let Some(ma) = &self.move_anim {
-            let attacker_is_player = !ma.enemy_is_attacker();
+        //
+        // The layer is painted in three bands around the two battler pictures
+        // (M1040): the ROM's `SortSprites` ranks the pictures and these
+        // sprites in *one* list, so a `createsprite …, 66` sprite (two ranks
+        // behind the picture it names) has to come out from behind it.
+        if let Some(ma) = self.move_anim.as_ref() {
+            draw_anim_sprite_band(fb, ma, !ma.enemy_is_attacker(), AnimBand::InFront);
+        }
+
+        /// Paint one band of the animation layer, farthest sprite first.
+        ///
+        /// `SortSprites` (src/sprite.c:368-437) is a stable ascending sort of
+        /// `gSprites` by `subpriority | (oam.priority << 8)` (:363-372) whose
+        /// head takes OAM entry 0 — the entry the hardware draws *in front*.
+        /// The port paints, so `MoveAnim::sprites_in_band` hands this the band
+        /// the other way (largest rank first); a "band" is one stretch of that
+        /// order with no battler picture inside, so `draw` paints
+        /// `BehindBoth` before the foe's picture, `Between` between the two and
+        /// `InFront` after the player's.  A nested fn because the body needs
+        /// this function's `fb` and no `self`.
+        fn draw_anim_sprite_band(
+            fb: &mut FrameBuffer,
+            ma: &crate::move_anim::MoveAnim,
+            attacker_is_player: bool,
+            band: AnimBand,
+        ) {
             let gfx = firered_data::move_anim_gfx::MoveAnimGfx::shared();
-            for sp in ma.sprites() {
+            for sp in ma.sprites_in_band(band) {
                 // `sprite->invisible` sprites (AnimStringWrap_Step's blink) are
                 // in `gSprites` but not on screen.
                 if crate::move_anim::MoveAnim::sprite_hidden(sp) {
@@ -36179,6 +36215,179 @@ mod tests {
             unshifted_only * 10 < can_tell,
             "…and not the rows it started on ({unshifted_only}/{can_tell})"
         );
+    }
+
+    /// M1040: `Cmd_createsprite`'s subpriority puts an animation sprite in the
+    /// *same* OAM order as the two battler pictures, so ROCK TOMB's third rock
+    /// — the one call in that script that names `ANIM_TARGET, 66`, two ranks
+    /// *behind* the target's picture, 42 against the foe's 40 — has to come out
+    /// from behind the foe's art.
+    ///
+    /// The numbers are the ROM's own (`gSprites` read off the running battle,
+    /// docs/regression-m1040 §1): the four rocks 38/38/**42**/38, the player's
+    /// back picture 30, the foe's front picture 40, all `oam.priority` 2.  The
+    /// assertion is the pixel half: over every pixel the third rock's own sheet
+    /// is opaque at *and* the foe's front sheet is opaque at (and no other
+    /// animation sprite's texel is), the screen shows the foe's texel — the
+    /// rock loses the whole overlap, not part of it.
+    #[test]
+    fn a_sprite_ranked_behind_the_foes_picture_is_covered_by_it() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 12, &["ROCK_TOMB"])];
+        let mut b = Battle::new(&d, party, "SQUIRTLE", 5, 3);
+        b.phase = BattlePhase::Menu;
+        b.sendout_t = None;
+        assert!(b.start_move_anim("ROCK_TOMB", true, None), "the script exists");
+        let fb = || {
+            FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0))
+        };
+        let gfx = firered_data::move_anim_gfx::MoveAnimGfx::shared();
+        let art = firered_data::icons::IconDb::shared()
+            .front_for(&b.enemy.species, b.enemy.personality)
+            .expect("SQUIRTLE has a front sheet");
+        let (fx, fy) = firered_data::battle_bg::enemy_pic_origin(&b.enemy.species);
+        let mut idle = InputState::new();
+        let mut frame = fb();
+        // Where the renderer puts a sprite: the anchor the createsprite side
+        // picks (M583's `anchor_player`), plus the sprite's own x/y and x2/y2.
+        let pos = |ma: &crate::move_anim::MoveAnim, sp: &crate::move_anim::AnimSprite| {
+            let side = sp.anchor_override.unwrap_or(sp.side);
+            let anchor_player = (side == crate::move_anim::ANIM_TARGET) != !ma.enemy_is_attacker();
+            let a = if anchor_player {
+                crate::move_anim::ANIM_ATTACKER
+            } else {
+                crate::move_anim::ANIM_TARGET
+            };
+            let (ox, oy) = crate::move_anim::MoveAnim::offset(sp);
+            (
+                ma.anchor(a).coord_x() + sp.x as i32 + ox,
+                ma.pic_offset_y_side(a) + sp.y as i32 + oy,
+            )
+        };
+        // Tick to the frame the third rock is *down* on: its parabola starts 58
+        // px above the target and lands on the tenth beat.
+        for _ in 0..200 {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+            b.draw(&mut frame);
+            let ready = {
+                let ma = b.move_anim.as_ref().expect("the script is running");
+                match ma
+                    .sprites()
+                    .iter()
+                    .find(|sp| sp.rank() == crate::move_anim::FOE_PIC_RANK + 2)
+                {
+                    Some(sp) => crate::move_anim::MoveAnim::offset(sp).1 >= -6,
+                    None => false,
+                }
+            };
+            if ready {
+                break;
+            }
+        }
+        let ma = b.move_anim.as_ref().unwrap();
+        let (i_rock, rock3) = ma
+            .sprites()
+            .iter()
+            .enumerate()
+            .find(|(_, sp)| sp.rank() == crate::move_anim::FOE_PIC_RANK + 2)
+            .expect("the third rock is up");
+        // The script's own operand: `ANIM_TARGET, 66` — bit 7 (the target
+        // picture) set, and 66 >= 64 so the delta is `66 - 64 = +2`.
+        assert_eq!(rock3.side, crate::move_anim::ANIM_TARGET, "the script's `66`");
+        assert_eq!(rock3.subpriority, 42, "the foe's 40 plus two");
+        assert_eq!(
+            crate::move_anim::AnimBand::of(rock3.rank()),
+            crate::move_anim::AnimBand::BehindBoth,
+            "…which is behind the foe's picture"
+        );
+        assert!(
+            ma.sprites()
+                .iter()
+                .filter(|sp| sp.rank() == crate::move_anim::FOE_PIC_RANK - 2)
+                .count()
+                >= 1,
+            "the script's plain `2` rocks are in front of it"
+        );
+        // The third rock's own blit on a scratch frame, in a colour no sheet
+        // uses: that mask is what the battle frame has to answer for.
+        const SCRATCH: Rgba = Rgba::rgb(1, 254, 3);
+        let scratch = || {
+            FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), SCRATCH)
+        };
+        let (rx, ry) = pos(ma, rock3);
+        let mut alone = scratch();
+        assert!(
+            crate::battle::draw_anim_sprite_blended(&mut alone, gfx, rock3, rx, ry, None),
+            "the rock has a sheet"
+        );
+        // Every *other* sprite of the layer, so a pixel another one stands on
+        // (the two rocks that rank 550, four ranks in front of this one, land
+        // in the same box) is not blamed on the ranking under test.
+        let mut others = scratch();
+        for (i, sp) in ma.sprites().iter().enumerate() {
+            if i == i_rock {
+                continue;
+            }
+            let (x, y) = pos(ma, sp);
+            crate::battle::draw_anim_sprite_blended(&mut others, gfx, sp, x, y, None);
+        }
+        let mut overlap = 0usize;
+        let mut foe_wins = 0usize;
+        let mut rock_wins = 0usize;
+        for ay in 0..64i32 {
+            for ax in 0..64i32 {
+                let i = ((ay * 64 + ax) * 4) as usize;
+                if art[i + 3] == 0 {
+                    continue;
+                }
+                let (sx, sy) = (fx + ax, fy + ay);
+                if !(0..SCREEN_W).contains(&sx) || !(0..SCREEN_H).contains(&sy) {
+                    continue;
+                }
+                let o = ((sy * SCREEN_W + sx) * 4) as usize;
+                if alone.data[o..o + 3] == [1, 254, 3] {
+                    continue; // the rock's sheet has no texel here
+                }
+                if others.data[o..o + 3] != [1, 254, 3] {
+                    continue; // another sprite stands here, not the foe
+                }
+                overlap += 1;
+                if frame.data[o..o + 3] == art[i..i + 3] {
+                    foe_wins += 1;
+                } else if frame.data[o..o + 3] == alone.data[o..o + 3] {
+                    rock_wins += 1;
+                }
+            }
+        }
+        // 313 of the rock's texels sit on the foe's art on this frame (the
+        // other three rocks' own texels are excluded above).
+        assert!(
+            overlap > 250,
+            "the rock and the foe's art really overlap ({overlap} px)"
+        );
+        assert_eq!(
+            foe_wins, overlap,
+            "the foe's picture covers every overlapping rock texel \
+             ({foe_wins}/{overlap}, rock wins {rock_wins})"
+        );
+        // …and the rock is really on the screen: its texels outside the foe's
+        // art are still its own.
+        let mut visible = 0usize;
+        for y in 0..SCREEN_H as usize {
+            for x in 0..SCREEN_W as usize {
+                let o = (y * SCREEN_W as usize + x) * 4;
+                if alone.data[o..o + 3] == [1, 254, 3] {
+                    continue;
+                }
+                if frame.data[o..o + 3] == alone.data[o..o + 3] {
+                    visible += 1;
+                }
+            }
+        }
+        assert!(visible > 0, "the rock is up ({visible} px of its own)");
     }
 
     /// M881: `AnimTask_HorizontalShake`'s battler mode writes *both* battlers'
