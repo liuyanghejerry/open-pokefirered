@@ -472,9 +472,10 @@ python3 scripts/verify_battle_art.py /path/to/pokefirered
 ```
 
 - **独立性**：不复用 `convert.py` 的合成代码（它填的是扁平 RGBA 缓冲），
-  而是**用 PIL 图像路径重新合成** 20 张 272×160 战斗背景（240 px 视图 +
-  M881 的左右各 16 px 余量，`index.json` 的 `width` 一并核对；tilemap 32×32 +
-  8 图块宽 4bpp 片 + 48 色 JASC-PAL + textbox 双 bank），逐字节比对；
+  而是**用 PIL 图像路径重新合成** 20 张 272×168 战斗背景（240×160 视图 +
+  M881 的左右各 16 px 与 M1034 的上下各 4 px 余量，`index.json` 的
+  `width`/`height` 一并核对；tilemap 32×32 + 8 图块宽 4bpp 片 + 48 色
+  JASC-PAL + textbox 双 bank，纵向按地图的 32 tile 高回绕），逐字节比对；
   训练家立绘则从 `src/data/graphics/trainers.h` 的 INCBIN 路径、
   `front_pic_tables.h` 的 `TRAINER_SPRITE` 映射与 `trainers.h` 的
   `.trainerPic` 三处独立重解析，逐像素比对 RGBA（含 index 0 透明），并交叉

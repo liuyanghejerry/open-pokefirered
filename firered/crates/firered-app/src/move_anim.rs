@@ -2957,8 +2957,8 @@ impl HorizontalShake {
 ///
 /// * `X` alternates between `+xOffset` (where the init left it) and
 ///   `-xOffset`;
-/// * `Y` alternates between `+yOffset` and `0` — it starts *at* `+yOffset`, so
-///   the terrain can only ever be pushed *down* from where it was;
+/// * `Y` goes to `-yOffset` on the opening toggle and *stays* there until the
+///   task dies — the ROM's own comparison cannot clear it (see `step`);
 /// * the toggle that takes `numShakes` to zero puts both back to 0 and destroys
 ///   the task, so the screen is back where the move found it.
 ///
@@ -2967,12 +2967,11 @@ impl HorizontalShake {
 /// pass" pair `AnimTask_ShakeMon` gets): the first only walks `tTimer` down
 /// from `shakeDelay`, the second is the opening toggle.
 ///
-/// The vertical half has no renderer: the port's terrain assets are 272×160
-/// (horizontal margin only, `assets/battle_terrain/index.json`), so `gBattle_BG3_Y`
-/// would need rows the tilemap conversion dropped — the same "the ROM's `y` has
-/// nowhere to go" gap M1020 §3.1 measured on the battler picture. The number is
-/// kept and pinned by the tests so the vertical shake's phase is at least
-/// readable; [`MoveAnim::terrain_y`] is the probe.
+/// Both registers are on the screen (M1034): `gBattle_BG3_X` through the
+/// terrain asset's horizontal margin (M881) and `gBattle_BG3_Y` through the
+/// vertical one (`assets/battle_terrain/index.json`'s height — four rows of
+/// the map above and below the 240x160 view). [`MoveAnim::terrain_x`] and
+/// [`MoveAnim::terrain_y`] are the numbers `battle.rs`'s field blit reads.
 #[derive(Clone, Copy, Debug)]
 struct ShakeBattleTerrain {
     /// `tXOffset` / `tYOffset`.
@@ -3020,11 +3019,17 @@ impl ShakeBattleTerrain {
         } else {
             self.x_offset
         };
-        self.bg3_y = if self.bg3_y == -self.y_offset {
-            0
-        } else {
-            -self.y_offset
-        };
+        // `gBattle_BG3_Y == -tYOffset` is the ROM's own comparison of a **u16**
+        // global against a negative `int`: the unsigned side promotes and the
+        // two can never be equal for a positive offset, so this branch only
+        // ever takes the `else` and the register holds `-tYOffset` until the
+        // destroying toggle's reset below. That is measured, not theory: the
+        // ROM's own `gBattle_BG3_Y` (0x02022982, found by scanning EWRAM for
+        // the value) sits at 0xFFFE for **four** frames per ROCK_TOMB group
+        // while the task's `tNumShakes` walks 3→2→1 (0x080BA4D1's `data[2]`
+        // in the gate dump) — a middle `0` is never written. `yOffset = 0`
+        // (BLAST_BURN, HYPER_VOICE) is the same value either way.
+        self.bg3_y = -self.y_offset;
         self.timer = self.shake_delay;
         self.num_shakes -= 1;
         if self.num_shakes == 0 {
@@ -3823,13 +3828,12 @@ impl<'a> MoveAnim<'a> {
 
     /// The battle terrain's vertical scroll (`gBattle_BG3_Y`) as
     /// `AnimTask_ShakeBattleTerrain` left it — ROCK_TOMB, BLAST_BURN and
-    /// HYPER_VOICE's half of the shake, which alternates between `+yOffset`
-    /// and 0.  **Nothing renders it yet**: the port's terrain assets are
-    /// 272×160 — a margin on either side and none above or below — so a scroll
-    /// this way would need rows the tilemap conversion dropped.  The number is
-    /// kept (and pinned by
-    /// `anim_task_shake_battle_terrain_toggles_and_restores`) so the vertical
-    /// phase is readable for the follow-up that widens the asset.
+    /// HYPER_VOICE's half of the shake, `-yOffset` on its write frames and 0
+    /// once the task dies (M1027 pinned the numbers; M1034 renders them: the
+    /// terrain assets carry `BATTLE_VMARGIN` rows of the map above and below
+    /// the view, so `battle.rs`'s field blit shows the shifted window).  Like
+    /// [`MoveAnim::terrain_x`] this is the value the draw uses on the frame it
+    /// is written — the BG registers go up the frame they are set.
     pub fn terrain_y(&self) -> i32 {
         let mut y = 0;
         for t in &self.visual_tasks {
@@ -8287,10 +8291,15 @@ mod tests {
             "the script's wait passed the same frame"
         );
 
-        // The vertical half: `[0, 2, 3, 1]` walks the register `2` (where the
-        // init left it) → `-2` → `0` → and the third toggle, which empties
-        // `tNumShakes`, restores it in the same call.  The horizontal register
-        // stays at 0: its offset is 0, so the toggle cannot move it.
+        // The vertical half: `[0, 2, 3, 1]` puts the register on `-2` with its
+        // opening toggle and leaves it there — the ROM's `gBattle_BG3_Y ==
+        // -tYOffset` compares a **u16** against a negative `int` and can never
+        // be true, so the middle `0` the source reads as reachable is not.
+        // M1034 measured the ROM's own register (0x02022982) at 0xFFFE for four
+        // frames per group while `tNumShakes` walked 3→2→1, which is this
+        // sequence: held at -2 until the third toggle resets it.  The
+        // horizontal register stays at 0: its offset is 0, so the toggle cannot
+        // move it.
         let mut ys = vec![a.terrain_y()];
         let mut xs = vec![a.terrain_x()];
         for _ in 0..4 {
@@ -8298,7 +8307,11 @@ mod tests {
             ys.push(a.terrain_y());
             xs.push(a.terrain_x());
         }
-        assert_eq!(ys, vec![-2, -2, 0, 0, 0], "down from where the init put it");
+        assert_eq!(
+            ys,
+            vec![-2, -2, -2, -2, 0],
+            "held at -2 until the destroying toggle restores it"
+        );
         assert_eq!(xs, vec![0; 5], "yOffset-only shakes leave the scroll alone");
         assert!(a.visual_tasks.is_empty());
         assert!(a.is_done(), "and the script's own end rides the last call");

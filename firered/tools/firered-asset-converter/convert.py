@@ -2613,6 +2613,18 @@ BATTLE_SCREEN_H = 160
 # pixels to the left of the view (wrapping through the map's screen blocks).
 BATTLE_MARGIN = 16
 BATTLE_ASSET_W = BATTLE_SCREEN_W + 2 * BATTLE_MARGIN
+# M1034: the same idea vertically, for the *terrain* shake
+# (`AnimTask_ShakeBattleTerrain`, ROCK_TOMB/BLAST_BURN/HYPER_VOICE) which
+# walks `gBattle_BG3_Y` instead. BG3's map is 32 tiles (256 px) tall and the
+# hardware's vertical reference point wraps there, so a *negative* scroll
+# shows the map's own last rows above the view (the register holds -2 as
+# 0xFFFE: the 9-bit point 510, i.e. map row 254) exactly as a positive one
+# shows the rows below it. The largest `yOffset` any script passes is 2
+# (ROCK_TOMB's four `0,2,3,1`; BLAST_BURN and HYPER_VOICE pass 0), so the
+# margin is that plus two rows of slack. `battle.rs`'s `blit_bg` takes it as
+# `(height - 160) / 2`, the mirror of the horizontal margin above.
+BATTLE_VMARGIN = 4
+BATTLE_ASSET_H = BATTLE_SCREEN_H + 2 * BATTLE_VMARGIN
 
 # src/battle_bg.c sBattleTerrainTable: asset name (the BATTLE_TERRAIN_*
 # constant lowercased) -> (tile graphic dir, palette file). Each tile dir holds
@@ -2653,8 +2665,9 @@ def jasc_pal_all(path: Path) -> list[tuple[int, int, int]]:
 
 
 def compose_battle_bg(ref: Path, gfx_dir: str, pal_rel: str,
-                      width: int = BATTLE_SCREEN_W, hofs: int = 0) -> bytes:
-    """One `width` x 160 RGBA screen of a battle background.
+                      width: int = BATTLE_SCREEN_W, hofs: int = 0,
+                      height: int = BATTLE_SCREEN_H, vofs: int = 0) -> bytes:
+    """One `width` x `height` RGBA screen of a battle background.
 
     The 32x32 tilemap picks per 8x8 cell: a tile index into terrain.png, H/V
     flips and a palette bank. Banks 2..4 are the terrain palette
@@ -2668,6 +2681,13 @@ def compose_battle_bg(ref: Path, gfx_dir: str, pal_rel: str,
     `hofs = -BATTLE_MARGIN`: column *c* of the asset is map column `c - 16`, and
     the columns left of the map's origin wrap through its screen blocks (the
     map is 32x32 tiles = one block, or 64x32 = two, `terrain.bin`'s own size).
+
+    `vofs` is the same thing vertically (M1034): the map *row* the output's top
+    edge shows. The map is 32 tiles (256 px) tall — the hardware's own vertical
+    reference point wraps there — so the default asset's `-BATTLE_VMARGIN`
+    starts with the map's *last* rows, exactly the rows a negative
+    `gBattle_BG3_Y` brings into view, and the rows below the view are the map's
+    real rows 160+.
     """
     base = ref / "graphics" / "battle_terrain"
     img = Image.open(base / gfx_dir / "terrain.png")
@@ -2682,8 +2702,12 @@ def compose_battle_bg(ref: Path, gfx_dir: str, pal_rel: str,
         jasc_pal_all(ref / "graphics" / "battle_interface" / "textbox2.pal")
     tilemap = (base / gfx_dir / "terrain.bin").read_bytes()
     blocks = max(1, len(tilemap) // 0x800)
-    out = bytearray(width * BATTLE_SCREEN_H * 4)
-    for ty in range(BATTLE_SCREEN_H // TILE):
+    out = bytearray(width * height * 4)
+    # One output row at a time: `vofs` moves the map row under each of them and
+    # wraps at the map's own height (32 tiles = 256 px), so one output tile row
+    # can straddle two map rows — `-BATTLE_VMARGIN` is not a multiple of 8.
+    for oy in range(height):
+        ty, py = divmod((oy + vofs) % (32 * TILE), TILE)
         for tx in range((width + TILE - 1) // TILE):
             col = (tx * TILE + hofs) // TILE
             blk, c = divmod(col, 32)
@@ -2693,42 +2717,43 @@ def compose_battle_bg(ref: Path, gfx_dir: str, pal_rel: str,
             if idx * 64 + 64 > len(tiles):
                 raise ValueError(f"{gfx_dir}/terrain.bin: tile {idx} out of range")
             colors = pal[(bank - 2) * 16:(bank - 1) * 16] if bank >= 2 else textbox[bank * 16:(bank + 1) * 16]
-            for y in range(TILE):
-                for x in range(TILE):
-                    ox = tx * TILE + x
-                    if ox >= width:
-                        break
-                    sx = ox + hofs
-                    gx = TILE - 1 - sx % TILE if hf else sx % TILE
-                    gy = TILE - 1 - y if vf else y
-                    pi = tiles[idx * 64 + gy * TILE + gx]
-                    # BG palette index 0 is transparent: below the message box
-                    # frame that shows the (black) battle backdrop.
-                    r, g, b = colors[pi] if pi else (0, 0, 0)
-                    o = ((ty * TILE + y) * width + ox) * 4
-                    out[o:o + 4] = bytes((r, g, b, 255))
+            for x in range(TILE):
+                ox = tx * TILE + x
+                if ox >= width:
+                    break
+                sx = ox + hofs
+                gx = TILE - 1 - sx % TILE if hf else sx % TILE
+                gy = TILE - 1 - py if vf else py
+                pi = tiles[idx * 64 + gy * TILE + gx]
+                # BG palette index 0 is transparent: below the message box
+                # frame that shows the (black) battle backdrop.
+                r, g, b = colors[pi] if pi else (0, 0, 0)
+                o = (oy * width + ox) * 4
+                out[o:o + 4] = bytes((r, g, b, 255))
     return bytes(out)
 
 
 def extract_battle_terrain(ref: Path, out_root: Path) -> None:
     """Compose every battle background screen -> assets/battle_terrain/.
 
-    One `BATTLE_ASSET_W` x 160 RGBA frame per BATTLE_TERRAIN_* constant — the
-    240-px view the ROM shows with BG3 scrolled to 0,0 plus `BATTLE_MARGIN`
-    pixels of the map's real neighbouring columns on either side (M881) — plus
-    index.json naming the files.
+    One `BATTLE_ASSET_W` x `BATTLE_ASSET_H` RGBA frame per BATTLE_TERRAIN_*
+    constant — the 240x160 view the ROM shows with BG3 scrolled to 0,0 plus
+    `BATTLE_MARGIN` pixels of the map's real neighbouring columns on either side
+    (M881) and `BATTLE_VMARGIN` rows of its real rows above and below it
+    (M1034) — plus index.json naming the files.
     """
     dest = out_root / "battle_terrain"
     dest.mkdir(parents=True, exist_ok=True)
     index = {}
     for name, gfx_dir, pal_rel in BATTLE_TERRAINS:
         dest.joinpath(f"{name}.bin").write_bytes(
-            compose_battle_bg(ref, gfx_dir, pal_rel, BATTLE_ASSET_W, -BATTLE_MARGIN)
+            compose_battle_bg(ref, gfx_dir, pal_rel, BATTLE_ASSET_W, -BATTLE_MARGIN,
+                              BATTLE_ASSET_H, -BATTLE_VMARGIN)
         )
         index[name] = {
             "file": f"{name}.bin",
             "width": BATTLE_ASSET_W,
-            "height": BATTLE_SCREEN_H,
+            "height": BATTLE_ASSET_H,
             "tiles": gfx_dir,
             "palette": pal_rel,
         }

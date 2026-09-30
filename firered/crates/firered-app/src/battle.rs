@@ -16164,14 +16164,22 @@ for is_player in [true, false] {
 
         // The battle terrain is BG3, and `AnimTask_HorizontalShake` scrolls it
         // (`gBattle_BG3_X`, battle_anim_ground.c:604-613) — Earthquake, Fissure
-        // and Magnitude's whole-screen shake (M877). The terrain assets carry a
-        // margin on either side of the 240-px view (index.json's width), so the
-        // shifted window is real map, not a wrap; at scroll 0 the blit is the
-        // view itself, pixel for pixel.
+        // and Magnitude's whole-screen shake (M877) — while
+        // `AnimTask_ShakeBattleTerrain` walks *both* registers (ROCK_TOMB's
+        // four `0,2,3,1` groups: M1027 measured the numbers, this is the half
+        // that renders them). The terrain assets carry a margin on either side
+        // of the 240-px view (index.json's width) and rows above and below it
+        // (its height, M1034), so a shifted window is real map on both axes,
+        // not a wrap; at scroll 0 the blit is the view itself, pixel for pixel.
         let terrain_scroll = self
             .move_anim
             .as_ref()
             .map(|ma| ma.terrain_x())
+            .unwrap_or(0);
+        let terrain_scroll_y = self
+            .move_anim
+            .as_ref()
+            .map(|ma| ma.terrain_y())
             .unwrap_or(0);
         let blit_bg = |fb: &mut FrameBuffer,
                        pixels: &[u8],
@@ -16179,12 +16187,20 @@ for is_player in [true, false] {
                        height: usize,
                        margin: i32,
                        dx: i32,
+                       dy: i32,
                        mix: &dyn Fn(Rgba) -> Rgba| {
             let last = width as i32 - 1;
+            // The vertical margin, the mirror of the caller's horizontal one
+            // (M1034): `(height - 160) / 2` rows of the map sit above and below
+            // the view. An asset with none inside it (the effect backgrounds,
+            // 240x112) keeps `dy`'s shift within its own rows.
+            let vmargin = (height.saturating_sub(SCREEN_H as usize) / 2) as i32;
+            let last_row = height as i32 - 1;
             for y in 0..height.min(SCREEN_H as usize) {
+                let row = (vmargin + y as i32 + dy).clamp(0, last_row) as usize;
                 for x in 0..SCREEN_W as usize {
                     let sx = (margin + x as i32 + dx).clamp(0, last) as usize;
-                    let i = (y * width + sx) * 4;
+                    let i = (row * width + sx) * 4;
                     if pixels[i + 3] == 0 {
                         continue;
                     }
@@ -16197,7 +16213,7 @@ for is_player in [true, false] {
             }
         };
         if let Some(bgimg) = effect_bg.as_ref() {
-            blit_bg(fb, bgimg.pixels, bgimg.width, bgimg.height, 0, 0, &plates_mix);
+            blit_bg(fb, bgimg.pixels, bgimg.width, bgimg.height, 0, 0, 0, &plates_mix);
         } else if let Some(img) = terrain.image() {
             let margin = (img.width as i32 - SCREEN_W) / 2;
             blit_bg(
@@ -16207,6 +16223,7 @@ for is_player in [true, false] {
                 img.height,
                 margin,
                 terrain_scroll,
+                terrain_scroll_y,
                 &field_mix,
             );
         }
@@ -17499,11 +17516,12 @@ for is_player in [true, false] {
             if let Some(img) = terrain.image() {
                 let w = img.width as usize;
                 let margin = img.margin();
+                let vmargin = img.vmargin();
                 let sky_row = 32usize; // the first sky row under the band
                 for y in 0..112usize {
                     for x in 0..SCREEN_W as usize {
                         let src_y = if y < sky_row { y } else { sky_row + (y - sky_row) % 8 };
-                        let i = (src_y * w + margin + x) * 4;
+                        let i = ((vmargin + src_y) * w + margin + x) * 4;
                         fb.set_pixel(
                             x as u32,
                             y as u32,
@@ -36077,6 +36095,90 @@ mod tests {
         // Past the margin the art runs out and the read clamps to the edge.
         assert_eq!(terrain_column(margin, width, 0, -17), 0);
         assert_eq!(terrain_column(margin, width, 239, 17), width - 1);
+    }
+
+    /// M1034: the terrain's **vertical** scroll reaches the screen — the half
+    /// `AnimTask_ShakeBattleTerrain` walks (`gBattle_BG3_Y`) that M1027 pinned
+    /// as a number and nothing rendered. ROCK_TOMB's four `0,2,3,1` groups are
+    /// the fixture; the asset's new rows are what the shake has to show.
+    ///
+    /// The assertion is on the *field's* pixels: the pixels a two-pixel scroll
+    /// can tell apart (the rows differ there), counted against the shifted and
+    /// the unshifted read of the same asset. The ROM's own frames of the same
+    /// beat differ from the port's by 9 994 px, all of them terrain
+    /// (`/tmp/m1027/sweep_after/report.json`: rom 37-40, bbox the whole field).
+    #[test]
+    fn the_terrain_field_rides_the_vertical_scroll() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 12, &["ROCK_TOMB"])];
+        let mut b = Battle::new(&d, party, "SQUIRTLE", 5, 3);
+        b.phase = BattlePhase::Menu;
+        b.sendout_t = None;
+        // The cave screen, whose rows differ row to row (the count below is
+        // large only because the art has structure everywhere).
+        b.terrain = firered_data::BattleTerrain::Cave.id();
+        assert!(b.start_move_anim("ROCK_TOMB", true, None), "the script exists");
+        let img = firered_data::BattleTerrain::from_id(b.terrain).image().unwrap();
+        let (w, margin, vmargin) = (img.width, img.margin(), img.vmargin());
+        // The blit's own read: screen `(x, y)` at scroll `dy`.
+        let at = |x: i32, y: i32, dy: i32| {
+            let row = (vmargin as i32 + y + dy).clamp(0, img.height as i32 - 1) as usize;
+            (row * w + margin + x as usize) * 4
+        };
+        // Tick to the first frame whose vertical register is non-zero (the
+        // task's opening toggle of the `0,2,3,1` group writes `-yOffset`).
+        let fb = || {
+            FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0))
+        };
+        let mut idle = InputState::new();
+        let mut ticked = None;
+        for _ in 0..60 {
+            let mut f = fb();
+            b.draw(&mut f);
+            let y = b.move_anim.as_ref().unwrap().terrain_y();
+            if y != 0 {
+                ticked = Some((f, y));
+                break;
+            }
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
+        let (f, dy) = ticked.expect("the terrain shake reached gBattle_BG3_Y");
+        assert_eq!(dy, -2, "…as the task's own toggle writes it");
+        let mut shifted_only = 0usize;
+        let mut unshifted_only = 0usize;
+        let mut can_tell = 0usize;
+        for y in 0..SCREEN_H as i32 {
+            for x in 0..SCREEN_W as i32 {
+                let a = at(x, y, dy);
+                let u = at(x, y, 0);
+                if img.pixels[a..a + 3] == img.pixels[u..u + 3] {
+                    continue; // this pixel cannot tell the two rows apart
+                }
+                can_tell += 1;
+                let o = (y as usize * SCREEN_W as usize + x as usize) * 4;
+                if f.data[o..o + 3] == img.pixels[a..a + 3] {
+                    shifted_only += 1;
+                } else if f.data[o..o + 3] == img.pixels[u..u + 3] {
+                    unshifted_only += 1;
+                }
+            }
+        }
+        assert!(can_tell > 5_000, "the shift is visible at all ({can_tell} px)");
+        // The chrome (both healthboxes, the mon pictures, the message box)
+        // covers ~10% of those pixels, so the field itself is what has to
+        // account for the rest: 11 878 / 13 199 = 90.0% measured, and the
+        // unshifted read is left with almost nothing.
+        assert!(
+            shifted_only * 5 >= can_tell * 4,
+            "the field shows the shifted rows ({shifted_only}/{can_tell})"
+        );
+        assert!(
+            unshifted_only * 10 < can_tell,
+            "…and not the rows it started on ({unshifted_only}/{can_tell})"
+        );
     }
 
     /// M881: `AnimTask_HorizontalShake`'s battler mode writes *both* battlers'

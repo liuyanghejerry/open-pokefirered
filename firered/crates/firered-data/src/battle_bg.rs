@@ -115,6 +115,10 @@ pub fn battle_terrain_image(name: &str) -> Option<&'static BattleTerrainImage> {
 /// The battle screen's width: the view inside a terrain asset.
 pub const TERRAIN_VIEW_W: usize = 240;
 
+/// The battle screen's height: the view inside a terrain asset. The vertical
+/// margin (M1034) is the mirror of the horizontal one above.
+pub const TERRAIN_VIEW_H: usize = 160;
+
 impl BattleTerrainImage {
     /// The asset's own left margin (M881): the battle *view* — the 240-px
     /// screen the ROM shows at `gBattle_BG3_X = 0` — starts here, and the
@@ -129,10 +133,25 @@ impl BattleTerrainImage {
         self.width.saturating_sub(TERRAIN_VIEW_W) / 2
     }
 
+    /// The asset's own *top* margin (M1034): the 160-px *view* — the rows the
+    /// screen shows with `gBattle_BG3_Y = 0` — starts here, the mirror of
+    /// [`BattleTerrainImage::margin`] above. The rows on either side are the
+    /// map's real neighbouring rows, which a non-zero `gBattle_BG3_Y`
+    /// (`AnimTask_ShakeBattleTerrain`, ROCK_TOMB/BLAST_BURN/HYPER_VOICE's
+    /// vertical half) scrolls into view; the rows *above* the view are the
+    /// map's own last rows, because the scroll wraps there.
+    ///
+    /// `battle.rs`'s `blit_bg` takes the same `(height - 160) / 2`, so the two
+    /// stay in step; a renderer that draws the asset from row 0 would shift the
+    /// whole field up by the margin.
+    pub fn vmargin(&self) -> usize {
+        self.height.saturating_sub(TERRAIN_VIEW_H) / 2
+    }
+
     /// The RGBA of the *view-relative* pixel `(x, y)` — what the screen shows
     /// there at scroll 0, alpha included (index-0 pixels are transparent).
     pub fn view_pixel(&self, x: usize, y: usize) -> [u8; 4] {
-        let i = (y.min(self.height.saturating_sub(1)) * self.width
+        let i = ((self.vmargin() + y).min(self.height.saturating_sub(1)) * self.width
             + (self.margin() + x).min(self.width.saturating_sub(1)))
             * 4;
         [
@@ -935,10 +954,16 @@ mod tests {
     fn every_terrain_has_a_screen() {
         for t in BattleTerrain::ALL {
             let img = t.image().unwrap_or_else(|| panic!("{t:?} has no background"));
-            // The asset is the 240-px view plus a margin on either side (M881):
-            // what the screen shows at scroll 0 is `view_pixel`.
+            // The asset is the 240x160 view plus a margin on either side (M881)
+            // and above and below it (M1034): what the screen shows at scroll 0
+            // is `view_pixel`.
             assert_eq!(img.margin(), 16, "{t:?}");
-            assert_eq!((img.width, img.height), (240 + 2 * img.margin(), 160), "{t:?}");
+            assert_eq!(img.vmargin(), 4, "{t:?}");
+            assert_eq!(
+                (img.width, img.height),
+                (240 + 2 * img.margin(), 160 + 2 * img.vmargin()),
+                "{t:?}"
+            );
             assert_eq!(img.pixels.len(), img.width * img.height * 4, "{t:?}");
         }
     }
