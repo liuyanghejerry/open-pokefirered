@@ -217,8 +217,11 @@ m16_rainbow_badge 8 号路→地下通道东西道→7 号路→彩虹市道馆:
 m17_saffron_city 彩虹市康居大楼 1F 拿**茶**→7 号路东门(守卫把茶喝掉)→**萨哈市**(道馆门口被火箭队锁着,见 §3.1)
 m18_silph_scope 回彩虹市:游戏厅海报背后的开关→**火箭队地下室 B1F..B4F**(箭阵 spin tile)→**Lift Key**→电梯→B4F 的 **GIOVANNI**→**SILPH SCOPE**
 m19_poke_flute  出地下室→7 号路→地下通道→8 号路→紫堇:**宝可梦塔 1F..7F**(2F 的对手战、**6F 的幽灵要 SILPH SCOPE 才打得动**)→7F 的三个火箭队员→富士→**POKé FLUTE**
+m20_silph_co  紫堇→8 号路→城门房→萨哈市(中心 + 商店)→**彩虹百货 5F 的 X 物品**→**西尔佛公司 1F..11F**(Card Key、3F/9F/11F 的卡钥匙门、9F 的免费床、**7F 的对手战**、**11F 的 GIOVANNI**)→社长的 MASTER BALL→出楼(街上八个火箭队消失、市民回来)—— **M1043 已绿**:两次单腿 **PASS(71.7 / 71.6 s)**、抓档 **38 档**、并行 **20/20**,见 `docs/regression-m1043/notes.md` §8
 ```
-(共 19 个,现在是 **19/19**:线性抓档那趟 19/19 / 484 战 / 17 白屏 / 1911.1 s,检查点集
+(共 **20** 个(`MILESTONES` 的**表**:m01..m20)。**门控是 20/20** —— M1043 的 m20 已绿(两次单腿
+PASS、抓档 **38 档**、并行 **20/20**),数字见 §3.1 的 M1043 行与 `docs/regression-m1043/notes.md`
+§8。上一版(19 个里程碑)是:线性抓档那趟 19/19 / 484 战 / 17 白屏 / 1911.1 s,检查点集
 **33 档** = 19 里程碑 + 14 子边界;分段并行 10 段全绿、**332.2 s** —— 见 §3.1 的 M1041 行与
 `docs/regression-m1041/notes.md` §6。每段的配方与资源账在
 `docs/regression-m1016/notes.md` §1/§3 与 `docs/regression-m1018/notes.md` §1/§3,
@@ -314,6 +317,21 @@ seg09_m18b_lift_key)**、`sum_segment_seconds` 1413.1 s、`battles 532 / whiteou
 (3,3) never landed on (4,3)`)。修法是梯子先在切点以内把大路走回来(`boundary_index(resume)`
 的那一段),**只动重试路径**、33 个档不受影响;单段验证 PASS 90.2 s、之后并行 19/19。
 根因、两版修法与原始输出见 `docs/regression-m1041/notes.md` §5.8。
+
+**实测(M1043,2026-09-30)**:m20(西尔佛公司:Card Key → 7F 对手 → 11F GIOVANNI → 社长的
+MASTER BALL → 出楼清火箭队)写进表之后,`--plan auto` 切成 **11 段**、`--jobs 8` 下
+**20/20 全绿、exit 0**(整场墙钟 **287.8 s**,`sum_segment_seconds` 1492.4 s,最慢段 =
+`seg08_m12_bill_ticket` 287.2 s,`battles 535 / whiteouts 13` 求和只报);线性抓档那趟
+**20/20、493 战 / 19 白屏、2024.7 s**,检查点集 **38 档**(20 里程碑 + 18 子边界,引擎
+`7efcae4c`;**33 个旧档逐字节不变**,只多出 m20 的 5 个)。m20 自己被切成
+`seg10_m20c_rival`(m15→m20c_rival,4 个里程碑,实测 198.8 s)与
+`seg11_m20_silph_co`(m20c_rival→m20_silph_co,实测 40.9 s,2 战 / 2 白屏)。
+**这一段的配方与坑**(7F 对手的 FEATHERDANCE 减攻、GUARD_SPEC/X ATTACK 的叠层、
+9F 的免费床要开自己的 Door2、1F 的出楼箭垫)——`docs/regression-m1043/notes.md` §1/§3/§8。
+**两次并行之间红过一次**:第一趟 **19/20**(`seg11_m20_silph_co` 15.0 s 红),两处根因都在
+驱动侧——白屏醒在 9F 时"回大路"那一件被队伍状态判据跳过(修:`or st["map"] == "SilphCo_9F"`),
+以及战斗背包的口袋视图在**数量 1** 时读不到 X ATTACK(修:把 X 物品的采买量提到 13,
+并让兜底路径"不带 prelude 照打")——见 `docs/regression-m1043/notes.md` §8.5。第二趟 20/20。
 
 **实测(M1042,2026-09-30)**:修的是 M1041 §5 报出的**保真缺口**(塔顶富士的手写分支缺
 `FLAG_HIDE_TOWER_FUJI` / `FLAG_RESCUED_MR_FUJI`),于是 **m19 的终点状态变了** ——
