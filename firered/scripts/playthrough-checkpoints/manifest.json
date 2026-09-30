@@ -1,10 +1,10 @@
 {
   "kind": "playthrough-checkpoints",
-  "engine_commit": "ccfcb155afc2f3ac0f3486c4064e5fc7ebbde15b+m1042",
-  "captured_at": "2026-09-30T18:52:36+08:00",
+  "engine_commit": "7efcae4cb2045e7d5220d4972e34171c660b807d",
+  "captured_at": "2026-09-30T22:34:46+08:00",
   "captured_from": "/Users/liuyanghe02/develop/open-pokefirered/firered",
-  "command": "python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints --output /tmp/m1042/capture-linear",
-  "capture_output": "/tmp/m1042/capture-linear",
+  "command": "python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints --output /tmp/m1043/capture-linear2",
+  "capture_output": "/tmp/m1043/capture-linear2",
   "status": "pass",
   "segment_run": [
     "m01_boot",
@@ -25,11 +25,12 @@
     "m16_rainbow_badge",
     "m17_saffron_city",
     "m18_silph_scope",
-    "m19_poke_flute"
+    "m19_poke_flute",
+    "m20_silph_co"
   ],
-  "wall_seconds": 1940.9,
-  "battles": 484,
-  "whiteouts": 17,
+  "wall_seconds": 2024.7,
+  "battles": 493,
+  "whiteouts": 19,
   "checkpoints": [
     {
       "id": "m01_boot",
@@ -50,8 +51,8 @@
       "map": "PalletTown_ProfessorOaksLab",
       "x": 6,
       "y": 8,
-      "wall_seconds": 8.2,
-      "leg_seconds": 5.9
+      "wall_seconds": 8.1,
+      "leg_seconds": 5.8
     },
     {
       "id": "m03_to_viridian",
@@ -61,8 +62,8 @@
       "map": "ViridianCity",
       "x": 24,
       "y": 39,
-      "wall_seconds": 20.1,
-      "leg_seconds": 11.9
+      "wall_seconds": 19.8,
+      "leg_seconds": 11.7
     },
     {
       "id": "m04_parcel",
@@ -72,8 +73,8 @@
       "map": "ViridianCity_Mart",
       "x": 4,
       "y": 3,
-      "wall_seconds": 21.1,
-      "leg_seconds": 1.0
+      "wall_seconds": 20.9,
+      "leg_seconds": 1.1
     },
     {
       "id": "m05_dex",
@@ -83,8 +84,8 @@
       "map": "PalletTown_ProfessorOaksLab",
       "x": 6,
       "y": 4,
-      "wall_seconds": 27.0,
-      "leg_seconds": 5.9
+      "wall_seconds": 26.9,
+      "leg_seconds": 6.0
     },
     {
       "id": "m06_forest",
@@ -94,8 +95,8 @@
       "map": "PewterCity",
       "x": 15,
       "y": 18,
-      "wall_seconds": 242.4,
-      "leg_seconds": 215.4
+      "wall_seconds": 243.1,
+      "leg_seconds": 216.2
     },
     {
       "id": "m07a_grind",
@@ -105,8 +106,8 @@
       "map": "PewterCity",
       "x": 17,
       "y": 25,
-      "wall_seconds": 316.4,
-      "leg_seconds": 74.0
+      "wall_seconds": 316.8,
+      "leg_seconds": 73.7
     },
     {
       "id": "m07_boulder",
@@ -116,7 +117,7 @@
       "map": "PewterCity_Gym",
       "x": 6,
       "y": 6,
-      "wall_seconds": 323.7,
+      "wall_seconds": 324.1,
       "leg_seconds": 7.3
     },
     {
@@ -127,8 +128,8 @@
       "map": "MtMoon_1F",
       "x": 18,
       "y": 37,
-      "wall_seconds": 374.2,
-      "leg_seconds": 50.5
+      "wall_seconds": 374.1,
+      "leg_seconds": 50.0
     },
     {
       "id": "m09_cerulean",
@@ -138,8 +139,8 @@
       "map": "CeruleanCity",
       "x": 0,
       "y": 20,
-      "wall_seconds": 520.5,
-      "leg_seconds": 146.3
+      "wall_seconds": 519.4,
+      "leg_seconds": 145.3
     },
     {
       "id": "m11a_grind",
@@ -149,8 +150,8 @@
       "map": "Route4",
       "x": 76,
       "y": 12,
-      "wall_seconds": 571.8,
-      "leg_seconds": 51.3
+      "wall_seconds": 570.3,
+      "leg_seconds": 50.9
     },
     {
       "id": "m11b_trainee",
@@ -160,8 +161,8 @@
       "map": "Route4",
       "x": 76,
       "y": 12,
-      "wall_seconds": 791.7,
-      "leg_seconds": 219.9
+      "wall_seconds": 787.2,
+      "leg_seconds": 216.9
     },
     {
       "id": "m11_rival",
@@ -171,8 +172,8 @@
       "map": "CeruleanCity",
       "x": 23,
       "y": 6,
-      "wall_seconds": 801.1,
-      "leg_seconds": 9.4
+      "wall_seconds": 796.4,
+      "leg_seconds": 9.2
     },
     {
       "id": "m10a_kit",
@@ -182,8 +183,8 @@
       "map": "Route24",
       "x": 11,
       "y": 39,
-      "wall_seconds": 805.5,
-      "leg_seconds": 4.4
+      "wall_seconds": 800.7,
+      "leg_seconds": 4.3
     },
     {
       "id": "m10b_caught",
@@ -193,8 +194,8 @@
       "map": "Route24",
       "x": 4,
       "y": 28,
-      "wall_seconds": 837.7,
-      "leg_seconds": 32.2
+      "wall_seconds": 832.6,
+      "leg_seconds": 31.9
     },
     {
       "id": "m10c_grind",
@@ -204,8 +205,8 @@
       "map": "Route24",
       "x": 11,
       "y": 39,
-      "wall_seconds": 1339.1,
-      "leg_seconds": 501.4
+      "wall_seconds": 1330.2,
+      "leg_seconds": 497.6
     },
     {
       "id": "m10d_ready",
@@ -215,8 +216,8 @@
       "map": "CeruleanCity",
       "x": 23,
       "y": 0,
-      "wall_seconds": 1495.1,
-      "leg_seconds": 156.0
+      "wall_seconds": 1484.7,
+      "leg_seconds": 154.5
     },
     {
       "id": "m10_cascade",
@@ -226,7 +227,7 @@
       "map": "CeruleanCity_Gym",
       "x": 8,
       "y": 7,
-      "wall_seconds": 1516.1,
+      "wall_seconds": 1505.7,
       "leg_seconds": 21.0
     },
     {
@@ -237,8 +238,8 @@
       "map": "Route25_SeaCottage",
       "x": 7,
       "y": 6,
-      "wall_seconds": 1574.0,
-      "leg_seconds": 57.9
+      "wall_seconds": 1563.1,
+      "leg_seconds": 57.4
     },
     {
       "id": "m13_captain_hm01",
@@ -248,8 +249,8 @@
       "map": "SSAnne_CaptainsOffice",
       "x": 5,
       "y": 5,
-      "wall_seconds": 1613.1,
-      "leg_seconds": 39.1
+      "wall_seconds": 1601.9,
+      "leg_seconds": 38.8
     },
     {
       "id": "m14_thunder_badge",
@@ -259,8 +260,8 @@
       "map": "VermilionCity_Gym",
       "x": 5,
       "y": 3,
-      "wall_seconds": 1631.9,
-      "leg_seconds": 18.8
+      "wall_seconds": 1620.6,
+      "leg_seconds": 18.7
     },
     {
       "id": "m15a_cerulean",
@@ -270,8 +271,8 @@
       "map": "CeruleanCity",
       "x": 29,
       "y": 28,
-      "wall_seconds": 1645.1,
-      "leg_seconds": 13.2
+      "wall_seconds": 1633.7,
+      "leg_seconds": 13.1
     },
     {
       "id": "m15_rock_tunnel",
@@ -281,8 +282,8 @@
       "map": "LavenderTown",
       "x": 6,
       "y": 5,
-      "wall_seconds": 1771.0,
-      "leg_seconds": 125.9
+      "wall_seconds": 1758.9,
+      "leg_seconds": 125.2
     },
     {
       "id": "m16_rainbow_badge",
@@ -292,8 +293,8 @@
       "map": "CeladonCity_Gym",
       "x": 6,
       "y": 5,
-      "wall_seconds": 1816.3,
-      "leg_seconds": 45.3
+      "wall_seconds": 1803.9,
+      "leg_seconds": 45.0
     },
     {
       "id": "m17_saffron_city",
@@ -303,8 +304,8 @@
       "map": "SaffronCity",
       "x": 46,
       "y": 14,
-      "wall_seconds": 1825.0,
-      "leg_seconds": 8.7
+      "wall_seconds": 1812.7,
+      "leg_seconds": 8.8
     },
     {
       "id": "m18a_gamecorner",
@@ -314,7 +315,7 @@
       "map": "CeladonCity_GameCorner",
       "x": 11,
       "y": 2,
-      "wall_seconds": 1831.1,
+      "wall_seconds": 1818.8,
       "leg_seconds": 6.1
     },
     {
@@ -325,8 +326,8 @@
       "map": "RocketHideout_B4F",
       "x": 3,
       "y": 3,
-      "wall_seconds": 1836.5,
-      "leg_seconds": 5.4
+      "wall_seconds": 1824.5,
+      "leg_seconds": 5.7
     },
     {
       "id": "m18c_lift",
@@ -336,8 +337,8 @@
       "map": "RocketHideout_B4F",
       "x": 17,
       "y": 15,
-      "wall_seconds": 1843.5,
-      "leg_seconds": 7.0
+      "wall_seconds": 1831.6,
+      "leg_seconds": 7.1
     },
     {
       "id": "m18_silph_scope",
@@ -347,8 +348,8 @@
       "map": "RocketHideout_B4F",
       "x": 20,
       "y": 4,
-      "wall_seconds": 1890.6,
-      "leg_seconds": 47.1
+      "wall_seconds": 1879.1,
+      "leg_seconds": 47.5
     },
     {
       "id": "m19a_out",
@@ -358,8 +359,8 @@
       "map": "CeladonCity",
       "x": 34,
       "y": 22,
-      "wall_seconds": 1893.6,
-      "leg_seconds": 3.0
+      "wall_seconds": 1882.0,
+      "leg_seconds": 2.9
     },
     {
       "id": "m19b_lavender",
@@ -369,7 +370,7 @@
       "map": "LavenderTown",
       "x": 0,
       "y": 10,
-      "wall_seconds": 1902.4,
+      "wall_seconds": 1890.8,
       "leg_seconds": 8.8
     },
     {
@@ -380,7 +381,7 @@
       "map": "PokemonTower_6F",
       "x": 18,
       "y": 10,
-      "wall_seconds": 1921.6,
+      "wall_seconds": 1910.0,
       "leg_seconds": 19.2
     },
     {
@@ -391,11 +392,66 @@
       "map": "LavenderTown",
       "x": 6,
       "y": 5,
-      "wall_seconds": 1940.9,
-      "leg_seconds": 19.3
+      "wall_seconds": 1929.5,
+      "leg_seconds": 19.5
+    },
+    {
+      "id": "m20a_saffron",
+      "file": "m20a_saffron.json",
+      "bytes": 23598,
+      "sha256": "ae236fc15056f44a58bb62eccc72e936f9c0457289c154f894bd3d4e233ab341",
+      "map": "SaffronCity",
+      "x": 8,
+      "y": 28,
+      "wall_seconds": 1948.6,
+      "leg_seconds": 19.1
+    },
+    {
+      "id": "m20b_cardkey",
+      "file": "m20b_cardkey.json",
+      "bytes": 23824,
+      "sha256": "502845648216c3ca20e418cdc600a79cb72c93bd07740880495541bb3fcc8940",
+      "map": "SilphCo_5F",
+      "x": 21,
+      "y": 21,
+      "wall_seconds": 1954.2,
+      "leg_seconds": 5.6
+    },
+    {
+      "id": "m20c_rival",
+      "file": "m20c_rival.json",
+      "bytes": 24097,
+      "sha256": "ae8ab04fd40d2747df877fcde1fac95479b9ebe02953c9ccd12633c2e1a337ff",
+      "map": "SilphCo_7F",
+      "x": 2,
+      "y": 4,
+      "wall_seconds": 1989.2,
+      "leg_seconds": 35.0
+    },
+    {
+      "id": "m20d_giovanni",
+      "file": "m20d_giovanni.json",
+      "bytes": 24418,
+      "sha256": "90c72faff71674e844b67230211d615af50b2379f1828ff75ea119e9715911ac",
+      "map": "SilphCo_11F",
+      "x": 9,
+      "y": 10,
+      "wall_seconds": 2020.7,
+      "leg_seconds": 31.5
+    },
+    {
+      "id": "m20_silph_co",
+      "file": "m20_silph_co.json",
+      "bytes": 24419,
+      "sha256": "0cc59d402eb1ba2c24db17b9dc0ac4b395b0619b99780225716a680339fad8bc",
+      "map": "SaffronCity",
+      "x": 33,
+      "y": 31,
+      "wall_seconds": 2024.7,
+      "leg_seconds": 4.0
     }
   ],
-  "checkpoint_count": 33,
+  "checkpoint_count": 38,
   "resume_one": "python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints --from <MID> --until <MID> --output <empty dir>",
   "resume_parallel": "python3 scripts/playthrough_parallel.py --checkpoints scripts/playthrough-checkpoints --jobs 4 --output <empty dir>",
   "recapture_when": [

@@ -59,6 +59,10 @@ Milestones:
                   Underground Path -> Route 8 -> Lavender: the Tower's seven
                   floors, the 6F ghost calmed under the SILPH SCOPE, Mr. FUJI
                   rescued and the POKé FLUTE
+  m20_silph_co   Route 8 west and its gate house: Saffron City, its Center and
+                  Mart, and Silph Co.'s eleven floors — the CARD KEY on 5F, the
+                  7F rival, GIOVANNI on 11F and the PRESIDENT's MASTER BALL;
+                  the street's eight Rockets scatter
 
 Exit 0 only when every milestone is reached. Wild battles are fought with
 real A taps; a whiteout consumes a retry and the run replans from the map
@@ -102,6 +106,8 @@ MILESTONES = [
     ("m17_saffron_city", "Celadon's Condominiums: the TEA; Route 7's gate house: Saffron City"),
     ("m18_silph_scope", "the Rocket Hideout: the poster's switch, the arrows, the Lift Key, GIOVANNI's SILPH SCOPE"),
     ("m19_poke_flute", "the Pokémon Tower: the 6F ghost calmed, Mr. FUJI rescued, the POKé FLUTE"),
+    ("m20_silph_co", "Silph Co.'s eleven floors: the CARD KEY, the 7F rival, GIOVANNI — "
+                     "Saffron's rockets scatter"),
 ]
 
 # `--from`'s "no checkpoint at all" marker: the segment opens a new game (the
@@ -156,6 +162,15 @@ SUB_BOUNDARIES = {
                           "Lavender Town, healed and ready for the Tower"),
         ("m19c_tower", "the Tower's own 6F: the ghost Marowak still holds the "
                        "7F stair (the SILPH SCOPE in the bag)"),
+    ],
+    "m20_silph_co": [
+        ("m20a_saffron", "Route 8 and its gate house walked: Saffron City, the "
+                         "Center's heal and the Mart's own shelf taken"),
+        ("m20b_cardkey", "Silph Co.'s 5F: the CARD KEY in the bag, in the "
+                         "bottom corridor's own corner"),
+        ("m20c_rival", "Silph Co.'s 7F: the rival beaten in the west pocket"),
+        ("m20d_giovanni", "Silph Co.'s 11F: GIOVANNI down, the MASTER BALL in "
+                          "the bag — the rockets scattered"),
     ],
 }
 
@@ -3705,11 +3720,17 @@ def best_move(g, foe):
     return best
 
 
-def road_battle(g, item=None, floor=0.6, max_iters=8000):
+def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False):
     """Play a road battle the way a player does: every turn take the lead's
     best answer to the mon in front (`best_move`), and drink when the bar drops
     under `floor`. `fight()` takes a *script* of picks and cannot follow a
-    four-mon trainer party; this re-asks the tables each turn."""
+    four-mon trainer party; this re-asks the tables each turn.
+
+    `lead_only` spends the bottle on the **lead** alone (the active mon is the
+    lead when the HP bar the debug state carries is the lead's `max`): a boss
+    room's bottle belongs to the mon that can win it, and m20 measured the
+    other habit — the alternates drank four of them in the 7F rival fight while
+    dealing nothing (M1043 §4.2)."""
     # The faint mark `nav_to` keeps: a party that faints *inside* the battle
     # (not on the walk) still has to hand the caller a Whiteout — the wake-up
     # warp lands the player at a Center, and a walk that read that as "the hop
@@ -3736,9 +3757,11 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000):
                 continue
             if phase != "moves":
                 retry = 0
+            lead = (st.get("party") or [{}])[0]
             if (item is not None and phase == "menu" and b.get("hp", 0) > 0
                     and b["hp"] * 100 < b.get("max", 1) * 100 * floor
-                    and g.bag_count(item) > 0):
+                    and g.bag_count(item) > 0
+                    and (not lead_only or b.get("max") == lead.get("max"))):
                 g.use_item_in_battle(item)
                 continue
             if phase == "moves":
@@ -4926,12 +4949,12 @@ def barrier_open(g):
 
 
 
-def hideout_field(g, item=ROAD_POTION, mark=None):
+def hideout_field(g, item=ROAD_POTION, mark=None, lead_only=False):
     """The hideout's own field loop: fights what a hop's step starts (a sight
     battle, a wild encounter), pages out whatever window rides on top of the
     field, and waits the stair fades out — `nav_to`'s loop, minus the BFS.
     Raises `Whiteout` when the party fainted under it (the leg's ladder owns
-    that)."""
+    that).  `lead_only` rides through to `road_battle` (M1043's boss rooms)."""
     for _ in range(400):
         st = g.st()
         if mark is not None and g.whiteouts > mark:
@@ -4941,7 +4964,8 @@ def hideout_field(g, item=ROAD_POTION, mark=None):
             # best answer to the mon in front (`best_move` — `battle_loop`'s
             # first-move default keeps EMBERing a Rock type) and a POTION
             # under 60 % of the bar
-            road_battle(g, item=item, floor=0.6, max_iters=8000)
+            road_battle(g, item=item, floor=0.6, max_iters=8000,
+                        lead_only=lead_only)
             continue
         if st["mode"] == "dialog":
             g.interact()
@@ -6362,6 +6386,1087 @@ def m19_poke_flute(g, ev, resume=None):
     ev("m19", st)
 
 
+# ── m20: SILPH CO. — the CARD KEY, the 7F rival and GIOVANNI ────────────
+#
+# m19's archive leaves the player at Lavender's Center door with the POKé FLUTE,
+# and Mr. FUJI's rescue is what stands Saffron's Silph Co. door guard down
+# (M1042's `FLAG_RESCUED_MR_FUJI`, `game.rs`'s own `SaffronCity_OnTransition`
+# branch) — so the building is the Marsh Badge's last errand, and its own shape
+# is what this leg's walk is built from:
+#
+#   * 1F..5F is the (31,2)/(28,2)/(30,2)/(28,2) stair chain, every one a
+#     standing warp (the step onto the tile *is* the ride, M1037 §1.1);
+#   * the CARD KEY's ball sits in 5F's bottom corridor at (22,21) and the ball's
+#     own tile blocks its (22,20) side, so the only stand tile is (21,21) east
+#     of it.  That corridor is joined to the rest of the floor by three mouths:
+#     the x9 column's (9,21) — Grunt1's own body — the x35 column's (35,7) —
+#     Grunt2's — and the (10,20) pad, which rides to 9F's (22,18) and back.  The
+#     pad is the only one that is not a body, so the leg rides it twice (in for
+#     the ball, out for the north walk) — `SILPH_BOUNCE` is that round trip;
+#   * 3F's west door (`FLAG_SILPH_3F_DOOR_2`, the (20..21, 11..13) block) is the
+#     only way from the (22,y) column to (13,14)'s warp, which is 7F's west
+#     pocket — the rival's own two walk-on rows ((2,4)/(2,5), armed while
+#     `VAR_MAP_SCENE_SILPH_CO_7F` is 0) sit in front of him there, M783;
+#   * 11F's ring (GIOVANNI's room) has one mouth: the door at (5..6, 16..17)
+#     (`FLAG_SILPH_11F_DOOR`), faced from the bottom corridor, and his two rows
+#     ((5,15)/(6,15)) are the first tiles north of it;
+#   * GIOVANNI's defeat is the story's own: `FLAG_HIDE_SAFFRON_ROCKETS` set and
+#     `FLAG_HIDE_SAFFRON_CIVILIANS` cleared — the eight street Rockets gone and
+#     the civilians back — and the PRESIDENT's MASTER BALL is his item reward.
+#     m17's "the gym door is story-locked" assertion is what that flag is *for*
+#     (M1033 §1.4/§5): it goes red the moment this leg passes, and the Marsh
+#     Badge slice is the one that walks in.
+#
+# A Silph Co. door opens by being *faced*: the tiles are bg events
+# (`silph_doors.rs`), so the leg stands on the tile beside one and presses A,
+# and the grid's own read (`#` -> floor) is the proof.
+LAVENDER_EAST_LANE = (0, 10)          # LavenderTown's east seam -> Route8 (71,10)
+ROUTE8_WEST_APPROACH = (8, 10)        # Route 8's own west mouth
+ROUTE8_WEST_MAT = (7, 10)             # Route8 w1 -> Route8_WestEntrance (11,5)
+GATE_HOUSE_CITY_APPROACH = (2, 5)     # the gate house's own city door (1,5)
+GATE_HOUSE_CITY_DOOR = (1, 5)         # Route8_WestEntrance w1 -> SaffronCity (58,27)
+SAFFRON_CENTER_DOOR = (24, 38)        # SaffronCity w6 -> its Pokémon Center
+SAFFRON_MART_DOOR = (40, 21)          # SaffronCity w5 -> its Mart
+SAFFRON_SILPH_STEP = (33, 31)         # the Silph Co. doorstep (the guard's old post)
+SAFFRON_SILPH_DOOR = (33, 30)         # SaffronCity w0 -> SilphCo_1F (8,20)
+SAFFRON_ROCKETS = ((22, 15), (46, 13), (25, 33))   # three of the eight street Rockets
+SAFFRON_CIVILIAN = (37, 32)           # the Youngster the Rocket takeover hides
+SILPH_CARD_KEY = (22, 21)             # 5F: the CARD KEY's own ball
+SILPH_CARD_KEY_STAND = (21, 21)       # the corridor tile it is faced from
+SILPH_PAD_APPROACH = (10, 19)         # 5F's own pad down to 9F (22,18)
+SILPH_PAD = (10, 20)                  # Route8-style pad: a standing warp (0x67)
+SILPH_9F_PAD_APPROACH = (21, 18)      # 9F's own tile beside the pad back
+SILPH_3F_DOOR_STAND = (22, 13)        # 3F: the tile beside Door2 (21,13)
+SILPH_3F_DOOR_TILE = (21, 13)
+SILPH_9F_HEAL_STAND = (2, 17)         # 9F: under the woman who puts the party up
+SILPH_9F_HEAL = (2, 16)               # her own tile (`…_EventScript_HealWoman`)
+SILPH_9F_DOOR2_STAND = (14, 16)       # 9F: the tile beside her room's own door
+SILPH_9F_DOOR2_TILE = (13, 16)        # `FLAG_SILPH_9F_DOOR_2`'s bg event
+SILPH_11F_DOOR_STAND = (5, 18)        # 11F: the tile below the ring's door
+SILPH_11F_DOOR_TILE = (5, 17)
+SILPH_RIVAL_BODY = (2, 6)             # 7F: the rival himself
+SILPH_RIVAL_STAND = (3, 4)            # beside his top row (2,4)
+SILPH_RIVAL_ROW = (2, 4)
+SILPH_GIOVANNI = (6, 11)              # 11F: GIOVANNI's own tile
+SILPH_GIOVANNI_STAND = (5, 18)        # the ring's mouth again (his rows are above it)
+SILPH_GIOVANNI_ROWS = ((5, 15), (6, 15))   # his own two trigger tiles
+SILPH_PRESIDENT = (9, 9)              # 11F: the PRESIDENT (the MASTER BALL)
+SILPH_PRESIDENT_STAND = (9, 10)
+# The building's own stair chain, as the leg walks it: the floor the hop starts
+# on, the tiles the walk crosses *on that floor* (they are how the previous
+# landing is left), the tile the pad/stair is stepped onto from, the press, the
+# floor it lands on and the landing itself.  Verified against the offline model
+# (`/tmp/m1043/probe/silph_route.py`, every hop's warp id and landing).
+SILPH_CLIMB = (
+    ("SilphCo_1F", ((7, 20), (30, 2)), (30, 2), "right", "SilphCo_2F", (30, 2)),
+    ("SilphCo_2F", ((29, 2),), (29, 2), "left", "SilphCo_3F", (28, 2)),
+    ("SilphCo_3F", ((29, 2),), (29, 2), "right", "SilphCo_4F", (30, 2)),
+    ("SilphCo_4F", ((29, 2),), (29, 2), "left", "SilphCo_5F", (28, 2)),
+    ("SilphCo_5F", ((28, 6), (17, 6), (17, 8), (10, 8), SILPH_PAD_APPROACH),
+     SILPH_PAD_APPROACH, "down", "SilphCo_9F", (22, 18)),
+    ("SilphCo_9F", (SILPH_9F_PAD_APPROACH,), SILPH_9F_PAD_APPROACH, "right",
+     "SilphCo_5F", SILPH_PAD),
+)
+# The pad's own round trip from the bottom corridor's west end (the ball side):
+# (11,20) is the corridor's second mouth beside the pad, and the ride itself is
+# the same pair of hops as `SILPH_CLIMB`'s last two.
+SILPH_BOUNCE_IN = (
+    ("SilphCo_5F", ((11, 20),), (11, 20), "left", "SilphCo_9F", (22, 18)),
+)
+SILPH_BOUNCE_OUT = (
+    ("SilphCo_9F", (SILPH_9F_PAD_APPROACH,), SILPH_9F_PAD_APPROACH, "right",
+     "SilphCo_5F", SILPH_PAD),
+)
+# 5F -> 3F (up the x10 column, the west stair (15,7)), and 3F's west door ->
+# (13,14)'s warp into 7F's west pocket.  The door is opened *between* the two
+# (the leg's own step), so the second chain's waypoints walk the tiles the door
+# owns — with it still locked the walk is refused, which is the loud half.
+SILPH_TO_3F = (
+    ("SilphCo_5F", ((10, 19), (10, 7), (14, 7)), (14, 7), "right",
+     "SilphCo_3F", (4, 6)),
+)
+SILPH_3F_TO_7F = (
+    ("SilphCo_3F", ((22, 13), (19, 13), (19, 14), (14, 14)), (14, 14), "left",
+     "SilphCo_7F", (5, 4)),
+)
+# 11F's own mouth, and the walk out (the mirror of everything above).
+SILPH_TO_11F = (
+    ("SilphCo_7F", ((5, 7), (4, 8)), (4, 8), "right", "SilphCo_11F", (2, 5)),
+)
+# The way *back* to 9F's own heal and in again — the pause a player takes
+# between the rival and the ring (`silph_nap`; the party leaves the rival fight
+# with its lead down, which is exactly the state the ring punishes).  Every hop
+# is one the leg already walks, in reverse.
+SILPH_BACK_TO_9F = (
+    ("SilphCo_11F", ((2, 6),), (2, 6), "up", "SilphCo_7F", (5, 8)),
+    ("SilphCo_7F", ((5, 7), (1, 7), (1, 4), (4, 4)), (4, 4), "right",
+     "SilphCo_3F", (13, 14)),
+    ("SilphCo_3F", ((14, 14), (19, 14), (4, 7)), (4, 7), "up",
+     "SilphCo_5F", (15, 7)),
+    ("SilphCo_5F", ((14, 7), (10, 7), (10, 8), SILPH_PAD_APPROACH),
+     SILPH_PAD_APPROACH, "down", "SilphCo_9F", (22, 18)),
+)
+SILPH_FROM_9F = (
+    ("SilphCo_9F", (SILPH_9F_PAD_APPROACH,), SILPH_9F_PAD_APPROACH, "right",
+     "SilphCo_5F", SILPH_PAD),
+    ("SilphCo_5F", ((10, 19), (10, 8), (10, 7), (14, 7)), (14, 7), "right",
+     "SilphCo_3F", (4, 6)),
+    ("SilphCo_3F", ((19, 14), (14, 14)), (14, 14), "left", "SilphCo_7F",
+     (5, 4)),
+    ("SilphCo_7F", ((5, 7), (4, 7), (4, 8)), (4, 8), "right", "SilphCo_11F",
+     (2, 5)),
+)
+SILPH_EXIT = (
+    ("SilphCo_11F", ((5, 18), (2, 18), (2, 6)), (2, 6), "up",
+     "SilphCo_7F", (5, 8)),
+    ("SilphCo_7F", ((5, 7), (1, 7), (1, 4), (4, 4)), (4, 4), "right",
+     "SilphCo_3F", (13, 14)),
+    ("SilphCo_3F", ((14, 14), (18, 14), (18, 12), (22, 12), (22, 4), (28, 4),
+                    (28, 3)), (28, 3), "up", "SilphCo_2F", (28, 2)),
+    ("SilphCo_2F", ((29, 2),), (29, 2), "right", "SilphCo_1F", (31, 2)),
+    # Out through 1F's own entry mat: it is the (8,20) arrow pad (0x65) and its
+    # neighbours (7,20)/(9,20) are the same elevation, so the leg walks to
+    # (7,20) and presses *right* onto it — the tile the entry left the player
+    # on is the tile that takes them back.  (9,20) is a warp event with plain
+    # floor under it: the port's lintel rule needs a *blocked* tile, so walking
+    # east onto it from (10,20) does nothing at all — M1043's leg14 ended its
+    # whole walk standing there.
+    ("SilphCo_1F", ((29, 7), (29, 19), (7, 20)), (7, 20), "right",
+     "SaffronCity", (33, 30)),
+)
+
+
+def silph_kit(g, item=None):
+    """The bottle the building's fights drink: the caller's own while the bag
+    still holds it, else `road_item`'s pick.  A name the bag does not hold is a
+    fight that goes unhealed (M1041 §5.7): the leg reads its `item` once, at the
+    start, when m19's tail has just left the bag with none at all."""
+    return tower_kit(g, item)
+
+
+DEPT_STORE_DOOR = (11, 14)            # CeladonCity w1 -> the store's 1F (2,14)
+DEPT_STORE_STEP = (11, 15)            # the street tile below it
+DEPT_STORE_1F_STEP = (2, 13)          # off the 1F mat (which fires on a step)
+DEPT_STORE_X_STAND = (3, 7)           # 5F: the aisle tile facing the X-items counter
+DEPT_STORE_X_CLERK = (1, 7)           # the clerk behind (2,7)'s `MB_COUNTER`
+# The store's own stairwell, floor by floor (the same (frm, way, approach,
+# press, dest, landing) shape as Silph Co's): 1F (4,2) -> 2F (3,2), then each
+# floor's (9,2) is the next flight — every one a standing warp, and the walk
+# between them is the floor's own aisle.  Verified against the offline model
+# (`/tmp/m1043/probe/dept_store.py`).
+DEPT_STORE_UP = (
+    ("CeladonCity_DepartmentStore_1F", ((2, 13), (4, 3)), (4, 3), "up",
+     "CeladonCity_DepartmentStore_2F", (3, 2)),
+    ("CeladonCity_DepartmentStore_2F", ((8, 2),), (8, 2), "right",
+     "CeladonCity_DepartmentStore_3F", (9, 2)),
+    ("CeladonCity_DepartmentStore_3F", ((4, 2),), (4, 2), "left",
+     "CeladonCity_DepartmentStore_4F", (3, 2)),
+    ("CeladonCity_DepartmentStore_4F", ((8, 2),), (8, 2), "right",
+     "CeladonCity_DepartmentStore_5F", (9, 2)),
+)
+DEPT_STORE_DOWN = (
+    ("CeladonCity_DepartmentStore_5F", ((9, 3),), (9, 3), "up",
+     "CeladonCity_DepartmentStore_4F", (9, 2)),
+    ("CeladonCity_DepartmentStore_4F", ((3, 3),), (3, 3), "up",
+     "CeladonCity_DepartmentStore_3F", (3, 2)),
+    ("CeladonCity_DepartmentStore_3F", ((8, 2), (9, 3)), (9, 3), "up",
+     "CeladonCity_DepartmentStore_2F", (9, 2)),
+    ("CeladonCity_DepartmentStore_2F", ((3, 3),), (3, 3), "up",
+     "CeladonCity_DepartmentStore_1F", (4, 2)),
+    ("CeladonCity_DepartmentStore_1F", ((4, 3), (2, 13)), (2, 13), "down",
+     "CeladonCity", (11, 14)),
+)
+
+
+def boss_boost(g, item="X_ATTACK", times=2, mark=None):
+    """The X-item prelude a boss room wants — m20's own answer to the 7F rival
+    (M1043 §4.3): the rival's PIDGEOT opens with FEATHERDANCE, which halves the
+    lead's Attack for the rest of the fight, and the mon in front (BLASTOISE
+    L40, 120 HP) then takes 11-13 a hit while its WATER GUN does 67 — a damage
+    race the party loses with any number of bottles.
+
+    M1043's first measurements: **the port runs X items in battle for real**
+    (`battle.rs`'s `use_item` -> `bag_use::x_stat_kind`: the stage moves one,
+    the item is spent, the message is `"{NAME} used / X ATTACK!"` + `"ATTACK
+    rose!"`, and the turn goes to the foe — `game.rs`'s own
+    `battle_x_item_boosts_attack`).  Each use is +1 stage (x1.5), so two uses
+    take CUT from ~12 to ~48 a hit and BLASTOISE's 120 HP from ten turns to
+    three.  The prelude spends one turn per use (the foe hits free)."""
+    for _ in range(times):
+        for _ in range(60):
+            if mark is not None and g.whiteouts > mark:
+                # the party fainted under the prelude's own free hits: the
+                # wake-up owns the rest (M1043 leg8's lead entered the rival
+                # fight at 33/131 and the two free hits finished it)
+                raise Whiteout(g.last_whiteout)
+            b = g.battle_state()
+            if b.get("phase") == "menu":
+                break
+            if not g.in_battle_chain():
+                raise Whiteout(g.last_whiteout)
+            g.tap("a")
+        else:
+            raise AssertionError(f"the battle menu never came for {item}: "
+                                 f"{g.st()['mode']}")
+        n0 = g.bag_count(item)
+        g.battle_action("BAG")
+        g.bag_use(item)
+        rose = False
+        for _ in range(240):
+            b = g.battle_state()
+            if not b:
+                break
+            flat = " ".join((b.get("msg") or "").split())
+            if "won't have any" in flat:
+                raise AssertionError(f"{item} refused: {flat}")
+            if "rose!" in flat or "hustle" in flat or "MIST" in flat:
+                rose = True
+            if b.get("phase") == "menu" and g.bag_count(item) < n0:
+                break
+            g.tap("a")
+        require(g.bag_count(item) < n0,
+                f"{item} was not consumed: {g.st()['bag']}")
+        require(rose, f"{item}'s own line never came "
+                      f"({(g.battle_state() or {}).get('msg')!r})")
+        # the action menu keeps its cursor where the bag left it (BAG) — walk
+        # it back to FIGHT, the way `use_item_in_battle` does
+        for _ in range(12):
+            b = g.battle_state()
+            if not b or (b.get("phase") == "menu" and not b.get("cursor")):
+                break
+            if b.get("phase") != "menu":
+                g.tap("a")
+                continue
+            cur = b.get("cursor", 0)
+            g.d.press("up" if (cur & 2) else "left")
+            g.step(4)
+    st = g.st()
+    print(f"  [silph] the X-item prelude ({times}x {item}): bag "
+          f"{g.bag_count(item)} left, party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    return st
+
+
+def celadon_x_items(g, count=6, guards=4, item=ROAD_POTION):
+    """Celadon Department Store 5F's X-items counter: the only shelf in Kanto
+    that sells X ATTACK (¥500; the city marts stop at balls and bottles), and
+    m20's way in is a detour — Saffron's west gate, Route 7, Celadon, the store
+    (door (11,14)), the stairwell to 5F, and the clerk at (1,7) behind a
+    counter (talked to from (3,7), `MB_COUNTER`'s own two-tile reach), then the
+    same road back.  Idempotent, and the buy is a top-up: a ladder re-run buys
+    only what the purse can still afford."""
+    for _ in range(60):
+        m = g.st()["map"]
+        if m.startswith("CeladonCity_DepartmentStore_"):
+            break
+        if m == "SaffronCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "SaffronCity":
+            saffron_to_west_gate(g, item)
+        elif m == "Route7_EastEntrance":
+            gate_to_route7(g, item)
+        elif m == "Route7":
+            route7_to_celadon(g, item)
+        elif m == "CeladonCity":
+            walk(g, *DEPT_STORE_STEP, tries=900, item=item)
+            g.face("up")
+            g.d.press("up")
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise Replan(f"m20 cannot reach Celadon's store from {g.pos()}")
+    require(g.st()["map"].startswith("CeladonCity_DepartmentStore_"),
+            f"the store's own door never came: {g.pos()}")
+    step_off_warp(g)
+    if g.st()["map"] == "CeladonCity_DepartmentStore_5F":
+        st = g.st()
+    else:
+        silph_climb(g, DEPT_STORE_UP, item)
+        st = g.st()
+    require(st["map"] == "CeladonCity_DepartmentStore_5F",
+            f"the store's own 5F never came: {g.pos()}")
+    step_off_warp(g)
+    if g.bag_count("X_ATTACK") < count and g.st()["money"] >= item_price("X_ATTACK"):
+        silph_step(g, *DEPT_STORE_X_STAND, item=item)
+        g.face("left")
+        g.d.press("a")
+        g.step(8)
+        g.wait("shop_open", 600)
+        n = min(count - g.bag_count("X_ATTACK"),
+                g.st()["money"] // item_price("X_ATTACK"))
+        if n:
+            g.shop_buy("X_ATTACK", n)
+        n = min(max(0, guards - g.bag_count("GUARD_SPEC")),
+                g.st()["money"] // item_price("GUARD_SPEC"))
+        if n:
+            g.shop_buy("GUARD_SPEC", n)
+        for _ in range(8):
+            if g.st()["mode"] == "overworld":
+                break
+            if g.st()["mode"] == "dialog":
+                g.interact()
+            else:
+                g.d.press("b")
+                g.step(6)
+        require(g.st()["mode"] == "overworld",
+                f"still in the store's shop: {g.st()['mode']}")
+    st = g.st()
+    print(f"  [silph] Celadon's own X items: money {st['money']}, "
+          f"X_ATTACK x{g.bag_count('X_ATTACK')}, "
+          f"GUARD_SPEC x{g.bag_count('GUARD_SPEC')}", flush=True)
+    require(g.bag_count("X_ATTACK") > 0,
+            f"no X ATTACK in the bag: money {st['money']}, bag {st['bag']}")
+    silph_climb(g, DEPT_STORE_DOWN, item)
+    require(g.st()["map"] == "CeladonCity", f"the store's own exit: {g.pos()}")
+    # back to Saffron (the road the way it came)
+    for _ in range(60):
+        m = g.st()["map"]
+        if m == "SaffronCity":
+            return g.st()
+        if m == "CeladonCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "CeladonCity":
+            celadon_to_route7(g, item)
+        elif m == "Route7":
+            route7_to_gate(g, item)
+        elif m == "Route7_EastEntrance":
+            gate_to_saffron(g, item)
+        else:
+            raise Replan(f"m20 cannot get back to Saffron from {g.pos()}")
+    raise AssertionError(f"Saffron never came back: {g.pos()}")
+
+def silph_field(g, item=None, mark=None, lead_only=True):
+    """Silph Co's own field loop — the hideout's (`hideout_field`, M1037 §5.6),
+    which fights whatever a step starts with `road_battle` (the building's
+    trainers are L25..38, so `battle_loop`'s first-move default is not enough)
+    and raises `Whiteout` when the party fainted under it.
+
+    `lead_only` on purpose (the building owns its bottles): the alternates are
+    L13..23 and a bottle spent on one is a bottle the lead does not get —
+    m20's own trace had RATICATE drink four of them in the 7F rival fight
+    (M1043 §4.2)."""
+    return hideout_field(g, silph_kit(g, item), mark, lead_only=lead_only)
+
+
+def silph_boss(g, item=None, mark=None, boost=4):
+    """A boss room's fight (7F's rival, 11F's GIOVANNI): the X-item prelude
+    first — three X ATTACKs on the fight's own first menu (`boss_boost`; the
+    rival's PIDGEOT opens with FEATHERDANCE, -2 stages, so +3 is what keeps the
+    lead above neutral once it lands) —
+    and then the road loop, with the bottles kept for the lead.  The scene
+    boxes riding in front of the battle are paged out here too, so the leg's
+    own walk only has to press onto the trigger row."""
+    boosted = False
+    for _ in range(600):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if g.in_battle_chain(st):
+            b = st.get("battle") or {}
+            if boost and not boosted:
+                # The prelude owns the fight until it is done: `boss_boost`
+                # waits for the action menu itself, and handing the fight to
+                # `road_battle` first would let *it* open the move list — the
+                # prelude never runs then (M1043's leg4 measured exactly that:
+                # the bag still held all six X ATTACKs when the party fell).
+                # The lead is topped up first: the prelude's uses are free hits
+                # for the foe, and a lead that walked in hurt does not survive
+                # them (leg8: 33/131 into PIDGEOT's WING ATTACK).
+                for _ in range(2):
+                    b = g.battle_state()
+                    lead = (st.get("party") or [{}])[0]
+                    if b.get("phase") != "menu" or b.get("max") != lead.get("max"):
+                        break
+                    if b.get("hp", 0) * 100 >= b.get("max", 1) * 60:
+                        break
+                    if g.bag_count(silph_kit(g, item)) == 0:
+                        break
+                    g.use_item_in_battle(silph_kit(g, item))
+                # GUARD_SPEC first where the shelf's own is in the bag: the
+                # rival's PIDGEOT opens with FEATHERDANCE (-2 Attack stages)
+                # and the ring's NIDOQUEEN with SCREECH — the MIST blocks the
+                # drop (`battle.rs`'s `mist_blocked`), so the prelude's stages
+                # hold for the whole fight instead of being halved away.
+                if g.bag_count("GUARD_SPEC") > 0:
+                    try:
+                        boss_boost(g, item="GUARD_SPEC", times=1, mark=mark)
+                    except (Whiteout, AssertionError):
+                        pass
+                n_x = g.bag_count("X_ATTACK")
+                if n_x > 0:
+                    # three while the hoard is deep, two once it is not: the
+                    # ring is still ahead (M1043's leg10 reached Giovanni with
+                    # an empty bag)
+                    try:
+                        boss_boost(g, times=min(boost, 3 if n_x >= 6 else 2),
+                                   mark=mark)
+                    except Whiteout:
+                        raise
+                    except AssertionError as e:
+                        # The battle bag's own pocket view can miss an item the
+                        # game's bag still carries: leg11's ring fight read
+                        # `X_ATTACK is not in ITEMS: [...]` with `X_ATTACKx1`
+                        # in the state's bag — the item is spent, the slot is
+                        # not, and the battle's rows come from its own copy.
+                        # The fight goes in without the prelude (and the bag is
+                        # closed again, `battle_menu_to`'s own rule).
+                        print(f"  [silph] the prelude's bag view refused: "
+                              f"{e} — the fight goes in without it", flush=True)
+                        try:
+                            g.battle_menu_to(0, tries=60)   # back to FIGHT
+                        except AssertionError:
+                            pass
+                        boosted = True
+                        continue
+                else:
+                    print("  [silph] no X ATTACK left in the bag — the fight "
+                          "goes in bare", flush=True)
+                boosted = True
+                continue
+            road_battle(g, item=silph_kit(g, item), floor=0.6, max_iters=8000,
+                        lead_only=True)
+            continue
+        if st["mode"] == "dialog":
+            g.interact()
+            continue
+        if st["mode"] == "menu":
+            g.d.press("b")
+            g.step(6)
+            continue
+        if st["mode"] == "evolution":
+            g.clear_evolution()
+            continue
+        if st["mode"] == "name":
+            g.d.press("b")
+            g.step(8)
+            continue
+        if st["mode"] == "warp" or st.get("script") or st.get("locked"):
+            g.step(8)
+            continue
+        if st["mode"] == "overworld":
+            return st
+        g.step(8)
+    raise AssertionError(f"the boss room's fight never came back: {g.pos()} "
+                         f"({g.st()['mode']})")
+
+
+def silph_step(g, x, y, item=None, mark=None, tries=8):
+    """One walk of the building's rooms — the Tower's own (`tower_step`): the
+    corridors are the sight cones, so the walk goes straight through them
+    (`avoid=False`) and the leg's fights are the road."""
+    for _ in range(tries):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st["mode"] == "overworld" and (st["x"], st["y"]) == (x, y):
+            return st
+        walk(g, x, y, tries=40, item=silph_kit(g, item), avoid=False)
+    raise AssertionError(f"the Silph walk to ({x}, {y}) never came: "
+                         f"{g.pos()} ({g.st()['mode']})")
+
+
+def silph_stair(g, frm, approach, press, dest, landing, item=ROAD_POTION,
+                mark=None):
+    """One of the building's stairwells or pads: walk to the approach, press
+    onto the tile (a standing warp — the step *is* the ride), and check both the
+    floor and the landing."""
+    for _ in range(30):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st["map"] == dest:
+            break
+        require(st["map"] == frm,
+                f"the Silph walk is not on {frm}: {g.pos()}")
+        silph_step(g, *approach, item=item, mark=mark)
+        g.face(press)
+        g.d.press(press)
+        g.step(16)
+        silph_field(g, item, mark)
+    st = g.st()
+    require(st["map"] == dest and (st["x"], st["y"]) == landing,
+            f"the {frm}{approach} press {press} never landed {dest}{landing}: "
+            f"{g.pos()}")
+    return st
+
+
+def silph_climb(g, hops, item=ROAD_POTION, mark=None):
+    """A chain of the building's stairs/pads, from wherever the player stands: a
+    hop whose floor is behind them is skipped and the chain picks up at the hop
+    that owns their floor (the wake-up Centre and a resumed segment both leave
+    them somewhere this chain knows).  The caller reads the floor it wants at
+    the end."""
+    for frm, way, approach, press, dest, landing in hops:
+        st = g.st()
+        if st["map"] == dest:
+            continue
+        if st["map"] != frm:
+            continue
+        for x, y in way:
+            silph_step(g, x, y, item=item, mark=mark)
+        silph_stair(g, frm, approach, press, dest, landing, item, mark)
+    return g.st()
+
+
+def silph_nap(g, item=ROAD_POTION, mark=None):
+    """9F's own free heal: the woman at (2,16) runs
+    `EventScript_OutOfCenterPartyHeal` (`HealPlayerParty`) — the building's only
+    heal, and the pause a player takes before its two boss rooms.  Her room is
+    9F's west half and the pad's own landing (22,18) is seventy tiles from her.
+
+    The walk crosses **9F's Door2** ((12..13, 15..17) — the block her map's own
+    `OnLoad` closes): m20's first measurement walked the room with the doors
+    held *open* in the offline model and the live grid then refused it (`no path
+    (22,18) -> (2,17)`), so the leg opens the door on the way — (13,16) is the
+    block's own bg event, faced from (14,16) — and that one door is the only one
+    the route needs.
+
+    The walk always takes the heal (m20's own measurements: 5F's Grunt1 leaves
+    a paralyzed lead behind — ARBOK's GLARE — and a paralyzed, otherwise-full
+    party is a state neither the HP read nor the bag can see, because the debug
+    state carries no condition field and `road_battle` only drinks)."""
+    st = g.st()
+    require(st["map"] == "SilphCo_9F", f"m20 is not on 9F: {g.pos()}")
+    if g.grid()["grid"][SILPH_9F_DOOR2_TILE[1]][SILPH_9F_DOOR2_TILE[0]] == "#":
+        silph_step(g, *SILPH_9F_DOOR2_STAND, item=item, mark=mark)
+        silph_door(g, SILPH_9F_DOOR2_STAND, "left", SILPH_9F_DOOR2_TILE,
+                   item, mark)
+    for _ in range(40):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if all(m["hp"] == m["max"] for m in st["party"]):
+            break
+        require(g.npc_at(*SILPH_9F_HEAL) is not None,
+                f"9F's own heal is not there: {g.pos()}")
+        silph_step(g, *SILPH_9F_HEAL_STAND, item=item, mark=mark)
+        g.face("up")
+        g.d.press("a")
+        g.step(12)
+        silph_field(g, item, mark)
+    st = g.st()
+    require(all(m["hp"] == m["max"] for m in st["party"]),
+            f"9F's own heal never came: "
+            f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}")
+    print(f"  [silph] 9F's own nap: party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    return st
+
+
+def silph_door(g, stand, face, tile, item=ROAD_POTION, mark=None):
+    """One of Silph Co's locked doors.  The CARD KEY is the bag's own key and
+    the door is a bg event: the player stands on the tile beside it, faces it
+    and presses A — the grid's own read is the proof (`silph_doors.rs` writes
+    the bare metatile id over the collision-masked one, so the tile reads floor
+    afterwards and the walk crosses it for real).  Idempotent: an open door
+    walks nothing."""
+    for _ in range(12):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if g.grid()["grid"][tile[1]][tile[0]] != "#":
+            print(f"  [silph] the door at {tile} is open, at {g.pos()}",
+                  flush=True)
+            return st
+        silph_step(g, *stand, item=item, mark=mark)
+        g.face(face)
+        g.d.press("a")
+        g.step(12)
+        silph_field(g, item, mark)
+    require(g.grid()["grid"][tile[1]][tile[0]] != "#",
+            f"the CARD KEY never opened the door at {tile}: {g.pos()}")
+    return g.st()
+
+
+def silph_take_card_key(g, item=ROAD_POTION, mark=None):
+    """5F's own ball: the CARD KEY sits at (22,21) and the corridor's only free
+    neighbour is (21,21), faced right — `finditem` puts the key in the bag and
+    takes the ball off the floor."""
+    st = g.st()
+    require(st["map"] == "SilphCo_5F", f"m20 is not on 5F: {g.pos()}")
+    require(g.npc_at(*SILPH_CARD_KEY) is not None,
+            f"the CARD KEY's ball is not on the floor: {g.pos()}")
+    silph_step(g, *SILPH_CARD_KEY_STAND, item=item, mark=mark)
+    g.face("right")
+    g.d.press("a")
+    g.step(8)
+    for _ in range(240):
+        st = g.st()
+        if g.bag_count("CARD_KEY"):
+            break
+        if st["mode"] == "dialog":
+            g.interact()
+            continue
+        if st["mode"] == "overworld" and not st.get("script") and not st.get("locked"):
+            break
+        g.step(4)
+    require(g.bag_count("CARD_KEY") == 1,
+            f"the CARD KEY never reached the bag: {g.st()['bag']}")
+    st = g.st()
+    print(f"  [silph] the CARD KEY: bag {st['bag']}, money {st['money']}, "
+          f"trainers {st['trainers']}", flush=True)
+    return st
+
+
+def silph_rival(g, item=ROAD_POTION, mark=None):
+    """7F's west pocket: the rival's two rows run in front of him and the
+    pocket's only door is the (5,4) pad, so the walk west along row 4 steps onto
+    the top row on its own — the scene locks the field there (the exclamation,
+    his walk-in, the intro box, then the `RIVAL_SILPH_*` team of the starter
+    the player picked, M783's own rows).  His defeat's `removeobject` is the
+    idempotence."""
+    st = g.st()
+    require(st["map"] == "SilphCo_7F", f"m20 is not on 7F: {g.pos()}")
+    if g.npc_at(*SILPH_RIVAL_BODY) is None:
+        print("  [silph] 7F's rival is already off the floor", flush=True)
+        return st
+    for _ in range(30):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if g.npc_at(*SILPH_RIVAL_BODY) is None:
+            break
+        silph_step(g, *SILPH_RIVAL_STAND, item=item, mark=mark)
+        g.face("left")
+        g.d.press("left")
+        g.step(20)
+        silph_boss(g, item, mark)
+    require(g.npc_at(*SILPH_RIVAL_BODY) is None,
+            f"the 7F rival is still on the floor: {g.pos()} "
+            f"trainers {g.st()['trainers']}")
+    st = g.st()
+    print(f"  [silph] the 7F rival is down: trainers {st['trainers']}, "
+          f"money {st['money']}, party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    return st
+
+
+def silph_giovanni(g, item=ROAD_POTION, mark=None):
+    """11F's ring: GIOVANNI waits at (6,11), his two rows run along the ring's
+    bottom arm, and the door at (5..6, 16..17) is the ring's only mouth — the
+    walk up through it steps onto a row and his own scene plays (the walk-in,
+    the intro, `BOSS_GIOVANNI_2`'s four-mon team).  His defeat is the story's
+    own pair of flags; `VAR_MAP_SCENE_SILPH_CO_11F` then disarms the rows."""
+    st = g.st()
+    require(st["map"] == "SilphCo_11F", f"m20 is not on 11F: {g.pos()}")
+    if "FLAG_HIDE_SAFFRON_ROCKETS" in st["flags"]:
+        print("  [silph] GIOVANNI is already down (the rockets scattered)",
+              flush=True)
+        return st
+    for _ in range(24):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if "FLAG_HIDE_SAFFRON_ROCKETS" in st["flags"]:
+            break
+        require(st["map"] == "SilphCo_11F",
+                f"m20 left 11F's ring: {g.pos()}")
+        silph_step(g, *SILPH_GIOVANNI_STAND, item=item, mark=mark)
+        # (5,18) -> (5,17) -> (5,16) -> (5,15): one press is one tile, and the
+        # row fires on the *arrival* (the door's tiles are floor by now)
+        for _ in range(4):
+            st = g.st()
+            if g.in_battle_chain(st) or (st["x"], st["y"]) == SILPH_GIOVANNI_ROWS[0]:
+                break
+            if st["mode"] != "overworld" or st.get("script") or st.get("locked"):
+                g.step(8)
+                continue
+            g.face("up")
+            g.d.press("up")
+            g.step(20)
+        silph_boss(g, item, mark)
+    require("FLAG_HIDE_SAFFRON_ROCKETS" in g.st()["flags"],
+            f"GIOVANNI's battle never came: {g.pos()} "
+            f"trainers {g.st()['trainers']}")
+    st = g.st()
+    print(f"  [silph] GIOVANNI is down: trainers {st['trainers']}, "
+          f"money {st['money']}, bag {st['bag'][-4:]}, flags "
+          f"{[f for f in st['flags'] if 'SAFFRON' in f]}", flush=True)
+    return st
+
+
+def silph_president(g, item=ROAD_POTION, mark=None):
+    """11F's PRESIDENT (9,9): the MASTER BALL is the item reward for the rescue
+    (`SilphCo_11F_EventScript_President` -> `FLAG_GOT_MASTER_BALL_FROM_SILPH`),
+    and the ring's top arm is the walk to him — a resumed segment that already
+    took it walks nothing."""
+    st = g.st()
+    if "FLAG_GOT_MASTER_BALL_FROM_SILPH" in st["flags"]:
+        return st
+    require(st["map"] == "SilphCo_11F", f"m20 is not on 11F: {g.pos()}")
+    for _ in range(20):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if g.bag_count("MASTER_BALL"):
+            break
+        require(g.npc_at(*SILPH_PRESIDENT) is not None,
+                f"the PRESIDENT is not in the ring: {g.pos()}")
+        silph_step(g, *SILPH_PRESIDENT_STAND, item=item, mark=mark)
+        g.face("up")
+        g.d.press("a")
+        g.step(12)
+        silph_field(g, item, mark)
+    require(g.bag_count("MASTER_BALL") == 1,
+            f"the PRESIDENT's MASTER BALL never came: {g.st()['bag']}")
+    st = g.st()
+    print(f"  [silph] the PRESIDENT's MASTER BALL: bag {st['bag'][-3:]}",
+          flush=True)
+    return st
+
+
+def saffron_center(g, item=ROAD_POTION):
+    """Saffron's own Center: the heal the building wants (Route 8's trainers and
+    its own eleven floors both spend HP, and a wake-up lands here)."""
+    st = g.st()
+    if st["map"] in ("SaffronCity", "SaffronCity_PokemonCenter_1F"):
+        heal_at_center(g, SAFFRON_CENTER_DOOR, "up",
+                       "SaffronCity_PokemonCenter_1F", stand=(7, 4))
+        leave_center(g)
+    return g.st()
+
+
+def saffron_mart(g, hyper_potions=12, revives=2, item=ROAD_POTION):
+    """Saffron's own shelf (door (40,21), the clerk behind the (2,3) counter):
+    the city's late stock is HYPER_POTION and REVIVE — m19's tail spent the
+    bag's last bottle, and `ROAD_POTION`'s own pick walks HYPER first.  Only
+    tops up what is missing, so a ladder re-run does not buy a second shelf."""
+    for _ in range(10):
+        st = g.st()
+        m = st["map"]
+        if m == "SaffronCity_Mart":
+            break
+        if m == "SaffronCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "SaffronCity":
+            g.nav_to(40, 22, tries=900, item=item)
+            g.face("up")
+            g.d.press("up")
+            g.step(20)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise Replan(f"m20 cannot reach Saffron's mart from {g.pos()}")
+    require(g.st()["map"] == "SaffronCity_Mart", f"the mart door: {g.pos()}")
+    if (g.bag_count("HYPER_POTION") >= hyper_potions
+            and g.bag_count("REVIVE") >= revives):
+        return g.st()
+    # Only what the purse affords: a whiteout halves it (`paid ¥N as the prize
+    # money`), so a ladder's second errand buys the remainder instead of dying
+    # on a count the money cannot pay for.
+    g.nav_to(2, 5, tries=60)
+    g.face("up")
+    g.d.press("a")
+    g.step(8)
+    g.wait("shop_open", 600)
+    money = g.st()["money"]
+    n = min(max(0, hyper_potions - g.bag_count("HYPER_POTION")),
+            money // item_price("HYPER_POTION"))
+    if n:
+        g.shop_buy("HYPER_POTION", n)
+    n = min(max(0, revives - g.bag_count("REVIVE")), g.st()["money"] // item_price("REVIVE"))
+    if n:
+        g.shop_buy("REVIVE", n)
+    for _ in range(8):
+        if g.st()["mode"] == "overworld":
+            break
+        if g.st()["mode"] == "dialog":
+            g.interact()
+        else:
+            g.d.press("b")
+            g.step(6)
+    require(g.st()["mode"] == "overworld", f"still in the shop: {g.st()['mode']}")
+    bottles = (g.bag_count("HYPER_POTION") + g.bag_count("SUPER_POTION")
+               + g.bag_count("POTION"))
+    require(bottles >= 6 or g.st()["money"] < item_price("HYPER_POTION"),
+            f"the bag holds no bottles for the building while the purse can "
+            f"still pay: money {g.st()['money']}, bag {g.st()['bag']}")
+    g.nav_to(4, 6, tries=60)
+    g.face("down")
+    g.d.press("down")
+    g.step(20)
+    g.wait("control_ready", 600, must=False)
+    require(g.st()["map"] == "SaffronCity", f"the mart exit: {g.pos()}")
+    return g.st()
+
+
+def lavender_to_saffron(g, item=None, hops=90):
+    """Lavender Town to Saffron City the short way — the mirror of m19's own
+    walk: the town's east seam onto Route 8 (its x71), the road west (its own
+    trainers fence the lane, so `avoid=False` — m19's note), the road's west
+    arrow mat (7,10) into the gate house, and the house's city door (1,5) onto
+    Saffron's (58,27).  Every hop is idempotent, so the leg's ladder can call it
+    again from wherever the game woke the player."""
+    for _ in range(hops):
+        item = item or road_item(g)
+        st = g.st()
+        m = st["map"]
+        if m == "SaffronCity":
+            return st
+        if m in ("LavenderTown_PokemonCenter_1F", "SaffronCity_PokemonCenter_1F"):
+            leave_center(g)
+        elif m == "LavenderTown":
+            walk(g, *LAVENDER_EAST_LANE, tries=400, item=item)
+            for _ in range(4):
+                if g.st()["map"] != "LavenderTown":
+                    break
+                g.face("left")
+                g.d.press("left")
+                g.step(24)
+                g.wait("control_ready", 600, must=False)
+        elif m == "Route8":
+            walk(g, *ROUTE8_WEST_APPROACH, tries=900, item=item, avoid=False)
+            take_door(g, ROUTE8_WEST_APPROACH, "left", "Route8_WestEntrance",
+                      item=item)
+        elif m == "Route8_WestEntrance":
+            # the house's own guard row ((6,4..6)) is crossed on the way to the
+            # city door; the tea's var is already written, so his row is a line
+            walk(g, 9, 5, tries=700, item=item)
+            page_scene(g)
+            if g.st()["map"] != "SaffronCity":
+                take_door(g, GATE_HOUSE_CITY_APPROACH, "left", "SaffronCity",
+                          item=item)
+        else:
+            raise Replan(f"m20 cannot reach Saffron from {g.pos()}")
+    require(g.st()["map"] == "SaffronCity", f"Saffron never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def silph_enter(g, item=ROAD_POTION):
+    """In through Saffron's own door: the street tile below it (33,31), the
+    press up, and 1F's own mat — which is a standing warp of its own (0x65), so
+    the player steps *off* it.  Idempotent: a player already inside walks
+    nothing."""
+    for _ in range(12):
+        st = g.st()
+        m = st["map"]
+        if m.startswith("SilphCo_"):
+            return st
+        if m == "SaffronCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "SaffronCity":
+            walk(g, *SAFFRON_SILPH_STEP, tries=900, item=item)
+            g.face("up")
+            g.d.press("up")
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise Replan(f"m20 cannot reach Silph Co. from {g.pos()}")
+    require(g.st()["map"].startswith("SilphCo_"),
+            f"Silph Co.'s own door never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def m20_silph_co(g, ev, resume=None):
+    """Silph Co.: the CARD KEY, the 7F rival and GIOVANNI.
+
+    The leg is the cartridge's own end of the Saffron story — the building is
+    where the Rockets' Saffron operation dies, and the flag GIOVANNI's defeat
+    writes (`FLAG_HIDE_SAFFRON_ROCKETS`) is the key m17's locked gym door was
+    waiting on.  It starts at m19's archive (Lavender's Center door, the POKé
+    FLUTE in the bag): Route 8 west, its gate house, Saffron City, the city's
+    own Center and Mart (the bag has no bottle at all — m19's tail spent them),
+    the Silph Co. doorstep, and then the building floor by floor — 1F..5F's
+    stair chain, 5F's pad round trip to the CARD KEY's corridor, the x10 column
+    back up, 5F's west stair to 3F, 3F's locked door to (13,14)'s warp into 7F's
+    west pocket (the rival), the (5,8) pad to 11F, the ring's locked door and
+    GIOVANNI, the PRESIDENT's MASTER BALL, and the whole way back out to
+    Saffron's streets — where the eight Rockets are gone and the civilians are
+    back.
+
+    M1043 splits the leg at four of its own edges (`SUB_BOUNDARIES`): the
+    city's own kit (`m20a_saffron`), the CARD KEY (`m20b_cardkey`), the 7F
+    rival (`m20c_rival`) and GIOVANNI (`m20d_giovanni`), so no segment carries
+    more than one of the walk's long stretches."""
+    item = road_item(g)
+    trainers0 = g.st()["trainers"]
+    rockets_before = [g.npc_at(*t) is not None for t in SAFFRON_ROCKETS]
+
+    def to_saffron():
+        # a whiteout *inside* the building wakes at 9F's own heal (her
+        # `HealPlayerParty` re-arms the respawn), so the part's own errand is
+        # already done: the party is up and there is no road to walk
+        if g.st()["map"].startswith("SilphCo_"):
+            print(f"  [silph] the wake-up is the building's own heal: "
+                  f"{g.pos()}", flush=True)
+            at_boundary(g, "m20a_saffron")
+            return
+        lavender_to_saffron(g, item)
+        st = g.st()
+        if st["map"] == "SaffronCity":
+            print(f"  [silph] Saffron's streets: rockets "
+                  f"{[g.npc_at(*t) is not None for t in SAFFRON_ROCKETS]}, the "
+                  f"civilian {SAFFRON_CIVILIAN} "
+                  f"{g.npc_at(*SAFFRON_CIVILIAN) is not None}", flush=True)
+        saffron_center(g, item)
+        saffron_mart(g, item=item)
+        # the X items are Celadon's own shelf (the city marts stop at bottles):
+        # the 7F rival's FEATHERDANCE halves the lead's Attack for the rest of
+        # the fight, and two X ATTACKs are what put CUT back above the bar
+        # (M1043 §4.3's own measurements)
+        celadon_x_items(g, count=13, guards=2, item=item)
+        st = g.st()
+        print(f"  [silph] Saffron's own kit: money {st['money']}, "
+              f"bag {st['bag'][-4:]}, party "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+        at_boundary(g, "m20a_saffron")
+
+    def the_card_key():
+        silph_enter(g, item)
+        silph_climb(g, SILPH_CLIMB[:4], item, mark)      # 1F -> 5F's landing
+        silph_climb(g, SILPH_CLIMB[4:], item, mark)      # the column + the ride
+        st = g.st()
+        require(st["map"] == "SilphCo_5F",
+                f"5F's own floor never came: {g.pos()}")
+        silph_step(g, *SILPH_CARD_KEY_STAND, item=item, mark=mark)
+        if not g.bag_count("CARD_KEY"):
+            silph_take_card_key(g, item, mark)
+        else:
+            print("  [silph] the CARD KEY is already in the bag", flush=True)
+        at_boundary(g, "m20b_cardkey")
+
+    def the_rival():
+        # the bottom corridor back to the x10 column (the pad's own round trip
+        # from (11,20), the corridor's second mouth), then the column up and
+        # 5F's west stair.  3F's Door2 is the only crossing west, so it is
+        # opened by facing it from the (22,13) stand tile first.
+        silph_climb(g, SILPH_BOUNCE_IN, item, mark)
+        silph_nap(g, item, mark)
+        silph_climb(g, SILPH_BOUNCE_OUT, item, mark)
+        silph_climb(g, SILPH_TO_3F, item, mark)
+        st = g.st()
+        require(st["map"] == "SilphCo_3F", f"3F's own floor never came: {g.pos()}")
+        silph_step(g, *SILPH_3F_DOOR_STAND, item=item, mark=mark)
+        silph_door(g, SILPH_3F_DOOR_STAND, "left", SILPH_3F_DOOR_TILE,
+                   item, mark)
+        silph_climb(g, SILPH_3F_TO_7F, item, mark)
+        st = g.st()
+        require(st["map"] == "SilphCo_7F", f"7F's own floor never came: {g.pos()}")
+        silph_rival(g, item, mark)
+        at_boundary(g, "m20c_rival")
+
+    def giovanni():
+        # the rival fight leaves the lead down (m20's own trace: 0 HP, two
+        # alternates with it) and the ring is the building's hardest room — the
+        # 9F woman is the pause a player takes, and her room is the same stair
+        # chain this leg walks anyway
+        st = g.st()
+        if (any(m["hp"] == 0 for m in st["party"]) or not party_fit(st, 0.6)
+                or st["map"] == "SilphCo_9F"):
+            print(f"  [silph] the ring's own road back "
+                  f"({[(m['sp'], m['lv'], m['hp']) for m in st['party']]}) — "
+                  f"9F's own heal and back (the party state is not the only "
+                  f"reason: a wake-up there needs the walk, not the heal)",
+                  flush=True)
+            silph_climb(g, SILPH_BACK_TO_9F, item, mark)
+            silph_nap(g, item, mark)
+            silph_climb(g, SILPH_FROM_9F, item, mark)
+        silph_climb(g, SILPH_TO_11F, item, mark)
+        st = g.st()
+        require(st["map"] == "SilphCo_11F",
+                f"11F's own floor never came: {g.pos()}")
+        silph_step(g, 2, 6, item=item, mark=mark)        # off the (2,5) pad
+        st = g.st()
+        print(f"  [silph] the ring's own door: bag {st['bag'][-4:]}, party "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+        silph_step(g, *SILPH_11F_DOOR_STAND, item=item, mark=mark)
+        silph_door(g, SILPH_11F_DOOR_STAND, "up", SILPH_11F_DOOR_TILE,
+                   item, mark)
+        silph_giovanni(g, item, mark)
+        silph_president(g, item, mark)
+        at_boundary(g, "m20d_giovanni")
+
+    def out_of_the_building():
+        silph_climb(g, SILPH_EXIT, item, mark)
+        st = g.st()
+        require(st["map"] == "SaffronCity",
+                f"Saffron's own street never came back: {g.pos()}")
+        step_off_warp(g)
+
+    parts = [("m20a_saffron", to_saffron),
+             ("m20b_cardkey", the_card_key),
+             ("m20c_rival", the_rival),
+             ("m20d_giovanni", giovanni)]
+    mark = g.whiteouts
+    attempts = 3
+    for attempt in range(1, attempts + 1):
+        try:
+            mark = g.whiteouts
+            for part in leg_parts(resume, parts, "m20_silph_co"):
+                part()
+                if g.whiteouts > mark:
+                    raise Whiteout(g.last_whiteout)
+            out_of_the_building()
+            break
+        except (Whiteout, Replan) as e:
+            if attempt == attempts:
+                raise
+            print(f"  [silph] attempt {attempt}/{attempts}: {e} — "
+                  f"back onto the road", flush=True)
+            # the wake-up is Saffron's Center and a segment resuming at one of
+            # the leg's own sub-boundaries skipped the parts that own the road
+            # back *in* (`leg_parts`): walk them up to the resume edge (all
+            # idempotent), which is the M1041 §5.8 rule one leg on.
+            if resume is not None and g.st()["map"] not in (
+                    "SilphCo_1F", "SilphCo_2F", "SilphCo_3F", "SilphCo_4F",
+                    "SilphCo_5F", "SilphCo_6F", "SilphCo_7F", "SilphCo_8F",
+                    "SilphCo_9F", "SilphCo_10F", "SilphCo_11F"):
+                edge = boundary_index(resume)
+                for sid, fn in parts:
+                    if boundary_index(sid) > edge:
+                        break
+                    fn()
+    st = g.st()
+    require(st["map"] == "SaffronCity", f"off Saffron's streets: {g.pos()}")
+    require("FLAG_WORLD_MAP_SILPH_CO_1F" in st["flags"],
+            "the building's own world-map flag (1F's `OnTransition`)")
+    require(g.bag_count("CARD_KEY") == 1, f"the CARD KEY in the bag: {st['bag']}")
+    # The two doors the walk opened (their flags are what the map loads read).
+    require("FLAG_SILPH_3F_DOOR_2" in st["flags"],
+            f"3F's own door flag: {[f for f in st['flags'] if 'SILPH' in f]}")
+    require("FLAG_SILPH_11F_DOOR" in st["flags"],
+            f"11F's own door flag: {[f for f in st['flags'] if '11F' in f]}")
+    # GIOVANNI's defeat is the story's own pair, and the street is what reads it.
+    require("FLAG_HIDE_SAFFRON_ROCKETS" in st["flags"]
+            and "saffron_rockets_gone" in st["flags"],
+            f"the rockets' own flag (GIOVANNI's `setflag`): "
+            f"{[f for f in st['flags'] if 'SAFFRON' in f]}")
+    require("FLAG_HIDE_SAFFRON_CIVILIANS" not in st["flags"],
+            f"the civilians are back (his `clearflag`): "
+            f"{[f for f in st['flags'] if 'CIVILIAN' in f]}")
+    require(g.bag_count("MASTER_BALL") == 1,
+            f"the MASTER BALL in the bag: {st['bag']}")
+    # NOTE (M1043, the M1041 §5.1 shape): the port's PRESIDENT is a hand-written
+    # branch (`game.rs`'s `is_president`) that hands the ball over and pushes
+    # its own story flag `master_ball`, but does **not** set the ROM row's
+    # `FLAG_GOT_MASTER_BALL_FROM_SILPH` (`SilphCo_11F_EventScript_President`'s
+    # own `setflag`).  The assertion leans on what the port really writes: the
+    # item (the ROM's `giveitem_msg` lands it too) and the mirror flag — the
+    # gap is named in the notes, not fixed here (no `crates/` in this slice).
+    require("master_ball" in st["flags"]
+            or "FLAG_GOT_MASTER_BALL_FROM_SILPH" in st["flags"],
+            f"the PRESIDENT's own one-time flag: "
+            f"{[f for f in st['flags'] if 'MASTER' in f or 'master' in f]}")
+    gone = [t for t in SAFFRON_ROCKETS if g.npc_at(*t) is None]
+    require(len(gone) == len(SAFFRON_ROCKETS),
+            f"the street's Rockets: {[(t, g.npc_at(*t)) for t in SAFFRON_ROCKETS]} "
+            f"(before the building they were {rockets_before})")
+    require(g.npc_at(*SAFFRON_CIVILIAN) is not None,
+            f"the civilian {SAFFRON_CIVILIAN} is back on the street")
+    require("FLAG_BADGE04_GET" in st["flags"], "the Rainbow Badge still stands")
+    require(sum(1 for f in st["flags"] if f.startswith("FLAG_BADGE0")
+                and f.endswith("_GET")) == 4,
+            f"four badges (the fifth is the story's to give): "
+            f"{[f for f in st['flags'] if 'BADGE' in f]}")
+    require(st["trainers"] > trainers0,
+            f"the building's trainers were really fought "
+            f"({trainers0} -> {st['trainers']})")
+    print(f"  [silph] the building is clear: money {st['money']}, "
+          f"bag {st['bag'][-3:]}, trainers {st['trainers']}, dex {st['dex']}, "
+          f"party {[(m['sp'], m['lv'], m['hp']) for m in st['party']]}",
+          flush=True)
+    ev("m20", st)
+
+
 def engine_commit():
     """The tree's HEAD, for the report's `engine_commit` and the checkpoint
     manifest. `FRLG_ENGINE_COMMIT` overrides it: the M1024 runs happen in a
@@ -6583,6 +7688,7 @@ MILESTONE_FNS = {
     "m17_saffron_city": m17_saffron_city,
     "m18_silph_scope": m18_silph_scope,
     "m19_poke_flute": m19_poke_flute,
+    "m20_silph_co": m20_silph_co,
 }
 
 
