@@ -9792,6 +9792,30 @@ impl Battle {
             }
             let Some(mv0) = pokedex.move_(&mv_name).cloned() else { return };
             let mut mv = mv0;
+            // The line a move's own `attackstring` prints. A branch the ROM
+            // reaches *before* `attackanimation` prints it and then stops: the
+            // strike step would open the animation gate (`StrikeBeat::Anim`),
+            // and the ROM runs no animation here to close it (M1046).
+            fn used_line(b: &Battle, attacker_is_player: bool, mv_name: &str) -> Step {
+                let name = if attacker_is_player {
+                    b.player.display_name().to_string()
+                } else {
+                    b.foe_name()
+                };
+                Step::ShowTextPage(format!("{name} used"), format!("{}!", move_label(mv_name)))
+            }
+            // `STRINGID_PKMNHPFULL` ("{mon}'s HP is full!", src/battle_message.c:
+            // 125) — the shared exit the heals take at full HP
+            // (`BattleScript_AlreadyAtFullHp`) and SWALLOW's full-HP case
+            // (`gSwallowFailStringIds[B_MSG_SWALLOW_FULL_HP]`) print.
+            fn full_hp_line(b: &Battle, attacker_is_player: bool) -> Step {
+                let name = if attacker_is_player {
+                    b.player.display_name().to_string()
+                } else {
+                    b.foe_name()
+                };
+                Step::ShowText(format!("{name}'s HP is full!"))
+            }
             // The gate prologue runs only on a normal strike — a rebound
             // (snatched/bounced) execution replays the move effect directly.
             if !rebound {
@@ -9805,9 +9829,10 @@ impl Battle {
                 let asleep = matches!(attacker_status, StatusCondition::Sleep(_));
                 if snore_effect {
                     if !asleep {
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                            dyn_power: None,
-                        });
+                        // `BattleScript_EffectSnore` (data/battle_scripts_1.s:
+                        // 1253-1258): awake → `attackstring`, `ppreduce`,
+                        // `goto BattleScript_ButItFailed` — no `attackanimation`.
+                        steps.push(used_line(b, attacker_is_player, &mv_name));
                         steps.push(Step::ShowText("But it failed!".into()));
                         return;
                     }
@@ -9972,9 +9997,11 @@ impl Battle {
                         }
                     }
                     if pool.is_empty() {
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                            dyn_power: None,
-                        });
+                        // `assistattackselect BattleScript_ButItFailedPpReduce`
+                        // (data/battle_scripts_1.s:2362-2367): the attack string
+                        // is already up, and the empty pool goes straight to
+                        // `ButItFailed` — no `attackanimation`.
+                        steps.push(used_line(b, attacker_is_player, &mv_name));
                         steps.push(Step::ShowText("But it failed!".into()));
                         return;
                     }
@@ -10125,9 +10152,11 @@ impl Battle {
                 // moves while the timer runs (decomp tauntTimer check).
                 let taunted_self = if attacker_is_player { b.player_taunted > 0 } else { b.enemy_taunted > 0 };
                 if taunted_self && mv.power == 0 {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                        dyn_power: None,
-                    });
+                    // `BattleScript_MoveUsedIsTaunted` (data/battle_scripts_1.s:
+                    // 3528-3532, reached from `atkCanceller_UnableToUseMove`,
+                    // src/battle_util.c:1386-1391): one printstring — **no**
+                    // `attackstring` and no `attackanimation`. The attack string
+                    // the other failure branches carry is not printed here.
                     steps.push(Step::ShowText("It can't use status moves while taunted!".into()));
                     return;
                 }
@@ -10141,6 +10170,17 @@ impl Battle {
                 } else {
                     (b.enemy.hp, b.enemy.max_hp)
                 };
+                // `recoverbasedonsunlight BattleScript_AlreadyAtFullHp`
+                // (data/battle_scripts_1.s:1726-1733): at full HP the script
+                // jumps to the ROM's shared "…'s HP is full!" exit
+                // (:2038-2042) and never reaches `BattleScript_PresentHealTarget`
+                // — so, like the other heals in this family, a full-HP use
+                // prints its lines and runs no `attackanimation`.
+                if hp >= max_hp {
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
+                    steps.push(full_hp_line(b, attacker_is_player));
+                    return;
+                }
                 let frac = match (b.eff_weather(), mv.name.as_str()) {
                     (2, "MORNING_SUN") | (2, "SYNTHESIS") | (1, "MOONLIGHT") => max_hp * 2 / 3,
                     (1, "MORNING_SUN") | (1, "SYNTHESIS") | (2, "MOONLIGHT") => max_hp / 4,
@@ -10152,7 +10192,12 @@ impl Battle {
                 } else {
                     b.enemy.hp = hp + healed;
                 }
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                steps.push(Step::Attack {
+                    attacker_is_player,
+                    move_name: mv_name.clone(),
+                    damage: 0,
+                    eff_x10: 10,
+                    missed: false,
                     dyn_power: None,
                 });
                 steps.push(Step::ShowText("It regained health!".into()));
@@ -10160,16 +10205,35 @@ impl Battle {
             }
             // EFFECT_RESTORE_HP: self-heal half of max HP.
             if matches!(move_effect(&mv), MoveEffect::HealHalf) {
-                let _ = if attacker_is_player {
-                    let h = (b.player.max_hp / 2).max(1);
-                    b.player.hp = (b.player.hp + h).min(b.player.max_hp);
-                    0
+                let (hp, max_hp) = if attacker_is_player {
+                    (b.player.hp, b.player.max_hp)
                 } else {
-                    let h = (b.enemy.max_hp / 2).max(1);
-                    b.enemy.hp = (b.enemy.hp + h).min(b.enemy.max_hp);
-                    0
+                    (b.enemy.hp, b.enemy.max_hp)
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                // `BattleScript_EffectSoftboiled` (data/battle_scripts_1.s:
+                // 2023-2036) for SOFT_BOILED, and the same
+                // `EFFECT_RESTORE_HP` shape for RECOVER:
+                // `tryhealhalfhealth BattleScript_AlreadyAtFullHp, BS_TARGET`
+                // — the full-HP exit (`:2038-2042`) prints "…'s HP is full!" and
+                // stops before `BattleScript_PresentHealTarget`'s
+                // `attackanimation` (`:2029`).
+                if hp >= max_hp {
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
+                    steps.push(full_hp_line(b, attacker_is_player));
+                    return;
+                }
+                let h = (max_hp / 2).max(1);
+                if attacker_is_player {
+                    b.player.hp = (b.player.hp + h).min(b.player.max_hp);
+                } else {
+                    b.enemy.hp = (b.enemy.hp + h).min(b.enemy.max_hp);
+                }
+                steps.push(Step::Attack {
+                    attacker_is_player,
+                    move_name: mv_name.clone(),
+                    damage: 0,
+                    eff_x10: 10,
+                    missed: false,
                     dyn_power: None,
                 });
                 steps.push(Step::ShowText("Regained health!".into()));
@@ -10582,17 +10646,17 @@ impl Battle {
                         {
                             mv = copy_mv; // fall through and play it out
                         } else {
-                            steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                                dyn_power: None,
-                            });
+                            // `BattleScript_EffectMirrorMove` (data/battle_scripts_1.s:
+                            // 466-477): `attackstring`, `pause`, `trymirrormove`,
+                            // then the failure lines — `attackanimation` is not
+                            // in this script at all.
+                            steps.push(used_line(b, attacker_is_player, &mv_name));
                             steps.push(Step::ShowText("But it failed!".into()));
                             return;
                         }
                     }
                     _ => {
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                            dyn_power: None,
-                        });
+                        steps.push(used_line(b, attacker_is_player, &mv_name));
                         steps.push(Step::ShowText("But it failed!".into()));
                         return;
                     }
@@ -10672,13 +10736,23 @@ impl Battle {
             // data/battle_scripts_1.s:1540-1548).
             if matches!(move_effect(&mv), MoveEffect::Spikes) {
                 let l = if attacker_is_player { &mut b.player_spikes } else { &mut b.enemy_spikes };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 if *l >= 3 {
+                    // `trysetspikes BattleScript_ButItFailedAtkStringPpReduce`
+                    // (data/battle_scripts_1.s:1540-1549): the three-layer exit
+                    // prints the attack string and fails; the `attackanimation`
+                    // stands after it, on the layer-laid path alone.
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 } else {
                     *l += 1;
+                    steps.push(Step::Attack {
+                        attacker_is_player,
+                        move_name: mv_name.clone(),
+                        damage: 0,
+                        eff_x10: 10,
+                        missed: false,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText("Spikes were scattered around the foe's side!".into()));
                 }
                 return;
@@ -10784,9 +10858,10 @@ impl Battle {
                     StatusCondition::Sleep(_)
                 );
                 if !asleep {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                        dyn_power: None,
-                    });
+                    // `BattleScript_EffectSleepTalk` (data/battle_scripts_1.s:
+                    // 1307-1312): awake → `attackstring`, `ppreduce`, `goto
+                    // BattleScript_ButItFailed` — no `attackanimation`.
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                     return;
                 }
@@ -10815,9 +10890,12 @@ impl Battle {
                     })
                     .collect();
                 if usable.is_empty() {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                        dyn_power: None,
-                    });
+                    // Same script's second failure exit: the asleep branch has
+                    // already printed the attack string, and
+                    // `trychoosesleeptalkmove` falling through goes
+                    // `pause; goto BattleScript_ButItFailed` (1307-1322) — no
+                    // `attackanimation` here either.
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                     return;
                 }
@@ -10855,9 +10933,11 @@ impl Battle {
             }
             // FAKE_OUT: first turn only (any later use fails).
             if mv.effect == "EFFECT_FAKE_OUT" && b.battle_turn > 1 {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
+                // `BattleScript_EffectFakeOut` (data/battle_scripts_1.s:2044-2053):
+                // `jumpifnotfirstturn BattleScript_ButItFailedAtkStringPpReduce`
+                // — attack string, `ppreduce`, `ButItFailed`; the animation is
+                // on `BattleScript_EffectHit`, which this exit never reaches.
+                steps.push(used_line(b, attacker_is_player, &mv_name));
                 steps.push(Step::ShowText("But it failed!".into()));
                 return;
             }
@@ -10971,13 +11051,24 @@ impl Battle {
             }
             // TELEPORT: wild battles end in a run (trainer battles fail).
             if matches!(move_effect(&mv), MoveEffect::Teleport) {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
-                // Trainer battles refuse the escape (BATTLE_TYPE_TRAINER).
+                // `BattleScript_EffectTeleport` (data/battle_scripts_1.s:
+                // 1921-1933): `attackstring`, `ppreduce`, then
+                // `jumpifbattletype BATTLE_TYPE_TRAINER, BattleScript_ButItFailed`
+                // — the trainer exit prints "But it failed!" with no animation
+                // (the `attackanimation` sits after the escape checks, on the
+                // fleeing path alone).
                 if b.is_trainer {
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 } else {
+                    steps.push(Step::Attack {
+                        attacker_is_player,
+                        move_name: mv_name.clone(),
+                        damage: 0,
+                        eff_x10: 10,
+                        missed: false,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText("It fled from battle!".into()));
                     steps.push(Step::End(BattleOutcome::Ran));
                 }
@@ -11092,16 +11183,36 @@ impl Battle {
                 } else {
                     (&mut b.enemy.hp, b.enemy.max_hp)
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
+                // `BattleScript_EffectSwallow` (data/battle_scripts_1.s:
+                // 2115-2126): `stockpiletohpheal BattleScript_SwallowFail` —
+                // the empty-stock and full-HP exits jump *past* the
+                // `goto BattleScript_PresentHealTarget` that carries the
+                // animation (M1015 §3.6's full-HP heal family). The two exits
+                // also print different lines: `gSwallowFailStringIds` maps
+                // B_MSG_SWALLOW_FAILED to STRINGID_FAILEDTOSWALLOW and
+                // B_MSG_SWALLOW_FULL_HP to STRINGID_PKMNHPFULL
+                // (src/battle_message.c:996-1001).
                 if *count == 0 || *hp >= max_hp {
+                    let full = *count != 0;
                     *count = 0;
-                    steps.push(Step::ShowText("But it failed!".into()));
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
+                    if full {
+                        steps.push(full_hp_line(b, attacker_is_player));
+                    } else {
+                        steps.push(Step::ShowText("But it failed!".into()));
+                    }
                 } else {
                     let heal = (max_hp / (1 << (3 - *count))).max(1);
                     *hp = (*hp + heal).min(max_hp);
                     *count = 0;
+                    steps.push(Step::Attack {
+                        attacker_is_player,
+                        move_name: mv_name.clone(),
+                        damage: 0,
+                        eff_x10: 10,
+                        missed: false,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText("It regained health!".into()));
                 }
                 return;
@@ -11412,16 +11523,29 @@ impl Battle {
                 } else {
                     (b.enemy.hp, b.enemy.max_hp)
                 };
-                if hp < max_hp {
-                    if attacker_is_player {
-                        b.player.hp = b.player.max_hp;
-                        b.player_status = StatusCondition::Sleep(2);
-                    } else {
-                        b.enemy.hp = b.enemy.max_hp;
-                        b.enemy_status = StatusCondition::Sleep(2);
-                    }
+                // `BattleScript_EffectRest` (data/battle_scripts_1.s:735-747):
+                // `trysetrest BattleScript_AlreadyAtFullHp` — the full-HP exit
+                // shares the heals' "...'s HP is full!" line (:2038-2042) and
+                // never reaches the `goto BattleScript_PresentHealTarget` that
+                // carries the animation.
+                if hp >= max_hp {
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
+                    steps.push(full_hp_line(b, attacker_is_player));
+                    return;
                 }
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                if attacker_is_player {
+                    b.player.hp = b.player.max_hp;
+                    b.player_status = StatusCondition::Sleep(2);
+                } else {
+                    b.enemy.hp = b.enemy.max_hp;
+                    b.enemy_status = StatusCondition::Sleep(2);
+                }
+                steps.push(Step::Attack {
+                    attacker_is_player,
+                    move_name: mv_name.clone(),
+                    damage: 0,
+                    eff_x10: 10,
+                    missed: false,
                     dyn_power: None,
                 });
                 steps.push(Step::ShowText("Rested and regained health!".into()));
@@ -25846,6 +25970,307 @@ mod tests {
             ),
             "the player's own action still follows"
         );
+    }
+
+    // ── M1046: the "fails before the animation" family ─────────────────────
+    //
+    // Each move below reaches its failure exit **before** the ROM's
+    // `attackanimation` (line numbers in each test's doc). The port used to
+    // push a `Step::Attack` there — the step that opens the strike chain
+    // (`StrikeBeat::Anim`) — so the beat waited on an animation the ROM never
+    // plays. The ROM prints its own lines and ends the move.
+
+    /// Plan the player's move and park the battle on its first script step,
+    /// the way `plan_turn`'s caller does.
+    fn plan_player_move(b: &mut Battle, d: &Pokedex, c: &TypeChart, mv: &str) {
+        b.script = b.plan_turn(d, c, mv);
+        b.script_pos = 0;
+        b.phase = BattlePhase::Resolving { t: 0 };
+        b.apply_step_text();
+    }
+
+    /// A failure exit the ROM reaches before `attackanimation` must print its
+    /// lines and give the turn back: no `Step::Attack` for `blocked_move`
+    /// (nothing opens an animation gate), the attack string present/absent
+    /// exactly as the ROM's script has it, the ROM's own failure line, and the
+    /// menu back within bounded frames.
+    fn assert_fails_without_a_strike(
+        b: &mut Battle,
+        d: &Pokedex,
+        c: &TypeChart,
+        blocked_move: &str,
+        attack_string: bool,
+        fail_line: &str,
+    ) {
+        let label = format!("{}!", move_label(blocked_move));
+        assert!(
+            !b.script.is_empty(),
+            "{blocked_move}: the plan has steps (a wrong move name would plan nothing)"
+        );
+        assert!(
+            !b.script
+                .iter()
+                .any(|s| matches!(s, Step::Attack { move_name, .. } if move_name == blocked_move)),
+            "no `Step::Attack` for {blocked_move}: the ROM runs no `attackanimation` on this exit"
+        );
+        assert_eq!(
+            b.script
+                .iter()
+                .any(|s| matches!(s, Step::ShowTextPage(_, t) if *t == label)),
+            attack_string,
+            "the attack string {label:?} on this exit"
+        );
+        assert!(
+            b.script
+                .iter()
+                .any(|s| matches!(s, Step::ShowText(t) if t == fail_line)),
+            "the ROM's failure line {fail_line:?} (script: {} steps)",
+            b.script.len()
+        );
+        assert!(b.move_anim.is_none(), "nothing to animate");
+        let frames = frames_to_menu(b, d, c, 1500);
+        assert!(
+            frames.is_some(),
+            "the beat ends and the turn advances (phase {:?}, beat {:?})",
+            b.debug_phase(),
+            b.debug_beat()
+        );
+    }
+
+    /// ① `BattleScript_EffectSnore` (data/battle_scripts_1.s:1253-1259): awake
+    /// → `attackstring`, `ppreduce`, `goto BattleScript_ButItFailed` — the
+    /// animation is on the asleep path (`BattleScript_DoSnore` → `EffectHit`).
+    #[test]
+    fn a_failed_snore_prints_and_ends_its_beat() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["SNORE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 5);
+        b.enemy_status = StatusCondition::Sleep(3);
+        plan_player_move(&mut b, &d, &c, "SNORE");
+        assert!(
+            b.player_status == StatusCondition::None,
+            "the user is awake — this is the failing path"
+        );
+        assert_fails_without_a_strike(&mut b, &d, &c, "SNORE", true, "But it failed!");
+    }
+
+    /// ② `BattleScript_EffectAssist` (:2362-2367): the attack string is
+    /// already up, and an empty pool takes
+    /// `assistattackselect BattleScript_ButItFailedPpReduce` — no animation.
+    #[test]
+    fn an_empty_assist_pool_prints_and_ends_its_beat() {
+        let d = dex();
+        let c = chart();
+        // The acting mon is the whole party, so every candidate is skipped.
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["ASSIST"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 5);
+        b.enemy_status = StatusCondition::Sleep(3);
+        plan_player_move(&mut b, &d, &c, "ASSIST");
+        assert_fails_without_a_strike(&mut b, &d, &c, "ASSIST", true, "But it failed!");
+    }
+
+    /// ③ `BattleScript_MoveUsedIsTaunted` (:3528-3532, reached from
+    /// `atkCanceller_UnableToUseMove`, src/battle_util.c:1386-1391): a single
+    /// `printstring` — **no** attack string and no `attackanimation`.
+    #[test]
+    fn a_taunted_move_prints_without_a_strike() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["TAUNT", "TACKLE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.player.speed = 200; // the taunt lands before GROWL
+        b.enemy.moves = vec![("GROWL".into(), 30)];
+        plan_player_move(&mut b, &d, &c, "TAUNT");
+        assert!(
+            frames_to_menu(&mut b, &d, &c, 1500).is_some(),
+            "the taunting turn ends"
+        );
+        assert!(b.enemy_taunted > 0, "the foe is still taunted");
+        plan_player_move(&mut b, &d, &c, "TACKLE");
+        assert_fails_without_a_strike(
+            &mut b,
+            &d,
+            &c,
+            "GROWL",
+            false,
+            "It can't use status moves while taunted!",
+        );
+    }
+
+    /// ⑤/⑥ `BattleScript_EffectMirrorMove` (:466-477): `attackstring`,
+    /// `pause`, `trymirrormove` — no `attackanimation` anywhere in the script,
+    /// so both exits ("nothing recorded yet", "recorded but not
+    /// FLAG_MIRROR_MOVE_AFFECTED") print and end.
+    #[test]
+    fn a_mirror_move_with_nothing_to_copy_prints_and_ends_its_beat() {
+        let d = dex();
+        let c = chart();
+        // Turn one: the foe has not moved yet.
+        let party = vec![Mon::new(&d, "PIDGEOT", 30, &["MIRROR_MOVE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 5);
+        b.enemy_status = StatusCondition::Sleep(3);
+        assert!(b.enemy_last_move.is_none());
+        plan_player_move(&mut b, &d, &c, "MIRROR_MOVE");
+        assert_fails_without_a_strike(&mut b, &d, &c, "MIRROR_MOVE", true, "But it failed!");
+
+        // Recorded, but PROTECT carries no FLAG_MIRROR_MOVE_AFFECTED.
+        let party = vec![Mon::new(&d, "PIDGEOT", 30, &["MIRROR_MOVE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 6);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.enemy_last_move = Some("PROTECT".into());
+        assert!(!d.move_("PROTECT").unwrap().mirror_move, "PROTECT is immune to MIRROR MOVE");
+        plan_player_move(&mut b, &d, &c, "MIRROR_MOVE");
+        assert_fails_without_a_strike(&mut b, &d, &c, "MIRROR_MOVE", true, "But it failed!");
+    }
+
+    /// ⑧/⑨ `BattleScript_EffectSleepTalk` (:1307-1322): awake →
+    /// `attackstring`, `ppreduce`, `ButItFailed`; asleep with no usable slot →
+    /// `trychoosesleeptalkmove` falls through to the same `ButItFailed`.
+    #[test]
+    fn a_failed_sleep_talk_prints_and_ends_its_beat() {
+        let d = dex();
+        let c = chart();
+        // Awake.
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["SLEEP_TALK", "TACKLE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 5);
+        b.enemy_status = StatusCondition::Sleep(3);
+        plan_player_move(&mut b, &d, &c, "SLEEP_TALK");
+        assert!(
+            b.player_status == StatusCondition::None,
+            "awake — the first failing path"
+        );
+        assert_fails_without_a_strike(&mut b, &d, &c, "SLEEP_TALK", true, "But it failed!");
+
+        // Asleep, but every remaining slot is unusable: SLEEP_TALK itself is
+        // invalid for the call, FOCUS_PUNCH is excluded by name.
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["SLEEP_TALK", "FOCUS_PUNCH"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 5);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player_status = StatusCondition::Sleep(2);
+        plan_player_move(&mut b, &d, &c, "SLEEP_TALK");
+        assert_fails_without_a_strike(&mut b, &d, &c, "SLEEP_TALK", true, "But it failed!");
+    }
+
+    /// ⑩ `BattleScript_EffectFakeOut` (:2044-2051):
+    /// `jumpifnotfirstturn BattleScript_ButItFailedAtkStringPpReduce` — the
+    /// later-turn exit prints the attack string and fails without animating.
+    #[test]
+    fn a_failed_fake_out_prints_and_ends_its_beat() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["FAKE_OUT", "TACKLE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.battle_turn = 2; // not the first turn
+        plan_player_move(&mut b, &d, &c, "FAKE_OUT");
+        assert_fails_without_a_strike(&mut b, &d, &c, "FAKE_OUT", true, "But it failed!");
+    }
+
+    /// ⑪ `BattleScript_EffectTeleport` (:1921-1933): the trainer exit is
+    /// `jumpifbattletype BATTLE_TYPE_TRAINER, BattleScript_ButItFailed`, which
+    /// sits ahead of the `attackanimation` (that one is on the flee path).
+    #[test]
+    fn a_failed_trainer_teleport_prints_and_ends_its_beat() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "ABRA", 30, &["TELEPORT"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 5);
+        b.is_trainer = true;
+        b.enemy_status = StatusCondition::Sleep(3);
+        plan_player_move(&mut b, &d, &c, "TELEPORT");
+        assert_fails_without_a_strike(&mut b, &d, &c, "TELEPORT", true, "But it failed!");
+    }
+
+    /// ⑫ `BattleScript_EffectSwallow` (:2115-2126):
+    /// `stockpiletohpheal BattleScript_SwallowFail` — both exits jump past the
+    /// `goto BattleScript_PresentHealTarget` that carries the animation, and
+    /// `gSwallowFailStringIds` (src/battle_message.c:996-1001) gives them
+    /// different lines ("But it failed!" vs "…'s HP is full!").
+    #[test]
+    fn a_failed_swallow_prints_and_ends_its_beat() {
+        let d = dex();
+        let c = chart();
+        // Nothing banked.
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["SWALLOW"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 5);
+        b.enemy_status = StatusCondition::Sleep(3);
+        assert_eq!(b.player_stockpile, 0, "no STOCKPILE banked");
+        plan_player_move(&mut b, &d, &c, "SWALLOW");
+        assert_fails_without_a_strike(&mut b, &d, &c, "SWALLOW", true, "But it failed!");
+
+        // Stocked, but already at full HP.
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["SWALLOW"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 5);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player_stockpile = 1;
+        b.player.hp = b.player.max_hp;
+        let name = b.player.display_name().to_string();
+        plan_player_move(&mut b, &d, &c, "SWALLOW");
+        assert_eq!(b.player_stockpile, 0, "the counter is spent either way");
+        assert_fails_without_a_strike(
+            &mut b,
+            &d,
+            &c,
+            "SWALLOW",
+            true,
+            &format!("{name}'s HP is full!"),
+        );
+    }
+
+    /// ⑫ (same family) RECOVER and SOFTBOILED (`BattleScript_EffectSoftboiled`,
+    /// :2023-2030), REST (`BattleScript_EffectRest`, :735-745) and the weather
+    /// heals (`BattleScript_EffectMorningSun`/`Moonlight`/`Synthesis`,
+    /// :1726-1733) all leave at full HP through
+    /// `tryhealhalfhealth`/`trysetrest`/`recoverbasedonsunlight`'s
+    /// `BattleScript_AlreadyAtFullHp` (:2035-2039): the ROM prints "…'s HP is
+    /// full!" and stops before `BattleScript_PresentHealTarget`'s
+    /// `attackanimation`.
+    #[test]
+    fn a_full_hp_heal_prints_and_ends_its_beat() {
+        let d = dex();
+        let c = chart();
+        for (species, mv) in [
+            ("SLOWBRO", "RECOVER"),
+            ("CHANSEY", "SOFT_BOILED"),
+            ("SNORLAX", "REST"),
+            ("ESPEON", "MORNING_SUN"),
+        ] {
+            let party = vec![Mon::new(&d, species, 30, &[mv])];
+            let mut b = Battle::new(&d, party, "PIDGEY", 24, 5);
+            b.enemy_status = StatusCondition::Sleep(3);
+            b.player.hp = b.player.max_hp;
+            let name = b.player.display_name().to_string();
+            plan_player_move(&mut b, &d, &c, mv);
+            assert_eq!(b.player.hp, b.player.max_hp, "{mv}: nothing to heal");
+            assert!(
+                b.player_status == StatusCondition::None,
+                "{mv}: no self-sleep at full HP"
+            );
+            assert_fails_without_a_strike(&mut b, &d, &c, mv, true, &format!("{name}'s HP is full!"));
+        }
+    }
+
+    /// ⑦ M1045 表第 7 行那处（表里写"ASSIST 类"，行号落到的是**这一支**）：
+    /// `BattleScript_EffectSpikes` (:1540-1549) 是
+    /// `attackcanceler` / `trysetspikes BattleScript_ButItFailedAtkStringPpReduce`
+    /// — 三层已满的出口印完 attack string 就失败，`attackanimation` 在它**之后**
+    /// （只有真的撒下了那一层才走）。
+    #[test]
+    fn a_failed_spikes_prints_and_ends_its_beat() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "SANDSLASH", 30, &["SPIKES"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 5);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player_spikes = 3; // this side already carries three layers
+        plan_player_move(&mut b, &d, &c, "SPIKES");
+        assert_eq!(b.player_spikes, 3, "the fourth layer is refused");
+        assert_fails_without_a_strike(&mut b, &d, &c, "SPIKES", true, "But it failed!");
     }
 
     /// M1045 (M1044 §4-0c): the delayed FUTURE_SIGHT hit must run the
