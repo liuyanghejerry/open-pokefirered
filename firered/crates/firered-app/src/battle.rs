@@ -4363,6 +4363,123 @@ impl Battle {
         out
     }
 
+    /// `tryfaintmon`'s own tail (`BattleScript_HandleFaintedMon`,
+    /// data/battle_scripts_1.s:3341-3390): the side that went down gets its
+    /// faint beat, the SPIKES walk bands the replacement, and the battle ends
+    /// when nobody is left to send. The strike's own damage blocks run this
+    /// inline; the delayed FUTURE_SIGHT hit lands *outside* them and has to
+    /// run it too (M1045 — the ROM's `BattleScript_MonTookFutureAttack` ends
+    /// with `tryfaintmon BS_TARGET` / `checkteamslost`,
+    /// data/battle_scripts_1.s:3473-3474).
+    fn faint_followup(&mut self, pokedex: &Pokedex, enemy_fainted: bool, steps: &mut Vec<Step>) {
+        if enemy_fainted {
+            self.note_enemy_fainted();
+            steps.push(Step::Faint { enemy_fainted: true });
+            // `Cmd_getexp` runs at the faint, inside the battle (M824).
+            steps.extend(self.grant_faint_exp(pokedex));
+            if !self.is_trainer || self.enemy_queue.is_empty() {
+                steps.push(Step::End(BattleOutcome::Won));
+                return;
+            }
+            // SPIKES: `tryfaintmon_spikes` walks the trainer's queue
+            // (data/battle_scripts_1.s:3365-3370) — a mon the bill kills
+            // never takes the field, its own `tryfaintmon` beat still runs
+            // where it drops, and the survivor's `switchineffects` line
+            // follows its send-out (:2878-2884).
+            let chain = self.enemy_spikes_chain(pokedex);
+            let (doomed, survivor) = chain.split_at(chain.len().saturating_sub(1));
+            for (name, species, dmg, _, exp) in doomed {
+                if *dmg > 0 {
+                    steps.push(Step::ShowText(format!("Foe {name} is hurt by SPIKES!")));
+                }
+                steps.push(Step::FaintNamed {
+                    is_player: false,
+                    name: format!("Foe {name}"),
+                    species: species.clone(),
+                });
+                steps.extend(exp.iter().cloned());
+            }
+            if let Some((name, _, dmg, false, _)) = survivor.first() {
+                steps.push(Step::ShowText(format!(
+                    "{} sent out {}!",
+                    self.trainer_name, name
+                )));
+                if *dmg > 0 {
+                    let foe = self.foe_name();
+                    steps.push(Step::ShowText(format!("{foe} is hurt by SPIKES!")));
+                } else {
+                    for line in self.switchin_lines(false) {
+                        steps.push(Step::ShowText(line));
+                    }
+                }
+            } else {
+                // The queue ran out on the spikes: the last walked mon died on
+                // its own bill too, so its `tryfaintmon` beat still runs before
+                // the battle ends (`BattleScript_SpikesOnFaintedBattler`,
+                // data/battle_scripts_1.s:3371-3390).
+                for (name, species, dmg, _, exp) in survivor {
+                    if *dmg > 0 {
+                        steps.push(Step::ShowText(format!("Foe {name} is hurt by SPIKES!")));
+                    }
+                    steps.push(Step::FaintNamed {
+                        is_player: false,
+                        name: format!("Foe {name}"),
+                        species: species.clone(),
+                    });
+                    steps.extend(exp.iter().cloned());
+                }
+                steps.push(Step::End(BattleOutcome::Won));
+            }
+            return;
+        }
+        steps.push(Step::Faint { enemy_fainted: false });
+        // A healthy backup takes over instead of a whiteout (FRLG: the next
+        // party mon is sent out).
+        if !self.party.iter().skip(1).any(|m| m.hp > 0) {
+            steps.push(Step::End(BattleOutcome::Lost));
+            return;
+        }
+        let chain = self.backup_spikes_chain(pokedex);
+        let (doomed, survivor) = chain.split_at(chain.len().saturating_sub(1));
+        for (name, species, i, dmg, _) in doomed {
+            if *dmg > 0 {
+                steps.push(Step::ShowText(format!(
+                    "{} is hurt by SPIKES!",
+                    self.party[*i].display_name()
+                )));
+            }
+            steps.push(Step::FaintNamed {
+                is_player: true,
+                name: name.clone(),
+                species: species.clone(),
+            });
+        }
+        if let Some((_, _, i, dmg, false)) = survivor.first() {
+            steps.push(Step::AutoSwitchBackup { slot: *i });
+            if *dmg > 0 {
+                steps.push(Step::ShowText(format!(
+                    "{} is hurt by SPIKES!",
+                    self.party[*i].display_name()
+                )));
+            }
+        } else {
+            if let Some((name, species, i, dmg, true)) = survivor.first() {
+                if *dmg > 0 {
+                    steps.push(Step::ShowText(format!(
+                        "{} is hurt by SPIKES!",
+                        self.party[*i].display_name()
+                    )));
+                }
+                steps.push(Step::FaintNamed {
+                    is_player: true,
+                    name: name.clone(),
+                    species: species.clone(),
+                });
+            }
+            steps.push(Step::End(BattleOutcome::Lost));
+        }
+    }
+
     /// The battle-opening switch-in step: the foe's mon is out first, then
     /// ours (the ROM runs HandleIntimidate-style switch-in effects per battler
     /// in battler order), then the INTIMIDATE stage drop. The lines come back
@@ -10141,9 +10258,30 @@ impl Battle {
                 };
                 let subbed = if attacker_is_player { b.enemy_sub > 0 } else { b.player_sub > 0 };
                 if !sleeping || subbed {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                        dyn_power: None,
-                    });
+                    // The ROM's own failure path (`BattleScript_DreamEaterNoEffect`
+                    // → `goto BattleScript_WasntAffected`, data/battle_scripts_1.s:
+                    // 431-435 / 309-313): `attackstring`, `ppreduce`,
+                    // `waitmessage`, then "…wasn't affected!" — there is **no**
+                    // `attackanimation`/`hitanimation` on this branch at all.
+                    // The port used to push a `Step::Attack` here, which opens
+                    // the strike chain (`StrikeBeat::Anim` and friends) and
+                    // hands the wall-clock to the animation's own gates — the
+                    // animation the ROM never plays had to be waited out and
+                    // could leave the battle parked in `resolving` (M1044 §4.1:
+                    // the foe's HAUNTER picked DREAM_EATER against an awake
+                    // NORMAL backup — both sides out of effective moves, the AI
+                    // scores it above a 0-damage move — and the turn never came
+                    // back). Printing the two lines instead of animating them
+                    // is what `BattleScript_WasntAffected` does.
+                    let name = if attacker_is_player {
+                        b.player.display_name().to_string()
+                    } else {
+                        b.foe_name()
+                    };
+                    steps.push(Step::ShowTextPage(
+                        format!("{name} used"),
+                        format!("{}!", move_label(&mv_name)),
+                    ));
                     steps.push(Step::ShowText("It wasn't affected!".into()));
                     return;
                 }
@@ -13862,6 +14000,20 @@ if let Some((by_player, turns, dmg)) = self.future_shot {
             target.hp = target.hp.saturating_sub(dmg);
             steps.push(Step::ShowText("The future sight struck!".into()));
             self.future_shot = None;
+            // `BattleScript_MonTookFutureAttack`'s own tail
+            // (data/battle_scripts_1.s:3473-3474): `healthbarupdate` /
+            // `datahpupdate` then `tryfaintmon BS_TARGET` and
+            // `checkteamslost` — the delayed hit faints the mon it lands on
+            // exactly like a strike's own damage block does. Without it the
+            // struck side stayed *in play at 0 HP*: the port kept prompting
+            // the fainted mon for a move, and the next damaging hit printed
+            // its faint two turns late (M1045: SABRINA's MR_MIME's
+            // FUTURE_SIGHT left the player's CHARIZARD at `hp 0 / max 143`
+            // across the send-out of her VENOMOTH).
+            let fainted = if by_player { self.enemy.hp == 0 } else { self.player.hp == 0 };
+            if fainted {
+                self.faint_followup(pokedex, by_player, &mut steps);
+            }
         } else {
             self.future_shot = Some((by_player, turns, dmg));
         }
@@ -25604,6 +25756,174 @@ mod tests {
         let d = dex();
         let party = vec![Mon::new(&d, "CHARMELEON", 30, &["SLASH", "TACKLE"])];
         Battle::new(&d, party, "PIDGEOT", 28, seed)
+    }
+
+    /// Frames a battle's own machine needs to reach the action menu again —
+    /// `None` means the turn never came back (the M1044 stall's shape).
+    fn frames_to_menu(b: &mut Battle, d: &Pokedex, c: &TypeChart, cap: u32) -> Option<u32> {
+        for f in 0..cap {
+            let mut a = InputState::new();
+            a.begin_frame();
+            a.press(GbButton::A);
+            b.update(d, c, &a);
+            a.release(GbButton::A);
+            if matches!(b.phase, BattlePhase::Menu) {
+                return Some(f);
+            }
+        }
+        None
+    }
+
+    /// M1045 (M1044 §4-1): a `DREAM EATER` whose target is awake walks the
+    /// ROM's `BattleScript_DreamEaterNoEffect` → `BattleScript_WasntAffected`
+    /// path (data/battle_scripts_1.s:431-435 / 309-313): the attack string,
+    /// `ppreduce`, then "…wasn't affected!" — and **no** `attackanimation`.
+    ///
+    /// The port used to push a `Step::Attack` here, which opens the strike
+    /// chain; the frame this test plays is the one M1044 stalled on (the foe's
+    /// HAUNTER picks DREAM_EATER into a NORMAL backup whose only move is an
+    /// exhausted STRUGGLE — both sides out of effective moves, and the AI
+    /// scores DREAM_EATER above any 0-damage slot). The turn has to come back
+    /// to the menu in bounded frames, with the two lines and no animation held
+    /// open for a gate nobody can release.
+    #[test]
+    fn a_failed_dream_eater_prints_and_ends_its_beat() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "RATICATE", 23, &["TACKLE"])];
+        let mut b = Battle::new(&d, party, "HAUNTER", 34, 7);
+        b.enemy.moves = vec![("DREAM_EATER".into(), 15)];
+        b.player.moves = vec![("TACKLE".into(), 0)];
+        settle_intro(&mut b, &d, &c);
+        b.script = b.plan_turn(&d, &c, "STRUGGLE");
+        b.script_pos = 0;
+        b.phase = BattlePhase::Resolving { t: 0 };
+        b.apply_step_text();
+        assert!(
+            b.player_status == StatusCondition::None,
+            "the target is awake — this is the failing path"
+        );
+        // The attack string is a printed line, not a strike.
+        let lines: Vec<Vec<String>> = b
+            .script
+            .iter()
+            .filter_map(|s| match s {
+                Step::ShowTextPage(a, b) => Some(vec![a.clone(), b.clone()]),
+                Step::ShowText(t) => Some(vec![t.clone()]),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            lines.iter().any(|l| l[0] == "Wild HAUNTER used" && l[1] == "DREAM EATER!"),
+            "the ROM's own attack string is up: {lines:?}"
+        );
+        assert!(
+            lines.iter().any(|l| l[0] == "It wasn't affected!"),
+            "and its failure line: {lines:?}"
+        );
+        assert!(
+            !b.script
+                .iter()
+                .any(|s| matches!(s, Step::Attack { move_name, .. } if move_name == "DREAM_EATER")),
+            "no `Step::Attack`: the ROM runs no `attackanimation` here, and the \
+             strike chain it opens is what the port hung on"
+        );
+        // The beat ends and the turn advances: "X used DREAM EATER!" types out,
+        // "It wasn't affected!" types out, then the player's own STRUGGLE.
+        assert!(b.move_anim.is_none(), "nothing to animate");
+        let frames = frames_to_menu(&mut b, &d, &c, 1200);
+        assert!(
+            frames.is_some(),
+            "the turn came back to the menu (phase {:?}, beat {:?})",
+            b.debug_phase(),
+            b.debug_beat()
+        );
+        // The plan carries on in order: the two lines, then the player's own
+        // exhausted STRUGGLE.
+        assert!(
+            b.script.iter().skip(2).any(
+                |s| matches!(s, Step::Attack { move_name, .. } if move_name == "STRUGGLE")
+            ),
+            "the player's own action still follows"
+        );
+    }
+
+    /// M1045 (M1044 §4-0c): the delayed FUTURE_SIGHT hit must run the
+    /// `tryfaintmon` its own ROM script ends with
+    /// (`BattleScript_MonTookFutureAttack`, data/battle_scripts_1.s:3473-3474)
+    /// — the port used to just subtract the 100 points and carry on, which
+    /// left the struck battler **in play at 0 HP** (M1044's Sabrina fight read
+    /// `hp 0 / max 143` from her MR_MIME's FUTURE_SIGHT until the next
+    /// damaging hit, and the debug state fed the driver that 0).
+    #[test]
+    fn the_delayed_future_sight_faints_the_mon_it_drops() {
+        let d = dex();
+        let c = chart();
+        // ── The foe's shot lands on the player's mon ──
+        // Seed-walked: the shot has to *hit* on the turn it is used (90%).
+        let mut armed = None;
+        for seed in 0..40u32 {
+            let party = vec![
+                Mon::new(&d, "CHARIZARD", 30, &["GROWL"]),
+                Mon::new(&d, "ODDISH", 20, &["ABSORB"]),
+            ];
+            let mut try_b = Battle::new(&d, party, "MR_MIME", 30, seed);
+            try_b.enemy.moves = vec![("FUTURE_SIGHT".into(), 10)];
+            try_b.enemy.hp = 3000;
+            try_b.enemy.max_hp = 3000;
+            try_b.player.hp = 80; // the 100-point blast takes the last of it
+            try_b.plan_turn(&d, &c, "GROWL");
+            if try_b.future_shot.is_some() {
+                armed = Some(try_b);
+                break;
+            }
+        }
+        let mut b = armed.expect("the foe's FUTURE_SIGHT hit within 40 seeds");
+        assert!(b.player.hp > 0, "the mon is alive when the blast lands");
+        let steps = b.plan_turn(&d, &c, "GROWL");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "The future sight struck!")),
+            "the blast line is up"
+        );
+        assert_eq!(b.player.hp, 0, "the blast took the last of its HP");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::Faint { enemy_fainted: false })),
+            "…and the mon actually faints"
+        );
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::AutoSwitchBackup { .. })),
+            "a healthy backup takes its place"
+        );
+        // ── The player's own shot lands on the foe: same tail, other side ──
+        let mut armed = None;
+        for seed in 0..40u32 {
+            let party = vec![Mon::new(&d, "ALAKAZAM", 30, &["FUTURE_SIGHT", "GROWL"])];
+            let mut try_b = Battle::new(&d, party, "SNORLAX", 40, seed);
+            try_b.enemy.hp = 3000;
+            try_b.enemy.max_hp = 3000;
+            try_b.enemy.moves = vec![("TACKLE".into(), 10)];
+            try_b.enemy_queue.push(Mon::new(&d, "PIDGEY", 20, &["GUST"]));
+            try_b.is_trainer = true;
+            try_b.trainer_name = "YOUNGSTER JOEY".into();
+            try_b.plan_turn(&d, &c, "FUTURE_SIGHT");
+            if try_b.future_shot.is_some() {
+                armed = Some(try_b);
+                break;
+            }
+        }
+        let mut b2 = armed.expect("the shot hit within 40 seeds");
+        b2.enemy.hp = 60; // the 100-point blast takes the last of it
+        let steps = b2.plan_turn(&d, &c, "GROWL");
+        assert!(b2.future_shot.is_none(), "the shot was consumed");
+        assert_eq!(b2.enemy.species, "PIDGEY", "the queue's next mon took the field");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::Faint { enemy_fainted: true })),
+            "the foe's faint beat is emitted"
+        );
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("sent out PIDGEY"))),
+            "the next mon steps in"
+        );
     }
 
     /// M858: the battle prints the ROM's own move names (`gMoveNames`), not
