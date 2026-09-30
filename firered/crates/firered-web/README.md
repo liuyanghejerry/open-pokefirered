@@ -55,8 +55,49 @@ make serve   # debug 构建 + 服务器一步到位
 
 ## 部署
 
-把 `web/pkg/` 整个目录上传到任意静态服务器(GitHub Pages、nginx、
-对象存储等)即可。无后端、无接口;存档在浏览器 localStorage。
+正式地址：**https://liuyanghejerry.github.io/open-pokefirered/**。
+发布仓库是 `liuyanghejerry/open-pokefirered`，Pages 使用 **Deploy from a branch**，
+分支 `gh-pages`、目录 `/`（API `build_type=legacy`）。这是火红自己的站点；
+`/open-pokered/` 是另一个游戏。
+
+在仓库根目录执行：
+
+```bash
+make -C firered/crates/firered-web deploy-check  # 生产构建 + 本地产物检查，不发布
+make -C firered/crates/firered-web deploy        # 生产构建 + 发布 + 等待线上验证
+```
+
+除了构建工具，还需要 `python3`、`git`、`gh`，且 `gh auth login` 与 GitHub SSH
+推送权限已配置。`wasm-bindgen-cli` 版本必须与 `firered/Cargo.lock` 的
+`wasm-bindgen` 一致（当前 0.2.114）。
+
+`deploy-pages.py` 每次从**当前工作树**重新构建 release，检查 HTML/JS 引用、WASM
+头与大小；仅把三项网页产物、`.nojekyll` 和 `deployment.json` 提交到临时克隆的
+`gh-pages` 分支，普通 push 保留发布历史，不修改源代码分支、现有工作树或存档。
+`deployment.json` 记录源提交、工作树是否有未提交内容、构建时间和各产物 SHA256。
+脚本等待本次发布提交的 Pages 构建成功，再下载线上三项产物校验 SHA256；失败或
+超时返回非零。默认等待 600 秒，可用 `python3 deploy-pages.py --timeout 900` 调整。
+源代码不会因为部署而自动提交或推送；需要保存代码改动时应单独处理。
+
+发布后做一次浏览器冒烟：打开正式地址，等待加载提示消失，确认标题画面与 FPS，
+点击画布后按空格/Z 检查键盘响应，确认没有 WASM 或 WebGL 错误。
+存档仍使用浏览器 localStorage 的 `firered.save`，同一地址更新不会主动清除存档。
+
+若发布失败，查看 GitHub Actions 的 `pages build and deployment` 和：
+
+```bash
+gh api repos/liuyanghejerry/open-pokefirered/pages
+gh api repos/liuyanghejerry/open-pokefirered/pages/builds/latest
+```
+
+若配置意外改变，先检查原因；恢复此站点的配置命令为：
+
+```bash
+printf '%s' '{"build_type":"legacy","source":{"branch":"gh-pages","path":"/"}}' \
+  | gh api repos/liuyanghejerry/open-pokefirered/pages --method PUT --input -
+```
+
+也可把 `web/pkg/` 上传到其它静态服务器；此项目无后端或接口。
 
 ## 冒烟验证(无浏览器)
 
