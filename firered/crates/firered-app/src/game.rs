@@ -31387,13 +31387,24 @@ money: 3000,
         }
 
         // Saffron Silph Co. front door (FRLG: the DoorGuardGrunt NPC blocks
-        // the doorstep at (33,30) until Mr. Fuji is rescued — the tower
-        // ghost calmed (marowak_calmed) — after which he dozes off). The
-        // door tile itself is a facing-trigger, so the block fires on the
-        // approach tile below it while the player is headed north.
+        // the doorstep at (33,31) until Mr. Fuji is rescued — the tower
+        // ghost calmed *and* Fuji talked to, `FLAG_RESCUED_MR_FUJI` — after
+        // which he dozes off). The door tile itself is a facing-trigger, so
+        // the block fires on the approach tile below it while the player is
+        // headed north.
+        //
+        // The flag is the ROM's own, not the port's `marowak_calmed` spelling
+        // (M1042): `SaffronCity_OnTransition` runs from data and its
+        // `call_if_unset FLAG_RESCUED_MR_FUJI` is what puts the guard on the
+        // doorstep (`setobjectxyperm LOCALID_SAFFRON_DOOR_GUARD_GRUNT, 33, 31`),
+        // and the guard's own row (`SaffronCity_EventScript_DoorGuardGrunt`,
+        // runnable) is what plays his two lines — so with the guard standing
+        // there this block is the *standing-on-his-tile* spelling of the same
+        // refusal. Reading `marowak_calmed` here would keep refusing after the
+        // rescue, one flag too early.
         if self.map.name() == "SaffronCity"
             && matches!((x, y), (33, 31))
-            && !self.story_flags.iter().any(|f| f == "marowak_calmed")
+            && !self.has_flag("FLAG_RESCUED_MR_FUJI")
         {
             self.dialogue = Some(Dialogue::new(
                 "I'm a security guard.\\pSuspicious kids I don't allow in!",
@@ -41007,12 +41018,6 @@ mod tests {
         g.teleport(11, 17);
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.map.name(), "PokemonTower_7F");
-        // Mr. Fuji at (11,4): A opens the story dialogue.
-        g.teleport(11, 5);
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
-        assert!(g.dialogue.is_some(), "Fuji dialogue");
-        g.dialogue = None; // close the story text
         // Back down: 7F stair (11,16) -> 6F.
         g.teleport(11, 15);
         step(&mut g, GbButton::Down, STEP);
@@ -41021,6 +41026,12 @@ mod tests {
         g.teleport(18, 9);
         step(&mut g, GbButton::Down, STEP);
         assert_eq!(g.map.name(), "PokemonTower_5F");
+        // Mr. Fuji at (11,4): A opens his own row's box (M1042) — and that row
+        // ends in the escort `warp`, so it is the chain's last stop.
+        g.enter_map("PokemonTower_7F", 11, 5);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert!(g.dialogue.is_some(), "Fuji dialogue");
     }
 
     /// Vermilion route: Cerulean -> Route5 -> Underground Path (under Saffron)
@@ -50163,13 +50174,16 @@ mod tests {
         }
         assert!(g2.battle.is_none(), "ghost battle must finish");
         assert!(g2.story_flags.iter().any(|f| f == "marowak_calmed"));
-        // 7F Mr. Fuji escorts you to the Volunteer Pokemon House once the
-        // ghost is calmed (save/load persistence is asserted at the end).
+        // 7F Mr. Fuji escorts you to the Volunteer Pokemon House: his own row
+        // runs (M1042) — the thank-you box first, then the escort `warp`
+        // (save/load persistence is asserted at the end).
         let mut g3 = game_on("PokemonTower_7F", 11, 5);
         g3.story_flags.push("marowak_calmed".into());
         press(&mut g3, GbButton::Up);
         press(&mut g3, GbButton::A);
+        page_out(&mut g3, 200); // his row's box, then its `warp`
         assert_eq!(g3.map.name(), "LavenderTown_VolunteerPokemonHouse");
+        assert_eq!(g3.actor.tile(), (4, 7));
         // House Fuji (3,3): one-time Poke Flute.
         g3.teleport(3, 4);
         press(&mut g3, GbButton::Up);
@@ -51898,23 +51912,128 @@ mod tests {
         );
     }
 
-    /// Silph Co. front door: the guard grunt blocks the doorstep until Mr.
-    /// Fuji is rescued (marowak_calmed); afterwards he snoozes and the door
-    /// opens.
+    /// Pokemon Tower 7F Mr. FUJI (M1042): his own row runs — the ROM's
+    /// `setflag FLAG_HIDE_TOWER_FUJI` + `clearflag FLAG_HIDE_POKEHOUSE_FUJI` +
+    /// `setflag FLAG_RESCUED_MR_FUJI`, the thank-you box and the escort `warp`
+    /// into the Volunteer House — so the three flags the town reads are on the
+    /// save, and the first really takes him off the Tower's floor.
     #[test]
-    fn silph_door_guard() {
-        // Guard blocks: standing on the approach tile north-bound plays his
-        // refusal (the door itself is a facing-trigger tile).
+    fn tower_fuji_rescues_himself_with_his_own_row() {
+        let fuji = |g: &FireRedGame| g.npcs.iter().any(|n| {
+            !n.hidden && n.script == "PokemonTower_7F_EventScript_MrFuji"
+        });
+        let mut g = game_on("PokemonTower_7F", 11, 5);
+        assert!(fuji(&g), "he is on the Tower's 7F to be rescued");
+        assert!(!g.has_flag("FLAG_RESCUED_MR_FUJI"), "not rescued yet");
+        assert!(!g.has_flag("FLAG_HIDE_TOWER_FUJI"), "he is out on the floor");
+        assert!(g.has_flag("FLAG_HIDE_POKEHOUSE_FUJI"), "not home yet");
+        press(&mut g, GbButton::Up); // face him at (11,4)
+        press(&mut g, GbButton::A); // his own row starts
+        let texts = page_out(&mut g, 400).join(" | ");
+        assert!(texts.contains("Follow me to my home"), "his own box: {texts}");
+        assert_eq!(
+            g.map.name(),
+            "LavenderTown_VolunteerPokemonHouse",
+            "the row's own `warp` arrived"
+        );
+        assert_eq!(g.actor.tile(), (4, 7), "at the row's own x/y");
+        assert!(g.has_flag("FLAG_HIDE_TOWER_FUJI"), "the Tower's Fuji is gone");
+        assert!(g.has_flag("FLAG_RESCUED_MR_FUJI"), "the rescue is on the save");
+        assert!(!g.has_flag("FLAG_HIDE_POKEHOUSE_FUJI"), "he is home");
+        // `FLAG_HIDE_TOWER_FUJI` is the Tower template's own flag: the next
+        // load of 7F has no Fuji on it (the M1041 §5 "walks into him again"
+        // half of the gap).
+        g.enter_map("PokemonTower_7F", 11, 5);
+        assert!(!fuji(&g), "the flag keeps him off the Tower floor");
+    }
+
+    /// The two Lavender readers of `FLAG_RESCUED_MR_FUJI` (M1042): the House1
+    /// CooltrainerF (4,4) and the Volunteer House's Youngster (3,5). Both rows
+    /// are the ROM's own (`goto_if_set FLAG_RESCUED_MR_FUJI`), and both are
+    /// keyed on the rescue flag now instead of the port's `marowak_calmed`
+    /// stand-in — the ghost is calmed on the Tower's 6F, Fuji is rescued on
+    /// 7F, and it is the second moment these two talk about.
+    #[test]
+    fn lavender_reads_the_rescue_flag() {
+        let cooltrainerf = |rescued: bool, calmed: bool| -> String {
+            let mut g = game_on("LavenderTown_House1", 4, 5);
+            if rescued {
+                g.set_flag("FLAG_RESCUED_MR_FUJI");
+            }
+            if calmed {
+                g.story_flags.push("marowak_calmed".into());
+            }
+            press(&mut g, GbButton::Up); // CooltrainerF at (4,4)
+            press(&mut g, GbButton::A);
+            page_out(&mut g, 60).join(" | ")
+        };
+        let youngster = |rescued: bool| -> String {
+            let mut g = game_on("LavenderTown_VolunteerPokemonHouse", 3, 6);
+            if rescued {
+                g.set_flag("FLAG_RESCUED_MR_FUJI");
+            }
+            press(&mut g, GbButton::Up); // Youngster at (3,5)
+            press(&mut g, GbButton::A);
+            page_out(&mut g, 60).join(" | ")
+        };
+        // Before the rescue both take the ROM's unset branch …
+        let before = cooltrainerf(false, false);
+        assert!(before.contains("ROCKETS"), "{before}");
+        assert!(!before.contains("ghost of POKéMON TOWER"), "{before}");
+        let young_before = youngster(false);
+        assert!(young_before.contains("Where'd he go"), "{young_before}");
+        // … and the calmed ghost alone does not move them: `marowak_calmed` is
+        // 6F's moment, `FLAG_RESCUED_MR_FUJI` is 7F's.
+        let calmed_only = cooltrainerf(false, true);
+        assert!(calmed_only.contains("ROCKETS"), "{calmed_only}");
+        assert!(!calmed_only.contains("ghost of POKéMON TOWER"), "{calmed_only}");
+        // After the rescue (the flag the Tower's own row sets) both switch.
+        let after = cooltrainerf(true, false);
+        assert!(after.contains("The ghost of POKéMON TOWER is"), "{after}");
+        let young_after = youngster(true);
+        assert!(
+            young_after.contains("praying alone"),
+            "{young_after}"
+        );
+    }
+
+    /// Silph Co. front door (M1042): `SaffronCity_OnTransition` runs from data
+    /// and its `call_if_unset FLAG_RESCUED_MR_FUJI` is what puts the door guard
+    /// on (33,31) — the doorstep — and the guard's own row
+    /// (`SaffronCity_EventScript_DoorGuardGrunt`) what plays his two lines.
+    /// Before the rescue: he stands on (33,31), the walk north is blocked, and
+    /// he is the security guard. After it: the flag's set branch leaves him on
+    /// his header tile (34,31), the doorstep is free, and he is asleep.
+    #[test]
+    fn saffron_door_guard_reads_the_rescue_flag() {
+        let guard = |g: &FireRedGame| {
+            on_field(g)
+                .find(|n| n.local_id.as_deref() == Some("LOCALID_SAFFRON_DOOR_GUARD_GRUNT"))
+                .map(|n| n.tile())
+        };
+        // Not rescued: the map's own OnTransition moves him onto the doorstep.
         let mut g = game_on("SaffronCity", 33, 32);
-        step(&mut g, GbButton::Up, STEP); // onto (33,31)
-        let d = g.dialogue.as_ref().expect("guard blocks");
-        assert!(d.text().contains("Suspicious kids"), "{}", d.text());
-        // After the tower ghost is calmed: the approach stays quiet and the
-        // facing-door warp can fire.
+        g.enter_map("SaffronCity", 33, 32);
+        assert!(g.has_flag("FLAG_WORLD_MAP_SAFFRON_CITY"), "OnTransition ran");
+        assert_eq!(guard(&g), Some((33, 31)), "the guard stands on the doorstep");
+        step(&mut g, GbButton::Up, STEP);
+        assert_eq!(g.actor.tile(), (33, 32), "his own tile blocks the walk north");
+        press(&mut g, GbButton::A);
+        let texts = page_out(&mut g, 60).join(" | ");
+        assert!(texts.contains("Suspicious kids"), "{texts}");
+        // Rescued: he is off the doorstep and his row is the doze.
         let mut g2 = game_on("SaffronCity", 33, 32);
-        g2.story_flags.push("marowak_calmed".into());
+        g2.set_flag("FLAG_RESCUED_MR_FUJI");
+        g2.enter_map("SaffronCity", 33, 32);
+        assert_eq!(guard(&g2), Some((34, 31)), "the guard is off the doorstep");
         step(&mut g2, GbButton::Up, STEP);
-        assert!(g2.dialogue.is_none(), "approach quiet after Fuji's rescue");
+        assert_eq!(g2.actor.tile(), (33, 31), "the doorstep is free");
+        assert!(g2.dialogue.is_none(), "no refusal on the way in");
+        press(&mut g2, GbButton::Right); // face him at (34,31)
+        press(&mut g2, GbButton::A);
+        let texts = page_out(&mut g2, 60).join(" | ");
+        assert!(texts.contains("taking a snooze"), "{texts}");
+        assert!(!texts.contains("Suspicious kids"), "{texts}");
     }
 
     /// Prof. Oak rates the dex after the National upgrade (FRLG
@@ -77288,10 +77407,24 @@ impl FireRedGame {
                 // Pokemon Tower 7F Mr. Fuji: once the ghost is calmed he
                 // escorts you to his house (FRLG warp), where the flute waits.
                 if self.npcs[i].script == "PokemonTower_7F_EventScript_MrFuji" {
+                    // His own row runs now (M1042): `setflag FLAG_HIDE_TOWER_FUJI`
+                    // + `clearflag FLAG_HIDE_POKEHOUSE_FUJI` + `setflag
+                    // FLAG_RESCUED_MR_FUJI`, the box and the escort `warp`
+                    // (`PokemonTower_7F/scripts.inc:4-17`). The three flags are
+                    // the whole point: the Tower's Fuji leaves the map with the
+                    // first, the house has him with the second, and Saffron's
+                    // door guard, Lavender's CooltrainerF and the house's
+                    // Youngster all branch on the third. The hand-written pair
+                    // below stays as the fallback.
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     if self.story_flags.iter().any(|f| f == "marowak_calmed") {
-                        // `PokemonTower_7F/scripts.inc:9` clears the house flag
-                        // before the escort warp, so he is there when we land.
+                        // `PokemonTower_7F/scripts.inc:8-10`'s three writes, in
+                        // the row's own order.
+                        self.set_flag("FLAG_HIDE_TOWER_FUJI");
                         self.clear_flag("FLAG_HIDE_POKEHOUSE_FUJI");
+                        self.set_flag("FLAG_RESCUED_MR_FUJI");
                         self.enter_map("LavenderTown_VolunteerPokemonHouse", 4, 7);
                     } else if let Some(text) = self.npcs[i].text.clone() {
                         self.dialogue = Some(Dialogue::new(&text));
