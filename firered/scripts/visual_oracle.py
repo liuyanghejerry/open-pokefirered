@@ -898,7 +898,13 @@ SCENE_THROW_ROM_WAIT = 143
 # （端口 5..27 = 真机 f115..f137），把这三拍也逐帧比掉；窗口末尾仍然正好落在端口
 # 动画的最后一帧（27 = 5 + 23 - 1）上，所以下面那条"再走一帧就结束"的结构断言
 # **不必放宽**（放宽它才是错的：它现在验的是新窗长与新末帧）。
-SCENE_TURN_FRAMES = 23
+#
+# 窗口长度 23 → **24**（M1036）：M1035 的计数闸门补丁（`waitforvisualfinish` /
+# `end` 读"上一帧末"的计数）把 SCRATCH 的动画补齐到 **29 帧 = 真机自己的 29**，
+# 末尾那一帧（端口第 28 帧 = 真机 f138）就是闸门晚放行的那一帧 —— 与 M1023 那次
+# 一样，窗口跟着长一帧、末尾仍落在动画最后一帧（28 = 5 + 24 - 1），结构断言照旧
+# **不放宽**。
+SCENE_TURN_FRAMES = 24
 SCENE_TURN_ROM_WAIT = 115
 # 端口侧的锚：`battle.anim.label == "Move_SCRATCH"` 且 `anim.frame == 5`
 # （动画第一张画了东西的画面 —— 见上面那条"为什么从第 5 帧起"）。
@@ -2880,7 +2886,8 @@ def rom_battle_turn_scene_lines(state, shots):
     （量出来的：`/tmp/m1009/analysis/hashmap.txt` 里 rom f115 == port anim 第 5 帧）。
     `SCENE_TURN_FRAMES` 张逐帧 shot 就是动画的可见画面（M1009 是 20 张 = rom
     f115..f134；M1023 起 23 张 = rom f115..f137，把 `Cmd_end` 的 `monbg` 副本闸
-    多出来的那三拍也比上）。"""
+    多出来的那三拍也比上；M1036 起 24 张 = rom f115..f138，末帧是计数闸门补丁
+    补出来的那一帧 —— 真机自己的动画就是 29 帧）。"""
     return [
         "load " + str(state),
         "wait 30",
@@ -7247,9 +7254,10 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 if i + 1 < SCENE_TURN_FRAMES:
                     g20.d.step(1)
             # 窗口末尾的结构断言（像素门控之外的一条硬约束）：`SCENE_TURN_FRAMES` 帧
-            # 走完，招式动画正停在**它自己最后一帧**上（SCRATCH 的动画 M1023 起是 28
-            # 帧，第 5..27 帧正是这 23 张），再走一帧就结束 —— 驱动要是少走/多走一帧、
-            # 或者 `Cmd_end` 的闸门又变了长度，这里先响（M1023 §10 就是它先响的）。
+            # 走完，招式动画正停在**它自己最后一帧**上（SCRATCH 的动画 M1036 起是 29
+            # 帧 = 真机自己的 29，第 5..28 帧正是这 24 张），再走一帧就结束 —— 驱动要是
+            # 少走/多走一帧、或者 `Cmd_end` 的闸门又变了长度，这里先响（M1023 §10 就是
+            # 它先响的；M1036 的补丁让它按真机的长度又响了一次，窗口跟着长一帧）。
             anim = ((g20.st().get("battle") or {}).get("anim")) or {}
             require(
                 anim.get("label") == SCENE_TURN_LABEL

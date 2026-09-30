@@ -800,10 +800,13 @@ def sprite_machine(env, template, argv):
         vx, vy = wavy_note_velocity(t[0] - f[0], t[1] - f[1], 40)
         return ["note", f[0] << 4, f[1] << 4, vx, vy]
     if template == "gWebThreadSpriteTemplate":
-        # AnimTranslateLinearWithSpeed: the countdown is |dx| << 8 / args[2].
+        # AnimTranslateLinearWithSpeed: the countdown is |dx| << 8 / args[2],
+        # one lower because the ROM runs the sprite's own callback on its
+        # creation frame (M1036: STRING_SHOT's `gSprites` dump reads every
+        # thread's in-use run as exactly 42 frames with `data[0]` 41 → 0).
         a, t = anchor(env, 0), anchor(env, 1)
         init_x = a["x"] - arg(0) if a["x"] > t["x"] else a["x"] + arg(0)
-        return ["count", (abs(t["x"] - init_x) << 8) // max(arg(2), 1)]
+        return ["count", (abs(t["x"] - init_x) << 8) // max(arg(2), 1) - 1]
     if template == "gEyeSparkleSpriteTemplate":
         return ["fixed", 21, 0]
     if template == "gWaterBubbleSpriteTemplate":
@@ -927,12 +930,14 @@ def sprite_machine(env, template, argv):
     if template == "gWebThreadSpriteTemplate":
         # AnimTranslateWebThread → StartAnimLinearTranslation with
         # data[0] = (|dx| << 8) / args[2] (M857/M874): the threads fly from
-        # the attacker's edge to the target's centre.
+        # the attacker's edge to the target's centre.  M1036: the ROM's own
+        # `gSprites` dump has `data[0]` at 41 on the thread's creation frame
+        # (its callback already ran there), so the countdown starts one lower.
         a = anchor(env, 0)
         t = anchor(env, 1)
         init_x = a["x"] - arg(0) if a["x"] > t["x"] else a["x"] + arg(0)
         duration = max(arg(2), 1)
-        return ["count", (abs(t["x"] - init_x) << 8) // duration]
+        return ["count", (abs(t["x"] - init_x) << 8) // duration - 1]
     if template == "gNeedleArmSpikeSpriteTemplate":
         return ["count", arg(4)]
     if template == "gSmallBubblePairSpriteTemplate":
@@ -1285,6 +1290,7 @@ class PyInterpreter:
         visual_tasks = []  # [machine, lifetime_estimate]
         sound_tasks = []   # dicts: {next, interval, remaining}
         sfx = []
+        deferred = [0, 0, 0]  # M1035: the tick's callback deaths (see gate_view)
         se_until = [0, 0]  # M876: gMPlayInfo_SE1/SE2, the frame each runs out
         se_wait = 0        # sSoundAnimFramesToWait
         mon_bg = [False]   # sMonAnimTaskIdArray[0]: the monbg copy is live
@@ -1353,13 +1359,21 @@ class PyInterpreter:
                 fade[0].update()
             if env["hw_fade"][0] is not None:
                 env["hw_fade"][0].tick()
-            sprites = [s for s in sprites if sprite_step(s[0], env)]
+            keep = []
+            for s in sprites:
+                if sprite_step(s[0], env):
+                    keep.append(s)
+                elif s[4]:
+                    # DestroyAnimSprite's gAnimVisualTaskCount-- (M1035): the
+                    # script's own gates only see it on the *next* frame.
+                    deferred[0] += 1
+            sprites = keep
             keep = []
             for t in visual_tasks:
                 if task_step(t[0], env):
                     keep.append(t)
-                elif t[0][0] == "shake":
-                    pass
+                else:
+                    deferred[1] += 1
             visual_tasks = keep
             # sprites a task created this frame first step next frame
             sprites.extend(env.pop("spawned", []))
@@ -1369,7 +1383,18 @@ class PyInterpreter:
                     play_se(st["song"], st["next"])
                     st["remaining"] -= 1
                     st["next"] += st["interval"]
+            before = len(sound_tasks)
             sound_tasks = [s for s in sound_tasks if s["remaining"] > 0]
+            deferred[2] += before - len(sound_tasks)
+
+        def gate_view():
+            """The counters the script's own gates read this frame (M1035):
+            the live ones plus the deaths the frame's callbacks have already
+            applied — the ROM runs the script in `callback1`, before
+            `AnimateSprites`/`RunTasks` in `callback2`."""
+            return (len(visual_tasks) + deferred[1],
+                    sum(1 for s in sprites if s[4]) + deferred[0],
+                    len(sound_tasks) + deferred[2])
 
         def exec_one():
             nonlocal pc, wait, callback, active, cur_tag, entry_name, stream, se_wait, se_until
@@ -1446,7 +1471,8 @@ class PyInterpreter:
                 callback = "wait"
                 pc += 1
             elif op == "waitforvisualfinish":
-                if not visual_tasks and not any(s[4] for s in sprites):
+                counts = gate_view()
+                if counts[0] == 0 and counts[1] == 0:
                     pc += 1
                     wait = 0
                 else:
@@ -1468,17 +1494,18 @@ class PyInterpreter:
                     wait = 1
             elif op == "end":
                 # Cmd_end: the task counts first, then the SE drain (M876).
+                counts = gate_view()
                 if se_wait_step(
-                    not visual_tasks
-                    and not any(s[4] for s in sprites)
-                    and not sound_tasks
+                    counts[0] == 0
+                    and counts[1] == 0
+                    and counts[2] == 0
                     and not mon_bg[0]
                 ):
                     wait = 1
                 else:
                     active = False
             elif op == "waitsound":
-                if se_wait_step(not sound_tasks):
+                if se_wait_step(gate_view()[2] == 0):
                     wait = 1
                 else:
                     pc += 1
@@ -1566,6 +1593,7 @@ class PyInterpreter:
 
         while active and frame < max_frames:
             frame += 1
+            deferred[0] = deferred[1] = deferred[2] = 0
             tick_tasks()
             if callback == "wait":
                 if wait <= 0:
