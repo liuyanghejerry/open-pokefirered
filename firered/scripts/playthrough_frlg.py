@@ -53,6 +53,8 @@ Milestones:
   m15_rock_tunnel Route 9's ledges + Rock Tunnel crossed: Lavender Town
   m16_rainbow_badge Route 8's Underground Path: Celadon Gym, ERIKA's Rainbow Badge
   m17_saffron_city the TEA in Celadon's Condominiums; Route 7's gate house: Saffron
+  m18_silph_scope the Game Corner's poster, the Rocket Hideout's arrows + the
+                  Lift Key, the lift to B4F and GIOVANNI: the SILPH SCOPE
 
 Exit 0 only when every milestone is reached. Wild battles are fought with
 real A taps; a whiteout consumes a retry and the run replans from the map
@@ -94,6 +96,7 @@ MILESTONES = [
     ("m15_rock_tunnel", "Route 9's ledges + Rock Tunnel crossed: Lavender Town"),
     ("m16_rainbow_badge", "Route 8's Underground Path: Celadon Gym, ERIKA, the Rainbow Badge + TM19"),
     ("m17_saffron_city", "Celadon's Condominiums: the TEA; Route 7's gate house: Saffron City"),
+    ("m18_silph_scope", "the Rocket Hideout: the poster's switch, the arrows, the Lift Key, GIOVANNI's SILPH SCOPE"),
 ]
 
 # `--from`'s "no checkpoint at all" marker: the segment opens a new game (the
@@ -134,6 +137,12 @@ SUB_BOUNDARIES = {
     ],
     "m15_rock_tunnel": [
         ("m15a_cerulean", "the road's kit: healed and restocked, in Cerulean"),
+    ],
+    "m18_silph_scope": [
+        ("m18a_gamecorner", "the Game Corner's back room: the poster's guard beaten, "
+                            "the switch pushed"),
+        ("m18b_lift_key", "the hideout's B4F west half: the LIFT KEY in the bag"),
+        ("m18c_lift", "the car's B4F landing: B4F's east half, the door grunts ahead"),
     ],
 }
 
@@ -4661,6 +4670,804 @@ def m17_saffron_city(g, ev):
     ev("m17", st)
 
 
+# ── m18: the Game Corner's poster and the Rocket Hideout ────────────────
+#
+# Celadon's Game Corner: the Rocket at (11,2) guards the poster at (11,1), and
+# the switch behind it opens the stairwell at (15,2) into
+# `RocketHideout_B1F` — the cartridge's own four floors:
+#
+#   * B1F: the entry pad (12,2), the (17,2) stair to B2F's (28,2), the
+#     (15,30) stair to B2F's (23,12), and the (20..21, 19..21) barrier
+#     Grunt5's own defeat clears;
+#   * B2F: the big arrow hall — the spin tiles (`MB_SPIN_*`, each run ending
+#     on a `MB_STOP_SPINNING`) — and the lift's own pads (28,16)/(29,16),
+#     `MB_WARP_DOOR`s behind the (28,17) landing;
+#   * B3F: the second arrow hall, with the (18,2) stair up and the (15,18)
+#     stair down to B4F;
+#   * B4F: two halves **only the lift joins**.  The west half holds the stair
+#     landing (11,15), Grunt1's post at (4,2) and the LIFT KEY he drops (the
+#     ball at (3,2)); the east half — reached only by the car — holds the door
+#     grunts at (16,14)/(19,14) (their `SetBarrier` at (17..18, 12..13) is what
+#     gates Giovanni's room), Giovanni at (19,4), and the SILPH SCOPE ball at
+#     (20,5) that his defeat spawns.
+#
+# The arrows are why the leg walks hop by hop (`hideout_lane`): a tile that
+# carries the player on cannot be planned by a BFS, so every hop is a press
+# from a known tile with a verified landing.  The two halves of B4F are why
+# the Lift Key is not optional — the east half's only door is the car, and the
+# car will not move without the key (`goto_if_unset
+# FLAG_CAN_USE_ROCKET_HIDEOUT_LIFT`).
+GAMECORNER_DOOR = (34, 21)             # CeladonCity w0 -> the Game Corner (9,13)
+GAMECORNER_MAT = (9, 13)               # the Game Corner's own exit mat (south arrow)
+GAMECORNER_POSTER = (11, 1)            # the switch's own sign (a bg_event)
+GAMECORNER_GRUNT = (11, 2)             # the Rocket who guards it (GRUNT_7)
+GAMECORNER_STAIRS = (15, 2)            # RocketHideout_B1F w0, hidden until the switch
+SAFFRON_WEST_GATE = (8, 27)            # SaffronCity w8 -> Route7_EastEntrance w2
+CELADON_CENTER_DOOR = (48, 11)         # CeladonCity w4 -> the Pokémon Center
+HIDEOUT_ENTRY = (12, 2)                # RocketHideout_B1F w0's own landing
+HIDEOUT_LIFT_APPROACH = (24, 26)       # below B1F's own lift pad (24,25)
+B4F_LIFT_LANDING = (20, 23)            # what the car's own B4F pad hands the player
+B4F_DOOR_GRUNTS = ((16, 14), (19, 14)) # the two who hold the (17..18, 12..13) barrier
+B4F_BARRIER_CHECK = (17, 12)           # '.' once both are beaten
+B4F_LIFT_KEY_GRUNT = (4, 2)            # B4F's own guard: his defeat drops the Lift Key
+HIDEOUT_LIFT_MAT = (2, 5)              # the car's south-arrow mat (the way out)
+HIDEOUT_LIFT_ROWS = ("B1F", "B2F", "B4F", "EXIT")
+HIDEOUT_SCOPE = (20, 5)                # the SILPH SCOPE ball
+HIDEOUT_SCOPE_STAND = (20, 4)          # the tile above it (the ball is faced down)
+
+
+def hideout_lane_table(start, rows):
+    """Expand a lane's compact rows into the hop list `hideout_lane` walks.
+
+    A row is `(press, count)` / `(press, count, landing)` — a run of `count`
+    one-tile steps whose *last* one ends on `landing`, which is where an arrow
+    under it carries the player on (`MB_SPIN_*` chains while the landings keep
+    being arrows, `MB_STOP_SPINNING` ends the run) — or
+    `("warp", press, dest, landing)` for the stair the row above walks onto
+    (the press is the one that entered it, kept for the resync)."""
+    dxdy = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
+    hops = []
+    cur = start
+    for row in rows:
+        if row[0] == "warp":
+            _, press, dest, landing = row
+            hops.append(("warp", cur, press, dest, landing))
+            cur = landing
+            continue
+        press, count = row[0], row[1]
+        landing = row[2] if len(row) > 2 else None
+        dx, dy = dxdy[press]
+        for i in range(count):
+            last = i == count - 1
+            nxt = landing if last and landing is not None else (cur[0] + dx, cur[1] + dy)
+            hops.append(("hop", cur, press, nxt))
+            cur = nxt
+    return hops
+
+
+HIDEOUT_DESCENT = hideout_lane_table(HIDEOUT_ENTRY, [
+    ("right", 4),                                # B1F: the entry pad to the stair
+    ("warp", "right", "RocketHideout_B2F", (28, 2)),
+    ("left", 1), ("down", 5), ("left", 6), ("up", 4),      # B2F: the east hall around
+    ("warp", "up", "RocketHideout_B3F", (18, 2)),
+    ("left", 7), ("down", 5), ("left", 6), ("down", 2),   # B3F: the top-left road
+    ("left", 1, (3, 9)),                         # (4,9)'s arrow carries it west
+    ("left", 1), ("down", 1),
+    ("down", 1, (3, 11)),                        # (2,11)'s arrow carries it east
+    ("right", 1), ("down", 3),
+    ("down", 1, (5, 15)),                        # (4,15)'s arrow carries it east
+    ("down", 1), ("right", 1),
+    ("right", 1, (7, 17)),                       # (7,16)'s arrow carries it south
+    ("down", 2), ("left", 1), ("down", 1), ("left", 1),   # the south-west corner
+    ("down", 5), ("right", 10), ("up", 6),       # the long hall and the climb
+    ("warp", "up", "RocketHideout_B4F", (11, 15)),
+    ("left", 2), ("up", 8), ("left", 4), ("up", 4), ("left", 2),   # B4F west: the Lift Key
+])
+
+HIDEOUT_BACK = hideout_lane_table((3, 3), [
+    ("right", 3), ("down", 2), ("right", 5), ("down", 9),  # B4F west: back to the stair
+    ("warp", "down", "RocketHideout_B3F", (15, 18)),
+    ("down", 2), ("left", 5), ("up", 5),                   # B3F: the room's south road
+    ("up", 1, (10, 13)),                         # (10,15)'s arrow carries it north
+    ("left", 2), ("up", 1),
+    ("up", 1, (8, 10)),                          # (8,12)'s arrow carries it north
+    ("up", 1), ("right", 4), ("up", 5), ("right", 6), ("up", 1),
+    ("warp", "up", "RocketHideout_B2F", (21, 2)),
+    ("down", 2), ("right", 2), ("down", 1), ("right", 2),  # B2F: back to the east hall
+    ("down", 1), ("right", 3), ("up", 3),
+    ("warp", "up", "RocketHideout_B1F", (17, 2)),
+    ("down", 2), ("right", 2), ("down", 4), ("right", 3),  # B1F: south to the lift
+    ("down", 5), ("left", 3), ("down", 4), ("right", 2),
+    # the south room's own column: Grunt5 comes up the (21,24..26) aisle when
+    # he spots the walk (his sight runs up it), so the lane's last stretch
+    # keeps to x20 — the aisle beside it — and only crosses (21,26) once he is
+    # behind it.
+    ("down", 1), ("left", 1), ("down", 8), ("right", 4),
+])
+
+HIDEOUT_EAST = hideout_lane_table(B4F_LIFT_LANDING, [
+    ("down", 1), ("left", 3), ("up", 9),         # the east half's own corridor
+])
+
+HIDEOUT_ROOM = hideout_lane_table((17, 14), [
+    ("up", 9), ("right", 2),                     # through the barrier to Giovanni's line
+])
+
+
+def hideout_field(g, item=ROAD_POTION, mark=None):
+    """The hideout's own field loop: fights what a hop's step starts (a sight
+    battle, a wild encounter), pages out whatever window rides on top of the
+    field, and waits the stair fades out — `nav_to`'s loop, minus the BFS.
+    Raises `Whiteout` when the party fainted under it (the leg's ladder owns
+    that)."""
+    for _ in range(400):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if g.in_battle_chain(st):
+            # the hideout's own fights are a player's: every turn the lead's
+            # best answer to the mon in front (`best_move` — `battle_loop`'s
+            # first-move default keeps EMBERing a Rock type) and a POTION
+            # under 60 % of the bar
+            road_battle(g, item=item, floor=0.6, max_iters=8000)
+            continue
+        if st["mode"] == "dialog":
+            g.interact()
+            continue
+        if st["mode"] == "menu":
+            g.d.press("b")
+            g.step(6)
+            continue
+        if st["mode"] == "evolution":
+            g.clear_evolution()
+            continue
+        if st["mode"] == "name":
+            g.d.press("b")
+            g.step(8)
+            continue
+        if st["mode"] == "warp" or st.get("script") or st.get("locked"):
+            g.step(8)
+            continue
+        if st["mode"] == "overworld":
+            return st
+        g.step(8)
+    raise AssertionError(f"the hideout's field never came back: {g.pos()}")
+
+
+def hideout_hop(g, frm, press, landing, item=ROAD_POTION, mark=None):
+    """One press from `frm` toward `landing`, then the landing is checked.  The
+    press is a plain step, a directional stair step or an arrow (`MB_SPIN_*`:
+    the forced movement carries the player on at `MOVE_SPEED_FAST_1`), so the
+    wait is "until the player is standing still again" rather than a fixed
+    number of frames.  A player whose lane is off its own hop (a whiteout's
+    wake-up, a segment booting at a boundary) walks back to `frm` first."""
+    st = hideout_field(g, item, mark)
+    if (st["x"], st["y"]) != frm:
+        walk(g, frm[0], frm[1], tries=900, item=item)
+        st = hideout_field(g, item, mark)
+    require((st["x"], st["y"]) == frm,
+            f"the hideout lane is off its own hop: at {g.pos()}, the lane "
+            f"wants {frm} (press {press} -> {landing})")
+    g.face(press)
+    g.d.press(press)
+    for _ in range(50):
+        g.step(4)
+        st = hideout_field(g, item, mark)
+        if (st["x"], st["y"]) == landing and not st.get("moving"):
+            return st
+    raise AssertionError(f"the {press} press at {frm} never landed on "
+                         f"{landing}: at {g.pos()}; the tile ahead reads "
+                         f"{g.grid()['grid'][landing[1]][landing[0]]!r}, npcs "
+                         f"{[(n.get('x'), n.get('y'), n.get('script')) for n in g.d.npcs()]}")
+
+
+def hideout_stair(g, frm, press, dest, landing, item=ROAD_POTION, mark=None):
+    """The stair the lane presses onto: `frm` is the tile in front of it and the
+    press walks the player onto the stair tile, whose own behavior fires on
+    arrival (`TryStartWarpEventScript`; `MB_*_STAIR_WARP`s are standing warps).
+    The map change is the proof, and `landing` is the tile the destination's own
+    warp hands the player to.  Booting a segment at a boundary can leave the
+    lane short of `frm`, so the walk to it is a plain `walk`."""
+    st = hideout_field(g, item, mark)
+    if st["map"] != dest:
+        if (st["x"], st["y"]) != frm:
+            walk(g, frm[0], frm[1], tries=900, item=item)
+            st = hideout_field(g, item, mark)
+        require((st["x"], st["y"]) == frm,
+                f"the hideout lane is off its own stair: at {g.pos()}, the lane "
+                f"wants {frm} (press {press} -> {dest} {landing})")
+        g.face(press)
+        g.d.press(press)
+    for _ in range(120):
+        st = hideout_field(g, item, mark)
+        if st["map"] == dest:
+            break
+        g.step(8)
+    require(st["map"] == dest,
+            f"the {frm} {press} press never reached {dest}: at {g.pos()}")
+    require((st["x"], st["y"]) == landing,
+            f"the {frm} stair landed at {g.pos()}, not {dest} {landing}")
+    return st
+
+
+def hideout_lane(g, lane, item=ROAD_POTION, mark=None):
+    """Walk one of the hideout's lanes: hops and stairs in the order a player
+    walks them, every landing verified."""
+    for entry in lane:
+        if entry[0] == "warp":
+            _, tile, press, dest, landing = entry
+            hideout_stair(g, tile, press, dest, landing, item, mark)
+        else:
+            _, frm, press, landing = entry
+            hideout_hop(g, frm, press, landing, item, mark)
+    return hideout_field(g, item, mark)
+
+
+def celadon_center(g, item=ROAD_POTION):
+    """Celadon's own Center: the heal the hideout wants (m16 left the gym with
+    a half-empty party) and the door back out.  The door is the `MB_WARP_DOOR`
+    at (48,11) and its mat is (48,12), the way m16's road walked it."""
+    st = g.st()
+    if st["map"] in ("CeladonCity", "CeladonCity_PokemonCenter_1F"):
+        heal_at_center(g, CELADON_CENTER_DOOR, "up",
+                       "CeladonCity_PokemonCenter_1F", stand=(7, 4))
+        leave_center(g)
+    return g.st()
+
+
+def saffron_to_west_gate(g, item=ROAD_POTION):
+    """Saffron's own west gate: (8,27) is a `MB_WEST_ARROW_WARP` mat (the
+    town's warp to `Route7_EastEntrance`), and the step onto it is the hop —
+    m17 walked the other way."""
+    for _ in range(8):
+        st = g.st()
+        m = st["map"]
+        if m == "Route7_EastEntrance":
+            return step_off_warp(g)
+        if m == "SaffronCity":
+            enter_warp(g, SAFFRON_WEST_GATE, "up", "Route7_EastEntrance", item=item)
+        else:
+            raise Replan(f"m18 cannot reach Saffron's west gate from {g.pos()}")
+    raise AssertionError(f"the west gate house never came: {g.pos()}")
+
+
+def gate_to_route7(g, item=ROAD_POTION):
+    """The gate house back to Route 7: its west mat (1,5) is the arrow pad the
+    Route 7 door hands the player to (`Route7_EastEntrance` w0/w1), so the step
+    onto it lands on Route 7's (15,10) — the tea leg's own hop, reversed."""
+    for _ in range(8):
+        st = g.st()
+        m = st["map"]
+        if m == "Route7":
+            return step_off_warp(g)
+        if m != "Route7_EastEntrance":
+            raise Replan(f"m18 is not in the gate house: {g.pos()}")
+        clear_prompts(g)
+        enter_warp(g, (1, 5), "left", "Route7", item=item)
+    raise AssertionError(f"Route 7 never came through the gate: {g.pos()}")
+
+
+def route7_to_celadon(g, item=ROAD_POTION):
+    """Route 7's west seam: the road's own rows walk west to (1,3) and the map
+    connection hands the player to Celadon's (59,13) (the offset -10; m16
+    walked it the other way)."""
+    for _ in range(8):
+        st = g.st()
+        m = st["map"]
+        if m == "CeladonCity":
+            return st
+        if m != "Route7":
+            raise Replan(f"m18 cannot reach Route 7 from {g.pos()}")
+        spray_repel(g)
+        walk(g, 1, 3, tries=900, item=item)
+        for _ in range(4):
+            if g.st()["map"] != "Route7":
+                break
+            g.face("left")
+            g.d.press("left")
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+    require(g.st()["map"] == "CeladonCity", f"Celadon never came: {g.pos()}")
+    return g.st()
+
+
+def celadon_to_gamecorner(g, item=ROAD_POTION):
+    """Celadon's own door (34,21), east of the mart: the street row, then the
+    step up into the Game Corner's own mat ((9,13), the house's w0)."""
+    for _ in range(8):
+        st = g.st()
+        m = st["map"]
+        if m == "CeladonCity_GameCorner":
+            return step_off_warp(g)
+        if m == "CeladonCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "CeladonCity":
+            celadon_clear_path(g, (GAMECORNER_DOOR[0], GAMECORNER_DOOR[1] + 1), item)
+            take_door(g, (GAMECORNER_DOOR[0], GAMECORNER_DOOR[1] + 1), "up",
+                      "CeladonCity_GameCorner", item=item)
+        else:
+            raise Replan(f"m18 cannot reach the Game Corner from {g.pos()}")
+    raise AssertionError(f"the Game Corner never came: {g.pos()}")
+
+
+def gamecorner_poster(g, item=ROAD_POTION):
+    """The poster's own guard and the switch behind it: the Rocket on (11,2)
+    is (11,1)'s only approach tile, and his defeat script walks him off the
+    screen (`removeobject LOCALID_GAME_CORNER_GRUNT`) — so a player fights him
+    by talking (his `sight` is 0), then stands on the tile he held and pushes
+    the switch.  The proof is the map itself: the (15,2) block becomes
+    `Floor_StairsTop` (`MB_DOWN_RIGHT_STAIR_WARP`), the only 'w' in the grid's
+    row 2."""
+    for _ in range(12):
+        st = hideout_field(g, item)
+        guard = g.npc_at(*GAMECORNER_GRUNT)
+        if (guard is None
+                and g.grid()["grid"][GAMECORNER_STAIRS[1]][GAMECORNER_STAIRS[0]] == "w"):
+            print(f"  [hideout] the poster's switch is thrown at {g.pos()}; "
+                  f"money {st['money']}", flush=True)
+            return st
+        # the guard is talked to from below him; the poster's own sign is read
+        # from the tile he held (his defeat script walks him off the screen)
+        stand = ((GAMECORNER_GRUNT[0], GAMECORNER_GRUNT[1] + 1) if guard is not None
+                 else GAMECORNER_GRUNT)
+        if (st["x"], st["y"]) != stand:
+            walk(g, stand[0], stand[1], tries=700, item=item)
+            continue
+        g.face("up")
+        g.d.press("a")
+        g.step(12)
+        g.wait("control_ready", 600, must=False)
+    raise AssertionError(
+        f"the poster's switch never opened the stairwell: {g.pos()}, "
+        f"guard {g.npc_at(*GAMECORNER_GRUNT)}, grid row 2 "
+        f"{g.grid()['grid'][2]!r}")
+
+
+def gamecorner_stairs(g, item=ROAD_POTION):
+    """The Game Corner's own stairwell: (15,2) after the switch (the tiles
+    beside it are the wall the poster's `setmetatile`s drew), stepping onto it
+    is the hop into B1F's (12,2).  The player is left standing on that landing —
+    the descent's own first hop is the press off it."""
+    for _ in range(8):
+        st = g.st()
+        m = st["map"]
+        if m == "RocketHideout_B1F":
+            return st
+        if m != "CeladonCity_GameCorner":
+            raise Replan(f"m18 cannot reach the stairwell from {g.pos()}")
+        enter_warp(g, GAMECORNER_STAIRS, "right", "RocketHideout_B1F", item=item)
+    raise AssertionError(f"the hideout's B1F never came: {g.pos()}")
+
+
+def b4f_lift_key(g, item=ROAD_POTION):
+    """B4F's west half: Grunt1 at (4,2) faces down the (4,3) tile the lane walks
+    over, so his sight starts the fight (and a player who walks past him into
+    his line *talks* to him when the sight does not fire); his defeat script is
+    what spawns the LIFT KEY ball at (3,2) (`addobject LOCALID_LIFT_KEY` +
+    `clearflag FLAG_HIDE_LIFT_KEY`), and the ball's own scene sets
+    `FLAG_CAN_USE_ROCKET_HIDEOUT_LIFT`."""
+    for _ in range(8):
+        st = hideout_field(g, item)
+        if g.bag_count("LIFT_KEY") >= 1:
+            print(f"  [hideout] the LIFT KEY in the bag at {g.pos()}", flush=True)
+            return st
+        if g.npc_at(3, 2) is None:
+            # the ball is not up yet: the guard's own battle is what drops it
+            if (st["x"], st["y"]) != (B4F_LIFT_KEY_GRUNT[0], B4F_LIFT_KEY_GRUNT[1] + 1):
+                walk(g, B4F_LIFT_KEY_GRUNT[0], B4F_LIFT_KEY_GRUNT[1] + 1, tries=900,
+                     item=item)
+                continue
+            g.face("up")
+            g.d.press("a")
+            g.step(12)
+            hideout_field(g, item)
+            continue
+        walk(g, 3, 3, tries=700, item=item)
+        g.face("up")
+        g.d.press("a")
+        g.step(8)
+        for _ in range(240):
+            st = g.st()
+            if g.bag_count("LIFT_KEY") >= 1:
+                break
+            if st["mode"] == "dialog":
+                g.interact()
+                continue
+            if st["mode"] == "overworld" and not st.get("script") and not st.get("locked"):
+                break
+            g.step(4)
+    require(g.bag_count("LIFT_KEY") >= 1,
+            f"the LIFT KEY never reached the bag: {g.st()['bag']}")
+    return g.st()
+
+
+def hideout_lift(g, floor="B4F", item=ROAD_POTION):
+    """The car, either way.  The pad on the floor the player is leaving is a
+    `MB_WARP_DOOR` (B1F's (24,25) faced from (24,26), B4F's (20,23) faced from
+    (20,24)), the floor list is the ROM's own `multichoice`
+    (`…_EventScript_FloorSelect`: B1F / B2F / B4F / EXIT, opened on the floor
+    the player came from — `InitElevatorFloorSelectMenuPos` reads the dynamic
+    warp), and the ride out is the car's own south-arrow mat (2,5), whose
+    `dest_map_name` is None: the warp there is the dynamic one the floor list
+    just aimed at `floor`'s pad (B4F (20,23), B1F (24,25))."""
+    row = HIDEOUT_LIFT_ROWS.index(floor)
+    dest = f"RocketHideout_{floor}"
+    from_b1f = floor == "B4F"
+    board = HIDEOUT_LIFT_APPROACH if from_b1f else (B4F_LIFT_LANDING[0],
+                                                    B4F_LIFT_LANDING[1] + 1)
+    boarding = "RocketHideout_B1F" if from_b1f else "RocketHideout_B4F"
+    chosen = False
+    for _ in range(30):
+        st = g.st()
+        m = st["map"]
+        if m == dest:
+            return st
+        if m == boarding:
+            take_door(g, board, "up", "RocketHideout_Elevator", item=item)
+            continue
+        if m != "RocketHideout_Elevator":
+            raise Replan(f"m18 cannot reach the lift from {g.pos()}")
+        if st.get("mchoice"):
+            cur = st["mchoice"]["cursor"]
+            for _ in range(8):
+                if cur == row:
+                    break
+                g.d.press("down" if cur < row else "up")
+                g.step(6)
+                cur = (g.st().get("mchoice") or {}).get("cursor", cur)
+            require(cur == row,
+                    f"the floor list's cursor sits on {cur}, not {row} ({floor})")
+            g.d.press("a")
+            g.step(10)
+            chosen = True
+            continue
+        if st["mode"] == "dialog":
+            # the floor list's own "Which floor?" box: one press opens the
+            # `multichoice` under it (a player's single A — `interact` would
+            # keep pressing and pick a row off the list)
+            g.d.press("a")
+            g.step(12)
+            continue
+        if st.get("script") or st.get("locked") or st.get("moving"):
+            # the ride's own shake (`AnimateElevator`) owns these frames
+            g.step(8)
+            continue
+        if not chosen:
+            if (st["x"], st["y"]) != (0, 3):
+                walk(g, 0, 3, tries=300, item=item)
+                continue
+            g.face("up")
+            g.d.press("a")
+            g.step(10)
+            continue
+        # the car is aimed at `floor`: out through its own mat
+        enter_warp(g, HIDEOUT_LIFT_MAT, "down", dest, item=item)
+    require(g.st()["map"] == dest, f"the car never reached {dest}: {g.pos()}")
+    return g.st()
+
+
+def gamecorner_to_celadon(g, item=ROAD_POTION):
+    """Out of the Game Corner: its own front mats are (9..11,13) and the (9,13)
+    one is a `MB_SOUTH_ARROW_WARP`, so the step onto it lands in Celadon at the
+    (34,21) door (the house's w0) — the walk out of the tea leg's own door."""
+    for _ in range(8):
+        st = g.st()
+        m = st["map"]
+        if m == "CeladonCity":
+            return step_off_warp(g)
+        if m != "CeladonCity_GameCorner":
+            raise Replan(f"m18 is not in the Game Corner: {g.pos()}")
+        enter_warp(g, GAMECORNER_MAT, "down", "CeladonCity", item=item)
+    raise AssertionError(f"Celadon never came out of the Game Corner: {g.pos()}")
+
+
+def b1f_to_gamecorner(g, item=ROAD_POTION):
+    """B1F's own stairwell back up: (12,2) is the standing warp the Game
+    Corner's (15,2) hands the player to (m18's own entry pad), and the step
+    onto it climbs out — the walk the lift errand's return trip takes."""
+    for _ in range(8):
+        st = g.st()
+        m = st["map"]
+        if m == "CeladonCity_GameCorner":
+            return st
+        if m != "RocketHideout_B1F":
+            raise Replan(f"m18 is not on the hideout's B1F: {g.pos()}")
+        enter_warp(g, HIDEOUT_ENTRY, "left", "CeladonCity_GameCorner", item=item)
+    raise AssertionError(f"the Game Corner never came back: {g.pos()}")
+
+
+def b4f_kit(g, item=ROAD_POTION, mark=None):
+    """The room's own kit — B4F east's two door grunts and Giovanni are the
+    hideout's hardest fights (three L23 mons twice, then ONIX L25 / RHYRHORN
+    L24 / KANGASKHAN L29 at max IVs).
+
+    A **segment booting at `m18c_lift`** inherits whatever the descent's dice
+    left: the first archive under that boundary came down with its lead at
+    0/116 HP and no REVIVE in the bag (POTION x4 only), and the tail's own
+    fights then lost to the segment's own dice twice in a row.  A player in
+    that state walks out and back — the car down to B1F, the stairwell, the
+    Game Corner's mat, Celadon's Center — and comes straight back down (the
+    room's barrier is still standing when they return, which is fine: it is
+    the grunts' own).  A fit party skips all of it, so a leg whose own dice
+    were kind keeps its fast path."""
+    st = g.st()
+    if st["map"] != "RocketHideout_B4F":
+        raise Replan(f"m18 left B4F's floor: {g.pos()}")
+    if party_fit(st):
+        return st
+    print(f"  [hideout] the party is in no state for the room "
+          f"({[(m['sp'], m['lv'], m['hp']) for m in st['party']]}) — the "
+          f"Celadon Center and back", flush=True)
+    for _ in range(60):
+        st = g.st()
+        m = st["map"]
+        if m == "CeladonCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "RocketHideout_B4F":
+            hideout_lift(g, "B1F", item)
+        elif m == "RocketHideout_B1F":
+            b1f_to_gamecorner(g, item)
+        elif m == "CeladonCity_GameCorner":
+            gamecorner_to_celadon(g, item)
+        elif m == "CeladonCity":
+            celadon_center(g, item)
+            # the way back down: the Game Corner, the stairwell, the car
+            celadon_to_gamecorner(g, item)
+            gamecorner_stairs(g, item)
+            hideout_lift(g, "B4F", item)
+            hideout_lane(g, HIDEOUT_EAST, item)
+            st = g.st()
+            require(party_fit(st),
+                    f"the party is still in no state for the room: "
+                    f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}")
+            print(f"  [hideout] back at the room's door, party "
+                  f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}",
+                  flush=True)
+            return st
+        elif m == "RocketHideout_Elevator":
+            hideout_lift(g, "B1F", item)
+        else:
+            raise Replan(f"m18 cannot reach Celadon's Center from {g.pos()}")
+    raise AssertionError(f"the Center run never came back: {g.pos()}")
+
+
+def party_fit(st, floor=0.6):
+    """Whether the party can take a boss room: nobody fainted, and the lead is
+    over `floor` of its bar.  The hideout's own tail asks this before it walks
+    into B4F east — a segment booting at a boundary inherits the descent's
+    dice, and a fainted lead is not a state the room's own fights can fix."""
+    party = st.get("party") or []
+    if not party:
+        return False
+    if any(m["hp"] <= 0 for m in party):
+        return False
+    lead = party[0]
+    return lead["hp"] >= floor * lead["max"]
+
+
+def b4f_door_grunts(g, item=ROAD_POTION, mark=None):
+    """B4F's own gate: (16,14) and (19,14) hold the (17..18, 12..13) barrier
+    (`RocketHideout_B4F_OnLoad`'s `SetBarrier` runs until *both* are beaten),
+    so a player fights them to open Giovanni's room.  Both are talked to from
+    below (their `sight` is 0), and the barrier's own tile going walkable is
+    the proof that both are down."""
+    for _ in range(12):
+        st = hideout_field(g, item, mark)
+        if mark is not None and g.whiteouts > mark:
+            # the party fainted under the fights (the wake-up already healed
+            # it): the ladder re-plans; the map read below is the Centre's
+            raise Whiteout(g.last_whiteout)
+        if st["map"] != "RocketHideout_B4F":
+            # a lost battle walked the player out of the hideout: the ladder's
+            # own re-plan is the caller's, not this function's
+            raise Replan(f"m18 left B4F's floor: {g.pos()}")
+        if g.grid()["grid"][B4F_BARRIER_CHECK[1]][B4F_BARRIER_CHECK[0]] == ".":
+            print(f"  [hideout] the door barrier is down at {g.pos()}",
+                  flush=True)
+            return st
+        for tile in B4F_DOOR_GRUNTS:
+            if g.grid()["grid"][B4F_BARRIER_CHECK[1]][B4F_BARRIER_CHECK[0]] == ".":
+                break
+            walk(g, tile[0], tile[1] + 1, tries=900, item=item)
+            g.face("up")
+            g.d.press("a")
+            g.step(12)
+            hideout_field(g, item, mark)
+            if mark is not None and g.whiteouts > mark:
+                raise Whiteout(g.last_whiteout)
+    require(g.grid()["grid"][B4F_BARRIER_CHECK[1]][B4F_BARRIER_CHECK[0]] == ".",
+            f"the door grunts' barrier never came down: {g.pos()}")
+    return g.st()
+
+
+def b4f_giovanni(g, item=ROAD_POTION, mark=None):
+    """Giovanni's own room: the barrier's doorway up to (17,14), the room's
+    own column, and his sight line at (19,5) — the port's `sight` table puts
+    him facing DOWN with range 2 on B4F (`game.rs`'s override; the ROM's
+    object event carries no sight), so the walk onto (19,5) starts the fight.
+    His team is ONIX L25 / RHYHORN L24 / KANGASKHAN L29 at max IVs."""
+    for _ in range(6):
+        st = hideout_field(g, item, mark)
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st["map"] != "RocketHideout_B4F":
+            raise Replan(f"m18 left B4F's floor: {g.pos()}")
+        if "FLAG_HIDE_SILPH_SCOPE" not in st["flags"]:
+            print(f"  [hideout] GIOVANNI is down at {g.pos()}, "
+                  f"money {st['money']}, bag {st['bag'][-3:]}", flush=True)
+            return st
+        hideout_lane(g, HIDEOUT_ROOM, item, mark)
+        for _ in range(20):
+            st = hideout_field(g, item, mark)
+            if "FLAG_HIDE_SILPH_SCOPE" not in st["flags"]:
+                break
+            if (st["x"], st["y"]) == (19, 5):
+                g.step(20)          # the sight check's own beat
+                continue
+            break
+    require("FLAG_HIDE_SILPH_SCOPE" not in g.st()["flags"],
+            f"GIOVANNI's battle never came: {g.pos()}")
+    return g.st()
+
+
+def b4f_take_scope(g, item=ROAD_POTION, mark=None):
+    """The SILPH SCOPE's own ball: Giovanni's defeat spawns it at (20,5)
+    (`addobject LOCALID_SILPH_SCOPE` + `clearflag FLAG_HIDE_SILPH_SCOPE`), and
+    (20,6) below it is the room's own wall, so a player faces it from (20,4)
+    — Giovanni's own tile is the way round."""
+    st = hideout_field(g, item)
+    if st["map"] != "RocketHideout_B4F":
+        raise Replan(f"m18 left B4F's floor: {g.pos()}")
+    require(g.npc_at(*HIDEOUT_SCOPE) is not None,
+            f"the SILPH SCOPE ball is not on the floor: {g.pos()}")
+    walk(g, *HIDEOUT_SCOPE_STAND, tries=900, item=item)
+    g.face("down")
+    g.d.press("a")
+    g.step(8)
+    for _ in range(240):
+        st = g.st()
+        if g.bag_count("SILPH_SCOPE") >= 1:
+            break
+        if st["mode"] == "dialog":
+            g.interact()
+            continue
+        if st["mode"] == "overworld" and not st.get("script") and not st.get("locked"):
+            break
+        g.step(4)
+    require(g.bag_count("SILPH_SCOPE") >= 1,
+            f"the SILPH SCOPE never reached the bag: {g.st()['bag']}")
+    return g.st()
+
+
+def road_to_hideout(g, item=None, hops=60):
+    """From wherever m18's walk is to the Game Corner's back room, one hop at a
+    time: Saffron's west gate, Route 7, Celadon's Center (the heal a player
+    takes before the hideout) and the city's own door into the Game Corner.
+    Every hop is idempotent, so the leg's own ladder can call it again."""
+    for _ in range(hops):
+        item = item or road_item(g)
+        st = g.st()
+        m = st["map"]
+        if m in ("RocketHideout_B1F", "RocketHideout_B2F", "RocketHideout_B3F",
+                 "RocketHideout_B4F", "RocketHideout_Elevator"):
+            return st
+        if m == "CeladonCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "SaffronCity":
+            saffron_to_west_gate(g, item)
+        elif m == "Route7_EastEntrance":
+            gate_to_route7(g, item)
+        elif m == "Route7":
+            route7_to_celadon(g, item)
+        elif m == "CeladonCity":
+            celadon_center(g, item)
+            celadon_to_gamecorner(g, item)
+        elif m == "CeladonCity_GameCorner":
+            if g.npc_at(*GAMECORNER_GRUNT) is None:
+                return st
+            gamecorner_poster(g, item)
+        else:
+            raise Replan(f"m18 has no road from {g.pos()}")
+    raise AssertionError(f"the Game Corner's back room never came: {g.pos()}")
+
+
+def m18_silph_scope(g, ev, resume=None):
+    """The SILPH SCOPE: Celadon's Game Corner, the Rocket Hideout's four
+    floors and GIOVANNI.
+
+    The leg is the cartridge's own mid-game gate — the Scope is what makes the
+    Pokémon Tower's ghosts fightable and Mr. Fuji reachable, and that in turn
+    is what opens Silph Co. and the Marsh Badge's own story (m17's locked gym
+    door).  Everything it does is a player's: the Game Corner's guard is fought
+    by talking, the poster's switch is pushed from the tile he held, the arrow
+    halls are walked hop by hop, the Lift Key is dropped by its guard, the car
+    is asked for B4F, and the room's two door grunts are beaten because their
+    barrier is what stands between the player and Giovanni.
+
+    M1037 splits the leg at three of its own edges (`SUB_BOUNDARIES`): the
+    Game Corner's back room (`m18a_gamecorner`, the road's own end), the Lift
+    Key (`m18b_lift_key`, the descent's end) and the car's B4F landing
+    (`m18c_lift`, the way back's end), so no segment carries more than one of
+    the walk's four long stretches."""
+    def road_to_poster():
+        road_to_hideout(g)
+        print(f"  [hideout] the Game Corner's back room: guard "
+              f"{g.npc_at(*GAMECORNER_GRUNT)}, money {g.st()['money']}",
+              flush=True)
+        at_boundary(g, "m18a_gamecorner")
+
+    def down_to_the_lift_key():
+        gamecorner_stairs(g)
+        hideout_lane(g, HIDEOUT_DESCENT)
+        b4f_lift_key(g)
+        at_boundary(g, "m18b_lift_key")
+
+    def back_to_the_lift():
+        hideout_lane(g, HIDEOUT_BACK)
+        hideout_lift(g, "B4F")
+        hideout_lane(g, HIDEOUT_EAST)
+        at_boundary(g, "m18c_lift")
+
+    trainers0 = g.st()["trainers"]
+    attempts = 3
+    st = None
+    for attempt in range(1, attempts + 1):
+        try:
+            mark = g.whiteouts
+            for part in leg_parts(
+                    resume, [("m18a_gamecorner", road_to_poster),
+                             ("m18b_lift_key", down_to_the_lift_key),
+                             ("m18c_lift", back_to_the_lift)],
+                    "m18_silph_scope"):
+                part()
+                if g.whiteouts > mark:
+                    # a lost battle walked the player to the last Centre: the
+                    # ladder re-plans from there (the game has already healed)
+                    raise Whiteout(g.last_whiteout)
+            for step in (b4f_kit, b4f_door_grunts, b4f_giovanni, b4f_take_scope):
+                step(g, mark=mark)
+                if g.whiteouts > mark:
+                    raise Whiteout(g.last_whiteout)
+            st = g.st()
+            break
+        except Whiteout as e:
+            if attempt == attempts:
+                raise
+            print(f"  [hideout] attempt {attempt}/{attempts}: {e} — "
+                  f"back to the road", flush=True)
+        except Replan as e:
+            if attempt == attempts:
+                raise
+            print(f"  [hideout] attempt {attempt}/{attempts}: {e} — "
+                  f"back to the road", flush=True)
+    st = g.st()
+    require(st["map"] == "RocketHideout_B4F", f"off the hideout's floor: {g.pos()}")
+    require("FLAG_WORLD_MAP_ROCKET_HIDEOUT_B1F" in st["flags"],
+            "the hideout's own world-map flag (B1F's `OnTransition`)")
+    require(g.bag_count("SILPH_SCOPE") == 1, f"the SILPH SCOPE in the bag: {st['bag']}")
+    require(g.bag_count("LIFT_KEY") == 1, f"the LIFT KEY still rides: {st['bag']}")
+    require("FLAG_CAN_USE_ROCKET_HIDEOUT_LIFT" in st["flags"],
+            "the Lift Key's own flag")
+    # The Scope's ball is the proof of Giovanni's own script: it only exists
+    # after his defeat (`addobject LOCALID_SILPH_SCOPE`) and the bag's copy is
+    # what the Tower slice needs; his own body is what his defeat removes.
+    require(g.npc_at(19, 4) is None,
+            "Giovanni's own body is off the floor (his defeat script removes it)")
+    require("FLAG_BADGE04_GET" in st["flags"], "the Rainbow Badge still stands")
+    require(sum(1 for f in st["flags"] if f.startswith("FLAG_BADGE0")
+                and f.endswith("_GET")) == 4,
+            f"four badges (the fifth is the story's to give): "
+            f"{[f for f in st['flags'] if 'BADGE' in f]}")
+    require(st["trainers"] > trainers0,
+            f"the hideout's Rockets were really fought "
+            f"({trainers0} -> {st['trainers']})")
+    print(f"  [hideout] the SILPH SCOPE: money {st['money']}, bag {st['bag']}, "
+          f"trainers {st['trainers']}, dex {st['dex']}, "
+          f"party {[(m['sp'], m['lv'], m['hp']) for m in st['party']]}",
+          flush=True)
+    ev("m18", st)
+
+
 def engine_commit():
     """The tree's HEAD, for the report's `engine_commit` and the checkpoint
     manifest. `FRLG_ENGINE_COMMIT` overrides it: the M1024 runs happen in a
@@ -4880,6 +5687,7 @@ MILESTONE_FNS = {
     "m15_rock_tunnel": m15_rock_tunnel,
     "m16_rainbow_badge": m16_rainbow_badge,
     "m17_saffron_city": m17_saffron_city,
+    "m18_silph_scope": m18_silph_scope,
 }
 
 
